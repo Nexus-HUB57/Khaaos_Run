@@ -75,7 +75,7 @@ const KITS = {
     // por todos os lados, pouco concreto, pouco asfalto"; Parque com CORETO,
     // LAGO SECO e BANCOS QUEBRADOS; corpos estáticos (lore: não despawnam).
     0: { stall: 3, billboard: 1, rubble: 3, burntcar: 1, deadtree: 1, skeleton: 1, collapse: 1, moss: 3, grasstuft: 6, rotcorpse: 1 },      // Área Urbana e Comercial
-    1: { machinery: 1, snowpile: 2, snowpatch: 2, crater: 2, smokecolumn: 1, rail: 2, skeleton: 1, moss: 2, grasstuft: 3 }, // Setor Industrial (estação)
+    1: { machinery: 1, snowpile: 2, snowpatch: 2, crater: 2, smokecolumn: 1, rail: 2, skeleton: 1, moss: 2, grasstuft: 3, silo: 2, container: 3 }, // Setor Industrial (estação) — T74-opt T01: "Galpões, silos, containers"
     2: { machinery: 2, snowpile: 1, deadtree: 2, rubble: 1, crater: 1, collapse: 1, gazebo: 1, brokenbench: 3, drylake: 1, moss: 3, grasstuft: 4 },     // Parque Abandonado
     3: { machinery: 1, fanunit: 2, rubble: 2, smokecolumn: 1, burntcar: 1, skeleton: 1, moss: 2, grasstuft: 3, rotcorpse: 1 }, // Zona de Extração
     4: {},
@@ -475,6 +475,62 @@ const BUILDERS = {
     blades.userData.spin = true; // animator gira o rotor
     g.add(blades);
     g.userData.rotor = blades;
+    return g;
+  },
+  // T74-opt T01 — DOCX W1: "Galpões, silos, containers" no Setor Industrial.
+  // Benchmark CoD: silograin agroindustrial enferrujado (abside + escada de
+  // manutenção) e contêineres marítimos com tinta RAL desbotada + ferrugem
+  // nas soldas — silhuetas industriais inconfundíveis no desembarque.
+  silo(m) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.55, 4.6, 14), m.barrelRust);
+    body.position.y = 2.3; body.castShadow = body.receiveShadow = true;
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(1.55, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), m.barrelRust);
+    cap.position.y = 4.6; cap.castShadow = true;
+    const band = new THREE.Mesh(new THREE.TorusGeometry(1.56, .045, 6, 20), m.rust);
+    band.position.y = 2.2; band.rotation.x = Math.PI / 2;
+    const band2 = band.clone(); band2.position.y = 3.6;
+    // escada de manutenção (2 trilhos + degraus)
+    const railGeo = new THREE.BoxGeometry(.05, 4.2, .05);
+    for (const s of [0, 1]) {
+      const rl = new THREE.Mesh(railGeo, m.steel);
+      rl.position.set(1.58, 2.2, s * .3 - .15);
+      g.add(rl);
+    }
+    for (let i = 0; i < 8; i++) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, .34), m.steel);
+      step.position.set(1.58, .5 + i * .5, 0);
+      g.add(step);
+    }
+    g.add(body, cap, band, band2);
+    g.name = 'silo';
+    return g;
+  },
+  container(m, variant) {
+    const g = new THREE.Group();
+    // cores RAL desbotadas (verde industrial / terracota / cinza oxidadas)
+    const ral = ['#2e5e4e', '#8a4a2e', '#6f6f62'][variant % 3];
+    const box = new THREE.Mesh(new THREE.BoxGeometry(6, 2.5, 2.4), ST(ral, { rough: .92 }));
+    box.position.y = 1.25; box.castShadow = box.receiveShadow = true;
+    g.add(box);
+    // nervuras verticais (chapa ondulada)
+    for (let i = -2; i <= 2; i++) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(.06, 2.4, 2.42), m.rust);
+      rib.position.set(i * 1.18, 1.25, 0);
+      g.add(rib);
+    }
+    // soldas ferrugentas nas bordas
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(6.02, .12, 2.42), m.rust);
+    seam.position.y = 2.42; g.add(seam);
+    const seam2 = seam.clone(); seam2.position.y = .12; g.add(seam2);
+    // pilha: variant ímpar recebe segundo contêiner (leve giro, tinta diferente)
+    if (variant % 2 === 1) {
+      const top = box.clone();
+      top.material = ST(['#8a4a2e', '#2e5e4e', '#6f6f62'][(variant + 1) % 3], { rough: .95 });
+      top.position.set(.1, 3.78, .05); top.rotation.y = .06;
+      g.add(top);
+    }
+    g.name = 'container';
     return g;
   },
   stall(m, variant) {
