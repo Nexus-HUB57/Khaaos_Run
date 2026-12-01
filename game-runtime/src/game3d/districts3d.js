@@ -76,8 +76,8 @@ const KITS = {
     // por todos os lados, pouco concreto, pouco asfalto"; Parque com CORETO,
     // LAGO SECO e BANCOS QUEBRADOS; corpos estáticos (lore: não despawnam).
     0: { stall: 3, billboard: 1, rubble: 3, burntcar: 1, deadtree: 1, skeleton: 1, collapse: 1, moss: 4, grasstuft: 10, rotcorpse: 1, crackasphalt: 2 },      // Área Urbana e Comercial — T74-opt T03: floresta engolindo o asfalto
-    1: { machinery: 1, snowpile: 2, snowpatch: 2, crater: 2, smokecolumn: 1, rail: 2, skeleton: 1, moss: 2, grasstuft: 3, silo: 2, container: 3 }, // Setor Industrial (estação) — T74-opt T01: "Galpões, silos, containers"
-    2: { machinery: 2, snowpile: 1, deadtree: 2, rubble: 1, crater: 1, collapse: 1, gazebo: 1, brokenbench: 3, drylake: 1, moss: 4, grasstuft: 8, crackasphalt: 2 },     // Parque Abandonado — T74-opt T03: rachaduras + musgo
+    1: { machinery: 1, snowpile: 2, snowpatch: 2, crater: 2, smokecolumn: 1, rail: 2, skeleton: 1, moss: 2, grasstuft: 3, silo: 2, container: 3, rotcorpse: 1 }, // Setor Industrial (estação) — T01 silos/containers + T04 corpos
+    2: { machinery: 2, snowpile: 1, deadtree: 2, rubble: 1, crater: 1, collapse: 1, gazebo: 1, brokenbench: 3, drylake: 1, moss: 4, grasstuft: 8, crackasphalt: 2, rotcorpse: 1 },     // Parque Abandonado — T03 rachaduras + T04 corpos
     3: { machinery: 1, fanunit: 2, rubble: 2, smokecolumn: 1, burntcar: 1, skeleton: 1, moss: 2, grasstuft: 3, rotcorpse: 1 }, // Zona de Extração
     4: {},
   },
@@ -1664,7 +1664,7 @@ const BUILDERS = {
   // em meio às folhagens" / W3 "os caídos são alimento dos abutres"): torso
   // caído com crânio e braço expostos, coberto por trepadeiras — mesh
   // ESTÁTICO que não despawna (cânon de lore).
-  rotcorpse(m) {
+  rotcorpse(m, variant) {
     const g = new THREE.Group();
     g.name = 'rotcorpse';
     const torso = new THREE.Mesh(new THREE.SphereGeometry(.24, 8, 6),
@@ -1676,7 +1676,23 @@ const BUILDERS = {
     rib.rotation.x = Math.PI / 2; rib.rotation.z = Math.PI; rib.position.set(0, .16, .1);
     const arm = new THREE.Mesh(new THREE.CylinderGeometry(.04, .03, .5, 5), m.bone);
     arm.rotation.z = Math.PI / 2; arm.rotation.y = .5; arm.position.set(.3, .07, .18);
-    g.add(torso, skull, rib, arm);
+    // T74-opt T04 — DOCX W1 "static meshes espalhados, não despawnam — lore":
+    // 3 POSES determinísticas por variant (0=prono / 1=de lado, braço erguido /
+    // 2=caído de bruços, crânio rolado à frente) + MANCHA ESCURA sob o corpo.
+    const pose = (variant ?? 0) % 3;
+    if (pose === 1) {
+      torso.rotation.z = .28; skull.position.set(.2, .18, .5);
+      arm.rotation.y = 1.4; arm.position.set(.34, .22, .1);
+    } else if (pose === 2) {
+      torso.scale.set(.8, .34, 1.5); torso.rotation.x = .12;
+      skull.position.set(-.08, .1, .68);
+      rib.position.set(.06, .12, .12);
+    }
+    const stain = new THREE.Mesh(new THREE.CircleGeometry(.72, 12),
+      ST('#171712', { rough: 1 }));
+    stain.rotation.x = -Math.PI / 2; stain.position.y = .012;
+    stain.scale.set(1.15, .8, 1); stain.receiveShadow = false;
+    g.add(stain, torso, skull, rib, arm);
     for (let i = 0; i < 3; i++) {
       const vine = new THREE.Mesh(new THREE.BoxGeometry(.9, .02, .16),
         ST('#3f6b2a', { rough: .92 }));
