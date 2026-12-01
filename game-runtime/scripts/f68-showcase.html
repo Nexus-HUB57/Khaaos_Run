@@ -1,0 +1,222 @@
+<!doctype html>
+<!-- Fase 68 — vitrine dev (evidência visual): INTERIOR POR OPERATIVO +
+     ARMAMENTOS COM LOOT REAL NA CHEGADA.
+     • Interior do vagão da câmera com ASSENTOS INDIVIDUAIS por operativo
+       (anatomia completa, identidade por colete, assento 0 âmbar);
+     • Vagão de armamentos sincronizado com o contrato REAL (zuArmory): antes
+       da chegada os fechos ciano estão fechados e o glow DORMENTE; NA CHEGADA
+       (UNLOCK_MS) os fechos tombam e o conteúdo sobe em glow pela RARIDADE;
+     • Faixa de descarga da plataforma com as 6 instâncias canônicas
+       (armoryLootInstances — MESMA função da autoridade).
+     Serve via `npm run dev` em /scripts/f68-showcase.html — módulos REAIS. -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Khaaos Run · F68 Showcase — Interior por Operativo + Armamentos com Loot Real</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0d12; overflow: hidden; }
+  canvas { display: block; }
+  #hud { position: fixed; left: 12px; top: 12px; color: #e8e3d5; font: 12px/1.5 monospace; z-index: 5; text-shadow: 0 1px 2px #000; max-width: 680px; }
+  #hud b { color: #ffb52e; }
+  #readout { position: fixed; left: 12px; bottom: 12px; z-index: 5; color: #e8e3d5; font: 12px/1.6 monospace; text-shadow: 0 1px 2px #000; white-space: pre; }
+  #readout b { color: #42d9de; }
+  #rail { position: fixed; left: 12px; bottom: 70px; z-index: 6; display: flex; gap: 6px; flex-wrap: wrap; max-width: 760px; }
+  #rail button {
+    font: 700 11px/1 monospace; letter-spacing: 1px; color: #e8e3d5;
+    background: rgba(16,12,26,.85); border: 1px solid rgba(122,90,158,.5);
+    border-radius: 4px; padding: 7px 10px; cursor: pointer;
+  }
+  #rail button.on { border-color: #42d9de; color: #42d9de; }
+</style>
+</head>
+<body>
+<div id="hud"><b>KHAAOS RUN — Fase 68</b><br>
+<b>INTERIOR POR OPERATIVO</b> (assentos individuais 10×10, identidade por colete) +
+<b>ARMAMENTOS COM LOOT REAL</b> (fechos ciano abrem NA CHEGADA; glow pela raridade do plano do seed).</div>
+<div id="readout"></div>
+<div id="rail">
+  <button data-cam="interior" class="on">INTERIOR (assentos)</button>
+  <button data-cam="porta">PORTA (câmera canônica)</button>
+  <button data-cam="armamentos">ARMAMENTOS ABERTO (chegada)</button>
+  <button data-cam="lootplataforma">LOOT NA PLATAFORMA</button>
+  <button data-cam="armamentosfechado">ARMAMENTOS EM ROTA (fechado)</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { TrainRide } from '../src/game3d/trainRide3d.js';
+import { ZU_TRAIN, trainRoute, seedHashOf } from '../src/shared/zuTrain.js';
+import { ZU_ARMORY, armoryDropPlan, armoryLootInstances } from '../src/shared/zuArmory.js';
+import { RARITIES } from '../src/shared/weapons.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#1a2436');
+scene.fog = new THREE.FogExp2('#111826', .0018);
+const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, .1, 800);
+
+const sun = new THREE.DirectionalLight('#ffc98f', 3.6);
+sun.position.set(-40, 60, 40);
+scene.add(sun);
+const hemi = new THREE.HemisphereLight('#9a86c8', '#4a4436', 1.7);
+scene.add(hemi);
+const fill = new THREE.DirectionalLight('#6a5aa0', .9);
+fill.position.set(40, 20, -40);
+scene.add(fill);
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(900, 900),
+  new THREE.MeshStandardMaterial({ color: '#2e2a22', roughness: .98 }),
+);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+
+// rota canônica (150 m) — pose pura da SSOT
+const route = { x0: -120, z0: 48, x1: 30, z1: 118 };
+const SEED = 'f68-showcase';
+const plan = armoryDropPlan(SEED);            // MESMA função da autoridade
+const loot = armoryLootInstances(SEED, route); // faixa de descarga da plataforma
+
+const PORTAS_MS = 10_000;   // fase 'portas' — portas abertas, armario FECHADO
+const CHEGADA_MS = ZU_ARMORY.UNLOCK_MS + 400; // chegada — armario ABERTO
+const ride = new TrainRide({ scene, route, startAt: 0, armoryPlan: plan });
+
+// ESTAÇÃO DO MUNDO (contexto do desembarque): plataforma + abrigos + loot do resgate
+{
+  const pose0 = { x: route.x1, z: route.z1 };
+  const dx = route.x1 - route.x0, dz = route.z1 - route.z0, len = Math.hypot(dx, dz);
+  const rf = { ux: dx / len, uz: dz / len, rx: -dz / len, rz: dx / len, heading: -Math.atan2(dz, dx) };
+  const plat = new THREE.Mesh(
+    new THREE.BoxGeometry(240, .12, 7),
+    new THREE.MeshStandardMaterial({ color: '#5a5e66', roughness: .9 }),
+  );
+  plat.position.set(pose0.x + rf.rx * 6.4, .06, pose0.z + rf.rz * 6.4);
+  plat.rotation.y = rf.heading;
+  scene.add(plat);
+  const colMat = new THREE.MeshStandardMaterial({ color: '#6a7078', roughness: .85 });
+  for (let i = 0; i < 4; i++) {
+    const ax = pose0.x + rf.ux * (56 - i * 16), az = pose0.z + rf.uz * (56 - i * 16);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(.4, .5, 4.4, 10), colMat);
+    col.position.set(ax + rf.rx * 6.4, 2.2, az + rf.rz * 6.4);
+    scene.add(col);
+    const shelter = new THREE.Mesh(new THREE.BoxGeometry(12, .3, 6), colMat);
+    shelter.position.set(col.position.x, 4.6, col.position.z);
+    shelter.rotation.y = rf.heading;
+    scene.add(shelter);
+  }
+  // faixa de descarga: as 6 instâncias canônicas do resgate (mesma função da autoridade)
+  const kindColor = { weapon: '#ffb52e', ammo: '#b7c2c7', helmet: '#a875ff', vest: '#42d9de', pack: '#7dd87d', attachment: '#ff2d78', resource: '#8a9aa8' };
+  for (const it of loot) {
+    const rar = it.rarity && RARITIES[it.rarity] ? RARITIES[it.rarity].color : (kindColor[it.kind] ?? '#b7c2c7');
+    const pad = new THREE.Mesh(
+      new THREE.CylinderGeometry(.42, .48, .06, 6),
+      new THREE.MeshStandardMaterial({ color: rar, emissive: rar, emissiveIntensity: .8, roughness: .5 }),
+    );
+    pad.position.set(it.x, .16, it.z);
+    scene.add(pad);
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(.4, .4, .4),
+      new THREE.MeshStandardMaterial({ color: rar, emissive: rar, emissiveIntensity: .55, roughness: .45 }),
+    );
+    box.position.set(it.x, .58, it.z);
+    box.rotation.y = .5;
+    scene.add(box);
+    // feixe de raridade (leitura do loot a distância — gramática do jogo)
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(.05, .05, 3.4, 8),
+      new THREE.MeshStandardMaterial({ color: rar, emissive: rar, emissiveIntensity: .9, transparent: true, opacity: .42, depthWrite: false }),
+    );
+    beam.position.set(it.x, 1.9, it.z);
+    scene.add(beam);
+  }
+  // luz de rampa da faixa de descarga (contexto da captura)
+  const ramp = new THREE.PointLight('#ffd9a0', 40, 30, 1.8);
+  ramp.position.set(route.x1 + rf.ux * 17 + rf.rx * 5, 4.2, route.z1 + rf.uz * 17 + rf.rz * 5);
+  scene.add(ramp);
+  window.__f68rf = rf;
+}
+
+// pausa a pose em um estado e deixa easing assentar
+function pauseAt(ms) {
+  ride.elapsedMs = ms;
+  ride.phase = null;
+  for (let i = 0; i < 240; i++) { ride.elapsedMs = ms; ride.update(1 / 60); }
+}
+pauseAt(PORTAS_MS);
+
+// luz de SALÃO (as luzes emissivas do teto não iluminam — PointLights de captura)
+{
+  const p = ride.group.position, f = window.__f68rf;
+  for (const dx of [-4, 1.5]) {
+    const l = new THREE.PointLight('#ffe6b0', 14, 11, 1.6);
+    l.position.set(p.x + f.ux * dx, 6.55, p.z + f.uz * dx);
+    scene.add(l);
+  }
+}
+
+const _wp = new THREE.Vector3();
+function supplyWorld() { ride.supplyWagon.getWorldPosition(_wp); return _wp; }
+const rf = () => window.__f68rf;
+const views = {
+  // INTERIOR: dentro do salão do vagão 0 — fileiras frente a frente com identidade
+  interior: () => {
+    const p = ride.group.position, f = rf();
+    const cx = p.x + f.ux * 4.6 + f.rx * .1, cz = p.z + f.uz * 4.6 + f.rz * .1;
+    camera.position.set(cx, 6.05, cz);
+    camera.lookAt(p.x + f.ux * -6.4 + f.rx * .1, 4.85, p.z + f.uz * -6.4 + f.rz * .1);
+  },
+  porta: () => ride.cameraPose(camera),
+  // ARMAMENTOS ABERTO (chegada): pose na chegada + fechos tombados + glow
+  armamentos: () => {
+    pauseAt(CHEGADA_MS);
+    const w = supplyWorld(), f = rf();
+    camera.position.set(w.x + f.ux * 3.4 + f.rx * 4.8, 6.0, w.z + f.uz * 3.4 + f.rz * 4.8);
+    camera.lookAt(w.x, 4.8, w.z);
+  },
+  // LOOT NA PLATAFORMA: faixa de descarga com as instâncias do resgate
+  lootplataforma: () => {
+    pauseAt(CHEGADA_MS);
+    const it = loot[2], f = rf();
+    camera.position.set(it.x + f.ux * 4.5 + f.rx * 4.6, 2.6, it.z + f.uz * 4.5 + f.rz * 4.6);
+    camera.lookAt(it.x, .5, it.z);
+  },
+  // ARMAMENTOS EM ROTA: fechado (glow dormiente, fechos em pé)
+  armamentosfechado: () => {
+    pauseAt(PORTAS_MS);
+    const w = supplyWorld(), f = rf();
+    camera.position.set(w.x + f.ux * 3.4 + f.rx * 4.8, 6.0, w.z + f.uz * 3.4 + f.rz * 4.8);
+    camera.lookAt(w.x, 4.8, w.z);
+  },
+};
+const readout = document.getElementById('readout');
+let cam = 'interior';
+function apply() {
+  views[cam]();
+  const rarities = plan.map((d) => `${d.kind}${d.rarity ? `:${d.rarity}` : ''}`);
+  readout.innerHTML =
+    `armory (seed <b>${SEED}</b>): ${plan.length} caixotes · UNLOCK <b>${(ZU_ARMORY.UNLOCK_MS / 1000).toFixed(0)}s</b> · estado <b>${ride.elapsedMs >= ZU_ARMORY.UNLOCK_MS ? 'ABERTO (chegada)' : 'FECHADO (em rota)'}` +
+    `\nplano REAL: ${rarities.join(' · ')}` +
+    `\nloot-zu-0..5 na plataforma: ${loot.map((l) => l.id).join(', ').replace(/loot-zu-/g, 'zu-')} · câmera: <b>${cam}</b>`;
+}
+document.getElementById('rail').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  cam = b.dataset.cam;
+  document.querySelectorAll('#rail button').forEach((x) => x.classList.toggle('on', x === b));
+  apply();
+});
+apply();
+renderer.setAnimationLoop(() => renderer.render(scene, camera));
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>

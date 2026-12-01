@@ -19,6 +19,8 @@ import { TrainRide } from '../src/game3d/trainRide3d.js';
 import {
   ZU_TRAIN, wagonOfIndex, trainDoorJumpPose,
 } from '../src/shared/zuTrain.js';
+import { ZU_ARMORY, armoryDropPlan } from '../src/shared/zuArmory.js'; // F68 — armamentos com loot real
+import { RARITIES } from '../src/shared/weapons.js';
 
 const ROUTE = { x0: -120, z0: 48, x1: 30, z1: 118 };
 const W = ZU_TRAIN.WAGONS;
@@ -70,7 +72,10 @@ test('rodas NOS trilhos em TODO o veículo: 12 veículos × 2 bogies × 4 rodas 
     (W - 1) * 2,                           // nervuras do fole
     W,                                     // ar-condicionado
     9, 9,                                  // pilares + capitéis
-    W, W, W,                               // lugares + operativos (corpo/cabeça)
+    // F68 — assentos INDIVIDUAIS por operativo (anatomia completa)
+    W, W, W, W,                            // pedestal + coxim + encosto + apoio de cabeça
+    W * 2,                                 // braços laterais (2 por assento)
+    W, W,                                  // operativos (corpo/cabeça)
   ].sort((a, b) => a - b);
   assert.deepEqual(byCount, expected, 'partes repetidas EXATAMENTE nas instâncias projetadas');
   // rodas sobre a bitola: nenhuma roda fora do trilho (±0.75 do centro)
@@ -201,12 +206,65 @@ test('cameraPose determinística e sem NaN em toda a viagem', () => {
   ride.dispose();
 });
 
-test('custo da composição completa: ≤ 120 draw calls e ≥ 19 InstancedMesh', () => {
+test('custo da composição completa: ≤ 135 draw calls e ≥ 23 InstancedMesh', () => {
   const scene = makeScene();
   const ride = new TrainRide({ scene, route: ROUTE });
   const { meshes, instanced } = collect(ride);
-  assert.ok(instanced.length >= 19, `${instanced.length} coletores instanciados`);
+  assert.ok(instanced.length >= 23, `${instanced.length} coletores instanciados`);
   const total = meshes.length + instanced.length;
-  assert.ok(total <= 125, `malha total ≤ 125 (${total}) — comboio completo sem explosão de draw calls`);
+  assert.ok(total <= 135, `malha total ≤ 135 (${total}) — comboio completo sem explosão de draw calls`);
+  ride.dispose();
+});
+
+// ---------- Fase 68 — assentos individuais + armamentos com loot real ----------
+
+test('F68 — assentos INDIVIDUAIS por operativo: anatomia completa e identidade no assento', () => {
+  const scene = makeScene();
+  const ride = new TrainRide({ scene, route: ROUTE });
+  const { instanced } = collect(ride);
+  const geoOf = (w, h, d) => instanced.find((im) =>
+    im.geometry?.parameters?.width === w && im.geometry?.parameters?.height === h && im.geometry?.parameters?.depth === d);
+  const ped = geoOf(.55, .14, .55), cush = geoOf(.95, .16, .78), back = geoOf(.95, .60, .13);
+  const headR = geoOf(.52, .20, .11), arms = geoOf(.09, .34, .60);
+  assert.ok(ped && cush && back && headR && arms, 'anatomia completa: pedestal/coxim/encosto/apoio/braços');
+  assert.equal(cush.count, W, '10 coxins individuais (protocolo 10×10)');
+  assert.equal(back.count, W, '10 encostos individuais');
+  assert.equal(arms.count, W * 2, 'braços laterais (2 por assento)');
+  assert.ok(cush.instanceColor, 'coxim com IDENTIDADE por operativo (instanceColor)');
+  assert.ok(back.instanceColor, 'encosto com IDENTIDADE por operativo (instanceColor)');
+  // assento 0 (jogador — wagonSeatOfIndex(0) = 0) = âmbar, assinatura Khaaos.
+  // Comparação via THREE.Color: paridade exata com o buffer (o THREE moderno
+  // converte hex → espaço de trabalho linear no setColorAt).
+  const arr = cush.instanceColor.array;
+  const amber = new THREE.Color(0xd99a2b);
+  assert.ok(Math.abs(arr[0] - amber.r) < 1e-4 && Math.abs(arr[1] - amber.g) < 1e-4 && Math.abs(arr[2] - amber.b) < 1e-4,
+    'assento 0 pintado de ÂMBAR (o do jogador)');
+  // assento 1 ≠ assento 0 (identidade INDIVIDUAL por operativo)
+  assert.ok(Math.abs(arr[3] - arr[0]) > 1e-3, 'assento 1 com cor própria (não âmbar)');
+  ride.dispose();
+});
+
+test('F68 — vagão de armamentos SINCRONIZADO com loot real: fechos abrem e glow acorda NA CHEGADA', () => {
+  const scene = makeScene();
+  const plan = armoryDropPlan(42);
+  const ride = new TrainRide({ scene, route: ROUTE, armoryPlan: plan });
+  const crates = ride.armoryCrates;
+  assert.equal(crates.length, ZU_ARMORY.CRATES, '6 caixotes com conteúdo real');
+  // antes da chegada: DORMENTE (fecho fechado, glow oculto)
+  ride.update((ZU_ARMORY.UNLOCK_MS - 1000) / 1000);
+  assert.ok(crates.every((c) => c.glow.scale.x < .05), 'glow DORMENTE antes da chegada');
+  assert.ok(crates.every((c) => Math.abs(c.clasp.rotation.x) < 1e-6), 'fecho ciano fechado antes da chegada');
+  // na chegada: desperta (easing em 2 frames de 0,5 s)
+  ride.update(.5); ride.update(.5);
+  assert.ok(crates.every((c) => c.clasp.rotation.x <= -Math.PI / 3), 'fecho ciano TOMBA na chegada');
+  assert.ok(crates.every((c) => c.glow.scale.x > .5), 'conteúdo REAL em glow na chegada');
+  // raridade REAL do plano pinta o glow (MESMA tabela de raridades do loot de solo)
+  crates.forEach((c, i) => {
+    const rar = plan[i].rarity;
+    if (rar && RARITIES[rar]) {
+      const hex = new THREE.Color(RARITIES[rar].color).getHex();
+      assert.equal(c.glow.material.emissive.getHex(), hex, `caixote ${i} com glow da raridade REAL (${rar})`);
+    }
+  });
   ride.dispose();
 });

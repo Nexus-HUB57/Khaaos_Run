@@ -25,6 +25,7 @@ import { GEAR_LIMITS, GEAR_NAMES, GEAR_ARMOR_BONUS, gearFromArmor, deathBoxConte
 // Fase 30/31/32 — anexos generalizados, skins míticas por arma e raridade dos anexos
 import { attachmentStats, mythicStageFromKills, MYTHIC_STAGE_NAMES, ATTACHMENTS, mythicSkinFor, attachmentRarityFor } from './attachments3d.js';
 import { ZU_TRAIN, COMBAT_UNLOCK_MS, LAST_WAGON_STOP_MS, zuTrainPhase, doorWindowOpen, wagonOfIndex, wagonSeatOfIndex, wagonStopMs, wagonJumpWindowOpen, trainRoute, safeJumpPose, platformSlotPose, seedHashOf, ZU_ACCIDENTS } from '../shared/zuTrain.js'; // Task 53/68 — protocolo oficial de entrada ZU (vagões + salto controlado + escudo)
+import { ZU_ARMORY, armoryLootInstances, armoryActivate } from '../shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL na chegada
 import { scheduleFor, phaseStateAt, centerDrift } from './safeZone.js'; // Fase 61 — zona segura no cânon de cada mundo
 import { attachmentsForDrop } from '../shared/weapons.js';
 import { tickHunger, eatFood, pickupFood, hungerEffects, HUNGER, ANIMAL_MEAT, SAFE_PACK, huntSpeciesForScenario } from './hunger3d.js';
@@ -636,6 +637,9 @@ export class KhaaosSim3D {
     // sem trem (portal/legacy) — nenhum gate ativo.
     this.trainT = null; this.trainRoutePts = null; this.trainArrived = false;
     this.lastWagonArrived = -1; // Task 68 — chegada escalonada dos vagões (a cada 5 s)
+    // F68 — vagão de armamentos com LOOT REAL: instâncias dormentes (active:false)
+    // + trava idempotente do despertar NA CHEGADA (stepTrain → armoryActivate).
+    this.zuArmoryLoot = null; this.zuArmoryOpen = false;
     this.combatLockedUntil = 0; this.combatUnlockedAnnounced = false;
     this.airdrop = !!airdrop; // Compatibilidade explícita; ingresso aéreo legado desativado por padrão.
     const zuIngress = this.scenario.zuIngress ?? { protocol: 'zu_portal_v1', eventProtocol: 'ZU_PORTAL_V1', mode: 'portal', durationMs: 2200 };
@@ -1006,6 +1010,12 @@ export class KhaaosSim3D {
       if (this.zuIngress.mode === 'train') {
         this.trainT = 0;
         this.trainRoutePts = trainRoute(this.world.playerSpawn, this.seedHash);
+        // F68 — vagão de armamentos com LOOT REAL: as 6 instâncias canônicas
+        // (loot-zu-<crate>, contrato F33) nascem DORMENTES na faixa de descarga
+        // da plataforma e DESPERTAM NA CHEGADA (stepTrain → armoryActivate).
+        // RNG dedicado <seed>:zu-armory — o stream :sim permanece bit a bit.
+        this.zuArmoryLoot = armoryLootInstances(this.seed, this.trainRoutePts);
+        this.loot.push(...this.zuArmoryLoot);
         this.player.trainOnboard = true;
         for (const b of this.bots) b.trainOnboard = true;
         this.combatLockedUntil = COMBAT_UNLOCK_MS / 1000;
@@ -2715,6 +2725,14 @@ export class KhaaosSim3D {
       if (this.player.alive && this.player.trainOnboard && (this.player.wagon ?? 0) === w) land(this.player);
       for (const b of this.bots) if (b.alive && b.trainOnboard && (b.wagon ?? 0) === w) land(b);
       this.emit('wagonArrived', { wagon: w, stopMs: wagonStopMs(w), disembarked, graceS: ZU_TRAIN.GRACE_S });
+    }
+    // F68 — NA CHEGADA do comboio (ZU_ARMORY.UNLOCK_MS) o vagão de armamentos
+    // DESPERTA o loot REAL: as 6 instâncias loot-zu-* ficam ativas no MESMO
+    // instante em que os fechos ciano abrem no cliente (paridade visual ↔
+    // gameplay). Idempotente — dispara UMA vez por partida.
+    if (!this.zuArmoryOpen && armoryActivate(this.zuArmoryLoot, elapsedMs) > 0) {
+      this.zuArmoryOpen = true;
+      this.emit('zuArmoryOpen', { crates: ZU_ARMORY.CRATES, unlockMs: ZU_ARMORY.UNLOCK_MS, idPrefix: ZU_ARMORY.ID_PREFIX });
     }
     if (!this.trainArrived && this.lastWagonArrived >= ZU_TRAIN.WAGONS - 1) {
       this.trainArrived = true;

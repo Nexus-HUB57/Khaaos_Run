@@ -41,6 +41,7 @@ import { TRAIN_INTRO_DURATION_MS } from '../src/shared/clock.js';
 // Task 53 — protocolo OFICIAL de entrada ZU: trem, portas, grace de 15 s e
 // trava de combate — SSOT compartilhada entre sim offline e autoridade online.
 import { ZU_TRAIN, COMBAT_UNLOCK_MS, LAST_WAGON_STOP_MS, zuTrainPhase, doorWindowOpen, wagonOfIndex, wagonSeatOfIndex, wagonStopMs, wagonJumpWindowOpen, trainRoute, safeJumpPose, platformSlotPose, combatUnlockEpoch, seedHashOf, ZU_ACCIDENTS } from '../src/shared/zuTrain.js';
+import { ZU_ARMORY, armoryLootInstances, armoryActivate } from '../src/shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL na chegada
 // Fase 11 — insígnias OCE jogáveis + patente no nametag (hierarquia canônica do POJ)
 const OFFICER_IDS = SPECIAL_CLASS_OFFICERS.map((o) => o.id);
 
@@ -173,6 +174,9 @@ export class MatchRoom3D {
     this.trainRoutePts = null;
     this.lastWagonArrived = -1; // Task 68 — chegada escalonada dos vagões (a cada 5 s)
     this.trainArrived = false;
+    // F68 — vagão de armamentos com LOOT REAL: instâncias dormentes + trava
+    // idempotente do despertar NA CHEGADA (#stepTrainProtocol → armoryActivate).
+    this.zuArmoryLoot = null; this.zuArmoryOpen = false;
     this.combatUnlockedAnnounced = false;
     this.acidTimer = 0;
     this.tsunamiTimer = 0;
@@ -530,6 +534,13 @@ export class MatchRoom3D {
         this.trainStartedAtEpoch = Date.now();
         this.combatLockedUntil = combatUnlockEpoch(this.trainStartedAtEpoch);
         this.trainRoutePts = trainRoute(this.world.playerSpawn, seedHashOf(this.seed));
+        // F68 — vagão de armamentos com LOOT REAL: as 6 instâncias canônicas
+        // (loot-zu-<crate>, contrato F33) nascem DORMENTES na faixa de descarga
+        // da plataforma e DESPERTAM NA CHEGADA (#stepTrainProtocol →
+        // armoryActivate). RNG dedicado <seed>:zu-armory — o stream :room3d
+        // permanece bit a bit.
+        this.zuArmoryLoot = armoryLootInstances(this.seed, this.trainRoutePts);
+        this.loot.push(...this.zuArmoryLoot);
         // Task 68 — alocação canônica nos VAGÕES (10×10 = 100 operativos):
         // humanos na ordem de entrada + bots na sequência. Escudo de pouso
         // zerado no embarque (entra em vigor no pouso — salto/desembarque).
@@ -2108,6 +2119,14 @@ export class MatchRoom3D {
         disembarked++;
       }
       this.#emitAll('wagonArrived', { wagon: w, stopMs: wagonStopMs(w), disembarked, graceS: ZU_TRAIN.GRACE_S });
+    }
+    // F68 — NA CHEGADA do comboio (ZU_ARMORY.UNLOCK_MS) o vagão de armamentos
+    // DESPERTA o loot REAL: as 6 instâncias loot-zu-* ficam ativas no MESMO
+    // instante em que os fechos ciano abrem no cliente (paridade visual ↔
+    // gameplay). Idempotente — dispara UMA vez por partida.
+    if (!this.zuArmoryOpen && armoryActivate(this.zuArmoryLoot, elapsedMs) > 0) {
+      this.zuArmoryOpen = true;
+      this.#emitAll('zuArmoryOpen', { crates: ZU_ARMORY.CRATES, unlockMs: ZU_ARMORY.UNLOCK_MS, idPrefix: ZU_ARMORY.ID_PREFIX });
     }
     if (!this.trainArrived && this.lastWagonArrived >= ZU_TRAIN.WAGONS - 1) {
       this.trainArrived = true;

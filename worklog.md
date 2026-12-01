@@ -2911,3 +2911,37 @@ Stage Summary:
 - O VEÍCULO do Zu agora é um trem de passageiros DE VERDADE na fase que o jogador mais olha: viagem a bordo com comboio completo (loco aerodinâmica + 10 vagões do protocolo + vagão de armamentos do canônico), interior com 10 lugares, viaduto contínuo — e o olhar da porta mostra o corredor do salto controlado
 - Zero mudança de protocolo/regras: SSOT, sim, room3d e os 45 testes de protocolo intocados; contrato Task 53 (portas/salto/chegada) preservado e re-pinado
 - Custo por frame praticamente inalterado (+3,7% p/ 12 veículos via instancing) — mobile seguro
+
+---
+
+## Sessão 2026-12-02 — F68: FERRAMENTAS DE IA (RAG+MCP+LLM) + INTERIOR POR OPERATIVO + ARMAMENTOS COM LOOT REAL na chegada (end to end)
+
+Task: "Prosseguir desenvolvimento e implementar ferramentas (RAGs e MCPs e LLMs) para aprimorar e otimizar no desenvolvimento dos gráficos e cenários do jogo" (VAST-AI-Research × 9 repos) + "evoluir o interior (assentos individuais por operative)" + "sincronizar o vagão de armamentos com loot real na chegada"
+
+Recon:
+- main @ f5f500e (F67 #422 — anatomia do trem na viagem a bordo); branch novo de origin/main
+- Gap real: interior ainda em blocos (10 lugares = 1 cubo), caixotes do armamento era DECORO sem conteúdo, nenhum pipeline de IA de gráficos
+
+Implementado:
+- SSOT NOVA src/shared/zuArmory.js: vagão de armamentos com LOOT REAL — armoryDropPlan(seed) (6 caixotes do pool armory com anexos por raridade — MESMA rolagem do loot de solo, função pura por seed), armoryLootInstances (contrato F33: loot-zu-<crate> dormentes na faixa de descarga da plataforma), armoryActivate (desperta NA CHEGADA — UNLOCK_MS = ARRIVAL_MS, idempotente); RNG DEDICADO <seed>:zu-armory — streams :sim/:room3d bit a bit intactos (testado); faixa de descarga > 2 m de qualquer slot de desembarque e fora do corredor do salto controlado
+- trainRide3d: ASSENTOS INDIVIDUAIS por operativo (anatomia completa: pedestal/coxim/encosto inclinado/apoio de cabeça/braços — 5 buckets novos + 20 braços; fileiras frente a frente; IDENTIDADE por colete via instanceColor, assento 0 âmbar); caixotes do armamento com plano REAL (fechos ciano tombam e glow acorda NA chegada com a cor da raridade real — import de RARITIES)
+- sim3d + room3d: spawn dormente no embarque + ativação no stepTrainProtocol (evento zuArmoryOpen); main3d passa armoryDropPlan(seed) ao TrainRide + feed no HUD
+- tools/zu-ai (NOVO): vast.manifest.json (9 ferramentas VAST-AI-Research com comando REAL verificado nos READMEs upstream — TripoSR/TripoSG/TripoSplat/TripoSF/UniRig/HoloPart/SkinTokens/AniGen/DetailGen3D), rag.mjs (TF-IDF sem deps sobre as SSOTs canônicas), mcp-server.mjs (JSON-RPC 2.0/stdio, protocolo 2024-11-05 — zu_canon_search/zu_protocol_facts/zu_armory_preview/zu_asset_plan/zu_pipeline_status), zu-ai.mjs (CLI; npm run zu:ai), README.md; clonagem dos 9 repos em ../ai-tools (9/9 presentes)
+- docs/FASE68_ZU_INTERIOR_ARMAMENTOS_IA.md + scripts/f68-showcase.html (vitrine de 5 câmeras)
+
+Testes:
+- test/zu-armory.test.js (8 NOVOS): paridade do plano, pool REAL, RNG dedicado, contrato F33, faixa sem colisão, despertar idempotente
+- test/train-ride-vehicles.test.js: contagens pinadas da nova anatomia + 2 testes F68 (assento individual com identidade/âmbar; armamentos dormente→aberto com raridade REAL no glow)
+- test/zu-ai-tools.test.js (10 NOVOS): RAG (fontes/ranking/deaccento), manifest (9 tools/comandos reais), MCP in-process + handshake de PROCESSO REAL via stdio
+- Suíte FULL: 1311 testes — 1283 pass / 19 fail / 9 skip; as 19 são EXATAMENTE o baseline de infra pré-existente (pg/redis/tweetnacl ausentes — lista 1:1 do worklog F53); protocolo/trem/armory/IA 100% verdes
+- E2E visual (vite 5199 + Chrome real): 5 capturas em artifacts/f68/ (interior com poltronas individuais, porta canônica, armamentos fechado EM ROTA vs ABERTO NA chegada com glow por raridade, loot na faixa de descarga com pads hexagonais + feixes)
+
+GitHub:
+- Branch feat/f68-zu-interior-assentos-loot-ia (de origin/main @ f5f500e) → PR → CI → merge → Pages (hash verificado)
+- Token via convenção do repo (PB-07 — nunca em arquivos/log/PR)
+
+Stage Summary:
+- O vagão da câmera agora é um SALÃO de passageiros: 10 poltronas individuais com a identidade de cada operativo (assento do jogador em âmbar) — fim dos blocos anônimos
+- O vagão de ARMAMENTOS carrega loot REAL do mundo: 6 caixotes dormentes que DESPERTAM NA CHEGADA (mesma rolagem/pool do solo, RNG dedicado) — visual (fechos + glow por raridade) e gameplay (instâncias na plataforma) em paridade pela MESMA função pura
+- Pipeline de IA integrado ao dev: RAG canônico + MCP com 5 tools + director que encadeia as 9 ferramentas VAST-AI — gráficos/cenários novos passam a nascer do documento canônico, não da imaginação do modelo
+- Zero mudança de regras: SSOT Task 53/68 intacta (10×10, 5 s, escudo 15 s); armory 100% aditivo

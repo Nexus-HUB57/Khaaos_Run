@@ -36,6 +36,7 @@ import { TrainIntro } from './trainIntro.js';
 // Task 53 — TREM OFICIAL DO ZU: viagem a bordo + SSOT do protocolo (fases/grace)
 import { TrainRide } from './trainRide3d.js';
 import { ZU_TRAIN, zuTrainPhase, trainRoute, seedHashOf } from '../shared/zuTrain.js';
+import { armoryDropPlan } from '../shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL
 import { buildWorldLayout as getWorldLayoutForTrain } from './layout3d.js';
 import { SurvivalFX } from './survivalfx3d.js';
 import { DeathDecalSystem } from './decals3d.js'; // Fase 20 — decal de morte direcional (LOD/decals)
@@ -940,6 +941,9 @@ export class Game3D {
         scene: this.scene,
         route: this.sim.trainRoutePts ?? trainRoute(spawn, seedHashOf(this.seed)),
         startAt,
+        // F68 — plano REAL dos caixotes do vagão de armamentos (MESMA função
+        // pura da SSOT: paridade visual ↔ autoridade pelo MESMO seed).
+        armoryPlan: this.seed != null ? armoryDropPlan(this.seed) : null,
         onDone: (reason) => this.#endTrainRide(reason),
         onPhase: (phase) => this.#onTrainPhase(phase),
       });
@@ -2071,6 +2075,11 @@ export class Game3D {
           break;
         case 'botDoorJump':
           this.hud.feed('ZU', `Operativo do vagão ${Number(e.wagon ?? 0) + 1} executou SALTO CONTROLADO (prevenção de acidentes ativa).`, '');
+          break;
+        // F68 — vagão de armamentos DESPERTA na chegada: loot REAL do resgate
+        // disponível na faixa de descarga da plataforma.
+        case 'zuArmoryOpen':
+          this.hud.feed('ZU', `VAGÃO DE ARMAMENTOS ABERTO — ${e.crates ?? 6} caixotes com loot REAL na plataforma do resgate (fechos ciano).`, 'good');
           break;
         case 'hurt':
           if (e.kind === 'ring') {

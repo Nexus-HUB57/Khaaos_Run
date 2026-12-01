@@ -1,0 +1,111 @@
+{
+  "$schema": "zu-ai/vast-manifest-v1",
+  "name": "Khaaos Run — Pipeline de IA Generativa 3D (VAST-AI-Research)",
+  "description": "Registro canônico das ferramentas de IA (RAG + MCP + LLM-director) para aprimorar e otimizar o desenvolvimento dos gráficos e cenários do jogo. Cada ferramenta tem papel, estágio do pipeline e comando REAL verificado no README do repositório upstream.",
+  "version": "1.0.0",
+  "cloneDirEnv": "ZU_AI_TOOLS_DIR",
+  "cloneDirCandidates": ["../ai-tools", "ai-tools", "/home/z/my-project/ai-tools"],
+  "stages": ["text-to-3d", "image-to-3d", "reconstruction", "gaussians", "segmentation", "rigging", "skinning", "animation", "detailing"],
+  "pipeline": {
+    "asset_estatico": ["image-to-3d", "detailing", "import"],
+    "personagem": ["image-to-3d", "segmentation", "rigging", "skinning", "animation", "import"],
+    "cenario": ["gaussians", "reconstruction", "import"]
+  },
+  "tools": [
+    {
+      "id": "triposr",
+      "repo": "VAST-AI-Research/TripoSR",
+      "url": "https://github.com/VAST-AI-Research/TripoSR",
+      "role": "Imagem 2D → mesh 3D rápido (feed-forward, sem otimização por amostragem)",
+      "stage": "image-to-3d",
+      "entrypoint": "run.py",
+      "command": "python run.py <imagem.png> --output-dir output/",
+      "useInKhaaos": "Protótipos rápidos de props (assentos do trem, caixotes ZU, loot) a partir de concept art."
+    },
+    {
+      "id": "triposg",
+      "repo": "VAST-AI-Research/TripoSG",
+      "url": "https://github.com/VAST-AI-Research/TripoSG",
+      "role": "Imagem → mesh de alta qualidade (rectified-flow transformer)",
+      "stage": "image-to-3d",
+      "entrypoint": "scripts/inference_triposg.py",
+      "command": "python -m scripts.inference_triposg --image-input <imagem.png> --faces 5000 --output-path ./output.glb",
+      "useInKhaaos": "Versões de alta fidelidade dos veículos do Zu (vagões, locomotiva) e gear de loot."
+    },
+    {
+      "id": "triposplat",
+      "repo": "VAST-AI-Research/TripoSplat",
+      "url": "https://github.com/VAST-AI-Research/TripoSplat",
+      "role": "Imagem → 3D Gaussians (cenários/esplats leves para backdrop)",
+      "stage": "gaussians",
+      "entrypoint": "run_gradio.py",
+      "command": "python run_gradio.py  # ckpts: snapshot_download('VAST-AI/TripoSplat', local_dir='ckpts/')",
+      "useInKhaaos": "Cenários de fundo dos mundos (W3/W4) e skyline do Ring a partir de matte paintings."
+    },
+    {
+      "id": "triposf",
+      "repo": "VAST-AI-Research/TripoSF",
+      "url": "https://github.com/VAST-AI-Research/TripoSF",
+      "role": "Reconstrução 3D feed-forward (TripoSFVAE) — malha densa adaptativa",
+      "stage": "reconstruction",
+      "entrypoint": "inference.py",
+      "command": "python inference.py --config configs/inference.yaml  # + app.py (gradio)",
+      "useInKhaaos": "Reconstrução de estruturas dos distritos para biblioteca de interiores."
+    },
+    {
+      "id": "unirig",
+      "repo": "VAST-AI-Research/UniRig",
+      "url": "https://github.com/VAST-AI-Research/UniRig",
+      "role": "Auto-rigging: esqueleto + skin weights por LLM/VLM sobre o mesh",
+      "stage": "rigging",
+      "entrypoint": "launch/inference/generate_skeleton.sh",
+      "command": "bash launch/inference/generate_skeleton.sh --input <asset.glb> --output <skeleton.fbx> && bash launch/inference/generate_skin.sh --input <skeleton.fbx> --output <skin.fbx> && bash launch/inference/merge.sh --source <skeleton.fbx> --target <asset.glb> --output <rigged.glb>",
+      "useInKhaaos": "Rig automático dos operativos/fauna antes da animação."
+    },
+    {
+      "id": "holopart",
+      "repo": "VAST-AI-Research/HoloPart",
+      "url": "https://github.com/VAST-AI-Research/HoloPart",
+      "role": "Decomposição de mesh em PARTES 3D ambientadas (masks por face)",
+      "stage": "segmentation",
+      "entrypoint": "scripts/inference_holopart.py",
+      "command": "python -m scripts.inference_holopart --mesh-input <asset.glb>",
+      "useInKhaaos": "Separar vagão em partes (portas/bogies/calota) para LOD e personalização."
+    },
+    {
+      "id": "skintokens",
+      "repo": "VAST-AI-Research/SkinTokens",
+      "url": "https://github.com/VAST-AI-Research/SkinTokens",
+      "role": "Skinning de alta qualidade (tokens de pele sobre rig, via Blender/bpy)",
+      "stage": "skinning",
+      "entrypoint": "demo.py",
+      "command": "python demo.py --input <asset.glb> --output results/<asset>.glb --use_skeleton --use_transfer",
+      "useInKhaaos": "Transferir pesos de skin para variantes de operativos sem re-rig."
+    },
+    {
+      "id": "anigen",
+      "repo": "VAST-AI-Research/AniGen",
+      "url": "https://github.com/VAST-AI-Research/AniGen",
+      "role": "Geração de ANIMAção a partir de condição (imagem/motion)",
+      "stage": "animation",
+      "entrypoint": "example.py",
+      "command": "python example.py --image_path assets/cond_images/<cond>.png  # edição: python edit.py --asset <asset> --recon <recon_dir> --mask <recon_dir>/dynamic_mask --name <clip>",
+      "useInKhaaos": "Clips de animação (corrida/salto controlado do protocolo ZU) para o AnimationBP."
+    },
+    {
+      "id": "detailgen3d",
+      "repo": "VAST-AI-Research/DetailGen3D",
+      "url": "https://github.com/VAST-AI-Research/DetailGen3D",
+      "role": "Refinamento de DETALHE geométrico sobre mesh existente (image-guided)",
+      "stage": "detailing",
+      "entrypoint": "scripts/inference_detailgen3d.py",
+      "command": "python scripts/inference_detailgen3d.py --mesh-input <asset.glb> --image-input <ref.png> --output-path ./output.glb",
+      "useInKhaaos": "Adicionar relevo/anatomia (janelas, fechos ciano, soldas) aos assets low-poly do jogo."
+    }
+  ],
+  "runtime": {
+    "requirements": "Python >= 3.8 (PyTorch + CUDA recomendado; alguns repos exigem 3.10/3.11)",
+    "gpu": "A inferência real dos modelos roda em máquina com GPU — este sandbox integra e ORQUESTRA (manifest + RAG + MCP + director); a geração pesada é delegada ao runner dedicado.",
+    "note": "Os comandos acima são copiados 1:1 dos READMEs upstream em 2026-12; revisitar os repos quando upstream mudar."
+  }
+}
