@@ -11,6 +11,9 @@
 //   zu_asset_plan      — LLM-DIRECTOR determinístico: mapeia um pedido de
 //                        gráfico/cenário na cadeia de ferramentas VAST-AI
 //                        (manifest vast.manifest.json) com os comandos reais
+//   zu_asset_validate — GUARDA-CANÔNICO (F69): valida um plano de geometria
+//                        contra as ZONAS da SSOT (grade de desembarque, corredor
+//                        do salto, doca de resgate, contagens e tempos)
 //   zu_pipeline_status — quais ferramentas estão clonadas/disponíveis
 //
 // Protocolo: initialize / notifications/initialized / tools/list / tools/call
@@ -22,6 +25,7 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defaultIndex, search } from './rag.mjs';
+import { validateAssetPlan } from './validate.mjs';
 import { ZU_TRAIN, trainRoute, seedHashOf } from '../../src/shared/zuTrain.js';
 import { ZU_ARMORY, armoryDropPlan, armoryLootInstances } from '../../src/shared/zuArmory.js';
 
@@ -161,6 +165,21 @@ const TOOLS = [
     description: 'LLM-DIRECTOR: mapeia um pedido de gráfico/cenário na cadeia de ferramentas VAST-AI (comandos reais do manifest) + passo de consulta canônica. Determinístico, offline.',
     inputSchema: { type: 'object', properties: { request: { type: 'string', description: 'Ex.: "novo vagão de passageiros com interior" | "personagem operativo animado" | "cenário do Ring"' } }, required: ['request'] },
     run: ({ request }) => planAsset(request),
+  },
+  {
+    name: 'zu_asset_validate',
+    description: 'GUARDA-CANÔNICO (F69): valida um plano de gráfico/cenário contra as ZONAS da SSOT — grade de desembarque (platformSlotPose), corredor do salto controlado (safeJumpPose), doca de resgate (armorySlotPose), pé-direito, contagens 10×10 e tempos do protocolo. Retorna violações com a regra e a referência do canônico.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        plan: {
+          type: 'object',
+          description: "Plano a validar. kind 'station': { kind, parts:[{role: column|lamp|roof|pad|prop, along, lat, y}], drawCalls }; kind 'counts': { kind, counts:{wagons,seatsPerWagon,crates}, timings:{arrivalMs,wagonGapMs,graceS} }",
+        },
+      },
+      required: ['plan'],
+    },
+    run: ({ plan }) => validateAssetPlan(plan),
   },
   {
     name: 'zu_pipeline_status',

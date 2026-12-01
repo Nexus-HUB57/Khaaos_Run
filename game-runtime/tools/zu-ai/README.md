@@ -11,18 +11,18 @@ canônico**. Três camadas:
  ┌──────────────────────────────┐   ┌─────────────────────────────────────┐
  │ LLM-DIRECTOR (zu_asset_plan) │   │ RAG canônico (rag.mjs)              │
  │ domínio → cadeia VAST-AI     │◄──│ TF-IDF sobre SSOTs (zuTrain/        │
- │ comandos reais do manifest   │   │ zuArmory/loot/README) — "o que o    │
- └──────────────┬───────────────┘   │ canônico diz sobre X"               │
+ │ comandos reais do manifest   │   │ zuArmory/estação/loot/README) —     │
+ └──────────────┬───────────────┘   │ "o que o canônico diz sobre X"      │
                 │                   └─────────────────────────────────────┘
                 ▼                     ▲
  ┌──────────────────────────────┐     │
  │ MCP SERVER (mcp-server.mjs)  │─────┘  JSON-RPC 2.0 / stdio — o agente de
  │ zu_canon_search · zu_protocol│        código consome como ferramentas
  │ facts · zu_armory_preview ·  │
- │ zu_asset_plan · pipeline     │
- └──────────────┬───────────────┘
-                ▼
- ┌──────────────────────────────┐
+ │ zu_asset_plan · GUARDA (F69) │───► zu_asset_validate: o plano de geometria
+ └──────────────┬───────────────┘      confere contra as ZONAS da SSOT
+                ▼                      (grade de desembarque, corredor do
+ ┌──────────────────────────────┐      salto, doca de resgate, contagens)
  │ VAST-AI-Research (9 repos)   │  TripoSR · TripoSG · TripoSplat · TripoSF
  │ vast.manifest.json           │  UniRig · HoloPart · SkinTokens · AniGen
  │ (comandos reais dos READMEs) │  DetailGen3D — inferência em runner GPU
@@ -60,6 +60,7 @@ node tools/zu-ai/zu-ai.mjs search "vagões chegam a cada 5 segundos" # RAG
 node tools/zu-ai/zu-ai.mjs plan "interior do vagão com assentos"    # director
 node tools/zu-ai/zu-ai.mjs armory <seed>                            # loot REAL dos caixotes
 node tools/zu-ai/zu-ai.mjs facts                                    # SSOT do protocolo
+node tools/zu-ai/zu-ai.mjs validate '<plan.json>'                   # GUARDA-CANÔNICO (F69)
 ```
 
 ## MCP (agente de código)
@@ -70,10 +71,24 @@ node tools/zu-ai/mcp-server.mjs          # stdio: JSON-RPC 2.0 / MCP 2024-11-05
 ```
 
 Tools: `zu_canon_search` · `zu_protocol_facts` · `zu_armory_preview` ·
-`zu_asset_plan` · `zu_pipeline_status`.
+`zu_asset_plan` · `zu_asset_validate` (F69 — guarda-canônico) · `zu_pipeline_status`.
+
+## Guarda-canônico (F69)
+
+Todo plano de geometria/cenário passa pelo `zu_asset_validate` ANTES de virar
+código — violações voltam com a regra e a REFERÊNCIA do canônico:
+
+- `R-ST-01` grade-livre — props FORA da grade de desembarque (`platformSlotPose`);
+- `R-ST-02` corredor — nada obstrui o salto controlado (`safeJumpPose`, lat ≤ 7.85);
+- `R-ST-03` pé-direito — cobertura ACIMA do envelope do trem (base ≥ 8.9 m);
+- `R-ST-04` doca — pads sobre as poses REAIS de `armorySlotPose`;
+- `R-ST-05` orçamento — draw calls do cenário ≤ 12;
+- `R-CT-01/02` contagens e tempos do protocolo 10×10 (10 vagões · 10 lugares ·
+  6 caixotes · chegada 16 s · passo 5 s · grace 15 s).
 
 ## Testes
 
-`test/zu-ai-tools.test.js` (10) — RAG (fontes/ranking/deaccento), manifest
-(9 tools, stages, comandos), MCP in-process (handshake/list/call/erros) e
-handshake de PROCESSO REAL via stdio.
+`test/zu-ai-tools.test.js` (13) — RAG (fontes/ranking/deaccento + estação),
+manifest (9 tools, stages, comandos), MCP in-process (handshake/list/call/
+erros + `zu_asset_validate`), zonas do validador e handshake de PROCESSO REAL
+via stdio.

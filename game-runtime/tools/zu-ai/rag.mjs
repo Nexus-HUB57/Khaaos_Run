@@ -24,6 +24,7 @@ export const CANON_SOURCES = [
   { id: 'ssot-zu-armory', path: 'src/shared/zuArmory.js' },
   { id: 'catalogo-loot', path: 'src/shared/weapons.js' },
   { id: 'trem-3d', path: 'src/game3d/trainRide3d.js' },
+  { id: 'estacao-3d', path: 'src/game3d/station3d.js' }, // F69 — estação da chegada (zonas canônicas)
   { id: 'manifest-ia', path: 'tools/zu-ai/vast.manifest.json' },
 ];
 

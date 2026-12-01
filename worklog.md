@@ -2945,3 +2945,32 @@ Stage Summary:
 - O vagão de ARMAMENTOS carrega loot REAL do mundo: 6 caixotes dormentes que DESPERTAM NA CHEGADA (mesma rolagem/pool do solo, RNG dedicado) — visual (fechos + glow por raridade) e gameplay (instâncias na plataforma) em paridade pela MESMA função pura
 - Pipeline de IA integrado ao dev: RAG canônico + MCP com 5 tools + director que encadeia as 9 ferramentas VAST-AI — gráficos/cenários novos passam a nascer do documento canônico, não da imaginação do modelo
 - Zero mudança de regras: SSOT Task 53/68 intacta (10×10, 5 s, escudo 15 s); armory 100% aditivo
+
+## Sessão 2026-12-02 — F69: ESTAÇÃO CANÔNICA DO ZU na chegada + GUARDA-CANÔNICO de assets (pipeline de IA EM USO, end to end)
+
+Task: "Prosseguir end to end" — continuação do pipeline de IA (RAG/MCP/LLM, F68): o director agora PLANEJA, a geometria nasce do documento canônico e o NOVO guarda-canônico VALIDA o resultado contra as ZONAS da SSOT. Alvo do plano (`zu_asset_plan "estação do mundo na chegada do trem"`): a ESTAÇÃO DO MUNDO — até a F69 o desembarque pousava em terreno vazio.
+
+Recon:
+- main @ 5f2adee (F68 #423 merged, Pages OK); 9/9 ferramentas VAST-AI clonadas (../ai-tools); suíte local 100% verde após npm install (tweetnacl etc.)
+- Gap real: a chegada não tinha NENHUMA arquitetura — grade de desembarque (platformSlotPose) e faixa de resgate (armorySlotPose) existiam só como poses; pipeline de IA não tinha guarda de SAÍDA (anti-invenção só na entrada)
+
+Implementado:
+- src/game3d/station3d.js (NOVO): ZuStation — plataforma sobre a grade canônica (laje 19×25.2, topo +0.02 = plano de pouso y 0), faixa de borda âmbar, MARQUISE TERMINAL em y 9.05 (ACIMA do envelope do trem: AC 8.75 — viaduto+comboio passam sob, ZERO interseção), 6 colunas piso→teto em lateral ±11.9 (FORA da grade ±10.8 e FORA do corredor do salto 7.85), 4 lampes, DOCA DE RESGATE (laje topo 0.5 + cobertura) com 6 pads ciano nas poses REAIS de armorySlotPose(route,c) — o loot-zu-* da autoridade pousa SOBRE cada pad; ZU_STATION (zonas canônicas exportadas); 12 draw calls (1 única + 11 instanciadas), estática (sem update — custo por frame ZERO), noCamBlock em toda a malha, dispose limpo; main3d cria junto com a viagem e ela PERSISTE após o handover
+- tools/zu-ai/validate.mjs (NOVO): GUARDA-CANÔNICO — validateAssetPlan(plan) com R-ST-01 grade-livre / R-ST-02 corredor do salto / R-ST-03 pé-direito (base ≥ 8.9) / R-ST-04 doca (poses reais, tol 1.2 m) / R-ST-05 orçamento ≤ 12 dc / R-CT-01 contagens 10×10+6 / R-CT-02 tempos 16s·5s·15s; violações com regra + REFERÊNCIA do canônico
+- mcp-server.mjs: 6ª tool zu_asset_validate (MCP 2024-11-05); zu-ai.mjs: CLI validate (argv/--file/stdin); rag.mjs: estação indexada como fonte canônica (estacao-3d); README do pipeline atualizado (guarda-canônico documentado)
+- docs/FASE69_ESTACAO_CHEGADA_VALIDADOR_IA.md + scripts/f69-showcase.html (vitrine de 4 câmeras)
+
+Testes:
+- test/zu-station.test.js (11 NOVOS): zonas = fórmulas da SSOT; plataforma cobre os extremos canônicos; colunas fora da grade E do corredor; marquise acima do envelope do trem; pads = paridade armorySlotPose (1e-6) com loot y 0.55 sobre o topo 0.5; custos (12 dc, update ausente); noCamBlock; dispose; AUTOVALIDAÇÃO da estação real no guarda-canônico + pesca de 5 violações reais (R-ST-01..05)
+- test/zu-ai-tools.test.js (10 → 13): estação no RAG; zu_asset_validate no MCP (ok + drift rejeitado); zonas do validador = zonas da estação (fonte única)
+- Suíte FULL: 1404 testes — 1391 pass / 0 fail / 13 skip (baseline de infra inalterado); bench 0.0018 ms/frame O(1)
+- E2E visual (vite 5199 + Chrome real): 4 capturas em artifacts/f69/ (porta-aproximação, estacao-marquise, doca-resgate, aerea-grade); a vitrine PESCOU o bug de interseção trem×marquise (cobertura a 4.7 m atravessava o corpo do trem 4.2–6.75) — corrigido para salão terminal ACIMA do comboio ANTES do commit
+
+GitHub:
+- Branch feat/f69-estacao-chegada-ia (de origin/main @ 5f2adee) → PR → CI → merge → Pages (hash verificado)
+- Token via convenção do repo (PB-07 — nunca em arquivos/log/PR)
+
+Stage Summary:
+- A CHEGADA do Zu agora tem ESTAÇÃO DE VERDADE: plataforma na grade canônica 10×10, marquise terminal acima do comboio, doca de resgate com os pads onde o loot REAL pousa — o cenário nasceu do plano do director (RAG → zu_asset_plan) e AUTOVALIDA no guarda-canônico
+- Pipeline de IA fechou o LAÇO: director planeja → geometria implementada → zu_asset_validate confere contra as ZONAS da SSOT (grade de desembarque, corredor do salto, doca, contagens, tempos) — cenário novo sem violação canônica não passa
+- Zero mudança de regras: SSOT Task 53/68 intacta; estação é apresentação estática (12 dc, custo por frame zero)
