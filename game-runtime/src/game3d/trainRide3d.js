@@ -32,8 +32,23 @@
 //     pura; as partes repetidas (carcaças, calotas, janelas, folhas, rodas,
 //     castelos, gangues, luzes de teto, pilares…) vivem em InstancedMesh —
 //     ~200 peças em ~17 draw calls, zero alocação por frame.
+//
+// Fase 68 — INTERIOR POR OPERATIVO + ARMAMENTOS COM LOOT REAL:
+//   • ASSENTOS INDIVIDUAIS por operativo (protocolo 10×10): anatomia completa
+//     de poltrona ferroviária (pedestal, coxim, encosto inclinado, apoio de
+//     cabeça e braços) com a IDENTIDADE do operativo pintada no assento —
+//     coxim/encosto na MESMA paleta do colete (assento 0 = âmbar, o do jogador);
+//     fileiras frente a frente como num salão de passageiros real;
+//   • VAGÃO DE ARMAMENTOS sincronizado com o CONTRATO REAL de loot (SSOT
+//     src/shared/zuArmory.js): os 6 caixotes recebem o plano determinístico
+//     do seed (armoryDropPlan) e DESPERTAM NA CHEGADA — fecho ciano tomba e o
+//     conteúdo sobe em glow pela RARIDADE real do item (mesma tabela de
+//     raridades do loot de solo); a autoridade desperta as instâncias
+//     loot-zu-<crate> na plataforma (armoryActivate) no MESMO instante.
 import * as THREE from 'three';
 import { ZU_TRAIN, zuTrainPhase, doorWindowOpen, trainPoseAtInto, trainDoorJumpPose } from '../shared/zuTrain.js';
+import { ZU_ARMORY } from '../shared/zuArmory.js';
+import { RARITIES } from '../shared/weapons.js';
 
 const FLOOR_Y = 4.2;          // piso do vagão no viaduto (m)
 const EYE_Y = 1.5;            // altura do olhar dentro do vagão
@@ -63,8 +78,12 @@ function mat(color, { metal = 0.55, rough = 0.55, emissive = null, emissiveInten
 }
 
 export class TrainRide {
-  constructor({ scene, route, startAt = 0, onJump = null, onDone = null, onPhase = null } = {}) {
+  constructor({ scene, route, startAt = 0, onJump = null, onDone = null, onPhase = null, armoryPlan = null } = {}) {
     this.scene = scene; this.route = route;
+    // F68 — plano REAL dos caixotes do vagão de armamentos (paridade com a
+    // autoridade: MESMO armoryDropPlan(seed) da SSOT zuArmory).
+    this.armoryPlan = (Array.isArray(armoryPlan) && armoryPlan.length === ZU_ARMORY.CRATES) ? armoryPlan : null;
+    this.armoryOpenT = 0; this.armoryCrates = [];
     const dx = route.x1 - route.x0, dz = route.z1 - route.z0;
     const len = Math.hypot(dx, dz) || 1;
     this.routeFrame = Object.freeze({ dx, dz, len, ux: dx / len, uz: dz / len, rx: -dz / len, rz: dx / len, heading: -Math.atan2(dz, dx) });
@@ -117,7 +136,13 @@ export class TrainRide {
       ac: new THREE.BoxGeometry(2.0, .3, 1.8),
       vent: new THREE.BoxGeometry(.5, .16, .9),
       light: new THREE.BoxGeometry(6.5, .05, .42),
-      seat: new THREE.BoxGeometry(1.0, .4, .8),
+      // F68 — anatomia do ASSENTO INDIVIDUAL (poltrona ferroviária)
+      seatPed: new THREE.BoxGeometry(.55, .14, .55),
+      seatCush: new THREE.BoxGeometry(.95, .16, .78),
+      seatBack: new THREE.BoxGeometry(.95, .60, .13),
+      seatHeadR: new THREE.BoxGeometry(.52, .20, .11),
+      seatArm: new THREE.BoxGeometry(.09, .34, .60),
+      crateGlow: new THREE.BoxGeometry(.42, .42, .42),
       torso: new THREE.BoxGeometry(.52, .68, .34),
       head: new THREE.BoxGeometry(.26, .26, .26),
       pillar: new THREE.CylinderGeometry(.55, .8, TRACK_Y - .44, 10),
@@ -154,7 +179,14 @@ export class TrainRide {
     put('ac', W, geo.ac, DARK);
     put('pillar', 9, geo.pillar, CONCRETE);
     put('pierCap', 9, geo.pierCap, CONCRETE);
-    put('seat', W, geo.seat, FLOOR_C);                       // 10 lugares (protocolo 10×10)
+    // F68 — assentos INDIVIDUAIS por operativo (protocolo 10×10): anatomia
+    // completa em vez de blocos; coxim/encosto ganham IDENTIDADE (cor do
+    // colete do operativo daquele lugar) via instanceColor.
+    put('seatPed', W, geo.seatPed, DARK);                    // pedestal (10)
+    put('seatCush', W, geo.seatCush, FLOOR_C);               // coxim (10 — cor por operativo)
+    put('seatBack', W, geo.seatBack, FLOOR_C);               // encosto (10 — cor por operativo)
+    put('seatHeadR', W, geo.seatHeadR, DARK);                // apoio de cabeça (10)
+    put('seatArm', W * 2, geo.seatArm, DARK);                // braços laterais (20)
     put('torso', W, geo.torso, STEEL);
     put('head', W, geo.head, STEEL);
 
@@ -284,25 +316,40 @@ export class TrainRide {
     addM(wagon0, geo.vent, DARK, { x: 2.1, y: 8.52, z: 0 });
     for (const px of [0.7, 4.7]) addM(wagon0, new THREE.CylinderGeometry(.03, .03, 2.2, 8), RUBBER, { x: px, y: FLOOR_Y + 1.1, z: 1.35 });
     addM(wagon0, new THREE.BoxGeometry(12, .05, .05), RUBBER, { x: -1.5, y: FLOOR_Y + 1.85, z: -1.35 });
-    // 10 lugares canônicos (protocolo 10×10): 5 no banco −Z + 5 no lado da porta
+    // F68 — ASSENTOS INDIVIDUAIS POR OPERATIVO (protocolo 10×10): 5 assentos
+    // na fileira −Z + 5 no lado da porta, FRENTE A FRENTE como num salão real;
+    // cada lugar recebe a anatomia completa E a identidade do operativo que
+    // ocupa aquele lugar no protocolo (coxim/encosto na paleta do colete;
+    // lugar 0 = âmbar, assinatura do jogador — wagonSeatOfIndex(0) = 0).
     const seatXs = [[-6.2, -4.0, -1.8, 0.4, 2.6], [-7.0, -5.6, -4.2, -2.8, -1.4]];
     const seatZs = [-1.05, 1.0];
-    const torsoIM = bucket.torso, headIM = bucket.head, seatIM = bucket.seat;
+    const PLAYER_SEAT_HEX = 0xd99a2b;
+    const torsoIM = bucket.torso, headIM = bucket.head;
     const color = new THREE.Color();
     for (let s = 0; s < ZU_TRAIN.WAGON_CAPACITY; s++) {
       const side = s < 5 ? 0 : 1;
       const sx = seatXs[side][side === 0 ? s : s - 5], sz = seatZs[side];
-      dummy.position.set(sx, FLOOR_Y + .42, sz); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
-      seatIM.setMatrixAt(seatIM.count++, dummy.matrix);
-      dummy.position.set(sx, FLOOR_Y + .85, sz); dummy.updateMatrix();
+      const face = side === 0 ? 1 : -1;                     // fileiras frente a frente
+      const seatHex = s === 0 ? PLAYER_SEAT_HEX : vestColors[s % vestColors.length];
+      add('seatPed', sx, FLOOR_Y + .07, sz);
+      add('seatCush', sx, FLOOR_Y + .22, sz);
+      bucket.seatCush.setColorAt(bucket.seatCush.count - 1, color.setHex(seatHex));  // identidade do operativo
+      add('seatBack', sx, FLOOR_Y + .52, sz - face * .44, { rx: -face * .1 });
+      bucket.seatBack.setColorAt(bucket.seatBack.count - 1, color.setHex(seatHex));  // identidade do operativo
+      add('seatHeadR', sx, FLOOR_Y + .92, sz - face * .47, { rx: -face * .1 });
+      add('seatArm', sx - .52, FLOOR_Y + .42, sz);
+      add('seatArm', sx + .52, FLOOR_Y + .42, sz);
+      dummy.position.set(sx, FLOOR_Y + .65, sz); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
       torsoIM.setMatrixAt(torsoIM.count++, dummy.matrix);
-      torsoIM.setColorAt(torsoIM.count - 1, color.setHex(vestColors[s % vestColors.length]));
-      dummy.position.set(sx, FLOOR_Y + 1.3, sz); dummy.updateMatrix();
+      torsoIM.setColorAt(torsoIM.count - 1, color.setHex(seatHex));
+      dummy.position.set(sx, FLOOR_Y + 1.14, sz); dummy.updateMatrix();
       headIM.setMatrixAt(headIM.count++, dummy.matrix);
       headIM.setColorAt(headIM.count - 1, color.setHex(skinColors[s % skinColors.length]));
     }
     torsoIM.instanceColor.needsUpdate = true;
     headIM.instanceColor.needsUpdate = true;
+    bucket.seatCush.instanceColor.needsUpdate = true;
+    bucket.seatBack.instanceColor.needsUpdate = true;
     addBogies(WAGON_CX(0));
     this.wagons = [wagon0];
     for (let w = 1; w < W; w++) {
@@ -372,10 +419,20 @@ export class TrainRide {
     addM(supply, new THREE.BoxGeometry(14, .3, 3.0), DARK, { y: FLOOR_Y + .15 });           // plataforma
     for (const side of [-1, 1]) addM(supply, new THREE.BoxGeometry(14, .25, .1), STEEL, { y: FLOOR_Y + .42, z: side * 1.45 });
     for (const ex of [-6.85, 6.85]) addM(supply, new THREE.BoxGeometry(.3, .5, 2.9), STEEL, { x: ex, y: FLOOR_Y + .35 });
+    // F68 — conteúdo REAL dos caixotes: o plano determinístico do seed
+    // (armoryDropPlan — MESMA função da autoridade) pinta o glow de cada
+    // caixote com a raridade REAL do loot que a chegada desperta na
+    // plataforma; sem plano (testes/legado) o glow ciano canônico permanece.
     for (let i = 0; i < 6; i++) {
       const cxp = [-4.2, 0, 4.2][i % 3], czp = i < 3 ? -.72 : .72;
       const crate = addM(supply, new THREE.BoxGeometry(.95, .65, .6), CRATE, { x: cxp, y: FLOOR_Y + .63, z: czp, ry: (i % 2 ? 1 : -1) * .06 });
-      addM(crate, new THREE.BoxGeometry(.3, .05, .12), CLASP, { y: .36 });                  // fecho ciano (canônico ZU)
+      const clasp = addM(crate, new THREE.BoxGeometry(.3, .05, .12), CLASP, { y: .36 });    // fecho ciano (canônico ZU)
+      const rarity = this.armoryPlan?.[i]?.rarity ?? null;
+      const hex = rarity && RARITIES[rarity] ? new THREE.Color(RARITIES[rarity].color).getHex() : 0x42d9de;
+      const glowMat = mat(hex, { metal: .2, rough: .35, emissive: hex, emissiveIntensity: 1.25, opacity: .85 });
+      const glow = addM(crate, geo.crateGlow, glowMat, { y: .95 });
+      glow.scale.setScalar(.001);                                                          // desperta NA CHEGADA
+      this.armoryCrates.push({ clasp, glow });
     }
     addBogies(SUPPLY_X);
     this.supplyWagon = supply;
@@ -399,6 +456,18 @@ export class TrainRide {
     const slide = this.doorOpenT * (DOOR_W / 2 + 0.06);
     this.doorL.position.x = DOOR_X0 + DOOR_W / 4 - slide;
     this.doorR.position.x = DOOR_X0 + 3 * DOOR_W / 4 + slide;
+    // F68 — vagão de armamentos: na CHEGADA do comboio (ZU_ARMORY.UNLOCK_MS)
+    // os fechos ciano tombam e o conteúdo REAL sobe em glow pela raridade —
+    // o MESMO instante em que a autoridade desperta as instâncias loot-zu-*
+    // na plataforma (armoryActivate — paridade visual ↔ gameplay).
+    const wantOpen = this.elapsedMs >= ZU_ARMORY.UNLOCK_MS ? 1 : 0;
+    this.armoryOpenT += (wantOpen - this.armoryOpenT) * Math.min(1, dt * 3.2);
+    for (const c of this.armoryCrates) {
+      c.clasp.rotation.x = -this.armoryOpenT * Math.PI / 2;
+      c.glow.scale.setScalar(Math.max(.001, this.armoryOpenT));
+      c.glow.position.y = .95 + this.armoryOpenT * .18;
+      c.glow.rotation.y += dt * 1.4;
+    }
     // pose pura compartilhada (idêntica à autoridade) + balanço de via
     const pose = trainPoseAtInto(this.elapsedMs, this.route, this.pose);
     this.group.position.set(pose.x, 0, pose.z);

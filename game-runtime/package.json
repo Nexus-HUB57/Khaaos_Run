@@ -20,7 +20,8 @@
     "test:soak": "node --test test/soak.test.js",
     "test:equipped-budget": "node scripts/audit-character-triangle-budget.mjs",
     "coverage": "c8 --extension=.js --all --include='server/**/*.js' --include='src/**/*.js' --exclude='test/**' --exclude='scripts/**' --reporter=text --reporter=lcov --reporter=json-summary --reports-dir=coverage npm test",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "zu:ai": "node tools/zu-ai/zu-ai.mjs"
   },
   "dependencies": {
     "blakejs": "^1.2.1",
