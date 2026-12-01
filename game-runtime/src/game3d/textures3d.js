@@ -1307,6 +1307,50 @@ function mossCanvas() {
   noise(x, 256, .16, .45);
   return c;
 }
+// T74-opt T03 — ASFALTO RACHADO (DOCX W1: "a floresta tomando a cidade,
+// MUSGO e GRAMAS por todos os lados, pouco asfalto"): asfalto velho com
+// rachaduras orgânicas e MUSGO invadindo as juntas — a floresta devora a cidade.
+function crackAsphaltCanvas() {
+  const [c, x] = canvas(256);
+  x.fillStyle = '#33332f';
+  x.fillRect(0, 0, 256, 256);
+  noise(x, 256, 0.1, 0.4);
+  // rachaduras orgânicas: junta escura + musgo verde invadindo a borda
+  for (let i = 0; i < 9; i++) {
+    let px = 24 + random() * 208, py = 24 + random() * 208;
+    let aa = random() * Math.PI * 2;
+    for (let k = 0; k < 7; k++) {
+      const nx = px + Math.cos(aa) * (18 + random() * 30);
+      const ny = py + Math.sin(aa) * (18 + random() * 30);
+      x.strokeStyle = 'rgba(14,14,12,.9)';
+      x.lineWidth = 2.4 + random() * 3;
+      x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.stroke();
+      x.strokeStyle = 'rgba(64,96,40,.66)';
+      x.lineWidth = 1 + random() * 1.8;
+      x.beginPath(); x.moveTo(px + 2.2, py + 2.2); x.lineTo(nx + 2.2, ny + 2.2); x.stroke();
+      px = nx; py = ny;
+      aa += (random() - .5) * 1.25;
+    }
+  }
+  // placas de musgo rasteiro comendo o asfalto pelas bordas
+  for (let i = 0; i < 26; i++) {
+    const gx = random() * 256, gy = random() * 256, gr = 6 + random() * 18;
+    x.fillStyle = `rgba(${52 + random() * 26 | 0},${86 + random() * 34 | 0},${34 + random() * 18 | 0},${.28 + random() * .3})`;
+    x.beginPath();
+    x.ellipse(gx, gy, gr, gr * (.5 + random() * .5), random() * Math.PI, 0, Math.PI * 2);
+    x.fill();
+  }
+  return [c, x];
+}
+export function crackAsphaltMaterial() {
+  return dressMemo('crackasphalt', () => new THREE.MeshStandardMaterial({
+    map: tex(crackAsphaltCanvas()[0], { repeat: 1 }),
+    roughness: .94, metalness: .05,
+    transparent: true, opacity: .96,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+  }));
+}
+
 export function mossMaterial() {
   return dressMemo('moss', () => new THREE.MeshStandardMaterial({
     map: tex(mossCanvas(), { repeat: 1 }),

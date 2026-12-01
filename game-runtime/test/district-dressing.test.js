@@ -51,7 +51,7 @@ const EXCLUSIVE = {
   Priadus: ['waterpool', 'mangrove', 'templestep', 'labdome'],
   Ckesalth: ['lavapatch', 'dune', 'refinetower', 'minecart', 'fallenpalm'],
   Arukheea: ['strawhut', 'oilbarrel', 'burnthut', 'prisonkeep', 'heli', 'whalefactory'],
-  Barburhen: ['stall', 'billboard', 'snowpile', 'silo', 'container'],
+  Barburhen: ['stall', 'billboard', 'snowpile', 'silo', 'container', 'crackasphalt'],
   // F48/T74 — riacho/árvore antiga/rocha/holo/pátio são o Cânon do CIGKV
   CIGKV: ['tirerow', 'bleacher', 'ancienttree', 'boulder', 'stream', 'patioring', 'holowall'],
 };

@@ -29,6 +29,7 @@ import {
   duneMaterial, bannerMaterial, signTexture,
   quicksandMaterial, mistMaterial, // F43 — areia movediça (W3) + neblina alucinógena (W2)
   mossMaterial, dryLakeMaterial,   // F66 — musgo invasor (W1) + lago seco (W1)
+  crackAsphaltMaterial,            // T74-opt T03 — asfalto rachado com musgo (W1)
 } from './textures3d.js';
 
 // ============================================================================
@@ -74,9 +75,9 @@ const KITS = {
     // F66 — DOCX de referência: "a floresta tomando a cidade, MUSGO e GRAMAS
     // por todos os lados, pouco concreto, pouco asfalto"; Parque com CORETO,
     // LAGO SECO e BANCOS QUEBRADOS; corpos estáticos (lore: não despawnam).
-    0: { stall: 3, billboard: 1, rubble: 3, burntcar: 1, deadtree: 1, skeleton: 1, collapse: 1, moss: 3, grasstuft: 6, rotcorpse: 1 },      // Área Urbana e Comercial
+    0: { stall: 3, billboard: 1, rubble: 3, burntcar: 1, deadtree: 1, skeleton: 1, collapse: 1, moss: 4, grasstuft: 10, rotcorpse: 1, crackasphalt: 2 },      // Área Urbana e Comercial — T74-opt T03: floresta engolindo o asfalto
     1: { machinery: 1, snowpile: 2, snowpatch: 2, crater: 2, smokecolumn: 1, rail: 2, skeleton: 1, moss: 2, grasstuft: 3, silo: 2, container: 3 }, // Setor Industrial (estação) — T74-opt T01: "Galpões, silos, containers"
-    2: { machinery: 2, snowpile: 1, deadtree: 2, rubble: 1, crater: 1, collapse: 1, gazebo: 1, brokenbench: 3, drylake: 1, moss: 3, grasstuft: 4 },     // Parque Abandonado
+    2: { machinery: 2, snowpile: 1, deadtree: 2, rubble: 1, crater: 1, collapse: 1, gazebo: 1, brokenbench: 3, drylake: 1, moss: 4, grasstuft: 8, crackasphalt: 2 },     // Parque Abandonado — T74-opt T03: rachaduras + musgo
     3: { machinery: 1, fanunit: 2, rubble: 2, smokecolumn: 1, burntcar: 1, skeleton: 1, moss: 2, grasstuft: 3, rotcorpse: 1 }, // Zona de Extração
     4: {},
   },
@@ -130,7 +131,7 @@ const KITS = {
 // alucinógena) entram na MESMA gramática de patch de solo.
 // F48 — 'stream' (README CIGKV: "riachos" do Parque Abandonado) na mesma
 // gramática — faixa d'água alongada com margens.
-const PATCH_TYPES = new Set(['waterpool', 'mudpatch', 'snowpatch', 'lavapatch', 'runering', 'voidscorch', 'crater', 'oilpool', 'quicksand', 'mist', 'stream', 'patioring', 'moss', 'drylake', 'lake']);
+const PATCH_TYPES = new Set(['waterpool', 'mudpatch', 'snowpatch', 'lavapatch', 'runering', 'voidscorch', 'crater', 'oilpool', 'quicksand', 'mist', 'stream', 'patioring', 'moss', 'drylake', 'lake', 'crackasphalt']);
 
 /**
  * Placements determinísticos do dressing por cenário.
@@ -1728,6 +1729,7 @@ function patchMaterial(type, scenario) {
     case 'oilpool': return oilPoolMaterial();   // Fase 31 — óleo negro de Ckesalth
     case 'quicksand': return quicksandMaterial(); // F43 — areia movediça (W3)
     case 'mist': return mistMaterial();         // F43 — neblina alucinógena (W2)
+    case 'crackasphalt': return crackAsphaltMaterial(); // T74-opt T03 — asfalto rachado, musgo nas juntas (W1)
     case 'stream': return waterPoolMaterial('#3f6f62'); // F48 — riacho do Parque CIGKV
     case 'patioring': return patioRingMaterial(); // T74 — anel do Pátio de Armamento (CIGKV, energia ciano)
     case 'moss': return mossMaterial();         // F66 — musgo invasor (W1)
