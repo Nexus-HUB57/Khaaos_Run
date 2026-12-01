@@ -1,0 +1,186 @@
+<!doctype html>
+<!-- Fase 69 — vitrine dev (evidência visual): ESTAÇÃO CANÔNICA DO ZU na chegada.
+     • Plataforma de desembarque sobre a grade canônica (platformSlotPose ±8.1 × ±10.8);
+     • Marquise com lituraria âmbar + stripe ácido; colunas/lampes FORA da grade e
+       FORA do corredor do salto controlado (anti-acidente);
+     • Doca de resgate com pads nas poses REAIS de armorySlotPose — as instâncias
+       loot-zu-* (MESMA função da autoridade) nascem SOBRE cada pad;
+     • Comboio completo parado na estação na chegada (TrainRide + ZuStation).
+     Serve via `npm run dev` em /scripts/f69-showcase.html — módulos REAIS. -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Khaaos Run · F69 Showcase — Estação Canônica do ZU na Chegada</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0d12; overflow: hidden; }
+  canvas { display: block; }
+  #hud { position: fixed; left: 12px; top: 12px; color: #e8e3d5; font: 12px/1.5 monospace; z-index: 5; text-shadow: 0 1px 2px #000; max-width: 700px; }
+  #hud b { color: #ffb52e; }
+  #readout { position: fixed; left: 12px; bottom: 12px; z-index: 5; color: #e8e3d5; font: 12px/1.6 monospace; text-shadow: 0 1px 2px #000; white-space: pre; }
+  #readout b { color: #42d9de; }
+  #rail { position: fixed; left: 12px; bottom: 70px; z-index: 6; display: flex; gap: 6px; flex-wrap: wrap; max-width: 780px; }
+  #rail button {
+    font: 700 11px/1 monospace; letter-spacing: 1px; color: #e8e3d5;
+    background: rgba(16,12,26,.85); border: 1px solid rgba(122,90,158,.5);
+    border-radius: 4px; padding: 7px 10px; cursor: pointer;
+  }
+  #rail button.on { border-color: #42d9de; color: #42d9de; }
+</style>
+</head>
+<body>
+<div id="hud"><b>KHAAOS RUN — Fase 69</b><br>
+<b>ESTAÇÃO CANÔNICA DO ZU</b> na chegada (plataforma da grade 10×10 + marquise + doca de resgate
+com pads nas poses REAIS do loot-zu-*) — cenário dirigido pelo pipeline de IA
+(RAG → zu_asset_plan → geometria → zu_asset_validate).</div>
+<div id="readout"></div>
+<div id="rail">
+  <button data-cam="porta" class="on">PORTA (aproximação)</button>
+  <button data-cam="estacao">ESTAÇÃO (marquise + plataforma)</button>
+  <button data-cam="doca">DOCA DE RESGATE (pads + loot)</button>
+  <button data-cam="aerea">AÉREA (grade + doca)</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { TrainRide } from '../src/game3d/trainRide3d.js';
+import { ZuStation } from '../src/game3d/station3d.js';
+import { ZU_TRAIN, trainRoute, seedHashOf } from '../src/shared/zuTrain.js';
+import { ZU_ARMORY, armoryDropPlan, armoryLootInstances } from '../src/shared/zuArmory.js';
+import { RARITIES } from '../src/shared/weapons.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#1a2436');
+scene.fog = new THREE.FogExp2('#111826', .0016);
+const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, .1, 800);
+
+const sun = new THREE.DirectionalLight('#ffc98f', 3.6);
+sun.position.set(-40, 60, 40);
+scene.add(sun);
+const hemi = new THREE.HemisphereLight('#9a86c8', '#4a4436', 1.7);
+scene.add(hemi);
+const fill = new THREE.DirectionalLight('#6a5aa0', .9);
+fill.position.set(40, 20, -40);
+scene.add(fill);
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(900, 900),
+  new THREE.MeshStandardMaterial({ color: '#2e2a22', roughness: .98 }),
+);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+
+// rota canônica (150 m) — pose pura da SSOT; estação NO FIM da rota
+const route = { x0: -120, z0: 48, x1: 30, z1: 118 };
+const SEED = 'f69-showcase';
+const plan = armoryDropPlan(SEED);             // MESMA função da autoridade
+const loot = armoryLootInstances(SEED, route); // faixa de descarga (poses reais)
+
+// F69 — ESTAÇÃO CANÔNICA (mesma classe do jogo; doca alinhada às instâncias)
+const station = new ZuStation({ scene, route });
+
+// luzes de captura (as emissivas não iluminam — PointLights de vitrine)
+{
+  const f = station.frame;
+  for (const [ax, lat, y, c, d] of [[0, 0, 5.6, '#ffe6b0', 26], [17.5, 4.9, 3.6, '#ffd9a0', 22]]) {
+    const l = new THREE.PointLight(c, 42, d + 8, 1.7);
+    l.position.set(route.x1 + f.ux * ax + f.rx * lat, y, route.z1 + f.uz * ax + f.rz * lat);
+    scene.add(l);
+  }
+}
+
+// loot do resgate: instâncias canônicas sobre os pads da estação (paridade visual)
+const kindColor = { weapon: '#ffb52e', ammo: '#b7c2c7', helmet: '#a875ff', vest: '#42d9de', pack: '#7dd87d', attachment: '#ff2d78', resource: '#8a9aa8' };
+for (const it of loot) {
+  const rar = it.rarity && RARITIES[it.rarity] ? RARITIES[it.rarity].color : (kindColor[it.kind] ?? '#b7c2c7');
+  const box = new THREE.Mesh(
+    new THREE.BoxGeometry(.42, .42, .42),
+    new THREE.MeshStandardMaterial({ color: rar, emissive: rar, emissiveIntensity: .6, roughness: .45 }),
+  );
+  box.position.set(it.x, it.y + .21, it.z);
+  box.rotation.y = .5;
+  scene.add(box);
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(.05, .05, 3.4, 8),
+    new THREE.MeshStandardMaterial({ color: rar, emissive: rar, emissiveIntensity: .9, transparent: true, opacity: .42, depthWrite: false }),
+  );
+  beam.position.set(it.x, it.y + 1.5, it.z);
+  scene.add(beam);
+}
+
+// comboio completo + pausas por fase
+const ride = new TrainRide({ scene, route, startAt: 0, armoryPlan: plan });
+const PORTAS_MS = 11_500;                       // aproximação — estação visível pela porta
+const CHEGADA_MS = ZU_ARMORY.UNLOCK_MS + 700;   // chegada — comboio parado, armário aberto
+function pauseAt(ms) {
+  ride.phase = null;
+  for (let i = 0; i < 260; i++) { ride.elapsedMs = ms; ride.update(1 / 60); }
+}
+
+const _wp = new THREE.Vector3();
+const f = station.frame;
+const views = {
+  // PORTA/APROXIMAÇÃO: olhar pela porta canônica com a ESTAÇÃO à frente
+  porta: () => {
+    pauseAt(PORTAS_MS);
+    ride.cameraPose(camera);
+    // vitrine: direciona o olhar p/ a estação (câmera canônica no olhar do salto)
+    camera.lookAt(route.x1 + f.ux * -6 + f.rx * 4, 2.2, route.z1 + f.uz * -6 + f.rz * 4);
+  },
+  // ESTAÇÃO: marquise (acima do trem) + plataforma + comboio parado (3/4)
+  estacao: () => {
+    pauseAt(CHEGADA_MS);
+    const c = { x: route.x1 + f.ux * -26 + f.rx * 24, z: route.z1 + f.uz * -26 + f.rz * 24 };
+    camera.position.set(c.x, 6.8, c.z);
+    camera.lookAt(route.x1 + f.ux * 2 + f.rx * 2, 3.4, route.z1 + f.uz * 2 + f.rz * 2);
+  },
+  // DOCA: pads da estação + loot-zu-* com glow por raridade
+  doca: () => {
+    pauseAt(CHEGADA_MS);
+    const it = loot[2];
+    camera.position.set(it.x + f.ux * 5.2 + f.rx * 5.4, 3.0, it.z + f.uz * 5.2 + f.rz * 5.4);
+    camera.lookAt(it.x, .8, it.z);
+  },
+  // AÉREA: grade de desembarque (100 lugares) + doca + comboio inteiro
+  aerea: () => {
+    pauseAt(CHEGADA_MS);
+    camera.position.set(route.x1 + f.ux * -52 + f.rx * 46, 52, route.z1 + f.uz * -52 + f.rz * 46);
+    camera.lookAt(route.x1 + f.ux * 6, 0, route.z1 + f.uz * 6);
+  },
+};
+const readout = document.getElementById('readout');
+let cam = 'porta';
+document.getElementById('rail').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  setCam(b.dataset.cam);
+});
+function setCam(name) {
+  cam = name;
+  document.querySelectorAll('#rail button').forEach((x) => x.classList.toggle('on', x.dataset.cam === cam));
+  views[cam]();
+  renderReadout();
+}
+function renderReadout() {
+  const rarities = plan.map((d) => `${d.kind}${d.rarity ? `:${d.rarity}` : ''}`);
+  readout.innerHTML =
+    `estação F69: plataforma ±${ZU_TRAIN.PLATFORM_SEAT_SPACING * 4.5} × ±${ZU_TRAIN.PLATFORM_WAGON_SPACING * 4.5} · doca lat <b>+${ZU_ARMORY.SLOT_LATERAL_M}</b> · chegada <b>${(ZU_ARMORY.UNLOCK_MS / 1000).toFixed(0)}s</b>` +
+    `\narmory (seed <b>${SEED}</b>): ${plan.length} caixotes — ${rarities.join(' · ')}` +
+    `\npads = armorySlotPose REAIS · loot-zu-0..5 SOBRE os pads · câmera: <b>${cam}</b>`;
+}
+setCam('porta');
+renderer.setAnimationLoop(() => renderer.render(scene, camera));
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+window.__f69 = { ride, station, loot, views, camera, setCam };
+</script>
+</body>
+</html>

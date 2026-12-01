@@ -35,6 +35,8 @@ import { getOperativeAbility } from './operativeAbilities.js';
 import { TrainIntro } from './trainIntro.js';
 // Task 53 — TREM OFICIAL DO ZU: viagem a bordo + SSOT do protocolo (fases/grace)
 import { TrainRide } from './trainRide3d.js';
+// F69 — ESTAÇÃO CANÔNICA DO ZU na chegada (cenário dirigido pelo pipeline de IA)
+import { ZuStation } from './station3d.js';
 import { ZU_TRAIN, zuTrainPhase, trainRoute, seedHashOf } from '../shared/zuTrain.js';
 import { armoryDropPlan } from '../shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL
 import { buildWorldLayout as getWorldLayoutForTrain } from './layout3d.js';
@@ -937,9 +939,15 @@ export class Game3D {
     try {
       const spawn = this.sim.world?.playerSpawn
         ?? getWorldLayoutForTrain(this.seed, this.scenario?.id ?? 'CIGKV').playerSpawn;
+      const route = this.sim.trainRoutePts ?? trainRoute(spawn, seedHashOf(this.seed));
+      // F69 — ESTAÇÃO CANÔNICA DO ZU: plataforma/marquise/docas na chegada
+      // (visual ESTÁTICO, sem colliders; doca de resgate alinhada às
+      // instâncias loot-zu-* pela MESMA armorySlotPose da SSOT). Persiste
+      // após a viagem — é o lugar onde os operativos pousam.
+      if (!this.zuStation) this.zuStation = new ZuStation({ scene: this.scene, route });
       this.trainRide = new TrainRide({
         scene: this.scene,
-        route: this.sim.trainRoutePts ?? trainRoute(spawn, seedHashOf(this.seed)),
+        route,
         startAt,
         // F68 — plano REAL dos caixotes do vagão de armamentos (MESMA função
         // pura da SSOT: paridade visual ↔ autoridade pelo MESMO seed).

@@ -7,6 +7,7 @@
 //   node tools/zu-ai/zu-ai.mjs armory <seed>
 //   node tools/zu-ai/zu-ai.mjs facts
 //   node tools/zu-ai/zu-ai.mjs status
+//   node tools/zu-ai/zu-ai.mjs validate '{"kind":"counts","counts":{"wagons":10}}'
 import { handleMessage } from './mcp-server.mjs';
 
 const [cmd, ...args] = process.argv.slice(2);
@@ -35,6 +36,27 @@ switch (cmd) {
     console.log(JSON.stringify(call('zu_protocol_facts', {}), null, 2));
     break;
   }
+  case 'validate': {
+    // F69 — guarda-canônico: plano JSON via argv, --file ou stdin.
+    let raw = args.join(' ').trim();
+    const fileFlag = raw.match(/^--file\s+(\S+)\s*$/);
+    try {
+      if (fileFlag) raw = (await import('node:fs')).readFileSync(fileFlag[1], 'utf8');
+      else if (!raw) raw = await new Promise((res, rej) => {
+        let buf = '';
+        process.stdin.setEncoding('utf8');
+        process.stdin.on('data', (d) => { buf += d; });
+        process.stdin.on('end', () => res(buf));
+        process.stdin.on('error', rej);
+      });
+      const plan = JSON.parse(raw);
+      console.log(JSON.stringify(call('zu_asset_validate', { plan }), null, 2));
+    } catch (e) {
+      console.error(`plano inválido: ${e?.message ?? e}`);
+      process.exit(1);
+    }
+    break;
+  }
   case 'status': {
     const s = call('zu_pipeline_status', {});
     console.log(`dir: ${s.dir ?? '(não clonado)'} · ${s.available}/${s.total} ferramentas presentes`);
@@ -42,6 +64,6 @@ switch (cmd) {
     break;
   }
   default:
-    console.log('uso: zu-ai.mjs search <query> | plan <pedido> | armory <seed> | facts | status');
+    console.log('uso: zu-ai.mjs search <query> | plan <pedido> | armory <seed> | facts | validate <plan.json> | status');
     process.exit(cmd ? 1 : 0);
 }
