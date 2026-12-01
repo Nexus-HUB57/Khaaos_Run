@@ -74,7 +74,10 @@ test('MCP: initialize + tools/list + tools/call (JSON-RPC 2.0)', () => {
 
   const list = handleMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
   const names = list.result.tools.map((t) => t.name);
-  assert.deepEqual(names, ['zu_canon_search', 'zu_protocol_facts', 'zu_armory_preview', 'zu_asset_plan', 'zu_asset_validate', 'zu_pipeline_status']);
+  // F70 — domínio dos MUNDOS adicionou 4 tools (world_*); as zu_* permanecem.
+  assert.deepEqual(names.filter((n) => n.startsWith('zu_')), ['zu_canon_search', 'zu_protocol_facts', 'zu_armory_preview', 'zu_asset_plan', 'zu_asset_validate', 'zu_pipeline_status']);
+  assert.deepEqual(names.filter((n) => n.startsWith('world_')), ['world_canon_search', 'world_facts', 'world_asset_brief', 'world_asset_validate']);
+  assert.equal(names.length, 10);
 
   const call = handleMessage({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'zu_protocol_facts', arguments: {} } });
   assert.equal(call.result.isError, false);

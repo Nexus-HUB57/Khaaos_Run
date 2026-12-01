@@ -1,15 +1,18 @@
 {
   "$schema": "zu-ai/vast-manifest-v1",
   "name": "Khaaos Run — Pipeline de IA Generativa 3D (VAST-AI-Research)",
-  "description": "Registro canônico das ferramentas de IA (RAG + MCP + LLM-director) para aprimorar e otimizar o desenvolvimento dos gráficos e cenários do jogo. Cada ferramenta tem papel, estágio do pipeline e comando REAL verificado no README do repositório upstream.",
-  "version": "1.0.0",
+  "description": "Registro canônico das ferramentas de IA (RAG + MCP + LLM-director) para aprimorar e otimizar o desenvolvimento dos gráficos e cenários do jogo — cenários, FAUNA e FLORA (F70) — com máximo realismo. Cada ferramenta tem papel, estágio do pipeline e comando REAL verificado no README do repositório upstream.",
+  "version": "1.1.0",
   "cloneDirEnv": "ZU_AI_TOOLS_DIR",
   "cloneDirCandidates": ["../ai-tools", "ai-tools", "/home/z/my-project/ai-tools"],
   "stages": ["text-to-3d", "image-to-3d", "reconstruction", "gaussians", "segmentation", "rigging", "skinning", "animation", "detailing"],
   "pipeline": {
     "asset_estatico": ["image-to-3d", "detailing", "import"],
     "personagem": ["image-to-3d", "segmentation", "rigging", "skinning", "animation", "import"],
-    "cenario": ["gaussians", "reconstruction", "import"]
+    "cenario": ["gaussians", "reconstruction", "import"],
+    "flora_estatica": ["image-to-3d", "detailing", "import"],
+    "fauna_animal": ["image-to-3d", "segmentation", "rigging", "skinning", "animation", "import"],
+    "mundo_cenario": ["gaussians", "reconstruction", "detailing", "import"]
   },
   "tools": [
     {

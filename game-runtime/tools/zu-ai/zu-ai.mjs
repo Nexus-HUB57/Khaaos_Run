@@ -63,7 +63,48 @@ switch (cmd) {
     for (const t of s.tools) console.log(`  [${t.present ? 'x' : ' '}] ${t.id.padEnd(12)} ${t.stage.padEnd(13)} ${t.repo}`);
     break;
   }
+  // ---------- F70 — domínio dos MUNDOS (fauna & flora & cenário) ----------
+  case 'worlds': {
+    const list = ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea'];
+    const arg = (args[0] ?? '').trim();
+    if (!arg) {
+      for (const w of list) console.log(`${w.padEnd(10)} (W${list.indexOf(w) || '1'} — use 'world <id>' p/ folha canônica)`);
+      break;
+    }
+    console.log(JSON.stringify(call('world_facts', { world: arg }), null, 2));
+    break;
+  }
+  case 'world': {
+    console.log(JSON.stringify(call('world_facts', { world: args[0] ?? '' }), null, 2));
+    break;
+  }
+  case 'brief': {
+    const [world, kind, ...rest] = args;
+    console.log(JSON.stringify(call('world_asset_brief', { world, kind, request: rest.join(' ') }), null, 2));
+    break;
+  }
+  case 'world-validate': {
+    // F70 — guarda-canônico dos mundos: plano JSON via argv, --file ou stdin.
+    let raw = args.join(' ').trim();
+    const fileFlag = raw.match(/^--file\s+(\S+)\s*$/);
+    try {
+      if (fileFlag) raw = (await import('node:fs')).readFileSync(fileFlag[1], 'utf8');
+      else if (!raw) raw = await new Promise((res, rej) => {
+        let buf = '';
+        process.stdin.setEncoding('utf8');
+        process.stdin.on('data', (d) => { buf += d; });
+        process.stdin.on('end', () => res(buf));
+        process.stdin.on('error', rej);
+      });
+      const plan = JSON.parse(raw);
+      console.log(JSON.stringify(call('world_asset_validate', { plan }), null, 2));
+    } catch (e) {
+      console.error(`plano inválido: ${e?.message ?? e}`);
+      process.exit(1);
+    }
+    break;
+  }
   default:
-    console.log('uso: zu-ai.mjs search <query> | plan <pedido> | armory <seed> | facts | validate <plan.json> | status');
+    console.log('uso: zu-ai.mjs search <query> | plan <pedido> | armory <seed> | facts | validate <plan.json> | status\n     zu-ai.mjs worlds | world <mundo> | brief <mundo> <flora|fauna|cenario> [pedido] | world-validate <plan.json>');
     process.exit(cmd ? 1 : 0);
 }

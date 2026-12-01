@@ -1,0 +1,1114 @@
+[MUNDO cigkv]
+Khaaos Ville — Campo de Instrução de Guerra (Vila Militar)
+
+Modelo da Vila abandonada de Casas dos oficiais …
+
+## 1. Frações oficiais do perímetro
+
+| Setor | Fração | Função | Tamanho relativo (mapa ~500 m de raio) |
+
+|-------|--------|--------|----------------------------------------|
+
+| **Área Urbana e Comercial** | 2/8 | Loot médio, emboscadas urbanas | ~NW + NE |
+
+| **Setor Industrial** | 3/8 | **Desembarque / spawn inicial** | ~S + SE |
+
+| **Parque Abandonado** | 3/8 | **Centro** – anel fecha aqui | Centro |
+
+| **Estação Ferroviária** | — | **Zona de Extração final** | Borda N |
+
+**Origem sugerida do level:** centro do Parque Abandonado = `(0, 0, 0)`.
+
+---
+
+## 2. Dinâmica “Água da Morte”
+
+```
+
+t=0      Partida inicia | spawns no Setor Industrial
+
+t=60s    Anel começa a fechar (StartDelay)
+
+t=660s   Anel no Parque (CloseDuration = 600s)
+
+Fora do anel → dano contínuo + medo ↑ + chuva ácida
+
+```
+
+- **StartRadius:** 25 000 cm (250 m)
+
+- **EndRadius:** 4 000 cm (40 m) – Parque
+
+- **Chuva ácida:** −1 % Vitalidade / 10 s (sem colete)
+
+---
+
+## 3. Plus + (vantagens posicionais)
+
+| Tipo | Qtd oficial | Notas de colocação |
+
+|------|-------------|--------------------|
+
+| Bunkers | 2 | 1 Industrial, 1 Urbano |
+
+| Tanques | 5 | Dispersos, 1 perto da Estação |
+
+| Sniper points | 10 | Telhados urbanos + silos industriais |
+
+| Hospitais | 2 | Urbano + beira do Parque |
+
+| Delegacias | 3 | Urbano (2) + Industrial (1) |
+
+---
+
+## 4. Plus − (perigos)
+
+| Perigo | Implementação |
+
+|--------|----------------|
+
+## 8. Integração com CIGKV
+
+- [ ] Transferência CIGKV → inventário/KRC aplicada no load
+
+---
+
+### CIGKV
+
+- [x] Zu 1 — Caminhão (impacto, pop-up cinto, −30% vitalidade, loot, Bankhaoos 1000 KRC)
+
+- [x] Zu 2 — Capotamento (stun 5s)
+
+- [x] Zu 3 — Queda na água (vision blur)
+
+- [x] `UKhaaosVitalityComponent` (dano %, stun, blur, fome/sede/medo)
+
+- [x] `UKhaaosBankhaoosComponent` (conta + 1000 KRC)
+
+- [x] `UKhaaosTransferSystem` (20% ZEX → W1, Token Veterano top 50)
+
+- [x] `AKhaaosZEXTerminal` (luz azul, 15 terminais)
+
+- [x] `AKhaaosArmorerForge` + `FKhaaosForgeItemRow` (loja KRC)
+
+├── Public|Private/CIGKV/     Zu1-3, ZEX, widgets
+
+├── Public|Private/Player/    Vitality
+
+├── Public|Private/Economy/   Bankhaoos, Transfer, Forge
+
+3. CIGKV: PIE nos Zu 1–3 → conta 1000 KRC → ZEX → Forja.
+
+5. `ExecuteTransfer()` ao sair do CIGKV → 20% + Token se rank ≤ 50.
+
+## Import mapa 3D no UE5
+
+- [ ] README do repo atualizado com CIGKV + W1
+
+—
+
+| `UKhaaosTransferSystem` | 20 % ao entrar (vindo do CIGKV) |
+
+| `UKhaaosVitalityComponent` | Dano chuva/anel |
+
+| `UKhaaosBankhaoosComponent` | KRC nos ZEX |
+
+---
+
+## 8. Checklist “mapa completo”
+
+- [x] Layout 4 setores com frações oficiais
+
+- [x] 8 spawns só no Industrial
+
+- [x] 2 bunkers, 5 tanques, 10 snipers, 2 hospitais, 3 delegacias
+
+- [x] 15 ZEX posicionados
+
+- [x] Ring center no Parque
+
+- [x] Extração na Estação
+
+- [x] CSV importável + SVG detalhado
+
+- [x] Sistemas C++ de gameplay
+
+- [ ] Landscape + meshes no Editor (arte)
+
+- [ ] Save `.umap` no UE5
+
+---
+
+**O mapa completo com detalhes está em:**
+
+Implementação alinhada ao **README oficial** (15 terminais no CIGKV).
+
+---
+
+## Visão geral
+
+| Elemento | Valor |
+
+|----------|-------|
+
+| Quantidade no CIGKV | **15** (dispersos) |
+
+| Visual | Luz **azul** que intensifica com extrações |
+
+| Recompensa base | 25 KRC × Multiplier |
+
+| Persistência | 20 % registrados no `UKhaaosTransferSystem` |
+
+| Crédito imediato | 100 % creditado no Bankhaoos (jogador sente o ganho) |
+
+| Cooldown | 8 s por jogador |
+
+---
+
+## Arquivo
+
+```
+
+Source/KhaaosRun/
+
+├── Public/CIGKV/KhaaosZEXTerminal.h
+
+└── Private/CIGKV/KhaaosZEXTerminal.cpp
+
+```
+
+---
+
+## Como usar no Editor
+
+1. Crie **BP_ZEX_Terminal** herdando de `KhaaosZEXTerminal`.
+
+2. Atribua:
+
+- **Terminal Mesh** (coluna / console futurista)
+
+- **Idle FX** – Niagara de brilho azul constante
+
+- **Extract FX** – pulso / partículas azuis
+
+- **Extract Sound** – som eletrônico / confirmação
+
+3. Ajuste `BaseKRCReward` e `RewardMultiplier` por terminal (terminais “lendários” com multiplier 2.0–3.0).
+
+4. Coloque **15 instâncias** no mapa do CIGKV (perímetros oficiais).
+
+---
+
+## Fluxo de extração
+
+```
+
+Player entra no InteractionVolume
+
+↓
+
+TryExtract()
+
+↓
+
+┌───────────────────────────────────────┐
+
+│ 1. Calcula KRC (Base × Multiplier)    │
+
+│ 2. RegisterZEXKRC / RegisterZEXItem   │  ← TransferSystem (20 % futuros)
+
+│ 3. Bankhaoos->CreditKRC               │  ← crédito imediato
+
+│ 4. Luz azul intensifica               │
+
+│ 5. Niagara + Som                      │
+
+│ 6. OnExtracted broadcast              │
+
+└───────────────────────────────────────┘
+
+```
+
+---
+
+## Integração com sistemas existentes
+
+O terminal procura automaticamente no Pawn:
+
+- `UKhaaosTransferSystem` → registra para transferência parcial
+
+- `UKhaaosBankhaoosComponent` → credita KRC na hora
+
+Garanta que o Character tenha os dois componentes.
+
+---
+
+## Variações recomendadas (perímetro CIGKV)
+
+| Local | Multiplier | Nota |
+
+|-------|------------|------|
+
+| Pátio de Armamento | 1.0 | Seguro, baixo risco |
+
+| Setor de Testes | 1.5 | Mais disputado |
+
+| Parque Abandonado | 2.0–2.5 | Alto risco / alto reward |
+
+| Perto de emboscadas | 3.0 | “Lendário” |
+
+---
+
+## UI sugerida
+
+- Texto flutuante: `+25 KRC` (fade out)
+
+- Barra de “carga” do terminal (ExtractCount)
+
+- Ícone de raio azul no minimapa
+
+---
+
+## Teste rápido
+
+1. Adicione os componentes Bankhaoos + Transfer no Character.
+
+2. Coloque 1 terminal no nível.
+
+3. Play → entre no volume.
+
+4. Verifique log: `[ZEX] Extração | +25 KRC`
+
+5. Verifique saldo Bankhaoos e `ZEXCollectedKRC` no TransferSystem.
+
+---
+
+**Terminais ZEX prontos.**
+
+Compile, crie o Blueprint, coloque 15 no CIGKV e o ciclo de persistência fica completo.
+
+[MUNDO w1]
+Referência para Barburhen — Mundo da Destruição
+
+# Barburhen (W1/C1) – Design Técnico do Mapa
+
+**Mundo da Destruição** · Layout oficial alinhado ao README do Khaaos_Run.
+
+> Este documento + código C++ permitem montar o `.umap` no UE5 Editor de forma estruturada.
+
+> Meshes, Landscape e iluminação continuam sendo arte no Editor.
+
+—
+
+Modelo de setor industrial (referência)
+
+| Chuva ácida | `ABarburhenAcidRainVolume` |
+
+| Cães raivosos | AI / EQS (fase seguinte) |
+
+| Ratos dedo-duro | UI de alerta + exposição (fase seguinte) |
+
+| Corpos que apodrecem | Static meshes + decals (arte) |
+
+| Desabamentos | Chaos / scripted events (arte + level seq) |
+
+---
+
+## 5. Coordenadas de referência (cm, origem = Parque)
+
+Use estas posições no DataTable `DT_Barburhen_MapPoints`:
+
+### Spawns (Industrial – sul)
+
+| PointId | Location | Type |
+
+|---------|----------|------|
+
+| Spawn_01 | (0, -18000, 100) | PlayerSpawn |
+
+| Spawn_02 | (4000, -17000, 100) | PlayerSpawn |
+
+| Spawn_03 | (-4000, -17000, 100) | PlayerSpawn |
+
+| Spawn_04 | (8000, -15000, 100) | PlayerSpawn |
+
+| Spawn_05 | (-8000, -15000, 100) | PlayerSpawn |
+
+### Parque (centro)
+
+| PointId | Location | Type |
+
+|---------|----------|------|
+
+| Park_Center | (0, 0, 0) | RingCenter |
+
+| ZEX_Park_01 | (1500, 1500, 50) | ZEXTerminal |
+
+| ZEX_Park_02 | (-1500, 1200, 50) | ZEXTerminal |
+
+### Urbano
+
+| PointId | Location | Type |
+
+|---------|----------|------|
+
+| Sniper_Roof_01 | (12000, 8000, 1200) | SniperPoint |
+
+| Sniper_Roof_02 | (9000, 11000, 900) | SniperPoint |
+
+| Hospital_01 | (10000, 5000, 100) | Hospital |
+
+| Bunker_Urban | (7000, 9000, 50) | Bunker |
+
+| Police_01 | (11000, 3000, 100) | PoliceStation |
+
+### Industrial
+
+| PointId | Location | Type |
+
+|---------|----------|------|
+
+| Bunker_Ind | (-2000, -12000, 50) | Bunker |
+
+| Tank_01 | (3000, -10000, 50) | TankSpawn |
+
+| Sniper_Silo_01 | (-6000, -9000, 1500) | SniperPoint |
+
+| Police_Ind | (1000, -14000, 100) | PoliceStation |
+
+### Extração (Estação – norte)
+
+| PointId | Location | Type |
+
+|---------|----------|------|
+
+| Extract_Station | (0, 20000, 100) | ZEXTerminal / Extração final |
+
+| ZEX_Station_01 | (-2000, 19000, 50) | ZEXTerminal |
+
+| Tank_Station | (2500, 18500, 50) | TankSpawn |
+
+*(Complete até 10 sniper points, 5 tanks, 15 ZEX conforme arte final.)*
+
+---
+
+## 6. Passo a passo no UE5 Editor
+
+1. **File → New Level** (Open World ou Empty).
+
+2. Crie **Landscape** ~512×512 ou 1009×1009, escala para ~500 m de raio útil.
+
+3. Divida visualmente os 3 setores (materiais distintos: concreto, ferrugem, vegetação morta).
+
+4. Importe / coloque:
+
+- Prédios inacabados (Urbano)
+
+- Galpões, silos, containers (Industrial)
+
+- Árvores mortas, coreto, lagos secos (Parque)
+
+- Trilhos + plataforma (Estação)
+
+5. Crie DataTables:
+
+- `DT_Barburhen_WorldConfig` → 1 row `FBarburhenWorldConfig`
+
+- `DT_Barburhen_MapPoints` → rows `FBarburhenMapPoint`
+
+6. Coloque no nível:
+
+- `BP_Barburhen_MapBuilder` (referencia os 2 DTs + classes ZEX / Rain / Ring)
+
+- Player Starts nos spawns industriais
+
+7. Iluminação: céu cinza, fog, post-process esverdeado (chuva ácida).
+
+8. Áudio: vento + chuva + distante metal rangendo.
+
+9. Corpos: static meshes espalhados (não despawnam – lore).
+
+---
+
+## 7. Código entregue
+
+```
+
+Source/KhaaosRun/
+
+├── Public/Worlds/Barburhen/
+
+│   ├── BarburhenTypes.h
+
+│   ├── BarburhenAcidRainVolume.h
+
+│   ├── BarburhenRingController.h
+
+│   └── BarburhenMapBuilder.h
+
+└── Private/Worlds/Barburhen/
+
+├── BarburhenAcidRainVolume.cpp
+
+├── BarburhenRingController.cpp
+
+└── BarburhenMapBuilder.cpp
+
+```
+
+| Classe | Função |
+
+|--------|--------|
+
+| `ABarburhenAcidRainVolume` | Dano periódico + medo + FX chuva |
+
+| `ABarburhenRingController` | Anel “Água da Morte” 10 min |
+
+| `ABarburhenMapBuilder` | Lê DataTables e spawna sistemas/ZEX |
+
+| `FBarburhenMapPoint` / `FBarburhenWorldConfig` | Dados do layout |
+
+---
+
+Ao entrar em Barburhen (após transferência):
+
+```cpp
+
+// No GameMode / level blueprint de Barburhen:
+
+TransferSystem->ExecuteTransfer();  // 20 % + Token de Veterano
+
+// Pop-up: “Marechal, as conquistas foram salvas. Bem-vindo ao Barburhen, Zheers.”
+
+RingController->StartRing();
+
+```
+
+---
+
+## 9. Checklist de validação
+
+- [ ] Landscape e 3 setores legíveis do ar
+
+- [ ] Spawns só no Industrial
+
+- [ ] Anel fecha no Parque em ~10 min
+
+- [ ] Chuva ácida aplica dano sem colete
+
+- [ ] 2 bunkers, ≥5 sniper points, 2 hospitais, 3 delegacias
+
+- [ ] Estação como extração final
+
+- [ ] ZEX com luz azul funcionando
+
+- [ ] Corpos estáticos (não somem)
+
+**Mapa Barburhen: lógica + layout + sistemas prontos.**
+
+O `.umap` final é montagem de arte no Editor usando este guia e os DataTables.
+
+A cidade deve parecer abandonada, com a floresta tomando a cidade, musgo e gramas por todos os lados, pouco concreto, pouco asfalto.
+
+# Montar o mapa Barburhen AGORA (checklist no UE5)
+
+## O que este pacote contém
+
+| Arquivo | Uso |
+
+|---------|-----|
+
+| `DT_Barburhen_WorldConfig.csv` | Importar → DataTable `FBarburhenWorldConfig` |
+
+| `DT_Barburhen_MapPoints.csv` | Importar → DataTable `FBarburhenMapPoint` |
+
+| `ABarburhenRingController` | Anel Água da Morte |
+
+| `ABarburhenAcidRainVolume` | Chuva ácida |
+
+| `ABarburhenMapBuilder` | Auto-spawn ZEX + sistemas |
+
+| `ABarburhenSectorVolume` | 4 volumes de setor |
+
+**Pontos no CSV:** 8 spawns · 2 bunkers · 5 tanques · 10 snipers · 2 hospitais · 3 delegacias · **15 ZEX** · 3 loot caches · 1 ring center.
+
+---
+
+## Passo a passo (30–60 min de setup lógico)
+
+### 1. Level
+
+1. `File → New Level → Open World` (ou Empty + Landscape).
+
+2. Landscape: tamanho que cubra **±25 000 cm** a partir da origem (anel inicial).
+
+3. Origem do mundo = **centro do Parque** `(0,0,0)`.
+
+### 2. DataTables
+
+1. Content Browser → `Miscellaneous → Data Table`.
+
+2. Row Structure: `BarburhenWorldConfig` / `BarburhenMapPoint`.
+
+3. Clique direito no DT → **Import** os CSV em `Content/Barburhen/`.
+
+4. Ajuste enums se o import vier como string (Type / Sector).
+
+### 3. Blueprints
+
+| BP | Parent |
+
+|----|--------|
+
+| `BP_Barburhen_Ring` | `BarburhenRingController` |
+
+| `BP_Barburhen_AcidRain` | `BarburhenAcidRainVolume` |
+
+| `BP_Barburhen_MapBuilder` | `BarburhenMapBuilder` |
+
+| `BP_Barburhen_Sector` | `BarburhenSectorVolume` |
+
+| `BP_ZEX_Terminal` | `KhaaosZEXTerminal` (já existe) |
+
+No MapBuilder:
+
+- `MapPointsTable` = DT_Barburhen_MapPoints
+
+- `WorldConfigTable` = DT_Barburhen_WorldConfig
+
+- `ZEXTerminalClass` = BP_ZEX_Terminal
+
+- `AcidRainVolumeClass` / `RingControllerClass` = BPs acima
+
+### 4. Setores (4 volumes)
+
+Coloque 4 `BP_Barburhen_Sector` e ajuste Box Extent + Location:
+
+| Sector | Centro aprox. (X,Y) | Extent X,Y |
+
+|--------|---------------------|------------|
+
+| Industrial | (0, -14000) | 14000 × 9000 |
+
+| AbandonedPark | (0, 0) | 8000 × 8000 |
+
+| UrbanCommercial | (9000, 7000) | 10000 × 9000 |
+
+| ExtractionStation | (0, 19500) | 8000 × 5000 |
+
+### 5. Player Starts
+
+Coloque PlayerStarts nas coordenadas `Spawn_01` … `Spawn_08` do CSV (Industrial).
+
+### 6. Arte mínima (placeholder)
+
+Enquanto não há pack final:
+
+- Cubos/BSP para prédios urbanos
+
+- Containers = industrial
+
+- Planos verdes mortos = parque
+
+- Linhas (rails) = estação
+
+- Decals de rachadura + fog + post-process esverdeado = chuva ácida
+
+### 7. Play
+
+1. PIE → MapBuilder spawna Ring + Rain + 15 ZEX.
+
+2. Confirme logs `[Barburhen] Ring iniciado` e `[ZEX]`.
+
+3. Saia do anel → dano de vitalidade.
+
+4. Fique sob chuva → tick de 1 % / 10 s.
+
+---
+
+## Mapa mental (vista top)
+
+```
+
+N
+
+[ ESTAÇÃO / EXTRAÇÃO ]
+
+ZEX 13-15
+
+|
+
+[ URBANO 2/8 ] ---+--- [ PARQUE 3/8 ]
+
+bunkers snipers  |    ring END
+
+hospitais        |    ZEX 9-12
+
+|
+
+[ INDUSTRIAL 3/8 ]
+
+SPAWNS + bunker
+
+ZEX 1-4 · tanques
+
+S
+
+```
+
+---
+
+## Limite realista
+
+O **arquivo `.umap` binário** e os meshes finais só existem depois de você salvar o Level no Editor.
+
+Este pacote é o **mapa lógico completo** (todas as posições oficiais + sistemas de gameplay). Com Landscape + placeholders, o nível já é jogável para testar anel, chuva, ZEX e transferência.
+
+# PR: CIGKV completo + Barburhen (W1/C1)
+
+**Branch sugerida:** `feat/cigkv-barburhen-e2e`
+
+**Base:** `main`
+
+**Repo:** `Nexus-HUB57/Khaaos_Run`
+
+## Resumo
+
+Implementação end-to-end da zona de treino **CIGKV** (Zu 1–3, Vitalidade, Bankhaoos, ZEX, Forja) e do mundo oficial **Barburhen W1/C1** (anel Água da Morte, chuva ácida, layout, export 3D).
+
+## Escopo
+
+### Barburhen (W1/C1)
+
+- [x] `ABarburhenRingController` — anel 250m → 40m em 10 min
+
+- [x] `ABarburhenAcidRainVolume` — −1%/10s + medo
+
+- [x] `ABarburhenMapBuilder` — popula a partir de DataTables
+
+- [x] `ABarburhenSectorVolume` — 4 setores
+
+- [x] DT CSV (MapPoints + WorldConfig) — 8 spawns, 15 ZEX, 10 snipers, 2 bunkers, 5 tanques, 2 hospitais, 3 delegacias
+
+- [x] Mapa visual SVG + HTML Three.js 3D
+
+- [x] Export **OBJ/MTL + glTF** para import no UE5
+
+## Arquivos principais
+
+```
+
+Source/KhaaosRun/
+
+└── Public|Private/Worlds/Barburhen/
+
+Content/Barburhen/
+
+├── DT_Barburhen_*.csv
+
+├── Barburhen_Map.obj|.mtl|.gltf|.bin
+
+├── Barburhen_Map_3D.html
+
+└── *.svg
+
+Docs/
+
+├── Zu*_Implementation_Guide.md
+
+├── Vitality_Integration_Guide.md
+
+├── Bankhaoos_Transfer_Guide.md
+
+├── ZEX_Terminal_Guide.md
+
+├── Armorer_Forge_Guide.md
+
+└── Barburhen_*.md
+
+```
+
+## Como testar
+
+1. Compilar módulo C++ `KhaaosRun`.
+
+2. Character com: Vitality + Bankhaoos + TransferSystem.
+
+4. Barburhen: importar OBJ (scale 1, metros) → MapBuilder + DT → Play → anel/chuva/ZEX.
+
+Ver `Docs/Barburhen_Build_Map_Now.md` e resposta “Como salvar o mapa para importar no Unreal Engine 5”.
+
+## Breaking changes
+
+Nenhum em APIs existentes conhecidas. Classes novas sob `CIGKV/`, `Economy/`, `Player/`, `Worlds/Barburhen/`.
+
+## Checklist review
+
+- [ ] Paths de include alinhados ao Build.cs do projeto
+
+- [ ] Módulo `Niagara` / `UMG` linkados se ainda não estiverem
+
+- [ ] DataTables criadas no Editor a partir dos CSV
+
+**Closes:** CIGKV Zu entry · Bankhaoos · ZEX · Forja · Barburhen layout/systems
+
+**Não fecha:** arte final Landscape/meshes · AI cães/ratos · GameMode matchmaking completo
+
+# BARBURHEN — Mapa Completo com Detalhes
+
+**W1/C1 · Mundo da Destruição · Guerra do Khaaos**
+
+Arquivo visual: `Content/Barburhen/Barburhen_Map_Detailed.svg`
+
+Dados: `Content/Barburhen/DT_Barburhen_MapPoints.csv` + `DT_Barburhen_WorldConfig.csv`
+
+---
+
+## 1. Visão geral
+
+| Parâmetro | Valor oficial |
+
+|-----------|----------------|
+
+| Identificador | W1/C1 Barburhen |
+
+| Capacidade | 100 players |
+
+| Duração-alvo ciclo | 7 dias (12 h/dia) |
+
+| Ring por partida | ~11 min (60 s delay + 600 s close) |
+
+| Origem do level | Centro do Parque `(0, 0, 0)` |
+
+| Extensão útil | ±25 000 cm (raio do anel inicial) |
+
+| Dinâmica | **Água da Morte** — anel fecha no Parque |
+
+| Chuva ácida | −1 % Vitalidade / 10 s (sem colete) |
+
+---
+
+## 2. Setores detalhados
+
+### 2.1 Setor Industrial (3/8) — DESEMBARQUE
+
+**Função:** único setor de spawn. Galpões, silos, containers, guindastes, fumaça.
+
+| Elemento | Detalhe |
+
+|----------|---------|
+
+| Spawns | 8 PlayerStarts (sul do mapa, Y ≈ −14 000 a −20 000) |
+
+| Bunker | 1 (Bunker_Ind) — abrigo + loot médio |
+
+| Tanques | Tank_01, Tank_02 |
+
+| Snipers | S5 Silo (Z+1500), S6 Guindaste (Z+1000), S7 Caixa d’Água (Z+900) |
+
+| ZEX | Z1 Desembarque, Z2 Galpão Leste, Z3 Galpão Oeste, Z4 Pátio |
+
+| Delegacia | Police_03 |
+
+| Arte | Galpões A/B/C, silos cilíndricos, containers empilhados, guindaste, caixa d’água, estrada principal E-O |
+
+| Áudio | Metal, vento industrial, distante alarme |
+
+| Perigo | Emboscadas em corredores de containers; ratos dedo-duro em galpões escuros |
+
+**Rotas de fuga para o Parque:** estrada central Y↑ (eixo X=0) e flancos pelos galpões.
+
+---
+
+### 2.2 Área Urbana e Comercial (2/8)
+
+**Função:** loot médio-alto, combate vertical, emboscadas em ruas.
+
+| Elemento | Detalhe |
+
+|----------|---------|
+
+| Bunker | Bunker_Urban |
+
+| Hospital | Hospital_01 (kits + cobertura) |
+
+| Delegacias | Police_01, Police_02 |
+
+| Snipers | S1–S4 (telhados Z+800 a Z+1200) |
+
+| ZEX | Z5 Praça, Z6 Shopping, Z7 Rua Comercial, Z8 Telhado Acesso |
+
+| Tanque | Tank_03 |
+
+| Arte | Shopping saqueado, Torre A, prédios inacabados, farmácia, bloco habitacional, ruas rachadas, **corpos estáticos** |
+
+| Áudio | Vento urbano, vidro, chuva ácida pingando em metal |
+
+| Perigo | Linhas de tiro de telhado; desabamento scripted em prédios inacabados |
+
+**Ruas principais (sugestão de eixos):**
+
+- Avenida E-O em Y ≈ 5000–8000
+
+- Ruas N-S em X ≈ 7000, 10000, 13000
+
+---
+
+### 2.3 Parque Abandonado (3/8) — CENTRO
+
+**Função:** destino do anel; combate final de late-game.
+
+| Elemento | Detalhe |
+
+|----------|---------|
+
+| Ring End | Park_Center `(0,0,0)` · raio final 40 m |
+
+| Hospital | Hospital_02 |
+
+| Sniper | S8 Mirante (Z+600) |
+
+| ZEX | Z9–Z12 (leste, oeste, coreto, lago seco) |
+
+| Tanque | Tank_04 |
+
+| Arte | Coreto central, lago seco, caminhos em cruz, árvores mortas sem folhagem, bancos quebrados |
+
+| Áudio | Vento uivante, chuva, silêncio relativo (paranoia) |
+
+| Perigo | Área aberta sob snipers; chuva ácida full; late ring = alta densidade de players |
+
+---
+
+### 2.4 Estação Ferroviária — EXTRAÇÃO
+
+**Função:** extração final / ZEX de alto valor no norte.
+
+| Elemento | Detalhe |
+
+|----------|---------|
+
+| ZEX | Z13 **Extração Final**, Z14 Plataforma Oeste, Z15 Plataforma Leste |
+
+| Snipers | S9 Torre de Controle, S10 Sinalização |
+
+| Tanque | Tank_05 |
+
+| Arte | Trilhos paralelos, bilheteria, torre de controle, depósito, plataformas |
+
+| Áudio | Vento nos trilhos, metal, pingos de chuva |
+
+| Perigo | Contestado no late game; rota N a partir do Parque sob fogo de S9/S10 |
+
+---
+
+## 3. Timeline da partida (Água da Morte)
+
+```
+
+t = 0s      Match start · spawns Industrial · chuva ácida ativa
+
+t = 60s     Anel começa a fechar (StartDelay)
+
+t = 0→660s  Raio 250m → 40m (lerp linear)
+
+t = 660s    Anel no Parque · fase final
+
+Fora do raio → OutsideDamagePerSecond (medo ↑)
+
+Sob chuva sem colete → −1% / 10s
+
+Extração → Estação (ZEX-13) ou sobreviver no Parque
+
+```
+
+---
+
+## 4. Inventário de pontos (oficial)
+
+| Tipo | Qtd | IDs |
+
+|------|-----|-----|
+
+| PlayerSpawn | 8 | Spawn_01 … Spawn_08 |
+
+| Bunker | 2 | Bunker_Urban, Bunker_Ind |
+
+| TankSpawn | 5 | Tank_01 … Tank_05 |
+
+| SniperPoint | 10 | Sniper_01 … Sniper_10 |
+
+| Hospital | 2 | Hospital_01, Hospital_02 |
+
+| PoliceStation | 3 | Police_01 … Police_03 |
+
+| ZEXTerminal | 15 | ZEX_01 … ZEX_15 |
+
+| RingCenter | 1 | Park_Center |
+
+| LootCache | 3+ | Loot_* |
+
+Todas as coordenadas em **centímetros** no CSV.
+
+---
+
+## 5. Alturas recomendadas (Z)
+
+| Tipo | Z (cm) |
+
+|------|--------|
+
+| Solo / estradas | 0–100 |
+
+| Loot / ZEX / spawns | 50–100 |
+
+| Telhados baixos | 600–900 |
+
+| Telhados / silos / torres | 900–1500 |
+
+| Guindaste / mirante | 1000–1500 |
+
+---
+
+## 6. Camadas de arte (ordem de build)
+
+1. **Landscape** + materials (concreto, ferrugem, terra morta, trilhos)
+
+2. **Blockout** BSP/cubos por setor (já desenhado no SVG)
+
+3. **Modular buildings** urbanos + galpões industriais
+
+4. **Props:** containers, carros abandonados, corpos, decals de sangue/rachadura
+
+5. **Vegetação morta** no Parque
+
+6. **Niagara:** chuva ácida, fumaça industrial, faíscas
+
+7. **Áudio 3D** por setor
+
+8. **Post-process:** desaturação, verde-ácido, fog
+
+---
+
+## 7. Integração de sistemas (já no código)
+
+| Sistema | Uso em Barburhen |
+
+|---------|------------------|
+
+| `ABarburhenRingController` | Anel 10 min |
+
+| `ABarburhenAcidRainVolume` | Dano + medo |
+
+| `ABarburhenMapBuilder` | Lê DT e spawna ZEX/Ring/Rain |
+
+| `ABarburhenSectorVolume` | 4 setores → UI/áudio |
+
+| `AKhaaosZEXTerminal` | 15 terminais luz azul |
+
+`Barburhen_Map_Detailed.svg` + CSV + este documento + código Worlds/Barburhen.
+
+# Terminais ZEX – Zona de Extração de XP
+
+[MUNDO w2]
+Priadus — Floresta da Escuridão
+
+O mundo deve ter um lago, onde deve haver pontes em deterioração, com pequenas ilhas espalhadas.
+
+Abutres, Chacais e Corpos Apodrecendo
+
+Esqueletos e corpos apodrecendo em meio as folhagens …
+
+W2/C2 — Priadus (Floresta da Escuridão)
+
+Selva hostil, neblina alucinógena, pântanos, flora carnívora, jacarés. Teste de sanidade mental diante do invisível.
+
+área pantanosa
+
+templo antigo
+
+Área de Caça
+
+Bosque
+
+Área Pantanosa | ²⁄₈
+
+Bosque (desembarque) | ⅜
+
+Área de Caça + Templo Antigo | ⅜
+
+Zona de Extração (matadouro) | —
+
+Setor | Fração
+
+Resort Abandonado | ⅜
+
+Vilarejo dos Beduínos | ²⁄₈
+
+Refinaria de Petróleo (centro) | ⅜
+
+Zona de Extração (expedição) | —
+
+Setor | Fração
+
+Bosque dos Perdidos | ⁴⁄₈
+
+[MUNDO w3]
+Ckesalth — Deserto das Almas Esquecidas
+
+Deserto árido, lagoas de petróleo em chamas, fumaça tóxica, areia movediça e palmeiras derrubadas nos três setores de areia. Os caídos são alimento dos abutres, que circulam o Cemitério de Areia.
+
+Abutres
+
+Modelo de resort abandonado
+
+Modelo de resort … mas sem as montanhas e o mar ao fundo, apenas deserto e palmeiras caídas
+
+Vilarejos
+
+Vilarejos
+
+Modelo Refinaria
+
+[MUNDO w4]
+Arukheea — Ilha dos Gritos Calados
+
+Ilha pirata canon-pura: a identidade "quantum" da Singularidade saiu dos distritos — no lugar, chalés de palha em ruínas/destruídos pelo fogo, a Prisão do Sol da Noite monumental com torre de ameias, grilhões vazios e o helicóptero de fuga ("quem não sobe no helicóptero torna-se 'grito calado'"), a fábrica de óleo de baleia enferrujada com chaminé fumegando, barris de óleo em chamas na marina, tubarões no mar e aves carnicentas em círculo baixo sobre o Cemitério das Baleias. Pressão hidráulica e claustrofobia em céu aberto.
+
+Modelos do Cemitério de Baleias
+
+Modelo de fábrica portuária
+
+Modelos para a Prisão do Sol da Noite, mas criar um ambiente mais rústico e degradado, grades enferrujadas nas janelas, sem paineis solares ou horta, com tom mais ameaçador, com mais arames farpados, cercas em curto circuito e faíscas, etc.
+
+Referência 1
+
+Referência 2
+
+Modelo área de extração
+
+Modelos ZU:
+
+Animais do Animais do Jogo
+
+Abutre
+
+Cachorro
+
+chacal
+
+rato
+
+Crocodilo
+
+tubarão
+
+gaivota
+
+Setor | Fração
+
+Prisão do Sol da Noite | ⅜
+
+Fábrica / Cemitério das Baleias | ⅛
+
+Extração final (heliporto da torre) | —

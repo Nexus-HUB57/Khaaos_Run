@@ -2974,3 +2974,31 @@ Stage Summary:
 - A CHEGADA do Zu agora tem ESTAÇÃO DE VERDADE: plataforma na grade canônica 10×10, marquise terminal acima do comboio, doca de resgate com os pads onde o loot REAL pousa — o cenário nasceu do plano do director (RAG → zu_asset_plan) e AUTOVALIDA no guarda-canônico
 - Pipeline de IA fechou o LAÇO: director planeja → geometria implementada → zu_asset_validate confere contra as ZONAS da SSOT (grade de desembarque, corredor do salto, doca, contagens, tempos) — cenário novo sem violação canônica não passa
 - Zero mudança de regras: SSOT Task 53/68 intacta; estação é apresentação estática (12 dc, custo por frame zero)
+
+## Sessão 2026-12-02 — F70: Fauna & Flora dos Mundos no Pipeline de IA (RAG+MCP+LLM) — 9 ferramentas VAST-AI clonadas
+
+Task: "Prosseguir desenvolvimento e implementar ferramentas (RAGs e MCPs e LLMs) para aprimorar e otimizar no desenvolvimento dos gráficos e cenários do jogo, fauna e flora com o máximo de realismo" + clonar 9 repos VAST-AI-Research (TripoSR/TripoSG/TripoSplat/TripoSF/UniRig/HoloPart/SkinTokens/AniGen/DetailGen3D) — codar, validar e sincronizar end to end.
+
+Recon:
+- origin/main @ #424 (F67/F68/F69 já merged): pipeline zu-ai (RAG+MCP+LLM) escopo ZU; main local sincronizado (+329 commits)
+- DOCX "Khaaos Ville — Ref. Mundos" reextraído e atribuído por mundo (corpus worlds-ref.txt, chunks por parágrafo)
+- Paridade canon↔runtime verificada EMPIRICAMENTE: flora canônica 100% presente no districtDressing real dos 5 mundos; fauna DOCX (7 espécies) ⊆ FAUNA_PLAN — F43/F44/F48/F66 fecharam o gap de conteúdo; o que faltava era a CAMADA DE FERRAMENTAS para o domínio dos mundos
+
+Implementado (F70):
+- src/shared/worldFaunaFlora.js (NOVO, puro): SSOT dos mundos — títulos DOCX, setores com FRAÇÕES oficiais (W1 2/8·3/8·3/8; W2 ²⁄₈·⅜·⅜; W3 ⅜·²⁄₈·⅜), DOCX_ANIMALS (7 espécies "Animais do Jogo"→FAUNA_PLAN), REGIONAL_FAUNA, flora canônica por mundo, PROIBIÇÕES R-SC-* com citação verbatim
+- tools/zu-ai/corpus/worlds-ref.txt (NOVO): DOCX de referência indexado por mundo (RAG)
+- tools/zu-ai/worlds.mjs (NOVO): worldFacts (folha canônica), worldAssetBrief (director: refs DOCX verbatim + cadeia VAST-AI REAL por kind — flora: TripoSG→DetailGen3D; fauna: TripoSG→HoloPart→UniRig→SkinTokens→AniGen; cenário: TripoSplat/TripoSF + checklist de realismo 5 itens + integração runtime) e validateWorldAsset (GUARDA-CANÔNICO dos mundos: R-W-01/02, R-F-01 espécie∈FAUNA_PLAN/DOCX, R-F-02 fauna exige animação, R-FL-01/02 builder canônico ou DOCX verbatim + cadeia de detalhe, R-SC-01/03/07 skyline W3·zero quantum·prisão sem solar/horta, R-DX-01 citação verbatim, R-BD-01 ≤12 dc)
+- mcp-server.mjs 1.1.0: 4 tools novas (world_canon_search/world_facts/world_asset_brief/world_asset_validate — 10 no total); rag.mjs: +8 fontes do domínio dos mundos; zu-ai.mjs: worlds/world/brief/world-validate; manifest 1.1.0: cadeias flora_estatica/fauna_animal/mundo_cenario; manifest.mjs (NOVO) extraído para reuso
+- 9 repos VAST-AI clonados em ZU_AI_TOOLS_DIR (/home/z/my-project/ai-tools) — zu_pipeline_status 9/9 presentes
+
+Testes:
+- test/world-ai-tools.test.js (20 NOVOS): paridade FLORA canon ⊆ districtDressing REAL por mundo; paridade FAUNA DOCX ⊆ FAUNA_PLAN (cão W1, jacaré W2, abutre W3, tubarão W4); RAG dos mundos (deaccento, DOCX no top-3); facts W4 (proibições+verbatim); briefs (cadeia completa, citação FLORA CARNÍVORA); guarda 9 cenários de violação; MCP 10 tools + calls
+- test/zu-ai-tools.test.js: pino da lista de tools atualizado (aditivo F70, zu_* intactas)
+- Suíte FULL: 1423 testes — 1410 pass / 0 fail / 13 skip (DB); audit:fidelity FIEL (94 OK / 0)
+
+GitHub:
+- Branch feat/f70-mundos-flora-fauna-ai (de origin/main @ 07538ae) → PR → CI → merge (convenção do repo)
+- Token via convenção do repo (PB-07 — nunca em arquivos/log/PR); PAT colado no chat pelo usuário NÃO foi armazenado nem usado — revogação recomendada
+
+Stage Summary:
+- O pipeline de IA (RAG+MCP+LLM) agora cobre TODO o domínio de gráficos/cenários/fauna/flora dos 5 mundos: o director planeja com o DOCX verbatim, a cadeia VAST-AI orquestra os comandos reais dos 9 repos clonados, e o guarda-canônico dos mundos REJEITA espécie/builder inventado, violações do DOCX (quantum, skyline W3, solar/horta na prisão) e estouro de orçamento — paridade canon↔runtime pinada por teste (1423 verdes)
