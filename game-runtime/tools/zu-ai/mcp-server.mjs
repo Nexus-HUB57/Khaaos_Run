@@ -28,6 +28,7 @@ import { defaultIndex, search } from './rag.mjs';
 import { validateAssetPlan } from './validate.mjs';
 import { ZU_TRAIN, trainRoute, seedHashOf } from '../../src/shared/zuTrain.js';
 import { ZU_ARMORY, armoryDropPlan, armoryLootInstances } from '../../src/shared/zuArmory.js';
+import { ZU_RIDE_FX } from '../../src/shared/zuRideFx.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..'); // raiz do game-runtime
@@ -146,6 +147,27 @@ const TOOLS = [
       ZU_TRAIN, ZU_ARMORY,
       files: ['src/shared/zuTrain.js', 'src/shared/zuArmory.js'],
     }),
+  },
+  {
+    name: 'zu_ride_fx_facts',
+    description: 'F70 — Contrato de REALISMO da viagem (SSOT zuRideFx.js): velocidade analítica da pose, rolamento das rodas (spin = distância/raio), juntas/clack dos trilhos, respiração dos passageiros 10×10, faísca do pantógrafo e farol. FX PURAS de (elapsedMs, rota) — gráficos/som NUNCA improvisam fora destes valores.',
+    inputSchema: { type: 'object', properties: { routeLen: { type: 'number', description: 'Comprimento da rota em m (default 150 — rota canônica trainRoute)' } } },
+    run: ({ routeLen }) => {
+      const len = Number.isFinite(Number(routeLen)) && Number(routeLen) > 0 ? Number(routeLen) : 150;
+      const peak = (2 * len) / (ZU_TRAIN.ARRIVAL_MS / 1000);
+      return {
+        ZU_RIDE_FX,
+        derived: {
+          routeLen: len,
+          peakSpeed_mps: peak,
+          wheelSpinAtArrival_rad: len / ZU_RIDE_FX.WHEEL_R_DEFAULT,
+          railJointPeriodAtPeak_s: ZU_RIDE_FX.RAIL_JOINT_M / peak,
+          breathPeriod_ms: 1000 / ZU_RIDE_FX.BREATH_HZ,
+          pantoFlashRate_ms: ZU_RIDE_FX.PANTO_WINDOW_MS,
+        },
+        files: ['src/shared/zuRideFx.js', 'src/game3d/trainRide3d.js'],
+      };
+    },
   },
   {
     name: 'zu_armory_preview',

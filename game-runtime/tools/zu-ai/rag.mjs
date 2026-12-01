@@ -22,9 +22,11 @@ export const CANON_SOURCES = [
   { id: 'readme', path: 'README.md' },
   { id: 'ssot-zu-train', path: 'src/shared/zuTrain.js' },
   { id: 'ssot-zu-armory', path: 'src/shared/zuArmory.js' },
+  { id: 'ssot-zu-ride-fx', path: 'src/shared/zuRideFx.js' }, // F70 — FX de realismo da viagem
   { id: 'catalogo-loot', path: 'src/shared/weapons.js' },
   { id: 'trem-3d', path: 'src/game3d/trainRide3d.js' },
   { id: 'estacao-3d', path: 'src/game3d/station3d.js' }, // F69 — estação da chegada (zonas canônicas)
+  { id: 'doc-f70', path: 'docs/FASE70_ZU_REALISMO_VIAGEM.md' }, // F70 — documento da fase
   { id: 'manifest-ia', path: 'tools/zu-ai/vast.manifest.json' },
 ];
 

@@ -817,6 +817,69 @@ export class GameAudio {
   // ---------- Fase 26 — ZU derailment (rumble/crash/alarme/tinnitus) ----------
   // Estado testável headless (sem AudioContext): flags persistem mesmo sem ctx.
 
+  // ---------- Fase 70 — REALISMO DA VIAGEM do ZU (FX puros de zuRideFx) ----------
+  // Estado testável headless: flags persistem mesmo sem AudioContext.
+
+  /** CLACK-DUPLO no junta do trilho (velocidade normalizada → volume). */
+  railClack(intensity = .5) {
+    this.lastRailClack = { intensity, at: Date.now() };
+    if (!this.ctx || !this.enabled) return;
+    const t = this.ctx.currentTime;
+    // duplo tick metálico (bogie dianteiro/traseiro sobre o mesmo junta)
+    for (const [dt0, f0, f1, pk] of [[0, 1900, 700, .34], [.045, 1500, 520, .22]]) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.#noiseBuffer(.07);
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.Q.value = 1.4;
+      bp.frequency.setValueAtTime(f0, t + dt0);
+      bp.frequency.exponentialRampToValueAtTime(f1, t + dt0 + .06);
+      const g = this.ctx.createGain();
+      this.#env(g, t + dt0, .003, .06, Math.max(.02, pk * Math.max(.25, intensity)));
+      src.connect(bp); bp.connect(g); g.connect(this.#bus('sfx'));
+      src.start(t + dt0);
+    }
+  }
+
+  /** Apito de partida do comboio (acorde de dois tons com vibrato curto). */
+  trainWhistle() {
+    this.lastTrainWhistle = { at: Date.now() };
+    if (!this.ctx || !this.enabled) return;
+    const t = this.ctx.currentTime;
+    for (const f of [622, 830]) { // acorde dó#/sol# — assinatura do ZU
+      const osc = this.ctx.createOscillator?.();
+      if (!osc) return;
+      osc.type = 'sine'; osc.frequency.value = f;
+      const g = this.ctx.createGain();
+      this.#env(g, t, .06, .85, .11);
+      const vib = this.ctx.createOscillator?.();
+      if (vib) {
+        vib.frequency.value = 5.5;
+        const vg = this.ctx.createGain(); vg.gain.value = 4;
+        vib.connect(vg); vg.connect(osc.frequency);
+        vib.start(t); vib.stop(t + .95);
+      }
+      osc.connect(g); g.connect(this.#bus('sfx'));
+      osc.start(t); osc.stop(t + .95);
+    }
+  }
+
+  /** Hiss do freio pneumático na chegada (swell de ruído agudo ~0,9 s). */
+  brakeHiss() {
+    this.lastBrakeHiss = { at: Date.now() };
+    if (!this.ctx || !this.enabled) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.#noiseBuffer(.9);
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.value = 900;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(.0001, t);
+    g.gain.exponentialRampToValueAtTime(.15, t + .12);
+    g.gain.exponentialRampToValueAtTime(.0001, t + .85);
+    src.connect(hp); hp.connect(g); g.connect(this.#bus('sfx'));
+    src.start(t);
+  }
+
   /** Rumble contínuo do trem em alta velocidade (ruído grave + LFO de trilho). */
   trainRumble(on = true, intensity = .5) {
     this.trainRumbleOn = on ? { intensity } : null;
