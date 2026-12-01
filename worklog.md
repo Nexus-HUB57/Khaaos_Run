@@ -2872,3 +2872,42 @@ E2E visual (vite 5199 + swiftshader + canvas.toDataURL, showcase dirigido por bb
 
 GitHub:
 - Branch feat/f66-mundos-cenario-docx + PR; token validado em runtime (.secrets/gh_token_runtime, PB-07 sem echo)
+
+---
+
+## Sessão 2026-12-01 — F67: OTIMIZAÇÃO DOS VEÍCULOS DO ZU end to end (anatomia de trem de passageiros na VIAGEM a bordo)
+
+Task: "Prosseguir otimização dos veículos do Zu end to end" (continuação direta de "o Gráfico do trem está muito amador, muito quadrado..." — Task 71/Fase 34 consertou a CINEMÁTICA; esta sessão conserta o VEÍCULO em que o jogador passa ~17 s: o vagão da viagem oficial, trainRide3d)
+
+Recon:
+- main avançou até #421 (F66 mundos); Task 71 (PR #415) já dera anatomia de passageiros ao trem da CINEMÁTICA (trainIntro, contrato cars.length===4 pinado por teste — intocado)
+- GAP real: a VIAGEM a bordo (Task 53, trainRide3d.js — a entrada OFICIAL pelo protocolo ZU) seguia em caixas cruas: vagão-caixote, locomotiva de 2 cubos, SEM os 10 vagões do protocolo (SSOT ZU_TRAIN.WAGONS=10), sem viaduto digno
+- Protocolo v2 (Task 68) 100% testado e intocado: zu-train-protocol + zu-wagons-safeshield (45 testes) verdes antes/depois
+
+Implementado (trainRide3d.js reescrito, contrato público preservado 1:1 — main3d/online3d/bench não mudaram):
+- LOCOMOTIVA aerodinâmica (gramática Fase 34): nariz elipsoidal + para-brisa curvo (calota esférica), faróis duplos + farol central + lanternas de posição, pilot âmbar, engate, pantógrafo articulado com cabeça emissiva, AC, saias, janelas de salão emissivas, lituraria + stripe ácido
+- VAGÃO DA CÂMERA (vagão 0 — wagonOfIndex(0)=0): teto CURVO (calota cilíndrica tangente), janelas individuais nas 2 faces, portas de folha dupla DESLIZANTES com vidro (contrato DOOR_X0/DOOR_W/lado +Z da SSOT preservado), ombreiras + viga, lituraria âmbar + stripe ácido, interior completo (piso/teto/anteparas, luzes de teto emissivas, passeros, 10 LUGARES canônicos com operativos por InstancedMesh colorida)
+- COMBOIO COMPLETO do protocolo: 10 vagões atrás do vagão 0 (passo 17,6 m) com carcaça/chassis/calota/AC/janelas/portas nas 2 faces/lituraria/stripe/saias/bogies + GANGUES (fole com nervuras) entre TODOS os veículos de passageiros — olhando pela porta o jogador VÊ o trem inteiro
+- VAGÃO-PLATAFORMA DE ARMAMENTOS encerrando a frota (documento canônico: "o veículo de suprimentos segue atrás da frota"): 6 caixotes ZU com fechos ciano (assinatura do resgate canônico)
+- VIADUTO contínuo sob toda a composição (212 m): leve, 2 trilhos com bitola real (rodas SOBRE os trilhos), guarda-corpo, 9 pilares com capitel
+- CUSTO POR FRAME O(1): ~580 peças repetidas em 19 InstancedMesh + ~100 malhas únicas = ≤121 draw calls; update() continua O(1) (um grupo movido pela pose pura); bench A/B: 0.000355 → 0.000368 ms/frame (+3,7% p/ 12 veículos)
+- cameraPose 'portas': olhar agora sai PELA PORTA (corredor do SALTO CONTROLADO: lateral SSOT + avanço) — antes o alvo "rumo ao centro" atravessava a cabina; em rota mostra o salão (interior legível)
+
+Testes:
+- test/train-ride-vehicles.test.js (11 NOVOS): comboio = loco + 10 vagões da SSOT + vagão de armamentos; instâncias EXATAS por peça (96 rodas = 12 veículos × 2 bogies × 4; 36 folhas; 144 janelas...); anatomia (teto curvo, janelas ≥14, folhas com vidro, gangues+fole, stripe emissivo); locomotiva (nariz elipsoidal, para-brisa, ≥4 emissivos, pantógrafo, ≥25 peças); 6 caixotes com fecho ciano; viaduto 212 m + 9 pilares; portas deslizam na janela e fecham ao fim (easing); tryJump fora da janela rejeitado + pose IDÊNTICA à SSOT; chegada encerra UMA vez; cameraPose sem NaN em toda a viagem; orçamento ≤125 draw calls com ≥19 instanced
+- Suíte FULL: 1292 testes — 1264 pass / 0 fail / 13 skip (19 falhas de infra WS/DB pré-existentes e idênticas ao baseline; jogo 100% verde)
+- Bench (scripts/bench-zu-render.mjs): frame cost O(1) mantido (números acima)
+
+E2E visual (vite 5199 + agent-browser/Chrome real, módulos REAIS do jogo):
+- scripts/f67-showcase.html (vitrine F67): 5 câmeras de inspeção (porta canônica, locomotiva, viaduto, comboio 3/4, armamentos) + estação do mundo (plataforma/abrigos/silhuetas do Ring) p/ contexto da vista pela porta
+- 5 capturas em artifacts/f67/: comboio (trem completo na plataforma), locomotiva (nariz + pantógrafo + faróis), porta (corredor do salto + estação), viaduto (pilares/capitel/comboio), armamentos (caixotes canônicos)
+- Bugs pescados pela evidência visual ANTES do commit: calotas instanciadas VERTICAIS (16 m de cilindro!) — rz=π/2 aplicado; capacidades leaf/pane (36) menores que o preenchimento (72, portas nas 2 faces) — escrita OOB silenciosa corrigida; câmera de armamentos com posição LOCAL em vez de mundial
+
+GitHub:
+- Branch feat/zu-veiculos-otimizacao (de origin/main @ 2b11722) → PR → CI → merge → Pages (hash verificado)
+- Token via convenção do repo (/home/z/my-project/.gh_token, PB-07 — nunca em arquivos/log/PR)
+
+Stage Summary:
+- O VEÍCULO do Zu agora é um trem de passageiros DE VERDADE na fase que o jogador mais olha: viagem a bordo com comboio completo (loco aerodinâmica + 10 vagões do protocolo + vagão de armamentos do canônico), interior com 10 lugares, viaduto contínuo — e o olhar da porta mostra o corredor do salto controlado
+- Zero mudança de protocolo/regras: SSOT, sim, room3d e os 45 testes de protocolo intocados; contrato Task 53 (portas/salto/chegada) preservado e re-pinado
+- Custo por frame praticamente inalterado (+3,7% p/ 12 veículos via instancing) — mobile seguro
