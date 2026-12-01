@@ -2974,3 +2974,34 @@ Stage Summary:
 - A CHEGADA do Zu agora tem ESTAÇÃO DE VERDADE: plataforma na grade canônica 10×10, marquise terminal acima do comboio, doca de resgate com os pads onde o loot REAL pousa — o cenário nasceu do plano do director (RAG → zu_asset_plan) e AUTOVALIDA no guarda-canônico
 - Pipeline de IA fechou o LAÇO: director planeja → geometria implementada → zu_asset_validate confere contra as ZONAS da SSOT (grade de desembarque, corredor do salto, doca, contagens, tempos) — cenário novo sem violação canônica não passa
 - Zero mudança de regras: SSOT Task 53/68 intacta; estação é apresentação estática (12 dc, custo por frame zero)
+
+## Sessão 2026-12-02 — F70: REALISMO DA VIAGEM DO ZU (motion + luz + som + via + passageiros vivos — FX puros na SSOT zuRideFx)
+
+Task: "prosseguir com otimização aumentando o grau de realismo end to end" — a viagem a bordo já tinha ANATOMIA (F67), INTERIOR/ARMAMENTOS (F68) e ESTAÇÃO (F69); faltava o que separa maquete de trem real: rodas que rolam, via de ferrovia, luz real, som procedural e gente viva a bordo.
+
+Recon:
+- main @ 07538ae (F69 #424 merged, Pages OK); suíte local 100% verde após npm install (deps de servidor faltantes no sandbox — tweetnacl etc., pré-existente, não-relacionado)
+- Gap real: rodas ESTÁTICAS (96 cilindros parados), via sem travessas/catenária, luz só emissiva (sem SpotLight/PointLight), viagem SILENTE (trainRumble existia mas só no derail F26) e passageiros-estátua
+
+Implementado (regra de ouro: NENHUM número de realismo improvisado na apresentação):
+- src/shared/zuRideFx.js (NOVO SSOT de FX puros): trainSpeedAt = derivada ANALÍTICA do easeInOutQuad da pose (pico 2·len/16 s = 18,75 m/s na rota canônica de 150 m, simétrica, 0 nas pontas); trainSpeedNormAt (0..1); wheelSpinAt = rolamento SEM deslizamento (spin = distância/raio — 375 rad ≈ 59,7 voltas; sinal canônico −1); traveledAt/railJointIndex (junta a cada 24 m — clack no pico a cada 1,28 s); seatBreathAt (respiração 0,31 Hz, bob ±14 mm, olhar ±0,16 rad, separação de fase áurea 2,399963 rad — 10 lugares NUNCA sincronizados); pantographFlashAt (1 faísca/janela de 6,8 s por HASH — nunca Math.random); headlightIntensityAt (fade-in 400 ms, canônico 95)
+- trainRide3d.js: 96 RODAS + 96 LUGS girando por frame (quaternion Qz(spin)·Qx(π/2), paridade com a fórmula pura testada < 1e-6; castelo do bogie AFUNILADO 2.4→1.4 para rodas/lugs ficarem FORA e visíveis); VIA REALISTA (326 travessas + 9 mastros de catenária alinhados aos pilares + braço cantilever + FIO DE CONTATO a 8,10 m que a cabeça do pantógrafo 8,08 toca por baixo); LUZ REAL (SpotLight de farol no nariz + cone volumétrico aditivo sutil 1.9×12 @ .075 + 2 PointLights quentes de cabine + faísca emissiva no pantógrafo — tudo filho do comboio, morre no dispose); MOTION (sway 0.3+0.7·norm + IMPULSO VERTICAL no clack, decai exp(−7·dt), limite −35 mm, sentido pelo corpo E pela câmera ×0.6); PASSAGEIROS VIVOS (bob/yaw por lugar por frame); clack/bounce NUNCA dependem de áudio (visual determinístico)
+- audio3d.js (F70): railClack (clack-DUPLO metálico — 2 ticks a 45 ms, bandpass 1,9k→700, volume ∝ velocidade), trainWhistle (acorde de partida dó♯/sol♯ com vibrato 5,5 Hz), brakeHiss (freio pneumático highpass 900, swell 0,9 s) — headless-safe com flags de estado (lastRailClack/lastTrainWhistle/lastBrakeHiss)
+- TrainRide wiring: rumble contínuo liga no 1º frame e sobe com a velocidade (0.3+0.45·norm, throttle 0,8 s), apito 1× na em_rota, porta metálica 1× na portas, clack nos juntas (norm > 0.12), freio 1× na chegada (norm < 0.06 após 80% da rota), rumble desliga no end/dispose; main3d injeta this.audio
+- Pipeline de IA fecha o laço: rag.mjs indexa zuRideFx.js + doc da fase; MCP 7ª tool zu_ride_fx_facts (constantes + derivadas: pico/spin/clack/respiração/faísca); CLI ridefx [len]; README atualizado
+- docs/FASE70_ZU_REALISMO_VIAGEM.md + scripts/f70-showcase.html (vitrine de 4 câmeras — cabine viva, rodas, farol, catenária)
+
+Testes:
+- test/zu-ride-realism.test.js (14 NOVOS): velocidade analítica (pontas 0/pico/simetria/monotonia), norm+routeLengthOf, rolamento (spin final = len/raio + paridade spin·r = via + roda permanece NO TRILHO), clack (24 m, período 1,28 s no pico), respiração (determinismo/limites/fases distintas/período), pantógrafo (hash determinístico, ≤1 flash/janela), farol (fade-in monotônico), integração (96+96 giram, passageiros respiram = fórmula pura, luzes presentes, via realista, sway/bounce/câmera sem NaN), som (rumble liga/sobe/DESIGLIGA 1×, clack/apito/porta/freio contados), audio3d headless
+- Pins atualizados: train-ride-vehicles (contagem exata de instanciados +4: lugs 96/travessas 326/mastros 9/braços 9; orçamento 138 ≤ 140) e zu-ai-tools (7 tools MCP + zu_ride_fx_facts paridade)
+- Suíte FULL: 1418 testes — 1405 pass / 0 fail / 13 skip; vite build ✓
+- E2E visual (vite 5199 + Chrome real): 4 capturas em artifacts/f70/ (cabine com luz quente e telemetria, rodas com LUGS brilhando sobre travessas, farol com POOL DE LUZ no trilho + pantógrafo no fio, aérea do comboio); a vitrine PESCOU 2 ajustes antes do commit: cone volumétrico aparente demais (2.6×13 @ .12 → 1.9×12 @ .075) e castelo do bogie cobrindo as rodas (profundidade 2.4 → 1.4)
+
+GitHub:
+- Branch feat/f70-zu-realismo-viagem (de origin/main @ 07538ae) → PR → CI → merge → Pages (hash verificado)
+- Token via convenção do repo (PB-07 — nunca em arquivos/log/PR)
+
+Stage Summary:
+- A viagem do ZU agora é um TREM DE VERDADE: rodas rolam na velocidade real com lugs visíveis, a via tem travessas/catenária/fio de contato, o farol ilumina o trilho à frente, a cabine tem luz quente, os 10 passageiros RESPIRAM e olham em volta, o clack dos juntas sacode o corpo e a câmera — e tudo soa (rumble ∝ velocidade, apito, porta, freio)
+- Zero improviso: TODA constante de realismo vive na SSOT zuRideFx (FX puros de (elapsedMs, rota)) — cliente, apresentação e testes leem o MESMO contrato; MCP/CLI/RAG expõem o contrato para o pipeline de IA
+- Contratos anteriores intactos: pose/portas/salto/armory/estação (zuTrain/zuArmory/station3d) NÃO mudam; custo por frame O(1) (~212 escritas de matriz + 1 spot + 2 point lights que morrem no dispose)

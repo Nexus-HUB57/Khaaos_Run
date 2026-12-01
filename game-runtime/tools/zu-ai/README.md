@@ -60,6 +60,7 @@ node tools/zu-ai/zu-ai.mjs search "vagões chegam a cada 5 segundos" # RAG
 node tools/zu-ai/zu-ai.mjs plan "interior do vagão com assentos"    # director
 node tools/zu-ai/zu-ai.mjs armory <seed>                            # loot REAL dos caixotes
 node tools/zu-ai/zu-ai.mjs facts                                    # SSOT do protocolo
+node tools/zu-ai/zu-ai.mjs ridefx [len]                             # F70 — FX de realismo da viagem
 node tools/zu-ai/zu-ai.mjs validate '<plan.json>'                   # GUARDA-CANÔNICO (F69)
 ```
 
@@ -70,8 +71,9 @@ node tools/zu-ai/mcp-server.mjs          # stdio: JSON-RPC 2.0 / MCP 2024-11-05
 # registrar no cliente MCP: command=node, args=[<repo>/game-runtime/tools/zu-ai/mcp-server.mjs]
 ```
 
-Tools: `zu_canon_search` · `zu_protocol_facts` · `zu_armory_preview` ·
-`zu_asset_plan` · `zu_asset_validate` (F69 — guarda-canônico) · `zu_pipeline_status`.
+Tools: `zu_canon_search` · `zu_protocol_facts` · `zu_ride_fx_facts` (F70 —
+realismo da viagem) · `zu_armory_preview` · `zu_asset_plan` ·
+`zu_asset_validate` (F69 — guarda-canônico) · `zu_pipeline_status`.
 
 ## Guarda-canônico (F69)
 
@@ -88,7 +90,7 @@ código — violações voltam com a regra e a REFERÊNCIA do canônico:
 
 ## Testes
 
-`test/zu-ai-tools.test.js` (13) — RAG (fontes/ranking/deaccento + estação),
+`test/zu-ai-tools.test.js` (14) — RAG (fontes/ranking/deaccento + estação),
 manifest (9 tools, stages, comandos), MCP in-process (handshake/list/call/
-erros + `zu_asset_validate`), zonas do validador e handshake de PROCESSO REAL
-via stdio.
+erros + `zu_asset_validate` + `zu_ride_fx_facts`), zonas do validador e
+handshake de PROCESSO REAL via stdio.

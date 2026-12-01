@@ -11,7 +11,10 @@
 //   • contrato Task 53 PRESERVADO: DOOR_X0/DOOR_W, folhas deslizantes,
 //     tryJump na janela SSOT, paridade da pose de salto, chegada única
 //   • CUSTO: partes repetidas em InstancedMesh (~500 peças em 19 draw calls),
-//     malha total ≤ 120 — a composição completa não custa mais por frame
+//     malha total ≤ 140 — a composição completa não custa mais por frame
+//   • F70 — REALISMO: rodas/lugs girando por spin puro, via realista (travessas
+//     + catenária), luzes reais (farol + cabine), passageiros vivos e som
+//     procedural — tudo fonte única em src/shared/zuRideFx.js
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
@@ -72,6 +75,10 @@ test('rodas NOS trilhos em TODO o veículo: 12 veículos × 2 bogies × 4 rodas 
     (W - 1) * 2,                           // nervuras do fole
     W,                                     // ar-condicionado
     9, 9,                                  // pilares + capitéis
+    // F70 — realismo da viagem (via realista + lugs de rotação)
+    9, 9,                                  // mastros + braços da catenária
+    (W + 2) * 8,                           // lugs dos aros (rotação visível)
+    Math.floor(212 / .65),                 // travessas sob os trilhos
     // F68 — assentos INDIVIDUAIS por operativo (anatomia completa)
     W, W, W, W,                            // pedestal + coxim + encosto + apoio de cabeça
     W * 2,                                 // braços laterais (2 por assento)
@@ -206,13 +213,13 @@ test('cameraPose determinística e sem NaN em toda a viagem', () => {
   ride.dispose();
 });
 
-test('custo da composição completa: ≤ 135 draw calls e ≥ 23 InstancedMesh', () => {
+test('custo da composição completa: ≤ 140 draw calls e ≥ 27 InstancedMesh (F70 +4 instanciados +3 meshes)', () => {
   const scene = makeScene();
   const ride = new TrainRide({ scene, route: ROUTE });
   const { meshes, instanced } = collect(ride);
-  assert.ok(instanced.length >= 23, `${instanced.length} coletores instanciados`);
+  assert.ok(instanced.length >= 27, `${instanced.length} coletores instanciados`);
   const total = meshes.length + instanced.length;
-  assert.ok(total <= 135, `malha total ≤ 135 (${total}) — comboio completo sem explosão de draw calls`);
+  assert.ok(total <= 140, `malha total ≤ 140 (${total}) — comboio completo sem explosão de draw calls`);
   ride.dispose();
 });
 

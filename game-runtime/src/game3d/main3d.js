@@ -949,6 +949,8 @@ export class Game3D {
         scene: this.scene,
         route,
         startAt,
+        // F70 — áudio procedural da viagem (rumble/clack/apito/freio sintetizados)
+        audio: this.audio,
         // F68 — plano REAL dos caixotes do vagão de armamentos (MESMA função
         // pura da SSOT: paridade visual ↔ autoridade pelo MESMO seed).
         armoryPlan: this.seed != null ? armoryDropPlan(this.seed) : null,
