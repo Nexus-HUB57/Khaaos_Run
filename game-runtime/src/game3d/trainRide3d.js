@@ -45,10 +45,29 @@
 //     conteúdo sobe em glow pela RARIDADE real do item (mesma tabela de
 //     raridades do loot de solo); a autoridade desperta as instâncias
 //     loot-zu-<crate> na plataforma (armoryActivate) no MESMO instante.
+//
+// Fase 70 — REALISMO DA VIAGEM (SSOT src/shared/zuRideFx.js — FX puros):
+//   • RODAS RODANDO na velocidade real (rolamento = distância/raio, spin puro)
+//     com LUG no aro que torna a rotação visível em TODAS as 96 rodas;
+//   • VIA REALISTA: travessas instanciadas sob os trilhos + catenária
+//     (mastros + braço cantilever + fio de contato que o pantógrafo toca);
+//   • LUZ REAL: farol SpotLight com cone volumétrico no nariz da locomotiva,
+//     2 PointLights quentes da cabine e FAÍSCA do pantógrafo na captação;
+//   • PASSAGEIROS VIVOS: respiração e olhar por lugar (zuRideFx.seatBreathAt);
+//   • MOTION: sway/bounce ∝ VELOCIDADE real (derivada analítica da pose) +
+//     impulso vertical no CLACK dos juntas dos trilhos;
+//   • SOM PROCEDURAL: rumble contínuo com intensidade ∝ velocidade, clack
+//     duplo nos juntas, apito na saída, porta na abertura e freio na chegada
+//     (audio injetado pelo main3d — sintetizado, zero assets).
 import * as THREE from 'three';
 import { ZU_TRAIN, zuTrainPhase, doorWindowOpen, trainPoseAtInto, trainDoorJumpPose } from '../shared/zuTrain.js';
 import { ZU_ARMORY } from '../shared/zuArmory.js';
 import { RARITIES } from '../shared/weapons.js';
+// F70 — FX puros da viagem (velocidade/spin/clack/respiração/pantógrafo/farol)
+import {
+  ZU_RIDE_FX, trainSpeedAt, trainSpeedNormAt, wheelSpinAt,
+  railJointIndex, traveledAt, seatBreathAt, pantographFlashAt, headlightIntensityAt,
+} from '../shared/zuRideFx.js';
 
 const FLOOR_Y = 4.2;          // piso do vagão no viaduto (m)
 const EYE_Y = 1.5;            // altura do olhar dentro do vagão
@@ -78,8 +97,19 @@ function mat(color, { metal = 0.55, rough = 0.55, emissive = null, emissiveInten
 }
 
 export class TrainRide {
-  constructor({ scene, route, startAt = 0, onJump = null, onDone = null, onPhase = null, armoryPlan = null } = {}) {
+  constructor({ scene, route, startAt = 0, onJump = null, onDone = null, onPhase = null, armoryPlan = null, audio = null } = {}) {
     this.scene = scene; this.route = route;
+    // F70 — áudio procedural da viagem (injetado pelo main3d; mock-safe: a
+    // classe nunca exige os métodos — chama com ?. e o motor sintetiza).
+    this.audio = audio;
+    this._qSpin = new THREE.Quaternion();
+    this._qBase = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
+    this._AXIS_Z = new THREE.Vector3(0, 0, 1);
+    this._dummy = new THREE.Object3D();
+    this._wheels = []; this._hubs = []; this._seats = [];
+    this._bounce = 0; this.bounceY = 0; this._speedNorm = 0;
+    this._jointIdx = -1; this._lastClackIdx = -1; this._rumbleOn = false; this._whistled = false;
+    this._doorSounded = false; this._braked = false;
     // F68 — plano REAL dos caixotes do vagão de armamentos (paridade com a
     // autoridade: MESMO armoryDropPlan(seed) da SSOT zuArmory).
     this.armoryPlan = (Array.isArray(armoryPlan) && armoryPlan.length === ZU_ARMORY.CRATES) ? armoryPlan : null;
@@ -129,8 +159,13 @@ export class TrainRide {
       band: new THREE.BoxGeometry(WAGON_LEN - .8, .16, .06),
       stripe: new THREE.BoxGeometry(WAGON_LEN - 1.8, .12, .06),
       skirt: new THREE.BoxGeometry(WAGON_LEN - 1.2, .5, .14),
-      frame: new THREE.BoxGeometry(2.6, .5, 2.4),
+      frame: new THREE.BoxGeometry(2.6, .5, 1.4), // castelo do bogie: AFUNILADO — rodas (±0.75) e lugs (±0.845) ficam FORA e visíveis
       wheel: new THREE.CylinderGeometry(WHEEL_R, WHEEL_R, .16, 12),
+      // F70 — lug do aro (torna a rotação visível) + via realista (catenária)
+      hub: new THREE.BoxGeometry(.1, .1, .05),
+      sleeper: new THREE.BoxGeometry(.26, .1, 2.3),
+      mast: new THREE.BoxGeometry(.18, 5.3, .18),
+      arm: new THREE.BoxGeometry(2.55, .09, .09),
       gangway: new THREE.BoxGeometry(1.6, 1.5, 2.05),
       rib: new THREE.BoxGeometry(.16, 1.42, 2.18),
       ac: new THREE.BoxGeometry(2.0, .3, 1.8),
@@ -174,11 +209,18 @@ export class TrainRide {
     put('skirt', W * 2, geo.skirt, DARK);
     put('frame', (W + 2) * 2, geo.frame, DARK);              // castelos: vagões + locomotiva + plataforma
     put('wheel', (W + 2) * 8, geo.wheel, DARK);
+    put('hub', (W + 2) * 8, geo.hub, GLOW);                  // F70 — lug no aro de TODAS as rodas
     put('gangway', W, geo.gangway, RUBBER);                  // loco↔v0 + v_w↔v_w+1
     put('rib', (W - 1) * 2, geo.rib, STEEL);                 // nervuras do fole
     put('ac', W, geo.ac, DARK);
     put('pillar', 9, geo.pillar, CONCRETE);
     put('pierCap', 9, geo.pierCap, CONCRETE);
+    // F70 — via realista: travessas sob os trilhos + catenária (mastros/braço)
+    // (constante ÚNICA: o put aloca e o loop de preenchimento usa o MESMO N)
+    const SLEEPER_COUNT = Math.floor(212 / .65); // 326 travessas no deck de 212 m
+    put('sleeper', SLEEPER_COUNT, geo.sleeper, RUBBER);
+    put('mast', 9, geo.mast, DARK);
+    put('arm', 9, geo.arm, DARK);
     // F68 — assentos INDIVIDUAIS por operativo (protocolo 10×10): anatomia
     // completa em vez de blocos; coxim/encosto ganham IDENTIDADE (cor do
     // colete do operativo daquele lugar) via instanceColor.
@@ -215,9 +257,22 @@ export class TrainRide {
       const px = 21 - i * 24;
       add('pillar', px, (TRACK_Y - .44) / 2, 0);   // 0 → base do deck (2.56)
       add('pierCap', px, TRACK_Y - .345, 0);       // capitel entre pilar e deck
+      // F70 — catenária: mastro + braço cantilever ALINHADOS aos pilares
+      add('mast', px, TRACK_Y + 2.65, -2.75);      // deck (3.0) → acima do fio (8.3)
+      add('arm', px, 8.02, -1.375);                // cantilever: mastro → sobre a via
     }
+    // F70 — travessas (dormantes) sob os trilhos + FIO DE CONTATO da catenária
+    for (let i = 0; i < SLEEPER_COUNT; i++) {
+      add('sleeper', deck.position.x - 106 + .325 + i * .65, TRACK_Y - .05, 0);
+    }
+    const wire = new THREE.Mesh(new THREE.BoxGeometry(212, .05, .05), DARK);
+    wire.position.set(deck.position.x, 8.1, 0);    // pantógrafo toca por baixo (cabeça 8.08)
+    g.add(wire);
 
     // ---- bogies: castelo + 4 rodas sobre os trilhos (todo veículo roda) ----
+    // F70 — cada roda/lug registra o descritor de base (índice de instância
+    // determinístico); update() aplica o SPIN puro (rolamento real) por frame.
+    this._wheels = []; this._hubs = [];
     const addBogies = (cx) => {
       for (const bx of [cx - 4.5, cx + 4.5]) {
         add('frame', bx, BOGIE_Y, 0);
@@ -226,6 +281,13 @@ export class TrainRide {
           dummy.rotation.set(Math.PI / 2, 0, 0); // eixo → Z (rola no X)
           dummy.updateMatrix();
           bucket.wheel.setMatrixAt(bucket.wheel.count++, dummy.matrix);
+          this._wheels.push({ x: wx, y: TRACK_Y + WHEEL_R, z: side * WHEEL_GAUGE });
+          // lug do aro: raio .2 no plano da roda (face externa) — rotação visível
+          dummy.position.set(wx + .2, TRACK_Y + WHEEL_R, side * (WHEEL_GAUGE + .095));
+          dummy.rotation.set(0, 0, 0);
+          dummy.updateMatrix();
+          bucket.hub.setMatrixAt(bucket.hub.count++, dummy.matrix);
+          this._hubs.push({ x: wx, y: TRACK_Y + WHEEL_R, z: side * (WHEEL_GAUGE + .095) });
         }
       }
     };
@@ -316,6 +378,12 @@ export class TrainRide {
     addM(wagon0, geo.vent, DARK, { x: 2.1, y: 8.52, z: 0 });
     for (const px of [0.7, 4.7]) addM(wagon0, new THREE.CylinderGeometry(.03, .03, 2.2, 8), RUBBER, { x: px, y: FLOOR_Y + 1.1, z: 1.35 });
     addM(wagon0, new THREE.BoxGeometry(12, .05, .05), RUBBER, { x: -1.5, y: FLOOR_Y + 1.85, z: -1.35 });
+    // F70 — LUZ REAL da cabine: 2 PointLights quentes sob as barras de luz
+    for (const lx of [-3.4, 2.6]) {
+      const cab = new THREE.PointLight(0xffd9a0, 16, 9.5, 1.9);
+      cab.position.set(lx, FLOOR_Y + 2.15, 0);
+      wagon0.add(cab);
+    }
     // F68 — ASSENTOS INDIVIDUAIS POR OPERATIVO (protocolo 10×10): 5 assentos
     // na fileira −Z + 5 no lado da porta, FRENTE A FRENTE como num salão real;
     // cada lugar recebe a anatomia completa E a identidade do operativo que
@@ -325,6 +393,7 @@ export class TrainRide {
     const seatZs = [-1.05, 1.0];
     const PLAYER_SEAT_HEX = 0xd99a2b;
     const torsoIM = bucket.torso, headIM = bucket.head;
+    this._torsoIM = torsoIM; this._headIM = headIM; // F70 — respiração por frame
     const color = new THREE.Color();
     for (let s = 0; s < ZU_TRAIN.WAGON_CAPACITY; s++) {
       const side = s < 5 ? 0 : 1;
@@ -339,6 +408,7 @@ export class TrainRide {
       add('seatHeadR', sx, FLOOR_Y + .92, sz - face * .47, { rx: -face * .1 });
       add('seatArm', sx - .52, FLOOR_Y + .42, sz);
       add('seatArm', sx + .52, FLOOR_Y + .42, sz);
+      this._seats.push({ sx, sz }); // F70 — base da respiração/olhar por lugar
       dummy.position.set(sx, FLOOR_Y + .65, sz); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
       torsoIM.setMatrixAt(torsoIM.count++, dummy.matrix);
       torsoIM.setColorAt(torsoIM.count - 1, color.setHex(seatHex));
@@ -407,6 +477,31 @@ export class TrainRide {
     }
     pg.position.set(-.8, 6.7, 0);
     loco.add(pg);
+    // F70 — FAÍSCA da captação no pantógrafo (padrão determinístico da SSOT)
+    const pantoMat = new THREE.MeshStandardMaterial({ color: 0xfff3d0, emissive: 0xfff3d0, emissiveIntensity: 0 });
+    const pantoGlow = new THREE.Mesh(new THREE.SphereGeometry(.14, 8, 8), pantoMat);
+    pantoGlow.position.set(1.9, 1.5, 0);
+    pantoGlow.scale.setScalar(.001);
+    pg.add(pantoGlow);
+    this._pantoGlow = pantoGlow;
+    // F70 — FAROL real: SpotLight no nariz + cone volumétrico (fascia adiante;
+    // nariz em −X do frame do loco = FRENTE depois do rotation.y = π)
+    const headlight = new THREE.SpotLight(0xffe9c4, 0, 72, .46, .5, 1.55);
+    headlight.position.set(-6.6, 4.6, 0);
+    const hlTarget = new THREE.Object3D();
+    hlTarget.position.set(-26, 1.0, 0);
+    loco.add(hlTarget);
+    headlight.target = hlTarget;
+    loco.add(headlight);
+    this.headlight = headlight;
+    const beam = new THREE.Mesh(
+      new THREE.ConeGeometry(1.9, 12, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffe2b0, transparent: true, opacity: .075, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }),
+    );
+    beam.rotation.z = -Math.PI / 2; // ápice no farol (−6.6) → base adiante (−18.6)
+    beam.position.set(-12.6, 4.45, 0);
+    beam.userData.headlightBeam = true;
+    loco.add(beam);
     this.loco = loco;
     addBogies(LOCO_X);
 
@@ -439,6 +534,8 @@ export class TrainRide {
 
     // ---- noCamBlock em TODA a malha (a câmera própria nunca colide com o comboio) ----
     g.traverse((o) => { o.userData.noCamBlock = true; });
+    // F70 — refs de instanciados consumidos pelo update (spin/lugs)
+    this._wheelIM = bucket.wheel; this._hubIM = bucket.hub;
   }
 
   // Elapsed sincronizado (online) e avanço por frame.
@@ -472,9 +569,98 @@ export class TrainRide {
     const pose = trainPoseAtInto(this.elapsedMs, this.route, this.pose);
     this.group.position.set(pose.x, 0, pose.z);
     this.group.rotation.y = this.routeFrame.heading; // +X local alinha com a rota
-    this.sway = Math.sin(this.elapsedMs / 1000 * 2.2) * 0.022 + Math.sin(this.elapsedMs / 1000 * 5.1) * 0.008;
+    // F70 — REALISMO: sway ∝ VELOCIDADE real (derivada analítica da pose SSOT)
+    // + impulso vertical no CLACK dos juntas (decai exponencial, pousa suave)
+    this._speedNorm = trainSpeedNormAt(this.elapsedMs, this.routeFrame.len);
+    this.sway = (Math.sin(this.elapsedMs / 1000 * 2.2) * 0.022 + Math.sin(this.elapsedMs / 1000 * 5.1) * 0.008) * (0.3 + 0.7 * this._speedNorm);
+    this._bounce *= Math.exp(-dt * 7);
+    this.bounceY = -0.035 * this._bounce;
+    this.group.position.y = this.bounceY;
+    this.#updateRideFx();
     // chegada: pequeno assentamento e handover da câmera
     if (this.elapsedMs >= ZU_TRAIN.ARRIVAL_MS + 900) this.end('arrived');
+  }
+
+  // F70 — FX de realismo por frame (todas as fontes PURAS da SSOT zuRideFx).
+  // Custo O(96+96+20) de escritas de matriz — zero alocação além do dummy.
+  #updateRideFx() {
+    const el = this.elapsedMs, len = this.routeFrame.len;
+    const dummy = this._dummy;
+    // — RODAS + LUGS: rolamento REAL (distância percorrida / raio; sinal canônico)
+    if (this._wheelIM && this._wheels.length) {
+      const spin = wheelSpinAt(el, len) * ZU_RIDE_FX.WHEEL_SPIN_SIGN;
+      this._qSpin.setFromAxisAngle(this._AXIS_Z, spin).multiply(this._qBase);
+      for (let i = 0; i < this._wheels.length; i++) {
+        const w = this._wheels[i];
+        dummy.position.set(w.x, w.y, w.z);
+        dummy.quaternion.copy(this._qSpin);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        this._wheelIM.setMatrixAt(i, dummy.matrix);
+        const h = this._hubs[i];
+        dummy.position.set(h.x + .2 * Math.cos(spin), h.y + .2 * Math.sin(spin), h.z);
+        dummy.rotation.set(0, 0, spin); // lug gira no plano da roda (visível)
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        this._hubIM.setMatrixAt(i, dummy.matrix);
+      }
+      this._wheelIM.instanceMatrix.needsUpdate = true;
+      this._hubIM.instanceMatrix.needsUpdate = true;
+    }
+    // — PASSAGEIROS VIVOS: respiração + olhar por lugar (protocolo 10×10)
+    if (this._torsoIM && this._seats.length) {
+      for (let s = 0; s < this._seats.length; s++) {
+        const st = this._seats[s];
+        const br = seatBreathAt(s, el);
+        dummy.position.set(st.sx, FLOOR_Y + .65 + br.bobY, st.sz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        this._torsoIM.setMatrixAt(s, dummy.matrix);
+        dummy.position.set(st.sx, FLOOR_Y + 1.14 + br.bobY * 1.15, st.sz);
+        dummy.rotation.set(0, br.headYaw, 0);
+        dummy.updateMatrix();
+        this._headIM.setMatrixAt(s, dummy.matrix);
+      }
+      this._torsoIM.instanceMatrix.needsUpdate = true;
+      this._headIM.instanceMatrix.needsUpdate = true;
+    }
+    // — LUZ: farol com fade-in canônico + faísca do pantógrafo na captação
+    if (this.headlight) this.headlight.intensity = headlightIntensityAt(el);
+    if (this._pantoGlow) {
+      const fl = pantographFlashAt(el);
+      this._pantoGlow.material.emissiveIntensity = fl.on ? 2.4 * fl.intensity : 0;
+      this._pantoGlow.scale.setScalar(fl.on ? .6 + 1.1 * fl.intensity : .001);
+    }
+    // — CLACK dos juntas dos trilhos: impulso vertical NUNCA depende de áudio
+    // (visual determinístico da SSOT; o som é só uma camada sobre o mesmo evento)
+    const idx = railJointIndex(traveledAt(el, len));
+    if (idx !== this._jointIdx) {
+      this._jointIdx = idx;
+      if (this._speedNorm > .12) this._bounce = Math.min(1, .4 + .6 * this._speedNorm);
+    }
+    // — SOM PROCEDURAL (audio injetado; mock-safe com ?. e sem estado rígido)
+    const A = this.audio;
+    if (A) {
+      if (!this._rumbleOn) {
+        A.trainRumble?.(true, ZU_RIDE_FX.RUMBLE_BASE);
+        this._rumbleOn = true; this._rumbleT = el;
+      } else if (el - (this._rumbleT ?? 0) >= 800) {
+        A.trainRumble?.(true, ZU_RIDE_FX.RUMBLE_BASE + ZU_RIDE_FX.RUMBLE_SPEED_GAIN * this._speedNorm);
+        this._rumbleT = el;
+      }
+      if (idx !== this._lastClackIdx && this._speedNorm > .12) {
+        this._lastClackIdx = idx;
+        A.railClack?.(this._speedNorm);
+      }
+      if (this.phase === 'em_rota' && !this._whistled) { this._whistled = true; A.trainWhistle?.(); }
+      if (this.phase === 'portas' && !this._doorSounded) { this._doorSounded = true; A.door?.(true, 0, 'metal'); }
+      // freio na chegada: velocidade caiu para quase parar APÓS a rota alta
+      if (!this._braked && el >= ZU_TRAIN.ARRIVAL_MS - 600 && this._speedNorm < .06 && traveledAt(el, len) > len * .8) {
+        this._braked = true;
+        A.brakeHiss?.();
+      }
+    }
   }
 
   cameraPose(camera) {
@@ -486,7 +672,7 @@ export class TrainRide {
     const outZ = atDoor ? 1.25 : 0.95;                   // na janela: colado ao vão
     this.cameraEye.set(
       pose.x + ux * localX + rx * outZ,
-      FLOOR_Y + EYE_Y + (this.sway ?? 0),
+      FLOOR_Y + EYE_Y + (this.sway ?? 0) + (this.bounceY ?? 0) * .6,
       pose.z + uz * localX + rz * outZ,
     );
     camera.position.copy(this.cameraEye);
@@ -516,9 +702,11 @@ export class TrainRide {
   end(reason = 'done') {
     if (this.done) return;
     this.done = true;
+    this.audio?.trainRumble?.(false); // F70 — rumble para no handover
     this.onDone?.(reason);
   }
   dispose() {
+    this.audio?.trainRumble?.(false); // F70 — teardown best-effort do rumble
     this.scene.remove(this.group);
     this.group.traverse((o) => {
       if (o.geometry) o.geometry.dispose();

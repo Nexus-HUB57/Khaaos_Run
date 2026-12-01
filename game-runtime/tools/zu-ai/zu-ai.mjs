@@ -6,6 +6,7 @@
 //   node tools/zu-ai/zu-ai.mjs plan "personagem operativo animado"
 //   node tools/zu-ai/zu-ai.mjs armory <seed>
 //   node tools/zu-ai/zu-ai.mjs facts
+//   node tools/zu-ai/zu-ai.mjs ridefx [routeLen]   (F70 — realismo da viagem)
 //   node tools/zu-ai/zu-ai.mjs status
 //   node tools/zu-ai/zu-ai.mjs validate '{"kind":"counts","counts":{"wagons":10}}'
 import { handleMessage } from './mcp-server.mjs';
@@ -34,6 +35,12 @@ switch (cmd) {
   }
   case 'facts': {
     console.log(JSON.stringify(call('zu_protocol_facts', {}), null, 2));
+    break;
+  }
+  case 'ridefx': {
+    // F70 — contrato de realismo da viagem (FX puros da SSOT zuRideFx)
+    const len = Number(args[0]);
+    console.log(JSON.stringify(call('zu_ride_fx_facts', Number.isFinite(len) && len > 0 ? { routeLen: len } : {}), null, 2));
     break;
   }
   case 'validate': {

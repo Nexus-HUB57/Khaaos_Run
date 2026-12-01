@@ -96,6 +96,22 @@ test('MCP: initialize + tools/list + tools/call (JSON-RPC 2.0)', () => {
   assert.equal(note, null, 'notification não gera resposta');
 });
 
+test('MCP: zu_ride_fx_facts devolve o contrato de REALISMO da viagem (F70, SSOT zuRideFx)', () => {
+  const call = handleMessage({ jsonrpc: '2.0', id: 11, method: 'tools/call', params: { name: 'zu_ride_fx_facts', arguments: {} } });
+  assert.equal(call.result.isError, false);
+  const data = JSON.parse(call.result.content[0].text);
+  assert.equal(data.ZU_RIDE_FX.RAIL_JOINT_M, 24, 'junta canônica a cada 24 m');
+  assert.equal(data.ZU_RIDE_FX.WHEEL_SPIN_SIGN, -1, 'sinal canônico do rolamento');
+  assert.equal(data.derived.routeLen, 150, 'rota canônica por padrão');
+  assert.equal(data.derived.peakSpeed_mps, 18.75, 'pico analítico 2·150/16 s');
+  assert.equal(data.derived.wheelSpinAtArrival_rad, 375, 'spin final = len/raio');
+  assert.ok(data.files.includes('src/shared/zuRideFx.js'), 'fonte única registrada');
+  // rota customizada respeita a fórmula
+  const call2 = handleMessage({ jsonrpc: '2.0', id: 12, method: 'tools/call', params: { name: 'zu_ride_fx_facts', arguments: { routeLen: 300 } } });
+  const data2 = JSON.parse(call2.result.content[0].text);
+  assert.equal(data2.derived.peakSpeed_mps, 37.5, 'pico escala com a rota');
+});
+
 test('MCP: zu_armory_preview devolve o plano REAL (paridade com a SSOT)', () => {
   const call = handleMessage({ jsonrpc: '2.0', id: 10, method: 'tools/call', params: { name: 'zu_armory_preview', arguments: { seed: 'CI-PARIDADE' } } });
   const data = JSON.parse(call.result.content[0].text);
