@@ -20,7 +20,6 @@ import { handleMessage } from '../tools/zu-ai/mcp-server.mjs';
 
 const WORLD_IDS = ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea'];
 
-// ---------- SSOT dos mundos ----------
 test('F70 SSOT: 5 mundos com título DOCX canônico e aliases de id', () => {
   assert.deepEqual(Object.keys(WORLDS).sort(), [...WORLD_IDS].sort());
   assert.match(WORLDS.Barburhen.docxTitle, /Barburhen/);
@@ -42,13 +41,11 @@ test('F70 SSOT: setores do DOCX com frações por mundo', () => {
   assert.ok(w4.sectors.some((s) => /Prisão do Sol da Noite/.test(s.name)));
 });
 
-// ---------- PARIDADE canon ↔ runtime ----------
 test('F70 PARIDADE fauna: DOCX "Animais do Jogo" (7) ⊆ FAUNA_PLAN dos mundos', () => {
   const allSpecies = new Set(WORLD_IDS.flatMap((w) => Object.keys(FAUNA_PLAN[w] ?? {})));
   for (const species of Object.keys(DOCX_ANIMALS)) {
     assert.ok(allSpecies.has(species), `espécie DOCX "${species}" (${DOCX_ANIMALS[species]}) ausente do FAUNA_PLAN`);
   }
-  // distribuição canônica por mundo (matriz DOCX→runtime)
   assert.ok('dog' in FAUNA_PLAN.Barburhen, 'cão raivoso DOCX W1');
   assert.ok('croc' in FAUNA_PLAN.Priadus, 'jacaré DOCX W2');
   assert.ok('vulture' in FAUNA_PLAN.Ckesalth, 'abutre DOCX W3');
@@ -67,7 +64,6 @@ test('F70 PARIDADE flora: 100% da flora canônica aparece no districtDressing do
   }
 });
 
-// ---------- RAG dos mundos ----------
 test('F70 RAG: fontes do domínio dos mundos indexadas (DOCX corpus + SSOTs)', () => {
   const ids = CANON_SOURCES.map((s) => s.id);
   for (const id of ['ssot-mundos', 'ssot-fauna-flora', 'fauna-3d', 'districts-3d', 'docx-mundos']) {
@@ -88,7 +84,6 @@ test('F70 RAG: pergunta sobre flora/fauna de mundo acerta o DOCX/cânon', () => 
   assert.ok(/carn|jacar|p[âa]ntan|neblina/i.test(topSnippets(w2)), `sem conteúdo canônico W2 no top-3: ${topSnippets(w2).slice(0, 80)}`);
 });
 
-// ---------- FOLHA DE FATOS + BRIEF ----------
 test('F70 facts: W4 traz proibições (quantum/solar/horta) e citação verbatim', () => {
   const f = worldFacts('W4');
   assert.equal(f.canonical, 'Arukheea');
@@ -120,7 +115,6 @@ test('F70 brief: kind inválido e mundo inválido retornam erro com aceitos', ()
   assert.deepEqual(worldAssetBrief({ world: 'W1', kind: 'nave' }).accepted, ['flora', 'fauna', 'cenario']);
 });
 
-// ---------- GUARDA-CANÔNICO dos mundos ----------
 test('F70 guarda: ACEITA fauna canônica com cadeia completa', () => {
   const res = validateWorldAsset({ world: 'W3', kind: 'fauna', items: [{ species: 'vulture' }], steps: [{ tool: 'triposg' }, { tool: 'unirig' }, { tool: 'skintokens' }, { tool: 'anigen' }] });
   assert.equal(res.ok, true, JSON.stringify(res.violations));
@@ -169,12 +163,11 @@ test('F70 guarda: REJEITA mundo inválido, kind inválido e orçamento estourado
   assert.ok(validateWorldAsset({ world: 'W1', kind: 'flora', docxRef: 'curto' }).violations.some((v) => v.rule === 'R-DX-01'));
 });
 
-// ---------- MCP (in-process) ----------
-test('F70 MCP: 10 tools — 4 novas do domínio dos mundos no tools/list', () => {
+test('F70 MCP: 11 tools — 7 existentes + 4 novas do domínio dos mundos', () => {
   const res = handleMessage({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
   const names = res.result.tools.map((t) => t.name);
   assert.deepEqual(names.filter((n) => n.startsWith('world_')), ['world_canon_search', 'world_facts', 'world_asset_brief', 'world_asset_validate']);
-  assert.equal(names.length, 10);
+  assert.equal(names.length, 11);
 });
 
 test('F70 MCP: world_facts + world_asset_brief + world_asset_validate via tools/call', () => {
