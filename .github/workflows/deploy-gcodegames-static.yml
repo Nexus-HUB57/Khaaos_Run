@@ -7,13 +7,19 @@
 # Chave SSH no secret CREDENCIAIS_SSH (ed25519 vps-mavis) — a MESMA do
 # vps-staging-deploy. NÃO toca no serviço khaaos-staging (runtime WS).
 #
-# workflow_dispatch APENAS (deploy é decisão consciente).
+# workflow_dispatch (deploy manual/verify_only) + PUSH no main (game-runtime/**)
+# — o espelho da plataforma atualiza SEMPRE que o main avança, sem passo manual.
 # Contratos (grep): GCODEGAMES_DEPLOY_OK | GCODEGAMES_DEPLOY_FAIL
 # =============================================================================
 
 name: Deploy GCodeGames Static (gcodegames.top)
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "game-runtime/**"
+      - ".github/workflows/deploy-gcodegames-static.yml"
   workflow_dispatch:
     inputs:
       verify_only:
@@ -80,8 +86,11 @@ jobs:
           TS=$(date -u +%Y%m%dT%H%M%SZ)
           echo "esperado: assets/${GCODEGAMES_EXPECTED_ASSET:-?}"
           NEW=/opt/khaaos-prod-candidate-$TS
-          VH=$(grep -rl 'gcodegames' /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ 2>/dev/null | head -1)
-          if [[ -z "$VH" ]]; then echo "GCODEGAMES_DEPLOY_FAIL (vhost não encontrado)"; exit 1; fi
+          # vhost do jogo = o que aponta o root para um candidate do khaaos
+          # (sites-enabled tem outros vhost gcodegames: portal/top — NÃO editar o errado)
+          VH=$(grep -rl 'root /opt/khaaos-prod-candidate' /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ 2>/dev/null | head -1)
+          if [[ -z "$VH" ]]; then echo "GCODEGAMES_DEPLOY_FAIL (vhost do jogo não encontrado — nenhum root /opt/khaaos-prod-candidate)"; exit 1; fi
+          grep -q 'gcodegames.top' "$VH" || { echo "GCODEGAMES_DEPLOY_FAIL (vhost $VH não é o gcodegames.top)"; exit 1; }
           echo "vhost: $VH"
           OLD_ROOT=$(grep -o 'root [^;]*;' "$VH" | head -1 | sed 's/^root //; s/;$//')
           echo "root atual: $OLD_ROOT"
