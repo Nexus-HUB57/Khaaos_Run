@@ -14,6 +14,7 @@
 // semeado — zero Math.random). Em Node os meshes existem e podem ser
 // inspecionados (contagem de filhos, nomes, userData) nos testes.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { validateEquippedEntityBudget } from './hero3d.js';
 
 // ---------------------------------------------------------------- const ----
@@ -75,20 +76,82 @@ function memo(key, factory) {
   return _mats.get(key);
 }
 
+// Malhas estáticas de gear são compartilhadas por instância; materiais e
+// transformações ficam no Object3D de cada operativo. Os geos ficam em cache
+// pelo papel do material (não pela cor), permitindo reutilização entre skins.
+const _gearBatchGeometryCache = new Map();
+const _sharedGearGeometries = new WeakSet();
+function gearMaterial(role, key, factory) {
+  const material = memo(key, factory);
+  material.userData.gearBatchRole = role;
+  return material;
+}
+
+function disposeGearGeometryTree(root) {
+  root?.traverse((node) => {
+    if (node.isMesh && node.geometry && !_sharedGearGeometries.has(node.geometry)) {
+      node.geometry.dispose();
+    }
+  });
+}
+
+function batchStaticGearMeshes(group, kind, level) {
+  const batches = new Map();
+  for (const mesh of group.children) {
+    const role = mesh.material?.userData?.gearBatchRole;
+    if (!role) return false;
+    if (!batches.has(role)) batches.set(role, []);
+    batches.get(role).push(mesh);
+  }
+
+  const replacements = [];
+  for (const [role, sourceMeshes] of batches) {
+    const key = `${kind}:lv${level}:${role}`;
+    let geometry = _gearBatchGeometryCache.get(key);
+    if (!geometry) {
+      const sources = sourceMeshes.map((source) => {
+        source.updateMatrix();
+        const transformed = source.geometry.clone();
+        transformed.applyMatrix4(source.matrix);
+        return transformed;
+      });
+      geometry = mergeGeometries(sources, false);
+      for (const source of sources) source.dispose();
+      if (!geometry) return false;
+      geometry.computeBoundingBox();
+      geometry.computeBoundingSphere();
+      _gearBatchGeometryCache.set(key, geometry);
+      _sharedGearGeometries.add(geometry);
+    }
+    const mesh = new THREE.Mesh(geometry, sourceMeshes[0].material);
+    mesh.name = `gear_${kind}_lv${level}_${role}`;
+    mesh.castShadow = sourceMeshes.some((source) => source.castShadow);
+    mesh.receiveShadow = sourceMeshes.some((source) => source.receiveShadow);
+    mesh.userData.gearBatchRole = role;
+    replacements.push(mesh);
+  }
+
+  for (const source of group.children) disposeGearGeometryTree(source);
+  group.clear();
+  group.add(...replacements);
+  group.userData.batchedStatic = true;
+  return true;
+}
+
 // --------------------------------------------------- meshes de equipamento ----
 // Retorna um THREE.Group "flutuando na origem" pronto para ser anexado ao
 // anchor correto do operativo (torso p/ vest+pack, head p/ helmet).
 // Próteses visuais por nível — cada nível ADICIONA peças (monotônico):
-export function buildGearMesh(kind, level, { vestColor = '#3a3f47', accent = '#c8ff3d' } = {}) {
+export function buildGearMesh(kind, level, { vestColor = '#3a3f47', accent = '#c8ff3d', batchStatic = true } = {}) {
   const g = new THREE.Group();
   g.name = `gear_${kind}_lv${level}`;
   const lvl = Math.max(0, Math.min(GEAR_LIMITS[kind] ?? 0, level | 0));
   if (lvl <= 0) return g;
-  const plateM = memo(`gear.plate.${vestColor}`, () => M(vestColor, { rough: .62, metal: .25 }));
-  const darkM = memo('gear.dark', () => M('#15171b', { rough: .88 }));
-  const fabM = memo('gear.fabric', () => M('#23262c', { rough: .94, metal: .04 }));
-  const metalM = memo('gear.metal', () => M('#565b63', { rough: .38, metal: .75 }));
-  const glowM = memo(`gear.glow.${accent}`, () => new THREE.MeshStandardMaterial({
+  const plateM = gearMaterial('plate', `gear.plate.${vestColor}`, () => M(vestColor, { rough: .62, metal: .25 }));
+  const darkM = gearMaterial('dark', 'gear.dark', () => M('#15171b', { rough: .88 }));
+  const fabM = gearMaterial('fabric', 'gear.fabric', () => M('#23262c', { rough: .94, metal: .04 }));
+  const metalM = gearMaterial('metal', 'gear.metal', () => M('#565b63', { rough: .38, metal: .75 }));
+  const glowM = gearMaterial('glow', `gear.glow.${accent}`, () => new THREE.MeshStandardMaterial({
     color: accent, emissive: accent, emissiveIntensity: .8, roughness: .5,
   }));
 
@@ -123,7 +186,7 @@ export function buildGearMesh(kind, level, { vestColor = '#3a3f47', accent = '#c
       g.add(box(.29, .035, .09, darkM, 0, .1, -.16));      // brim frontal
     }
     if (lvl >= 3) { // Nv3 assalto — casco + óculos balísticos + mount NVG + rails
-      g.add(box(.305, .055, .31, memo('gear.goggle', () => new THREE.MeshStandardMaterial({
+      g.add(box(.305, .055, .31, gearMaterial('goggle', 'gear.goggle', () => new THREE.MeshStandardMaterial({
         color: '#20262e', roughness: .3, metalness: .4, emissive: '#0ea5e9', emissiveIntensity: .35,
       })), 0, .075, .012));
       g.add(box(.05, .045, .05, metalM, .085, .2, .08));   // mount NVG
@@ -147,6 +210,9 @@ export function buildGearMesh(kind, level, { vestColor = '#3a3f47', accent = '#c
       g.add(box(.36, .03, .02, glowM, 0, -.12, .3));       // faixa de equipe
     }
   }
+  const shouldBatch = batchStatic && ((kind === 'vest' && lvl === 4)
+    || (kind === 'helmet' && lvl === 3) || (kind === 'pack' && lvl >= 2));
+  if (shouldBatch) batchStaticGearMeshes(g, kind, lvl);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
   return g;
 }
@@ -157,7 +223,7 @@ export function buildGearMesh(kind, level, { vestColor = '#3a3f47', accent = '#c
 // Fase 28: capacete Nv2+ SUBSTITUI o head-gear base do operativo (tag
 // userData.baseHeadGear) e mochila Nv1+ substitui a mochila base (tag
 // userData.basePack) — sem duplo capacete/mochila sobrepostos.
-export function applyOperativeGear(parts, gear = {}) {
+export function applyOperativeGear(parts, gear = {}, { batchStatic = true } = {}) {
   const torso = parts?.torso, head = parts?.head;
   if (!torso || !head) return { vest: null, helmet: null, pack: null };
   const out = {};
@@ -167,7 +233,10 @@ export function applyOperativeGear(parts, gear = {}) {
     const level = Math.max(0, Math.min(GEAR_LIMITS[kind], gear[kind] | 0));
     const anchor = anchors[kind];
     const old = anchor.getObjectByName(tags[kind]);
-    if (old) anchor.remove(old);
+    if (old) {
+      anchor.remove(old);
+      disposeGearGeometryTree(old);
+    }
     if (kind === 'helmet') {
       const replace = level >= 2;
       head.traverse((o) => { if (o.userData?.baseHeadGear) o.visible = !replace; });
@@ -177,7 +246,7 @@ export function applyOperativeGear(parts, gear = {}) {
       torso.traverse((o) => { if (o.userData?.basePack) o.visible = !replace; });
     }
     if (level <= 0) { out[kind] = null; continue; }
-    const mesh = buildGearMesh(kind, level, { vestColor: parts.userData?.vestColor });
+    const mesh = buildGearMesh(kind, level, { vestColor: parts.userData?.vestColor, batchStatic });
     mesh.name = tags[kind];
     if (kind === 'helmet') mesh.position.set(0, .01, 0);
     if (kind === 'pack') mesh.position.set(0, .02, .02);
@@ -333,7 +402,11 @@ export function supplyDropEvent(state, { tick, tickRate = 30, durationS = 480, r
 // ------------------------------------------------- geometria compartilhada ----
 const _geo = new Map();
 function geo(key, factory) {
-  if (!_geo.has(key)) _geo.set(key, factory());
+  if (!_geo.has(key)) {
+    const geometry = factory();
+    _geo.set(key, geometry);
+    _sharedGearGeometries.add(geometry);
+  }
   return _geo.get(key);
 }
 function box(w, h, d, mat, x = 0, y = 0, z = 0) {
