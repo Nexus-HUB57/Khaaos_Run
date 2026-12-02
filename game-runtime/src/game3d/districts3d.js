@@ -29,6 +29,7 @@ import {
   duneMaterial, bannerMaterial, signTexture,
   quicksandMaterial, mistMaterial, // F43 — areia movediça (W3) + neblina alucinógena (W2)
   mossMaterial, dryLakeMaterial,   // F66 — musgo invasor (W1) + lago seco (W1)
+  crackAsphaltMaterial,            // T74-opt T03 — asfalto rachado com musgo (W1)
 } from './textures3d.js';
 
 // ============================================================================
@@ -74,9 +75,9 @@ const KITS = {
     // F66 — DOCX de referência: "a floresta tomando a cidade, MUSGO e GRAMAS
     // por todos os lados, pouco concreto, pouco asfalto"; Parque com CORETO,
     // LAGO SECO e BANCOS QUEBRADOS; corpos estáticos (lore: não despawnam).
-    0: { stall: 3, billboard: 1, rubble: 3, burntcar: 1, deadtree: 1, skeleton: 1, collapse: 1, moss: 3, grasstuft: 6, rotcorpse: 1 },      // Área Urbana e Comercial
-    1: { machinery: 1, snowpile: 2, snowpatch: 2, crater: 2, smokecolumn: 1, rail: 2, skeleton: 1, moss: 2, grasstuft: 3 }, // Setor Industrial (estação)
-    2: { machinery: 2, snowpile: 1, deadtree: 2, rubble: 1, crater: 1, collapse: 1, gazebo: 1, brokenbench: 3, drylake: 1, moss: 3, grasstuft: 4 },     // Parque Abandonado
+    0: { stall: 3, billboard: 1, rubble: 3, burntcar: 1, deadtree: 1, skeleton: 1, collapse: 1, moss: 4, grasstuft: 10, rotcorpse: 1, crackasphalt: 2 },      // Área Urbana e Comercial — T74-opt T03: floresta engolindo o asfalto
+    1: { machinery: 1, snowpile: 2, snowpatch: 2, crater: 2, smokecolumn: 1, rail: 2, skeleton: 1, moss: 2, grasstuft: 3, silo: 2, container: 3, rotcorpse: 1 }, // Setor Industrial (estação) — T01 silos/containers + T04 corpos
+    2: { machinery: 2, snowpile: 1, deadtree: 2, rubble: 1, crater: 1, collapse: 1, gazebo: 1, brokenbench: 3, drylake: 1, moss: 4, grasstuft: 8, crackasphalt: 2, rotcorpse: 1 },     // Parque Abandonado — T03 rachaduras + T04 corpos
     3: { machinery: 1, fanunit: 2, rubble: 2, smokecolumn: 1, burntcar: 1, skeleton: 1, moss: 2, grasstuft: 3, rotcorpse: 1 }, // Zona de Extração
     4: {},
   },
@@ -130,7 +131,7 @@ const KITS = {
 // alucinógena) entram na MESMA gramática de patch de solo.
 // F48 — 'stream' (README CIGKV: "riachos" do Parque Abandonado) na mesma
 // gramática — faixa d'água alongada com margens.
-const PATCH_TYPES = new Set(['waterpool', 'mudpatch', 'snowpatch', 'lavapatch', 'runering', 'voidscorch', 'crater', 'oilpool', 'quicksand', 'mist', 'stream', 'patioring', 'moss', 'drylake', 'lake']);
+const PATCH_TYPES = new Set(['waterpool', 'mudpatch', 'snowpatch', 'lavapatch', 'runering', 'voidscorch', 'crater', 'oilpool', 'quicksand', 'mist', 'stream', 'patioring', 'moss', 'drylake', 'lake', 'crackasphalt']);
 
 /**
  * Placements determinísticos do dressing por cenário.
@@ -475,6 +476,62 @@ const BUILDERS = {
     blades.userData.spin = true; // animator gira o rotor
     g.add(blades);
     g.userData.rotor = blades;
+    return g;
+  },
+  // T74-opt T01 — DOCX W1: "Galpões, silos, containers" no Setor Industrial.
+  // Benchmark CoD: silograin agroindustrial enferrujado (abside + escada de
+  // manutenção) e contêineres marítimos com tinta RAL desbotada + ferrugem
+  // nas soldas — silhuetas industriais inconfundíveis no desembarque.
+  silo(m) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.55, 4.6, 14), m.barrelRust);
+    body.position.y = 2.3; body.castShadow = body.receiveShadow = true;
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(1.55, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), m.barrelRust);
+    cap.position.y = 4.6; cap.castShadow = true;
+    const band = new THREE.Mesh(new THREE.TorusGeometry(1.56, .045, 6, 20), m.rust);
+    band.position.y = 2.2; band.rotation.x = Math.PI / 2;
+    const band2 = band.clone(); band2.position.y = 3.6;
+    // escada de manutenção (2 trilhos + degraus)
+    const railGeo = new THREE.BoxGeometry(.05, 4.2, .05);
+    for (const s of [0, 1]) {
+      const rl = new THREE.Mesh(railGeo, m.steel);
+      rl.position.set(1.58, 2.2, s * .3 - .15);
+      g.add(rl);
+    }
+    for (let i = 0; i < 8; i++) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, .34), m.steel);
+      step.position.set(1.58, .5 + i * .5, 0);
+      g.add(step);
+    }
+    g.add(body, cap, band, band2);
+    g.name = 'silo';
+    return g;
+  },
+  container(m, variant) {
+    const g = new THREE.Group();
+    // cores RAL desbotadas (verde industrial / terracota / cinza oxidadas)
+    const ral = ['#2e5e4e', '#8a4a2e', '#6f6f62'][variant % 3];
+    const box = new THREE.Mesh(new THREE.BoxGeometry(6, 2.5, 2.4), ST(ral, { rough: .92 }));
+    box.position.y = 1.25; box.castShadow = box.receiveShadow = true;
+    g.add(box);
+    // nervuras verticais (chapa ondulada)
+    for (let i = -2; i <= 2; i++) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(.06, 2.4, 2.42), m.rust);
+      rib.position.set(i * 1.18, 1.25, 0);
+      g.add(rib);
+    }
+    // soldas ferrugentas nas bordas
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(6.02, .12, 2.42), m.rust);
+    seam.position.y = 2.42; g.add(seam);
+    const seam2 = seam.clone(); seam2.position.y = .12; g.add(seam2);
+    // pilha: variant ímpar recebe segundo contêiner (leve giro, tinta diferente)
+    if (variant % 2 === 1) {
+      const top = box.clone();
+      top.material = ST(['#8a4a2e', '#2e5e4e', '#6f6f62'][(variant + 1) % 3], { rough: .95 });
+      top.position.set(.1, 3.78, .05); top.rotation.y = .06;
+      g.add(top);
+    }
+    g.name = 'container';
     return g;
   },
   stall(m, variant) {
@@ -1607,7 +1664,7 @@ const BUILDERS = {
   // em meio às folhagens" / W3 "os caídos são alimento dos abutres"): torso
   // caído com crânio e braço expostos, coberto por trepadeiras — mesh
   // ESTÁTICO que não despawna (cânon de lore).
-  rotcorpse(m) {
+  rotcorpse(m, variant) {
     const g = new THREE.Group();
     g.name = 'rotcorpse';
     const torso = new THREE.Mesh(new THREE.SphereGeometry(.24, 8, 6),
@@ -1619,7 +1676,23 @@ const BUILDERS = {
     rib.rotation.x = Math.PI / 2; rib.rotation.z = Math.PI; rib.position.set(0, .16, .1);
     const arm = new THREE.Mesh(new THREE.CylinderGeometry(.04, .03, .5, 5), m.bone);
     arm.rotation.z = Math.PI / 2; arm.rotation.y = .5; arm.position.set(.3, .07, .18);
-    g.add(torso, skull, rib, arm);
+    // T74-opt T04 — DOCX W1 "static meshes espalhados, não despawnam — lore":
+    // 3 POSES determinísticas por variant (0=prono / 1=de lado, braço erguido /
+    // 2=caído de bruços, crânio rolado à frente) + MANCHA ESCURA sob o corpo.
+    const pose = (variant ?? 0) % 3;
+    if (pose === 1) {
+      torso.rotation.z = .28; skull.position.set(.2, .18, .5);
+      arm.rotation.y = 1.4; arm.position.set(.34, .22, .1);
+    } else if (pose === 2) {
+      torso.scale.set(.8, .34, 1.5); torso.rotation.x = .12;
+      skull.position.set(-.08, .1, .68);
+      rib.position.set(.06, .12, .12);
+    }
+    const stain = new THREE.Mesh(new THREE.CircleGeometry(.72, 12),
+      ST('#171712', { rough: 1 }));
+    stain.rotation.x = -Math.PI / 2; stain.position.y = .012;
+    stain.scale.set(1.15, .8, 1); stain.receiveShadow = false;
+    g.add(stain, torso, skull, rib, arm);
     for (let i = 0; i < 3; i++) {
       const vine = new THREE.Mesh(new THREE.BoxGeometry(.9, .02, .16),
         ST('#3f6b2a', { rough: .92 }));
@@ -1672,6 +1745,7 @@ function patchMaterial(type, scenario) {
     case 'oilpool': return oilPoolMaterial();   // Fase 31 — óleo negro de Ckesalth
     case 'quicksand': return quicksandMaterial(); // F43 — areia movediça (W3)
     case 'mist': return mistMaterial();         // F43 — neblina alucinógena (W2)
+    case 'crackasphalt': return crackAsphaltMaterial(); // T74-opt T03 — asfalto rachado, musgo nas juntas (W1)
     case 'stream': return waterPoolMaterial('#3f6f62'); // F48 — riacho do Parque CIGKV
     case 'patioring': return patioRingMaterial(); // T74 — anel do Pátio de Armamento (CIGKV, energia ciano)
     case 'moss': return mossMaterial();         // F66 — musgo invasor (W1)

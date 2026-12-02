@@ -25,6 +25,12 @@ const GradeShader = {
     uHighlightRollOff: { value: 0.28 },
     uSharpen: { value: 0.12 },
     uResolution: { value: new THREE.Vector2(1, 1) },
+    // T74-opt T02 — DOCX W1: chuva ácida é o clima canônico (ACID_RAIN F42).
+    // Tint verde-ácido + vinheta que fecha + ganho de névoa nos escuros;
+    // lerp de 1,5 s in/out (setAcidTint) — custo ZERO quando inativo (uAcid=0
+    // torna as três operações no-op no shader).
+    uAcid: { value: 0 },
+    uAcidColor: { value: new THREE.Color('#8fbf3f') },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -35,6 +41,8 @@ const GradeShader = {
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
     uniform float uTime, uGrain, uVignette, uSaturation, uContrast, uHighlightRollOff, uSharpen;
+    uniform float uAcid;
+    uniform vec3 uAcidColor;
     uniform vec2 uResolution;
     varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + uTime) * 43758.5453); }
@@ -62,10 +70,14 @@ const GradeShader = {
         texture2D(tDiffuse, vUv - vec2(0.0, px.y)).rgb
       ) * 0.25;
       c.rgb += (c.rgb - neighborhood) * uSharpen;
-      // vinheta
+      // vinheta (T74-opt T02: fecha ainda mais durante a chuva ácida)
       vec2 d = vUv - 0.5;
-      float vig = 1.0 - uVignette * dot(d, d) * 1.9;
+      float vig = 1.0 - (uVignette + uAcid * 0.10) * dot(d, d) * 1.9;
       c.rgb *= clamp(vig, 0.0, 1.0);
+      // T74-opt T02 — grade ácido: mancha esverdeada + fogGain (escuros
+      // sobem para o verde da chuva ácida — a floresta devora a cidade)
+      c.rgb = mix(c.rgb, mix(c.rgb, c.rgb * uAcidColor + vec3(0.015, 0.045, 0.010), 0.62), uAcid);
+      c.rgb = mix(c.rgb, uAcidColor * 0.55, uAcid * 0.10 * (1.0 - l));
       // grão de filme animado
       float g = (hash(vUv * vec2(1920.0, 1080.0)) - 0.5) * uGrain;
       c.rgb += g;
@@ -130,6 +142,7 @@ export function createPostFX(renderer, scene, camera, { quality = 'high' } = {})
     composer.addPass(grade);
     composer.addPass(new OutputPass());
     let elapsed = 0;
+    let acidTarget = 0; // T74-opt T02 — alvo do lerp ácido (0=off, 1=chuva ácida)
     return {
       composer,
       sao,
@@ -139,8 +152,18 @@ export function createPostFX(renderer, scene, camera, { quality = 'high' } = {})
       render(dt = 0) {
         elapsed += dt;
         grade.uniforms.uTime.value = elapsed % 1000;
+        // T74-opt T02 — lerp linear de 1,5 s para o tint ácido in/out
+        const target = acidTarget ?? 0;
+        const u = grade.uniforms.uAcid;
+        if (u.value !== target) {
+          const step = dt / 1.5;
+          u.value = target > u.value ? Math.min(target, u.value + step) : Math.max(target, u.value - step);
+        }
         composer.render(dt);
       },
+      // T74-opt T02 — API do clima: mundo ativa/desativa o tint ácido
+      setAcidTint(on) { acidTarget = on ? 1 : 0; },
+      get acidTintActive() { return (grade.uniforms.uAcid.value > 0.5); },
       setSize(w, h) {
         composer.setSize(w, h);
         grade.uniforms.uResolution.value.set(w, h);

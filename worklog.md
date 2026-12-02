@@ -2975,67 +2975,30 @@ Stage Summary:
 - Pipeline de IA fechou o LAÇO: director planeja → geometria implementada → zu_asset_validate confere contra as ZONAS da SSOT (grade de desembarque, corredor do salto, doca, contagens, tempos) — cenário novo sem violação canônica não passa
 - Zero mudança de regras: SSOT Task 53/68 intacta; estação é apresentação estática (12 dc, custo por frame zero)
 
-## Sessão 2026-12-02 — F70: REALISMO DA VIAGEM DO ZU (motion + luz + som + via + passageiros vivos — FX puros na SSOT zuRideFx)
+## Sessão 2026-12-02 — F70: Fauna & Flora dos Mundos no Pipeline de IA (RAG+MCP+LLM) — 9 ferramentas VAST-AI clonadas
 
-Task: "prosseguir com otimização aumentando o grau de realismo end to end" — a viagem a bordo já tinha ANATOMIA (F67), INTERIOR/ARMAMENTOS (F68) e ESTAÇÃO (F69); faltava o que separa maquete de trem real: rodas que rolam, via de ferrovia, luz real, som procedural e gente viva a bordo.
-
-Recon:
-- main @ 07538ae (F69 #424 merged, Pages OK); suíte local 100% verde após npm install (deps de servidor faltantes no sandbox — tweetnacl etc., pré-existente, não-relacionado)
-- Gap real: rodas ESTÁTICAS (96 cilindros parados), via sem travessas/catenária, luz só emissiva (sem SpotLight/PointLight), viagem SILENTE (trainRumble existia mas só no derail F26) e passageiros-estátua
-
-Implementado (regra de ouro: NENHUM número de realismo improvisado na apresentação):
-- src/shared/zuRideFx.js (NOVO SSOT de FX puros): trainSpeedAt = derivada ANALÍTICA do easeInOutQuad da pose (pico 2·len/16 s = 18,75 m/s na rota canônica de 150 m, simétrica, 0 nas pontas); trainSpeedNormAt (0..1); wheelSpinAt = rolamento SEM deslizamento (spin = distância/raio — 375 rad ≈ 59,7 voltas; sinal canônico −1); traveledAt/railJointIndex (junta a cada 24 m — clack no pico a cada 1,28 s); seatBreathAt (respiração 0,31 Hz, bob ±14 mm, olhar ±0,16 rad, separação de fase áurea 2,399963 rad — 10 lugares NUNCA sincronizados); pantographFlashAt (1 faísca/janela de 6,8 s por HASH — nunca Math.random); headlightIntensityAt (fade-in 400 ms, canônico 95)
-- trainRide3d.js: 96 RODAS + 96 LUGS girando por frame (quaternion Qz(spin)·Qx(π/2), paridade com a fórmula pura testada < 1e-6; castelo do bogie AFUNILADO 2.4→1.4 para rodas/lugs ficarem FORA e visíveis); VIA REALISTA (326 travessas + 9 mastros de catenária alinhados aos pilares + braço cantilever + FIO DE CONTATO a 8,10 m que a cabeça do pantógrafo 8,08 toca por baixo); LUZ REAL (SpotLight de farol no nariz + cone volumétrico aditivo sutil 1.9×12 @ .075 + 2 PointLights quentes de cabine + faísca emissiva no pantógrafo — tudo filho do comboio, morre no dispose); MOTION (sway 0.3+0.7·norm + IMPULSO VERTICAL no clack, decai exp(−7·dt), limite −35 mm, sentido pelo corpo E pela câmera ×0.6); PASSAGEIROS VIVOS (bob/yaw por lugar por frame); clack/bounce NUNCA dependem de áudio (visual determinístico)
-- audio3d.js (F70): railClack (clack-DUPLO metálico — 2 ticks a 45 ms, bandpass 1,9k→700, volume ∝ velocidade), trainWhistle (acorde de partida dó♯/sol♯ com vibrato 5,5 Hz), brakeHiss (freio pneumático highpass 900, swell 0,9 s) — headless-safe com flags de estado (lastRailClack/lastTrainWhistle/lastBrakeHiss)
-- TrainRide wiring: rumble contínuo liga no 1º frame e sobe com a velocidade (0.3+0.45·norm, throttle 0,8 s), apito 1× na em_rota, porta metálica 1× na portas, clack nos juntas (norm > 0.12), freio 1× na chegada (norm < 0.06 após 80% da rota), rumble desliga no end/dispose; main3d injeta this.audio
-- Pipeline de IA fecha o laço: rag.mjs indexa zuRideFx.js + doc da fase; MCP 7ª tool zu_ride_fx_facts (constantes + derivadas: pico/spin/clack/respiração/faísca); CLI ridefx [len]; README atualizado
-- docs/FASE70_ZU_REALISMO_VIAGEM.md + scripts/f70-showcase.html (vitrine de 4 câmeras — cabine viva, rodas, farol, catenária)
-
-Testes:
-- test/zu-ride-realism.test.js (14 NOVOS): velocidade analítica (pontas 0/pico/simetria/monotonia), norm+routeLengthOf, rolamento (spin final = len/raio + paridade spin·r = via + roda permanece NO TRILHO), clack (24 m, período 1,28 s no pico), respiração (determinismo/limites/fases distintas/período), pantógrafo (hash determinístico, ≤1 flash/janela), farol (fade-in monotônico), integração (96+96 giram, passageiros respiram = fórmula pura, luzes presentes, via realista, sway/bounce/câmera sem NaN), som (rumble liga/sobe/DESIGLIGA 1×, clack/apito/porta/freio contados), audio3d headless
-- Pins atualizados: train-ride-vehicles (contagem exata de instanciados +4: lugs 96/travessas 326/mastros 9/braços 9; orçamento 138 ≤ 140) e zu-ai-tools (7 tools MCP + zu_ride_fx_facts paridade)
-- Suíte FULL: 1418 testes — 1405 pass / 0 fail / 13 skip; vite build ✓
-- E2E visual (vite 5199 + Chrome real): 4 capturas em artifacts/f70/ (cabine com luz quente e telemetria, rodas com LUGS brilhando sobre travessas, farol com POOL DE LUZ no trilho + pantógrafo no fio, aérea do comboio); a vitrine PESCOU 2 ajustes antes do commit: cone volumétrico aparente demais (2.6×13 @ .12 → 1.9×12 @ .075) e castelo do bogie cobrindo as rodas (profundidade 2.4 → 1.4)
-
-GitHub:
-- Branch feat/f70-zu-realismo-viagem (de origin/main @ 07538ae) → PR → CI → merge → Pages (hash verificado)
-- Token via convenção do repo (PB-07 — nunca em arquivos/log/PR)
-
-Stage Summary:
-- A viagem do ZU agora é um TREM DE VERDADE: rodas rolam na velocidade real com lugs visíveis, a via tem travessas/catenária/fio de contato, o farol ilumina o trilho à frente, a cabine tem luz quente, os 10 passageiros RESPIRAM e olham em volta, o clack dos juntas sacode o corpo e a câmera — e tudo soa (rumble ∝ velocidade, apito, porta, freio)
-- Zero improviso: TODA constante de realismo vive na SSOT zuRideFx (FX puros de (elapsedMs, rota)) — cliente, apresentação e testes leem o MESMO contrato; MCP/CLI/RAG expõem o contrato para o pipeline de IA
-- Contratos anteriores intactos: pose/portas/salto/armory/estação (zuTrain/zuArmory/station3d) NÃO mudam; custo por frame O(1) (~212 escritas de matriz + 1 spot + 2 point lights que morrem no dispose)
-
-## Sessão 2026-12-02 — F71: PARTIDA REAL DO COMBOIO + ESTEIRA DA VIA + VIDRO REAL (fim do "evaporizar" e do diorama)
-
-Task: "prosseguir com otimização aumentando o grau de realismo end to end" — a viagem já tinha anatomia (F67), interior/armamentos (F68), estação (F69) e física a bordo (F70); o gap era o momento MAIS visto do protocolo: o que acontece com o trem DEPOIS do handover.
+Task: "Prosseguir desenvolvimento e implementar ferramentas (RAGs e MCPs e LLMs) para aprimorar e otimizar no desenvolvimento dos gráficos e cenários do jogo, fauna e flora com o máximo de realismo" + clonar 9 repos VAST-AI-Research (TripoSR/TripoSG/TripoSplat/TripoSF/UniRig/HoloPart/SkinTokens/AniGen/DetailGen3D) — codar, validar e sincronizar end to end.
 
 Recon:
-- main @ 096c942 (F70 #425 merged, Pages OK); suíte local 100% verde após npm install (deps de servidor no sandbox — baseline pré-existente)
-- Gap real #1: `main3d.#endTrainRide` chamava `dispose()` IMEDIATO no handover (salto OU chegada) — o comboio inteiro (trem + viaduto + catenária) evaporizava NUM FRAME na frente do jogador recém-pousado; quem saltava via o trem sumir em plena rota
-- Gap real #2: o viaduto do frame viajava COLADO ao trem (diorama) — travessas/pilares/mastros nunca passavam pelo jogador; ZERO paralaxe vindo da pista
-- Gap real #3: janelas emissivas opacas EMBEBIDAS em paredes cheias — o vidro era INVISÍVEL por dentro (o passageiro via parede, não o mundo)
+- origin/main @ #424 (F67/F68/F69 já merged): pipeline zu-ai (RAG+MCP+LLM) escopo ZU; main local sincronizado (+329 commits)
+- DOCX "Khaaos Ville — Ref. Mundos" reextraído e atribuído por mundo (corpus worlds-ref.txt, chunks por parágrafo)
+- Paridade canon↔runtime verificada EMPIRICAMENTE: flora canônica 100% presente no districtDressing real dos 5 mundos; fauna DOCX (7 espécies) ⊆ FAUNA_PLAN — F43/F44/F48/F66 fecharam o gap de conteúdo; o que faltava era a CAMADA DE FERRAMENTAS para o domínio dos mundos
 
-Implementado (regra de ouro: NENHUM número de realismo improvisado — SSOT zuRideFx F71):
-- src/shared/zuRideFx.js: DEPART_DWELL_MS 4500 (cadência canônica ~5 s), DEPART_ACCEL_MS 9000, DEPART_GONE_LEN 1.3 + DEPART_GONE_M_MIN 210 (o ÚLTIMO vagão ~197 m limpa a estação), SLEEPER_PITCH_M 0.65, PIER_PITCH_M 24; funções PURAS: departSpeedAt (rampa QUADRÁTICA até a MESMA VMAX da rota 2·len/16 s), departTraveledAt (integral analítica com /1000 embutido — a quadratura do teste pescou bug de unidades na 1ª implementação), departNormAt, departGoneMs (inversão exata), trackShiftAt (−(via mod passo), sem −0), trackWrapAt (enrolamento infinito dentro do deck; shift 0 = build exato)
-- trainRide3d.js: update() → #drive (contrato onboard intocado); departStep() = driver PÓS-HANDOVER — o trem do saltador TERMINA a viagem (#drive), na estação PERMANECE no dwell (solta do freio 1×), PARTE com apito 1× pós-dwell, rumble volta ∝ velocidade, clack/sway/farol/pantógrafo pelas MESMAS fórmulas; pose continua PARA FRENTE além do fim da rota; gone() só depois de via total ≥ max(1.3·len, 210); ESTEIRA DA VIA: _trackUniform (326 travessas, shift uniforme) + _trackWrapped (pilares/capiteis/mastros/braços enrolados no deck, passo 24 m) com SKIP honesto (via inalterada = 0 escritas); relógio de FX próprio (_fxMs) — respiração/pantógrafo continuam VIVOS depois que elapsedMs congela
-- VIDRO REAL: WINGLASS (vagão da câmera, opacity .30, emissive quente .55 — pin das janelas acesas preservado) + WINGLASS_IM (traseiros, .42); PAREDES ENVIDRAÇADAS: as 3 paredes cheias do vagão 0 saíram e entraram 18 PIERS instanciados (1 draw call: colunas entre janelas + peitoril + verga nas 2 faces, ao redor do vão da porta SSOT) com as 16 janelas CENTRALIZADAS no plano da parede — o vidro é visível DOS DOIS LADOS (por dentro vê-se o mundo/a esteira passarem)
-- main3d.js: #endTrainRide sem dispose (o comboio segue o protocolo pós-handover); updateCamera roda departStep pós-done e dispose SOMENTE em gone() — nada visível desaparece
-- Pipeline IA: MCP zu_ride_fx_facts estendido (dwell/rampa/cruzeiro/gone_s/passos da esteira); RAG indexa o doc F71; CLI ridefx inalterado (contrato completo)
-- docs/FASE71_PARTIDA_COMBOIO_VIA_RELATIVA.md + scripts/f71-showcase.html (vitrine de 4 câmeras + cenografia âncora-mundo para a paralaxe pelo vidro; bug da vitrine pescado: destructuring [ex,ez] sobre array de 3 pegava y — localToWorld agora devolve [x,z])
+Implementado (F70):
+- src/shared/worldFaunaFlora.js (NOVO, puro): SSOT dos mundos — títulos DOCX, setores com FRAÇÕES oficiais (W1 2/8·3/8·3/8; W2 ²⁄₈·⅜·⅜; W3 ⅜·²⁄₈·⅜), DOCX_ANIMALS (7 espécies "Animais do Jogo"→FAUNA_PLAN), REGIONAL_FAUNA, flora canônica por mundo, PROIBIÇÕES R-SC-* com citação verbatim
+- tools/zu-ai/corpus/worlds-ref.txt (NOVO): DOCX de referência indexado por mundo (RAG)
+- tools/zu-ai/worlds.mjs (NOVO): worldFacts (folha canônica), worldAssetBrief (director: refs DOCX verbatim + cadeia VAST-AI REAL por kind — flora: TripoSG→DetailGen3D; fauna: TripoSG→HoloPart→UniRig→SkinTokens→AniGen; cenário: TripoSplat/TripoSF + checklist de realismo 5 itens + integração runtime) e validateWorldAsset (GUARDA-CANÔNICO dos mundos: R-W-01/02, R-F-01 espécie∈FAUNA_PLAN/DOCX, R-F-02 fauna exige animação, R-FL-01/02 builder canônico ou DOCX verbatim + cadeia de detalhe, R-SC-01/03/07 skyline W3·zero quantum·prisão sem solar/horta, R-DX-01 citação verbatim, R-BD-01 ≤12 dc)
+- mcp-server.mjs 1.1.0: 4 tools novas (world_canon_search/world_facts/world_asset_brief/world_asset_validate — 10 no total); rag.mjs: +8 fontes do domínio dos mundos; zu-ai.mjs: worlds/world/brief/world-validate; manifest 1.1.0: cadeias flora_estatica/fauna_animal/mundo_cenario; manifest.mjs (NOVO) extraído para reuso
+- 9 repos VAST-AI clonados em ZU_AI_TOOLS_DIR (/home/z/my-project/ai-tools) — zu_pipeline_status 9/9 presentes
 
 Testes:
-- test/zu-departure.test.js (11 NOVOS): partida pura (0 no dwell/rampa k² monotônica/VMAX/escala com rota), integral ≡ quadratura (tol 0,35 m), norm+goneMs inversão EXATA (1 ms antes ainda não id) + piso 210 m em rota curta, esteira (shift=−(via mod passo), wrap sempre dentro do deck, enrolamento conservativo), pós-handover (dwell IMÓVEL → partida COLINEAR à rota, avanço = integral pura <1e-6), rodas (spin = via TOTAL/raio, Float32 tol 2e-3, roda NO trilho), esteira na prática (travessa desloca −(via mod 0.65), TODOS os pilares na fórmula de enrolamento), SALTADOR (trem não evaporiza: termina a viagem/permanece/parte, onDone 1×, gone() só no fim, dispose limpa tudo), SOM da partida (freio no início do dwell, apito 1× pós-dwell, rumble volta, clack continua, dwell silencioso), VIDRO REAL (transparente dos 2 lados, brilho > .4), orçamento (≤140 + skip honesto)
-- Pins atualizados: train-ride-vehicles (byCount +18 piers; orçamento ≥28 instanciados/≤140) — contagens exatas todas verdes
-- Suíte FULL: 1429 testes — 1416 pass / 0 fail / 13 skip; vite build ✓
-- E2E visual (vite 5199 + Chromium real): 4 capturas em artifacts/f71/ (estacao-dwell com comboio parado e lituraria, partida-esteira com bogies/lugs/pilares, vidro-janela com o MUNDO passando através do vidro do salão, aerea-cruzeiro)
+- test/world-ai-tools.test.js (20 NOVOS): paridade FLORA canon ⊆ districtDressing REAL por mundo; paridade FAUNA DOCX ⊆ FAUNA_PLAN (cão W1, jacaré W2, abutre W3, tubarão W4); RAG dos mundos (deaccento, DOCX no top-3); facts W4 (proibições+verbatim); briefs (cadeia completa, citação FLORA CARNÍVORA); guarda 9 cenários de violação; MCP 10 tools + calls
+- test/zu-ai-tools.test.js: pino da lista de tools atualizado (aditivo F70, zu_* intactas)
+- Suíte FULL: 1423 testes — 1410 pass / 0 fail / 13 skip (DB); audit:fidelity FIEL (94 OK / 0)
 
 GitHub:
-- Branch feat/f71-partida-comboio-esteira-vidro (de origin/main @ 096c942) → PR → CI → merge → Pages (hash verificado)
-- Token via convenção do repo (PB-07 — nunca em arquivos/log/PR)
+- Branch feat/f70-mundos-flora-fauna-ai (de origin/main @ 07538ae) → PR → CI → merge (convenção do repo)
+- Token via convenção do repo (PB-07 — nunca em arquivos/log/PR); PAT colado no chat pelo usuário NÃO foi armazenado nem usado — revogação recomendada
 
 Stage Summary:
-- O comboio do ZU agora tem DESTINO depois do handover: permanece na estação, solta o freio, apita e parte de verdade — e quem salta vê o trem vivo atrás dele; nada visível desaparece antes do último vagão limpar a estação
-- A via deixou de ser diorama: travessas deslizam e pilares/mastros se enrolam sob o comboio — paralaxe real de trem em movimento, dirigida pelas funções puras da SSOT
-- O salão é envidraçado DOS DOIS LADOS: pelo vidro o passageiro vê o mundo passar — a velocidade do trem finalmente é VISÍVEL
-- Zero improviso: toda constante vive em zuRideFx (F71); cliente, vitrine e testes leem o MESMO contrato; MCP/RAG expõem o contrato ao pipeline de IA
+- O pipeline de IA (RAG+MCP+LLM) agora cobre TODO o domínio de gráficos/cenários/fauna/flora dos 5 mundos: o director planeja com o DOCX verbatim, a cadeia VAST-AI orquestra os comandos reais dos 9 repos clonados, e o guarda-canônico dos mundos REJEITA espécie/builder inventado, violações do DOCX (quantum, skyline W3, solar/horta na prisão) e estouro de orçamento — paridade canon↔runtime pinada por teste (1423 verdes)

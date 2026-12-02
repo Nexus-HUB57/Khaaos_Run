@@ -29,6 +29,16 @@ export const CANON_SOURCES = [
   { id: 'doc-f70', path: 'docs/FASE70_ZU_REALISMO_VIAGEM.md' }, // F70 — documento da fase
   { id: 'doc-f71', path: 'docs/FASE71_PARTIDA_COMBOIO_VIA_RELATIVA.md' }, // F71 — partida real + esteira da via
   { id: 'manifest-ia', path: 'tools/zu-ai/vast.manifest.json' },
+  // F70 — domínio dos MUNDOS: cânon (repo root shared/), fauna, flora/cenário
+  // e o DOCX de referência extraído por mundo.
+  { id: 'ssot-mundos', path: '../shared/worlds.ts' },
+  { id: 'ssot-fauna-flora', path: 'src/shared/worldFaunaFlora.js' },
+  { id: 'fauna-3d', path: 'src/game3d/fauna3d.js' },
+  { id: 'districts-3d', path: 'src/game3d/districts3d.js' },
+  { id: 'docx-mundos', path: 'tools/zu-ai/corpus/worlds-ref.txt' },
+  { id: 'fase42-mundos', path: '../docs/FASE42_MUNDOS_FIDELIDADE_README.md' },
+  { id: 'fase66-cenario-docx', path: '../docs/FASE66_CENARIO_MUNDOS_DOCX.md' },
+  { id: 'fase69-estacao', path: 'docs/FASE69_ESTACAO_CHEGADA_VALIDADOR_IA.md' },
 ];
 
 // Normalização de token: minúsculas + deaccento (á→a…) + só [a-z0-9_].

@@ -290,6 +290,13 @@ export class Game3D {
     const fxOff = new URLSearchParams(location.search).get('fx') === '0';
     if (fxOff || !this.gfx.postfx || !postFxPlanFor(this.quality)) { this.post = null; return; }
     this.post = createPostFX(this.renderer, this.scene, this.camera, { quality: this.quality });
+    // T74-opt T02 — DOCX W1: chuva ácida é o clima canônico (ACID_RAIN F42):
+    // Barburhen inicia com o tint verde-ácido do grade (lerp 1,5 s in/out) e
+    // publica a flag p/ probes/audit em scene.userData.postfx.
+    if (this.post && this.scenario?.id === 'Barburhen') {
+      this.post.setAcidTint(true);
+      (this.scene.userData.postfx ??= {}).acidTint = true;
+    }
   }
 
   // Fase 35 — reconstrói o composer pós troca de tier/setting (alvo raro:
