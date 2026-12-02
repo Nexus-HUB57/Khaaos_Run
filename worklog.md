@@ -3005,3 +3005,37 @@ Stage Summary:
 - A viagem do ZU agora é um TREM DE VERDADE: rodas rolam na velocidade real com lugs visíveis, a via tem travessas/catenária/fio de contato, o farol ilumina o trilho à frente, a cabine tem luz quente, os 10 passageiros RESPIRAM e olham em volta, o clack dos juntas sacode o corpo e a câmera — e tudo soa (rumble ∝ velocidade, apito, porta, freio)
 - Zero improviso: TODA constante de realismo vive na SSOT zuRideFx (FX puros de (elapsedMs, rota)) — cliente, apresentação e testes leem o MESMO contrato; MCP/CLI/RAG expõem o contrato para o pipeline de IA
 - Contratos anteriores intactos: pose/portas/salto/armory/estação (zuTrain/zuArmory/station3d) NÃO mudam; custo por frame O(1) (~212 escritas de matriz + 1 spot + 2 point lights que morrem no dispose)
+
+## Sessão 2026-12-02 — F71: PARTIDA REAL DO COMBOIO + ESTEIRA DA VIA + VIDRO REAL (fim do "evaporizar" e do diorama)
+
+Task: "prosseguir com otimização aumentando o grau de realismo end to end" — a viagem já tinha anatomia (F67), interior/armamentos (F68), estação (F69) e física a bordo (F70); o gap era o momento MAIS visto do protocolo: o que acontece com o trem DEPOIS do handover.
+
+Recon:
+- main @ 096c942 (F70 #425 merged, Pages OK); suíte local 100% verde após npm install (deps de servidor no sandbox — baseline pré-existente)
+- Gap real #1: `main3d.#endTrainRide` chamava `dispose()` IMEDIATO no handover (salto OU chegada) — o comboio inteiro (trem + viaduto + catenária) evaporizava NUM FRAME na frente do jogador recém-pousado; quem saltava via o trem sumir em plena rota
+- Gap real #2: o viaduto do frame viajava COLADO ao trem (diorama) — travessas/pilares/mastros nunca passavam pelo jogador; ZERO paralaxe vindo da pista
+- Gap real #3: janelas emissivas opacas EMBEBIDAS em paredes cheias — o vidro era INVISÍVEL por dentro (o passageiro via parede, não o mundo)
+
+Implementado (regra de ouro: NENHUM número de realismo improvisado — SSOT zuRideFx F71):
+- src/shared/zuRideFx.js: DEPART_DWELL_MS 4500 (cadência canônica ~5 s), DEPART_ACCEL_MS 9000, DEPART_GONE_LEN 1.3 + DEPART_GONE_M_MIN 210 (o ÚLTIMO vagão ~197 m limpa a estação), SLEEPER_PITCH_M 0.65, PIER_PITCH_M 24; funções PURAS: departSpeedAt (rampa QUADRÁTICA até a MESMA VMAX da rota 2·len/16 s), departTraveledAt (integral analítica com /1000 embutido — a quadratura do teste pescou bug de unidades na 1ª implementação), departNormAt, departGoneMs (inversão exata), trackShiftAt (−(via mod passo), sem −0), trackWrapAt (enrolamento infinito dentro do deck; shift 0 = build exato)
+- trainRide3d.js: update() → #drive (contrato onboard intocado); departStep() = driver PÓS-HANDOVER — o trem do saltador TERMINA a viagem (#drive), na estação PERMANECE no dwell (solta do freio 1×), PARTE com apito 1× pós-dwell, rumble volta ∝ velocidade, clack/sway/farol/pantógrafo pelas MESMAS fórmulas; pose continua PARA FRENTE além do fim da rota; gone() só depois de via total ≥ max(1.3·len, 210); ESTEIRA DA VIA: _trackUniform (326 travessas, shift uniforme) + _trackWrapped (pilares/capiteis/mastros/braços enrolados no deck, passo 24 m) com SKIP honesto (via inalterada = 0 escritas); relógio de FX próprio (_fxMs) — respiração/pantógrafo continuam VIVOS depois que elapsedMs congela
+- VIDRO REAL: WINGLASS (vagão da câmera, opacity .30, emissive quente .55 — pin das janelas acesas preservado) + WINGLASS_IM (traseiros, .42); PAREDES ENVIDRAÇADAS: as 3 paredes cheias do vagão 0 saíram e entraram 18 PIERS instanciados (1 draw call: colunas entre janelas + peitoril + verga nas 2 faces, ao redor do vão da porta SSOT) com as 16 janelas CENTRALIZADAS no plano da parede — o vidro é visível DOS DOIS LADOS (por dentro vê-se o mundo/a esteira passarem)
+- main3d.js: #endTrainRide sem dispose (o comboio segue o protocolo pós-handover); updateCamera roda departStep pós-done e dispose SOMENTE em gone() — nada visível desaparece
+- Pipeline IA: MCP zu_ride_fx_facts estendido (dwell/rampa/cruzeiro/gone_s/passos da esteira); RAG indexa o doc F71; CLI ridefx inalterado (contrato completo)
+- docs/FASE71_PARTIDA_COMBOIO_VIA_RELATIVA.md + scripts/f71-showcase.html (vitrine de 4 câmeras + cenografia âncora-mundo para a paralaxe pelo vidro; bug da vitrine pescado: destructuring [ex,ez] sobre array de 3 pegava y — localToWorld agora devolve [x,z])
+
+Testes:
+- test/zu-departure.test.js (11 NOVOS): partida pura (0 no dwell/rampa k² monotônica/VMAX/escala com rota), integral ≡ quadratura (tol 0,35 m), norm+goneMs inversão EXATA (1 ms antes ainda não id) + piso 210 m em rota curta, esteira (shift=−(via mod passo), wrap sempre dentro do deck, enrolamento conservativo), pós-handover (dwell IMÓVEL → partida COLINEAR à rota, avanço = integral pura <1e-6), rodas (spin = via TOTAL/raio, Float32 tol 2e-3, roda NO trilho), esteira na prática (travessa desloca −(via mod 0.65), TODOS os pilares na fórmula de enrolamento), SALTADOR (trem não evaporiza: termina a viagem/permanece/parte, onDone 1×, gone() só no fim, dispose limpa tudo), SOM da partida (freio no início do dwell, apito 1× pós-dwell, rumble volta, clack continua, dwell silencioso), VIDRO REAL (transparente dos 2 lados, brilho > .4), orçamento (≤140 + skip honesto)
+- Pins atualizados: train-ride-vehicles (byCount +18 piers; orçamento ≥28 instanciados/≤140) — contagens exatas todas verdes
+- Suíte FULL: 1429 testes — 1416 pass / 0 fail / 13 skip; vite build ✓
+- E2E visual (vite 5199 + Chromium real): 4 capturas em artifacts/f71/ (estacao-dwell com comboio parado e lituraria, partida-esteira com bogies/lugs/pilares, vidro-janela com o MUNDO passando através do vidro do salão, aerea-cruzeiro)
+
+GitHub:
+- Branch feat/f71-partida-comboio-esteira-vidro (de origin/main @ 096c942) → PR → CI → merge → Pages (hash verificado)
+- Token via convenção do repo (PB-07 — nunca em arquivos/log/PR)
+
+Stage Summary:
+- O comboio do ZU agora tem DESTINO depois do handover: permanece na estação, solta o freio, apita e parte de verdade — e quem salta vê o trem vivo atrás dele; nada visível desaparece antes do último vagão limpar a estação
+- A via deixou de ser diorama: travessas deslizam e pilares/mastros se enrolam sob o comboio — paralaxe real de trem em movimento, dirigida pelas funções puras da SSOT
+- O salão é envidraçado DOS DOIS LADOS: pelo vidro o passageiro vê o mundo passar — a velocidade do trem finalmente é VISÍVEL
+- Zero improviso: toda constante vive em zuRideFx (F71); cliente, vitrine e testes leem o MESMO contrato; MCP/RAG expõem o contrato ao pipeline de IA

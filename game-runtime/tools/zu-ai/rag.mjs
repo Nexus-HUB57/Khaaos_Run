@@ -27,6 +27,7 @@ export const CANON_SOURCES = [
   { id: 'trem-3d', path: 'src/game3d/trainRide3d.js' },
   { id: 'estacao-3d', path: 'src/game3d/station3d.js' }, // F69 — estação da chegada (zonas canônicas)
   { id: 'doc-f70', path: 'docs/FASE70_ZU_REALISMO_VIAGEM.md' }, // F70 — documento da fase
+  { id: 'doc-f71', path: 'docs/FASE71_PARTIDA_COMBOIO_VIA_RELATIVA.md' }, // F71 — partida real + esteira da via
   { id: 'manifest-ia', path: 'tools/zu-ai/vast.manifest.json' },
 ];
 
