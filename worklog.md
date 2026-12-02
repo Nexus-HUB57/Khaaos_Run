@@ -3002,3 +3002,29 @@ GitHub:
 
 Stage Summary:
 - O pipeline de IA (RAG+MCP+LLM) agora cobre TODO o domínio de gráficos/cenários/fauna/flora dos 5 mundos: o director planeja com o DOCX verbatim, a cadeia VAST-AI orquestra os comandos reais dos 9 repos clonados, e o guarda-canônico dos mundos REJEITA espécie/builder inventado, violações do DOCX (quantum, skyline W3, solar/horta na prisão) e estouro de orçamento — paridade canon↔runtime pinada por teste (1423 verdes)
+
+## Sessão 2026-12-02 — Ops: plataforma gcodegames.top sincronizada com main + deploy automático (15)
+
+Task: "revisar ajustes, o desenvolvimento ainda não reflete na plataforma do jogo gcodegames.top" — diagnóstico e correção end to end.
+
+Diagnóstico (confirmado):
+- gcodegames.top (nginx @ VPS própria, 143.95.213.237) servia o build de 30/11 (candidate 20261130T162337) — 2 dias de main ausentes: F70 realismo da viagem do ZU, F71 partida real do comboio + esteira da via + vidro real, fix avatar blends, T74-opt ciclos 42–45, gear material batching (PR #429)
+- GitHub Pages (workflow) já estava verde e atual (@ 37042bf) — a divergência era SÓ na VPS: nenhuma automação publicava lá desde a Task 67 (manual)
+- Servidor autoritativo (khaaos-staging.service, /opt/khaaos-staging/app) JÁ estava idêntico ao main (sha256 de server.js/matchmaking/antiCheat/economy/auth conferidos) — nada a atualizar no backend
+
+Correção aplicada:
+- main @ 37042bf buildado local (npm ci + npm run build -- --base=/, vhost serve na raiz) — dist 35.8 MB, asset main-DboMcPaY.js
+- Deploy pelo padrão Task 67 (candidate /opt/khaaos-prod-candidate-20261202T162136Z + backup do vhost + nginx -t + reload + rollback helper): VERIFICADO no ar — https://gcodegames.top/ serve /assets/main-DboMcPaY.js com sha256 IDÊNTICO ao build local (dc8adb29c388284a) e HTTP 200; F70/F71 presentes no bundle
+- Higiene do nginx: 90+ arquivos .bak/pre-* dentro de sites-enabled movidos para /etc/nginx/sites-backups/ (warnings "conflicting server name" eliminados; nginx -t limpo)
+
+Automação (para NUNCA mais divergir):
+- .github/workflows/15-deploy-gcodegames.yml (NOVO): em push no main (game-runtime/**) + workflow_dispatch — build --base=/ → candidate na VPS → troca de root com backup → nginx -t com ROLLBACK automático → verificação pública do hash do asset (falha se não for o asset novo ou não 200)
+- vps-bootstrap.yml: PUBKEY operacional atualizado para a chave ed25519 do sandbox vigente (zai-sandbox-20261111) — password auth foi DESATIVADA na VPS (só publickey), ponte revalidada via workflow run #46924678490 (success)
+
+GitHub:
+- Branch ops/vps-bridge-key-20261203 → PR → CI → merge (convenção do repo)
+- Token via convenção do repo (PB-07 — nunca em arquivos/log/PR)
+
+Stage Summary:
+- gcodegames.top volta a ser ESPELHO fiel do main: mesmo asset hash do Pages/ci, servidor autoritativo já alinhado
+- A partir do merge deste PR, qualquer avanço em game-runtime/** publica automaticamente na plataforma com verificação de hash e rollback — sem dependência de sessão manual
