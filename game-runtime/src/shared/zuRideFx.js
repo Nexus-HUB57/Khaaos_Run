@@ -38,6 +38,22 @@ export const ZU_RIDE_FX = Object.freeze({
   HEADLIGHT_INTENSITY: 95,  // intensidade canônica do farol (SpotLight)
   RUMBLE_BASE: 0.3,         // intensidade base do rumble contínuo
   RUMBLE_SPEED_GAIN: 0.45,  // ganho do rumble pela velocidade normalizada
+
+  // F71 — PARTIDA REAL DO COMBOIO: após o desembarque o trem PERMANECE na
+  // estação (dwell na cadência canônica do protocolo ~5 s entre vagões) e
+  // PARTE para frente com rampa de aceleração quadrática até a MESMA
+  // velocidade de pico da rota. Nada desaparece: dispose só quando o ÚLTIMO
+  // vagão limpa a estação (via total ≥ alvo de partida).
+  DEPART_DWELL_MS: 4500,    // permanência na estação antes da partida
+  DEPART_ACCEL_MS: 9000,    // rampa de aceleração (arrancada de trem carregado)
+  DEPART_GONE_LEN: 1.3,     // alvo de via total p/ "id" (múltiplo da rota)
+  DEPART_GONE_M_MIN: 210,   // piso ABSOLUTO do alvo (comboio ~197 m + folga — o ÚLTIMO vagão limpa a estação)
+
+  // F71 — ESTEIRA DA VIA: paralaxe REAL sob o comboio. O viaduto do frame
+  // desliza PARA TRÁS pela via total percorrida — travessas (passo curto) e
+  // pilares/mastros (passo longo, ENROLADOS dentro do deck) PASSAM pelo trem.
+  SLEEPER_PITCH_M: 0.65,    // passo das travessas (MESMA grade do deck F70)
+  PIER_PITCH_M: 24,         // passo dos pilares/mastros (mesma grade do viaduto)
 });
 
 // Comprimento da rota (m) — MESMA matemática do frame do trem (hypot dx/dz).
@@ -134,4 +150,84 @@ export function headlightIntensityAt(elapsedMs) {
   const warm = ZU_RIDE_FX.HEADLIGHT_WARMUP_MS;
   const k = Math.min(1, t / warm);
   return k * ZU_RIDE_FX.HEADLIGHT_INTENSITY;
+}
+
+// ===========================================================================
+// F71 — PARTIDA REAL DO COMBOIO (pós-desembarque) + ESTEIRA DA VIA
+// ===========================================================================
+// A viagem canônica (pose da SSOT zuTrain) termina na estação; a PARTIDA é a
+// continuação física do MESMO trem: dwell canônico → rampa quadrática →
+// cruzeiro na velocidade de pico da rota. Todas as funções são PURAS de
+// (departMs, routeLen) — a apresentação nunca improvisa números.
+
+// Velocidade instantânea NA PARTIDA (m/s, `departMs` = ms desde o FIM do
+// dwell): ease-in QUADRÁTICO até a velocidade de PICO da rota (2·len/16 s —
+// a mesma VMAX canônica da chegada). Antes do fim do dwell → 0 (parado).
+export function departSpeedAt(departMs, routeLen = 0) {
+  const len = Number(routeLen);
+  if (!Number.isFinite(len) || len <= 0) return 0;
+  const t = Math.max(0, Number(departMs) || 0);
+  if (t <= 0) return 0;
+  const vmax = (2 * len) / (ZU_TRAIN.ARRIVAL_MS / 1000);
+  const k = Math.min(1, t / ZU_RIDE_FX.DEPART_ACCEL_MS);
+  return vmax * k * k; // arrancada de trem carregado (aceleração cresce e satura)
+}
+
+// Via percorrida NA PARTIDA (m) — integral ANALÍTICA de departSpeedAt
+// (t/accel em MS, velocidade em m/s → conversão /1000 embutida):
+//   t ≤ ACCEL : vmax·(t/ACCEL)²·t/1000 / 3 = vmax·t³/(3·ACCEL²·1000)
+//   t > ACCEL : vmax·(t − 2·ACCEL/3)/1000    (contínuo em t = ACCEL)
+export function departTraveledAt(departMs, routeLen = 0) {
+  const len = Number(routeLen);
+  if (!Number.isFinite(len) || len <= 0) return 0;
+  const t = Math.max(0, Number(departMs) || 0);
+  if (t <= 0) return 0;
+  const accel = ZU_RIDE_FX.DEPART_ACCEL_MS;
+  const vmax = (2 * len) / (ZU_TRAIN.ARRIVAL_MS / 1000);
+  if (t <= accel) return (vmax * t * t * t) / (3 * accel * accel * 1000);
+  return (vmax * (t - (2 * accel) / 3)) / 1000;
+}
+
+// Velocidade de partida NORMALIZADA (0..1; 1 = VMAX da rota) — sway/rumble.
+export function departNormAt(departMs, routeLen = 0) {
+  const len = Number(routeLen);
+  if (!Number.isFinite(len) || len <= 0) return 0;
+  const vmax = (2 * len) / (ZU_TRAIN.ARRIVAL_MS / 1000);
+  if (!(vmax > 0)) return 0;
+  return Math.min(1, Math.max(0, departSpeedAt(departMs, len) / vmax));
+}
+
+// Instante (ms desde o FIM do dwell) em que o ÚLTIMO vagão limpa a estação:
+// via total de partida ≥ alvo = max(DEPART_GONE_LEN·len, DEPART_GONE_M_MIN).
+// Inversão analítica da integral (t em ms, vmax em m/s → ×1000):
+// t = alvo/vmax·1000 + 2·ACCEL/3.
+export function departGoneMs(routeLen = 0) {
+  const len = Number(routeLen);
+  if (!Number.isFinite(len) || len <= 0) return 0;
+  const accel = ZU_RIDE_FX.DEPART_ACCEL_MS;
+  const vmax = (2 * len) / (ZU_TRAIN.ARRIVAL_MS / 1000);
+  if (!(vmax > 0)) return 0;
+  const target = Math.max(ZU_RIDE_FX.DEPART_GONE_LEN * len, ZU_RIDE_FX.DEPART_GONE_M_MIN);
+  return ((target / vmax) * 1000 + (2 * accel) / 3);
+}
+
+// ESTEIRA DA VIA — deslocamento LOCAL (m) dos elementos repetidos do viaduto
+// pela via TOTAL percorrida (rota + partida): `−(via mod passo)`. A pista
+// desliza PARA TRÁS sob o comboio — paralaxe real de trem em movimento.
+export function trackShiftAt(traveledM, pitchM = ZU_RIDE_FX.SLEEPER_PITCH_M) {
+  const d = Math.max(0, Number(traveledM) || 0);
+  const p = Number(pitchM);
+  if (!Number.isFinite(p) || p <= 0) return 0;
+  const m = d % p;
+  return m > 0 ? -m : 0; // alinhamento exato → shift 0 (sem −0)
+}
+
+// Posição ENROLADA dentro do deck (pilares/mastros/capiteis/braços: nunca
+// saem da ponte — repetição infinita): min + ((x − min + shift) mod span).
+// Em shift = 0 devolve EXATAMENTE a posição base (build = frame 0 idêntico).
+export function trackWrapAt(baseX, deckMinX, spanM, shiftM = 0) {
+  const span = Number(spanM);
+  if (!Number.isFinite(span) || span <= 0) return Number(baseX) || 0;
+  const rel = (Number(baseX) || 0) - deckMinX + (Number(shiftM) || 0);
+  return deckMinX + ((rel % span) + span) % span;
 }
