@@ -83,6 +83,7 @@ test('rodas NOS trilhos em TODO o veículo: 12 veículos × 2 bogies × 4 rodas 
     W, W, W, W,                            // pedestal + coxim + encosto + apoio de cabeça
     W * 2,                                 // braços laterais (2 por assento)
     W, W,                                  // operativos (corpo/cabeça)
+    18,                                    // F71 — piers da parede envidraçada (10 face −Z + 8 face +Z)
   ].sort((a, b) => a - b);
   assert.deepEqual(byCount, expected, 'partes repetidas EXATAMENTE nas instâncias projetadas');
   // rodas sobre a bitola: nenhuma roda fora do trilho (±0.75 do centro)
@@ -213,11 +214,11 @@ test('cameraPose determinística e sem NaN em toda a viagem', () => {
   ride.dispose();
 });
 
-test('custo da composição completa: ≤ 140 draw calls e ≥ 27 InstancedMesh (F70 +4 instanciados +3 meshes)', () => {
+test('custo da composição completa: ≤ 140 draw calls e ≥ 28 InstancedMesh (F71: −3 paredes +1 pier envidraçado)', () => {
   const scene = makeScene();
   const ride = new TrainRide({ scene, route: ROUTE });
   const { meshes, instanced } = collect(ride);
-  assert.ok(instanced.length >= 27, `${instanced.length} coletores instanciados`);
+  assert.ok(instanced.length >= 28, `${instanced.length} coletores instanciados`);
   const total = meshes.length + instanced.length;
   assert.ok(total <= 140, `malha total ≤ 140 (${total}) — comboio completo sem explosão de draw calls`);
   ride.dispose();

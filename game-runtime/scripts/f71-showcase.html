@@ -1,0 +1,213 @@
+<!doctype html>
+<!-- Fase 71 — vitrine dev (evidência visual): PARTIDA REAL DO COMBOIO +
+     ESTEIRA DA VIA + VIDRO REAL.
+     • O comboio NÃO evaporiza: dwell na estação → solta do freio → rampa
+       quadrática → cruzeiro na VMAX — dispose só quando gone();
+     • ESTEIRA DA VIA: travessas deslizam (−(via mod 0.65)) e pilares/mastros
+       se ENROLAM no deck (passo 24 m) — paralaxe REAL sob o comboio;
+     • VIDRO REAL: janelas transparentes — o mundo passa ATRAVÉS delas;
+     • Rodas/clack/sway/farol/pantógrafo continuam pelas MESMAS fórmulas F70.
+     Serve via `npm run dev` em /scripts/f71-showcase.html — módulos REAIS. -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Khaaos Run · F71 Showcase — Partida Real do Comboio</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0d12; overflow: hidden; }
+  canvas { display: block; }
+  #hud { position: fixed; left: 12px; top: 12px; color: #e8e3d5; font: 12px/1.5 monospace; z-index: 5; text-shadow: 0 1px 2px #000; max-width: 760px; }
+  #hud b { color: #ffb52e; }
+  #readout { position: fixed; left: 12px; bottom: 12px; z-index: 5; color: #e8e3d5; font: 12px/1.6 monospace; text-shadow: 0 1px 2px #000; white-space: pre; }
+  #readout b { color: #42d9de; }
+  #rail { position: fixed; left: 12px; bottom: 92px; z-index: 6; display: flex; gap: 6px; flex-wrap: wrap; max-width: 860px; }
+  #rail button {
+    font: 700 11px/1 monospace; letter-spacing: 1px; color: #e8e3d5;
+    background: rgba(16,12,26,.85); border: 1px solid rgba(122,90,158,.5);
+    border-radius: 4px; padding: 7px 10px; cursor: pointer;
+  }
+  #rail button.on { border-color: #42d9de; color: #42d9de; }
+</style>
+</head>
+<body>
+<div id="hud"><b>KHAAOS RUN — Fase 71</b><br>
+<b>PARTIDA REAL DO COMBOIO + ESTEIRA DA VIA + VIDRO REAL</b> — o trem NÃO evaporiza no
+handover: permanece na estação (dwell 4,5 s), solta o freio, apita e PARTE com rampa
+quadrática até a VMAX; as travessas deslizam e os pilares/mastros se ENROLAM no deck
+(paralaxe real); as janelas são VIDRO — o mundo passa através delas. Tudo pela SSOT
+<b>zuRideFx.js</b> (F71 — funções puras, zero improviso).</div>
+<div id="readout"></div>
+<div id="rail">
+  <button data-cam="estacao" data-depart="600" class="on">ESTAÇÃO (dwell)</button>
+  <button data-cam="partida" data-depart="9600">PARTIDA (rampa + esteira)</button>
+  <button data-cam="vidro" data-depart="7600">VIDRO (vista interna)</button>
+  <button data-cam="aerea" data-depart="12600">AÉREA (cruzeiro)</button>
+  <button data-cam="vivo">AO VIVO</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { TrainRide } from '../src/game3d/trainRide3d.js';
+import { ZU_TRAIN } from '../src/shared/zuTrain.js';
+import { ZU_RIDE_FX, departSpeedAt, departTraveledAt, departNormAt, departGoneMs, trackShiftAt } from '../src/shared/zuRideFx.js';
+import { ZU_ARMORY, armoryDropPlan } from '../src/shared/zuArmory.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#1a2436');
+scene.fog = new THREE.FogExp2('#111826', .0021);
+const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, .1, 800);
+
+const sun = new THREE.DirectionalLight('#ffc98f', 3.0);
+sun.position.set(-60, 70, 50);
+scene.add(sun);
+const hemi = new THREE.HemisphereLight('#9a86c8', '#4a4436', 1.5);
+scene.add(hemi);
+const fill = new THREE.DirectionalLight('#6a5aa0', .7);
+fill.position.set(50, 26, -50);
+scene.add(fill);
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(900, 900),
+  new THREE.MeshStandardMaterial({ color: '#2e2a22', roughness: .98 }),
+);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
+
+// rota canônica (150 m) — MESMA gramática do jogo
+const route = { x0: -120, z0: 48, x1: 30, z1: 118 };
+const SEED = 'f71-showcase';
+
+// F71 — cenografia MÍNIMA âncora-mundo (SÓ vitrine): edificações no lado −Z da
+// rota para a paralaxe ATRAVÉS do vidro — elas PASSAM pelo comboio (o trem se
+// move, o mundo fica; o inverso do diorama que a esteira corrigiu)
+const propA = new THREE.MeshStandardMaterial({ color: '#3a3630', roughness: .95 });
+const propB = new THREE.MeshStandardMaterial({ color: '#46403a', roughness: .95 });
+const propC = new THREE.MeshStandardMaterial({ color: '#2f3338', roughness: .9, metalness: .3 });
+{
+  const rl = Math.hypot(route.x1 - route.x0, route.z1 - route.z0);
+  const ux = (route.x1 - route.x0) / rl, uz = (route.z1 - route.z0) / rl;
+  const rnd = (i) => ((Math.imul(i + 1, 2654435761) >>> 8) % 1000) / 1000;
+  for (let i = 0; i < 16; i++) {
+    const s = -12 + i * 12.5;                       // ao longo da rota (e além p/ partida)
+    const d = 11 + (i % 3) * 5;                     // lateral −Z (lado do vidro)
+    const px = route.x0 + ux * s + uz * d;          // −Z local = (+uz, −ux)·d
+    const pz = route.z0 + uz * s - ux * d;
+    const h = 4 + rnd(i) * 11;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(4 + rnd(i + 7) * 6, h, 4 + rnd(i + 3) * 5), i % 3 ? (i % 2 ? propA : propB) : propC);
+    b.position.set(px, h / 2, pz);
+    b.rotation.y = rnd(i + 11) * .6;
+    scene.add(b);
+  }
+}
+const plan = armoryDropPlan(SEED);
+
+// comboio completo: leva ao HANDOVER (chegada) e inicia o PÓS-HANDOVER (F71)
+const ride = new TrainRide({ scene, route, startAt: 0, armoryPlan: plan });
+ride.elapsedMs = ZU_TRAIN.ARRIVAL_MS + 900;
+ride.update(1 / 60); // done = true — a partir daqui quem manda é o departStep
+const LEN = ride.routeFrame.len;
+const DWELL = ZU_RIDE_FX.DEPART_DWELL_MS;
+const GONE_MS = departGoneMs(LEN);
+
+const g = ride.group;
+const _v = new THREE.Vector3();
+const localToWorld = (lx, ly, lz) => {
+  _v.set(lx, ly, lz).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y);
+  return [g.position.x + _v.x, g.position.z + _v.z]; // [x, z] — a altura é fixada por câmera
+};
+// seek: congela a partida em departMs (dwell 0..DWELL, rampa após DWELL)
+function seek(departMs) {
+  ride._departT = Math.min(departMs, DWELL + GONE_MS + 4000);
+  ride.departStep(0); // aplica pose/FX sem avançar o tempo
+}
+const views = {
+  // ESTAÇÃO: comboio PARADO no dwell — fechos ciano abertos, glow do loot real
+  estacao: (departMs) => {
+    seek(departMs);
+    const [ex, ez] = localToWorld(2, 5.6, 17);
+    camera.position.set(ex, 6.4, ez);
+    const [lx, lz] = localToWorld(-4, 5, 0);
+    camera.lookAt(lx, 5.0, lz);
+  },
+  // PARTIDA: lateral externa — travessas deslizando sob bogies girando
+  partida: (departMs) => {
+    seek(departMs);
+    const [ex, ez] = localToWorld(-10, 4.6, 15.5);
+    camera.position.set(ex, 4.9, ez);
+    const [lx, lz] = localToWorld(-4.5, 3.6, -0.6);
+    camera.lookAt(lx, 3.6, lz);
+  },
+  // VIDRO: INTERNO — colado à banda envidraçada −Z olhando AO LONGO da via:
+  // deck/travessas correndo, pilares passando e a locomotiva adiante — tudo
+  // ATRAVÉS do vidro (paralaxe real do comboio em partida)
+  vidro: (departMs) => {
+    seek(departMs);
+    const [ex, ez] = localToWorld(-5.5, 5.72, -1.15);
+    camera.position.set(ex, 5.72, ez);
+    const [lx, lz] = localToWorld(1.0, 4.35, -9);
+    camera.lookAt(lx, 4.35, lz);
+  },
+  // AÉREA: cruzeiro — comboio além do fim da rota, pilares enrolados
+  aerea: (departMs) => {
+    seek(departMs);
+    const [ex, ez] = localToWorld(-26, 0, 34);
+    camera.position.set(ex, 24, ez);
+    const [lx, lz] = localToWorld(4, 0, 0);
+    camera.lookAt(lx, 5.0, lz);
+  },
+};
+const readout = document.getElementById('readout');
+let cam = 'estacao';
+let departMs = 600;
+document.getElementById('rail').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#rail button').forEach((x) => x.classList.toggle('on', x === b));
+  if (b.dataset.cam === 'vivo') { cam = 'vivo'; }
+  else {
+    cam = b.dataset.cam;
+    departMs = Number(b.dataset.depart) || 600;
+    views[cam](departMs);
+  }
+  renderReadout();
+});
+function renderReadout() {
+  const dt0 = Math.max(0, departMs - DWELL);
+  const dTrav = departTraveledAt(dt0, LEN);
+  const total = LEN + dTrav;
+  readout.innerHTML =
+    `F71 @ partida=<b>${(departMs / 1000).toFixed(2)}s</b> · dwell <b>${(DWELL / 1000).toFixed(1)}s</b> · velocidade <b>${departSpeedAt(dt0, LEN).toFixed(2)} m/s</b> (norm ${departNormAt(dt0, LEN).toFixed(2)})` +
+    `\nvia total <b>${total.toFixed(1)} m</b> (rota ${LEN.toFixed(1)} + partida ${dTrav.toFixed(1)}) · esteira: travessas <b>${trackShiftAt(total, ZU_RIDE_FX.SLEEPER_PITCH_M).toFixed(3)} m</b> · pilares <b>${trackShiftAt(total, ZU_RIDE_FX.PIER_PITCH_M).toFixed(3)} m</b>` +
+    `\ngone() em <b>${((DWELL + GONE_MS) / 1000).toFixed(1)}s</b> (último vagão limpa a estação) · câmera: <b>${cam}</b>${cam === 'vivo' ? ' (partida em tempo real)' : ''}` +
+    `\nferramentas IA: node tools/zu-ai/zu-ai.mjs <b>ridefx</b>`;
+}
+views.estacao(departMs);
+renderReadout();
+renderer.setAnimationLoop(() => {
+  if (cam === 'vivo') {
+    ride.departStep(1 / 60); // partida em TEMPO REAL (nunca evaporiza)
+    const [ex, ez] = localToWorld(-30, 0, 24);
+    camera.position.set(ex, 16, ez);
+    const [lx, lz] = localToWorld(-6, 0, 0);
+    camera.lookAt(lx, 4.5, lz);
+    readout.innerHTML = `F71 AO VIVO · via total <b>${(LEN + departTraveledAt(Math.max(0, ride._departT - DWELL), LEN)).toFixed(1)} m</b> · gone()=${ride.gone()}`;
+  } else {
+    ride._fxMs += 16.7; // vida a bordo continua (respiração/pantógrafo) congelando a física
+    ride.departStep(0);
+    views[cam](departMs);
+  }
+  renderer.render(scene, camera);
+});
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+window.__f71 = { ride, views, camera, seek, GONE_MS, DWELL, LEN };
+</script>
+</body>
+</html>

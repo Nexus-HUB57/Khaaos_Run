@@ -28,7 +28,7 @@ import { defaultIndex, search } from './rag.mjs';
 import { validateAssetPlan } from './validate.mjs';
 import { ZU_TRAIN, trainRoute, seedHashOf } from '../../src/shared/zuTrain.js';
 import { ZU_ARMORY, armoryDropPlan, armoryLootInstances } from '../../src/shared/zuArmory.js';
-import { ZU_RIDE_FX } from '../../src/shared/zuRideFx.js';
+import { ZU_RIDE_FX, departGoneMs } from '../../src/shared/zuRideFx.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..'); // raiz do game-runtime
@@ -150,7 +150,7 @@ const TOOLS = [
   },
   {
     name: 'zu_ride_fx_facts',
-    description: 'F70 — Contrato de REALISMO da viagem (SSOT zuRideFx.js): velocidade analítica da pose, rolamento das rodas (spin = distância/raio), juntas/clack dos trilhos, respiração dos passageiros 10×10, faísca do pantógrafo e farol. FX PURAS de (elapsedMs, rota) — gráficos/som NUNCA improvisam fora destes valores.',
+    description: 'F70/F71 — Contrato de REALISMO da viagem e da PARTIDA do comboio (SSOT zuRideFx.js): velocidade analítica da pose, rolamento das rodas (spin = distância/raio), juntas/clack dos trilhos, respiração dos passageiros 10×10, faísca do pantógrafo, farol, ESTEIRA da via (travessas/pilares) e PARTIDA real (dwell → rampa quadrática → VMAX → gone). FX PURAS de (elapsedMs, rota) — gráficos/som NUNCA improvisam fora destes valores.',
     inputSchema: { type: 'object', properties: { routeLen: { type: 'number', description: 'Comprimento da rota em m (default 150 — rota canônica trainRoute)' } } },
     run: ({ routeLen }) => {
       const len = Number.isFinite(Number(routeLen)) && Number(routeLen) > 0 ? Number(routeLen) : 150;
@@ -164,6 +164,13 @@ const TOOLS = [
           railJointPeriodAtPeak_s: ZU_RIDE_FX.RAIL_JOINT_M / peak,
           breathPeriod_ms: 1000 / ZU_RIDE_FX.BREATH_HZ,
           pantoFlashRate_ms: ZU_RIDE_FX.PANTO_WINDOW_MS,
+          // F71 — partida real + esteira da via
+          departDwell_ms: ZU_RIDE_FX.DEPART_DWELL_MS,
+          departAccel_ms: ZU_RIDE_FX.DEPART_ACCEL_MS,
+          departCruise_mps: peak,
+          departGone_s: Math.round(departGoneMs(len)) / 1000,
+          trackSleeperPitch_m: ZU_RIDE_FX.SLEEPER_PITCH_M,
+          trackPierPitch_m: ZU_RIDE_FX.PIER_PITCH_M,
         },
         files: ['src/shared/zuRideFx.js', 'src/game3d/trainRide3d.js'],
       };
