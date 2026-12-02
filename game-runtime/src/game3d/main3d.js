@@ -993,11 +993,13 @@ export class Game3D {
     }
   }
 
-  // Task 53/68 — handover da câmera (salto ou chegada) + limpeza do vagão.
+  // Task 53/68 — handover da câmera (salto ou chegada). F71: o comboio NÃO
+  // evaporiza no handover — segue o protocolo PÓS-HANDOVER (departStep): quem
+  // saltou vê o trem terminar a viagem; na estação ele PERMANECE e PARTE de
+  // verdade. dispose() acontece somente quando trainRide.gone() (último
+  // vagão limpou a estação — SSOT zuRideFx.departGoneMs).
   #endTrainRide(reason) {
     if (!this.trainRide) return;
-    this.trainRide.dispose();
-    this.trainRide = null;
     if (reason === 'arrived') this.hud.feed('ZU', 'COMBOIO NA ESTAÇÃO — aguarde a parada do SEU vagão (chegada a cada 5 s) para o desembarque na plataforma.', 'warn');
   }
 
@@ -1758,6 +1760,16 @@ export class Game3D {
         this.trainRide.end(this.trainRide.elapsedS() >= 16 ? 'arrived' : 'jumped');
       }
       return;
+    }
+    // F71 — PÓS-HANDOVER: o comboio segue o protocolo SEM a câmera (jogador
+    // já controla): continua a viagem até a estação, permanece no dwell e
+    // PARTE de verdade. dispose somente quando gone() (último vagão saiu).
+    if (this.trainRide) {
+      this.trainRide.departStep(dt);
+      if (this.trainRide.gone()) {
+        this.trainRide.dispose();
+        this.trainRide = null;
+      }
     }
     // Fase 11 — cinemática do trem do ZU captura a câmera até o handover
     if (this.trainIntro && !this.trainIntro.done) {
