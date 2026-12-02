@@ -631,12 +631,15 @@ function poseDeadRelax(entry) {                    // caído: membros abrem e as
   applySetRot(entry, 'head', 0, 0, .18);
 }
 
-// peso EWMA do frame — suaviza o blend e o corte de estado
-function blendWeights(entry, target) {
-  const a = .3;
-  entry.w.idle = ewma(entry.w.idle, target.idle, a);
-  entry.w.walk = ewma(entry.w.walk, target.walk, a);
-  entry.w.run = ewma(entry.w.run, target.run, a);
+// Peso EWMA com referência a 60 FPS: conserva a resposta anterior nesse ritmo,
+// mas mantém o mesmo tempo de transição em renderizadores com outro FPS.
+const LOCOMOTION_BLEND_ALPHA_60FPS = .3;
+function blendWeights(entry, target, dt) {
+  const frameDt = Number.isFinite(dt) ? Math.max(0, Math.min(.25, dt)) : 1 / 60;
+  const alpha = 1 - (1 - LOCOMOTION_BLEND_ALPHA_60FPS) ** (frameDt * 60);
+  entry.w.idle = ewma(entry.w.idle, target.idle, alpha);
+  entry.w.walk = ewma(entry.w.walk, target.walk, alpha);
+  entry.w.run = ewma(entry.w.run, target.run, alpha);
   const s = entry.w.idle + entry.w.walk + entry.w.run || 1;
   entry.w.idle /= s; entry.w.walk /= s; entry.w.run /= s;
 }
@@ -680,6 +683,7 @@ export function animateHumanoid(entry, {
   const sn = Math.max(0, Math.min(1.25, Number.isFinite(speedNorm) ? speedNorm : 0));
   const PH = Number.isFinite(phase) ? phase : t * 8.6;
   const CADENCE = strideCadenceScale(sex);   // Fase 60 — cadência por sexo
+  const dtMixer = Number.isFinite(dt) ? Math.max(0, Math.min(.25, dt)) : 1 / 60;
   // Estados especiais (rastejo/queda) CORTAM a locomoção instantaneamente —
   // são eventos abruptos (a pose procedural assume no mesmo frame); a saída
   // volta SUAVE pela EWMA (fade-in da passada). Morto congela via deadPose.
@@ -687,7 +691,7 @@ export function animateHumanoid(entry, {
   if (special) {
     entry.w.idle = 0; entry.w.walk = 0; entry.w.run = 0;
   } else {
-    blendWeights(entry, locomotionWeights(sn));
+    blendWeights(entry, locomotionWeights(sn), dtMixer);
   }
   const setLocked = (a, w) => {
     if (!a) return;
@@ -701,7 +705,6 @@ export function animateHumanoid(entry, {
     idle.paused = false;                    // idle é o único no relógio (respiração)
     idle.setEffectiveWeight(entry.w.idle);
   }
-  const dtMixer = Number.isFinite(dt) ? Math.max(0, Math.min(.25, dt)) : 1 / 60;
   entry.mixer.update(special ? 0 : dtMixer);
   entry.root.rotation.x = 0;               // limpa pose do frame anterior
   entry.root.rotation.z = 0;

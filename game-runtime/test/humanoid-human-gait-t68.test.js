@@ -123,6 +123,26 @@ test('T68 · amplitude escala linearmente com o peso de locomoção (blend suave
   assert.ok(Math.abs(p5.spineYaw - p1.spineYaw * .5) < EPS, 'ombros ∝ loc');
 });
 
+test('blend idle→movimento converge igual após o mesmo tempo a 30, 60 e 120 FPS', () => {
+  const duration = .2;
+  const weightsAtFps = (fps) => {
+    const e = fakeAnimatedEntry();
+    const frames = Math.round(duration * fps);
+    for (let i = 0; i < frames; i++) {
+      animateHumanoid(e, { t: i / fps, speedNorm: .6, phase: .9, dt: 1 / fps });
+    }
+    return e.w;
+  };
+  const w30 = weightsAtFps(30);
+  const w60 = weightsAtFps(60);
+  const w120 = weightsAtFps(120);
+  for (const key of ['idle', 'walk', 'run']) {
+    assert.ok(Math.abs(w30[key] - w60[key]) < 1e-12, `${key}: 30 FPS ≈ 60 FPS`);
+    assert.ok(Math.abs(w120[key] - w60[key]) < 1e-12, `${key}: 120 FPS ≈ 60 FPS`);
+  }
+  assert.ok(w60.walk > .98, 'transição mantém resposta suave e converge ao andar');
+});
+
 // ---- integração no animateHumanoid (bones fake) -------------------------------
 test('T68 · integração: andando, pelve gira e OMBROS CONTRA-RODAM nos bones reais', () => {
   const e = fakeAnimatedEntry();
