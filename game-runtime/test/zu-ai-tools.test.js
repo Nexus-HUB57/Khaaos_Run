@@ -161,7 +161,7 @@ test('F69: zu_asset_validate (MCP) valida plano canônico e rejeita violação',
   assert.equal(okData.ok, true, 'protocolo 10×10 canônico passa');
   assert.ok(okData.checked.includes('R-CT-01'));
 
-  const drift = handleMessage({ jsonrpc: '2.0', id: 31, method: 'tools/call', params: { name: 'zu_asset_validate', arguments: { plan: { kind: 'counts', counts: { wagons: 8, seatsPerWagon: 12 }, times: { arrivalMs: 16000, wagonGapMs: 5000 } } } } });
+  const drift = handleMessage({ jsonrpc: '2.0', id: 31, method: 'tools/call', params: { name: 'zu_asset_validate', arguments: { plan: { kind: 'counts', counts: { wagons: 8, seatsPerWagon: 12 }, timings: { arrivalMs: 15000, wagonGapMs: 6000 } } } } });
   const driftData = JSON.parse(drift.result.content[0].text);
   assert.equal(driftData.ok, false, 'drift do protocolo rejeitado');
   const rules = driftData.violations.map((v) => v.rule);
