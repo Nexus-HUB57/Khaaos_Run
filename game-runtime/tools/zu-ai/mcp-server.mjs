@@ -26,6 +26,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defaultIndex, search } from './rag.mjs';
 import { validateAssetPlan } from './validate.mjs';
+import { loadManifest } from './manifest.mjs';
+import { worldFacts, worldAssetBrief, validateWorldAsset } from './worlds.mjs';
 import { ZU_TRAIN, trainRoute, seedHashOf } from '../../src/shared/zuTrain.js';
 import { ZU_ARMORY, armoryDropPlan, armoryLootInstances } from '../../src/shared/zuArmory.js';
 import { ZU_RIDE_FX, departGoneMs } from '../../src/shared/zuRideFx.js';
@@ -33,11 +35,7 @@ import { ZU_RIDE_FX, departGoneMs } from '../../src/shared/zuRideFx.js';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..'); // raiz do game-runtime
 
-// ---------- manifest das ferramentas VAST-AI ----------
-function loadManifest() {
-  const p = path.resolve(HERE, 'vast.manifest.json');
-  return JSON.parse(readFileSync(p, 'utf8'));
-}
+// ---------- manifest das ferramentas VAST-AI (F70: extraído p/ manifest.mjs) ----------
 
 function toolsDir() {
   const m = loadManifest();
@@ -216,10 +214,52 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: {} },
     run: () => pipelineStatus(),
   },
+  // ---------- F70 — domínio dos MUNDOS (fauna & flora & cenário) ----------
+  {
+    name: 'world_canon_search',
+    description: 'RAG sobre o domínio dos MUNDOS (DOCX de referência por mundo, SSOT worlds.ts/worldFaunaFlora, fauna3d FAUNA_PLAN, districts3d KITS). Responde "o que o canônico diz sobre flora/fauna/cenário de um mundo" com trechos verbatim.',
+    inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Ex.: "palmeiras derrubadas nos três setores de areia"' }, k: { type: 'number' } }, required: ['query'] },
+    run: ({ query, k }) => {
+      const index = defaultIndex();
+      const hits = search(index, query, k ?? 5);
+      return { query, sources: index.sources, hits };
+    },
+  },
+  {
+    name: 'world_facts',
+    description: 'Folha canônica de um mundo (CIGKV · Barburhen/W1 · Priadus/W2 · Ckesalth/W3 · Arukheea/W4): título DOCX, setores com frações, fauna DOCX+runtime (FAUNA_PLAN), flora canônica (KITS), proibições (anti-invenção) e citação verbatim.',
+    inputSchema: { type: 'object', properties: { world: { type: 'string', description: 'CIGKV | W1/Barburhen | W2/Priadus | W3/Ckesalth | W4/Arukheea' } }, required: ['world'] },
+    run: ({ world }) => worldFacts(world),
+  },
+  {
+    name: 'world_asset_brief',
+    description: 'LLM-DIRECTOR dos mundos: dado (mundo, kind ∈ flora|fauna|cenario) devolve o brief de realismo — referências DOCX verbatim, cadeia VAST-AI real (comandos do manifest), checklist de realismo nível PhD e integração no runtime (FAUNA_PLAN/KITS/worldMarks).',
+    inputSchema: {
+      type: 'object',
+      properties: { world: { type: 'string' }, kind: { type: 'string', description: 'flora | fauna | cenario' }, request: { type: 'string', description: 'Pedido livre (opcional)' } },
+      required: ['world', 'kind'],
+    },
+    run: ({ world, kind, request }) => worldAssetBrief({ world, kind, request }),
+  },
+  {
+    name: 'world_asset_validate',
+    description: 'GUARDA-CANÔNICO dos mundos (F70): valida um plano de fauna/flora/cenário — espécie ∈ FAUNA_PLAN/DOCX (R-F-01), fauna exige cadeia de animação (R-F-02), flora builder canônico ou DOCX verbatim (R-FL-01/02), skyline W3 sem montanhas/mar (R-SC-01), zero quantum e prisão sem solar/horta em W4 (R-SC-03/07), citação DOCX (R-DX-01), orçamento draw calls (R-BD-01).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        plan: {
+          type: 'object',
+          description: "Ex.: { world:'W3', kind:'fauna', items:[{species:'vulture'}], steps:['triposg','unirig','skintokens','anigen'] } · { world:'W4', kind:'flora', items:[{builder:'burnthut'}], steps:['triposg','detailgen3d'] } · { world:'W3', kind:'cenario', skyline:{mountains:true} }",
+        },
+      },
+      required: ['plan'],
+    },
+    run: ({ plan }) => validateWorldAsset(plan),
+  },
 ];
 
 // ---------- JSON-RPC 2.0 / MCP ----------
-const SERVER_INFO = { name: 'zu-ai-mcp', version: '1.0.0' };
+const SERVER_INFO = { name: 'zu-ai-mcp', version: '1.1.0' };
 const PROTOCOL_VERSION = '2024-11-05';
 
 export function handleMessage(msg) {

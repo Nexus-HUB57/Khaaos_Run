@@ -665,8 +665,8 @@
     }
   ],
   "meta": {
-    "ranAt": "2026-11-03T21:32:54.590Z",
-    "durationMs": 2149,
+    "ranAt": "2026-12-01T19:18:46.063Z",
+    "durationMs": 2104,
     "worlds": [
       "CIGKV",
       "BARBURHEN",
@@ -678,9 +678,15 @@
       "CIGKV": {
         "tent": 4,
         "flagmast": 4,
+        "holowall": 2,
+        "patioring": 1,
         "tirerow": 2,
         "bleacher": 2,
-        "fanunit": 2
+        "ancienttree": 2,
+        "boulder": 3,
+        "stream": 2,
+        "fanunit": 2,
+        "officerhouse": 4
       },
       "BARBURHEN": {
         "stall": 3,
@@ -690,12 +696,18 @@
         "deadtree": 3,
         "skeleton": 3,
         "collapse": 2,
+        "moss": 10,
+        "grasstuft": 16,
+        "rotcorpse": 2,
         "machinery": 4,
         "snowpile": 3,
         "snowpatch": 2,
         "crater": 3,
         "smokecolumn": 2,
         "rail": 2,
+        "gazebo": 1,
+        "brokenbench": 3,
+        "drylake": 1,
         "fanunit": 2
       },
       "PRIADUS": {
@@ -708,20 +720,26 @@
         "coral": 2,
         "carnplant": 4,
         "mist": 6,
+        "lake": 1,
+        "skeleton": 2,
+        "rotcorpse": 3,
         "labdome": 1,
         "fallenlog": 3,
         "sporesac": 3,
         "statue": 4,
         "totem": 2,
         "templestep": 1,
-        "brazier": 2
+        "brazier": 2,
+        "isle": 3,
+        "brokenbridge": 2
       },
       "CKESALTH": {
         "dune": 4,
         "banner": 3,
         "palmstump": 4,
+        "fallenpalm": 5,
         "resortwall": 1,
-        "oilpool": 2,
+        "oilpool": 3,
         "tent": 2,
         "campfire": 1,
         "bones": 4,
@@ -730,20 +748,24 @@
         "pipeline": 2,
         "lavapatch": 2,
         "minecart": 1,
-        "quicksand": 2
+        "smokecolumn": 1,
+        "quicksand": 2,
+        "rotcorpse": 1
       },
       "ARUKHEEA": {
-        "runering": 2,
-        "shard": 7,
         "palmtree": 5,
-        "crystal": 2,
-        "quantumring": 3,
+        "burnthut": 3,
+        "strawhut": 4,
         "prisonwall": 2,
+        "prisonkeep": 1,
+        "heli": 1,
         "lighthouse": 1,
-        "rift": 1,
+        "barbwire": 3,
         "whaleribs": 2,
         "bones": 2,
+        "whalefactory": 1,
         "shipwreck": 2,
+        "oilbarrel": 3,
         "voidscorch": 4
       }
     },
@@ -752,7 +774,7 @@
       "BARBURHEN": {},
       "PRIADUS": {},
       "CKESALTH": {
-        "oilfire": 2
+        "oilfire": 3
       },
       "ARUKHEEA": {
         "sharkfin": 3

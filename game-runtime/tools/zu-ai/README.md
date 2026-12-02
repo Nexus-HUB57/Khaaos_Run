@@ -92,5 +92,35 @@ código — violações voltam com a regra e a REFERÊNCIA do canônico:
 
 `test/zu-ai-tools.test.js` (14) — RAG (fontes/ranking/deaccento + estação),
 manifest (9 tools, stages, comandos), MCP in-process (handshake/list/call/
-erros + `zu_asset_validate` + `zu_ride_fx_facts`), zonas do validador e
-handshake de PROCESSO REAL via stdio.
+erros + `zu_asset_validate`), zonas do validador e handshake de PROCESSO REAL
+via stdio.
+
+## F70 — Domínio dos MUNDOS: fauna, flora e cenário
+
+O pipeline estende-se ao domínio dos 5 mundos com a SSOT
+`src/shared/worldFaunaFlora.js` (títulos/setores/frações DOCX, as 7 espécies
+de "Animais do Jogo", flora canônica por mundo, proibições) e o DOCX de
+referência indexado no RAG (`corpus/worlds-ref.txt`).
+
+Tools MCP novas (10 no total): `world_canon_search` · `world_facts` ·
+`world_asset_brief` · `world_asset_validate`.
+
+Guarda-canônico dos mundos (F70) — violações voltam com a regra e a citação:
+
+- `R-F-01` espécie ∈ FAUNA_PLAN do mundo / DOCX — zero espécie inventada;
+- `R-F-02` fauna exige cadeia de animação (UniRig + SkinTokens + AniGen);
+- `R-FL-01` flora builder canônico ou item novo com citação DOCX verbatim;
+- `R-FL-02` flora de realismo exige TripoSG + DetailGen3D;
+- `R-SC-01/03/07` skyline W3 sem montanhas/mar · zero quantum (W4) ·
+  prisão sem painéis solares/horta (W4);
+- `R-BD-01` orçamento ≤ 12 draw calls/districto.
+
+```bash
+node tools/zu-ai/zu-ai.mjs world W3                                  # folha canônica
+node tools/zu-ai/zu-ai.mjs brief W3 fauna "abutre realista"          # brief + cadeia VAST-AI
+node tools/zu-ai/zu-ai.mjs world-validate --file plan.json           # guarda dos mundos
+```
+
+Testes: `test/world-ai-tools.test.js` (20) — paridade flora (canon ⊆
+districtDressing REAL por mundo) e fauna (DOCX ⊆ FAUNA_PLAN), RAG dos mundos,
+briefs e 9 cenários de violação do guarda. Doc: `docs/FASE70_MUNDOS_FLORA_FAUNA_AI.md`.

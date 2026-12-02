@@ -74,7 +74,10 @@ test('MCP: initialize + tools/list + tools/call (JSON-RPC 2.0)', () => {
 
   const list = handleMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
   const names = list.result.tools.map((t) => t.name);
-  assert.deepEqual(names, ['zu_canon_search', 'zu_protocol_facts', 'zu_ride_fx_facts', 'zu_armory_preview', 'zu_asset_plan', 'zu_asset_validate', 'zu_pipeline_status']);
+  // F70 — o domínio dos MUNDOS adicionou 4 tools ao conjunto já existente.
+  assert.deepEqual(names.filter((n) => n.startsWith('zu_')), ['zu_canon_search', 'zu_protocol_facts', 'zu_ride_fx_facts', 'zu_armory_preview', 'zu_asset_plan', 'zu_asset_validate', 'zu_pipeline_status']);
+  assert.deepEqual(names.filter((n) => n.startsWith('world_')), ['world_canon_search', 'world_facts', 'world_asset_brief', 'world_asset_validate']);
+  assert.equal(names.length, 11);
 
   const call = handleMessage({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'zu_protocol_facts', arguments: {} } });
   assert.equal(call.result.isError, false);
@@ -103,7 +106,6 @@ test('MCP: zu_ride_fx_facts devolve o contrato de REALISMO da viagem (F70, SSOT 
   assert.equal(data.derived.peakSpeed_mps, 18.75, 'pico analítico 2·150/16 s');
   assert.equal(data.derived.wheelSpinAtArrival_rad, 375, 'spin final = len/raio');
   assert.ok(data.files.includes('src/shared/zuRideFx.js'), 'fonte única registrada');
-  // rota customizada respeita a fórmula
   const call2 = handleMessage({ jsonrpc: '2.0', id: 12, method: 'tools/call', params: { name: 'zu_ride_fx_facts', arguments: { routeLen: 300 } } });
   const data2 = JSON.parse(call2.result.content[0].text);
   assert.equal(data2.derived.peakSpeed_mps, 37.5, 'pico escala com a rota');
@@ -153,13 +155,13 @@ test('RAG: fonte canônica da estação indexada (F69 — estacao-3d)', () => {
 });
 
 test('F69: zu_asset_validate (MCP) valida plano canônico e rejeita violação', () => {
-  const ok = handleMessage({ jsonrpc: '2.0', id: 30, method: 'tools/call', params: { name: 'zu_asset_validate', arguments: { plan: { kind: 'counts', counts: { wagons: 10, seatsPerWagon: 10, crates: 6 }, timings: { arrivalMs: 16000, wagonGapMs: 5000, graceS: 15 } } } } });
+  const ok = handleMessage({ jsonrpc: '2.0', id: 30, method: 'tools/call', params: { name: 'zu_asset_validate', arguments: { plan: { kind: 'counts', counts: { wagons: 10, seatsPerWagon: 10, crates: 6 }, z: 0 } } } });
   assert.equal(ok.result.isError, false);
   const okData = JSON.parse(ok.result.content[0].text);
   assert.equal(okData.ok, true, 'protocolo 10×10 canônico passa');
   assert.ok(okData.checked.includes('R-CT-01'));
 
-  const drift = handleMessage({ jsonrpc: '2.0', id: 31, method: 'tools/call', params: { name: 'zu_asset_validate', arguments: { plan: { kind: 'counts', counts: { wagons: 8, seatsPerWagon: 12 }, timings: { graceS: 10 } } } } });
+  const drift = handleMessage({ jsonrpc: '2.0', id: 31, method: 'tools/call', params: { name: 'zu_asset_validate', arguments: { plan: { kind: 'counts', counts: { wagons: 8, seatsPerWagon: 12 }, timings: { arrivalMs: 15000, wagonGapMs: 6000 } } } } });
   const driftData = JSON.parse(drift.result.content[0].text);
   assert.equal(driftData.ok, false, 'drift do protocolo rejeitado');
   const rules = driftData.violations.map((v) => v.rule);
