@@ -25,7 +25,7 @@ jobs:
       - name: Injetar chave de acesso e auditar VPS
         env:
           CREDENCIAIS_SSH: ${{ secrets.CREDENCIAIS_SSH }}
-          PUBKEY: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ0NDMCqMLcLq3sl2ooPPbNwgxBe7fNApNunxQXjCqBq zai-sandbox-20261109"
+          PUBKEY: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILGiddaQCdH5cbqMuAFfTsCkuGXvJVgOZtF4jmwzoRtu zai-sandbox-20261111"
           VPS_HOST: "143.95.213.237"
           VPS_PORT: "22022"
           VPS_USER: "root"
