@@ -48,6 +48,15 @@ if (typeof globalThis.document === 'undefined') {
 const { createOperative, createWeaponModel } = await import('../src/game3d/entities3d.js');
 
 const STEP = 1 / 30;
+const meshCount = (root) => { let count = 0; root.traverse((node) => { if (node.isMesh) count++; }); return count; };
+const triangleCount = (root) => {
+  let count = 0;
+  root.traverse((node) => {
+    if (!node.isMesh || !node.geometry?.attributes?.position) return;
+    count += Math.floor((node.geometry.index?.count ?? node.geometry.attributes.position.count) / 3);
+  });
+  return count;
+};
 
 // ---------------------------------------------------------------- 1 ----
 test('F28 · AR-47 no catálogo com 4 sockets e munição 7.62', () => {
@@ -111,22 +120,66 @@ test('F28 · nomes e bônus de gear por nível', () => {
   assert.ok(GEAR_ARMOR_BONUS.helmet[3] > GEAR_ARMOR_BONUS.helmet[1]);
 });
 
-test('F28 · malhas de gear crescem por nível (substituição não regride)', () => {
-  const countMeshes = (g) => { let n = 0; g.traverse((o) => { if (o.isMesh) n++; }); return n; };
+test('F28 · triângulos de gear crescem por nível e Nv2+ substitui base sem regressão', () => {
   for (const kind of ['vest', 'helmet', 'pack']) {
     let prev = -1;
-    const counts = [];
+    const triangles = [];
     for (let lv = 0; lv <= GEAR_LIMITS[kind]; lv++) {
       const mesh = buildGearMesh(kind, lv);
       assert.equal(mesh.name, `gear_${kind}_lv${lv}`);
-      const n = countMeshes(mesh);
-      counts.push(n);
-      if (lv === 0) assert.equal(n, 0, `${kind} Nv0 deve ser vazio`);
-      else assert.ok(n >= prev, `${kind} Nv${lv} não pode ter menos peças que Nv${lv - 1}`);
-      prev = n;
+      const tri = triangleCount(mesh);
+      triangles.push(tri);
+      if (lv === 0) assert.equal(meshCount(mesh), 0, `${kind} Nv0 deve ser vazio`);
+      else assert.ok(tri >= prev, `${kind} Nv${lv} não pode regredir em triângulos`);
+      prev = tri;
     }
-    assert.ok(counts.at(-1) > counts[1], `${kind} nível máximo deve ser mais equipado que Nv1`);
+    assert.ok(triangles.at(-1) > triangles[1], `${kind} nível máximo deve ter mais volume que Nv1`);
   }
+});
+
+test('F28 · batching estático reduz chamadas sem alterar triângulos nem sombras', () => {
+  const cases = [
+    ['vest', 4, 12, 4], ['helmet', 3, 6, 4], ['pack', 2, 4, 2], ['pack', 3, 8, 3],
+  ];
+  for (const [kind, level, baselineCalls, batchedCalls] of cases) {
+    const baseline = buildGearMesh(kind, level, { batchStatic: false });
+    const optimized = buildGearMesh(kind, level);
+    assert.equal(meshCount(baseline), baselineCalls, `${kind} Nv${level}: baseline`);
+    assert.equal(meshCount(optimized), batchedCalls, `${kind} Nv${level}: meshes por papel de material`);
+    assert.equal(triangleCount(optimized), triangleCount(baseline), `${kind} Nv${level}: triângulos invariantes`);
+    assert.ok(optimized.userData.batchedStatic, `${kind} Nv${level}: marca de batching`);
+    optimized.traverse((node) => {
+      if (node.isMesh) assert.equal(node.castShadow, true, `${kind} Nv${level}: castShadow preservado`);
+    });
+  }
+});
+
+test('F28 · geometria mesclada é reutilizada entre operativos com cores diferentes', () => {
+  const sand = buildGearMesh('vest', 4, { vestColor: '#91734f' });
+  const blue = buildGearMesh('vest', 4, { vestColor: '#375b85' });
+  assert.deepEqual(sand.children.map((mesh) => mesh.name), blue.children.map((mesh) => mesh.name));
+  for (let i = 0; i < sand.children.length; i++) {
+    assert.equal(sand.children[i].geometry, blue.children[i].geometry, 'buffer reutilizado, não duplicado por cor');
+  }
+  const sandPlate = sand.children.find((mesh) => mesh.userData.gearBatchRole === 'plate');
+  const bluePlate = blue.children.find((mesh) => mesh.userData.gearBatchRole === 'plate');
+  assert.notEqual(sandPlate.material.color.getHex(), bluePlate.material.color.getHex(), 'cor do operative preservada');
+});
+
+test('F28 · remover gear legado libera caixas únicas e trocar de nível mantém geos compartilhados', () => {
+  const op = createOperative({ variant: 'f28-gear-disposal' });
+  applyOperativeGear(op.parts, { vest: 4, helmet: 3, pack: 3 }, { batchStatic: false });
+  const old = op.parts.torso.getObjectByName('gear_vest');
+  const oldBoxGeometry = old.children[0].geometry;
+  let disposed = false;
+  oldBoxGeometry.addEventListener('dispose', () => { disposed = true; });
+  applyOperativeGear(op.parts, { vest: 4, helmet: 3, pack: 3 });
+  assert.ok(disposed, 'geometria exclusiva do gear removido recebe dispose');
+  const shared = op.parts.torso.getObjectByName('gear_vest').children[0].geometry;
+  let sharedDisposed = false;
+  shared.addEventListener('dispose', () => { sharedDisposed = true; });
+  applyOperativeGear(op.parts, { vest: 3, helmet: 2, pack: 1 });
+  assert.equal(sharedDisposed, false, 'cache compartilhado continua vivo ao trocar de nível');
 });
 
 test('F28 · applyOperativeGear é idempotente e substitui head-gear/mochila base', () => {

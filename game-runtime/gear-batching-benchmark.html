@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Khaaos Run — A/B de batching de gear</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101317; color: #edf0f4; }
+    body { margin: 0; padding: 20px; }
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    p { margin: 0 0 16px; color: #aeb8c5; font-size: 13px; }
+    #gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    figure { margin: 0; border: 1px solid #39424d; background: #171c22; padding: 8px; }
+    figcaption { margin: 0 0 7px; font-size: 12px; font-weight: 700; }
+    canvas { display: block; width: 100%; aspect-ratio: 12 / 7; background: #111820; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; background: #171c22; border: 1px solid #39424d; font-size: 11px; }
+    #state { margin: 12px 0; color: #c8ff3d; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <h1>A/B de batching de gear — 33 operativos canônicos</h1>
+  <p>Mesmo catálogo, loadout (colete Nv4, capacete Nv3, mochila Nv3), câmera, materiais e iluminação. Cena real Three.js/WebGL; o painel publica as métricas quando terminar.</p>
+  <div id="state">Preparando cenas WebGL…</div>
+  <main id="gallery"></main>
+  <pre id="results">Aguardando medições…</pre>
+  <script type="module" src="/scripts/gear-batching-benchmark.js"></script>
+</body>
+</html>

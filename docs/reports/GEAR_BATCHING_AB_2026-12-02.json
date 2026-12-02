@@ -1,0 +1,236 @@
+{
+  "schemaVersion": 1,
+  "title": "A/B WebGL de batching estático de gear — 33 operativos",
+  "capturedAt": "2026-12-02T15:21:41.272Z",
+  "method": {
+    "source": "Factories reais createOperative(CANON), buildGearMesh e applyOperativeGear do runtime.",
+    "operativeIds": [
+      "OP_FEMALE_DISRUPTOR_MENA",
+      "OP_FEMALE_HEAVY_AFRICAN",
+      "OP_FEMALE_PILOT_EURO",
+      "OP_FEMALE_SNIPER",
+      "OP_FEMALE_STEALTH_ASIAN",
+      "OP_FEMALE_SURVIVOR_INDIGENOUS",
+      "OP_FEMALE_TACTICIAN_SOUTHASIAN",
+      "OP_FEMALE_VALKYRIE",
+      "OP_GNG_FEMALE_COTOVELA",
+      "OP_GNG_FEMALE_PIXEL",
+      "OP_GNG_FEMALE_ROTA",
+      "OP_GNG_FEMALE_SOMBRA",
+      "OP_GNG_MALE_BAILE",
+      "OP_GNG_MALE_CORTA",
+      "OP_GNG_MALE_SPRAY",
+      "OP_GNG_MALE_VENTANIA",
+      "OP_MALE_BERSERKER_PACIFIC",
+      "OP_MALE_BREACHER",
+      "OP_MALE_HUNTER_INDIGENOUS",
+      "OP_MALE_MARKSMAN_MENA",
+      "OP_MALE_MEDIC_AFRICAN",
+      "OP_MALE_RECON_ASIAN",
+      "OP_MALE_TALON",
+      "OP_MALE_TECH_INDIAN",
+      "OP_MALE_VANGUARD",
+      "OP_MIL_FEMALE_CORUJA",
+      "OP_MIL_FEMALE_NOTA",
+      "OP_MIL_FEMALE_SIRENE",
+      "OP_MIL_FEMALE_SORO",
+      "OP_MIL_MALE_ECO",
+      "OP_MIL_MALE_FERRAZ",
+      "OP_MIL_MALE_GRAU",
+      "OP_MIL_MALE_VULTO"
+    ],
+    "loadout": {
+      "vest": 4,
+      "helmet": 3,
+      "pack": 3
+    },
+    "variants": "Mesmo catálogo e parâmetros; A usa batchStatic=false (caminho original mesh-a-mesh), B usa batchStatic=true (geometrias cacheadas por papel/material).",
+    "render": "Three.WebGLRenderer no navegador Chromium; passes de cor e sombra medidos separadamente via renderer.info.render.calls. Cada sombra usa o directional light PCFSoftShadowMap e castShadow=true.",
+    "timing": "CPU é tempo síncrono de submissão do render() após 3 frames de warm-up. GPU é EXT_disjoint_timer_query_webgl2 se fornecido pelo navegador; null significa indisponível, sem estimativa substituta.",
+    "memory": "renderer.info.memory.geometries/textures são objetos GPU rastreados por contexto. geometryAttributeAndIndexBytes soma typed arrays/index de geometria única alcançável no grafo (payload de asset; não é leitura de VRAM pelo driver).",
+    "limits": "Cena estática de laboratório, 33 operativos simultaneamente visíveis e sem terreno/props do mapa ou pós-FX; não representa FPS de uma partida completa.",
+    "samplesPerVariant": 8
+  },
+  "comparison": {
+    "colorDrawCallReductionFraction": 0.118393,
+    "totalDrawCallReductionFraction": 0.132815,
+    "shadowDrawCallReductionFraction": 0.151237,
+    "geometryPayloadByteReductionFraction": 0.332249,
+    "cpuSubmitFrameMedianReductionFraction": 0.734137,
+    "cpuSubmitFrameP95ReductionFraction": -1.004979,
+    "gpuElapsedMedianReductionFraction": 0.058469
+  },
+  "baseline": {
+    "variant": "A — baseline (malhas individuais)",
+    "batchingEnabled": false,
+    "buildMs": 4778.2,
+    "sampling": {
+      "frameCount": 8,
+      "cpuSubmitFrameMs": {
+        "median": 190.7,
+        "p95": 1707.3
+      },
+      "gpuElapsedMs": {
+        "sampleCount": 5,
+        "median": 158.991,
+        "p95": 164.948
+      },
+      "gpuTimerSupported": true,
+      "rawCpuSubmitFrameMs": [
+        411.8,
+        1707.3,
+        50.1,
+        190.7,
+        199.7,
+        190.2,
+        190.7,
+        187.4
+      ],
+      "rawGpuElapsedMs": [
+        162.073,
+        164.948,
+        158.991,
+        158.541,
+        158.43
+      ]
+    },
+    "render": {
+      "operativeCount": 33,
+      "gearDrawMeshesAcross33": 858,
+      "colorPassDrawCalls": 4181,
+      "callsIncludingShadowPass": 7454,
+      "shadowPassDrawCalls": 3273,
+      "colorPassTriangles": 211586,
+      "trianglesIncludingShadowPass": 386162,
+      "gpuGeometriesAfterRender": 1924,
+      "gpuTexturesAfterRender": 112,
+      "geometryPayload": {
+        "uniqueGeometryObjects": 2064,
+        "uniqueMaterials": 594,
+        "uniqueTextures": 111,
+        "verticesAcrossUniqueGeometries": 54725,
+        "geometryAttributeAndIndexBytes": 1941676,
+        "textureRgba8BytesEstimate": 8847360
+      }
+    },
+    "transitions": {
+      "allThreeGearGroupsRemovedAtLevelZero": true,
+      "baseHelmetRestoredAtLevelZero": {
+        "count": 8,
+        "allVisible": true
+      },
+      "basePackRestoredAtLevelZero": {
+        "count": 6,
+        "allVisible": true
+      },
+      "fullGearRestored": true,
+      "representativeOperativeMeshesBeforeZero": {
+        "vest": 12,
+        "helmet": 6,
+        "pack": 8
+      },
+      "representativeOperativeMeshesAfterRestore": {
+        "vest": 12,
+        "helmet": 6,
+        "pack": 8
+      }
+    },
+    "renderer": {
+      "vendor": "Google Inc. (Google)",
+      "device": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 16.0.0) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "context": {
+      "isWebGL2": true,
+      "maxTextureSize": 8192
+    }
+  },
+  "optimized": {
+    "variant": "B — batching/caches por material",
+    "batchingEnabled": true,
+    "buildMs": 258.2,
+    "sampling": {
+      "frameCount": 8,
+      "cpuSubmitFrameMs": {
+        "median": 50.7,
+        "p95": 3423.1
+      },
+      "gpuElapsedMs": {
+        "sampleCount": 5,
+        "median": 149.695,
+        "p95": 179.612
+      },
+      "gpuTimerSupported": true,
+      "rawCpuSubmitFrameMs": [
+        3423.1,
+        296.6,
+        113.3,
+        56.7,
+        50.7,
+        47.3,
+        44.6,
+        42.3
+      ],
+      "rawGpuElapsedMs": [
+        146.361,
+        179.612,
+        179.211,
+        149.695,
+        148.082
+      ]
+    },
+    "render": {
+      "operativeCount": 33,
+      "gearDrawMeshesAcross33": 363,
+      "colorPassDrawCalls": 3686,
+      "callsIncludingShadowPass": 6464,
+      "shadowPassDrawCalls": 2778,
+      "colorPassTriangles": 211586,
+      "trianglesIncludingShadowPass": 386162,
+      "gpuGeometriesAfterRender": 1141,
+      "gpuTexturesAfterRender": 112,
+      "geometryPayload": {
+        "uniqueGeometryObjects": 1281,
+        "uniqueMaterials": 594,
+        "uniqueTextures": 111,
+        "verticesAcrossUniqueGeometries": 36293,
+        "geometryAttributeAndIndexBytes": 1296556,
+        "textureRgba8BytesEstimate": 8847360
+      }
+    },
+    "transitions": {
+      "allThreeGearGroupsRemovedAtLevelZero": true,
+      "baseHelmetRestoredAtLevelZero": {
+        "count": 8,
+        "allVisible": true
+      },
+      "basePackRestoredAtLevelZero": {
+        "count": 6,
+        "allVisible": true
+      },
+      "fullGearRestored": true,
+      "representativeOperativeMeshesBeforeZero": {
+        "vest": 4,
+        "helmet": 4,
+        "pack": 3
+      },
+      "representativeOperativeMeshesAfterRestore": {
+        "vest": 4,
+        "helmet": 4,
+        "pack": 3
+      }
+    },
+    "renderer": {
+      "vendor": "Google Inc. (Google)",
+      "device": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 16.0.0) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "context": {
+      "isWebGL2": true,
+      "maxTextureSize": 8192
+    }
+  },
+  "runner": {
+    "chromiumBinary": "/usr/bin/chromium",
+    "chromiumVersion": "Chrome/156.0.8078.73",
+    "webglConsoleErrors": []
+  }
+}
