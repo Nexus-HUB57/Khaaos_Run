@@ -19,6 +19,31 @@ Os avatares apresentavam movimento robotizado. Auditoria do pipeline de animaç�
 | 9 | Bots com velocidade/rotação idênticas | Esquadrão marchando em sincronia |
 | 10 | `ApplyPhysicsToBones` do BlendManager era stub no-op | Cauda/asas/cristais como ornamentos estáticos |
 
+### Otimização de runtime (gait JS)
+
+`advanceGait()` acrescenta os heel strikes diretamente ao array do update, sem
+criar a lista intermediária anterior. Nos frames sem strike (a maioria), usa um
+array vazio compartilhado e congelado; só aloca um array próprio quando há
+eventos. A API pública `gaitEvents()` continua retornando listas novas e
+mutáveis; listas não vazias de `advanceGait()` permanecem estáveis entre frames.
+Em uma amostra sintética de 160 atores × 3.000 frames
+(480.000 updates), 10 repetições após aquecimento deram mediana de 96,63 ms na
+versão anterior deste branch e 93,93 ms nesta versão (cerca de 2,8% menos tempo
+nesse harness). A melhoria elimina a alocação do array vazio em cada update sem
+strike; para 480.000 updates do workload, isso representa até 480.000 arrays
+vazios evitados por execução, não incluindo arrays necessários para frames com
+eventos. É um benchmark Node local sujeito a JIT/GC, não uma medição de heap nem
+um perfil integrado de browser/UE5.8. Os testes verificam eventos contra a API `gaitEvents()`,
+compatibilidade de suas listas mutáveis, congelamento da lista vazia interna e
+estabilidade de snapshots.
+
+Um perfil em Chromium executou `advanceGait()` dentro de `requestAnimationFrame`
+para 160 e 1.000 atores. No stress de 1.000, o tempo médio do callback caiu de
+0,2515 ms para 0,2354 ms; a cadência RAF permaneceu em ~16,7 ms nas duas versões,
+sem alteração detectável no intervalo de frame. O perfil mede somente o trabalho
+de gait, não renderização ou o frame completo do jogo; o protocolo e resultados
+por rodada estão em [`docs/performance/GAIT_BROWSER_PROFILE_2026-12-03.md`](performance/GAIT_BROWSER_PROFILE_2026-12-03.md).
+
 ## 2. Arquitetura
 
 ```

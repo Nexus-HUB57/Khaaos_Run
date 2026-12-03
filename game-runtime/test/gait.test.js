@@ -98,6 +98,75 @@ test('heel strikes: L→R alternados, 2 por ciclo, wrap-aware e multi-ciclo', ()
   assert.deepEqual(gaitEvents(TAU, 0), []);
 });
 
+test('gaitEvents mantém listas vazias públicas mutáveis e independentes', () => {
+  const a = gaitEvents(1, 1);
+  const b = gaitEvents(1, 1);
+  assert.notEqual(a, b);
+  a.push('L');
+  assert.deepEqual(b, []);
+  assert.deepEqual(gaitEvents(1, 1), []);
+});
+
+test('gaitEvents respeita extremos semiabertos e não compartilha listas com heel strikes', () => {
+  const l = Math.PI / 2;
+  const r = (3 * Math.PI) / 2;
+  const nextL = l + TAU;
+  assert.deepEqual(gaitEvents(l, l), [], 'marca no início é excluída');
+  assert.deepEqual(gaitEvents(l, r), ['R'], 'marca no fim é incluída');
+  assert.deepEqual(gaitEvents(l, nextL), ['R', 'L'], 'sequência cronológica até o fim exato');
+
+  const first = gaitEvents(0, TAU);
+  const second = gaitEvents(0, TAU);
+  assert.deepEqual(first, ['L', 'R']);
+  assert.deepEqual(second, ['L', 'R']);
+  first[0] = 'mutated';
+  assert.deepEqual(second, ['L', 'R'], 'mutação do snapshot não afeta outra chamada');
+  assert.deepEqual(gaitEvents(0, TAU), ['L', 'R'], 'mutação não vaza para o helper');
+});
+
+test('advanceGait preserva heel strikes e compartilha somente a lista vazia imutável', () => {
+  const g = newGait();
+  advanceGait(g, { x: 0, z: 0, dt: DT }); // ancora sem passo
+  const sharedEmpty = g.events;
+  assert.ok(Object.isFrozen(sharedEmpty), 'lista vazia é imutável');
+  let priorEvents = g.events;
+  let priorContents = [...priorEvents];
+
+  for (const distance of [1.2, 3.7, 8.4, 15.1, 15.2]) {
+    const prevPhase = g.phase;
+    advanceGait(g, { x: distance, z: 0, dt: 1 });
+    assert.deepEqual(g.events, gaitEvents(prevPhase, g.phase), 'eventos iguais à API de referência');
+    if (g.events.length) {
+      assert.notEqual(g.events, priorEvents, 'listas não vazias são próprias do update');
+      assert.notEqual(g.events, sharedEmpty, 'eventos não são gravados na lista compartilhada');
+    } else {
+      assert.equal(g.events, sharedEmpty, 'updates sem strike reutilizam a lista vazia');
+    }
+    assert.deepEqual(priorEvents, priorContents, 'lista anterior não foi mutada');
+    priorEvents = g.events;
+    priorContents = [...priorEvents];
+  }
+});
+
+test('frames sem strike reutilizam lista vazia sem mutar um heel strike retido', () => {
+  const g = newGait();
+  advanceGait(g, { x: 0, z: 0, dt: DT });
+  const empty = g.events;
+  for (let i = 1; i <= 3; i++) {
+    advanceGait(g, { x: i * .001, z: 0, dt: DT });
+    assert.equal(g.events, empty);
+  }
+
+  // Cruza a primeira marca de fase e retém esse snapshot.
+  advanceGait(g, { x: 1.1, z: 0, dt: .1 });
+  const strikes = g.events;
+  const snapshot = [...strikes];
+  assert.ok(strikes.length > 0);
+  advanceGait(g, { x: 1.101, z: 0, dt: DT });
+  assert.equal(g.events, empty);
+  assert.deepEqual(strikes, snapshot, 'lista do frame com strike continua estável');
+});
+
 test('cadência monotônica e compatível com a legada W=8.6+2.2·sn', () => {
   let prev = -1;
   for (const sn of [.2, .4, .6, .8, 1, 1.2]) {

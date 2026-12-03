@@ -26,6 +26,9 @@ export const SPEED_REF_MPS = 5.2;
 // acima disto (m/s) é teleporte/respawn — NÃO integra passada.
 // Teto físico do jogo: deriva de queda 5.2 × 2.6 (DROP_SPEED_MULT) = 13.5.
 export const TELEPORT_MPS = 14;
+// Sem eventos, todas as instâncias podem compartilhar esta lista imutável.
+// Isso evita uma alocação por ator por frame na maior parte do tempo.
+const EMPTY_GAIT_EVENTS = Object.freeze([]);
 
 // comprimento da passada (m por ciclo completo = 2 passos). Calibrado para
 // REPRODUZIR a cadência legada W = 8.6 + 2.2·speedNorm quando v = 5.2·sn:
@@ -65,10 +68,9 @@ export const newGait = () => ({ phase: 0, speed: 0, px: null, pz: null, events: 
  * Teleporte (> teleportMps): reinicia a referência SEM integrar fase.
  */
 export function advanceGait(state, { x = 0, z = 0, dt = 1 / 60, teleportMps = TELEPORT_MPS } = {}) {
-  const events = [];
   if (!Number.isFinite(state.px)) {          // primeira amostra: ancora
     state.px = x; state.pz = z;
-    state.events = events;
+    state.events = EMPTY_GAIT_EVENTS;
     return state;
   }
   const dtn = Math.max(1e-3, dt);
@@ -76,7 +78,7 @@ export function advanceGait(state, { x = 0, z = 0, dt = 1 / 60, teleportMps = TE
   const v = dist / dtn;
   state.px = x; state.pz = z;
   if (v > teleportMps) {                     // teleporte/respawn: fase intacta
-    state.events = events;
+    state.events = EMPTY_GAIT_EVENTS;
     return state;
   }
   const prev = state.phase;
@@ -92,8 +94,7 @@ export function advanceGait(state, { x = 0, z = 0, dt = 1 / 60, teleportMps = TE
   // velocidade do corpo, frame a frame (aceleração incluída), e a cadência
   // nunca ultrapassa o regime de destino.
   state.phase = prev + (2 * Math.PI * dist) / strideLengthM(snInst);
-  events.push(...gaitEvents(prev, state.phase));
-  state.events = events;
+  state.events = appendGaitEvents(prev, state.phase);
   return state;
 }
 
@@ -103,20 +104,22 @@ export function advanceGait(state, { x = 0, z = 0, dt = 1 / 60, teleportMps = TE
  * direita em ≡ 3π/2. Wrap-aware e multi-ciclo (lag alto conta os passos
  * perdidos e ainda os devolve na sequência real L→R→L→R).
  */
-export function gaitEvents(prevPhase, phase) {
+function nextStrikeAfter(prevPhase, mark, tau) {
+  let next = prevPhase + (((mark - prevPhase) % tau) + tau) % tau;
+  if (next <= prevPhase) next += tau;
+  return next;
+}
+
+function appendGaitEvents(prevPhase, phase) {
   const TAU = 2 * Math.PI;
-  const out = [];
-  if (!(phase > prevPhase)) return out;
+  if (!(phase > prevPhase)) return EMPTY_GAIT_EVENTS;
   // primeiro cruzamento de cada marca APÓS prevPhase — intervalo semi-aberto
   // (prev, phase]: strike exatamente no início pertence ao passo anterior;
   // strike exatamente no fim pertence a este intervalo.
-  const nextOf = (mark) => {
-    let n = prevPhase + (((mark - prevPhase) % TAU) + TAU) % TAU;
-    if (n <= prevPhase) n += TAU;
-    return n;
-  };
-  let nextL = nextOf(Math.PI / 2);
-  let nextR = nextOf((3 * Math.PI) / 2);
+  let nextL = nextStrikeAfter(prevPhase, Math.PI / 2, TAU);
+  let nextR = nextStrikeAfter(prevPhase, (3 * Math.PI) / 2, TAU);
+  if (nextL > phase && nextR > phase) return EMPTY_GAIT_EVENTS;
+  const out = [];
   // intercalação por fase: avança sempre a marca mais próxima (prova de
   // ordem: a marca escolhida é ≤ a outra e o loop só entra com uma ≤ phase)
   while (nextL <= phase || nextR <= phase) {
@@ -124,6 +127,17 @@ export function gaitEvents(prevPhase, phase) {
     else { out.push('R'); nextR += TAU; }
   }
   return out;
+}
+
+/**
+ * API pública de heel strikes mantida. advanceGait chama o mesmo helper
+ * diretamente para evitar criar uma lista temporária a cada atualização.
+ */
+export function gaitEvents(prevPhase, phase) {
+  const events = appendGaitEvents(prevPhase, phase);
+  // A API pública historicamente devolve uma lista nova e mutável; somente o
+  // caminho interno de advanceGait compartilha a lista vazia congelada.
+  return events === EMPTY_GAIT_EVENTS ? [] : events;
 }
 
 /**
