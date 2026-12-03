@@ -31,6 +31,8 @@ const {
   HUMANOID_LEAN,
   HUMANOID_LAND,
   animateHumanoid,
+  weldWeaponToHand,
+  updateHumanoidWeaponPose,
 } = await import('../src/game3d/humanoid3d.js');
 
 // ---- fábricas de nós fake (bone hierárquico mínimo p/ sync/pose) ----
@@ -173,6 +175,30 @@ test('T64 · poseLeftHandSupport é determinística (mesma entrada → mesma pos
   const a = mk();
   const b = mk();
   assert.ok(a.equals(b), 'quaternions idênticos');
+});
+
+test('T64 · pose final do apoio segue a arma depois de solda e prontidão do braço direito', () => {
+  const run = (canonicalOrder) => {
+    const body = fakeBody();
+    const rig = fakeWeaponRig();
+    rig.group.position.set(.1, -.45, .1);
+    if (canonicalOrder) {
+      assert.equal(updateHumanoidWeaponPose(body, rig, { speedNorm: .8, ads: true, dt: 1 / 60 }), true);
+    } else {
+      weldWeaponToHand(body, rig);
+      body.root.updateMatrixWorld(true);
+      poseLeftHandSupport(body, rig);
+      poseWeaponReady(body, { speedNorm: .8, ads: true, dt: 1 / 60 });
+      body.root.updateMatrixWorld(true);
+    }
+    return { body, rig };
+  };
+  const stale = run(false);
+  const final = run(true);
+  assert.equal(final.rig.group.parent, final.body.bones.righthand, 'arma soldada na mão direita');
+  assert.ok(stale.body.bones.leftarm.quaternion.angleTo(final.body.bones.leftarm.quaternion) > 1e-4,
+    'apoio esquerdo recalculado após a arma mover com o braço direito');
+  assert.ok(Number.isFinite(final.body.bones.leftforearm.rotation.x), 'cotovelo esquerdo finito');
 });
 
 test('T64 · poseLeftHandSupport clampa: alvo longe não vira hélice (teto maxSwing)', () => {

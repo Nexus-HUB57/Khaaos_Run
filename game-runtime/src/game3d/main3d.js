@@ -15,7 +15,7 @@ import { botPan } from './footsteps3d.js'; // Task 69 — pan espacial dos passo
 import { CULL, cullRadiusFor, cullEffectiveDist, propagateNoCull, cullDecide } from './cull3d.js'; // Task 70/71 — culling por distância (bounding sphere)
 import { applyOperativeGear } from './gear3d.js'; // Fase 28 — equipamento vira silhueta
 import { AVATAR_GLB_LIBRARY, avatarById, loadAvatarGlb, normalizeAvatarScale, fitAvatarToGround } from './avatars3d.js'; // Fase 56 — avatares GLB (rigs reais Tripo)
-import { resolveGameplayAvatar, LEGACY_BODY_IDS, createHumanoidBody, attachHumanoidToOperative, animateHumanoid, weldWeaponToHand, syncHumanoidGear, poseLeftHandSupport, poseWeaponReady, headYawClamp } from './humanoid3d.js'; // Fase 57 + Task 64 — corpo real, gear nos bones, empunhadura 2 mãos (+ F60 headYaw)
+import { resolveGameplayAvatar, LEGACY_BODY_IDS, createHumanoidBody, attachHumanoidToOperative, animateHumanoid, syncHumanoidGear, updateHumanoidWeaponPose, headYawClamp, strideCadenceScale } from './humanoid3d.js'; // Fase 57 + Task 64/68 — corpo real, gear, pose de arma e micro-look
 import { resolveIdentityLook, poolBodyForIdentity, identityForBot, dressHumanoid } from './humanoidCosmetics3d.js'; // Fase 60 — identidade humana dos 33 avatares
 import { tickMythicWeapons, unregisterMythic, MYTHIC_SKIN, MYTHIC_SKINS, mythicSkinFor } from './attachments3d.js'; // Fase 30/32 — anexos + míticas por arma
 import { createCharacterLOD, buildOperativeProxy, buildOperativeSilhouette, createFrustumGate } from './lod3d.js';
@@ -1415,7 +1415,7 @@ export class Game3D {
     // onde o corpo chega (zero patinação) e os heel strikes viram o relógio
     // físico do áudio de passos.
     this._gait ??= newGait();
-    advanceGait(this._gait, { x: p.x, z: p.z, dt });
+    advanceGait(this._gait, { x: p.x, z: p.z, dt, cadenceScale: strideCadenceScale(this.humanoidPlayerSex) });
     if (p.alive && !p.dropPhase && !p.knocked && this.audio) {
       // Task 69 — o strike REAL manda no estéreo (L π/2 → esquerda, R 3π/2 →
       // direita) e o sprint muda o caráter da voz (mais grave/presente/longa).
@@ -1446,7 +1446,7 @@ export class Game3D {
     this._dip.fallV = groundedNow ? 0 : (p.vy ?? 0);
     this._dip.v *= Math.exp(-dt * 6.5);
     const pFx = animateOperative(this.playerOp.parts, {
-      t: this.animT, phase: this._gait.phase, speedNorm: p.moving ? (p.sprinting ? 1.2 : .8) : 0,
+      t: this.animT, phase: this._gait.phase, speedNorm: this._gait.speed,
       pitch: p.pitch, dead: !p.alive, ads: p.ads, crouch: !!p.crouching,
       knocked: !!p.knocked, // Fase 7 — pose de rastejo DBNO (só quando vivo)
       air: airborne ? Math.max(0, p.y) : 0,
@@ -1505,7 +1505,7 @@ export class Game3D {
       // câmera (yaw relativo ao corpo), low-ready armado e squash de pouso.
       // Task 65 — speedNorm CONTÍNUO pela passada (gait.js, F42) — o binário
       // .8/1.2 fazia o blend idle↔walk↔run pular em degraus.
-      const hsn = Math.max(p.moving ? .12 : 0, this._gait.speed);
+      const hsn = this._gait.speed;
       this._hsn ??= 0;
       const hAccel = Math.max(-1, Math.min(1, (hsn - this._hsn) / Math.max(1e-3, dt * 6)));
       this._hsn = hsn;
@@ -1521,13 +1521,11 @@ export class Game3D {
         pitch: p.pitch, dead: !p.alive, ads: p.ads, crouch: !!p.crouching,
         knocked: !!p.knocked, air: airborne ? Math.max(0, p.y) : 0, leanVel: yawVel,
         accel: hAccel, yaw: headYaw, armed: !!(p.alive && this.playerWeapon),
-        sex: this.humanoidPlayerSex ?? null, onLand: groundedNow && !wasGroundBefore,
+        sex: this.humanoidPlayerSex ?? null, actorSeed: 'player', onLand: groundedNow && !wasGroundBefore,
         dt, // Task 65 — dt REAL do frame (idle respira na velocidade renderizada)
       });
       if (this.playerWeapon && p.alive && !p.knocked && !airborne) {
-        weldWeaponToHand(this.humanoidPlayer, this.playerWeapon);
-        poseLeftHandSupport(this.humanoidPlayer, this.playerWeapon); // Task 64 — empunhadura de 2 mãos
-        poseWeaponReady(this.humanoidPlayer, { speedNorm: hsn, ads: p.ads }); // Task 64 — arma erguida (low-ready/ADS)
+        updateHumanoidWeaponPose(this.humanoidPlayer, this.playerWeapon, { speedNorm: hsn, ads: p.ads, dt });
       }
     }
     // bots
@@ -1634,8 +1632,8 @@ export class Game3D {
       // menos de 22 m do ouvinte viram passos audíveis com atenuação.
       if (parts && !entry.frozen) {
         entry.gait ??= newGait();
-        advanceGait(entry.gait, { x: b.x, z: b.z, dt });
-        const gsn = Math.max(b.moving ? .12 : 0, entry.gait.speed);
+        advanceGait(entry.gait, { x: b.x, z: b.z, dt, cadenceScale: strideCadenceScale(entry.humanoidSex) });
+        const gsn = entry.gait.speed;
         // Task 59 — low-ready dos remotos: só oficiais sprintam (hook); estado
         // por ator com a mesma constante de tempo do jogador.
         const bSkT = (b.sprinting && !b.ads && !b.crouching) ? 1 : 0;
@@ -1654,12 +1652,10 @@ export class Game3D {
           entry._hSn ??= 0; // Fase 60 — lean do bot pela aceleração real da passada
           const bAccel = Math.max(-1, Math.min(1, (gsn - entry._hSn) / Math.max(1e-3, dt * 6)));
           entry._hSn = gsn;
-          animateHumanoid(entry.humanoid, { t: this.animT + b.id.charCodeAt(4), phase: entry.gait.phase, speedNorm: gsn, pitch: 0, dead: false, crouch: !!b.crouching, knocked: !!b.knocked, air: b.dropPhase ? Math.max(0, b.y) : 0, leanVel: bYawVel, accel: bAccel, armed: !!entry.op.group.userData?.weaponRig, sex: entry.humanoidSex ?? null, dt });
+          animateHumanoid(entry.humanoid, { t: this.animT + b.id.charCodeAt(4), phase: entry.gait.phase, speedNorm: gsn, pitch: 0, dead: false, crouch: !!b.crouching, knocked: !!b.knocked, air: b.dropPhase ? Math.max(0, b.y) : 0, leanVel: bYawVel, accel: bAccel, armed: !!entry.op.group.userData?.weaponRig, sex: entry.humanoidSex ?? null, actorSeed: b.id, dt });
           const bwr = entry.op.group.userData?.weaponRig;
           if (bwr && !b.knocked && !b.dropPhase) {
-            weldWeaponToHand(entry.humanoid, bwr);
-            poseLeftHandSupport(entry.humanoid, bwr); // Task 64 — 2 mãos também nos remotos
-            poseWeaponReady(entry.humanoid, { speedNorm: gsn, ads: !!b.ads }); // Task 64 — arma erguida
+            updateHumanoidWeaponPose(entry.humanoid, bwr, { speedNorm: gsn, ads: !!b.ads, dt });
           }
         }
         // Task 62 — arma acompanha o low-ready dentro do animateOperative

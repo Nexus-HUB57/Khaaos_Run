@@ -107,10 +107,17 @@ export function boneMap(root) {
  *   idle domina perto de 0, walk é o regime de transição, run assume no sprint.
  * Somam ≈1 (fallback walk cobre a lacuna entre fade-out do idle e fade-in do run).
  */
+function smoothstep(edge0, edge1, value) {
+  const x = Math.max(0, Math.min(1, (value - edge0) / Math.max(1e-6, edge1 - edge0)));
+  return x * x * (3 - 2 * x);
+}
+
 export function locomotionWeights(speedNorm) {
   const sn = Math.max(0, Math.min(1.25, Number.isFinite(speedNorm) ? speedNorm : 0));
-  const wIdle = Math.max(0, 1 - sn / .3);
-  const wRun = Math.max(0, (sn - .62) / .3);
+  // Smoothstep elimina a quina de aceleração/frenagem em cada limiar;
+  // walk ocupa a faixa central sem alterar os regimes de repouso/cruzeiro.
+  const wIdle = 1 - smoothstep(0, .3, sn);
+  const wRun = smoothstep(.62, .92, sn);
   const wWalk = Math.max(0, Math.min(1, 1 - wIdle - wRun));
   const sum = wIdle + wWalk + wRun;
   return {
@@ -149,6 +156,29 @@ export function strideCadenceScale(sex) {
   return String(sex ?? 'M').toUpperCase() === 'F' ? 1.06 : 1;
 }
 
+export const HUMAN_HEAD = Object.freeze({
+  followRate: 14,       // s⁻¹ — acompanha a câmera sem snap e sem atraso pesado
+  neckShare: .28,       // cabeça e pescoço giram juntos em baixa amplitude
+  idleYawAmp: .034,     // rad — micro-look orgânico em repouso
+  idlePitchAmp: .016,
+  idleRollAmp: .006,
+});
+
+/** Micro-look determinístico: deslocamentos lentos e contínuos, sem jitter.
+ * Os GLBs atuais não têm ossos faciais/morphs; este sinal atua só em cabeça/pescoço. */
+export function idleHeadMotion(t, seed = '') {
+  const s = String(seed ?? '');
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  const phase = ((h >>> 0) / 4294967296) * Math.PI * 2;
+  const T = Number.isFinite(t) ? t : 0;
+  return {
+    yaw: HUMAN_HEAD.idleYawAmp * (.72 * Math.sin(T * .31 + phase) + .28 * Math.sin(T * .79 + phase * 1.71)),
+    pitch: HUMAN_HEAD.idlePitchAmp * (.76 * Math.sin(T * .23 + phase * .83 + .7) + .24 * Math.sin(T * .59 + phase * 1.37)),
+    roll: HUMAN_HEAD.idleRollAmp * Math.sin(T * .37 + phase * 1.13 + 1.1),
+  };
+}
+
 // Task 68 — CAMADA HUMANA DE LOCOMOÇÃO (passos e corrida com aspecto natural):
 // o clip fase-travado garante pés sem patinar, mas sozinho é mecânico —
 // humanos giram a PELVE sobre a perna de apoio, CONTRA-RODAM os ombros
@@ -166,6 +196,9 @@ export const HUMAN_GAIT = Object.freeze({
   runLeanAmp: .10,       // rad — inclinação de cruzeiro do tronco na corrida
   runLeanFrom: .75,      // speedNorm onde a postura de corrida começa
   runHeadComp: .06,      // rad — cabeça compensa (olhar permanece nível)
+  elbowFlexAmp: .065,    // flexão pequena do antebraço durante a passada
+  elbowFlexWave: .035,
+  wristLagAmp: .025,      // punho acompanha com atraso mínimo (só desarmado)
   idleSwayAmp: .018,     // rad — transferência de peso parado (tronco)
   idleHipsAmp: .006,     // rad — quadril acompanha sutil
   varyAmp: .04,          // modulação de amplitude ciclo a ciclo (vida)
@@ -183,9 +216,11 @@ export function humanGaitPose({ phase = 0, sn = 0, t = 0, locomotion = 0, armed 
   const vary = 1 + HUMAN_GAIT.varyAmp * Math.sin(ph * .5 + T * .1);   // vida ciclo a ciclo
   const hipsYaw = HUMAN_GAIT.hipsYawAmp * Math.sin(ph) * loc * vary;
   const hipsRoll = HUMAN_GAIT.hipsRollAmp * Math.sin(ph - Math.PI / 2) * loc * vary;
-  const runK = Math.max(0, Math.min(1, (S - HUMAN_GAIT.runLeanFrom) / .5)); // 0 walk → 1 sprint pleno
+  const runK = smoothstep(HUMAN_GAIT.runLeanFrom, 1.25, S);      // acelera/freia sem quina
   const runGate = Math.min(1, loc / .5);                              // postura só em locomoção real
   const liftAmp = HUMAN_GAIT.hipsLiftAmp + HUMAN_GAIT.hipsLiftRun * runK;
+  const elbowFlexL = armed ? 0 : (HUMAN_GAIT.elbowFlexAmp + HUMAN_GAIT.elbowFlexWave * (.5 + .5 * Math.sin(ph + .6))) * loc;
+  const elbowFlexR = armed ? 0 : (HUMAN_GAIT.elbowFlexAmp + HUMAN_GAIT.elbowFlexWave * (.5 + .5 * Math.sin(ph - .6))) * loc;
   // máxima no meio-de-apoio (fase 0/π), zero nos contatos de calcanhar (π/2, 3π/2):
   // o corpo SOBE sobre o apoio e nunca afunda abaixo do bind (pés nunca enterram).
   const hipsLift = liftAmp * (0.5 + 0.5 * Math.cos(2 * ph)) * loc;
@@ -201,6 +236,10 @@ export function humanGaitPose({ phase = 0, sn = 0, t = 0, locomotion = 0, armed 
     // desarmado apenas — com arma, weldWeaponToHand/poseWeaponReady comandam.
     armSwingL: armed ? 0 : (-HUMAN_GAIT.armSwingAmp * Math.sin(ph) * loc) || 0,
     armSwingR: armed ? 0 : (HUMAN_GAIT.armSwingAmp * Math.sin(ph) * loc) || 0,
+    elbowFlexL: elbowFlexL || 0,
+    elbowFlexR: elbowFlexR || 0,
+    wristLagL: armed ? 0 : (-HUMAN_GAIT.wristLagAmp * Math.sin(ph - .2) * loc) || 0,
+    wristLagR: armed ? 0 : (HUMAN_GAIT.wristLagAmp * Math.sin(ph + .2) * loc) || 0,
     idleSway: ((1 - loc) * HUMAN_GAIT.idleSwayAmp * Math.sin(T * .55)) || 0,
     idleHips: ((1 - loc) * HUMAN_GAIT.idleHipsAmp * Math.sin(T * .4)) || 0,
   };
@@ -218,6 +257,10 @@ export function poseHumanGait(entry, pose) {
   if (pose.runHeadComp) applyAddRot(entry, 'head', 'x', pose.runHeadComp);
   if (pose.armSwingL) applyAddRot(entry, 'leftarm', 'x', pose.armSwingL);
   if (pose.armSwingR) applyAddRot(entry, 'rightarm', 'x', pose.armSwingR);
+  if (pose.elbowFlexL) applyAddRot(entry, 'leftforearm', 'x', pose.elbowFlexL);
+  if (pose.elbowFlexR) applyAddRot(entry, 'rightforearm', 'x', pose.elbowFlexR);
+  if (pose.wristLagL) applyAddRot(entry, 'lefthand', 'x', pose.wristLagL);
+  if (pose.wristLagR) applyAddRot(entry, 'righthand', 'x', pose.wristLagR);
   if (pose.idleSway) applyAddRot(entry, 'spine2', 'z', pose.idleSway);
   if (pose.idleHips) applyAddRot(entry, 'hips', 'z', pose.idleHips);
   return entry;
@@ -634,9 +677,17 @@ function poseDeadRelax(entry) {                    // caído: membros abrem e as
 // Peso EWMA com referência a 60 FPS: conserva a resposta anterior nesse ritmo,
 // mas mantém o mesmo tempo de transição em renderizadores com outro FPS.
 const LOCOMOTION_BLEND_ALPHA_60FPS = .3;
+function alphaAt60(alpha60, dt) {
+  const frameDt = Number.isFinite(dt) ? Math.max(0, Math.min(.25, dt)) : 1 / 60;
+  return 1 - (1 - alpha60) ** (frameDt * 60);
+}
+function responseAlpha(rate, dt) {
+  const frameDt = Number.isFinite(dt) ? Math.max(0, Math.min(.25, dt)) : 1 / 60;
+  return 1 - Math.exp(-rate * frameDt);
+}
 function blendWeights(entry, target, dt) {
   const frameDt = Number.isFinite(dt) ? Math.max(0, Math.min(.25, dt)) : 1 / 60;
-  const alpha = 1 - (1 - LOCOMOTION_BLEND_ALPHA_60FPS) ** (frameDt * 60);
+  const alpha = alphaAt60(LOCOMOTION_BLEND_ALPHA_60FPS, frameDt);
   entry.w.idle = ewma(entry.w.idle, target.idle, alpha);
   entry.w.walk = ewma(entry.w.walk, target.walk, alpha);
   entry.w.run = ewma(entry.w.run, target.run, alpha);
@@ -660,6 +711,7 @@ export function animateHumanoid(entry, {
   dead = false, ads = false, crouch = false, knocked = false, air = 0,
   leanVel = 0,
   accel = 0, yaw = 0, armed = false, sex = null, onLand = false,
+  actorSeed = '',
   dt = 1 / 60,
 } = {}) {
   if (!entry?.mixer) return entry;
@@ -682,7 +734,6 @@ export function animateHumanoid(entry, {
   }
   const sn = Math.max(0, Math.min(1.25, Number.isFinite(speedNorm) ? speedNorm : 0));
   const PH = Number.isFinite(phase) ? phase : t * 8.6;
-  const CADENCE = strideCadenceScale(sex);   // Fase 60 — cadência por sexo
   const dtMixer = Number.isFinite(dt) ? Math.max(0, Math.min(.25, dt)) : 1 / 60;
   // Estados especiais (rastejo/queda) CORTAM a locomoção instantaneamente —
   // são eventos abruptos (a pose procedural assume no mesmo frame); a saída
@@ -696,7 +747,7 @@ export function animateHumanoid(entry, {
   const setLocked = (a, w) => {
     if (!a) return;
     a.setEffectiveWeight(w);
-    if (w > 0) a.time = phaseLockedTime(PH * CADENCE, a.getClip().duration); // pé planta onde o corpo chega
+    if (w > 0) a.time = phaseLockedTime(PH, a.getClip().duration); // usa a mesma fase dos contatos/áudio
   };
   setLocked(entry.actions.walk, entry.w.walk);
   setLocked(entry.actions.run, entry.w.run);
@@ -760,8 +811,32 @@ export function animateHumanoid(entry, {
       armed: !!armed,
     }));
   }
-  const hy = headYawClamp(yaw);                        // cabeça acompanha a mira em YAW
-  if (hy) applyAddRot(entry, 'head', 'y', hy);
+  // A cabeça não teleporta quando a câmera muda: a resposta usa dt real. Em
+  // repouso, um micro-look suave divide o arco entre pescoço e cabeça; mira,
+  // ADS, crouch e movimento mantêm prioridade. O GLB não oferece face rig.
+  ex.headYaw = ewma(Number.isFinite(ex.headYaw) ? ex.headYaw : 0,
+    headYawClamp(yaw), responseAlpha(HUMAN_HEAD.followRate, dtMixer));
+  const loc = (entry.w.walk ?? 0) + (entry.w.run ?? 0);
+  const idleLookGate = (ads || crouch || Math.abs(pitch) > .08 ? 0 : 1)
+    * (1 - smoothstep(.08, .34, loc))
+    * (1 - smoothstep(.05, .24, Math.abs(headYawClamp(yaw))));
+  const look = idleHeadMotion(t, actorSeed);
+  const neckShare = HUMAN_HEAD.neckShare;
+  const finalYaw = ex.headYaw + look.yaw * idleLookGate;
+  const finalPitch = look.pitch * idleLookGate;
+  const finalRoll = look.roll * idleLookGate;
+  if (finalYaw) {
+    applyAddRot(entry, 'neck', 'y', finalYaw * neckShare);
+    applyAddRot(entry, 'head', 'y', finalYaw * (1 - neckShare));
+  }
+  if (finalPitch) {
+    applyAddRot(entry, 'neck', 'x', finalPitch * neckShare);
+    applyAddRot(entry, 'head', 'x', finalPitch * (1 - neckShare));
+  }
+  if (finalRoll) {
+    applyAddRot(entry, 'neck', 'z', finalRoll * neckShare);
+    applyAddRot(entry, 'head', 'z', finalRoll * (1 - neckShare));
+  }
   if (armed && !ads) {                                 // low-ready humano (arma baixa, pronta)
     applyAddRot(entry, 'rightforearm', 'x', .42);      // antebraço dobra p/ frente
     applyAddRot(entry, 'leftforearm', 'x', .3);
@@ -921,10 +996,12 @@ export function poseLeftHandSupport(entry, weaponRig = entry?.weaponRig) {
     const b = entry?.bones;
     const g = weaponRig?.group;
     if (!b?.leftarm || !b.leftforearm || !g?.parent) return false;
-    const magW = weaponRig.model?.magW ?? weaponRig.magW;
+    const magW = weaponRig.model?.supportW ?? weaponRig.supportW
+      ?? weaponRig.model?.magW ?? weaponRig.magW;
     const gripW = weaponRig.model?.gripW ?? weaponRig.gripW;
     if (!magW || !gripW) return false;
-    // ponto de apoio em MUNDO: pos da arma + (magwell − grip) girado pela arma
+    // ponto de apoio em MUNDO: foregrip semântico (ou magwell legado) relativo
+    // ao grip principal e girado pela arma já soldada na mão direita.
     g.updateWorldMatrix(true, false);
     const wq = _worldQuat(g);
     const wp = g.getWorldPosition(new THREE.Vector3());
@@ -975,15 +1052,17 @@ function _aimArmAt(entry, side, worldTarget) {
  * Alvo em espaço do ROOT do corpo (modelo olha −z), transformado a mundo —
  * mesmo solver do suporte esquerdo (_aimArmAt).
  */
-export function poseWeaponReady(entry, { speedNorm = 0, ads = false } = {}) {
+export function poseWeaponReady(entry, { speedNorm = 0, ads = false, dt = 1 / 60 } = {}) {
   try {
     const b = entry?.bones;
     if (!b?.rightarm || !b.rightforearm || !entry.root) return false;
     if (!entry.extras) entry.extras = newHumanoidExtras();
     const ex = entry.extras;
-    // blends EWMA determinísticos (sem snap ao alternar ADS/sprint)
-    ex.adsK = ewma(ex.adsK ?? 0, ads ? 1 : 0, .2);
-    ex.lowK = ewma(ex.lowK ?? 0, speedNorm > 1.02 ? 1 : 0, .18);
+    // blends EWMA com constante de tempo: preserva resposta a 60 FPS e não
+    // acelera/desacelera em máquinas com outra taxa de renderização.
+    ex.adsK = ewma(ex.adsK ?? 0, ads ? 1 : 0, alphaAt60(.2, dt));
+    const sprintK = smoothstep(.94, 1.18, Math.max(0, Math.min(1.25, speedNorm || 0)));
+    ex.lowK = ewma(ex.lowK ?? 0, sprintK, alphaAt60(.18, dt));
     // alvo no espaço do root: prontidão (peito) ↔ ADS (linha de vista) ↔ sprint (low-ready)
     const p = ex.adsK, l = ex.lowK;
     const tx = .16 + .02 * l;
@@ -998,6 +1077,21 @@ export function poseWeaponReady(entry, { speedNorm = 0, ads = false } = {}) {
   } catch { return false; }
 }
 
+/** Ordem canônica: solda → pose do braço direito/ADS → atualiza matrizes →
+ * apoio esquerdo. O suporte sempre lê a posição final da arma neste frame. */
+export function updateHumanoidWeaponPose(entry, weaponRig, options = {}) {
+  if (!weldWeaponToHand(entry, weaponRig)) return false;
+  // PoseWeaponReady usa matrixWorld do root para projetar o alvo do ombro;
+  // o mixer acabou de animar bones neste frame, então não se pode ler o cache
+  // mundial do frame anterior.
+  entry.root?.updateMatrixWorld?.(true);
+  poseWeaponReady(entry, options);
+  entry.root?.updateMatrixWorld?.(true);
+  poseLeftHandSupport(entry, weaponRig);
+  entry.root?.updateMatrixWorld?.(true);
+  return true;
+}
+
 // ----------------------------------------------------------------------------------
 // Task 64 — MOVIMENTOS HUMANOS EXTRAS: lean de curva + absorção de aterrissagem
 // ----------------------------------------------------------------------------------
@@ -1010,7 +1104,7 @@ export const HUMANOID_LAND = Object.freeze({ seconds: .42, hipDrop: .16, knee: .
 
 // Estado inicial dos extras (mutado por animateHumanoid — determinístico).
 export function newHumanoidExtras() {
-  return { leanZ: 0, landT: 0, prevAir: 0, prevT: null };
+  return { leanZ: 0, landT: 0, prevAir: 0, prevT: null, headYaw: 0, adsK: 0, lowK: 0 };
 }
 
 
