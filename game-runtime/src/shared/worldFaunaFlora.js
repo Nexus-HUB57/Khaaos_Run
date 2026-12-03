@@ -97,7 +97,7 @@ export const WORLDS = Object.freeze({
       { id: 2, name: 'Área de Caça + Templo Antigo', fraction: '⅜' },
       { id: 3, name: 'Zona de Extração (matadouro)', fraction: '—' },
     ]),
-    flora: Object.freeze(['carnplant', 'mangrove', 'sporesac', 'roots', 'fallenlog', 'coral', 'walkway', 'mist', 'lake', 'mudpatch', 'waterpool', 'templestep', 'totem', 'statue']),
+    flora: Object.freeze(['carnplant', 'snaptrap', 'mangrove', 'sporesac', 'roots', 'fallenlog', 'coral', 'walkway', 'mist', 'lake', 'mudpatch', 'waterpool', 'templestep', 'totem', 'statue']),
     floraDocx: Object.freeze([
       'DOCX W2: "selva hostil, neblina alucinógena, pântanos, FLORA CARNÍVORA, jacarés. Teste de sanidade mental diante do invisível."',
       'DOCX W2: "o mundo deve ter um LAGO, onde deve haver PONTES EM DETERIORAÇÃO, com pequenas ilhas espalhadas."',
