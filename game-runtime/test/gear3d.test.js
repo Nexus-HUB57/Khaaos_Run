@@ -45,7 +45,7 @@ const ctx2d = {
 if (typeof globalThis.document === 'undefined') {
   globalThis.document = { createElement() { return { width: 0, height: 0, getContext: () => ctx2d }; } };
 }
-const { createOperative, createWeaponModel } = await import('../src/game3d/entities3d.js');
+const { createOperative, createWeaponModel, attachWeapon } = await import('../src/game3d/entities3d.js');
 
 const STEP = 1 / 30;
 const meshCount = (root) => { let count = 0; root.traverse((node) => { if (node.isMesh) count++; }); return count; };
@@ -78,6 +78,25 @@ test('F28 · modelo da AR-47 expõe 4 âncoras de socket nomeadas', () => {
   // boca mais à frente que o grip frontal (eixo -z = frente da arma)
   const socks = model.group.userData.sockets;
   assert.ok(socks.muzzle.position.z < socks.grip.position.z, 'socket de boca deve estar à frente do grip');
+});
+
+test('F28 · pontos de apoio da arma existem e mochilas arredondadas cabem no envelope', () => {
+  for (const id of ['g19', 'mp5', 'm4', 'ar47', 'barrett', 'pulse', 'shotgun', 'lmg', 'sucata']) {
+    const op = createOperative({ variant: `support-${id}` });
+    const rig = attachWeapon(op.parts, op.group, id);
+    assert.ok(rig.supportW?.isVector3, `${id}: ponto de apoio esquerdo definido`);
+    assert.ok(rig.gripW?.isVector3, `${id}: grip direito definido`);
+    assert.notEqual(rig.supportW, rig.magW, `${id}: ponto de suporte separado do carregador`);
+  }
+  for (const level of [1, 2, 3]) {
+    const pack = buildGearMesh('pack', level, { batchStatic: false });
+    const bounds = new THREE.Box3().setFromObject(pack);
+    const size = bounds.getSize(new THREE.Vector3());
+    assert.ok(size.x > 0 && size.y > 0 && size.z > 0, `Nv${level}: bounds não vazios`);
+    assert.ok(size.x < .65 && size.y < .75 && size.z < .55, `Nv${level}: mochila contida no envelope corporal`);
+    assert.ok(pack.getObjectByName('pack_shell'), `Nv${level}: corpo arredondado presente`);
+    if (level === 3) assert.ok(pack.getObjectByName('pack_side_pouch_l'), 'Nv3 inclui bolsos laterais');
+  }
 });
 
 test('F28 · pools de loot incluem gear e AR-47; raridade pré-definida respeitada', () => {
@@ -139,7 +158,7 @@ test('F28 · triângulos de gear crescem por nível e Nv2+ substitui base sem re
 
 test('F28 · batching estático reduz chamadas sem alterar triângulos nem sombras', () => {
   const cases = [
-    ['vest', 4, 12, 4], ['helmet', 3, 6, 4], ['pack', 2, 4, 2], ['pack', 3, 8, 3],
+    ['vest', 4, 12, 4], ['helmet', 3, 6, 4], ['pack', 2, 9, 3], ['pack', 3, 13, 4],
   ];
   for (const [kind, level, baselineCalls, batchedCalls] of cases) {
     const baseline = buildGearMesh(kind, level, { batchStatic: false });
