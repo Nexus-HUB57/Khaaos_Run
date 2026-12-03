@@ -67,7 +67,7 @@ export const newGait = () => ({ phase: 0, speed: 0, px: null, pz: null, events: 
  * events = heel strikes ['L'|'R', ...] cruzados NESTE frame.
  * Teleporte (> teleportMps): reinicia a referência SEM integrar fase.
  */
-export function advanceGait(state, { x = 0, z = 0, dt = 1 / 60, teleportMps = TELEPORT_MPS } = {}) {
+export function advanceGait(state, { x = 0, z = 0, dt = 1 / 60, teleportMps = TELEPORT_MPS, cadenceScale = 1 } = {}) {
   if (!Number.isFinite(state.px)) {          // primeira amostra: ancora
     state.px = x; state.pz = z;
     state.events = EMPTY_GAIT_EVENTS;
@@ -83,6 +83,8 @@ export function advanceGait(state, { x = 0, z = 0, dt = 1 / 60, teleportMps = TE
   }
   const prev = state.phase;
   const snInst = speedNormFromMps(v);
+  // Escala anatômica compartilha o relógio entre animação, heel strikes e áudio.
+  const cadence = Math.max(.75, Math.min(1.25, Number.isFinite(cadenceScale) ? cadenceScale : 1));
   // EWMA alimenta a AMPLITUDE do rig (pose suave, sem estrobo)…
   // Task 66 — alpha INDEPENDENTE DE FPS (1−e^(−k·dt), k≈12/s preserva o
   // alpha .18 no render a 60 fps): em máquinas lentas a amplitude chegava
@@ -93,7 +95,7 @@ export function advanceGait(state, { x = 0, z = 0, dt = 1 / 60, teleportMps = TE
   // a definição de zero patinação — os pés varrem o chão exatamente à
   // velocidade do corpo, frame a frame (aceleração incluída), e a cadência
   // nunca ultrapassa o regime de destino.
-  state.phase = prev + (2 * Math.PI * dist) / strideLengthM(snInst);
+  state.phase = prev + (2 * Math.PI * dist * cadence) / strideLengthM(snInst);
   state.events = appendGaitEvents(prev, state.phase);
   return state;
 }

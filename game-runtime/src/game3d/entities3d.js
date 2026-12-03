@@ -295,6 +295,20 @@ const MAGW_LOCAL = {
   g19: new THREE.Vector3(0, -.05, -.02),     // pistola: apoio junto do punho
   sucata: new THREE.Vector3(0, 0, -.35),     // lança: meio do cabo
 };
+// Ponto da mão de suporte em geometria weapon-local. Onde o modelo tem um
+// foregrip/handguard explícito, usa-se essa peça em vez do poço do carregador.
+const SUPPORT_LOCAL = {
+  default: new THREE.Vector3(0, -.055, -.24),
+  g19: new THREE.Vector3(0, -.045, -.12),
+  mp5: new THREE.Vector3(0, -.055, -.26),
+  m4: new THREE.Vector3(0, -.055, -.30),
+  ar47: new THREE.Vector3(0, -.065, -.30),
+  barrett: new THREE.Vector3(0, -.055, -.44),
+  pulse: new THREE.Vector3(0, -.035, -.24),
+  shotgun: new THREE.Vector3(0, -.05, -.40),
+  lmg: new THREE.Vector3(0, -.025, -.30),
+  sucata: new THREE.Vector3(0, 0, -.35),
+};
 const HAND_EL = new THREE.Vector3(.026, -.31, 0); // luva em espaço do cotovelo
 // postura dos braços por regime (rad) — derivada do solver de cinemática
 // (scripts/pose_kinematics.mjs): braço direito no plano sagital (y=0), punho
@@ -464,20 +478,23 @@ export function createOperative({ skin = SKIN_TONES[0], vest = VEST_COLORS[0], s
   const strapB = box(.07, .05, .3, vestDarkM, .13, .28, -.02);
   strapF.userData.basePack = strapB.userData.basePack = true;
   torso.add(strapF, strapB);
-  // mochila tática: corpo + straps + bedroll + faixa de equipe (BASE — a
-  // Fase 28 substitui por níveis Nv1-3 quando o ator equipa mochila)
-  const pack = softBox(.38, .42, .17, gearM2, .035, 0, .02, .22);
-  pack.userData.basePack = true;
+  // mochila tática: volume arredondado, bolso frontal e bolsos laterais
+  // encaixados no mesmo envelope do torso (BASE — F28 substitui por Nv1-3).
+  const pack = softBox(.36, .42, .17, gearM2, .035, 0, .02, .22);
+  pack.name = 'pack_body'; pack.userData.basePack = true;
   torso.add(pack);
-  const packLid = box(.3, .05, .19, vestDarkM, 0, .12, .23);
-  packLid.userData.basePack = true;
+  const packLid = box(.31, .07, .18, vestDarkM, 0, .22, .22);
+  packLid.name = 'pack_top_flap'; packLid.userData.basePack = true;
   torso.add(packLid);
   const bedroll = cyl(.07, .07, .34, secM, 0, .27, .24, 6);
+  bedroll.name = 'pack_bedroll';
   bedroll.userData.basePack = true;
   torso.add(bedroll);
-  const teamStripe = box(.34, .06, .02, trimM, 0, -.08, .305);
-  teamStripe.userData.basePack = true;
-  torso.add(teamStripe);
+  // Reusa o mesh da antiga faixa de equipe como bolso frontal, sem acrescentar
+  // triângulos ao orçamento do personagem.
+  const packFront = box(.24, .16, .055, gearM, 0, -.065, .325);
+  packFront.name = 'pack_front_pouch'; packFront.userData.basePack = true;
+  torso.add(packFront);
   // costelas laterais do colete (Fase 51: abraçam o painel estreito)
   torso.add(box(.03, .3, .22, vestDarkM, -.215, .06, 0));
   torso.add(box(.03, .3, .22, vestDarkM, .215, .06, 0));
@@ -1128,6 +1145,7 @@ export function attachWeapon(opParts, operativeGroup, weaponId, skin = null, opt
   model.mount = mount;
   model.gripW = GRIP_LOCAL[weaponId] ?? GRIP_LOCAL.default;
   model.magW = MAGW_LOCAL[weaponId] ?? MAGW_LOCAL.default;
+  model.supportW = SUPPORT_LOCAL[weaponId] ?? model.magW;
   operativeGroup.userData.weaponRig = model;
   if (opParts) opParts.weaponRig = model; // animateOperative lê daqui por frame
   operativeGroup.userData.equippedBudget = validateEquippedEntityBudget(operativeGroup);

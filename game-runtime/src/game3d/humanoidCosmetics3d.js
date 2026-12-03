@@ -20,6 +20,7 @@
 // Doutrina: FALHA NUNCA QUEBRA O JOGO — dressHumanoid() retorna o body intacto
 // em qualquer condição inesperada (mesmo contrato humanoid3d/hero3d).
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { AVATAR_TARGET_HEIGHT } from './avatars3d.js';
 import { placeOnBone } from './humanoid3d.js'; // Task 65 — ancoragem em espaço do CORPO
 
@@ -160,7 +161,11 @@ const GEO = {
   headset: new THREE.BoxGeometry(.21, .035, .045),
   collar: new THREE.CylinderGeometry(.085, .105, .11, 10, 1, true),
   plate: new THREE.BoxGeometry(.24, .3, .1),
-  pack: new THREE.BoxGeometry(.21, .3, .12),
+  pack: new RoundedBoxGeometry(.21, .3, .12, 2, .022),
+  packPocket: new RoundedBoxGeometry(.15, .13, .05, 2, .01),
+  packFlap: new RoundedBoxGeometry(.18, .055, .12, 2, .012),
+  packSide: new RoundedBoxGeometry(.06, .14, .09, 2, .012),
+  packWebbing: new RoundedBoxGeometry(.018, .2, .012, 1, .005),
   pauldron: new THREE.SphereGeometry(.075, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2),
   trim: new THREE.BoxGeometry(.19, .022, .012),
 };
@@ -298,6 +303,24 @@ export function buildHumanoidCosmetics(look) {
     pack.position.set(0, .04, .085);
     anchor(pack, 'spine1', [0, .04, .09]);
     packParts.push(pack);
+    const flap = mesh(GEO.packFlap, darkMat, 'pack_top_flap');
+    flap.position.set(0, .19, .09);
+    anchor(flap, 'spine1', [0, .19, .09]);
+    packParts.push(flap);
+    const pocket = mesh(GEO.packPocket, darkMat, 'pack_front_pouch');
+    pocket.position.set(0, -.025, .15);
+    anchor(pocket, 'spine1', [0, -.025, .15]);
+    packParts.push(pocket);
+    for (const side of [-1, 1]) {
+      const pouch = mesh(GEO.packSide, darkMat, side < 0 ? 'pack_side_pouch_l' : 'pack_side_pouch_r');
+      pouch.position.set(side * .12, .005, .09);
+      anchor(pouch, 'spine1', [side * .12, .005, .09]);
+      packParts.push(pouch);
+      const strap = mesh(GEO.packWebbing, trimMat, side < 0 ? 'pack_webbing_l' : 'pack_webbing_r');
+      strap.position.set(side * .055, -.03, .18);
+      anchor(strap, 'spine1', [side * .055, -.03, .18]);
+      packParts.push(strap);
+    }
   }
 
   // --- ombreiras: UMA peça por ombro (espaço do corpo: esquerda = −x) ---
