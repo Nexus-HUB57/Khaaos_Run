@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { WORLDS, DOCX_ANIMALS, REGIONAL_FAUNA, normalizeWorldId, worldFactSheet } from '../src/shared/worldFaunaFlora.js';
 import { FAUNA_PLAN } from '../src/game3d/fauna3d.js';
 import { districtDressing } from '../src/game3d/districts3d.js';
+import { carnivorePlacements } from '../src/game3d/vegetation3d.js';
 import { getWorldLayout } from '../src/game3d/sim3d.js';
 import { resolveScenario } from '../src/game3d/scenarios.js';
 import { defaultIndex, search, CANON_SOURCES } from '../tools/zu-ai/rag.mjs';
@@ -52,14 +53,20 @@ test('F70 PARIDADE fauna: DOCX "Animais do Jogo" (7) ⊆ FAUNA_PLAN dos mundos',
   assert.ok('shark' in FAUNA_PLAN.Arukheea, 'tubarão DOCX W4');
 });
 
-test('F70 PARIDADE flora: 100% da flora canônica aparece no districtDressing do mundo', () => {
+test('F70 PARIDADE flora: flora canônica aparece no dressing ou em placements dedicados do runtime', () => {
   for (const w of WORLD_IDS) {
     const sc = resolveScenario(w);
     const layout = getWorldLayout(`F70-FLORA-${w}`, sc.id);
     const d = districtDressing(layout, sc, { density: 1 });
     const placed = new Set([...d.items.map((i) => i.type), ...d.patches.map((p) => p.type)]);
+    // Flora carnívora procedural tem placement/build/ticker próprio em vegetation3d,
+    // separado do districtDressing. Normaliza o id público snake/lowercase.
+    const carnivores = carnivorePlacements(layout, sc.id, { density: 1 });
+    for (const item of carnivores.items) {
+      placed.add(item.kind === 'snapTrap' ? 'snaptrap' : item.kind);
+    }
     for (const floraId of WORLDS[w].flora) {
-      assert.ok(placed.has(floraId), `flora canônica "${floraId}" de ${w} NÃO aparece no dressing do runtime`);
+      assert.ok(placed.has(floraId), `flora canônica "${floraId}" de ${w} NÃO aparece nos placements do runtime`);
     }
   }
 });
