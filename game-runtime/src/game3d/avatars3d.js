@@ -11,6 +11,33 @@ export const AVATAR_TARGET_HEIGHT = 1.8; // metros — pivô canônico do jogo (
 
 export const AVATAR_TIERS = Object.freeze(['static', 'rigged', 'animated']);
 
+// Names embedded as glTF mesh.extras.targetNames by the facial morph generator.
+export const AVATAR_FACIAL_MORPHS = Object.freeze([
+  'blink_left', 'blink_right', 'smile', 'jaw_open', 'brow_raise',
+]);
+
+/** Sets only supplied facial channels; unsupported channels are safely ignored. */
+export function setAvatarFacialWeights(root, weights = {}) {
+  if (!root?.traverse || !weights || typeof weights !== 'object') return 0;
+  const requested = Object.entries(weights).filter(([name, value]) => (
+    AVATAR_FACIAL_MORPHS.includes(name) && Number.isFinite(value)
+  ));
+  if (!requested.length) return 0;
+  let updatedNodes = 0;
+  root.traverse((node) => {
+    if (!Array.isArray(node.morphTargetInfluences) || !node.morphTargetDictionary) return;
+    let updated = false;
+    for (const [name, value] of requested) {
+      const index = node.morphTargetDictionary[name];
+      if (!Number.isInteger(index) || index < 0 || index >= node.morphTargetInfluences.length) continue;
+      node.morphTargetInfluences[index] = THREE.MathUtils.clamp(value, 0, 1);
+      updated = true;
+    }
+    if (updated) updatedNodes += 1;
+  });
+  return updatedNodes;
+}
+
 // 10 GLBs Tripo (glTF 2.0): 4 estáticos, 5 rigged (esqueleto), 1 animated (clips).
 export const AVATAR_GLB_LIBRARY = Object.freeze([
   Object.freeze({ id: 'animated-avatar-m-01', file: 'animated-avatar-m-01.glb', sex: 'M', tier: 'animated' }),
