@@ -9,6 +9,7 @@ import * as THREE from 'three';
 
 const {
   humanGaitPose, poseHumanGait, HUMAN_GAIT, animateHumanoid,
+  locomotionWeights, idleHeadMotion, HUMAN_HEAD,
 } = await import('../src/game3d/humanoid3d.js');
 
 const TAU = 2 * Math.PI;
@@ -24,7 +25,7 @@ function node(name, parent = null) {
 function fakeBody() {
   const root = node('root');
   const bones = {};
-  for (const k of ['hips', 'spine1', 'spine2', 'head', 'leftarm', 'rightarm', 'leftforearm', 'rightforearm', 'leftleg', 'rightleg']) {
+  for (const k of ['hips', 'spine1', 'spine2', 'neck', 'head', 'leftarm', 'rightarm', 'leftforearm', 'rightforearm', 'lefthand', 'righthand', 'leftleg', 'rightleg']) {
     bones[k] = node(k, root);
   }
   return { root, bones };
@@ -82,11 +83,21 @@ test('T68 · arma soldada → braços pertencem ao grip (swing zero em qualquer 
     const p = humanGaitPose({ phase: ph, sn: .6, t: 0, locomotion: 1, armed: true });
     assert.equal(p.armSwingL, 0, `armSwingL fase ${ph}`);
     assert.equal(p.armSwingR, 0, `armSwingR fase ${ph}`);
+    assert.equal(p.elbowFlexL, 0, `elbowFlexL fase ${ph}`);
+    assert.equal(p.wristLagR, 0, `wristLagR fase ${ph}`);
   }
   const pu = humanGaitPose({ phase: Math.PI / 2, sn: .6, t: 0, locomotion: 1, armed: false });
   assert.ok(Math.abs(pu.armSwingL) > 0, 'desarmado balança');
   assert.ok(Math.abs(pu.armSwingL) <= HUMAN_GAIT.armSwingAmp * (1 + HUMAN_GAIT.varyAmp * 0) + EPS,
     'swing dentro do teto (swing não tem vary)');
+});
+test('T68 · braços desarmados ganham flexão/atraso sutil nas mãos; repouso e arma ficam estáveis', () => {
+  const moving = humanGaitPose({ phase: .9, sn: .8, t: 0, locomotion: 1, armed: false });
+  const idle = humanGaitPose({ phase: .9, sn: 0, t: 0, locomotion: 0, armed: false });
+  assert.ok(moving.elbowFlexL > 0 && moving.elbowFlexR > 0);
+  assert.ok(Math.abs(moving.wristLagL) > 0 && Math.abs(moving.wristLagR) > 0);
+  assert.equal(idle.elbowFlexL, 0);
+  assert.equal(idle.wristLagR, 0);
 });
 test('T68 · postura de corrida: só no regime de corrida (sn>.75) e com locomoção real', () => {
   const walk = humanGaitPose({ phase: 1, sn: .6, t: 0, locomotion: 1 });
@@ -141,6 +152,56 @@ test('blend idle→movimento converge igual após o mesmo tempo a 30, 60 e 120 F
     assert.ok(Math.abs(w120[key] - w60[key]) < 1e-12, `${key}: 120 FPS ≈ 60 FPS`);
   }
   assert.ok(w60.walk > .98, 'transição mantém resposta suave e converge ao andar');
+});
+test('aceleração/frenagem e pesos de locomoção são suaves e equivalentes em 30/60/120 FPS', () => {
+  const smooth = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
+  const trace = (fps, duration) => {
+    const e = fakeAnimatedEntry();
+    const frames = Math.round(duration * fps);
+    for (let i = 0; i < frames; i++) {
+      const t = (i + 1) / fps;
+      const sn = t <= .5 ? 1.2 * smooth(t / .5) : 1.2 * (1 - smooth((t - .5) / .5));
+      animateHumanoid(e, { t, speedNorm: sn, dt: 1 / fps });
+    }
+    return { ...e.w };
+  };
+  for (const duration of [.5, 1]) {
+    const a = trace(30, duration), b = trace(60, duration), c = trace(120, duration);
+    for (const key of ['idle', 'walk', 'run']) {
+      // O alvo smoothstep é avaliado uma vez por frame; tolera-se até 2 p.p.
+      // de erro de amostragem sob curva variável (alvo constante segue exato).
+      assert.ok(Math.abs(a[key] - b[key]) < .02, `${key}: acel/freio 30≈60 FPS`);
+      assert.ok(Math.abs(c[key] - b[key]) < .02, `${key}: acel/freio 120≈60 FPS`);
+    }
+  }
+  const before = locomotionWeights(.3 - 1e-4);
+  const at = locomotionWeights(.3);
+  const after = locomotionWeights(.3 + 1e-4);
+  assert.ok(Math.abs(before.idle - after.idle) < .001, 'idle sem quina no limiar');
+  assert.ok(Math.abs(at.walk - 1) < EPS, 'walk cobre a saída do idle');
+});
+test('micro-look é determinístico, limitado e suave entre amostras próximas', () => {
+  const a = idleHeadMotion(4.2, 'bot-07');
+  assert.deepEqual(idleHeadMotion(4.2, 'bot-07'), a);
+  assert.notDeepEqual(idleHeadMotion(4.2, 'bot-08'), a, 'fase varia por ator');
+  const b = idleHeadMotion(4.2 + 1 / 120, 'bot-07');
+  assert.ok(Math.abs(a.yaw) <= HUMAN_HEAD.idleYawAmp + EPS);
+  assert.ok(Math.abs(a.pitch) <= HUMAN_HEAD.idlePitchAmp + EPS);
+  assert.ok(Math.abs(a.roll) <= HUMAN_HEAD.idleRollAmp + EPS);
+  assert.ok(Math.abs(a.yaw - b.yaw) < .003, 'sem salto no micro-look');
+});
+test('rotação de cabeça acompanha yaw com a mesma resposta temporal em 30/60/120 FPS', () => {
+  const yawAfter = (fps) => {
+    const e = fakeAnimatedEntry();
+    for (let i = 0; i < .2 * fps; i++) {
+      animateHumanoid(e, { t: (i + 1) / fps, yaw: .65, actorSeed: 'player', dt: 1 / fps });
+    }
+    return yawOf(e.bones.neck) + yawOf(e.bones.head);
+  };
+  const y30 = yawAfter(30), y60 = yawAfter(60), y120 = yawAfter(120);
+  assert.ok(Math.abs(y30 - y60) < 1e-10);
+  assert.ok(Math.abs(y120 - y60) < 1e-10);
+  assert.ok(y60 > 0 && y60 < .65, 'seguimento suavizado, sem snap');
 });
 
 // ---- integração no animateHumanoid (bones fake) -------------------------------

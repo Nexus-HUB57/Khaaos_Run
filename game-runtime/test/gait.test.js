@@ -13,6 +13,7 @@ const {
   newGait, advanceGait, gaitEvents, strideLengthM, speedNormFromMps,
   ewma, angleLerp, adaptiveDelayMs, SPEED_REF_MPS, TELEPORT_MPS,
 } = await import('../src/game3d/gait.js');
+const { strideCadenceScale } = await import('../src/game3d/humanoid3d.js');
 
 const TAU = 2 * Math.PI;
 const norm = (ph) => ((ph % TAU) + TAU) % TAU;
@@ -286,4 +287,26 @@ test('Task 66: arrancada — amplitude em .3 s já cobre >70% do regime (sem pat
   for (let i = 0; i < frames; i++) advanceGait(g, { x: (i + 1) * v / 60, z: 0, dt: 1 / 60 });
   assert.ok(g.speed > speedNormFromMps(v) * .7,
     `speed após .3 s = ${g.speed.toFixed(3)} (regime ${speedNormFromMps(v).toFixed(2)})`);
+});
+
+test('cadência por rig escala fase e contatos juntos; parada não gera passos fantasma', () => {
+  const male = newGait(), female = newGait();
+  const events = [];
+  advanceGait(male, { x: 0, z: 0, dt: DT });
+  advanceGait(female, { x: 0, z: 0, dt: DT, cadenceScale: strideCadenceScale('F') });
+  let x = 0;
+  for (let i = 0; i < 180; i++) {
+    x += 3 * DT;
+    advanceGait(male, { x, z: 0, dt: DT });
+    advanceGait(female, { x, z: 0, dt: DT, cadenceScale: strideCadenceScale('F') });
+    events.push(...female.events);
+  }
+  assert.ok(Math.abs(female.phase / male.phase - 1.06) < 1e-12, 'fase usa a mesma escala anatômica');
+  assert.deepEqual(events, gaitEvents(0, female.phase), 'eventos de passo permanecem alinhados à fase do clip');
+  const phaseBeforeStop = female.phase;
+  for (let i = 0; i < 60; i++) {
+    advanceGait(female, { x, z: 0, dt: DT, cadenceScale: strideCadenceScale('F') });
+    assert.deepEqual(female.events, [], 'sem deslocamento, sem contato novo');
+  }
+  assert.equal(female.phase, phaseBeforeStop);
 });

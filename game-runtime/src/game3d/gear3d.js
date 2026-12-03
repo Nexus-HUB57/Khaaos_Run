@@ -15,6 +15,7 @@
 // inspecionados (contagem de filhos, nomes, userData) nos testes.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { validateEquippedEntityBudget } from './hero3d.js';
 
 // ---------------------------------------------------------------- const ----
@@ -115,6 +116,16 @@ function batchStaticGearMeshes(group, kind, level) {
         transformed.applyMatrix4(source.matrix);
         return transformed;
       });
+      const hasIndexed = sources.some((source) => !!source.index);
+      const hasUnindexed = sources.some((source) => !source.index);
+      if (hasIndexed && hasUnindexed) {
+        for (let i = 0; i < sources.length; i++) {
+          if (!sources[i].index) continue;
+          const expanded = sources[i].toNonIndexed();
+          sources[i].dispose();
+          sources[i] = expanded;
+        }
+      }
       geometry = mergeGeometries(sources, false);
       for (const source of sources) source.dispose();
       if (!geometry) return false;
@@ -194,20 +205,40 @@ export function buildGearMesh(kind, level, { vestColor = '#3a3f47', accent = '#c
       g.add(box(.02, .06, .15, darkM, .15, .14, .01));
     }
   } else if (kind === 'pack') {
-    // Nv1 assault pack compacto
-    g.add(box(.3, .3, .12, fabM, 0, .0, .2));
-    if (lvl >= 2) { // Nv2 campo — maior + bedroll + tiras
-      g.children.length = 0;
-      g.add(box(.36, .4, .16, fabM, 0, .01, .21));
-      g.add(cyl(.06, .06, .32, darkM, 0, .26, .22, 8));    // bedroll
-      g.add(box(.05, .34, .02, darkM, -.12, .0, .29));     // tiras MOLLE
-      g.add(box(.05, .34, .02, darkM, .12, .0, .29));
+    // Volume arredondado com detalhes MOLLE; o mesmo shell evolui por nível.
+    const w = lvl === 1 ? .30 : .36;
+    const h = lvl === 1 ? .34 : .40;
+    const d = lvl === 1 ? .14 : .16;
+    const z = lvl === 1 ? .20 : .21;
+    const addPack = (name, mesh) => {
+      mesh.name = name;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      g.add(mesh);
+    };
+    addPack('pack_shell', softBox(w, h, d, fabM, 1, .025, 0, .015, z));
+    addPack('pack_front_panel', box(w * .72, h * .45, .025, darkM, 0, -.015, z + d * .5 + .01));
+    addPack('pack_top_flap', box(w * .78, .065, d * .72, darkM, 0, h * .5 - .01, z + .008));
+    for (const side of [-1, 1]) {
+      const x = side * w * .19;
+      addPack(side < 0 ? 'pack_molle_l' : 'pack_molle_r',
+        box(.025, h * .40, .014, plateM, x, -.015, z + d * .5 + .029));
     }
-    if (lvl >= 3) { // Nv3 expedição — bolsos laterais + tampa + faixa reflexiva
-      g.add(box(.12, .18, .1, darkM, -.2, -.05, .23));
-      g.add(box(.12, .18, .1, darkM, .2, -.05, .23));
-      g.add(box(.38, .06, .18, darkM, 0, .17, .22));       // tampa
-      g.add(box(.36, .03, .02, glowM, 0, -.12, .3));       // faixa de equipe
+    if (lvl >= 2) { // Nv2 campo — bolso inferior, tiras de compressão e acolchoamento
+      addPack('pack_lower_pocket', box(w * .76, .11, .035, fabM, 0, -.13, z + d * .5 + .014));
+      for (const side of [-1, 1]) {
+        addPack(side < 0 ? 'pack_compression_l' : 'pack_compression_r',
+          box(.018, .30, .025, darkM, side * (w * .47), 0, z + .02));
+      }
+      addPack('pack_back_pad', box(w * .66, h * .72, .035, darkM, 0, .005, z - d * .5 - .012));
+    }
+    if (lvl >= 3) { // Nv3 expedição — bolsos laterais, rolo e faixa de equipe
+      for (const side of [-1, 1]) {
+        addPack(side < 0 ? 'pack_side_pouch_l' : 'pack_side_pouch_r',
+          box(.085, .19, .12, darkM, side * (w * .52), -.035, z));
+      }
+      addPack('pack_bedroll', cyl(.055, .055, .30, fabM, 0, .25, z + .01, 8));
+      addPack('pack_team_band', box(w * .70, .028, .012, glowM, 0, -.115, z + d * .5 + .045));
     }
   }
   const shouldBatch = batchStatic && ((kind === 'vest' && lvl === 4)
@@ -411,6 +442,12 @@ function geo(key, factory) {
 }
 function box(w, h, d, mat, x = 0, y = 0, z = 0) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  return m;
+}
+function softBox(w, h, d, mat, segments = 1, radius = .025, x = 0, y = 0, z = 0) {
+  const key = `rounded:${w}:${h}:${d}:${segments}:${radius}`;
+  const m = new THREE.Mesh(geo(key, () => new RoundedBoxGeometry(w, h, d, segments, radius)), mat);
   m.position.set(x, y, z);
   return m;
 }
