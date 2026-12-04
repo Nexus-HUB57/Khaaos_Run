@@ -164,19 +164,27 @@ export const HUMAN_HEAD = Object.freeze({
   idleRollAmp: .006,
 });
 
-/** Micro-look determinístico: deslocamentos lentos e contínuos, sem jitter.
- * Os GLBs atuais não têm ossos faciais/morphs; este sinal atua só em cabeça/pescoço. */
-export function idleHeadMotion(t, seed = '') {
+/** Hash estável de identidade para uma fase em [0, 2π), calculado uma vez por seed. */
+function seededActorPhase(seed = '') {
   const s = String(seed ?? '');
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
-  const phase = ((h >>> 0) / 4294967296) * Math.PI * 2;
+  return ((h >>> 0) / 4294967296) * Math.PI * 2;
+}
+
+/** Micro-look determinístico: deslocamentos lentos e contínuos, sem jitter. */
+function idleHeadMotionAtPhase(t, phase) {
   const T = Number.isFinite(t) ? t : 0;
   return {
     yaw: HUMAN_HEAD.idleYawAmp * (.72 * Math.sin(T * .31 + phase) + .28 * Math.sin(T * .79 + phase * 1.71)),
     pitch: HUMAN_HEAD.idlePitchAmp * (.76 * Math.sin(T * .23 + phase * .83 + .7) + .24 * Math.sin(T * .59 + phase * 1.37)),
     roll: HUMAN_HEAD.idleRollAmp * Math.sin(T * .37 + phase * 1.13 + 1.1),
   };
+}
+
+/** Sinal público de micro-look para um instante e uma identidade de ator. */
+export function idleHeadMotion(t, seed = '') {
+  return idleHeadMotionAtPhase(t, seededActorPhase(seed));
 }
 
 // Task 68 — CAMADA HUMANA DE LOCOMOÇÃO (passos e corrida com aspecto natural):
@@ -206,13 +214,15 @@ export const HUMAN_GAIT = Object.freeze({
 
 /** Matemática PURA da camada humana (testável sem THREE). Entradas:
  * phase (rad da passada), sn (speedNorm), t (relógio do ator), locomotion
- * (peso blended walk+run, 0..1), armed (arma soldada → braços pertencem ao grip).
+ * (peso blended walk+run, 0..1), armed (arma soldada → braços pertencem ao grip),
+ * idlePhase (offset estável para sway de repouso; não desloca a fase da passada).
  * Retorna os deltas em semântica do corpo (y=yaw, z=roll, x=pitch; metros p/ lift). */
-export function humanGaitPose({ phase = 0, sn = 0, t = 0, locomotion = 0, armed = false } = {}) {
+export function humanGaitPose({ phase = 0, sn = 0, t = 0, locomotion = 0, armed = false, idlePhase = 0 } = {}) {
   const ph = Number.isFinite(phase) ? phase : 0;
   const S = Math.max(0, Math.min(1.25, Number.isFinite(sn) ? sn : 0));
   const T = Number.isFinite(t) ? t : 0;
   const loc = Math.max(0, Math.min(1, Number.isFinite(locomotion) ? locomotion : 0));
+  const idleOffset = Number.isFinite(idlePhase) ? idlePhase : 0;
   const vary = 1 + HUMAN_GAIT.varyAmp * Math.sin(ph * .5 + T * .1);   // vida ciclo a ciclo
   const hipsYaw = HUMAN_GAIT.hipsYawAmp * Math.sin(ph) * loc * vary;
   const hipsRoll = HUMAN_GAIT.hipsRollAmp * Math.sin(ph - Math.PI / 2) * loc * vary;
@@ -240,8 +250,8 @@ export function humanGaitPose({ phase = 0, sn = 0, t = 0, locomotion = 0, armed 
     elbowFlexR: elbowFlexR || 0,
     wristLagL: armed ? 0 : (-HUMAN_GAIT.wristLagAmp * Math.sin(ph - .2) * loc) || 0,
     wristLagR: armed ? 0 : (HUMAN_GAIT.wristLagAmp * Math.sin(ph + .2) * loc) || 0,
-    idleSway: ((1 - loc) * HUMAN_GAIT.idleSwayAmp * Math.sin(T * .55)) || 0,
-    idleHips: ((1 - loc) * HUMAN_GAIT.idleHipsAmp * Math.sin(T * .4)) || 0,
+    idleSway: ((1 - loc) * HUMAN_GAIT.idleSwayAmp * Math.sin(T * .55 + idleOffset)) || 0,
+    idleHips: ((1 - loc) * HUMAN_GAIT.idleHipsAmp * Math.sin(T * .4 + idleOffset * 1.37)) || 0,
   };
 }
 
@@ -764,6 +774,13 @@ export function animateHumanoid(entry, {
   const b = entry.bones;
   if (!entry.extras) entry.extras = newHumanoidExtras();
   const ex = entry.extras;
+  const motionSeed = String(actorSeed ?? '');
+  if (ex.motionSeed !== motionSeed) {
+    ex.motionSeed = motionSeed;
+    // Seed vazio preserva o sway corporal legado; cabeça mantém a fase hashada original.
+    ex.idlePhase = motionSeed ? seededActorPhase(motionSeed) : 0;
+    ex.idleHeadPhase = seededActorPhase(motionSeed);
+  }
   const dtF = Number.isFinite(t) && Number.isFinite(ex.prevT) ? Math.max(0, Math.min(.1, t - ex.prevT)) : 0;
   ex.prevT = t;
   if (!special) {
@@ -808,7 +825,7 @@ export function animateHumanoid(entry, {
     poseHumanGait(entry, humanGaitPose({
       phase: PH, sn, t,
       locomotion: (entry.w.walk ?? 0) + (entry.w.run ?? 0),
-      armed: !!armed,
+      armed: !!armed, idlePhase: ex.idlePhase,
     }));
   }
   // A cabeça não teleporta quando a câmera muda: a resposta usa dt real. Em
@@ -820,7 +837,7 @@ export function animateHumanoid(entry, {
   const idleLookGate = (ads || crouch || Math.abs(pitch) > .08 ? 0 : 1)
     * (1 - smoothstep(.08, .34, loc))
     * (1 - smoothstep(.05, .24, Math.abs(headYawClamp(yaw))));
-  const look = idleHeadMotion(t, actorSeed);
+  const look = idleHeadMotionAtPhase(t, ex.idleHeadPhase);
   const neckShare = HUMAN_HEAD.neckShare;
   const finalYaw = ex.headYaw + look.yaw * idleLookGate;
   const finalPitch = look.pitch * idleLookGate;
@@ -1104,7 +1121,7 @@ export const HUMANOID_LAND = Object.freeze({ seconds: .42, hipDrop: .16, knee: .
 
 // Estado inicial dos extras (mutado por animateHumanoid — determinístico).
 export function newHumanoidExtras() {
-  return { leanZ: 0, landT: 0, prevAir: 0, prevT: null, headYaw: 0, adsK: 0, lowK: 0 };
+  return { leanZ: 0, landT: 0, prevAir: 0, prevT: null, headYaw: 0, adsK: 0, lowK: 0, motionSeed: null, idlePhase: 0, idleHeadPhase: 0 };
 }
 
 
