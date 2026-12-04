@@ -18,6 +18,7 @@
 - [Realismo máximo dos avatares CIGKV](#realismo-máximo-dos-avatares-cigkv)
 - [Runner GPU UE5.8 e validação de materiais](#runner-gpu-ue58-e-validação-de-materiais)
 - [Performance UE5.8 e FPS Live Action](#performance-ue58-e-fps-live-action)
+- [Otimização visual dos mundos — Priadus e Ckesalth](#otimização-visual-dos-mundos--priadus-e-ckesalth)
 - [Jornada Oficial do Jogador](#jornada-oficial-do-jogador)
 - [Desenvolvimento recente — CIGKV + Barburhen](#desenvolvimento-recente--cigkv--barburhen-pr-45)
 - [Desenvolvimento recente — Console Web + Mundos canônicos (2026-11-02)](#desenvolvimento-recente--console-web--mundos-canônicos-2026-11-02)
@@ -167,6 +168,31 @@ O ciclo de 05/11/2026 validou a simulação autoritativa dos cinco mundos em exe
 | FPS gráfico UE5.8 | **Ainda não medido** — o sandbox não possui Unreal Engine 5.8 licenciado |
 
 O número de 217,91 FPS registrado no relatório é **server-equivalente do proxy determinístico da simulação**. Ele não é FPS de tela, não mede GPU e não aprova a renderização Live Action. A aprovação gráfica depende de captura no runner UE5.8 com frame time p95 de renderização igual ou inferior a 16,67 ms no perfil Medium.
+
+## Otimização visual dos mundos — Priadus e Ckesalth
+
+O ciclo de otimização por `THREE.InstancedMesh` agrupa elementos repetidos dos marcos fora da área jogável, reduzindo objetos no grafo de cena sem alterar gameplay, posições determinísticas, hazards ou contadores canônicos.
+
+### Priadus/W2 — A Floresta da Escuridão
+
+- 5 domos de coral e 10 tubos em lotes nomeados;
+- 26 troncos de mangue e 26 copas em lotes nomeados;
+- anel d’água, templo e neblina de esporos preservados;
+- bounds valida cada matriz instanciada com raio mínimo de 190 m.
+
+Consulte a [documentação da otimização Priadus](docs/PRIADUS_RENDER_OPTIMIZATION.md) e a [revisão técnica com o plano de Ckesalth](docs/PRIADUS_REVIEW_CKESALTH_RENDER_PLAN.md).
+
+### Ckesalth/W3 — Refinaria e Deserto das Almas
+
+- 4 bases e 4 topos de mesas estratificadas em lotes separados;
+- 3 colunas de destilação e 3 bandejas em lotes separados;
+- 8 dunas mantidas em `InstancedMesh`;
+- chaminé, chama emissiva, `flameFlicker` e partículas pooled preservados;
+- teste de cardinalidade e bounds por instância adicionado ao runtime.
+
+Consulte a [documentação da otimização Ckesalth](docs/CKESALTH_RENDER_OPTIMIZATION.md).
+
+O checkout funcional foi restaurado a partir do histórico Git oficial. A validação completa deve ser executada com `npm test` e `npm run test:stress`; build/cook UE5.8 continua dependente de runner licenciado.
 
 Documentação e evidências:
 

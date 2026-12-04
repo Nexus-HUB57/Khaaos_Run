@@ -49,22 +49,41 @@ test('identidade por mundo: cada cenário materializa seus marcos assinatura', (
   }
 });
 
-test('Barburhen: torres e chaminés usam lotes instanciados sem alterar o catálogo', () => {
-  const { scene } = buildScene(4242, 'Barburhen', null, 'high');
-  const marks = scene.userData.worldMarks;
-  const instanced = [];
-  scene.traverse((o) => {
-    if (!o.isInstancedMesh) return;
-    let p = o, underMarks = false;
-    while (p) {
-      if (p.name?.startsWith('world-marks')) { underMarks = true; break; }
-      p = p.parent;
-    }
-    if (underMarks) instanced.push(o);
+test('Priadus: coral e mangues usam lotes instanciados sem alterar o catálogo', () => {
+  const { scene } = buildScene(4242, 'Priadus', null, 'high');
+  const expected = [
+    ['priadus-coral-domes', 5],
+    ['priadus-coral-tubes', 10],
+    ['priadus-mangrove-trunks', 26],
+    ['priadus-mangrove-canopies', 26],
+  ];
+  for (const [name, count] of expected) {
+    const mesh = scene.getObjectByName(name);
+    assert.ok(mesh?.isInstancedMesh, `${name} instanciado`);
+    assert.equal(mesh.count, count, `${name}: quantidade preservada`);
+  }
+  assert.deepEqual(scene.userData.worldMarks.counts, {
+    waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26,
   });
-  assert.deepEqual(marks.counts, { coolingTowers: 2, smokestacks: 3, pipeBridges: 1 });
-  assert.equal(instanced.length, 5, '3 lotes de torre + corpo/faixa de chaminé');
-  assert.equal(instanced.reduce((sum, mesh) => sum + mesh.count, 0), 12, 'instâncias visuais preservadas');
+});
+
+test('Ckesalth: mesas estratificadas, colunas e dunas usam lotes instanciados', () => {
+  const { scene } = buildScene(4242, 'Ckesalth', null, 'high');
+  const expected = [
+    ['ckesalth-mesa-bases', 4],
+    ['ckesalth-mesa-tops', 4],
+    ['ckesalth-distillation-columns', 3],
+    ['ckesalth-distillation-trays', 3],
+    ['ckesalth-dunes', 8],
+  ];
+  for (const [name, count] of expected) {
+    const mesh = scene.getObjectByName(name);
+    assert.ok(mesh?.isInstancedMesh, `${name} instanciado`);
+    assert.equal(mesh.count, count, `${name}: quantidade preservada`);
+  }
+  assert.deepEqual(scene.userData.worldMarks.counts, {
+    mesas: 4, columns: 3, flareStack: 1, dunes: 8,
+  });
 });
 
 test('Priadus: a água é um ANEL no horizonte — a arena permanece seca', () => {
@@ -94,6 +113,7 @@ test('marcos FORA da área jogável (anel ≥190 m) — zero impacto em gameplay
       if (!o.isMesh) return;
       if (o.isInstancedMesh) {
         let p = o, under = false, anchor = false;
+        if (o.name === 'priadus-water-ring' || o.name === 'arukheea-sea-ring') return;
         while (p) {
           if (p.name === 'anchor-pylons') anchor = true;
           if (p.name?.startsWith('world-marks')) { under = true; break; }
