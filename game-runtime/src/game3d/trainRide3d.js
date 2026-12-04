@@ -83,6 +83,8 @@ import {
   railJointIndex, traveledAt, seatBreathAt, pantographFlashAt, headlightIntensityAt,
   // F71 — partida real + esteira da via (todas PURAS da SSOT)
   departTraveledAt, departNormAt, departGoneMs, trackShiftAt, trackWrapAt,
+  // F72 — viagem habitada: lugares canônicos, anatomia sentada e POV interno
+  CAMERA_WAGON_SEATS, seatAnatomyPose, interiorEyeLocal,
 } from '../shared/zuRideFx.js';
 
 const FLOOR_Y = 4.2;          // piso do vagão no viaduto (m)
@@ -144,6 +146,9 @@ export class TrainRide {
     this.elapsedMs = Math.max(0, Number(startAt) || 0) * 1000;
     this.onJump = onJump; this.onDone = onDone; this.onPhase = onPhase;
     this.done = false; this.phase = null; this.doorOpenT = 0; // 0 fechada → 1 aberta
+    // F72 — modo de câmera da viagem: 'cinema' (padrão — contrato Task 53/F71
+    // preservado bit a bit) ou 'interior' (POV SENTADO no lugar 0 âmbar).
+    this.cameraMode = 'cinema';
 
     this.group = new THREE.Group();
     this.group.userData.noCamBlock = true; // a câmera própria não colide com o vagão
@@ -171,7 +176,8 @@ export class TrainRide {
     const CRATE = mat(0x3d4436, { metal: .25, rough: .8 });
     const CLASP = mat(0x42d9de, { metal: .3, rough: .3, emissive: 0x42d9de, emissiveIntensity: 1.0 });
     const FLOOR_C = mat(0x3a3f49, { metal: .3, rough: .7 });
-    const M = { STEEL, DARK, AMBER, GLOW, LITWIN, GLASS, WINGLASS, WINGLASS_IM, RUBBER, CONCRETE, CRATE, CLASP, FLOOR_C };
+    const PEOPLE = mat(0xffffff, { metal: .02, rough: .75 }); // F72 — cor por INSTÂNCIA (colete/pele do operativo)
+    const M = { STEEL, DARK, AMBER, GLOW, LITWIN, GLASS, WINGLASS, WINGLASS_IM, RUBBER, CONCRETE, CRATE, CLASP, FLOOR_C, PEOPLE };
     this._mats = M;
     // F71 — registro da ESTEIRA DA VIA (travessas = shift uniforme;
     // pilares/capiteis/mastros/braços = ENROLADOS dentro do deck). Preenchido
@@ -210,8 +216,18 @@ export class TrainRide {
       seatHeadR: new THREE.BoxGeometry(.52, .20, .11),
       seatArm: new THREE.BoxGeometry(.09, .34, .60),
       crateGlow: new THREE.BoxGeometry(.42, .42, .42),
-      torso: new THREE.BoxGeometry(.52, .68, .34),
-      head: new THREE.BoxGeometry(.26, .26, .26),
+      // F72 — passageiro HABITADO (gramática Fase 9): tronco cônico V-taper +
+      // crânio oval (fim dos volumes-caixa) e membros em CÁPSULA com juntas
+      // esféricas — a anatomia SENTADA é matemática pura da SSOT (zuRideFx).
+      torso: new THREE.CylinderGeometry(.30, .24, .68, 10),
+      head: new THREE.SphereGeometry(.15, 10, 8),
+      pelvis: new THREE.SphereGeometry(.17, 10, 8),
+      thigh: new THREE.CapsuleGeometry(.082, .2, 3, 8),
+      shin: new THREE.CapsuleGeometry(.062, .26, 3, 8),
+      foot: new THREE.BoxGeometry(.11, .07, .22),
+      upperArm: new THREE.CapsuleGeometry(.055, .17, 3, 8),
+      forearm: new THREE.CapsuleGeometry(.05, .15, 3, 8),
+      hand: new THREE.SphereGeometry(.048, 8, 6),
       pillar: new THREE.CylinderGeometry(.55, .8, TRACK_Y - .44, 10),
       pierCap: new THREE.BoxGeometry(2.4, .19, 3.6),
       rail: new THREE.BoxGeometry(212, .08, .12),
@@ -221,6 +237,11 @@ export class TrainRide {
       // por instância): colunas entre janelas + peitoril + verga
       pier: new THREE.BoxGeometry(1, 1, 1),
     };
+    // F72 — proporções dos volumes: tronco elíptico (V-taper em profundidade),
+    // crânio oval com queixo, pelve elíptica (quadril humano — não esfera)
+    geo.torso.scale(1, 1, .62);
+    geo.head.scale(1, 1.18, 1.05);
+    geo.pelvis.scale(1.25, .85, 1.05);
     this._geo = geo;
 
     // ---- coletores instanciados (1 draw call por tipo de peça) ----
@@ -266,6 +287,16 @@ export class TrainRide {
     put('seatArm', W * 2, geo.seatArm, DARK);                // braços laterais (20)
     put('torso', W, geo.torso, STEEL);
     put('head', W, geo.head, STEEL);
+    // F72 — anatomia do ocupante SENTADO (7 coletores novos — cápsulas com
+    // juntas esféricas): pelve, coxas, canelas, pés, braços, antebraços, mãos.
+    // 1 draw call por parte × 10 lugares (2 por membro par = 20 instâncias).
+    put('pelvis', W, geo.pelvis, DARK);
+    put('thigh', W * 2, geo.thigh, DARK);
+    put('shin', W * 2, geo.shin, DARK);
+    put('foot', W * 2, geo.foot, DARK);
+    put('upperArm', W * 2, geo.upperArm, PEOPLE);
+    put('forearm', W * 2, geo.forearm, PEOPLE);
+    put('hand', W * 2, geo.hand, PEOPLE);
     // F71 — piers da parede envidraçada (18: 10 na face −Z + 8 na face +Z)
     put('pier', 18, geo.pier, STEEL);
 
@@ -468,16 +499,14 @@ export class TrainRide {
     // cada lugar recebe a anatomia completa E a identidade do operativo que
     // ocupa aquele lugar no protocolo (coxim/encosto na paleta do colete;
     // lugar 0 = âmbar, assinatura do jogador — wagonSeatOfIndex(0) = 0).
-    const seatXs = [[-6.2, -4.0, -1.8, 0.4, 2.6], [-7.0, -5.6, -4.2, -2.8, -1.4]];
-    const seatZs = [-1.05, 1.0];
     const PLAYER_SEAT_HEX = 0xd99a2b;
     const torsoIM = bucket.torso, headIM = bucket.head;
     this._torsoIM = torsoIM; this._headIM = headIM; // F70 — respiração por frame
     const color = new THREE.Color();
     for (let s = 0; s < ZU_TRAIN.WAGON_CAPACITY; s++) {
-      const side = s < 5 ? 0 : 1;
-      const sx = seatXs[side][side === 0 ? s : s - 5], sz = seatZs[side];
-      const face = side === 0 ? 1 : -1;                     // fileiras frente a frente
+      const anchor = CAMERA_WAGON_SEATS[s];                 // F72 — FONTE ÚNICA dos 10 lugares
+      const sx = anchor.sx, sz = anchor.sz;
+      const face = anchor.face;                             // fileiras frente a frente
       const seatHex = s === 0 ? PLAYER_SEAT_HEX : vestColors[s % vestColors.length];
       add('seatPed', sx, FLOOR_Y + .07, sz);
       add('seatCush', sx, FLOOR_Y + .22, sz);
@@ -488,6 +517,21 @@ export class TrainRide {
       add('seatArm', sx - .52, FLOOR_Y + .42, sz);
       add('seatArm', sx + .52, FLOOR_Y + .42, sz);
       this._seats.push({ sx, sz }); // F70 — base da respiração/olhar por lugar
+      // F72 — estado inicial da anatomia SENTADA do lugar s (o update reescreve
+      // por frame com a respiração da SSOT; braços = colete, antebraços/mãos = pele)
+      const p0 = seatAnatomyPose(s, 0, FLOOR_Y);
+      this.#writePart(bucket.pelvis, s, p0.parts.pelvis);
+      for (const i of [0, 1]) {
+        this.#writePart(bucket.thigh, s * 2 + i, p0.parts[i === 0 ? 'thighL' : 'thighR']);
+        this.#writePart(bucket.shin, s * 2 + i, p0.parts[i === 0 ? 'shinL' : 'shinR']);
+        this.#writePart(bucket.foot, s * 2 + i, p0.parts[i === 0 ? 'footL' : 'footR']);
+        this.#writePart(bucket.upperArm, s * 2 + i, p0.parts[i === 0 ? 'upperArmL' : 'upperArmR']);
+        this.#writePart(bucket.forearm, s * 2 + i, p0.parts[i === 0 ? 'forearmL' : 'forearmR']);
+        this.#writePart(bucket.hand, s * 2 + i, p0.parts[i === 0 ? 'handL' : 'handR']);
+        bucket.upperArm.setColorAt(s * 2 + i, color.setHex(seatHex));
+        bucket.forearm.setColorAt(s * 2 + i, color.setHex(skinColors[s % skinColors.length]));
+        bucket.hand.setColorAt(s * 2 + i, color.setHex(skinColors[s % skinColors.length]));
+      }
       dummy.position.set(sx, FLOOR_Y + .65, sz); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
       torsoIM.setMatrixAt(torsoIM.count++, dummy.matrix);
       torsoIM.setColorAt(torsoIM.count - 1, color.setHex(seatHex));
@@ -497,6 +541,14 @@ export class TrainRide {
     }
     torsoIM.instanceColor.needsUpdate = true;
     headIM.instanceColor.needsUpdate = true;
+    bucket.upperArm.instanceColor.needsUpdate = true;
+    bucket.forearm.instanceColor.needsUpdate = true;
+    bucket.hand.instanceColor.needsUpdate = true;
+    // F72 — contagens REAIS da anatomia (#writePart escreve matrizes SEM
+    // incrementar o count — o render exige o count explícito por coletor)
+    bucket.pelvis.count = ZU_TRAIN.WAGON_CAPACITY;
+    bucket.thigh.count = bucket.shin.count = bucket.foot.count = ZU_TRAIN.WAGON_CAPACITY * 2;
+    bucket.upperArm.count = bucket.forearm.count = bucket.hand.count = ZU_TRAIN.WAGON_CAPACITY * 2;
     bucket.seatCush.instanceColor.needsUpdate = true;
     bucket.seatBack.instanceColor.needsUpdate = true;
     addBogies(WAGON_CX(0));
@@ -615,6 +667,21 @@ export class TrainRide {
     g.traverse((o) => { o.userData.noCamBlock = true; });
     // F70 — refs de instanciados consumidos pelo update (spin/lugs)
     this._wheelIM = bucket.wheel; this._hubIM = bucket.hub;
+    // F72 — refs da anatomia dos passageiros (update por frame)
+    this._pelvisIM = bucket.pelvis; this._thighIM = bucket.thigh; this._shinIM = bucket.shin;
+    this._footIM = bucket.foot; this._upperArmIM = bucket.upperArm;
+    this._forearmIM = bucket.forearm; this._handIM = bucket.hand;
+  }
+
+  // F72 — escrita de UMA parte anatômica no InstancedMesh (Euler → matriz;
+  // escala 1 — as proporções vivem nas geometrias compartilhadas)
+  #writePart(im, index, part) {
+    const d = this._dummy;
+    d.position.set(part.x, part.y, part.z);
+    d.rotation.set(part.rx, part.ry, part.rz);
+    d.scale.setScalar(1);
+    d.updateMatrix();
+    im.setMatrixAt(index, d.matrix);
   }
 
   // Elapsed sincronizado (online) e avanço por frame (a bordo).
@@ -734,9 +801,29 @@ export class TrainRide {
         dummy.rotation.set(0, br.headYaw, 0);
         dummy.updateMatrix();
         this._headIM.setMatrixAt(s, dummy.matrix);
+        // F72 — anatomia SENTADA por frame: respiração nos membros superiores
+        // (pelve/braços seguem o corpo) e pernas estáticas (a coxa não sobe
+        // com o peito) — MESMA fonte pura do estado inicial do build
+        const an = seatAnatomyPose(s, el, FLOOR_Y);
+        this.#writePart(this._pelvisIM, s, an.parts.pelvis);
+        for (const i of [0, 1]) {
+          this.#writePart(this._thighIM, s * 2 + i, an.parts[i === 0 ? 'thighL' : 'thighR']);
+          this.#writePart(this._shinIM, s * 2 + i, an.parts[i === 0 ? 'shinL' : 'shinR']);
+          this.#writePart(this._footIM, s * 2 + i, an.parts[i === 0 ? 'footL' : 'footR']);
+          this.#writePart(this._upperArmIM, s * 2 + i, an.parts[i === 0 ? 'upperArmL' : 'upperArmR']);
+          this.#writePart(this._forearmIM, s * 2 + i, an.parts[i === 0 ? 'forearmL' : 'forearmR']);
+          this.#writePart(this._handIM, s * 2 + i, an.parts[i === 0 ? 'handL' : 'handR']);
+        }
       }
       this._torsoIM.instanceMatrix.needsUpdate = true;
       this._headIM.instanceMatrix.needsUpdate = true;
+      this._pelvisIM.instanceMatrix.needsUpdate = true;
+      this._thighIM.instanceMatrix.needsUpdate = true;
+      this._shinIM.instanceMatrix.needsUpdate = true;
+      this._footIM.instanceMatrix.needsUpdate = true;
+      this._upperArmIM.instanceMatrix.needsUpdate = true;
+      this._forearmIM.instanceMatrix.needsUpdate = true;
+      this._handIM.instanceMatrix.needsUpdate = true;
     }
     // — LUZ: farol com fade-in canônico + faísca do pantógrafo na captação
     if (this.headlight) this.headlight.intensity = headlightIntensityAt(el);
@@ -842,7 +929,40 @@ export class TrainRide {
     return this._departT >= ZU_RIDE_FX.DEPART_DWELL_MS + departGoneMs(this.routeFrame.len);
   }
 
-  cameraPose(camera) {
+  // F72 — alterna cinema ↔ interior (POV sentado no lugar 0). Contrato:
+  // default SEMPRE 'cinema' (Task 53/F71 bit a bit preservado).
+  setCameraMode(m) {
+    if (m === 'cinema' || m === 'interior') this.cameraMode = m;
+    return this.cameraMode;
+  }
+  toggleCameraMode() {
+    return this.setCameraMode(this.cameraMode === 'interior' ? 'cinema' : 'interior');
+  }
+
+  cameraPose(camera, mode = this.cameraMode) {
+    if (mode === 'interior') {
+      // F72 — POV SENTADO: os olhos do passageiro do lugar 0 (âmbar — o
+      // jogador). O olhar cruza o salão pela face do lugar e SAI pela banda de
+      // janelas (vidro real F71): salão, co-passageiros e paisagem no quadro.
+      // Sway/bounce do trem aplicados como na câmera cinematográfica.
+      const pose = trainPoseAtInto(this.elapsedMs, this.route, this.pose);
+      const { ux, uz, rx, rz } = this.routeFrame;
+      const v = interiorEyeLocal(this.elapsedMs, 0, FLOOR_Y);
+      this.cameraEye.set(
+        pose.x + ux * v.eye.x + rx * v.eye.z,
+        v.eye.y + (this.sway ?? 0) + (this.bounceY ?? 0) * .6,
+        pose.z + uz * v.eye.x + rz * v.eye.z,
+      );
+      camera.position.copy(this.cameraEye);
+      this.cameraLook.set(
+        pose.x + ux * v.look.x + rx * v.look.z,
+        v.look.y + (this.bounceY ?? 0) * .6,
+        pose.z + uz * v.look.x + rz * v.look.z,
+      );
+      camera.lookAt(this.cameraLook);
+      camera.rotation.z += (this.sway ?? 0) * 0.6;
+      return;
+    }
     // câmera na porta (lado +Z local = lateral SSOT do salto): vê a rota e o Ring
     const pose = trainPoseAtInto(this.elapsedMs, this.route, this.pose);
     const { ux, uz, rx, rz } = this.routeFrame; // lateral da porta (MESMA fórmula da SSOT)

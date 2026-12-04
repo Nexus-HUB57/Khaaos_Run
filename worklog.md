@@ -3028,3 +3028,33 @@ GitHub:
 Stage Summary:
 - gcodegames.top volta a ser ESPELHO fiel do main: mesmo asset hash do Pages/ci, servidor autoritativo já alinhado
 - A partir do merge deste PR, qualquer avanço em game-runtime/** publica automaticamente na plataforma com verificação de hash e rollback — sem dependência de sessão manual
+
+## Sessão 2026-12-04 — F72: VIAGEM HABITADA — anatomia do passageiro SENTADO + POV interior (end to end)
+
+Task: "retomar a otimização de realismo (interiores com assentos por operative e vagão de armamentos com loot real)" + "Atualizar README" — nível Devs Ph.D.
+
+Recon:
+- main @ f63b518 (PR #434); sandbox reciclado → node_modules refeito (npm ci; tweetnacl) antes da suíte
+- gcodegames.top verificado AO VIVO: DNS → 143.95.213.237, HTTP 200 servindo assets/main-CKTMozAd.js; workflow deploy-gcodegames-static verde no main (run 47323636122 @ f63b518, hoje 11:15Z) — plataforma ESPELHO do main (automação da sessão Ops anterior operante)
+- Gap real restante nos 2 eixos pedidos: ocupantes dos 10 lugares eram IMPOSTORES (tronco/cabeça em CAIXA, sem membros) e câmera só cinematográfica externa — armory/loot real (F68) e estação (F69) já fechados e no ar
+
+Implementado (F72):
+- src/shared/zuRideFx.js (SSOT pura): CAMERA_WAGON_SEATS = FONTE ÚNICA dos 10 lugares (5−Z face+1 / 5+Z face−1, frente a frente — trainRide3d sem cópia local); ZU_SEAT_ANATOMY (proporções canônicas sentado); seatAnatomyPose(seat, t, floorY) — 12 partes em Euler com respiração da SSOT no corpo superior e pernas estáticas; interiorEyeLocal(t, seat=0) — olho/olhar do lugar 0 (âmbar) com micro-olhar, olhar SAI pela banda de janelas +Z (vidro real F71); seatFacingOf
+- src/game3d/trainRide3d.js: gramática Fase 9 no salão — tronco CAIXA → cilindro cônico elíptico (.30→.24, z .62), cabeça → crânio OVAL, membros em CÁPSULAS com juntas esféricas (pelve elíptica 1.25/.85/1.05); 7 InstancedMesh novos (pelve 10; coxa/canela/pé/braço/antebraço/mão 20 cada) com IDENTIDADE por instância (braços = colete, antebraços/mãos = pele); #writePart (Euler→matriz) + contagens reais no build (fill não incrementa count); #updateRideFx reescreve a anatomia por frame com a MESMA fonte pura do build (paridade 1e-6 pinada); POV INTERIOR: cameraMode ('cinema' default bit a bit preservado) + setCameraMode/toggleCameraMode + branch em cameraPose com sway/bounce do trem
+- src/game3d/main3d.js: tecla X alterna cinema ↔ POV interior (só com trem vivo), aviso no rádio ZU + dica no HUD do embarque ("X = POV interior do seu lugar")
+- Orçamento: 136 → 147 dc (pins atualizados com justificativa F72 em train-ride-vehicles e zu-departure); custo por frame O(1), ~150 escritas de matriz, zero alocação
+- README: snapshot 2026-12-04 (420+ PRs, 54 workflows, suíte 1.481, trem real F67→F72, plataforma espelho do main) + seção "Trem do Zu — Viagem Habitada (F67→F72)" no Sumário e antes de Protocolos de Ingresso; docs/FASE72_VIAGEM_HABITADA.md (NOVO)
+
+Testes:
+- test/zu-ride-anatomy.test.js (NOVO, 9): lugares congelados + clamp; anatomia determinística sem NaN (12 partes); postura sentada REAL (coxa quase horizontal, canela vertical, pé no piso, antebraço no apoio, mãos à frente); respiração só no corpo superior + 10 fases distintas + pernas estáticas; envelope do salão em 3 instantes; contagens/identidade/tipos de geometria (fim do torso-caixa); paridade build↔frame 1e-6 (mão); POV determinístico (olhos no salão, olhar ultrapassa o vidro); paridade de MUNDO do POV (SSOT + sway/bounce); toggle com retorno bit a bit ao cinema + modo inválido ignorado
+- Pins atualizados: contagens exatas por IM (train-ride-vehicles) e budget 147 (zu-ride-vehicles/zu-departure)
+- Suíte FULL: 1.481 testes — 1.468 pass / 0 fail / 13 skip (DB); build do cliente OK (dist/assets/main-By-PIZvL.js)
+
+GitHub:
+- Branch feat/f72-viagem-habitada (de origin/main @ f63b518) → PR → CI → merge → deploy automático gcodegames.top (workflow verificação de hash) → verificação na plataforma
+- Token via convenção do repo (PB-07 — nunca em arquivos/log/PR)
+
+Stage Summary:
+- A viagem do Zu está HABITADA: os 10 lugares do salão têm passageiros anatômicos SENTADOS com identidade e vida (respiração/micro-olhar) — fim dos volumes-caixa; o jogador pode SENTAR no próprio lugar (X) e ver o salão, os co-passageiros e a paisagem passando pelas janelas de vidro real
+- Armory/loot real (F68) e estação (F69) confirmados no ar; README sincronizado com o estado real do projeto (snapshot + seção do trem)
+- Contratos preservados: _torsoIM/_headIM F70, cameraPose cinema, autoridade/sim intocados

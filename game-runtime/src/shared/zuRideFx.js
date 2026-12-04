@@ -231,3 +231,161 @@ export function trackWrapAt(baseX, deckMinX, spanM, shiftM = 0) {
   const rel = (Number(baseX) || 0) - deckMinX + (Number(shiftM) || 0);
   return deckMinX + ((rel % span) + span) % span;
 }
+
+// =============================================================================
+// F72 — VIAGEM HABITADA: anatomia do passageiro SENTADO + POV INTERNO.
+//
+// O documento canônico manda um trem de passageiros REAL; a F68 deu a cada
+// operativo o SEU lugar (poltrona ferroviária com identidade) e a F70 deu
+// vida (respiração/olhar) — mas os ocupantes ainda eram VOLUMES IMPOSTORES
+// (tronco/cabeça em caixa, sem membros). Esta seção define, em FUNÇÃO PURA,
+// a anatomia sentada do ocupante de cada lugar (gramática Fase 9: membros em
+// cápsula com juntas esféricas, pelve elíptica, crânio oval) e a CÂMERA
+// INTERIOR do lugar 0 (o jogador sentado vê o salão, os co-passageiros e a
+// paisagem passando pelas janelas). Determinístico por (seat, elapsedMs) —
+// a apresentação (trainRide3d.js) apenas ESCREVE as matrizes aqui definidas.
+// =============================================================================
+
+// Os 10 LUGARES do vagão da câmera (protocolo 10×10): 5 na fileira −Z
+// (facing +Z, para a porta) + 5 no lado da porta (facing −Z), FRENTE A FRENTE
+// como num salão de passageiros real. FONTE ÚNICA — trainRide3d consome.
+export const CAMERA_WAGON_SEATS = Object.freeze([
+  { sx: -6.2, sz: -1.05, face: 1 },
+  { sx: -4.0, sz: -1.05, face: 1 },
+  { sx: -1.8, sz: -1.05, face: 1 },
+  { sx: 0.4, sz: -1.05, face: 1 },
+  { sx: 2.6, sz: -1.05, face: 1 },
+  { sx: -7.0, sz: 1.0, face: -1 },
+  { sx: -5.6, sz: 1.0, face: -1 },
+  { sx: -4.2, sz: 1.0, face: -1 },
+  { sx: -2.8, sz: 1.0, face: -1 },
+  { sx: -1.4, sz: 1.0, face: -1 },
+]);
+
+// Proporções canônicas do ocupante SENTADO (m, gramática Fase 9).
+export const ZU_SEAT_ANATOMY = Object.freeze({
+  PELVIS_Y: 0.565,        // centro da pelve sobre o coxim (topo coxim ≈ +0.30)
+  PELVIS_R: 0.17,
+  HIP_X: 0.115,           // meia-largura do quadril
+  HIP_Z: 0.10,            // quadril à frente do eixo do assento (encosto atrás)
+  THIGH_L: 0.34,          // comprimento da coxa (quadril → joelho)
+  THIGH_R: 0.082,
+  KNEE_DROP: 0.12,        // coxa desce do quadril ao joelho
+  SHIN_L: 0.38,           // joelho → tornozelo
+  SHIN_R: 0.062,
+  SHIN_TILT: 0.20,        // pé levemente à frente (tíbia inclinada)
+  FOOT_H: 0.07,
+  FOOT_FWD: 0.10,         // pé à frente do tornozelo
+  SHOULDER_X: 0.19,
+  SHOULDER_Y: 0.855,
+  UPPER_ARM_L: 0.27,      // ombro → cotovelo
+  UPPER_ARM_R: 0.055,
+  ARM_TILT: 0.5,          // braço pende levemente à frente
+  FOREARM_L: 0.24,        // cotovelo → punho (repousa sobre o braço da poltrona)
+  FOREARM_R: 0.05,
+  HAND_R: 0.048,
+  CHEST_Y: 0.65,          // contrato _torsoIM (F70, pinado)
+  HEAD_Y: 1.14,           // contrato _headIM (F70, pinado)
+  EYE_Y: 1.46,            // altura do olho do passageiro sentado (POV interior)
+  LOOK_AHEAD_M: 4.6,      // olhar cruza o salão e SAI pela banda de janelas +Z
+});
+
+const clampSeat = (seat) => Math.max(0, Math.min(9, Math.floor(Number(seat) || 0)));
+
+// Face canônica do lugar (fileiras frente a frente): −Z face +1, +Z face −1.
+export function seatFacingOf(seat) {
+  return CAMERA_WAGON_SEATS[clampSeat(seat)].face;
+}
+
+// Anatomia COMPLETA do ocupante do lugar `seat` no instante elapsedMs:
+// 12 partes (pelve, coxas, canelas, pés, braços, antebraços, mãos) em
+// coordenadas LOCAIS do vagão, com a respiração (seatBreathAt) aplicada ao
+// corpo superior. Todas as rotações são EULER (cápsulas alinhadas em Y no
+// repouso). Determinístico — mesma entrada → mesmas matrizes.
+export function seatAnatomyPose(seat, elapsedMs, floorY = 4.2) {
+  const a = CAMERA_WAGON_SEATS[clampSeat(seat)];
+  const s = clampSeat(seat);
+  const F = Number.isFinite(Number(floorY)) ? Number(floorY) : 4.2;
+  const C = ZU_SEAT_ANATOMY;
+  const f = a.face >= 0 ? 1 : -1;
+  const br = seatBreathAt(s, elapsedMs);
+  const bob = br.bobY;
+  const half = (n) => (n === 0 ? 1 : -1); // lado do membro: 0 = +X, 1 = −X
+
+  // ---- pernas: coxa quase horizontal (desce KNEE_DROP até o joelho) ----
+  const delta = Math.asin(Math.min(1, C.KNEE_DROP / C.THIGH_L));
+  const kneeY = F + C.PELVIS_Y + 0.02 - C.KNEE_DROP;
+  const thighRx = f * (Math.PI / 2 + delta);
+  const shinRx = -f * C.SHIN_TILT;
+
+  // ---- braços: pende à frente, antebraço repousa no braço da poltrona ----
+  const armRx = -f * C.ARM_TILT;
+  const elbowDropY = C.UPPER_ARM_L * Math.cos(C.ARM_TILT);
+  const elbowFwdZ = C.UPPER_ARM_L * Math.sin(C.ARM_TILT);
+  const elbowY = F + C.SHOULDER_Y - elbowDropY;
+
+  const parts = {
+    pelvis: { x: a.sx, y: F + C.PELVIS_Y + bob, z: a.sz + f * 0.06, rx: 0, ry: 0, rz: 0 },
+  };
+  for (const i of [0, 1]) {
+    const hx = a.sx + half(i) * C.HIP_X;
+    // coxa: centro no meio do segmento quadril→joelho
+    parts[`thigh${i === 0 ? 'L' : 'R'}`] = {
+      x: hx,
+      y: (F + C.PELVIS_Y + 0.02 + kneeY) / 2 + 0.02,
+      z: a.sz + f * (C.HIP_Z + Math.cos(delta) * C.THIGH_L / 2),
+      rx: thighRx, ry: 0, rz: 0,
+    };
+    // canela: desce do joelho, pé levemente à frente
+    const ankleZ = a.sz + f * (C.HIP_Z + Math.cos(delta) * C.THIGH_L + Math.sin(C.SHIN_TILT) * C.SHIN_L);
+    parts[`shin${i === 0 ? 'L' : 'R'}`] = {
+      x: hx,
+      y: kneeY - Math.cos(C.SHIN_TILT) * C.SHIN_L / 2,
+      z: a.sz + f * (C.HIP_Z + Math.cos(delta) * C.THIGH_L) + f * Math.sin(C.SHIN_TILT) * C.SHIN_L / 2,
+      rx: shinRx, ry: 0, rz: 0,
+    };
+    // pé no piso
+    parts[`foot${i === 0 ? 'L' : 'R'}`] = {
+      x: hx, y: F + C.FOOT_H / 2, z: ankleZ + f * C.FOOT_FWD,
+      rx: -f * 0.06, ry: 0, rz: 0,
+    };
+    // braço: ombro → cotovelo (pende à frente)
+    const shx = a.sx + half(i) * C.SHOULDER_X;
+    const elbowZ = a.sz + f * 0.05 + f * elbowFwdZ;
+    parts[`upperArm${i === 0 ? 'L' : 'R'}`] = {
+      x: shx, y: F + C.SHOULDER_Y + bob - elbowDropY / 2, z: a.sz + f * 0.05 + f * elbowFwdZ / 2,
+      rx: armRx, ry: 0, rz: 0,
+    };
+    // antebraço: horizontal à frente, sobre o braço da poltrona
+    parts[`forearm${i === 0 ? 'L' : 'R'}`] = {
+      x: shx, y: elbowY + bob - 0.02, z: elbowZ + f * C.FOREARM_L * 0.46,
+      rx: f * (Math.PI / 2 - 0.04), ry: 0, rz: 0,
+    };
+    // mão no punho
+    parts[`hand${i === 0 ? 'L' : 'R'}`] = {
+      x: shx, y: elbowY + bob - 0.03, z: elbowZ + f * C.FOREARM_L * 0.92 + f * 0.05,
+      rx: 0, ry: 0, rz: 0,
+    };
+  }
+  return { breath: br, parts };
+}
+
+// POV INTERIOR (F72): câmera nos olhos do passageiro do LUGAR 0 (âmbar — o
+// jogador). Olhar cruza o salão pela direção `face` e SAI pela banda de
+// janelas (vidro real F71): a paisagem passa pela janela durante a viagem.
+// Determinístico (respiração + micro-olhar da SSOT); coordenadas LOCAIS do
+// vagão com Y ABSOLUTO (piso no viaduto floorY).
+export function interiorEyeLocal(elapsedMs, seat = 0, floorY = 4.2) {
+  const s = clampSeat(seat);
+  const a = CAMERA_WAGON_SEATS[s];
+  const F = Number.isFinite(Number(floorY)) ? Number(floorY) : 4.2;
+  const C = ZU_SEAT_ANATOMY;
+  const br = seatBreathAt(s, elapsedMs);
+  const t = Math.max(0, Number(elapsedMs) || 0) / 1000;
+  const microYaw = Math.sin(t * 0.23 + s * 1.7) * 0.05;
+  return {
+    eye: { x: a.sx + microYaw * 1.4, y: F + C.EYE_Y + br.bobY, z: a.sz + a.face * 0.04 },
+    look: { x: a.sx + microYaw * 3.0, y: F + C.EYE_Y - 0.22 + br.bobY * 1.1, z: a.sz + a.face * C.LOOK_AHEAD_M },
+    headYaw: br.headYaw,
+  };
+}
