@@ -41,14 +41,14 @@ const IDS = ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea'];
 const SIGNATURES = {
   CIGKV: ['tent', 'flagmast', 'tirerow', 'bleacher', 'fanunit', 'ancienttree', 'boulder', 'stream', 'holowall', 'patioring'],
   Barburhen: ['stall', 'billboard', 'machinery', 'snowpile', 'snowpatch', 'silo', 'container'],
-  Priadus: ['waterpool', 'mudpatch', 'mangrove', 'hut', 'walkway', 'templestep', 'statue', 'brazier', 'coral', 'labdome'],
+  Priadus: ['waterpool', 'mudpatch', 'mangrove', 'hut', 'walkway', 'templestep', 'statue', 'brazier', 'coral', 'labdome', 'snaptrap'],
   Ckesalth: ['tent', 'campfire', 'dune', 'banner', 'minecart', 'lavapatch', 'refinetower', 'fallenpalm'],
   Arukheea: ['voidscorch', 'strawhut', 'oilbarrel', 'burnthut', 'prisonkeep', 'heli', 'whalefactory'],
 };
 
 // tipos EXCLUSIVOS por cenário (leitura de identidade inconfundível)
 const EXCLUSIVE = {
-  Priadus: ['waterpool', 'mangrove', 'templestep', 'labdome'],
+  Priadus: ['waterpool', 'mangrove', 'templestep', 'labdome', 'snaptrap'],
   Ckesalth: ['lavapatch', 'dune', 'refinetower', 'minecart', 'fallenpalm'],
   Arukheea: ['strawhut', 'oilbarrel', 'burnthut', 'prisonkeep', 'heli', 'whalefactory'],
   Barburhen: ['stall', 'billboard', 'snowpile', 'silo', 'container', 'crackasphalt'],

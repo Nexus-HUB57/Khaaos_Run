@@ -58,6 +58,7 @@ test('F43 exclusividade: os detalhes novos não vazam para outros mundos', () =>
   const OWNER = {
     skeleton: ['Barburhen', 'Priadus'], collapse: ['Barburhen'],
     carnplant: ['Priadus'], mist: ['Priadus'],
+    snaptrap: ['Priadus'],   // T08 — flora carnívora articulada (W2)
     quicksand: ['Ckesalth'],
   };
   const IDS = ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea'];
