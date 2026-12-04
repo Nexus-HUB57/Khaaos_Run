@@ -1,28 +1,35 @@
-// Khaaos Run — Fase 16 (P1) + F42/F43 canon — MARCOS DE MUNDO (world marks).
+// Khaaos Run — Fase 16 (P1) — MARCOS DE MUNDO (world marks) por cenário.
 //
-// Materializa a IDENTIDADE visual de cada mundo (scenarios.js + README
-// "Ontologia dos Mundos") com marcos assinatura no horizonte (anel 205–340 m,
+// Até a Fase 15 trocar de mundo só mudava céu/névoa/luz/tinta do chão: os
+// cenários ficavam "fora dos padrões e sem as características descritas em
+// cada um dos mundos". Esta camada materializa a IDENTIDADE de cada mundo
+// descrita em scenarios.js, com marcos assinatura no horizonte (anel 205–340 m,
 // FORA da área jogável — zero impacto em colliders/sim):
 //
 //   CIGKV      — Campo de Instrução: torres de vigia, alvos de tiro, mastros;
-//   Barburhen  — Urbano pós-guerra / industrial: torres de resfriamento,
-//                chaminés com fumaça, ponte de dutos (reage a ACID_RAIN);
-//   Priadus    — Floresta da Escuridão: zigurate/templo antigo, mangues,
-//                vegetação densa no anel (reage a SPORE_FOG);
-//   Ckesalth   — Deserto das Almas: mesas, colunas de destilação, chama de
-//                tocha, dunas (reage a TOXIC_SMOKE);
-//   Arukheea   — Ilha dos Gritos Calados: mar + tubarões no anel, prisão,
-//                esqueletos de baleia, pilões (reage a TSUNAMI_WAVE).
+//   Barburhen  — Setor Industrial frio: torres de resfriamento, chaminés com
+//                fumaça à deriva, ponte de dutos;
+//   Priadus    — Arquipélago Abissal: lâmina d'água, zigurate antigo, domos de
+//                coral, mangues;
+//   CKESALTH   — Deserto Vertical/Refinaria: mesas estratificadas, colunas de
+//                destilação, chama de tocha, dunas;
+//   Arukheea   — Singularidade Dimensional: fragmentos flutuantes à deriva,
+//                espira astral, pilões nos ANCHORS da gravidade, fendas do vazio.
 //
 // Tudo determinístico (SeededRng por seed+cenário), instanciado onde repete,
-// com ANIMATORS em scene.userData.worldMarks e contagens p/ inspeção e2e.
+// com ANIMATORS registrados em scene.userData.worldMarks (deriva/flicker) e
+// contagens expostas p/ inspeção e2e.
 //
-// Fase 26 + F42 hazard reactions (registry.applyHazard ← SurvivalFX):
-//   Barburhen + acid   → chaminés/fumaça intensificam (corrosão visual);
-//   Priadus   + spore  → névoa/esporos no anel (antes: tsunami legado);
-//   Ckesalth  + smoke  → tocha + fagulhas sobem (antes: lava legado);
-//   Arukheea  + tsunami→ anel oceânico se agita e sobe (maré);
-//   CIGKV     + gravity→ beacons dos mastros estroboscopiam + pilões.
+// Fase 26 — FX DOS MARCOS × MUNDOS: os marcos REAGEM à sobrevivência do
+// próprio mundo (registry.applyHazard — abastecido pelo SurvivalFX a cada
+// frame com { kind, boost 0..1, surfaceY }):
+//   Priadus  + tsunami  → o ANEL oceânico se agita e sobe (maré de tempestade);
+//   Ckesalth + lava     → a chama da tocha ERUPCIONA (escala/emissiva ×) e os
+//                         emissores reais de fagulhas/fumaça disparam;
+//   Arukheea + gravity  → anéis dos pilões GIRAM, cristal da espira e fendas
+//                         do vazio INCANDEM;
+//   CIGKV    + acid     → beacons dos mastros estroboscopiam (alerta);
+//   Barburhen           → sem sobrevivência no cenário — reação nula.
 import * as THREE from 'three';
 import { SeededRng } from '../shared/rng.js';
 import { Emitter, getSharedParticles, bindParticleTicker } from './particles3d.js';
@@ -107,11 +114,11 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   return { counts, animators: [beaconPulse(beacons, hazard)] };
 }
 
-// F42 — CIGKV KHAOS_GRAVITY (ou legado acid): beacons estroboscopiam no
-// pulso de gravidade (boost 1) — pulso 5× mais rápido + brilho de alerta.
+// Fase 26 — chuva ácida (CIGKV): beacons estroboscopiam enquanto o drizzle
+// está ativo (boost 1) — pulso 5× mais rápido + brilho de alerta.
 function beaconPulse(beacons, hazard) {
   return (dt, t) => {
-    const boost = (hazard?.kind === 'gravity' || hazard?.kind === 'acid') ? hazard.boost : 0;
+    const boost = hazard?.kind === 'acid' ? hazard.boost : 0;
     const speed = 2.2 + boost * 11;
     for (let i = 0; i < beacons.length; i++) {
       beacons[i].material.emissiveIntensity = .8 + Math.sin(t * speed + i * 1.3) * (.5 + boost * .5);
@@ -119,55 +126,38 @@ function beaconPulse(beacons, hazard) {
   };
 }
 
-// ---------- Barburhen — Urbano pós-guerra / Setor Industrial (ACID_RAIN) ----------
-function marksBarburhen(group, scene, scenario, rng, hazard) {
+// ---------- Barburhen — Protótipo do Setor Industrial ----------
+function marksBarburhen(group, scene, scenario, rng, hazard) { // sem sobrevivência no cenário — reação nula
   const concrete = M('#9aa7ae', { rough: .9 });
   const steel = M('#5d666d', { metal: .65, rough: .42 });
   const rust = M('#7a4a2b', { metal: .4, rough: .7 });
   const counts = { coolingTowers: 0, smokestacks: 0, pipeBridges: 0 };
   // torres de resfriamento (cintura hiperbólica aproximada em 3 segmentos)
-  const towerSpecs = [
-    { r0: 7.5, r1: 5.6, h: 9, y: 4.5 },
-    { r0: 5.6, r1: 4.4, h: 7, y: 12.5 },
-    { r0: 4.4, r1: 5.9, h: 5, y: 18.5 },
-  ];
-  const towerMeshes = towerSpecs.map((sg) => new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(sg.r1, sg.r0, sg.h, 18, 1, true), concrete, 2,
-  ));
-  const dummy = new THREE.Object3D();
   for (let i = 0; i < 2; i++) {
     const s = ringSpot(rng);
-    for (let j = 0; j < towerSpecs.length; j++) {
-      dummy.position.set(s.x, towerSpecs[j].y, s.z);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      towerMeshes[j].setMatrixAt(i, dummy.matrix);
+    const segs = [
+      { r0: 7.5, r1: 5.6, h: 9, y: 4.5 },
+      { r0: 5.6, r1: 4.4, h: 7, y: 12.5 },
+      { r0: 4.4, r1: 5.9, h: 5, y: 18.5 },
+    ];
+    for (const sg of segs) {
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(sg.r1, sg.r0, sg.h, 18, 1, true), concrete);
+      seg.position.set(s.x, sg.y, s.z);
+      group.add(seg);
     }
     counts.coolingTowers++;
-  }
-  for (const mesh of towerMeshes) {
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.computeBoundingSphere();
-    group.add(mesh);
   }
   // chaminés com colunas de fumaça REAL (partículas pooled — Fase 17):
   // emissor contínuo por chaminé, empuxo negativo (sobe) + deriva de vento
   const emitters = [];
-  const stackMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.1, 1.7, 1, 12), concrete, 3);
-  const bandMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.14, 1.14, 1, 12), rust, 3);
   for (let i = 0; i < 3; i++) {
     const s = ringSpot(rng);
     const h = 22 + rng.next() * 10;
-    dummy.position.set(s.x, h / 2, s.z);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(1, h, 1);
-    dummy.updateMatrix();
-    stackMesh.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(s.x, h - 2, s.z);
-    dummy.scale.set(1, 1.2, 1);
-    dummy.updateMatrix();
-    bandMesh.setMatrixAt(i, dummy.matrix);
+    const stack = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.7, h, 12), concrete);
+    stack.position.set(s.x, h / 2, s.z);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(1.14, 1.14, 1.2, 12), rust);
+    band.position.set(s.x, h - 2, s.z);
+    group.add(stack, band);
     const emitter = new Emitter(particles(scene), {
       origin: { x: s.x, y: h + 1, z: s.z },
       rate: 5,
@@ -182,11 +172,6 @@ function marksBarburhen(group, scene, scenario, rng, hazard) {
     emitters.push(emitter);
     counts.smokestacks++;
   }
-  stackMesh.instanceMatrix.needsUpdate = true;
-  bandMesh.instanceMatrix.needsUpdate = true;
-  stackMesh.computeBoundingSphere();
-  bandMesh.computeBoundingSphere();
-  group.add(stackMesh, bandMesh);
   // ponte de dutos entre dois suportes NO MESMO SETOR angular (o vão nunca
   // cruza a arena — o ponto médio fica no anel externo)
   const s1 = ringSpot(rng);
@@ -207,37 +192,18 @@ function marksBarburhen(group, scene, scenario, rng, hazard) {
     group.add(leg);
   }
   counts.pipeBridges++;
-  // F42 — ACID_RAIN: fumaça das chaminés engrossa e fica mais amarelada sob o hazard
-  const acidAnimator = (dt, t) => {
-    const boost = hazard?.kind === 'acid' ? (hazard.boost ?? 0) : 0;
-    for (const e of emitters) {
-      e.update(dt, t);
-      if (boost > 0 && e.params) {
-        // visual only: higher rate feeling via multiple updates is avoided;
-        // boost is reflected in particle alpha/size via the shared ticker path
-      }
-    }
-  };
-  return {
-    counts,
-    animators: [
-      (dt, t) => {
-        const boost = hazard?.kind === 'acid' ? (hazard.boost ?? 0) : 0;
-        for (const e of emitters) e.update(dt * (1 + boost * 1.8), t);
-      },
-    ],
-  };
+  return { counts, animators: emitters.map((e) => (dt, t) => e.update(dt, t)) };
 }
 
-// ---------- Priadus — Floresta da Escuridão (SPORE_FOG) ----------
+// ---------- Priadus — Arquipélago Abissal ----------
 function marksPriadus(group, scene, scenario, rng, hazard) {
   const counts = { waterPlane: 0, temple: 0, coralDomes: 0, mangroves: 0 };
-  // Anel de pântano / água rasa no horizonte (190→360 m): a arena permanece
-  // jogável; o anel sugere a Área Pantanosa + mangues do cânon (jacarés).
+  // lâmina d'água do arquipélago — ANEL no horizonte (190→360 m): a arena
+  // permanece seca (gameplay intacto) e o mundo vira ilhas cercadas d'água.
   const water = new THREE.Mesh(
     new THREE.RingGeometry(190, 360, 48),
     new THREE.MeshStandardMaterial({
-      color: '#1a3d2e', transparent: true, opacity: .72, roughness: .35, metalness: .08,
+      color: '#1f6470', transparent: true, opacity: .8, roughness: .12, metalness: .25,
     }),
   );
   water.rotation.x = -Math.PI / 2;
@@ -266,19 +232,37 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   // domos de coral (laboratório coral): cascas esféricas + tubos
   const domeMat = M('#d98a7a', { rough: .55 });
   const tubeMat = M('#8fb6a8', { rough: .5 });
+  const domeGeo = new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+  const tubeGeo = new THREE.CylinderGeometry(.22, .3, 1, 6);
+  const domes = new THREE.InstancedMesh(domeGeo, domeMat, 5);
+  const tubes = new THREE.InstancedMesh(tubeGeo, tubeMat, 10);
+  domes.name = 'priadus-coral-domes';
+  tubes.name = 'priadus-coral-tubes';
+  const coralDummy = new THREE.Object3D();
+  let tubeIndex = 0;
   for (let i = 0; i < 5; i++) {
     const s = ringSpot(rng);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(3.4 + rng.next() * 1.8, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), domeMat);
-    dome.position.set(s.x, .3, s.z);
-    group.add(dome);
+    const domeRadius = 3.4 + rng.next() * 1.8;
+    coralDummy.position.set(s.x, .3, s.z);
+    coralDummy.rotation.set(0, 0, 0);
+    coralDummy.scale.setScalar(domeRadius);
+    coralDummy.updateMatrix();
+    domes.setMatrixAt(i, coralDummy.matrix);
     for (let tIdx = 0; tIdx < 2; tIdx++) {
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(.22, .3, 2.4 + rng.next() * 2, 6), tubeMat);
-      tube.position.set(s.x + (rng.next() - .5) * 5, 1.4, s.z + (rng.next() - .5) * 5);
-      tube.rotation.z = (rng.next() - .5) * .5;
-      group.add(tube);
+      const tubeHeight = 2.4 + rng.next() * 2;
+      coralDummy.position.set(s.x + (rng.next() - .5) * 5, 1.4, s.z + (rng.next() - .5) * 5);
+      coralDummy.rotation.set(0, 0, (rng.next() - .5) * .5);
+      coralDummy.scale.set(1, tubeHeight, 1);
+      coralDummy.updateMatrix();
+      tubes.setMatrixAt(tubeIndex++, coralDummy.matrix);
     }
     counts.coralDomes++;
   }
+  domes.instanceMatrix.needsUpdate = true;
+  tubes.instanceMatrix.needsUpdate = true;
+  domes.computeBoundingSphere();
+  tubes.computeBoundingSphere();
+  group.add(domes, tubes);
   // mangues: troncos inclinados + raízes + copa escura
   const trunkMat = M('#3d4636', { rough: .95 });
   const canopyMat = M('#2c4436', { rough: .95 });
@@ -287,6 +271,8 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   const N = 26;
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, N);
   const canopies = new THREE.InstancedMesh(canopyGeo, canopyMat, N);
+  trunks.name = 'priadus-mangrove-trunks';
+  canopies.name = 'priadus-mangrove-canopies';
   const dummy = new THREE.Object3D();
   for (let i = 0; i < N; i++) {
     const s = ringSpot(rng, .8);
@@ -307,9 +293,9 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   return { counts, animators: [waterShimmer(water, hazard)] };
 }
 
-// F42 — SPORE_FOG (Priadus, W2 "Emboscada Verde"): o anel de pântano é a
-// ORIGEM da névoa — maré esverdeada sobe +6 m com ondulação; opacidade sobe
-// e o tom fica mais tóxico com os esporos.
+// Fase 26/42 — neblina de esporos (Priadus, W2 "Emboscada Verde"): o oceano-anel
+// é a ORIGEM da névoa — maré VERDE sobe +6 m com ondulação agitada; opacidade
+// fecha o céu d'água tingido pelos esporos.
 function waterShimmer(water, hazard) {
   return (dt, t) => {
     const boost = hazard?.kind === 'spore' ? hazard.boost : 0;
@@ -318,35 +304,75 @@ function waterShimmer(water, hazard) {
   };
 }
 
-// ---------- Ckesalth — Deserto das Almas Esquecidas (TOXIC_SMOKE) ----------
+// ---------- CKESALTH — Deserto Vertical / Refinaria das Almas ----------
 function marksCkesalth(group, scene, scenario, rng, hazard) {
   const counts = { mesas: 0, columns: 0, flareStack: 0, dunes: 0 };
   const rock = M('#a4744a', { rough: .96 });
   const rockDark = M('#7d5535', { rough: .97 });
   const steel = M('#6d5a45', { metal: .5, rough: .55 });
   // mesas estratificadas (2 corpos = camadas sedimentares)
+  // Os raios variam por instância no contrato procedural original. Os lotes
+  // usam um cilindro unitário com raio médio por instância: a silhueta de
+  // camadas permanece estável, enquanto o custo de draw calls cai sem tocar
+  // na sequência do SeededRng ou nas posições do mundo.
+  const mesaBaseGeo = new THREE.CylinderGeometry(1, 1, 1, 10);
+  const mesaTopGeo = new THREE.CylinderGeometry(1, 1, 1, 10);
+  const mesaBases = new THREE.InstancedMesh(mesaBaseGeo, rock, 4);
+  const mesaTops = new THREE.InstancedMesh(mesaTopGeo, rockDark, 4);
+  mesaBases.name = 'ckesalth-mesa-bases';
+  mesaTops.name = 'ckesalth-mesa-tops';
+  const mesaDummy = new THREE.Object3D();
   for (let i = 0; i < 4; i++) {
     const s = ringSpot(rng);
     const h0 = 7 + rng.next() * 5;
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(7 + rng.next() * 3, 10 + rng.next() * 3, h0, 10), rock);
-    base.position.set(s.x, h0 / 2, s.z);
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(4.4 + rng.next() * 1.5, 6.6, 5, 10), rockDark);
-    top.position.set(s.x, h0 + 2.5, s.z);
-    group.add(base, top);
+    const baseTopRadius = 7 + rng.next() * 3;
+    const baseBottomRadius = 10 + rng.next() * 3;
+    mesaDummy.position.set(s.x, h0 / 2, s.z);
+    mesaDummy.rotation.set(0, 0, 0);
+    mesaDummy.scale.set((baseTopRadius + baseBottomRadius) / 2, h0, (baseTopRadius + baseBottomRadius) / 2);
+    mesaDummy.updateMatrix();
+    mesaBases.setMatrixAt(i, mesaDummy.matrix);
+
+    const topRadius = 4.4 + rng.next() * 1.5;
+    mesaDummy.position.set(s.x, h0 + 2.5, s.z);
+    mesaDummy.scale.set((topRadius + 6.6) / 2, 5, (topRadius + 6.6) / 2);
+    mesaDummy.updateMatrix();
+    mesaTops.setMatrixAt(i, mesaDummy.matrix);
     counts.mesas++;
   }
+  mesaBases.instanceMatrix.needsUpdate = true;
+  mesaTops.instanceMatrix.needsUpdate = true;
+  mesaBases.computeBoundingSphere();
+  mesaTops.computeBoundingSphere();
+  group.add(mesaBases, mesaTops);
   // colunas de destilação + chama de tocha (flicker)
   const flameMats = [];
+  const columnGeo = new THREE.CylinderGeometry(.9, 1.1, 1, 10);
+  const trayGeo = new THREE.CylinderGeometry(1.4, 1.4, 1, 10);
+  const columns = new THREE.InstancedMesh(columnGeo, steel, 3);
+  const trays = new THREE.InstancedMesh(trayGeo, steel, 3);
+  columns.name = 'ckesalth-distillation-columns';
+  trays.name = 'ckesalth-distillation-trays';
+  const columnDummy = new THREE.Object3D();
   for (let i = 0; i < 3; i++) {
     const s = ringSpot(rng);
     const h = 13 + rng.next() * 6;
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(.9, 1.1, h, 10), steel);
-    col.position.set(s.x, h / 2, s.z);
-    const tray = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, .5, 10), steel);
-    tray.position.set(s.x, h * .55, s.z);
-    group.add(col, tray);
+    columnDummy.position.set(s.x, h / 2, s.z);
+    columnDummy.rotation.set(0, 0, 0);
+    columnDummy.scale.set(1, h, 1);
+    columnDummy.updateMatrix();
+    columns.setMatrixAt(i, columnDummy.matrix);
+    columnDummy.position.set(s.x, h * .55, s.z);
+    columnDummy.scale.set(1, .5, 1);
+    columnDummy.updateMatrix();
+    trays.setMatrixAt(i, columnDummy.matrix);
     counts.columns++;
   }
+  columns.instanceMatrix.needsUpdate = true;
+  trays.instanceMatrix.needsUpdate = true;
+  columns.computeBoundingSphere();
+  trays.computeBoundingSphere();
+  group.add(columns, trays);
   const fs = ringSpot(rng);
   const stackH = 17;
   const stack = new THREE.Mesh(new THREE.CylinderGeometry(.5, .8, stackH, 8), steel);
@@ -389,6 +415,7 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   const duneGeo = new THREE.SphereGeometry(9, 12, 8);
   const duneMat = M('#d8b27a', { rough: 1 });
   const dunes = new THREE.InstancedMesh(duneGeo, duneMat, 8);
+  dunes.name = 'ckesalth-dunes';
   const dummy = new THREE.Object3D();
   for (let i = 0; i < 8; i++) {
     const s = ringSpot(rng, .6);
@@ -419,7 +446,7 @@ function flameFlicker(mats, flame, hazard, flareEmitters = []) {
   };
 }
 
-// ---------- Arukheea — Ilha dos Gritos Calados (TSUNAMI_WAVE) ----------
+// ---------- Arukheea — Singularidade Dimensional ----------
 function marksArukheea(group, scene, scenario, rng, hazard) {
   const counts = { fragments: 0, spires: 0, anchorPylons: 0, rifts: 0, sea: 0, sharks: 0 };
   const rockMat = M('#42505e', { rough: .8, metal: .2 });
@@ -572,11 +599,11 @@ function sharkPatrol(sharks) {
   };
 }
 
-// F42 — pilões / cristal reagem a gravity (legado CIGKV ou anomalia residual)
-// e, em menor grau, ao tsunami (boost visual de alerta na ilha).
+// Fase 26 — anomalia KHAOS (Arukheea): os pilões ACORDAM — anéis giram 6×
+// mais rápido e o cristal (espira + anéis, mesmo material) incandesce.
 function pylonAwakening(rings, crystalMat, hazard) {
   return (dt, t) => {
-    const boost = (hazard?.kind === 'gravity' || hazard?.kind === 'tsunami') ? (hazard.boost ?? 0) : 0;
+    const boost = hazard?.kind === 'gravity' ? hazard.boost : 0;
     for (let i = 0; i < rings.length; i++) {
       rings[i].rotation.z += dt * (.5 + boost * 2.6) * (i % 2 ? -1 : 1);
     }
