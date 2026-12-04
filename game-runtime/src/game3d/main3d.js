@@ -670,6 +670,11 @@ export class Game3D {
       if (k === 'c' && !e.repeat) this.input.crouch = !this.input.crouch; // Fase 5 — agachar (toggle)
       // Task 62 — alternância 1ª/3ª pessoa (V)
       if (k === 'v' && !e.repeat) this.toggleView();
+      // F72 — POV INTERIOR da viagem (X): câmera sentada no lugar 0 do comboio
+      if (k === 'x' && !e.repeat && this.trainRide && !this.trainRide.done) {
+        const mode = this.trainRide.toggleCameraMode();
+        this.hud?.feed('ZU', mode === 'interior' ? 'POV INTERIOR — sentado no seu lugar no salão do comboio (X volta ao cinema).' : 'CÂMERA CINEMATOGRÁFICA — vista externa da viagem (X volta ao POV interior).', '');
+      }
       // Fase 5 — espectador: troca o operativo acompanhado
       if (k === 'arrowleft' && !e.repeat) this.spectateCycle(-1);
       if (k === 'arrowright' && !e.repeat) this.spectateCycle(1);
@@ -969,7 +974,7 @@ export class Game3D {
 
   // Task 53/68 — fases do protocolo no HUD/rádio ZU (a bordo).
   #onTrainPhase(phase) {
-    if (phase === 'embarque') this.hud.feed('ZU', 'EMBARQUE — todos os operativos a bordo. Portas fechando.', 'warn');
+    if (phase === 'embarque') this.hud.feed('ZU', 'EMBARQUE — todos os operativos a bordo. Portas fechando. X = POV interior do seu lugar.', 'warn');
     else if (phase === 'em_rota') {
       this.hud.setMatchStatus('TREM EM ROTA // PORTAS FECHADAS');
       this.hud.feed('ZU', 'Em rota à estação do mundo — ataques liberados apenas 15 s APÓS a chegada.', 'warn');

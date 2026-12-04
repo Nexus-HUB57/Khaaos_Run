@@ -297,12 +297,12 @@ test('F71 — VIDRO REAL: janelas do vagão da câmera TRANSPARENTES com brilho 
   ride.dispose();
 });
 
-test('F71 — BUDGET: malha total inalterada (≤ 140) e custos por frame sem explosão', () => {
+test('F71/F72 — BUDGET: malha total ≤ 147 (F72: +7 anatomia sentada) e custos por frame sem explosão', () => {
   const scene = makeScene();
   const ride = new TrainRide({ scene, route: ROUTE });
   let total = 0;
   ride.group.traverse((o) => { if (o.isMesh || o.isInstancedMesh) total++; });
-  assert.ok(total <= 140, `malha total ≤ 140 (${total}) — partida/esteira/vidro NÃO acrescentam malha`);
+  assert.ok(total <= 147, `malha total ≤ 147 (${total}) — F72 acrescenta APENAS os 7 coletores da anatomia`);
   // orçamento por frame: via inalterada (dwell) = ZERO escritas de esteira
   for (let i = 0; i < 30; i++) ride.update(1 / 60);
   ride.elapsedMs = ZU_TRAIN.ARRIVAL_MS + 900; // chegada: via total estabiliza

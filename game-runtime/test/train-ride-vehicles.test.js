@@ -83,6 +83,11 @@ test('rodas NOS trilhos em TODO o veículo: 12 veículos × 2 bogies × 4 rodas 
     W, W, W, W,                            // pedestal + coxim + encosto + apoio de cabeça
     W * 2,                                 // braços laterais (2 por assento)
     W, W,                                  // operativos (corpo/cabeça)
+    // F72 — anatomia SENTADA do ocupante (viagem habitada): pelve + 6 membros
+    // em cápsula (2 por membro par × 10 lugares) — gramática Fase 9, SSOT zuRideFx
+    W,                                     // pelve (um por operativo)
+    W * 2, W * 2, W * 2,                   // coxas + canelas + pés
+    W * 2, W * 2, W * 2,                   // braços + antebraços + mãos
     18,                                    // F71 — piers da parede envidraçada (10 face −Z + 8 face +Z)
   ].sort((a, b) => a - b);
   assert.deepEqual(byCount, expected, 'partes repetidas EXATAMENTE nas instâncias projetadas');
@@ -214,13 +219,13 @@ test('cameraPose determinística e sem NaN em toda a viagem', () => {
   ride.dispose();
 });
 
-test('custo da composição completa: ≤ 140 draw calls e ≥ 28 InstancedMesh (F71: −3 paredes +1 pier envidraçado)', () => {
+test('custo da composição completa: ≤ 147 draw calls e ≥ 35 InstancedMesh (F72: +7 anatomia sentada — 1 dc por parte × salão habitado)', () => {
   const scene = makeScene();
   const ride = new TrainRide({ scene, route: ROUTE });
   const { meshes, instanced } = collect(ride);
-  assert.ok(instanced.length >= 28, `${instanced.length} coletores instanciados`);
+  assert.ok(instanced.length >= 35, `${instanced.length} coletores instanciados`);
   const total = meshes.length + instanced.length;
-  assert.ok(total <= 140, `malha total ≤ 140 (${total}) — comboio completo sem explosão de draw calls`);
+  assert.ok(total <= 147, `malha total ≤ 147 (${total}) — comboio completo sem explosão de draw calls`);
   ride.dispose();
 });
 

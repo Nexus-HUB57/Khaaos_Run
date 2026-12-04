@@ -5,13 +5,14 @@
 > Plataforma Battle Royale multi-mundo com possibilidade futura de recompensa de referência de até **US$ 1.000.000**, condicionada a regras e aprovações próprias; não é oferta, promessa ou garantia atual.
 > O jogador se alista voluntariamente, assume o posto de **Zheers** e atravessa uma sequência de *Rings* (mundos) que funcionam como filtros psicológicos, táticos e econômicos progressivos.
 
-> **Nível Devs Ph.D — snapshot 2026-11-12 (main `7e96ddf`):** 356 PRs mesclados no GitHub · 309 `.cpp` + 303 headers e 136.618 linhas nos arquivos C++ versionados em `Unreal/**` · 52 workflows · 9 arquivos Terraform · 17/17 Playwright E2E · 16 WebPs realistas do Lote 4 (8 masculinos, 8 femininos) no perfil e no lobby. O staging Render passou health/readiness com Postgres e Redis; build/cook real UE5.8 ainda depende de runner licenciado.
+> **Nível Devs Ph.D — snapshot 2026-12-04 (main `f63b518`):** 420+ PRs mesclados no GitHub · 54 workflows · suíte do runtime 3D com **1.481 testes (1.468 pass / 0 fail / 13 skip de infra)** · trem do Zu como trem de passageiros REAL (F67→F72: anatomia de passageiros sentados, POV interior, armamentos com loot real) · plataforma gcodegames.top espelha o main automaticamente com verificação de hash e rollback. Build/cook real UE5.8 ainda depende de runner licenciado.
 
 ---
 
 ## Sumário
 
 - [Status do Projeto](#status-do-projeto)
+- [Trem do Zu — Viagem Habitada (F67→F72)](#trem-do-zu--viagem-habitada-f67f72)
 - [Vertical Slice de Personagens CIGKV](#vertical-slice-de-personagens-cigkv)
 - [Qualidade de assets 3D CIGKV](#qualidade-de-assets-3d-cigkv)
 - [Realismo máximo dos avatares CIGKV](#realismo-máximo-dos-avatares-cigkv)
@@ -600,6 +601,19 @@ cruzada por mundo). Evidências visuais E2E: `artifacts/f48-validate-*.png`
 (captura headless WebGL dos 5 mundos, técnica rAF → canvas.toDataURL).
 
 ---
+
+## Trem do Zu — Viagem Habitada (F67→F72)
+
+O ingresso dos Rings pelo **trem oficial do Zu** (10 vagões × 10 operativos, chegada em cadência de 5 s por vagão) virou um trem de passageiros REAL, ponta a ponta:
+
+- **Anatomia ferroviária (F67)**: locomotiva com nariz aerodinâmico, pantógrafo articulado e bogies rodantes; vagões com teto curvo, janelas individuais, portas deslizantes de folha dupla e fole entre veículos; viaduto elevado contínuo sob todo o comboio (~200 peças em ~17 draw calls).
+- **Assentos individuais por operativo (F68)**: poltrona ferroviária completa por lugar (pedestal, coxim, encosto, apoio de cabeça e braços) com a IDENTIDADE do operativo pintada no assento (paleta do colete; lugar 0 = âmbar, o do jogador).
+- **Vagão de armamentos com loot REAL (F68)**: os 6 caixotes ZU recebem o plano determinístico do seed (`armoryDropPlan` — mesma função da autoridade), despertam NA CHEGADA (`armoryActivate`) e instanciam o loot `loot-zu-<crate>` na doca de resgate com o MESMO catálogo/rolagem do loot de solo (RNG dedicado `<seed>:zu-armory`, sem tocar nos streams das partidas).
+- **Realismo físico da viagem (F70/F71)**: 96 rodas girando sem deslizamento, catenária + travessas em paralaxe, farol volumétrico, faísca do pantógrafo, sway/bounce ∝ velocidade, som procedural (rumble/clack/apito/freio) e vidro REAL nas janelas.
+- **Estação canônica (F69)**: plataforma na grade de desembarque 10×10, marquise terminal acima do envelope do trem e doca de resgate com pads nas poses reais do loot — autovalidada pelo guarda-canônico do pipeline de IA.
+- **VIAGEM HABITADA (F72)**: os 10 lugares do vagão da câmera ganham passageiros ANATÔMICOS sentados (pelve elíptica, membros em cápsula com juntas esféricas, tronco cônico V-taper, crânio oval — gramática Fase 9) com respiração e micro-olhar determinísticos por lugar (SSOT `src/shared/zuRideFx.js`); tecla **X** alterna a câmera cinematográfica pelo **POV INTERIOR sentado no lugar 0** — o salão, os co-passageiros e a paisagem passando pela banda de janelas. 7 InstancedMesh novos; orçamento de malha 147 dc (pinado por teste).
+
+Cobertura: `test/zu-ride-anatomy.test.js` (9), `test/zu-ride-realism.test.js`, `test/train-ride-vehicles.test.js`, `test/zu-armory.test.js`, `test/zu-station.test.js`, `test/zu-train-protocol.test.js` — suíte completa 1.481 testes, 0 falhas.
 
 ## Protocolos de Ingresso (Zu)
 
