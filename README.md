@@ -5,7 +5,7 @@
 > Plataforma Battle Royale multi-mundo com possibilidade futura de recompensa de referência de até **US$ 1.000.000**, condicionada a regras e aprovações próprias; não é oferta, promessa ou garantia atual.
 > O jogador se alista voluntariamente, assume o posto de **Zheers** e atravessa uma sequência de *Rings* (mundos) que funcionam como filtros psicológicos, táticos e econômicos progressivos.
 
-> **Nível Devs Ph.D — snapshot 2026-12-04 (main `f63b518`):** 420+ PRs mesclados no GitHub · 54 workflows · suíte do runtime 3D com **1.481 testes (1.468 pass / 0 fail / 13 skip de infra)** · trem do Zu como trem de passageiros REAL (F67→F72: anatomia de passageiros sentados, POV interior, armamentos com loot real) · plataforma gcodegames.top espelha o main automaticamente com verificação de hash e rollback. Build/cook real UE5.8 ainda depende de runner licenciado.
+> **Nível Devs Ph.D — snapshot 2026-12-04 (main `779c5f4`):** 420+ PRs mesclados no GitHub · 54 workflows · suíte do runtime 3D com **1.482 testes (1.469 pass / 0 fail / 13 skip de infra)** · trem do Zu como trem de passageiros REAL (F67→F72: anatomia de passageiros sentados, POV interior, armamentos com loot real) · plataforma gcodegames.top espelha o main automaticamente com verificação de hash e rollback. Build/cook real UE5.8 ainda depende de runner licenciado.
 
 ---
 
@@ -172,6 +172,20 @@ O número de 217,91 FPS registrado no relatório é **server-equivalente do prox
 ## Otimização visual dos mundos — Priadus e Ckesalth
 
 O ciclo de otimização por `THREE.InstancedMesh` agrupa elementos repetidos dos marcos fora da área jogável, reduzindo objetos no grafo de cena sem alterar gameplay, posições determinísticas, hazards ou contadores canônicos.
+
+### Métricas auditáveis da entrega
+
+As métricas abaixo são calculadas contra o commit-base `e643735` e o commit da implementação `3dbb7e9`, usando `git diff --numstat`. “Linhas tocadas” é a soma de adições e remoções; não representa linhas finais do arquivo nem FPS medido.
+
+| Escopo | Adicionadas | Removidas | Linhas tocadas | Saldo líquido |
+|--------|------------:|----------:|---------------:|--------------:|
+| Implementação (`worldmarks3d.js`) | 135 | 108 | **243** | +27 |
+| Testes (`worldmarks.test.js`) | 35 | 15 | **50** | +20 |
+| Código + testes | **170** | **123** | **293** | **+47** |
+| Documentação (`README` + 3 docs) | 189 | 0 | 189 | +189 |
+| **Entrega completa — 6 arquivos** | **359** | **123** | **482** | **+236** |
+
+Assim, o total atualizado desta otimização é de **482 linhas tocadas**, sendo **293 linhas de código/testes** e **189 linhas de documentação**. A implementação reduziu o número de objetos repetidos no grafo de cena sem alegar FPS de GPU; a medição gráfica permanece condicionada ao runner UE5.8 licenciado.
 
 ### Priadus/W2 — A Floresta da Escuridão
 
