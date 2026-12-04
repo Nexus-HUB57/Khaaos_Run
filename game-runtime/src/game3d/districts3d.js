@@ -89,8 +89,8 @@ const KITS = {
     // F66 — DOCX de referência: LAGO com "pontes em deterioração" + "pequenas
     // ilhas espalhadas" (ancorados ao espelho d'água, ver bloco canônico
     // adiante); "esqueletos e corpos apodrecendo em meio às folhagens".
-    0: { waterpool: 3, mudpatch: 2, mangrove: 2, hut: 1, walkway: 1, roots: 2, coral: 2, carnplant: 2, mist: 2, lake: 1, skeleton: 1, rotcorpse: 1 },   // Área Pantanosa
-    1: { mangrove: 3, hut: 1, walkway: 1, mudpatch: 1, labdome: 1, fallenlog: 2, sporesac: 2, carnplant: 2, mist: 2, skeleton: 1, rotcorpse: 1 }, // O Bosque
+    0: { waterpool: 3, mudpatch: 2, mangrove: 2, hut: 1, walkway: 1, roots: 2, coral: 2, carnplant: 2, snaptrap: 2, mist: 2, lake: 1, skeleton: 1, rotcorpse: 1 },   // Área Pantanosa
+    1: { mangrove: 3, hut: 1, walkway: 1, mudpatch: 1, labdome: 1, fallenlog: 2, sporesac: 2, carnplant: 2, snaptrap: 1, mist: 2, skeleton: 1, rotcorpse: 1 }, // O Bosque
     2: { waterpool: 1, walkway: 1, statue: 2, totem: 2, sporesac: 1, roots: 1, mist: 1, rotcorpse: 1 },             // Área de Caça
     3: { templestep: 1, statue: 2, brazier: 2, fallenlog: 1, mist: 1 },                                // Templo Antigo
     4: {},
@@ -252,6 +252,7 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
         skeleton: { sMin: 1, sMax: 1.1, size: 2.8, gap: 10 },   // construção inacabada W1
         collapse: { sMin: .95, sMax: 1.15, size: 2.2, gap: 8 }, // desabamento W1
         carnplant: { sMin: .9, sMax: 1.3, size: 1.2, gap: 4.5 },// flora carnívora W2
+        snaptrap: { sMin: .85, sMax: 1.25, size: 1.2, gap: 5 }, // T08 — planta-armadilha articulada W2
         // F48 — fidelidade canônica W4/CIGKV
         strawhut: { sMin: .9, sMax: 1.2, size: 1.8, gap: 7 },   // chalé de palha W4
         oilbarrel: { sMin: .85, sMax: 1.1, size: .9, gap: 3.5 },// barril de óleo W4
@@ -335,7 +336,7 @@ const SHADOW_SIZE = {
   rail: 3.4,   // F42 — trilho da estação ferroviária (W1)
   palmtree: 1.8, prisonwall: 2.8, lighthouse: 2.2, whaleribs: 3.0, shipwreck: 3.2,
   // F43 — detalhes fiéis ao README por mundo
-  skeleton: 3.6, collapse: 2.8, carnplant: 1.2,
+  skeleton: 3.6, collapse: 2.8, carnplant: 1.2, snaptrap: 1.2,
   // F48 — W4 chalés/barris + CIGKV parque canônico
   strawhut: 3.0, oilbarrel: 1.0, boulder: 2.0, ancienttree: 5.0,
   // T74 — canon W3/W4/CIGKV
@@ -1207,6 +1208,61 @@ const BUILDERS = {
     return g;
   },
 
+  // T08 — W2 PRIADUS (DOCX: FLORA CARNÍVORA): planta-armadilha articulada —
+  // roseta de 5 folhas (m.vine) + caule (m.swampRoot) + cabeça com DUAS
+  // mandíbulas em bisagra real (meia esfera .22) com 7 dentes ácidos
+  // inclinados para dentro cada + isca ácida bioluminescente; abre/cerra no
+  // animator (mordida rápida ~.4s, abertura lenta — k³), determinístico por t
+  // (stateless, sem NaN).
+  snaptrap(m) {
+    const g = new THREE.Group();
+    g.name = 'snaptrap';
+    const rosette = new THREE.Group(); rosette.name = 'rosette';
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const leaf = new THREE.Mesh(new THREE.CylinderGeometry(.02, .05, .8, 5), m.vine);
+      leaf.position.set(Math.cos(a) * .3, .1, Math.sin(a) * .3);
+      leaf.rotation.set(Math.sin(a) * 1.15, 0, -Math.cos(a) * 1.15);
+      leaf.castShadow = true;
+      rosette.add(leaf);
+    }
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(.06, .1, .55, 6), m.swampRoot);
+    stem.position.y = .3; stem.castShadow = true;
+    const head = new THREE.Group(); head.name = 'head'; head.position.y = .72;
+    const hingeA = new THREE.Group(); hingeA.name = 'jawA';
+    const jawTop = new THREE.Mesh(
+      new THREE.SphereGeometry(.22, 8, 6, 0, Math.PI * 2, 0, Math.PI * .5), m.acid);
+    jawTop.scale.set(1, .55, 1); jawTop.castShadow = true;
+    hingeA.add(jawTop);
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      const tooth = new THREE.Mesh(new THREE.ConeGeometry(.035, .16, 4), m.acid);
+      tooth.position.set(Math.cos(a) * .17, .05, Math.sin(a) * .17);
+      tooth.rotation.set(Math.sin(a) * .85, 0, -Math.cos(a) * .85); // para dentro
+      hingeA.add(tooth);
+    }
+    const hingeB = new THREE.Group(); hingeB.name = 'jawB';
+    const jawBot = new THREE.Mesh(
+      new THREE.SphereGeometry(.22, 8, 6, 0, Math.PI * 2, Math.PI * .5, Math.PI * .5), m.acid);
+    jawBot.scale.set(1, .55, 1); jawBot.castShadow = true;
+    hingeB.add(jawBot);
+    for (let i = 0; i < 7; i++) {
+      const a = ((i + .5) / 7) * Math.PI * 2;
+      const tooth = new THREE.Mesh(new THREE.ConeGeometry(.035, .16, 4), m.acid);
+      tooth.position.set(Math.cos(a) * .17, -.05, Math.sin(a) * .17);
+      tooth.rotation.set(-Math.sin(a) * .85, 0, Math.cos(a) * .85); // para dentro
+      hingeB.add(tooth);
+    }
+    const lure = new THREE.Mesh(new THREE.SphereGeometry(.11, 8, 6), m.acid);
+    lure.position.y = .12;
+    head.add(hingeA, hingeB, lure);
+    hingeA.rotation.x = .55; hingeB.rotation.x = -.55; // estado inicial: aberta
+    g.add(rosette, stem, head);
+    g.userData.snap = { a: hingeA, b: hingeB }; // coletor T08 (bisagras)
+    g.userData.pulse = lure;                    // isca pulsa (contrato F43)
+    return g;
+  },
+
   // ════════ F48 — fidelidade canônica (README W4/CIGKV) ════════
 
   // CHALÉ DE PALHA (W4): "chalés de palha em ruínas ou destruídos pelo fogo".
@@ -1959,6 +2015,7 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
   const flames = [];     // fogo: { mesh, base, phase }
   const spinners = [];   // anéis quânticos / rotores: { obj, axis, speed, phase }
   const pulses = [];     // F43 — bioluminescência: { mesh, base, phase }
+  const snappers = [];   // T08 — plantas-armadilha: { a, b, phase } (bisagras)
 
   // ---------- patches de solo ----------
   const patchGeo = new THREE.CircleGeometry(1, 26);
@@ -2040,6 +2097,7 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
       const mesh = g.userData.pulse;
       pulses.push({ mesh, base: mesh.material.emissiveIntensity ?? 1, phase: variantRng.next() * 6.28 });
     }
+    if (g.userData?.snap) snappers.push({ a: g.userData.snap.a, b: g.userData.snap.b, phase: variantRng.next() * 6.28 }); // T08
   }
 
   // F40 — as sombras do dressing entram nas BANDAS DE DISTÂNCIA quando o
@@ -2080,6 +2138,18 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
     animators.push((dt, t) => {
       for (const p of pulses) {
         p.mesh.material.emissiveIntensity = p.base * (.72 + Math.sin(t * 2.4 + p.phase) * .28);
+      }
+    });
+  }
+  if (snappers.length) {
+    // T08 — mordida: k = onda 0→1, e = k³ → fechamento rápido (~.4s) e
+    // abertura lenta; stateless/determinístico por t (sem acumulador, sem NaN).
+    animators.push((dt, t) => {
+      for (const s of snappers) {
+        const k = .5 + Math.sin(t * 1.9 + s.phase) * .5;
+        const e = k * k * k;
+        s.a.rotation.x = .55 * (1 - e);
+        s.b.rotation.x = -.55 * (1 - e);
       }
     });
   }
