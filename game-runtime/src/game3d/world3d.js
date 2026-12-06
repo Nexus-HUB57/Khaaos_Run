@@ -57,9 +57,21 @@ const BASELINE_CIGKV = Object.freeze({ // crepúsculo violeta (baseline históri
   exposure: 1.24, envIntensity: .45,
   shadowBias: -0.00028, shadowNormalBias: .018,
 });
+// Errata P1 + decisão do Lucas (2026-12-06, opção A): DIA CLARO COM POÇAS
+// E LAMA — substitui o crepúsculo violeta/âmbar do CIGKV. Sol alto e branco,
+// hemisfério azul claro, chão de terra/lama como rebatida, exposição neutra
+// alta. A baseline violeta segue como `default` p/ cenários desconhecidos.
+const CLEAR_DAY_CIGKV = Object.freeze({
+  sunColor: '#fff3e0', sunIntensity: 2.6,
+  hemiSky: '#bcd6ea', hemiGround: '#8a6f4d', hemiIntensity: 1.25,
+  fillColor: '#9db8d6', fillIntensity: 0.6,
+  backColor: '#e8dcc8', backIntensity: 0.5,
+  exposure: 1.26, envIntensity: .5, // abaixo do deserto (Arukheea 1.3, o mais exposto) e acima da noite (Priadus 1.12)
+  shadowBias: -0.00028, shadowNormalBias: .018,
+});
 export const LIGHTING_PROFILES = Object.freeze({
-  CIGKV: BASELINE_CIGKV,     // baseline violeta — id canônico do mundo-patria
-  default: BASELINE_CIGKV,   // desconhecidos herdam a baseline (mesmo objeto)
+  CIGKV: CLEAR_DAY_CIGKV,   // dia claro com poças e lama (errata P1, opção A)
+  default: BASELINE_CIGKV,   // desconhecidos herdam a baseline violeta
   Barburhen: Object.freeze({ // golden hour urbano — valores F7 recalibrados preservados
     sunColor: '#f0c7a2', sunIntensity: 2.05,
     hemiSky: '#c5d5dc', hemiGround: '#4e5a61', hemiIntensity: 1.04,
@@ -110,7 +122,9 @@ function createSky(scenario) {
       top: { value: new THREE.Color(scenario.sky.top) },
       mid: { value: new THREE.Color(scenario.sky.mid) },
       horizon: { value: new THREE.Color(scenario.sky.horizon) },
-      sunDir: { value: new THREE.Vector3(-.55, .18, -.82).normalize() },
+      // Errata P1 (opção A): o sol do CIGKV é ALTO (dia claro); os demais
+      // mundos mantêm o sol baixo padrão (-.55, .18, -.82).
+      sunDir: { value: new THREE.Vector3(scenario.sunDir?.x ?? -.55, scenario.sunDir?.y ?? .18, scenario.sunDir?.z ?? -.82).normalize() },
       // FIX "mundo vermelho" (parte 3 — causa raiz): abaixo do horizonte o domo
       // era 100% `horizon` (laranja vivo). No paraquedas (135 m), o chão só
       // cobre 440×440 m — todo o "vazio" fora dele mostrava o interior do domo
@@ -946,7 +960,10 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   const lp = lightingProfile(scenario.id);
   scene.userData.lighting = lp;
   const sun = new THREE.DirectionalLight(lp.sunColor, lp.sunIntensity);
-  sun.position.set(-160, 60, -240);
+  // Errata P1 (opção A): o sol do CIGKV é ALTO — a direcional acompanha o
+  // sunDir do cenário; os demais mundos mantêm a posição histórica.
+  if (scenario.sunDir) sun.position.set(scenario.sunDir.x * 300, scenario.sunDir.y * 300, scenario.sunDir.z * 300);
+  else sun.position.set(-160, 60, -240);
   sun.castShadow = true;
   sun.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize);
   sun.shadow.camera.near = 10; sun.shadow.camera.far = 700;

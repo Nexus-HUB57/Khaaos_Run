@@ -66,8 +66,8 @@ Aplicação da bíblia P1 (cores, marcos, luz) no runtime web:
 - **Casas dos Oficiais**: 3 casas em ruína (concreto militar `#8A8F98` +
   madeira velha `#6B4A2F`), uma com telhado tombado — a Khaaos Ville do
   PDF de referência.
-- **Névoa do CIGKV**: de marrom `#57382f` para azul-acinzentada `#5d6f78`,
-  para o contraste sol âmbar × tecnologia fria dominar a cena.
+- **Névoa do CIGKV**: de marrom `#57382f` para azul-acinzentada clara `#b8ccd9`
+  (dia claro — ver correção de clima abaixo; antes `#5d6f78`, do fim de tarde).
 - **Névoa de Priadus**: de azul-marinho quase preto `#2a2f45` para
   verde-esporo `#42584a` — densa, mas legível, nunca preta.
 - **Variação por instância** (anti-repetição): matiz determinística por
@@ -75,6 +75,43 @@ Aplicação da bíblia P1 (cores, marcos, luz) no runtime web:
   troncos/copas de mangue (Priadus), mesas/colunas/bandejas/dunas
   (Ckesalth). Contagens e posições não mudam; nenhum marco hero é
   compartilhado entre mundos.
+
+## Correção de clima — errata visual + decisão do Lucas (2026-12-06)
+
+A P1 foi escrita só com a camada de texto do PDF. A inspeção visual das
+imagens encontrou fotos que contradizem a legenda — documento completo em
+`Docs/P1_Errata_Visual.md`, incorporado à bíblia nesta mesma PR. A correção
+que muda a Fase 2:
+
+- **CIGKV travado em DIA CLARO COM POÇAS E LAMA (opção A, decisão do Lucas
+  em 2026-12-06, 20:18 -03).** Substitui o "fim de tarde, sol baixo âmbar"
+  da P1 e da primeira versão da Fase 2. Não misturar os dois climas.
+- **O que mudou no runtime** (`scenarios.js`, `world3d.js`, `worldmarks3d.js`):
+  céu de crepúsculo violeta (`#160f2e` / `#4a2a4e` / horizonte `#c65a2e`) →
+  céu azul claro de dia (`#5b9bd5` / `#9cc3e5` / horizonte `#dceefb`); sol
+  baixo âmbar → sol alto branco-neutro (`sunDir.y 0,75`, `sunColor #fff3e0`,
+  `sunIntensity 2,6`, hemisfério azul claro `#bcd6ea`); névoa `#5d6f78` →
+  `#b8ccd9` (leve, azul-acinzentada clara); chão sem tint (`#ffffff`) →
+  terra/lama (`groundTint #8a6f4d`); casas dos oficiais de concreto uniforme
+  (`#8A8F98`) → térreas de cores pastéis (`#D9C7A8`, `#C9D4C5`, uma vermelha
+  `#B85C4A`, foto 1 da p. 1); rua de terra com 4 manchas de lama e 5
+  poças-espelho junto às casas, no anel dos marcos (r ≥ 190 m, fora da área
+  jogável como os demais marcos — a primeira versão no centro da arena
+  violava o teste de marcos fora da área jogável e foi movida para o anel).
+- **Mantido da Fase 2:** anel de energia ciano `#00E5FF` do Pátio de
+  Armamento, holowall ciano translúcida com pulso, variação de matiz por
+  instância — nada disso conflita com o dia claro.
+- **Demais correções da errata aplicadas à bíblia (não ao runtime nesta
+  fase):** Prisão do Sol da Noite nunca copiada das fotos p. 41–42 (solar /
+  horta / eólica proibidos); resort de Ckesalth sem mar e sem montanhas
+  (fundo das fotos p. 32 descartado); refinaria sem fundo montanhoso
+  (p. 35); Templo de Priadus é a foto de baixo da p. 26 (Angkor) — a foto
+  de cima é uma mansão colonial, não um templo; clima de Arukheea é o porto
+  cinza da foto 2 da p. 38. Páginas 24–25, 27–29, 33–34, 36–37 e 39–40
+  seguem sem inspeção imagem a imagem (pendente).
+- **Testes atualizados:** névoa e `groundTint` do CIGKV, novo teste de clima
+  travado (céu, sol alto, chão de terra/lama), poças/lama/rua e pastéis no
+  teste Fase 2 de `worldmarks`, e perfil de luz de dia claro em `world3d.js`.
 
 ## Testes
 
@@ -93,10 +130,19 @@ Comando canônico do repo: `npm test` (`node --test test/*.test.js` em
 Resultado local (2026-12-06, `node --test` em `game-runtime/`, three
 0.169.0): testes-alvo `perf3d` + `world-identity-t71` = 28/28 e
 `worldmarks` = 18/18 (incluindo os 4 testes novos da Fase 2). Suíte
-completa: 988 testes, 927 passaram, 61 falharam — as 61 falhas são
-pré-existentes na main pura (984 testes, 923 passaram, 61 falharam, com a
-mesma lista de arquivos: ambiente local sem `server/` e sem os GLBs no
-disco, ex.: `ERR_MODULE_NOT_FOUND: server/room3d.js`). Nenhuma regressão.
+completa na branch da Fase 2: 988 testes, 927 passaram, 61 falharam — as
+61 falhas são pré-existentes na main pura (984 testes, 923 passaram, 61
+falharam, com a mesma lista de arquivos: ambiente local sem `server/` e
+sem os GLBs no disco, ex.: `ERR_MODULE_NOT_FOUND: server/room3d.js`).
+Nenhuma regressão.
+
+**Após a correção de clima (errata, esta PR):** testes-alvo `realism-f41`
++ `world-identity-t71` + `worldmarks` = 49/49 (incluindo os 2 testes novos
+de clima travado e perfil de luz de dia claro, e a atualização dos 2 testes
+F41 que prendiam o CIGKV ao crepúsculo violeta — ver seção de clima acima).
+Suíte completa: 990 testes, 929 passaram, 61 falharam — a lista de testes
+com falha é idêntica à da branch da Fase 2 (as mesmas 61 pré-existentes).
+Nenhuma regressão.
 
 ## O que não foi confirmado
 

@@ -90,7 +90,7 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   const concrete = M('#8d8a80', { rough: .92 });
   const wood = M('#6e5433');
   const steel = M('#4c4f55', { metal: .6, rough: .45 });
-  const counts = { watchtowers: 0, targets: 0, masts: 0, armoryRing: 0, holowall: 0, officerHouses: 0 };
+  const counts = { watchtowers: 0, targets: 0, masts: 0, armoryRing: 0, holowall: 0, officerHouses: 0, dirtRoad: 0, mudPatches: 0, puddles: 0 };
   // Fase 2 (P1) — PÁTIO DE ARMAMENTO: anel de energia CIANO (#00E5FF), a
   // assinatura do CIGKV. Anel no horizonte (r ≥ 190 m, fora da área jogável),
   // visível como marco nomeável sem HUD.
@@ -115,16 +115,20 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   holowall.rotation.y = Math.atan2(-holoSpot.x, -holoSpot.z);
   group.add(holowall);
   counts.holowall++;
-  // Fase 2 (P1) — CASAS DOS OFICIAIS em ruína: concreto militar gasto
-  // (#8A8F98) + madeira velha (#6B4A2F), telhados inclinados — a vila
-  // militar abandonada do PDF de referência (Khaaos Ville).
-  const officerConcrete = M('#8A8F98', { rough: .92 });
+  // Fase 2 (P1) — CASAS DOS OFICIAIS em ruína: madeira velha (#6B4A2F)
+  // nos telhados, telhados inclinados — a vila militar abandonada do PDF
+  // de referência (Khaaos Ville).
+  // Errata P1 (p. 1, foto 1) + decisão do Lucas (opção A): as casas são
+  // TÉRREAS DE CORES PASTÉIS — uma construção VERMELHA — e não um bloco
+  // uniforme de concreto militar. Uma cor pastel por casa, determinística
+  // por índice (sem rng): areia pálida, sálvia pálida e vermelha.
+  const officerPastels = ['#D9C7A8', '#C9D4C5', '#B85C4A'];
   const officerWood = M('#6B4A2F', { rough: .95 });
   for (let i = 0; i < 3; i++) {
     const s = ringSpot(rng);
     const house = new THREE.Group();
     house.name = 'cigkv-officer-house';
-    const body = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 4), officerConcrete);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 4), M(officerPastels[i], { rough: .92 }));
     body.position.set(0, 1.5, 0);
     const roof = new THREE.Mesh(frustumPrism({ wB: 5.4, wT: 1, lB: 4.4, lT: 1, h: 1.6 }), officerWood);
     roof.position.set(0, 3.8, 0);
@@ -134,6 +138,49 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
     house.rotation.y = rng.next() * Math.PI;
     group.add(house);
     counts.officerHouses++;
+  }
+  // Errata P1 (p. 1, foto 1) + decisão do Lucas (opção A): DIA CLARO COM
+  // POÇAS E LAMA — rua de terra com poças espelhadas. Faixa de terra, manchas
+  // de lama e poças-espelho (metalness alto, roughness baixo, cor do céu de
+  // dia claro) ao longo da rua da vila, JUNTO às Casas dos Oficiais — ou seja,
+  // no ANEL dos marcos (r ≥ 190 m), como todos os marcos deste arquivo: fora
+  // da área jogável, zero impacto em colliders/sim. Discos planos no chão,
+  // sem collider — só visual.
+  const roadSpot = ringSpot(rng);
+  const roadAngle = Math.atan2(roadSpot.z, -roadSpot.x); // eixo longo radial
+  const dirX = Math.cos(roadAngle), dirZ = -Math.sin(roadAngle);
+  const latX = Math.sin(roadAngle), latZ = Math.cos(roadAngle);
+  const dirtRoadMat = M('#7A5C3E', { rough: 1 });
+  const dirtRoad = new THREE.Mesh(new THREE.BoxGeometry(56, 0.12, 9), dirtRoadMat);
+  dirtRoad.name = 'cigkv-dirt-road';
+  dirtRoad.position.set(roadSpot.x, 0.06, roadSpot.z);
+  dirtRoad.rotation.y = roadAngle;
+  group.add(dirtRoad);
+  counts.dirtRoad++;
+  const mudMat = M('#6E5138', { rough: 1 });
+  const puddleMat = new THREE.MeshStandardMaterial({
+    color: '#A8C8E0', roughness: .05, metalness: .85,
+    transparent: true, opacity: .85,
+  });
+  for (let i = 0; i < 4; i++) {
+    const along = -20 + i * 13 + (rng.next() - .5) * 4;
+    const lat = (rng.next() - .5) * 5;
+    const mud = new THREE.Mesh(new THREE.CircleGeometry(3.2 + rng.next() * 1.6, 20), mudMat);
+    mud.name = 'cigkv-mud-patch';
+    mud.rotation.x = -Math.PI / 2;
+    mud.position.set(roadSpot.x + along * dirX + lat * latX, 0.14, roadSpot.z + along * dirZ + lat * latZ);
+    group.add(mud);
+    counts.mudPatches++;
+  }
+  for (let i = 0; i < 5; i++) {
+    const along = -22 + i * 11 + (rng.next() - .5) * 4;
+    const lat = (rng.next() - .5) * 5;
+    const puddle = new THREE.Mesh(new THREE.CircleGeometry(1.4 + rng.next() * 1.1, 20), puddleMat);
+    puddle.name = 'cigkv-puddle';
+    puddle.rotation.x = -Math.PI / 2;
+    puddle.position.set(roadSpot.x + along * dirX + lat * latX, 0.16, roadSpot.z + along * dirZ + lat * latZ);
+    group.add(puddle);
+    counts.puddles++;
   }
   // torres de vigia no anel
   for (let i = 0; i < 4; i++) {

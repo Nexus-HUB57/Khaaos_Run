@@ -37,13 +37,18 @@ export const SCENARIOS = Object.freeze({
         Object.freeze({ id: 'WEST', name: 'West Quantum Array', x: -95, z: 0 }),
       ]),
     }),
-    groundTint: '#ffffff',
-    // Fase 2 (P1) — névoa leve AZUL-ACINZENTADA: a assinatura de luz do CIGKV
-    // é o contraste entre o sol âmbar de fim de tarde e a tecnologia fria
-    // (holowall ciano); a névoa marrom anterior apagava esse contraste.
-    fogColor: '#5d6f78',
+    // Errata P1 + decisão do Lucas (2026-12-06, opção A): DIA CLARO COM
+    // POÇAS E LAMA — substitui o "fim de tarde, sol baixo âmbar" da P1 e
+    // da Fase 2. Sol alto e branco, céu azul claro, névoa leve
+    // azul-acinzentada CLARA; chão de terra/lama. Não misturar os dois
+    // climas (as duas fotos da p. 1 do PDF se contradizem; a opção A foi
+    // travada pelo Lucas). O contraste agora é dia claro neutro × tecnologia
+    // fria (holowall ciano); a névoa marrom anterior apagava a cena.
+    groundTint: '#8a6f4d',
+    fogColor: '#b8ccd9',
     treeDensity: 1, // T71 — identidade da vegetação (CIGKV)
-    sky: { top: '#160f2e', mid: '#4a2a4e', horizon: '#c65a2e' },
+    sky: { top: '#5b9bd5', mid: '#9cc3e5', horizon: '#dceefb' },
+    sunDir: { x: -0.25, y: 0.75, z: -0.6 }, // sol alto de dia claro
   }),
   BARBURHEN: Object.freeze({
     id: 'Barburhen',
