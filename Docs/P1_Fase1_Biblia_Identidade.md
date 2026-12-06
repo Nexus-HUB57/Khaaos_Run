@@ -34,18 +34,42 @@ A ambição declarada é criar o próximo FreeFire ou Call of Duty. FreeFire e C
 8. **Variação por instância é regra, não polimento.** Escala, rotação, matiz e assimetria variam por instância, com regra pinada em teste. Nenhum marco hero é repetido sem variação visível.
 9. **O visual precisa comunicar o número do gameplay.** Chuva ácida, anel, fumaça tóxica e neblina de esporos não são decoração: precisam ser legíveis como dano, direção e tempo. Se o jogador não entende o perigo olhando, o visual falhou.
 
+## Errata visual do PDF (2026-12-06)
+
+A P1 foi escrita só com a camada de texto do PDF. A inspeção visual das imagens
+(`Docs/P1_Errata_Visual.md`, págs. 1, 22, 26, 31, 32, 35, 38, 41–44, 46–47)
+encontrou fotos que CONTRADIZEM a legenda ao lado. Regra-mãe: o texto do PDF é
+o cânone; a imagem é referência de clima/massa, nunca de cópia literal.
+
+1. **Arukheea — Prisão do Sol da Noite:** nunca copiar as fotos p. 41–42 literalmente — mostram painéis solares, estufa/horta e turbinas eólicas, que são proibidos. Manter só muralhas, torres de vigia e implantação na colina rochosa.
+2. **Ckesalth — Resort:** nunca copiar o fundo das fotos p. 32 — mar e montanhas/mesas ao fundo são proibidos; o resort fica no deserto plano, com palmeiras caídas.
+3. **Ckesalth — Refinaria:** descartar o fundo montanhoso da foto 2 da p. 35; aproveitar tanques, tubulação, pumpjack e flare.
+4. **Priadus — Templo Antigo:** é a foto de baixo da p. 26 (pirâmide de pedra estilo Angkor). A foto de cima é uma mansão colonial em ruínas — NÃO é templo.
+5. **CIGKV — clima travado pelo Lucas em 2026-12-06: DIA CLARO COM POÇAS E LAMA (opção A).** Substitui o "fim de tarde, sol baixo âmbar" desta bíblia. Não misturar.
+6. **Arukheea — clima de referência:** o porto cinza encoberto da foto 2 da p. 38, não a costa clara com palmeiras da foto 1.
+
+**Pendente:** págs. 24–25, 27–29, 33–34, 36–37, 39–40 não foram inspecionadas
+imagem a imagem; p. 14 (mapa SVG de Barburhen) é texto/diagrama.
+
 ## P1.1 — CIGKV — Campo de Treinamento / Khaaos Ville
 
 **Identidade em uma frase:** vila militar abandonada, casas dos oficiais, contra tecnologia holográfica — concreto e madeira velha contra luz ciano que não deveria estar ali.
 
-- **5 cores dominantes (a aplicar):** ciano holowall `#00E5FF`; concreto militar `#8A8F98`; verde-oliva `#5A6B3F`; âmbar do lugar do jogador `#FFB300`; marrom de árvore antiga e madeira `#6B4A2F`. Distância mínima: o ciano é a cor primária e não aparece como primária em nenhum outro mundo; o âmbar só aparece aqui como cor de lugar do jogador.
+> **Clima travado (errata visual, decisão do Lucas em 2026-12-06, opção A): DIA
+> CLARO COM POÇAS E LAMA.** Dia claro, rua de terra com poças espelhadas,
+> casas térreas de cores pastéis (uma vermelha), céu azul claro com nuvens.
+> Substitui o "fim de tarde, sol baixo âmbar" da versão anterior desta bíblia.
+> Não misturar os dois climas — as duas fotos da p. 1 do PDF se contradizem e
+> a opção A foi travada. Ver `Docs/P1_Errata_Visual.md`.
+
+- **5 cores dominantes (a aplicar):** ciano holowall `#00E5FF`; azul claro de céu de dia `#5B9BD5`; terra/lama `#8A6F4D`; verde-oliva `#5A6B3F`; marrom de árvore antiga e madeira `#6B4A2F`. O âmbar `#FFB300` segue SÓ como cor do lugar do jogador (lugar 0), nunca como cor do sol. Distância mínima: o ciano é a cor primária e não aparece como primária em nenhum outro mundo.
 - **3 marcos nomeáveis, visíveis a 100 m:** (1) Pátio de Armamento circular com anel de energia ciano; (2) Holowall — parede holográfica com stats; (3) Casa dos Oficiais em ruína, com árvore antiga e riacho ao lado.
-- **2 elementos assinatura:** anel de energia ciano do pátio; holowall com stats do operativo.
+- **3 elementos assinatura:** anel de energia ciano do pátio; holowall com stats do operativo; rua de terra com poças espelhadas e lama.
 - **3 materiais assinatura:** concreto militar gasto; madeira velha de casa de oficial; pele/tecido/cabelo do perfil hero (receita master PBR, só aqui como hero).
-- **1 assinatura de luz/névoa:** fim de tarde, sol baixo âmbar `#FFB300` a 15°, névoa leve azul-acinzentada, densidade baixa, exposição neutra. A luz é quente; a tecnologia é fria. Esse contraste é a assinatura.
+- **1 assinatura de luz/névoa:** dia claro, sol alto branco-neutro, céu azul claro `#5B9BD5` no zênite e horizonte azul-pálido `#DCEEFB`, névoa leve azul-acinzentada clara `#B8CCD9`, densidade baixa, exposição neutra-alta. A luz é clara e neutra; a tecnologia é fria. Esse contraste é a assinatura.
 - **Lista explícita de não reutilizar como hero:** anel ciano, holowall, casa de oficial, árvore antiga do pátio, Khael Vance como hero. Nada disso aparece como hero em Barburhen, Priadus, Ckesalth ou Arukheea.
 - **Fauna própria:** nenhuma fauna canônica explicitada no PDF para o CIGKV. Não inventar fauna hero aqui. A vida é humana: operativos, passageiros do Zu, sentinelas.
-- **O que muda no Trem do Zu neste mundo:** estação de treino, pátio visível pela janela, luz âmbar de fim de tarde, interior com holowall de instrução, lugar 0 em âmbar. É o trem "de ida ao treino".
+- **O que muda no Trem do Zu neste mundo:** estação de treino, pátio visível pela janela, luz clara de dia, interior com holowall de instrução, lugar 0 em âmbar. É o trem "de ida ao treino".
 - **Não copiar:** não copiar mapa de treino nem lobby de FreeFire/Call of Duty; a referência é só a legibilidade do primeiro minuto.
 - **Aceite mensurável:** Pátio, holowall e Khael Vance reconhecíveis em screenshot sem HUD; teste cego com identificação correta de CIGKV em ≥80% das tentativas; FPS real no navegador medido e registrado por preset (Low/Medium/High/Ultra), sem usar o proxy de 217,91 FPS como evidência; nenhum asset hero de outro mundo visível na cena de abertura.
 
@@ -70,6 +94,7 @@ A ambição declarada é criar o próximo FreeFire ou Call of Duty. FreeFire e C
 
 - **5 cores dominantes (a aplicar):** verde-pântano escuro `#1E3A24`; verde-esporo `#7ED957`; marrom de mangue retorcido `#4A3220`; cinza-névoa `#A8B8A0`; violeta alucinógeno `#7A4A8C`. Distância mínima: o violeta de esporo é o acento que separa Priadus de Barburhen (onde o acento é verde-ácido); o verde aqui é escuro e fechado, contra o musgo vivo e aberto de Barburhen.
 - **3 marcos nomeáveis, visíveis a 100 m:** (1) Templo Antigo, silhueta dominante no fim do anel; (2) Lago com pontes em deterioração e pequenas ilhas; (3) Matadouro, zona de extração.
+- **Errata visual (p. 22, 26):** o Templo Antigo é a foto de BAIXO da p. 26 — pirâmide de pedra estilo Angkor, portão esculpido, musgo tomando a pedra. A foto de CIMA da p. 26 é uma mansão colonial/plantation em ruínas sobre pântano — NÃO é templo e nunca pode ser modelada como marco. A névoa de referência é cinza (p. 22), não verde-vivo.
 - **2 elementos assinatura:** neblina de esporos — partículas visíveis, cor e densidade próprias; pontes em deterioração sobre o lago.
 - **3 materiais assinatura:** tronco de mangue retorcido; folha e flora carnívora; pedra de templo coberta de limo.
 - **1 assinatura de luz/névoa:** luz filtrada por dossel, sol quase invisível, névoa verde-esporo densa, visibilidade curta, exposição baixa. Hora: entardecer fechado. A névoa é a assinatura — não é fog genérico.
@@ -85,6 +110,7 @@ A ambição declarada é criar o próximo FreeFire ou Call of Duty. FreeFire e C
 
 - **5 cores dominantes (a aplicar):** areia pálida `#E8D9A8`; laranja-chama `#FF6A00`; preto-óleo `#1A1512`; ferrugem de refinaria `#9A4A1A`; branco-osso `#F2EAD8`. Distância mínima: o laranja-chama é a luz primária e não aparece como primária em nenhum outro mundo; a areia pálida é a cor de chão dominante, contra o barro rachado escuro de Barburhen e o verde escuro de Priadus.
 - **3 marcos nomeáveis, visíveis a 100 m:** (1) Refinaria de Petróleo, no centro; (2) Mesa estratificada maior, com chaminé fumegando; (3) Resort Abandonado, sem montanhas e sem mar ao fundo — apenas deserto e palmeiras caídas.
+- **Errata visual (p. 31, 32, 35):** nunca copiar o fundo das fotos da p. 32 — mar e montanhas/mesas ao fundo são proibidos; o resort fica no deserto plano, aproveitando só a estrutura de concreto em ruína. Da refinaria, aproveitar tanques, tubulação, pumpjack e flare e descartar o fundo montanhoso da foto 2 da p. 35. A piscina verde estagnada do resort (p. 31) NÃO é lagoa de petróleo — não confundir os dois verdes.
 - **2 elementos assinatura:** lagoa de petróleo em chamas; palmeira derrubada com raízes arrancadas.
 - **3 materiais assinatura:** areia com brilho de óleo; metal de refinaria queimado; palha e madeira de vilarejo beduíno.
 - **1 assinatura de luz/névoa:** sol alto e branco, calor tremeluzindo, fumaça tóxica laranja-escura subindo da refinaria, névoa de calor no horizonte. Hora: meio-dia. Exposição alta. A luz é o fogo — não há sombra fria aqui.
@@ -104,6 +130,7 @@ A ambição declarada é criar o próximo FreeFire ou Call of Duty. FreeFire e C
 - **3 materiais assinatura:** pedra da prisão com grades enferrujadas; palha carbonizada de chalé queimado; metal enferrujado de fábrica de óleo de baleia.
 - **1 assinatura de luz/névoa:** céu aberto com sol baixo e frio, névoa marinha salgada, luz dura nas ameias, sombras longas. Hora: fim de tarde frio. Exposição neutra com contraste alto. A luz é dura; o lugar é rústico e degradado.
 - **Lista explícita de não reutilizar como hero:** torre da prisão, helicóptero, fábrica de óleo de baleia, chalé queimado, barril de óleo em chamas. Nada disso aparece como hero em outro mundo. E, por regra do PDF: nada de painéis solares, nada de horta, ambiente mais rústico e degradado, com mais arames farpados, cercas em curto-circuito e faíscas.
+- **Errata visual (p. 38, 41–42):** nunca copiar as fotos da Prisão (p. 41–42) literalmente — elas mostram painéis solares, estufa/horta e turbinas eólicas, que são proibidos. Aproveitar só muralhas, torres de vigia e a implantação da fortaleza na colina rochosa. O clima de referência é o porto cinza encoberto da foto 2 da p. 38 (navio enferrujado, guindaste, névoa), não a costa clara com palmeiras da foto 1.
 - **Fauna própria:** tubarão (hero, no mar), ave carnicenta (hero, em círculo baixo sobre o Cemitério das Baleias). Gaivota consta na lista geral de animais do jogo e é coerente com a costa, mas não está atribuída a um mundo no texto do PDF — usar apenas como fundo costeiro, nunca como hero, até confirmação em cena.
 - **O que muda no Trem do Zu neste mundo:** estação portuária, paisagem de mar, prisão e fábrica pela janela, luz fria de fim de tarde, som de mar, gaivotas e metal enferrujado, faíscas de cerca em curto-circuito na chegada.
 - **Não copiar:** não copiar ilha pirata genérica; a referência é só a legibilidade de uma silhueta monumental vista de qualquer ponto do mapa.
