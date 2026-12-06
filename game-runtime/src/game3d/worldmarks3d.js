@@ -51,6 +51,22 @@ function ringSpot(rng, angleJitter = 1.4) {
 
 const noShadow = (m) => { m.castShadow = false; m.receiveShadow = false; return m; };
 
+// Fase 2 — variação por instância: matiz determinística por instância
+// (setColorAt) para que lotes instanciados não pareçam cópias. Usa o rng da
+// cena — determinístico por seed; não altera contagens nem posições.
+const _varyColor = new THREE.Color();
+function varyInstanceHue(inst, i, rng, baseHex, hueJitter = 0.03, lightJitter = 0.1) {
+  _varyColor.set(baseHex);
+  const hsl = { h: 0, s: 0, l: 0 };
+  _varyColor.getHSL(hsl);
+  _varyColor.setHSL(
+    (((hsl.h + (rng.next() - 0.5) * hueJitter) % 1) + 1) % 1,
+    hsl.s,
+    Math.min(1, Math.max(0, hsl.l + (rng.next() - 0.5) * lightJitter)),
+  );
+  inst.setColorAt(i, _varyColor);
+}
+
 // ---------- helpers de marcos ----------
 function tower(group, mat, x, z, h = 9) {
   const legs = new THREE.Group();
@@ -74,7 +90,51 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   const concrete = M('#8d8a80', { rough: .92 });
   const wood = M('#6e5433');
   const steel = M('#4c4f55', { metal: .6, rough: .45 });
-  const counts = { watchtowers: 0, targets: 0, masts: 0 };
+  const counts = { watchtowers: 0, targets: 0, masts: 0, armoryRing: 0, holowall: 0, officerHouses: 0 };
+  // Fase 2 (P1) — PÁTIO DE ARMAMENTO: anel de energia CIANO (#00E5FF), a
+  // assinatura do CIGKV. Anel no horizonte (r ≥ 190 m, fora da área jogável),
+  // visível como marco nomeável sem HUD.
+  const armorySpot = ringSpot(rng);
+  const armoryMat = M('#00E5FF', { emissive: '#00E5FF', ei: 1.4, rough: .3, metal: .2 });
+  const armoryRing = new THREE.Mesh(new THREE.TorusGeometry(10, .55, 8, 40), armoryMat);
+  armoryRing.name = 'cigkv-armory-ring';
+  armoryRing.position.set(armorySpot.x, 1.4, armorySpot.z);
+  armoryRing.rotation.x = Math.PI / 2;
+  group.add(armoryRing);
+  counts.armoryRing++;
+  // Fase 2 (P1) — HOLOWALL: parede holográfica ciano com stats, translúcida,
+  // voltada para o centro da arena. Pulsa (animador abaixo).
+  const holoSpot = ringSpot(rng);
+  const holoMat = new THREE.MeshStandardMaterial({
+    color: '#00E5FF', emissive: '#00E5FF', emissiveIntensity: .8,
+    transparent: true, opacity: .32, side: THREE.DoubleSide, roughness: .3, metalness: .1,
+  });
+  const holowall = new THREE.Mesh(new THREE.PlaneGeometry(12, 7), holoMat);
+  holowall.name = 'cigkv-holowall';
+  holowall.position.set(holoSpot.x, 3.5, holoSpot.z);
+  holowall.rotation.y = Math.atan2(-holoSpot.x, -holoSpot.z);
+  group.add(holowall);
+  counts.holowall++;
+  // Fase 2 (P1) — CASAS DOS OFICIAIS em ruína: concreto militar gasto
+  // (#8A8F98) + madeira velha (#6B4A2F), telhados inclinados — a vila
+  // militar abandonada do PDF de referência (Khaaos Ville).
+  const officerConcrete = M('#8A8F98', { rough: .92 });
+  const officerWood = M('#6B4A2F', { rough: .95 });
+  for (let i = 0; i < 3; i++) {
+    const s = ringSpot(rng);
+    const house = new THREE.Group();
+    house.name = 'cigkv-officer-house';
+    const body = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 4), officerConcrete);
+    body.position.set(0, 1.5, 0);
+    const roof = new THREE.Mesh(frustumPrism({ wB: 5.4, wT: 1, lB: 4.4, lT: 1, h: 1.6 }), officerWood);
+    roof.position.set(0, 3.8, 0);
+    if (i === 2) roof.rotation.z = .12; // ruína: telhado tombado
+    house.add(body, roof);
+    house.position.set(s.x, 0, s.z);
+    house.rotation.y = rng.next() * Math.PI;
+    group.add(house);
+    counts.officerHouses++;
+  }
   // torres de vigia no anel
   for (let i = 0; i < 4; i++) {
     const s = ringSpot(rng);
@@ -111,7 +171,15 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
     beacons.push(beacon);
     counts.masts++;
   }
-  return { counts, animators: [beaconPulse(beacons, hazard)] };
+  return { counts, animators: [beaconPulse(beacons, hazard), holoPulse(holoMat)] };
+}
+
+// Fase 2 (P1) — holowall PULSA: brilho ciano respirando, para o marco ser
+// legível à distância sem HUD.
+function holoPulse(mat) {
+  return (dt, t) => {
+    mat.emissiveIntensity = .7 + Math.sin(t * 1.4) * .25;
+  };
 }
 
 // Fase 26 — chuva ácida (CIGKV): beacons estroboscopiam enquanto o drizzle
@@ -248,18 +316,22 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
     coralDummy.scale.setScalar(domeRadius);
     coralDummy.updateMatrix();
     domes.setMatrixAt(i, coralDummy.matrix);
+    varyInstanceHue(domes, i, rng, '#d98a7a'); // Fase 2 — cada domo com matiz própria
     for (let tIdx = 0; tIdx < 2; tIdx++) {
       const tubeHeight = 2.4 + rng.next() * 2;
       coralDummy.position.set(s.x + (rng.next() - .5) * 5, 1.4, s.z + (rng.next() - .5) * 5);
       coralDummy.rotation.set(0, 0, (rng.next() - .5) * .5);
       coralDummy.scale.set(1, tubeHeight, 1);
       coralDummy.updateMatrix();
+      varyInstanceHue(tubes, tubeIndex, rng, '#8fb6a8'); // Fase 2 — tubos sem cópia
       tubes.setMatrixAt(tubeIndex++, coralDummy.matrix);
     }
     counts.coralDomes++;
   }
   domes.instanceMatrix.needsUpdate = true;
   tubes.instanceMatrix.needsUpdate = true;
+  if (domes.instanceColor) domes.instanceColor.needsUpdate = true;
+  if (tubes.instanceColor) tubes.instanceColor.needsUpdate = true;
   domes.computeBoundingSphere();
   tubes.computeBoundingSphere();
   group.add(domes, tubes);
@@ -280,15 +352,19 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
     dummy.rotation.set((rng.next() - .5) * .3, rng.next() * Math.PI, (rng.next() - .5) * .3);
     dummy.updateMatrix();
     trunks.setMatrixAt(i, dummy.matrix);
+    varyInstanceHue(trunks, i, rng, '#3d4636'); // Fase 2 — tronco sem cópia
     dummy.position.y = 4.6;
     dummy.rotation.set(0, 0, 0);
     dummy.scale.setScalar(.8 + rng.next() * .6);
     dummy.updateMatrix();
     canopies.setMatrixAt(i, dummy.matrix);
+    varyInstanceHue(canopies, i, rng, '#2c4436'); // Fase 2 — copa sem cópia
     counts.mangroves++;
   }
   trunks.instanceMatrix.needsUpdate = true;
   canopies.instanceMatrix.needsUpdate = true;
+  if (trunks.instanceColor) trunks.instanceColor.needsUpdate = true;
+  if (canopies.instanceColor) canopies.instanceColor.needsUpdate = true;
   group.add(trunks, canopies);
   return { counts, animators: [waterShimmer(water, hazard)] };
 }
@@ -332,16 +408,20 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
     mesaDummy.scale.set((baseTopRadius + baseBottomRadius) / 2, h0, (baseTopRadius + baseBottomRadius) / 2);
     mesaDummy.updateMatrix();
     mesaBases.setMatrixAt(i, mesaDummy.matrix);
+    varyInstanceHue(mesaBases, i, rng, '#a4744a'); // Fase 2 — mesa sem cópia
 
     const topRadius = 4.4 + rng.next() * 1.5;
     mesaDummy.position.set(s.x, h0 + 2.5, s.z);
     mesaDummy.scale.set((topRadius + 6.6) / 2, 5, (topRadius + 6.6) / 2);
     mesaDummy.updateMatrix();
     mesaTops.setMatrixAt(i, mesaDummy.matrix);
+    varyInstanceHue(mesaTops, i, rng, '#7d5535'); // Fase 2 — topo sem cópia
     counts.mesas++;
   }
   mesaBases.instanceMatrix.needsUpdate = true;
   mesaTops.instanceMatrix.needsUpdate = true;
+  if (mesaBases.instanceColor) mesaBases.instanceColor.needsUpdate = true;
+  if (mesaTops.instanceColor) mesaTops.instanceColor.needsUpdate = true;
   mesaBases.computeBoundingSphere();
   mesaTops.computeBoundingSphere();
   group.add(mesaBases, mesaTops);
@@ -362,14 +442,18 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
     columnDummy.scale.set(1, h, 1);
     columnDummy.updateMatrix();
     columns.setMatrixAt(i, columnDummy.matrix);
+    varyInstanceHue(columns, i, rng, '#6d5a45'); // Fase 2 — coluna sem cópia
     columnDummy.position.set(s.x, h * .55, s.z);
     columnDummy.scale.set(1, .5, 1);
     columnDummy.updateMatrix();
     trays.setMatrixAt(i, columnDummy.matrix);
+    varyInstanceHue(trays, i, rng, '#6d5a45'); // Fase 2 — bandeja sem cópia
     counts.columns++;
   }
   columns.instanceMatrix.needsUpdate = true;
   trays.instanceMatrix.needsUpdate = true;
+  if (columns.instanceColor) columns.instanceColor.needsUpdate = true;
+  if (trays.instanceColor) trays.instanceColor.needsUpdate = true;
   columns.computeBoundingSphere();
   trays.computeBoundingSphere();
   group.add(columns, trays);
@@ -424,9 +508,11 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
     dummy.rotation.y = rng.next() * Math.PI;
     dummy.updateMatrix();
     dunes.setMatrixAt(i, dummy.matrix);
+    varyInstanceHue(dunes, i, rng, '#d8b27a'); // Fase 2 — duna sem cópia
     counts.dunes++;
   }
   dunes.instanceMatrix.needsUpdate = true;
+  if (dunes.instanceColor) dunes.instanceColor.needsUpdate = true;
   group.add(dunes);
   return { counts, animators: [flameFlicker(flameMats, flame, hazard, flareEmitters), ...flareEmitters.map((e) => (dt, t) => e.update(dt, t))] };
 }
