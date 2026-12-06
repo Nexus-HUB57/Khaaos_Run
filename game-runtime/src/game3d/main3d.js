@@ -23,7 +23,7 @@ import { deathFall } from './entities3d.js';
 import { Effects } from './effects3d.js';
 import { GameAudio } from './audio3d.js';
 import { loadAudioMix, saveAudioMix } from './audiomix.js'; // Fase 19 — mixagem KR_AUDIO_*
-import { FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, DRS_MIN, DRS_MAX, postFxPlanFor } from './perf3d.js'; // Fase 35 — DRS + auto-tier
+import { FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, DRS_MIN, DRS_MAX, postFxPlanFor, splitFrameDt } from './perf3d.js'; // Fase 35 — DRS + auto-tier
 import { loadGfxSettings, saveGfxSettings, effectiveBaseTier } from './gfxsettings.js'; // Fase 35 — settings KR_GFX_*
 import { HUD } from './hud3d.js';
 import { createPostFX } from './postfx3d.js';
@@ -342,18 +342,21 @@ export class Game3D {
   // Fase 35 — laço de performance por frame: mede dt (custo do frame ANTERIOR),
   // decide DRS e, se o piso não bastou, degrau de tier. Com gfx.drs off, o
   // monitor continua (telemetria), mas nenhuma decisão altera o pipeline.
-  updatePerf(dt) {
+  // Fase 2 — `perfDt` é o dt REAL (sem o clamp de 0,1 s da simulação): o
+  // monitor, o DRS e o auto-tier enxergam o custo verdadeiro do frame, então
+  // o HUD de FPS deixa de ter piso artificial em 10 FPS.
+  updatePerf(dt, perfDt = dt) {
     const budget = budgetFor(this.quality);
-    const ema = this.perfMon.push(dt, budget);
+    const ema = this.perfMon.push(perfDt, budget);
     if (!this.perfMon.warmed) return;
     if (this.gfx.drs) {
-      const d = drsDecision({ emaMs: ema, budgetMs: budget, scale: this.drsScale, state: this.drsState, dt });
+      const d = drsDecision({ emaMs: ema, budgetMs: budget, scale: this.drsScale, state: this.drsState, dt: perfDt });
       this.drsState = d.state;
       this.drsScale = d.scale;
       if (d.changed && this.applyThrottle.ready()) this.applyRenderScale();
     }
     if (this.gfx.tier === 'auto') {
-      const t = tierDecision({ emaMs: ema, budgetMs: budget, tier: this.quality, drsScale: this.gfx.drs ? this.drsScale : 1, state: this.tierState, dt });
+      const t = tierDecision({ emaMs: ema, budgetMs: budget, tier: this.quality, drsScale: this.gfx.drs ? this.drsScale : 1, state: this.tierState, dt: perfDt });
       this.tierState = t.state;
       if (t.changed) { this.perfMon.reset(); this.applyTierRuntime(t.tier); }
     }
@@ -2534,13 +2537,18 @@ export class Game3D {
   // ---------- loop ----------
   loop() {
     requestAnimationFrame(this.loop);
-    const dt = Math.min(.1, this.clock.getDelta());
+    // Fase 2 — o dt da simulação continua clampado em 0,1 s (estabilidade),
+    // mas a telemetria/DRS/auto-tier recebem o dt real (splitFrameDt): sem
+    // isso o FPS do HUD tinha piso artificial em 10 e o custo real do frame
+    // era invisível para o laço de performance.
+    const { simDt, perfDt } = splitFrameDt(this.clock.getDelta());
+    const dt = simDt;
     this.animT += dt;
     // Task 70 — passe de culling por distância (4 Hz): o perfil mostrou 89% dos
     // meshes além de 80 m mantendo submit a cada frame (cena draw-call bound).
     this._cullT = (this._cullT ?? 0) + dt * 1000; // ms — CULL.passMs é em ms
     if (this._cullT >= CULL.passMs) { this._cullT = 0; this.#cullPass(); }
-    this.updatePerf(dt); // Fase 35 — DRS + auto-tier + telemetria (laço fechado de performance)
+    this.updatePerf(dt, perfDt); // Fase 35 — DRS + auto-tier + telemetria (laço fechado de performance)
 
     // passo fixo da simulação
     if (!this.zuOpen && !this.ended) {
