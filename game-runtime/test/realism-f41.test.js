@@ -54,8 +54,8 @@ test('perfis distintos entre mundos — fim da régua quente única', () => {
   const suns = new Set(ids.map((id) => lightingProfile(id).sunColor));
   assert.ok(suns.size >= 4, 'temperatura do sol varia por mundo');
   // noite gélida é a mais escura; deserto a mais exposta
-  assert.ok(lightingProfile('Priadus').exposure < lightingProfile('CIGKV').exposure, 'Priadus (noite) < baseline');
-  assert.ok(lightingProfile('Arukheea').exposure > lightingProfile('CIGKV').exposure, 'Arukheea (deserto) > baseline');
+  assert.ok(lightingProfile('Priadus').exposure < lightingProfile('CIGKV').exposure, 'Priadus (noite) < CIGKV (dia claro)');
+  assert.ok(lightingProfile('Arukheea').exposure > lightingProfile('CIGKV').exposure, 'Arukheea (deserto) > CIGKV (dia claro)');
 });
 
 test('cenário desconhecido cai na baseline violeta sem explodir', () => {
@@ -71,9 +71,15 @@ test('baseline histórica preservada: Barburhen mantém os valores F7 recalibrad
   assert.equal(b.fillIntensity, 0.5, 'fill F7');
   assert.equal(b.backIntensity, 0.42, 'back F7');
   assert.equal(b.sunColor, '#f0c7a2', 'cor do sol F7');
+  // Errata P1 (opção A, Lucas 2026-12-06): o CIGKV NÃO é mais o crepúsculo
+  // violeta — é dia claro com poças e lama. Os valores históricos (sol 2.35,
+  // hemi 1.18) vivem agora só no `default`, p/ cenários desconhecidos.
   const d = lightingProfile('CIGKV');
-  assert.equal(d.sunIntensity, 2.35, 'sol CIGKV histórico');
-  assert.equal(d.hemiIntensity, 1.18, 'hemisfério CIGKV histórico');
+  assert.equal(d.sunIntensity, 2.6, 'sol CIGKV de dia claro (errata P1)');
+  assert.equal(d.hemiIntensity, 1.25, 'hemisfério CIGKV de dia claro');
+  const def = lightingProfile('Mundo-Futuro-99');
+  assert.equal(def.sunIntensity, 2.35, 'baseline violeta histórica preservada no default');
+  assert.equal(def.hemiIntensity, 1.18, 'hemisfério histórico preservado no default');
 });
 
 test('buildScene consome o perfil: luzes, sombras e nightBase nascem do perfil', () => {
