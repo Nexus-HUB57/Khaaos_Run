@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { buildScene } from '../src/game3d/world3d.js';
+import { buildScene, lightingProfile } from '../src/game3d/world3d.js';
 import { buildWorldMarks } from '../src/game3d/worldmarks3d.js';
 import { getWorldLayout } from '../src/game3d/sim3d.js';
 import { SCENARIOS } from '../src/game3d/scenarios.js';
@@ -330,6 +330,12 @@ test('Fase 2 · CIGKV: Pátio de Armamento, Holowall e Casas dos Oficiais presen
   assert.equal(marks.counts.armoryRing, 1, 'anel do Pátio de Armamento');
   assert.equal(marks.counts.holowall, 1, 'holowall');
   assert.equal(marks.counts.officerHouses, 3, 'casas dos oficiais');
+  // Errata P1 (opção A): rua de terra com poças espelhadas e lama.
+  assert.equal(marks.counts.dirtRoad, 1, 'rua de terra da vila');
+  assert.equal(marks.counts.mudPatches, 4, 'manchas de lama');
+  assert.equal(marks.counts.puddles, 5, 'poças-espelho');
+  assert.ok(scene.getObjectByName('cigkv-dirt-road'), 'rua de terra presente');
+  assert.ok(scene.getObjectByName('cigkv-puddle'), 'poça-espelho presente');
   const ring = scene.getObjectByName('cigkv-armory-ring');
   assert.ok(ring, 'anel do pátio presente');
   assert.equal(ring.geometry.type, 'TorusGeometry', 'anel é um toro');
@@ -341,9 +347,29 @@ test('Fase 2 · CIGKV: Pátio de Armamento, Holowall e Casas dos Oficiais presen
   const houses = [];
   scene.traverse((o) => { if (o.name === 'cigkv-officer-house') houses.push(o); });
   assert.equal(houses.length, 3, '3 casas dos oficiais');
+  // Errata P1 (p. 1, foto 1): casas térreas de cores PASTÉIS, uma vermelha —
+  // nunca um bloco uniforme de concreto militar.
+  const wallColors = new Set();
+  for (const h of houses) {
+    const body = h.children.find((c) => c.geometry?.type === 'BoxGeometry');
+    wallColors.add(body.material.color.getHexString());
+  }
+  assert.equal(wallColors.size, 3, '3 pastéis distintos, uma casa por cor');
+  assert.ok(wallColors.has('b85c4a'), 'uma construção vermelha (foto 1 da p. 1)');
   // animadores (beacon + holowall) rodam sem erro
   for (const fn of marks.animators) fn(1 / 60, 2.5);
   assert.ok(holo.material.emissiveIntensity > 0, 'holowall pulsa');
+});
+
+test('Errata P1 · CIGKV: perfil de luz de DIA CLARO (opção A), não crepúsculo violeta', () => {
+  const lp = lightingProfile('CIGKV');
+  assert.equal(lp.sunColor, '#fff3e0', 'sol alto e branco, não âmbar de fim de tarde');
+  assert.equal(lp.sunIntensity, 2.6, 'sol forte de dia claro');
+  assert.equal(lp.hemiSky, '#bcd6ea', 'hemisfério azul claro');
+  assert.equal(lp.hemiGround, '#8a6f4d', 'rebatida de terra/lama');
+  assert.notEqual(lp.sunColor, '#ffc98f', 'não é mais o sol âmbar do crepúsculo violeta');
+  // cenários desconhecidos seguem na baseline violeta histórica
+  assert.equal(lightingProfile('DESCONHECIDO').sunColor, '#ffc98f', 'default preservado');
 });
 
 test('Fase 2 · variação por instância: lotes instanciados têm matiz própria (sem cópia)', () => {
