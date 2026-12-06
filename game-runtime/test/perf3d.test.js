@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, postFxPlanFor,
+  splitFrameDt, SIM_DT_CAP_S, PERF_DT_CAP_S,
   DRS_MIN, DRS_MAX, BUDGET_MS,
 } from '../src/game3d/perf3d.js';
 
@@ -185,6 +186,27 @@ test('[perf] tier: upgrade medium→high após 20 s de folga no teto', () => {
   let out = { tier: 'medium', state: fresh() };
   for (let i = 0; i < 1500; i++) out = tierDecision({ emaMs: 7, budgetMs: 15, tier: out.tier, drsScale: 1, state: out.state, dt: 1 / 60 });
   assert.equal(out.tier, 'high');
+});
+
+// ---------- Fase 2 — splitFrameDt: sim clampada, telemetria com dt real ----------
+test('[perf] Fase 2: splitFrameDt separa sim (clamp 0,1 s) de telemetria (dt real)', () => {
+  assert.equal(SIM_DT_CAP_S, 0.1);
+  assert.equal(PERF_DT_CAP_S, 0.5);
+  // frame normal: os dois dts são o dt real
+  assert.deepEqual(splitFrameDt(1 / 60), { simDt: 1 / 60, perfDt: 1 / 60 });
+  // frame pesado (200 ms): sim clampada em 100 ms, telemetria vê 200 ms —
+  // sem isso o HUD tinha piso artificial em 10 FPS (EMA saturada em 100 ms)
+  const heavy = splitFrameDt(0.2);
+  assert.equal(heavy.simDt, 0.1);
+  assert.equal(heavy.perfDt, 0.2);
+  const ema = new FrametimeMonitor();
+  for (let i = 0; i < 400; i++) ema.push(heavy.perfDt, 15);
+  assert.ok(Math.abs(ema.fps() - 5) < 0.5, `FPS real deve ler ~5 (leu ${ema.fps()})`);
+  // aba em background (2,5 s): telemetria descarta, sim não avança
+  assert.deepEqual(splitFrameDt(2.5), { simDt: 0.1, perfDt: 0.5 });
+  // entrada inválida nunca quebra o loop
+  assert.deepEqual(splitFrameDt(NaN), { simDt: 0, perfDt: 0 });
+  assert.deepEqual(splitFrameDt(-1), { simDt: 0, perfDt: 0 });
 });
 
 // ---------- orçamento + RateLimiter ----------
