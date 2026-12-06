@@ -146,6 +146,21 @@ export function tierDecision({ emaMs, budgetMs = 15, tier = 'high', drsScale = 1
 /** Orçamento de frametime do tier. */
 export function budgetFor(tier = 'high') { return BUDGET_MS[tier] ?? BUDGET_MS.high; }
 
+/** Fase 2 — separa o dt da SIMULAÇÃO do dt da TELEMETRIA.
+ * O loop do main3d clampava o dt em 0,1 s (100 ms) e alimentava o monitor
+ * com o valor clampado: a EMA nunca passava de 100 ms, então o HUD de FPS
+ * nunca lia menos que 10 FPS e o DRS/auto-tier não enxergavam o custo real
+ * do frame — 100 ms e 250 ms pareciam o mesmo "10 FPS". A simulação segue
+ * com o dt clampado (estabilidade), mas o monitor de frametime, o DRS e o
+ * auto-tier recebem o dt REAL (até o descarte de 500 ms de aba em
+ * background). Puro — testável headless. */
+export const SIM_DT_CAP_S = 0.1;
+export const PERF_DT_CAP_S = 0.5;
+export function splitFrameDt(rawSeconds) {
+  const raw = Number.isFinite(rawSeconds) ? Math.max(0, rawSeconds) : 0;
+  return { simDt: Math.min(raw, SIM_DT_CAP_S), perfDt: Math.min(raw, PERF_DT_CAP_S) };
+}
+
 /** Limitador de taxa genérico (minimapa 30 Hz, telemetria HUD 2 Hz, apply do
  * DRS ≥150 ms). ready(now) só passa uma vez por intervalo. */
 export class RateLimiter {
