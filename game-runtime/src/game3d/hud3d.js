@@ -521,6 +521,14 @@ export class HUD {
       $('#altValue').textContent = String(alt).padStart(3, '0');
       $('#altPhase').textContent = p.dropPhase === 'sky' ? 'QUEDA LIVRE' : 'PARAQUEDAS';
       $('#altFill').style.width = `${Math.min(100, (alt / 140) * 100)}%`;
+    } else {
+      // Fase 2 — pouso: o texto do altímetro só era escrito DURANTE a queda,
+      // então a última altitude (140 m, a altitude de inserção) ficava
+      // congelada no DOM e podia reaparecer como "QUEDA LIVRE 140m" após o
+      // pouso. Sem queda, o altímetro volta a zero.
+      $('#altValue').textContent = '000';
+      $('#altPhase').textContent = 'QUEDA LIVRE';
+      $('#altFill').style.width = '0%';
     }
     // Fase 7 — overlay de nocaute (DBNO): contador de sangramento + progresso do revive
     const knocked = !!p.knocked;
