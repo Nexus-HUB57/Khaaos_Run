@@ -55,6 +55,13 @@ test('T71 · fórmula de árvores: priadus low-tier = 64×0.55×7 = 246 (≥ flo
   const hi = Math.min(700, Math.max(8, Math.round(64 * 1 * SCENARIOS.PRIADUS.treeDensity)));
   assert.equal(hi, 448, 'high-tier 448 árvores — copa em todo o Bosque');
 });
+test('Fase 2 · névoa com assinatura por mundo (P1): nunca preta, nunca igual', () => {
+  assert.equal(SCENARIOS.CIGKV.fogColor, '#5d6f78', 'CIGKV: névoa leve azul-acinzentada');
+  assert.equal(SCENARIOS.PRIADUS.fogColor, '#42584a', 'Priadus: neblina verde-esporo visível, não preta');
+  assert.notEqual(SCENARIOS.CIGKV.fogColor, SCENARIOS.PRIADUS.fogColor, 'névoas distintas por mundo');
+  assert.notEqual(SCENARIOS.PRIADUS.fogColor, '#2a2f45', 'Priadus não usa mais o fog azul-marinho quase preto');
+});
+
 test('T71 · groundTint oficial existe por mundo (o chão recebe identidade)', () => {
   assert.equal(SCENARIOS.PRIADUS.groundTint, '#86a58e', 'musgo de pântano oficial');
   assert.equal(SCENARIOS.CKESALTH.groundTint, '#cdbb9d', 'areia de refinaria');
