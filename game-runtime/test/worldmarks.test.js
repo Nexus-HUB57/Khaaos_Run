@@ -318,3 +318,59 @@ test('Fase 26: particles ticker é IDEMPOTENTE por cena (districts + marks = 1 t
     assert.ok(live0 >= 0);
   }
 });
+
+// ══════════════════════════════════════════════════════════════════════════
+// Fase 2 — CIGKV como vitrine (P1): Pátio de Armamento (anel ciano),
+// Holowall e Casas dos Oficiais; variação de matiz por instância.
+// ══════════════════════════════════════════════════════════════════════════
+
+test('Fase 2 · CIGKV: Pátio de Armamento, Holowall e Casas dos Oficiais presentes', () => {
+  const { scene } = buildScene(1234, 'CIGKV', null, 'high');
+  const marks = scene.userData.worldMarks;
+  assert.equal(marks.counts.armoryRing, 1, 'anel do Pátio de Armamento');
+  assert.equal(marks.counts.holowall, 1, 'holowall');
+  assert.equal(marks.counts.officerHouses, 3, 'casas dos oficiais');
+  const ring = scene.getObjectByName('cigkv-armory-ring');
+  assert.ok(ring, 'anel do pátio presente');
+  assert.equal(ring.geometry.type, 'TorusGeometry', 'anel é um toro');
+  assert.equal(ring.material.emissive?.getHexString?.(), '00e5ff', 'anel CIANO #00E5FF (P1)');
+  const holo = scene.getObjectByName('cigkv-holowall');
+  assert.ok(holo, 'holowall presente');
+  assert.equal(holo.material.emissive?.getHexString?.(), '00e5ff', 'holowall CIANO #00E5FF (P1)');
+  assert.ok(holo.material.transparent, 'holowall translúcida');
+  const houses = [];
+  scene.traverse((o) => { if (o.name === 'cigkv-officer-house') houses.push(o); });
+  assert.equal(houses.length, 3, '3 casas dos oficiais');
+  // animadores (beacon + holowall) rodam sem erro
+  for (const fn of marks.animators) fn(1 / 60, 2.5);
+  assert.ok(holo.material.emissiveIntensity > 0, 'holowall pulsa');
+});
+
+test('Fase 2 · variação por instância: lotes instanciados têm matiz própria (sem cópia)', () => {
+  const { scene: priadus } = buildScene(4242, 'Priadus', null, 'high');
+  const canopies = priadus.getObjectByName('priadus-mangrove-canopies');
+  assert.ok(canopies?.instanceColor, 'copas de mangue com instanceColor');
+  const c = new THREE.Color();
+  const hues = new Set();
+  for (let i = 0; i < canopies.count; i++) {
+    canopies.getColorAt(i, c);
+    hues.add(c.getHexString());
+  }
+  assert.ok(hues.size > 1, `copas variam em matiz (${hues.size} tons em ${canopies.count})`);
+  const { scene: ckesalth } = buildScene(4242, 'Ckesalth', null, 'high');
+  const dunes = ckesalth.getObjectByName('ckesalth-dunes');
+  assert.ok(dunes?.instanceColor, 'dunas com instanceColor');
+  const dh = new Set();
+  for (let i = 0; i < dunes.count; i++) {
+    dunes.getColorAt(i, c);
+    dh.add(c.getHexString());
+  }
+  assert.ok(dh.size > 1, `dunas variam em matiz (${dh.size} tons em ${dunes.count})`);
+  // contagens pinadas de Priadus/Ckesalth NÃO mudam com a variação
+  assert.deepEqual(priadus.userData.worldMarks.counts, {
+    waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26,
+  });
+  assert.deepEqual(ckesalth.userData.worldMarks.counts, {
+    mesas: 4, columns: 3, flareStack: 1, dunes: 8,
+  });
+});
