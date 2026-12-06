@@ -38,7 +38,10 @@ export const SCENARIOS = Object.freeze({
       ]),
     }),
     groundTint: '#ffffff',
-    fogColor: '#57382f',
+    // Fase 2 (P1) — névoa leve AZUL-ACINZENTADA: a assinatura de luz do CIGKV
+    // é o contraste entre o sol âmbar de fim de tarde e a tecnologia fria
+    // (holowall ciano); a névoa marrom anterior apagava esse contraste.
+    fogColor: '#5d6f78',
     treeDensity: 1, // T71 — identidade da vegetação (CIGKV)
     sky: { top: '#160f2e', mid: '#4a2a4e', horizon: '#c65a2e' },
   }),
@@ -75,7 +78,11 @@ export const SCENARIOS = Object.freeze({
     survival: Object.freeze({ type: 'SPORE_FOG', intervalSeconds: 150, durationSeconds: 45, damagePerSecond: 7, sporeTopY: 90 }),
     ringFinal: Object.freeze({ x: 100, z: 95, name: 'Templo Antigo' }),
     groundTint: '#86a58e',
-    fogColor: '#2a2f45',
+    // Fase 2 (P1) — neblina de ESPOROS VERDE, visível: o fog azul-marinho
+    // quase preto (#2a2f45) deixava Priadus ilegível — em 1ª pessoa a tela
+    // ficava totalmente preta no pouso. A assinatura é a névoa verde-esporo,
+    // densa mas legível, nunca preta.
+    fogColor: '#42584a',
     treeDensity: 7, // T71 — identidade da vegetação (PRIADUS)
     sky: { top: '#0a0f1c', mid: '#252c44', horizon: '#7d9078' },
   }),
