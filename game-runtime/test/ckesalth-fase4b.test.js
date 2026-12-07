@@ -271,6 +271,118 @@ test('Fase 4b · areia movediça: disco r 10 m + palmeira meio-afundada + Cemit�
   }
 });
 
-// DIAG bisect 1/2 — só os testes 1–9 (sol, perfil, ringFinal, contagens,
-// resort, vilarejo, refinaria, lagoa, areia). Testes 10–18 removidos
-// temporariamente. Reverter após o diagnóstico.
+test('Fase 4b · palmeiras caídas como lápides: 3 heróis (2 no resort, 1 na areia)', () => {
+  const scene = ckesalthScene();
+  const palms = byName(scene, 'ckesalth-fallen-palm');
+  assert.equal(palms.length, 3, '3 palmeiras caídas heróis');
+  const palmPos = palms.map((t) => { const q = worldPos(scene, t); return `${q.x},${q.z}`; }).sort();
+  assert.deepEqual(palmPos, ['-83,-126', '-57,-137', '98,128'].sort(), 'palmeiras nas posições canônicas');
+  for (const palm of palms) {
+    const trunk = palm.children[0];
+    assert.equal(trunk.geometry.type, 'CylinderGeometry', 'tronco tombado');
+    assert.ok(Math.abs(trunk.rotation.z - Math.PI / 2) < 0.3, 'tronco DEITADO (eixo horizontal)');
+    assert.ok(trunk.position.y < 0.5, 'tronco no chão');
+    assert.equal(palm.children.length, 5, 'palmeira: tronco + raízes + 3 frondes');
+  }
+  // a da areia movediça está MEIO-AFUNDADA (mais inclinada e mais baixa)
+  const sunk = palms.find((t) => { const q = worldPos(scene, t); return q.x === 98 && q.z === 128; });
+  assert.ok(sunk, 'palmeira da areia movediça presente');
+  assert.ok(Math.abs(sunk.children[0].rotation.z - Math.PI / 2) > 0.2, 'ponta afundada (inclinação maior)');
+  assert.ok(sunk.children[0].position.y < 0.25, 'tronco afundado no disco');
+});
+
+// ---------- heróis livres das estruturas fixas dos distritos ----------
+// AABBs em metros, copiadas de layout3d.js (estruturas com posição fixa —
+// os 6 containers do Industrial (d3) e os 14 props espalhados usam rng e
+// NÃO entram aqui: a sobreposição com eles só se prova na captura ao
+// vivo, ver Docs/Fase4b_Ckesalth.md §6). Sobreposição = intersecção nos
+// DOIS eixos; uma folga num eixo só já basta.
+const rectsOverlap = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0;
+
+test('Fase 4b · heróis livres das estruturas fixas dos distritos (layout3d)', () => {
+  const heroes = [
+    { name: 'resort', x0: -87, x1: -54, z0: -139, z1: -117 },
+    { name: 'vilarejo', x0: 67, x1: 94, z0: -58, z1: -40 },
+    { name: 'refinaria', x0: -128, x1: -107, z0: 98, z1: 116 },
+    { name: 'lagoa de óleo', x0: -57, x1: -35, z0: 49, z1: 71 },
+    { name: 'areia movediça', x0: 85, x1: 105, z0: 120, z1: 140 },
+  ];
+  const structures = [
+    // Resort (distrito 0, centro -95,-95)
+    { name: 'quartel', x0: -108, x1: -82, z0: -102, z1: -88 },
+    { name: 'torre do Resort', x0: -130, x1: -120, z0: -82, z1: -72 },
+    { name: 'depot do Resort', x0: -71, x1: -59, z0: -115, z1: -107 },
+    { name: 'caixa do Resort 1', x0: -91, x1: -83, z0: -73, z1: -65 },
+    { name: 'caixa do Resort 2', x0: -112, x1: -106, z0: -120, z1: -114 },
+    { name: 'muro do Resort 1', x0: -80, x1: -66, z0: -86.5, z1: -83.5 },
+    { name: 'muro do Resort 2', x0: -100.5, x1: -97.5, z0: -137, z1: -121 },
+    // Vilarejo (distrito 1, centro 95,-95)
+    { name: 'hangar', x0: 78, x1: 112, z0: -106, z1: -84 },
+    { name: 'barreira do Vilarejo 1', x0: 65.5, x1: 72.5, z0: -78.5, z1: -71.5 },
+    { name: 'barreira do Vilarejo 2', x0: 109.5, x1: 116.5, z0: -72.5, z1: -65.5 },
+    { name: 'torre do Vilarejo', x0: 118.5, x1: 127.5, z0: -107.5, z1: -98.5 },
+    { name: 'depot do Vilarejo', x0: 82, x1: 92, z0: -127.5, z1: -122.5 },
+    { name: 'caixa do Vilarejo 1', x0: 98.5, x1: 103.5, z0: -85.5, z1: -80.5 },
+    { name: 'caixa do Vilarejo 2', x0: 72.5, x1: 77.5, z0: -115.5, z1: -110.5 },
+    // Refinaria (distrito 2, centro -100,95)
+    { name: 'ruína da Refinaria 1', x0: -129, x1: -111, z0: 67, z1: 83 },
+    { name: 'ruína da Refinaria 2', x0: -83, x1: -69, z0: 95, z1: 107 },
+    { name: 'pavilion da Refinaria', x0: -102, x1: -94, z0: 121, z1: 129 },
+    { name: 'caixa da Refinaria 1', x0: -137, x1: -131, z0: 116, z1: 122 },
+    { name: 'caixa da Refinaria 2', x0: -108, x1: -104, z0: 87, z1: 91 },
+    { name: 'depot da Refinaria', x0: -67, x1: -61, z0: 70, z1: 80 },
+    { name: 'muro da Refinaria', x0: -92, x1: -80, z0: 65.5, z1: 68.5 },
+    // Areia Movediça (distrito 3, centro 100,95)
+    { name: 'galpão 1', x0: 61, x1: 91, z0: 68, z1: 86 },
+    { name: 'galpão 2', x0: 115, x1: 137, z0: 102, z1: 116 },
+    { name: 'silo 1', x0: 56.5, x1: 63.5, z0: 125.5, z1: 132.5 },
+    { name: 'silo 2', x0: 136.5, x1: 143.5, z0: 59.5, z1: 66.5 },
+    { name: 'caixa da Areia', x0: 103.5, x1: 108.5, z0: 58.5, z1: 63.5 },
+    // Terminal ZEX (distrito 4, centro 0,0)
+    { name: 'monolito', x0: -5, x1: 5, z0: -5, z1: 5 },
+    { name: 'barreira do Terminal 1', x0: 15.4, x1: 21.4, z0: 6.3, z1: 9.3 },
+    { name: 'barreira do Terminal 2', x0: -10.8, x1: -4.8, z0: 16.9, z1: 19.9 },
+    { name: 'barreira do Terminal 3', x0: -21.4, x1: -15.4, z0: -9.3, z1: -6.3 },
+    { name: 'barreira do Terminal 4', x0: 4.8, x1: 10.8, z0: -19.9, z1: -16.9 },
+    { name: 'caixa do Terminal 1', x0: -16.5, x1: -11.5, z0: 9.5, z1: 14.5 },
+    { name: 'caixa do Terminal 2', x0: 12.5, x1: 17.5, z0: -14.5, z1: -9.5 },
+  ];
+  for (const h of heroes) {
+    for (const s of structures) {
+      assert.ok(!rectsOverlap(h, s), `${h.name} sobrepõe ${s.name}`);
+    }
+  }
+  // e os heróis estão dentro da arena jogável (|x|,|z| < 194)
+  const layout = getWorldLayout(SEED, 'Ckesalth');
+  assert.equal(layout.size, 400, 'arena 400×400');
+  for (const h of heroes) {
+    assert.ok(Math.abs(h.x0) < 194 && Math.abs(h.x1) < 194 && Math.abs(h.z0) < 194 && Math.abs(h.z1) < 194, `${h.name} dentro da arena`);
+  }
+});
+
+// ---------- culling, determinismo, regressão ----------
+
+test('Fase 4b · heróis nunca são cullados (Fase 2.1)', () => {
+  const scene = ckesalthScene();
+  const heroes = scene.getObjectByName('ckesalth-heroes');
+  assert.ok(heroes, 'grupo de heróis presente');
+  let checked = 0;
+  heroes.traverse((o) => {
+    assert.equal(o.userData.noCull, true, `${o.name || o.type}: isento de culling`);
+    checked++;
+  });
+  assert.ok(checked >= 70, `${checked} nós de herói isentos de culling`);
+});
+
+test('Fase 4b · posições canônicas idênticas em toda seed (heróis fixos, anel procedural)', () => {
+  const heroPos = (seed) => {
+    const { scene } = buildScene(seed, 'Ckesalth', null, 'high');
+    return ['ckesalth-resort', 'ckesalth-bedouin-village', 'ckesalth-refinery', 'ckesalth-oil-lagoon', 'ckesalth-quicksand']
+      .map((n) => { const p = worldPos(scene, scene.getObjectByName(n)); return `${p.x},${p.z}`; }).join(';');
+  };
+  assert.equal(heroPos(111), heroPos(222), 'heróis fixos: mesma posição em qualquer seed');
+  assert.equal(heroPos(111), '-70,-130;80,-50;-118,108;-46,60;95,130', 'posições canônicas');
+});
+
+// DIAG bisect 2/2 — testes 1–13 (até 'posições canônicas'). Testes 14–18
+// removidos temporariamente. Reverter após o diagnóstico.
