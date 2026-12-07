@@ -9,8 +9,10 @@
 //   CIGKV      — Campo de Instrução: torres de vigia, alvos de tiro, mastros;
 //   Barburhen  — Setor Industrial frio: torres de resfriamento, chaminés com
 //                fumaça à deriva, ponte de dutos;
-//   Priadus    — Arquipélago Abissal: lâmina d'água, zigurate antigo, domos de
-//                coral, mangues;
+//   Priadus    — Floresta da Escuridão (Fase 4a): lago herói com pontes e
+//                ilhotas, templo Angkor, matadouro, flora carnívora — tudo
+//                DENTRO da arena ('priadus-heroes'); o anel 205–340 m segue
+//                com a lâmina d'água, o zigurate antigo, domos e mangues;
 //   CKESALTH   — Deserto das Almas Esquecidas: refinaria com pumpjack,
 //                resort em ruína no deserto plano, vilarejo beduíno, lagoa
 //                de óleo em chamas e areia movediça — heróis DENTRO da arena
@@ -18,8 +20,10 @@
 //                dunas no anel 205–340 m (gramática original da Fase 16).
 //                SEM montanhas e SEM mar (buildMountains retorna p/ Ckesalth;
 //                nenhum anel de mar em marksCkesalth).
-//   Arukheea   — Singularidade Dimensional: fragmentos flutuantes à deriva,
-//                espira astral, pilões nos ANCHORS da gravidade, fendas do vazio.
+//   Arukheea   — Ilha dos Gritos Calados: mar + tubarões no anel (F43) e
+//                vitrine fixa da ilha pirata — Prisão do Sol da Noite
+//                monumental, helicóptero de fuga, fábrica de óleo de baleia,
+//                Cemitério das Baleias (Fase 5).
 //
 // Tudo determinístico (SeededRng por seed+cenário), instanciado onde repete,
 // com ANIMATORS registrados em scene.userData.worldMarks (deriva/flicker) e
@@ -28,12 +32,12 @@
 // Fase 26 — FX DOS MARCOS × MUNDOS: os marcos REAGEM à sobrevivência do
 // próprio mundo (registry.applyHazard — abastecido pelo SurvivalFX a cada
 // frame com { kind, boost 0..1, surfaceY }):
-//   Priadus  + tsunami  → o ANEL oceânico se agita e sobe (maré de tempestade);
+//   Priadus  + spore    → os sacos de esporo VIOLETA dos heróis pulsam e a
+//                         lâmina d'água do anel sobe (maré de tempestade);
 //   Ckesalth + smoke   → a chama da tocha ERUPCIONA (escala/emissiva ×) e os
 //                         emissores reais de fagulhas/fumaça disparam; as
 //                         chamas da LAGOA de óleo fazem o mesmo (Fase 4b).
-//   Arukheea + gravity  → anéis dos pilões GIRAM, cristal da espira e fendas
-//                         do vazio INCANDEM;
+//   Arukheea + tsunami  → o MAR SOBE (maré de tempestade no anel oceânico);
 //   CIGKV    + acid     → beacons dos mastros estroboscopiam (alerta);
 //   Barburhen           → sem sobrevivência no cenário — reação nula.
 import * as THREE from 'three';
@@ -393,9 +397,13 @@ function marksBarburhen(group, scene, scenario, rng, hazard) { // sem sobrevivê
   return { counts, animators: emitters.map((e) => (dt, t) => e.update(dt, t)) };
 }
 
-// ---------- Priadus — Arquipélago Abissal ----------
+// ---------- Priadus — Floresta da Escuridão (Fase 4a, P1.3) ----------
+// O anel 205–340 m (lâmina d'água, zigurate, domos, mangues) é a geração
+// "Arquipélago Abissal" — mantido por compatibilidade, mas NÃO é a
+// identidade canônica: a P1.3 + auditoria F2.2 §3 pedem lago, templo
+// Angkor, matadouro e esqueletos NA ARENA, legíveis a 100 m.
 function marksPriadus(group, scene, scenario, rng, hazard) {
-  const counts = { waterPlane: 0, temple: 0, coralDomes: 0, mangroves: 0 };
+  const counts = { waterPlane: 0, temple: 0, coralDomes: 0, mangroves: 0, angkorTemple: 0, heroLake: 0, heroIsles: 0, heroBridges: 0, matadouro: 0, heroFlora: 0, heroSkeletons: 0, heroCroc: 0, heroVulture: 0 };
   // lâmina d'água do arquipélago — ANEL no horizonte (190→360 m): a arena
   // permanece seca (gameplay intacto) e o mundo vira ilhas cercadas d'água.
   const water = new THREE.Mesh(
@@ -496,7 +504,375 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   if (trunks.instanceColor) trunks.instanceColor.needsUpdate = true;
   if (canopies.instanceColor) canopies.instanceColor.needsUpdate = true;
   group.add(trunks, canopies);
-  return { counts, animators: [waterShimmer(water, hazard)] };
+
+  // ---------- Fase 4a (P1.3 + auditoria F2.2 §3) — MARCOS HERÓIS DENTRO
+  // DA ARENA: o anel 205–340 m deixava a identidade invisível ao vivo
+  // (templo genérico sem nada de Angkor; lago r 5,5–7,5 m por rng; esqueleto
+  // na folhagem AUSENTE; matadouro AUSENTE; névoa "alucinógena" só rótulo).
+  // Mesmo padrão da Fase 3 de Barburhen: grupo nomeado próprio
+  // ('priadus-heroes'), isento do bounds test como os 'anchor-pylons' de
+  // Arukheea, com propagateNoCull (lição da Fase 2.1). Posições FIXAS e
+  // canônicas (não por rng): o marco tem que estar no mesmo lugar toda
+  // partida, para o jogador aprender o mapa. Visual puro, sem colliders.
+  // NUNCA remover um marco por FPS (regra dura): ajustar distância de
+  // desenho, detalhe e textura. Ver Docs/Fase4a_Priadas.md (posições e AABBs).
+  const heroes = new THREE.Group();
+  heroes.name = 'priadus-heroes';
+  group.add(heroes);
+  const sporeSacMats = []; // sacos de esporo VIOLETA — pulso alucinógeno (animador abaixo)
+  // P1.3 — 5 cores dominantes: verde-pântano '#1E3A24', verde-esporo
+  // '#7ED957', mangue '#4A3220', cinza-névoa '#A8B8A0', violeta '#7A4A8C'.
+  const swampGreen = M('#1e3a24', { rough: .95 });
+  const sporeGreen = M('#7ed957', { emissive: '#7ed957', ei: .55, rough: .6 });
+  const mangroveBrown = M('#4a3220', { rough: .95 });
+  const mistGrey = M('#a8b8a0', { rough: .9 });
+  const templeStone = M('#7d7468', { rough: .95 }); // pedra coberta de limo
+  const templeMoss = M('#4a6b3f', { rough: 1 });
+  const sporeViolet = (ei = .8) => {
+    const m = new THREE.MeshStandardMaterial({ color: '#7a4a8c', emissive: '#7a4a8c', emissiveIntensity: ei, roughness: .5 });
+    sporeSacMats.push(m);
+    return m;
+  };
+  const darkWater = new THREE.MeshStandardMaterial({ color: '#16302b', roughness: .08, metalness: .3, transparent: true, opacity: .92 }); // água quase preta (errata p. 22)
+
+  // TEMPLO ANGKOR (P1.3 — marco nº 1, silhueta dominante no fim do anel):
+  // pirâmide de pedra estilo Angkor — foto de BAIXO do PDF p. 26. A foto de
+  // CIMA é uma mansão colonial e NUNCA é o templo (errata). 3 terraços com
+  // rotação própria, portão esculpido com lintel, calçada de pedra até a
+  // arena, 2 estátuas guardiãs, limo tomando a pedra, sacos de esporo
+  // violeta na base e um abutre pousado no terraço. Em (100, 110) — distrito
+  // do Templo Antigo, ao lado do ringFinal (100, 95) — portão voltado para o
+  // centro da arena. Altura ~10,6 m.
+  const temple = new THREE.Group();
+  temple.name = 'priadus-temple-angkor';
+  temple.position.set(100, 0, 110);
+  temple.rotation.y = Math.atan2(-100, -110); // portão (+z local) para o centro
+  let tw = 14;
+  for (let tier = 0; tier < 3; tier++) {
+    const body = new THREE.Mesh(new THREE.BoxGeometry(tw, 3, tw), templeStone);
+    body.position.y = 1.5 + tier * 3;
+    body.rotation.y = tier * .06;
+    temple.add(body);
+    tw *= .72;
+  }
+  const cap = new THREE.Mesh(frustumPrism({ wB: 4.5, wT: 1.5, lB: 4.5, lT: 1.5, h: 1.6 }), templeStone);
+  cap.position.y = 9.8;
+  temple.add(cap);
+  // portão esculpido: 2 jambas + lintel + vão escuro
+  for (const sx of [-1.4, 1.4]) {
+    const jamb = new THREE.Mesh(new THREE.BoxGeometry(.6, 3.4, .8), templeStone);
+    jamb.position.set(sx, 1.7, 7.1);
+    temple.add(jamb);
+  }
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.6, .7, .9), templeMoss);
+  lintel.position.set(0, 3.6, 7.1);
+  const gateDark = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 3), M('#141210', { rough: 1 }));
+  gateDark.position.set(0, 1.5, 7.15);
+  gateDark.name = 'priadus-temple-gate';
+  temple.add(lintel, gateDark);
+  // calçada de pedra do portão em direção à arena (5 lajes)
+  for (let i = 0; i < 5; i++) {
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(2.2, .18, 1.4), mistGrey);
+    slab.position.set(0, .09, 8.5 + i * 1.5);
+    slab.rotation.y = (i % 2 ? -.04 : .04);
+    temple.add(slab);
+  }
+  // 2 estátuas guardiãs (base + corpo + cabeça)
+  for (const sx of [-4.5, 4.5]) {
+    const statue = new THREE.Group();
+    statue.name = 'priadus-temple-statue';
+    const sBase = new THREE.Mesh(new THREE.BoxGeometry(1, .8, 1), templeStone);
+    sBase.position.y = .4;
+    const sBody = new THREE.Mesh(new THREE.BoxGeometry(.9, 2.2, .9), templeStone);
+    sBody.position.y = 1.9;
+    const sHead = new THREE.Mesh(new THREE.BoxGeometry(.55, .6, .55), templeMoss);
+    sHead.position.y = 3.3;
+    statue.add(sBase, sBody, sHead);
+    statue.position.set(sx, 0, 8.5);
+    temple.add(statue);
+  }
+  // limo tomando a pedra (4 placas no terraço inferior)
+  for (const [mx, mz] of [[4, 5], [-4, -5], [5, -3], [-5, 4]]) {
+    const moss = new THREE.Mesh(new THREE.BoxGeometry(3, .12, 1.2), templeMoss);
+    moss.position.set(mx, 3.06, mz);
+    moss.rotation.y = mx * .2;
+    temple.add(moss);
+  }
+  // sacos de esporo violeta na base do templo
+  for (const [sx, sz] of [[-5.5, 6.5], [5.5, 6.5]]) {
+    const sac = new THREE.Mesh(new THREE.SphereGeometry(.55, 8, 6), sporeViolet());
+    sac.position.set(sx, .55, sz);
+    sac.name = 'priadus-spore-sac';
+    temple.add(sac);
+  }
+  // abutre pousado no terraço superior (corpo + 2 asas recolhidas)
+  const perched = new THREE.Group();
+  perched.name = 'priadus-hero-vulture';
+  const vBody = new THREE.Mesh(new THREE.ConeGeometry(.32, .9, 6), M('#2c2620', { rough: .95 }));
+  vBody.rotation.x = Math.PI / 2 - .3;
+  vBody.position.y = .2;
+  const vWingL = new THREE.Mesh(new THREE.PlaneGeometry(.9, .35), M('#1e1a16', { rough: 1 }));
+  vWingL.position.set(-.3, .15, 0);
+  vWingL.rotation.set(0, .4, .5);
+  const vWingR = new THREE.Mesh(new THREE.PlaneGeometry(.9, .35), M('#1e1a16', { rough: 1 }));
+  vWingR.position.set(.3, .15, 0);
+  vWingR.rotation.set(0, -.4, -.5);
+  perched.add(vBody, vWingL, vWingR);
+  perched.position.set(2.2, 9.15, 0);
+  temple.add(perched);
+  heroes.add(temple);
+  counts.angkorTemple++;
+  counts.heroVulture++;
+
+  // LAGO HERÓI (P1.3 — marco nº 2): espelho d'água escura r 11 m com 3
+  // ilhotas, 2 pontes em deterioração e 1 jacaré tomando sol na ilhota.
+  // Em (-125, -125) — canto sudoeste da Área Pantanosa (distrito 0), fora
+  // das AABBs fixas do layout (folga de 2 m para a caixa (-109,-117)).
+  // O lago pequeno do dressing (r 5,5–7,5 m, por rng) continua existindo;
+  // este é o lago legível a 100 m que a P1 exige.
+  const heroLake = new THREE.Group();
+  heroLake.name = 'priadus-hero-lake';
+  heroLake.position.set(-125, 0, -125);
+  const heroWater = new THREE.Mesh(new THREE.CircleGeometry(11, 32), darkWater);
+  heroWater.rotation.x = -Math.PI / 2;
+  heroWater.position.y = .08;
+  heroWater.name = 'priadus-hero-lake-disc';
+  const mudRim = new THREE.Mesh(new THREE.TorusGeometry(11, .7, 6, 32), mangroveBrown);
+  mudRim.rotation.x = -Math.PI / 2;
+  mudRim.position.y = .06;
+  mudRim.scale.z = .3; // achatado — lama rente ao chão
+  heroLake.add(heroWater, mudRim);
+  // 3 ilhotas com muda de mangue (monte + tronco + copa)
+  for (const [ix, iz] of [[4, 2], [-5, 3], [0, -5]]) {
+    const isle = new THREE.Group();
+    isle.name = 'priadus-hero-isle';
+    const mound = new THREE.Mesh(new THREE.SphereGeometry(1.6, 8, 6), mangroveBrown);
+    mound.scale.set(1, .45, 1);
+    mound.position.y = .3;
+    const sapTrunk = new THREE.Mesh(new THREE.CylinderGeometry(.09, .16, 1.6, 5), mangroveBrown);
+    sapTrunk.position.y = 1.2;
+    sapTrunk.rotation.z = .12;
+    const sapTop = new THREE.Mesh(new THREE.SphereGeometry(.8, 7, 5), swampGreen);
+    sapTop.position.y = 2.2;
+    isle.add(mound, sapTrunk, sapTop);
+    isle.position.set(ix, 0, iz);
+    heroLake.add(isle);
+    counts.heroIsles++;
+  }
+  // 2 pontes em deterioração: pranchas com VÃO FALTANDO + postes tortos
+  for (const [bx, bz, brot] of [[-10, -2, .5], [2, 10, 1.9]]) {
+    const bridge = new THREE.Group();
+    bridge.name = 'priadus-hero-bridge';
+    bridge.position.set(bx, 0, bz);
+    bridge.rotation.y = brot;
+    for (let p = 0; p < 4; p++) {
+      if (p === 2) continue; // prancha FALTANDO — vão cedido no meio
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(1.6, .08, .5), mangroveBrown);
+      plank.position.set(-2.4 + p * 1.6, .45 + (p === 3 ? -.18 : 0), 0); // última prancha afundada
+      plank.rotation.z = p === 3 ? -.16 : (p === 1 ? .1 : 0);
+      bridge.add(plank);
+    }
+    for (const px of [-2.8, 2.8]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(.07, .09, 1.1, 5), mangroveBrown);
+      post.position.set(px, .5, .3);
+      post.rotation.z = px < 0 ? .22 : -.18;
+      bridge.add(post);
+    }
+    heroLake.add(bridge);
+    counts.heroBridges++;
+  }
+  // juncos na margem (4 tufos)
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + .6;
+    const reed = new THREE.Mesh(new THREE.ConeGeometry(.16, 1.4, 5), swampGreen);
+    reed.position.set(Math.cos(a) * 10.4, .7, Math.sin(a) * 10.4);
+    reed.rotation.z = (i % 2 ? .12 : -.1);
+    heroLake.add(reed);
+  }
+  // jacaré tomando sol na ilhota (corpo + cauda + mandíbula + olhos emissivos)
+  const basking = new THREE.Group();
+  basking.name = 'priadus-hero-croc';
+  const cBody = new THREE.Mesh(new THREE.BoxGeometry(2.2, .4, .7), M('#3a4a2e', { rough: .9 }));
+  cBody.position.y = .75;
+  const cTail = new THREE.Mesh(new THREE.ConeGeometry(.22, 1.6, 5), M('#3a4a2e', { rough: .9 }));
+  cTail.rotation.z = Math.PI / 2;
+  cTail.position.set(-1.8, .7, 0);
+  const cJaw = new THREE.Mesh(new THREE.BoxGeometry(.9, .15, .5), M('#2e3d24', { rough: .9 }));
+  cJaw.position.set(1.4, .8, 0);
+  const cEyeL = new THREE.Mesh(new THREE.SphereGeometry(.09, 6, 5), M('#ff2d1a', { emissive: '#ff2d1a', ei: 1 }));
+  cEyeL.position.set(1.1, 1.0, .22);
+  const cEyeR = new THREE.Mesh(new THREE.SphereGeometry(.09, 6, 5), M('#ff2d1a', { emissive: '#ff2d1a', ei: 1 }));
+  cEyeR.position.set(1.1, 1.0, -.22);
+  basking.add(cBody, cTail, cJaw, cEyeL, cEyeR);
+  basking.position.set(4, 0, 2); // sobre a ilhota (4, 2)
+  basking.rotation.y = -.6;
+  heroLake.add(basking);
+  heroes.add(heroLake);
+  counts.heroLake++;
+  counts.heroCroc++;
+
+  // MATADOURO (P1.3 — marco nº 3, zona de extração): galpão aberto com
+  // ganchos, mesas de corte, mancha escura e pilha de ossos. Em (-100, 45)
+  // — borda sul da Área de Caça (distrito 2), livre das AABBs fixas.
+  const slaughter = new THREE.Group();
+  slaughter.name = 'priadus-matadouro';
+  slaughter.position.set(-100, 0, 45);
+  for (const [px, pz] of [[-3, -2], [3, -2], [-3, 2], [3, 2]]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(.12, .14, 3, 6), mangroveBrown);
+    post.position.set(px, 1.5, pz);
+    slaughter.add(post);
+  }
+  const sRoof = new THREE.Mesh(new THREE.BoxGeometry(7.5, .25, 5.5), M('#5c4a33', { rough: .95 }));
+  sRoof.position.y = 3.1;
+  sRoof.rotation.x = .08;
+  slaughter.add(sRoof);
+  for (let h = 0; h < 3; h++) {
+    const chain = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .9, 5), M('#2c2c30', { metal: .7, rough: .4 }));
+    chain.position.set(-2 + h * 2, 2.5, 0);
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(.25, .05, 5, 8, Math.PI), M('#2c2c30', { metal: .7, rough: .4 }));
+    hook.position.set(-2 + h * 2, 2.0, 0);
+    hook.rotation.z = Math.PI;
+    slaughter.add(chain, hook);
+  }
+  for (const tx of [-1.6, 1.6]) {
+    const top = new THREE.Mesh(new THREE.BoxGeometry(2.2, .15, 1), M('#6b5a44', { rough: .9 }));
+    top.position.set(tx, 1.0, -1.2);
+    const tBase = new THREE.Mesh(new THREE.BoxGeometry(1.8, .9, .8), templeStone);
+    tBase.position.set(tx, .45, -1.2);
+    slaughter.add(top, tBase);
+  }
+  const stain = new THREE.Mesh(new THREE.CircleGeometry(2.2, 20), M('#1a1512', { rough: 1 }));
+  stain.rotation.x = -Math.PI / 2;
+  stain.position.y = .05;
+  slaughter.add(stain);
+  for (let b = 0; b < 3; b++) {
+    const bone = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 1.1, 5), mistGrey);
+    bone.rotation.set(Math.PI / 2, 0, b * 1.1);
+    bone.position.set(2.4, .12 + b * .07, 1.6);
+    slaughter.add(bone);
+  }
+  heroes.add(slaughter);
+  counts.matadouro++;
+
+  // FLORA CARNÍVORA HERÓI (escala ~2,5× o dressing): 3 plantas-bulbo com
+  // dentes + 2 armadilhas de mandíbula + 2 sacos de esporo violeta, em 2
+  // moitas fixas — junto ao lago (-110,-110) e junto ao templo (88,118).
+  // O dressing (carnplant/snaptrap por rng) e o CARNIVORE_PLAN da
+  // vegetação continuam existindo; estes são os exemplares legíveis a 100 m.
+  const floraSpots = [
+    { x: -110, z: -110, pitchers: 2, traps: 1, sacs: 1 },
+    { x: 88, z: 118, pitchers: 1, traps: 1, sacs: 1 },
+  ];
+  for (const spot of floraSpots) {
+    const clump = new THREE.Group();
+    clump.name = 'priadus-hero-flora';
+    clump.position.set(spot.x, 0, spot.z);
+    for (let i = 0; i < spot.pitchers; i++) {
+      const pitcher = new THREE.Group();
+      pitcher.name = 'priadus-hero-pitcher';
+      const stalk = new THREE.Mesh(new THREE.CylinderGeometry(.12, .2, 1.2, 6), mangroveBrown);
+      stalk.position.y = .6;
+      const pod = new THREE.Mesh(new THREE.SphereGeometry(.65, 8, 6, 0, Math.PI * 2, 0, Math.PI * .55), sporeGreen);
+      pod.position.y = 1.4;
+      pod.rotation.x = Math.PI;
+      pod.scale.set(1, .8, 1);
+      pitcher.add(stalk, pod);
+      for (let tIdx = 0; tIdx < 3; tIdx++) {
+        const a = (tIdx / 3) * Math.PI * 2 + i;
+        const tooth = new THREE.Mesh(new THREE.ConeGeometry(.1, .4, 4), sporeGreen);
+        tooth.position.set(Math.cos(a) * .55, 1.45, Math.sin(a) * .55);
+        tooth.rotation.set(Math.sin(a) * .8, 0, -Math.cos(a) * .8);
+        pitcher.add(tooth);
+      }
+      pitcher.position.set(i * 1.8 - .9, 0, (i % 2 ? .8 : -.6));
+      clump.add(pitcher);
+      counts.heroFlora++;
+    }
+    for (let i = 0; i < spot.traps; i++) {
+      const trap = new THREE.Group();
+      trap.name = 'priadus-hero-snaptrap';
+      const tStem = new THREE.Mesh(new THREE.CylinderGeometry(.14, .22, 1.3, 6), mangroveBrown);
+      tStem.position.y = .65;
+      const jawTop = new THREE.Mesh(new THREE.SphereGeometry(.5, 8, 6, 0, Math.PI * 2, 0, Math.PI * .5), sporeGreen);
+      jawTop.scale.set(1, .55, 1);
+      jawTop.position.y = 1.55;
+      jawTop.rotation.x = .5;
+      const jawBot = new THREE.Mesh(new THREE.SphereGeometry(.5, 8, 6, 0, Math.PI * 2, Math.PI * .5, Math.PI * .5), sporeGreen);
+      jawBot.scale.set(1, .55, 1);
+      jawBot.position.y = 1.45;
+      jawBot.rotation.x = -.5;
+      const lure = new THREE.Mesh(new THREE.SphereGeometry(.24, 8, 6), sporeViolet());
+      lure.position.y = 1.5;
+      const leafA = new THREE.Mesh(new THREE.CylinderGeometry(.04, .1, 1.8, 5), swampGreen);
+      leafA.position.set(.7, .2, .4);
+      leafA.rotation.z = 1.1;
+      const leafB = new THREE.Mesh(new THREE.CylinderGeometry(.04, .1, 1.8, 5), swampGreen);
+      leafB.position.set(-.7, .2, -.4);
+      leafB.rotation.z = -1.1;
+      trap.add(tStem, jawTop, jawBot, lure, leafA, leafB);
+      trap.position.set(1.6 - i * 1.2, 0, 1.4);
+      clump.add(trap);
+      counts.heroFlora++;
+    }
+    for (let i = 0; i < spot.sacs; i++) {
+      const sac = new THREE.Mesh(new THREE.SphereGeometry(.6, 8, 6), sporeViolet());
+      sac.position.set(-1.6, .6, 1.2 + i * .4);
+      sac.name = 'priadus-spore-sac';
+      clump.add(sac);
+      counts.heroFlora++;
+    }
+    heroes.add(clump);
+  }
+
+  // ESQUELETOS NA FOLHAGEM (auditoria F2.2: AUSENTE — o `skeleton: 1` do kit
+  // é esqueleto de CONCRETO, não ósseo): 2 esqueletos inteiros deitados na
+  // folhagem, meio-enterrados — um na margem do lago herói (-118,-112) e
+  // um junto ao templo (112,118). Crânio + espinha + costelas + membros.
+  for (const [sx, sz, srot] of [[-118, -112, .7], [112, 118, 2.4]]) {
+    const skel = new THREE.Group();
+    skel.name = 'priadus-hero-skeleton';
+    skel.position.set(sx, 0, sz);
+    skel.rotation.y = srot;
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(.22, 8, 6), mistGrey);
+    skull.position.set(.85, .22, .1);
+    const spine = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, 1.1, 5), mistGrey);
+    spine.rotation.z = Math.PI / 2;
+    spine.position.set(.2, .14, 0);
+    const pelvis = new THREE.Mesh(new THREE.BoxGeometry(.3, .12, .28), mistGrey);
+    pelvis.position.set(-.45, .14, 0);
+    skel.add(skull, spine, pelvis);
+    for (const rz of [-.5, .5]) {
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(.32, .03, 5, 10, Math.PI), mistGrey);
+      rib.position.set(.35 + rz * .3, .14, 0);
+      rib.rotation.y = Math.PI / 2;
+      skel.add(rib);
+    }
+    for (const [lx, lz, lrot] of [[.7, .5, .9], [.7, -.5, -.7]]) {
+      const limb = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .9, 5), mistGrey);
+      limb.rotation.set(Math.PI / 2, 0, lrot);
+      limb.position.set(lx, .1, lz);
+      skel.add(limb);
+    }
+    heroes.add(skel);
+    counts.heroSkeletons++;
+  }
+
+  // Fase 2.1 — marcos de identidade NUNCA são cullados (o passe a 4 Hz
+  // escondia os heróis além de 110 m; aqui templo/lago/matadouro vivem
+  // dentro da arena — todos têm que ficar).
+  propagateNoCull(group);
+
+  // Fase 4a — névoa ALUCINÓGENA como efeito, não só rótulo: os sacos de
+  // esporo violeta (#7A4A8C, P1.3) pulsam sempre e INCANDESCEM com o boost
+  // do SPORE_FOG (o SurvivalFX já empurra kind 'spore' aos marcos); o grade
+  // de pós-processo (uSpore, postfx3d.js) completa o efeito na tela.
+  const sporePulse = (dt, t) => {
+    const boost = hazard?.kind === 'spore' ? hazard.boost : 0;
+    for (let i = 0; i < sporeSacMats.length; i++) {
+      sporeSacMats[i].emissiveIntensity = .6 + Math.sin(t * 1.7 + i * 1.3) * .25 + boost * 1.2;
+    }
+  };
+  return { counts, animators: [waterShimmer(water, hazard), sporePulse] };
 }
 
 // Fase 26/42 — neblina de esporos (Priadus, W2 "Emboscada Verde"): o oceano-anel
@@ -520,8 +896,9 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   // A auditoria F2.2 (§4) provou que Ckesalth "tem deserto e fogo, mas o
   // resort é só um muro": resortwall d0×1 (3 segmentos de pedra, o 3º
   // desabado), pumpjack com ZERO ocorrências em todo o código, vilarejo
-  // só como dressing (tent: 2) e ringFinal chamado 'Vila Sombria' em vez
-  // de 'Vilarejo dos Beduínos'. Os marcos do anel (mesas/colunas/tocha/
+  // só como dressing (tent: 2); o setor canônico é o Vilarejo dos Beduínos
+  // (o fecho do anel segue 'Vila Sombria', âncora do README — portão F44
+  // R1). Os marcos do anel (mesas/colunas/tocha/
   // dunas, r 205–340 m) existiam mas eram invisíveis ao vivo — gap 1 da
   // auditoria ("o que precisa ser revisto é a regra, não só a posição").
   // Fix, no padrão da Fase 3 (Barburhen): heróis FIXOS/canônicos em
