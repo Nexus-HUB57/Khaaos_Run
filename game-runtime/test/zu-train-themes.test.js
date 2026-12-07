@@ -43,10 +43,10 @@ function collect(ride) {
 // ---------- 1. SSOT de temas ----------
 
 test('F6 — temas: 5 mundos congelados, com estação/janela/portal por mundo', () => {
-  assert.deepEqual([...ZU_TRAIN_THEME_IDS].sort(), [...WORLDS].sort(), 'um tema por mundo');
+  assert.deepEqual(ZU_TRAIN_THEME_IDS.map((key) => ZU_TRAIN_THEMES[key].worldId).sort(), [...WORLDS].sort(), 'um tema por mundo');
   assert.ok(Object.isFrozen(ZU_TRAIN_THEMES), 'mapa congelado');
   for (const id of WORLDS) {
-    const t = ZU_TRAIN_THEMES[id];
+    const t = resolveTrainTheme(id);
     assert.ok(Object.isFrozen(t), `${id}: tema congelado`);
     assert.ok(Object.isFrozen(t.portal), `${id}: portal congelado`);
     assert.equal(t.worldId, id);
@@ -87,24 +87,25 @@ test('F6 — paleta P1: stripe/livery de cada mundo são as cores dominantes da 
     Arukheea: { livery: 0x8a6a3a, stripe: 0xc22e12 }, // palha queimada + vermelho de óleo
   };
   for (const id of WORLDS) {
-    assert.equal(ZU_TRAIN_THEMES[id].livery, p1[id].livery, `${id}: lituraria = cor P1`);
-    assert.equal(ZU_TRAIN_THEMES[id].stripe, p1[id].stripe, `${id}: stripe = acento P1`);
-    assert.equal(ZU_TRAIN_THEMES[id].seatPlayer, p1[id].livery, `${id}: lugar 0 = lituraria (regra do CIGKV)`);
+    const t = resolveTrainTheme(id);
+    assert.equal(t.livery, p1[id].livery, `${id}: lituraria = cor P1`);
+    assert.equal(t.stripe, p1[id].stripe, `${id}: stripe = acento P1`);
+    assert.equal(t.seatPlayer, p1[id].livery, `${id}: lugar 0 = lituraria (regra do CIGKV)`);
   }
   // carcaça: cor dominante de fundo da P1 (Priadus clareado p/ legibilidade —
   // o #1E3A24 original é quase-preto; ver cabeçalho de zuTrainTheme.js).
   assert.equal(ZU_TRAIN_THEMES.CIGKV.body, 0x8f97a3, 'CIGKV: aço inox pré-Fase 6');
-  assert.equal(ZU_TRAIN_THEMES.Barburhen.body, 0x5c6b66, 'Barburhen: cinza-verde de chuva');
-  assert.equal(ZU_TRAIN_THEMES.Priadus.body, 0x2e4a33, 'Priadus: verde-pântano clareado p/ legibilidade');
-  assert.ok(ZU_TRAIN_THEMES.Priadus.body > 0x1e3a24, 'Priadus: carcaça MAIS CLARA que o #1E3A24 da P1 (nunca quase-preto)');
-  assert.equal(ZU_TRAIN_THEMES.Ckesalth.body, 0xe8d9a8, 'Ckesalth: areia pálida');
-  assert.equal(ZU_TRAIN_THEMES.Arukheea.body, 0x0e2a3a, 'Arukheea: azul-marinho');
+  assert.equal(ZU_TRAIN_THEMES.BARBURHEN.body, 0x5c6b66, 'Barburhen: cinza-verde de chuva');
+  assert.equal(ZU_TRAIN_THEMES.PRIADUS.body, 0x2e4a33, 'Priadus: verde-pântano clareado p/ legibilidade');
+  assert.ok(ZU_TRAIN_THEMES.PRIADUS.body > 0x1e3a24, 'Priadus: carcaça MAIS CLARA que o #1E3A24 da P1 (nunca quase-preto)');
+  assert.equal(ZU_TRAIN_THEMES.CKESALTH.body, 0xe8d9a8, 'Ckesalth: areia pálida');
+  assert.equal(ZU_TRAIN_THEMES.ARUKHEEA.body, 0x0e2a3a, 'Arukheea: azul-marinho');
 });
 
 test('F6 — distância mínima: nenhum mundo reutiliza a identidade de outro', () => {
-  const bodies = WORLDS.map((id) => ZU_TRAIN_THEMES[id].body);
-  const stripes = WORLDS.map((id) => ZU_TRAIN_THEMES[id].stripe);
-  const portals = WORLDS.map((id) => ZU_TRAIN_THEMES[id].portal.accent);
+  const bodies = WORLDS.map((id) => resolveTrainTheme(id).body);
+  const stripes = WORLDS.map((id) => resolveTrainTheme(id).stripe);
+  const portals = WORLDS.map((id) => resolveTrainTheme(id).portal.accent);
   assert.equal(new Set(bodies).size, 5, '5 carcaças distintas');
   assert.equal(new Set(stripes).size, 5, '5 stripes distintos');
   assert.equal(new Set(portals).size, 5, '5 acentos de portal distintos');
@@ -112,7 +113,8 @@ test('F6 — distância mínima: nenhum mundo reutiliza a identidade de outro', 
   // portal = acento do mundo — exceto o CIGKV, onde o portal é o ciano
   // holowall (P1.1: o ciano é primária SÓ do CIGKV, nunca de outro mundo).
   for (const id of ['Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']) {
-    assert.equal(ZU_TRAIN_THEMES[id].portal.accent, ZU_TRAIN_THEMES[id].stripe, `${id}: portal = stripe do mundo`);
+    const t = resolveTrainTheme(id);
+    assert.equal(t.portal.accent, t.stripe, `${id}: portal = stripe do mundo`);
   }
   assert.equal(ZU_TRAIN_THEMES.CIGKV.portal.accent, 0x00e5ff, 'CIGKV: portal ciano holowall');
   assert.ok(!stripes.includes(0x00e5ff) && !bodies.includes(0x00e5ff), 'ciano NÃO aparece em nenhum outro mundo');
@@ -134,7 +136,7 @@ test('F6 — default sem worldId é o CIGKV exato pré-Fase 6 (pins F67/F68 inta
 
 test('F6 — TrainRide veste o tema do mundo: carcaça, lituraria, stripe, vidro, luz e lugar 0', () => {
   for (const id of WORLDS) {
-    const t = ZU_TRAIN_THEMES[id];
+    const t = resolveTrainTheme(id);
     const ride = new TrainRide({ scene: makeScene(), route: ROUTE, worldId: id });
     assert.equal(ride.worldId, id, `${id}: worldId normalizado`);
     assert.equal(ride._mats.STEEL.color.getHex(), t.body, `${id}: carcaça`);
@@ -210,7 +212,7 @@ test('F6 — protocolo intacto com tema: portas, salto e chegada em Priadus = SS
 
 test('F6 — ZuStation veste o tema do mundo; doca ciano NÃO varia (resgate ZU)', () => {
   for (const id of WORLDS) {
-    const t = ZU_TRAIN_THEMES[id];
+    const t = resolveTrainTheme(id);
     const station = new ZuStation({ scene: makeScene(), route: ROUTE, scenarioId: id });
     assert.equal(station.scenarioId, id, `${id}: scenarioId normalizado e USADO`);
     assert.equal(station.theme, t, `${id}: tema da estação`);
@@ -219,7 +221,7 @@ test('F6 — ZuStation veste o tema do mundo; doca ciano NÃO varia (resgate ZU)
     assert.equal(station._bucket.fasciaStripe.material.emissive.getHex(), t.stripe, `${id}: stripe da marquise`);
     assert.equal(station._bucket.col.material.color.getHex(), t.body, `${id}: colunas`);
     assert.equal(station._bucket.lampHead.material.emissive.getHex(), t.windowGlow, `${id}: luminárias`);
-    assert.equal(station._bucket.dockPad.material.emissive.getHex(), 0x42d9de, `${id}: pads da doca SEGUEM ciano (resgate ZU)`);
+    assert.equal(station._bucket.dockPad.material.color.getHex(), 0x42d9de, `${id}: pads da doca SEGUEM ciano (resgate ZU)`);
     station.dispose();
   }
   // default sem scenarioId continua CIGKV exato

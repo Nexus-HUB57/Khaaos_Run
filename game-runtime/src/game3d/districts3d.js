@@ -310,10 +310,10 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
     }
   }
 
-  // rasgos de vazio espalhados em Arukheea (identidade extra fora do kit)
-  if (scenario.id === 'Arukheea') {
-    for (const district of layout.districts.slice(0, 4)) scatterPatch(district, 'voidscorch', 1, { rMin: 2.2, rMax: 3.4 });
-  }
+  // (Fase 5 — o rasgo de vazio SAIU de Arukheea com o resto da identidade
+  // "quantum": voidscorch era o patch de solo da Singularidade Dimensional;
+  // a ilha pirata não tem rasgos do vazio. O tipo 'voidscorch' segue no
+  // PATCH_TYPES/material por compatibilidade, sem nenhum uso.)
 
   return { scenarioId: scenario.id, items, patches, counts };
 }
@@ -1085,7 +1085,7 @@ const BUILDERS = {
     wall.position.y = 1.0; wall.castShadow = wall.receiveShadow = true;
     const crenel = new THREE.Mesh(new THREE.BoxGeometry(2.6, .18, .36), m.stoneDark);
     crenel.position.y = 2.06;
-    const bars = new THREE.Mesh(new THREE.BoxGeometry(.7, .8, .06), m.steel);
+    const bars = new THREE.Mesh(new THREE.BoxGeometry(.7, .8, .06), m.rust); // Fase 5 (auditoria gap 8): cela enferrujada — era m.steel (#4c4f55), aço limpo
     bars.position.set(.6, .5, .18);   // cela enferrujada embutida
     g.add(wall, crenel, bars);
     return g;
@@ -1475,9 +1475,9 @@ const BUILDERS = {
       crenel.position.set(Math.cos(a) * 1.02, 3.85, Math.sin(a) * 1.02);
       g.add(crenel);
     }
-    // grilhões na base (argolas vazias — os "gritos calados")
+    // grilhões na base (argolas vazias — os "gritos calados") — Fase 5 (gap 8): ferrugem, era m.steel
     for (const s of [-1, 1]) {
-      const shackle = new THREE.Mesh(new THREE.TorusGeometry(.1, .025, 5, 10), m.steel);
+      const shackle = new THREE.Mesh(new THREE.TorusGeometry(.1, .025, 5, 10), m.rust);
       shackle.rotation.x = Math.PI / 2; shackle.position.set(s * .8, .3, .6);
       g.add(shackle);
     }
