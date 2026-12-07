@@ -1042,6 +1042,15 @@ export class Game3D {
         // F68 — plano REAL dos caixotes do vagão de armamentos (MESMA função
         // pura da SSOT: paridade visual ↔ autoridade pelo MESMO seed).
         armoryPlan: this.seed != null ? armoryDropPlan(this.seed) : null,
+        // F9a — interior do Zu: mundo + operativos a bordo + evento sorteado
+        // deste ring (a sim sorteia; online a autoridade ainda não envia —
+        // zuEvent null = sem evento, sem quebra). theme: após o merge da
+        // #454, passar `theme: resolveTrainTheme(worldId)` (zuTrainTheme.js)
+        // — o interior consome os mesmos campos (livery/stripe/seatPlayer/
+        // interiorLight/wear); sem ele, o default CIGKV canônico.
+        worldId: this.scenario?.id ?? 'CIGKV',
+        operativeCount: this.online ? ZU_TRAIN.WAGON_CAPACITY : (1 + (this.sim?.bots?.length ?? 0)),
+        zuEvent: this.online ? null : (this.sim?.zuEvent ?? null),
         onDone: (reason) => this.#endTrainRide(reason),
         onPhase: (phase) => this.#onTrainPhase(phase),
       });
@@ -1098,6 +1107,14 @@ export class Game3D {
         } : null);
     if (!info) return;
     const wagonTag = wagonOf !== null && wagonOf !== undefined ? `VAGÃO ${Number(wagonOf) + 1}/${ZU_TRAIN.WAGONS}` : null;
+    // Fase 9a — EVENTO DO ZU ativo a bordo tem prioridade no status (o aviso
+    // fica legível durante o incidente, sem ser sobrescrito a cada frame).
+    const evState = this.trainRide?.eventState?.();
+    if (this.trainRide && !this.trainRide.done && info.playerOnboard && (evState === 'warn' || evState === 'active')) {
+      const lbl = this.trainRide.zuEvent?.label ?? 'EVENTO ZU';
+      this.hud.setMatchStatus(`${evState === 'warn' ? 'ALERTA ZU' : 'EVENTO ZU'} // ${lbl}`);
+      return;
+    }
     // Task 68 — ESCUDO DE POUSO ativo tem prioridade (15 s para adentrar a zona)
     if ((shieldS ?? 0) > 0) {
       const s = Math.ceil(shieldS);
@@ -2219,6 +2236,19 @@ export class Game3D {
         // disponível na faixa de descarga da plataforma.
         case 'zuArmoryOpen':
           this.hud.feed('ZU', `VAGÃO DE ARMAMENTOS ABERTO — ${e.crates ?? 6} caixotes com loot REAL na plataforma do resgate (fechos ciano).`, 'good');
+          break;
+        // Fase 9a — EVENTO ALEATÓRIO DO ZU por ring (sorteio determinístico
+        // da seed): aviso 1,2 s antes + disparo — luz/fumaça/fogo no
+        // interior, dano leve (≤10 VL) só a bordo. Rotulado ZU (nunca RING):
+        // não é dano de anel. Offline emite da sim; online chega pelos
+        // eventos da sala autoritativa quando o servidor adotar o sorteio.
+        case 'zuEventWarn':
+          this.hud.feed('ZU', `ALERTA ZU — ${e.label ?? 'INCIDENTE A BORDO'} em instantes: ${e.text ?? 'segure-se.'}`, 'warn');
+          this.hud.setMatchStatus(`ALERTA ZU // ${e.label ?? 'INCIDENTE'}`);
+          break;
+        case 'zuEvent':
+          this.hud.feed('ZU', `${e.label ?? 'EVENTO ZU'} — ${e.text ?? ''} Dano leve a bordo (max 10 VL). Salte pela porta para escapar.`, 'bad');
+          this.hud.setMatchStatus(`EVENTO ZU // ${e.label ?? ''}`);
           break;
         case 'ringOutside':
           // Hotfix spawn/altímetro — diagnóstico do "nasce fora da zona
