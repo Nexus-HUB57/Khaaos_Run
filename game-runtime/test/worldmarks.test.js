@@ -32,7 +32,7 @@ test('identidade por mundo: cada cenário materializa seus marcos assinatura', (
     Barburhen: ['coolingTowers', 'smokestacks', 'pipeBridges'],      // setor industrial
     Priadus: ['waterPlane', 'temple', 'coralDomes', 'mangroves'],    // arquipélago abissal
     Ckesalth: ['mesas', 'columns', 'flareStack', 'dunes'],           // deserto vertical/refinaria
-    Arukheea: ['fragments', 'spires', 'anchorPylons', 'rifts', 'sea', 'sharks'], // singularidade + F43 mar/tubarões
+    Arukheea: ['sea', 'sharks', 'vitrinePrison', 'vitrineHeli', 'vitrineFactory', 'vitrineBarrels', 'vitrineHuts', 'vitrineCemetery', 'vitrineBarbwire'], // Fase 5 — ilha pirata: mar/tubarões + vitrine fixa (prisão/heli/fábrica/barris/chalés/cemitério/arame)
   };
   for (const [id, kinds] of Object.entries(expected)) {
     const { scene } = buildScene(1234, id, null, 'high');
@@ -94,17 +94,29 @@ test('Priadus: a água é um ANEL no horizonte — a arena permanece seca', () =
   assert.equal(water.geometry.parameters.innerRadius, 190, 'borda interna fora da área jogável');
 });
 
-test('Arukheea: pilões nos ANCHORS canônicos (Fase 42 — arquitetura da prisão; a anomalia é o Pulso do CIGKV)', () => {
+test('Fase 5 · Arukheea: sem resíduo "quantum" — pilões, espira, fragmentos e fendas saíram; a prisão é a vitrine', () => {
   const { scene } = buildScene(9, 'Arukheea', null, 'high');
-  const anchors = SCENARIOS.CIGKV.survival.anchors; // mesmas coordenadas canônicas
-  const pylons = scene.getObjectByName('anchor-pylons');
-  assert.ok(pylons, 'grupo de pilões presente');
-  const placed = pylons.children.map((p) => `${p.position.x},${p.position.z}`).sort();
-  const want = anchors.map((a) => `${a.x},${a.z}`).sort();
-  assert.deepEqual(placed, want, 'pilões cravados nos anchors oficiais');
+  assert.equal(scene.getObjectByName('anchor-pylons'), undefined, 'pilões nos anchors do CIGKV removidos');
+  const rifts = [];
+  scene.traverse((o) => { if (o.name === 'void-rift') rifts.push(o); });
+  assert.equal(rifts.length, 0, 'fendas do vazio removidas');
+  const counts = scene.userData.worldMarks.counts;
+  for (const k of ['fragments', 'spires', 'anchorPylons', 'rifts']) {
+    assert.ok(!(k in counts), `contagem ${k} removida`);
+  }
+  assert.ok(scene.getObjectByName('arukheea-vitrine-prison'), 'vitrine da prisão presente no lugar');
 });
 
 test('marcos FORA da área jogável (anel ≥190 m) — zero impacto em gameplay', () => {
+  // Fase 2.3/5 — REGRA REVISTA (justificativa): a auditoria Fase 2.2 (gap 1)
+  // mostrou que a regra "tudo no anel ≥190 m" tornava os marcos INVISÍVEIS
+  // no jogo (a ~290 m do spawn, com 43% de névoa, só ~40% no frustum) — o
+  // teste cego falha sem HUD. A regra nova é: os marcos do ANEL seguem
+  // fora da área jogável (r ≥ 190 m, zero colliders), e as VITRINES
+  // (`*-vitrine-*`, fixas, ≤100 m do spawn) são a exceção NOMEADA —
+  // segunda instância dos mesmos marcos, sem colliders (P1 regra 3: 3 marcos
+  // nomeáveis visíveis a 100 m). Nenhum marco foi removido do anel; a
+  // vitrine soma. (Fase 2.3: CIGKV; Fase 5: Arukheea.)
   for (const id of ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']) {
     const { scene } = buildScene(555, id, null, 'high');
     scene.updateMatrixWorld(true);
@@ -112,14 +124,14 @@ test('marcos FORA da área jogável (anel ≥190 m) — zero impacto em gameplay
     scene.traverse((o) => {
       if (!o.isMesh) return;
       if (o.isInstancedMesh) {
-        let p = o, under = false, anchor = false;
+        let p = o, under = false, vitrine = false;
         if (o.name === 'priadus-water-ring' || o.name === 'arukheea-sea-ring') return;
         while (p) {
-          if (p.name === 'anchor-pylons') anchor = true;
+          if (p.name?.includes('-vitrine-')) vitrine = true; // vitrine é a exceção nomeada
           if (p.name?.startsWith('world-marks')) { under = true; break; }
           p = p.parent;
         }
-        if (!under || anchor) return;
+        if (!under || vitrine) return;
         const matrix = new THREE.Matrix4();
         const wp = new THREE.Vector3();
         for (let i = 0; i < o.count; i++) {
@@ -134,13 +146,13 @@ test('marcos FORA da área jogável (anel ≥190 m) — zero impacto em gameplay
       if (o.name === 'priadus-water-ring') return;             // anel centrado na origem (por definição)
       if (o.name === 'arukheea-sea-ring') return;              // F43 — mar de Arukheea, anel na origem (por definição)
       if (o.name === 'barburhen-pipe-bridge') return;          // vão ENTRE pilares do anel
-      let p = o, under = false, anchor = false;
+      let p = o, under = false, vitrine = false;
       while (p) {
-        if (p.name === 'anchor-pylons') anchor = true;         // pilões ficam NA arena por design
+        if (p.name?.includes('-vitrine-')) vitrine = true;     // vitrine é a exceção nomeada
         if (p.name?.startsWith('world-marks')) { under = true; break; }
         p = p.parent;
       }
-      if (!under || anchor) return;
+      if (!under || vitrine) return;
       const wp = o.getWorldPosition(new THREE.Vector3());
       const r = Math.hypot(wp.x, wp.z);
       assert.ok(r >= 190, `${id}: marco em r=${r.toFixed(1)}m fora da área (≥190)`);
@@ -236,43 +248,9 @@ test('Ckesalth × smoke (Assassino Silencioso F42): a tocha INGLE (escala/emissi
   assert.ok(system.activeCount > 0, `fagulhas/fumaça vivas no pool (${system.activeCount})`);
 });
 
-test('Arukheea × gravity: pilões ACORDAM (anéis giram + cristal incandesce) e fendas fecham brilho', () => {
-  const { scene } = buildScene(9, 'Arukheea', null, 'high');
-  const marks = scene.userData.worldMarks;
-  const pylons = scene.getObjectByName('anchor-pylons');
-  const rings = [];
-  pylons.traverse((o) => { if (o.isMesh && o.geometry?.type === 'TorusGeometry') rings.push(o); });
-  assert.ok(rings.length > 0, 'anéis dos pilões presentes');
-  const crysMats = rings.map((r) => r.material);
-  for (const fn of marks.animators) fn(1 / 60, 3);
-  const rot0 = rings.map((r) => r.rotation.z);
-  const em0 = crysMats[0].emissiveIntensity;
-  const riftOp0 = scene.traverse.length; // placeholder — fendas abaixo
-  marks.applyHazard('gravity', 1, 0);
-  for (let i = 0; i < 30; i++) for (const fn of marks.animators) fn(1 / 60, 3 + i / 60);
-  const rot1 = rings.map((r) => r.rotation.z);
-  const moved = rings.filter((r, i) => Math.abs(r.rotation.z - rot0[i]) > .5).length;
-  assert.ok(moved >= rings.length - 1, `anéis giraram com a anomalia (${moved}/${rings.length})`);
-  assert.ok(crysMats[0].emissiveIntensity > em0 * 2, `cristal incandesce (${crysMats[0].emissiveIntensity.toFixed(2)})`);
-  assert.ok(rings.length > 0);
-  assert.ok(rot1.length === rings.length);
-});
-
-test('Arukheea × gravity: fendas do vazio incandecem (opacidade ↑)', () => {
-  const { scene } = buildScene(9, 'Arukheea', null, 'high');
-  const marks = scene.userData.worldMarks;
-  // nomeadas na Fase 26 — raios de luz (Fase 24) são PlaneGeometry transparente idêntico
-  const rifts = [];
-  scene.traverse((o) => { if (o.name === 'void-rift') rifts.push(o); });
-  assert.ok(rifts.length >= 4, `fendas do horizonte presentes (${rifts.length})`);
-  for (const fn of marks.animators) fn(1 / 60, 5);
-  const idle = rifts.map((r) => r.material.opacity);
-  marks.applyHazard('gravity', 1, 0);
-  for (const fn of marks.animators) fn(1 / 60, 5.5);
-  const hot = rifts.map((r) => r.material.opacity);
-  const up = rifts.filter((r, i) => hot[i] > idle[i]).length;
-  assert.ok(up === rifts.length, `todas as fendas incandecem (${up}/${rifts.length})`);
-});
+// Fase 5 — os testes de reação "gravity" de Arukheea (pilões + fendas)
+// saíram com a identidade quantum; a reação ao hazard canônico (tsunami,
+// o mar sobe) vive em test/fase5-arukheea.test.js.
 
 test('CIGKV × acid: beacons estroboscopiam (pulso acelera com o boost)', () => {
   const { scene } = buildScene(9, 'CIGKV', null, 'high');
