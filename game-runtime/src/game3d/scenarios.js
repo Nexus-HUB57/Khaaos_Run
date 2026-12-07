@@ -117,7 +117,7 @@ export const SCENARIOS = Object.freeze({
     shortLabel: 'ARUKHEEA / W4',
     mapLabel: 'Ilha dos Gritos Calados', // F42 — README: "Ilha dos Gritos Calados" (antes: 'Ilha GriCa')
     sectorNames: ['Bosque dos Perdidos', 'Prisão do Sol da Noite', 'Fábrica / Cemitério das Baleias', 'Marina Fantasma', 'Terminal ZEX'],
-    playerSpawn: { x: -125, z: -80 }, // Fase 2.1 — dentro do anel inicial (170 m): o spawn antigo (-150,-90), a 174.9 m, nascia FORA do anel (ver Barburhen)
+    playerSpawn: { x: -100, z: -60 }, // Fase 5 — o spawn antigo (-125,-80) caía DENTRO da pegada 10×10 da torre de concreto do distrito 0 (layout3d.js: torre 10×10×9 m em (-125,-77)): o jogador nascia embutido na caixa, no eixo do olhar inicial (yaw 0 → -Z) — a "parede preta de textura ruidosa" do ao vivo. O novo spawn é aberto (nenhuma estrutura h>6 a <10 m, verificado em 200 seeds no teste da Fase 5), segue dentro do anel inicial (116,6 m do centro < 170 m) e mantém a vitrine no corredor spawn→centro.
     ringDamageMultiplier: 2.25,
     krcMultiplier: 3.5,
     xpMultiplier: 3.0,
@@ -127,9 +127,16 @@ export const SCENARIOS = Object.freeze({
     survival: Object.freeze({ type: 'TSUNAMI_WAVE', intervalSeconds: 180, durationSeconds: 40, damagePerSecond: 6, submergeBelowY: 90 }),
     ringFinal: Object.freeze({ x: 95, z: -95, name: 'Prisão do Sol da Noite' }),
     groundTint: '#b5c2bb',
-    fogColor: '#243648',
+    // Fase 5 (P1.5 + errata p. 38, item 6): o clima de referência é o PORTO
+    // CINZA ENCOBERTO da foto 2 da p. 38 (navio enferrujado, guindaste, cais
+    // em ruínas, cidade na névoa) — não a costa clara da foto 1 e não o pôr
+    // do sol quente que o runtime usava (céu azul-escuro + faixa de pôr-do-sol
+    // + luz âmbar #ffd9a0, que lia "areia bege" ao vivo). Céu cinza-azulado
+    // encoberto, névoa cinza-azulada; o azul-marinho #0E2A3A da P1.5 segue
+    // como cor do MAR (anel oceânico), não do céu.
+    fogColor: '#5f6e78',
     treeDensity: 2.5, // T71 — identidade da vegetação (ARUKHEEA)
-    sky: { top: '#0e1526', mid: '#2a4258', horizon: '#a8c3c9' },
+    sky: { top: '#5d6b78', mid: '#828f9a', horizon: '#b9c2c7' },
   }),
 });
 

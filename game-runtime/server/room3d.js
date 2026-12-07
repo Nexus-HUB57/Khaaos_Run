@@ -710,11 +710,13 @@ export class MatchRoom3D {
     }
     if (this.scenario.id === 'Barburhen') this.#stepAcidRain(dt);
     // Fase 42 — sobrevivência pela CONFIGURAÇÃO do mundo (paridade 1:1 com sim3d).
+    // Fase 2.3 — o Pulso Khaaos só corre com o COMBATE LIBERADO, como o relógio
+    // do Ring (Task 53) — ver sim3d.js (mesma correção, mesma justificativa).
     const survivalType = this.scenario.survival?.type ?? null;
     if (survivalType === 'TSUNAMI_WAVE') this.#stepTsunami(dt);
     else if (survivalType === 'SPORE_FOG') this.#stepSporeFog(dt);
     else if (survivalType === 'TOXIC_SMOKE') this.#stepToxicSmoke(dt);
-    else if (survivalType === 'KHAOS_GRAVITY') this.#stepGravityAnomaly(dt);
+    else if (survivalType === 'KHAOS_GRAVITY' && !this.#combatLocked()) this.#stepGravityAnomaly(dt);
 
     // Fase 25 — cooldown de toggle das folhas (anti-thrash de E/bot)
     for (const d of this.doors) if (d.cooldown > 0) d.cooldown = Math.max(0, d.cooldown - dt);
