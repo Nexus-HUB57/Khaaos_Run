@@ -29,7 +29,7 @@ if (typeof globalThis.document === 'undefined') {
 test('identidade por mundo: cada cenário materializa seus marcos assinatura', () => {
   const expected = {
     CIGKV: ['watchtowers', 'targets', 'masts'],                      // campo de instrução
-    Barburhen: ['coolingTowers', 'smokestacks', 'pipeBridges'],      // setor industrial
+    Barburhen: ['coolingTowers', 'smokestacks', 'pipeBridges', 'bandstand', 'dryLake', 'railwayStation', 'tanks', 'bunkers'], // Fase 3 — cidade em ruínas: heróis dentro da arena + anel industrial
     Priadus: ['waterPlane', 'temple', 'coralDomes', 'mangroves'],    // arquipélago abissal
     Ckesalth: ['mesas', 'columns', 'flareStack', 'dunes'],           // deserto vertical/refinaria
     Arukheea: ['fragments', 'spires', 'anchorPylons', 'rifts', 'sea', 'sharks'], // singularidade + F43 mar/tubarões
@@ -115,7 +115,7 @@ test('marcos FORA da área jogável (anel ≥190 m) — zero impacto em gameplay
         let p = o, under = false, anchor = false;
         if (o.name === 'priadus-water-ring' || o.name === 'arukheea-sea-ring') return;
         while (p) {
-          if (p.name === 'anchor-pylons') anchor = true;
+          if (p.name === 'anchor-pylons' || p.name === 'barburhen-heroes') anchor = true; // heróis NA arena por design (Fase 3)
           if (p.name?.startsWith('world-marks')) { under = true; break; }
           p = p.parent;
         }
@@ -136,7 +136,7 @@ test('marcos FORA da área jogável (anel ≥190 m) — zero impacto em gameplay
       if (o.name === 'barburhen-pipe-bridge') return;          // vão ENTRE pilares do anel
       let p = o, under = false, anchor = false;
       while (p) {
-        if (p.name === 'anchor-pylons') anchor = true;         // pilões ficam NA arena por design
+        if (p.name === 'anchor-pylons' || p.name === 'barburhen-heroes') anchor = true; // pilões e heróis de Barburhen ficam NA arena por design
         if (p.name?.startsWith('world-marks')) { under = true; break; }
         p = p.parent;
       }
@@ -291,14 +291,28 @@ test('CIGKV × acid: beacons estroboscopiam (pulso acelera com o boost)', () => 
   assert.ok(differs >= 1, `estrobo acelera com ácido (${differs}/${beacons.length} mudaram)`);
 });
 
-test('Barburhen × hazard: sem sobrevivência no cenário — reação nula e sem erro', () => {
+test('Fase 3 · Barburhen × acid: o farol da estação estroboscopia com a chuva ácida', () => {
   const { scene } = buildScene(11, 'Barburhen', null, 'high');
   const marks = scene.userData.worldMarks;
+  const beacon = scene.getObjectByName('barburhen-station-beacon');
+  assert.ok(beacon, 'farol da estação presente');
+  assert.equal(beacon.material.emissive?.getHexString?.(), 'b8d94a', 'farol VERDE-ÁCIDO #B8D94A (P1.2)');
+  // amostra a intensidade em fase equivalente: com ácido o pulso acelera (2.2 → 13.2)
+  const sample = (t) => { for (const fn of marks.animators) fn(1 / 60, t); return beacon.material.emissiveIntensity; };
+  const s1 = sample(1);
+  marks.applyHazard('acid', 1, 0);
+  const s2 = sample(1); // mesmo t — velocidade diferente muda a fase do sinal
+  assert.ok(Math.abs(s2 - s1) > .05, `estrobo acelera com ácido (${s1.toFixed(2)} → ${s2.toFixed(2)})`);
+  // hazard termina → volta ao idle
+  marks.applyHazard(null, 0, 0);
+  const s3 = sample(1);
+  assert.ok(Math.abs(s3 - s1) < 1e-9, 'recuo ao idle');
+  // hazard de outro mundo não quebra nem reage
   assert.doesNotThrow(() => {
     marks.applyHazard('tsunami', 1, 90);
     for (const fn of marks.animators) fn(1 / 60, 1);
     marks.applyHazard(null, 0, 0);
-  }, 'cenário sem sobrevivência ignora hazard com elegância');
+  }, 'hazard alheio ignorado com elegância');
 });
 
 test('Fase 26: particles ticker é IDEMPOTENTE por cena (districts + marks = 1 tick)', () => {
