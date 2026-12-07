@@ -70,7 +70,7 @@ test('Barburhen segue o CÂNON de zona segura do mundo e KRC/XP do multiplicador
 test('CIGKV continua sendo o cenário padrão e mantém o ponto de inserção anterior', () => {
   const sim = new KhaaosSim3D({ seed: 'DEFAULT-WORLD', botCount: 0 });
   assert.equal(sim.scenario.id, 'CIGKV');
-  assert.deepEqual({ x: sim.player.x, z: sim.player.z }, { x: 0, z: 150 });
+  assert.deepEqual({ x: sim.player.x, z: sim.player.z }, { x: 0, z: 335 }); // Fase 12 — spawn do CIGKV na nova escala
 });
 
 test('os quatro Mundos competitivos possuem previews locais selecionáveis e aliases operacionais', () => {
