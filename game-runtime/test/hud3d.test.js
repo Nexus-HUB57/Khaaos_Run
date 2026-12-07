@@ -316,7 +316,7 @@ test('HUD3D renders normal, mythical, downed and recovery-countdown states', () 
   assert.equal(doc.get('armorValue').textContent, '42');
   assert.match(doc.get('armorValue').title, /temporária/);
   assert.equal(doc.get('weaponName').textContent, 'Fuzil de Assalto M4');
-  assert.equal(doc.get('ammoMag').textContent, 20);
+  assert.equal(doc.get('ammoMag').textContent, '20');
   assert.match(doc.get('attachStrip').innerHTML, /4X/);
   assert.ok(doc.get('attachStrip').classList.contains('filled'));
   assert.ok(!doc.get('mythicStage').classList.contains('hidden'));

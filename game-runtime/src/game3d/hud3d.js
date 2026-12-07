@@ -376,7 +376,7 @@ export class HUD {
       iconEl.dataset.cat = w?.category ?? 'sidearm';
       iconEl.style.setProperty('--wi', rar?.color ?? '#e8e3d5');
     }
-    $('#ammoMag').textContent = p.weapon === 'sucata' ? '∞' : (p.ammoMag ?? 0);
+    $('#ammoMag').textContent = p.weapon === 'sucata' ? '∞' : String(p.ammoMag ?? 0);
     $('#ammoReserve').textContent = p.weapon === 'sucata' ? '' : `/ ${p.inventory.ammo[w?.ammo] ?? 0}`;
     // Fase 30/32 — faixa de anexos com CHIP de raridade (gasto→dourado) +
     // estágio da skin mítica da ARMA (catálogo MYTHIC_SKINS)
