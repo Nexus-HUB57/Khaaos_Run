@@ -116,12 +116,23 @@ function pgeo(key, factory) {
   return _pgeo.get(key);
 }
 
+// Materiais do proxy não mudam durante a animação. Compartilhá-los evita uma
+// alocação de quatro MeshStandardMaterial por avatar distante e mantém a
+// combinação de shader/material estável durante o populate do roster. O
+// material da sombra fica fora do pool: animateOperative altera opacity por
+// instância quando o ator pula, cai ou entra em DBNO.
+const _pmat = new Map();
+function pmat(key, factory) {
+  if (!_pmat.has(key)) _pmat.set(key, factory());
+  return _pmat.get(key);
+}
+
 export function buildOperativeProxy({ skin = '#d9a06b', vest = '#3a3f47' } = {}) {
   const g = new THREE.Group();
-  const bodyM = new THREE.MeshStandardMaterial({ color: vest, roughness: .85, metalness: .1 });
-  const skinM = new THREE.MeshStandardMaterial({ color: skin, roughness: .7 });
-  const gearM = new THREE.MeshStandardMaterial({ color: '#1b1d20', roughness: .85 });
-  const bootM = new THREE.MeshStandardMaterial({ color: '#141517', roughness: .7 });
+  const bodyM = pmat(`body:${vest}`, () => new THREE.MeshStandardMaterial({ color: vest, roughness: .85, metalness: .1 }));
+  const skinM = pmat(`skin:${skin}`, () => new THREE.MeshStandardMaterial({ color: skin, roughness: .7 }));
+  const gearM = pmat('gear:#1b1d20', () => new THREE.MeshStandardMaterial({ color: '#1b1d20', roughness: .85 }));
+  const bootM = pmat('boot:#141517', () => new THREE.MeshStandardMaterial({ color: '#141517', roughness: .7 }));
   const mesh = (geo, mat, x = 0, y = 0, z = 0) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
