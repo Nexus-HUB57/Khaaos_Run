@@ -809,6 +809,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const birds = [];
       for (let b = 0; b < item.birds; b++) {
         const bird = item.kind === 'vulture' ? buildVulture(rng) : buildCarrionBird(rng);
+        bird.userData.species = item.kind;
         band.add(bird);
         birds.push({ bird, phase: (b / item.birds) * Math.PI * 2, r: item.orbit * (.72 + rng.next() * .5) });
       }

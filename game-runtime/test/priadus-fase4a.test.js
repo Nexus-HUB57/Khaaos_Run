@@ -120,7 +120,7 @@ test('Fase 4a · templo Angkor é o marco herói no fim do anel (foto de BAIXO, 
   assert.deepEqual(scene.userData.worldMarks.counts, {
     waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26,
     angkorTemple: 1, heroLake: 1, heroIsles: 3, heroBridges: 2, matadouro: 1,
-    heroFlora: 6, heroSkeletons: 2, heroCroc: 1, heroVulture: 1,
+    heroFlora: 7, heroSkeletons: 2, heroCroc: 1, heroVulture: 1,
   });
 });
 
@@ -262,8 +262,8 @@ test('Fase 4a · heróis nunca são cullados e estão no mesmo lugar em toda see
 test('Fase 4a · outros mundos não ganham heróis de Priadus; anel preservado', () => {
   for (const id of ['CIGKV', 'Barburhen', 'Ckesalth', 'Arukheea']) {
     const { scene } = buildScene(SEED, id, null, 'high');
-    assert.equal(scene.getObjectByName('priadus-heroes'), null, `${id}: sem heróis de Priadus`);
-    assert.equal(scene.getObjectByName('priadus-temple-angkor'), null, `${id}: sem templo Angkor`);
+    assert.equal(scene.getObjectByName('priadus-heroes') ?? null, null, `${id}: sem heróis de Priadus`);
+    assert.equal(scene.getObjectByName('priadus-temple-angkor') ?? null, null, `${id}: sem templo Angkor`);
   }
   const { scene: ckesalth } = buildScene(SEED, 'Ckesalth', null, 'high');
   assert.deepEqual(ckesalth.userData.worldMarks.counts, {

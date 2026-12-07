@@ -103,12 +103,12 @@ export const LIGHTING_PROFILES = Object.freeze({
     exposure: 1.28, envIntensity: .5,
     shadowBias: -0.00022, shadowNormalBias: .02,
   }),
-  Arukheea: Object.freeze({ // pôr do sol de deserto — sol alto e quente, rebatida de areia
-    sunColor: '#ffd9a0', sunIntensity: 2.55,
-    hemiSky: '#d8b894', hemiGround: '#6a4a30', hemiIntensity: 1.15,
-    fillColor: '#e8a86a', fillIntensity: 0.68,
-    backColor: '#b8785a', backIntensity: 0.5,
-    exposure: 1.3, envIntensity: .52,
+  Arukheea: Object.freeze({ // Fase 5 (P1.5 + errata p. 38): PORTO CINZA ENCOBERTO — luz fria e difusa de dia nublado, sem sol quente; o pôr do sol de deserto anterior (#ffd9a0, hemi #d8b894, exposição 1.3, a mais alta do jogo) lia "areia bege + faixa de pôr-do-sol" ao vivo e contradizia a foto 2 da p. 38
+    sunColor: '#d5dce0', sunIntensity: 1.9,
+    hemiSky: '#9aa7b0', hemiGround: '#565b60', hemiIntensity: 1.05,
+    fillColor: '#8fa3b0', fillIntensity: .55,
+    backColor: '#7a8894', backIntensity: .45,
+    exposure: 1.18, envIntensity: .45,
     shadowBias: -0.00022, shadowNormalBias: .02,
   }),
 });

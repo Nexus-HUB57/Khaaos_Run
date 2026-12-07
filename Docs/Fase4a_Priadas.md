@@ -112,7 +112,7 @@ incandescem com o boost do `SPORE_FOG` (o `SurvivalFX` já empurra kind
 `'spore'` aos marcos — mesmo hook da Fase 26, sem sistema novo).
 Animadores de 1 → 2. Contagens novas:
 `angkorTemple 1, heroLake 1, heroIsles 3, heroBridges 2, matadouro 1,
-heroFlora 6, heroSkeletons 2, heroCroc 1, heroVulture 1`.
+heroFlora 7, heroSkeletons 2, heroCroc 1, heroVulture 1`.
 
 ### `game-runtime/src/game3d/scenarios.js` — céu com luz de referência
 

@@ -53,9 +53,12 @@ test('perfis distintos entre mundos — fim da régua quente única', () => {
   assert.ok(exposures.size >= 4, `exposições variam por mood (${[...exposures].join(', ')})`);
   const suns = new Set(ids.map((id) => lightingProfile(id).sunColor));
   assert.ok(suns.size >= 4, 'temperatura do sol varia por mundo');
-  // noite gélida é a mais escura; deserto a mais exposta
+  // noite gélida é a mais escura; o deserto (Ckesalth) é o mais exposto.
+  // Fase 5 (errata p. 38): Arukheea NÃO é deserto — é porto cinza encoberto,
+  // luz fria e difusa, MENOS exposta que o dia claro do CIGKV.
   assert.ok(lightingProfile('Priadus').exposure < lightingProfile('CIGKV').exposure, 'Priadus (noite) < CIGKV (dia claro)');
-  assert.ok(lightingProfile('Arukheea').exposure > lightingProfile('CIGKV').exposure, 'Arukheea (deserto) > CIGKV (dia claro)');
+  assert.ok(lightingProfile('Ckesalth').exposure > lightingProfile('CIGKV').exposure, 'Ckesalth (deserto) > CIGKV (dia claro)');
+  assert.ok(lightingProfile('Arukheea').exposure < lightingProfile('CIGKV').exposure, 'Arukheea (porto cinza) < CIGKV (dia claro)');
 });
 
 test('cenário desconhecido cai na baseline violeta sem explodir', () => {
