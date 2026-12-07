@@ -83,6 +83,7 @@ test('Ckesalth: mesas estratificadas, colunas e dunas usam lotes instanciados', 
   }
   assert.deepEqual(scene.userData.worldMarks.counts, {
     mesas: 4, columns: 3, flareStack: 1, dunes: 8,
+    resort: 1, bedouinVillage: 1, refinery: 1, oilLagoon: 1, quicksand: 1, // Fase 4b — heróis de Ckesalth
   });
 });
 
@@ -115,7 +116,7 @@ test('marcos FORA da área jogável (anel ≥190 m) — zero impacto em gameplay
         let p = o, under = false, anchor = false;
         if (o.name === 'priadus-water-ring' || o.name === 'arukheea-sea-ring') return;
         while (p) {
-          if (p.name === 'anchor-pylons') anchor = true;
+          if (p.name === 'anchor-pylons' || p.name === 'ckesalth-heroes') anchor = true; // pilões e heróis de Ckesalth ficam NA arena por design (Fase 4b)
           if (p.name?.startsWith('world-marks')) { under = true; break; }
           p = p.parent;
         }
@@ -136,7 +137,7 @@ test('marcos FORA da área jogável (anel ≥190 m) — zero impacto em gameplay
       if (o.name === 'barburhen-pipe-bridge') return;          // vão ENTRE pilares do anel
       let p = o, under = false, anchor = false;
       while (p) {
-        if (p.name === 'anchor-pylons') anchor = true;         // pilões ficam NA arena por design
+        if (p.name === 'anchor-pylons' || p.name === 'ckesalth-heroes') anchor = true; // pilões e heróis de Ckesalth ficam NA arena por design (Fase 4b)
         if (p.name?.startsWith('world-marks')) { under = true; break; }
         p = p.parent;
       }
@@ -420,5 +421,6 @@ test('Fase 2 · variação por instância: lotes instanciados têm matiz própri
   });
   assert.deepEqual(ckesalth.userData.worldMarks.counts, {
     mesas: 4, columns: 3, flareStack: 1, dunes: 8,
+    resort: 1, bedouinVillage: 1, refinery: 1, oilLagoon: 1, quicksand: 1, // Fase 4b — heróis de Ckesalth
   });
 });
