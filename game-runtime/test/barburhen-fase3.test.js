@@ -247,11 +247,13 @@ test('Fase 3 · heróis livres das estruturas fixas dos distritos (layout3d)', (
       assert.ok(!rectsOverlap(h, s), `${h.name} sobrepõe ${s.name}`);
     }
   }
-  // e os heróis estão dentro da arena jogável (|x|,|z| < 194)
+  // Heróis dentro dos limites quadrados do mapa 400×400. A estação fica na
+  // borda norte, em z=-195, e sua AABB chega a -197, ainda dentro do mapa.
   const layout = getWorldLayout(SEED, 'Barburhen');
   assert.equal(layout.size, 400, 'arena 400×400');
+  const halfSize = layout.size / 2;
   for (const h of heroes) {
-    assert.ok(Math.abs(h.x0) < 194 && Math.abs(h.x1) < 194 && Math.abs(h.z0) < 194 && Math.abs(h.z1) < 194, `${h.name} dentro da arena`);
+    assert.ok(Math.abs(h.x0) < halfSize && Math.abs(h.x1) < halfSize && Math.abs(h.z0) < halfSize && Math.abs(h.z1) < halfSize, `${h.name} dentro da arena`);
   }
 });
 
@@ -294,6 +296,8 @@ test('Fase 3 · outros mundos intactos (contagens pinadas)', () => {
   assert.deepEqual(counts('CIGKV'), {
     watchtowers: 4, targets: 6, masts: 3, armoryRing: 1, holowall: 1,
     officerHouses: 3, dirtRoad: 1, mudPatches: 4, puddles: 5,
+    vitrineRing: 1, vitrineHolowall: 1, vitrineHouses: 3,
+    vitrineRoad: 1, vitrineMudPatches: 4, vitrinePuddles: 5,
   });
   assert.deepEqual(counts('Priadus'), { waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26 });
   assert.deepEqual(counts('Ckesalth'), { mesas: 4, columns: 3, flareStack: 1, dunes: 8 });

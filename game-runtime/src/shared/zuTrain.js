@@ -44,6 +44,7 @@ export const ZU_TRAIN = Object.freeze({
   GRACE_S: 15,                          // protocolo ZU: ataques liberados 15 s APÓS a chegada (escudo de pouso)
   JUMP_HEIGHT: 5.5,                     // altura do salto de porta (m — pouso canônico 'chute')
   JUMP_LATERAL: 2.6,                    // deslocamento lateral da porta (m — lado direito do vagão)
+  JUMP_SAFE_RADIUS_M: 155,              // Fase 2.3 — salto controlado NUNCA pousa fora da zona segura: raio inicial do anel (170 m) − margem 15 m; o clamp avança ao longo da rota (mesmo offset lateral — o corredor seguro não muda)
   SAFE_CORRIDOR_M: 1.2,                 // Task 68 — corredor anti-acidente além da lateral da porta
   CORRIDOR_TIER_M: 0.45,                // Task 68 — folga extra por vagão (fluxos não colidem)
   PLATFORM_SEAT_SPACING: 1.8,           // Task 68 — fileira da plataforma por lugar (ao longo da rota)
@@ -194,7 +195,7 @@ export function safeJumpPose(elapsedMs, route, wagon) {
   const rx = -uz, rz = ux;                    // lateral direita da rota
   const w = Math.max(0, Math.min(ZU_TRAIN.WAGONS - 1, Math.floor(Number(wagon) || 0)));
   const lateral = ZU_TRAIN.JUMP_LATERAL + ZU_TRAIN.SAFE_CORRIDOR_M + w * ZU_TRAIN.CORRIDOR_TIER_M;
-  return {
+  const jump = {
     x: pose.x + rx * lateral,
     z: pose.z + rz * lateral,
     y: ZU_TRAIN.JUMP_HEIGHT,
@@ -203,6 +204,28 @@ export function safeJumpPose(elapsedMs, route, wagon) {
     early: true,
     prevented: ZU_ACCIDENTS,
   };
+  // Fase 2.3 — o salto controlado NUNCA pousa fora da zona segura: a rota
+  // começa 150 m do spawn numa direção aleatória, então o ponto de salto no
+  // meio da rota cai até 207,5 m do centro — fora do anel inicial (170 m)
+  // em 40% das seeds (salto em 9 s). Quem pousa fora toma 1 dps de anel
+  // quando o escudo de 15 s acaba (reprodução: seed-30, dano de anel a
+  // partir de t=25 s). O clamp avança a pose do trem AO LONGO DA ROTA até
+  // o ponto mais próximo da origem (nunca para trás — o trem já passou),
+  // mantendo o MESMO offset lateral: o corredor seguro, a separação entre
+  // vagões e o recibo de prevenção não mudam; só o ponto de pouso desliza
+  // para dentro do anel. O centro do anel é (0,0) no instante do salto
+  // (a deriva por fase só começa após o desbloqueio de combate).
+  const safeR = ZU_TRAIN.JUMP_SAFE_RADIUS_M;
+  if (Math.hypot(jump.x, jump.z) <= safeR) return jump;
+  const s0 = (pose.x - route.x0) * ux + (pose.z - route.z0) * uz; // progresso atual
+  const sStar = Math.min(len, Math.max(s0, -((route.x0 + rx * lateral) * ux + (route.z0 + rz * lateral) * uz)));
+  const ax = route.x0 + ux * sStar, az = route.z0 + uz * sStar;
+  const adv = { ...jump, x: ax + rx * lateral, z: az + rz * lateral, yaw: Math.atan2(-ax, -az) };
+  if (Math.hypot(adv.x, adv.z) <= safeR) return adv;
+  const fx = route.x1 + rx * lateral, fz = route.z1 + rz * lateral; // P1 (estação/spawn)
+  if (Math.hypot(fx, fz) <= safeR) return { ...jump, x: fx, z: fz, yaw: Math.atan2(-route.x1, -route.z1) };
+  const k = (safeR - 1e-6) / (Math.hypot(fx, fz) || 1); // último recurso (spawn fora do anel — não ocorre no jogo)
+  return { ...jump, x: fx * k, z: fz * k };
 }
 
 // Pose de SALTO DE PORTA clássico (Task 53 — preservado; usado pelo cliente para

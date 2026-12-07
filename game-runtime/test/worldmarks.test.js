@@ -105,6 +105,16 @@ test('Arukheea: pilões nos ANCHORS canônicos (Fase 42 — arquitetura da pris�
 });
 
 test('marcos FORA da área jogável (anel ≥190 m) — zero impacto em gameplay', () => {
+  // Fase 2.3 — REGRA REVISTA (justificativa): a auditoria Fase 2.2 (gap 1)
+  // mostrou que a regra "tudo no anel ≥190 m" tornava os marcos INVISÍVEIS
+  // no jogo (a ~290 m do spawn, com 43% de névoa, só ~40% no frustum) — o
+  // teste cego falha sem HUD. A regra nova é: os marcos do ANEL seguem
+  // fora da área jogável (r ≥ 190 m, zero colliders), e a VITRINE do CIGKV
+  // (`cigkv-vitrine-*`, fixa, ≤100 m do spawn) é a exceção NOMEADA —
+  // segunda instância dos mesmos marcos, sem colliders, para fechar a
+  // vitrine (P1 regra 3: 3 marcos nomeáveis visíveis a 100 m). Nenhum marco
+  // foi removido do anel; a vitrine soma. Os demais mundos seguem na regra
+  // antiga até ganharem suas vitrines.
   for (const id of ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']) {
     const { scene } = buildScene(555, id, null, 'high');
     scene.updateMatrixWorld(true);
@@ -134,13 +144,15 @@ test('marcos FORA da área jogável (anel ≥190 m) — zero impacto em gameplay
       if (o.name === 'priadus-water-ring') return;             // anel centrado na origem (por definição)
       if (o.name === 'arukheea-sea-ring') return;              // F43 — mar de Arukheea, anel na origem (por definição)
       if (o.name === 'barburhen-pipe-bridge') return;          // vão ENTRE pilares do anel
-      let p = o, under = false, anchor = false;
+      let p = o, under = false, anchor = false, vitrine = false;
       while (p) {
-        if (p.name === 'anchor-pylons' || p.name === 'barburhen-heroes') anchor = true; // pilões e heróis de Barburhen ficam NA arena por design
+        if (p.name === 'anchor-pylons') anchor = true;         // pilões ficam NA arena por design
+        if (p.name?.startsWith('cigkv-vitrine-')) vitrine = true; // Fase 2.3 — vitrine é a exceção nomeada (o grupo das casas também)
+        if (p.name === 'barburhen-heroes') anchor = true;       // heróis de Barburhen ficam NA arena por design (Fase 3)
         if (p.name?.startsWith('world-marks')) { under = true; break; }
         p = p.parent;
       }
-      if (!under || anchor) return;
+      if (!under || anchor || vitrine) return;
       const wp = o.getWorldPosition(new THREE.Vector3());
       const r = Math.hypot(wp.x, wp.z);
       assert.ok(r >= 190, `${id}: marco em r=${r.toFixed(1)}m fora da área (≥190)`);
