@@ -73,6 +73,19 @@ test('proxy: mesma API de parts e MESMOS pivôs do modelo detalhado', () => {
   for (const k of ['shoulder', 'elbow']) assert.ok(proxy.parts.armL[k] && proxy.parts.armR[k]);
 });
 
+test('proxy: materiais estáticos são compartilhados, mas a sombra é por instância', () => {
+  const a = buildOperativeProxy({ skin: '#d9a06b', vest: '#3a3f47' });
+  const b = buildOperativeProxy({ skin: '#d9a06b', vest: '#3a3f47' });
+  const materialsOf = (proxy) => {
+    const materials = new Set();
+    proxy.group.traverse((o) => { if (o.isMesh) materials.add(o.material); });
+    return materials;
+  };
+  const shared = [...materialsOf(a)].filter((material) => materialsOf(b).has(material));
+  assert.equal(shared.length, 4, 'body, skin, gear e boots reutilizam materiais');
+  assert.notEqual(a.parts.shadow.material, b.parts.shadow.material, 'opacity da sombra permanece independente');
+});
+
 test('orçamento do proxy: ≤ 1200 tris e ≥ 3× mais leve que o detalhado', () => {
   const proxy = buildOperativeProxy({});
   // F34 recalibrou o teto: o proxy ORGÂNICO (mini-operativo com cápsulas suaves,

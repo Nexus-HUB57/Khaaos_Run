@@ -40,7 +40,7 @@ jobs:
       BREV_MIN_DISK_GB: ${{ inputs.min_disk_gb }}
       BREV_INSTANCE_NAME: khaaos-cigkv-${{ github.run_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           lfs: true
       - name: Validate Brev secret

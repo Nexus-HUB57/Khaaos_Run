@@ -180,7 +180,7 @@ jobs:
         password: ${{ secrets.UE_CONTAINER_PAT || secrets.UNREAL_ENGINE_LOGIN }}
       options: --user root
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           lfs: true
 
