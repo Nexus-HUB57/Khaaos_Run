@@ -1092,7 +1092,18 @@ export class Game3D {
     // Task 68 — ESCUDO DE POUSO ativo tem prioridade (15 s para adentrar a zona)
     if ((shieldS ?? 0) > 0) {
       const s = Math.ceil(shieldS);
-      this.hud.setMatchStatus(`ESCUDO ZU ${s}s // ${wagonTag ? wagonTag + ' // ' : ''}ADENTRE A ZONA SEGURA`);
+      // Hotfix spawn/altímetro — o aviso "ADENTRE A ZONA SEGURA" era
+      // incondicional durante o escudo: quem pousava DENTRO do anel lia
+      // que estava fora e morria 25–33 s depois "pelo ring". Agora o
+      // aviso só aparece quando o jogador está de fato fora do anel
+      // (offline: posição + raio da sim; online mantém o texto atual).
+      let outside = null;
+      if (!this.online && this.sim?.player && this.sim?.ring) {
+        const pl = this.sim.player;
+        outside = Math.hypot(pl.x - this.sim.ring.x, pl.z - this.sim.ring.z) > this.sim.ring.radius;
+      }
+      const zoneMsg = outside === false ? 'DENTRO DA ZONA SEGURA' : 'ADENTRE A ZONA SEGURA';
+      this.hud.setMatchStatus(`ESCUDO ZU ${s}s // ${wagonTag ? wagonTag + ' // ' : ''}${zoneMsg}`);
       return;
     }
     // Task 68 — ainda a bordo durante o grace/combate: aguardando o próprio vagão
@@ -2119,7 +2130,12 @@ export class Game3D {
           this.damageNumbers?.popupKnock(); // Fase 27 — popup NOCAUTE onde o hit letal pousou
           break;
         case 'botKnockFeed':
-          this.hud.killfeed(e.by === 'player' ? 'VOCÊ' : 'RING', e.target, false, e.by === 'player');
+          // Wart B — em squad, a fonte letal chega em e.by (nome do autor,
+          // 'VOCÊ' para o jogador; null quando é o mundo): o feed registra
+          // QUEM derrubou (a fonte real, não "RING" quando não foi o anel).
+          // Hotfix spawn/altímetro — o autor vinha como id e era comparado
+          // com 'player' (nunca batia), então TODA queda virava "RING".
+          this.hud.killfeed(e.by ?? (e.kind === 'quantum' ? 'ANOMALIA' : 'RING'), e.target, false, e.by === 'VOCÊ');
           break;
         case 'revived': {
           const selfTarget = e.isSelf || e.target === 'player' || e.target === p.id;
@@ -2142,7 +2158,11 @@ export class Game3D {
           // Wart B — a fonte letal chega em e.kind: morte pela ANOMALIA Khaaos
           // (quantum, sim3d #drainQuantumShield) não é "RING" — o HUD nomeia a
           // fonte real (mesmo rótulo do servidor: shared/worldKillers.ts).
-          this.hud.killfeed(e.kind === 'quantum' ? 'ANOMALIA' : 'RING', e.target, false, false);
+          // Hotfix spawn/altímetro — e.by (nome do autor, ou null quando é
+          // o mundo) existia na sim mas não chegava aqui: abate bot-vs-bot
+          // era rotulado "RING" e o feed lia 13→1 em 30 s "pelo ring".
+          // (O ternário abaixo é pinado pelo teste world-killer-parity.)
+          this.hud.killfeed(e.by ?? (e.kind === 'quantum' ? 'ANOMALIA' : 'RING'), e.target, false, false);
           break;
         case 'matchStart':
           this.hud.feed('ZU', `Partida iniciada. Seed ${e.seed}. Bots no ring: ${e.bots}.`, 'warn');
@@ -2175,6 +2195,12 @@ export class Game3D {
         // disponível na faixa de descarga da plataforma.
         case 'zuArmoryOpen':
           this.hud.feed('ZU', `VAGÃO DE ARMAMENTOS ABERTO — ${e.crates ?? 6} caixotes com loot REAL na plataforma do resgate (fechos ciano).`, 'good');
+          break;
+        case 'ringOutside':
+          // Hotfix spawn/altímetro — diagnóstico do "nasce fora da zona
+          // segura": registra no console a pose real do primeiro dano de
+          // anel (o reteste ao vivo precisa dele para fechar o diagnóstico).
+          console.warn('[Khaaos] ringOutside', e);
           break;
         case 'hurt':
           if (e.kind === 'ring') {
