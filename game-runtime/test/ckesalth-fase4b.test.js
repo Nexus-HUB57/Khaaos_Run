@@ -384,11 +384,17 @@ test('Fase 4b · posições canônicas idênticas em toda seed (heróis fixos, a
   assert.equal(heroPos(111), '-70,-130;80,-50;-118,108;-46,60;95,130', 'posições canônicas');
 });
 
-// DIAG bisect 5 — testes 1–13 + SÓ o bloco Barburhen do teste 14.
+// DIAG bisect 6 — testes 1–13 + blocos Barburhen e Priadus do teste 14.
 // Reverter após o diagnóstico.
-test('DIAG · Barburhen pinado (bloco 1 do teste 14)', () => {
+test('DIAG · Barburhen + Priadus pinados (blocos 1–2 do teste 14)', () => {
   const { scene: barburhen } = buildScene(SEED, 'Barburhen', null, 'high');
   assert.deepEqual(barburhen.userData.worldMarks.counts, {
     coolingTowers: 2, smokestacks: 3, pipeBridges: 1,
   }, 'Barburhen: só o anel industrial (a Fase 3 aberta é outra PR)');
+  const { scene: priadus } = buildScene(SEED, 'Priadus', null, 'high');
+  assert.deepEqual(priadus.userData.worldMarks.counts, {
+    waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26,
+    angkorTemple: 1, heroLake: 1, heroIsles: 3, heroBridges: 2, matadouro: 1,
+    heroFlora: 7, heroSkeletons: 2, heroCroc: 1, heroVulture: 1,
+  }, 'Priadus pinado');
 });
