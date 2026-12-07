@@ -407,6 +407,8 @@ test('HUD3D renders normal, mythical, downed and recovery-countdown states', () 
 // Fase 2.1 (item 4) — reteste ao vivo: altímetro preso em "PARAQUEDAS 001 m"
 // após o pouso. Em solo não há queda: mesmo com dropPhase residual, o HUD
 // mostra 000 e esconde o altímetro; no ar, a queda continua sendo exibida.
+// Hotfix spawn/altímetro — o 'chute' no ar (y=1) é salto do trem (≈6 m),
+// não paraquedas: agora mostra "SALTO DO TREM" 001.
 test('HUD3D: altímetro mostra 000 em solo mesmo com dropPhase residual', () => {
   const { doc, sim, hud } = makeHud();
   const p = sim.player;
@@ -420,8 +422,19 @@ test('HUD3D: altímetro mostra 000 em solo mesmo com dropPhase residual', () => 
   p.onGround = false;
   hud.update(.1, {});
   assert.equal(doc.get('altValue').textContent, '001');
-  assert.equal(doc.get('altPhase').textContent, 'PARAQUEDAS');
+  assert.equal(doc.get('altPhase').textContent, 'SALTO DO TREM');
   assert.equal(doc.get('altimeter').classList.contains('visible'), true);
+  // escala do salto do trem (≈6 m, não 140 m): a 3 m o preenchimento é 50%
+  p.y = 3;
+  hud.update(.1, {});
+  assert.equal(doc.get('altValue').textContent, '003');
+  assert.equal(doc.get('altPhase').textContent, 'SALTO DO TREM');
+  assert.equal(doc.get('altFill').style.width, '50%');
+  // após o pouso a fase diz EM SOLO (antes ficava "QUEDA LIVRE 000 m")
+  p.onGround = true;
+  hud.update(.1, {});
+  assert.equal(doc.get('altValue').textContent, '000');
+  assert.equal(doc.get('altPhase').textContent, 'EM SOLO');
 });
 
 // Fase 3 — o aviso de recarga lia SÓ o pente: com o pente vazio e a reserva

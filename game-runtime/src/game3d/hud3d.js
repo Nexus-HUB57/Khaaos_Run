@@ -21,6 +21,8 @@ export class HUD {
     this.mmCtx = this.minimap?.getContext('2d');
     this.lastHeartbeat = 0;
     this.damageFlash = 0;
+    this._dropStartAlt = null; // Hotfix spawn/altímetro — altitude de início
+    // da queda atual: escala do altímetro (salto do trem ≈6 m, airdrop 140 m).
     this.hitmarkerT = 0;
     // Fase 35 — minimapa a 30 Hz (canvas 2D full-redraw a 60+ Hz custava
     // real em touch sem ganho perceptível — achado G4 da revisão GFX/UX)
@@ -522,22 +524,37 @@ export class HUD {
     $('#fragCount').textContent = `×${p.inventory.frag ?? 0}`;
     $('#glooCount').textContent = `×${p.inventory.gloo ?? 0}`;
     // Fase 4 — altímetro da infiltração aérea
+    // Hotfix spawn/altímetro — o salto do trem é um pulo de 5,5 m, mas o
+    // HUD lia a escala do airdrop de 140 m e rotulava tudo como "QUEDA
+    // LIVRE"/"PARAQUEDAS": no ar o valor mal saía de 006→000 e em solo o
+    // texto congelava em "QUEDA LIVRE 000 m" (o else-branch escrevia
+    // "QUEDA LIVRE" junto com 000). Agora fase, rótulo e escala seguem
+    // o tipo de queda — e em solo o HUD diz EM SOLO.
     // Fase 2.1 (item 4) — guarda defensiva: em solo não há queda, mesmo que
     // a sim deixe um dropPhase residual — o altímetro mostra 000 e some.
     const dropping = !!p.dropPhase && !p.onGround;
     $('#altimeter').classList.toggle('visible', dropping);
     if (dropping) {
+      // A altitude de início distingue o salto do trem (chute ≈6 m) do
+      // airdrop legado (sky/parachute a 140 m / 45 m): o mesmo 'chute'
+      // serve aos dois, então a escala se fixa na 1ª leitura da queda.
+      if (this._dropStartAlt == null) this._dropStartAlt = p.y;
+      const isTrainHop = p.dropPhase === 'chute' && this._dropStartAlt <= 10;
+      const scale = isTrainHop ? 6 : 140;
+      const phase = isTrainHop ? 'SALTO DO TREM'
+        : p.dropPhase === 'sky' ? 'QUEDA LIVRE' : 'PARAQUEDAS';
       const alt = Math.max(0, Math.round(p.y));
       $('#altValue').textContent = String(alt).padStart(3, '0');
-      $('#altPhase').textContent = p.dropPhase === 'sky' ? 'QUEDA LIVRE' : 'PARAQUEDAS';
-      $('#altFill').style.width = `${Math.min(100, (alt / 140) * 100)}%`;
+      $('#altPhase').textContent = phase;
+      $('#altFill').style.width = `${Math.min(100, (alt / scale) * 100)}%`;
     } else {
+      this._dropStartAlt = null;
       // Fase 2 — pouso: o texto do altímetro só era escrito DURANTE a queda,
       // então a última altitude (140 m, a altitude de inserção) ficava
       // congelada no DOM e podia reaparecer como "QUEDA LIVRE 140m" após o
-      // pouso. Sem queda, o altímetro volta a zero.
+      // pouso. Sem queda, o altímetro volta a zero — e a fase diz EM SOLO.
       $('#altValue').textContent = '000';
-      $('#altPhase').textContent = 'QUEDA LIVRE';
+      $('#altPhase').textContent = 'EM SOLO';
       $('#altFill').style.width = '0%';
     }
     // Fase 7 — overlay de nocaute (DBNO): contador de sangramento + progresso do revive
