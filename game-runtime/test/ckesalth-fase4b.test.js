@@ -384,28 +384,11 @@ test('Fase 4b · posições canônicas idênticas em toda seed (heróis fixos, a
   assert.equal(heroPos(111), '-70,-130;80,-50;-118,108;-46,60;95,130', 'posições canônicas');
 });
 
-test('Fase 4b · outros mundos pinados (nada muda fora de Ckesalth)', () => {
+// DIAG bisect 5 — testes 1–13 + SÓ o bloco Barburhen do teste 14.
+// Reverter após o diagnóstico.
+test('DIAG · Barburhen pinado (bloco 1 do teste 14)', () => {
   const { scene: barburhen } = buildScene(SEED, 'Barburhen', null, 'high');
   assert.deepEqual(barburhen.userData.worldMarks.counts, {
     coolingTowers: 2, smokestacks: 3, pipeBridges: 1,
   }, 'Barburhen: só o anel industrial (a Fase 3 aberta é outra PR)');
-  const { scene: priadus } = buildScene(SEED, 'Priadus', null, 'high');
-  // Priadus pinado COM os heróis da Fase 4a (#453, mergeada na main):
-  // o deepEqual original (só o anel) quebrou no merge da main.
-  assert.deepEqual(priadus.userData.worldMarks.counts, {
-    waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26,
-    angkorTemple: 1, heroLake: 1, heroIsles: 3, heroBridges: 2, matadouro: 1,
-    heroFlora: 7, heroSkeletons: 2, heroCroc: 1, heroVulture: 1,
-  }, 'Priadus pinado');
-  const { scene: cigkv } = buildScene(SEED, 'CIGKV', null, 'high');
-  assert.equal(cigkv.userData.worldMarks.counts.armoryRing, 1, 'CIGKV: anel do pátio intacto');
-  assert.equal(cigkv.userData.worldMarks.counts.officerHouses, 3, 'CIGKV: casas dos oficiais intactas');
-  const { scene: arukheea } = buildScene(SEED, 'Arukheea', null, 'high');
-  assert.equal(arukheea.userData.worldMarks.counts.sea, 1, 'Arukheea: mar intacto');
-  assert.equal(arukheea.userData.worldMarks.counts.sharks, 3, 'Arukheea: tubarões intactos');
-  // nenhum herói de Ckesalth vaza para outro mundo
-  for (const s of [barburhen, priadus, cigkv, arukheea]) {
-    assert.equal(s.getObjectByName('ckesalth-heroes'), null, 'heróis de Ckesalth só em Ckesalth');
-
-// DIAG bisect 4/2 — testes 1–14 (até 'outros mundos pinados'). Teste 15
-// removido temporariamente. Reverter após o diagnóstico.
+});
