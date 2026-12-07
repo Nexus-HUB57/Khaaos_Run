@@ -79,15 +79,19 @@ test('rodas NOS trilhos em TODO o veículo: 12 veículos × 2 bogies × 4 rodas 
     9, 9,                                  // mastros + braços da catenária
     (W + 2) * 8,                           // lugs dos aros (rotação visível)
     Math.floor(212 / .65),                 // travessas sob os trilhos
-    // F68 — assentos INDIVIDUAIS por operativo (anatomia completa)
-    W, W, W, W,                            // pedestal + coxim + encosto + apoio de cabeça
-    W * 2,                                 // braços laterais (2 por assento)
-    W, W,                                  // operativos (corpo/cabeça)
+    // F9a — BANCOS CORRIDOS MILITARES (transporte de tropa, não poltronas):
+    // 2 bancos por vagão × 10 vagões = 100 lugares do protocolo
+    W * 2, W * 2, W * 6, W * 10, W * 2,          // base + encosto reto + pés + marcador + barra
+    W * 10, W * 10,                              // F9a — operativos em TODOS os vagões (tronco/cabeça)
     // F72 — anatomia SENTADA do ocupante (viagem habitada): pelve + 6 membros
-    // em cápsula (2 por membro par × 10 lugares) — gramática Fase 9, SSOT zuRideFx
-    W,                                     // pelve (um por operativo)
-    W * 2, W * 2, W * 2,                   // coxas + canelas + pés
-    W * 2, W * 2, W * 2,                   // braços + antebraços + mãos
+    // em cápsula (2 por membro par × 100 lugares) — gramática Fase 9, SSOT zuRideFx
+    W * 10,                                      // pelve (um por lugar do protocolo)
+    W * 20, W * 20, W * 20,                      // coxas + canelas + pés
+    W * 20, W * 20, W * 20,                      // braços + antebraços + mãos
+    // F9a — REVESTIMENTO + FX DO EVENTO instanciados (1 draw call cada —
+    // o orçamento ≤ 147 NÃO aceita meshes avulsos: 19 meshes → 3 IMs):
+    // revestimento (9 painéis) + fumaça do evento (6) + fogo do evento (3)
+    9, 6, 3,
     18,                                    // F71 — piers da parede envidraçada (10 face −Z + 8 face +Z)
   ].sort((a, b) => a - b);
   assert.deepEqual(byCount, expected, 'partes repetidas EXATAMENTE nas instâncias projetadas');
@@ -219,7 +223,7 @@ test('cameraPose determinística e sem NaN em toda a viagem', () => {
   ride.dispose();
 });
 
-test('custo da composição completa: ≤ 147 draw calls e ≥ 35 InstancedMesh (F72: +7 anatomia sentada — 1 dc por parte × salão habitado)', () => {
+test('custo da composição completa: ≤ 147 draw calls e ≥ 35 InstancedMesh (F72: +7 anatomia sentada — 1 dc por parte × salão habitado; F9a: revestimento + FX do evento instanciados — 3 dc)', () => {
   const scene = makeScene();
   const ride = new TrainRide({ scene, route: ROUTE });
   const { meshes, instanced } = collect(ride);
@@ -229,31 +233,35 @@ test('custo da composição completa: ≤ 147 draw calls e ≥ 35 InstancedMesh 
   ride.dispose();
 });
 
-// ---------- Fase 68 — assentos individuais + armamentos com loot real ----------
+// ---------- Fase 9a — bancos corridos militares + armamentos com loot real ----------
 
-test('F68 — assentos INDIVIDUAIS por operativo: anatomia completa e identidade no assento', () => {
+test('F9a — BANCOS CORRIDOS MILITARES por operativo: 100 lugares, sem poltrona, identidade no marcador', () => {
   const scene = makeScene();
   const ride = new TrainRide({ scene, route: ROUTE });
   const { instanced } = collect(ride);
   const geoOf = (w, h, d) => instanced.find((im) =>
     im.geometry?.parameters?.width === w && im.geometry?.parameters?.height === h && im.geometry?.parameters?.depth === d);
-  const ped = geoOf(.55, .14, .55), cush = geoOf(.95, .16, .78), back = geoOf(.95, .60, .13);
-  const headR = geoOf(.52, .20, .11), arms = geoOf(.09, .34, .60);
-  assert.ok(ped && cush && back && headR && arms, 'anatomia completa: pedestal/coxim/encosto/apoio/braços');
-  assert.equal(cush.count, W, '10 coxins individuais (protocolo 10×10)');
-  assert.equal(back.count, W, '10 encostos individuais');
-  assert.equal(arms.count, W * 2, 'braços laterais (2 por assento)');
-  assert.ok(cush.instanceColor, 'coxim com IDENTIDADE por operativo (instanceColor)');
-  assert.ok(back.instanceColor, 'encosto com IDENTIDADE por operativo (instanceColor)');
-  // assento 0 (jogador — wagonSeatOfIndex(0) = 0) = âmbar, assinatura Khaaos.
+  const base = geoOf(10.6, .12, .78), back = geoOf(10.6, .55, .08), leg = geoOf(.12, .24, .7);
+  const marker = geoOf(.5, .03, .12), rail = geoOf(10.6, .05, .05);
+  assert.ok(base && back && leg && marker && rail, 'banco corrido: base/encosto reto/pés/marcador/barra');
+  assert.equal(base.count, W * 2, '2 bancos por vagão × 10 vagões');
+  assert.equal(back.count, W * 2, '2 encostos retos por vagão (sem inclinação de poltrona)');
+  assert.equal(leg.count, W * 6, '3 pés de aço por banco (sem pedestal central)');
+  assert.equal(marker.count, W * 10, '100 marcadores (um por lugar do protocolo 10×10)');
+  assert.equal(rail.count, W * 2, 'barra de apoio por banco');
+  // NENHUMA poltrona: sem pedestal/coxim/encosto inclinado/apoio de cabeça/braços
+  assert.ok(!geoOf(.55, .14, .55) && !geoOf(.95, .16, .78) && !geoOf(.95, .60, .13) && !geoOf(.52, .20, .11) && !geoOf(.09, .34, .60),
+    'anatomia de poltrona removida (F68 substituída pela F9a)');
+  assert.ok(marker.instanceColor, 'marcador com IDENTIDADE por operativo (instanceColor)');
+  // lugar 0 (jogador — wagonSeatOfIndex(0) = 0) = âmbar, assinatura Khaaos.
   // Comparação via THREE.Color: paridade exata com o buffer (o THREE moderno
   // converte hex → espaço de trabalho linear no setColorAt).
-  const arr = cush.instanceColor.array;
+  const arr = marker.instanceColor.array;
   const amber = new THREE.Color(0xd99a2b);
   assert.ok(Math.abs(arr[0] - amber.r) < 1e-4 && Math.abs(arr[1] - amber.g) < 1e-4 && Math.abs(arr[2] - amber.b) < 1e-4,
-    'assento 0 pintado de ÂMBAR (o do jogador)');
-  // assento 1 ≠ assento 0 (identidade INDIVIDUAL por operativo)
-  assert.ok(Math.abs(arr[3] - arr[0]) > 1e-3, 'assento 1 com cor própria (não âmbar)');
+    'marcador 0 pintado de ÂMBAR (o do jogador)');
+  // lugar 1 ≠ lugar 0 (identidade INDIVIDUAL por operativo)
+  assert.ok(Math.abs(arr[3] - arr[0]) > 1e-3, 'marcador 1 com cor própria (não âmbar)');
   ride.dispose();
 });
 
