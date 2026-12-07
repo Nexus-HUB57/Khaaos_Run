@@ -456,6 +456,11 @@ export function stepActorMovement(a, input, dt, world) {
   if (Number.isFinite(a.abilityDistanceBudget)) {
     a.abilityDistanceBudget = Math.max(0, a.abilityDistanceBudget - Math.hypot(a.x - oldX, a.z - oldZ));
   }
+  // Fase 2.1 (item 4) — guarda defensiva: dropPhase com onGround é estado
+  // contraditório (o ramo de queda limpa dropPhase ao pousar, e o `land`
+  // forçado também); se chegar aqui, limpa — o HUD nunca mais mostra
+  // "PARAQUEDAS 001 m" em solo. O caminho normal de pouso não muda.
+  if (a.dropPhase && a.onGround) a.dropPhase = null;
   // vertical: fase de queda própria (Fase 4) OU salto normal
   if (a.dropPhase) {
     const phase = a.dropPhase;
