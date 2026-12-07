@@ -43,7 +43,7 @@ const SIGNATURES = {
   Barburhen: ['stall', 'billboard', 'machinery', 'snowpile', 'snowpatch', 'silo', 'container'],
   Priadus: ['waterpool', 'mudpatch', 'mangrove', 'hut', 'walkway', 'templestep', 'statue', 'brazier', 'coral', 'labdome', 'snaptrap'],
   Ckesalth: ['tent', 'campfire', 'dune', 'banner', 'minecart', 'lavapatch', 'refinetower', 'fallenpalm'],
-  Arukheea: ['voidscorch', 'strawhut', 'oilbarrel', 'burnthut', 'prisonkeep', 'heli', 'whalefactory'],
+  Arukheea: ['strawhut', 'oilbarrel', 'burnthut', 'prisonkeep', 'heli', 'whalefactory'],
 };
 
 // tipos EXCLUSIVOS por cenário (leitura de identidade inconfundível)
@@ -196,7 +196,7 @@ test('densidade responde ao tier: density menor produz kit igual ou menor', () =
   assert.ok(low.patches.length > 0 && low.patches.length <= full.patches.length, 'patches escalam com o tier');
 });
 
-test('patches de solo usam materiais do mundo (lava emissiva, água translúcida, rasgo de vazio)', () => {
+test('patches de solo usam materiais do mundo (lava emissiva, água translúcida)', () => {
   const { scene } = buildScene(77, 'Ckesalth', null, 'high');
   const lavaMeshes = [];
   scene.traverse((o) => {
@@ -213,8 +213,9 @@ test('patches de solo usam materiais do mundo (lava emissiva, água translúcida
   });
   assert.ok(water.length >= 1, 'poças de água translúcidas com relevo no Priadus');
 
-  // T74 — W4 canon-puro: a identidade de distrito é a ilha pirata (chalés/
-  // prisão/fábrica); o rasgo de vazio (voidscorch) segue como patch de solo.
+  // Fase 5 — o rasgo de vazio (voidscorch, #120c22) SAIU de Arukheea com o
+  // resto da identidade "quantum" (auditoria Fase 2.2, gap 7): a ilha pirata
+  // não tem rasgos do vazio. A identidade de distrito é chalés/prisão/fábrica.
   const { scene: arukheea } = buildScene(77, 'Arukheea', null, 'high');
   let voidFound = false;
   arukheea.traverse((o) => {
@@ -223,7 +224,7 @@ test('patches de solo usam materiais do mundo (lava emissiva, água translúcida
       voidFound = true;
     }
   });
-  assert.ok(voidFound, 'rasgo de vazio (voidscorch) presente no Arukheea');
+  assert.ok(!voidFound, 'rasgo de vazio (voidscorch) ausente no Arukheea (Fase 5)');
 });
 
 test('cenários preservados: SCENARIOS com o cânon F42 (README 1:1)', () => {
