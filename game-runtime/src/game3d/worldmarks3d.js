@@ -39,6 +39,7 @@ import { SeededRng } from '../shared/rng.js';
 import { Emitter, getSharedParticles, bindParticleTicker } from './particles3d.js';
 import { frustumPrism } from './prisms3d.js';
 import { propagateNoCull } from './cull3d.js'; // Fase 2.1 — marcos heróis nunca são cullados (item 3)
+import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo
 
 const RING_MIN = 205, RING_MAX = 340;
 
@@ -48,9 +49,10 @@ const M = (color, opts = {}) => new THREE.MeshStandardMaterial({
 });
 
 // posição em anel fora da área jogável, determinística
-function ringSpot(rng, angleJitter = 1.4) {
+// Fase 12: o anel de marcos escala com o mundo (× linear; CIGKV 458–760 m).
+function ringSpot(rng, angleJitter = 1.4, scale = 1) {
   const a = rng.next() * Math.PI * 2 + angleJitter;
-  const r = RING_MIN + rng.next() * (RING_MAX - RING_MIN);
+  const r = (RING_MIN + rng.next() * (RING_MAX - RING_MIN)) * scale;
   return { x: Math.cos(a) * r, z: Math.sin(a) * r };
 }
 
@@ -92,6 +94,8 @@ function tower(group, mat, x, z, h = 9) {
 
 // ---------- CIGKV — Campo de Instrução ----------
 function marksCigkv(group, scene, scenario, rng, hazard) {
+  // Fase 12: todos os marcos do anel do CIGKV escalam ×√5 com o mundo.
+  const S = linearScaleFor(scenario.id);
   const concrete = M('#8d8a80', { rough: .92 });
   const wood = M('#6e5433');
   const steel = M('#4c4f55', { metal: .6, rough: .45 });
@@ -104,7 +108,7 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   // fica EM PÉ, como um portal no horizonte (centro a y = 10: base no chão,
   // topo a 20 m), de frente para o centro da arena — legível a 100 m, como
   // exige a bíblia P1.
-  const armorySpot = ringSpot(rng);
+  const armorySpot = ringSpot(rng, 1.4, S);
   const armoryMat = M('#00E5FF', { emissive: '#00E5FF', ei: 1.4, rough: .3, metal: .2 });
   const armoryRing = new THREE.Mesh(new THREE.TorusGeometry(10, .55, 8, 40), armoryMat);
   armoryRing.name = 'cigkv-armory-ring';
@@ -193,35 +197,35 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
     counts.puddles++;
   }
   // Fase 2.3 — VITRINE DO CIGKV (auditoria Fase 2.2, gap 1; regra P1 nº 3):
-  // os marcos do anel (r 205–340 m) EXISTEM mas são invisíveis no jogo —
-  // a 290 m do spawn, em média, com 43% de névoa e 1,2° de tamanho angular
-  // (casas), só ~40% deles cai no frustum do olhar inicial. A vitrine é a
-  // SEGUNDA INSTÂNCIA dos mesmos marcos, FIXA e DENTRO da área jogável, no
-  // corredor livre entre a estação e o centro (spawn (0,150) → centro):
-  // anel-portal a 76 m, holowall a ~68 m, 3 casas pastéis a ~58 m, rua de
-  // terra com poças a ~59 m — todos ≤100 m do spawn, de frente para ele,
-  // com névoa <4% e tamanho angular 5–15°. Os marcos do anel NÃO saem
+  // os marcos do anel (r 205–340 m na escala 1×) EXISTEM mas são invisíveis
+  // no jogo — a 290 m do spawn, em média, com 43% de névoa e 1,2° de tamanho
+  // angular (casas), só ~40% deles cai no frustum do olhar inicial. A vitrine
+  // é a SEGUNDA INSTÂNCIA dos mesmos marcos, FIXA e DENTRO da área jogável,
+  // no corredor livre entre a estação e o centro (spawn (0,335) → centro,
+  // Fase 12): anel-portal a 76 m, holowall a ~68 m, 3 casas pastéis a ~58 m,
+  // rua de terra com poças a ~59 m — todos ≤100 m do spawn, de frente para
+  // ele, com névoa <4% e tamanho angular 5–15°. Os marcos do anel NÃO saem
   // (regra dura: marco nunca sai do cenário para ganhar FPS) — a vitrine
-  // SOMA, não substitui. Posições FIXAS (zero rng — os marcos do anel
-  // mantêm as mesmas posições determinísticas de antes); sem colliders,
-  // como todo marco deste arquivo; materiais reutilizados (anel/holowall/
-  // pastéis/madeira/lama/poça — nenhuma textura nova, +15 meshes).
+  // SOMA, não substitui. Posições RELATIVAS AO SPAWN (offsets da Fase 2.3
+  // inalterados — a vitrine inteira desliza com o spawn na nova escala);
+  // sem colliders, como todo marco deste arquivo; materiais reutilizados
+  // (anel/holowall/pastéis/madeira/lama/poça — nenhuma textura nova, +15 meshes).
   // Folga verificada em 200 seeds: nenhuma estrutura alta (h > 6 m) invade
   // a vitrine; o corredor estação→centro é livre de estruturas.
-  const VITRINE_SPAWN = { x: 0, z: 150 }; // SCENARIOS.CIGKV.playerSpawn
+  const VITRINE_SPAWN = { ...scenario.playerSpawn }; // SCENARIOS.CIGKV.playerSpawn — Fase 12: (0, 335)
   const faceSpawn = (x, z) => Math.atan2(VITRINE_SPAWN.x - x, VITRINE_SPAWN.z - z);
   const vitrineRing = new THREE.Mesh(new THREE.TorusGeometry(10, .55, 8, 40), armoryMat);
   vitrineRing.name = 'cigkv-vitrine-ring';
-  vitrineRing.position.set(-25, 10, 76);
-  vitrineRing.rotation.y = faceSpawn(-25, 76);
+  vitrineRing.position.set(-25, 10, VITRINE_SPAWN.z - 74);
+  vitrineRing.rotation.y = faceSpawn(-25, VITRINE_SPAWN.z - 74);
   group.add(vitrineRing);
   counts.vitrineRing++;
   const vitrineHolo = new THREE.Mesh(new THREE.PlaneGeometry(12, 7), holoMat);
   vitrineHolo.name = 'cigkv-vitrine-holowall';
   // Hotfix spawn/altímetro — fora do corredor spawn→centro (era (-2, 86),
   // no centro exato do caminho; atravessar o plano cegava a tela).
-  vitrineHolo.position.set(-16, 3.5, 84);
-  vitrineHolo.rotation.y = faceSpawn(-16, 84);
+  vitrineHolo.position.set(-16, 3.5, VITRINE_SPAWN.z - 66);
+  vitrineHolo.rotation.y = faceSpawn(-16, VITRINE_SPAWN.z - 66);
   group.add(vitrineHolo);
   counts.vitrineHolowall++;
   for (let i = 0; i < 3; i++) {
@@ -233,20 +237,20 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
     roof.position.set(0, 3.8, 0);
     if (i === 2) roof.rotation.z = .12; // ruína: telhado tombado (igual ao anel)
     house.add(body, roof);
-    house.position.set([-39, -25, -11][i], 0, [94, 96, 94][i]);
+    house.position.set([-39, -25, -11][i], 0, VITRINE_SPAWN.z + [-56, -54, -56][i]);
     group.add(house);
     counts.vitrineHouses++;
   }
   const vitrineRoad = new THREE.Mesh(new THREE.BoxGeometry(56, 0.12, 9), dirtRoadMat);
   vitrineRoad.name = 'cigkv-vitrine-dirt-road';
-  vitrineRoad.position.set(-25, 0.06, 106);
+  vitrineRoad.position.set(-25, 0.06, VITRINE_SPAWN.z - 44);
   group.add(vitrineRoad);
   counts.vitrineRoad++;
   for (let i = 0; i < 4; i++) {
     const mud = new THREE.Mesh(new THREE.CircleGeometry([3.6, 4.4, 3.2, 4.0][i], 20), mudMat);
     mud.name = 'cigkv-vitrine-mud-patch';
     mud.rotation.x = -Math.PI / 2;
-    mud.position.set(-25 + [-20, -7, 6, 19][i], 0.14, 106 + [-2, 2.5, -1.5, 1][i]);
+    mud.position.set(-25 + [-20, -7, 6, 19][i], 0.14, VITRINE_SPAWN.z - 44 + [-2, 2.5, -1.5, 1][i]);
     group.add(mud);
     counts.vitrineMudPatches++;
   }
@@ -254,13 +258,13 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
     const puddle = new THREE.Mesh(new THREE.CircleGeometry([1.8, 2.2, 1.5, 2.4, 1.7][i], 20), puddleMat);
     puddle.name = 'cigkv-vitrine-puddle';
     puddle.rotation.x = -Math.PI / 2;
-    puddle.position.set(-25 + [-22, -11, 0, 11, 22][i], 0.16, 106 + [2, -2.5, 1.5, -1, 2.5][i]);
+    puddle.position.set(-25 + [-22, -11, 0, 11, 22][i], 0.16, VITRINE_SPAWN.z - 44 + [2, -2.5, 1.5, -1, 2.5][i]);
     group.add(puddle);
     counts.vitrinePuddles++;
   }
   // torres de vigia no anel
   for (let i = 0; i < 4; i++) {
-    const s = ringSpot(rng);
+    const s = ringSpot(rng, 1.4, S);
     tower(group, concrete, s.x, s.z, 8 + rng.next() * 3);
     counts.watchtowers++;
   }
@@ -268,7 +272,7 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   const targetMat = M('#d8d2c4', { rough: .9 });
   const ringMat = M('#c8ff3d', { emissive: '#c8ff3d', ei: .9 });
   for (let i = 0; i < 6; i++) {
-    const s = ringSpot(rng);
+    const s = ringSpot(rng, 1.4, S);
     const post = new THREE.Mesh(new THREE.CylinderGeometry(.1, .12, 2.2, 6), wood);
     post.position.set(s.x, 1.1, s.z);
     const board = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.7, .12), targetMat);
@@ -285,7 +289,7 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   const beaconMat = M('#ff3d52', { emissive: '#ff3d52', ei: 1.2 });
   const beacons = [];
   for (let i = 0; i < 3; i++) {
-    const s = ringSpot(rng);
+    const s = ringSpot(rng, 1.4, S);
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(.08, .16, 11, 6), steel);
     mast.position.set(s.x, 5.5, s.z);
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(.2, 8, 6), beaconMat.clone());
@@ -297,9 +301,10 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   // Fase 2.1 (item 3) — marcos de identidade NUNCA são cullados: o grupo
   // chama-se `world-marks:cigkv` (sem prefixo `shell:`) e os meshes ficam
   // abaixo de landmarkY (18 m), logo o passe de culling a 4 Hz os escondia
-  // além de 110 m — da estação, os marcos (r 205–340 m) existiam no grafo
-  // mas eram invisíveis em jogo. O culling é para props anônimos, não para
-  // a identidade do mundo. Posições mantidas em r ≥ 190 m (fora da área).
+  // além de 110 m — da estação, os marcos (r 205–340 m na escala 1×;
+  // 458–760 m no CIGKV 5×) existiam no grafo mas eram invisíveis em jogo.
+  // O culling é para props anônimos, não para a identidade do mundo.
+  // Posições mantidas fora da área jogável (r ≥ 190 m na escala 1×; r ≥ 441 m no CIGKV).
   propagateNoCull(group);
   return { counts, animators: [beaconPulse(beacons, hazard), holoPulse(holoMat)] };
 }
