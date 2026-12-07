@@ -1140,6 +1140,12 @@ export function attachWeapon(opParts, operativeGroup, weaponId, skin = null, opt
   const mount = new THREE.Group();
   mount.name = 'weaponMount';
   mount.add(model.group);
+  // Fase 2.3 — a arma NÃO bloqueia a câmera: createOperative marca o corpo
+  // com noCamBlock (Fase 2.1), mas a arma é anexada DEPOIS (aqui) e ficava
+  // de fora — os meshes da arma (Box/Cylinder) entravam no raycast da TPS
+  // e grudavam a câmera na cabeça (a arma de um bot colado atrás do jogador
+  // na plataforma lotada faz o mesmo). Mesma gramática do corpo/trem.
+  model.group.traverse((o) => { if (o.isMesh) o.userData.noCamBlock = true; });
   const elbowR = opParts?.armR?.elbow;
   if (elbowR) {
     elbowR.add(mount);           // Task 62 — arma vive no PUNHO, não no root
