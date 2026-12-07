@@ -61,10 +61,12 @@ captura ao vivo. Causas confirmadas em código:
 ## 3. O que mudou
 
 - **`game-runtime/src/game3d/scenarios.js` (CKESALTH):**
-  `ringFinal.name` `'Vila Sombria'` → `'Vilarejo dos Beduínos'` (posição
-  95,-95 intacta); novo `sunDir { x: -0.2, y: 0.85, z: -0.35 }` (meio-dia,
-  sol alto). `groundTint`, `fogColor`, `sky`, `survival`, `sectorNames`,
-  `playerSpawn` e multiplicadores intactos.
+  `ringFinal` mantido em `'Vila Sombria'` (posição 95,-95 intacta) — a
+  renomeação para `'Vilarejo dos Beduínos'` foi revertida no destrave da
+  PR: o nome do fecho é a âncora do README (portão F44 R1); o SETOR é o
+  Vilarejo dos Beduínos. Novo `sunDir { x: -0.2, y: 0.85, z: -0.35 }`
+  (meio-dia, sol alto). `groundTint`, `fogColor`, `sky`, `survival`,
+  `sectorNames`, `playerSpawn` e multiplicadores intactos.
 - **`game-runtime/src/game3d/world3d.js` (`LIGHTING_PROFILES.Ckesalth`):**
   sol `'#ffb27a'` → `'#ffe0b8'` (branco de meio-dia, P1.4). Intensidade
   2.45 e exposição 1.28 intactas. CIGKV intocado.
@@ -103,8 +105,8 @@ captura ao vivo. Causas confirmadas em código:
     da Fase 26 agora dizem `smoke` (o hazard real é `TOXIC_SMOKE`).
 - **`game-runtime/test/worldmarks.test.js`:** contagens esperadas estendidas
   (2 `deepEqual`); bounds test isenta `'ckesalth-heroes'`.
-- **`game-runtime/test/mundos-fidelidade.test.js`:** `ringFinal` pinado com
-  o novo nome `'Vilarejo dos Beduínos'`.
+- **`game-runtime/test/mundos-fidelidade.test.js`:** `ringFinal` mantido
+  pinado como `'Vila Sombria'` (a renomeação foi revertida no destrave).
 - **`game-runtime/test/ckesalth-fase4b.test.js` (novo, 18 testes):** sol de
   meio-dia + guards de regressão do CIGKV; perfil de luz; `ringFinal`;
   contagens exatas; resort/vila/refinaria/lagoa/areia (posições, cores,
@@ -197,6 +199,7 @@ respeitados (ver §2 — groundTint, lavapatch, mesas).
   muda `dressingCounts`/B1. Ele agora lê como "muro do resort em ruína"
   ao lado do edifício herói; se confundir o teste cego, o follow-up é
   renomeá-lo/reduzi-lo, nunca remover o herói.
-- **Divergência de cânon registrada (não é escopo desta PR):** o `ringFinal`
+- **Divergência de cânon resolvida no destrave da PR:** o `ringFinal`
   da P1.4/mundos-fidelidade citava "Vila Sombria" enquanto `sectorNames[1]`
-  sempre foi "Vilarejo dos Beduínos" — esta PR alinha o nome ao setor.
+  sempre foi "Vilarejo dos Beduínos" — o nome do fecho segue a âncora do
+  README ("Vila Sombria", portão F44 R1); o setor é o Vilarejo.
