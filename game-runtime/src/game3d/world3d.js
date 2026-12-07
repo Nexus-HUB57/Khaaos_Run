@@ -57,9 +57,21 @@ const BASELINE_CIGKV = Object.freeze({ // crepúsculo violeta (baseline históri
   exposure: 1.24, envIntensity: .45,
   shadowBias: -0.00028, shadowNormalBias: .018,
 });
+// Errata P1 + decisão do Lucas (2026-12-06, opção A): DIA CLARO COM POÇAS
+// E LAMA — substitui o crepúsculo violeta/âmbar do CIGKV. Sol alto e branco,
+// hemisfério azul claro, chão de terra/lama como rebatida, exposição neutra
+// alta. A baseline violeta segue como `default` p/ cenários desconhecidos.
+const CLEAR_DAY_CIGKV = Object.freeze({
+  sunColor: '#fff3e0', sunIntensity: 2.6,
+  hemiSky: '#bcd6ea', hemiGround: '#8a6f4d', hemiIntensity: 1.25,
+  fillColor: '#9db8d6', fillIntensity: 0.6,
+  backColor: '#e8dcc8', backIntensity: 0.5,
+  exposure: 1.26, envIntensity: .5, // abaixo do deserto (Arukheea 1.3, o mais exposto) e acima da noite (Priadus 1.16)
+  shadowBias: -0.00028, shadowNormalBias: .018,
+});
 export const LIGHTING_PROFILES = Object.freeze({
-  CIGKV: BASELINE_CIGKV,     // baseline violeta — id canônico do mundo-patria
-  default: BASELINE_CIGKV,   // desconhecidos herdam a baseline (mesmo objeto)
+  CIGKV: CLEAR_DAY_CIGKV,   // dia claro com poças e lama (errata P1, opção A)
+  default: BASELINE_CIGKV,   // desconhecidos herdam a baseline violeta
   Barburhen: Object.freeze({ // golden hour urbano — valores F7 recalibrados preservados
     sunColor: '#f0c7a2', sunIntensity: 2.05,
     hemiSky: '#c5d5dc', hemiGround: '#4e5a61', hemiIntensity: 1.04,
@@ -68,12 +80,19 @@ export const LIGHTING_PROFILES = Object.freeze({
     exposure: 1.18, envIntensity: .5,
     shadowBias: -0.00022, shadowNormalBias: .022,
   }),
-  Priadus: Object.freeze({ // noite gélida — sol frio e baixo, sombras azuladas
+  Priadus: Object.freeze({ // entardecer fechado — sol frio e baixo, sombras azuladas
+    // Fase 4a — PISO DE LUZ EM 1ª PESSOA: o hemiGround quase preto ('#2c3138')
+    // com hemiIntensity 1.05 e exposição 1.12 (a menor de todos os mundos)
+    // deixavam o chão/sombra sem rebatida nenhuma — em 1ª pessoa o quadro
+    // lia como tela preta no reteste ao vivo. O mundo continua o mais escuro
+    // (exposição 1.16 < CIGKV 1.26, F41) e o sol continua frio e baixo, mas
+    // agora há rebatida de musgo no chão e fill mais presente. Sol e céu
+    // (scenarios.js) intactos em caráter; só o piso subiu.
     sunColor: '#b8c4e8', sunIntensity: 2.1,
-    hemiSky: '#7a8ab8', hemiGround: '#2c3138', hemiIntensity: 1.05,
-    fillColor: '#4a5a88', fillIntensity: 0.6,
+    hemiSky: '#7a8ab8', hemiGround: '#55604e', hemiIntensity: 1.3,
+    fillColor: '#4a5a88', fillIntensity: 0.75,
     backColor: '#8a7a5e', backIntensity: 0.45,
-    exposure: 1.12, envIntensity: .42,
+    exposure: 1.16, envIntensity: .42,
     shadowBias: -0.00022, shadowNormalBias: .02,
   }),
   Ckesalth: Object.freeze({ // terra de brasa — sol laranja duro, quente nas sombras
@@ -84,12 +103,12 @@ export const LIGHTING_PROFILES = Object.freeze({
     exposure: 1.28, envIntensity: .5,
     shadowBias: -0.00022, shadowNormalBias: .02,
   }),
-  Arukheea: Object.freeze({ // pôr do sol de deserto — sol alto e quente, rebatida de areia
-    sunColor: '#ffd9a0', sunIntensity: 2.55,
-    hemiSky: '#d8b894', hemiGround: '#6a4a30', hemiIntensity: 1.15,
-    fillColor: '#e8a86a', fillIntensity: 0.68,
-    backColor: '#b8785a', backIntensity: 0.5,
-    exposure: 1.3, envIntensity: .52,
+  Arukheea: Object.freeze({ // Fase 5 (P1.5 + errata p. 38): PORTO CINZA ENCOBERTO — luz fria e difusa de dia nublado, sem sol quente; o pôr do sol de deserto anterior (#ffd9a0, hemi #d8b894, exposição 1.3, a mais alta do jogo) lia "areia bege + faixa de pôr-do-sol" ao vivo e contradizia a foto 2 da p. 38
+    sunColor: '#d5dce0', sunIntensity: 1.9,
+    hemiSky: '#9aa7b0', hemiGround: '#565b60', hemiIntensity: 1.05,
+    fillColor: '#8fa3b0', fillIntensity: .55,
+    backColor: '#7a8894', backIntensity: .45,
+    exposure: 1.18, envIntensity: .45,
     shadowBias: -0.00022, shadowNormalBias: .02,
   }),
 });
@@ -110,7 +129,9 @@ function createSky(scenario) {
       top: { value: new THREE.Color(scenario.sky.top) },
       mid: { value: new THREE.Color(scenario.sky.mid) },
       horizon: { value: new THREE.Color(scenario.sky.horizon) },
-      sunDir: { value: new THREE.Vector3(-.55, .18, -.82).normalize() },
+      // Errata P1 (opção A): o sol do CIGKV é ALTO (dia claro); os demais
+      // mundos mantêm o sol baixo padrão (-.55, .18, -.82).
+      sunDir: { value: new THREE.Vector3(scenario.sunDir?.x ?? -.55, scenario.sunDir?.y ?? .18, scenario.sunDir?.z ?? -.82).normalize() },
       // FIX "mundo vermelho" (parte 3 — causa raiz): abaixo do horizonte o domo
       // era 100% `horizon` (laranja vivo). No paraquedas (135 m), o chão só
       // cobre 440×440 m — todo o "vazio" fora dele mostrava o interior do domo
@@ -946,7 +967,10 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   const lp = lightingProfile(scenario.id);
   scene.userData.lighting = lp;
   const sun = new THREE.DirectionalLight(lp.sunColor, lp.sunIntensity);
-  sun.position.set(-160, 60, -240);
+  // Errata P1 (opção A): o sol do CIGKV é ALTO — a direcional acompanha o
+  // sunDir do cenário; os demais mundos mantêm a posição histórica.
+  if (scenario.sunDir) sun.position.set(scenario.sunDir.x * 300, scenario.sunDir.y * 300, scenario.sunDir.z * 300);
+  else sun.position.set(-160, 60, -240);
   sun.castShadow = true;
   sun.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize);
   sun.shadow.camera.near = 10; sun.shadow.camera.far = 700;

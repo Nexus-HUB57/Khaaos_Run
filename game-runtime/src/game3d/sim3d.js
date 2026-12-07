@@ -456,6 +456,11 @@ export function stepActorMovement(a, input, dt, world) {
   if (Number.isFinite(a.abilityDistanceBudget)) {
     a.abilityDistanceBudget = Math.max(0, a.abilityDistanceBudget - Math.hypot(a.x - oldX, a.z - oldZ));
   }
+  // Fase 2.1 (item 4) — guarda defensiva: dropPhase com onGround é estado
+  // contraditório (o ramo de queda limpa dropPhase ao pousar, e o `land`
+  // forçado também); se chegar aqui, limpa — o HUD nunca mais mostra
+  // "PARAQUEDAS 001 m" em solo. O caminho normal de pouso não muda.
+  if (a.dropPhase && a.onGround) a.dropPhase = null;
   // vertical: fase de queda própria (Fase 4) OU salto normal
   if (a.dropPhase) {
     const phase = a.dropPhase;
@@ -1209,11 +1214,21 @@ export class KhaaosSim3D {
     if (this.scenario.id === 'Barburhen') this.#stepAcidRain(dt);
     // Fase 42 — sobrevivência dirigida pela CONFIGURAÇÃO do mundo (scenarios.js),
     // 1:1 com a dinâmica canônica de cada Ring no README.
+    // Fase 2.3 — o Pulso Khaaos (CIGKV) é o PULSO do campo (Fase 42) e, como o
+    // relógio do Ring, só corre com o COMBATE LIBERADO (Task 53: "o Ring
+    // começa a contar APÓS o desbloqueio"). Antes, o timer acumulava durante
+    // a viagem de trem (31 s de embarque/rota/grace) e o primeiro pulso
+    // disparava 120 s após o matchStart — 89 s após o desbloqueio — drenando
+    // 12 dps e nocauteando quem estava fora das âncoras aos ~130 s
+    // (reprodução: CIGKV-3D-01 parado morre aos 137 s sem nunca tomar dano
+    // de anel). Os demais hazards seguem sem gate (fora do escopo CIGKV;
+    // mundos de portal não têm trava de combate — trainT null — e o gate
+    // não os afeta). Paridade 1:1 com room3d.js.
     const survivalType = this.scenario.survival?.type ?? null;
     if (survivalType === 'TSUNAMI_WAVE') this.#stepTsunami(dt);
     else if (survivalType === 'SPORE_FOG') this.#stepSporeFog(dt);
     else if (survivalType === 'TOXIC_SMOKE') this.#stepToxicSmoke(dt);
-    else if (survivalType === 'KHAOS_GRAVITY') this.#stepGravityAnomaly(dt);
+    else if (survivalType === 'KHAOS_GRAVITY' && !this.#combatLocked()) this.#stepGravityAnomaly(dt);
 
     // --- Fase 28 — airdrop de suprimento (caixa blindada com AR-47 LENDÁRIO) ---
     if (!this.supplyDropItem) {
@@ -2307,6 +2322,12 @@ export class KhaaosSim3D {
       target.reviveProgress = 0;
       target.lastReviveTick = -1;
       target.life = 30;
+      // Fase 3 — janela de recuperação: quem se levanta do nocaute com 30 VL
+      // era derrubado de novo no mesmo instante pelo mesmo bot — o overlay
+      // "NOCAUTEADO" parecia nunca limpar. Reusa a proteção do pós-pouso
+      // (botTargetModifiers: erro ×1.6, dano ×0.55 por 1,5 s) para o
+      // revivido respirar e rastejar até a cobertura.
+      target.landGraceT = DROP_ENGAGEMENT.landingGraceSeconds;
       this.emit('revived', {
         by: a.name ?? a.id, target: target.id, targetName: target.name ?? target.id,
         life: target.life, isSelf: target === a, item: 'medkit',

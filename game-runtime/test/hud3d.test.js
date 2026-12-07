@@ -288,6 +288,7 @@ test('HUD3D renders normal, mythical, downed and recovery-countdown states', () 
   p.abilityState = { ...p.abilityState, cooldownTicks: 15, effect: 'terminalScan', activeTicks: 1, targetTerminalId: sim.terminals[0].id };
   p.dropPhase = 'sky';
   p.y = 79;
+  p.onGround = false; // queda real: fora do chão (Fase 2.1 — o HUD só mostra queda fora do chão)
   p.knocked = true;
   p.knockT = 7;
   p.downedCount = 1;
@@ -315,7 +316,7 @@ test('HUD3D renders normal, mythical, downed and recovery-countdown states', () 
   assert.equal(doc.get('armorValue').textContent, '42');
   assert.match(doc.get('armorValue').title, /temporária/);
   assert.equal(doc.get('weaponName').textContent, 'Fuzil de Assalto M4');
-  assert.equal(doc.get('ammoMag').textContent, 20);
+  assert.equal(doc.get('ammoMag').textContent, '20');
   assert.match(doc.get('attachStrip').innerHTML, /4X/);
   assert.ok(doc.get('attachStrip').classList.contains('filled'));
   assert.ok(!doc.get('mythicStage').classList.contains('hidden'));
@@ -349,6 +350,7 @@ test('HUD3D renders normal, mythical, downed and recovery-countdown states', () 
   p.knockT = 1.4;
   p.reviveProgress = 0;
   p.dropPhase = 'parachute';
+  p.onGround = false; // queda real: fora do chão (Fase 2.1)
   p.abilityState.cooldownTicks = 0;
   p.weaponSkin = null;
   p.weapon = 'sucata';
@@ -400,6 +402,58 @@ test('HUD3D renders normal, mythical, downed and recovery-countdown states', () 
   assert.equal(doc.get('weaponName').textContent, '—');
   assert.equal(doc.get('abilityStatus').textContent, 'Q · PRONTA');
   assert.equal(doc.get('altimeter').classList.contains('visible'), false);
+});
+
+// Fase 2.1 (item 4) — reteste ao vivo: altímetro preso em "PARAQUEDAS 001 m"
+// após o pouso. Em solo não há queda: mesmo com dropPhase residual, o HUD
+// mostra 000 e esconde o altímetro; no ar, a queda continua sendo exibida.
+test('HUD3D: altímetro mostra 000 em solo mesmo com dropPhase residual', () => {
+  const { doc, sim, hud } = makeHud();
+  const p = sim.player;
+  hud.mmLimiter = { ready: () => true };
+  p.dropPhase = 'chute';
+  p.y = 1;
+  p.onGround = true;
+  hud.update(.1, {});
+  assert.equal(doc.get('altValue').textContent, '000');
+  assert.equal(doc.get('altimeter').classList.contains('visible'), false);
+  p.onGround = false;
+  hud.update(.1, {});
+  assert.equal(doc.get('altValue').textContent, '001');
+  assert.equal(doc.get('altPhase').textContent, 'PARAQUEDAS');
+  assert.equal(doc.get('altimeter').classList.contains('visible'), true);
+});
+
+// Fase 3 — o aviso de recarga lia SÓ o pente: com o pente vazio e a reserva
+// cheia, o HUD dizia "SEM MUNIÇÃO" quando o correto é "RECARREGAR" — o
+// reteste ao vivo viu o aviso com "Pistola 9MM 15/45" no HUD.
+test('HUD3D: aviso de recarga distingue pente vazio com reserva de sem munição', () => {
+  const { doc, sim, hud } = makeHud();
+  const p = sim.player;
+  hud.mmLimiter = { ready: () => true };
+  p.weapon = 'g19';
+  p.reloadT = 0;
+  // pente cheio, reserva cheia: nenhum aviso (caso do reteste: 15/45 sem aviso).
+  p.ammoMag = 15;
+  p.inventory.ammo['9MM'] = 45;
+  hud.update(.1, {});
+  assert.equal(doc.get('reloadHint').classList.contains('visible'), false);
+  assert.equal(doc.get('ammoMag').textContent, '15');
+  assert.equal(doc.get('ammoReserve').textContent, '/ 45');
+  // pente vazio COM reserva: recarregável — nunca "SEM MUNIÇÃO".
+  p.ammoMag = 0;
+  hud.update(.1, {});
+  assert.equal(doc.get('reloadHint').classList.contains('visible'), true);
+  assert.equal(doc.get('reloadHint').textContent, 'RECARREGAR — [R]');
+  // pente vazio SEM reserva: aí sim, sem munição.
+  p.inventory.ammo['9MM'] = 0;
+  hud.update(.1, {});
+  assert.equal(doc.get('reloadHint').classList.contains('visible'), true);
+  assert.equal(doc.get('reloadHint').textContent, 'SEM MUNIÇÃO — [R]');
+  // recarga em curso: o texto é de recarga, mesmo com o pente vazio.
+  p.reloadT = 1;
+  hud.update(.1, {});
+  assert.equal(doc.get('reloadHint').textContent, 'RECARREGANDO…');
 });
 
 test('HUD3D stages, replays and clears the court-ata timeline and end modal', () => {

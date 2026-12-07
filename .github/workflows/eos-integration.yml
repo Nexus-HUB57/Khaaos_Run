@@ -39,7 +39,7 @@ jobs:
     name: Validate EOS Config
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check DefaultEOS.ini
         run: |
@@ -122,7 +122,7 @@ jobs:
     name: Validate EOS C++ Implementation
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check all EOS subsystems
         run: |
@@ -172,7 +172,7 @@ jobs:
     name: EOS Auth Smoke Test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Test EOS Auth Endpoint
         env:

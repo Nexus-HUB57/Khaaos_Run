@@ -376,7 +376,7 @@ export class HUD {
       iconEl.dataset.cat = w?.category ?? 'sidearm';
       iconEl.style.setProperty('--wi', rar?.color ?? '#e8e3d5');
     }
-    $('#ammoMag').textContent = p.weapon === 'sucata' ? '∞' : p.ammoMag;
+    $('#ammoMag').textContent = p.weapon === 'sucata' ? '∞' : String(p.ammoMag ?? 0);
     $('#ammoReserve').textContent = p.weapon === 'sucata' ? '' : `/ ${p.inventory.ammo[w?.ammo] ?? 0}`;
     // Fase 30/32 — faixa de anexos com CHIP de raridade (gasto→dourado) +
     // estágio da skin mítica da ARMA (catálogo MYTHIC_SKINS)
@@ -491,9 +491,17 @@ export class HUD {
         }
       }
     }
+    // Fase 3 — o aviso de recarga lia SÓ o pente: com o pente vazio e a
+    // reserva cheia, o HUD dizia "SEM MUNIÇÃO" (nenhuma munição) quando o
+    // correto é "RECARREGAR" — o reteste ao vivo viu o aviso com
+    // "Pistola 9MM 15/45" no HUD. O texto agora distingue os três estados
+    // reais: recarga em curso, pente vazio com reserva (recarregável) e
+    // sem munição alguma (pente e reserva zerados).
     const reloading = p.reloadT > 0;
-    $('#reloadHint').classList.toggle('visible', reloading || (!reloading && p.ammoMag === 0));
-    $('#reloadHint').textContent = reloading ? 'RECARREGANDO…' : 'SEM MUNIÇÃO — [R]';
+    const reserveAmmo = p.inventory?.ammo?.[w?.ammo] ?? 0;
+    const magEmpty = (p.ammoMag ?? 0) <= 0;
+    $('#reloadHint').classList.toggle('visible', reloading || magEmpty);
+    $('#reloadHint').textContent = reloading ? 'RECARREGANDO…' : (reserveAmmo > 0 ? 'RECARREGAR — [R]' : 'SEM MUNIÇÃO — [R]');
     // topo
     // M3 — AOI: com fan-out por área de interesse o array bots NÃO contém todos
     // os vivos do ring; o snapshot traz aliveCount autoritativo — usa-o quando
@@ -514,13 +522,23 @@ export class HUD {
     $('#fragCount').textContent = `×${p.inventory.frag ?? 0}`;
     $('#glooCount').textContent = `×${p.inventory.gloo ?? 0}`;
     // Fase 4 — altímetro da infiltração aérea
-    const dropping = !!p.dropPhase;
+    // Fase 2.1 (item 4) — guarda defensiva: em solo não há queda, mesmo que
+    // a sim deixe um dropPhase residual — o altímetro mostra 000 e some.
+    const dropping = !!p.dropPhase && !p.onGround;
     $('#altimeter').classList.toggle('visible', dropping);
     if (dropping) {
       const alt = Math.max(0, Math.round(p.y));
       $('#altValue').textContent = String(alt).padStart(3, '0');
       $('#altPhase').textContent = p.dropPhase === 'sky' ? 'QUEDA LIVRE' : 'PARAQUEDAS';
       $('#altFill').style.width = `${Math.min(100, (alt / 140) * 100)}%`;
+    } else {
+      // Fase 2 — pouso: o texto do altímetro só era escrito DURANTE a queda,
+      // então a última altitude (140 m, a altitude de inserção) ficava
+      // congelada no DOM e podia reaparecer como "QUEDA LIVRE 140m" após o
+      // pouso. Sem queda, o altímetro volta a zero.
+      $('#altValue').textContent = '000';
+      $('#altPhase').textContent = 'QUEDA LIVRE';
+      $('#altFill').style.width = '0%';
     }
     // Fase 7 — overlay de nocaute (DBNO): contador de sangramento + progresso do revive
     const knocked = !!p.knocked;

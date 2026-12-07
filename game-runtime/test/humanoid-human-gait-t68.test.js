@@ -190,6 +190,50 @@ test('micro-look é determinístico, limitado e suave entre amostras próximas',
   assert.ok(Math.abs(a.roll) <= HUMAN_HEAD.idleRollAmp + EPS);
   assert.ok(Math.abs(a.yaw - b.yaw) < .003, 'sem salto no micro-look');
 });
+test('idle corporal ganha fase estável por ator sem alterar os sinais de marcha', () => {
+  const input = { phase: 1.7, sn: .7, t: 2.85, locomotion: 0 };
+  const a = humanGaitPose({ ...input, idlePhase: 0 });
+  const b = humanGaitPose({ ...input, idlePhase: Math.PI / 2 });
+  assert.notEqual(a.idleSway, b.idleSway, 'o sway do tronco varia por ator');
+  assert.notEqual(a.idleHips, b.idleHips, 'o quadril também recebe fase individual');
+  assert.ok(Math.abs(a.idleSway) <= HUMAN_GAIT.idleSwayAmp + EPS);
+  assert.ok(Math.abs(b.idleHips) <= HUMAN_GAIT.idleHipsAmp + EPS);
+
+  const walkA = humanGaitPose({ ...input, locomotion: .8, idlePhase: 0 });
+  const walkB = humanGaitPose({ ...input, locomotion: .8, idlePhase: Math.PI / 2 });
+  for (const key of Object.keys(walkA).filter((name) => name !== 'idleSway' && name !== 'idleHips')) {
+    assert.equal(walkA[key], walkB[key], `${key}: fase de idle não altera a passada`);
+  }
+  assert.ok(Math.abs(walkA.idleSway) <= HUMAN_GAIT.idleSwayAmp * .2 + EPS, 'sway residual segue o fade de idle');
+  assert.ok(Math.abs(walkA.idleHips) <= HUMAN_GAIT.idleHipsAmp * .2 + EPS, 'quadril residual segue o fade de idle');
+});
+test('animateHumanoid diferencia corpos em idle por actorSeed e reutiliza a fase enquanto o seed não muda', () => {
+  const poseAt = (seed) => {
+    const e = fakeAnimatedEntry();
+    animateHumanoid(e, { t: 2.85, actorSeed: seed, dt: 0 });
+    return {
+      entry: e,
+      sway: new THREE.Euler().setFromQuaternion(e.bones.spine2.quaternion, 'YXZ').z,
+      hips: new THREE.Euler().setFromQuaternion(e.bones.hips.quaternion, 'YXZ').z,
+      phase: e.extras.idlePhase,
+    };
+  };
+  const a = poseAt('bot-07');
+  const repeat = poseAt('bot-07');
+  const b = poseAt('bot-08');
+  assert.equal(a.sway, repeat.sway, 'mesmo seed/timestamp → mesma pose');
+  assert.equal(a.hips, repeat.hips);
+  assert.equal(a.phase, repeat.phase);
+  assert.notEqual(a.phase, b.phase, 'IDs diferentes recebem fases estáveis diferentes');
+  assert.notEqual(a.sway, b.sway, 'troncos não balançam em sincronia');
+  assert.notEqual(a.hips, b.hips, 'quadris não transferem peso em sincronia');
+
+  const phase = a.entry.extras.idlePhase;
+  animateHumanoid(a.entry, { t: 2.85 + 1 / 60, actorSeed: 'bot-07', dt: 1 / 60 });
+  assert.equal(a.entry.extras.idlePhase, phase, 'não recalcula o hash a cada frame');
+  animateHumanoid(a.entry, { t: 2.9, actorSeed: 'bot-09', dt: 1 / 60 });
+  assert.notEqual(a.entry.extras.idlePhase, phase, 'troca de identidade atualiza a fase');
+});
 test('rotação de cabeça acompanha yaw com a mesma resposta temporal em 30/60/120 FPS', () => {
   const yawAfter = (fps) => {
     const e = fakeAnimatedEntry();

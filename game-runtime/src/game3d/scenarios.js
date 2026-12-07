@@ -37,10 +37,18 @@ export const SCENARIOS = Object.freeze({
         Object.freeze({ id: 'WEST', name: 'West Quantum Array', x: -95, z: 0 }),
       ]),
     }),
-    groundTint: '#ffffff',
-    fogColor: '#57382f',
+    // Errata P1 + decisão do Lucas (2026-12-06, opção A): DIA CLARO COM
+    // POÇAS E LAMA — substitui o "fim de tarde, sol baixo âmbar" da P1 e
+    // da Fase 2. Sol alto e branco, céu azul claro, névoa leve
+    // azul-acinzentada CLARA; chão de terra/lama. Não misturar os dois
+    // climas (as duas fotos da p. 1 do PDF se contradizem; a opção A foi
+    // travada pelo Lucas). O contraste agora é dia claro neutro × tecnologia
+    // fria (holowall ciano); a névoa marrom anterior apagava a cena.
+    groundTint: '#8a6f4d',
+    fogColor: '#b8ccd9',
     treeDensity: 1, // T71 — identidade da vegetação (CIGKV)
-    sky: { top: '#160f2e', mid: '#4a2a4e', horizon: '#c65a2e' },
+    sky: { top: '#5b9bd5', mid: '#9cc3e5', horizon: '#dceefb' },
+    sunDir: { x: -0.25, y: 0.75, z: -0.6 }, // sol alto de dia claro
   }),
   BARBURHEN: Object.freeze({
     id: 'Barburhen',
@@ -48,7 +56,7 @@ export const SCENARIOS = Object.freeze({
     shortLabel: 'BARBURHEN / W1',
     mapLabel: 'Ruínas Urbanas de Barburhen',
     sectorNames: ['Área Urbana e Comercial', 'Setor Industrial', 'Parque Abandonado', 'Zona de Extração', 'Terminal ZEX'],
-    playerSpawn: { x: 90, z: 150 },
+    playerSpawn: { x: 80, z: 125 }, // Fase 2.1 — dentro do anel inicial (170 m): o spawn antigo (90,150), a 174.9 m, nascia FORA do anel e o jogador perdia VL desde o 1º segundo em modo portal (reteste ao vivo: VL 100→66 em Priadus antes de qualquer salto)
     ringDamageMultiplier: 1.5,
     krcMultiplier: 1.0,
     xpMultiplier: 1.25,
@@ -65,7 +73,7 @@ export const SCENARIOS = Object.freeze({
     shortLabel: 'PRIADUS / W2',
     mapLabel: 'Selva Hostil de Priadus',
     sectorNames: ['Área Pantanosa', 'Bosque', 'Área de Caça', 'Templo Antigo', 'Terminal ZEX'],
-    playerSpawn: { x: -90, z: 150 },
+    playerSpawn: { x: -80, z: 125 }, // Fase 2.1 — dentro do anel inicial (170 m): o spawn antigo (-90,150), a 174.9 m, nascia FORA do anel (ver Barburhen)
     ringDamageMultiplier: 1.75,
     krcMultiplier: 1.5,
     xpMultiplier: 1.5,
@@ -75,9 +83,20 @@ export const SCENARIOS = Object.freeze({
     survival: Object.freeze({ type: 'SPORE_FOG', intervalSeconds: 150, durationSeconds: 45, damagePerSecond: 7, sporeTopY: 90 }),
     ringFinal: Object.freeze({ x: 100, z: 95, name: 'Templo Antigo' }),
     groundTint: '#86a58e',
-    fogColor: '#2a2f45',
+    // Fase 2 (P1) — neblina de ESPOROS VERDE, visível: o fog azul-marinho
+    // quase preto (#2a2f45) deixava Priadus ilegível — em 1ª pessoa a tela
+    // ficava totalmente preta no pouso. A assinatura é a névoa verde-esporo,
+    // densa mas legível, nunca preta.
+    fogColor: '#42584a',
     treeDensity: 7, // T71 — identidade da vegetação (PRIADUS)
-    sky: { top: '#0a0f1c', mid: '#252c44', horizon: '#7d9078' },
+    // Fase 4a — PISO DE VISIBILIDADE EM 1ª PESSOA: o zênite quase preto
+    // ('#0a0f1c') + meio '#252c44' deixavam o céu e o horizonte sem nenhuma
+    // luz de referência — em 1ª pessoa, olhando para a selva escura, o
+    // quadro lia como tela preta (o reteste ao vivo na nuvem confirmou o
+    // preto total; no celular o mundo voltou a ser visível). O céu continua
+    // fechado/entardecer (bem abaixo do dia claro do CIGKV), mas agora há
+    // luz no zênite e no meio para o olho se orientar. Névoa e chão intactos.
+    sky: { top: '#1d2836', mid: '#37455e', horizon: '#7d9078' },
   }),
   CKESALTH: Object.freeze({
     id: 'Ckesalth',
@@ -85,7 +104,7 @@ export const SCENARIOS = Object.freeze({
     shortLabel: 'CKESALTH / W3',
     mapLabel: 'Refinaria de Ckesalth',
     sectorNames: ['Resort Abandonado', 'Vilarejo dos Beduínos', 'Refinaria de Petróleo', 'Areia Movediça', 'Terminal ZEX'],
-    playerSpawn: { x: 150, z: -90 },
+    playerSpawn: { x: 125, z: -80 }, // Fase 2.1 — dentro do anel inicial (170 m): o spawn antigo (150,-90), a 174.9 m, nascia FORA do anel (ver Barburhen)
     ringDamageMultiplier: 2,
     krcMultiplier: 2.25,
     xpMultiplier: 2.0,
@@ -105,7 +124,7 @@ export const SCENARIOS = Object.freeze({
     shortLabel: 'ARUKHEEA / W4',
     mapLabel: 'Ilha dos Gritos Calados', // F42 — README: "Ilha dos Gritos Calados" (antes: 'Ilha GriCa')
     sectorNames: ['Bosque dos Perdidos', 'Prisão do Sol da Noite', 'Fábrica / Cemitério das Baleias', 'Marina Fantasma', 'Terminal ZEX'],
-    playerSpawn: { x: -150, z: -90 },
+    playerSpawn: { x: -100, z: -60 }, // Fase 5 — o spawn antigo (-125,-80) caía DENTRO da pegada 10×10 da torre de concreto do distrito 0 (layout3d.js: torre 10×10×9 m em (-125,-77)): o jogador nascia embutido na caixa, no eixo do olhar inicial (yaw 0 → -Z) — a "parede preta de textura ruidosa" do ao vivo. O novo spawn é aberto (nenhuma estrutura h>6 a <10 m, verificado em 200 seeds no teste da Fase 5), segue dentro do anel inicial (116,6 m do centro < 170 m) e mantém a vitrine no corredor spawn→centro.
     ringDamageMultiplier: 2.25,
     krcMultiplier: 3.5,
     xpMultiplier: 3.0,
@@ -115,9 +134,16 @@ export const SCENARIOS = Object.freeze({
     survival: Object.freeze({ type: 'TSUNAMI_WAVE', intervalSeconds: 180, durationSeconds: 40, damagePerSecond: 6, submergeBelowY: 90 }),
     ringFinal: Object.freeze({ x: 95, z: -95, name: 'Prisão do Sol da Noite' }),
     groundTint: '#b5c2bb',
-    fogColor: '#243648',
+    // Fase 5 (P1.5 + errata p. 38, item 6): o clima de referência é o PORTO
+    // CINZA ENCOBERTO da foto 2 da p. 38 (navio enferrujado, guindaste, cais
+    // em ruínas, cidade na névoa) — não a costa clara da foto 1 e não o pôr
+    // do sol quente que o runtime usava (céu azul-escuro + faixa de pôr-do-sol
+    // + luz âmbar #ffd9a0, que lia "areia bege" ao vivo). Céu cinza-azulado
+    // encoberto, névoa cinza-azulada; o azul-marinho #0E2A3A da P1.5 segue
+    // como cor do MAR (anel oceânico), não do céu.
+    fogColor: '#5f6e78',
     treeDensity: 2.5, // T71 — identidade da vegetação (ARUKHEEA)
-    sky: { top: '#0e1526', mid: '#2a4258', horizon: '#a8c3c9' },
+    sky: { top: '#5d6b78', mid: '#828f9a', horizon: '#b9c2c7' },
   }),
 });
 

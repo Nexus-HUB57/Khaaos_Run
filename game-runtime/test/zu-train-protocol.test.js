@@ -145,6 +145,32 @@ test('sim: salto CONTROLADO na janela aplica a pose SSOT, previne acidentes e ar
   assert.ok(sim.player.y < 0.6);
 });
 
+// Fase 2.1 (item 4) — reteste ao vivo: altímetro ficou em "PARAQUEDAS 001 m"
+// por ~4 min após o pouso. A sim pousa limpo nos dois caminhos de entrada;
+// estes testes travam o pouso e a guarda de estado contraditório.
+test('Fase 2.1: airdrop de 140 m pousa e limpa dropPhase (altímetro zera)', () => {
+  const sim = new KhaaosSim3D({ seed: 'F21-LAND-AIR', botCount: 0, airdrop: true });
+  sim.start('rush');
+  assert.equal(sim.player.dropPhase, 'sky');
+  assert.equal(sim.player.y, 140);
+  let landed = false;
+  for (let i = 0; i < 30 * 90; i++) {
+    sim.step({ ...DEFAULT_INPUT }, DT);
+    if (sim.player.dropPhase === null) { landed = true; break; }
+  }
+  assert.equal(landed, true, 'airdrop pousa em até 90 s');
+  assert.equal(sim.player.onGround, true);
+  assert.equal(sim.player.y, 0);
+});
+
+test('Fase 2.1: dropPhase residual com onGround é limpo pela guarda', () => {
+  const sim = new KhaaosSim3D({ seed: 'F21-LAND-GUARD', botCount: 0, airdrop: true });
+  sim.start('rush');
+  sim.player.onGround = true; // estado contraditório simulado (queda + chão)
+  sim.step({ ...DEFAULT_INPUT }, DT);
+  assert.equal(sim.player.dropPhase, null, 'guarda limpa dropPhase em solo');
+});
+
 // ---------- 4. bots determinísticos + chegada + desbloqueio ----------
 test('sim: bots saltam deterministicamente na janela; chegada desembarca o resto', () => {
   const sim = new KhaaosSim3D({ seed: 'ZU-T53-E', botCount: 6 });
