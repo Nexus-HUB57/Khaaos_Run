@@ -16,8 +16,10 @@
 //                coral, mangues;
 //   CKESALTH   — Deserto Vertical/Refinaria: mesas estratificadas, colunas de
 //                destilação, chama de tocha, dunas;
-//   Arukheea   — Singularidade Dimensional: fragmentos flutuantes à deriva,
-//                espira astral, pilões nos ANCHORS da gravidade, fendas do vazio.
+//   Arukheea   — Ilha dos Gritos Calados: mar + tubarões no anel (F43) e
+//                vitrine fixa da ilha pirata — Prisão do Sol da Noite
+//                monumental, helicóptero de fuga, fábrica de óleo de baleia,
+//                Cemitério das Baleias (Fase 5).
 //
 // Tudo determinístico (SeededRng por seed+cenário), instanciado onde repete,
 // com ANIMATORS registrados em scene.userData.worldMarks (deriva/flicker) e
@@ -29,8 +31,7 @@
 //   Priadus  + tsunami  → o ANEL oceânico se agita e sobe (maré de tempestade);
 //   Ckesalth + lava     → a chama da tocha ERUPCIONA (escala/emissiva ×) e os
 //                         emissores reais de fagulhas/fumaça disparam;
-//   Arukheea + gravity  → anéis dos pilões GIRAM, cristal da espira e fendas
-//                         do vazio INCANDEM;
+//   Arukheea + tsunami  → o MAR SOBE (maré de tempestade no anel oceânico);
 //   CIGKV    + acid     → beacons dos mastros estroboscopiam (alerta);
 //   Barburhen + acid     → o farol da estação estroboscopia em verde-ácido
 //                         e a fumaça das chaminés engrossa (Fase 3).
@@ -919,112 +920,294 @@ function flameFlicker(mats, flame, hazard, flareEmitters = []) {
   };
 }
 
-// ---------- Arukheea — Singularidade Dimensional ----------
+// ---------- Arukheea — Ilha dos Gritos Calados ----------
+// Fase 5 (P1.5 + auditoria Fase 2.2, gaps 7–8): a "Singularidade Dimensional"
+// SAIU — fragmentos flutuantes ×14, espira astral de cristal, pilões nos
+// anchors do CIGKV e fendas do vazio contradiziam a ilha pirata e o próprio
+// districts3d.js (T74, canon-puro). Do anel fica só o mar + tubarões (F43).
+// O que entra é a VITRINE FIXA da ilha pirata, no corredor spawn→centro
+// (mesmo padrão da vitrine do CIGKV da Fase 2.3): a Prisão do Sol da Noite
+// como marco herói monumental no topo de um morro de pedra (visual, sem
+// collider), helicóptero de fuga no heliporto da torre, fábrica de óleo de
+// baleia com chaminé fumegando, Cemitério das Baleias, chalés de palha em
+// ruínas e arame farpado com faíscas — todos ≤100 m do spawn, no cone de
+// ±25° do olhar inicial (o salto do trem olha para o centro, safeJumpPose).
+// SEM painéis solares, SEM horta, SEM turbinas eólicas (errata p. 41–42: as
+// fotos da prisão mostram o proibido — aproveitar só muros, torres de vigia
+// e a implantação na colina). Posições FIXAS (zero rng — o mar e os tubarões
+// mantêm o stream determinístico); sem colliders, como todo marco deste
+// arquivo; paleta P1.5 (pedra da prisão #5A5A58, ferrugem #6B2E1A, palha
+// queimada #8A6A3A, vermelho de óleo em chamas #C22E12).
 function marksArukheea(group, scene, scenario, rng, hazard) {
-  const counts = { fragments: 0, spires: 0, anchorPylons: 0, rifts: 0, sea: 0, sharks: 0 };
-  const rockMat = M('#42505e', { rough: .8, metal: .2 });
-  const crystalMat = new THREE.MeshStandardMaterial({ color: '#7fd8e8', emissive: '#3ba8c8', emissiveIntensity: .9, roughness: .25, metalness: .4 });
-  // fragmentos flutuantes à deriva (icosaedros irregulares)
-  const fragGeo = new THREE.IcosahedronGeometry(1, 0);
-  const N = 14;
-  const frags = new THREE.InstancedMesh(fragGeo, rockMat, N);
-  const dummy = new THREE.Object3D();
-  const drifters = [];
-  for (let i = 0; i < N; i++) {
-    const s = ringSpot(rng, 2.1);
-    const y = 26 + rng.next() * 58;
-    const sc = 3 + rng.next() * 7;
-    dummy.position.set(s.x, y, s.z);
-    dummy.scale.set(sc, sc * (.5 + rng.next() * .5), sc * (.6 + rng.next() * .5));
-    dummy.rotation.set(rng.next() * Math.PI, rng.next() * Math.PI, rng.next() * Math.PI);
-    dummy.updateMatrix();
-    frags.setMatrixAt(i, dummy.matrix);
-    drifters.push({ x: s.x, z: s.z, baseY: y, phase: rng.next() * Math.PI * 2, amp: .8 + rng.next() * 1.4 });
-    counts.fragments++;
+  const counts = { sea: 0, sharks: 0, vitrinePrison: 0, vitrineHeli: 0, vitrineFactory: 0, vitrineBarrels: 0, vitrineHuts: 0, vitrineCemetery: 0, vitrineBarbwire: 0 };
+  const prisonStone = M('#5A5A58', { rough: .93, flat: true });
+  const stoneDark = M('#4a4642', { rough: .95, flat: true });
+  const rockDark = M('#3a3f45', { rough: .95, flat: true });
+  const rust = M('#6B2E1A', { metal: .4, rough: .72 });
+  const barrelRust = M('#8a3c26', { metal: .35, rough: .68 });
+  const bone = M('#d8d0bc', { rough: .85, flat: true });
+  const strawChar = M('#2b241c', { rough: .96, flat: true, side: THREE.DoubleSide });
+  const thatch = M('#8a7444', { rough: .95, flat: true });
+  const woodDark = M('#3a2f22', { rough: .96 });
+  const fireMat = new THREE.MeshStandardMaterial({ color: '#ffb347', emissive: '#ff8c1e', emissiveIntensity: 1.6, roughness: .5 });
+  const flagMat = new THREE.MeshStandardMaterial({ color: '#7a2a1a', roughness: .9, side: THREE.DoubleSide });
+  const padMat = M('#2e3236', { rough: .9 });
+
+  // Vitrine fixa, relativa ao spawn (SCENARIOS.ARUKHEEA.playerSpawn).
+  // Eixo spawn→centro normalizado (100,60)/116.6; lateral esquerda (-AZ, AX).
+  const VITRINE_SPAWN = { x: -100, z: -60 };
+  const _len = Math.hypot(100, 60);
+  const AX = 100 / _len, AZ = 60 / _len, SX = -AZ, SZ = AX;
+  const faceSpawn = (x, z) => Math.atan2(VITRINE_SPAWN.x - x, VITRINE_SPAWN.z - z);
+  const at = (along, lateral) => ({ x: VITRINE_SPAWN.x + AX * along + SX * lateral, z: VITRINE_SPAWN.z + AZ * along + SZ * lateral });
+  const vname = (n) => `arukheea-vitrine-${n}`;
+
+  // --- PRISÃO DO SOL DA NOITE (marco herói, ~19 m no topo do morro) ---
+  const prisonPos = at(62, 0);
+  const prison = new THREE.Group();
+  prison.name = vname('prison');
+  prison.position.set(prisonPos.x, 0, prisonPos.z);
+  prison.rotation.y = faceSpawn(prisonPos.x, prisonPos.z);
+  const mound = new THREE.Mesh(new THREE.CylinderGeometry(10, 13, 4.5, 10), rockDark);
+  mound.position.y = 2.25; mound.name = vname('prison-mound');
+  const plateau = new THREE.Mesh(new THREE.CylinderGeometry(9.5, 10, 0.7, 10), rockDark);
+  plateau.position.y = 4.85; plateau.name = vname('prison-plateau');
+  prison.add(mound, plateau);
+  const keep = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4.3, 11, 10), prisonStone);
+  keep.position.y = 10.7; keep.name = vname('prison-keep');
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(3.7, 3.7, 0.6, 10), stoneDark);
+  crown.position.y = 16.5; crown.name = vname('prison-crown');
+  prison.add(keep, crown);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const merlon = new THREE.Mesh(new THREE.BoxGeometry(.55, .7, .55), stoneDark);
+    merlon.position.set(Math.cos(a) * 3.35, 17.15, Math.sin(a) * 3.35);
+    merlon.name = vname('prison-merlon');
+    prison.add(merlon);
   }
-  frags.instanceMatrix.needsUpdate = true;
-  group.add(frags);
-  // espira astral (cristal alongado) + base
-  const sp = ringSpot(rng);
-  const spire = new THREE.Mesh(new THREE.ConeGeometry(2.4, 26, 6), crystalMat);
-  spire.position.set(sp.x, 13, sp.z);
-  const spireBase = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4.4, 2.2, 8), rockMat);
-  spireBase.position.set(sp.x, 1.1, sp.z);
-  group.add(spire, spireBase);
-  counts.spires++;
-  // pilões nos ANCHORS canônicos da gravidade (dados do cenário — mesma posição
-  // da sim; DENTRO da arena por design, por isso o grupo próprio p/ o bounds
-  // test). Fase 42 — a ANOMALIA migrou p/ o Pulso do CIGKV, mas os pilões
-  // seguem como arquitetura quântica da prisão (posição canônica congelada).
-  const pylonRings = [];
-  const anchors = scenario.survival?.anchors ?? [
-    { id: 'NEXUS', x: 0, z: 0 }, { id: 'NORTH', x: 0, z: -95 },
-    { id: 'EAST', x: 95, z: 0 }, { id: 'WEST', x: -95, z: 0 },
-  ];
-  if (anchors.length) {
-    const pylonGroup = new THREE.Group();
-    pylonGroup.name = 'anchor-pylons';
-    for (const a of anchors) {
-      const pylon = new THREE.Group();
-      pylon.position.set(a.x, 0, a.z);
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(.9, 1.3, 7, 8), rockMat);
-      pillar.position.y = 3.5;
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(2.3, .16, 8, 24), crystalMat);
-      ring.position.y = 8.2;
-      ring.rotation.x = Math.PI / 2;
-      pylon.add(pillar, ring);
-      pylonGroup.add(pylon);
-      pylonRings.push(ring);
-      counts.anchorPylons++;
+  // grades ENFERRUJADAS na face do spawn (auditoria gap 8: m.steel → ferrugem)
+  for (const bx of [-1.2, 0, 1.2]) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(.22, 2.4, .12), rust);
+    bar.position.set(bx, 11, 3.85);
+    bar.name = vname('prison-bars');
+    prison.add(bar);
+  }
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.2, 5), rust);
+  pole.position.y = 17.9; pole.name = vname('prison-flagpole');
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.4, .9), flagMat);
+  flag.position.set(0, 18.3, .75); flag.name = vname('prison-flag');
+  prison.add(pole, flag);
+  // heliporto no topo do morro, ao lado do keep + helicóptero de fuga
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.25, 16), padMat);
+  pad.position.set(6.6, 5.32, 0); pad.name = vname('heli-pad');
+  prison.add(pad);
+  const heli = new THREE.Group();
+  heli.name = vname('heli');
+  heli.position.set(6.6, 5.45, 0);
+  heli.rotation.y = .3;
+  const heliSteel = M('#4c4f55', { metal: .6, rough: .45 });
+  const heliBody = new THREE.Mesh(new THREE.SphereGeometry(.5, 9, 7), heliSteel);
+  heliBody.scale.set(1, .75, 1.7); heliBody.position.y = .62;
+  const heliTail = new THREE.Mesh(new THREE.CylinderGeometry(.07, .04, 1.4, 6), heliSteel);
+  heliTail.rotation.x = Math.PI / 2; heliTail.position.set(0, .7, -1.15);
+  const heliFin = new THREE.Mesh(new THREE.BoxGeometry(.05, .4, .18), heliSteel);
+  heliFin.position.set(0, .9, -1.78);
+  const heliRotor = new THREE.Mesh(new THREE.BoxGeometry(2.6, .03, .18), heliSteel);
+  heliRotor.position.y = 1.22; heliRotor.name = vname('heli-rotor');
+  heli.add(heliBody, heliTail, heliFin, heliRotor);
+  for (const sz of [-.35, .35]) {
+    const skid = new THREE.Mesh(new THREE.BoxGeometry(.9, .06, .06), heliSteel);
+    skid.position.set(0, .12, sz);
+    heli.add(skid);
+  }
+  heli.scale.setScalar(1.8);
+  prison.add(heli);
+  counts.vitrineHeli++;
+  // torres de vigia de pedra no platô
+  for (const tz of [-3.2, 3.2]) {
+    const towerBody = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.3, 6, 8), prisonStone);
+    towerBody.position.set(-6.8, 8.2, tz); towerBody.name = vname('prison-watchtower');
+    const towerTop = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, .4, 8), stoneDark);
+    towerTop.position.set(-6.8, 11.4, tz); towerTop.name = vname('prison-watchtower-top');
+    prison.add(towerBody, towerTop);
+  }
+  // muros do portão, ladeando a subida (lado do spawn)
+  for (const s of [-1, 1]) {
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(9, 2.4, .6), prisonStone);
+    wall.position.set(s * 8.5, 1.2, 11);
+    wall.rotation.y = s * -.45;
+    wall.name = vname('prison-gatewall');
+    prison.add(wall);
+  }
+  group.add(prison);
+  counts.vitrinePrison++;
+
+  // --- FÁBRICA DE ÓLEO DE BALEIA (galpão enferrujado, chaminé fumegando) ---
+  const factoryPos = at(70, 18);
+  const factory = new THREE.Group();
+  factory.name = vname('factory');
+  factory.position.set(factoryPos.x, 0, factoryPos.z);
+  factory.rotation.y = faceSpawn(factoryPos.x, factoryPos.z);
+  const shed = new THREE.Mesh(new THREE.BoxGeometry(7.5, 3.8, 4), rust);
+  shed.position.y = 1.9; shed.name = vname('factory-shed');
+  const shedRoof = new THREE.Mesh(new THREE.BoxGeometry(7.9, .25, 4.4), stoneDark);
+  shedRoof.position.y = 3.9; shedRoof.rotation.z = .04; shedRoof.name = vname('factory-roof');
+  const chimney = new THREE.Mesh(new THREE.CylinderGeometry(.45, .6, 5.5, 8), rust);
+  chimney.position.set(2.6, 6.4, -1.2); chimney.name = vname('factory-chimney');
+  const tank = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 2.2, 10), rust);
+  tank.rotation.z = Math.PI / 2; tank.position.set(-4.6, .9, 1.8); tank.name = vname('factory-tank');
+  factory.add(shed, shedRoof, chimney, tank);
+  const barrelFlame = new THREE.Mesh(new THREE.ConeGeometry(.14, .42, 6), fireMat.clone());
+  barrelFlame.position.y = 1.08; barrelFlame.name = vname('barrel-flame');
+  for (const [bx, bz, burning] of [[4.8, 1.5, true], [5.6, .2, false], [4.9, -1.2, false]]) {
+    const barrel = new THREE.Group();
+    barrel.name = vname('barrel');
+    barrel.position.set(bx, 0, bz);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, .88, 10), barrelRust);
+    body.position.y = .44;
+    barrel.add(body);
+    if (burning) {
+      const oil = new THREE.Mesh(new THREE.CircleGeometry(.27, 10), new THREE.MeshStandardMaterial({ color: '#0c0e10', roughness: .16, metalness: .45 }));
+      oil.rotation.x = -Math.PI / 2; oil.position.y = .86;
+      barrel.add(oil, barrelFlame);
     }
-    group.add(pylonGroup);
+    factory.add(barrel);
+    counts.vitrineBarrels++;
   }
-  // fendas do vazio (planos emissivos verticais pulsantes) + motos de vazio
-  const riftMats = [];
-  const riftEmitters = [];
+  group.add(factory);
+  counts.vitrineFactory++;
+  // boca da chaminé em mundo (p/ o emissor de fumaça): via matrixWorld do grupo
+  const mouthObj = new THREE.Object3D();
+  mouthObj.position.set(2.6, 9.15, -1.2);
+  factory.add(mouthObj);
+  factory.updateMatrixWorld(true);
+  const chimneyMouth = mouthObj.getWorldPosition(new THREE.Vector3());
+
+  // --- CEMITÉRIO DAS BALEIAS (costelas + ossos; aves carniceiras = fauna) ---
+  const cemeteryPos = at(76, -16);
+  const cemetery = new THREE.Group();
+  cemetery.name = vname('cemetery');
+  cemetery.position.set(cemeteryPos.x, 0, cemeteryPos.z);
+  cemetery.rotation.y = faceSpawn(cemeteryPos.x, cemeteryPos.z);
+  cemetery.scale.setScalar(2.4);
   for (let i = 0; i < 4; i++) {
-    const s = ringSpot(rng, 3.3);
-    const riftY = 14 + rng.next() * 10;
-    const riftH = 10 + rng.next() * 8;
-    const mat = new THREE.MeshBasicMaterial({ color: '#9be8ff', transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false });
-    const rift = new THREE.Mesh(new THREE.PlaneGeometry(.8, riftH), mat);
-    rift.position.set(s.x, riftY, s.z);
-    rift.rotation.y = rng.next() * Math.PI;
-    rift.name = 'void-rift'; // Fase 26 — identificação p/ inspeção e2e (raios de luz são PlaneGeometry idêntico)
-    group.add(rift);
-    riftMats.push(mat);
-    counts.rifts++;
-    // Fase 17 — motos do vazio escapando da fenda (partículas reais)
-    riftEmitters.push(new Emitter(particles(scene), {
-      origin: { x: s.x, y: riftY, z: s.z },
-      rate: 1.2,
-      params: () => ({
-        dx: (rng.next() - .5) * .8, dy: (rng.next() - .5) * riftH * .8, dz: (rng.next() - .5) * .8,
-        vx: (rng.next() - .5) * .6, vy: .8 + rng.next() * 1.2, vz: (rng.next() - .5) * .6,
-        size: .35 + rng.next() * .45, growth: 0, life: 4 + rng.next() * 3,
-        drag: .1, gravity: -0.6, alpha: .75,
-        color: [.61, .91, 1], endColor: [.24, .66, .78],
-      }),
-    }));
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(.9 - i * .1, .06, 5, 12, Math.PI), bone);
+    rib.position.set(-.9 + i * .6, .5, 0);
+    rib.rotation.y = Math.PI / 2;
+    rib.name = vname('cemetery-rib');
+    cemetery.add(rib);
   }
-  // F43 — mar + tubarões (README W4) — veja buildArukheeaSea
-  const sharks = buildArukheeaSea(group, counts, rng);
+  const spine = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 2.6, 6), bone);
+  spine.rotation.z = Math.PI / 2; spine.position.y = .55; spine.name = vname('cemetery-spine');
+  cemetery.add(spine);
+  const crossA = new THREE.Mesh(new THREE.BoxGeometry(.9, .12, .12), bone);
+  crossA.position.set(1.7, .3, .8); crossA.rotation.y = .5; crossA.name = vname('cemetery-bones');
+  const crossB = new THREE.Mesh(new THREE.BoxGeometry(.12, .9, .12), bone);
+  crossB.position.copy(crossA.position); crossB.rotation.y = .5; crossB.name = vname('cemetery-bones');
+  cemetery.add(crossA, crossB);
+  group.add(cemetery);
+  counts.vitrineCemetery++;
+
+  // --- CHALÉS DE PALHA EM RUÍNAS (meio queimado + colapsado) ---
+  const hut = (pos, collapsed) => {
+    const g = new THREE.Group();
+    g.name = vname('hut');
+    g.position.set(pos.x, 0, pos.z);
+    g.rotation.y = faceSpawn(pos.x, pos.z) + (collapsed ? .8 : -.4);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(.05, .07, 1.5, 5), woodDark);
+      post.position.set(Math.cos(a) * .85, .72, Math.sin(a) * .7);
+      post.rotation.set(Math.sin(a) * .08, 0, -Math.cos(a) * .08);
+      g.add(post);
+    }
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(.95, 1.05, 1.1, 8, 1, true), collapsed ? strawChar : thatch);
+    wall.position.y = 1.05;
+    g.add(wall);
+    if (collapsed) {
+      const fallen = new THREE.Mesh(frustumPrism({ wB: 1.9, wT: .3, lB: 1.7, lT: .3, h: .7 }), strawChar);
+      fallen.position.set(.5, .3, .2); fallen.rotation.z = 1.2;
+      const ember = new THREE.Mesh(new THREE.ConeGeometry(.18, .3, 6), fireMat.clone());
+      ember.position.set(-.3, .18, -.15);
+      g.add(fallen, ember);
+    } else {
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(1.35, .9, 8), strawChar);
+      roof.position.y = 2.02; roof.rotation.z = .12;
+      g.add(roof);
+    }
+    group.add(g);
+    counts.vitrineHuts++;
+  };
+  hut(at(32, 12), false);
+  hut(at(44, -14), true);
+
+  // --- ARAME FARPADO em volta da prisão + cerca em curto-circuito (faíscas) ---
+  const wire = new THREE.Group();
+  wire.name = vname('barbwire');
+  wire.position.set(prisonPos.x, 0, prisonPos.z);
+  const sparkPost = new THREE.Vector3();
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + .3;
+    const px = Math.cos(a) * 12.8, pz = Math.sin(a) * 12.8;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(.055, .07, 1.15, 6), rust);
+    post.position.set(px, .57, pz);
+    post.rotation.z = (i % 2 ? 1 : -1) * .08;
+    wire.add(post);
+    if (i === 0) sparkPost.set(prisonPos.x + px, 1.15, prisonPos.z + pz);
+  }
+  for (const wy of [.7, 1.05]) {
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(12.8, .03, 5, 40), rust);
+    loop.rotation.x = Math.PI / 2; loop.position.y = wy;
+    wire.add(loop);
+  }
+  group.add(wire);
+  counts.vitrineBarbwire++;
+
+  // Emissores REAIS (pool compartilhado, mesma gramática das chaminés de Barburhen):
+  // fumaça da chaminé da fábrica (rate 2.6, como o districts whalefactory) e
+  // faíscas da cerca em curto-circuito (rate 2.2, cor [1, .82, .3], como o barbwire do distrito).
+  const chimneySmoke = new Emitter(particles(scene), {
+    origin: { x: chimneyMouth.x, y: chimneyMouth.y, z: chimneyMouth.z },
+    rate: 2.6,
+    params: () => ({
+      dx: (rng.next() - .5) * .5, dy: 0, dz: (rng.next() - .5) * .5,
+      vx: .8 + rng.next() * .8, vy: 2 + rng.next() * 1.4, vz: (rng.next() - .5) * .8,
+      size: 1.4 + rng.next() * 1.2, growth: 1.1, life: 3.2 + rng.next() * 2,
+      drag: .4, gravity: -0.5, alpha: .3,
+      color: [.32, .28, .26], endColor: [.5, .48, .46],
+    }),
+  });
+  const barbwireSparks = new Emitter(particles(scene), {
+    origin: { x: sparkPost.x, y: sparkPost.y, z: sparkPost.z },
+    rate: 2.2,
+    params: () => ({
+      dx: (rng.next() - .5) * .2, dy: 0, dz: (rng.next() - .5) * .2,
+      vx: (rng.next() - .5) * 2, vy: 1 + rng.next() * 1.5, vz: (rng.next() - .5) * 2,
+      size: .14 + rng.next() * .18, growth: -.02, life: .5 + rng.next() * .5,
+      drag: .1, gravity: 1.5, alpha: .95,
+      color: [1, .82, .3], endColor: [.5, .2, .05],
+    }),
+  });
+
+  // F43 — mar + tubarões (README W4) — veja buildArukheeaSea (mantido)
+  const { sharks, sea } = buildArukheeaSea(group, counts, rng);
+  // Fase 5 — marcos de identidade NUNCA são cullados (Fase 2.1, item 3):
+  // a vitrine vive a 30–80 m, mas o passe de culling a 4 Hz escondia os
+  // marcos do anel além de 110 m — a vitrine não pode sumir por culling.
+  propagateNoCull(group);
   return {
     counts,
     animators: [
-      fragmentDrift(frags, drifters),
-      riftPulse(riftMats, hazard),
-      pylonAwakening(pylonRings, crystalMat, hazard), // Fase 26 — giro + incandescência
-      sharkPatrol(sharks),                            // F43 — tubarões no mar
-      ...riftEmitters.map((e) => (dt, t) => e.update(dt, t)),
+      seaSurge(sea, hazard),                  // Fase 26 — tsunami: o mar SOBE
+      sharkPatrol(sharks),                     // F43 — tubarões no mar
+      rotorSpin(heliRotor),                    // Fase 5 — rotor do helicóptero
+      barrelFlameFlicker(barrelFlame),         // Fase 5 — barril em chamas
+      (dt, t) => chimneySmoke.update(dt, t),   // Fase 5 — chaminé fumegando
+      (dt, t) => barbwireSparks.update(dt, t), // Fase 5 — cerca em curto
     ],
   };
 }
 
-// Fase 43 — MAR DE ARUKHEEA (README W4: "Ilha isolada... tubarões"): anel
-// oceânico cinza-astral (mesma gramática do arquipélago de Priadus — a arena
-// permanece seca, gameplay intacto) e TUBARÕES patrulhando em arco fechado —
-// fauna SEM IA: caminho analítico por t, determinístico, fora da área jogável.
 function buildArukheeaSea(group, counts, rng) {
   const sea = new THREE.Mesh(
     new THREE.RingGeometry(190, 360, 48),
@@ -1057,7 +1240,7 @@ function buildArukheeaSea(group, counts, rng) {
     sharks.push({ g: shark, anchor, r: 2.2 + rng.next() * .6, speed: .3 + rng.next() * .2, phase: rng.next() * 6.28 });
     counts.sharks++;
   }
-  return sharks;
+  return { sharks, sea };
 }
 
 function sharkPatrol(sharks) {
@@ -1072,41 +1255,28 @@ function sharkPatrol(sharks) {
   };
 }
 
-// Fase 26 — anomalia KHAOS (Arukheea): os pilões ACORDAM — anéis giram 6×
-// mais rápido e o cristal (espira + anéis, mesmo material) incandesce.
-function pylonAwakening(rings, crystalMat, hazard) {
+// Fase 26 — TSUNAMI (Arukheea, W4): o mar do anel SOBE com o boost (mesma
+// gramática da maré de Priadus — a superfície do SurvivalFX sobe até
+// submergeBelowY; o anel oceânico dos marcos é o eco visual dela).
+function seaSurge(sea, hazard) {
   return (dt, t) => {
-    const boost = hazard?.kind === 'gravity' ? hazard.boost : 0;
-    for (let i = 0; i < rings.length; i++) {
-      rings[i].rotation.z += dt * (.5 + boost * 2.6) * (i % 2 ? -1 : 1);
-    }
-    crystalMat.emissiveIntensity = .9 * (1 + boost * 1.6);
+    const boost = hazard?.kind === 'tsunami' ? hazard.boost : 0;
+    sea.position.y = .3 + Math.sin(t * .8) * .045 + boost * (4 + Math.sin(t * 1.9) * 1);
+    if (boost > 0) sea.material.opacity = Math.min(.95, .82 + boost * .13);
   };
 }
 
-function fragmentDrift(inst, drifters) {
-  const dummy = new THREE.Object3D();
-  return (dt, t) => {
-    for (let i = 0; i < drifters.length; i++) {
-      const d = drifters[i];
-      inst.getMatrixAt(i, dummy.matrix);
-      dummy.matrix.decompose(dummy.position, dummy.quaternion, dummy.scale);
-      dummy.position.y = d.baseY + Math.sin(t * .5 + d.phase) * d.amp;
-      dummy.rotation.y += dt * .05;
-      dummy.updateMatrix();
-      inst.setMatrixAt(i, dummy.matrix);
-    }
-    inst.instanceMatrix.needsUpdate = true;
-  };
+// Fase 5 — rotor do helicóptero de fuga gira (vitrine da prisão).
+function rotorSpin(rotor) {
+  return (dt) => { rotor.rotation.y += dt * 9; };
 }
 
-// Fase 26 — fendas incandecem com a anomalia (opacidade ↑ com o boost)
-function riftPulse(mats, hazard) {
+// Fase 5 — chama do barril de óleo tremula (emissiva + escala).
+function barrelFlameFlicker(flame) {
+  const mat = flame.material;
   return (dt, t) => {
-    const boost = hazard?.kind === 'gravity' ? hazard.boost : 0;
-    for (let i = 0; i < mats.length; i++) {
-      mats[i].opacity = Math.min(1, (.4 + Math.sin(t * 1.7 + i * 2.1) * .22) * (1 + boost * .8));
-    }
+    mat.emissiveIntensity = 1.6 * (.85 + Math.sin(t * 11) * .2 + Math.sin(t * 23.7) * .1);
+    flame.scale.y = 1 + Math.sin(t * 9.3) * .15;
   };
 }
 

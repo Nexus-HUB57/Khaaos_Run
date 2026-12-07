@@ -2322,6 +2322,12 @@ export class KhaaosSim3D {
       target.reviveProgress = 0;
       target.lastReviveTick = -1;
       target.life = 30;
+      // Fase 3 — janela de recuperação: quem se levanta do nocaute com 30 VL
+      // era derrubado de novo no mesmo instante pelo mesmo bot — o overlay
+      // "NOCAUTEADO" parecia nunca limpar. Reusa a proteção do pós-pouso
+      // (botTargetModifiers: erro ×1.6, dano ×0.55 por 1,5 s) para o
+      // revivido respirar e rastejar até a cobertura.
+      target.landGraceT = DROP_ENGAGEMENT.landingGraceSeconds;
       this.emit('revived', {
         by: a.name ?? a.id, target: target.id, targetName: target.name ?? target.id,
         life: target.life, isSelf: target === a, item: 'medkit',

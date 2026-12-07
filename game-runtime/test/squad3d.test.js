@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  KhaaosSim3D, DBNO, BOT_COMBAT, DEFAULT_INPUT,
-  assignSquads, knockActor, reviveTargetFor, stepRevive, botAimError, botDamageScale,
+  KhaaosSim3D, DBNO, BOT_COMBAT, DEFAULT_INPUT, DROP_ENGAGEMENT,
+  assignSquads, knockActor, reviveTargetFor, stepRevive, botAimError, botDamageScale, botTargetModifiers,
 } from '../src/game3d/sim3d.js';
 import { MatchRoom3D } from '../server/room3d.js';
 import { makeInviteCode, normalizeInviteCode, findRoomByCode, chooseRoom } from '../server/matchmaking.js';
@@ -162,6 +162,10 @@ test('fase7 sim: jogador caído pode se recuperar consumindo o próprio medkit',
   assert.equal(p.inventory.medkit, 0);
   assert.ok(events.some((e) => e.type === 'revived' && e.isSelf && e.item === 'medkit'));
   assert.equal(s.over, false);
+  // Fase 3 — janela de recuperação: o revivido não é derrubado de novo no
+  // mesmo instante pelo mesmo bot (erro ×1.6, dano ×0.55 por 1,5 s).
+  assert.ok(p.landGraceT > 0, 'janela de recuperação aberta');
+  assert.equal(botTargetModifiers(p).dmgMult, DROP_ENGAGEMENT.graceDmgScale);
 });
 
 test('fase7 sim: aliado pode usar medkit no jogador caído sem squad', () => {
@@ -334,6 +338,8 @@ test('fase7 room: no modo solo, medkit próprio recupera o jogador caído antes 
   assert.equal(p1.life, 30);
   assert.equal(p1.inventory.medkit, 0);
   assert.ok(room.drainEvents('p1').some((e) => e.type === 'revived' && e.isSelf && e.item === 'medkit'));
+  // Fase 3 — janela de recuperação aberta também no servidor.
+  assert.ok(p1.landGraceT > 0, 'janela de recuperação aberta (servidor)');
 });
 
 test('fase7 room: aliado do squad usa medkit no companheiro caído', () => {
