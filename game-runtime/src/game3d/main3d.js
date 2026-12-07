@@ -1217,6 +1217,18 @@ export class Game3D {
     return (this.sim.bots ?? []).filter((b) => b.alive);
   }
 
+  // Diagnóstico morte-25s — a tela de eliminação escondia QUEM matou o jogador:
+  // o evento 'eliminated' já carrega `by` (id do autor, sim3d #finalizeDeath —
+  // lastHitBy é gravado por knockActor), mas enterSpectate ignorava o campo —
+  // nenhum reteste ao vivo conseguiu nomear o assassino e as mortes foram
+  // atribuídas ao ring por eliminação. Resolve o id para o nome do operativo
+  // (ZHEERS-11) quando a sim expõe a lista de bots; sem lista, mostra o id.
+  #killerName(id) {
+    if (!id) return null;
+    const bot = this.sim?.bots?.find((b) => b?.id === id);
+    return bot?.name ?? id;
+  }
+
   enterSpectate(e) {
     if (this.ended || this.spectating) return;
     this.spectating = true;
@@ -1228,7 +1240,8 @@ export class Game3D {
     this.playerOp.group.visible = true;
     this.audio.stinger(false);
     this.hud.setMatchStatus('ESPECTADOR');
-    this.hud.feed('CIGKV', `Você foi eliminado${this.placement ? ` — posição #${this.placement}` : ''}. Transmitindo o restante da partida.`, 'bad');
+    const killer = this.#killerName(e?.by);
+    this.hud.feed('CIGKV', `Você foi eliminado${killer ? ` por ${killer}` : ''}${this.placement ? ` — posição #${this.placement}` : ''}. Transmitindo o restante da partida.`, 'bad');
     this.spectateCycle(1);
     this.hud.showSpectator({ name: this.spectateTarget?.name ?? '—', placement: this.placement });
     // Fase 13 — o eliminado passa a ver o replay da ata do SEU caso na Corte:
@@ -2161,11 +2174,13 @@ export class Game3D {
           this.audio?.pickup?.();
           break;
         }
-        case 'knocked':
-          this.hud.feed('ZU', `NOCAUTEADO: até 7 s para usar H/✚ em si ou receber primeiros socorros; E canaliza o revive de um aliado. Rasteje para cobertura.`, 'bad');
+        case 'knocked': {
+          const attacker = this.#killerName(e?.by);
+          this.hud.feed('ZU', `NOCAUTEADO${attacker ? ` por ${attacker}` : ''}: até 7 s para usar H/✚ em si ou receber primeiros socorros; E canaliza o revive de um aliado. Rasteje para cobertura.`, 'bad');
           this.audio?.heartbeat?.();
           this.hud.damageFlash = .6;
           break;
+        }
         case 'killfeed':
           this.hud.killfeed(e.killer, e.victim, !!e.head, false, !!e.knock);
           break;
