@@ -976,9 +976,24 @@ export class Game3D {
     this.hud.feed('CIGKV', entry === 'belt' ? 'Cinto travado. Defesa de impacto ampliada.' : 'Entrada agressiva. Velocidade ampliada.');
     // Fase 2.1 (item 6) — em modo portal não há trem nem salto de porta:
     // avisa no rádio para o jogador não ficar esperando "PORTAS ABERTAS".
+    // Fase 4a — CAUSA CONFIRMADA do "nenhum aviso observado" no reteste ao
+    // vivo no CELULAR (2026-12-07): o feed('ZU', ...) acima EXISTE e roda,
+    // mas o painel do rádio é `display: none` em telas de toque
+    // (styles3d.css `@media (pointer: coarse) { .feed-panel, ... }`) — a
+    // mensagem entra no DOM e ninguém a vê no celular. O aviso agora vai
+    // TAMBÉM pelo toast grande central (hud.viewToast, Task 62 — fixo, sem
+    // regra de mídia que o esconda), visível em desktop e no celular. O
+    // feed continua como registro persistente no desktop. Não se mexe no
+    // CSS do painel (espaço de tela no touch é decisão de layout, não bug
+    // do aviso) — se o Lucas quiser o rádio persistente no celular, é
+    // follow-up de HUD, não desta fase.
     // Fase 6 — o aviso carrega a identidade do transporte do mundo (o portal
     // tem a cor/rótulo do tema do mundo; o modo portal em si não muda).
-    if (this.sim.trainT === null) this.hud.feed('ZU', `Entrada pelo portal — ${resolveTrainTheme(this.scenario?.id).portal.label}. Em solo; neste mundo não há salto do trem.`, '');
+    if (this.sim.trainT === null) {
+      this.hud.feed('ZU', 'Entrada pelo portal — em solo; neste mundo não há salto do trem.', '');
+      this.hud.viewToast('MODO PORTAL — EM SOLO, SEM SALTO DO TREM');
+      this.hud.feed('ZU', `Transporte: ${resolveTrainTheme(this.scenario?.id).trainName} — ${resolveTrainTheme(this.scenario?.id).portal.label}.`, '');
+    }
     if (!this.isTouch()) this.renderer.domElement.requestPointerLock?.();
     this.playerWeapon = attachWeapon(this.playerOp.parts, this.playerOp.group, this.sim.player.weapon);
     // Fase 11 — ZU: o trem cruza a zona e o desembarque aéreo começa (só câmera;
