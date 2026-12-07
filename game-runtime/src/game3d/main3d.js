@@ -38,6 +38,7 @@ import { TrainRide } from './trainRide3d.js';
 // F69 — ESTAÇÃO CANÔNICA DO ZU na chegada (cenário dirigido pelo pipeline de IA)
 import { ZuStation } from './station3d.js';
 import { ZU_TRAIN, zuTrainPhase, trainRoute, seedHashOf } from '../shared/zuTrain.js';
+import { resolveTrainTheme } from '../shared/zuTrainTheme.js'; // Fase 6 — tema do trem/estação/portal por mundo
 import { armoryDropPlan } from '../shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL
 import { buildWorldLayout as getWorldLayoutForTrain } from './layout3d.js';
 import { SurvivalFX } from './survivalfx3d.js';
@@ -986,9 +987,12 @@ export class Game3D {
     // CSS do painel (espaço de tela no touch é decisão de layout, não bug
     // do aviso) — se o Lucas quiser o rádio persistente no celular, é
     // follow-up de HUD, não desta fase.
+    // Fase 6 — o aviso carrega a identidade do transporte do mundo (o portal
+    // tem a cor/rótulo do tema do mundo; o modo portal em si não muda).
     if (this.sim.trainT === null) {
       this.hud.feed('ZU', 'Entrada pelo portal — em solo; neste mundo não há salto do trem.', '');
       this.hud.viewToast('MODO PORTAL — EM SOLO, SEM SALTO DO TREM');
+      this.hud.feed('ZU', `Transporte: ${resolveTrainTheme(this.scenario?.id).trainName} — ${resolveTrainTheme(this.scenario?.id).portal.label}.`, '');
     }
     if (!this.isTouch()) this.renderer.domElement.requestPointerLock?.();
     this.playerWeapon = attachWeapon(this.playerOp.parts, this.playerOp.group, this.sim.player.weapon);
@@ -1032,11 +1036,13 @@ export class Game3D {
       // (visual ESTÁTICO, sem colliders; doca de resgate alinhada às
       // instâncias loot-zu-* pela MESMA armorySlotPose da SSOT). Persiste
       // após a viagem — é o lugar onde os operativos pousam.
-      if (!this.zuStation) this.zuStation = new ZuStation({ scene: this.scene, route });
+      if (!this.zuStation) this.zuStation = new ZuStation({ scene: this.scene, route, scenarioId: this.scenario?.id ?? 'CIGKV' });
       this.trainRide = new TrainRide({
         scene: this.scene,
         route,
         startAt,
+        // Fase 6 — o trem veste o tema do mundo (default CIGKV = exato pré-Fase 6)
+        worldId: this.scenario?.id ?? 'CIGKV',
         // F70 — áudio procedural da viagem (rumble/clack/apito/freio sintetizados)
         audio: this.audio,
         // F68 — plano REAL dos caixotes do vagão de armamentos (MESMA função

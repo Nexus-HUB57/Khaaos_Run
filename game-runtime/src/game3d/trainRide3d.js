@@ -73,10 +73,16 @@
 //     24 m) — paralaxe REAL sob o comboio (fim do "diorama" do viaduto);
 //   • VIDRO REAL: janelas transparentes (vagão da câmera + vagões traseiros)
 //     com brilho quente interno — o mundo e a via passam ATRAVÉS das janelas.
+// Fase 6 — TREM DO ZU POR MUNDO (SSOT src/shared/zuTrainTheme.js): o
+// comboio troca de identidade por mundo — carcaça, lituraria, stripe,
+// vidro, luz da cabine e lugar 0 — SÓ por cor/luz dos materiais que já
+// existem (zero mesh nova, zero draw call nova). Default CIGKV = aparência
+// exata pré-Fase 6. Geometria, protocolo, fases, poses e orçamento intactos.
 import * as THREE from 'three';
 import { ZU_TRAIN, zuTrainPhase, doorWindowOpen, trainPoseAtInto, trainDoorJumpPose } from '../shared/zuTrain.js';
 import { ZU_ARMORY } from '../shared/zuArmory.js';
 import { RARITIES } from '../shared/weapons.js';
+import { resolveTrainTheme } from '../shared/zuTrainTheme.js';
 // F70 — FX puros da viagem (velocidade/spin/clack/respiração/pantógrafo/farol)
 import {
   ZU_RIDE_FX, trainSpeedNormAt,
@@ -115,8 +121,13 @@ function mat(color, { metal = 0.55, rough = 0.55, emissive = null, emissiveInten
 }
 
 export class TrainRide {
-  constructor({ scene, route, startAt = 0, onJump = null, onDone = null, onPhase = null, armoryPlan = null, audio = null } = {}) {
+  constructor({ scene, route, startAt = 0, onJump = null, onDone = null, onPhase = null, armoryPlan = null, audio = null, worldId = 'CIGKV' } = {}) {
     this.scene = scene; this.route = route;
+    // Fase 6 — identidade do trem POR MUNDO (SSOT src/shared/zuTrainTheme.js):
+    // só cores/materiais/luz — geometria, protocolo, fases e poses intactos.
+    // Default CIGKV = aparência exata pré-Fase 6 (testes F67/F68/F72 pinam).
+    this.theme = resolveTrainTheme(worldId);
+    this.worldId = this.theme.worldId;
     // F70 — áudio procedural da viagem (injetado pelo main3d; mock-safe: a
     // classe nunca exige os métodos — chama com ?. e o motor sintetiza).
     this.audio = audio;
@@ -159,18 +170,23 @@ export class TrainRide {
   #build() {
     const g = this.group;
 
-    // ---- materiais (assinatura Khaaos: aço inox + âmbar + glow ácido) ----
-    const STEEL = mat(0x8f97a3, { metal: .82, rough: .34 });     // carcaça inox
+    // ---- materiais (Fase 6 — identidade por mundo: SSOT zuTrainTheme.js;
+    // CIGKV = aço inox + âmbar + glow ácido, valores exatos pré-Fase 6.
+    // OPERATIVE é a base NEUTRA dos passageiros: o colete/pele vem por
+    // instanceColor e NÃO pode ser tingido pela cor da carcaça do mundo.)
+    const T = this.theme;
+    const STEEL = mat(T.body, { metal: T.bodyMetal, rough: T.bodyRough }); // carcaça do mundo
+    const OPERATIVE = mat(0x8f97a3, { metal: .82, rough: .34 }); // base neutra dos operativos (sempre)
     const DARK = mat(0x22262d, { metal: .5, rough: .62 });
-    const AMBER = mat(0xd99a2b, { metal: .45, rough: .4, emissive: 0x5a3c08, emissiveIntensity: .5 });
-    const GLOW = mat(0xffd75e, { metal: .2, rough: .3, emissive: 0xffd75e, emissiveIntensity: 1.3 });
-    const LITWIN = mat(0xffcf7a, { metal: .1, rough: .3, emissive: 0xffcf7a, emissiveIntensity: 1.15 });
-    const GLASS = mat(0x39606f, { metal: .55, rough: .14, emissive: 0x1c3a46, emissiveIntensity: .3, opacity: .35 });
+    const AMBER = mat(T.livery, { metal: .45, rough: .4, emissive: T.liveryEmissive, emissiveIntensity: .5 });
+    const GLOW = mat(T.stripe, { metal: .2, rough: .3, emissive: T.stripe, emissiveIntensity: 1.3 });
+    const LITWIN = mat(T.windowGlow, { metal: .1, rough: .3, emissive: T.windowGlow, emissiveIntensity: 1.15 });
+    const GLASS = mat(T.glass, { metal: .55, rough: .14, emissive: T.glassEmissive, emissiveIntensity: .3, opacity: .35 });
     // F71 — VIDRO REAL nas janelas: transparente (o mundo e a ESTEIRA da via
-    // passam ATRAVÉS das janelas) com brilho quente interno (pin das janelas
+    // passam ATRAVÉS das janelas) com brilho interno do mundo (pin das janelas
     // acesas preservado: emissive > .4). Instância própria p/ vagões traseiros.
-    const WINGLASS = mat(0x2f4a56, { metal: .5, rough: .12, emissive: 0xffcf7a, emissiveIntensity: .55, opacity: .3 });
-    const WINGLASS_IM = mat(0x2f4a56, { metal: .5, rough: .12, emissive: 0xffcf7a, emissiveIntensity: .5, opacity: .42 });
+    const WINGLASS = mat(T.glass, { metal: .5, rough: .12, emissive: T.windowGlow, emissiveIntensity: .55, opacity: .3 });
+    const WINGLASS_IM = mat(T.glass, { metal: .5, rough: .12, emissive: T.windowGlow, emissiveIntensity: .5, opacity: .42 });
     const RUBBER = mat(0x14161a, { metal: .05, rough: .95 });
     const CONCRETE = mat(0x4c4f56, { metal: .05, rough: .95 });
     const CRATE = mat(0x3d4436, { metal: .25, rough: .8 });
@@ -285,8 +301,8 @@ export class TrainRide {
     put('seatBack', W, geo.seatBack, FLOOR_C);               // encosto (10 — cor por operativo)
     put('seatHeadR', W, geo.seatHeadR, DARK);                // apoio de cabeça (10)
     put('seatArm', W * 2, geo.seatArm, DARK);                // braços laterais (20)
-    put('torso', W, geo.torso, STEEL);
-    put('head', W, geo.head, STEEL);
+    put('torso', W, geo.torso, OPERATIVE);
+    put('head', W, geo.head, OPERATIVE);
     // F72 — anatomia do ocupante SENTADO (7 coletores novos — cápsulas com
     // juntas esféricas): pelve, coxas, canelas, pés, braços, antebraços, mãos.
     // 1 draw call por parte × 10 lugares (2 por membro par = 20 instâncias).
@@ -488,9 +504,10 @@ export class TrainRide {
     addM(wagon0, geo.vent, DARK, { x: 2.1, y: 8.52, z: 0 });
     for (const px of [0.7, 4.7]) addM(wagon0, new THREE.CylinderGeometry(.03, .03, 2.2, 8), RUBBER, { x: px, y: FLOOR_Y + 1.1, z: 1.35 });
     addM(wagon0, new THREE.BoxGeometry(12, .05, .05), RUBBER, { x: -1.5, y: FLOOR_Y + 1.85, z: -1.35 });
-    // F70 — LUZ REAL da cabine: 2 PointLights quentes sob as barras de luz
+    // F70 — LUZ REAL da cabine: 2 PointLights na cor da luz do mundo (Fase 6:
+    // no CIGKV é o quente 0xffd9a0) sob as barras de luz
     for (const lx of [-3.4, 2.6]) {
-      const cab = new THREE.PointLight(0xffd9a0, 16, 9.5, 1.9);
+      const cab = new THREE.PointLight(T.interiorLight, 16, 9.5, 1.9);
       cab.position.set(lx, FLOOR_Y + 2.15, 0);
       wagon0.add(cab);
     }
@@ -498,8 +515,9 @@ export class TrainRide {
     // na fileira −Z + 5 no lado da porta, FRENTE A FRENTE como num salão real;
     // cada lugar recebe a anatomia completa E a identidade do operativo que
     // ocupa aquele lugar no protocolo (coxim/encosto na paleta do colete;
-    // lugar 0 = âmbar, assinatura do jogador — wagonSeatOfIndex(0) = 0).
-    const PLAYER_SEAT_HEX = 0xd99a2b;
+    // lugar 0 = cor da lituraria do mundo, assinatura do jogador — Fase 6:
+    // no CIGKV é o âmbar 0xd99a2b; wagonSeatOfIndex(0) = 0).
+    const PLAYER_SEAT_HEX = T.seatPlayer;
     const torsoIM = bucket.torso, headIM = bucket.head;
     this._torsoIM = torsoIM; this._headIM = headIM; // F70 — respiração por frame
     const color = new THREE.Color();
