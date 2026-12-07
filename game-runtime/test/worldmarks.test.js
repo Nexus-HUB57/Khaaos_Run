@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { buildScene } from '../src/game3d/world3d.js';
+import { buildScene, lightingProfile } from '../src/game3d/world3d.js';
 import { buildWorldMarks } from '../src/game3d/worldmarks3d.js';
 import { getWorldLayout } from '../src/game3d/sim3d.js';
 import { SCENARIOS } from '../src/game3d/scenarios.js';
@@ -32,7 +32,7 @@ test('identidade por mundo: cada cenário materializa seus marcos assinatura', (
     Barburhen: ['coolingTowers', 'smokestacks', 'pipeBridges'],      // setor industrial
     Priadus: ['waterPlane', 'temple', 'coralDomes', 'mangroves'],    // arquipélago abissal
     Ckesalth: ['mesas', 'columns', 'flareStack', 'dunes'],           // deserto vertical/refinaria
-    Arukheea: ['fragments', 'spires', 'anchorPylons', 'rifts', 'sea', 'sharks'], // singularidade + F43 mar/tubarões
+    Arukheea: ['sea', 'sharks', 'vitrinePrison', 'vitrineHeli', 'vitrineFactory', 'vitrineBarrels', 'vitrineHuts', 'vitrineCemetery', 'vitrineBarbwire'], // Fase 5 — ilha pirata: mar/tubarões + vitrine fixa (prisão/heli/fábrica/barris/chalés/cemitério/arame)
   };
   for (const [id, kinds] of Object.entries(expected)) {
     const { scene } = buildScene(1234, id, null, 'high');
@@ -94,17 +94,29 @@ test('Priadus: a água é um ANEL no horizonte — a arena permanece seca', () =
   assert.equal(water.geometry.parameters.innerRadius, 190, 'borda interna fora da área jogável');
 });
 
-test('Arukheea: pilões nos ANCHORS canônicos (Fase 42 — arquitetura da prisão; a anomalia é o Pulso do CIGKV)', () => {
+test('Fase 5 · Arukheea: sem resíduo "quantum" — pilões, espira, fragmentos e fendas saíram; a prisão é a vitrine', () => {
   const { scene } = buildScene(9, 'Arukheea', null, 'high');
-  const anchors = SCENARIOS.CIGKV.survival.anchors; // mesmas coordenadas canônicas
-  const pylons = scene.getObjectByName('anchor-pylons');
-  assert.ok(pylons, 'grupo de pilões presente');
-  const placed = pylons.children.map((p) => `${p.position.x},${p.position.z}`).sort();
-  const want = anchors.map((a) => `${a.x},${a.z}`).sort();
-  assert.deepEqual(placed, want, 'pilões cravados nos anchors oficiais');
+  assert.equal(scene.getObjectByName('anchor-pylons'), undefined, 'pilões nos anchors do CIGKV removidos');
+  const rifts = [];
+  scene.traverse((o) => { if (o.name === 'void-rift') rifts.push(o); });
+  assert.equal(rifts.length, 0, 'fendas do vazio removidas');
+  const counts = scene.userData.worldMarks.counts;
+  for (const k of ['fragments', 'spires', 'anchorPylons', 'rifts']) {
+    assert.ok(!(k in counts), `contagem ${k} removida`);
+  }
+  assert.ok(scene.getObjectByName('arukheea-vitrine-prison'), 'vitrine da prisão presente no lugar');
 });
 
 test('marcos FORA da área jogável (anel ≥190 m) — zero impacto em gameplay', () => {
+  // Fase 2.3/5 — REGRA REVISTA (justificativa): a auditoria Fase 2.2 (gap 1)
+  // mostrou que a regra "tudo no anel ≥190 m" tornava os marcos INVISÍVEIS
+  // no jogo (a ~290 m do spawn, com 43% de névoa, só ~40% no frustum) — o
+  // teste cego falha sem HUD. A regra nova é: os marcos do ANEL seguem
+  // fora da área jogável (r ≥ 190 m, zero colliders), e as VITRINES
+  // (`*-vitrine-*`, fixas, ≤100 m do spawn) são a exceção NOMEADA —
+  // segunda instância dos mesmos marcos, sem colliders (P1 regra 3: 3 marcos
+  // nomeáveis visíveis a 100 m). Nenhum marco foi removido do anel; a
+  // vitrine soma. (Fase 2.3: CIGKV; Fase 5: Arukheea.)
   for (const id of ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']) {
     const { scene } = buildScene(555, id, null, 'high');
     scene.updateMatrixWorld(true);
@@ -112,14 +124,14 @@ test('marcos FORA da área jogável (anel ≥190 m) — zero impacto em gameplay
     scene.traverse((o) => {
       if (!o.isMesh) return;
       if (o.isInstancedMesh) {
-        let p = o, under = false, anchor = false;
+        let p = o, under = false, vitrine = false;
         if (o.name === 'priadus-water-ring' || o.name === 'arukheea-sea-ring') return;
         while (p) {
-          if (p.name === 'anchor-pylons') anchor = true;
+          if (p.name?.includes('-vitrine-')) vitrine = true; // vitrine é a exceção nomeada
           if (p.name?.startsWith('world-marks')) { under = true; break; }
           p = p.parent;
         }
-        if (!under || anchor) return;
+        if (!under || vitrine) return;
         const matrix = new THREE.Matrix4();
         const wp = new THREE.Vector3();
         for (let i = 0; i < o.count; i++) {
@@ -134,13 +146,13 @@ test('marcos FORA da área jogável (anel ≥190 m) — zero impacto em gameplay
       if (o.name === 'priadus-water-ring') return;             // anel centrado na origem (por definição)
       if (o.name === 'arukheea-sea-ring') return;              // F43 — mar de Arukheea, anel na origem (por definição)
       if (o.name === 'barburhen-pipe-bridge') return;          // vão ENTRE pilares do anel
-      let p = o, under = false, anchor = false;
+      let p = o, under = false, vitrine = false;
       while (p) {
-        if (p.name === 'anchor-pylons') anchor = true;         // pilões ficam NA arena por design
+        if (p.name?.includes('-vitrine-')) vitrine = true;     // vitrine é a exceção nomeada
         if (p.name?.startsWith('world-marks')) { under = true; break; }
         p = p.parent;
       }
-      if (!under || anchor) return;
+      if (!under || vitrine) return;
       const wp = o.getWorldPosition(new THREE.Vector3());
       const r = Math.hypot(wp.x, wp.z);
       assert.ok(r >= 190, `${id}: marco em r=${r.toFixed(1)}m fora da área (≥190)`);
@@ -236,43 +248,9 @@ test('Ckesalth × smoke (Assassino Silencioso F42): a tocha INGLE (escala/emissi
   assert.ok(system.activeCount > 0, `fagulhas/fumaça vivas no pool (${system.activeCount})`);
 });
 
-test('Arukheea × gravity: pilões ACORDAM (anéis giram + cristal incandesce) e fendas fecham brilho', () => {
-  const { scene } = buildScene(9, 'Arukheea', null, 'high');
-  const marks = scene.userData.worldMarks;
-  const pylons = scene.getObjectByName('anchor-pylons');
-  const rings = [];
-  pylons.traverse((o) => { if (o.isMesh && o.geometry?.type === 'TorusGeometry') rings.push(o); });
-  assert.ok(rings.length > 0, 'anéis dos pilões presentes');
-  const crysMats = rings.map((r) => r.material);
-  for (const fn of marks.animators) fn(1 / 60, 3);
-  const rot0 = rings.map((r) => r.rotation.z);
-  const em0 = crysMats[0].emissiveIntensity;
-  const riftOp0 = scene.traverse.length; // placeholder — fendas abaixo
-  marks.applyHazard('gravity', 1, 0);
-  for (let i = 0; i < 30; i++) for (const fn of marks.animators) fn(1 / 60, 3 + i / 60);
-  const rot1 = rings.map((r) => r.rotation.z);
-  const moved = rings.filter((r, i) => Math.abs(r.rotation.z - rot0[i]) > .5).length;
-  assert.ok(moved >= rings.length - 1, `anéis giraram com a anomalia (${moved}/${rings.length})`);
-  assert.ok(crysMats[0].emissiveIntensity > em0 * 2, `cristal incandesce (${crysMats[0].emissiveIntensity.toFixed(2)})`);
-  assert.ok(rings.length > 0);
-  assert.ok(rot1.length === rings.length);
-});
-
-test('Arukheea × gravity: fendas do vazio incandecem (opacidade ↑)', () => {
-  const { scene } = buildScene(9, 'Arukheea', null, 'high');
-  const marks = scene.userData.worldMarks;
-  // nomeadas na Fase 26 — raios de luz (Fase 24) são PlaneGeometry transparente idêntico
-  const rifts = [];
-  scene.traverse((o) => { if (o.name === 'void-rift') rifts.push(o); });
-  assert.ok(rifts.length >= 4, `fendas do horizonte presentes (${rifts.length})`);
-  for (const fn of marks.animators) fn(1 / 60, 5);
-  const idle = rifts.map((r) => r.material.opacity);
-  marks.applyHazard('gravity', 1, 0);
-  for (const fn of marks.animators) fn(1 / 60, 5.5);
-  const hot = rifts.map((r) => r.material.opacity);
-  const up = rifts.filter((r, i) => hot[i] > idle[i]).length;
-  assert.ok(up === rifts.length, `todas as fendas incandecem (${up}/${rifts.length})`);
-});
+// Fase 5 — os testes de reação "gravity" de Arukheea (pilões + fendas)
+// saíram com a identidade quantum; a reação ao hazard canônico (tsunami,
+// o mar sobe) vive em test/fase5-arukheea.test.js.
 
 test('CIGKV × acid: beacons estroboscopiam (pulso acelera com o boost)', () => {
   const { scene } = buildScene(9, 'CIGKV', null, 'high');
@@ -317,4 +295,108 @@ test('Fase 26: particles ticker é IDEMPOTENTE por cena (districts + marks = 1 t
     assert.ok(system.activeCount >= 0, `${id}: estado finito após 60 frames`);
     assert.ok(live0 >= 0);
   }
+});
+
+// ══════════════════════════════════════════════════════════════════════════
+// Fase 2 — CIGKV como vitrine (P1): Pátio de Armamento (anel ciano),
+// Holowall e Casas dos Oficiais; variação de matiz por instância.
+// ══════════════════════════════════════════════════════════════════════════
+
+test('Fase 2 · CIGKV: Pátio de Armamento, Holowall e Casas dos Oficiais presentes', () => {
+  const { scene } = buildScene(1234, 'CIGKV', null, 'high');
+  const marks = scene.userData.worldMarks;
+  assert.equal(marks.counts.armoryRing, 1, 'anel do Pátio de Armamento');
+  assert.equal(marks.counts.holowall, 1, 'holowall');
+  assert.equal(marks.counts.officerHouses, 3, 'casas dos oficiais');
+  // Errata P1 (opção A): rua de terra com poças espelhadas e lama.
+  assert.equal(marks.counts.dirtRoad, 1, 'rua de terra da vila');
+  assert.equal(marks.counts.mudPatches, 4, 'manchas de lama');
+  assert.equal(marks.counts.puddles, 5, 'poças-espelho');
+  assert.ok(scene.getObjectByName('cigkv-dirt-road'), 'rua de terra presente');
+  assert.ok(scene.getObjectByName('cigkv-puddle'), 'poça-espelho presente');
+  const ring = scene.getObjectByName('cigkv-armory-ring');
+  assert.ok(ring, 'anel do pátio presente');
+  assert.equal(ring.geometry.type, 'TorusGeometry', 'anel é um toro');
+  assert.equal(ring.material.emissive?.getHexString?.(), '00e5ff', 'anel CIANO #00E5FF (P1)');
+  const holo = scene.getObjectByName('cigkv-holowall');
+  assert.ok(holo, 'holowall presente');
+  assert.equal(holo.material.emissive?.getHexString?.(), '00e5ff', 'holowall CIANO #00E5FF (P1)');
+  assert.ok(holo.material.transparent, 'holowall translúcida');
+  const houses = [];
+  scene.traverse((o) => { if (o.name === 'cigkv-officer-house') houses.push(o); });
+  assert.equal(houses.length, 3, '3 casas dos oficiais');
+  // Errata P1 (p. 1, foto 1): casas térreas de cores PASTÉIS, uma vermelha —
+  // nunca um bloco uniforme de concreto militar.
+  const wallColors = new Set();
+  for (const h of houses) {
+    const body = h.children.find((c) => c.geometry?.type === 'BoxGeometry');
+    wallColors.add(body.material.color.getHexString());
+  }
+  assert.equal(wallColors.size, 3, '3 pastéis distintos, uma casa por cor');
+  assert.ok(wallColors.has('b85c4a'), 'uma construção vermelha (foto 1 da p. 1)');
+  // animadores (beacon + holowall) rodam sem erro
+  for (const fn of marks.animators) fn(1 / 60, 2.5);
+  assert.ok(holo.material.emissiveIntensity > 0, 'holowall pulsa');
+});
+
+test('Fase 2.1 · CIGKV: marcos heróis nunca são cullados; anel em pé; holowall opaca', () => {
+  const { scene } = buildScene(1234, 'CIGKV', null, 'high');
+  // Reteste ao vivo: anel/holowall/casas existiam no grafo mas eram invisíveis
+  // — o passe de culling a 4 Hz os escondia além de 110 m (marcos em r 205–340 m).
+  const heroNames = ['cigkv-armory-ring', 'cigkv-holowall', 'cigkv-officer-house', 'cigkv-dirt-road', 'cigkv-mud-patch', 'cigkv-puddle'];
+  const found = [];
+  scene.traverse((o) => {
+    if (heroNames.includes(o.name)) {
+      found.push(o.name);
+      assert.equal(o.userData.noCull, true, `${o.name}: isento de culling`);
+    }
+  });
+  for (const n of heroNames) assert.ok(found.includes(n), `marco ${n} presente`);
+  // Anel em pé, como portal no horizonte — nunca deitado (de perfil, do solo, é uma linha).
+  const ring = scene.getObjectByName('cigkv-armory-ring');
+  assert.ok(Math.abs(ring.rotation.x) < 1e-6, 'anel sem rotação X (em pé, não deitado)');
+  assert.equal(ring.position.y, 10, 'anel com centro a 10 m (base no chão, topo a 20 m)');
+  // Holowall legível a 200–340 m sob névoa (0.32 era tênue demais).
+  const holo = scene.getObjectByName('cigkv-holowall');
+  assert.ok(holo.material.opacity >= .5, `holowall opaca o bastante (opacity ${holo.material.opacity})`);
+});
+
+test('Errata P1 · CIGKV: perfil de luz de DIA CLARO (opção A), não crepúsculo violeta', () => {
+  const lp = lightingProfile('CIGKV');
+  assert.equal(lp.sunColor, '#fff3e0', 'sol alto e branco, não âmbar de fim de tarde');
+  assert.equal(lp.sunIntensity, 2.6, 'sol forte de dia claro');
+  assert.equal(lp.hemiSky, '#bcd6ea', 'hemisfério azul claro');
+  assert.equal(lp.hemiGround, '#8a6f4d', 'rebatida de terra/lama');
+  assert.notEqual(lp.sunColor, '#ffc98f', 'não é mais o sol âmbar do crepúsculo violeta');
+  // cenários desconhecidos seguem na baseline violeta histórica
+  assert.equal(lightingProfile('DESCONHECIDO').sunColor, '#ffc98f', 'default preservado');
+});
+
+test('Fase 2 · variação por instância: lotes instanciados têm matiz própria (sem cópia)', () => {
+  const { scene: priadus } = buildScene(4242, 'Priadus', null, 'high');
+  const canopies = priadus.getObjectByName('priadus-mangrove-canopies');
+  assert.ok(canopies?.instanceColor, 'copas de mangue com instanceColor');
+  const c = new THREE.Color();
+  const hues = new Set();
+  for (let i = 0; i < canopies.count; i++) {
+    canopies.getColorAt(i, c);
+    hues.add(c.getHexString());
+  }
+  assert.ok(hues.size > 1, `copas variam em matiz (${hues.size} tons em ${canopies.count})`);
+  const { scene: ckesalth } = buildScene(4242, 'Ckesalth', null, 'high');
+  const dunes = ckesalth.getObjectByName('ckesalth-dunes');
+  assert.ok(dunes?.instanceColor, 'dunas com instanceColor');
+  const dh = new Set();
+  for (let i = 0; i < dunes.count; i++) {
+    dunes.getColorAt(i, c);
+    dh.add(c.getHexString());
+  }
+  assert.ok(dh.size > 1, `dunas variam em matiz (${dh.size} tons em ${dunes.count})`);
+  // contagens pinadas de Priadus/Ckesalth NÃO mudam com a variação
+  assert.deepEqual(priadus.userData.worldMarks.counts, {
+    waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26,
+  });
+  assert.deepEqual(ckesalth.userData.worldMarks.counts, {
+    mesas: 4, columns: 3, flareStack: 1, dunes: 8,
+  });
 });

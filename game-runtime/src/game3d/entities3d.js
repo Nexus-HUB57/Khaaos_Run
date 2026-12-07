@@ -572,6 +572,12 @@ export function createOperative({ skin = SKIN_TONES[0], vest = VEST_COLORS[0], s
   // F49 — hairM entra p/ o rabo de cabelo com física de mola (FEMALE)
   const acc = buildAccessories(head, torso, g, { variant, vest, sec, skin, trim, vestM, secM, gearM, gearM2, metalM, trimM, hairM });
 
+  // Fase 2.1 (item 7) — o corpo do próprio operativo NÃO bloqueia a câmera:
+  // o raycast da TPS parte do olho e, ao olhar para cima, a câmera descia
+  // até o torso/mochila e grudava na cabeça. Mesmo padrão do trem
+  // (noCamBlock): vale só para os raycasts de câmera (TPS e espectador) —
+  // o combate usa rayAabb contra colliders físicos, não meshes de cena.
+  g.traverse((o) => { if (o.isMesh) o.userData.noCamBlock = true; });
   const parts = { head, torso, legL, legR, armL, armR, shadow, face: faceRig, straps: acc?.straps ?? null, hairTail: acc?.hairTail?.length ? acc.hairTail : null, cape: acc?.cape ?? null };
   parts.userData = { vestColor: vest, root: g }; // root permite validar a entidade completa após equipar
   return { group: g, parts };
@@ -1134,6 +1140,12 @@ export function attachWeapon(opParts, operativeGroup, weaponId, skin = null, opt
   const mount = new THREE.Group();
   mount.name = 'weaponMount';
   mount.add(model.group);
+  // Fase 2.3 — a arma NÃO bloqueia a câmera: createOperative marca o corpo
+  // com noCamBlock (Fase 2.1), mas a arma é anexada DEPOIS (aqui) e ficava
+  // de fora — os meshes da arma (Box/Cylinder) entravam no raycast da TPS
+  // e grudavam a câmera na cabeça (a arma de um bot colado atrás do jogador
+  // na plataforma lotada faz o mesmo). Mesma gramática do corpo/trem.
+  model.group.traverse((o) => { if (o.isMesh) o.userData.noCamBlock = true; });
   const elbowR = opParts?.armR?.elbow;
   if (elbowR) {
     elbowR.add(mount);           // Task 62 — arma vive no PUNHO, não no root

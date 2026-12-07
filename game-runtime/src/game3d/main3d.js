@@ -12,7 +12,7 @@ import { createOperative, createFirstPersonRig, createWeaponModel, animateOperat
 import { resolveViewMode, VIEW_STORAGE_KEY } from './viewmode.js';
 import { newGait, advanceGait } from './gait.js'; // Fase 42 — passada travada em distância
 import { botPan } from './footsteps3d.js'; // Task 69 — pan espacial dos passos dos bots
-import { CULL, cullRadiusFor, cullEffectiveDist, propagateNoCull, cullDecide } from './cull3d.js'; // Task 70/71 — culling por distância (bounding sphere)
+import { CULL, cullRadiusFor, cullEffectiveDist, propagateNoCull, cullDecide, cameraBlockDistance } from './cull3d.js'; // Task 70/71 — culling por distância (bounding sphere)
 import { applyOperativeGear } from './gear3d.js'; // Fase 28 — equipamento vira silhueta
 import { AVATAR_GLB_LIBRARY, avatarById, loadAvatarGlb, normalizeAvatarScale, fitAvatarToGround } from './avatars3d.js'; // Fase 56 — avatares GLB (rigs reais Tripo)
 import { resolveGameplayAvatar, LEGACY_BODY_IDS, createHumanoidBody, attachHumanoidToOperative, animateHumanoid, syncHumanoidGear, updateHumanoidWeaponPose, headYawClamp, strideCadenceScale } from './humanoid3d.js'; // Fase 57 + Task 64/68 — corpo real, gear, pose de arma e micro-look
@@ -23,7 +23,7 @@ import { deathFall } from './entities3d.js';
 import { Effects } from './effects3d.js';
 import { GameAudio } from './audio3d.js';
 import { loadAudioMix, saveAudioMix } from './audiomix.js'; // Fase 19 — mixagem KR_AUDIO_*
-import { FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, DRS_MIN, DRS_MAX, postFxPlanFor } from './perf3d.js'; // Fase 35 — DRS + auto-tier
+import { FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, DRS_MIN, DRS_MAX, postFxPlanFor, splitFrameDt } from './perf3d.js'; // Fase 35 — DRS + auto-tier
 import { loadGfxSettings, saveGfxSettings, effectiveBaseTier } from './gfxsettings.js'; // Fase 35 — settings KR_GFX_*
 import { HUD } from './hud3d.js';
 import { createPostFX } from './postfx3d.js';
@@ -260,6 +260,21 @@ export class Game3D {
     sens?.addEventListener('input', () => commit({ sens: Number(sens.value) / 100 }));
   }
 
+  // Fase 2.1 (item 2) — alterna o painel GFX por teclado (F3): com o ponteiro
+  // travado (startMatch trava o canvas), o botão #gfxBtn é inalcançável por
+  // clique — no reteste, 6 tentativas não abriram o painel. Ao ABRIR, sai do
+  // pointer lock para que tier/checkboxes sejam clicáveis; ao fechar, o
+  // ponteiro volta a ser travado no próximo clique no canvas (regra do
+  // startMatch). Mesmo toggle do botão — sem duplicar a lógica de sync.
+  toggleGfxPanel() {
+    const panel = document.querySelector('#gfxPanel');
+    if (!panel) return;
+    const opening = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden');
+    if (opening && this.pointerLocked) document.exitPointerLock();
+    this.audio?.ui?.();
+  }
+
   // ---------- infra (protegidos: reusados pelo OnlineGame3D) ----------
   initRenderer() {
     this.renderer = new THREE.WebGLRenderer({ canvas: document.querySelector('#arena3d'), antialias: true, powerPreference: 'high-performance' });
@@ -342,18 +357,21 @@ export class Game3D {
   // Fase 35 — laço de performance por frame: mede dt (custo do frame ANTERIOR),
   // decide DRS e, se o piso não bastou, degrau de tier. Com gfx.drs off, o
   // monitor continua (telemetria), mas nenhuma decisão altera o pipeline.
-  updatePerf(dt) {
+  // Fase 2 — `perfDt` é o dt REAL (sem o clamp de 0,1 s da simulação): o
+  // monitor, o DRS e o auto-tier enxergam o custo verdadeiro do frame, então
+  // o HUD de FPS deixa de ter piso artificial em 10 FPS.
+  updatePerf(dt, perfDt = dt) {
     const budget = budgetFor(this.quality);
-    const ema = this.perfMon.push(dt, budget);
+    const ema = this.perfMon.push(perfDt, budget);
     if (!this.perfMon.warmed) return;
     if (this.gfx.drs) {
-      const d = drsDecision({ emaMs: ema, budgetMs: budget, scale: this.drsScale, state: this.drsState, dt });
+      const d = drsDecision({ emaMs: ema, budgetMs: budget, scale: this.drsScale, state: this.drsState, dt: perfDt });
       this.drsState = d.state;
       this.drsScale = d.scale;
       if (d.changed && this.applyThrottle.ready()) this.applyRenderScale();
     }
     if (this.gfx.tier === 'auto') {
-      const t = tierDecision({ emaMs: ema, budgetMs: budget, tier: this.quality, drsScale: this.gfx.drs ? this.drsScale : 1, state: this.tierState, dt });
+      const t = tierDecision({ emaMs: ema, budgetMs: budget, tier: this.quality, drsScale: this.gfx.drs ? this.drsScale : 1, state: this.tierState, dt: perfDt });
       this.tierState = t.state;
       if (t.changed) { this.perfMon.reset(); this.applyTierRuntime(t.tier); }
     }
@@ -614,7 +632,11 @@ export class Game3D {
       this.firstPersonRig.add(this.firstPersonWeapon.group);
       // Task 59 — viewmodel canônico: arma à DIREITA da mira e angulada p/ dentro
       // (antes: x=0 — a arma de costas cobria a mira no centro da tela)
-      this.firstPersonWeapon.group.position.set(.15, -.16, -.66);
+      // Fase 2.1 (item 7) — viewmodel afastado da câmera (.15,-.16,-.66 →
+      // .17,-.19,-.80): a pistola escura muito perto da câmera lia como um
+      // "bloco preto gigante" no canto inferior direito. Ajuste de sensação,
+      // a validar ao vivo — o modelo em si é pequeno (0.07×0.12×0.3 m).
+      this.firstPersonWeapon.group.position.set(.17, -.19, -.8);
       this.firstPersonWeapon.group.rotation.set(-.07, .1, 0);
     }
     this.camKick = 0; // recuo visual do disparo (só câmera, não afeta a mira)
@@ -670,6 +692,21 @@ export class Game3D {
       if (k === 'c' && !e.repeat) this.input.crouch = !this.input.crouch; // Fase 5 — agachar (toggle)
       // Task 62 — alternância 1ª/3ª pessoa (V)
       if (k === 'v' && !e.repeat) this.toggleView();
+      // Fase 2.1 (item 2) — F3 alterna o painel GFX mesmo com o ponteiro
+      // travado: o botão #gfxBtn é inalcançável sob pointer lock (startMatch
+      // trava o ponteiro; só ESC liberava). Ao abrir, sai do pointer lock
+      // para os checkboxes serem clicáveis.
+      if (k === 'f3' && !e.repeat) { e.preventDefault(); this.toggleGfxPanel(); }
+      // Fase 2.1 (item 6) — Espaço/Enter com o modal do Zu aberto inicia a
+      // partida (entrada agressiva, o CTA primário do modal): os botões do
+      // modal eram só de clique e o Espaço no lobby não fazia nada — quem
+      // abria ?scenario=priadus e apertava Espaço esperava para sempre.
+      // Controles de formulário (select/input/botão focado) ficam com o
+      // comportamento nativo — sem duplo startMatch.
+      if (this.zuOpen && (k === ' ' || k === 'enter') && !e.repeat
+        && !/^(SELECT|INPUT|BUTTON|TEXTAREA)$/.test(e.target?.tagName ?? '')) {
+        this.startMatch('rush');
+      }
       // F72 — POV INTERIOR da viagem (X): câmera sentada no lugar 0 do comboio
       if (k === 'x' && !e.repeat && this.trainRide && !this.trainRide.done) {
         const mode = this.trainRide.toggleCameraMode();
@@ -914,6 +951,9 @@ export class Game3D {
     this.hud.hideZu();
     this.hud.setMatchStatus('RING EM OPERAÇÃO');
     this.hud.feed('CIGKV', entry === 'belt' ? 'Cinto travado. Defesa de impacto ampliada.' : 'Entrada agressiva. Velocidade ampliada.');
+    // Fase 2.1 (item 6) — em modo portal não há trem nem salto de porta:
+    // avisa no rádio para o jogador não ficar esperando "PORTAS ABERTAS".
+    if (this.sim.trainT === null) this.hud.feed('ZU', 'Entrada pelo portal — em solo; neste mundo não há salto do trem.', '');
     if (!this.isTouch()) this.renderer.domElement.requestPointerLock?.();
     this.playerWeapon = attachWeapon(this.playerOp.parts, this.playerOp.group, this.sim.player.weapon);
     // Fase 11 — ZU: o trem cruza a zona e o desembarque aéreo começa (só câmera;
@@ -1180,11 +1220,10 @@ export class Game3D {
     ray.camera = this.camera;
     const hits = ray.intersectObjects(this.scene.children, true)
       .filter((h) => h.object.isMesh && h.object.visible && !h.object.userData.noCamBlock && h.distance > .2);
-    let finalPos = desired;
-    if (hits.length) {
-      const blocked = hits.find((h) => h.object.geometry?.type === 'BoxGeometry' || h.object.geometry?.type === 'CylinderGeometry');
-      if (blocked && blocked.distance < len) finalPos = eye.clone().addScaledVector(dir, Math.max(.6, blocked.distance - .3));
-    }
+    // Fase 2.3 — recuo pela regra pura (cull3d.cameraBlockDistance): hits
+    // colados ao olho são ignorados e o mínimo é 1,2 m (antes 0,6 m grudava
+    // a câmera na cabeça do espectado).
+    const finalPos = eye.clone().addScaledVector(dir, cameraBlockDistance({ hits, len }));
     this.camera.position.lerp(finalPos, Math.min(1, dt * 5));
     this.camera.lookAt(t.x, t.y + 1.35, t.z);
     if (this.shake > 0.001) {
@@ -1491,7 +1530,8 @@ export class Game3D {
         this.firstPersonWeapon.group.traverse(o => o.geometry?.dispose?.());
         this.firstPersonWeapon = createWeaponModel(p.weapon, pSkin, { attachments: p.weaponAttachments ?? [], attachmentRarities: p.attachmentRarities ?? [], mythicStage: pStage, mythicColor: pSkinDef?.aura });
         this.firstPersonRig.add(this.firstPersonWeapon.group);
-        this.firstPersonWeapon.group.position.set(.15, -.16, -.66);
+        // Fase 2.1 (item 7) — mesmo afastamento do viewmodel do init (ver acima).
+        this.firstPersonWeapon.group.position.set(.17, -.19, -.8);
         this.firstPersonWeapon.group.rotation.set(-.07, .1, 0);
       }
     }
@@ -1872,13 +1912,11 @@ export class Game3D {
     ray.camera = this.camera; // exigido p/ sprites (evita spam de erro no console)
     const hits = ray.intersectObjects(this.scene.children, true)
       .filter(h => h.object.isMesh && h.object.visible && !h.object.userData.noCamBlock && h.distance > .2);
-    let finalPos = camPos;
-    if (hits.length) {
-      const blocked = hits.find(h => h.object.geometry?.type === 'BoxGeometry' || h.object.geometry?.type === 'CylinderGeometry');
-      if (blocked && blocked.distance < len) {
-        finalPos = eye.clone().addScaledVector(dir, Math.max(.5, blocked.distance - .3));
-      }
-    }
+    // Fase 2.3 — recuo pela regra pura (cull3d.cameraBlockDistance): hits
+    // colados ao olho (poste/arma a <0,9 m) são ignorados e o mínimo é 1,2 m
+    // — antes, qualquer Box/Cylinder a <0,8 m puxava a câmera para 0,5 m do
+    // olho, isto é, PARA DENTRO da cabeça (reteste PR #447, partidas 3–5).
+    const finalPos = eye.clone().addScaledVector(dir, cameraBlockDistance({ hits, len }));
     this.camera.position.lerp(finalPos, Math.min(1, dt * 14));
     const lookTarget = shoulder.clone().addScaledVector(new THREE.Vector3(fx, fy, fz), 30);
     // recuo visual do disparo (decai exponencialmente; não altera a mira real)
@@ -2300,7 +2338,12 @@ export class Game3D {
           this.survivalFX?.handleEvent(e);
           this.audio?.survival?.('gravity', true);
           this.audio?.hazardStinger?.('gravity');
-          this.hud.feed('SOBREVIVÊNCIA', `PULSO KHAAOS: gravidade ${e.gravityScale ?? .35}× — domos de contenção ativos nos pilões (drenam escudo fora deles).`, 'warn');
+          // Fase 2.3 — o aviso antigo dizia "pilões" sem dizer ONDE: o jogador
+          // morria aos ~2 min sem saber que tinha de correr para um pilão
+          // (reprodução: CIGKV-3D-01 parado, nocaute aos 130 s, morte aos
+          // 137 s — sem dano de anel). O aviso agora nomeia o abrigo: os 4
+          // pilões das âncoras (NEXUS no centro, NORTE/LESTE/OESTE a 95 m).
+          this.hud.feed('SOBREVIVÊNCIA', `PULSO KHAAOS: gravidade ${e.gravityScale ?? .35}× — ABRIGUE-SE num pilão (NEXUS no centro, NORTE/LESTE/OESTE): fora deles o pulso drena 12/s por ${Math.round(e.durationSeconds ?? 30)}s.`, 'bad');
           break;
         case 'gravityAnomalyEnd':
           this.survivalFX?.handleEvent(e);
@@ -2534,13 +2577,18 @@ export class Game3D {
   // ---------- loop ----------
   loop() {
     requestAnimationFrame(this.loop);
-    const dt = Math.min(.1, this.clock.getDelta());
+    // Fase 2 — o dt da simulação continua clampado em 0,1 s (estabilidade),
+    // mas a telemetria/DRS/auto-tier recebem o dt real (splitFrameDt): sem
+    // isso o FPS do HUD tinha piso artificial em 10 e o custo real do frame
+    // era invisível para o laço de performance.
+    const { simDt, perfDt } = splitFrameDt(this.clock.getDelta());
+    const dt = simDt;
     this.animT += dt;
     // Task 70 — passe de culling por distância (4 Hz): o perfil mostrou 89% dos
     // meshes além de 80 m mantendo submit a cada frame (cena draw-call bound).
     this._cullT = (this._cullT ?? 0) + dt * 1000; // ms — CULL.passMs é em ms
     if (this._cullT >= CULL.passMs) { this._cullT = 0; this.#cullPass(); }
-    this.updatePerf(dt); // Fase 35 — DRS + auto-tier + telemetria (laço fechado de performance)
+    this.updatePerf(dt, perfDt); // Fase 35 — DRS + auto-tier + telemetria (laço fechado de performance)
 
     // passo fixo da simulação
     if (!this.zuOpen && !this.ended) {

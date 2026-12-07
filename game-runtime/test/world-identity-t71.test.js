@@ -55,10 +55,28 @@ test('T71 · fórmula de árvores: priadus low-tier = 64×0.55×7 = 246 (≥ flo
   const hi = Math.min(700, Math.max(8, Math.round(64 * 1 * SCENARIOS.PRIADUS.treeDensity)));
   assert.equal(hi, 448, 'high-tier 448 árvores — copa em todo o Bosque');
 });
+test('Fase 2 · névoa com assinatura por mundo (P1): nunca preta, nunca igual', () => {
+  // Errata P1 (opção A): dia claro — névoa leve azul-acinzentada CLARA.
+  assert.equal(SCENARIOS.CIGKV.fogColor, '#b8ccd9', 'CIGKV: névoa leve azul-acinzentada clara (dia claro)');
+  assert.equal(SCENARIOS.PRIADUS.fogColor, '#42584a', 'Priadus: neblina verde-esporo visível, não preta');
+  assert.notEqual(SCENARIOS.CIGKV.fogColor, SCENARIOS.PRIADUS.fogColor, 'névoas distintas por mundo');
+  assert.notEqual(SCENARIOS.PRIADUS.fogColor, '#2a2f45', 'Priadus não usa mais o fog azul-marinho quase preto');
+});
+
+test('Errata P1 · CIGKV travado em DIA CLARO COM POÇAS E LAMA (opção A, Lucas 2026-12-06)', () => {
+  // Substitui o "fim de tarde, sol baixo âmbar" da P1/Fase 2 — não misturar.
+  assert.equal(SCENARIOS.CIGKV.sky.top, '#5b9bd5', 'céu azul claro no zênite');
+  assert.equal(SCENARIOS.CIGKV.sky.horizon, '#dceefb', 'horizonte azul-pálido, não laranja de pôr do sol');
+  assert.notEqual(SCENARIOS.CIGKV.sky.top, '#160f2e', 'não é mais o céu violeta de crepúsculo');
+  assert.notEqual(SCENARIOS.CIGKV.sky.horizon, '#c65a2e', 'não é mais o horizonte âmbar');
+  assert.ok(SCENARIOS.CIGKV.sunDir.y > 0.5, `sol alto de dia claro (y=${SCENARIOS.CIGKV.sunDir.y})`);
+  assert.equal(SCENARIOS.CIGKV.groundTint, '#8a6f4d', 'chão de terra/lama');
+});
+
 test('T71 · groundTint oficial existe por mundo (o chão recebe identidade)', () => {
   assert.equal(SCENARIOS.PRIADUS.groundTint, '#86a58e', 'musgo de pântano oficial');
   assert.equal(SCENARIOS.CKESALTH.groundTint, '#cdbb9d', 'areia de refinaria');
-  assert.equal(SCENARIOS.CIGKV.groundTint, '#ffffff', 'baseline sem tint');
+  assert.equal(SCENARIOS.CIGKV.groundTint, '#8a6f4d', 'terra/lama do dia claro (errata P1, opção A)');
 });
 
 // ---- pisos noturnos: noite escura, NUNCA preta ----
