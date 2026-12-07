@@ -34,6 +34,7 @@ import * as THREE from 'three';
 import { SeededRng } from '../shared/rng.js';
 import { Emitter, getSharedParticles, bindParticleTicker } from './particles3d.js';
 import { frustumPrism } from './prisms3d.js';
+import { propagateNoCull } from './cull3d.js'; // Fase 2.1 — marcos heróis nunca são cullados (item 3)
 
 const RING_MIN = 205, RING_MAX = 340;
 
@@ -94,12 +95,17 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   // Fase 2 (P1) — PÁTIO DE ARMAMENTO: anel de energia CIANO (#00E5FF), a
   // assinatura do CIGKV. Anel no horizonte (r ≥ 190 m, fora da área jogável),
   // visível como marco nomeável sem HUD.
+  // Fase 2.1 (item 3): o anel era um toro DEITADO no chão (rotation.x = π/2,
+  // y = 1.4) — visto de perfil a partir do solo, é uma linha invisível. Agora
+  // fica EM PÉ, como um portal no horizonte (centro a y = 10: base no chão,
+  // topo a 20 m), de frente para o centro da arena — legível a 100 m, como
+  // exige a bíblia P1.
   const armorySpot = ringSpot(rng);
   const armoryMat = M('#00E5FF', { emissive: '#00E5FF', ei: 1.4, rough: .3, metal: .2 });
   const armoryRing = new THREE.Mesh(new THREE.TorusGeometry(10, .55, 8, 40), armoryMat);
   armoryRing.name = 'cigkv-armory-ring';
-  armoryRing.position.set(armorySpot.x, 1.4, armorySpot.z);
-  armoryRing.rotation.x = Math.PI / 2;
+  armoryRing.position.set(armorySpot.x, 10, armorySpot.z);
+  armoryRing.rotation.y = Math.atan2(-armorySpot.x, -armorySpot.z);
   group.add(armoryRing);
   counts.armoryRing++;
   // Fase 2 (P1) — HOLOWALL: parede holográfica ciano com stats, translúcida,
@@ -107,7 +113,7 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   const holoSpot = ringSpot(rng);
   const holoMat = new THREE.MeshStandardMaterial({
     color: '#00E5FF', emissive: '#00E5FF', emissiveIntensity: .8,
-    transparent: true, opacity: .32, side: THREE.DoubleSide, roughness: .3, metalness: .1,
+    transparent: true, opacity: .55, side: THREE.DoubleSide, roughness: .3, metalness: .1, // Fase 2.1 — 0.32 era tênue demais sob FogExp2 a 200–340 m
   });
   const holowall = new THREE.Mesh(new THREE.PlaneGeometry(12, 7), holoMat);
   holowall.name = 'cigkv-holowall';
@@ -218,6 +224,13 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
     beacons.push(beacon);
     counts.masts++;
   }
+  // Fase 2.1 (item 3) — marcos de identidade NUNCA são cullados: o grupo
+  // chama-se `world-marks:cigkv` (sem prefixo `shell:`) e os meshes ficam
+  // abaixo de landmarkY (18 m), logo o passe de culling a 4 Hz os escondia
+  // além de 110 m — da estação, os marcos (r 205–340 m) existiam no grafo
+  // mas eram invisíveis em jogo. O culling é para props anônimos, não para
+  // a identidade do mundo. Posições mantidas em r ≥ 190 m (fora da área).
+  propagateNoCull(group);
   return { counts, animators: [beaconPulse(beacons, hazard), holoPulse(holoMat)] };
 }
 
