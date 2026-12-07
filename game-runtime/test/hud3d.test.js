@@ -424,6 +424,38 @@ test('HUD3D: altímetro mostra 000 em solo mesmo com dropPhase residual', () => 
   assert.equal(doc.get('altimeter').classList.contains('visible'), true);
 });
 
+// Fase 3 — o aviso de recarga lia SÓ o pente: com o pente vazio e a reserva
+// cheia, o HUD dizia "SEM MUNIÇÃO" quando o correto é "RECARREGAR" — o
+// reteste ao vivo viu o aviso com "Pistola 9MM 15/45" no HUD.
+test('HUD3D: aviso de recarga distingue pente vazio com reserva de sem munição', () => {
+  const { doc, sim, hud } = makeHud();
+  const p = sim.player;
+  hud.mmLimiter = { ready: () => true };
+  p.weapon = 'g19';
+  p.reloadT = 0;
+  // pente cheio, reserva cheia: nenhum aviso (caso do reteste: 15/45 sem aviso).
+  p.ammoMag = 15;
+  p.inventory.ammo['9MM'] = 45;
+  hud.update(.1, {});
+  assert.equal(doc.get('reloadHint').classList.contains('visible'), false);
+  assert.equal(doc.get('ammoMag').textContent, '15');
+  assert.equal(doc.get('ammoReserve').textContent, '/ 45');
+  // pente vazio COM reserva: recarregável — nunca "SEM MUNIÇÃO".
+  p.ammoMag = 0;
+  hud.update(.1, {});
+  assert.equal(doc.get('reloadHint').classList.contains('visible'), true);
+  assert.equal(doc.get('reloadHint').textContent, 'RECARREGAR — [R]');
+  // pente vazio SEM reserva: aí sim, sem munição.
+  p.inventory.ammo['9MM'] = 0;
+  hud.update(.1, {});
+  assert.equal(doc.get('reloadHint').classList.contains('visible'), true);
+  assert.equal(doc.get('reloadHint').textContent, 'SEM MUNIÇÃO — [R]');
+  // recarga em curso: o texto é de recarga, mesmo com o pente vazio.
+  p.reloadT = 1;
+  hud.update(.1, {});
+  assert.equal(doc.get('reloadHint').textContent, 'RECARREGANDO…');
+});
+
 test('HUD3D stages, replays and clears the court-ata timeline and end modal', () => {
   const timers = makeTimers();
   try {
