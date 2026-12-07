@@ -133,7 +133,7 @@ test('Fase 2.3 vitrine: marcos do anel PRESERVADOS (nada saiu do cenário)', () 
 
 test('Fase 2.3 vitrine: folga de estruturas altas em 50 seeds (nada esconde a vitrine)', () => {
   const points = [
-    { x: -25, z: 76, r: 12 }, { x: -2, z: 86, r: 8 },
+    { x: -25, z: 76, r: 12 }, { x: -16, z: 84, r: 8 }, // hotfix: holowall fora do corredor de marcha
     { x: -39, z: 94, r: 6 }, { x: -25, z: 96, r: 6 }, { x: -11, z: 94, r: 6 },
     { x: -53, z: 106, r: 6 }, { x: -25, z: 106, r: 6 }, { x: 3, z: 106, r: 6 },
   ];
