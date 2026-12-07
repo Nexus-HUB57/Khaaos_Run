@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { KhaaosSim3D } from '../src/game3d/sim3d.js';
+import { KhaaosSim3D, DEFAULT_INPUT } from '../src/game3d/sim3d.js';
 import { MatchRoom3D } from '../server/room3d.js';
 
 test('ZU entry: CIGKV starts grounded and emits synchronized train ingress', () => {
@@ -34,4 +34,20 @@ test('ZU entry keeps portal fallback outside CIGKV', () => {
   assert.equal(sim.entryProtocol, 'zu_portal_v1');
   assert.equal(ingress.protocol, 'ZU_PORTAL_V1');
   assert.equal(ingress.mode, 'portal');
+});
+
+// Fase 2.1 (item 5) — reteste ao vivo: em Priadus a VL caía 100→66 antes de
+// qualquer salto porque o spawn (-90,150) estava a 174.9 m do centro do anel,
+// FORA do raio inicial de 170 m — o jogador nascia fora da zona segura e
+// tomava dano de anel desde o 1º segundo (modo portal: sem trem, sem escudo).
+test('ZU entry: spawn de todo mundo nasce dentro do anel inicial', () => {
+  for (const scenarioId of ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']) {
+    const sim = new KhaaosSim3D({ seed: 'ZU-SPAWN-RING', botCount: 0, scenarioId });
+    sim.start('belt');
+    const s = sim.world.playerSpawn;
+    const dist = Math.hypot(s.x, s.z);
+    assert.ok(dist < 170, `${scenarioId}: spawn a ${dist.toFixed(1)} m do centro — dentro do anel inicial (170 m)`);
+    for (let i = 0; i < 30; i++) sim.step({ ...DEFAULT_INPUT }, 1 / 30); // 1 s parado no spawn
+    assert.equal(sim.player.life, 100, `${scenarioId}: sem dano de anel parado no spawn`);
+  }
 });
