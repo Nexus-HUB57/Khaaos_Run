@@ -19,7 +19,8 @@ export const SCENARIOS = Object.freeze({
     // O airdrop permanece somente como fixture legado explícito.
     zuIngress: Object.freeze({ protocol: 'zu_train_v1', eventProtocol: 'ZU_TRAIN_V1', mode: 'train', durationMs: 3400 }),
     sectorNames: ['Pátio de Armamento', 'Proving Grounds', 'Parque Abandonado', 'Urbano Denso', 'Terminal ZEX'],
-    playerSpawn: { x: 0, z: 150 },
+    // Fase 12 — escala 5× área: 150 × √5 ≈ 335 (mesma fração do anel: 335/380 = 0,88 ≈ 150/170).
+    playerSpawn: { x: 0, z: 335 },
     ringDamageMultiplier: 1,
     krcMultiplier: 0.5,
     xpMultiplier: 1.0,
@@ -27,14 +28,17 @@ export const SCENARIOS = Object.freeze({
     // climática ou drop de loot lendário". A anomalia KHAOS (pilões de contenção
     // que drenam escudo/vida fora deles) é o Pulso do campo de instrução — números
     // pinados da F29/F30 (12 dps, âncora 28 m, gravidade 0.35, 4 pilões).
+    // Fase 12 — âncoras e raio escalam ×√5 com o mundo (28 → 63 m; ±95 → ±212 m).
+    // Tempos do Pulso NÃO mudam (intervalo 120 s, duração 30 s): a partida
+    // continua 600 s; o que muda é a área coberta por cada âncora.
     survival: Object.freeze({
       type: 'KHAOS_GRAVITY', intervalSeconds: 120, durationSeconds: 30,
-      damagePerSecond: 12, gravityScale: 0.35, anchorRadius: 28,
+      damagePerSecond: 12, gravityScale: 0.35, anchorRadius: 63,
       anchors: Object.freeze([
         Object.freeze({ id: 'NEXUS', name: 'Nexus of Khaaos', x: 0, z: 0 }),
-        Object.freeze({ id: 'NORTH', name: 'North Astral Spire', x: 0, z: -95 }),
-        Object.freeze({ id: 'EAST', name: 'East Void Sanctum', x: 95, z: 0 }),
-        Object.freeze({ id: 'WEST', name: 'West Quantum Array', x: -95, z: 0 }),
+        Object.freeze({ id: 'NORTH', name: 'North Astral Spire', x: 0, z: -212 }),
+        Object.freeze({ id: 'EAST', name: 'East Void Sanctum', x: 212, z: 0 }),
+        Object.freeze({ id: 'WEST', name: 'West Quantum Array', x: -212, z: 0 }),
       ]),
     }),
     // Errata P1 + decisão do Lucas (2026-12-06, opção A): DIA CLARO COM
