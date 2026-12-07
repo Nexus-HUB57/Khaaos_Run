@@ -15,7 +15,7 @@ import { resolveScenario } from '../src/game3d/scenarios.js';
 import { scheduleFor, phaseStateAt, centerDrift } from '../src/game3d/safeZone.js';
 import { ROOM_STATES } from './room.js';
 import {
-  WORLD, PLAYER_R, MATCH_TIME, WEAPONS3D, AMMO_CAP,
+  WORLD, PLAYER_R, MATCH_TIME, WEAPONS3D, AMMO_CAP, DROP_ENGAGEMENT,
   FRAG, GLOO, DROP_START_Y, DBNO, BOT_COMBAT, DOOR, WINDOW,
   doorHpFor, doorMeleeMultFor,
   getWorldLayout, circlePushAabb, rayAabb, rayCharacter, stepActorMovement,
@@ -1920,6 +1920,10 @@ export class MatchRoom3D {
       target.reviveProgress = 0;
       target.lastReviveTick = -1;
       target.life = 30;
+      // Fase 3 — janela de recuperação (paridade com a sim offline): quem se
+      // levanta do nocaute com 30 VL não é derrubado de novo no mesmo
+      // instante pelo mesmo bot (botTargetModifiers: erro ×1.6, dano ×0.55).
+      target.landGraceT = DROP_ENGAGEMENT.landingGraceSeconds;
       this.#emitAll('revived', {
         by: a.name ?? a.id, target: target.id, targetName: target.name ?? target.id,
         life: target.life, isSelf: target === a, item: 'medkit',
