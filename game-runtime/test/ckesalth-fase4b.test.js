@@ -1,5 +1,276 @@
-// DIAGNÓSTICO TEMPORÁRIO (bisect CI): testes da Fase 4b neutralizados para
-// isolar se a falha do Game Runtime Tests está neste arquivo. Reverter após
-// o diagnóstico — NÃO mergear com este stub.
+// Khaaos Run — Fase 4b (P1.4) — CKESALTH, Deserto das Almas Esquecidas.
+//
+// A auditoria F2.2 (§4) provou que Ckesalth "tem deserto e fogo, mas o
+// resort é só um muro": resortwall d0×1 (3 segmentos de pedra), pumpjack
+// com ZERO ocorrências em todo o código, vilarejo só como dressing e
+// ringFinal chamado 'Vila Sombria'. Os marcos do anel (mesas/colunas/
+// tocha/dunas, r 205–340 m) existiam mas eram invisíveis ao vivo. Esta
+// fase promove os marcos nomeáveis a heróis DENTRO da arena (grupo
+// 'ckesalth-heroes', isento do bounds test como os 'barburhen-heroes'
+// da Fase 3), e trava o sol de meio-dia da P1.4. O ringFinal segue
+// 'Vila Sombria' (âncora do README, portão F44 R1) — o SETOR é o
+// Vilarejo dos Beduínos. Sem tocar em gameplay (sem survival novo,
+// sem spawns, sem ZEX novos — ver Docs/Fase4b_Ckesalth.md).
+//
+// Decisões travadas aqui (conflitos da auditoria, gap 9):
+//   - MESAS: as 4 do anel FICAM (P1.4 lista "mesa estratificada" como
+//     marco nº 2 e os testes as pinam); nenhuma mesa nova, nenhum herói
+//     com mesa/montanha ao fundo.
+//   - LAVA: o lavapatch FICA no kit de dressing — os testes da Fase 26
+//     pinam as fendas de lava com brasas e a crosta emissiva
+//     (district-dressing.test.js). A "erupção de lava" (evento) já saiu
+//     em scenarios.js; fenda com brasa ≠ erupção.
+//   - AREIA MOVEDIÇA: segue SÓ visual (a mecânica é UE5) — o herói é um
+//     disco grande legível como perigo.
+//   - groundTint FICA '#cdbb9d' ("areia de refinaria", pinado em
+//     world-identity-t71.test.js); a areia pálida #E8D9A8 da P1.4 vive
+//     nas dunas/mesas, não no tint do chão.
+//
+// NOTA DE EXECUÇÃO: estes testes foram escritos sem execução local (o
+// ambiente bloqueou a execução do repo); rodar `npm test` em game-runtime/
+// antes do merge — ver Docs/Fase4b_Ckesalth.md, seção 6.
 import test from 'node:test';
-test('DIAG stub — Fase 4b neutralizada', () => {});
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { buildScene, lightingProfile } from '../src/game3d/world3d.js';
+import { SCENARIOS, resolveScenario } from '../src/game3d/scenarios.js';
+import { getWorldLayout } from '../src/game3d/sim3d.js';
+import { districtDressing } from '../src/game3d/districts3d.js';
+
+const ctx2d = {
+  fillStyle: '', fillRect() {}, strokeRect() {}, clearRect() {}, beginPath() {}, arc() {}, fill() {},
+  moveTo() {}, lineTo() {}, stroke() {}, ellipse() {}, quadraticCurveTo() {}, closePath() {},
+  save() {}, restore() {}, translate() {}, fillText() {},
+  measureText() { return { width: 10 }; },
+  createLinearGradient() { return { addColorStop() {} }; },
+  createRadialGradient() { return { addColorStop() {} }; },
+  getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(128) }),
+  putImageData() {}, createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+};
+if (typeof globalThis.document === 'undefined') {
+  globalThis.document = { createElement() { return { width: 0, height: 0, getContext: () => ctx2d }; } };
+}
+
+const SEED = 1234;
+const ckesalthScene = () => buildScene(SEED, 'Ckesalth', null, 'high').scene;
+const byName = (scene, name) => {
+  const found = [];
+  scene.traverse((o) => { if (o.name === name) found.push(o); });
+  return found;
+};
+const worldPos = (scene, o) => {
+  scene.updateMatrixWorld(true);
+  return o.getWorldPosition(new THREE.Vector3());
+};
+
+// ---------- luz de meio-dia + ringFinal (P1.4) ----------
+
+test('Fase 4b · sol de MEIO-DIA: alto e branco, não sol baixo laranja', () => {
+  const c = SCENARIOS.CKESALTH;
+  assert.equal(c.sunDir.y, 0.85, 'sol ALTO de meio-dia (P1.4), não o padrão baixo (y 0.18)');
+  assert.equal(c.sunDir.x, -0.2, 'sol de meio-dia');
+  // cena construída usa o sol alto (luz direcional + domo do céu)
+  const { scene, sun } = buildScene(SEED, 'Ckesalth', null, 'high');
+  assert.ok(sun.position.y > 200, `sol direcional alto (y=${sun.position.y.toFixed(0)})`);
+  assert.equal(scene.userData.lighting.sunColor, '#ffe0b8', 'sol branco de meio-dia no perfil');
+  // o dia claro do CIGKV (opção A, travada pelo Lucas) NÃO muda
+  assert.equal(SCENARIOS.CIGKV.groundTint, '#8a6f4d', 'CIGKV segue terra/lama');
+  assert.equal(SCENARIOS.CIGKV.fogColor, '#b8ccd9', 'CIGKV segue névoa clara');
+  assert.equal(SCENARIOS.CIGKV.sky.top, '#5b9bd5', 'CIGKV segue céu azul de dia claro');
+  assert.equal(SCENARIOS.CIGKV.sunDir.y, 0.75, 'CIGKV segue sol alto de dia claro');
+  // groundTint de Ckesalth FICA '#cdbb9d' ("areia de refinaria", pinado T71)
+  assert.equal(c.groundTint, '#cdbb9d', 'chão segue areia de refinaria (T71)');
+});
+
+test('Fase 4b · perfil de luz: sol branco de meio-dia, exposição alta', () => {
+  const lp = lightingProfile('Ckesalth');
+  assert.equal(lp.sunColor, '#ffe0b8', 'sol branco, não laranja #ffb27a');
+  assert.equal(lp.sunIntensity, 2.45, 'sol duro de deserto');
+  assert.equal(lp.exposure, 1.28, 'exposição alta (P1.4: meio-dia)');
+  assert.notEqual(lp.sunColor, '#ffb27a', 'o sol laranja de sol baixo saiu');
+  // os 5 mundos mantêm perfil próprio e o sol continua distinto por mundo
+  const suns = new Set(['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea'].map((id) => lightingProfile(id).sunColor));
+  assert.ok(suns.size >= 4, 'temperatura do sol varia por mundo');
+  // CIGKV segue dia claro (opção A)
+  assert.equal(lightingProfile('CIGKV').sunColor, '#fff3e0', 'CIGKV segue sol alto e branco');
+  assert.equal(lightingProfile('CIGKV').exposure, 1.26, 'CIGKV segue exposição neutra-alta');
+});
+
+test('Fase 4b · ringFinal segue a VILA SOMBRIA (âncora do README, F44 R1)', () => {
+  assert.deepEqual({ ...SCENARIOS.CKESALTH.ringFinal }, { x: 95, z: -95, name: 'Vila Sombria' });
+  // posição do fecho NÃO muda; o SETOR canônico é o Vilarejo dos Beduínos
+  // (sectorNames[1]) — o nome do fecho é a âncora do README, não o setor
+  assert.deepEqual(SCENARIOS.CKESALTH.sectorNames,
+    ['Resort Abandonado', 'Vilarejo dos Beduínos', 'Refinaria de Petróleo', 'Areia Movediça', 'Terminal ZEX']);
+  assert.equal(SCENARIOS.CKESALTH.survival.type, 'TOXIC_SMOKE', 'dinâmica Assassino Silencioso intacta');
+  assert.equal(SCENARIOS.CKESALTH.survival.smokeTopY, 180, 'teto de fumaça intacto');
+});
+
+// ---------- heróis: presença e contagens ----------
+
+test('Fase 4b · heróis presentes com contagens exatas (anel preservado)', () => {
+  const scene = ckesalthScene();
+  assert.deepEqual(scene.userData.worldMarks.counts, {
+    mesas: 4, columns: 3, flareStack: 1, dunes: 8,
+    resort: 1, bedouinVillage: 1, refinery: 1, oilLagoon: 1, quicksand: 1,
+  });
+  assert.ok(scene.getObjectByName('ckesalth-heroes'), 'grupo de heróis presente');
+  assert.ok(scene.getObjectByName('ckesalth-resort'), 'resort presente');
+  assert.ok(scene.getObjectByName('ckesalth-bedouin-village'), 'vilarejo beduíno presente');
+  assert.ok(scene.getObjectByName('ckesalth-refinery'), 'refinaria presente');
+  assert.ok(scene.getObjectByName('ckesalth-oil-lagoon'), 'lagoa de óleo presente');
+  assert.ok(scene.getObjectByName('ckesalth-quicksand'), 'areia movediça presente');
+  // o anel antigo segue lá (mesas/colunas/tocha/dunas — nada removido p/ FPS)
+  assert.ok(scene.getObjectByName('ckesalth-mesa-bases'), 'mesas do anel preservadas');
+  assert.ok(scene.getObjectByName('ckesalth-distillation-columns'), 'colunas preservadas');
+  assert.ok(scene.getObjectByName('ckesalth-dunes'), 'dunas preservadas');
+});
+
+// ---------- resort ----------
+
+test('Fase 4b · resort abandonado: concreto branco curvo em ruína + piscina verde (não óleo)', () => {
+  const scene = ckesalthScene();
+  const resort = scene.getObjectByName('ckesalth-resort');
+  const p = worldPos(scene, resort);
+  assert.ok(Math.hypot(p.x + 70, p.z + 130) < 1, `resort no distrito do Resort (-70,-130), não espalhado (está em ${p.x.toFixed(1)},${p.z.toFixed(1)})`);
+  assert.ok(Math.hypot(p.x + 95, p.z + 95) < 66, 'resort DENTRO do distrito do Resort (r 62 + margem)');
+  const main = scene.getObjectByName('ckesalth-resort-main');
+  assert.equal(main.material.color.getHexString(), 'f2ead8', 'concreto BRANCO-OSSO #F2EAD8 (P1.4)');
+  assert.equal(main.geometry.parameters.width, 18, 'bloco principal de 18 m (marco, não muro de 3 segmentos)');
+  assert.equal(main.geometry.parameters.height, 7, 'bloco principal com ~7 m de altura');
+  // ala curva: 3 segmentos em arco
+  let wings = 0;
+  resort.traverse((o) => {
+    if (o.isMesh && o.geometry?.type === 'BoxGeometry' && o.geometry.parameters.width === 5) wings++;
+  });
+  assert.equal(wings, 3, 'ala curva brutalista com 3 segmentos');
+  // manchas de ferrugem no concreto branco
+  let rustParts = 0;
+  resort.traverse((o) => {
+    if (o.isMesh && o.material?.color?.getHexString?.() === '9a4a1a') rustParts++;
+  });
+  assert.ok(rustParts >= 3, `ferrugem manchando o branco (${rustParts} partes)`);
+  // piscina verde estagnada — e NÃO é lagoa de petróleo
+  const pool = scene.getObjectByName('ckesalth-resort-pool');
+  assert.ok(pool, 'piscina estagnada presente');
+  assert.equal(pool.material.color.getHexString(), '4a6b3a', 'piscina VERDE estagnada (errata p. 31)');
+  const lagoonDisc = scene.getObjectByName('ckesalth-oil-lagoon-disc');
+  assert.notEqual(pool.material.color.getHexString(), lagoonDisc.material.color.getHexString(),
+    'o verde da piscina NÃO é o preto-óleo da lagoa');
+  assert.ok(scene.getObjectByName('ckesalth-resort-lounger'), 'espreguiçadeira caída presente');
+  assert.ok(scene.getObjectByName('ckesalth-resort-roof-slab'), 'laje de telhado caída presente');
+  // SEM mar e SEM montanhas no mundo (o resort fica no deserto plano)
+  let mountains = 0, seas = 0;
+  scene.traverse((o) => {
+    if (o.name === 'skyline-mountain') mountains++;
+    if (o.name === 'arukheea-sea-ring' || o.name === 'priadus-water-ring') seas++;
+  });
+  assert.equal(mountains, 0, 'Ckesalth sem cordilheira de fundo');
+  assert.equal(seas, 0, 'Ckesalth sem anel de mar');
+});
+
+// ---------- vilarejo beduíno ----------
+
+test('Fase 4b · vilarejo dos beduínos: 3 tendas + fogueira no ringFinal', () => {
+  const scene = ckesalthScene();
+  const village = scene.getObjectByName('ckesalth-bedouin-village');
+  const p = worldPos(scene, village);
+  assert.ok(Math.hypot(p.x - 80, p.z + 50) < 1, `vilarejo em (80,-50), não espalhado (está em ${p.x.toFixed(1)},${p.z.toFixed(1)})`);
+  assert.ok(Math.hypot(p.x - 95, p.z + 95) < 66, 'vilarejo DENTRO do distrito do Vilarejo (r 62 + margem)');
+  assert.ok(Math.hypot(p.x - 95, p.z + 95) < 50, 'vilarejo junto ao ringFinal (95,-95)');
+  const tents = byName(scene, 'ckesalth-bedouin-tent');
+  assert.equal(tents.length, 3, '3 tendas de tecido');
+  const tentPos = tents.map((t) => { const q = worldPos(scene, t); return `${q.x},${q.z}`; }).sort();
+  assert.deepEqual(tentPos, ['72,-53', '86,-55', '91,-43'].sort(), 'tendas nas posições canônicas');
+  for (const t of tents) {
+    assert.equal(t.children.length, 2, 'tenda: cone de tecido + mastro');
+    assert.equal(t.children[0].geometry.type, 'ConeGeometry', 'tenda é pirâmide de tecido');
+  }
+  const fire = scene.getObjectByName('ckesalth-village-fire');
+  assert.ok(fire, 'fogueira do vilarejo presente');
+  assert.equal(fire.material.emissive?.getHexString?.(), 'ff6a00', 'chama laranja-chama #FF6A00 (P1.4)');
+  assert.ok(scene.getObjectByName('ckesalth-bedouin-banner'), 'estandarte presente');
+});
+
+// ---------- refinaria ----------
+
+test('Fase 4b · refinaria: PUMPJACK + flare + 2 tanques', () => {
+  const scene = ckesalthScene();
+  const refinery = scene.getObjectByName('ckesalth-refinery');
+  const p = worldPos(scene, refinery);
+  assert.ok(Math.hypot(p.x + 118, p.z - 108) < 1, `refinaria no distrito da Refinaria (-118,108), não espalhada (está em ${p.x.toFixed(1)},${p.z.toFixed(1)})`);
+  assert.ok(Math.hypot(p.x + 100, p.z - 95) < 66, 'refinaria DENTRO do distrito da Refinaria (r 66)');
+  // pumpjack — o elemento que tinha ZERO ocorrências em todo o código
+  const pumpjack = scene.getObjectByName('ckesalth-pumpjack');
+  assert.ok(pumpjack, 'pumpjack presente (antes: grep zero)');
+  const pp = worldPos(scene, pumpjack);
+  assert.ok(Math.hypot(pp.x + 122, pp.z - 104) < 1, `pumpjack em (-122,104) (está em ${pp.x.toFixed(1)},${pp.z.toFixed(1)})`);
+  const beam = scene.getObjectByName('ckesalth-pumpjack-beam');
+  assert.ok(beam, 'viga (gangorra) do pumpjack presente');
+  assert.equal(beam.geometry.parameters.width, 4.2, 'viga de 4,2 m');
+  assert.equal(beam.children.length, 2, 'viga: cabeça de cavalo + contrapeso');
+  assert.equal(beam.material.color.getHexString(), '9a4a1a', 'viga de FERRUGEM #9A4A1A (P1.4)');
+  // flare com chama + 2 tanques
+  const stack = scene.getObjectByName('ckesalth-refinery-flare-stack');
+  assert.ok(stack, 'flare stack da refinaria presente');
+  assert.equal(stack.geometry.parameters.height, 12, 'flare stack com 12 m');
+  const flame = scene.getObjectByName('ckesalth-refinery-flare-flame');
+  assert.equal(flame.material.emissive?.getHexString?.(), 'ff6a00', 'chama do flare laranja-chama');
+  const tanks = byName(scene, 'ckesalth-refinery-tank');
+  assert.equal(tanks.length, 2, '2 tanques de refinaria');
+  const tankPos = tanks.map((t) => { const q = worldPos(scene, t); return `${q.x},${q.z}`; }).sort();
+  assert.deepEqual(tankPos, ['-126,114', '-112,100'].sort(), 'tanques nas posições canônicas');
+  for (const t of tanks) {
+    assert.equal(t.children.length, 3, 'tanque: corpo + tampa + respiro');
+    assert.equal(t.children[0].material.color.getHexString(), '9a4a1a', 'tanque de FERRUGEM #9A4A1A');
+  }
+});
+
+// ---------- lagoa de óleo ----------
+
+test('Fase 4b · lagoa de óleo em chamas: disco negro r 9 m + 3 chamas + fagulhas reais', () => {
+  const scene = ckesalthScene();
+  const lagoon = scene.getObjectByName('ckesalth-oil-lagoon');
+  const p = worldPos(scene, lagoon);
+  assert.ok(Math.hypot(p.x + 46, p.z - 60) < 1, `lagoa em (-46,60), entre Refinaria e Terminal (está em ${p.x.toFixed(1)},${p.z.toFixed(1)})`);
+  const disc = scene.getObjectByName('ckesalth-oil-lagoon-disc');
+  assert.equal(disc.geometry.type, 'CircleGeometry', 'lagoa é um disco plano no chão');
+  assert.equal(disc.geometry.parameters.radius, 9, 'lagoa de 9 m de raio (marco, não patch de dressing)');
+  assert.equal(disc.material.color.getHexString(), '1a1512', 'óleo PRETO #1A1512 (P1.4)');
+  const flames = byName(scene, 'ckesalth-oil-lagoon-flame');
+  assert.equal(flames.length, 3, '3 chamas sobre a lagoa');
+  for (const f of flames) {
+    assert.equal(f.geometry.type, 'ConeGeometry', 'chama é cone');
+    assert.equal(f.material.emissive?.getHexString?.(), 'ff6a00', 'chama laranja-chama #FF6A00');
+  }
+  // fagulhas/fumaça REAIS no pool após o tick (não só cone emissivo)
+  const system = scene.userData.particles;
+  for (let i = 0; i < 150; i++) for (const fn of scene.userData.worldMarks.animators) fn(1 / 60, i / 60);
+  assert.ok(system.activeCount > 0, `fogo da lagoa vivo no pool (${system.activeCount})`);
+});
+
+// ---------- areia movediça + palmeiras caídas ----------
+
+test('Fase 4b · areia movediça: disco r 10 m + palmeira meio-afundada + Cemitério de Areia', () => {
+  const scene = ckesalthScene();
+  const qs = scene.getObjectByName('ckesalth-quicksand');
+  const p = worldPos(scene, qs);
+  assert.ok(Math.hypot(p.x - 95, p.z - 130) < 1, `areia movediça em (95,130), não espalhada (está em ${p.x.toFixed(1)},${p.z.toFixed(1)})`);
+  assert.ok(Math.hypot(p.x - 100, p.z - 95) < 66, 'areia movediça DENTRO do distrito da Areia Movediça (r 66)');
+  const disc = scene.getObjectByName('ckesalth-quicksand-disc');
+  assert.equal(disc.geometry.type, 'CircleGeometry', 'areia movediça é um disco plano no chão');
+  assert.equal(disc.geometry.parameters.radius, 10, 'disco de 10 m de raio (marco, não patch de dressing)');
+  const wet = scene.getObjectByName('ckesalth-quicksand-wet');
+  assert.equal(wet.geometry.parameters.radius, 5.5, 'centro molhado de 5,5 m (aspecto de areia que engole)');
+  assert.equal(wet.material.color.getHexString(), '7a5c3e', 'centro molhado escuro');
+  // Cemitério de Areia como lugar nomeado (antes: só abutres, sem estrutura)
+  const graves = byName(scene, 'ckesalth-sand-grave');
+  assert.equal(graves.length, 3, '3 lápides do Cemitério de Areia');
+  for (const g of graves) {
+    assert.ok(Math.abs(g.rotation.z) > 0.1, 'lápide inclinada (ruína, não nova)');
+  }
+});
+
+// DIAG bisect 1/2 — só os testes 1–9 (sol, perfil, ringFinal, contagens,
+// resort, vilarejo, refinaria, lagoa, areia). Testes 10–18 removidos
+// temporariamente. Reverter após o diagnóstico.
