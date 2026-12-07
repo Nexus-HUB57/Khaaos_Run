@@ -11,8 +11,13 @@
 //                fumaça à deriva, ponte de dutos;
 //   Priadus    — Arquipélago Abissal: lâmina d'água, zigurate antigo, domos de
 //                coral, mangues;
-//   CKESALTH   — Deserto Vertical/Refinaria: mesas estratificadas, colunas de
-//                destilação, chama de tocha, dunas;
+//   CKESALTH   — Deserto das Almas Esquecidas: refinaria com pumpjack,
+//                resort em ruína no deserto plano, vilarejo beduíno, lagoa
+//                de óleo em chamas e areia movediça — heróis DENTRO da arena
+//                (grupo 'ckesalth-heroes', Fase 4b) + mesas/colunas/tocha/
+//                dunas no anel 205–340 m (gramática original da Fase 16).
+//                SEM montanhas e SEM mar (buildMountains retorna p/ Ckesalth;
+//                nenhum anel de mar em marksCkesalth).
 //   Arukheea   — Singularidade Dimensional: fragmentos flutuantes à deriva,
 //                espira astral, pilões nos ANCHORS da gravidade, fendas do vazio.
 //
@@ -24,8 +29,9 @@
 // próprio mundo (registry.applyHazard — abastecido pelo SurvivalFX a cada
 // frame com { kind, boost 0..1, surfaceY }):
 //   Priadus  + tsunami  → o ANEL oceânico se agita e sobe (maré de tempestade);
-//   Ckesalth + lava     → a chama da tocha ERUPCIONA (escala/emissiva ×) e os
-//                         emissores reais de fagulhas/fumaça disparam;
+//   Ckesalth + smoke   → a chama da tocha ERUPCIONA (escala/emissiva ×) e os
+//                         emissores reais de fagulhas/fumaça disparam; as
+//                         chamas da LAGOA de óleo fazem o mesmo (Fase 4b).
 //   Arukheea + gravity  → anéis dos pilões GIRAM, cristal da espira e fendas
 //                         do vazio INCANDEM;
 //   CIGKV    + acid     → beacons dos mastros estroboscopiam (alerta);
@@ -440,12 +446,334 @@ function waterShimmer(water, hazard) {
   };
 }
 
-// ---------- CKESALTH — Deserto Vertical / Refinaria das Almas ----------
+// ---------- CKESALTH — Deserto das Almas Esquecidas ----------
 function marksCkesalth(group, scene, scenario, rng, hazard) {
-  const counts = { mesas: 0, columns: 0, flareStack: 0, dunes: 0 };
+  const counts = { mesas: 0, columns: 0, flareStack: 0, dunes: 0, resort: 0, bedouinVillage: 0, refinery: 0, oilLagoon: 0, quicksand: 0 };
   const rock = M('#a4744a', { rough: .96 });
   const rockDark = M('#7d5535', { rough: .97 });
   const steel = M('#6d5a45', { metal: .5, rough: .55 });
+  // ---------- Fase 4b — HERÓIS DENTRO DA ARENA (grupo 'ckesalth-heroes') ----------
+  // A auditoria F2.2 (§4) provou que Ckesalth "tem deserto e fogo, mas o
+  // resort é só um muro": resortwall d0×1 (3 segmentos de pedra, o 3º
+  // desabado), pumpjack com ZERO ocorrências em todo o código, vilarejo
+  // só como dressing (tent: 2) e ringFinal chamado 'Vila Sombria' em vez
+  // de 'Vilarejo dos Beduínos'. Os marcos do anel (mesas/colunas/tocha/
+  // dunas, r 205–340 m) existiam mas eram invisíveis ao vivo — gap 1 da
+  // auditoria ("o que precisa ser revisto é a regra, não só a posição").
+  // Fix, no padrão da Fase 3 (Barburhen): heróis FIXOS/canônicos em
+  // posições absolutas (ZERO consumo do rng compartilhado — as posições
+  // do anel seguem byte-idênticas às da main), só visuais (sem
+  // colisores), com propagateNoCull (Fase 2.1) e isenção no bounds test.
+  // Decisões travadas aqui (ver Docs/Fase4b_Ckesalth.md §1):
+  //   - MESAS: as 4 do anel ficam (P1.4 lista "mesa estratificada" como
+  //     marco nº 2 e os testes as pinam); NENHUMA mesa nova — e nenhum
+  //     herói tem mesa/montanha ao fundo: resort e refinaria ficam no
+  //     deserto plano, com palmeiras caídas.
+  //   - LAVA: a erupção saiu (scenarios.js), mas o lavapatch FICA no kit
+  //     de dressing — os testes da Fase 26 pinam as fendas de lava com
+  //     brasas (district-dressing.test.js) e a crosta emissiva
+  //     (emissiveMap 'ff7a1e'); remover quebraria o contrato. Fenda de
+  //     lava com brasa ≠ erupção vulcânica.
+  //   - AREIA MOVEDIÇA: segue SÓ visual (a mecânica de afundamento é
+  //     UE5, como já admite o comentário do kit) — o herói é um disco
+  //     grande legível como perigo, com palmeira meio-afundada, ossos e
+  //     lápides do Cemitério de Areia.
+  const concreteWhite = M('#f2ead8', { rough: .95 }); // branco-osso (P1.4)
+  const rust = M('#9a4a1a', { metal: .35, rough: .7 }); // ferrugem de refinaria (P1.4)
+  const oilBlack = M('#1a1512', { rough: .25, metal: .15 }); // preto-óleo (P1.4)
+  const poolGreen = M('#4a6b3a', { rough: .35, metal: .1 }); // piscina VERDE ESTAGNADA (errata p. 31: NÃO é lagoa de petróleo)
+  const tentClothA = M('#d8c49a', { rough: .95 });
+  const tentClothB = M('#b89a6a', { rough: .95 });
+  const palmTrunk = M('#6b4a2f', { rough: .95 });
+  const palmFrondMat = new THREE.MeshStandardMaterial({ color: '#7a6f3c', roughness: .95, side: THREE.DoubleSide });
+  const boneMat = M('#e8ddc0', { rough: .9 });
+  const sandDark = M('#a8875a', { rough: 1 });
+  const stoneMat = M('#8a8578', { rough: .95 });
+  const heroFireMat = new THREE.MeshStandardMaterial({ color: '#ff8c1a', emissive: '#ff6a00', emissiveIntensity: 1.5, roughness: .4 });
+  const lagoonFlameMat = new THREE.MeshStandardMaterial({ color: '#ff8c1a', emissive: '#ff6a00', emissiveIntensity: 1.5, roughness: .4 });
+  const lagoonFlameMats = [lagoonFlameMat];
+  // rng PRÓPRIO dos heróis (seed fixa — os heróis são canônicos e não
+  // variam por seed de partida); o rng compartilhado segue intocado.
+  const hrng = new SeededRng('ckesalth:heroes');
+  const heroes = new THREE.Group();
+  heroes.name = 'ckesalth-heroes';
+  // Palmeira CAÍDA (P1.4, elemento assinatura): tronco tombado no chão,
+  // raízes arrancadas numa ponta, coroa de frondes na outra. sink=true:
+  // meio-afundada na areia movediça (ponta enterrada).
+  function fallenPalm(parent, x, z, rotY, sink = false) {
+    const palm = new THREE.Group();
+    palm.name = 'ckesalth-fallen-palm';
+    palm.position.set(x, 0, z);
+    palm.rotation.y = rotY;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.22, .3, 6.5, 7), palmTrunk);
+    trunk.rotation.z = Math.PI / 2 - (sink ? .28 : .06);
+    trunk.position.y = sink ? .18 : .32;
+    trunk.castShadow = true;
+    const roots = new THREE.Mesh(new THREE.SphereGeometry(.95, 7, 5), palmTrunk);
+    roots.scale.set(1, .7, 1);
+    roots.position.set(-3.1, sink ? .2 : .45, 0);
+    palm.add(trunk, roots);
+    for (let i = -1; i <= 1; i++) {
+      const frond = new THREE.Mesh(new THREE.PlaneGeometry(1.7, .4), palmFrondMat);
+      frond.position.set(3.2, .35, i * .5);
+      frond.rotation.set(-1.2, 0, i * .5);
+      palm.add(frond);
+    }
+    parent.add(palm);
+    return palm;
+  }
+  // RESORT ABANDONADO (P1.4 marco nº 3; errata p. 31–32): prédio brutalista
+  // CURVO em ruína, concreto branco manchado de ferrugem, piscina verde
+  // estagnada com entulho, espreguiçadeira caída — em DESERTO PLANO, com
+  // palmeiras caídas. SEM mar, SEM montanhas, SEM mesas ao fundo. Centro
+  // (-70,-130), distrito do Resort Abandonado (d0, centro -95,-95).
+  const resort = new THREE.Group();
+  resort.name = 'ckesalth-resort';
+  resort.position.set(-70, 0, -130);
+  const resortMain = new THREE.Mesh(new THREE.BoxGeometry(18, 7, 6), concreteWhite);
+  resortMain.position.y = 3.5;
+  resortMain.name = 'ckesalth-resort-main';
+  resortMain.castShadow = true;
+  const stainFront = new THREE.Mesh(new THREE.BoxGeometry(18.2, 1.4, .14), rust);
+  stainFront.position.set(0, 1.8, 3.06);
+  const stainTop = new THREE.Mesh(new THREE.BoxGeometry(10, .14, 6.2), rust);
+  stainTop.position.set(-3, 7.05, 0);
+  const brokenColumn = new THREE.Mesh(new THREE.CylinderGeometry(.32, .42, 3, 8), concreteWhite);
+  brokenColumn.position.set(6, 1.5, 3.6);
+  brokenColumn.castShadow = true;
+  const roofSlab = new THREE.Mesh(new THREE.BoxGeometry(6, .5, 4), concreteWhite);
+  roofSlab.position.set(-6, .25, 5.5);
+  roofSlab.rotation.set(0, .4, .12);
+  roofSlab.name = 'ckesalth-resort-roof-slab';
+  const wing = (x, z, rotY) => {
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(5, 5.5, 3), concreteWhite);
+    seg.position.set(x, 2.75, z);
+    seg.rotation.y = rotY;
+    seg.castShadow = true;
+    return seg;
+  };
+  const resortPool = new THREE.Mesh(new THREE.BoxGeometry(7, .4, 4), poolGreen);
+  resortPool.position.set(6, .2, -6);
+  resortPool.name = 'ckesalth-resort-pool';
+  const poolScum = new THREE.Mesh(new THREE.BoxGeometry(5.5, .12, 3), M('#6b7a3a', { rough: .4 }));
+  poolScum.position.set(6, .44, -6);
+  const poolDebris = new THREE.Mesh(new THREE.BoxGeometry(1.2, .3, .8), rust);
+  poolDebris.position.set(4.5, .6, -6);
+  const lounger = new THREE.Mesh(new THREE.BoxGeometry(1.8, .25, .7), M('#8a6f4d', { rough: .9 }));
+  lounger.position.set(9, .35, -3);
+  lounger.rotation.y = .7;
+  lounger.name = 'ckesalth-resort-lounger';
+  resort.add(resortMain, stainFront, stainTop, brokenColumn, roofSlab,
+    wing(-8.5, 4, .45), wing(-11, 7, .9), wing(-11.5, 9.5, 1.35),
+    resortPool, poolScum, poolDebris, lounger);
+  fallenPalm(resort, -13, 4, .7);
+  fallenPalm(resort, 13, -7, -.5);
+  heroes.add(resort);
+  counts.resort++;
+  // VILAREJO DOS BEDUÍNOS (P1.4; PDF p. 30–31, 33–34): 3 tendas de tecido,
+  // fogueira, estandarte, ossos e toco de palmeira. Centro (80,-50),
+  // distrito do Vilarejo (d1, centro 95,-95) — o mesmo ponto do ringFinal.
+  const village = new THREE.Group();
+  village.name = 'ckesalth-bedouin-village';
+  village.position.set(80, 0, -50);
+  const tent = (x, z, cloth) => {
+    const g = new THREE.Group();
+    g.name = 'ckesalth-bedouin-tent';
+    g.position.set(x, 0, z);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(2.2, 2.6, 4), cloth);
+    cone.position.y = 1.3;
+    cone.rotation.y = Math.PI / 4;
+    cone.castShadow = true;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 3.2, 6), steel);
+    pole.position.y = 1.6;
+    g.add(cone, pole);
+    return g;
+  };
+  village.add(tent(-8, -3, tentClothA), tent(6, -5, tentClothB), tent(11, 7, tentClothA));
+  const fireRing = new THREE.Mesh(new THREE.TorusGeometry(.55, .13, 6, 12), stoneMat);
+  fireRing.rotation.x = Math.PI / 2;
+  fireRing.position.set(0, .13, 0);
+  const fireLog = new THREE.Mesh(new THREE.BoxGeometry(1, .14, .14), palmTrunk);
+  fireLog.position.set(0, .2, 0);
+  fireLog.rotation.y = .5;
+  const villageFlame = new THREE.Mesh(new THREE.ConeGeometry(.35, 1, 6), heroFireMat);
+  villageFlame.position.set(0, .8, 0);
+  villageFlame.name = 'ckesalth-village-fire';
+  village.add(fireRing, fireLog, villageFlame);
+  const bannerPole = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, 3, 6), steel);
+  bannerPole.position.set(-4, 1.5, 4);
+  const bannerCloth = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.1),
+    new THREE.MeshStandardMaterial({ color: '#9a4a1a', roughness: .9, side: THREE.DoubleSide }));
+  bannerCloth.position.set(-4, 2, 4);
+  bannerCloth.name = 'ckesalth-bedouin-banner';
+  village.add(bannerPole, bannerCloth);
+  const villageRib = new THREE.Mesh(new THREE.TorusGeometry(.34, .045, 5, 10, Math.PI), boneMat);
+  villageRib.position.set(10, .18, -2);
+  villageRib.rotation.y = .4;
+  const villageSkull = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .26), boneMat);
+  villageSkull.position.set(10.65, .11, -1.8);
+  villageSkull.rotation.y = .8;
+  village.add(villageRib, villageSkull);
+  const villageStump = new THREE.Mesh(new THREE.CylinderGeometry(.2, .26, .5, 8), palmTrunk);
+  villageStump.position.set(-10, .25, 6);
+  village.add(villageStump);
+  heroes.add(village);
+  counts.bedouinVillage++;
+  // REFINARIA (P1.4 marco nº 1; errata p. 35, foto 2): PUMPJACK (ausente em
+  // todo o código até aqui — grep zero), flare com chama, 2 tanques e
+  // oleoduto. Centro (-118,108), distrito da Refinaria (d2, centro -100,95).
+  const refinery = new THREE.Group();
+  refinery.name = 'ckesalth-refinery';
+  refinery.position.set(-118, 0, 108);
+  const pumpjack = new THREE.Group();
+  pumpjack.name = 'ckesalth-pumpjack';
+  pumpjack.position.set(-4, 0, -4);
+  const pjBase = new THREE.Mesh(new THREE.BoxGeometry(2.4, .5, 1.6), steel);
+  pjBase.position.y = .25;
+  const pjPost = new THREE.Mesh(new THREE.BoxGeometry(.3, 2.3, .3), steel);
+  pjPost.position.y = 1.15;
+  const pjLegA = new THREE.Mesh(new THREE.BoxGeometry(.22, 2.2, .22), steel);
+  pjLegA.position.set(-.9, 1.1, 0);
+  pjLegA.rotation.z = .18;
+  const pjLegB = new THREE.Mesh(new THREE.BoxGeometry(.22, 2.2, .22), steel);
+  pjLegB.position.set(.9, 1.1, 0);
+  pjLegB.rotation.z = -.18;
+  const pjBeam = new THREE.Mesh(new THREE.BoxGeometry(4.2, .35, .3), rust);
+  pjBeam.position.y = 2.3;
+  pjBeam.name = 'ckesalth-pumpjack-beam';
+  const horsehead = new THREE.Mesh(new THREE.BoxGeometry(.55, .85, .3), rust);
+  horsehead.position.set(2.05, -.35, 0);
+  const counterweight = new THREE.Mesh(new THREE.BoxGeometry(.6, .6, .34), steel);
+  counterweight.position.set(-1.95, .1, 0);
+  pjBeam.add(horsehead, counterweight);
+  pumpjack.add(pjBase, pjPost, pjLegA, pjLegB, pjBeam);
+  refinery.add(pumpjack);
+  const flareStack = new THREE.Mesh(new THREE.CylinderGeometry(.4, .7, 12, 8), steel);
+  flareStack.position.set(10, 6, 6);
+  flareStack.name = 'ckesalth-refinery-flare-stack';
+  const flareFlame = new THREE.Mesh(new THREE.ConeGeometry(.8, 3, 8), heroFireMat);
+  flareFlame.position.set(10, 13.5, 6);
+  flareFlame.name = 'ckesalth-refinery-flare-flame';
+  refinery.add(flareStack, flareFlame);
+  const tank = (x, z) => {
+    const g = new THREE.Group();
+    g.name = 'ckesalth-refinery-tank';
+    g.position.set(x, 0, z);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 3.2, 12), rust);
+    body.position.y = 1.6;
+    body.castShadow = true;
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, .25, 12), steel);
+    cap.position.y = 3.3;
+    const vent = new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, 1.2, 6), steel);
+    vent.rotation.z = Math.PI / 2;
+    vent.position.set(1.2, 3.5, 0);
+    g.add(body, cap, vent);
+    return g;
+  };
+  refinery.add(tank(-8, 6), tank(6, -8));
+  const pipe1 = new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, 6, 8), rust);
+  pipe1.rotation.z = Math.PI / 2;
+  pipe1.position.set(0, .5, 0);
+  const pipe2 = new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, 5, 8), rust);
+  pipe2.rotation.set(0, .6, Math.PI / 2);
+  pipe2.position.set(-2, .5, 4);
+  refinery.add(pipe1, pipe2);
+  heroes.add(refinery);
+  counts.refinery++;
+  // LAGOA DE ÓLEO EM CHAMAS (P1.4, elemento assinatura): disco de óleo negro
+  // r 9 m com 3 chamas + fagulhas/fumaça reais. Centro (-46,60), entre a
+  // Refinaria e o Terminal — visível do centro da arena e da refinaria.
+  const lagoon = new THREE.Group();
+  lagoon.name = 'ckesalth-oil-lagoon';
+  lagoon.position.set(-46, 0, 60);
+  const lagoonDisc = new THREE.Mesh(new THREE.CircleGeometry(9, 24), oilBlack);
+  lagoonDisc.rotation.x = -Math.PI / 2;
+  lagoonDisc.position.y = .12;
+  lagoonDisc.name = 'ckesalth-oil-lagoon-disc';
+  const lagoonRim = new THREE.Mesh(new THREE.RingGeometry(9, 10.2, 24), sandDark);
+  lagoonRim.rotation.x = -Math.PI / 2;
+  lagoonRim.position.y = .1;
+  lagoon.add(lagoonDisc, lagoonRim);
+  const lagoonFlames = [];
+  for (const [fx, fy, fz] of [[-3, 1.8, 1], [2.5, 1.6, -2], [.5, 2, 3.5]]) {
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(1.1, 3.2, 8), lagoonFlameMat);
+    flame.position.set(fx, fy, fz);
+    flame.name = 'ckesalth-oil-lagoon-flame';
+    lagoon.add(flame);
+    lagoonFlames.push(flame);
+  }
+  heroes.add(lagoon);
+  counts.oilLagoon++;
+  const lagoonEmitters = [
+    new Emitter(particles(scene), {
+      origin: { x: -46, y: 2.2, z: 60 },
+      rate: 3,
+      params: () => ({
+        dx: (hrng.next() - .5) * 4, dy: 0, dz: (hrng.next() - .5) * 4,
+        vx: (hrng.next() - .5) * 1.6, vy: 2.6 + hrng.next() * 2.4, vz: (hrng.next() - .5) * 1.6,
+        size: .24 + hrng.next() * .26, growth: -.03, life: .8 + hrng.next() * .7,
+        drag: .12, gravity: 2, alpha: .9,
+        color: [1, .68, .2], endColor: [.4, .1, .03],
+      }),
+    }),
+    new Emitter(particles(scene), {
+      origin: { x: -46, y: 2.6, z: 60 },
+      rate: 1.2,
+      params: () => ({
+        dx: (hrng.next() - .5) * 3, dy: 0, dz: (hrng.next() - .5) * 3,
+        vx: .6 + hrng.next() * .7, vy: 1.8 + hrng.next() * 1.2, vz: (hrng.next() - .5) * .7,
+        size: 1.2 + hrng.next() * 1, growth: 1, life: 3 + hrng.next() * 1.8,
+        drag: .4, gravity: -0.5, alpha: .28,
+        color: [.32, .28, .26], endColor: [.5, .48, .46],
+      }),
+    }),
+  ];
+  // AREIA MOVEDIÇA (P1.4; PDF p. 30): disco grande legível como perigo, com
+  // palmeira MEIO-AFUNDADA, ossos e as lápides do Cemitério de Areia
+  // (F2.2 §4: o cemitério como lugar nomeado não existia em código).
+  // Centro (95,130), distrito da Areia Movediça (d3, centro 100,95).
+  // SÓ visual — a mecânica de afundamento segue UE5 (comentário do kit).
+  const quicksand = new THREE.Group();
+  quicksand.name = 'ckesalth-quicksand';
+  quicksand.position.set(95, 0, 130);
+  const qsDisc = new THREE.Mesh(new THREE.CircleGeometry(10, 24), M('#c9b078', { rough: 1 }));
+  qsDisc.rotation.x = -Math.PI / 2;
+  qsDisc.position.y = .12;
+  qsDisc.name = 'ckesalth-quicksand-disc';
+  const qsWet = new THREE.Mesh(new THREE.CircleGeometry(5.5, 20), M('#7a5c3e', { rough: .6 }));
+  qsWet.rotation.x = -Math.PI / 2;
+  qsWet.position.y = .16;
+  qsWet.name = 'ckesalth-quicksand-wet';
+  const qsRing1 = new THREE.Mesh(new THREE.RingGeometry(7, 7.4, 24), M('#8a6f4d', { rough: 1 }));
+  qsRing1.rotation.x = -Math.PI / 2;
+  qsRing1.position.y = .14;
+  const qsRing2 = new THREE.Mesh(new THREE.RingGeometry(3, 3.4, 20), M('#8a6f4d', { rough: 1 }));
+  qsRing2.rotation.x = -Math.PI / 2;
+  qsRing2.position.y = .14;
+  quicksand.add(qsDisc, qsWet, qsRing1, qsRing2);
+  fallenPalm(quicksand, 3, -2, .4, true);
+  const qsRib = new THREE.Mesh(new THREE.TorusGeometry(.34, .045, 5, 10, Math.PI), boneMat);
+  qsRib.position.set(-4, .18, 3);
+  qsRib.rotation.y = .4;
+  const qsSkull = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .26), boneMat);
+  qsSkull.position.set(-3.35, .11, 3.2);
+  qsSkull.rotation.y = .8;
+  quicksand.add(qsRib, qsSkull);
+  const grave = (x, z, rotZ, rotY) => {
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(.9, 1.4, .18), M('#b5a98a', { rough: .95 }));
+    slab.position.set(x, .55, z);
+    slab.rotation.set(0, rotY, rotZ);
+    slab.name = 'ckesalth-sand-grave';
+    return slab;
+  };
+  quicksand.add(grave(-6, -4, .22, 0), grave(6, 5, -.18, .5), grave(0, 7, .12, 0));
+  heroes.add(quicksand);
+  counts.quicksand++;
+  // Fase 2.1 — marcos de identidade NUNCA são cullados (o passe a 4 Hz
+  // escondia os heróis além de 110 m; aqui resort/vila/refinaria/lagoa/
+  // areia vivem dentro da arena e têm que ficar).
+  propagateNoCull(heroes);
+  group.add(heroes);
   // mesas estratificadas (2 corpos = camadas sedimentares)
   // Os raios variam por instância no contrato procedural original. Os lotes
   // usam um cilindro unitário com raio médio por instância: a silhueta de
@@ -574,7 +902,39 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   dunes.instanceMatrix.needsUpdate = true;
   if (dunes.instanceColor) dunes.instanceColor.needsUpdate = true;
   group.add(dunes);
-  return { counts, animators: [flameFlicker(flameMats, flame, hazard, flareEmitters), ...flareEmitters.map((e) => (dt, t) => e.update(dt, t))] };
+  return {
+    counts,
+    animators: [
+      flameFlicker(flameMats, flame, hazard, flareEmitters),
+      ...flareEmitters.map((e) => (dt, t) => e.update(dt, t)),
+      lagoonFlameFlicker(lagoonFlameMats, lagoonFlames, hazard), // Fase 4b — a lagoa ingle com a fumaça tóxica, como a tocha
+      pumpjackRock(pjBeam),                                      // Fase 4b — o pumpjack balança (gangorra determinística)
+      ...lagoonEmitters.map((e) => (dt, t) => e.update(dt, t)),
+    ],
+  };
+}
+
+// Fase 4b — LAGOA DE ÓLEO × FUMAÇA TÓXICA: as 3 chamas da lagoa inglem
+// com o boost de fumaça (mesma gramática da tocha da refinaria, acima) e
+// recuam ao idle quando o hazard termina. Estado finito, sem alocação.
+function lagoonFlameFlicker(mats, flames, hazard) {
+  return (dt, t) => {
+    const boost = hazard?.kind === 'smoke' ? hazard.boost : 0;
+    const k = (1.2 + Math.sin(t * 10) * .25 + Math.sin(t * 21.3) * .1) * (1 + boost * 1.8);
+    for (const m of mats) m.emissiveIntensity = k;
+    for (let i = 0; i < flames.length; i++) {
+      flames[i].scale.y = .9 + Math.sin(t * 8.7 + i * 2.1) * .15 + boost * 1.5;
+    }
+  };
+}
+
+// Fase 4b — PUMPJACK: a gangorra balança ±0.16 rad a 1.4 rad/s (analítico
+// por t, determinístico, sem estado — a haste/cabeça de cavalo são filhas
+// da viga e acompanham a rotação).
+function pumpjackRock(beam) {
+  return (dt, t) => {
+    beam.rotation.z = Math.sin(t * 1.4) * .16;
+  };
 }
 
 // Fase 26/42 — fumaça tóxica (CKESALTH, W3 "Assassino Silencioso"): a tocha da
