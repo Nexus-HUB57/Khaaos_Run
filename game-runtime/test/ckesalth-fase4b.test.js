@@ -406,24 +406,6 @@ test('Fase 4b · outros mundos pinados (nada muda fora de Ckesalth)', () => {
   // nenhum herói de Ckesalth vaza para outro mundo
   for (const s of [barburhen, priadus, cigkv, arukheea]) {
     assert.equal(s.getObjectByName('ckesalth-heroes'), null, 'heróis de Ckesalth só em Ckesalth');
-  }
-});
 
-// ---------- animadores + reação à fumaça tóxica ----------
-
-test('Fase 4b · animadores rodam sem erro e o pumpjack balança', () => {
-  const { scene } = buildScene(SEED, 'Ckesalth', null, 'high');
-  const marks = scene.userData.worldMarks;
-  assert.ok(marks.animators.length >= 5, `${marks.animators.length} animadores (tocha + lagoa + pumpjack + emissores)`);
-  const beam = scene.getObjectByName('ckesalth-pumpjack-beam');
-  for (const fn of marks.animators) fn(1 / 60, 0);
-  assert.ok(Math.abs(beam.rotation.z) < 1e-9, 'gangorra no zero em t=0');
-  for (const fn of marks.animators) fn(1 / 60, 1.1);
-  assert.ok(Math.abs(beam.rotation.z) > 0.1, `gangorra balançou (rotation.z=${beam.rotation.z.toFixed(3)})`);
-  // t grande, estado finito
-  for (const fn of marks.animators) fn(1 / 60, 130);
-  assert.ok(Number.isFinite(beam.rotation.z), 'estado finito em t grande');
-  scene.traverse((o) => {
-
-// DIAG bisect 3/2 — testes 1–15 (até 'animadores'). Testes 16–18 removidos
-// temporariamente. Reverter após o diagnóstico.
+// DIAG bisect 4/2 — testes 1–14 (até 'outros mundos pinados'). Teste 15
+// removido temporariamente. Reverter após o diagnóstico.
