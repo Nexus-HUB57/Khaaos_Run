@@ -384,14 +384,14 @@ test('Fase 4b · posições canônicas idênticas em toda seed (heróis fixos, a
   assert.equal(heroPos(111), '-70,-130;80,-50;-118,108;-46,60;95,130', 'posições canônicas');
 });
 
-// DIAG bisect 7 — testes 1–13 + Barburhen, Priadus e CIGKV do teste 14.
-// Reverter após o diagnóstico.
-test('DIAG · Barburhen + Priadus + CIGKV pinados (blocos 1–3 do teste 14)', () => {
+test('Fase 4b · outros mundos pinados (nada muda fora de Ckesalth)', () => {
   const { scene: barburhen } = buildScene(SEED, 'Barburhen', null, 'high');
   assert.deepEqual(barburhen.userData.worldMarks.counts, {
     coolingTowers: 2, smokestacks: 3, pipeBridges: 1,
   }, 'Barburhen: só o anel industrial (a Fase 3 aberta é outra PR)');
   const { scene: priadus } = buildScene(SEED, 'Priadus', null, 'high');
+  // Priadus pinado COM os heróis da Fase 4a (#453, mergeada na main):
+  // o deepEqual original (só o anel) quebrou no merge da main.
   assert.deepEqual(priadus.userData.worldMarks.counts, {
     waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26,
     angkorTemple: 1, heroLake: 1, heroIsles: 3, heroBridges: 2, matadouro: 1,
@@ -400,4 +400,86 @@ test('DIAG · Barburhen + Priadus + CIGKV pinados (blocos 1–3 do teste 14)', (
   const { scene: cigkv } = buildScene(SEED, 'CIGKV', null, 'high');
   assert.equal(cigkv.userData.worldMarks.counts.armoryRing, 1, 'CIGKV: anel do pátio intacto');
   assert.equal(cigkv.userData.worldMarks.counts.officerHouses, 3, 'CIGKV: casas dos oficiais intactas');
+  const { scene: arukheea } = buildScene(SEED, 'Arukheea', null, 'high');
+  assert.equal(arukheea.userData.worldMarks.counts.sea, 1, 'Arukheea: mar intacto');
+  assert.equal(arukheea.userData.worldMarks.counts.sharks, 3, 'Arukheea: tubarões intactos');
+  // nenhum herói de Ckesalth vaza para outro mundo
+  // getObjectByName devolve undefined (não null) quando não acha — com
+  // assert/strict, undefined !== null; o `?? null` é o mesmo padrão do
+  // teste da Fase 4a (priadus-fase4a.test.js). Sem ele, este laço falhava
+  // sempre, mesmo sem nenhum herói vazando.
+  for (const s of [barburhen, priadus, cigkv, arukheea]) {
+    assert.equal(s.getObjectByName('ckesalth-heroes') ?? null, null, 'heróis de Ckesalth só em Ckesalth');
+  }
+});
+
+// ---------- animadores + reação à fumaça tóxica ----------
+
+test('Fase 4b · animadores rodam sem erro e o pumpjack balança', () => {
+  const { scene } = buildScene(SEED, 'Ckesalth', null, 'high');
+  const marks = scene.userData.worldMarks;
+  assert.ok(marks.animators.length >= 5, `${marks.animators.length} animadores (tocha + lagoa + pumpjack + emissores)`);
+  const beam = scene.getObjectByName('ckesalth-pumpjack-beam');
+  for (const fn of marks.animators) fn(1 / 60, 0);
+  assert.ok(Math.abs(beam.rotation.z) < 1e-9, 'gangorra no zero em t=0');
+  for (const fn of marks.animators) fn(1 / 60, 1.1);
+  assert.ok(Math.abs(beam.rotation.z) > 0.1, `gangorra balançou (rotation.z=${beam.rotation.z.toFixed(3)})`);
+  // t grande, estado finito
+  for (const fn of marks.animators) fn(1 / 60, 130);
+  assert.ok(Number.isFinite(beam.rotation.z), 'estado finito em t grande');
+  scene.traverse((o) => {
+    if (o.isMesh) assert.ok(Number.isFinite(o.position.x + o.position.y + o.position.z), 'posição finita');
+  });
+});
+
+test('Fase 4b · Ckesalth × smoke: a LAGOA ingle (chama ×) e recua ao idle', () => {
+  const { scene } = buildScene(SEED, 'Ckesalth', null, 'high');
+  const marks = scene.userData.worldMarks;
+  const flames = byName(scene, 'ckesalth-oil-lagoon-flame');
+  assert.equal(flames.length, 3, '3 chamas da lagoa');
+  const mat = flames[0].material;
+  for (const fn of marks.animators) fn(1 / 60, 1);
+  const baseIntensity = mat.emissiveIntensity;
+  const baseScale = flames[0].scale.y;
+  marks.applyHazard('smoke', 1, 180);
+  for (const fn of marks.animators) fn(1 / 60, 1); // mesmo t — o boost muda a chama
+  assert.ok(mat.emissiveIntensity > baseIntensity * 2, `lagoa incandesce (${mat.emissiveIntensity.toFixed(2)} > ${(baseIntensity * 2).toFixed(2)})`);
+  assert.ok(flames[0].scale.y > baseScale + 1, `chama cresce (${flames[0].scale.y.toFixed(2)} > ${(baseScale + 1).toFixed(2)})`);
+  // hazard termina → volta à base
+  marks.applyHazard(null, 0, 0);
+  for (const fn of marks.animators) fn(1 / 60, 1);
+  assert.ok(Math.abs(mat.emissiveIntensity - baseIntensity) < 1e-9, 'recuo ao idle');
+  // hazard alheio não queima a lagoa nem explode
+  assert.doesNotThrow(() => {
+    marks.applyHazard('acid', 1, 0);
+    for (const fn of marks.animators) fn(1 / 60, 1);
+    marks.applyHazard(null, 0, 0);
+  }, 'hazard alheio ignorado sem erro');
+});
+
+// ---------- decisões travadas (gaps 9 da auditoria) ----------
+
+test('Fase 4b · DECIDIDO: mesas do anel ficam (P1.4 marco nº 2), sem mesa nova', () => {
+  const scene = ckesalthScene();
+  assert.equal(scene.userData.worldMarks.counts.mesas, 4, '4 mesas do anel preservadas');
+  const bases = scene.getObjectByName('ckesalth-mesa-bases');
+  assert.ok(bases?.isInstancedMesh, 'mesas em lote instanciado');
+  assert.equal(bases.count, 4, 'nenhuma mesa nova');
+  // nenhum herói é mesa — os heróis são resort/vila/refinaria/lagoa/areia
+  for (const n of ['ckesalth-resort', 'ckesalth-bedouin-village', 'ckesalth-refinery', 'ckesalth-oil-lagoon', 'ckesalth-quicksand']) {
+    assert.ok(scene.getObjectByName(n), `${n} presente`);
+  }
+});
+
+test('Fase 4b · DECIDIDO: lavapatch fica no dressing (Fase 26 o pina); erupção segue fora', () => {
+  // A auditoria (gap 9) pediu "remover lavapatch ×2", mas os testes da
+  // Fase 26 pinam as fendas de lava com brasas (counts.lavapatch >= 2) e
+  // a crosta emissiva — remover quebraria o contrato. O que saiu foi a
+  // ERUPÇÃO (evento vulcânico), não a fenda com brasa.
+  const scenario = resolveScenario('Ckesalth');
+  const layout = getWorldLayout('F4B-LAVA', scenario.id);
+  const d = districtDressing(layout, scenario, { density: 1 });
+  assert.ok((d.counts.lavapatch ?? 0) >= 2, `fendas de lava com brasas no dressing (${d.counts.lavapatch ?? 0})`);
+  assert.notEqual(scenario.survival?.type, 'VOLCANIC_LAVA', 'erupção de lava não é cânon');
+  assert.equal(scenario.survival?.type, 'TOXIC_SMOKE', 'o cânon W3 é a fumaça tóxica');
 });
