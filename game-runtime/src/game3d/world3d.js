@@ -88,8 +88,8 @@ export const LIGHTING_PROFILES = Object.freeze({
     exposure: 1.12, envIntensity: .42,
     shadowBias: -0.00022, shadowNormalBias: .02,
   }),
-  Ckesalth: Object.freeze({ // terra de brasa — sol laranja duro, quente nas sombras
-    sunColor: '#ffb27a', sunIntensity: 2.45,
+  Ckesalth: Object.freeze({ // meio-dia no deserto — sol alto e BRANCO (P1.4, Fase 4b: era '#ffb27a' laranja de sol baixo; o laranja-chama segue como LUZ do fogo, não do sol), quente nas sombras
+    sunColor: '#ffe0b8', sunIntensity: 2.45,
     hemiSky: '#a06a58', hemiGround: '#4a3228', hemiIntensity: 1.12,
     fillColor: '#8a5a68', fillIntensity: 0.62,
     backColor: '#c88a4a', backIntensity: 0.5,
