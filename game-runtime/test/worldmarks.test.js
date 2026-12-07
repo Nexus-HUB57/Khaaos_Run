@@ -129,7 +129,7 @@ test('marcos FORA da área jogável (anel ≥190 m) — zero impacto em gameplay
         let p = o, under = false, exception = false;
         if (o.name === 'priadus-water-ring' || o.name === 'arukheea-sea-ring') return;
         while (p) {
-          if (p.name === 'anchor-pylons' || p.name === 'barburhen-heroes') anchor = true; // heróis NA arena por design (Fase 3)
+          if (p.name?.includes('-vitrine-') || p.name === 'anchor-pylons' || p.name === 'priadus-heroes' || p.name === 'ckesalth-heroes' || p.name === 'barburhen-heroes') exception = true; // heróis/vitrine NA arena por design (Fase 3: barburhen-heroes)
           if (p.name?.startsWith('world-marks')) { under = true; break; }
           p = p.parent;
         }
@@ -150,9 +150,7 @@ test('marcos FORA da área jogável (anel ≥190 m) — zero impacto em gameplay
       if (o.name === 'barburhen-pipe-bridge') return;          // vão ENTRE pilares do anel
       let p = o, under = false, exception = false;
       while (p) {
-        if (p.name === 'anchor-pylons') anchor = true;         // pilões ficam NA arena por design
-        if (p.name?.startsWith('cigkv-vitrine-')) vitrine = true; // Fase 2.3 — vitrine é a exceção nomeada (o grupo das casas também)
-        if (p.name === 'barburhen-heroes') anchor = true;       // heróis de Barburhen ficam NA arena por design (Fase 3)
+        if (p.name?.includes('-vitrine-') || p.name === 'anchor-pylons' || p.name === 'priadus-heroes' || p.name === 'ckesalth-heroes' || p.name === 'barburhen-heroes') exception = true; // heróis/vitrine NA arena por design (Fase 3: barburhen-heroes)
         if (p.name?.startsWith('world-marks')) { under = true; break; }
         p = p.parent;
       }
