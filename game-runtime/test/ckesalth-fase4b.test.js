@@ -390,8 +390,12 @@ test('Fase 4b · outros mundos pinados (nada muda fora de Ckesalth)', () => {
     coolingTowers: 2, smokestacks: 3, pipeBridges: 1,
   }, 'Barburhen: só o anel industrial (a Fase 3 aberta é outra PR)');
   const { scene: priadus } = buildScene(SEED, 'Priadus', null, 'high');
+  // Priadus pinado COM os heróis da Fase 4a (#453, mergeada na main):
+  // o deepEqual original (só o anel) quebrou no merge da main.
   assert.deepEqual(priadus.userData.worldMarks.counts, {
     waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26,
+    angkorTemple: 1, heroLake: 1, heroIsles: 3, heroBridges: 2, matadouro: 1,
+    heroFlora: 7, heroSkeletons: 2, heroCroc: 1, heroVulture: 1,
   }, 'Priadus pinado');
   const { scene: cigkv } = buildScene(SEED, 'CIGKV', null, 'high');
   assert.equal(cigkv.userData.worldMarks.counts.armoryRing, 1, 'CIGKV: anel do pátio intacto');
