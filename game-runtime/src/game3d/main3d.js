@@ -312,6 +312,14 @@ export class Game3D {
       this.post.setAcidTint(true);
       (this.scene.userData.postfx ??= {}).acidTint = true;
     }
+    // Fase 4a — P1.3: névoa alucinógena é o clima canônico de Priadus
+    // (SPORE_FOG F42): Priadus inicia com o tint violeta + warp sutil do
+    // grade (lerp 1,5 s in/out) e publica a flag p/ probes/audit em
+    // scene.userData.postfx — mesma gramática do tint ácido de Barburhen.
+    if (this.post && this.scenario?.id === 'Priadus') {
+      this.post.setSporeTint(true);
+      (this.scene.userData.postfx ??= {}).sporeTint = true;
+    }
   }
 
   // Fase 35 — reconstrói o composer pós troca de tier/setting (alvo raro:
@@ -953,7 +961,21 @@ export class Game3D {
     this.hud.feed('CIGKV', entry === 'belt' ? 'Cinto travado. Defesa de impacto ampliada.' : 'Entrada agressiva. Velocidade ampliada.');
     // Fase 2.1 (item 6) — em modo portal não há trem nem salto de porta:
     // avisa no rádio para o jogador não ficar esperando "PORTAS ABERTAS".
-    if (this.sim.trainT === null) this.hud.feed('ZU', 'Entrada pelo portal — em solo; neste mundo não há salto do trem.', '');
+    // Fase 4a — CAUSA CONFIRMADA do "nenhum aviso observado" no reteste ao
+    // vivo no CELULAR (2026-12-07): o feed('ZU', ...) acima EXISTE e roda,
+    // mas o painel do rádio é `display: none` em telas de toque
+    // (styles3d.css `@media (pointer: coarse) { .feed-panel, ... }`) — a
+    // mensagem entra no DOM e ninguém a vê no celular. O aviso agora vai
+    // TAMBÉM pelo toast grande central (hud.viewToast, Task 62 — fixo, sem
+    // regra de mídia que o esconda), visível em desktop e no celular. O
+    // feed continua como registro persistente no desktop. Não se mexe no
+    // CSS do painel (espaço de tela no touch é decisão de layout, não bug
+    // do aviso) — se o Lucas quiser o rádio persistente no celular, é
+    // follow-up de HUD, não desta fase.
+    if (this.sim.trainT === null) {
+      this.hud.feed('ZU', 'Entrada pelo portal — em solo; neste mundo não há salto do trem.', '');
+      this.hud.viewToast('MODO PORTAL — EM SOLO, SEM SALTO DO TREM');
+    }
     if (!this.isTouch()) this.renderer.domElement.requestPointerLock?.();
     this.playerWeapon = attachWeapon(this.playerOp.parts, this.playerOp.group, this.sim.player.weapon);
     // Fase 11 — ZU: o trem cruza a zona e o desembarque aéreo começa (só câmera;
