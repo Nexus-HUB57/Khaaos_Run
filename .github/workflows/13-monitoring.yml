@@ -56,7 +56,7 @@ jobs:
     name: Valida Prometheus + Grafana + métricas 2PC (estático)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Prometheus config parse
         run: |
@@ -163,9 +163,9 @@ jobs:
       ECONOMY_2PC_NODE_SECRET: khaaos-staging-ci-2pc-node-secret-0123456789abcdef0123456789abcdef
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm

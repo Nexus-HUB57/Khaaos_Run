@@ -3,11 +3,22 @@
 // promessa e devolve null em qualquer falha — o chamador mantém o fallback
 // procedural (zero regressão visual se o asset faltar).
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const cache = new Map();
 const failed = new Set();
-let loader = null;
+let loaderPromise = null;
+
+function getLoader() {
+  if (loaderPromise) return loaderPromise;
+  const pending = import('three/examples/jsm/loaders/GLTFLoader.js')
+    .then(({ GLTFLoader }) => new GLTFLoader());
+  const memoized = pending.catch((error) => {
+    if (loaderPromise === memoized) loaderPromise = null;
+    throw error;
+  });
+  loaderPromise = memoized;
+  return memoized;
+}
 
 function baseUrl() {
   try {
@@ -24,9 +35,8 @@ export function gltfAvailable(name) { return !failed.has(name) || cache.has(name
 export function loadGltfModel(name) {
   if (cache.has(name)) return cache.get(name);
   if (failed.has(name)) return Promise.resolve(null);
-  loader ??= new GLTFLoader();
   const url = `${baseUrl()}assets/models/${name}.gltf`;
-  const p = new Promise((resolve) => {
+  const p = getLoader().then((loader) => new Promise((resolve) => {
     try {
       loader.load(
         url,
@@ -45,6 +55,9 @@ export function loadGltfModel(name) {
       failed.add(name);
       resolve(null);
     }
+  })).catch(() => {
+    failed.add(name);
+    return null;
   });
   cache.set(name, p);
   return p;
@@ -58,5 +71,5 @@ export function cloneModel(group) {
 export function resetGltfCache() {
   cache.clear();
   failed.clear();
-  loader = null;
+  loaderPromise = null;
 }

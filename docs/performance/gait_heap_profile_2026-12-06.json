@@ -1,0 +1,373 @@
+{
+  "generatedAt": "2026-12-06T21:11:00.963Z",
+  "chromium": "/usr/bin/chromium",
+  "samplingInterval": 256,
+  "results": [
+    {
+      "label": "before",
+      "trial": 1,
+      "actors": 1000,
+      "frames": 1200,
+      "updates": 1200000,
+      "eventCount": 69000,
+      "elapsedMs": 1555,
+      "sampledBytes": 94715052,
+      "sampleCount": 348868,
+      "top": [
+        {
+          "stack": "window.runGaitBatch @ [v8]",
+          "sampledBytes": 74040512
+        },
+        {
+          "stack": "hypot @ [v8]",
+          "sampledBytes": 14604828
+        },
+        {
+          "stack": "push @ [v8]",
+          "sampledBytes": 5336112
+        },
+        {
+          "stack": "advanceGait @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 506784
+        },
+        {
+          "stack": "gaitEvents @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 128992
+        },
+        {
+          "stack": "strideLengthM @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 37488
+        },
+        {
+          "stack": "ewma @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 36960
+        },
+        {
+          "stack": "max @ [v8]",
+          "sampledBytes": 6336
+        },
+        {
+          "stack": "speedNormFromMps @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 6072
+        },
+        {
+          "stack": "exp @ [v8]",
+          "sampledBytes": 5808
+        },
+        {
+          "stack": "(V8 API) @ [v8]",
+          "sampledBytes": 4240
+        },
+        {
+          "stack": "(IDLE_EXTERNAL) @ [v8]",
+          "sampledBytes": 600
+        }
+      ]
+    },
+    {
+      "label": "before",
+      "trial": 2,
+      "actors": 1000,
+      "frames": 1200,
+      "updates": 1200000,
+      "eventCount": 69000,
+      "elapsedMs": 1357,
+      "sampledBytes": 95098092,
+      "sampleCount": 350250,
+      "top": [
+        {
+          "stack": "window.runGaitBatch @ [v8]",
+          "sampledBytes": 74124416
+        },
+        {
+          "stack": "hypot @ [v8]",
+          "sampledBytes": 14568048
+        },
+        {
+          "stack": "push @ [v8]",
+          "sampledBytes": 5467640
+        },
+        {
+          "stack": "advanceGait @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 484472
+        },
+        {
+          "stack": "gaitEvents @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 328704
+        },
+        {
+          "stack": "ewma @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 44352
+        },
+        {
+          "stack": "strideLengthM @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 38808
+        },
+        {
+          "stack": "nextOf @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 12408
+        },
+        {
+          "stack": "exp @ [v8]",
+          "sampledBytes": 9300
+        },
+        {
+          "stack": "speedNormFromMps @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 8976
+        },
+        {
+          "stack": "max @ [v8]",
+          "sampledBytes": 6072
+        },
+        {
+          "stack": "(V8 API) @ [v8]",
+          "sampledBytes": 3432
+        }
+      ]
+    },
+    {
+      "label": "before",
+      "trial": 3,
+      "actors": 1000,
+      "frames": 1200,
+      "updates": 1200000,
+      "eventCount": 69000,
+      "elapsedMs": 1313,
+      "sampledBytes": 94924044,
+      "sampleCount": 349633,
+      "top": [
+        {
+          "stack": "window.runGaitBatch @ [v8]",
+          "sampledBytes": 74018864
+        },
+        {
+          "stack": "hypot @ [v8]",
+          "sampledBytes": 14532408
+        },
+        {
+          "stack": "push @ [v8]",
+          "sampledBytes": 5445420
+        },
+        {
+          "stack": "advanceGait @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 486968
+        },
+        {
+          "stack": "gaitEvents @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 327632
+        },
+        {
+          "stack": "strideLengthM @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 40392
+        },
+        {
+          "stack": "ewma @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 36168
+        },
+        {
+          "stack": "nextOf @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 9504
+        },
+        {
+          "stack": "speedNormFromMps @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 8976
+        },
+        {
+          "stack": "max @ [v8]",
+          "sampledBytes": 6864
+        },
+        {
+          "stack": "exp @ [v8]",
+          "sampledBytes": 6336
+        },
+        {
+          "stack": "(V8 API) @ [v8]",
+          "sampledBytes": 3648
+        }
+      ]
+    },
+    {
+      "label": "after",
+      "trial": 1,
+      "actors": 1000,
+      "frames": 1200,
+      "updates": 1200000,
+      "eventCount": 69000,
+      "elapsedMs": 814,
+      "sampledBytes": 51365888,
+      "sampleCount": 191564,
+      "top": [
+        {
+          "stack": "window.runGaitBatch @ [v8]",
+          "sampledBytes": 36080820
+        },
+        {
+          "stack": "hypot @ [v8]",
+          "sampledBytes": 14600520
+        },
+        {
+          "stack": "advanceGait @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 455204
+        },
+        {
+          "stack": "appendGaitEvents @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 97160
+        },
+        {
+          "stack": "ewma @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 58532
+        },
+        {
+          "stack": "strideLengthM @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 46200
+        },
+        {
+          "stack": "max @ [v8]",
+          "sampledBytes": 8976
+        },
+        {
+          "stack": "speedNormFromMps @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 7656
+        },
+        {
+          "stack": "exp @ [v8]",
+          "sampledBytes": 5544
+        },
+        {
+          "stack": "(V8 API) @ [v8]",
+          "sampledBytes": 4300
+        },
+        {
+          "stack": "(IDLE_EXTERNAL) @ [v8]",
+          "sampledBytes": 656
+        },
+        {
+          "stack": "(PARSER) @ [v8]",
+          "sampledBytes": 320
+        }
+      ]
+    },
+    {
+      "label": "after",
+      "trial": 2,
+      "actors": 1000,
+      "frames": 1200,
+      "updates": 1200000,
+      "eventCount": 69000,
+      "elapsedMs": 952,
+      "sampledBytes": 51389696,
+      "sampleCount": 191650,
+      "top": [
+        {
+          "stack": "window.runGaitBatch @ [v8]",
+          "sampledBytes": 36113172
+        },
+        {
+          "stack": "hypot @ [v8]",
+          "sampledBytes": 14594200
+        },
+        {
+          "stack": "advanceGait @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 464172
+        },
+        {
+          "stack": "appendGaitEvents @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 92768
+        },
+        {
+          "stack": "ewma @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 52536
+        },
+        {
+          "stack": "strideLengthM @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 46200
+        },
+        {
+          "stack": "exp @ [v8]",
+          "sampledBytes": 7392
+        },
+        {
+          "stack": "speedNormFromMps @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 7392
+        },
+        {
+          "stack": "max @ [v8]",
+          "sampledBytes": 5808
+        },
+        {
+          "stack": "(V8 API) @ [v8]",
+          "sampledBytes": 3432
+        },
+        {
+          "stack": "(BYTECODE_COMPILER) @ [v8]",
+          "sampledBytes": 1424
+        },
+        {
+          "stack": "(IDLE_EXTERNAL) @ [v8]",
+          "sampledBytes": 1200
+        }
+      ]
+    },
+    {
+      "label": "after",
+      "trial": 3,
+      "actors": 1000,
+      "frames": 1200,
+      "updates": 1200000,
+      "eventCount": 69000,
+      "elapsedMs": 854,
+      "sampledBytes": 51236736,
+      "sampleCount": 191097,
+      "top": [
+        {
+          "stack": "window.runGaitBatch @ [v8]",
+          "sampledBytes": 35962824
+        },
+        {
+          "stack": "hypot @ [v8]",
+          "sampledBytes": 14581572
+        },
+        {
+          "stack": "advanceGait @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 472032
+        },
+        {
+          "stack": "appendGaitEvents @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 86384
+        },
+        {
+          "stack": "ewma @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 57068
+        },
+        {
+          "stack": "strideLengthM @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 49896
+        },
+        {
+          "stack": "max @ [v8]",
+          "sampledBytes": 7152
+        },
+        {
+          "stack": "speedNormFromMps @ http://127.0.0.1:36189/gait.js",
+          "sampledBytes": 7128
+        },
+        {
+          "stack": "exp @ [v8]",
+          "sampledBytes": 6600
+        },
+        {
+          "stack": "(V8 API) @ [v8]",
+          "sampledBytes": 4512
+        },
+        {
+          "stack": "(IDLE_EXTERNAL) @ [v8]",
+          "sampledBytes": 656
+        },
+        {
+          "stack": "(PARSER) @ [v8]",
+          "sampledBytes": 320
+        }
+      ]
+    }
+  ]
+}

@@ -290,6 +290,20 @@ export class Game3D {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.24;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // Fase 3 — perda de contexto WebGL: sem este listener, um context lost
+    // (renderização por software, aba em background) deixa a tela preta sem
+    // deixar rastro — hipótese aberta da Fase 2.1 (item 1). Com ele, o
+    // jogador vê o aviso no rádio e o console registra o momento exato do
+    // salto; preventDefault permite a restauração do contexto.
+    this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      console.warn('[Khaaos] contexto WebGL perdido — a tela pode ficar preta até a restauração.');
+      this.hud?.feed('ZU', 'Contexto WebGL perdido — se a tela ficar preta, aguarde a restauração ou recarregue.', 'bad');
+    });
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      console.info('[Khaaos] contexto WebGL restaurado.');
+      this.hud?.feed('ZU', 'Contexto WebGL restaurado.', 'good');
+    });
     addEventListener('resize', () => {
       this.camera.aspect = innerWidth / innerHeight;
       this.camera.updateProjectionMatrix();
@@ -312,6 +326,14 @@ export class Game3D {
     if (this.post && this.scenario?.id === 'Barburhen') {
       this.post.setAcidTint(true);
       (this.scene.userData.postfx ??= {}).acidTint = true;
+    }
+    // Fase 4a — P1.3: névoa alucinógena é o clima canônico de Priadus
+    // (SPORE_FOG F42): Priadus inicia com o tint violeta + warp sutil do
+    // grade (lerp 1,5 s in/out) e publica a flag p/ probes/audit em
+    // scene.userData.postfx — mesma gramática do tint ácido de Barburhen.
+    if (this.post && this.scenario?.id === 'Priadus') {
+      this.post.setSporeTint(true);
+      (this.scene.userData.postfx ??= {}).sporeTint = true;
     }
   }
 
