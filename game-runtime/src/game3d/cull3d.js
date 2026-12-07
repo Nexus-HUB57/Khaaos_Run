@@ -62,3 +62,25 @@ export function cullDecide({ dist = 0, radius = null, baseVisible = true, hidden
   const d = Math.max(0, dist);
   return hidden ? d < radius + CULL.hysteresisM : d < radius;
 }
+
+// ---------- Fase 2.3 — recuo da câmera TPS/espectador (puro, testável) ----------
+// O raycast parte do olho e puxa a câmera para `blocked.distance − .3` ao
+// atingir qualquer Box/Cylinder — com piso de 0,5 m. Qualquer poste/caixa a
+// menos de 0,8 m atrás do olho grudava a câmera NA CABEÇA (reprodução ao
+// vivo: partidas 3–5 do reteste da PR #447, no spawn). Regra nova:
+//   • hits a menos de nearM (0,9 m) do olho são IGNORADOS — a câmera já
+//     passou por eles (são o próprio equipamento do jogador ou clutter
+//     colado); puxar a câmera para a frente deles a enfia na cabeça;
+//   • o recuo mínimo é minM (1,2 m) — a câmera nunca senta dentro da cabeça.
+// Sem hits válidos a câmera fica no alvo (len). Só Box/Cylinder bloqueiam
+// (mesma gramática do main3d — paredes/caixas/postes, nunca o chão/plano).
+export function cameraBlockDistance({ hits = [], len = 0 } = {}) {
+  const NEAR_M = 0.9, MIN_M = 1.2;
+  // primeiro bloqueador VÁLIDO: Box/Cylinder além do campo próximo (um hit
+  // colado é ignorado, mas o próximo atrás dele ainda bloqueia).
+  const blocked = (hits ?? []).find((h) =>
+    (h?.object?.geometry?.type === 'BoxGeometry' || h?.object?.geometry?.type === 'CylinderGeometry')
+    && h.distance > NEAR_M);
+  if (!blocked || !(blocked.distance < len)) return len;
+  return Math.max(MIN_M, blocked.distance - 0.3);
+}

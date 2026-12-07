@@ -97,7 +97,7 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   const concrete = M('#8d8a80', { rough: .92 });
   const wood = M('#6e5433');
   const steel = M('#4c4f55', { metal: .6, rough: .45 });
-  const counts = { watchtowers: 0, targets: 0, masts: 0, armoryRing: 0, holowall: 0, officerHouses: 0, dirtRoad: 0, mudPatches: 0, puddles: 0 };
+  const counts = { watchtowers: 0, targets: 0, masts: 0, armoryRing: 0, holowall: 0, officerHouses: 0, dirtRoad: 0, mudPatches: 0, puddles: 0, vitrineRing: 0, vitrineHolowall: 0, vitrineHouses: 0, vitrineRoad: 0, vitrineMudPatches: 0, vitrinePuddles: 0 };
   // Fase 2 (P1) — PÁTIO DE ARMAMENTO: anel de energia CIANO (#00E5FF), a
   // assinatura do CIGKV. Anel no horizonte (r ≥ 190 m, fora da área jogável),
   // visível como marco nomeável sem HUD.
@@ -193,6 +193,70 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
     puddle.position.set(roadSpot.x + along * dirX + lat * latX, 0.16, roadSpot.z + along * dirZ + lat * latZ);
     group.add(puddle);
     counts.puddles++;
+  }
+  // Fase 2.3 — VITRINE DO CIGKV (auditoria Fase 2.2, gap 1; regra P1 nº 3):
+  // os marcos do anel (r 205–340 m) EXISTEM mas são invisíveis no jogo —
+  // a 290 m do spawn, em média, com 43% de névoa e 1,2° de tamanho angular
+  // (casas), só ~40% deles cai no frustum do olhar inicial. A vitrine é a
+  // SEGUNDA INSTÂNCIA dos mesmos marcos, FIXA e DENTRO da área jogável, no
+  // corredor livre entre a estação e o centro (spawn (0,150) → centro):
+  // anel-portal a 76 m, holowall a 64 m, 3 casas pastéis a ~58 m, rua de
+  // terra com poças a ~59 m — todos ≤100 m do spawn, de frente para ele,
+  // com névoa <4% e tamanho angular 5–15°. Os marcos do anel NÃO saem
+  // (regra dura: marco nunca sai do cenário para ganhar FPS) — a vitrine
+  // SOMA, não substitui. Posições FIXAS (zero rng — os marcos do anel
+  // mantêm as mesmas posições determinísticas de antes); sem colliders,
+  // como todo marco deste arquivo; materiais reutilizados (anel/holowall/
+  // pastéis/madeira/lama/poça — nenhuma textura nova, +15 meshes).
+  // Folga verificada em 200 seeds: nenhuma estrutura alta (h > 6 m) invade
+  // a vitrine; o corredor estação→centro é livre de estruturas.
+  const VITRINE_SPAWN = { x: 0, z: 150 }; // SCENARIOS.CIGKV.playerSpawn
+  const faceSpawn = (x, z) => Math.atan2(VITRINE_SPAWN.x - x, VITRINE_SPAWN.z - z);
+  const vitrineRing = new THREE.Mesh(new THREE.TorusGeometry(10, .55, 8, 40), armoryMat);
+  vitrineRing.name = 'cigkv-vitrine-ring';
+  vitrineRing.position.set(-25, 10, 76);
+  vitrineRing.rotation.y = faceSpawn(-25, 76);
+  group.add(vitrineRing);
+  counts.vitrineRing++;
+  const vitrineHolo = new THREE.Mesh(new THREE.PlaneGeometry(12, 7), holoMat);
+  vitrineHolo.name = 'cigkv-vitrine-holowall';
+  vitrineHolo.position.set(-2, 3.5, 86);
+  vitrineHolo.rotation.y = faceSpawn(-2, 86);
+  group.add(vitrineHolo);
+  counts.vitrineHolowall++;
+  for (let i = 0; i < 3; i++) {
+    const house = new THREE.Group();
+    house.name = 'cigkv-vitrine-officer-house';
+    const body = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 4), M(officerPastels[i], { rough: .92 }));
+    body.position.set(0, 1.5, 0);
+    const roof = new THREE.Mesh(frustumPrism({ wB: 5.4, wT: 1, lB: 4.4, lT: 1, h: 1.6 }), officerWood);
+    roof.position.set(0, 3.8, 0);
+    if (i === 2) roof.rotation.z = .12; // ruína: telhado tombado (igual ao anel)
+    house.add(body, roof);
+    house.position.set([-39, -25, -11][i], 0, [94, 96, 94][i]);
+    group.add(house);
+    counts.vitrineHouses++;
+  }
+  const vitrineRoad = new THREE.Mesh(new THREE.BoxGeometry(56, 0.12, 9), dirtRoadMat);
+  vitrineRoad.name = 'cigkv-vitrine-dirt-road';
+  vitrineRoad.position.set(-25, 0.06, 106);
+  group.add(vitrineRoad);
+  counts.vitrineRoad++;
+  for (let i = 0; i < 4; i++) {
+    const mud = new THREE.Mesh(new THREE.CircleGeometry([3.6, 4.4, 3.2, 4.0][i], 20), mudMat);
+    mud.name = 'cigkv-vitrine-mud-patch';
+    mud.rotation.x = -Math.PI / 2;
+    mud.position.set(-25 + [-20, -7, 6, 19][i], 0.14, 106 + [-2, 2.5, -1.5, 1][i]);
+    group.add(mud);
+    counts.vitrineMudPatches++;
+  }
+  for (let i = 0; i < 5; i++) {
+    const puddle = new THREE.Mesh(new THREE.CircleGeometry([1.8, 2.2, 1.5, 2.4, 1.7][i], 20), puddleMat);
+    puddle.name = 'cigkv-vitrine-puddle';
+    puddle.rotation.x = -Math.PI / 2;
+    puddle.position.set(-25 + [-22, -11, 0, 11, 22][i], 0.16, 106 + [2, -2.5, 1.5, -1, 2.5][i]);
+    group.add(puddle);
+    counts.vitrinePuddles++;
   }
   // torres de vigia no anel
   for (let i = 0; i < 4; i++) {
