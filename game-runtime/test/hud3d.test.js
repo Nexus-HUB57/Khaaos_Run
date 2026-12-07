@@ -288,6 +288,7 @@ test('HUD3D renders normal, mythical, downed and recovery-countdown states', () 
   p.abilityState = { ...p.abilityState, cooldownTicks: 15, effect: 'terminalScan', activeTicks: 1, targetTerminalId: sim.terminals[0].id };
   p.dropPhase = 'sky';
   p.y = 79;
+  p.onGround = false; // queda real: fora do chão (Fase 2.1 — o HUD só mostra queda fora do chão)
   p.knocked = true;
   p.knockT = 7;
   p.downedCount = 1;
@@ -349,6 +350,7 @@ test('HUD3D renders normal, mythical, downed and recovery-countdown states', () 
   p.knockT = 1.4;
   p.reviveProgress = 0;
   p.dropPhase = 'parachute';
+  p.onGround = false; // queda real: fora do chão (Fase 2.1)
   p.abilityState.cooldownTicks = 0;
   p.weaponSkin = null;
   p.weapon = 'sucata';
@@ -400,6 +402,26 @@ test('HUD3D renders normal, mythical, downed and recovery-countdown states', () 
   assert.equal(doc.get('weaponName').textContent, '—');
   assert.equal(doc.get('abilityStatus').textContent, 'Q · PRONTA');
   assert.equal(doc.get('altimeter').classList.contains('visible'), false);
+});
+
+// Fase 2.1 (item 4) — reteste ao vivo: altímetro preso em "PARAQUEDAS 001 m"
+// após o pouso. Em solo não há queda: mesmo com dropPhase residual, o HUD
+// mostra 000 e esconde o altímetro; no ar, a queda continua sendo exibida.
+test('HUD3D: altímetro mostra 000 em solo mesmo com dropPhase residual', () => {
+  const { doc, sim, hud } = makeHud();
+  const p = sim.player;
+  hud.mmLimiter = { ready: () => true };
+  p.dropPhase = 'chute';
+  p.y = 1;
+  p.onGround = true;
+  hud.update(.1, {});
+  assert.equal(doc.get('altValue').textContent, '000');
+  assert.equal(doc.get('altimeter').classList.contains('visible'), false);
+  p.onGround = false;
+  hud.update(.1, {});
+  assert.equal(doc.get('altValue').textContent, '001');
+  assert.equal(doc.get('altPhase').textContent, 'PARAQUEDAS');
+  assert.equal(doc.get('altimeter').classList.contains('visible'), true);
 });
 
 test('HUD3D stages, replays and clears the court-ata timeline and end modal', () => {

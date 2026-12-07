@@ -514,7 +514,9 @@ export class HUD {
     $('#fragCount').textContent = `×${p.inventory.frag ?? 0}`;
     $('#glooCount').textContent = `×${p.inventory.gloo ?? 0}`;
     // Fase 4 — altímetro da infiltração aérea
-    const dropping = !!p.dropPhase;
+    // Fase 2.1 (item 4) — guarda defensiva: em solo não há queda, mesmo que
+    // a sim deixe um dropPhase residual — o altímetro mostra 000 e some.
+    const dropping = !!p.dropPhase && !p.onGround;
     $('#altimeter').classList.toggle('visible', dropping);
     if (dropping) {
       const alt = Math.max(0, Math.round(p.y));

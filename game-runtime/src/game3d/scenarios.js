@@ -56,7 +56,7 @@ export const SCENARIOS = Object.freeze({
     shortLabel: 'BARBURHEN / W1',
     mapLabel: 'Ruínas Urbanas de Barburhen',
     sectorNames: ['Área Urbana e Comercial', 'Setor Industrial', 'Parque Abandonado', 'Zona de Extração', 'Terminal ZEX'],
-    playerSpawn: { x: 90, z: 150 },
+    playerSpawn: { x: 80, z: 125 }, // Fase 2.1 — dentro do anel inicial (170 m): o spawn antigo (90,150), a 174.9 m, nascia FORA do anel e o jogador perdia VL desde o 1º segundo em modo portal (reteste ao vivo: VL 100→66 em Priadus antes de qualquer salto)
     ringDamageMultiplier: 1.5,
     krcMultiplier: 1.0,
     xpMultiplier: 1.25,
@@ -73,7 +73,7 @@ export const SCENARIOS = Object.freeze({
     shortLabel: 'PRIADUS / W2',
     mapLabel: 'Selva Hostil de Priadus',
     sectorNames: ['Área Pantanosa', 'Bosque', 'Área de Caça', 'Templo Antigo', 'Terminal ZEX'],
-    playerSpawn: { x: -90, z: 150 },
+    playerSpawn: { x: -80, z: 125 }, // Fase 2.1 — dentro do anel inicial (170 m): o spawn antigo (-90,150), a 174.9 m, nascia FORA do anel (ver Barburhen)
     ringDamageMultiplier: 1.75,
     krcMultiplier: 1.5,
     xpMultiplier: 1.5,
@@ -97,7 +97,7 @@ export const SCENARIOS = Object.freeze({
     shortLabel: 'CKESALTH / W3',
     mapLabel: 'Refinaria de Ckesalth',
     sectorNames: ['Resort Abandonado', 'Vilarejo dos Beduínos', 'Refinaria de Petróleo', 'Areia Movediça', 'Terminal ZEX'],
-    playerSpawn: { x: 150, z: -90 },
+    playerSpawn: { x: 125, z: -80 }, // Fase 2.1 — dentro do anel inicial (170 m): o spawn antigo (150,-90), a 174.9 m, nascia FORA do anel (ver Barburhen)
     ringDamageMultiplier: 2,
     krcMultiplier: 2.25,
     xpMultiplier: 2.0,
@@ -117,7 +117,7 @@ export const SCENARIOS = Object.freeze({
     shortLabel: 'ARUKHEEA / W4',
     mapLabel: 'Ilha dos Gritos Calados', // F42 — README: "Ilha dos Gritos Calados" (antes: 'Ilha GriCa')
     sectorNames: ['Bosque dos Perdidos', 'Prisão do Sol da Noite', 'Fábrica / Cemitério das Baleias', 'Marina Fantasma', 'Terminal ZEX'],
-    playerSpawn: { x: -150, z: -90 },
+    playerSpawn: { x: -125, z: -80 }, // Fase 2.1 — dentro do anel inicial (170 m): o spawn antigo (-150,-90), a 174.9 m, nascia FORA do anel (ver Barburhen)
     ringDamageMultiplier: 2.25,
     krcMultiplier: 3.5,
     xpMultiplier: 3.0,

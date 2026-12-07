@@ -28,7 +28,9 @@ test('Barburhen resolve o MUNDO DA DESTRUIÇÃO (diretiva W1) e mapeia os setore
   assert.deepEqual(layout.sectors.map((sector) => sector.name), [
     'ÁREA URBANA E COMERCIAL', 'SETOR INDUSTRIAL', 'PARQUE ABANDONADO', 'ZONA DE EXTRAÇÃO', 'TERMINAL ZEX',
   ]);
-  assert.deepEqual(layout.playerSpawn, { x: 90, z: 150 });
+  // Fase 2.1 (item 5): spawn dentro do anel inicial (170 m) — o antigo
+  // (90,150), a 174.9 m, nascia FORA do anel e o jogador tomava dano desde o 1º segundo.
+  assert.deepEqual(layout.playerSpawn, { x: 80, z: 125 });
   assert.ok(layout.lootSpots.every((spot) => spot.sectorId && spot.lootZone));
   assert.equal(getWorldLayout('BARBURHEN-TEST', scenario.id), layout);
 });

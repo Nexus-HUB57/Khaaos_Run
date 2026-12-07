@@ -260,6 +260,21 @@ export class Game3D {
     sens?.addEventListener('input', () => commit({ sens: Number(sens.value) / 100 }));
   }
 
+  // Fase 2.1 (item 2) — alterna o painel GFX por teclado (F3): com o ponteiro
+  // travado (startMatch trava o canvas), o botão #gfxBtn é inalcançável por
+  // clique — no reteste, 6 tentativas não abriram o painel. Ao ABRIR, sai do
+  // pointer lock para que tier/checkboxes sejam clicáveis; ao fechar, o
+  // ponteiro volta a ser travado no próximo clique no canvas (regra do
+  // startMatch). Mesmo toggle do botão — sem duplicar a lógica de sync.
+  toggleGfxPanel() {
+    const panel = document.querySelector('#gfxPanel');
+    if (!panel) return;
+    const opening = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden');
+    if (opening && this.pointerLocked) document.exitPointerLock();
+    this.audio?.ui?.();
+  }
+
   // ---------- infra (protegidos: reusados pelo OnlineGame3D) ----------
   initRenderer() {
     this.renderer = new THREE.WebGLRenderer({ canvas: document.querySelector('#arena3d'), antialias: true, powerPreference: 'high-performance' });
@@ -617,7 +632,11 @@ export class Game3D {
       this.firstPersonRig.add(this.firstPersonWeapon.group);
       // Task 59 — viewmodel canônico: arma à DIREITA da mira e angulada p/ dentro
       // (antes: x=0 — a arma de costas cobria a mira no centro da tela)
-      this.firstPersonWeapon.group.position.set(.15, -.16, -.66);
+      // Fase 2.1 (item 7) — viewmodel afastado da câmera (.15,-.16,-.66 →
+      // .17,-.19,-.80): a pistola escura muito perto da câmera lia como um
+      // "bloco preto gigante" no canto inferior direito. Ajuste de sensação,
+      // a validar ao vivo — o modelo em si é pequeno (0.07×0.12×0.3 m).
+      this.firstPersonWeapon.group.position.set(.17, -.19, -.8);
       this.firstPersonWeapon.group.rotation.set(-.07, .1, 0);
     }
     this.camKick = 0; // recuo visual do disparo (só câmera, não afeta a mira)
@@ -673,6 +692,21 @@ export class Game3D {
       if (k === 'c' && !e.repeat) this.input.crouch = !this.input.crouch; // Fase 5 — agachar (toggle)
       // Task 62 — alternância 1ª/3ª pessoa (V)
       if (k === 'v' && !e.repeat) this.toggleView();
+      // Fase 2.1 (item 2) — F3 alterna o painel GFX mesmo com o ponteiro
+      // travado: o botão #gfxBtn é inalcançável sob pointer lock (startMatch
+      // trava o ponteiro; só ESC liberava). Ao abrir, sai do pointer lock
+      // para os checkboxes serem clicáveis.
+      if (k === 'f3' && !e.repeat) { e.preventDefault(); this.toggleGfxPanel(); }
+      // Fase 2.1 (item 6) — Espaço/Enter com o modal do Zu aberto inicia a
+      // partida (entrada agressiva, o CTA primário do modal): os botões do
+      // modal eram só de clique e o Espaço no lobby não fazia nada — quem
+      // abria ?scenario=priadus e apertava Espaço esperava para sempre.
+      // Controles de formulário (select/input/botão focado) ficam com o
+      // comportamento nativo — sem duplo startMatch.
+      if (this.zuOpen && (k === ' ' || k === 'enter') && !e.repeat
+        && !/^(SELECT|INPUT|BUTTON|TEXTAREA)$/.test(e.target?.tagName ?? '')) {
+        this.startMatch('rush');
+      }
       // F72 — POV INTERIOR da viagem (X): câmera sentada no lugar 0 do comboio
       if (k === 'x' && !e.repeat && this.trainRide && !this.trainRide.done) {
         const mode = this.trainRide.toggleCameraMode();
@@ -917,6 +951,9 @@ export class Game3D {
     this.hud.hideZu();
     this.hud.setMatchStatus('RING EM OPERAÇÃO');
     this.hud.feed('CIGKV', entry === 'belt' ? 'Cinto travado. Defesa de impacto ampliada.' : 'Entrada agressiva. Velocidade ampliada.');
+    // Fase 2.1 (item 6) — em modo portal não há trem nem salto de porta:
+    // avisa no rádio para o jogador não ficar esperando "PORTAS ABERTAS".
+    if (this.sim.trainT === null) this.hud.feed('ZU', 'Entrada pelo portal — em solo; neste mundo não há salto do trem.', '');
     if (!this.isTouch()) this.renderer.domElement.requestPointerLock?.();
     this.playerWeapon = attachWeapon(this.playerOp.parts, this.playerOp.group, this.sim.player.weapon);
     // Fase 11 — ZU: o trem cruza a zona e o desembarque aéreo começa (só câmera;
@@ -1494,7 +1531,8 @@ export class Game3D {
         this.firstPersonWeapon.group.traverse(o => o.geometry?.dispose?.());
         this.firstPersonWeapon = createWeaponModel(p.weapon, pSkin, { attachments: p.weaponAttachments ?? [], attachmentRarities: p.attachmentRarities ?? [], mythicStage: pStage, mythicColor: pSkinDef?.aura });
         this.firstPersonRig.add(this.firstPersonWeapon.group);
-        this.firstPersonWeapon.group.position.set(.15, -.16, -.66);
+        // Fase 2.1 (item 7) — mesmo afastamento do viewmodel do init (ver acima).
+        this.firstPersonWeapon.group.position.set(.17, -.19, -.8);
         this.firstPersonWeapon.group.rotation.set(-.07, .1, 0);
       }
     }
