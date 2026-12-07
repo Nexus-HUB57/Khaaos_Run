@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { SeededRng } from '../shared/rng.js';
 import { getWorldLayout } from './sim3d.js';
 import { resolveScenario } from './scenarios.js';
+import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo (névoa, sombras)
 import { roadSegments, propPlacements, facadeDetails, canopyTint, trafficPlacements, naturalDressingPlacements, hasCanonicalRoads } from './detail3d.js';
 import { buildTrafficVehicles } from './vehicles3d.js';
 import { buildWorldMarks } from './worldmarks3d.js';
@@ -944,6 +945,14 @@ function buildNature(scene, layout, rng, q, scenario = null) {
   scene.add(cloudGroup);
 }
 
+// Fase 12 — densidade da névoa POR MUNDO: escala com 1/linear para manter a
+// MESMA legibilidade na borda do mapa maior (0,0026 → 0,00116 no CIGKV;
+// Barburhen mantém 0,0036/linear). Sem isso, o mapa 5× maior ficaria com a
+// borda ilegível (a névoa a 380 m seria 3,4× mais densa que a 170 m).
+export function fogDensityFor(scenarioId) {
+  return (scenarioId === 'Barburhen' ? 0.0036 : 0.0026) / linearScaleFor(scenarioId);
+}
+
 // ---------- mundo completo ----------
 export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality = 'high') {
   const scenario = resolveScenario(scenarioId);
@@ -954,7 +963,8 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // com 39-86% do fogColor quente durante a QUEDA LIVRE — o mapa inteiro
   // ficava vermelho do alto. 0.0026 mantém a leitura de profundidade no chão
   // (30 m ≈ 0.6%) e devolve a visibilidade do mapa no paraquedas.
-  scene.fog = new THREE.FogExp2(new THREE.Color(scenario.fogColor), scenario.id === 'Barburhen' ? 0.0036 : 0.0026);
+  // Fase 12: a densidade vem de fogDensityFor (1/linear — mesma legibilidade na borda maior).
+  scene.fog = new THREE.FogExp2(new THREE.Color(scenario.fogColor), fogDensityFor(scenario.id));
   scene.userData.scenarioId = scenario.id;
   scene.userData.mapLabel = scenario.mapLabel;
 
@@ -973,8 +983,12 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   else sun.position.set(-160, 60, -240);
   sun.castShadow = true;
   sun.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize);
-  sun.shadow.camera.near = 10; sun.shadow.camera.far = 700;
-  const S = 150;
+  // Fase 12: o volume de sombra cobre a arena do mundo (far 700 → 1565 m e
+  // ortho ±150 → ±335 m no CIGKV). O mapa de sombra mantém a resolução — a
+  // densidade de texel cai ~2,2× (0,15 → 0,33 m/texel a 2048), aceitável
+  // para o piloto; a Fase 11 (orçamento de performance) reavalia.
+  sun.shadow.camera.near = 10; sun.shadow.camera.far = Math.round(700 * linearScaleFor(scenario.id));
+  const S = Math.round(150 * linearScaleFor(scenario.id));
   sun.shadow.camera.left = -S; sun.shadow.camera.right = S;
   sun.shadow.camera.top = S; sun.shadow.camera.bottom = -S;
   // F41 — normalBias mata acne nas cápsulas curvas dos personagens; o bias
