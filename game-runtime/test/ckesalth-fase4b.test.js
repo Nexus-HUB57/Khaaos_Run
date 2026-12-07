@@ -7,8 +7,9 @@
 // tocha/dunas, r 205–340 m) existiam mas eram invisíveis ao vivo. Esta
 // fase promove os marcos nomeáveis a heróis DENTRO da arena (grupo
 // 'ckesalth-heroes', isento do bounds test como os 'barburhen-heroes'
-// da Fase 3), renomeia o ringFinal para 'Vilarejo dos Beduínos' e trava
-// o sol de meio-dia da P1.4. Sem tocar em gameplay (sem survival novo,
+// da Fase 3), e trava o sol de meio-dia da P1.4. O ringFinal segue
+// 'Vila Sombria' (âncora do README, portão F44 R1) — o SETOR é o
+// Vilarejo dos Beduínos. Sem tocar em gameplay (sem survival novo,
 // sem spawns, sem ZEX novos — ver Docs/Fase4b_Ckesalth.md).
 //
 // Decisões travadas aqui (conflitos da auditoria, gap 9):
@@ -95,9 +96,10 @@ test('Fase 4b · perfil de luz: sol branco de meio-dia, exposição alta', () =>
   assert.equal(lightingProfile('CIGKV').exposure, 1.26, 'CIGKV segue exposição neutra-alta');
 });
 
-test('Fase 4b · ringFinal é o VILAREJO DOS BEDUÍNOS (não "Vila Sombria")', () => {
-  assert.deepEqual({ ...SCENARIOS.CKESALTH.ringFinal }, { x: 95, z: -95, name: 'Vilarejo dos Beduínos' });
-  // posição do fecho NÃO muda — só o nome (o setor canônico é o Vilarejo)
+test('Fase 4b · ringFinal segue a VILA SOMBRIA (âncora do README, F44 R1)', () => {
+  assert.deepEqual({ ...SCENARIOS.CKESALTH.ringFinal }, { x: 95, z: -95, name: 'Vila Sombria' });
+  // posição do fecho NÃO muda; o SETOR canônico é o Vilarejo dos Beduínos
+  // (sectorNames[1]) — o nome do fecho é a âncora do README, não o setor
   assert.deepEqual(SCENARIOS.CKESALTH.sectorNames,
     ['Resort Abandonado', 'Vilarejo dos Beduínos', 'Refinaria de Petróleo', 'Areia Movediça', 'Terminal ZEX']);
   assert.equal(SCENARIOS.CKESALTH.survival.type, 'TOXIC_SMOKE', 'dinâmica Assassino Silencioso intacta');
