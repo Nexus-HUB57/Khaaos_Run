@@ -7,7 +7,7 @@ import { validateInput3D } from '../server/antiCheat.js';
 import { chooseRoom } from '../server/matchmaking.js';
 import { MatchRoom } from '../server/room.js';
 import { WEAPONS3D, ZEX_CHANNEL_SECONDS } from '../src/game3d/sim3d.js';
-import { scheduleFor } from '../src/game3d/safeZone.js'; // Task 65 — cânon de zona
+import { scheduleFor, arenaRingStartFor } from '../src/game3d/safeZone.js'; // Task 65 — cânon de zona
 import { disembarcarSim, disembarcarSala } from './helpers/zuProtocolo.js'; // Task 53 — fixture do protocolo do trem
 
 const DT = 1 / 20;
@@ -431,7 +431,7 @@ test('room3d: bots se movem, engajam e atiram em humanos', () => {
   }
   const moved = room.bots.some((b) => Math.hypot(b.x - bot0.x, b.z - bot0.z) > 0.5) || room.bullets.length > 0;
   assert.ok(moved || sawBullet, 'bots devem agir');
-  assert.ok(room.ring.radius <= 170);
+  assert.ok(room.ring.radius <= arenaRingStartFor('CIGKV')); // Fase 12 — anel do CIGKV 5× (380 m) não encolheu em 20 s
 });
 
 test('room3d: snapshot filtrado — sem inventory/ai de terceiros e eventos drenados uma vez', () => {
