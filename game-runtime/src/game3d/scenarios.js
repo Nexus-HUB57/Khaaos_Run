@@ -89,7 +89,14 @@ export const SCENARIOS = Object.freeze({
     // densa mas legível, nunca preta.
     fogColor: '#42584a',
     treeDensity: 7, // T71 — identidade da vegetação (PRIADUS)
-    sky: { top: '#0a0f1c', mid: '#252c44', horizon: '#7d9078' },
+    // Fase 4a — PISO DE VISIBILIDADE EM 1ª PESSOA: o zênite quase preto
+    // ('#0a0f1c') + meio '#252c44' deixavam o céu e o horizonte sem nenhuma
+    // luz de referência — em 1ª pessoa, olhando para a selva escura, o
+    // quadro lia como tela preta (o reteste ao vivo na nuvem confirmou o
+    // preto total; no celular o mundo voltou a ser visível). O céu continua
+    // fechado/entardecer (bem abaixo do dia claro do CIGKV), mas agora há
+    // luz no zênite e no meio para o olho se orientar. Névoa e chão intactos.
+    sky: { top: '#1d2836', mid: '#37455e', horizon: '#7d9078' },
   }),
   CKESALTH: Object.freeze({
     id: 'Ckesalth',
@@ -104,11 +111,13 @@ export const SCENARIOS = Object.freeze({
     // F42 — README W3 ("Assassino Silencioso"): "a partir de 5 min o anel fecha
     // na Vila Sombria sob fumaça tóxica". A fumaça-teto sobe até smokeTopY (a
     // erupção de lava saiu — as lagoas de óleo em chamas seguem como cenário).
-    // Fase 4b — "Vila Sombria" era só o apelido do ringFinal: o setor canônico
-    // é o Vilarejo dos Beduínos (P1.4; sectorNames[1]); o nome passa a ser o
-    // do setor, sem mudar a posição do fecho (95,-95).
+    // Fase 4b — o fecho do anel segue 'Vila Sombria' (README W3: "o anel
+    // fecha na Vila Sombria sob fumaça tóxica"; portão F44 R1 pinado em
+    // fidelity-audit-lib.mjs). O SETOR canônico é o Vilarejo dos Beduínos
+    // (P1.4; sectorNames[1]) — o nome do fecho é a âncora do README, não
+    // o rótulo do setor. Posição do fecho intacta (95,-95).
     survival: Object.freeze({ type: 'TOXIC_SMOKE', intervalSeconds: 140, durationSeconds: 35, damagePerSecond: 9, smokeTopY: 180 }),
-    ringFinal: Object.freeze({ x: 95, z: -95, name: 'Vilarejo dos Beduínos' }),
+    ringFinal: Object.freeze({ x: 95, z: -95, name: 'Vila Sombria' }),
     groundTint: '#cdbb9d', // T71 — "areia de refinaria" (pinado em world-identity-t71.test.js; a areia pálida #E8D9A8 da P1.4 vive nas dunas/mesas, não no tint do chão)
     fogColor: '#5e452c',
     treeDensity: 0.8, // T71 — identidade da vegetação (CKESALTH)
