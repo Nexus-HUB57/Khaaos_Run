@@ -30,7 +30,7 @@ test('identidade por mundo: cada cenário materializa seus marcos assinatura', (
   const expected = {
     CIGKV: ['watchtowers', 'targets', 'masts'],                      // campo de instrução
     Barburhen: ['coolingTowers', 'smokestacks', 'pipeBridges'],      // setor industrial
-    Priadus: ['waterPlane', 'temple', 'coralDomes', 'mangroves'],    // arquipélago abissal
+    Priadus: ['waterPlane', 'temple', 'coralDomes', 'mangroves', 'angkorTemple', 'heroLake', 'matadouro'],    // floresta da escuridão (Fase 4a: heróis na arena)
     Ckesalth: ['mesas', 'columns', 'flareStack', 'dunes'],           // deserto vertical/refinaria
     Arukheea: ['sea', 'sharks', 'vitrinePrison', 'vitrineHeli', 'vitrineFactory', 'vitrineBarrels', 'vitrineHuts', 'vitrineCemetery', 'vitrineBarbwire'], // Fase 5 — ilha pirata: mar/tubarões + vitrine fixa (prisão/heli/fábrica/barris/chalés/cemitério/arame)
   };
@@ -64,6 +64,8 @@ test('Priadus: coral e mangues usam lotes instanciados sem alterar o catálogo',
   }
   assert.deepEqual(scene.userData.worldMarks.counts, {
     waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26,
+    angkorTemple: 1, heroLake: 1, heroIsles: 3, heroBridges: 2, matadouro: 1,
+    heroFlora: 7, heroSkeletons: 2, heroCroc: 1, heroVulture: 1,
   });
 });
 
@@ -125,14 +127,14 @@ test('marcos FORA da área jogável (anel ≥190 m) — zero impacto em gameplay
     scene.traverse((o) => {
       if (!o.isMesh) return;
       if (o.isInstancedMesh) {
-        let p = o, under = false, vitrine = false;
+        let p = o, under = false, exception = false;
         if (o.name === 'priadus-water-ring' || o.name === 'arukheea-sea-ring') return;
         while (p) {
-          if (p.name === 'anchor-pylons' || p.name === 'ckesalth-heroes') anchor = true; // pilões e heróis de Ckesalth ficam NA arena por design (Fase 4b)
+          if (p.name?.includes('-vitrine-') || p.name === 'anchor-pylons' || p.name === 'priadus-heroes' || p.name === 'ckesalth-heroes') exception = true;
           if (p.name?.startsWith('world-marks')) { under = true; break; }
           p = p.parent;
         }
-        if (!under || vitrine) return;
+        if (!under || exception) return;
         const matrix = new THREE.Matrix4();
         const wp = new THREE.Vector3();
         for (let i = 0; i < o.count; i++) {
@@ -147,13 +149,13 @@ test('marcos FORA da área jogável (anel ≥190 m) — zero impacto em gameplay
       if (o.name === 'priadus-water-ring') return;             // anel centrado na origem (por definição)
       if (o.name === 'arukheea-sea-ring') return;              // F43 — mar de Arukheea, anel na origem (por definição)
       if (o.name === 'barburhen-pipe-bridge') return;          // vão ENTRE pilares do anel
-      let p = o, under = false, vitrine = false;
+      let p = o, under = false, exception = false;
       while (p) {
-        if (p.name === 'anchor-pylons' || p.name === 'ckesalth-heroes') anchor = true; // pilões e heróis de Ckesalth ficam NA arena por design (Fase 4b)
+        if (p.name?.includes('-vitrine-') || p.name === 'anchor-pylons' || p.name === 'priadus-heroes' || p.name === 'ckesalth-heroes') exception = true;
         if (p.name?.startsWith('world-marks')) { under = true; break; }
         p = p.parent;
       }
-      if (!under || vitrine) return;
+      if (!under || exception) return;
       const wp = o.getWorldPosition(new THREE.Vector3());
       const r = Math.hypot(wp.x, wp.z);
       assert.ok(r >= 190, `${id}: marco em r=${r.toFixed(1)}m fora da área (≥190)`);
@@ -394,8 +396,11 @@ test('Fase 2 · variação por instância: lotes instanciados têm matiz própri
   }
   assert.ok(dh.size > 1, `dunas variam em matiz (${dh.size} tons em ${dunes.count})`);
   // contagens pinadas de Priadus/Ckesalth NÃO mudam com a variação
+  // (Fase 4a: Priadus ganha os heróis da arena — contagens estendidas)
   assert.deepEqual(priadus.userData.worldMarks.counts, {
     waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26,
+    angkorTemple: 1, heroLake: 1, heroIsles: 3, heroBridges: 2, matadouro: 1,
+    heroFlora: 7, heroSkeletons: 2, heroCroc: 1, heroVulture: 1,
   });
   assert.deepEqual(ckesalth.userData.worldMarks.counts, {
     mesas: 4, columns: 3, flareStack: 1, dunes: 8,
