@@ -299,9 +299,12 @@ test('Fase 3 · outros mundos intactos (contagens pinadas)', () => {
     vitrineRing: 1, vitrineHolowall: 1, vitrineHouses: 3,
     vitrineRoad: 1, vitrineMudPatches: 4, vitrinePuddles: 5,
   });
-  assert.deepEqual(counts('Priadus'), { waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26 });
+  // Contagens dos outros mundos = main atual (Fase 4a Priadus: heróis do
+  // templo/lago; Fase 5 Arukheea: quantum removido, vitrine no lugar).
+  // A Fase 3 só toca Barburhen — estes deepEqual travam regressão cruzada.
+  assert.deepEqual(counts('Priadus'), { waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26, angkorTemple: 1, heroLake: 1, heroIsles: 3, heroBridges: 2, matadouro: 1, heroFlora: 7, heroSkeletons: 2, heroCroc: 1, heroVulture: 1 });
   assert.deepEqual(counts('Ckesalth'), { mesas: 4, columns: 3, flareStack: 1, dunes: 8 });
-  assert.deepEqual(counts('Arukheea'), { fragments: 14, spires: 1, anchorPylons: 4, rifts: 4, sea: 1, sharks: 3 });
+  assert.deepEqual(counts('Arukheea'), { sea: 1, sharks: 3, vitrinePrison: 1, vitrineHeli: 1, vitrineFactory: 1, vitrineBarrels: 3, vitrineHuts: 2, vitrineCemetery: 1, vitrineBarbwire: 1 });
 });
 
 test('Fase 3 · musgo vivo no mato rasteiro (scrub)', () => {
