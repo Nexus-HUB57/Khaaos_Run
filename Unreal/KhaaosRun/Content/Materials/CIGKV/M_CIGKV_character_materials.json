@@ -76,6 +76,7 @@
   "instances": [
     {
       "name": "MI_CIGKV_Human_Skin",
+      "texture_set": "human_skin",
       "surface": "skin",
       "subsurface_strength": 0.32,
       "roughness_multiplier": 0.92,
@@ -85,6 +86,7 @@
     },
     {
       "name": "MI_CIGKV_Human_Cloth",
+      "texture_set": "cloth",
       "surface": "cloth",
       "subsurface_strength": 0.0,
       "roughness_multiplier": 1.18,
@@ -94,6 +96,7 @@
     },
     {
       "name": "MI_CIGKV_Human_Hair",
+      "texture_set": "hair",
       "surface": "hair",
       "subsurface_strength": 0.05,
       "roughness_multiplier": 0.72,
@@ -104,6 +107,7 @@
     },
     {
       "name": "MI_CIGKV_Zheers_Skin",
+      "texture_set": "zheers_skin",
       "surface": "species_skin",
       "subsurface_strength": 0.48,
       "roughness_multiplier": 0.86,
@@ -114,6 +118,7 @@
     },
     {
       "name": "MI_CIGKV_Zheers_Cloth",
+      "texture_set": "cloth",
       "surface": "cloth",
       "subsurface_strength": 0.0,
       "roughness_multiplier": 1.12,
@@ -123,6 +128,7 @@
     },
     {
       "name": "MI_CIGKV_Zheers_Hair",
+      "texture_set": "hair",
       "surface": "hair",
       "subsurface_strength": 0.08,
       "roughness_multiplier": 0.76,

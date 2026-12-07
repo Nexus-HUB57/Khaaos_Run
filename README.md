@@ -16,6 +16,7 @@
 - [Vertical Slice de Personagens CIGKV](#vertical-slice-de-personagens-cigkv)
 - [Qualidade de assets 3D CIGKV](#qualidade-de-assets-3d-cigkv)
 - [Realismo máximo dos avatares CIGKV](#realismo-máximo-dos-avatares-cigkv)
+- [Otimização de runtime dos avatares CIGKV](#otimização-de-runtime-dos-avatares-cigkv)
 - [Runner GPU UE5.8 e validação de materiais](#runner-gpu-ue58-e-validação-de-materiais)
 - [Performance UE5.8 e FPS Live Action](#performance-ue58-e-fps-live-action)
 - [Otimização visual dos mundos — Priadus e Ckesalth](#otimização-visual-dos-mundos--priadus-e-ckesalth)
@@ -141,6 +142,15 @@ O próximo nível de qualidade está formalizado no perfil hero: pele em camadas
 O gate engine-less valida a estrutura e os parâmetros, mas não declara realismo visual. Topologia, morph targets, materiais de olhos/boca, deformação, LOD, screenshots e métricas GPU continuam exigindo o runner UE5.8 licenciado.
 
 O Editor pode criar/atualizar os `SubsurfaceProfile`, aplicar radius/strength de SSS e gravar anisotropia/fluxo de cabelo com [`configure_cigkv_sss_anisotropy.py`](scripts/ue5_editor/configure_cigkv_sss_anisotropy.py). O fluxo está detalhado no [guia de configuração UE5.8](docs/UE58_EDITOR_SSS_ANISOTROPY_CONFIGURATION.md).
+
+## Otimização de runtime dos avatares CIGKV
+
+Os proxies low-poly dos avatares agora compartilham os quatro materiais estáticos por paleta — corpo/colete, pele, equipamento e botas — além das geometrias já compartilhadas. O material da sombra permanece independente por instância porque sua opacidade muda durante salto, queda e DBNO.
+
+- [Especificação da otimização e limites](docs/CIGKV_AVATAR_RUNTIME_OPTIMIZATION.md)
+- Regressão em `game-runtime/test/character-lod.test.js` confirma quatro materiais compartilhados e sombras isoladas;
+- thresholds, histerese, pivôs, sockets, silhueta e orçamento de até 1.200 triângulos permanecem inalterados;
+- a otimização reduz alocações de materiais, mas não declara FPS de GPU sem execução no runner UE5.8 licenciado.
 
 Após a configuração, o Editor captura 24 combinações de preset, iluminação e câmera. O [pipeline de captura e análise](docs/CIGKV_SCREENSHOT_CAPTURE_AND_REPORT_ANALYSIS.md) bloqueia a captura quando `material-configuration-report.json` está ausente ou não está em `status=pass`.
 
