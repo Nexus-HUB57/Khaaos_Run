@@ -12,7 +12,7 @@ import { createOperative, createFirstPersonRig, createWeaponModel, animateOperat
 import { resolveViewMode, VIEW_STORAGE_KEY } from './viewmode.js';
 import { newGait, advanceGait } from './gait.js'; // Fase 42 — passada travada em distância
 import { botPan } from './footsteps3d.js'; // Task 69 — pan espacial dos passos dos bots
-import { CULL, cullRadiusFor, cullEffectiveDist, propagateNoCull, cullDecide } from './cull3d.js'; // Task 70/71 — culling por distância (bounding sphere)
+import { CULL, cullRadiusFor, cullEffectiveDist, propagateNoCull, cullDecide, cameraBlockDistance } from './cull3d.js'; // Task 70/71 — culling por distância (bounding sphere)
 import { applyOperativeGear } from './gear3d.js'; // Fase 28 — equipamento vira silhueta
 import { AVATAR_GLB_LIBRARY, avatarById, loadAvatarGlb, normalizeAvatarScale, fitAvatarToGround } from './avatars3d.js'; // Fase 56 — avatares GLB (rigs reais Tripo)
 import { resolveGameplayAvatar, LEGACY_BODY_IDS, createHumanoidBody, attachHumanoidToOperative, animateHumanoid, syncHumanoidGear, updateHumanoidWeaponPose, headYawClamp, strideCadenceScale } from './humanoid3d.js'; // Fase 57 + Task 64/68 — corpo real, gear, pose de arma e micro-look
@@ -1242,11 +1242,10 @@ export class Game3D {
     ray.camera = this.camera;
     const hits = ray.intersectObjects(this.scene.children, true)
       .filter((h) => h.object.isMesh && h.object.visible && !h.object.userData.noCamBlock && h.distance > .2);
-    let finalPos = desired;
-    if (hits.length) {
-      const blocked = hits.find((h) => h.object.geometry?.type === 'BoxGeometry' || h.object.geometry?.type === 'CylinderGeometry');
-      if (blocked && blocked.distance < len) finalPos = eye.clone().addScaledVector(dir, Math.max(.6, blocked.distance - .3));
-    }
+    // Fase 2.3 — recuo pela regra pura (cull3d.cameraBlockDistance): hits
+    // colados ao olho são ignorados e o mínimo é 1,2 m (antes 0,6 m grudava
+    // a câmera na cabeça do espectado).
+    const finalPos = eye.clone().addScaledVector(dir, cameraBlockDistance({ hits, len }));
     this.camera.position.lerp(finalPos, Math.min(1, dt * 5));
     this.camera.lookAt(t.x, t.y + 1.35, t.z);
     if (this.shake > 0.001) {
@@ -1935,13 +1934,11 @@ export class Game3D {
     ray.camera = this.camera; // exigido p/ sprites (evita spam de erro no console)
     const hits = ray.intersectObjects(this.scene.children, true)
       .filter(h => h.object.isMesh && h.object.visible && !h.object.userData.noCamBlock && h.distance > .2);
-    let finalPos = camPos;
-    if (hits.length) {
-      const blocked = hits.find(h => h.object.geometry?.type === 'BoxGeometry' || h.object.geometry?.type === 'CylinderGeometry');
-      if (blocked && blocked.distance < len) {
-        finalPos = eye.clone().addScaledVector(dir, Math.max(.5, blocked.distance - .3));
-      }
-    }
+    // Fase 2.3 — recuo pela regra pura (cull3d.cameraBlockDistance): hits
+    // colados ao olho (poste/arma a <0,9 m) são ignorados e o mínimo é 1,2 m
+    // — antes, qualquer Box/Cylinder a <0,8 m puxava a câmera para 0,5 m do
+    // olho, isto é, PARA DENTRO da cabeça (reteste PR #447, partidas 3–5).
+    const finalPos = eye.clone().addScaledVector(dir, cameraBlockDistance({ hits, len }));
     this.camera.position.lerp(finalPos, Math.min(1, dt * 14));
     const lookTarget = shoulder.clone().addScaledVector(new THREE.Vector3(fx, fy, fz), 30);
     // recuo visual do disparo (decai exponencialmente; não altera a mira real)
@@ -2363,7 +2360,12 @@ export class Game3D {
           this.survivalFX?.handleEvent(e);
           this.audio?.survival?.('gravity', true);
           this.audio?.hazardStinger?.('gravity');
-          this.hud.feed('SOBREVIVÊNCIA', `PULSO KHAAOS: gravidade ${e.gravityScale ?? .35}× — domos de contenção ativos nos pilões (drenam escudo fora deles).`, 'warn');
+          // Fase 2.3 — o aviso antigo dizia "pilões" sem dizer ONDE: o jogador
+          // morria aos ~2 min sem saber que tinha de correr para um pilão
+          // (reprodução: CIGKV-3D-01 parado, nocaute aos 130 s, morte aos
+          // 137 s — sem dano de anel). O aviso agora nomeia o abrigo: os 4
+          // pilões das âncoras (NEXUS no centro, NORTE/LESTE/OESTE a 95 m).
+          this.hud.feed('SOBREVIVÊNCIA', `PULSO KHAAOS: gravidade ${e.gravityScale ?? .35}× — ABRIGUE-SE num pilão (NEXUS no centro, NORTE/LESTE/OESTE): fora deles o pulso drena 12/s por ${Math.round(e.durationSeconds ?? 30)}s.`, 'bad');
           break;
         case 'gravityAnomalyEnd':
           this.survivalFX?.handleEvent(e);
