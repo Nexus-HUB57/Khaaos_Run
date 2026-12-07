@@ -66,7 +66,7 @@ const CLEAR_DAY_CIGKV = Object.freeze({
   hemiSky: '#bcd6ea', hemiGround: '#8a6f4d', hemiIntensity: 1.25,
   fillColor: '#9db8d6', fillIntensity: 0.6,
   backColor: '#e8dcc8', backIntensity: 0.5,
-  exposure: 1.26, envIntensity: .5, // abaixo do deserto (Arukheea 1.3, o mais exposto) e acima da noite (Priadus 1.12)
+  exposure: 1.26, envIntensity: .5, // abaixo do deserto (Arukheea 1.3, o mais exposto) e acima da noite (Priadus 1.16)
   shadowBias: -0.00028, shadowNormalBias: .018,
 });
 export const LIGHTING_PROFILES = Object.freeze({
@@ -80,12 +80,19 @@ export const LIGHTING_PROFILES = Object.freeze({
     exposure: 1.18, envIntensity: .5,
     shadowBias: -0.00022, shadowNormalBias: .022,
   }),
-  Priadus: Object.freeze({ // noite gélida — sol frio e baixo, sombras azuladas
+  Priadus: Object.freeze({ // entardecer fechado — sol frio e baixo, sombras azuladas
+    // Fase 4a — PISO DE LUZ EM 1ª PESSOA: o hemiGround quase preto ('#2c3138')
+    // com hemiIntensity 1.05 e exposição 1.12 (a menor de todos os mundos)
+    // deixavam o chão/sombra sem rebatida nenhuma — em 1ª pessoa o quadro
+    // lia como tela preta no reteste ao vivo. O mundo continua o mais escuro
+    // (exposição 1.16 < CIGKV 1.26, F41) e o sol continua frio e baixo, mas
+    // agora há rebatida de musgo no chão e fill mais presente. Sol e céu
+    // (scenarios.js) intactos em caráter; só o piso subiu.
     sunColor: '#b8c4e8', sunIntensity: 2.1,
-    hemiSky: '#7a8ab8', hemiGround: '#2c3138', hemiIntensity: 1.05,
-    fillColor: '#4a5a88', fillIntensity: 0.6,
+    hemiSky: '#7a8ab8', hemiGround: '#55604e', hemiIntensity: 1.3,
+    fillColor: '#4a5a88', fillIntensity: 0.75,
     backColor: '#8a7a5e', backIntensity: 0.45,
-    exposure: 1.12, envIntensity: .42,
+    exposure: 1.16, envIntensity: .42,
     shadowBias: -0.00022, shadowNormalBias: .02,
   }),
   Ckesalth: Object.freeze({ // terra de brasa — sol laranja duro, quente nas sombras
