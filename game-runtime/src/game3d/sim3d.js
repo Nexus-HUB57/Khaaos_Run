@@ -632,6 +632,7 @@ export class KhaaosSim3D {
     this.tickRate = tickRate; this.tick = 0; this.time = MATCH_TIME; this.pulseTimer = 0; this.acidTimer = 0;
     // Fase 61 — schedule canônico da zona segura DO MUNDO (5 × 120 s)
     this.zone = scheduleFor(this.scenario.id); this.zoneElapsed = 0;
+    this._ringOutsideLogged = false; // Hotfix spawn/altímetro — diagnóstico do primeiro dano de anel
     this.tsunamiTimer = 0; this.tsunamiRemaining = 0; this.tsunamiActive = false;
     this.sporeTimer = 0; this.sporeRemaining = 0; this.sporeActive = false;
     this.smokeTimer = 0; this.smokeRemaining = 0; this.smokeActive = false;
@@ -1207,6 +1208,25 @@ export class KhaaosSim3D {
     // ZU protege quem não pode se mover; quem salta pela porta volta a responder
     // ao anel). Paridade 1:1 com room3d (dano de ring server-side).
     if (p.alive && !p.trainOnboard && dist2d(p.x, p.z, this.ring.x, this.ring.z) > this.ring.radius) {
+      // Hotfix spawn/altímetro — diagnóstico do "nasce fora da zona segura":
+      // a sim (seed CIGKV-3D-01) pousa o jogador a 99–152 m do centro, DENTRO
+      // do anel inicial de 170 m, e o Pulso só corre após o desbloqueio de
+      // combate — o dano de anel nos primeiros 30 s NÃO se reproduz em main
+      // atual. Quando ele ocorrer ao vivo, este evento registra a pose real,
+      // o centro/raio do anel e o tempo, para fechar o diagnóstico sem
+      // inventar causa. (1ª ocorrência por partida.)
+      if (!this._ringOutsideLogged) {
+        this._ringOutsideLogged = true;
+        this.emit('ringOutside', {
+          x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10,
+          dist: Math.round(dist2d(p.x, p.z, this.ring.x, this.ring.z) * 10) / 10,
+          ringX: this.ring.x, ringZ: this.ring.z,
+          ringR: Math.round(this.ring.radius * 10) / 10, ringDps: this.ring.dps,
+          trainT: Math.round(this.trainT * 10) / 10,
+          zoneElapsed: Math.round(this.zoneElapsed * 10) / 10,
+          shieldS: Math.round((p.zuShieldT ?? 0) * 10) / 10,
+        });
+      }
       // Fase 61 — DPS OFICIAL da fase canônica do mundo (1→40; sem multiplicador
       // legado — o contraste entre mundos já vem do cânon safeZone.js)
       this.#hurtPlayer((this.ring.dps || 1) * dt, null, 'ring');
@@ -2181,7 +2201,12 @@ export class KhaaosSim3D {
           this.player.xp += this.#worldXp(head ? 60 : 40); this.player.krc += Math.round(5 * this.scenario.krcMultiplier);
           // Fase 27 — `victim` (id) ancora o popup de NOCAUTE no mesmo ponto do hit
           this.emit('botKnocked', { target: bot.name, victim: bot.id, head, xp: this.#worldXp(head ? 60 : 40), krc: Math.round(5 * this.scenario.krcMultiplier) });
-        } else this.emit('botKnockFeed', { target: bot.name, by: ownerId });
+        } else this.emit('botKnockFeed', { target: bot.name,
+          // Hotfix spawn/altímetro — o feed rotulava TODA queda de bot
+          // como "RING": o autor vinha como id (e main3d comparava com
+          // 'player', que nunca batia). Agora o autor é o nome ('VOCÊ'
+          // para o jogador; null quando é o mundo) e o kind viaja junto.
+          by: this.bots.find((b) => b.id === ownerId)?.name ?? null, kind });
         return;
       }
       bot.alive = false;
@@ -2192,7 +2217,11 @@ export class KhaaosSim3D {
         this.player.kills++; this.player.xp += this.#worldXp(head ? 180 : 120); this.player.krc += krc;
         this.#creditMythic(this.player); // Fase 30 — abate evolui a skin mítica
         this.emit('kill', { target: bot.name, head, xp: this.#worldXp(head ? 180 : 120), krc });
-      } else this.emit('botKill', { target: bot.name });
+      } else this.emit('botKill', { target: bot.name, kind,
+        // Hotfix spawn/altímetro — abate bot-vs-bot era rotulado "RING"
+        // no feed: o autor não chegava ao HUD. Agora o autor é o nome
+        // do bot (null quando é o mundo) e o kind viaja junto.
+        by: this.bots.find((b) => b.id === ownerId)?.name ?? null });
     }
   }
   #hurtPlayer(dmg, ownerId, kind) {

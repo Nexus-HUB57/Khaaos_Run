@@ -200,7 +200,7 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   // (casas), só ~40% deles cai no frustum do olhar inicial. A vitrine é a
   // SEGUNDA INSTÂNCIA dos mesmos marcos, FIXA e DENTRO da área jogável, no
   // corredor livre entre a estação e o centro (spawn (0,150) → centro):
-  // anel-portal a 76 m, holowall a 64 m, 3 casas pastéis a ~58 m, rua de
+  // anel-portal a 76 m, holowall a ~68 m, 3 casas pastéis a ~58 m, rua de
   // terra com poças a ~59 m — todos ≤100 m do spawn, de frente para ele,
   // com névoa <4% e tamanho angular 5–15°. Os marcos do anel NÃO saem
   // (regra dura: marco nunca sai do cenário para ganhar FPS) — a vitrine
@@ -220,8 +220,10 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   counts.vitrineRing++;
   const vitrineHolo = new THREE.Mesh(new THREE.PlaneGeometry(12, 7), holoMat);
   vitrineHolo.name = 'cigkv-vitrine-holowall';
-  vitrineHolo.position.set(-2, 3.5, 86);
-  vitrineHolo.rotation.y = faceSpawn(-2, 86);
+  // Hotfix spawn/altímetro — fora do corredor spawn→centro (era (-2, 86),
+  // no centro exato do caminho; atravessar o plano cegava a tela).
+  vitrineHolo.position.set(-16, 3.5, 84);
+  vitrineHolo.rotation.y = faceSpawn(-16, 84);
   group.add(vitrineHolo);
   counts.vitrineHolowall++;
   for (let i = 0; i < 3; i++) {
