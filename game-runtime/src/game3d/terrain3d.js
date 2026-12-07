@@ -10,19 +10,26 @@
 //   Ckesalth  — dunas altas + cristas rochosas de basalto
 //   Arukheea  — fragmentos irregulares cinza-astral
 //
-// CONTRATO DE GAMEPLAY (inviolável): dentro da área jogável (chebyshev ≤ 197,
-// o clamp do sim é ±198) a altura é EXATAMENTE 0 — entidades, sombras de
-// contato, loot, dressing e grama continuam ancorados no plano y=0. O relevo
-// só existe além da borda (ramp 197→211, platô moderado no anel dos marcos
-// 205–220 p/ não engoli-los, cristas cheias nos cantos do plano).
+// CONTRATO DE GAMEPLAY (inviolável): dentro da área jogável (chebyshev ≤
+// flat do mundo — 197 na escala 1×, 441 no CIGKV 5×; o clamp do sim é
+// ±(size/2 − 2)) a altura é EXATAMENTE 0 — entidades, sombras de contato,
+// loot, dressing e grama continuam ancorados no plano y=0. O relevo só
+// existe além da borda (rampa flat→flat+14×linear, platô moderado no anel
+// dos marcos — 205–220 na escala 1×, 458–492 no CIGKV — p/ não engoli-los,
+// cristas cheias nos cantos do plano).
 //
 // DETERMINISMO: value-noise 2D com hash de inteiros — mesma entrada => mesma
 // altura, em qualquer máquina, sem estado compartilhado (função PURA).
 import * as THREE from 'three';
 import { groundMaterial } from './textures3d.js';
+import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo
 
 // ---- perfis por cenário ----
-const FLAT = 197;            // chebyshev: jogo 100% plano até aqui (clamp sim = 198)
+const FLAT = 197;            // chebyshev na escala 1×: jogo 100% plano até aqui (clamp sim = 198)
+/** Limite do plano jogável do mundo (chebyshev): 197 × linear (CIGKV = 441). */
+export function flatFor(scenarioId) {
+  return Math.round(FLAT * linearScaleFor(scenarioId));
+}
 const PROFILES = {
   CIGKV:     { amp: 4.6, freq: .052, ridge: .30, salt: 0x4b4b01 },
   Barburhen: { amp: 2.3, freq: .045, ridge: .12, salt: 0x1ba2711 },
@@ -53,20 +60,22 @@ function vnoise(x, z, freq, salt) {
 
 /**
  * Altura VISUAL do terreno em (x, z). Pura e determinística.
- * - chebyshev ≤ 197  → 0 (contrato de gameplay: plano jogável intacto)
- * - 197→211          → rampa suave até ~0.2–0.5× amp (margem do mapa)
- * - anel dos marcos  → platô moderado (marcos de horizonte permanecem legíveis)
- * - cantos do plano  → cristas cheias (amp + termo ridged)
+ * - chebyshev ≤ flat do mundo → 0 (contrato de gameplay: plano jogável intacto)
+ * - flat→flat+14×linear      → rampa suave até ~0.2–0.5× amp (margem do mapa)
+ * - anel dos marcos          → platô moderado (marcos de horizonte permanecem legíveis)
+ * - cantos do plano          → cristas cheias (amp + termo ridged)
  * @returns {number} altura em metros (≥ 0, 3 casas)
  */
 export function terrainHeightAt(x, z, scenarioId = 'CIGKV') {
   const p = PROFILES[scenarioId] ?? PROFILES.CIGKV;
+  const s = linearScaleFor(scenarioId); // Fase 12: rampa/platô/cristas escalam com o mundo
+  const flat = flatFor(scenarioId);
   const cheb = Math.max(Math.abs(x), Math.abs(z));
-  if (cheb <= FLAT) return 0;
-  const ramp = smoothstep(FLAT, FLAT + 14, cheb);
+  if (cheb <= flat) return 0;
+  const ramp = smoothstep(flat, flat + 14 * s, cheb);
   const r = Math.hypot(x, z);
-  const mid = smoothstep(208, 272, r);                 // platô → subida
-  const far = smoothstep(266, 312, r);                 // cristas nos cantos
+  const mid = smoothstep(208 * s, 272 * s, r);          // platô → subida
+  const far = smoothstep(266 * s, 312 * s, r);          // cristas nos cantos
   const n  = vnoise(x, z, p.freq, p.salt);
   const n2 = vnoise(x, z, p.freq * 2.7, p.salt ^ 0x9e37);
   const ridge = Math.pow(1 - Math.abs(2 * vnoise(x, z, p.freq * .55, p.salt ^ 0x51f7) - 1), 2);
@@ -109,7 +118,11 @@ function terrainTint(h, x, z, scenarioId) {
  * flag userData.terrain + userData.biome p/ inspeção e2e.
  */
 export function buildTerrain(scenario, { segments = 96 } = {}) {
-  const geo = new THREE.PlaneGeometry(440, 440, segments, segments);
+  // Fase 12: o plano do terreno escala com o mundo (440 × linear; CIGKV = 984).
+  // Segmentos fixos em 96: o espaçamento entre vértices cresce 4,6 → 10,3 m
+  // no CIGKV — relevo suave, sem custo extra de vértices (9.409).
+  const groundSize = Math.round(440 * linearScaleFor(scenario.id));
+  const geo = new THREE.PlaneGeometry(groundSize, groundSize, segments, segments);
   geo.rotateX(-Math.PI / 2); // plano XZ com +y para cima
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
