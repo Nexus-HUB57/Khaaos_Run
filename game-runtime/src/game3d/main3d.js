@@ -289,6 +289,20 @@ export class Game3D {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.24;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // Fase 3 — perda de contexto WebGL: sem este listener, um context lost
+    // (renderização por software, aba em background) deixa a tela preta sem
+    // deixar rastro — hipótese aberta da Fase 2.1 (item 1). Com ele, o
+    // jogador vê o aviso no rádio e o console registra o momento exato do
+    // salto; preventDefault permite a restauração do contexto.
+    this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      console.warn('[Khaaos] contexto WebGL perdido — a tela pode ficar preta até a restauração.');
+      this.hud?.feed('ZU', 'Contexto WebGL perdido — se a tela ficar preta, aguarde a restauração ou recarregue.', 'bad');
+    });
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      console.info('[Khaaos] contexto WebGL restaurado.');
+      this.hud?.feed('ZU', 'Contexto WebGL restaurado.', 'good');
+    });
     addEventListener('resize', () => {
       this.camera.aspect = innerWidth / innerHeight;
       this.camera.updateProjectionMatrix();
