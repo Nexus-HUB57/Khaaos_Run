@@ -27,7 +27,7 @@ jobs:
       RENDER_API: https://api.render.com/v1
       SERVICE_ID: srv-db6183o473hc73co8n10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Capturar e publicar configuração original
         env:
