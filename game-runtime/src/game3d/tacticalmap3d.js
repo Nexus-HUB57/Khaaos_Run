@@ -10,22 +10,30 @@
 // document/canvas — a decisão é inspecionável em Node; o DOM só recebe o
 // RESULTADO pelo hud3d (draw por canvas 2D).
 
+import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo
+
 // Tecla de toggle (main3d binda no keydown; mesmo contrato do 'q'/'r'/'e').
 export const TACTICAL_HOTKEY = 'm';
 
 // Janela do mundo desenhada (mesma do minimapa F35: mundo 400 m + margem).
 export const TACTICAL_WORLD = 420;
 
-// Escala mundo→canvas: `size` px cobrem TACTICAL_WORLD m (PURO, ≥ 0).
-export function tacticalScale(size = 720) {
-  return Math.max(0, Number(size) || 0) / TACTICAL_WORLD;
+// Fase 12 — janela do mundo POR MUNDO: 420 m na escala 1× (400 + margem 20);
+// CIGKV 5× área ⇒ 939 m. O minimapa usa a mesma regra (layout.size + 20).
+export function tacticalWorldFor(worldId) {
+  return Math.round(420 * linearScaleFor(worldId));
+}
+
+// Escala mundo→canvas: `size` px cobrem `worldM` m (PURO, ≥ 0).
+export function tacticalScale(size = 720, worldM = TACTICAL_WORLD) {
+  return Math.max(0, Number(size) || 0) / worldM;
 }
 
 // Projeção mundo→canvas (PURA): origem do mundo no CENTRO do canvas, +x →
 // direita, +z → baixo (MESMA convenção do #drawMinimap — nenhuma surpresa de
 // leitura entre radar e mapa). x/z sujos → centro (nada desenha fora).
-export function tacticalProject(x = 0, z = 0, size = 720) {
-  const s = tacticalScale(size);
+export function tacticalProject(x = 0, z = 0, size = 720, worldM = TACTICAL_WORLD) {
+  const s = tacticalScale(size, worldM);
   const px = (Number.isFinite(x) ? x : 0) * s + size / 2;
   const py = (Number.isFinite(z) ? z : 0) * s + size / 2;
   return { px, py };
