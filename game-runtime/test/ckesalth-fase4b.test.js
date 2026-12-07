@@ -384,9 +384,9 @@ test('Fase 4b · posições canônicas idênticas em toda seed (heróis fixos, a
   assert.equal(heroPos(111), '-70,-130;80,-50;-118,108;-46,60;95,130', 'posições canônicas');
 });
 
-// DIAG bisect 6 — testes 1–13 + blocos Barburhen e Priadus do teste 14.
+// DIAG bisect 7 — testes 1–13 + Barburhen, Priadus e CIGKV do teste 14.
 // Reverter após o diagnóstico.
-test('DIAG · Barburhen + Priadus pinados (blocos 1–2 do teste 14)', () => {
+test('DIAG · Barburhen + Priadus + CIGKV pinados (blocos 1–3 do teste 14)', () => {
   const { scene: barburhen } = buildScene(SEED, 'Barburhen', null, 'high');
   assert.deepEqual(barburhen.userData.worldMarks.counts, {
     coolingTowers: 2, smokestacks: 3, pipeBridges: 1,
@@ -397,4 +397,7 @@ test('DIAG · Barburhen + Priadus pinados (blocos 1–2 do teste 14)', () => {
     angkorTemple: 1, heroLake: 1, heroIsles: 3, heroBridges: 2, matadouro: 1,
     heroFlora: 7, heroSkeletons: 2, heroCroc: 1, heroVulture: 1,
   }, 'Priadus pinado');
+  const { scene: cigkv } = buildScene(SEED, 'CIGKV', null, 'high');
+  assert.equal(cigkv.userData.worldMarks.counts.armoryRing, 1, 'CIGKV: anel do pátio intacto');
+  assert.equal(cigkv.userData.worldMarks.counts.officerHouses, 3, 'CIGKV: casas dos oficiais intactas');
 });
