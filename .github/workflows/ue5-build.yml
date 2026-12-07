@@ -34,7 +34,7 @@ jobs:
     outputs:
       should_build: ${{ steps.check.outputs.should_build }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check .uproject
         id: check
@@ -70,7 +70,7 @@ jobs:
       MAP_NAME: ${{ github.event.inputs.map_name || 'KhaaosCIGKV' }}
       MAX_PLAYERS: ${{ github.event.inputs.max_players || '50' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           lfs: true
 
@@ -139,7 +139,7 @@ jobs:
     permissions:
       packages: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Download server build
         uses: actions/download-artifact@v4

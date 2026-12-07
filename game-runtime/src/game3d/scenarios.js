@@ -97,7 +97,14 @@ export const SCENARIOS = Object.freeze({
     // densa mas legível, nunca preta.
     fogColor: '#42584a',
     treeDensity: 7, // T71 — identidade da vegetação (PRIADUS)
-    sky: { top: '#0a0f1c', mid: '#252c44', horizon: '#7d9078' },
+    // Fase 4a — PISO DE VISIBILIDADE EM 1ª PESSOA: o zênite quase preto
+    // ('#0a0f1c') + meio '#252c44' deixavam o céu e o horizonte sem nenhuma
+    // luz de referência — em 1ª pessoa, olhando para a selva escura, o
+    // quadro lia como tela preta (o reteste ao vivo na nuvem confirmou o
+    // preto total; no celular o mundo voltou a ser visível). O céu continua
+    // fechado/entardecer (bem abaixo do dia claro do CIGKV), mas agora há
+    // luz no zênite e no meio para o olho se orientar. Névoa e chão intactos.
+    sky: { top: '#1d2836', mid: '#37455e', horizon: '#7d9078' },
   }),
   CKESALTH: Object.freeze({
     id: 'Ckesalth',

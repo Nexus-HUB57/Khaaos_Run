@@ -62,10 +62,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           lfs: true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -94,8 +94,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Install game-runtime deps (sim importa gear3d → three desde a #189)
@@ -130,7 +130,7 @@ jobs:
       UE5_ROOT: ${{ vars.UE5_ROOT || '/opt/UnrealEngine' }}
       UPROJECT: ${{ github.workspace }}/Unreal/KhaaosRun/KhaaosRun.uproject
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           lfs: true
       - name: Verify UE5.8 installation
@@ -175,10 +175,10 @@ jobs:
       UE5_ROOT: ${{ vars.UE5_ROOT || '/opt/UnrealEngine' }}
       UE5_REPLAY_COMMAND: ${{ vars.UE5_REPLAY_COMMAND }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           lfs: true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Download cooked package
@@ -211,7 +211,7 @@ jobs:
     if: always() && needs.validate.result == 'success' && needs.stress.result == 'success' && (needs.ue-build.result == 'success' || needs.ue-build.result == 'skipped') && (needs.graphics_soak.result == 'success' || needs.graphics_soak.result == 'skipped')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with:
           name: ue58-performance-${{ github.sha }}
@@ -244,7 +244,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with:
           name: khaaos-run-ue58-release-${{ github.sha }}

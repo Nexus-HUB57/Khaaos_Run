@@ -64,6 +64,8 @@ test('Priadus: coral e mangues usam lotes instanciados sem alterar o catálogo',
   }
   assert.deepEqual(scene.userData.worldMarks.counts, {
     waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26,
+    angkorTemple: 1, heroLake: 1, heroIsles: 3, heroBridges: 2, matadouro: 1,
+    heroFlora: 7, heroSkeletons: 2, heroCroc: 1, heroVulture: 1,
   });
 });
 
@@ -124,14 +126,14 @@ test('marcos FORA da área jogável (anel ≥190 m) — zero impacto em gameplay
     scene.traverse((o) => {
       if (!o.isMesh) return;
       if (o.isInstancedMesh) {
-        let p = o, under = false, vitrine = false;
+        let p = o, under = false, exception = false;
         if (o.name === 'priadus-water-ring' || o.name === 'arukheea-sea-ring') return;
         while (p) {
           if (p.name === 'anchor-pylons' || p.name === 'barburhen-heroes') anchor = true; // heróis NA arena por design (Fase 3)
           if (p.name?.startsWith('world-marks')) { under = true; break; }
           p = p.parent;
         }
-        if (!under || vitrine) return;
+        if (!under || exception) return;
         const matrix = new THREE.Matrix4();
         const wp = new THREE.Vector3();
         for (let i = 0; i < o.count; i++) {
@@ -146,7 +148,7 @@ test('marcos FORA da área jogável (anel ≥190 m) — zero impacto em gameplay
       if (o.name === 'priadus-water-ring') return;             // anel centrado na origem (por definição)
       if (o.name === 'arukheea-sea-ring') return;              // F43 — mar de Arukheea, anel na origem (por definição)
       if (o.name === 'barburhen-pipe-bridge') return;          // vão ENTRE pilares do anel
-      let p = o, under = false, vitrine = false;
+      let p = o, under = false, exception = false;
       while (p) {
         if (p.name === 'anchor-pylons') anchor = true;         // pilões ficam NA arena por design
         if (p.name?.startsWith('cigkv-vitrine-')) vitrine = true; // Fase 2.3 — vitrine é a exceção nomeada (o grupo das casas também)
@@ -154,7 +156,7 @@ test('marcos FORA da área jogável (anel ≥190 m) — zero impacto em gameplay
         if (p.name?.startsWith('world-marks')) { under = true; break; }
         p = p.parent;
       }
-      if (!under || vitrine) return;
+      if (!under || exception) return;
       const wp = o.getWorldPosition(new THREE.Vector3());
       const r = Math.hypot(wp.x, wp.z);
       assert.ok(r >= 190, `${id}: marco em r=${r.toFixed(1)}m fora da área (≥190)`);
@@ -409,8 +411,11 @@ test('Fase 2 · variação por instância: lotes instanciados têm matiz própri
   }
   assert.ok(dh.size > 1, `dunas variam em matiz (${dh.size} tons em ${dunes.count})`);
   // contagens pinadas de Priadus/Ckesalth NÃO mudam com a variação
+  // (Fase 4a: Priadus ganha os heróis da arena — contagens estendidas)
   assert.deepEqual(priadus.userData.worldMarks.counts, {
     waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26,
+    angkorTemple: 1, heroLake: 1, heroIsles: 3, heroBridges: 2, matadouro: 1,
+    heroFlora: 7, heroSkeletons: 2, heroCroc: 1, heroVulture: 1,
   });
   assert.deepEqual(ckesalth.userData.worldMarks.counts, {
     mesas: 4, columns: 3, flareStack: 1, dunes: 8,
