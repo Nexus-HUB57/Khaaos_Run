@@ -361,6 +361,28 @@ test('Fase 2 · CIGKV: Pátio de Armamento, Holowall e Casas dos Oficiais presen
   assert.ok(holo.material.emissiveIntensity > 0, 'holowall pulsa');
 });
 
+test('Fase 2.1 · CIGKV: marcos heróis nunca são cullados; anel em pé; holowall opaca', () => {
+  const { scene } = buildScene(1234, 'CIGKV', null, 'high');
+  // Reteste ao vivo: anel/holowall/casas existiam no grafo mas eram invisíveis
+  // — o passe de culling a 4 Hz os escondia além de 110 m (marcos em r 205–340 m).
+  const heroNames = ['cigkv-armory-ring', 'cigkv-holowall', 'cigkv-officer-house', 'cigkv-dirt-road', 'cigkv-mud-patch', 'cigkv-puddle'];
+  const found = [];
+  scene.traverse((o) => {
+    if (heroNames.includes(o.name)) {
+      found.push(o.name);
+      assert.equal(o.userData.noCull, true, `${o.name}: isento de culling`);
+    }
+  });
+  for (const n of heroNames) assert.ok(found.includes(n), `marco ${n} presente`);
+  // Anel em pé, como portal no horizonte — nunca deitado (de perfil, do solo, é uma linha).
+  const ring = scene.getObjectByName('cigkv-armory-ring');
+  assert.ok(Math.abs(ring.rotation.x) < 1e-6, 'anel sem rotação X (em pé, não deitado)');
+  assert.equal(ring.position.y, 10, 'anel com centro a 10 m (base no chão, topo a 20 m)');
+  // Holowall legível a 200–340 m sob névoa (0.32 era tênue demais).
+  const holo = scene.getObjectByName('cigkv-holowall');
+  assert.ok(holo.material.opacity >= .5, `holowall opaca o bastante (opacity ${holo.material.opacity})`);
+});
+
 test('Errata P1 · CIGKV: perfil de luz de DIA CLARO (opção A), não crepúsculo violeta', () => {
   const lp = lightingProfile('CIGKV');
   assert.equal(lp.sunColor, '#fff3e0', 'sol alto e branco, não âmbar de fim de tarde');
