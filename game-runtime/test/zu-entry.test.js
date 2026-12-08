@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { KhaaosSim3D, DEFAULT_INPUT } from '../src/game3d/sim3d.js';
 import { MatchRoom3D } from '../server/room3d.js';
+import { arenaRingStartFor } from '../src/game3d/safeZone.js'; // Fase 12 — anel inicial por mundo (170 na escala 1×; 380 no CIGKV 5×)
 
 test('ZU entry: CIGKV starts grounded and emits synchronized train ingress', () => {
   const sim = new KhaaosSim3D({ seed: 'ZU-ENTRY-1', botCount: 2 });
@@ -46,7 +47,8 @@ test('ZU entry: spawn de todo mundo nasce dentro do anel inicial', () => {
     sim.start('belt');
     const s = sim.world.playerSpawn;
     const dist = Math.hypot(s.x, s.z);
-    assert.ok(dist < 170, `${scenarioId}: spawn a ${dist.toFixed(1)} m do centro — dentro do anel inicial (170 m)`);
+    const ringStart = arenaRingStartFor(scenarioId);
+    assert.ok(dist < ringStart, `${scenarioId}: spawn a ${dist.toFixed(1)} m do centro — dentro do anel inicial (${ringStart} m)`);
     for (let i = 0; i < 30; i++) sim.step({ ...DEFAULT_INPUT }, 1 / 30); // 1 s parado no spawn
     assert.equal(sim.player.life, 100, `${scenarioId}: sem dano de anel parado no spawn`);
   }

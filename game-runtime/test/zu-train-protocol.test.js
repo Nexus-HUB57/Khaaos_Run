@@ -129,7 +129,7 @@ test('sim: salto CONTROLADO na janela aplica a pose SSOT, previne acidentes e ar
   step(sim, 9.5); // dentro da janela [8, parada do próprio vagão)
   assert.equal(sim.doorJump(), true);
   const elapsed = sim.trainT * 1000;
-  const pose = safeJumpPose(elapsed, sim.trainRoutePts, sim.player.wagon ?? 0);
+  const pose = safeJumpPose(elapsed, sim.trainRoutePts, sim.player.wagon ?? 0, sim.jumpSafeRadius); // Fase 12 — a sim usa o raio DO MUNDO (365 m); o default 155 m é da escala 1×
   assert.ok(Math.abs(sim.player.x - pose.x) < 1e-9);
   assert.ok(Math.abs(sim.player.z - pose.z) < 1e-9);
   assert.equal(sim.player.trainOnboard, false);
@@ -175,6 +175,11 @@ test('Fase 2.1: dropPhase residual com onGround é limpo pela guarda', () => {
 test('sim: bots saltam deterministicamente na janela; chegada desembarca o resto', () => {
   const sim = new KhaaosSim3D({ seed: 'ZU-T53-E', botCount: 6 });
   sim.start('belt');
+  // Protocolo, não sobrevivência: o jogador parado na plataforma seria abatido
+  // pelos 6 bots após o desbloqueio (a escala 5× mudou a geometria do
+  // engajamento) e o relógio do trem congelaria antes do último vagão (61 s).
+  // O combate é coberto por outros testes; aqui o jogador precisa durar 63 s.
+  sim.player.life = 1000;
   step(sim, 7.9); // até quase a abertura das portas
   const onboardBefore = sim.bots.filter((b) => b.trainOnboard).length;
   assert.equal(onboardBefore, 6);

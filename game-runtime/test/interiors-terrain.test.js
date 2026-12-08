@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { buildScene } from '../src/game3d/world3d.js';
 import { interiorDressing, buildInteriors, buildShellHost, SHELL_KINDS } from '../src/game3d/interiors3d.js';
-import { terrainHeightAt, buildTerrain } from '../src/game3d/terrain3d.js';
+import { terrainHeightAt, buildTerrain, flatFor } from '../src/game3d/terrain3d.js';
 import { getWorldLayout } from '../src/game3d/sim3d.js';
 import { resolveScenario, SCENARIOS } from '../src/game3d/scenarios.js';
 import { qualityTier, QUALITY_TIERS } from '../src/game3d/quality3d.js';
@@ -53,7 +53,9 @@ test('terreno: plano jogável permanece EXATAMENTE em y=0 (contrato de gameplay)
 test('terreno: relevo existe além da borda em TODOS os cenários + determinismo', () => {
   for (const id of IDS) {
     let sawRelief = 0;
-    for (const [x, z] of [[218, 0], [-218, 0], [0, 218], [0, -218], [216, 216], [-216, 216]]) {
+    // Fase 12: o relevo começa além do flat DO MUNDO (197 na escala 1×; 441 no CIGKV).
+    const f = flatFor(id);
+    for (const [x, z] of [[f + 27, 0], [-f - 27, 0], [0, f + 27], [0, -f - 27], [f + 25, f + 25], [-f - 25, f + 25]]) {
       const h = terrainHeightAt(x, z, id);
       assert.ok(h > 0.2, `${id}: (${x},${z}) deveria ter relevo (h=${h})`);
       assert.equal(h, terrainHeightAt(x, z, id), `${id}: altura determinística`);
@@ -98,7 +100,9 @@ test('buildScene: malha de terreno com relevo + vertex colors + centro plano', (
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     if (x === 0 && z === 0) center = pos.getY(i);
-    if (Math.abs(x) === 220 && Math.abs(z) === 220) corner = Math.max(corner ?? 0, pos.getY(i));
+    // Fase 12: o canto do plano é a meia-diagonal do terreno do mundo
+    // (220 m na escala 1×; 492 m no CIGKV 5×) — o vértice mais distante.
+    if (Math.abs(x) === 492 && Math.abs(z) === 492) corner = Math.max(corner ?? 0, pos.getY(i));
   }
   assert.equal(center, 0, `vértice central plano (y=${center})`);
   assert.ok(corner > 0.3, `vértice de canto elevado (y=${corner})`);

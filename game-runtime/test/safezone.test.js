@@ -12,6 +12,8 @@ const {
   ARENA_RING_FLOOR,
   canonFraction,
   arenaRadiusFor,
+  arenaRingStartFor,
+  arenaRingFloorFor,
   scheduleFor,
   phaseStateAt,
   centerDrift,
@@ -37,21 +39,24 @@ test('F61 · frações canônicas: CIGKV 0.06 colapso · W4 0.031 colapso', () =
   assert.ok(Math.abs(canonFraction('Ckesalth', 2) - 800 / 2000) < 1e-9);
 });
 
-test('F61 · arenaRadiusFor projeta fração sobre [42, 170] e começa em 170', () => {
+test('F61 · arenaRadiusFor projeta fração sobre [floor, start] DO MUNDO (Fase 12)', () => {
   for (const id of Object.keys(CANON_PHASES)) {
-    assert.ok(Math.abs(arenaRadiusFor(id, 0) - ARENA_RING_START) < 1e-9, `${id} fase 0 = start`);
+    const start = arenaRingStartFor(id), floor = arenaRingFloorFor(id);
+    assert.ok(Math.abs(arenaRadiusFor(id, 0) - start) < 1e-9, `${id} fase 0 = start (${start})`);
     const last = arenaRadiusFor(id, 4);
-    assert.ok(last > ARENA_RING_FLOOR && last < ARENA_RING_FLOOR + 10, `${id} colapso ${last.toFixed(1)}`);
+    assert.ok(last > floor && last < floor + 0.1 * (start - floor), `${id} colapso ${last.toFixed(1)}`);
   }
-  // fase 2 do CIGKV: fração .45 → 42 + .45×128 = 99.6
-  assert.ok(Math.abs(arenaRadiusFor('CIGKV', 2) - (42 + .45 * 128)) < 1e-9);
+  // fase 2 do CIGKV (5× área): fração .45 → 94 + .45×286 = 222.7
+  assert.ok(Math.abs(arenaRadiusFor('CIGKV', 2) - (94 + .45 * 286)) < 1e-9);
+  // demais mundos intactos (escala 1×): Barburhen fase 2 = 42 + .4×128 = 93.2
+  assert.ok(Math.abs(arenaRadiusFor('Barburhen', 2) - (42 + .4 * 128)) < 1e-9);
 });
 
 test('F61 · scheduleFor: janelas contíguas 0/120/240/360/480 e contínuas', () => {
   for (const id of Object.keys(CANON_PHASES)) {
     const sched = scheduleFor(id);
     assert.equal(sched.length, 5);
-    assert.equal(sched[0].radiusFrom, ARENA_RING_START);
+    assert.equal(sched[0].radiusFrom, arenaRingStartFor(id));
     for (let i = 1; i < 5; i++) {
       assert.ok(Math.abs(sched[i].radiusFrom - sched[i - 1].radius) < 1e-9);
       assert.equal(sched[i].startAt, i * PHASE_SECONDS);
@@ -63,12 +68,12 @@ test('F61 · scheduleFor: janelas contíguas 0/120/240/360/480 e contínuas', ()
 test('F61 · phaseStateAt: fase 0 segura no anel inicial; fases 1-4 encolhem', () => {
   const sched = scheduleFor('CIGKV');
   assert.equal(phaseStateAt(sched, 0).index, 0);
-  assert.ok(Math.abs(phaseStateAt(sched, 0).radius - 170) < 1e-9);
-  // cânon: fase 0 = raio inicial (1000 m canônico = 170 arena) — sem encolhimento
-  assert.ok(Math.abs(phaseStateAt(sched, 60).radius - 170) < 1e-9, 'fase 0 segura');
+  assert.ok(Math.abs(phaseStateAt(sched, 0).radius - 380) < 1e-9);
+  // cânon: fase 0 = raio inicial (1000 m canônico = 380 arena no CIGKV 5×) — sem encolhimento
+  assert.ok(Math.abs(phaseStateAt(sched, 60).radius - 380) < 1e-9, 'fase 0 segura');
   const mid = phaseStateAt(sched, 180); // metade da fase 1 (Compressão Alfa)
   assert.equal(mid.index, 1);
-  assert.ok(mid.radius < 170 && mid.radius > sched[1].radius, 'interpolado entre 170 e o alvo da fase');
+  assert.ok(mid.radius < 380 && mid.radius > sched[1].radius, 'interpolado entre 380 e o alvo da fase');
   const p3 = phaseStateAt(sched, 400);
   assert.equal(p3.index, 3);
   assert.equal(p3.name, 'Fechamento Crítico');
@@ -126,11 +131,11 @@ test('F61 SIM · fase 0 segura no anel inicial e fases seguintes encolhem CONTIN
   const sim = simPronto('f61-ring', 'CIGKV');
   assert.equal(sim.zone.length, 5);
   const { radii } = runSeconds(sim, 150); // fase 0 completa + metade da fase 1
-  assert.ok(Math.abs(radii[0] - 170) < 1e-6, `começa em 170 (${radii[0]})`);
+  assert.ok(Math.abs(radii[0] - 380) < 1e-6, `começa em 380 (${radii[0]})`);
   // fase 0 (primeiros 120 s): anel seguro NO RAIO INICIAL (cânon)
-  for (let i = 0; i < 120 * 30; i += 30) assert.ok(Math.abs(radii[i] - 170) < 1e-6, `fase 0 segura em ${i / 30}s`);
+  for (let i = 0; i < 120 * 30; i += 30) assert.ok(Math.abs(radii[i] - 380) < 1e-6, `fase 0 segura em ${i / 30}s`);
   // fase 1 (Compressão Alfa): encolhimento contínuo
-  assert.ok(radii[radii.length - 1] < 170 - 1, `diminuiu (${radii[radii.length - 1].toFixed(2)})`);
+  assert.ok(radii[radii.length - 1] < 380 - 1, `diminuiu (${radii[radii.length - 1].toFixed(2)})`);
   for (let i = 1; i < radii.length; i++) assert.ok(radii[i] <= radii[i - 1] + 1e-9, `monotônico em ${i}`);
 });
 

@@ -112,8 +112,9 @@ test('zero impacto em gameplay: bounds, praça, colliders, loot e estradas respe
     const all = [...items, ...patches];
     assert.ok(all.length > 0, `${id}: placements existem`);
     for (const p of all) {
-      // dentro da área jogável
-      assert.ok(Math.abs(p.x) <= 195 && Math.abs(p.z) <= 195, `${id}: (${p.x},${p.z}) dentro dos bounds`);
+      // dentro da área jogável (Fase 12: bound por mundo — 194 na escala 1×; 441 no CIGKV)
+      const bound = (layout.size ?? 400) / 2 - 6;
+      assert.ok(Math.abs(p.x) <= bound && Math.abs(p.z) <= bound, `${id}: (${p.x},${p.z}) dentro dos bounds (${bound})`);
       // fora da praça central/terminal (monolito + asfalto r=34; folga p/ borda do patch)
       const pr = p.r ?? 0;
       assert.ok(Math.hypot(p.x, p.z) >= 46 - pr - 0.5, `${id}: (${p.x},${p.z}) fora da praça central`);
