@@ -7,6 +7,8 @@
 // A decisão usa HISTERESE para não vibrar na fronteira, e o tier de qualidade
 // (quality3d) escala os limiares — mobile simplifica mais perto e culla antes.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { helmetCoverFor } from './heads3d.js'; // Fase 9b — casco do proxy no tom do operativo
 
 // Limiares base por tier (metros). full → troca p/ proxy; sil → troca p/
 // silhueta sólida; cull → esconde. low simplifica mais perto e culla antes.
@@ -109,7 +111,7 @@ export function createFrustumGate({ fovY = 75, aspect = 16 / 9, penalty = 1.4, f
 // ≥16 m com a MESMA gramática orgânica do modelo detalhado. Materiais planos
 // por instância. Orçamento contratado: ≤ 1200 tris (contrato recalibrado na
 // F34: o teto de 900 foi dimensionado p/ o homem-palito de ~300 tris; o proxy
-// orgânico custa ~1190 e segue ≥3× mais leve que o detalhado, ≤ 26 meshes).
+// orgânico custa ~1182 e segue ≥3× mais leve que o detalhado, ≤ 26 meshes).
 const _pgeo = new Map();
 function pgeo(key, factory) {
   if (!_pgeo.has(key)) _pgeo.set(key, factory());
@@ -127,12 +129,15 @@ function pmat(key, factory) {
   return _pmat.get(key);
 }
 
-export function buildOperativeProxy({ skin = '#d9a06b', vest = '#3a3f47' } = {}) {
+export function buildOperativeProxy({ skin = '#d9a06b', vest = '#3a3f47', variant = '' } = {}) {
   const g = new THREE.Group();
   const bodyM = pmat(`body:${vest}`, () => new THREE.MeshStandardMaterial({ color: vest, roughness: .85, metalness: .1 }));
   const skinM = pmat(`skin:${skin}`, () => new THREE.MeshStandardMaterial({ color: skin, roughness: .7 }));
   const gearM = pmat('gear:#1b1d20', () => new THREE.MeshStandardMaterial({ color: '#1b1d20', roughness: .85 }));
   const bootM = pmat('boot:#141517', () => new THREE.MeshStandardMaterial({ color: '#141517', roughness: .7 }));
+  const cover = helmetCoverFor(variant);
+  const coverM = pmat(`cover:${cover}`, () => new THREE.MeshStandardMaterial({ color: cover, roughness: .85, metalness: .1 }));
+  const visorM = pmat('visor:#101318', () => new THREE.MeshStandardMaterial({ color: '#101318', roughness: .25, metalness: .6 }));
   const mesh = (geo, mat, x = 0, y = 0, z = 0) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
@@ -178,15 +183,26 @@ export function buildOperativeProxy({ skin = '#d9a06b', vest = '#3a3f47' } = {})
 
   // cabeça (grupo — mesmo pivô .46 local / 1.68 mundo): crânio + mandíbula +
   // capacete com casco arredondado (identidade visual do detalhado à distância)
+  // Fase 9b — casco na cobertura do operativo + VISEIRA escura: sem ela o proxy
+  // era só uma bola de pele a 16–80 m. Orçamento: domo 6×5 → 5×4 (−20 tris)
+  // paga a viseira (+12) → proxy ~1182 ≤ 1200; crânio+mandíbula fundidos NUM
+  // mesh (mesmo material — a mandíbula separada custava 1 draw call por ator
+  // distante) e SEM filete de trim (1,2 cm é sub-pixel a ≥16 m — a variação
+  // por operativo no proxy é o tom do casco): 26 meshes, teto respeitado.
   const head = new THREE.Group();
   head.position.set(0, .46, 0);
-  const skull = mesh(P.sph(.13, 8, 6), skinM, 0, .01, 0);
-  skull.scale.set(.95, 1.06, 1);
-  const jaw = mesh(P.sph(.07, 5, 4), skinM, 0, -.07, -.015);
-  jaw.scale.set(1.05, .8, 1.1);
-  const dome = mesh(P.sph(.145, 6, 5), gearM, 0, .1, .01);
+  const skull = mesh(
+    pgeo('skullJaw', () => mergeGeometries([
+      P.sph(.13, 8, 6).clone().scale(.95, 1.06, 1).translate(0, .01, 0),
+      P.sph(.07, 5, 4).clone().scale(1.05, .8, 1.1).translate(0, -.07, -.015),
+    ])),
+    skinM, 0, 0, 0
+  );
+  const dome = mesh(P.sph(.145, 5, 4), coverM, 0, .1, .01);
   dome.scale.set(1.05, .85, 1.12);
-  head.add(skull, jaw, dome); // (pescoço omitido: invisível a ≥16 m)
+  const visor = mesh(P.box(.19, .05, .03), visorM, 0, .03, -.125);
+  visor.name = 'head_visor';
+  head.add(skull, dome, visor); // (pescoço omitido: invisível a ≥16 m)
   torso.add(head);
 
   // membros: mesmas assinaturas de pivô do modelo detalhado + PIVÔ FOOT

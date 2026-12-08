@@ -77,6 +77,17 @@ export function hashIdx(str, mod) {
   return Math.abs(h) % mod;
 }
 
+// ---------- Fase 9b — cobertura do capacete por operativo ----------
+// Quatro tons militares escuros (carvão/oliva/coiote/ardósia): o casco varia
+// por operativo SEM nova textura e SEM quebrar a identidade — o tom deriva do
+// hash do variant (determinístico, ≤4 materiais memoizados no módulo).
+// A viseira escura + o filete do trim é o que lê como "rosto" a distância; o
+// casco sozinho, liso sobre a pele, lia como bola dourada no celular.
+export const HELMET_COVER_TONES = Object.freeze(['#1b1d20', '#2e332a', '#4a3f2e', '#252b33']);
+export function helmetCoverFor(variant = '') {
+  return HELMET_COVER_TONES[hashIdx(`capacete:${variant || 'default'}`, HELMET_COVER_TONES.length)];
+}
+
 // resolve o cânone de um ator: etnia esculpida + gênero + estilo de cabelo +
 // barba (determinístico por variant; gênero/cabelo sobrescrevíveis pelos
 // params explícitos do chamador).
@@ -245,7 +256,7 @@ export function createFaceRig(face, jaw, { skin, brows = null, lids = null, lips
 }
 
 // ---------- construtor canônico da cabeça ----------
-export function buildCanonicalHead({ variant = '', skin = '#d9a06b', eye = '#f59e0b', hair = '#171717', helmet = true, skinM, hairM, gearM, gearM2, metalM, vestM } = {}) {
+export function buildCanonicalHead({ variant = '', skin = '#d9a06b', eye = '#f59e0b', hair = '#171717', helmet = true, trim = '#c8ff3d', skinM, hairM, gearM, gearM2, metalM, vestM } = {}) {
   const canon = resolveEthnicity(variant, { hair });
   const p = ETHNIC_SCULPT[canon.preset];
   const male = canon.gender === 'MASCULINO';
@@ -269,9 +280,11 @@ export function buildCanonicalHead({ variant = '', skin = '#d9a06b', eye = '#f59
   const jaw = ball(.075, skinM, 0, -.068, -.014, 8, 6, 1.16 * p.jawW * (male ? 1.04 : .96), .72, 1.02);
 
   // patch de complexão (calota frontal — shading por expressão; o teste F9
-  // exige esfera PARCIAL voltada a -z)
+  // exige esfera PARCIAL voltada a -z). Fase 9b: 10×7 → 8×6 (−44 tris) paga a
+  // viseira+filete (+24): a casca é de curvatura suave e a faixa dos olhos já
+  // é a viseira — o shading não muda na prática.
   const face = new THREE.Mesh(
-    geo('hfacePatch', () => new THREE.SphereGeometry(.1115, 10, 7, Math.PI * 1.5 - .95, 1.9, 1.02, .98)),
+    geo('hfacePatch', () => new THREE.SphereGeometry(.1115, 8, 6, Math.PI * 1.5 - .95, 1.9, 1.02, .98)),
     new THREE.MeshStandardMaterial({ map: complexionTexture(skin, 'neutral'), roughness: .55 })
   );
   face.position.set(0, .012, 0);
@@ -352,12 +365,29 @@ export function buildCanonicalHead({ variant = '', skin = '#d9a06b', eye = '#f59
   }
 
   // ---- capacete tático OU boina — assenta NO crânio esculpido ----
+  // Fase 9b — cobertura por operativo (tom militar escuro por variant) +
+  // VISEIRA balística: a leitura de "rosto" a distância NÃO é a íris de 1 cm
+  // (some a >3 m no celular) e sim a faixa escura sobre os olhos. A viseira
+  // NÃO é baseHeadGear: o capacete F28 (Nv2+) cobre o casco, mas a viseira
+  // emerge ~6 mm à frente do domo dele e segue legível.
+  const visorM = memoMat('headVisor', () => new THREE.MeshStandardMaterial({ color: '#101318', roughness: .25, metalness: .6 }));
+  const visorTrimM = memoMat(`headVisorTrim:${trim}`, () => new THREE.MeshStandardMaterial({ color: trim, emissive: trim, emissiveIntensity: .5, roughness: .5 }));
+  const addVisor = () => {
+    const visor = box(.20, .055, .028, visorM, 0, .022, -.112);
+    visor.name = 'head_visor';
+    const visorTrim = box(.20, .012, .03, visorTrimM, 0, .05, -.112);
+    visorTrim.name = 'head_visor_trim';
+    head.add(visor, visorTrim);
+  };
   if (helmet) {
     // casco = CALOTA ABERTA (só o topo do crânio): envolve a abóbada, liberta o
     // semblante (antes a esfera fechada engolia o rosto — face às sombras)
-    const dome = new THREE.Mesh(geo('hdome', () => new THREE.SphereGeometry(.126, 12, 8, 0, Math.PI * 2, 0, 1.22)), gearM);
+    const cover = helmetCoverFor(variant);
+    const coverM = memoMat(`helmetCover:${cover}`, () => new THREE.MeshStandardMaterial({ color: cover, roughness: .86, metalness: .1 }));
+    const dome = new THREE.Mesh(geo('hdome', () => new THREE.SphereGeometry(.126, 12, 8, 0, Math.PI * 2, 0, 1.22)), coverM);
     dome.position.set(0, .032, .004);
     dome.scale.set(1.05, 1, 1.08);
+    dome.name = 'head_helmet_dome';
     const brim = box(.25, .028, .06, gearM, 0, .072, -.112);
     const band = box(.27, .04, .26, new THREE.MeshStandardMaterial({ color: '#15171b', roughness: .3, metalness: .5 }), 0, .082, .002);
     band.userData.goggleBand = true;
@@ -372,11 +402,13 @@ export function buildCanonicalHead({ variant = '', skin = '#d9a06b', eye = '#f59
     const nvg = box(.05, .05, .05, metalM, .085, .162, .058);
     railL.userData.baseHeadGear = railR.userData.baseHeadGear = nvg.userData.baseHeadGear = true;
     head.add(railL, railR, nvg);
+    addVisor();
   } else {
     const cap = softBox(.25, .085, .245, vestM, .02, 0, .132, .008);
     const brim = box(.22, .028, .1, vestM, 0, .1, -.118);
     cap.userData.baseHeadGear = brim.userData.baseHeadGear = true;
     head.add(cap, brim);
+    addVisor();
   }
 
   const lips = { upper: upperLip, lower: lowerLip, upperY: upperLip.position.y, lowerY: lowerLip.position.y, lowerSY: lowerLip.scale.y };
