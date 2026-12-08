@@ -97,6 +97,7 @@ import * as THREE from 'three';
 import { ZU_TRAIN, zuTrainPhase, doorWindowOpen, trainPoseAtInto, trainDoorJumpPose } from '../shared/zuTrain.js';
 import { ZU_ARMORY } from '../shared/zuArmory.js';
 import { RARITIES } from '../shared/weapons.js';
+import { resolveTrainTheme } from '../shared/zuTrainTheme.js';
 // F70 — FX puros da viagem (velocidade/spin/clack/respiração/pantógrafo/farol)
 import {
   ZU_RIDE_FX, trainSpeedNormAt,
@@ -196,18 +197,23 @@ export class TrainRide {
   #build() {
     const g = this.group;
 
-    // ---- materiais (assinatura Khaaos: aço inox + âmbar + glow ácido) ----
-    const STEEL = mat(0x8f97a3, { metal: .82, rough: .34 });     // carcaça inox
+    // ---- materiais (Fase 6 — identidade por mundo: SSOT zuTrainTheme.js;
+    // CIGKV = aço inox + âmbar + glow ácido, valores exatos pré-Fase 6.
+    // OPERATIVE é a base NEUTRA dos passageiros: o colete/pele vem por
+    // instanceColor e NÃO pode ser tingido pela cor da carcaça do mundo.)
+    const T = this.theme;
+    const STEEL = mat(T.body, { metal: T.bodyMetal, rough: T.bodyRough }); // carcaça do mundo
+    const OPERATIVE = mat(0x8f97a3, { metal: .82, rough: .34 }); // base neutra dos operativos (sempre)
     const DARK = mat(0x22262d, { metal: .5, rough: .62 });
-    const AMBER = mat(0xd99a2b, { metal: .45, rough: .4, emissive: 0x5a3c08, emissiveIntensity: .5 });
-    const GLOW = mat(0xffd75e, { metal: .2, rough: .3, emissive: 0xffd75e, emissiveIntensity: 1.3 });
-    const LITWIN = mat(0xffcf7a, { metal: .1, rough: .3, emissive: 0xffcf7a, emissiveIntensity: 1.15 });
-    const GLASS = mat(0x39606f, { metal: .55, rough: .14, emissive: 0x1c3a46, emissiveIntensity: .3, opacity: .35 });
+    const AMBER = mat(T.livery, { metal: .45, rough: .4, emissive: T.liveryEmissive, emissiveIntensity: .5 });
+    const GLOW = mat(T.stripe, { metal: .2, rough: .3, emissive: T.stripe, emissiveIntensity: 1.3 });
+    const LITWIN = mat(T.windowGlow, { metal: .1, rough: .3, emissive: T.windowGlow, emissiveIntensity: 1.15 });
+    const GLASS = mat(T.glass, { metal: .55, rough: .14, emissive: T.glassEmissive, emissiveIntensity: .3, opacity: .35 });
     // F71 — VIDRO REAL nas janelas: transparente (o mundo e a ESTEIRA da via
-    // passam ATRAVÉS das janelas) com brilho quente interno (pin das janelas
+    // passam ATRAVÉS das janelas) com brilho interno do mundo (pin das janelas
     // acesas preservado: emissive > .4). Instância própria p/ vagões traseiros.
-    const WINGLASS = mat(0x2f4a56, { metal: .5, rough: .12, emissive: 0xffcf7a, emissiveIntensity: .55, opacity: .3 });
-    const WINGLASS_IM = mat(0x2f4a56, { metal: .5, rough: .12, emissive: 0xffcf7a, emissiveIntensity: .5, opacity: .42 });
+    const WINGLASS = mat(T.glass, { metal: .5, rough: .12, emissive: T.windowGlow, emissiveIntensity: .55, opacity: .3 });
+    const WINGLASS_IM = mat(T.glass, { metal: .5, rough: .12, emissive: T.windowGlow, emissiveIntensity: .5, opacity: .42 });
     const RUBBER = mat(0x14161a, { metal: .05, rough: .95 });
     const CONCRETE = mat(0x4c4f56, { metal: .05, rough: .95 });
     const CRATE = mat(0x3d4436, { metal: .25, rough: .8 });
