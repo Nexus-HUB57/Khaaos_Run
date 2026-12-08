@@ -59,7 +59,7 @@
 | Dimensão | Estado | Detalhe |
 |----------|--------|---------|
 | **Web/API (TS/Node)** | 🟢 Staging validado | Express 5, React 18, WebSocket, Economy, Matchmaking; `/readyz` aceito com Postgres/Redis no app SHA `caeb836`; produção ainda requer aceite próprio; [runbook Render](docs/RENDER_DEPLOYMENT.md) |
-| **UE5 C++ Core** | 🟡 Código versionado; build real pendente | 309 `.cpp` + 303 headers; 136.618 linhas combinadas em `Unreal/**`; compilação/cook UE5.8 ainda pendentes |
+| **UE5 C++ Core** | 🟡 Código versionado; build real pendente | 311 arquivos C/C++ e headers; **136.848 linhas** em `Unreal/**`; compilação/cook UE5.8 ainda pendentes |
 | **Gameplay Ability System** | 🟡 Código implementado | 11 abilities, GameplayEffects, Tags, Enhanced Input; compilação UE5 pendente |
 | **Rede / Replicação** | 🟡 Código implementado | Iris, Relevancy, NetMetrics, Spatial Grid; validação em servidor pendente |
 | **EOS (Epic Online Services)** | 🟡 Integração implementada | Auth, Lobby, Matchmaking, Sessions, Cloud Save; credenciais e staging pendentes |
@@ -84,6 +84,17 @@
 | **Jornada Oficial do Jogador** | 🟡 Código de conta por email/senha versionado; alistamento e lançamento ainda pendentes | App passa a ter cadastro/login local com verificação por email e OIDC coexistente nesta entrega; criação de conta por email permanece indisponível até SMTP configurado. Taxa nominal de US$ 1, perfil/War’I após pagamento, Academia KR e marco de 1.000.000 continuam condicionados aos gates de cobrança, compliance e produção. |
 
 ---
+
+### Contagem atual do código do jogo
+
+Contagem calculada em 8 de dezembro de 2026 com `find` por extensão e `wc -l`, sem `node_modules`, `dist` ou outros artefatos gerados:
+
+- `Unreal/**`: **136.848 linhas** em C/C++ e headers;
+- `game-runtime/src` + `game-runtime/server`: **41.540 linhas** de runtime JavaScript;
+- total de código de produção do jogo: **178.388 linhas**;
+- testes do runtime, mantidos separadamente: **30.617 linhas**.
+
+O total de produção reúne o núcleo UE5 e o runtime web executável. A contagem pode mudar quando arquivos-fonte forem adicionados ou removidos.
 
 ## Vertical Slice de Personagens CIGKV
 
