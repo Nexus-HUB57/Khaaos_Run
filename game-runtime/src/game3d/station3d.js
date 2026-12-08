@@ -21,9 +21,16 @@
 // Custos: 12 draw calls (1 mesh única + 11 coletores instanciados), zero
 // alocação por frame. userData.noCamBlock em toda a malha — a câmera nunca
 // colide com cenário visual (mesma gramática do trem).
+// Fase 6 — VARIAÇÃO POR MUNDO (SSOT src/shared/zuTrainTheme.js): a estação
+// troca de identidade por mundo junto com o trem — lituraria, stripe e
+// colunas na paleta do mundo, SÓ por cor dos materiais que já existem (zero
+// mesh nova, 12 draw calls intactos). Default CIGKV = aparência exata
+// pré-Fase 6. O ciano 0x42d9de dos pads da doca NÃO varia: é o sinal de
+// resgate ZU, não identidade de mundo. Geometria/zonas canônicas intactas.
 import * as THREE from 'three';
 import { ZU_TRAIN, platformSlotPose } from '../shared/zuTrain.js';
 import { ZU_ARMORY, armorySlotPose } from '../shared/zuArmory.js';
+import { resolveTrainTheme } from '../shared/zuTrainTheme.js';
 
 // Zonas canônicas (derivadas — MESMAS fórmulas da SSOT; validador e testes
 // importam daqui: fontes únicas para "onde o cenário PODE existir").
@@ -59,7 +66,11 @@ export class ZuStation {
   constructor({ scene, route, scenarioId = 'CIGKV' } = {}) {
     this.scene = scene;
     this.route = route;
-    this.scenarioId = scenarioId;
+    // Fase 6 — o scenarioId AGORA é usado: a estação veste o tema do mundo
+    // (antes era aceito e ignorado — a estação era genérica e igual em todos
+    // os mundos, gap 10 da auditoria Fase 2.2).
+    this.theme = resolveTrainTheme(scenarioId);
+    this.scenarioId = this.theme.worldId;
     const dx = route.x1 - route.x0, dz = route.z1 - route.z0;
     const len = Math.hypot(dx, dz) || 1;
     // frame da rota (MESMO do trem): local +X = ao longo, local +Z = lateral da porta
@@ -88,15 +99,18 @@ export class ZuStation {
   #build() {
     const g = this.group;
 
-    // ---- materiais (assinatura Khaaos: concreto + aço + âmbar + ácido) ----
+    // ---- materiais (Fase 6 — identidade por mundo: SSOT zuTrainTheme.js;
+    // CIGKV = concreto + aço + âmbar + ácido, valores exatos pré-Fase 6.
+    // CYANO dos pads fica: sinal de resgate ZU, não identidade de mundo.)
+    const T = this.theme;
     const CONCRETE = mat(0x565a61, { metal: .08, rough: .92 });
     const CONCRETE_D = mat(0x44474d, { metal: .06, rough: .95 });
-    const STEEL = mat(0x8f97a3, { metal: .78, rough: .38 });
+    const STEEL = mat(T.body, { metal: .78, rough: .38 });
     const DARK = mat(0x22262d, { metal: .45, rough: .6 });
-    const AMBER = mat(0xd99a2b, { metal: .4, rough: .42, emissive: 0x5a3c08, emissiveIntensity: .55 });
-    const GLOW = mat(0xffd75e, { metal: .2, rough: .3, emissive: 0xffd75e, emissiveIntensity: 1.25 });
+    const AMBER = mat(T.livery, { metal: .4, rough: .42, emissive: T.liveryEmissive, emissiveIntensity: .55 });
+    const GLOW = mat(T.stripe, { metal: .2, rough: .3, emissive: T.stripe, emissiveIntensity: 1.25 });
     const CYANO = mat(0x42d9de, { metal: .25, rough: .35, emissive: 0x1a5f63, emissiveIntensity: .8 });
-    const LAMP = mat(0xffd75e, { metal: .15, rough: .3, emissive: 0xffd75e, emissiveIntensity: 1.5 });
+    const LAMP = mat(T.windowGlow, { metal: .15, rough: .3, emissive: T.windowGlow, emissiveIntensity: 1.5 });
 
     const geo = {
       slab: new THREE.BoxGeometry(19.0, .26, 25.2),        // plataforma da grade (±9.5 × ±12.6)
