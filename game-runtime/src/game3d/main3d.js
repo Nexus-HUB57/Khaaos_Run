@@ -449,7 +449,7 @@ export class Game3D {
 
   initEntities() {
     // jogador (Fase 7 — variant do operativo define acessórios determinísticos)
-    this.playerOp = createOperative({ skin: this.selectedOperative.colors.skinTone, vest: this.selectedOperative.colors.primary, variant: this.selectedOperative.id });
+    this.playerOp = createOperative({ skin: this.selectedOperative.colors.skinTone, vest: this.selectedOperative.colors.primary, trim: this.selectedOperative.colors.trim, variant: this.selectedOperative.id });
     this.scene.add(this.playerOp.group);
     propagateNoCull(this.playerOp.group); // Task 70 — avatar do jogador isento
     this.playerOp.group.visible = this.viewMode !== 'fps';
@@ -470,7 +470,7 @@ export class Game3D {
           : { skin: SKIN_TONES[(i * 3 + 1) % SKIN_TONES.length], vest: VEST_COLORS[i % VEST_COLORS.length] };
         const op = createCharacterLOD(
           createOperative({ ...palette, variant: b.officer ? 'OCE_OFFICER' : b.id }),
-          buildOperativeProxy(palette),
+          buildOperativeProxy({ ...palette, variant: b.officer ? 'OCE_OFFICER' : b.id }),
           buildOperativeSilhouette(palette),
           { tier: this.quality }
         );
@@ -550,8 +550,8 @@ export class Game3D {
       this.hud.setAbility(operative.id, this.online);
       this.scene.remove(this.playerOp.group);
       this.playerOp = createOperative(isOfficer
-        ? { skin: operative.colors.skinTone, vest: operative.colors.primary, variant: 'OCE_OFFICER' }
-        : { skin: operative.colors.skinTone, vest: operative.colors.primary });
+        ? { skin: operative.colors.skinTone, vest: operative.colors.primary, trim: operative.colors.trim, variant: 'OCE_OFFICER' }
+        : { skin: operative.colors.skinTone, vest: operative.colors.primary, trim: operative.colors.trim });
       this.playerOp.group.visible = this.viewMode !== 'fps';
       this.scene.add(this.playerOp.group);
       propagateNoCull(this.playerOp.group); // Task 70 — re-spawn do avatar re-isenta
@@ -1657,11 +1657,11 @@ export class Game3D {
         const palette = b.officer
           ? { skin: SKIN_TONES[(b.id.charCodeAt(4) * 7) % SKIN_TONES.length], vest: '#b98a1e' }
           : catalog
-            ? { skin: catalog.colors.skinTone, vest: ally ? '#2e7d4f' : catalog.colors.primary }
+            ? { skin: catalog.colors.skinTone, vest: ally ? '#2e7d4f' : catalog.colors.primary, trim: catalog.colors.trim }
             : { skin: SKIN_TONES[(b.id.charCodeAt(4) * 7) % SKIN_TONES.length], vest: VEST_COLORS[b.id.charCodeAt(6) % VEST_COLORS.length] };
         const op = createCharacterLOD(
           createOperative({ ...palette, variant: b.officer ? 'OCE_OFFICER' : (catalog ? b.op : b.id) }),
-          buildOperativeProxy(palette),
+          buildOperativeProxy({ ...palette, variant: b.officer ? 'OCE_OFFICER' : (catalog ? b.op : b.id) }),
           buildOperativeSilhouette(palette),
           { tier: this.quality }
         );

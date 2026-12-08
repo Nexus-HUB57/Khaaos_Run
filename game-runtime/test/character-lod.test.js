@@ -82,7 +82,9 @@ test('proxy: materiais estáticos são compartilhados, mas a sombra é por inst�
     return materials;
   };
   const shared = [...materialsOf(a)].filter((material) => materialsOf(b).has(material));
-  assert.equal(shared.length, 4, 'body, skin, gear e boots reutilizam materiais');
+  // Fase 9b — 6 compartilhados: body, skin, gear, boots + cobertura do casco
+  // e viseira (todos via pmat — a viseira NÃO cria material por ator)
+  assert.equal(shared.length, 6, 'body, skin, gear, boots, cobertura e viseira reutilizam materiais');
   assert.notEqual(a.parts.shadow.material, b.parts.shadow.material, 'opacity da sombra permanece independente');
 });
 
