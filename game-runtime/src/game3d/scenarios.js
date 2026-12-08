@@ -66,10 +66,18 @@ export const SCENARIOS = Object.freeze({
     xpMultiplier: 1.25,
     // F42 — README W1: "anel de conflito fecha em 10 min em direção ao Parque".
     ringFinal: Object.freeze({ x: -100, z: 95, name: 'Parque Abandonado' }),
-    groundTint: '#d9d4ca',
-    fogColor: '#a89e92',
+    // Fase 3 (P1.2 + auditoria F2.2) — paleta travada da bíblia: barro
+    // rachado no chão (#6E5138), névoa verde-ácida de chuva (#5C6B66), céu
+    // cinza frio com horizonte verde-acinzentado, sol difuso de fim de
+    // manhã nublada. Substitui o concreto pálido '#d9d4ca', a névoa bege
+    // '#a89e92' e o horizonte de areia quente '#d8b894' — que faziam
+    // Barburhen ler ao vivo como "concreto cinza" (F2.2). Não confundir
+    // com CIGKV (terra/lama '#8a6f4d', névoa clara '#b8ccd9', dia claro).
+    groundTint: '#6e5138',
+    fogColor: '#5c6b66',
     treeDensity: 1.4, // T71 — identidade da vegetação (BARBURHEN)
-    sky: { top: '#4e5a64', mid: '#8e958f', horizon: '#d8b894' },
+    sky: { top: '#4e5a64', mid: '#8e958f', horizon: '#a9b3a4' },
+    sunDir: { x: -0.25, y: 0.65, z: -0.55 }, // fim de manhã nublada, sol difuso (P1.2)
   }),
   PRIADUS: Object.freeze({
     id: 'Priadus',
