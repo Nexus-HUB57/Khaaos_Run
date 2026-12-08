@@ -7,7 +7,7 @@ import { validateInput3D } from '../server/antiCheat.js';
 import { chooseRoom } from '../server/matchmaking.js';
 import { MatchRoom } from '../server/room.js';
 import { WEAPONS3D, ZEX_CHANNEL_SECONDS } from '../src/game3d/sim3d.js';
-import { scheduleFor } from '../src/game3d/safeZone.js'; // Task 65 — cânon de zona
+import { scheduleFor, arenaRingStartFor } from '../src/game3d/safeZone.js'; // Task 65 — cânon de zona
 import { disembarcarSim, disembarcarSala } from './helpers/zuProtocolo.js'; // Task 53 — fixture do protocolo do trem
 
 const DT = 1 / 20;
@@ -79,12 +79,13 @@ test('room3d: colisão mantém ator dentro do mundo e fora de colliders', () => 
   room.start('p1', 'belt');
   disembarcarSala(room, 'p1'); // Task 53 — protocolo do trem cumprido antes do teste
   const p = room.humans.get('p1');
-  p.x = 197; p.z = 197; // borda (limite = 198)
+  const lim = (room.world.size ?? 400) / 2 - 2; // Fase 12 — CIGKV 894 m → 445
+  p.x = lim - 1; p.z = lim - 1; // borda
   for (let i = 0; i < 60; i++) {
     room.input('p1', blankInput({ seq: i + 1, dx: 1, dy: 1 }));
     room.tick(DT);
   }
-  assert.ok(Math.abs(p.x) <= 198 && Math.abs(p.z) <= 198);
+  assert.ok(Math.abs(p.x) <= lim && Math.abs(p.z) <= lim);
 });
 
 test('room3d: tiro mata alvo com crédito, xp/krc, killfeed e eventos', () => {
@@ -144,7 +145,7 @@ test('room3d: zona pulsa, encolhe e causa dano fora do anel', () => {
   room.start('p1', 'belt');
   disembarcarSala(room, 'p1'); // Task 53 — protocolo do trem cumprido antes do teste
   const p = room.humans.get('p1');
-  p.x = 195; p.z = 0; // fora do anel inicial (170)
+  p.x = arenaRingStartFor(room.scenario.id) + 15; p.z = 0; // fora do anel inicial (Fase 12 — CIGKV 380 m)
   const r0 = room.ring.radius;
   room.zoneElapsed = 119.999; // Task 65 — cruza a fronteira da fase 1 (120 s canônicos)
   room.tick(DT);
@@ -431,7 +432,7 @@ test('room3d: bots se movem, engajam e atiram em humanos', () => {
   }
   const moved = room.bots.some((b) => Math.hypot(b.x - bot0.x, b.z - bot0.z) > 0.5) || room.bullets.length > 0;
   assert.ok(moved || sawBullet, 'bots devem agir');
-  assert.ok(room.ring.radius <= 170);
+  assert.ok(room.ring.radius <= arenaRingStartFor('CIGKV')); // Fase 12 — anel do CIGKV 5× (380 m) não encolheu em 20 s
 });
 
 test('room3d: snapshot filtrado — sem inventory/ai de terceiros e eventos drenados uma vez', () => {

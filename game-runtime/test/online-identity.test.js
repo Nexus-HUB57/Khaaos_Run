@@ -355,7 +355,7 @@ test('fase8 habilidade: ringResistance reduz o dano do Ring em 40%', () => {
   disembarcarSala(guarded, 'p1'); // Task 53 — protocolo do trem cumprido antes do teste
   const g = guarded.humans.get('p1');
   g.armor = 0; g.life = 100;
-  g.x = 175; g.z = 0; // fora do anel inicial (168)
+  g.x = 395; g.z = 0; // fora do anel inicial (Fase 12 — CIGKV 380 m)
   guarded.input('p1', blankInput({ seq: 1, ability: true }));
   guarded.tick(DT);
   const lifeStart = g.life;
@@ -367,7 +367,7 @@ test('fase8 habilidade: ringResistance reduz o dano do Ring em 40%', () => {
   disembarcarSala(bare, 'p1'); // Task 53 — protocolo do trem cumprido antes do teste
   const b = bare.humans.get('p1');
   b.armor = 0; b.life = 100;
-  b.x = 175; b.z = 0;
+  b.x = 395; b.z = 0; // fora do anel inicial (Fase 12 — CIGKV 380 m)
   const lifeStartB = b.life;
   for (let i = 0; i < 10; i++) { bare.input('p1', blankInput({ seq: i + 1 })); bare.tick(DT); }
   const dmgBare = lifeStartB - b.life;

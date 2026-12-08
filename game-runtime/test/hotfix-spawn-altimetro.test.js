@@ -14,7 +14,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { buildScene } from '../src/game3d/world3d.js';
+import { buildScene, fogDensityFor } from '../src/game3d/world3d.js';
 import { getWorldLayout, KhaaosSim3D, DEFAULT_INPUT } from '../src/game3d/sim3d.js';
 import { SCENARIOS } from '../src/game3d/scenarios.js';
 
@@ -36,8 +36,8 @@ const ctx2d = {
 if (typeof globalThis.document === 'undefined') {
   globalThis.document = { createElement() { return { width: 0, height: 0, getContext: () => ctx2d }; } };
 }
-const fogFactor = (d) => 1 - Math.exp(-((0.0026 * d) ** 2));
-const SPAWN = SCENARIOS.CIGKV.playerSpawn; // (0, 150)
+const fogFactor = (d) => 1 - Math.exp(-((fogDensityFor('CIGKV') * d) ** 2)); // Fase 12 — densidade real do mundo (0,00116)
+const SPAWN = SCENARIOS.CIGKV.playerSpawn; // (0, 335)
 
 // câmera do olhar inicial: olho no spawn, yaw 0 (de frente para o centro, -Z)
 function spawnFrustum() {
@@ -66,7 +66,7 @@ test('Hotfix spawn: doorJump em CIGKV-3D-01 pousa dentro do anel e sem dano de a
   const p = sim.player;
   assert.equal(p.onGround, true, 'jogador no chão após o salto');
   const dist = Math.hypot(p.x - sim.ring.x, p.z - sim.ring.z);
-  assert.ok(dist <= 155, `pouso a ${dist.toFixed(1)} m do centro (≤155 m, clamp safeJumpPose)`);
+  assert.ok(dist <= 365, `pouso a ${dist.toFixed(1)} m do centro (≤365 m, clamp safeJumpPose do CIGKV 5×)`);
   assert.ok(dist <= sim.ring.radius, `pouso a ${dist.toFixed(1)} m DENTRO do anel inicial (r=${sim.ring.radius} m)`);
   // parado, sem bots: 60 s de combate (desbloqueio aos 31 s + 38 s de zona)
   step(sim, 60);
@@ -84,15 +84,15 @@ test('Hotfix spawn: diagnóstico ringOutside dispara 1× com pose/dist/raio quan
   step(sim, 25); // escudo de pouso (15 s) expirado; zona aos ~169,7 m
   sim.consumeEvents(); // limpa o histórico
   const p = sim.player;
-  p.x = 190; p.z = 0; // fora do anel (190 m > ~170 m)
+  p.x = 390; p.z = 0; // fora do anel (390 m > 380 m)
   step(sim, 1);
   const events = sim.consumeEvents().filter((e) => e.type === 'ringOutside');
   assert.equal(events.length, 1, 'ringOutside emitido 1× no 1º segundo fora do anel');
   const e = events[0];
-  assert.equal(e.x, 190, 'pose real registrada (x=190)');
+  assert.equal(e.x, 390, 'pose real registrada (x=390)');
   assert.equal(e.z, 0, 'pose real registrada (z=0)');
   assert.ok(e.dist > e.ringR, `dist ${e.dist} m > raio ${e.ringR} m (fora do anel)`);
-  assert.ok(e.ringR >= 160 && e.ringR <= 171, `raio do anel registrado (${e.ringR} m)`);
+  assert.ok(e.ringR >= 370 && e.ringR <= 381, `raio do anel registrado (${e.ringR} m)`);
   assert.ok(e.ringDps >= 1, `dps do anel registrado (${e.ringDps})`);
   assert.ok(p.life < 100, `dano de anel aplicado (vida ${p.life})`);
   step(sim, 5); // continua fora — o diagnóstico não repete
@@ -110,8 +110,8 @@ test('Hotfix tela branca: holowall da vitrine fora do corredor spawn→centro e 
   const holo = scene.getObjectByName('cigkv-vitrine-holowall');
   assert.ok(holo, 'holowall da vitrine presente');
   assert.equal(holo.position.x, -16, 'holowall em x=-16 (era -2, no meio do corredor)');
-  assert.equal(holo.position.z, 84, 'holowall em z=84 (era 86)');
-  // o corredor é a reta x=0 do spawn (0,150) ao centro; a holowall tem
+  assert.equal(holo.position.z, 269, 'holowall em z=269 (era 84; Fase 12 desliza a vitrine com o spawn)');
+  // o corredor é a reta x=0 do spawn (0,335) ao centro; a holowall tem
   // 12 m de largura — a borda mais próxima fica a ~10 m do caminho.
   const halfWidth = 6;
   const clearOfPath = Math.abs(holo.position.x) - halfWidth;
@@ -129,7 +129,7 @@ test('Hotfix tela branca: holowall da vitrine fora do corredor spawn→centro e 
   assert.ok(inFrustum, 'holowall dentro do frustum do olhar inicial (yaw 0)');
   // nada mais da vitrine se moveu
   const ring = scene.getObjectByName('cigkv-vitrine-ring');
-  assert.deepEqual([ring.position.x, ring.position.z], [-25, 76], 'anel da vitrine parado');
+  assert.deepEqual([ring.position.x, ring.position.z], [-25, 261], 'anel da vitrine parado');
 });
 
 // ══════════════════════════════════════════════════════════════════════════

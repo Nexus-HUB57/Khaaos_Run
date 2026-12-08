@@ -206,7 +206,7 @@ export class MatchRoom3D {
     this.spectatorDamageLog = [];
     this._dmgLogAt = new Map(); // victimId -> último timestamp logado (rate-limit)
     // mundo físico da sala: colliders do layout + dinâmicos (Gloo Walls + portas)
-    this.physicsWorld = { colliders: this.world.colliders, floors: this.world.floors };
+    this.physicsWorld = { colliders: this.world.colliders, floors: this.world.floors, size: this.world.size }; // Fase 12 — stepActorMovement lê world.size p/ o clamp (CIGKV 894)
     // Fase 25 — folhas de porta (estado autoritativo da sala): FECHADAS/íntegras;
     // hp pelo MATERIAL (hangar/depot = metal 500, madeira 200) — mesma regra da sim
     this.doors = (this.world.doors ?? []).map((d) => ({ ...d, open: false, destroyed: false, hp: doorHpFor(d.kind), cooldown: 0 }));

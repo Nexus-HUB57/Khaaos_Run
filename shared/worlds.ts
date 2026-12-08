@@ -228,12 +228,14 @@ export const KHAAOS_WORLDS: Record<WorldId, WorldDefinition> = {
       durationSeconds: 30,
       damagePerSecond: 12,
       gravityScale: 0.35,
-      anchorRadius: 28,
+      // Fase 12 — CIGKV 5× área: âncoras e raio escalam ×√5 com o mundo
+      // (28 → 63 m; ±95 → ±212 m), igual ao runtime scenarios.js — paridade F47.
+      anchorRadius: 63,
       anchors: [
         { id: "NEXUS", name: "Nexus of Khaaos", x: 0, z: 0 },
-        { id: "NORTH", name: "North Astral Spire", x: 0, z: -95 },
-        { id: "EAST", name: "East Void Sanctum", x: 95, z: 0 },
-        { id: "WEST", name: "West Quantum Array", x: -95, z: 0 },
+        { id: "NORTH", name: "North Astral Spire", x: 0, z: -212 },
+        { id: "EAST", name: "East Void Sanctum", x: 212, z: 0 },
+        { id: "WEST", name: "West Quantum Array", x: -212, z: 0 },
       ],
       description: "Pulso Khaaos a cada 10 minutos (README, Protocolo CIGKV): alteração climática ou drop de loot lendário. Fora das âncoras de contenção a gravidade cai para 0.35G e escudos/vida são drenados a 12 dps — morte direta, sem DBNO.",
       counterplay: "Permanecer dentro do raio das 4 âncoras quânticas (NEXUS/NORTH/EAST/WEST) ou ativar Botas Magnéticas durante o pulso."

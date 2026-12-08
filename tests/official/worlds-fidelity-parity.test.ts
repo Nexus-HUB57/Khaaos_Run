@@ -53,7 +53,9 @@ const RUNTIME_SURVIVAL_WORLDS: ReadonlySet<WorldId> = new Set(["CIGKV", "Priadus
 
 /** Cânon F42 — fields extras pinados por mundo. */
 const EXPECTED_F42_FIELDS: Record<WorldId, Record<string, number>> = {
-  CIGKV: { gravityScale: 0.35, anchorRadius: 28 },
+  // Fase 12 — CIGKV 5× área: anchorRadius 28 → 63 m e âncoras ±95 → ±212 m
+  // (o runtime scenarios.js já escala; o contrato acompanha — paridade F47).
+  CIGKV: { gravityScale: 0.35, anchorRadius: 63 },
   Barburhen: {},
   Priadus: { sporeTopY: 90 },
   Ckesalth: { smokeTopY: 180 },

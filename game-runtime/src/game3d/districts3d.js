@@ -36,7 +36,9 @@ import {
 // PARTE 1 — placements puros (sem THREE, determinístico)
 // ============================================================================
 
-const BOUND = 194;          // área jogável (layout.size 400 → margem)
+// Fase 12: o bound jogável agora é por layout (distritoDressing calcula de
+// layout.size — 194 na escala 1×; 441 no CIGKV). Sem const global: cada mundo
+// tem seu próprio limite.
 const PLAZA_R = 46;         // respeita a praça central/terminal (asfalto r=34 + monolito)
 const MARGIN = 1.6;         // folga contra colliders
 const LOOT_GAP = 3.4;       // folga contra pontos de loot
@@ -139,6 +141,7 @@ const PATCH_TYPES = new Set(['waterpool', 'mudpatch', 'snowpatch', 'lavapatch', 
  */
 export function districtDressing(layout, scenario, { seed = 'dressing', density = 1 } = {}) {
   const rng = new SeededRng(`${layout.seed}:${layout.scenarioId}:${seed}`);
+  const bound = (layout.size ?? 400) / 2 - 6; // Fase 12 — área jogável do mundo (194 na escala 1×; 441 no CIGKV)
   const roads = roadSegments(layout);
   const roadsAt = (x, z, extra = 0) => roads.some((seg) =>
     distToSeg(x, z, seg) < seg.width / 2 + ROAD_GAP + extra);
@@ -153,7 +156,7 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
 
   // aceitação com TODAS as garantias (bounds, colliders, loot, estradas, praça)
   const accept = (x, z, r = 1) => {
-    if (Math.abs(x) > BOUND - r || Math.abs(z) > BOUND - r) return false;
+    if (Math.abs(x) > bound - r || Math.abs(z) > bound - r) return false;
     if (Math.hypot(x, z) < PLAZA_R + r) return false;
     if (!free(x, z, MARGIN + r * .6)) return false;
     if (!lootClear(x, z)) return false;

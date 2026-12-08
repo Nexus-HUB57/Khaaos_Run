@@ -23,6 +23,7 @@ import {
   scrubShadowBand,                      // F39 — banda de distância da sombra do scrub
 } from '../src/game3d/vegetation3d.js';
 import { buildScene, buildBandContactShadows, buildContactShadows } from '../src/game3d/world3d.js';
+import { linearScaleFor } from '../src/game3d/safeZone.js'; // Fase 12 — raio do bake escala com o mundo
 
 // ---- shim de canvas 2D (padrão da suíte) — texturas procedurais em Node ----
 const ctx2d = {
@@ -470,7 +471,7 @@ test('F36 · buildScene W1-W4: bake outdoor registrado e terreno pintado', () =>
     assert.ok(meta, `${scenarioId}: registro do bake ausente`);
     const lod = scene.userData.grassLOD;
     assert.equal(meta.chunks, lod.chunks.length, `${scenarioId}: 1 contribuição por chunk`);
-    assert.equal(meta.radius, 25, 'raio canônico = chunkSize');
+    assert.equal(meta.radius, Math.round(25 * linearScaleFor(scenarioId)), 'raio do bake = chunkSize × escala do mundo (25 na escala 1×; 56 no CIGKV 5×)');
     const terrain = scene.getObjectByName('terrain');
     assert.ok(terrain, 'terreno presente');
     const col = terrain.geometry.attributes.color;

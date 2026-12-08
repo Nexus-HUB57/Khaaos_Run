@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { buildScene } from '../src/game3d/world3d.js';
+import { buildScene, fogDensityFor } from '../src/game3d/world3d.js';
 import { getWorldLayout, KhaaosSim3D, DEFAULT_INPUT } from '../src/game3d/sim3d.js';
 import { MatchRoom3D } from '../server/room3d.js';
 import { SCENARIOS } from '../src/game3d/scenarios.js';
@@ -34,8 +34,8 @@ const ctx2d = {
 if (typeof globalThis.document === 'undefined') {
   globalThis.document = { createElement() { return { width: 0, height: 0, getContext: () => ctx2d }; } };
 }
-const fogFactor = (d) => 1 - Math.exp(-((0.0026 * d) ** 2));
-const SPAWN = SCENARIOS.CIGKV.playerSpawn; // (0, 150)
+const fogFactor = (d) => 1 - Math.exp(-((fogDensityFor('CIGKV') * d) ** 2)); // Fase 12 — densidade real do mundo (0,00116)
+const SPAWN = SCENARIOS.CIGKV.playerSpawn; // (0, 335)
 
 // câmera do olhar inicial: olho no spawn, yaw 0 (de frente para o centro, -Z)
 function spawnFrustum() {
@@ -133,9 +133,9 @@ test('Fase 2.3 vitrine: marcos do anel PRESERVADOS (nada saiu do cenário)', () 
 
 test('Fase 2.3 vitrine: folga de estruturas altas em 50 seeds (nada esconde a vitrine)', () => {
   const points = [
-    { x: -25, z: 76, r: 12 }, { x: -16, z: 84, r: 8 }, // hotfix: holowall fora do corredor de marcha
-    { x: -39, z: 94, r: 6 }, { x: -25, z: 96, r: 6 }, { x: -11, z: 94, r: 6 },
-    { x: -53, z: 106, r: 6 }, { x: -25, z: 106, r: 6 }, { x: 3, z: 106, r: 6 },
+    { x: -25, z: 261, r: 12 }, { x: -16, z: 269, r: 8 }, // hotfix: holowall fora do corredor de marcha (Fase 12: vitrine desliza com o spawn)
+    { x: -39, z: 279, r: 6 }, { x: -25, z: 281, r: 6 }, { x: -11, z: 279, r: 6 },
+    { x: -53, z: 291, r: 6 }, { x: -25, z: 291, r: 6 }, { x: 3, z: 291, r: 6 },
   ];
   for (let i = 1; i <= 50; i++) {
     const layout = getWorldLayout(`seed-${i}`, 'CIGKV');
@@ -190,7 +190,7 @@ test('Fase 2.3 salto: doorJump da sim pousa dentro do anel (antes: 40% fora em 9
     step(sim, 9);
     assert.equal(sim.doorJump(), true, `seed-${i}: salto em 9 s`);
     const d = Math.hypot(sim.player.x, sim.player.z);
-    assert.ok(d <= 155, `seed-${i}: pouso a ${d.toFixed(1)} m do centro (> 155 m)`);
+    assert.ok(d <= 365, `seed-${i}: pouso a ${d.toFixed(1)} m do centro (> 365 m, raio seguro do CIGKV 5×)`);
   }
 });
 
