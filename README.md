@@ -59,7 +59,7 @@
 | Dimensão | Estado | Detalhe |
 |----------|--------|---------|
 | **Web/API (TS/Node)** | 🟢 Staging validado | Express 5, React 18, WebSocket, Economy, Matchmaking; `/readyz` aceito com Postgres/Redis no app SHA `caeb836`; produção ainda requer aceite próprio; [runbook Render](docs/RENDER_DEPLOYMENT.md) |
-| **UE5 C++ Core** | 🟡 Código versionado; build real pendente | 309 `.cpp` + 303 headers; 136.618 linhas combinadas em `Unreal/**`; compilação/cook UE5.8 ainda pendentes |
+| **UE5 C++ Core** | 🟡 Código versionado; build real pendente | 311 arquivos C/C++ e headers; **136.848 linhas** em `Unreal/**`; compilação/cook UE5.8 ainda pendentes |
 | **Gameplay Ability System** | 🟡 Código implementado | 11 abilities, GameplayEffects, Tags, Enhanced Input; compilação UE5 pendente |
 | **Rede / Replicação** | 🟡 Código implementado | Iris, Relevancy, NetMetrics, Spatial Grid; validação em servidor pendente |
 | **EOS (Epic Online Services)** | 🟡 Integração implementada | Auth, Lobby, Matchmaking, Sessions, Cloud Save; credenciais e staging pendentes |
@@ -84,6 +84,17 @@
 | **Jornada Oficial do Jogador** | 🟡 Código de conta por email/senha versionado; alistamento e lançamento ainda pendentes | App passa a ter cadastro/login local com verificação por email e OIDC coexistente nesta entrega; criação de conta por email permanece indisponível até SMTP configurado. Taxa nominal de US$ 1, perfil/War’I após pagamento, Academia KR e marco de 1.000.000 continuam condicionados aos gates de cobrança, compliance e produção. |
 
 ---
+
+### Contagem atual do código do jogo
+
+Contagem calculada em 8 de dezembro de 2026 com `find` por extensão e `wc -l`, sem `node_modules`, `dist` ou outros artefatos gerados:
+
+- `Unreal/**`: **136.848 linhas** em C/C++ e headers;
+- `game-runtime/src` + `game-runtime/server`: **41.540 linhas** de runtime JavaScript;
+- total de código de produção do jogo: **178.388 linhas**;
+- testes do runtime, mantidos separadamente: **30.617 linhas**.
+
+O total de produção reúne o núcleo UE5 e o runtime web executável. A contagem pode mudar quando arquivos-fonte forem adicionados ou removidos.
 
 ## Vertical Slice de Personagens CIGKV
 
@@ -147,10 +158,14 @@ O Editor pode criar/atualizar os `SubsurfaceProfile`, aplicar radius/strength de
 
 Os proxies low-poly dos avatares agora compartilham os quatro materiais estáticos por paleta — corpo/colete, pele, equipamento e botas — além das geometrias já compartilhadas. O material da sombra permanece independente por instância porque sua opacidade muda durante salto, queda e DBNO.
 
+Os braços procedurais também usam `arm-motion3d.js`: ombros e cotovelos têm estado independente por avatar, taxas assimétricas e mola amortecida nas transições sprint/low-ready↔ADS. O braço direito continua sendo a âncora do weld da arma; o esquerdo mantém o apoio IK. O impacto segue aditivo e não altera o eixo x de mira.
+
 - [Especificação da otimização e limites](docs/CIGKV_AVATAR_RUNTIME_OPTIMIZATION.md)
 - Regressão em `game-runtime/test/character-lod.test.js` confirma quatro materiais compartilhados e sombras isoladas;
 - thresholds, histerese, pivôs, sockets, silhueta e orçamento de até 1.200 triângulos permanecem inalterados;
 - a otimização reduz alocações de materiais, mas não declara FPS de GPU sem execução no runner UE5.8 licenciado.
+- `game-runtime/test/arm-motion3d.test.js` valida convergência, limite de salto, ausência de drift e isolamento de estado; os testes de locomoção, arma e impacto permanecem verdes;
+- a validação é engine-less: esta sandbox usa SwiftShader e não fornece benchmark confiável de FPS, VRAM ou GPU p95.
 
 Após a configuração, o Editor captura 24 combinações de preset, iluminação e câmera. O [pipeline de captura e análise](docs/CIGKV_SCREENSHOT_CAPTURE_AND_REPORT_ANALYSIS.md) bloqueia a captura quando `material-configuration-report.json` está ausente ou não está em `status=pass`.
 
