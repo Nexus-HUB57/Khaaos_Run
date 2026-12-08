@@ -17,6 +17,14 @@ A sombra continua usando um material próprio por instância. Isso é obrigatór
 
 O resultado reduz alocações de materiais e mantém combinações de material/shader estáveis quando o roster cria muitos proxies. Não é alegado um número de FPS de GPU: o aceite gráfico continua exigindo UE5.8 licenciado, captura e métricas de Render Thread/GPU.
 
+## Movimento assíncrono dos braços
+
+`game-runtime/src/game3d/arm-motion3d.js` adiciona um controlador puro de mola criticamente amortecida para os pivôs de ombro e cotovelo. O braço direito usa uma taxa de resposta maior para continuar pilotando o grip; o esquerdo usa uma taxa menor e chega ao apoio com atraso natural. Os três eixos são mantidos por avatar, sem estado global ou alocação por frame.
+
+O filtro é aplicado principalmente nas transições de low-ready/sprint para ADS, onde um alvo absoluto produzia snap visível. A entrada de ADS descarta a velocidade angular negativa herdada do sprint, enquanto o envelope aditivo de impacto continua preservando o contrato histórico: o flinch torce z e recua o cotovelo, mas não arranca o ombro do eixo x da pose de tiro. A montagem da arma continua sendo recalculada depois da pose final, portanto a solda grip↔luva e a IK esquerda permanecem no mesmo caminho.
+
+O gate puro `game-runtime/test/arm-motion3d.test.js` cobre convergência, limite de salto, assimetria controlada, transição de sinais, reset e isolamento entre dois avatares. A validação local também cobre locomoção, LOD/proxy, solda/IK e impacto.
+
 Como parte do mesmo gate engine-less, as seis instâncias do manifesto `M_CIGKV_character_materials.json` agora apontam explicitamente para `human_skin`, `zheers_skin`, `cloth` ou `hair` em `cigkv_pbr_texture_sets.json`. Isso elimina a ambiguidade do importador e permite que o validador confirme os 16 mapas 2K e seus hashes antes da importação no Editor.
 
 ## Regressão
