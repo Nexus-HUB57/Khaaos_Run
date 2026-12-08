@@ -11,7 +11,8 @@
  *   1. Nomes/dps/raios canônicos do safeZone.js == safeZonePhases do worlds.ts
  *   2. 5 fases × 120 s = 600 s (contrato F42) em todos os mundos
  *   3. Fração canônica do raio monotônica decrescente (a zona DIMINUI)
- *   4. Projecção de arena preserva a fração oficial (42 + f×(170−42))
+ *   4. Projecção de arena preserva a fração oficial (floor_mundo + f×(start_mundo−floor_mundo))
+ *      — a janela é POR MUNDO desde a Fase 12 ([42, 170] na escala 1×; [94, 380] no CIGKV 5×)
  *   5. DPS oficiais crescem monotônicamente por mundo (colapso mais letal)
  *   6. O dps do mundo seguinte no pipeline é maior no colapso (W1..W4 escalonam)
  */
@@ -23,8 +24,9 @@ import {
   PHASE_COUNT,
   PHASE_SECONDS,
   TOTAL_SECONDS,
-  ARENA_RING_START,
-  ARENA_RING_FLOOR,
+  arenaRingStartFor,
+  arenaRingFloorFor,
+  linearScaleFor, // Fase 12 — tolerância do colapso escala com o mundo (10 m na escala 1×)
   canonFraction,
   arenaRadiusFor,
   scheduleFor,
@@ -69,16 +71,20 @@ test("F61 · a zona segura DIMINUI: fração canônica monotônica decrescente",
   }
 });
 
-test("F61 · projecção de arena preserva a fração oficial sobre [42, 170]", () => {
-  assert.equal(arenaRadiusFor("CIGKV", 0), ARENA_RING_START);
+test("F61 · projecção de arena preserva a fração oficial sobre a janela do mundo [floor, start]", () => {
+  assert.equal(arenaRadiusFor("CIGKV", 0), arenaRingStartFor("CIGKV"));
   for (const id of WORLD_IDS) {
+    const start = arenaRingStartFor(id);
+    const floor = arenaRingFloorFor(id);
     for (let i = 0; i < PHASE_COUNT; i++) {
-      const expected = ARENA_RING_FLOOR + canonFraction(id, i) * (ARENA_RING_START - ARENA_RING_FLOOR);
+      const expected = floor + canonFraction(id, i) * (start - floor);
       assert.ok(Math.abs(arenaRadiusFor(id, i) - expected) < 1e-9, `${id} fase ${i}`);
-      assert.ok(arenaRadiusFor(id, i) >= ARENA_RING_FLOOR - 1e-9, `${id} fase ${i}: ≥ piso`);
+      assert.ok(arenaRadiusFor(id, i) >= floor - 1e-9, `${id} fase ${i}: ≥ piso`);
     }
     const last = arenaRadiusFor(id, PHASE_COUNT - 1);
-    assert.ok(last >= ARENA_RING_FLOOR && last < ARENA_RING_FLOOR + 10, `${id}: colapso jogável (${last.toFixed(1)} m)`);
+    // colapso jogável: raio final perto do piso — a tolerância de 10 m escala
+    // com o mundo (CIGKV: piso 94, final 111,2, teto 116,4)
+    assert.ok(last >= floor && last < floor + 10 * linearScaleFor(id), `${id}: colapso jogável (${last.toFixed(1)} m)`);
   }
 });
 
@@ -97,7 +103,7 @@ test("F61 · scheduleFor devolve o schedule completo com janelas contíguas", ()
   for (const id of WORLD_IDS) {
     const sched = scheduleFor(id);
     assert.equal(sched.length, PHASE_COUNT);
-    assert.equal(sched[0].radiusFrom, ARENA_RING_START);
+    assert.equal(sched[0].radiusFrom, arenaRingStartFor(id));
     for (let i = 1; i < sched.length; i++) {
       assert.ok(Math.abs(sched[i].radiusFrom - sched[i - 1].radius) < 1e-9, `${id} fase ${i}: contínua`);
       assert.equal(sched[i].startAt, i * PHASE_SECONDS);
