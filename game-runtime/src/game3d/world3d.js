@@ -72,12 +72,16 @@ const CLEAR_DAY_CIGKV = Object.freeze({
 export const LIGHTING_PROFILES = Object.freeze({
   CIGKV: CLEAR_DAY_CIGKV,   // dia claro com poças e lama (errata P1, opção A)
   default: BASELINE_CIGKV,   // desconhecidos herdam a baseline violeta
-  Barburhen: Object.freeze({ // golden hour urbano — valores F7 recalibrados preservados
-    sunColor: '#f0c7a2', sunIntensity: 2.05,
-    hemiSky: '#c5d5dc', hemiGround: '#4e5a61', hemiIntensity: 1.04,
-    fillColor: '#7898b6', fillIntensity: 0.5,
-    backColor: '#b98263', backIntensity: 0.42,
-    exposure: 1.18, envIntensity: .5,
+  Barburhen: Object.freeze({ // Fase 3 (P1.2) — fim de manhã nublada, sol
+    // difuso FRIO, exposição levemente subexposta ("a luz é fria e doente;
+    // o musgo é a única coisa viva"). Substitui o "golden hour urbano"
+    // (sol âmbar '#f0c7a2', exposição 1.18) — que contradizia a bíblia e
+    // fazia Barburhen ler como fim de tarde quente (auditoria F2.2).
+    sunColor: '#e6ede8', sunIntensity: 1.8,
+    hemiSky: '#9fb3a8', hemiGround: '#5c6b66', hemiIntensity: 1.05,
+    fillColor: '#7d938a', fillIntensity: 0.55,
+    backColor: '#8a9a90', backIntensity: 0.4,
+    exposure: 1.08, envIntensity: .45,
     shadowBias: -0.00022, shadowNormalBias: .022,
   }),
   Priadus: Object.freeze({ // entardecer fechado — sol frio e baixo, sombras azuladas
@@ -741,14 +745,14 @@ function buildMountains(scene, scenario) {
 // crepuscular do CIGKV, mesmo no deserto de lava ou no arquipélago).
 const CANOPY_PALETTES = {
   CIGKV: [0x6a7a3c, 0x59682f, 0x7d8443, 0x8a6f3c],                 // oliva crepuscular (original)
-  Barburhen: [0x3f5f4a, 0x35523f, 0x4a6a50, 0x5d6b5a],             // pinhais frios
+  Barburhen: [0x3e7a34, 0x355e2f, 0x4a7a3a, 0x5d7a44],             // Fase 3 (P1.2) — MUSGO VIVO dominante (era "pinhais frios", o verde morto da auditoria F2.2)
   Priadus: [0x2f5d43, 0x275043, 0x3a6b52, 0x4a6b3f],               // dossel pantanoso
   Ckesalth: [0x7a6f3c, 0x8a7444, 0x6b6034, 0x6e5636],              // arbustos secos do deserto
   Arukheea: [0x5f6f8a, 0x54647f, 0x6b7f9a, 0x7a6f9a],              // flora cinza-astral
 };
 const GRASS_TINTS = {
   CIGKV: ['#c9cfa0', '#b3bd8c'],                                   // original
-  Barburhen: ['#a8c0b4', '#94b0a4'],                               // capim gélido
+  Barburhen: ['#8aa864', '#7a9a52'],                               // Fase 3 (P1.2) — capim de musgo (era "capim gélido")
   Priadus: ['#5f7f6a', '#4f6f5c'],                                 // capim de mangue
   Ckesalth: ['#c9b078', '#bfa267'],                                // capim seco dourado
   Arukheea: ['#9aa4b8', '#8a94ac'],                                // capim de cinza astral
@@ -847,7 +851,7 @@ function buildNature(scene, layout, rng, q, scenario = null) {
     const SCRUB = Math.round(150 * q.treeFactor);
     const scrubGeo = new THREE.PlaneGeometry(.9, 1.35);
     const scrubTex = grassBladeTexture();
-    const scrubMats = ['#82958a', '#6d8179'].map((color) => {
+    const scrubMats = ['#5d7a34', '#4a6b2f'].map((color) => { // Fase 3 (P1.2) — mato de musgo vivo (era cinza-esverdeado frio)
       const m = new THREE.MeshStandardMaterial({
         map: scrubTex.clone(), alphaTest: .42, side: THREE.DoubleSide, roughness: 1, color,
       });
@@ -961,9 +965,9 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   scene.add(createSky(scenario));
 
   // F41 — perfil de luz POR CENÁRIO (lightingProfile): sol/hemisfério/fills
-  // calibrados pelo mood de cada mundo; os valores F7 de Barburhen e a baseline
-  // CIGKV ficam preservados nos respectivos perfis. Exposição e IBL vão no
-  // userData p/ o main3d (ACES) e o nightBase capturar.
+  // calibrados pelo mood de cada mundo; a baseline CIGKV fica preservada no
+  // seu perfil (Barburhen trocou o golden hour F7 pelo nublado frio da Fase 3).
+  // Exposição e IBL vão no userData p/ o main3d (ACES) e o nightBase capturar.
   const lp = lightingProfile(scenario.id);
   scene.userData.lighting = lp;
   const sun = new THREE.DirectionalLight(lp.sunColor, lp.sunIntensity);
