@@ -153,19 +153,23 @@ test('F6 — TrainRide veste o tema do mundo: carcaça, lituraria, stripe, vidro
     assert.equal(lights.length, 2, `${id}: 2 PointLights de cabine`);
     assert.ok(lights.every((l) => l.color.getHex() === t.interiorLight), `${id}: cabine na luz do mundo`);
     // lugar 0 (jogador) na lituraria do mundo — via buffer de instanceColor (F68)
+    // Fase 9a: poltronas → bancos corridos; o coxim individual não existe
+    // mais — a identidade do lugar vive no MARCADOR da borda do banco
+    // (0.5 × 0.03 × 0.12), instância 0 = cor do jogador (seatPlayer).
     const { instanced } = collect(ride);
-    const cush = instanced.find((im) =>
-      im.geometry?.parameters?.width === 0.95 && im.geometry?.parameters?.height === 0.16 && im.geometry?.parameters?.depth === 0.78);
-    assert.ok(cush?.instanceColor, `${id}: coxim com instanceColor`);
-    const arr = cush.instanceColor.array;
+    const marker = instanced.find((im) =>
+      im.geometry?.parameters?.width === 0.5 && im.geometry?.parameters?.height === 0.03 && im.geometry?.parameters?.depth === 0.12);
+    assert.ok(marker?.instanceColor, `${id}: marcador do banco com instanceColor`);
+    const arr = marker.instanceColor.array;
     const seat = new THREE.Color(t.seatPlayer);
     assert.ok(Math.abs(arr[0] - seat.r) < 1e-4 && Math.abs(arr[1] - seat.g) < 1e-4 && Math.abs(arr[2] - seat.b) < 1e-4,
-      `${id}: assento 0 na cor do mundo (0x${t.seatPlayer.toString(16)})`);
+      `${id}: lugar 0 na cor do mundo (0x${t.seatPlayer.toString(16)})`);
     // passageiros NÃO são tingidos pela carcaça: base neutra sempre
-    // (tronco cônico .30/.24/.68, 10 segmentos — a calota é 1.7/16.1/14)
+    // (tronco cônico .30/.24/.68, 10 segmentos — a calota é 1.7/16.1/14).
+    // Fase 9a: 1 torso por lugar do protocolo (100), não 1 por vagão (10).
     const torso = instanced.find((im) => im.geometry?.type === 'CylinderGeometry'
       && im.geometry?.parameters?.height === 0.68 && im.geometry?.parameters?.radialSegments === 10
-      && im.count === W && im.material?.color?.getHex() === 0x8f97a3);
+      && im.count === W * ZU_TRAIN.WAGON_CAPACITY && im.material?.color?.getHex() === 0x8f97a3);
     assert.ok(torso, `${id}: torso dos operativos com base neutra (colete por instanceColor)`);
     ride.dispose();
   }

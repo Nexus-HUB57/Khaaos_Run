@@ -151,8 +151,12 @@ export class TrainRide {
     this.scene = scene; this.route = route;
     this.theme = resolveTrainTheme(worldId);
     this.worldId = this.theme.worldId;
-    // F9a — revestimento do interior derivado do tema (ou do default CIGKV)
-    this.dressing = zuInteriorDressing(theme);
+    // F9a — revestimento do interior derivado do tema (ou do default CIGKV).
+    // BUG (Fase 9a): derivava do parâmetro `theme` (null quando só vem o
+    // worldId — o caminho real do main3d e do teste F6), então o interior
+    // era SEMPRE CIGKV, em todo mundo. O tema injetado continua vencendo
+    // quando existe; sem ele, usa o tema RESOLVIDO do worldId.
+    this.dressing = zuInteriorDressing(theme ?? this.theme);
     this.zuEvent = (zuEvent && typeof zuEvent === 'object') ? zuEvent : null;
     this.operativeCount = Math.max(0, Math.min(ZU_INTERIOR.TOTAL_SEATS, Math.floor(Number(operativeCount) || 0)));
     this._eventState = 'idle'; this.eventShake = 0;
@@ -356,8 +360,11 @@ export class TrainRide {
     put('smokePuff', 6, new THREE.SphereGeometry(.5, 8, 6), SMOKE);
     put('fireFlame', 3, new THREE.ConeGeometry(.35, .9, 8), FIRE);
     // F9a — passageiros em TODOS os vagões (100 lugares; ocupados = protocolo)
-    put('torso', W * ZU_TRAIN.WAGON_CAPACITY, geo.torso, STEEL);
-    put('head', W * ZU_TRAIN.WAGON_CAPACITY, geo.head, STEEL);
+    // Base NEUTRA (OPERATIVE, não STEEL): o instanceColor MULTIPLICA a cor
+    // do material — com STEEL, fora do CIGKV o colete/pele seria tingido
+    // pela carcaça do mundo (contrato F6: base neutra sempre).
+    put('torso', W * ZU_TRAIN.WAGON_CAPACITY, geo.torso, OPERATIVE);
+    put('head', W * ZU_TRAIN.WAGON_CAPACITY, geo.head, OPERATIVE);
     // F72 — anatomia do ocupante SENTADO (7 coletores novos — cápsulas com
     // juntas esféricas): pelve, coxas, canelas, pés, braços, antebraços, mãos.
     // F9a — 1 draw call por parte × 100 lugares (2 por membro par = 200
