@@ -976,7 +976,10 @@ function _reconcileCosmeticGearVisibility(body) {
     if (!a) continue;
     const kind = a.bone === 'head' ? 'helmet' : (a.bone === 'spine1' ? 'pack' : 'vest');
     const f28 = body.bones[a.bone]?.children?.find((c) => c.name === HUMANOID_GEAR_TAGS[kind]);
-    m.visible = !f28 || m.name === 'faction_trim';
+    // Fase 9b — a viseira NÃO é headgear: o capacete F28 cobre o casco, mas a
+    // faixa escura sobre os olhos segue legível (sob o boné Nv1 ela é a única
+    // leitura de rosto; sob o domo Nv2+ ela fica dentro dele, sem artefato).
+    m.visible = !f28 || m.name === 'faction_trim' || m.name === 'hg_visor' || m.name === 'hg_visor_trim';
   }
 }
 
