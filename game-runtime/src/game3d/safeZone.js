@@ -13,10 +13,11 @@
 //   Ckesalth  "Duna Exterior → Vila Sombria Suffocada"    2000→1350→800→400→65 dps 2/4/8/15/30
 //   Arukheea  "Maré Baixa → Prisão do Sol da Noite"       2250→1500→900→450→70 dps 2.5/5/10/18/40
 //
-// O mapa do runtime é uma arena condensada (WORLD.size 400, anel inicial 170),
-// então os raios oficiais são projetados PRESERVANDO A FRAÇÃO DO RAIO CANÔNICO
-// de cada fase sobre a janela jogável [floor 42, start 170]:
-//   arena_i = 42 + (raioOficial_i / raioOficial_0) × (170 − 42)
+// O mapa do runtime é uma arena condensada (WORLD.size 400 na escala 1×,
+// anel inicial 170), então os raios oficiais são projetados PRESERVANDO A
+// FRAÇÃO DO RAIO CANÔNICO de cada fase sobre a janela jogável [floor, start]
+// do mundo — a janela escala com a Fase 12 (CIGKV 5× área ⇒ [94, 380]):
+//   arena_i = floor_mundo + (raioOficial_i / raioOficial_0) × (start_mundo − floor_mundo)
 // O DPS é o número OFICIAL por fase (sem multiplicador legado) — o contraste
 // entre mundos (W4 colapsa a 40 dps vs CIGKV 20) vem do cânon.
 //
@@ -28,8 +29,28 @@
 export const PHASE_COUNT = 5;
 export const PHASE_SECONDS = 120;
 export const TOTAL_SECONDS = PHASE_COUNT * PHASE_SECONDS; // 600 — contrato F42
-export const ARENA_RING_START = 170;  // raio inicial do anel na arena runtime
-export const ARENA_RING_FLOOR = 42;   // colapso final (mesmo piso do runtime F42)
+export const ARENA_RING_START = 170;  // raio inicial do anel na arena runtime (escala 1×)
+export const ARENA_RING_FLOOR = 42;   // colapso final (mesmo piso do runtime F42, escala 1×)
+
+// Fase 12 — ESCALA 5× (área) por mundo: fator de ÁREA por mundo (1 = escala
+// original). O fator LINEAR é √área (5× área ⇒ raio ×√5 ≈ 2,236). CIGKV é o
+// piloto (5); os demais mundos entram em 1 até passarem pelo mesmo piloto
+// (Fases 12.1–12.4). SSOT única: todo raio/distância que depende da escala
+// deriva daqui — nunca hardcode 380/94/335 em outro módulo.
+export const WORLD_AREA_SCALE = Object.freeze({ CIGKV: 5, Barburhen: 1, Priadus: 1, Ckesalth: 1, Arukheea: 1 });
+/** Fator LINEAR de escala do mundo (√área): CIGKV ≈ 2,236; demais = 1. */
+export function linearScaleFor(worldId) {
+  const key = normalizeWorldId(worldId);
+  return Math.sqrt(WORLD_AREA_SCALE[key] ?? 1);
+}
+/** Raio inicial do anel na arena do mundo (170 × linear; CIGKV = 380). */
+export function arenaRingStartFor(worldId) {
+  return Math.round(ARENA_RING_START * linearScaleFor(worldId));
+}
+/** Piso de colapso do anel na arena do mundo (42 × linear; CIGKV = 94). */
+export function arenaRingFloorFor(worldId) {
+  return Math.round(ARENA_RING_FLOOR * linearScaleFor(worldId));
+}
 
 // Cânon por mundo — verbatim de shared/worlds.ts safeZonePhases (nome, raio em
 // metros, dano por segundo). Qualquer mudança no contrato vira falha no
@@ -83,7 +104,7 @@ export function canonFraction(worldId, phaseIndex) {
 /** Raio de ARENA projetado da fração canônica sobre [floor, start]. */
 export function arenaRadiusFor(worldId, phaseIndex) {
   const f = canonFraction(worldId, phaseIndex);
-  return ARENA_RING_FLOOR + f * (ARENA_RING_START - ARENA_RING_FLOOR);
+  return arenaRingFloorFor(worldId) + f * (arenaRingStartFor(worldId) - arenaRingFloorFor(worldId));
 }
 
 /**
@@ -99,7 +120,7 @@ export function scheduleFor(scenarioId) {
     name: c.name,
     seconds: PHASE_SECONDS,
     radius: arenaRadiusFor(worldId, i),
-    radiusFrom: i === 0 ? ARENA_RING_START : arenaRadiusFor(worldId, i - 1),
+    radiusFrom: i === 0 ? arenaRingStartFor(worldId) : arenaRadiusFor(worldId, i - 1),
     dps: c.dps,
     startAt: i * PHASE_SECONDS,
     endAt: (i + 1) * PHASE_SECONDS,

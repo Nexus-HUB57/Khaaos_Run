@@ -7,7 +7,7 @@ import { buildAtaSteps, ATA_STEP_MS } from './courtAta.js';
 import { MYTHIC_SKIN, MYTHIC_STAGE_NAMES, mythicSkinFor } from './attachments3d.js'; // Fase 30/32 — anexos + míticas por arma
 import { RateLimiter } from './perf3d.js'; // Fase 35 — throttle do minimapa (achado G4)
 import { hudAuraFor, shiftAuraHex, weaponIconVars, crosshairVars, killfeedVars, damageVars, seasonIndexFor, minimapTintFor } from './aura3d.js'; // F36-39 — aura sazonal do HUD + ícone + mira + killfeed/dano + minimapa
-import { tacticalProject, tacticalScale, tacticalMarkers } from './tacticalmap3d.js'; // F40 — mapa tático em tela cheia
+import { tacticalProject, tacticalScale, tacticalMarkers, tacticalWorldFor } from './tacticalmap3d.js'; // F40 — mapa tático em tela cheia; Fase 12 — janela por mundo
 
 const ATTACH_SHORTS = { mira4x: '4X', silenciador: 'SIL', magestendida: 'MAG', gripvertical: 'GRP' };
 
@@ -170,17 +170,20 @@ export class HUD {
       frame.style.setProperty('--mm-edge', tint.edge);
       $('#tacticalSub').textContent = `${s.ring?.pulse != null ? `PULSO ${String(s.ring.pulse).padStart(2, '0')} · ` : ''}${tint.id.toUpperCase()} · M PARA FECHAR`;
     }
-    const scale = tacticalScale(size);
-    const at = (x, z) => tacticalProject(x, z, size);
+    // Fase 12 — o mapa tático cobre o mundo (420 m na escala 1×; 939 m no CIGKV).
+    const worldM = tacticalWorldFor(this.sim.scenario?.id ?? 'CIGKV');
+    const scale = tacticalScale(size, worldM);
+    const at = (x, z) => tacticalProject(x, z, size, worldM);
     ctx.clearRect(0, 0, size, size);
     // fundo + grade da estação (10 linhas — leitura de coordenadas)
     ctx.fillStyle = 'rgba(10,10,16,.88)';
     ctx.fillRect(0, 0, size, size);
     ctx.strokeStyle = tint.grid; ctx.lineWidth = 1;
-    for (let g = -200; g <= 200; g += 50) {
-      const a = at(g, -200), b = at(g, 200);
+    const gridHalf = Math.floor((worldM / 2 - 10) / 50) * 50;
+    for (let g = -gridHalf; g <= gridHalf; g += 50) {
+      const a = at(g, -gridHalf), b = at(g, gridHalf);
       ctx.beginPath(); ctx.moveTo(a.px, a.py); ctx.lineTo(b.px, b.py); ctx.stroke();
-      const c = at(-200, g), d = at(200, g);
+      const c = at(-gridHalf, g), d = at(gridHalf, g);
       ctx.beginPath(); ctx.moveTo(c.px, c.py); ctx.lineTo(d.px, d.py); ctx.stroke();
     }
     // véu da estação (antes dos marcadores — semáforos intactos)
@@ -639,7 +642,9 @@ export class HUD {
     ctx.clearRect(0, 0, size, size);
     ctx.save();
     ctx.translate(size / 2, size / 2);
-    const scale = size / 420; // mundo 400m
+    // Fase 12 — o radar cobre o mundo (420 m na escala 1×; 914 m no CIGKV).
+    const worldM = (this.sim.world?.size ?? 400) + 20;
+    const scale = size / worldM; // mundo 400m na escala 1×
     // F39 — TINT SAZONAL POR ESTAÇÃO: o radar obedece ao CALENDÁRIO (mesma
     // fonte da vinheta — seasonIndexFor). Semáforos funcionais (terminais,
     // loot, recon, jogador, anéis) NUNCA mudam — a estação tinge só as
@@ -655,7 +660,8 @@ export class HUD {
     ctx.fillRect(-size / 2, -size / 2, size, size);
     // grid — cor da ESTAÇÃO (antes roxo fixo)
     ctx.strokeStyle = tint.grid; ctx.lineWidth = 1;
-    for (let g = -200; g <= 200; g += 50) {
+    const gridHalf = Math.floor((worldM / 2 - 10) / 50) * 50;
+    for (let g = -gridHalf; g <= gridHalf; g += 50) {
       ctx.beginPath(); ctx.moveTo(g * scale, -size / 2); ctx.lineTo(g * scale, size / 2); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(-size / 2, g * scale); ctx.lineTo(size / 2, g * scale); ctx.stroke();
     }

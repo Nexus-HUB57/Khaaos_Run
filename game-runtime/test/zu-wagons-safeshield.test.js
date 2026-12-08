@@ -138,7 +138,7 @@ test('sim: salto ANTES da parada é CONTROLADO — recibo de prevenção + escud
   step(sim, 6); // ~9 s — portas abertas, vagão 1 ainda em rota (para em 16 s)
   assert.equal(wagonJumpWindowOpen(sim.trainT * 1000, sim.player.wagon), true);
   assert.equal(sim.doorJump(), true);
-  const pose = safeJumpPose(sim.trainT * 1000, sim.trainRoutePts, sim.player.wagon ?? 0);
+  const pose = safeJumpPose(sim.trainT * 1000, sim.trainRoutePts, sim.player.wagon ?? 0, sim.jumpSafeRadius); // Fase 12 — a sim usa o raio DO MUNDO (365 m); o default 155 m é da escala 1×
   assert.ok(Math.abs(sim.player.x - pose.x) < 1e-9);
   assert.ok(Math.abs(sim.player.z - pose.z) < 1e-9);
   assert.equal(sim.player.dropPhase, 'chute'); // pouso amortecido — sem dano de queda

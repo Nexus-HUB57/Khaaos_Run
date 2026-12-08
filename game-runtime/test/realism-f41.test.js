@@ -67,13 +67,14 @@ test('cenário desconhecido cai na baseline violeta sem explodir', () => {
   assert.equal(lightingProfile(), LIGHTING_PROFILES.default, 'sem argumento também');
 });
 
-test('baseline histórica preservada: Barburhen mantém os valores F7 recalibrados', () => {
+test('Fase 3 (P1.2): Barburhen troca o golden hour F7 pelo nublado frio', () => {
   const b = lightingProfile('Barburhen');
-  assert.equal(b.sunIntensity, 2.05, 'sol Barburhen F7');
-  assert.equal(b.hemiIntensity, 1.04, 'hemisfério F7');
-  assert.equal(b.fillIntensity, 0.5, 'fill F7');
-  assert.equal(b.backIntensity, 0.42, 'back F7');
-  assert.equal(b.sunColor, '#f0c7a2', 'cor do sol F7');
+  assert.equal(b.sunIntensity, 1.8, 'sol difuso frio (era 2.05 de golden hour)');
+  assert.equal(b.hemiIntensity, 1.05, 'hemisfério frio');
+  assert.equal(b.fillIntensity, 0.55, 'fill frio');
+  assert.equal(b.backIntensity, 0.4, 'back frio');
+  assert.equal(b.sunColor, '#e6ede8', 'cor do sol branco-frio (era âmbar #f0c7a2)');
+  assert.equal(b.exposure, 1.08, 'exposição levemente subexposta (P1.2)');
   // Errata P1 (opção A, Lucas 2026-12-06): o CIGKV NÃO é mais o crepúsculo
   // violeta — é dia claro com poças e lama. Os valores históricos (sol 2.35,
   // hemi 1.18) vivem agora só no `default`, p/ cenários desconhecidos.

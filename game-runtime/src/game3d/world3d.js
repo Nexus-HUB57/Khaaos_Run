@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { SeededRng } from '../shared/rng.js';
 import { getWorldLayout } from './sim3d.js';
 import { resolveScenario } from './scenarios.js';
+import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo (névoa, sombras)
 import { roadSegments, propPlacements, facadeDetails, canopyTint, trafficPlacements, naturalDressingPlacements, hasCanonicalRoads } from './detail3d.js';
 import { buildTrafficVehicles } from './vehicles3d.js';
 import { buildWorldMarks } from './worldmarks3d.js';
@@ -72,12 +73,16 @@ const CLEAR_DAY_CIGKV = Object.freeze({
 export const LIGHTING_PROFILES = Object.freeze({
   CIGKV: CLEAR_DAY_CIGKV,   // dia claro com poças e lama (errata P1, opção A)
   default: BASELINE_CIGKV,   // desconhecidos herdam a baseline violeta
-  Barburhen: Object.freeze({ // golden hour urbano — valores F7 recalibrados preservados
-    sunColor: '#f0c7a2', sunIntensity: 2.05,
-    hemiSky: '#c5d5dc', hemiGround: '#4e5a61', hemiIntensity: 1.04,
-    fillColor: '#7898b6', fillIntensity: 0.5,
-    backColor: '#b98263', backIntensity: 0.42,
-    exposure: 1.18, envIntensity: .5,
+  Barburhen: Object.freeze({ // Fase 3 (P1.2) — fim de manhã nublada, sol
+    // difuso FRIO, exposição levemente subexposta ("a luz é fria e doente;
+    // o musgo é a única coisa viva"). Substitui o "golden hour urbano"
+    // (sol âmbar '#f0c7a2', exposição 1.18) — que contradizia a bíblia e
+    // fazia Barburhen ler como fim de tarde quente (auditoria F2.2).
+    sunColor: '#e6ede8', sunIntensity: 1.8,
+    hemiSky: '#9fb3a8', hemiGround: '#5c6b66', hemiIntensity: 1.05,
+    fillColor: '#7d938a', fillIntensity: 0.55,
+    backColor: '#8a9a90', backIntensity: 0.4,
+    exposure: 1.08, envIntensity: .45,
     shadowBias: -0.00022, shadowNormalBias: .022,
   }),
   Priadus: Object.freeze({ // entardecer fechado — sol frio e baixo, sombras azuladas
@@ -741,14 +746,14 @@ function buildMountains(scene, scenario) {
 // crepuscular do CIGKV, mesmo no deserto de lava ou no arquipélago).
 const CANOPY_PALETTES = {
   CIGKV: [0x6a7a3c, 0x59682f, 0x7d8443, 0x8a6f3c],                 // oliva crepuscular (original)
-  Barburhen: [0x3f5f4a, 0x35523f, 0x4a6a50, 0x5d6b5a],             // pinhais frios
+  Barburhen: [0x3e7a34, 0x355e2f, 0x4a7a3a, 0x5d7a44],             // Fase 3 (P1.2) — MUSGO VIVO dominante (era "pinhais frios", o verde morto da auditoria F2.2)
   Priadus: [0x2f5d43, 0x275043, 0x3a6b52, 0x4a6b3f],               // dossel pantanoso
   Ckesalth: [0x7a6f3c, 0x8a7444, 0x6b6034, 0x6e5636],              // arbustos secos do deserto
   Arukheea: [0x5f6f8a, 0x54647f, 0x6b7f9a, 0x7a6f9a],              // flora cinza-astral
 };
 const GRASS_TINTS = {
   CIGKV: ['#c9cfa0', '#b3bd8c'],                                   // original
-  Barburhen: ['#a8c0b4', '#94b0a4'],                               // capim gélido
+  Barburhen: ['#8aa864', '#7a9a52'],                               // Fase 3 (P1.2) — capim de musgo (era "capim gélido")
   Priadus: ['#5f7f6a', '#4f6f5c'],                                 // capim de mangue
   Ckesalth: ['#c9b078', '#bfa267'],                                // capim seco dourado
   Arukheea: ['#9aa4b8', '#8a94ac'],                                // capim de cinza astral
@@ -847,7 +852,7 @@ function buildNature(scene, layout, rng, q, scenario = null) {
     const SCRUB = Math.round(150 * q.treeFactor);
     const scrubGeo = new THREE.PlaneGeometry(.9, 1.35);
     const scrubTex = grassBladeTexture();
-    const scrubMats = ['#82958a', '#6d8179'].map((color) => {
+    const scrubMats = ['#5d7a34', '#4a6b2f'].map((color) => { // Fase 3 (P1.2) — mato de musgo vivo (era cinza-esverdeado frio)
       const m = new THREE.MeshStandardMaterial({
         map: scrubTex.clone(), alphaTest: .42, side: THREE.DoubleSide, roughness: 1, color,
       });
@@ -944,6 +949,14 @@ function buildNature(scene, layout, rng, q, scenario = null) {
   scene.add(cloudGroup);
 }
 
+// Fase 12 — densidade da névoa POR MUNDO: escala com 1/linear para manter a
+// MESMA legibilidade na borda do mapa maior (0,0026 → 0,00116 no CIGKV;
+// Barburhen mantém 0,0036/linear). Sem isso, o mapa 5× maior ficaria com a
+// borda ilegível (a névoa a 380 m seria 3,4× mais densa que a 170 m).
+export function fogDensityFor(scenarioId) {
+  return (scenarioId === 'Barburhen' ? 0.0036 : 0.0026) / linearScaleFor(scenarioId);
+}
+
 // ---------- mundo completo ----------
 export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality = 'high') {
   const scenario = resolveScenario(scenarioId);
@@ -954,16 +967,17 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // com 39-86% do fogColor quente durante a QUEDA LIVRE — o mapa inteiro
   // ficava vermelho do alto. 0.0026 mantém a leitura de profundidade no chão
   // (30 m ≈ 0.6%) e devolve a visibilidade do mapa no paraquedas.
-  scene.fog = new THREE.FogExp2(new THREE.Color(scenario.fogColor), scenario.id === 'Barburhen' ? 0.0036 : 0.0026);
+  // Fase 12: a densidade vem de fogDensityFor (1/linear — mesma legibilidade na borda maior).
+  scene.fog = new THREE.FogExp2(new THREE.Color(scenario.fogColor), fogDensityFor(scenario.id));
   scene.userData.scenarioId = scenario.id;
   scene.userData.mapLabel = scenario.mapLabel;
 
   scene.add(createSky(scenario));
 
   // F41 — perfil de luz POR CENÁRIO (lightingProfile): sol/hemisfério/fills
-  // calibrados pelo mood de cada mundo; os valores F7 de Barburhen e a baseline
-  // CIGKV ficam preservados nos respectivos perfis. Exposição e IBL vão no
-  // userData p/ o main3d (ACES) e o nightBase capturar.
+  // calibrados pelo mood de cada mundo; a baseline CIGKV fica preservada no
+  // seu perfil (Barburhen trocou o golden hour F7 pelo nublado frio da Fase 3).
+  // Exposição e IBL vão no userData p/ o main3d (ACES) e o nightBase capturar.
   const lp = lightingProfile(scenario.id);
   scene.userData.lighting = lp;
   const sun = new THREE.DirectionalLight(lp.sunColor, lp.sunIntensity);
@@ -973,8 +987,12 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   else sun.position.set(-160, 60, -240);
   sun.castShadow = true;
   sun.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize);
-  sun.shadow.camera.near = 10; sun.shadow.camera.far = 700;
-  const S = 150;
+  // Fase 12: o volume de sombra cobre a arena do mundo (far 700 → 1565 m e
+  // ortho ±150 → ±335 m no CIGKV). O mapa de sombra mantém a resolução — a
+  // densidade de texel cai ~2,2× (0,15 → 0,33 m/texel a 2048), aceitável
+  // para o piloto; a Fase 11 (orçamento de performance) reavalia.
+  sun.shadow.camera.near = 10; sun.shadow.camera.far = Math.round(700 * linearScaleFor(scenario.id));
+  const S = Math.round(150 * linearScaleFor(scenario.id));
   sun.shadow.camera.left = -S; sun.shadow.camera.right = S;
   sun.shadow.camera.top = S; sun.shadow.camera.bottom = -S;
   // F41 — normalBias mata acne nas cápsulas curvas dos personagens; o bias
@@ -1217,8 +1235,13 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // (0 draw calls, 0 matrizes; o chão em si é o impostor).
   const terrainMesh = scene.getObjectByName('terrain');
   const outdoorBake = grassOutdoorBake(grassLOD.chunks, grassTints);
-  if (terrainMesh) applyOutdoorTint(terrainMesh, outdoorBake, { radius: 25, strength: .3 });
-  scene.userData.grassOutdoorBake = { chunks: outdoorBake.length, radius: 25, strength: .3 };
+  // Fase 12 — o raio do bake escala com o mundo (25 × linear; 56 m no CIGKV):
+  // a grade do terreno fica mais esparsa (10,3 m entre vértices) e o raio fixo
+  // de 25 m não pintava nenhum vértice com identidade de capim (0 vértices
+  // G > R); o raio escalado restaura a cobertura por chunk do bake original.
+  const bakeRadius = Math.round(25 * linearScaleFor(scenario.id));
+  if (terrainMesh) applyOutdoorTint(terrainMesh, outdoorBake, { radius: bakeRadius, strength: .3 });
+  scene.userData.grassOutdoorBake = { chunks: outdoorBake.length, radius: bakeRadius, strength: .3 };
 
   // ---- loot visual ----
   const lootGroup = new THREE.Group();

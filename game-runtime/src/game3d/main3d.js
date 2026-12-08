@@ -31,6 +31,7 @@ import { resolveQuality, qualityTier } from './quality3d.js';
 import operativeCatalog from '../../../Content/Avatars/avatar_catalog.json';
 import { officerCatalogEntries } from './officers.js';
 import { SCENARIOS, resolveScenario } from './scenarios.js';
+import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo (culling das shells)
 import { getOperativeAbility } from './operativeAbilities.js';
 import { TrainIntro } from './trainIntro.js';
 // Task 53 — TREM OFICIAL DO ZU: viagem a bordo + SSOT do protocolo (fases/grace)
@@ -807,7 +808,8 @@ export class Game3D {
       if (u._v0 === undefined) u._v0 = o.visible;            // visibilidade base do jogo
       if (!u._v0) return;                                    // nunca força o que o jogo esconde
       o.getWorldPosition(wp);
-      const radius = cullRadiusFor({ name: o.parent?.name || o.name || '', worldY: wp.y });
+      // Fase 12: o raio de culling das shells escala com o mundo (320 → 716 m no CIGKV) — sem isso as cascas da borda sumiriam dentro do anel maior.
+      const radius = cullRadiusFor({ name: o.parent?.name || o.name || '', worldY: wp.y, shellM: Math.round(CULL.shellM * linearScaleFor(this.scenario.id)) });
       if (radius == null) { o.visible = true; return; }      // céu/montanhas: SEMPRE
       // T71 FIX regressão: meshes GRANDES (terreno 440 m, domo, shells) têm o
       // CENTRO além do raio com o jogador EM CIMA — cull pela bounding sphere

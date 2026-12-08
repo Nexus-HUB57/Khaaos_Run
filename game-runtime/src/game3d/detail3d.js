@@ -3,6 +3,7 @@
 // (mesma seed => mesma decoração) para o renderizador consumir como "burro".
 // A simulação/colisão permanece intocada: nada aqui gera colliders.
 import { SeededRng } from '../shared/rng.js';
+import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo
 
 const MARGIN = 1.2; // folga padrão contra colliders
 
@@ -32,7 +33,7 @@ function segHitsCollider(x1, z1, x2, z2, w, colliders, margin = MARGIN) {
 }
 
 // resolve o caminho centro→distrito desviando de estruturas com UM joelho (2 sub-segmentos)
-function clearPath(x1, z1, x2, z2, w, colliders) {
+function clearPath(x1, z1, x2, z2, w, colliders, bound = 195) {
   if (!segHitsCollider(x1, z1, x2, z2, w, colliders)) return [[x1, z1, x2, z2]];
   const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
   const dx = x2 - x1, dz = z2 - z1;
@@ -41,7 +42,7 @@ function clearPath(x1, z1, x2, z2, w, colliders) {
   for (const off of [10, 15, 20, 26, 32, 40, 48]) {
     for (const s of [1, -1]) {
       const jx = mx + nx * off * s, jz = mz + nz * off * s;
-      if (Math.abs(jx) > 195 || Math.abs(jz) > 195) continue;
+      if (Math.abs(jx) > bound || Math.abs(jz) > bound) continue;
       if (!segHitsCollider(x1, z1, jx, jz, w, colliders) && !segHitsCollider(jx, jz, x2, z2, w, colliders)) {
         return [[x1, z1, jx, jz], [jx, jz, x2, z2]];
       }
@@ -92,6 +93,8 @@ export function hasCanonicalRoads(scenarioId) {
  */
 export function roadSegments(layout, { width = 7.5 } = {}) {
   if (!hasCanonicalRoads(layout.scenarioId)) return [];
+  // Fase 12: o joelho de desvio das vias pode ir até a borda do mundo (195 na escala 1×; 442 no CIGKV).
+  const bound = (layout.size ?? 400) / 2 - 5;
   const colliders = layout.colliders;
   const outer = layout.districts.slice(0, 4); // 4 distritos externos; [4] é a praça central
   const starts = outer.map((d) => {
@@ -117,7 +120,7 @@ export function roadSegments(layout, { width = 7.5 } = {}) {
   const segments = [];
   for (let i = 0; i < outer.length; i++) {
     const [tx, tz] = tips[i];
-    for (const [ax, az, bx, bz] of clearPath(starts[i][0], starts[i][1], tx, tz, width, colliders)) {
+    for (const [ax, az, bx, bz] of clearPath(starts[i][0], starts[i][1], tx, tz, width, colliders, bound)) {
       segments.push({ x1: ax, z1: az, x2: bx, z2: bz, width, kind: 'radial' });
     }
   }
@@ -125,7 +128,7 @@ export function roadSegments(layout, { width = 7.5 } = {}) {
   const ringPairs = [[0, 1], [1, 3], [3, 2], [2, 0]];
   for (const [a, b] of ringPairs) {
     const [ax, az] = tips[a], [bx, bz] = tips[b];
-    for (const [cx, cz, dx2, dz2] of clearPath(ax, az, bx, bz, width * 0.85, colliders)) {
+    for (const [cx, cz, dx2, dz2] of clearPath(ax, az, bx, bz, width * 0.85, colliders, bound)) {
       segments.push({ x1: cx, z1: cz, x2: dx2, z2: dz2, width: width * 0.85, kind: 'ring' });
     }
   }
@@ -145,7 +148,8 @@ export function propPlacements(layout, { seed = 'props', density = 1 } = {}) {
   const lootClear = (x, z) => (layout.lootSpots || []).every(l => Math.hypot(x - l.x, z - l.z) > 3.2);
   const out = [];
   const push = (type, x, z, rot, s = 1) => {
-    if (Math.abs(x) > 196 || Math.abs(z) > 196) return;
+    // Fase 12: props de via até a borda do mundo (196 na escala 1×; 443 no CIGKV).
+    if (Math.abs(x) > (layout.size ?? 400) / 2 - 4 || Math.abs(z) > (layout.size ?? 400) / 2 - 4) return;
     if (!free(x, z) || !lootClear(x, z)) return;
     if (out.some(p => Math.hypot(p.x - x, p.z - z) < 2.4)) return; // evita amontoado
     out.push({ type, x: +x.toFixed(2), z: +z.toFixed(2), rot: +rot.toFixed(3), s: +s.toFixed(2) });
@@ -250,7 +254,10 @@ export function naturalDressingPlacements(layout, {
   seed = 'forest-floor', density = 1, avoidSpots = [],
 } = {}) {
   const d = Math.max(0, Math.min(1.5, Number(density) || 0));
-  const target = Math.round(76 * d);
+  // Fase 12: o dressing natural cobre a arena maior — alvo × área do mundo
+  // (76 na escala 1×; 380 no CIGKV) e vão de ±189 m → ±(size−22)/2.
+  // O campo é instanciado (buildNaturalDressingField), sem draw call por item.
+  const target = Math.round(76 * d * linearScaleFor(layout.scenarioId) ** 2);
   if (!target) return [];
 
   const rng = new SeededRng(`${layout.seed}:${layout.scenarioId}:${seed}`);
@@ -281,8 +288,8 @@ export function naturalDressingPlacements(layout, {
 
   let attempts = 0;
   while (out.length < target && attempts++ < target * 80) {
-    const x = (rng.next() - .5) * 378;
-    const z = (rng.next() - .5) * 378;
+    const x = (rng.next() - .5) * ((layout.size ?? 400) - 22);
+    const z = (rng.next() - .5) * ((layout.size ?? 400) - 22);
     if (!freeForNaturalDressing(x, z, colliders)) continue;
     if (districts.some((region) => Math.hypot(x - region.cx, z - region.cz) <= region.r + 4)) continue;
     if (loot.some((item) => Math.hypot(x - item.x, z - item.z) <= 4.2)) continue;

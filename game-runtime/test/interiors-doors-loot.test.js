@@ -196,12 +196,12 @@ test('porta destrutível: ator REAL fica PRESO fora; quebrada, entra (stepActorM
   const inside = (a) => Math.abs(a.x - s.x) < s.w / 2 - .3 && Math.abs(a.z - s.z) < s.d / 2 - .3
     || (s.rot === Math.PI / 2 && Math.abs(a.x - s.x) < s.d / 2 - .3 && Math.abs(a.z - s.z) < s.w / 2 - .3);
   // mundo COM a folha: ator fica FORA (empurrado de volta pelo collider da porta)
-  const blockedWorld = { colliders: layout.colliders.concat([doorBoxCollider(door)]), floors: layout.floors };
+  const blockedWorld = { colliders: layout.colliders.concat([doorBoxCollider(door)]), floors: layout.floors, size: layout.size }; // Fase 12 — sem size o clamp cai para 400 m e a porta (além de ±198 m) fica inalcançável
   const aBlocked = walk(blockedWorld);
   assert.equal(inside(aBlocked), false, `porta FECHADA bloqueia (${aBlocked.x.toFixed(1)}, ${aBlocked.z.toFixed(1)})`);
   assert.ok(Math.hypot(aBlocked.x - start.x, aBlocked.z - start.z) < 4, 'ator nem chega a atravessar');
   // mundo SEM o painel (porta quebrada): o MESMO caminho entra
-  const openWorld = { colliders: layout.colliders, floors: layout.floors };
+  const openWorld = { colliders: layout.colliders, floors: layout.floors, size: layout.size }; // Fase 12 — idem
   const aFree = walk(openWorld);
   assert.equal(inside(aFree), true, `vão LIVRE após quebrar (${aFree.x.toFixed(1)}, ${aFree.z.toFixed(1)})`);
 });

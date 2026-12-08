@@ -105,7 +105,7 @@ test('redução de dano, resistência ao Ring e blindagem temporária têm escop
     disembarcarSim(sim); // Task 53 — protocolo do trem cumprido antes do teste
     disembarcarSim(sim); // Task 53
     if (operativeId === 'OP_FEMALE_SURVIVOR_INDIGENOUS') sim.step({ ...DEFAULT_INPUT, ability: true });
-    sim.player.x = 171; sim.ring.radius = 170;
+    sim.player.x = sim.ring.radius + 1; // fora do anel inicial DO MUNDO (Fase 12 — CIGKV 380 m; fixar 170 não vale, o step recalcula o raio pelo schedule)
     const before = sim.player.life;
     sim.step(DEFAULT_INPUT);
     return before - sim.player.life;

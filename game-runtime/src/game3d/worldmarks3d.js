@@ -7,12 +7,13 @@
 // FORA da área jogável — zero impacto em colliders/sim):
 //
 //   CIGKV      — Campo de Instrução: torres de vigia, alvos de tiro, mastros;
-//   Barburhen  — Setor Industrial frio: torres de resfriamento, chaminés com
-//                fumaça à deriva, ponte de dutos;
-//   Priadus    — Floresta da Escuridão (Fase 4a): lago herói com pontes e
-//                ilhotas, templo Angkor, matadouro, flora carnívora — tudo
-//                DENTRO da arena ('priadus-heroes'); o anel 205–340 m segue
-//                com a lâmina d'água, o zigurate antigo, domos e mangues;
+//   Barburhen  — Cidade em ruínas: coreto central com coluna caída, lago
+//                seco de barro rachado, estação ferroviária ao norte, 5
+//                tanques e 2 bunkers DENTRO da arena (Fase 3, P1.2) +
+//                torres de resfriamento, chaminés com fumaça e ponte de
+//                dutos no anel industrial;
+//   Priadus    — Arquipélago Abissal: lâmina d'água, zigurate antigo, domos de
+//                coral, mangues;
 //   CKESALTH   — Deserto Vertical/Refinaria: mesas estratificadas, colunas de
 //                destilação, chama de tocha, dunas;
 //   Arukheea   — Ilha dos Gritos Calados: mar + tubarões no anel (F43) e
@@ -33,12 +34,14 @@
 //                         emissores reais de fagulhas/fumaça disparam;
 //   Arukheea + tsunami  → o MAR SOBE (maré de tempestade no anel oceânico);
 //   CIGKV    + acid     → beacons dos mastros estroboscopiam (alerta);
-//   Barburhen           → sem sobrevivência no cenário — reação nula.
+//   Barburhen + acid     → o farol da estação estroboscopia em verde-ácido
+//                         e a fumaça das chaminés engrossa (Fase 3).
 import * as THREE from 'three';
 import { SeededRng } from '../shared/rng.js';
 import { Emitter, getSharedParticles, bindParticleTicker } from './particles3d.js';
 import { frustumPrism } from './prisms3d.js';
 import { propagateNoCull } from './cull3d.js'; // Fase 2.1 — marcos heróis nunca são cullados (item 3)
+import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo
 
 const RING_MIN = 205, RING_MAX = 340;
 
@@ -48,9 +51,10 @@ const M = (color, opts = {}) => new THREE.MeshStandardMaterial({
 });
 
 // posição em anel fora da área jogável, determinística
-function ringSpot(rng, angleJitter = 1.4) {
+// Fase 12: o anel de marcos escala com o mundo (× linear; CIGKV 458–760 m).
+function ringSpot(rng, angleJitter = 1.4, scale = 1) {
   const a = rng.next() * Math.PI * 2 + angleJitter;
-  const r = RING_MIN + rng.next() * (RING_MAX - RING_MIN);
+  const r = (RING_MIN + rng.next() * (RING_MAX - RING_MIN)) * scale;
   return { x: Math.cos(a) * r, z: Math.sin(a) * r };
 }
 
@@ -92,6 +96,8 @@ function tower(group, mat, x, z, h = 9) {
 
 // ---------- CIGKV — Campo de Instrução ----------
 function marksCigkv(group, scene, scenario, rng, hazard) {
+  // Fase 12: todos os marcos do anel do CIGKV escalam ×√5 com o mundo.
+  const S = linearScaleFor(scenario.id);
   const concrete = M('#8d8a80', { rough: .92 });
   const wood = M('#6e5433');
   const steel = M('#4c4f55', { metal: .6, rough: .45 });
@@ -104,7 +110,7 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   // fica EM PÉ, como um portal no horizonte (centro a y = 10: base no chão,
   // topo a 20 m), de frente para o centro da arena — legível a 100 m, como
   // exige a bíblia P1.
-  const armorySpot = ringSpot(rng);
+  const armorySpot = ringSpot(rng, 1.4, S);
   const armoryMat = M('#00E5FF', { emissive: '#00E5FF', ei: 1.4, rough: .3, metal: .2 });
   const armoryRing = new THREE.Mesh(new THREE.TorusGeometry(10, .55, 8, 40), armoryMat);
   armoryRing.name = 'cigkv-armory-ring';
@@ -114,7 +120,7 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   counts.armoryRing++;
   // Fase 2 (P1) — HOLOWALL: parede holográfica ciano com stats, translúcida,
   // voltada para o centro da arena. Pulsa (animador abaixo).
-  const holoSpot = ringSpot(rng);
+  const holoSpot = ringSpot(rng, 1.4, S); // Fase 12 — holowall distante escala com o mundo (era ringSpot sem escala: ficava em r 229 m, dentro da área jogável)
   const holoMat = new THREE.MeshStandardMaterial({
     color: '#00E5FF', emissive: '#00E5FF', emissiveIntensity: .8,
     transparent: true, opacity: .55, side: THREE.DoubleSide, roughness: .3, metalness: .1, // Fase 2.1 — 0.32 era tênue demais sob FogExp2 a 200–340 m
@@ -135,7 +141,7 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   const officerPastels = ['#D9C7A8', '#C9D4C5', '#B85C4A'];
   const officerWood = M('#6B4A2F', { rough: .95 });
   for (let i = 0; i < 3; i++) {
-    const s = ringSpot(rng);
+    const s = ringSpot(rng, 1.4, S); // Fase 12 — casas distantes escalam com o mundo (anel 458–760 m no CIGKV)
     const house = new THREE.Group();
     house.name = 'cigkv-officer-house';
     const body = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 4), M(officerPastels[i], { rough: .92 }));
@@ -156,7 +162,7 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   // no ANEL dos marcos (r ≥ 190 m), como todos os marcos deste arquivo: fora
   // da área jogável, zero impacto em colliders/sim. Discos planos no chão,
   // sem collider — só visual.
-  const roadSpot = ringSpot(rng);
+  const roadSpot = ringSpot(rng, 1.4, S); // Fase 12 — rua distante escala com o mundo (anel 458–760 m no CIGKV)
   const roadAngle = Math.atan2(roadSpot.z, -roadSpot.x); // eixo longo radial
   const dirX = Math.cos(roadAngle), dirZ = -Math.sin(roadAngle);
   const latX = Math.sin(roadAngle), latZ = Math.cos(roadAngle);
@@ -193,35 +199,35 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
     counts.puddles++;
   }
   // Fase 2.3 — VITRINE DO CIGKV (auditoria Fase 2.2, gap 1; regra P1 nº 3):
-  // os marcos do anel (r 205–340 m) EXISTEM mas são invisíveis no jogo —
-  // a 290 m do spawn, em média, com 43% de névoa e 1,2° de tamanho angular
-  // (casas), só ~40% deles cai no frustum do olhar inicial. A vitrine é a
-  // SEGUNDA INSTÂNCIA dos mesmos marcos, FIXA e DENTRO da área jogável, no
-  // corredor livre entre a estação e o centro (spawn (0,150) → centro):
-  // anel-portal a 76 m, holowall a ~68 m, 3 casas pastéis a ~58 m, rua de
-  // terra com poças a ~59 m — todos ≤100 m do spawn, de frente para ele,
-  // com névoa <4% e tamanho angular 5–15°. Os marcos do anel NÃO saem
+  // os marcos do anel (r 205–340 m na escala 1×) EXISTEM mas são invisíveis
+  // no jogo — a 290 m do spawn, em média, com 43% de névoa e 1,2° de tamanho
+  // angular (casas), só ~40% deles cai no frustum do olhar inicial. A vitrine
+  // é a SEGUNDA INSTÂNCIA dos mesmos marcos, FIXA e DENTRO da área jogável,
+  // no corredor livre entre a estação e o centro (spawn (0,335) → centro,
+  // Fase 12): anel-portal a 76 m, holowall a ~68 m, 3 casas pastéis a ~58 m,
+  // rua de terra com poças a ~59 m — todos ≤100 m do spawn, de frente para
+  // ele, com névoa <4% e tamanho angular 5–15°. Os marcos do anel NÃO saem
   // (regra dura: marco nunca sai do cenário para ganhar FPS) — a vitrine
-  // SOMA, não substitui. Posições FIXAS (zero rng — os marcos do anel
-  // mantêm as mesmas posições determinísticas de antes); sem colliders,
-  // como todo marco deste arquivo; materiais reutilizados (anel/holowall/
-  // pastéis/madeira/lama/poça — nenhuma textura nova, +15 meshes).
+  // SOMA, não substitui. Posições RELATIVAS AO SPAWN (offsets da Fase 2.3
+  // inalterados — a vitrine inteira desliza com o spawn na nova escala);
+  // sem colliders, como todo marco deste arquivo; materiais reutilizados
+  // (anel/holowall/pastéis/madeira/lama/poça — nenhuma textura nova, +15 meshes).
   // Folga verificada em 200 seeds: nenhuma estrutura alta (h > 6 m) invade
   // a vitrine; o corredor estação→centro é livre de estruturas.
-  const VITRINE_SPAWN = { x: 0, z: 150 }; // SCENARIOS.CIGKV.playerSpawn
+  const VITRINE_SPAWN = { ...scenario.playerSpawn }; // SCENARIOS.CIGKV.playerSpawn — Fase 12: (0, 335)
   const faceSpawn = (x, z) => Math.atan2(VITRINE_SPAWN.x - x, VITRINE_SPAWN.z - z);
   const vitrineRing = new THREE.Mesh(new THREE.TorusGeometry(10, .55, 8, 40), armoryMat);
   vitrineRing.name = 'cigkv-vitrine-ring';
-  vitrineRing.position.set(-25, 10, 76);
-  vitrineRing.rotation.y = faceSpawn(-25, 76);
+  vitrineRing.position.set(-25, 10, VITRINE_SPAWN.z - 74);
+  vitrineRing.rotation.y = faceSpawn(-25, VITRINE_SPAWN.z - 74);
   group.add(vitrineRing);
   counts.vitrineRing++;
   const vitrineHolo = new THREE.Mesh(new THREE.PlaneGeometry(12, 7), holoMat);
   vitrineHolo.name = 'cigkv-vitrine-holowall';
   // Hotfix spawn/altímetro — fora do corredor spawn→centro (era (-2, 86),
   // no centro exato do caminho; atravessar o plano cegava a tela).
-  vitrineHolo.position.set(-16, 3.5, 84);
-  vitrineHolo.rotation.y = faceSpawn(-16, 84);
+  vitrineHolo.position.set(-16, 3.5, VITRINE_SPAWN.z - 66);
+  vitrineHolo.rotation.y = faceSpawn(-16, VITRINE_SPAWN.z - 66);
   group.add(vitrineHolo);
   counts.vitrineHolowall++;
   for (let i = 0; i < 3; i++) {
@@ -233,20 +239,20 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
     roof.position.set(0, 3.8, 0);
     if (i === 2) roof.rotation.z = .12; // ruína: telhado tombado (igual ao anel)
     house.add(body, roof);
-    house.position.set([-39, -25, -11][i], 0, [94, 96, 94][i]);
+    house.position.set([-39, -25, -11][i], 0, VITRINE_SPAWN.z + [-56, -54, -56][i]);
     group.add(house);
     counts.vitrineHouses++;
   }
   const vitrineRoad = new THREE.Mesh(new THREE.BoxGeometry(56, 0.12, 9), dirtRoadMat);
   vitrineRoad.name = 'cigkv-vitrine-dirt-road';
-  vitrineRoad.position.set(-25, 0.06, 106);
+  vitrineRoad.position.set(-25, 0.06, VITRINE_SPAWN.z - 44);
   group.add(vitrineRoad);
   counts.vitrineRoad++;
   for (let i = 0; i < 4; i++) {
     const mud = new THREE.Mesh(new THREE.CircleGeometry([3.6, 4.4, 3.2, 4.0][i], 20), mudMat);
     mud.name = 'cigkv-vitrine-mud-patch';
     mud.rotation.x = -Math.PI / 2;
-    mud.position.set(-25 + [-20, -7, 6, 19][i], 0.14, 106 + [-2, 2.5, -1.5, 1][i]);
+    mud.position.set(-25 + [-20, -7, 6, 19][i], 0.14, VITRINE_SPAWN.z - 44 + [-2, 2.5, -1.5, 1][i]);
     group.add(mud);
     counts.vitrineMudPatches++;
   }
@@ -254,13 +260,13 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
     const puddle = new THREE.Mesh(new THREE.CircleGeometry([1.8, 2.2, 1.5, 2.4, 1.7][i], 20), puddleMat);
     puddle.name = 'cigkv-vitrine-puddle';
     puddle.rotation.x = -Math.PI / 2;
-    puddle.position.set(-25 + [-22, -11, 0, 11, 22][i], 0.16, 106 + [2, -2.5, 1.5, -1, 2.5][i]);
+    puddle.position.set(-25 + [-22, -11, 0, 11, 22][i], 0.16, VITRINE_SPAWN.z - 44 + [2, -2.5, 1.5, -1, 2.5][i]);
     group.add(puddle);
     counts.vitrinePuddles++;
   }
   // torres de vigia no anel
   for (let i = 0; i < 4; i++) {
-    const s = ringSpot(rng);
+    const s = ringSpot(rng, 1.4, S);
     tower(group, concrete, s.x, s.z, 8 + rng.next() * 3);
     counts.watchtowers++;
   }
@@ -268,7 +274,7 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   const targetMat = M('#d8d2c4', { rough: .9 });
   const ringMat = M('#c8ff3d', { emissive: '#c8ff3d', ei: .9 });
   for (let i = 0; i < 6; i++) {
-    const s = ringSpot(rng);
+    const s = ringSpot(rng, 1.4, S);
     const post = new THREE.Mesh(new THREE.CylinderGeometry(.1, .12, 2.2, 6), wood);
     post.position.set(s.x, 1.1, s.z);
     const board = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.7, .12), targetMat);
@@ -285,7 +291,7 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   const beaconMat = M('#ff3d52', { emissive: '#ff3d52', ei: 1.2 });
   const beacons = [];
   for (let i = 0; i < 3; i++) {
-    const s = ringSpot(rng);
+    const s = ringSpot(rng, 1.4, S);
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(.08, .16, 11, 6), steel);
     mast.position.set(s.x, 5.5, s.z);
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(.2, 8, 6), beaconMat.clone());
@@ -297,9 +303,10 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   // Fase 2.1 (item 3) — marcos de identidade NUNCA são cullados: o grupo
   // chama-se `world-marks:cigkv` (sem prefixo `shell:`) e os meshes ficam
   // abaixo de landmarkY (18 m), logo o passe de culling a 4 Hz os escondia
-  // além de 110 m — da estação, os marcos (r 205–340 m) existiam no grafo
-  // mas eram invisíveis em jogo. O culling é para props anônimos, não para
-  // a identidade do mundo. Posições mantidas em r ≥ 190 m (fora da área).
+  // além de 110 m — da estação, os marcos (r 205–340 m na escala 1×;
+  // 458–760 m no CIGKV 5×) existiam no grafo mas eram invisíveis em jogo.
+  // O culling é para props anônimos, não para a identidade do mundo.
+  // Posições mantidas fora da área jogável (r ≥ 190 m na escala 1×; r ≥ 441 m no CIGKV).
   propagateNoCull(group);
   return { counts, animators: [beaconPulse(beacons, hazard), holoPulse(holoMat)] };
 }
@@ -324,12 +331,22 @@ function beaconPulse(beacons, hazard) {
   };
 }
 
-// ---------- Barburhen — Protótipo do Setor Industrial ----------
-function marksBarburhen(group, scene, scenario, rng, hazard) { // sem sobrevivência no cenário — reação nula
+// ---------- Barburhen — Cidade em ruínas (Fase 3, P1.2) ----------
+// Anel industrial (torres, chaminés, ponte de dutos) + MARCOS HERÓIS
+// DENTRO DA ARENA (coreto, lago seco, estação, tanques, bunkers): a
+// auditoria F2.2 provou que os marcos do anel 205–340 m nunca foram vistos
+// ao vivo — a identidade tem que estar nas linhas de visão do gameplay.
+function marksBarburhen(group, scene, scenario, rng, hazard) {
+  // Paleta P1.2 (nunca como hero noutro mundo): musgo vivo #3E7A34,
+  // verde-ácido #B8D94A (perigo), ferrugem #8C4A26, barro rachado #6E5138,
+  // cinza-verde de chuva #5C6B66.
   const concrete = M('#9aa7ae', { rough: .9 });
   const steel = M('#5d666d', { metal: .65, rough: .42 });
-  const rust = M('#7a4a2b', { metal: .4, rough: .7 });
-  const counts = { coolingTowers: 0, smokestacks: 0, pipeBridges: 0 };
+  const rust = M('#8c4a26', { metal: .4, rough: .7 }); // P1.2 — ferrugem (era '#7a4a2b')
+  const moss = M('#3e7a34', { rough: .95 });           // P1.2 — musgo vivo
+  const mud = M('#6e5138', { rough: 1 });              // P1.2 — barro rachado
+  const woodDark = M('#6b4a2f', { rough: .95 });
+  const counts = { coolingTowers: 0, smokestacks: 0, pipeBridges: 0, bandstand: 0, dryLake: 0, railwayStation: 0, tanks: 0, bunkers: 0 };
   // torres de resfriamento (cintura hiperbólica aproximada em 3 segmentos)
   for (let i = 0; i < 2; i++) {
     const s = ringSpot(rng);
@@ -390,7 +407,256 @@ function marksBarburhen(group, scene, scenario, rng, hazard) { // sem sobrevivê
     group.add(leg);
   }
   counts.pipeBridges++;
-  return { counts, animators: emitters.map((e) => (dt, t) => e.update(dt, t)) };
+
+  // ---------- Fase 3 (P1.2 + auditoria F2.2, gap 1) — MARCOS HERÓIS
+  // DENTRO DA ARENA: o anel 205–340 m deixava a identidade invisível ao
+  // vivo (F2.2 §10: nenhum marco foi visto em nenhuma captura). Coreto,
+  // lago seco, estação, tanques e bunkers vivem nas linhas de visão do
+  // gameplay, como os pilões de Arukheea ('anchor-pylons') — grupo nomeado
+  // próprio, isento do bounds test (visual puro, sem colliders). Posições
+  // FIXAS e canônicas (não espalhadas por rng): o marco tem que estar no
+  // mesmo lugar toda partida, para o jogador aprender o mapa. NUNCA remover
+  // um marco por FPS (regra dura Fase 3): ajustar distância de desenho,
+  // detalhe e textura. Ver Docs/Fase3_Barburhen.md (posições e provas).
+  const heroes = new THREE.Group();
+  heroes.name = 'barburhen-heroes';
+  group.add(heroes);
+
+  // CORETO CENTRAL (P1.2 — marco nº 1): base octogonal de pedra com banda
+  // de musgo, 6 colunas, 1 coluna TOMBADA (deitada no chão ao lado da base
+  // + toco quebrado no lugar — o coreto do dressing só a encurta/inclina)
+  // e cúpula de ferrugem. Escala herói (~9 m), no centro do Parque
+  // (ringFinal — Parque Abandonado).
+  const bandstand = new THREE.Group();
+  bandstand.name = 'barburhen-bandstand';
+  bandstand.position.set(-98, 0, 97);
+  const bsBase = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.8, 1.0, 8), M('#8a8578', { rough: .95 }));
+  bsBase.position.y = 0.5;
+  const bsMoss = new THREE.Mesh(new THREE.CylinderGeometry(4.85, 4.85, 0.5, 8), moss);
+  bsMoss.position.y = 0.85;
+  bsMoss.name = 'barburhen-bandstand-moss';
+  bandstand.add(bsBase, bsMoss);
+  const colGeo = new THREE.CylinderGeometry(0.18, 0.24, 5.2, 6);
+  const fallenAngle = (2 / 6) * Math.PI * 2; // coluna i === 2 — a tombada
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    if (i === 2) {
+      // toco quebrado no lugar + fuste DEITADO no chão, radial para fora
+      const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.9, 6), woodDark);
+      stump.position.set(Math.cos(a) * 3.4, 1.0 + 0.45, Math.sin(a) * 3.4);
+      stump.rotation.z = 0.18;
+      const fallen = new THREE.Mesh(colGeo, woodDark);
+      fallen.name = 'barburhen-bandstand-fallen-column';
+      fallen.rotation.z = Math.PI / 2; // deitada (eixo horizontal)
+      fallen.rotation.y = a * 0.5; // tombou e rolou — não perfeitamente radial
+      fallen.position.set(Math.cos(a) * 7.4, 0.24, Math.sin(a) * 7.4);
+      bandstand.add(stump, fallen);
+      continue;
+    }
+    const post = new THREE.Mesh(colGeo, woodDark);
+    post.position.set(Math.cos(a) * 3.4, 1.0 + 2.6, Math.sin(a) * 3.4);
+    bandstand.add(post);
+  }
+  const bsRoof = new THREE.Mesh(new THREE.ConeGeometry(5.2, 2.6, 8), rust);
+  bsRoof.position.y = 1.0 + 5.2 + 1.3;
+  bsRoof.name = 'barburhen-bandstand-roof';
+  const bsFinial = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 5), M('#5c6b66', { rough: .9 }));
+  bsFinial.position.y = 1.0 + 5.2 + 2.6 + 0.2;
+  bandstand.add(bsRoof, bsFinial);
+  // entulho da coluna caída: 2 lajes tombadas ao lado do fuste
+  for (const [dx, dz, ry] of [[2.2, 1.4, 0.4], [-1.6, 2.6, 1.1]]) {
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.22, 1.1), M('#8a8578', { rough: .95 }));
+    slab.position.set(Math.cos(fallenAngle) * 7.4 + dx, 0.12, Math.sin(fallenAngle) * 7.4 + dz);
+    slab.rotation.y = ry;
+    bandstand.add(slab);
+  }
+  heroes.add(bandstand);
+  counts.bandstand++;
+
+  // LAGO SECO (P1.2 — marco nº 2): bacia de barro rachado (#6E5138) com
+  // grietas, anel de musgo na borda e tufos tomando a lama. Disco plano
+  // no chão, sem collider — só visual. No Parque, a leste do coreto.
+  const lake = new THREE.Group();
+  lake.name = 'barburhen-dry-lake';
+  lake.position.set(-68, 0, 122);
+  const lakeDisc = new THREE.Mesh(new THREE.CircleGeometry(11, 28), mud);
+  lakeDisc.rotation.x = -Math.PI / 2;
+  lakeDisc.position.y = 0.06;
+  lakeDisc.receiveShadow = true;
+  lakeDisc.name = 'barburhen-dry-lake-disc';
+  lake.add(lakeDisc);
+  const crackMat = M('#4a3524', { rough: 1 });
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + rng.next() * 0.5;
+    const len = 5 + rng.next() * 4;
+    const crack = new THREE.Mesh(new THREE.BoxGeometry(len, 0.02, 0.16), crackMat);
+    crack.position.set(Math.cos(a) * len * 0.32, 0.08, Math.sin(a) * len * 0.32);
+    crack.rotation.y = -a;
+    lake.add(crack);
+  }
+  const lakeMoss = new THREE.Mesh(new THREE.TorusGeometry(10.4, 0.55, 6, 28), moss);
+  lakeMoss.rotation.x = -Math.PI / 2;
+  lakeMoss.position.y = 0.1;
+  lakeMoss.scale.z = 0.35; // achatado — anel de musgo rente ao chão
+  lake.add(lakeMoss);
+  for (let i = 0; i < 4; i++) {
+    const a = rng.next() * Math.PI * 2;
+    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.9, 5), moss);
+    tuft.position.set(Math.cos(a) * (8 + rng.next() * 2), 0.45, Math.sin(a) * (8 + rng.next() * 2));
+    lake.add(tuft);
+  }
+  heroes.add(lake);
+  counts.dryLake++;
+
+  // ESTAÇÃO FERROVIÁRIA (P1.2 — marco nº 3): torre de controle ao NORTE
+  // (borda da arena), plataforma, 2 linhas de trilhos paralelos, caixa
+  // d'água enferrujada e farol de extração ZEX. Antes só existiam 2
+  // trilhos soltos no dressing + 1 depot sem nome (auditoria F2.2).
+  const station = new THREE.Group();
+  station.name = 'barburhen-railway-station';
+  station.position.set(0, 0, -195);
+  // torre de controle: fuste + cabine + telhado de ferrugem + antena
+  const towerShaft = new THREE.Mesh(new THREE.BoxGeometry(4, 12, 4), concrete);
+  towerShaft.position.set(0, 6, 0);
+  const towerCabin = new THREE.Mesh(new THREE.BoxGeometry(6, 3, 5), M('#7a7568', { rough: .9 }));
+  towerCabin.position.set(0, 13.5, 0);
+  const towerGlass = new THREE.Mesh(new THREE.BoxGeometry(6.1, 1.1, 5.1), new THREE.MeshStandardMaterial({ color: '#9fc4c8', roughness: .15, metalness: .6 }));
+  towerGlass.position.set(0, 13.9, 0);
+  const towerRoof = new THREE.Mesh(frustumPrism({ wB: 6.6, wT: 1.2, lB: 5.6, lT: 1.2, h: 1.6 }), rust);
+  towerRoof.position.set(0, 15.8, 0);
+  const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 3.6, 6), steel);
+  antenna.position.set(2.2, 17.2, -1.5);
+  // farol de sinalização verde-ácido — ESTROBOSCOPIA com a chuva ácida
+  const beaconMat = new THREE.MeshStandardMaterial({ color: '#b8d94a', emissive: '#b8d94a', emissiveIntensity: 0.8, roughness: .4 });
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), beaconMat);
+  beacon.name = 'barburhen-station-beacon';
+  beacon.position.set(2.2, 19.2, -1.5);
+  station.add(towerShaft, towerCabin, towerGlass, towerRoof, antenna, beacon);
+  // plataforma (leste–oeste) + edifício da estação + caixa d'água
+  const platform = new THREE.Mesh(new THREE.BoxGeometry(36, 1, 6), M('#8d8578', { rough: .95 }));
+  platform.position.set(0, 0.5, 7);
+  const depot = new THREE.Mesh(new THREE.BoxGeometry(10, 4, 5.5), M('#7a7568', { rough: .9 }));
+  depot.position.set(-13, 3, 7);
+  const depotRoof = new THREE.Mesh(frustumPrism({ wB: 10.6, wT: 3, lB: 6.1, lT: 2, h: 1.4 }), rust);
+  depotRoof.position.set(-13, 5.7, 7);
+  const waterTank = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 4.5, 12), rust);
+  waterTank.position.set(14, 3.25, 7);
+  station.add(platform, depot, depotRoof, waterTank);
+  // farol de extração ZEX — mesma luz do terminal canônico (verde #39ff88;
+  // os docs dizem "luz azul", o código renderiza verde — divergência
+  // registrada em Docs/Fase3_Barburhen.md)
+  const zexMat = new THREE.MeshStandardMaterial({ color: '#0a1a12', emissive: '#39ff88', emissiveIntensity: 1.2, roughness: .3 });
+  const zexPost = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.2, 0.5), M('#1d2024', { metal: .7, rough: .4 }));
+  zexPost.position.set(8, 2.1, 7);
+  const zexLight = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.7, 0.08), zexMat);
+  zexLight.name = 'barburhen-station-zex';
+  zexLight.position.set(8, 3.55, 7);
+  station.add(zexPost, zexLight);
+  // 2 linhas de trilhos paralelos (leste–oeste), à frente da plataforma
+  for (const rz of [11.5, 15.5]) {
+    for (const off of [-0.72, 0.72]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(40, 0.1, 0.14), steel);
+      rail.position.set(0, 0.16, rz + off);
+      station.add(rail);
+    }
+    const ballast = new THREE.Mesh(new THREE.BoxGeometry(40, 0.12, 2.4), M('#4a4642', { rough: 1 }));
+    ballast.position.set(0, 0.06, rz);
+    station.add(ballast);
+  }
+  // dormentes — 1 lote instanciado (12 por linha)
+  const tieGeo = new THREE.BoxGeometry(0.34, 0.07, 1.7);
+  const ties = new THREE.InstancedMesh(tieGeo, woodDark, 24);
+  ties.name = 'barburhen-station-ties';
+  const tieDummy = new THREE.Object3D();
+  let ti = 0;
+  for (const rz of [11.5, 15.5]) {
+    for (let i = 0; i < 12; i++) {
+      tieDummy.position.set(-18 + i * 3.3, 0.1, rz);
+      tieDummy.rotation.set(0, 0, 0);
+      tieDummy.scale.set(1, 1, 1);
+      tieDummy.updateMatrix();
+      ties.setMatrixAt(ti++, tieDummy.matrix);
+    }
+  }
+  ties.instanceMatrix.needsUpdate = true;
+  ties.computeBoundingSphere();
+  station.add(ties);
+  heroes.add(station);
+  counts.railwayStation++;
+
+  // TANQUES (P1.2 — 5, como marcos): casco de ferrugem com torre e cano,
+  // musgo tomando o casco. Posições por setor no runtime web (a geografia
+  // do template compartilhado não transpõe o PDF/UE literalmente — ver
+  // Docs/Fase3_Barburhen.md): T1/T2 Industrial, T3 Urbano, T4 Parque,
+  // T5 Estação. Visual puro, sem colliders.
+  const tankSpots = [
+    { x: 75, z: -135 },
+    { x: 115, z: -120 },
+    { x: -60, z: -135 },
+    { x: -135, z: 55 },
+    { x: 25, z: -185 },
+  ];
+  const hullGeo = new THREE.BoxGeometry(5.2, 1.6, 3.0);
+  const turretGeo = new THREE.CylinderGeometry(1.1, 1.3, 0.9, 8);
+  const barrelGeo = new THREE.CylinderGeometry(0.09, 0.12, 3.4, 6);
+  for (const spot of tankSpots) {
+    const tank = new THREE.Group();
+    tank.name = 'barburhen-tank';
+    tank.position.set(spot.x, 0, spot.z);
+    tank.rotation.y = rng.next() * Math.PI * 2; // cada tanque aponta para um lado
+    const hull = new THREE.Mesh(hullGeo, rust);
+    hull.position.y = 0.8;
+    const turret = new THREE.Mesh(turretGeo, steel);
+    turret.position.y = 2.0;
+    const barrel = new THREE.Mesh(barrelGeo, steel);
+    barrel.rotation.z = Math.PI / 2;
+    barrel.position.set(2.4, 2.0, 0);
+    const tankMoss = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 1.6), moss);
+    tankMoss.position.set(-0.8, 1.66, 0.4);
+    tank.add(hull, turret, barrel, tankMoss);
+    heroes.add(tank);
+    counts.tanks++;
+  }
+
+  // BUNKERS (P1.2 — 2: 1 Industrial, 1 Urbano): caixa de concreto baixa
+  // com laje, entrada escura e musgo na borda do teto. Visual puro.
+  // (100,-60) foi descartado: o depot extra da estação (95,-53) deixa
+  // só 0,25 m de folga — com a rotação do bunker haveria intersecção.
+  for (const [bx, bz] of [[55, -90], [-125, -110]]) {
+    const bunker = new THREE.Group();
+    bunker.name = 'barburhen-bunker';
+    bunker.position.set(bx, 0, bz);
+    bunker.rotation.y = rng.next() * Math.PI;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(8, 2.6, 5.5), concrete);
+    body.position.y = 1.3;
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.5, 6.0), M('#7a7568', { rough: .95 }));
+    roof.position.y = 2.85;
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.0, 0.3), M('#24282c', { rough: 1 }));
+    door.position.set(0, 1.0, 2.8);
+    const bunkerMoss = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.14, 0.9), moss);
+    bunkerMoss.position.set(0, 3.14, 2.6);
+    bunker.add(body, roof, door, bunkerMoss);
+    heroes.add(bunker);
+    counts.bunkers++;
+  }
+
+  // Fase 3 — chuva ácida (W1 "Água da Morte"): o farol da estação
+  // ESTROBOSCOPIA em verde-ácido enquanto o drizzle vive e a fumaça das
+  // chaminés engrossa (mesma gramática do beaconPulse do CIGKV). Antes o
+  // cenário ignorava o hazard ("reação nula") embora o sim já emitisse
+  // 'acidRain' e o SurvivalFX já empurrasse kind 'acid' aos marcos.
+  const acidPulse = (dt, t) => {
+    const boost = hazard?.kind === 'acid' ? hazard.boost : 0;
+    const speed = 2.2 + boost * 11;
+    beaconMat.emissiveIntensity = 0.8 + Math.sin(t * speed) * (0.5 + boost * 0.5);
+    for (const e of emitters) e.rate = 5 * (1 + boost * 1.5);
+  };
+
+  // Fase 2.1 — marcos de identidade NUNCA são cullados (o passe a 4 Hz
+  // escondia os heróis além de 110 m; aqui o coreto/lago/estação vivem
+  // dentro da arena e a torre fica na borda — todos têm que ficar).
+  propagateNoCull(group);
+  return { counts, animators: [...emitters.map((e) => (dt, t) => e.update(dt, t)), acidPulse] };
 }
 
 // ---------- Priadus — Floresta da Escuridão (Fase 4a, P1.3) ----------
