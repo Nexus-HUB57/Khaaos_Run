@@ -149,7 +149,8 @@ export class TrainRide {
     // evento — a apresentação nunca sorteia sozinha).
     worldId = 'CIGKV', theme = null, operativeCount = ZU_TRAIN.WAGON_CAPACITY, zuEvent = null } = {}) {
     this.scene = scene; this.route = route;
-    this.worldId = worldId;
+    this.theme = resolveTrainTheme(worldId);
+    this.worldId = this.theme.worldId;
     // F9a — revestimento do interior derivado do tema (ou do default CIGKV)
     this.dressing = zuInteriorDressing(theme);
     this.zuEvent = (zuEvent && typeof zuEvent === 'object') ? zuEvent : null;
