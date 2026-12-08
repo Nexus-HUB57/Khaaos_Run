@@ -31,6 +31,7 @@ import { resolveQuality, qualityTier } from './quality3d.js';
 import operativeCatalog from '../../../Content/Avatars/avatar_catalog.json';
 import { officerCatalogEntries } from './officers.js';
 import { SCENARIOS, resolveScenario } from './scenarios.js';
+import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo (culling das shells)
 import { getOperativeAbility } from './operativeAbilities.js';
 import { TrainIntro } from './trainIntro.js';
 // Task 53 — TREM OFICIAL DO ZU: viagem a bordo + SSOT do protocolo (fases/grace)
@@ -38,6 +39,7 @@ import { TrainRide } from './trainRide3d.js';
 // F69 — ESTAÇÃO CANÔNICA DO ZU na chegada (cenário dirigido pelo pipeline de IA)
 import { ZuStation } from './station3d.js';
 import { ZU_TRAIN, zuTrainPhase, trainRoute, seedHashOf } from '../shared/zuTrain.js';
+import { resolveTrainTheme } from '../shared/zuTrainTheme.js'; // Fase 6 — tema do trem/estação/portal por mundo
 import { armoryDropPlan } from '../shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL
 import { buildWorldLayout as getWorldLayoutForTrain } from './layout3d.js';
 import { SurvivalFX } from './survivalfx3d.js';
@@ -448,7 +450,7 @@ export class Game3D {
 
   initEntities() {
     // jogador (Fase 7 — variant do operativo define acessórios determinísticos)
-    this.playerOp = createOperative({ skin: this.selectedOperative.colors.skinTone, vest: this.selectedOperative.colors.primary, variant: this.selectedOperative.id });
+    this.playerOp = createOperative({ skin: this.selectedOperative.colors.skinTone, vest: this.selectedOperative.colors.primary, trim: this.selectedOperative.colors.trim, variant: this.selectedOperative.id });
     this.scene.add(this.playerOp.group);
     propagateNoCull(this.playerOp.group); // Task 70 — avatar do jogador isento
     this.playerOp.group.visible = this.viewMode !== 'fps';
@@ -469,7 +471,7 @@ export class Game3D {
           : { skin: SKIN_TONES[(i * 3 + 1) % SKIN_TONES.length], vest: VEST_COLORS[i % VEST_COLORS.length] };
         const op = createCharacterLOD(
           createOperative({ ...palette, variant: b.officer ? 'OCE_OFFICER' : b.id }),
-          buildOperativeProxy(palette),
+          buildOperativeProxy({ ...palette, variant: b.officer ? 'OCE_OFFICER' : b.id }),
           buildOperativeSilhouette(palette),
           { tier: this.quality }
         );
@@ -549,8 +551,8 @@ export class Game3D {
       this.hud.setAbility(operative.id, this.online);
       this.scene.remove(this.playerOp.group);
       this.playerOp = createOperative(isOfficer
-        ? { skin: operative.colors.skinTone, vest: operative.colors.primary, variant: 'OCE_OFFICER' }
-        : { skin: operative.colors.skinTone, vest: operative.colors.primary });
+        ? { skin: operative.colors.skinTone, vest: operative.colors.primary, trim: operative.colors.trim, variant: 'OCE_OFFICER' }
+        : { skin: operative.colors.skinTone, vest: operative.colors.primary, trim: operative.colors.trim });
       this.playerOp.group.visible = this.viewMode !== 'fps';
       this.scene.add(this.playerOp.group);
       propagateNoCull(this.playerOp.group); // Task 70 — re-spawn do avatar re-isenta
@@ -806,7 +808,8 @@ export class Game3D {
       if (u._v0 === undefined) u._v0 = o.visible;            // visibilidade base do jogo
       if (!u._v0) return;                                    // nunca força o que o jogo esconde
       o.getWorldPosition(wp);
-      const radius = cullRadiusFor({ name: o.parent?.name || o.name || '', worldY: wp.y });
+      // Fase 12: o raio de culling das shells escala com o mundo (320 → 716 m no CIGKV) — sem isso as cascas da borda sumiriam dentro do anel maior.
+      const radius = cullRadiusFor({ name: o.parent?.name || o.name || '', worldY: wp.y, shellM: Math.round(CULL.shellM * linearScaleFor(this.scenario.id)) });
       if (radius == null) { o.visible = true; return; }      // céu/montanhas: SEMPRE
       // T71 FIX regressão: meshes GRANDES (terreno 440 m, domo, shells) têm o
       // CENTRO além do raio com o jogador EM CIMA — cull pela bounding sphere
@@ -986,9 +989,12 @@ export class Game3D {
     // CSS do painel (espaço de tela no touch é decisão de layout, não bug
     // do aviso) — se o Lucas quiser o rádio persistente no celular, é
     // follow-up de HUD, não desta fase.
+    // Fase 6 — o aviso carrega a identidade do transporte do mundo (o portal
+    // tem a cor/rótulo do tema do mundo; o modo portal em si não muda).
     if (this.sim.trainT === null) {
       this.hud.feed('ZU', 'Entrada pelo portal — em solo; neste mundo não há salto do trem.', '');
       this.hud.viewToast('MODO PORTAL — EM SOLO, SEM SALTO DO TREM');
+      this.hud.feed('ZU', `Transporte: ${resolveTrainTheme(this.scenario?.id).trainName} — ${resolveTrainTheme(this.scenario?.id).portal.label}.`, '');
     }
     if (!this.isTouch()) this.renderer.domElement.requestPointerLock?.();
     this.playerWeapon = attachWeapon(this.playerOp.parts, this.playerOp.group, this.sim.player.weapon);
@@ -1032,11 +1038,13 @@ export class Game3D {
       // (visual ESTÁTICO, sem colliders; doca de resgate alinhada às
       // instâncias loot-zu-* pela MESMA armorySlotPose da SSOT). Persiste
       // após a viagem — é o lugar onde os operativos pousam.
-      if (!this.zuStation) this.zuStation = new ZuStation({ scene: this.scene, route });
+      if (!this.zuStation) this.zuStation = new ZuStation({ scene: this.scene, route, scenarioId: this.scenario?.id ?? 'CIGKV' });
       this.trainRide = new TrainRide({
         scene: this.scene,
         route,
         startAt,
+        // Fase 6 — o trem veste o tema do mundo (default CIGKV = exato pré-Fase 6)
+        worldId: this.scenario?.id ?? 'CIGKV',
         // F70 — áudio procedural da viagem (rumble/clack/apito/freio sintetizados)
         audio: this.audio,
         // F68 — plano REAL dos caixotes do vagão de armamentos (MESMA função
@@ -1101,7 +1109,18 @@ export class Game3D {
     // Task 68 — ESCUDO DE POUSO ativo tem prioridade (15 s para adentrar a zona)
     if ((shieldS ?? 0) > 0) {
       const s = Math.ceil(shieldS);
-      this.hud.setMatchStatus(`ESCUDO ZU ${s}s // ${wagonTag ? wagonTag + ' // ' : ''}ADENTRE A ZONA SEGURA`);
+      // Hotfix spawn/altímetro — o aviso "ADENTRE A ZONA SEGURA" era
+      // incondicional durante o escudo: quem pousava DENTRO do anel lia
+      // que estava fora e morria 25–33 s depois "pelo ring". Agora o
+      // aviso só aparece quando o jogador está de fato fora do anel
+      // (offline: posição + raio da sim; online mantém o texto atual).
+      let outside = null;
+      if (!this.online && this.sim?.player && this.sim?.ring) {
+        const pl = this.sim.player;
+        outside = Math.hypot(pl.x - this.sim.ring.x, pl.z - this.sim.ring.z) > this.sim.ring.radius;
+      }
+      const zoneMsg = outside === false ? 'DENTRO DA ZONA SEGURA' : 'ADENTRE A ZONA SEGURA';
+      this.hud.setMatchStatus(`ESCUDO ZU ${s}s // ${wagonTag ? wagonTag + ' // ' : ''}${zoneMsg}`);
       return;
     }
     // Task 68 — ainda a bordo durante o grace/combate: aguardando o próprio vagão
@@ -1200,6 +1219,18 @@ export class Game3D {
     return (this.sim.bots ?? []).filter((b) => b.alive);
   }
 
+  // Diagnóstico morte-25s — a tela de eliminação escondia QUEM matou o jogador:
+  // o evento 'eliminated' já carrega `by` (id do autor, sim3d #finalizeDeath —
+  // lastHitBy é gravado por knockActor), mas enterSpectate ignorava o campo —
+  // nenhum reteste ao vivo conseguiu nomear o assassino e as mortes foram
+  // atribuídas ao ring por eliminação. Resolve o id para o nome do operativo
+  // (ZHEERS-11) quando a sim expõe a lista de bots; sem lista, mostra o id.
+  #killerName(id) {
+    if (!id) return null;
+    const bot = this.sim?.bots?.find((b) => b?.id === id);
+    return bot?.name ?? id;
+  }
+
   enterSpectate(e) {
     if (this.ended || this.spectating) return;
     this.spectating = true;
@@ -1211,7 +1242,8 @@ export class Game3D {
     this.playerOp.group.visible = true;
     this.audio.stinger(false);
     this.hud.setMatchStatus('ESPECTADOR');
-    this.hud.feed('CIGKV', `Você foi eliminado${this.placement ? ` — posição #${this.placement}` : ''}. Transmitindo o restante da partida.`, 'bad');
+    const killer = this.#killerName(e?.by);
+    this.hud.feed('CIGKV', `Você foi eliminado${killer ? ` por ${killer}` : ''}${this.placement ? ` — posição #${this.placement}` : ''}. Transmitindo o restante da partida.`, 'bad');
     this.spectateCycle(1);
     this.hud.showSpectator({ name: this.spectateTarget?.name ?? '—', placement: this.placement });
     // Fase 13 — o eliminado passa a ver o replay da ata do SEU caso na Corte:
@@ -1627,11 +1659,11 @@ export class Game3D {
         const palette = b.officer
           ? { skin: SKIN_TONES[(b.id.charCodeAt(4) * 7) % SKIN_TONES.length], vest: '#b98a1e' }
           : catalog
-            ? { skin: catalog.colors.skinTone, vest: ally ? '#2e7d4f' : catalog.colors.primary }
+            ? { skin: catalog.colors.skinTone, vest: ally ? '#2e7d4f' : catalog.colors.primary, trim: catalog.colors.trim }
             : { skin: SKIN_TONES[(b.id.charCodeAt(4) * 7) % SKIN_TONES.length], vest: VEST_COLORS[b.id.charCodeAt(6) % VEST_COLORS.length] };
         const op = createCharacterLOD(
           createOperative({ ...palette, variant: b.officer ? 'OCE_OFFICER' : (catalog ? b.op : b.id) }),
-          buildOperativeProxy(palette),
+          buildOperativeProxy({ ...palette, variant: b.officer ? 'OCE_OFFICER' : (catalog ? b.op : b.id) }),
           buildOperativeSilhouette(palette),
           { tier: this.quality }
         );
@@ -2128,7 +2160,12 @@ export class Game3D {
           this.damageNumbers?.popupKnock(); // Fase 27 — popup NOCAUTE onde o hit letal pousou
           break;
         case 'botKnockFeed':
-          this.hud.killfeed(e.by === 'player' ? 'VOCÊ' : 'RING', e.target, false, e.by === 'player');
+          // Wart B — em squad, a fonte letal chega em e.by (nome do autor,
+          // 'VOCÊ' para o jogador; null quando é o mundo): o feed registra
+          // QUEM derrubou (a fonte real, não "RING" quando não foi o anel).
+          // Hotfix spawn/altímetro — o autor vinha como id e era comparado
+          // com 'player' (nunca batia), então TODA queda virava "RING".
+          this.hud.killfeed(e.by ?? (e.kind === 'quantum' ? 'ANOMALIA' : 'RING'), e.target, false, e.by === 'VOCÊ');
           break;
         case 'revived': {
           const selfTarget = e.isSelf || e.target === 'player' || e.target === p.id;
@@ -2139,11 +2176,13 @@ export class Game3D {
           this.audio?.pickup?.();
           break;
         }
-        case 'knocked':
-          this.hud.feed('ZU', `NOCAUTEADO: até 7 s para usar H/✚ em si ou receber primeiros socorros; E canaliza o revive de um aliado. Rasteje para cobertura.`, 'bad');
+        case 'knocked': {
+          const attacker = this.#killerName(e?.by);
+          this.hud.feed('ZU', `NOCAUTEADO${attacker ? ` por ${attacker}` : ''}: até 7 s para usar H/✚ em si ou receber primeiros socorros; E canaliza o revive de um aliado. Rasteje para cobertura.`, 'bad');
           this.audio?.heartbeat?.();
           this.hud.damageFlash = .6;
           break;
+        }
         case 'killfeed':
           this.hud.killfeed(e.killer, e.victim, !!e.head, false, !!e.knock);
           break;
@@ -2151,7 +2190,11 @@ export class Game3D {
           // Wart B — a fonte letal chega em e.kind: morte pela ANOMALIA Khaaos
           // (quantum, sim3d #drainQuantumShield) não é "RING" — o HUD nomeia a
           // fonte real (mesmo rótulo do servidor: shared/worldKillers.ts).
-          this.hud.killfeed(e.kind === 'quantum' ? 'ANOMALIA' : 'RING', e.target, false, false);
+          // Hotfix spawn/altímetro — e.by (nome do autor, ou null quando é
+          // o mundo) existia na sim mas não chegava aqui: abate bot-vs-bot
+          // era rotulado "RING" e o feed lia 13→1 em 30 s "pelo ring".
+          // (O ternário abaixo é pinado pelo teste world-killer-parity.)
+          this.hud.killfeed(e.by ?? (e.kind === 'quantum' ? 'ANOMALIA' : 'RING'), e.target, false, false);
           break;
         case 'matchStart':
           this.hud.feed('ZU', `Partida iniciada. Seed ${e.seed}. Bots no ring: ${e.bots}.`, 'warn');
@@ -2184,6 +2227,12 @@ export class Game3D {
         // disponível na faixa de descarga da plataforma.
         case 'zuArmoryOpen':
           this.hud.feed('ZU', `VAGÃO DE ARMAMENTOS ABERTO — ${e.crates ?? 6} caixotes com loot REAL na plataforma do resgate (fechos ciano).`, 'good');
+          break;
+        case 'ringOutside':
+          // Hotfix spawn/altímetro — diagnóstico do "nasce fora da zona
+          // segura": registra no console a pose real do primeiro dano de
+          // anel (o reteste ao vivo precisa dele para fechar o diagnóstico).
+          console.warn('[Khaaos] ringOutside', e);
           break;
         case 'hurt':
           if (e.kind === 'ring') {

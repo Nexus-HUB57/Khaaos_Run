@@ -508,7 +508,7 @@ export function createOperative({ skin = SKIN_TONES[0], vest = VEST_COLORS[0], s
   // pivôs e API: parts.head/rig facial intactos p/ câmera/animação/impacto.
   const head = new THREE.Group();
   head.position.set(0, .46, 0); // mundo ~1.68
-  const canonHead = buildCanonicalHead({ variant, skin, eye, hair, helmet, skinM, hairM, gearM, gearM2, metalM, vestM });
+  const canonHead = buildCanonicalHead({ variant, skin, eye, hair, helmet, trim, skinM, hairM, gearM, gearM2, metalM, vestM });
   head.add(canonHead.head);
   const faceRig = canonHead.rig;
   head.userData.canon = canonHead.canon;

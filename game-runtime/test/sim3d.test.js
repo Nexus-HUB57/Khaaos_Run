@@ -105,7 +105,7 @@ test('zona encolhe em pulsos e causa dano fora do anel', () => {
   const s2 = new KhaaosSim3D({ seed: 'RING-2', botCount: 0, airdrop: false });
   s2.start('belt');
   disembarcarSim(s2); // Task 53 — protocolo do trem cumprido antes do teste
-  s2.player.x = 190; s2.player.z = 190;
+  s2.player.x = 270; s2.player.z = 270; // fora do anel inicial (Fase 12 — r = 381,8 m > 380 m)
   const life0 = s2.player.life;
   for (let i = 0; i < 90; i++) s2.step(idle(), STEP);
   assert.ok(s2.player.life < life0, 'dano de zona deveria ser aplicado');
@@ -229,7 +229,7 @@ test('match completa: vitória por tempo ou eliminação por dano', () => {
   disembarcarSim(s); // Task 53 — protocolo do trem cumprido antes do teste
   s.player.life = 5;
   const bot = { x: 0, z: 0 };
-  s.player.x = 190; s.player.z = 190; // fora do anel
+  s.player.x = 270; s.player.z = 270; // fora do anel (Fase 12 — r = 381,8 m > 380 m)
   let events = [];
   for (let i = 0; i < 30 * 30; i++) {
     s.step(idle(), STEP);

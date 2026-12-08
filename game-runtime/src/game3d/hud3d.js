@@ -7,7 +7,7 @@ import { buildAtaSteps, ATA_STEP_MS } from './courtAta.js';
 import { MYTHIC_SKIN, MYTHIC_STAGE_NAMES, mythicSkinFor } from './attachments3d.js'; // Fase 30/32 — anexos + míticas por arma
 import { RateLimiter } from './perf3d.js'; // Fase 35 — throttle do minimapa (achado G4)
 import { hudAuraFor, shiftAuraHex, weaponIconVars, crosshairVars, killfeedVars, damageVars, seasonIndexFor, minimapTintFor } from './aura3d.js'; // F36-39 — aura sazonal do HUD + ícone + mira + killfeed/dano + minimapa
-import { tacticalProject, tacticalScale, tacticalMarkers } from './tacticalmap3d.js'; // F40 — mapa tático em tela cheia
+import { tacticalProject, tacticalScale, tacticalMarkers, tacticalWorldFor } from './tacticalmap3d.js'; // F40 — mapa tático em tela cheia; Fase 12 — janela por mundo
 
 const ATTACH_SHORTS = { mira4x: '4X', silenciador: 'SIL', magestendida: 'MAG', gripvertical: 'GRP' };
 
@@ -21,6 +21,8 @@ export class HUD {
     this.mmCtx = this.minimap?.getContext('2d');
     this.lastHeartbeat = 0;
     this.damageFlash = 0;
+    this._dropStartAlt = null; // Hotfix spawn/altímetro — altitude de início
+    // da queda atual: escala do altímetro (salto do trem ≈6 m, airdrop 140 m).
     this.hitmarkerT = 0;
     // Fase 35 — minimapa a 30 Hz (canvas 2D full-redraw a 60+ Hz custava
     // real em touch sem ganho perceptível — achado G4 da revisão GFX/UX)
@@ -168,17 +170,20 @@ export class HUD {
       frame.style.setProperty('--mm-edge', tint.edge);
       $('#tacticalSub').textContent = `${s.ring?.pulse != null ? `PULSO ${String(s.ring.pulse).padStart(2, '0')} · ` : ''}${tint.id.toUpperCase()} · M PARA FECHAR`;
     }
-    const scale = tacticalScale(size);
-    const at = (x, z) => tacticalProject(x, z, size);
+    // Fase 12 — o mapa tático cobre o mundo (420 m na escala 1×; 939 m no CIGKV).
+    const worldM = tacticalWorldFor(this.sim.scenario?.id ?? 'CIGKV');
+    const scale = tacticalScale(size, worldM);
+    const at = (x, z) => tacticalProject(x, z, size, worldM);
     ctx.clearRect(0, 0, size, size);
     // fundo + grade da estação (10 linhas — leitura de coordenadas)
     ctx.fillStyle = 'rgba(10,10,16,.88)';
     ctx.fillRect(0, 0, size, size);
     ctx.strokeStyle = tint.grid; ctx.lineWidth = 1;
-    for (let g = -200; g <= 200; g += 50) {
-      const a = at(g, -200), b = at(g, 200);
+    const gridHalf = Math.floor((worldM / 2 - 10) / 50) * 50;
+    for (let g = -gridHalf; g <= gridHalf; g += 50) {
+      const a = at(g, -gridHalf), b = at(g, gridHalf);
       ctx.beginPath(); ctx.moveTo(a.px, a.py); ctx.lineTo(b.px, b.py); ctx.stroke();
-      const c = at(-200, g), d = at(200, g);
+      const c = at(-gridHalf, g), d = at(gridHalf, g);
       ctx.beginPath(); ctx.moveTo(c.px, c.py); ctx.lineTo(d.px, d.py); ctx.stroke();
     }
     // véu da estação (antes dos marcadores — semáforos intactos)
@@ -522,22 +527,37 @@ export class HUD {
     $('#fragCount').textContent = `×${p.inventory.frag ?? 0}`;
     $('#glooCount').textContent = `×${p.inventory.gloo ?? 0}`;
     // Fase 4 — altímetro da infiltração aérea
+    // Hotfix spawn/altímetro — o salto do trem é um pulo de 5,5 m, mas o
+    // HUD lia a escala do airdrop de 140 m e rotulava tudo como "QUEDA
+    // LIVRE"/"PARAQUEDAS": no ar o valor mal saía de 006→000 e em solo o
+    // texto congelava em "QUEDA LIVRE 000 m" (o else-branch escrevia
+    // "QUEDA LIVRE" junto com 000). Agora fase, rótulo e escala seguem
+    // o tipo de queda — e em solo o HUD diz EM SOLO.
     // Fase 2.1 (item 4) — guarda defensiva: em solo não há queda, mesmo que
     // a sim deixe um dropPhase residual — o altímetro mostra 000 e some.
     const dropping = !!p.dropPhase && !p.onGround;
     $('#altimeter').classList.toggle('visible', dropping);
     if (dropping) {
+      // A altitude de início distingue o salto do trem (chute ≈6 m) do
+      // airdrop legado (sky/parachute a 140 m / 45 m): o mesmo 'chute'
+      // serve aos dois, então a escala se fixa na 1ª leitura da queda.
+      if (this._dropStartAlt == null) this._dropStartAlt = p.y;
+      const isTrainHop = p.dropPhase === 'chute' && this._dropStartAlt <= 10;
+      const scale = isTrainHop ? 6 : 140;
+      const phase = isTrainHop ? 'SALTO DO TREM'
+        : p.dropPhase === 'sky' ? 'QUEDA LIVRE' : 'PARAQUEDAS';
       const alt = Math.max(0, Math.round(p.y));
       $('#altValue').textContent = String(alt).padStart(3, '0');
-      $('#altPhase').textContent = p.dropPhase === 'sky' ? 'QUEDA LIVRE' : 'PARAQUEDAS';
-      $('#altFill').style.width = `${Math.min(100, (alt / 140) * 100)}%`;
+      $('#altPhase').textContent = phase;
+      $('#altFill').style.width = `${Math.min(100, (alt / scale) * 100)}%`;
     } else {
+      this._dropStartAlt = null;
       // Fase 2 — pouso: o texto do altímetro só era escrito DURANTE a queda,
       // então a última altitude (140 m, a altitude de inserção) ficava
       // congelada no DOM e podia reaparecer como "QUEDA LIVRE 140m" após o
-      // pouso. Sem queda, o altímetro volta a zero.
+      // pouso. Sem queda, o altímetro volta a zero — e a fase diz EM SOLO.
       $('#altValue').textContent = '000';
-      $('#altPhase').textContent = 'QUEDA LIVRE';
+      $('#altPhase').textContent = 'EM SOLO';
       $('#altFill').style.width = '0%';
     }
     // Fase 7 — overlay de nocaute (DBNO): contador de sangramento + progresso do revive
@@ -622,7 +642,9 @@ export class HUD {
     ctx.clearRect(0, 0, size, size);
     ctx.save();
     ctx.translate(size / 2, size / 2);
-    const scale = size / 420; // mundo 400m
+    // Fase 12 — o radar cobre o mundo (420 m na escala 1×; 914 m no CIGKV).
+    const worldM = (this.sim.world?.size ?? 400) + 20;
+    const scale = size / worldM; // mundo 400m na escala 1×
     // F39 — TINT SAZONAL POR ESTAÇÃO: o radar obedece ao CALENDÁRIO (mesma
     // fonte da vinheta — seasonIndexFor). Semáforos funcionais (terminais,
     // loot, recon, jogador, anéis) NUNCA mudam — a estação tinge só as
@@ -638,7 +660,8 @@ export class HUD {
     ctx.fillRect(-size / 2, -size / 2, size, size);
     // grid — cor da ESTAÇÃO (antes roxo fixo)
     ctx.strokeStyle = tint.grid; ctx.lineWidth = 1;
-    for (let g = -200; g <= 200; g += 50) {
+    const gridHalf = Math.floor((worldM / 2 - 10) / 50) * 50;
+    for (let g = -gridHalf; g <= gridHalf; g += 50) {
       ctx.beginPath(); ctx.moveTo(g * scale, -size / 2); ctx.lineTo(g * scale, size / 2); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(-size / 2, g * scale); ctx.lineTo(size / 2, g * scale); ctx.stroke();
     }

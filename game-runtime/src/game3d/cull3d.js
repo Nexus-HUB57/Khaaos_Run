@@ -18,10 +18,11 @@ export const CULL = Object.freeze({
 
 /** Raio de culling para um mesh, ou null quando NUNCA deve ser escondido.
  * name: (parent.name || name) como o passe resolve; worldY: altura mundial. */
-export function cullRadiusFor({ name = '', worldY = 0 } = {}) {
+export function cullRadiusFor({ name = '', worldY = 0, shellM = CULL.shellM } = {}) {
   if (!Number.isFinite(worldY) || worldY >= CULL.landmarkY) return null; // céu/montanhas
   const n = String(name);
-  if (n.startsWith('shell:')) return CULL.shellM;
+  // Fase 12: o raio das shells pode vir escalado com o mundo (716 m no CIGKV).
+  if (n.startsWith('shell:')) return shellM;
   if (/grass/i.test(n)) return CULL.grassM;
   return CULL.propM;
 }
@@ -42,7 +43,7 @@ export function propagateNoCull(root) {
 
 /** Distância EFETIVA câmera→mesh usando a bounding sphere do mesh:
  * dist = max(0, dist(câmera, centro_mundo) − raio). Para meshes GRANDES
- * (terreno 440 m centrado na origem, domo do céu, shells) o centro pode
+ * (terreno 440 m na escala 1× — 984 m no CIGKV 5× — centrado na origem, domo do céu, shells) o centro pode
  * estar além do raio de cull COM o jogador EM CIMA do mesh — a distância ao
  * centro sozinha esconde o chão inteiro (regressão T70: "mundo preto").
  * Câmera dentro da esfera ⇒ 0 ⇒ nunca culled. */

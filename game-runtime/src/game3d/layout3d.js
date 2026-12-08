@@ -3,6 +3,7 @@
 // Mesma seed => mesmo mundo (sim e renderizador compartilham esta função).
 import { SeededRng } from '../shared/rng.js';
 import { resolveScenario } from './scenarios.js';
+import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo
 
 // Cada estrutura: { x, z, w, d, h, rot, kind, variant }
 // Collider AABB alinhado aos eixos (rotação 0°/90° apenas — garante colisão barata).
@@ -12,12 +13,18 @@ export function buildWorldLayout(seed, scenarioId = 'CIGKV') {
   const structures = [];
   const colliders = [];
   const districtKinds = ['armory', 'proving', 'park', 'industrial', 'terminal'];
+  // Fase 12 — distritos escalam com o mundo: centros e raios × linear
+  // (CIGKV: ±95 → ±212, r 62/66 → 139/148, praça r 40 → 89). As estruturas
+  // DENTRO de cada distrito mantêm offsets e tamanhos — o cluster continua
+  // denso; o espaço novo fica ENTRE distritos (campo aberto, vias, ruínas).
+  const S = linearScaleFor(scenario.id);
+  const sc = (v) => Math.round(v * S);
   const districts = scenario.sectorNames.map((name, i) => ({
     name: name.toUpperCase(),
-    cx: [-95, 95, -100, 100, 0][i],
-    cz: [-95, -95, 95, 95, 0][i],
+    cx: sc([-95, 95, -100, 100, 0][i]),
+    cz: sc([-95, -95, 95, 95, 0][i]),
     kind: districtKinds[i],
-    r: [62, 62, 66, 66, 40][i],
+    r: sc([62, 62, 66, 66, 40][i]),
   }));
 
   const addBox = (x, z, w, d, h, kind, variant = 0, yMin = 0, noBlock = false) => {
@@ -100,11 +107,11 @@ export function buildWorldLayout(seed, scenarioId = 'CIGKV') {
   }
   // ---- espalha ruínas/props de ligação entre distritos ----
   for (let i = 0; i < 14; i++) {
-    const a = rng.next() * Math.PI * 2, r = 30 + rng.next() * 130;
+    const a = rng.next() * Math.PI * 2, r = sc(30) + rng.next() * sc(130);
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     const kind = rng.pick(['crate', 'barrier', 'wall', 'ruin', 'pavilion']);
     const dims = { crate: [5, 5, 1.8], barrier: [7, 7, 2.4], wall: [12, 3, 2.6], ruin: [10, 8, 5], pavilion: [8, 8, 3.2] }[kind];
-    if (Math.hypot(x, z) < 26) continue; // não bloqueia o terminal central
+    if (Math.hypot(x, z) < sc(26)) continue; // não bloqueia o terminal central
     addBox(x, z, dims[0], dims[1], dims[2], kind, rng.int(0, 3));
   }
 
@@ -112,15 +119,15 @@ export function buildWorldLayout(seed, scenarioId = 'CIGKV') {
   // O terminal central fica AO LADO do monolito (10×10 no centro): dentro do colisor
   // o jogador seria empurrado além do alcance de interação (bug de extração).
   const terminals = [
-    { x: 8, z: 0, label: 'ZEX // CENTRO', nearMonolith: true },
-    { x: -130, z: -30, label: 'ZEX // OESTE' },
-    { x: 120, z: 40, label: 'ZEX // LESTE' },
+    { x: sc(8), z: 0, label: 'ZEX // CENTRO', nearMonolith: true },
+    { x: sc(-130), z: sc(-30), label: 'ZEX // OESTE' },
+    { x: sc(120), z: sc(40), label: 'ZEX // LESTE' },
   ];
 
   // ---- pontos de spawn de bots (anel ao redor do centro, fora da vista do jogador) ----
   const botSpawns = [];
   for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2 + 0.2, r = 60 + (i % 4) * 28;
+    const a = (i / 16) * Math.PI * 2 + 0.2, r = sc(60) + (i % 4) * sc(28);
     botSpawns.push({ x: Math.cos(a) * r, z: Math.sin(a) * r });
   }
 
@@ -139,7 +146,7 @@ export function buildWorldLayout(seed, scenarioId = 'CIGKV') {
     if (s.kind === 'monolith' || s.h < 1.5) continue;
     const spots = [[s.x + s.w / 2 + 3, s.z], [s.x - s.w / 2 - 3, s.z], [s.x, s.z + s.d / 2 + 3], [s.x, s.z - s.d / 2 - 3]];
     for (const [x, z] of spots) {
-      if (Math.abs(x) < 195 && Math.abs(z) < 195 && free(x, z)) lootSpots.push({ x, z, ...lootZoneFor(x, z) });
+      if (Math.abs(x) < sc(195) && Math.abs(z) < sc(195) && free(x, z)) lootSpots.push({ x, z, ...lootZoneFor(x, z) });
       if (lootSpots.length >= 40) break;
     }
     if (lootSpots.length >= 40) break;
@@ -147,12 +154,12 @@ export function buildWorldLayout(seed, scenarioId = 'CIGKV') {
   // garantia: completa com pontos aleatórios livres
   let guard = 0;
   while (lootSpots.length < 30 && guard++ < 400) {
-    const x = (rng.next() - 0.5) * 360, z = (rng.next() - 0.5) * 360;
+    const x = (rng.next() - 0.5) * sc(360), z = (rng.next() - 0.5) * sc(360);
     if (free(x, z, 2)) lootSpots.push({ x, z, ...lootZoneFor(x, z) });
   }
 
   return {
-    seed, scenarioId: scenario.id, size: 400, structures, colliders, districts, sectors: districts,
+    seed, scenarioId: scenario.id, size: sc(400), structures, colliders, districts, sectors: districts,
     terminals, botSpawns, lootSpots, playerSpawn: { ...scenario.playerSpawn },
     quantumAnchors: (scenario.survival?.anchors ?? []).map((anchor) => ({ ...anchor, radius: scenario.survival.anchorRadius })),
   };

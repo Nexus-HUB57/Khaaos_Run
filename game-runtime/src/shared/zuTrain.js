@@ -44,7 +44,7 @@ export const ZU_TRAIN = Object.freeze({
   GRACE_S: 15,                          // protocolo ZU: ataques liberados 15 s APÓS a chegada (escudo de pouso)
   JUMP_HEIGHT: 5.5,                     // altura do salto de porta (m — pouso canônico 'chute')
   JUMP_LATERAL: 2.6,                    // deslocamento lateral da porta (m — lado direito do vagão)
-  JUMP_SAFE_RADIUS_M: 155,              // Fase 2.3 — salto controlado NUNCA pousa fora da zona segura: raio inicial do anel (170 m) − margem 15 m; o clamp avança ao longo da rota (mesmo offset lateral — o corredor seguro não muda)
+  JUMP_SAFE_RADIUS_M: 155,              // Fase 2.3 — salto controlado NUNCA pousa fora da zona segura: raio inicial do anel NA ESCALA 1× (170 m) − margem 15 m; o clamp avança ao longo da rota (mesmo offset lateral — o corredor seguro não muda). Fase 12: a sim passa o raio seguro DO MUNDO (CIGKV 365 m) como 4º argumento de safeJumpPose; 155 segue como default dos demais mundos.
   SAFE_CORRIDOR_M: 1.2,                 // Task 68 — corredor anti-acidente além da lateral da porta
   CORRIDOR_TIER_M: 0.45,                // Task 68 — folga extra por vagão (fluxos não colidem)
   PLATFORM_SEAT_SPACING: 1.8,           // Task 68 — fileira da plataforma por lugar (ao longo da rota)
@@ -187,7 +187,7 @@ export function trainPoseAt(elapsedMs, route) {
 //     altera trilhos/física do comboio)
 //   • incêndio        — salto não aplica estado de fogo ao saltador nem ao vagão
 //   • queda           — dropPhase 'chute' (pouso amortecido canônico, sem dano)
-export function safeJumpPose(elapsedMs, route, wagon) {
+export function safeJumpPose(elapsedMs, route, wagon, safeRadius = ZU_TRAIN.JUMP_SAFE_RADIUS_M) {
   const pose = trainPoseAt(elapsedMs, route);
   const dx = route.x1 - route.x0, dz = route.z1 - route.z0;
   const len = Math.hypot(dx, dz) || 1;
@@ -206,8 +206,8 @@ export function safeJumpPose(elapsedMs, route, wagon) {
   };
   // Fase 2.3 — o salto controlado NUNCA pousa fora da zona segura: a rota
   // começa 150 m do spawn numa direção aleatória, então o ponto de salto no
-  // meio da rota cai até 207,5 m do centro — fora do anel inicial (170 m)
-  // em 40% das seeds (salto em 9 s). Quem pousa fora toma 1 dps de anel
+  // meio da rota cai até 207,5 m do centro — fora do anel inicial (170 m na
+  // escala 1×; 380 m no CIGKV 5×) em 40% das seeds (salto em 9 s). Quem pousa fora toma 1 dps de anel
   // quando o escudo de 15 s acaba (reprodução: seed-30, dano de anel a
   // partir de t=25 s). O clamp avança a pose do trem AO LONGO DA ROTA até
   // o ponto mais próximo da origem (nunca para trás — o trem já passou),
@@ -215,7 +215,8 @@ export function safeJumpPose(elapsedMs, route, wagon) {
   // vagões e o recibo de prevenção não mudam; só o ponto de pouso desliza
   // para dentro do anel. O centro do anel é (0,0) no instante do salto
   // (a deriva por fase só começa após o desbloqueio de combate).
-  const safeR = ZU_TRAIN.JUMP_SAFE_RADIUS_M;
+  // Fase 12: o raio seguro é o DO MUNDO (parâmetro; default = escala 1×).
+  const safeR = safeRadius;
   if (Math.hypot(jump.x, jump.z) <= safeR) return jump;
   const s0 = (pose.x - route.x0) * ux + (pose.z - route.z0) * uz; // progresso atual
   const sStar = Math.min(len, Math.max(s0, -((route.x0 + rx * lateral) * ux + (route.z0 + rz * lateral) * uz)));

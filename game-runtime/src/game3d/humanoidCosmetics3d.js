@@ -205,15 +205,34 @@ export function buildHumanoidCosmetics(look) {
 
   // --- headgear (bone head) ---
   const headParts = [];
+  // Fase 9b — viseira balística escura + filete do trim em TODOS os headgears
+  // que deixam os olhos nus (cap/band/hood/mask/headset/collar/none): sem ela
+  // a cabeça lisa do GLB lia como bola — o rosto precisa da faixa escura.
+  // 'goggles'/'monocle' já têm a barra nos olhos e 'helmet' tem viseira própria.
+  const addVisor = () => {
+    const v = mesh(GEO.visor, darkMat, 'hg_visor');
+    v.position.set(0, -.02, -.075);
+    const s = mesh(GEO.trim, trimMat, 'hg_visor_trim');
+    s.position.set(0, .008, -.078);
+    anchor(v, 'head', [0, .045, -.10]);
+    anchor(s, 'head', [0, .072, -.10]);
+    headParts.push(v, s);
+  };
   switch (look.headgear) {
     case 'helmet': {
       const h = mesh(GEO.helmet, darkMat, 'hg_helmet');
       h.position.set(0, .055, 0);
-      const visor = mesh(GEO.visor, trimMat, 'hg_visor');
+      // Fase 9b — a viseira era trimMat (dourada e emissiva p/ quase todo o
+      // roster): uma barra DOURADA sobre o rosto liso do GLB. Agora é escura
+      // (balística) e só o filete carrega o trim da identidade.
+      const visor = mesh(GEO.visor, darkMat, 'hg_visor');
       visor.position.set(0, -.02, -.075);
+      const strip = mesh(GEO.trim, trimMat, 'hg_visor_trim');
+      strip.position.set(0, .008, -.078);
       anchor(h, 'head', [0, .085, 0]);
       anchor(visor, 'head', [0, .045, -.10]);
-      headParts.push(h, visor);
+      anchor(strip, 'head', [0, .072, -.10]);
+      headParts.push(h, visor, strip);
       break;
     }
     case 'cap': {
@@ -224,6 +243,7 @@ export function buildHumanoidCosmetics(look) {
       anchor(c, 'head', [0, .095, 0]);
       anchor(brim, 'head', [0, .075, -.105]);
       headParts.push(c, brim);
+      addVisor();
       break;
     }
     case 'band': {
@@ -231,6 +251,7 @@ export function buildHumanoidCosmetics(look) {
       b.position.set(0, .075, 0);   // cilindro em torno do eixo Y da cabeça
       anchor(b, 'head', [0, .095, 0]);
       headParts.push(b);
+      addVisor();
       break;
     }
     case 'hood': {
@@ -239,6 +260,7 @@ export function buildHumanoidCosmetics(look) {
       h.rotation.x = -.25;
       anchor(h, 'head', [0, .07, .015]);
       headParts.push(h);
+      addVisor();
       break;
     }
     case 'mask': {
@@ -246,6 +268,7 @@ export function buildHumanoidCosmetics(look) {
       m.position.set(0, -.045, -.055);
       anchor(m, 'head', [0, -.03, -.075]);
       headParts.push(m);
+      addVisor();
       break;
     }
     case 'headset': {
@@ -261,6 +284,7 @@ export function buildHumanoidCosmetics(look) {
       anchor(cupL, 'head', [.115, .03, 0]);
       anchor(cupR, 'head', [-.115, .03, 0]);
       headParts.push(band2, cupL, cupR);
+      addVisor();
       break;
     }
     case 'goggles':
@@ -277,9 +301,10 @@ export function buildHumanoidCosmetics(look) {
       c.position.set(0, .02, 0);
       anchor(c, 'head', [0, -.02, 0]);
       headParts.push(c);
+      addVisor();
       break;
     }
-    default: break; // 'none' — identidade sem headgear (BERSERKER usa ombreiras)
+    default: addVisor(); break; // 'none' — identidade sem headgear (BERSERKER usa ombreiras) também leva viseira
   }
 
   // --- colete/placa (bone spine2) + faixa de facção emissiva ---

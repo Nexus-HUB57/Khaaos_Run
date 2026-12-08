@@ -26,10 +26,11 @@ test('predict3d: stepActorMovement move para frente (-Z com yaw 0) na velocidade
 
 test('predict3d: stepActorMovement colide com collider e respeita limite do mundo', () => {
   const world = getWorldLayout('PRED-EDGE');
-  // limite do mundo: |x|,|z| <= 198
-  const a = { x: 197.5, y: 0, z: 197.5, vy: 0, yaw: 0, speed: 6, weapon: 'g19', onGround: true, moving: false, sprinting: false, ads: false };
+  // limite do mundo: |x|,|z| <= size/2 - 2 (Fase 12 — CIGKV 894 m → 445)
+  const lim = (world.size ?? 400) / 2 - 2;
+  const a = { x: lim - 0.5, y: 0, z: lim - 0.5, vy: 0, yaw: 0, speed: 6, weapon: 'g19', onGround: true, moving: false, sprinting: false, ads: false };
   for (let i = 0; i < 10; i++) stepActorMovement(a, input({ dx: 1, dy: 1 }), 1 / 30, world);
-  assert.ok(Math.abs(a.x) <= 198 && Math.abs(a.z) <= 198, `ator dentro do mundo: ${a.x},${a.z}`);
+  assert.ok(Math.abs(a.x) <= lim && Math.abs(a.z) <= lim, `ator dentro do mundo: ${a.x},${a.z}`);
   // collider: ator spawnado no centro de um box sólido é empurrado para fora
   const box = world.colliders.find((b) => !b.noBlock);
   assert.ok(box, 'layout tem colliders');

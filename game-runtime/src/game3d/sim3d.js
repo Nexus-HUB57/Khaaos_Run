@@ -26,13 +26,13 @@ import { GEAR_LIMITS, GEAR_NAMES, GEAR_ARMOR_BONUS, gearFromArmor, deathBoxConte
 import { attachmentStats, mythicStageFromKills, MYTHIC_STAGE_NAMES, ATTACHMENTS, mythicSkinFor, attachmentRarityFor } from './attachments3d.js';
 import { ZU_TRAIN, COMBAT_UNLOCK_MS, LAST_WAGON_STOP_MS, zuTrainPhase, doorWindowOpen, wagonOfIndex, wagonSeatOfIndex, wagonStopMs, wagonJumpWindowOpen, trainRoute, safeJumpPose, platformSlotPose, seedHashOf, ZU_ACCIDENTS } from '../shared/zuTrain.js'; // Task 53/68 — protocolo oficial de entrada ZU (vagões + salto controlado + escudo)
 import { ZU_ARMORY, armoryLootInstances, armoryActivate } from '../shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL na chegada
-import { scheduleFor, phaseStateAt, centerDrift } from './safeZone.js'; // Fase 61 — zona segura no cânon de cada mundo
+import { scheduleFor, phaseStateAt, centerDrift, linearScaleFor, arenaRingStartFor } from './safeZone.js'; // Fase 61 — zona segura no cânon de cada mundo; Fase 12 — escala do mundo
 import { attachmentsForDrop } from '../shared/weapons.js';
 import { tickHunger, eatFood, pickupFood, hungerEffects, HUNGER, ANIMAL_MEAT, SAFE_PACK, huntSpeciesForScenario } from './hunger3d.js';
 import { tickThirst, drinkWater, pickupWater, thirstEffects, THIRST } from './thirst3d.js';
 import { createBrain, propagateGroupFlee, SPECIES_AI } from './faunaAI3d.js';
 
-export const WORLD = { size: 400, ring: { x: 0, z: 0, radius: 170 }, gravity: -22, jumpVel: 7.4 };
+export const WORLD = { size: 400, ring: { x: 0, z: 0, radius: 170 }, gravity: -22, jumpVel: 7.4 }; // Fase 12 — defaults da escala 1×; por mundo: layout.size (clamp) e arenaRingStartFor (anel inicial)
 export const PLAYER_R = 0.45, PLAYER_H = 1.8, HEAD_Y = 1.5;
 export const MATCH_TIME = 600, PULSE_INTERVAL = 45;
 // Fase 61 — PULSE_INTERVAL aposentado pelo cânon de zona segura por mundo
@@ -451,7 +451,7 @@ export function stepActorMovement(a, input, dt, world) {
       if (hit) { nx = hit.x; nz = hit.z; }
     }
   }
-  const lim = WORLD.size / 2 - 2;
+  const lim = (world?.size ?? WORLD.size) / 2 - 2; // Fase 12 — clamp do mundo (CIGKV ±445); `world` é o parâmetro — `stepActorMovement` é função avulsa, `this` é undefined em ESM
   a.x = clamp(nx, -lim, lim); a.z = clamp(nz, -lim, lim);
   if (Number.isFinite(a.abilityDistanceBudget)) {
     a.abilityDistanceBudget = Math.max(0, a.abilityDistanceBudget - Math.hypot(a.x - oldX, a.z - oldZ));
@@ -632,6 +632,9 @@ export class KhaaosSim3D {
     this.tickRate = tickRate; this.tick = 0; this.time = MATCH_TIME; this.pulseTimer = 0; this.acidTimer = 0;
     // Fase 61 — schedule canônico da zona segura DO MUNDO (5 × 120 s)
     this.zone = scheduleFor(this.scenario.id); this.zoneElapsed = 0;
+    // Fase 12 — raio seguro do salto controlado DO MUNDO (anel − 15 m; CIGKV 365).
+    this.jumpSafeRadius = arenaRingStartFor(this.scenario.id) - 15;
+    this._ringOutsideLogged = false; // Hotfix spawn/altímetro — diagnóstico do primeiro dano de anel
     this.tsunamiTimer = 0; this.tsunamiRemaining = 0; this.tsunamiActive = false;
     this.sporeTimer = 0; this.sporeRemaining = 0; this.sporeActive = false;
     this.smokeTimer = 0; this.smokeRemaining = 0; this.smokeActive = false;
@@ -654,7 +657,7 @@ export class KhaaosSim3D {
     this.squad = !!squad;      // Fase 7: squads com DBNO/revive
     this.world = getWorldLayout(this.seed, this.scenario.id);
     // Fase 61 — dps/phaseName do cânon alimentados por frame pelo schedule
-    this.ring = { x: 0, z: 0, radius: WORLD.ring.radius, target: WORLD.ring.radius, pulse: 0, phaseName: '', dps: 1 };
+    this.ring = { x: 0, z: 0, radius: arenaRingStartFor(this.scenario.id), target: arenaRingStartFor(this.scenario.id), pulse: 0, phaseName: '', dps: 1 }; // Fase 12 — anel inicial DO MUNDO (CIGKV 380)
     this.player = this.#spawnPlayer();
     this.bots = Array.from({ length: botCount }, (_, i) => this.#spawnBot(i));
     // Fase 7 — esquadrões determinísticos: jogador lidera o sq-1 (3 aliados)
@@ -689,7 +692,7 @@ export class KhaaosSim3D {
     // layout (ex.: testes que removem colliders) continuam valendo para
     // balas/LOS/movimento (os testes unitários que zeram o mundo também zeram
     // s.doors e re-sincronizam via syncPhysicsWorld()).
-    this.physicsWorld = { colliders: this.world.colliders, losColliders: this.world.colliders, losSource: this.world.colliders, floors: this.world.floors };
+    this.physicsWorld = { colliders: this.world.colliders, losColliders: this.world.colliders, losSource: this.world.colliders, floors: this.world.floors, size: this.world.size }; // Fase 12 — stepActorMovement lê world.size p/ o clamp (CIGKV 894)
     // Fase 25 — folhas fechadas entram no mundo físico desde o 1º tick
     this.syncPhysicsWorld();
   }
@@ -1207,6 +1210,25 @@ export class KhaaosSim3D {
     // ZU protege quem não pode se mover; quem salta pela porta volta a responder
     // ao anel). Paridade 1:1 com room3d (dano de ring server-side).
     if (p.alive && !p.trainOnboard && dist2d(p.x, p.z, this.ring.x, this.ring.z) > this.ring.radius) {
+      // Hotfix spawn/altímetro — diagnóstico do "nasce fora da zona segura":
+      // a sim (seed CIGKV-3D-01) pousa o jogador a 99–152 m do centro, DENTRO
+      // do anel inicial de 170 m, e o Pulso só corre após o desbloqueio de
+      // combate — o dano de anel nos primeiros 30 s NÃO se reproduz em main
+      // atual. Quando ele ocorrer ao vivo, este evento registra a pose real,
+      // o centro/raio do anel e o tempo, para fechar o diagnóstico sem
+      // inventar causa. (1ª ocorrência por partida.)
+      if (!this._ringOutsideLogged) {
+        this._ringOutsideLogged = true;
+        this.emit('ringOutside', {
+          x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10,
+          dist: Math.round(dist2d(p.x, p.z, this.ring.x, this.ring.z) * 10) / 10,
+          ringX: this.ring.x, ringZ: this.ring.z,
+          ringR: Math.round(this.ring.radius * 10) / 10, ringDps: this.ring.dps,
+          trainT: Math.round(this.trainT * 10) / 10,
+          zoneElapsed: Math.round(this.zoneElapsed * 10) / 10,
+          shieldS: Math.round((p.zuShieldT ?? 0) * 10) / 10,
+        });
+      }
       // Fase 61 — DPS OFICIAL da fase canônica do mundo (1→40; sem multiplicador
       // legado — o contraste entre mundos já vem do cânon safeZone.js)
       this.#hurtPlayer((this.ring.dps || 1) * dt, null, 'ring');
@@ -1599,7 +1621,9 @@ export class KhaaosSim3D {
         }
         if (!picked) {
           const ang = this.rng.next() * Math.PI * 2, rr = this.rng.next() * this.ring.radius * 0.85;
-          b.ai.waypoint = { x: clamp(this.ring.x + Math.cos(ang) * rr, -190, 190), z: clamp(this.ring.z + Math.sin(ang) * rr, -190, 190) };
+          // Fase 12 — o limite de patrulha dos bots escala com o mundo (±190 na escala 1×; ±425 no CIGKV).
+          const wlim = Math.round(190 * linearScaleFor(this.scenario.id));
+          b.ai.waypoint = { x: clamp(this.ring.x + Math.cos(ang) * rr, -wlim, wlim), z: clamp(this.ring.z + Math.sin(ang) * rr, -wlim, wlim) };
         }
       }
     }
@@ -2181,7 +2205,12 @@ export class KhaaosSim3D {
           this.player.xp += this.#worldXp(head ? 60 : 40); this.player.krc += Math.round(5 * this.scenario.krcMultiplier);
           // Fase 27 — `victim` (id) ancora o popup de NOCAUTE no mesmo ponto do hit
           this.emit('botKnocked', { target: bot.name, victim: bot.id, head, xp: this.#worldXp(head ? 60 : 40), krc: Math.round(5 * this.scenario.krcMultiplier) });
-        } else this.emit('botKnockFeed', { target: bot.name, by: ownerId });
+        } else this.emit('botKnockFeed', { target: bot.name,
+          // Hotfix spawn/altímetro — o feed rotulava TODA queda de bot
+          // como "RING": o autor vinha como id (e main3d comparava com
+          // 'player', que nunca batia). Agora o autor é o nome ('VOCÊ'
+          // para o jogador; null quando é o mundo) e o kind viaja junto.
+          by: this.bots.find((b) => b.id === ownerId)?.name ?? null, kind });
         return;
       }
       bot.alive = false;
@@ -2192,7 +2221,11 @@ export class KhaaosSim3D {
         this.player.kills++; this.player.xp += this.#worldXp(head ? 180 : 120); this.player.krc += krc;
         this.#creditMythic(this.player); // Fase 30 — abate evolui a skin mítica
         this.emit('kill', { target: bot.name, head, xp: this.#worldXp(head ? 180 : 120), krc });
-      } else this.emit('botKill', { target: bot.name });
+      } else this.emit('botKill', { target: bot.name, kind,
+        // Hotfix spawn/altímetro — abate bot-vs-bot era rotulado "RING"
+        // no feed: o autor não chegava ao HUD. Agora o autor é o nome
+        // do bot (null quando é o mundo) e o kind viaja junto.
+        by: this.bots.find((b) => b.id === ownerId)?.name ?? null });
     }
   }
   #hurtPlayer(dmg, ownerId, kind) {
@@ -2689,7 +2722,7 @@ export class KhaaosSim3D {
     if (!this.started || this.over || !p.alive || !p.trainOnboard) return false;
     if (this.trainT === null || !doorWindowOpen(this.trainT * 1000)) return false;
     if (!wagonJumpWindowOpen(this.trainT * 1000, p.wagon ?? 0)) return false; // vagão parou → desembarque obrigatório
-    const pose = safeJumpPose(this.trainT * 1000, this.trainRoutePts, p.wagon ?? 0);
+    const pose = safeJumpPose(this.trainT * 1000, this.trainRoutePts, p.wagon ?? 0, this.jumpSafeRadius);
     p.x = pose.x; p.z = pose.z; p.y = pose.y; p.yaw = pose.yaw; p.pitch = 0;
     p.vy = 0; p.onGround = false; p.dropPhase = 'chute'; // pouso canônico da Fase 4
     p.trainOnboard = false;
@@ -2719,7 +2752,7 @@ export class KhaaosSim3D {
         if (!b.alive || !b.trainOnboard || (i % 3) !== 0) continue;
         const jumpAt = ZU_TRAIN.DOOR_OPEN_MS + ((i * 431) % 2400);
         if (elapsedMs >= jumpAt && wagonJumpWindowOpen(elapsedMs, b.wagon ?? 0)) {
-          const pose = safeJumpPose(elapsedMs, this.trainRoutePts, b.wagon ?? 0);
+          const pose = safeJumpPose(elapsedMs, this.trainRoutePts, b.wagon ?? 0, this.jumpSafeRadius);
           b.x = pose.x; b.z = pose.z; b.y = pose.y; b.yaw = pose.yaw;
           b.vy = 0; b.onGround = false; b.dropPhase = 'chute';
           b.trainOnboard = false;

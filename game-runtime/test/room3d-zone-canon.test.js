@@ -47,7 +47,7 @@ test('zone canon: ring encolhe CONTINUAMENTE e cruza a fase 1 em 120 s de combat
   room.tick(DT);
   assert.equal(room.ring.pulse, 2, 'fase 1 canônica = pulso 2');
   assert.equal(room.ring.phaseName, 'Compressão Alfa', 'nome canônico da fase 1 do CIGKV');
-  assert.ok(room.ring.target < 170 && room.ring.target > 120, `alvo da fase 1 projetado da fração oficial (131.6) — achado ${room.ring.target.toFixed(1)}`);
+  assert.ok(room.ring.target < 380 && room.ring.target > 280, `alvo da fase 1 projetado da fração oficial (294.2) — achado ${room.ring.target.toFixed(1)}`);
   assert.ok(Math.abs(room.ring.target - arenaRadiusFor('CIGKV', 1)) < .01, 'raio-alvo = projeção da fração canônica');
   // encolhimento contínuo: amostra 30 s dentro da fase 1 — nenhum salto > 0.5 m/tick
   const radii = [];
@@ -55,7 +55,7 @@ test('zone canon: ring encolhe CONTINUAMENTE e cruza a fase 1 em 120 s de combat
   let maxStep = 0;
   for (let i = 1; i < radii.length; i++) maxStep = Math.max(maxStep, radii[i - 1] - radii[i]);
   assert.ok(maxStep < 0.5, `sem saltos de raio (maior passo ${maxStep.toFixed(3)} m/tick)`);
-  assert.ok(room.ring.radius < 170 && room.ring.radius > room.ring.target - 1e-6, 'raio entre a abertura e o alvo da fase');
+  assert.ok(room.ring.radius < 380 && room.ring.radius > room.ring.target - 1e-6, 'raio entre a abertura e o alvo da fase');
 });
 
 test('zone canon: DPS OFICIAL por fase fere fora do anel (sem multiplicador legado)', () => {

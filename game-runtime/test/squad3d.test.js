@@ -29,14 +29,19 @@ function knockPlayer(sim, { x = 100, z = 0 } = {}) {
   p.armor = 0;
   p.life = 0.001;
   // Fase 61 — o raio do anel é comandado pelo schedule canônico (safeZone.js).
-  // Para forçar dano de zona legítimo: salta para a fase de COLAPSO (fase 4,
-  // raio <= 70 m) e posiciona o ator fora do raio; depois volta à fase 0 para
-  // o resto do teste ficar DENTRO do anel de 170 m (sem dano residual).
+  // Para forçar dano de zona legítimo: salta para a fase de COLAPSO (fase 4)
+  // e posiciona o ator fora do raio; depois volta à fase 0 para o resto do
+  // teste ficar DENTRO do anel (sem dano residual). Fase 12 — na escala 5× o
+  // raio da fase 4 no CIGKV é 156,9 m (era 70,2 m), então (100, 0) ficou
+  // DENTRO do anel e o nocaute não acontecia: o golpe usa (400, 0) e o ator
+  // volta para (x, z) depois.
   sim.zoneElapsed = 480;
-  p.x = x;
-  p.z = z;
+  p.x = 400;
+  p.z = 0;
   sim.step(idle(), STEP);
   sim.zoneElapsed = 0;
+  p.x = x;
+  p.z = z;
   sim.consumeEvents();
   return p;
 }
@@ -138,8 +143,8 @@ test('fase7 sim: sem squad o dano letal inicia a janela de recuperação de sete
   disembarcarSim(s); // Task 53 — protocolo do trem cumprido antes do teste
   const p = s.player;
   p.armor = 0; p.life = 0.001;
-  s.zoneElapsed = 480; // fase 4 (colapso): anel legítimo fora do ator a 100 m
-  p.x = 100; p.z = 0;
+  s.zoneElapsed = 480; // fase 4 (colapso): anel legítimo fora do ator (Fase 12 — raio 156,9 m no CIGKV; 100 m ficou dentro)
+  p.x = 400; p.z = 0;
   s.step(idle(), STEP);
   s.zoneElapsed = 0;
   assert.equal(p.knocked, true, 'modo solo também entra em DBNO');

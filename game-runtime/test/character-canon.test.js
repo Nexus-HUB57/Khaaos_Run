@@ -166,7 +166,9 @@ test('entidade completa corpo + gear máximo + M4 com anexos/skin/mítico fica s
   const measured = validateEquippedEntityBudget(group);
   assert.equal(measured.accepted, true, JSON.stringify(measured.errors));
   assert.equal(measured.limit, 8000);
-  assert.equal(measured.metrics.triangleCount, 7536, 'corresponde ao pior cenário medido no audit');
+  // Fase 9b — 7516 = 7536 + 24 (viseira+filete) − 44 (patch de complexão 10×7
+  // → 8×6, que paga a viseira): o pior cenário segue sob 8000 com folga.
+  assert.equal(measured.metrics.triangleCount, 7516, 'corresponde ao pior cenário medido no audit');
   assert.equal(group.userData.equippedBudget.metrics.triangleCount, measured.metrics.triangleCount, 'attachWeapon registra o orçamento atualizado');
 });
 

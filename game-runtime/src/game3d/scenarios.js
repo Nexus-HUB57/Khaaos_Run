@@ -19,7 +19,8 @@ export const SCENARIOS = Object.freeze({
     // O airdrop permanece somente como fixture legado explícito.
     zuIngress: Object.freeze({ protocol: 'zu_train_v1', eventProtocol: 'ZU_TRAIN_V1', mode: 'train', durationMs: 3400 }),
     sectorNames: ['Pátio de Armamento', 'Proving Grounds', 'Parque Abandonado', 'Urbano Denso', 'Terminal ZEX'],
-    playerSpawn: { x: 0, z: 150 },
+    // Fase 12 — escala 5× área: 150 × √5 ≈ 335 (mesma fração do anel: 335/380 = 0,88 ≈ 150/170).
+    playerSpawn: { x: 0, z: 335 },
     ringDamageMultiplier: 1,
     krcMultiplier: 0.5,
     xpMultiplier: 1.0,
@@ -27,14 +28,17 @@ export const SCENARIOS = Object.freeze({
     // climática ou drop de loot lendário". A anomalia KHAOS (pilões de contenção
     // que drenam escudo/vida fora deles) é o Pulso do campo de instrução — números
     // pinados da F29/F30 (12 dps, âncora 28 m, gravidade 0.35, 4 pilões).
+    // Fase 12 — âncoras e raio escalam ×√5 com o mundo (28 → 63 m; ±95 → ±212 m).
+    // Tempos do Pulso NÃO mudam (intervalo 120 s, duração 30 s): a partida
+    // continua 600 s; o que muda é a área coberta por cada âncora.
     survival: Object.freeze({
       type: 'KHAOS_GRAVITY', intervalSeconds: 120, durationSeconds: 30,
-      damagePerSecond: 12, gravityScale: 0.35, anchorRadius: 28,
+      damagePerSecond: 12, gravityScale: 0.35, anchorRadius: 63,
       anchors: Object.freeze([
         Object.freeze({ id: 'NEXUS', name: 'Nexus of Khaaos', x: 0, z: 0 }),
-        Object.freeze({ id: 'NORTH', name: 'North Astral Spire', x: 0, z: -95 }),
-        Object.freeze({ id: 'EAST', name: 'East Void Sanctum', x: 95, z: 0 }),
-        Object.freeze({ id: 'WEST', name: 'West Quantum Array', x: -95, z: 0 }),
+        Object.freeze({ id: 'NORTH', name: 'North Astral Spire', x: 0, z: -212 }),
+        Object.freeze({ id: 'EAST', name: 'East Void Sanctum', x: 212, z: 0 }),
+        Object.freeze({ id: 'WEST', name: 'West Quantum Array', x: -212, z: 0 }),
       ]),
     }),
     // Errata P1 + decisão do Lucas (2026-12-06, opção A): DIA CLARO COM
@@ -62,10 +66,18 @@ export const SCENARIOS = Object.freeze({
     xpMultiplier: 1.25,
     // F42 — README W1: "anel de conflito fecha em 10 min em direção ao Parque".
     ringFinal: Object.freeze({ x: -100, z: 95, name: 'Parque Abandonado' }),
-    groundTint: '#d9d4ca',
-    fogColor: '#a89e92',
+    // Fase 3 (P1.2 + auditoria F2.2) — paleta travada da bíblia: barro
+    // rachado no chão (#6E5138), névoa verde-ácida de chuva (#5C6B66), céu
+    // cinza frio com horizonte verde-acinzentado, sol difuso de fim de
+    // manhã nublada. Substitui o concreto pálido '#d9d4ca', a névoa bege
+    // '#a89e92' e o horizonte de areia quente '#d8b894' — que faziam
+    // Barburhen ler ao vivo como "concreto cinza" (F2.2). Não confundir
+    // com CIGKV (terra/lama '#8a6f4d', névoa clara '#b8ccd9', dia claro).
+    groundTint: '#6e5138',
+    fogColor: '#5c6b66',
     treeDensity: 1.4, // T71 — identidade da vegetação (BARBURHEN)
-    sky: { top: '#4e5a64', mid: '#8e958f', horizon: '#d8b894' },
+    sky: { top: '#4e5a64', mid: '#8e958f', horizon: '#a9b3a4' },
+    sunDir: { x: -0.25, y: 0.65, z: -0.55 }, // fim de manhã nublada, sol difuso (P1.2)
   }),
   PRIADUS: Object.freeze({
     id: 'Priadus',
