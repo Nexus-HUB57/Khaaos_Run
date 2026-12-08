@@ -1231,8 +1231,13 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // (0 draw calls, 0 matrizes; o chão em si é o impostor).
   const terrainMesh = scene.getObjectByName('terrain');
   const outdoorBake = grassOutdoorBake(grassLOD.chunks, grassTints);
-  if (terrainMesh) applyOutdoorTint(terrainMesh, outdoorBake, { radius: 25, strength: .3 });
-  scene.userData.grassOutdoorBake = { chunks: outdoorBake.length, radius: 25, strength: .3 };
+  // Fase 12 — o raio do bake escala com o mundo (25 × linear; 56 m no CIGKV):
+  // a grade do terreno fica mais esparsa (10,3 m entre vértices) e o raio fixo
+  // de 25 m não pintava nenhum vértice com identidade de capim (0 vértices
+  // G > R); o raio escalado restaura a cobertura por chunk do bake original.
+  const bakeRadius = Math.round(25 * linearScaleFor(scenario.id));
+  if (terrainMesh) applyOutdoorTint(terrainMesh, outdoorBake, { radius: bakeRadius, strength: .3 });
+  scene.userData.grassOutdoorBake = { chunks: outdoorBake.length, radius: bakeRadius, strength: .3 };
 
   // ---- loot visual ----
   const lootGroup = new THREE.Group();
