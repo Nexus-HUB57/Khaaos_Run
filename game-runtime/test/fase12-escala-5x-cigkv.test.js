@@ -176,7 +176,7 @@ test('Fase 12 vitrine: anel, holowall, casas, rua e poças a ≤100 m do spawn (
   const houses = [];
   scene.traverse((o) => { if (o.name === 'cigkv-vitrine-officer-house') houses.push(o); });
   assert.equal(houses.length, 3, '3 casas da vitrine');
-  assert.deepEqual(houses.map((h) => [h.position.x, h.position.z]).sort(), [[-39, 279], [-25, 281], [-11, 279]]);
+  assert.deepEqual(houses.map((h) => [h.position.x, h.position.z]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), [[-39, 279], [-25, 281], [-11, 279]]); // sort NUMÉRICO — o sort() padrão é lexicográfico e invertia a ordem
   const fogAt = (d) => 1 - Math.exp(-((fogDensityFor('CIGKV') * d) ** 2));
   for (const [name, obj] of [['anel', ring], ['holowall', holo], ['rua', road], ...houses.map((h, i) => [`casa${i}`, h])]) {
     const d = Math.hypot(obj.position.x - spawn.x, obj.position.z - spawn.z);
