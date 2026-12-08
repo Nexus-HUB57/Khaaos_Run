@@ -386,9 +386,12 @@ test('Fase 4b · posições canônicas idênticas em toda seed (heróis fixos, a
 
 test('Fase 4b · outros mundos pinados (nada muda fora de Ckesalth)', () => {
   const { scene: barburhen } = buildScene(SEED, 'Barburhen', null, 'high');
+  // Barburhen pinado COM os heróis da Fase 3 (#450, mergeada na main):
+  // o deepEqual original (só o anel) quebrou no merge da main.
   assert.deepEqual(barburhen.userData.worldMarks.counts, {
     coolingTowers: 2, smokestacks: 3, pipeBridges: 1,
-  }, 'Barburhen: só o anel industrial (a Fase 3 aberta é outra PR)');
+    bandstand: 1, dryLake: 1, railwayStation: 1, tanks: 5, bunkers: 2,
+  }, 'Barburhen: anel industrial + heróis da Fase 3');
   const { scene: priadus } = buildScene(SEED, 'Priadus', null, 'high');
   // Priadus pinado COM os heróis da Fase 4a (#453, mergeada na main):
   // o deepEqual original (só o anel) quebrou no merge da main.
