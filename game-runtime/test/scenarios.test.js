@@ -43,9 +43,8 @@ test('Barburhen segue o CÂNON de zona segura do mundo e KRC/XP do multiplicador
   barburhen.start('belt');
   disembarcarSim(barburhen); // Task 53 — protocolo do trem cumprido antes do teste
   for (const sim of [training, barburhen]) {
-    sim.player.x = 171;
+    sim.player.x = sim.ring.radius + 1; // fora do anel inicial DO MUNDO (Fase 12 — CIGKV 380 m, Barburhen 170 m)
     sim.player.z = 0;
-    sim.ring.radius = 170;
     sim.step(DEFAULT_INPUT, 1 / 30);
   }
   // Fase 61 — cânon: fase 0 de CIGKV e Barburhen tem o MESMO dps oficial (1.0);
