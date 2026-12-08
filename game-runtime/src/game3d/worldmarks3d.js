@@ -118,7 +118,7 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   counts.armoryRing++;
   // Fase 2 (P1) — HOLOWALL: parede holográfica ciano com stats, translúcida,
   // voltada para o centro da arena. Pulsa (animador abaixo).
-  const holoSpot = ringSpot(rng);
+  const holoSpot = ringSpot(rng, 1.4, S); // Fase 12 — holowall distante escala com o mundo (era ringSpot sem escala: ficava em r 229 m, dentro da área jogável)
   const holoMat = new THREE.MeshStandardMaterial({
     color: '#00E5FF', emissive: '#00E5FF', emissiveIntensity: .8,
     transparent: true, opacity: .55, side: THREE.DoubleSide, roughness: .3, metalness: .1, // Fase 2.1 — 0.32 era tênue demais sob FogExp2 a 200–340 m
@@ -139,7 +139,7 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   const officerPastels = ['#D9C7A8', '#C9D4C5', '#B85C4A'];
   const officerWood = M('#6B4A2F', { rough: .95 });
   for (let i = 0; i < 3; i++) {
-    const s = ringSpot(rng);
+    const s = ringSpot(rng, 1.4, S); // Fase 12 — casas distantes escalam com o mundo (anel 458–760 m no CIGKV)
     const house = new THREE.Group();
     house.name = 'cigkv-officer-house';
     const body = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 4), M(officerPastels[i], { rough: .92 }));
@@ -160,7 +160,7 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   // no ANEL dos marcos (r ≥ 190 m), como todos os marcos deste arquivo: fora
   // da área jogável, zero impacto em colliders/sim. Discos planos no chão,
   // sem collider — só visual.
-  const roadSpot = ringSpot(rng);
+  const roadSpot = ringSpot(rng, 1.4, S); // Fase 12 — rua distante escala com o mundo (anel 458–760 m no CIGKV)
   const roadAngle = Math.atan2(roadSpot.z, -roadSpot.x); // eixo longo radial
   const dirX = Math.cos(roadAngle), dirZ = -Math.sin(roadAngle);
   const latX = Math.sin(roadAngle), latZ = Math.cos(roadAngle);
