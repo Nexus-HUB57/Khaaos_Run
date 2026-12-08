@@ -29,6 +29,7 @@ import { validateEquippedEntityBudget } from './hero3d.js';
 // Fase 30 (fix) — fábricas de loot dedicadas eram referenciadas sem import
 // (bug latente do main: createLootMesh explodia no 1º gear/caixa no navegador)
 import { buildGearMesh, createDeathBox, createSupplyDrop } from './gear3d.js';
+import { createArmMotionState, stepArmMotion } from './arm-motion3d.js';
 
 // F41 — mapas de micro-detalle COMPARTILHADOS por preset (normal/roughness são
 // reutilizáveis entre materiais e atores: o material modula pelo scalar próprio).
@@ -599,7 +600,7 @@ export function createOperative({ skin = SKIN_TONES[0], vest = VEST_COLORS[0], s
 // Fase 12: `death` = { angle, power, age, seed } — agonia direcional aditiva
 // (membros abrem pelo envelope do fall); rosto reage via rig de blendshapes
 // (dor no impacto, morte, careta no DBNO, piscar automático dessincronizado).
-export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pitch = 0, dead = false, ads = false, crouch = false, knocked = false, air = 0, hit = null, death = null, sprintK = null } = {}) {
+export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pitch = 0, dead = false, ads = false, crouch = false, knocked = false, air = 0, hit = null, death = null, sprintK = null, dt = 1 / 60 } = {}) {
   let hitEnv = 0;                                            // acopla rosto à dor
   // Fase 26 — Talon: física de mola SIMPLES das tiras da jaqueta (determinística:
   // fase semeada no userData; amplitude cresce com velocidade e no ar).
@@ -741,10 +742,38 @@ export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pi
   const adsXl = ads ? Math.sin(t * 2.6) * .008 : 0;
   const adsZr = ads ? Math.sin(t * 1.7) * .012 : 0;
   const adsZl = ads ? Math.sin(t * 1.9) * .012 : 0;
-  parts.armR.shoulder.rotation.set(aR + adsXr, 0, -roll * .35 + adsZr);
-  parts.armL.shoulder.rotation.set(aL + adsXl, 0, -roll * .35 + adsZl);
-  parts.armR.elbow.rotation.x = bR;
-  parts.armL.elbow.rotation.set(bL, ARM_POSE.yL, 0); // pronacao do suporte no cotovelo
+  // Fase 71 — braços assíncronos: cada lado tem sua própria frequência de
+  // convergência. A mola amortecida elimina snap em ADS/sprint/recoil, enquanto
+  // a assimetria preserva o atraso natural do braço de suporte. A pose resultante
+  // continua sendo a fonte do IK: a arma é soldada no punho já suavizado.
+  // Alguns LODs/proxies históricos entregam apenas o mapa de joints, sem
+  // userData. Criá-lo aqui mantém animateOperative compatível com ambos.
+  const armUserData = parts.userData ?? (parts.userData = {});
+  const armMotion = armUserData.armMotion ?? (armUserData.armMotion = createArmMotionState());
+  // Pose estável mantém a resposta determinística dos micro-sinais legados;
+  // a mola entra nas transições de low-ready/ADS (e impacto), onde ocorria o
+  // snap visível. Ao sair do sprint, ADS consome a inércia do frame anterior.
+  const smoothTransition = sk > 0 || (armMotion.smoothing && ads);
+  if (!smoothTransition) armMotion.initialized = false;
+  const adsFromSprint = Boolean(ads && armMotion.smoothing);
+  if (adsFromSprint) {
+    // A entrada de ADS é uma intenção explícita do jogador: não carregamos a
+    // velocidade angular negativa do low-ready para dentro da mira.
+    for (const side of ['right', 'left']) for (const joint of ['shoulder', 'elbow']) {
+      for (const axis of ['x', 'y', 'z']) armMotion[side][joint].v[axis] = 0;
+    }
+  }
+  const armState = stepArmMotion(armMotion, {
+    right: { shoulder: { x: aR + adsXr, y: 0, z: -roll * .35 + adsZr }, elbow: { x: bR, y: 0, z: 0 } },
+    left: { shoulder: { x: aL + adsXl, y: 0, z: -roll * .35 + adsZl }, elbow: { x: bL, y: ARM_POSE.yL, z: 0 } },
+  }, dt, adsFromSprint
+    ? { rightShoulder: 50, leftShoulder: 42, rightElbow: 38, leftElbow: 34 }
+    : undefined);
+  armMotion.smoothing = sk > 0;
+  parts.armR.shoulder.rotation.set(armState.right.shoulder.x, armState.right.shoulder.y, armState.right.shoulder.z);
+  parts.armL.shoulder.rotation.set(armState.left.shoulder.x, armState.left.shoulder.y, armState.left.shoulder.z);
+  parts.armR.elbow.rotation.set(armState.right.elbow.x, armState.right.elbow.y, armState.right.elbow.z);
+  parts.armL.elbow.rotation.set(armState.left.elbow.x, armState.left.elbow.y, armState.left.elbow.z); // pronacao do suporte
   // ---- tronco: sway + roll de passada + inclinação de corrida + respiração ----
   const sway = Math.sin(PH) * .07 * speedNorm;
   parts.torso.rotation.y = sway;

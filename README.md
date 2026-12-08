@@ -147,10 +147,14 @@ O Editor pode criar/atualizar os `SubsurfaceProfile`, aplicar radius/strength de
 
 Os proxies low-poly dos avatares agora compartilham os quatro materiais estáticos por paleta — corpo/colete, pele, equipamento e botas — além das geometrias já compartilhadas. O material da sombra permanece independente por instância porque sua opacidade muda durante salto, queda e DBNO.
 
+Os braços procedurais também usam `arm-motion3d.js`: ombros e cotovelos têm estado independente por avatar, taxas assimétricas e mola amortecida nas transições sprint/low-ready↔ADS. O braço direito continua sendo a âncora do weld da arma; o esquerdo mantém o apoio IK. O impacto segue aditivo e não altera o eixo x de mira.
+
 - [Especificação da otimização e limites](docs/CIGKV_AVATAR_RUNTIME_OPTIMIZATION.md)
 - Regressão em `game-runtime/test/character-lod.test.js` confirma quatro materiais compartilhados e sombras isoladas;
 - thresholds, histerese, pivôs, sockets, silhueta e orçamento de até 1.200 triângulos permanecem inalterados;
 - a otimização reduz alocações de materiais, mas não declara FPS de GPU sem execução no runner UE5.8 licenciado.
+- `game-runtime/test/arm-motion3d.test.js` valida convergência, limite de salto, ausência de drift e isolamento de estado; os testes de locomoção, arma e impacto permanecem verdes;
+- a validação é engine-less: esta sandbox usa SwiftShader e não fornece benchmark confiável de FPS, VRAM ou GPU p95.
 
 Após a configuração, o Editor captura 24 combinações de preset, iluminação e câmera. O [pipeline de captura e análise](docs/CIGKV_SCREENSHOT_CAPTURE_AND_REPORT_ANALYSIS.md) bloqueia a captura quando `material-configuration-report.json` está ausente ou não está em `status=pass`.
 
