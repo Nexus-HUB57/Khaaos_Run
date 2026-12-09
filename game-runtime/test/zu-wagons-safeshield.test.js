@@ -227,7 +227,8 @@ test('sim: escudo de pouso protege de ATAQUES — tiro no recém-pousado é reje
   assert.equal(bot.trainOnboard, false);
   assert.equal(bot.zuShieldT > 14, true);
   // combate já liberado (31 s? não — 21,5 s: grace cobre; cruza o unlock primeiro)
-  step(sim, 10); // ~31,5 s — desbloqueio; escudo do bot ainda ativo (até ~36 s)
+  step(sim, 10); // ~31,5 s — desbloqueio; escudo do bot RENOVADO (Reteste 08-12:
+  // expirava exatamente no desbloqueio — agora +15 s, até ~46 s)
   assert.equal(sim.combatUnlockedAnnounced, true);
   assert.ok(bot.zuShieldT > 0, 'escudo do bot ainda ativo após o unlock');
   // ancora o alvo à frente e dispara
@@ -235,7 +236,8 @@ test('sim: escudo de pouso protege de ATAQUES — tiro no recém-pousado é reje
   const life0 = bot.life;
   step(sim, 2, { fire: true, yaw: 0 });
   assert.equal(bot.life, life0, 'ataque contra protegido é REJEITADO (escudo de pouso)');
-  step(sim, 6); // escudo expira (~37,5 s)
+  bot.x = sim.player.x + 100; // afasta o alvo durante a espera (não atira no jogador)
+  step(sim, 14); // escudo renovado expira (~47,5 s)
   assert.equal(bot.zuShieldT, 0);
   bot.x = sim.player.x; bot.z = sim.player.z - 3; bot.y = 0;
   step(sim, 2, { fire: true, yaw: 0 });

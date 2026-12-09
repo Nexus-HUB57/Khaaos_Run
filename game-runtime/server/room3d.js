@@ -22,6 +22,7 @@ import {
   throwFragProjectile, stepFragProjectile, explosionDamage, glooCollider, glooDeployPlacement,
   knockActor, reviveTargetFor, stepRevive, assignSquads, botAimError, botDamageScale,
   botCanEngage, botTargetModifiers, // Fase 9 — paraquedistas intocáveis (mesma tabela offline)
+  SPAWN_PROTECTION, // Reteste 08-12 — proteção de spawn (mesma janela offline)
   windowPaneOnSegment, // Fase 31 — vão de vidro consciente (mira no vão + standoff)
   BOT_SURVIVAL, // Fase 32 — economia de sobrevivência dos bots (mesmos números)
   ZEX_CHANNEL_SECONDS, ZEX_CHANNEL_CANCEL_DISTANCE, EXTRACT_XP as SIM_EXTRACT_XP,
@@ -171,6 +172,7 @@ export class MatchRoom3D {
     // (chegada + 15 s) e rota pura compartilhada com o cliente (mesma pose).
     this.trainStartedAtEpoch = null;
     this.combatLockedUntil = 0;
+    this.spawnProtectUntil = 0; // Reteste 08-12 — fim da janela de proteção de spawn (epoch ms)
     this.trainRoutePts = null;
     this.lastWagonArrived = -1; // Task 68 — chegada escalonada dos vagões (a cada 5 s)
     this.trainArrived = false;
@@ -550,6 +552,13 @@ export class MatchRoom3D {
         this.lastWagonArrived = -1;
         for (const h of this.humans.values()) h.trainOnboard = true;
         for (const b of this.bots) b.trainOnboard = true;
+      } else {
+        // Reteste 08-12 — modo portal NÃO tinha grace, escudo nem trava de
+        // combate: os bots engajavam no tick 0 e o jogador era nocauteado em
+        // <5 s. Paridade com o trem: escudo de pouso de 15 s + proteção de
+        // spawn de 30 s desde o início.
+        for (const a of this.#actors()) a.zuShieldT = ZU_TRAIN.GRACE_S;
+        this.spawnProtectUntil = Date.now() + SPAWN_PROTECTION.seconds * 1000;
       }
       this.#emitAll('zuIngress', {
         protocol: this.zuIngress.eventProtocol,
@@ -1323,7 +1332,12 @@ export class MatchRoom3D {
     } else b.ai.reactTargetId = null;
     if (target && b.cooldown <= 0 && b.reloadT <= 0 && (b.ai.reactT ?? 0) <= 0) {
       // Fase 9 — modificadores contra alvo no ar / pós-pouso (paraquedista protegido)
-      const mods = botTargetModifiers(target);
+      let mods = botTargetModifiers(target);
+      // Reteste 08-12 — proteção de spawn: nos primeiros 30 s após o
+      // desbloqueio, os bots erram mais e causam menos dano contra HUMANOS.
+      if (target && this.humans.has(target.id) && (this.spawnProtectUntil ?? 0) > Date.now()) {
+        mods = { errMult: mods.errMult * SPAWN_PROTECTION.errMult, dmgMult: mods.dmgMult * SPAWN_PROTECTION.dmgMult };
+      }
       // Fase 10 — erro de elite: mesma forma da curva canônica, parâmetros do ator
       const baseErr = C === BOT_COMBAT ? botAimError(bestD) : Math.min(C.aimErrMax, C.aimErrBase + bestD * C.aimErrPerM);
       const err = baseErr * mods.errMult;
@@ -2140,6 +2154,10 @@ export class MatchRoom3D {
     }
     if (!this.combatUnlockedAnnounced && Date.now() >= this.combatLockedUntil) {
       this.combatUnlockedAnnounced = true;
+      // Reteste 08-12 — o escudo de pouso expirava EXATAMENTE no desbloqueio:
+      // renova por 15 s no desbloqueio e liga a proteção de spawn (30 s).
+      for (const a of this.#actors()) if (a.alive && !a.trainOnboard) a.zuShieldT = ZU_TRAIN.GRACE_S;
+      this.spawnProtectUntil = Date.now() + SPAWN_PROTECTION.seconds * 1000;
       this.#emitAll('combatUnlocked', { graceS: ZU_TRAIN.GRACE_S });
     }
   }

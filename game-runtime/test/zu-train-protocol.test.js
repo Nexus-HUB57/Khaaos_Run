@@ -224,13 +224,21 @@ test('sim: NENHUM dano entre operativos durante o grace; após 31s o combate val
   step(sim, 2, { fire: true, yaw: 0 });
   assert.equal(bot.life, botLife0, 'dano jogador→bot deve ser REJEITADO no grace');
   assert.equal(bot.alive, true);
-  // depois do desbloqueio (31 s): o mesmo disparo causa dano
+  // depois do desbloqueio (31 s): o escudo RENOVA por 15 s (Reteste 08-12 —
+  // expirava exatamente no desbloqueio e o jogador entrava no combate com
+  // ZERO proteção, com os bots desembarcados na mesma plataforma) — o
+  // combate só vale de fato após a renovação expirar (~46 s).
   step(sim, 15); // atravessa o restante do grace
   assert.equal(sim.events.some((e) => e.type === 'combatUnlocked'), true);
-  assert.equal(sim.player.zuShieldT ?? 0, 0, 'escudo de pouso já expirou neste ponto');
+  assert.ok((sim.player.zuShieldT ?? 0) > 0, 'escudo de pouso RENOVADO no desbloqueio (15 s)');
+  assert.ok((bot.zuShieldT ?? 0) > 0, 'escudo do bot também renovado no desbloqueio');
+  bot.x = sim.player.x + 100; // afasta o alvo durante a espera (não atira no jogador)
+  step(sim, 16); // renovação expira (~47 s)
+  assert.equal(sim.player.zuShieldT ?? 0, 0, 'escudo renovado já expirou neste ponto');
+  assert.equal(bot.zuShieldT ?? 0, 0, 'escudo do bot também expirou');
   bot.x = sim.player.x; bot.z = sim.player.z - 3; bot.y = 0; // re-ancora o alvo
   step(sim, 2, { fire: true, yaw: 0 });
-  assert.ok(bot.life < botLife0 || !bot.alive, 'dano deve ser APLICADO após o desbloqueio');
+  assert.ok(bot.life < botLife0 || !bot.alive, 'dano deve ser APLICADO após a renovação do escudo');
 });
 
 test('sim: jogador a bordo não dispara (sem eventos de tiro na viagem)', () => {

@@ -81,8 +81,13 @@ test('Hotfix spawn: diagnóstico ringOutside dispara 1× com pose/dist/raio quan
   sim.start('rush');
   step(sim, 9);
   assert.equal(sim.doorJump(), true);
-  step(sim, 25); // escudo de pouso (15 s) expirado; zona aos ~169,7 m
+  step(sim, 25); // zona aos ~169,7 m (raio Fase 12: 380 m)
   sim.consumeEvents(); // limpa o histórico
+  // Reteste 08-12 — o desbloqueio (31 s) RENOVA o escudo de pouso por 15 s,
+  // então aos ~34 s o jogador ainda está protegido: zera o escudo aqui para
+  // observar o dano de anel (o teste é sobre o DIAGNÓSTICO ringOutside, não
+  // sobre o escudo — a expiração natural já é coberta pelos testes T68).
+  sim.player.zuShieldT = 0;
   const p = sim.player;
   p.x = 390; p.z = 0; // fora do anel (390 m > 380 m)
   step(sim, 1);
