@@ -286,6 +286,12 @@ export class TrainRide {
       // esféricas — a anatomia SENTADA é matemática pura da SSOT (zuRideFx).
       torso: new THREE.CylinderGeometry(.30, .24, .68, 10),
       head: new THREE.SphereGeometry(.15, 10, 8),
+      // Reteste 08-12 — CAPACETE do passageiro (calota superior da cabeça):
+      // a #460 cobriu a cabeça canônica (heads3d), o proxy LOD (lod3d) e o
+      // corpo GLB — mas NÃO este quarto caminho: o passageiro sentado do Zu
+      // (cabeça = esfera instanciada com material metálico). A calota escura
+      // é o elemento de leitura do capacete (mesma gramática da #460).
+      helmet: new THREE.SphereGeometry(.165, 12, 8, 0, Math.PI * 2, 0, Math.PI * .5),
       pelvis: new THREE.SphereGeometry(.17, 10, 8),
       thigh: new THREE.CapsuleGeometry(.082, .2, 3, 8),
       shin: new THREE.CapsuleGeometry(.062, .26, 3, 8),
@@ -306,6 +312,7 @@ export class TrainRide {
     // crânio oval com queixo, pelve elíptica (quadril humano — não esfera)
     geo.torso.scale(1, 1, .62);
     geo.head.scale(1, 1.18, 1.05);
+    geo.helmet.scale(1, 1.18, 1.05); // mesma oval da cabeça (calota veste o crânio)
     geo.pelvis.scale(1.25, .85, 1.05);
     this._geo = geo;
 
@@ -1005,6 +1012,7 @@ export class TrainRide {
       }
       this._torsoIM.instanceMatrix.needsUpdate = true;
       this._headIM.instanceMatrix.needsUpdate = true;
+      if (this._helmetIM) this._helmetIM.instanceMatrix.needsUpdate = true;
       this._pelvisIM.instanceMatrix.needsUpdate = true;
       this._thighIM.instanceMatrix.needsUpdate = true;
       this._shinIM.instanceMatrix.needsUpdate = true;

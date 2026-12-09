@@ -266,8 +266,12 @@ test('Fase 4a · outros mundos não ganham heróis de Priadus; anel preservado',
     assert.equal(scene.getObjectByName('priadus-temple-angkor') ?? null, null, `${id}: sem templo Angkor`);
   }
   const { scene: ckesalth } = buildScene(SEED, 'Ckesalth', null, 'high');
+  // Ckesalth pinado COM os heróis da Fase 4b (#452): o deepEqual original
+  // (só o anel) quebrou quando os heróis entraram — espelho do fix da
+  // Fase 4b em ckesalth-fase4b.test.js (Priadus com heróis da Fase 4a).
   assert.deepEqual(ckesalth.userData.worldMarks.counts, {
     mesas: 4, columns: 3, flareStack: 1, dunes: 8,
+    resort: 1, bedouinVillage: 1, refinery: 1, oilLagoon: 1, quicksand: 1,
   }, 'Ckesalth intacto');
   // o anel de Priadus (geração antiga) segue existindo — nada foi removido por FPS
   const scene = priadusScene();
