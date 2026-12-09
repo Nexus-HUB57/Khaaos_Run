@@ -83,6 +83,7 @@ test('rodas NOS trilhos em TODO o veículo: 12 veículos × 2 bogies × 4 rodas 
     // 2 bancos por vagão × 10 vagões = 100 lugares do protocolo
     W * 2, W * 2, W * 6, W * 10, W * 2,          // base + encosto reto + pés + marcador + barra
     W * 10, W * 10,                              // F9a — operativos em TODOS os vagões (tronco/cabeça)
+    W * 10,                                      // Reteste 08-12 (#467, rebase #462) — capacete do passageiro (1 por lugar)
     // F72 — anatomia SENTADA do ocupante (viagem habitada): pelve + 6 membros
     // em cápsula (2 por membro par × 100 lugares) — gramática Fase 9, SSOT zuRideFx
     W * 10,                                      // pelve (um por lugar do protocolo)
