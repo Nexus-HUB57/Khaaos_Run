@@ -371,7 +371,15 @@ export class TrainRide {
     // do material — com STEEL, fora do CIGKV o colete/pele seria tingido
     // pela carcaça do mundo (contrato F6: base neutra sempre).
     put('torso', W * ZU_TRAIN.WAGON_CAPACITY, geo.torso, OPERATIVE);
-    put('head', W * ZU_TRAIN.WAGON_CAPACITY, geo.head, OPERATIVE);
+    // Reteste 08-12 — a cabeça do passageiro usava OPERATIVE (metal .82):
+    // a instanceColor de pele (tons quentes) sobre base metálica lia como
+    // ESFERA DOURADA sob o sol — a "figura dourada" vista ao vivo no Zu.
+    // PEOPLE (metal .02, rough .75) é o material de pele fosca já usado nos
+    // antebraços/mãos do mesmo passageiro; o capacete escuro completa a leitura.
+    // (Rebase #467: a #462 reescreve este arquivo — PEOPLE + capacete aplicados
+    // na linha nova dela; o torso segue OPERATIVE, base neutra do contrato F6.)
+    put('head', W * ZU_TRAIN.WAGON_CAPACITY, geo.head, PEOPLE);
+    put('helmet', W * ZU_TRAIN.WAGON_CAPACITY, geo.helmet, DARK); // calota do capacete (100 — segue a cabeça)
     // F72 — anatomia do ocupante SENTADO (7 coletores novos — cápsulas com
     // juntas esféricas): pelve, coxas, canelas, pés, braços, antebraços, mãos.
     // F9a — 1 draw call por parte × 100 lugares (2 por membro par = 200
@@ -653,8 +661,8 @@ export class TrainRide {
     // vazios escrevem escala 0 (invisíveis). A anatomia sentada continua a
     // MESMA (seatAnatomyPose na grade canônica): só o móvel mudou.
     const PLAYER_SEAT_HEX = this.dressing.playerMarker;
-    const torsoIM = bucket.torso, headIM = bucket.head;
-    this._torsoIM = torsoIM; this._headIM = headIM; // F70 — respiração por frame
+    const torsoIM = bucket.torso, headIM = bucket.head, helmetIM = bucket.helmet;
+    this._torsoIM = torsoIM; this._headIM = headIM; this._helmetIM = helmetIM; // F70 — respiração por frame
     const N_SEATS = ZU_TRAIN.WAGONS * ZU_TRAIN.WAGON_CAPACITY;
     const occupied = occupiedBenchSeats(this.operativeCount);
     const occupiedByIndex = new Map(occupied.map((s) => [s.index, s]));
@@ -719,10 +727,11 @@ export class TrainRide {
         dummy.position.set(sx, FLOOR_Y + 1.14, sz); dummy.updateMatrix();
         headIM.setMatrixAt(g, dummy.matrix);
         headIM.setColorAt(g, color.setHex(skinHex));
+        helmetIM.setMatrixAt(g, dummy.matrix); // calota na MESMA matriz da cabeça
       } else {
         hide(bucket.pelvis, g);
         for (const im of [bucket.thigh, bucket.shin, bucket.foot, bucket.upperArm, bucket.forearm, bucket.hand]) { hide(im, g * 2); hide(im, g * 2 + 1); }
-        hide(torsoIM, g); hide(headIM, g);
+        hide(torsoIM, g); hide(headIM, g); hide(helmetIM, g);
       }
     }
     torsoIM.instanceColor.needsUpdate = true;
@@ -736,6 +745,7 @@ export class TrainRide {
     // F9a — 100 lugares (10 vagões × 10), 200 instâncias por membro par.
     bucket.torso.count = N_SEATS;
     bucket.head.count = N_SEATS;
+    bucket.helmet.count = N_SEATS;
     bucket.pelvis.count = N_SEATS;
     bucket.thigh.count = bucket.shin.count = bucket.foot.count = N_SEATS * 2;
     bucket.upperArm.count = bucket.forearm.count = bucket.hand.count = N_SEATS * 2;
@@ -995,6 +1005,7 @@ export class TrainRide {
         dummy.rotation.set(0, br.headYaw, 0);
         dummy.updateMatrix();
         this._headIM.setMatrixAt(g, dummy.matrix);
+        if (this._helmetIM) this._helmetIM.setMatrixAt(g, dummy.matrix); // capacete segue a cabeça
         // F72 — anatomia SENTADA por frame: respiração nos membros superiores
         // (pelve/braços seguem o corpo) e pernas estáticas (a coxa não sobe
         // com o peito) — MESMA fonte pura do estado inicial do build

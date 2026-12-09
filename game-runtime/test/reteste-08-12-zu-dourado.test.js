@@ -54,7 +54,9 @@ test('reteste-08-12 dourado: a cabeça do passageiro do Zu é pele FOSCA (metal 
   assert.ok(head, 'coletor instanciado da cabeça (esfera r .15) existe');
   assert.ok(head.material.metalness <= 0.05, `cabeça fosca (metalness ${head.material.metalness}, era .82)`);
   assert.ok(head.material.roughness >= 0.6, `cabeça fosca (roughness ${head.material.roughness})`);
-  assert.equal(head.count, ZU_TRAIN.WAGON_CAPACITY, 'uma cabeça por lugar do vagão da câmera');
+  // Fase 9a — passageiros em TODOS os vagões (10 × 10 = 100 lugares): uma
+  // cabeça por lugar do protocolo, não só do vagão da câmera.
+  assert.equal(head.count, ZU_TRAIN.WAGONS * ZU_TRAIN.WAGON_CAPACITY, 'uma cabeça por lugar do protocolo (100)');
 });
 
 test('reteste-08-12 dourado: o passageiro do Zu tem CAPACETE escuro (calota seguindo a cabeça)', () => {
@@ -62,7 +64,7 @@ test('reteste-08-12 dourado: o passageiro do Zu tem CAPACETE escuro (calota segu
   const ride = new TrainRide({ scene, route: ROUTE });
   const helmet = findBucket(ride, 0.165, Math.PI / 2);
   assert.ok(helmet, 'coletor instanciado do capacete (calota r .165, meia-esfera) existe');
-  assert.equal(helmet.count, ZU_TRAIN.WAGON_CAPACITY, 'um capacete por lugar');
+  assert.equal(helmet.count, ZU_TRAIN.WAGONS * ZU_TRAIN.WAGON_CAPACITY, 'um capacete por lugar do protocolo (100)');
   assert.ok(helmet.material.color.getHex() <= 0x333333, `capacete escuro (cor #${helmet.material.color.getHexString()})`);
 });
 

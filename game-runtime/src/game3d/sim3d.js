@@ -1064,6 +1064,14 @@ export class KhaaosSim3D {
         // cliente e autoridade chegam ao MESMO evento sem trocar mensagem).
         this.zuEvent = drawZuEvent(this.seed);
         this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
+      } else {
+        // Reteste 08-12 — modo portal NÃO tinha grace, escudo nem trava de
+        // combate: os bots engajavam no tick 0 e o jogador era nocauteado em
+        // <5 s (Barburhen: eliminação em ~11 s de jogo). Paridade com o trem:
+        // escudo de pouso de 15 s + proteção de spawn de 30 s desde o início.
+        this.player.zuShieldT = ZU_TRAIN.GRACE_S;
+        for (const b of this.bots) b.zuShieldT = ZU_TRAIN.GRACE_S;
+        this.spawnProtectT = SPAWN_PROTECTION.seconds;
       }
       this.emit('zuIngress', {
         protocol: this.zuIngress.eventProtocol,
