@@ -83,6 +83,7 @@ test('rodas NOS trilhos em TODO o veículo: 12 veículos × 2 bogies × 4 rodas 
     W, W, W, W,                            // pedestal + coxim + encosto + apoio de cabeça
     W * 2,                                 // braços laterais (2 por assento)
     W, W,                                  // operativos (corpo/cabeça)
+    W,                                     // Reteste 08-12 — capacete do passageiro (calota escura)
     // F72 — anatomia SENTADA do ocupante (viagem habitada): pelve + 6 membros
     // em cápsula (2 por membro par × 10 lugares) — gramática Fase 9, SSOT zuRideFx
     W,                                     // pelve (um por operativo)

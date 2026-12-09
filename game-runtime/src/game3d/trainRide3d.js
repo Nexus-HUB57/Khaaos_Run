@@ -237,6 +237,12 @@ export class TrainRide {
       // esféricas — a anatomia SENTADA é matemática pura da SSOT (zuRideFx).
       torso: new THREE.CylinderGeometry(.30, .24, .68, 10),
       head: new THREE.SphereGeometry(.15, 10, 8),
+      // Reteste 08-12 — CAPACETE do passageiro (calota superior da cabeça):
+      // a #460 cobriu a cabeça canônica (heads3d), o proxy LOD (lod3d) e o
+      // corpo GLB — mas NÃO este quarto caminho: o passageiro sentado do Zu
+      // (cabeça = esfera instanciada com material metálico). A calota escura
+      // é o elemento de leitura do capacete (mesma gramática da #460).
+      helmet: new THREE.SphereGeometry(.165, 12, 8, 0, Math.PI * 2, 0, Math.PI * .5),
       pelvis: new THREE.SphereGeometry(.17, 10, 8),
       thigh: new THREE.CapsuleGeometry(.082, .2, 3, 8),
       shin: new THREE.CapsuleGeometry(.062, .26, 3, 8),
@@ -257,6 +263,7 @@ export class TrainRide {
     // crânio oval com queixo, pelve elíptica (quadril humano — não esfera)
     geo.torso.scale(1, 1, .62);
     geo.head.scale(1, 1.18, 1.05);
+    geo.helmet.scale(1, 1.18, 1.05); // mesma oval da cabeça (calota veste o crânio)
     geo.pelvis.scale(1.25, .85, 1.05);
     this._geo = geo;
 
@@ -302,7 +309,13 @@ export class TrainRide {
     put('seatHeadR', W, geo.seatHeadR, DARK);                // apoio de cabeça (10)
     put('seatArm', W * 2, geo.seatArm, DARK);                // braços laterais (20)
     put('torso', W, geo.torso, OPERATIVE);
-    put('head', W, geo.head, OPERATIVE);
+    // Reteste 08-12 — a cabeça do passageiro usava OPERATIVE (metal .82):
+    // a instanceColor de pele (tons quentes) sobre base metálica lia como
+    // ESFERA DOURADA sob o sol — a "figura dourada" vista ao vivo no Zu.
+    // PEOPLE (metal .02, rough .75) é o material de pele fosca já usado nos
+    // antebraços/mãos do mesmo passageiro; o capacete escuro completa a leitura.
+    put('head', W, geo.head, PEOPLE);
+    put('helmet', W, geo.helmet, DARK); // calota do capacete (10 — segue a cabeça)
     // F72 — anatomia do ocupante SENTADO (7 coletores novos — cápsulas com
     // juntas esféricas): pelve, coxas, canelas, pés, braços, antebraços, mãos.
     // 1 draw call por parte × 10 lugares (2 por membro par = 20 instâncias).
@@ -518,8 +531,8 @@ export class TrainRide {
     // lugar 0 = cor da lituraria do mundo, assinatura do jogador — Fase 6:
     // no CIGKV é o âmbar 0xd99a2b; wagonSeatOfIndex(0) = 0).
     const PLAYER_SEAT_HEX = T.seatPlayer;
-    const torsoIM = bucket.torso, headIM = bucket.head;
-    this._torsoIM = torsoIM; this._headIM = headIM; // F70 — respiração por frame
+    const torsoIM = bucket.torso, headIM = bucket.head, helmetIM = bucket.helmet;
+    this._torsoIM = torsoIM; this._headIM = headIM; this._helmetIM = helmetIM; // F70 — respiração por frame
     const color = new THREE.Color();
     for (let s = 0; s < ZU_TRAIN.WAGON_CAPACITY; s++) {
       const anchor = CAMERA_WAGON_SEATS[s];                 // F72 — FONTE ÚNICA dos 10 lugares
@@ -556,6 +569,7 @@ export class TrainRide {
       dummy.position.set(sx, FLOOR_Y + 1.14, sz); dummy.updateMatrix();
       headIM.setMatrixAt(headIM.count++, dummy.matrix);
       headIM.setColorAt(headIM.count - 1, color.setHex(skinColors[s % skinColors.length]));
+      helmetIM.setMatrixAt(helmetIM.count++, dummy.matrix); // calota na MESMA matriz da cabeça
     }
     torsoIM.instanceColor.needsUpdate = true;
     headIM.instanceColor.needsUpdate = true;
@@ -819,6 +833,7 @@ export class TrainRide {
         dummy.rotation.set(0, br.headYaw, 0);
         dummy.updateMatrix();
         this._headIM.setMatrixAt(s, dummy.matrix);
+        if (this._helmetIM) this._helmetIM.setMatrixAt(s, dummy.matrix); // capacete segue a cabeça
         // F72 — anatomia SENTADA por frame: respiração nos membros superiores
         // (pelve/braços seguem o corpo) e pernas estáticas (a coxa não sobe
         // com o peito) — MESMA fonte pura do estado inicial do build
@@ -835,6 +850,7 @@ export class TrainRide {
       }
       this._torsoIM.instanceMatrix.needsUpdate = true;
       this._headIM.instanceMatrix.needsUpdate = true;
+      if (this._helmetIM) this._helmetIM.instanceMatrix.needsUpdate = true;
       this._pelvisIM.instanceMatrix.needsUpdate = true;
       this._thighIM.instanceMatrix.needsUpdate = true;
       this._shinIM.instanceMatrix.needsUpdate = true;

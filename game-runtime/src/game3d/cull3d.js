@@ -10,6 +10,9 @@
 export const CULL = Object.freeze({
   propM: 110,            // props de solo (crates/pedras/bushes anônimos)
   shellM: 320,           // casco dos prédios (landmark urbano — fog domina além)
+  shellDetailM: 150,     // Reteste 08-12 — DETALHE das shells (vidros, batentes,
+                         // folhas de porta): some antes do casco — o casco (skyline)
+                         // fica visível até shellM; só o detalhe fino some
   grassM: 90,            // tufos de grama (decoração rasteira)
   landmarkY: 18,         // acima disso = céu/montanhas — NUNCA cull
   hysteresisM: 8,        // folga ao REABRIR (fronteira não pisca)
@@ -17,12 +20,15 @@ export const CULL = Object.freeze({
 });
 
 /** Raio de culling para um mesh, ou null quando NUNCA deve ser escondido.
- * name: (parent.name || name) como o passe resolve; worldY: altura mundial. */
-export function cullRadiusFor({ name = '', worldY = 0, shellM = CULL.shellM } = {}) {
+ * name: (parent.name || name) como o passe resolve; worldY: altura mundial.
+ * shellDetail: mesh marcado userData.shellDetail (detalhe fino de shell —
+ * vidro, batente, folha de porta) usa shellDetailM, menor que shellM. */
+export function cullRadiusFor({ name = '', worldY = 0, shellM = CULL.shellM, shellDetail = false, shellDetailM = CULL.shellDetailM } = {}) {
   if (!Number.isFinite(worldY) || worldY >= CULL.landmarkY) return null; // céu/montanhas
   const n = String(name);
   // Fase 12: o raio das shells pode vir escalado com o mundo (716 m no CIGKV).
-  if (n.startsWith('shell:')) return shellM;
+  // Reteste 08-12: o detalhe fino das shells usa shellDetailM (335 m no CIGKV 5×).
+  if (n.startsWith('shell:')) return shellDetail ? shellDetailM : shellM;
   if (/grass/i.test(n)) return CULL.grassM;
   return CULL.propM;
 }

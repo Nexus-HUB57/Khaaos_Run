@@ -731,10 +731,15 @@ export class HUD {
   showZu() { $('#zuModal').classList.remove('hidden'); }
   hideZu() { $('#zuModal').classList.add('hidden'); }
   // Fase 5 — barra do espectador
-  showSpectator({ name, placement } = {}) {
+  // Reteste 08-12 — `killer` (nome do assassino, quando conhecido) aparece
+  // na própria barra: o feed pode estar oculto/rolado no celular e era o
+  // único lugar que nomeava o algoz.
+  showSpectator({ name, placement, killer } = {}) {
     $('#spectatorBar')?.classList.remove('hidden');
     if (name) $('#specName').textContent = name;
     $('#specPlacement').textContent = placement ? `#${placement}` : '';
+    const killerEl = $('#specKiller');
+    if (killerEl) killerEl.textContent = killer ? `eliminado por ${killer}` : '';
   }
   updateSpectator(name) {
     const el = $('#specName');

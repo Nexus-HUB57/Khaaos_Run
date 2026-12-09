@@ -123,12 +123,22 @@ export const SCENARIOS = Object.freeze({
     // F42 — README W3 ("Assassino Silencioso"): "a partir de 5 min o anel fecha
     // na Vila Sombria sob fumaça tóxica". A fumaça-teto sobe até smokeTopY (a
     // erupção de lava saiu — as lagoas de óleo em chamas seguem como cenário).
+    // Fase 4b — o fecho do anel segue 'Vila Sombria' (README W3: "o anel
+    // fecha na Vila Sombria sob fumaça tóxica"; portão F44 R1 pinado em
+    // fidelity-audit-lib.mjs). O SETOR canônico é o Vilarejo dos Beduínos
+    // (P1.4; sectorNames[1]) — o nome do fecho é a âncora do README, não
+    // o rótulo do setor. Posição do fecho intacta (95,-95).
     survival: Object.freeze({ type: 'TOXIC_SMOKE', intervalSeconds: 140, durationSeconds: 35, damagePerSecond: 9, smokeTopY: 180 }),
     ringFinal: Object.freeze({ x: 95, z: -95, name: 'Vila Sombria' }),
-    groundTint: '#cdbb9d',
+    groundTint: '#cdbb9d', // T71 — "areia de refinaria" (pinado em world-identity-t71.test.js; a areia pálida #E8D9A8 da P1.4 vive nas dunas/mesas, não no tint do chão)
     fogColor: '#5e452c',
     treeDensity: 0.8, // T71 — identidade da vegetação (CKESALTH)
     sky: { top: '#241418', mid: '#8a4a2a', horizon: '#e8bd6e' },
+    // Fase 4b (P1.4) — MEIO-DIA no deserto: sol ALTO (y 0.85), não o sol baixo
+    // padrão (-.55,.18,-.82). O sol alto é a assinatura de luz de Ckesalth
+    // ("sol alto e branco, calor tremeluzindo"); a cor branca vem do perfil
+    // de luz em world3d.js (LIGHTING_PROFILES.Ckesalth).
+    sunDir: { x: -0.2, y: 0.85, z: -0.35 },
   }),
   ARUKHEEA: Object.freeze({
     id: 'Arukheea',
