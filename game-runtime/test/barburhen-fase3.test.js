@@ -298,6 +298,9 @@ test('Fase 3 · outros mundos intactos (contagens pinadas)', () => {
     officerHouses: 3, dirtRoad: 1, mudPatches: 4, puddles: 5,
     vitrineRing: 1, vitrineHolowall: 1, vitrineHouses: 3,
     vitrineRoad: 1, vitrineMudPatches: 4, vitrinePuddles: 5,
+    // BUG 2 — anel/holowall CRUZADOS (segundo toro/plano a 90°): o par
+    // cruzado garante o anel legível de qualquer direção de pouso.
+    vitrineRingCross: 1, vitrineHolowallCross: 1,
   });
   // Contagens dos outros mundos = main atual (Fase 4a Priadus: heróis do
   // templo/lago; Fase 5 Arukheea: quantum removido, vitrine no lugar) +

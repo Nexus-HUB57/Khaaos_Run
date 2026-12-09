@@ -157,6 +157,21 @@ export function seedHashOf(seed) {
   return [...String(seed)].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7) >>> 0;
 }
 
+// BUG 2 (reteste 09-12) — YAW QUE OLHA PARA O CENTRO DO MAPA (0,0).
+// Convenção do jogo (sim3d/main3d): frente = (-sin yaw, -cos yaw); logo, para
+// olhar do ponto (x, z) PARA O CENTRO, dir = (-x,-z)/r e
+// yaw = atan2(-dir.x, -dir.z) = atan2(x, z). O código antigo escrevia
+// atan2(-x, -z) — que é atan2(-dir.x, -dir.z) com dir = (x, z), isto é, a
+// direção RADIAL PARA FORA: o jogador/bot pousava olhando para a borda do
+// mapa, de costas para a vitrine e para o centro (a "vitrine de frente para
+// o spawn" ficava atrás dele; em Ckesalth o vilarejo a 54 m ficava 124°
+// fora do olhar inicial). O comentário "olhando para o centro" estava
+// certo; a fórmula estava invertida. Usar SEMPRE esta função — nunca
+// reescrever atan2(-x, -z) à mão nestes call sites.
+export function faceCenterYaw(x, z) {
+  return Math.atan2(x, z);
+}
+
 // Rota do trem: P0 (borda do Ring, fora da zona) → P1 (estação/spawn do mundo).
 // Derivada do seed (ângulo determinístico) + spawn autoritativo do mundo.
 export function trainRoute({ x, z }, seedHash) {
@@ -206,7 +221,11 @@ export function safeJumpPose(elapsedMs, route, wagon, safeRadius = ZU_TRAIN.JUMP
     x: pose.x + rx * lateral,
     z: pose.z + rz * lateral,
     y: ZU_TRAIN.JUMP_HEIGHT,
-    yaw: Math.atan2(-pose.x, -pose.z),
+    // BUG 2 — o yaw olha para o centro A PARTIR DO PONTO DE POUSO (com o
+    // offset lateral e o clamp), não a partir do trem: o trem está a 2,6–8 m
+    // do pouso e o clamp pode avançá-lo dezenas de metros — o yaw do trem
+    // errava o centro em até ~1° no pouso clampado.
+    yaw: faceCenterYaw(pose.x + rx * lateral, pose.z + rz * lateral),
     wagon: w,
     early: true,
     prevented: ZU_ACCIDENTS,
@@ -228,12 +247,12 @@ export function safeJumpPose(elapsedMs, route, wagon, safeRadius = ZU_TRAIN.JUMP
   const s0 = (pose.x - route.x0) * ux + (pose.z - route.z0) * uz; // progresso atual
   const sStar = Math.min(len, Math.max(s0, -((route.x0 + rx * lateral) * ux + (route.z0 + rz * lateral) * uz)));
   const ax = route.x0 + ux * sStar, az = route.z0 + uz * sStar;
-  const adv = { ...jump, x: ax + rx * lateral, z: az + rz * lateral, yaw: Math.atan2(-ax, -az) };
+  const adv = { ...jump, x: ax + rx * lateral, z: az + rz * lateral, yaw: faceCenterYaw(ax + rx * lateral, az + rz * lateral) };
   if (Math.hypot(adv.x, adv.z) <= safeR) return adv;
   const fx = route.x1 + rx * lateral, fz = route.z1 + rz * lateral; // P1 (estação/spawn)
-  if (Math.hypot(fx, fz) <= safeR) return { ...jump, x: fx, z: fz, yaw: Math.atan2(-route.x1, -route.z1) };
+  if (Math.hypot(fx, fz) <= safeR) return { ...jump, x: fx, z: fz, yaw: faceCenterYaw(fx, fz) };
   const k = (safeR - 1e-6) / (Math.hypot(fx, fz) || 1); // último recurso (spawn fora do anel — não ocorre no jogo)
-  return { ...jump, x: fx * k, z: fz * k };
+  return { ...jump, x: fx * k, z: fz * k, yaw: faceCenterYaw(fx * k, fz * k) };
 }
 
 // Pose de SALTO DE PORTA clássico (Task 53 — preservado; usado pelo cliente para
@@ -249,7 +268,8 @@ export function trainDoorJumpPose(elapsedMs, route) {
     x: pose.x + rx * ZU_TRAIN.JUMP_LATERAL,
     z: pose.z + rz * ZU_TRAIN.JUMP_LATERAL,
     y: ZU_TRAIN.JUMP_HEIGHT,
-    yaw: Math.atan2(-pose.x, -pose.z),
+    // BUG 2 — yaw a partir do ponto de pouso (com o offset lateral), não do trem.
+    yaw: faceCenterYaw(pose.x + rx * ZU_TRAIN.JUMP_LATERAL, pose.z + rz * ZU_TRAIN.JUMP_LATERAL),
   };
 }
 
@@ -271,7 +291,7 @@ export function platformSlotPose(route, wagon, seat, alongOffsetM = 0) {
   const lat = (w - (ZU_TRAIN.WAGONS - 1) / 2) * ZU_TRAIN.PLATFORM_WAGON_SPACING;
   const x = route.x1 + ux * along + rx * lat;
   const z = route.z1 + uz * along + rz * lat;
-  return { x, z, y: 0, yaw: Math.atan2(-x, -z), wagon: w, seat: s };
+  return { x, z, y: 0, yaw: faceCenterYaw(x, z), wagon: w, seat: s };
 }
 
 // Serialização do anúncio (evento zuIngress + snapshot.authoritative).
