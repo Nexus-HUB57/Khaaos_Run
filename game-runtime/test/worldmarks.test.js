@@ -85,6 +85,7 @@ test('Ckesalth: mesas estratificadas, colunas e dunas usam lotes instanciados', 
   }
   assert.deepEqual(scene.userData.worldMarks.counts, {
     mesas: 4, columns: 3, flareStack: 1, dunes: 8,
+    resort: 1, bedouinVillage: 1, refinery: 1, oilLagoon: 1, quicksand: 1, // Fase 4b — heróis de Ckesalth
   });
 });
 
@@ -417,5 +418,6 @@ test('Fase 2 · variação por instância: lotes instanciados têm matiz própri
   });
   assert.deepEqual(ckesalth.userData.worldMarks.counts, {
     mesas: 4, columns: 3, flareStack: 1, dunes: 8,
+    resort: 1, bedouinVillage: 1, refinery: 1, oilLagoon: 1, quicksand: 1, // Fase 4b — heróis de Ckesalth
   });
 });
