@@ -266,6 +266,21 @@ export const DROP_ENGAGEMENT = Object.freeze({
   graceDmgScale: 0.55,       // dano ×0.55 durante a janela de pouso
 });
 
+// ---------- Reteste 08-12 — PROTEÇÃO DE SPAWN ----------
+// O reteste ao vivo (10 partidas, 08/12) provou que o jogador morre em 8–27 s
+// em campo aberto, dentro da zona segura: o escudo de pouso (15 s) expira
+// exatamente no desbloqueio do combate (trem: vagão 0 pousa aos 16 s + 15 s
+// = 31 s = desbloqueio) ou nem existe (portal: bots engajam no tick 0), e os
+// 12 bots desembarcam na mesma plataforma (bot mais próximo a 3 m do spawn).
+// Nos primeiros 30 s após o desbloqueio (ou do início, no portal), os bots
+// erram mais e causam menos dano contra o jogador HUMANO — tempo de chegar
+// a uma cobertura e lootear. Não afeta bot-vs-bot nem o dano do ring.
+export const SPAWN_PROTECTION = Object.freeze({
+  seconds: 30,       // janela de proteção após o desbloqueio de combate
+  errMult: 1.5,      // erro humano ×1,5 contra o jogador humano
+  dmgMult: 0.5,      // dano de bot ×0,5 contra o jogador humano
+});
+
 // Um bot pode ADQUIRIR este ator como alvo? (queda livre e chute alto são intocáveis)
 export function botCanEngage(target) {
   if (!target) return false;
@@ -649,6 +664,7 @@ export class KhaaosSim3D {
     // + trava idempotente do despertar NA CHEGADA (stepTrain → armoryActivate).
     this.zuArmoryLoot = null; this.zuArmoryOpen = false;
     this.combatLockedUntil = 0; this.combatUnlockedAnnounced = false;
+    this.spawnProtectT = 0; // Reteste 08-12 — janela de proteção de spawn (s de jogo desde o desbloqueio)
     this.airdrop = !!airdrop; // Compatibilidade explícita; ingresso aéreo legado desativado por padrão.
     const zuIngress = this.scenario.zuIngress ?? { protocol: 'zu_portal_v1', eventProtocol: 'ZU_PORTAL_V1', mode: 'portal', durationMs: 2200 };
     this.entryProtocol = this.airdrop ? 'legacy_airdrop' : zuIngress.protocol;
@@ -1039,6 +1055,14 @@ export class KhaaosSim3D {
           this.bots[i].zuShieldT = 0;
         }
         this.lastWagonArrived = -1;
+      } else {
+        // Reteste 08-12 — modo portal NÃO tinha grace, escudo nem trava de
+        // combate: os bots engajavam no tick 0 e o jogador era nocauteado em
+        // <5 s (Barburhen: eliminação em ~11 s de jogo). Paridade com o trem:
+        // escudo de pouso de 15 s + proteção de spawn de 30 s desde o início.
+        this.player.zuShieldT = ZU_TRAIN.GRACE_S;
+        for (const b of this.bots) b.zuShieldT = ZU_TRAIN.GRACE_S;
+        this.spawnProtectT = SPAWN_PROTECTION.seconds;
       }
       this.emit('zuIngress', {
         protocol: this.zuIngress.eventProtocol,
@@ -1181,6 +1205,8 @@ export class KhaaosSim3D {
     if (!this.#combatLocked()) this.time = Math.max(0, this.time - dt);
     if (this.trainT !== null) { this.trainT += dt; this.#stepTrainProtocol(); }
     this.#stepZuShields(dt); // Task 68 — decaimento do escudo de pouso (15 s)
+    // Reteste 08-12 — decaimento da proteção de spawn (30 s após o desbloqueio)
+    if ((this.spawnProtectT ?? 0) > 0) this.spawnProtectT = Math.max(0, this.spawnProtectT - dt);
     this.#advanceAbility();
     if (input.ability && !this.player.trainOnboard) this.#activateAbility();
 
@@ -1714,7 +1740,13 @@ export class KhaaosSim3D {
     } else b.ai.reactTargetId = null;
     if (sees && target && b.cooldown <= 0 && b.reloadT <= 0 && (b.ai.reactT ?? 0) <= 0) {
       // Fase 9 — modificadores contra alvo no ar / pós-pouso (paraquedista protegido)
-      const mods = botTargetModifiers(target);
+      let mods = botTargetModifiers(target);
+      // Reteste 08-12 — proteção de spawn: nos primeiros 30 s após o
+      // desbloqueio, os bots erram mais e causam menos dano contra o jogador
+      // HUMANO (não afeta bot-vs-bot) — tempo de chegar a uma cobertura.
+      if (target === p && (this.spawnProtectT ?? 0) > 0) {
+        mods = { errMult: mods.errMult * SPAWN_PROTECTION.errMult, dmgMult: mods.dmgMult * SPAWN_PROTECTION.dmgMult };
+      }
       const baseErr = C === BOT_COMBAT ? botAimError(bestD) : Math.min(C.aimErrMax, C.aimErrBase + bestD * C.aimErrPerM);
       const err = baseErr * mods.errMult;
       const dmgScale = botDamageScale(bestD) * mods.dmgMult * (C.dmgMult ?? 1);
@@ -2794,6 +2826,14 @@ export class KhaaosSim3D {
     }
     if (!this.combatUnlockedAnnounced && this.trainT >= this.combatLockedUntil) {
       this.combatUnlockedAnnounced = true;
+      // Reteste 08-12 — o escudo de pouso expirava EXATAMENTE no desbloqueio
+      // (vagão 0: 16 s + 15 s = 31 s): o jogador entrava no combate com ZERO
+      // proteção, com os 12 bots desembarcados na mesma plataforma (bot mais
+      // próximo a 3 m do spawn). Renova o escudo por 15 s no desbloqueio e
+      // liga a proteção de spawn (30 s) — tempo de chegar a uma cobertura.
+      if (this.player.alive && !this.player.trainOnboard) this.player.zuShieldT = ZU_TRAIN.GRACE_S;
+      for (const b of this.bots) if (b.alive && !b.trainOnboard) b.zuShieldT = ZU_TRAIN.GRACE_S;
+      this.spawnProtectT = SPAWN_PROTECTION.seconds;
       this.emit('combatUnlocked', { graceS: ZU_TRAIN.GRACE_S });
     }
   }
