@@ -25,7 +25,7 @@ import { GameAudio } from './audio3d.js';
 import { loadAudioMix, saveAudioMix } from './audiomix.js'; // Fase 19 — mixagem KR_AUDIO_*
 import { FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, DRS_MIN, DRS_MAX, postFxPlanFor, splitFrameDt } from './perf3d.js'; // Fase 35 — DRS + auto-tier
 import { loadGfxSettings, saveGfxSettings, effectiveBaseTier } from './gfxsettings.js'; // Fase 35 — settings KR_GFX_*
-import { HUD, shieldStatusText } from './hud3d.js';
+import { HUD, shieldStatusText, shieldExpiredStatusText } from './hud3d.js';
 import { createPostFX } from './postfx3d.js';
 import { resolveQuality, qualityTier } from './quality3d.js';
 import operativeCatalog from '../../../Content/Avatars/avatar_catalog.json';
@@ -1147,7 +1147,7 @@ export class Game3D {
       outside = Math.hypot(pl.x - this.sim.ring.x, pl.z - this.sim.ring.z) > this.sim.ring.radius;
     }
     const shieldTxt = shieldStatusText({ shieldS, wagonOf, outside, wagons: ZU_TRAIN.WAGONS });
-    if (shieldTxt) { this.hud.setMatchStatus(shieldTxt); return; }
+    if (shieldTxt) { this._shieldShown = true; this.hud.setMatchStatus(shieldTxt); return; }
     const info = this.online
       ? this._zuTrainView ?? null
       : (Number.isFinite(this.sim.trainT) ? {
@@ -1155,7 +1155,20 @@ export class Game3D {
           playerOnboard: !!this.sim.player?.trainOnboard,
           combatLockedRemainingS: Math.max(0, this.sim.combatLockedUntil - this.sim.trainT),
         } : null);
-    if (!info) return;
+    // BUG 1 — Reteste 09-12 (portal): sem trem não há `info` e nenhum outro
+    // ramo escreve #matchStatus — o último texto do escudo ("ESCUDO ZU 1s",
+    // o teto do último segundo) ficava congelado até o fim da partida. O
+    // escudo MECÂNICO expira certo (sim #stepZuShields → 0 em 15 s, sem
+    // rearme no portal); só a exibição travava. Sem `info`, o pós-escudo do
+    // portal é combate livre (nunca houve trava de combate no portal).
+    // `shieldShown` protege o lobby ('AGUARDANDO ZU') e o late join, onde o
+    // escudo nunca foi exibido; `ended`/`spectating` protegem 'ELIMINADO' /
+    // 'ESPECTADOR', que updateTrainHud continua visitando a cada frame.
+    if (!info) {
+      const expiredTxt = shieldExpiredStatusText({ shieldShown: this._shieldShown, ended: this.ended, spectating: this.spectating, combatStatusSet: this._combatStatusSet });
+      if (expiredTxt) { this._combatStatusSet = true; this.hud.setMatchStatus(expiredTxt); }
+      return;
+    }
     const wagonTag = wagonOf !== null && wagonOf !== undefined ? `VAGÃO ${Number(wagonOf) + 1}/${ZU_TRAIN.WAGONS}` : null;
     // Fase 9a — EVENTO DO ZU ativo a bordo tem prioridade no status (o aviso
     // fica legível durante o incidente, sem ser sobrescrito a cada frame).
@@ -1180,6 +1193,14 @@ export class Game3D {
       this._combatStatusSet = true;
       this.hud.setMatchStatus('COMBATE LIVRE // RING');
       this.hud.feed('ZU', 'COMBATE LIVRE — protocolo oficial do trem cumprido.', 'good');
+    }
+    // BUG 1 — portal ONLINE: a view do servidor traz phase 'portal', que não
+    // casa com nenhum ramo acima; mesmo caso do `!info` — sem este fallback
+    // o "ESCUDO ZU 1s" ficava congelado. (Fases do trem seguem intactas:
+    // embarque/em_rota/portas são escritas por #onTrainPhase, não aqui.)
+    if (info.phase === 'portal') {
+      const expiredTxt = shieldExpiredStatusText({ shieldShown: this._shieldShown, ended: this.ended, spectating: this.spectating, combatStatusSet: this._combatStatusSet });
+      if (expiredTxt) { this._combatStatusSet = true; this.hud.setMatchStatus(expiredTxt); }
     }
   }
 
