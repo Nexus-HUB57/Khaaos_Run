@@ -49,6 +49,13 @@ export const ZU_TRAIN = Object.freeze({
   CORRIDOR_TIER_M: 0.45,                // Task 68 — folga extra por vagão (fluxos não colidem)
   PLATFORM_SEAT_SPACING: 1.8,           // Task 68 — fileira da plataforma por lugar (ao longo da rota)
   PLATFORM_WAGON_SPACING: 2.4,          // Task 68 — faixa da plataforma por vagão (lateral da rota)
+  // Reteste 09-12 — folga de desembarque dos BOTS ao longo da rota: os bots
+  // pousam 35 m ALÉM do lugar do jogador (ao longo da rota, depois da
+  // estação), em vez de na mesma grade centrada no spawn. Antes, o bot mais
+  // próximo desembarcava a 1,8–3 m do jogador e o nocaute chegava em 39–46 s
+  // ao vivo, muitas vezes sem atirador visível. O jogador segue no slot
+  // canônico (alongOffset 0); só os bots recebem o deslocamento.
+  PLATFORM_BOT_CLEARANCE_M: 35,
 });
 
 // Task 68 — parada do ÚLTIMO vagão: base + 9 intervalos de 5 s = 61 s.
@@ -251,14 +258,16 @@ export function trainDoorJumpPose(elapsedMs, route) {
 // Pose de DESEMBARQUE do lugar `seat` do vagão `wagon`: grade determinística na
 // plataforma da estação (fileiras ao longo da rota por lugar, faixas laterais
 // por vagão) — 100 operativos pousam SEM sobreposição (anti-colisão canônica).
-export function platformSlotPose(route, wagon, seat) {
+// `alongOffsetM` desloca o slot ao longo da rota (depois da estação): os bots
+// desembarcam com PLATFORM_BOT_CLEARANCE_M, o jogador com 0 (Reteste 09-12).
+export function platformSlotPose(route, wagon, seat, alongOffsetM = 0) {
   const dx = route.x1 - route.x0, dz = route.z1 - route.z0;
   const len = Math.hypot(dx, dz) || 1;
   const ux = dx / len, uz = dz / len;         // direção da rota
   const rx = -uz, rz = ux;                    // lateral direita da rota
   const w = Math.max(0, Math.min(ZU_TRAIN.WAGONS - 1, Math.floor(Number(wagon) || 0)));
   const s = Math.max(0, Math.min(ZU_TRAIN.WAGON_CAPACITY - 1, Math.floor(Number(seat) || 0)));
-  const along = (s - (ZU_TRAIN.WAGON_CAPACITY - 1) / 2) * ZU_TRAIN.PLATFORM_SEAT_SPACING;
+  const along = (s - (ZU_TRAIN.WAGON_CAPACITY - 1) / 2) * ZU_TRAIN.PLATFORM_SEAT_SPACING + (Number(alongOffsetM) || 0);
   const lat = (w - (ZU_TRAIN.WAGONS - 1) / 2) * ZU_TRAIN.PLATFORM_WAGON_SPACING;
   const x = route.x1 + ux * along + rx * lat;
   const z = route.z1 + uz * along + rz * lat;
