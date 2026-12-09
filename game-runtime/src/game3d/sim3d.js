@@ -1779,13 +1779,35 @@ export class KhaaosSim3D {
       // seguir até o alvo (zona de cabeça — só a cabeça fica exposta acima do
       // peitoril). Tiros sem vão seguem no peito (canônico).
       const throughWindow = !!paneCross;
+      // Reteste 09-12 — o erro de mira era aplicado nos eixos do MUNDO
+      // (tx/ty/tz): a componente ao longo do eixo do tiro é erro morto (o
+      // raio passa pelo ponto de mira de qualquer forma). O erro agora vive
+      // no plano PERPENDICULAR ao tiro (base right/up) — mesma magnitude
+      // nominal e MESMA distribuição efetiva: Monte Carlo mede P(acerto) a
+      // 85 m = 0,31 antes e depois (o erro antigo já era efetivamente 1D).
+      // É clareza de código, não mudança de dificuldade. Consome os mesmos
+      // 3 draws de rng (o 3º é descartado) para não deslocar a stream
+      // determinística das seeds.
+      const _ox = throughWindow ? b.x : m.x;
+      const _oy = throughWindow ? b.y + 1.6 : m.y;
+      const _oz = throughWindow ? b.z : m.z;
+      const _ty = throughWindow ? target.y + 1.6 : target.y + 1.2;
+      let _dx = target.x - _ox, _dy = _ty - _oy, _dz = target.z - _oz;
+      const _dl = Math.hypot(_dx, _dy, _dz) || 1; _dx /= _dl; _dy /= _dl; _dz /= _dl;
+      let _rx = -_dz, _rz = _dx; // right = dir × (0,1,0)
+      const _rl = Math.hypot(_rx, _rz);
+      if (_rl < 1e-6) { _rx = 1; _rz = 0; } else { _rx /= _rl; _rz /= _rl; }
+      const _ux = -_rz * _dy, _uy = _rz * _dx - _rx * _dz, _uz = _rx * _dy; // up = right × dir
+      const _eR = (this.rng.next() - 0.5) * err * 2;
+      const _eU = (this.rng.next() - 0.5) * err;
+      this.rng.next(); // descartado: mantém a stream (antes: erro longitudinal)
       this.#spawnBullet(b, {
-        ox: throughWindow ? b.x : m.x,
-        oy: throughWindow ? b.y + 1.6 : m.y,
-        oz: throughWindow ? b.z : m.z,
-        tx: target.x + (this.rng.next() - 0.5) * err * 2,
-        ty: (throughWindow ? target.y + 1.6 : target.y + 1.2) + (this.rng.next() - 0.5) * err,
-        tz: target.z + (this.rng.next() - 0.5) * err * 2,
+        ox: _ox,
+        oy: _oy,
+        oz: _oz,
+        tx: target.x + _rx * _eR + _ux * _eU,
+        ty: _ty + _uy * _eU,
+        tz: target.z + _rz * _eR + _uz * _eU,
       }, 0.012, w, dmgScale);
       b.burst++;
       if (b.burst >= ((w.category === 'sniper' || w.category === 'shotgun') ? 1 : C.burstMin + Math.floor(this.rng.next() * (C.burstMax - C.burstMin + 1)))) {
@@ -2290,6 +2312,10 @@ export class KhaaosSim3D {
     // Task 68 — ESCUDO DE POUSO ZU (15 s): protegido de ataques E da penalidade
     // de estar fora da Safe Zone (ring) — tempo de adentrar a zona.
     if ((p.zuShieldT ?? 0) > 0 && (ownerId || kind === 'ring')) return;
+    // Reteste 09-12 — a proteção de spawn só era consultada no ramo de bala:
+    // a explosão (frag) ignorava os 30 s e o jogador tomava a frag cheia
+    // (até 37 de dano/partida) sem atirador visível. Paridade com a bala.
+    if (kind === 'explosion' && (this.spawnProtectT ?? 0) > 0) dmg *= SPAWN_PROTECTION.dmgMult;
     if (dmg > 0 && p.zexChannel) this.#cancelZexChannel(p, 'damage');
     const ability = getOperativeAbility(p.operativeId);
     if (kind === 'ring' && p.abilityState.activeTicks > 0 && ability.effect === 'ringResistance') {
@@ -2305,6 +2331,11 @@ export class KhaaosSim3D {
     // Fase 9a — o evento do Zu ('zu-event') também é ambiental: o dano leve do
     // incidente não é absorvido pela blindagem (valor exato, pinado em teste).
     if (p.armor > 0 && kind !== 'ring' && kind !== 'acid' && kind !== 'tsunami' && kind !== 'spore' && kind !== 'smoke' && kind !== 'zu-event') { const soak = Math.min(p.armor, dmg * 0.6); p.armor -= soak; dmg -= soak; }
+    // Reteste 09-12 — o assassino só era ancorado no golpe do nocaute
+    // (knockActor): quem feria o jogador sem nocautear e depois o ring ou o
+    // mundo dava o golpe final morria "sem assassino" (by: null). Paridade
+    // com #damageBot e com a sala (room3d.js): todo dano de bot ancora o autor.
+    if (ownerId) p.lastHitBy = ownerId;
     p.life -= dmg;
     this.emit('hurt', { amount: dmg, from: ownerId, kind, life: Math.max(0, p.life) });
     if (p.life <= 0) {
@@ -2780,6 +2811,9 @@ export class KhaaosSim3D {
     p.vy = 0; p.onGround = false; p.dropPhase = 'chute'; // pouso canônico da Fase 4
     p.trainOnboard = false;
     p.zuShieldT = ZU_TRAIN.GRACE_S; // Task 68 — escudo de pouso (15 s para adentrar a zona)
+    // Reteste 09-12 — quem salta de porta depois do desbloqueio (31 s) já
+    // não ganha a proteção global: rearma aqui, como no desembarque.
+    this.spawnProtectT = SPAWN_PROTECTION.seconds;
     this.emit('doorJump', { x: p.x, z: p.z, y: p.y, wagon: p.wagon ?? 0, early: true, shieldS: ZU_TRAIN.GRACE_S, prevented: ZU_ACCIDENTS });
     this.emit('zuEarlyJump', { id: p.id, wagon: p.wagon ?? 0, shieldS: ZU_TRAIN.GRACE_S, prevented: ZU_ACCIDENTS });
     return true;
@@ -2854,11 +2888,21 @@ export class KhaaosSim3D {
       const w = ++this.lastWagonArrived;
       let disembarked = 0;
       const land = (a) => {
-        const slot = platformSlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0);
+        // Reteste 09-12 — os bots desembarcam com folga de 35 m ao longo da
+        // rota (PLATFORM_BOT_CLEARANCE_M); o jogador fica no slot canônico.
+        // Antes, o bot mais próximo pousava a 1,8–3 m do jogador e o nocaute
+        // chegava em 39–46 s ao vivo, muitas vezes sem atirador visível.
+        const slot = platformSlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0,
+          a.id === 'player' ? 0 : ZU_TRAIN.PLATFORM_BOT_CLEARANCE_M);
         a.x = slot.x; a.z = slot.z; a.y = slot.y; a.yaw = slot.yaw;
         a.vy = 0; a.onGround = true; a.dropPhase = null;
         a.trainOnboard = false;
         a.zuShieldT = ZU_TRAIN.GRACE_S;
+        // Reteste 09-12 — a proteção de spawn era um evento global único no
+        // desbloqueio (31 s): quem desembarcava de vagão tardio (até 61 s)
+        // ganhava o escudo mas nunca a proteção. Rearma no desembarque do
+        // JOGADOR (o desbloqueio continua rearmando para todos).
+        if (a.id === 'player') this.spawnProtectT = SPAWN_PROTECTION.seconds;
         disembarked++;
       };
       if (this.player.alive && this.player.trainOnboard && (this.player.wagon ?? 0) === w) land(this.player);

@@ -504,6 +504,16 @@ test('HUD3D stages, replays and clears the court-ata timeline and end modal', ()
     assert.equal(doc.get('endTitle').classList.contains('win'), false);
     assert.match(doc.get('endText').textContent, /Posição #3/);
     assert.match(doc.get('endText').textContent, /ALEX/);
+    // Reteste 09-12 — a tela final nunca nomeava o assassino (causa 2):
+    // showEnd agora renderiza stats.killer quando conhecido.
+    hud.showEnd(false, { kills: 1, xp: 0, krc: 0, placement: 2, winner: 'ZHEERS-11', killer: 'ZHEERS-11' });
+    assert.match(doc.get('endText').textContent, /eliminado por ZHEERS-11/);
+    assert.match(doc.get('endText').textContent, /Posição #2/);
+    assert.match(doc.get('endText').textContent, /Vencedor do ring: ZHEERS-11/);
+    // Sem assassino conhecido, o texto segue o fallback anterior (sem "eliminado por").
+    hud.showEnd(false, { kills: 0, xp: 0, krc: 0, placement: 2, winner: 'ZHEERS-07', killer: null });
+    assert.doesNotMatch(doc.get('endText').textContent, /eliminado por/);
+    assert.match(doc.get('endText').textContent, /Vencedor do ring: ZHEERS-07/);
     hud.hideEnd();
     assert.equal(doc.get('endModal').classList.contains('hidden'), true);
   } finally {

@@ -130,6 +130,25 @@ export function buildWorldLayout(seed, scenarioId = 'CIGKV') {
     const a = (i / 16) * Math.PI * 2 + 0.2, r = sc(60) + (i % 4) * sc(28);
     botSpawns.push({ x: Math.cos(a) * r, z: Math.sin(a) * r });
   }
+  // Reteste 09-12 — o anel de spawn dos bots (raio 60–144 m do centro) caía
+  // EM CIMA do spawn do jogador no portal (Barburhen: bot mais próximo a
+  // 28–37 m; o jogador andava para o centro e entrava no meio do enxame, com
+  // nocaute em 36–43 s). Nenhum bot nasce a menos de 60 m do spawn do
+  // jogador: o ponto é girado +30° ao redor do centro (mesmo raio — segue
+  // dentro do anel) até a distância mínima, sem consumir rng (layout
+  // determinístico por mundo, paridade sim ↔ sala).
+  {
+    const ps = scenario.playerSpawn;
+    for (const spot of botSpawns) {
+      let guard = 0;
+      while (Math.hypot(spot.x - ps.x, spot.z - ps.z) < 60 && guard++ < 12) {
+        const a = Math.atan2(spot.z, spot.x) + Math.PI / 6;
+        const r = Math.hypot(spot.x, spot.z);
+        spot.x = Math.cos(a) * r;
+        spot.z = Math.sin(a) * r;
+      }
+    }
+  }
 
   // ---- pontos de loot: ao lado de estruturas, livres de colisão ----
   const lootSpots = [];

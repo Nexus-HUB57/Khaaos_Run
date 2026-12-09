@@ -25,7 +25,7 @@ import { GameAudio } from './audio3d.js';
 import { loadAudioMix, saveAudioMix } from './audiomix.js'; // Fase 19 — mixagem KR_AUDIO_*
 import { FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, DRS_MIN, DRS_MAX, postFxPlanFor, splitFrameDt } from './perf3d.js'; // Fase 35 — DRS + auto-tier
 import { loadGfxSettings, saveGfxSettings, effectiveBaseTier } from './gfxsettings.js'; // Fase 35 — settings KR_GFX_*
-import { HUD } from './hud3d.js';
+import { HUD, shieldStatusText } from './hud3d.js';
 import { createPostFX } from './postfx3d.js';
 import { resolveQuality, qualityTier } from './quality3d.js';
 import operativeCatalog from '../../../Content/Avatars/avatar_catalog.json';
@@ -132,6 +132,7 @@ export class Game3D {
     this.spectating = false;
     this.spectateTarget = null;
     this.placement = null;
+    this.killer = null; // Reteste 09-12 — assassino da eliminação (enterSpectate → tela final)
     // Fase 10 — reação de impacto: atorId → { angle, power, age }
     this.hitFX = new Map();
     this.deathFX = new Map();   // Fase 12 — queda direcional por ator (ângulo/power capturados no fim)
@@ -1014,7 +1015,7 @@ export class Game3D {
     // tem a cor/rótulo do tema do mundo; o modo portal em si não muda).
     if (this.sim.trainT === null) {
       this.hud.feed('ZU', 'Entrada pelo portal — em solo; neste mundo não há salto do trem.', '');
-      this.hud.viewToast('MODO PORTAL — EM SOLO, SEM SALTO DO TREM');
+      this.hud.viewToast('MODO PORTAL — EM SOLO · ESCUDO 15s · SEM SALTO DO TREM');
       this.hud.feed('ZU', `Transporte: ${resolveTrainTheme(this.scenario?.id).trainName} — ${resolveTrainTheme(this.scenario?.id).portal.label}.`, '');
     }
     if (!this.isTouch()) this.renderer.domElement.requestPointerLock?.();
@@ -1127,6 +1128,26 @@ export class Game3D {
   updateTrainHud() {
     const wagonOf = this.online ? (this._zuTrainView?.wagon ?? null) : (this.sim.player?.wagon ?? null);
     const shieldS = this.online ? (this._zuTrainView?.shieldS ?? 0) : (this.sim.player?.zuShieldT ?? 0);
+    // Reteste 09-12 — o escudo do portal NUNCA aparecia no HUD: o ramo do
+    // escudo vivia abaixo do gate `if (!info) return`, e `info` só existe
+    // quando há trem (trainT não-nulo). No portal o escudo mecânico existe
+    // (15 s desde o start), mas updateTrainHud retornava antes de exibi-lo.
+    // O texto é calculado pela função pura shieldStatusText (hud3d.js) e o
+    // ramo vem ANTES do gate; o resto do fluxo do trem continua gated por
+    // `info` abaixo. A bordo o escudo é 0 (só no pouso), então o ramo de
+    // EVENTO DO ZU abaixo segue com prioridade a bordo.
+    // Hotfix spawn/altímetro — o aviso "ADENTRE A ZONA SEGURA" era
+    // incondicional durante o escudo: quem pousava DENTRO do anel lia
+    // que estava fora e morria 25–33 s depois "pelo ring". Agora o
+    // aviso só aparece quando o jogador está de fato fora do anel
+    // (offline: posição + raio da sim; online mantém o texto atual).
+    let outside = null;
+    if (!this.online && this.sim?.player && this.sim?.ring) {
+      const pl = this.sim.player;
+      outside = Math.hypot(pl.x - this.sim.ring.x, pl.z - this.sim.ring.z) > this.sim.ring.radius;
+    }
+    const shieldTxt = shieldStatusText({ shieldS, wagonOf, outside, wagons: ZU_TRAIN.WAGONS });
+    if (shieldTxt) { this.hud.setMatchStatus(shieldTxt); return; }
     const info = this.online
       ? this._zuTrainView ?? null
       : (Number.isFinite(this.sim.trainT) ? {
@@ -1144,23 +1165,8 @@ export class Game3D {
       this.hud.setMatchStatus(`${evState === 'warn' ? 'ALERTA ZU' : 'EVENTO ZU'} // ${lbl}`);
       return;
     }
-    // Task 68 — ESCUDO DE POUSO ativo tem prioridade (15 s para adentrar a zona)
-    if ((shieldS ?? 0) > 0) {
-      const s = Math.ceil(shieldS);
-      // Hotfix spawn/altímetro — o aviso "ADENTRE A ZONA SEGURA" era
-      // incondicional durante o escudo: quem pousava DENTRO do anel lia
-      // que estava fora e morria 25–33 s depois "pelo ring". Agora o
-      // aviso só aparece quando o jogador está de fato fora do anel
-      // (offline: posição + raio da sim; online mantém o texto atual).
-      let outside = null;
-      if (!this.online && this.sim?.player && this.sim?.ring) {
-        const pl = this.sim.player;
-        outside = Math.hypot(pl.x - this.sim.ring.x, pl.z - this.sim.ring.z) > this.sim.ring.radius;
-      }
-      const zoneMsg = outside === false ? 'DENTRO DA ZONA SEGURA' : 'ADENTRE A ZONA SEGURA';
-      this.hud.setMatchStatus(`ESCUDO ZU ${s}s // ${wagonTag ? wagonTag + ' // ' : ''}${zoneMsg}`);
-      return;
-    }
+    // (O ramo do ESCUDO DE POUSO vivia aqui; Reteste 09-12 moveu-o para
+    // antes do gate `if (!info) return`, acima — no portal não há `info`.)
     // Task 68 — ainda a bordo durante o grace/combate: aguardando o próprio vagão
     if (info.playerOnboard && (info.phase === 'grace' || info.phase === 'combate')) {
       const tail = info.phase === 'grace' ? `COMBATE EM ${Math.ceil(info.combatLockedRemainingS ?? 0)}s` : 'COMBATE LIVRE NA PLATAFORMA';
@@ -1281,6 +1287,10 @@ export class Game3D {
     this.audio.stinger(false);
     this.hud.setMatchStatus('ESPECTADOR');
     const killer = this.#killerName(e?.by);
+    // Reteste 09-12 — o assassino vivia só como variável local: a tela final
+    // ("VOCÊ FOI ELIMINADO") nunca o recebia e a barra/feed eram escondidos
+    // pelo CSS de espectador. Persiste para leaveSpectate/matchEnd → showEnd.
+    this.killer = killer;
     this.hud.feed('CIGKV', `Você foi eliminado${killer ? ` por ${killer}` : ''}${this.placement ? ` — posição #${this.placement}` : ''}. Transmitindo o restante da partida.`, 'bad');
     this.spectateCycle(1);
     // Reteste 08-12 — o assassino vivia SÓ no feed (que pode estar oculto
@@ -1309,7 +1319,7 @@ export class Game3D {
     if (!this.spectating || this.ended) return;
     const p = this.sim.player;
     this.sim.over = true; // encerra a transmissão (partida segue no servidor no modo online)
-    this.#endMatch(false, { kills: p.kills, xp: p.xp, krc: p.krc, placement: this.placement });
+    this.#endMatch(false, { kills: p.kills, xp: p.xp, krc: p.krc, placement: this.placement, killer: this.killer });
   }
 
   // câmera de espectador: por trás do operativo acompanhado, com colisão simples
@@ -2570,7 +2580,7 @@ export class Game3D {
           break;
         }
         case 'victory': this.#endMatch(true, e); break;
-        case 'matchEnd': this.#endMatch(false, { kills: p.kills, xp: p.xp, krc: p.krc, ...e }); break;
+        case 'matchEnd': this.#endMatch(false, { kills: p.kills, xp: p.xp, krc: p.krc, ...e, killer: this.killer ?? e.killer ?? null }); break;
         case 'eliminated': this.enterSpectate(e); break;
       }
     }
