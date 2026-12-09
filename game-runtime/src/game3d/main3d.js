@@ -241,6 +241,9 @@ export class Game3D {
       if (sens) sens.value = String(Math.round(this.gfx.sens * 100));
       const so = out('shake'); if (so) so.textContent = `${shake?.value ?? 100}%`;
       const po = out('sens'); if (po) po.textContent = `${sens?.value ?? 100}%`;
+      // Carimbo do build (define do Vite no vite.config.js; 'dev' fora do
+      // bundle). O typeof protege o módulo quando importado sem o build.
+      const bo = out('build'); if (bo) bo.textContent = typeof __BUILD_COMMIT__ !== 'undefined' ? __BUILD_COMMIT__ : 'dev';
     };
     sync();
     const commit = (partial) => {
