@@ -1296,7 +1296,15 @@ export class KhaaosSim3D {
       this.over = true;
       this.emit('victory', { kills: p.kills, xp: p.xp, krc: p.krc });
     }
-    if (!p.alive && !this.spectate && !this.over) { this.over = true; this.emit('eliminated', { kills: p.kills }); }
+    // Reteste 08-12 — este SEGUNDO emit 'eliminated' (fim de partida) não
+    // carregava `by` nem `placement`: se o primeiro emit (#finalizeDeath)
+    // fosse perdido ou processado fora de ordem, a tela de eliminação nunca
+    // nomearia o assassino. Paridade com #finalizeDeath (mesmo payload).
+    if (!p.alive && !this.spectate && !this.over) {
+      this.over = true;
+      const placement = [p, ...this.bots].filter((x) => x.alive).length + 1;
+      this.emit('eliminated', { kills: p.kills, by: p.lastHitBy ?? null, placement });
+    }
     // Fase 5 — espectador: a partida segue até o último operativo (ou tempo zerar)
     if (this.spectate && !this.over && (this.time <= 0 || aliveAfter <= 1)) {
       this.over = true;
