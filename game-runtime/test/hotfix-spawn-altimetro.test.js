@@ -52,6 +52,7 @@ function spawnFrustum() {
 
 const simSrc = readFileSync(new URL('../src/game3d/sim3d.js', import.meta.url), 'utf8');
 const mainSrc = readFileSync(new URL('../src/game3d/main3d.js', import.meta.url), 'utf8');
+const hudSrc = readFileSync(new URL('../src/game3d/hud3d.js', import.meta.url), 'utf8');
 
 // ══════════════════════════════════════════════════════════════════════════
 // 1. SPAWN — o salto de porta pousa DENTRO do anel, sem dano nos 1ºs 60 s
@@ -146,6 +147,9 @@ test('Hotfix feed: sim emite botKill/botKnockFeed com kind e autor; main usa o a
   assert.match(simSrc, /by:\s*this\.bots\.find\(\(b\) => b\.id === ownerId\)\?\.name \?\? null/, 'botKill/botKnockFeed carregam o NOME do autor (null quando é o mundo)');
   assert.match(mainSrc, /e\.by \?\? \(e\.kind === 'quantum' \? 'ANOMALIA' : 'RING'\)/, 'feed mostra o autor quando há, senão a fonte pelo kind');
   assert.match(mainSrc, /e\.kind === 'quantum' \? 'ANOMALIA' : 'RING'/, 'ternário de paridade world-killer preservado');
-  assert.match(mainSrc, /DENTRO DA ZONA SEGURA/, 'banner do escudo distingue dentro/fora do anel');
+  // Reteste 09-12 — o texto do banner mudou de casa: shieldStatusText
+  // (hud3d.js) compõe o banner e updateTrainHud (main3d.js) o exibe.
+  assert.match(hudSrc, /DENTRO DA ZONA SEGURA/, 'banner do escudo distingue dentro/fora do anel');
+  assert.match(mainSrc, /shieldStatusText\(/, 'updateTrainHud usa shieldStatusText para o banner do escudo');
   assert.match(simSrc, /emit\('ringOutside'/, 'diagnóstico ringOutside existe na sim');
 });
