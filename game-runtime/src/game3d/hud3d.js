@@ -21,12 +21,16 @@ const $ = (sel) => document.querySelector(sel);
 // `wagonOf` é o vagão do jogador (null no portal); `outside` é true quando
 // o jogador está fora do anel (null = desconhecido, online); `wagons` é o
 // total de vagões. Retorna null quando não há escudo ativo.
-export function shieldStatusText({ shieldS, wagonOf, outside, wagons }) {
+// Comboio: o MESMO texto com o vocabulário do veículo — `vehicleWord`
+// ('VAGÃO' no trem, 'CAMINHÃO' no comboio) e `shieldWord` ('ESCUDO ZU' no
+// trem/portal, 'ESCUDO COMBOIO' no comboio). Defaults preservam o texto do
+// trem bit a bit (contrato pinado em teste).
+export function shieldStatusText({ shieldS, wagonOf, outside, wagons, vehicleWord = 'VAGÃO', shieldWord = 'ESCUDO ZU' }) {
   if (!((shieldS ?? 0) > 0)) return null;
   const s = Math.ceil(shieldS);
   const zoneMsg = outside === false ? 'DENTRO DA ZONA SEGURA' : 'ADENTRE A ZONA SEGURA';
-  const wagonTag = wagonOf !== null && wagonOf !== undefined ? `VAGÃO ${Number(wagonOf) + 1}/${wagons}` : null;
-  return `ESCUDO ZU ${s}s // ${wagonTag ? wagonTag + ' // ' : ''}${zoneMsg}`;
+  const wagonTag = wagonOf !== null && wagonOf !== undefined ? `${vehicleWord} ${Number(wagonOf) + 1}/${wagons}` : null;
+  return `${shieldWord} ${s}s // ${wagonTag ? wagonTag + ' // ' : ''}${zoneMsg}`;
 }
 
 export class HUD {
@@ -557,10 +561,13 @@ export class HUD {
       // A altitude de início distingue o salto do trem (chute ≈6 m) do
       // airdrop legado (sky/parachute a 140 m / 45 m): o mesmo 'chute'
       // serve aos dois, então a escala se fixa na 1ª leitura da queda.
+      // Comboio: o salto é da carroceria (1,5 m) — o rótulo é SALTO DO
+      // COMBOIO, nunca SALTO DO TREM num mundo de caminhão.
       if (this._dropStartAlt == null) this._dropStartAlt = p.y;
       const isTrainHop = p.dropPhase === 'chute' && this._dropStartAlt <= 10;
       const scale = isTrainHop ? 6 : 140;
-      const phase = isTrainHop ? 'SALTO DO TREM'
+      const isConvoy = this.sim?.zuIngress?.mode === 'convoy';
+      const phase = isTrainHop ? (isConvoy ? 'SALTO DO COMBOIO' : 'SALTO DO TREM')
         : p.dropPhase === 'sky' ? 'QUEDA LIVRE' : 'PARAQUEDAS';
       const alt = Math.max(0, Math.round(p.y));
       $('#altValue').textContent = String(alt).padStart(3, '0');
