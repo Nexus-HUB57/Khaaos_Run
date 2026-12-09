@@ -695,21 +695,37 @@ body.locked .controls-hint { opacity: .25; }
 }
 #spectatorBar .spec-btn:hover { background: rgba(255,255,255,.14); }
 #spectatorBar .spec-btn.leave { border-color: rgba(232,106,122,.5); color: #e86a7a; }
-body.spectating #crosshair { display: none; }
-body.spectating #operativeAbility { opacity: .35; }
+body.spectating #crosshair, body.spectating-remote #crosshair { display: none; }
+body.spectating #operativeAbility, body.spectating-remote #operativeAbility { opacity: .35; }
 
 /* ---------- Fase 13 — espectador remoto (pipeline /ws/spectator) ---------- */
 /* modo transmissão: painéis de JOGADOR saem de cena, HUD de broadcast entra */
+/* Reteste 09-12 — `body.spectating` tem DOIS donos: o espectador remoto
+   (spectator3d.js, classe `spectating-remote`) e o espectador local pós-morte
+   (main3d.js enterSpectate). A barra do espectador (#spectatorBar, que nomeia
+   o assassino) e o feed (.feed-panel, que registra "Você foi eliminado
+   por…") pertencem ao espectador LOCAL e NÃO podem ser escondidos por esta
+   regra: com `display:none !important`, o nome do assassino era escrito no
+   DOM e apagado da tela em 5/5 partidas ao vivo. A barra segue oculta no
+   remoto pela própria classe `.hidden` (nunca exibida lá); o feed segue
+   escondido só no remoto, onde o HUD de broadcast o substitui. */
 body.spectating .vitals,
+body.spectating-remote .vitals,
 body.spectating .weapon-panel,
+body.spectating-remote .weapon-panel,
 body.spectating .mission-panel,
+body.spectating-remote .mission-panel,
 body.spectating .controls-hint,
-body.spectating .feed-panel,
-body.spectating #spectatorBar,
+body.spectating-remote .controls-hint,
+body.spectating-remote .feed-panel,
 body.spectating .seed-box,
+body.spectating-remote .seed-box,
 body.spectating #altimeter,
+body.spectating-remote #altimeter,
 body.spectating #knockOverlay,
-body.spectating #hitmarker { display: none !important; }
+body.spectating-remote #knockOverlay,
+body.spectating #hitmarker,
+body.spectating-remote #hitmarker { display: none !important; }
 
 #spectatorHud {
   position: fixed; top: 64px; left: 18px; z-index: 18; width: 264px;
