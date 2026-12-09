@@ -1245,7 +1245,9 @@ export class Game3D {
     const killer = this.#killerName(e?.by);
     this.hud.feed('CIGKV', `Você foi eliminado${killer ? ` por ${killer}` : ''}${this.placement ? ` — posição #${this.placement}` : ''}. Transmitindo o restante da partida.`, 'bad');
     this.spectateCycle(1);
-    this.hud.showSpectator({ name: this.spectateTarget?.name ?? '—', placement: this.placement });
+    // Reteste 08-12 — o assassino vivia SÓ no feed (que pode estar oculto
+    // ou rolado no celular): a barra do espectador agora também o nomeia.
+    this.hud.showSpectator({ name: this.spectateTarget?.name ?? '—', placement: this.placement, killer });
     // Fase 13 — o eliminado passa a ver o replay da ata do SEU caso na Corte:
     // a busca é async (HTTP mine=1) e o caso pode demorar um tick para abrir.
     this.onEliminated?.(e);
