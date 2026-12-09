@@ -371,5 +371,5 @@ test('Fase 4a · modo portal avisa TAMBÉM por toast — o feed some no celular'
   // startMatch: portal → feed (registro no desktop) + toast (visível em todo ponteiro)
   assert.match(mainSrc, /if \(this\.sim\.trainT === null\) \{/);
   assert.match(mainSrc, /Entrada pelo portal — em solo; neste mundo não há salto do trem\./);
-  assert.match(mainSrc, /viewToast\('MODO PORTAL — EM SOLO, SEM SALTO DO TREM'\)/);
+  assert.match(mainSrc, /viewToast\('MODO PORTAL — EM SOLO · ESCUDO 15s · SEM SALTO DO TREM'\)/);
 });
