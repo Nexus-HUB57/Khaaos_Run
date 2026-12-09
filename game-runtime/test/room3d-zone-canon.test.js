@@ -124,10 +124,13 @@ test('zone canon: snapshot expõe phaseName/dps e o ringState do espectador traz
 test('zone canon: paridade contínua com phaseStateAt (raio do servidor = matemática do safeZone)', () => {
   const room = makeRoom({ scenarioId: 'Priadus' });
   room.start('p1', 'belt');
+  disembarcarSala(room, 'p1'); // protocolo do trem cumprido — combate liberado
   const schedule = scheduleFor('Priadus');
-  // sem disembarcarSala: combate TRAVADO (grace do trem) — zoneElapsed não
-  // avança no tick, então cada amostra é EXATA (o estado da zona é aplicado
-  // 1:1 com phaseStateAt no instante e).
+  // Decisão 09-12 — Priadus embarca no trem: SEM desembarcar, o combate fica
+  // TRAVADO no grace do trem e o tick NÃO avança zoneElapsed — a amostra
+  // caía em e − DT e, na borda da fase 1 (t=120.1), o raio errava 6e-5.
+  // Desembarcado, o tick soma dt (combate liberado) e a compensação e − DT
+  // amostra exatamente e (o estado da zona é aplicado 1:1 com phaseStateAt).
   for (const e of [0, 30, 119.9, 120.1, 240, 360.5, 480.9, 599, 700]) {
     room.zoneElapsed = Math.max(0, e - DT); // o tick soma dt (combate liberado) — compensa p/ amostrar exatamente e
     room.tick(DT);

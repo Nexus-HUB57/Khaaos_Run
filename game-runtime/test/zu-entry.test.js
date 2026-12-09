@@ -28,13 +28,21 @@ test('ZU entry online: CIGKV emits authoritative train clock and no airborne act
   assert.equal(ingress.mode, 'train');
 });
 
-test('ZU entry keeps portal fallback outside CIGKV', () => {
-  const sim = new KhaaosSim3D({ seed: 'ZU-ENTRY-W1', botCount: 0, scenarioId: 'Barburhen' });
-  sim.start('belt');
-  const ingress = sim.events.find((event) => event.type === 'zuIngress');
-  assert.equal(sim.entryProtocol, 'zu_portal_v1');
-  assert.equal(ingress.protocol, 'ZU_PORTAL_V1');
-  assert.equal(ingress.mode, 'portal');
+// Decisão do Lucas (2026-12-09): trem nos 4 mundos, como o projeto
+// inicial definia — o modo portal sai. O fallback `zu_portal_v1`
+// permanece no código (sim3d.js/room3d.js) como default defensivo para
+// cenários sem `zuIngress`; nenhum mundo o usa mais.
+test('ZU entry: os 4 mundos entram de trem (decisão 09-12 — portal aposentado)', () => {
+  for (const scenarioId of ['Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']) {
+    const sim = new KhaaosSim3D({ seed: 'ZU-ENTRY-4W', botCount: 0, scenarioId });
+    sim.start('belt');
+    const ingress = sim.events.find((event) => event.type === 'zuIngress');
+    assert.equal(sim.entryProtocol, 'zu_train_v1', `${scenarioId}: protocolo do trem`);
+    assert.equal(ingress.protocol, 'ZU_TRAIN_V1', `${scenarioId}: evento do trem`);
+    assert.equal(ingress.mode, 'train', `${scenarioId}: modo trem`);
+    assert.equal(ingress.durationMs, 3400, `${scenarioId}: duração do embarque`);
+    assert.equal(sim.trainT, 0, `${scenarioId}: viagem a bordo desde o start`);
+  }
 });
 
 // Fase 2.1 (item 5) — reteste ao vivo: em Priadus a VL caía 100→66 antes de

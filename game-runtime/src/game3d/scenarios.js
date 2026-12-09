@@ -59,6 +59,10 @@ export const SCENARIOS = Object.freeze({
     label: 'Barburhen — O Mundo da Destruição',
     shortLabel: 'BARBURHEN / W1',
     mapLabel: 'Ruínas Urbanas de Barburhen',
+    // Decisão do Lucas (2026-12-09): trem nos 4 mundos, como o projeto
+    // inicial definia — o modo portal sai. Barburhen embarca no Zu como o
+    // CIGKV (mesmo protocolo, tema industrial da #454).
+    zuIngress: Object.freeze({ protocol: 'zu_train_v1', eventProtocol: 'ZU_TRAIN_V1', mode: 'train', durationMs: 3400 }),
     sectorNames: ['Área Urbana e Comercial', 'Setor Industrial', 'Parque Abandonado', 'Zona de Extração', 'Terminal ZEX'],
     playerSpawn: { x: 80, z: 125 }, // Fase 2.1 — dentro do anel inicial (170 m): o spawn antigo (90,150), a 174.9 m, nascia FORA do anel e o jogador perdia VL desde o 1º segundo em modo portal (reteste ao vivo: VL 100→66 em Priadus antes de qualquer salto)
     ringDamageMultiplier: 1.5,
@@ -84,6 +88,9 @@ export const SCENARIOS = Object.freeze({
     label: 'Priadus — A Floresta da Escuridão',
     shortLabel: 'PRIADUS / W2',
     mapLabel: 'Selva Hostil de Priadus',
+    // Decisão do Lucas (2026-12-09): trem nos 4 mundos — o modo portal sai.
+    // Priadus embarca no Zu (tema de vegetação da #454).
+    zuIngress: Object.freeze({ protocol: 'zu_train_v1', eventProtocol: 'ZU_TRAIN_V1', mode: 'train', durationMs: 3400 }),
     sectorNames: ['Área Pantanosa', 'Bosque', 'Área de Caça', 'Templo Antigo', 'Terminal ZEX'],
     playerSpawn: { x: -80, z: 125 }, // Fase 2.1 — dentro do anel inicial (170 m): o spawn antigo (-90,150), a 174.9 m, nascia FORA do anel (ver Barburhen)
     ringDamageMultiplier: 1.75,
@@ -115,6 +122,9 @@ export const SCENARIOS = Object.freeze({
     label: 'Ckesalth — O Deserto das Almas Esquecidas',
     shortLabel: 'CKESALTH / W3',
     mapLabel: 'Refinaria de Ckesalth',
+    // Decisão do Lucas (2026-12-09): trem nos 4 mundos — o modo portal sai.
+    // Ckesalth embarca no Zu (tema enferrujado de deserto da #454).
+    zuIngress: Object.freeze({ protocol: 'zu_train_v1', eventProtocol: 'ZU_TRAIN_V1', mode: 'train', durationMs: 3400 }),
     sectorNames: ['Resort Abandonado', 'Vilarejo dos Beduínos', 'Refinaria de Petróleo', 'Areia Movediça', 'Terminal ZEX'],
     playerSpawn: { x: 125, z: -80 }, // Fase 2.1 — dentro do anel inicial (170 m): o spawn antigo (150,-90), a 174.9 m, nascia FORA do anel (ver Barburhen)
     ringDamageMultiplier: 2,
@@ -145,6 +155,9 @@ export const SCENARIOS = Object.freeze({
     label: 'Arukheea — A Ilha dos Gritos Calados',
     shortLabel: 'ARUKHEEA / W4',
     mapLabel: 'Ilha dos Gritos Calados', // F42 — README: "Ilha dos Gritos Calados" (antes: 'Ilha GriCa')
+    // Decisão do Lucas (2026-12-09): trem nos 4 mundos — o modo portal sai.
+    // Arukheea embarca no Zu (tema pirata da #454).
+    zuIngress: Object.freeze({ protocol: 'zu_train_v1', eventProtocol: 'ZU_TRAIN_V1', mode: 'train', durationMs: 3400 }),
     sectorNames: ['Bosque dos Perdidos', 'Prisão do Sol da Noite', 'Fábrica / Cemitério das Baleias', 'Marina Fantasma', 'Terminal ZEX'],
     playerSpawn: { x: -100, z: -60 }, // Fase 5 — o spawn antigo (-125,-80) caía DENTRO da pegada 10×10 da torre de concreto do distrito 0 (layout3d.js: torre 10×10×9 m em (-125,-77)): o jogador nascia embutido na caixa, no eixo do olhar inicial (yaw 0 → -Z) — a "parede preta de textura ruidosa" do ao vivo. O novo spawn é aberto (nenhuma estrutura h>6 a <10 m, verificado em 200 seeds no teste da Fase 5), segue dentro do anel inicial (116,6 m do centro < 170 m) e mantém a vitrine no corredor spawn→centro.
     ringDamageMultiplier: 2.25,
