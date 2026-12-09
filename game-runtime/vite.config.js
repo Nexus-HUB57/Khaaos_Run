@@ -5,6 +5,14 @@ import { resolve } from 'node:path';
 //   /            -> Khaaos Run 3D (TPS Battle Royale, FreeFire-style)
 //   /classic.html-> Khaaos Run 2D (top-down tático, legado)
 export default defineConfig({
+  define: {
+    // Carimbo do build: o commit que gerou o dist (GITHUB_SHA no CI; 'dev'
+    // no build local). Exibido no painel F3 (VÍDEO // PERFORMANCE) — qualquer
+    // reteste identifica o build ao vivo em segundos, sem depender do hash
+    // do asset. Incluído pelo fix do deploy de 2026-12-09 (site 36 h atrasado
+    // sem nenhum run falhar).
+    __BUILD_COMMIT__: JSON.stringify((process.env.GITHUB_SHA || 'dev').slice(0, 7)),
+  },
   build: {
     rollupOptions: {
       input: {
