@@ -106,7 +106,7 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   const concrete = M('#8d8a80', { rough: .92 });
   const wood = M('#6e5433');
   const steel = M('#4c4f55', { metal: .6, rough: .45 });
-  const counts = { watchtowers: 0, targets: 0, masts: 0, armoryRing: 0, holowall: 0, officerHouses: 0, dirtRoad: 0, mudPatches: 0, puddles: 0, vitrineRing: 0, vitrineHolowall: 0, vitrineHouses: 0, vitrineRoad: 0, vitrineMudPatches: 0, vitrinePuddles: 0 };
+  const counts = { watchtowers: 0, targets: 0, masts: 0, armoryRing: 0, holowall: 0, officerHouses: 0, dirtRoad: 0, mudPatches: 0, puddles: 0, vitrineRing: 0, vitrineHolowall: 0, vitrineHouses: 0, vitrineRoad: 0, vitrineMudPatches: 0, vitrinePuddles: 0, vitrineRingCross: 0, vitrineHolowallCross: 0 };
   // Fase 2 (P1) — PÁTIO DE ARMAMENTO: anel de energia CIANO (#00E5FF), a
   // assinatura do CIGKV. Anel no horizonte (r ≥ 190 m, fora da área jogável),
   // visível como marco nomeável sem HUD.
@@ -227,6 +227,19 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   vitrineRing.rotation.y = faceSpawn(-25, VITRINE_SPAWN.z - 74);
   group.add(vitrineRing);
   counts.vitrineRing++;
+  // BUG 2 — anel CRUZADO (segundo toro, 90°): o anel é planar e só mostra o
+  // círculo de frente para o spawn — do pouso real do trem (o jogador cai em
+  // qualquer direção ao redor do spawn, não EM CIMA dele) o anel era visto
+  // de perfil em 13% das seeds (um fio de 1,1 m, invisível). Com o segundo
+  // toro perpendicular, de QUALQUER direção horizontal um dos dois apresenta
+  // ≥14 m de largura aparente (cos 45° × 20 m). Mesmo material/mesh, sem
+  // collider — a vitrine SOMA, não substitui (regra dura Fase 2.3).
+  const vitrineRingCross = new THREE.Mesh(new THREE.TorusGeometry(10, .55, 8, 40), armoryMat);
+  vitrineRingCross.name = 'cigkv-vitrine-ring-cross';
+  vitrineRingCross.position.copy(vitrineRing.position);
+  vitrineRingCross.rotation.y = vitrineRing.rotation.y + Math.PI / 2;
+  group.add(vitrineRingCross);
+  counts.vitrineRingCross++;
   const vitrineHolo = new THREE.Mesh(new THREE.PlaneGeometry(12, 7), holoMat);
   vitrineHolo.name = 'cigkv-vitrine-holowall';
   // Hotfix spawn/altímetro — fora do corredor spawn→centro (era (-2, 86),
@@ -235,6 +248,18 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   vitrineHolo.rotation.y = faceSpawn(-16, VITRINE_SPAWN.z - 66);
   group.add(vitrineHolo);
   counts.vitrineHolowall++;
+  // BUG 2 — holowall CRUZADA (segundo plano, 90°): o plano único some de
+  // perfil para quem pousa a leste/oeste da vitrine; o par cruzado garante
+  // uma face ciano legível de qualquer direção. Mesmo material (pulsa junto
+  // com a original). Fora do corredor central (x=-16, como a original — o
+  // hotfix do spawn tirou o plano do centro do caminho para não cegar a
+  // tela ao atravessar).
+  const vitrineHoloCross = new THREE.Mesh(new THREE.PlaneGeometry(12, 7), holoMat);
+  vitrineHoloCross.name = 'cigkv-vitrine-holowall-cross';
+  vitrineHoloCross.position.copy(vitrineHolo.position);
+  vitrineHoloCross.rotation.y = vitrineHolo.rotation.y + Math.PI / 2;
+  group.add(vitrineHoloCross);
+  counts.vitrineHolowallCross++;
   for (let i = 0; i < 3; i++) {
     const house = new THREE.Group();
     house.name = 'cigkv-vitrine-officer-house';
@@ -1403,8 +1428,13 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   lagoonRim.position.y = .1;
   lagoon.add(lagoonDisc, lagoonRim);
   const lagoonFlames = [];
-  for (const [fx, fy, fz] of [[-3, 1.8, 1], [2.5, 1.6, -2], [.5, 2, 3.5]]) {
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(1.1, 3.2, 8), lagoonFlameMat);
+  // BUG 2 — chamas MAIORES (1,1×3,2 → 1,4×5,0 m): a lagoa é um disco PLANO
+  // no chão — do solo, a 221 m do spawn com 28% de névoa, só as chamas a
+  // denunciam, e com 3,2 m elas subtendiam 0,8° (um ponto laranja). Com 5 m
+  // a lagoa lê como "óleo em chamas" da aproximação, sem tocar no disco,
+  // nas posições ou no flicker (o animador escala a chama por cima).
+  for (const [fx, fy, fz] of [[-3, 2.5, 1], [2.5, 2.3, -2], [.5, 2.6, 3.5]]) {
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(1.4, 5, 8), lagoonFlameMat);
     flame.position.set(fx, fy, fz);
     flame.name = 'ckesalth-oil-lagoon-flame';
     lagoon.add(flame);
@@ -1610,6 +1640,16 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   dunes.instanceMatrix.needsUpdate = true;
   if (dunes.instanceColor) dunes.instanceColor.needsUpdate = true;
   group.add(dunes);
+  // BUG 2 — os marcos do ANEL (mesas/colunas/tocha/dunas) NÃO eram noCull:
+  // só os heróis tinham propagateNoCull — o passe de culling a 4 Hz os
+  // escondia como props anônimos (110 m) a partir de qualquer ponto a
+  // >118 m do centro: a distância efetiva de um InstancedMesh é medida até
+  // a origem do grupo (0,0,0), não até as instâncias. Do spawn (148 m do
+  // centro) mesas/colunas/dunas/tocha estavam TODAS culled — só a chama da
+  // tocha (y 18,6 ≥ landmarkY 18) escapava. CIGKV/Barburhen/Priadas/
+  // Arukheea já chamam propagateNoCull(group); Ckesalth era o único sem.
+  // Custo: 7 draw calls de marcos — nenhum marco sai do cenário (regra dura).
+  propagateNoCull(group);
   return {
     counts,
     animators: [
