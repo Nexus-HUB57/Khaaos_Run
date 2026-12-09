@@ -38,7 +38,7 @@ import { TrainIntro } from './trainIntro.js';
 import { TrainRide } from './trainRide3d.js';
 // F69 — ESTAÇÃO CANÔNICA DO ZU na chegada (cenário dirigido pelo pipeline de IA)
 import { ZuStation } from './station3d.js';
-import { ZU_TRAIN, zuTrainPhase, trainRoute, seedHashOf } from '../shared/zuTrain.js';
+import { ZU_TRAIN, zuTrainPhase, trainRoute, seedHashOf, faceCenterYaw } from '../shared/zuTrain.js';
 import { resolveTrainTheme } from '../shared/zuTrainTheme.js'; // Fase 6 — tema do trem/estação/portal por mundo
 import { armoryDropPlan } from '../shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL
 import { buildWorldLayout as getWorldLayoutForTrain } from './layout3d.js';
@@ -99,7 +99,15 @@ export class Game3D {
     this.audio.setWorldAmbience(this.scenario.id, {
       weather: ['Barburhen', 'Arukheea'].includes(this.scenario.id) ? 'rain' : 'clear',
     });
-    this.input = { ...DEFAULT_INPUT, yaw: 0, pitch: 0 };
+    // BUG 2 (reteste 09-12) — o olhar inicial nasce virado PARA O CENTRO
+    // do mapa, não para -Z: yaw 0 só acerta no CIGKV (spawn (0,335)); em
+    // Ckesalth o spawn (125,-80) com yaw 0 olhava 123° fora do centro — o
+    // vilarejo a 54 m ficava atrás do jogador e NENHUM herói entrava no
+    // frustum inicial. A sim também nasce com esse yaw (#spawnPlayer); o
+    // input é a autoridade a cada step (sim3d #stepActor), por isso o init
+    // vive aqui e não só na sim.
+    this.input = { ...DEFAULT_INPUT, yaw: faceCenterYaw(this.scenario.playerSpawn.x, this.scenario.playerSpawn.z), pitch: 0 };
+    this._landingYawApplied = false; // BUG 2 — snap de olhar no pouso (1× por partida)
     this.keys = new Set();
     this.abilityPending = false;
     this.abilityTouchDown = false;
@@ -1106,6 +1114,13 @@ export class Game3D {
     if (!p?.trainOnboard || this.ended) return;
     if (this.online) { this.net?.sendDoorJump?.(); return; }
     if (this.sim.doorJump?.()) {
+      // BUG 2 — ao pousar do salto controlado o olhar vira PARA O CENTRO:
+      // a pose yaw da sim é sobrescrita por input.yaw no próximo step e o
+      // cliente nunca a sincronizava — o jogador pousava olhando para onde
+      // estava olhando no trem (yaw 0 = -Z), de costas para a vitrine em
+      // ~40% dos saltos. O snap é 1× no pouso; depois o jogador olha livre.
+      this.input.yaw = faceCenterYaw(p.x, p.z);
+      this._landingYawApplied = true;
       this.audio?.wind?.(true, 0.2);
       this.hud.feed('ZU', 'SALTO CONTROLADO — antes da parada do vagão. Acidentes prevenidos: batida, descarrilamento, incêndio, colisão. Escudo de pouso: 15 s.', 'warn');
     } else {
@@ -2268,6 +2283,7 @@ export class Game3D {
           this.hud.killfeed(e.by ?? (e.kind === 'quantum' ? 'ANOMALIA' : 'RING'), e.target, false, false);
           break;
         case 'matchStart':
+          this._landingYawApplied = false; // BUG 2 — nova partida, novo snap de olhar no pouso
           this.hud.feed('ZU', `Partida iniciada. Seed ${e.seed}. Bots no ring: ${e.bots}.`, 'warn');
           // Fase 12 — remotos entram na partida AQUI (modal ZU fecha, trem
           // sincronizado pelo startedAt do servidor). O iniciador local já
@@ -2278,9 +2294,21 @@ export class Game3D {
         // desbloqueio de combate (offline emite da sim; online chega pelos
         // eventos da sala autoritativa).
         case 'wagonArrived':
+          // BUG 2 — desembarque na estação: olhar vira PARA O CENTRO (1× por
+          // partida; se o jogador já saltou, o zuEarlyJump/doorJump já aplicou).
+          if (!this._landingYawApplied && this.sim.player && !this.sim.player.trainOnboard && e.wagon === (this.sim.player.wagon ?? 0)) {
+            this.input.yaw = faceCenterYaw(this.sim.player.x, this.sim.player.z);
+            this._landingYawApplied = true;
+          }
           this.hud.feed('ZU', `Vagão ${Number(e.wagon ?? 0) + 1} parou na estação — ${e.disembarked ?? 0} operativo(s) desembarcaram (escudo de pouso: ${e.graceS ?? 15}s).`, 'warn');
           break;
         case 'zuEarlyJump':
+          // BUG 2 — salto controlado (caminho online: o servidor emite o
+          // evento; offline o #requestDoorJump já aplicou o snap direto).
+          if (!this._landingYawApplied && (e.id === undefined || e.id === 'player')) {
+            this.input.yaw = faceCenterYaw(p.x, p.z);
+            this._landingYawApplied = true;
+          }
           this.hud.feed('ZU', `SALTO CONTROLADO registrado (vagão ${Number(e.wagon ?? 0) + 1}) — prevenido: ${(e.prevented ?? []).join(', ')}. Adentre a Safe Zone em ${e.shieldS ?? 15}s.`, 'warn');
           break;
         case 'trainArrived':
