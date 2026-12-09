@@ -850,5 +850,8 @@ export class HUD {
   hideEnd() { $('#endModal').classList.add('hidden'); }
   setMatchStatus(txt) { $('#matchStatus').textContent = txt; }
 
+  // Música por mundo (KTD): "tocando agora" discreto no HUD (null/'' esconde).
+  setNowPlaying(label) { const el = $('#nowPlaying'); if (el) el.textContent = label ?? ''; }
+
   dispose() { /* DOM é recriado a cada partida via location.reload-free reset */ }
 }
