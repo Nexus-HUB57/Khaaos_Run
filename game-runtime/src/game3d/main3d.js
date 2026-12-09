@@ -23,6 +23,7 @@ import { deathFall } from './entities3d.js';
 import { Effects } from './effects3d.js';
 import { GameAudio } from './audio3d.js';
 import { loadAudioMix, saveAudioMix } from './audiomix.js'; // Fase 19 — mixagem KR_AUDIO_*
+import { loadMusicVolume, saveMusicVolume, musicSlotForWorld, DEFAULT_MUSIC_VOLUME } from './worldMusic.js'; // Música por mundo (KTD)
 import { FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, DRS_MIN, DRS_MAX, postFxPlanFor, splitFrameDt } from './perf3d.js'; // Fase 35 — DRS + auto-tier
 import { loadGfxSettings, saveGfxSettings, effectiveBaseTier } from './gfxsettings.js'; // Fase 35 — settings KR_GFX_*
 import { HUD, shieldStatusText } from './hud3d.js';
@@ -152,6 +153,16 @@ export class Game3D {
     });
     this.hud.audio = this.audio;
     this.hud.onViewToggle = () => this.toggleView(); // Task 62 — botão ◉ VISTA
+    // Música por mundo (KTD — "Kháirus the Dragon"): volume persistido
+    // (KR_AUDIO_MUSIC) + "tocando agora" no HUD. Autoplay: o navegador só
+    // permite áudio após gesto do usuário — o primeiro clique/tecla
+    // desbloqueia a faixa do lobby; startMatch troca p/ trem/mundo. Sem
+    // gesto a faixa fica pendente (nunca quebra o jogo nem o lobby).
+    this.audio.music.setVolume(loadMusicVolume());
+    this.audio.music.onNowPlaying = (label) => this.hud.setNowPlaying(label);
+    const unlockMusic = () => { this.audio.music.unlock(); this.audio.playMusic('lobby'); };
+    document.addEventListener('pointerdown', unlockMusic, { once: true });
+    document.addEventListener('keydown', unlockMusic, { once: true });
     // Task 61 — look/aim touch: o pad direito entrega Δpixels; aqui vira yaw/pitch
     // com a MESMA convenção, sensibilidade e clamp do mousemove (initInput) —
     // incluindo a razão de ADS (~0.52×) e a sensibilidade do painel KR_GFX.
@@ -212,6 +223,29 @@ export class Game3D {
         if (out) out.textContent = `${input.value}%`;
       });
     }
+    // Música por mundo (KTD): slider próprio + botão de mudo (KR_AUDIO_MUSIC).
+    // Canal separado dos 4 canônicos — o contrato da Fase 19 não muda. Sem
+    // tecla de mudo: M já é o mapa tático (TACTICAL_HOTKEY).
+    const musicInput = panel.querySelector('input[type="range"][data-music="volume"]');
+    const musicOut = panel.querySelector('[data-out="music"]');
+    const musicMute = panel.querySelector('#musicMuteBtn');
+    const syncMusic = () => {
+      const m = this.audio?.music;
+      if (musicInput) musicInput.value = String(Math.round((m?.volume ?? DEFAULT_MUSIC_VOLUME) * 100));
+      if (musicOut) musicOut.textContent = `${musicInput?.value ?? Math.round(DEFAULT_MUSIC_VOLUME * 100)}%`;
+      if (musicMute) musicMute.textContent = m?.muted ? '♪ MÚSICA: MUDO' : '♪ MÚSICA: ON';
+    };
+    syncMusic();
+    musicInput?.addEventListener('input', () => {
+      const v = this.audio?.music.setVolume(Number(musicInput.value) / 100);
+      if (v !== undefined) saveMusicVolume(v);
+      syncMusic();
+    });
+    musicMute?.addEventListener('click', () => {
+      this.audio?.toggleMusicMute?.();
+      this.audio?.ui?.();
+      syncMusic();
+    });
   }
 
   // ---------- Fase 35 — painel de vídeo/performance (KR_GFX_*) ----------
@@ -1026,6 +1060,8 @@ export class Game3D {
     // → portas → chegada → grace 15 s). A cinemática curta permanece p/ o QTE
     // de descarrilamento (suite zu-derail-qte) — não é mais a entrada.
     this.startTrainRide();
+    // Música por mundo (KTD): a bordo toca a faixa do trem; no portal, a do mundo.
+    this.audio.playMusic(this.trainRide ? 'train' : musicSlotForWorld(this.scenario?.id));
   }
 
   // Fase 11 — cinemática do trem do ZU (offline e online; skippable).
@@ -1120,7 +1156,11 @@ export class Game3D {
   // vagão limpou a estação — SSOT zuRideFx.departGoneMs).
   #endTrainRide(reason) {
     if (!this.trainRide) return;
-    if (reason === 'arrived') this.hud.feed('ZU', 'COMBOIO NA ESTAÇÃO — aguarde a parada do SEU vagão (chegada a cada 5 s) para o desembarque na plataforma.', 'warn');
+    if (reason === 'arrived') {
+      this.hud.feed('ZU', 'COMBOIO NA ESTAÇÃO — aguarde a parada do SEU vagão (chegada a cada 5 s) para o desembarque na plataforma.', 'warn');
+      // Música por mundo (KTD): chegou à estação — a faixa do mundo assume.
+      this.audio.playMusic(musicSlotForWorld(this.scenario?.id));
+    }
   }
 
   // Task 53/68 — HUD do protocolo por frame (countdown do grace + fases a bordo
@@ -1236,6 +1276,9 @@ export class Game3D {
     if (this.firstPersonRig) this.firstPersonRig.visible = this.viewMode === 'fps';
     this.audio.stopAllSurvival?.(); // Fase 18 — camadas de hazard morrem com a partida
     this.audio.stinger(win);
+    // Música por mundo (KTD): vitória toca a faixa de vitória; na derrota
+    // a música para (o espectador acompanha o resto em silêncio musical).
+    if (win) this.audio.playMusic('victory'); else this.audio.stopMusic();
     this.hud.setMatchStatus(win ? 'SOBREVIVENTE' : 'ELIMINADO');
     this.hud.showEnd(win, stats);
     if (document.pointerLockElement) document.exitPointerLock();
@@ -2261,6 +2304,8 @@ export class Game3D {
           break;
         case 'zuEarlyJump':
           this.hud.feed('ZU', `SALTO CONTROLADO registrado (vagão ${Number(e.wagon ?? 0) + 1}) — prevenido: ${(e.prevented ?? []).join(', ')}. Adentre a Safe Zone em ${e.shieldS ?? 15}s.`, 'warn');
+          // Música por mundo (KTD): saltou do trem — a faixa do mundo assume.
+          this.audio.playMusic(musicSlotForWorld(this.scenario?.id));
           break;
         case 'trainArrived':
           this.hud.feed('ZU', `ÚLTIMO VAGÃO na estação — desembarque concluído. Combate liberado em ${e.graceS ?? 15}s (grace global).`, 'warn');
@@ -2315,6 +2360,9 @@ export class Game3D {
           // Task 67 — a paisagem sonora segue a fase: pássaros esvaziam, pressão
           // do anel cresce, mar de Arukheea engrossa para o tsunami (cânon).
           this.audio.setZonePhase?.((e.pulse ?? 1) - 1, e.phaseName);
+          // Música por mundo (KTD): o último pulso (5/5 — Colapso ZU) troca
+          // p/ a faixa do ring final; os pulsos 1–4 mantêm a do mundo.
+          if ((e.pulse ?? 1) >= 5) this.audio.playMusic('final');
           const fase = e.phaseName ? ` Fase oficial: ${e.phaseName}.` : '';
           const destino = e.finalName ? ` O anel fecha em direção ao ${e.finalName}.` : '';
           this.hud.feed('PULSO', `Anel recalibrado. Setor seguro: ${Math.round(e.target)}m.${fase}${destino}`, 'warn');
