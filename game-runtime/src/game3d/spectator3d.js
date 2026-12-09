@@ -777,7 +777,7 @@ function createSpectatorGame(Game3D) {
       this.hud.sim = this.view;
       this.remote = remote;
       this.camMode = remote.camera;
-      // HUD de espectador substitui o HUD de jogador (painéis escondidos via body.spectating)
+      // HUD de espectador substitui o HUD de jogador (painéis escondidos via body.spectating-remote — Reteste 09-12)
       this.specHud = new SpectatorHUD({
         onCamera: (mode) => { this.camMode = mode; remote.setCamera(mode, this.camMode === 'FOLLOW_PLAYER' ? remote.followPlayerId : null); },
         onFollowCycle: (dir) => { const f = remote.cycleFollow(dir); if (f) this.camMode = 'FOLLOW_PLAYER'; },
@@ -812,7 +812,7 @@ function createSpectatorGame(Game3D) {
       // rig FPS nunca aparece na transmissão (mãos flutuando na frente da câmera)
       this.firstPersonRig.visible = false;
       this.playerOp.group.visible = false;
-      document.body.classList.add('spectating');
+      document.body.classList.add('spectating-remote');
       this.zuOpen = false;
       this.hud.hideZu();
       this.hud.hideSpectator();
@@ -899,7 +899,7 @@ function createSpectatorGame(Game3D) {
     dispose() {
       this.remote.dispose();
       this.specHud.hide();
-      document.body.classList.remove('spectating');
+      document.body.classList.remove('spectating-remote');
     }
   };
 }
