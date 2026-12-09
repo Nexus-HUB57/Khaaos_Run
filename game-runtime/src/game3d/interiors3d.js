@@ -459,6 +459,9 @@ export function buildShellHost(s, spec, m) {
       else if (face === 'right') mesh.position.set(w / 2 - T / 2, y, u);
       else mesh.position.set(-w / 2 + T / 2, y, u);
       if (!noShadow) mesh.castShadow = mesh.receiveShadow = true;
+      // Reteste 08-12 — detalhe fino de shell (LOD): vidro e caixilho somem
+      // antes do casco (shellDetailM), sem remover nenhum marco.
+      mesh.userData.shellDetail = true;
       host.add(mesh);
       return mesh;
     };
@@ -497,6 +500,7 @@ export function buildShellHost(s, spec, m) {
         if (face === 'left') j.position.set(-w / 2 + T / 2, (dh + .1) / 2, u);
         if (face === 'right') j.position.set(w / 2 - T / 2, (dh + .1) / 2, u);
         j.castShadow = true;
+        j.userData.shellDetail = true; // Reteste 08-12 — detalhe fino de shell (LOD)
         host.add(j);
       };
       jamb(doorC - dw / 2 - .07);
@@ -529,6 +533,7 @@ export function buildShellHost(s, spec, m) {
         horizontal ? leafW : leafThick, leafH, horizontal ? leafThick : leafW), matPanel);
       panel.position.set(horizontal ? offU : 0, leafH / 2, horizontal ? 0 : offU);
       panel.castShadow = panel.receiveShadow = true;
+      panel.userData.shellDetail = true; // Reteste 08-12 — detalhe fino de shell (LOD)
       leaf.add(panel);
       // travessas horizontais + diagonal (leitura de porta de madeira; no metal
       // viram NERVURAS de reforço — leitura de folha industrial)
@@ -537,6 +542,7 @@ export function buildShellHost(s, spec, m) {
           horizontal ? leafW * .92 : leafThick + .04, .16, horizontal ? leafThick + .04 : leafW * .92), matBrace);
         bMesh.position.set(horizontal ? offU : 0, by, horizontal ? 0 : offU);
         bMesh.castShadow = true;
+        bMesh.userData.shellDetail = true; // Reteste 08-12 — detalhe fino de shell (LOD)
         leaf.add(bMesh);
       };
       brace(leafH * .22);
@@ -547,6 +553,7 @@ export function buildShellHost(s, spec, m) {
       diag.rotation.z = horizontal ? .52 : 0;
       diag.rotation.x = horizontal ? 0 : .52;
       diag.castShadow = true;
+      diag.userData.shellDetail = true; // Reteste 08-12 — detalhe fino de shell (LOD)
       leaf.add(diag);
       // maçaneta (lado oposto à dobradiça, 1,05 m)
       const handleX = -hingeSide * (leafW - .18);
@@ -554,6 +561,7 @@ export function buildShellHost(s, spec, m) {
       if (horizontal) handle.position.set(handleX, 1.05, 0);
       else { handle.position.set(0, 1.05, handleX); handle.rotation.y = Math.PI / 2; }
       handle.castShadow = true;
+      handle.userData.shellDetail = true; // Reteste 08-12 — detalhe fino de shell (LOD)
       leaf.add(handle);
       // sinal de abertura: folha gira PARA DENTRO do interior (−normal)
       // front/back: interior = ±Z local; left/right: interior = ∓X local

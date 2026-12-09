@@ -808,8 +808,26 @@ export class Game3D {
       if (u._v0 === undefined) u._v0 = o.visible;            // visibilidade base do jogo
       if (!u._v0) return;                                    // nunca força o que o jogo esconde
       o.getWorldPosition(wp);
+      // Reteste 08-12: o detalhe da FOLHA da porta vive aninhado (pivot → leaf
+      // → mesh) e o parent.name não é 'shell:' — sem subir a árvore ele cairia
+      // no raio de prop (110 m) e a porta sumiria antes do batente. Sobe até
+      // o host 'shell:' quando o mesh é detalhe de shell.
+      let cullName = o.parent?.name || o.name || '';
+      if (u.shellDetail && !String(cullName).startsWith('shell:')) {
+        let p = o.parent;
+        while (p) { if (String(p.name || '').startsWith('shell:')) { cullName = p.name; break; } p = p.parent; }
+      }
       // Fase 12: o raio de culling das shells escala com o mundo (320 → 716 m no CIGKV) — sem isso as cascas da borda sumiriam dentro do anel maior.
-      const radius = cullRadiusFor({ name: o.parent?.name || o.name || '', worldY: wp.y, shellM: Math.round(CULL.shellM * linearScaleFor(this.scenario.id)) });
+      // Reteste 08-12: o DETALHE fino das shells (vidro, batente, folha de
+      // porta — userData.shellDetail) usa shellDetailM (150 → 335 m no CIGKV):
+      // o casco (skyline/marcos) continua visível até 716 m, só o detalhe
+      // fino some — −22% de meshes visíveis no spawn, sem remover nenhum marco.
+      const radius = cullRadiusFor({
+        name: cullName, worldY: wp.y,
+        shellM: Math.round(CULL.shellM * linearScaleFor(this.scenario.id)),
+        shellDetail: !!u.shellDetail,
+        shellDetailM: Math.round(CULL.shellDetailM * linearScaleFor(this.scenario.id)),
+      });
       if (radius == null) { o.visible = true; return; }      // céu/montanhas: SEMPRE
       // T71 FIX regressão: meshes GRANDES (terreno 440 m, domo, shells) têm o
       // CENTRO além do raio com o jogador EM CIMA — cull pela bounding sphere
