@@ -25,6 +25,7 @@ import { GEAR_LIMITS, GEAR_NAMES, GEAR_ARMOR_BONUS, gearFromArmor, deathBoxConte
 // Fase 30/31/32 — anexos generalizados, skins míticas por arma e raridade dos anexos
 import { attachmentStats, mythicStageFromKills, MYTHIC_STAGE_NAMES, ATTACHMENTS, mythicSkinFor, attachmentRarityFor } from './attachments3d.js';
 import { ZU_TRAIN, COMBAT_UNLOCK_MS, LAST_WAGON_STOP_MS, zuTrainPhase, doorWindowOpen, wagonOfIndex, wagonSeatOfIndex, wagonStopMs, wagonJumpWindowOpen, trainRoute, safeJumpPose, platformSlotPose, seedHashOf, ZU_ACCIDENTS } from '../shared/zuTrain.js'; // Task 53/68 — protocolo oficial de entrada ZU (vagões + salto controlado + escudo)
+import { drawZuEvent } from '../shared/zuInterior.js'; // Fase 9a — evento aleatório do Zu por ring (sorteio determinístico da seed)
 import { ZU_ARMORY, armoryLootInstances, armoryActivate } from '../shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL na chegada
 import { scheduleFor, phaseStateAt, centerDrift, linearScaleFor, arenaRingStartFor } from './safeZone.js'; // Fase 61 — zona segura no cânon de cada mundo; Fase 12 — escala do mundo
 import { attachmentsForDrop } from '../shared/weapons.js';
@@ -663,6 +664,10 @@ export class KhaaosSim3D {
     // F68 — vagão de armamentos com LOOT REAL: instâncias dormentes (active:false)
     // + trava idempotente do despertar NA CHEGADA (stepTrain → armoryActivate).
     this.zuArmoryLoot = null; this.zuArmoryOpen = false;
+    // Fase 9a — EVENTO ALEATÓRIO DO ZU por ring: sorteado no start() a partir
+    // da seed (drawZuEvent — determinístico); warn/fired idempotentes; dotT =
+    // segundos restantes do DoT do incêndio (só a bordo).
+    this.zuEvent = null; this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
     this.combatLockedUntil = 0; this.combatUnlockedAnnounced = false;
     this.spawnProtectT = 0; // Reteste 08-12 — janela de proteção de spawn (s de jogo desde o desbloqueio)
     this.airdrop = !!airdrop; // Compatibilidade explícita; ingresso aéreo legado desativado por padrão.
@@ -1055,6 +1060,10 @@ export class KhaaosSim3D {
           this.bots[i].zuShieldT = 0;
         }
         this.lastWagonArrived = -1;
+        // Fase 9a — sorteio do EVENTO DO ZU deste ring (seed determinística —
+        // cliente e autoridade chegam ao MESMO evento sem trocar mensagem).
+        this.zuEvent = drawZuEvent(this.seed);
+        this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
       } else {
         // Reteste 08-12 — modo portal NÃO tinha grace, escudo nem trava de
         // combate: os bots engajavam no tick 0 e o jogador era nocauteado em
@@ -1083,6 +1092,8 @@ export class KhaaosSim3D {
           wagonCapacity: ZU_TRAIN.WAGON_CAPACITY,
           wagonGapMs: ZU_TRAIN.WAGON_GAP_MS,
           lastWagonStopMs: LAST_WAGON_STOP_MS,
+          // Fase 9a — evento sorteado deste ring (a apresentação lê daqui)
+          zuEvent: this.zuEvent,
         } : {}),
       });
     }
@@ -1203,7 +1214,7 @@ export class KhaaosSim3D {
     // liberado: rota/portas/grace não consomem tempo de jogo (o Ring começa a
     // contar APÓS o desbloqueio — protocolo oficial do ZU).
     if (!this.#combatLocked()) this.time = Math.max(0, this.time - dt);
-    if (this.trainT !== null) { this.trainT += dt; this.#stepTrainProtocol(); }
+    if (this.trainT !== null) { this.trainT += dt; this.#stepTrainProtocol(dt); }
     this.#stepZuShields(dt); // Task 68 — decaimento do escudo de pouso (15 s)
     // Reteste 08-12 — decaimento da proteção de spawn (30 s após o desbloqueio)
     if ((this.spawnProtectT ?? 0) > 0) this.spawnProtectT = Math.max(0, this.spawnProtectT - dt);
@@ -2234,7 +2245,7 @@ export class KhaaosSim3D {
     // e da penalidade de estar FORA DA SAFE ZONE (ring) — 15 s para adentrá-la.
     // Dano ambiental do mundo (acid/tsunami/spore/smoke) segue canônico.
     if ((bot.zuShieldT ?? 0) > 0 && (ownerId || kind === 'ring')) return;
-    if (bot.armor > 0 && kind !== 'acid' && kind !== 'tsunami' && kind !== 'spore' && kind !== 'smoke') { const soak = Math.min(bot.armor, dmg * 0.6); bot.armor -= soak; dmg -= soak; }
+    if (bot.armor > 0 && kind !== 'acid' && kind !== 'tsunami' && kind !== 'spore' && kind !== 'smoke' && kind !== 'zu-event') { const soak = Math.min(bot.armor, dmg * 0.6); bot.armor -= soak; dmg -= soak; }
     bot.life -= dmg;
     if (ownerId) bot.lastHitBy = ownerId;
     if (bot.life <= 0) {
@@ -2291,7 +2302,9 @@ export class KhaaosSim3D {
       p.temporaryArmor -= soak; dmg -= soak;
     }
     // Fase 42 — mantos ambientais (ácido/tsunami/esporos/fumaça) furam blindagem
-    if (p.armor > 0 && kind !== 'ring' && kind !== 'acid' && kind !== 'tsunami' && kind !== 'spore' && kind !== 'smoke') { const soak = Math.min(p.armor, dmg * 0.6); p.armor -= soak; dmg -= soak; }
+    // Fase 9a — o evento do Zu ('zu-event') também é ambiental: o dano leve do
+    // incidente não é absorvido pela blindagem (valor exato, pinado em teste).
+    if (p.armor > 0 && kind !== 'ring' && kind !== 'acid' && kind !== 'tsunami' && kind !== 'spore' && kind !== 'smoke' && kind !== 'zu-event') { const soak = Math.min(p.armor, dmg * 0.6); p.armor -= soak; dmg -= soak; }
     p.life -= dmg;
     this.emit('hurt', { amount: dmg, from: ownerId, kind, life: Math.max(0, p.life) });
     if (p.life <= 0) {
@@ -2784,8 +2797,40 @@ export class KhaaosSim3D {
   // dos bots, chegada ESCALONADA dos vagões (a cada 5 s — desembarque
   // obrigatório daquele vagão em slots anti-colisão da plataforma) e
   // desbloqueio de combate (último vagão + 15 s).
-  #stepTrainProtocol() {
+  #stepTrainProtocol(dt = 0) {
     const elapsedMs = this.trainT * 1000;
+    // Fase 9a — EVENTO ALEATÓRIO DO ZU (sorteio por ring, seed determinística):
+    // aviso 1,2 s antes, disparo no atMs, dano LEVE (≤10 VL no total) só a
+    // quem está A BORDO; quem saltou antes escapa (counterplay). Nunca mata
+    // sozinho (100 VL de partida), nunca trava portas/salto/desembarque/
+    // combate — o jogador joga normalmente depois do evento. Idempotente.
+    const ev = this.zuEvent;
+    if (ev) {
+      if (!this.zuEventWarned && elapsedMs >= ev.warnAtMs) {
+        this.zuEventWarned = true;
+        this.emit('zuEventWarn', { kind: ev.kind, label: ev.label, atMs: ev.atMs, text: ev.warnText });
+      }
+      if (!this.zuEventFired && elapsedMs >= ev.atMs) {
+        this.zuEventFired = true;
+        this.zuEventDotT = ev.dotS;
+        this.emit('zuEvent', { kind: ev.kind, label: ev.label, atMs: ev.atMs, damageVL: ev.damageVL, dotDps: ev.dotDps, dotS: ev.dotS, text: ev.text });
+        // dano instantâneo (acidente 5 / bomba 8) — ambiental, sem autor
+        if (ev.damageVL > 0) {
+          if (this.player.alive && this.player.trainOnboard) this.#hurtPlayer(ev.damageVL, null, 'zu-event');
+          for (const b of this.bots) if (b.alive && b.trainOnboard) this.#damageBot(b, ev.damageVL, null, false, 'zu-event');
+        }
+      }
+      // DoT do incêndio: 2 VL/s por 5 s, só enquanto a bordo (saltar = escapar)
+      if (this.zuEventDotT > 0 && ev.dotDps > 0) {
+        const step = Math.min(this.zuEventDotT, dt);
+        this.zuEventDotT = Math.max(0, this.zuEventDotT - dt);
+        const tick = step * ev.dotDps;
+        if (tick > 0) {
+          if (this.player.alive && this.player.trainOnboard) this.#hurtPlayer(tick, null, 'zu-event');
+          for (const b of this.bots) if (b.alive && b.trainOnboard) this.#damageBot(b, tick, null, false, 'zu-event');
+        }
+      }
+    }
     if (doorWindowOpen(elapsedMs)) {
       for (let i = 0; i < this.bots.length; i++) {
         const b = this.bots[i];
@@ -2857,6 +2902,8 @@ export class KhaaosSim3D {
         wagons: ZU_TRAIN.WAGONS, wagonCapacity: ZU_TRAIN.WAGON_CAPACITY, wagonGapMs: ZU_TRAIN.WAGON_GAP_MS,
         lastWagonStopMs: LAST_WAGON_STOP_MS, wagon: this.player.wagon ?? null,
         shieldS: Math.round((this.player.zuShieldT ?? 0) * 10) / 10,
+        // Fase 9a — evento sorteado deste ring (autoridade online lê daqui)
+        zuEvent: this.zuEvent ?? null,
       } : null,
       survival: { type: this.scenario.survival?.type ?? null, active: this.quantumActive || this.tsunamiActive || this.sporeActive || this.smokeActive, remaining: this.quantumRemaining || this.tsunamiRemaining || this.sporeRemaining || this.smokeRemaining, anchors: this.world.quantumAnchors ?? [] },
       ring: { ...this.ring }, player: structuredClone(this.player),

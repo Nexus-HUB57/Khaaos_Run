@@ -135,12 +135,12 @@ test('F72 — todas as partes DENTRO do envelope do salão (sem atravessar pared
 
 // ---------- Integração TrainRide ----------
 
-test('F72 — TrainRide: 7 InstancedMesh novos com contagens canônicas (10/20) e cores de identidade', () => {
+test('F72 — TrainRide: 7 InstancedMesh novos com contagens canônicas (100/200) e cores de identidade', () => {
   const scene = makeScene();
   const ride = new TrainRide({ scene, route: ROUTE });
-  assert.equal(ride._pelvisIM.count, 10, '10 pelves (um por operativo)');
+  assert.equal(ride._pelvisIM.count, 100, '100 pelves (um por lugar do protocolo 10×10)');
   for (const im of [ride._thighIM, ride._shinIM, ride._footIM, ride._upperArmIM, ride._forearmIM, ride._handIM]) {
-    assert.equal(im.count, 20, '2 instâncias por membro par × 10 lugares');
+    assert.equal(im.count, 200, '2 instâncias por membro par × 100 lugares');
   }
   assert.ok(ride._upperArmIM.instanceColor, 'braços com IDENTIDADE (colete do operativo)');
   assert.ok(ride._forearmIM.instanceColor, 'antebraços com IDENTIDADE (pele)');

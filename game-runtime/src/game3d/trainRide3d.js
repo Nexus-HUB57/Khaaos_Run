@@ -73,11 +73,26 @@
 //     24 m) — paralaxe REAL sob o comboio (fim do "diorama" do viaduto);
 //   • VIDRO REAL: janelas transparentes (vagão da câmera + vagões traseiros)
 //     com brilho quente interno — o mundo e a via passam ATRAVÉS das janelas.
-// Fase 6 — TREM DO ZU POR MUNDO (SSOT src/shared/zuTrainTheme.js): o
-// comboio troca de identidade por mundo — carcaça, lituraria, stripe,
-// vidro, luz da cabine e lugar 0 — SÓ por cor/luz dos materiais que já
-// existem (zero mesh nova, zero draw call nova). Default CIGKV = aparência
-// exata pré-Fase 6. Geometria, protocolo, fases, poses e orçamento intactos.
+//
+// Fase 9a — O ZU POR DENTRO (bancos corridos + revestimento + evento do ring):
+//   • BANCOS CORRIDOS MILITARES no lugar das poltronas (F68): 2 bancos por
+//     vagão (um por lateral, 5 lugares cada — 100 lugares do protocolo
+//     10×10), chapa de aço + ripas, encosto RETO, pés de aço, sem pedestal,
+//     sem coxim individual, sem apoio de cabeça, sem braços. A identidade do
+//     operativo sobrevive como MARCADOR colorido na borda do banco (lugar 0
+//     = âmbar, o do jogador). Os bancos existem em TODOS os 10 vagões; os
+//     passageiros ocupam só os lugares do protocolo (operativeCount —
+//     jogador + bots; default 10 = vagão da câmera, como antes).
+//   • REVESTIMENTO (fim do interior artificial): lambril rebitado, faixas
+//     antiderrapantes no piso, nervuras no teto, bagageiro, barra de apoio e
+//     luz de emergência — com a identidade do mundo POR DENTRO (cores do
+//     tema #454 quando injetado, default CIGKV canônico) e o desgaste da
+//     errata p. 44 (tinta descascada, bancos gastos — não um salão novo).
+//   • EVENTO ALEATÓRIO DO ZU por ring (SSOT src/shared/zuInterior.js):
+//     acidente / incêndio / bomba, sorteado pela seed — aviso (alarme + luz
+//     piscando) 1,2 s antes, disparo com luz do evento + fumaça/fogo +
+//     tremor + som, dano leve (≤10 VL) só a bordo. Nunca mata sozinho, nunca
+//     trava portas/salto/combate — quem saltou antes escapa.
 import * as THREE from 'three';
 import { ZU_TRAIN, zuTrainPhase, doorWindowOpen, trainPoseAtInto, trainDoorJumpPose } from '../shared/zuTrain.js';
 import { ZU_ARMORY } from '../shared/zuArmory.js';
@@ -92,6 +107,10 @@ import {
   // F72 — viagem habitada: lugares canônicos, anatomia sentada e POV interno
   CAMERA_WAGON_SEATS, seatAnatomyPose, interiorEyeLocal,
 } from '../shared/zuRideFx.js';
+// F9a — interior do Zu: bancos corridos, revestimento e evento do ring (SSOT)
+import {
+  ZU_INTERIOR, occupiedBenchSeats, zuInteriorDressing, zuEventStateAt,
+} from '../shared/zuInterior.js';
 
 const FLOOR_Y = 4.2;          // piso do vagão no viaduto (m)
 const EYE_Y = 1.5;            // altura do olhar dentro do vagão
@@ -121,13 +140,26 @@ function mat(color, { metal = 0.55, rough = 0.55, emissive = null, emissiveInten
 }
 
 export class TrainRide {
-  constructor({ scene, route, startAt = 0, onJump = null, onDone = null, onPhase = null, armoryPlan = null, audio = null, worldId = 'CIGKV' } = {}) {
+  constructor({ scene, route, startAt = 0, onJump = null, onDone = null, onPhase = null, armoryPlan = null, audio = null,
+    // F9a — interior do Zu: mundo (default CIGKV = aparência exata pré-Fase 9a),
+    // tema no formato da #454 (zuTrainTheme.js — quando injetado, o interior
+    // veste as cores do mundo; sem ele, o default CIGKV), nº de operativos a
+    // bordo (jogador + bots; default 10 = vagão da câmera, como antes) e o
+    // EVENTO sorteado do ring (drawZuEvent da sim/autoridade; null = sem
+    // evento — a apresentação nunca sorteia sozinha).
+    worldId = 'CIGKV', theme = null, operativeCount = ZU_TRAIN.WAGON_CAPACITY, zuEvent = null } = {}) {
     this.scene = scene; this.route = route;
-    // Fase 6 — identidade do trem POR MUNDO (SSOT src/shared/zuTrainTheme.js):
-    // só cores/materiais/luz — geometria, protocolo, fases e poses intactos.
-    // Default CIGKV = aparência exata pré-Fase 6 (testes F67/F68/F72 pinam).
     this.theme = resolveTrainTheme(worldId);
     this.worldId = this.theme.worldId;
+    // F9a — revestimento do interior derivado do tema (ou do default CIGKV).
+    // BUG (Fase 9a): derivava do parâmetro `theme` (null quando só vem o
+    // worldId — o caminho real do main3d e do teste F6), então o interior
+    // era SEMPRE CIGKV, em todo mundo. O tema injetado continua vencendo
+    // quando existe; sem ele, usa o tema RESOLVIDO do worldId.
+    this.dressing = zuInteriorDressing(theme ?? this.theme);
+    this.zuEvent = (zuEvent && typeof zuEvent === 'object') ? zuEvent : null;
+    this.operativeCount = Math.max(0, Math.min(ZU_INTERIOR.TOTAL_SEATS, Math.floor(Number(operativeCount) || 0)));
+    this._eventState = 'idle'; this.eventShake = 0;
     // F70 — áudio procedural da viagem (injetado pelo main3d; mock-safe: a
     // classe nunca exige os métodos — chama com ?. e o motor sintetiza).
     this.audio = audio;
@@ -193,7 +225,20 @@ export class TrainRide {
     const CLASP = mat(0x42d9de, { metal: .3, rough: .3, emissive: 0x42d9de, emissiveIntensity: 1.0 });
     const FLOOR_C = mat(0x3a3f49, { metal: .3, rough: .7 });
     const PEOPLE = mat(0xffffff, { metal: .02, rough: .75 }); // F72 — cor por INSTÂNCIA (colete/pele do operativo)
-    const M = { STEEL, DARK, AMBER, GLOW, LITWIN, GLASS, WINGLASS, WINGLASS_IM, RUBBER, CONCRETE, CRATE, CLASP, FLOOR_C, PEOPLE };
+    // F9a — REVESTIMENTO do interior (derivado do tema do mundo; default CIGKV
+    // = valores exatos pré-Fase 9a): lambril rebitado, banco de aço militar e
+    // ripas — tinta descascada da errata p. 44, não um salão novo.
+    const PANEL = mat(this.dressing.panel, { metal: .6, rough: .55 });
+    const PANEL_D = mat(this.dressing.panelDark, { metal: .5, rough: .65 });
+    const BENCH = mat(this.dressing.benchMetal, { metal: .7, rough: .5 });
+    const BENCHSLAT = mat(this.dressing.benchSlat, { metal: .6, rough: .55 });
+    const MARKER = mat(0xffffff, { metal: .2, rough: .5 }); // F9a — cor por INSTÂNCIA (identidade do operativo no banco)
+    // F9a — revestimento/FX instanciados (1 draw call cada): base branca p/
+    // cor por instância (DRESS), fumaça e fogo do evento (SMOKE/FIRE).
+    const DRESS = mat(0xffffff, { metal: .55, rough: .55 });
+    const SMOKE = new THREE.MeshStandardMaterial({ color: 0x1a1a1c, transparent: true, opacity: .55, roughness: 1, metalness: 0 });
+    const FIRE = new THREE.MeshStandardMaterial({ color: 0xff6a00, emissive: 0xff4d00, emissiveIntensity: 2.2, transparent: true, opacity: .9 });
+    const M = { STEEL, DARK, AMBER, GLOW, LITWIN, GLASS, WINGLASS, WINGLASS_IM, RUBBER, CONCRETE, CRATE, CLASP, FLOOR_C, PEOPLE, PANEL, PANEL_D, BENCH, BENCHSLAT, MARKER, DRESS, SMOKE, FIRE };
     this._mats = M;
     // F71 — registro da ESTEIRA DA VIA (travessas = shift uniforme;
     // pilares/capiteis/mastros/braços = ENROLADOS dentro do deck). Preenchido
@@ -225,12 +270,16 @@ export class TrainRide {
       ac: new THREE.BoxGeometry(2.0, .3, 1.8),
       vent: new THREE.BoxGeometry(.5, .16, .9),
       light: new THREE.BoxGeometry(6.5, .05, .42),
-      // F68 — anatomia do ASSENTO INDIVIDUAL (poltrona ferroviária)
-      seatPed: new THREE.BoxGeometry(.55, .14, .55),
-      seatCush: new THREE.BoxGeometry(.95, .16, .78),
-      seatBack: new THREE.BoxGeometry(.95, .60, .13),
-      seatHeadR: new THREE.BoxGeometry(.52, .20, .11),
-      seatArm: new THREE.BoxGeometry(.09, .34, .60),
+      // F9a — anatomia do BANCO CORRIDO MILITAR (transporte de tropa, não
+      // poltrona ferroviária): base longa de chapa + encosto reto + pés de
+      // aço + barra de apoio + marcador de identidade por lugar. A grade de
+      // lugares é a MESMA da SSOT (CAMERA_WAGON_SEATS) — só o móvel muda.
+      benchBase: new THREE.BoxGeometry(ZU_INTERIOR.BENCH_LEN_M, .12, ZU_INTERIOR.BENCH_DEPTH_M),
+      benchBack: new THREE.BoxGeometry(ZU_INTERIOR.BENCH_LEN_M, ZU_INTERIOR.BENCH_BACK_H_M, .08),
+      benchLeg: new THREE.BoxGeometry(.12, .24, .7),
+      benchMarker: new THREE.BoxGeometry(.5, .03, .12),
+      benchRail: new THREE.BoxGeometry(ZU_INTERIOR.BENCH_LEN_M, .05, .05),
+      dressPanel: new THREE.BoxGeometry(1, 1, 1), // F9a — caixa UNITÁRIA p/ revestimento instanciado (escala por instância, como o pier F71)
       crateGlow: new THREE.BoxGeometry(.42, .42, .42),
       // F72 — passageiro HABITADO (gramática Fase 9): tronco cônico V-taper +
       // crânio oval (fim dos volumes-caixa) e membros em CÁPSULA com juntas
@@ -300,32 +349,48 @@ export class TrainRide {
     put('sleeper', SLEEPER_COUNT, geo.sleeper, RUBBER);
     put('mast', 9, geo.mast, DARK);
     put('arm', 9, geo.arm, DARK);
-    // F68 — assentos INDIVIDUAIS por operativo (protocolo 10×10): anatomia
-    // completa em vez de blocos; coxim/encosto ganham IDENTIDADE (cor do
-    // colete do operativo daquele lugar) via instanceColor.
-    put('seatPed', W, geo.seatPed, DARK);                    // pedestal (10)
-    put('seatCush', W, geo.seatCush, FLOOR_C);               // coxim (10 — cor por operativo)
-    put('seatBack', W, geo.seatBack, FLOOR_C);               // encosto (10 — cor por operativo)
-    put('seatHeadR', W, geo.seatHeadR, DARK);                // apoio de cabeça (10)
-    put('seatArm', W * 2, geo.seatArm, DARK);                // braços laterais (20)
-    put('torso', W, geo.torso, OPERATIVE);
+    // F9a — BANCOS CORRIDOS por operativo (protocolo 10×10): 2 bancos por
+    // vagão × 10 vagões = 100 lugares — o trem inteiro tem assento, não só o
+    // vagão da câmera. O MARCADOR ganha IDENTIDADE (cor do colete do
+    // operativo daquele lugar) via instanceColor; lugares vazios escrevem
+    // escala 0 no build (invisíveis, sem custo por frame).
+    put('benchBase', W * ZU_INTERIOR.BENCHES_PER_WAGON, geo.benchBase, BENCH);       // base de chapa (20)
+    put('benchBack', W * ZU_INTERIOR.BENCHES_PER_WAGON, geo.benchBack, BENCH);       // encosto reto (20)
+    put('benchLeg', W * ZU_INTERIOR.BENCHES_PER_WAGON * ZU_INTERIOR.BENCH_LEGS_PER_BENCH, geo.benchLeg, BENCHSLAT); // pés de aço (60)
+    put('benchMarker', W * ZU_TRAIN.WAGON_CAPACITY, geo.benchMarker, MARKER);        // identidade por lugar (100)
+    put('benchRail', W * ZU_INTERIOR.BENCHES_PER_WAGON, geo.benchRail, BENCHSLAT);   // barra de apoio (20)
+    // F9a — REVESTIMENTO instanciado (1 draw call — caixa unitária escalada
+    // por instância + cor por instância, como os piers F71): lambril (2) +
+    // faixas do piso (3) + nervuras do teto (3) + bagageiro (1) = 9
+    put('dressPanel', 9, geo.dressPanel, DRESS);
+    // F9a — FX DO EVENTO instanciados (1 draw call cada): fumaça (6) + fogo (3)
+    put('smokePuff', 6, new THREE.SphereGeometry(.5, 8, 6), SMOKE);
+    put('fireFlame', 3, new THREE.ConeGeometry(.35, .9, 8), FIRE);
+    // F9a — passageiros em TODOS os vagões (100 lugares; ocupados = protocolo)
+    // Base NEUTRA (OPERATIVE, não STEEL): o instanceColor MULTIPLICA a cor
+    // do material — com STEEL, fora do CIGKV o colete/pele seria tingido
+    // pela carcaça do mundo (contrato F6: base neutra sempre).
+    put('torso', W * ZU_TRAIN.WAGON_CAPACITY, geo.torso, OPERATIVE);
     // Reteste 08-12 — a cabeça do passageiro usava OPERATIVE (metal .82):
     // a instanceColor de pele (tons quentes) sobre base metálica lia como
     // ESFERA DOURADA sob o sol — a "figura dourada" vista ao vivo no Zu.
     // PEOPLE (metal .02, rough .75) é o material de pele fosca já usado nos
     // antebraços/mãos do mesmo passageiro; o capacete escuro completa a leitura.
-    put('head', W, geo.head, PEOPLE);
-    put('helmet', W, geo.helmet, DARK); // calota do capacete (10 — segue a cabeça)
+    // (Rebase #467: a #462 reescreve este arquivo — PEOPLE + capacete aplicados
+    // na linha nova dela; o torso segue OPERATIVE, base neutra do contrato F6.)
+    put('head', W * ZU_TRAIN.WAGON_CAPACITY, geo.head, PEOPLE);
+    put('helmet', W * ZU_TRAIN.WAGON_CAPACITY, geo.helmet, DARK); // calota do capacete (100 — segue a cabeça)
     // F72 — anatomia do ocupante SENTADO (7 coletores novos — cápsulas com
     // juntas esféricas): pelve, coxas, canelas, pés, braços, antebraços, mãos.
-    // 1 draw call por parte × 10 lugares (2 por membro par = 20 instâncias).
-    put('pelvis', W, geo.pelvis, DARK);
-    put('thigh', W * 2, geo.thigh, DARK);
-    put('shin', W * 2, geo.shin, DARK);
-    put('foot', W * 2, geo.foot, DARK);
-    put('upperArm', W * 2, geo.upperArm, PEOPLE);
-    put('forearm', W * 2, geo.forearm, PEOPLE);
-    put('hand', W * 2, geo.hand, PEOPLE);
+    // F9a — 1 draw call por parte × 100 lugares (2 por membro par = 200
+    // instâncias): os passageiros existem em TODOS os vagões do protocolo.
+    put('pelvis', W * ZU_TRAIN.WAGON_CAPACITY, geo.pelvis, DARK);
+    put('thigh', W * ZU_TRAIN.WAGON_CAPACITY * 2, geo.thigh, DARK);
+    put('shin', W * ZU_TRAIN.WAGON_CAPACITY * 2, geo.shin, DARK);
+    put('foot', W * ZU_TRAIN.WAGON_CAPACITY * 2, geo.foot, DARK);
+    put('upperArm', W * ZU_TRAIN.WAGON_CAPACITY * 2, geo.upperArm, PEOPLE);
+    put('forearm', W * ZU_TRAIN.WAGON_CAPACITY * 2, geo.forearm, PEOPLE);
+    put('hand', W * ZU_TRAIN.WAGON_CAPACITY * 2, geo.hand, PEOPLE);
     // F71 — piers da parede envidraçada (18: 10 na face −Z + 8 na face +Z)
     put('pier', 18, geo.pier, STEEL);
 
@@ -512,77 +577,179 @@ export class TrainRide {
     this.doorL.userData.window = addM(this.doorL, geo.pane.clone(), GLASS, { y: .45 });
     this.doorR.userData.window = addM(this.doorR, geo.pane.clone(), GLASS, { y: .45 });
     // interior: luzes de teto, ar-condicionado + vents, passeros e lugares
-    for (const lx of [-3.4, 2.6]) addM(wagon0, geo.light, LITWIN, { x: lx, y: FLOOR_Y + 2.35, z: 0 });
+    // F9a — as barras de luz do teto ganham material PRÓPRIO (clone do LITWIN):
+    // a luz de emergência do evento anima ESTE material (zero draw call nova;
+    // o LITWIN compartilhado com a locomotiva não é tocado).
+    const cabBarMat = mat(0xffcf7a, { metal: .1, rough: .3, emissive: this.dressing.windowGlow, emissiveIntensity: 1.15 });
+    this._cabBarMat = cabBarMat;
+    this._cabLightBars = [];
+    for (const lx of [-3.4, 2.6]) this._cabLightBars.push(addM(wagon0, geo.light, cabBarMat, { x: lx, y: FLOOR_Y + 2.35, z: 0 }));
     addM(wagon0, geo.vent, DARK, { x: 1.2, y: 8.52, z: 0 });   // vent do teto (sobre a calota)
     addM(wagon0, geo.vent, DARK, { x: 2.1, y: 8.52, z: 0 });
     for (const px of [0.7, 4.7]) addM(wagon0, new THREE.CylinderGeometry(.03, .03, 2.2, 8), RUBBER, { x: px, y: FLOOR_Y + 1.1, z: 1.35 });
     addM(wagon0, new THREE.BoxGeometry(12, .05, .05), RUBBER, { x: -1.5, y: FLOOR_Y + 1.85, z: -1.35 });
-    // F70 — LUZ REAL da cabine: 2 PointLights na cor da luz do mundo (Fase 6:
-    // no CIGKV é o quente 0xffd9a0) sob as barras de luz
+    // F70 — LUZ REAL da cabine: 2 PointLights sob as barras de luz, na cor do
+    // tema do mundo (default CIGKV quente 0xffd9a0). F9a — refs guardadas: o
+    // EVENTO do ring muda a cor/intensidade (alarme + luz do incidente).
+    this._cabLights = [];
     for (const lx of [-3.4, 2.6]) {
-      const cab = new THREE.PointLight(T.interiorLight, 16, 9.5, 1.9);
+      const cab = new THREE.PointLight(this.dressing.light, 16, 9.5, 1.9);
       cab.position.set(lx, FLOOR_Y + 2.15, 0);
       wagon0.add(cab);
+      this._cabLights.push(cab);
     }
-    // F68 — ASSENTOS INDIVIDUAIS POR OPERATIVO (protocolo 10×10): 5 assentos
-    // na fileira −Z + 5 no lado da porta, FRENTE A FRENTE como num salão real;
-    // cada lugar recebe a anatomia completa E a identidade do operativo que
-    // ocupa aquele lugar no protocolo (coxim/encosto na paleta do colete;
-    // lugar 0 = cor da lituraria do mundo, assinatura do jogador — Fase 6:
-    // no CIGKV é o âmbar 0xd99a2b; wagonSeatOfIndex(0) = 0).
-    const PLAYER_SEAT_HEX = T.seatPlayer;
+    // F9a — REVESTIMENTO instanciado (1 draw call — caixa unitária escalada
+    // por instância + cor por instância, como os piers F71): lambril
+    // rebitado (2), faixas antiderrapantes (3), nervuras do teto (3) e
+    // bagageiro (1) — tudo na cor do tema do mundo (default CIGKV). Os
+    // vagões traseiros recebem bancos + passageiros (visíveis pelo vidro);
+    // o revestimento completo vive no vagão da câmera, onde o jogador está.
+    // A luz de emergência do evento é a BARRA DE LUZ do teto (material
+    // próprio _cabBarMat — zero draw call nova).
+    const color = new THREE.Color();
+    const dressIM = bucket.dressPanel;
+    const dressSpecs = [
+      // [x, y, z, sx, sy, sz, cor]
+      [-.2, FLOOR_Y + .55, -1.56, 15.6, .5, .08, this.dressing.panel],
+      [-.2, FLOOR_Y + .55, 1.56, 15.6, .5, .08, this.dressing.panel],
+      [-5.5, FLOOR_Y + .02, 0, .5, .02, 2.9, this.dressing.panelDark],
+      [-2.2, FLOOR_Y + .02, 0, .5, .02, 2.9, this.dressing.panelDark],
+      [1.1, FLOOR_Y + .02, 0, .5, .02, 2.9, this.dressing.panelDark],
+      [-5.0, FLOOR_Y + 2.52, 0, .18, .06, 3.3, this.dressing.panelDark],
+      [0.0, FLOOR_Y + 2.52, 0, .18, .06, 3.3, this.dressing.panelDark],
+      [5.0, FLOOR_Y + 2.52, 0, .18, .06, 3.3, this.dressing.panelDark],
+      [-2.2, FLOOR_Y + 1.95, -1.15, 12, .06, .8, this.dressing.benchSlat],
+    ];
+    dressSpecs.forEach(([x, y, z, sx, sy, sz, hex], i) => {
+      dummy.position.set(x, y, z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(sx, sy, sz);
+      dummy.updateMatrix();
+      dressIM.setMatrixAt(i, dummy.matrix);
+      dressIM.setColorAt(i, color.setHex(hex));
+    });
+    dressIM.count = dressSpecs.length;
+    dressIM.instanceColor.needsUpdate = true;
+    this._dressIM = dressIM;
+    // F9a — FX DO EVENTO instanciados (1 draw call cada): 6 bolsões de
+    // fumaça + 3 chamas no fundo do vagão, ocultos (escala .001) até o
+    // disparo; o update anima as matrizes pela fase do evento.
+    const smokeIM = bucket.smokePuff, fireIM = bucket.fireFlame;
+    this._smokeIM = smokeIM; this._fireIM = fireIM;
+    this._smokeBase = [];
+    for (let i = 0; i < 6; i++) {
+      const bx = -6.5 + i * 2.2, by = FLOOR_Y + 2.0, bz = (i % 2 ? .6 : -.6);
+      this._smokeBase.push({ x: bx, y: by, z: bz });
+      dummy.position.set(bx, by, bz); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(.001); dummy.updateMatrix();
+      smokeIM.setMatrixAt(i, dummy.matrix);
+    }
+    smokeIM.count = 6;
+    this._fireBase = [];
+    for (let i = 0; i < 3; i++) {
+      const bx = -6.8 + i * .8, by = FLOOR_Y + .45, bz = -1.1;
+      this._fireBase.push({ x: bx, y: by, z: bz });
+      dummy.position.set(bx, by, bz); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(.001); dummy.updateMatrix();
+      fireIM.setMatrixAt(i, dummy.matrix);
+    }
+    fireIM.count = 3;
+    smokeIM.instanceMatrix.needsUpdate = true;
+    fireIM.instanceMatrix.needsUpdate = true;
+    // F9a — BANCOS CORRIDOS MILITARES (protocolo 10×10): 2 bancos por vagão
+    // em TODOS os 10 vagões (base + encosto reto + 3 pés + barra de apoio);
+    // o MARCADOR na borda do banco carrega a identidade do operativo
+    // (lugar 0 = âmbar, o do jogador — wagonSeatOfIndex(0) = 0). Lugares
+    // vazios escrevem escala 0 (invisíveis). A anatomia sentada continua a
+    // MESMA (seatAnatomyPose na grade canônica): só o móvel mudou.
+    const PLAYER_SEAT_HEX = this.dressing.playerMarker;
     const torsoIM = bucket.torso, headIM = bucket.head, helmetIM = bucket.helmet;
     this._torsoIM = torsoIM; this._headIM = headIM; this._helmetIM = helmetIM; // F70 — respiração por frame
-    const color = new THREE.Color();
-    for (let s = 0; s < ZU_TRAIN.WAGON_CAPACITY; s++) {
-      const anchor = CAMERA_WAGON_SEATS[s];                 // F72 — FONTE ÚNICA dos 10 lugares
-      const sx = anchor.sx, sz = anchor.sz;
-      const face = anchor.face;                             // fileiras frente a frente
-      const seatHex = s === 0 ? PLAYER_SEAT_HEX : vestColors[s % vestColors.length];
-      add('seatPed', sx, FLOOR_Y + .07, sz);
-      add('seatCush', sx, FLOOR_Y + .22, sz);
-      bucket.seatCush.setColorAt(bucket.seatCush.count - 1, color.setHex(seatHex));  // identidade do operativo
-      add('seatBack', sx, FLOOR_Y + .52, sz - face * .44, { rx: -face * .1 });
-      bucket.seatBack.setColorAt(bucket.seatBack.count - 1, color.setHex(seatHex));  // identidade do operativo
-      add('seatHeadR', sx, FLOOR_Y + .92, sz - face * .47, { rx: -face * .1 });
-      add('seatArm', sx - .52, FLOOR_Y + .42, sz);
-      add('seatArm', sx + .52, FLOOR_Y + .42, sz);
-      this._seats.push({ sx, sz }); // F70 — base da respiração/olhar por lugar
-      // F72 — estado inicial da anatomia SENTADA do lugar s (o update reescreve
-      // por frame com a respiração da SSOT; braços = colete, antebraços/mãos = pele)
-      const p0 = seatAnatomyPose(s, 0, FLOOR_Y);
-      this.#writePart(bucket.pelvis, s, p0.parts.pelvis);
-      for (const i of [0, 1]) {
-        this.#writePart(bucket.thigh, s * 2 + i, p0.parts[i === 0 ? 'thighL' : 'thighR']);
-        this.#writePart(bucket.shin, s * 2 + i, p0.parts[i === 0 ? 'shinL' : 'shinR']);
-        this.#writePart(bucket.foot, s * 2 + i, p0.parts[i === 0 ? 'footL' : 'footR']);
-        this.#writePart(bucket.upperArm, s * 2 + i, p0.parts[i === 0 ? 'upperArmL' : 'upperArmR']);
-        this.#writePart(bucket.forearm, s * 2 + i, p0.parts[i === 0 ? 'forearmL' : 'forearmR']);
-        this.#writePart(bucket.hand, s * 2 + i, p0.parts[i === 0 ? 'handL' : 'handR']);
-        bucket.upperArm.setColorAt(s * 2 + i, color.setHex(seatHex));
-        bucket.forearm.setColorAt(s * 2 + i, color.setHex(skinColors[s % skinColors.length]));
-        bucket.hand.setColorAt(s * 2 + i, color.setHex(skinColors[s % skinColors.length]));
+    const N_SEATS = ZU_TRAIN.WAGONS * ZU_TRAIN.WAGON_CAPACITY;
+    const occupied = occupiedBenchSeats(this.operativeCount);
+    const occupiedByIndex = new Map(occupied.map((s) => [s.index, s]));
+    // this._seats: 100 registros (um por lugar do protocolo); o update por
+    // frame itera só `this._occupiedSeats` (quem está a bordo).
+    this._seats = [];
+    this._occupiedSeats = [];
+    for (let w = 0; w < W; w++) {
+      const cx = WAGON_CX(w);
+      for (const side of [-1, 1]) {
+        const sz = side === -1 ? -1.05 : 1.0;
+        const bz = side === -1 ? -1.50 : 1.50;
+        add('benchBase', cx - 2.2, FLOOR_Y + .24, sz);
+        add('benchBack', cx - 2.2, FLOOR_Y + .60, bz);
+        for (const lx of [-6.8, -2.2, 2.4]) add('benchLeg', cx + lx, FLOOR_Y + .12, sz);
+        add('benchRail', cx - 2.2, FLOOR_Y + 1.85, sz + (side === -1 ? .55 : -.55));
       }
-      dummy.position.set(sx, FLOOR_Y + .65, sz); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
-      torsoIM.setMatrixAt(torsoIM.count++, dummy.matrix);
-      torsoIM.setColorAt(torsoIM.count - 1, color.setHex(seatHex));
-      dummy.position.set(sx, FLOOR_Y + 1.14, sz); dummy.updateMatrix();
-      headIM.setMatrixAt(headIM.count++, dummy.matrix);
-      headIM.setColorAt(headIM.count - 1, color.setHex(skinColors[s % skinColors.length]));
-      helmetIM.setMatrixAt(helmetIM.count++, dummy.matrix); // calota na MESMA matriz da cabeça
+    }
+    // escrita de instância OCULTA (escala 0, abaixo do piso — lugar vazio)
+    const hide = (im, index) => {
+      dummy.position.set(0, -100, 0); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(0);
+      dummy.updateMatrix(); im.setMatrixAt(index, dummy.matrix);
+    };
+    for (let g = 0; g < N_SEATS; g++) {
+      const wagon = Math.floor(g / ZU_TRAIN.WAGON_CAPACITY);
+      const s = g % ZU_TRAIN.WAGON_CAPACITY;
+      const anchor = CAMERA_WAGON_SEATS[s];                 // F72 — FONTE ÚNICA dos 10 lugares
+      const wx = WAGON_CX(wagon);
+      const sx = wx + anchor.sx, sz = anchor.sz;
+      const face = anchor.face;                             // fileiras frente a frente
+      const occ = occupiedByIndex.get(g);
+      this._seats.push({ g, wagon, seat: s, sx, sz, wx, face, occupied: !!occ });
+      if (occ) this._occupiedSeats.push({ g, wagon, seat: s, sx, sz, wx, face });
+      const seatHex = g === 0 ? PLAYER_SEAT_HEX : vestColors[g % vestColors.length];
+      const skinHex = skinColors[g % skinColors.length];
+      // marcador de identidade na borda do banco (ocupado = cor do colete)
+      if (occ) {
+        dummy.position.set(sx, FLOOR_Y + .315, sz + face * .36);
+        dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
+        bucket.benchMarker.setMatrixAt(g, dummy.matrix);
+        bucket.benchMarker.setColorAt(g, color.setHex(seatHex));
+      } else hide(bucket.benchMarker, g);
+      // F72 — estado inicial da anatomia SENTADA do lugar (o update reescreve
+      // por frame com a respiração da SSOT; braços = colete, antebraços/mãos = pele)
+      if (occ) {
+        const p0 = seatAnatomyPose(s, 0, FLOOR_Y);
+        this.#writePart(bucket.pelvis, g, p0.parts.pelvis, wx);
+        for (const i of [0, 1]) {
+          this.#writePart(bucket.thigh, g * 2 + i, p0.parts[i === 0 ? 'thighL' : 'thighR'], wx);
+          this.#writePart(bucket.shin, g * 2 + i, p0.parts[i === 0 ? 'shinL' : 'shinR'], wx);
+          this.#writePart(bucket.foot, g * 2 + i, p0.parts[i === 0 ? 'footL' : 'footR'], wx);
+          this.#writePart(bucket.upperArm, g * 2 + i, p0.parts[i === 0 ? 'upperArmL' : 'upperArmR'], wx);
+          this.#writePart(bucket.forearm, g * 2 + i, p0.parts[i === 0 ? 'forearmL' : 'forearmR'], wx);
+          this.#writePart(bucket.hand, g * 2 + i, p0.parts[i === 0 ? 'handL' : 'handR'], wx);
+          bucket.upperArm.setColorAt(g * 2 + i, color.setHex(seatHex));
+          bucket.forearm.setColorAt(g * 2 + i, color.setHex(skinHex));
+          bucket.hand.setColorAt(g * 2 + i, color.setHex(skinHex));
+        }
+        dummy.position.set(sx, FLOOR_Y + .65, sz); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
+        torsoIM.setMatrixAt(g, dummy.matrix);
+        torsoIM.setColorAt(g, color.setHex(seatHex));
+        dummy.position.set(sx, FLOOR_Y + 1.14, sz); dummy.updateMatrix();
+        headIM.setMatrixAt(g, dummy.matrix);
+        headIM.setColorAt(g, color.setHex(skinHex));
+        helmetIM.setMatrixAt(g, dummy.matrix); // calota na MESMA matriz da cabeça
+      } else {
+        hide(bucket.pelvis, g);
+        for (const im of [bucket.thigh, bucket.shin, bucket.foot, bucket.upperArm, bucket.forearm, bucket.hand]) { hide(im, g * 2); hide(im, g * 2 + 1); }
+        hide(torsoIM, g); hide(headIM, g); hide(helmetIM, g);
+      }
     }
     torsoIM.instanceColor.needsUpdate = true;
     headIM.instanceColor.needsUpdate = true;
     bucket.upperArm.instanceColor.needsUpdate = true;
     bucket.forearm.instanceColor.needsUpdate = true;
     bucket.hand.instanceColor.needsUpdate = true;
+    bucket.benchMarker.instanceColor.needsUpdate = true;
     // F72 — contagens REAIS da anatomia (#writePart escreve matrizes SEM
-    // incrementar o count — o render exige o count explícito por coletor)
-    bucket.pelvis.count = ZU_TRAIN.WAGON_CAPACITY;
-    bucket.thigh.count = bucket.shin.count = bucket.foot.count = ZU_TRAIN.WAGON_CAPACITY * 2;
-    bucket.upperArm.count = bucket.forearm.count = bucket.hand.count = ZU_TRAIN.WAGON_CAPACITY * 2;
-    bucket.seatCush.instanceColor.needsUpdate = true;
-    bucket.seatBack.instanceColor.needsUpdate = true;
+    // incrementar o count — o render exige o count explícito por coletor).
+    // F9a — 100 lugares (10 vagões × 10), 200 instâncias por membro par.
+    bucket.torso.count = N_SEATS;
+    bucket.head.count = N_SEATS;
+    bucket.helmet.count = N_SEATS;
+    bucket.pelvis.count = N_SEATS;
+    bucket.thigh.count = bucket.shin.count = bucket.foot.count = N_SEATS * 2;
+    bucket.upperArm.count = bucket.forearm.count = bucket.hand.count = N_SEATS * 2;
+    bucket.benchMarker.count = N_SEATS;
     addBogies(WAGON_CX(0));
     this.wagons = [wagon0];
     for (let w = 1; w < W; w++) {
@@ -706,10 +873,12 @@ export class TrainRide {
   }
 
   // F72 — escrita de UMA parte anatômica no InstancedMesh (Euler → matriz;
-  // escala 1 — as proporções vivem nas geometrias compartilhadas)
-  #writePart(im, index, part) {
+  // escala 1 — as proporções vivem nas geometrias compartilhadas).
+  // F9a — `dx` desloca a parte ao longo do trem (vagão w ≠ 0): a anatomia é
+  // definida no frame LOCAL do vagão (seatAnatomyPose) e o vagão translada.
+  #writePart(im, index, part, dx = 0) {
     const d = this._dummy;
-    d.position.set(part.x, part.y, part.z);
+    d.position.set(part.x + dx, part.y, part.z);
     d.rotation.set(part.rx, part.ry, part.rz);
     d.scale.setScalar(1);
     d.updateMatrix();
@@ -820,32 +989,36 @@ export class TrainRide {
       this._hubIM.instanceMatrix.needsUpdate = true;
     }
     // — PASSAGEIROS VIVOS: respiração + olhar por lugar (protocolo 10×10)
-    if (this._torsoIM && this._seats.length) {
-      for (let s = 0; s < this._seats.length; s++) {
-        const st = this._seats[s];
-        const br = seatBreathAt(s, el);
+    // F9a — só os lugares OCUPADOS respiram por frame (os vazios já nasceram
+    // com escala 0); a fase de respiração usa o índice GLOBAL (g) para os
+    // vagões nunca sincronizarem entre si; a anatomia translada ao vagão (wx).
+    if (this._torsoIM && this._occupiedSeats.length) {
+      for (const st of this._occupiedSeats) {
+        const g = st.g;
+        const br = seatBreathAt(g, el);
         dummy.position.set(st.sx, FLOOR_Y + .65 + br.bobY, st.sz);
         dummy.rotation.set(0, 0, 0);
         dummy.scale.setScalar(1);
         dummy.updateMatrix();
-        this._torsoIM.setMatrixAt(s, dummy.matrix);
+        this._torsoIM.setMatrixAt(g, dummy.matrix);
         dummy.position.set(st.sx, FLOOR_Y + 1.14 + br.bobY * 1.15, st.sz);
         dummy.rotation.set(0, br.headYaw, 0);
         dummy.updateMatrix();
-        this._headIM.setMatrixAt(s, dummy.matrix);
-        if (this._helmetIM) this._helmetIM.setMatrixAt(s, dummy.matrix); // capacete segue a cabeça
+        this._headIM.setMatrixAt(g, dummy.matrix);
+        if (this._helmetIM) this._helmetIM.setMatrixAt(g, dummy.matrix); // capacete segue a cabeça
         // F72 — anatomia SENTADA por frame: respiração nos membros superiores
         // (pelve/braços seguem o corpo) e pernas estáticas (a coxa não sobe
         // com o peito) — MESMA fonte pura do estado inicial do build
-        const an = seatAnatomyPose(s, el, FLOOR_Y);
-        this.#writePart(this._pelvisIM, s, an.parts.pelvis);
+        const an = seatAnatomyPose(st.seat, el, FLOOR_Y);
+        const wx = st.wx;
+        this.#writePart(this._pelvisIM, g, an.parts.pelvis, wx);
         for (const i of [0, 1]) {
-          this.#writePart(this._thighIM, s * 2 + i, an.parts[i === 0 ? 'thighL' : 'thighR']);
-          this.#writePart(this._shinIM, s * 2 + i, an.parts[i === 0 ? 'shinL' : 'shinR']);
-          this.#writePart(this._footIM, s * 2 + i, an.parts[i === 0 ? 'footL' : 'footR']);
-          this.#writePart(this._upperArmIM, s * 2 + i, an.parts[i === 0 ? 'upperArmL' : 'upperArmR']);
-          this.#writePart(this._forearmIM, s * 2 + i, an.parts[i === 0 ? 'forearmL' : 'forearmR']);
-          this.#writePart(this._handIM, s * 2 + i, an.parts[i === 0 ? 'handL' : 'handR']);
+          this.#writePart(this._thighIM, g * 2 + i, an.parts[i === 0 ? 'thighL' : 'thighR'], wx);
+          this.#writePart(this._shinIM, g * 2 + i, an.parts[i === 0 ? 'shinL' : 'shinR'], wx);
+          this.#writePart(this._footIM, g * 2 + i, an.parts[i === 0 ? 'footL' : 'footR'], wx);
+          this.#writePart(this._upperArmIM, g * 2 + i, an.parts[i === 0 ? 'upperArmL' : 'upperArmR'], wx);
+          this.#writePart(this._forearmIM, g * 2 + i, an.parts[i === 0 ? 'forearmL' : 'forearmR'], wx);
+          this.#writePart(this._handIM, g * 2 + i, an.parts[i === 0 ? 'handL' : 'handR'], wx);
         }
       }
       this._torsoIM.instanceMatrix.needsUpdate = true;
@@ -875,6 +1048,100 @@ export class TrainRide {
     }
     // — F71 — ESTEIRA DA VIA: travessas/pilares/mastros PASSAM pelo trem
     this.#applyTrack(totalTraveled);
+    // — F9a — EVENTO DO ZU (luz/fumaça/fogo/tremor/som do incidente sorteado)
+    this.#updateZuEvent();
+  }
+
+  // F9a — EVENTO DO ZU: luz/fumaça/fogo/tremor/som do incidente sorteado.
+  // Chamado por #updateRideFx (viagem E partida — o trem segue visível após
+  // o handover). Transições de estado disparam o áudio UMA vez; o visual é
+  // função do estado + elapsed (sem estado novo por frame). Sem zuEvent
+  // (online sem autoridade do evento, ou teste legado) → idle, zero efeito.
+  #updateZuEvent() {
+    const ev = this.zuEvent;
+    const state = zuEventStateAt(ev, this._fxMs);
+    const prev = this._eventState;
+    this._eventState = state;
+    if (!ev) { this.eventShake = 0; return; }
+    const A = this.audio;
+    if (state !== prev) {
+      if (state === 'warn') {
+        A?.alarmSiren?.(true);
+      } else if (state === 'active') {
+        if (ev.kind === 'acidente') A?.metalCrash?.(0);
+        if (ev.kind === 'bomba') { A?.explosion?.(0); A?.tinnitus?.(2.5); }
+        if (ev.kind === 'incendio') A?.survival?.('smoke', true, { intensity: .8 });
+      } else if (state === 'done') {
+        A?.alarmSiren?.(false);
+        if (ev.kind === 'incendio') A?.survival?.('smoke', false);
+      }
+    }
+    const el = this._fxMs;
+    // — LUZ: aviso pisca âmbar; disparo = cor do evento pulsante; depois, volta
+    const flick = 0.5 + 0.5 * Math.sin(el / 90);
+    for (const cab of this._cabLights ?? []) {
+      if (state === 'warn') {
+        cab.color.setHex(0xffb020);
+        cab.intensity = 8 + 14 * flick;
+      } else if (state === 'active') {
+        cab.color.setHex(ev.light);
+        cab.intensity = 10 + 18 * flick;
+      } else {
+        cab.color.setHex(this.dressing.light);
+        cab.intensity = 16;
+      }
+    }
+    // — BARRA DE LUZ DO TETO (luz de emergência do evento — material próprio)
+    if (this._cabBarMat) {
+      const m = this._cabBarMat;
+      if (state === 'warn' || state === 'active') {
+        m.emissive.setHex(state === 'warn' ? 0xffb020 : ev.light);
+        m.emissiveIntensity = 1.2 + 1.6 * flick;
+      } else {
+        m.emissive.setHex(this.dressing.windowGlow);
+        m.emissiveIntensity = 1.15;
+      }
+    }
+    // — FUMAÇA (instanciada): cresce e sobe durante o disparo, dissipa em 3 s
+    const d = this._dummy;
+    const activeK = state === 'active' ? Math.min(1, (el - ev.atMs) / 1200) : 0;
+    const doneK = state === 'done' ? Math.max(0, 1 - (el - (ev.atMs + ev.visualMs)) / 3000) : 0;
+    const smokeK = state === 'active' ? activeK : doneK;
+    if (this._smokeIM) {
+      for (let i = 0; i < 6; i++) {
+        const b = this._smokeBase[i];
+        const k = smokeK * (0.7 + 0.3 * Math.sin(i * 2.1));
+        d.position.set(b.x, b.y + smokeK * (0.35 + (i % 3) * .12), b.z);
+        d.rotation.set(0, 0, 0);
+        d.scale.setScalar(Math.max(.001, k * 1.4));
+        d.updateMatrix();
+        this._smokeIM.setMatrixAt(i, d.matrix);
+      }
+      this._smokeIM.instanceMatrix.needsUpdate = true;
+    }
+    // — FOGO (instanciado): só incêndio/bomba, com tremor de chama
+    const fireOn = !!(ev.fire && (state === 'active' || (state === 'done' && doneK > 0)));
+    if (this._fireIM) {
+      for (let i = 0; i < 3; i++) {
+        const b = this._fireBase[i];
+        const k = fireOn ? (0.8 + 0.5 * Math.sin(el / 70 + i * 1.9)) * (state === 'active' ? 1 : doneK) : 0;
+        d.position.set(b.x, b.y, b.z);
+        d.rotation.set(0, 0, 0);
+        d.scale.setScalar(Math.max(.001, k));
+        d.updateMatrix();
+        this._fireIM.setMatrixAt(i, d.matrix);
+      }
+      this._fireIM.instanceMatrix.needsUpdate = true;
+      this._fireIM.material.emissiveIntensity = 1.6 + 1.2 * Math.abs(Math.sin(el / 60));
+    }
+    // — TREMOR: sacode a câmera (visual puro — pose/física intactas)
+    this.eventShake = state === 'active' ? ev.shake : (state === 'warn' ? 0.15 : 0);
+  }
+
+  // Estado atual do evento do ring ('idle'|'warn'|'active'|'done') — o HUD
+  // (main3d.updateTrainHud) lê daqui para priorizar o aviso no status.
+  eventState() {
+    return zuEventStateAt(this.zuEvent, this._fxMs);
   }
 
   // F71 — ESTEIRA DA VIA: travessas deslizam (shift uniforme) e pilares/
@@ -994,7 +1261,8 @@ export class TrainRide {
         pose.z + uz * v.look.x + rz * v.look.z,
       );
       camera.lookAt(this.cameraLook);
-      camera.rotation.z += (this.sway ?? 0) * 0.6;
+      // F9a — tremor do evento do Zu (visual puro — soma ao sway, sem pose)
+      camera.rotation.z += (this.sway ?? 0) * 0.6 + (this.eventShake ?? 0) * 0.03 * Math.sin(this._fxMs / 70);
       return;
     }
     // câmera na porta (lado +Z local = lateral SSOT do salto): vê a rota e o Ring
@@ -1018,7 +1286,8 @@ export class TrainRide {
       this.cameraLook.set(-pose.x * 0.5 + rx * 6, FLOOR_Y - 1.2, -pose.z * 0.5 + rz * 6);
     }
     camera.lookAt(this.cameraLook);
-    camera.rotation.z += (this.sway ?? 0) * 0.6;
+    // F9a — tremor do evento do Zu (visual puro — soma ao sway, sem pose)
+    camera.rotation.z += (this.sway ?? 0) * 0.6 + (this.eventShake ?? 0) * 0.03 * Math.sin(this._fxMs / 70);
   }
 
   // Salto de porta (entrada oficial): disponível só na janela das portas.
@@ -1032,14 +1301,24 @@ export class TrainRide {
     return Math.max(0, (ZU_TRAIN.ARRIVAL_MS + ZU_TRAIN.GRACE_S * 1000 - this.elapsedMs) / 1000);
   }
 
+  // F9a — desliga o áudio do evento (alarme/fumaça) no handover/teardown —
+  // best-effort, mock-safe: nunca deixa a sirene tocando após a viagem.
+  #stopEventAudio() {
+    this.audio?.alarmSiren?.(false);
+    if (this.zuEvent?.kind === 'incendio') this.audio?.survival?.('smoke', false);
+    this.eventShake = 0;
+  }
+
   end(reason = 'done') {
     if (this.done) return;
     this.done = true;
     this.audio?.trainRumble?.(false); // F70 — rumble para no handover
+    this.#stopEventAudio();
     this.onDone?.(reason);
   }
   dispose() {
     this.audio?.trainRumble?.(false); // F70 — teardown best-effort do rumble
+    this.#stopEventAudio();
     this.scene.remove(this.group);
     this.group.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
