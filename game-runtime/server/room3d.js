@@ -41,7 +41,7 @@ import { doorBoxCollider, footprintHas, localPointToWorld, windowBoxCollider } f
 import { TRAIN_INTRO_DURATION_MS } from '../src/shared/clock.js';
 // Task 53 — protocolo OFICIAL de entrada ZU: trem, portas, grace de 15 s e
 // trava de combate — SSOT compartilhada entre sim offline e autoridade online.
-import { ZU_TRAIN, COMBAT_UNLOCK_MS, LAST_WAGON_STOP_MS, zuTrainPhase, doorWindowOpen, wagonOfIndex, wagonSeatOfIndex, wagonStopMs, wagonJumpWindowOpen, trainRoute, safeJumpPose, platformSlotPose, combatUnlockEpoch, seedHashOf, ZU_ACCIDENTS } from '../src/shared/zuTrain.js';
+import { ZU_TRAIN, COMBAT_UNLOCK_MS, LAST_WAGON_STOP_MS, zuTrainPhase, doorWindowOpen, wagonOfIndex, wagonSeatOfIndex, wagonStopMs, wagonJumpWindowOpen, trainRoute, safeJumpPose, platformSlotPose, combatUnlockEpoch, seedHashOf, faceCenterYaw, ZU_ACCIDENTS } from '../src/shared/zuTrain.js';
 import { ZU_ARMORY, armoryLootInstances, armoryActivate } from '../src/shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL na chegada
 // Fase 11 — insígnias OCE jogáveis + patente no nametag (hierarquia canônica do POJ)
 const OFFICER_IDS = SPECIAL_CLASS_OFFICERS.map((o) => o.id);
@@ -322,7 +322,7 @@ export class MatchRoom3D {
     a.x = Math.cos(ang) * r; a.z = Math.sin(ang) * r;
     a.y = DROP_START_Y + (idx % 4) * 6;
     a.vy = 0; a.onGround = false; a.dropPhase = 'sky';
-    a.yaw = Math.atan2(-a.x, -a.z);
+    a.yaw = faceCenterYaw(a.x, a.z); // olhando para o centro (BUG 2: atan2(-x,-z) olhava para fora)
     const spot = lootSpots[(idx * 5) % lootSpots.length];
     a.dropTarget = { x: spot.x, z: spot.z };
   }
@@ -336,7 +336,7 @@ export class MatchRoom3D {
     const radius = 118 + (this.humans.size % 3) * 12;
     actor.x = Math.cos(angle) * radius;
     actor.z = Math.sin(angle) * radius;
-    actor.yaw = Math.atan2(-actor.x, -actor.z); // olhando para o centro
+    actor.yaw = faceCenterYaw(actor.x, actor.z); // olhando para o centro (BUG 2: atan2(-x,-z) olhava para fora)
     // Fase 7 — esquadrão humano pela ordem de entrada (grupos de 4, estilo FreeFire)
     if (this.squad) actor.squad = `sq-${Math.floor(this.humans.size / 4) + 1}`;
     this.humans.set(id, actor);
