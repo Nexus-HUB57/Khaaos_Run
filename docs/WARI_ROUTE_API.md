@@ -27,6 +27,21 @@ Idempotency-Key: wari-repair-2026-0001
 
 O valor deve conter de 16 a 128 caracteres ASCII entre `A-Z`, `a-z`, `0-9`, `.`, `_`, `~` ou `-`. A ausência ou um valor inválido retorna `400` com a mensagem `Cabeçalho Idempotency-Key ausente ou inválido`.
 
+## Códigos HTTP comuns
+
+| Código | Quando se aplica | Corpo usual |
+|---:|---|---|
+| `200` | Leitura ou mutação concluída | JSON definido pelo endpoint. |
+| `201` | Item fabricado com sucesso | Item criado e, quando previsto pelo contrato, `operationId`. |
+| `400` | Path ID, JSON, schema ou header de idempotência inválido | `{ "message": "..." }`. |
+| `401` | Sessão ausente, expirada ou inválida | Resposta de autenticação do middleware. |
+| `402` | Saldo KRC insuficiente em fabricação ou reparo | `{ "message": "Saldo insuficiente", "required": "...", "available": "..." }`. |
+| `404` | Item não existe ou não pertence ao usuário | `{ "message": "Item não encontrado" }`. |
+| `409` | Estado incompatível, loadout congelado, materiais insuficientes ou conflito de idempotência | `{ "message": "..." }`, com `missingMaterials` quando aplicável. |
+| `500` | Falha interna não classificada pelo handler | `{ "message": "Internal server error" }`. |
+
+Os códigos `401` e `500` são aplicáveis a todos os endpoints protegidos, além dos códigos específicos listados em cada seção. Repetir uma mesma chave de idempotência com o mesmo payload devolve a resposta persistida da operação. Reutilizá-la com outro payload retorna `409` com `Esta chave de idempotência já foi usada com outro conteúdo.`
+
 ## Endpoints consumidos pelo War’I
 
 ### Listar o Arsenal
@@ -90,8 +105,10 @@ O corpo é estrito e aceita somente o booleano `isEquipped`. A resposta `200` de
 Erros relevantes:
 
 - `400` para ID ou corpo inválido;
+- `401` para sessão ausente ou expirada;
 - `404` quando o item não pertence ao usuário ou não existe;
 - `409` quando o jogador está no countdown ou em uma partida, pois o loadout está congelado.
+- `500` para falha interna não classificada.
 
 ### Usar curativo fora da partida
 
@@ -119,8 +136,10 @@ Cada uso confirmado consome 10 pontos de durabilidade. O servidor limita a cura 
 Erros relevantes:
 
 - `400` para ID ou corpo inválido;
+- `401` para sessão ausente ou expirada;
 - `404` para item inexistente ou fora do inventário do usuário;
 - `409` durante partida, para tipo sem uso fora do combate ou sem durabilidade disponível.
+- `500` para falha interna não classificada.
 
 Durante uma partida, curas, granadas e reconhecimento devem usar os controles WebSocket autoritativos da Zona, e não este endpoint HTTP.
 
@@ -149,8 +168,13 @@ Resposta `200`:
 Erros relevantes:
 
 - `400` para corpo, ID ou header inválido;
+- `401` para sessão ausente ou expirada;
 - `402` para saldo KRC insuficiente;
-- `404` para item inexistente ou fora do inventário do usuário.
+- `404` para item inexistente ou fora do inventário do usuário;
+- `409` quando a chave já foi usada com outro payload ou quando a operação entra em conflito;
+- `500` para falha interna não classificada.
+
+O schema compartilhado declara `operationId` na resposta `200`, mas a implementação atual de `server/game/economyService.ts` retorna apenas `message` e `newDurability`. Essa divergência deve ser resolvida antes de tratar `operationId` como campo garantido para consumidores.
 
 ### Fabricar um item na Forja
 
@@ -167,8 +191,10 @@ O cliente envia apenas um `catalogId` presente no catálogo canônico. A respost
 Erros relevantes:
 
 - `400` para catálogo inválido ou body com campos extras;
+- `401` para sessão ausente ou expirada;
 - `402` para saldo KRC insuficiente;
-- `409` para materiais ausentes ou conflito de operação.
+- `409` para materiais ausentes, conflito de operação ou reutilização de chave com payload diferente;
+- `500` para falha interna não classificada.
 
 Quando a fabricação é confirmada, a página invalida as consultas do Arsenal, dos materiais e do saldo para refletir o novo estado.
 
