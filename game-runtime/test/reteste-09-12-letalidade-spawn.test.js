@@ -82,9 +82,12 @@ test('letalidade-spawn: jogador parado no CIGKV sobrevive >60 s', () => {
   }
 });
 
-// (2) Portal: nenhum bot nasce a menos de 60 m do jogador (antes: 28–37 m
-// em Barburhen). Piso 60 m — medido 70,3–75,5 m nas 3 seeds.
-test('letalidade-spawn: no portal nenhum bot nasce a <60 m do jogador', () => {
+// (2) Spawns do bot: nenhum bot nasce a menos de 60 m do jogador (antes:
+// 28–37 m em Barburhen). Piso 60 m — medido 70,3–75,5 m nas 3 seeds.
+// Decisão 09-12: Barburhen embarca no trem — o teste continua válido
+// porque mede as posições INICIAIS (botSpawns do layout, girados ≥60 m),
+// não o modo de entrada; a bordo, os bots desembarcam com a folga de 35 m.
+test('letalidade-spawn: nenhum bot nasce a <60 m do jogador', () => {
   for (const seed of ['BARBURHEN-3D-01', 'BARBURHEN-3D-02', 'BARBURHEN-3D-03']) {
     const sim = new KhaaosSim3D({ seed, scenarioId: 'Barburhen', botCount: 12 });
     sim.start('belt');
@@ -124,8 +127,19 @@ test('letalidade-spawn: explosão de frag respeita a proteção de spawn (×0,5)
     sim.world.colliders.length = 0;
     sim.doors.length = 0;
     sim.physicsWorld.colliders = sim.world.colliders;
+    // Decisão 09-12 (trem nos 4 mundos): o jogador nasce A BORDO e a bordo
+    // não toma dano, e o combate está travado até os 31 s (#hurtPlayer
+    // recusa todo dano com autor antes do desbloqueio). O teste isola a
+    // explosão × proteção, então primeiro roda até o desbloqueio real
+    // (desembarque + combate livre) e SÓ ENTÃO aplica o fixture no solo —
+    // como o portal fazia no start, mas no estado pós-desbloqueio do trem.
+    // (Zerar combatLockedUntil NÃO funciona: o 1º step dispara o ramo do
+    // desbloqueio e renova o escudo do jogador para 15 s, blindando-o da
+    // explosão — foi o que o 1º ajuste tentou e o teste continuou vácuo.)
+    for (let i = 0; i < 30 * 40 && !sim.combatUnlockedAnnounced; i++) { sim.step(idle(), DT); sim.consumeEvents(); }
     const p = sim.player, bot = sim.bots[0];
     p.x = 0; p.z = 100; p.y = 0; p.onGround = true; p.dropPhase = null;
+    p.trainOnboard = false;
     p.armor = 0; p.life = 100; p.zuShieldT = 0; // sem escudo: isola a proteção
     sim.spawnProtectT = protect ? 30 : 0;
     bot.x = 0; bot.z = 88; bot.y = 0; bot.onGround = true; bot.dropPhase = null;

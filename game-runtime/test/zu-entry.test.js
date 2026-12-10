@@ -28,13 +28,22 @@ test('ZU entry online: CIGKV emits authoritative train clock and no airborne act
   assert.equal(ingress.mode, 'train');
 });
 
-test('ZU entry keeps portal fallback outside CIGKV (Barburhen)', () => {
-  const sim = new KhaaosSim3D({ seed: 'ZU-ENTRY-W1', botCount: 0, scenarioId: 'Barburhen' });
-  sim.start('belt');
-  const ingress = sim.events.find((event) => event.type === 'zuIngress');
-  assert.equal(sim.entryProtocol, 'zu_portal_v1');
-  assert.equal(ingress.protocol, 'ZU_PORTAL_V1');
-  assert.equal(ingress.mode, 'portal');
+// Decisão do Lucas (2026-12-09): trem nos mundos sem transporte — o modo
+// portal sai. Barburhen e Priadus embarcam no Zu; Ckesalth e Arukheea
+// ficam no comboio (zu_convoy_v1, #472). O fallback `zu_portal_v1`
+// permanece no código (sim3d.js/room3d.js) como default defensivo para
+// cenários sem `zuIngress`; nenhum mundo o usa mais.
+test('ZU entry: Barburhen e Priadus entram de trem (decisão 09-12 — portal aposentado)', () => {
+  for (const scenarioId of ['Barburhen', 'Priadus']) {
+    const sim = new KhaaosSim3D({ seed: 'ZU-ENTRY-4W', botCount: 0, scenarioId });
+    sim.start('belt');
+    const ingress = sim.events.find((event) => event.type === 'zuIngress');
+    assert.equal(sim.entryProtocol, 'zu_train_v1', `${scenarioId}: protocolo do trem`);
+    assert.equal(ingress.protocol, 'ZU_TRAIN_V1', `${scenarioId}: evento do trem`);
+    assert.equal(ingress.mode, 'train', `${scenarioId}: modo trem`);
+    assert.equal(ingress.durationMs, 3400, `${scenarioId}: duração do embarque`);
+    assert.equal(sim.trainT, 0, `${scenarioId}: viagem a bordo desde o start`);
+  }
 });
 
 // Comboio — Ckesalth e Arukheea deixam o portal: o esquadrão chega em 5
