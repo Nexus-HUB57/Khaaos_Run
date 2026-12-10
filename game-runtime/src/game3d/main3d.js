@@ -25,7 +25,7 @@ import { GameAudio } from './audio3d.js';
 import { loadAudioMix, saveAudioMix } from './audiomix.js'; // Fase 19 — mixagem KR_AUDIO_*
 import { FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, DRS_MIN, DRS_MAX, postFxPlanFor, splitFrameDt } from './perf3d.js'; // Fase 35 — DRS + auto-tier
 import { loadGfxSettings, saveGfxSettings, effectiveBaseTier } from './gfxsettings.js'; // Fase 35 — settings KR_GFX_*
-import { HUD, shieldStatusText } from './hud3d.js';
+import { HUD, shieldStatusText, shieldExpiredStatusText } from './hud3d.js';
 import { createPostFX } from './postfx3d.js';
 import { resolveQuality, qualityTier } from './quality3d.js';
 import operativeCatalog from '../../../Content/Avatars/avatar_catalog.json';
@@ -41,7 +41,7 @@ import { ConvoyRide } from './convoyRide3d.js';
 import { ZU_CONVOY, convoyRadioFor, convoyNameFor } from '../shared/zuConvoy.js';
 // F69 — ESTAÇÃO CANÔNICA DO ZU na chegada (cenário dirigido pelo pipeline de IA)
 import { ZuStation } from './station3d.js';
-import { ZU_TRAIN, zuTrainPhase, trainRoute, seedHashOf } from '../shared/zuTrain.js';
+import { ZU_TRAIN, zuTrainPhase, trainRoute, seedHashOf, faceCenterYaw } from '../shared/zuTrain.js';
 import { resolveTrainTheme } from '../shared/zuTrainTheme.js'; // Fase 6 — tema do trem/estação/portal por mundo
 import { armoryDropPlan } from '../shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL
 import { buildWorldLayout as getWorldLayoutForTrain } from './layout3d.js';
@@ -102,7 +102,15 @@ export class Game3D {
     this.audio.setWorldAmbience(this.scenario.id, {
       weather: ['Barburhen', 'Arukheea'].includes(this.scenario.id) ? 'rain' : 'clear',
     });
-    this.input = { ...DEFAULT_INPUT, yaw: 0, pitch: 0 };
+    // BUG 2 (reteste 09-12) — o olhar inicial nasce virado PARA O CENTRO
+    // do mapa, não para -Z: yaw 0 só acerta no CIGKV (spawn (0,335)); em
+    // Ckesalth o spawn (125,-80) com yaw 0 olhava 123° fora do centro — o
+    // vilarejo a 54 m ficava atrás do jogador e NENHUM herói entrava no
+    // frustum inicial. A sim também nasce com esse yaw (#spawnPlayer); o
+    // input é a autoridade a cada step (sim3d #stepActor), por isso o init
+    // vive aqui e não só na sim.
+    this.input = { ...DEFAULT_INPUT, yaw: faceCenterYaw(this.scenario.playerSpawn.x, this.scenario.playerSpawn.z), pitch: 0 };
+    this._landingYawApplied = false; // BUG 2 — snap de olhar no pouso (1× por partida)
     this.keys = new Set();
     this.abilityPending = false;
     this.abilityTouchDown = false;
@@ -1161,6 +1169,13 @@ export class Game3D {
     if (this.online) { this.net?.sendDoorJump?.(); return; }
     const convoy = this.sim.zuIngress?.mode === 'convoy';
     if (this.sim.doorJump?.()) {
+      // BUG 2 — ao pousar do salto controlado o olhar vira PARA O CENTRO:
+      // a pose yaw da sim é sobrescrita por input.yaw no próximo step e o
+      // cliente nunca a sincronizava — o jogador pousava olhando para onde
+      // estava olhando no trem (yaw 0 = -Z), de costas para a vitrine em
+      // ~40% dos saltos. O snap é 1× no pouso; depois o jogador olha livre.
+      this.input.yaw = faceCenterYaw(p.x, p.z);
+      this._landingYawApplied = true;
       this.audio?.wind?.(true, 0.2);
       this.hud.feed('ZU', convoy ? 'SALTO CONTROLADO — antes da parada do caminhão. Acidentes prevenidos: capotamento, colisão, atropelamento, queda. Escudo de pouso: 15 s.' : 'SALTO CONTROLADO — antes da parada do vagão. Acidentes prevenidos: batida, descarrilamento, incêndio, colisão. Escudo de pouso: 15 s.', 'warn');
     } else {
@@ -1251,6 +1266,14 @@ export class Game3D {
       this._combatStatusSet = true;
       this.hud.setMatchStatus('COMBATE LIVRE // RING');
       this.hud.feed('ZU', convoy ? 'COMBATE LIVRE — protocolo oficial do comboio cumprido.' : 'COMBATE LIVRE — protocolo oficial do trem cumprido.', 'good');
+    }
+    // BUG 1 — portal ONLINE: a view do servidor traz phase 'portal', que não
+    // casa com nenhum ramo acima; mesmo caso do `!info` — sem este fallback
+    // o "ESCUDO ZU 1s" ficava congelado. (Fases do trem seguem intactas:
+    // embarque/em_rota/portas são escritas por #onTrainPhase, não aqui.)
+    if (info.phase === 'portal') {
+      const expiredTxt = shieldExpiredStatusText({ shieldShown: this._shieldShown, ended: this.ended, spectating: this.spectating, combatStatusSet: this._combatStatusSet });
+      if (expiredTxt) { this._combatStatusSet = true; this.hud.setMatchStatus(expiredTxt); }
     }
   }
 
@@ -2338,6 +2361,7 @@ export class Game3D {
           this.hud.killfeed(e.by ?? (e.kind === 'quantum' ? 'ANOMALIA' : 'RING'), e.target, false, false);
           break;
         case 'matchStart':
+          this._landingYawApplied = false; // BUG 2 — nova partida, novo snap de olhar no pouso
           this.hud.feed('ZU', `Partida iniciada. Seed ${e.seed}. Bots no ring: ${e.bots}.`, 'warn');
           // Fase 12 — remotos entram na partida AQUI (modal ZU fecha, trem
           // sincronizado pelo startedAt do servidor). O iniciador local já

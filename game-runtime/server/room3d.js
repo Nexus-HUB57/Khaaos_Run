@@ -328,7 +328,7 @@ export class MatchRoom3D {
     a.x = Math.cos(ang) * r; a.z = Math.sin(ang) * r;
     a.y = DROP_START_Y + (idx % 4) * 6;
     a.vy = 0; a.onGround = false; a.dropPhase = 'sky';
-    a.yaw = Math.atan2(-a.x, -a.z);
+    a.yaw = faceCenterYaw(a.x, a.z); // olhando para o centro (BUG 2: atan2(-x,-z) olhava para fora)
     const spot = lootSpots[(idx * 5) % lootSpots.length];
     a.dropTarget = { x: spot.x, z: spot.z };
   }
@@ -342,7 +342,7 @@ export class MatchRoom3D {
     const radius = 118 + (this.humans.size % 3) * 12;
     actor.x = Math.cos(angle) * radius;
     actor.z = Math.sin(angle) * radius;
-    actor.yaw = Math.atan2(-actor.x, -actor.z); // olhando para o centro
+    actor.yaw = faceCenterYaw(actor.x, actor.z); // olhando para o centro (BUG 2: atan2(-x,-z) olhava para fora)
     // Fase 7 — esquadrão humano pela ordem de entrada (grupos de 4, estilo FreeFire)
     if (this.squad) actor.squad = `sq-${Math.floor(this.humans.size / 4) + 1}`;
     this.humans.set(id, actor);
