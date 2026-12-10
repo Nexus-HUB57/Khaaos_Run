@@ -41,7 +41,7 @@ import { doorBoxCollider, footprintHas, localPointToWorld, windowBoxCollider } f
 import { TRAIN_INTRO_DURATION_MS } from '../src/shared/clock.js';
 // Task 53 — protocolo OFICIAL de entrada ZU: trem, portas, grace de 15 s e
 // trava de combate — SSOT compartilhada entre sim offline e autoridade online.
-import { ZU_TRAIN, COMBAT_UNLOCK_MS, LAST_WAGON_STOP_MS, zuTrainPhase, doorWindowOpen, wagonOfIndex, wagonSeatOfIndex, wagonStopMs, wagonJumpWindowOpen, trainRoute, safeJumpPose, platformSlotPose, combatUnlockEpoch, seedHashOf, ZU_ACCIDENTS } from '../src/shared/zuTrain.js';
+import { ZU_TRAIN, COMBAT_UNLOCK_MS, LAST_WAGON_STOP_MS, zuTrainPhase, doorWindowOpen, wagonOfIndex, wagonSeatOfIndex, wagonStopMs, wagonJumpWindowOpen, trainRoute, safeJumpPose, platformSlotPose, combatUnlockEpoch, seedHashOf, faceCenterYaw, ZU_ACCIDENTS } from '../src/shared/zuTrain.js';
 import { ZU_CONVOY, LAST_TRUCK_STOP_MS, truckOfIndex, truckSeatOfIndex, truckStopMs, truckJumpWindowOpen, convoyDoorWindowOpen, safeConvoyJumpPose, convoySlotPose, convoyEventOf, ZU_CONVOY_ACCIDENTS } from '../src/shared/zuConvoy.js'; // Comboio de caminhões de guerra do Zu (Ckesalth/Arukheea) — mesmo protocolo do trem, outro veículo
 import { ZU_ARMORY, armoryLootInstances, armoryActivate } from '../src/shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL na chegada
 // Fase 11 — insígnias OCE jogáveis + patente no nametag (hierarquia canônica do POJ)
