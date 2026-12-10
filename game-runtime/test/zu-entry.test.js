@@ -45,6 +45,38 @@ test('ZU entry: os 4 mundos entram de trem (decisão 09-12 — portal aposentado
   }
 });
 
+// Comboio — Ckesalth e Arukheea deixam o portal: o esquadrão chega em 5
+// caminhões de guerra (zu_convoy_v1), com o mesmo relógio do trem.
+test('ZU entry: Ckesalth e Arukheea entram de comboio (zu_convoy_v1)', () => {
+  for (const scenarioId of ['Ckesalth', 'Arukheea']) {
+    const sim = new KhaaosSim3D({ seed: 'ZU-ENTRY-CONVOY', botCount: 0, scenarioId });
+    sim.start('belt');
+    const ingress = sim.events.find((event) => event.type === 'zuIngress');
+    assert.equal(sim.entryProtocol, 'zu_convoy_v1', `${scenarioId}: protocolo do comboio`);
+    assert.equal(ingress.protocol, 'ZU_CONVOY_V1', `${scenarioId}: evento do comboio`);
+    assert.equal(ingress.mode, 'convoy', `${scenarioId}: modo comboio`);
+    assert.equal(ingress.durationMs, 3400, `${scenarioId}: embarque de 3,4 s`);
+    assert.equal(ingress.trucks, 5, `${scenarioId}: 5 caminhões`);
+    assert.equal(ingress.truckCapacity, 20, `${scenarioId}: 20 lugares por caminhão`);
+    assert.equal(ingress.lastTruckStopMs, 36000, `${scenarioId}: último caminhão aos 36 s`);
+    assert.notEqual(sim.trainT, null, `${scenarioId}: relógio do transporte ativo`);
+    assert.equal(sim.player.trainOnboard, true, `${scenarioId}: jogador a bordo`);
+  }
+});
+
+test('ZU entry online: Ckesalth emite relógio autoritativo do comboio', () => {
+  const room = new MatchRoom3D({ id: 'zu-entry-convoy-room', seed: 'ZU-ENTRY-CONVOY-2', capacity: 2, botFill: 1, scenarioId: 'Ckesalth' });
+  room.addPlayer('human');
+  assert.equal(room.start('human', 'belt'), true);
+  assert.equal(room.entryProtocol, 'zu_convoy_v1');
+  const ingress = room.drainEvents('human').find((event) => event.type === 'zuIngress');
+  assert.equal(ingress.protocol, 'ZU_CONVOY_V1');
+  assert.equal(ingress.mode, 'convoy');
+  assert.equal(ingress.trucks, 5);
+  assert.equal(room.trainAnnounce.mode, 'convoy');
+  assert.equal(room.trainAnnounce.trucks, 5);
+});
+
 // Fase 2.1 (item 5) — reteste ao vivo: em Priadus a VL caía 100→66 antes de
 // qualquer salto porque o spawn (-90,150) estava a 174.9 m do centro do anel,
 // FORA do raio inicial de 170 m — o jogador nascia fora da zona segura e

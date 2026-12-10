@@ -4,6 +4,9 @@
 // "ESCUDO ZU 1s", ficando assim o resto da partida (de 09:36 até 07:31 em
 // Barburhen; desde 09:38 em Ckesalth). Em CIGKV (trem) o escudo foi de 12 s
 // e sumiu normalmente.
+// Comboio (#472): Ckesalth SAIU do portal (agora comboio, zu_convoy_v1) — o
+// segundo mundo portal deste arquivo passa a ser Priadus; o caminho do
+// portal segue idêntico (trainT null, escudo de 15 s no start, sem rearme).
 //
 // Causa (main3d.js updateTrainHud): quando o escudo expira, shieldStatusText
 // retorna null e o fluxo cai no gate `if (!info) return` — no portal não há
