@@ -28,12 +28,13 @@ test('ZU entry online: CIGKV emits authoritative train clock and no airborne act
   assert.equal(ingress.mode, 'train');
 });
 
-// Decisão do Lucas (2026-12-09): trem nos 4 mundos, como o projeto
-// inicial definia — o modo portal sai. O fallback `zu_portal_v1`
+// Decisão do Lucas (2026-12-09): trem nos mundos sem transporte — o modo
+// portal sai. Barburhen e Priadus embarcam no Zu; Ckesalth e Arukheea
+// ficam no comboio (zu_convoy_v1, #472). O fallback `zu_portal_v1`
 // permanece no código (sim3d.js/room3d.js) como default defensivo para
 // cenários sem `zuIngress`; nenhum mundo o usa mais.
-test('ZU entry: os 4 mundos entram de trem (decisão 09-12 — portal aposentado)', () => {
-  for (const scenarioId of ['Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']) {
+test('ZU entry: Barburhen e Priadus entram de trem (decisão 09-12 — portal aposentado)', () => {
+  for (const scenarioId of ['Barburhen', 'Priadus']) {
     const sim = new KhaaosSim3D({ seed: 'ZU-ENTRY-4W', botCount: 0, scenarioId });
     sim.start('belt');
     const ingress = sim.events.find((event) => event.type === 'zuIngress');

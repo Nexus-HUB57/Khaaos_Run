@@ -24,8 +24,9 @@
 // (no portal nunca houve trava de combate), uma única vez por partida, sem
 // tocar na mecânica do trem.
 //
-// Decisão do Lucas (2026-12-09, PR #473): trem nos 4 mundos — o modo
-// portal sai. Barburhen e Ckesalth embarcam no Zu como o CIGKV, então a
+// Decisão do Lucas (2026-12-09, PR #473): trem em Barburhen e Priadus
+// (Ckesalth/Arukheea ficam no comboio da #472) — o modo portal sai.
+// Barburhen e Priadus embarcam no Zu como o CIGKV, então a
 // seção 1 abaixo virou o equivalente de TREM: o escudo nasce zerado no
 // embarque, entra em vigor no pouso (15 s), conta 15s…1s, RENOVA por 15 s
 // no desbloqueio de combate (31 s, #465) e só então expira de vez — o
@@ -140,8 +141,8 @@ test('BUG 1 — Barburhen (trem): embarque sem escudo, pouso com 15 s, contagem 
   assert.equal(shieldTxt(sim), null, 't=46,6 s: shieldStatusText retorna null (nada a exibir)');
 });
 
-test('BUG 1 — Ckesalth (trem): mesmo caminho — pouso com 15 s, renovação e expiração', () => {
-  const sim = trainSim('Ckesalth', 'CKESALTH-ESCUDO-1S');
+test('BUG 1 — Priadus (trem): mesmo caminho — pouso com 15 s, renovação e expiração', () => {
+  const sim = trainSim('Priadus', 'PRIADUS-ESCUDO-1S');
   sim.start('belt');
   assert.equal(sim.trainT, 0, 'trem: trainT nasce 0 (não null)');
   assert.equal(shieldTxt(sim), null, 't=0: nada a exibir a bordo');
@@ -149,7 +150,7 @@ test('BUG 1 — Ckesalth (trem): mesmo caminho — pouso com 15 s, renovação e
   assert.equal(sim.player.trainOnboard, false, 't=16,1 s: jogador desembarcou do vagão 0');
   assert.match(shieldTxt(sim), /^ESCUDO ZU 15s/, 't=16,1 s: "ESCUDO ZU 15s" no pouso');
   step(sim, 30.5); // t=46,6 s: renovação aos 31 s + 15,5 s de decaimento
-  assert.equal(sim.player.zuShieldT, 0, 't=46,6 s: zuShieldT zerado em Ckesalth');
+  assert.equal(sim.player.zuShieldT, 0, 't=46,6 s: zuShieldT zerado em Priadus');
   assert.equal(shieldTxt(sim), null, 'shieldStatusText null após expirar');
 });
 

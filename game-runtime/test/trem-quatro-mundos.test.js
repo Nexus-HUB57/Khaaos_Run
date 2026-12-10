@@ -1,18 +1,22 @@
-// Khaaos Run — Trem do Zu nos 4 mundos (decisão do Lucas, 2026-12-09)
+// Khaaos Run — Trem do Zu em Barburhen e Priadus (decisão do Lucas, 2026-12-09)
 //
 // O projeto inicial já definia: todos os mundos embarcam no trem do Zu.
-// Até aqui só o CIGKV tinha `zuIngress` com mode 'train'; Barburhen,
-// Priadus, Ckesalth e Arukheea caíam no fallback `zu_portal_v1` (sim3d.js
-// e room3d.js) e nunca viam o trem, o salto, o escudo de pouso nem o
-// evento aleatório do ring — e os temas por mundo da #454 (zuTrainTheme.js,
-// só cor e luz) nunca apareciam ao vivo fora do CIGKV.
+// Barburhen e Priadus ganham o trem (mesmo `zuIngress` do CIGKV).
+// Ckesalth e Arukheea ficam no comboio de guerra (zu_convoy_v1, #472,
+// já na main) — o trem não os toca mais; o comboio é o transporte deles,
+// com o mesmo relógio e o mesmo evento aleatório do ring. Até aqui só o
+// CIGKV tinha `zuIngress` com mode 'train'; Barburhen e Priadus caíam no
+// fallback `zu_portal_v1` (sim3d.js e room3d.js) e nunca viam o trem, o
+// salto, o escudo de pouso nem o evento aleatório do ring — e os temas
+// por mundo da #454 (zuTrainTheme.js, só cor e luz) nunca apareciam ao
+// vivo fora do CIGKV.
 //
-// A mudança é a config por mundo (scenarios.js): os 4 mundos ganham o
-// mesmo `zuIngress` do CIGKV. O protocolo é genérico (SSOT zuTrain.js):
-// rota derivada do playerSpawn do mundo, raio seguro do salto do anel
-// DO MUNDO (arenaRingStartFor − 15 m), tema resolvido do worldId (o bug
-// da #462 — tema do parâmetro, nulo no caminho real — já está corrigido
-// no TrainRide: `resolveTrainTheme(worldId)`).
+// A mudança é a config por mundo (scenarios.js): Barburhen e Priadus
+// ganham o mesmo `zuIngress` do CIGKV. O protocolo é genérico (SSOT
+// zuTrain.js): rota derivada do playerSpawn do mundo, raio seguro do
+// salto do anel DO MUNDO (arenaRingStartFor − 15 m), tema resolvido do
+// worldId (o bug da #462 — tema do parâmetro, nulo no caminho real — já
+// está corrigido no TrainRide: `resolveTrainTheme(worldId)`).
 //
 // O fallback `zu_portal_v1` permanece no código (sim3d.js/room3d.js) como
 // default defensivo para cenários sem `zuIngress` — nenhum mundo o usa
@@ -27,11 +31,11 @@ import { resolveTrainTheme, ZU_TRAIN_THEMES } from '../src/shared/zuTrainTheme.j
 import { ZU_TRAIN, trainRoute, safeJumpPose, platformSlotPose, seedHashOf } from '../src/shared/zuTrain.js';
 import { arenaRingStartFor } from '../src/game3d/safeZone.js';
 
-const WORLDS = ['Barburhen', 'Priadus', 'Ckesalth', 'Arukheea'];
+const WORLDS = ['Barburhen', 'Priadus']; // Trem: só Barburhen e Priadus — Ckesalth/Arukheea ficam no comboio (#472).
 
 // Sim offline: os 4 mundos entram de trem — protocolo, evento, rota e
 // snapshot idênticos ao CIGKV, só muda o mundo (e o tema).
-test('trem-4-mundos: sim offline entra de trem nos 4 mundos (protocolo + evento + rota)', () => {
+test('trem-4-mundos: sim offline entra de trem em Barburhen e Priadus (protocolo + evento + rota)', () => {
   for (const scenarioId of WORLDS) {
     const sim = new KhaaosSim3D({ seed: `TREM-4W-${scenarioId}`, botCount: 2, scenarioId });
     sim.start('belt');
@@ -64,7 +68,7 @@ test('trem-4-mundos: sim offline entra de trem nos 4 mundos (protocolo + evento 
 
 // O evento é determinístico por seed em todo mundo (cliente e autoridade
 // chegam ao MESMO evento sem trocar mensagem).
-test('trem-4-mundos: evento do Zu determinístico por seed nos 4 mundos', () => {
+test('trem-4-mundos: evento do Zu determinístico por seed em Barburhen e Priadus', () => {
   for (const scenarioId of WORLDS) {
     const a = new KhaaosSim3D({ seed: 'TREM-4W-DET', botCount: 0, scenarioId });
     const b = new KhaaosSim3D({ seed: 'TREM-4W-DET', botCount: 0, scenarioId });
@@ -75,7 +79,7 @@ test('trem-4-mundos: evento do Zu determinístico por seed nos 4 mundos', () => 
 
 // Sala online: os 4 mundos entram de trem — relógio autoritativo, trava
 // de combate e snapshot com phase embarque.
-test('trem-4-mundos: sala online entra de trem nos 4 mundos', () => {
+test('trem-4-mundos: sala online entra de trem em Barburhen e Priadus', () => {
   for (const scenarioId of WORLDS) {
     const room = new MatchRoom3D({ id: `trem-4w-${scenarioId}`, seed: 'TREM-4W-ROOM', region: 'sa-east', capacity: 16, botFill: 1, airdrop: false, scenarioId });
     room.addPlayer('p1', 'JOGADOR-1');
@@ -151,5 +155,22 @@ test('trem-4-mundos: desembarque dos 100 lugares fica no envelope da estação',
     }
     // Envelope: spawn (≤148,7 m do centro) + folga 35 m + grade ±10,8 m.
     assert.ok(maxD <= ringStart + 60, `${scenarioId}: lugar mais distante a ${maxD.toFixed(1)} m — dentro do envelope (anel ${ringStart} m + 60 m)`);
+  }
+});
+
+// Comboio (#472, já na main): Ckesalth e Arukheea NÃO entram de trem —
+// o transporte deles é o comboio de 5 caminhões (zu_convoy_v1). Este pin
+// trava a divisão final: trem em Barburhen/Priadus, comboio em
+// Ckesalth/Arukheea, trem no CIGKV.
+test('trem-4-mundos: Ckesalth e Arukheea ficam no comboio (zu_convoy_v1, #472)', () => {
+  for (const scenarioId of ['Ckesalth', 'Arukheea']) {
+    const sim = new KhaaosSim3D({ seed: `TREM-4W-CONVOY-${scenarioId}`, botCount: 0, scenarioId });
+    sim.start('belt');
+    const ingress = sim.events.find((event) => event.type === 'zuIngress');
+    assert.equal(sim.entryProtocol, 'zu_convoy_v1', `${scenarioId}: protocolo do comboio (não do trem)`);
+    assert.equal(ingress.protocol, 'ZU_CONVOY_V1', `${scenarioId}: evento do comboio`);
+    assert.equal(ingress.mode, 'convoy', `${scenarioId}: modo comboio`);
+    assert.equal(ingress.trucks, 5, `${scenarioId}: 5 caminhões`);
+    assert.equal(ingress.truckCapacity, 20, `${scenarioId}: 20 lugares por caminhão`);
   }
 });
