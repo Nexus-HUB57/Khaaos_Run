@@ -59,6 +59,11 @@ export const SCENARIOS = Object.freeze({
     label: 'Barburhen — O Mundo da Destruição',
     shortLabel: 'BARBURHEN / W1',
     mapLabel: 'Ruínas Urbanas de Barburhen',
+    // Decisão do Lucas (2026-12-09): trem nos mundos sem transporte — o
+    // modo portal sai. Barburhen embarca no Zu como o CIGKV (mesmo
+    // protocolo, tema industrial da #454). Ckesalth/Arukheea ficam no
+    // comboio de guerra (zu_convoy_v1, #472, já na main).
+    zuIngress: Object.freeze({ protocol: 'zu_train_v1', eventProtocol: 'ZU_TRAIN_V1', mode: 'train', durationMs: 3400 }),
     sectorNames: ['Área Urbana e Comercial', 'Setor Industrial', 'Parque Abandonado', 'Zona de Extração', 'Terminal ZEX'],
     playerSpawn: { x: 80, z: 125 }, // Fase 2.1 — dentro do anel inicial (170 m): o spawn antigo (90,150), a 174.9 m, nascia FORA do anel e o jogador perdia VL desde o 1º segundo em modo portal (reteste ao vivo: VL 100→66 em Priadus antes de qualquer salto)
     ringDamageMultiplier: 1.5,
@@ -84,6 +89,9 @@ export const SCENARIOS = Object.freeze({
     label: 'Priadus — A Floresta da Escuridão',
     shortLabel: 'PRIADUS / W2',
     mapLabel: 'Selva Hostil de Priadus',
+    // Decisão do Lucas (2026-12-09): trem nos mundos sem transporte.
+    // Priadus embarca no Zu (tema de vegetação da #454).
+    zuIngress: Object.freeze({ protocol: 'zu_train_v1', eventProtocol: 'ZU_TRAIN_V1', mode: 'train', durationMs: 3400 }),
     sectorNames: ['Área Pantanosa', 'Bosque', 'Área de Caça', 'Templo Antigo', 'Terminal ZEX'],
     playerSpawn: { x: -80, z: 125 }, // Fase 2.1 — dentro do anel inicial (170 m): o spawn antigo (-90,150), a 174.9 m, nascia FORA do anel (ver Barburhen)
     ringDamageMultiplier: 1.75,
@@ -115,10 +123,10 @@ export const SCENARIOS = Object.freeze({
     label: 'Ckesalth — O Deserto das Almas Esquecidas',
     shortLabel: 'CKESALTH / W3',
     mapLabel: 'Refinaria de Ckesalth',
-    // Comboio de caminhões de guerra do Zu (zu_convoy_v1): Ckesalth deixa
-    // de ser mundo de portal — o esquadrão chega em 5 caminhões 6×6 em
-    // coluna, 20 operativos por carroceria aberta. Barburhen/Priadus ficam
-    // no portal, intocados.
+    // Comboio de caminhões de guerra do Zu (zu_convoy_v1, #472): Ckesalth
+    // deixa de ser mundo de portal — o esquadrão chega em 5 caminhões 6×6
+    // em coluna, 20 operativos por carroceria aberta. (Barburhen/Priadus
+    // embarcam no trem — ver acima — nesta PR.)
     zuIngress: Object.freeze({ protocol: 'zu_convoy_v1', eventProtocol: 'ZU_CONVOY_V1', mode: 'convoy', durationMs: 3400 }),
     sectorNames: ['Resort Abandonado', 'Vilarejo dos Beduínos', 'Refinaria de Petróleo', 'Areia Movediça', 'Terminal ZEX'],
     playerSpawn: { x: 125, z: -80 }, // Fase 2.1 — dentro do anel inicial (170 m): o spawn antigo (150,-90), a 174.9 m, nascia FORA do anel (ver Barburhen)
