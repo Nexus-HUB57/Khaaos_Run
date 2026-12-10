@@ -369,7 +369,10 @@ test('Fase 4a · modo portal avisa TAMBÉM por toast — o feed some no celular'
   // O toast (Task 62) não tem regra de mídia que o esconda — é o canal visível no celular.
   assert.match(hudSrc, /viewToast\(msg\)/);
   // startMatch: portal → feed (registro no desktop) + toast (visível em todo ponteiro)
-  assert.match(mainSrc, /if \(this\.sim\.trainT === null\) \{/);
+  // Comboio (#472) — o gate do portal em startMatch deixou de ser
+  // `trainT === null` e passou a ser `zuIngress.mode === 'portal'`
+  // (SSOT do modo de entrada; o portal continua só em Barburhen/Priadus).
+  assert.match(mainSrc, /if \(this\.sim\.zuIngress\?\.mode === 'portal'\) \{/);
   assert.match(mainSrc, /Entrada pelo portal — em solo; neste mundo não há salto do trem\./);
   assert.match(mainSrc, /viewToast\('MODO PORTAL — EM SOLO · ESCUDO 15s · SEM SALTO DO TREM'\)/);
 });
