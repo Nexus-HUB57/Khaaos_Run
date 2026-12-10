@@ -7,6 +7,7 @@ import { DEFAULT_AUDIO_MIX, normalizeAudioMix } from './audiomix.js';
 import { worldAudioProfile } from './worldAudioProfiles.js';
 import { stepVoice } from './footsteps3d.js'; // Task 69 — foley de passos (voz pura)
 import { AmbienceEngine } from './ambience3d.js';
+import { MusicEngine } from './worldMusic.js'; // Música por mundo (KTD)
 
 export class GameAudio {
   constructor() {
@@ -27,6 +28,10 @@ export class GameAudio {
     // Task 67 — motor de ambiência por mundo (headless-safe: estado funciona
     // sem AudioContext, grafo nasce no attach() durante o init).
     this.ambience = new AmbienceEngine(this.worldAmbience.world);
+    // Música por mundo (KTD — "Kháirus the Dragon"): motor próprio
+    // (HTMLAudioElement sob demanda, headless-safe — sem Audio no Node vira
+    // só estado; os arquivos .mp3 vivem em assets/music/).
+    this.music = new MusicEngine();
     this.zonePhase = { idx: 0, name: null };
   }
   init() {
@@ -50,8 +55,18 @@ export class GameAudio {
     // SFX p/ o espaço do mundo — passos/tiros ecoam conforme o cenário).
     this.ambience.attach(this.ctx, this.buses.world, this.buses.sfx);
     this.#startAmbient();
+    // Música por mundo (KTD): init() só roda a partir de um gesto do usuário
+    // (startMatch) — o navegador já liberou áudio; retoma o slot pendente.
+    this.music.unlock();
   }
   resume() { this.ctx?.resume?.(); }
+
+  // ---------- Música por mundo (KTD — "Kháirus the Dragon") ----------
+  // Delegação fina p/ o MusicEngine (main3d não toca no motor direto).
+  playMusic(slot) { return this.music.play(slot); }
+  stopMusic() { return this.music.stop(); }
+  toggleMusicMute() { return this.music.toggleMute(); }
+  setMusicVolume(v) { return this.music.setVolume(v); }
 
   // ---------- Fase 19 — mixagem de volume (KR_AUDIO_*) ----------
   /**
@@ -64,6 +79,8 @@ export class GameAudio {
     this.mix = normalizeAudioMix(partial, this.mix);
     if (this.master) this.master.gain.value = this.mix.master;
     if (this.buses) for (const ch of Object.keys(this.buses)) this.buses[ch].gain.value = this.mix[ch];
+    // Música por mundo (KTD): o slider GERAL também abaixa a música.
+    this.music?.setMaster(this.mix.master);
     return { ...this.mix };
   }
 
