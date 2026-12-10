@@ -114,3 +114,12 @@ test("auth UI: login inválido mantém a página e mostra a mensagem genérica d
   await expect(page.getByRole("status")).toHaveText("Email, senha ou confirmação inválidos.");
   await expect(page).toHaveURL(/\/auth$/);
 });
+
+test("auth guard: War’I sem sessão mostra a landing pública", async ({ page }) => {
+  await mockSignedOut(page);
+  await page.goto("/wari");
+
+  await expect(page.getByRole("heading", { name: "KHAAOS", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "INICIAR SESSÃO" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "WAR'I" })).toBeVisible();
+});

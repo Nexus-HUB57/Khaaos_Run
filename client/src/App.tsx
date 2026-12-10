@@ -74,6 +74,9 @@ function Router() {
       <Route path="/inventory">
         <ProtectedRoute component={Inventory} />
       </Route>
+      <Route path="/wari">
+        <ProtectedRoute component={Inventory} />
+      </Route>
       <Route path="/market">
         <ProtectedRoute component={Market} />
       </Route>
