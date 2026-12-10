@@ -29,6 +29,24 @@ export function shieldStatusText({ shieldS, wagonOf, outside, wagons }) {
   return `ESCUDO ZU ${s}s // ${wagonTag ? wagonTag + ' // ' : ''}${zoneMsg}`;
 }
 
+// BUG 1 — Reteste 09-12 (portal): texto do status quando o escudo de pouso
+// expira SEM trem. No portal não há `info` (trainT null) nem fase
+// 'grace'/'combate' para sobrescrever #matchStatus, então o último banner
+// do escudo ("ESCUDO ZU 1s", o teto do último segundo) ficava congelado no
+// HUD até o fim da partida — a mecânica expira certo (sim #stepZuShields
+// zera zuShieldT em 15 s, sem rearme no portal), só a exibição travava.
+// No portal o pós-escudo é combate livre: nunca houve trava de combate
+// (trainT null → #combatLocked() false desde o start). Retorna null quando
+// não há nada a substituir: escudo nunca exibido nesta partida
+// (`shieldShown`), partida encerrada, espectador, ou o status pós-escudo já
+// foi escrito (`combatStatusSet` — o mesmo flag do ramo 'combate' do trem;
+// restart recarrega a página, então os flags nascem falsos por partida).
+// Função pura, testável headless (mesmo padrão de shieldStatusText).
+export function shieldExpiredStatusText({ shieldShown, ended, spectating, combatStatusSet }) {
+  if (!shieldShown || ended || spectating || combatStatusSet) return null;
+  return 'COMBATE LIVRE // RING';
+}
+
 export class HUD {
   constructor({ sim, seed, onEntry, onRestart, onReplayExport }) {
     this.sim = sim; this.seed = seed;
