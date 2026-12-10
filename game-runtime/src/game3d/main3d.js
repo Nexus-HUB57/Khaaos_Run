@@ -1230,7 +1230,7 @@ export class Game3D {
     const shieldTxt = convoy
       ? shieldStatusText({ shieldS, wagonOf, outside, wagons: ZU_CONVOY.TRUCKS, vehicleWord: 'CAMINHÃO', shieldWord: 'ESCUDO COMBOIO' })
       : shieldStatusText({ shieldS, wagonOf, outside, wagons: ZU_TRAIN.WAGONS });
-    if (shieldTxt) { this.hud.setMatchStatus(shieldTxt); return; }
+    if (shieldTxt) { this._shieldShown = true; this.hud.setMatchStatus(shieldTxt); return; }
     const info = this.online
       ? this._zuTrainView ?? null
       : (Number.isFinite(this.sim.trainT) ? {
@@ -1238,7 +1238,20 @@ export class Game3D {
           playerOnboard: !!this.sim.player?.trainOnboard,
           combatLockedRemainingS: Math.max(0, this.sim.combatLockedUntil - this.sim.trainT),
         } : null);
-    if (!info) return;
+    // BUG 1 — Reteste 09-12 (portal): sem trem não há `info` e nenhum outro
+    // ramo escreve #matchStatus — o último texto do escudo ("ESCUDO ZU 1s",
+    // o teto do último segundo) ficava congelado até o fim da partida. O
+    // escudo MECÂNICO expira certo (sim #stepZuShields → 0 em 15 s, sem
+    // rearme no portal); só a exibição travava. Sem `info`, o pós-escudo do
+    // portal é combate livre (nunca houve trava de combate no portal).
+    // `shieldShown` protege o lobby ('AGUARDANDO ZU') e o late join, onde o
+    // escudo nunca foi exibido; `ended`/`spectating` protegem 'ELIMINADO' /
+    // 'ESPECTADOR', que updateTrainHud continua visitando a cada frame.
+    if (!info) {
+      const expiredTxt = shieldExpiredStatusText({ shieldShown: this._shieldShown, ended: this.ended, spectating: this.spectating, combatStatusSet: this._combatStatusSet });
+      if (expiredTxt) { this._combatStatusSet = true; this.hud.setMatchStatus(expiredTxt); }
+      return;
+    }
     const wagonTag = wagonOf !== null && wagonOf !== undefined
       ? (convoy ? `CAMINHÃO ${Number(wagonOf) + 1}/${ZU_CONVOY.TRUCKS}` : `VAGÃO ${Number(wagonOf) + 1}/${ZU_TRAIN.WAGONS}`)
       : null;
@@ -2373,11 +2386,23 @@ export class Game3D {
         // eventos da sala autoritativa). Comboio: o MESMO evento, com o
         // vocabulário do caminhão (o índice `wagon` é o do veículo).
         case 'wagonArrived':
+          // BUG 2 — desembarque na estação: olhar vira PARA O CENTRO (1× por
+          // partida; se o jogador já saltou, o zuEarlyJump/doorJump já aplicou).
+          if (!this._landingYawApplied && this.sim.player && !this.sim.player.trainOnboard && e.wagon === (this.sim.player.wagon ?? 0)) {
+            this.input.yaw = faceCenterYaw(this.sim.player.x, this.sim.player.z);
+            this._landingYawApplied = true;
+          }
           this.hud.feed('ZU', this.#isConvoyMode()
             ? `Caminhão ${Number(e.wagon ?? 0) + 1} parou — ${e.disembarked ?? 0} operativo(s) desembarcaram (escudo de pouso: ${e.graceS ?? 15}s).`
             : `Vagão ${Number(e.wagon ?? 0) + 1} parou na estação — ${e.disembarked ?? 0} operativo(s) desembarcaram (escudo de pouso: ${e.graceS ?? 15}s).`, 'warn');
           break;
         case 'zuEarlyJump':
+          // BUG 2 — salto controlado (caminho online: o servidor emite o
+          // evento; offline o #requestDoorJump já aplicou o snap direto).
+          if (!this._landingYawApplied && (e.id === undefined || e.id === 'player')) {
+            this.input.yaw = faceCenterYaw(p.x, p.z);
+            this._landingYawApplied = true;
+          }
           this.hud.feed('ZU', this.#isConvoyMode()
             ? `SALTO CONTROLADO registrado (caminhão ${Number(e.wagon ?? 0) + 1}) — prevenido: ${(e.prevented ?? []).join(', ')}. Adentre a Safe Zone em ${e.shieldS ?? 15}s.`
             : `SALTO CONTROLADO registrado (vagão ${Number(e.wagon ?? 0) + 1}) — prevenido: ${(e.prevented ?? []).join(', ')}. Adentre a Safe Zone em ${e.shieldS ?? 15}s.`, 'warn');
