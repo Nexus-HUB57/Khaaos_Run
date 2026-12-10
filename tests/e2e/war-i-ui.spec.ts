@@ -310,6 +310,12 @@ test("War’I mostra compartimentos, prontidão e itens quebrados no loadout", a
   await expect(page.getByTestId("card-item-101")).not.toBeVisible();
 });
 
+test("rota canônica /wari abre o Arsenal sem quebrar o alias /inventory", async ({ page }) => {
+  await openApp(page, "/wari", false);
+  await expect(page.getByRole("heading", { name: "WAR’I" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Compartimentos do WarBag" })).toBeVisible();
+});
+
 test("receitas da Forja consomem materiais, cobram serviço e sincronizam produtos com War’I/PackBack", async ({ page }) => {
   test.setTimeout(60_000);
   const { craftRequests, equipRequests } = await mockPlayerApis(page);

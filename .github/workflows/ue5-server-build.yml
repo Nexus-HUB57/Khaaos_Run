@@ -71,8 +71,8 @@ jobs:
           proj = json.load(open('${{ env.PROJECT_FILE }}'))
           engine = proj.get('EngineAssociation', '')
           print(f'Engine: {engine}')
-          if engine != '${{ env.UI5_VERSION }}':
-              print(f'::warning::Engine association {engine} != expected ${{ env.UI5_VERSION }}')
+          if engine != '${{ env.UE5_VERSION }}':
+              print(f'::warning::Engine association {engine} != expected ${{ env.UE5_VERSION }}')
           plugins = [p['Name'] for p in proj.get('Plugins', [])]
           required = ['GameplayAbilities', 'Iris', 'SignificanceManager', 'OnlineSubsystem']
           for r in required:
@@ -89,16 +89,16 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/UnrealEngine
-          key: ue5-engine-${{ env.UI5_VERSION }}-linux-v1
+          key: ue5-engine-${{ env.UE5_VERSION }}-linux-v1
           restore-keys: |
-            ue5-engine-${{ env.UI5_VERSION }}-linux-
+            ue5-engine-${{ env.UE5_VERSION }}-linux-
 
       - name: Setup UE5 Engine
         if: steps.cache-ue5.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           echo "::group::Clone UE5 Source"
-          git clone --depth 1 -b ${{ env.UI5_VERSION }}-release \
+          git clone --depth 1 -b ${{ env.UE5_VERSION }}-release \
             https://github.com/EpicGames/UnrealEngine.git ~/UnrealEngine
           echo "::endgroup::"
 
@@ -116,9 +116,9 @@ jobs:
           path: |
             ${{ env.PROJECT_DIR }}/Intermediate
             ${{ env.PROJECT_DIR }}/Binaries
-          key: khaaos-build-${{ env.UI5_VERSION }}-${{ github.sha }}
+          key: khaaos-build-${{ env.UE5_VERSION }}-${{ github.sha }}
           restore-keys: |
-            khaaos-build-${{ env.UI5_VERSION }}-
+            khaaos-build-${{ env.UE5_VERSION }}-
 
       # ── Generate Project Files ─────────────────────────────────────────────
       - name: Generate Project Files
