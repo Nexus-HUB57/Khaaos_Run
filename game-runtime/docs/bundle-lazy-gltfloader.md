@@ -21,11 +21,11 @@ A mudança removeu o aviso do Vite de importação mista (dinâmica e estática)
 
 ## Revalidação local na main
 
-Executada em 10/12/2026 no commit `302fe83` da `main`, em worktree limpa. A suíte completa passou com **1.656 testes aprovados, 13 ignorados e 0 falhas**. O build de produção com Vite 6.4.4 também passou, com 108 módulos transformados.
+Executada em 10/12/2026 no commit `ee9adc1` da `main`, em worktree limpa. A suíte completa passou com **1.693 testes aprovados, 13 ignorados e 0 falhas**. O build de produção com Vite 6.4.4 também passou, com 110 módulos transformados.
 
 | Artefato no build atual | Minificado | Gzip |
 |---|---:|---:|
-| Bundle JavaScript principal | 1.382,70 kB | 401,57 kB |
+| Bundle JavaScript principal | 1.415,83 kB | 407,24 kB |
 | Chunk lazy do GLTFLoader | 44,94 kB | 13,31 kB |
 
 O chunk do `GLTFLoader` continua separado e o build não emite mais o aviso de importação mista. O aviso geral para chunks acima de 500 kB permanece por causa do bundle principal. A `main` inclui funcionalidades mescladas depois da medição original; portanto, o tamanho atual não é uma comparação isolada do efeito da #443 com os números históricos.
