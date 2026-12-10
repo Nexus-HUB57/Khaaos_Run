@@ -33,6 +33,7 @@
 // colete/pele por instanceColor — a lição da Fase 9a (torso tingido pela
 // carcaça lia como "bola dourada") não se repete aqui.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'; // Reteste 10-12 — viseira fundida no capacete do passageiro
 import { resolveTrainTheme } from '../shared/zuTrainTheme.js';
 import {
   ZU_CONVOY, LAST_TRUCK_STOP_MS, convoyDoorWindowOpen, convoyPoseAtInto,
@@ -137,6 +138,16 @@ export class ConvoyRide {
     const M = { STEEL, DARK, CHASSIS, AMBER, GLOW, LITWIN, GLASS, RUBBER, FLOOR_C, PEOPLE, PANEL, BENCH, BENCHSLAT, MARKER, DRESS, SMOKE, FIRE, DUST, HEADLAMP, TAILLAMP };
     this._mats = M;
 
+    // Reteste 10-12 (achado 2) — capacete do passageiro = calota + VISEIRA
+    // numa só geometria (um só material DARK, um só coletor): mesmo defeito
+    // do trem — a esfera de pele lisa, sem faixa escura nos olhos, lia como
+    // bola dourada (aqui sob o sol direto da carroceria aberta). A viseira
+    // fundida não cria draw call nova nem escrita por frame (segue a matriz
+    // da cabeça por construção, como a calota). +12 tris por capacete.
+    const helmetGeo = mergeGeometries([
+      new THREE.SphereGeometry(0.165, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5),
+      new THREE.BoxGeometry(0.19, 0.05, 0.03).translate(0, 0.02, -0.16), // viseira: olhos, frente −z
+    ]);
     const geo = {
       cab: new THREE.BoxGeometry(2.2, 2.3, 2.5),          // cabine (2,2 × 2,5 × 2,3; topo a 2,9)
       windshield: new THREE.BoxGeometry(0.08, 1.1, 2.3),  // para-brisa em prisma declinado
@@ -159,7 +170,10 @@ export class ConvoyRide {
       benchMarker: new THREE.BoxGeometry(0.5, 0.03, 0.12),
       torso: new THREE.CylinderGeometry(0.30, 0.24, 0.68, 10),
       head: new THREE.SphereGeometry(0.15, 10, 8),
-      helmet: new THREE.SphereGeometry(0.165, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5),
+      // Reteste 10-12 (achado 2) — calota com a VISEIRA escura fundida
+      // (helmetGeo, acima): sem ela a esfera de pele lisa lia como bola
+      // dourada. +12 tris por capacete.
+      helmet: helmetGeo,
       pelvis: new THREE.SphereGeometry(0.17, 10, 8),
       thigh: new THREE.CapsuleGeometry(0.082, 0.2, 3, 8),
       shin: new THREE.CapsuleGeometry(0.062, 0.26, 3, 8),
