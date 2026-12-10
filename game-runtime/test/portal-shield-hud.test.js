@@ -63,14 +63,14 @@ test('portal-shield-hud: shieldStatusText — portal exibe o escudo sem vagão',
 });
 
 // O fix estrutural: dentro de updateTrainHud, o ramo do escudo (via
-// shieldStatusText) vem ANTES do gate `if (!info) return;`.
+// shieldStatusText) vem ANTES do gate `if (!info) {`.
 test('portal-shield-hud: updateTrainHud calcula o escudo ANTES do gate do trem', () => {
   const mainSrc = readFileSync(new URL('../src/game3d/main3d.js', import.meta.url), 'utf8');
   const start = mainSrc.indexOf('updateTrainHud() {');
   assert.ok(start >= 0, 'updateTrainHud existe');
   const fn = mainSrc.slice(start, start + 6000);
   const shieldAt = fn.indexOf('shieldStatusText(');
-  const gateAt = fn.indexOf('if (!info) return;');
+  const gateAt = fn.indexOf('if (!info) {');
   assert.ok(shieldAt >= 0, 'updateTrainHud usa shieldStatusText');
   assert.ok(gateAt >= 0, 'o gate do trem existe');
   assert.ok(shieldAt < gateAt, `escudo (${shieldAt}) calculado ANTES do gate (${gateAt}) — no portal o gate retorna sem exibir nada`);
