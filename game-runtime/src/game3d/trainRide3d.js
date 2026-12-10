@@ -94,6 +94,7 @@
 //     tremor + som, dano leve (≤10 VL) só a bordo. Nunca mata sozinho, nunca
 //     trava portas/salto/combate — quem saltou antes escapa.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'; // Reteste 10-12 — viseira fundida no capacete do passageiro
 import { ZU_TRAIN, zuTrainPhase, doorWindowOpen, trainPoseAtInto, trainDoorJumpPose } from '../shared/zuTrain.js';
 import { ZU_ARMORY } from '../shared/zuArmory.js';
 import { RARITIES } from '../shared/weapons.js';
@@ -248,6 +249,19 @@ export class TrainRide {
     this._lastTrackTotal = -1;
 
     // geometrias compartilhadas (peças repetidas → InstancedMesh)
+    // Reteste 10-12 (achado 2) — capacete do passageiro = calota + VISEIRA
+    // numa só geometria (um só material DARK, um só coletor): a calota só
+    // cobre o topo e a esfera de pele continuava LISA por baixo — sob a luz
+    // âmbar da cabine (PointLight 0xffd9a0) a bola de pele lia como DOURADA,
+    // e o lugar 0 (âmbar, o do jogador) é o mais próximo da câmera. A faixa
+    // escura sobre os olhos é o elemento de leitura do rosto nos outros três
+    // caminhos (heads3d/lod3d/GLB); aqui ela vem FUNDIDA na geometria — zero
+    // draw call nova (o teto de 147 não mexe) e zero escrita por frame (a
+    // viseira segue a matriz da cabeça por construção, como a calota).
+    const helmetGeo = mergeGeometries([
+      new THREE.SphereGeometry(.165, 12, 8, 0, Math.PI * 2, 0, Math.PI * .5),
+      new THREE.BoxGeometry(.19, .05, .03).translate(0, .02, -.16), // viseira: olhos, frente −z
+    ]);
     const geo = {
       body: new THREE.BoxGeometry(WAGON_LEN, 2.55, 3.4),
       cap: new THREE.CylinderGeometry(1.7, 1.7, WAGON_LEN + .1, 14),
@@ -291,7 +305,10 @@ export class TrainRide {
       // corpo GLB — mas NÃO este quarto caminho: o passageiro sentado do Zu
       // (cabeça = esfera instanciada com material metálico). A calota escura
       // é o elemento de leitura do capacete (mesma gramática da #460).
-      helmet: new THREE.SphereGeometry(.165, 12, 8, 0, Math.PI * 2, 0, Math.PI * .5),
+      // Reteste 10-12 (achado 2) — a calota ganhou a VISEIRA escura fundida
+      // (helmetGeo, acima): sem ela a esfera de pele lisa lia como bola
+      // dourada sob a luz âmbar da cabine. +12 tris por capacete.
+      helmet: helmetGeo,
       pelvis: new THREE.SphereGeometry(.17, 10, 8),
       thigh: new THREE.CapsuleGeometry(.082, .2, 3, 8),
       shin: new THREE.CapsuleGeometry(.062, .26, 3, 8),
