@@ -112,27 +112,29 @@ test('BUG 1 — Barburhen (trem): embarque sem escudo, pouso com 15 s, contagem 
   assert.notEqual(sim.snapshot().train, null, 'trem: snapshot().train existe → `info` existe em updateTrainHud');
   assert.equal(sim.player.zuShieldT, 0, 't=0: escudo zerado no embarque (só entra em vigor no pouso)');
   assert.equal(shieldTxt(sim), null, 't=0: nada a exibir a bordo');
-  // Desembarque do vagão 0 (chegada aos 16 s): o jogador pousa com o
+  // Desembarque do vagão 0 (chegada aos 16 s — passo com 0,1 s de margem:
+  // 480 ticks de 1/30 somam 15,999999999999954 < 16 em float, e o
+  // desembarque só dispara com trainT ≥ 16): o jogador pousa com o
   // escudo de pouso de 15 s — a mesma mecânica que o portal tinha no start.
-  step(sim, 16);
-  assert.equal(sim.player.trainOnboard, false, 't=16 s: jogador desembarcou do vagão 0');
-  assert.ok(sim.player.zuShieldT > 14 && sim.player.zuShieldT <= 15, 't=16 s: escudo de pouso de 15 s');
-  assert.match(shieldTxt(sim), /^ESCUDO ZU 15s/, 't=16 s: "ESCUDO ZU 15s"');
-  // Contagem regressiva do pouso: aos 30 s o último segundo exibe "1s".
+  step(sim, 16.1);
+  assert.equal(sim.player.trainOnboard, false, 't=16,1 s: jogador desembarcou do vagão 0');
+  assert.ok(sim.player.zuShieldT > 14 && sim.player.zuShieldT <= 15, 't=16,1 s: escudo de pouso de 15 s');
+  assert.match(shieldTxt(sim), /^ESCUDO ZU 15s/, 't=16,1 s: "ESCUDO ZU 15s"');
+  // Contagem regressiva do pouso: aos 30,1 s o último segundo exibe "1s".
   step(sim, 14);
-  assert.match(shieldTxt(sim), /^ESCUDO ZU 1s/, 't=30 s: último segundo exibe "ESCUDO ZU 1s"');
+  assert.match(shieldTxt(sim), /^ESCUDO ZU 1s/, 't=30,1 s: último segundo exibe "ESCUDO ZU 1s"');
   assert.ok(sim.player.zuShieldT > 0 && sim.player.zuShieldT <= 1, 'zuShieldT em (0, 1] no último segundo');
   assert.ok(sim.player.alive, 'jogador segue vivo no fim do escudo de pouso');
-  // Desbloqueio de combate (31 s): o escudo RENOVA por 15 s (#465) — o
+  // Desbloqueio de combate (31,1 s): o escudo RENOVA por 15 s (#465) — o
   // "1s" nunca congela: a contagem recomeça em 15 s em vez de travar.
   step(sim, 1);
-  assert.ok(sim.player.zuShieldT > 14, 't=31 s: escudo renovado no desbloqueio');
-  assert.match(shieldTxt(sim), /^ESCUDO ZU 15s/, 't=31 s: contagem recomeça em "ESCUDO ZU 15s"');
+  assert.ok(sim.player.zuShieldT > 14, 't=31,1 s: escudo renovado no desbloqueio');
+  assert.match(shieldTxt(sim), /^ESCUDO ZU 15s/, 't=31,1 s: contagem recomeça em "ESCUDO ZU 15s"');
   // Expiração definitiva: 15,5 s depois do desbloqueio o escudo zera e o
   // texto some (shieldStatusText retorna null — nada a exibir).
   step(sim, 15.5);
-  assert.equal(sim.player.zuShieldT, 0, 't=46,5 s: escudo expira — zuShieldT zera');
-  assert.equal(shieldTxt(sim), null, 't=46,5 s: shieldStatusText retorna null (nada a exibir)');
+  assert.equal(sim.player.zuShieldT, 0, 't=46,6 s: escudo expira — zuShieldT zera');
+  assert.equal(shieldTxt(sim), null, 't=46,6 s: shieldStatusText retorna null (nada a exibir)');
 });
 
 test('BUG 1 — Ckesalth (trem): mesmo caminho — pouso com 15 s, renovação e expiração', () => {
@@ -140,11 +142,11 @@ test('BUG 1 — Ckesalth (trem): mesmo caminho — pouso com 15 s, renovação e
   sim.start('belt');
   assert.equal(sim.trainT, 0, 'trem: trainT nasce 0 (não null)');
   assert.equal(shieldTxt(sim), null, 't=0: nada a exibir a bordo');
-  step(sim, 16);
-  assert.equal(sim.player.trainOnboard, false, 't=16 s: jogador desembarcou do vagão 0');
-  assert.match(shieldTxt(sim), /^ESCUDO ZU 15s/, 't=16 s: "ESCUDO ZU 15s" no pouso');
-  step(sim, 30.5); // t=46,5 s: renovação aos 31 s + 15,5 s de decaimento
-  assert.equal(sim.player.zuShieldT, 0, 't=46,5 s: zuShieldT zerado em Ckesalth');
+  step(sim, 16.1);
+  assert.equal(sim.player.trainOnboard, false, 't=16,1 s: jogador desembarcou do vagão 0');
+  assert.match(shieldTxt(sim), /^ESCUDO ZU 15s/, 't=16,1 s: "ESCUDO ZU 15s" no pouso');
+  step(sim, 30.5); // t=46,6 s: renovação aos 31 s + 15,5 s de decaimento
+  assert.equal(sim.player.zuShieldT, 0, 't=46,6 s: zuShieldT zerado em Ckesalth');
   assert.equal(shieldTxt(sim), null, 'shieldStatusText null após expirar');
 });
 
