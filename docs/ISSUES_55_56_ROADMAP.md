@@ -21,20 +21,18 @@ A PR #476 está `MERGED`. Não há ação pendente para desbloqueá-la.
 - Convite privado vinculado ao jogador e resposta uniforme para convite inválido.
 - Testes de contrato para mesh, convite, relay e ownership.
 
-### Implementação iniciada nesta branch
+### Implementação concluída nesta branch
 
-`server/game/RoomEventReplay.ts` fornece a janela limitada de eventos autoritativos. Cada evento recebe uma sequência monotônica. O cliente pode confirmar a última sequência processada. Quando o cursor sai da janela, o método retorna `null`, sinalizando que o servidor deve enviar um snapshot completo.
+`server/game/RoomEventReplay.ts` fornece a janela limitada de eventos autoritativos. Cada evento recebe uma sequência monotônica. `RoomManager` registra revisões de snapshot e eventos broadcast, aceita `resume.lastSeq`, envia `room_event` para a janela disponível e usa `room_replay_complete` para informar se houve fallback para snapshot. O comando `room_ack` atualiza o ACK monotônico da sala.
 
-O comportamento tem testes para replay dentro da janela, perda além da janela, ACK monotônico e validação da capacidade do buffer.
+O comportamento tem testes para replay dentro da janela, perda além da janela, ACK integrado, validação da capacidade do buffer e execução em dois processos locais.
 
 ### Próximos incrementos
 
-1. Integrar `RoomEventReplay` ao broadcaster autoritativo de `RoomManager`.
-2. Definir envelopes WS `room_snapshot`, `room_event` e `room_ack` com validação Zod.
-3. Persistir o epoch no snapshot e rejeitar eventos recebidos com epoch antigo.
-4. Tornar `resume` idempotente por `(roomId, userId, connectionAttemptId)`.
-5. Adicionar teste multi-processo com dois workers, perda do dono e aquisição pelo sobrevivente.
-6. Medir p50, p95 e p99 do tempo entre reconnect e snapshot ou replay.
+1. Separar a sequência de replay por epoch de ownership no snapshot e rejeitar cursores de epoch antigo.
+2. Tornar `resume` idempotente por `(roomId, userId, connectionAttemptId)`.
+3. Substituir o smoke multi-processo local por um teste com Redis e dois workers, incluindo perda do dono e aquisição pelo sobrevivente.
+4. Medir p50, p95 e p99 do tempo entre reconnect e snapshot ou replay.
 
 ### Critérios de aceite
 
