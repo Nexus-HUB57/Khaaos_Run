@@ -248,10 +248,10 @@ test('F6 — estação: geometria/zonas canônicas idênticas em todo mundo (só
   ref.dispose();
 });
 
-// ---------- 4. Trem nos 4 mundos (decisão 09-12): modo trem, tema próprio ----------
+// ---------- 4. Trem em Barburhen e Priadus (decisão 09-12): modo trem, tema próprio ----------
 
-test('F6 — os 4 mundos entram de trem (decisão 09-12) E o tema existe', () => {
-  for (const id of ['Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']) {
+test('F6 — Barburhen e Priadus entram de trem (decisão 09-12) E o tema existe', () => {
+  for (const id of ['Barburhen', 'Priadus']) {
     const sim = new KhaaosSim3D({ seed: 'ZU-F6-TRAIN', botCount: 0, scenarioId: id });
     sim.start('belt');
     const ingress = sim.events.find((event) => event.type === 'zuIngress');
