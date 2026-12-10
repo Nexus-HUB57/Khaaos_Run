@@ -115,6 +115,11 @@ export const SCENARIOS = Object.freeze({
     label: 'Ckesalth — O Deserto das Almas Esquecidas',
     shortLabel: 'CKESALTH / W3',
     mapLabel: 'Refinaria de Ckesalth',
+    // Comboio de caminhões de guerra do Zu (zu_convoy_v1): Ckesalth deixa
+    // de ser mundo de portal — o esquadrão chega em 5 caminhões 6×6 em
+    // coluna, 20 operativos por carroceria aberta. Barburhen/Priadus ficam
+    // no portal, intocados.
+    zuIngress: Object.freeze({ protocol: 'zu_convoy_v1', eventProtocol: 'ZU_CONVOY_V1', mode: 'convoy', durationMs: 3400 }),
     sectorNames: ['Resort Abandonado', 'Vilarejo dos Beduínos', 'Refinaria de Petróleo', 'Areia Movediça', 'Terminal ZEX'],
     playerSpawn: { x: 125, z: -80 }, // Fase 2.1 — dentro do anel inicial (170 m): o spawn antigo (150,-90), a 174.9 m, nascia FORA do anel (ver Barburhen)
     ringDamageMultiplier: 2,
@@ -145,6 +150,10 @@ export const SCENARIOS = Object.freeze({
     label: 'Arukheea — A Ilha dos Gritos Calados',
     shortLabel: 'ARUKHEEA / W4',
     mapLabel: 'Ilha dos Gritos Calados', // F42 — README: "Ilha dos Gritos Calados" (antes: 'Ilha GriCa')
+    // Comboio de caminhões de guerra do Zu (zu_convoy_v1): Arukheea deixa
+    // de ser mundo de portal — mesmo transporte de Ckesalth (5 caminhões,
+    // 20 por carroceria aberta), com o tema do porto.
+    zuIngress: Object.freeze({ protocol: 'zu_convoy_v1', eventProtocol: 'ZU_CONVOY_V1', mode: 'convoy', durationMs: 3400 }),
     sectorNames: ['Bosque dos Perdidos', 'Prisão do Sol da Noite', 'Fábrica / Cemitério das Baleias', 'Marina Fantasma', 'Terminal ZEX'],
     playerSpawn: { x: -100, z: -60 }, // Fase 5 — o spawn antigo (-125,-80) caía DENTRO da pegada 10×10 da torre de concreto do distrito 0 (layout3d.js: torre 10×10×9 m em (-125,-77)): o jogador nascia embutido na caixa, no eixo do olhar inicial (yaw 0 → -Z) — a "parede preta de textura ruidosa" do ao vivo. O novo spawn é aberto (nenhuma estrutura h>6 a <10 m, verificado em 200 seeds no teste da Fase 5), segue dentro do anel inicial (116,6 m do centro < 170 m) e mantém a vitrine no corredor spawn→centro.
     ringDamageMultiplier: 2.25,
