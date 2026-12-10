@@ -49,6 +49,13 @@ export const ZU_TRAIN = Object.freeze({
   CORRIDOR_TIER_M: 0.45,                // Task 68 — folga extra por vagão (fluxos não colidem)
   PLATFORM_SEAT_SPACING: 1.8,           // Task 68 — fileira da plataforma por lugar (ao longo da rota)
   PLATFORM_WAGON_SPACING: 2.4,          // Task 68 — faixa da plataforma por vagão (lateral da rota)
+  // Reteste 09-12 — folga de desembarque dos BOTS ao longo da rota: os bots
+  // pousam 35 m ALÉM do lugar do jogador (ao longo da rota, depois da
+  // estação), em vez de na mesma grade centrada no spawn. Antes, o bot mais
+  // próximo desembarcava a 1,8–3 m do jogador e o nocaute chegava em 39–46 s
+  // ao vivo, muitas vezes sem atirador visível. O jogador segue no slot
+  // canônico (alongOffset 0); só os bots recebem o deslocamento.
+  PLATFORM_BOT_CLEARANCE_M: 35,
 });
 
 // Task 68 — parada do ÚLTIMO vagão: base + 9 intervalos de 5 s = 61 s.
@@ -150,6 +157,21 @@ export function seedHashOf(seed) {
   return [...String(seed)].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 7) >>> 0;
 }
 
+// BUG 2 (reteste 09-12) — YAW QUE OLHA PARA O CENTRO DO MAPA (0,0).
+// Convenção do jogo (sim3d/main3d): frente = (-sin yaw, -cos yaw); logo, para
+// olhar do ponto (x, z) PARA O CENTRO, dir = (-x,-z)/r e
+// yaw = atan2(-dir.x, -dir.z) = atan2(x, z). O código antigo escrevia
+// atan2(-x, -z) — que é atan2(-dir.x, -dir.z) com dir = (x, z), isto é, a
+// direção RADIAL PARA FORA: o jogador/bot pousava olhando para a borda do
+// mapa, de costas para a vitrine e para o centro (a "vitrine de frente para
+// o spawn" ficava atrás dele; em Ckesalth o vilarejo a 54 m ficava 124°
+// fora do olhar inicial). O comentário "olhando para o centro" estava
+// certo; a fórmula estava invertida. Usar SEMPRE esta função — nunca
+// reescrever atan2(-x, -z) à mão nestes call sites.
+export function faceCenterYaw(x, z) {
+  return Math.atan2(x, z);
+}
+
 // Rota do trem: P0 (borda do Ring, fora da zona) → P1 (estação/spawn do mundo).
 // Derivada do seed (ângulo determinístico) + spawn autoritativo do mundo.
 export function trainRoute({ x, z }, seedHash) {
@@ -199,7 +221,11 @@ export function safeJumpPose(elapsedMs, route, wagon, safeRadius = ZU_TRAIN.JUMP
     x: pose.x + rx * lateral,
     z: pose.z + rz * lateral,
     y: ZU_TRAIN.JUMP_HEIGHT,
-    yaw: Math.atan2(-pose.x, -pose.z),
+    // BUG 2 — o yaw olha para o centro A PARTIR DO PONTO DE POUSO (com o
+    // offset lateral e o clamp), não a partir do trem: o trem está a 2,6–8 m
+    // do pouso e o clamp pode avançá-lo dezenas de metros — o yaw do trem
+    // errava o centro em até ~1° no pouso clampado.
+    yaw: faceCenterYaw(pose.x + rx * lateral, pose.z + rz * lateral),
     wagon: w,
     early: true,
     prevented: ZU_ACCIDENTS,
@@ -221,12 +247,12 @@ export function safeJumpPose(elapsedMs, route, wagon, safeRadius = ZU_TRAIN.JUMP
   const s0 = (pose.x - route.x0) * ux + (pose.z - route.z0) * uz; // progresso atual
   const sStar = Math.min(len, Math.max(s0, -((route.x0 + rx * lateral) * ux + (route.z0 + rz * lateral) * uz)));
   const ax = route.x0 + ux * sStar, az = route.z0 + uz * sStar;
-  const adv = { ...jump, x: ax + rx * lateral, z: az + rz * lateral, yaw: Math.atan2(-ax, -az) };
+  const adv = { ...jump, x: ax + rx * lateral, z: az + rz * lateral, yaw: faceCenterYaw(ax + rx * lateral, az + rz * lateral) };
   if (Math.hypot(adv.x, adv.z) <= safeR) return adv;
   const fx = route.x1 + rx * lateral, fz = route.z1 + rz * lateral; // P1 (estação/spawn)
-  if (Math.hypot(fx, fz) <= safeR) return { ...jump, x: fx, z: fz, yaw: Math.atan2(-route.x1, -route.z1) };
+  if (Math.hypot(fx, fz) <= safeR) return { ...jump, x: fx, z: fz, yaw: faceCenterYaw(fx, fz) };
   const k = (safeR - 1e-6) / (Math.hypot(fx, fz) || 1); // último recurso (spawn fora do anel — não ocorre no jogo)
-  return { ...jump, x: fx * k, z: fz * k };
+  return { ...jump, x: fx * k, z: fz * k, yaw: faceCenterYaw(fx * k, fz * k) };
 }
 
 // Pose de SALTO DE PORTA clássico (Task 53 — preservado; usado pelo cliente para
@@ -242,7 +268,8 @@ export function trainDoorJumpPose(elapsedMs, route) {
     x: pose.x + rx * ZU_TRAIN.JUMP_LATERAL,
     z: pose.z + rz * ZU_TRAIN.JUMP_LATERAL,
     y: ZU_TRAIN.JUMP_HEIGHT,
-    yaw: Math.atan2(-pose.x, -pose.z),
+    // BUG 2 — yaw a partir do ponto de pouso (com o offset lateral), não do trem.
+    yaw: faceCenterYaw(pose.x + rx * ZU_TRAIN.JUMP_LATERAL, pose.z + rz * ZU_TRAIN.JUMP_LATERAL),
   };
 }
 
@@ -251,18 +278,20 @@ export function trainDoorJumpPose(elapsedMs, route) {
 // Pose de DESEMBARQUE do lugar `seat` do vagão `wagon`: grade determinística na
 // plataforma da estação (fileiras ao longo da rota por lugar, faixas laterais
 // por vagão) — 100 operativos pousam SEM sobreposição (anti-colisão canônica).
-export function platformSlotPose(route, wagon, seat) {
+// `alongOffsetM` desloca o slot ao longo da rota (depois da estação): os bots
+// desembarcam com PLATFORM_BOT_CLEARANCE_M, o jogador com 0 (Reteste 09-12).
+export function platformSlotPose(route, wagon, seat, alongOffsetM = 0) {
   const dx = route.x1 - route.x0, dz = route.z1 - route.z0;
   const len = Math.hypot(dx, dz) || 1;
   const ux = dx / len, uz = dz / len;         // direção da rota
   const rx = -uz, rz = ux;                    // lateral direita da rota
   const w = Math.max(0, Math.min(ZU_TRAIN.WAGONS - 1, Math.floor(Number(wagon) || 0)));
   const s = Math.max(0, Math.min(ZU_TRAIN.WAGON_CAPACITY - 1, Math.floor(Number(seat) || 0)));
-  const along = (s - (ZU_TRAIN.WAGON_CAPACITY - 1) / 2) * ZU_TRAIN.PLATFORM_SEAT_SPACING;
+  const along = (s - (ZU_TRAIN.WAGON_CAPACITY - 1) / 2) * ZU_TRAIN.PLATFORM_SEAT_SPACING + (Number(alongOffsetM) || 0);
   const lat = (w - (ZU_TRAIN.WAGONS - 1) / 2) * ZU_TRAIN.PLATFORM_WAGON_SPACING;
   const x = route.x1 + ux * along + rx * lat;
   const z = route.z1 + uz * along + rz * lat;
-  return { x, z, y: 0, yaw: Math.atan2(-x, -z), wagon: w, seat: s };
+  return { x, z, y: 0, yaw: faceCenterYaw(x, z), wagon: w, seat: s };
 }
 
 // Serialização do anúncio (evento zuIngress + snapshot.authoritative).

@@ -61,7 +61,9 @@ test('README 1:1 — o anel FECHA sobre o setor canônico de cada mundo', () => 
   assert.deepEqual({ ...SCENARIOS.BARBURHEN.ringFinal }, { x: -100, z: 95, name: 'Parque Abandonado' });
   // "Emboscada Verde — anel fecha no templo" (W2)
   assert.deepEqual({ ...SCENARIOS.PRIADUS.ringFinal }, { x: 100, z: 95, name: 'Templo Antigo' });
-  // "Assassino Silencioso — anel fecha na Vila Sombria" (W3)
+  // "Assassino Silencioso — anel fecha na Vila Sombria" (W3; o setor é o
+  // Vilarejo dos Beduínos, mas o fecho do anel é a âncora do README — portão
+  // F44 R1 pinado em fidelity-audit-lib.mjs)
   assert.deepEqual({ ...SCENARIOS.CKESALTH.ringFinal }, { x: 95, z: -95, name: 'Vila Sombria' });
   // "Tsunami — anel fecha na Prisão" (W4)
   assert.deepEqual({ ...SCENARIOS.ARUKHEEA.ringFinal }, { x: 95, z: -95, name: 'Prisão do Sol da Noite' });

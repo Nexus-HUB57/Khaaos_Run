@@ -52,6 +52,7 @@ function spawnFrustum() {
 
 const simSrc = readFileSync(new URL('../src/game3d/sim3d.js', import.meta.url), 'utf8');
 const mainSrc = readFileSync(new URL('../src/game3d/main3d.js', import.meta.url), 'utf8');
+const hudSrc = readFileSync(new URL('../src/game3d/hud3d.js', import.meta.url), 'utf8');
 
 // ══════════════════════════════════════════════════════════════════════════
 // 1. SPAWN — o salto de porta pousa DENTRO do anel, sem dano nos 1ºs 60 s
@@ -81,8 +82,13 @@ test('Hotfix spawn: diagnóstico ringOutside dispara 1× com pose/dist/raio quan
   sim.start('rush');
   step(sim, 9);
   assert.equal(sim.doorJump(), true);
-  step(sim, 25); // escudo de pouso (15 s) expirado; zona aos ~169,7 m
+  step(sim, 25); // zona aos ~169,7 m (raio Fase 12: 380 m)
   sim.consumeEvents(); // limpa o histórico
+  // Reteste 08-12 — o desbloqueio (31 s) RENOVA o escudo de pouso por 15 s,
+  // então aos ~34 s o jogador ainda está protegido: zera o escudo aqui para
+  // observar o dano de anel (o teste é sobre o DIAGNÓSTICO ringOutside, não
+  // sobre o escudo — a expiração natural já é coberta pelos testes T68).
+  sim.player.zuShieldT = 0;
   const p = sim.player;
   p.x = 390; p.z = 0; // fora do anel (390 m > 380 m)
   step(sim, 1);
@@ -141,6 +147,9 @@ test('Hotfix feed: sim emite botKill/botKnockFeed com kind e autor; main usa o a
   assert.match(simSrc, /by:\s*this\.bots\.find\(\(b\) => b\.id === ownerId\)\?\.name \?\? null/, 'botKill/botKnockFeed carregam o NOME do autor (null quando é o mundo)');
   assert.match(mainSrc, /e\.by \?\? \(e\.kind === 'quantum' \? 'ANOMALIA' : 'RING'\)/, 'feed mostra o autor quando há, senão a fonte pelo kind');
   assert.match(mainSrc, /e\.kind === 'quantum' \? 'ANOMALIA' : 'RING'/, 'ternário de paridade world-killer preservado');
-  assert.match(mainSrc, /DENTRO DA ZONA SEGURA/, 'banner do escudo distingue dentro/fora do anel');
+  // Reteste 09-12 — o texto do banner mudou de casa: shieldStatusText
+  // (hud3d.js) compõe o banner e updateTrainHud (main3d.js) o exibe.
+  assert.match(hudSrc, /DENTRO DA ZONA SEGURA/, 'banner do escudo distingue dentro/fora do anel');
+  assert.match(mainSrc, /shieldStatusText\(/, 'updateTrainHud usa shieldStatusText para o banner do escudo');
   assert.match(simSrc, /emit\('ringOutside'/, 'diagnóstico ringOutside existe na sim');
 });

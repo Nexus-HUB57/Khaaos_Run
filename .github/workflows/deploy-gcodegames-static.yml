@@ -10,6 +10,16 @@
 # workflow_dispatch (deploy manual/verify_only) + PUSH no main (game-runtime/**)
 # — o espelho da plataforma atualiza SEMPRE que o main avança, sem passo manual.
 # Contratos (grep): GCODEGAMES_DEPLOY_OK | GCODEGAMES_DEPLOY_FAIL
+#
+# Causa raiz do incidente 2026-12-09 (site 36 h / 10 merges atrasado, runs
+# verdes): o vhost era descoberto por `grep -rl ... | head -1` e o grep
+# devolvia um arquivo `.bak-task67-*` dentro de sites-enabled/ (backup criado
+# pelo run da #459) — todas as edições de root iam para o backup e o nginx
+# continuava no candidate da #459. Além disso a verificação externa só emitia
+# warning no mismatch e a interna recebia o asset esperado vazio (o ssh não
+# repassa env do runner). Correções: vhost FIXO; backups fora de
+# sites-enabled/; verificação externa E interna bloqueantes (mismatch = exit 1);
+# asset esperado como argumento do script remoto, não via env.
 # =============================================================================
 
 name: Deploy GCodeGames Static (gcodegames.top)
@@ -79,30 +89,43 @@ jobs:
             root@143.95.213.237:/tmp/kr-static.tgz
 
       - name: Publicar candidate + apontar vhost + reload + verificação
+        # O asset esperado vai como ARGUMENTO do script remoto (bash -s -- "$ASSET"):
+        # o ssh NÃO repassa env do runner — o antigo GCODEGAMES_EXPECTED_ASSET
+        # chegava vazio no remoto e a verificação interna nunca comparava nada.
+        # O verify_only vai como 2º argumento pelo mesmo motivo.
         run: |
           set -euo pipefail
-          ssh -p 22022 -i ~/.ssh/khaaos_vps root@143.95.213.237 bash -s <<'REMOTE'
+          ssh -p 22022 -i ~/.ssh/khaaos_vps root@143.95.213.237 bash -s -- "$ASSET" "${{ inputs.verify_only }}" <<'REMOTE'
           set -euo pipefail
+          EXPECTED_ASSET="${1:-}"
+          VERIFY_ONLY="${2:-false}"
           TS=$(date -u +%Y%m%dT%H%M%SZ)
-          echo "esperado: assets/${GCODEGAMES_EXPECTED_ASSET:-?}"
+          echo "esperado: assets/$EXPECTED_ASSET (verify_only=$VERIFY_ONLY)"
           NEW=/opt/khaaos-prod-candidate-$TS
-          # vhost do jogo = o que aponta o root para um candidate do khaaos
-          # (sites-enabled tem outros vhost gcodegames: portal/top — NÃO editar o errado)
-          VH=$(grep -rl 'root /opt/khaaos-prod-candidate' /etc/nginx/sites-enabled/ /etc/nginx/conf.d/ 2>/dev/null | head -1)
-          if [[ -z "$VH" ]]; then echo "GCODEGAMES_DEPLOY_FAIL (vhost do jogo não encontrado — nenhum root /opt/khaaos-prod-candidate)"; exit 1; fi
+          # vhost do jogo — FIXO, nunca por grep: a descoberta por grep pegava
+          # um .bak-task67-* dentro de sites-enabled/ e todas as edições de
+          # root iam para o backup (runs da #454 em diante serviram a #459).
+          VH=/etc/nginx/sites-enabled/gcodegames-real-ssl.conf
+          BACKUP_DIR=/opt/khaaos-vhost-backups
+          # Tira os backups antigos de sites-enabled/ ANTES de qualquer coisa:
+          # o nginx não os usa, mas um grep futuro voltaria a tropeçar neles.
+          mkdir -p "$BACKUP_DIR"
+          mv /etc/nginx/sites-enabled/*.bak-task67-* "$BACKUP_DIR/" 2>/dev/null || true
+          if [[ ! -f "$VH" ]]; then echo "GCODEGAMES_DEPLOY_FAIL (vhost do jogo não encontrado — $VH)"; exit 1; fi
           grep -q 'gcodegames.top' "$VH" || { echo "GCODEGAMES_DEPLOY_FAIL (vhost $VH não é o gcodegames.top)"; exit 1; }
           echo "vhost: $VH"
           OLD_ROOT=$(grep -o 'root [^;]*;' "$VH" | head -1 | sed 's/^root //; s/;$//')
           echo "root atual: $OLD_ROOT"
 
-          if [[ "${VERIFY_ONLY:-false}" != "true" ]]; then
+          if [[ "$VERIFY_ONLY" != "true" ]]; then
             mkdir -p "$NEW/dist"
             tar xzf /tmp/kr-static.tgz -C "$NEW/dist"
             rm -f /tmp/kr-static.tgz
-            cp "$VH" "$VH.bak-task67-$TS"
+            BACKUP="$BACKUP_DIR/$(basename "$VH").bak-task67-$TS"
+            cp "$VH" "$BACKUP"
             sed -i "s|root $OLD_ROOT;|root $NEW/dist;|" "$VH"
             if ! nginx -t 2>&1 | grep -q successful; then
-              cp "$VH.bak-task67-$TS" "$VH"
+              cp "$BACKUP" "$VH"
               echo "GCODEGAMES_DEPLOY_FAIL (nginx -t — rollback aplicado)"
               exit 1
             fi
@@ -113,20 +136,20 @@ jobs:
           LIVE=$(curl -sk https://gcodegames.top/ | grep -o 'assets/main-[^"]*\.js' | head -1)
           CODE=$(curl -sk -o /dev/null -w '%{http_code}' https://gcodegames.top/)
           ASSET_CODE=$(curl -sk -o /dev/null -w '%{http_code}' "https://gcodegames.top/${LIVE}")
-          echo "index: $CODE | asset: $LIVE ($ASSET_CODE)"
-          echo "esperado: assets/__ASSET__ (passado via env GCODEGAMES_EXPECTED_ASSET)"
-          if [[ "$CODE" == "200" && "$ASSET_CODE" == "200" ]]; then
-            echo "GCODEGAMES_DEPLOY_OK (gcodegames.top 200; rollback: $VH.bak-task67-$TS / root anterior $OLD_ROOT)"
+          echo "index: $CODE | asset: $LIVE ($ASSET_CODE) | esperado: assets/$EXPECTED_ASSET"
+          if [[ "$CODE" == "200" && "$ASSET_CODE" == "200" && "$LIVE" == "assets/$EXPECTED_ASSET" ]]; then
+            echo "GCODEGAMES_DEPLOY_OK (gcodegames.top 200; hash confere com o build; rollback: ${BACKUP:-nenhum (verify_only)} / root anterior $OLD_ROOT)"
           else
-            echo "GCODEGAMES_DEPLOY_FAIL (index $CODE asset $ASSET_CODE)"
+            echo "GCODEGAMES_DEPLOY_FAIL (index $CODE asset $ASSET_CODE ao vivo $LIVE esperado assets/$EXPECTED_ASSET)"
             exit 1
           fi
           REMOTE
-        env:
-          VERIFY_ONLY: ${{ inputs.verify_only }}
-          GCODEGAMES_EXPECTED_ASSET: ${{ env.ASSET }}
 
       - name: Verificação externa (fora da VPS)
+        # BLOQUEANTE: mismatch de hash falha o job (antes era só ::warning:: e
+        # o run ficava verde com o site desatualizado). Em verify_only o mesmo
+        # mismatch falha — é o alarme de defasagem (nada foi publicado, o site
+        # deveria já estar no build da main).
         run: |
           set -euo pipefail
           sleep 3
@@ -136,5 +159,6 @@ jobs:
           if [[ "$CODE" == "200" && "$LIVE" == "assets/$ASSET" ]]; then
             echo "GCODEGAMES_DEPLOY_OK (externo — hash confere com o build do main)"
           else
-            echo "::warning::hash externo ainda não propagou (CDN/cache) — conferir manualmente"
+            echo "::error::hash externo NÃO confere com o build do main — site desatualizado (ao vivo $LIVE, build assets/$ASSET)"
+            exit 1
           fi

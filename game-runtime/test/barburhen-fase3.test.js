@@ -298,12 +298,17 @@ test('Fase 3 · outros mundos intactos (contagens pinadas)', () => {
     officerHouses: 3, dirtRoad: 1, mudPatches: 4, puddles: 5,
     vitrineRing: 1, vitrineHolowall: 1, vitrineHouses: 3,
     vitrineRoad: 1, vitrineMudPatches: 4, vitrinePuddles: 5,
+    // BUG 2 — anel/holowall CRUZADOS (segundo toro/plano a 90°): o par
+    // cruzado garante o anel legível de qualquer direção de pouso.
+    vitrineRingCross: 1, vitrineHolowallCross: 1,
   });
   // Contagens dos outros mundos = main atual (Fase 4a Priadus: heróis do
-  // templo/lago; Fase 5 Arukheea: quantum removido, vitrine no lugar).
-  // A Fase 3 só toca Barburhen — estes deepEqual travam regressão cruzada.
+  // templo/lago; Fase 5 Arukheea: quantum removido, vitrine no lugar) +
+  // os heróis DESTA PR (Fase 4b Ckesalth: resort, vila, refinaria, lagoa,
+  // areia movediça). A Fase 3 só toca Barburhen — estes deepEqual travam
+  // regressão cruzada.
   assert.deepEqual(counts('Priadus'), { waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26, angkorTemple: 1, heroLake: 1, heroIsles: 3, heroBridges: 2, matadouro: 1, heroFlora: 7, heroSkeletons: 2, heroCroc: 1, heroVulture: 1 });
-  assert.deepEqual(counts('Ckesalth'), { mesas: 4, columns: 3, flareStack: 1, dunes: 8 });
+  assert.deepEqual(counts('Ckesalth'), { mesas: 4, columns: 3, flareStack: 1, dunes: 8, resort: 1, bedouinVillage: 1, refinery: 1, oilLagoon: 1, quicksand: 1 });
   assert.deepEqual(counts('Arukheea'), { sea: 1, sharks: 3, vitrinePrison: 1, vitrineHeli: 1, vitrineFactory: 1, vitrineBarrels: 3, vitrineHuts: 2, vitrineCemetery: 1, vitrineBarbwire: 1 });
 });
 

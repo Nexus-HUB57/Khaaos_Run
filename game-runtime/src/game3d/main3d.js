@@ -25,7 +25,7 @@ import { GameAudio } from './audio3d.js';
 import { loadAudioMix, saveAudioMix } from './audiomix.js'; // Fase 19 — mixagem KR_AUDIO_*
 import { FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, DRS_MIN, DRS_MAX, postFxPlanFor, splitFrameDt } from './perf3d.js'; // Fase 35 — DRS + auto-tier
 import { loadGfxSettings, saveGfxSettings, effectiveBaseTier } from './gfxsettings.js'; // Fase 35 — settings KR_GFX_*
-import { HUD } from './hud3d.js';
+import { HUD, shieldStatusText, shieldExpiredStatusText } from './hud3d.js';
 import { createPostFX } from './postfx3d.js';
 import { resolveQuality, qualityTier } from './quality3d.js';
 import operativeCatalog from '../../../Content/Avatars/avatar_catalog.json';
@@ -38,7 +38,7 @@ import { TrainIntro } from './trainIntro.js';
 import { TrainRide } from './trainRide3d.js';
 // F69 — ESTAÇÃO CANÔNICA DO ZU na chegada (cenário dirigido pelo pipeline de IA)
 import { ZuStation } from './station3d.js';
-import { ZU_TRAIN, zuTrainPhase, trainRoute, seedHashOf } from '../shared/zuTrain.js';
+import { ZU_TRAIN, zuTrainPhase, trainRoute, seedHashOf, faceCenterYaw } from '../shared/zuTrain.js';
 import { resolveTrainTheme } from '../shared/zuTrainTheme.js'; // Fase 6 — tema do trem/estação/portal por mundo
 import { armoryDropPlan } from '../shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL
 import { buildWorldLayout as getWorldLayoutForTrain } from './layout3d.js';
@@ -99,7 +99,15 @@ export class Game3D {
     this.audio.setWorldAmbience(this.scenario.id, {
       weather: ['Barburhen', 'Arukheea'].includes(this.scenario.id) ? 'rain' : 'clear',
     });
-    this.input = { ...DEFAULT_INPUT, yaw: 0, pitch: 0 };
+    // BUG 2 (reteste 09-12) — o olhar inicial nasce virado PARA O CENTRO
+    // do mapa, não para -Z: yaw 0 só acerta no CIGKV (spawn (0,335)); em
+    // Ckesalth o spawn (125,-80) com yaw 0 olhava 123° fora do centro — o
+    // vilarejo a 54 m ficava atrás do jogador e NENHUM herói entrava no
+    // frustum inicial. A sim também nasce com esse yaw (#spawnPlayer); o
+    // input é a autoridade a cada step (sim3d #stepActor), por isso o init
+    // vive aqui e não só na sim.
+    this.input = { ...DEFAULT_INPUT, yaw: faceCenterYaw(this.scenario.playerSpawn.x, this.scenario.playerSpawn.z), pitch: 0 };
+    this._landingYawApplied = false; // BUG 2 — snap de olhar no pouso (1× por partida)
     this.keys = new Set();
     this.abilityPending = false;
     this.abilityTouchDown = false;
@@ -132,6 +140,7 @@ export class Game3D {
     this.spectating = false;
     this.spectateTarget = null;
     this.placement = null;
+    this.killer = null; // Reteste 09-12 — assassino da eliminação (enterSpectate → tela final)
     // Fase 10 — reação de impacto: atorId → { angle, power, age }
     this.hitFX = new Map();
     this.deathFX = new Map();   // Fase 12 — queda direcional por ator (ângulo/power capturados no fim)
@@ -241,6 +250,9 @@ export class Game3D {
       if (sens) sens.value = String(Math.round(this.gfx.sens * 100));
       const so = out('shake'); if (so) so.textContent = `${shake?.value ?? 100}%`;
       const po = out('sens'); if (po) po.textContent = `${sens?.value ?? 100}%`;
+      // Carimbo do build (define do Vite no vite.config.js; 'dev' fora do
+      // bundle). O typeof protege o módulo quando importado sem o build.
+      const bo = out('build'); if (bo) bo.textContent = typeof __BUILD_COMMIT__ !== 'undefined' ? __BUILD_COMMIT__ : 'dev';
     };
     sync();
     const commit = (partial) => {
@@ -808,8 +820,26 @@ export class Game3D {
       if (u._v0 === undefined) u._v0 = o.visible;            // visibilidade base do jogo
       if (!u._v0) return;                                    // nunca força o que o jogo esconde
       o.getWorldPosition(wp);
+      // Reteste 08-12: o detalhe da FOLHA da porta vive aninhado (pivot → leaf
+      // → mesh) e o parent.name não é 'shell:' — sem subir a árvore ele cairia
+      // no raio de prop (110 m) e a porta sumiria antes do batente. Sobe até
+      // o host 'shell:' quando o mesh é detalhe de shell.
+      let cullName = o.parent?.name || o.name || '';
+      if (u.shellDetail && !String(cullName).startsWith('shell:')) {
+        let p = o.parent;
+        while (p) { if (String(p.name || '').startsWith('shell:')) { cullName = p.name; break; } p = p.parent; }
+      }
       // Fase 12: o raio de culling das shells escala com o mundo (320 → 716 m no CIGKV) — sem isso as cascas da borda sumiriam dentro do anel maior.
-      const radius = cullRadiusFor({ name: o.parent?.name || o.name || '', worldY: wp.y, shellM: Math.round(CULL.shellM * linearScaleFor(this.scenario.id)) });
+      // Reteste 08-12: o DETALHE fino das shells (vidro, batente, folha de
+      // porta — userData.shellDetail) usa shellDetailM (150 → 335 m no CIGKV):
+      // o casco (skyline/marcos) continua visível até 716 m, só o detalhe
+      // fino some — −22% de meshes visíveis no spawn, sem remover nenhum marco.
+      const radius = cullRadiusFor({
+        name: cullName, worldY: wp.y,
+        shellM: Math.round(CULL.shellM * linearScaleFor(this.scenario.id)),
+        shellDetail: !!u.shellDetail,
+        shellDetailM: Math.round(CULL.shellDetailM * linearScaleFor(this.scenario.id)),
+      });
       if (radius == null) { o.visible = true; return; }      // céu/montanhas: SEMPRE
       // T71 FIX regressão: meshes GRANDES (terreno 440 m, domo, shells) têm o
       // CENTRO além do raio com o jogador EM CIMA — cull pela bounding sphere
@@ -993,7 +1023,7 @@ export class Game3D {
     // tem a cor/rótulo do tema do mundo; o modo portal em si não muda).
     if (this.sim.trainT === null) {
       this.hud.feed('ZU', 'Entrada pelo portal — em solo; neste mundo não há salto do trem.', '');
-      this.hud.viewToast('MODO PORTAL — EM SOLO, SEM SALTO DO TREM');
+      this.hud.viewToast('MODO PORTAL — EM SOLO · ESCUDO 15s · SEM SALTO DO TREM');
       this.hud.feed('ZU', `Transporte: ${resolveTrainTheme(this.scenario?.id).trainName} — ${resolveTrainTheme(this.scenario?.id).portal.label}.`, '');
     }
     if (!this.isTouch()) this.renderer.domElement.requestPointerLock?.();
@@ -1050,6 +1080,15 @@ export class Game3D {
         // F68 — plano REAL dos caixotes do vagão de armamentos (MESMA função
         // pura da SSOT: paridade visual ↔ autoridade pelo MESMO seed).
         armoryPlan: this.seed != null ? armoryDropPlan(this.seed) : null,
+        // F9a — interior do Zu: mundo + operativos a bordo + evento sorteado
+        // deste ring (a sim sorteia; online a autoridade ainda não envia —
+        // zuEvent null = sem evento, sem quebra). theme: após o merge da
+        // #454, passar `theme: resolveTrainTheme(worldId)` (zuTrainTheme.js)
+        // — o interior consome os mesmos campos (livery/stripe/seatPlayer/
+        // interiorLight/wear); sem ele, o default CIGKV canônico.
+        worldId: this.scenario?.id ?? 'CIGKV',
+        operativeCount: this.online ? ZU_TRAIN.WAGON_CAPACITY : (1 + (this.sim?.bots?.length ?? 0)),
+        zuEvent: this.online ? null : (this.sim?.zuEvent ?? null),
         onDone: (reason) => this.#endTrainRide(reason),
         onPhase: (phase) => this.#onTrainPhase(phase),
       });
@@ -1075,6 +1114,13 @@ export class Game3D {
     if (!p?.trainOnboard || this.ended) return;
     if (this.online) { this.net?.sendDoorJump?.(); return; }
     if (this.sim.doorJump?.()) {
+      // BUG 2 — ao pousar do salto controlado o olhar vira PARA O CENTRO:
+      // a pose yaw da sim é sobrescrita por input.yaw no próximo step e o
+      // cliente nunca a sincronizava — o jogador pousava olhando para onde
+      // estava olhando no trem (yaw 0 = -Z), de costas para a vitrine em
+      // ~40% dos saltos. O snap é 1× no pouso; depois o jogador olha livre.
+      this.input.yaw = faceCenterYaw(p.x, p.z);
+      this._landingYawApplied = true;
       this.audio?.wind?.(true, 0.2);
       this.hud.feed('ZU', 'SALTO CONTROLADO — antes da parada do vagão. Acidentes prevenidos: batida, descarrilamento, incêndio, colisão. Escudo de pouso: 15 s.', 'warn');
     } else {
@@ -1097,6 +1143,26 @@ export class Game3D {
   updateTrainHud() {
     const wagonOf = this.online ? (this._zuTrainView?.wagon ?? null) : (this.sim.player?.wagon ?? null);
     const shieldS = this.online ? (this._zuTrainView?.shieldS ?? 0) : (this.sim.player?.zuShieldT ?? 0);
+    // Reteste 09-12 — o escudo do portal NUNCA aparecia no HUD: o ramo do
+    // escudo vivia abaixo do gate `if (!info) return`, e `info` só existe
+    // quando há trem (trainT não-nulo). No portal o escudo mecânico existe
+    // (15 s desde o start), mas updateTrainHud retornava antes de exibi-lo.
+    // O texto é calculado pela função pura shieldStatusText (hud3d.js) e o
+    // ramo vem ANTES do gate; o resto do fluxo do trem continua gated por
+    // `info` abaixo. A bordo o escudo é 0 (só no pouso), então o ramo de
+    // EVENTO DO ZU abaixo segue com prioridade a bordo.
+    // Hotfix spawn/altímetro — o aviso "ADENTRE A ZONA SEGURA" era
+    // incondicional durante o escudo: quem pousava DENTRO do anel lia
+    // que estava fora e morria 25–33 s depois "pelo ring". Agora o
+    // aviso só aparece quando o jogador está de fato fora do anel
+    // (offline: posição + raio da sim; online mantém o texto atual).
+    let outside = null;
+    if (!this.online && this.sim?.player && this.sim?.ring) {
+      const pl = this.sim.player;
+      outside = Math.hypot(pl.x - this.sim.ring.x, pl.z - this.sim.ring.z) > this.sim.ring.radius;
+    }
+    const shieldTxt = shieldStatusText({ shieldS, wagonOf, outside, wagons: ZU_TRAIN.WAGONS });
+    if (shieldTxt) { this._shieldShown = true; this.hud.setMatchStatus(shieldTxt); return; }
     const info = this.online
       ? this._zuTrainView ?? null
       : (Number.isFinite(this.sim.trainT) ? {
@@ -1104,25 +1170,31 @@ export class Game3D {
           playerOnboard: !!this.sim.player?.trainOnboard,
           combatLockedRemainingS: Math.max(0, this.sim.combatLockedUntil - this.sim.trainT),
         } : null);
-    if (!info) return;
-    const wagonTag = wagonOf !== null && wagonOf !== undefined ? `VAGÃO ${Number(wagonOf) + 1}/${ZU_TRAIN.WAGONS}` : null;
-    // Task 68 — ESCUDO DE POUSO ativo tem prioridade (15 s para adentrar a zona)
-    if ((shieldS ?? 0) > 0) {
-      const s = Math.ceil(shieldS);
-      // Hotfix spawn/altímetro — o aviso "ADENTRE A ZONA SEGURA" era
-      // incondicional durante o escudo: quem pousava DENTRO do anel lia
-      // que estava fora e morria 25–33 s depois "pelo ring". Agora o
-      // aviso só aparece quando o jogador está de fato fora do anel
-      // (offline: posição + raio da sim; online mantém o texto atual).
-      let outside = null;
-      if (!this.online && this.sim?.player && this.sim?.ring) {
-        const pl = this.sim.player;
-        outside = Math.hypot(pl.x - this.sim.ring.x, pl.z - this.sim.ring.z) > this.sim.ring.radius;
-      }
-      const zoneMsg = outside === false ? 'DENTRO DA ZONA SEGURA' : 'ADENTRE A ZONA SEGURA';
-      this.hud.setMatchStatus(`ESCUDO ZU ${s}s // ${wagonTag ? wagonTag + ' // ' : ''}${zoneMsg}`);
+    // BUG 1 — Reteste 09-12 (portal): sem trem não há `info` e nenhum outro
+    // ramo escreve #matchStatus — o último texto do escudo ("ESCUDO ZU 1s",
+    // o teto do último segundo) ficava congelado até o fim da partida. O
+    // escudo MECÂNICO expira certo (sim #stepZuShields → 0 em 15 s, sem
+    // rearme no portal); só a exibição travava. Sem `info`, o pós-escudo do
+    // portal é combate livre (nunca houve trava de combate no portal).
+    // `shieldShown` protege o lobby ('AGUARDANDO ZU') e o late join, onde o
+    // escudo nunca foi exibido; `ended`/`spectating` protegem 'ELIMINADO' /
+    // 'ESPECTADOR', que updateTrainHud continua visitando a cada frame.
+    if (!info) {
+      const expiredTxt = shieldExpiredStatusText({ shieldShown: this._shieldShown, ended: this.ended, spectating: this.spectating, combatStatusSet: this._combatStatusSet });
+      if (expiredTxt) { this._combatStatusSet = true; this.hud.setMatchStatus(expiredTxt); }
       return;
     }
+    const wagonTag = wagonOf !== null && wagonOf !== undefined ? `VAGÃO ${Number(wagonOf) + 1}/${ZU_TRAIN.WAGONS}` : null;
+    // Fase 9a — EVENTO DO ZU ativo a bordo tem prioridade no status (o aviso
+    // fica legível durante o incidente, sem ser sobrescrito a cada frame).
+    const evState = this.trainRide?.eventState?.();
+    if (this.trainRide && !this.trainRide.done && info.playerOnboard && (evState === 'warn' || evState === 'active')) {
+      const lbl = this.trainRide.zuEvent?.label ?? 'EVENTO ZU';
+      this.hud.setMatchStatus(`${evState === 'warn' ? 'ALERTA ZU' : 'EVENTO ZU'} // ${lbl}`);
+      return;
+    }
+    // (O ramo do ESCUDO DE POUSO vivia aqui; Reteste 09-12 moveu-o para
+    // antes do gate `if (!info) return`, acima — no portal não há `info`.)
     // Task 68 — ainda a bordo durante o grace/combate: aguardando o próprio vagão
     if (info.playerOnboard && (info.phase === 'grace' || info.phase === 'combate')) {
       const tail = info.phase === 'grace' ? `COMBATE EM ${Math.ceil(info.combatLockedRemainingS ?? 0)}s` : 'COMBATE LIVRE NA PLATAFORMA';
@@ -1136,6 +1208,14 @@ export class Game3D {
       this._combatStatusSet = true;
       this.hud.setMatchStatus('COMBATE LIVRE // RING');
       this.hud.feed('ZU', 'COMBATE LIVRE — protocolo oficial do trem cumprido.', 'good');
+    }
+    // BUG 1 — portal ONLINE: a view do servidor traz phase 'portal', que não
+    // casa com nenhum ramo acima; mesmo caso do `!info` — sem este fallback
+    // o "ESCUDO ZU 1s" ficava congelado. (Fases do trem seguem intactas:
+    // embarque/em_rota/portas são escritas por #onTrainPhase, não aqui.)
+    if (info.phase === 'portal') {
+      const expiredTxt = shieldExpiredStatusText({ shieldShown: this._shieldShown, ended: this.ended, spectating: this.spectating, combatStatusSet: this._combatStatusSet });
+      if (expiredTxt) { this._combatStatusSet = true; this.hud.setMatchStatus(expiredTxt); }
     }
   }
 
@@ -1243,9 +1323,15 @@ export class Game3D {
     this.audio.stinger(false);
     this.hud.setMatchStatus('ESPECTADOR');
     const killer = this.#killerName(e?.by);
+    // Reteste 09-12 — o assassino vivia só como variável local: a tela final
+    // ("VOCÊ FOI ELIMINADO") nunca o recebia e a barra/feed eram escondidos
+    // pelo CSS de espectador. Persiste para leaveSpectate/matchEnd → showEnd.
+    this.killer = killer;
     this.hud.feed('CIGKV', `Você foi eliminado${killer ? ` por ${killer}` : ''}${this.placement ? ` — posição #${this.placement}` : ''}. Transmitindo o restante da partida.`, 'bad');
     this.spectateCycle(1);
-    this.hud.showSpectator({ name: this.spectateTarget?.name ?? '—', placement: this.placement });
+    // Reteste 08-12 — o assassino vivia SÓ no feed (que pode estar oculto
+    // ou rolado no celular): a barra do espectador agora também o nomeia.
+    this.hud.showSpectator({ name: this.spectateTarget?.name ?? '—', placement: this.placement, killer });
     // Fase 13 — o eliminado passa a ver o replay da ata do SEU caso na Corte:
     // a busca é async (HTTP mine=1) e o caso pode demorar um tick para abrir.
     this.onEliminated?.(e);
@@ -1269,7 +1355,7 @@ export class Game3D {
     if (!this.spectating || this.ended) return;
     const p = this.sim.player;
     this.sim.over = true; // encerra a transmissão (partida segue no servidor no modo online)
-    this.#endMatch(false, { kills: p.kills, xp: p.xp, krc: p.krc, placement: this.placement });
+    this.#endMatch(false, { kills: p.kills, xp: p.xp, krc: p.krc, placement: this.placement, killer: this.killer });
   }
 
   // câmera de espectador: por trás do operativo acompanhado, com colisão simples
@@ -2197,6 +2283,7 @@ export class Game3D {
           this.hud.killfeed(e.by ?? (e.kind === 'quantum' ? 'ANOMALIA' : 'RING'), e.target, false, false);
           break;
         case 'matchStart':
+          this._landingYawApplied = false; // BUG 2 — nova partida, novo snap de olhar no pouso
           this.hud.feed('ZU', `Partida iniciada. Seed ${e.seed}. Bots no ring: ${e.bots}.`, 'warn');
           // Fase 12 — remotos entram na partida AQUI (modal ZU fecha, trem
           // sincronizado pelo startedAt do servidor). O iniciador local já
@@ -2207,9 +2294,21 @@ export class Game3D {
         // desbloqueio de combate (offline emite da sim; online chega pelos
         // eventos da sala autoritativa).
         case 'wagonArrived':
+          // BUG 2 — desembarque na estação: olhar vira PARA O CENTRO (1× por
+          // partida; se o jogador já saltou, o zuEarlyJump/doorJump já aplicou).
+          if (!this._landingYawApplied && this.sim.player && !this.sim.player.trainOnboard && e.wagon === (this.sim.player.wagon ?? 0)) {
+            this.input.yaw = faceCenterYaw(this.sim.player.x, this.sim.player.z);
+            this._landingYawApplied = true;
+          }
           this.hud.feed('ZU', `Vagão ${Number(e.wagon ?? 0) + 1} parou na estação — ${e.disembarked ?? 0} operativo(s) desembarcaram (escudo de pouso: ${e.graceS ?? 15}s).`, 'warn');
           break;
         case 'zuEarlyJump':
+          // BUG 2 — salto controlado (caminho online: o servidor emite o
+          // evento; offline o #requestDoorJump já aplicou o snap direto).
+          if (!this._landingYawApplied && (e.id === undefined || e.id === 'player')) {
+            this.input.yaw = faceCenterYaw(p.x, p.z);
+            this._landingYawApplied = true;
+          }
           this.hud.feed('ZU', `SALTO CONTROLADO registrado (vagão ${Number(e.wagon ?? 0) + 1}) — prevenido: ${(e.prevented ?? []).join(', ')}. Adentre a Safe Zone em ${e.shieldS ?? 15}s.`, 'warn');
           break;
         case 'trainArrived':
@@ -2227,6 +2326,19 @@ export class Game3D {
         // disponível na faixa de descarga da plataforma.
         case 'zuArmoryOpen':
           this.hud.feed('ZU', `VAGÃO DE ARMAMENTOS ABERTO — ${e.crates ?? 6} caixotes com loot REAL na plataforma do resgate (fechos ciano).`, 'good');
+          break;
+        // Fase 9a — EVENTO ALEATÓRIO DO ZU por ring (sorteio determinístico
+        // da seed): aviso 1,2 s antes + disparo — luz/fumaça/fogo no
+        // interior, dano leve (≤10 VL) só a bordo. Rotulado ZU (nunca RING):
+        // não é dano de anel. Offline emite da sim; online chega pelos
+        // eventos da sala autoritativa quando o servidor adotar o sorteio.
+        case 'zuEventWarn':
+          this.hud.feed('ZU', `ALERTA ZU — ${e.label ?? 'INCIDENTE A BORDO'} em instantes: ${e.text ?? 'segure-se.'}`, 'warn');
+          this.hud.setMatchStatus(`ALERTA ZU // ${e.label ?? 'INCIDENTE'}`);
+          break;
+        case 'zuEvent':
+          this.hud.feed('ZU', `${e.label ?? 'EVENTO ZU'} — ${e.text ?? ''} Dano leve a bordo (max 10 VL). Salte pela porta para escapar.`, 'bad');
+          this.hud.setMatchStatus(`EVENTO ZU // ${e.label ?? ''}`);
           break;
         case 'ringOutside':
           // Hotfix spawn/altímetro — diagnóstico do "nasce fora da zona
@@ -2517,7 +2629,7 @@ export class Game3D {
           break;
         }
         case 'victory': this.#endMatch(true, e); break;
-        case 'matchEnd': this.#endMatch(false, { kills: p.kills, xp: p.xp, krc: p.krc, ...e }); break;
+        case 'matchEnd': this.#endMatch(false, { kills: p.kills, xp: p.xp, krc: p.krc, ...e, killer: this.killer ?? e.killer ?? null }); break;
         case 'eliminated': this.enterSpectate(e); break;
       }
     }

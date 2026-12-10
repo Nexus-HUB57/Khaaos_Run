@@ -29,7 +29,17 @@ function acalmaBots(bots, posições, integridade) {
 }
 
 export function disembarcarSim(sim) {
-  if (!sim || sim.trainT === null || sim.trainT === undefined) return false;
+  if (!sim) return false;
+  if (sim.trainT === null || sim.trainT === undefined) {
+    // Reteste 08-12 — modo portal: sem protocolo de trem, mas o start concede
+    // escudo de pouso (15 s) + proteção de spawn (30 s); o fixture promete
+    // "pós-protocolo SEM proteções transitórias" — zera as duas (o retorno
+    // segue false: nenhum protocolo de trem para cumprir).
+    sim.player.zuShieldT = 0;
+    for (const b of sim.bots) b.zuShieldT = 0;
+    sim.spawnProtectT = 0;
+    return false;
+  }
   if (!sim.player?.trainOnboard) return false;
   const savedReplay = [...sim.replay]; // fixture não grava input do jogador (record() muta a array)
   const idle = { ...DEFAULT_INPUT };
@@ -54,6 +64,11 @@ export function disembarcarSim(sim) {
   sim.combatLockedUntil = sim.trainT;
   sim.step(idle, DT_SIM);
   acalmaBots(sim.bots, posições, integridade);
+  // Reteste 08-12 — o passo acima dispara o ramo de desbloqueio, que RENOVA
+  // o escudo de pouso (15 s) e liga a proteção de spawn (30 s): o fixture
+  // promete "pós-protocolo SEM proteções transitórias", então zera as duas.
+  sim.player.zuShieldT = 0;
+  sim.spawnProtectT = 0;
   // o helper devolve o ator ÍNTEGO (bots podem ter disparado no 1º tick livre)
   sim.player.life = life0; sim.player.armor = armor0;
   sim.replay = savedReplay;
@@ -62,7 +77,16 @@ export function disembarcarSim(sim) {
 }
 
 export function disembarcarSala(room, id = 'p1') {
-  if (!room || !room.trainStartedAtEpoch) return false;
+  if (!room) return false;
+  if (!room.trainStartedAtEpoch) {
+    // Reteste 08-12 — modo portal: sem protocolo de trem, mas o start concede
+    // escudo de pouso (15 s) + proteção de spawn (30 s); o fixture promete
+    // "pós-protocolo SEM proteções transitórias" — zera as duas (o retorno
+    // segue false: nenhum protocolo de trem para cumprir).
+    for (const a of [...room.humans.values(), ...room.bots]) a.zuShieldT = 0;
+    room.spawnProtectUntil = 0;
+    return false;
+  }
   const actor = room.humans.get(id);
   if (!actor?.trainOnboard) return false;
   const orig = { x: actor.x, z: actor.z }; // spawn original do ator (pré-embarque)
@@ -86,6 +110,9 @@ export function disembarcarSala(room, id = 'p1') {
   // Task 68 — TODOS os humanos ficam livres do trem e SEM proteções transitórias
   // (a chegada escalonada dos vagões desembarca com escudo de 15 s — o fixture
   // devolve a arena recém-nascida: posições de origem, íntegros, desprotegidos)
+  // Reteste 08-12 — o tick acima dispara o ramo de desbloqueio, que liga a
+  // proteção de spawn (30 s): zerada aqui, como os escudos acima.
+  room.spawnProtectUntil = 0;
   for (const [hid, h] of room.humans) {
     const p0 = posiçõesHumanos.get(hid);
     if (p0) { h.x = p0.x; h.z = p0.z; }

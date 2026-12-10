@@ -13,6 +13,40 @@ const ATTACH_SHORTS = { mira4x: '4X', silenciador: 'SIL', magestendida: 'MAG', g
 
 const $ = (sel) => document.querySelector(sel);
 
+// Reteste 09-12 — texto do status do escudo de pouso (função pura, testável
+// headless): o escudo existe no portal (15 s desde o start) e no trem
+// (renovado no desbloqueio), mas a exibição vivia dentro de
+// updateTrainHud, gated por `info` — que só existe quando há trem. O
+// portal nunca exibia o escudo. `shieldS` é o tempo restante em segundos;
+// `wagonOf` é o vagão do jogador (null no portal); `outside` é true quando
+// o jogador está fora do anel (null = desconhecido, online); `wagons` é o
+// total de vagões. Retorna null quando não há escudo ativo.
+export function shieldStatusText({ shieldS, wagonOf, outside, wagons }) {
+  if (!((shieldS ?? 0) > 0)) return null;
+  const s = Math.ceil(shieldS);
+  const zoneMsg = outside === false ? 'DENTRO DA ZONA SEGURA' : 'ADENTRE A ZONA SEGURA';
+  const wagonTag = wagonOf !== null && wagonOf !== undefined ? `VAGÃO ${Number(wagonOf) + 1}/${wagons}` : null;
+  return `ESCUDO ZU ${s}s // ${wagonTag ? wagonTag + ' // ' : ''}${zoneMsg}`;
+}
+
+// BUG 1 — Reteste 09-12 (portal): texto do status quando o escudo de pouso
+// expira SEM trem. No portal não há `info` (trainT null) nem fase
+// 'grace'/'combate' para sobrescrever #matchStatus, então o último banner
+// do escudo ("ESCUDO ZU 1s", o teto do último segundo) ficava congelado no
+// HUD até o fim da partida — a mecânica expira certo (sim #stepZuShields
+// zera zuShieldT em 15 s, sem rearme no portal), só a exibição travava.
+// No portal o pós-escudo é combate livre: nunca houve trava de combate
+// (trainT null → #combatLocked() false desde o start). Retorna null quando
+// não há nada a substituir: escudo nunca exibido nesta partida
+// (`shieldShown`), partida encerrada, espectador, ou o status pós-escudo já
+// foi escrito (`combatStatusSet` — o mesmo flag do ramo 'combate' do trem;
+// restart recarrega a página, então os flags nascem falsos por partida).
+// Função pura, testável headless (mesmo padrão de shieldStatusText).
+export function shieldExpiredStatusText({ shieldShown, ended, spectating, combatStatusSet }) {
+  if (!shieldShown || ended || spectating || combatStatusSet) return null;
+  return 'COMBATE LIVRE // RING';
+}
+
 export class HUD {
   constructor({ sim, seed, onEntry, onRestart, onReplayExport }) {
     this.sim = sim; this.seed = seed;
@@ -731,10 +765,15 @@ export class HUD {
   showZu() { $('#zuModal').classList.remove('hidden'); }
   hideZu() { $('#zuModal').classList.add('hidden'); }
   // Fase 5 — barra do espectador
-  showSpectator({ name, placement } = {}) {
+  // Reteste 08-12 — `killer` (nome do assassino, quando conhecido) aparece
+  // na própria barra: o feed pode estar oculto/rolado no celular e era o
+  // único lugar que nomeava o algoz.
+  showSpectator({ name, placement, killer } = {}) {
     $('#spectatorBar')?.classList.remove('hidden');
     if (name) $('#specName').textContent = name;
     $('#specPlacement').textContent = placement ? `#${placement}` : '';
+    const killerEl = $('#specKiller');
+    if (killerEl) killerEl.textContent = killer ? `eliminado por ${killer}` : '';
   }
   updateSpectator(name) {
     const el = $('#specName');
@@ -814,11 +853,17 @@ export class HUD {
     m.classList.remove('hidden');
     const placement = stats?.placement && !win ? ` Posição #${stats.placement} entre os operativos do ring.` : '';
     const winner = stats?.winner && !win ? ` Vencedor do ring: ${stats.winner}.` : '';
+    // Reteste 09-12 — a tela final nunca nomeava o assassino: showEnd não
+    // tinha campo `killer` e nenhum chamador o passava (o nome morria como
+    // variável local em enterSpectate). Agora `stats.killer` (nome resolvido
+    // em main3d.js) aparece quando conhecido; sem assassino, o texto segue
+    // o fallback anterior.
+    const killer = stats?.killer && !win ? ` Você foi eliminado por ${stats.killer}.` : '';
     $('#endTitle').textContent = win ? 'VOCÊ SOBREVIVEU AO RING' : 'VOCÊ FOI ELIMINADO';
     $('#endTitle').classList.toggle('win', win);
     $('#endText').textContent = win
       ? `Seed ${this.seed} concluída. ${stats.kills} abates, ${stats.xp} XP e ${stats.krc} KRC garantidos. O Marechal aguarda seu retorno ao QG.`
-      : `A mensagem de misericórdia aguarda no QG-War'I. ${stats.kills} abates antes da queda.${placement}${winner} O replay desta tentativa fica disponível no console.`;
+      : `A mensagem de misericórdia aguarda no QG-War'I.${killer} ${stats.kills} abates antes da queda.${placement}${winner} O replay desta tentativa fica disponível no console.`;
   }
   hideEnd() { $('#endModal').classList.add('hidden'); }
   setMatchStatus(txt) { $('#matchStatus').textContent = txt; }

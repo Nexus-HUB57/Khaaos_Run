@@ -22,6 +22,7 @@ import {
   throwFragProjectile, stepFragProjectile, explosionDamage, glooCollider, glooDeployPlacement,
   knockActor, reviveTargetFor, stepRevive, assignSquads, botAimError, botDamageScale,
   botCanEngage, botTargetModifiers, // Fase 9 — paraquedistas intocáveis (mesma tabela offline)
+  SPAWN_PROTECTION, // Reteste 08-12 — proteção de spawn (mesma janela offline)
   windowPaneOnSegment, // Fase 31 — vão de vidro consciente (mira no vão + standoff)
   BOT_SURVIVAL, // Fase 32 — economia de sobrevivência dos bots (mesmos números)
   ZEX_CHANNEL_SECONDS, ZEX_CHANNEL_CANCEL_DISTANCE, EXTRACT_XP as SIM_EXTRACT_XP,
@@ -40,7 +41,7 @@ import { doorBoxCollider, footprintHas, localPointToWorld, windowBoxCollider } f
 import { TRAIN_INTRO_DURATION_MS } from '../src/shared/clock.js';
 // Task 53 — protocolo OFICIAL de entrada ZU: trem, portas, grace de 15 s e
 // trava de combate — SSOT compartilhada entre sim offline e autoridade online.
-import { ZU_TRAIN, COMBAT_UNLOCK_MS, LAST_WAGON_STOP_MS, zuTrainPhase, doorWindowOpen, wagonOfIndex, wagonSeatOfIndex, wagonStopMs, wagonJumpWindowOpen, trainRoute, safeJumpPose, platformSlotPose, combatUnlockEpoch, seedHashOf, ZU_ACCIDENTS } from '../src/shared/zuTrain.js';
+import { ZU_TRAIN, COMBAT_UNLOCK_MS, LAST_WAGON_STOP_MS, zuTrainPhase, doorWindowOpen, wagonOfIndex, wagonSeatOfIndex, wagonStopMs, wagonJumpWindowOpen, trainRoute, safeJumpPose, platformSlotPose, combatUnlockEpoch, seedHashOf, faceCenterYaw, ZU_ACCIDENTS } from '../src/shared/zuTrain.js';
 import { ZU_ARMORY, armoryLootInstances, armoryActivate } from '../src/shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL na chegada
 // Fase 11 — insígnias OCE jogáveis + patente no nametag (hierarquia canônica do POJ)
 const OFFICER_IDS = SPECIAL_CLASS_OFFICERS.map((o) => o.id);
@@ -171,6 +172,7 @@ export class MatchRoom3D {
     // (chegada + 15 s) e rota pura compartilhada com o cliente (mesma pose).
     this.trainStartedAtEpoch = null;
     this.combatLockedUntil = 0;
+    this.spawnProtectUntil = 0; // Reteste 08-12 — fim da janela de proteção de spawn (epoch ms)
     this.trainRoutePts = null;
     this.lastWagonArrived = -1; // Task 68 — chegada escalonada dos vagões (a cada 5 s)
     this.trainArrived = false;
@@ -320,7 +322,7 @@ export class MatchRoom3D {
     a.x = Math.cos(ang) * r; a.z = Math.sin(ang) * r;
     a.y = DROP_START_Y + (idx % 4) * 6;
     a.vy = 0; a.onGround = false; a.dropPhase = 'sky';
-    a.yaw = Math.atan2(-a.x, -a.z);
+    a.yaw = faceCenterYaw(a.x, a.z); // olhando para o centro (BUG 2: atan2(-x,-z) olhava para fora)
     const spot = lootSpots[(idx * 5) % lootSpots.length];
     a.dropTarget = { x: spot.x, z: spot.z };
   }
@@ -334,7 +336,7 @@ export class MatchRoom3D {
     const radius = 118 + (this.humans.size % 3) * 12;
     actor.x = Math.cos(angle) * radius;
     actor.z = Math.sin(angle) * radius;
-    actor.yaw = Math.atan2(-actor.x, -actor.z); // olhando para o centro
+    actor.yaw = faceCenterYaw(actor.x, actor.z); // olhando para o centro (BUG 2: atan2(-x,-z) olhava para fora)
     // Fase 7 — esquadrão humano pela ordem de entrada (grupos de 4, estilo FreeFire)
     if (this.squad) actor.squad = `sq-${Math.floor(this.humans.size / 4) + 1}`;
     this.humans.set(id, actor);
@@ -550,6 +552,13 @@ export class MatchRoom3D {
         this.lastWagonArrived = -1;
         for (const h of this.humans.values()) h.trainOnboard = true;
         for (const b of this.bots) b.trainOnboard = true;
+      } else {
+        // Reteste 08-12 — modo portal NÃO tinha grace, escudo nem trava de
+        // combate: os bots engajavam no tick 0 e o jogador era nocauteado em
+        // <5 s. Paridade com o trem: escudo de pouso de 15 s + proteção de
+        // spawn de 30 s desde o início.
+        for (const a of this.#actors()) a.zuShieldT = ZU_TRAIN.GRACE_S;
+        this.spawnProtectUntil = Date.now() + SPAWN_PROTECTION.seconds * 1000;
       }
       this.#emitAll('zuIngress', {
         protocol: this.zuIngress.eventProtocol,
@@ -1323,7 +1332,12 @@ export class MatchRoom3D {
     } else b.ai.reactTargetId = null;
     if (target && b.cooldown <= 0 && b.reloadT <= 0 && (b.ai.reactT ?? 0) <= 0) {
       // Fase 9 — modificadores contra alvo no ar / pós-pouso (paraquedista protegido)
-      const mods = botTargetModifiers(target);
+      let mods = botTargetModifiers(target);
+      // Reteste 08-12 — proteção de spawn: nos primeiros 30 s após o
+      // desbloqueio, os bots erram mais e causam menos dano contra HUMANOS.
+      if (target && this.humans.has(target.id) && (this.spawnProtectUntil ?? 0) > Date.now()) {
+        mods = { errMult: mods.errMult * SPAWN_PROTECTION.errMult, dmgMult: mods.dmgMult * SPAWN_PROTECTION.dmgMult };
+      }
       // Fase 10 — erro de elite: mesma forma da curva canônica, parâmetros do ator
       const baseErr = C === BOT_COMBAT ? botAimError(bestD) : Math.min(C.aimErrMax, C.aimErrBase + bestD * C.aimErrPerM);
       const err = baseErr * mods.errMult;
@@ -1335,13 +1349,31 @@ export class MatchRoom3D {
       // cruza a parede DENTRO da banda do vão — vidro intacto estilhaça (bala
       // consumida), destruído deixa a bala seguir até o alvo exposto.
       const throughWindow = !!paneCross;
+      // Reteste 09-12 — paridade com a sim: o erro de mira agora vive no
+      // plano PERPENDICULAR ao tiro (base right/up) — mesma magnitude
+      // nominal e MESMA distribuição efetiva (Monte Carlo: P(acerto) a
+      // 85 m = 0,31 antes e depois). Consome os mesmos 3 draws de rng
+      // (o 3º é descartado) para não deslocar a stream determinística.
+      const _ox = throughWindow ? b.x : m.x;
+      const _oy = throughWindow ? b.y + 1.6 : m.y;
+      const _oz = throughWindow ? b.z : m.z;
+      const _ty = throughWindow ? target.y + 1.6 : target.y + 1.2;
+      let _dx = target.x - _ox, _dy = _ty - _oy, _dz = target.z - _oz;
+      const _dl = Math.hypot(_dx, _dy, _dz) || 1; _dx /= _dl; _dy /= _dl; _dz /= _dl;
+      let _rx = -_dz, _rz = _dx; // right = dir × (0,1,0)
+      const _rl = Math.hypot(_rx, _rz);
+      if (_rl < 1e-6) { _rx = 1; _rz = 0; } else { _rx /= _rl; _rz /= _rl; }
+      const _ux = -_rz * _dy, _uy = _rz * _dx - _rx * _dz, _uz = _rx * _dy; // up = right × dir
+      const _eR = (this.rng.next() - 0.5) * err * 2;
+      const _eU = (this.rng.next() - 0.5) * err;
+      this.rng.next(); // descartado: mantém a stream (antes: erro longitudinal)
       this.#spawnBullet(b, {
-        ox: throughWindow ? b.x : m.x,
-        oy: throughWindow ? b.y + 1.6 : m.y,
-        oz: throughWindow ? b.z : m.z,
-        tx: target.x + (this.rng.next() - 0.5) * err * 2,
-        ty: (throughWindow ? target.y + 1.6 : target.y + 1.2) + (this.rng.next() - 0.5) * err,
-        tz: target.z + (this.rng.next() - 0.5) * err * 2,
+        ox: _ox,
+        oy: _oy,
+        oz: _oz,
+        tx: target.x + _rx * _eR + _ux * _eU,
+        ty: _ty + _uy * _eU,
+        tz: target.z + _rz * _eR + _uz * _eU,
       }, 0.012, w, dmgScale);
       b.burst = (b.burst ?? 0) + 1;
       if (b.burst >= (w.category === 'sniper' ? 1 : C.burstMin + Math.floor(this.rng.next() * (C.burstMax - C.burstMin + 1)))) {
@@ -1810,6 +1842,9 @@ export class MatchRoom3D {
     // de estar FORA DA SAFE ZONE (ring) — 15 s para adentrá-la. Dano ambiental
     // do mundo (acid/tsunami/spore/smoke) segue canônico.
     if ((actor.zuShieldT ?? 0) > 0 && (ownerId || kind === 'ring')) return;
+    // Reteste 09-12 — paridade com a sim: a explosão (frag) respeita a
+    // proteção de spawn dos humanos (antes, só a bala a consultava).
+    if (kind === 'explosion' && !actor.isBot && (this.spawnProtectUntil ?? 0) > Date.now()) dmg *= SPAWN_PROTECTION.dmgMult;
     if (actor.zexChannel) this.#cancelZexChannel(actor, 'damage');
     // Fase 8 — mitigação por habilidade (espelha a sim offline): resistência ao Ring,
     // redução de dano direto e blindagem temporária (soak antes da armadura fixa).
@@ -2117,11 +2152,18 @@ export class MatchRoom3D {
       let disembarked = 0;
       for (const a of this.#actors()) {
         if (!a.alive || !a.trainOnboard || (a.wagon ?? 0) !== w) continue;
-        const slot = platformSlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0);
+        // Reteste 09-12 — paridade com a sim: os bots desembarcam com folga
+        // de 35 m ao longo da rota; o humano fica no slot canônico.
+        const slot = platformSlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0,
+          a.isBot ? ZU_TRAIN.PLATFORM_BOT_CLEARANCE_M : 0);
         a.x = slot.x; a.z = slot.z; a.y = slot.y; a.yaw = slot.yaw;
         a.vy = 0; a.onGround = true; a.dropPhase = null;
         a.trainOnboard = false;
         a.zuShieldT = ZU_TRAIN.GRACE_S;
+        // Reteste 09-12 — paridade com a sim: rearma a proteção de spawn no
+        // desembarque do HUMANO (vagões tardios chegam até 61 s, depois do
+        // desbloqueio global — sem isso, só ganhavam o escudo).
+        if (!a.isBot) this.spawnProtectUntil = Date.now() + SPAWN_PROTECTION.seconds * 1000;
         disembarked++;
       }
       this.#emitAll('wagonArrived', { wagon: w, stopMs: wagonStopMs(w), disembarked, graceS: ZU_TRAIN.GRACE_S });
@@ -2140,6 +2182,10 @@ export class MatchRoom3D {
     }
     if (!this.combatUnlockedAnnounced && Date.now() >= this.combatLockedUntil) {
       this.combatUnlockedAnnounced = true;
+      // Reteste 08-12 — o escudo de pouso expirava EXATAMENTE no desbloqueio:
+      // renova por 15 s no desbloqueio e liga a proteção de spawn (30 s).
+      for (const a of this.#actors()) if (a.alive && !a.trainOnboard) a.zuShieldT = ZU_TRAIN.GRACE_S;
+      this.spawnProtectUntil = Date.now() + SPAWN_PROTECTION.seconds * 1000;
       this.#emitAll('combatUnlocked', { graceS: ZU_TRAIN.GRACE_S });
     }
   }
@@ -2159,6 +2205,9 @@ export class MatchRoom3D {
     actor.vy = 0; actor.onGround = false; actor.dropPhase = 'chute';
     actor.trainOnboard = false;
     actor.zuShieldT = ZU_TRAIN.GRACE_S; // Task 68 — escudo de pouso (15 s)
+    // Reteste 09-12 — paridade com a sim: rearma a proteção de spawn do
+    // HUMANO no salto de porta (o desbloqueio global já passou).
+    if (!actor.isBot) this.spawnProtectUntil = Date.now() + SPAWN_PROTECTION.seconds * 1000;
     this.#emitAll('doorJump', { id: actor.id, x: pose.x, z: pose.z, y: pose.y, wagon: actor.wagon ?? 0, early: true, shieldS: ZU_TRAIN.GRACE_S, prevented: ZU_ACCIDENTS });
     this.#emitAll('zuEarlyJump', { id: actor.id, wagon: actor.wagon ?? 0, shieldS: ZU_TRAIN.GRACE_S, prevented: ZU_ACCIDENTS });
     return true;
@@ -2200,7 +2249,27 @@ export class MatchRoom3D {
       train: this.trainAnnounce ?? null,
       // Task 53 — protocolo do trem: estado consolidado (HUD: fase, janela das
       // portas, countdown do grace a partir do relógio do SERVIDOR).
-      zuTrain: this.trainStartedAtEpoch === null ? null : {
+      // Reteste 09-12 — o `zuTrain` era null no portal (trainStartedAtEpoch
+      // null): o cliente nunca recebia o escudo e updateTrainHud retornava
+      // antes de exibi-lo. No portal o objeto existe com phase 'portal' e o
+      // escudo do próprio jogador; o resto do contrato não muda.
+      zuTrain: this.trainStartedAtEpoch === null ? {
+        startedAt: null,
+        phase: 'portal',
+        doorOpen: false,
+        arrived: false,
+        combatLockedUntil: 0,
+        combatLocked: false,
+        doorOpenAtMs: ZU_TRAIN.DOOR_OPEN_MS,
+        arrivalAtMs: ZU_TRAIN.ARRIVAL_MS,
+        graceS: ZU_TRAIN.GRACE_S,
+        wagons: ZU_TRAIN.WAGONS,
+        wagonCapacity: ZU_TRAIN.WAGON_CAPACITY,
+        wagonGapMs: ZU_TRAIN.WAGON_GAP_MS,
+        lastWagonStopMs: LAST_WAGON_STOP_MS,
+        wagon: self?.wagon ?? null,
+        shieldS: Math.round((self?.zuShieldT ?? 0) * 10) / 10,
+      } : {
         startedAt: this.trainStartedAtEpoch,
         phase: zuTrainPhase(this.#trainElapsedMs()),
         doorOpen: doorWindowOpen(this.#trainElapsedMs()),
