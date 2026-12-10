@@ -192,6 +192,8 @@ export function trainRoute({ x, z }, seedHash) {
 // Fonte dos obstáculos: baseColliders (sólidos originais PRÉ-ocamento da Fase 24 —
 // a casca oca não pode "esconder" a pegada que o trem atravessa). Sim, sala e
 // cliente (fallback do online) chamam com o MESMO layout determinístico → paridade.
+// #472 (comboio): o COMBOIO reusa trainRoute — o MESMO planejador serve para os
+// caminhões de Ckesalth/Arukheea (mesma chamada nos ramos 'train' e 'convoy').
 export const TRAIN_TALL_YMAX_M = 8.9;    // topo do comboio 8.75 m (F69, AC) + folga 0.15
 export const TRAIN_ROUTE_MARGIN_M = 3;   // meia-largura do trem (~1.7 m) + guarda (~1.3 m de folga real)
 export const TRAIN_ROUTE_STEP_DEG = 6;   // passo do desvio (±150° cobrem os casos medidos)

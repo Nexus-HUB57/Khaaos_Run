@@ -1,0 +1,266 @@
+// Khaaos Run — música por mundo (KTD — "Kháirus the Dragon").
+// Mapa aprovado pelo Lucas em 2026-12-09: uma faixa por mundo + lobby,
+// trem, ring final e vitória. Os arquivos .mp3 ainda NÃO estão no repo
+// (locais do Lucas) — o motor resolve slot → assets/music/<arquivo>.mp3 e,
+// sem o arquivo, fica em silêncio sem quebrar o jogo.
+// Contrato testado aqui: tabela canônica, resolução de slots, volume
+// persistido (KR_AUDIO_MUSIC), máquina de estados do MusicEngine (com
+// FakePlayer — sem Audio real) e a integração no GameAudio.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { GameAudio } from '../src/game3d/audio3d.js';
+import { memoryStorage } from '../src/game3d/audiomix.js';
+import {
+  MUSIC_BASE_URL,
+  WORLD_MUSIC_SLOTS,
+  WORLD_MUSIC_WORLDS,
+  musicSlotForWorld,
+  musicTrackFor,
+  musicUrl,
+  requiredMusicFiles,
+  loadMusicVolume,
+  saveMusicVolume,
+  MUSIC_VOLUME_KEY,
+  DEFAULT_MUSIC_VOLUME,
+  MusicEngine,
+} from '../src/game3d/worldMusic.js';
+
+// ---------- FakePlayer (HTMLAudioElement mínimo p/ os testes) ----------
+class FakePlayer {
+  constructor() {
+    this._src = '';
+    this.volume = 1;
+    this.loop = false;
+    this.paused = true;
+    this.playCalls = 0;
+    this.pauseCalls = 0;
+    this._listeners = {};
+  }
+  set src(v) { this._src = v; }
+  get src() { return this._src; }
+  play() {
+    this.playCalls++;
+    this.paused = false;
+    this._emit('playing');
+    return Promise.resolve();
+  }
+  pause() { this.pauseCalls++; this.paused = true; }
+  addEventListener(type, fn) { (this._listeners[type] ??= []).push(fn); }
+  _emit(type, ev = {}) { for (const fn of this._listeners[type] ?? []) fn(ev); }
+  fail() { this._emit('error'); }
+}
+
+// Fábrica que registra todos os players criados (troca de faixa = novo player).
+function playerFactory() {
+  const players = [];
+  return {
+    players,
+    createPlayer: () => { const p = new FakePlayer(); players.push(p); return p; },
+  };
+}
+
+const engine = (opts = {}) => {
+  const f = playerFactory();
+  const labels = [];
+  const e = new MusicEngine({
+    ...f,
+    fadeMs: 0, // determinístico: sem timers nos testes
+    onNowPlaying: (label) => labels.push(label),
+    ...opts,
+  });
+  return { e, players: f.players, labels };
+};
+
+// ---------- Tabela canônica (o contrato com o Lucas) ----------
+
+test('tabela canônica: 9 slots, arquivos em assets/music/, .mp3, títulos do mapa aprovado', () => {
+  assert.equal(Object.keys(WORLD_MUSIC_SLOTS).length, 9);
+  assert.deepEqual(WORLD_MUSIC_WORLDS, ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']);
+  const expected = {
+    lobby: ['lobby-six-names-rebuilt-soul.mp3', 'Six Names, Rebuilt Soul'],
+    CIGKV: ['cigkv-pressure-speaks.mp3', 'Pressure Speaks'],
+    Barburhen: ['barburhen-fire-in-the-flood.mp3', 'Fire in the Flood'],
+    Priadus: ['priadus-the-dragon-sleeps.mp3', 'The Dragon Sleeps'],
+    Ckesalth: ['ckesalth-golden-scars.mp3', 'Golden Scars'],
+    Arukheea: ['arukheea-no-more-quiet-cries.mp3', 'No More Quiet Cries'],
+    train: ['train-no-one-saved-me-a-seat.mp3', 'No One Saved Me a Seat'],
+    final: ['final-the-dragon-remembers.mp3', 'The Dragon Remembers'],
+    victory: ['victory-you-came-back-when-i-won.mp3', 'You Came Back When I Won'],
+  };
+  for (const [slot, [file, title]] of Object.entries(expected)) {
+    assert.equal(WORLD_MUSIC_SLOTS[slot].file, file, slot);
+    assert.equal(WORLD_MUSIC_SLOTS[slot].title, title, slot);
+  }
+  assert.deepEqual(requiredMusicFiles(), Object.values(expected).map(([f]) => `${MUSIC_BASE_URL}${f}`));
+  assert.equal(MUSIC_BASE_URL, 'assets/music/');
+});
+
+test('resolução: mundo → slot, desconhecido cai no CIGKV, slot inválido → null', () => {
+  for (const w of WORLD_MUSIC_WORLDS) assert.equal(musicSlotForWorld(w), w);
+  assert.equal(musicSlotForWorld('W99'), 'CIGKV');
+  assert.equal(musicSlotForWorld(null), 'CIGKV');
+  assert.equal(musicSlotForWorld(undefined), 'CIGKV');
+  assert.equal(musicTrackFor('CIGKV').title, 'Pressure Speaks');
+  assert.equal(musicTrackFor('final').title, 'The Dragon Remembers');
+  assert.equal(musicTrackFor('inexistente'), null);
+  assert.equal(musicTrackFor(null), null);
+  assert.equal(musicUrl(WORLD_MUSIC_SLOTS.Ckesalth), 'assets/music/ckesalth-golden-scars.mp3');
+  assert.equal(musicUrl(null), null);
+});
+
+// ---------- Volume persistido (KR_AUDIO_MUSIC) ----------
+
+test('volume da música: default 0.7, clamp 0..1, persiste em KR_AUDIO_MUSIC', () => {
+  const s = memoryStorage();
+  assert.equal(loadMusicVolume(s), DEFAULT_MUSIC_VOLUME);
+  assert.equal(loadMusicVolume(), DEFAULT_MUSIC_VOLUME, 'sem storage: default (sem localStorage no Node)');
+  assert.equal(saveMusicVolume(0.5, s), 0.5);
+  assert.equal(loadMusicVolume(s), 0.5);
+  assert.equal(saveMusicVolume(7, s), 1, 'clamp no teto');
+  assert.equal(saveMusicVolume(-2, s), 0, 'clamp no piso');
+  assert.equal(s.getItem(MUSIC_VOLUME_KEY), '0');
+  s.setItem(MUSIC_VOLUME_KEY, 'lixo');
+  assert.equal(loadMusicVolume(s), DEFAULT_MUSIC_VOLUME, 'inválido → default');
+});
+
+// ---------- Motor: autoplay (sem gesto fica pendente, nunca quebra) ----------
+
+test('motor headless (sem Audio no Node): play antes do unlock fica pendente; unlock sem player não quebra', () => {
+  // Sem fábrica injetada: o defaultCreatePlayer retorna null fora do navegador.
+  const labels = [];
+  const e = new MusicEngine({ fadeMs: 0, onNowPlaying: (label) => labels.push(label) });
+  const snap = e.play('CIGKV');
+  assert.equal(snap.slot, 'CIGKV');
+  assert.equal(snap.status, 'idle', 'pendente até o gesto');
+  assert.equal(e.nowPlayingLabel, null);
+  assert.equal(e.unlock(), true);
+  assert.equal(e.snapshot().status, 'idle', 'sem Audio neste ambiente: segue pendente, sem erro');
+  assert.deepEqual(labels, [null], 'só o play() notificou (unlock sem player não muda o estado)');
+});
+
+test('motor: unlock retoma o slot pendente; tocando mostra "♪ <título> — KTD"', async () => {
+  const { e, players, labels } = engine();
+  e.play('Barburhen');
+  assert.equal(players.length, 0);
+  e.unlock();
+  assert.equal(players.length, 1, 'player criado no unlock');
+  assert.equal(players[0].src, 'assets/music/barburhen-fire-in-the-flood.mp3');
+  assert.equal(players[0].loop, true, 'loop da faixa do mundo');
+  assert.equal(e.snapshot().status, 'playing');
+  assert.equal(e.nowPlayingLabel, '♪ Fire in the Flood — KTD');
+  assert.ok(labels.includes('♪ Fire in the Flood — KTD'));
+  await Promise.resolve();
+  assert.equal(e.snapshot().status, 'playing', 'play() resolvido não muda o estado');
+});
+
+test('motor: mesmo slot não reinicia; trocar de slot pausa o antigo e toca o novo', () => {
+  const { e, players } = engine();
+  e.unlock();
+  e.play('CIGKV');
+  e.play('CIGKV');
+  assert.equal(players.length, 1, 'mesmo slot = sem reinício');
+  assert.equal(players[0].playCalls, 1);
+  e.play('Priadus');
+  assert.equal(players.length, 2, 'troca = novo player');
+  assert.equal(players[0].paused, true, 'faixa antiga pausada');
+  assert.equal(players[1].src, 'assets/music/priadus-the-dragon-sleeps.mp3');
+  assert.equal(e.snapshot().slot, 'Priadus');
+  e.play('inexistente');
+  assert.equal(e.snapshot().slot, 'Priadus', 'slot inválido é no-op (mantém a atual)');
+  assert.equal(players.length, 2);
+});
+
+// ---------- Motor: arquivo ausente → silêncio, sem retentativa ----------
+
+test('motor: erro de arquivo → unavailable, sem retentativa; outro slot ainda funciona', () => {
+  const { e, players } = engine();
+  e.unlock();
+  e.play('Ckesalth');
+  players[0].fail();
+  assert.equal(e.snapshot().status, 'unavailable');
+  assert.equal(e.nowPlayingLabel, null);
+  e.play('Ckesalth');
+  assert.equal(players.length, 1, 'slot sem arquivo não retenta (sem spam de 404)');
+  assert.equal(e.snapshot().status, 'unavailable');
+  e.play('Arukheea');
+  assert.equal(players.length, 2, 'outro slot ainda tenta');
+  assert.equal(e.snapshot().status, 'playing');
+});
+
+// ---------- Motor: volume, mudo, GERAL, stop ----------
+
+test('motor: volume × GERAL × mudo; stop pausa e limpa o slot', () => {
+  const { e, players } = engine();
+  e.unlock();
+  e.play('lobby');
+  assert.equal(players[0].volume, 0.7, 'default 0.7 × master 1');
+  assert.equal(e.setVolume(0.5), 0.5);
+  assert.equal(players[0].volume, 0.5);
+  assert.equal(e.setVolume(9), 1, 'clamp no teto');
+  e.setMaster(0.5);
+  assert.equal(players[0].volume, 0.5, '0.5 (música) × 0.5 (GERAL) — o GERAL abaixa a música');
+  assert.equal(e.toggleMute(), true);
+  assert.equal(players[0].volume, 0, 'mudo zera o volume do player');
+  assert.equal(e.nowPlayingLabel, '♪ Six Names, Rebuilt Soul — KTD', 'mudo não muda o "tocando agora"');
+  assert.equal(e.toggleMute(), false);
+  assert.equal(players[0].volume, 0.5, 'desmutar restaura o volume');
+  const snap = e.stop();
+  assert.equal(snap.status, 'idle');
+  assert.equal(snap.slot, null);
+  assert.equal(players[0].paused, true);
+  assert.equal(e.nowPlayingLabel, null);
+});
+
+// ---------- Integração no GameAudio ----------
+
+test('GameAudio possui o motor de música; setMix repassa o GERAL; delegação funciona headless', () => {
+  const a = new GameAudio();
+  assert.ok(a.music instanceof MusicEngine, 'motor nasce no construtor');
+  assert.equal(a.music.volume, DEFAULT_MUSIC_VOLUME);
+  a.setMix({ master: 0.5 });
+  assert.equal(a.music.master, 0.5, 'GERAL 0.5 chega ao motor da música');
+  // headless (sem Audio): play fica pendente, sem throw
+  assert.doesNotThrow(() => {
+    a.playMusic('CIGKV');
+    a.playMusic('final');
+    a.toggleMusicMute();
+    a.setMusicVolume(0.3);
+    a.stopMusic();
+  });
+  assert.equal(a.music.snapshot().status, 'idle');
+  assert.equal(a.music.volume, 0.3);
+  assert.equal(a.music.muted, true);
+});
+
+// ---------- Pins de fiação (main3d / HUD / CSS) ----------
+
+test('fiação: main3d troca a faixa no lobby, trem, salto, chegada, pulso final e vitória', () => {
+  const src = readFileSync(new URL('../src/game3d/main3d.js', import.meta.url), 'utf8');
+  for (const hook of [
+    "playMusic('lobby')", // primeiro gesto → lobby
+    "? 'train' : musicSlotForWorld", // startMatch a bordo
+    'musicSlotForWorld(this.scenario?.id)', // portal / salto / chegada
+    "playMusic('final')", // pulso 5/5
+    "playMusic('victory')", // vitória
+    'stopMusic()', // derrota
+    'loadMusicVolume()',
+    'saveMusicVolume(',
+    'data-music="volume"',
+    'musicMuteBtn',
+  ]) assert.ok(src.includes(hook), `main3d.js deve conter: ${hook}`);
+});
+
+test('fiação: HUD tem "tocando agora", index tem o slider/mudo e o CSS tem o estilo', () => {
+  const hud = readFileSync(new URL('../src/game3d/hud3d.js', import.meta.url), 'utf8');
+  assert.ok(hud.includes('setNowPlaying(label)'), 'hud3d.js: setNowPlaying');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="nowPlaying"'), 'index.html: #nowPlaying');
+  assert.ok(html.includes('data-music="volume"'), 'index.html: slider de música');
+  assert.ok(html.includes('id="musicMuteBtn"'), 'index.html: botão de mudo');
+  const css = readFileSync(new URL('../src/game3d/styles3d.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('.now-playing'), 'styles3d.css: .now-playing');
+  assert.ok(css.includes('.now-playing:empty'), 'styles3d.css: esconde quando vazio');
+  const doc = readFileSync(new URL('../../Docs/Musica_Por_Mundo_KTD.md', import.meta.url), 'utf8');
+  for (const f of requiredMusicFiles()) assert.ok(doc.includes(f.split('/').pop()), `doc lista o arquivo: ${f}`);
+});
