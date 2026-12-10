@@ -6,6 +6,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const runtimeRoot = path.join(root, "game-runtime");
 const checks = [
   { name: "App oficial · guarda das suítes", cwd: root, args: ["run", "guard:tests"] },
+  { name: "Workflows · referências env resolvíveis", cwd: root, args: ["run", "verify:workflows"] },
   { name: "Mundos · contratos visuais README", cwd: root, args: ["run", "verify:world-manifests"] },
   { name: "CIGKV · slice visual reprodutível", cwd: root, args: ["run", "verify:cigkv:vertical-slice"] },
   { name: "CIGKV · preflight importador UE", cwd: root, args: ["run", "verify:cigkv:ue-import"] },
