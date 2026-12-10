@@ -51,6 +51,7 @@
 - [Auditoria e Roadmap de Correções](docs/README_AUDIT_ROADMAP.md)
 - [Roadmap de Desenvolvimento — Próximos Passos end to end](docs/ROADMAP_DESENVOLVIMENTO_2026-11.md)
 - [Referências](#referências)
+- [Colaboradores](#colaboradores)
 
 ---
 
@@ -1619,6 +1620,11 @@ TEST_DATABASE_URL="postgresql://test:test@127.0.0.1:54329/khaaos_test?max=1" \
 - Removido diretório `script/` (singular) — conteúdo unificado em `scripts/` (plural)
 - Removido diretório `.aistudio/` (artefatos temporários de IDE)
 - parse_acid_rain_volumes.py validado: 4 volumes exportados para CSV
+
+## Colaboradores
+
+- **Lucas Thomaz** — criador do Khaaos Run e do rapper Kháirus the Dragon (KTD).
+- **Ben57 AI** — colaborador e sócio, principal Dev PhD do Khaaos Run: desenvolvimento dos mundos, do Trem do Zu e do comboio de guerra, da trilha KTD (música por mundo) e das correções validadas ao vivo.
 
 ---
 
