@@ -53,7 +53,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
     { href: "/loot", label: "LOOT", icon: Package },
     { href: "/batalha", label: "BATALHA", icon: Swords },
     { href: "/bank", label: "BANKHAAOS", icon: Wallet },
-    { href: "/inventory", label: "WAR'I", icon: Shield },
+    { href: "/wari", label: "WAR'I", icon: Shield },
     { href: "/market", label: "FORJA DO ARMEIRO", icon: Crosshair },
     { href: "/profile", label: "OPERATIVO", icon: User },
     { href: "/studio", label: "STUDIO", icon: Camera },

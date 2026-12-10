@@ -180,6 +180,90 @@ export function trainRoute({ x, z }, seedHash) {
   return { x0: x + Math.cos(angle) * dist, z0: z + Math.sin(angle) * dist, x1: x, z1: z };
 }
 
+// ---------- F73 — ROTA SEM CRUZAR ESTRUTURAS ALTAS (achado da #473) ----------
+// Achado medido (sonda segmento×AABB, PR #473): a rota reta de 150 m atravessa a
+// pegada de estruturas mais altas que o topo do comboio em mundos com spawn em
+// distrito denso — Barburhen (armazéns/edifícios 9–16 m) e Arukheea (torres 9 m);
+// CIGKV 0/N (rota validada ao vivo). O trem é SÓ apresentação (sem colisão), então
+// o cruzamento era um clip visual do corpo/AC do trem DENTRO da estrutura.
+// Planejador: MESMA rota base quando ela já é livre (paridade bit a bit — CIGKV
+// intocado); quando cruza, gira o P0 em torno do spawn (mesma distância 150 m,
+// P1/estação imóvel) em passos determinísticos ±Δ e devolve o MENOR desvio livre.
+// Fonte dos obstáculos: baseColliders (sólidos originais PRÉ-ocamento da Fase 24 —
+// a casca oca não pode "esconder" a pegada que o trem atravessa). Sim, sala e
+// cliente (fallback do online) chamam com o MESMO layout determinístico → paridade.
+// #472 (comboio): o COMBOIO reusa trainRoute — o MESMO planejador serve para os
+// caminhões de Ckesalth/Arukheea (mesma chamada nos ramos 'train' e 'convoy').
+export const TRAIN_TALL_YMAX_M = 8.9;    // topo do comboio 8.75 m (F69, AC) + folga 0.15
+export const TRAIN_ROUTE_MARGIN_M = 3;   // meia-largura do trem (~1.7 m) + guarda (~1.3 m de folga real)
+export const TRAIN_ROUTE_STEP_DEG = 6;   // passo do desvio (±150° cobrem os casos medidos)
+export const TRAIN_ROUTE_HALF_TRIES = 25; // k máximo por lado (25 × 6° = 150°)
+
+// Pegadas (AABB em XZ) das estruturas MAIS ALTAS que o envelope do trem.
+// Entrada: colliders ESTÁTICOS do layout (use layout.baseColliders). Puro.
+export function tallFootprints(colliders, yMaxMin = TRAIN_TALL_YMAX_M) {
+  if (!Array.isArray(colliders)) return [];
+  const out = [];
+  for (const c of colliders) {
+    if (!c || !(Number(c.yMax) > yMaxMin)) continue;
+    out.push({ minX: c.minX, maxX: c.maxX, minZ: c.minZ, maxZ: c.maxZ, yMax: c.yMax });
+  }
+  return out;
+}
+
+// Teste EXATO segmento×AABB em XZ (slab method) com margem — sem aproximação
+// por amostragem: o mesmo teste da sonda da #473, agora contrato da SSOT.
+export function segmentHitsFootprint(x0, z0, x1, z1, fp, margin = TRAIN_ROUTE_MARGIN_M) {
+  const minX = fp.minX - margin, maxX = fp.maxX + margin;
+  const minZ = fp.minZ - margin, maxZ = fp.maxZ + margin;
+  const dx = x1 - x0, dz = z1 - z0;
+  let t0 = 0, t1 = 1;
+  if (dx === 0) { if (x0 < minX || x0 > maxX) return false; }
+  else {
+    let ta = (minX - x0) / dx, tb = (maxX - x0) / dx;
+    if (ta > tb) [ta, tb] = [tb, ta];
+    t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+    if (t0 > t1) return false;
+  }
+  if (dz === 0) { if (z0 < minZ || z0 > maxZ) return false; }
+  else {
+    let ta = (minZ - z0) / dz, tb = (maxZ - z0) / dz;
+    if (ta > tb) [ta, tb] = [tb, ta];
+    t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+
+// A rota cruza alguma pegada alta (com margem)? Puro; [] ou null → false.
+export function routeHitsTall(route, footprints, margin = TRAIN_ROUTE_MARGIN_M) {
+  if (!route || !Array.isArray(footprints) || footprints.length === 0) return false;
+  for (const fp of footprints) {
+    if (segmentHitsFootprint(route.x0, route.z0, route.x1, route.z1, fp, margin)) return true;
+  }
+  return false;
+}
+
+// Planejador da rota: base OU o menor desvio determinístico livre de cruzamento.
+// Sem obstáculos (ou base já livre) → rota base BIT A BIT idêntica a trainRoute().
+// Fallback honesto: se nenhum dos 2×25 candidatos (±150°, passo 6°) é livre,
+// devolve a rota base (comportamento de hoje, documentado) — nunca inventa rota.
+export function planTrainRoute({ x, z }, seedHash, footprints, margin = TRAIN_ROUTE_MARGIN_M) {
+  const base = trainRoute({ x, z }, seedHash);
+  if (!Array.isArray(footprints) || footprints.length === 0) return base;
+  if (!routeHitsTall(base, footprints, margin)) return base;
+  const baseAngle = ((Number(seedHash) || 0) % 360) * (Math.PI / 180);
+  const dist = 150;
+  for (let k = 1; k <= TRAIN_ROUTE_HALF_TRIES; k++) {
+    for (const s of [1, -1]) {
+      const a = baseAngle + s * k * TRAIN_ROUTE_STEP_DEG * (Math.PI / 180);
+      const cand = { x0: x + Math.cos(a) * dist, z0: z + Math.sin(a) * dist, x1: x, z1: z };
+      if (!routeHitsTall(cand, footprints, margin)) return cand;
+    }
+  }
+  return base;
+}
+
 // Preenche um buffer de pose para consumidores de alta frequência (renderer).
 // A matemática é a mesma de trainPoseAt; o buffer evita GC por frame no cliente.
 export function trainPoseAtInto(elapsedMs, route, out = {}) {

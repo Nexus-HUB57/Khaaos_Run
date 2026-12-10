@@ -248,9 +248,12 @@ test('F6 — estação: geometria/zonas canônicas idênticas em todo mundo (só
 });
 
 // ---------- 4. Portal: modo NÃO muda, identidade sim ----------
+// Comboio: Ckesalth e Arukheea SAÍRAM do portal (zu_convoy_v1) — o portal
+// fica só em Barburhen e Priadus. O teste trava a decisão: quem mudar o
+// transporte de um mundo precisa atualizar este teste junto.
 
 test('F6 — fora do CIGKV o modo continua portal (zu_portal_v1) E o tema existe', () => {
-  for (const id of ['Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']) {
+  for (const id of ['Barburhen', 'Priadus']) {
     const sim = new KhaaosSim3D({ seed: 'ZU-F6-PORTAL', botCount: 0, scenarioId: id });
     sim.start('belt');
     const ingress = sim.events.find((event) => event.type === 'zuIngress');
@@ -265,4 +268,21 @@ test('F6 — fora do CIGKV o modo continua portal (zu_portal_v1) E o tema existe
   const cigkv = new KhaaosSim3D({ seed: 'ZU-F6-TRAIN', botCount: 0, scenarioId: 'CIGKV' });
   cigkv.start('belt');
   assert.equal(cigkv.entryProtocol, 'zu_train_v1', 'CIGKV: modo trem intacto');
+});
+
+// Comboio — Ckesalth e Arukheea entram de caminhão (zu_convoy_v1), não de
+// portal e não de trem: o tema do transporte existe (o comboio deriva dele).
+test('F6 — Ckesalth e Arukheea entram de comboio (zu_convoy_v1) E o tema existe', () => {
+  for (const id of ['Ckesalth', 'Arukheea']) {
+    const sim = new KhaaosSim3D({ seed: 'ZU-F6-CONVOY', botCount: 0, scenarioId: id });
+    sim.start('belt');
+    const ingress = sim.events.find((event) => event.type === 'zuIngress');
+    assert.equal(sim.entryProtocol, 'zu_convoy_v1', `${id}: modo comboio`);
+    assert.equal(ingress.mode, 'convoy', `${id}: evento comboio`);
+    assert.notEqual(sim.trainT, null, `${id}: relógio do transporte ativo`);
+    // a identidade do transporte existe: o comboio veste o tema do mundo
+    const t = resolveTrainTheme(id);
+    assert.ok(t.portal.accent !== ZU_TRAIN_THEMES.CIGKV.portal.accent, `${id}: tema com acento próprio`);
+    assert.ok(t.trainName.length > 0, `${id}: tema com nome p/ o rádio`);
+  }
 });

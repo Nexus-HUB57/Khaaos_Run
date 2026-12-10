@@ -4,6 +4,9 @@
 // "ESCUDO ZU 1s", ficando assim o resto da partida (de 09:36 até 07:31 em
 // Barburhen; desde 09:38 em Ckesalth). Em CIGKV (trem) o escudo foi de 12 s
 // e sumiu normalmente.
+// Comboio (#472): Ckesalth SAIU do portal (agora comboio, zu_convoy_v1) — o
+// segundo mundo portal deste arquivo passa a ser Priadus; o caminho do
+// portal segue idêntico (trainT null, escudo de 15 s no start, sem rearme).
 //
 // Causa (main3d.js updateTrainHud): quando o escudo expira, shieldStatusText
 // retorna null e o fluxo cai no gate `if (!info) return` — no portal não há
@@ -117,14 +120,27 @@ test('BUG 1 — Barburhen (portal): HUD conta 15s…1s e a sim zera o escudo em 
   assert.ok(sim.player.alive, 'jogador segue vivo após o escudo expirar');
 });
 
-test('BUG 1 — Ckesalth (portal): mesmo caminho — escudo zera em 15 s, texto some', () => {
-  const sim = portalSim('Ckesalth', 'CKESALTH-ESCUDO-1S');
+test('BUG 1 — Priadus (portal): mesmo caminho — escudo zera em 15 s, texto some', () => {
+  const sim = portalSim('Priadus', 'PRIADUS-ESCUDO-1S');
   sim.start('belt');
   assert.equal(sim.trainT, null, 'portal não tem trainT');
   assert.match(shieldTxt(sim), /^ESCUDO ZU 15s/, 't=0: "ESCUDO ZU 15s"');
   step(sim, 16);
-  assert.equal(sim.player.zuShieldT, 0, 't=16 s: zuShieldT zerado em Ckesalth');
+  assert.equal(sim.player.zuShieldT, 0, 't=16 s: zuShieldT zerado em Priadus');
   assert.equal(shieldTxt(sim), null, 'shieldStatusText null após expirar');
+});
+
+// Comboio (#472): Ckesalth NÃO é mais portal — o teste acima (portal) mudou
+// para Priadus; aqui fica pinado que Ckesalth entra de comboio (trainT ativo,
+// jogador a bordo, sem o escudo de 15 s do start do portal).
+test('BUG 1 — Ckesalth (comboio): não é mais portal — trainT ativo, sem escudo de portal no start', () => {
+  const sim = new KhaaosSim3D({ seed: 'CKESALTH-CONVOY-ESCUDO', botCount: 0, scenarioId: 'Ckesalth' });
+  sim.start('belt');
+  assert.notEqual(sim.trainT, null, 'comboio: relógio do transporte ativo (não é portal)');
+  assert.notEqual(sim.snapshot().train, null, 'comboio: snapshot().train existe');
+  assert.equal(sim.snapshot().train.mode, 'convoy', 'comboio: modo convoy');
+  assert.equal(sim.player.trainOnboard, true, 'comboio: jogador a bordo');
+  assert.equal(sim.player.zuShieldT, 0, 'comboio: sem escudo de portal no start (o escudo vem no pouso)');
 });
 
 test('BUG 1 — portal: escudo NÃO rearma depois de expirar (não é escudo infinito)', () => {
