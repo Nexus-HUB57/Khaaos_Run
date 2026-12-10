@@ -30,6 +30,34 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("/client/src/components/")) return "app-components";
+          if (id.includes("/client/src/hooks/")) {
+            const hookName = path.basename(id).replace(/\.[^.]+$/, "");
+            return `app-hook-${hookName}`;
+          }
+          if (id.includes("/shared/schema")) return "vendor-domain-schema";
+          if (id.includes("/shared/operative-avatar-catalog")) return "vendor-avatar-catalog";
+          if (id.includes("/shared/character-studio")) return "vendor-character-catalog";
+          if (id.includes("/shared/armorer-catalog")) return "vendor-armorer-catalog";
+          if (id.includes("/shared/routes")) return "vendor-api-contracts";
+          if (!id.includes("node_modules")) return undefined;
+          if (id.includes("@tanstack/react-query")) return "vendor-query";
+          if (id.includes("lucide-react")) return "vendor-icons";
+          if (id.includes("recharts")) return "vendor-charts";
+          if (id.includes("framer-motion")) return "vendor-motion";
+          if (id.includes("@radix-ui")) return "vendor-radix";
+          if (
+            id.includes("/node_modules/react/") ||
+            id.includes("/node_modules/react-dom/") ||
+            id.includes("/node_modules/scheduler/")
+          ) return "vendor-react";
+          return undefined;
+        },
+      },
+    },
   },
   server: {
     fs: {
