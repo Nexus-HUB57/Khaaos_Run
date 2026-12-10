@@ -1077,9 +1077,18 @@ export class Game3D {
     // Task 53 — protocolo OFICIAL: a entrada é a VIAGEM a bordo (embarque → rota
     // → portas → chegada → grace 15 s). A cinemática curta permanece p/ o QTE
     // de descarrilamento (suite zu-derail-qte) — não é mais a entrada.
-    this.startTrainRide();
-    // Música por mundo (KTD): a bordo toca a faixa do trem; no portal, a do mundo.
-    this.audio.playMusic(this.trainRide ? 'train' : musicSlotForWorld(this.scenario?.id));
+    // Comboio (Ckesalth/Arukheea): startTrainRide retorna cedo para o modo
+    // 'convoy' ("comboio tem a sua própria apresentação") — sem este
+    // despacho o ConvoyRide nunca era instanciado no caminho OFFLINE
+    // (regressão ao vivo 10-12: nenhum caminhão em 3D, câmera parada no
+    // spawn durante o transporte e chegada "de paraquedas"). O caminho
+    // ONLINE já despachava (online3d.syncTrainWithServer); a viagem é SÓ
+    // apresentação — regras na SSOT/autoridade.
+    if (this.sim.zuIngress?.mode === 'convoy') this.startConvoyRide();
+    else this.startTrainRide();
+    // Música por mundo (KTD): a bordo do transporte (trem ou comboio) toca
+    // a faixa do trem; no portal, a do mundo.
+    this.audio.playMusic((this.trainRide ?? this.convoyRide) ? 'train' : musicSlotForWorld(this.scenario?.id));
   }
 
   // Fase 11 — cinemática do trem do ZU (offline e online; skippable).
