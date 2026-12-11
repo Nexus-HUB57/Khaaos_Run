@@ -836,50 +836,39 @@ export class ConvoyRide {
       camera.rotation.z += (this.sway ?? 0) * 0.6 + (this.eventShake ?? 0) * 0.03 * Math.sin(this._fxMs / 70);
       return;
     }
-    // Câmera CINEMA — dois planos, por fase:
-    //   • em rota / embarque: PERSEGUIÇÃO atrás da coluna (chase): vê os 5
-    //     caminhões em coluna, os operativos na carroceria aberta e a
-    //     estrada — a VITRINE do comboio. A câmera antiga ficava DENTRO da
-    //     caçamba do caminhão 0 olhando 30 m à frente: a cabine (a 4,4 m)
-    //     tapava o centro do quadro e os caminhões 1–4 ficavam ATRÁS da
-    //     câmera, fora do frustum — por isso nenhum caminhão jamais foi
-    //     visto em 3D nos dois retestes de navegador (14:08 e 19:57, 10-12).
-    //     O POV interior (X) continua sendo a câmera DENTRO da carroceria.
-    //   • na janela (portas): na mureta, olhando o corredor do SALTO
-    //     CONTROLADO (lateral SSOT + avanço da rota) — o jogador vê a
-    //     trajetória do pouso. Também soma a elevação do terreno.
+    // Câmera CINEMA — UM plano para a viagem inteira: PERSEGUIÇÃO atrás
+    // da coluna (chase), em rota E na janela (portas). Reteste 10-12
+    // (21:09–21:19, tela preta na mureta): na janela a câmera ia PARA A
+    // MURETA — olho a 2,85 m olhando o corredor do salto — e o quadro
+    // virava SÓ CHÃO: o comboio inteiro saía do frustum (cabines a NDC
+    // x ≈ −1,6…−1,9, sonda Node com a ride real, seed CIGKV-3D-01), 2/3 do
+    // quadro era o solo e o resto céu/parede do anel. Em Ckesalth esse
+    // chão é basalto escuro (#37322f) sob o céu marrom-escuro e a parede
+    // de fumaça tóxica quase preta (#100d09) — o viewport lia como
+    // TOTALMENTE PRETO e só voltava no salto (handover p/ a TPS). Em
+    // Arukheea a mesma moldura ficava legível (areia pálida + céu cinza
+    // + parede teal) — por isso só Ckesalth apagou. Relevo descartado
+    // (varredura de 360 ângulos: o olho da mureta nunca fica a menos de
+    // 2,69 m do terreno) e context lost descartado (a cena voltava no
+    // salto, sem restore). A chase fica até o salto: os 5 caminhões, os
+    // operativos e o corredor de pouso à direita seguem no quadro nas
+    // duas fases, nos dois mundos. O POV interior (X) continua sendo a
+    // câmera DENTRO da carroceria.
     const pose = convoyPoseAtInto(this.elapsedMs, this.route, this.pose);
     const { ux, uz, rx, rz } = this.routeFrame;
-    const atMureta = this.phase === 'portas';
-    if (!atMureta) {
-      // Chase: 95 m atrás do líder (7 m atrás da cauda), 14 m de lado,
-      // 9 m acima do terreno no ponto da câmera; olhar no caminhão 2
-      // (40 m atrás do líder, centro da coluna). Enquadramento medido em
-      // teste (Node, seed do reteste): os 5 caminhões + cabeças dos
-      // passageiros dentro do quadro (|NDC| ≤ 0,8) nos dois mundos, em
-      // rota; robusto a aspecto (até 1:1).
-      const ex = pose.x - ux * 95 + rx * 14, ez = pose.z - uz * 95 + rz * 14;
-      const ey = terrainHeightAt(ex, ez, this.worldId) + 9;
-      const lx = pose.x - ux * 40, lz = pose.z - uz * 40;
-      const ly = terrainHeightAt(lx, lz, this.worldId) + 1.5;
-      this.cameraEye.set(ex, ey, ez);
-      camera.position.copy(this.cameraEye);
-      this.cameraLook.set(lx, ly, lz);
-      camera.lookAt(this.cameraLook);
-      camera.rotation.z += (this.sway ?? 0) * 0.6 + (this.eventShake ?? 0) * 0.03 * Math.sin(this._fxMs / 70);
-      return;
-    }
-    // câmera na mureta (lado +Z local = lateral SSOT do salto): vê a rota e o Ring
-    const lift = this._terrainLift ?? 0;
-    this.cameraEye.set(
-      pose.x + ux * -0.5 + rx * 1.45,
-      FLOOR_Y + EYE_Y + lift + (this.sway ?? 0) + (this.bounceY ?? 0) * 0.6,
-      pose.z + uz * -0.5 + rz * 1.45,
-    );
+    // Chase: 95 m atrás do líder (7 m atrás da cauda), 14 m de lado,
+    // 9 m acima do terreno no ponto da câmera; olhar no caminhão 2
+    // (40 m atrás do líder, centro da coluna). Enquadramento medido em
+    // teste (Node, seed do reteste): os 5 caminhões + cabeças dos
+    // passageiros dentro do quadro (|NDC| ≤ 0,8) nos dois mundos, em
+    // rota; robusto a aspecto (até 1:1).
+    const ex = pose.x - ux * 95 + rx * 14, ez = pose.z - uz * 95 + rz * 14;
+    const ey = terrainHeightAt(ex, ez, this.worldId) + 9;
+    const lx = pose.x - ux * 40, lz = pose.z - uz * 40;
+    const ly = terrainHeightAt(lx, lz, this.worldId) + 1.5;
+    this.cameraEye.set(ex, ey, ez);
     camera.position.copy(this.cameraEye);
-    // olhar: FORA pela mureta na janela — o corredor do SALTO CONTROLADO
-    // (lateral SSOT + avanço da rota): o jogador vê a trajetória do pouso.
-    this.cameraLook.set(pose.x + rx * 13 + ux * 5, FLOOR_Y - 1.8 + lift, pose.z + rz * 13 + uz * 5);
+    this.cameraLook.set(lx, ly, lz);
     camera.lookAt(this.cameraLook);
     camera.rotation.z += (this.sway ?? 0) * 0.6 + (this.eventShake ?? 0) * 0.03 * Math.sin(this._fxMs / 70);
   }
