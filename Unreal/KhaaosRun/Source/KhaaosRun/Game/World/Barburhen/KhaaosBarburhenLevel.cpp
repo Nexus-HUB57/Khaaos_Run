@@ -21,11 +21,11 @@ AKhaaosBarburhenLevel::AKhaaosBarburhenLevel()
     PrimaryActorTick.bCanEverTick = true;
     PrimaryActorTick.bStartWithTickEnabled = true;
 
-    // Barburhen — primeiro mundo competitivo (1.5h Ring, 100 players)
+    // Barburhen — primeiro mundo competitivo (10 min Ring, 100 players)
     MaxPlayers = 100;
-    RingDuration = 5400.0f;       // 1.5 hours
-    EntryBlockTime = 180.0f;      // Block entry in last 3 minutes
-    PulsoKhaaosInterval = 480.0f; // 8 minutes between pulsos
+    RingDuration = 600.0f;        // DOCX: partida de 10 minutos
+    EntryBlockTime = 60.0f;       // bloqueia entrada no último minuto
+    PulsoKhaaosInterval = 120.0f;
     InactivityThreshold = 90.0f;  // 1.5 minutes of inactivity (harsher)
     InactivityDamagePerSecond = 3.0f;
     MinCIGKVMatchesForEntry = 10;
@@ -508,7 +508,7 @@ void AKhaaosBarburhenLevel::InitializeMapData()
         MapData->InitializeDefaults();
     }
 
-    // If ZonePhases not configured, create default Barburhen phases (4 phases, 1.5h)
+    // If ZonePhases not configured, create default Barburhen phases (4 fases, 600 s)
     if (ZonePhases.Num() == 0)
     {
         // Phase 0: Full map (start)
@@ -516,115 +516,62 @@ void AKhaaosBarburhenLevel::InitializeMapData()
         Phase0.PhaseIndex = 0;
         Phase0.PhaseStartTime = 0.0f;
         Phase0.ZoneCenter = FVector(0.0f, 0.0f, 0.0f);
-        Phase0.ZoneRadius = 6000.0f;
+        Phase0.ZoneRadius = 25000.0f;
         Phase0.ZoneDamagePerSecond = 3.0f;  // Higher base damage than CIGKV
         Phase0.LootDropCount = 12;
-        Phase0.ClimateEffect = TEXT("Clear");
+        Phase0.ClimateEffect = TEXT("AcidRain");
         Phase0.SeasonDamageModifier = 1.0f;
         ZonePhases.Add(Phase0);
 
-        // Phase 1: Shrink to industrial+residential (20 min)
+        // Phase 1: primeiro fechamento em direção ao Parque (120 s)
         FBarburhenZonePhase Phase1;
         Phase1.PhaseIndex = 1;
-        Phase1.PhaseStartTime = 1200.0f;
-        Phase1.ZoneCenter = FVector(500.0f, 500.0f, 0.0f);
-        Phase1.ZoneRadius = 4500.0f;
+        Phase1.PhaseStartTime = 120.0f;
+        Phase1.ZoneCenter = FVector::ZeroVector;
+        Phase1.ZoneRadius = 16000.0f;
         Phase1.ZoneDamagePerSecond = 6.0f;
         Phase1.LootDropCount = 10;
-        Phase1.ClimateEffect = TEXT("Overcast");
+        Phase1.ClimateEffect = TEXT("AcidRain");
         Phase1.SeasonDamageModifier = 1.2f;
         ZonePhases.Add(Phase1);
 
-        // Phase 2: Tight — military+wasteland (40 min)
+        // Phase 2: fechamento intermediário (300 s)
         FBarburhenZonePhase Phase2;
         Phase2.PhaseIndex = 2;
-        Phase2.PhaseStartTime = 2400.0f;
-        Phase2.ZoneCenter = FVector(1000.0f, 0.0f, 0.0f);
-        Phase2.ZoneRadius = 2500.0f;
+        Phase2.PhaseStartTime = 300.0f;
+        Phase2.ZoneCenter = FVector::ZeroVector;
+        Phase2.ZoneRadius = 9000.0f;
         Phase2.ZoneDamagePerSecond = 10.0f;
         Phase2.LootDropCount = 8;
-        Phase2.ClimateEffect = TEXT("Storm");
+        Phase2.ClimateEffect = TEXT("AcidRain");
         Phase2.SeasonDamageModifier = 1.5f;
         ZonePhases.Add(Phase2);
 
-        // Phase 3: Endgame — small circle (1h10)
+        // Phase 3: círculo final no Parque (480 s)
         FBarburhenZonePhase Phase3;
         Phase3.PhaseIndex = 3;
-        Phase3.PhaseStartTime = 4200.0f;
-        Phase3.ZoneCenter = FVector(500.0f, 500.0f, 0.0f);
-        Phase3.ZoneRadius = 1000.0f;
+        Phase3.PhaseStartTime = 480.0f;
+        Phase3.ZoneCenter = FVector::ZeroVector;
+        Phase3.ZoneRadius = 4000.0f;
         Phase3.ZoneDamagePerSecond = 15.0f;  // Very high damage
         Phase3.LootDropCount = 5;
-        Phase3.ClimateEffect = TEXT("Blizzard");
+        Phase3.ClimateEffect = TEXT("AcidRain");
         Phase3.SeasonDamageModifier = 2.0f;
         ZonePhases.Add(Phase3);
     }
 
-    // If ZEX points not configured, create defaults (30 ZEX)
+    // If ZEX points not configured, create defaults (15 ZEX in Industrial)
     if (ZEXPoints.Num() == 0)
     {
-        // 6 ZEX in Industrial (2/10)
-        for (int32 i = 0; i < 6; i++)
+        for (int32 i = 0; i < 15; i++)
         {
             FBarburhenZEX ZEX;
             ZEX.ZEXId = FGuid::NewGuid();
-            ZEX.Location = FVector(-4000.0f + i * 500.0f, -3000.0f, 0.0f);
+            ZEX.Location = FVector(-5000.0f + (i % 5) * 1500.0f, -18000.0f + (i / 5) * 18000.0f, 0.0f);
             ZEX.InteractionRadius = 200.0f;
             ZEX.bIsActive = true;
             ZEX.XPBonus = 1.2f;
             ZEX.SectorName = TEXT("Industrial");
-            ZEXPoints.Add(ZEX);
-        }
-
-        // 6 ZEX in Residential (2/10)
-        for (int32 i = 0; i < 6; i++)
-        {
-            FBarburhenZEX ZEX;
-            ZEX.ZEXId = FGuid::NewGuid();
-            ZEX.Location = FVector(-4000.0f + i * 500.0f, 2000.0f, 0.0f);
-            ZEX.InteractionRadius = 200.0f;
-            ZEX.bIsActive = true;
-            ZEX.XPBonus = 1.0f;
-            ZEX.SectorName = TEXT("Residential");
-            ZEXPoints.Add(ZEX);
-        }
-
-        // 9 ZEX in Military (3/10)
-        for (int32 i = 0; i < 9; i++)
-        {
-            FBarburhenZEX ZEX;
-            ZEX.ZEXId = FGuid::NewGuid();
-            ZEX.Location = FVector(0.0f + i * 400.0f, 0.0f, 0.0f);
-            ZEX.InteractionRadius = 200.0f;
-            ZEX.bIsActive = true;
-            ZEX.XPBonus = 1.5f;
-            ZEX.SectorName = TEXT("Military");
-            ZEXPoints.Add(ZEX);
-        }
-
-        // 6 ZEX in Wasteland (2/10)
-        for (int32 i = 0; i < 6; i++)
-        {
-            FBarburhenZEX ZEX;
-            ZEX.ZEXId = FGuid::NewGuid();
-            ZEX.Location = FVector(2000.0f + i * 400.0f, -2000.0f, 0.0f);
-            ZEX.InteractionRadius = 200.0f;
-            ZEX.bIsActive = true;
-            ZEX.XPBonus = 1.3f;
-            ZEX.SectorName = TEXT("Wasteland");
-            ZEXPoints.Add(ZEX);
-        }
-
-        // 3 ZEX in Port (1/10)
-        for (int32 i = 0; i < 3; i++)
-        {
-            FBarburhenZEX ZEX;
-            ZEX.ZEXId = FGuid::NewGuid();
-            ZEX.Location = FVector(4000.0f + i * 300.0f, 4000.0f, 0.0f);
-            ZEX.InteractionRadius = 200.0f;
-            ZEX.bIsActive = true;
-            ZEX.XPBonus = 1.8f;
-            ZEX.SectorName = TEXT("Port");
             ZEXPoints.Add(ZEX);
         }
     }

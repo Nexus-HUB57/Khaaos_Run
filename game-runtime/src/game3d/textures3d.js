@@ -5,6 +5,19 @@ import { buildMicroDetailMaps } from './materials3d.js'; // F41 — relevo de po
 // PRNG estável: a aparência procedural não pode mudar a cada reload ou entre
 // clientes. O estado é privado ao módulo e não participa da simulação/gameplay.
 let textureSeed = 0x4b52554e;
+
+// Anisotropia por tier de qualidade (orçamento low-end): o cap é definido
+// pelo main3d a partir do tier + teto real da GPU (getMaxAnisotropy) ANTES
+// de construir a cena. Default 8 = comportamento histórico (F41) p/ testes
+// e consumidores que não configuram. Texturas já criadas não são refeitas
+// numa troca de tier em runtime — o cap vale p/ as próximas.
+let anisotropyCap = 8;
+export function setTextureAnisotropy(value) {
+  const v = Math.round(Number(value));
+  anisotropyCap = Number.isFinite(v) ? Math.min(16, Math.max(1, v)) : 8;
+  return anisotropyCap;
+}
+export function textureAnisotropy() { return anisotropyCap; }
 function random() {
   textureSeed = (textureSeed * 1664525 + 1013904223) >>> 0;
   return textureSeed / 0x100000000;
@@ -29,9 +42,9 @@ function tex(c, { repeat = 1, srgb = true } = {}) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(repeat, repeat);
-  // F41 — anisotropia 8: chão/asfalto/fachadas em ângulo raso (TPS a correr)
-  // ficam nítidos até o horizonte; custo de GPU desprezível vs o ganho de leitura.
-  t.anisotropy = 8;
+  // F41 — anisotropia do tier: chão/asfalto/fachadas em ângulo raso (TPS a
+  // correr) nítidos até o horizonte; no low o cap cai p/ 2 (banda mobile).
+  t.anisotropy = anisotropyCap;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
@@ -68,7 +81,7 @@ function normalMapFromCanvas(srcCanvas, { strength = 1.6 } = {}) {
   octx.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(out);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 8; // F41 — normal maps acompanham a nitidez do color map
+  t.anisotropy = anisotropyCap; // F41 — normal maps acompanham a nitidez do color map
   return t;
 }
 

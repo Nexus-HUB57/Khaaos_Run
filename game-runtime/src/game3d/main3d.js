@@ -29,6 +29,7 @@ import { loadGfxSettings, saveGfxSettings, effectiveBaseTier } from './gfxsettin
 import { HUD, shieldStatusText, shieldExpiredStatusText } from './hud3d.js';
 import { createPostFX } from './postfx3d.js';
 import { resolveQuality, qualityTier } from './quality3d.js';
+import { setTextureAnisotropy } from './textures3d.js'; // anisotropia por tier (orçamento low-end)
 import operativeCatalog from '../../../Content/Avatars/avatar_catalog.json';
 import { officerCatalogEntries } from './officers.js';
 import { SCENARIOS, resolveScenario } from './scenarios.js';
@@ -340,6 +341,12 @@ export class Game3D {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.24;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // Anisotropia do tier, limitada ao teto real da GPU — definida ANTES de
+    // initWorld construir as texturas procedurais da cena.
+    setTextureAnisotropy(Math.min(
+      qualityTier(this.quality).anisotropy ?? 8,
+      this.renderer.capabilities.getMaxAnisotropy(),
+    ));
     // Fase 3 — perda de contexto WebGL: sem este listener, um context lost
     // (renderização por software, aba em background) deixa a tela preta sem
     // deixar rastro — hipótese aberta da Fase 2.1 (item 1). Com ele, o
@@ -413,6 +420,12 @@ export class Game3D {
   applyTierRuntime(tier) {
     if (!this.renderer) return;
     this.quality = tier;
+    // Cap de anisotropia acompanha o tier (vale p/ texturas criadas daqui
+    // em diante; as da cena atual não são refeitas numa troca adaptativa).
+    setTextureAnisotropy(Math.min(
+      qualityTier(tier).anisotropy ?? 8,
+      this.renderer.capabilities.getMaxAnisotropy(),
+    ));
     this.basePixelRatio = Math.min(devicePixelRatio, qualityTier(tier).pixelRatio);
     const q = qualityTier(tier);
     if (this.sun) {
