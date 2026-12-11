@@ -19,7 +19,7 @@ import { buildFauna } from './fauna3d.js'; // Task 65 — fauna canônica por mu
 import { buildInteriors, buildShellHost } from './interiors3d.js'; // Fase 23 — interiores reais
 import { buildTerrain, terrainHeightAt } from './terrain3d.js'; // Fase 23 — relevo do terreno
 import { buildLightShafts } from './lightshafts3d.js'; // Fase 24 — raios de luz pelas janelas
-import { qualityTier } from './quality3d.js';
+import { qualityTier, shadowFrustumFor } from './quality3d.js';
 import { loadGltfModel, cloneModel } from './assets3d.js';
 import { NIGHT, nightSceneState } from './skyPhase.js';
 import {
@@ -976,6 +976,38 @@ export function fogDensityFor(scenarioId) {
 }
 
 // ---------- mundo completo ----------
+
+// Offset do sol em relação ao alvo (jogador): direção CANÔNICA do cenário
+// (sunDir × 300 — sol alto CIGKV/Barburhen/Ckesalth da errata P1); mundos
+// sem sunDir mantêm a posição histórica. O main3d preserva este offset ao
+// acompanhar o jogador — antes ele sobrescrevia todos os mundos com o
+// mesmo sol baixo (-160,160,-240), contradizendo o céu e o cânone.
+export function sunOffsetFor(scenarioId = 'CIGKV') {
+  const scenario = resolveScenario(scenarioId);
+  if (scenario.sunDir) return { x: scenario.sunDir.x * 300, y: scenario.sunDir.y * 300, z: scenario.sunDir.z * 300 };
+  return { x: -160, y: 60, z: -240 };
+}
+
+// Âncora do volume de sombra com SNAP de texel: sem snap, o volume desliza
+// continuamente com o jogador e as bordas de sombra "nadam" (shimmer).
+// Arredondar a âncora à grade do texel mantém cada texel preso ao mundo;
+// o deslocamento máximo é meio texel (<6 cm), invisível no gameplay.
+export function shadowAnchorFor(x, z, quality = 'high') {
+  const { texel } = shadowFrustumFor(quality);
+  return { x: Math.round(x / texel) * texel, z: Math.round(z / texel) * texel, texel };
+}
+
+// Aplica o frustum do tier à câmera de sombra do sol (build + troca de tier).
+export function applyShadowFrustum(sun, quality = 'high') {
+  const f = shadowFrustumFor(quality);
+  sun.shadow.mapSize.set(f.mapSize, f.mapSize);
+  sun.shadow.camera.left = -f.radius; sun.shadow.camera.right = f.radius;
+  sun.shadow.camera.top = f.radius; sun.shadow.camera.bottom = -f.radius;
+  sun.shadow.camera.near = f.near; sun.shadow.camera.far = f.far;
+  sun.shadow.camera.updateProjectionMatrix();
+  return f;
+}
+
 export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality = 'high') {
   const scenario = resolveScenario(scenarioId);
   const q = qualityTier(quality);
@@ -1001,18 +1033,13 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   const sun = new THREE.DirectionalLight(lp.sunColor, lp.sunIntensity);
   // Errata P1 (opção A): o sol do CIGKV é ALTO — a direcional acompanha o
   // sunDir do cenário; os demais mundos mantêm a posição histórica.
-  if (scenario.sunDir) sun.position.set(scenario.sunDir.x * 300, scenario.sunDir.y * 300, scenario.sunDir.z * 300);
-  else sun.position.set(-160, 60, -240);
+  const sunOff = sunOffsetFor(scenario.id);
+  sun.position.set(sunOff.x, sunOff.y, sunOff.z);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize);
-  // Fase 12: o volume de sombra cobre a arena do mundo (far 700 → 1565 m e
-  // ortho ±150 → ±335 m no CIGKV). O mapa de sombra mantém a resolução — a
-  // densidade de texel cai ~2,2× (0,15 → 0,33 m/texel a 2048), aceitável
-  // para o piloto; a Fase 11 (orçamento de performance) reavalia.
-  sun.shadow.camera.near = 10; sun.shadow.camera.far = Math.round(700 * linearScaleFor(scenario.id));
-  const S = Math.round(150 * linearScaleFor(scenario.id));
-  sun.shadow.camera.left = -S; sun.shadow.camera.right = S;
-  sun.shadow.camera.top = S; sun.shadow.camera.bottom = -S;
+  // Volume de sombra POR TIER centrado na ação (o sol acompanha o jogador):
+  // ±60/80/100 m em vez da arena inteira (±150/±335 m) — texel até ~5× mais
+  // denso no CIGKV high (0,33 → 0,098 m) sem custo extra de GPU.
+  scene.userData.shadowFrustum = applyShadowFrustum(sun, quality);
   // F41 — normalBias mata acne nas cápsulas curvas dos personagens; o bias
   // negativo cai pela metade (peter-panning menor nas bases dos props).
   sun.shadow.bias = lp.shadowBias;

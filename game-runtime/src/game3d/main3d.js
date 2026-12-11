@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { KhaaosSim3D, WEAPONS3D, DEFAULT_INPUT, WORLD, GLOO, DBNO, DOOR, WINDOW, ZEX_CHANNEL_SECONDS, EXTRACT_XP, doorHpFor, windowPaneOnSegment } from './sim3d.js';
 import { doorMaterialOf } from './interiorsPlan.js'; // Fase 26 — material (metal/wood) p/ áudio por kind da estrutura
-import { buildScene, createRingWall, applyGltfProps, applyNightness, tickVegetationWind } from './world3d.js';
+import { buildScene, createRingWall, applyGltfProps, applyNightness, tickVegetationWind, sunOffsetFor, shadowAnchorFor, applyShadowFrustum } from './world3d.js';
 import { nightnessFor } from './skyPhase.js';
 import { createOperative, createFirstPersonRig, createWeaponModel, animateOperative, attachWeapon, createLootMesh, createParachute, createFragMesh, createGlooMesh, poseFirstPersonHands, SKIN_TONES, VEST_COLORS_FALLBACK } from './entities3d.js';
 import { resolveViewMode, VIEW_STORAGE_KEY } from './viewmode.js';
@@ -418,9 +418,10 @@ export class Game3D {
     if (this.sun) {
       const size = q.shadowMapSize;
       if (this.sun.shadow.mapSize.width !== size) {
-        this.sun.shadow.mapSize.set(size, size);
         if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
       }
+      // raio/texel do volume acompanham o tier (não só a resolução do mapa)
+      applyShadowFrustum(this.sun, tier);
     }
     this.rebuildPost();
     this.applyRenderScale();
@@ -453,6 +454,16 @@ export class Game3D {
     }
   }
 
+  // Sol acompanha o alvo com âncora em snap de texel (sem shimmer nas
+  // bordas de sombra) e offset canônico do mundo.
+  followSun(x, z) {
+    if (!this.sun) return;
+    const a = shadowAnchorFor(x, z, this.quality);
+    const o = this.sunOffset ?? sunOffsetFor(this.scenario.id);
+    this.sun.position.set(a.x + o.x, o.y, a.z + o.z);
+    this.sun.target.position.set(a.x, 0, a.z);
+  }
+
   initWorld() {
     const { scene, sun } = buildScene(this.seed, this.scenario.id, this.renderer, this.quality); // cenário + envmap PBR (renderer)
     // T71 — o CHÃO é gameplay: nunca culled (esfera gigante já protege; tag cinta-e-cintas)
@@ -475,7 +486,9 @@ export class Game3D {
       particles: scene.userData.particles ?? null,
       rng: new SeededRng(`${this.seed}:effects`),
     });
-    // fonte da luz segue o jogador (sombras estáveis)
+    // fonte da luz segue o jogador (sombras estáveis) preservando a
+    // direção CANÔNICA do cenário (sunOffsetFor) — nunca o sol baixo único
+    this.sunOffset = sunOffsetFor(this.scenario.id);
     this.sun.target = new THREE.Object3D();
     scene.add(this.sun.target);
     // Fase 27 — números de dano flutuantes (assinatura Free Fire): pool de DOM
@@ -1521,8 +1534,7 @@ export class Game3D {
     const targetFov = 62;
     this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 6);
     this.camera.updateProjectionMatrix();
-    this.sun.position.set(t.x - 160, 160, t.z - 240);
-    this.sun.target.position.set(t.x, 0, t.z);
+    this.followSun(t.x, t.z);
   }
 
   // ---------- sincronização visual ----------
@@ -2185,8 +2197,7 @@ export class Game3D {
       const targetFov = p.ads ? 42 * zoom : (p.sliding ? 74 : (p.sprinting ? 72 : 68));
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 8);
       this.camera.updateProjectionMatrix();
-      this.sun.position.set(p.x - 160, 160, p.z - 240);
-      this.sun.target.position.set(p.x, 0, p.z);
+      this.followSun(p.x, p.z);
       return;
     }
     // Task 66 — fim do recuo de câmera no sprint: o enquadramento fica
@@ -2244,8 +2255,7 @@ export class Game3D {
     this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 8);
     this.camera.updateProjectionMatrix();
     // sol acompanha (sombras)
-    this.sun.position.set(p.x - 160, 160, p.z - 240);
-    this.sun.target.position.set(p.x, 0, p.z);
+    this.followSun(p.x, p.z);
   }
 
   // Fase 26 — silhueta LARANJA do fieldScan: tinge os materiais do operativo

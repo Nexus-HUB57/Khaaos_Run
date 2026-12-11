@@ -3058,3 +3058,11 @@ Stage Summary:
 - A viagem do Zu está HABITADA: os 10 lugares do salão têm passageiros anatômicos SENTADOS com identidade e vida (respiração/micro-olhar) — fim dos volumes-caixa; o jogador pode SENTAR no próprio lugar (X) e ver o salão, os co-passageiros e a paisagem passando pelas janelas de vidro real
 - Armory/loot real (F68) e estação (F69) confirmados no ar; README sincronizado com o estado real do projeto (snapshot + seção do trem)
 - Contratos preservados: _torsoIM/_headIM F70, cameraPose cinema, autoridade/sim intocados
+
+## Sessão 2026-12-11 — Realismo: densidade de texel do shadow map (frustum por tier)
+
+- Auditoria: o sol já acompanhava o jogador, mas o volume ortográfico cobria a arena inteira (±150 m; ±335 m no CIGKV 5×) com far até 1565 m — texel de 0,15–0,65 m, sombra borrada/serrilhada onde o jogador olha. O follow no main3d ainda sobrescrevia a direção canônica do sol de todos os mundos com o mesmo sol baixo (-160,160,-240).
+- quality3d: shadowRadius por tier (low ±60 m, medium ±80 m, high ±100 m) + shadowFrustumFor puro (texel 0,117/0,104/0,098 m; near 60, far ≤520 m).
+- world3d: sunOffsetFor (direção canônica sunDir×300; histórico sem sunDir), shadowAnchorFor (snap de texel anti-shimmer), applyShadowFrustum; buildScene aplica o frustum do tier em todos os mundos.
+- main3d: followSun preserva o offset canônico com âncora em snap; troca adaptativa de tier reaplica raio+mapa juntos.
+- Testes: test/realismo-sombras-texel.test.js (NOVO, 5); relacionados 198/198 pass; build vite OK. Validação visual ao vivo e aceite UE5.8 seguem pendentes (runner licenciado/GPU).
