@@ -18,11 +18,10 @@
 // worldId (o bug da #462 — tema do parâmetro, nulo no caminho real — já
 // está corrigido no TrainRide: `resolveTrainTheme(worldId)`).
 //
-// O fallback `zu_portal_v1` permanece no código (sim3d.js/room3d.js) como
-// default defensivo para cenários sem `zuIngress` — nenhum mundo o usa
-// mais. Os ramos de exibição do portal em main3d.js ficam inalcançáveis
-// no offline (trainT nunca é null); removê-los é limpeza futura, não
-// parte desta fase (a PR #470, aberta, mexe no mesmo arquivo).
+// A limpeza pós-#473 removeu o fallback do portal (sim3d.js/room3d.js) e os
+// ramos de exibição em main3d.js — nenhum caminho volta a entrada em solo.
+// O contrato do ingresso é pino por test/zu-ingress-contract.test.js
+// (5 mundos, trem ou comboio, protocolo/evento/duração coerentes).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { KhaaosSim3D } from '../src/game3d/sim3d.js';
