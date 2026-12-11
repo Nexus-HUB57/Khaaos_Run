@@ -245,6 +245,56 @@ export function propPlacements(layout, { seed = 'props', density = 1 } = {}) {
   return out;
 }
 
+// P0.2 itens 5/8 + P1.1–P1.5 — PALETA ASSINATURA do dressing natural.
+// Antes, pedra/tronco/toco tinham EXATAMENTE as mesmas três cores nos cinco
+// mundos e a samambaia só mudava em Priadus/Ckesalth: qualquer pedra servia
+// para qualquer mundo. Agora cada material de chão carrega a assinatura do
+// cânone — concreto militar e madeira de oficial (CIGKV), concreto com musgo
+// vivo e madeira encharcada (Barburhen), pedra de templo com limo e mangue
+// retorcido (Priadus), mesa estratificada cor de areia e palmeira seca
+// (Ckesalth), pedra da prisão e palha carbonizada (Arukheea). Três variantes
+// por material mantêm a variação anti-cópia sem custo: são só tints de
+// instância, nenhum draw call ou textura novos (orçamento low-end intacto).
+const dressingPalette = (stone, fallenLog, stump, fern) => Object.freeze({
+  stone: Object.freeze(stone), fallenLog: Object.freeze(fallenLog),
+  stump: Object.freeze(stump), fern: Object.freeze(fern),
+});
+export const WORLD_DRESSING_PALETTES = Object.freeze({
+  CIGKV: dressingPalette(
+    ['#9a958a', '#8a8f98', '#a89f8d'], // concreto militar gasto (P1.1)
+    ['#6b4a2f', '#7a5636', '#5d3f28'], // madeira velha de casa de oficial
+    ['#77522f', '#654628', '#86603a'],
+    ['#5a6b3f', '#687a49', '#4c5c35'], // verde-oliva
+  ),
+  Barburhen: dressingPalette(
+    ['#6d8a52', '#597a42', '#7f9a5e'], // concreto tomado por musgo vivo #3E7A34 (P1.2)
+    ['#4e3b2a', '#5c4a30', '#423324'], // madeira encharcada de chuva ácida
+    ['#5a4630', '#4c3a28', '#68543a'],
+    ['#3e7a34', '#4c8a3e', '#356b2c'], // musgo/grama vivos, não verde morto
+  ),
+  Priadus: dressingPalette(
+    ['#46523f', '#394735', '#55634a'], // pedra de templo coberta de limo (P1.3)
+    ['#4a3220', '#3d2a1c', '#573d28'], // mangue retorcido
+    ['#503824', '#43301e', '#5e442c'],
+    ['#2e5238', '#3a6344', '#27452f'], // verde-pântano escuro e fechado
+  ),
+  Ckesalth: dressingPalette(
+    ['#c9a86f', '#b98d55', '#e0c48d'], // mesa estratificada / areia pálida #E8D9A8 (P1.4)
+    ['#a98a5f', '#96754e', '#bda06f'], // palmeira derrubada e ressecada
+    ['#b08f5c', '#9c7a4e', '#c2a26e'],
+    ['#8a7c4a', '#777044', '#9a8a54'], // capim seco de deserto
+  ),
+  Arukheea: dressingPalette(
+    ['#5a5a58', '#4c4f4c', '#6b6a63'], // pedra da prisão #5A5A58 (P1.5)
+    ['#3a2c22', '#2e241d', '#54402c'], // palha/madeira carbonizada
+    ['#463628', '#382c20', '#5a4632'],
+    ['#4a5d4e', '#576c5a', '#3f5043'], // verde costeiro cinzento do porto encoberto
+  ),
+});
+export function dressingPaletteFor(scenarioId) {
+  return WORLD_DRESSING_PALETTES[scenarioId] ?? WORLD_DRESSING_PALETTES.CIGKV;
+}
+
 /**
  * Dressing natural fora das rotas/distritos: pedras pequenas, troncos caídos,
  * tocos e samambaias. É apenas visual (sem collider), determinístico por
@@ -272,14 +322,7 @@ export function naturalDressingPlacements(layout, {
       : layout.scenarioId === 'Barburhen'
         ? [['stone', .38], ['fallenLog', .34], ['stump', .16], ['fern', .12]]
         : [['stone', .32], ['fallenLog', .25], ['stump', .15], ['fern', .28]];
-  const palette = {
-    stone: ['#786f64', '#8b8174', '#625f5a'],
-    fallenLog: ['#604a35', '#70583d', '#524536'],
-    stump: ['#70583d', '#5b4936', '#806543'],
-    fern: layout.scenarioId === 'Priadus' ? ['#416347', '#527455', '#355c43']
-      : layout.scenarioId === 'Ckesalth' ? ['#777044', '#8a7c4a', '#665f39']
-        : ['#536b42', '#637b4c', '#455b39'],
-  };
+  const palette = dressingPaletteFor(layout.scenarioId);
   const radius = { stone: .58, fallenLog: 1.45, stump: .48, fern: .72 };
   const out = [];
   const blockedByRoad = (x, z) => roads.some((r) =>
