@@ -9,6 +9,7 @@ export const QUALITY_TIERS = {
     pixelRatio: 1.2,
     shadowMapSize: 1024,
     anisotropy: 2,  // low-end: chão em ângulo raso sem pagar 8× de banda
+    shadowRadius: 60,     // meio-lado do volume de sombra (m) — texel 0,117 m
     grassFactor: 0.35,
     treeFactor: 0.55,
     bushFactor: 0.5,
@@ -27,6 +28,7 @@ export const QUALITY_TIERS = {
     pixelRatio: 1.5,
     shadowMapSize: 1536,
     anisotropy: 4,
+    shadowRadius: 80,     // texel 0,104 m
     grassFactor: 0.7,
     treeFactor: 0.8,
     bushFactor: 0.75,
@@ -45,6 +47,7 @@ export const QUALITY_TIERS = {
     pixelRatio: 1.75,
     shadowMapSize: 2048,
     anisotropy: 8,  // texturas procedurais 256²: 16× não adiciona detalhe
+    shadowRadius: 100,    // texel 0,098 m
     grassFactor: 1,
     treeFactor: 1,
     bushFactor: 1,
@@ -72,4 +75,24 @@ export function resolveQuality({ query = '', isTouch = false, deviceMemory = nul
 
 export function qualityTier(name) {
   return QUALITY_TIERS[name] ?? QUALITY_TIERS.high;
+}
+
+// Frustum de sombra do sol POR TIER. Antes o volume cobria a arena inteira
+// (±150 m, ±335 m no CIGKV 5×): texel de 0,15–0,65 m — sombra borrada e
+// serrilhada justamente onde o jogador olha. Como o sol já acompanha o
+// jogador (main3d), o volume só precisa cobrir a área de ação: apertar o
+// raio multiplica a densidade de texel sem custo extra de GPU (mesmo mapa,
+// menos casters no volume). near/far derivam da distância do sol (~300 m):
+// faixa de profundidade ~4× menor que a histórica (700–1565 m) devolve
+// precisão ao depth e reduz acne/peter-panning. Puro — testável headless.
+export function shadowFrustumFor(name) {
+  const q = qualityTier(name);
+  const radius = q.shadowRadius ?? 100;
+  return Object.freeze({
+    radius,
+    mapSize: q.shadowMapSize,
+    texel: (2 * radius) / q.shadowMapSize,
+    near: 60,
+    far: Math.round(360 + radius * 1.6),
+  });
 }
