@@ -659,7 +659,7 @@ export class KhaaosSim3D {
     this.events = []; this.replay = []; this.over = false; this.started = false;
     // Task 53 — protocolo do trem do ZU: elapsed desde o start (s), rota pura e
     // trava global de combate (chegada + 15 s). `trainT === null` = entrada
-    // sem trem (portal/legacy) — nenhum gate ativo.
+    // sem trem (fixture legado do airdrop) — nenhum gate ativo.
     this.trainT = null; this.trainRoutePts = null; this.trainArrived = false;
     this.lastWagonArrived = -1; // Task 68 — chegada escalonada dos vagões (a cada 5 s)
     // F68 — vagão de armamentos com LOOT REAL: instâncias dormentes (active:false)
@@ -672,7 +672,10 @@ export class KhaaosSim3D {
     this.combatLockedUntil = 0; this.combatUnlockedAnnounced = false;
     this.spawnProtectT = 0; // Reteste 08-12 — janela de proteção de spawn (s de jogo desde o desbloqueio)
     this.airdrop = !!airdrop; // Compatibilidade explícita; ingresso aéreo legado desativado por padrão.
-    const zuIngress = this.scenario.zuIngress ?? { protocol: 'zu_portal_v1', eventProtocol: 'ZU_PORTAL_V1', mode: 'portal', durationMs: 2200 };
+    // Contrato do ingresso (SSOT scenarios.js): 'train' ou 'convoy' — o
+    // fallback do portal foi REMOVIDO (limpeza pós-#473); contrato pino por
+    // test/zu-ingress-contract.test.js. zuIngress ausente = bug de config.
+    const zuIngress = this.scenario.zuIngress;
     this.entryProtocol = this.airdrop ? 'legacy_airdrop' : zuIngress.protocol;
     this.zuIngress = { ...zuIngress, synchronized: true, startedAt: null };
     this.spectate = !!spectate; // Fase 5: partida continua após a eliminação do jogador
@@ -1091,14 +1094,6 @@ export class KhaaosSim3D {
         // determinístico do trem — convoyEventOf só troca a encenação).
         this.zuEvent = convoyEventOf(this.seed);
         this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
-      } else {
-        // Reteste 08-12 — modo portal NÃO tinha grace, escudo nem trava de
-        // combate: os bots engajavam no tick 0 e o jogador era nocauteado em
-        // <5 s (Barburhen: eliminação em ~11 s de jogo). Paridade com o trem:
-        // escudo de pouso de 15 s + proteção de spawn de 30 s desde o início.
-        this.player.zuShieldT = ZU_TRAIN.GRACE_S;
-        for (const b of this.bots) b.zuShieldT = ZU_TRAIN.GRACE_S;
-        this.spawnProtectT = SPAWN_PROTECTION.seconds;
       }
       this.emit('zuIngress', {
         protocol: this.zuIngress.eventProtocol,
