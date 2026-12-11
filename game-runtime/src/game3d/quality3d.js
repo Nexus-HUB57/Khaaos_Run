@@ -8,6 +8,7 @@ export const QUALITY_TIERS = {
   low: {
     pixelRatio: 1.2,
     shadowMapSize: 1024,
+    anisotropy: 2,  // low-end: chão em ângulo raso sem pagar 8× de banda
     grassFactor: 0.35,
     treeFactor: 0.55,
     bushFactor: 0.5,
@@ -25,6 +26,7 @@ export const QUALITY_TIERS = {
   medium: {
     pixelRatio: 1.5,
     shadowMapSize: 1536,
+    anisotropy: 4,
     grassFactor: 0.7,
     treeFactor: 0.8,
     bushFactor: 0.75,
@@ -42,6 +44,7 @@ export const QUALITY_TIERS = {
   high: {
     pixelRatio: 1.75,
     shadowMapSize: 2048,
+    anisotropy: 8,  // texturas procedurais 256²: 16× não adiciona detalhe
     grassFactor: 1,
     treeFactor: 1,
     bushFactor: 1,
