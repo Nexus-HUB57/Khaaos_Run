@@ -369,15 +369,18 @@ export class OnlineGame3D extends Game3D {
   // aba em background) entra no fim da timeline ou pula direto.
   // Task 53 — a entrada oficial agora é a VIAGEM a bordo (protocolo completo:
   // embarque → rota → portas → chegada) — a cinemática curta não é mais a entrada.
+  // Comboio: o mesmo relógio, com a apresentação do comboio (mode 'convoy'
+  // no anúncio da sala).
   syncTrainWithServer(train) {
-    if (!train || this.trainRide || this.trainIntro) return;
+    if (!train || this.trainRide || this.convoyRide || this.trainIntro) return;
     const key = `${train.startedAt}`;
     if (this._trainSyncedFor === key) return; // um trem por partida (anúncio único)
     this._trainSyncedFor = key;
     const elapsed = this.net?.serverElapsed?.(train.startedAt);
     if (!Number.isFinite(elapsed) || elapsed < -500) return;
     if (elapsed > ZU_TRAIN.ARRIVAL_MS + ZU_TRAIN.GRACE_S * 1000) return; // protocolo já concluído
-    this.startTrainRide(Math.max(0, elapsed) / 1000);
+    if (train.mode === 'convoy') this.startConvoyRide(Math.max(0, elapsed) / 1000);
+    else this.startTrainRide(Math.max(0, elapsed) / 1000);
   }
 
   loop() {
@@ -398,8 +401,14 @@ export class OnlineGame3D extends Game3D {
       // start tardio da viagem (late join/reconexão pelo relógio do servidor).
       if (view.zuTrain) {
         this._zuTrainView = view.zuTrain;
-        if (!this.trainRide && !this.trainIntro && view.player?.trainOnboard) {
-          this.syncTrainWithServer({ startedAt: view.zuTrain.startedAt });
+        // Comboio online: o evento do ring chega no snapshot da sala (a
+        // sala sorteia — convoyEventOf); alimenta a ride quando ela existe
+        // (a ride nasce sem evento no online, como o trem).
+        if (this.convoyRide && !this.convoyRide.zuEvent && view.zuTrain.zuEvent) {
+          this.convoyRide.zuEvent = view.zuTrain.zuEvent;
+        }
+        if (!this.trainRide && !this.convoyRide && !this.trainIntro && view.player?.trainOnboard) {
+          this.syncTrainWithServer({ startedAt: view.zuTrain.startedAt, mode: view.zuTrain.mode });
         }
       }
       this.view.applySnapshot(view);

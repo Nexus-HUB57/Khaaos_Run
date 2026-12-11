@@ -50,6 +50,34 @@ import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo
 
 const RING_MIN = 205, RING_MAX = 340;
 
+// ---------- Contrato de legibilidade dos marcos heróis (Fase 2.2, regra 3) ----------
+// "Três marcos nomeáveis visíveis a 100 m" por mundo, sem HUD. Este registro é
+// a SSOT dos marcos que cumprem a regra: cada um precisa de silhueta com
+// tamanho angular >= 4° a 100 m (altura ou largura, com altura mínima de 3 m
+// para não contar decal plano), sobreviver à névoa do próprio mundo a 100 m
+// (transmitância FogExp2 >= 0,85) e existir igual nos tiers low/high —
+// marco de identidade nunca sai nem encolhe para ganhar FPS (regra dura).
+export const LANDMARK_LEGIBILITY = Object.freeze({
+  distM: 100, minAngularDeg: 4, minHeightM: 3, minFogTransmittance: .85, minPerWorld: 3,
+});
+export const HERO_LANDMARKS = Object.freeze({
+  CIGKV: Object.freeze(['cigkv-vitrine-ring', 'cigkv-vitrine-holowall', 'cigkv-watchtower']),
+  Barburhen: Object.freeze(['barburhen-railway-station', 'barburhen-bandstand', 'barburhen-bunker']),
+  Priadus: Object.freeze(['priadus-temple-angkor', 'priadus-hero-lake', 'priadus-ziggurat']),
+  Ckesalth: Object.freeze(['ckesalth-refinery', 'ckesalth-resort', 'ckesalth-oil-lagoon']),
+  Arukheea: Object.freeze(['arukheea-vitrine-prison', 'arukheea-vitrine-factory', 'arukheea-vitrine-cemetery']),
+});
+/** Tamanho angular (graus) de uma silhueta de `sizeM` vista a `distM`. */
+export function landmarkAngularDeg(sizeM, distM = LANDMARK_LEGIBILITY.distM) {
+  if (!(sizeM > 0) || !(distM > 0)) return 0;
+  return Math.atan(sizeM / distM) * 180 / Math.PI;
+}
+/** Fração do marco que atravessa a névoa FogExp2: exp(-(densidade·dist)²). */
+export function fogTransmittance(density, distM = LANDMARK_LEGIBILITY.distM) {
+  const x = Math.max(0, density || 0) * Math.max(0, distM || 0);
+  return Math.exp(-x * x);
+}
+
 const M = (color, opts = {}) => new THREE.MeshStandardMaterial({
   color, roughness: opts.rough ?? .85, metalness: opts.metal ?? .08,
   ...(opts.emissive ? { emissive: opts.emissive, emissiveIntensity: opts.ei ?? 1 } : {}),
@@ -84,6 +112,7 @@ function varyInstanceHue(inst, i, rng, baseHex, hueJitter = 0.03, lightJitter = 
 // ---------- helpers de marcos ----------
 function tower(group, mat, x, z, h = 9) {
   const legs = new THREE.Group();
+  legs.name = 'cigkv-watchtower'; // marco nomeável do contrato de legibilidade
   for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(.28, h, .28), mat);
     leg.position.set(x + lx * 1.1, h / 2, z + lz * 1.1);
@@ -713,6 +742,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   const stone = M('#5a6b5e', { rough: .95 });
   const s0 = ringSpot(rng);
   const ziggurat = new THREE.Group();
+  ziggurat.name = 'priadus-ziggurat'; // marco nomeável do contrato de legibilidade
   ziggurat.position.set(s0.x, .3, s0.z);
   let w = 16;
   for (let tier = 0; tier < 3; tier++) {
@@ -834,7 +864,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   // arena, 2 estátuas guardiãs, limo tomando a pedra, sacos de esporo
   // violeta na base e um abutre pousado no terraço. Em (100, 110) — distrito
   // do Templo Antigo, ao lado do ringFinal (100, 95) — portão voltado para o
-  // centro da arena. Altura ~10,6 m.
+  // centro da arena. Altura ~16 m com as torres prasat.
   const temple = new THREE.Group();
   temple.name = 'priadus-temple-angkor';
   temple.position.set(100, 0, 110);
@@ -850,6 +880,38 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   const cap = new THREE.Mesh(frustumPrism({ wB: 4.5, wT: 1.5, lB: 4.5, lT: 1.5, h: 1.6 }), templeStone);
   cap.position.y = 9.8;
   temple.add(cap);
+  // TORRES PRASAT + ESCADARIA (auditoria F2.2 gap 3 — faltavam): a silhueta
+  // Angkor é o conjunto de torres em forma de lótus sobre os terraços, não um
+  // cap genérico. Central mais alta sobre o cap + 4 menores nos cantos do
+  // terraço superior: o templo sobe de ~10,6 m para ~16 m e passa a dominar
+  // a linha do horizonte a 100 m (~9° angulares) mesmo na névoa de esporos.
+  // Geometria estática de baixo custo (5 frustums + 5 cones), sem animador.
+  const prasat = (x, z, baseY, w, h, name) => {
+    const tower = new THREE.Group();
+    tower.name = name;
+    const shaft = new THREE.Mesh(frustumPrism({ wB: w, wT: w * .55, lB: w, lT: w * .55, h: h * .62 }), templeStone);
+    shaft.position.y = h * .31;
+    const lotus = new THREE.Mesh(new THREE.ConeGeometry(w * .42, h * .38, 8), templeMoss);
+    lotus.position.y = h * .62 + h * .19;
+    tower.add(shaft, lotus);
+    tower.position.set(x, baseY, z);
+    temple.add(tower);
+  };
+  prasat(0, 0, 10.6, 2.6, 5.4, 'priadus-temple-prasat-central');
+  for (const [px, pz] of [[-3.4, -3.4], [3.4, -3.4], [-3.4, 3.4], [3.4, 3.4]]) {
+    prasat(px, pz, 9, 1.7, 3.6, 'priadus-temple-prasat');
+  }
+  // escadaria central do portão ao terraço superior (face +z, voltada à
+  // arena): 9 degraus de pedra com limo nas bordas — a linha diagonal que
+  // o olho lê como "templo" mesmo quando o detalhe some na névoa.
+  const stair = new THREE.Group();
+  stair.name = 'priadus-temple-stair';
+  for (let i = 0; i < 9; i++) {
+    const step = new THREE.Mesh(new THREE.BoxGeometry(2.6, .5, 1.1), i % 3 === 2 ? templeMoss : templeStone);
+    step.position.set(0, .25 + i * 1.0, 7.6 - i * .82);
+    stair.add(step);
+  }
+  temple.add(stair);
   // portão esculpido: 2 jambas + lintel + vão escuro
   for (const sx of [-1.4, 1.4]) {
     const jamb = new THREE.Mesh(new THREE.BoxGeometry(.6, 3.4, .8), templeStone);

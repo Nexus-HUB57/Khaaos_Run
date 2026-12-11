@@ -151,8 +151,14 @@ test('F61 SIM · 5 fases de 120 s com dps OFICIAL por mundo', () => {
 });
 
 test('F61 SIM · eventos pulse carregam fase oficial, dps e destino canônico', () => {
-  const sim = simPronto('f61-events', 'Priadus');
-  const { events } = runSeconds(sim, 3);
+  const sim = new KhaaosSim3D({ seed: 'f61-events', scenarioId: 'Priadus', botCount: 0, airdrop: false, spectate: false });
+  sim.start('belt');
+  // Decisão 09-12 — Priadus embarca no trem: o pulso da fase 0 é emitido no
+  // passo de desbloqueio DENTRO do fixture, então este teste o observa ali
+  // (keepEvents), em vez de nos 3 s de runSeconds como na era do portal —
+  // quando o fixture era no-op e o pulso vinha no primeiro passo do teste.
+  disembarcarSim(sim, { keepEvents: true }); // protocolo ZU cumprido — combate liberado
+  const events = sim.consumeEvents().filter((e) => e.type === 'pulse');
   assert.ok(events.length >= 1, 'primeira fase emite ao destravar combate');
   const e0 = events[0];
   assert.equal(e0.phaseName, 'Neblina Crescente 1');

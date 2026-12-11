@@ -55,6 +55,7 @@ import {
 import { PermanentCampaignOutboxError, type CampaignRoomProvisionRequest } from "./campaignOutboxWorker";
 import { ciePostgresRepository } from "./cieRepository.postgres";
 import { resolveCampaignRing, type CampaignRingResolution, type RingFinishReason } from "./campaignProgression";
+import { RoomEventReplay } from "./RoomEventReplay";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -155,6 +156,7 @@ export interface BattleRoom {
     finishPromise: Promise<void> | null;
     startAttempts: number;
   };
+  eventReplay: RoomEventReplay<ServerMessage | null>;
 }
 
 /** Adapter so SpatialGrid can key by userId/id */
@@ -167,7 +169,8 @@ const CAMPAIGN_RING_EVALUATION_MS = 10 * 60 * 1000;
 
 export type ClientMessage =
   | { type: "join"; roomId?: string; displayName?: string; worldId?: WorldId }
-  | { type: "resume"; roomId: string }
+  | { type: "resume"; roomId: string; lastSeq?: number }
+  | { type: "room_ack"; roomId: string; seq: number }
   | { type: "leave" }
   | { type: "position"; x: number; y: number }
   | { type: "pickup"; lootId: number }
@@ -197,7 +200,7 @@ const INVITE_JOIN_REJECTION = {
 };
 
 const clientMessageSchema = z.object({
-  type: z.enum(["join", "resume", "leave", "position", "pickup", "attack", "use_packback_item", "queue", "dequeue", "set_ready", "start", "cancel_countdown", "kick", "create_lobby", "join_code", "invite_player"]),
+  type: z.enum(["join", "resume", "room_ack", "leave", "position", "pickup", "attack", "use_packback_item", "queue", "dequeue", "set_ready", "start", "cancel_countdown", "kick", "create_lobby", "join_code", "invite_player"]),
   roomId: z.string().trim().max(128).optional(),
   worldId: z.enum(["CIGKV", "W1", "W2", "W3", "W4"]).optional(),
   displayName: z.string().max(64).optional(),
@@ -206,6 +209,8 @@ const clientMessageSchema = z.object({
   lootId: z.number().int().positive().optional(),
   targetId: z.string().max(256).optional(),
   clientTimestamp: z.number().finite().optional(),
+  lastSeq: z.number().int().nonnegative().optional(),
+  seq: z.number().int().nonnegative().optional(),
   itemId: z.number().int().positive().optional(),
   mode: z.enum(["solo", "duo", "squad"]).optional(),
   ready: z.boolean().optional(),
@@ -217,7 +222,9 @@ const clientMessageSchema = z.object({
 
 export type ServerMessage =
   | { type: "welcome"; userId: string; roomId: string }
-  | { type: "room_state"; room: SerializedRoom }
+  | { type: "room_state"; room: SerializedRoom; sequence?: number }
+  | { type: "room_event"; seq: number; event: ServerMessage }
+  | { type: "room_replay_complete"; roomId: string; latestSequence: number; replayed: number; snapshotRequired: boolean }
   | { type: "zone_tick"; zone: ZoneStatus; players: SerializedPlayer[] }
   | { type: "player_eliminated"; userId: string; cause: string; eliminatorId?: string }
   | { type: "loot_picked"; lootId: number; by: string }
@@ -692,7 +699,13 @@ export class RoomManager {
           this.send(ws, { type: "error", code: "ROOM_RESUME_UNAVAILABLE", message: "A sala anterior não está mais disponível." });
           break;
         }
-        this.resumeRoom(userId, ws, msg.roomId);
+        this.resumeRoom(userId, ws, msg.roomId, msg.lastSeq);
+        break;
+      }
+      case "room_ack": {
+        if (msg.roomId === this.userToRoom.get(userId)) {
+          this.rooms.get(msg.roomId)?.eventReplay.acknowledge(msg.seq);
+        }
         break;
       }
       case "leave": {
@@ -801,6 +814,7 @@ export class RoomManager {
       inviteCode: null,
       countdownHandle: null,
       minPlayersToStart: 2,
+      eventReplay: new RoomEventReplay<ServerMessage | null>(),
     };
     this.rooms.set(id, room);
     try {
@@ -921,7 +935,7 @@ export class RoomManager {
     this.broadcastRoomState(room);
   }
 
-  private resumeRoom(userId: string, ws: WebSocket, requestedRoomId: string) {
+  private resumeRoom(userId: string, ws: WebSocket, requestedRoomId: string, lastSeq?: number) {
     const roomId = this.userToRoom.get(userId);
     const room = roomId ? this.rooms.get(roomId) : undefined;
     const player = room?.players.get(userId);
@@ -939,7 +953,35 @@ export class RoomManager {
     player.lastSeenAt = Date.now();
     this.matchmaking.rebindWs(userId, ws);
     this.send(ws, { type: "welcome", userId, roomId: room.id });
-    this.broadcastRoomState(room);
+    if (lastSeq === undefined) {
+      this.send(ws, this.createRoomStateMessage(room, userId));
+    } else {
+      const replay = room.eventReplay.replayAfter(lastSeq);
+      if (replay === null) {
+        this.send(ws, this.createRoomStateMessage(room, userId));
+        this.send(ws, {
+          type: "room_replay_complete",
+          roomId: room.id,
+          latestSequence: room.eventReplay.latestSequence,
+          replayed: 0,
+          snapshotRequired: true,
+        });
+      } else {
+        let replayed = 0;
+        for (const entry of replay) {
+          if (!entry.event) continue;
+          this.send(ws, { type: "room_event", seq: entry.seq, event: entry.event });
+          replayed += 1;
+        }
+        this.send(ws, {
+          type: "room_replay_complete",
+          roomId: room.id,
+          latestSequence: room.eventReplay.latestSequence,
+          replayed,
+          snapshotRequired: false,
+        });
+      }
+    }
     if (room.status === "IN_PROGRESS") {
       this.send(ws, { type: "packback_ready", items: player.packbackItems });
     }
@@ -2113,42 +2155,48 @@ export class RoomManager {
   }
 
   private broadcastRoomState(room: BattleRoom) {
+    const replay = room.eventReplay ?? (room.eventReplay = new RoomEventReplay<ServerMessage | null>());
+    const sequence = replay.append(null).seq;
     for (const recipient of room.players.values()) {
       if (!recipient.ws || recipient.ws.readyState !== WebSocket.OPEN) continue;
-      const visibleLoot = room.status === "IN_PROGRESS"
-        ? room.loot.filter((loot) => {
-          if (loot.isPickedUp) return false;
-          return Math.hypot(loot.posX - recipient.posX, loot.posY - recipient.posY) <= 28;
-        })
-        : room.loot.filter((loot) => !loot.isPickedUp);
-      const payload: ServerMessage = {
-        type: "room_state",
-        room: {
-          id: room.id,
-          worldId: room.worldId,
-          status: room.status,
-          maxPlayers: room.maxPlayers,
-          playerCount: room.players.size,
-          players: this.serializePlayers(room, recipient.userId),
-          zone: this.computeZoneStatus(room),
-          loot: visibleLoot,
-          countdownSeconds: room.status === "COUNTDOWN" ? room.countdownSeconds : undefined,
-          winnerId: room.winnerId,
-          hostId: room.hostId,
-          isPrivate: room.isPrivate,
-          // M1: o código de convite NUNCA sai para não-hosts — apenas o dono
-          // distribui convites ligados a jogador; convidados não retransmitem.
-          inviteCode:
-            room.isPrivate && recipient.userId === room.hostId ? room.inviteCode : undefined,
-          readyCount: [...room.players.values()].filter((p) => p.isReady).length,
-          minPlayersToStart: room.minPlayersToStart,
-        },
-      };
-      this.send(recipient.ws, payload);
+      this.send(recipient.ws, this.createRoomStateMessage(room, recipient.userId, sequence));
     }
     // Event Mesh: toda mudança de estado visível atualiza o índice
     // distribuído (dedupe por fingerprint + throttle dentro do mesh).
     this.mirrorRoomSafely(room);
+  }
+
+  private createRoomStateMessage(room: BattleRoom, userId: string, sequence?: number): ServerMessage {
+    const player = room.players.get(userId);
+    const visibleLoot = room.status === "IN_PROGRESS"
+      ? room.loot.filter((loot) => {
+        if (loot.isPickedUp) return false;
+        return player ? Math.hypot(loot.posX - player.posX, loot.posY - player.posY) <= 28 : false;
+      })
+      : room.loot.filter((loot) => !loot.isPickedUp);
+    return {
+      type: "room_state",
+      sequence,
+      room: {
+        id: room.id,
+        worldId: room.worldId,
+        status: room.status,
+        maxPlayers: room.maxPlayers,
+        playerCount: room.players.size,
+        players: this.serializePlayers(room, userId),
+        zone: this.computeZoneStatus(room),
+        loot: visibleLoot,
+        countdownSeconds: room.status === "COUNTDOWN" ? room.countdownSeconds : undefined,
+        winnerId: room.winnerId,
+        hostId: room.hostId,
+        isPrivate: room.isPrivate,
+        // M1: o código de convite NUNCA sai para não-hosts — apenas o dono
+        // distribui convites ligados a jogador; convidados não retransmitem.
+        inviteCode: room.isPrivate && userId === room.hostId ? room.inviteCode : undefined,
+        readyCount: [...room.players.values()].filter((p) => p.isReady).length,
+        minPlayersToStart: room.minPlayersToStart,
+      },
+    };
   }
 
   private toMeshRecord(room: BattleRoom): RoomMeshRecord {
@@ -2178,6 +2226,8 @@ export class RoomManager {
   }
 
   private broadcast(room: BattleRoom, msg: ServerMessage) {
+    const replay = room.eventReplay ?? (room.eventReplay = new RoomEventReplay<ServerMessage | null>());
+    replay.append(msg);
     const data = JSON.stringify(msg);
     for (const p of room.players.values()) {
       if (p.ws && p.ws.readyState === WebSocket.OPEN) {
@@ -2315,6 +2365,7 @@ export class RoomManager {
       inviteCode: code,
       countdownHandle: null,
       minPlayersToStart: 2,
+      eventReplay: new RoomEventReplay<ServerMessage | null>(),
     };
     this.rooms.set(id, room);
     if (!(await distributedState.setRoomOwner(id))) {
@@ -2664,6 +2715,7 @@ export class RoomManager {
         inviteCode: null,
         countdownHandle: null,
         minPlayersToStart: 100,
+        eventReplay: new RoomEventReplay<ServerMessage | null>(),
         campaign: {
           ringId: input.ringId,
           campaignId: input.campaignId,
@@ -2821,6 +2873,7 @@ export class RoomManager {
       inviteCode: null,
       countdownHandle: null,
       minPlayersToStart: 2,
+      eventReplay: new RoomEventReplay<ServerMessage | null>(),
     };
     this.rooms.set(id, room);
     if (!(await distributedState.setRoomOwner(id))) {

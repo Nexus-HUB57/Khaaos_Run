@@ -23,6 +23,7 @@ import { deathFall } from './entities3d.js';
 import { Effects } from './effects3d.js';
 import { GameAudio } from './audio3d.js';
 import { loadAudioMix, saveAudioMix } from './audiomix.js'; // Fase 19 — mixagem KR_AUDIO_*
+import { loadMusicVolume, saveMusicVolume, musicSlotForWorld, DEFAULT_MUSIC_VOLUME } from './worldMusic.js'; // Música por mundo (KTD)
 import { FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, DRS_MIN, DRS_MAX, postFxPlanFor, splitFrameDt } from './perf3d.js'; // Fase 35 — DRS + auto-tier
 import { loadGfxSettings, saveGfxSettings, effectiveBaseTier } from './gfxsettings.js'; // Fase 35 — settings KR_GFX_*
 import { HUD, shieldStatusText, shieldExpiredStatusText } from './hud3d.js';
@@ -36,6 +37,9 @@ import { getOperativeAbility } from './operativeAbilities.js';
 import { TrainIntro } from './trainIntro.js';
 // Task 53 — TREM OFICIAL DO ZU: viagem a bordo + SSOT do protocolo (fases/grace)
 import { TrainRide } from './trainRide3d.js';
+// Comboio de caminhões de guerra do Zu (Ckesalth/Arukheea): viagem na carroceria aberta
+import { ConvoyRide } from './convoyRide3d.js';
+import { ZU_CONVOY, convoyRadioFor, convoyNameFor } from '../shared/zuConvoy.js';
 // F69 — ESTAÇÃO CANÔNICA DO ZU na chegada (cenário dirigido pelo pipeline de IA)
 import { ZuStation } from './station3d.js';
 import { ZU_TRAIN, zuTrainPhase, trainRoute, seedHashOf, faceCenterYaw } from '../shared/zuTrain.js';
@@ -160,6 +164,16 @@ export class Game3D {
     });
     this.hud.audio = this.audio;
     this.hud.onViewToggle = () => this.toggleView(); // Task 62 — botão ◉ VISTA
+    // Música por mundo (KTD — "Kháirus the Dragon"): volume persistido
+    // (KR_AUDIO_MUSIC) + "tocando agora" no HUD. Autoplay: o navegador só
+    // permite áudio após gesto do usuário — o primeiro clique/tecla
+    // desbloqueia a faixa do lobby; startMatch troca p/ trem/mundo. Sem
+    // gesto a faixa fica pendente (nunca quebra o jogo nem o lobby).
+    this.audio.music.setVolume(loadMusicVolume());
+    this.audio.music.onNowPlaying = (label) => this.hud.setNowPlaying(label);
+    const unlockMusic = () => { this.audio.music.unlock(); this.audio.playMusic('lobby'); };
+    document.addEventListener('pointerdown', unlockMusic, { once: true });
+    document.addEventListener('keydown', unlockMusic, { once: true });
     // Task 61 — look/aim touch: o pad direito entrega Δpixels; aqui vira yaw/pitch
     // com a MESMA convenção, sensibilidade e clamp do mousemove (initInput) —
     // incluindo a razão de ADS (~0.52×) e a sensibilidade do painel KR_GFX.
@@ -220,6 +234,29 @@ export class Game3D {
         if (out) out.textContent = `${input.value}%`;
       });
     }
+    // Música por mundo (KTD): slider próprio + botão de mudo (KR_AUDIO_MUSIC).
+    // Canal separado dos 4 canônicos — o contrato da Fase 19 não muda. Sem
+    // tecla de mudo: M já é o mapa tático (TACTICAL_HOTKEY).
+    const musicInput = panel.querySelector('input[type="range"][data-music="volume"]');
+    const musicOut = panel.querySelector('[data-out="music"]');
+    const musicMute = panel.querySelector('#musicMuteBtn');
+    const syncMusic = () => {
+      const m = this.audio?.music;
+      if (musicInput) musicInput.value = String(Math.round((m?.volume ?? DEFAULT_MUSIC_VOLUME) * 100));
+      if (musicOut) musicOut.textContent = `${musicInput?.value ?? Math.round(DEFAULT_MUSIC_VOLUME * 100)}%`;
+      if (musicMute) musicMute.textContent = m?.muted ? '♪ MÚSICA: MUDO' : '♪ MÚSICA: ON';
+    };
+    syncMusic();
+    musicInput?.addEventListener('input', () => {
+      const v = this.audio?.music.setVolume(Number(musicInput.value) / 100);
+      if (v !== undefined) saveMusicVolume(v);
+      syncMusic();
+    });
+    musicMute?.addEventListener('click', () => {
+      this.audio?.toggleMusicMute?.();
+      this.audio?.ui?.();
+      syncMusic();
+    });
   }
 
   // ---------- Fase 35 — painel de vídeo/performance (KR_GFX_*) ----------
@@ -744,8 +781,9 @@ export class Game3D {
         this.startMatch('rush');
       }
       // F72 — POV INTERIOR da viagem (X): câmera sentada no lugar 0 do comboio
-      if (k === 'x' && !e.repeat && this.trainRide && !this.trainRide.done) {
-        const mode = this.trainRide.toggleCameraMode();
+      const ride = this.trainRide ?? this.convoyRide;
+      if (k === 'x' && !e.repeat && ride && !ride.done) {
+        const mode = ride.toggleCameraMode();
         this.hud?.feed('ZU', mode === 'interior' ? 'POV INTERIOR — sentado no seu lugar no salão do comboio (X volta ao cinema).' : 'CÂMERA CINEMATOGRÁFICA — vista externa da viagem (X volta ao POV interior).', '');
       }
       // Fase 5 — espectador: troca o operativo acompanhado
@@ -1021,10 +1059,16 @@ export class Game3D {
     // follow-up de HUD, não desta fase.
     // Fase 6 — o aviso carrega a identidade do transporte do mundo (o portal
     // tem a cor/rótulo do tema do mundo; o modo portal em si não muda).
-    if (this.sim.trainT === null) {
+    // Comboio — o rádio do Zu no embarque é o do comboio (spec §6), com o
+    // toast do modo (o portal continua só em Barburhen/Priadus).
+    if (this.sim.zuIngress?.mode === 'portal') {
       this.hud.feed('ZU', 'Entrada pelo portal — em solo; neste mundo não há salto do trem.', '');
       this.hud.viewToast('MODO PORTAL — EM SOLO · ESCUDO 15s · SEM SALTO DO TREM');
       this.hud.feed('ZU', `Transporte: ${resolveTrainTheme(this.scenario?.id).trainName} — ${resolveTrainTheme(this.scenario?.id).portal.label}.`, '');
+    } else if (this.sim.zuIngress?.mode === 'convoy') {
+      this.hud.feed('ZU', convoyRadioFor(this.scenario?.id), '');
+      this.hud.viewToast('MODO COMBOIO — NA CARROCERIA · ESCUDO 15s');
+      this.hud.feed('ZU', `Transporte: ${convoyNameFor(this.scenario?.id)} — ${resolveTrainTheme(this.scenario?.id).portal.label}.`, '');
     }
     if (!this.isTouch()) this.renderer.domElement.requestPointerLock?.();
     this.playerWeapon = attachWeapon(this.playerOp.parts, this.playerOp.group, this.sim.player.weapon);
@@ -1033,7 +1077,18 @@ export class Game3D {
     // Task 53 — protocolo OFICIAL: a entrada é a VIAGEM a bordo (embarque → rota
     // → portas → chegada → grace 15 s). A cinemática curta permanece p/ o QTE
     // de descarrilamento (suite zu-derail-qte) — não é mais a entrada.
-    this.startTrainRide();
+    // Comboio (Ckesalth/Arukheea): startTrainRide retorna cedo para o modo
+    // 'convoy' ("comboio tem a sua própria apresentação") — sem este
+    // despacho o ConvoyRide nunca era instanciado no caminho OFFLINE
+    // (regressão ao vivo 10-12: nenhum caminhão em 3D, câmera parada no
+    // spawn durante o transporte e chegada "de paraquedas"). O caminho
+    // ONLINE já despachava (online3d.syncTrainWithServer); a viagem é SÓ
+    // apresentação — regras na SSOT/autoridade.
+    if (this.sim.zuIngress?.mode === 'convoy') this.startConvoyRide();
+    else this.startTrainRide();
+    // Música por mundo (KTD): a bordo do transporte (trem ou comboio) toca
+    // a faixa do trem; no portal, a do mundo.
+    this.audio.playMusic((this.trainRide ?? this.convoyRide) ? 'train' : musicSlotForWorld(this.scenario?.id));
   }
 
   // Fase 11 — cinemática do trem do ZU (offline e online; skippable).
@@ -1059,6 +1114,7 @@ export class Game3D {
   // Task 53 — TREM OFICIAL DO ZU: câmera a bordo do vagão (protocolo completo:
   // embarque → rota → portas → chegada). Só apresentação — regras na SSOT/autoridade.
   startTrainRide(startAt = 0) {
+    if (this.sim.zuIngress?.mode === 'convoy') return; // comboio tem a sua própria apresentação
     if (this.sim.trainT === null && !this.online) return; // entrada sem trem (portal)
     try {
       const spawn = this.sim.world?.playerSpawn
@@ -1095,24 +1151,67 @@ export class Game3D {
     } catch { /* visual best-effort — o protocolo segue autoritativo */ }
   }
 
+  // Comboio de caminhões de guerra do Zu (Ckesalth/Arukheea): câmera na
+  // carroceria aberta do caminhão 0 (protocolo completo: embarque → rota →
+  // mureta → chegada). Só apresentação — regras na SSOT/autoridade.
+  // O comboio SUBSTITUI o trem nestes mundos: sem estação, sem vagão de
+  // armamentos — o desembarque é em solo aberto na grade do protocolo.
+  startConvoyRide(startAt = 0) {
+    if (this.sim.zuIngress?.mode !== 'convoy') return; // só mundos de comboio
+    if (this.sim.trainT === null && !this.online) return; // entrada sem transporte
+    try {
+      const spawn = this.sim.world?.playerSpawn
+        ?? getWorldLayoutForTrain(this.seed, this.scenario?.id ?? 'Ckesalth').playerSpawn;
+      const route = this.sim.trainRoutePts ?? trainRoute(spawn, seedHashOf(this.seed));
+      this.convoyRide = new ConvoyRide({
+        scene: this.scene,
+        route,
+        startAt,
+        // O comboio veste o tema do mundo (default Ckesalth = primeiro mundo
+        // de comboio); o tema RESOLVIDO vence — nunca o default CIGKV por
+        // acidente (lição da #462).
+        worldId: this.scenario?.id ?? 'Ckesalth',
+        theme: resolveTrainTheme(this.scenario?.id ?? 'Ckesalth'),
+        audio: this.audio,
+        operativeCount: this.online ? ZU_CONVOY.TRUCK_CAPACITY : (1 + (this.sim?.bots?.length ?? 0)),
+        // Evento sorteado deste ring (a sim sorteia; online a sala envia no
+        // snapshot — syncTrainWithServer/_zuTrainView alimenta a ride).
+        zuEvent: this.online ? (this._zuTrainView?.zuEvent ?? null) : (this.sim?.zuEvent ?? null),
+        jumpSafeRadius: this.sim?.jumpSafeRadius ?? 155,
+        onDone: (reason) => this.#endConvoyRide(reason),
+        onPhase: (phase) => this.#onTrainPhase(phase),
+      });
+    } catch { /* visual best-effort — o protocolo segue autoritativo */ }
+  }
+
+  // Modo de entrada do transporte: 'train' (CIGKV), 'convoy' (Ckesalth/
+  // Arukheea) ou 'portal' (Barburhen/Priadus). Online, a vista autoritativa
+  // da sala vence (o snapshot carrega o modo); offline, a sim local.
+  #isConvoyMode() {
+    return (this._zuTrainView?.mode ?? this.sim?.zuIngress?.mode) === 'convoy';
+  }
+
   // Task 53/68 — fases do protocolo no HUD/rádio ZU (a bordo).
   #onTrainPhase(phase) {
-    if (phase === 'embarque') this.hud.feed('ZU', 'EMBARQUE — todos os operativos a bordo. Portas fechando. X = POV interior do seu lugar.', 'warn');
+    const convoy = this.sim.zuIngress?.mode === 'convoy';
+    if (phase === 'embarque') this.hud.feed('ZU', convoy ? 'EMBARQUE — todos os operativos na carroceria. Muretas fechadas. X = POV interior do seu lugar.' : 'EMBARQUE — todos os operativos a bordo. Portas fechando. X = POV interior do seu lugar.', 'warn');
     else if (phase === 'em_rota') {
-      this.hud.setMatchStatus('TREM EM ROTA // PORTAS FECHADAS');
-      this.hud.feed('ZU', 'Em rota à estação do mundo — ataques liberados apenas 15 s APÓS a chegada.', 'warn');
+      this.hud.setMatchStatus(convoy ? 'COMBOIO EM ROTA // MURETAS FECHADAS' : 'TREM EM ROTA // PORTAS FECHADAS');
+      this.hud.feed('ZU', convoy ? 'Em rota ao ponto de desembarque — ataques liberados apenas 15 s APÓS a chegada.' : 'Em rota à estação do mundo — ataques liberados apenas 15 s APÓS a chegada.', 'warn');
     } else if (phase === 'portas') {
-      this.hud.setMatchStatus('PORTAS ABERTAS // ESPAÇO = SALTO CONTROLADO');
-      this.hud.feed('ZU', 'PORTAS ABERTAS — ESPAÇO salta ANTES do vagão parar: SALTO CONTROLADO com prevenção de acidentes (batida, descarrilamento, incêndio, colisão) + escudo de 15 s.', 'warn');
+      this.hud.setMatchStatus(convoy ? 'MURETA ABERTA // ESPAÇO = SALTO DA CARROCERIA' : 'PORTAS ABERTAS // ESPAÇO = SALTO CONTROLADO');
+      this.hud.feed('ZU', convoy ? 'MURETA ABERTA — ESPAÇO salta da carroceria ANTES do caminhão parar: SALTO CONTROLADO com prevenção de acidentes (capotamento, colisão, atropelamento, queda) + escudo de 15 s.' : 'PORTAS ABERTAS — ESPAÇO salta ANTES do vagão parar: SALTO CONTROLADO com prevenção de acidentes (batida, descarrilamento, incêndio, colisão) + escudo de 15 s.', 'warn');
     }
   }
 
   // Task 53/68 — pedido de salto de porta (borda de ESPAÇO na janela das portas).
   // Recusa = portas trancadas (prevenção de acidentes: sem salto em rota fechada).
+  // Comboio: a mesma borda, com o vocabulário da mureta/carroceria.
   #requestDoorJump() {
     const p = this.sim.player;
     if (!p?.trainOnboard || this.ended) return;
     if (this.online) { this.net?.sendDoorJump?.(); return; }
+    const convoy = this.sim.zuIngress?.mode === 'convoy';
     if (this.sim.doorJump?.()) {
       // BUG 2 — ao pousar do salto controlado o olhar vira PARA O CENTRO:
       // a pose yaw da sim é sobrescrita por input.yaw no próximo step e o
@@ -1122,9 +1221,9 @@ export class Game3D {
       this.input.yaw = faceCenterYaw(p.x, p.z);
       this._landingYawApplied = true;
       this.audio?.wind?.(true, 0.2);
-      this.hud.feed('ZU', 'SALTO CONTROLADO — antes da parada do vagão. Acidentes prevenidos: batida, descarrilamento, incêndio, colisão. Escudo de pouso: 15 s.', 'warn');
+      this.hud.feed('ZU', convoy ? 'SALTO CONTROLADO — antes da parada do caminhão. Acidentes prevenidos: capotamento, colisão, atropelamento, queda. Escudo de pouso: 15 s.' : 'SALTO CONTROLADO — antes da parada do vagão. Acidentes prevenidos: batida, descarrilamento, incêndio, colisão. Escudo de pouso: 15 s.', 'warn');
     } else {
-      this.hud.feed('ZU', 'PORTAS TRANCADAS — o intertravamento impede salto com o trem em rota fechada (prevenção de acidentes).', 'bad');
+      this.hud.feed('ZU', convoy ? 'MURETA TRANCADA — o intertravamento impede salto com o comboio em rota fechada (prevenção de acidentes).' : 'PORTAS TRANCADAS — o intertravamento impede salto com o trem em rota fechada (prevenção de acidentes).', 'bad');
     }
   }
 
@@ -1135,7 +1234,28 @@ export class Game3D {
   // vagão limpou a estação — SSOT zuRideFx.departGoneMs).
   #endTrainRide(reason) {
     if (!this.trainRide) return;
-    if (reason === 'arrived') this.hud.feed('ZU', 'COMBOIO NA ESTAÇÃO — aguarde a parada do SEU vagão (chegada a cada 5 s) para o desembarque na plataforma.', 'warn');
+    if (reason === 'arrived') {
+      this.hud.feed('ZU', 'COMBOIO NA ESTAÇÃO — aguarde a parada do SEU vagão (chegada a cada 5 s) para o desembarque na plataforma.', 'warn');
+      // Música por mundo (KTD): chegou à estação — a faixa do mundo assume.
+      this.audio.playMusic(musicSlotForWorld(this.scenario?.id));
+    }
+  }
+
+  // Comboio — handover da câmera (salto ou chegada). O comboio segue o
+  // protocolo PÓS-HANDOVER (departStep) como o trem: permanece em coluna e
+  // parte para frente; dispose só quando gone().
+  #endConvoyRide(reason) {
+    if (!this.convoyRide) return;
+    if (reason === 'arrived') {
+      this.hud.feed('ZU', 'COMBOIO PARADO — aguarde a parada do SEU caminhão (chegada a cada 5 s) para o desembarque em solo aberto.', 'warn');
+      // Música por mundo (KTD): comboio parou — a faixa do mundo assume
+      // (mesma regra da chegada do trem em #endTrainRide; sem isto, quem
+      // vai até o fim da viagem no comboio fica com a faixa do trem em
+      // loop e a do mundo nunca toca — reteste 10-12: Arukheea sem
+      // "No More Quiet Cries", Ckesalth com "Golden Scars" só porque o
+      // jogador saltou antes — zuEarlyJump já trocava).
+      this.audio.playMusic(musicSlotForWorld(this.scenario?.id));
+    }
   }
 
   // Task 53/68 — HUD do protocolo por frame (countdown do grace + fases a bordo
@@ -1143,6 +1263,9 @@ export class Game3D {
   updateTrainHud() {
     const wagonOf = this.online ? (this._zuTrainView?.wagon ?? null) : (this.sim.player?.wagon ?? null);
     const shieldS = this.online ? (this._zuTrainView?.shieldS ?? 0) : (this.sim.player?.zuShieldT ?? 0);
+    // Comboio: o HUD fala a língua do veículo — CAMINHÃO n/5 + ESCUDO
+    // COMBOIO (o trem fala VAGÃO n/10 + ESCUDO ZU; o portal, sem veículo).
+    const convoy = this.online ? (this._zuTrainView?.mode === 'convoy') : (this.sim.zuIngress?.mode === 'convoy');
     // Reteste 09-12 — o escudo do portal NUNCA aparecia no HUD: o ramo do
     // escudo vivia abaixo do gate `if (!info) return`, e `info` só existe
     // quando há trem (trainT não-nulo). No portal o escudo mecânico existe
@@ -1161,7 +1284,9 @@ export class Game3D {
       const pl = this.sim.player;
       outside = Math.hypot(pl.x - this.sim.ring.x, pl.z - this.sim.ring.z) > this.sim.ring.radius;
     }
-    const shieldTxt = shieldStatusText({ shieldS, wagonOf, outside, wagons: ZU_TRAIN.WAGONS });
+    const shieldTxt = convoy
+      ? shieldStatusText({ shieldS, wagonOf, outside, wagons: ZU_CONVOY.TRUCKS, vehicleWord: 'CAMINHÃO', shieldWord: 'ESCUDO COMBOIO' })
+      : shieldStatusText({ shieldS, wagonOf, outside, wagons: ZU_TRAIN.WAGONS });
     if (shieldTxt) { this._shieldShown = true; this.hud.setMatchStatus(shieldTxt); return; }
     const info = this.online
       ? this._zuTrainView ?? null
@@ -1184,12 +1309,15 @@ export class Game3D {
       if (expiredTxt) { this._combatStatusSet = true; this.hud.setMatchStatus(expiredTxt); }
       return;
     }
-    const wagonTag = wagonOf !== null && wagonOf !== undefined ? `VAGÃO ${Number(wagonOf) + 1}/${ZU_TRAIN.WAGONS}` : null;
+    const wagonTag = wagonOf !== null && wagonOf !== undefined
+      ? (convoy ? `CAMINHÃO ${Number(wagonOf) + 1}/${ZU_CONVOY.TRUCKS}` : `VAGÃO ${Number(wagonOf) + 1}/${ZU_TRAIN.WAGONS}`)
+      : null;
     // Fase 9a — EVENTO DO ZU ativo a bordo tem prioridade no status (o aviso
     // fica legível durante o incidente, sem ser sobrescrito a cada frame).
-    const evState = this.trainRide?.eventState?.();
-    if (this.trainRide && !this.trainRide.done && info.playerOnboard && (evState === 'warn' || evState === 'active')) {
-      const lbl = this.trainRide.zuEvent?.label ?? 'EVENTO ZU';
+    const ride = this.trainRide ?? this.convoyRide;
+    const evState = ride?.eventState?.();
+    if (ride && !ride.done && info.playerOnboard && (evState === 'warn' || evState === 'active')) {
+      const lbl = ride.zuEvent?.label ?? 'EVENTO ZU';
       this.hud.setMatchStatus(`${evState === 'warn' ? 'ALERTA ZU' : 'EVENTO ZU'} // ${lbl}`);
       return;
     }
@@ -1207,7 +1335,7 @@ export class Game3D {
     } else if (info.phase === 'combate' && !this._combatStatusSet) {
       this._combatStatusSet = true;
       this.hud.setMatchStatus('COMBATE LIVRE // RING');
-      this.hud.feed('ZU', 'COMBATE LIVRE — protocolo oficial do trem cumprido.', 'good');
+      this.hud.feed('ZU', convoy ? 'COMBATE LIVRE — protocolo oficial do comboio cumprido.' : 'COMBATE LIVRE — protocolo oficial do trem cumprido.', 'good');
     }
     // BUG 1 — portal ONLINE: a view do servidor traz phase 'portal', que não
     // casa com nenhum ramo acima; mesmo caso do `!info` — sem este fallback
@@ -1272,6 +1400,9 @@ export class Game3D {
     if (this.firstPersonRig) this.firstPersonRig.visible = this.viewMode === 'fps';
     this.audio.stopAllSurvival?.(); // Fase 18 — camadas de hazard morrem com a partida
     this.audio.stinger(win);
+    // Música por mundo (KTD): vitória toca a faixa de vitória; na derrota
+    // a música para (o espectador acompanha o resto em silêncio musical).
+    if (win) this.audio.playMusic('victory'); else this.audio.stopMusic();
     this.hud.setMatchStatus(win ? 'SOBREVIVENTE' : 'ELIMINADO');
     this.hud.showEnd(win, stats);
     if (document.pointerLockElement) document.exitPointerLock();
@@ -1966,6 +2097,26 @@ export class Game3D {
         this.trainRide = null;
       }
     }
+    // Comboio de caminhões de guerra: câmera na carroceria até o salto/chegada
+    if (this.convoyRide && !this.convoyRide.done) {
+      this.convoyRide.update(dt);
+      this.convoyRide.cameraPose(this.camera);
+      // salto (jogador saiu) ou chegada encerram a viagem — handover imediato
+      if (this.sim.player && !this.sim.player.trainOnboard) {
+        this.convoyRide.end(this.convoyRide.elapsedS() >= 16 ? 'arrived' : 'jumped');
+      }
+      return;
+    }
+    // F71 — PÓS-HANDOVER do comboio: continua a viagem até o ponto de
+    // desembarque, permanece no dwell e PARTE de verdade. dispose somente
+    // quando gone() (último caminhão saiu).
+    if (this.convoyRide) {
+      this.convoyRide.departStep(dt);
+      if (this.convoyRide.gone()) {
+        this.convoyRide.dispose();
+        this.convoyRide = null;
+      }
+    }
     // Fase 11 — cinemática do trem do ZU captura a câmera até o handover
     if (this.trainIntro && !this.trainIntro.done) {
       this.trainIntro.update(dt);
@@ -2292,7 +2443,8 @@ export class Game3D {
           break;
         // Task 53/68 — protocolo do trem: chegada escalonada dos vagões e
         // desbloqueio de combate (offline emite da sim; online chega pelos
-        // eventos da sala autoritativa).
+        // eventos da sala autoritativa). Comboio: o MESMO evento, com o
+        // vocabulário do caminhão (o índice `wagon` é o do veículo).
         case 'wagonArrived':
           // BUG 2 — desembarque na estação: olhar vira PARA O CENTRO (1× por
           // partida; se o jogador já saltou, o zuEarlyJump/doorJump já aplicou).
@@ -2300,7 +2452,9 @@ export class Game3D {
             this.input.yaw = faceCenterYaw(this.sim.player.x, this.sim.player.z);
             this._landingYawApplied = true;
           }
-          this.hud.feed('ZU', `Vagão ${Number(e.wagon ?? 0) + 1} parou na estação — ${e.disembarked ?? 0} operativo(s) desembarcaram (escudo de pouso: ${e.graceS ?? 15}s).`, 'warn');
+          this.hud.feed('ZU', this.#isConvoyMode()
+            ? `Caminhão ${Number(e.wagon ?? 0) + 1} parou — ${e.disembarked ?? 0} operativo(s) desembarcaram (escudo de pouso: ${e.graceS ?? 15}s).`
+            : `Vagão ${Number(e.wagon ?? 0) + 1} parou na estação — ${e.disembarked ?? 0} operativo(s) desembarcaram (escudo de pouso: ${e.graceS ?? 15}s).`, 'warn');
           break;
         case 'zuEarlyJump':
           // BUG 2 — salto controlado (caminho online: o servidor emite o
@@ -2310,17 +2464,23 @@ export class Game3D {
             this._landingYawApplied = true;
           }
           this.hud.feed('ZU', `SALTO CONTROLADO registrado (vagão ${Number(e.wagon ?? 0) + 1}) — prevenido: ${(e.prevented ?? []).join(', ')}. Adentre a Safe Zone em ${e.shieldS ?? 15}s.`, 'warn');
+          // Música por mundo (KTD): saltou do trem — a faixa do mundo assume.
+          this.audio.playMusic(musicSlotForWorld(this.scenario?.id));
           break;
         case 'trainArrived':
-          this.hud.feed('ZU', `ÚLTIMO VAGÃO na estação — desembarque concluído. Combate liberado em ${e.graceS ?? 15}s (grace global).`, 'warn');
+          this.hud.feed('ZU', this.#isConvoyMode()
+            ? `ÚLTIMO CAMINHÃO parado — desembarque concluído. Combate liberado em ${e.graceS ?? 15}s (grace global).`
+            : `ÚLTIMO VAGÃO na estação — desembarque concluído. Combate liberado em ${e.graceS ?? 15}s (grace global).`, 'warn');
           this.hud.setMatchStatus(`GRACE ZU // COMBATE EM ${e.graceS ?? 15}s`);
           break;
         case 'combatUnlocked':
-          this.hud.feed('ZU', 'COMBATE LIVRE — protocolo oficial do trem cumprido.', 'good');
+          this.hud.feed('ZU', this.#isConvoyMode() ? 'COMBATE LIVRE — protocolo oficial do comboio cumprido.' : 'COMBATE LIVRE — protocolo oficial do trem cumprido.', 'good');
           this.hud.setMatchStatus('COMBATE LIVRE // RING');
           break;
         case 'botDoorJump':
-          this.hud.feed('ZU', `Operativo do vagão ${Number(e.wagon ?? 0) + 1} executou SALTO CONTROLADO (prevenção de acidentes ativa).`, '');
+          this.hud.feed('ZU', this.#isConvoyMode()
+            ? `Operativo do caminhão ${Number(e.wagon ?? 0) + 1} executou SALTO CONTROLADO (prevenção de acidentes ativa).`
+            : `Operativo do vagão ${Number(e.wagon ?? 0) + 1} executou SALTO CONTROLADO (prevenção de acidentes ativa).`, '');
           break;
         // F68 — vagão de armamentos DESPERTA na chegada: loot REAL do resgate
         // disponível na faixa de descarga da plataforma.
@@ -2337,7 +2497,7 @@ export class Game3D {
           this.hud.setMatchStatus(`ALERTA ZU // ${e.label ?? 'INCIDENTE'}`);
           break;
         case 'zuEvent':
-          this.hud.feed('ZU', `${e.label ?? 'EVENTO ZU'} — ${e.text ?? ''} Dano leve a bordo (max 10 VL). Salte pela porta para escapar.`, 'bad');
+          this.hud.feed('ZU', `${e.label ?? 'EVENTO ZU'} — ${e.text ?? ''} Dano leve a bordo (max 10 VL). ${this.#isConvoyMode() ? 'Salte pela lateral para escapar.' : 'Salte pela porta para escapar.'}`, 'bad');
           this.hud.setMatchStatus(`EVENTO ZU // ${e.label ?? ''}`);
           break;
         case 'ringOutside':
@@ -2364,6 +2524,9 @@ export class Game3D {
           // Task 67 — a paisagem sonora segue a fase: pássaros esvaziam, pressão
           // do anel cresce, mar de Arukheea engrossa para o tsunami (cânon).
           this.audio.setZonePhase?.((e.pulse ?? 1) - 1, e.phaseName);
+          // Música por mundo (KTD): o último pulso (5/5 — Colapso ZU) troca
+          // p/ a faixa do ring final; os pulsos 1–4 mantêm a do mundo.
+          if ((e.pulse ?? 1) >= 5) this.audio.playMusic('final');
           const fase = e.phaseName ? ` Fase oficial: ${e.phaseName}.` : '';
           const destino = e.finalName ? ` O anel fecha em direção ao ${e.finalName}.` : '';
           this.hud.feed('PULSO', `Anel recalibrado. Setor seguro: ${Math.round(e.target)}m.${fase}${destino}`, 'warn');

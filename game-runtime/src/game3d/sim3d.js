@@ -26,6 +26,7 @@ import { GEAR_LIMITS, GEAR_NAMES, GEAR_ARMOR_BONUS, gearFromArmor, deathBoxConte
 import { attachmentStats, mythicStageFromKills, MYTHIC_STAGE_NAMES, ATTACHMENTS, mythicSkinFor, attachmentRarityFor } from './attachments3d.js';
 import { ZU_TRAIN, COMBAT_UNLOCK_MS, LAST_WAGON_STOP_MS, zuTrainPhase, doorWindowOpen, wagonOfIndex, wagonSeatOfIndex, wagonStopMs, wagonJumpWindowOpen, trainRoute, safeJumpPose, platformSlotPose, seedHashOf, faceCenterYaw, ZU_ACCIDENTS } from '../shared/zuTrain.js'; // Task 53/68 — protocolo oficial de entrada ZU (vagões + salto controlado + escudo)
 import { drawZuEvent } from '../shared/zuInterior.js'; // Fase 9a — evento aleatório do Zu por ring (sorteio determinístico da seed)
+import { ZU_CONVOY, LAST_TRUCK_STOP_MS, truckOfIndex, truckSeatOfIndex, truckStopMs, truckJumpWindowOpen, convoyDoorWindowOpen, safeConvoyJumpPose, convoySlotPose, convoyEventOf, ZU_CONVOY_ACCIDENTS } from '../shared/zuConvoy.js'; // Comboio de caminhões de guerra do Zu (Ckesalth/Arukheea) — mesmo protocolo do trem, outro veículo
 import { ZU_ARMORY, armoryLootInstances, armoryActivate } from '../shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL na chegada
 import { scheduleFor, phaseStateAt, centerDrift, linearScaleFor, arenaRingStartFor } from './safeZone.js'; // Fase 61 — zona segura no cânon de cada mundo; Fase 12 — escala do mundo
 import { attachmentsForDrop } from '../shared/weapons.js';
@@ -1064,6 +1065,32 @@ export class KhaaosSim3D {
         // cliente e autoridade chegam ao MESMO evento sem trocar mensagem).
         this.zuEvent = drawZuEvent(this.seed);
         this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
+      } else if (this.zuIngress.mode === 'convoy') {
+        // Comboio de caminhões de guerra (Ckesalth/Arukheea): o MESMO
+        // protocolo do trem (relógio, rota, escudo, evento) com o veículo
+        // trocado — 5 caminhões × 20 lugares na carroceria aberta. `trainT`
+        // é o relógio do TRANSPORTE (reusado); `wagon` é o índice do VEÍCULO
+        // (caminhão 0..4); não há vagão de armamentos nem estação.
+        this.trainT = 0;
+        this.trainRoutePts = trainRoute(this.world.playerSpawn, this.seedHash);
+        this.player.trainOnboard = true;
+        for (const b of this.bots) b.trainOnboard = true;
+        this.combatLockedUntil = COMBAT_UNLOCK_MS / 1000;
+        // Alocação canônica nos CAMINHÕES (5×20 = 100 operativos):
+        // jogador é o índice 0, bots seguem na ordem de spawn.
+        this.player.wagon = truckOfIndex(0);
+        this.player.zuSeat = truckSeatOfIndex(0);
+        this.player.zuShieldT = 0;
+        for (let i = 0; i < this.bots.length; i++) {
+          this.bots[i].wagon = truckOfIndex(i + 1);
+          this.bots[i].zuSeat = truckSeatOfIndex(i + 1);
+          this.bots[i].zuShieldT = 0;
+        }
+        this.lastWagonArrived = -1;
+        // Fase 9a — evento do ring com os TEXTOS do comboio (mesmo sorteio
+        // determinístico do trem — convoyEventOf só troca a encenação).
+        this.zuEvent = convoyEventOf(this.seed);
+        this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
       } else {
         // Reteste 08-12 — modo portal NÃO tinha grace, escudo nem trava de
         // combate: os bots engajavam no tick 0 e o jogador era nocauteado em
@@ -1093,6 +1120,20 @@ export class KhaaosSim3D {
           wagonGapMs: ZU_TRAIN.WAGON_GAP_MS,
           lastWagonStopMs: LAST_WAGON_STOP_MS,
           // Fase 9a — evento sorteado deste ring (a apresentação lê daqui)
+          zuEvent: this.zuEvent,
+        } : {}),
+        // Comboio — mesmo contrato, vocabulário do comboio (SSOT zuConvoy.js)
+        ...(this.zuIngress.mode === 'convoy' ? {
+          doorOpenAtMs: ZU_CONVOY.DOOR_OPEN_MS,
+          arrivalAtMs: ZU_CONVOY.ARRIVAL_MS,
+          graceS: ZU_CONVOY.GRACE_S,
+          combatLockedAfterS: COMBAT_UNLOCK_MS / 1000,
+          // Contrato dos caminhões (5×20, chegada a cada 5 s)
+          trucks: ZU_CONVOY.TRUCKS,
+          truckCapacity: ZU_CONVOY.TRUCK_CAPACITY,
+          truckGapMs: ZU_CONVOY.TRUCK_GAP_MS,
+          lastTruckStopMs: LAST_TRUCK_STOP_MS,
+          // Fase 9a — evento sorteado deste ring (textos do comboio)
           zuEvent: this.zuEvent,
         } : {}),
       });
@@ -2801,12 +2842,24 @@ export class KhaaosSim3D {
   // corredor seguro (safeJumpPose — pureza compartilhada com o servidor),
   // PREVENÇÃO dos prováveis acidentes (batida, descarrilamento, incêndio,
   // colisão) e ESCUDO DE POUSO de 15 s (ataques + fora da Safe Zone).
+  // Comboio: a mesma regra com a janela/pose/recibo do caminhão
+  // (safeConvoyJumpPose — 1,5 m da carroceria; capotamento, colisão,
+  // atropelamento, queda).
   doorJump() {
     const p = this.player;
     if (!this.started || this.over || !p.alive || !p.trainOnboard) return false;
-    if (this.trainT === null || !doorWindowOpen(this.trainT * 1000)) return false;
-    if (!wagonJumpWindowOpen(this.trainT * 1000, p.wagon ?? 0)) return false; // vagão parou → desembarque obrigatório
-    const pose = safeJumpPose(this.trainT * 1000, this.trainRoutePts, p.wagon ?? 0, this.jumpSafeRadius);
+    const convoy = this.zuIngress.mode === 'convoy';
+    if (this.trainT === null) return false;
+    if (convoy) {
+      if (!convoyDoorWindowOpen(this.trainT * 1000)) return false;
+      if (!truckJumpWindowOpen(this.trainT * 1000, p.wagon ?? 0)) return false; // caminhão parou → desembarque obrigatório
+    } else {
+      if (!doorWindowOpen(this.trainT * 1000)) return false;
+      if (!wagonJumpWindowOpen(this.trainT * 1000, p.wagon ?? 0)) return false; // vagão parou → desembarque obrigatório
+    }
+    const pose = convoy
+      ? safeConvoyJumpPose(this.trainT * 1000, this.trainRoutePts, p.wagon ?? 0, this.jumpSafeRadius)
+      : safeJumpPose(this.trainT * 1000, this.trainRoutePts, p.wagon ?? 0, this.jumpSafeRadius);
     p.x = pose.x; p.z = pose.z; p.y = pose.y; p.yaw = pose.yaw; p.pitch = 0;
     p.vy = 0; p.onGround = false; p.dropPhase = 'chute'; // pouso canônico da Fase 4
     p.trainOnboard = false;
@@ -2814,8 +2867,9 @@ export class KhaaosSim3D {
     // Reteste 09-12 — quem salta de porta depois do desbloqueio (31 s) já
     // não ganha a proteção global: rearma aqui, como no desembarque.
     this.spawnProtectT = SPAWN_PROTECTION.seconds;
-    this.emit('doorJump', { x: p.x, z: p.z, y: p.y, wagon: p.wagon ?? 0, early: true, shieldS: ZU_TRAIN.GRACE_S, prevented: ZU_ACCIDENTS });
-    this.emit('zuEarlyJump', { id: p.id, wagon: p.wagon ?? 0, shieldS: ZU_TRAIN.GRACE_S, prevented: ZU_ACCIDENTS });
+    const prevented = convoy ? ZU_CONVOY_ACCIDENTS : ZU_ACCIDENTS;
+    this.emit('doorJump', { x: p.x, z: p.z, y: p.y, wagon: p.wagon ?? 0, early: true, shieldS: ZU_TRAIN.GRACE_S, prevented });
+    this.emit('zuEarlyJump', { id: p.id, wagon: p.wagon ?? 0, shieldS: ZU_TRAIN.GRACE_S, prevented });
     return true;
   }
 
@@ -2833,6 +2887,13 @@ export class KhaaosSim3D {
   // desbloqueio de combate (último vagão + 15 s).
   #stepTrainProtocol(dt = 0) {
     const elapsedMs = this.trainT * 1000;
+    // Comboio: o MESMO passo do trem com as funções do caminhão (janela,
+    // pose, grade, escalonagem, recibo) — a autoridade offline e a online
+    // chegam ao MESMO desembarque sem trocar mensagem.
+    const convoy = this.zuIngress.mode === 'convoy';
+    const vehicleCount = convoy ? ZU_CONVOY.TRUCKS : ZU_TRAIN.WAGONS;
+    const vehicleStopMs = (w) => (convoy ? truckStopMs(w) : wagonStopMs(w));
+    const prevented = convoy ? ZU_CONVOY_ACCIDENTS : ZU_ACCIDENTS;
     // Fase 9a — EVENTO ALEATÓRIO DO ZU (sorteio por ring, seed determinística):
     // aviso 1,2 s antes, disparo no atMs, dano LEVE (≤10 VL no total) só a
     // quem está A BORDO; quem saltou antes escapa (counterplay). Nunca mata
@@ -2865,26 +2926,30 @@ export class KhaaosSim3D {
         }
       }
     }
-    if (doorWindowOpen(elapsedMs)) {
+    const windowOpen = convoy ? convoyDoorWindowOpen(elapsedMs) : doorWindowOpen(elapsedMs);
+    if (windowOpen) {
       for (let i = 0; i < this.bots.length; i++) {
         const b = this.bots[i];
         if (!b.alive || !b.trainOnboard || (i % 3) !== 0) continue;
         const jumpAt = ZU_TRAIN.DOOR_OPEN_MS + ((i * 431) % 2400);
-        if (elapsedMs >= jumpAt && wagonJumpWindowOpen(elapsedMs, b.wagon ?? 0)) {
-          const pose = safeJumpPose(elapsedMs, this.trainRoutePts, b.wagon ?? 0, this.jumpSafeRadius);
+        const ownWindowOpen = convoy ? truckJumpWindowOpen(elapsedMs, b.wagon ?? 0) : wagonJumpWindowOpen(elapsedMs, b.wagon ?? 0);
+        if (elapsedMs >= jumpAt && ownWindowOpen) {
+          const pose = convoy
+            ? safeConvoyJumpPose(elapsedMs, this.trainRoutePts, b.wagon ?? 0, this.jumpSafeRadius)
+            : safeJumpPose(elapsedMs, this.trainRoutePts, b.wagon ?? 0, this.jumpSafeRadius);
           b.x = pose.x; b.z = pose.z; b.y = pose.y; b.yaw = pose.yaw;
           b.vy = 0; b.onGround = false; b.dropPhase = 'chute';
           b.trainOnboard = false;
           b.zuShieldT = ZU_TRAIN.GRACE_S; // Task 68 — escudo de pouso do salto controlado
           b.dropTarget = { x: pose.x + Math.cos(b.yaw) * 6, z: pose.z + Math.sin(b.yaw) * 6 };
-          this.emit('botDoorJump', { id: b.id, x: b.x, z: b.z, wagon: b.wagon ?? 0, early: true, prevented: ZU_ACCIDENTS });
+          this.emit('botDoorJump', { id: b.id, x: b.x, z: b.z, wagon: b.wagon ?? 0, early: true, prevented });
         }
       }
     }
-    // Task 68 — vagões chegam a cada 5 s: quem estiver a bordo do vagão w é
-    // OBRIGADO a desembarcar na plataforma (slots determinísticos — 100
+    // Task 68 — vagões/caminhões chegam a cada 5 s: quem estiver a bordo do
+    // veículo w é OBRIGADO a desembarcar (slots determinísticos — 100
     // operativos pousam sem sobreposição) e recebe o escudo de pouso (15 s).
-    while (this.lastWagonArrived + 1 < ZU_TRAIN.WAGONS && elapsedMs >= wagonStopMs(this.lastWagonArrived + 1)) {
+    while (this.lastWagonArrived + 1 < vehicleCount && elapsedMs >= vehicleStopMs(this.lastWagonArrived + 1)) {
       const w = ++this.lastWagonArrived;
       let disembarked = 0;
       const land = (a) => {
@@ -2892,8 +2957,11 @@ export class KhaaosSim3D {
         // rota (PLATFORM_BOT_CLEARANCE_M); o jogador fica no slot canônico.
         // Antes, o bot mais próximo pousava a 1,8–3 m do jogador e o nocaute
         // chegava em 39–46 s ao vivo, muitas vezes sem atirador visível.
-        const slot = platformSlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0,
-          a.id === 'player' ? 0 : ZU_TRAIN.PLATFORM_BOT_CLEARANCE_M);
+        const slot = convoy
+          ? convoySlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0,
+            a.id === 'player' ? 0 : ZU_TRAIN.PLATFORM_BOT_CLEARANCE_M)
+          : platformSlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0,
+            a.id === 'player' ? 0 : ZU_TRAIN.PLATFORM_BOT_CLEARANCE_M);
         a.x = slot.x; a.z = slot.z; a.y = slot.y; a.yaw = slot.yaw;
         a.vy = 0; a.onGround = true; a.dropPhase = null;
         a.trainOnboard = false;
@@ -2907,17 +2975,16 @@ export class KhaaosSim3D {
       };
       if (this.player.alive && this.player.trainOnboard && (this.player.wagon ?? 0) === w) land(this.player);
       for (const b of this.bots) if (b.alive && b.trainOnboard && (b.wagon ?? 0) === w) land(b);
-      this.emit('wagonArrived', { wagon: w, stopMs: wagonStopMs(w), disembarked, graceS: ZU_TRAIN.GRACE_S });
+      this.emit('wagonArrived', { wagon: w, stopMs: vehicleStopMs(w), disembarked, graceS: ZU_TRAIN.GRACE_S });
     }
     // F68 — NA CHEGADA do comboio (ZU_ARMORY.UNLOCK_MS) o vagão de armamentos
-    // DESPERTA o loot REAL: as 6 instâncias loot-zu-* ficam ativas no MESMO
-    // instante em que os fechos ciano abrem no cliente (paridade visual ↔
-    // gameplay). Idempotente — dispara UMA vez por partida.
-    if (!this.zuArmoryOpen && armoryActivate(this.zuArmoryLoot, elapsedMs) > 0) {
+    // DESPERTA o loot REAL (só o trem tem vagão de armamentos — o comboio
+    // não; o gate de modo preserva o trem bit a bit).
+    if (this.zuIngress.mode === 'train' && !this.zuArmoryOpen && armoryActivate(this.zuArmoryLoot, elapsedMs) > 0) {
       this.zuArmoryOpen = true;
       this.emit('zuArmoryOpen', { crates: ZU_ARMORY.CRATES, unlockMs: ZU_ARMORY.UNLOCK_MS, idPrefix: ZU_ARMORY.ID_PREFIX });
     }
-    if (!this.trainArrived && this.lastWagonArrived >= ZU_TRAIN.WAGONS - 1) {
+    if (!this.trainArrived && this.lastWagonArrived >= vehicleCount - 1) {
       this.trainArrived = true;
       this.emit('trainArrived', { x: this.world.playerSpawn.x, z: this.world.playerSpawn.z, graceS: ZU_TRAIN.GRACE_S });
     }
@@ -2939,12 +3006,19 @@ export class KhaaosSim3D {
     return { seed: this.seed, scenarioId: this.scenario.id, tick: this.tick, time: this.time, over: this.over, started: this.started,
       // Task 53 — protocolo do trem (HUD: fase da rota, countdown do grace)
       train: this.trainT !== null ? {
+        mode: this.zuIngress.mode,
         phase: zuTrainPhase(this.trainT * 1000), elapsedS: this.trainT,
-        playerOnboard: !!this.player.trainOnboard, doorOpen: doorWindowOpen(this.trainT * 1000),
+        playerOnboard: !!this.player.trainOnboard,
+        doorOpen: this.zuIngress.mode === 'convoy' ? convoyDoorWindowOpen(this.trainT * 1000) : doorWindowOpen(this.trainT * 1000),
         arrived: this.trainArrived, combatLockedRemainingS: Math.max(0, this.combatLockedUntil - this.trainT),
         // Task 68 — vagões (10×10, chegada a cada 5 s) + escudo de pouso do jogador
         wagons: ZU_TRAIN.WAGONS, wagonCapacity: ZU_TRAIN.WAGON_CAPACITY, wagonGapMs: ZU_TRAIN.WAGON_GAP_MS,
         lastWagonStopMs: LAST_WAGON_STOP_MS, wagon: this.player.wagon ?? null,
+        // Comboio — contrato dos caminhões (5×20, último aos 36 s)
+        ...(this.zuIngress.mode === 'convoy' ? {
+          trucks: ZU_CONVOY.TRUCKS, truckCapacity: ZU_CONVOY.TRUCK_CAPACITY,
+          truckGapMs: ZU_CONVOY.TRUCK_GAP_MS, lastTruckStopMs: LAST_TRUCK_STOP_MS,
+        } : {}),
         shieldS: Math.round((this.player.zuShieldT ?? 0) * 10) / 10,
         // Fase 9a — evento sorteado deste ring (autoridade online lê daqui)
         zuEvent: this.zuEvent ?? null,

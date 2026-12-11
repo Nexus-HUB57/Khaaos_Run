@@ -167,5 +167,11 @@ export function centerDrift(scenario, phaseIndex) {
   const fin = scenario?.ringFinal;
   if (!fin) return null;
   const k = Math.max(0, Math.min(1, phaseIndex / (PHASE_COUNT - 1)));
-  return { x: fin.x * k, z: fin.z * k };
+  // Trem nos 4 mundos (decisão 09-12) — normaliza -0 para +0: na fase 0,
+  // k = 0 e um ringFinal.z negativo produz -95 * 0 = -0, que é igual a 0
+  // em quase tudo (JSON, Math.abs, <) mas FALHA em assert.equal/Object.is.
+  // Antes só o CIGKV passava pelo passo de desbloqueio do trem antes dos
+  // testes lerem o centro; agora os 4 mundos passam, e o centro do anel
+  // nascia -0 em Arukheea/Ckesalth. `v + 0` normaliza sem mudar nenhum valor.
+  return { x: fin.x * k + 0, z: fin.z * k + 0 };
 }
