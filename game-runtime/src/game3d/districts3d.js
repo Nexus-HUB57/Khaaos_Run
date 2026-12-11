@@ -1791,6 +1791,27 @@ const BUILDERS = {
   },
 };
 
+// P0.2 item 2 — variação anti-cópia dos patches de solo instanciados:
+// o disco elíptico era o mesmo tint e o mesmo segundo eixo em toda
+// instância do tipo (lama/névoa de Priadus, óleo/areia movediça de
+// Ckesalth liam como carimbo repetido). Fase áurea por índice garante
+// vizinhos mensuravelmente diferentes, determinístico por seed+tipo,
+// sem draw call novo e sem mudar contagem/placements.
+export function patchInstanceVariation(seedKey = '', index = 0) {
+  let h = 2166136261 >>> 0;
+  const key = String(seedKey);
+  for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }
+  const base = (h >>> 0) / 4294967296;
+  const i = Math.max(0, Math.floor(index) || 0);
+  const phase = (base + (i + 1) * 0.6180339887498949) % 1;
+  const phase2 = (base * 1.7 + (i + 1) * 0.3819660112501051) % 1;
+  return Object.freeze({
+    sy: .80 + phase * .40,            // segundo eixo da elipse: .80–1.20
+    tintScale: .86 + phase2 * .14,    // .86–1.00 sobre o material do tipo
+    warmth: (phase - .5) * .06,       // ±3% quente/frio entre vizinhos
+  });
+}
+
 // materiais de patch por tipo
 function patchMaterial(type, scenario) {
   switch (type) {
@@ -2033,12 +2054,16 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
     im.name = `patch-${type}`;                    // F66 — nome p/ auditoria de cânon
     const dummy = new THREE.Object3D();
     list.forEach((p, i) => {
+      const v = patchInstanceVariation(`${layout.seed}:${scenario.id}:${type}`, i);
       dummy.position.set(p.x, .018 + i * .0009, p.z); // stagger anti z-fight
       dummy.rotation.set(-Math.PI / 2, 0, p.rot);
-      dummy.scale.set(p.r * p.sx, p.r, 1);
+      dummy.scale.set(p.r * p.sx, p.r * v.sy, 1);
       dummy.updateMatrix();
       im.setMatrixAt(i, dummy.matrix);
+      const s = v.tintScale, w = v.warmth;
+      im.setColorAt(i, new THREE.Color(Math.min(1, s * (1 + w)), s, Math.min(1, s * (1 - w))));
     });
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
     im.renderOrder = 2;
     im.receiveShadow = false; im.castShadow = false;
     dressing.add(im);
