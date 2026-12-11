@@ -48,6 +48,10 @@ import {
 } from '../shared/zuRideFx.js';
 // Evento aleatório do ring (SSOT — estados puros, mesma gramática do trem)
 import { zuEventStateAt } from '../shared/zuInterior.js';
+// Relevo (Fase 23): a rota P0 sai da zona plana e a cauda da coluna de
+// 88 m cai nas colinas — o grupo acompanha o terreno (elevação + pitch),
+// senão os caminhões traseiros afundam (até 6 m no seed do reteste 10-12).
+import { terrainHeightAt } from './terrain3d.js';
 
 const FLOOR_Y = ZU_CONVOY.BED_FLOOR_Y; // 1,35 — piso da carroceria
 const EYE_Y = 1.5;                     // altura do olhar dentro da carroceria
@@ -85,6 +89,9 @@ export class ConvoyRide {
     this._eventState = 'idle'; this.eventShake = 0;
     this.audio = audio;
     this._qSpin = new THREE.Quaternion();
+    this._qYaw = new THREE.Quaternion();
+    this._qPitch = new THREE.Quaternion();
+    this._AXIS_Y = new THREE.Vector3(0, 1, 0);
     this._qBase = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
     this._AXIS_Z = new THREE.Vector3(0, 0, 1);
     this._dummy = new THREE.Object3D();
@@ -109,6 +116,11 @@ export class ConvoyRide {
     this.group.userData.noCamBlock = true; // a câmera própria não colide com o comboio
     this.#build();
     scene.add(this.group);
+    // Quadro 0 já correto: o grupo nasce na pose P0, sobre o terreno — sem
+    // ele, o primeiro frame teria o grupo na origem (0,0,0) e a câmera no P0.
+    this._terrainLift = 0;
+    this._terrainPitch = 0;
+    this.#placeGroup(this.pose);
   }
 
   #build() {
@@ -442,6 +454,27 @@ export class ConvoyRide {
     this.collectors = bucket; // coletores inspecionáveis (testes/debug — 1 draw call cada)
   }
 
+  // Posiciona o grupo na pose pura + relevo. A pose x/z é a SSOT (idêntica
+  // à autoridade — o contrato dos testes); o y e a inclinação seguem o
+  // terreno: elevação na pose do líder + pitch pela rampa líder→cauda
+  // (88 m). Sem isto a cauda da coluna afunda nas colinas fora da zona
+  // plana: no seed do reteste 10-12 os caminhões 2–4 ficavam 4,4–6,3 m
+  // ABAIXO do terreno no início da viagem — invisíveis mesmo com a câmera
+  // certa. O pitch é sobre o eixo lateral LOCAL (quaternion yaw×pitch):
+  // φ negativo levanta a cauda (local −X) quando o terreno atrás é mais
+  // alto. Custo: 2 terrainHeightAt por chamada (função pura, ~µs).
+  #placeGroup(pose) {
+    const { ux, uz } = this.routeFrame;
+    const hL = terrainHeightAt(pose.x, pose.z, this.worldId);
+    const hT = terrainHeightAt(pose.x - ux * 88, pose.z - uz * 88, this.worldId);
+    this._terrainLift = hL;
+    this._terrainPitch = -Math.atan2(hT - hL, 88);
+    this.group.position.set(pose.x, hL + (this.bounceY ?? 0), pose.z);
+    this._qYaw.setFromAxisAngle(this._AXIS_Y, this.routeFrame.heading);
+    this._qPitch.setFromAxisAngle(this._AXIS_Z, this._terrainPitch);
+    this.group.quaternion.copy(this._qYaw).multiply(this._qPitch);
+  }
+
   // Escrita de UMA parte anatômica no InstancedMesh (Euler → matriz).
   // `dx` desloca a parte ao longo do comboio (caminhão t ≠ 0).
   #writePart(im, index, part, dx = 0) {
@@ -472,13 +505,11 @@ export class ConvoyRide {
     this.muretaOpenT += (want - this.muretaOpenT) * Math.min(1, dt * 2.6);
     // pose pura compartilhada (idêntica à autoridade) + balanço de estrada
     const pose = convoyPoseAtInto(this.elapsedMs, this.route, this.pose);
-    this.group.position.set(pose.x, 0, pose.z);
-    this.group.rotation.y = this.routeFrame.heading;
     this._speedNorm = trainSpeedNormAt(this.elapsedMs, this.routeFrame.len);
     this.sway = (Math.sin(this.elapsedMs / 1000 * 2.2) * 0.022 + Math.sin(this.elapsedMs / 1000 * 5.1) * 0.008) * (0.3 + 0.7 * this._speedNorm);
     this._bounce *= Math.exp(-dt * 7);
     this.bounceY = -0.035 * this._bounce;
-    this.group.position.y = this.bounceY;
+    this.#placeGroup(pose); // pose + relevo (elevação do líder + pitch da coluna)
     this.#updateRideFx(traveledAt(this.elapsedMs, this.routeFrame.len));
     // — SOM PROCEDURAL (audio injetado; mock-safe com ?. — sem clack de
     // trilho: o comboio rola em terra — rumble + buzina + freio)
@@ -691,8 +722,7 @@ export class ConvoyRide {
     this._bounce *= Math.exp(-dt * 7);
     this.bounceY = -0.035 * this._bounce;
     const { ux, uz } = this.routeFrame;
-    this.group.position.set(this.route.x1 + ux * dTrav, this.bounceY, this.route.z1 + uz * dTrav);
-    this.group.rotation.y = this.routeFrame.heading;
+    this.#placeGroup({ x: this.route.x1 + ux * dTrav, z: this.route.z1 + uz * dTrav });
     this.#updateRideFx(total);
     const A = this.audio;
     if (A) {
@@ -726,44 +756,72 @@ export class ConvoyRide {
       // POV SENTADO: os olhos do passageiro do lugar 0 (o jogador). O olhar
       // cruza a carroceria pela face do lugar e SAI POR CIMA DA MURETA:
       // salão, co-passageiros e paisagem no quadro (não há janela).
+      // O grupo acompanha o relevo — o olhar soma a elevação do líder
+      // (lugar 0 = caminhão 0), senão a câmera fica ABAIXO do piso da
+      // carroceria quando a rota sai da zona plana.
       const pose = convoyPoseAtInto(this.elapsedMs, this.route, this.pose);
       const { ux, uz, rx, rz } = this.routeFrame;
       const v = convoyEyeLocal(this.elapsedMs, 0, FLOOR_Y);
+      const lift = this._terrainLift ?? 0;
       this.cameraEye.set(
         pose.x + ux * v.eye.x + rx * v.eye.z,
-        v.eye.y + (this.sway ?? 0) + (this.bounceY ?? 0) * 0.6,
+        v.eye.y + lift + (this.sway ?? 0) + (this.bounceY ?? 0) * 0.6,
         pose.z + uz * v.eye.x + rz * v.eye.z,
       );
       camera.position.copy(this.cameraEye);
       this.cameraLook.set(
         pose.x + ux * v.look.x + rx * v.look.z,
-        v.look.y + (this.bounceY ?? 0) * 0.6,
+        v.look.y + lift + (this.bounceY ?? 0) * 0.6,
         pose.z + uz * v.look.x + rz * v.look.z,
       );
       camera.lookAt(this.cameraLook);
       camera.rotation.z += (this.sway ?? 0) * 0.6 + (this.eventShake ?? 0) * 0.03 * Math.sin(this._fxMs / 70);
       return;
     }
-    // câmera na mureta (lado +Z local = lateral SSOT do salto): vê a rota e o Ring
+    // Câmera CINEMA — dois planos, por fase:
+    //   • em rota / embarque: PERSEGUIÇÃO atrás da coluna (chase): vê os 5
+    //     caminhões em coluna, os operativos na carroceria aberta e a
+    //     estrada — a VITRINE do comboio. A câmera antiga ficava DENTRO da
+    //     caçamba do caminhão 0 olhando 30 m à frente: a cabine (a 4,4 m)
+    //     tapava o centro do quadro e os caminhões 1–4 ficavam ATRÁS da
+    //     câmera, fora do frustum — por isso nenhum caminhão jamais foi
+    //     visto em 3D nos dois retestes de navegador (14:08 e 19:57, 10-12).
+    //     O POV interior (X) continua sendo a câmera DENTRO da carroceria.
+    //   • na janela (portas): na mureta, olhando o corredor do SALTO
+    //     CONTROLADO (lateral SSOT + avanço da rota) — o jogador vê a
+    //     trajetória do pouso. Também soma a elevação do terreno.
     const pose = convoyPoseAtInto(this.elapsedMs, this.route, this.pose);
     const { ux, uz, rx, rz } = this.routeFrame;
     const atMureta = this.phase === 'portas';
-    const localX = atMureta ? -0.5 : -2.6; // na janela: junto à mureta
-    const outZ = atMureta ? 1.45 : 0.95;   // na janela: colado ao vão de saída
+    if (!atMureta) {
+      // Chase: 95 m atrás do líder (7 m atrás da cauda), 14 m de lado,
+      // 9 m acima do terreno no ponto da câmera; olhar no caminhão 2
+      // (40 m atrás do líder, centro da coluna). Enquadramento medido em
+      // teste (Node, seed do reteste): os 5 caminhões + cabeças dos
+      // passageiros dentro do quadro (|NDC| ≤ 0,8) nos dois mundos, em
+      // rota; robusto a aspecto (até 1:1).
+      const ex = pose.x - ux * 95 + rx * 14, ez = pose.z - uz * 95 + rz * 14;
+      const ey = terrainHeightAt(ex, ez, this.worldId) + 9;
+      const lx = pose.x - ux * 40, lz = pose.z - uz * 40;
+      const ly = terrainHeightAt(lx, lz, this.worldId) + 1.5;
+      this.cameraEye.set(ex, ey, ez);
+      camera.position.copy(this.cameraEye);
+      this.cameraLook.set(lx, ly, lz);
+      camera.lookAt(this.cameraLook);
+      camera.rotation.z += (this.sway ?? 0) * 0.6 + (this.eventShake ?? 0) * 0.03 * Math.sin(this._fxMs / 70);
+      return;
+    }
+    // câmera na mureta (lado +Z local = lateral SSOT do salto): vê a rota e o Ring
+    const lift = this._terrainLift ?? 0;
     this.cameraEye.set(
-      pose.x + ux * localX + rx * outZ,
-      FLOOR_Y + EYE_Y + (this.sway ?? 0) + (this.bounceY ?? 0) * 0.6,
-      pose.z + uz * localX + rz * outZ,
+      pose.x + ux * -0.5 + rx * 1.45,
+      FLOOR_Y + EYE_Y + lift + (this.sway ?? 0) + (this.bounceY ?? 0) * 0.6,
+      pose.z + uz * -0.5 + rz * 1.45,
     );
     camera.position.copy(this.cameraEye);
     // olhar: FORA pela mureta na janela — o corredor do SALTO CONTROLADO
     // (lateral SSOT + avanço da rota): o jogador vê a trajetória do pouso.
-    // Em rota: vista à frente da coluna (paisagem + caminhão da frente).
-    if (atMureta) {
-      this.cameraLook.set(pose.x + rx * 13 + ux * 5, FLOOR_Y - 1.8, pose.z + rz * 13 + uz * 5);
-    } else {
-      this.cameraLook.set(pose.x + ux * 30, 1.0, pose.z + uz * 30);
-    }
+    this.cameraLook.set(pose.x + rx * 13 + ux * 5, FLOOR_Y - 1.8 + lift, pose.z + rz * 13 + uz * 5);
     camera.lookAt(this.cameraLook);
     camera.rotation.z += (this.sway ?? 0) * 0.6 + (this.eventShake ?? 0) * 0.03 * Math.sin(this._fxMs / 70);
   }
