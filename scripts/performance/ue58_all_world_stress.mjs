@@ -26,8 +26,11 @@ function hasFlag(name) { return process.argv.includes(`--${name}`); }
 function percentile(values, p) {
   if (!values.length) return 0;
   const sorted = [...values].sort((a, b) => a - b);
-  const index = Math.min(sorted.length - 1, Math.max(0, Math.ceil(p * sorted.length) - 1));
-  return sorted[index];
+  const position = (sorted.length - 1) * Math.max(0, Math.min(1, p));
+  const lower = Math.floor(position);
+  const upper = Math.ceil(position);
+  if (lower === upper) return sorted[lower];
+  return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
 }
 function engineTools() {
   const root = process.env.UE5_ROOT;
@@ -44,11 +47,11 @@ function runRealEngine(reportPath) {
   const command = process.env.UE5_WORLD_STRESS_COMMAND;
   if (!command) {
     return {
-      status: tools.editor ? 'not_configured' : 'skipped_no_engine',
+      status: tools.editor ? 'BLOCKED_NOT_CONFIGURED' : 'BLOCKED_NO_ENGINE',
       engine: tools.editor ? tools.editor : null,
       message: tools.editor
         ? 'UE5.8 detectado, mas UE5_WORLD_STRESS_COMMAND não foi configurado para o automation test cookado.'
-        : 'UnrealEditor-Cmd/UE5_ROOT ausente neste ambiente; o resultado usa o proxy determinístico da simulação.',
+        : 'UnrealEditor-Cmd/UE5_ROOT ausente neste ambiente; a execução nativa foi bloqueada. Use o modo sem --run-engine para o proxy.',
     };
   }
   const result = spawnSync('bash', ['-lc', command], { cwd: ROOT, encoding: 'utf8', timeout: 30 * 60 * 1000, maxBuffer: 4 * 1024 * 1024 });
@@ -161,6 +164,6 @@ function main() {
   fs.writeFileSync(output, JSON.stringify(report, null, 2) + '\n');
   fs.writeFileSync(markdownPath, markdown(report));
   console.log(JSON.stringify(report, null, 2));
-  if (!proxy.pass || report.engine.status === 'failed') process.exitCode = 1;
+  if (!proxy.pass || (hasFlag('run-engine') && report.engine.status !== 'passed')) process.exitCode = 1;
 }
 main();

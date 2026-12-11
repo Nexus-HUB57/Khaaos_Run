@@ -1,26 +1,27 @@
 # Plano de migração de c8, cross-spawn e cobertura
 
-## Decisão para o PR atual
+## Decisão para este PR
 
-Não atualizar `c8`, `cross-spawn` ou a árvore transitiva neste PR. A falha bloqueante do PR #475 pertence ao checkout sem Git LFS no job `Verify app before image delivery`. A correção do workflow é independente das vulnerabilidades de desenvolvimento.
+Manter `c8@12.0.0`, a versão publicada mais recente, e atualizar somente a cadeia transitiva usada para executar a cobertura. O override `c8 → foreground-child@4.0.3` remove `cross-spawn` da árvore instalada sem trocar o major do `c8`.
 
-A auditoria de dependências deve entrar em um PR separado. Isso mantém a correção do pipeline pequena e permite avaliar a compatibilidade da cobertura sem misturá-la com a correção dos gates UE5/CIGKV.
+A correção do workflow UE5 permanece separada no commit `7a825f4`. Este PR trata exclusivamente as dependências de desenvolvimento e a validação da cobertura.
 
 ## Estado medido
 
-A auditoria foi executada no branch `docs/khaaos-run-official-roadmap` com o lockfile atual.
+A auditoria inicial foi executada no branch `docs/khaaos-run-official-roadmap`. A auditoria pós-migração foi executada nesta branch com `npm ci` limpo.
 
 | Item | Estado | Escopo |
 | --- | --- | --- |
-| `cross-spawn` | `7.0.6`, transitivo | Ferramenta de desenvolvimento via `c8` → `foreground-child` |
+| `cross-spawn` | ausente após a migração | Removido ao atualizar `foreground-child` |
 | `c8` | `12.0.0`, dependência direta de desenvolvimento | Scripts de cobertura do app e do `game-runtime` |
 | `test-exclude` | `8.0.0`, transitivo | Seleção de arquivos instrumentados pelo `c8` |
 | `glob` | `13.0.6`, transitivo | Exclusão e descoberta de arquivos |
 | `minimatch` | `10.2.6`, transitivo | Padrões usados por `glob` e `test-exclude` |
 | Auditoria de produção | `0` vulnerabilidades | Dependências instaladas com `--omit=dev` |
-| Auditoria completa | `5` entradas | Somente dependências de desenvolvimento |
+| Auditoria completa antes | `5` entradas | Somente dependências de desenvolvimento |
+| Auditoria completa depois | `4` entradas moderadas | `c8`, `glob`, `minimatch` e `test-exclude` |
 
-As cinco entradas são uma crítica em `cross-spawn` e quatro moderadas envolvendo `c8`, `glob`, `minimatch` e `test-exclude`. O relatório salvo durante a auditoria identificou como correção automática sugerida para parte da árvore uma troca major de `c8` para `9.1.0`. Essa sugestão não deve ser aplicada sem validar a compatibilidade, pois ela não é uma atualização conservadora da versão direta atual `12.0.0`.
+As cinco entradas iniciais eram uma crítica em `cross-spawn` e quatro moderadas envolvendo `c8`, `glob`, `minimatch` e `test-exclude`. Depois do override, a crítica desapareceu. As quatro moderadas restantes não têm correção conservadora publicada para a árvore atual; o relatório sugere trocar o major do `c8` para `9.1.0`, mas essa opção seria um downgrade e não foi aplicada.
 
 ## Cadeia de dependências
 
@@ -28,15 +29,14 @@ A cadeia observada no lockfile é:
 
 ```text
 c8@12.0.0
-├─ foreground-child@3.3.0
-│  └─ cross-spawn@7.0.6
+├─ foreground-child@4.0.3 (override)
 └─ test-exclude@8.0.0
    ├─ glob@13.0.6
    │  └─ minimatch@10.2.6
    └─ minimatch@10.2.6
 ```
 
-`cross-spawn` não é dependência de runtime do servidor. O caminho de produção continua limpo na auditoria `npm audit --omit=dev`. O risco atual está nos comandos executados durante desenvolvimento e CI, especialmente em runners Windows ou em ferramentas que formem comandos a partir de entradas não confiáveis.
+`cross-spawn` não é dependência de runtime do servidor. O caminho de produção continua limpo na auditoria `npm audit --omit=dev`. O override elimina o pacote da árvore atual. As quatro entradas moderadas restantes continuam restritas às ferramentas de cobertura e seus padrões de exclusão.
 
 ## Estratégia de atualização
 
@@ -75,6 +75,23 @@ Há duas rotas aceitáveis:
 2. **Migrar para outra major**, somente se os comandos de cobertura e os relatórios permanecerem compatíveis e a mudança for revisada como migração de ferramenta.
 
 A segunda rota exige comparar opções de CLI, formato dos relatórios, suporte a Node.js 22, tratamento de `--all`, `--include`, `--exclude`, `--extension` e `--reports-dir`, além do comportamento de subcomandos iniciados pelo `c8`.
+
+## Validação executada nesta branch
+
+O ambiente usou Node.js `22.23.4` e npm `10.9.9`. A instalação limpa passou nos dois projetos:
+
+```text
+npm ci --no-audit --no-fund                         PASSOU
+npm ci --prefix game-runtime --no-audit --no-fund  PASSOU
+```
+
+O smoke test do executor confirmou que o `c8@12.0.0` inicia um subprocesso com `foreground-child@4.0.3`. O lockfile não contém mais `cross-spawn`.
+
+`npm --prefix game-runtime run coverage` passou. A cobertura do runtime permaneceu em 85,13% de statements, 84,3% de branches e 89,6% de funções.
+
+`npm run coverage:gate` passou com 41,77% de statements contra o limiar de 40%. A execução completa de `npm run coverage:official` no sandbox não concluiu porque o ambiente não possui PostgreSQL nem Redis; a suíte tentou carregar `server/db.ts` sem `DATABASE_URL`. O CI já declara esses serviços e executa `npm run db:migrate` antes da cobertura.
+
+Após a migração, a auditoria de produção continuou em zero vulnerabilidades. A auditoria completa ficou com quatro entradas moderadas, sem a vulnerabilidade crítica de `cross-spawn`.
 
 ### Etapa 4 — revalidar o repositório inteiro
 
