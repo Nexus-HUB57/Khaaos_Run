@@ -26,11 +26,18 @@ export const PROFILES = {
   spike200: { players: 200, spawnMs: 25, inputHz: 20, durationMs: 20_000, description: 'pico: 200 jogadores de uma vez (burst)' },
 };
 
-// ─── Estatística de percentil (nearest-rank) ─────────────────────────────────
+// ─── Estatística de percentil (interpolação linear inclusiva) ────────────────
+// Nearest-rank (ceil(n*p)-1) escolhe o menor ensaio para p50 quando n=2.
+// A posição inclusiva (n-1)*p preserva a mediana: [a,b] → (a+b)/2.
 export function percentile(sorted, p) {
   if (!sorted.length) return null;
-  const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
-  return sorted[idx];
+  const ratio = Math.max(0, Math.min(1, Number(p) / 100));
+  const position = (sorted.length - 1) * ratio;
+  const lower = Math.floor(position);
+  const upper = Math.ceil(position);
+  if (lower === upper) return sorted[lower];
+  const fraction = position - lower;
+  return sorted[lower] + (sorted[upper] - sorted[lower]) * fraction;
 }
 export function summarize(samples) {
   const sorted = [...samples].sort((a, b) => a - b);
