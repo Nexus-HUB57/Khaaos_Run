@@ -99,6 +99,13 @@ test('healthz/readyz/ping/regions: ponta a ponta com gate de saturação', async
     const ready = await fetch(`http://127.0.0.1:${port}/readyz`);
     assert.equal(ready.status, 200);
     const readyBody = await ready.json();
+    const readyAlias = await fetch(`http://127.0.0.1:${port}/health/ready`);
+    assert.equal(readyAlias.status, ready.status);
+    const readyAliasBody = await readyAlias.json();
+    assert.equal(readyAliasBody.status, readyBody.status);
+    assert.deepEqual(readyAliasBody.checks, readyBody.checks);
+    assert.deepEqual(readyAliasBody.latencyMs, readyBody.latencyMs);
+    assert.deepEqual(readyAliasBody.load, readyBody.load);
     assert.equal(readyBody.status, 'ready');
     assert.equal(readyBody.checks.sessionStore, true);
     assert.equal(readyBody.checks.rateStore, true);
@@ -106,7 +113,15 @@ test('healthz/readyz/ping/regions: ponta a ponta com gate de saturação', async
     assert.equal(readyBody.load.maxConnections, 2);
 
     // healthz público expõe resumo regional agregado (sem dados por usuário).
-    const healthz = await fetch(`http://127.0.0.1:${port}/healthz`).then((r) => r.json());
+    const healthzResponse = await fetch(`http://127.0.0.1:${port}/healthz`);
+    const healthz = await healthzResponse.json();
+    const liveAliasResponse = await fetch(`http://127.0.0.1:${port}/health/live`);
+    assert.equal(liveAliasResponse.status, healthzResponse.status);
+    const liveAlias = await liveAliasResponse.json();
+    assert.deepEqual(Object.keys(liveAlias).sort(), Object.keys(healthz).sort());
+    for (const key of ['rooms', 'rooms3d', 'connections', 'queue', 'backpressure', 'regions', 'tls', 'oidc', 'distributed']) {
+      assert.deepEqual(liveAlias[key], healthz[key], `payload de /health/live compatível com /healthz (${key})`);
+    }
     assert.equal(healthz.regions.length, 3);
     assert.ok(healthz.regions.every((region) => ['scale_out', 'scale_in', 'ok'].includes(region.recommendation)));
     assert.equal(typeof healthz.backpressure, 'number');
@@ -128,7 +143,11 @@ test('healthz/readyz/ping/regions: ponta a ponta com gate de saturação', async
     }
     const overloaded = await fetch(`http://127.0.0.1:${port}/readyz`);
     assert.equal(overloaded.status, 503);
-    assert.equal((await overloaded.json()).status, 'overload');
+    const overloadedBody = await overloaded.json();
+    const overloadedAlias = await fetch(`http://127.0.0.1:${port}/health/ready`);
+    assert.equal(overloadedAlias.status, overloaded.status);
+    assert.equal((await overloadedAlias.json()).status, overloadedBody.status);
+    assert.equal(overloadedBody.status, 'overload');
 
     // sa-east com 3 salas cheias (100%) → scale_out no endpoint admin.
     const regions = await fetch(`http://127.0.0.1:${port}/admin/regions?token=legacy`).then((r) => r.json());

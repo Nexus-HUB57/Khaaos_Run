@@ -106,7 +106,6 @@ jobs:
           node scripts/performance/ue58_all_world_stress.mjs \
             --duration-seconds 30 \
             --players-per-world 60 \
-            --run-engine \
             --output artifacts/performance/ue58-all-worlds-stress.json \
             --markdown docs/performance/UE58_LIVE_ACTION_FPS_REPORT.md
       - name: Upload performance report

@@ -6,6 +6,7 @@
 // fachadas detalhadas (portas/janelas/ACs/tubos/placas), props instanciados,
 // copas com cor por instância e cordilheira de fundo. Zero assets externos.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SeededRng } from '../shared/rng.js';
 import { getWorldLayout } from './sim3d.js';
 import { resolveScenario } from './scenarios.js';
@@ -124,6 +125,64 @@ export function lightingProfile(scenarioId = '') {
   return LIGHTING_PROFILES[scenarioId] ?? LIGHTING_PROFILES.default;
 }
 
+// ---------- ATMOSFERA CANÔNICA POR MUNDO (realismo PhD) ----------
+// Auditoria P0 item 1: "mesma névoa, mesma luz, mesma LUT nos 5 mundos".
+// Os perfis de luz (F41) diferenciaram sol/hemisfério/exposição, mas o CÉU
+// seguia com halo/disco solares laranja fixos no shader, nuvens rosa-crepúsculo
+// ('#d8b8a8') em todos os mundos, estrelas visíveis de dia e a MESMA
+// densidade de névoa (0,0026) para selva de esporos, deserto de fumaça tóxica
+// e porto encoberto. Este perfil fecha a assinatura atmosférica de cada
+// mundo a partir do cânone (P1 + errata), custo zero de frame (uniforms):
+//   CIGKV     dia claro (opção A): halo branco-azulado fraco, nuvem branca,
+//             ZERO estrela de dia;
+//   Barburhen chuva ácida: halo verde-doente abafado, nuvem verde-cinza,
+//             névoa mais densa do jogo (0,0036, pinado Fase 3);
+//   Priadus   neblina de esporos: halo frio violeta-azulado, névoa densa
+//             (0,0034) MAS com piso de visibilidade — a 100 m o FogExp2
+//             cobre ~11%, nunca a tela preta do fog antigo;
+//   Ckesalth  meio-dia deserto: halo âmbar quente forte (o calor é a
+//             assinatura), nuvem fina de poeira, névoa de poeira 0,0029;
+//   Arukheea  porto cinza encoberto (errata p.38): halo quase apagado,
+//             nuvem cinza fechada e opaca, névoa marinha 0,0031 — sem o
+//             pôr-do-sol laranja que contradizia a referência.
+export const ATMOSPHERE_PROFILES = Object.freeze({
+  CIGKV: Object.freeze({
+    fogDensity: 0.0026, sunHaloColor: '#cfe4f2', sunHaloStrength: .55,
+    sunDiscColor: '#fff6e8', sunDiscStrength: 2.6,
+    cloudColor: '#ffffff', cloudOpacity: .75, starVisibility: 0,
+  }),
+  Barburhen: Object.freeze({
+    fogDensity: 0.0036, sunHaloColor: '#aebfae', sunHaloStrength: .35,
+    sunDiscColor: '#e8f0e6', sunDiscStrength: 1.2,
+    cloudColor: '#9aa79c', cloudOpacity: .9, starVisibility: 0,
+  }),
+  Priadus: Object.freeze({
+    fogDensity: 0.0034, sunHaloColor: '#8fa3cc', sunHaloStrength: .5,
+    sunDiscColor: '#dfe8ff', sunDiscStrength: 1.6,
+    cloudColor: '#5d6f63', cloudOpacity: .92, starVisibility: .35,
+  }),
+  Ckesalth: Object.freeze({
+    fogDensity: 0.0029, sunHaloColor: '#ffb36b', sunHaloStrength: 1.35,
+    sunDiscColor: '#fff0d0', sunDiscStrength: 3.2,
+    cloudColor: '#e8c9a0', cloudOpacity: .55, starVisibility: 0,
+  }),
+  Arukheea: Object.freeze({
+    fogDensity: 0.0031, sunHaloColor: '#b9c2c7', sunHaloStrength: .22,
+    sunDiscColor: '#e6ecee', sunDiscStrength: .7,
+    cloudColor: '#aeb8bd', cloudOpacity: .95, starVisibility: 0,
+  }),
+  // Desconhecidos: baseline histórica do shader (halo laranja de crepúsculo).
+  default: Object.freeze({
+    fogDensity: 0.0026, sunHaloColor: '#ff9e4d', sunHaloStrength: 1.35,
+    sunDiscColor: '#ffd999', sunDiscStrength: 3.2,
+    cloudColor: '#d8b8a8', cloudOpacity: .85, starVisibility: .5,
+  }),
+});
+
+export function atmosphereProfile(scenarioId = '') {
+  return ATMOSPHERE_PROFILES[scenarioId] ?? ATMOSPHERE_PROFILES.default;
+}
+
 // ---------- céu ----------
 function createSky(scenario) {
   const geo = new THREE.SphereGeometry(900, 32, 20);
@@ -144,6 +203,13 @@ function createSky(scenario) {
       // para o fogColor abaixo do horizonte (leitura de solo distante na névoa,
       // como em qualquer BR). Uniform sincronizado no applyNightness.
       fogColor: { value: new THREE.Color(scenario.fogColor) },
+      // Atmosfera canônica por mundo: halo/disco/estrelas do perfil do
+      // cenário (antes: laranja fixo + estrela de dia em todos os mundos).
+      sunHalo: { value: new THREE.Color(atmosphereProfile(scenario.id).sunHaloColor) },
+      sunHaloStrength: { value: atmosphereProfile(scenario.id).sunHaloStrength },
+      sunDisc: { value: new THREE.Color(atmosphereProfile(scenario.id).sunDiscColor) },
+      sunDiscStrength: { value: atmosphereProfile(scenario.id).sunDiscStrength },
+      starVisibility: { value: atmosphereProfile(scenario.id).starVisibility },
       // Fase 8 — céu dinâmico: cada pulso do Ring aprofunda a noite
       night: { value: 0 },
       nTop: { value: new THREE.Color(NIGHT.skyTop) },
@@ -157,7 +223,8 @@ function createSky(scenario) {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: `
-      uniform vec3 top, mid, horizon, sunDir, fogColor;
+      uniform vec3 top, mid, horizon, sunDir, fogColor, sunHalo, sunDisc;
+      uniform float sunHaloStrength, sunDiscStrength, starVisibility;
       uniform float night;
       uniform vec3 nTop, nMid, nHorizon;
       varying vec3 vDir;
@@ -175,12 +242,12 @@ function createSky(scenario) {
         vec3 below = fogColor * mix(.9, .25, night);
         col = mix(col, below, under);
         float sun = max(dot(normalize(vDir), sunDir), 0.0);
-        col += vec3(1.0, .62, .3) * pow(sun, 22.0) * 1.35 * (1.0 - night * 0.88);   // halo cede à noite
-        col += vec3(1.0, .85, .6) * pow(sun, 380.0) * 3.2 * (1.0 - night * 0.86);   // disco vira "lua"
+        col += sunHalo * pow(sun, 22.0) * sunHaloStrength * (1.0 - night * 0.88);   // halo do mundo, cede à noite
+        col += sunDisc * pow(sun, 380.0) * sunDiscStrength * (1.0 - night * 0.86);   // disco do mundo vira "lua"
         // estrelas — ganham peso com a noite
         vec3 sd = normalize(vDir) * 220.0;
         float star = step(0.9985, fract(sin(dot(floor(sd), vec3(12.9898, 78.233, 45.164))) * 43758.5453));
-        col += vec3(.9) * star * smoothstep(0.35, 0.9, h) * mix(.5, 1.7, night);
+        col += vec3(.9) * star * smoothstep(0.35, 0.9, h) * mix(starVisibility, 1.7, night);
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
@@ -372,37 +439,54 @@ function buildRoads(scene, layout, scenarioId = 'CIGKV') {
   walk.roughness = Math.min(1, surface.concrete + .06);
   walk.envMapIntensity = surface.env;
   const group = new THREE.Group();
+  group.name = 'road-network';
+  const batches = { road: [], sidewalk: [], crosswalk: [] };
+  const transform = new THREE.Object3D();
+  const appendPlane = (batch, width, height, x, y, z, angle, scaleY = 1) => {
+    const geometry = new THREE.PlaneGeometry(width, height);
+    transform.position.set(x, y, z);
+    transform.rotation.set(-Math.PI / 2, 0, -angle);
+    transform.scale.set(1, scaleY, 1);
+    transform.updateMatrix();
+    geometry.applyMatrix4(transform.matrix);
+    batch.push(geometry);
+  };
   for (const seg of segments) {
     const dx = seg.x2 - seg.x1, dz = seg.z2 - seg.z1;
     const len = Math.hypot(dx, dz);
     if (len < 2) continue;
     const ang = Math.atan2(dx, dz); // rotação em Y para o plano alongado em Z
     // pista de asfalto com faixas
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(seg.width, len), road);
-    m.rotation.set(-Math.PI / 2, 0, -ang);
-    m.position.set((seg.x1 + seg.x2) / 2, .045, (seg.z1 + seg.z2) / 2);
-    m.receiveShadow = true;
-    m.scale.y = len / 12; // tile de ~12m
-    group.add(m);
+    appendPlane(batches.road, seg.width, len,
+      (seg.x1 + seg.x2) / 2, .045, (seg.z1 + seg.z2) / 2, ang, len / 12);
     // calçadas nas duas margens
     const nx = -dz / len, nz = dx / len;
     for (const s of [1, -1]) {
-      const w = new THREE.Mesh(new THREE.PlaneGeometry(2.6, len), walk);
-      w.rotation.set(-Math.PI / 2, 0, -ang);
-      w.position.set((seg.x1 + seg.x2) / 2 + nx * (seg.width / 2 + 1.3) * s, .03,
-        (seg.z1 + seg.z2) / 2 + nz * (seg.width / 2 + 1.3) * s);
-      w.receiveShadow = true;
-      w.scale.y = len / 8;
-      group.add(w);
+      appendPlane(batches.sidewalk, 2.6, len,
+        (seg.x1 + seg.x2) / 2 + nx * (seg.width / 2 + 1.3) * s, .03,
+        (seg.z1 + seg.z2) / 2 + nz * (seg.width / 2 + 1.3) * s, ang, len / 8);
     }
     // faixa de pedestre no início da radial (saída da praça)
     if (seg.kind === 'radial') {
-      const cw = new THREE.Mesh(new THREE.PlaneGeometry(seg.width * .92, 2.4),
-        new THREE.MeshBasicMaterial({ map: crosswalkTexture(), transparent: true, depthWrite: false }));
-      cw.rotation.set(-Math.PI / 2, 0, -ang);
-      cw.position.set(seg.x1 + dx / len * 3.4, .075, seg.z1 + dz / len * 3.4);
-      group.add(cw);
+      appendPlane(batches.crosswalk, seg.width * .92, 2.4,
+        seg.x1 + dx / len * 3.4, .075, seg.z1 + dz / len * 3.4, ang);
     }
+  }
+  const addMergedMesh = (batch, material, name, receiveShadow = false) => {
+    if (!batch.length) return;
+    const geometry = mergeGeometries(batch, false);
+    for (const part of batch) part.dispose();
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = name;
+    mesh.receiveShadow = receiveShadow;
+    group.add(mesh);
+  };
+  addMergedMesh(batches.road, road, 'road-surface', true);
+  addMergedMesh(batches.sidewalk, walk, 'road-sidewalks', true);
+  if (batches.crosswalk.length) {
+    addMergedMesh(batches.crosswalk,
+      new THREE.MeshBasicMaterial({ map: crosswalkTexture(), transparent: true, depthWrite: false }),
+      'road-crosswalks');
   }
   scene.add(group);
 }
@@ -931,9 +1015,12 @@ function buildNature(scene, layout, rng, q, scenario = null) {
 
   // ---- nuvens de crepúsculo ----
   const cloudTex = cloudTexture();
+  // Nuvem com a cor do clima canônico do mundo (antes: rosa-crepúsculo
+  // '#d8b8a8' igual na selva, no deserto e no porto cinza).
+  const atmo = atmosphereProfile(scenario?.id);
   const cloudMat = new THREE.MeshBasicMaterial({
-    map: cloudTex, transparent: true, depthWrite: false, opacity: .85,
-    color: '#d8b8a8',
+    map: cloudTex, transparent: true, depthWrite: false, opacity: atmo.cloudOpacity,
+    color: atmo.cloudColor,
   });
   const cloudGroup = new THREE.Group();
   for (let i = 0; i < q.cloudCount; i++) {
@@ -954,7 +1041,10 @@ function buildNature(scene, layout, rng, q, scenario = null) {
 // Barburhen mantém 0,0036/linear). Sem isso, o mapa 5× maior ficaria com a
 // borda ilegível (a névoa a 380 m seria 3,4× mais densa que a 170 m).
 export function fogDensityFor(scenarioId) {
-  return (scenarioId === 'Barburhen' ? 0.0036 : 0.0026) / linearScaleFor(scenarioId);
+  // Densidade-base do perfil atmosférico do mundo (CIGKV 0,0026 e
+  // Barburhen 0,0036 pinados desde a Fase 12/3; Priadus/Ckesalth/Arukheea
+  // ganham a assinatura própria — esporos, poeira e névoa marinha).
+  return atmosphereProfile(scenarioId).fogDensity / linearScaleFor(scenarioId);
 }
 
 // ---------- mundo completo ----------
@@ -980,6 +1070,7 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // Exposição e IBL vão no userData p/ o main3d (ACES) e o nightBase capturar.
   const lp = lightingProfile(scenario.id);
   scene.userData.lighting = lp;
+  scene.userData.atmosphere = atmosphereProfile(scenario.id);
   const sun = new THREE.DirectionalLight(lp.sunColor, lp.sunIntensity);
   // Errata P1 (opção A): o sol do CIGKV é ALTO — a direcional acompanha o
   // sunDir do cenário; os demais mundos mantêm a posição histórica.

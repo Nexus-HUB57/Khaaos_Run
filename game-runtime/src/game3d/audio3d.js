@@ -24,7 +24,8 @@ export class GameAudio {
     this.survivalLayers = {};
     this.survivalNodes = {};   // kind → nós WebAudio p/ teardown com fade
     this.worldAmbience = { ...worldAudioProfile('CIGKV'), weather: 'clear', interior: false };
-    this.ambientNodes = null;
+    // (sem loop legado aqui: o vento/chuva contínuos vivem SÓ no
+    // AmbienceEngine — ver #startAmbient removido abaixo.)
     // Task 67 — motor de ambiência por mundo (headless-safe: estado funciona
     // sem AudioContext, grafo nasce no attach() durante o init).
     this.ambience = new AmbienceEngine(this.worldAmbience.world);
@@ -53,8 +54,11 @@ export class GameAudio {
     }
     // Task 67 — ambiência viva entra no barramento 'world' (com envio wet de
     // SFX p/ o espaço do mundo — passos/tiros ecoam conforme o cenário).
+    // É a ÚNICA fonte de vento/chuva contínuos: o loop legado de ruído
+    // branco de #startAmbient (pré-F43) foi removido — ele duplicava o vento
+    // do AmbienceEngine e, sem a música (.mp3 ausentes), era o "chiado"
+    // ouvido ao vivo (ruído branco em loop, lowpass 900 Hz, ganho .26).
     this.ambience.attach(this.ctx, this.buses.world, this.buses.sfx);
-    this.#startAmbient();
     // Música por mundo (KTD): init() só roda a partir de um gesto do usuário
     // (startMatch) — o navegador já liberou áudio; retoma o slot pendente.
     this.music.unlock();
@@ -114,11 +118,9 @@ export class GameAudio {
     this.worldAmbience = { ...worldAudioProfile(worldId), weather, interior: !!interior };
     // Task 67 — o motor de ambiência (fauna/mar/fogo/urbano/reverb) segue a
     // troca de mundo; em headless (sem ctx) o estado já fica registrado.
+    // O motor reconstrói as camadas sozinho quando há ctx (setWorld) — não
+    // há mais loop legado p/ reiniciar aqui (ver #startAmbient removido).
     this.ambience?.setWorld(worldId, { weather, interior });
-    if (this.ctx) {
-      this.#stopAmbient();
-      this.#startAmbient();
-    }
     return { ...this.worldAmbience };
   }
 
@@ -132,40 +134,19 @@ export class GameAudio {
   /** Tick por frame: listener 3D, proximidade urbana e agenda de eventos. */
   ambienceTick(dt = 0, pos = {}) { return this.ambience?.tick(dt, pos); }
 
-  #stopAmbient() {
-    if (!this.ambientNodes) return;
-    for (const node of this.ambientNodes) {
-      try { node.stop?.(); } catch { /* já parado */ }
-      try { node.disconnect?.(); } catch { /* já desconectado */ }
-    }
-    this.ambientNodes = null;
-  }
-
-  #startAmbient() {
-    // Camada de vento + corpo grave do mundo, calibrados por perfil.
-    const profile = this.worldAmbience;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.#noiseBuffer(2); src.loop = true;
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = profile.filter; lp.Q.value = profile.resonance;
-    const g = this.ctx.createGain(); g.gain.value = profile.interior ? profile.wind * .45 : profile.wind;
-    const lfo = this.ctx.createOscillator(); lfo.frequency.value = .11 + profile.wind * .12;
-    const lfoG = this.ctx.createGain(); lfoG.gain.value = .018 + profile.wind * .025;
-    lfo.connect(lfoG); lfoG.connect(g.gain);
-    src.connect(lp); lp.connect(g); g.connect(this.#bus('world'));
-    src.start(); lfo.start();
-    this.ambientNodes = [src, lfo, lp, g, lfoG];
-
-    // Chuva é uma camada separada: pode ser abafada ao entrar em interiores.
-    if (profile.rain > 0 && this.worldAmbience.weather !== 'clear') {
-      const rain = this.ctx.createBufferSource();
-      rain.buffer = this.#noiseBuffer(2); rain.loop = true;
-      const hp = this.ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2100;
-      const rg = this.ctx.createGain(); rg.gain.value = profile.rain * (this.worldAmbience.interior ? .18 : .55);
-      rain.connect(hp); hp.connect(rg); rg.connect(this.#bus('world')); rain.start();
-      this.ambientNodes.push(rain, hp, rg);
-    }
-  }
+  // REMOVIDO (achado 3 do reteste ao vivo 2026-12-10 — "sem música, só
+  // chiado"): #stopAmbient/#startAmbient — loop LEGADO (pré-F43) de vento +
+  // chuva em ruído branco (2 s em loop, lowpass 900 Hz, ganho = perfil do
+  // mundo, ex. .26 no CIGKV) ligado em init() e reiniciado a cada troca de
+  // mundo. A Task 67 já entrega o MESMO vento/chuva no AmbienceEngine
+  // (vento com corpo 320 Hz + uivo + chuva por clima, por mundo e por fase
+  // do anel) — os dois loops rodavam EMPILHADOS no barramento 'world' desde
+  // o startMatch. Sem os .mp3 da música p/ mascarar, o ruído branco
+  // duplicado — sem corpo grave no falante do celular — era ouvido como
+  // estática ("chiado"), não como vento. A música em si é inocente: o
+  // MusicEngine marca o slot 'unavailable' em silêncio quando o arquivo
+  // falta (worldMusic.js, sem retentativa) — ver teste chiado-sem-musica.
+  // Não apagar o #noiseBuffer: os SFX de um tiro (bursts curtos) usam ele.
 
   shot(weapon = 'g19', distance = 0) {
     if (!this.ctx || !this.enabled) return;

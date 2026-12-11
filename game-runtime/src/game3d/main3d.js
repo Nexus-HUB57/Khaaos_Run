@@ -29,6 +29,7 @@ import { loadGfxSettings, saveGfxSettings, effectiveBaseTier } from './gfxsettin
 import { HUD, shieldStatusText, shieldExpiredStatusText } from './hud3d.js';
 import { createPostFX } from './postfx3d.js';
 import { resolveQuality, qualityTier } from './quality3d.js';
+import { setTextureAnisotropy } from './textures3d.js'; // anisotropia por tier (orçamento low-end)
 import operativeCatalog from '../../../Content/Avatars/avatar_catalog.json';
 import { officerCatalogEntries } from './officers.js';
 import { SCENARIOS, resolveScenario } from './scenarios.js';
@@ -340,6 +341,12 @@ export class Game3D {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.24;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // Anisotropia do tier, limitada ao teto real da GPU — definida ANTES de
+    // initWorld construir as texturas procedurais da cena.
+    setTextureAnisotropy(Math.min(
+      qualityTier(this.quality).anisotropy ?? 8,
+      this.renderer.capabilities.getMaxAnisotropy(),
+    ));
     // Fase 3 — perda de contexto WebGL: sem este listener, um context lost
     // (renderização por software, aba em background) deixa a tela preta sem
     // deixar rastro — hipótese aberta da Fase 2.1 (item 1). Com ele, o
@@ -413,6 +420,12 @@ export class Game3D {
   applyTierRuntime(tier) {
     if (!this.renderer) return;
     this.quality = tier;
+    // Cap de anisotropia acompanha o tier (vale p/ texturas criadas daqui
+    // em diante; as da cena atual não são refeitas numa troca adaptativa).
+    setTextureAnisotropy(Math.min(
+      qualityTier(tier).anisotropy ?? 8,
+      this.renderer.capabilities.getMaxAnisotropy(),
+    ));
     this.basePixelRatio = Math.min(devicePixelRatio, qualityTier(tier).pixelRatio);
     const q = qualityTier(tier);
     if (this.sun) {
@@ -1077,9 +1090,18 @@ export class Game3D {
     // Task 53 — protocolo OFICIAL: a entrada é a VIAGEM a bordo (embarque → rota
     // → portas → chegada → grace 15 s). A cinemática curta permanece p/ o QTE
     // de descarrilamento (suite zu-derail-qte) — não é mais a entrada.
-    this.startTrainRide();
-    // Música por mundo (KTD): a bordo toca a faixa do trem; no portal, a do mundo.
-    this.audio.playMusic(this.trainRide ? 'train' : musicSlotForWorld(this.scenario?.id));
+    // Comboio (Ckesalth/Arukheea): startTrainRide retorna cedo para o modo
+    // 'convoy' ("comboio tem a sua própria apresentação") — sem este
+    // despacho o ConvoyRide nunca era instanciado no caminho OFFLINE
+    // (regressão ao vivo 10-12: nenhum caminhão em 3D, câmera parada no
+    // spawn durante o transporte e chegada "de paraquedas"). O caminho
+    // ONLINE já despachava (online3d.syncTrainWithServer); a viagem é SÓ
+    // apresentação — regras na SSOT/autoridade.
+    if (this.sim.zuIngress?.mode === 'convoy') this.startConvoyRide();
+    else this.startTrainRide();
+    // Música por mundo (KTD): a bordo do transporte (trem ou comboio) toca
+    // a faixa do trem; no portal, a do mundo.
+    this.audio.playMusic((this.trainRide ?? this.convoyRide) ? 'train' : musicSlotForWorld(this.scenario?.id));
   }
 
   // Fase 11 — cinemática do trem do ZU (offline e online; skippable).
@@ -1237,7 +1259,16 @@ export class Game3D {
   // parte para frente; dispose só quando gone().
   #endConvoyRide(reason) {
     if (!this.convoyRide) return;
-    if (reason === 'arrived') this.hud.feed('ZU', 'COMBOIO PARADO — aguarde a parada do SEU caminhão (chegada a cada 5 s) para o desembarque em solo aberto.', 'warn');
+    if (reason === 'arrived') {
+      this.hud.feed('ZU', 'COMBOIO PARADO — aguarde a parada do SEU caminhão (chegada a cada 5 s) para o desembarque em solo aberto.', 'warn');
+      // Música por mundo (KTD): comboio parou — a faixa do mundo assume
+      // (mesma regra da chegada do trem em #endTrainRide; sem isto, quem
+      // vai até o fim da viagem no comboio fica com a faixa do trem em
+      // loop e a do mundo nunca toca — reteste 10-12: Arukheea sem
+      // "No More Quiet Cries", Ckesalth com "Golden Scars" só porque o
+      // jogador saltou antes — zuEarlyJump já trocava).
+      this.audio.playMusic(musicSlotForWorld(this.scenario?.id));
+    }
   }
 
   // Task 53/68 — HUD do protocolo por frame (countdown do grace + fases a bordo
