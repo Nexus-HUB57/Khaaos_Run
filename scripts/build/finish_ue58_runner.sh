@@ -19,6 +19,7 @@ set -euo pipefail
 
 REPO="${REPO:-Nexus-HUB57/Khaaos_Run}"
 UE5_ROOT="${UE5_ROOT:-/opt/UnrealEngine}"
+RUNNER_LABELS_REQUIRED="${RUNNER_LABELS_REQUIRED:-self-hosted,linux,x64,ue5.8,ue5}"
 UE5_WORLD_STRESS_COMMAND="${UE5_WORLD_STRESS_COMMAND:-"\"\$UE5_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd\" \"\$GITHUB_WORKSPACE/Unreal/KhaaosRun/KhaaosRun.uproject\" -nullrhi -unattended -nosplash -nopause -ExecCmds=\"Automation RunTests Khaaos.Worlds.Stress; Quit\" -testexit=\"Automation Test Queue Finished\" -log"}"
 
 command -v gh >/dev/null 2>&1 || { echo "ERRO: gh CLI ausente"; exit 1; }
@@ -29,7 +30,12 @@ total="$(printf '%s' "$runners_json" | jq -r '.total_count')"
 echo "runners no repo: ${total}"
 found=0
 while IFS=$'\t' read -r name status labels; do
-  if [[ "$labels" == *"self-hosted"* && "$labels" == *"linux"* && "$labels" == *"x64"* && "$labels" == *"ue5.8"* && "$labels" == *"ue5"* ]]; then
+  complete=1
+  IFS=',' read -ra required_labels <<< "$RUNNER_LABELS_REQUIRED"
+  for required in "${required_labels[@]}"; do
+    [[ ",$labels," == *",$required,"* ]] || complete=0
+  done
+  if (( complete == 1 )); then
     echo "  ✔ runner '$name' status=$status labels=[$labels]"
     found=1
   else
@@ -37,7 +43,7 @@ while IFS=$'\t' read -r name status labels; do
   fi
 done < <(printf '%s' "$runners_json" | jq -r '.runners[] | [.name, .status, ([.labels[].name] | join(","))] | @tsv')
 if (( found == 0 )); then
-  echo "ERRO: nenhum runner com labels ${RUNNER_LABELS_REQUIRED:-self-hosted,linux,x64,ue5.8,ue5}."
+  echo "ERRO: nenhum runner com labels ${RUNNER_LABELS_REQUIRED}."
   echo "Rode primeiro: sudo UE5_GITHUB_TOKEN=… RUNNER_PAT=\$RUNNER_PAT bash scripts/build/bootstrap_ue58_runner.sh --all"
   exit 1
 fi

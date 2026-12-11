@@ -3058,3 +3058,11 @@ Stage Summary:
 - A viagem do Zu está HABITADA: os 10 lugares do salão têm passageiros anatômicos SENTADOS com identidade e vida (respiração/micro-olhar) — fim dos volumes-caixa; o jogador pode SENTAR no próprio lugar (X) e ver o salão, os co-passageiros e a paisagem passando pelas janelas de vidro real
 - Armory/loot real (F68) e estação (F69) confirmados no ar; README sincronizado com o estado real do projeto (snapshot + seção do trem)
 - Contratos preservados: _torsoIM/_headIM F70, cameraPose cinema, autoridade/sim intocados
+
+## Sessão 2026-12-11 — FIX boot de produção: worldMusic fora dos chunks (TDZ)
+
+- Sintoma ao vivo (gcodegames.top, teste no navegador + reprodução manual): menu abre, mas SALTAR NO CAOS/APERTAR CINTO não iniciam a partida; seletor de operativo eternamente "CARREGANDO…" vazio; canvas escuro. Dev local funcionava (36 operativos, 5 cenários).
+- Causa raiz (build prod local + sourcemap): `ReferenceError: Cannot access 'oo' before initialization` em audio3d.js:35 (`new MusicEngine()`) durante o bootstrap (main3d.js:3086). worldMusic.js era o único módulo de src/game3d fora de vite.game-chunks.json → chunk "game-other"; o ciclo pack-00 × game-other executava o bootstrap antes de inicializar MusicEngine (TDZ). Dev não reproduz (sem manualChunks).
+- Fix: worldMusic.js → game-pack-00 (mesmo pack de main3d/audio3d/audiomix).
+- Guarda: test/build-chunks.test.js — mapa de chunks TOTAL (todo .js de src/game3d com chunk explícito) + worldMusic no mesmo pack do audio3d.
+- Verificação: build prod + preview headless: 36 operativos, 5 cenários, clique em SALTAR NO CAOS inicia a partida (zuOpen=false, started=true), zero pageerrors, screenshot de gameplay no trem do Zu. Testes relacionados 33/33.
