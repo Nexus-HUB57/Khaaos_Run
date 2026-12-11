@@ -94,6 +94,7 @@
 //     tremor + som, dano leve (≤10 VL) só a bordo. Nunca mata sozinho, nunca
 //     trava portas/salto/combate — quem saltou antes escapa.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'; // Reteste 10-12 — viseira fundida no capacete do passageiro
 import { ZU_TRAIN, zuTrainPhase, doorWindowOpen, trainPoseAtInto, trainDoorJumpPose } from '../shared/zuTrain.js';
 import { ZU_ARMORY } from '../shared/zuArmory.js';
 import { RARITIES } from '../shared/weapons.js';
@@ -137,6 +138,43 @@ function mat(color, { metal = 0.55, rough = 0.55, emissive = null, emissiveInten
     emissive: emissive ?? color, emissiveIntensity,
     transparent: opacity < 1, opacity,
   });
+}
+
+// Reteste 10-12 (achado 3) — NARIZ e QUEIXO esculpidos no crânio do
+// passageiro (deslocamento gaussiano de vértices, mesma gramática do
+// sculptSkullGeo de heads3d.js, em miniatura): a esfera lisa não tinha
+// PERFIL — de lado, a cabeça era um círculo perfeito e, de frente, uma
+// bola sem rosto. Esfera 12×10 (era 10×8): a coluna de vértices em
+// phi=270° é o centro da face (frente −z). Nariz em θ≈108° (+1,4 cm),
+// ponte em θ≈90° (+0,5 cm), queixo em θ≈144° (+1,0 cm). +80 tris por
+// cabeça, zero draw call nova; a cabeça continua SphereGeometry (o teste
+// F72 pinava o tipo) e r .15 (os testes de dourado pinam o raio). A luz
+// da cabine (PointLight 0xffd9a0, int 16) NÃO muda: com o capacete real
+// cobrindo 2/3 da cabeça e o rosto esculpido abaixo, a pele lê como pele
+// sob ela — o dourado era a bola lisa, não a lâmpada.
+function sculptPassengerHead(geo) {
+  const pos = geo.attributes.position;
+  const bumps = [
+    // [x, y, z, amplitude, sigma] — alvos NA superfície da esfera r .15
+    [0, -0.046, -0.143, 0.014, 0.035], // ponta do nariz (θ≈108°)
+    [0, -0.005, -0.150, 0.005, 0.028], // ponte do nariz (θ≈90°)
+    [0, -0.121, -0.088, 0.010, 0.035], // queixo/mento (θ≈144°)
+  ];
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    if (z >= -0.02) continue; // só a face (frente −z)
+    let d = 0;
+    for (const [bx, by, bz, amp, sig] of bumps) {
+      const dx = x - bx, dy = y - by, dz = z - bz;
+      d += amp * Math.exp(-(dx * dx + dy * dy + dz * dz) / (2 * sig * sig));
+    }
+    if (d <= 0) continue;
+    const len = Math.hypot(x, y, z) || 1;
+    const k = 1 + d / len;
+    pos.setXYZ(i, x * k, y * k, z * k);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
 }
 
 export class TrainRide {
@@ -224,7 +262,7 @@ export class TrainRide {
     const CRATE = mat(0x3d4436, { metal: .25, rough: .8 });
     const CLASP = mat(0x42d9de, { metal: .3, rough: .3, emissive: 0x42d9de, emissiveIntensity: 1.0 });
     const FLOOR_C = mat(0x3a3f49, { metal: .3, rough: .7 });
-    const PEOPLE = mat(0xffffff, { metal: .02, rough: .75 }); // F72 — cor por INSTÂNCIA (colete/pele do operativo)
+    const PEOPLE = mat(0xffffff, { metal: .02, rough: .92 }); // F72 — cor por INSTÂNCIA (colete/pele do operativo). Reteste 10-12 (achado 3): rough .75 → .92 — a pele fosca não pode ter o brilho especular da luz âmbar da cabine a 1 m do crânio; o brilho liso sobre a cor quente era metade da leitura de "ouro".
     // F9a — REVESTIMENTO do interior (derivado do tema do mundo; default CIGKV
     // = valores exatos pré-Fase 9a): lambril rebitado, banco de aço militar e
     // ripas — tinta descascada da errata p. 44, não um salão novo.
@@ -248,6 +286,30 @@ export class TrainRide {
     this._lastTrackTotal = -1;
 
     // geometrias compartilhadas (peças repetidas → InstancedMesh)
+    // Reteste 10-12 (achado 3) — CAPACETE MILITAR de verdade, não tigela:
+    // a calota da #483 era uma meia-esfera perfeita com o rebordo EXATO no
+    // equador — de qualquer ângulo lateral, um semicírculo preto pousado na
+    // bola de pele. A gramática agora é a da cabeça canônica (heads3d.js:
+    // casco + aba + banda + trilhos + suporte NVG + viseira): saia traseira
+    // e lateral que desce ABAIXO do equador (cobre orelhas e nuca, rosto
+    // livre), aba frontal, suporte de NVG na testa, trilhos laterais e a
+    // viseira balística MAIOR e mais saliente (.22×.075×.04, 3,8 cm à
+    // frente da pele — a de .19×.05 sumia a 2 m no celular). Tudo FUNDIDO
+    // numa só geometria, um só material DARK, um só coletor: zero draw
+    // call nova (teto de 147 intacto) e zero escrita por frame. A linha da
+    // boca fecha a leitura de rosto abaixo da viseira. Frente = −z (cânone
+    // heads3d): viseira, aba e NVG ficam em −z e a saia cobre a METADE
+    // TRASEIRA (phi 0..π = lados + nuca, rosto livre).
+    const helmetGeo = mergeGeometries([
+      new THREE.SphereGeometry(.165, 12, 8, 0, Math.PI * 2, 0, Math.PI * .5), // casco: topo do crânio
+      new THREE.SphereGeometry(.166, 8, 2, 0, Math.PI, 1.35, 0.5), // saia: abaixo do equador atrás/lados (θ 77°..106°)
+      new THREE.BoxGeometry(.24, .025, .08).translate(0, .075, -.155), // aba frontal (quebra o círculo do casco)
+      new THREE.BoxGeometry(.05, .04, .035).translate(0, .125, -.14), // suporte NVG na testa
+      new THREE.BoxGeometry(.03, .045, .12).translate(.148, .06, 0), // trilho lateral D
+      new THREE.BoxGeometry(.03, .045, .12).translate(-.148, .06, 0), // trilho lateral E
+      new THREE.BoxGeometry(.22, .075, .04).translate(0, .005, -.175), // viseira balística: olhos, frente −z
+      new THREE.BoxGeometry(.05, .008, .02).translate(0, -.10, -.122), // linha da boca
+    ]);
     const geo = {
       body: new THREE.BoxGeometry(WAGON_LEN, 2.55, 3.4),
       cap: new THREE.CylinderGeometry(1.7, 1.7, WAGON_LEN + .1, 14),
@@ -285,13 +347,18 @@ export class TrainRide {
       // crânio oval (fim dos volumes-caixa) e membros em CÁPSULA com juntas
       // esféricas — a anatomia SENTADA é matemática pura da SSOT (zuRideFx).
       torso: new THREE.CylinderGeometry(.30, .24, .68, 10),
-      head: new THREE.SphereGeometry(.15, 10, 8),
+      head: new THREE.SphereGeometry(.15, 12, 10), // Reteste 10-12 (achado 3): 12×10 p/ o nariz/queixo esculpidos (coluna de vértices no centro da face)
       // Reteste 08-12 — CAPACETE do passageiro (calota superior da cabeça):
       // a #460 cobriu a cabeça canônica (heads3d), o proxy LOD (lod3d) e o
       // corpo GLB — mas NÃO este quarto caminho: o passageiro sentado do Zu
       // (cabeça = esfera instanciada com material metálico). A calota escura
       // é o elemento de leitura do capacete (mesma gramática da #460).
-      helmet: new THREE.SphereGeometry(.165, 12, 8, 0, Math.PI * 2, 0, Math.PI * .5),
+      // Reteste 10-12 (achado 3) — a calota virou CAPACETE MILITAR fundido
+      // (helmetGeo, acima: saia + aba + NVG + trilhos + viseira maior +
+      // linha da boca): a meia-esfera perfeita com o rebordo no equador lia
+      // como TIGELA PRETA pousada na bola de pele. +~120 tris por capacete,
+      // zero draw call nova.
+      helmet: helmetGeo,
       pelvis: new THREE.SphereGeometry(.17, 10, 8),
       thigh: new THREE.CapsuleGeometry(.082, .2, 3, 8),
       shin: new THREE.CapsuleGeometry(.062, .26, 3, 8),
@@ -311,6 +378,7 @@ export class TrainRide {
     // F72 — proporções dos volumes: tronco elíptico (V-taper em profundidade),
     // crânio oval com queixo, pelve elíptica (quadril humano — não esfera)
     geo.torso.scale(1, 1, .62);
+    sculptPassengerHead(geo.head); // nariz+queixo ANTES da ovalização (espaço pré-escala)
     geo.head.scale(1, 1.18, 1.05);
     geo.helmet.scale(1, 1.18, 1.05); // mesma oval da cabeça (calota veste o crânio)
     geo.pelvis.scale(1.25, .85, 1.05);
@@ -477,7 +545,7 @@ export class TrainRide {
 
     // ---- vagões de passageiros: carcaça + calota + janelas + portas + lituraria ----
     const vestColors = [0x4a6b8a, 0x6b4a4a, 0x506b4a, 0x5a4a6b, 0x6b5f4a, 0x44596b, 0x6b6b4a];
-    const skinColors = [0xd9a06b, 0x8a5a3b, 0xe8b98a];
+    const skinColors = [0xcb9266, 0x825636, 0xdcac82]; // Reteste 10-12 (achado 3): tons de pele menos saturados de laranja (o reteste de navegador via "rosto laranja" — laranja + luz âmbar 0xffd9a0 lia dourado no celular)
     // comum a TODOS os vagões (incl. o da câmera): calota, AC, lituraria, stripe, saias
     const dressWagonCommon = (w) => {
       const cx = WAGON_CX(w);
@@ -724,10 +792,18 @@ export class TrainRide {
         dummy.position.set(sx, FLOOR_Y + .65, sz); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
         torsoIM.setMatrixAt(g, dummy.matrix);
         torsoIM.setColorAt(g, color.setHex(seatHex));
-        dummy.position.set(sx, FLOOR_Y + 1.14, sz); dummy.updateMatrix();
+        // Reteste 10-12 (achado 3) — a cabeça/capacete OLHA para a face do
+        // lugar (ry = π p/ face +1): a viseira e o nariz esculpido são
+        // direcionais (frente −z) e a matriz antiga usava só o headYaw
+        // (±.16), então a fileira −Z (face +1, METADE dos passageiros)
+        // andava com a viseira NA NUCA e a pele nua para o corredor — a
+        // bola dourada que o celular via. O capacete segue a MESMA matriz.
+        dummy.position.set(sx, FLOOR_Y + 1.14, sz);
+        dummy.rotation.set(0, face >= 0 ? Math.PI : 0, 0);
+        dummy.updateMatrix();
         headIM.setMatrixAt(g, dummy.matrix);
         headIM.setColorAt(g, color.setHex(skinHex));
-        helmetIM.setMatrixAt(g, dummy.matrix); // calota na MESMA matriz da cabeça
+        helmetIM.setMatrixAt(g, dummy.matrix); // capacete na MESMA matriz da cabeça
       } else {
         hide(bucket.pelvis, g);
         for (const im of [bucket.thigh, bucket.shin, bucket.foot, bucket.upperArm, bucket.forearm, bucket.hand]) { hide(im, g * 2); hide(im, g * 2 + 1); }
@@ -1002,7 +1078,7 @@ export class TrainRide {
         dummy.updateMatrix();
         this._torsoIM.setMatrixAt(g, dummy.matrix);
         dummy.position.set(st.sx, FLOOR_Y + 1.14 + br.bobY * 1.15, st.sz);
-        dummy.rotation.set(0, br.headYaw, 0);
+        dummy.rotation.set(0, (st.face >= 0 ? Math.PI : 0) + br.headYaw, 0); // viseira/nariz p/ a face do lugar (achado 3)
         dummy.updateMatrix();
         this._headIM.setMatrixAt(g, dummy.matrix);
         if (this._helmetIM) this._helmetIM.setMatrixAt(g, dummy.matrix); // capacete segue a cabeça

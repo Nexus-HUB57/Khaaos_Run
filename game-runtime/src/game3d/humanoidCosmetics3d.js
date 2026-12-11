@@ -274,7 +274,13 @@ export function buildHumanoidCosmetics(look) {
     case 'headset': {
       const band2 = mesh(GEO.headset, darkMat, 'hg_headset');
       band2.position.set(0, .06, 0);
-      const cupL = mesh(new THREE.CylinderGeometry(.035, .035, .02, 10), trimMat, 'hg_cupL');
+      // Reteste 10-12 (achado 2) — os copos eram trimMat (dourado emissivo):
+      // dois discos DOURADOS nas laterais da cabeça lisa do GLB, no avatar
+      // do jogador (KHAEL VANCE usa headset). Mesma doutrina da F9b, que já
+      // tirou o dourado da viseira: ouro emissivo na cabeça some como bola
+      // dourada à distância; o acento dourado da identidade fica só no
+      // filete da viseira (hg_visor_trim). Copos agora escuros (darkMat).
+      const cupL = mesh(new THREE.CylinderGeometry(.035, .035, .02, 10), darkMat, 'hg_cupL');
       cupL.rotation.z = Math.PI / 2;
       cupL.position.set(.085, 0, 0);
       const cupR = cupL.clone();
@@ -289,7 +295,11 @@ export function buildHumanoidCosmetics(look) {
     }
     case 'goggles':
     case 'monocle': {
-      const v = mesh(GEO.visor, look.headgear === 'monocle' ? trimMat : darkMat, 'hg_goggles');
+      // Reteste 10-12 (achado 2) — o monóculo usava trimMat (barra DOURADA
+      // emissiva sobre o rosto liso do GLB): o mesmo defeito que a F9b já
+      // corrigiu na viseira do capacete. Viseira escura nos dois casos; o
+      // acento dourado da identidade fica só no filete (hg_visor_trim).
+      const v = mesh(GEO.visor, darkMat, 'hg_goggles');
       v.position.set(look.headgear === 'monocle' ? .04 : 0, .015, -.07);
       if (look.headgear === 'monocle') v.scale.set(.45, 1, 1);
       anchor(v, 'head', look.headgear === 'monocle' ? [.05, .045, -.09] : [0, .045, -.09]);

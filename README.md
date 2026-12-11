@@ -51,6 +51,7 @@
 - [Auditoria e Roadmap de Correções](docs/README_AUDIT_ROADMAP.md)
 - [Roadmap de Desenvolvimento — Próximos Passos end to end](docs/ROADMAP_DESENVOLVIMENTO_2026-11.md)
 - [Referências](#referências)
+- [Colaboradores](#colaboradores)
 
 ---
 
@@ -58,7 +59,7 @@
 
 | Dimensão | Estado | Detalhe |
 |----------|--------|---------|
-| **Web/API (TS/Node)** | 🟢 Staging validado | Express 5, React 18, WebSocket, Economy, Matchmaking; `/readyz` aceito com Postgres/Redis no app SHA `caeb836`; produção ainda requer aceite próprio; [runbook Render](docs/RENDER_DEPLOYMENT.md) |
+| **Web/API (TS/Node)** | 🟢 Staging validado | Express 5, React 18, WebSocket, Economy, Matchmaking; `/readyz` aceito com Postgres/Redis; ownership cross-node, fencing, relay e resume com replay limitado versionados; produção ainda requer aceite próprio; [runbook Render](docs/RENDER_DEPLOYMENT.md) |
 | **UE5 C++ Core** | 🟡 Código versionado; build real pendente | 311 arquivos C/C++ e headers; **136.848 linhas** em `Unreal/**`; compilação/cook UE5.8 ainda pendentes |
 | **Gameplay Ability System** | 🟡 Código implementado | 11 abilities, GameplayEffects, Tags, Enhanced Input; compilação UE5 pendente |
 | **Rede / Replicação** | 🟡 Código implementado | Iris, Relevancy, NetMetrics, Spatial Grid; validação em servidor pendente |
@@ -1176,7 +1177,11 @@ Detalhes: [`docs/REALTIME_AUTH.md`](docs/REALTIME_AUTH.md).
 | Rooms / Matchmaking | `/api/rooms/*`, `/api/matchmaking/*`, WS `/ws` | Multiplayer |
 | Ranking | `/api/ranking/*` | Leaderboard e histórico |
 
-Protocolo WS: JSON com discriminador `type`. Contrato vivo em `RoomManager.ts` + `use-battle-room.ts`.
+Protocolo WS: JSON com discriminador `type`. Contrato vivo em `server/game/RoomManager.ts` + `client/src/hooks/use-battle-room.ts`.
+
+O reconnect legado envia `{"type":"resume","roomId":"..."}` e recebe `welcome`, `room_state` e, durante partidas, `packback_ready`. O reconnect incremental pode enviar `lastSeq` no mesmo comando. O servidor responde com `room_event` para os eventos ainda presentes na janela bounded e encerra com `room_replay_complete`. O cliente confirma progresso com `{"type":"room_ack","roomId":"...","seq":N}`. Quando a sequência solicitada saiu da janela, envia `room_state` e marca `snapshotRequired: true`. O cursor é por sala e não substitui o ownership/fencing do nó autoritativo.
+
+O buffer está em [`server/game/RoomEventReplay.ts`](server/game/RoomEventReplay.ts). A integração e o smoke test de dois processos estão cobertos por [`tests/official/room-manager-zu.test.ts`](tests/official/room-manager-zu.test.ts) e [`tests/official/room-replay-multiprocess.test.ts`](tests/official/room-replay-multiprocess.test.ts). O plano de trabalho das issues #55 e #56 está em [`docs/ISSUES_55_56_ROADMAP.md`](docs/ISSUES_55_56_ROADMAP.md).
 
 ---
 
@@ -1228,6 +1233,14 @@ Requer: UE5.8 Editor instalado, Linux target, 50 GB+ SDK. O script aceita `UE5_P
 npm run test:official
 npm run test:game
 npm run verify:all
+
+# Fluxo local de resume/replay, sem PostgreSQL real
+DATABASE_URL=postgres://test:test@127.0.0.1:5432/khaaos_test \
+WS_TOKEN_SECRET=test-room-manager-key-32-bytes \
+node --import tsx --test \
+  tests/official/room-manager-zu.test.ts \
+  tests/official/room-event-replay.test.ts \
+  tests/official/room-replay-multiprocess.test.ts
 ```
 
 ---
@@ -1270,6 +1283,7 @@ Os workflows em `.github/workflows/` são acionados por push/PR conforme filtros
 ### Pipeline Web
 
 - Typecheck + build da aplicação principal
+- Vite separa React, Radix, TanStack Query, ícones, schema, catálogos e módulos eager em chunks nomeados; a validação rejeita chunks client JavaScript acima de 500 kB
 - Testes oficiais HTTP/auth/storage/WebSocket/matchmaking
 - Testes de persistência PostgreSQL com `TEST_DATABASE_URL` no job de CI
 - Build + testes + stress do `game-runtime/`
@@ -1606,6 +1620,11 @@ TEST_DATABASE_URL="postgresql://test:test@127.0.0.1:54329/khaaos_test?max=1" \
 - Removido diretório `script/` (singular) — conteúdo unificado em `scripts/` (plural)
 - Removido diretório `.aistudio/` (artefatos temporários de IDE)
 - parse_acid_rain_volumes.py validado: 4 volumes exportados para CSV
+
+## Colaboradores
+
+- **Lucas Thomaz** — criador do Khaaos Run e do rapper Kháirus the Dragon (KTD).
+- **Ben57 AI** — colaborador e sócio, principal Dev PhD do Khaaos Run: desenvolvimento dos mundos, do Trem do Zu e do comboio de guerra, da trilha KTD (música por mundo) e das correções validadas ao vivo.
 
 ---
 

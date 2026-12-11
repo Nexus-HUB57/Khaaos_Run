@@ -409,15 +409,20 @@ export class AmbienceEngine {
         o.connect(g); g.connect(dest); o.start(); nodes.push(o, g);
         return o;
       };
-      const noiseSrc = () => {
-        const s = ctx.createBufferSource(); s.buffer = this.#noise(.6 + this._rng.next() * .9);
+      const noiseSrc = (dur = null) => {
+        const s = ctx.createBufferSource();
+        // Vento usa loop LONGO (4 s): o loop curto (0,6–1,5 s) de ruído branco
+        // se repetia audível como estática cíclica no falante do celular —
+        // parte do "chiado" do reteste ao vivo 2026-12-10 (achado 3). As
+        // demais camadas mantêm o loop curto (eventos, não cama contínua).
+        s.buffer = this.#noise(dur ?? (.6 + this._rng.next() * .9));
         s.loop = true; s.start(); nodes.push(s); return s;
       };
       if (id === 'wind') {
         const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cfg.body; lp.Q.value = .6;
-        noiseSrc().connect(lp); lp.connect(gain);
+        noiseSrc(4).connect(lp); lp.connect(gain);
         const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = cfg.howl; bp.Q.value = cfg.howlQ;
-        noiseSrc().connect(bp); bp.connect(gain);
+        noiseSrc(4).connect(bp); bp.connect(gain);
         this._windHowl = bp; this._windHowlAt = 0;
         lfo(.07 + this._rng.next() * .06, gain.gain.value * .3, gain.gain);
         if (cfg.sand) { // chiado de areia na duna (Ckesalth)
