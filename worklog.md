@@ -3058,3 +3058,17 @@ Stage Summary:
 - A viagem do Zu está HABITADA: os 10 lugares do salão têm passageiros anatômicos SENTADOS com identidade e vida (respiração/micro-olhar) — fim dos volumes-caixa; o jogador pode SENTAR no próprio lugar (X) e ver o salão, os co-passageiros e a paisagem passando pelas janelas de vidro real
 - Armory/loot real (F68) e estação (F69) confirmados no ar; README sincronizado com o estado real do projeto (snapshot + seção do trem)
 - Contratos preservados: _torsoIM/_headIM F70, cameraPose cinema, autoridade/sim intocados
+
+## Sessão 2026-12-11 — Realismo PhD: atmosfera canônica por mundo + anisotropia por tier
+
+Task: missão do Lucas — otimizar no mais alto nível de realismo os cenários/gráficos de todos os mundos usando as referências canônicas (autonomia plena, outros devs ativos; entrega em PR p/ merge manual do time).
+
+Auditoria (P0/P1 errata/Fase 2.2 × código atual): as Fases 3/4a/4b/5/6 fecharam a maior parte dos gaps de identidade (inventário Barburhen, templo Angkor, pumpjack/resort, remoção do quantum, trem por mundo). Restava o item 1 da P0 na camada do céu: halo/disco solares laranja fixos no shader, nuvens rosa-crepúsculo '#d8b8a8' em todos os mundos, estrelas visíveis de dia e a mesma densidade de névoa (0,0026) para esporos/poeira/porto. Anisotropia fixa em 8× inclusive no tier low.
+
+Implementado:
+- world3d.js: ATMOSPHERE_PROFILES por mundo (névoa, halo/disco solar, cor/opacidade de nuvem, estrelas) a partir do cânone — CIGKV dia claro sem estrela, Barburhen halo verde-doente, Priadus esporos 0,0034 com piso de visibilidade, Ckesalth halo âmbar máximo, Arukheea porto cinza com halo mínimo (errata p.38). Uniforms no shader do céu (custo zero/frame), nuvens e FogExp2 consomem o perfil; pins CIGKV 0,0026/Barburhen 0,0036 intactos.
+- quality3d.js + textures3d.js + main3d.js: anisotropia por tier (low 2×, medium 4×, high 8×), limitada ao teto real da GPU, definida antes de construir a cena e acompanhando troca adaptativa de tier. Micro-detalle PBR em 4× (close-up).
+
+Testes:
+- test/realismo-atmosfera-mundos.test.js (NOVO, 6): perfis completos/distintos, cânone (dia claro sem estrela, porto sem halo laranja, deserto com calor), piso de visibilidade da névoa, buildScene aplicando céu/nuvem/névoa nos 5 mundos, anisotropia por tier com clamp.
+- Suítes relacionadas verdes (realism-f41, fase12, fidelity, worldmarks, districts, gfx, fases 3/4a/4b/5) e build vite OK. UE5.8 segue pendente de runner licenciado/GPU — nada aqui declara o UE operacional.
