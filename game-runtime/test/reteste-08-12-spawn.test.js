@@ -5,14 +5,17 @@
 //     entrava no combate com ZERO proteção, com os 12 bots desembarcados na
 //     mesma plataforma (bot mais próximo a 3 m). Jogador parado: nocaute em
 //     15,5 s e eliminação em 22,5 s após o desbloqueio.
-//   • Portal (Barburhen): SEM grace, SEM escudo e SEM trava de combate —
-//     combatLockedUntil = 0 desde o tick 0. Jogador parado: nocaute <5 s,
-//     eliminação em ~11 s de jogo.
+//   • Portal (Barburhen, na época): SEM grace, SEM escudo e SEM trava de
+//     combate — combatLockedUntil = 0 desde o tick 0. Jogador parado:
+//     nocaute <5 s, eliminação em ~11 s de jogo.
 // Correção: escudo renovado por 15 s no desbloqueio do trem (e 15 s desde o
 // início no portal) + proteção de spawn de 30 s (bots erram ×1,5 e causam
 // ×0,5 de dano contra o jogador HUMANO — não afeta bot-vs-bot).
 // Medido após a correção (mesma seed): trem parado 33,5 s/40,5 s; trem
 // correndo para o centro: sem nocaute em 180 s; portal parado 25,0 s/32,1 s.
+// Decisão do Lucas (2026-12-09): trem nos 4 mundos — o modo portal sai.
+// Os testes de portal abaixo viraram equivalentes de TREM para Barburhen
+// (embarque a bordo, combate travado, escudo no pouso/desbloqueio).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { KhaaosSim3D, SPAWN_PROTECTION } from '../src/game3d/sim3d.js';
@@ -58,34 +61,33 @@ test('reteste-08-12 spawn (trem): jogador parado sobrevive mais que o dobro do t
   assert.ok(secondsAfterUnlock !== null && secondsAfterUnlock >= 28, `nocaute parado deve levar >= 28 s após o desbloqueio (medido: ${secondsAfterUnlock} s)`);
 });
 
-test('reteste-08-12 spawn (portal): no início o jogador já nasce com escudo de 15 s e proteção de 30 s', () => {
+// Decisão do Lucas (2026-12-09): trem nos 4 mundos — o modo portal sai.
+// Barburhen embarca no Zu: no start o jogador está a bordo (escudo
+// zerado, proteção zerada), com o combate travado até a chegada + 15 s.
+// O equivalente de trem do antigo teste do portal (escudo 15 s + proteção
+// 30 s no start, sem trava de combate).
+test('reteste-08-12 spawn (trem Barburhen): no embarque o combate está travado e o jogador a bordo', () => {
   const sim = new KhaaosSim3D({ seed: 'BARBURHEN-3D-01', botCount: 12, scenarioId: 'Barburhen' });
   sim.start('belt');
-  assert.equal(sim.player.zuShieldT, ZU_TRAIN.GRACE_S, 'escudo de pouso no portal');
-  assert.equal(sim.spawnProtectT, SPAWN_PROTECTION.seconds, 'proteção de spawn no portal');
-  assert.equal(sim.combatLockedUntil, 0, 'portal segue sem trava de combate (a proteção é o escudo + a rampa)');
+  assert.equal(sim.player.trainOnboard, true, 'jogador a bordo no embarque');
+  assert.equal(sim.player.zuShieldT, 0, 'escudo zerado no embarque (só entra em vigor no pouso)');
+  assert.equal(sim.spawnProtectT, 0, 'proteção de spawn só liga no desbloqueio');
+  assert.equal(sim.combatLockedUntil, 31, 'combate travado até a chegada + 15 s (31 s)');
+  assert.equal(sim.trainT, 0, 'viagem a bordo desde o start');
 });
 
-test('reteste-08-12 spawn (portal): o escudo protege o jogador parado nos primeiros 15 s (antes: nocaute <5 s)', () => {
+// Equivalente de trem do antigo teste do portal: a bordo, nenhum dano de
+// bot pode entrar (o combate está travado); no desbloqueio o escudo
+// renova por 15 s e a proteção liga por 30 s — o jogador parado não é
+// nocauteado antes do desbloqueio (antes, no portal sem trava: <5 s).
+test('reteste-08-12 spawn (trem Barburhen): jogador parado não é nocauteado antes do desbloqueio', () => {
   const sim = new KhaaosSim3D({ seed: 'BARBURHEN-3D-01', botCount: 12, scenarioId: 'Barburhen' });
   sim.start('belt');
-  // 15 s de jogo sob o escudo: nenhum dano de bot pode entrar (o escudo
-  // bloqueia #damagePlayer); a chuva ácida de Barburhen pode roer ~1–2 VL.
-  for (let i = 0; i < 30 * 15; i++) sim.step(blank(), DT);
-  assert.ok(sim.player.alive && !sim.player.knocked, 'jogador parado vivo e íntegro após 15 s de escudo');
-  assert.ok(sim.player.life > 90, `vida preservada sob o escudo (medida: ${sim.player.life})`);
-  // Depois do escudo, a rampa de 30 s ainda segura o dano; qualquer nocaute
-  // posterior tem de vir depois dos 15 s de escudo (na sonda: 25 s).
-  let knockTick = -1;
-  let ticks = 0;
-  while (ticks < 30 * 105 && knockTick < 0) {
-    sim.step(blank(), DT);
-    ticks++;
-    if (sim.player.knocked || !sim.player.alive) knockTick = ticks;
-  }
-  if (knockTick >= 0) assert.ok(knockTick * DT > 0, 'nocaute, se ocorrer, é após o escudo');
-  // Se não houve nocaute em 105 s, o teste também passa: o jogador parado
-  // sobreviveu à janela inteira de proteção + rampa.
+  while (!sim.combatUnlockedAnnounced && sim.tick < 30 * 120) sim.step(blank(), DT);
+  assert.ok(sim.combatUnlockedAnnounced, 'o desbloqueio deve ocorrer');
+  assert.ok(sim.player.alive && !sim.player.knocked, 'jogador parado vivo e íntegro até o desbloqueio');
+  assert.ok(sim.player.zuShieldT > 14.5, `escudo renovado no desbloqueio (medido: ${sim.player.zuShieldT})`);
+  assert.ok(sim.spawnProtectT > 29.5, `proteção de spawn ligada por 30 s (medido: ${sim.spawnProtectT})`);
 });
 
 test('reteste-08-12 spawn: a proteção de spawn decai e acaba (não é imunidade permanente)', () => {
@@ -116,11 +118,16 @@ test('reteste-08-12 spawn (room3d): no desbloqueio do trem a sala renova o escud
   assert.ok(room.spawnProtectUntil > Date.now(), 'proteção de spawn ligada na sala');
 });
 
-test('reteste-08-12 spawn (room3d): no portal a sala já nasce com escudo e proteção', () => {
+// Decisão 09-12: a sala de Barburhen embarca no trem (não nasce mais
+// no portal com escudo + proteção no start — a bordo, o escudo é zerado
+// e a proteção só liga no desbloqueio).
+test('reteste-08-12 spawn (room3d): no trem de Barburhen a sala nasce a bordo, com combate travado', () => {
   const room = new MatchRoom3D({ id: 'spawn-portal-test', seed: 'TESTE-3D', region: 'sa-east', capacity: 16, botFill: 1, airdrop: false, scenarioId: 'Barburhen' });
   room.addPlayer('p1', 'JOGADOR-1');
   assert.ok(room.start('p1', 'belt'));
   const p = room.humans.get('p1');
-  assert.equal(p.zuShieldT, ZU_TRAIN.GRACE_S, 'escudo de pouso no portal');
-  assert.ok(room.spawnProtectUntil > Date.now(), 'proteção de spawn ligada no portal');
+  assert.equal(p.trainOnboard, true, 'humano a bordo no embarque');
+  assert.equal(p.zuShieldT, 0, 'escudo zerado no embarque (só entra em vigor no pouso)');
+  assert.equal(room.spawnProtectUntil, 0, 'proteção de spawn só liga no desbloqueio');
+  assert.ok(room.combatLockedUntil > Date.now(), 'combate travado até a chegada + 15 s');
 });
