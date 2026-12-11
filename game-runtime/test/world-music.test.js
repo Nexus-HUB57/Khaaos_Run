@@ -251,6 +251,54 @@ test('fiação: main3d troca a faixa no lobby, trem, salto, chegada, pulso final
   ]) assert.ok(src.includes(hook), `main3d.js deve conter: ${hook}`);
 });
 
+// ---------- Chegada do transporte: trem E comboio trocam p/ a faixa do mundo ----------
+
+// Reteste ao vivo 10-12 (navegador desktop, 21:09–21:19): em Ckesalth a
+// faixa do mundo ("Golden Scars") tocou após o pouso, mas em Arukheea a do
+// mundo ("No More Quiet Cries") NUNCA apareceu — o HUD ficou na faixa do
+// trem ("No One Saved Me a Seat") e depois na do lobby. Causa: #endTrainRide
+// ('arrived') trocava p/ a faixa do mundo, mas #endConvoyRide ('arrived')
+// só alimentava o feed — sem playMusic. No comboio (Ckesalth/Arukheea), a
+// única rota p/ a faixa do mundo era o salto antecipado (zuEarlyJump): em
+// Ckesalth o jogador saltou antes da parada; em Arukheea foi até o fim da
+// viagem e ficou com a faixa do trem em loop. Regra travada aqui: a chegada
+// do transporte — trem OU comboio — troca p/ a faixa do mundo do cenário.
+
+test('chegada do comboio troca p/ a faixa do mundo (paridade com o trem) — reteste 10-12 Arukheea', () => {
+  const src = readFileSync(new URL('../src/game3d/main3d.js', import.meta.url), 'utf8');
+  // Extrai o corpo de cada handler (do cabeçalho até o fechamento do método).
+  const blockOf = (method) => {
+    const start = src.indexOf(`${method}(reason) {`);
+    assert.ok(start >= 0, `main3d.js deve conter ${method}`);
+    const end = src.indexOf('\n  }\n', start);
+    assert.ok(end > start, `fechamento de ${method} não encontrado`);
+    return src.slice(start, end);
+  };
+  for (const method of ['#endTrainRide', '#endConvoyRide']) {
+    const block = blockOf(method);
+    assert.ok(block.includes("if (reason === 'arrived')"), `${method}: só troca na chegada`);
+    assert.ok(
+      block.includes('this.audio.playMusic(musicSlotForWorld(this.scenario?.id))'),
+      `${method}: na chegada, a faixa do mundo assume (slot do cenário)`,
+    );
+  }
+});
+
+test('motor: a bordo toca a faixa do trem; na chegada do comboio assume a do mundo (Arukheea)', () => {
+  const { e, players } = engine();
+  e.unlock();
+  e.play('train');
+  assert.equal(e.snapshot().slot, 'train');
+  assert.equal(e.nowPlayingLabel, '♪ No One Saved Me a Seat — KTD');
+  // A chegada do comboio chama playMusic(musicSlotForWorld('Arukheea')):
+  // o motor troca p/ o slot do mundo sem reiniciar nada fora dele.
+  e.play(musicSlotForWorld('Arukheea'));
+  assert.equal(e.snapshot().slot, 'Arukheea');
+  assert.equal(e.snapshot().status, 'playing');
+  assert.equal(players.at(-1).src, 'assets/music/arukheea-no-more-quiet-cries.mp3');
+  assert.equal(e.nowPlayingLabel, '♪ No More Quiet Cries — KTD');
+});
+
 test('fiação: HUD tem "tocando agora", index tem o slider/mudo e o CSS tem o estilo', () => {
   const hud = readFileSync(new URL('../src/game3d/hud3d.js', import.meta.url), 'utf8');
   assert.ok(hud.includes('setNowPlaying(label)'), 'hud3d.js: setNowPlaying');

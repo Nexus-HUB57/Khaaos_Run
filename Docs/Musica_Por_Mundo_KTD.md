@@ -60,10 +60,10 @@ ao vivo da música só é possível depois que os áudios chegarem.
   para a música.
 - `src/game3d/main3d.js`: o primeiro clique/tecla desbloqueia a faixa do
   lobby; `startMatch` troca p/ `train` (trem) ou a faixa do mundo (portal);
-  o salto controlado (`zuEarlyJump`) e a chegada (`#endTrainRide`) trocam p/
-  a faixa do mundo; o pulso 5/5 troca p/ `final`; `#endMatch` toca
-  `victory` na vitória e silencia na derrota. A troca é idempotente (o
-  mesmo slot não reinicia a faixa).
+  o salto controlado (`zuEarlyJump`) e a chegada — do trem (`#endTrainRide`)
+  e do comboio (`#endConvoyRide`) — trocam p/ a faixa do mundo; o pulso 5/5
+  troca p/ `final`; `#endMatch` toca `victory` na vitória e silencia na
+  derrota. A troca é idempotente (o mesmo slot não reinicia a faixa).
 - `src/game3d/hud3d.js` + `index.html` + `styles3d.css`: "tocando agora"
   discreto (`#nowPlaying`, `♪ <título> — KTD`, some quando vazio) e, no
   painel MIX, slider próprio de música + botão `♪ MÚSICA: ON/MUDO`
