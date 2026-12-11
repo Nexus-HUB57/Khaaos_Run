@@ -1246,7 +1246,16 @@ export class Game3D {
   // parte para frente; dispose só quando gone().
   #endConvoyRide(reason) {
     if (!this.convoyRide) return;
-    if (reason === 'arrived') this.hud.feed('ZU', 'COMBOIO PARADO — aguarde a parada do SEU caminhão (chegada a cada 5 s) para o desembarque em solo aberto.', 'warn');
+    if (reason === 'arrived') {
+      this.hud.feed('ZU', 'COMBOIO PARADO — aguarde a parada do SEU caminhão (chegada a cada 5 s) para o desembarque em solo aberto.', 'warn');
+      // Música por mundo (KTD): comboio parou — a faixa do mundo assume
+      // (mesma regra da chegada do trem em #endTrainRide; sem isto, quem
+      // vai até o fim da viagem no comboio fica com a faixa do trem em
+      // loop e a do mundo nunca toca — reteste 10-12: Arukheea sem
+      // "No More Quiet Cries", Ckesalth com "Golden Scars" só porque o
+      // jogador saltou antes — zuEarlyJump já trocava).
+      this.audio.playMusic(musicSlotForWorld(this.scenario?.id));
+    }
   }
 
   // Task 53/68 — HUD do protocolo por frame (countdown do grace + fases a bordo
