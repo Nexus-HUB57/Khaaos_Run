@@ -8,6 +8,7 @@ export const QUALITY_TIERS = {
   low: {
     pixelRatio: 1.2,
     shadowMapSize: 1024,
+    anisotropy: 2,  // low-end: chão em ângulo raso sem pagar 8× de banda
     shadowRadius: 60,     // meio-lado do volume de sombra (m) — texel 0,117 m
     grassFactor: 0.35,
     treeFactor: 0.55,
@@ -26,6 +27,7 @@ export const QUALITY_TIERS = {
   medium: {
     pixelRatio: 1.5,
     shadowMapSize: 1536,
+    anisotropy: 4,
     shadowRadius: 80,     // texel 0,104 m
     grassFactor: 0.7,
     treeFactor: 0.8,
@@ -44,6 +46,7 @@ export const QUALITY_TIERS = {
   high: {
     pixelRatio: 1.75,
     shadowMapSize: 2048,
+    anisotropy: 8,  // texturas procedurais 256²: 16× não adiciona detalhe
     shadowRadius: 100,    // texel 0,098 m
     grassFactor: 1,
     treeFactor: 1,
