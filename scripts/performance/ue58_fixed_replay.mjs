@@ -20,7 +20,11 @@ function readJson(file) { return JSON.parse(fs.readFileSync(file, 'utf8')); }
 function percentile(values, p) {
   if (!values.length) return null;
   const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(sorted.length * p) - 1))];
+  const position = (sorted.length - 1) * Math.max(0, Math.min(1, p));
+  const lower = Math.floor(position);
+  const upper = Math.ceil(position);
+  if (lower === upper) return sorted[lower];
+  return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
 }
 function metricSummary(values) {
   if (!values.length) return { samples: 0, p50Ms: null, p95Ms: null, maxMs: null };

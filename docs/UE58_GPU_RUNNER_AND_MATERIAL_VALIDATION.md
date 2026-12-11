@@ -34,6 +34,23 @@ python3 scripts/build/ue58_gpu_diagnostic.py \
   --output artifacts/cigkv-vertical-slice/ue58-gpu-diagnostic.json
 ```
 
+O relatório usa o schema `khaaos.ue58.gpu-runner-diagnostic/v2` e nunca lê
+segredos. O campo `status` é o gate oficial: `PASS` significa que UE5.8,
+GPU NVIDIA com pelo menos 8192 MiB, Vulkan e Blender 4.x foram detectados;
+`BLOCKED_NO_ENGINE` significa que o Editor licenciado não está instalado;
+`BLOCKED_NO_GPU` significa que o Editor existe, mas a GPU/VRAM não atende ao
+contrato; e `BLOCKED_INCOMPLETE_HOST` identifica dependências restantes, como
+Vulkan ou Blender. O exit code 2 acompanha qualquer estado não pronto. O
+limite de VRAM pode ser ajustado somente no host com `--min-vram-mib`.
+
+O stress de cinco mundos tem dois modos deliberadamente distintos. Sem
+`--run-engine`, `ue58_all_world_stress.mjs` mede apenas o proxy determinístico
+do runtime. Com `--run-engine`, a ausência de `UE5_WORLD_STRESS_COMMAND` ou do
+Editor produz `BLOCKED_NOT_CONFIGURED`/`BLOCKED_NO_ENGINE` e exit code não-zero;
+isso impede que uma execução solicitada como nativa seja reportada como PASS.
+O job hospedado usa somente o proxy, enquanto os jobs self-hosted são os
+responsáveis por cook, AutomationTest e captura gráfica real.
+
 ## Validação dentro do Unreal Editor
 
 No runner, o workflow executa `scripts/ue5_editor/validate_cigkv_materials.py` antes das capturas. O script:
