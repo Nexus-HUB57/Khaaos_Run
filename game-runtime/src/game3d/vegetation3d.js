@@ -43,6 +43,41 @@ function hash2(i, j = 0) {
   return h / 4294967296;
 }
 
+// P0.2 item 2 — variação anti-cópia por instância (Priadus/Ckesalth e
+// demais mundos): lotes InstancedMesh com a mesma geometria não podem sair
+// com escala/rotação/tint idênticos em sequência, senão o olho detecta a
+// cópia em segundos. Sequência de fase áurea por índice: vizinhos diferem
+// sempre de forma mensurável (sx ≥ .10, sy ≥ .07, tint ≥ .06), sem rng com
+// estado, sem draw call novo e com determinismo total por seed.
+export function instanceVariation(seed = 1, index = 0) {
+  const rawBase = hash2(Number(seed) >>> 0, 7919);
+  const base = ((rawBase % 1) + 1) % 1; // hash2 pode devolver negativo
+  const i = Math.max(0, Math.floor(index) || 0);
+  const phase = (base + (i + 1) * 0.6180339887498949) % 1;
+  const phase2 = (base * 1.7 + (i + 1) * 0.3819660112501051) % 1;
+  const phase3 = (base * 2.3 + (i + 1) * 0.7548776662466927) % 1;
+  return Object.freeze({
+    sx: .86 + phase * .28,          // .86–1.14
+    sy: .90 + phase2 * .20,         // .90–1.10
+    sz: .86 + phase3 * .28,         // .86–1.14
+    rot: (phase2 - .5) * .7,        // ±.35 rad quando o spot não traz rotação
+    tilt: (phase3 - .5) * .07,      // inclinação orgânica sutil
+    tintScale: .87 + phase * .24,   // .87–1.11 sobre o tint do spot
+    warmth: (phase2 - .5) * .10,    // ±5% quente/frio entre vizinhos
+  });
+}
+
+// Tint do spot com jitter anti-cópia: mesma cor de paleta em sequência
+// nunca renderiza igual (brilho + temperatura variam por instância).
+function jitterTint(base, variation) {
+  const c = new THREE.Color(base);
+  const s = variation.tintScale, w = variation.warmth;
+  c.r = Math.min(1, c.r * s * (1 + w));
+  c.g = Math.min(1, c.g * s);
+  c.b = Math.min(1, c.b * s * (1 - w));
+  return c;
+}
+
 // Funde N BufferGeometry (todas com position/normal/uv) em UMA nova. Converte
 // para non-indexed antes (triângulos soltos) — merge sem bookkeeping de índice.
 export function mergeGeoms(geoms) {
@@ -331,14 +366,17 @@ export function buildTreeField({ archetype = 'temperate', seed = 1, spots = [], 
   const dummy = new THREE.Object3D();
   spots.forEach((sp, i) => {
     const s = sp.s ?? 1;
+    const v = instanceVariation(seed, i);
     dummy.position.set(sp.x, sp.y ?? 0, sp.z);
-    dummy.rotation.set((sp.tiltX ?? 0), sp.rot ?? 0, sp.tilt ?? 0);
-    dummy.scale.set(s * (sp.sx ?? 1), s * (sp.sy ?? 1), s * (sp.sz ?? 1));
+    // eixos explícitos do chamador são respeitados; o que falta, a variação
+    // anti-cópia preenche (nunca escala/rotação/tint idênticos em sequência)
+    dummy.rotation.set((sp.tiltX ?? v.tilt), sp.rot ?? v.rot, sp.tilt ?? -v.tilt);
+    dummy.scale.set(s * (sp.sx ?? v.sx), s * (sp.sy ?? v.sy), s * (sp.sz ?? v.sz));
     dummy.updateMatrix();
     trunks.setMatrixAt(i, dummy.matrix);
     canopies.setMatrixAt(i, dummy.matrix);
-    if (sp.trunkTint) trunks.setColorAt(i, new THREE.Color(sp.trunkTint));
-    if (sp.tint) canopies.setColorAt(i, new THREE.Color(sp.tint));
+    if (sp.trunkTint) trunks.setColorAt(i, jitterTint(sp.trunkTint, v));
+    if (sp.tint) canopies.setColorAt(i, jitterTint(sp.tint, v));
   });
   trunks.count = canopies.count = spots.length;
   if (trunks.instanceColor) trunks.instanceColor.needsUpdate = true;
@@ -356,12 +394,16 @@ export function buildBushField({ seed = 1, spots = [], swayStrength = .06 } = {}
   bushes.castShadow = bushes.receiveShadow = true;
   const dummy = new THREE.Object3D();
   spots.forEach((sp, i) => {
+    const s = sp.s ?? 1;
+    const v = instanceVariation(seed + 17, i);
     dummy.position.set(sp.x, sp.y ?? 0, sp.z);
-    dummy.rotation.set(0, sp.rot ?? 0, 0);
-    dummy.scale.set(sp.sx ?? sp.s ?? 1, sp.s ?? 1, sp.sz ?? sp.s ?? 1);
+    // anti-cópia: escala anisotrópica + inclinação + tint por instância —
+    // o cluster único de 5 blobs nunca se repete igual ao vizinho
+    dummy.rotation.set(v.tilt, (sp.rot ?? 0) + v.rot * .5, -v.tilt);
+    dummy.scale.set(sp.sx ?? s * v.sx, sp.sy ?? s * v.sy, sp.sz ?? s * v.sz);
     dummy.updateMatrix();
     bushes.setMatrixAt(i, dummy.matrix);
-    if (sp.tint) bushes.setColorAt(i, new THREE.Color(sp.tint));
+    bushes.setColorAt(i, jitterTint(sp.tint ?? '#f2f2f2', v));
   });
   bushes.count = spots.length;
   if (bushes.instanceColor) bushes.instanceColor.needsUpdate = true;
@@ -444,12 +486,15 @@ export function buildNaturalDressingField({ placements = [], seed = 1 } = {}) {
     mesh.receiveShadow = spec.shadow;
     list.forEach((p, i) => {
       const s = p.scale ?? 1;
+      const v = instanceVariation(seed + type.length * 131, i);
       dummy.position.set(p.x, (p.y ?? 0) + spec.offset * s, p.z);
-      dummy.rotation.set(type === 'fallenLog' ? (p.tilt ?? 0) : 0, p.rot ?? 0, type === 'fallenLog' ? (p.tilt ?? 0) : 0);
-      dummy.scale.setScalar(s);
+      dummy.rotation.set(type === 'fallenLog' ? (p.tilt ?? 0) : v.tilt, (p.rot ?? 0) + v.rot * .5, type === 'fallenLog' ? (p.tilt ?? 0) : -v.tilt);
+      // anti-cópia: pedra/tronco/toco/samambaia da mesma família ganham
+      // proporção e tint próprios — zero draw call novo, mesma contagem
+      dummy.scale.set(s * v.sx, s * v.sy, s * v.sz);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
-      if (p.tint) mesh.setColorAt(i, new THREE.Color(p.tint));
+      mesh.setColorAt(i, jitterTint(p.tint ?? '#f2f2f2', v));
     });
     mesh.count = list.length;
     mesh.computeBoundingSphere?.();
