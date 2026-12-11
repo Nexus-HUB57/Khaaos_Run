@@ -189,7 +189,6 @@ export function createAuthoritativeServer({
   };
   // Saúde real das dependências: sondas com latência medida (SELECT 1 / PING)
   // e cache curto para o readiness não martelar o banco a cada requisição.
-  const healthMonitor = health || createDependencyHealth({ sessionStore: durable, rateStore: selectedRateStore, auditStore: selectedAuditStore });
   // Gate de saturação do readiness: ao passar do limite de conexões vivas, a
   // instância responde 503/overload para sair da rotação do balanceador.
   const readyGateConfig = readyGate || (process.env.KR_READY_MAX_CONNECTIONS ? { maxConnections: Number(process.env.KR_READY_MAX_CONNECTIONS) } : null);
@@ -217,6 +216,12 @@ export function createAuthoritativeServer({
     redisUrl: process.env.KR_REDIS_URL || process.env.REDIS_URL || null,
     ttlMs: Number(process.env.KR_OWNERSHIP_TTL_MS || 15_000),
     heartbeatMs: Number(process.env.KR_OWNERSHIP_HEARTBEAT_MS || 5_000),
+  });
+  const healthMonitor = health || createDependencyHealth({
+    sessionStore: durable,
+    rateStore: selectedRateStore,
+    auditStore: selectedAuditStore,
+    distributedLayer,
   });
   // M3 — ids de sala GLOBALMENTE únicos quando distribuído: sem o prefixo,
   // duas réplicas criariam 'ring3d-1' independentes e o registro de posse
@@ -364,14 +369,14 @@ export function createAuthoritativeServer({
     const trace = req.trace || null;
     const traceHeader = trace ? { traceparent: formatTraceparent({ traceId: trace.traceId, spanId: trace.spanId, sampled: trace.sampled }) } : null;
     try {
-      if (req.method === 'GET' && url.pathname === '/healthz') {
+      if (req.method === 'GET' && (url.pathname === '/healthz' || url.pathname === '/health/live')) {
         const roomList = [...rooms.values()];
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...(traceHeader || {}) });
         res.end(JSON.stringify({ status: 'ok', uptimeMs: Date.now() - metrics.startedAt, ticks: metrics.ticks, rooms: rooms.size, rooms3d: roomList.filter((r) => r.is3d).length, connections: clients.size, queue: queue.length, backpressure: metrics.backpressure, regions: regionalLoad(), tls: Boolean(tlsConfig), oidc: Boolean(oidcClient), distributed: distributedStatus() }));
         return;
       }
-      if (req.method === 'GET' && url.pathname === '/readyz') {
-        const results = await healthMonitor.probeAll({ force: true });
+      if (req.method === 'GET' && (url.pathname === '/readyz' || url.pathname === '/health/ready')) {
+        const results = await healthMonitor.probeAll();
         const summary = summarize(results);
         const saturated = readyGateConfig ? clients.size > readyGateConfig.maxConnections : false;
         const status = !summary.ok ? 'not_ready' : saturated ? 'overload' : 'ready';
