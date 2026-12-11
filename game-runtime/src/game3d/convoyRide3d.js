@@ -67,6 +67,40 @@ function mat(color, { metal = 0.55, rough = 0.55, emissive = null, emissiveInten
   });
 }
 
+// Reteste 10-12 (achado 3) — NARIZ e QUEIXO esculpidos no crânio do
+// passageiro (deslocamento gaussiano de vértices, mesma gramática do
+// sculptSkullGeo de heads3d.js, em miniatura): a esfera lisa não tinha
+// PERFIL — de lado, a cabeça era um círculo perfeito e, de frente, uma
+// bola sem rosto. Esfera 12×10 (era 10×8): a coluna de vértices em
+// phi=270° é o centro da face (frente −z). Nariz em θ≈108° (+1,4 cm),
+// ponte em θ≈90° (+0,5 cm), queixo em θ≈144° (+1,0 cm). +80 tris por
+// cabeça, zero draw call nova; a cabeça continua SphereGeometry (o teste
+// F72 pinava o tipo) e r .15 (os testes de dourado pinam o raio).
+function sculptPassengerHead(geo) {
+  const pos = geo.attributes.position;
+  const bumps = [
+    // [x, y, z, amplitude, sigma] — alvos NA superfície da esfera r .15
+    [0, -0.046, -0.143, 0.014, 0.035], // ponta do nariz (θ≈108°)
+    [0, -0.005, -0.150, 0.005, 0.028], // ponte do nariz (θ≈90°)
+    [0, -0.121, -0.088, 0.010, 0.035], // queixo/mento (θ≈144°)
+  ];
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    if (z >= -0.02) continue; // só a face (frente −z)
+    let d = 0;
+    for (const [bx, by, bz, amp, sig] of bumps) {
+      const dx = x - bx, dy = y - by, dz = z - bz;
+      d += amp * Math.exp(-(dx * dx + dy * dy + dz * dz) / (2 * sig * sig));
+    }
+    if (d <= 0) continue;
+    const len = Math.hypot(x, y, z) || 1;
+    const k = 1 + d / len;
+    pos.setXYZ(i, x * k, y * k, z * k);
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+}
+
 export class ConvoyRide {
   constructor({ scene, route, startAt = 0, onJump = null, onDone = null, onPhase = null, audio = null,
     // Comboio: mundo (default Ckesalth — o primeiro mundo de comboio),
@@ -136,7 +170,7 @@ export class ConvoyRide {
     const GLASS = mat(T.glass, { metal: .55, rough: .14, emissive: T.glassEmissive, emissiveIntensity: .3, opacity: .35 });
     const RUBBER = mat(0x14161a, { metal: .05, rough: .95 });
     const FLOOR_C = mat(0x3a3f49, { metal: .3, rough: .7 });
-    const PEOPLE = mat(0xffffff, { metal: .02, rough: .75 }); // cor por INSTÂNCIA (colete/pele)
+    const PEOPLE = mat(0xffffff, { metal: .02, rough: .92 }); // cor por INSTÂNCIA (colete/pele). Reteste 10-12 (achado 3): rough .75 → .92 — pele fosca sem o brilho especular do sol/luz da carroceria; o brilho liso sobre a cor quente era metade da leitura de "ouro".
     const PANEL = mat(this.dressing.panel, { metal: .6, rough: .55 });
     const BENCH = mat(this.dressing.benchMetal, { metal: .7, rough: .5 });
     const BENCHSLAT = mat(this.dressing.benchSlat, { metal: .6, rough: .55 });
@@ -150,15 +184,29 @@ export class ConvoyRide {
     const M = { STEEL, DARK, CHASSIS, AMBER, GLOW, LITWIN, GLASS, RUBBER, FLOOR_C, PEOPLE, PANEL, BENCH, BENCHSLAT, MARKER, DRESS, SMOKE, FIRE, DUST, HEADLAMP, TAILLAMP };
     this._mats = M;
 
-    // Reteste 10-12 (achado 2) — capacete do passageiro = calota + VISEIRA
-    // numa só geometria (um só material DARK, um só coletor): mesmo defeito
-    // do trem — a esfera de pele lisa, sem faixa escura nos olhos, lia como
-    // bola dourada (aqui sob o sol direto da carroceria aberta). A viseira
-    // fundida não cria draw call nova nem escrita por frame (segue a matriz
-    // da cabeça por construção, como a calota). +12 tris por capacete.
+    // Reteste 10-12 (achado 3) — CAPACETE MILITAR de verdade, não tigela:
+    // a calota da #483 era uma meia-esfera perfeita com o rebordo EXATO no
+    // equador — de qualquer ângulo lateral, um semicírculo preto pousado na
+    // bola de pele. A gramática agora é a da cabeça canônica (heads3d.js:
+    // casco + aba + banda + trilhos + suporte NVG + viseira): saia traseira
+    // e lateral que desce ABAIXO do equador (cobre orelhas e nuca, rosto
+    // livre), aba frontal, suporte de NVG na testa, trilhos laterais e a
+    // viseira balística MAIOR e mais saliente (.22×.075×.04 — a de .19×.05
+    // sumia a 2 m no celular). Tudo FUNDIDO numa só geometria, um só
+    // material DARK, um só coletor: zero draw call nova (teto de 147
+    // intacto) e zero escrita por frame. A linha da boca fecha a leitura
+    // de rosto abaixo da viseira. Frente = −z (cânone heads3d): viseira,
+    // aba e NVG ficam em −z e a saia cobre a METADE TRASEIRA (phi 0..π =
+    // lados + nuca, rosto livre).
     const helmetGeo = mergeGeometries([
-      new THREE.SphereGeometry(0.165, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5),
-      new THREE.BoxGeometry(0.19, 0.05, 0.03).translate(0, 0.02, -0.16), // viseira: olhos, frente −z
+      new THREE.SphereGeometry(0.165, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), // casco: topo do crânio
+      new THREE.SphereGeometry(0.166, 8, 2, 0, Math.PI, 1.35, 0.5), // saia: abaixo do equador atrás/lados (θ 77°..106°)
+      new THREE.BoxGeometry(0.24, 0.025, 0.08).translate(0, 0.075, -0.155), // aba frontal (quebra o círculo do casco)
+      new THREE.BoxGeometry(0.05, 0.04, 0.035).translate(0, 0.125, -0.14), // suporte NVG na testa
+      new THREE.BoxGeometry(0.03, 0.045, 0.12).translate(0.148, 0.06, 0), // trilho lateral D
+      new THREE.BoxGeometry(0.03, 0.045, 0.12).translate(-0.148, 0.06, 0), // trilho lateral E
+      new THREE.BoxGeometry(0.22, 0.075, 0.04).translate(0, 0.005, -0.175), // viseira balística: olhos, frente −z
+      new THREE.BoxGeometry(0.05, 0.008, 0.02).translate(0, -0.10, -0.122), // linha da boca
     ]);
     const geo = {
       cab: new THREE.BoxGeometry(2.2, 2.3, 2.5),          // cabine (2,2 × 2,5 × 2,3; topo a 2,9)
@@ -181,10 +229,12 @@ export class ConvoyRide {
       benchLeg: new THREE.BoxGeometry(0.12, 0.24, 0.7),
       benchMarker: new THREE.BoxGeometry(0.5, 0.03, 0.12),
       torso: new THREE.CylinderGeometry(0.30, 0.24, 0.68, 10),
-      head: new THREE.SphereGeometry(0.15, 10, 8),
-      // Reteste 10-12 (achado 2) — calota com a VISEIRA escura fundida
-      // (helmetGeo, acima): sem ela a esfera de pele lisa lia como bola
-      // dourada. +12 tris por capacete.
+      head: new THREE.SphereGeometry(0.15, 12, 10), // Reteste 10-12 (achado 3): 12×10 p/ o nariz/queixo esculpidos (coluna de vértices no centro da face)
+      // Reteste 10-12 (achado 3) — a calota virou CAPACETE MILITAR fundido
+      // (helmetGeo, acima: saia + aba + NVG + trilhos + viseira maior +
+      // linha da boca): a meia-esfera perfeita com o rebordo no equador lia
+      // como TIGELA PRETA pousada na bola de pele. +~120 tris por capacete,
+      // zero draw call nova.
       helmet: helmetGeo,
       pelvis: new THREE.SphereGeometry(0.17, 10, 8),
       thigh: new THREE.CapsuleGeometry(0.082, 0.2, 3, 8),
@@ -198,6 +248,7 @@ export class ConvoyRide {
       dustPuff: new THREE.SphereGeometry(0.6, 8, 6),
     };
     geo.torso.scale(1, 1, 0.62);
+    sculptPassengerHead(geo.head); // nariz+queixo ANTES da ovalização (espaço pré-escala)
     geo.head.scale(1, 1.18, 1.05);
     geo.helmet.scale(1, 1.18, 1.05);
     geo.pelvis.scale(1.25, 0.85, 1.05);
@@ -315,7 +366,7 @@ export class ConvoyRide {
 
     // ---- operativos: marcadores + anatomia sentada (100 lugares) ----
     const vestColors = [0x4a6b8a, 0x6b4a4a, 0x506b4a, 0x5a4a6b, 0x6b5f4a, 0x44596b, 0x6b6b4a];
-    const skinColors = [0xd9a06b, 0x8a5a3b, 0xe8b98a];
+    const skinColors = [0xcb9266, 0x825636, 0xdcac82]; // Reteste 10-12 (achado 3): tons de pele menos saturados de laranja (sob o sol/luz quente, o laranja lia dourado no celular)
     const cTmp = new THREE.Color();
     this._occupiedSeats = occupiedConvoySeats(this.operativeCount).map((st) => ({
       ...st, g: st.index, wx: TRUCK_CX(st.truck),
@@ -350,7 +401,14 @@ export class ConvoyRide {
       dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
       bucket.torso.setMatrixAt(gIdx, dummy.matrix);
       bucket.torso.setColorAt(gIdx, cTmp.setHex(seatHex));
+      // Reteste 10-12 (achado 3) — a cabeça/capacete OLHA para a face do
+      // lugar (ry = π p/ face +1): a viseira e o nariz esculpido são
+      // direcionais (frente −z) e a matriz antiga usava só o headYaw
+      // (±.16), então a fileira −Z (face +1, METADE dos passageiros)
+      // andava com a viseira NA NUCA e a pele nua para o corredor — a
+      // bola dourada que o celular via. O capacete segue a MESMA matriz.
       dummy.position.set(st.wx + st.sx, FLOOR_Y + 1.14, st.sz);
+      dummy.rotation.set(0, st.face >= 0 ? Math.PI : 0, 0);
       dummy.updateMatrix();
       bucket.head.setMatrixAt(gIdx, dummy.matrix);
       bucket.head.setColorAt(gIdx, cTmp.setHex(skinHex));
@@ -570,7 +628,7 @@ export class ConvoyRide {
         dummy.updateMatrix();
         this._torsoIM.setMatrixAt(g, dummy.matrix);
         dummy.position.set(st.wx + st.sx, FLOOR_Y + 1.14 + br.bobY * 1.15, st.sz);
-        dummy.rotation.set(0, br.headYaw, 0);
+        dummy.rotation.set(0, (st.face >= 0 ? Math.PI : 0) + br.headYaw, 0); // viseira/nariz p/ a face do lugar (achado 3)
         dummy.updateMatrix();
         this._headIM.setMatrixAt(g, dummy.matrix);
         if (this._helmetIM) this._helmetIM.setMatrixAt(g, dummy.matrix);
@@ -778,50 +836,39 @@ export class ConvoyRide {
       camera.rotation.z += (this.sway ?? 0) * 0.6 + (this.eventShake ?? 0) * 0.03 * Math.sin(this._fxMs / 70);
       return;
     }
-    // Câmera CINEMA — dois planos, por fase:
-    //   • em rota / embarque: PERSEGUIÇÃO atrás da coluna (chase): vê os 5
-    //     caminhões em coluna, os operativos na carroceria aberta e a
-    //     estrada — a VITRINE do comboio. A câmera antiga ficava DENTRO da
-    //     caçamba do caminhão 0 olhando 30 m à frente: a cabine (a 4,4 m)
-    //     tapava o centro do quadro e os caminhões 1–4 ficavam ATRÁS da
-    //     câmera, fora do frustum — por isso nenhum caminhão jamais foi
-    //     visto em 3D nos dois retestes de navegador (14:08 e 19:57, 10-12).
-    //     O POV interior (X) continua sendo a câmera DENTRO da carroceria.
-    //   • na janela (portas): na mureta, olhando o corredor do SALTO
-    //     CONTROLADO (lateral SSOT + avanço da rota) — o jogador vê a
-    //     trajetória do pouso. Também soma a elevação do terreno.
+    // Câmera CINEMA — UM plano para a viagem inteira: PERSEGUIÇÃO atrás
+    // da coluna (chase), em rota E na janela (portas). Reteste 10-12
+    // (21:09–21:19, tela preta na mureta): na janela a câmera ia PARA A
+    // MURETA — olho a 2,85 m olhando o corredor do salto — e o quadro
+    // virava SÓ CHÃO: o comboio inteiro saía do frustum (cabines a NDC
+    // x ≈ −1,6…−1,9, sonda Node com a ride real, seed CIGKV-3D-01), 2/3 do
+    // quadro era o solo e o resto céu/parede do anel. Em Ckesalth esse
+    // chão é basalto escuro (#37322f) sob o céu marrom-escuro e a parede
+    // de fumaça tóxica quase preta (#100d09) — o viewport lia como
+    // TOTALMENTE PRETO e só voltava no salto (handover p/ a TPS). Em
+    // Arukheea a mesma moldura ficava legível (areia pálida + céu cinza
+    // + parede teal) — por isso só Ckesalth apagou. Relevo descartado
+    // (varredura de 360 ângulos: o olho da mureta nunca fica a menos de
+    // 2,69 m do terreno) e context lost descartado (a cena voltava no
+    // salto, sem restore). A chase fica até o salto: os 5 caminhões, os
+    // operativos e o corredor de pouso à direita seguem no quadro nas
+    // duas fases, nos dois mundos. O POV interior (X) continua sendo a
+    // câmera DENTRO da carroceria.
     const pose = convoyPoseAtInto(this.elapsedMs, this.route, this.pose);
     const { ux, uz, rx, rz } = this.routeFrame;
-    const atMureta = this.phase === 'portas';
-    if (!atMureta) {
-      // Chase: 95 m atrás do líder (7 m atrás da cauda), 14 m de lado,
-      // 9 m acima do terreno no ponto da câmera; olhar no caminhão 2
-      // (40 m atrás do líder, centro da coluna). Enquadramento medido em
-      // teste (Node, seed do reteste): os 5 caminhões + cabeças dos
-      // passageiros dentro do quadro (|NDC| ≤ 0,8) nos dois mundos, em
-      // rota; robusto a aspecto (até 1:1).
-      const ex = pose.x - ux * 95 + rx * 14, ez = pose.z - uz * 95 + rz * 14;
-      const ey = terrainHeightAt(ex, ez, this.worldId) + 9;
-      const lx = pose.x - ux * 40, lz = pose.z - uz * 40;
-      const ly = terrainHeightAt(lx, lz, this.worldId) + 1.5;
-      this.cameraEye.set(ex, ey, ez);
-      camera.position.copy(this.cameraEye);
-      this.cameraLook.set(lx, ly, lz);
-      camera.lookAt(this.cameraLook);
-      camera.rotation.z += (this.sway ?? 0) * 0.6 + (this.eventShake ?? 0) * 0.03 * Math.sin(this._fxMs / 70);
-      return;
-    }
-    // câmera na mureta (lado +Z local = lateral SSOT do salto): vê a rota e o Ring
-    const lift = this._terrainLift ?? 0;
-    this.cameraEye.set(
-      pose.x + ux * -0.5 + rx * 1.45,
-      FLOOR_Y + EYE_Y + lift + (this.sway ?? 0) + (this.bounceY ?? 0) * 0.6,
-      pose.z + uz * -0.5 + rz * 1.45,
-    );
+    // Chase: 95 m atrás do líder (7 m atrás da cauda), 14 m de lado,
+    // 9 m acima do terreno no ponto da câmera; olhar no caminhão 2
+    // (40 m atrás do líder, centro da coluna). Enquadramento medido em
+    // teste (Node, seed do reteste): os 5 caminhões + cabeças dos
+    // passageiros dentro do quadro (|NDC| ≤ 0,8) nos dois mundos, em
+    // rota; robusto a aspecto (até 1:1).
+    const ex = pose.x - ux * 95 + rx * 14, ez = pose.z - uz * 95 + rz * 14;
+    const ey = terrainHeightAt(ex, ez, this.worldId) + 9;
+    const lx = pose.x - ux * 40, lz = pose.z - uz * 40;
+    const ly = terrainHeightAt(lx, lz, this.worldId) + 1.5;
+    this.cameraEye.set(ex, ey, ez);
     camera.position.copy(this.cameraEye);
-    // olhar: FORA pela mureta na janela — o corredor do SALTO CONTROLADO
-    // (lateral SSOT + avanço da rota): o jogador vê a trajetória do pouso.
-    this.cameraLook.set(pose.x + rx * 13 + ux * 5, FLOOR_Y - 1.8 + lift, pose.z + rz * 13 + uz * 5);
+    this.cameraLook.set(lx, ly, lz);
     camera.lookAt(this.cameraLook);
     camera.rotation.z += (this.sway ?? 0) * 0.6 + (this.eventShake ?? 0) * 0.03 * Math.sin(this._fxMs / 70);
   }

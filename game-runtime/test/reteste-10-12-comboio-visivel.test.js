@@ -77,40 +77,32 @@ for (const worldId of ['Arukheea', 'Ckesalth']) {
         scene.updateMatrixWorld(true);
         ride.cameraPose(cam); // cinema (default)
         cam.updateMatrixWorld(true);
-        // Na janela (portas, t ≥ 8 s) a câmera vai PARA A MURETA por
-        // desenho (corredor do salto, como a porta do trem) — os caminhões
-        // saem do quadro; o check de enquadramento vale em embarque/em_rota.
-        const inMureta = ride.phase === 'portas';
-        if (!inMureta) {
-          for (let t = 0; t < 5; t++) {
-            // centro do caminhão t, no MUNDO (pós lift+pitch)
-            const ctr = groupPoint(ride, scene, TRUCK_CX(t), 1.5, 0);
-            const n = ndcOf(cam, ctr);
-            assert.ok(n.in, `${worldId} t=${tSec}s caminhão ${t} fora do quadro (NDC ${n.x.toFixed(2)},${n.y.toFixed(2)},${n.z.toFixed(2)})`);
-            // cabeça de passageiro do caminhão t (lugar 0 da fileira): acima da mureta
-            const head = groupPoint(ride, scene, TRUCK_CX(t) - 1.2, 2.5, 0.81);
-            const nh = ndcOf(cam, head);
-            assert.ok(nh.in, `${worldId} t=${tSec}s cabeça do caminhão ${t} fora do quadro`);
-          }
-          // o raio central NÃO bate numa cabine a 4,4 m (o defeito antigo):
-          // a vista é aberta — o primeiro obstáculo está a > 12 m (a coluna).
-          const ray = new THREE.Raycaster();
-          ray.setFromCamera(new THREE.Vector2(0, 0), cam);
-          const hits = ray.intersectObjects(ride.group.children, true);
-          if (hits.length) {
-            assert.ok(hits[0].distance > 12, `${worldId} t=${tSec}s centro do quadro obstruído a ${hits[0].distance.toFixed(1)} m (cabine na cara, como no reteste)`);
-          }
-        } else {
-          // na janela a câmera fica colada à mureta do caminhão 0
-          const bed = groupPoint(ride, scene, -0.5, FLOOR_Y + 1.5, 1.45);
-          assert.ok(cam.position.distanceTo(bed) < 3, `${worldId} t=${tSec}s câmera da mureta longe da carroceria (${cam.position.distanceTo(bed).toFixed(1)} m)`);
+        // Reteste 10-12 (21:09–21:19, tela preta na mureta): a câmera NÃO
+        // vai mais PARA A MURETA na janela (portas, t ≥ 8 s) — a chase fica
+        // até o salto, então o check de enquadramento vale em TODAS as
+        // fases, inclusive na janela (ver reteste-10-12-mureta-preta).
+        for (let t = 0; t < 5; t++) {
+          // centro do caminhão t, no MUNDO (pós lift+pitch)
+          const ctr = groupPoint(ride, scene, TRUCK_CX(t), 1.5, 0);
+          const n = ndcOf(cam, ctr);
+          assert.ok(n.in, `${worldId} t=${tSec}s caminhão ${t} fora do quadro (NDC ${n.x.toFixed(2)},${n.y.toFixed(2)},${n.z.toFixed(2)})`);
+          // cabeça de passageiro do caminhão t (lugar 0 da fileira): acima da mureta
+          const head = groupPoint(ride, scene, TRUCK_CX(t) - 1.2, 2.5, 0.81);
+          const nh = ndcOf(cam, head);
+          assert.ok(nh.in, `${worldId} t=${tSec}s cabeça do caminhão ${t} fora do quadro`);
         }
-        // a câmera voa acima do terreno (nunca enterrada): no chase, 9 m
-        // acima do terreno no ponto da câmera; na mureta, na altura da
-        // carroceria (2,85 m) — nunca abaixo do solo.
+        // o raio central NÃO bate numa cabine a 4,4 m (o defeito antigo):
+        // a vista é aberta — o primeiro obstáculo está a > 12 m (a coluna).
+        const ray = new THREE.Raycaster();
+        ray.setFromCamera(new THREE.Vector2(0, 0), cam);
+        const hits = ray.intersectObjects(ride.group.children, true);
+        if (hits.length) {
+          assert.ok(hits[0].distance > 12, `${worldId} t=${tSec}s centro do quadro obstruído a ${hits[0].distance.toFixed(1)} m (cabine na cara, como no reteste)`);
+        }
+        // a câmera voa acima do terreno (nunca enterrada): na chase, 9 m
+        // acima do terreno no ponto da câmera — nunca abaixo do solo.
         const camTerr = terrainHeightAt(cam.position.x, cam.position.z, worldId);
-        const minH = inMureta ? 1 : 3;
-        assert.ok(cam.position.y - camTerr >= minH, `${worldId} t=${tSec}s câmera a ${(cam.position.y - camTerr).toFixed(1)} m do terreno`);
+        assert.ok(cam.position.y - camTerr >= 3, `${worldId} t=${tSec}s câmera a ${(cam.position.y - camTerr).toFixed(1)} m do terreno`);
       }
     } finally {
       dispose(ride);
