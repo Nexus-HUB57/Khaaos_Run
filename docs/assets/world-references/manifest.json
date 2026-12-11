@@ -1,0 +1,77 @@
+{
+  "schema": "world-reference.v1",
+  "source": "KhaaosVille—Ref.Mundos.docx",
+  "notice": "As imagens são referências visuais fornecidas pelo usuário. Não são assets finais nem comprovação de licença de produção.",
+  "references": [
+    {
+      "id": "cigkv-officer-village",
+      "world": "CIGKV",
+      "source_docx": "KhaaosVille—Ref.Mundos.docx",
+      "source_media": "word/media/image0.wmf",
+      "derived_file": "docs/assets/world-references/cigkv-officer-village.png",
+      "description": "vila abandonada de casas, rua de terra enlameada, poças, fachadas baixas e vegetação espontânea",
+      "status": "referência visual fornecida pelo usuário; não asset final de produção",
+      "derivation": "recorte determinístico da área visual central da captura; arquivo original preservado no DOCX"
+    },
+    {
+      "id": "cigkv-rainy-settlement",
+      "world": "CIGKV",
+      "source_docx": "KhaaosVille—Ref.Mundos.docx",
+      "source_media": "word/media/image1.wmf",
+      "derived_file": "docs/assets/world-references/cigkv-rainy-settlement.png",
+      "description": "assentamento em terreno inclinado, estrada de lama, telhados baixos e vegetação periférica",
+      "status": "referência visual fornecida pelo usuário; não asset final de produção",
+      "derivation": "recorte determinístico da área visual central da captura; arquivo original preservado no DOCX"
+    },
+    {
+      "id": "barburhen-overgrown-ruins",
+      "world": "Barburhen",
+      "source_docx": "KhaaosVille—Ref.Mundos.docx",
+      "source_media": "word/media/image12.wmf",
+      "derived_file": "docs/assets/world-references/barburhen-overgrown-ruins.png",
+      "description": "ruínas urbanas tomadas por vegetação, concreto envelhecido e copa contínua",
+      "status": "referência visual fornecida pelo usuário; não asset final de produção",
+      "derivation": "recorte determinístico da área visual central da captura; arquivo original preservado no DOCX"
+    },
+    {
+      "id": "priadus-ancient-ruins",
+      "world": "Priadus",
+      "source_docx": "KhaaosVille—Ref.Mundos.docx",
+      "source_media": "word/media/image22.wmf",
+      "derived_file": "docs/assets/world-references/priadus-ancient-ruins.png",
+      "description": "ruína antiga coberta por musgo, raízes e vegetação úmida",
+      "status": "referência visual fornecida pelo usuário; não asset final de produção",
+      "derivation": "recorte determinístico da área visual central da captura; arquivo original preservado no DOCX"
+    },
+    {
+      "id": "ckesalth-desert-settlement",
+      "world": "Ckesalth",
+      "source_docx": "KhaaosVille—Ref.Mundos.docx",
+      "source_media": "word/media/image31.wmf",
+      "derived_file": "docs/assets/world-references/ckesalth-desert-settlement.png",
+      "description": "assentamento árido compacto em vale desértico, sem mar no horizonte",
+      "status": "referência visual fornecida pelo usuário; não asset final de produção",
+      "derivation": "recorte determinístico da área visual central da captura; arquivo original preservado no DOCX"
+    },
+    {
+      "id": "arukheea-fortified-prison",
+      "world": "Arukheea",
+      "source_docx": "KhaaosVille—Ref.Mundos.docx",
+      "source_media": "word/media/image47.wmf",
+      "derived_file": "docs/assets/world-references/arukheea-fortified-prison.png",
+      "description": "prisão monumental fortificada em pedra, torres e perímetro controlado",
+      "status": "referência visual fornecida pelo usuário; não asset final de produção",
+      "derivation": "recorte determinístico da área visual central da captura; arquivo original preservado no DOCX"
+    },
+    {
+      "id": "arukheea-coastal-fauna",
+      "world": "Arukheea",
+      "source_docx": "KhaaosVille—Ref.Mundos.docx",
+      "source_media": "word/media/image65.wmf",
+      "derived_file": "docs/assets/world-references/arukheea-coastal-fauna.png",
+      "description": "gaivota costeira em voo, referência de escala e silhueta para fauna do litoral",
+      "status": "referência visual fornecida pelo usuário; não asset final de produção",
+      "derivation": "recorte determinístico da área visual central da captura; arquivo original preservado no DOCX"
+    }
+  ]
+}

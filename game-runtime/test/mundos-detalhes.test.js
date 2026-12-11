@@ -96,7 +96,7 @@ function f66Placements(id, seedSuffix) {
 
 test('F66 presença: cada mundo materializa as NOVAS exigências do DOCX de referência', () => {
   const EXPECT = {
-    CIGKV:     { officerhouse: 4 },                                      // vila dos oficiais
+    CIGKV:     { officerhouse: 4, officerfence: 3, mudlane: 3 },         // vila dos oficiais
     Barburhen: { moss: 8, grasstuft: 12, gazebo: 1, brokenbench: 2, drylake: 1, rotcorpse: 1 },
     Priadus:   { lake: 1, brokenbridge: 2, isle: 3, skeleton: 1, rotcorpse: 2 },
     Ckesalth:  { smokecolumn: 1, rotcorpse: 1 },
@@ -115,7 +115,7 @@ test('F66 exclusividade: os itens do DOCX não vazam para mundos que não os cit
     moss: ['Barburhen'], drylake: ['Barburhen'], gazebo: ['Barburhen'],
     brokenbench: ['Barburhen'], grasstuft: ['Barburhen'],
     lake: ['Priadus'], brokenbridge: ['Priadus'], isle: ['Priadus'],
-    barbwire: ['Arukheea'], officerhouse: ['CIGKV'],
+    barbwire: ['Arukheea'], officerhouse: ['CIGKV'], officerfence: ['CIGKV'], mudlane: ['CIGKV'],
   };
   const placements = {};
   for (const id of F66_IDS) placements[id] = f66Placements(id, 'EX');
@@ -156,6 +156,25 @@ test('F66 determinismo: placements com as novas exigências são byte-idênticos
     const b = districtDressing(layout, scenario, { density: 1 });
     assert.deepEqual(a, b, `${id}: placements estáveis`);
   }
+});
+
+test('F66 CIGKV: vila dos oficiais constrói barro, casas e cercas sem collider', () => {
+  const { scene } = buildScene(4242, 'CIGKV', null, 'high');
+  const reg = scene.userData.districtDressing;
+  const colliderCount = scene.userData.layout.colliders.length;
+  assert.ok((reg.counts.officerhouse ?? 0) >= 4, 'casas dos oficiais presentes');
+  assert.ok((reg.counts.officerfence ?? 0) >= 3, 'cercas baixas presentes');
+  assert.ok((reg.counts.mudlane ?? 0) >= 3, 'ruas de barro presentes');
+  let houses = 0, fences = 0, lanes = 0;
+  scene.traverse((o) => {
+    if (o.name === 'officerhouse') houses++;
+    if (o.name === 'officerfence') fences++;
+    if (o.name === 'patch-mudlane') lanes++;
+  });
+  assert.equal(houses, reg.counts.officerhouse, 'builders de casas executados');
+  assert.equal(fences, reg.counts.officerfence, 'builders de cercas executados');
+  assert.equal(lanes, 1, 'ruas instanciadas em um único draw call');
+  assert.equal(scene.userData.layout.colliders.length, colliderCount, 'dressing não adiciona colliders');
 });
 
 test('F66 Ckesalth: horizonte SEM cordilheira de fundo (canon "apenas deserto")', () => {
