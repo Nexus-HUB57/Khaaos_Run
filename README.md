@@ -1242,6 +1242,16 @@ node --import tsx --test \
   tests/official/room-replay-multiprocess.test.ts
 ```
 
+Para validar o cenário multi-worker da issue #55 contra Redis real, inicie um Redis local efêmero e execute o teste opt-in. O teste cria dois processos Node com `NODE_ID` distintos, confirma descoberta remota, encerra o worker A, aguarda a expiração do lease de 30 segundos e verifica a reassunção pelo worker B com fence `2`.
+
+```bash
+redis-server --port 56379 --save '' --appendonly no --daemonize yes
+REDIS_URL=redis://127.0.0.1:56379 npm run test:redis:issue55
+redis-cli -p 56379 shutdown nosave
+```
+
+O namespace Redis é UUID por execução e o teste falha se algum worker não estiver usando um cliente Redis conectado. Sem `REDIS_URL`, o teste é marcado como skip para manter a suíte padrão independente de infraestrutura externa.
+
 ---
 
 ## Validação TypeScript e Integridade Estrutural
