@@ -128,7 +128,8 @@ jobs:
             fi
 
             # UCLASS and USTRUCT require a generated body; UENUM does not.
-            if grep -q "UCLASS\|USTRUCT" "$hdr" && ! grep -q "GENERATED_BODY\|GENERATED_UCLASS_BODY\|GENERATED_USTRUCT_BODY" "$hdr"; then
+            # Anchor the search to macro declarations so documentation comments do not trigger it.
+            if grep -Eq '^[[:space:]]*U(CLASS|STRUCT)\b' "$hdr" && ! grep -q "GENERATED_BODY\|GENERATED_UCLASS_BODY\|GENERATED_USTRUCT_BODY" "$hdr"; then
               echo "::error::$hdr has UCLASS/USTRUCT without a generated body"
               ERRORS=$((ERRORS + 1))
             fi
