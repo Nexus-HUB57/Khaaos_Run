@@ -40,8 +40,22 @@ function findBucket(ride, radius, thetaLength = null) {
   ride.group.traverse((o) => {
     if (!o.isInstancedMesh) return;
     const p = o.geometry?.parameters;
-    if (p?.radius !== radius) return;
-    if (thetaLength !== null && Math.abs((p.thetaLength ?? 0) - thetaLength) > 1e-6) return;
+    if (p?.radius === radius) {
+      if (thetaLength !== null && Math.abs((p.thetaLength ?? 0) - thetaLength) > 1e-6) return;
+      found = o;
+      return;
+    }
+    // Reteste 10-12 — capacete fundido com a viseira (mergeGeometries): a
+    // geometria não tem mais `parameters` de esfera — casa pela bounding box
+    // da calota (x ±.165, topo y ≈ .165×1.18). Só vale p/ busca com
+    // thetaLength (capacete); cabeça (r .15) e pelve (r .17, x ±.2125) caem
+    // fora pela tolerância de 5 mm.
+    if (thetaLength === null) return;
+    o.geometry.computeBoundingBox();
+    const bb = o.geometry.boundingBox;
+    if (!bb) return;
+    if (Math.abs(bb.max.x - radius) > 0.005) return;
+    if (Math.abs(bb.max.y - radius * 1.18) > 0.005) return;
     found = o;
   });
   return found;

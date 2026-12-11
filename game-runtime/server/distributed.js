@@ -179,7 +179,12 @@ export class RedisRelay {
   async publish(roomId, type, payload = {}) {
     const seq = await this.client.incr(`kr:relayseq:${roomId}`);
     const id = `${seq}-${1}`; // id determinístico pela seq: XRANGE volta em ordem de seq
-    await this.client.xAdd(`kr:relay:${roomId}`, id, { seq: String(seq), type, payload: JSON.stringify(payload ?? {}) });
+    await this.client.xAdd(
+      `kr:relay:${roomId}`,
+      id,
+      { seq: String(seq), type, payload: JSON.stringify(payload ?? {}) },
+      { TRIM: { strategy: 'MAXLEN', strategyModifier: '=', threshold: this.maxlen } },
+    );
     await this.client.expire(`kr:relay:${roomId}`, Math.ceil(this.ttlMs / 1000));
     await this.client.expire(`kr:relayseq:${roomId}`, Math.ceil(this.ttlMs / 1000) * 4);
     return { seq, type, payload, ts: now() };
@@ -285,7 +290,7 @@ export function createDistributed({
     ownership = new RedisOwnership(redisClient);
     relay = new RedisRelay(redisClient);
     registry = new RedisReplicaRegistry(redisClient);
-    var distributedReady = async () => { await connectPromise; return true; };
+    var distributedReady = async () => { await connectPromise; await redisClient.ping(); return true; };
     var distributedClose = async () => { try { if (redisClient.isOpen) await redisClient.quit(); } catch { /* já fechado */ } };
   }
   const own = ownership || new MemoryOwnership();

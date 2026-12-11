@@ -23,6 +23,8 @@ A primeira onda é de consistência e segurança: #53 e #54. O gate de #53 é a 
 
 A segunda onda é de escala operacional: #55 e #56. #55 não deve ser aceito apenas porque a fila Redis existe: o teste precisa executar duas instâncias, simular perda do owner e verificar lease, fencing, sequence e replay. #56 deve vir antes de aumentar carga ou ativar regiões adicionais.
 
+O plano incremental e os critérios verificáveis para essas duas issues estão em [ROADMAP_55_56_NEXT_STEPS.md](ROADMAP_55_56_NEXT_STEPS.md). Os incrementos em andamento não encerram as issues nem substituem o gate de duas réplicas e os testes operacionais.
+
 A terceira onda é de qualidade do jogo: #57 e #58. O matchmaking precisa escolher uma implementação canônica entre as referências JS/Python e o serviço usado em produção. Em seguida, #58 formaliza os estados de partida e torna seed, comandos, checkpoints e versão de regras suficientes para replay e auditoria.
 
 A quarta onda é de produto e portabilidade: #59 e #60. O cliente precisa de budgets de performance e fluxos acessíveis antes de receber mais telas; a trilha UE5 precisa de um ambiente UE5.8 real antes que qualquer PR declare compilação ou Automation Tests aprovados.
