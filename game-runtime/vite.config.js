@@ -1,5 +1,34 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+
+const THREE_CYCLE_CHUNK_DIRS = new Set([
+  'core', 'textures', 'extras', 'objects', 'materials', 'renderers', 'geometries', 'cameras',
+]);
+const GAME_CHUNKS = JSON.parse(readFileSync(resolve(__dirname, 'vite.game-chunks.json'), 'utf8'));
+
+function manualChunks(id, { getModuleInfo }) {
+  if (!getModuleInfo(id)?.isIncluded) return;
+  const p = id.split('?', 1)[0].replace(/\\/g, '/');
+  const threeSource = '/node_modules/three/src/';
+  const threeIndex = p.indexOf(threeSource);
+  if (threeIndex >= 0) {
+    const relative = p.slice(threeIndex + threeSource.length);
+    const directory = relative.includes('/') ? relative.split('/')[0] : 'root';
+    return THREE_CYCLE_CHUNK_DIRS.has(directory) ? 'three-runtime-cycle' : `three-${directory}`;
+  }
+  const examplesSource = '/node_modules/three/examples/jsm/';
+  const examplesIndex = p.indexOf(examplesSource);
+  if (examplesIndex >= 0) {
+    return `three-examples-${p.slice(examplesIndex + examplesSource.length).split('/')[0]}`;
+  }
+  const gameSource = '/src/game3d/';
+  const gameIndex = p.indexOf(gameSource);
+  if (gameIndex >= 0) {
+    const file = p.slice(gameIndex + gameSource.length).split('/')[0];
+    return GAME_CHUNKS[file] || 'game-other';
+  }
+}
 
 // Multi-page build:
 //   /            -> Khaaos Run 3D (TPS Battle Royale, FreeFire-style)
@@ -13,11 +42,19 @@ export default defineConfig({
     // sem nenhum run falhar).
     __BUILD_COMMIT__: JSON.stringify((process.env.GITHUB_SHA || 'dev').slice(0, 7)),
   },
+  resolve: {
+    alias: [{ find: /^three$/, replacement: resolve(__dirname, 'node_modules/three/src/Three.js') }],
+  },
   build: {
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'index.html'),
         classic: resolve(__dirname, 'classic.html'),
+      },
+      output: {
+        // Agrupar módulos do jogo em três pacotes medidos; manter online/espectador
+        // como imports dinâmicos e os diretórios cíclicos do Three agrupados.
+        manualChunks,
       },
     },
   },
@@ -34,6 +71,8 @@ export default defineConfig({
       '/auth': { target: 'http://127.0.0.1:8787' },
       '/healthz': { target: 'http://127.0.0.1:8787' },
       '/readyz': { target: 'http://127.0.0.1:8787' },
+      '/health/live': { target: 'http://127.0.0.1:8787' },
+      '/health/ready': { target: 'http://127.0.0.1:8787' },
       '/admin': { target: 'http://127.0.0.1:8787' },
       '/poj': { target: 'http://127.0.0.1:8787' }, // Fase 9 — painel POJ no modal ZU
       '/profile': { target: 'http://127.0.0.1:8787' }, // Fase 10 — patente do perfil (chip POJ)
