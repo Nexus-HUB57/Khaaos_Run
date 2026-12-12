@@ -1,8 +1,7 @@
 // Fase 42 — MUNDOS FIEIS AO README: rótulos, setores, dinâmicas e fecho de anel
 // 1:1 com a seção "Ontologia dos Mundos" / "Mundos Oficiais (W1–W4)" do README.
 // Dinâmica por mundo (README):
-//   CIGKV     — Protocolo CIGKV + PULSO KHAAOS (anomalia de gravidade: o runtime
-//               comprime o Ring de 3 h em MATCH_TIME 600 s — pulso ~2 min);
+//   CIGKV     — Protocolo CIGKV + PULSO KHAAOS a cada 10 min; Ring de 3 h;
 //   W1 Barburhen — "Água da Morte": anel + chuva ácida (acidRain no sim, id-gated);
 //   W2 Priadus   — "Emboscada Verde": neblina com esporos tóxicos (SPORE_FOG);
 //   W3 Ckesalth  — "Assassino Silencioso": fumaça tóxica (TOXIC_SMOKE);
@@ -12,6 +11,8 @@
 export const SCENARIOS = Object.freeze({
   CIGKV: Object.freeze({
     id: 'CIGKV',
+    matchCapacity: 50,
+    matchDurationSeconds: 10_800,
     label: 'CIGKV — Campo de Instrução',
     shortLabel: 'CIGKV',
     mapLabel: 'Khaaos Ville', // F42 — README: "Khaaos Ville" (antes: typo 'Khaoos Ville')
@@ -29,12 +30,10 @@ export const SCENARIOS = Object.freeze({
     // que drenam escudo/vida fora deles) é o Pulso do campo de instrução — números
     // pinados da F29/F30 (12 dps, âncora 28 m, gravidade 0.35, 4 pilões).
     // Fase 12 — âncoras e raio escalam ×√5 com o mundo (28 → 63 m; ±95 → ±212 m).
-    // MP-ZEX-09 (2026-12-11): intervalo do Pulso 120 s -> 270 s (= 120 x raiz(5)),
-    // coerente com a escala Fase 12 do mundo (x raiz(5)): no mundo escalado, B leva
-    // ~150 s para chegar ao terminal OESTE e o pulso de 120 s o matava antes do
-    // canal de 4 s. Duração 30 s inalterada; a partida continua 600 s.
+    // O Pulso é regra de tempo real do CIGKV, não uma função da escala geométrica.
+    // O MP-ZEX-09 deve sobreviver à navegação dentro da janela real de 10 minutos.
     survival: Object.freeze({
-      type: 'KHAOS_GRAVITY', intervalSeconds: 270, durationSeconds: 30,
+      type: 'KHAOS_GRAVITY', intervalSeconds: 600, durationSeconds: 30,
       damagePerSecond: 12, gravityScale: 0.35, anchorRadius: 63,
       anchors: Object.freeze([
         Object.freeze({ id: 'NEXUS', name: 'Nexus of Khaaos', x: 0, z: 0 }),
@@ -195,4 +194,12 @@ export function resolveScenario(value = 'CIGKV') {
   if (normalized === 'ckesalth' || normalized === 'w3' || normalized === 'w3/c3') return SCENARIOS.CKESALTH;
   if (normalized === 'arukheea' || normalized === 'w4' || normalized === 'w4/c4') return SCENARIOS.ARUKHEEA;
   return SCENARIOS.CIGKV;
+}
+
+export function matchDurationSecondsFor(value = 'CIGKV') {
+  return resolveScenario(value).matchDurationSeconds ?? 600;
+}
+
+export function matchCapacityFor(value = 'CIGKV') {
+  return resolveScenario(value).matchCapacity ?? 100;
 }

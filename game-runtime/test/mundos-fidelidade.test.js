@@ -82,7 +82,7 @@ test('F42 — o centro do anel deriva em passos determinísticos até o setor ca
   sim.start('belt');
   disembarcarSim(sim); // Task 53 — protocolo do trem cumprido antes do teste
   assert.equal(sim.ring.x, 0); assert.equal(sim.ring.z, 0);
-  // Fase 61 — cânon: 5 fases de 120 s; deriva k = fase/4 (fase 0 = 0%)
+  // Fase 61 — W4 preserva 5 fases de 120 s; deriva k = fase/4
   for (let i = 1; i <= 4; i++) {
     sim.zoneElapsed = i * 120;
     sim.step(DEFAULT_INPUT, TICK);
@@ -95,7 +95,7 @@ test('F42 — o centro do anel deriva em passos determinísticos até o setor ca
   const cigkv = new KhaaosSim3D({ seed: 'RING-DRIFT-CIGKV', botCount: 0, airdrop: false, scenarioId: 'CIGKV' });
   cigkv.start('belt');
   disembarcarSim(cigkv); // Task 53 — protocolo do trem cumprido antes do teste
-  for (let i = 1; i <= 4; i++) { cigkv.zoneElapsed = i * 120; cigkv.step(DEFAULT_INPUT, TICK); }
+  for (let i = 1; i <= 4; i++) { cigkv.zoneElapsed = i * 2160; cigkv.step(DEFAULT_INPUT, TICK); }
   assert.equal(cigkv.ring.x, 0); assert.equal(cigkv.ring.z, 0);
   assert.equal(cigkv.events.filter((e) => e.type === 'pulse').every((e) => e.finalName == null), true);
 });
@@ -149,9 +149,9 @@ test('F42 — Pulso Khaaos (CIGKV): dreno pula blindagem e confirma DBNO após 7
   sim.start('belt');
   disembarcarSim(sim); // Task 53 — protocolo do trem cumprido antes do teste
   const p = sim.player;
-  p.x = 60; p.z = 60; // fora das 4 âncoras (raio 28)
+  p.x = 60; p.z = 60; // fora das 4 âncoras (raio 63)
   p.armor = 0; p.temporaryArmor = 0; p.life = 0.05;
-  sim.quantumTimer = 119.99;
+  sim.quantumTimer = 599.99;
   sim.step(DEFAULT_INPUT, TICK);
   assert.equal(sim.quantumActive, true);
   assert.equal(p.alive, true, 'pulso letal inicia o prazo de recuperação');
@@ -169,7 +169,7 @@ test('F42 — paridade autoritativa: sala do CIGKV replica o Pulso e a sala do P
   assert.ok(room.start('v0', 'belt'));
   disembarcarSala(room, 'v0'); // Task 53 — protocolo do trem cumprido antes do teste
   room.humans.get('v0').x = 60; room.humans.get('v0').z = 60;
-  room.quantumTimer = 119.99;
+  room.quantumTimer = 599.99;
   room.tick(TICK);
   const evts = room.drainEvents('v0');
   assert.ok(evts.some((e) => e.type === 'gravityAnomalyStart'));

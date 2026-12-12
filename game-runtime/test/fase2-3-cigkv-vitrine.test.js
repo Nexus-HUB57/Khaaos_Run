@@ -204,11 +204,13 @@ test('Fase 2.3 pulso: timer NÃO corre durante a viagem de trem (sim offline)', 
   step(sim, 25); // embarque + rota + portas (travado até 31 s)
   assert.equal(sim.quantumTimer, 0, 'timer parado durante a trava de combate');
   assert.equal(sim.quantumActive, false);
-  step(sim, 100); // t=125 s: sem o gate o pulso já teria disparado aos 120 s
-  assert.equal(sim.quantumActive, false, 'sem pulso aos 125 s (antes: disparava aos 120 s)');
-  assert.ok(sim.quantumTimer < 120, `timer aos 125 s: ${sim.quantumTimer.toFixed(1)} s (< 120)`);
-  step(sim, 30); // t=155 s: desbloqueio (31 s) + 120 s → pulso ativo
-  assert.equal(sim.quantumActive, true, 'pulso dispara 120 s APÓS o desbloqueio (t≈151 s)');
+  step(sim, 100); // t=125 s: ainda muito antes do Pulso de 600 s
+  assert.equal(sim.quantumActive, false, 'sem pulso antes dos 600 s de combate');
+  assert.ok(sim.quantumTimer < SCENARIOS.CIGKV.survival.intervalSeconds);
+  step(sim, SCENARIOS.CIGKV.survival.intervalSeconds - sim.quantumTimer - 1);
+  assert.equal(sim.quantumActive, false, 'o Pulso ainda não iniciou antes do limite');
+  step(sim, 1.1);
+  assert.equal(sim.quantumActive, true, 'Pulso dispara após 600 s de combate liberado');
 });
 
 test('Fase 2.3 pulso: timer NÃO corre durante a trava na sala autoritativa', () => {
@@ -219,8 +221,10 @@ test('Fase 2.3 pulso: timer NÃO corre durante a trava na sala autoritativa', ()
   assert.equal(room.quantumTimer, 0, 'timer parado durante a trava de combate');
   assert.equal(room.quantumActive, false);
   room.combatLockedUntil = Date.now() - 1000; // combate liberado
-  for (let i = 0; i < 130; i++) room.tick(1);
-  assert.equal(room.quantumActive, true, 'pulso dispara 120 s após o desbloqueio');
+  for (let i = 0; i < SCENARIOS.CIGKV.survival.intervalSeconds - 1; i++) room.tick(1);
+  assert.equal(room.quantumActive, false, 'Pulso não antecipa o intervalo de 600 s');
+  room.tick(2);
+  assert.equal(room.quantumActive, true, 'Pulso dispara após 600 s de combate liberado');
 });
 
 // ══════════════════════════════════════════════════════════════════════════

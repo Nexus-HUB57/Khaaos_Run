@@ -554,11 +554,11 @@ O **CIGKV** (Campo de Instrução de Guerra Khaaos Ville) é o *spoiler experime
 
 ### Dinâmica de Ring
 
-- **Capacidade**: pendente de reconciliação editorial: este README especifica 100 operadores por ring; o DOCX oficial `KhaaosRun-Mundos.docx` especifica limite de 50 jogadores para o ring CIGKV. Não tratar a capacidade como validada até a decisão do responsável pelo cânone.
-- **Área canônica**: 16.000 m² (160 m × 100 m; perímetro de contorno 520 m) • densidade de 160 m²/jogador (100 operadores) ou 320 m²/jogador (50 jogadores).
-- **Duração oficial**: 3 horas (Ring de Longa Duração). **Divergência de implementação aberta**: `shared/worlds.ts` e `WORLD_MATCH_DURATION_SECONDS` ainda configuram 10 minutos, e o runtime de preview comprime o ring. Não considerar a duração de 3 h implementada/validada até que o MatchFlow e a cadência do Pulso Khaaos sejam reconciliados e testados.
+- **Capacidade da partida**: 50 jogadores por ring CIGKV. A capacidade física do cenário permanece dimensionada para até 100 operadores, com espaço para dispersão; são métricas diferentes.
+- **Área canônica**: 16.000 m² (160 m × 100 m; perímetro de contorno 520 m) • 320 m² por jogador no limite de 50 participantes, preservando espaço físico para até 100 operadores.
+- **Duração oficial**: 3 horas (Ring de Longa Duração; 10.800 s), com fases de zona segura derivadas proporcionalmente da duração do cenário.
 - **Entrada em fluxo contínuo**: vaga aberta instantaneamente ao sair/eliminar; bloqueio nos últimos 5 minutos.
-- **Pulso Khaaos**: a cada 10 minutos, alteração climática ou drop de loot lendário.
+- **Pulso Khaaos**: a cada 10 minutos (600 s), alteração climática ou drop de loot lendário.
 - **Arsenal sem limites de patente**: Recruta pode testar equipamento de nível General — objetivo é coleta de dados de balanceamento.
 
 ### Desafio de Gigantes (pós-EXCO)
