@@ -29,10 +29,12 @@ export const SCENARIOS = Object.freeze({
     // que drenam escudo/vida fora deles) é o Pulso do campo de instrução — números
     // pinados da F29/F30 (12 dps, âncora 28 m, gravidade 0.35, 4 pilões).
     // Fase 12 — âncoras e raio escalam ×√5 com o mundo (28 → 63 m; ±95 → ±212 m).
-    // Tempos do Pulso NÃO mudam (intervalo 120 s, duração 30 s): a partida
-    // continua 600 s; o que muda é a área coberta por cada âncora.
+    // MP-ZEX-09 (2026-12-11): intervalo do Pulso 120 s -> 270 s (= 120 x raiz(5)),
+    // coerente com a escala Fase 12 do mundo (x raiz(5)): no mundo escalado, B leva
+    // ~150 s para chegar ao terminal OESTE e o pulso de 120 s o matava antes do
+    // canal de 4 s. Duração 30 s inalterada; a partida continua 600 s.
     survival: Object.freeze({
-      type: 'KHAOS_GRAVITY', intervalSeconds: 120, durationSeconds: 30,
+      type: 'KHAOS_GRAVITY', intervalSeconds: 270, durationSeconds: 30,
       damagePerSecond: 12, gravityScale: 0.35, anchorRadius: 63,
       anchors: Object.freeze([
         Object.freeze({ id: 'NEXUS', name: 'Nexus of Khaaos', x: 0, z: 0 }),

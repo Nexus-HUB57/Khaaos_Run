@@ -1070,8 +1070,9 @@ export class Game3D {
     this.hud.hideZu();
     this.hud.setMatchStatus('RING EM OPERAÇÃO');
     this.hud.feed('CIGKV', entry === 'belt' ? 'Cinto travado. Defesa de impacto ampliada.' : 'Entrada agressiva. Velocidade ampliada.');
-    // Fase 2.1 (item 6) — em modo portal não há trem nem salto de porta:
-    // avisa no rádio para o jogador não ficar esperando "PORTAS ABERTAS".
+    // Pós-#473 (decisão 09-12): o modo portal foi aposentado — o rádio de
+    // embarque agora só tem o ramo do comboio (o trem não tem aviso próprio
+    // neste ponto); o ramo de entrada em solo saiu junto com o modo.
     // Fase 4a — CAUSA CONFIRMADA do "nenhum aviso observado" no reteste ao
     // vivo no CELULAR (2026-12-07): o feed('ZU', ...) acima EXISTE e roda,
     // mas o painel do rádio é `display: none` em telas de toque
@@ -1083,15 +1084,9 @@ export class Game3D {
     // CSS do painel (espaço de tela no touch é decisão de layout, não bug
     // do aviso) — se o Lucas quiser o rádio persistente no celular, é
     // follow-up de HUD, não desta fase.
-    // Fase 6 — o aviso carrega a identidade do transporte do mundo (o portal
-    // tem a cor/rótulo do tema do mundo; o modo portal em si não muda).
     // Comboio — o rádio do Zu no embarque é o do comboio (spec §6), com o
-    // toast do modo (o portal continua só em Barburhen/Priadus).
-    if (this.sim.zuIngress?.mode === 'portal') {
-      this.hud.feed('ZU', 'Entrada pelo portal — em solo; neste mundo não há salto do trem.', '');
-      this.hud.viewToast('MODO PORTAL — EM SOLO · ESCUDO 15s · SEM SALTO DO TREM');
-      this.hud.feed('ZU', `Transporte: ${resolveTrainTheme(this.scenario?.id).trainName} — ${resolveTrainTheme(this.scenario?.id).portal.label}.`, '');
-    } else if (this.sim.zuIngress?.mode === 'convoy') {
+    // toast do modo.
+    if (this.sim.zuIngress?.mode === 'convoy') {
       this.hud.feed('ZU', convoyRadioFor(this.scenario?.id), '');
       this.hud.viewToast('MODO COMBOIO — NA CARROCERIA · ESCUDO 15s');
       this.hud.feed('ZU', `Transporte: ${convoyNameFor(this.scenario?.id)} — ${resolveTrainTheme(this.scenario?.id).portal.label}.`, '');
