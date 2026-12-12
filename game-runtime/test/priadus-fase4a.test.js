@@ -359,20 +359,21 @@ test('Fase 4a · lerp de 1,5 s + API setSporeTint + ativação no clima canônic
   assert.match(mainSrc, /scenario\?\.id === 'Priadus'/);
 });
 
-// ---------- rádio do modo portal no celular (causa confirmada) ----------
+// ---------- rádio do embarque no celular (causa confirmada na Fase 4a) ----------
 
-test('Fase 4a · modo portal avisa TAMBÉM por toast — o feed some no celular', () => {
+test('Fase 4a · aviso de embarque vai TAMBÉM por toast — o feed some no celular', () => {
   // Diagnóstico pinado: o painel do rádio é display:none em telas de toque,
   // por isso o feed('ZU', ...) nunca foi visto no reteste no celular.
   assert.match(stylesSrc, /@media \(pointer: coarse\)/);
   assert.match(stylesSrc, /\.feed-panel, \.mission-panel \{ display: none; \}/);
   // O toast (Task 62) não tem regra de mídia que o esconda — é o canal visível no celular.
   assert.match(hudSrc, /viewToast\(msg\)/);
-  // startMatch: portal → feed (registro no desktop) + toast (visível em todo ponteiro)
-  // Comboio (#472) — o gate do portal em startMatch deixou de ser
-  // `trainT === null` e passou a ser `zuIngress.mode === 'portal'`
-  // (SSOT do modo de entrada; o portal continua só em Barburhen/Priadus).
-  assert.match(mainSrc, /if \(this\.sim\.zuIngress\?\.mode === 'portal'\) \{/);
-  assert.match(mainSrc, /Entrada pelo portal — em solo; neste mundo não há salto do trem\./);
-  assert.match(mainSrc, /viewToast\('MODO PORTAL — EM SOLO · ESCUDO 15s · SEM SALTO DO TREM'\)/);
+  // Pós-#473 (decisão 09-12): o modo portal foi aposentado — startMatch não
+  // pode mais anunciar entrada em solo nem ter gate por modo de portal;
+  // só trem/comboio (contrato pino por test/zu-ingress-contract.test.js).
+  assert.doesNotMatch(mainSrc, /mode === 'portal'/);
+  assert.doesNotMatch(mainSrc, /Entrada pelo portal/);
+  assert.doesNotMatch(mainSrc, /MODO PORTAL/);
+  // Comboio (#472) — o toast do embarque segue pinado (Ckesalth/Arukheea).
+  assert.match(mainSrc, /viewToast\('MODO COMBOIO — NA CARROCERIA · ESCUDO 15s'\)/);
 });

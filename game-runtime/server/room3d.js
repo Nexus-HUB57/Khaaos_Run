@@ -137,7 +137,10 @@ export class MatchRoom3D {
     this.scenario = resolveScenario(scenarioId);
     this.worldXp = (base) => Math.round(base * (this.scenario.xpMultiplier ?? 1));
     this.airdrop = !!airdrop; // Compatibilidade explícita; ingresso aéreo legado desativado por padrão.
-    const zuIngress = this.scenario?.zuIngress ?? { protocol: 'zu_portal_v1', eventProtocol: 'ZU_PORTAL_V1', mode: 'portal', durationMs: 2200 };
+    // Contrato do ingresso (SSOT scenarios.js): 'train' ou 'convoy' — o
+    // fallback do portal foi REMOVIDO (limpeza pós-#473); contrato pino por
+    // test/zu-ingress-contract.test.js. zuIngress ausente = bug de config.
+    const zuIngress = this.scenario?.zuIngress;
     this.entryProtocol = this.airdrop ? 'legacy_airdrop' : zuIngress.protocol;
     this.zuIngress = { ...zuIngress, synchronized: true, startedAt: null };
     this.squad = !!squad;     // Fase 7: squads com DBNO/revive (salas privadas)
@@ -578,13 +581,6 @@ export class MatchRoom3D {
         // Evento do ring com os TEXTOS do comboio (mesmo sorteio do trem).
         this.zuEvent = convoyEventOf(this.seed);
         this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
-      } else {
-        // Reteste 08-12 — modo portal NÃO tinha grace, escudo nem trava de
-        // combate: os bots engajavam no tick 0 e o jogador era nocauteado em
-        // <5 s. Paridade com o trem: escudo de pouso de 15 s + proteção de
-        // spawn de 30 s desde o início.
-        for (const a of this.#actors()) a.zuShieldT = ZU_TRAIN.GRACE_S;
-        this.spawnProtectUntil = Date.now() + SPAWN_PROTECTION.seconds * 1000;
       }
       this.#emitAll('zuIngress', {
         protocol: this.zuIngress.eventProtocol,
