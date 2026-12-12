@@ -7,7 +7,8 @@
 // bootstrapOnline conecta o NetClient3D e injeta o modo online no Game3D.
 import { Game3D } from './main3d.js';
 import { NetClient3D } from './net3d.js';
-import { MATCH_TIME, WORLD, getWorldLayout, glooCollider } from './sim3d.js';
+import { WORLD, getWorldLayout, glooCollider } from './sim3d.js';
+import { matchDurationSecondsFor } from './scenarios.js';
 import { doorBoxCollider } from './interiorsPlan.js';
 import { LocalPredictor } from './predict3d.js';
 import { attachWeapon } from './entities3d.js';
@@ -22,11 +23,11 @@ const OFFLINE_RING = { x: 0, z: 0, radius: WORLD.ring.radius, target: WORLD.ring
 
 // ---------- view: snapshots → contrato da sim local ----------
 export class Sim3DView {
-  constructor() {
+  constructor(scenarioId = 'CIGKV') {
     this.online = true;
     this.seed = null;
     this.tick = 0;
-    this.time = MATCH_TIME;
+    this.time = matchDurationSecondsFor(scenarioId);
     this.over = false;
     this.started = false;
     this.aliveCount = 1;

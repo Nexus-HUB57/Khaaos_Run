@@ -4,12 +4,12 @@
  *
  * O usuário canônico: "a safe área deve ir diminuindo de acordo com a
  * especificação de cada cenário". Este teste garante que a especificação
- * oficial (5 fases × 120 s com raios/dps por mundo) é EXATAMENTE a que o
+ * oficial (duração de cada cenário com raios/dps por mundo) é EXATAMENTE a que o
  * runtime executa — qualquer drift vira falha vermelha.
  *
  * Anatomia:
  *   1. Nomes/dps/raios canônicos do safeZone.js == safeZonePhases do worlds.ts
- *   2. 5 fases × 120 s = 600 s (contrato F42) em todos os mundos
+ *   2. CIGKV = 10.800 s; W1–W4 = 600 s
  *   3. Fração canônica do raio monotônica decrescente (a zona DIMINUI)
  *   4. Projecção de arena preserva a fração oficial (floor_mundo + f×(start_mundo−floor_mundo))
  *      — a janela é POR MUNDO desde a Fase 12 ([42, 170] na escala 1×; [94, 380] no CIGKV 5×)
@@ -24,6 +24,8 @@ import {
   PHASE_COUNT,
   PHASE_SECONDS,
   TOTAL_SECONDS,
+  phaseSecondsFor,
+  totalSecondsFor,
   arenaRingStartFor,
   arenaRingFloorFor,
   linearScaleFor, // Fase 12 — tolerância do colapso escala com o mundo (10 m na escala 1×)
@@ -45,16 +47,17 @@ test("F61 · safeZone.js é 1:1 com shared/worlds.ts safeZonePhases", () => {
       assert.equal(runtime[i].name, canon[i].phaseName, `${id} fase ${i}: nome canônico`);
       assert.equal(runtime[i].radiusMeters, canon[i].radiusMeters, `${id} fase ${i}: raio oficial`);
       assert.equal(runtime[i].dps, canon[i].damagePerSecond, `${id} fase ${i}: dps oficial`);
-      assert.equal(canon[i].durationSeconds, PHASE_SECONDS, `${id} fase ${i}: 120 s`);
+      assert.equal(canon[i].durationSeconds, phaseSecondsFor(id), `${id} fase ${i}: duração oficial`);
     }
   }
 });
 
-test("F61 · 5 fases × 120 s = 600 s em todos os mundos (contrato F42)", () => {
+test("F61 · CIGKV soma 10.800 s e W1–W4 somam 600 s", () => {
   assert.equal(PHASE_COUNT * PHASE_SECONDS, TOTAL_SECONDS);
   for (const id of WORLD_IDS) {
     const sum = KHAAOS_WORLDS[id].safeZonePhases.reduce((acc, p) => acc + p.durationSeconds, 0);
-    assert.equal(sum, TOTAL_SECONDS, `${id}: soma das fases = 600 s`);
+    assert.equal(sum, totalSecondsFor(id), `${id}: soma das fases segue a duração do cenário`);
+    assert.equal(sum, KHAAOS_WORLDS[id].targetDurationMinutes * 60);
   }
 });
 
@@ -106,7 +109,7 @@ test("F61 · scheduleFor devolve o schedule completo com janelas contíguas", ()
     assert.equal(sched[0].radiusFrom, arenaRingStartFor(id));
     for (let i = 1; i < sched.length; i++) {
       assert.ok(Math.abs(sched[i].radiusFrom - sched[i - 1].radius) < 1e-9, `${id} fase ${i}: contínua`);
-      assert.equal(sched[i].startAt, i * PHASE_SECONDS);
+      assert.equal(sched[i].startAt, i * phaseSecondsFor(id));
     }
   }
 });

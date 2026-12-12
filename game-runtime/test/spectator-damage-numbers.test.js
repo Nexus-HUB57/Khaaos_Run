@@ -18,6 +18,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { KhaaosSim3D, DEFAULT_INPUT } from '../src/game3d/sim3d.js';
 import { MatchRoom3D } from '../server/room3d.js';
+import { SCENARIOS } from '../src/game3d/scenarios.js';
 import { SpectatorView, specDamageSpawn } from '../src/game3d/spectator3d.js';
 import { DamageNumbers3D, damageTier, HAZARD_TIER_CLASSES } from '../src/game3d/damageNumbers3d.js';
 import { disembarcarSim, disembarcarSala } from './helpers/zuProtocolo.js'; // Task 53 — fixture do protocolo do trem
@@ -250,7 +251,7 @@ test('room3d: ANOMALIA Khaaos (quantum) espelha a vida perdida como DAMAGE kind 
   victim.temporaryArmor = 0;
   victim.x = 60; victim.z = 60; // longe dos 4 pilões (raio 28)
   const lifeBefore = victim.life;
-  room.quantumTimer = 120; // intervalSeconds do Pulso Khaaos (CIGKV) — dispara no próximo tick
+  room.quantumTimer = SCENARIOS.CIGKV.survival.intervalSeconds; // cadência oficial: 600 s
   room.tick(0.02);
   assert.equal(room.quantumActive, true, 'anomalia ativa no tick disparado');
   assert.ok(victim.life < lifeBefore, 'vida caiu com a anomalia');
@@ -272,7 +273,7 @@ test('room3d: drain com blindagem NÃO vira número — só vida perdida é info
   shielded.armor = 500; // absorve MUITO mais que um tick de dreno
   shielded.life = 100;
   shielded.x = 60; shielded.z = 60;
-  room.quantumTimer = 120;
+  room.quantumTimer = SCENARIOS.CIGKV.survival.intervalSeconds;
   room.tick(0.02);
   assert.ok(shielded.life === 100, 'vida intocada (blindagem absorveu o dreno)');
   const q = room.spectatorView().events.filter((e) => e.type === 'DAMAGE' && e.data.kind === 'quantum' && e.data.victim === shielded.id);

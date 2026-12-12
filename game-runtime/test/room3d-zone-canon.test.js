@@ -2,13 +2,13 @@
 //
 // Gap fechado nesta task: o servidor online (?online=1) usava o schedule
 // LEGADO (pulsos de 45 s, raio 168−30×pulso, dano (4+1.4×pulso)) enquanto a
-// sim offline já usava o cânon F61 (5 fases × 120 s, safeZone.js). Este teste
+// sim offline já usava o cânon F61 (5 fases na duração de cada cenário, safeZone.js). Este teste
 // trava a paridade servidor↔sim↔SSOT:
 //   • room.zone === scheduleFor(scenario.id) (5 fases, nomes e dps oficiais);
 //   • raio interpolado contínuo (smoothstep) dentro da fase;
 //   • DPS OFICIAL por fase na danação de ring (sem multiplicador legado);
 //   • deriva do centro por fase ao setor canônico (ringFinal);
-//   • doutrina MPZEX Opção B preservada (salas cap-2 sem bots: fases 3×).
+//   • todas as salas usam tempo real do contrato, sem escala implícita por capacidade.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MatchRoom3D } from '../server/room3d.js';
@@ -27,23 +27,22 @@ const makeRoom = ({ scenarioId = 'CIGKV', capacity = 16, botFill = 2, squad = fa
   return room;
 };
 
-test('zone canon: sala nasce no schedule OFICIAL do mundo (5 fases × 120 s)', () => {
+test('zone canon: sala nasce no schedule OFICIAL do cenário', () => {
   for (const scenarioId of ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']) {
     const room = makeRoom({ scenarioId });
     const expected = scheduleFor(scenarioId);
     assert.equal(room.zone.length, 5, `${scenarioId}: 5 fases canônicas`);
     assert.deepEqual(room.zone, expected, `${scenarioId}: schedule 1:1 com safeZone.js`);
-    assert.equal(room.zonePhaseScale, 1, 'sala normal: fases canônicas intactas');
     assert.equal(room.ring.dps, expected[0].dps, 'dps inicial = oficial');
     assert.equal(room.ring.phaseName, expected[0].name, 'nome da fase inicial = canônico');
   }
 });
 
-test('zone canon: ring encolhe CONTINUAMENTE e cruza a fase 1 em 120 s de combate', () => {
+test('zone canon: ring encolhe CONTINUAMENTE e cruza a fase 1 em 2160 s no CIGKV', () => {
   const room = makeRoom({ scenarioId: 'CIGKV' });
   room.start('p1', 'belt');
   disembarcarSala(room, 'p1');
-  room.zoneElapsed = 119.999; // cruza a fronteira da fase 1 (120 s canônicos)
+  room.zoneElapsed = 2159.999; // cruza a fronteira da fase 1 (2160 s canônicos)
   room.tick(DT);
   assert.equal(room.ring.pulse, 2, 'fase 1 canônica = pulso 2');
   assert.equal(room.ring.phaseName, 'Compressão Alfa', 'nome canônico da fase 1 do CIGKV');
@@ -87,22 +86,18 @@ test('zone canon: centro do anel deriva em passos de fase ao setor canônico (ri
     'deriva ¼ para o Parque Abandonado no passo de fase');
 });
 
-test('zone canon: MPZEX Opção B — salas cap-2 sem bots têm fases 3× mais longas', () => {
-  const room = new MatchRoom3D({ id: 'zone-optb', seed: 'ZONE-OPB', region: 'sa-east', capacity: 2, botFill: 0, airdrop: false });
+test('zone canon: capacidade reduzida não altera as fases canônicas do CIGKV', () => {
+  const room = new MatchRoom3D({ id: 'zone-optb', seed: 'ZONE-OPB', region: 'sa-east', capacity: 2, botFill: 0, airdrop: false, scenarioId: 'CIGKV' });
   room.addPlayer('p1', 'A'); room.addPlayer('p2', 'B');
   room.start('p1', 'belt');
-  assert.equal(room.zonePhaseScale, 3, 'doutrina MPZEX §4 preservada no cânon');
-  // 180 s REAIS de combate ÷ escala 3 = 60 s canônicos → ainda na fase 0 (120 s)
-  room.zoneElapsed = 180;
+  // Mesmo com dois jogadores e sem bots, a fase 0 termina apenas aos 2160 s.
+  room.zoneElapsed = 2159;
   room.tick(DT);
-  assert.equal(room.ring.pulse, 1, 'fase 0 canônica dura 360 s na Opção B (3 × 120)');
+  assert.equal(room.ring.pulse, 1, 'fase 0 permanece ativa antes de 2160 s');
   assert.equal(room.ring.phaseName, room.zone[0].name);
-  // sala NORMAL (escala 1) aos mesmos 180 s canônicos já está na fase 1
-  const normal = makeRoom({ scenarioId: 'CIGKV' });
-  normal.start('p1', 'belt');
-  normal.zoneElapsed = 180;
-  normal.tick(DT);
-  assert.ok(normal.ring.pulse >= 2, 'sala normal já está na fase 1 aos 180 s');
+  room.zoneElapsed = 2160;
+  room.tick(DT);
+  assert.equal(room.ring.pulse, 2, 'fase 1 inicia aos 2160 s em qualquer capacidade');
 });
 
 test('zone canon: snapshot expõe phaseName/dps e o ringState do espectador traz nextPhaseIn canônico', () => {
@@ -116,7 +111,7 @@ test('zone canon: snapshot expõe phaseName/dps e o ringState do espectador traz
   assert.equal(snap.ring.dps, 2.5, 'dps oficial da fase 0');
   const spec = room.spectatorSnapshot?.() ?? {};
   if (spec.ringState) {
-    assert.ok(spec.ringState.nextPhaseIn > 0 && spec.ringState.nextPhaseIn <= 120, 'nextPhaseIn dentro da fase canônica de 120 s');
+    assert.ok(spec.ringState.nextPhaseIn > 0 && spec.ringState.nextPhaseIn <= 120, 'nextPhaseIn dentro da fase canônica W4 de 120 s');
     assert.equal(spec.ringState.phaseName, 'Maré Baixa 1');
   }
 });

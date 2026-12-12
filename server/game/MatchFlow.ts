@@ -12,7 +12,7 @@
  *   - RingStateManager (zone shrinking)
  *
  * Multi-World Pipeline:
- *   CIGKV(100p) → W1_Barburhen(100p) → W2_Priadus(100p) → W3_Ckesalth(100p) → W4_Arukheea(100p)
+ *   CIGKV(50p, 3 h) → W1_Barburhen(100p) → W2_Priadus(100p) → W3_Ckesalth(100p) → W4_Arukheea(100p)
  *
  * Match phases:
  *   0: Initial safe zone
@@ -25,7 +25,7 @@ import { EconomyMatchBridge, type SpeciesKey, type KillEvent, type PhaseSurvival
 import { SpectatorDataPipeline, type SpectatorGameData, type SpectatorEvent } from "./SpectatorDataPipeline";
 import { DiscordBot } from "./DiscordBot";
 import { DBNO_CONTRACT } from "@shared/dbno";
-import { WORLD_MATCH_DURATION_SECONDS, WORLD_RING_CAPACITY_OPERATORS, KHAAOS_WORLDS, type WorldId } from "@shared/worlds";
+import { WORLD_RING_CAPACITY_OPERATORS, KHAAOS_WORLDS, type WorldId } from "@shared/worlds";
 import { worldKillerLabel } from "@shared/worldKillers";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -86,14 +86,14 @@ export interface MatchConfig {
   maxPlayers?: number;
   /** Ring phases per world */
   ringPhasesPerWorld?: number;
-  /** Seconds per ring phase before shrink */
+  /** Optional phase-duration override for tests; omitted uses each world's SSOT. */
   phaseDurationSeconds?: number;
 }
 
 // ─── Default World Pipeline ─────────────────────────────────────────────────
 
 export const DEFAULT_WORLD_PIPELINE = [
-  { worldId: "cigkv",      worldName: "CIGKV",      capacity: WORLD_RING_CAPACITY_OPERATORS },
+  { worldId: "cigkv",      worldName: "CIGKV",      capacity: KHAAOS_WORLDS.CIGKV.matchCapacity },
   { worldId: "barburhen",  worldName: "Barburhen",  capacity: WORLD_RING_CAPACITY_OPERATORS },
   { worldId: "priadus",    worldName: "Priadus",    capacity: WORLD_RING_CAPACITY_OPERATORS },
   { worldId: "ckesalth",   worldName: "Ckesalth",   capacity: WORLD_RING_CAPACITY_OPERATORS },
@@ -102,7 +102,6 @@ export const DEFAULT_WORLD_PIPELINE = [
 
 // ─── Match Ring Phase Config ────────────────────────────────────────────────
 
-const RING_PHASE_DURATION_SECONDS = WORLD_MATCH_DURATION_SECONDS / 5;
 /**
  * Fase 61 — ZONA SEGURA NO CÂNON DE CADA MUNDO (fim do schedule genérico):
  * os raios e dps vêm de `shared/worlds.ts` safeZonePhases (SSOT) — a mesma
@@ -145,6 +144,7 @@ export class MatchFlow {
   private config: Required<MatchConfig>;
   private tickListeners: Array<(state: MatchState) => void> = [];
   private eventLog: Array<{ type: string; data: Record<string, any>; timestamp: number }> = [];
+  private phaseElapsedSeconds = new Map<string, number>();
 
   constructor(
     config: MatchConfig,
@@ -152,14 +152,18 @@ export class MatchFlow {
     spectatorPipeline?: SpectatorDataPipeline,
     discordBot?: DiscordBot,
   ) {
+    const worldPipeline = config.worldPipeline ?? DEFAULT_WORLD_PIPELINE;
+    const firstWorldId = (CANON_WORLD_IDS.find((w) => w.toLowerCase() === (worldPipeline[0]?.worldId ?? "CIGKV").toLowerCase()) ?? "CIGKV") as WorldId;
+    const canonicalStartCapacity = KHAAOS_WORLDS[firstWorldId].matchCapacity;
+    const configuredStartCapacity = Math.min(worldPipeline[0]?.capacity ?? canonicalStartCapacity, canonicalStartCapacity);
     this.config = {
       roomId: config.roomId,
       countdownSeconds: config.countdownSeconds ?? 30,
       tickIntervalMs: config.tickIntervalMs ?? 1000,
-      worldPipeline: config.worldPipeline ?? DEFAULT_WORLD_PIPELINE,
-      maxPlayers: config.maxPlayers ?? WORLD_RING_CAPACITY_OPERATORS,
+      worldPipeline,
+      maxPlayers: Math.min(config.maxPlayers ?? configuredStartCapacity, configuredStartCapacity),
       ringPhasesPerWorld: config.ringPhasesPerWorld ?? 5,
-      phaseDurationSeconds: config.phaseDurationSeconds ?? RING_PHASE_DURATION_SECONDS,
+      phaseDurationSeconds: config.phaseDurationSeconds ?? 0,
     };
 
     this.economyBridge = economyBridge;
@@ -176,6 +180,7 @@ export class MatchFlow {
       damagePerTick: 0,
       isShrinking: false,
     }));
+    for (const world of worlds) this.phaseElapsedSeconds.set(world.worldId, 0);
 
     this.state = {
       roomId: config.roomId,
@@ -286,11 +291,6 @@ export class MatchFlow {
     // Apply zone damage to players outside safe zone
     this.applyZoneDamage(world);
 
-    // Check for phase survival rewards (every phaseDurationSeconds ticks)
-    if (this.state.tickCount % this.config.phaseDurationSeconds === 0) {
-      this.processPhaseSurvival(world);
-    }
-
     // Push spectator data
     this.pushSpectatorData();
 
@@ -312,26 +312,27 @@ export class MatchFlow {
     const worldPhases = ringPhasesForWorld(world.worldId);
     const phaseIdx = Math.min(world.currentPhase, worldPhases.length - 1);
     const phaseConfig = worldPhases[phaseIdx];
+    const overrideSeconds = this.config.phaseDurationSeconds;
+    const phaseDuration = overrideSeconds > 0 ? overrideSeconds : phaseConfig.durationSeconds;
+    const elapsed = Math.min(phaseDuration, (this.phaseElapsedSeconds.get(world.worldId) ?? 0) + 1);
+    this.phaseElapsedSeconds.set(world.worldId, elapsed);
+    const progress = elapsed / phaseDuration;
 
-    if (world.currentRadius > phaseConfig.radiusEnd) {
-      // Shrink ring
-      const shrinkPerTick = (phaseConfig.radiusStart - phaseConfig.radiusEnd) / (phaseConfig.durationSeconds);
-      world.currentRadius = Math.max(phaseConfig.radiusEnd, world.currentRadius - shrinkPerTick);
-      world.isShrinking = true;
-      world.damagePerTick = phaseConfig.damagePerSecond;
+    world.currentRadius = phaseConfig.radiusStart + (phaseConfig.radiusEnd - phaseConfig.radiusStart) * progress;
+    world.isShrinking = phaseConfig.radiusStart > phaseConfig.radiusEnd && elapsed < phaseDuration;
+    world.damagePerTick = phaseConfig.damagePerSecond;
+    if (elapsed < phaseDuration) return;
+
+    this.processPhaseSurvival(world);
+    if (world.currentPhase < worldPhases.length - 1) {
+      world.currentPhase++;
+      this.phaseElapsedSeconds.set(world.worldId, 0);
+      world.isShrinking = false;
+      world.currentRadius = worldPhases[world.currentPhase].radiusStart;
+      this.logEvent("RING_PHASE_ADVANCE", { worldId: world.worldId, newPhase: world.currentPhase, phaseName: worldPhases[world.currentPhase].phaseName });
+      this.discordBot?.sendRingPhase(world.worldId, world.currentPhase, world.damagePerTick);
     } else {
-      // Phase complete, advance to next phase
-      if (world.currentPhase < worldPhases.length - 1) {
-        world.currentPhase++;
-        world.isShrinking = false;
-        this.logEvent("RING_PHASE_ADVANCE", { worldId: world.worldId, newPhase: world.currentPhase, phaseName: worldPhases[world.currentPhase].phaseName });
-
-        // Notify Discord
-        this.discordBot?.sendRingPhase(world.worldId, world.currentPhase, world.damagePerTick);
-      } else {
-        // Final ring — check if all phases done → world transition
-        this.checkWorldTransition();
-      }
+      this.checkWorldTransition();
     }
   }
 
@@ -642,7 +643,7 @@ export class MatchFlow {
         currentRadius: world.currentRadius,
         ringCenter: [0, 0, 0],
         isShrinking: world.isShrinking,
-        nextPhaseIn: this.config.phaseDurationSeconds,
+        nextPhaseIn: Math.max(0, (this.config.phaseDurationSeconds || ringPhasesForWorld(world.worldId)[world.currentPhase].durationSeconds) - (this.phaseElapsedSeconds.get(world.worldId) ?? 0)),
       },
       events: this.toSpectatorEvents(),
     };
