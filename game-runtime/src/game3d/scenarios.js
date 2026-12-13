@@ -66,12 +66,16 @@ export const SCENARIOS = Object.freeze({
     // comboio de guerra (zu_convoy_v1, #472, já na main).
     zuIngress: Object.freeze({ protocol: 'zu_train_v1', eventProtocol: 'ZU_TRAIN_V1', mode: 'train', durationMs: 3400 }),
     sectorNames: ['Área Urbana e Comercial', 'Setor Industrial', 'Parque Abandonado', 'Zona de Extração', 'Terminal ZEX'],
-    playerSpawn: { x: 80, z: 125 }, // Fase 2.1 — dentro do anel inicial (170 m): o spawn antigo (90,150), a 174.9 m, nascia FORA do anel e o jogador perdia VL desde o 1º segundo em modo portal (reteste ao vivo: VL 100→66 em Priadus antes de qualquer salto)
+    // Fase 12.1 — Barburhen 5× em área (raio ×√5): spawn (80,125) → (179,280),
+    // mesma fração do anel inicial (148 m de 170 → 332 m de 380). A geometria
+    // maior alivia o spawn apertado (~37 s) sem mudar mecânica de bots/escudo.
+    playerSpawn: { x: 179, z: 280 },
     ringDamageMultiplier: 1.5,
     krcMultiplier: 1.0,
     xpMultiplier: 1.25,
     // F42 — README W1: "anel de conflito fecha em 10 min em direção ao Parque".
-    ringFinal: Object.freeze({ x: -100, z: 95, name: 'Parque Abandonado' }),
+    // Fase 12.1: centro do fecho escala com o mundo (-100,95) → (-224,212).
+    ringFinal: Object.freeze({ x: -224, z: 212, name: 'Parque Abandonado' }),
     // Fase 3 (P1.2 + auditoria F2.2) — paleta travada da bíblia: barro
     // rachado no chão (#6E5138), névoa verde-ácida de chuva (#5C6B66), céu
     // cinza frio com horizonte verde-acinzentado, sol difuso de fim de
