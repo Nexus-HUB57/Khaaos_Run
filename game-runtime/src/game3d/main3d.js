@@ -53,6 +53,7 @@ import { DamageNumbers3D } from './damageNumbers3d.js'; // Fase 27 — números 
 import { TACTICAL_HOTKEY } from './tacticalmap3d.js'; // Fase 40 — hotkey do mapa tático (fonte única)
 import { SeededRng } from '../shared/rng.js'; // Fase 18 — rng determinístico do FX de combate
 import { refreshPojStrip, refreshPatenteChip } from './pojstrip.js'; // Fase 9 (fix) — painel POJ também no modo local
+import { createDragFireGuard } from './dragFireGuard.js'; // arrasto-disparo — arrastar p/ olhar não vira rajada (desktop)
 import './styles3d.css';
 
 const SIM_DT = 1 / 30;
@@ -580,6 +581,7 @@ export class Game3D {
     }
     const scenarioName = document.querySelector('#scenarioName');
     if (scenarioName) scenarioName.textContent = `${this.scenario.shortLabel} // ${this.scenario.mapLabel}`;
+    document.title = `Khaaos Run // Battle Royale 3D — ${this.scenario.label}`;
     const selectionStatus = document.querySelector('#contentSelectionStatus');
     if (selectionStatus) selectionStatus.textContent = 'Aplicado no modo local. A habilidade individual é acionada com Q; o modo online ainda não a sincroniza.';
     // Fase 56 — vitrine de avatares GLB no menu (rigs reais, animação ao vivo)
@@ -744,12 +746,19 @@ export class Game3D {
 
   initInput() {
     const canvas = this.renderer.domElement;
+    // Arrasto-disparo: vigia o gesto do botão esquerdo (só desktop/pointer
+    // lock). Clique que (re)trava o pointer nunca atira: o mousedown dele
+    // chega com pointerLocked=false e cai no guard abaixo; o estado do
+    // guard também é zerado a cada mudança de lock.
+    this.dragFire = createDragFireGuard();
     canvas.addEventListener('click', () => {
       if (!this.zuOpen && !this.ended && !this.pointerLocked && !this.isTouch()) canvas.requestPointerLock();
     });
     document.addEventListener('pointerlockchange', () => {
       this.pointerLocked = document.pointerLockElement === canvas;
       document.body.classList.toggle('locked', this.pointerLocked);
+      this.dragFire.reset();
+      if (!this.pointerLocked) this.input.fire = false;
     });
     document.addEventListener('mousemove', (e) => {
       if (!this.pointerLocked) return;
@@ -759,14 +768,19 @@ export class Game3D {
       this.input.yaw -= e.movementX * sens;
       this.input.pitch -= e.movementY * sens;
       this.input.pitch = Math.max(-1.35, Math.min(1.35, this.input.pitch));
+      // Arrasto de olhar detectado na janela inicial: corta o tiro e
+      // suprime até soltar (a câmera continua girando normalmente).
+      if (this.dragFire.pointerMove(e.movementX, e.movementY, performance.now())) {
+        this.input.fire = false;
+      }
     });
     document.addEventListener('mousedown', (e) => {
       if (!this.pointerLocked) return;
-      if (e.button === 0) this.input.fire = true;
+      if (e.button === 0) this.input.fire = this.dragFire.pointerDown(performance.now());
       if (e.button === 2) this.input.ads = true;
     });
     document.addEventListener('mouseup', (e) => {
-      if (e.button === 0) this.input.fire = false;
+      if (e.button === 0) this.input.fire = this.dragFire.pointerUp();
       if (e.button === 2) this.input.ads = false;
     });
     document.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -1240,6 +1254,7 @@ export class Game3D {
       // estava olhando no trem (yaw 0 = -Z), de costas para a vitrine em
       // ~40% dos saltos. O snap é 1× no pouso; depois o jogador olha livre.
       this.input.yaw = faceCenterYaw(p.x, p.z);
+      this.input.pitch = 0; // pitch da viagem não vaza para o pouso
       this._landingYawApplied = true;
       this.audio?.wind?.(true, 0.2);
       this.hud.feed('ZU', convoy ? 'SALTO CONTROLADO — antes da parada do caminhão. Acidentes prevenidos: capotamento, colisão, atropelamento, queda. Escudo de pouso: 15 s.' : 'SALTO CONTROLADO — antes da parada do vagão. Acidentes prevenidos: batida, descarrilamento, incêndio, colisão. Escudo de pouso: 15 s.', 'warn');
@@ -2468,6 +2483,7 @@ export class Game3D {
           // partida; se o jogador já saltou, o zuEarlyJump/doorJump já aplicou).
           if (!this._landingYawApplied && this.sim.player && !this.sim.player.trainOnboard && e.wagon === (this.sim.player.wagon ?? 0)) {
             this.input.yaw = faceCenterYaw(this.sim.player.x, this.sim.player.z);
+            this.input.pitch = 0; // pitch da viagem não vaza para o pouso
             this._landingYawApplied = true;
           }
           this.hud.feed('ZU', this.#isConvoyMode()
@@ -2479,6 +2495,7 @@ export class Game3D {
           // evento; offline o #requestDoorJump já aplicou o snap direto).
           if (!this._landingYawApplied && (e.id === undefined || e.id === 'player')) {
             this.input.yaw = faceCenterYaw(p.x, p.z);
+            this.input.pitch = 0; // pitch da viagem não vaza para o pouso
             this._landingYawApplied = true;
           }
           this.hud.feed('ZU', `SALTO CONTROLADO registrado (vagão ${Number(e.wagon ?? 0) + 1}) — prevenido: ${(e.prevented ?? []).join(', ')}. Adentre a Safe Zone em ${e.shieldS ?? 15}s.`, 'warn');
