@@ -877,10 +877,12 @@ test('F39 · buildScene Barburhen: scrub com campo de sombras em bandas registra
     assert.ok(e.size > 0, `sombra ${e.x.toFixed(1)}: tamanho plantado`);
     assert.ok(e.y >= .012, `sombra ${e.x.toFixed(1)}: lift anti-z-fight (y=${e.y.toFixed(3)})`);
   }
-  // update acende a banda com a câmera no spawn (o mb de alpha varia por dist)
-  handle.update(0, 0);
+  // update acende a banda com a câmera sobre o scrub (alpha varia por dist).
+  // Fase 12.1: no mundo 5× o distrito central (r 89) exclui scrub a <90 m
+  // do centro — a câmera de prova vai sobre uma entrada real do campo.
+  handle.update(handle.entries[0].x, handle.entries[0].z);
   const lit = [...handle.alpha.array].filter((a) => a > 0).length;
-  assert.ok(lit > 0, `câmera no centro: ${lit} sombras na banda`);
+  assert.ok(lit > 0, `câmera sobre o scrub: ${lit} sombras na banda`);
   assert.equal(handle.mesh.visible, true, 'campo visível com banda ocupada');
   // scrub NÃO está mais no lote estático da natureza (evita sombra duplicada)
   const staticShadows = scene.userData.natureContactShadows;
