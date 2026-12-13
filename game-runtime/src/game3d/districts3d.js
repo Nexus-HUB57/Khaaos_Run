@@ -62,10 +62,19 @@ const KITS = {
     // T74+F48 — README CIGKV: Pátio de Armamento é "zona neutra CIRCULAR" com
     // "paredes holográficas" (patioring + holowall); Parque Abandonado ganha
     // "árvores antigas... copas altas... RIACHOS e ROCHAS" (ancienttree/stream/boulder).
-    0: { tent: 3, flagmast: 2, holowall: 2, patioring: 1 },   // Pátio de Armamento
-    1: { tirerow: 2, bleacher: 1, tent: 1 },           // Proving Grounds
-    2: { bleacher: 1, flagmast: 2, ancienttree: 2, boulder: 3, stream: 2 }, // Parque Abandonado
-    3: { fanunit: 2, officerhouse: 4 },                // Urbano Denso (F66: vila abandonada das casas dos oficiais)
+    // Passo 2 (densificação, 2026-12-11) — kit 28 → 92 (paridade com Barburhen,
+    // 92): SÓ tipos já presentes no kit CIGKV, nenhum builder/asset/collider
+    // novo; a densidade extra escala por preset via `density`
+    // (quality3d.dressingFactor: low 0,7 / medium 0,9 / high 1 — o Low fica
+    // no patamar do Barburhen Low de hoje, ver RELATORIO_PASSO2.md).
+    // Parque Abandonado (distrito 2) concentra a vegetação: ancienttree
+    // 2 → 10 — o campo de árvores global (treeDensity) NÃO planta dentro
+    // de distritos (world3d.buildNature: districtClear), então a densidade
+    // do parque vive aqui, não no treeDensity (que segue 1, pinado pela T71).
+    0: { tent: 6, flagmast: 5, holowall: 8, patioring: 3, fanunit: 2 },   // Pátio de Armamento
+    1: { tirerow: 6, bleacher: 4, tent: 4, flagmast: 4 },           // Proving Grounds
+    2: { bleacher: 3, flagmast: 4, ancienttree: 10, boulder: 10, stream: 5, tent: 2 }, // Parque Abandonado
+    3: { fanunit: 4, officerhouse: 10, flagmast: 2 },                // Urbano Denso (F66: vila abandonada das casas dos oficiais)
     4: {},                                             // Terminal ZEX (praça limpa)
   },
   Barburhen: {
@@ -91,24 +100,39 @@ const KITS = {
     // F66 — DOCX de referência: LAGO com "pontes em deterioração" + "pequenas
     // ilhas espalhadas" (ancorados ao espelho d'água, ver bloco canônico
     // adiante); "esqueletos e corpos apodrecendo em meio às folhagens".
-    0: { waterpool: 3, mudpatch: 2, mangrove: 2, hut: 1, walkway: 1, roots: 2, coral: 2, carnplant: 2, snaptrap: 2, mist: 2, lake: 1, skeleton: 1, rotcorpse: 1 },   // Área Pantanosa
-    1: { mangrove: 3, hut: 1, walkway: 1, mudpatch: 1, labdome: 1, fallenlog: 2, sporesac: 2, carnplant: 2, snaptrap: 1, mist: 2, skeleton: 1, rotcorpse: 1 }, // O Bosque
-    2: { waterpool: 1, walkway: 1, statue: 2, totem: 2, sporesac: 1, roots: 1, mist: 1, rotcorpse: 1 },             // Área de Caça
-    3: { templestep: 1, statue: 2, brazier: 2, fallenlog: 1, mist: 1 },                                // Templo Antigo
+    // Fase B (gráficos dos mundos, 2026-12-13) — DENSIDADE 57 → 92 colocados
+    // no kit (paridade Barburhen/CIGKV), só tipos já presentes no kit de
+    // Priadus e escalados por preset via dressingFactor (low 0,7 / medium
+    // 0,9 / high 1 — nada flat). A identidade fica explícita e posicionada:
+    // coral+mangue+flora carnívora na Pantanosa/Bosque, flora-armadilha e
+    // mangue também na Área de Caça (distrito do spawn), e o Templo Antigo
+    // deixa de ser templestep:1/statue:2/brazier:2 para virar lugar
+    // (degraus ×3, estátuas ×4, braseiros ×4, raízes/esporos tomando a pedra).
+    0: { waterpool: 3, mudpatch: 3, mangrove: 4, hut: 2, walkway: 2, roots: 2, coral: 3, carnplant: 3, snaptrap: 2, mist: 6, lake: 1, skeleton: 1, rotcorpse: 1 },   // Área Pantanosa (33)
+    1: { mangrove: 4, hut: 1, walkway: 2, mudpatch: 2, labdome: 2, fallenlog: 2, sporesac: 6, carnplant: 3, snaptrap: 1, mist: 2, skeleton: 1, rotcorpse: 1 }, // O Bosque (27)
+    2: { waterpool: 1, walkway: 1, statue: 2, totem: 3, sporesac: 3, roots: 2, carnplant: 2, mangrove: 1, mist: 1, rotcorpse: 1 },             // Área de Caça (17) — distrito do spawn: flora carnívora + mangue onde o jogador pousa
+    3: { templestep: 3, statue: 4, brazier: 4, fallenlog: 1, mist: 1, sporesac: 1, roots: 1 },                                // Templo Antigo (15) — lugar, não enfeite
     4: {},
   },
   Ckesalth: {
     // Diretiva (Mundos W3): resort murado, vilarejo beduíno, refinaria em chamas
     // e o cemitério de areia — óleo negro e ossos espalhados
     // T74 — README W3: "palmeiras DERRUBADAS" (fallenpalm) nos 3 setores de areia
-    0: { dune: 2, banner: 2, palmstump: 2, fallenpalm: 2, resortwall: 1, oilpool: 2 },  // Resort Abandonado
-    1: { tent: 2, campfire: 1, banner: 1, bones: 2, palmstump: 1, fallenpalm: 1 },      // Vilarejo Beduíno
-    2: { refinetower: 1, oiltank: 2, pipeline: 2, lavapatch: 2, minecart: 1, oilpool: 1, smokecolumn: 1 }, // Refinaria (F66: fumaça tóxica visível)
+    // Gráficos dos mundos (2026-12-13, Fase B): densidade 39 → 92 colocados
+    // (paridade com Barburhen), SÓ tipos que já estavam nos kits de Ckesalth
+    // e nas mesmas proibições canônicas (F70): quicksand só no Cemitério
+    // (R-SC-02), fallenpalm só nos 3 setores de areia (0/1/3), rotcorpse só
+    // no Cemitério, skyline sem montanhas/mar intocado (R-SC-01). O
+    // escalonamento é o dressingFactor existente (low 0,7 / medium 0,9 /
+    // high 1 — nada flat): tentativas low 62 / medium 86 / high 92.
+    0: { dune: 7, banner: 3, palmstump: 3, fallenpalm: 7, resortwall: 2, oilpool: 2 },  // Resort Abandonado — deserto plano, palmeiras caídas
+    1: { tent: 6, campfire: 2, banner: 4, bones: 4, palmstump: 3, fallenpalm: 5 },      // Vilarejo Beduíno — setor do spawn: detalhe onde o jogador olha
+    2: { refinetower: 3, oiltank: 6, pipeline: 6, lavapatch: 2, minecart: 2, oilpool: 3, smokecolumn: 2 }, // Refinaria — complexo (F66: fumaça tóxica visível)
     // F43 — README W3: "areia movediça" ganha o patch visual do terreno que
     // engole no setor canônico (a mecânica de afundamento segue UE5).
     // F66 — DOCX de referência: "os caídos são alimento dos abutres" no
     // Cemitério de Areia — corpo apodrecendo estático (mesh de lore).
-    3: { dune: 2, bones: 2, palmstump: 1, fallenpalm: 2, quicksand: 2, rotcorpse: 1 },                // Cemitério de Areia
+    3: { dune: 4, bones: 7, palmstump: 2, fallenpalm: 4, quicksand: 2, rotcorpse: 1 },                // Cemitério de Areia — ossos/banners dos caídos
     4: {},
   },
   Arukheea: {
@@ -118,12 +142,20 @@ const KITS = {
     // helicóptero de fuga, fábrica de óleo de baleia, marina com naufrágios.
     // Farol mantido; barris de óleo em chamas na marina (F48); aves carnicentas
     // (fauna3d) circulam o Cemitério das Baleias.
-    0: { palmtree: 3, burnthut: 2, strawhut: 1 },                              // Bosque dos Perdidos
+    // Gráficos W4 (2026-12-13) — densidade 30 → 92 colocados (paridade com
+    // Barburhen), SÓ tipos que já estavam no kit de Arukheea, escalados por
+    // preset via dressingFactor (low 64 / medium 85 / high 92 — nunca flat).
+    // oilbarrel entra também no distrito da fábrica (barris da fábrica de
+    // óleo de baleia, cânon DOCX); o resto adensa dentro do próprio setor.
+    // Emissores: barbwire 6 + whalefactory 2 = 8 ≤ teto de 12 do dressing —
+    // toda cerca em curto e toda chaminé mantém o emitter real de faíscas/
+    // fumaça mesmo em high.
+    0: { palmtree: 11, burnthut: 5, strawhut: 3 },                             // Bosque dos Perdidos (chalés de palha queimados entre palmeiras)
     // F66 — DOCX de referência: prisão ameaçadora — "mais arames farpados,
     // cercas em curto circuito e faíscas" (barbwire com ponta de energia).
-    1: { prisonwall: 2, prisonkeep: 1, heli: 1, lighthouse: 1, strawhut: 2, barbwire: 3 },  // Prisão do Sol da Noite + fuga
-    2: { whaleribs: 2, bones: 2, whalefactory: 1, strawhut: 1 },               // Fábrica / Cemitério das Baleias
-    3: { shipwreck: 2, palmtree: 2, burnthut: 1, oilbarrel: 3 },               // Marina Fantasma
+    1: { prisonwall: 12, prisonkeep: 2, heli: 1, lighthouse: 1, strawhut: 3, barbwire: 6 },  // Prisão do Sol da Noite + fuga (muros em sequência = perímetro, não muros soltos)
+    2: { whaleribs: 4, bones: 12, whalefactory: 2, strawhut: 2, oilbarrel: 3 }, // Fábrica / Cemitério das Baleias
+    3: { shipwreck: 7, palmtree: 8, burnthut: 4, oilbarrel: 6 },               // Marina Fantasma (naufrágios + barris em chamas)
     4: {},
   },
 };
@@ -1041,11 +1073,11 @@ const BUILDERS = {
   },
   bones(m) {
     const g = new THREE.Group();
-    const rib = new THREE.Mesh(new THREE.TorusGeometry(.34, .045, 5, 10, Math.PI), m.bone);
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(.34, .045, 3, 8, Math.PI), m.bone); // W4 tris: toro enxuto (densidade 92 sem estourar o teto Low)
     rib.position.y = .18; rib.rotation.y = .4; rib.castShadow = true;
     const skull = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .26), m.bone);
     skull.position.set(.65, .11, .2); skull.rotation.y = .8; skull.castShadow = true;
-    const femur = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .8, 6), m.bone);
+    const femur = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .8, 5), m.bone);
     femur.rotation.z = Math.PI / 2; femur.rotation.y = -.6; femur.position.set(-.4, .06, -.25);
     g.add(rib, skull, femur);
     return g;
@@ -1069,7 +1101,7 @@ const BUILDERS = {
   // farol, caixas torácicas de baleia e casco de naufrágio
   palmtree(m) {
     const g = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.07, .12, 2.8, 7), m.palmTrunk);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.07, .12, 2.8, 6), m.palmTrunk);
     trunk.position.y = 1.4; trunk.rotation.z = .12; trunk.castShadow = true;
     g.add(trunk);
     for (let i = 0; i < 5; i++) {
@@ -1111,7 +1143,7 @@ const BUILDERS = {
   whaleribs(m) {
     const g = new THREE.Group();
     for (let i = 0; i < 4; i++) {
-      const rib = new THREE.Mesh(new THREE.TorusGeometry(.9 - i * .1, .06, 5, 12, Math.PI), m.bone);
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(.9 - i * .1, .06, 4, 8, Math.PI), m.bone); // W4 tris: era (5,12)=120 tris/costela
       rib.position.set(-.9 + i * .6, .5, 0);
       rib.rotation.y = Math.PI / 2;
       rib.castShadow = true;
@@ -1277,7 +1309,7 @@ const BUILDERS = {
     // círculo de estacas da costa pirata
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(.05, .07, 1.5, 5), frame);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(.05, .07, 1.5, 4), frame);
       post.position.set(Math.cos(a) * .85, .72, Math.sin(a) * .7);
       post.rotation.set(Math.sin(a) * .08, 0, -Math.cos(a) * .08);
       post.castShadow = true;
@@ -1309,18 +1341,18 @@ const BUILDERS = {
   // os cantos e chamas". variante 0=fechado enferrujado | 1=aberto com chama | 2=tombado
   oilbarrel(m, variant) {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, .88, 10), m.barrelRust);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, .88, 8), m.barrelRust);
     body.position.y = .44; body.castShadow = true;
     // aros reforçando (identidade industrial)
     for (const y of [.22, .66]) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(.33, .025, 5, 12), m.rust);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(.33, .025, 3, 8), m.rust); // W4 tris: era (5,12)=120 tris/aro
       ring.position.y = y; ring.rotation.x = Math.PI / 2;
       g.add(ring);
     }
     g.add(body);
     if (variant === 1) {
       // barril aberto: óleo negro visível + chama real (animator flames)
-      const oil = new THREE.Mesh(new THREE.CircleGeometry(.27, 10), m.oil);
+      const oil = new THREE.Mesh(new THREE.CircleGeometry(.27, 8), m.oil);
       oil.rotation.x = -Math.PI / 2; oil.position.y = .86;
       g.add(oil);
       const flame = new THREE.Mesh(new THREE.ConeGeometry(.14, .42, 6), m.fire.clone());
@@ -1454,7 +1486,7 @@ const BUILDERS = {
       g.add(straw);
     }
     // brasas sob a ruína (luz de fogo morto-vivo) — pulse: emissive respira
-    const ember = new THREE.Mesh(new THREE.SphereGeometry(.16, 6, 5), m.fire);
+    const ember = new THREE.Mesh(new THREE.SphereGeometry(.16, 5, 4), m.fire);
     ember.scale.set(1.4, .5, 1.1); ember.position.set(.1, .06, -.1);
     ember.name = 'ember';
     g.add(ember);
@@ -1480,7 +1512,7 @@ const BUILDERS = {
     }
     // grilhões na base (argolas vazias — os "gritos calados") — Fase 5 (gap 8): ferrugem, era m.steel
     for (const s of [-1, 1]) {
-      const shackle = new THREE.Mesh(new THREE.TorusGeometry(.1, .025, 5, 10), m.rust);
+      const shackle = new THREE.Mesh(new THREE.TorusGeometry(.1, .025, 3, 7), m.rust);
       shackle.rotation.x = Math.PI / 2; shackle.position.set(s * .8, .3, .6);
       g.add(shackle);
     }
@@ -1497,7 +1529,7 @@ const BUILDERS = {
   heli(m) {
     const g = new THREE.Group();
     g.name = 'heli';
-    const body = new THREE.Mesh(new THREE.SphereGeometry(.5, 9, 7), m.steel);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(.5, 8, 6), m.steel);
     body.scale.set(1, .75, 1.7); body.position.y = .62; body.castShadow = true;
     const tail = new THREE.Mesh(new THREE.CylinderGeometry(.07, .04, 1.4, 6), m.steel);
     tail.rotation.x = Math.PI / 2; tail.position.set(0, .7, -1.15); g.add(tail);
@@ -1522,11 +1554,11 @@ const BUILDERS = {
     shed.position.y = .75; shed.castShadow = shed.receiveShadow = true;
     const roof = new THREE.Mesh(new THREE.BoxGeometry(3.2, .12, 1.8), m.stoneDark);
     roof.position.y = 1.58; roof.rotation.z = .04; g.add(roof);
-    const chimney = new THREE.Mesh(new THREE.CylinderGeometry(.18, .22, 1.5, 8), m.rust);
+    const chimney = new THREE.Mesh(new THREE.CylinderGeometry(.18, .22, 1.5, 7), m.rust);
     chimney.position.set(1.15, 2.1, -.4); chimney.rotation.z = .08; chimney.castShadow = true;
     // F66 — a voluta ESTÁTICA saiu: a chaminé fumega de verdade (emitter de
     // partículas no buildDistrictDressing, boca em (1.28, 3.0, -.4) local).
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(.4, .4, .9, 10), m.rust);
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(.4, .4, .9, 8), m.rust);
     tank.rotation.z = Math.PI / 2; tank.position.set(-1.8, .4, .9); tank.castShadow = true;
     g.add(shed, roof, chimney, tank);
     return g;
@@ -1769,21 +1801,21 @@ const BUILDERS = {
     const g = new THREE.Group();
     g.name = 'barbwire';
     for (const s of [-1, 1]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(.055, .07, 1.15, 6), m.rust);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(.055, .07, 1.15, 5), m.rust);
       post.position.set(s * 1.05, .5, 0); post.rotation.z = s * .09; post.castShadow = true;
       g.add(post);
     }
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(.05, 6, 5),
-      ST('#bfe6ff', { emissive: '#7fc4ff', ei: 1.4, rough: .4 }));
+    const tip = new THREE.Mesh(new THREE.OctahedronGeometry(.06),
+      ST('#bfe6ff', { emissive: '#7fc4ff', ei: 1.4, rough: .4 })); // ponta em curto (cristal de faísca, 8 tris)
     tip.position.set(1.13, 1.12, 0); g.add(tip);
     const wireGeo = new THREE.BoxGeometry(2.15, .014, .014);
     for (const [h, sag] of [[.45, .015], [.72, .04], [1.0, .02]]) {
       const wire = new THREE.Mesh(wireGeo, m.rust);
       wire.position.set(0, h - sag, 0); wire.rotation.z = sag * .8;
       g.add(wire);
-      for (let b = 0; b < 3; b++) {
+      for (let b = 0; b < 2; b++) { // W4 tris: 2 farpas/fio
         const barb = new THREE.Mesh(new THREE.OctahedronGeometry(.032), m.rust);
-        barb.position.set(-.7 + b * .7, h - sag + .03, 0);
+        barb.position.set(-.55 + b * 1.1, h - sag + .03, 0);
         g.add(barb);
       }
     }

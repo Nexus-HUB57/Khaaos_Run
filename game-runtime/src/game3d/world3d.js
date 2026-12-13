@@ -14,6 +14,7 @@ import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo (
 import { roadSegments, propPlacements, facadeDetails, canopyTint, trafficPlacements, naturalDressingPlacements, hasCanonicalRoads } from './detail3d.js';
 import { buildTrafficVehicles } from './vehicles3d.js';
 import { buildWorldMarks } from './worldmarks3d.js';
+import { buildAmbientHazards } from './hazards3d.js'; // Passo 3 — hazards ambientes visíveis por mundo
 import { buildDistrictDressing } from './districts3d.js'; // Fase 22 — cenários vivos
 import { buildFauna } from './fauna3d.js'; // Task 65 — fauna canônica por mundo (dedo-duro/jacarés/tubarões)
 import { buildInteriors, buildShellHost } from './interiors3d.js'; // Fase 23 — interiores reais
@@ -1235,7 +1236,12 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // Fase 8/16 — tráfego urbano estático (silhueta automotiva real)
   buildTraffic(scene, layout, q);
   // Fase 16 (P1) — marcos de mundo: identidade visual de cada cenário no horizonte
-  buildWorldMarks(scene, layout, scenario);
+  buildWorldMarks(scene, layout, scenario, q.dressingFactor);
+  // Passo 3 (auditoria de mundos) — hazards AMBIENTES visíveis por mundo
+  // (chuva ácida, névoa de esporos, fumaça tóxica, maré) — gramática F33,
+  // escalados por preset; animators em scene.userData.ambientHazards
+  // (main3d ticka 1×/frame, na mesma cadência dos marcos).
+  buildAmbientHazards(scene, layout, scenario, quality);
 
   // Fase 23 — interiores reais: cascas com porta/mobília substituem a caixa
   // sólida das estruturas-habitação (colliders do layout intactos)

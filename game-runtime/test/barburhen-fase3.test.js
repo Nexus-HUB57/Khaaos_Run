@@ -88,6 +88,13 @@ test('Fase 3 · heróis presentes com contagens exatas (anel industrial preserva
   assert.deepEqual(scene.userData.worldMarks.counts, {
     coolingTowers: 2, smokestacks: 3, pipeBridges: 1,
     bandstand: 1, dryLake: 1, railwayStation: 1, tanks: 5, bunkers: 2,
+    // Fase B (gráficos dos mundos): vitrine + POI visitável no corredor
+    // spawn→centro (2ª instância das estruturas-assinatura, ≤100 m do
+    // spawn) + detalhe posicionado escalado por preset (valores high).
+    vitrineStation: 1, vitrineBandstand: 1, vitrineDryLake: 1, vitrineBenches: 3,
+    vitrineTank: 1, vitrineBunker: 1, vitrineSkeleton: 1, vitrineBurntCar: 1,
+    vitrineCorpses: 3, vitrineDeadTrees: 2,
+    vitrineMoss: 14, vitrineGrass: 36, vitrineCracks: 6, vitrineRubble: 15,
   });
   assert.ok(scene.getObjectByName('barburhen-heroes'), 'grupo de heróis presente');
   assert.ok(scene.getObjectByName('barburhen-bandstand'), 'coreto presente');
@@ -301,15 +308,19 @@ test('Fase 3 · outros mundos intactos (contagens pinadas)', () => {
     // BUG 2 — anel/holowall CRUZADOS (segundo toro/plano a 90°): o par
     // cruzado garante o anel legível de qualquer direção de pouso.
     vitrineRingCross: 1, vitrineHolowallCross: 1,
+    commandTower: 1, commandTowerHolo: 2, commandTowerRing: 1,
   });
   // Contagens dos outros mundos = main atual (Fase 4a Priadus: heróis do
   // templo/lago; Fase 5 Arukheea: quantum removido, vitrine no lugar) +
   // os heróis DESTA PR (Fase 4b Ckesalth: resort, vila, refinaria, lagoa,
   // areia movediça). A Fase 3 só toca Barburhen — estes deepEqual travam
   // regressão cruzada.
-  assert.deepEqual(counts('Priadus'), { waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26, angkorTemple: 1, heroLake: 1, heroIsles: 3, heroBridges: 2, matadouro: 1, heroFlora: 7, heroSkeletons: 2, heroCroc: 1, heroVulture: 1 });
-  assert.deepEqual(counts('Ckesalth'), { mesas: 4, columns: 3, flareStack: 1, dunes: 8, resort: 1, bedouinVillage: 1, refinery: 1, oilLagoon: 1, quicksand: 1 });
-  assert.deepEqual(counts('Arukheea'), { sea: 1, sharks: 3, vitrinePrison: 1, vitrineHeli: 1, vitrineFactory: 1, vitrineBarrels: 3, vitrineHuts: 2, vitrineCemetery: 1, vitrineBarbwire: 1 });
+  assert.deepEqual(counts('Priadus'), { waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26, angkorTemple: 1, heroLake: 1, heroIsles: 3, heroBridges: 2, matadouro: 1, heroFlora: 7, heroSkeletons: 2, heroCroc: 1, heroVulture: 1, vitrineTemple: 1, vitrineStatues: 2, vitrineBraziers: 2, vitrineLake: 1, vitrineIsles: 3, vitrineBridges: 2, vitrineCoralDomes: 5, vitrineMangroves: 6, vitrineFlora: 5 }); // Fase B: +vitrine/POI Priadus (chaves novas)
+  assert.deepEqual(counts('Ckesalth'), { mesas: 4, columns: 3, flareStack: 1, dunes: 8, resort: 1, bedouinVillage: 1, refinery: 1, oilLagoon: 1, quicksand: 1, vitrineRefinery: 1, vitrineColumns: 3, vitrineTanks: 3, vitrinePipelines: 4, vitrineChimney: 1, vitrineOilLagoon: 1, vitrineFallenPalms: 3, vitrineDunes: 3 }); // Fase B — chaves novas da vitrine/POI
+  // Gráficos W4 (2026-12-13): Arukheea ganha o complexo da prisão — pin
+  // atualizado acrescentando as chaves novas (vitrineBarbwire 1 → 2 pela
+  // cerca de primeiro plano); os demais mundos seguem intactos.
+  assert.deepEqual(counts('Arukheea'), { sea: 1, sharks: 3, vitrinePrison: 1, vitrineHeli: 1, vitrineFactory: 1, vitrineBarrels: 3, vitrineHuts: 2, vitrineCemetery: 1, vitrineBarbwire: 2, vitrineCellWings: 2, vitrineGate: 1, vitrineSearchlights: 2, vitrineForegroundRibs: 1 });
 });
 
 test('Fase 3 · musgo vivo no mato rasteiro (scrub)', () => {
