@@ -154,8 +154,10 @@ test('F73: Barburhen/Arukheea/Ckesalth/Priadus — rota planejada é LIVRE em 51
       }
     }
   }
-  assert.ok(contagem.Barburhen <= tetoFallbackBarburhen,
-    `fallback de Barburhen (${contagem.Barburhen}/512) passou do teto pinado ${tetoFallbackBarburhen}`);
+  // Fase 12.1: na arena 5× o desembarque cai em área aberta e o fallback
+  // medido foi a 0/512 (contagem.Barburhen undefined) — teto segue pinado.
+  assert.ok((contagem.Barburhen ?? 0) <= tetoFallbackBarburhen,
+    `fallback de Barburhen (${contagem.Barburhen ?? 0}/512) passou do teto pinado ${tetoFallbackBarburhen}`);
   for (const id of ['Priadus', 'Ckesalth', 'Arukheea']) {
     assert.equal(contagem[id], undefined, `${id} não pode ter fallback`);
   }
