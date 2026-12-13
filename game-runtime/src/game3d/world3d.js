@@ -862,12 +862,14 @@ function buildNature(scene, layout, rng, q, scenario = null) {
   // em 2 draw calls independentemente do número de árvores (contrato T70).
   const treeDensity = scenario?.treeDensity ?? 1;
   const treeSpacing = treeDensity > 3 ? 3.4 : 5.5; // floresta densa: copa pode encostar
-  // Fase 12.1 — natureza acompanha a área do mundo (vão e contagem × área;
-  // tudo instanciado, draw calls constantes): sem isso árvores/arbustos/
-  // scrub/pedras ficavam presos no quadrado 1× de ±196 m do centro.
+  // Fase 12.1 — natureza acompanha o VÃO do mundo (antes presa no quadrado
+  // 1× de ±196 m do centro). Contagem: árvores (~850 tris) e arbustos
+  // (~400 tris) ficam 1× espalhados pela arena — ×área estourava o teto
+  // de tris do Low (305k vs 152k medidos) e o FPS do celular; scrub e
+  // pedras, baratos em tris, multiplicam pela área.
   const areaScale = linearScaleFor(scenario?.id) ** 2;
   const span = (layout.size ?? 400) - 8;
-  const TREES = Math.min(700, Math.max(8, Math.round(64 * q.treeFactor * treeDensity * areaScale)));
+  const TREES = Math.min(700, Math.max(8, Math.round(64 * q.treeFactor * treeDensity)));
   const shadowSpots = []; // Fase 7 — sombras de contato da natureza
   const seedBase = `${scenario?.id ?? 'CIGKV'}`.split('').reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
   const archetype = treeArchetypeFor(scenario?.id ?? 'CIGKV');
@@ -892,7 +894,7 @@ function buildNature(scene, layout, rng, q, scenario = null) {
   scene.userData.treeSpotCount = treeSpots.length;
 
   // ---- arbustos (clusters de 5 blobs — Fase 31; tint por instância) ----
-  const BUSH = Math.max(6, Math.round(40 * q.bushFactor * areaScale));
+  const BUSH = Math.max(6, Math.round(40 * q.bushFactor)); // Fase 12.1 — 1× espalhado (tris)
   const bushSpots = [];
   let bi = 0; guard = 0;
   while (bi < BUSH && guard++ < Math.max(400, BUSH * 6)) {
@@ -988,7 +990,7 @@ function buildNature(scene, layout, rng, q, scenario = null) {
   }
 
   // ---- pedras ----
-  const ROCKS = Math.max(6, Math.round(40 * q.rockFactor * areaScale));
+  const ROCKS = Math.max(6, Math.round(40 * q.rockFactor * Math.sqrt(areaScale))); // Fase 12.1 — ×√área (teto de tris do Low)
   const rockGeo = new THREE.DodecahedronGeometry(.9, 0);
   const rockMat = new THREE.MeshStandardMaterial({ color: '#7d766c', roughness: .92, flatShading: true });
   const rocks = new THREE.InstancedMesh(rockGeo, rockMat, ROCKS);
