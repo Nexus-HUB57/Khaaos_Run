@@ -53,6 +53,7 @@ import { DamageNumbers3D } from './damageNumbers3d.js'; // Fase 27 — números 
 import { TACTICAL_HOTKEY } from './tacticalmap3d.js'; // Fase 40 — hotkey do mapa tático (fonte única)
 import { SeededRng } from '../shared/rng.js'; // Fase 18 — rng determinístico do FX de combate
 import { refreshPojStrip, refreshPatenteChip } from './pojstrip.js'; // Fase 9 (fix) — painel POJ também no modo local
+import { createDragFireGuard } from './dragFireGuard.js'; // arrasto-disparo — arrastar p/ olhar não vira rajada (desktop)
 import './styles3d.css';
 
 const SIM_DT = 1 / 30;
@@ -745,12 +746,19 @@ export class Game3D {
 
   initInput() {
     const canvas = this.renderer.domElement;
+    // Arrasto-disparo: vigia o gesto do botão esquerdo (só desktop/pointer
+    // lock). Clique que (re)trava o pointer nunca atira: o mousedown dele
+    // chega com pointerLocked=false e cai no guard abaixo; o estado do
+    // guard também é zerado a cada mudança de lock.
+    this.dragFire = createDragFireGuard();
     canvas.addEventListener('click', () => {
       if (!this.zuOpen && !this.ended && !this.pointerLocked && !this.isTouch()) canvas.requestPointerLock();
     });
     document.addEventListener('pointerlockchange', () => {
       this.pointerLocked = document.pointerLockElement === canvas;
       document.body.classList.toggle('locked', this.pointerLocked);
+      this.dragFire.reset();
+      if (!this.pointerLocked) this.input.fire = false;
     });
     document.addEventListener('mousemove', (e) => {
       if (!this.pointerLocked) return;
@@ -760,14 +768,19 @@ export class Game3D {
       this.input.yaw -= e.movementX * sens;
       this.input.pitch -= e.movementY * sens;
       this.input.pitch = Math.max(-1.35, Math.min(1.35, this.input.pitch));
+      // Arrasto de olhar detectado na janela inicial: corta o tiro e
+      // suprime até soltar (a câmera continua girando normalmente).
+      if (this.dragFire.pointerMove(e.movementX, e.movementY, performance.now())) {
+        this.input.fire = false;
+      }
     });
     document.addEventListener('mousedown', (e) => {
       if (!this.pointerLocked) return;
-      if (e.button === 0) this.input.fire = true;
+      if (e.button === 0) this.input.fire = this.dragFire.pointerDown(performance.now());
       if (e.button === 2) this.input.ads = true;
     });
     document.addEventListener('mouseup', (e) => {
-      if (e.button === 0) this.input.fire = false;
+      if (e.button === 0) this.input.fire = this.dragFire.pointerUp();
       if (e.button === 2) this.input.ads = false;
     });
     document.addEventListener('contextmenu', (e) => e.preventDefault());
