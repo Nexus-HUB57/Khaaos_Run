@@ -66,6 +66,7 @@ test('Priadus: coral e mangues usam lotes instanciados sem alterar o catálogo',
     waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26,
     angkorTemple: 1, heroLake: 1, heroIsles: 3, heroBridges: 2, matadouro: 1,
     heroFlora: 7, heroSkeletons: 2, heroCroc: 1, heroVulture: 1,
+    vitrineTemple: 1, vitrineStatues: 2, vitrineBraziers: 2, vitrineLake: 1, vitrineIsles: 3, vitrineBridges: 2, vitrineCoralDomes: 5, vitrineMangroves: 6, vitrineFlora: 5, // Fase B: vitrine/POI Priadus (chaves novas)
   });
 });
 
@@ -86,6 +87,7 @@ test('Ckesalth: mesas estratificadas, colunas e dunas usam lotes instanciados', 
   assert.deepEqual(scene.userData.worldMarks.counts, {
     mesas: 4, columns: 3, flareStack: 1, dunes: 8,
     resort: 1, bedouinVillage: 1, refinery: 1, oilLagoon: 1, quicksand: 1, // Fase 4b — heróis de Ckesalth
+    vitrineRefinery: 1, vitrineColumns: 3, vitrineTanks: 3, vitrinePipelines: 4, vitrineChimney: 1, vitrineOilLagoon: 1, vitrineFallenPalms: 3, vitrineDunes: 3, // Fase B — vitrine/POI (chaves novas)
   });
 });
 
@@ -415,9 +417,11 @@ test('Fase 2 · variação por instância: lotes instanciados têm matiz própri
     waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26,
     angkorTemple: 1, heroLake: 1, heroIsles: 3, heroBridges: 2, matadouro: 1,
     heroFlora: 7, heroSkeletons: 2, heroCroc: 1, heroVulture: 1,
+    vitrineTemple: 1, vitrineStatues: 2, vitrineBraziers: 2, vitrineLake: 1, vitrineIsles: 3, vitrineBridges: 2, vitrineCoralDomes: 5, vitrineMangroves: 6, vitrineFlora: 5, // Fase B: vitrine/POI Priadus (chaves novas)
   });
   assert.deepEqual(ckesalth.userData.worldMarks.counts, {
     mesas: 4, columns: 3, flareStack: 1, dunes: 8,
     resort: 1, bedouinVillage: 1, refinery: 1, oilLagoon: 1, quicksand: 1, // Fase 4b — heróis de Ckesalth
+    vitrineRefinery: 1, vitrineColumns: 3, vitrineTanks: 3, vitrinePipelines: 4, vitrineChimney: 1, vitrineOilLagoon: 1, vitrineFallenPalms: 3, vitrineDunes: 3, // Fase B — vitrine/POI (chaves novas)
   });
 });

@@ -70,7 +70,11 @@ test('Fase 5 · vitrine: contagens pinadas (prisão + heli + fábrica + barris +
   assert.deepEqual(scene.userData.worldMarks.counts, {
     sea: 1, sharks: 3,
     vitrinePrison: 1, vitrineHeli: 1, vitrineFactory: 1, vitrineBarrels: 3,
-    vitrineHuts: 2, vitrineCemetery: 1, vitrineBarbwire: 1,
+    // Gráficos W4 (2026-12-13): chaves novas do complexo da prisão +
+    // cerca de primeiro plano (vitrineBarbwire 1 → 2). Pin atualizado
+    // acrescentando as chaves do contrato novo — nada removido/abaixado.
+    vitrineHuts: 2, vitrineCemetery: 1, vitrineBarbwire: 2,
+    vitrineCellWings: 2, vitrineGate: 1, vitrineSearchlights: 2, vitrineForegroundRibs: 1,
   });
   for (const n of ['arukheea-vitrine-prison', 'arukheea-vitrine-heli', 'arukheea-vitrine-factory',
     'arukheea-vitrine-cemetery', 'arukheea-vitrine-barbwire']) {
@@ -137,11 +141,11 @@ test('Fase 5 · prisão monumental: ~19 m no topo do morro, visível de qualquer
   }
 });
 
-test('Fase 5 · custo da vitrine: 67 meshes, zero texturas novas, zero colliders', () => {
+test('Fase 5 · custo da vitrine: 137 meshes (Gráficos W4: complexo da prisão + primeiro plano), zero texturas novas, zero colliders', () => {
   const { scene } = buildScene(1234, 'Arukheea', null, 'high');
   scene.updateMatrixWorld(true);
   const meshes = vitrineMeshes(scene);
-  assert.equal(meshes.length, 67, `vitrine com ${meshes.length} meshes (orçamento Fase 5: 67)`);
+  assert.equal(meshes.length, 137, `vitrine com ${meshes.length} meshes (Fase 5: 67 → Gráficos W4: 137, detalhe instanciado)`);
   // nenhum mesh da vitrine tem collider associado: os marcos são visuais puros
   // (só estruturas ALTAS contam aqui — as ruínas aleatórias do layout têm
   // h≤5 e a varredura de 200 seeds abaixo já cobre as altas por centro)

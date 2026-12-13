@@ -3023,6 +3023,11 @@ export class Game3D {
     // Fase 16 (P1) — marcos de mundo: deriva dos fragmentos, fumaça, fendas
     const marksAnim = this.scene.userData.worldMarks?.animators;
     if (marksAnim) for (const fn of marksAnim) fn(dt, this.animT);
+    // Passo 3 — hazards ambientes por mundo (chuva ácida, névoa de esporos,
+    // fumaça tóxica, maré): spawns ANTES da integração do pool (o tick do
+    // sistema vive nos animators do dressing — mesma ordem dos marcos).
+    const hazardAnim = this.scene.userData.ambientHazards?.animators;
+    if (hazardAnim) for (const fn of hazardAnim) fn(dt, this.animT);
     // Fase 22 — cenários vivos: bob dos estilhaços, chamas, bandeiras, rotor
     const dressingAnim = this.scene.userData.districtDressing?.animators;
     if (dressingAnim) for (const fn of dressingAnim) fn(dt, this.animT);
