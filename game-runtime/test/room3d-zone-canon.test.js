@@ -72,7 +72,7 @@ test('zone canon: DPS OFICIAL por fase fere fora do anel (sem multiplicador lega
 });
 
 test('zone canon: centro do anel deriva em passos de fase ao setor canônico (ringFinal)', () => {
-  const room = makeRoom({ scenarioId: 'Barburhen' }); // ringFinal = Parque Abandonado (-100, 95)
+  const room = makeRoom({ scenarioId: 'Barburhen' }); // Fase 12.1: ringFinal = Parque Abandonado (-224, 212)
   room.start('p1', 'belt');
   disembarcarSala(room, 'p1');
   room.zoneElapsed = 0.001;
@@ -82,7 +82,7 @@ test('zone canon: centro do anel deriva em passos de fase ao setor canônico (ri
   room.zoneElapsed = 121; // cruza para fase 1 (¼ do caminho)
   room.tick(DT);
   assert.equal(room.ring.pulse, 2);
-  assert.ok(Math.abs(room.ring.x - (-100 * .25)) < 1e-9 && Math.abs(room.ring.z - 95 * .25) < 1e-9,
+  assert.ok(Math.abs(room.ring.x - (-224 * .25)) < 1e-9 && Math.abs(room.ring.z - 212 * .25) < 1e-9,
     'deriva ¼ para o Parque Abandonado no passo de fase');
 });
 
