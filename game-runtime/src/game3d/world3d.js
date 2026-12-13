@@ -495,7 +495,7 @@ function buildRoads(scene, layout, scenarioId = 'CIGKV') {
 // ---------- Fase 6 — fachadas detalhadas (decoro SEM colliders) ----------
 // Fase 23 — estruturas com casca (interiors3d) têm porta REAL: a porta pintada
 // da fachada é pulada; ruínas (paredes quebradas) também não recebem janelas.
-const KIND_SIGN = { barrack: 'ARMAMENTO', hangar: 'PROVING', warehouse: 'SUPRIMENTOS', building: 'CIVIC', depot: 'MUNIÇÃO', ruin: 'RUÍNA', pavilion: 'QUIOSQUE', tower: 'TORRE' };
+const KIND_SIGN = { barrack: 'ARMAMENTO', hangar: 'PROVING', warehouse: 'SUPRIMENTOS', building: 'CIVIC', depot: 'MUNIÇÃO', ruin: 'RUÍNA', pavilion: 'QUIOSQUE', tower: 'TORRE', hospital: 'HOSPITAL', police: 'DELEGACIA', sniper: 'SNIPER' };
 let _winMats = null;
 function windowBandMaterials() {
   if (_winMats) return _winMats;
@@ -540,7 +540,7 @@ function buildFacades(scene, layout, shellSet = null) {
         place(m, d.face, d.u, y, s, .08);
       } else if (d.kind === 'sign') {
         m = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h),
-          new THREE.MeshBasicMaterial({ map: signTexture(KIND_SIGN[s.kind] ?? 'SETOR'), toneMapped: false }));
+          new THREE.MeshBasicMaterial({ map: signTexture(KIND_SIGN[s.canonicalType ?? s.kind] ?? 'SETOR'), toneMapped: false }));
         place(m, d.face, d.u, y, s, .12);
       } else if (d.kind === 'ac') {
         m = new THREE.Mesh(new THREE.BoxGeometry(d.w, d.h, d.d), acM);
@@ -862,14 +862,19 @@ function buildNature(scene, layout, rng, q, scenario = null) {
   // em 2 draw calls independentemente do número de árvores (contrato T70).
   const treeDensity = scenario?.treeDensity ?? 1;
   const treeSpacing = treeDensity > 3 ? 3.4 : 5.5; // floresta densa: copa pode encostar
-  const TREES = Math.min(700, Math.max(8, Math.round(64 * q.treeFactor * treeDensity)));
+  // Fase 12.1 — natureza acompanha a área do mundo (vão e contagem × área;
+  // tudo instanciado, draw calls constantes): sem isso árvores/arbustos/
+  // scrub/pedras ficavam presos no quadrado 1× de ±196 m do centro.
+  const areaScale = linearScaleFor(scenario?.id) ** 2;
+  const span = (layout.size ?? 400) - 8;
+  const TREES = Math.min(700, Math.max(8, Math.round(64 * q.treeFactor * treeDensity * areaScale)));
   const shadowSpots = []; // Fase 7 — sombras de contato da natureza
   const seedBase = `${scenario?.id ?? 'CIGKV'}`.split('').reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
   const archetype = treeArchetypeFor(scenario?.id ?? 'CIGKV');
   const treeSpots = [];
   let ti = 0, guard = 0;
-  while (ti < TREES && guard++ < 600) {
-    const x = (rng.next() - .5) * 392, z = (rng.next() - .5) * 392;
+  while (ti < TREES && guard++ < Math.max(600, TREES * 6)) {
+    const x = (rng.next() - .5) * span, z = (rng.next() - .5) * span;
     if (!free(x, z) || !districtClear(x, z) || treeSpots.some((p) => Math.hypot(x - p.x, z - p.z) < treeSpacing)) continue;
     const s = .8 + rng.next() * .7;
     shadowSpots.push({ x, y: terrainHeightAt(x, z, scenario?.id), z, sizeX: 3.1 * s, sizeZ: 2.35 * s });
@@ -887,11 +892,11 @@ function buildNature(scene, layout, rng, q, scenario = null) {
   scene.userData.treeSpotCount = treeSpots.length;
 
   // ---- arbustos (clusters de 5 blobs — Fase 31; tint por instância) ----
-  const BUSH = Math.max(6, Math.round(40 * q.bushFactor));
+  const BUSH = Math.max(6, Math.round(40 * q.bushFactor * areaScale));
   const bushSpots = [];
   let bi = 0; guard = 0;
-  while (bi < BUSH && guard++ < 400) {
-    const x = (rng.next() - .5) * 380, z = (rng.next() - .5) * 380;
+  while (bi < BUSH && guard++ < Math.max(400, BUSH * 6)) {
+    const x = (rng.next() - .5) * (span - 12), z = (rng.next() - .5) * (span - 12);
     if (!free(x, z, 2.5) || !districtClear(x, z, 3)) continue;
     const tintHex = scenario
       ? '#' + new THREE.Color(scenarioCanopyTint(scenario, rng)).multiplyScalar(.78).getHexString()
@@ -934,7 +939,7 @@ function buildNature(scene, layout, rng, q, scenario = null) {
   // Barburhen — vegetação baixa fria, crescendo entre concreto e pátios.
   // Planos cruzados com vento por shader mantêm a silhueta orgânica.
   if (scenario?.id === 'Barburhen') {
-    const SCRUB = Math.round(150 * q.treeFactor);
+    const SCRUB = Math.round(150 * q.treeFactor * areaScale); // Fase 12.1 — mato × área
     const scrubGeo = new THREE.PlaneGeometry(.9, 1.35);
     const scrubTex = grassBladeTexture();
     const scrubMats = ['#5d7a34', '#4a6b2f'].map((color) => { // Fase 3 (P1.2) — mato de musgo vivo (era cinza-esverdeado frio)
@@ -953,7 +958,7 @@ function buildNature(scene, layout, rng, q, scenario = null) {
     const scrubShadowSpots = [];
     let si = 0; guard = 0;
     while (si < SCRUB && guard++ < SCRUB * 14) {
-      const x = (rng.next() - .5) * 392, z = (rng.next() - .5) * 392;
+      const x = (rng.next() - .5) * span, z = (rng.next() - .5) * span;
       if (!free(x, z, 1.8) || !districtClear(x, z, 4)) continue;
       const s = .55 + rng.next() * .8;
       scrubShadowSpots.push({
@@ -983,15 +988,15 @@ function buildNature(scene, layout, rng, q, scenario = null) {
   }
 
   // ---- pedras ----
-  const ROCKS = Math.max(6, Math.round(40 * q.rockFactor));
+  const ROCKS = Math.max(6, Math.round(40 * q.rockFactor * areaScale));
   const rockGeo = new THREE.DodecahedronGeometry(.9, 0);
   const rockMat = new THREE.MeshStandardMaterial({ color: '#7d766c', roughness: .92, flatShading: true });
   const rocks = new THREE.InstancedMesh(rockGeo, rockMat, ROCKS);
   rocks.castShadow = rocks.receiveShadow = true;
   const rockDummy = new THREE.Object3D();
   let ri = 0; guard = 0;
-  while (ri < ROCKS && guard++ < 400) {
-    const x = (rng.next() - .5) * 390, z = (rng.next() - .5) * 390;
+  while (ri < ROCKS && guard++ < Math.max(400, ROCKS * 6)) {
+    const x = (rng.next() - .5) * (span - 2), z = (rng.next() - .5) * (span - 2);
     if (!free(x, z, 3) || !districtClear(x, z, 2)) continue;
     const rs = .5 + rng.next() * .9;
     const groundY = terrainHeightAt(x, z, scenario?.id);
