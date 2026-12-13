@@ -8,14 +8,14 @@
 // que o comportamento online seja idêntico ao offline (mesmas constantes e colisões).
 import { SeededRng } from '../src/shared/rng.js';
 import { rollLoot } from '../src/shared/weapons.js';
-import { resolveScenario } from '../src/game3d/scenarios.js';
-// Task 65 — zona no CÂNON de cada mundo (Fase 61): 5 fases × 120 s, raio
+import { matchCapacityFor, matchDurationSecondsFor, resolveScenario } from '../src/game3d/scenarios.js';
+// Task 65 — zona no CÂNON de cada mundo (Fase 61): duração derivada do cenário, raio
 // projetado da fração oficial e DPS OFICIAL por fase — paridade 1:1 com a
 // sim offline (sim3d) e com o SSOT shared/worlds.ts (safeZone.js).
 import { scheduleFor, phaseStateAt, centerDrift, arenaRingStartFor } from '../src/game3d/safeZone.js';
 import { ROOM_STATES } from './room.js';
 import {
-  WORLD, PLAYER_R, MATCH_TIME, WEAPONS3D, AMMO_CAP, DROP_ENGAGEMENT,
+  WORLD, PLAYER_R, WEAPONS3D, AMMO_CAP, DROP_ENGAGEMENT,
   FRAG, GLOO, DROP_START_Y, DBNO, BOT_COMBAT, DOOR, WINDOW,
   doorHpFor, doorMeleeMultFor,
   getWorldLayout, circlePushAabb, rayAabb, rayCharacter, stepActorMovement,
@@ -126,18 +126,15 @@ export class MatchRoom3D {
     this.matchIndex = 0;      // nº da partida nesta sala (salas são single-match hoje)
     this.matchId = null;      // "<roomId>#<matchIndex>" — chave de idempotência das recompensas
     this.matchRewarded = false;
-    this.capacity = capacity;
-    this.botFill = Number.isFinite(botFill) ? botFill : capacity - 1;
-    // Doutrina MPZEX §4 — Opção B (anel lento em partidas de teste): salas com
-    // capacidade 2 sem botFill (perfil exato das salas do despacho MP-ZEX em
-    // staging) têm as FASES do Ring 3× mais longas. No cânon F61/Task 65 cada
-    // fase já dura 120 s (fase 0 sem encolhimento, dps 1) — a escala 3× preserva
-    // a doutrina (fase = 360 s) sem tocar no schedule canônico.
-    this.zonePhaseScale = (capacity === 2 && this.botFill === 0) ? 3 : 1;
     this.scenario = resolveScenario(scenarioId);
+    this.capacity = Math.min(capacity, matchCapacityFor(this.scenario.id));
+    this.botFill = Number.isFinite(botFill) ? Math.max(0, Math.min(botFill, this.capacity)) : this.capacity - 1;
     this.worldXp = (base) => Math.round(base * (this.scenario.xpMultiplier ?? 1));
     this.airdrop = !!airdrop; // Compatibilidade explícita; ingresso aéreo legado desativado por padrão.
-    const zuIngress = this.scenario?.zuIngress ?? { protocol: 'zu_portal_v1', eventProtocol: 'ZU_PORTAL_V1', mode: 'portal', durationMs: 2200 };
+    // Contrato do ingresso (SSOT scenarios.js): 'train' ou 'convoy' — o
+    // fallback do portal foi REMOVIDO (limpeza pós-#473); contrato pino por
+    // test/zu-ingress-contract.test.js. zuIngress ausente = bug de config.
+    const zuIngress = this.scenario?.zuIngress;
     this.entryProtocol = this.airdrop ? 'legacy_airdrop' : zuIngress.protocol;
     this.zuIngress = { ...zuIngress, synchronized: true, startedAt: null };
     this.squad = !!squad;     // Fase 7: squads com DBNO/revive (salas privadas)
@@ -147,9 +144,10 @@ export class MatchRoom3D {
     this.is3d = true;
     this.rng = new SeededRng(`${this.seed}:room3d`);
     this.world = getWorldLayout(this.seed, this.scenario.id);
-    this.ring = { x: 0, z: 0, radius: WORLD.ring.radius, target: WORLD.ring.radius, pulse: 0 };
-    // Fase 61/Task 65 — CÂNON DO MUNDO: 5 fases × 120 s com nome, raio projetado
-    // da fração oficial e DPS OFICIAL por fase (scheduleFor/phaseStateAt) —
+    const ringStart = arenaRingStartFor(this.scenario.id);
+    this.ring = { x: 0, z: 0, radius: ringStart, target: ringStart, pulse: 0 };
+    // Fase 61/Task 65 — CÂNON DO MUNDO: fases com a duração do cenário, nome,
+    // raio projetado da fração oficial e DPS OFICIAL (scheduleFor/phaseStateAt) —
     // mesmo contrato da sim offline (sim3d.step).
     this.zone = scheduleFor(this.scenario.id);
     this.zoneElapsed = 0;
@@ -167,7 +165,7 @@ export class MatchRoom3D {
     this.terminals = [];
     this.events = new Map();   // humanId -> [{tick, type, ...}]
     this.tickCount = 0; // contador público no snapshot (método tick(dt) avança a sala)
-    this.time = MATCH_TIME;
+    this.time = matchDurationSecondsFor(this.scenario.id);
     // Task 65 — pulseTimer aposentado pelo schedule canônico (zoneElapsed)
     // Task 53 — protocolo do trem: epoch de início da rota, trava de combate
     // (chegada + 15 s) e rota pura compartilhada com o cliente (mesma pose).
@@ -578,13 +576,6 @@ export class MatchRoom3D {
         // Evento do ring com os TEXTOS do comboio (mesmo sorteio do trem).
         this.zuEvent = convoyEventOf(this.seed);
         this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
-      } else {
-        // Reteste 08-12 — modo portal NÃO tinha grace, escudo nem trava de
-        // combate: os bots engajavam no tick 0 e o jogador era nocauteado em
-        // <5 s. Paridade com o trem: escudo de pouso de 15 s + proteção de
-        // spawn de 30 s desde o início.
-        for (const a of this.#actors()) a.zuShieldT = ZU_TRAIN.GRACE_S;
-        this.spawnProtectUntil = Date.now() + SPAWN_PROTECTION.seconds * 1000;
       }
       this.#emitAll('zuIngress', {
         protocol: this.zuIngress.eventProtocol,
@@ -726,13 +717,12 @@ export class MatchRoom3D {
     // Task 68 — decaimento do ESCUDO DE POUSO ZU (15 s para adentrar a zona)
     for (const a of this.#actors()) if ((a.zuShieldT ?? 0) > 0) a.zuShieldT = Math.max(0, a.zuShieldT - dt);
 
-    // --- zona segura (Fase 61/Task 65 — CÂNON DO MUNDO: 5 fases × 120 s com
+    // --- zona segura (Fase 61/Task 65 — CÂNON DO MUNDO: duração oficial por cenário,
     // nome, raio projetado da fração oficial e DPS OFICIAL; encolhimento
     // CONTÍNUO por smoothstep dentro da fase e centro derivando ao setor
-    // canônico ringFinal — paridade 1:1 com a sim offline (sim3d.step);
-    // Opção B MPZEX: fases 3× mais longas em salas cap-2 sem bots) ---
+    // canônico ringFinal — paridade 1:1 com a sim offline (sim3d.step) ---
     if (!this.#combatLocked()) this.zoneElapsed += dt;
-    const zone = phaseStateAt(this.zone, this.zoneElapsed / this.zonePhaseScale);
+    const zone = phaseStateAt(this.zone, this.zoneElapsed);
     if (zone) {
       if (zone.index !== this.ring.pulse - 1) {
         this.ring.pulse = zone.index + 1;
@@ -980,9 +970,9 @@ export class MatchRoom3D {
     } else if (ability.effect === 'ringRead' || ability.effect === 'ringForecast') {
       // Fase 61/Task 65 — leitura no CÂNON: segundos até a PRÓXIMA FASE oficial
       // + raio-alvo dela (paridade 1:1 com sim3d).
-      const zNow = phaseStateAt(this.zone, this.zoneElapsed / this.zonePhaseScale);
+      const zNow = phaseStateAt(this.zone, this.zoneElapsed);
       const next = this.zone[Math.min(this.zone.length - 1, (zNow?.index ?? 0) + 1)];
-      details.nextPulseSeconds = next ? Math.max(0, next.startAt - this.zoneElapsed / this.zonePhaseScale) : 0;
+      details.nextPulseSeconds = next ? Math.max(0, next.startAt - this.zoneElapsed) : 0;
       details.targetRadius = zNow ? (this.ring.radius > (next?.radius ?? 42) ? (next?.radius ?? this.ring.radius) : this.ring.radius) : this.ring.radius;
     } else if (ability.effect === 'terminalScan') {
       const terminal = this.terminals.filter((item) => item.active)
@@ -2424,8 +2414,8 @@ export class MatchRoom3D {
         isShrinking: this.ring.radius > this.ring.target,
         // Fase 61/Task 65 — segundos até a PRÓXIMA FASE canônica do mundo
         nextPhaseIn: Math.round(Math.max(0,
-          (this.zone[Math.min(this.zone.length - 1, (phaseStateAt(this.zone, this.zoneElapsed / this.zonePhaseScale)?.index ?? 0) + 1)]?.startAt ?? 0)
-          - this.zoneElapsed / this.zonePhaseScale)),
+          (this.zone[Math.min(this.zone.length - 1, (phaseStateAt(this.zone, this.zoneElapsed)?.index ?? 0) + 1)]?.startAt ?? 0)
+          - this.zoneElapsed)),
       },
       // Fase 25 — estado das FOLHAS na TRANSMISSÃO (id/open/destroyed/hp;
       // a posição é estática — o cliente busca o vão no layout pela seed)

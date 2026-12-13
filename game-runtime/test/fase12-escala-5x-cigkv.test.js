@@ -11,13 +11,13 @@
 // Cada teste ancora um número do dimensionamento: SSOT de escala, anel,
 // layout (distritos, spawns, terminais, bots, loot), vitrine com identidade,
 // terreno, névoa, salto do trem, culling, mapas e o que NÃO mudou
-// (tempos do Pulso, rota do trem, demais mundos).
+// (Pulso de 10 min, rota do trem e duração de 10 min dos demais mundos).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {
   WORLD_AREA_SCALE, linearScaleFor, arenaRingStartFor, arenaRingFloorFor,
-  arenaRadiusFor, scheduleFor, phaseStateAt,
+  arenaRadiusFor, scheduleFor, phaseStateAt, phaseSecondsFor,
 } from '../src/game3d/safeZone.js';
 import { SCENARIOS } from '../src/game3d/scenarios.js';
 import { getWorldLayout, KhaaosSim3D, DEFAULT_INPUT } from '../src/game3d/sim3d.js';
@@ -75,11 +75,11 @@ test('Fase 12 densidade: 5× área preserva a densidade 10 → 50 jogadores', ()
   assert.ok(densLinear < dens10 / 4, '5× linear diluiria a densidade 5× (rejeitado)');
 });
 
-test('Fase 12 travessia: diâmetro 760 m cabe num intervalo de Pulso; 1700 m não', () => {
+test('Fase 12 travessia: diâmetro 760 m cabe no intervalo canônico de Pulso; 1700 m não', () => {
   const diameter = 2 * arenaRingStartFor('CIGKV');
   assert.equal(diameter, 760, 'diâmetro do anel CIGKV');
   const sprint = 4.55 * 1.42; // velocidade base × sprint
-  assert.ok(diameter / sprint < 120, `travessia em sprint ${((diameter / sprint).toFixed(0))} s (< 120 s, 1 Pulso)`);
+  assert.ok(diameter / sprint < SCENARIOS.CIGKV.survival.intervalSeconds, `travessia em sprint ${((diameter / sprint).toFixed(0))} s (< 600 s, 1 Pulso)`);
   assert.ok(diameter / 4.55 < 180, `travessia a pé ${((diameter / 4.55).toFixed(0))} s (< 3 min)`);
   const linearDiameter = 2 * 170 * 5;
   assert.ok(linearDiameter / sprint > 240, '5× linear: travessia > 4 min em sprint (rejeitado)');
@@ -98,21 +98,21 @@ test('Fase 12 anel: schedule do CIGKV projeta o cânon sobre [94, 380]', () => {
   const sched = scheduleFor('CIGKV');
   assert.equal(sched[0].radiusFrom, 380, 'abertura = 380');
   assert.ok(Math.abs(phaseStateAt(sched, 0).radius - 380) < 1e-9, 'fase 0 segura em 380');
-  assert.ok(Math.abs(phaseStateAt(sched, 999).radius - 111.16) < 1e-9, 'colapso em 111,2 m');
+  assert.ok(Math.abs(phaseStateAt(sched, 10_800).radius - 111.16) < 1e-9, 'colapso em 111,2 m ao fim das 3 h');
   // demais mundos: schedule 1× intacto
   assert.equal(scheduleFor('Barburhen')[0].radiusFrom, 170);
   assert.ok(Math.abs(arenaRadiusFor('Priadus', 4) - (42 + (60 / 1750) * 128)) < 1e-9);
 });
 
-test('Fase 12 Pulso: tempos NÃO mudam — intervalo 120 s, duração 30 s, 12 dps', () => {
+test('Fase 12 Pulso: intervalo oficial de 600 s; fase 0 do Ring acompanha as 3 h do CIGKV', () => {
   const s = SCENARIOS.CIGKV.survival;
-  assert.equal(s.intervalSeconds, 120, 'Pulso a cada 120 s');
+  assert.equal(s.intervalSeconds, 600, 'Pulso a cada 10 min');
   assert.equal(s.durationSeconds, 30, 'duração 30 s');
   assert.equal(s.damagePerSecond, 12, '12 dps');
   const sched = scheduleFor('CIGKV');
   for (let i = 0; i < 5; i++) {
-    assert.equal(sched[i].startAt, i * 120, `fase ${i} começa aos ${i * 120} s`);
-    assert.equal(sched[i].endAt, (i + 1) * 120);
+    assert.equal(sched[i].startAt, i * phaseSecondsFor('CIGKV'), `fase ${i} começa em seu tempo canônico`);
+    assert.equal(sched[i].endAt, (i + 1) * phaseSecondsFor('CIGKV'));
   }
   // âncoras escalam ×√5 (posições e raio) — a área de cada âncora cresce 5×
   assert.equal(s.anchorRadius, 63, 'raio da âncora 28 → 63 m');

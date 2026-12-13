@@ -46,7 +46,8 @@
 //     KR_ZEX09_ALLOW_LOCAL_HTTP=1; https obrigatório fora do loopback).
 import { WebSocket } from 'ws';
 import { DegradedLink } from './mp-zex-09-link.mjs';
-import { getWorldLayout, PLAYER_R, ZEX_CHANNEL_SECONDS } from '../src/game3d/sim3d.js';
+import { getWorldLayout, PLAYER_R, ZEX_CHANNEL_SECONDS, MATCH_TIME } from '../src/game3d/sim3d.js';
+import { arenaRingStartFor, arenaRingFloorFor } from '../src/game3d/safeZone.js';
 import { resolveScenario } from '../src/game3d/scenarios.js';
 import { doorBoxCollider } from '../src/game3d/interiorsPlan.js';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -274,8 +275,12 @@ async function measureRtt(client, samples = 5) {
 // ── Navegação por inputs de gameplay (adaptado de run-mp-zex-08-staging.mjs) ──
 function makeObstacleGrid(layout) {
   const step = 2;
-  const min = -200;
-  const count = 201;
+  // FIX (MP-ZEX-09): o mundo escala (Fase 12: CIGKV layout.size 894, clamp ±445).
+  // O grid tem de cobrir spawn + terminais, derivados do layout — nunca ±200 fixo.
+  const half = Math.ceil((layout.size ?? 400) / 2) + 7;
+  const min = -half;
+  const count = (2 * half) / step + 1;
+  const bound = (layout.size ?? 400) / 2 - 2; // clamp do sim (stepActorMovement)
   const blockers = [
     ...(layout.baseColliders ?? layout.colliders ?? []),
     ...(layout.doors ?? []).map(doorBoxCollider).filter(Boolean),
@@ -287,7 +292,7 @@ function makeObstacleGrid(layout) {
     for (let ix = 0; ix < count; ix += 1) {
       const x = min + ix * step;
       const cell = iz * count + ix;
-      if (Math.abs(x) > 197 || Math.abs(z) > 197) { blocked[cell] = 1; continue; }
+      if (Math.abs(x) > bound || Math.abs(z) > bound) { blocked[cell] = 1; continue; }
       for (const box of blockers) {
         const nearestX = Math.max(box.minX, Math.min(x, box.maxX));
         const nearestZ = Math.max(box.minZ, Math.min(z, box.maxZ));
@@ -307,7 +312,7 @@ function makeObstacleGrid(layout) {
       const nearestZ = Math.max(box.minZ, Math.min(z, box.maxZ));
       if (Math.hypot(x - nearestX, z - nearestZ) < radius) return true;
     }
-    return Math.abs(x) > 197 || Math.abs(z) > 197;
+    return Math.abs(x) > bound || Math.abs(z) > bound;
   };
   return { step, min, count, blocked, toIndex, point, isBlockedAt, blockers };
 }
@@ -324,7 +329,9 @@ function findPath(start, terminal, grid) {
       if (blocked[index]) continue;
       const p = point(index);
       const td = Math.hypot(p.x - terminal.x, p.z - terminal.z);
-      if (td < 1.45 || td > 2.75) continue;
+      // FIX: banda com tolerância de meio passo — terminais em coords ímpares caem
+      // no centro da célula (distâncias 1,41 / 3,16) e a banda [1,45, 2,75] não continha nenhuma célula.
+      if (td < 1.45 || td > 2.75 + step / 2) continue;
       goals.add(index);
     }
   }
@@ -700,7 +707,9 @@ async function main() {
     // (protocolo do trem) e os gates de assets (#313). O MP-ZEX-08 navega e
     // sobrevive com o MESMO grid (sim3d) — 64 trechos mantém folga de ~16% sem
     // abrir para rotas cross-map inviáveis.
-    const MAX_ROUTE_STEPS = 64;
+    // FIX: mundo escalado (Fase 12) — rotas medidas com grid corrigido: A→CENTRO 169,
+    // B→LESTE 134 trechos (seed CIGKV-3D). 200 mantém a folga de ~18% do antigo 64/55.
+    const MAX_ROUTE_STEPS = 200;
     const ROOM_ATTEMPTS = 8;
     let a = null, b = null, foundA = null, foundB = null, planPair = null, landedA = null, landedB = null;
     let navigated = false, planA = null, planB = null, terminalA = null, terminalB = null, navA = null;
@@ -789,7 +798,9 @@ async function main() {
         // A rota do B tem de CABER na janela do anel (navegação ~1 s/trecho +
         // interrupção/resume/canal ~16 s) — janela maior que o gasto previsto;
         // no empate (ou impossibilidade), a MENOR rota vence.
-        .filter((p) => windowOf(p.terminal) > p.path.length + 16)
+        // FIX: janela em SEGUNDOS — o anel encolhe em média (início-fim)/MATCH_TIME m/s.
+        // Comparar metros (windowOf) com trechos (path.length) misturava unidades.
+        .filter((p) => windowOf(p.terminal) / ((arenaRingStartFor(landedA.scenarioId) - arenaRingFloorFor(landedA.scenarioId)) / MATCH_TIME) > p.path.length + 16)
         .sort((x, y) => x.path.length - y.path.length || windowOf(y.terminal) - windowOf(x.terminal));
       planPair = aCandidates[0] && bCandidates[0] ? { a: aCandidates[0], b: bCandidates[0] } : null;
       const maxSteps = planPair ? Math.max(planPair.a.path.length, planPair.b.path.length) : Infinity;

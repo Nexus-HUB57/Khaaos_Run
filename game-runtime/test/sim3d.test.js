@@ -95,9 +95,9 @@ test('zona encolhe em pulsos e causa dano fora do anel', () => {
   disembarcarSim(s); // Task 53 — protocolo do trem cumprido antes do teste
   s.player.x = 0; s.player.z = 0; // fica dentro do anel para a partida continuar
   const r0 = s.ring.radius;
-  // Fase 61 — cânon: fase 0 segura 120 s no raio inicial; a Compressão Alfa
-  // (fase 1) encolhe continuamente entre 120 s e 240 s.
-  for (let i = 0; i < 30 * 150; i++) s.step(idle(), STEP); // 150 s => fase 1 em curso
+  // CIGKV: fase 0 segura 2160 s; aproxima a fronteira para não simular 36 min.
+  s.zoneElapsed = 2140;
+  for (let i = 0; i < 30 * 50; i++) s.step(idle(), STEP); // cruza a fase 0 e avança 30 s na fase 1
   assert.ok(s.ring.radius < r0, 'anel deveria encolher na fase 1');
   assert.equal(s.ring.pulse, 2, 'fase 1 = pulso 02 (Compressão Alfa)');
   assert.equal(s.ring.phaseName, 'Compressão Alfa');

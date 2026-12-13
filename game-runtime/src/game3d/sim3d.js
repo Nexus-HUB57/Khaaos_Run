@@ -15,7 +15,7 @@ import {
   localPointToWorld, MEZZ, DOOR_MECH, doorMaterialOf,
   windowPanelsOf, windowBoxCollider, WINDOW_MECH,
 } from './interiorsPlan.js';
-import { resolveScenario } from './scenarios.js';
+import { matchDurationSecondsFor, resolveScenario } from './scenarios.js';
 import { getOperativeAbility } from './operativeAbilities.js';
 // Fase 10 — Oficiais de Classe Especial (7º/9º artigos do POJ): identidade e
 // combate de elite compartilhados com a MatchRoom3D (mesma tabela canônica)
@@ -37,8 +37,8 @@ import { createBrain, propagateGroupFlee, SPECIES_AI } from './faunaAI3d.js';
 export const WORLD = { size: 400, ring: { x: 0, z: 0, radius: 170 }, gravity: -22, jumpVel: 7.4 }; // Fase 12 — defaults da escala 1×; por mundo: layout.size (clamp) e arenaRingStartFor (anel inicial)
 export const PLAYER_R = 0.45, PLAYER_H = 1.8, HEAD_Y = 1.5;
 export const MATCH_TIME = 600, PULSE_INTERVAL = 45;
-// Fase 61 — PULSE_INTERVAL aposentado pelo cânon de zona segura por mundo
-// (safeZone.js: 5 fases × 120 s — mantido só por compatibilidade de import).
+// MATCH_TIME permanece como default legado de W1–W4; sim3d e salas resolvem
+// explicitamente a duração do cenário. PULSE_INTERVAL é legado sem uso.
 export const BOT_SIGHT_3D = 85; // alcance de visão da IA (m) — sim offline (igual ao da sala online)
 
 // Fase 25 — portas funcionais/destrutíveis: MESMOS números na sim offline,
@@ -646,8 +646,9 @@ export class KhaaosSim3D {
     this.seedHash = seedHashOf(this.seed); // Task 53 — paridade sim ↔ servidor (rota do trem)
     this.scenario = resolveScenario(scenarioId);
     this.rng = new SeededRng(`${this.seed}:sim`);
-    this.tickRate = tickRate; this.tick = 0; this.time = MATCH_TIME; this.pulseTimer = 0; this.acidTimer = 0;
-    // Fase 61 — schedule canônico da zona segura DO MUNDO (5 × 120 s)
+    this.matchDurationSeconds = matchDurationSecondsFor(this.scenario.id);
+    this.tickRate = tickRate; this.tick = 0; this.time = this.matchDurationSeconds; this.pulseTimer = 0; this.acidTimer = 0;
+    // Fase 61 — schedule canônico da zona segura DO MUNDO (duração do contrato)
     this.zone = scheduleFor(this.scenario.id); this.zoneElapsed = 0;
     // Fase 12 — raio seguro do salto controlado DO MUNDO (anel − 15 m; CIGKV 365).
     this.jumpSafeRadius = arenaRingStartFor(this.scenario.id) - 15;
@@ -659,7 +660,7 @@ export class KhaaosSim3D {
     this.events = []; this.replay = []; this.over = false; this.started = false;
     // Task 53 — protocolo do trem do ZU: elapsed desde o start (s), rota pura e
     // trava global de combate (chegada + 15 s). `trainT === null` = entrada
-    // sem trem (portal/legacy) — nenhum gate ativo.
+    // sem trem (fixture legado do airdrop) — nenhum gate ativo.
     this.trainT = null; this.trainRoutePts = null; this.trainArrived = false;
     this.lastWagonArrived = -1; // Task 68 — chegada escalonada dos vagões (a cada 5 s)
     // F68 — vagão de armamentos com LOOT REAL: instâncias dormentes (active:false)
@@ -672,7 +673,10 @@ export class KhaaosSim3D {
     this.combatLockedUntil = 0; this.combatUnlockedAnnounced = false;
     this.spawnProtectT = 0; // Reteste 08-12 — janela de proteção de spawn (s de jogo desde o desbloqueio)
     this.airdrop = !!airdrop; // Compatibilidade explícita; ingresso aéreo legado desativado por padrão.
-    const zuIngress = this.scenario.zuIngress ?? { protocol: 'zu_portal_v1', eventProtocol: 'ZU_PORTAL_V1', mode: 'portal', durationMs: 2200 };
+    // Contrato do ingresso (SSOT scenarios.js): 'train' ou 'convoy' — o
+    // fallback do portal foi REMOVIDO (limpeza pós-#473); contrato pino por
+    // test/zu-ingress-contract.test.js. zuIngress ausente = bug de config.
+    const zuIngress = this.scenario.zuIngress;
     this.entryProtocol = this.airdrop ? 'legacy_airdrop' : zuIngress.protocol;
     this.zuIngress = { ...zuIngress, synchronized: true, startedAt: null };
     this.spectate = !!spectate; // Fase 5: partida continua após a eliminação do jogador
@@ -1091,14 +1095,6 @@ export class KhaaosSim3D {
         // determinístico do trem — convoyEventOf só troca a encenação).
         this.zuEvent = convoyEventOf(this.seed);
         this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
-      } else {
-        // Reteste 08-12 — modo portal NÃO tinha grace, escudo nem trava de
-        // combate: os bots engajavam no tick 0 e o jogador era nocauteado em
-        // <5 s (Barburhen: eliminação em ~11 s de jogo). Paridade com o trem:
-        // escudo de pouso de 15 s + proteção de spawn de 30 s desde o início.
-        this.player.zuShieldT = ZU_TRAIN.GRACE_S;
-        for (const b of this.bots) b.zuShieldT = ZU_TRAIN.GRACE_S;
-        this.spawnProtectT = SPAWN_PROTECTION.seconds;
       }
       this.emit('zuIngress', {
         protocol: this.zuIngress.eventProtocol,
@@ -1262,7 +1258,7 @@ export class KhaaosSim3D {
     this.#advanceAbility();
     if (input.ability && !this.player.trainOnboard) this.#activateAbility();
 
-    // --- zona segura (Fase 61 — CÂNON DO MUNDO: 5 fases × 120 s com nome,
+    // --- zona segura (Fase 61 — CÂNON DO MUNDO: fases com duração oficial por cenário,
     // raio projetado da fração oficial e dps oficial; encolhimento CONTÍNUO
     // dentro da fase e centro derivando ao setor canônico ringFinal).
     // Como o relógio da partida, o schedule só corre com o COMBATE LIBERADO
@@ -1317,11 +1313,9 @@ export class KhaaosSim3D {
     // Fase 2.3 — o Pulso Khaaos (CIGKV) é o PULSO do campo (Fase 42) e, como o
     // relógio do Ring, só corre com o COMBATE LIBERADO (Task 53: "o Ring
     // começa a contar APÓS o desbloqueio"). Antes, o timer acumulava durante
-    // a viagem de trem (31 s de embarque/rota/grace) e o primeiro pulso
-    // disparava 120 s após o matchStart — 89 s após o desbloqueio — drenando
-    // 12 dps e nocauteando quem estava fora das âncoras aos ~130 s
-    // (reprodução: CIGKV-3D-01 parado morre aos 137 s sem nunca tomar dano
-    // de anel). Os demais hazards seguem sem gate (fora do escopo CIGKV;
+    // a viagem de trem (31 s de embarque/rota/grace), antecipando o Pulso.
+    // O intervalo oficial CIGKV de 600 s começa após liberar o combate. Os
+    // demais hazards seguem sem gate (fora do escopo CIGKV;
     // mundos de portal não têm trava de combate — trainT null — e o gate
     // não os afeta). Paridade 1:1 com room3d.js.
     const survivalType = this.scenario.survival?.type ?? null;
@@ -1333,7 +1327,7 @@ export class KhaaosSim3D {
     // --- Fase 28 — airdrop de suprimento (caixa blindada com AR-47 LENDÁRIO) ---
     if (!this.supplyDropItem) {
       const ev = supplyDropEvent(this.supplyDropState, {
-        tick: this.tick, tickRate: this.tickRate, durationS: MATCH_TIME,
+        tick: this.tick, tickRate: this.tickRate, durationS: this.matchDurationSeconds,
         ringX: this.ring.x, ringZ: this.ring.z, ringR: this.ring.radius, seed: this.seedHash,
       });
       if (ev) this.#spawnSupplyDrop(ev);

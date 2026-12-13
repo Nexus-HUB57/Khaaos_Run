@@ -22,6 +22,15 @@ const blankInput = (over = {}) => ({
   sprint: false, jump: false, interact: false, reload: false, medkit: false, slot: 0, ...over,
 });
 
+test('room3d: capacidade de partida CIGKV é 50; W1–W4 mantêm 100', () => {
+  const cigkv = new MatchRoom3D({ id: 'cap-cigkv', seed: 'CAP-CIGKV', capacity: 100, botFill: 0, scenarioId: 'CIGKV' });
+  const w4 = new MatchRoom3D({ id: 'cap-w4', seed: 'CAP-W4', capacity: 100, botFill: 0, scenarioId: 'Arukheea' });
+  assert.equal(cigkv.capacity, 50);
+  assert.equal(cigkv.time, 10_800);
+  assert.equal(w4.capacity, 100);
+  assert.equal(w4.time, 600);
+});
+
 function makeRoom({ humans = 3, botFill = 0, seed = 'TESTE-3D' } = {}) {
   // airdrop desligado: os testes das fases 1-3 validam mecânicas de solo
   const room = new MatchRoom3D({ id: 'ring3d-test', seed, region: 'sa-east', capacity: 16, botFill, airdrop: false });
@@ -147,7 +156,7 @@ test('room3d: zona pulsa, encolhe e causa dano fora do anel', () => {
   const p = room.humans.get('p1');
   p.x = arenaRingStartFor(room.scenario.id) + 15; p.z = 0; // fora do anel inicial (Fase 12 — CIGKV 380 m)
   const r0 = room.ring.radius;
-  room.zoneElapsed = 119.999; // Task 65 — cruza a fronteira da fase 1 (120 s canônicos)
+  room.zoneElapsed = 2159.999; // CIGKV: cruza a fronteira da fase 1 (2160 s canônicos)
   room.tick(DT);
   assert.equal(room.ring.pulse, 2); // Task 65 — pulso = Nº DA FASE canônica (1-based: fase 1 → pulso 2)
   assert.ok(room.ring.target < r0);
