@@ -580,6 +580,7 @@ export class Game3D {
     }
     const scenarioName = document.querySelector('#scenarioName');
     if (scenarioName) scenarioName.textContent = `${this.scenario.shortLabel} // ${this.scenario.mapLabel}`;
+    document.title = `Khaaos Run // Battle Royale 3D — ${this.scenario.label}`;
     const selectionStatus = document.querySelector('#contentSelectionStatus');
     if (selectionStatus) selectionStatus.textContent = 'Aplicado no modo local. A habilidade individual é acionada com Q; o modo online ainda não a sincroniza.';
     // Fase 56 — vitrine de avatares GLB no menu (rigs reais, animação ao vivo)
@@ -1240,6 +1241,7 @@ export class Game3D {
       // estava olhando no trem (yaw 0 = -Z), de costas para a vitrine em
       // ~40% dos saltos. O snap é 1× no pouso; depois o jogador olha livre.
       this.input.yaw = faceCenterYaw(p.x, p.z);
+      this.input.pitch = 0; // pitch da viagem não vaza para o pouso
       this._landingYawApplied = true;
       this.audio?.wind?.(true, 0.2);
       this.hud.feed('ZU', convoy ? 'SALTO CONTROLADO — antes da parada do caminhão. Acidentes prevenidos: capotamento, colisão, atropelamento, queda. Escudo de pouso: 15 s.' : 'SALTO CONTROLADO — antes da parada do vagão. Acidentes prevenidos: batida, descarrilamento, incêndio, colisão. Escudo de pouso: 15 s.', 'warn');
@@ -2468,6 +2470,7 @@ export class Game3D {
           // partida; se o jogador já saltou, o zuEarlyJump/doorJump já aplicou).
           if (!this._landingYawApplied && this.sim.player && !this.sim.player.trainOnboard && e.wagon === (this.sim.player.wagon ?? 0)) {
             this.input.yaw = faceCenterYaw(this.sim.player.x, this.sim.player.z);
+            this.input.pitch = 0; // pitch da viagem não vaza para o pouso
             this._landingYawApplied = true;
           }
           this.hud.feed('ZU', this.#isConvoyMode()
@@ -2479,6 +2482,7 @@ export class Game3D {
           // evento; offline o #requestDoorJump já aplicou o snap direto).
           if (!this._landingYawApplied && (e.id === undefined || e.id === 'player')) {
             this.input.yaw = faceCenterYaw(p.x, p.z);
+            this.input.pitch = 0; // pitch da viagem não vaza para o pouso
             this._landingYawApplied = true;
           }
           this.hud.feed('ZU', `SALTO CONTROLADO registrado (vagão ${Number(e.wagon ?? 0) + 1}) — prevenido: ${(e.prevented ?? []).join(', ')}. Adentre a Safe Zone em ${e.shieldS ?? 15}s.`, 'warn');

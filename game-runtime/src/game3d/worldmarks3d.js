@@ -130,13 +130,13 @@ function tower(group, mat, x, z, h = 9) {
 }
 
 // ---------- CIGKV — Campo de Instrução ----------
-function marksCigkv(group, scene, scenario, rng, hazard) {
+function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1) {
   // Fase 12: todos os marcos do anel do CIGKV escalam ×√5 com o mundo.
   const S = linearScaleFor(scenario.id);
   const concrete = M('#8d8a80', { rough: .92 });
   const wood = M('#6e5433');
   const steel = M('#4c4f55', { metal: .6, rough: .45 });
-  const counts = { watchtowers: 0, targets: 0, masts: 0, armoryRing: 0, holowall: 0, officerHouses: 0, dirtRoad: 0, mudPatches: 0, puddles: 0, vitrineRing: 0, vitrineHolowall: 0, vitrineHouses: 0, vitrineRoad: 0, vitrineMudPatches: 0, vitrinePuddles: 0, vitrineRingCross: 0, vitrineHolowallCross: 0, commandTower: 0, commandTowerHolo: 0, commandTowerRing: 0 };
+  const counts = { watchtowers: 0, targets: 0, masts: 0, armoryRing: 0, holowall: 0, officerHouses: 0, dirtRoad: 0, mudPatches: 0, puddles: 0, vitrineRing: 0, vitrineHolowall: 0, vitrineHouses: 0, vitrineRoad: 0, vitrineMudPatches: 0, vitrinePuddles: 0, vitrineRingCross: 0, vitrineHolowallCross: 0, commandTower: 0, commandTowerHolo: 0, commandTowerRing: 0, foregroundRoad: 0, foregroundHouses: 0, foregroundTents: 0, foregroundMasts: 0, foregroundBarriers: 0, foregroundCrates: 0, foregroundMudPatches: 0, foregroundPuddles: 0 };
   // Fase 2 (P1) — PÁTIO DE ARMAMENTO: anel de energia CIANO (#00E5FF), a
   // assinatura do CIGKV. Anel no horizonte (r ≥ 190 m, fora da área jogável),
   // visível como marco nomeável sem HUD.
@@ -324,53 +324,55 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
     group.add(puddle);
     counts.vitrinePuddles++;
   }
-  // Passo 2 (densificação CIGKV, 2026-12-11) — TORRE DE COMANDO
-  // HOLOGRÁFICA (Central Core, POI tier-3 canônico do CIGKV): segunda
-  // instância no MESMO padrão da vitrine Fase 2.3 — FIXA, no corredor
-  // spawn→centro, lado LESTE (x=+20, fora do eixo da vitrine x -39..-11),
-  // a 58,5 m do spawn, de frente para ele, com névoa <1% e ~16° de tamanho
-  // angular no olhar inicial. Composição SÓ com materiais e gramática já
-  // existentes: pernas+cabine+telhado (mesma forma de tower()/watchtower,
-  // h=12, em `concrete`), coroa holográfica CRUZADA (par a 90°, como o
-  // anel/holowall da vitrine — legível de qualquer direção de pouso — em
-  // `holoMat`, que já pulsa pelo animator holoPulse abaixo) e anel
-  // emissivo da coroa (em `armoryMat`). Sem colliders, sem tocar em
-  // layout/sim, sem geometria nova. NÃO é marco-herói (HERO_LANDMARKS
-  // intocado) nem substitui o anel — a torre SOMA, como a vitrine.
-  // Contagens NOVAS (commandTower/commandTowerHolo/commandTowerRing):
-  // o deepEqual pinado de barburhen-fase3.test.js ("outros mundos
-  // intactos") precisa ganhar estas 3 chaves — atualização de contrato
-  // de teste, decisão do Noah; o teste NÃO foi editado aqui (ver
-  // RELATORIO_PASSO2.md §6).
-  const CMD = { x: 20, z: VITRINE_SPAWN.z - 55 };
+  // TORRE DE COMANDO HOLOGRÁFICA (Central Core, POI tier-3 canônico do
+  // CIGKV) — correção do gate visual (2026-12-13): a posição anterior
+  // (x=+20, 55 m à frente do spawn canônico) passava no frustum do spawn,
+  // mas do SLOT REAL de desembarque ficava a 45,0 m e 20,8° fora do eixo,
+  // fina demais para ser reconhecida em retrato. A torre agora fica a
+  // 50 m à frente e só +8 m laterais do corredor spawn→centro: do slot
+  // padrão (4,6, 322,3) são ~37,5 m e ~5° fora do eixo. A massa também
+  // cresce com a MESMA gramática própria (pernas mais abertas/grossas,
+  // núcleo central, colares, cabine/telhado/holo/anel mais largos), sem
+  // asset externo e sem remover nenhum marco. O critério executável é
+  // cigkv-primeiro-quadro.test.js: slot + TPS + retrato + raycast com
+  // estação Zu e trem em dwell (frustum ≠ visibilidade).
+  const CMD = { x: 8, z: VITRINE_SPAWN.z - 50 };
   const cmdTower = new THREE.Group();
   cmdTower.name = 'cigkv-vitrine-command-tower';
   const cmdH = 12;
   for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(.34, cmdH, .34), concrete);
-    leg.position.set(lx * 1.4, cmdH / 2, lz * 1.4);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(.48, cmdH, .48), concrete);
+    leg.position.set(lx * 2.3, cmdH / 2, lz * 2.3);
     leg.rotation.z = -lx * .08; leg.rotation.x = lz * .08;
     cmdTower.add(leg);
   }
-  const cmdCabin = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.6, 4.4), concrete);
-  cmdCabin.position.y = cmdH + 1.3;
-  const cmdRoof = new THREE.Mesh(frustumPrism({ wB: 4.8, wT: .5, lB: 4.8, lT: .5, h: 1.6 }), concrete);
-  cmdRoof.position.y = cmdH + 3.4;
+  const cmdCore = new THREE.Mesh(new THREE.BoxGeometry(2.4, cmdH, 2.4), steel);
+  cmdCore.position.y = cmdH / 2;
+  cmdTower.add(cmdCore);
+  for (const collarY of [4, 8.5]) {
+    const collar = new THREE.Mesh(new THREE.BoxGeometry(4.6, .5, 4.6), concrete);
+    collar.position.y = collarY;
+    cmdTower.add(collar);
+  }
+  const cmdCabin = new THREE.Mesh(new THREE.BoxGeometry(6.8, 3.2, 6.8), concrete);
+  cmdCabin.position.y = cmdH + 1.6;
+  const cmdRoof = new THREE.Mesh(frustumPrism({ wB: 7.4, wT: .7, lB: 7.4, lT: .7, h: 1.8 }), concrete);
+  cmdRoof.position.y = cmdH + 4.1;
   cmdTower.add(cmdCabin, cmdRoof);
   // coroa holográfica cruzada (2 planos a 90° — o yaw do grupo já aponta
   // para o spawn, então os planos usam 0°/90° LOCAIS, sem duplicar o yaw)
   for (let i = 0; i < 2; i++) {
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(7, 4.5), holoMat);
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(10, 5.6), holoMat);
     pane.name = 'cigkv-vitrine-command-tower-holo';
-    pane.position.y = cmdH + 3.4;
+    pane.position.y = cmdH + 4.1;
     pane.rotation.y = (i * Math.PI) / 2;
     cmdTower.add(pane);
     counts.commandTowerHolo++;
   }
   // anel emissivo da coroa (horizontal, acima do telhado, cinto do holo)
-  const cmdRing = new THREE.Mesh(new THREE.TorusGeometry(3.4, .2, 8, 32), armoryMat);
+  const cmdRing = new THREE.Mesh(new THREE.TorusGeometry(4.8, .28, 8, 32), armoryMat);
   cmdRing.name = 'cigkv-vitrine-command-tower-ring';
-  cmdRing.position.y = cmdH + 4.4;
+  cmdRing.position.y = cmdH + 5.2;
   cmdRing.rotation.x = Math.PI / 2;
   cmdTower.add(cmdRing);
   counts.commandTowerRing++;
@@ -378,6 +380,107 @@ function marksCigkv(group, scene, scenario, rng, hazard) {
   cmdTower.rotation.y = faceSpawn(CMD.x, CMD.z);
   group.add(cmdTower);
   counts.commandTower++;
+  // PRIMEIRO PLANO DO DESEMBARQUE — o dressing de distrito não coloca
+  // NENHUM item no corredor do slot (medido: 0 itens em x[-25,25] ×
+  // z[280,335]), então o primeiro quadro era campo marrom vazio mesmo com
+  // a vitrine ao fundo. Este conjunto FIXO flanqueia o corredor
+  // slot→Torre sem bloquear centro/topo do POI: rua de terra, casas de
+  // oficiais (identidade em todos os tiers) e detalhe militar
+  // preset-scaled por dressingFactor (Low 0,7 / Medium 0,9 / High 1).
+  // Mesma gramática/materiais do mundo; sem colliders, como todo marco
+  // deste arquivo, e sem asset externo.
+  const scaledCount = (n) => Math.max(0, Math.min(n, Math.round(n * dressingFactor)));
+  const foregroundRoad = new THREE.Mesh(new THREE.BoxGeometry(7, .12, 42), dirtRoadMat);
+  foregroundRoad.name = 'cigkv-foreground-dirt-road';
+  foregroundRoad.position.set(5, .06, VITRINE_SPAWN.z - 31);
+  group.add(foregroundRoad);
+  counts.foregroundRoad++;
+  for (const [i, hx, hz] of [[0, -14, VITRINE_SPAWN.z - 29], [2, 20, VITRINE_SPAWN.z - 32]]) {
+    const house = new THREE.Group();
+    house.name = 'cigkv-foreground-officer-house';
+    const body = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 4), M(officerPastels[i], { rough: .92 }));
+    body.position.set(0, 1.5, 0);
+    const roof = new THREE.Mesh(frustumPrism({ wB: 5.4, wT: 1, lB: 4.4, lT: 1, h: 1.6 }), officerWood);
+    roof.position.set(0, 3.8, 0);
+    if (i === 2) roof.rotation.z = .12;
+    house.add(body, roof);
+    house.position.set(hx, 0, hz);
+    house.rotation.y = faceSpawn(hx, hz);
+    group.add(house);
+    counts.foregroundHouses++;
+  }
+  const tentCanvas = M('#5c6148', { rough: .95 });
+  const tentRoofMat = M('#8a7a55', { rough: .95 });
+  const tentSpots = [[-9, VITRINE_SPAWN.z - 18], [17, VITRINE_SPAWN.z - 21]];
+  for (const [tx, tz] of tentSpots.slice(0, scaledCount(tentSpots.length))) {
+    const tent = new THREE.Group();
+    tent.name = 'cigkv-foreground-tent';
+    const body = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.7, 3.2), tentCanvas);
+    body.position.y = .85;
+    const roof = new THREE.Mesh(frustumPrism({ wB: 4.6, wT: .8, lB: 3.6, lT: .8, h: 1.3 }), tentRoofMat);
+    roof.position.y = 2.35;
+    tent.add(body, roof);
+    tent.position.set(tx, 0, tz);
+    tent.rotation.y = faceSpawn(tx, tz);
+    group.add(tent);
+    counts.foregroundTents++;
+  }
+  const mastSpots = [[-6, VITRINE_SPAWN.z - 37], [15, VITRINE_SPAWN.z - 39], [-17, VITRINE_SPAWN.z - 43], [24, VITRINE_SPAWN.z - 45]];
+  for (const [mx, mz] of mastSpots.slice(0, scaledCount(mastSpots.length))) {
+    const mast = new THREE.Group();
+    mast.name = 'cigkv-foreground-flagmast';
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.09, .13, 7, 8), steel);
+    pole.position.y = 3.5;
+    const banner = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.4), armoryMat);
+    banner.position.set(.9, 5.6, 0);
+    mast.add(pole, banner);
+    mast.position.set(mx, 0, mz);
+    mast.rotation.y = faceSpawn(mx, mz);
+    group.add(mast);
+    counts.foregroundMasts++;
+  }
+  const amberMat = M('#d98a2b', { rough: .75, emissive: '#7a3d08', ei: .35 });
+  const barrierSpots = [[-5, VITRINE_SPAWN.z - 23], [14, VITRINE_SPAWN.z - 25], [-7, VITRINE_SPAWN.z - 33], [16, VITRINE_SPAWN.z - 35], [-4, VITRINE_SPAWN.z - 41], [13, VITRINE_SPAWN.z - 43]];
+  for (const [bx, bz] of barrierSpots.slice(0, scaledCount(barrierSpots.length))) {
+    const barrier = new THREE.Group();
+    barrier.name = 'cigkv-foreground-barrier';
+    const block = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1, .8), concrete);
+    block.position.y = .5;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(3.25, .18, .84), amberMat);
+    stripe.position.y = .82;
+    barrier.add(block, stripe);
+    barrier.position.set(bx, 0, bz);
+    barrier.rotation.y = bx < 5 ? .16 : -.16;
+    group.add(barrier);
+    counts.foregroundBarriers++;
+  }
+  const crateSpots = [[-10, VITRINE_SPAWN.z - 24], [13, VITRINE_SPAWN.z - 28], [-12, VITRINE_SPAWN.z - 35], [18, VITRINE_SPAWN.z - 38], [-2, VITRINE_SPAWN.z - 45], [12, VITRINE_SPAWN.z - 46]];
+  for (const [cx, cz] of crateSpots.slice(0, scaledCount(crateSpots.length))) {
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), wood);
+    crate.name = 'cigkv-foreground-crate';
+    crate.position.set(cx, .7, cz);
+    crate.rotation.y = cx < 5 ? .28 : -.22;
+    group.add(crate);
+    counts.foregroundCrates++;
+  }
+  const foregroundMudSpots = [[1, VITRINE_SPAWN.z - 20, 3.4], [8, VITRINE_SPAWN.z - 29, 4.0], [2, VITRINE_SPAWN.z - 38, 3.2], [9, VITRINE_SPAWN.z - 46, 3.8]];
+  for (const [mx, mz, r] of foregroundMudSpots.slice(0, scaledCount(foregroundMudSpots.length))) {
+    const mud = new THREE.Mesh(new THREE.CircleGeometry(r, 20), mudMat);
+    mud.name = 'cigkv-foreground-mud-patch';
+    mud.rotation.x = -Math.PI / 2;
+    mud.position.set(mx, .14, mz);
+    group.add(mud);
+    counts.foregroundMudPatches++;
+  }
+  const foregroundPuddleSpots = [[7, VITRINE_SPAWN.z - 17, 1.7], [2, VITRINE_SPAWN.z - 26, 2.1], [8, VITRINE_SPAWN.z - 34, 1.5], [3, VITRINE_SPAWN.z - 42, 2.3], [7, VITRINE_SPAWN.z - 48, 1.6], [1, VITRINE_SPAWN.z - 31, 1.4]];
+  for (const [px, pz, r] of foregroundPuddleSpots.slice(0, scaledCount(foregroundPuddleSpots.length))) {
+    const puddle = new THREE.Mesh(new THREE.CircleGeometry(r, 20), puddleMat);
+    puddle.name = 'cigkv-foreground-puddle';
+    puddle.rotation.x = -Math.PI / 2;
+    puddle.position.set(px, .16, pz);
+    group.add(puddle);
+    counts.foregroundPuddles++;
+  }
   // torres de vigia no anel
   for (let i = 0; i < 4; i++) {
     const s = ringSpot(rng, 1.4, S);
