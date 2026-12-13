@@ -25,12 +25,13 @@ test('Barburhen resolve o MUNDO DA DESTRUIÇÃO (diretiva W1) e mapeia os setore
   // Fase 31 — identidade da diretiva de arte (Mundos W1/C1)
   // Fase 42 — setores 1:1 com a tabela W1 do README ("Área Urbana e Comercial")
   assert.equal(scenario.label, 'Barburhen — O Mundo da Destruição');
+  // Fase 12.1 — o rótulo acompanha a geografia: NE = estação de extração,
+  // SE = template industrial do desembarque (nomes canônicos intactos).
   assert.deepEqual(layout.sectors.map((sector) => sector.name), [
-    'ÁREA URBANA E COMERCIAL', 'SETOR INDUSTRIAL', 'PARQUE ABANDONADO', 'ZONA DE EXTRAÇÃO', 'TERMINAL ZEX',
+    'ÁREA URBANA E COMERCIAL', 'ZONA DE EXTRAÇÃO', 'PARQUE ABANDONADO', 'SETOR INDUSTRIAL', 'TERMINAL ZEX',
   ]);
-  // Fase 2.1 (item 5): spawn dentro do anel inicial (170 m) — o antigo
-  // (90,150), a 174.9 m, nascia FORA do anel e o jogador tomava dano desde o 1º segundo.
-  assert.deepEqual(layout.playerSpawn, { x: 80, z: 125 });
+  // Fase 12.1: spawn (80,125) → (179,280), mesma fração do anel de 380 m.
+  assert.deepEqual(layout.playerSpawn, { x: 179, z: 280 });
   assert.ok(layout.lootSpots.every((spot) => spot.sectorId && spot.lootZone));
   assert.equal(getWorldLayout('BARBURHEN-TEST', scenario.id), layout);
 });

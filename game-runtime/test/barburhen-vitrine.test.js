@@ -180,9 +180,9 @@ test('Fase B · posições canônicas (iguais em toda seed) e heróis originais 
   const scene = sceneAt('high');
   // a vitrine SOMA: heróis da Fase 3 seguem nos lugares pinados
   const bandstand = worldPos(scene, scene.getObjectByName('barburhen-bandstand'));
-  assert.ok(Math.hypot(bandstand.x + 98, bandstand.z - 97) < 1, 'coreto original no Parque (-98,97)');
+  assert.ok(Math.hypot(bandstand.x + 98 * Math.sqrt(5), bandstand.z - 97 * Math.sqrt(5)) < 1, 'Fase 12.1: coreto original no Parque ampliado (-219,217)');
   const station = worldPos(scene, scene.getObjectByName('barburhen-railway-station'));
-  assert.ok(station.z < -180, 'estação original na borda norte');
+  assert.ok(station.z < -400, 'Fase 12.1: estação original na borda norte ampliada (z=-436)');
   assert.equal(scene.userData.worldMarks.counts.tanks, 5, '5 tanques originais');
   assert.equal(scene.userData.worldMarks.counts.bunkers, 2, '2 bunkers originais');
 });

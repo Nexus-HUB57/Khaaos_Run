@@ -52,16 +52,18 @@ const SQRT5 = Math.sqrt(5);
 // 1. SSOT DE ESCALA — 5× área no CIGKV, 1× nos demais
 // ══════════════════════════════════════════════════════════════════════════
 
-test('Fase 12 SSOT: CIGKV 5× área (linear √5); demais mundos 1×', () => {
-  assert.deepEqual(WORLD_AREA_SCALE, { CIGKV: 5, Barburhen: 1, Priadus: 1, Ckesalth: 1, Arukheea: 1 });
+test('Fase 12 SSOT: CIGKV e Barburhen 5× área (linear √5); demais mundos 1×', () => {
+  assert.deepEqual(WORLD_AREA_SCALE, { CIGKV: 5, Barburhen: 5, Priadus: 1, Ckesalth: 1, Arukheea: 1 });
   assert.ok(Math.abs(linearScaleFor('CIGKV') - SQRT5) < 1e-9, 'linear CIGKV = √5');
-  for (const id of ['Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']) {
+  assert.ok(Math.abs(linearScaleFor('Barburhen') - SQRT5) < 1e-9, 'Fase 12.1: linear Barburhen = √5');
+  for (const id of ['Priadus', 'Ckesalth', 'Arukheea']) {
     assert.equal(linearScaleFor(id), 1, `${id} segue na escala 1×`);
   }
   assert.equal(arenaRingStartFor('CIGKV'), 380, 'anel inicial CIGKV 170 → 380');
   assert.equal(arenaRingFloorFor('CIGKV'), 94, 'colapso CIGKV 42 → 94');
-  assert.equal(arenaRingStartFor('Barburhen'), 170, 'demais mundos: anel 170 intacto');
-  assert.equal(arenaRingFloorFor('Barburhen'), 42, 'demais mundos: colapso 42 intacto');
+  assert.equal(arenaRingStartFor('Barburhen'), 380, 'Fase 12.1: anel Barburhen 170 → 380');
+  assert.equal(arenaRingFloorFor('Barburhen'), 94, 'Fase 12.1: colapso Barburhen 42 → 94');
+  assert.equal(arenaRingStartFor('Priadus'), 170, 'demais mundos: anel 170 intacto');
 });
 
 test('Fase 12 densidade: 5× área preserva a densidade 10 → 50 jogadores', () => {
@@ -99,8 +101,8 @@ test('Fase 12 anel: schedule do CIGKV projeta o cânon sobre [94, 380]', () => {
   assert.equal(sched[0].radiusFrom, 380, 'abertura = 380');
   assert.ok(Math.abs(phaseStateAt(sched, 0).radius - 380) < 1e-9, 'fase 0 segura em 380');
   assert.ok(Math.abs(phaseStateAt(sched, 10_800).radius - 111.16) < 1e-9, 'colapso em 111,2 m ao fim das 3 h');
-  // demais mundos: schedule 1× intacto
-  assert.equal(scheduleFor('Barburhen')[0].radiusFrom, 170);
+  // Fase 12.1: Barburhen projeta sobre [94, 380]; demais mundos 1× intactos
+  assert.equal(scheduleFor('Barburhen')[0].radiusFrom, 380);
   assert.ok(Math.abs(arenaRadiusFor('Priadus', 4) - (42 + (60 / 1750) * 128)) < 1e-9);
 });
 
@@ -140,10 +142,11 @@ test('Fase 12 layout: distritos do CIGKV a ±212/±224 m, raios 139/148/89, aren
   // âncoras do Pulso no layout (raio 63)
   assert.deepEqual(layout.quantumAnchors.map((a) => [a.x, a.z, a.radius]),
     [[0, 0, 63], [0, -212, 63], [212, 0, 63], [-212, 0, 63]]);
-  // demais mundos: layout 1× intacto
+  // Fase 12.1: Barburhen também 894 m; Priadus segue 1×
   const barb = getWorldLayout('F12-LAYOUT', 'Barburhen');
-  assert.equal(barb.size, 400, 'Barburhen segue 400 m');
-  assert.deepEqual(barb.playerSpawn, { x: 80, z: 125 });
+  assert.equal(barb.size, 894, 'Fase 12.1: Barburhen 400 → 894 m');
+  assert.deepEqual(barb.playerSpawn, { x: 179, z: 280 });
+  assert.equal(getWorldLayout('F12-LAYOUT', 'Priadus').size, 400, 'Priadus segue 400 m');
 });
 
 test('Fase 12 layout: spawn do CIGKV dentro do anel (335 < 380) e distritos sem sobreposição', () => {
@@ -207,7 +210,8 @@ test('Fase 12 marcos do anel: anel/holowall/casas distantes em r 458–760 (fora
 
 test('Fase 12 terreno: plano jogável até 441 m no CIGKV; relevo além da borda', () => {
   assert.equal(flatFor('CIGKV'), 441, 'flat 197 → 441 m');
-  assert.equal(flatFor('Barburhen'), 197, 'demais mundos: flat 197 intacto');
+  assert.equal(flatFor('Barburhen'), 441, 'Fase 12.1: flat Barburhen 197 → 441 m');
+  assert.equal(flatFor('Priadus'), 197, 'demais mundos: flat 197 intacto');
   assert.equal(terrainHeightAt(0, 0, 'CIGKV'), 0);
   assert.equal(terrainHeightAt(440, 0, 'CIGKV'), 0, 'borda do plano ainda plana');
   assert.equal(terrainHeightAt(441, 0, 'CIGKV'), 0, 'limite do plano exato');
@@ -217,7 +221,7 @@ test('Fase 12 terreno: plano jogável até 441 m no CIGKV; relevo além da borda
 
 test('Fase 12 névoa: densidade 1/linear mantém a borda legível a 380 m', () => {
   assert.ok(Math.abs(fogDensityFor('CIGKV') - 0.0026 / SQRT5) < 1e-9, 'densidade 0,0026 → 0,00116');
-  assert.ok(Math.abs(fogDensityFor('Barburhen') - 0.0036) < 1e-9, 'Barburhen: 0,0036 intacto');
+  assert.ok(Math.abs(fogDensityFor('Barburhen') - 0.0036 / SQRT5) < 1e-9, 'Fase 12.1: Barburhen 0,0036 → 0,00161');
   const fogAt = (d, dens) => 1 - Math.exp(-((dens * d) ** 2));
   assert.ok(fogAt(380, fogDensityFor('CIGKV')) < 0.2, `borda a 380 m legível (${(100 * fogAt(380, fogDensityFor('CIGKV'))).toFixed(1)}%)`);
   assert.ok(fogAt(380, 0.0026) > 0.5, 'sem o ajuste a borda seria >50% névoa (por isso a densidade escala)');
@@ -252,7 +256,8 @@ test('Fase 12 culling: shells do CIGKV só somem além de 716 m', () => {
 
 test('Fase 12 mapas: tático e radar cobrem o mundo 894 m (não cortam em 420 m)', () => {
   assert.equal(tacticalWorldFor('CIGKV'), 939, 'janela tática 420 → 939 m');
-  assert.equal(tacticalWorldFor('Barburhen'), 420, 'demais mundos: 420 m intactos');
+  assert.equal(tacticalWorldFor('Barburhen'), 939, 'Fase 12.1: janela tática Barburhen 420 → 939 m');
+  assert.equal(tacticalWorldFor('Priadus'), 420, 'demais mundos: 420 m intactos');
   const px = tacticalProject(335, 0, 720, tacticalWorldFor('CIGKV'));
   assert.ok(px.px > 0 && px.px < 720, `spawn (0,335) dentro do canvas tático (px=${px.px.toFixed(0)})`);
   const pxOld = tacticalProject(335, 0, 720, 420);

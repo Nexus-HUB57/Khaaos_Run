@@ -206,7 +206,10 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
 
   // tenta posicionar `n` unidades de `type` no anel do distrito
   const scatter = (district, type, n, { rMin = 14, rMax = null, sMin = 1, sMax = 1, tries = 26, gap = 3, size = 1, variant = null } = {}) => {
-    const R = rMax ?? Math.min(district.r + 6, 70);
+    // Fase 12.1 — o scatter acompanha o raio do distrito (68–72 m na escala
+    // 1×; 145–154 m no 5×): o teto fixo de 70 m concentrava o dressing no
+    // centro do distrito ampliado e deixava o anel externo vazio.
+    const R = rMax ?? district.r + 6;
     let placed = 0;
     for (let i = 0; i < n * tries && placed < n; i++) {
       const a = rng.next() * Math.PI * 2;
@@ -227,7 +230,7 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
     let placed = 0;
     for (let i = 0; i < n * tries && placed < n; i++) {
       const a = rng.next() * Math.PI * 2;
-      const r = 12 + rng.next() * (Math.min(district.r + 6, 70) - 12);
+      const r = 12 + rng.next() * (district.r + 6 - 12); // Fase 12.1 — idem scatter
       const x = district.cx + Math.cos(a) * r;
       const z = district.cz + Math.sin(a) * r;
       const pr = rMin + rng.next() * (rMax - rMin);
