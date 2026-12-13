@@ -130,7 +130,7 @@ test('room3d: tiro mata alvo com crédito, xp/krc, killfeed e eventos', () => {
   assert.ok(p2Events.some((e) => e.type === 'eliminated'));
 });
 
-test('room3d: headshot multiplicado (×1.75) — abate a queima-roupa mirando alto', () => {
+test('room3d: headshot multiplicado (×2,5) — abate a queima-roupa mirando alto', () => {
   const room = makeRoom({ humans: 2 });
   room.start('p1', 'belt');
   disembarcarSala(room, 'p1'); // Task 53 — protocolo do trem cumprido antes do teste

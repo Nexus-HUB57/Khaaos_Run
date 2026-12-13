@@ -207,7 +207,13 @@ test('Fase 2.3 pulso: timer NÃO corre durante a viagem de trem (sim offline)', 
   step(sim, 100); // t=125 s: ainda muito antes do Pulso de 600 s
   assert.equal(sim.quantumActive, false, 'sem pulso antes dos 600 s de combate');
   assert.ok(sim.quantumTimer < SCENARIOS.CIGKV.survival.intervalSeconds);
-  step(sim, SCENARIOS.CIGKV.survival.intervalSeconds - sim.quantumTimer - 1);
+  // Combate: o colete não protege de fome/sede (o soak antigo absorvia 60%
+  // até disso) — idle por 600 s o jogador morre de sede antes do Pulso.
+  // O fixture mantém a vitalidade cheia: o alvo do teste é o TIMER.
+  while (sim.quantumTimer < SCENARIOS.CIGKV.survival.intervalSeconds - 1) {
+    sim.player.hunger = 100; sim.player.thirst = 100; sim.player.life = 100;
+    step(sim, Math.min(30, SCENARIOS.CIGKV.survival.intervalSeconds - 1 - sim.quantumTimer));
+  }
   assert.equal(sim.quantumActive, false, 'o Pulso ainda não iniciou antes do limite');
   step(sim, 1.1);
   assert.equal(sim.quantumActive, true, 'Pulso dispara após 600 s de combate liberado');

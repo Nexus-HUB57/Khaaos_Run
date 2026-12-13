@@ -74,7 +74,7 @@ test('headshot multiplica dano e rende XP bônus', () => {
   s.physicsWorld.colliders = s.world.colliders;
   p.x = 0; p.z = 0; p.yaw = 0;
   bot.x = 0; bot.z = -8; bot.y = 0;
-  // Barrett headshot: 92 * 1.75 = 161 — atravessa o soak de armadura e elimina
+  // Barrett headshot: 92 * 2,5 = 230 (combate: ×2,5, cabeça sem colete) — elimina
   p.slots[1] = 'barrett'; p.weapon = 'barrett'; p.ammoMag = 5;
   let killed = false;
   for (let i = 0; i < 30 * 8 && !killed; i++) {

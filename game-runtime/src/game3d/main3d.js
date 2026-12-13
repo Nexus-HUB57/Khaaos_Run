@@ -623,6 +623,7 @@ export class Game3D {
         this.sim.player.weapon = operative.officerWeapon;
         this.sim.player.ammoMag = WEAPONS3D[operative.officerWeapon].magazine;
         this.sim.player.armor = operative.officerArmor;
+        this.sim.player.gear = { vest: 2, helmet: 1, pack: 1 }; // combate: oficial de colete L2
         this.sim.player.speed = operative.officerSpeed;
       }
       this.hud.setAbility(operative.id, this.online);
@@ -2364,12 +2365,19 @@ export class Game3D {
       switch (e.type) {
         case 'shot': {
           const dist = e.owner === 'player' ? 0 : Math.hypot(e.x - p.x, e.z - p.z);
+          // Combate: direção do tiro (pan estéreo pela posição relativa ao
+          // yaw do jogador) — ouve-se DE ONDE veio, além do volume/distância.
+          let pan = 0;
+          if (e.owner !== 'player' && dist > 0.01) {
+            const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw); // direita do jogador
+            pan = Math.max(-1, Math.min(1, ((e.x - p.x) * rx + (e.z - p.z) * rz) / dist));
+          }
           // Fase 31 — Silenciador: sem clarão de boca + áudio "thump" abafado
           // DEDICADO (antes: hack de distância reusando shot() cru)
-          if (e.silenced) this.audio.shotSilenced(e.weapon, dist);
+          if (e.silenced) this.audio.shotSilenced(e.weapon, dist, pan);
           else {
             this.effects.muzzleFlash(new THREE.Vector3(e.x, e.y, e.z));
-            this.audio.shot(e.weapon, dist);
+            this.audio.shot(e.weapon, dist, pan);
           }
           if (e.owner === 'player') this.camKick = Math.min(0.03, this.camKick + (e.silenced ? 0.007 : 0.011));
           break;
