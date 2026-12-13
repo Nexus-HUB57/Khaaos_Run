@@ -451,6 +451,7 @@ function beaconPulse(beacons, hazard) {
 // auditoria F2.2 provou que os marcos do anel 205–340 m nunca foram vistos
 // ao vivo — a identidade tem que estar nas linhas de visão do gameplay.
 function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1) {
+  const S = linearScaleFor(scenario.id); // Fase 12.1 — marcos escalam com o mundo (×√5)
   // Paleta P1.2 (nunca como hero noutro mundo): musgo vivo #3E7A34,
   // verde-ácido #B8D94A (perigo), ferrugem #8C4A26, barro rachado #6E5138,
   // cinza-verde de chuva #5C6B66.
@@ -463,7 +464,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   const counts = { coolingTowers: 0, smokestacks: 0, pipeBridges: 0, bandstand: 0, dryLake: 0, railwayStation: 0, tanks: 0, bunkers: 0, vitrineStation: 0, vitrineBandstand: 0, vitrineDryLake: 0, vitrineBenches: 0, vitrineTank: 0, vitrineBunker: 0, vitrineSkeleton: 0, vitrineBurntCar: 0, vitrineCorpses: 0, vitrineDeadTrees: 0, vitrineMoss: 0, vitrineGrass: 0, vitrineCracks: 0, vitrineRubble: 0 };
   // torres de resfriamento (cintura hiperbólica aproximada em 3 segmentos)
   for (let i = 0; i < 2; i++) {
-    const s = ringSpot(rng);
+    const s = ringSpot(rng, 1.4, S);
     const segs = [
       { r0: 7.5, r1: 5.6, h: 9, y: 4.5 },
       { r0: 5.6, r1: 4.4, h: 7, y: 12.5 },
@@ -480,7 +481,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   // emissor contínuo por chaminé, empuxo negativo (sobe) + deriva de vento
   const emitters = [];
   for (let i = 0; i < 3; i++) {
-    const s = ringSpot(rng);
+    const s = ringSpot(rng, 1.4, S);
     const h = 22 + rng.next() * 10;
     const stack = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.7, h, 12), concrete);
     stack.position.set(s.x, h / 2, s.z);
@@ -503,13 +504,14 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   }
   // ponte de dutos entre dois suportes NO MESMO SETOR angular (o vão nunca
   // cruza a arena — o ponto médio fica no anel externo)
-  const s1 = ringSpot(rng);
+  const s1 = ringSpot(rng, 1.4, S);
   const a1 = Math.atan2(s1.z, s1.x), r1 = Math.hypot(s1.x, s1.z);
   const a2 = a1 + .25 + rng.next() * .2, r2 = r1 * (.92 + rng.next() * .12);
   const s2 = { x: Math.cos(a2) * r2, z: Math.sin(a2) * r2 };
   const midX = (s1.x + s2.x) / 2, midZ = (s1.z + s2.z) / 2;
-  if (Math.hypot(midX, midZ) < 190) s2.x = s1.x * .8, s2.z = s1.z * .8; // fallback no anel
-  const span = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, 40, 10), steel);
+  if (Math.hypot(midX, midZ) < 190 * S) s2.x = s1.x * .8, s2.z = s1.z * .8; // fallback no anel
+  const spanLen = Math.hypot(s2.x - s1.x, s2.z - s1.z);
+  const span = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, spanLen, 10), steel);
   span.rotation.z = Math.PI / 2;
   span.rotation.y = Math.atan2(s2.x - s1.x, s2.z - s1.z);
   span.position.set((s1.x + s2.x) / 2, 10, (s1.z + s2.z) / 2);
@@ -543,7 +545,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   // (ringFinal — Parque Abandonado).
   const bandstand = new THREE.Group();
   bandstand.name = 'barburhen-bandstand';
-  bandstand.position.set(-98, 0, 97);
+  bandstand.position.set(-98 * S, 0, 97 * S); // Fase 12.1 — centro do Parque ampliado
   const bsBase = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.8, 1.0, 8), M('#8a8578', { rough: .95 }));
   bsBase.position.y = 0.5;
   const bsMoss = new THREE.Mesh(new THREE.CylinderGeometry(4.85, 4.85, 0.5, 8), moss);
@@ -592,7 +594,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   // no chão, sem collider — só visual. No Parque, a leste do coreto.
   const lake = new THREE.Group();
   lake.name = 'barburhen-dry-lake';
-  lake.position.set(-68, 0, 122);
+  lake.position.set(-68 * S, 0, 122 * S);
   const lakeDisc = new THREE.Mesh(new THREE.CircleGeometry(11, 28), mud);
   lakeDisc.rotation.x = -Math.PI / 2;
   lakeDisc.position.y = 0.06;
@@ -628,7 +630,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   // trilhos soltos no dressing + 1 depot sem nome (auditoria F2.2).
   const station = new THREE.Group();
   station.name = 'barburhen-railway-station';
-  station.position.set(0, 0, -195);
+  station.position.set(0, 0, -195 * S); // Fase 12.1 — borda norte da arena 894 m
   // torre de controle: fuste + cabine + telhado de ferrugem + antena
   const towerShaft = new THREE.Mesh(new THREE.BoxGeometry(4, 12, 4), concrete);
   towerShaft.position.set(0, 6, 0);
@@ -703,12 +705,14 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   // do template compartilhado não transpõe o PDF/UE literalmente — ver
   // Docs/Fase3_Barburhen.md): T1/T2 Industrial, T3 Urbano, T4 Parque,
   // T5 Estação. Visual puro, sem colliders.
+  // Fase 12.1 — distribuição canônica (§6.2): 2 Industrial, 1 Urbano,
+  // 1 Parque, 1 Estação, nas posições do layout ampliado.
   const tankSpots = [
-    { x: 75, z: -135 },
-    { x: 115, z: -120 },
-    { x: -60, z: -135 },
-    { x: -135, z: 55 },
-    { x: 25, z: -185 },
+    { x: 286, z: 286 },   // T1 Industrial (SE)
+    { x: 150, z: 150 },   // T2 Industrial (aproximação NW do distrito)
+    { x: -60 * S, z: -135 * S }, // T3 Urbano
+    { x: -135 * S, z: 55 * S },  // T4 Parque
+    { x: 25 * S, z: -185 * S },  // T5 Estação
   ];
   const hullGeo = new THREE.BoxGeometry(5.2, 1.6, 3.0);
   const turretGeo = new THREE.CylinderGeometry(1.1, 1.3, 0.9, 8);
@@ -736,7 +740,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   // com laje, entrada escura e musgo na borda do teto. Visual puro.
   // (100,-60) foi descartado: o depot extra da estação (95,-53) deixa
   // só 0,25 m de folga — com a rotação do bunker haveria intersecção.
-  for (const [bx, bz] of [[55, -90], [-125, -110]]) {
+  for (const [bx, bz] of [[316, 252], [-125 * S, -110 * S]]) { // Fase 12.1 — 1 Industrial, 1 Urbano
     const bunker = new THREE.Group();
     bunker.name = 'barburhen-bunker';
     bunker.position.set(bx, 0, bz);
@@ -781,7 +785,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   const vitrine = new THREE.Group();
   vitrine.name = 'barburhen-vitrine';
   heroes.add(vitrine);
-  const SPAWN = { ...scenario.playerSpawn }; // (80,125)
+  const SPAWN = { ...scenario.playerSpawn }; // Fase 12.1: (179,280)
   const faceSpawn = (x, z) => Math.atan2(SPAWN.x - x, SPAWN.z - z);
   // corredor spawn→centro: along = metros a partir do spawn, side =
   // deslocamento perpendicular (+ leste/armazém, − oeste/parque)
@@ -789,6 +793,13 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   const cu = { x: -SPAWN.x / corridorLen, z: -SPAWN.z / corridorLen };
   const cp = { x: -cu.z, z: cu.x };
   const at = (along, side) => ({ x: SPAWN.x + cu.x * along + cp.x * side, z: SPAWN.z + cu.z * along + cp.z * side });
+  // Fase 12.1 — peças da vitrine desenhadas em coordenadas absolutas do
+  // spawn 1× (80,125) são convertidas para o corredor do spawn ampliado,
+  // preservando distância/ângulo relativos (≤100 m, frustum inicial).
+  const rel = (x, z) => {
+    const dx = x - 80, dz = z - 125;
+    return at(dx * cu.x + dz * cu.z, dx * cp.x + dz * cp.z);
+  };
   // lote instanciado a partir de matrizes (peças repetidas = 1 draw call)
   const dummy = new THREE.Object3D();
   const mat4 = (x, y, z, ry = 0, rx = 0, rz = 0, s = 1) => {
@@ -948,7 +959,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   counts.vitrineBandstand++;
 
   // lago seco da vitrine: bacia de barro rachado com grietas e anel de musgo
-  const lakePos = { x: 34, z: 108 };
+  const lakePos = rel(34, 108);
   const vLake = new THREE.Group();
   vLake.name = 'barburhen-vitrine-dry-lake';
   vLake.position.set(lakePos.x, 0, lakePos.z);
@@ -979,7 +990,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   // assento estourado, ripa caída, encosto torto e musgo no assento.
   // Peças instanciadas por tipo (3 bancos = 5 draw calls).
   const benchSpots = [
-    { x: 41.5, z: 99.5, ry: 0.7 }, { x: 39, z: 111, ry: -0.5 }, { x: 52, z: 108, ry: 2.4 },
+    { ...rel(41.5, 99.5), ry: 0.7 }, { ...rel(39, 111), ry: -0.5 }, { ...rel(52, 108), ry: 2.4 },
   ];
   const benchParts = [
     { geo: new THREE.BoxGeometry(2.1, 0.11, 0.68), mat: woodDark, m: mat4(-0.48, 0.68, 0, 0, 0, 0.06) },
@@ -997,7 +1008,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   // corpos que não despawnam (gramática rotcorpse, lore DOCX): torso caído,
   // crânio, costela, braço, mancha escura e trepadeiras — instanciados.
   const corpseSpots = [
-    { x: 44, z: 98.5, ry: 0.9 }, { x: 37.5, z: 103.5, ry: -1.8 }, { x: 52, z: 82, ry: 2.6 },
+    { ...rel(44, 98.5), ry: 0.9 }, { ...rel(37.5, 103.5), ry: -1.8 }, { ...rel(52, 82), ry: 2.6 },
   ];
   const corpseParts = [
     { geo: new THREE.CircleGeometry(1.05, 12), mat: M('#171712', { rough: 1 }), m: mat4(0, 0.03, 0, 0, -Math.PI / 2, 0) },
@@ -1016,7 +1027,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
 
   // construção inacabada (gramática skeleton, escala de lugar) à direita do
   // corredor: 4 pilares + 2 lajes cruas + vergalhão + musgo tomando a laje.
-  const skeletonPos = { x: 52, z: 58 };
+  const skeletonPos = rel(52, 58);
   const vSkeleton = new THREE.Group();
   vSkeleton.name = 'barburhen-vitrine-skeleton';
   vSkeleton.position.set(skeletonPos.x, 0, skeletonPos.z);
@@ -1037,7 +1048,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   counts.vitrineSkeleton++;
 
   // carro queimado (gramática burntcar) na margem do corredor, musgo no teto
-  const carPos = { x: 66, z: 90 };
+  const carPos = rel(66, 90);
   const vCar = new THREE.Group();
   vCar.name = 'barburhen-vitrine-burnt-car';
   vCar.position.set(carPos.x, 0, carPos.z);
@@ -1093,7 +1104,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
 
   // árvores mortas da vitrine (gramática deadtree) — a floresta tomando a
   // cidade também é esqueleto de árvore sobre o parque e a estação
-  const deadTreeSpots = [{ x: 30, z: 98, ry: 0.4 }, { x: 58, z: 72, ry: 2.1 }];
+  const deadTreeSpots = [{ ...rel(30, 98), ry: 0.4 }, { ...rel(58, 72), ry: 2.1 }];
   instanced('barburhen-vitrine-dead-tree-trunks', new THREE.CylinderGeometry(0.16, 0.3, 4.8, 6), burnt,
     deadTreeSpots.map((t) => mat4(t.x, 2.4, t.z, t.ry, 0, 0.06)));
   const branchMatrices = [];
@@ -1113,10 +1124,11 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   // da estação, dos trilhos e das margens do corredor. Instanciados: o
   // tier muda a CONTAGEM de instâncias, não o nº de draw calls.
   const scaled = (n) => Math.round(n * dressingFactor);
-  const mossSpots = [
+  const relSpots = (spots) => spots.map(([x, z]) => { const q = rel(x, z); return [q.x, q.z]; }); // Fase 12.1
+  const mossSpots = relSpots([
     [45, 106], [50, 99], [36, 100], [31, 104], [42, 112], [55, 104], [48, 92],
     [44, 80], [34, 82], [28, 90], [58, 64], [63, 93], [69, 87], [40, 66],
-  ];
+  ]);
   counts.vitrineMoss = scaled(mossSpots.length);
   instanced('barburhen-vitrine-moss-patches', new THREE.CylinderGeometry(1.7, 1.9, 0.14, 9), moss,
     mossSpots.slice(0, counts.vitrineMoss).map(([x, z], i) => mat4(x, 0.07, z, i * 0.7, 0, 0, 0.8 + (i % 3) * 0.25)));
@@ -1125,10 +1137,11 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
     [47, 85], [41, 78], [35, 88], [60, 68], [64, 94], [45, 62]]) {
     for (let i = 0; i < 3; i++) grassSpots.push([gx + Math.sin(i * 2.4) * 0.9, gz + Math.cos(i * 1.9) * 0.9]);
   }
+  grassSpots.splice(0, grassSpots.length, ...relSpots(grassSpots)); // Fase 12.1
   counts.vitrineGrass = scaled(grassSpots.length);
   instanced('barburhen-vitrine-grass-tufts', new THREE.ConeGeometry(0.34, 0.85, 5), M('#5d7a34', { rough: .92 }),
     grassSpots.slice(0, counts.vitrineGrass).map(([x, z], i) => mat4(x, 0.4, z, i * 1.3, 0, (i % 3 - 1) * 0.14, 0.85 + (i % 4) * 0.18)));
-  const crackSpots = [[58, 102], [54, 94], [49, 88], [44, 74], [62, 82], [38, 70]];
+  const crackSpots = relSpots([[58, 102], [54, 94], [49, 88], [44, 74], [62, 82], [38, 70]]);
   counts.vitrineCracks = scaled(crackSpots.length);
   instanced('barburhen-vitrine-crack-asphalt', new THREE.BoxGeometry(4.2, 0.09, 3), M('#3c3a36', { rough: 1 }),
     crackSpots.slice(0, counts.vitrineCracks).map(([x, z], i) => mat4(x, 0.05, z, i * 0.55)));
@@ -1136,6 +1149,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   for (const [rx, rz] of [[53, 95], [30, 86], [57, 61], [47, 58], [24, 62]]) {
     for (let i = 0; i < 3; i++) rubbleSpots.push([rx + Math.sin(i * 2.4) * 0.8, rz + Math.cos(i * 1.7) * 0.8]);
   }
+  rubbleSpots.splice(0, rubbleSpots.length, ...relSpots(rubbleSpots)); // Fase 12.1
   counts.vitrineRubble = scaled(rubbleSpots.length);
   instanced('barburhen-vitrine-rubble', new THREE.DodecahedronGeometry(0.42, 0), stone,
     rubbleSpots.slice(0, counts.vitrineRubble).map(([x, z], i) => mat4(x, 0.26, z, i * 1.1, i * 0.7, 0, 0.7 + (i % 3) * 0.35)));
