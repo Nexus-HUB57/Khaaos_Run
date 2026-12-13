@@ -344,11 +344,25 @@ export class MatchRoom3D {
     const actor = this.#baseActor(id, String(name).slice(0, 24));
     // Fase 8 — identidade: operativo validado contra o catálogo (fallback VANGUARD)
     if (operativeId && OPERATIVE_IDS.includes(operativeId)) actor.operativeId = operativeId;
-    // posições humanas distribuídas na borda do ring (determinístico por ordem de entrada)
-    const angle = (this.humans.size / this.capacity) * Math.PI * 2;
-    const radius = 118 + (this.humans.size % 3) * 12;
-    actor.x = Math.cos(angle) * radius;
-    actor.z = Math.sin(angle) * radius;
+    // Fase 12.1 — mundo com spawn points canônicos (Barburhen: 8, só no
+    // Industrial): humanos nascem neles por ordem de entrada; além do 8º,
+    // o ponto repete com um anel de deslocamento de 3 m por volta (sala
+    // segue 10–16 — capacidade/matchmaking não mudam nesta fase).
+    const spawnPoints = this.world.spawnPoints ?? [];
+    if (spawnPoints.length) {
+      const idx = this.humans.size;
+      const spot = spawnPoints[idx % spawnPoints.length];
+      const lap = Math.floor(idx / spawnPoints.length);
+      const offA = idx * 2.399963; // ângulo áureo — deslocamentos sem colisão
+      actor.x = spot.x + Math.cos(offA) * lap * 3;
+      actor.z = spot.z + Math.sin(offA) * lap * 3;
+    } else {
+      // posições humanas distribuídas na borda do ring (determinístico por ordem de entrada)
+      const angle = (this.humans.size / this.capacity) * Math.PI * 2;
+      const radius = 118 + (this.humans.size % 3) * 12;
+      actor.x = Math.cos(angle) * radius;
+      actor.z = Math.sin(angle) * radius;
+    }
     actor.yaw = faceCenterYaw(actor.x, actor.z); // olhando para o centro (BUG 2: atan2(-x,-z) olhava para fora)
     // Fase 7 — esquadrão humano pela ordem de entrada (grupos de 4, estilo FreeFire)
     if (this.squad) actor.squad = `sq-${Math.floor(this.humans.size / 4) + 1}`;

@@ -58,7 +58,7 @@ test('README 1:1 — DINÂMICA ambiental de cada Ring', () => {
 
 test('README 1:1 — o anel FECHA sobre o setor canônico de cada mundo', () => {
   // "Água da Morte — anel fecha em direção ao Parque" (W1)
-  assert.deepEqual({ ...SCENARIOS.BARBURHEN.ringFinal }, { x: -100, z: 95, name: 'Parque Abandonado' });
+  assert.deepEqual({ ...SCENARIOS.BARBURHEN.ringFinal }, { x: -224, z: 212, name: 'Parque Abandonado' }); // Fase 12.1: centro do Parque ampliado
   // "Emboscada Verde — anel fecha no templo" (W2)
   assert.deepEqual({ ...SCENARIOS.PRIADUS.ringFinal }, { x: 100, z: 95, name: 'Templo Antigo' });
   // "Assassino Silencioso — anel fecha na Vila Sombria" (W3; o setor é o

@@ -108,8 +108,8 @@ test('Fase 3 · coreto central com 1 coluna caída (deitada, não só inclinada)
   const scene = barburhenScene();
   const bandstand = scene.getObjectByName('barburhen-bandstand');
   const p = worldPos(scene, bandstand);
-  assert.ok(Math.hypot(p.x + 98, p.z - 97) < 1, `coreto no centro do Parque (-98,97), não espalhado (está em ${p.x.toFixed(1)},${p.z.toFixed(1)})`);
-  assert.ok(Math.hypot(p.x + 100, p.z - 95) < 4, 'coreto junto ao ringFinal (Parque Abandonado)');
+  assert.ok(Math.hypot(p.x + 98 * Math.sqrt(5), p.z - 97 * Math.sqrt(5)) < 1, `Fase 12.1: coreto no centro do Parque ampliado (-219,217), não espalhado (está em ${p.x.toFixed(1)},${p.z.toFixed(1)})`);
+  assert.ok(Math.hypot(p.x + 224, p.z - 212) < 8, 'Fase 12.1: coreto junto ao ringFinal ampliado (-224,212)');
   const fallen = scene.getObjectByName('barburhen-bandstand-fallen-column');
   assert.ok(fallen, 'coluna caída presente');
   const fp = worldPos(scene, fallen);
@@ -127,8 +127,8 @@ test('Fase 3 · lago seco de lama rachada no Parque', () => {
   const scene = barburhenScene();
   const lake = scene.getObjectByName('barburhen-dry-lake');
   const p = worldPos(scene, lake);
-  assert.ok(Math.hypot(p.x + 68, p.z - 122) < 1, `lago a leste do coreto (-68,122), não espalhado (está em ${p.x.toFixed(1)},${p.z.toFixed(1)})`);
-  assert.ok(Math.hypot(p.x + 100, p.z - 95) < 66, 'lago DENTRO do distrito do Parque (r 66)');
+  assert.ok(Math.hypot(p.x + 68 * Math.sqrt(5), p.z - 122 * Math.sqrt(5)) < 1, `Fase 12.1: lago a leste do coreto (-152,273), não espalhado (está em ${p.x.toFixed(1)},${p.z.toFixed(1)})`);
+  assert.ok(Math.hypot(p.x + 224, p.z - 212) < 148, 'Fase 12.1: lago DENTRO do distrito do Parque ampliado (r 148)');
   const disc = scene.getObjectByName('barburhen-dry-lake-disc');
   assert.equal(disc.geometry.type, 'CircleGeometry', 'lago é um disco plano no chão');
   assert.equal(disc.geometry.parameters.radius, 11, 'bacia de 11 m de raio (marco, não patch de 5 m)');
@@ -169,8 +169,8 @@ test('Fase 3 · estação ferroviária ao norte com torre de controle', () => {
 test('Fase 3 · 5 tanques e 2 bunkers por setor', () => {
   const scene = barburhenScene();
   const tanks = byName(scene, 'barburhen-tank');
-  const tankPos = tanks.map((t) => { const p = worldPos(scene, t); return `${p.x},${p.z}`; }).sort();
-  assert.deepEqual(tankPos, ['-135,55', '-60,-135', '115,-120', '25,-185', '75,-135'].sort(),
+  const tankPos = tanks.map((t) => { const p = worldPos(scene, t); return `${Math.round(p.x)},${Math.round(p.z)}`; }).sort();
+  assert.deepEqual(tankPos, ['286,286', '150,150', '-134,-302', '-302,123', '56,-414'].sort(),
     'tanques nas posições por setor (T1/T2 Industrial, T3 Urbano, T4 Parque, T5 Estação)');
   for (const t of tanks) {
     assert.equal(t.children.length, 4, 'tanque: casco + torre + cano + musgo');
@@ -179,8 +179,8 @@ test('Fase 3 · 5 tanques e 2 bunkers por setor', () => {
     assert.equal(t.children[3].material.color.getHexString(), '3e7a34', 'musgo tomando o casco');
   }
   const bunkers = byName(scene, 'barburhen-bunker');
-  const bunkerPos = bunkers.map((b) => { const p = worldPos(scene, b); return `${p.x},${p.z}`; }).sort();
-  assert.deepEqual(bunkerPos, ['-125,-110', '55,-90'].sort(), 'bunkers: 1 Industrial (55,-90), 1 Urbano (-125,-110)');
+  const bunkerPos = bunkers.map((b) => { const p = worldPos(scene, b); return `${Math.round(p.x)},${Math.round(p.z)}`; }).sort();
+  assert.deepEqual(bunkerPos, ['316,252', '-280,-246'].sort(), 'Fase 12.1: bunkers 1 Industrial (316,252), 1 Urbano (-280,-246)');
   for (const b of bunkers) {
     assert.equal(b.children.length, 4, 'bunker: corpo + laje + entrada + musgo');
     assert.equal(b.children[2].material.color.getHexString(), '24282c', 'entrada escura');
@@ -195,72 +195,32 @@ test('Fase 3 · 5 tanques e 2 bunkers por setor', () => {
 // DOIS eixos; uma folga num eixo só já basta.
 const rectsOverlap = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0;
 
-test('Fase 3 · heróis livres das estruturas fixas dos distritos (layout3d)', () => {
+test('Fase 3 · heróis livres das estruturas dos distritos (layout3d, Fase 12.1)', () => {
+  // Fase 12.1 — AABBs dos heróis nas posições ampliadas checadas contra os
+  // colliders REAIS do layout (baseColliders), não contra tabela copiada:
+  // coreto/lago/estação escalados ×√5, tanques/bunkers na distribuição
+  // canônica. Sobreposição = intersecção nos DOIS eixos.
+  const S = Math.sqrt(5);
   const heroes = [
-    { name: 'coreto', x0: -104.5, x1: -93.2, z0: 92.2, z1: 107.0 },
-    { name: 'lago seco', x0: -79, x1: -57, z0: 111, z1: 133 },
-    { name: 'estação', x0: -20, x1: 20, z0: -197, z1: -179.5 },
-    { name: 'T1', x0: 70.5, x1: 79.5, z0: -139.5, z1: -130.5 },
-    { name: 'T2', x0: 110.5, x1: 119.5, z0: -124.5, z1: -115.5 },
-    { name: 'T3', x0: -64.5, x1: -55.5, z0: -139.5, z1: -130.5 },
-    { name: 'T4', x0: -139.5, x1: -130.5, z0: 50.5, z1: 59.5 },
-    { name: 'T5', x0: 20.5, x1: 29.5, z0: -189.5, z1: -180.5 },
-    { name: 'bunker Industrial', x0: 50.1, x1: 59.9, z0: -94.9, z1: -85.1 },
-    { name: 'bunker Urbano', x0: -129.9, x1: -120.1, z0: -114.9, z1: -105.1 },
+    { name: 'coreto', x: -98 * S, z: 97 * S, hx: 7, hz: 7 },
+    { name: 'lago seco', x: -68 * S, z: 122 * S, hx: 11, hz: 11 },
+    { name: 'estação', x: 0, z: -195 * S, hx: 20, hz: 9 },
+    { name: 'T1 Industrial', x: 286, z: 286, hx: 4.5, hz: 4.5 },
+    { name: 'T2 Industrial', x: 150, z: 150, hx: 4.5, hz: 4.5 },
+    { name: 'T3 Urbano', x: -60 * S, z: -135 * S, hx: 4.5, hz: 4.5 },
+    { name: 'T4 Parque', x: -135 * S, z: 55 * S, hx: 4.5, hz: 4.5 },
+    { name: 'T5 Estação', x: 25 * S, z: -185 * S, hx: 4.5, hz: 4.5 },
+    { name: 'bunker Industrial', x: 316, z: 252, hx: 4.9, hz: 4.9 },
+    { name: 'bunker Urbano', x: -125 * S, z: -110 * S, hx: 4.9, hz: 4.9 },
   ];
-  const structures = [
-    // Parque (distrito 2, centro -100,95)
-    { name: 'ruína do Parque 1', x0: -129, x1: -111, z0: 67, z1: 83 },
-    { name: 'ruína do Parque 2', x0: -83, x1: -69, z0: 95, z1: 107 },
-    { name: 'pavilion do Parque', x0: -102, x1: -94, z0: 121, z1: 129 },
-    { name: 'caixa do Parque 1', x0: -137, x1: -131, z0: 116, z1: 122 },
-    { name: 'caixa do Parque 2', x0: -108, x1: -104, z0: 87, z1: 91 },
-    { name: 'depot do Parque', x0: -67, x1: -61, z0: 70, z1: 80 },
-    { name: 'muro do Parque', x0: -92, x1: -80, z0: 65.5, z1: 68.5 },
-    // Urbano (distrito 0, centro -95,-95)
-    { name: 'quartel', x0: -108, x1: -82, z0: -102, z1: -88 },
-    { name: 'torre urbana', x0: -130, x1: -120, z0: -82, z1: -72 },
-    { name: 'depot urbano', x0: -71, x1: -59, z0: -115, z1: -107 },
-    { name: 'caixa urbana 1', x0: -89.5, x1: -84.5, z0: -71.5, z1: -66.5 },
-    { name: 'caixa urbana 2', x0: -112, x1: -106, z0: -120, z1: -114 },
-    { name: 'prédio urbano 1', x0: -82, x1: -68, z0: -71, z1: -59 },
-    { name: 'prédio urbano 2', x0: -132, x1: -120, z0: -70.5, z1: -59.5 },
-    { name: 'muro urbano', x0: -100.5, x1: -97.5, z0: -137, z1: -121 },
-    { name: 'muro do Pátio', x0: -80, x1: -66, z0: -86.5, z1: -83.5 },
-    // Proving Grounds (distrito 1, centro 95,-95 — no runtime web este é o
-    // "Setor Industrial" de Barburhen; os galpões/silos ficam no distrito 3)
-    { name: 'hangar', x0: 78, x1: 112, z0: -106, z1: -84 },
-    { name: 'torre do Proving', x0: 118.5, x1: 127.5, z0: -107.5, z1: -98.5 },
-    { name: 'depot do Proving', x0: 82, x1: 92, z0: -127.5, z1: -122.5 },
-    { name: 'barreira do Proving 1', x0: 65.5, x1: 72.5, z0: -78.5, z1: -71.5 },
-    { name: 'barreira do Proving 2', x0: 109.5, x1: 116.5, z0: -72.5, z1: -65.5 },
-    { name: 'caixa do Proving 1', x0: 98.5, x1: 103.5, z0: -85.5, z1: -80.5 },
-    { name: 'caixa do Proving 2', x0: 72.5, x1: 77.5, z0: -115.5, z1: -110.5 },
-    { name: 'barreira da estação 1', x0: 45, x1: 81, z0: -58.5, z1: -55.5 },
-    { name: 'barreira da estação 2', x0: 109, x1: 145, z0: -58.5, z1: -55.5 },
-    { name: 'depot da estação', x0: 86, x1: 104, z0: -57, z1: -49 },
-    // Zona de Extração (distrito 3, centro 100,95 — galpões, silos e
-    // containers do template compartilhado; longe dos heróis, mas pinados)
-    { name: 'galpão 1', x0: 61, x1: 91, z0: 68, z1: 86 },
-    { name: 'galpão 2', x0: 115, x1: 137, z0: 102, z1: 116 },
-    { name: 'silo 1', x0: 56.5, x1: 63.5, z0: 125.5, z1: 132.5 },
-    { name: 'silo 2', x0: 136.5, x1: 143.5, z0: 59.5, z1: 66.5 },
-    { name: 'silo extra', x0: 58, x1: 66, z0: 57, z1: 65 },
-    { name: 'caixa industrial', x0: 103.5, x1: 108.5, z0: 58.5, z1: 63.5 },
-    { name: 'barreira industrial', x0: 123, x1: 145, z0: 127.5, z1: 132.5 },
-  ];
-  for (const h of heroes) {
-    for (const s of structures) {
-      assert.ok(!rectsOverlap(h, s), `${h.name} sobrepõe ${s.name}`);
-    }
-  }
-  // Heróis dentro dos limites quadrados do mapa 400×400. A estação fica na
-  // borda norte, em z=-195, e sua AABB chega a -197, ainda dentro do mapa.
   const layout = getWorldLayout(SEED, 'Barburhen');
-  assert.equal(layout.size, 400, 'arena 400×400');
-  const halfSize = layout.size / 2;
+  assert.equal(layout.size, 894, 'Fase 12.1: arena 894×894');
   for (const h of heroes) {
-    assert.ok(Math.abs(h.x0) < halfSize && Math.abs(h.x1) < halfSize && Math.abs(h.z0) < halfSize && Math.abs(h.z1) < halfSize, `${h.name} dentro da arena`);
+    const hit = layout.baseColliders.filter((c) =>
+      h.x - h.hx < c.maxX && h.x + h.hx > c.minX && h.z - h.hz < c.maxZ && h.z + h.hz > c.minZ);
+    assert.deepEqual(hit.map((c) => c.kind), [], `${h.name} livre de estruturas`);
+    assert.ok(Math.abs(h.x) + h.hx < layout.size / 2 && Math.abs(h.z) + h.hz < layout.size / 2,
+      `${h.name} dentro da arena ampliada`);
   }
 });
 

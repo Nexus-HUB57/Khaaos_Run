@@ -161,7 +161,7 @@ holográfica — concreto e madeira velha contra luz ciano. Clima travado:
   lugar 0 em âmbar — a variação de interior é Fase 9, não este piloto.
 - **Não há fauna hero no CIGKV** (P1.1: a vida é humana).
 
-### 6.2 Barburhen — especificação para a Fase 12.1
+### 6.2 Barburhen — Fase 12.1 (implementado)
 
 P1.2: cidade pós-guerra sendo engolida pela floresta — musgo e grama por
 todo lado, pouco concreto, pouco asfalto, coreto tombado no centro.
@@ -174,11 +174,18 @@ todo lado, pouco concreto, pouco asfalto, coreto tombado no centro.
   ferroviária de extração **ao norte** (hoje só há trilhos + depósito —
   o edifício "Estação Ferroviária" precisa existir na ampliação);
   chuva ácida visível; anel "Água da Morte".
-- **Inventário canônico ausente (auditoria §2 — construir NA ampliação):**
-  8 spawns só no Industrial, 2 bunkers, 5 tanques, 10 postos de sniper,
-  2 hospitais, 3 delegacias, 15 terminais ZEX (hoje: 1 spawn + 16 bots
-  genéricos + 3 terminais). A ampliação sem esse inventário repete o
-  erro da Fase 3: mapa maior, mesma ausência.
+- **Inventário canônico (auditoria §2 — construído NA ampliação):**
+  8 spawns só no Industrial (S1 = desembarque do trem em (179,280); a sala
+  online nasce neles), 2 bunkers (1 Industrial, 1 Urbano), 5 tanques
+  (2 Industrial, 1 Urbano, 1 Parque, 1 Estação), 10 postos de sniper
+  (3/4/1/2), 2 hospitais (Urbano, Parque), 3 delegacias (Industrial +
+  2 Urbano) e 15 terminais ZEX funcionais (4/4/4/3) — estruturas reais
+  com collider, interior/loot e placa legível (HOSPITAL/DELEGACIA/SNIPER).
+  O rótulo do distrito acompanha a geografia do template: NE = Zona de
+  Extração (estação), SE = Setor Industrial (galpões/silos/desembarque).
+- **Números:** anel 170 → 380 m, arena 400 → 894 m, colapso 42 → 94 m,
+  spawn (80,125) → (179,280), raio seguro do salto do trem 155 → 365 m.
+  Velocidade e tempos do Pulso/anel intactos (5 fases de 120 s).
 - **Clima:** fim de manhã nublada, céu cinza, névoa verde-ácida baixa
   no Parque; anel 250 → 40 m em 10 min (cânon 1500→50 projetado).
 
@@ -251,7 +258,7 @@ baleia, cemitério das baleias, helicóptero de fuga.
 
 ## 8. O que ficou pendente
 
-1. **Fases 12.1–12.4 — os outros 4 mundos.** Cada um: `WORLD_AREA_SCALE`
+1. **Fases 12.2–12.4 — Priadus, Ckesalth e Arukheea** (12.1 Barburhen implementada). Cada um: `WORLD_AREA_SCALE`
    1→5 + o checklist do §4 + os marcos da §6 (incluindo o inventário
    canônico ausente — bunkers/tanques/hospitais em Barburhen, templo
    Angkor em Priadus, resort em Ckesalth, prisão/fábrica em Arukheea).
