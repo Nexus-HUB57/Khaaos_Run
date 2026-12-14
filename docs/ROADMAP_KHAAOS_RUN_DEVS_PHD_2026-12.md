@@ -9,6 +9,8 @@
 
 Cada fase só avança quando seu gate de saída estiver verde. Código versionado não é considerado recurso operacional até existir build, teste, artefato ou medição reproduzível. Merge, deploy, provisionamento de GPU, ativação de pagamento e publicação de eventos exigem revisão própria.
 
+Vale também a exigência de **melhora constante** (diretriz do Lucas, 2026-12-13): cada frente registra o aprendizado e a régua de excelência sobe a cada entrega — ver [Orquestração do Desenvolvimento](../Docs/Orquestracao_Desenvolvimento.md#melhora-constante-diretriz-do-lucas-2026-12-13).
+
 ## Fase 0 — evidência e congelamento de contratos
 
 **Janela:** semanas 0–2  
