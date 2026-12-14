@@ -63,19 +63,10 @@ const KITS = {
     // T74+F48 — README CIGKV: Pátio de Armamento é "zona neutra CIRCULAR" com
     // "paredes holográficas" (patioring + holowall); Parque Abandonado ganha
     // "árvores antigas... copas altas... RIACHOS e ROCHAS" (ancienttree/stream/boulder).
-    // Passo 2 (densificação, 2026-12-11) — kit 28 → 92 (paridade com Barburhen,
-    // 92): SÓ tipos já presentes no kit CIGKV, nenhum builder/asset/collider
-    // novo; a densidade extra escala por preset via `density`
-    // (quality3d.dressingFactor: low 0,7 / medium 0,9 / high 1 — o Low fica
-    // no patamar do Barburhen Low de hoje, ver RELATORIO_PASSO2.md).
-    // Parque Abandonado (distrito 2) concentra a vegetação: ancienttree
-    // 2 → 10 — o campo de árvores global (treeDensity) NÃO planta dentro
-    // de distritos (world3d.buildNature: districtClear), então a densidade
-    // do parque vive aqui, não no treeDensity (que segue 1, pinado pela T71).
-    0: { tent: 6, flagmast: 5, holowall: 8, patioring: 3, fanunit: 2 },   // Pátio de Armamento
-    1: { tirerow: 6, bleacher: 4, tent: 4, flagmast: 4 },           // Proving Grounds
-    2: { bleacher: 3, flagmast: 4, ancienttree: 10, boulder: 10, stream: 5, tent: 2 }, // Parque Abandonado
-    3: { fanunit: 4, officerhouse: 10, flagmast: 2 },                // Urbano Denso (F66: vila abandonada das casas dos oficiais)
+    0: { tent: 3, flagmast: 2, holowall: 2, patioring: 1 },   // Pátio de Armamento
+    1: { tirerow: 2, bleacher: 1, tent: 1 },           // Proving Grounds
+    2: { bleacher: 1, flagmast: 2, ancienttree: 2, boulder: 3, stream: 2 }, // Parque Abandonado
+    3: { fanunit: 2, officerhouse: 4, officerfence: 3, mudlane: 3 }, // Urbano Denso: vila abandonada, cercas e ruas de barro
     4: {},                                             // Terminal ZEX (praça limpa)
   },
   Barburhen: {
@@ -174,7 +165,7 @@ const KITS = {
 // alucinógena) entram na MESMA gramática de patch de solo.
 // F48 — 'stream' (README CIGKV: "riachos" do Parque Abandonado) na mesma
 // gramática — faixa d'água alongada com margens.
-const PATCH_TYPES = new Set(['waterpool', 'mudpatch', 'snowpatch', 'lavapatch', 'runering', 'voidscorch', 'crater', 'oilpool', 'quicksand', 'mist', 'stream', 'patioring', 'moss', 'drylake', 'lake', 'crackasphalt']);
+const PATCH_TYPES = new Set(['waterpool', 'mudpatch', 'mudlane', 'snowpatch', 'lavapatch', 'runering', 'voidscorch', 'crater', 'oilpool', 'quicksand', 'mist', 'stream', 'patioring', 'moss', 'drylake', 'lake', 'crackasphalt']);
 
 /**
  * Placements determinísticos do dressing por cenário.
@@ -265,6 +256,7 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
           lake: { rMin: 5.5, rMax: 7.5, tries: 44 },
           drylake: { rMin: 4.4, rMax: 6.2, tries: 34 },
           moss: { rMin: 3.4, rMax: 5.4, tries: 30 },
+          mudlane: { rMin: 2.8, rMax: 4.8, tries: 36 },
           patioring: { rMin: 3.2, rMax: 4.4 },
         }[type] ?? {});
         continue;
@@ -318,6 +310,7 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
         brokenbench: { sMin: .9, sMax: 1.1, size: 1.4, gap: 5 },
         grasstuft: { sMin: .7, sMax: 1.3, size: .5, gap: 2.2 },
         officerhouse: { sMin: .95, sMax: 1.1, size: 3.2, gap: 12 },
+        officerfence: { sMin: .9, sMax: 1.1, size: 1.8, gap: 5.5 },
         barbwire: { sMin: 1, sMax: 1.1, size: 2.4, gap: 8 },
         rotcorpse: { sMin: .9, sMax: 1.1, size: 1.6, gap: 5 },
       }[type] ?? { sMin: .9, sMax: 1.25, size: 1.1, gap: 4.5 };
@@ -389,7 +382,7 @@ const SHADOW_SIZE = {
   // T74 — canon W3/W4/CIGKV
   fallenpalm: 3.0, burnthut: 2.2, prisonkeep: 2.6, heli: 2.4, whalefactory: 3.4, holowall: 2.0,
   // F66 — DOCX de referência
-  gazebo: 3.6, brokenbench: 1.6, grasstuft: .7, officerhouse: 4.4,
+  gazebo: 3.6, brokenbench: 1.6, grasstuft: .7, officerhouse: 4.4, officerfence: 2.1,
   brokenbridge: 4.4, isle: 2.4, rotcorpse: 1.8, barbwire: 2.6,
 };
 
@@ -1695,7 +1688,7 @@ const BUILDERS = {
     const g = new THREE.Group();
     g.name = 'officerhouse';
     const burnt = variant === 1;
-    const wall = ST(burnt ? '#6e6254' : '#b0a898', { rough: .92, flat: true });
+    const wall = ST(burnt ? '#6e6254' : ['#b0a898', '#9eaa9d', '#b8a58f'][variant % 3], { rough: .92, flat: true });
     const body = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.9, 2.4), wall);
     body.position.y = .95; body.castShadow = body.receiveShadow = true;
     const roofL = new THREE.Mesh(new THREE.BoxGeometry(1.9, .09, 2.7), m.woodDark);
@@ -1716,12 +1709,44 @@ const BUILDERS = {
     }
     const door = new THREE.Mesh(new THREE.BoxGeometry(.72, 1.45, .06), m.woodDark);
     door.position.set(.15, .74, 1.21); door.rotation.y = .22; g.add(door);
+    // soleira e pequeno alpendre: a referência lê a casa pela transição
+    // rua-lama -> degrau -> porta, não só pelo volume do telhado.
+    const stoop = new THREE.Mesh(new THREE.BoxGeometry(1.25, .14, .62), m.stoneDark);
+    stoop.position.set(.15, .08, 1.38); stoop.castShadow = stoop.receiveShadow = true;
+    const step = new THREE.Mesh(new THREE.BoxGeometry(1.55, .1, .34), m.stone);
+    step.position.set(.15, .02, 1.68); step.castShadow = step.receiveShadow = true;
+    g.add(stoop, step);
     const mossBand = new THREE.Mesh(new THREE.BoxGeometry(3.28, .4, 2.48), ST('#46622e', { rough: .95, flat: true }));
     mossBand.position.y = .2;
     g.add(mossBand);
     const chimney = new THREE.Mesh(new THREE.BoxGeometry(.34, .8, .34), m.stoneDark);
     chimney.position.set(-1.1, 2.5, -.7); chimney.rotation.z = burnt ? .18 : .04;
     g.add(chimney);
+    return g;
+  },
+
+  // CERCA BAIXA DA VILA (CIGKV): postes de madeira irregular e arame frouxo.
+  // É somente leitura visual do perímetro; não cria collider nem bloqueia rota.
+  officerfence(m, variant) {
+    const g = new THREE.Group();
+    g.name = 'officerfence';
+    const postGeo = new THREE.CylinderGeometry(.055, .085, 1.15, 6);
+    for (let i = 0; i < 4; i++) {
+      const post = new THREE.Mesh(postGeo, i % 2 ? m.woodDark : m.rust);
+      post.position.set(-1.35 + i * .9, .575, (i % 2) * .04);
+      post.rotation.z = (i % 2 ? -.08 : .06) + variant * .015;
+      post.castShadow = true;
+      g.add(post);
+    }
+    for (const y of [.38, .78]) {
+      // três vãos com o centro cedido: o arame não lê como uma barra rígida.
+      for (let i = 0; i < 3; i++) {
+        const wire = new THREE.Mesh(new THREE.BoxGeometry(.9, .024, .024), m.rust);
+        wire.position.set(-.9 + i * .9, y - (i === 1 ? .09 : 0), .02);
+        wire.rotation.z = i === 1 ? -.02 : (i === 0 ? -.06 : .06);
+        g.add(wire);
+      }
+    }
     return g;
   },
 
@@ -2035,6 +2060,7 @@ function patchMaterial(type, scenario) {
   switch (type) {
     case 'waterpool': return waterPoolMaterial(scenario.id === 'Priadus' ? '#2e6b63' : '#3a7a70');
     case 'mudpatch': return mudMaterial(2);
+    case 'mudlane': return mudMaterial(1.35); // CIGKV: rua de barro e poças da vila
     case 'snowpatch': return snowMaterial(1.6);
     case 'lavapatch': return lavaMaterial(1);
     case 'runering': return runeMaterial('#59e6ff');
@@ -2285,6 +2311,31 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
     im.renderOrder = 2;
     im.receiveShadow = false; im.castShadow = false;
     dressing.add(im);
+    if (type === 'mudlane') {
+      // Poças pequenas sobre o barro: uma segunda instância compartilhada
+      // preserva o orçamento de draw calls e mantém a leitura de água rasa.
+      const puddleGeo = new THREE.CircleGeometry(1, 18);
+      const puddleMat = waterPoolMaterial('#55777a');
+      const puddles = new THREE.InstancedMesh(puddleGeo, puddleMat, list.length * 2);
+      puddles.name = 'patch-mudlane-puddles';
+      const puddleRng = new SeededRng(`${layout.seed}:${layout.scenarioId}:mudlane-puddles`);
+      const puddleDummy = new THREE.Object3D();
+      let puddleIndex = 0;
+      for (const p of list) {
+        for (let j = 0; j < 2; j++) {
+          const a = puddleRng.next() * Math.PI * 2;
+          const rr = puddleRng.next() * p.r * .48;
+          puddleDummy.position.set(p.x + Math.cos(a) * rr, .026 + puddleIndex * .0001, p.z + Math.sin(a) * rr);
+          puddleDummy.rotation.set(-Math.PI / 2, 0, puddleRng.next() * Math.PI);
+          puddleDummy.scale.set(p.r * (.16 + puddleRng.next() * .12), p.r * (.08 + puddleRng.next() * .08), 1);
+          puddleDummy.updateMatrix();
+          puddles.setMatrixAt(puddleIndex++, puddleDummy.matrix);
+        }
+      }
+      puddles.renderOrder = 3;
+      puddles.receiveShadow = false; puddles.castShadow = false;
+      dressing.add(puddles);
+    }
     if (type === 'lavapatch' && mat.emissiveIntensity !== undefined) {
       const base = mat.emissiveIntensity;
       animators.push((dt, t) => { mat.emissiveIntensity = base * (0.82 + Math.sin(t * 1.35) * .3); });
