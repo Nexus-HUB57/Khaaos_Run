@@ -1,7 +1,7 @@
 # Khaaos Run — roadmap de implementação Devs PhD
 
 **Versão:** 1.0  
-**Data:** 8 de dezembro de 2026  
+**Data:** 8 de dezembro de 2026 (roadmap eficiente e diretrizes do Lucas registrados em 13 de dezembro de 2026)  
 **Base:** [estratégia oficial](KHAAOS_RUN_OFFICIAL_DEVELOPMENT_STRATEGY.md)  
 **Horizonte:** execução por gates, em semanas relativas; não é promessa de prazo ou orçamento
 
@@ -10,6 +10,91 @@
 Cada fase só avança quando seu gate de saída estiver verde. Código versionado não é considerado recurso operacional até existir build, teste, artefato ou medição reproduzível. Merge, deploy, provisionamento de GPU, ativação de pagamento e publicação de eventos exigem revisão própria.
 
 Vale também a exigência de **melhora constante** (diretriz do Lucas, 2026-12-13): cada frente registra o aprendizado e a régua de excelência sobe a cada entrega — ver [Orquestração do Desenvolvimento](../Docs/Orquestracao_Desenvolvimento.md#melhora-constante-diretriz-do-lucas-2026-12-13).
+
+## Roadmap eficiente e aplicável (aprovado pelo Lucas, 2026-12-13)
+
+Sequência vigente de execução, aprovada pelo Lucas em 2026-12-13 para os três
+mosqueteiros (Lucas decide e mergeia; Ben57 AI-1 orquestra; AI-2 executa
+frentes designadas) estarem plenamente sincronizados. Sem pressa de
+desenvolvimento, mas um desenvolvimento que faça sentido — e a régua de
+exigência sobe exponencialmente a cada evolução (lei da melhora constante,
+PR #514).
+
+**Agora:**
+
+1. **Identidade de Barburhen** — mergeada (PR #515) e retestada pelo Lucas no
+   moto g(100). Veredito: melhorou bastante (fim do chão de neve fora do
+   cânone; barro rachado + musgo por setor), mas o chão ainda não tem vida nem
+   modelagem — "um pedaço de chão pintado, sem textura" — e fauna/flora não
+   foram vistas.
+2. **Barburhen cidade fantasma** — frente em andamento respondendo ao
+   veredito: chão com vida e modelagem, fauna e flora visíveis e dominantes,
+   estruturas velhas, madeiras apodrecidas, asfaltos rachados, chuva ácida
+   com gotas.
+
+**Mundo por mundo, escala + identidade na mesma frente** (lição da Fase 12.1:
+escala sem densificação gera mundo cinza; nunca mapa vazio para decorar
+depois). Cada frente embute as referências e especificações do mundo, com
+bioma completo e coerente e densificação junto:
+
+3. **CIGKV** — conclusão da identidade (vila militar em dia claro, poças e
+   lama; já é 5×).
+4. **Priadus 5×** — lago, pontes deterioradas, templo Angkor, névoa, fauna e
+   flora da floresta.
+5. **Ckesalth 5×** — resort em ruína, lagoa de óleo em chamas, vila beduína;
+   sem mar, sem montanhas.
+6. **Arukheea 5×** — Prisão do Sol da Noite, Cemitério das Baleias, porto
+   cinza; sem painéis solares nem horta.
+
+**Depois, nesta ordem:**
+
+7. **Fase 10 — teste cego:** meta ≥80% de reconhecimento por mundo, sem o HUD
+   dizendo onde o jogador está.
+8. **Fase 11 — performance:** orçamentos por mundo e trava automática no CI.
+9. **Fase 7 — UE5.8:** só com a identidade provada ao vivo na web.
+
+**Regras de cada etapa:** checklist do cânone; bioma completo e coerente;
+triângulos medidos antes/depois; testes executados (nunca afirmados sem
+executar); veredito no moto g(100) do Lucas em gcodegames.top; aprendizado
+registrado no documento canônico. Nenhum marco sai do cenário para ganhar
+FPS. Um PR por frente; só o Lucas mergeia.
+
+## Diretrizes do Lucas (2026-12-13)
+
+Regras registradas na noite de 2026-12-13, vinculantes para todas as frentes:
+
+- **Experiência real, não mundo artificial.** Os mundos devem ser traduzidos
+  por uma experiência real, na régua de FreeFire e Call of Duty em clareza e
+  impacto — nunca cópia — com realismo impressionante e detalhes dignos de
+  Devs PhD. Cenários harmoniosos, sincronizados ao mundo real: "um Second
+  Life melhorado".
+- **Coerência completa de bioma.** Se houver neve, deve haver pinheiros,
+  telhados com neve nas estruturas e tudo que transforme o cenário o mais
+  real possível. Nenhum bioma pela metade: cada mundo completa o seu bioma
+  canônico com todos os elementos coerentes. Neve em Barburhen não faz
+  sentido — o cânone é barro rachado, musgo e chuva ácida.
+- **Barburhen é cidade fantasma.** Apesar de área urbana, o visual é de cidade
+  fantasma: estruturas velhas, madeiras apodrecidas, asfaltos rachados e
+  fauna e flora dominantes. A chuva ácida tem que ter aspecto de chuva, com
+  gotas, não os riscos atuais — são os detalhes que entregam a experiência
+  ímpar.
+- **Fauna perfeita, com papel e sem aleatoriedade.** Todos os animais e aves
+  perfeitos: modelagem reconhecível da espécie e animação convincente, porque
+  os animais terão papel a cumprir no jogo — não são decoração. Todos
+  controlados e sincronizados por IA. **Sem aleatoriedade:** comportamento
+  determinístico, governado por IA/seed da partida, idêntico para todos no
+  ring.
+- **Fidelidade aos detalhes oficiais.** Temos todas as descrições e
+  referências do cânone — não estamos num caminho sem mapa, mas com um GPS de
+  última geração. Cada mundo é fiel aos detalhes classificados como oficiais.
+- **Cobrança registrada.** Nos dois meses desde o primeiro teste empírico de
+  acesso ao ring, não houve melhoras significativas nos gráficos — e isso não
+  pode permanecer. Gráfico e cenário são entrega por frente, julgada no
+  celular do Lucas, não promessa de roadmap.
+
+As fases numeradas abaixo (0–7) são o horizonte longo de engenharia
+(UE5.8, rede, segurança, economia, operação); a sequência de execução
+vigente é a do roadmap eficiente acima.
 
 ## Fase 0 — evidência e congelamento de contratos
 
