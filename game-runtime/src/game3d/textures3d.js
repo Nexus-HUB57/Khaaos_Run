@@ -120,6 +120,107 @@ function concreteCanvas() {
 export function concreteTexture(repeat = 2) { return tex(concreteCanvas(), { repeat }); }
 export function concreteMaterial(repeat = 2) { return pbr(concreteCanvas(), { repeat, rough: .9, strength: 2.0 }); }
 
+// ---- parede de cidade fantasma (veredito 2026-12-14) ----
+// "Textura das estruturas ainda amador e sem vida, muito artificial."
+// Causa: o concreto genérico tem manchas de alfa .18 em escala de tile
+// esticado pela fachada inteira (UV 0..1 da caixa, repeat fixo) — a
+// 55% de resolução no Low, some tudo e sobra cor chapada. Esta parede
+// nasce em ESCALA GRANDE e contraste alto: placas de reboco, reboco
+// caído expondo tijolo, rachaduras grossas, escorrimento de ferrugem e
+// musgo, sujeira subindo da base. Combinada com UV em metros reais
+// (scaleBoxUVs), o detalhe tem o mesmo tamanho em qualquer prédio.
+export const GHOST_WALL_TILE_M = 6; // 1 tile da textura = 6 m de parede
+function ghostWallCanvas(base = '#8d8578') {
+  const S = 512;
+  const [c, x] = canvas(S);
+  x.fillStyle = base; x.fillRect(0, 0, S, S);
+  // placas de reboco em tons vizinhos (variação de grande escala)
+  for (let i = 0; i < 26; i++) {
+    const tone = random();
+    x.fillStyle = tone < .5 ? 'rgba(52,48,42,.28)' : 'rgba(214,206,188,.22)';
+    x.fillRect(random() * S, random() * S, 90 + random() * 220, 70 + random() * 180);
+  }
+  // reboco caído: manchas irregulares de tijolo aparente
+  for (let i = 0; i < 14; i++) {
+    const cx = random() * S, cy = random() * S, r = 26 + random() * 64;
+    x.fillStyle = 'rgba(122,66,44,.92)';
+    x.beginPath();
+    for (let a = 0; a <= 7; a++) {
+      const ang = (a / 7) * Math.PI * 2, rr = r * (.55 + random() * .6);
+      const px = cx + Math.cos(ang) * rr, py = cy + Math.sin(ang) * rr * .8;
+      if (a === 0) x.moveTo(px, py); else x.lineTo(px, py);
+    }
+    x.fill();
+    // fiadas de tijolo dentro da mancha
+    x.strokeStyle = 'rgba(58,32,22,.65)'; x.lineWidth = 3;
+    for (let yy = cy - r; yy < cy + r; yy += 16) {
+      x.beginPath(); x.moveTo(cx - r, yy); x.lineTo(cx + r, yy); x.stroke();
+    }
+    x.strokeStyle = 'rgba(40,34,28,.8)'; x.lineWidth = 5;
+    x.beginPath(); x.arc(cx, cy, r * .92, 0, 7); x.stroke();
+  }
+  // escorrimento vertical: ferrugem e musgo descendo da laje/janela
+  for (let i = 0; i < 34; i++) {
+    const sx = random() * S, sy = random() * S * .55, len = 90 + random() * 300, wdt = 5 + random() * 22;
+    const g = x.createLinearGradient(0, sy, 0, sy + len);
+    const rust = random() < .55;
+    g.addColorStop(0, rust ? 'rgba(110,54,26,.62)' : 'rgba(52,84,38,.58)');
+    g.addColorStop(1, 'rgba(40,36,30,0)');
+    x.fillStyle = g; x.fillRect(sx, sy, wdt, len);
+  }
+  // rachaduras grossas ramificadas
+  x.strokeStyle = 'rgba(28,25,22,.85)';
+  for (let i = 0; i < 12; i++) {
+    x.lineWidth = 2.5 + random() * 2.5;
+    x.beginPath();
+    let px = random() * S, py = random() * S * .4;
+    x.moveTo(px, py);
+    for (let s = 0; s < 7; s++) { px += (random() - .5) * 90; py += 30 + random() * 60; x.lineTo(px, py); }
+    x.stroke();
+  }
+  // juntas de placa (grade estrutural legível de longe)
+  x.strokeStyle = 'rgba(34,31,28,.55)'; x.lineWidth = 4;
+  for (let i = 0; i <= S; i += 128) {
+    x.beginPath(); x.moveTo(i, 0); x.lineTo(i, S); x.stroke();
+    x.beginPath(); x.moveTo(0, i); x.lineTo(S, i); x.stroke();
+  }
+  // sujeira e musgo subindo da base (o chão tomando a parede)
+  const baseG = x.createLinearGradient(0, S, 0, S * .62);
+  baseG.addColorStop(0, 'rgba(38,44,30,.78)');
+  baseG.addColorStop(.55, 'rgba(52,58,40,.34)');
+  baseG.addColorStop(1, 'rgba(52,58,40,0)');
+  x.fillStyle = baseG; x.fillRect(0, S * .62, S, S * .38);
+  for (let i = 0; i < 160; i++) {
+    x.fillStyle = `rgba(62,96,44,${.25 + random() * .4})`;
+    x.beginPath(); x.arc(random() * S, S - random() * S * .3, 4 + random() * 18, 0, 7); x.fill();
+  }
+  noise(x, S, 0.13);
+  return c;
+}
+export function ghostWallMaterial(base = '#8d8578', { rough = .94 } = {}) {
+  // repeat 1: a escala vem do UV em metros (scaleBoxUVs), não do repeat
+  return pbr(ghostWallCanvas(base), { repeat: 1, rough, strength: 2.4 });
+}
+// UV de caixa em metros reais: cada face repete a textura a cada tileM
+// metros, independente do tamanho do prédio. Sem isto, uma fachada de
+// 24 m estica o mesmo tile que uma de 6 m e o detalhe vira borrão —
+// metade da causa do "amador/artificial" no celular. BoxGeometry:
+// faces px,nx (d×h), py,ny (w×d), pz,nz (w×h), 4 vértices por face.
+export function scaleBoxUVs(geo, w, h, d, tileM = GHOST_WALL_TILE_M) {
+  const uv = geo?.attributes?.uv;
+  if (!uv || uv.count !== 24) return geo;
+  const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) {
+    const [fu, fv] = faces[f];
+    for (let v = 0; v < 4; v++) {
+      const i = f * 4 + v;
+      uv.setXY(i, uv.getX(i) * (fu / tileM), uv.getY(i) * (fv / tileM));
+    }
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
 // ---- metal pintado / contêiner ----
 function metalCanvas(base = '#7a4a2b') {
   const [c, x] = canvas(256);
