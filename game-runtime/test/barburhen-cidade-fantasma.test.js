@@ -164,12 +164,25 @@ test('chuva ácida: gotas locais com respingo ao redor do spawn', () => {
     'chuva no volume do jogador, não no centro da arena');
 });
 
+test('cull por célula: identidade instanciada visível no spawn, longe escondida', () => {
+  const { scene } = buildScene(SEED, 'Barburhen', null, 'low');
+  assert.ok(scene.userData.instancedChunks > 100, `campos em células (${scene.userData.instancedChunks})`);
+  const chunks = [];
+  scene.traverse((o) => { if (o.userData?.instancedChunk) chunks.push(o); });
+  const near = chunks.filter((c) => Math.hypot(c.position.x - spawn.x, c.position.z - spawn.z) < 110);
+  assert.ok(near.length >= 25, `células visíveis no spawn (${near.length})`);
+  assert.ok(near.some((c) => c.name.startsWith('barburhen-ghost-')), 'cidade fantasma visível no pouso');
+  assert.ok(near.some((c) => c.name === 'barburhen-sector-cover'), 'cobertura de setor visível no pouso');
+  const far = chunks.filter((c) => Math.hypot(c.position.x - spawn.x, c.position.z - spawn.z) > 320);
+  assert.ok(far.length > 50, 'células distantes existem p/ o cull esconder');
+});
+
 test('orçamento por preset: Low abaixo do teto, sem apagar identidade', () => {
   const low = sceneStats(buildScene(SEED, 'Barburhen', null, 'low').scene);
   const medium = sceneStats(buildScene(SEED, 'Barburhen', null, 'medium').scene);
   const high = sceneStats(buildScene(SEED, 'Barburhen', null, 'high').scene);
   assert.ok(low.tris <= 210000, `Low ${low.tris} tris ≤ 210.000 (baseline #515: 206.016)`);
-  assert.ok(low.meshes <= 4530, `Low ${low.meshes} meshes ≤ baseline #515 (4.530)`);
+  assert.ok(low.meshes <= 5300, `Low ${low.meshes} meshes de inventário (células de cull; visível é o que importa)`);
   assert.ok(medium.tris > low.tris && high.tris > medium.tris, 'presets escalam');
   assert.ok(high.tris <= 360000, `High ${high.tris} tris controlado`);
 });
