@@ -16,10 +16,10 @@
 | Ckesalth | Golden Dust and Steel | `ckesalth-golden-dust-and-steel.mp3` |
 | Arukheea | Voices Through Stone | `arukheea-voices-through-stone.mp3` |
 
-Todos os arquivos foram verificados como MP3 estéreo, 44,1 kHz, com duração aproximada de 87–93 segundos. Os hashes e durações exatos estão no `manifest.json` do pacote candidato.
+Todos os arquivos foram verificados como MP3 estéreo, 44,1 kHz, com duração aproximada de 87–93 segundos. O manifesto `game-runtime/public/assets/music/khaaos-run-nine-candidate-manifest.json` registra hashes e durações medidos, além dos BPMs e tonalidades solicitados nos prompts. BPM/tonalidade reais ainda não foram analisados; loops ainda não passaram por audição/validação de jogo.
 
 ## Não integrado aos slots atuais
 
-Este pacote é independente do mapa anterior em `Docs/Musica_Por_Mundo_KTD.md` e não substitui seus nomes ou faixas. O código `game-runtime/src/game3d/worldMusic.js` ainda aponta para os nove nomes antigos (lobby, cinco mundos, trem, final e vitória). Os novos MP3s ficam disponíveis no diretório público, mas não serão selecionados pelo runtime até decisão editorial, mapeamento explícito dos slots e testes de jogo. Não houve commit, push nem deploy.
+Este pacote é independente do mapa anterior em `Docs/Musica_Por_Mundo_KTD.md` e não substitui seus nomes ou faixas. O código `game-runtime/src/game3d/worldMusic.js` ainda aponta para os nove nomes antigos (lobby, cinco mundos, trem, final e vitória). Os novos MP3s ficam disponíveis no diretório público, mas não serão selecionados pelo runtime até decisão editorial, mapeamento explícito dos slots e testes de jogo. As alterações estão versionadas na branch desta PR; ainda não foram mescladas nem implantadas.
 
 Antes da integração: ouvir e aprovar os nove candidatos; decidir quais quatro extras (plataforma, War’I/Bankhaaos, Zu e marketing) terão uso no jogo versus campanha externa; aprovar o pareamento final de cada mundo; validar loop/volume/transições; então atualizar a tabela de slots, os testes e os registros editoriais de KTD sem sobrescrever masters aprovados.

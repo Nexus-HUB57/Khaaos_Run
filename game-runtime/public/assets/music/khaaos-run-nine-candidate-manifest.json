@@ -1,8 +1,7 @@
 {
-  "package": "Khaaos Run — KTD nine original singles",
+  "package": "Khaaos Run — nine original KTD-inspired instrumental candidates",
   "version": "candidate-1",
   "status": "candidate_not_approved",
-  "created_utc_date": "2026-12-14",
   "tracks": [
     {
       "filename": "gcodegames-top-run-the-world.mp3",
@@ -14,7 +13,12 @@
       "sample_rate_hz": 44100,
       "channels": 2,
       "size_bytes": 2097982,
-      "sha256": "364d970c92229a66dc9f0f145d62d79d5c58e17dd936f4cf6c0c4cde31f9544a"
+      "sha256": "364d970c92229a66dc9f0f145d62d79d5c58e17dd936f4cf6c0c4cde31f9544a",
+      "requested_duration_seconds": 90,
+      "generation_request_utc": "2026-12-14T17:24:40Z",
+      "generation_prompt": "Instrumental only, no vocals. Create a 90-second original loop-friendly game track at 96 BPM in E minor. Cinematic boom-bap / old-school hip-hop with a confident, human head-nod swing, inspired by the resilient spirit of KTD without copying any existing song. Energetic digital frontier and launch-platform atmosphere: crisp dry kick and snare, warm round bass, subtle vinyl texture, bright modular synth pulses and a short memorable brass-like synth motif. Medium-dense, focused, bold and inviting; polished wide stereo game mix. Open with a two-bar pulse, build into a steady groove, lift with layered synth accents, then return to the opening groove and finish cleanly on a loop-ready musical phrase. No recognizable samples, no vocals.",
+      "requested_bpm": 96,
+      "requested_key": "E minor"
     },
     {
       "filename": "wari-bankhaaos-ledger-of-fire.mp3",
@@ -26,7 +30,12 @@
       "sample_rate_hz": 44100,
       "channels": 2,
       "size_bytes": 2156288,
-      "sha256": "d574a3e81ae5fabb2b3c8c797b4d6786bbcf2fa081c9e7a450abe6fe5d2fd478"
+      "sha256": "d574a3e81ae5fabb2b3c8c797b4d6786bbcf2fa081c9e7a450abe6fe5d2fd478",
+      "requested_duration_seconds": 90,
+      "generation_request_utc": "2026-12-14T17:24:40Z",
+      "generation_prompt": "Instrumental only, no vocals. Create a 90-second original loop-friendly track at 88 BPM in D minor. Gritty cinematic boom-bap / old-school hip-hop with a measured human swing, carrying the inspirational resilience and hard-won dignity associated with KTD, but entirely new musical material. Evoke War’I and Bankhaaos: a high-stakes ledger, earned currency, tactical choices and controlled power. Dry punchy kick and snare, deep rounded bass, muted piano ostinato, restrained metallic clinks and low analog synth pulses; dark-gold palette, sparse-to-medium density, deliberate and commanding rather than frantic. Studio-clean mix with tight low end and spacious restrained reverb. Start with a stamped rhythmic motif, add bass and drums, rise into a tense melodic crest, then settle back to the core groove with a clean loop-friendly ending. No recognizable samples, no vocals.",
+      "requested_bpm": 88,
+      "requested_key": "D minor"
     },
     {
       "filename": "zu-the-last-train-out.mp3",
@@ -38,7 +47,12 @@
       "sample_rate_hz": 44100,
       "channels": 2,
       "size_bytes": 2163811,
-      "sha256": "e9278a7e38d2eac60377328d8e165f5e886d1fb9c230612de6fc3da7366c6836"
+      "sha256": "e9278a7e38d2eac60377328d8e165f5e886d1fb9c230612de6fc3da7366c6836",
+      "requested_duration_seconds": 90,
+      "generation_request_utc": "2026-12-14T17:24:41Z",
+      "generation_prompt": "Instrumental only, no vocals. Create a 90-second original loop-friendly game cue at 102 BPM in A minor. Human-swing boom-bap meets cinematic rail-motion tension, inspired by KTD's perseverance and old-school rhythmic backbone without borrowing any existing composition. The Zu train feels inhabited, immense and in motion: dry kick-snare groove, rolling warm bass, subtly syncopated wheel-like percussion, muted piano chords, distant metallic resonance and a rising two-note synth signal. Medium density, purposeful forward momentum with a shadow of danger and hope. Wide cinematic space over a close, punchy rhythm section; high-quality polished mix. Begin with a quiet rail pulse, let drums and bass lock into a steady ride, briefly intensify with layered strings/synth, then return to the initial groove for a smooth loop-ready ending. No literal sound effects, no recognizable samples, no vocals.",
+      "requested_bpm": 102,
+      "requested_key": "A minor"
     },
     {
       "filename": "khaaos-run-one-chance-one-legacy.mp3",
@@ -50,7 +64,12 @@
       "sample_rate_hz": 44100,
       "channels": 2,
       "size_bytes": 2101117,
-      "sha256": "96cfb12de86725def445a27f686d42cf4b1148f82fd0cafb6c9618fb571b2a15"
+      "sha256": "96cfb12de86725def445a27f686d42cf4b1148f82fd0cafb6c9618fb571b2a15",
+      "requested_duration_seconds": 90,
+      "generation_request_utc": "2026-12-14T17:24:41Z",
+      "generation_prompt": "Instrumental only, no vocals. Create a 90-second original promotional anthem at 100 BPM in G minor. Uplifting cinematic boom-bap / old-school hip-hop with a strong human swing, carrying KTD's inspirational resilience and legacy-minded spirit without imitating existing music. Make it feel like a bold invitation to a battle royale: dry cracking snare, powerful kick, warm bass, triumphant brass-like synth stabs, rising strings and a concise original four-note hook. Dynamic but not overcrowded, confident, urgent and hopeful. Modern trailer polish with an intimate rhythmic core, wide stereo image and clean transients. Open with a restrained hook, bring in the beat, build toward a memorable full-energy peak, then land back on the groove with a loop-friendly resolution. No spoken words, no recognizable samples, no vocals.",
+      "requested_bpm": 100,
+      "requested_key": "G minor"
     },
     {
       "filename": "cigkv-pressure-forged.mp3",
@@ -62,7 +81,12 @@
       "sample_rate_hz": 44100,
       "channels": 2,
       "size_bytes": 2089205,
-      "sha256": "fc8189fcedc58bcc3515e1907a6245dc386183f7ca377cac76aee0dbf6beab2c"
+      "sha256": "fc8189fcedc58bcc3515e1907a6245dc386183f7ca377cac76aee0dbf6beab2c",
+      "requested_duration_seconds": 90,
+      "generation_request_utc": "2026-12-14T17:24:41Z",
+      "generation_prompt": "Instrumental only, no vocals. Create a 90-second original loop-friendly game track at 94 BPM in C minor. Disciplined cinematic boom-bap with human swing and old-school hip-hop foundations, inspired by KTD's perseverance but with a wholly original melody. CIGKV is a pressure-forging training ground: dry precise kick and snare, steady deep bass, clipped piano chords, restrained orchestral pulses and subtle metallic synth accents. Focused, tactical, determined, medium-sparse arrangement with space for gameplay. Tight close-mic drums, clean studio production and restrained dark-room reverb. Start with a measured heartbeat-like rhythm, add bass and layers gradually, reach a controlled motivational crest, then strip back to the initial groove for a clean loop point. No recognizable samples, no vocals.",
+      "requested_bpm": 94,
+      "requested_key": "C minor"
     },
     {
       "filename": "barburhen-fireline-oath.mp3",
@@ -74,7 +98,12 @@
       "sample_rate_hz": 44100,
       "channels": 2,
       "size_bytes": 2234655,
-      "sha256": "0b583606fbb1cd43ddaa4c3c080cb6ea0c169d2fe46f59893f6246a8e843efa1"
+      "sha256": "0b583606fbb1cd43ddaa4c3c080cb6ea0c169d2fe46f59893f6246a8e843efa1",
+      "requested_duration_seconds": 90,
+      "generation_request_utc": "2026-12-14T17:24:42Z",
+      "generation_prompt": "Instrumental only, no vocals. Create a 90-second original loop-friendly game track at 104 BPM in F-sharp minor. Urgent, cinematic boom-bap / old-school hip-hop with a tough human swing, evoking KTD's fire-tested resilience while avoiding any copied song. Barburhen is a devastated fire-and-acid-rain battleground: dry forceful kick and snare, gritty low bass, distorted low synth, tense bowed-string pulses and sparse ember-bright brass stabs. Dense at the peak but keep a clear rhythmic lane for combat; fierce, dangerous and defiant, not horror. Wide cinematic atmosphere over punchy centered drums; polished game mix. Start with smoldering pulse, build into a driving groove, surge into a controlled full-band climax, then return to the pulse with a loop-friendly ending. No recognizable samples, no vocals.",
+      "requested_bpm": 104,
+      "requested_key": "F-sharp minor"
     },
     {
       "filename": "priadus-roots-in-the-dark.mp3",
@@ -86,7 +115,12 @@
       "sample_rate_hz": 44100,
       "channels": 2,
       "size_bytes": 2092967,
-      "sha256": "843acb4716a2cbcec416ca4352b6fd489ad324c3a104196ed4ebef16c16a355e"
+      "sha256": "843acb4716a2cbcec416ca4352b6fd489ad324c3a104196ed4ebef16c16a355e",
+      "requested_duration_seconds": 90,
+      "generation_request_utc": "2026-12-14T17:24:42Z",
+      "generation_prompt": "Instrumental only, no vocals. Create a 90-second original loop-friendly game track at 82 BPM in B minor. Atmospheric old-school boom-bap with subtle human swing and the soulful resilience of KTD, expressed in entirely original music. Priadus is a dark forest of mangroves, coral domes, water and spore mist: soft dry kick and brushed snare, deep woody bass, dusky electric piano, plucked organic textures, distant airy pads and a restrained three-note motif. Mysterious, watchful and quietly courageous, spacious rather than busy. Deep forest ambience without literal sound effects, warm low mids and long soft reverb tails, clean mix. Begin with sparse keys, ease into a restrained beat, bloom into a luminous but shadowed passage, then thin back to the opening groove for a smooth loop. No recognizable samples, no vocals.",
+      "requested_bpm": 82,
+      "requested_key": "B minor"
     },
     {
       "filename": "ckesalth-golden-dust-and-steel.mp3",
@@ -98,7 +132,12 @@
       "sample_rate_hz": 44100,
       "channels": 2,
       "size_bytes": 2118045,
-      "sha256": "c45ed1e4f00225fe5090386424cc2963e49a63dca6ed2d66a644cb95303afa71"
+      "sha256": "c45ed1e4f00225fe5090386424cc2963e49a63dca6ed2d66a644cb95303afa71",
+      "requested_duration_seconds": 90,
+      "generation_request_utc": "2026-12-14T17:24:43Z",
+      "generation_prompt": "Instrumental only, no vocals. Create a 90-second original loop-friendly track at 98 BPM in C-sharp minor. Sun-baked cinematic boom-bap with understated human swing, an original expression of KTD's hard-earned strength. Ckesalth is a golden desert of refinery towers, stratified mesas and shifting dunes: dry kick-snare, deep rounded bass, dusty piano fragments, metallic percussion, warm analog synth and a shimmering high-register motif like heat over sand. Suspenseful, resourceful and resilient, with a golden but unsentimental tone. Moderate density, spacious horizon, punchy clean mix and subtle tape warmth. Introduce the motif over a sparse pulse, establish a steady groove, build with metallic accents, then return to the motif and leave a clear loop-friendly ending. No recognizable samples, no vocals.",
+      "requested_bpm": 98,
+      "requested_key": "C-sharp minor"
     },
     {
       "filename": "arukheea-voices-through-stone.mp3",
@@ -110,7 +149,29 @@
       "sample_rate_hz": 44100,
       "channels": 2,
       "size_bytes": 2232774,
-      "sha256": "d020771cbf9ad9ed3015e873d7a2c8e316e4f7e79fef3747d4c1a7bba6585a47"
+      "sha256": "d020771cbf9ad9ed3015e873d7a2c8e316e4f7e79fef3747d4c1a7bba6585a47",
+      "requested_duration_seconds": 90,
+      "generation_request_utc": "2026-12-14T17:24:43Z",
+      "generation_prompt": "Instrumental only, no vocals. Create a 90-second original loop-friendly track at 90 BPM in E-flat minor. Soulful cinematic boom-bap with human swing, honoring KTD's themes of endurance and finding strength under pressure through entirely original music. Arukheea carries the emotional weight of suppressed cries and a resolve to be heard: dry but restrained kick and snare, warm deep bass, mournful electric piano, distant wordless-like synth pads without human voices, and a gradually rising string line. Somber, compassionate and ultimately defiant; medium-sparse arrangement, intimate center with wide spacious reverb, polished clean game mix. Open nearly bare, bring in the beat and bass, rise into a moving but controlled peak, then resolve to the opening piano-and-groove state for looping. No vocal samples, no recognizable samples, no vocals.",
+      "requested_bpm": 90,
+      "requested_key": "E-flat minor"
     }
-  ]
+  ],
+  "asset_type": "instrumental_game_music_candidate",
+  "generation_source": {
+    "tool": "Manus generate_music",
+    "model_id": null,
+    "model_id_disclosed_by_tool": false
+  },
+  "validation": {
+    "mp3_decode": "passed_full_ffmpeg_decode",
+    "audio_profile": "stereo 44100 Hz",
+    "loop_audition": "not_performed",
+    "game_runtime_test": "not_performed",
+    "human_editorial_approval": "pending",
+    "rights_review": "pending",
+    "tempo_analysis": "not_performed",
+    "key_analysis": "not_performed"
+  },
+  "manifest_created_date": "2026-12-14"
 }
