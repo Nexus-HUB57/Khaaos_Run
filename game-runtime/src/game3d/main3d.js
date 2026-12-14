@@ -2066,6 +2066,8 @@ export class Game3D {
 
   updateRing() {
     const r = this.sim.ring;
+    // Estado do anel p/ hazards/áudio: chuva ácida só fora da Safe Zone.
+    this.scene.userData.ringState = { x: r.x, z: r.z, radius: r.radius };
     this.ringWall.position.set(r.x, 23, r.z);
     this.ringWall.scale.set(r.radius, 1, r.radius);
     const t = performance.now() / 1000;
@@ -2754,14 +2756,20 @@ export class Game3D {
           this.audio?.survival?.('gravity', false);
           this.hud.feed('SOBREVIVÊNCIA', 'Pulso Khaaos dissipado. Gravidade restaurada.', 'good');
           break;
-        case 'acidRain':
+        case 'acidRain': {
+          // FX/som do pulso só p/ quem está na área de risco (fora da Safe
+          // Zone) — dentro do círculo não chove (veredito Lucas 2026-12-14).
+          const pl = this.sim?.player, rg = this.sim?.ring;
+          const exposed = pl && rg && Math.hypot(pl.x - rg.x, pl.z - rg.z) > rg.radius;
+          if (!exposed) break;
           this.survivalFX?.handleEvent(e);
           this.audio?.survival?.('acid', true, { duration: 2.2 }); // hiss curto por pulso
           if (!this._acidWarned || performance.now() - this._acidWarned > 30000) {
             this._acidWarned = performance.now();
-            this.hud.feed('SOBREVIVÊNCIA', 'Chuva ácida no setor — procure cobertura.', 'warn');
+            this.hud.feed('SOBREVIVÊNCIA', 'Chuva ácida na área de risco — volte para a Safe Zone.', 'warn');
           }
           break;
+        }
         // ---------- Fase 4 — infiltração aérea + arremessáveis ----------
         case 'airdrop':
           this.hud.feed('ZU', `Infiltração aérea confirmada. Altitude ${Math.round(e.altitude)}m — paraquedas abre a 45m.`, 'warn');
@@ -3042,6 +3050,7 @@ export class Game3D {
       this.audio.ambienceTick(dt, {
         x: pl?.x ?? cam?.x ?? 0,
         z: pl?.z ?? cam?.z ?? 0,
+        rainExposure: this.scene?.userData?.ambientHazards?.rainExposure ?? 1,
         yaw: this.input?.yaw ?? 0,
         districts: this.scene?.userData?.layout?.districts,
       });
