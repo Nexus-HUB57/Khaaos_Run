@@ -100,8 +100,9 @@ test('F31 · arbusto em cluster e tufo de grama curvado (não mais primitivas cr
   assert.ok(bushBox.max.y < 1.1, `arbusto rente ao chão (maxY=${bushBox.max.y.toFixed(2)})`);
   assert.ok(bush.attributes.position.count > 200, 'cluster de blobs, não 1 esfera');
   const tuft = grassTuftGeometry({ seed: 5 });
-  // 3 lâminas (PlaneGeometry 1×3 seg = 18 verts non-indexed cada) = 54
-  assert.equal(tuft.attributes.position.count, 54);
+  // 3 lâminas (PlaneGeometry 1×2 seg = 12 verts non-indexed cada) = 36
+  // (identidade 2026-12-13: 18→12 tris/tufo financia o campo 5× de Barburhen)
+  assert.equal(tuft.attributes.position.count, 36);
   const tuftBox = new THREE.Box3().setFromBufferAttribute(tuft.attributes.position);
   assert.ok(tuftBox.max.y > .5 && tuftBox.max.y < 1.2, `tufo de ~0.7m (maxY=${tuftBox.max.y.toFixed(2)})`);
   assert.ok(tuft.attributes.normal, 'normais presentes (merge preserva)');
