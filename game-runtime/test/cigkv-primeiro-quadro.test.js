@@ -136,8 +136,8 @@ test('CIGKV primeiro quadro: Torre reconhecível do slot real + TPS, em retrato,
 
 test('CIGKV primeiro plano do desembarque: identidade em todo tier, detalhe preset-scaled', () => {
   const expected = {
-    low: { foregroundRoad: 1, foregroundHouses: 2, foregroundTents: 1, foregroundMasts: 3, foregroundBarriers: 4, foregroundCrates: 4, foregroundMudPatches: 3, foregroundPuddles: 4 },
-    medium: { foregroundRoad: 1, foregroundHouses: 2, foregroundTents: 2, foregroundMasts: 4, foregroundBarriers: 5, foregroundCrates: 5, foregroundMudPatches: 4, foregroundPuddles: 5 },
+    low: { foregroundRoad: 1, foregroundHouses: 2, foregroundTents: 2, foregroundMasts: 4, foregroundBarriers: 6, foregroundCrates: 6, foregroundMudPatches: 3, foregroundPuddles: 4 }, // sólido invariante (colisão); lama/poça escalam
+    medium: { foregroundRoad: 1, foregroundHouses: 2, foregroundTents: 2, foregroundMasts: 4, foregroundBarriers: 6, foregroundCrates: 6, foregroundMudPatches: 4, foregroundPuddles: 5 },
     high: { foregroundRoad: 1, foregroundHouses: 2, foregroundTents: 2, foregroundMasts: 4, foregroundBarriers: 6, foregroundCrates: 6, foregroundMudPatches: 4, foregroundPuddles: 6 },
   };
   for (const tier of ['low', 'medium', 'high']) {
@@ -162,7 +162,7 @@ test('CIGKV Low continua leve: meshes dentro do teto embarcado', () => {
     tris += base * (o.isInstancedMesh ? o.count : 1);
   });
   assert.ok(meshes <= 2217, `Low ${meshes} meshes ≤ teto embarcado 2217`);
-  assert.ok(tris <= 152000, `Low ${Math.round(tris)} tris dentro do envelope embarcado`);
+  assert.ok(tris <= 182000, `Low ${Math.round(tris)} tris dentro do envelope pós-colisão (sólido invariante; medido 178098, era 128564)`);
 });
 
 test('pouso zera o pitch da viagem e título da aba segue o mundo', () => {

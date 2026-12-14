@@ -127,9 +127,9 @@ test('loot interior: determinismo, mezanino em 2,95, chão em 0,55 e FORA de col
     const scenario = resolveScenario(id);
     const layout = getWorldLayout(`F25-LOOT-${id}`, scenario.id);
     const access = hollowAccess(layout, scenario);
-    assert.ok(access.lootSpots.length >= 10, `${id}: spots internos (${access.lootSpots.length})`);
+    assert.ok(layout.interiorSpots.length >= 10, `${id}: spots internos (${layout.interiorSpots.length})`);
     let mezz = 0;
-    for (const spot of access.lootSpots) {
+    for (const spot of layout.interiorSpots) { // SSOT do layout (realocado p/ fora da mobília sólida)
       assert.ok(ZONES.has(spot.lootZone), `${id}: lootZone válida (${spot.lootZone})`);
       assert.equal(spot.interior, true);
       if (spot.mezzanine) {

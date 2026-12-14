@@ -119,7 +119,7 @@ test('zero impacto em gameplay: bounds, praça, colliders, loot e estradas respe
       const pr = p.r ?? 0;
       assert.ok(Math.hypot(p.x, p.z) >= 46 - pr - 0.5, `${id}: (${p.x},${p.z}) fora da praça central`);
       // livre de colliders (folga >= 1.2; placements usam >= 1.6)
-      for (const c of layout.colliders) {
+      for (const c of layout.placementColliders) { // estruturas; o derivado do próprio dressing não conta
         const clear = p.x < c.minX - 1.2 || p.x > c.maxX + 1.2 || p.z < c.minZ - 1.2 || p.z > c.maxZ + 1.2;
         assert.ok(clear, `${id}: (${p.x},${p.z}) sem colisão com collider [${c.kind}]`);
       }

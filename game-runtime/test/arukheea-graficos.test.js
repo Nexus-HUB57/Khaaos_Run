@@ -61,7 +61,7 @@ const angleAxis = (p) => {
 
 // ---------- 1. densidade 30 → 92, escalada por preset ----------
 
-test('Gráficos W4 · dressing 92 colocados (low 64 / medium 85 / high 92), só tipos do kit de Arukheea', () => {
+test('Gráficos W4 · dressing 92 colocados (low 88 / medium 91 / high 92; sólido invariante p/ colisão), só tipos do kit de Arukheea', () => {
   const KIT_TYPES = new Set(['palmtree', 'burnthut', 'strawhut', 'prisonwall', 'prisonkeep',
     'heli', 'lighthouse', 'barbwire', 'whaleribs', 'bones', 'whalefactory', 'shipwreck', 'oilbarrel']);
   for (const seed of [555, 1234, 77, 4242]) {
@@ -74,7 +74,7 @@ test('Gráficos W4 · dressing 92 colocados (low 64 / medium 85 / high 92), só 
         assert.ok(KIT_TYPES.has(item.type), `seed ${seed}: tipo ${item.type} já era do kit de Arukheea`);
       }
     }
-    assert.deepEqual(totals, { low: 64, medium: 85, high: 92 },
+    assert.deepEqual(totals, { low: 88, medium: 91, high: 92 }, // colisão: sólido existe em todo tier; só não-sólido escala
       `seed ${seed}: densidade escalada por preset (nunca flat)`);
   }
   // identidade canônica explícita em high (seed 555): perímetro da prisão,
@@ -221,7 +221,7 @@ test('Gráficos W4 · vitrine idêntica low/high e cena Low dentro do teto de Ba
   // dressing escala: low coloca menos que high, vitrine não
   const dLow = Object.values(low.userData.districtDressing.counts).reduce((a, b) => a + b, 0);
   const dHigh = Object.values(high.userData.districtDressing.counts).reduce((a, b) => a + b, 0);
-  assert.equal(dLow, 64, 'dressing low 64');
+  assert.equal(dLow, 88, 'dressing low 88 (sólidos invariantes p/ colisão)');
   assert.equal(dHigh, 92, 'dressing high 92');
 });
 

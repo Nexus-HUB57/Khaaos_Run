@@ -50,10 +50,27 @@ import * as THREE from 'three';
 import { SeededRng } from '../shared/rng.js';
 import { terrainHeightAt } from './terrain3d.js';
 import { createBrain, createFaunaContext } from './faunaAI3d.js';
+import { trainRoute, platformSlotPose, seedHashOf } from '../shared/zuTrain.js';
 
 // distância ponto→AABB expandida (mesma matemática dos placements do dressing)
 function insideCollider(x, z, c, margin) {
   return x > c.minX - margin && x < c.maxX + margin && z > c.minZ - margin && z < c.maxZ + margin;
+}
+
+// Segmento XZ × AABB (slab): linha de visada da vitrine livre de estruturas.
+function segmentHitsBox(x0, z0, x1, z1, c) {
+  let t0 = 0, t1 = 1;
+  const dx = x1 - x0, dz = z1 - z0;
+  for (const [p, d, lo, hi] of [[x0, dx, c.minX, c.maxX], [z0, dz, c.minZ, c.maxZ]]) {
+    if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) return false; }
+    else {
+      let a = (lo - p) / d, b = (hi - p) / d;
+      if (a > b) [a, b] = [b, a];
+      t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+      if (t0 > t1) return false;
+    }
+  }
+  return t1 > .02 && t0 < .98;
 }
 
 /**
@@ -145,7 +162,7 @@ export function faunaPlacements(layout, scenarioId, { density = 1 } = {}) {
       const x = d.cx + Math.cos(a) * r;
       const z = d.cz + Math.sin(a) * r;
       if (Math.hypot(x, z) < 50) continue;                       // praça central
-      if ((layout.colliders ?? []).some((c) => insideCollider(x, z, c, 2.5))) continue;
+      if (((layout.placementColliders ?? layout.colliders) ?? []).some((c) => insideCollider(x, z, c, 2.5))) continue;
       return { x, z };
     }
     const d = districts[districtsIdx] ?? { cx: 0, cz: 0 };
@@ -233,48 +250,89 @@ export function faunaPlacements(layout, scenarioId, { density = 1 } = {}) {
     return { ...anchor(dIdx, plan.crab.roam), homeR: plan.crab.roam, district: dIdx };
   });
 
-  // CIDADE FANTASMA — vitrine de fauna do primeiro quadro (Barburhen):
-  // as primeiras âncoras de cada espécie nascem no corredor spawn→centro,
-  // a distância de RECONHECIMENTO da espécie (rato 14–38 m, canídeo
-  // 46–68 m, aves em termal sobre o corredor), com homeR curto p/ não
-  // vagarem para longe. Âncora sorteada em distrito a 300–600 m foi o que
-  // fez o Lucas não ver fauna nenhuma na #515. Sem mudar contagens.
+  // CIDADE FANTASMA + VEREDITO 2026-12-14 ("a fauna não presente", moto
+  // g100) — vitrine do primeiro quadro ancorada no SLOT REAL de
+  // desembarque, não no playerSpawn canônico. Diagnóstico medido: o slot
+  // do jogador (platformSlotPose da rota da sim) fica ~13 m do spawn e o
+  // meio-FOV horizontal em retrato (FOVy 62, aspect ~0,46) é só ~15,5° —
+  // as âncoras antigas, laterais de 7–30 m a partir do spawn, caíam
+  // 16–72° fora do eixo do slot: só 3–5 das 11 no quadro retrato, e as
+  // restantes vagavam para fora (homeR 9–18 m). Correção: origem = slot,
+  // cone retrato |ângulo| ≤ ~10° (margem dentro dos 15,5°), distância de
+  // reconhecimento por espécie, linha de visada livre de colliders altos,
+  // homeR curto p/ a vitrine não derivar para fora do quadro e alvo de
+  // travessia lateral (movimento perpendicular = velocidade de tela).
   if (scenarioId === 'Barburhen' && layout.playerSpawn) {
-    const spawn = layout.playerSpawn;
-    const len = Math.hypot(spawn.x, spawn.z) || 1;
-    const ux = -spawn.x / len, uz = -spawn.z / len, vx = -uz, vz = ux;
-    // Veredito 2026-12-14: fauna "não presente" de novo. Causas: vitrine
-    // longe/pequena/escura no Low 55% e fora do cone central de visão.
-    // Agora: mais perto, lateral/along <= .45 (dentro do FOV ao pousar
-    // olhando p/ o centro), homeR curto e escala de vitrine maior.
+    const slot = platformSlotPose(trainRoute(layout.playerSpawn, seedHashOf(layout.seed)), 0, 0, 0);
+    const len = Math.hypot(slot.x, slot.z) || 1;
+    const ux = -slot.x / len, uz = -slot.z / len, vx = -uz, vz = ux;
+    const at = (along, lateral) => ({
+      x: +(slot.x + ux * along + vx * lateral).toFixed(2),
+      z: +(slot.z + uz * along + vz * lateral).toFixed(2),
+    });
+    const losClear = (x, z) => !(layout.colliders ?? []).some((c) =>
+      (c.yMax ?? 99) > 1.6 && segmentHitsBox(slot.x, slot.z, x, z, c));
+    // [espécie, along, lateral, homeR, escala] — ângulo máx. ~9,8°
     const showcase = [
-      ['rat', 9, -4, 6], ['rat', 15, 6, 7], ['rat', 23, -8, 8],
-      ['fly', 12, 5, 4], ['mosquito', 18, -6, 5], ['locust', 16, 7, 8],
-      ['jackal', 30, -11, 11], ['jackal', 44, 14, 12], ['dog', 36, 10, 10],
+      ['rat', 11, -1.9, 4.5, 1.8], ['rat', 17, 2.6, 5, 1.65], ['rat', 25, -3.8, 6, 1.5], // escala de reconhecimento #521
+      ['fly', 14, 2.4, 4, 1], ['mosquito', 19, -3, 5, 1], ['locust', 22, 3.6, 6, 1],
+      ['jackal', 32, -5.2, 8, 1.55], ['dog', 38, 4.6, 8, 1.55], ['jackal', 48, 6.5, 9, 1.45],
     ];
     const used = {};
-    for (const [kind, along, lateral, homeR] of showcase) {
+    for (const [kind, along, lateral, homeR, scale] of showcase) {
       const idx = used[kind] ?? 0;
       used[kind] = idx + 1;
       const item = items.filter((i) => i.kind === kind)[idx];
       if (!item) continue;
-      for (const shift of [0, 4, -4, 8, -8, 13, -13]) {
-        const x = spawn.x + ux * along + vx * (lateral + shift);
-        const z = spawn.z + uz * along + vz * (lateral + shift);
-        if ((layout.colliders ?? []).some((c) => insideCollider(x, z, c, 2.5))) continue;
-        item.x = +x.toFixed(2); item.z = +z.toFixed(2);
-        item.homeR = homeR; item.showcase = true; item.corridor = along;
-        break;
+      let placed = null;
+      for (const dAlong of [0, 3, -3, 6, -5]) {
+        for (const dLat of [0, 1.5, -1.5, 3, -3]) {
+          const a = along + dAlong, l = lateral + dLat;
+          if (a < 8 || Math.abs(Math.atan2(l, a)) > 12 * Math.PI / 180) continue;
+          const p = at(a, l);
+          if (((layout.placementColliders ?? layout.colliders) ?? []).some((c) => insideCollider(p.x, p.z, c, 2.5))) continue;
+          if (!losClear(p.x, p.z)) continue;
+          placed = { ...p, along: a, lateral: l };
+          break;
+        }
+        if (placed) break;
       }
+      const p = placed ?? { ...at(along, lateral), along, lateral };
+      item.x = p.x; item.z = p.z;
+      item.homeR = homeR; item.showcase = true; item.corridor = p.along; item.scale = scale;
+      // travessia lateral inicial: cruza o quadro em vez de fugir pelo eixo
+      item.cross = at(p.along, -Math.sign(p.lateral || 1) * Math.max(2.5, homeR * .8));
     }
-    const bandShowcase = [['seagull', 38, -14, 21, 13], ['vulture', 58, 18, 24, 15]];
+    // Aves dentro do cone retrato e abaixo do topo do quadro (meio-FOV
+    // vertical 31°): gaivota elevação ~23°, abutre ~17° sobre o corredor.
+    const bandShowcase = [['seagull', 58, -7, 25, 15], ['vulture', 74, 8, 23, 16]];
     for (const [kind, along, lateral, height, orbit] of bandShowcase) {
       const item = items.find((i) => i.kind === kind);
       if (!item) continue;
-      item.x = +(spawn.x + ux * along + vx * lateral).toFixed(2);
-      item.z = +(spawn.z + uz * along + vz * lateral).toFixed(2);
+      const p = at(along, lateral);
+      item.x = p.x; item.z = p.z;
       item.height = height; item.orbit = orbit;
       item.showcase = true; item.corridor = along;
+    }
+    // Presença na área jogável além do primeiro quadro: ~60% da fauna
+    // terrestre fora da vitrine sai dos centros de distrito (300–600 m do
+    // pouso, mediana medida 68–120 m no Low) para o corredor
+    // desembarque→centro que o jogador atravessa (85–260 m do slot,
+    // lateral ±38 m, dentro do anel inicial de 380 m, fora da praça).
+    // Contagens/meshes inalterados; determinístico pela mesma seed.
+    for (const item of items) {
+      if (item.showcase || item.band) continue;
+      if (!['rat', 'jackal', 'dog', 'fly', 'mosquito', 'locust'].includes(item.kind)) continue;
+      if (rng.next() >= .6) continue;
+      for (let tries = 0; tries < 6; tries++) {
+        const p = at(85 + rng.next() * 175, (rng.next() * 2 - 1) * 38);
+        if (Math.hypot(p.x, p.z) > 365 || Math.hypot(p.x, p.z) < 55) continue;
+        if (((layout.placementColliders ?? layout.colliders) ?? []).some((c) => insideCollider(p.x, p.z, c, 2.5))) continue;
+        item.x = p.x; item.z = p.z;
+        item.homeR = Math.min(item.homeR ?? 16, 16);
+        item.corridor = Math.hypot(p.x - slot.x, p.z - slot.z);
+        break;
+      }
     }
   }
 
@@ -357,7 +415,7 @@ const flatF = (w, d) => { const g = new THREE.PlaneGeometry(w, d); g.rotateX(-Ma
 // Corpo ~42 cm com cauda (legível a 8–15 m sem virar monstro).
 function buildRat(rng) {
   const g = new THREE.Group();
-  const fur = '#6b4a33', dark = '#4e3423', belly = '#a98a6d', pink = '#c98a7d';
+  const fur = '#7a5638', dark = '#3d2817', belly = '#c9ab84', pink = '#c98a7d'; // contraste contra o barro #6e5138 (veredito 2026-12-14: marrom sobre marrom sumia)
   const body = fMesh([
     fp(sph(.115), fur, { y: .105, sx: .92, sy: .82, sz: 1.72 }),
     fp(sph(.095), dark, { y: .13, z: -.1, sx: .9, sy: .72, sz: 1.25 }),
@@ -860,21 +918,6 @@ function buildWhaleSkeleton(rng) {
  * { group, animators, setAgitation, counts, species, placements }.
  * Idempotente (mesmo contrato do dressing F22).
  */
-// Sombra de contato da vitrine: disco escuro sob o animal ancora a silhueta
-// no chão e lê como presença mesmo no Low 55% em cena escura (sem glow).
-// Veredito 2026-12-14: presença provada, espécie NÃO reconhecível a 55% —
-// vitrine sobe de escala (rato ×1,8, canídeo ×1,55, aves ×1,6) e a sombra
-// de contato ganha presença; reconhecimento é tamanho de pixel + contraste.
-const _shadowMat = new THREE.MeshBasicMaterial({ color: '#101408', transparent: true, opacity: .58, depthWrite: false });
-function addContactShadow(body, r = .8) {
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 10), _shadowMat);
-  disc.rotation.x = -Math.PI / 2;
-  disc.position.y = .03;
-  disc.name = 'fauna-contact-shadow';
-  body.add(disc);
-  return disc;
-}
-
 export function buildFauna(scene, layout, scenario, q = {}) {
   if (scene.userData.fauna) return scene.userData.fauna;
   const density = q.dressingFactor ?? 1;
@@ -889,11 +932,33 @@ export function buildFauna(scene, layout, scenario, q = {}) {
   const groundY = (x, z) => terrainHeightAt(x, z, scenario.id);
   const brains = [];
 
+  // Sombra de contato da vitrine: disco escuro barato (1 mesh, ~12 tris)
+  // que assenta a silhueta no barro — sem ela o animal "flutua" e some
+  // contra o chão modelado (veredito 2026-12-14). Só showcase terrestre.
+  const shadowGeo = new THREE.CircleGeometry(1, 10);
+  const shadowMat = new THREE.MeshBasicMaterial({
+    color: 0x14100c, transparent: true, opacity: .58, depthWrite: false, // presença #521
+  });
+  const attachContactShadow = (body, radius) => {
+    const disc = new THREE.Mesh(shadowGeo, shadowMat);
+    disc.rotation.x = -Math.PI / 2;
+    disc.scale.set(radius, radius * .72, 1);
+    disc.position.set(body.position.x, groundY(body.position.x, body.position.z) + .02, body.position.z);
+    disc.renderOrder = 1;
+    disc.name = 'fauna-contact-shadow';
+    disc.userData.contactShadow = true;
+    group.add(disc);
+    body.userData.contactShadow = disc;
+  };
+
   /** Aplica pose do brain no mesh (solo). */
   const applyGroundBrain = (body, brain, t, tailWag = 9) => {
     body.position.x = brain.x;
     body.position.z = brain.z;
     body.position.y = groundY(brain.x, brain.z) + (brain.yOffset || 0);
+    if (body.userData.contactShadow) {
+      body.userData.contactShadow.position.set(brain.x, body.position.y + .02, brain.z);
+    }
     body.rotation.y = brain.yaw;
     if (body.userData.tail) body.userData.tail.rotation.z = Math.sin(t * tailWag) * (0.25 + brain.alert * 0.2);
   };
@@ -903,13 +968,15 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const body = buildRat(rng);
       body.userData.species = 'rat';
       body.userData.showcase = !!item.showcase;
-      if (item.showcase) { body.scale.multiplyScalar(1.8); addContactShadow(body, .72); }
+      if (item.scale) body.scale.multiplyScalar(item.scale);
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
+      if (item.showcase) attachContactShadow(body, .5);
       const brain = createBrain('rat', {
         x: item.x, z: item.z, homeX: item.x, homeZ: item.z, homeR: item.homeR,
         seed: rng.next() * 1000,
       });
+      if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       let gaitT = rng.next() * 10;
       animators.push((dt, t) => {
@@ -938,10 +1005,14 @@ export function buildFauna(scene, layout, scenario, q = {}) {
     } else if (item.kind === 'seagull') {
       const band = new THREE.Group();
       band.position.set(item.x, item.height, item.z);
+      band.userData.species = 'seagull';
+      band.userData.showcase = !!item.showcase;
+      if (item.showcase) band.scale.setScalar(1.4); // escala vitrine (união #521+#522)
+      band.userData.band = true;
       const birds = [];
       for (let b = 0; b < item.birds; b++) {
         const bird = buildSeagull();
-        bird.scale.setScalar((1.28 + rng.next() * .3) * (item.showcase ? 1.65 : 1));
+        bird.scale.setScalar((1.28 + rng.next() * .3) * (item.showcase ? 1.65 : 1)); // escala reconhecimento #521
         bird.userData.species = 'seagull';
         band.add(bird);
         birds.push({ bird, phase: (b / item.birds) * Math.PI * 2, r: 6 + rng.next() * 6 });
@@ -968,13 +1039,14 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const swarm = buildMosquitoSwarm(rng);
       swarm.userData.species = 'mosquito';
       swarm.userData.showcase = !!item.showcase;
-      if (item.showcase) swarm.scale.setScalar(1.6); // enxame legível a 55% (veredito 2026-12-14)
+      if (item.showcase) swarm.scale.setScalar(1.6); // enxame legível a 55% (#521)
       swarm.position.set(item.x, 1.15, item.z);
       group.add(swarm);
       const brain = createBrain('mosquito', {
         x: item.x, z: item.z, homeX: item.x, homeZ: item.z, homeR: item.homeR ?? 12,
         seed: rng.next() * 1000,
       });
+      if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       animators.push((dt, t) => {
         brain.step(dt, t, ctx);
@@ -994,13 +1066,14 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const swarm = buildLocustSwarm(rng);
       swarm.userData.species = 'locust';
       swarm.userData.showcase = !!item.showcase;
-      if (item.showcase) swarm.scale.setScalar(1.6); // enxame legível a 55% (veredito 2026-12-14)
+      if (item.showcase) swarm.scale.setScalar(1.6); // enxame legível a 55% (#521)
       swarm.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(swarm);
       const brain = createBrain('locust', {
         x: item.x, z: item.z, homeX: item.x, homeZ: item.z, homeR: item.homeR ?? 30,
         seed: rng.next() * 1000,
       });
+      if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       animators.push((dt, t) => {
         brain.step(dt, t, ctx);
@@ -1029,6 +1102,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
         x: item.x, z: item.z, homeX: item.x, homeZ: item.z, homeR: item.homeR,
         seed: rng.next() * 1000, dir: 1,
       });
+      if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       animators.push((dt, t) => {
         brain.step(dt, t, ctx);
@@ -1050,6 +1124,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
         x: item.x, z: item.z, angle: ang0, r: r0, dir: item.dir,
         ringMin: 205, ringMax: 268, seed: item.dive ?? rng.next() * 10,
       });
+      if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       let roll = 0;
       animators.push((dt, t) => {
@@ -1069,13 +1144,14 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const swarm = buildFlySwarm(rng);
       swarm.userData.species = 'fly';
       swarm.userData.showcase = !!item.showcase;
-      if (item.showcase) swarm.scale.setScalar(1.6); // enxame legível a 55% (veredito 2026-12-14)
+      if (item.showcase) swarm.scale.setScalar(1.6); // enxame legível a 55% (#521)
       swarm.position.set(item.x, groundY(item.x, item.z) + .4, item.z);
       group.add(swarm);
       const brain = createBrain('fly', {
         x: item.x, z: item.z, homeX: item.x, homeZ: item.z, homeR: item.homeR ?? 18,
         seed: rng.next() * 1000,
       });
+      if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       animators.push((dt, t) => {
         brain.step(dt, t, ctx);
@@ -1100,10 +1176,14 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       // curtas. Agitação dedo-duro = círculo mais rápido e mais baixo.
       const band = new THREE.Group();
       band.position.set(item.x, item.height, item.z);
+      band.userData.species = item.kind;
+      band.userData.showcase = !!item.showcase;
+      if (item.showcase) band.scale.setScalar(1.4); // escala vitrine (união #521+#522)
+      band.userData.band = true;
       const birds = [];
       for (let b = 0; b < item.birds; b++) {
         const bird = item.kind === 'vulture' ? buildVulture(rng) : buildCarrionBird(rng);
-        if (item.showcase) bird.scale.multiplyScalar(1.6);
+        if (item.showcase) bird.scale.multiplyScalar(1.6); // escala reconhecimento #521
         bird.userData.species = item.kind;
         band.add(bird);
         birds.push({ bird, phase: (b / item.birds) * Math.PI * 2, r: item.orbit * (.72 + rng.next() * .5) });
@@ -1133,13 +1213,15 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const body = buildJackal(rng);
       body.userData.species = 'jackal';
       body.userData.showcase = !!item.showcase;
-      if (item.showcase) { body.scale.multiplyScalar(1.55); addContactShadow(body, 1.25); }
+      if (item.scale) body.scale.multiplyScalar(item.scale);
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
+      if (item.showcase) attachContactShadow(body, 1.05);
       const brain = createBrain('jackal', {
         x: item.x, z: item.z, homeX: item.x, homeZ: item.z, homeR: item.homeR,
         seed: rng.next() * 1000,
       });
+      if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       let gaitT = rng.next() * 10;
       animators.push((dt, t) => {
@@ -1168,13 +1250,15 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const body = buildDog(rng);
       body.userData.species = 'dog';
       body.userData.showcase = !!item.showcase;
-      if (item.showcase) { body.scale.multiplyScalar(1.55); addContactShadow(body, 1.3); }
+      if (item.scale) body.scale.multiplyScalar(item.scale);
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
+      if (item.showcase) attachContactShadow(body, 1.05);
       const brain = createBrain('dog', {
         x: item.x, z: item.z, homeX: item.x, homeZ: item.z, homeR: item.homeR,
         seed: rng.next() * 1000,
       });
+      if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       let gaitT = rng.next() * 10;
       animators.push((dt, t) => {
@@ -1207,6 +1291,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
         x: item.x, z: item.z, homeX: item.x, homeZ: item.z, homeR: item.homeR,
         seed: rng.next() * 1000,
       });
+      if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       animators.push((dt, t) => {
         brain.step(dt, t, ctx);
@@ -1224,6 +1309,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
         x: item.x, z: item.z, homeX: item.x, homeZ: item.z, homeR: item.homeR,
         seed: rng.next() * 1000,
       });
+      if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       animators.push((dt, t) => {
         brain.step(dt, t, ctx);
@@ -1262,7 +1348,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const bySpecies = new Map();
       for (const child of group.children) {
         const sp = child.userData?.species;
-        if (!sp || child.userData?.showcase) continue; // vitrine não vira caça da sim
+        if (!sp || child.userData?.showcase || child.userData?.band) continue; // vitrine/banda não vira caça da sim
         if (!bySpecies.has(sp)) bySpecies.set(sp, []);
         bySpecies.get(sp).push(child);
       }

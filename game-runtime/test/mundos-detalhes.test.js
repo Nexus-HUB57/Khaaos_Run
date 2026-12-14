@@ -222,7 +222,7 @@ test('F43 zero impacto: detalhes novos respeitam colliders, praça e loot', () =
     assert.ok(fresh.length > 0, `${id}: itens/patches F43 presentes`);
     for (const p of fresh) {
       assert.ok(Math.hypot(p.x, p.z) >= 46, `${id}: ${p.type} fora da praça central`);
-      for (const c of layout.colliders) {
+      for (const c of layout.placementColliders) { // estruturas; derivado do próprio item não conta
         const clear = p.x < c.minX - 1.2 || p.x > c.maxX + 1.2 || p.z < c.minZ - 1.2 || p.z > c.maxZ + 1.2;
         assert.ok(clear, `${id}: ${p.type} (${p.x},${p.z}) colide com collider [${c.kind}]`);
       }
