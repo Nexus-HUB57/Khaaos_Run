@@ -1824,6 +1824,8 @@ export class Game3D {
       hit: this.#hitParam('player'), // Fase 10 — flinch direcional do jogador
       death: p.alive ? null : this.deathFX.get('player'), // Fase 12 — agonia direcional
       sprintK: this._sk, // Task 59 — low-ready do sprint (suavizado por ator)
+      climb: p.climb ? { kind: p.climb.kind, phase: p.climb.phase ?? p.climbPhase ?? 0 } : null,
+      climbLandT: p.climbLandT ?? 0,
     });
     // Task 62 — o low-ready da arma no sprint é resolvido DENTRO de
     // animateOperative (solda punho↔grip por frame); sem pose externa.
@@ -1894,6 +1896,8 @@ export class Game3D {
         knocked: !!p.knocked, air: airborne ? Math.max(0, p.y) : 0, leanVel: yawVel,
         accel: hAccel, yaw: headYaw, armed: !!(p.alive && this.playerWeapon),
         sex: this.humanoidPlayerSex ?? null, actorSeed: 'player', onLand: groundedNow && !wasGroundBefore,
+        climb: p.climb ? { kind: p.climb.kind, phase: p.climb.phase ?? p.climbPhase ?? 0 } : null,
+        climbLandT: p.climbLandT ?? 0,
         dt, // Task 65 — dt REAL do frame (idle respira na velocidade renderizada)
       });
       if (this.playerWeapon && p.alive && !p.knocked && !airborne) {
@@ -2012,7 +2016,7 @@ export class Game3D {
         entry.sk ??= 0;
         entry.sk += (bSkT - entry.sk) * (1 - Math.exp(-(bSkT > entry.sk ? 5.5 : 7) * dt));
         if (entry.sk < 1e-4) entry.sk = 0;
-        animateOperative(parts, { t: this.animT + b.id.charCodeAt(4), phase: entry.gait.phase, speedNorm: gsn, pitch: 0, dead: false, crouch: !!b.crouching, knocked: !!b.knocked, air: b.dropPhase ? Math.max(0, b.y) : 0, hit: this.#hitParam(b.id), sprintK: entry.sk });
+        animateOperative(parts, { t: this.animT + b.id.charCodeAt(4), phase: entry.gait.phase, speedNorm: gsn, pitch: 0, dead: false, crouch: !!b.crouching, knocked: !!b.knocked, air: b.dropPhase ? Math.max(0, b.y) : 0, hit: this.#hitParam(b.id), sprintK: entry.sk, climb: b.climb ? { kind: b.climb.kind, phase: b.climb.phase ?? b.climbPhase ?? 0 } : null, climbLandT: b.climbLandT ?? 0 });
         // Fase 57 — corpo humano REAL do ator remoto: locomoção fase-travada
         // (mesma fase do gait.js), rastejo/queda/agachamento + arma na mão.
         if (entry.humanoid && entry.op.level === 'full') {
@@ -2024,7 +2028,7 @@ export class Game3D {
           entry._hSn ??= 0; // Fase 60 — lean do bot pela aceleração real da passada
           const bAccel = Math.max(-1, Math.min(1, (gsn - entry._hSn) / Math.max(1e-3, dt * 6)));
           entry._hSn = gsn;
-          animateHumanoid(entry.humanoid, { t: this.animT + b.id.charCodeAt(4), phase: entry.gait.phase, speedNorm: gsn, pitch: 0, dead: false, crouch: !!b.crouching, knocked: !!b.knocked, air: b.dropPhase ? Math.max(0, b.y) : 0, leanVel: bYawVel, accel: bAccel, armed: !!entry.op.group.userData?.weaponRig, sex: entry.humanoidSex ?? null, actorSeed: b.id, dt });
+          animateHumanoid(entry.humanoid, { t: this.animT + b.id.charCodeAt(4), phase: entry.gait.phase, speedNorm: gsn, pitch: 0, dead: false, crouch: !!b.crouching, knocked: !!b.knocked, air: b.dropPhase ? Math.max(0, b.y) : 0, leanVel: bYawVel, accel: bAccel, armed: !!entry.op.group.userData?.weaponRig, sex: entry.humanoidSex ?? null, actorSeed: b.id, dt, climb: b.climb ? { kind: b.climb.kind, phase: b.climb.phase ?? b.climbPhase ?? 0 } : null, climbLandT: b.climbLandT ?? 0 });
           const bwr = entry.op.group.userData?.weaponRig;
           if (bwr && !b.knocked && !b.dropPhase) {
             updateHumanoidWeaponPose(entry.humanoid, bwr, { speedNorm: gsn, ads: !!b.ads, dt });
