@@ -19,7 +19,12 @@ inventário canônico. A **legibilidade** falhava por três causas:
    uma arena 5× (âncoras a 60–650 m do spawn), flora dispersa
    uniformemente, grama pequena e desbotada contra o musgo. Contagem
    presente ≠ presença legível.
-3. **Chuva fora do jogador:** o volume de chuva ácida era um disco de
+3. **Identidade cullada inteira:** campos instanciados vivem na origem;
+   o passe de culling escondia o campo todo a >110 m do centro — spawn e
+   fecho ficam a ~330 m. Boa parte do que a #515 densificou nunca
+   apareceu na tela. Correção: campos grandes divididos em células de
+   150 m com posição real (`chunkInstancedFields`), cull por célula.
+4. **Chuva fora do jogador:** o volume de chuva ácida era um disco de
    170 m centrado na origem; o spawn 5× fica a ~332 m — fora da chuva.
    E a partícula era um ponto redondo, não uma gota.
 
