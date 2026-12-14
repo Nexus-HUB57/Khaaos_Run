@@ -21,6 +21,7 @@
 import * as THREE from 'three';
 import { SeededRng } from '../shared/rng.js';
 import { roadSegments } from './detail3d.js';
+import { mergeGeoms } from './vegetation3d.js'; // identidade: micro-dressing fundido
 import { frustumPrism } from './prisms3d.js';
 import { Emitter, getSharedParticles, bindParticleTicker } from './particles3d.js';
 import {
@@ -86,10 +87,18 @@ const KITS = {
     // F66 — DOCX de referência: "a floresta tomando a cidade, MUSGO e GRAMAS
     // por todos os lados, pouco concreto, pouco asfalto"; Parque com CORETO,
     // LAGO SECO e BANCOS QUEBRADOS; corpos estáticos (lore: não despawnam).
-    0: { stall: 3, billboard: 1, rubble: 3, burntcar: 1, deadtree: 1, skeleton: 1, collapse: 1, moss: 4, grasstuft: 10, rotcorpse: 1, crackasphalt: 2 },      // Área Urbana e Comercial — T74-opt T03: floresta engolindo o asfalto
-    1: { machinery: 1, snowpile: 2, snowpatch: 2, crater: 2, smokecolumn: 1, rail: 2, skeleton: 1, moss: 2, grasstuft: 3, silo: 2, container: 3, rotcorpse: 1 }, // Setor Industrial (estação) — T01 silos/containers + T04 corpos
-    2: { machinery: 2, snowpile: 1, deadtree: 2, rubble: 1, crater: 1, collapse: 1, gazebo: 1, brokenbench: 3, drylake: 1, moss: 4, grasstuft: 8, crackasphalt: 2, rotcorpse: 1 },     // Parque Abandonado — T03 rachaduras + T04 corpos
-    3: { machinery: 1, fanunit: 2, rubble: 2, smokecolumn: 1, burntcar: 1, skeleton: 1, moss: 2, grasstuft: 3, rotcorpse: 1 }, // Zona de Extração
+    // IDENTIDADE 2026-12-13 (veredito Lucas: "muito cinza, só espaços"):
+    // snowpile/snowpatch FORA (neve não é cânone W1 — barro rachado + musgo);
+    // kit densificado p/ a arena 5× (era contagem 1× espalhada em 5× área):
+    // patches instanciados (moss/crackasphalt) ×3–4, props de identidade ×2,
+    // grasstuft ×1,5 (item = 6 meshes; o volume de grama vive no campo LOD
+    // instanciado do world3d + scrub + cobertura de setor, não em draw calls).
+    // Rótulos corrigidos p/ o layout real: 1 = Extração/Estação (NE),
+    // 3 = Industrial (spawn do trem, SE).
+    0: { stall: 5, billboard: 2, rubble: 7, burntcar: 3, deadtree: 4, skeleton: 1, collapse: 1, moss: 14, grasstuft: 15, rotcorpse: 2, crackasphalt: 9 },        // Urbano/Comercial — floresta engolindo o pouco asfalto
+    1: { machinery: 3, crater: 5, smokecolumn: 2, rail: 4, skeleton: 1, moss: 10, grasstuft: 6, silo: 3, container: 6, rotcorpse: 2, crackasphalt: 6, deadtree: 3, rubble: 5 }, // Extração/Estação norte — trilhos, silos, containers
+    2: { machinery: 2, deadtree: 7, rubble: 4, crater: 3, collapse: 1, gazebo: 1, brokenbench: 6, drylake: 1, moss: 16, grasstuft: 13, crackasphalt: 6, rotcorpse: 2 },     // Parque Abandonado — coreto, lago seco, musgo dominante
+    3: { machinery: 3, fanunit: 4, rubble: 7, smokecolumn: 2, burntcar: 3, skeleton: 1, moss: 12, grasstuft: 8, rotcorpse: 2, crackasphalt: 8, deadtree: 3, container: 4 }, // Industrial — distrito do spawn: primeiro quadro com identidade
     4: {},
   },
   Priadus: {
@@ -1652,18 +1661,25 @@ const BUILDERS = {
   // nascendo das rachaduras do concreto/asfalto (o inverso da F58: a cidade
   // urbana PERDE asfalto para a natureza, como o cânon pede).
   grasstuft(m) {
-    const g = new THREE.Group();
-    const bladeGeo = new THREE.ConeGeometry(.032, .42, 4);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + (i % 3) * .35;
-      const blade = new THREE.Mesh(bladeGeo,
-        ST(i % 2 ? '#5d7a34' : '#6f8a3c', { rough: .92, flat: true }));
-      const tilt = .18 + (i % 4) * .07;
-      blade.position.set(Math.cos(a) * .09, .17, Math.sin(a) * .09);
-      blade.rotation.set(Math.cos(a) * tilt, 0, -Math.sin(a) * tilt);
-      blade.scale.y = .7 + (i % 3) * .3;
-      g.add(blade);
+    // identidade 2026-12-13: lâminas FUNDIDAS numa geometria (1 mesh/item,
+    // era 6 draw calls por tufo) — densificar sem multiplicar draw calls
+    if (!_grasstuftGeo) {
+      const parts = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + (i % 3) * .35;
+        const blade = new THREE.ConeGeometry(.032, .42, 4);
+        const tilt = .18 + (i % 4) * .07;
+        const mtx = new THREE.Matrix4()
+          .makeRotationFromEuler(new THREE.Euler(Math.cos(a) * tilt, 0, -Math.sin(a) * tilt))
+          .premultiply(new THREE.Matrix4().makeTranslation(Math.cos(a) * .09, .17, Math.sin(a) * .09))
+          .multiply(new THREE.Matrix4().makeScale(1, .7 + (i % 3) * .3, 1));
+        blade.applyMatrix4(mtx);
+        parts.push(blade);
+      }
+      _grasstuftGeo = mergeGeoms(parts);
     }
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(_grasstuftGeo, ST('#637f36', { rough: .92, flat: true })));
     return g;
   },
 
@@ -1845,6 +1861,152 @@ export function patchInstanceVariation(seedKey = '', index = 0) {
     tintScale: .86 + phase2 * .14,    // .86–1.00 sobre o material do tipo
     warmth: (phase - .5) * .06,       // ±3% quente/frio entre vizinhos
   });
+}
+
+
+// ============================================================================
+// IDENTIDADE BARBURHEN 2026-12-13 — COBERTURA DE SOLO POR SETOR.
+// O kit de distrito (92 itens 1×) não cobre uma arena 5×: entre um prop e
+// outro sobrava "espaço" (veredito do Lucas). A leitura de setor nasce do
+// CHÃO: discos instanciados de musgo / asfalto rachado / barro-óleo com
+// mistura própria por distrito (Parque = musgo dominante; Industrial =
+// asfalto quebrado + musgo; Extração = barro escuro de óleo; Urbano =
+// musgo engolindo o asfalto). 1 InstancedMesh, 2 tris/disco, cor por
+// instância — densifica sem draw calls e sem inventar marco fora do cânone
+// (pouco concreto/asfalto: o asfalto é minoria em todos os setores).
+export const SECTOR_COVER_MIX = Object.freeze({
+  0: Object.freeze([['moss', .45], ['asphalt', .3], ['mud', .25]]),   // Urbano/Comercial
+  1: Object.freeze([['oil', .4], ['moss', .35], ['asphalt', .25]]),   // Extração/Estação
+  2: Object.freeze([['moss', .65], ['mud', .25], ['asphalt', .1]]),   // Parque Abandonado
+  3: Object.freeze([['moss', .4], ['asphalt', .35], ['oil', .25]]),   // Industrial (spawn)
+});
+const SECTOR_COVER_COLORS = {
+  moss: ['#3e7a34', '#356b2c', '#4a8a3c', '#2f5e28'],
+  asphalt: ['#3a3b3e', '#434448', '#333438'],
+  mud: ['#5d4230', '#6e5138', '#523a2a'],
+  oil: ['#2e2620', '#38302a', '#262019'],
+};
+
+/** Placements puros da cobertura de setor (determinístico, sem THREE). */
+export function sectorCoverPlacements(layout, { density = 1 } = {}) {
+  const rng = new SeededRng(`${layout.seed}:Barburhen:sector-cover`);
+  const bound = (layout.size ?? 400) / 2 - 4;
+  const total = Math.round(1100 * Math.max(0, density));
+  const perDistrict = Math.floor(total / 4);
+  const out = [];
+  for (let idx = 0; idx < 4; idx++) {
+    const district = layout.districts?.[idx];
+    const mix = SECTOR_COVER_MIX[idx];
+    if (!district || !mix) continue;
+    let placed = 0, guard = 0;
+    while (placed < perDistrict && guard++ < perDistrict * 30) {
+      const a = rng.next() * Math.PI * 2;
+      const r = Math.sqrt(rng.next()) * (district.r + 12);
+      const x = district.cx + Math.cos(a) * r;
+      const z = district.cz + Math.sin(a) * r;
+      if (Math.abs(x) > bound || Math.abs(z) > bound) continue;
+      if (Math.hypot(x, z) < PLAZA_R) continue;
+      if (!layout.colliders.every((c) => x < c.minX - .4 || x > c.maxX + .4 || z < c.minZ - .4 || z > c.maxZ + .4)) continue;
+      const roll = rng.next();
+      let acc = 0, kind = mix[mix.length - 1][0];
+      for (const [k, w] of mix) { acc += w; if (roll < acc) { kind = k; break; } }
+      const colors = SECTOR_COVER_COLORS[kind];
+      out.push({
+        district: idx, kind, x: +x.toFixed(2), z: +z.toFixed(2),
+        r: +(1.4 + rng.next() * 2.1).toFixed(2),
+        rot: +(rng.next() * Math.PI).toFixed(3),
+        sx: +(.75 + rng.next() * .6).toFixed(2),
+        color: colors[rng.int(0, colors.length - 1)],
+      });
+      placed++;
+    }
+  }
+  // primeiro quadro: cluster extra ao redor do desembarque (spawn real) e
+  // do corredor spawn→centro — é onde o jogador julga o mundo ao pousar
+  const spawn = layout.playerSpawn;
+  if (spawn) {
+    const extra = Math.round(150 * Math.max(0, density));
+    const mix = SECTOR_COVER_MIX[3];
+    let placed = 0, guard = 0;
+    while (placed < extra && guard++ < extra * 30) {
+      const t = rng.next();
+      const cx = spawn.x + (0 - spawn.x) * t * .45;   // desliza rumo ao centro
+      const cz = spawn.z + (0 - spawn.z) * t * .45;
+      const a = rng.next() * Math.PI * 2;
+      const r = Math.sqrt(rng.next()) * 62;
+      const x = cx + Math.cos(a) * r;
+      const z = cz + Math.sin(a) * r;
+      if (Math.abs(x) > bound || Math.abs(z) > bound) continue;
+      if (!layout.colliders.every((c) => x < c.minX - .4 || x > c.maxX + .4 || z < c.minZ - .4 || z > c.maxZ + .4)) continue;
+      const roll = rng.next();
+      let acc = 0, kind = mix[mix.length - 1][0];
+      for (const [k, w] of mix) { acc += w; if (roll < acc) { kind = k; break; } }
+      const colors = SECTOR_COVER_COLORS[kind];
+      out.push({
+        district: 3, kind, x: +x.toFixed(2), z: +z.toFixed(2),
+        r: +(1.4 + rng.next() * 2.1).toFixed(2),
+        rot: +(rng.next() * Math.PI).toFixed(3),
+        sx: +(.75 + rng.next() * .6).toFixed(2),
+        color: colors[rng.int(0, colors.length - 1)],
+      });
+      placed++;
+    }
+  }
+  return out;
+}
+
+let _coverTex = null;
+let _grasstuftGeo = null;
+function sectorCoverTexture() {
+  if (_coverTex) return _coverTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 6, 64, 64, 62);
+  g.addColorStop(0, 'rgba(255,255,255,.92)');
+  g.addColorStop(.62, 'rgba(255,255,255,.66)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 128, 128);
+  // grão orgânico: quebra a borda perfeita do disco (LCG fixo — determinístico)
+  let s = 1234567;
+  const rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+  for (let i = 0; i < 260; i++) {
+    const a = rnd() * Math.PI * 2, rr = 18 + rnd() * 44;
+    x.fillStyle = `rgba(255,255,255,${.1 + rnd() * .25})`;
+    x.beginPath();
+    x.arc(64 + Math.cos(a) * rr, 64 + Math.sin(a) * rr, 1 + rnd() * 4, 0, 7);
+    x.fill();
+  }
+  _coverTex = new THREE.CanvasTexture(c);
+  return _coverTex;
+}
+
+function buildSectorCover(layout, q) {
+  const spots = sectorCoverPlacements(layout, { density: q.dressingFactor ?? 1 });
+  if (!spots.length) return null;
+  const geo = new THREE.PlaneGeometry(2, 2);
+  const mat = new THREE.MeshStandardMaterial({
+    map: sectorCoverTexture(), transparent: true, opacity: .88,
+    depthWrite: false, roughness: .97, metalness: 0,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+  const im = new THREE.InstancedMesh(geo, mat, spots.length);
+  im.name = 'barburhen-sector-cover';
+  const dummy = new THREE.Object3D();
+  spots.forEach((p, i) => {
+    dummy.position.set(p.x, .014 + (i % 7) * .0008, p.z);
+    dummy.rotation.set(-Math.PI / 2, 0, p.rot);
+    dummy.scale.set(p.r * p.sx, p.r, 1);
+    dummy.updateMatrix();
+    im.setMatrixAt(i, dummy.matrix);
+    im.setColorAt(i, new THREE.Color(p.color));
+  });
+  if (im.instanceColor) im.instanceColor.needsUpdate = true;
+  im.renderOrder = 1;
+  im.receiveShadow = true;
+  im.userData.spots = spots;
+  return im;
 }
 
 // materiais de patch por tipo
@@ -2077,7 +2239,7 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
   const snappers = [];   // T08 — plantas-armadilha: { a, b, phase } (bisagras)
 
   // ---------- patches de solo ----------
-  const patchGeo = new THREE.CircleGeometry(1, 26);
+  const patchGeo = new THREE.CircleGeometry(1, 18); // disco de solo (era 26 seg)
   const byType = new Map();
   for (const p of placements.patches) {
     if (!byType.has(p.type)) byType.set(p.type, []);
@@ -2215,6 +2377,16 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
         s.b.rotation.x = -.55 * (1 - e);
       }
     });
+  }
+
+  // IDENTIDADE 2026-12-13 — cobertura de solo por setor (só Barburhen)
+  if (scenario.id === 'Barburhen') {
+    const cover = buildSectorCover(layout, q);
+    if (cover) {
+      dressing.add(cover);
+      scene.userData.sectorCover = cover;
+      scene.userData.sectorCoverCount = cover.count;
+    }
   }
 
   const registry = {

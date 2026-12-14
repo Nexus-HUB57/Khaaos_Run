@@ -164,16 +164,24 @@ export function groundTexture(repeat = 28, biome = null) { return tex(biomeGroun
 
 // ---- F49 — TERRENO POR BIOMA: a identidade do solo nasce da TEXTURA, não só
 // do tint por vértice. Antes os 5 mundos compartilhavam a MESMA terra seca
-// marrom (#6d5f45) e a bioma era sugerida por vertex colors — neve de
-// Barburhen e areia de Arukheea liam como terra tingida em ângulo raso.
+// marrom (#6d5f45) e a bioma era sugerida por vertex colors — o solo de
+// Barburhen e a areia de Arukheea liam como terra tingida em ângulo raso.
 // Agora cada mundo tem canvas próprio, motivado fisicamente, com
-// roughness/força de relevo próprias (neve compacta desliza, areia cede,
-// basalto queimado é áspero). Tint externo passa a ser opcional: o buildTerrain
-// usa null e deixa textura + vertex colors carregarem a bioma — o groundTint
-// do cenário continua servindo ao IBL (envmap) e ao minimapa.
+// roughness/força de relevo próprias (barro rachado é fosco e áspero, areia
+// cede, basalto queimado é áspero). Tint externo passa a ser opcional: o
+// buildTerrain usa null e deixa textura + vertex colors carregarem a bioma —
+// o groundTint do cenário continua servindo ao IBL (envmap) e ao minimapa.
+//
+// IDENTIDADE BARBURHEN (2026-12-13, veredito do Lucas no moto g(100): "ainda
+// muito cinza") — a F49 deu a Barburhen um canvas de NEVE COMPACTADA
+// (#c9cdd4), fora do cânone: o PDF/errata travam Barburhen em barro rachado
+// #6E5138 com musgo vivo #3E7A34 dominante, "pouco concreto, pouco asfalto",
+// a floresta tomando a cidade. A neve era a causa nº 1 do "cinza" no print —
+// o chão inteiro lia branco-azulado. Canvas trocado p/ barro rachado + musgo
+// (zero triângulos, maior ganho visual da frente).
 export const GROUND_BIOMES = Object.freeze({
   CIGKV:     Object.freeze({ rough: .95, strength: 1.5,  label: 'terra seca · savana' }),
-  Barburhen: Object.freeze({ rough: .74, strength: 1.15, label: 'neve compactada · gelo' }),
+  Barburhen: Object.freeze({ rough: .96, strength: 1.6,  label: 'barro rachado · musgo' }),
   Priadus:   Object.freeze({ rough: .97, strength: 1.7,  label: 'musgo · pântano' }),
   Ckesalth:  Object.freeze({ rough: .9,  strength: 1.95, label: 'basalto queimado · brasa' }),
   Arukheea:  Object.freeze({ rough: .99, strength: .9,   label: 'areia branca · ondulações' }),
@@ -182,40 +190,75 @@ export function groundBiomeParams(id) { return GROUND_BIOMES[id] ?? GROUND_BIOME
 
 // F50 — assinatura PBR por mundo: o chão já possui textura própria; este
 // registro estende a mesma lógica às superfícies construídas, evitando que
-// neve, pântano, deserto e basalto compartilhem o mesmo brilho plástico.
+// barro/musgo, pântano, deserto e basalto compartilhem o mesmo brilho
+// plástico. Barburhen (identidade 2026-12-13): concreto/asfalto FOSCOS e
+// raros (cânone "pouco concreto, pouco asfalto") — o perfil antigo
+// (asphalt .58, env .62) era o brilho de gelo da bioma de neve removida.
 export const BIOME_SURFACE_PROFILES = Object.freeze({
   CIGKV: Object.freeze({ concrete: .9, metal: .52, metalness: .38, asphalt: .86, env: .42 }),
-  Barburhen: Object.freeze({ concrete: .78, metal: .46, metalness: .48, asphalt: .58, env: .62 }),
+  Barburhen: Object.freeze({ concrete: .9, metal: .55, metalness: .4, asphalt: .88, env: .45 }),
   Priadus: Object.freeze({ concrete: .96, metal: .64, metalness: .28, asphalt: .9, env: .34 }),
   Ckesalth: Object.freeze({ concrete: .84, metal: .57, metalness: .5, asphalt: .78, env: .46 }),
   Arukheea: Object.freeze({ concrete: .74, metal: .4, metalness: .58, asphalt: .68, env: .7 }),
 });
 export function biomeSurfaceProfile(id) { return BIOME_SURFACE_PROFILES[id] ?? BIOME_SURFACE_PROFILES.CIGKV; }
 
-// neve compactada com gelo e tufos secos pontuando (W1 Barburhen)
-// NOTA F49: só métodos presentes nos stubs de canvas dos testes (arc/lineTo...)
+// barro rachado com musgo invasor (W1 Barburhen — cânone: chão #6E5138,
+// musgo vivo #3E7A34 dominante, "a floresta tomando a cidade"). Placas de
+// lama seca separadas por rachaduras escuras, deriva de musgo por cima e
+// manchas úmidas — lê barro+verde em ângulo raso, nunca cinza/branco.
+// NOTA: só métodos presentes nos stubs de canvas dos testes (arc/lineTo...)
 // — sem rotate/ellipse, que não existem em todos os stubs legados.
-function snowGroundCanvas() {
+function crackedMudMossGroundCanvas() {
   const [c, x] = canvas(512);
-  x.fillStyle = '#c9cdd4'; x.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 2200; i++) {                       // nevascas/drifts
+  x.fillStyle = '#6e5138'; x.fillRect(0, 0, 512, 512);   // barro canônico
+  // variação do barro: placas mais claras/escuras de lama seca
+  for (let i = 0; i < 1500; i++) {
     const r = random();
-    x.fillStyle = r < .6 ? `rgba(${218 + random() * 20},${222 + random() * 18},${230 + random() * 14},${.14 + random() * .22})`
-      : `rgba(${175 + random() * 25},${184 + random() * 22},${198 + random() * 20},${.12 + random() * .2})`;
-    x.beginPath(); x.arc(random() * 512, random() * 512, 5 + random() * 24, 0, 7); x.fill();
+    x.fillStyle = r < .45 ? `rgba(${122 + random() * 26},${92 + random() * 20},${62 + random() * 16},${.16 + random() * .24})`
+      : r < .8 ? `rgba(${88 + random() * 20},${64 + random() * 16},${44 + random() * 12},${.16 + random() * .26})`
+        : `rgba(${140 + random() * 24},${110 + random() * 18},${78 + random() * 14},${.1 + random() * .16})`;
+    x.beginPath(); x.arc(random() * 512, random() * 512, 4 + random() * 26, 0, 7); x.fill();
   }
-  // placas de gelo compactado (pegadas/trilhas viram brilho frio)
-  x.strokeStyle = 'rgba(140,152,166,.5)'; x.lineWidth = 1.2;
-  for (let i = 0; i < 14; i++) {
+  // deriva de MUSGO vivo tomando o barro (dominante no cânone)
+  for (let i = 0; i < 1100; i++) {
+    const r = random();
+    x.fillStyle = r < .5 ? `rgba(${62 + random() * 22},${122 + random() * 26},${52 + random() * 18},${.18 + random() * .3})`
+      : r < .82 ? `rgba(${46 + random() * 18},${94 + random() * 22},${40 + random() * 14},${.16 + random() * .28})`
+        : `rgba(${92 + random() * 26},${142 + random() * 24},${66 + random() * 18},${.12 + random() * .2})`;
+    x.beginPath(); x.arc(random() * 512, random() * 512, 3 + random() * 22, 0, 7); x.fill();
+  }
+  // manchas úmidas escuras (chuva ácida / lama encharcada)
+  for (let i = 0; i < 130; i++) {
+    x.fillStyle = `rgba(${52 + random() * 14},${42 + random() * 10},${30 + random() * 8},${.14 + random() * .2})`;
+    x.beginPath(); x.arc(random() * 512, random() * 512, 6 + random() * 30, 0, 7); x.fill();
+  }
+  // rachaduras do barro seco (polígonos de lama — mesma gramática do lago seco)
+  x.strokeStyle = 'rgba(46,32,20,.62)'; x.lineWidth = 1.8;
+  for (let i = 0; i < 30; i++) {
+    x.beginPath();
+    const cx = random() * 512, cy = random() * 512;
+    const n = 5 + (random() * 3 | 0);
+    for (let s = 0; s <= n; s++) {
+      const a = (s / n) * Math.PI * 2;
+      const rr = 18 + random() * 34;
+      const fx = cx + Math.cos(a) * rr, fy = cy + Math.sin(a) * rr;
+      s === 0 ? x.moveTo(fx, fy) : x.lineTo(fx, fy);
+    }
+    x.stroke();
+  }
+  // fissuras finas ligando as placas
+  x.strokeStyle = 'rgba(52,38,24,.5)'; x.lineWidth = 1;
+  for (let i = 0; i < 22; i++) {
     x.beginPath();
     let px = random() * 512, py = random() * 512;
     x.moveTo(px, py);
-    for (let s = 0; s < 6; s++) { px += (random() - .5) * 80; py += (random() - .5) * 80; x.lineTo(px, py); }
+    for (let s = 0; s < 6; s++) { px += (random() - .5) * 70; py += (random() - .5) * 70; x.lineTo(px, py); }
     x.stroke();
   }
-  // tufos de grama seca atravessando a neve
-  for (let i = 0; i < 90; i++) {
-    x.strokeStyle = `rgba(${128 + random() * 30},${108 + random() * 24},${64 + random() * 20},${.35 + random() * .3})`;
+  // tufos de capim atravessando as rachaduras (grama invasora do cânone)
+  for (let i = 0; i < 130; i++) {
+    x.strokeStyle = `rgba(${86 + random() * 30},${124 + random() * 26},${58 + random() * 18},${.35 + random() * .3})`;
     x.lineWidth = 1;
     const gx = random() * 512, gy = random() * 512;
     for (let b = 0; b < 4; b++) {
@@ -223,7 +266,7 @@ function snowGroundCanvas() {
       x.lineTo(gx + (random() - .5) * 8, gy - 3 - random() * 6); x.stroke();
     }
   }
-  noise(x, 512, 0.05);
+  noise(x, 512, 0.09);
   return c;
 }
 
@@ -331,7 +374,7 @@ function sandGroundCanvas() {
 
 const BIOME_CANVASES = {
   CIGKV: groundCanvas,
-  Barburhen: snowGroundCanvas,
+  Barburhen: crackedMudMossGroundCanvas,
   Priadus: mossGroundCanvas,
   Ckesalth: basaltGroundCanvas,
   Arukheea: sandGroundCanvas,

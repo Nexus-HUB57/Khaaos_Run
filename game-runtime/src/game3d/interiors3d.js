@@ -647,7 +647,60 @@ export function buildShellHost(s, spec, m) {
   }
 
   // ---- teto ----
-  if (pavilion || h < 6) {
+  if (spec.towerStairs) {
+    // IDENTIDADE 2026-12-13 — telhado JOGÁVEL da torre de sniper: plataforma
+    // nos retângulos do plano (alçapão aberto no canto da chegada), parapeto
+    // nas bordas e banda de musgo na base (a floresta tomando a torre).
+    const ts = spec.towerStairs;
+    for (const f of ts.floors) {
+      if (f.roof) {
+        box(host, f.x1 - f.x0, .3, f.z1 - f.z0, m.floor, (f.x0 + f.x1) / 2, f.y - .15, (f.z0 + f.z1) / 2);
+      }
+    }
+    // lances como RAMPA inclinada única por lance (48 caixas de degrau
+    // custavam ~700 meshes nas 10 torres; a rampa lê escada metálica e os
+    // FLOORS pisáveis continuam sendo os degraus do plano)
+    for (const fl of ts.flights) {
+      const len = Math.hypot(ts.flightLen, fl.topY - fl.baseY);
+      const ang = Math.atan2(fl.topY - fl.baseY, ts.flightLen);
+      const midY = (fl.baseY + fl.topY) / 2 - .09;
+      let ramp;
+      if (fl.axis === 'z') {
+        ramp = box(host, fl.b1 - fl.b0, .14, len, m.steel, (fl.b0 + fl.b1) / 2, midY, (fl.a0 + fl.a1) / 2);
+        ramp.rotation.x = fl.dir > 0 ? -ang : ang;
+      } else {
+        ramp = box(host, len, .14, fl.b1 - fl.b0, m.steel, (fl.a0 + fl.a1) / 2, midY, (fl.b0 + fl.b1) / 2);
+        ramp.rotation.z = fl.dir > 0 ? ang : -ang;
+      }
+      ramp.userData.shellDetail = true; // LOD: interior some antes do casco
+      // patamar de chegada do lance (topo)
+      const last = fl.steps[fl.steps.length - 1];
+      box(host, last.x1 - last.x0, .16, last.z1 - last.z0, m.steel,
+        (last.x0 + last.x1) / 2, last.y - .08, (last.z0 + last.z1) / 2);
+    }
+    for (const c of ts.colliders) {
+      if (c.kind === 'parapet') {
+        box(host, c.x1 - c.x0, c.y1 - c.y0, c.z1 - c.z0, m.wall, (c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2, (c.z0 + c.z1) / 2);
+      } else {
+        // guarda-corpo interno: corrimão + postes (collider de cintura do plano)
+        const alongZ = (c.z1 - c.z0) > (c.x1 - c.x0);
+        const len = alongZ ? c.z1 - c.z0 : c.x1 - c.x0;
+        const cx = (c.x0 + c.x1) / 2, cz = (c.z0 + c.z1) / 2;
+        const rail = box(host, alongZ ? .06 : len, .06, alongZ ? len : .06, m.steel, cx, c.y1, cz);
+        rail.userData.shellDetail = true;
+        for (let i = 0; i <= 2; i++) {
+          const t = -len / 2 + (len * i) / 2;
+          const post = box(host, .05, .55, .05, m.steel, alongZ ? cx : cx + t, c.y1 - .28, alongZ ? cz + t : cz);
+          post.userData.shellDetail = true;
+        }
+      }
+    }
+    const mossBand = new THREE.Mesh(new THREE.BoxGeometry(w + .12, .7, d + .12),
+      ST('#3e6b2e', { rough: .97, flat: true }));
+    mossBand.position.y = .35;
+    mossBand.castShadow = mossBand.receiveShadow = true;
+    host.add(mossBand);
+  } else if (pavilion || h < 6) {
     box(host, w + .5, .24, d + .5, m.roof, 0, h + .12, 0);
   } else if (ruin) {
     // laje parcial colapsada
@@ -660,8 +713,8 @@ export function buildShellHost(s, spec, m) {
     box(host, w - T * 2, .16, d - T * 2, m.roof, 0, h - .1, 0);
   }
 
-  // ---- luminária de teto (pavilion: pendente no telhado) ----
-  if (!ruin) {
+  // ---- luminária de teto (pavilion: pendente no telhado; torre: sem teto) ----
+  if (!ruin && !spec.towerStairs) {
     const lampY = pavilion ? h - .3 : h - .5;
     const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.15, .08, .3), m.lamp);
     lamp.position.set(0, lampY, 0);

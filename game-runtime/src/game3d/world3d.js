@@ -894,12 +894,17 @@ function buildNature(scene, layout, rng, q, scenario = null) {
   scene.userData.treeSpotCount = treeSpots.length;
 
   // ---- arbustos (clusters de 5 blobs — Fase 31; tint por instância) ----
-  const BUSH = Math.max(6, Math.round(40 * q.bushFactor)); // Fase 12.1 — 1× espalhado (tris)
+  // IDENTIDADE Barburhen 2026-12-13: arbusto é musgo tomando a cidade —
+  // ×2,2 em contagem com blob detail 0 (~100 tris vs ~400) e plantio
+  // TAMBÉM dentro dos distritos (antes districtClear deixava o primeiro
+  // quadro no Industrial sem vegetação baixa nenhuma).
+  const barburhen = scenario?.id === 'Barburhen';
+  const BUSH = Math.max(6, Math.round(40 * q.bushFactor * (barburhen ? 2.2 : 1)));
   const bushSpots = [];
   let bi = 0; guard = 0;
   while (bi < BUSH && guard++ < Math.max(400, BUSH * 6)) {
     const x = (rng.next() - .5) * (span - 12), z = (rng.next() - .5) * (span - 12);
-    if (!free(x, z, 2.5) || !districtClear(x, z, 3)) continue;
+    if (!free(x, z, 2.5) || (!barburhen && !districtClear(x, z, 3))) continue;
     const tintHex = scenario
       ? '#' + new THREE.Color(scenarioCanopyTint(scenario, rng)).multiplyScalar(.78).getHexString()
       : '#45542c';
@@ -909,7 +914,7 @@ function buildNature(scene, layout, rng, q, scenario = null) {
     });
     bi++;
   }
-  const bushes = buildBushField({ seed: seedBase + 2, spots: bushSpots });
+  const bushes = buildBushField({ seed: seedBase + 2, spots: bushSpots, detail: barburhen ? 0 : 1 });
   scene.add(bushes);
   const groundDressingSpots = naturalDressingPlacements(layout, {
     seed: `${scenario?.id ?? 'CIGKV'}:ground`, density: q.rockFactor,
@@ -938,10 +943,44 @@ function buildNature(scene, layout, rng, q, scenario = null) {
   shadowSpots.push(...bushShadows);
   scene.userData.bushShadowSpots = bushShadows;   // inspeção/teste (padrão propPlacements)
 
-  // Barburhen — vegetação baixa fria, crescendo entre concreto e pátios.
+  // IDENTIDADE Barburhen 2026-12-13 — FLORESTA TOMANDO A CIDADE: campo
+  // denso de pinheiros LOD (blob detail 0, ~180 tris/árvore vs ~950 do
+  // herói) plantado DENTRO e fora dos distritos. A 12.1 deixou árvores em
+  // contagem 1× fora dos distritos pelo teto de tris; com LOD a arena 5×
+  // ganha massa verde sem estourar o Low (medido no probe da frente).
+  if (barburhen) {
+    const DENSE = Math.round(22 * q.treeFactor * Math.sqrt(areaScale)); // low ≈27, high ≈49 (financia a fauna)
+    const denseSpots = [];
+    let di = 0; guard = 0;
+    while (di < DENSE && guard++ < DENSE * 14) {
+      const x = (rng.next() - .5) * span, z = (rng.next() - .5) * span;
+      if (!free(x, z, 5)) continue;
+      if (treeSpots.some((p) => Math.hypot(x - p.x, z - p.z) < 7)) continue;
+      if (denseSpots.some((p) => Math.hypot(x - p.x, z - p.z) < 8)) continue;
+      if (Math.hypot(x - layout.playerSpawn.x, z - layout.playerSpawn.z) < 16) continue; // desembarque livre
+      const s = .75 + rng.next() * .65;
+      denseSpots.push({
+        x, y: terrainHeightAt(x, z, scenario.id), z, s,
+        sx: .87 + rng.next() * .26, sy: .92 + rng.next() * .2, sz: .87 + rng.next() * .26,
+        rot: rng.next() * Math.PI * 2, tilt: (rng.next() - .5) * .1,
+        tint: scenarioCanopyTint(scenario, rng),
+        trunkTint: rng.next() < .5 ? '#5d4a30' : '#6b5433',
+      });
+      shadowSpots.push({ x, y: terrainHeightAt(x, z, scenario.id), z, sizeX: 3.1 * s, sizeZ: 2.35 * s });
+      di++;
+    }
+    const dense = buildTreeField({ archetype, seed: seedBase + 11, spots: denseSpots, detail: 0 });
+    dense.trunks.name = 'barburhen-dense-trunks';
+    dense.canopies.name = 'barburhen-dense-canopies';
+    scene.add(dense.trunks, dense.canopies);
+    (scene.userData.swayMats ??= []).push(dense.canopies.material);
+    scene.userData.denseTreeCount = denseSpots.length;
+  }
+
+  // Barburhen — mato de musgo crescendo entre concreto e pátios.
   // Planos cruzados com vento por shader mantêm a silhueta orgânica.
   if (scenario?.id === 'Barburhen') {
-    const SCRUB = Math.round(150 * q.treeFactor * areaScale); // Fase 12.1 — mato × área
+    const SCRUB = Math.round(220 * q.treeFactor * areaScale); // identidade: 150→220 × área
     const scrubGeo = new THREE.PlaneGeometry(.9, 1.35);
     const scrubTex = grassBladeTexture();
     const scrubMats = ['#5d7a34', '#4a6b2f'].map((color) => { // Fase 3 (P1.2) — mato de musgo vivo (era cinza-esverdeado frio)
@@ -961,7 +1000,10 @@ function buildNature(scene, layout, rng, q, scenario = null) {
     let si = 0; guard = 0;
     while (si < SCRUB && guard++ < SCRUB * 14) {
       const x = (rng.next() - .5) * span, z = (rng.next() - .5) * span;
-      if (!free(x, z, 1.8) || !districtClear(x, z, 4)) continue;
+      // identidade: mato DENTRO dos distritos também (musgo na cidade);
+      // só a fração externa respeita o districtClear histórico
+      if (!free(x, z, 1.8)) continue;
+      if (si % 20 >= 11 && !districtClear(x, z, 4)) continue;
       const s = .55 + rng.next() * .8;
       scrubShadowSpots.push({
         x, z, rot: 0, size: 1.05 * s,
@@ -1138,7 +1180,10 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
 
   // ---- terreno (Fase 23: relevo por elevação FORA da área jogável; plano
   // jogável permanece y=0 exato — entidades/sombras/loot intactos) ----
-  const ground = buildTerrain(scenario);
+  // IDENTIDADE 2026-12-13 — segmentos do terreno por tier: o relevo vive
+  // FORA da área jogável (plano exato dentro); low 96→64 segmentos libera
+  // ~10k tris p/ densificar Barburhen sem apagar marco (regra dura).
+  const ground = buildTerrain(scenario, { segments: q.grassFactor <= .35 ? 64 : 96 });
   scene.add(ground);
 
   // praça central — Fase 58: asfalto APENAS nos mundos urbanos (cânon README);
@@ -1280,7 +1325,8 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
       cap.castShadow = true; cap.receiveShadow = true;
       scene.add(cap);
     }
-    if (s.h >= 8) {
+    // torre de sniper: telhado é espaço de gameplay (parapeto) — sem antena
+    if (s.h >= 8 && s.canonicalType !== 'sniper') {
       const ant = new THREE.Mesh(new THREE.CylinderGeometry(.08, .12, 4.5, 6), mats.silo);
       ant.position.set(s.x + s.w * .3, s.yMin + s.h + 2.2, s.z + s.d * .3);
       scene.add(ant);
@@ -1307,12 +1353,32 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // distância da câmera — full (<28m), sparse (28-58m, fração .4) e hidden
   // (>=58m, render 0). O plantio gera spots; buildGrassFieldLOD monta tudo.
   const bladeTex = grassBladeTexture();
-  const GRASS = Math.max(240, Math.round(2300 * q.grassFactor));
+  // IDENTIDADE Barburhen 2026-12-13: o campo de grama era fixo em ±200 m
+  // (vão 1×) — o spawn do Industrial (179,280) nascia FORA da grama e a
+  // arena 5× lia vazia. Barburhen planta no vão do mundo com contagem
+  // ×1,83 (o LOD por chunk protege o frame: full <28 m, hidden ≥110 m).
+  const grassSpan = scenario.id === 'Barburhen' ? (layout.size ?? 400) - 16 : 400;
+  const GRASS = Math.max(240, Math.round((scenario.id === 'Barburhen' ? 2800 : 2300) * q.grassFactor));
   const seedRng = { s: 12345, next() { this.s = (this.s * 1103515245 + 12345) & 0x7fffffff; return this.s / 0x7fffffff; } };
   const grassSpots = []; // {x,z,y,rot,s,sy,tintJitter} — clumps de 6-14 tufos
   let placed = 0, clumps = 0;
   while (placed < GRASS && clumps++ < GRASS * 2) {
-    const cx = (seedRng.next() - .5) * 400, cz = (seedRng.next() - .5) * 400;
+    let cx = (seedRng.next() - .5) * grassSpan, cz = (seedRng.next() - .5) * grassSpan;
+    // identidade: quase metade dos clumps nasce nos distritos (musgo/grama
+    // tomando a cidade onde o jogador está, não só no vazio entre setores)
+    if (scenario.id === 'Barburhen' && seedRng.next() < .45) {
+      const a = seedRng.next() * Math.PI * 2;
+      const r = Math.sqrt(seedRng.next());
+      if (seedRng.next() < .4) {
+        // corredor do desembarque: grama onde o jogador pousa
+        cx = layout.playerSpawn.x + Math.cos(a) * r * 75;
+        cz = layout.playerSpawn.z + Math.sin(a) * r * 75;
+      } else {
+        const d = layout.districts[Math.floor(seedRng.next() * 4) % 4];
+        cx = d.cx + Math.cos(a) * r * d.r;
+        cz = d.cz + Math.sin(a) * r * d.r;
+      }
+    }
     const inField = seedRng.next() < .82;
     const n = 6 + Math.floor(seedRng.next() * 9);
     for (let k = 0; k < n && placed < GRASS; k++) {

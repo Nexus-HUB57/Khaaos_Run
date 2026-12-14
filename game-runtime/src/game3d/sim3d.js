@@ -496,6 +496,11 @@ export function stepActorMovement(a, input, dt, world) {
       // Fase 24 — lajes/degraus FINOS abaixo dos pés não empurram: o ator
       // ESTÁ sobre eles (mezanino/laje); paredes/peitoris finos continuam sólidos
       if (box.yMax <= a.y + STEP_UP && box.yMax - box.yMin <= 0.6) continue;
+      // IDENTIDADE 2026-12-13 (torre de sniper) — caixa com o TOPO abaixo dos
+      // pés não colide horizontalmente, qualquer espessura: o guarda-corpo do
+      // lance térreo (y≤3,3) empurrava o ator no TELHADO (y=11) e travava a
+      // travessia da plataforma. Fisicamente: pés acima do topo = sem contato.
+      if (box.yMax <= a.y) continue;
       const hit = circlePushAabb(nx, nz, PLAYER_R, box);
       if (hit) { nx = hit.x; nz = hit.z; }
     }
@@ -890,13 +895,18 @@ export class KhaaosSim3D {
     const dressing = this.world.dressing;
     if (dressing) {
       let li = 0;
+      // IDENTIDADE 2026-12-13 — loot das torres de sniper em stream DEDICADO
+      // (padrão fauna): não desloca o RNG da sim nem a partida determinística
+      // existente; térreo + TELHADO (y=11,55, recompensa da subida).
+      const towerRng = new SeededRng(`${this.seed}:tower-loot`);
       for (const spec of dressing.structures) {
         const s = this.world.structures[spec.index];
+        const rng = spec.tower ? towerRng : this.rng;
         if (spec.items.length) {
           const it = spec.items[0];
           const p = localPointToWorld(s, it.u, it.v);
-          const drop = rollLoot(this.rng, 'industrial', 1)[0];
-          const atts = attachmentsForDrop(this.rng, drop.id, drop.rarity);
+          const drop = rollLoot(rng, 'industrial', 1)[0];
+          const atts = attachmentsForDrop(rng, drop.id, drop.rarity);
           if (atts) drop.attachments = atts;
           // F33 — MESMO contrato do loot geral: id canônico loot-i* + referência
           // de catálogo em weaponId/ammoId/resourceId/attachmentId (o spread
@@ -911,6 +921,14 @@ export class KhaaosSim3D {
           const atts2 = attachmentsForDrop(this.rng, drop.id, drop.rarity);
           if (atts2) drop.attachments = atts2;
           items.push(toInstance(drop, `loot-m${li}`, p.x, p.z, st.height + .55, 'interior'));
+          li++;
+        }
+        if (spec.towerStairs) {
+          const p = localPointToWorld(s, .6, .6);
+          const drop = rollLoot(towerRng, 'armory', 1)[0];
+          const atts3 = attachmentsForDrop(towerRng, drop.id, drop.rarity);
+          if (atts3) drop.attachments = atts3;
+          items.push(toInstance(drop, `loot-t${li}`, p.x, p.z, spec.towerStairs.roofY + .55, 'interior'));
           li++;
         }
       }

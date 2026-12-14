@@ -68,20 +68,25 @@ export const FAUNA_PLAN = Object.freeze({
     seagull: { bands: 1, birdsPerBand: 6, orbit: 110, height: 42 },
     locust: { swarms: 1, districts: [2], roam: 30 },
   }),
+  // IDENTIDADE 2026-12-13 (veredito Lucas: "sem vida, sem fauna e flora"):
+  // a fauna canônica existia em contagem 1× — na arena 5× era invisível.
+  // Contagens ×~2, vagância maior e um segundo termal de abutres sobre o
+  // Parque/Industrial: desembarcar e ver vida (abutre girando, gaivota,
+  // chacal/cão vasculhando, rato fugindo, mosca nos corpos).
   Barburhen: Object.freeze({
-    rat: { count: 8, districts: [0, 3], roam: 30 },
-    seagull: { bands: 1, birdsPerBand: 5, orbit: 120, height: 38 },
-    mosquito: { count: 2, districts: [2, 3], roam: 14 },
+    rat: { count: 16, districts: [0, 1, 3], roam: 44 },
+    seagull: { bands: 2, birdsPerBand: 5, orbit: 150, height: 40 },
+    mosquito: { count: 3, districts: [2, 3], roam: 18 },
     // Cadáveres / poças ácidas — enxames de moscas (dedo-duro urbano)
-    fly: { swarms: 2, districts: [0, 1, 3], roam: 18 },
-    // F48 — README W1: "alimentos dos ABUTRES e CHACAIS famintos": o termal
-    // dos abutres gira sobre os setores de esqueletos/desabamento; a matilha
-    // de chacais vasculha o urbano e a Zona de Extração.
-    vulture: { bands: 1, birdsPerBand: 3, districts: [0, 1], roam: 26, orbit: 15, height: 24 },
-    jackal: { count: 3, districts: [0, 3], roam: 22 },
+    fly: { swarms: 4, districts: [0, 1, 2, 3], roam: 24 },
+    // F48 — README W1: "alimentos dos ABUTRES e CHACAIS famintos": os
+    // termais dos abutres giram sobre os setores de esqueletos/desabamento
+    // e sobre o Parque/Industrial; a matilha de chacais vasculha a cidade.
+    vulture: { bands: 2, birdsPerBand: 4, districts: [0, 1, 2, 3], roam: 34, orbit: 17, height: 26 },
+    jackal: { count: 6, districts: [0, 1, 3], roam: 34 },
     // F66 — DOCX W1 (Plus−): "Cães raivosos" — territorial e ousado, late e
     // INVESTIGA o jogador de longe (boldness acima do chacal).
-    dog: { count: 2, districts: [0, 3], roam: 24 },
+    dog: { count: 4, districts: [0, 3], roam: 32 },
   }),
   Priadus: Object.freeze({
     croc: { count: 4, districts: [0], roam: 22 },
