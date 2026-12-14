@@ -161,3 +161,58 @@ export function angleLerp(a, b, t) {
   if (d < -Math.PI) d += TAU;
   return a + d * Math.min(1, Math.max(0, t));
 }
+
+// ---------- vault + mantle: pose humanizada (Lucas, 2026-12-14) ----------
+// "Movimentos sincronizados e humanizados: impulso, mãos no apoio, pernas
+// recolhendo/passando, aterrissagem com absorção — sem deslize de boneco
+// nem teleporte." Pose PURA por (kind, phase 0..1): a MESMA sequência roda
+// no jogador, nos bots e nos remotos (phase vem do estado sincronizado),
+// nos dois rigs (operativo procedural e humanoid GLB). Sem relógio, sem rng.
+// Saídas em semântica do corpo (rad/m), consumidas pelos animadores:
+//   hipDrop   quadril desce (carga do impulso / absorção) [m]
+//   torsoPitch tronco inclina p/ frente sobre o apoio [rad]
+//   armReachL/R mão busca o topo (0 = guarda, 1 = apoio plantado)
+//   elbowL/R  flexão do cotovelo (puxada/empurrão)
+//   hipFlexL/R coxa recolhe/passa sobre a borda [rad]
+//   kneeL/R   joelho dobra [rad]
+//   footL/R   ponta do pé procura apoio [rad]
+//   headPitch olhar p/ o apoio e depois p/ frente [rad]
+const _seg = (p, a, b) => { const k = Math.min(1, Math.max(0, (p - a) / (b - a))); return k * k * (3 - 2 * k); };
+const _bell = (p, a, b, c, d) => _seg(p, a, b) * (1 - _seg(p, c, d));
+export function climbPose(kind = 'vault', phase = 0) {
+  const p = Math.min(1, Math.max(0, phase));
+  const mantle = kind === 'mantle';
+  // 1) impulso/carga: quadril desce e tronco carrega antes de sair do chão
+  const load = _bell(p, 0, 0.14, 0.14, 0.34);
+  // 2) apoio: mãos plantam no topo e seguram o peso (mantle segura mais)
+  const support = mantle ? _bell(p, 0.1, 0.34, 0.72, 0.92) : _bell(p, 0.08, 0.3, 0.55, 0.82);
+  // 3) passagem: quadril sobre a borda, perna de ataque passa primeiro
+  const pass = _seg(p, mantle ? 0.45 : 0.35, mantle ? 0.85 : 0.8);
+  // 4) absorção: aterrissagem com joelhos e quadril cedendo
+  const absorb = _bell(p, 0.8, 0.93, 0.97, 1.15);
+  const tuck = _bell(p, 0.18, 0.45, 0.7, 0.95); // pernas recolhidas no ar
+  return {
+    hipDrop: load * 0.14 + absorb * 0.16 + support * 0.05,
+    torsoPitch: (load * 0.32 + support * (mantle ? 0.62 : 0.48)) * (1 - pass * 0.35) + absorb * 0.12,
+    // mão esquerda planta cheia; direita guarda a arma (alcança menos)
+    armReachL: support,
+    armReachR: support * 0.55,
+    elbowL: support * (mantle ? 1.15 : 0.7) + load * 0.3,
+    elbowR: support * 0.5 + load * 0.3,
+    // perna direita ataca a borda; esquerda recolhe e segue
+    hipFlexR: tuck * (mantle ? 1.5 : 1.15) + pass * 0.35,
+    hipFlexL: tuck * (mantle ? 1.25 : 0.95) - pass * 0.45,
+    kneeR: tuck * (mantle ? 1.7 : 1.35) + absorb * 0.85,
+    kneeL: tuck * (mantle ? 1.5 : 1.2) + absorb * 0.95,
+    footR: support * 0.5 - absorb * 0.25,
+    footL: support * 0.45 - absorb * 0.3,
+    headPitch: support * 0.38 * (1 - pass * 0.7),
+    load, support, pass, absorb,
+  };
+}
+/** Absorção pós-escalada (climbLandT 0,3 s → 0): joelhos cedem e voltam. */
+export function climbLandPose(landT = 0) {
+  const k = Math.min(1, Math.max(0, landT / 0.3)); // 1 no toque → 0
+  const bell = Math.sin(Math.PI * (1 - k) * 0.85 + 0.15);
+  return { hipDrop: 0.13 * bell, knee: 0.8 * bell, torsoPitch: 0.22 * bell };
+}
