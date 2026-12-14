@@ -50,11 +50,12 @@ export class DependencyHealth {
 
 // Monitor padrão do runtime: sessionStore, rateStore e audit store persistente
 // (quando configurado). Cada sonda é o roundtrip real do adapter (`ready()`).
-export function createDependencyHealth({ sessionStore, rateStore, auditStore, ttlMs, timeoutMs } = {}) {
+export function createDependencyHealth({ sessionStore, rateStore, auditStore, distributedLayer, ttlMs, timeoutMs } = {}) {
   const checks = {};
   if (sessionStore?.ready) checks.sessionStore = () => sessionStore.ready();
   if (rateStore?.ready) checks.rateStore = () => rateStore.ready();
   if (auditStore?.ready) checks.auditStore = () => auditStore.ready();
+  if (distributedLayer?.enabled && distributedLayer.ready) checks.distributed = () => distributedLayer.ready();
   return new DependencyHealth({ checks, ttlMs, timeoutMs });
 }
 

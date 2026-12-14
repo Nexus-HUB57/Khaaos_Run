@@ -6,6 +6,7 @@
 // fachadas detalhadas (portas/janelas/ACs/tubos/placas), props instanciados,
 // copas com cor por instância e cordilheira de fundo. Zero assets externos.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SeededRng } from '../shared/rng.js';
 import { getWorldLayout } from './sim3d.js';
 import { resolveScenario } from './scenarios.js';
@@ -372,37 +373,54 @@ function buildRoads(scene, layout, scenarioId = 'CIGKV') {
   walk.roughness = Math.min(1, surface.concrete + .06);
   walk.envMapIntensity = surface.env;
   const group = new THREE.Group();
+  group.name = 'road-network';
+  const batches = { road: [], sidewalk: [], crosswalk: [] };
+  const transform = new THREE.Object3D();
+  const appendPlane = (batch, width, height, x, y, z, angle, scaleY = 1) => {
+    const geometry = new THREE.PlaneGeometry(width, height);
+    transform.position.set(x, y, z);
+    transform.rotation.set(-Math.PI / 2, 0, -angle);
+    transform.scale.set(1, scaleY, 1);
+    transform.updateMatrix();
+    geometry.applyMatrix4(transform.matrix);
+    batch.push(geometry);
+  };
   for (const seg of segments) {
     const dx = seg.x2 - seg.x1, dz = seg.z2 - seg.z1;
     const len = Math.hypot(dx, dz);
     if (len < 2) continue;
     const ang = Math.atan2(dx, dz); // rotação em Y para o plano alongado em Z
     // pista de asfalto com faixas
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(seg.width, len), road);
-    m.rotation.set(-Math.PI / 2, 0, -ang);
-    m.position.set((seg.x1 + seg.x2) / 2, .045, (seg.z1 + seg.z2) / 2);
-    m.receiveShadow = true;
-    m.scale.y = len / 12; // tile de ~12m
-    group.add(m);
+    appendPlane(batches.road, seg.width, len,
+      (seg.x1 + seg.x2) / 2, .045, (seg.z1 + seg.z2) / 2, ang, len / 12);
     // calçadas nas duas margens
     const nx = -dz / len, nz = dx / len;
     for (const s of [1, -1]) {
-      const w = new THREE.Mesh(new THREE.PlaneGeometry(2.6, len), walk);
-      w.rotation.set(-Math.PI / 2, 0, -ang);
-      w.position.set((seg.x1 + seg.x2) / 2 + nx * (seg.width / 2 + 1.3) * s, .03,
-        (seg.z1 + seg.z2) / 2 + nz * (seg.width / 2 + 1.3) * s);
-      w.receiveShadow = true;
-      w.scale.y = len / 8;
-      group.add(w);
+      appendPlane(batches.sidewalk, 2.6, len,
+        (seg.x1 + seg.x2) / 2 + nx * (seg.width / 2 + 1.3) * s, .03,
+        (seg.z1 + seg.z2) / 2 + nz * (seg.width / 2 + 1.3) * s, ang, len / 8);
     }
     // faixa de pedestre no início da radial (saída da praça)
     if (seg.kind === 'radial') {
-      const cw = new THREE.Mesh(new THREE.PlaneGeometry(seg.width * .92, 2.4),
-        new THREE.MeshBasicMaterial({ map: crosswalkTexture(), transparent: true, depthWrite: false }));
-      cw.rotation.set(-Math.PI / 2, 0, -ang);
-      cw.position.set(seg.x1 + dx / len * 3.4, .075, seg.z1 + dz / len * 3.4);
-      group.add(cw);
+      appendPlane(batches.crosswalk, seg.width * .92, 2.4,
+        seg.x1 + dx / len * 3.4, .075, seg.z1 + dz / len * 3.4, ang);
     }
+  }
+  const addMergedMesh = (batch, material, name, receiveShadow = false) => {
+    if (!batch.length) return;
+    const geometry = mergeGeometries(batch, false);
+    for (const part of batch) part.dispose();
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = name;
+    mesh.receiveShadow = receiveShadow;
+    group.add(mesh);
+  };
+  addMergedMesh(batches.road, road, 'road-surface', true);
+  addMergedMesh(batches.sidewalk, walk, 'road-sidewalks', true);
+  if (batches.crosswalk.length) {
+    addMergedMesh(batches.crosswalk,
+      new THREE.MeshBasicMaterial({ map: crosswalkTexture(), transparent: true, depthWrite: false }),
+      'road-crosswalks');
   }
   scene.add(group);
 }
