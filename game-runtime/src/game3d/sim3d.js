@@ -2225,9 +2225,15 @@ export class KhaaosSim3D {
     const pulses = Math.floor(this.acidTimer / 10);
     this.acidTimer -= pulses * 10;
     for (let i = 0; i < pulses; i++) {
-      if (this.player.alive) this.#hurtPlayer(1, null, 'acid');
-      for (const bot of this.bots) if (bot.alive) this.#damageBot(bot, 1, null, false, 'acid');
-      this.emit('acidRain', { damage: 1, intervalSeconds: 10 });
+      // Chuva ácida só na ÁREA DE RISCO (veredito Lucas 2026-12-14): fora
+      // da Safe Zone. Dentro do círculo não chove — nem dano, nem evento
+      // p/ quem está seguro. A bordo do trem, imune (mesma regra do ring).
+      const inRisk = (a) => a.alive && !a.trainOnboard
+        && dist2d(a.x, a.z, this.ring.x, this.ring.z) > this.ring.radius;
+      let hit = 0;
+      if (inRisk(this.player)) { this.#hurtPlayer(1, null, 'acid'); hit++; }
+      for (const bot of this.bots) if (inRisk(bot)) { this.#damageBot(bot, 1, null, false, 'acid'); hit++; }
+      if (hit) this.emit('acidRain', { damage: 1, intervalSeconds: 10, exposed: hit });
     }
   }
   #stepTsunami(dt) {
