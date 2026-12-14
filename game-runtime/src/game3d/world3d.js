@@ -17,6 +17,7 @@ import { buildWorldMarks } from './worldmarks3d.js';
 import { buildAmbientHazards } from './hazards3d.js'; // Passo 3 — hazards ambientes visíveis por mundo
 import { buildDistrictDressing } from './districts3d.js'; // Fase 22 — cenários vivos
 import { buildFauna } from './fauna3d.js'; // Task 65 — fauna canônica por mundo (dedo-duro/jacarés/tubarões)
+import { buildBarburhenGhostTown } from './barburhenGhostTown3d.js'; // cidade fantasma: chão modelado/flora/madeira podre
 import { buildInteriors, buildShellHost } from './interiors3d.js'; // Fase 23 — interiores reais
 import { buildTerrain, terrainHeightAt } from './terrain3d.js'; // Fase 23 — relevo do terreno
 import { buildLightShafts } from './lightshafts3d.js'; // Fase 24 — raios de luz pelas janelas
@@ -432,11 +433,12 @@ export function centralPlazaMaterial(scenarioId) {
 function buildRoads(scene, layout, scenarioId = 'CIGKV') {
   const segments = roadSegments(layout);
   if (!segments.length) return; // Fase 58 — mundos de natureza: sem vias
-  const road = roadMaterial();
+  const degraded = scenarioId === 'Barburhen'; // cidade fantasma: via velha
+  const road = roadMaterial({ degraded });
   const surface = biomeSurfaceProfile(scenarioId);
   road.roughness = surface.asphalt;
   road.envMapIntensity = surface.env;
-  const walk = sidewalkMaterial();
+  const walk = sidewalkMaterial({ degraded });
   walk.roughness = Math.min(1, surface.concrete + .06);
   walk.envMapIntensity = surface.env;
   const group = new THREE.Group();
@@ -486,7 +488,7 @@ function buildRoads(scene, layout, scenarioId = 'CIGKV') {
   addMergedMesh(batches.sidewalk, walk, 'road-sidewalks', true);
   if (batches.crosswalk.length) {
     addMergedMesh(batches.crosswalk,
-      new THREE.MeshBasicMaterial({ map: crosswalkTexture(), transparent: true, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: crosswalkTexture(), transparent: true, depthWrite: false, opacity: degraded ? .42 : 1 }),
       'road-crosswalks');
   }
   scene.add(group);
@@ -496,19 +498,23 @@ function buildRoads(scene, layout, scenarioId = 'CIGKV') {
 // Fase 23 — estruturas com casca (interiors3d) têm porta REAL: a porta pintada
 // da fachada é pulada; ruínas (paredes quebradas) também não recebem janelas.
 const KIND_SIGN = { barrack: 'ARMAMENTO', hangar: 'PROVING', warehouse: 'SUPRIMENTOS', building: 'CIVIC', depot: 'MUNIÇÃO', ruin: 'RUÍNA', pavilion: 'QUIOSQUE', tower: 'TORRE', hospital: 'HOSPITAL', police: 'DELEGACIA', sniper: 'SNIPER' };
-let _winMats = null;
-function windowBandMaterials() {
-  if (_winMats) return _winMats;
-  const base = windowsTexture();
-  _winMats = [0.6, 1.4, 2.6].map((rep) => {
+const _winMatsByKind = new Map();
+function windowBandMaterials(scenarioId = 'CIGKV') {
+  const broken = scenarioId === 'Barburhen'; // cidade fantasma: sem janela acesa
+  const key = broken ? 'broken' : 'lit';
+  if (_winMatsByKind.has(key)) return _winMatsByKind.get(key);
+  const base = windowsTexture({ broken });
+  const mats = [0.6, 1.4, 2.6].map((rep) => {
     const map = base.clone(); map.needsUpdate = true;
     map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(rep, 1);
+    if (broken) return new THREE.MeshStandardMaterial({ map, roughness: .92 });
     const em = map.clone(); em.needsUpdate = true; em.repeat.set(rep, 1);
     return new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: '#ffd28a', emissiveIntensity: .5, roughness: .8 });
   });
-  return _winMats;
+  _winMatsByKind.set(key, mats);
+  return mats;
 }
-function buildFacades(scene, layout, shellSet = null) {
+function buildFacades(scene, layout, shellSet = null, scenarioId = 'CIGKV') {
   const concreteDark = concreteMaterial(1.2);
   concreteDark.color = new THREE.Color('#56534e');
   const doorM = new THREE.MeshStandardMaterial({ color: '#2a2c30', roughness: .7, metalness: .3 });
@@ -536,7 +542,7 @@ function buildFacades(scene, layout, shellSet = null) {
         place(frame, d.face, d.u, y - .02, s, .06);
       } else if (d.kind === 'windows') {
         const bucket = d.w < 8 ? 0 : d.w < 18 ? 1 : 2;
-        m = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h), windowBandMaterials()[bucket]);
+        m = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h), windowBandMaterials(scenarioId)[bucket]);
         place(m, d.face, d.u, y, s, .08);
       } else if (d.kind === 'sign') {
         m = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h),
@@ -855,6 +861,22 @@ function scenarioCanopyTint(scenario, rng) {
 function buildNature(scene, layout, rng, q, scenario = null) {
   const free = (x, z, m = 4) => layout.colliders.every(c => x < c.minX - m || x > c.maxX + m || z < c.minZ - m || z > c.maxZ + m);
   const districtClear = (x, z, pad = 8) => layout.districts.every(d => Math.hypot(x - d.cx, z - d.cz) > d.r + pad);
+  // Cidade fantasma: amostragem com viés de vitrine (corredor spawn→centro
+  // + distritos). A dispersão uniforme pela arena 5× foi o que escondeu a
+  // flora na #515 — mesma contagem, presença onde o jogador pousa/caminha.
+  const focusPoint = (span) => {
+    const spawn = layout.playerSpawn ?? { x: 0, z: 0 };
+    const len = Math.hypot(spawn.x, spawn.z) || 1;
+    const ux = -spawn.x / len, uz = -spawn.z / len, vx = -uz, vz = ux;
+    if (rng.next() < .58) {
+      const along = Math.pow(rng.next(), .75) * 200;
+      const lateral = (rng.next() + rng.next() - 1) * (12 + along * .18);
+      return [spawn.x + ux * along + vx * lateral, spawn.z + uz * along + vz * lateral];
+    }
+    const dist = layout.districts[Math.floor(rng.next() * 4) % 4] ?? { cx: 0, cz: 0, r: 120 };
+    const a = rng.next() * Math.PI * 2, r = Math.sqrt(rng.next()) * dist.r * .95;
+    return [dist.cx + Math.cos(a) * r, dist.cz + Math.sin(a) * r];
+  };
 
   // ---- árvores (arquétipo por mundo — identidade W1-W4) ----
   // T71 — densidade pela IDENTIDADE do mundo: Priadus é "A Floresta da
@@ -903,14 +925,16 @@ function buildNature(scene, layout, rng, q, scenario = null) {
   const bushSpots = [];
   let bi = 0; guard = 0;
   while (bi < BUSH && guard++ < Math.max(400, BUSH * 6)) {
-    const x = (rng.next() - .5) * (span - 12), z = (rng.next() - .5) * (span - 12);
+    const [x, z] = barburhen && bi < BUSH * .62
+      ? focusPoint(span)
+      : [(rng.next() - .5) * (span - 12), (rng.next() - .5) * (span - 12)];
     if (!free(x, z, 2.5) || (!barburhen && !districtClear(x, z, 3))) continue;
     const tintHex = scenario
       ? '#' + new THREE.Color(scenarioCanopyTint(scenario, rng)).multiplyScalar(.78).getHexString()
       : '#45542c';
     bushSpots.push({
       x, y: terrainHeightAt(x, z, scenario?.id), z,
-      s: .75 + rng.next() * .6, rot: rng.next() * Math.PI * 2, tint: tintHex,
+      s: (barburhen ? .95 : .75) + rng.next() * .65, rot: rng.next() * Math.PI * 2, tint: tintHex,
     });
     bi++;
   }
@@ -953,7 +977,9 @@ function buildNature(scene, layout, rng, q, scenario = null) {
     const denseSpots = [];
     let di = 0; guard = 0;
     while (di < DENSE && guard++ < DENSE * 14) {
-      const x = (rng.next() - .5) * span, z = (rng.next() - .5) * span;
+      const [x, z] = di < DENSE * .66
+        ? focusPoint(span)
+        : [(rng.next() - .5) * span, (rng.next() - .5) * span];
       if (!free(x, z, 5)) continue;
       if (treeSpots.some((p) => Math.hypot(x - p.x, z - p.z) < 7)) continue;
       if (denseSpots.some((p) => Math.hypot(x - p.x, z - p.z) < 8)) continue;
@@ -980,7 +1006,7 @@ function buildNature(scene, layout, rng, q, scenario = null) {
   // Barburhen — mato de musgo crescendo entre concreto e pátios.
   // Planos cruzados com vento por shader mantêm a silhueta orgânica.
   if (scenario?.id === 'Barburhen') {
-    const SCRUB = Math.round(220 * q.treeFactor * areaScale); // identidade: 150→220 × área
+    const SCRUB = Math.round(228 * q.treeFactor * areaScale); // cidade fantasma: menos, maiores e no corredor
     const scrubGeo = new THREE.PlaneGeometry(.9, 1.35);
     const scrubTex = grassBladeTexture();
     const scrubMats = ['#5d7a34', '#4a6b2f'].map((color) => { // Fase 3 (P1.2) — mato de musgo vivo (era cinza-esverdeado frio)
@@ -999,12 +1025,14 @@ function buildNature(scene, layout, rng, q, scenario = null) {
     const scrubShadowSpots = [];
     let si = 0; guard = 0;
     while (si < SCRUB && guard++ < SCRUB * 14) {
-      const x = (rng.next() - .5) * span, z = (rng.next() - .5) * span;
+      const [x, z] = si < SCRUB * .62
+        ? focusPoint(span)
+        : [(rng.next() - .5) * span, (rng.next() - .5) * span];
       // identidade: mato DENTRO dos distritos também (musgo na cidade);
       // só a fração externa respeita o districtClear histórico
       if (!free(x, z, 1.8)) continue;
       if (si % 20 >= 11 && !districtClear(x, z, 4)) continue;
-      const s = .55 + rng.next() * .8;
+      const s = .78 + rng.next() * .85;
       scrubShadowSpots.push({
         x, z, rot: 0, size: 1.05 * s,
         // ancoragem no RELEVO (contrato F37 do capim): lift 12mm embutido —
@@ -1183,7 +1211,14 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // IDENTIDADE 2026-12-13 — segmentos do terreno por tier: o relevo vive
   // FORA da área jogável (plano exato dentro); low 96→64 segmentos libera
   // ~10k tris p/ densificar Barburhen sem apagar marco (regra dura).
-  const ground = buildTerrain(scenario, { segments: q.grassFactor <= .35 ? 64 : 96 });
+  // Cidade fantasma: o relevo vive FORA da área jogável (plano exato
+  // dentro), então Barburhen financia a microgeometria do primeiro quadro
+  // com segmentos de horizonte (low 64→44, medium 96→64) — técnica, nunca
+  // remoção de marco. High mantém 96.
+  const terrainSegments = scenario.id === 'Barburhen'
+    ? (q.grassFactor <= .35 ? 44 : q.grassFactor < 1 ? 64 : 96)
+    : (q.grassFactor <= .35 ? 64 : 96);
+  const ground = buildTerrain(scenario, { segments: terrainSegments });
   scene.add(ground);
 
   // praça central — Fase 58: asfalto APENAS nos mundos urbanos (cânon README);
@@ -1215,7 +1250,7 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   for (const m of [metalRust, metalBlue, metalGreen, metalGray]) {
     m.roughness = surface.metal; m.metalness = surface.metalness; m.envMapIntensity = surface.env;
   }
-  const winTex = windowsTexture();
+  const winTex = windowsTexture({ broken: scenario.id === 'Barburhen' });
   const crateTex = crateTexture();
 
   const mats = {
@@ -1232,7 +1267,9 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
     silo: metalGray,
     pavilion: metalGreen,
     monolith: (() => { const m = metalBlue.clone(); m.roughness = .4; m.metalness = .6; m.emissive = new THREE.Color('#1a2e3a'); m.emissiveIntensity = .5; return m; })(),
-    building: new THREE.MeshStandardMaterial({ map: winTex, roughness: .8, emissive: '#ffd28a', emissiveMap: winTex, emissiveIntensity: .55 }),
+    building: scenario.id === 'Barburhen'
+      ? new THREE.MeshStandardMaterial({ map: winTex, roughness: .92 }) // fantasma: nada aceso
+      : new THREE.MeshStandardMaterial({ map: winTex, roughness: .8, emissive: '#ffd28a', emissiveMap: winTex, emissiveIntensity: .55 }),
   };
   const containerMats = [metalRust, metalBlue, metalGreen, metalGray];
 
@@ -1276,6 +1313,9 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
       return band;
     },
   });
+  // Barburhen cidade fantasma: chão modelado, flora dominante, madeira
+  // apodrecida e envelhecimento das estruturas (só Barburhen, só visual).
+  buildBarburhenGhostTown(scene, layout, scenario, q);
   // Task 65 — fauna canônica por mundo: ratos/gaivotas/gafanhotos/mosquitos
   // (dedo-duro do README), jacarés (Priadus), tubarões + esqueletos de baleia
   // (Arukheea), moscas (Barburhen), escorpiões (Ckesalth), caranguejos (Arukheea).
@@ -1341,7 +1381,7 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
 
   // Fase 6 — fachadas detalhadas por cima das estruturas (depois dos meshes base)
   // Fase 23 — shells recebem o Set p/ pular porta pintada (agora é vão real)
-  buildFacades(scene, layout, interiors.shells);
+  buildFacades(scene, layout, interiors.shells, scenario.id);
 
   // Fase 24 — raios de luz pelas janelas (poça no piso, respiração suave;
   // 2 draw calls, gate por tier via q.lightFactor)
@@ -1358,21 +1398,53 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // arena 5× lia vazia. Barburhen planta no vão do mundo com contagem
   // ×1,83 (o LOD por chunk protege o frame: full <28 m, hidden ≥110 m).
   const grassSpan = scenario.id === 'Barburhen' ? (layout.size ?? 400) - 16 : 400;
-  const GRASS = Math.max(240, Math.round((scenario.id === 'Barburhen' ? 2800 : 2300) * q.grassFactor));
+  const GRASS = Math.max(240, Math.round((scenario.id === 'Barburhen' ? 2750 : 2300) * q.grassFactor));
   const seedRng = { s: 12345, next() { this.s = (this.s * 1103515245 + 12345) & 0x7fffffff; return this.s / 0x7fffffff; } };
   const grassSpots = []; // {x,z,y,rot,s,sy,tintJitter} — clumps de 6-14 tufos
   let placed = 0, clumps = 0;
+  // Cidade fantasma: vitrine determinística de grama ao redor do pouso e no
+  // corredor (atrás e à frente do spawn) — chunk sorteado deixava o primeiro
+  // quadro sem capim legível. Conta dentro do GRASS, não soma tris.
+  if (scenario.id === 'Barburhen' && layout.playerSpawn) {
+    const spawn = layout.playerSpawn;
+    const len = Math.hypot(spawn.x, spawn.z) || 1;
+    const ux = -spawn.x / len, uz = -spawn.z / len, vx = -uz, vz = ux;
+    for (let i = 0; i < 28 && placed < GRASS; i++) {
+      const along = -18 + i * 3.6;
+      const lateral = (i % 2 ? 1 : -1) * (8 + (i % 5) * 5);
+      const cx = spawn.x + ux * along + vx * lateral;
+      const cz = spawn.z + uz * along + vz * lateral;
+      for (let k = 0; k < 7 && placed < GRASS; k++) {
+        const a = seedRng.next() * Math.PI * 2;
+        const rad = seedRng.next() * 2.6;
+        const x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad;
+        if (layout.colliders.some((c) => x > c.minX - 1 && x < c.maxX + 1 && z > c.minZ - 1 && z < c.maxZ + 1)) continue;
+        const vr = seedRng.next();
+        grassSpots.push({
+          x, z, y: .04 + terrainHeightAt(x, z, scenario.id),
+          rot: seedRng.next() * Math.PI, s: 1.1 + vr * .72, sy: 1.15 + vr * .43, tintJitter: vr,
+        });
+        placed++;
+      }
+    }
+  }
   while (placed < GRASS && clumps++ < GRASS * 2) {
     let cx = (seedRng.next() - .5) * grassSpan, cz = (seedRng.next() - .5) * grassSpan;
     // identidade: quase metade dos clumps nasce nos distritos (musgo/grama
     // tomando a cidade onde o jogador está, não só no vazio entre setores)
-    if (scenario.id === 'Barburhen' && seedRng.next() < .45) {
+    if (scenario.id === 'Barburhen' && seedRng.next() < .68) {
       const a = seedRng.next() * Math.PI * 2;
       const r = Math.sqrt(seedRng.next());
-      if (seedRng.next() < .4) {
-        // corredor do desembarque: grama onde o jogador pousa
-        cx = layout.playerSpawn.x + Math.cos(a) * r * 75;
-        cz = layout.playerSpawn.z + Math.sin(a) * r * 75;
+      if (seedRng.next() < .75) {
+        // corredor do desembarque: faixa spawn→centro (não disco) — grama
+        // legível no primeiro quadro e no caminho que o jogador faz
+        const spawn = layout.playerSpawn;
+        const len = Math.hypot(spawn.x, spawn.z) || 1;
+        const ux = -spawn.x / len, uz = -spawn.z / len, vx = -uz, vz = ux;
+        const along = Math.pow(seedRng.next(), .72) * 150;
+        const lateral = (seedRng.next() + seedRng.next() - 1) * (9 + along * .15);
+        cx = spawn.x + ux * along + vx * lateral;
+        cz = spawn.z + uz * along + vz * lateral;
       } else {
         const d = layout.districts[Math.floor(seedRng.next() * 4) % 4];
         cx = d.cx + Math.cos(a) * r * d.r;
@@ -1392,11 +1464,11 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
       if (!ok) continue;
       const rot = seedRng.next() * Math.PI;
       const vr = seedRng.next();
-      const s = .7 + vr * .75;
+      const s = scenario.id === 'Barburhen' ? 1.02 + vr * .8 : .7 + vr * .75;
       // Fase 23 — grama acompanha o relevo (só muda além da área jogável)
       grassSpots.push({
         x, z, y: .04 + terrainHeightAt(x, z, scenario.id),
-        rot, s, sy: .85 + vr * .4, tintJitter: vr,
+        rot, s, sy: scenario.id === 'Barburhen' ? 1.08 + vr * .5 : .85 + vr * .4, tintJitter: vr,
       });
       placed++;
     }
