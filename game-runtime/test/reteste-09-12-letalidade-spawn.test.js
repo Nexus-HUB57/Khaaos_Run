@@ -140,7 +140,7 @@ test('letalidade-spawn: explosão de frag respeita a proteção de spawn (×0,5)
     const p = sim.player, bot = sim.bots[0];
     p.x = 0; p.z = 100; p.y = 0; p.onGround = true; p.dropPhase = null;
     p.trainOnboard = false;
-    p.armor = 0; p.life = 100; p.zuShieldT = 0; // sem escudo: isola a proteção
+    p.armor = 0; p.life = 100; p.zuShieldT = 0; p.gear.vest = 0; // sem escudo/colete: isola a proteção
     sim.spawnProtectT = protect ? 30 : 0;
     bot.x = 0; bot.z = 88; bot.y = 0; bot.onGround = true; bot.dropPhase = null;
     bot.trainOnboard = false; bot.zuShieldT = 0;

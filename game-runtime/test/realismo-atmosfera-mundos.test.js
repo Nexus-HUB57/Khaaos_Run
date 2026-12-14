@@ -75,7 +75,7 @@ test('cânone: dia claro sem estrela, porto encoberto sem halo laranja, deserto 
 
 test('névoa por mundo com piso de visibilidade (nunca tela preta)', () => {
   // Pins históricos intactos.
-  assert.ok(Math.abs(fogDensityFor('Barburhen') - 0.0036) < 1e-9, 'Barburhen 0,0036 pinado');
+  assert.ok(Math.abs(fogDensityFor('Barburhen') - 0.0036 / Math.sqrt(5)) < 1e-9, 'Fase 12.1: Barburhen 0,0036/√5 (borda de 380 m legível)');
   assert.ok(fogDensityFor('Priadus') > fogDensityFor('Ckesalth'), 'esporos > poeira');
   assert.ok(fogDensityFor('Arukheea') > fogDensityFor('Ckesalth'), 'névoa marinha > poeira');
   for (const id of WORLDS) {

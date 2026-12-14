@@ -29,8 +29,12 @@ export function shieldStatusText({ shieldS, wagonOf, outside, wagons, vehicleWor
   if (!((shieldS ?? 0) > 0)) return null;
   const s = Math.ceil(shieldS);
   const zoneMsg = outside === false ? 'DENTRO DA ZONA SEGURA' : 'ADENTRE A ZONA SEGURA';
-  const wagonTag = wagonOf !== null && wagonOf !== undefined ? `${vehicleWord} ${Number(wagonOf) + 1}/${wagons}` : null;
-  return `${shieldWord} ${s}s // ${wagonTag ? wagonTag + ' // ' : ''}${zoneMsg}`;
+  // Veredito 2026-12-14: o escudo de pouso só existe EM SOLO — exibir
+  // "VAGÃO 1/10" junto de "EM SOLO" é contradição no HUD. O veículo é
+  // vocabulário de bordo; depois do desembarque ele sai do status.
+  // (wagonOf/wagons/vehicleWord seguem na assinatura p/ compatibilidade.)
+  void wagonOf; void wagons; void vehicleWord;
+  return `${shieldWord} ${s}s // ${zoneMsg}`;
 }
 
 // BUG 1 — Reteste 09-12 (portal): texto do status quando o escudo de pouso
@@ -368,7 +372,16 @@ export class HUD {
     const armorTotal = Math.max(0, p.armor + (p.temporaryArmor || 0));
     $('#armorBar').style.width = `${Math.min(100, armorTotal)}%`;
     $('#armorValue').textContent = `${Math.round(armorTotal)}`;
-    $('#armorValue').title = p.temporaryArmor > 0 ? `${Math.round(p.armor)} VD permanente + ${Math.round(p.temporaryArmor)} temporária` : '';
+    // Combate: nível do colete junto ao VD (L1 −25% / L2 −40% / L3 −55% corpo)
+    const vestLv = Math.max(0, Math.min(4, p.gear?.vest ?? 0));
+    const vestEl = $('#vestLabel');
+    if (vestEl) vestEl.textContent = vestLv > 0 ? `VD·L${Math.min(3, vestLv)}` : 'VD';
+    const vestTitle = vestLv > 0
+      ? `Colete L${Math.min(3, vestLv)}: −${[0, 25, 40, 55][Math.min(3, vestLv)]}% dano no corpo (cabeça sem proteção)`
+      : 'Sem colete';
+    $('#armorValue').title = p.temporaryArmor > 0
+      ? `${vestTitle} · ${Math.round(p.armor)} VD + ${Math.round(p.temporaryArmor)} temporária`
+      : vestTitle;
     $('#lifeBar').classList.toggle('low', p.life < 30);
     // Fome (FM) — vitalidade
     const hungerEl = $('#hungerBar');

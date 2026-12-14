@@ -26,7 +26,7 @@ import { RARITIES, ATTACHMENT_COMPAT } from '../shared/weapons.js';
 export const ATTACHMENTS = Object.freeze({
   mira4x: Object.freeze({
     id: 'mira4x', name: 'Mira 4x', short: '4X', socket: 'optic', compatible: ATTACHMENT_COMPAT.mira4x,
-    description: 'Luneta de aumento 4x — ADS aproxima 22% e alcance +8%.',
+    description: 'Luneta de aumento 4x — ADS aproxima 22% (precisão; não estende o alcance máximo da arma).',
   }),
   silenciador: Object.freeze({
     id: 'silenciador', name: 'Silenciador', short: 'SIL', socket: 'muzzle', compatible: ATTACHMENT_COMPAT.silenciador,
@@ -50,7 +50,8 @@ export const ATTACH_SOCKETS = Object.freeze(['muzzle', 'optic', 'mag', 'grip']);
 //             CLASSE da arma (pistola +8, SMG +12, fuzil/sniper +15)
 // spreadMul → multiplicador de dispersão (sim #fire)
 // adsZoom   → multiplicador de FOV em ADS (main3d)
-// rangeMul  → alcance de voo do projétil (sim #spawnBullet)
+// rangeMul  → legado = 1: o teto de alcance do envelope é DURO (combate);
+//             a Mira 4x dá precisão (adsZoom), não metros além do aprovado
 // silenced  → shot event sem clarão + áudio thump abafado (main3d/audio3d)
 export function attachmentStats(attachments = [], weaponId = null) {
   const has = (id) => attachments.includes(id);
@@ -59,7 +60,7 @@ export function attachmentStats(attachments = [], weaponId = null) {
     magBonus: has('magestendida') ? magBonusBase : 0,
     spreadMul: has('gripvertical') ? 0.8 : 1,
     adsZoom: has('mira4x') ? 0.78 : 1,          // 42° → ~33° em ADS
-    rangeMul: has('mira4x') ? 1.08 : 1,
+    rangeMul: 1, // teto duro do envelope — mira4x não fura 30/40/100 m
     silenced: has('silenciador'),
   });
 }

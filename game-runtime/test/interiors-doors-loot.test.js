@@ -134,7 +134,9 @@ test('loot interior: determinismo, mezanino em 2,95, chão em 0,55 e FORA de col
       assert.equal(spot.interior, true);
       if (spot.mezzanine) {
         mezz++;
-        assert.equal(spot.y, 2.95, `${id}: loot do mezanino em y=2,95 (2,4 + 0,55)`);
+        // mezanino 2,95 (2,4 + 0,55); telhado da torre de sniper 11,55
+        // (11 + 0,55, identidade 2026-12-13)
+        assert.ok(spot.y === 2.95 || spot.y === 11.55, `${id}: loot alto em y=2,95 ou 11,55 (${spot.y})`);
         // dentro da LAJE (x/z entre as bordas da pegada da estrutura)
         const s = layout.structures[spot.index];
         assert.ok(Math.abs(spot.x - s.x) < s.w / 2 - .3 && Math.abs(spot.z - s.z) < s.d / 2 - .3,
@@ -400,12 +402,19 @@ test('buildScene: doorPanels registrados (id → grupo) e painel completo (6 pe�
     for (const [doorId, h] of reg.doors) {
       assert.ok(doorId.startsWith('door-'), `${id}: id canônico`);
       // h: controlador de animação { pivot, leaf, openSign, current, target, broken }
-      assert.ok(h.leaf.children.length === 5, `${id}: painel+2 travessas+diagonal+maçaneta`);
+      // Veredito 2026-12-14: peças da folha fundem por material dentro da
+      // própria folha (5 peças → 2–3 meshes, mesma geometria).
+      assert.ok(h.leaf.children.length >= 2 && h.leaf.children.length <= 3,
+        `${id}: folha fundida por material (${h.leaf.children.length} meshes)`);
       assert.ok(h.pivot.children.includes(h.leaf), `${id}: folha pendurada no pivô da dobradiça`);
       assert.equal(h.current, 0, `${id}: fechada no spawn`);
-      const panel = h.leaf.children[0];
-      const p = panel.geometry.parameters;
-      assert.ok(p.height >= 2.2, `${id}: folha da base à verga`);
+      let leafTop = 0;
+      h.leaf.traverse((o) => {
+        if (!o.isMesh) return;
+        o.geometry.computeBoundingBox();
+        leafTop = Math.max(leafTop, o.geometry.boundingBox.max.y + o.position.y);
+      });
+      assert.ok(leafTop >= 2.2, `${id}: folha da base à verga (${leafTop.toFixed(2)} m)`);
 
     }
   }

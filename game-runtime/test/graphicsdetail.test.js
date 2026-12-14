@@ -123,7 +123,7 @@ test('F45 · clutter natural determinístico, fora de rotas, loot, distritos e c
     assert.deepEqual(new Set(spots.map((p) => p.type)), new Set(['stone', 'fallenLog', 'stump', 'fern']),
       `${scenarioId}: quatro famílias naturais presentes`);
     for (const p of spots) {
-      assert.ok(Math.abs(p.x) <= 189 && Math.abs(p.z) <= 189, 'item dentro do campo válido');
+      assert.ok(Math.abs(p.x) <= layout.size / 2 - 11 && Math.abs(p.z) <= layout.size / 2 - 11, 'Fase 12.1: item dentro do campo válido do mundo (189 na escala 1×, 436 no 5×)');
       assert.ok(layout.colliders.every((c) => c.yMin > .5
         || p.x < c.minX - 2 || p.x > c.maxX + 2 || p.z < c.minZ - 2 || p.z > c.maxZ + 2),
       `${p.type}: fora de collider`);
