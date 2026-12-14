@@ -25,7 +25,7 @@ A auditoria verifica a presença e os valores do renderer, de `[SystemSettings]`
 
 O replay `scripts/performance/ue58-fixed-replay.json` permanece fixo: cinco mundos, seed fixa, 600 segundos e 60 operadores por mundo. A comparação nativa deve ser executada com o mesmo cook, resolução, seed, driver e hardware, primeiro com o baseline (`pre-UE58_RENDER_CONTRACT-v1`) e depois com o contrato aplicado (`UE58_RENDER_CONTRACT-v1`).
 
-O sucesso exige todos os limites existentes do replay: Game Thread p95 ≤ 8,33 ms, Render Thread p95 ≤ 8,33 ms, GPU p95 ≤ 16,67 ms, Lumen GPU p95 ≤ 8,33 ms e Nanite fallback ≤ 5%. Além disso, nenhum indicador deve regredir mais de 5% contra o baseline. CSV, GPU Visualizer e Unreal Insights são obrigatórios para o veredito.
+O sucesso exige todos os limites existentes do replay: Server Tick p95 ≤ 33,33 ms, Game Thread p95 ≤ 8,33 ms, Render Thread p95 ≤ 8,33 ms, Client Render p95 ≤ 16,67 ms, GPU p95 ≤ 16,67 ms, Lumen GPU p95 ≤ 8,33 ms, crescimento máximo de memória ≤ 512 MB, hitch persistente ≤ 100 ms e Nanite fallback ≤ 5%. Além disso, média, p50, p95 e máximo de cada métrica devem ficar no máximo 5% acima do baseline. CSV, GPU Visualizer e Unreal Insights são obrigatórios para o veredito.
 
 ## Limitação atual
 

@@ -36,6 +36,22 @@
     "insightsTrace": true,
     "shaderPipelineCache": true
   },
+  "metricContract": {
+    "requiredColumns": [
+      "Game Thread",
+      "Render Thread",
+      "GPU",
+      "Lumen GPU",
+      "Nanite Fallback Percent",
+      "Server Tick",
+      "Client Render",
+      "Memory Growth MB",
+      "Persistent Hitch"
+    ],
+    "baselineStatistics": ["mean", "p50", "p95", "max"],
+    "regressionTolerancePercent": 5,
+    "missingMetricPolicy": "fail_native_acceptance"
+  },
   "acceptance": {
     "serverTickP95Ms": 33.33,
     "gameThreadP95Ms": 8.33,

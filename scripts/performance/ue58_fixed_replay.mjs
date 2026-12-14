@@ -55,14 +55,23 @@ function compareBaseline(current, baseline, maxRegressionPercent) {
   if (!baseline) return null;
   const metrics = {};
   let pass = true;
-  for (const key of ['gameThread', 'renderThread', 'gpu', 'lumenGpu', 'naniteFallback']) {
-    const currentP95 = current.aggregate[key]?.p95Ms ?? null;
-    const baselineP95 = baseline.aggregate[key]?.p95Ms ?? null;
-    const deltaPercent = currentP95 == null || baselineP95 == null || baselineP95 === 0
-      ? null : Number((((currentP95 - baselineP95) / baselineP95) * 100).toFixed(3));
-    const metricPass = deltaPercent != null && deltaPercent <= maxRegressionPercent;
-    if (!metricPass) pass = false;
-    metrics[key] = { baselineP95Ms: baselineP95, currentP95Ms: currentP95, deltaPercent, pass: metricPass };
+  for (const key of [
+    'gameThread', 'renderThread', 'gpu', 'lumenGpu', 'naniteFallback',
+    'serverTick', 'clientRender', 'memoryGrowth', 'persistentHitch',
+  ]) {
+    const currentSummary = current.aggregate[key] ?? {};
+    const baselineSummary = baseline.aggregate[key] ?? {};
+    const deltas = {};
+    for (const statistic of ['meanMs', 'p50Ms', 'p95Ms', 'maxMs']) {
+      const currentValue = currentSummary[statistic] ?? null;
+      const baselineValue = baselineSummary[statistic] ?? null;
+      const deltaPercent = currentValue == null || baselineValue == null || baselineValue === 0
+        ? null : Number((((currentValue - baselineValue) / baselineValue) * 100).toFixed(3));
+      const statisticPass = deltaPercent != null && deltaPercent <= maxRegressionPercent;
+      if (!statisticPass) pass = false;
+      deltas[statistic] = { baseline: baselineValue, current: currentValue, deltaPercent, pass: statisticPass };
+    }
+    metrics[key] = { pass: Object.values(deltas).every((value) => value.pass), statistics: deltas };
   }
   return { schema: 'khaaos.ue58.fixed-replay.baseline-comparison/v1', source: baseline.file, maxRegressionPercent, pass, metrics };
 }
@@ -94,8 +103,15 @@ function parseCsvMetrics(file) {
     gpu: findMetric(headers, [/gpu\s*frame/, /gpu\s*ms/, /^gpu$/]),
     lumenGpu: findMetric(headers, [/lumen\s*gpu/, /lumen\s*ms/]),
     naniteFallback: findMetric(headers, [/nanite\s*fallback/, /fallback\s*percent/]),
+    serverTick: findMetric(headers, [/server\s*tick/, /servertick/]),
+    clientRender: findMetric(headers, [/client\s*render/, /clientrender/]),
+    memoryGrowth: findMetric(headers, [/memory\s*growth/, /memorygrowth/]),
+    persistentHitch: findMetric(headers, [/persistent\s*hitch/, /persistenthitch/]),
   };
-  const values = { gameThread: [], renderThread: [], gpu: [], lumenGpu: [], naniteFallback: [] };
+  const values = {
+    gameThread: [], renderThread: [], gpu: [], lumenGpu: [], naniteFallback: [],
+    serverTick: [], clientRender: [], memoryGrowth: [], persistentHitch: [],
+  };
   for (const line of lines.slice(1)) {
     const cells = splitCsv(line);
     for (const key of Object.keys(indexes)) {
@@ -118,7 +134,7 @@ function collectMetrics(outputDir) {
   const csv = listFiles(outputDir).filter((file) => file.toLowerCase().endsWith('.csv'));
   const parsed = csv.map(parseCsvMetrics).filter(Boolean);
   const aggregate = {};
-  for (const key of ['gameThread', 'renderThread', 'gpu', 'lumenGpu', 'naniteFallback']) {
+  for (const key of ['gameThread', 'renderThread', 'gpu', 'lumenGpu', 'naniteFallback', 'serverTick', 'clientRender', 'memoryGrowth', 'persistentHitch']) {
     const values = parsed.flatMap((entry) => entry.values[key]);
     aggregate[key] = metricSummary(values);
   }
@@ -143,11 +159,19 @@ function evaluateAcceptance(replay, metrics, baselineComparison = null) {
     gpuP95Ms: aggregate.gpu.p95Ms,
     lumenGpuP95Ms: aggregate.lumenGpu.p95Ms,
     naniteFallbackP95Percent: aggregate.naniteFallback.p95Ms,
+    serverTickP95Ms: aggregate.serverTick.p95Ms,
+    clientRenderP95Ms: aggregate.clientRender.p95Ms,
+    memoryGrowthMaxMb: aggregate.memoryGrowth.maxMs,
+    persistentHitchMaxMs: aggregate.persistentHitch.maxMs,
   };
   const gates = {
     gameThread: measured.gameThreadP95Ms != null && measured.gameThreadP95Ms <= acceptance.gameThreadP95Ms,
     renderThread: measured.renderThreadP95Ms != null && measured.renderThreadP95Ms <= acceptance.renderThreadP95Ms,
     gpu: measured.gpuP95Ms != null && measured.gpuP95Ms <= acceptance.gpuP95Ms,
+    serverTick: measured.serverTickP95Ms == null ? null : measured.serverTickP95Ms <= acceptance.serverTickP95Ms,
+    clientRender: measured.clientRenderP95Ms == null ? null : measured.clientRenderP95Ms <= acceptance.clientRenderP95Ms,
+    memoryGrowth: measured.memoryGrowthMaxMb == null ? null : measured.memoryGrowthMaxMb <= acceptance.maxMemoryGrowthMb,
+    persistentHitch: measured.persistentHitchMaxMs == null ? null : measured.persistentHitchMaxMs <= acceptance.persistentHitchMs,
     lumenConfiguration: replay.features?.lumen === true && replay.capture?.gpuVisualizer === true,
     naniteConfiguration: replay.features?.nanite === true && replay.capture?.statUnitGraph === true,
     lumenGpu: measured.lumenGpuP95Ms == null ? null : measured.lumenGpuP95Ms <= acceptance.lumen.maxGpuP95Ms,
@@ -160,6 +184,10 @@ function evaluateAcceptance(replay, metrics, baselineComparison = null) {
       gameThreadP95Ms: acceptance.gameThreadP95Ms ?? null,
       renderThreadP95Ms: acceptance.renderThreadP95Ms ?? null,
       gpuP95Ms: acceptance.gpuP95Ms ?? null,
+      serverTickP95Ms: acceptance.serverTickP95Ms ?? null,
+      clientRenderP95Ms: acceptance.clientRenderP95Ms ?? null,
+      maxMemoryGrowthMb: acceptance.maxMemoryGrowthMb ?? null,
+      persistentHitchMs: acceptance.persistentHitchMs ?? null,
       lumenGpuP95Ms: acceptance.lumen?.maxGpuP95Ms ?? null,
       naniteFallbackPercent: acceptance.nanite?.maxFallbackPercent ?? null,
     },
@@ -184,6 +212,9 @@ function run() {
   const baselineDir = baselineDirArg ? path.resolve(ROOT, baselineDirArg) : null;
   const writeBaseline = hasFlag('write-baseline') || process.env.UE5_REPLAY_WRITE_BASELINE === '1';
   const maxRegressionPercent = numeric(arg('max-regression-percent', process.env.UE5_REPLAY_MAX_REGRESSION_PERCENT || '5')) ?? 5;
+  if (!Number.isFinite(maxRegressionPercent) || maxRegressionPercent < 0 || maxRegressionPercent > 100) {
+    throw new Error(`max-regression-percent deve estar entre 0 e 100; recebido: ${maxRegressionPercent}`);
+  }
   fs.mkdirSync(outputDir, { recursive: true });
   const manifest = {
     schema: 'khaaos.ue58.fixed-replay.run/v1',

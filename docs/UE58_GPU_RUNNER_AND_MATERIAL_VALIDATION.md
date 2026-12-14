@@ -49,7 +49,7 @@ gh variable set UE5_REPLAY_WRITE_BASELINE --repo Nexus-HUB57/Khaaos_Run --body 1
 gh variable set UE5_REPLAY_WRITE_BASELINE --repo Nexus-HUB57/Khaaos_Run --body 0
 ```
 
-O replay grava `replay-result.json`, `baseline-metrics.json` (quando solicitado) e deltas p95 por Game Thread, Render Thread, GPU, Lumen e Nanite. Um delta positivo representa regressão; acima de 5% falha o gate comparativo. A primeira captura pode ter `baselineStatus=NOT_PROVISIONED`, mas não é um aceite de otimização comparativa até o baseline ser preservado.
+O replay grava `replay-result.json`, `baseline-metrics.json` (quando solicitado) e deltas de média, p50, p95 e máximo para Game Thread, Render Thread, GPU, Lumen, Nanite, Server Tick, Client Render, memória e hitches. Um delta positivo representa regressão; acima de 5% falha o gate comparativo. A primeira captura pode ter `baselineStatus=NOT_PROVISIONED`, mas não é um aceite de otimização comparativa até o baseline ser preservado.
 
 A instalação automática do driver NVIDIA é opt-in (`INSTALL_NVIDIA_DRIVER=1`) porque pode exigir reboot e depende da imagem Ubuntu/GPU. O script falha com mensagem explícita quando `GPU_REQUIRED=1` e não há `nvidia-smi`; não simula GPU.
 
