@@ -29,8 +29,12 @@ export function shieldStatusText({ shieldS, wagonOf, outside, wagons, vehicleWor
   if (!((shieldS ?? 0) > 0)) return null;
   const s = Math.ceil(shieldS);
   const zoneMsg = outside === false ? 'DENTRO DA ZONA SEGURA' : 'ADENTRE A ZONA SEGURA';
-  const wagonTag = wagonOf !== null && wagonOf !== undefined ? `${vehicleWord} ${Number(wagonOf) + 1}/${wagons}` : null;
-  return `${shieldWord} ${s}s // ${wagonTag ? wagonTag + ' // ' : ''}${zoneMsg}`;
+  // Veredito 2026-12-14: o escudo de pouso só existe EM SOLO — exibir
+  // "VAGÃO 1/10" junto de "EM SOLO" é contradição no HUD. O veículo é
+  // vocabulário de bordo; depois do desembarque ele sai do status.
+  // (wagonOf/wagons/vehicleWord seguem na assinatura p/ compatibilidade.)
+  void wagonOf; void wagons; void vehicleWord;
+  return `${shieldWord} ${s}s // ${zoneMsg}`;
 }
 
 // BUG 1 — Reteste 09-12 (portal): texto do status quando o escudo de pouso
