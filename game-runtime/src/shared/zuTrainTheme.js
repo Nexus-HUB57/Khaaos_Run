@@ -94,7 +94,7 @@ export const ZU_TRAIN_THEMES = Object.freeze({
     // Priadus de Barburhen, onde o acento é verde-ácido). Estação tomada por
     // vegetação; luz verde filtrada; névoa entrando na estação.
     body: 0x2e4a33, bodyMetal: 0.45, bodyRough: 0.7,
-    livery: 0x4a3220, liveryEmissive: 0x1e1408, // derivado: mangue escurecida
+    livery: 0x4a3220, liveryEmissive: 0x1e1408, // derivado: mangue escurecido
     stripe: 0x7a4a8c,
     seatPlayer: 0x4a3220,
     interiorLight: 0x9dbb8a, windowGlow: 0x7ed957, // derivado: verde filtrado clareado
