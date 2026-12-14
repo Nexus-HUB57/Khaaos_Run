@@ -52,6 +52,14 @@ este documento e as decisões registradas do Lucas prevalecem.
   NÃO é o site ao vivo.
 - **Nenhum marco sai do cenário para ganhar FPS.** Ajusta-se distância de
   desenho, detalhe ou textura — nunca se apaga identidade.
+- **Roadmap eficiente e diretrizes da noite de 2026-12-13:** a sequência
+  vigente (Barburhen cidade fantasma → CIGKV → Priadus/Ckesalth/Arukheea 5×
+  com identidade na mesma frente → Fase 10 → Fase 11 → Fase 7) e as regras
+  de experiência real, coerência completa de bioma, cidade fantasma, chuva
+  com gotas e fauna perfeita controlada por IA sem aleatoriedade estão
+  registradas no
+  [roadmap canônico](../docs/ROADMAP_KHAAOS_RUN_DEVS_PHD_2026-12.md#roadmap-eficiente-e-aplicável-aprovado-pelo-lucas-2026-12-13)
+  e vinculam todas as frentes.
 - **Reporte honesto:** separar o que foi provado, o que só foi instrumentado e
   o que ainda precisa dos olhos/ouvidos do Lucas no celular. Nunca suavizar
   falha, teste não executado ou causa não confirmada.
@@ -120,7 +128,8 @@ Como a diretriz opera, sem burocracia vazia:
 
 ## Frentes em andamento (2026-12-13)
 
-- **Fase 12.1 — Barburhen 5×:** com o Ben57 AI.
+- **Barburhen cidade fantasma:** com o Ben57 AI-1 (Fase 12.1 e identidade
+  #515 mergeadas e retestadas; veredito do Lucas virou esta frente).
 - **Painel de Desenvolvimento / Centro de Comando:** com o segundo agente.
 - Banco PostgreSQL do staging no Render: descartável por design, expira em
   25/12/2026 sem upgrade e sem transferência (auditoria de 2026-12-13).
