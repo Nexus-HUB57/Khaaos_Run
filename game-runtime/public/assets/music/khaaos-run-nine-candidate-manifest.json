@@ -1,0 +1,780 @@
+{
+  "package": "Khaaos Run — nine original KTD-inspired instrumental candidates",
+  "version": "candidate-1",
+  "status": "candidate_not_approved",
+  "tracks": [
+    {
+      "filename": "gcodegames-top-run-the-world.mp3",
+      "title": "Run the World",
+      "intended_use": "Plataforma gcodegames.top",
+      "status": "candidate_not_approved",
+      "format": "MP3",
+      "duration_seconds": 87.092,
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "size_bytes": 2097982,
+      "sha256": "364d970c92229a66dc9f0f145d62d79d5c58e17dd936f4cf6c0c4cde31f9544a",
+      "requested_duration_seconds": 90,
+      "generation_request_utc": "2026-12-14T17:24:40Z",
+      "generation_prompt": "Instrumental only, no vocals. Create a 90-second original loop-friendly game track at 96 BPM in E minor. Cinematic boom-bap / old-school hip-hop with a confident, human head-nod swing, inspired by the resilient spirit of KTD without copying any existing song. Energetic digital frontier and launch-platform atmosphere: crisp dry kick and snare, warm round bass, subtle vinyl texture, bright modular synth pulses and a short memorable brass-like synth motif. Medium-dense, focused, bold and inviting; polished wide stereo game mix. Open with a two-bar pulse, build into a steady groove, lift with layered synth accents, then return to the opening groove and finish cleanly on a loop-ready musical phrase. No recognizable samples, no vocals.",
+      "requested_bpm": 96,
+      "requested_key": "E minor",
+      "audio_derived_analysis": {
+        "tempo": {
+          "beat_track_estimate_bpm": 172.27,
+          "tempogram_estimate_bpm": 172.27,
+          "onset_autocorrelation_candidates": [
+            {
+              "bpm": 57.42,
+              "acf_score": 0.6526
+            },
+            {
+              "bpm": 172.27,
+              "acf_score": 0.648
+            },
+            {
+              "bpm": 86.13,
+              "acf_score": 0.6285
+            },
+            {
+              "bpm": 112.35,
+              "acf_score": 0.2879
+            },
+            {
+              "bpm": 117.45,
+              "acf_score": 0.28
+            },
+            {
+              "bpm": 161.5,
+              "acf_score": 0.2315
+            }
+          ],
+          "beat_count": 240,
+          "assessment": "ambiguous_half_double_or_subdivision",
+          "note": "Medium-low; peak set includes 57.42, 172.27 and 86.13 BPM; no unique pulse is defensible."
+        },
+        "key": {
+          "estimate": "C# major",
+          "profile_correlation_score": 0.7744,
+          "runner_up": "G# major",
+          "runner_up_score": 0.6592,
+          "score_margin": 0.1153,
+          "section_estimates": [
+            {
+              "section": "intro",
+              "key": "C# major",
+              "score": 0.7675,
+              "runner_up": "A# minor",
+              "runner_up_score": 0.687
+            },
+            {
+              "section": "middle",
+              "key": "C# major",
+              "score": 0.8415,
+              "runner_up": "G# major",
+              "runner_up_score": 0.6841
+            },
+            {
+              "section": "outro",
+              "key": "C# major",
+              "score": 0.5618,
+              "runner_up": "F# major",
+              "runner_up_score": 0.5068
+            }
+          ],
+          "interpretation": "medium; C# major leads globally, but outro favors F# major."
+        }
+      }
+    },
+    {
+      "filename": "wari-bankhaaos-ledger-of-fire.mp3",
+      "title": "Ledger of Fire",
+      "intended_use": "War’I + Bankhaaos",
+      "status": "candidate_not_approved",
+      "format": "MP3",
+      "duration_seconds": 89.522,
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "size_bytes": 2156288,
+      "sha256": "d574a3e81ae5fabb2b3c8c797b4d6786bbcf2fa081c9e7a450abe6fe5d2fd478",
+      "requested_duration_seconds": 90,
+      "generation_request_utc": "2026-12-14T17:24:40Z",
+      "generation_prompt": "Instrumental only, no vocals. Create a 90-second original loop-friendly track at 88 BPM in D minor. Gritty cinematic boom-bap / old-school hip-hop with a measured human swing, carrying the inspirational resilience and hard-won dignity associated with KTD, but entirely new musical material. Evoke War’I and Bankhaaos: a high-stakes ledger, earned currency, tactical choices and controlled power. Dry punchy kick and snare, deep rounded bass, muted piano ostinato, restrained metallic clinks and low analog synth pulses; dark-gold palette, sparse-to-medium density, deliberate and commanding rather than frantic. Studio-clean mix with tight low end and spacious restrained reverb. Start with a stamped rhythmic motif, add bass and drums, rise into a tense melodic crest, then settle back to the core groove with a clean loop-friendly ending. No recognizable samples, no vocals.",
+      "requested_bpm": 88,
+      "requested_key": "D minor",
+      "audio_derived_analysis": {
+        "tempo": {
+          "beat_track_estimate_bpm": 89.1,
+          "tempogram_estimate_bpm": 89.1,
+          "onset_autocorrelation_candidates": [
+            {
+              "bpm": 89.1,
+              "acf_score": 0.6475
+            },
+            {
+              "bpm": 58.73,
+              "acf_score": 0.5091
+            },
+            {
+              "bpm": 172.27,
+              "acf_score": 0.4549
+            },
+            {
+              "bpm": 184.57,
+              "acf_score": 0.4368
+            },
+            {
+              "bpm": 92.29,
+              "acf_score": 0.2642
+            },
+            {
+              "bpm": 161.5,
+              "acf_score": 0.0578
+            }
+          ],
+          "beat_count": 122,
+          "assessment": "convergent",
+          "note": "Beat-tracker and top autocorrelation peak agree at 89.10 BPM."
+        },
+        "key": {
+          "estimate": "F# minor",
+          "profile_correlation_score": 0.5803,
+          "runner_up": "F# major",
+          "runner_up_score": 0.4359,
+          "score_margin": 0.1445,
+          "section_estimates": [
+            {
+              "section": "intro",
+              "key": "F# minor",
+              "score": 0.6357,
+              "runner_up": "F# major",
+              "runner_up_score": 0.4597
+            },
+            {
+              "section": "middle",
+              "key": "F# minor",
+              "score": 0.6328,
+              "runner_up": "F# major",
+              "runner_up_score": 0.5233
+            },
+            {
+              "section": "outro",
+              "key": "F# minor",
+              "score": 0.4534,
+              "runner_up": "F# major",
+              "runner_up_score": 0.3138
+            }
+          ],
+          "interpretation": "medium; F# minor leads globally and across the analyzed sections."
+        }
+      }
+    },
+    {
+      "filename": "zu-the-last-train-out.mp3",
+      "title": "The Last Train Out",
+      "intended_use": "Zu / trem",
+      "status": "candidate_not_approved",
+      "format": "MP3",
+      "duration_seconds": 89.835,
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "size_bytes": 2163811,
+      "sha256": "e9278a7e38d2eac60377328d8e165f5e886d1fb9c230612de6fc3da7366c6836",
+      "requested_duration_seconds": 90,
+      "generation_request_utc": "2026-12-14T17:24:41Z",
+      "generation_prompt": "Instrumental only, no vocals. Create a 90-second original loop-friendly game cue at 102 BPM in A minor. Human-swing boom-bap meets cinematic rail-motion tension, inspired by KTD's perseverance and old-school rhythmic backbone without borrowing any existing composition. The Zu train feels inhabited, immense and in motion: dry kick-snare groove, rolling warm bass, subtly syncopated wheel-like percussion, muted piano chords, distant metallic resonance and a rising two-note synth signal. Medium density, purposeful forward momentum with a shadow of danger and hope. Wide cinematic space over a close, punchy rhythm section; high-quality polished mix. Begin with a quiet rail pulse, let drums and bass lock into a steady ride, briefly intensify with layered strings/synth, then return to the initial groove for a smooth loop-ready ending. No literal sound effects, no recognizable samples, no vocals.",
+      "requested_bpm": 102,
+      "requested_key": "A minor",
+      "audio_derived_analysis": {
+        "tempo": {
+          "beat_track_estimate_bpm": 103.36,
+          "tempogram_estimate_bpm": 103.36,
+          "onset_autocorrelation_candidates": [
+            {
+              "bpm": 50.67,
+              "acf_score": 0.527
+            },
+            {
+              "bpm": 103.36,
+              "acf_score": 0.5108
+            },
+            {
+              "bpm": 68.0,
+              "acf_score": 0.4832
+            },
+            {
+              "bpm": 198.77,
+              "acf_score": 0.4708
+            },
+            {
+              "bpm": 99.38,
+              "acf_score": 0.3792
+            },
+            {
+              "bpm": 215.33,
+              "acf_score": 0.3386
+            }
+          ],
+          "beat_count": 148,
+          "assessment": "half_time_ambiguity",
+          "note": "Beat-tracker gives 103.36 BPM; autocorrelation also has a strong 50.67 BPM alternative."
+        },
+        "key": {
+          "estimate": "F minor",
+          "profile_correlation_score": 0.7382,
+          "runner_up": "F major",
+          "runner_up_score": 0.4361,
+          "score_margin": 0.3022,
+          "section_estimates": [
+            {
+              "section": "intro",
+              "key": "F minor",
+              "score": 0.7366,
+              "runner_up": "G# major",
+              "runner_up_score": 0.4389
+            },
+            {
+              "section": "middle",
+              "key": "F minor",
+              "score": 0.7591,
+              "runner_up": "F major",
+              "runner_up_score": 0.4074
+            },
+            {
+              "section": "outro",
+              "key": "F minor",
+              "score": 0.7527,
+              "runner_up": "F major",
+              "runner_up_score": 0.4166
+            }
+          ],
+          "interpretation": "high; F minor leads strongly and is consistent across sections."
+        }
+      }
+    },
+    {
+      "filename": "khaaos-run-one-chance-one-legacy.mp3",
+      "title": "One Chance, One Legacy",
+      "intended_use": "Divulgação / marketing",
+      "status": "candidate_not_approved",
+      "format": "MP3",
+      "duration_seconds": 87.223,
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "size_bytes": 2101117,
+      "sha256": "96cfb12de86725def445a27f686d42cf4b1148f82fd0cafb6c9618fb571b2a15",
+      "requested_duration_seconds": 90,
+      "generation_request_utc": "2026-12-14T17:24:41Z",
+      "generation_prompt": "Instrumental only, no vocals. Create a 90-second original promotional anthem at 100 BPM in G minor. Uplifting cinematic boom-bap / old-school hip-hop with a strong human swing, carrying KTD's inspirational resilience and legacy-minded spirit without imitating existing music. Make it feel like a bold invitation to a battle royale: dry cracking snare, powerful kick, warm bass, triumphant brass-like synth stabs, rising strings and a concise original four-note hook. Dynamic but not overcrowded, confident, urgent and hopeful. Modern trailer polish with an intimate rhythmic core, wide stereo image and clean transients. Open with a restrained hook, bring in the beat, build toward a memorable full-energy peak, then land back on the groove with a loop-friendly resolution. No spoken words, no recognizable samples, no vocals.",
+      "requested_bpm": 100,
+      "requested_key": "G minor",
+      "audio_derived_analysis": {
+        "tempo": {
+          "beat_track_estimate_bpm": 103.36,
+          "tempogram_estimate_bpm": 103.36,
+          "onset_autocorrelation_candidates": [
+            {
+              "bpm": 52.73,
+              "acf_score": 0.7434
+            },
+            {
+              "bpm": 69.84,
+              "acf_score": 0.713
+            },
+            {
+              "bpm": 215.33,
+              "acf_score": 0.6607
+            },
+            {
+              "bpm": 103.36,
+              "acf_score": 0.6224
+            },
+            {
+              "bpm": 107.67,
+              "acf_score": 0.5097
+            },
+            {
+              "bpm": 198.77,
+              "acf_score": 0.4554
+            }
+          ],
+          "beat_count": 134,
+          "assessment": "multiple_competing_peaks",
+          "note": "Beat-tracker gives 103.36 BPM; onset autocorrelation has several competing peaks, including 52.73 and 69.84 BPM."
+        },
+        "key": {
+          "estimate": "C# minor",
+          "profile_correlation_score": 0.8318,
+          "runner_up": "C# major",
+          "runner_up_score": 0.647,
+          "score_margin": 0.1847,
+          "section_estimates": [
+            {
+              "section": "intro",
+              "key": "C# minor",
+              "score": 0.7155,
+              "runner_up": "C# major",
+              "runner_up_score": 0.4982
+            },
+            {
+              "section": "middle",
+              "key": "C# minor",
+              "score": 0.8039,
+              "runner_up": "C# major",
+              "runner_up_score": 0.6811
+            },
+            {
+              "section": "outro",
+              "key": "C# minor",
+              "score": 0.832,
+              "runner_up": "C# major",
+              "runner_up_score": 0.6445
+            }
+          ],
+          "interpretation": "high; C# minor leads strongly and is consistent across sections."
+        }
+      }
+    },
+    {
+      "filename": "cigkv-pressure-forged.mp3",
+      "title": "Pressure Forged",
+      "intended_use": "Mundo CIGKV",
+      "status": "candidate_not_approved",
+      "format": "MP3",
+      "duration_seconds": 86.726,
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "size_bytes": 2089205,
+      "sha256": "fc8189fcedc58bcc3515e1907a6245dc386183f7ca377cac76aee0dbf6beab2c",
+      "requested_duration_seconds": 90,
+      "generation_request_utc": "2026-12-14T17:24:41Z",
+      "generation_prompt": "Instrumental only, no vocals. Create a 90-second original loop-friendly game track at 94 BPM in C minor. Disciplined cinematic boom-bap with human swing and old-school hip-hop foundations, inspired by KTD's perseverance but with a wholly original melody. CIGKV is a pressure-forging training ground: dry precise kick and snare, steady deep bass, clipped piano chords, restrained orchestral pulses and subtle metallic synth accents. Focused, tactical, determined, medium-sparse arrangement with space for gameplay. Tight close-mic drums, clean studio production and restrained dark-room reverb. Start with a measured heartbeat-like rhythm, add bass and layers gradually, reach a controlled motivational crest, then strip back to the initial groove for a clean loop point. No recognizable samples, no vocals.",
+      "requested_bpm": 94,
+      "requested_key": "C minor",
+      "audio_derived_analysis": {
+        "tempo": {
+          "beat_track_estimate_bpm": 123.05,
+          "tempogram_estimate_bpm": 123.05,
+          "onset_autocorrelation_candidates": [
+            {
+              "bpm": 92.29,
+              "acf_score": 0.4452
+            },
+            {
+              "bpm": 123.05,
+              "acf_score": 0.4434
+            },
+            {
+              "bpm": 61.52,
+              "acf_score": 0.3608
+            },
+            {
+              "bpm": 184.57,
+              "acf_score": 0.3192
+            },
+            {
+              "bpm": 73.83,
+              "acf_score": 0.315
+            },
+            {
+              "bpm": 52.73,
+              "acf_score": 0.2931
+            }
+          ],
+          "beat_count": 173,
+          "assessment": "method_disagreement",
+          "note": "Beat-tracker gives 123.05 BPM; strongest autocorrelation candidate is 92.29 BPM, so no single estimate is promoted."
+        },
+        "key": {
+          "estimate": "C# minor",
+          "profile_correlation_score": 0.6049,
+          "runner_up": "C# major",
+          "runner_up_score": 0.5761,
+          "score_margin": 0.0288,
+          "section_estimates": [
+            {
+              "section": "intro",
+              "key": "C# minor",
+              "score": 0.5323,
+              "runner_up": "C# major",
+              "runner_up_score": 0.4744
+            },
+            {
+              "section": "middle",
+              "key": "C# minor",
+              "score": 0.7045,
+              "runner_up": "C# major",
+              "runner_up_score": 0.6097
+            },
+            {
+              "section": "outro",
+              "key": "C# major",
+              "score": 0.5406,
+              "runner_up": "C# minor",
+              "runner_up_score": 0.5292
+            }
+          ],
+          "interpretation": "low; C# minor and C# major are close; the outro reverses their order."
+        }
+      }
+    },
+    {
+      "filename": "barburhen-fireline-oath.mp3",
+      "title": "Fireline Oath",
+      "intended_use": "Mundo Barburhen",
+      "status": "candidate_not_approved",
+      "format": "MP3",
+      "duration_seconds": 92.787,
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "size_bytes": 2234655,
+      "sha256": "0b583606fbb1cd43ddaa4c3c080cb6ea0c169d2fe46f59893f6246a8e843efa1",
+      "requested_duration_seconds": 90,
+      "generation_request_utc": "2026-12-14T17:24:42Z",
+      "generation_prompt": "Instrumental only, no vocals. Create a 90-second original loop-friendly game track at 104 BPM in F-sharp minor. Urgent, cinematic boom-bap / old-school hip-hop with a tough human swing, evoking KTD's fire-tested resilience while avoiding any copied song. Barburhen is a devastated fire-and-acid-rain battleground: dry forceful kick and snare, gritty low bass, distorted low synth, tense bowed-string pulses and sparse ember-bright brass stabs. Dense at the peak but keep a clear rhythmic lane for combat; fierce, dangerous and defiant, not horror. Wide cinematic atmosphere over punchy centered drums; polished game mix. Start with smoldering pulse, build into a driving groove, surge into a controlled full-band climax, then return to the pulse with a loop-friendly ending. No recognizable samples, no vocals.",
+      "requested_bpm": 104,
+      "requested_key": "F-sharp minor",
+      "audio_derived_analysis": {
+        "tempo": {
+          "beat_track_estimate_bpm": 103.36,
+          "tempogram_estimate_bpm": 103.36,
+          "onset_autocorrelation_candidates": [
+            {
+              "bpm": 103.36,
+              "acf_score": 0.5819
+            },
+            {
+              "bpm": 51.68,
+              "acf_score": 0.5195
+            },
+            {
+              "bpm": 69.84,
+              "acf_score": 0.4761
+            },
+            {
+              "bpm": 215.33,
+              "acf_score": 0.4229
+            },
+            {
+              "bpm": 198.77,
+              "acf_score": 0.3606
+            },
+            {
+              "bpm": 107.67,
+              "acf_score": 0.3225
+            }
+          ],
+          "beat_count": 156,
+          "assessment": "convergent_with_half_time",
+          "note": "Beat-tracker and strongest autocorrelation agree at 103.36 BPM; 51.68 BPM is a half-time alternative."
+        },
+        "key": {
+          "estimate": "E major",
+          "profile_correlation_score": 0.6337,
+          "runner_up": "C# minor",
+          "runner_up_score": 0.6207,
+          "score_margin": 0.013,
+          "section_estimates": [
+            {
+              "section": "intro",
+              "key": "E major",
+              "score": 0.7087,
+              "runner_up": "C# minor",
+              "runner_up_score": 0.5981
+            },
+            {
+              "section": "middle",
+              "key": "C# minor",
+              "score": 0.556,
+              "runner_up": "D# minor",
+              "runner_up_score": 0.4748
+            },
+            {
+              "section": "outro",
+              "key": "E major",
+              "score": 0.6529,
+              "runner_up": "C# minor",
+              "runner_up_score": 0.5825
+            }
+          ],
+          "interpretation": "low; E major and its relative C# minor are nearly tied, with section changes."
+        }
+      }
+    },
+    {
+      "filename": "priadus-roots-in-the-dark.mp3",
+      "title": "Roots in the Dark",
+      "intended_use": "Mundo Priadus",
+      "status": "candidate_not_approved",
+      "format": "MP3",
+      "duration_seconds": 86.883,
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "size_bytes": 2092967,
+      "sha256": "843acb4716a2cbcec416ca4352b6fd489ad324c3a104196ed4ebef16c16a355e",
+      "requested_duration_seconds": 90,
+      "generation_request_utc": "2026-12-14T17:24:42Z",
+      "generation_prompt": "Instrumental only, no vocals. Create a 90-second original loop-friendly game track at 82 BPM in B minor. Atmospheric old-school boom-bap with subtle human swing and the soulful resilience of KTD, expressed in entirely original music. Priadus is a dark forest of mangroves, coral domes, water and spore mist: soft dry kick and brushed snare, deep woody bass, dusky electric piano, plucked organic textures, distant airy pads and a restrained three-note motif. Mysterious, watchful and quietly courageous, spacious rather than busy. Deep forest ambience without literal sound effects, warm low mids and long soft reverb tails, clean mix. Begin with sparse keys, ease into a restrained beat, bloom into a luminous but shadowed passage, then thin back to the opening groove for a smooth loop. No recognizable samples, no vocals.",
+      "requested_bpm": 82,
+      "requested_key": "B minor",
+      "audio_derived_analysis": {
+        "tempo": {
+          "beat_track_estimate_bpm": 80.75,
+          "tempogram_estimate_bpm": 80.75,
+          "onset_autocorrelation_candidates": [
+            {
+              "bpm": 80.75,
+              "acf_score": 0.3498
+            },
+            {
+              "bpm": 53.83,
+              "acf_score": 0.1603
+            },
+            {
+              "bpm": 161.5,
+              "acf_score": 0.1335
+            },
+            {
+              "bpm": 99.38,
+              "acf_score": 0.0776
+            },
+            {
+              "bpm": 86.13,
+              "acf_score": 0.0753
+            },
+            {
+              "bpm": 152.0,
+              "acf_score": 0.0732
+            }
+          ],
+          "beat_count": 95,
+          "assessment": "convergent",
+          "note": "Beat-tracker and leading autocorrelation estimate agree at 80.75 BPM."
+        },
+        "key": {
+          "estimate": "D# minor",
+          "profile_correlation_score": 0.824,
+          "runner_up": "D# major",
+          "runner_up_score": 0.5823,
+          "score_margin": 0.2416,
+          "section_estimates": [
+            {
+              "section": "intro",
+              "key": "D# minor",
+              "score": 0.8025,
+              "runner_up": "B major",
+              "runner_up_score": 0.7579
+            },
+            {
+              "section": "middle",
+              "key": "D# minor",
+              "score": 0.7983,
+              "runner_up": "D# major",
+              "runner_up_score": 0.6783
+            },
+            {
+              "section": "outro",
+              "key": "G# minor",
+              "score": 0.6128,
+              "runner_up": "D# minor",
+              "runner_up_score": 0.5455
+            }
+          ],
+          "interpretation": "medium; D# minor leads globally, but the outro favors G# minor."
+        }
+      }
+    },
+    {
+      "filename": "ckesalth-golden-dust-and-steel.mp3",
+      "title": "Golden Dust and Steel",
+      "intended_use": "Mundo Ckesalth",
+      "status": "candidate_not_approved",
+      "format": "MP3",
+      "duration_seconds": 87.928,
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "size_bytes": 2118045,
+      "sha256": "c45ed1e4f00225fe5090386424cc2963e49a63dca6ed2d66a644cb95303afa71",
+      "requested_duration_seconds": 90,
+      "generation_request_utc": "2026-12-14T17:24:43Z",
+      "generation_prompt": "Instrumental only, no vocals. Create a 90-second original loop-friendly track at 98 BPM in C-sharp minor. Sun-baked cinematic boom-bap with understated human swing, an original expression of KTD's hard-earned strength. Ckesalth is a golden desert of refinery towers, stratified mesas and shifting dunes: dry kick-snare, deep rounded bass, dusty piano fragments, metallic percussion, warm analog synth and a shimmering high-register motif like heat over sand. Suspenseful, resourceful and resilient, with a golden but unsentimental tone. Moderate density, spacious horizon, punchy clean mix and subtle tape warmth. Introduce the motif over a sparse pulse, establish a steady groove, build with metallic accents, then return to the motif and leave a clear loop-friendly ending. No recognizable samples, no vocals.",
+      "requested_bpm": 98,
+      "requested_key": "C-sharp minor",
+      "audio_derived_analysis": {
+        "tempo": {
+          "beat_track_estimate_bpm": 89.1,
+          "tempogram_estimate_bpm": 89.1,
+          "onset_autocorrelation_candidates": [
+            {
+              "bpm": 89.1,
+              "acf_score": 0.7351
+            },
+            {
+              "bpm": 92.29,
+              "acf_score": 0.4666
+            },
+            {
+              "bpm": 60.09,
+              "acf_score": 0.447
+            },
+            {
+              "bpm": 184.57,
+              "acf_score": 0.3772
+            },
+            {
+              "bpm": 117.45,
+              "acf_score": 0.2973
+            },
+            {
+              "bpm": 172.27,
+              "acf_score": 0.2937
+            }
+          ],
+          "beat_count": 118,
+          "assessment": "convergent",
+          "note": "Beat-tracker and top autocorrelation estimate agree at 89.10 BPM; this differs from the requested 98 BPM."
+        },
+        "key": {
+          "estimate": "G# minor",
+          "profile_correlation_score": 0.7746,
+          "runner_up": "G# major",
+          "runner_up_score": 0.6546,
+          "score_margin": 0.12,
+          "section_estimates": [
+            {
+              "section": "intro",
+              "key": "G# minor",
+              "score": 0.805,
+              "runner_up": "G# major",
+              "runner_up_score": 0.6744
+            },
+            {
+              "section": "middle",
+              "key": "G# minor",
+              "score": 0.6758,
+              "runner_up": "E major",
+              "runner_up_score": 0.4983
+            },
+            {
+              "section": "outro",
+              "key": "G# minor",
+              "score": 0.7852,
+              "runner_up": "G# major",
+              "runner_up_score": 0.6953
+            }
+          ],
+          "interpretation": "medium; G# minor leads globally and across analyzed sections."
+        }
+      }
+    },
+    {
+      "filename": "arukheea-voices-through-stone.mp3",
+      "title": "Voices Through Stone",
+      "intended_use": "Mundo Arukheea",
+      "status": "candidate_not_approved",
+      "format": "MP3",
+      "duration_seconds": 92.709,
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "size_bytes": 2232774,
+      "sha256": "d020771cbf9ad9ed3015e873d7a2c8e316e4f7e79fef3747d4c1a7bba6585a47",
+      "requested_duration_seconds": 90,
+      "generation_request_utc": "2026-12-14T17:24:43Z",
+      "generation_prompt": "Instrumental only, no vocals. Create a 90-second original loop-friendly track at 90 BPM in E-flat minor. Soulful cinematic boom-bap with human swing, honoring KTD's themes of endurance and finding strength under pressure through entirely original music. Arukheea carries the emotional weight of suppressed cries and a resolve to be heard: dry but restrained kick and snare, warm deep bass, mournful electric piano, distant wordless-like synth pads without human voices, and a gradually rising string line. Somber, compassionate and ultimately defiant; medium-sparse arrangement, intimate center with wide spacious reverb, polished clean game mix. Open nearly bare, bring in the beat and bass, rise into a moving but controlled peak, then resolve to the opening piano-and-groove state for looping. No vocal samples, no recognizable samples, no vocals.",
+      "requested_bpm": 90,
+      "requested_key": "E-flat minor",
+      "audio_derived_analysis": {
+        "tempo": {
+          "beat_track_estimate_bpm": 89.1,
+          "tempogram_estimate_bpm": 89.1,
+          "onset_autocorrelation_candidates": [
+            {
+              "bpm": 89.1,
+              "acf_score": 0.5269
+            },
+            {
+              "bpm": 60.09,
+              "acf_score": 0.4164
+            },
+            {
+              "bpm": 92.29,
+              "acf_score": 0.3977
+            },
+            {
+              "bpm": 184.57,
+              "acf_score": 0.3321
+            },
+            {
+              "bpm": 172.27,
+              "acf_score": 0.2438
+            },
+            {
+              "bpm": 198.77,
+              "acf_score": 0.0908
+            }
+          ],
+          "beat_count": 119,
+          "assessment": "convergent_with_alternatives",
+          "note": "Beat-tracker and top autocorrelation estimate agree at 89.10 BPM; slower competing peaks remain."
+        },
+        "key": {
+          "estimate": "F minor",
+          "profile_correlation_score": 0.7443,
+          "runner_up": "C minor",
+          "runner_up_score": 0.6538,
+          "score_margin": 0.0905,
+          "section_estimates": [
+            {
+              "section": "intro",
+              "key": "F minor",
+              "score": 0.7974,
+              "runner_up": "C minor",
+              "runner_up_score": 0.5581
+            },
+            {
+              "section": "middle",
+              "key": "F minor",
+              "score": 0.7704,
+              "runner_up": "C minor",
+              "runner_up_score": 0.6017
+            },
+            {
+              "section": "outro",
+              "key": "C minor",
+              "score": 0.7062,
+              "runner_up": "F minor",
+              "runner_up_score": 0.6521
+            }
+          ],
+          "interpretation": "medium; F minor leads globally, while the outro favors C minor."
+        }
+      }
+    }
+  ],
+  "asset_type": "instrumental_game_music_candidate",
+  "generation_source": {
+    "tool": "Manus generate_music",
+    "model_id": null,
+    "model_id_disclosed_by_tool": false
+  },
+  "validation": {
+    "mp3_decode": "passed_full_ffmpeg_decode",
+    "audio_profile": "stereo 44100 Hz",
+    "loop_audition": "not_performed",
+    "game_runtime_test": "not_performed",
+    "human_editorial_approval": "pending",
+    "rights_review": "pending",
+    "tempo_analysis": "automated_estimate_recorded_librosa_1_0_1",
+    "key_analysis": "automated_estimate_recorded_chroma_ks_profiles"
+  },
+  "manifest_created_date": "2026-12-14",
+  "audio_analysis": {
+    "analyzed_at_utc": "2026-12-14T17:39:49Z",
+    "library": "librosa 1.0.1",
+    "input_decode": "MP3 decoded to mono at 22050 Hz for analysis",
+    "tempo_method": "Median-aggregated onset strength; librosa beat_track and librosa.feature.tempo; onset-envelope autocorrelation search from 50 to 200 BPM. Prompt BPM was not used as an estimator prior.",
+    "key_method": "HPSS harmonic component; CQT chroma averaged across time and correlated with Krumhansl-Kessler major/minor pitch-class profiles. Scores are correlation similarities, not probabilities.",
+    "section_windows": "Intro 5–30%; middle 35–70%; outro 72–95% of each file.",
+    "limitations": "Tempo candidates can represent half-time/double-time or subdivisions; disagreement is retained rather than collapsed. Key estimates are automated candidates and require listening/confirmation. No human loop audition or runtime playback test was performed."
+  }
+}
