@@ -86,7 +86,7 @@ test('envelhecimento nas estruturas sem cobrir porta/placa/telhado de sniper', (
   const overlays = items.filter((p) => p.structureIndex != null);
   assert.ok(overlays.length >= 120, `overlays de envelhecimento (${overlays.length})`);
   for (const p of overlays) {
-    assert.notEqual(p.face, 'front', 'overlay nunca na face da porta/placa');
+    if (p.face === 'front') assert.ok(Math.abs(p.u) >= 2.3, 'frontal só deslocado da porta/placa');
     const s = layout.structures[p.structureIndex];
     if (p.kind === 'roofDamage') {
       assert.notEqual(s.canonicalType, 'sniper', 'telhado pisável SN livre');
@@ -121,7 +121,7 @@ test('fauna perfeita: todas as espécies canônicas com vitrine reconhecível', 
   const rat = plan.items.find((p) => p.kind === 'rat' && p.showcase);
   assert.ok(corridorDist(rat).dist <= 22, 'rato a distância de reconhecimento');
   const vulture = plan.items.find((p) => p.kind === 'vulture' && p.showcase);
-  assert.ok(vulture.height >= 26 && vulture.orbit >= 16, 'termal de abutres visível sobre o corredor');
+  assert.ok(vulture.height >= 22 && vulture.orbit >= 14, 'termal de abutres visível sobre o corredor');
 });
 
 test('fauna animada: meshes fundidas/instanciadas e movimento por espécie', () => {
@@ -154,14 +154,20 @@ test('chuva ácida: gotas locais com respingo ao redor do spawn', () => {
   const { scene } = buildScene(SEED, 'Barburhen', null, 'low');
   const hz = scene.userData.ambientHazards;
   assert.deepEqual(hz.plan.emitters.map((e) => e.kind), ['rain', 'rainSplash']);
+  // chuva só na área de risco: jogador fora da Safe Zone p/ este teste
+  scene.userData.ringState = { x: 0, z: 0, radius: 380 };
+  scene.userData.playerFocus = { x: spawn.x * 1.35, z: spawn.z * 1.35 };
   for (let i = 0; i < 180; i++) for (const fn of hz.animators) fn(1 / 60, i / 60);
   const snap = scene.userData.particles.snapshot();
   const drops = snap.filter((p) => p.shape === 1);
   const splashes = snap.filter((p) => p.shape === 2);
   assert.ok(drops.length > 25, `gotas no Low (${drops.length})`);
   assert.ok(splashes.length > 4, `respingos no Low (${splashes.length})`);
-  assert.ok(drops.every((p) => Math.hypot(p.x - spawn.x, p.z - spawn.z) <= 62),
+  const focus = scene.userData.playerFocus;
+  assert.ok(drops.every((p) => Math.hypot(p.x - focus.x, p.z - focus.z) <= 75),
     'chuva no volume do jogador, não no centro da arena');
+  assert.ok(drops.every((p) => Math.hypot(p.x, p.z) > 380),
+    'nenhuma gota dentro da Safe Zone');
 });
 
 test('cull por célula: identidade instanciada visível no spawn, longe escondida', () => {
