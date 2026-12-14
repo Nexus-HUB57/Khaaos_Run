@@ -1158,6 +1158,78 @@ export function applyShadowFrustum(sun, quality = 'high') {
   return f;
 }
 
+
+// CIDADE FANTASMA — causa nº 1 do "não vi nada" (auditoria 2026-12-13):
+// campos InstancedMesh vivem na origem com geometria pequena; o passe de
+// culling mede a distância até a origem e escondia o campo INTEIRO a
+// >110 m do centro — spawn e fecho de Barburhen ficam a ~330 m. A #515
+// densificou o invisível. Correção por técnica: dividir campos grandes
+// em células de 150 m com posição real; cull/frustum voltam a decidir
+// por célula e só o entorno submete. Tris idênticos, identidade visível.
+export function chunkInstancedFields(scene, cellSize = 150) {
+  scene.updateMatrixWorld(true);
+  const targets = [];
+  scene.traverse((o) => {
+    if (!o.isInstancedMesh || o.count < 24 || !o.parent) return;
+    for (let a = o; a; a = a.parent) if (a.userData?.noCull) return; // marcos/avatares intactos
+    const pe = o.parent.matrixWorld.elements;
+    const parentIdentity = Math.abs(pe[12]) < .01 && Math.abs(pe[13]) < .01 && Math.abs(pe[14]) < .01
+      && Math.abs(pe[0] - 1) < .01 && Math.abs(pe[5] - 1) < .01 && Math.abs(pe[10] - 1) < .01;
+    if (!parentIdentity) return;
+    const arr = o.instanceMatrix.array;
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (let i = 0; i < o.count; i++) {
+      const x = arr[i * 16 + 12], z = arr[i * 16 + 14];
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+    if (Math.max(maxX - minX, maxZ - minZ) < cellSize * 1.1) return;
+    targets.push(o);
+  });
+  let created = 0;
+  for (const mesh of targets) {
+    const arr = mesh.instanceMatrix.array;
+    const cells = new Map();
+    for (let i = 0; i < mesh.count; i++) {
+      const x = arr[i * 16 + 12], z = arr[i * 16 + 14];
+      const key = `${Math.floor(x / cellSize)},${Math.floor(z / cellSize)}`;
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(i);
+    }
+    if (cells.size < 2) continue;
+    const parent = mesh.parent;
+    for (const [key, indices] of cells) {
+      const [gx, gz] = key.split(',').map(Number);
+      const cx = (gx + .5) * cellSize, cz = (gz + .5) * cellSize;
+      const chunk = new THREE.InstancedMesh(mesh.geometry, mesh.material, indices.length);
+      chunk.name = mesh.name;
+      chunk.position.set(cx, 0, cz);
+      chunk.castShadow = mesh.castShadow;
+      chunk.receiveShadow = mesh.receiveShadow;
+      chunk.renderOrder = mesh.renderOrder;
+      chunk.frustumCulled = false; // quem decide é o cull por distância/célula
+      chunk.userData = { ...mesh.userData, instancedChunk: true, cell: key };
+      const out = chunk.instanceMatrix.array;
+      indices.forEach((src, dst) => {
+        out.set(arr.subarray(src * 16, src * 16 + 16), dst * 16);
+        out[dst * 16 + 12] -= cx;
+        out[dst * 16 + 14] -= cz;
+      });
+      chunk.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) {
+        chunk.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(indices.length * 3), 3);
+        const src = mesh.instanceColor.array;
+        indices.forEach((sIdx, dIdx) => chunk.instanceColor.array.set(src.subarray(sIdx * 3, sIdx * 3 + 3), dIdx * 3));
+        chunk.instanceColor.needsUpdate = true;
+      }
+      parent.add(chunk);
+      created++;
+    }
+    parent.remove(mesh);
+  }
+  return created;
+}
+
 export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality = 'high') {
   const scenario = resolveScenario(scenarioId);
   const q = qualityTier(quality);
@@ -1547,6 +1619,9 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   scene.userData.nightUniforms = skyMesh?.material.uniforms ?? null;
   scene.userData.nightLights = { sun, hemi, fill, back };
   scene.userData.nightT = -1; // força 1ª aplicação
+  // cidade fantasma: campos instanciados em células p/ o cull enxergar o
+  // spawn (ver chunkInstancedFields) — só Barburhen nesta frente
+  if (scenario.id === 'Barburhen') scene.userData.instancedChunks = chunkInstancedFields(scene);
   return { scene, layout, sun, materials: mats, quality: q };
 }
 
