@@ -44,11 +44,11 @@ if (typeof globalThis.document === 'undefined') {
 }
 
 // ---------------------------------------------------------------- 1 ----
-test('F31 · 5 arquétipos de árvore mapeiam os 4 mundos + CIGKV', () => {
+test('F31 · arquétipos de árvore mapeiam os 4 mundos + CIGKV (Barburhen ghostwood)', () => {
   assert.deepEqual(Object.keys(TREE_ARCHETYPES).sort(),
-    ['astral', 'dry', 'jungle', 'pine', 'temperate']);
+    ['astral', 'dry', 'ghostwood', 'jungle', 'pine', 'temperate']);
   assert.equal(treeArchetypeFor('CIGKV'), 'temperate');
-  assert.equal(treeArchetypeFor('Barburhen'), 'pine');
+  assert.equal(treeArchetypeFor('Barburhen'), 'ghostwood', 'cidade fantasma: morta/musgo, não pinheiro frio');
   assert.equal(treeArchetypeFor('Priadus'), 'jungle');
   assert.equal(treeArchetypeFor('Ckesalth'), 'dry');
   assert.equal(treeArchetypeFor('Arukheea'), 'astral');
