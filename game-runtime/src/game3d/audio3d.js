@@ -14,16 +14,23 @@ import { audibleRangeFor } from './combat3d.js'; // Combate: alcance audível po
 // dur/freq/peak do corpo de ruído + crack inicial próprio por arma.
 // AR-47: corpo mais grave e longo que o M4 (7.62 vs 5.56) — antes caía no
 // default genérico justamente no fuzil do airdrop.
+// Veredito 2026-12-14 ("tiros muito baixos, não consegui ver se o som dos
+// disparos está compatível"): o pico próprio era .5 × master .5 = .25 por
+// 0,12 s com lowpass fechando em 140 Hz — enterrado sob a música KTD
+// (.7 × master) e inaudível no falante do celular, que não reproduz o
+// corpo grave. Makeup: picos ~×1,8 (teto .98) e corpo mais alto
+// (freq do lowpass sobe) p/ o estalo ler no falante pequeno; a hierarquia
+// por calibre se mantém (barrett/shotgun > fuzil > pistola > sucata).
 export const SHOT_PROFILES = Object.freeze({
-  g19: Object.freeze({ dur: .12, freq: 1600, peak: .5, crackHz: 220, crackEndHz: 60 }),
-  mp5: Object.freeze({ dur: .09, freq: 1900, peak: .42, crackHz: 260, crackEndHz: 80 }),
-  m4: Object.freeze({ dur: .14, freq: 1200, peak: .58, crackHz: 220, crackEndHz: 60 }),
-  ar47: Object.freeze({ dur: .17, freq: 950, peak: .66, crackHz: 175, crackEndHz: 48 }),
-  barrett: Object.freeze({ dur: .3, freq: 700, peak: .85, crackHz: 140, crackEndHz: 40 }),
-  pulse: Object.freeze({ dur: .18, freq: 2600, peak: .5, crackHz: 480, crackEndHz: 160 }),
-  sucata: Object.freeze({ dur: .1, freq: 900, peak: .3, crackHz: 300, crackEndHz: 120 }),
-  shotgun: Object.freeze({ dur: .26, freq: 520, peak: .8, crackHz: 160, crackEndHz: 45 }),
-  lmg: Object.freeze({ dur: .12, freq: 950, peak: .55, crackHz: 200, crackEndHz: 55 }),
+  g19: Object.freeze({ dur: .13, freq: 2600, peak: .92, crackHz: 240, crackEndHz: 70 }),
+  mp5: Object.freeze({ dur: .1, freq: 3000, peak: .8, crackHz: 280, crackEndHz: 90 }),
+  m4: Object.freeze({ dur: .15, freq: 2100, peak: .98, crackHz: 240, crackEndHz: 70 }),
+  ar47: Object.freeze({ dur: .18, freq: 1700, peak: .98, crackHz: 190, crackEndHz: 55 }),
+  barrett: Object.freeze({ dur: .32, freq: 1300, peak: .98, crackHz: 150, crackEndHz: 45 }),
+  pulse: Object.freeze({ dur: .18, freq: 3400, peak: .88, crackHz: 520, crackEndHz: 180 }),
+  sucata: Object.freeze({ dur: .11, freq: 1600, peak: .76, crackHz: 320, crackEndHz: 130 }),
+  shotgun: Object.freeze({ dur: .28, freq: 1100, peak: .98, crackHz: 175, crackEndHz: 50 }),
+  lmg: Object.freeze({ dur: .13, freq: 1800, peak: .95, crackHz: 220, crackEndHz: 62 }),
 });
 export { audibleRangeFor };
 
@@ -203,7 +210,7 @@ export class GameAudio {
     const vol = shotVolumeFor(weapon, distance, false);
     if (vol <= 0) return false;
     const t = this.ctx.currentTime;
-    const cfg = SHOT_PROFILES[weapon] ?? { dur: .12, freq: 1400, peak: .5, crackHz: 220, crackEndHz: 60 };
+    const cfg = SHOT_PROFILES[weapon] ?? { dur: .13, freq: 2200, peak: .9, crackHz: 240, crackEndHz: 70 };
     const audible = audibleRangeFor(weapon, false);
     const dark = 1 - 0.55 * Math.min(1, Math.max(0, distance) / audible); // longe = abafado
     // corpo do tiro: burst de ruído filtrado
@@ -221,7 +228,7 @@ export class GameAudio {
     osc.type = 'square'; osc.frequency.setValueAtTime(cfg.crackHz, t);
     osc.frequency.exponentialRampToValueAtTime(cfg.crackEndHz, t + .06);
     const og = this.ctx.createGain();
-    this.#env(og, t, .001, .06, .3 * vol);
+    this.#env(og, t, .001, .06, .52 * vol); // crack legível no falante (veredito 2026-12-14)
     osc.connect(og); this.#shotOut(og, pan);
     osc.start(t); osc.stop(t + .1);
     return true;
@@ -239,7 +246,7 @@ export class GameAudio {
     const baseVol = shotVolumeFor(weapon, distance, true);
     if (baseVol <= 0) return false;
     const t = this.ctx.currentTime;
-    const vol = baseVol * .62;
+    const vol = baseVol * .85; // supressor abafa o timbre, não some do mix
     // 1) thump grave — assinatura do supressor
     const osc = this.ctx.createOscillator();
     osc.type = 'sine';

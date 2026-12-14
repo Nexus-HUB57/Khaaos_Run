@@ -19,7 +19,7 @@ import { buildDistrictDressing } from './districts3d.js'; // Fase 22 — cenári
 import { naturePlacements, natureCounts } from './naturePlan.js'; // plano puro (colliders de tronco/pedra)
 import { buildFauna } from './fauna3d.js'; // Task 65 — fauna canônica por mundo (dedo-duro/jacarés/tubarões)
 import { buildBarburhenGhostTown } from './barburhenGhostTown3d.js'; // cidade fantasma: chão modelado/flora/madeira podre
-import { buildInteriors, buildShellHost } from './interiors3d.js'; // Fase 23 — interiores reais
+import { buildInteriors, buildShellHost, mergeStaticMeshes } from './interiors3d.js'; // Fase 23 — interiores reais
 import { buildTerrain, terrainHeightAt } from './terrain3d.js'; // Fase 23 — relevo do terreno
 import { buildLightShafts } from './lightshafts3d.js'; // Fase 24 — raios de luz pelas janelas
 import { qualityTier, shadowFrustumFor } from './quality3d.js';
@@ -573,6 +573,10 @@ function buildFacades(scene, layout, shellSet = null, scenarioId = 'CIGKV') {
     }
     facades.add(host);
   }
+  // Performance (veredito 2026-12-14): fachada era 1 mesh por detalhe
+  // (porta/moldura/janela/AC/tanque/cano × 79 estruturas ≈ 143 submits no
+  // spawn). Funde por material — mesma geometria, ~10 draw calls.
+  mergeStaticMeshes(facades);
   scene.add(facades);
 }
 // posiciona um decore na face indicada (espaço LOCAL da estrutura)
@@ -1259,8 +1263,13 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
 
   // ---- estruturas ----
   const surface = biomeSurfaceProfile(scenario.id);
-  const concrete = concreteMaterial(2.2);
-  const concrete2 = concreteMaterial(1.4);
+  // Cidade fantasma (veredito 2026-12-14): estrutura de Barburhen usa a
+  // parede de reboco caído/tijolo/escorrimento em escala grande + UV em
+  // metros reais — o concreto genérico esticado lia "amador/artificial".
+  const ghost = scenario.id === 'Barburhen';
+  const concrete = ghost ? ghostWallMaterial('#8d8578') : concreteMaterial(2.2);
+  const concrete2 = ghost ? ghostWallMaterial('#7c766a') : concreteMaterial(1.4);
+  if (ghost) for (const m of [concrete, concrete2]) m.userData.ghostWall = true;
   const metalRust = metalMaterial('#7a4a2b');
   const metalBlue = metalMaterial('#31556b');
   const metalGreen = metalMaterial('#3d5a3a');
@@ -1393,6 +1402,12 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // sólida das estruturas-habitação (colliders do layout intactos)
   const interiors = buildInteriors(scene, layout, scenario, q);
 
+  // Performance (veredito 2026-12-14): caixas/caps/antenas das estruturas
+  // nascem num grupo próprio e são fundidas por material no fim do loop —
+  // mesma geometria, dezenas de submits a menos. Beacons ficam fora
+  // (material pulsa por frame no main3d).
+  const structGroup = new THREE.Group();
+  structGroup.name = 'structures';
   for (const s of layout.structures) {
     const shellSpec = interiors.shells.get(s);
     if (shellSpec) {
@@ -1411,32 +1426,37 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
           : containerMats[s.variant % 4])
         : matFor(s, mats[s.kind] ?? mats.wall);
       const geo = new THREE.BoxGeometry(s.w, s.h, s.d);
+      if (mat?.userData?.ghostWall) scaleBoxUVs(geo, s.w, s.h, s.d);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(s.x, s.yMin + s.h / 2, s.z);
       mesh.rotation.y = s.rot ?? 0;
       mesh.castShadow = true; mesh.receiveShadow = true;
-      scene.add(mesh);
+      structGroup.add(mesh);
     }
     if (s.h >= 6 && s.kind !== 'monolith' && !shellSpec) { // Fase 23 — cascas têm teto próprio
       const cap = new THREE.Mesh(new THREE.BoxGeometry(s.w * 1.04, .5, s.d * 1.04), matFor(s, mats.wall));
       cap.position.set(s.x, s.yMin + s.h + .25, s.z);
       cap.rotation.y = s.rot ?? 0; // tampa acompanha a pegada girada (colisão 2026-12-14)
       cap.castShadow = true; cap.receiveShadow = true;
-      scene.add(cap);
+      structGroup.add(cap);
     }
     // torre de sniper: telhado é espaço de gameplay (parapeto) — sem antena
     if (s.h >= 8 && s.canonicalType !== 'sniper') {
       const ant = new THREE.Mesh(new THREE.CylinderGeometry(.08, .12, 4.5, 6), mats.silo);
       ant.position.set(s.x + s.w * .3, s.yMin + s.h + 2.2, s.z + s.d * .3);
-      scene.add(ant);
+      structGroup.add(ant);
       const beacon = new THREE.Mesh(new THREE.SphereGeometry(.18, 8, 8),
         new THREE.MeshBasicMaterial({ color: '#ff3d52' }));
       beacon.position.set(s.x + s.w * .3, s.yMin + s.h + 4.5, s.z + s.d * .3);
+      beacon.name = 'beacon';
       scene.add(beacon);
       scene.userData.beacons = scene.userData.beacons || [];
       scene.userData.beacons.push(beacon);
     }
   }
+
+  mergeStaticMeshes(structGroup);
+  scene.add(structGroup);
 
   // Fase 6 — fachadas detalhadas por cima das estruturas (depois dos meshes base)
   // Fase 23 — shells recebem o Set p/ pular porta pintada (agora é vão real)

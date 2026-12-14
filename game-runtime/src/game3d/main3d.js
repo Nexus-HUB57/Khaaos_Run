@@ -912,14 +912,17 @@ export class Game3D {
       }
       // Fase 12: o raio de culling das shells escala com o mundo (320 → 716 m no CIGKV) — sem isso as cascas da borda sumiriam dentro do anel maior.
       // Reteste 08-12: o DETALHE fino das shells (vidro, batente, folha de
-      // porta — userData.shellDetail) usa shellDetailM (150 → 335 m no CIGKV):
-      // o casco (skyline/marcos) continua visível até 716 m, só o detalhe
-      // fino some — −22% de meshes visíveis no spawn, sem remover nenhum marco.
+      // porta — userData.shellDetail) usa shellDetailM: o casco
+      // (skyline/marcos) continua visível até 716 m, só o detalhe fino some.
+      // Veredito 2026-12-14 (FPS 9–19 no G100): o detalhe NÃO escala com o
+      // mundo — batente de 0,1 m a 335 m é sub-pixel a 55% de resolução em
+      // qualquer escala de mapa; escalar o raio submetia o detalhe da arena
+      // inteira. 150 m absolutos (legibilidade é pixel, não fração do anel).
       const radius = cullRadiusFor({
         name: cullName, worldY: wp.y,
         shellM: Math.round(CULL.shellM * linearScaleFor(this.scenario.id)),
         shellDetail: !!u.shellDetail,
-        shellDetailM: Math.round(CULL.shellDetailM * linearScaleFor(this.scenario.id)),
+        shellDetailM: CULL.shellDetailM,
       });
       if (radius == null) { o.visible = true; return; }      // céu/montanhas: SEMPRE
       // T71 FIX regressão: meshes GRANDES (terreno 440 m, domo, shells) têm o
@@ -1370,7 +1373,8 @@ export class Game3D {
     }
     if (info.phase === 'grace') {
       const s = Math.ceil(info.combatLockedRemainingS ?? 0);
-      this.hud.setMatchStatus(`GRACE ZU // COMBATE EM ${s}s${wagonTag ? ' // ' + wagonTag : ''}`);
+      // Veredito 2026-12-14: em solo o vagão sai do status (só a bordo).
+      this.hud.setMatchStatus(`GRACE ZU // COMBATE EM ${s}s${info.playerOnboard && wagonTag ? ' // ' + wagonTag : ''}`);
     } else if (info.phase === 'combate' && !this._combatStatusSet) {
       this._combatStatusSet = true;
       this.hud.setMatchStatus('COMBATE LIVRE // RING');

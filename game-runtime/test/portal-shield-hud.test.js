@@ -60,8 +60,8 @@ test('portal-shield-hud: shieldStatusText — portal exibe o escudo sem vagão',
   );
   assert.equal(
     shieldStatusText({ shieldS: 14.2, wagonOf: 0, outside: true, wagons: ZU_TRAIN.WAGONS }),
-    'ESCUDO ZU 15s // VAGÃO 1/10 // ADENTRE A ZONA SEGURA',
-    'trem + escudo fracionário (ceil) + vagão + fora do anel',
+    'ESCUDO ZU 15s // ADENTRE A ZONA SEGURA',
+    'trem + escudo fracionário (ceil) + fora do anel — sem vagão em solo (veredito 2026-12-14)',
   );
   assert.equal(
     shieldStatusText({ shieldS: 0.4, wagonOf: null, outside: null, wagons: ZU_TRAIN.WAGONS }),
