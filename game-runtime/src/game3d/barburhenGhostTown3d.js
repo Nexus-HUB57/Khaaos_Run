@@ -256,6 +256,25 @@ function familyGeometry(kind) {
       part(cone(.42, .5, 5), '#3e7a34', { x: 1.15, y: -1.45, z: .14, rx: Math.PI / 2 }),
       part(cone(.32, .42, 5), '#4a8a3c', { x: -1.35, y: -1.5, z: .12, rx: Math.PI / 2 }),
     ]);
+    case 'facadeRelief': return mergeColored([
+      // segmento de fachada ~3,2 m com profundidade real (z p/ fora):
+      // cornija projetada, vão de janela recuado escuro com moldura e
+      // peitoril, pilastras laterais e faixa de embasamento — ritmo e
+      // sombra de arquitetura, não caixa pintada.
+      part(plank(3.3, .22, .34), '#6b6257', { y: 1.62, z: .14 }),          // cornija
+      part(plank(3.3, .12, .2), '#575149', { y: 1.44, z: .08 }),           // friso
+      part(plane(1.24, 1.72), '#14181c', { y: .28, z: .02 }),              // vão recuado
+      part(plank(.16, 1.9, .18), '#7a7062', { x: -.72, y: .28, z: .1 }),   // moldura esq
+      part(plank(.16, 1.9, .18), '#7a7062', { x: .72, y: .28, z: .1 }),    // moldura dir
+      part(plank(1.66, .18, .2), '#7a7062', { y: 1.3, z: .1 }),            // verga
+      part(plank(1.7, .14, .3), '#665d51', { y: -.72, z: .14 }),           // peitoril
+      part(plane(.5, 1.1), '#5d3a20', { x: .3, y: -1.25, z: .03 }),        // ferrugem sob o peitoril
+      part(plank(.3, 3.3, .22), '#6e6458', { x: -1.52, y: 0, z: .09 }),    // pilastra esq
+      part(plank(.3, 3.3, .22), '#6e6458', { x: 1.52, y: 0, z: .09 }),     // pilastra dir
+      part(plank(3.3, .34, .26), '#554e45', { y: -1.62, z: .11 }),         // embasamento
+      part(cone(.3, .24, 6), '#3e7a34', { x: -1.2, y: -1.72, z: .2 }),     // musgo na base
+      part(cone(.24, .2, 6), '#4a8a3c', { x: 1.05, y: -1.74, z: .18 }),
+    ]);
     case 'roofDamage': return mergeColored([
       // laje inclinada/quebrada + viga exposta + musgo no telhado
       part(plank(2.7, .18, 2.0), '#5a564f', { y: .24, rz: .09, rx: -.06 }),
@@ -268,7 +287,7 @@ function familyGeometry(kind) {
   }
 }
 
-const OVERLAY_KINDS = new Set(['vineCurtain', 'boardedWindow', 'wallStain', 'wallDecay', 'roofDamage']);
+const OVERLAY_KINDS = new Set(['vineCurtain', 'boardedWindow', 'wallStain', 'wallDecay', 'roofDamage', 'facadeRelief']);
 
 // Posição/orientação mundial de um overlay preso à face da estrutura
 // (mesma convenção das fachadas: host rotacionado por s.rot, face local).

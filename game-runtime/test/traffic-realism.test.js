@@ -83,16 +83,15 @@ test('buildTrafficVehicles: instancing completo — rodas cilíndricas, luzes, v
   const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(carWheel.quaternion ?? new THREE.Quaternion());
   // geometria já vem rotacionada (rotateZ) — valida que o cilindro não é vertical puro
   assert.ok(carWheel.geometry.parameters.height < carWheel.geometry.parameters.radiusTop * 2, 'pneu fino (perfil de roda)');
-  // luzes emissivas: farol quente + lanterna vermelha
-  const emissive = scene.children.filter((m) => m.isInstancedMesh && m.material.emissiveIntensity > .5);
-  assert.ok(emissive.length >= 2, `faróis + lanternas emissivos (${emissive.length})`);
-  const hasWarm = emissive.some((m) => m.material.emissive.getHexString() === 'ffe9b0');
-  const hasRed = emissive.some((m) => m.material.emissive.getHexString() === 'ff2d38');
-  assert.ok(hasWarm, 'faróis quentes');
-  assert.ok(hasRed, 'lanternas vermelhas');
-  // greenhouse em vidro escuro e corpo com cor por instância
-  const glass = scene.children.find((m) => m.isInstancedMesh && m.material.roughness < .3 && m.material.metalness > .5);
-  assert.ok(glass, 'greenhouse em vidro');
+  // Carcaça apodrecida (veredito Lucas 2026-12-14: "carros velhos
+  // apodrecidos e não carrinhos de brinquedo"): farol/lanterna APAGADOS
+  // e foscos, vidro fosco trincado — pin antigo de luz acesa invertido.
+  const emissive = scene.children.filter((m) => m.isInstancedMesh && m.material.emissiveIntensity > .5 && m.material.emissive?.getHex() !== 0);
+  assert.equal(emissive.length, 0, 'nenhuma luz acesa em carcaça abandonada');
+  assert.equal(stats.wreck.lightsEmissive, 0, 'contrato de carcaça: luz apagada');
+  const glass = scene.children.find((m) => m.isInstancedMesh && m.material.map
+    && m.material.roughness >= .5 && m.material.roughness < .8);
+  assert.ok(glass, 'greenhouse em vidro fosco trincado');
   const painted = scene.children.filter((m) => m.isInstancedMesh && m.instanceColor);
   assert.ok(painted.length >= 3, `casco/capô/tinta por instância (${painted.length})`);
   // sombras habilitadas (padrão Khaaos)

@@ -140,13 +140,17 @@ test('HUD: escudo em solo sem vocabulário de veículo', () => {
     'ESCUDO COMBOIO 12s // ADENTRE A ZONA SEGURA');
 });
 
-test('fauna vitrine: escala de reconhecimento a 55% de resolução', () => {
+test('fauna vitrine: tamanho natural, reconhecimento por proximidade', () => {
+  // Veredito Lucas 2026-12-14 ("moscas gigantes, animais quadriculados —
+  // parecendo Roblox"): a escala de reconhecimento ≥1,4 desta frente foi
+  // REPROVADA no G100. Pin invertido com justificativa: vitrine em escala
+  // natural (≤1,05), presença por proximidade no corredor.
   const { scene } = buildScene(SEED, 'Barburhen', null, 'low');
   const showcase = [];
   scene.traverse((o) => { if (o.userData?.showcase && o.userData?.species) showcase.push(o); });
   assert.ok(showcase.length >= 4, `vitrine presente (${showcase.length})`);
   for (const body of showcase) {
     const s = body.scale.x;
-    assert.ok(s >= 1.4, `${body.userData.species} vitrine escala ${s.toFixed(2)} ≥ 1,4`);
+    assert.ok(s <= 1.05, `${body.userData.species} vitrine escala natural ${s.toFixed(2)} ≤ 1,05`);
   }
 });
