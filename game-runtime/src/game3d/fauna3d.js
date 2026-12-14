@@ -62,6 +62,27 @@ function insideCollider(x, z, c, margin) {
  * e raios de vagância. shark usa ANEL marítimo fora da arena (205–268 m, mesmo
  * vocabulário dos marcos F16); whaleSkeleton é CENÁRIO fixo.
  */
+// REALISMO 3D (veredito Lucas 2026-12-14): "Moscas gigantes, animais
+// quadriculados — tá parecendo Roblox e não FreeFire." A sonda mediu a
+// causa: mosca de 47 cm, mosquito de 51 cm, chacal de 2,19 m, cão de
+// 2,30 m — frentes anteriores compraram reconhecimento com ESCALA
+// exagerada (vitrine ×1,55–1,8 sobre builders já grandes) e flatShading
+// em esferas de 5×3 segmentos lia bloco quadriculado. Agora cada espécie
+// tem o tamanho natural da referência (metros, dimensão dominante) e o
+// reconhecimento vem de proximidade no corredor, silhueta, cor, movimento
+// e contexto — nunca de tamanho. Aprendizado: reconhecimento por escala
+// exagerada destrói o realismo que ele devia provar.
+export const FAUNA_REAL_SIZE = Object.freeze({
+  rat: .45,        // comprimento com cauda
+  jackal: .95,     // comprimento com cauda (ombro ~.45)
+  dog: 1.15,       // pastor-alemão, comprimento com cauda (ombro ~.60)
+  seagull: 1.3,    // envergadura
+  vulture: 2.7,   // envergadura (condor/abutre)
+  carrionbird: 1.5,
+  fly: .02, mosquito: .02, locust: .07,
+  scorpion: .14, crab: .3, croc: 2.2, shark: 3.2,
+});
+
 export const FAUNA_PLAN = Object.freeze({
   CIGKV: Object.freeze({
     rat: { count: 6, districts: [0, 1], roam: 26 },
@@ -248,9 +269,9 @@ export function faunaPlacements(layout, scenarioId, { density = 1 } = {}) {
     // Agora: mais perto, lateral/along <= .45 (dentro do FOV ao pousar
     // olhando p/ o centro), homeR curto e escala de vitrine maior.
     const showcase = [
-      ['rat', 9, -4, 6], ['rat', 15, 6, 7], ['rat', 23, -8, 8],
-      ['fly', 12, 5, 4], ['mosquito', 18, -6, 5], ['locust', 16, 7, 8],
-      ['jackal', 30, -11, 11], ['jackal', 44, 14, 12], ['dog', 36, 10, 10],
+      ['rat', 6, -3, 5], ['rat', 10, 4.5, 6], ['rat', 15, -6, 7],
+      ['fly', 9, 3.5, 4], ['mosquito', 13, -4.5, 5], ['locust', 12, 5.5, 8],
+      ['jackal', 22, -8, 10], ['jackal', 34, 11, 12], ['dog', 27, 8, 10],
     ];
     const used = {};
     for (const [kind, along, lateral, homeR] of showcase) {
@@ -267,7 +288,7 @@ export function faunaPlacements(layout, scenarioId, { density = 1 } = {}) {
         break;
       }
     }
-    const bandShowcase = [['seagull', 38, -14, 21, 13], ['vulture', 58, 18, 24, 15]];
+    const bandShowcase = [['seagull', 30, -11, 15, 11], ['vulture', 44, 14, 19, 14]];
     for (const [kind, along, lateral, height, orbit] of bandShowcase) {
       const item = items.find((i) => i.kind === kind);
       if (!item) continue;
@@ -296,11 +317,13 @@ const mat = (color, o = {}) => new THREE.MeshStandardMaterial({
 
 const noShadow = (m) => { m.castShadow = false; m.receiveShadow = false; return m; };
 
+// Smooth shading: flatShading em esfera de poucos segmentos era o
+// "quadriculado" do veredito — corpo de animal é superfície contínua.
 const FAUNA_MAT = new THREE.MeshStandardMaterial({
-  vertexColors: true, roughness: .78, metalness: .02, flatShading: true,
+  vertexColors: true, roughness: .86, metalness: .0,
 });
 const FAUNA_WING_MAT = new THREE.MeshStandardMaterial({
-  vertexColors: true, roughness: .62, metalness: .02, flatShading: true,
+  vertexColors: true, roughness: .7, metalness: .0,
   side: THREE.DoubleSide,
 });
 
@@ -321,7 +344,7 @@ function mergeFaunaParts(parts) {
     pos.set(geo.attributes.position.array, vo * 3);
     nor.set(geo.attributes.normal.array, vo * 3);
     for (let i = 0; i < n; i++) {
-      const jitter = .9 + (((Math.sin((vo + i) * 12.9898) * 43758.5453) % 1 + 1) % 1) * .16;
+      const jitter = .965 + (((Math.sin((vo + i) * 12.9898) * 43758.5453) % 1 + 1) % 1) * .06;
       col[(vo + i) * 3] = color.r * jitter;
       col[(vo + i) * 3 + 1] = color.g * jitter;
       col[(vo + i) * 3 + 2] = color.b * jitter;
@@ -344,7 +367,10 @@ const fp = (geo, color, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, s
   return { geo, color };
 };
 const fMesh = (parts, material = FAUNA_MAT) => noShadow(new THREE.Mesh(mergeFaunaParts(parts), material));
-const sph = (r, w = 5, h = 3) => new THREE.SphereGeometry(r, w, h);
+// segmentos por raio: olho/orelha minúsculos não pagam esfera cheia;
+// corpo grande ganha superfície contínua (smooth shading faz o resto)
+const sph = (r, w, h) => new THREE.SphereGeometry(r,
+  w ?? (r < .06 ? 5 : r < .14 ? 6 : 7), h ?? (r < .06 ? 3 : r < .14 ? 4 : 5));
 const coneF = (r, h, seg = 5) => new THREE.ConeGeometry(r, h, seg);
 const cylF = (r0, r1, h, seg = 5) => new THREE.CylinderGeometry(r0, r1, h, seg, 1, true);
 const boxF = (w, h, d) => new THREE.BoxGeometry(w, h, d);
@@ -405,7 +431,7 @@ function buildRat(rng) {
   g.userData.head = head;
   g.userData.legs = legs;
   g.userData.body = body;
-  g.scale.setScalar(1.18 + rng.next() * .22);
+  g.scale.setScalar(.40 + rng.next() * .07); // ~45 cm com cauda (FAUNA_REAL_SIZE)
   return g;
 }
 
@@ -492,14 +518,10 @@ function mosquitoGeometry() {
     fp(coneF(.016, .03, 4), '#5d1f18', { x: .024, y: .012, z: .09 }),
     fp(flatF(.15, .045), '#cfd4cc', { x: -.085, y: .035, z: -.01, ry: .45, rz: .25 }),
     fp(flatF(.15, .045), '#cfd4cc', { x: .085, y: .035, z: -.01, ry: -.45, rz: -.25 }),
-    fp(new THREE.PlaneGeometry(.004, .13), '#241f18', { x: -.045, y: -.07, z: .03, rz: .5 }),
-    fp(new THREE.PlaneGeometry(.004, .13), '#241f18', { x: .045, y: -.07, z: .03, rz: -.5 }),
-    fp(new THREE.PlaneGeometry(.004, .15), '#241f18', { x: -.05, y: -.075, z: -.05, rz: .65, rx: -.3 }),
-    fp(new THREE.PlaneGeometry(.004, .15), '#241f18', { x: .05, y: -.075, z: -.05, rz: -.65, rx: -.3 }),
   ]);
 }
 function buildMosquitoSwarm(rng) {
-  return buildSwarm(mosquitoGeometry(), 14, rng, 1);
+  return buildSwarm(mosquitoGeometry(), 12, rng, .8);
 }
 
 // GAFANHOTO: corpo alongado, cabeça com olhos grandes e antenas, asas
@@ -589,7 +611,7 @@ function flyGeometry() {
   ]);
 }
 function buildFlySwarm(rng) {
-  return buildSwarm(flyGeometry(), 10, rng, .62);
+  return buildSwarm(flyGeometry(), 10, rng, .5);
 }
 
 // ABUTRE (condor da errata): asas largas em diedro com primárias em
@@ -633,7 +655,7 @@ function buildVulture(rng) {
   }
   g.userData.wings = wings;
   g.userData.body = body;
-  g.scale.setScalar(1.32 + rng.next() * .28);
+  g.scale.setScalar(.60 + rng.next() * .07); // envergadura ~2,7 m
   return g;
 }
 
@@ -669,7 +691,7 @@ function buildCarrionBird(rng) {
   }
   g.userData.wings = wings;
   g.userData.body = body;
-  g.scale.setScalar(1.05 + rng.next() * .3);
+  g.scale.setScalar(.50 + rng.next() * .06); // envergadura ~1,5 m
   return g;
 }
 
@@ -719,7 +741,7 @@ function buildCanid({ fur, saddle, belly, dark, scale, headParts, bodyPitch = 0,
 function buildJackal(rng) {
   return buildCanid({
     fur: '#a5825a', saddle: '#5e4630', belly: '#d9c39a', dark: '#3a2a1c',
-    scale: 1.02 + rng.next() * .22,
+    scale: .47 + rng.next() * .06, // ~95 cm com cauda
     headParts: [
       fp(sph(.115), '#a5825a', { sx: .84, sy: .82, sz: 1.22 }),
       fp(coneF(.052, .24, 6), '#8a6c48', { y: -.03, z: .2, rx: -Math.PI / 2 }),
@@ -744,7 +766,7 @@ function buildJackal(rng) {
 function buildDog(rng) {
   return buildCanid({
     fur: '#9a6c42', saddle: '#241c16', belly: '#c49a68', dark: '#171310',
-    scale: 1.14 + rng.next() * .2, bodyPitch: .045,
+    scale: .60 + rng.next() * .07, bodyPitch: .045, // ~1,15 m
     headParts: [
       fp(sph(.125), '#9a6c42', { sx: .86, sy: .86, sz: 1.18 }),
       fp(sph(.1), '#241c16', { y: .055, z: -.04, sx: .82, sy: .62, sz: 1.05 }),
@@ -801,7 +823,7 @@ function buildScorpion(rng) {
   tail.add(stinger);
   g.add(tail);
   g.userData.tail = tail;
-  g.scale.setScalar(.85 + rng.next() * .35);
+  g.scale.setScalar(.36 + rng.next() * .08); // ~14 cm
   return g;
 }
 
@@ -825,7 +847,7 @@ function buildCrab(rng) {
       g.add(leg);
     }
   }
-  g.scale.setScalar(.7 + rng.next() * .4);
+  g.scale.setScalar(.55 + rng.next() * .18); // ~30 cm de largura
   return g;
 }
 
@@ -860,12 +882,10 @@ function buildWhaleSkeleton(rng) {
  * { group, animators, setAgitation, counts, species, placements }.
  * Idempotente (mesmo contrato do dressing F22).
  */
-// Sombra de contato da vitrine: disco escuro sob o animal ancora a silhueta
-// no chão e lê como presença mesmo no Low 55% em cena escura (sem glow).
-// Veredito 2026-12-14: presença provada, espécie NÃO reconhecível a 55% —
-// vitrine sobe de escala (rato ×1,8, canídeo ×1,55, aves ×1,6) e a sombra
-// de contato ganha presença; reconhecimento é tamanho de pixel + contraste.
-const _shadowMat = new THREE.MeshBasicMaterial({ color: '#101408', transparent: true, opacity: .58, depthWrite: false });
+// Sombra de contato da vitrine: disco suave sob o animal ancora a
+// silhueta no chão. Em tamanho natural (o disco antigo tinha 3,5 m sob
+// um rato) e opacidade de sombra, não de mancha.
+const _shadowMat = new THREE.MeshBasicMaterial({ color: '#101408', transparent: true, opacity: .34, depthWrite: false });
 function addContactShadow(body, r = .8) {
   const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 10), _shadowMat);
   disc.rotation.x = -Math.PI / 2;
@@ -903,7 +923,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const body = buildRat(rng);
       body.userData.species = 'rat';
       body.userData.showcase = !!item.showcase;
-      if (item.showcase) { body.scale.multiplyScalar(1.8); addContactShadow(body, .72); }
+      if (item.showcase) addContactShadow(body, .3);
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
       const brain = createBrain('rat', {
@@ -941,7 +961,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const birds = [];
       for (let b = 0; b < item.birds; b++) {
         const bird = buildSeagull();
-        bird.scale.setScalar((1.28 + rng.next() * .3) * (item.showcase ? 1.65 : 1));
+        bird.scale.setScalar(.44 + rng.next() * .06); // envergadura ~1,3 m
         bird.userData.species = 'seagull';
         band.add(bird);
         birds.push({ bird, phase: (b / item.birds) * Math.PI * 2, r: 6 + rng.next() * 6 });
@@ -968,7 +988,6 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const swarm = buildMosquitoSwarm(rng);
       swarm.userData.species = 'mosquito';
       swarm.userData.showcase = !!item.showcase;
-      if (item.showcase) swarm.scale.setScalar(1.6); // enxame legível a 55% (veredito 2026-12-14)
       swarm.position.set(item.x, 1.15, item.z);
       group.add(swarm);
       const brain = createBrain('mosquito', {
@@ -986,7 +1005,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
             Math.cos(a) * m.radius * spread,
             Math.sin(a * 1.7 + m.yPhase) * .38,
             Math.sin(a) * m.radius * spread,
-            -a, Math.sin(a * 2.3) * .35, Math.cos(a * 1.9) * .3, 1.15);
+            -a, Math.sin(a * 2.3) * .35, Math.cos(a * 1.9) * .3, .07); // mosquito ~2 cm
         });
         finishSwarm(swarm);
       });
@@ -994,7 +1013,6 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const swarm = buildLocustSwarm(rng);
       swarm.userData.species = 'locust';
       swarm.userData.showcase = !!item.showcase;
-      if (item.showcase) swarm.scale.setScalar(1.6); // enxame legível a 55% (veredito 2026-12-14)
       swarm.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(swarm);
       const brain = createBrain('locust', {
@@ -1016,7 +1034,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
             .07 + hop * .55,
             Math.sin(m.dir + m.offset) * m.orbitR + d * Math.sin(m.dir),
             Math.atan2(Math.cos(m.dir), Math.sin(m.dir)),
-            -hop * .5 + m.hopPhase * .35, Math.sin(t * 9 + m.offset) * hop * .12, 1.25);
+            -hop * .5 + m.hopPhase * .35, Math.sin(t * 9 + m.offset) * hop * .12, .15); // gafanhoto ~7 cm
         });
         finishSwarm(swarm);
       });
@@ -1069,7 +1087,6 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const swarm = buildFlySwarm(rng);
       swarm.userData.species = 'fly';
       swarm.userData.showcase = !!item.showcase;
-      if (item.showcase) swarm.scale.setScalar(1.6); // enxame legível a 55% (veredito 2026-12-14)
       swarm.position.set(item.x, groundY(item.x, item.z) + .4, item.z);
       group.add(swarm);
       const brain = createBrain('fly', {
@@ -1090,7 +1107,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
             Math.cos(a) * m.radius * spread,
             Math.abs(Math.sin(a * 1.9 + m.yPhase)) * .42,
             Math.sin(a) * m.radius * spread,
-            -a + Math.PI / 2, Math.sin(a * 2.7) * .45, Math.cos(a * 2.1) * .35, 1.3);
+            -a + Math.PI / 2, Math.sin(a * 2.7) * .45, Math.cos(a * 2.1) * .35, .075); // mosca ~2 cm
         });
         finishSwarm(swarm);
       });
@@ -1103,7 +1120,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const birds = [];
       for (let b = 0; b < item.birds; b++) {
         const bird = item.kind === 'vulture' ? buildVulture(rng) : buildCarrionBird(rng);
-        if (item.showcase) bird.scale.multiplyScalar(1.6);
+        // tamanho natural também na vitrine — proximidade, não escala
         bird.userData.species = item.kind;
         band.add(bird);
         birds.push({ bird, phase: (b / item.birds) * Math.PI * 2, r: item.orbit * (.72 + rng.next() * .5) });
@@ -1133,7 +1150,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const body = buildJackal(rng);
       body.userData.species = 'jackal';
       body.userData.showcase = !!item.showcase;
-      if (item.showcase) { body.scale.multiplyScalar(1.55); addContactShadow(body, 1.25); }
+      if (item.showcase) addContactShadow(body, .55);
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
       const brain = createBrain('jackal', {
@@ -1168,7 +1185,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const body = buildDog(rng);
       body.userData.species = 'dog';
       body.userData.showcase = !!item.showcase;
-      if (item.showcase) { body.scale.multiplyScalar(1.55); addContactShadow(body, 1.3); }
+      if (item.showcase) addContactShadow(body, .62);
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
       const brain = createBrain('dog', {
