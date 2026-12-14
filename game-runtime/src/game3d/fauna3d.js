@@ -243,10 +243,14 @@ export function faunaPlacements(layout, scenarioId, { density = 1 } = {}) {
     const spawn = layout.playerSpawn;
     const len = Math.hypot(spawn.x, spawn.z) || 1;
     const ux = -spawn.x / len, uz = -spawn.z / len, vx = -uz, vz = ux;
+    // Veredito 2026-12-14: fauna "não presente" de novo. Causas: vitrine
+    // longe/pequena/escura no Low 55% e fora do cone central de visão.
+    // Agora: mais perto, lateral/along <= .45 (dentro do FOV ao pousar
+    // olhando p/ o centro), homeR curto e escala de vitrine maior.
     const showcase = [
-      ['rat', 14, -9, 9], ['rat', 24, 11, 10], ['rat', 38, -14, 12],
-      ['fly', 20, 7, 5], ['mosquito', 30, -8, 7], ['locust', 26, 14, 12],
-      ['jackal', 46, -18, 16], ['jackal', 68, 20, 18], ['dog', 58, 15, 14],
+      ['rat', 9, -4, 6], ['rat', 15, 6, 7], ['rat', 23, -8, 8],
+      ['fly', 12, 5, 4], ['mosquito', 18, -6, 5], ['locust', 16, 7, 8],
+      ['jackal', 30, -11, 11], ['jackal', 44, 14, 12], ['dog', 36, 10, 10],
     ];
     const used = {};
     for (const [kind, along, lateral, homeR] of showcase) {
@@ -263,7 +267,7 @@ export function faunaPlacements(layout, scenarioId, { density = 1 } = {}) {
         break;
       }
     }
-    const bandShowcase = [['seagull', 55, -25, 34, 18], ['vulture', 85, 30, 30, 20]];
+    const bandShowcase = [['seagull', 38, -14, 21, 13], ['vulture', 58, 18, 24, 15]];
     for (const [kind, along, lateral, height, orbit] of bandShowcase) {
       const item = items.find((i) => i.kind === kind);
       if (!item) continue;
@@ -856,6 +860,18 @@ function buildWhaleSkeleton(rng) {
  * { group, animators, setAgitation, counts, species, placements }.
  * Idempotente (mesmo contrato do dressing F22).
  */
+// Sombra de contato da vitrine: disco escuro sob o animal ancora a silhueta
+// no chão e lê como presença mesmo no Low 55% em cena escura (sem glow).
+const _shadowMat = new THREE.MeshBasicMaterial({ color: '#101408', transparent: true, opacity: .42, depthWrite: false });
+function addContactShadow(body, r = .8) {
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 10), _shadowMat);
+  disc.rotation.x = -Math.PI / 2;
+  disc.position.y = .03;
+  disc.name = 'fauna-contact-shadow';
+  body.add(disc);
+  return disc;
+}
+
 export function buildFauna(scene, layout, scenario, q = {}) {
   if (scene.userData.fauna) return scene.userData.fauna;
   const density = q.dressingFactor ?? 1;
@@ -884,6 +900,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const body = buildRat(rng);
       body.userData.species = 'rat';
       body.userData.showcase = !!item.showcase;
+      if (item.showcase) { body.scale.multiplyScalar(1.45); addContactShadow(body, .55); }
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
       const brain = createBrain('rat', {
@@ -921,7 +938,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const birds = [];
       for (let b = 0; b < item.birds; b++) {
         const bird = buildSeagull();
-        bird.scale.setScalar(1.28 + rng.next() * .3);
+        bird.scale.setScalar((1.28 + rng.next() * .3) * (item.showcase ? 1.35 : 1));
         bird.userData.species = 'seagull';
         band.add(bird);
         birds.push({ bird, phase: (b / item.birds) * Math.PI * 2, r: 6 + rng.next() * 6 });
@@ -1080,6 +1097,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const birds = [];
       for (let b = 0; b < item.birds; b++) {
         const bird = item.kind === 'vulture' ? buildVulture(rng) : buildCarrionBird(rng);
+        if (item.showcase) bird.scale.multiplyScalar(1.3);
         bird.userData.species = item.kind;
         band.add(bird);
         birds.push({ bird, phase: (b / item.birds) * Math.PI * 2, r: item.orbit * (.72 + rng.next() * .5) });
@@ -1109,6 +1127,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const body = buildJackal(rng);
       body.userData.species = 'jackal';
       body.userData.showcase = !!item.showcase;
+      if (item.showcase) { body.scale.multiplyScalar(1.3); addContactShadow(body, 1.0); }
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
       const brain = createBrain('jackal', {
@@ -1143,6 +1162,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const body = buildDog(rng);
       body.userData.species = 'dog';
       body.userData.showcase = !!item.showcase;
+      if (item.showcase) { body.scale.multiplyScalar(1.3); addContactShadow(body, 1.05); }
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
       const brain = createBrain('dog', {
