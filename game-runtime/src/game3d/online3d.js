@@ -6,7 +6,7 @@
 // servidor) e reconcilia a cada snapshot — input responsivo com correção suave.
 // bootstrapOnline conecta o NetClient3D e injeta o modo online no Game3D.
 import { Game3D } from './main3d.js';
-import { NetClient3D } from './net3d.js';
+import { NetClient3D, onlineServerUrl } from './net3d.js';
 import { WORLD, getWorldLayout, glooCollider } from './sim3d.js';
 import { matchDurationSecondsFor } from './scenarios.js';
 import { doorBoxCollider } from './interiorsPlan.js';
@@ -490,22 +490,12 @@ export class OnlineGame3D extends Game3D {
 }
 
 // ---------- bootstrap ----------
-// FIX "ZU não aplicado no preview": em produção o cliente NÃO é servido pelo
-// servidor autoritativo — o preview da plataforma expõe apenas o :3000 (Next).
-// As APIs HTTP são encaminhadas por rewrites do Next; o UPGRADE de WebSocket,
-// porém, não é proxyável pelo Next. O roteador de borda da plataforma encami-
-// nha WS quando a requisição carrega ?XTransformPort=<porta> (padrão do
-// Caddyfile da plataforma). Em host não-local, o WS anexa o query e passa a
-// alcançar o servidor autoritativo — snapshots, trem do ZU e matchmaking.
-export function onlineServerUrl() {
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const local = ['localhost', '127.0.0.1', '0.0.0.0', ''].includes(location.hostname);
-  const tp = new URLSearchParams(location.search).get('XTransformPort');
-  const edge = tp || (!local ? '8787' : ''); // explícito > preview (borda) > local
-  // SEM barra final: NetClient3D concatena `${url}/ws?token=…` e o roteador de
-  // borda casa `query XTransformPort=*` em qualquer posição do query.
-  return `${proto}://${location.host}${edge ? `?XTransformPort=${edge}` : ''}`;
-}
+// onlineServerUrl vive em net3d.js (módulo importável em teste, sem DOM/WebGL)
+// e devolve a origem WS limpa da própria página — sem o antigo
+// ?XTransformPort=8787, que empurrava o /ws para dentro da query string e
+// matava o online em produção (pathname `/` nunca casa location /ws).
+// Re-exportado aqui para preservar a API pública deste módulo.
+export { onlineServerUrl };
 
 export function bootstrapOnline() {
   const net = new NetClient3D({ url: onlineServerUrl() });

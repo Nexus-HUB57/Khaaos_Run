@@ -10,6 +10,30 @@ import { angleLerp, adaptiveDelayMs } from './gait.js'; // Fase 42 — yaw por a
 const RESUME_KEY = 'kr_resume_3d';
 const BUFFER_SIZE = 3;
 
+// Origem WS do servidor autoritativo: MESMA origem da página, limpa, sem
+// query nem barra final (ex.: produção https → wss://gcodegames.top;
+// dev http://localhost:5173 → ws://localhost:5173). O nginx de produção casa
+// `location /ws` pelo PATHNAME e o roteador do servidor exige pathname exato
+// `/ws` — qualquer query na base (o antigo ?XTransformPort=8787, herdado de
+// um preview de plataforma que não existe mais no repo: nenhum Caddyfile,
+// doc, workflow ou teste o referencia, e o smoke de preview já usa o path
+// /ws puro) empurrava o `/ws` concatenado para dentro da query string,
+// gerando pathname `/` e matando o online em todo host não-local.
+// `loc` injetável só para teste; no browser usa o location global.
+export function onlineServerUrl(loc = globalThis.location) {
+  const proto = loc.protocol === 'https:' ? 'wss' : 'ws';
+  return `${proto}://${loc.host}`;
+}
+
+// URL final do upgrade: normaliza a base (remove query/hash e barras finais)
+// antes de anexar `/ws?...`, para uma base suja — redirect de réplica,
+// config manual, resíduo do formato antigo — nunca quebrar o pathname.
+// token/mode/resume viajam só na query montada pelo connect().
+export function wsConnectUrl(base, query) {
+  const clean = String(base || '').split(/[?#]/)[0].replace(/\/+$/, '');
+  return `${clean}/ws?${query}`;
+}
+
 export class NetClient3D {
   constructor({ url = '', onStatus, onSnapshot, onEvent, onRejected, onPrivateCreated, onPrivateJoined, onPrivateError } = {}) {
     this.url = url;
@@ -41,7 +65,7 @@ export class NetClient3D {
     this.closed = false;
     const query = new URLSearchParams({ token: this.token || '', mode: '3d' });
     if (this.resume) query.set('resume', this.resume);
-    this.socket = new WebSocket(`${this.url}/ws?${query}`);
+    this.socket = new WebSocket(wsConnectUrl(this.url, query));
     this.socket.onopen = () => {
       this.retry = 0;
       this.connectedAt = performance.now();
