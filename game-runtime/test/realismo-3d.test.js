@@ -103,7 +103,10 @@ test('vitrine por proximidade: fauna do primeiro quadro no corredor', () => {
     assert.ok(dist <= 55, `${kind} vitrine a ${dist.toFixed(0)} m do spawn (≤55)`);
   }
   const rat = plan.items.find((p) => p.kind === 'rat' && p.showcase);
-  assert.ok(Math.hypot(rat.x - spawn.x, rat.z - spawn.z) <= 12, 'rato da vitrine a ≤12 m');
+  // Reconciliação #528×#522: a vitrine ancora no SLOT real de
+  // desembarque (~13 m do spawn canônico), não no spawn — proximidade
+  // se mede de onde o jogador pousa (corridor = metros do slot).
+  assert.ok(rat.corridor <= 12, `rato da vitrine a ${rat.corridor} m do slot (≤12)`);
 });
 
 test('carcaças apodrecidas: sem brilho de brinquedo nem farol aceso', () => {
@@ -143,6 +146,9 @@ test('orçamento: Low dentro do teto, sem apagar identidade', () => {
     tris += ((o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3)
       * (o.isInstancedMesh ? o.count : 1);
   });
-  assert.ok(tris <= 210000, `Low ${Math.round(tris)} tris ≤ teto 210.000`);
+  // Teto pós-colisão sólida (#522): sólido invariante por preset subiu o
+  // Low de ~209k para ~252k; pin alinhado ao teto 258.000 das outras
+  // suítes na reconciliação — compensação é LOD, nunca remover sólido.
+  assert.ok(tris <= 258000, `Low ${Math.round(tris)} tris ≤ teto 258.000 pós-colisão`);
   assert.ok(meshes >= 2600, `inventário preservado (${meshes} meshes)`);
 });

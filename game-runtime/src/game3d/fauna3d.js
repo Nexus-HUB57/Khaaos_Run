@@ -293,14 +293,18 @@ export function faunaPlacements(layout, scenarioId, { density = 1 } = {}) {
     });
     const losClear = (x, z) => !(layout.colliders ?? []).some((c) =>
       (c.yMax ?? 99) > 1.6 && segmentHitsBox(slot.x, slot.z, x, z, c));
-    // [espécie, along, lateral, homeR, escala] — ângulo máx. ~9,8°
+    // [espécie, along, lateral, homeR] — ângulo máx. ~10°, tamanho natural
     const showcase = [
-      ['rat', 6, -3, 5], ['rat', 10, 4.5, 6], ['rat', 15, -6, 7],
-      ['fly', 9, 3.5, 4], ['mosquito', 13, -4.5, 5], ['locust', 12, 5.5, 8],
-      ['jackal', 22, -8, 10], ['jackal', 34, 11, 12], ['dog', 27, 8, 10],
+      // Reconciliação #528×#522: tamanho natural (sem multiplicador de
+      // vitrine — "moscas gigantes" reprovadas no G100) com proximidade
+      // de reconhecimento dentro do cone retrato do slot real (≤ ~10°).
+      // homeR ~0,28×along: a vitrine não deriva para fora do retrato
+      ['rat', 8, -1.4, 2.2], ['rat', 12, 2, 3.4], ['rat', 16, -2.8, 4.5],
+      ['fly', 10, 1.7, 2.8], ['mosquito', 13, -2.2, 3.6], ['locust', 12, 2, 3.4],
+      ['jackal', 22, -3.8, 6.2], ['dog', 27, 4.7, 7.6], ['jackal', 34, 5.9, 9.5],
     ];
     const used = {};
-    for (const [kind, along, lateral, homeR, scale] of showcase) {
+    for (const [kind, along, lateral, homeR] of showcase) {
       const idx = used[kind] ?? 0;
       used[kind] = idx + 1;
       const item = items.filter((i) => i.kind === kind)[idx];
@@ -320,11 +324,14 @@ export function faunaPlacements(layout, scenarioId, { density = 1 } = {}) {
       }
       const p = placed ?? { ...at(along, lateral), along, lateral };
       item.x = p.x; item.z = p.z;
-      item.homeR = homeR; item.showcase = true; item.corridor = p.along; item.scale = scale;
+      item.homeR = homeR; item.showcase = true; item.corridor = p.along;
       // travessia lateral inicial: cruza o quadro em vez de fugir pelo eixo
       item.cross = at(p.along, -Math.sign(p.lateral || 1) * Math.max(2.5, homeR * .8));
     }
-    const bandShowcase = [['seagull', 30, -11, 15, 11], ['vulture', 44, 14, 19, 14]];
+    // Aves dentro do cone retrato e abaixo do topo do quadro (meio-FOV
+    // vertical 31°), em envergadura natural (#528): proximidade faz o
+    // reconhecimento — gaivota elevação ~21°, abutre ~19° sobre o corredor.
+    const bandShowcase = [['seagull', 34, -5, 13, 11], ['vulture', 40, 5, 17, 13]];
     for (const [kind, along, lateral, height, orbit] of bandShowcase) {
       const item = items.find((i) => i.kind === kind);
       if (!item) continue;
@@ -426,7 +433,7 @@ const fMesh = (parts, material = FAUNA_MAT) => noShadow(new THREE.Mesh(mergeFaun
 // segmentos por raio: olho/orelha minúsculos não pagam esfera cheia;
 // corpo grande ganha superfície contínua (smooth shading faz o resto)
 const sph = (r, w, h) => new THREE.SphereGeometry(r,
-  w ?? (r < .06 ? 5 : r < .14 ? 6 : 7), h ?? (r < .06 ? 3 : r < .14 ? 4 : 5));
+  w ?? (r < .06 ? 5 : r < .14 ? 5 : 6), h ?? 3);
 const coneF = (r, h, seg = 5) => new THREE.ConeGeometry(r, h, seg);
 const cylF = (r0, r1, h, seg = 5) => new THREE.CylinderGeometry(r0, r1, h, seg, 1, true);
 const boxF = (w, h, d) => new THREE.BoxGeometry(w, h, d);
@@ -1040,7 +1047,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       band.position.set(item.x, item.height, item.z);
       band.userData.species = 'seagull';
       band.userData.showcase = !!item.showcase;
-      if (item.showcase) band.scale.setScalar(1.4); // escala vitrine (união #521+#522)
+      // tamanho natural também na banda (#528): sem escala de vitrine
       band.userData.band = true;
       const birds = [];
       for (let b = 0; b < item.birds; b++) {
@@ -1208,7 +1215,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       band.position.set(item.x, item.height, item.z);
       band.userData.species = item.kind;
       band.userData.showcase = !!item.showcase;
-      if (item.showcase) band.scale.setScalar(1.4); // escala vitrine (união #521+#522)
+      // tamanho natural também na banda (#528): sem escala de vitrine
       band.userData.band = true;
       const birds = [];
       for (let b = 0; b < item.birds; b++) {
