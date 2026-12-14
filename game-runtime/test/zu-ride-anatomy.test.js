@@ -145,7 +145,14 @@ test('F72 — TrainRide: 7 InstancedMesh novos com contagens canônicas (100/200
   assert.ok(ride._upperArmIM.instanceColor, 'braços com IDENTIDADE (colete do operativo)');
   assert.ok(ride._forearmIM.instanceColor, 'antebraços com IDENTIDADE (pele)');
   // geometria anatômica: tronco cônico elíptico, crânio oval, membros em cápsula
-  assert.equal(ride._geo.torso.type, 'CylinderGeometry', 'fim do torso-caixa');
+  // Upgrade avatares (2026-12-14): tronco FUNDIDO de operativo (peito +
+  // colete + ombreiras + cinto + coldre) — não é mais o cilindro liso
+  // metálico que lia como boneco; envelope humano preservado.
+  ride._geo.torso.computeBoundingBox();
+  const tb = ride._geo.torso.boundingBox;
+  assert.ok(tb.max.x - tb.min.x > .7 && tb.max.x - tb.min.x < .85, 'tronco com ombreiras (largura de operativo equipado)');
+  assert.ok(tb.max.y - tb.min.y > .8, 'tronco com gola/pescoço (altura além do cilindro)');
+  assert.ok(ride.collectors.torso.material.metalness <= .1, 'tronco fosco de tecido/colete (não tubo metálico)');
   assert.equal(ride._geo.head.type, 'SphereGeometry', 'fim da cabeça-caixa');
   assert.equal(ride._geo.thigh.type, 'CapsuleGeometry', 'membros em cápsula (gramática Fase 9)');
   const { instanced } = collect(ride);

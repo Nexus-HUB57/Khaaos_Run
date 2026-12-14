@@ -134,14 +134,25 @@ jobs:
           set -euo pipefail
           service_url="${RENDER_SERVICE_URL%/}"
           for attempt in $(seq 1 40); do
-            body=$(curl --fail --silent --show-error --max-time 5 \
+            # Diagnóstico obrigatório: registrar HTTP e commit OBSERVADO a
+            # cada tentativa. Antes o corpo/status eram descartados e toda
+            # falha era indistinguível (serviço morto x commit velho x 404
+            # de serviço reaproveitado) — centenas de runs vermelhas sem
+            # evidência. healthz.json é público (status+commit), sem segredo.
+            # O gate NÃO muda: só passa com status ok + commit exato.
+            rm -f /tmp/render-healthz.json
+            http_code=$(curl --silent --show-error --max-time 5 \
+              --output /tmp/render-healthz.json --write-out '%{http_code}' \
               "$service_url/healthz.json" 2>/dev/null || true)
-            if [[ -n "$body" ]] && jq -e --arg commit "$EXPECTED_COMMIT" \
+            http_code="${http_code:-000}"
+            body=$(cat /tmp/render-healthz.json 2>/dev/null || true)
+            observed_commit=$(jq -r '.commit // empty' <<<"$body" 2>/dev/null || true)
+            if [[ "$http_code" == "200" && -n "$body" ]] && jq -e --arg commit "$EXPECTED_COMMIT" \
               '.status == "ok" and .commit == $commit' >/dev/null <<<"$body"; then
               echo "Render Staging is healthy on tested commit $EXPECTED_COMMIT (attempt $attempt)"
               exit 0
             fi
-            echo "Waiting for Render commit $EXPECTED_COMMIT (attempt $attempt/40)"
+            echo "Waiting for Render commit $EXPECTED_COMMIT (attempt $attempt/40) — observed HTTP $http_code commit ${observed_commit:-<none>}"
             sleep 10
           done
           echo "::error::Render Staging did not become healthy on the tested commit within 10 minutes"

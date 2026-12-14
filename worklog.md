@@ -3079,3 +3079,10 @@ Testes:
 - world3d: sunOffsetFor (direção canônica sunDir×300; histórico sem sunDir), shadowAnchorFor (snap de texel anti-shimmer), applyShadowFrustum; buildScene aplica o frustum do tier em todos os mundos.
 - main3d: followSun preserva o offset canônico com âncora em snap; troca adaptativa de tier reaplica raio+mapa juntos.
 - Testes: test/realismo-sombras-texel.test.js (NOVO, 5); relacionados 198/198 pass; build vite OK. Validação visual ao vivo e aceite UE5.8 seguem pendentes (runner licenciado/GPU).
+
+## Sessão 2026-12-11 — Anti-chiado da ambiência (relato ao vivo do Lucas)
+
+- Relato: chiado junto com a música de fundo nos mundos. Música inocente (mp3 320k, HF -18 dB rel). Auditoria offline por banda (OfflineAudioContext): Barburhen HF >6 kHz a -0,9 dB do total (chuva = chiado branco: bandpass largo 3,2 kHz Q .35 + sizzle ácido HP 6,2 kHz ganho .5, base .34; RMS -15,7 dB ≈ música); Ckesalth areia HP 5,2 kHz HF -4,3 dB; Arukheea chuva -6,2 dB; Priadus insetos .17.
+- Fix (ambience3d.js): chuva ganha corpo grave (lowpass patter×.55) + patter estreito (Q 2, submix .35); AMBIENCE_HISS_GUARD tetos acidSizzle/sand .12 (HPs 7,5/6,5 kHz); bases rain Barburhen .34→.22, Arukheea .16→.12, insects Priadus .17→.10.
+- Pós-fix medido: HF rel Barburhen -11,8 dB (chuva solo HF -18 dB), Ckesalth -14,3, Arukheea -23,3, Priadus -21,7, CIGKV -22,2. Identidade dos mundos preservada (chuva/areia/insetos audíveis, sem estática sobre a música).
+- Guarda: test/ambience-hiss.test.js. Relacionados 51/51.

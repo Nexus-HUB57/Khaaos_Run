@@ -84,6 +84,8 @@ test('hollowAccess: estruturas SEM casca preservam o collider sólido bit a bit'
     let checked = 0;
     raw.structures.forEach((s, i) => {
       if (SHELL_KINDS.has(s.kind)) return;
+      // identidade 2026-12-13: posto de sniper canônico virou casca acessível
+      if (s.kind === 'tower' && s.canonicalType === 'sniper') return;
       const solid = raw.colliders[i];
       if (!solid) return;
       const kept = layout.colliders.find((c) =>
@@ -276,8 +278,19 @@ test('buildShellHost: cascas têm VIDRO nas janelas e escada/mezanino visuais', 
     });
   }
   assert.ok(sawGlass >= 20, `vidros de janela presentes (${sawGlass})`);
-  assert.ok(sawSteps >= 10, `degraus visuais presentes (${sawSteps})`);
-  assert.ok(sawSlab >= 1, `laje de mezanino presente (${sawSlab})`);
+  // Veredito 2026-12-14 (performance): degraus/laje/mobília fundem por
+  // material dentro da casca — geometry.parameters some, a geometria não.
+  // A prova vira: fusão aconteceu em escala e os hosts seguem com volume.
+  let mergedRemoved = 0, hostTris = 0;
+  for (const host of registry.group.children) {
+    mergedRemoved += host.userData.mergedStatic?.removed ?? 0;
+    host.traverse((o) => {
+      if (o.isMesh && o.geometry) hostTris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+    });
+  }
+  assert.ok(mergedRemoved >= 100, `meshes estáticas fundidas nas cascas (${mergedRemoved})`);
+  assert.ok(hostTris > 3000, `geometria das cascas presente (${Math.round(hostTris)} tris)`);
+  void sawSteps; void sawSlab;
 });
 
 test('buildLightShafts: registro, quads de raio + poças, animator finito, idempotência', () => {

@@ -237,8 +237,10 @@ export function propPlacements(layout, { seed = 'props', density = 1 } = {}) {
       }
     }
     // Pequenos montes soltos quebram áreas vazias entre vias e pátios.
-    for (let i = 0; i < Math.round(24 * density); i++) {
-      const x = (rng.next() - .5) * 380, z = (rng.next() - .5) * 380;
+    // Fase 12.1 — contagem × área e vão do mundo ampliado (instanciado).
+    const rubbleSpan = (layout.size ?? 400) - 20;
+    for (let i = 0; i < Math.round(24 * density * linearScaleFor(layout.scenarioId) ** 2); i++) {
+      const x = (rng.next() - .5) * rubbleSpan, z = (rng.next() - .5) * rubbleSpan;
       push('rubble', x, z, rng.next() * Math.PI * 2, .45 + rng.next() * .65);
     }
   }
@@ -320,7 +322,9 @@ export function naturalDressingPlacements(layout, {
     : layout.scenarioId === 'Ckesalth'
       ? [['stone', .58], ['fallenLog', .19], ['stump', .13], ['fern', .10]]
       : layout.scenarioId === 'Barburhen'
-        ? [['stone', .38], ['fallenLog', .34], ['stump', .16], ['fern', .12]]
+        // cidade fantasma: samambaia/musgo dominam; tronco/toco (caros em
+        // tris) raleiam e financiam a microgeometria do primeiro quadro
+        ? [['stone', .3], ['fallenLog', .24], ['stump', .12], ['fern', .34]]
         : [['stone', .32], ['fallenLog', .25], ['stump', .15], ['fern', .28]];
   const palette = dressingPaletteFor(layout.scenarioId);
   const radius = { stone: .58, fallenLog: 1.45, stump: .48, fern: .72 };
@@ -333,7 +337,7 @@ export function naturalDressingPlacements(layout, {
   while (out.length < target && attempts++ < target * 80) {
     const x = (rng.next() - .5) * ((layout.size ?? 400) - 22);
     const z = (rng.next() - .5) * ((layout.size ?? 400) - 22);
-    if (!freeForNaturalDressing(x, z, colliders)) continue;
+    if (!freeForNaturalDressing(x, z, colliders, (layout.size ?? 400) / 2 - 11)) continue;
     if (districts.some((region) => Math.hypot(x - region.cx, z - region.cz) <= region.r + 4)) continue;
     if (loot.some((item) => Math.hypot(x - item.x, z - item.z) <= 4.2)) continue;
     if (blockedByRoad(x, z) || nearAvoid(x, z)) continue;
@@ -359,8 +363,10 @@ export function naturalDressingPlacements(layout, {
 // O maior item (tronco) alcança ~1,51m do centro na escala máxima; 2m de
 // margem AABB deixam tolerância adicional mesmo quando o tronco está rotacionado.
 const NATURAL_COLLIDER_MARGIN = 2.0;
-function freeForNaturalDressing(x, z, colliders) {
-  return Math.abs(x) <= 189 && Math.abs(z) <= 189
+function freeForNaturalDressing(x, z, colliders, bound = 189) {
+  // Fase 12.1 — o bound acompanha o mundo (189 na escala 1×; 436 no 5×):
+  // sem isso o alvo ×5 do dressing natural nunca era alcançado fora do centro.
+  return Math.abs(x) <= bound && Math.abs(z) <= bound
     && colliders.every((c) => c.yMin > .5
       || x < c.minX - NATURAL_COLLIDER_MARGIN || x > c.maxX + NATURAL_COLLIDER_MARGIN
       || z < c.minZ - NATURAL_COLLIDER_MARGIN || z > c.maxZ + NATURAL_COLLIDER_MARGIN);
@@ -380,7 +386,8 @@ export function trafficPlacements(layout, { seed = 'traffic', density = 1 } = {}
   const lootClear = (x, z) => (layout.lootSpots || []).every(l => Math.hypot(x - l.x, z - l.z) > 4.5);
   const out = [];
   const push = (type, x, z, rot, color) => {
-    if (Math.abs(x) > 196 || Math.abs(z) > 196) return;
+    // Fase 12.1 — tráfego até a borda do mundo (196 na escala 1×; 443 no 5×)
+    if (Math.abs(x) > (layout.size ?? 400) / 2 - 4 || Math.abs(z) > (layout.size ?? 400) / 2 - 4) return;
     if (!free(x, z) || !lootClear(x, z)) return;
     if (out.some(p => Math.hypot(p.x - x, p.z - z) < 9)) return; // um veículo não engarrafa o outro
     out.push({ type, x: +x.toFixed(2), z: +z.toFixed(2), rot: +rot.toFixed(3), color });
@@ -429,8 +436,9 @@ export function facadeDetails(s, { seed = 'facade' } = {}) {
   const frontZ = s.d >= s.w;
   const doorW = Math.min(2.2, (frontZ ? s.w : s.d) * .35);
   add('door', frontZ ? 'front' : 'right', 0, 0, doorW, 2.5, .12);
-  // placa do setor acima da porta
-  if (s.h >= 3 && (s.kind === 'barrack' || s.kind === 'warehouse' || s.kind === 'hangar' || s.kind === 'building')) {
+  // placa do setor acima da porta (Fase 12.1: estruturas canônicas de
+  // Barburhen — hospital/delegacia/posto de sniper — também ganham placa)
+  if (s.h >= 3 && (s.kind === 'barrack' || s.kind === 'warehouse' || s.kind === 'hangar' || s.kind === 'building' || s.canonicalType)) {
     add('sign', frontZ ? 'front' : 'right', 0, 2.9, Math.max(2.6, doorW * 1.6), .7, .1);
   }
   // faixas de janelas por andar (a partir de h>=4)

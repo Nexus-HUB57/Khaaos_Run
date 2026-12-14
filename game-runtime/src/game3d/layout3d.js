@@ -26,6 +26,16 @@ export function buildWorldLayout(seed, scenarioId = 'CIGKV') {
     kind: districtKinds[i],
     r: sc([62, 62, 66, 66, 40][i]),
   }));
+  if (scenario.id === 'Barburhen') {
+    // Fase 12.1 — o rótulo do distrito acompanha a GEOGRAFIA do template:
+    // o distrito NE (1) recebe os extras da estação ferroviária de extração
+    // (plataforma/depot ao norte) e o distrito SE (3) é o template
+    // industrial (galpões, silos, containers) onde o trem desembarca.
+    // Os nomes canônicos de sectorNames não mudam — só qual distrito físico
+    // carrega cada nome, para HUD/loot/inventário lerem o setor certo.
+    districts[1].name = 'ZONA DE EXTRAÇÃO';
+    districts[3].name = 'SETOR INDUSTRIAL';
+  }
 
   const addBox = (x, z, w, d, h, kind, variant = 0, yMin = 0, noBlock = false) => {
     const s = { x, z, w, d, h, yMin, kind, variant, rot: rng.next() < 0.5 ? 0 : Math.PI / 2 };
@@ -104,6 +114,44 @@ export function buildWorldLayout(seed, scenarioId = 'CIGKV') {
     const industrial = districts[3];
     addBox(industrial.cx - 38, industrial.cz - 34, 8, 8, 16, 'silo', 2);
     addBox(industrial.cx + 34, industrial.cz + 35, 22, 5, 2, 'barrier', 3);
+
+    // ---- Fase 12.1 — INVENTÁRIO CANÔNICO de Barburhen embutido no layout
+    // ampliado (Docs/Fase12_Escala_5x.md §6.2): 2 hospitais, 3 delegacias e
+    // 10 postos de sniper como estruturas REAIS (collider + interior/loot
+    // pelo pipeline existente: hospital/delegacia = 'building' habitável,
+    // posto de sniper = 'tower' sólida com fachada de janelas), identificadas
+    // por canonicalType/canonicalId/sector para teste e leitura no mapa.
+    // Distribuição canônica: Industrial 3 snipers + 1 delegacia; Urbano
+    // 4 snipers + 1 hospital + 2 delegacias; Parque 1 sniper + 1 hospital;
+    // Estação (norte) 2 snipers. Posições FIXAS nos anéis externos dos
+    // distritos ampliados (offsets ≥ 60 m do centro — densificam a área 5×
+    // sem encostar no cluster 1× nem no corredor spawn→centro).
+    const canonical = (x, z, w, d, h, kind, canonicalType, canonicalId, sector) => {
+      const s = addBox(x, z, w, d, h, kind, 0);
+      s.rot = 0; // collider AABB = visual (sem rotação fantasma)
+      s.canonicalType = canonicalType;
+      s.canonicalId = canonicalId;
+      s.sector = sector;
+      return s;
+    };
+    // hospitais (Urbano + Parque)
+    canonical(-212, -300, 18, 13, 9, 'building', 'hospital', 'H1', 'Urbano');
+    canonical(-320, 268, 18, 13, 9, 'building', 'hospital', 'H2', 'Parque');
+    // delegacias (Industrial + 2 Urbano)
+    canonical(322, 196, 15, 11, 7.5, 'building', 'police', 'D1', 'Industrial');
+    canonical(-300, -164, 15, 11, 7.5, 'building', 'police', 'D2', 'Urbano');
+    canonical(-124, -212, 15, 11, 7.5, 'building', 'police', 'D3', 'Urbano');
+    // postos de sniper (3 Industrial, 4 Urbano, 1 Parque, 2 Estação)
+    canonical(140, 262, 7, 7, 11, 'tower', 'sniper', 'SN1', 'Industrial');
+    canonical(308, 158, 7, 7, 11, 'tower', 'sniper', 'SN2', 'Industrial');
+    canonical(252, 318, 7, 7, 11, 'tower', 'sniper', 'SN3', 'Industrial');
+    canonical(-296, -252, 7, 7, 11, 'tower', 'sniper', 'SN4', 'Urbano');
+    canonical(-136, -276, 7, 7, 11, 'tower', 'sniper', 'SN5', 'Urbano');
+    canonical(-276, -128, 7, 7, 11, 'tower', 'sniper', 'SN6', 'Urbano');
+    canonical(-128, -152, 7, 7, 11, 'tower', 'sniper', 'SN7', 'Urbano');
+    canonical(-128, 128, 7, 7, 11, 'tower', 'sniper', 'SN8', 'Parque');
+    canonical(-72, -392, 7, 7, 11, 'tower', 'sniper', 'SN9', 'Estação');
+    canonical(72, -392, 7, 7, 11, 'tower', 'sniper', 'SN10', 'Estação');
   }
   // ---- espalha ruínas/props de ligação entre distritos ----
   for (let i = 0; i < 14; i++) {
@@ -118,11 +166,46 @@ export function buildWorldLayout(seed, scenarioId = 'CIGKV') {
   // ---- terminais ZEX (3) ----
   // O terminal central fica AO LADO do monolito (10×10 no centro): dentro do colisor
   // o jogador seria empurrado além do alcance de interação (bug de extração).
-  const terminals = [
+  // Fase 12.1 — Barburhen tem os 15 terminais canônicos funcionais (§6.2:
+  // Industrial ZEX 1–4, Urbano 5–8, Parque 9–12, Estação 13–15), todos
+  // fora de colliders e dentro da arena ampliada; os demais mundos seguem
+  // com os 3 genéricos até as suas fases de escala.
+  const terminals = scenario.id === 'Barburhen' ? [
+    { x: 224, z: 150, label: 'ZEX-01 // INDUSTRIAL', sector: 'Industrial' },
+    { x: 300, z: 224, label: 'ZEX-02 // INDUSTRIAL', sector: 'Industrial' },
+    { x: 224, z: 306, label: 'ZEX-03 // INDUSTRIAL', sector: 'Industrial' },
+    { x: 148, z: 212, label: 'ZEX-04 // INDUSTRIAL', sector: 'Industrial' },
+    { x: -212, z: -140, label: 'ZEX-05 // URBANO', sector: 'Urbano' },
+    { x: -292, z: -212, label: 'ZEX-06 // URBANO', sector: 'Urbano' },
+    { x: -212, z: -284, label: 'ZEX-07 // URBANO', sector: 'Urbano' },
+    { x: -140, z: -188, label: 'ZEX-08 // URBANO', sector: 'Urbano' },
+    { x: -224, z: 128, label: 'ZEX-09 // PARQUE', sector: 'Parque' },
+    { x: -312, z: 212, label: 'ZEX-10 // PARQUE', sector: 'Parque' },
+    { x: -224, z: 300, label: 'ZEX-11 // PARQUE', sector: 'Parque' },
+    { x: -140, z: 252, label: 'ZEX-12 // PARQUE', sector: 'Parque' },
+    { x: -36, z: -408, label: 'ZEX-13 // ESTAÇÃO', sector: 'Estação' },
+    { x: 0, z: -396, label: 'ZEX-14 // ESTAÇÃO', sector: 'Estação' },
+    { x: 36, z: -408, label: 'ZEX-15 // ESTAÇÃO', sector: 'Estação' },
+  ] : [
     { x: sc(8), z: 0, label: 'ZEX // CENTRO', nearMonolith: true },
     { x: sc(-130), z: sc(-30), label: 'ZEX // OESTE' },
     { x: sc(120), z: sc(40), label: 'ZEX // LESTE' },
   ];
+
+  // ---- Fase 12.1 — 8 spawn points canônicos de Barburhen, SÓ no Setor
+  // Industrial (§6.2). S1 é o desembarque do trem (playerSpawn); os demais
+  // espalham os humanos da sala online pelo distrito ampliado, fora da zona
+  // de containers sorteados por seed (x 178–270, z 172–255) e de colliders.
+  const spawnPoints = scenario.id === 'Barburhen' ? [
+    { id: 'S1', x: scenario.playerSpawn.x, z: scenario.playerSpawn.z, sector: 'Industrial' },
+    { id: 'S2', x: 150, z: 318, sector: 'Industrial' },
+    { id: 'S3', x: 214, z: 322, sector: 'Industrial' },
+    { id: 'S4', x: 252, z: 292, sector: 'Industrial' },
+    { id: 'S5', x: 286, z: 238, sector: 'Industrial' },
+    { id: 'S6', x: 292, z: 182, sector: 'Industrial' },
+    { id: 'S7', x: 206, z: 158, sector: 'Industrial' },
+    { id: 'S8', x: 158, z: 196, sector: 'Industrial' },
+  ] : [];
 
   // ---- pontos de spawn de bots (anel ao redor do centro, fora da vista do jogador) ----
   const botSpawns = [];
@@ -179,7 +262,7 @@ export function buildWorldLayout(seed, scenarioId = 'CIGKV') {
 
   return {
     seed, scenarioId: scenario.id, size: sc(400), structures, colliders, districts, sectors: districts,
-    terminals, botSpawns, lootSpots, playerSpawn: { ...scenario.playerSpawn },
+    terminals, botSpawns, lootSpots, spawnPoints, playerSpawn: { ...scenario.playerSpawn },
     quantumAnchors: (scenario.survival?.anchors ?? []).map((anchor) => ({ ...anchor, radius: scenario.survival.anchorRadius })),
   };
 }

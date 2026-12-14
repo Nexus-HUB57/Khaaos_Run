@@ -20,6 +20,18 @@
 # repassa env do runner). Correções: vhost FIXO; backups fora de
 # sites-enabled/; verificação externa E interna bloqueantes (mismatch = exit 1);
 # asset esperado como argumento do script remoto, não via env.
+#
+# Incidente 2026-12-11/12 (11 runs vermelhas seguidas, site publicando mesmo
+# assim): o build com manualChunks (vite.game-chunks.json) emite o entry
+# main3d.js como game-pack-00-<hash>.js — não existe main-*.js no dist. O
+# step de build fazia echo "ASSET=$(ls dist/assets/main-*.js ...)" e o echo
+# engolia o erro (exit 0), ASSET ia vazio, o candidate era publicado e o
+# nginx recarregado, e só a verificação pós-reload quebrava (grep por
+# assets/main-*.js sem match + pipefail = exit silencioso, sem
+# GCODEGAMES_DEPLOY_FAIL). Correções: asset derivado do index.html
+# construído com falha dura no build; asset vazio aborta ANTES de publicar;
+# candidate conferido antes do reload; verificação ao vivo por string exata
+# do asset construído (hash confere), sem nome hardcoded.
 # =============================================================================
 
 name: Deploy GCodeGames Static (gcodegames.top)
@@ -64,7 +76,23 @@ jobs:
           set -euo pipefail
           npm ci --include=dev --no-audit --no-fund
           npm run build -- --base=/
-          echo "ASSET=$(ls dist/assets/main-*.js | xargs basename)" >> "$GITHUB_ENV"
+          # Asset esperado derivado do index.html CONSTRUÍDO (o que o
+          # navegador vai pedir), nunca de nome hardcoded: o entry vira
+          # game-pack-00-<hash>.js via manualChunks, não main-<hash>.js.
+          # Atribuição separada + pipefail: se não achar, o step FALHA aqui
+          # (o antigo echo "ASSET=$(ls main-*.js...)" engolia o erro).
+          ASSET_PATHS=$(grep -o 'assets/game-pack-00-[^"]*\.js' dist/index.html | sort -u) || {
+            echo "::error::asset game-pack-00 não encontrado no dist/index.html construído"
+            exit 1
+          }
+          if [[ $(printf '%s\n' "$ASSET_PATHS" | wc -l) -ne 1 ]]; then
+            echo "::error::esperado exatamente 1 asset game-pack-00 no dist/index.html, achei: $ASSET_PATHS"
+            exit 1
+          fi
+          ASSET=$(basename "$ASSET_PATHS")
+          test -f "dist/assets/$ASSET"
+          echo "asset do build: assets/$ASSET"
+          echo "ASSET=$ASSET" >> "$GITHUB_ENV"
 
       - name: Preparar chave SSH
         env:
@@ -99,6 +127,12 @@ jobs:
           set -euo pipefail
           EXPECTED_ASSET="${1:-}"
           VERIFY_ONLY="${2:-false}"
+          # Asset vazio = build não derivou o asset: aborta ANTES de tocar
+          # no vhost (antes publicava mesmo assim e só quebrava depois).
+          if [[ -z "$EXPECTED_ASSET" ]]; then
+            echo "GCODEGAMES_DEPLOY_FAIL (asset esperado vazio — nada publicado)"
+            exit 1
+          fi
           TS=$(date -u +%Y%m%dT%H%M%SZ)
           echo "esperado: assets/$EXPECTED_ASSET (verify_only=$VERIFY_ONLY)"
           NEW=/opt/khaaos-prod-candidate-$TS
@@ -121,6 +155,14 @@ jobs:
             mkdir -p "$NEW/dist"
             tar xzf /tmp/kr-static.tgz -C "$NEW/dist"
             rm -f /tmp/kr-static.tgz
+            # Verificação interna no candidate, ANTES de apontar o vhost:
+            # o index.html do candidate tem de referenciar o asset exato
+            # do build e o arquivo tem de existir no candidate.
+            if ! grep -qF "assets/$EXPECTED_ASSET" "$NEW/dist/index.html" || [[ ! -f "$NEW/dist/assets/$EXPECTED_ASSET" ]]; then
+              echo "GCODEGAMES_DEPLOY_FAIL (candidate $NEW não contém assets/$EXPECTED_ASSET — vhost intocado)"
+              exit 1
+            fi
+            echo "candidate confere: assets/$EXPECTED_ASSET"
             BACKUP="$BACKUP_DIR/$(basename "$VH").bak-task67-$TS"
             cp "$VH" "$BACKUP"
             sed -i "s|root $OLD_ROOT;|root $NEW/dist;|" "$VH"
@@ -133,9 +175,13 @@ jobs:
             sleep 2
           fi
 
-          LIVE=$(curl -sk https://gcodegames.top/ | grep -o 'assets/main-[^"]*\.js' | head -1)
+          # String EXATA do asset construído (hash confere), sem padrão de
+          # nome: mismatch vira LIVE vazio e cai no FAIL abaixo com
+          # diagnóstico, em vez de exit silencioso do grep+pipefail.
+          LIVE_HTML=$(curl -sk https://gcodegames.top/)
+          LIVE=$(printf '%s' "$LIVE_HTML" | grep -oF "assets/$EXPECTED_ASSET" | head -1 || true)
           CODE=$(curl -sk -o /dev/null -w '%{http_code}' https://gcodegames.top/)
-          ASSET_CODE=$(curl -sk -o /dev/null -w '%{http_code}' "https://gcodegames.top/${LIVE}")
+          ASSET_CODE=$(curl -sk -o /dev/null -w '%{http_code}' "https://gcodegames.top/assets/$EXPECTED_ASSET")
           echo "index: $CODE | asset: $LIVE ($ASSET_CODE) | esperado: assets/$EXPECTED_ASSET"
           if [[ "$CODE" == "200" && "$ASSET_CODE" == "200" && "$LIVE" == "assets/$EXPECTED_ASSET" ]]; then
             echo "GCODEGAMES_DEPLOY_OK (gcodegames.top 200; hash confere com o build; rollback: ${BACKUP:-nenhum (verify_only)} / root anterior $OLD_ROOT)"
@@ -153,10 +199,12 @@ jobs:
         run: |
           set -euo pipefail
           sleep 3
-          LIVE=$(curl -s https://gcodegames.top/ | grep -o 'assets/main-[^"]*\.js' | head -1)
+          LIVE_HTML=$(curl -s https://gcodegames.top/)
+          LIVE=$(printf '%s' "$LIVE_HTML" | grep -oF "assets/$ASSET" | head -1 || true)
           CODE=$(curl -s -o /dev/null -w '%{http_code}' https://gcodegames.top/)
-          echo "externo: index $CODE | $LIVE (build: assets/$ASSET)"
-          if [[ "$CODE" == "200" && "$LIVE" == "assets/$ASSET" ]]; then
+          ASSET_CODE=$(curl -s -o /dev/null -w '%{http_code}' "https://gcodegames.top/assets/$ASSET")
+          echo "externo: index $CODE | asset $ASSET_CODE | $LIVE (build: assets/$ASSET)"
+          if [[ "$CODE" == "200" && "$ASSET_CODE" == "200" && "$LIVE" == "assets/$ASSET" ]]; then
             echo "GCODEGAMES_DEPLOY_OK (externo — hash confere com o build do main)"
           else
             echo "::error::hash externo NÃO confere com o build do main — site desatualizado (ao vivo $LIVE, build assets/$ASSET)"
