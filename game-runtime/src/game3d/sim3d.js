@@ -33,9 +33,17 @@ import { attachmentsForDrop } from '../shared/weapons.js';
 import { tickHunger, eatFood, pickupFood, hungerEffects, HUNGER, ANIMAL_MEAT, SAFE_PACK, huntSpeciesForScenario } from './hunger3d.js';
 import { tickThirst, drinkWater, pickupWater, thirstEffects, THIRST } from './thirst3d.js';
 import { createBrain, propagateGroupFlee, SPECIES_AI } from './faunaAI3d.js';
+// Sistema de combate (design aprovado): envelopes por arma, zonas ×2,5/×1/×0,7
+// e colete % só no corpo — SSOT pura em combat3d.js, consumida aqui (offline),
+// pela sala online (room3d.js) e pelo áudio (audibleRange).
+import {
+  COMBAT_ENVELOPES, ZONE_MULT, VEST_REDUCTION, HEADSHOT_MULT,
+  vestReductionFor, applyVest, bulletDamageFor, audibleRangeFor,
+} from './combat3d.js';
+export { COMBAT_ENVELOPES, ZONE_MULT, VEST_REDUCTION, HEADSHOT_MULT, vestReductionFor, applyVest, audibleRangeFor };
 
 export const WORLD = { size: 400, ring: { x: 0, z: 0, radius: 170 }, gravity: -22, jumpVel: 7.4 }; // Fase 12 — defaults da escala 1×; por mundo: layout.size (clamp) e arenaRingStartFor (anel inicial)
-export const PLAYER_R = 0.45, PLAYER_H = 1.8, HEAD_Y = 1.5;
+export const PLAYER_R = 0.45, PLAYER_H = 1.8, HEAD_Y = 1.5, LIMBS_Y = 0.75; // zonas: cabeça >1,5 · corpo 0,75–1,5 · membros <0,75
 export const MATCH_TIME = 600, PULSE_INTERVAL = 45;
 // MATCH_TIME permanece como default legado de W1–W4; sim3d e salas resolvem
 // explicitamente a duração do cenário. PULSE_INTERVAL é legado sem uso.
@@ -118,30 +126,49 @@ export const BOT_SURVIVAL = Object.freeze({
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const dist2d = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
 
-// Conversão do catálogo 2D (px) para métricas 3D (m): escala única documentada.
-const SCALE = { range: 1 / 2.2, bullet: 1 / 2.2 };
+// Conversão do catálogo 2D (px) para métricas 3D (m): velocidade do projétil
+// pela escala documentada; gravidade/drag por categoria. Alcance máximo,
+// dano base, falloff e alcance audível vêm do ENVELOPE por arma do sistema
+// de combate (combat3d.js) — teto duro: pistola 30 m, espingarda 40 m,
+// fuzil 100 m, zero de dano além. O catálogo shared (2D legado) não muda.
+const SCALE = { bullet: 1 / 2.2 };
 export const WEAPONS3D = {};
 for (const [id, w] of Object.entries(WEAPONS)) {
-  const ballistic = {
-    sidearm: { gravity: 0.85, drag: 0.002, falloffStart: 24, falloffEnd: 92, minDamage: 0.62 },
-    smg: { gravity: 0.72, drag: 0.003, falloffStart: 18, falloffEnd: 76, minDamage: 0.52 },
-    rifle: { gravity: 0.48, drag: 0.0015, falloffStart: 38, falloffEnd: 150, minDamage: 0.72 },
-    sniper: { gravity: 0.22, drag: 0.0005, falloffStart: 90, falloffEnd: 300, minDamage: 0.84 },
-    energy: { gravity: 0.12, drag: 0.0008, falloffStart: 55, falloffEnd: 190, minDamage: 0.8 },
-    melee: { gravity: 0, drag: 0, falloffStart: 0, falloffEnd: 1, minDamage: 1 },
-    // F36 — SG-12: chumbo grosso cai RÁPIDO (piso .3 a ~34m — fora do alcance
-    // útil o pellet quase não morde); MG-6: cano longo sustenta o 7.62.
-    shotgun: { gravity: 1.05, drag: 0.005, falloffStart: 9, falloffEnd: 34, minDamage: 0.3 },
-    lmg: { gravity: 0.5, drag: 0.0018, falloffStart: 32, falloffEnd: 135, minDamage: 0.62 },
-  }[w.category] ?? { gravity: 0.8, drag: 0.002, falloffStart: 24, falloffEnd: 100, minDamage: 0.6 };
+  const env = COMBAT_ENVELOPES[id];
+  const phys = {
+    sidearm: { gravity: 0.85, drag: 0.002 },
+    smg: { gravity: 0.72, drag: 0.003 },
+    rifle: { gravity: 0.48, drag: 0.0015 },
+    sniper: { gravity: 0.22, drag: 0.0005 },
+    energy: { gravity: 0.12, drag: 0.0008 },
+    melee: { gravity: 0, drag: 0 },
+    // F36 — SG-12: chumbo grosso cai rápido; MG-6: cano longo sustenta o 7.62.
+    shotgun: { gravity: 1.05, drag: 0.005 },
+    lmg: { gravity: 0.5, drag: 0.0018 },
+  }[w.category] ?? { gravity: 0.8, drag: 0.002 };
   WEAPONS3D[id] = {
     ...w,
-    range: Math.round(w.range * SCALE.range),
+    damage: env?.damage ?? w.damage,
+    range: env?.range ?? Math.round(w.range / 2.2),
     bulletSpeed: Math.round(w.projectileSpeed * SCALE.bullet) || 0,
     spread: { melee: 0, sidearm: 0.014, smg: 0.024, rifle: 0.013, sniper: 0.003, energy: 0.007, shotgun: 0.05, lmg: 0.019 }[w.category] ?? 0.02,
     reload: { sidearm: 1.4, smg: 1.9, rifle: 2.1, sniper: 2.8, energy: 2.2, melee: 0, shotgun: 2.6, lmg: 3.6 }[w.category] ?? 2,
-    ballistic,
+    combatClass: env?.combatClass ?? w.category,
+    audibleRange: env?.audibleRange ?? 90,
+    silencedAudibleRange: env?.silencedAudibleRange ?? 40,
+    ballistic: {
+      ...phys,
+      falloffStart: env?.falloffStart ?? 24,
+      falloffEnd: env?.falloffEnd ?? 100,
+      minDamage: env?.minDamage ?? 0.6,
+    },
   };
+}
+// Função ÚNICA de dano de projétil (sim offline + sala online): base ×
+// falloff(distância, zero além do teto) × zona (cabeça ×2,5/corpo ×1/
+// membros ×0,7) × colete (só corpo). opts: { baseDamage, vestLevel }.
+export function bulletDamage(weaponId, distance, zone = 'body', opts = {}) {
+  return bulletDamageFor(WEAPONS3D[weaponId], distance, zone, opts);
 }
 export const AMMO_CAP = { '9MM': 120, '5.56': 150, '7.62': 120, '.338': 25, CELL: 60, SHELL: 32 }; // F28: 7.62 (AR-47) · F36: SHELL (SG-12)
 
@@ -227,8 +254,12 @@ export function stepRevive(target, dt) {
 // tempo de reação, erro por distância e rajadas mais curtas, além de dano que
 // decai com a distância (bots continuam letais de perto, toleráveis de longe).
 export const BOT_COMBAT = {
-  dmgScaleClose: 0.55,  // dano boca do cano (fração do dano da arma)
-  dmgScaleFar: 0.34,    // dano no limite do decaimento
+  // Recalibrado no sistema de combate: o soak de pool (60%) saiu e o dano
+  // base do fuzil subiu (44/48) — manter 0,55→0,34 dobraria a letalidade
+  // do bot contra o jogador. 0,42→0,26 preserva a ordem de grandeza do
+  // dano na vida de quem tem colete, sem apagar o bot de perto.
+  dmgScaleClose: 0.42,  // dano boca do cano (fração do dano da arma)
+  dmgScaleFar: 0.26,    // dano no limite do decaimento
   dmgFarStart: 14,      // m — início do decaimento de dano
   dmgFarEnd: 64,        // m — fim do decaimento
   aimErrBase: 0.5,      // erro humano base (m no ponto alvo)
@@ -377,7 +408,8 @@ export function rayCharacter(ox, oy, oz, dx, dy, dz, ch, maxT) {
   if (t < 0 || t > maxT) return null;
   const hy = oy + dy * t;
   if (hy < base || hy > base + PLAYER_H) return null;
-  return { t, head: hy > base + HEAD_Y };
+  const zone = hy > base + HEAD_Y ? 'head' : (hy < base + LIMBS_Y ? 'limbs' : 'body');
+  return { t, head: zone === 'head', zone };
 }
 
 // ---------- movimento compartilhado (servidor autoritativo + predição do cliente) ----------
@@ -745,7 +777,9 @@ export class KhaaosSim3D {
   #spawnPlayer() {
     return { id: 'player', name: 'ZHEERS-07', x: this.world.playerSpawn.x, y: 0, z: this.world.playerSpawn.z, vy: 0, yaw: faceCenterYaw(this.world.playerSpawn.x, this.world.playerSpawn.z), pitch: 0,
       life: 100, armor: 35, xp: 0, krc: 250, kills: 0, speed: 5.2, weapon: 'g19', weaponSkin: null,
-      gear: { vest: 0, helmet: 0, pack: 0 }, // Fase 28 — níveis visíveis de capacete/colete/mochila
+      // Combate: nasce de colete L1 (−25% corpo) — os 35 de armor são a
+      // durabilidade VD do colete (feedback/reparo), não pool de soak.
+      gear: { vest: 1, helmet: 0, pack: 0 }, // Fase 28 — níveis visíveis de capacete/colete/mochila
       knocked: false, knockT: 0, reviveProgress: 0, downedCount: 0, lastReviveTick: -1, squad: null,
       operativeId: 'OP_MALE_VANGUARD',
       temporaryArmor: 0,
@@ -772,7 +806,7 @@ export class KhaaosSim3D {
     const cooldown = this.rng.next() * 2;
     return { id: `bot-${String(i + 1).padStart(2, '0')}`, name: `ZHEERS-${String(i + 1).padStart(2, '0')}`,
       x: spot.x + jx, y: 0, z: spot.z + jz, vy: 0, yaw, pitch: 0,
-      life: 100, armor: 20, alive: true, onGround: true, moving: false, sprinting: false, ads: false,
+      life: 100, armor: 0, alive: true, onGround: true, moving: false, sprinting: false, ads: false, // combate: bot nasce sem colete (loot de vest protege)
       gear: { vest: 0, helmet: 0, pack: 0 }, // Fase 28
       // Fase 30/32 — paridade de anexos/mítica/raridade entre TODOS os atores
       weaponAttachments: [], attachmentRarities: [], attachmentBag: [], attachmentBagRarities: [],
@@ -1029,6 +1063,10 @@ export class KhaaosSim3D {
     this.started = true;
     const p = this.player;
     p.armor = entry === 'belt' ? 60 : 18;
+    // Combate: kit de entrada = colete (belt L2 −40% corpo / rush L1 −25%);
+    // nunca rebaixa um colete já equipado (insígnia OCE nasce L2).
+    p.gear = p.gear ?? { vest: 0, helmet: 0, pack: 0 };
+    p.gear.vest = Math.max(p.gear.vest ?? 0, entry === 'belt' ? 2 : 1);
     p.speed = entry === 'belt' ? 5.2 : 6.1;
     // Zu de entrada: os operativos já estão no spawn autoritativo de solo.
     // O relógio compartilhado serve apenas para a apresentação do portal.
@@ -1792,7 +1830,10 @@ export class KhaaosSim3D {
       }
       b.ai.reactT -= dt;
     } else b.ai.reactTargetId = null;
-    if (sees && target && b.cooldown <= 0 && b.reloadT <= 0 && (b.ai.reactT ?? 0) <= 0) {
+    // Combate: bot só dispara dentro do alcance da arma (pistola 30 m não
+    // atira a 85 m de visão — aproxima primeiro); visão 85 m < fuzil 100 m é
+    // vantagem de quem tem mira de precisão, decisão de IA registrada.
+    if (sees && target && bestD <= w.range && b.cooldown <= 0 && b.reloadT <= 0 && (b.ai.reactT ?? 0) <= 0) {
       // Fase 9 — modificadores contra alvo no ar / pós-pouso (paraquedista protegido)
       let mods = botTargetModifiers(target);
       // Reteste 08-12 — proteção de spawn: nos primeiros 30 s após o
@@ -1844,6 +1885,9 @@ export class KhaaosSim3D {
         ty: _ty + _uy * _eU,
         tz: target.z + _rz * _eR + _uz * _eU,
       }, 0.012, w, dmgScale);
+      // Combate (paridade): tiro de bot EMITE 'shot' — som posicional por
+      // audibleRange + muzzle flash no cliente (antes: bot offline era mudo).
+      this.emit('shot', { owner: b.id, weapon: b.weapon, x: _ox, y: _oy, z: _oz, silenced: !!b.attachStats?.silenced, isBot: true });
       b.burst++;
       if (b.burst >= ((w.category === 'sniper' || w.category === 'shotgun') ? 1 : C.burstMin + Math.floor(this.rng.next() * (C.burstMax - C.burstMin + 1)))) {
         // F36 — shotgun: a SALVA inteira conta como 1 estouro (recarga da bomba)
@@ -1937,7 +1981,7 @@ export class KhaaosSim3D {
     const spread = isPlayer
       ? (w.spread * st.spreadMul / accuracy) * (a.ads ? 0.35 : 1) * (a.sprinting ? 1.8 : 1) * (a.moving ? 1.35 : 1) * (a.crouching ? 0.72 : 1)
       : 0;
-    this.#spawnBullet(a, { dx, dy, dz, ox: m.x, oy: m.y, oz: m.z }, spread, w, isPlayer ? 1 : 0.55, st);
+    this.#spawnBullet(a, { dx, dy, dz, ox: m.x, oy: m.y, oz: m.z }, spread, w, isPlayer ? 1 : BOT_COMBAT.dmgScaleClose, st);
     this.emit('shot', { owner: a.id, weapon: a.weapon, x: m.x, y: m.y, z: m.z, silenced: !!st.silenced });
     return true;
   }
@@ -1970,8 +2014,9 @@ export class KhaaosSim3D {
       this.bullets.push({ id: this.nextBulletId++, x: ox, y: oy, z: oz, vx: pdx * w.bulletSpeed, vy: pdy * w.bulletSpeed, vz: pdz * w.bulletSpeed,
         owner: a.id, damage: w.damage * dmgScale, baseDamage: w.damage * dmgScale, distance: 0,
         gravity: (w.ballistic?.gravity ?? 0) * 9.81, drag: w.ballistic?.drag ?? 0,
-        // Fase 30 — Mira 4x estende o voo útil do projétil (+8%)
-        life: (w.range * (st?.rangeMul ?? 1)) / w.bulletSpeed, weapon: w.id });
+        // Combate: teto DURO do envelope — a Mira 4x é precisão (ADS zoom),
+        // não estende o alcance aprovado (pistola 30 m / fuzil 100 m).
+        life: w.range / w.bulletSpeed, weapon: w.id });
     }
   }
   #aimDir(a, tx, ty, tz) {
@@ -1990,13 +2035,13 @@ export class KhaaosSim3D {
         const ang = Math.atan2(b.z - a.z, b.x - a.x);
         const diff = Math.abs(Math.atan2(Math.sin(ang - facing), Math.cos(ang - facing)));
         if (diff < 1.2) {
-          this.#damageBot(b, w.damage, a.id, false);
+          const meleeDmg = this.#damageBot(b, w.damage, a.id, false, 'melee');
           // Fase 28 — evento 'melee' com o CONTRATO do número de dano: o
           // atacante vê o número flutuante na mesma gramática do hit de bala.
           this.emit('melee', {
             target: b.id, x: b.x, y: (b.y ?? 0) + 1, z: b.z,
             victim: b.id, owner: a.id,
-            damage: Math.max(1, Math.round(w.damage)), head: false,
+            damage: Math.max(1, Math.round(meleeDmg || w.damage)), head: false, zone: 'body',
           });
           hitFlesh = true; break;
         }
@@ -2081,12 +2126,12 @@ export class KhaaosSim3D {
       let charHit = null, charT = Infinity;
       if (b.owner !== 'player' && p.alive) {
         const h = rayCharacter(ox, oy, oz, dx, dy, dz, p, len);
-        if (h && h.t < charT) { charT = h.t; charHit = { ref: p, head: h.head, isPlayer: true }; }
+        if (h && h.t < charT) { charT = h.t; charHit = { ref: p, head: h.head, zone: h.zone, isPlayer: true }; }
       }
       for (const bot of this.bots) {
         if (!bot.alive || bot.id === b.owner) continue;
         const h = rayCharacter(ox, oy, oz, dx, dy, dz, bot, len);
-        if (h && h.t < charT) { charT = h.t; charHit = { ref: bot, head: h.head, isPlayer: false }; }
+        if (h && h.t < charT) { charT = h.t; charHit = { ref: bot, head: h.head, zone: h.zone, isPlayer: false }; }
       }
       // Caça — interseção esférica simples com animais abatíveis
       let animalHit = null, animalT = Infinity;
@@ -2104,22 +2149,25 @@ export class KhaaosSim3D {
       }
       if (animalHit && animalT < hitT && animalT < charT) {
         b.life = 0;
-        const dmg = (b.baseDamage ?? b.damage) * (b.distance > 40 ? 0.75 : 1);
+        const dmg = bulletDamage(b.weapon, b.distance, 'body', { baseDamage: b.baseDamage ?? b.damage });
         this.#damageGameAnimal(animalHit, dmg, b.owner);
         this.emit('impact', { x: animalHit.x, y: 0.4, z: animalHit.z, kind: 'animal' });
         continue;
       }
       if (charHit && charT < hitT) {
         b.life = 0;
-        const profile = WEAPONS3D[b.weapon]?.ballistic;
-        const tFalloff = profile ? Math.max(0, Math.min(1, (b.distance - profile.falloffStart) / Math.max(0.001, profile.falloffEnd - profile.falloffStart))) : 0;
-        const falloff = profile ? 1 - tFalloff * (1 - profile.minDamage) : 1;
-        const dmg = (b.baseDamage ?? b.damage) * falloff * (charHit.head ? 1.75 : 1);
-        if (charHit.isPlayer) this.#hurtPlayer(dmg, b.owner, charHit.head ? 'headshot' : 'body');
-        else this.#damageBot(charHit.ref, dmg, b.owner, charHit.head);
+        // Função única de dano (combat3d via bulletDamage): falloff com teto
+        // duro + zona ×2,5/×1/×0,7. O colete (% só corpo) entra no funil
+        // #hurtPlayer/#damageBot, que devolve o dano FINAL p/ o número.
+        const zone = charHit.zone ?? (charHit.head ? 'head' : 'body');
+        const dmg = bulletDamage(b.weapon, b.distance, zone, { baseDamage: b.baseDamage ?? b.damage });
+        const kind = zone === 'head' ? 'headshot' : zone;
+        const finalDmg = charHit.isPlayer
+          ? this.#hurtPlayer(dmg, b.owner, kind)
+          : this.#damageBot(charHit.ref, dmg, b.owner, charHit.head, kind);
         // Fase 27 — `owner` identifica o atirador (números de dano/hitmarker
         // só para acertos PRÓPRIOS; bot×bot deixa de vazar no marker).
-        this.emit('hit', { x: ox + dx * charT, y: oy + dy * charT, z: oz + dz * charT, victim: charHit.ref.id, head: charHit.head, damage: Math.round(dmg), owner: b.owner });
+        this.emit('hit', { x: ox + dx * charT, y: oy + dy * charT, z: oz + dz * charT, victim: charHit.ref.id, head: charHit.head, zone, damage: Math.round(finalDmg ?? dmg), owner: b.owner });
         continue;
       }
       if (hitT < len) {
@@ -2289,20 +2337,29 @@ export class KhaaosSim3D {
     // Bots sem DBNO de jogador continuam finalizados diretamente pela anomalia.
     this.#finalizeDeath(actor, null, 'quantum');
   }
+  // Retorna o dano FINAL na vida (0 se bloqueado) p/ número de dano honesto.
   #damageBot(bot, dmg, ownerId, head, kind = 'flesh') {
-    if (!bot.alive) return;
+    if (!bot.alive) return 0;
     // Task 53 — grace global do trem: NENHUM ataque entre operativos antes do
     // desbloqueio (último vagão + 15 s). Dano ambiental (ownerId null) segue canônico.
-    if (ownerId && this.#combatLocked()) return;
+    if (ownerId && this.#combatLocked()) return 0;
     // Task 68 — A BORDO do trem: fora de alcance de ataques MESMO após o
     // desbloqueio global (vagões tardios chegam até 61 s; penalizar quem não
     // pode agir é armadilha, não mecânica — paridade 1:1 com room3d).
-    if (bot.trainOnboard && ownerId) return;
+    if (bot.trainOnboard && ownerId) return 0;
     // Task 68 — ESCUDO DE POUSO ZU (15 s): quem pousou está protegido de ATAQUES
     // e da penalidade de estar FORA DA SAFE ZONE (ring) — 15 s para adentrá-la.
     // Dano ambiental do mundo (acid/tsunami/spore/smoke) segue canônico.
-    if ((bot.zuShieldT ?? 0) > 0 && (ownerId || kind === 'ring')) return;
-    if (bot.armor > 0 && kind !== 'acid' && kind !== 'tsunami' && kind !== 'spore' && kind !== 'smoke' && kind !== 'zu-event') { const soak = Math.min(bot.armor, dmg * 0.6); bot.armor -= soak; dmg -= soak; }
+    if ((bot.zuShieldT ?? 0) > 0 && (ownerId || kind === 'ring')) return 0;
+    // Combate: colete reduz % SÓ no corpo (L1 −25/L2 −40/L3 −55; cabeça e
+    // membros sem proteção; capacete não reduz headshot nesta frente —
+    // pendência registrada). Ambiental fura o colete. O absorvido desgasta
+    // a durabilidade VD (armor) como feedback; proteção é o nível.
+    if (kind === 'body' || kind === 'flesh' || kind === 'melee' || kind === 'explosion') {
+      const v = applyVest(dmg, bot.gear?.vest ?? 0, head ? 'head' : 'body');
+      bot.armor = Math.max(0, (bot.armor ?? 0) - v.absorbed);
+      dmg = v.dmg;
+    }
     bot.life -= dmg;
     if (ownerId) bot.lastHitBy = ownerId;
     if (bot.life <= 0) {
@@ -2319,7 +2376,7 @@ export class KhaaosSim3D {
           // 'player', que nunca batia). Agora o autor é o nome ('VOCÊ'
           // para o jogador; null quando é o mundo) e o kind viaja junto.
           by: this.bots.find((b) => b.id === ownerId)?.name ?? null, kind });
-        return;
+        return dmg;
       }
       bot.alive = false;
       bot.knocked = false;
@@ -2335,18 +2392,20 @@ export class KhaaosSim3D {
         // do bot (null quando é o mundo) e o kind viaja junto.
         by: this.bots.find((b) => b.id === ownerId)?.name ?? null });
     }
+    return dmg;
   }
+  // Retorna o dano FINAL na vida (0 se bloqueado).
   #hurtPlayer(dmg, ownerId, kind) {
     const p = this.player;
-    if (!p.alive) return;
+    if (!p.alive) return 0;
     // Task 53 — grace global do trem (mesmo contrato do #damageBot)
-    if (ownerId && this.#combatLocked()) return;
+    if (ownerId && this.#combatLocked()) return 0;
     // Task 68 — A BORDO: fora de alcance de ataques mesmo após o desbloqueio
     // (vagões tardios até 61 s — quem não pode agir não pode ser penalizado).
-    if (p.trainOnboard && ownerId) return;
+    if (p.trainOnboard && ownerId) return 0;
     // Task 68 — ESCUDO DE POUSO ZU (15 s): protegido de ataques E da penalidade
     // de estar fora da Safe Zone (ring) — tempo de adentrar a zona.
-    if ((p.zuShieldT ?? 0) > 0 && (ownerId || kind === 'ring')) return;
+    if ((p.zuShieldT ?? 0) > 0 && (ownerId || kind === 'ring')) return 0;
     // Reteste 09-12 — a proteção de spawn só era consultada no ramo de bala:
     // a explosão (frag) ignorava os 30 s e o jogador tomava a frag cheia
     // (até 37 de dano/partida) sem atirador visível. Paridade com a bala.
@@ -2362,10 +2421,14 @@ export class KhaaosSim3D {
       const soak = Math.min(p.temporaryArmor, dmg);
       p.temporaryArmor -= soak; dmg -= soak;
     }
-    // Fase 42 — mantos ambientais (ácido/tsunami/esporos/fumaça) furam blindagem
-    // Fase 9a — o evento do Zu ('zu-event') também é ambiental: o dano leve do
-    // incidente não é absorvido pela blindagem (valor exato, pinado em teste).
-    if (p.armor > 0 && kind !== 'ring' && kind !== 'acid' && kind !== 'tsunami' && kind !== 'spore' && kind !== 'smoke' && kind !== 'zu-event') { const soak = Math.min(p.armor, dmg * 0.6); p.armor -= soak; dmg -= soak; }
+    // Combate: colete % só no corpo (bala no corpo/melee/explosão); cabeça,
+    // membros, ring e mantos ambientais (ácido/tsunami/esporos/fumaça/Zu)
+    // furam o colete — valores ambientais exatos pinados em teste seguem.
+    if (kind === 'body' || kind === 'melee' || kind === 'explosion') {
+      const v = applyVest(dmg, p.gear?.vest ?? 0, 'body');
+      p.armor = Math.max(0, (p.armor ?? 0) - v.absorbed);
+      dmg = v.dmg;
+    }
     // Reteste 09-12 — o assassino só era ancorado no golpe do nocaute
     // (knockActor): quem feria o jogador sem nocautear e depois o ring ou o
     // mundo dava o golpe final morria "sem assassino" (by: null). Paridade
@@ -2378,10 +2441,11 @@ export class KhaaosSim3D {
       if (!p.knocked) {
         knockActor(p, ownerId, kind);
         this.emit('knocked', { by: ownerId, kind, knockT: p.knockT });
-        return;
+        return dmg;
       }
       p.life = 0;
     }
+    return dmg;
   }
   // Fase 7 — morte final (sangramento no DBNO)
   #finalizeDeath(a, ownerId, kind) {
@@ -2507,7 +2571,7 @@ export class KhaaosSim3D {
     switch (it.kind) {
       case 'weapon': {
         // Fase 32 — contrato weaponId || id (loot interior preserva catálogo)
-        // F36 — dano de REFERÊNCIA com chumbo (SG-12: 13×7 = 91 ponto-cego):
+        // F36 — dano de REFERÊNCIA com chumbo (SG-12: 16×7 = 112 ponto-cego):
         // sem o pellet, a escopeta nunca seria "upgrade" para o bot (13 < 22).
         const cur = WEAPONS3D[b.weapon], nxt = WEAPONS3D[it.weaponId || it.id];
         const ref = (x) => (x ? x.damage * (x.pellets ?? 1) : 0);
@@ -2703,13 +2767,15 @@ export class KhaaosSim3D {
       }
     } else if (item.kind === 'armor') {
       a.armor = Math.min(100, a.armor + (item.amount || 18));
-      // Fase 28 — placa cerâmica também reflete na silhueta do colete
+      // Combate: placa cerâmica repara a durabilidade VD e pode subir o nível do colete (silhueta + %)
       const lv = gearFromArmor(a.armor);
       if (lv > (a.gear.vest ?? 0)) { a.gear.vest = lv; this.emit('gear', { kind: 'vest', level: lv, name: GEAR_NAMES.vest[lv] }); }
       this.emit('loot', { item: 'Placa Cerâmica', kind: 'armor' });
     } else if (item.kind === 'helmet' || item.kind === 'vest' || item.kind === 'pack') {
       // Fase 28 — equipamento por NÍVEL (capacete 1-3 / colete 1-4 / mochila 1-3):
-      // sobe o nível (nunca desce), concede bônus de armor e vira silhueta.
+      // sobe o nível (nunca desce), concede durabilidade VD e vira silhueta.
+      // Combate: colete L1/L2/L3 = −25/−40/−55% no corpo (Nv4 = teto L3);
+      // capacete é silhueta nesta frente (não reduz headshot — pendência).
       const lv = Math.max(1, Math.min(GEAR_LIMITS[item.kind], item.level || 1));
       const prev = a.gear[item.kind] ?? 0;
       a.gear[item.kind] = Math.max(prev, lv);

@@ -368,7 +368,16 @@ export class HUD {
     const armorTotal = Math.max(0, p.armor + (p.temporaryArmor || 0));
     $('#armorBar').style.width = `${Math.min(100, armorTotal)}%`;
     $('#armorValue').textContent = `${Math.round(armorTotal)}`;
-    $('#armorValue').title = p.temporaryArmor > 0 ? `${Math.round(p.armor)} VD permanente + ${Math.round(p.temporaryArmor)} temporária` : '';
+    // Combate: nível do colete junto ao VD (L1 −25% / L2 −40% / L3 −55% corpo)
+    const vestLv = Math.max(0, Math.min(4, p.gear?.vest ?? 0));
+    const vestEl = $('#vestLabel');
+    if (vestEl) vestEl.textContent = vestLv > 0 ? `VD·L${Math.min(3, vestLv)}` : 'VD';
+    const vestTitle = vestLv > 0
+      ? `Colete L${Math.min(3, vestLv)}: −${[0, 25, 40, 55][Math.min(3, vestLv)]}% dano no corpo (cabeça sem proteção)`
+      : 'Sem colete';
+    $('#armorValue').title = p.temporaryArmor > 0
+      ? `${vestTitle} · ${Math.round(p.armor)} VD + ${Math.round(p.temporaryArmor)} temporária`
+      : vestTitle;
     $('#lifeBar').classList.toggle('low', p.life < 30);
     // Fome (FM) — vitalidade
     const hungerEl = $('#hungerBar');
