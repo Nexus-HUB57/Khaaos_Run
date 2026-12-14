@@ -18,6 +18,7 @@ export const QUALITY_TIERS = {
     propsFactor: 0.85,
     trafficFactor: 0.45,  // Fase 8 — menos caros no mobile
     dressingFactor: 0.7,  // Fase 22 — cenários vivos com kit reduzido no mobile
+    weathering: { size: 256, variants: 4, featureScale: 1 }, // envelhecimento: essencial legível, textura leve
     interiorFactor: 0.55, // Fase 23 — mobília reduzida nos interiores no mobile
     lightFactor: 0.4,     // Fase 24 — poucos raios de luz no mobile (custo de overdraw)
     bloom: false,
@@ -37,6 +38,7 @@ export const QUALITY_TIERS = {
     propsFactor: 1,
     trafficFactor: 0.8,
     dressingFactor: 0.9,
+    weathering: { size: 320, variants: 5, featureScale: 1.35 },
     interiorFactor: 0.8,
     lightFactor: 0.8,     // Fase 24 — maioria dos raios de luz
     bloom: true,
@@ -56,6 +58,7 @@ export const QUALITY_TIERS = {
     propsFactor: 1,
     trafficFactor: 1,
     dressingFactor: 1,
+    weathering: { size: 512, variants: 5, featureScale: 1.7 },
     interiorFactor: 1,
     lightFactor: 1,       // Fase 24 — todos os raios de luz
     bloom: true,

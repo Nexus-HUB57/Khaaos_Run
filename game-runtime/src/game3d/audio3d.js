@@ -26,6 +26,9 @@ export const SHOT_PROFILES = Object.freeze({
   lmg: Object.freeze({ dur: .12, freq: 950, peak: .55, crackHz: 200, crackEndHz: 55 }),
 });
 export { audibleRangeFor };
+
+/** Ganho da camada contínua do pulso ácido (equalizado — veredito #518). */
+export const ACID_SURVIVAL_GAIN = .10;
 // Volume do tiro pela distância: 1 na boca do cano → 0 no audibleRange,
 // SEM piso audível infinito (além do alcance, silêncio de verdade).
 export function shotVolumeFor(weapon = 'g19', distance = 0, silenced = false) {
@@ -729,8 +732,10 @@ export class GameAudio {
   // feel: o jogador OUVE o que ameaça e CONFIRMA o que abate.
 
   // perfis de mixagem por hazard (ganho alvo da camada contínua) — Fase 42:
-  // lava sai; esporos (W2) e fumaça (W3) entram com identidade própria
-  #SURVIVAL_GAIN = { tsunami: .5, spore: .32, smoke: .44, gravity: .3, acid: .24 };
+  // lava sai; esporos (W2) e fumaça (W3) entram com identidade própria.
+  // Ácido equalizado no veredito Lucas #518: .24 → .10 (era highpass puro
+  // em 3,6 kHz somando ao chiado da camada ambiente de chuva).
+  #SURVIVAL_GAIN = { tsunami: .5, spore: .32, smoke: .44, gravity: .3, acid: ACID_SURVIVAL_GAIN };
 
   /**
    * Liga/desliga a camada contínua de um hazard.
@@ -825,13 +830,24 @@ export class GameAudio {
         sh.connect(shG); sh.start(); tre.start();
         nodes.push(o1, o2, sh, tre); gains.push(hG, shG);
       } else if (kind === 'acid') {
-        // hiss de chuva ácida (ruído filtrado agudo)
+        // Pulso de chuva ácida EQUALIZADO (veredito Lucas #518): antes era
+        // highpass puro em 3,6 kHz a .24 — chiado agudo por cima da camada
+        // ambiente. Agora: corpo grave (lowpass 1,1 kHz) + patter estreito
+        // baixo com respiro lento, no mesmo vocabulário do RAIN_EQ.
         const n = mkNoise();
-        const hp = this.ctx.createBiquadFilter();
-        hp.type = 'highpass'; hp.frequency.value = 3600; hp.Q.value = .4;
-        const nG = mkGain(base);
-        n.connect(hp); hp.connect(nG); n.start();
-        nodes.push(n); gains.push(nG);
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = 1100; lp.Q.value = .5;
+        const nG = mkGain(base * .8);
+        n.connect(lp); lp.connect(nG); n.start();
+        const p = mkNoise();
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 1.4;
+        const pG = mkGain(base * .25);
+        const lfo = this.ctx.createOscillator(); lfo.frequency.value = .09;
+        const lfoG = this.ctx.createGain(); lfoG.gain.value = base * .08;
+        lfo.connect(lfoG); lfoG.connect(pG.gain);
+        p.connect(bp); bp.connect(pG); p.start(); lfo.start();
+        nodes.push(n, p, lfo); gains.push(nG, pG);
       }
       this.survivalNodes[kind] = { nodes, gains };
       if (duration > 0) {
@@ -1057,9 +1073,9 @@ export class GameAudio {
         tone('sine', 220, 880, .01, .55, .26);
         tone('sine', 227, 908, .01, .55, .18, .03);
         break;
-      case 'acid': // duplo hiss corrosivo
-        noise(4200, 2600, .16, .3, 'highpass');
-        noise(4200, 2600, .16, .24, 'highpass', .22);
+      case 'acid': // duplo patter corrosivo equalizado (sem highpass gritante — #518)
+        noise(2400, 1600, .16, .14, 'bandpass');
+        noise(2400, 1600, .16, .10, 'bandpass', .22);
         break;
       default: tone('sine', 520, 520, .01, .2, .3);
     }

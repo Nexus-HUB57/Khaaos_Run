@@ -16,7 +16,8 @@
 //     telhados danificados com musgo, placa de shopping/farmácia, guindaste
 //     industrial e caminhos em cruz do Parque (cânone PDF §2.1–2.3).
 //
-// Contrato: SÓ Barburhen, SÓ visual (zero collider/gameplay), determinístico
+// Contrato: SÓ Barburhen, determinístico; cercas/postes/tábuas têm collider
+// derivado dos placements (colliders3d), o resto é visual,
 // por seed, famílias instanciadas/fundidas (poucos draw calls) e placements
 // puros testáveis. O corredor spawn→centro é a vitrine: é onde o primeiro
 // quadro acontece, então a densidade nasce ali e nos distritos — não
@@ -25,239 +26,9 @@
 import * as THREE from 'three';
 import { SeededRng } from '../shared/rng.js';
 import { roadSegments } from './detail3d.js';
-import { signTexture } from './textures3d.js';
-
-// ---------------------------------------------------------- placements ----
-// Famílias e contagens na densidade 1 (high). O Low (dressingFactor .7)
-// mantém a vitrine e raleia o fundo — nunca apaga a identidade.
-export const GHOST_TOWN_COUNTS = Object.freeze({
-  mossCushion: 108,   // almofada de musgo 3D (cone achatado irregular)
-  mudMound: 70,      // montículo de barro com lábio seco
-  crackLip: 55,       // lábio levantado de rachadura (profundidade legível)
-  acidPuddle: 34,     // poça ácida com borda de lama (chuva ácida pousada)
-  debris: 40,         // entulho modelado (fragmentos de concreto/madeira)
-  rootCluster: 32,    // raízes expostas retomando o solo
-  fernTuft: 78,      // tufo 3D de samambaia/capim (lâminas modeladas)
-  rottenFence: 20,    // cerca apodrecida (postes tortos, ripas faltando)
-  leaningPole: 12,    // poste de madeira inclinado + travessa + fios caídos
-  plankPile: 18,      // pilha de tábuas podres
-  vineCurtain: 48,    // trepadeira/musgo na base e fachada das estruturas
-  boardedWindow: 48,  // janela quebrada tapada com tábuas
-  wallStain: 72,      // escorrimento de ferrugem/musgo na parede
-  wallDecay: 72,      // painel de degradação: reboco caído/tijolo/rachadura      // escorrimento de ferrugem/musgo na parede
-  roofDamage: 22,     // laje danificada + musgo + viga exposta no telhado
-});
-
-const distToSeg = (px, pz, seg) => {
-  const dx = seg.x2 - seg.x1, dz = seg.z2 - seg.z1;
-  const len2 = dx * dx + dz * dz || 1;
-  const t = Math.max(0, Math.min(1, ((px - seg.x1) * dx + (pz - seg.z1) * dz) / len2));
-  return Math.hypot(px - (seg.x1 + dx * t), pz - (seg.z1 + dz * t));
-};
-
-/**
- * Placements PUROS da cidade fantasma (sem THREE): mesma seed → mesmas
- * âncoras. Cada item: { kind, x, z, rot, scale, district, corridor } onde
- * `corridor` é a distância ao longo do eixo spawn→centro (m) ou null.
- * Overlays de estrutura carregam { structureIndex, face, u, v } em vez de x/z.
- */
-export function ghostTownPlacements(layout, { density = 1 } = {}) {
-  const rng = new SeededRng(`${layout.seed}:Barburhen:ghost-town`);
-  const d = Math.max(0, Math.min(1.25, Number(density) || 0));
-  const bound = (layout.size ?? 894) / 2 - 6;
-  const spawn = layout.playerSpawn ?? { x: 179, z: 280 };
-  const spawnLen = Math.hypot(spawn.x, spawn.z) || 1;
-  const ux = -spawn.x / spawnLen, uz = -spawn.z / spawnLen; // spawn → centro
-  const vx = -uz, vz = ux;                                   // perpendicular
-  const roads = roadSegments(layout);
-  const colliders = layout.colliders ?? [];
-  const loot = layout.lootSpots ?? [];
-  const districts = layout.districts ?? [];
-
-  const clear = (x, z, margin) => Math.abs(x) <= bound && Math.abs(z) <= bound
-    && colliders.every((c) => c.yMin > .5
-      || x < c.minX - margin || x > c.maxX + margin
-      || z < c.minZ - margin || z > c.maxZ + margin)
-    && loot.every((l) => Math.hypot(x - l.x, z - l.z) > 3.2);
-  const corridorOf = (x, z) => {
-    const along = (x - spawn.x) * ux + (z - spawn.z) * uz;
-    const lateral = Math.abs((x - spawn.x) * vx + (z - spawn.z) * vz);
-    return along >= -6 && along <= 190 && lateral <= 34 ? +along.toFixed(1) : null;
-  };
-  const districtOf = (x, z) => {
-    let best = -1, bestD = Infinity;
-    districts.slice(0, 4).forEach((dist, i) => {
-      const dd = Math.hypot(x - dist.cx, z - dist.cz);
-      if (dd < bestD) { bestD = dd; best = i; }
-    });
-    return best;
-  };
-
-  // Amostrador com viés de vitrine: 52% corredor spawn→centro (lateral
-  // estreita perto do pouso, abrindo com a distância), 34% distritos,
-  // 14% arena. É o inverso da dispersão uniforme que escondeu a flora.
-  const sample = (margin, { roadBias = 0, minSpawn = 2.2 } = {}) => {
-    for (let attempt = 0; attempt < 42; attempt++) {
-      const roll = rng.next();
-      let x, z;
-      if (roll < .52) {
-        const along = Math.pow(rng.next(), .72) * 185;      // concentra perto do pouso
-        const lateral = (rng.next() + rng.next() - 1) * (10 + along * .16);
-        x = spawn.x + ux * along + vx * lateral;
-        z = spawn.z + uz * along + vz * lateral;
-      } else if (roll < .86) {
-        const dist = districts[Math.floor(rng.next() * 4) % 4] ?? { cx: 0, cz: 0, r: 120 };
-        const a = rng.next() * Math.PI * 2;
-        const r = Math.sqrt(rng.next()) * dist.r * .96;
-        x = dist.cx + Math.cos(a) * r;
-        z = dist.cz + Math.sin(a) * r;
-      } else {
-        x = (rng.next() - .5) * bound * 2;
-        z = (rng.next() - .5) * bound * 2;
-      }
-      if (Math.hypot(x - spawn.x, z - spawn.z) < minSpawn) continue;
-      if (!clear(x, z, margin)) continue;
-      if (roadBias > 0) {
-        // vegetação de fenda/borda: perto da via, não no meio da pista
-        const near = roads.some((seg) => {
-          const dd = distToSeg(x, z, seg);
-          return dd > seg.width / 2 - 1.2 && dd < seg.width / 2 + 4.5;
-        });
-        if (!near && rng.next() > 1 - roadBias) continue;
-      }
-      return { x: +x.toFixed(2), z: +z.toFixed(2) };
-    }
-    return null;
-  };
-
-  const items = [];
-  // Vitrine determinística do primeiro quadro: âncoras fixas no corredor
-  // (along/lateral a partir do spawn real) garantem chão modelado, flora,
-  // madeira podre e poça legíveis ao pousar em QUALQUER seed — presença
-  // sorteada foi exatamente o que falhou na #515. Contam dentro do total.
-  const showcase = [
-    ['mossCushion', 6, -4], ['mossCushion', 12, 5], ['mossCushion', 22, -7], ['mossCushion', 34, 8],
-    ['mudMound', 9, 7], ['mudMound', 26, -10],
-    ['crackLip', 15, -3], ['crackLip', 30, 4],
-    ['acidPuddle', 18, 8], ['acidPuddle', 38, -6],
-    ['debris', 24, 10], ['rootCluster', 28, -12],
-    ['fernTuft', 5, 4], ['fernTuft', 11, -6], ['fernTuft', 20, 9], ['fernTuft', 32, -9], ['fernTuft', 45, 7],
-    ['rottenFence', 42, -14], ['leaningPole', 55, 16], ['plankPile', 36, 13],
-  ];
-  const showcaseCounts = {};
-  for (const [kind, along, lateral] of showcase) {
-    let placed = null;
-    for (const shift of [0, 3, -3, 6, -6, 10, -10]) {
-      const x = spawn.x + ux * along + vx * (lateral + shift);
-      const z = spawn.z + uz * along + vz * (lateral + shift);
-      if (clear(x, z, 1.2)) { placed = { x, z }; break; }
-    }
-    if (!placed) continue;
-    showcaseCounts[kind] = (showcaseCounts[kind] ?? 0) + 1;
-    items.push({
-      kind, x: +placed.x.toFixed(2), z: +placed.z.toFixed(2),
-      rot: +(Math.atan2(ux, uz) + (rng.next() - .5) * .7).toFixed(3),
-      scale: +(1.18 + rng.next() * .3).toFixed(2),
-      district: districtOf(placed.x, placed.z),
-      corridor: corridorOf(placed.x, placed.z),
-      showcase: true,
-    });
-  }
-  const pushField = (kind, margin, opts = {}) => {
-    const total = Math.max(0, Math.round(GHOST_TOWN_COUNTS[kind] * d) - (showcaseCounts[kind] ?? 0));
-    for (let i = 0; i < total; i++) {
-      const p = sample(margin, opts);
-      if (!p) continue;
-      items.push({
-        kind, x: p.x, z: p.z,
-        rot: +(rng.next() * Math.PI * 2).toFixed(3),
-        scale: +(.75 + rng.next() * .75).toFixed(2),
-        district: districtOf(p.x, p.z),
-        corridor: corridorOf(p.x, p.z),
-      });
-    }
-  };
-
-  pushField('mossCushion', .7);
-  pushField('mudMound', .9);
-  pushField('crackLip', .8, { roadBias: .45 });   // rachadura também no asfalto
-  pushField('acidPuddle', 1.1, { roadBias: .3 });
-  pushField('debris', 1.0);
-  pushField('rootCluster', 1.1);
-  pushField('fernTuft', .8, { roadBias: .5 });    // flora nas fendas/bordas
-  pushField('rottenFence', 2.6, { minSpawn: 9 });
-  pushField('leaningPole', 2.2, { minSpawn: 11 });
-  pushField('plankPile', 1.8, { minSpawn: 7 });
-
-  // ---- overlays de estrutura: envelhecimento preso à casca real ----
-  // Estruturas habitáveis/ruínas ganham trepadeira na base, janela tapada,
-  // escorrimento e telhado danificado. Faces laterais/traseiras e alturas
-  // acima da porta: nunca cobrem placa, porta ou loot.
-  const hosts = (layout.structures ?? [])
-    .map((s, index) => ({ s, index }))
-    .filter(({ s }) => s.h >= 3.2 && !['crate', 'barrier', 'container', 'monolith'].includes(s.kind));
-  const nearestHosts = [...hosts].sort((a, b) =>
-    Math.hypot(a.s.x - spawn.x, a.s.z - spawn.z) - Math.hypot(b.s.x - spawn.x, b.s.z - spawn.z));
-  const pushOverlay = (kind, pick, hostFilter = () => true) => {
-    const eligible = hosts.filter(({ s }) => hostFilter(s));
-    const eligibleNearest = nearestHosts.filter(({ s }) => hostFilter(s));
-    const total = Math.round(GHOST_TOWN_COUNTS[kind] * d);
-    for (let i = 0; i < total && eligible.length; i++) {
-      if (i < 6 && eligibleNearest[i % eligibleNearest.length]) {
-        // Vitrine: estruturas mais perto do spawn envelhecem em TODAS as
-        // faces que o jogador encara — inclusive a frontal, deslocada do
-        // centro p/ nunca cobrir porta/placa (a #518 só envelhecia
-        // traseira/laterais e a fachada lia lisa no celular).
-        const { s, index } = eligibleNearest[i % eligibleNearest.length];
-        const face = ['front', 'left', 'front', 'right', 'back', 'front'][i % 6];
-        const faceW = (face === 'front' || face === 'back') ? s.w : s.d;
-        const side = i % 2 ? 1 : -1;
-        const u = face === 'front'
-          ? side * Math.max(2.3, faceW / 2 - 1.9)
-          : (i - 2) * Math.max(1, faceW / 5);
-        items.push({
-          kind, structureIndex: index, face,
-          u: +u.toFixed(2),
-          v: +pick(s).toFixed(2),
-          rot: +(rng.next() * Math.PI * 2).toFixed(3),
-          scale: 1.55,
-          district: districtOf(s.x, s.z),
-          corridor: corridorOf(s.x, s.z),
-          x: s.x, z: s.z, showcase: true,
-        });
-        continue;
-      }
-      // viés: estruturas perto do corredor/spawn envelhecem primeiro
-      const sorted = eligible
-        .map((h) => ({ h, score: Math.hypot(h.s.x - spawn.x, h.s.z - spawn.z) + rng.next() * 260 }))
-        .sort((a, b) => a.score - b.score);
-      const { s, index } = sorted[Math.floor(rng.next() * Math.min(14, sorted.length))].h;
-      const face = ['front', 'back', 'left', 'right', 'front'][Math.floor(rng.next() * 5) % 5];
-      const faceW = (face === 'front' || face === 'back') ? s.w : s.d;
-      let u = (rng.next() - .5) * Math.max(1, faceW - 2.4);
-      if (face === 'front' && Math.abs(u) < 2.3) u = (u < 0 ? -1 : 1) * (2.3 + rng.next() * Math.max(.5, faceW / 2 - 2.6));
-      items.push({
-        kind, structureIndex: index, face,
-        u: +u.toFixed(2),
-        v: +pick(s).toFixed(2),
-        rot: +(rng.next() * Math.PI * 2).toFixed(3),
-        scale: +(1.15 + rng.next() * .7).toFixed(2),
-        district: districtOf(s.x, s.z),
-        corridor: corridorOf(s.x, s.z),
-        x: s.x, z: s.z,
-      });
-    }
-  };
-  pushOverlay('vineCurtain', () => .4 + rng.next() * 1.1);                 // base da parede
-  pushOverlay('boardedWindow', (s) => Math.min(s.h - 1.6, 2.9 + rng.next() * Math.max(1, s.h - 4.4)));
-  pushOverlay('wallStain', (s) => Math.min(s.h - .8, 1.8 + rng.next() * Math.max(1, s.h - 2.6)));
-  pushOverlay('wallDecay', (s) => Math.min(s.h - 1.4, 2.2 + rng.next() * Math.max(1, s.h - 3.6)));
-  pushOverlay('roofDamage', (s) => s.h, (s) => s.canonicalType !== 'sniper' && s.kind !== 'tower');
-
-  const counts = {};
-  for (const item of items) counts[item.kind] = (counts[item.kind] ?? 0) + 1;
-  return { items, counts };
-}
+import { ghostTownPlacements, GHOST_TOWN_COUNTS } from './ghostTownPlan.js';
+export { ghostTownPlacements, GHOST_TOWN_COUNTS, SOLID_GHOST_TYPES } from './ghostTownPlan.js';
+import { signTexture, surfaceGrainTexture } from './textures3d.js';
 
 // ------------------------------------------------------------- geometria ----
 // Fusão com cor por vértice: cada família vira UMA geometria (1 draw call
@@ -273,6 +44,7 @@ function mergeColored(parts) {
   const pos = new Float32Array(vCount * 3);
   const nor = new Float32Array(vCount * 3);
   const col = new Float32Array(vCount * 3);
+  const uv = new Float32Array(vCount * 2);
   let vo = 0;
   for (const { geo, color } of prepared) {
     const n = geo.attributes.position.count;
@@ -284,6 +56,13 @@ function mergeColored(parts) {
       col[(vo + i) * 3] = color.r * jitter;
       col[(vo + i) * 3 + 1] = color.g * jitter;
       col[(vo + i) * 3 + 2] = color.b * jitter;
+      // UV planar por posição: grão de superfície em escala consistente
+      // (envelhecimento/flora sem cor chapada; zero triângulo novo)
+      const px = geo.attributes.position.getX(i);
+      const py = geo.attributes.position.getY(i);
+      const pz = geo.attributes.position.getZ(i);
+      uv[(vo + i) * 2] = px * .55 + pz * .3;
+      uv[(vo + i) * 2 + 1] = py * .55 + pz * .22;
     }
     vo += n;
   }
@@ -291,6 +70,7 @@ function mergeColored(parts) {
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   out.computeBoundingSphere();
   return out;
 }
@@ -310,6 +90,18 @@ const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const cone = (r, h, seg = 7) => new THREE.ConeGeometry(r, h, seg, 1, true);
 const cyl = (r0, r1, h, seg = 6) => new THREE.CylinderGeometry(r0, r1, h, seg, 1, true);
 const plane = (w, h) => new THREE.PlaneGeometry(w, h);
+// Plano afunilado (mesmos 2 tris): escorrido/trepadeira com silhueta
+// orgânica — retângulo sólido lia como adesivo regular na parede.
+const taperedPlane = (w, h, topScale = .35, bottomScale = 1) => {
+  const g = new THREE.PlaneGeometry(w, h);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const t = pos.getY(i) / h + .5;              // 0 base → 1 topo
+    pos.setX(i, pos.getX(i) * (bottomScale + (topScale - bottomScale) * t));
+  }
+  g.computeVertexNormals();
+  return g;
+};
 // Tábua/poste de madeira podre: prisma de 4 lados achatado (4 tris) com
 // flatShading lê como madeira lascada — caixa fechada custava 12.
 const plank = (w, h, d) => {
@@ -418,14 +210,14 @@ function familyGeometry(kind) {
       for (let i = 0; i < 4; i++) {
         const x = -.78 + i * .52;
         const h = 1.7 + ((i * 37) % 4) * .42;
-        parts.push(part(plane(.34, h), i % 2 ? '#356b2c' : '#3e7a34', {
-          x, y: h / 2 - .3, rz: ((i % 3) - 1) * .1,
+        parts.push(part(taperedPlane(.4, h, .18, 1), i % 2 ? '#356b2c' : '#3e7a34', {
+          x, y: h / 2 - .3, rz: ((i % 3) - 1) * .13,
         }));
         parts.push(part(cone(.27, .34, 5), i % 2 ? '#4a8a3c' : '#2f5e28', {
           x: x + .14, y: .3 + (i % 3) * .55, z: .1, rx: Math.PI / 2,
         }));
       }
-      parts.push(part(plane(2.3, .42), '#2f5e28', { y: -.38, z: .03 })); // base de musgo
+      parts.push(part(taperedPlane(2.3, .5, .55, 1), '#2f5e28', { y: -.38, z: .03 })); // base de musgo
       return mergeColored(parts);
     }
     case 'boardedWindow': return mergeColored([
@@ -442,10 +234,10 @@ function familyGeometry(kind) {
     case 'wallStain': return mergeColored([
       // escorrimento GRANDE legível a 30–60 m no Low 55%: ferrugem escura
       // com núcleo quase preto + musgo no pé (a faixa fina da #518 sumia)
-      part(plane(1.35, 3.5), '#5d3a20', { y: -.6, z: .02 }),
-      part(plane(.62, 3.1), '#3d2716', { x: .1, y: -.8, z: .03 }),
-      part(plane(.5, 2.4), '#7d4f2a', { x: .72, y: -1.05, z: .03 }),
-      part(plane(1.9, .62), '#2f5e28', { y: -2.42, z: .04 }),
+      part(taperedPlane(1.35, 3.5, 1, .22), '#5d3a20', { y: -.6, z: .02 }),
+      part(taperedPlane(.62, 3.1, 1, .3), '#3d2716', { x: .1, y: -.8, z: .03, rz: .04 }),
+      part(taperedPlane(.5, 2.4, 1, .35), '#7d4f2a', { x: .72, y: -1.05, z: .03, rz: -.05 }),
+      part(taperedPlane(1.9, .62, .5, 1), '#2f5e28', { y: -2.42, z: .04 }),
       part(cone(.4, .5, 5), '#3e7a34', { x: -.7, y: -2.25, z: .14, rx: Math.PI / 2 }),
       part(cone(.3, .4, 5), '#4a8a3c', { x: .78, y: -2.3, z: .12, rx: Math.PI / 2 }),
     ]);
@@ -459,8 +251,8 @@ function familyGeometry(kind) {
       part(plane(1.5, .32), '#8a5a3c', { x: -.35, y: -.78, z: .035 }),
       part(plane(.16, 2.5), '#241a12', { x: .95, y: -.2, z: .04, rz: .16 }),  // rachadura
       part(plane(.13, 1.7), '#241a12', { x: 1.28, y: -.95, z: .04, rz: -.3 }),
-      part(plane(.55, 2.2), '#5d3a20', { x: -1.25, y: -.55, z: .03 }),  // ferrugem
-      part(plane(3.3, .55), '#2f5e28', { y: -1.62, z: .045 }),          // musgo na base
+      part(taperedPlane(.55, 2.2, 1, .3), '#5d3a20', { x: -1.25, y: -.55, z: .03 }),  // ferrugem afunilada
+      part(taperedPlane(3.3, .55, .55, 1), '#2f5e28', { y: -1.62, z: .045 }),          // musgo na base
       part(cone(.42, .5, 5), '#3e7a34', { x: 1.15, y: -1.45, z: .14, rx: Math.PI / 2 }),
       part(cone(.32, .42, 5), '#4a8a3c', { x: -1.35, y: -1.5, z: .12, rx: Math.PI / 2 }),
     ]);
@@ -551,7 +343,7 @@ function buildCanonDetails(scene, layout, rng) {
   }
   if (awningParts.length) {
     const awnings = new THREE.Mesh(mergeColored(awningParts),
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94, flatShading: true }));
+      new THREE.MeshStandardMaterial({ map: surfaceGrainTexture('barburhen-ghost'), vertexColors: true, roughness: .94, flatShading: true }));
     awnings.name = 'barburhen-fallen-awnings';
     awnings.castShadow = awnings.receiveShadow = true;
     group.add(awnings);
@@ -565,7 +357,7 @@ function buildCanonDetails(scene, layout, rng) {
   ];
   const spawnPt = layout.playerSpawn ?? { x: 179, z: 280 };
   const craneSpot = craneSpots
-    .filter(([x, z]) => (layout.colliders ?? []).every((c) => c.yMin > .5
+    .filter(([x, z]) => (layout.placementColliders ?? layout.colliders ?? []).every((c) => c.yMin > .5
       || x < c.minX - 4 || x > c.maxX + 4 || z < c.minZ - 4 || z > c.maxZ + 4))
     .sort((a, b) => Math.hypot(b[0] - spawnPt.x, b[1] - spawnPt.z)
       - Math.hypot(a[0] - spawnPt.x, a[1] - spawnPt.z))[0] ?? craneSpots[0];
@@ -586,7 +378,7 @@ function buildCanonDetails(scene, layout, rng) {
     part(cone(.55, .32, 6), '#4a8a3c', { x: 1.6, y: .15, z: -1.4 }),
   ];
   const crane = new THREE.Mesh(mergeColored(craneParts),
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, metalness: .18, flatShading: true }));
+    new THREE.MeshStandardMaterial({ map: surfaceGrainTexture('barburhen-ghost'), vertexColors: true, roughness: .9, metalness: .18, flatShading: true }));
   crane.name = 'barburhen-industrial-crane';
   crane.position.set(craneSpot[0], 0, craneSpot[1]);
   crane.rotation.y = .65 + rng.next() * .3;
@@ -604,7 +396,7 @@ function buildCanonDetails(scene, layout, rng) {
     part(box(.8, .09, 168), '#2f5e28', { x: park.cx + 2.9, y: .055, z: park.cz }),
   ];
   const paths = new THREE.Mesh(mergeColored(pathParts),
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .98, flatShading: true }));
+    new THREE.MeshStandardMaterial({ map: surfaceGrainTexture('barburhen-ghost'), vertexColors: true, roughness: .98, flatShading: true }));
   paths.name = 'barburhen-park-cross-paths';
   paths.receiveShadow = true;
   group.add(paths);
@@ -631,7 +423,7 @@ function buildCanonDetails(scene, layout, rng) {
       }));
     }
     const mesh = new THREE.Mesh(mergeColored(takeover),
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .97, flatShading: true }));
+      new THREE.MeshStandardMaterial({ map: surfaceGrainTexture('barburhen-ghost'), vertexColors: true, roughness: .97, flatShading: true }));
     mesh.name = 'barburhen-monolith-takeover';
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
@@ -654,7 +446,10 @@ export function buildBarburhenGhostTown(scene, layout, scenario, q = {}) {
   const group = new THREE.Group();
   group.name = 'barburhen-ghost-town';
   const material = new THREE.MeshStandardMaterial({
-    vertexColors: true, roughness: .95, metalness: .02, flatShading: true,
+    // grão procedural multiplica a cor por vértice: overlay/flora/madeira
+    // ganham textura sem geometria nova (veredito: regular/liso/sem textura)
+    map: surfaceGrainTexture('barburhen-ghost'), vertexColors: true,
+    roughness: .95, metalness: .02, flatShading: true,
   });
   const puddleMaterial = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: .28, metalness: .08, flatShading: true,
@@ -684,7 +479,14 @@ export function buildBarburhenGhostTown(scene, layout, scenario, q = {}) {
       dummy.scale.setScalar(item.scale);
       dummy.updateMatrix();
       im.setMatrixAt(i, dummy.matrix);
+      // variação anti-cópia por instância (tom/temperatura), determinística
+      // pela âncora — overlay vizinho nunca é gêmeo do outro
+      const hsh = Math.sin((item.x * 12.9898 + item.z * 78.233 + i * 3.7)) * 43758.5453;
+      const frac = hsh - Math.floor(hsh);
+      const tone = .8 + frac * .34;
+      im.setColorAt(i, new THREE.Color(tone * (1 + (frac - .5) * .12), tone, tone * (1 - (frac - .5) * .12)));
     });
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
     im.castShadow = !['acidPuddle', 'wallStain', 'wallDecay', 'boardedWindow'].includes(kind);
     im.receiveShadow = true;
     im.userData.placements = list;

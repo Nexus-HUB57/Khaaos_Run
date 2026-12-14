@@ -25,7 +25,7 @@ import * as THREE from 'three';
 import { SeededRng } from '../shared/rng.js';
 import {
   plankMaterial, concreteMaterial, crateTexture, barrelMaterial,
-  palletMaterial, sandbagMaterial, signTexture,
+  palletMaterial, sandbagMaterial, signTexture, weatheredFamily, weatheredTint, weatheredVariantIndex,
 } from './textures3d.js';
 import { ACCENTS, MEZZ, DOOR_MECH, interiorDressing, doorMaterialOf } from './interiorsPlan.js';
 
@@ -52,14 +52,32 @@ const ST = (color, o = {}) => new THREE.MeshStandardMaterial({
 });
 
 // materiais compartilhados por build (uma cena por chamada)
-function sharedMaterials(scenario) {
+function sharedMaterials(scenario, q = {}) {
   const accent = ACCENTS[scenario.id] ?? ACCENTS.CIGKV;
+  // Envelhecimento (veredito Lucas 2026-12-14): casca de Barburhen não é
+  // caixa lisa — variantes semeadas de parede/ruína/telhado por tier, cada
+  // construção escolhe a sua por hash da âncora (buildShellHost). Outros
+  // mundos mantêm os materiais históricos.
+  const ghost = scenario.id === 'Barburhen';
+  const w = q.weathering ?? { size: 256, variants: 4, featureScale: 1 };
+  const fam = (kind, base, repeatX, extra = {}) => ghost ? weatheredFamily({
+    kind, base, size: w.size, variants: w.variants, repeatX, featureScale: w.featureScale, ...extra,
+  }) : null;
+  // mesmas famílias canônicas do world3d (texturas compartilhadas na GPU);
+  // ruína/telhado são clones tingidos da família ruin
+  const wallVariants = fam('concrete', '#8d8a84', 2.2);
+  const ruinBase = fam('ruin', '#948b78', 1.8, { rough: .97 });
+  const ruinVariants = ruinBase?.map((m) => weatheredTint(m, '#c4bcae')) ?? null;
+  const roofVariants = ruinBase?.map((m) => weatheredTint(m, '#655f58', { rough: .95 })) ?? null;
   return {
-    wall: concreteMaterial(1.6),
-    wallIn: ST('#6b675f', { rough: .94 }),
+    wall: wallVariants?.[0] ?? concreteMaterial(1.6),
+    wallVariants,
+    wallIn: ruinVariants?.[0] ?? ST('#6b675f', { rough: .94 }),
+    ruinVariants,
     floor: ST('#57534c', { rough: .95 }),
-    floorWood: plankMaterial(1.4),
-    roof: ST('#4c4842', { rough: .92 }),
+    floorWood: plankMaterial(1.4, ghost ? { rotten: true } : {}),
+    roof: roofVariants?.[0] ?? ST('#4c4842', { rough: .92 }),
+    roofVariants,
     frame: ST('#35383d', { metal: .4, rough: .6 }),
     wood: ST('#6e5433', { rough: .9 }),
     woodDark: ST('#4e3a22', { rough: .92 }),
@@ -348,7 +366,7 @@ export function buildInteriors(scene, layout, scenario, q) {
   if (scene.userData.interiors) return scene.userData.interiors;
 
   const placements = interiorDressing(layout, scenario, { density: q.interiorFactor ?? 1 });
-  const mats = sharedMaterials(scenario);
+  const mats = sharedMaterials(scenario, q);
   const group = new THREE.Group();
   group.name = 'interiors';
   scene.add(group);
@@ -413,6 +431,14 @@ export function buildShellHost(s, spec, m) {
   host.position.set(s.x, s.yMin, s.z);
   host.rotation.y = s.rot ?? 0;
   const { w, d, h } = s;
+  // variante de envelhecimento DESTA construção (hash da âncora; sem
+  // variantes — outros mundos — cai nos materiais compartilhados)
+  const pickVariant = (variants, fallback) => variants
+    ? variants[weatheredVariantIndex(`shell:${s.kind}:${s.x}:${s.z}`, variants.length)]
+    : fallback;
+  const wallMat = pickVariant(m.wallVariants, m.wall);
+  const ruinMat = pickVariant(m.ruinVariants, m.wallIn);
+  const roofMat = pickVariant(m.roofVariants, m.roof);
   const T = .26;              // espessura das paredes
   const ruin = s.kind === 'ruin';
   const pavilion = s.kind === 'pavilion';
@@ -435,7 +461,7 @@ export function buildShellHost(s, spec, m) {
       face === 'front' || face === 'back' ? segLen : T,
       segH,
       face === 'front' || face === 'back' ? T : segLen,
-    ), ruin ? m.wallIn : m.wall);
+    ), ruin ? ruinMat : wallMat);
     const y = yBase + segH / 2;
     if (face === 'front') mesh.position.set(segU, y, -d / 2 + T / 2);
     if (face === 'back') mesh.position.set(segU, y, d / 2 - T / 2);
@@ -680,7 +706,7 @@ export function buildShellHost(s, spec, m) {
     }
     for (const c of ts.colliders) {
       if (c.kind === 'parapet') {
-        box(host, c.x1 - c.x0, c.y1 - c.y0, c.z1 - c.z0, m.wall, (c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2, (c.z0 + c.z1) / 2);
+        box(host, c.x1 - c.x0, c.y1 - c.y0, c.z1 - c.z0, wallMat, (c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2, (c.z0 + c.z1) / 2);
       } else {
         // guarda-corpo interno: corrimão + postes (collider de cintura do plano)
         const alongZ = (c.z1 - c.z0) > (c.x1 - c.x0);
@@ -701,16 +727,16 @@ export function buildShellHost(s, spec, m) {
     mossBand.castShadow = mossBand.receiveShadow = true;
     host.add(mossBand);
   } else if (pavilion || h < 6) {
-    box(host, w + .5, .24, d + .5, m.roof, 0, h + .12, 0);
+    box(host, w + .5, .24, d + .5, roofMat, 0, h + .12, 0);
   } else if (ruin) {
     // laje parcial colapsada
-    const slab = box(host, w * .42, .3, d * .38, m.roof, -w * .18, h * .8, -d * .1, .4);
+    const slab = box(host, w * .42, .3, d * .38, roofMat, -w * .18, h * .8, -d * .1, .4);
     slab.rotation.z = .1; slab.rotation.x = .08;
   } else {
     // telhado externo (h ≥ 6): replica o "cap" do world3d (que não é mais
     // desenhado p/ cascas) + forro interno fechando o teto visto pela porta
-    box(host, w + .34, .5, d + .34, m.roof, 0, h + .25, 0);
-    box(host, w - T * 2, .16, d - T * 2, m.roof, 0, h - .1, 0);
+    box(host, w + .34, .5, d + .34, roofMat, 0, h + .25, 0);
+    box(host, w - T * 2, .16, d - T * 2, roofMat, 0, h - .1, 0);
   }
 
   // ---- luminária de teto (pavilion: pendente no telhado; torre: sem teto) ----

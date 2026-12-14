@@ -12,6 +12,7 @@ import { acidRainExposureAt, acidRainDropOutside } from '../src/game3d/hazards3d
 import { ghostTownPlacements } from '../src/game3d/barburhenGhostTown3d.js';
 import { faunaPlacements } from '../src/game3d/fauna3d.js';
 import { AmbienceEngine, RAIN_EQ, WORLD_AMBIENCE } from '../src/game3d/ambience3d.js';
+import { trainRoute, platformSlotPose, seedHashOf } from '../src/shared/zuTrain.js';
 
 const ctx2d = {
   fillStyle: '', fillRect() {}, strokeRect() {}, clearRect() {}, beginPath() {}, arc() {}, fill() {},
@@ -103,21 +104,27 @@ test('construções envelhecidas legíveis: frontal deslocada + painel de degrad
 });
 
 test('fauna presente: vitrine dentro do cone de visão e a distância de reconhecimento', () => {
+  // Critério corrigido pós-#519 (Lucas: "fauna ainda ausente"): a origem é
+  // o SLOT REAL de desembarque, não o playerSpawn canônico (~13 m dali) —
+  // medido do slot, a vitrine do #519 caía 19–85° fora do eixo (3/11 no
+  // retrato). Cone retrato: meio-FOV horizontal ~15,5° (FOVy 62, 9:16+).
+  const slot = platformSlotPose(trainRoute(spawn, seedHashOf(SEED)), 0, 0, 0);
   const plan = faunaPlacements(layout, 'Barburhen', { density: .7 });
-  const len = Math.hypot(spawn.x, spawn.z);
-  const ux = -spawn.x / len, uz = -spawn.z / len;
+  const len = Math.hypot(slot.x, slot.z);
+  const ux = -slot.x / len, uz = -slot.z / len;
   for (const kind of ['rat', 'fly', 'mosquito', 'locust', 'jackal', 'dog', 'seagull', 'vulture']) {
     const item = plan.items.find((p) => p.kind === kind && p.showcase);
     assert.ok(item, `${kind} com vitrine`);
-    const along = (item.x - spawn.x) * ux + (item.z - spawn.z) * uz;
-    const lateral = Math.abs((item.x - spawn.x) * -uz + (item.z - spawn.z) * ux);
-    assert.ok(along > 0, `${kind} à frente`);
-    assert.ok(lateral / along <= .5, `${kind} no cone central (${(lateral / along).toFixed(2)})`);
+    const along = (item.x - slot.x) * ux + (item.z - slot.z) * uz;
+    const lateral = Math.abs((item.x - slot.x) * -uz + (item.z - slot.z) * ux);
+    assert.ok(along > 0, `${kind} à frente do slot`);
+    assert.ok(Math.atan2(lateral, along) * 180 / Math.PI <= 12,
+      `${kind} no cone retrato do slot (${(Math.atan2(lateral, along) * 180 / Math.PI).toFixed(1)}°)`);
   }
   const rat = plan.items.find((p) => p.kind === 'rat' && p.showcase);
-  assert.ok(Math.hypot(rat.x - spawn.x, rat.z - spawn.z) <= 14, 'rato perto o bastante p/ reconhecer');
+  assert.ok(Math.hypot(rat.x - slot.x, rat.z - slot.z) <= 14, 'rato perto o bastante p/ reconhecer');
   const dog = plan.items.find((p) => p.kind === 'dog' && p.showcase);
-  assert.ok(Math.hypot(dog.x - spawn.x, dog.z - spawn.z) <= 45, 'cão a distância de reconhecimento');
+  assert.ok(Math.hypot(dog.x - slot.x, dog.z - slot.z) <= 45, 'cão a distância de reconhecimento');
   // sombra de contato + escala de vitrine na cena
   const { scene } = buildScene(SEED, 'Barburhen', null, 'low');
   let shadows = 0;

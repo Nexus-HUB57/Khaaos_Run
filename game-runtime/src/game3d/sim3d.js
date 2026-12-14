@@ -5,6 +5,7 @@
 import { SeededRng } from '../shared/rng.js';
 import { WEAPONS, rollLoot, weaponSockets, ATTACHMENT_COMPAT } from '../shared/weapons.js';
 import { buildWorldLayout } from './layout3d.js';
+import { deriveSolidColliders, relocateStructuresFromSlots } from './colliders3d.js'; // colisão sólida SSOT (dressing/props/heróis/estação/mobília)
 // Fase 24 — interiores acessíveis: colliders ocos + floors pisáveis vêm do MESMO
 // plano determinístico da casca visual (interiors3d) — porta que se atravessa é
 // o vão que se vê; janelas deixam balas/LOS passarem
@@ -420,13 +421,60 @@ export function rayCharacter(ox, oy, oz, dx, dy, dz, ch, maxT) {
 // Fase 24 — superfícies pisáveis (degraus, mezaninos). STEP_UP = degrau que o
 // ator sobe andando; STEP_DOWN = desnível que desce "grudado" ao chão (sem
 // virar queda). Mundo SEM floors => supportAt = 0 (comportamento legado).
+
+// ---------- broadphase espacial (colisão 2026-12-14) ----------
+// Grade uniforme de 16 m sobre colliders/floors, cache por identidade do
+// array (WeakMap). Arrays dinâmicos (concat com gloo/portas) ganham grade
+// própria; mutação no lugar (testes zeram length) é detectada por
+// length+pontas e reconstrói. Candidatos voltam em ORDEM ORIGINAL do array
+// — a resolução sequencial do circlePushAabb fica bit a bit determinística
+// e idêntica sim/servidor/predição.
+const GRID_CELL = 16;
+const gridCache = new WeakMap();
+function gridFor(boxes) {
+  if (!boxes || !boxes.length) return null;
+  const sig = [boxes.length, boxes[0], boxes[boxes.length >> 1], boxes[boxes.length - 1]];
+  let g = gridCache.get(boxes);
+  if (g && g.sig[0] === sig[0] && g.sig[1] === sig[1] && g.sig[2] === sig[2] && g.sig[3] === sig[3]) return g;
+  const cells = new Map();
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i];
+    const x0 = Math.floor(b.minX / GRID_CELL), x1 = Math.floor(b.maxX / GRID_CELL);
+    const z0 = Math.floor(b.minZ / GRID_CELL), z1 = Math.floor(b.maxZ / GRID_CELL);
+    for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) {
+      const key = cx * 4096 + cz;
+      let arr = cells.get(key);
+      if (!arr) cells.set(key, arr = []);
+      arr.push(i);
+    }
+  }
+  g = { sig, cells };
+  gridCache.set(boxes, g);
+  return g;
+}
+function boxesNear(boxes, minX, maxX, minZ, maxZ) {
+  const g = gridFor(boxes);
+  if (!g) return boxes ?? [];
+  const found = new Set();
+  const x0 = Math.floor(minX / GRID_CELL), x1 = Math.floor(maxX / GRID_CELL);
+  const z0 = Math.floor(minZ / GRID_CELL), z1 = Math.floor(maxZ / GRID_CELL);
+  for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) {
+    const arr = g.cells.get(cx * 4096 + cz);
+    if (arr) for (const i of arr) found.add(i);
+  }
+  return [...found].sort((a, b) => a - b).map((i) => boxes[i]);
+}
+/** Colliders perto de um ponto (broadphase) — bots/LOS/testes. */
+export function collidersNear(world, x, z, r = 4) {
+  return boxesNear(world?.colliders ?? [], x - r, x + r, z - r, z + r);
+}
+
 export const STEP_UP = 0.55, STEP_DOWN = 0.36;
 export function supportAt(world, x, z, y) {
   const floors = world.floors;
   if (!floors) return 0;
   let sup = 0;
-  for (let i = 0; i < floors.length; i++) {
-    const f = floors[i];
+  for (const f of boxesNear(floors, x, x, z, z)) {
     if (x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ && f.yMax <= y + STEP_UP && f.yMax > sup) sup = f.yMax;
   }
   return sup;
@@ -439,8 +487,7 @@ function landingHeight(world, x, z, yFrom, yTo) {
   let best = 0; // chão do mundo
   const floors = world.floors;
   if (floors) {
-    for (let i = 0; i < floors.length; i++) {
-      const f = floors[i];
+    for (const f of boxesNear(floors, x, x, z, z)) {
       if (x < f.minX || x > f.maxX || z < f.minZ || z > f.maxZ) continue;
       const crossed = yFrom >= f.yMax && yTo <= f.yMax;
       if (crossed && f.yMax > best) best = f.yMax;
@@ -491,11 +538,15 @@ export function stepActorMovement(a, input, dt, world) {
   let nx = a.x + (mx * cos + mz * sin), nz = a.z + (-mx * sin + mz * cos);
   // colisão XZ com o mundo (no ar: só a borda do mundo — paredes altas não alcançam)
   if (!a.dropPhase) {
-    for (const box of world.colliders) {
+    // broadphase: candidatos ao redor do segmento old->new (+folga do push-out)
+    const cand = boxesNear(world.colliders,
+      Math.min(oldX, nx) - 2.2, Math.max(oldX, nx) + 2.2,
+      Math.min(oldZ, nz) - 2.2, Math.max(oldZ, nz) + 2.2);
+    for (const box of cand) {
       if (box.yMin > a.y + 0.4 && box.yMin > 1.2) continue; // estruturas aéreas não bloqueiam no chão
       // Fase 24 — lajes/degraus FINOS abaixo dos pés não empurram: o ator
       // ESTÁ sobre eles (mezanino/laje); paredes/peitoris finos continuam sólidos
-      if (box.yMax <= a.y + STEP_UP && box.yMax - box.yMin <= 0.6) continue;
+      if (box.yMin > 0.01 && box.yMax <= a.y + STEP_UP && box.yMax - box.yMin <= 0.6) continue; // laje ELEVADA; prop baixo no chão (saco de areia/toco) é sólido
       // IDENTIDADE 2026-12-13 (torre de sniper) — caixa com o TOPO abaixo dos
       // pés não colide horizontalmente, qualquer espessura: o guarda-corpo do
       // lance térreo (y≤3,3) empurrava o ator no TELHADO (y=11) e travava a
@@ -551,6 +602,73 @@ export function stepActorMovement(a, input, dt, world) {
     if (a.y <= supLand) { a.y = supLand; a.vy = 0; a.onGround = true; }
   }
   return a;
+}
+
+
+// ---------- desvio de obstáculos dos bots (colisão 2026-12-14) ----------
+// Com colliders sólidos em todo o dressing, bot em linha reta empurraria a
+// parede para sempre (waypoint do outro lado). Helper ÚNICO sim+room:
+// sonda à frente; se bloqueado, desvia ±65° com lado travado (latch) até
+// liberar; detecção de preso por deslocamento em janela de 1,2 s inverte o
+// lado e sinaliza `stuck` p/ o chamador re-sortear waypoint fora de engage.
+// Determinístico: sem rng, só geometria + estado em b.ai.
+export function botSteerTarget(b, tx, tz, world, dt) {
+  const ai = b.ai ?? (b.ai = {});
+  const dx = tx - b.x, dz = tz - b.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 0.6 || !(dt > 0)) return { x: tx, z: tz, stuck: false };
+  const ux = dx / dist, uz = dz / dist;
+  const y = b.y ?? 0;
+  const blockingBoxAt = (px, pz) => collidersNear(world, px, pz, 1.2).find((box) =>
+    !box.noBlock && box.kind !== 'window' && box.kind !== 'door' &&
+    box.yMin < y + 1.25 && box.yMax > y + STEP_UP &&
+    px > box.minX - PLAYER_R - 0.1 && px < box.maxX + PLAYER_R + 0.1 &&
+    pz > box.minZ - PLAYER_R - 0.1 && pz < box.maxZ + PLAYER_R + 0.1);
+  const probeBox = (vx, vz) => {
+    for (const d of [1.3, 2.3, 3.3]) {
+      if (d >= dist + 0.5) break;
+      const box = blockingBoxAt(b.x + vx * d, b.z + vz * d);
+      if (box) return box;
+    }
+    return null;
+  };
+  // janela de preso
+  ai.avoidAnchor ??= { x: b.x, z: b.z, t: 0 };
+  ai.avoidAnchor.t += dt;
+  let stuck = false;
+  if (ai.avoidAnchor.t >= 1.2) {
+    const moved = Math.hypot(b.x - ai.avoidAnchor.x, b.z - ai.avoidAnchor.z);
+    if (moved < 0.35 && dist > 3) {
+      stuck = true;
+      ai.avoidSide = -(ai.avoidSide || 1);
+      ai.avoidT = 1.6;
+    }
+    ai.avoidAnchor = { x: b.x, z: b.z, t: 0 };
+  }
+  ai.avoidT = Math.max(0, (ai.avoidT ?? 0) - dt);
+  const frontBox = probeBox(ux, uz);
+  if (!frontBox && ai.avoidT <= 0) return { x: tx, z: tz, stuck };
+  if (frontBox) {
+    // tangente à face bloqueadora (normal do ponto mais próximo da caixa):
+    // desliza ao longo da parede em vez de empurrá-la; lado travado até
+    // liberar, com viés leve rumo ao alvo p/ sair do canto.
+    const cx = clamp(b.x, frontBox.minX, frontBox.maxX);
+    const cz = clamp(b.z, frontBox.minZ, frontBox.maxZ);
+    let nx = b.x - cx, nz = b.z - cz;
+    const nl = Math.hypot(nx, nz);
+    if (nl < 1e-6) { nx = -ux; nz = -uz; } else { nx /= nl; nz /= nl; }
+    if (ai.avoidT <= 0) {
+      const dot = (-nz) * ux + nx * uz; // tangente +1 alinhada ao alvo?
+      ai.avoidSide = dot > 0.05 ? 1 : dot < -0.05 ? -1 : (ai.avoidSide || 1);
+    }
+    ai.avoidT = Math.max(ai.avoidT, 0.45);
+    ai.avoidTangent = { x: -nz * ai.avoidSide, z: nx * ai.avoidSide };
+  }
+  const t = ai.avoidTangent ?? { x: -uz * (ai.avoidSide || 1), z: ux * (ai.avoidSide || 1) };
+  let vx = t.x + ux * 0.3, vz = t.z + uz * 0.3;
+  const vl = Math.hypot(vx, vz) || 1;
+  vx /= vl; vz /= vl;
+  return { x: b.x + vx * 7, z: b.z + vz * 7, stuck };
 }
 
 // ---------- arremessáveis táticos (Fase 4) ----------
@@ -654,6 +772,9 @@ export function getWorldLayout(seed, scenarioId = 'CIGKV') {
   const key = `${scenario.id}:${String(seed)}`;
   if (!layoutCache.has(key)) {
     const layout = buildWorldLayout(String(seed), scenario.id);
+    // desembarque livre: estrutura sobre a grade de slots muda de lugar
+    // (visual+collider+interior juntos) antes de qualquer derivação
+    layout.collisionStructureRelocated = relocateStructuresFromSlots(layout, scenario);
     // Fase 24 — COLLIDERS OCOS: estruturas-casca viram paredes com vão de porta
     // REAL e faixas de janela; degraus/mezaninos viram floors pisáveis. Estruturas
     // fora do conjunto de cascas preservam o collider sólido bit a bit.
@@ -672,6 +793,18 @@ export function getWorldLayout(seed, scenarioId = 'CIGKV') {
     layout.doors = doorwaysOf(layout, access.dressing);
     // Fase 26 — PAINÉIS DE VIDRO das janelas (mesma fonte do vão visual)
     layout.windows = windowPanelsOf(layout, access.dressing);
+    // COLISÃO SÓLIDA (2026-12-14): snapshot pré-derivação p/ os placements
+    // visuais continuarem evitando só as estruturas (não os próprios
+    // colliders derivados — senão o dressing fugiria de si mesmo), e a
+    // lista física final = cascas/sólidos base + derivados SSOT.
+    layout.placementColliders = access.colliders;
+    const solid = deriveSolidColliders(layout, scenario);
+    layout.solidColliders = solid.colliders;
+    layout.collisionCounts = solid.counts;
+    layout.collisionExcluded = solid.excluded;
+    layout.collisionRelocated = solid.relocated;
+    layout.colliders = access.colliders.concat(solid.colliders);
+    layout.floors = access.floors.concat(solid.floors);
     layoutCache.set(key, layout);
   }
   return layoutCache.get(key);
@@ -1583,6 +1716,7 @@ export class KhaaosSim3D {
     }
   }
 
+  
   // ---------- arremessáveis táticos (Fase 4) ----------
   #throwFrag(a) {
     if ((a.inventory.frag ?? 0) <= 0 || a.reloadT > 0) return;
@@ -1825,6 +1959,14 @@ export class KhaaosSim3D {
     } else if (dist2d(tx, tz, this.ring.x, this.ring.z) > this.ring.radius * 0.92) {
       const ang = Math.atan2(tz - this.ring.z, tx - this.ring.x);
       tx = this.ring.x + Math.cos(ang) * this.ring.radius * 0.85; tz = this.ring.z + Math.sin(ang) * this.ring.radius * 0.85;
+    }
+    // colisão sólida: desvia de estrutura/dressing no caminho (não na rota
+    // de porta curta — o standoff da porta manda); preso fora de engage
+    // re-sorteia waypoint em vez de empurrar a parede para sempre.
+    if (run > 0 && (!route || dist2d(b.x, b.z, tx, tz) > 4)) {
+      const steer = botSteerTarget(b, tx, tz, this.physicsWorld, dt);
+      tx = steer.x; tz = steer.z;
+      if (steer.stuck && b.ai.state !== 'engage') { b.ai.waypoint = null; b.ai.think = 0; }
     }
     const ax = tx - b.x, az = tz - b.z;
     const inAngle = Math.atan2(-ax, -az); // yaw apontando para o destino

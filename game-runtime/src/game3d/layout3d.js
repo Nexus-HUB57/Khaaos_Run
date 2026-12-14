@@ -37,10 +37,16 @@ export function buildWorldLayout(seed, scenarioId = 'CIGKV') {
     districts[3].name = 'SETOR INDUSTRIAL';
   }
 
-  const addBox = (x, z, w, d, h, kind, variant = 0, yMin = 0, noBlock = false) => {
-    const s = { x, z, w, d, h, yMin, kind, variant, rot: rng.next() < 0.5 ? 0 : Math.PI / 2 };
+  const addBox = (x, z, w, d, h, kind, variant = 0, yMin = 0, noBlock = false, forcedRot = null) => {
+    const rolledRot = rng.next() < 0.5 ? 0 : Math.PI / 2; // consome sempre: placements seguintes não deslocam
+    const s = { x, z, w, d, h, yMin, kind, variant, rot: forcedRot ?? rolledRot };
     structures.push(s);
-    if (!noBlock) colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, yMin, yMax: yMin + h, kind });
+    // COLISÃO (2026-12-14): o visual gira o host (rotation.y = s.rot), então
+    // com rot 90° a pegada no mundo troca w↔d. O collider antigo ignorava a
+    // rotação: o avatar atravessava a parte visível e batia no vazio ao lado
+    // (parede 14×3, container 12×5, barreira 6×3 — "fantasma" do veredito).
+    const fw = s.rot ? d : w, fd = s.rot ? w : d;
+    if (!noBlock) colliders.push({ minX: x - fw / 2, maxX: x + fw / 2, minZ: z - fd / 2, maxZ: z + fd / 2, yMin, yMax: yMin + h, kind });
     return s;
   };
 
@@ -127,8 +133,7 @@ export function buildWorldLayout(seed, scenarioId = 'CIGKV') {
     // distritos ampliados (offsets ≥ 60 m do centro — densificam a área 5×
     // sem encostar no cluster 1× nem no corredor spawn→centro).
     const canonical = (x, z, w, d, h, kind, canonicalType, canonicalId, sector) => {
-      const s = addBox(x, z, w, d, h, kind, 0);
-      s.rot = 0; // collider AABB = visual (sem rotação fantasma)
+      const s = addBox(x, z, w, d, h, kind, 0, 0, false, 0); // rot forçada ANTES do collider: AABB = visual
       s.canonicalType = canonicalType;
       s.canonicalId = canonicalId;
       s.sector = sector;
