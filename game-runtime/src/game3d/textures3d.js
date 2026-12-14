@@ -609,6 +609,20 @@ function groundCanvas() {
     x.fillStyle = `rgba(${90 + random() * 50},${86 + random() * 46},${80 + random() * 40},.5)`;
     x.fillRect(random() * 512, random() * 512, 1 + random() * 3, 1 + random() * 3);
   }
+  // CIGKV — a base não é uma cor única: tufos secos e marcas úmidas
+  // diferenciam a grama da rua de barro sem depender apenas de vertex color.
+  for (let i = 0; i < 180; i++) {
+    const gx = random() * 512, gy = random() * 512;
+    x.strokeStyle = `rgba(${54 + random() * 30},${70 + random() * 36},${30 + random() * 20},${.24 + random() * .24})`;
+    x.lineWidth = .7 + random() * .8;
+    x.beginPath(); x.moveTo(gx, gy);
+    x.lineTo(gx + (random() - .5) * 7, gy - 3 - random() * 9); x.stroke();
+  }
+  for (let i = 0; i < 26; i++) {
+    const mx = random() * 512, my = random() * 512;
+    x.fillStyle = `rgba(52,47,35,${.12 + random() * .13})`;
+    x.beginPath(); x.arc(mx, my, 8 + random() * 20, 0, 7); x.fill();
+  }
   noise(x, 512, 0.09);
   return c;
 }
@@ -632,7 +646,7 @@ export function groundTexture(repeat = 28, biome = null) { return tex(biomeGroun
 // o chão inteiro lia branco-azulado. Canvas trocado p/ barro rachado + musgo
 // (zero triângulos, maior ganho visual da frente).
 export const GROUND_BIOMES = Object.freeze({
-  CIGKV:     Object.freeze({ rough: .95, strength: 1.5,  label: 'terra seca · savana' }),
+  CIGKV:     Object.freeze({ rough: .95, strength: 1.5,  label: 'grama seca · terra · trilhas úmidas' }),
   Barburhen: Object.freeze({ rough: .96, strength: 1.6,  label: 'barro rachado · musgo' }),
   Priadus:   Object.freeze({ rough: .97, strength: 1.7,  label: 'musgo · pântano' }),
   Ckesalth:  Object.freeze({ rough: .9,  strength: 1.95, label: 'basalto queimado · brasa' }),
@@ -1631,7 +1645,10 @@ function mudCanvas() {
   return c;
 }
 export function mudMaterial(repeat = 3) {
-  return dressMemo(`mud${repeat}`, () => pbr(mudCanvas(), { repeat, rough: .55, strength: 1.4, extra: { color: new THREE.Color('#cdd4c8') } }));
+  return dressMemo(`mud${repeat}`, () => pbr(mudCanvas(), {
+    repeat, rough: .68, strength: 1.7,
+    extra: { color: new THREE.Color('#8b7657') },
+  }));
 }
 
 // ---- água de poça (Priadus) — translúcida com relevo de ondulação ----
