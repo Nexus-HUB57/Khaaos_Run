@@ -22,3 +22,8 @@ início/fim limpos para o loop não estalar). Sem os arquivos, o slot fica em
 silêncio e o jogo segue normal — nada quebra.
 
 Detalhes do sistema: `Docs/Musica_Por_Mundo_KTD.md`.
+
+
+## Novos instrumentais originais KTD — candidatos separados (2026-12-14)
+
+Nove novos MP3s foram adicionados como candidatos de avaliação em `Docs/Musica_KTD_Khaaos_Run_9_Candidatos.md`. Eles usam nomes próprios e **não substituem** os nove arquivos esperados na tabela acima; o runtime ainda não os seleciona. Não são masters aprovados nem foram publicados. Consulte o `manifest.json` nos pacotes de candidato em KAIR-S-SONICA/KTD para hashes e duração técnica. A integração requer aprovação editorial, mapeamento e testes.

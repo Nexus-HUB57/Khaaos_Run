@@ -1,0 +1,116 @@
+{
+  "package": "Khaaos Run — KTD nine original singles",
+  "version": "candidate-1",
+  "status": "candidate_not_approved",
+  "created_utc_date": "2026-12-14",
+  "tracks": [
+    {
+      "filename": "gcodegames-top-run-the-world.mp3",
+      "title": "Run the World",
+      "intended_use": "Plataforma gcodegames.top",
+      "status": "candidate_not_approved",
+      "format": "MP3",
+      "duration_seconds": 87.092,
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "size_bytes": 2097982,
+      "sha256": "364d970c92229a66dc9f0f145d62d79d5c58e17dd936f4cf6c0c4cde31f9544a"
+    },
+    {
+      "filename": "wari-bankhaaos-ledger-of-fire.mp3",
+      "title": "Ledger of Fire",
+      "intended_use": "War’I + Bankhaaos",
+      "status": "candidate_not_approved",
+      "format": "MP3",
+      "duration_seconds": 89.522,
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "size_bytes": 2156288,
+      "sha256": "d574a3e81ae5fabb2b3c8c797b4d6786bbcf2fa081c9e7a450abe6fe5d2fd478"
+    },
+    {
+      "filename": "zu-the-last-train-out.mp3",
+      "title": "The Last Train Out",
+      "intended_use": "Zu / trem",
+      "status": "candidate_not_approved",
+      "format": "MP3",
+      "duration_seconds": 89.835,
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "size_bytes": 2163811,
+      "sha256": "e9278a7e38d2eac60377328d8e165f5e886d1fb9c230612de6fc3da7366c6836"
+    },
+    {
+      "filename": "khaaos-run-one-chance-one-legacy.mp3",
+      "title": "One Chance, One Legacy",
+      "intended_use": "Divulgação / marketing",
+      "status": "candidate_not_approved",
+      "format": "MP3",
+      "duration_seconds": 87.223,
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "size_bytes": 2101117,
+      "sha256": "96cfb12de86725def445a27f686d42cf4b1148f82fd0cafb6c9618fb571b2a15"
+    },
+    {
+      "filename": "cigkv-pressure-forged.mp3",
+      "title": "Pressure Forged",
+      "intended_use": "Mundo CIGKV",
+      "status": "candidate_not_approved",
+      "format": "MP3",
+      "duration_seconds": 86.726,
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "size_bytes": 2089205,
+      "sha256": "fc8189fcedc58bcc3515e1907a6245dc386183f7ca377cac76aee0dbf6beab2c"
+    },
+    {
+      "filename": "barburhen-fireline-oath.mp3",
+      "title": "Fireline Oath",
+      "intended_use": "Mundo Barburhen",
+      "status": "candidate_not_approved",
+      "format": "MP3",
+      "duration_seconds": 92.787,
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "size_bytes": 2234655,
+      "sha256": "0b583606fbb1cd43ddaa4c3c080cb6ea0c169d2fe46f59893f6246a8e843efa1"
+    },
+    {
+      "filename": "priadus-roots-in-the-dark.mp3",
+      "title": "Roots in the Dark",
+      "intended_use": "Mundo Priadus",
+      "status": "candidate_not_approved",
+      "format": "MP3",
+      "duration_seconds": 86.883,
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "size_bytes": 2092967,
+      "sha256": "843acb4716a2cbcec416ca4352b6fd489ad324c3a104196ed4ebef16c16a355e"
+    },
+    {
+      "filename": "ckesalth-golden-dust-and-steel.mp3",
+      "title": "Golden Dust and Steel",
+      "intended_use": "Mundo Ckesalth",
+      "status": "candidate_not_approved",
+      "format": "MP3",
+      "duration_seconds": 87.928,
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "size_bytes": 2118045,
+      "sha256": "c45ed1e4f00225fe5090386424cc2963e49a63dca6ed2d66a644cb95303afa71"
+    },
+    {
+      "filename": "arukheea-voices-through-stone.mp3",
+      "title": "Voices Through Stone",
+      "intended_use": "Mundo Arukheea",
+      "status": "candidate_not_approved",
+      "format": "MP3",
+      "duration_seconds": 92.709,
+      "sample_rate_hz": 44100,
+      "channels": 2,
+      "size_bytes": 2232774,
+      "sha256": "d020771cbf9ad9ed3015e873d7a2c8e316e4f7e79fef3747d4c1a7bba6585a47"
+    }
+  ]
+}
