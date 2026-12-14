@@ -178,11 +178,22 @@ function ghostWallCanvas(base = '#8d8578') {
     for (let s = 0; s < 7; s++) { px += (random() - .5) * 90; py += 30 + random() * 60; x.lineTo(px, py); }
     x.stroke();
   }
-  // juntas de placa (grade estrutural legível de longe)
-  x.strokeStyle = 'rgba(34,31,28,.55)'; x.lineWidth = 4;
-  for (let i = 0; i <= S; i += 128) {
-    x.beginPath(); x.moveTo(i, 0); x.lineTo(i, S); x.stroke();
-    x.beginPath(); x.moveTo(0, i); x.lineTo(S, i); x.stroke();
+  // REALISMO 3D (2026-12-14): a grade regular de juntas lia
+  // "quadriculado/sem harmonia" no G100. Juntas agora são irregulares e
+  // raras (placa real não é papel quadriculado) e a leitura estrutural
+  // vem de faixas de pavimento suaves — harmonia, não grade.
+  x.strokeStyle = 'rgba(34,31,28,.34)'; x.lineWidth = 3;
+  for (const jy of [.31, .58, .84]) {
+    x.beginPath(); x.moveTo(0, S * jy); x.lineTo(S, S * (jy + (random() - .5) * .03)); x.stroke();
+  }
+  for (let i = 0; i < 3; i++) {
+    const jx = S * (.18 + random() * .68);
+    x.beginPath(); x.moveTo(jx, S * random() * .3); x.lineTo(jx + (random() - .5) * 26, S * (.55 + random() * .45)); x.stroke();
+  }
+  for (const by of [.3, .57, .83]) {
+    const g = x.createLinearGradient(0, S * by, 0, S * by + 34);
+    g.addColorStop(0, 'rgba(30,28,24,.30)'); g.addColorStop(1, 'rgba(30,28,24,0)');
+    x.fillStyle = g; x.fillRect(0, S * by, S, 34);
   }
   // sujeira e musgo subindo da base (o chão tomando a parede)
   const baseG = x.createLinearGradient(0, S, 0, S * .62);
@@ -197,6 +208,81 @@ function ghostWallCanvas(base = '#8d8578') {
   noise(x, S, 0.13);
   return c;
 }
+// ---- carcaça de veículo (veredito Lucas 2026-12-14) ----
+// "Carros que parecem da década de 60... quero carros velhos apodrecidos
+// e não estes carrinhos de brinquedo." A pintura era lisa, brilhante e
+// saturada, com farol aceso — brinquedo. Esta textura é o apodrecimento
+// sobre a cor da instância (multiplica): ferrugem comendo a lataria,
+// musgo nas bordas, poeira, riscos e amassados em relevo (normal).
+function wreckPaintCanvas() {
+  const S = 512;
+  const [c, x] = canvas(S);
+  x.fillStyle = '#b8b4ac'; x.fillRect(0, 0, S, S); // base neutra: a cor vem da instância
+  for (let i = 0; i < 40; i++) { // desbotamento irregular
+    x.fillStyle = random() < .5 ? 'rgba(90,84,74,.30)' : 'rgba(226,222,210,.26)';
+    x.fillRect(random() * S, random() * S, 70 + random() * 200, 50 + random() * 150);
+  }
+  for (let i = 0; i < 90; i++) { // ferrugem: manchas com núcleo escuro
+    const cx = random() * S, cy = S * .35 + random() * S * .65, r = 8 + random() * 46;
+    x.fillStyle = 'rgba(110,58,28,.85)';
+    x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill();
+    x.fillStyle = 'rgba(64,32,16,.9)';
+    x.beginPath(); x.arc(cx, cy, r * .45, 0, 7); x.fill();
+    x.fillStyle = 'rgba(150,84,40,.5)';
+    x.beginPath(); x.arc(cx + r * .5, cy + r * .3, r * .5, 0, 7); x.fill();
+  }
+  for (let i = 0; i < 46; i++) { // escorrimento de ferrugem
+    const sx = random() * S, sy = random() * S * .5, len = 60 + random() * 220;
+    const g = x.createLinearGradient(0, sy, 0, sy + len);
+    g.addColorStop(0, 'rgba(96,50,24,.66)'); g.addColorStop(1, 'rgba(96,50,24,0)');
+    x.fillStyle = g; x.fillRect(sx, sy, 4 + random() * 14, len);
+  }
+  for (let i = 0; i < 120; i++) { // musgo tomando bordas e base
+    x.fillStyle = `rgba(58,92,40,${.3 + random() * .45})`;
+    x.beginPath();
+    x.arc(random() * S, S - random() * S * .42, 5 + random() * 24, 0, 7); x.fill();
+  }
+  x.strokeStyle = 'rgba(40,36,30,.55)'; // riscos/amassados
+  for (let i = 0; i < 26; i++) {
+    x.lineWidth = 1 + random() * 2.4;
+    x.beginPath();
+    const px = random() * S, py = random() * S;
+    x.moveTo(px, py); x.lineTo(px + (random() - .5) * 170, py + (random() - .5) * 60); x.stroke();
+  }
+  noise(x, S, 0.14);
+  return c;
+}
+export function wreckPaintMaterial() {
+  // fosco e áspero: lataria morta não reflete como carro novo
+  return pbr(wreckPaintCanvas(), { repeat: 1, rough: .88, metal: .04, strength: 2.2 });
+}
+// Vidro de carcaça: fosco, esverdeado de sujeira, trincado — nunca o
+// vidro preto brilhante de carro de brinquedo.
+function crackedGlassCanvas() {
+  const S = 256;
+  const [c, x] = canvas(S);
+  x.fillStyle = '#5a665e'; x.fillRect(0, 0, S, S);
+  for (let i = 0; i < 60; i++) {
+    x.fillStyle = random() < .5 ? 'rgba(38,44,40,.4)' : 'rgba(150,158,146,.32)';
+    x.beginPath(); x.arc(random() * S, random() * S, 8 + random() * 42, 0, 7); x.fill();
+  }
+  for (let k = 0; k < 3; k++) { // teias de trinca a partir de impactos
+    const cx = random() * S, cy = random() * S;
+    x.strokeStyle = 'rgba(220,226,218,.75)'; x.lineWidth = 1.4;
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + random() * .4, len = 34 + random() * 80;
+      x.beginPath(); x.moveTo(cx, cy);
+      x.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len); x.stroke();
+    }
+    for (const r of [16, 34, 56]) { x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke(); }
+  }
+  noise(x, S, 0.1);
+  return c;
+}
+export function crackedGlassMaterial() {
+  return pbr(crackedGlassCanvas(), { repeat: 1, rough: .58, metal: .08, strength: 1.2 });
+}
+
 export function ghostWallMaterial(base = '#8d8578', { rough = .94 } = {}) {
   // repeat 1: a escala vem do UV em metros (scaleBoxUVs), não do repeat
   return pbr(ghostWallCanvas(base), { repeat: 1, rough, strength: 2.4 });
