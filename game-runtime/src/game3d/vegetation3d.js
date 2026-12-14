@@ -192,27 +192,34 @@ export function treeArchetypeFor(scenarioId = 'CIGKV') {
 //   trunk  — tronco afilado + 4 raízes em cone + galhos primários (com cotões)
 //   canopy — blobs deformados nas pontas dos galhos + andar superior
 //   height — altura aproximada (para sombras de contato e LOD)
-export function buildTreeGeometries({ archetype = 'temperate', seed = 1 } = {}) {
+// `detail` (identidade Barburhen 2026-12-13): 1 = herói (blob 80 tris);
+// 0 = campo denso de LOD (blob 20 tris) — a MESMA silhueta de arquétipo a
+// ~1/4 dos tris, p/ densificar a arena 5× sem estourar o teto do Low
+// (identidade não se apaga p/ FPS; resolve-se com técnica).
+export function buildTreeGeometries({ archetype = 'temperate', seed = 1, detail = 1 } = {}) {
   const A = TREE_ARCHETYPES[archetype] ?? TREE_ARCHETYPES.temperate;
   const rng = vegRng(seed);
   const barkParts = [];
 
-  // tronco afilado (12 segmentos de altura p/ leve curva do lean)
-  const SEG = 4;
+  // tronco afilado (segmentos de altura p/ leve curva do lean);
+  // detail 0 (campo denso): tronco é o custo dominante — 2 segmentos,
+  // 5 lados, 2 raízes, galhos de 4 lados (silhueta igual de longe)
+  const SEG = detail === 0 ? 2 : 4;
+  const radial = detail === 0 ? 5 : 6;
   let px = 0, pz = 0;
   for (let i = 0; i < SEG; i++) {
     const t0 = i / SEG, t1 = (i + 1) / SEG;
     const h = (A.trunkH / SEG) * 1.06;             // overlap evita fresta
     const r0 = THREE.MathUtils.lerp(A.rBase, A.rTop, t0);
     const r1 = THREE.MathUtils.lerp(A.rBase, A.rTop, t1);
-    const seg = new THREE.CylinderGeometry(r1, r0, h, 7);
+    const seg = new THREE.CylinderGeometry(r1, r0, h, radial);
     const drift = A.lean * t0;
     xform(seg, { x: px + drift * .6, y: A.trunkH * t0 + h / 2, z: pz, rz: -drift * .35 });
     px += drift * .6; pz += drift * .22;
     barkParts.push(seg);
   }
-  // raízes em cone sapando a base (4 direções com jitter determinístico)
-  for (let i = 0; i < 4; i++) {
+  // raízes em cone sapando a base (direções com jitter determinístico)
+  for (let i = 0; i < (detail === 0 ? 2 : 4); i++) {
     const a = (i / 4) * Math.PI * 2 + rng() * .8;
     const len = .55 + rng() * .35;
     const root = new THREE.ConeGeometry(A.rBase * .55, len, 5);
@@ -231,14 +238,16 @@ export function buildTreeGeometries({ archetype = 'temperate', seed = 1 } = {}) 
     const bLen = A.blobR * (.8 + rng() * .5);
     const bY = bY0 + rng() * (A.trunkH * .35);
     const tilt = A.droop > 0 ? 1.15 + A.droop : .95 + rng() * .3;   // pinheiro deixa cair
-    const branch = new THREE.CylinderGeometry(.05, .09, bLen, 5);
+    const branch = new THREE.CylinderGeometry(.05, .09, bLen, detail === 0 ? 4 : 5);
     xform(branch, {
       x: Math.cos(a) * bLen * .5, y: bY - bLen * Math.cos(tilt) * .32, z: Math.sin(a) * bLen * .5,
       rz: Math.cos(a) * tilt, rx: -Math.sin(a) * tilt,
     });
     barkParts.push(branch);
     // blob da ponta do galho (dossel inferior)
-    const tip = new THREE.IcosahedronGeometry(A.blobR * .62, 1);
+    // blob de ponta é pequeno: detail 0 sempre (20 vs 80 tris) — financia
+    // a densificação sem tocar na silhueta do dossel principal
+    const tip = new THREE.IcosahedronGeometry(A.blobR * .62, 0);
     deformOrganic(tip, { amp: .2, seed: seed + b * 7 });
     xform(tip, {
       x: Math.cos(a) * bLen * .92, y: bY - bLen * Math.cos(tilt) * .52 + .12, z: Math.sin(a) * bLen * .92,
@@ -252,7 +261,7 @@ export function buildTreeGeometries({ archetype = 'temperate', seed = 1 } = {}) 
     const t = k / Math.max(1, A.blobs - 1);
     const y = THREE.MathUtils.lerp(A.spreadY[0], A.spreadY[1], t);
     const shrink = .62 + .38 * Math.sin(Math.PI * Math.min(1, t * .85 + .12));
-    const blob = new THREE.IcosahedronGeometry(A.blobR * shrink, 1);
+    const blob = new THREE.IcosahedronGeometry(A.blobR * shrink, detail);
     deformOrganic(blob, { amp: .26, seed: seed + 31 + k * 13 });
     xform(blob, {
       x: (rng() - .5) * 1.1 * wide, y, z: (rng() - .5) * 1.1 * wide,
@@ -268,14 +277,14 @@ export function buildTreeGeometries({ archetype = 'temperate', seed = 1 } = {}) 
 // ---------------------------------------------------------- arbusto ----
 // Cluster de 5 blobs achatados fundidos (massa orgânica com "bolsões"),
 // raio total ~.95 — substitui a esfera única da Fase 4.
-export function buildBushGeometry({ seed = 1 } = {}) {
+export function buildBushGeometry({ seed = 1, detail = 1 } = {}) {
   const rng = vegRng(seed);
   const parts = [];
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2 + rng() * 1.1;
     const r = i === 0 ? 0 : .32 + rng() * .3;
     const rad = .42 + rng() * .26;
-    const blob = new THREE.IcosahedronGeometry(rad, 1);
+    const blob = new THREE.IcosahedronGeometry(rad, detail);
     deformOrganic(blob, { amp: .12, seed: seed + i * 5 });
     xform(blob, {
       x: Math.cos(a) * r, y: .3 + rng() * .14, z: Math.sin(a) * r,
@@ -293,7 +302,7 @@ export function grassTuftGeometry({ seed = 1 } = {}) {
   const rng = vegRng(seed);
   const parts = [];
   for (let i = 0; i < 3; i++) {
-    const g = new THREE.PlaneGeometry(.5 + rng() * .22, .68 + rng() * .3, 1, 3);
+    const g = new THREE.PlaneGeometry(.5 + rng() * .22, .68 + rng() * .3, 1, 2); // 12 tris/tufo (era 18)
     const p = g.attributes.position;
     for (let v = 0; v < p.count; v++) {
       const vy = p.getY(v);                          // -h/2..h/2 → 0..1
@@ -354,8 +363,8 @@ export function tickVegetationWind(scene, t) {
 // Fábrica de campo de árvores: recebe spots {x,z,s,rot,tilt} já validados
 // pelo chamador (colliders/distritos) e devolve o PAR InstancedMesh
 // (tronco+raízes+galhos | dossel) com tint por instância e vento ativo.
-export function buildTreeField({ archetype = 'temperate', seed = 1, spots = [], swayStrength = .045 } = {}) {
-  const { trunk, canopy } = buildTreeGeometries({ archetype, seed });
+export function buildTreeField({ archetype = 'temperate', seed = 1, spots = [], swayStrength = .045, detail = 1 } = {}) {
+  const { trunk, canopy } = buildTreeGeometries({ archetype, seed, detail });
   const trunkMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .96, metalness: 0, vertexColors: true });
   const canopyMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .92, metalness: 0, flatShading: true, vertexColors: true });
   patchSway(canopyMat, { strength: swayStrength, freq: 1.45, yScale: .2 });
@@ -386,8 +395,8 @@ export function buildTreeField({ archetype = 'temperate', seed = 1, spots = [], 
 }
 
 // Campo de arbustos (1 InstancedMesh, tint por instância).
-export function buildBushField({ seed = 1, spots = [], swayStrength = .06 } = {}) {
-  const geo = buildBushGeometry({ seed });
+export function buildBushField({ seed = 1, spots = [], swayStrength = .06, detail = 1 } = {}) {
+  const geo = buildBushGeometry({ seed, detail });
   const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .92, metalness: 0, flatShading: true });
   patchSway(mat, { strength: swayStrength, freq: 1.8, yScale: .8 });
   const bushes = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));
@@ -414,23 +423,23 @@ export function buildBushField({ seed = 1, spots = [], swayStrength = .06 } = {}
 // F45 — elementos naturais do chão: malhas de detalhe geradas uma vez e
 // instanciadas por família para manter o custo de draw calls previsível.
 function buildFallenLogGeometry(seed) {
-  const trunk = new THREE.CylinderGeometry(.15, .22, 2.25, 8, 3);
+  const trunk = new THREE.CylinderGeometry(.15, .22, 2.25, 7, 2);
   xform(trunk, { rz: Math.PI / 2 }); // eixo longitudinal no chão (X)
-  const branchA = new THREE.CylinderGeometry(.035, .075, .62, 6, 2);
+  const branchA = new THREE.CylinderGeometry(.035, .075, .62, 5, 1);
   xform(branchA, { x: -.42, y: .18, z: .02, rz: .78 });
-  const branchB = new THREE.CylinderGeometry(.03, .065, .48, 6, 2);
+  const branchB = new THREE.CylinderGeometry(.03, .065, .48, 5, 1);
   xform(branchB, { x: .38, y: .13, z: -.03, rz: -.9 });
   return addSurfaceMottle(mergeGeoms([trunk, branchA, branchB]), seed, 'bark');
 }
 
 function buildStumpGeometry(seed) {
-  const body = new THREE.CylinderGeometry(.22, .34, .58, 9, 2);
+  const body = new THREE.CylinderGeometry(.22, .34, .58, 8, 1);
   xform(body, { y: .29 });
-  const top = new THREE.CircleGeometry(.22, 9);
+  const top = new THREE.CircleGeometry(.22, 8);
   xform(top, { rx: -Math.PI / 2, y: .58 });
-  const ringA = new THREE.TorusGeometry(.15, .009, 4, 14);
+  const ringA = new THREE.TorusGeometry(.15, .009, 3, 10);
   xform(ringA, { rx: -Math.PI / 2, y: .585 });
-  const ringB = new THREE.TorusGeometry(.08, .006, 4, 12);
+  const ringB = new THREE.TorusGeometry(.08, .006, 3, 8);
   xform(ringB, { rx: -Math.PI / 2, y: .586 });
   return addSurfaceMottle(mergeGeoms([body, top, ringA, ringB]), seed, 'bark');
 }
