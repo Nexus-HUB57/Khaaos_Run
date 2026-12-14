@@ -132,7 +132,7 @@ test('interiores: kit por tipo de estrutura + acento por mundo', () => {
     const kinds = new Set(structures.map((s) => s.kind));
     assert.ok(kinds.size >= 2, `${id}: mais de um tipo de casca (${[...kinds].join(',')})`);
     for (const s of structures) {
-      assert.ok(SHELL_KINDS.has(s.kind), `${id}: ${s.kind} é casca`);
+      assert.ok(SHELL_KINDS.has(s.kind) || s.tower, `${id}: ${s.kind} é casca (ou torre de sniper)`);
       assert.ok(s.items.length >= 1, `${id}: ${s.kind} tem mobília`);
     }
     assert.ok(Object.keys(counts).length >= 3, `${id}: variedade de mobília`);
@@ -173,7 +173,7 @@ test('interiores: ZERO impacto em gameplay — layout intacto, mobília dentro d
       assert.equal(s.kind, spec.kind, `${id}: índice da estrutura consistente`);
       // porta na MESMA face da fachada (detail3d: front se d ≥ w, senão right)
       assert.equal(spec.door.face, s.d >= s.w ? 'front' : 'right', `${id}: face da porta`);
-      assert.ok(spec.door.w >= 1.8 && spec.door.h >= 2.4, `${id}: porta transitável visualmente`);
+      assert.ok(spec.door.w >= (spec.tower ? 1.3 : 1.8) && spec.door.h >= 2.4, `${id}: porta transitável visualmente`);
       // mobília DENTRO da pegada (folga das paredes)
       for (const it of spec.items) {
         assert.ok(Math.abs(it.u) <= s.w / 2 - 0.85, `${id}: u dentro da pegada (${it.u} / w=${s.w})`);
@@ -229,7 +229,7 @@ test('integração buildScene: registro interiors completo nos 5 cenários + ide
     assert.ok(registry.shells.size >= 1, `${id}: cascas no registry`);
     assert.ok(registry.group.parent === scene, `${id}: grupo de interiores na cena`);
     for (const s of registry.shells.keys()) {
-      assert.ok(SHELL_KINDS.has(s.kind), `${id}: shell só para kinds habitação (${s.kind})`);
+      assert.ok(SHELL_KINDS.has(s.kind) || (s.kind === 'tower' && s.canonicalType === 'sniper'), `${id}: shell só habitação/torre de sniper (${s.kind})`);
     }
     // animators rodam em t curto e longo sem erro, sem NaN
     for (const t of [1 / 60, 2.5, 130]) {
