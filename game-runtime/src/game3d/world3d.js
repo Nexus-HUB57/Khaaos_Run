@@ -1312,8 +1312,8 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
       kind, base, size: w.size, variants: w.variants, repeatX, featureScale: w.featureScale, ...extra,
     });
     const tinted = (family, color, extra) => family.map((m) => weatheredTint(m, color, extra));
-    const concreteFam = fam('concrete', '#8d8a84', 2.2);
-    const ruinFam = fam('ruin', '#948b78', 1.8, { rough: .97 });
+    const concreteFam = fam('concrete', '#8d8a84', 1) // repeat 1: escala vem do UV em metros (contrato #521);
+    const ruinFam = fam('ruin', '#948b78', 1, { rough: .97 });
     const metalFam = fam('metal', '#b0aca6', 1.8, { rough: .66, metal: .3 });
     // contrato #521: parede fantasma = UV em metros reais (scaleBoxUVs
     // nos boxes/caps), marcado nas famílias e nos clones tingidos.
