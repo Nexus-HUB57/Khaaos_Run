@@ -70,5 +70,6 @@
   "particles3d.js": "game-pack-02",
   "hazards3d.js": "game-pack-02",
   "prisms3d.js": "game-pack-02",
-  "safeZone.js": "game-pack-02"
+  "safeZone.js": "game-pack-02",
+  "combat3d.js": "game-pack-01"
 }

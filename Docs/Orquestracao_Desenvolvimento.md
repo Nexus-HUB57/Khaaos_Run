@@ -56,6 +56,38 @@ este documento e as decisões registradas do Lucas prevalecem.
   o que ainda precisa dos olhos/ouvidos do Lucas no celular. Nunca suavizar
   falha, teste não executado ou causa não confirmada.
 
+## Melhora constante (diretriz do Lucas, 2026-12-13)
+
+> "Precisamos que no desenvolvimento o nível de excelência requerido seja
+> aprimorado a cada nova experiência ou novo desenvolvimento e que esse
+> registro de aprendizado e absorção de conhecimento seja constante e
+> gradativo. Nosso Repo precisa ter a exigência de melhora constante — ser
+> hoje melhor do que ontem e amanhã melhor que hoje — etapa após etapa,
+> aprendizado após aprendizado, desenvolvimento após desenvolvimento, e que
+> nossos documentos canônicos carreguem essa exigência de otimização e
+> melhora exponencial, end to end." — Lucas Thomaz, 2026-12-13
+
+Como a diretriz opera, sem burocracia vazia:
+
+- **Cada frente registra o aprendizado.** Todo PR e todo reteste ao vivo
+  fecham com o registro do que o veredito ensinou e do que muda no padrão de
+  excelência a partir dele. Exemplo real: a Fase 12.1 (Barburhen 5×) provou
+  a escala, mas o reteste do Lucas no celular mostrou mundo cinza e sem vida
+  — escala sem densificação não entrega identidade. A lição virou regra:
+  densificação e identidade fazem parte de cada fase 12.x, não ficam para
+  depois.
+- **A régua sobe a cada entrega.** Nenhum PR entrega abaixo do padrão já
+  provado pela frente anterior no mesmo eixo — identidade, performance ou
+  testes. O melhor resultado validado vira o piso da próxima frente, não o
+  teto.
+- **Lição mora no documento canônico.** Aprendizado que fica só no chat se
+  perde entre agentes e sessões. O que muda padrão entra neste documento, no
+  doc da fase ou na errata — para os três mosqueteiros lerem a mesma rota.
+- **Melhora exponencial por composição.** Cada aprendizado registrado reduz
+  o retrabalho das frentes seguintes: a lição de um mundo corrige os outros
+  quatro antes de eles repetirem o erro. Otimização e excelência crescem por
+  acúmulo, etapa após etapa, end to end.
+
 ## Decisões travadas (não reabrir sem o Lucas)
 
 - **Transporte:** trem em CIGKV, Barburhen e Priadus; comboio de guerra
