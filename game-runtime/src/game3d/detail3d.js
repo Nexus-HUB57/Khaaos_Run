@@ -322,7 +322,9 @@ export function naturalDressingPlacements(layout, {
     : layout.scenarioId === 'Ckesalth'
       ? [['stone', .58], ['fallenLog', .19], ['stump', .13], ['fern', .10]]
       : layout.scenarioId === 'Barburhen'
-        ? [['stone', .38], ['fallenLog', .34], ['stump', .16], ['fern', .12]]
+        // cidade fantasma: samambaia/musgo dominam; tronco/toco (caros em
+        // tris) raleiam e financiam a microgeometria do primeiro quadro
+        ? [['stone', .3], ['fallenLog', .24], ['stump', .12], ['fern', .34]]
         : [['stone', .32], ['fallenLog', .25], ['stump', .15], ['fern', .28]];
   const palette = dressingPaletteFor(layout.scenarioId);
   const radius = { stone: .58, fallenLog: 1.45, stump: .48, fern: .72 };
