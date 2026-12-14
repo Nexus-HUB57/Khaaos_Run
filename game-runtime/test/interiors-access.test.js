@@ -84,6 +84,8 @@ test('hollowAccess: estruturas SEM casca preservam o collider sólido bit a bit'
     let checked = 0;
     raw.structures.forEach((s, i) => {
       if (SHELL_KINDS.has(s.kind)) return;
+      // identidade 2026-12-13: posto de sniper canônico virou casca acessível
+      if (s.kind === 'tower' && s.canonicalType === 'sniper') return;
       const solid = raw.colliders[i];
       if (!solid) return;
       const kept = layout.colliders.find((c) =>
