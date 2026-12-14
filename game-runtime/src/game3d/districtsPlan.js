@@ -62,7 +62,7 @@ const KITS = {
     0: { tent: 6, flagmast: 5, holowall: 8, patioring: 3, fanunit: 2 },   // Pátio de Armamento
     1: { tirerow: 6, bleacher: 4, tent: 4, flagmast: 4 },           // Proving Grounds
     2: { bleacher: 3, flagmast: 4, ancienttree: 10, boulder: 10, stream: 5, tent: 2 }, // Parque Abandonado
-    3: { fanunit: 4, officerhouse: 10, flagmast: 2 },                // Urbano Denso (F66: vila abandonada das casas dos oficiais)
+    3: { fanunit: 4, officerhouse: 10, officerfence: 3, mudlane: 3, flagmast: 2 }, // Urbano Denso (F66/#523: vila dos oficiais, cercas e ruas de barro)
     4: {},                                             // Terminal ZEX (praça limpa)
   },
   Barburhen: {
@@ -161,7 +161,7 @@ const KITS = {
 // alucinógena) entram na MESMA gramática de patch de solo.
 // F48 — 'stream' (README CIGKV: "riachos" do Parque Abandonado) na mesma
 // gramática — faixa d'água alongada com margens.
-const PATCH_TYPES = new Set(['waterpool', 'mudpatch', 'snowpatch', 'lavapatch', 'runering', 'voidscorch', 'crater', 'oilpool', 'quicksand', 'mist', 'stream', 'patioring', 'moss', 'drylake', 'lake', 'crackasphalt']);
+const PATCH_TYPES = new Set(['waterpool', 'mudpatch', 'mudlane', 'snowpatch', 'lavapatch', 'runering', 'voidscorch', 'crater', 'oilpool', 'quicksand', 'mist', 'stream', 'patioring', 'moss', 'drylake', 'lake', 'crackasphalt']);
 
 /**
  * Placements determinísticos do dressing por cenário.
@@ -253,6 +253,7 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
           drylake: { rMin: 4.4, rMax: 6.2, tries: 34 },
           moss: { rMin: 3.4, rMax: 5.4, tries: 30 },
           patioring: { rMin: 3.2, rMax: 4.4 },
+          mudlane: { rMin: 2.8, rMax: 4.8, tries: 36 }, // #523: rua de barro da vila
         }[type] ?? {});
         continue;
       }
@@ -305,6 +306,7 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
         brokenbench: { sMin: .9, sMax: 1.1, size: 1.4, gap: 5 },
         grasstuft: { sMin: .7, sMax: 1.3, size: .5, gap: 2.2 },
         officerhouse: { sMin: .95, sMax: 1.1, size: 3.2, gap: 12 },
+        officerfence: { sMin: .9, sMax: 1.1, size: 1.8, gap: 5.5 }, // #523: cerca baixa da vila (sem collider, como no teste F66)
         barbwire: { sMin: 1, sMax: 1.1, size: 2.4, gap: 8 },
         rotcorpse: { sMin: .9, sMax: 1.1, size: 1.6, gap: 5 },
       }[type] ?? { sMin: .9, sMax: 1.25, size: 1.1, gap: 4.5 };
