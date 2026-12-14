@@ -31,19 +31,20 @@ import { signTexture } from './textures3d.js';
 // Famílias e contagens na densidade 1 (high). O Low (dressingFactor .7)
 // mantém a vitrine e raleia o fundo — nunca apaga a identidade.
 export const GHOST_TOWN_COUNTS = Object.freeze({
-  mossCushion: 120,   // almofada de musgo 3D (cone achatado irregular)
+  mossCushion: 108,   // almofada de musgo 3D (cone achatado irregular)
   mudMound: 70,      // montículo de barro com lábio seco
   crackLip: 55,       // lábio levantado de rachadura (profundidade legível)
   acidPuddle: 34,     // poça ácida com borda de lama (chuva ácida pousada)
   debris: 40,         // entulho modelado (fragmentos de concreto/madeira)
   rootCluster: 32,    // raízes expostas retomando o solo
-  fernTuft: 90,      // tufo 3D de samambaia/capim (lâminas modeladas)
+  fernTuft: 78,      // tufo 3D de samambaia/capim (lâminas modeladas)
   rottenFence: 20,    // cerca apodrecida (postes tortos, ripas faltando)
   leaningPole: 12,    // poste de madeira inclinado + travessa + fios caídos
   plankPile: 18,      // pilha de tábuas podres
-  vineCurtain: 38,    // trepadeira/musgo na base e fachada das estruturas
-  boardedWindow: 34,  // janela quebrada tapada com tábuas
-  wallStain: 48,      // escorrimento de ferrugem/musgo na parede
+  vineCurtain: 48,    // trepadeira/musgo na base e fachada das estruturas
+  boardedWindow: 48,  // janela quebrada tapada com tábuas
+  wallStain: 72,      // escorrimento de ferrugem/musgo na parede
+  wallDecay: 72,      // painel de degradação: reboco caído/tijolo/rachadura      // escorrimento de ferrugem/musgo na parede
   roofDamage: 22,     // laje danificada + musgo + viga exposta no telhado
 });
 
@@ -202,16 +203,24 @@ export function ghostTownPlacements(layout, { density = 1 } = {}) {
     const eligibleNearest = nearestHosts.filter(({ s }) => hostFilter(s));
     const total = Math.round(GHOST_TOWN_COUNTS[kind] * d);
     for (let i = 0; i < total && eligible.length; i++) {
-      if (i < 3 && eligibleNearest[i]) {
-        const { s, index } = eligibleNearest[i];
-        const face = ['left', 'right', 'back'][i % 3]; // nunca a face da porta/placa
-        const faceW = face === 'front' ? s.w : s.d;
+      if (i < 6 && eligibleNearest[i % eligibleNearest.length]) {
+        // Vitrine: estruturas mais perto do spawn envelhecem em TODAS as
+        // faces que o jogador encara — inclusive a frontal, deslocada do
+        // centro p/ nunca cobrir porta/placa (a #518 só envelhecia
+        // traseira/laterais e a fachada lia lisa no celular).
+        const { s, index } = eligibleNearest[i % eligibleNearest.length];
+        const face = ['front', 'left', 'front', 'right', 'back', 'front'][i % 6];
+        const faceW = (face === 'front' || face === 'back') ? s.w : s.d;
+        const side = i % 2 ? 1 : -1;
+        const u = face === 'front'
+          ? side * Math.max(2.3, faceW / 2 - 1.9)
+          : (i - 2) * Math.max(1, faceW / 5);
         items.push({
           kind, structureIndex: index, face,
-          u: +((i - 1) * Math.max(1, faceW / 4)).toFixed(2),
+          u: +u.toFixed(2),
           v: +pick(s).toFixed(2),
           rot: +(rng.next() * Math.PI * 2).toFixed(3),
-          scale: 1.22,
+          scale: 1.55,
           district: districtOf(s.x, s.z),
           corridor: corridorOf(s.x, s.z),
           x: s.x, z: s.z, showcase: true,
@@ -223,14 +232,16 @@ export function ghostTownPlacements(layout, { density = 1 } = {}) {
         .map((h) => ({ h, score: Math.hypot(h.s.x - spawn.x, h.s.z - spawn.z) + rng.next() * 260 }))
         .sort((a, b) => a.score - b.score);
       const { s, index } = sorted[Math.floor(rng.next() * Math.min(14, sorted.length))].h;
-      const face = ['back', 'left', 'right'][Math.floor(rng.next() * 3) % 3];
+      const face = ['front', 'back', 'left', 'right', 'front'][Math.floor(rng.next() * 5) % 5];
       const faceW = (face === 'front' || face === 'back') ? s.w : s.d;
+      let u = (rng.next() - .5) * Math.max(1, faceW - 2.4);
+      if (face === 'front' && Math.abs(u) < 2.3) u = (u < 0 ? -1 : 1) * (2.3 + rng.next() * Math.max(.5, faceW / 2 - 2.6));
       items.push({
         kind, structureIndex: index, face,
-        u: +((rng.next() - .5) * Math.max(1, faceW - 2.4)).toFixed(2),
+        u: +u.toFixed(2),
         v: +pick(s).toFixed(2),
         rot: +(rng.next() * Math.PI * 2).toFixed(3),
-        scale: +(.8 + rng.next() * .55).toFixed(2),
+        scale: +(1.15 + rng.next() * .7).toFixed(2),
         district: districtOf(s.x, s.z),
         corridor: corridorOf(s.x, s.z),
         x: s.x, z: s.z,
@@ -240,6 +251,7 @@ export function ghostTownPlacements(layout, { density = 1 } = {}) {
   pushOverlay('vineCurtain', () => .4 + rng.next() * 1.1);                 // base da parede
   pushOverlay('boardedWindow', (s) => Math.min(s.h - 1.6, 2.9 + rng.next() * Math.max(1, s.h - 4.4)));
   pushOverlay('wallStain', (s) => Math.min(s.h - .8, 1.8 + rng.next() * Math.max(1, s.h - 2.6)));
+  pushOverlay('wallDecay', (s) => Math.min(s.h - 1.4, 2.2 + rng.next() * Math.max(1, s.h - 3.6)));
   pushOverlay('roofDamage', (s) => s.h, (s) => s.canonicalType !== 'sniper' && s.kind !== 'tower');
 
   const counts = {};
@@ -352,14 +364,21 @@ function familyGeometry(kind) {
     case 'fernTuft': {
       // lâminas modeladas em arco — tufo legível de perto, não textura
       const blades = [];
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2;
-        blades.push(part(cone(.15, 1.02, 3), i % 2 ? '#4a8a3c' : '#356b2c', {
-          x: Math.cos(a) * .21, y: .42, z: Math.sin(a) * .21,
+      const tones = ['#2f5e28', '#3e7a34', '#4a8a3c', '#5d9a44', '#356b2c', '#6aa84f', '#3e7a34'];
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        blades.push(part(cone(.15, 1.08, 3), tones[i], {
+          x: Math.cos(a) * .21, y: .44, z: Math.sin(a) * .21,
           rz: Math.cos(a) * .64, rx: -Math.sin(a) * .64, sz: .45,
         }));
+        // ponta clara (semente/luz) — textura legível de perto e de longe
+        blades.push(part(cone(.055, .3, 3), '#a8c46a', {
+          x: Math.cos(a) * .48, y: .82, z: Math.sin(a) * .48,
+          rz: Math.cos(a) * .8, rx: -Math.sin(a) * .8, sz: .5,
+        }));
       }
-      blades.push(part(cone(.36, .25, 6), '#2f5e28', { y: .09 }));
+      blades.push(part(cone(.38, .27, 6), '#24491f', { y: .09 }));
+      blades.push(part(cone(.24, .2, 5), '#4a8a3c', { x: .18, y: .14, z: .14 }));
       return mergeColored(blades);
     }
     case 'rottenFence': return mergeColored([
@@ -411,7 +430,9 @@ function familyGeometry(kind) {
     }
     case 'boardedWindow': return mergeColored([
       // vão escuro quebrado + tábuas cruzadas pregadas (cidade fantasma)
-      part(plane(1.18, 1.48), '#14181c', { z: .01 }),
+      part(plane(1.5, 1.9), '#101418', { z: .01 }),
+      part(plane(1.72, .3), '#3a332a', { y: 1.02, z: .015 }),   // verga rachada
+      part(plane(.34, 1.1), '#6e4526', { x: -.92, y: -.5, z: .015 }), // ferrugem lateral
       part(plank(1.34, .22, .08), '#5d4630', { y: .44, z: .08, rz: .1 }),
       part(plank(1.34, .22, .08), '#4e3a22', { y: -.05, z: .09, rz: -.16 }),
       part(plank(1.3, .22, .08), '#6b5138', { y: -.52, z: .08, rz: .05 }),
@@ -419,11 +440,29 @@ function familyGeometry(kind) {
       part(plank(.18, 1.54, .08), '#42301f', { x: .6, z: .07 }),
     ]);
     case 'wallStain': return mergeColored([
-      // escorrimento: faixa vertical de ferrugem + musgo no pé
-      part(plane(.66, 2.35), '#6e4526', { y: -.5, z: .02 }),
-      part(plane(.32, 1.75), '#7d4f2a', { x: .36, y: -.78, z: .03 }),
-      part(plane(1.0, .46), '#356b2c', { y: -1.76, z: .04 }),
-      part(cone(.28, .36, 5), '#3e7a34', { x: -.44, y: -1.62, z: .12, rx: Math.PI / 2 }),
+      // escorrimento GRANDE legível a 30–60 m no Low 55%: ferrugem escura
+      // com núcleo quase preto + musgo no pé (a faixa fina da #518 sumia)
+      part(plane(1.35, 3.5), '#5d3a20', { y: -.6, z: .02 }),
+      part(plane(.62, 3.1), '#3d2716', { x: .1, y: -.8, z: .03 }),
+      part(plane(.5, 2.4), '#7d4f2a', { x: .72, y: -1.05, z: .03 }),
+      part(plane(1.9, .62), '#2f5e28', { y: -2.42, z: .04 }),
+      part(cone(.4, .5, 5), '#3e7a34', { x: -.7, y: -2.25, z: .14, rx: Math.PI / 2 }),
+      part(cone(.3, .4, 5), '#4a8a3c', { x: .78, y: -2.3, z: .12, rx: Math.PI / 2 }),
+    ]);
+    case 'wallDecay': return mergeColored([
+      // painel de degradação: reboco caído (claro) sobre tijolo exposto,
+      // rachaduras escuras em zigue-zague, escorrimento e musgo na base —
+      // contraste alto p/ ler como parede velha, não lisa, no celular.
+      part(plane(3.3, 3.1), '#8a7a63', { z: .015 }),                    // reboco manchado
+      part(plane(2.2, 1.7), '#7a4a34', { x: -.35, y: -.45, z: .025 }),  // tijolo exposto
+      part(plane(1.5, .32), '#5d3a28', { x: -.35, y: -.1, z: .035 }),   // fiadas
+      part(plane(1.5, .32), '#8a5a3c', { x: -.35, y: -.78, z: .035 }),
+      part(plane(.16, 2.5), '#241a12', { x: .95, y: -.2, z: .04, rz: .16 }),  // rachadura
+      part(plane(.13, 1.7), '#241a12', { x: 1.28, y: -.95, z: .04, rz: -.3 }),
+      part(plane(.55, 2.2), '#5d3a20', { x: -1.25, y: -.55, z: .03 }),  // ferrugem
+      part(plane(3.3, .55), '#2f5e28', { y: -1.62, z: .045 }),          // musgo na base
+      part(cone(.42, .5, 5), '#3e7a34', { x: 1.15, y: -1.45, z: .14, rx: Math.PI / 2 }),
+      part(cone(.32, .42, 5), '#4a8a3c', { x: -1.35, y: -1.5, z: .12, rx: Math.PI / 2 }),
     ]);
     case 'roofDamage': return mergeColored([
       // laje inclinada/quebrada + viga exposta + musgo no telhado
@@ -437,7 +476,7 @@ function familyGeometry(kind) {
   }
 }
 
-const OVERLAY_KINDS = new Set(['vineCurtain', 'boardedWindow', 'wallStain', 'roofDamage']);
+const OVERLAY_KINDS = new Set(['vineCurtain', 'boardedWindow', 'wallStain', 'wallDecay', 'roofDamage']);
 
 // Posição/orientação mundial de um overlay preso à face da estrutura
 // (mesma convenção das fachadas: host rotacionado por s.rot, face local).
@@ -646,7 +685,7 @@ export function buildBarburhenGhostTown(scene, layout, scenario, q = {}) {
       dummy.updateMatrix();
       im.setMatrixAt(i, dummy.matrix);
     });
-    im.castShadow = !['acidPuddle', 'wallStain', 'boardedWindow'].includes(kind);
+    im.castShadow = !['acidPuddle', 'wallStain', 'wallDecay', 'boardedWindow'].includes(kind);
     im.receiveShadow = true;
     im.userData.placements = list;
     group.add(im);
