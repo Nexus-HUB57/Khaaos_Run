@@ -274,9 +274,9 @@ export function faunaPlacements(layout, scenarioId, { density = 1 } = {}) {
       (c.yMax ?? 99) > 1.6 && segmentHitsBox(slot.x, slot.z, x, z, c));
     // [espécie, along, lateral, homeR, escala] — ângulo máx. ~9,8°
     const showcase = [
-      ['rat', 11, -1.9, 4.5, 1.45], ['rat', 17, 2.6, 5, 1.35], ['rat', 25, -3.8, 6, 1.25], // escala de vitrine do #519
+      ['rat', 11, -1.9, 4.5, 1.8], ['rat', 17, 2.6, 5, 1.65], ['rat', 25, -3.8, 6, 1.5], // escala de reconhecimento #521
       ['fly', 14, 2.4, 4, 1], ['mosquito', 19, -3, 5, 1], ['locust', 22, 3.6, 6, 1],
-      ['jackal', 32, -5.2, 8, 1.3], ['dog', 38, 4.6, 8, 1.3], ['jackal', 48, 6.5, 9, 1.22],
+      ['jackal', 32, -5.2, 8, 1.55], ['dog', 38, 4.6, 8, 1.55], ['jackal', 48, 6.5, 9, 1.45],
     ];
     const used = {};
     for (const [kind, along, lateral, homeR, scale] of showcase) {
@@ -937,7 +937,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
   // contra o chão modelado (veredito 2026-12-14). Só showcase terrestre.
   const shadowGeo = new THREE.CircleGeometry(1, 10);
   const shadowMat = new THREE.MeshBasicMaterial({
-    color: 0x14100c, transparent: true, opacity: .34, depthWrite: false,
+    color: 0x14100c, transparent: true, opacity: .58, depthWrite: false, // presença #521
   });
   const attachContactShadow = (body, radius) => {
     const disc = new THREE.Mesh(shadowGeo, shadowMat);
@@ -1012,7 +1012,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const birds = [];
       for (let b = 0; b < item.birds; b++) {
         const bird = buildSeagull();
-        bird.scale.setScalar((1.28 + rng.next() * .3) * (item.showcase ? 1.35 : 1)); // escala vitrine #519
+        bird.scale.setScalar((1.28 + rng.next() * .3) * (item.showcase ? 1.65 : 1)); // escala reconhecimento #521
         bird.userData.species = 'seagull';
         band.add(bird);
         birds.push({ bird, phase: (b / item.birds) * Math.PI * 2, r: 6 + rng.next() * 6 });
@@ -1039,7 +1039,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const swarm = buildMosquitoSwarm(rng);
       swarm.userData.species = 'mosquito';
       swarm.userData.showcase = !!item.showcase;
-      if (item.showcase) swarm.scale.setScalar(1.4); // dedo-duro legível no 1º quadro
+      if (item.showcase) swarm.scale.setScalar(1.6); // enxame legível a 55% (#521)
       swarm.position.set(item.x, 1.15, item.z);
       group.add(swarm);
       const brain = createBrain('mosquito', {
@@ -1066,7 +1066,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const swarm = buildLocustSwarm(rng);
       swarm.userData.species = 'locust';
       swarm.userData.showcase = !!item.showcase;
-      if (item.showcase) swarm.scale.setScalar(1.4); // dedo-duro legível no 1º quadro
+      if (item.showcase) swarm.scale.setScalar(1.6); // enxame legível a 55% (#521)
       swarm.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(swarm);
       const brain = createBrain('locust', {
@@ -1144,7 +1144,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const swarm = buildFlySwarm(rng);
       swarm.userData.species = 'fly';
       swarm.userData.showcase = !!item.showcase;
-      if (item.showcase) swarm.scale.setScalar(1.4); // dedo-duro legível no 1º quadro
+      if (item.showcase) swarm.scale.setScalar(1.6); // enxame legível a 55% (#521)
       swarm.position.set(item.x, groundY(item.x, item.z) + .4, item.z);
       group.add(swarm);
       const brain = createBrain('fly', {
@@ -1183,7 +1183,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const birds = [];
       for (let b = 0; b < item.birds; b++) {
         const bird = item.kind === 'vulture' ? buildVulture(rng) : buildCarrionBird(rng);
-        if (item.showcase) bird.scale.multiplyScalar(1.3); // escala vitrine #519
+        if (item.showcase) bird.scale.multiplyScalar(1.6); // escala reconhecimento #521
         bird.userData.species = item.kind;
         band.add(bird);
         birds.push({ bird, phase: (b / item.birds) * Math.PI * 2, r: item.orbit * (.72 + rng.next() * .5) });
