@@ -1070,28 +1070,23 @@ export class Game3D {
     this.hud.hideZu();
     this.hud.setMatchStatus('RING EM OPERAÇÃO');
     this.hud.feed('CIGKV', entry === 'belt' ? 'Cinto travado. Defesa de impacto ampliada.' : 'Entrada agressiva. Velocidade ampliada.');
-    // Fase 2.1 (item 6) — em modo portal não há trem nem salto de porta:
-    // avisa no rádio para o jogador não ficar esperando "PORTAS ABERTAS".
     // Fase 4a — CAUSA CONFIRMADA do "nenhum aviso observado" no reteste ao
     // vivo no CELULAR (2026-12-07): o feed('ZU', ...) acima EXISTE e roda,
     // mas o painel do rádio é `display: none` em telas de toque
     // (styles3d.css `@media (pointer: coarse) { .feed-panel, ... }`) — a
-    // mensagem entra no DOM e ninguém a vê no celular. O aviso agora vai
-    // TAMBÉM pelo toast grande central (hud.viewToast, Task 62 — fixo, sem
-    // regra de mídia que o esconda), visível em desktop e no celular. O
-    // feed continua como registro persistente no desktop. Não se mexe no
-    // CSS do painel (espaço de tela no touch é decisão de layout, não bug
-    // do aviso) — se o Lucas quiser o rádio persistente no celular, é
+    // mensagem entra no DOM e ninguém a vê no celular. O aviso vai TAMBÉM
+    // pelo toast grande central (hud.viewToast, Task 62 — fixo, sem regra
+    // de mídia que o esconda), visível em desktop e no celular. O feed
+    // continua como registro persistente no desktop. Não se mexe no CSS do
+    // painel (espaço de tela no touch é decisão de layout, não bug do
+    // aviso) — se o Lucas quiser o rádio persistente no celular, é
     // follow-up de HUD, não desta fase.
-    // Fase 6 — o aviso carrega a identidade do transporte do mundo (o portal
-    // tem a cor/rótulo do tema do mundo; o modo portal em si não muda).
     // Comboio — o rádio do Zu no embarque é o do comboio (spec §6), com o
-    // toast do modo (o portal continua só em Barburhen/Priadus).
-    if (this.sim.zuIngress?.mode === 'portal') {
-      this.hud.feed('ZU', 'Entrada pelo portal — em solo; neste mundo não há salto do trem.', '');
-      this.hud.viewToast('MODO PORTAL — EM SOLO · ESCUDO 15s · SEM SALTO DO TREM');
-      this.hud.feed('ZU', `Transporte: ${resolveTrainTheme(this.scenario?.id).trainName} — ${resolveTrainTheme(this.scenario?.id).portal.label}.`, '');
-    } else if (this.sim.zuIngress?.mode === 'convoy') {
+    // toast do modo. 'train' ou 'convoy' — o modo portal foi aposentado
+    // (decisão do Lucas em 09-12, #473): todo mundo entra por transporte
+    // (zuIngress.mode, SSOT scenarios.js; contrato pino por
+    // test/zu-ingress-contract.test.js).
+    if (this.sim.zuIngress?.mode === 'convoy') {
       this.hud.feed('ZU', convoyRadioFor(this.scenario?.id), '');
       this.hud.viewToast('MODO COMBOIO — NA CARROCERIA · ESCUDO 15s');
       this.hud.feed('ZU', `Transporte: ${convoyNameFor(this.scenario?.id)} — ${resolveTrainTheme(this.scenario?.id).portal.label}.`, '');
@@ -2760,7 +2755,7 @@ export class Game3D {
           this.audio.explosion(dist);
           this.shake = Math.max(this.shake, Math.max(0, .3 - dist * .004));
           // Fase 21 — marca de explosão no chão (mesma infra de decals):
-          // explosão alta deixa marca mais fraca (blast dissipa no ar).
+          // explosão alta deixa marca mais fraca (blast dissipá no ar).
           const yBlast = Number.isFinite(e.y) ? e.y : 0;
           const scorchPower = Math.max(.55, Math.min(1, 1 - yBlast / 9));
           this.deathDecals?.spawn({
