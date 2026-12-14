@@ -82,7 +82,7 @@ test('F30 · stats derivados (PURO): pente, dispersão, zoom, alcance e silênci
   assert.equal(full.magBonus, 15);                       // 40 → 55
   assert.equal(full.spreadMul, .8);                      // grip -20%
   assert.ok(full.adsZoom < 1 && full.adsZoom > .5);      // 4x aproxima sem fisheye
-  assert.equal(full.rangeMul, 1.08);                     // mira estende o voo
+  assert.equal(full.rangeMul, 1);                        // combate: teto duro, mira não estende alcance
   assert.equal(full.silenced, true);
   // sem duplicatas estragando o resultado
   const dup = attachmentStats(['magestendida', 'magestendida']);

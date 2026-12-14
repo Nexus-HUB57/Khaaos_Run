@@ -118,6 +118,7 @@ export interface WorldDefinition {
   dimensionsKm: string;
   sizeMeters: number;
   recommendedPlayers: string;
+  matchCapacity: number;
   targetDurationMinutes: number;
   krcMultiplier: number;
   xpMultiplier: number;
@@ -160,8 +161,9 @@ export const KHAAOS_WORLDS: Record<WorldId, WorldDefinition> = {
     biome: "Vila Militar Murada — Pátio de Armamento, Setor de Testes (Proving Grounds), Parque Abandonado e 15 Zonas de Extração de XP",
     dimensionsKm: "2.0 x 2.0 km",
     sizeMeters: 2000,
-    recommendedPlayers: "100 Operadores (especificação canônica do Descentralizador)",
-    targetDurationMinutes: 10,
+    recommendedPlayers: "50 Operadores por partida (área física dimensionada para 100)",
+    matchCapacity: 50,
+    targetDurationMinutes: 180,
     krcMultiplier: 0.5,
     xpMultiplier: 1.0,
     accentColor: "#00f0ff",
@@ -172,11 +174,11 @@ export const KHAAOS_WORLDS: Record<WorldId, WorldDefinition> = {
       description: "Desbloqueado por padrão para calibração neural e certificação tática."
     },
     safeZonePhases: [
-      { phaseIndex: 0, phaseName: "Calibração Inicial", durationSeconds: 120, radiusMeters: 1000, damagePerSecond: 1.0, center: { x: 0, y: 0, z: 100 } },
-      { phaseIndex: 1, phaseName: "Compressão Alfa", durationSeconds: 120, radiusMeters: 700, damagePerSecond: 2.0, center: { x: 0, y: 0, z: 100 } },
-      { phaseIndex: 2, phaseName: "Compressão Beta", durationSeconds: 120, radiusMeters: 450, damagePerSecond: 5.0, center: { x: 0, y: 0, z: 100 } },
-      { phaseIndex: 3, phaseName: "Fechamento Crítico", durationSeconds: 120, radiusMeters: 220, damagePerSecond: 10.0, center: { x: 0, y: 0, z: 100 } },
-      { phaseIndex: 4, phaseName: "Colapso ZU", durationSeconds: 120, radiusMeters: 60, damagePerSecond: 20.0, center: { x: 0, y: 0, z: 100 } },
+      { phaseIndex: 0, phaseName: "Calibração Inicial", durationSeconds: 2160, radiusMeters: 1000, damagePerSecond: 1.0, center: { x: 0, y: 0, z: 100 } },
+      { phaseIndex: 1, phaseName: "Compressão Alfa", durationSeconds: 2160, radiusMeters: 700, damagePerSecond: 2.0, center: { x: 0, y: 0, z: 100 } },
+      { phaseIndex: 2, phaseName: "Compressão Beta", durationSeconds: 2160, radiusMeters: 450, damagePerSecond: 5.0, center: { x: 0, y: 0, z: 100 } },
+      { phaseIndex: 3, phaseName: "Fechamento Crítico", durationSeconds: 2160, radiusMeters: 220, damagePerSecond: 10.0, center: { x: 0, y: 0, z: 100 } },
+      { phaseIndex: 4, phaseName: "Colapso ZU", durationSeconds: 2160, radiusMeters: 60, damagePerSecond: 20.0, center: { x: 0, y: 0, z: 100 } },
     ],
     pois: [
       {
@@ -224,7 +226,7 @@ export const KHAAOS_WORLDS: Record<WorldId, WorldDefinition> = {
       id: "HAZ_CIGKV_PULSO_KHAAOS",
       name: "Pulso Khaaos — Anomalia de Inversão Gravitacional",
       type: "KHAOS_GRAVITY",
-      intervalSeconds: 120,
+      intervalSeconds: 600,
       durationSeconds: 30,
       damagePerSecond: 12,
       gravityScale: 0.35,
@@ -272,6 +274,7 @@ export const KHAAOS_WORLDS: Record<WorldId, WorldDefinition> = {
     dimensionsKm: "3.0 x 3.0 km",
     sizeMeters: 3000,
     recommendedPlayers: "100 Operadores (especificação canônica do Descentralizador)",
+    matchCapacity: 100,
     targetDurationMinutes: 10,
     krcMultiplier: 1.0,
     xpMultiplier: 1.25,
@@ -384,6 +387,7 @@ export const KHAAOS_WORLDS: Record<WorldId, WorldDefinition> = {
     dimensionsKm: "3.5 x 3.5 km",
     sizeMeters: 3500,
     recommendedPlayers: "100 Operadores (especificação canônica do Descentralizador)",
+    matchCapacity: 100,
     targetDurationMinutes: 10,
     krcMultiplier: 1.5,
     xpMultiplier: 1.5,
@@ -487,6 +491,7 @@ export const KHAAOS_WORLDS: Record<WorldId, WorldDefinition> = {
     dimensionsKm: "4.0 x 4.0 km",
     sizeMeters: 4000,
     recommendedPlayers: "100 Operadores (especificação canônica do Descentralizador)",
+    matchCapacity: 100,
     targetDurationMinutes: 10,
     krcMultiplier: 2.25,
     xpMultiplier: 2.0,
@@ -590,6 +595,7 @@ export const KHAAOS_WORLDS: Record<WorldId, WorldDefinition> = {
     dimensionsKm: "4.5 x 4.5 km",
     sizeMeters: 4500,
     recommendedPlayers: "100 Operadores Elite (especificação canônica do Descentralizador)",
+    matchCapacity: 100,
     targetDurationMinutes: 10,
     krcMultiplier: 3.5,
     xpMultiplier: 3.0,
@@ -767,7 +773,7 @@ export interface WorldRingDimensions {
 }
 
 export const WORLD_RING_CAPACITY_OPERATORS = 100;
-/** Limite operacional canônico: cada partida/ring termina em 10 minutos. */
+/** Duração-padrão de W1–W4; o CIGKV usa 180 min conforme seu contrato próprio. */
 export const WORLD_MATCH_DURATION_SECONDS = 10 * 60;
 
 export const WORLD_RING_DIMENSIONS: Readonly<

@@ -42,7 +42,7 @@ const KITS = {
 // acento POR CENÁRIO: prop extra + cor do tecido do interior (consumido pelo builder visual)
 export const ACCENTS = {
   CIGKV:     { prop: 'weaponsrack', cloth: '#5d6b4a' },                     // oliva crepuscular
-  Barburhen: { prop: 'heater',         cloth: '#4a6373' },                     // frio gélido
+  Barburhen: { prop: 'heater',         cloth: '#55663c' },                     // musgo/ferrugem (identidade 2026-12-13; era 'frio gélido')
   Priadus:   { prop: 'hammock',        cloth: '#3f6b52' },                     // umidade de mangue
   Ckesalth:  { prop: 'waterdrum',      cloth: '#8a6f42' },                     // poeira do deserto
   Arukheea:  { prop: 'astralconsole',  cloth: '#5a648a' },                     // cinza-astral
@@ -146,6 +146,27 @@ export function interiorDressing(layout, scenario, { seed = 'interiors', density
   const bump = (k) => { counts[k] = (counts[k] ?? 0) + 1; };
 
   layout.structures.forEach((s, index) => {
+    // IDENTIDADE 2026-12-13 — posto de sniper canônico vira casca acessível.
+    // Spec FIXA (zero rng): a mobília das demais estruturas não se desloca.
+    if (isSniperTower(s)) {
+      const items = [
+        { type: 'cratestack', u: 2.35, v: -2.35, rot: .4, s: 1 },
+        { type: 'weaponsrack', u: .3, v: 2.55, rot: Math.PI, s: 1 },
+      ];
+      items.forEach((it) => bump(it.type));
+      out.push({
+        index, kind: s.kind, tower: true,
+        door: { face: 'front', w: TOWER.doorW, h: TOWER.doorH, u: TOWER.doorU },
+        windows: [
+          { face: 'back', u0: -1.7, u1: 1.7, y0: TOWER.slitY0, y1: TOWER.slitY1 },
+          { face: 'left', u0: -1.7, u1: 1.7, y0: TOWER.slitY0, y1: TOWER.slitY1 },
+          { face: 'right', u0: -1.7, u1: 1.7, y0: TOWER.slitY0, y1: TOWER.slitY1 },
+        ],
+        towerStairs: towerStairsPlan(s),
+        items,
+      });
+      return;
+    }
     if (!SHELL_KINDS.has(s.kind)) return;
     const frontZ = s.d >= s.w;                      // MESMA regra do facadeDetails
     const face = frontZ ? 'front' : 'right';
@@ -223,6 +244,94 @@ export function interiorDressing(layout, scenario, { seed = 'interiors', density
   return { scenarioId: scenario.id, structures: out, counts };
 }
 
+
+// ============================================================================
+// IDENTIDADE BARBURHEN 2026-12-13 — TORRE DE SNIPER ACESSÍVEL.
+// Veredito do Lucas: "torre inacessível". Causa: os 10 postos de sniper
+// canônicos (kind 'tower', 7×7×11) não estavam em SHELL_KINDS — caixa sólida
+// sem porta/escada. Agora a torre canônica vira casca habitável: porta real
+// (folha metálica destrutível), escada interna em caracol quadrado (4 lances
+// encostados nas paredes + patamares de canto), plataforma de telhado
+// pisável com parapeto e fendas de sniper no topo. Gate estrito por
+// canonicalType==='sniper': torres genéricas de outros mundos não mudam.
+// O plano é PURO e determinístico (zero rng — não desloca mobília alheia);
+// física (hollowAccess), visual (interiors3d) e loot leem o MESMO plano.
+export function isSniperTower(s) {
+  return s?.kind === 'tower' && s?.canonicalType === 'sniper';
+}
+
+export const TOWER = Object.freeze({
+  doorW: 1.3, doorH: 2.4, doorU: -2.59,     // porta na face front, alinhada ao lance 1
+  flightW: 1.3, stepsPerFlight: 12, run: .36,
+  slitY0: 9.85, slitY1: 10.65,              // fendas de sniper no topo
+  parapetH: 1.05,
+});
+
+/**
+ * Geometria local da escada/telhado da torre (retângulos em coords locais,
+ * origem no centro da pegada, y a partir da base). 4 lances sobem em
+ * caracol quadrado: esquerda (+z) → fundo (+x) → direita (−z) → frente (−x),
+ * chegando ao telhado pelo alçapão do canto frontal-esquerdo.
+ * @returns {{ flights, floors, colliders, roofY }} floors/colliders locais
+ *          {x0,x1,z0,z1,y} / {x0,x1,z0,z1,y0,y1,kind}
+ */
+export function towerStairsPlan(s) {
+  const hw = s.w / 2, hd = s.d / 2;
+  const ix = hw - T, iz = hd - T;                    // meia-extensão interna (3,24)
+  const fw = TOWER.flightW, steps = TOWER.stepsPerFlight, run = TOWER.run;
+  const rise = (s.h / 4) / steps;                    // 11 m / 48 degraus ≈ .229
+  const flightLen = steps * run;                     // 4,32 m
+  const a1 = iz - fw;                                // fim do lance (1,94)
+  const a0 = a1 - flightLen;                         // início do lance (−2,38)
+  const floors = [], colliders = [], flights = [];
+  // lance genérico: faixa encostada numa parede, subindo ao longo do eixo.
+  // rect: { b0,b1 faixa transversal, a0,a1 faixa longitudinal, inner borda interna }
+  const flight = (rect, axis, dir, baseY) => {
+    const stepRects = [];
+    for (let k = 0; k < steps; k++) {
+      const lo = dir > 0 ? rect.a0 + k * run : rect.a1 - (k + 1) * run;
+      const top = +(baseY + rise * (k + 1)).toFixed(3);
+      const r = axis === 'z'
+        ? { x0: rect.b0, x1: rect.b1, z0: +lo.toFixed(3), z1: +(lo + run).toFixed(3), y: top }
+        : { x0: +lo.toFixed(3), x1: +(lo + run).toFixed(3), z0: rect.b0, z1: rect.b1, y: top };
+      stepRects.push(r);
+      floors.push(r);
+    }
+    flights.push({ axis, dir, baseY, topY: +(baseY + rise * steps).toFixed(3), steps: stepRects, ...rect });
+    // guarda-corpo interno (cintura): impede cair no vão central e entrar
+    // por dentro dos degraus; tiro por cima continua livre. ENCURTADO na
+    // chegada (−0,9 m): o guarda-corpo inteiro bloqueava a CURVA do patamar
+    // seguinte (círculo do jogador r=0,45 contra a ponta do berço — provado
+    // na simulação de subida, travava no L2).
+    const inner = rect.inner;
+    const g0 = dir > 0 ? rect.a0 : rect.a0 + 1.1;
+    const g1 = dir > 0 ? rect.a1 - 1.1 : rect.a1;
+    colliders.push(axis === 'z'
+      ? { x0: inner - .09, x1: inner + .09, z0: g0, z1: g1, y0: baseY, y1: +(baseY + rise * steps + .55).toFixed(3), kind: 'stringer' }
+      : { x0: g0, x1: g1, z0: inner - .09, z1: inner + .09, y0: baseY, y1: +(baseY + rise * steps + .55).toFixed(3), kind: 'stringer' });
+  };
+  const q = s.h / 4;
+  flight({ b0: -ix, b1: -ix + fw, a0, a1, inner: -ix + fw }, 'z', 1, 0);          // F1 esquerda, sobe +z
+  floors.push({ x0: -ix, x1: -ix + fw, z0: iz - fw, z1: iz, y: q });              // patamar L1
+  flight({ b0: iz - fw, b1: iz, a0: -ix + fw, a1: -ix + fw + flightLen, inner: iz - fw }, 'x', 1, q); // F2 fundo, sobe +x
+  floors.push({ x0: ix - fw, x1: ix, z0: iz - fw, z1: iz, y: 2 * q });            // patamar L2
+  flight({ b0: ix - fw, b1: ix, a0, a1, inner: ix - fw }, 'z', -1, 2 * q);         // F3 direita, sobe −z
+  floors.push({ x0: ix - fw, x1: ix, z0: -iz, z1: -iz + fw, y: 3 * q });          // patamar L3
+  flight({ b0: -iz, b1: -iz + fw, a0, a1, inner: -iz + fw }, 'x', -1, 3 * q);      // F4 frente, sobe −x
+  // telhado pisável (alçapão aberto no canto frontal-esquerdo, chegada do F4)
+  floors.push({ x0: -hw, x1: hw, z0: -iz + fw, z1: hd, y: s.h, roof: true });
+  floors.push({ x0: -ix + fw, x1: hw, z0: -hd, z1: -iz + fw, y: s.h, roof: true });
+  // parapeto (collider) nas 4 bordas do telhado
+  const py0 = s.h, py1 = +(s.h + TOWER.parapetH).toFixed(3);
+  colliders.push(
+    { x0: -hw, x1: hw, z0: -hd, z1: -iz, y0: py0, y1: py1, kind: 'parapet' },
+    { x0: -hw, x1: hw, z0: iz, z1: hd, y0: py0, y1: py1, kind: 'parapet' },
+    { x0: -hw, x1: -ix, z0: -iz, z1: iz, y0: py0, y1: py1, kind: 'parapet' },
+    { x0: ix, x1: hw, z0: -iz, z1: iz, y0: py0, y1: py1, kind: 'parapet' },
+  );
+  return { flights, floors, colliders, roofY: s.h, rise: +rise.toFixed(4), flightLen };
+}
+
 // ============================================================================
 // Fase 24 — COLLIDERS OCOS + FLOORS (pura, consumida por getWorldLayout)
 // ============================================================================
@@ -234,7 +343,7 @@ export function interiorDressing(layout, scenario, { seed = 'interiors', density
 
 // estruturas COM porta destrutível (painel físico no vão): ruína não tem porta
 // (abertura livre temática) e pavilhão não tem paredes — ambos ficam abertos.
-export const DOOR_KINDS = new Set(['barrack', 'hangar', 'warehouse', 'depot', 'building']);
+export const DOOR_KINDS = new Set(['barrack', 'hangar', 'warehouse', 'depot', 'building', 'tower']); // tower: só postos de sniper têm spec (gate canonicalType)
 
 /**
  * Painel de porta de UMA estrutura: AABB do VÃO da porta (mesma matemática
@@ -294,6 +403,11 @@ export function lootSpotsForStructure(layout, s, spec) {
     const p = localPointToWorld(s, 0, mz);
     push(p.x, p.z, +(st.height + .55).toFixed(3), true);
   }
+  if (spec.towerStairs) {
+    // recompensa do topo: loot no centro do telhado (só pegável lá em cima)
+    const p = localPointToWorld(s, .6, .6);
+    push(p.x, p.z, +(spec.towerStairs.roofY + .55).toFixed(3), true);
+  }
   return spots;
 }
 
@@ -323,7 +437,7 @@ export const DOOR_MECH = {
 // convenção do repo); os demais interiores seguem com madeira.
 // Fase 26 (depot): o depósito guarda material sensível — folha metálica de
 // rolete tem a MESMA leitura industrial do hangar e cobra munição de entrada.
-export function doorMaterialOf(kind) { return (kind === 'hangar' || kind === 'depot') ? 'metal' : 'wood'; }
+export function doorMaterialOf(kind) { return (kind === 'hangar' || kind === 'depot' || kind === 'tower') ? 'metal' : 'wood'; }
 
 /**
  * Vãos de porta em COORDENADAS DE MUNDO — um por estrutura-casca. Consumido por:
@@ -638,6 +752,21 @@ export function hollowAccess(layout, scenario, opts = {}) {
       // berço lateral da escada: impede entrar POR DENTRO dos degraus
       const stringer = localRectToWorldAabb(s, 'x', st.x1, st.x1 + .24, st.z0, st.z1, 0, st.height, 'stringer');
       colliders.push(stringer);
+    }
+
+    // IDENTIDADE 2026-12-13 — escada/telhado da torre de sniper: degraus,
+    // patamares e plataforma viram FLOORS; guarda-corpos e parapeto viram
+    // colliders. Mesmos retângulos locais do visual (towerStairsPlan).
+    const ts = spec.towerStairs;
+    if (ts) {
+      mezzanines++;
+      for (const f of ts.floors) {
+        const w = localRectToWorldAabb(s, 'x', f.x0, f.x1, f.z0, f.z1, f.y - .25, f.y, f.roof ? 'roof' : 'step');
+        floors.push({ minX: w.minX, maxX: w.maxX, minZ: w.minZ, maxZ: w.maxZ, yMax: f.y });
+      }
+      for (const c of ts.colliders) {
+        colliders.push(localRectToWorldAabb(s, 'x', c.x0, c.x1, c.z0, c.z1, c.y0, c.y1, c.kind));
+      }
     }
   });
 

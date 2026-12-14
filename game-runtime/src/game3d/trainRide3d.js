@@ -94,7 +94,13 @@
 //     tremor + som, dano leve (≤10 VL) só a bordo. Nunca mata sozinho, nunca
 //     trava portas/salto/combate — quem saltou antes escapa.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'; // Reteste 10-12 — viseira fundida no capacete do passageiro
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'; // interior fundido do vagão 0 (piso/teto/bancos — zero draw call nova)
+// Upgrade avatares/vagão (2026-12-14) — gramática ÚNICA do passageiro
+// (trem + comboio): tronco de operativo com colete, capacete, bota, luva.
+import {
+  PASSENGER_VEST_COLORS, passengerMaterials, passengerGeometries,
+  paintPassenger, passengerColorsNeedUpdate,
+} from './passenger3d.js';
 import { ZU_TRAIN, zuTrainPhase, doorWindowOpen, trainPoseAtInto, trainDoorJumpPose } from '../shared/zuTrain.js';
 import { ZU_ARMORY } from '../shared/zuArmory.js';
 import { RARITIES } from '../shared/weapons.js';
@@ -138,43 +144,6 @@ function mat(color, { metal = 0.55, rough = 0.55, emissive = null, emissiveInten
     emissive: emissive ?? color, emissiveIntensity,
     transparent: opacity < 1, opacity,
   });
-}
-
-// Reteste 10-12 (achado 3) — NARIZ e QUEIXO esculpidos no crânio do
-// passageiro (deslocamento gaussiano de vértices, mesma gramática do
-// sculptSkullGeo de heads3d.js, em miniatura): a esfera lisa não tinha
-// PERFIL — de lado, a cabeça era um círculo perfeito e, de frente, uma
-// bola sem rosto. Esfera 12×10 (era 10×8): a coluna de vértices em
-// phi=270° é o centro da face (frente −z). Nariz em θ≈108° (+1,4 cm),
-// ponte em θ≈90° (+0,5 cm), queixo em θ≈144° (+1,0 cm). +80 tris por
-// cabeça, zero draw call nova; a cabeça continua SphereGeometry (o teste
-// F72 pinava o tipo) e r .15 (os testes de dourado pinam o raio). A luz
-// da cabine (PointLight 0xffd9a0, int 16) NÃO muda: com o capacete real
-// cobrindo 2/3 da cabeça e o rosto esculpido abaixo, a pele lê como pele
-// sob ela — o dourado era a bola lisa, não a lâmpada.
-function sculptPassengerHead(geo) {
-  const pos = geo.attributes.position;
-  const bumps = [
-    // [x, y, z, amplitude, sigma] — alvos NA superfície da esfera r .15
-    [0, -0.046, -0.143, 0.014, 0.035], // ponta do nariz (θ≈108°)
-    [0, -0.005, -0.150, 0.005, 0.028], // ponte do nariz (θ≈90°)
-    [0, -0.121, -0.088, 0.010, 0.035], // queixo/mento (θ≈144°)
-  ];
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    if (z >= -0.02) continue; // só a face (frente −z)
-    let d = 0;
-    for (const [bx, by, bz, amp, sig] of bumps) {
-      const dx = x - bx, dy = y - by, dz = z - bz;
-      d += amp * Math.exp(-(dx * dx + dy * dy + dz * dz) / (2 * sig * sig));
-    }
-    if (d <= 0) continue;
-    const len = Math.hypot(x, y, z) || 1;
-    const k = 1 + d / len;
-    pos.setXYZ(i, x * k, y * k, z * k);
-  }
-  pos.needsUpdate = true;
-  geo.computeVertexNormals();
 }
 
 export class TrainRide {
@@ -246,7 +215,8 @@ export class TrainRide {
     // instanceColor e NÃO pode ser tingido pela cor da carcaça do mundo.)
     const T = this.theme;
     const STEEL = mat(T.body, { metal: T.bodyMetal, rough: T.bodyRough }); // carcaça do mundo
-    const OPERATIVE = mat(0x8f97a3, { metal: .82, rough: .34 }); // base neutra dos operativos (sempre)
+    const PM = passengerMaterials(); // tronco fosco de tecido/colete (era tubo metálico metal .82 — o boneco do print)
+    const OPERATIVE = PM.OPERATIVE; // base neutra dos operativos (sempre)
     const DARK = mat(0x22262d, { metal: .5, rough: .62 });
     const AMBER = mat(T.livery, { metal: .45, rough: .4, emissive: T.liveryEmissive, emissiveIntensity: .5 });
     const GLOW = mat(T.stripe, { metal: .2, rough: .3, emissive: T.stripe, emissiveIntensity: 1.3 });
@@ -262,7 +232,7 @@ export class TrainRide {
     const CRATE = mat(0x3d4436, { metal: .25, rough: .8 });
     const CLASP = mat(0x42d9de, { metal: .3, rough: .3, emissive: 0x42d9de, emissiveIntensity: 1.0 });
     const FLOOR_C = mat(0x3a3f49, { metal: .3, rough: .7 });
-    const PEOPLE = mat(0xffffff, { metal: .02, rough: .92 }); // F72 — cor por INSTÂNCIA (colete/pele do operativo). Reteste 10-12 (achado 3): rough .75 → .92 — a pele fosca não pode ter o brilho especular da luz âmbar da cabine a 1 m do crânio; o brilho liso sobre a cor quente era metade da leitura de "ouro".
+    const PEOPLE = PM.PEOPLE; // pele/uniforme foscos, cor por INSTÂNCIA (passenger3d.js)
     // F9a — REVESTIMENTO do interior (derivado do tema do mundo; default CIGKV
     // = valores exatos pré-Fase 9a): lambril rebitado, banco de aço militar e
     // ripas — tinta descascada da errata p. 44, não um salão novo.
@@ -286,30 +256,6 @@ export class TrainRide {
     this._lastTrackTotal = -1;
 
     // geometrias compartilhadas (peças repetidas → InstancedMesh)
-    // Reteste 10-12 (achado 3) — CAPACETE MILITAR de verdade, não tigela:
-    // a calota da #483 era uma meia-esfera perfeita com o rebordo EXATO no
-    // equador — de qualquer ângulo lateral, um semicírculo preto pousado na
-    // bola de pele. A gramática agora é a da cabeça canônica (heads3d.js:
-    // casco + aba + banda + trilhos + suporte NVG + viseira): saia traseira
-    // e lateral que desce ABAIXO do equador (cobre orelhas e nuca, rosto
-    // livre), aba frontal, suporte de NVG na testa, trilhos laterais e a
-    // viseira balística MAIOR e mais saliente (.22×.075×.04, 3,8 cm à
-    // frente da pele — a de .19×.05 sumia a 2 m no celular). Tudo FUNDIDO
-    // numa só geometria, um só material DARK, um só coletor: zero draw
-    // call nova (teto de 147 intacto) e zero escrita por frame. A linha da
-    // boca fecha a leitura de rosto abaixo da viseira. Frente = −z (cânone
-    // heads3d): viseira, aba e NVG ficam em −z e a saia cobre a METADE
-    // TRASEIRA (phi 0..π = lados + nuca, rosto livre).
-    const helmetGeo = mergeGeometries([
-      new THREE.SphereGeometry(.165, 12, 8, 0, Math.PI * 2, 0, Math.PI * .5), // casco: topo do crânio
-      new THREE.SphereGeometry(.166, 8, 2, 0, Math.PI, 1.35, 0.5), // saia: abaixo do equador atrás/lados (θ 77°..106°)
-      new THREE.BoxGeometry(.24, .025, .08).translate(0, .075, -.155), // aba frontal (quebra o círculo do casco)
-      new THREE.BoxGeometry(.05, .04, .035).translate(0, .125, -.14), // suporte NVG na testa
-      new THREE.BoxGeometry(.03, .045, .12).translate(.148, .06, 0), // trilho lateral D
-      new THREE.BoxGeometry(.03, .045, .12).translate(-.148, .06, 0), // trilho lateral E
-      new THREE.BoxGeometry(.22, .075, .04).translate(0, .005, -.175), // viseira balística: olhos, frente −z
-      new THREE.BoxGeometry(.05, .008, .02).translate(0, -.10, -.122), // linha da boca
-    ]);
     const geo = {
       body: new THREE.BoxGeometry(WAGON_LEN, 2.55, 3.4),
       cap: new THREE.CylinderGeometry(1.7, 1.7, WAGON_LEN + .1, 14),
@@ -336,36 +282,27 @@ export class TrainRide {
       // poltrona ferroviária): base longa de chapa + encosto reto + pés de
       // aço + barra de apoio + marcador de identidade por lugar. A grade de
       // lugares é a MESMA da SSOT (CAMERA_WAGON_SEATS) — só o móvel muda.
-      benchBase: new THREE.BoxGeometry(ZU_INTERIOR.BENCH_LEN_M, .12, ZU_INTERIOR.BENCH_DEPTH_M),
-      benchBack: new THREE.BoxGeometry(ZU_INTERIOR.BENCH_LEN_M, ZU_INTERIOR.BENCH_BACK_H_M, .08),
+      // Upgrade vagão (2026-12-14): banco de RIPAS fundidas (a chapa lisa
+      // lia como bloco de plástico no print do Lucas) — mesmo envelope,
+      // mesmo coletor, zero draw call nova.
+      benchBase: mergeGeometries([
+        ...[-.26, 0, .26].map((dz) => new THREE.BoxGeometry(ZU_INTERIOR.BENCH_LEN_M, .07, .20).translate(0, .025, dz)),
+        new THREE.BoxGeometry(ZU_INTERIOR.BENCH_LEN_M, .12, .06).translate(0, 0, ZU_INTERIOR.BENCH_DEPTH_M / 2 - .03),
+        new THREE.BoxGeometry(ZU_INTERIOR.BENCH_LEN_M, .12, .06).translate(0, 0, -(ZU_INTERIOR.BENCH_DEPTH_M / 2 - .03)),
+      ]),
+      benchBack: mergeGeometries([
+        ...[-.18, 0, .18].map((dy) => new THREE.BoxGeometry(ZU_INTERIOR.BENCH_LEN_M, .13, .06).translate(0, dy, 0)),
+        ...[-4.6, -2.3, 0, 2.3, 4.6].map((dx) => new THREE.BoxGeometry(.09, ZU_INTERIOR.BENCH_BACK_H_M, .08).translate(dx, 0, -.01)),
+      ]),
       benchLeg: new THREE.BoxGeometry(.12, .24, .7),
       benchMarker: new THREE.BoxGeometry(.5, .03, .12),
       benchRail: new THREE.BoxGeometry(ZU_INTERIOR.BENCH_LEN_M, .05, .05),
       dressPanel: new THREE.BoxGeometry(1, 1, 1), // F9a — caixa UNITÁRIA p/ revestimento instanciado (escala por instância, como o pier F71)
       crateGlow: new THREE.BoxGeometry(.42, .42, .42),
-      // F72 — passageiro HABITADO (gramática Fase 9): tronco cônico V-taper +
-      // crânio oval (fim dos volumes-caixa) e membros em CÁPSULA com juntas
-      // esféricas — a anatomia SENTADA é matemática pura da SSOT (zuRideFx).
-      torso: new THREE.CylinderGeometry(.30, .24, .68, 10),
-      head: new THREE.SphereGeometry(.15, 12, 10), // Reteste 10-12 (achado 3): 12×10 p/ o nariz/queixo esculpidos (coluna de vértices no centro da face)
-      // Reteste 08-12 — CAPACETE do passageiro (calota superior da cabeça):
-      // a #460 cobriu a cabeça canônica (heads3d), o proxy LOD (lod3d) e o
-      // corpo GLB — mas NÃO este quarto caminho: o passageiro sentado do Zu
-      // (cabeça = esfera instanciada com material metálico). A calota escura
-      // é o elemento de leitura do capacete (mesma gramática da #460).
-      // Reteste 10-12 (achado 3) — a calota virou CAPACETE MILITAR fundido
-      // (helmetGeo, acima: saia + aba + NVG + trilhos + viseira maior +
-      // linha da boca): a meia-esfera perfeita com o rebordo no equador lia
-      // como TIGELA PRETA pousada na bola de pele. +~120 tris por capacete,
-      // zero draw call nova.
-      helmet: helmetGeo,
-      pelvis: new THREE.SphereGeometry(.17, 10, 8),
-      thigh: new THREE.CapsuleGeometry(.082, .2, 3, 8),
-      shin: new THREE.CapsuleGeometry(.062, .26, 3, 8),
-      foot: new THREE.BoxGeometry(.11, .07, .22),
-      upperArm: new THREE.CapsuleGeometry(.055, .17, 3, 8),
-      forearm: new THREE.CapsuleGeometry(.05, .15, 3, 8),
-      hand: new THREE.SphereGeometry(.048, 8, 6),
+      // Passageiro do Zu — gramática compartilhada (passenger3d.js):
+      // tronco de operativo com colete/ombreiras/cinto/coldre fundidos,
+      // capacete militar, bota e luva. Mesmos coletores/contagens.
+      ...passengerGeometries(),
       pillar: new THREE.CylinderGeometry(.55, .8, TRACK_Y - .44, 10),
       pierCap: new THREE.BoxGeometry(2.4, .19, 3.6),
       rail: new THREE.BoxGeometry(212, .08, .12),
@@ -375,13 +312,6 @@ export class TrainRide {
       // por instância): colunas entre janelas + peitoril + verga
       pier: new THREE.BoxGeometry(1, 1, 1),
     };
-    // F72 — proporções dos volumes: tronco elíptico (V-taper em profundidade),
-    // crânio oval com queixo, pelve elíptica (quadril humano — não esfera)
-    geo.torso.scale(1, 1, .62);
-    sculptPassengerHead(geo.head); // nariz+queixo ANTES da ovalização (espaço pré-escala)
-    geo.head.scale(1, 1.18, 1.05);
-    geo.helmet.scale(1, 1.18, 1.05); // mesma oval da cabeça (calota veste o crânio)
-    geo.pelvis.scale(1.25, .85, 1.05);
     this._geo = geo;
 
     // ---- coletores instanciados (1 draw call por tipo de peça) ----
@@ -447,20 +377,20 @@ export class TrainRide {
     // (Rebase #467: a #462 reescreve este arquivo — PEOPLE + capacete aplicados
     // na linha nova dela; o torso segue OPERATIVE, base neutra do contrato F6.)
     put('head', W * ZU_TRAIN.WAGON_CAPACITY, geo.head, PEOPLE);
-    put('helmet', W * ZU_TRAIN.WAGON_CAPACITY, geo.helmet, DARK); // calota do capacete (100 — segue a cabeça)
+    put('helmet', W * ZU_TRAIN.WAGON_CAPACITY, geo.helmet, PM.DARK); // capacete fosco (100 — segue a cabeça)
     // F72 — anatomia do ocupante SENTADO (7 coletores novos — cápsulas com
     // juntas esféricas): pelve, coxas, canelas, pés, braços, antebraços, mãos.
     // F9a — 1 draw call por parte × 100 lugares (2 por membro par = 200
     // instâncias): os passageiros existem em TODOS os vagões do protocolo.
-    put('pelvis', W * ZU_TRAIN.WAGON_CAPACITY, geo.pelvis, DARK);
-    put('thigh', W * ZU_TRAIN.WAGON_CAPACITY * 2, geo.thigh, DARK);
-    put('shin', W * ZU_TRAIN.WAGON_CAPACITY * 2, geo.shin, DARK);
-    put('foot', W * ZU_TRAIN.WAGON_CAPACITY * 2, geo.foot, DARK);
+    put('pelvis', W * ZU_TRAIN.WAGON_CAPACITY, geo.pelvis, PEOPLE); // uniforme/bota por instância
+    put('thigh', W * ZU_TRAIN.WAGON_CAPACITY * 2, geo.thigh, PEOPLE); // uniforme/bota por instância
+    put('shin', W * ZU_TRAIN.WAGON_CAPACITY * 2, geo.shin, PEOPLE); // uniforme/bota por instância
+    put('foot', W * ZU_TRAIN.WAGON_CAPACITY * 2, geo.foot, PEOPLE); // uniforme/bota por instância
     put('upperArm', W * ZU_TRAIN.WAGON_CAPACITY * 2, geo.upperArm, PEOPLE);
     put('forearm', W * ZU_TRAIN.WAGON_CAPACITY * 2, geo.forearm, PEOPLE);
     put('hand', W * ZU_TRAIN.WAGON_CAPACITY * 2, geo.hand, PEOPLE);
     // F71 — piers da parede envidraçada (18: 10 na face −Z + 8 na face +Z)
-    put('pier', 18, geo.pier, STEEL);
+    put('pier', 18, geo.pier, PANEL); // parede interna no painel do tema (não na cor da carcaça)
 
     const dummy = new THREE.Object3D();
     const add = (name, x, y, z, { ry = 0, rx = 0, rz = 0 } = {}) => {
@@ -544,8 +474,6 @@ export class TrainRide {
     };
 
     // ---- vagões de passageiros: carcaça + calota + janelas + portas + lituraria ----
-    const vestColors = [0x4a6b8a, 0x6b4a4a, 0x506b4a, 0x5a4a6b, 0x6b5f4a, 0x44596b, 0x6b6b4a];
-    const skinColors = [0xcb9266, 0x825636, 0xdcac82]; // Reteste 10-12 (achado 3): tons de pele menos saturados de laranja (o reteste de navegador via "rosto laranja" — laranja + luz âmbar 0xffd9a0 lia dourado no celular)
     // comum a TODOS os vagões (incl. o da câmera): calota, AC, lituraria, stripe, saias
     const dressWagonCommon = (w) => {
       const cx = WAGON_CX(w);
@@ -596,11 +524,37 @@ export class TrainRide {
       parent.add(m);
       return m;
     };
-    // piso + teto + anteparas
-    addM(wagon0, new THREE.BoxGeometry(WAGON_LEN, .3, 3.4), FLOOR_C, { y: FLOOR_Y - .15 });
-    addM(wagon0, new THREE.BoxGeometry(WAGON_LEN, .28, 3.4), DARK, { y: FLOOR_Y + 2.55 });
-    addM(wagon0, new THREE.BoxGeometry(.16, 2.55, 3.4), DARK, { x: -7.92, y: FLOOR_Y + 1.27 }); // antepara traseira
-    addM(wagon0, new THREE.BoxGeometry(.16, 2.55, 3.4), DARK, { x: 7.92, y: FLOOR_Y + 1.27 });  // parede da cabine
+    // piso + teto + anteparas — FUNDIDOS com detalhe (upgrade vagão
+    // 2026-12-14: as caixas lisas liam como cenário de papelão no print;
+    // mesmos meshes únicos, zero draw call nova)
+    const floorGeo = mergeGeometries([
+      new THREE.BoxGeometry(WAGON_LEN, .3, 3.4),
+      // corredor central antiderrapante + canais laterais + juntas transversais
+      new THREE.BoxGeometry(WAGON_LEN - .4, .025, .92).translate(0, .16, 0),
+      new THREE.BoxGeometry(WAGON_LEN - .4, .02, .34).translate(0, .155, -1.28),
+      new THREE.BoxGeometry(WAGON_LEN - .4, .02, .34).translate(0, .155, 1.28),
+      ...[-6, -3, 0, 3, 6].map((dx) => new THREE.BoxGeometry(.07, .03, 3.2).translate(dx, .16, 0)),
+    ]);
+    addM(wagon0, floorGeo, FLOOR_C, { y: FLOOR_Y - .15 });
+    const ceilGeo = mergeGeometries([
+      new THREE.BoxGeometry(WAGON_LEN, .28, 3.4),
+      // nervuras longitudinais + calhas das barras de luz
+      ...[-1.15, 1.15].map((dz) => new THREE.BoxGeometry(WAGON_LEN - .6, .07, .3).translate(0, -.17, dz)),
+      ...[-3.4, 2.6].map((dx) => new THREE.BoxGeometry(6.9, .06, .58).translate(dx, -.16, 0)),
+      ...[-6, -3, 0, 3, 6].map((dx) => new THREE.BoxGeometry(.14, .06, 3.2).translate(dx, -.16, 0)),
+    ]);
+    addM(wagon0, ceilGeo, PANEL_D, { y: FLOOR_Y + 2.55 });
+    // anteparas com porta de intercomunicação emoldurada (fundo do salão
+    // deixa de ser parede preta lisa)
+    const bulkGeo = mergeGeometries([
+      new THREE.BoxGeometry(.16, 2.55, 3.4),
+      new THREE.BoxGeometry(.1, 2.05, 1.0).translate(.1, -.22, 0), // folha da porta
+      new THREE.BoxGeometry(.06, .62, .52).translate(.16, .42, 0), // janela da porta
+      new THREE.BoxGeometry(.07, .07, .3).translate(.17, -.25, .32), // maçaneta/barra
+      new THREE.BoxGeometry(.08, .5, 3.2).translate(.1, -1.02, 0), // rodapé reforçado
+    ]);
+    addM(wagon0, bulkGeo, PANEL, { x: -7.92, y: FLOOR_Y + 1.27 }); // antepara traseira
+    addM(wagon0, bulkGeo, PANEL, { x: 7.92, y: FLOOR_Y + 1.27, ry: Math.PI }); // parede da cabine
     // F71 — PAREDES ENVIDRAÇADAS por dentro: piers instanciados (colunas entre
     // janelas, peitoril e verga) substituem as paredes cheias — o VIDRO
     // (WINGLASS, agora centrado no plano da parede) fica visível DOS DOIS
@@ -648,7 +602,7 @@ export class TrainRide {
     // F9a — as barras de luz do teto ganham material PRÓPRIO (clone do LITWIN):
     // a luz de emergência do evento anima ESTE material (zero draw call nova;
     // o LITWIN compartilhado com a locomotiva não é tocado).
-    const cabBarMat = mat(0xffcf7a, { metal: .1, rough: .3, emissive: this.dressing.windowGlow, emissiveIntensity: 1.15 });
+    const cabBarMat = mat(0xffcf7a, { metal: .1, rough: .3, emissive: this.dressing.windowGlow, emissiveIntensity: 1.5 });
     this._cabBarMat = cabBarMat;
     this._cabLightBars = [];
     for (const lx of [-3.4, 2.6]) this._cabLightBars.push(addM(wagon0, geo.light, cabBarMat, { x: lx, y: FLOOR_Y + 2.35, z: 0 }));
@@ -661,7 +615,7 @@ export class TrainRide {
     // EVENTO do ring muda a cor/intensidade (alarme + luz do incidente).
     this._cabLights = [];
     for (const lx of [-3.4, 2.6]) {
-      const cab = new THREE.PointLight(this.dressing.light, 16, 9.5, 1.9);
+      const cab = new THREE.PointLight(this.dressing.light, 22, 11, 1.65);
       cab.position.set(lx, FLOOR_Y + 2.15, 0);
       wagon0.add(cab);
       this._cabLights.push(cab);
@@ -764,8 +718,7 @@ export class TrainRide {
       const occ = occupiedByIndex.get(g);
       this._seats.push({ g, wagon, seat: s, sx, sz, wx, face, occupied: !!occ });
       if (occ) this._occupiedSeats.push({ g, wagon, seat: s, sx, sz, wx, face });
-      const seatHex = g === 0 ? PLAYER_SEAT_HEX : vestColors[g % vestColors.length];
-      const skinHex = skinColors[g % skinColors.length];
+      const seatHex = g === 0 ? PLAYER_SEAT_HEX : PASSENGER_VEST_COLORS[g % PASSENGER_VEST_COLORS.length];
       // marcador de identidade na borda do banco (ocupado = cor do colete)
       if (occ) {
         dummy.position.set(sx, FLOOR_Y + .315, sz + face * .36);
@@ -785,13 +738,15 @@ export class TrainRide {
           this.#writePart(bucket.upperArm, g * 2 + i, p0.parts[i === 0 ? 'upperArmL' : 'upperArmR'], wx);
           this.#writePart(bucket.forearm, g * 2 + i, p0.parts[i === 0 ? 'forearmL' : 'forearmR'], wx);
           this.#writePart(bucket.hand, g * 2 + i, p0.parts[i === 0 ? 'handL' : 'handR'], wx);
-          bucket.upperArm.setColorAt(g * 2 + i, color.setHex(seatHex));
-          bucket.forearm.setColorAt(g * 2 + i, color.setHex(skinHex));
-          bucket.hand.setColorAt(g * 2 + i, color.setHex(skinHex));
         }
-        dummy.position.set(sx, FLOOR_Y + .65, sz); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
+        // tronco gira com a face: a placa do colete/coldre são direcionais
+        // (frente −z) — mesma lição da viseira na nuca (reteste 10-12)
+        dummy.position.set(sx, FLOOR_Y + .65, sz);
+        dummy.rotation.set(0, face >= 0 ? Math.PI : 0, 0);
+        dummy.scale.setScalar(1); dummy.updateMatrix();
         torsoIM.setMatrixAt(g, dummy.matrix);
-        torsoIM.setColorAt(g, color.setHex(seatHex));
+        paintPassenger(bucket, g, color); // colete/pele/uniforme/luva/bota
+        if (g === 0) torsoIM.setColorAt(g, color.setHex(PLAYER_SEAT_HEX)); // identidade do jogador
         // Reteste 10-12 (achado 3) — a cabeça/capacete OLHA para a face do
         // lugar (ry = π p/ face +1): a viseira e o nariz esculpido são
         // direcionais (frente −z) e a matriz antiga usava só o headYaw
@@ -802,7 +757,6 @@ export class TrainRide {
         dummy.rotation.set(0, face >= 0 ? Math.PI : 0, 0);
         dummy.updateMatrix();
         headIM.setMatrixAt(g, dummy.matrix);
-        headIM.setColorAt(g, color.setHex(skinHex));
         helmetIM.setMatrixAt(g, dummy.matrix); // capacete na MESMA matriz da cabeça
       } else {
         hide(bucket.pelvis, g);
@@ -810,11 +764,7 @@ export class TrainRide {
         hide(torsoIM, g); hide(headIM, g); hide(helmetIM, g);
       }
     }
-    torsoIM.instanceColor.needsUpdate = true;
-    headIM.instanceColor.needsUpdate = true;
-    bucket.upperArm.instanceColor.needsUpdate = true;
-    bucket.forearm.instanceColor.needsUpdate = true;
-    bucket.hand.instanceColor.needsUpdate = true;
+    passengerColorsNeedUpdate(bucket);
     bucket.benchMarker.instanceColor.needsUpdate = true;
     // F72 — contagens REAIS da anatomia (#writePart escreve matrizes SEM
     // incrementar o count — o render exige o count explícito por coletor).
@@ -826,6 +776,7 @@ export class TrainRide {
     bucket.thigh.count = bucket.shin.count = bucket.foot.count = N_SEATS * 2;
     bucket.upperArm.count = bucket.forearm.count = bucket.hand.count = N_SEATS * 2;
     bucket.benchMarker.count = N_SEATS;
+    this.collectors = bucket; // coletores inspecionáveis (testes/debug — 1 draw call cada)
     addBogies(WAGON_CX(0));
     this.wagons = [wagon0];
     for (let w = 1; w < W; w++) {
@@ -1073,7 +1024,7 @@ export class TrainRide {
         const g = st.g;
         const br = seatBreathAt(g, el);
         dummy.position.set(st.sx, FLOOR_Y + .65 + br.bobY, st.sz);
-        dummy.rotation.set(0, 0, 0);
+        dummy.rotation.set(0, st.face >= 0 ? Math.PI : 0, 0); // colete p/ a face do lugar
         dummy.scale.setScalar(1);
         dummy.updateMatrix();
         this._torsoIM.setMatrixAt(g, dummy.matrix);
