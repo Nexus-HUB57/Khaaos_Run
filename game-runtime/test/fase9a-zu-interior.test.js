@@ -196,7 +196,7 @@ test('F9a — TrainRide: bancos corridos em TODOS os vagões (100 lugares) e pas
   assert.equal(ride._seats.length, 100, '100 registros de lugar (protocolo 10×10)');
   // banco do ÚLTIMO vagão existe (não só o da câmera): base do vagão 9
   const m = new THREE.Matrix4();
-  ride.group.traverse((o) => { if (o.isInstancedMesh && o.count === W * 2 && o.geometry?.parameters?.width === 10.6 && o.geometry?.parameters?.height === .12) ride._benchBaseIM = o; });
+  ride._benchBaseIM = ride.collectors.benchBase; // banco de ripas fundidas (upgrade vagão 2026-12-14)
   assert.ok(ride._benchBaseIM, 'coletor de bases dos bancos');
   const pos = new THREE.Vector3();
   ride._benchBaseIM.getMatrixAt(18, m);

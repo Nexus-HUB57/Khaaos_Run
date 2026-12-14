@@ -165,12 +165,14 @@ test('F6 — TrainRide veste o tema do mundo: carcaça, lituraria, stripe, vidro
     const seat = new THREE.Color(t.seatPlayer);
     assert.ok(Math.abs(arr[0] - seat.r) < 1e-4 && Math.abs(arr[1] - seat.g) < 1e-4 && Math.abs(arr[2] - seat.b) < 1e-4,
       `${id}: lugar 0 na cor do mundo (0x${t.seatPlayer.toString(16)})`);
-    // passageiros NÃO são tingidos pela carcaça: base neutra sempre
-    // (tronco cônico .30/.24/.68, 10 segmentos — a calota é 1.7/16.1/14).
+    // passageiros NÃO são tingidos pela carcaça: base neutra sempre.
+    // Upgrade avatares (2026-12-14): tronco fundido de operativo, base
+    // neutra clara fosca 0xa7aeb8 (não o aço metálico da carcaça).
     // Fase 9a: 1 torso por lugar do protocolo (100), não 1 por vagão (10).
-    const torso = instanced.find((im) => im.geometry?.type === 'CylinderGeometry'
-      && im.geometry?.parameters?.height === 0.68 && im.geometry?.parameters?.radialSegments === 10
-      && im.count === W * ZU_TRAIN.WAGON_CAPACITY && im.material?.color?.getHex() === 0x8f97a3);
+    const torso = ride.collectors.torso;
+    assert.equal(torso.count, W * ZU_TRAIN.WAGON_CAPACITY, `${id}: 100 torsos do protocolo`);
+    assert.equal(torso.material.color.getHex(), 0xa7aeb8, `${id}: base neutra clara`);
+    assert.ok(torso.material.metalness <= .1, `${id}: tronco fosco`);
     assert.ok(torso, `${id}: torso dos operativos com base neutra (colete por instanceColor)`);
     ride.dispose();
   }

@@ -33,7 +33,13 @@
 // colete/pele por instanceColor — a lição da Fase 9a (torso tingido pela
 // carcaça lia como "bola dourada") não se repete aqui.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'; // Reteste 10-12 — viseira fundida no capacete do passageiro
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'; // bancos de ripas fundidas da carroceria
+// Upgrade avatares/vagão (2026-12-14) — gramática ÚNICA do passageiro
+// (comboio + trem): tronco de operativo com colete, capacete, bota, luva.
+import {
+  passengerMaterials, passengerGeometries,
+  paintPassenger, passengerColorsNeedUpdate,
+} from './passenger3d.js';
 import { resolveTrainTheme } from '../shared/zuTrainTheme.js';
 import {
   ZU_CONVOY, LAST_TRUCK_STOP_MS, convoyDoorWindowOpen, convoyPoseAtInto,
@@ -65,40 +71,6 @@ function mat(color, { metal = 0.55, rough = 0.55, emissive = null, emissiveInten
     emissive: emissive ?? color, emissiveIntensity,
     transparent: opacity < 1, opacity,
   });
-}
-
-// Reteste 10-12 (achado 3) — NARIZ e QUEIXO esculpidos no crânio do
-// passageiro (deslocamento gaussiano de vértices, mesma gramática do
-// sculptSkullGeo de heads3d.js, em miniatura): a esfera lisa não tinha
-// PERFIL — de lado, a cabeça era um círculo perfeito e, de frente, uma
-// bola sem rosto. Esfera 12×10 (era 10×8): a coluna de vértices em
-// phi=270° é o centro da face (frente −z). Nariz em θ≈108° (+1,4 cm),
-// ponte em θ≈90° (+0,5 cm), queixo em θ≈144° (+1,0 cm). +80 tris por
-// cabeça, zero draw call nova; a cabeça continua SphereGeometry (o teste
-// F72 pinava o tipo) e r .15 (os testes de dourado pinam o raio).
-function sculptPassengerHead(geo) {
-  const pos = geo.attributes.position;
-  const bumps = [
-    // [x, y, z, amplitude, sigma] — alvos NA superfície da esfera r .15
-    [0, -0.046, -0.143, 0.014, 0.035], // ponta do nariz (θ≈108°)
-    [0, -0.005, -0.150, 0.005, 0.028], // ponte do nariz (θ≈90°)
-    [0, -0.121, -0.088, 0.010, 0.035], // queixo/mento (θ≈144°)
-  ];
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    if (z >= -0.02) continue; // só a face (frente −z)
-    let d = 0;
-    for (const [bx, by, bz, amp, sig] of bumps) {
-      const dx = x - bx, dy = y - by, dz = z - bz;
-      d += amp * Math.exp(-(dx * dx + dy * dy + dz * dz) / (2 * sig * sig));
-    }
-    if (d <= 0) continue;
-    const len = Math.hypot(x, y, z) || 1;
-    const k = 1 + d / len;
-    pos.setXYZ(i, x * k, y * k, z * k);
-  }
-  pos.needsUpdate = true;
-  geo.computeVertexNormals();
 }
 
 export class ConvoyRide {
@@ -161,7 +133,8 @@ export class ConvoyRide {
     const g = this.group;
     const T = this.theme;
     const STEEL = mat(T.body, { metal: T.bodyMetal, rough: T.bodyRough }); // carcaça do mundo
-    const OPERATIVE = mat(0x8f97a3, { metal: .82, rough: .34 }); // base neutra dos operativos (sempre)
+    const PM = passengerMaterials(); // tronco fosco de tecido/colete (era tubo metálico metal .82)
+    const OPERATIVE = PM.OPERATIVE; // base neutra dos operativos (sempre)
     const DARK = mat(0x22262d, { metal: .5, rough: .62 });
     const CHASSIS = mat(0x191b1f, { metal: .6, rough: .5 }); // aço do chassi/para-choques (Fase 16)
     const AMBER = mat(T.livery, { metal: .45, rough: .4, emissive: T.liveryEmissive, emissiveIntensity: .5 });
@@ -170,7 +143,7 @@ export class ConvoyRide {
     const GLASS = mat(T.glass, { metal: .55, rough: .14, emissive: T.glassEmissive, emissiveIntensity: .3, opacity: .35 });
     const RUBBER = mat(0x14161a, { metal: .05, rough: .95 });
     const FLOOR_C = mat(0x3a3f49, { metal: .3, rough: .7 });
-    const PEOPLE = mat(0xffffff, { metal: .02, rough: .92 }); // cor por INSTÂNCIA (colete/pele). Reteste 10-12 (achado 3): rough .75 → .92 — pele fosca sem o brilho especular do sol/luz da carroceria; o brilho liso sobre a cor quente era metade da leitura de "ouro".
+    const PEOPLE = PM.PEOPLE; // pele/uniforme foscos, cor por INSTÂNCIA (passenger3d.js)
     const PANEL = mat(this.dressing.panel, { metal: .6, rough: .55 });
     const BENCH = mat(this.dressing.benchMetal, { metal: .7, rough: .5 });
     const BENCHSLAT = mat(this.dressing.benchSlat, { metal: .6, rough: .55 });
@@ -184,30 +157,6 @@ export class ConvoyRide {
     const M = { STEEL, DARK, CHASSIS, AMBER, GLOW, LITWIN, GLASS, RUBBER, FLOOR_C, PEOPLE, PANEL, BENCH, BENCHSLAT, MARKER, DRESS, SMOKE, FIRE, DUST, HEADLAMP, TAILLAMP };
     this._mats = M;
 
-    // Reteste 10-12 (achado 3) — CAPACETE MILITAR de verdade, não tigela:
-    // a calota da #483 era uma meia-esfera perfeita com o rebordo EXATO no
-    // equador — de qualquer ângulo lateral, um semicírculo preto pousado na
-    // bola de pele. A gramática agora é a da cabeça canônica (heads3d.js:
-    // casco + aba + banda + trilhos + suporte NVG + viseira): saia traseira
-    // e lateral que desce ABAIXO do equador (cobre orelhas e nuca, rosto
-    // livre), aba frontal, suporte de NVG na testa, trilhos laterais e a
-    // viseira balística MAIOR e mais saliente (.22×.075×.04 — a de .19×.05
-    // sumia a 2 m no celular). Tudo FUNDIDO numa só geometria, um só
-    // material DARK, um só coletor: zero draw call nova (teto de 147
-    // intacto) e zero escrita por frame. A linha da boca fecha a leitura
-    // de rosto abaixo da viseira. Frente = −z (cânone heads3d): viseira,
-    // aba e NVG ficam em −z e a saia cobre a METADE TRASEIRA (phi 0..π =
-    // lados + nuca, rosto livre).
-    const helmetGeo = mergeGeometries([
-      new THREE.SphereGeometry(0.165, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), // casco: topo do crânio
-      new THREE.SphereGeometry(0.166, 8, 2, 0, Math.PI, 1.35, 0.5), // saia: abaixo do equador atrás/lados (θ 77°..106°)
-      new THREE.BoxGeometry(0.24, 0.025, 0.08).translate(0, 0.075, -0.155), // aba frontal (quebra o círculo do casco)
-      new THREE.BoxGeometry(0.05, 0.04, 0.035).translate(0, 0.125, -0.14), // suporte NVG na testa
-      new THREE.BoxGeometry(0.03, 0.045, 0.12).translate(0.148, 0.06, 0), // trilho lateral D
-      new THREE.BoxGeometry(0.03, 0.045, 0.12).translate(-0.148, 0.06, 0), // trilho lateral E
-      new THREE.BoxGeometry(0.22, 0.075, 0.04).translate(0, 0.005, -0.175), // viseira balística: olhos, frente −z
-      new THREE.BoxGeometry(0.05, 0.008, 0.02).translate(0, -0.10, -0.122), // linha da boca
-    ]);
     const geo = {
       cab: new THREE.BoxGeometry(2.2, 2.3, 2.5),          // cabine (2,2 × 2,5 × 2,3; topo a 2,9)
       windshield: new THREE.BoxGeometry(0.08, 1.1, 2.3),  // para-brisa em prisma declinado
@@ -224,34 +173,24 @@ export class ConvoyRide {
       headlight: new THREE.BoxGeometry(0.08, 0.18, 0.3),
       taillight: new THREE.BoxGeometry(0.08, 0.18, 0.3),
       exhaust: new THREE.CylinderGeometry(0.07, 0.07, 1.6, 8),
-      benchBase: new THREE.BoxGeometry(ZU_CONVOY.BENCH_LEN_M, 0.12, 0.78),
-      benchBack: new THREE.BoxGeometry(ZU_CONVOY.BENCH_LEN_M, 0.55, 0.08),
+      // banco de RIPAS fundidas (mesma gramática do trem — chapa lisa não)
+      benchBase: mergeGeometries([
+        ...[-0.26, 0, 0.26].map((dz) => new THREE.BoxGeometry(ZU_CONVOY.BENCH_LEN_M, 0.07, 0.20).translate(0, 0.025, dz)),
+        new THREE.BoxGeometry(ZU_CONVOY.BENCH_LEN_M, 0.12, 0.06).translate(0, 0, 0.36),
+        new THREE.BoxGeometry(ZU_CONVOY.BENCH_LEN_M, 0.12, 0.06).translate(0, 0, -0.36),
+      ]),
+      benchBack: mergeGeometries([
+        ...[-0.18, 0, 0.18].map((dy) => new THREE.BoxGeometry(ZU_CONVOY.BENCH_LEN_M, 0.13, 0.06).translate(0, dy, 0)),
+        ...[-2.4, -1.2, 0, 1.2, 2.4].map((dx) => new THREE.BoxGeometry(0.09, 0.55, 0.08).translate(dx, 0, -0.01)),
+      ]),
       benchLeg: new THREE.BoxGeometry(0.12, 0.24, 0.7),
       benchMarker: new THREE.BoxGeometry(0.5, 0.03, 0.12),
-      torso: new THREE.CylinderGeometry(0.30, 0.24, 0.68, 10),
-      head: new THREE.SphereGeometry(0.15, 12, 10), // Reteste 10-12 (achado 3): 12×10 p/ o nariz/queixo esculpidos (coluna de vértices no centro da face)
-      // Reteste 10-12 (achado 3) — a calota virou CAPACETE MILITAR fundido
-      // (helmetGeo, acima: saia + aba + NVG + trilhos + viseira maior +
-      // linha da boca): a meia-esfera perfeita com o rebordo no equador lia
-      // como TIGELA PRETA pousada na bola de pele. +~120 tris por capacete,
-      // zero draw call nova.
-      helmet: helmetGeo,
-      pelvis: new THREE.SphereGeometry(0.17, 10, 8),
-      thigh: new THREE.CapsuleGeometry(0.082, 0.2, 3, 8),
-      shin: new THREE.CapsuleGeometry(0.062, 0.26, 3, 8),
-      foot: new THREE.BoxGeometry(0.11, 0.07, 0.22),
-      upperArm: new THREE.CapsuleGeometry(0.055, 0.17, 3, 8),
-      forearm: new THREE.CapsuleGeometry(0.05, 0.15, 3, 8),
-      hand: new THREE.SphereGeometry(0.048, 8, 6),
+      // Passageiro do Zu — gramática compartilhada (passenger3d.js)
+      ...passengerGeometries(),
       smokePuff: new THREE.SphereGeometry(0.5, 8, 6),
       fireFlame: new THREE.ConeGeometry(0.35, 0.9, 8),
       dustPuff: new THREE.SphereGeometry(0.6, 8, 6),
     };
-    geo.torso.scale(1, 1, 0.62);
-    sculptPassengerHead(geo.head); // nariz+queixo ANTES da ovalização (espaço pré-escala)
-    geo.head.scale(1, 1.18, 1.05);
-    geo.helmet.scale(1, 1.18, 1.05);
-    geo.pelvis.scale(1.25, 0.85, 1.05);
     geo.arch.rotateY(Math.PI / 2); // meio-toro no plano ZY (arco sobre a carroceria)
     geo.canvasRoll.rotateZ(Math.PI / 2); // eixo ao longo de X
     this._geo = geo;
@@ -286,11 +225,11 @@ export class ConvoyRide {
     put('benchMarker', N * ZU_CONVOY.TRUCK_CAPACITY, geo.benchMarker, MARKER);
     put('torso', N * ZU_CONVOY.TRUCK_CAPACITY, geo.torso, OPERATIVE);
     put('head', N * ZU_CONVOY.TRUCK_CAPACITY, geo.head, PEOPLE);
-    put('helmet', N * ZU_CONVOY.TRUCK_CAPACITY, geo.helmet, DARK);
-    put('pelvis', N * ZU_CONVOY.TRUCK_CAPACITY, geo.pelvis, DARK);
-    put('thigh', N * ZU_CONVOY.TRUCK_CAPACITY * 2, geo.thigh, DARK);
-    put('shin', N * ZU_CONVOY.TRUCK_CAPACITY * 2, geo.shin, DARK);
-    put('foot', N * ZU_CONVOY.TRUCK_CAPACITY * 2, geo.foot, DARK);
+    put('helmet', N * ZU_CONVOY.TRUCK_CAPACITY, geo.helmet, PM.DARK);
+    put('pelvis', N * ZU_CONVOY.TRUCK_CAPACITY, geo.pelvis, PEOPLE); // uniforme/bota por instância
+    put('thigh', N * ZU_CONVOY.TRUCK_CAPACITY * 2, geo.thigh, PEOPLE); // uniforme/bota por instância
+    put('shin', N * ZU_CONVOY.TRUCK_CAPACITY * 2, geo.shin, PEOPLE); // uniforme/bota por instância
+    put('foot', N * ZU_CONVOY.TRUCK_CAPACITY * 2, geo.foot, PEOPLE); // uniforme/bota por instância
     put('upperArm', N * ZU_CONVOY.TRUCK_CAPACITY * 2, geo.upperArm, PEOPLE);
     put('forearm', N * ZU_CONVOY.TRUCK_CAPACITY * 2, geo.forearm, PEOPLE);
     put('hand', N * ZU_CONVOY.TRUCK_CAPACITY * 2, geo.hand, PEOPLE);
@@ -365,8 +304,6 @@ export class ConvoyRide {
     }
 
     // ---- operativos: marcadores + anatomia sentada (100 lugares) ----
-    const vestColors = [0x4a6b8a, 0x6b4a4a, 0x506b4a, 0x5a4a6b, 0x6b5f4a, 0x44596b, 0x6b6b4a];
-    const skinColors = [0xcb9266, 0x825636, 0xdcac82]; // Reteste 10-12 (achado 3): tons de pele menos saturados de laranja (sob o sol/luz quente, o laranja lia dourado no celular)
     const cTmp = new THREE.Color();
     this._occupiedSeats = occupiedConvoySeats(this.operativeCount).map((st) => ({
       ...st, g: st.index, wx: TRUCK_CX(st.truck),
@@ -395,12 +332,12 @@ export class ConvoyRide {
         continue;
       }
       const an = convoySeatAnatomyPose(st.seat, 0, FLOOR_Y);
-      const seatHex = vestColors[gIdx % vestColors.length];
-      const skinHex = skinColors[gIdx % skinColors.length];
+      // tronco gira com a face: placa do colete/coldre direcionais (frente −z)
       dummy.position.set(st.wx + st.sx, FLOOR_Y + 0.65, st.sz);
-      dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
+      dummy.rotation.set(0, st.face >= 0 ? Math.PI : 0, 0);
+      dummy.scale.setScalar(1); dummy.updateMatrix();
       bucket.torso.setMatrixAt(gIdx, dummy.matrix);
-      bucket.torso.setColorAt(gIdx, cTmp.setHex(seatHex));
+      paintPassenger(bucket, gIdx, cTmp); // colete/pele/uniforme/luva/bota
       // Reteste 10-12 (achado 3) — a cabeça/capacete OLHA para a face do
       // lugar (ry = π p/ face +1): a viseira e o nariz esculpido são
       // direcionais (frente −z) e a matriz antiga usava só o headYaw
@@ -411,15 +348,7 @@ export class ConvoyRide {
       dummy.rotation.set(0, st.face >= 0 ? Math.PI : 0, 0);
       dummy.updateMatrix();
       bucket.head.setMatrixAt(gIdx, dummy.matrix);
-      bucket.head.setColorAt(gIdx, cTmp.setHex(skinHex));
       bucket.helmet.setMatrixAt(gIdx, dummy.matrix);
-      // braços = colete, antebraços/mãos = pele (mesma gramática do trem)
-      bucket.upperArm.setColorAt(gIdx * 2, cTmp.setHex(seatHex));
-      bucket.upperArm.setColorAt(gIdx * 2 + 1, cTmp.setHex(seatHex));
-      bucket.forearm.setColorAt(gIdx * 2, cTmp.setHex(skinHex));
-      bucket.forearm.setColorAt(gIdx * 2 + 1, cTmp.setHex(skinHex));
-      bucket.hand.setColorAt(gIdx * 2, cTmp.setHex(skinHex));
-      bucket.hand.setColorAt(gIdx * 2 + 1, cTmp.setHex(skinHex));
       this.#writePart(bucket.pelvis, gIdx, an.parts.pelvis, st.wx);
       for (const i of [0, 1]) {
         this.#writePart(bucket.thigh, gIdx * 2 + i, an.parts[i === 0 ? 'thighL' : 'thighR'], st.wx);
@@ -430,11 +359,7 @@ export class ConvoyRide {
         this.#writePart(bucket.hand, gIdx * 2 + i, an.parts[i === 0 ? 'handL' : 'handR'], st.wx);
       }
     }
-    if (bucket.torso.instanceColor) bucket.torso.instanceColor.needsUpdate = true;
-    if (bucket.head.instanceColor) bucket.head.instanceColor.needsUpdate = true;
-    if (bucket.upperArm.instanceColor) bucket.upperArm.instanceColor.needsUpdate = true;
-    if (bucket.forearm.instanceColor) bucket.forearm.instanceColor.needsUpdate = true;
-    if (bucket.hand.instanceColor) bucket.hand.instanceColor.needsUpdate = true;
+    passengerColorsNeedUpdate(bucket);
     // contagens REAIS da anatomia (#writePart/setZero escrevem matrizes SEM
     // incrementar o count — o render exige o count explícito por coletor)
     const N_SEATS = N * ZU_CONVOY.TRUCK_CAPACITY; // 100 lugares (5 caminhões × 20)
@@ -623,7 +548,7 @@ export class ConvoyRide {
         const g = st.g;
         const br = seatBreathAt(g, el);
         dummy.position.set(st.wx + st.sx, FLOOR_Y + 0.65 + br.bobY, st.sz);
-        dummy.rotation.set(0, 0, 0);
+        dummy.rotation.set(0, st.face >= 0 ? Math.PI : 0, 0); // colete p/ a face do lugar
         dummy.scale.setScalar(1);
         dummy.updateMatrix();
         this._torsoIM.setMatrixAt(g, dummy.matrix);
