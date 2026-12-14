@@ -130,7 +130,11 @@ test('anomalia KHAOS: domos nos anchors oficiais, pulso e encerramento', () => {
 });
 
 test('acidRain: drizzle por evento, decai sozinho', () => {
-  const { particles, fx } = makeFX({ id: 'CIGKV' });
+  const { scene, particles, fx } = makeFX({ id: 'Barburhen' });
+  // Veredito Lucas (#518): drizzle só na área de risco — foco fora da zona
+  scene.userData.playerFocus = { x: 160, z: 0 };
+  scene.userData.ringState = { x: 0, z: 0, radius: 100 };
+  scene.userData.safeZone = scene.userData.ringState;
   fx.handleEvent({ type: 'acidRain', damage: 1, intervalSeconds: 10 });
   assert.ok(fx.state.acidT > 0, 'drizzle ativo');
   for (let i = 0; i < 20; i++) { fx.update(1 / 30, i / 30); particles.update(1 / 30); }

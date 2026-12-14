@@ -282,7 +282,10 @@ function makeObstacleGrid(layout) {
   const count = (2 * half) / step + 1;
   const bound = (layout.size ?? 400) / 2 - 2; // clamp do sim (stepActorMovement)
   const blockers = [
-    ...(layout.baseColliders ?? layout.colliders ?? []),
+    // Física final (colisão sólida 2026-12-14): baseColliders são os
+    // sólidos pré-hollow SEM os derivados (dressing/props/heróis sólidos);
+    // planejar por eles roteava o jogador através de parede sólida.
+    ...(layout.colliders ?? []),
     ...(layout.doors ?? []).map(doorBoxCollider).filter(Boolean),
   ].filter((box) => (box.yMin ?? 0) <= 1.2);
   const blocked = new Uint8Array(count * count);
@@ -793,10 +796,19 @@ async function main() {
       //   B conclui na fase 1 (CEDO)      → terminal distinto do A com MAIOR
       //     janela do anel ATUAL (radius - dist ao centro), rotas curtas em
       //     empate — a fase 1 roda nos primeiros ~35 s da partida.
-      const pathsTo = (landed, pool) => pool
-        .map((t) => ({ terminal: t, path: findPath(landed.player, t, grid) }))
+      // FIX (colisão sólida 2026-12-14): planejar da posição PÓS-DESEMBARQUE
+      // (snapshot atual), nunca do snapshot de pouso — landedA/B.player são
+      // posições fantasma pré-trem (medido: A=(118,0), B=(-130,0) com
+      // desembarque real em ~(10.8,327)). A rota nascia longe do ator e o
+      // primeiro waypoint era mirado em linha reta através do dressing —
+      // invisível enquanto ele não era sólido; com a colisão sólida o ator
+      // trava na primeira parede (medido: preso em (17.8,304.7)).
+      const startA = a.latestSnapshot?.player ?? landedA.player;
+      const startB = b.latestSnapshot?.player ?? landedB.player;
+      const pathsTo = (start, pool) => pool
+        .map((t) => ({ terminal: t, path: findPath(start, t, grid) }))
         .filter((p) => p.path);
-      const aCandidates = pathsTo(landedA, terminalsLive)
+      const aCandidates = pathsTo(startA, terminalsLive)
         .filter((p) => insideFinalRing(p.terminal, fin, RING_FINAL_REACH))
         .sort((x, y) => distToFin(x.terminal) - distToFin(y.terminal) || x.path.length - y.path.length);
       const ringNow = landedA.ring ?? { x: 0, z: 0, radius: 168 };
@@ -804,7 +816,7 @@ async function main() {
       const bPool = aCandidates.length
         ? terminalsLive.filter((t) => t.id !== aCandidates[0].terminal.id)
         : terminalsLive;
-      const bCandidates = pathsTo(landedB, bPool)
+      const bCandidates = pathsTo(startB, bPool)
         // A rota do B tem de CABER na janela do anel (navegação ~1 s/trecho +
         // interrupção/resume/canal ~16 s) — janela maior que o gasto previsto;
         // no empate (ou impossibilidade), a MENOR rota vence.

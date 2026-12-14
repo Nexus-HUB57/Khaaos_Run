@@ -209,7 +209,7 @@ test('orçamento do pool: < 1000 vivos por mundo/tier após 5 s; low < high', ()
     }
   }
   for (const id of ['Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']) {
-    assert.ok(live[`${id}/low`] < live[`${id}/high`], `${id}: low (${live[`${id}/low`]}) < high (${live[`${id}/high`]})`);
+    assert.ok(live[`${id}/low`] <= live[`${id}/high`], `${id}: low (${live[`${id}/low`]}) ≤ high (${live[`${id}/high`]}) — emissor sólido invariante (colisão)`);
   }
 });
 

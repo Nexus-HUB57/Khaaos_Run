@@ -12,13 +12,13 @@ import { matchCapacityFor, matchDurationSecondsFor, resolveScenario } from '../s
 // Task 65 — zona no CÂNON de cada mundo (Fase 61): duração derivada do cenário, raio
 // projetado da fração oficial e DPS OFICIAL por fase — paridade 1:1 com a
 // sim offline (sim3d) e com o SSOT shared/worlds.ts (safeZone.js).
-import { scheduleFor, phaseStateAt, centerDrift, arenaRingStartFor } from '../src/game3d/safeZone.js';
+import { scheduleFor, phaseStateAt, centerDrift, arenaRingStartFor, isOutsideSafeZone, linearScaleFor } from '../src/game3d/safeZone.js';
 import { ROOM_STATES } from './room.js';
 import {
   WORLD, PLAYER_R, WEAPONS3D, AMMO_CAP, DROP_ENGAGEMENT,
   FRAG, GLOO, DROP_START_Y, DBNO, BOT_COMBAT, DOOR, WINDOW,
   doorHpFor, doorMeleeMultFor,
-  getWorldLayout, circlePushAabb, rayAabb, rayCharacter, stepActorMovement,
+  getWorldLayout, circlePushAabb, rayAabb, rayCharacter, stepActorMovement, botSteerTarget,
   throwFragProjectile, stepFragProjectile, explosionDamage, glooCollider, glooDeployPlacement,
   knockActor, reviveTargetFor, stepRevive, assignSquads, botAimError, botDamageScale,
   botCanEngage, botTargetModifiers, // Fase 9 — paraquedistas intocáveis (mesma tabela offline)
@@ -1328,7 +1328,8 @@ export class MatchRoom3D {
         }
         if (!picked) {
           const ang = this.rng.next() * Math.PI * 2, rr = this.rng.next() * this.ring.radius * 0.85;
-          b.ai.waypoint = { x: clamp(this.ring.x + Math.cos(ang) * rr, -190, 190), z: clamp(this.ring.z + Math.sin(ang) * rr, -190, 190) };
+          const wlim = Math.round(190 * linearScaleFor(this.scenario.id));
+          b.ai.waypoint = { x: clamp(this.ring.x + Math.cos(ang) * rr, -wlim, wlim), z: clamp(this.ring.z + Math.sin(ang) * rr, -wlim, wlim) };
         }
       }
     }
@@ -1381,6 +1382,11 @@ export class MatchRoom3D {
       const ang = Math.atan2(tz - this.ring.z, tx - this.ring.x);
       tx = this.ring.x + Math.cos(ang) * this.ring.radius * 0.85;
       tz = this.ring.z + Math.sin(ang) * this.ring.radius * 0.85;
+    }
+    if (run > 0 && (!route || dist2d(b.x, b.z, tx, tz) > 4)) {
+      const steer = botSteerTarget(b, tx, tz, this.physicsWorld, dt);
+      tx = steer.x; tz = steer.z;
+      if (steer.stuck && b.ai.state !== 'engage') { b.ai.waypoint = null; b.ai.think = 0; }
     }
     const ax = tx - b.x, az = tz - b.z;
     const inAngle = Math.atan2(-ax, -az);
@@ -1481,10 +1487,14 @@ export class MatchRoom3D {
     let dx = b.x - ox, dy = (b.y + 1.6) - oy, dz = b.z - oz;
     const len = Math.hypot(dx, dy, dz); if (len < 0.01) return true;
     dx /= len; dy /= len; dz /= len;
+    const minX = Math.min(ox, b.x), maxX = Math.max(ox, b.x);
+    const minY = Math.min(oy, b.y + 1.6), maxY = Math.max(oy, b.y + 1.6);
+    const minZ = Math.min(oz, b.z), maxZ = Math.max(oz, b.z);
     for (const box of this.physicsWorld.colliders) {
       if (box.noBlock) continue;
       // Fase 26 — vidro é TRANSPARENTE p/ visão (bloqueio só balístico)
       if (box.kind === 'window') continue;
+      if (box.maxX < minX || box.minX > maxX || box.maxZ < minZ || box.minZ > maxZ || box.yMax < minY || box.yMin > maxY) continue;
       if (rayAabb(ox, oy, oz, dx, dy, dz, box, len) !== null) return false;
     }
     return true;
@@ -1779,7 +1789,14 @@ export class MatchRoom3D {
     const pulses = Math.floor(this.acidTimer / 10);
     this.acidTimer -= pulses * 10;
     for (let i = 0; i < pulses; i++) {
-      for (const actor of this.#actors()) if (actor.alive) this.#damage(actor, 1, null, 'acid');
+      // Veredito Lucas (#518): chuva ácida só na ÁREA DE RISCO — pulso só
+      // fere ator FORA da safe zone (a bordo do trem, protegido como no
+      // dano de anel). Paridade 1:1 com sim3d.#stepAcidRain.
+      for (const actor of this.#actors()) {
+        if (actor.alive && !actor.trainOnboard && isOutsideSafeZone(actor.x, actor.z, this.ring)) {
+          this.#damage(actor, 1, null, 'acid');
+        }
+      }
       this.#emitAll('acidRain', { damage: 1, intervalSeconds: 10 });
     }
   }

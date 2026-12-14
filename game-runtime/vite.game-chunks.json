@@ -73,5 +73,9 @@
   "prisms3d.js": "game-pack-02",
   "safeZone.js": "game-pack-02",
   "combat3d.js": "game-pack-01",
-  "passenger3d.js": "game-pack-01"
+  "passenger3d.js": "game-pack-01",
+  "colliders3d.js": "game-pack-01",
+  "districtsPlan.js": "game-pack-01",
+  "ghostTownPlan.js": "game-pack-01",
+  "naturePlan.js": "game-pack-01"
 }
