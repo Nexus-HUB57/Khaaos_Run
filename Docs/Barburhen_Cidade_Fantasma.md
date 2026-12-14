@@ -115,3 +115,34 @@ de visão e com sombra de contato; flora com dois tons + pontas claras.
 Aprendizado (lei da melhora constante): presença legível exige consultar
 o estado que o jogador vive (anel, fachada encarada, cone de visão,
 preset do celular) — não só existir na cena.
+
+## Veredito 2026-12-14 (BUILD 9cfac2c) — estruturas vivas + performance
+
+Lucas no moto g(100): som bom, mas tiros muito baixos (não deu para julgar
+se o som dos disparos está compatível); textura do solo melhorou muito,
+mas a das estruturas ainda amador e sem vida, muito artificial. Teste ao
+vivo: FPS 9–19 no Low 55% (antes 23–53), fauna presente mas espécie não
+reconhecível a 55%, HUD "VAGÃO 1/10" junto de "EM SOLO".
+
+Causas demonstradas por sonda headless (spawn real, Low, cull aplicado):
+- Performance: 1.914 draw calls visíveis no spawn (1.384 só das cascas
+  peça a peça) com apenas 53k tris visíveis — cena draw-call bound, não
+  tri-bound. O detalhe de shell ainda escalava com o mundo (335 m).
+- Estruturas: concreto genérico (manchas alfa .18) esticado pela fachada
+  inteira (UV 0..1, repeat fixo) — a 55% sobra cor chapada.
+- Tiros: pico próprio .5 × master .5 = .25 por 0,12 s com lowpass
+  fechando em 140 Hz — enterrado sob a música KTD e fora do falante.
+
+Correções: fusão do estático por material (cascas, folha de porta,
+fachadas, caixas de estrutura) sem remover geometria — 766 draw calls
+visíveis (−60%), tris totais idênticos; detalhe de shell em 150 m
+absolutos (legibilidade é pixel, não fração do anel); parede fantasma
+(reboco caído/tijolo/escorrimento em escala grande) com UV em metros
+reais; tiros com makeup ×~1,8 e corpo audível no falante, hierarquia por
+calibre mantida; vitrine de fauna maior; HUD sem vocabulário de veículo
+em solo.
+
+Aprendizado (lei da melhora constante): orçamento de tris não é
+orçamento de frame — draw call visível no spawn é a métrica que o celular
+sente; e textura só existe na escala em que o olho a recebe (metros
+reais, contraste grande, preset do aparelho).
