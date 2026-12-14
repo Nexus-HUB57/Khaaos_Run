@@ -121,6 +121,11 @@ jobs:
       - name: Validate UE5.8 project structure
         run: node scripts/build/ue58_preflight.mjs Unreal/KhaaosRun
 
+      - name: Audit UE5.8 render optimization contract (engine-less)
+        run: |
+          python3 scripts/build/audit_ue58_render_config.py --self-test
+          python3 scripts/build/audit_ue58_render_config.py Unreal/KhaaosRun --output "$RUNNER_TEMP/ue58-render-config-audit.json"
+
       - name: Summary
         if: always()
         run: |
@@ -134,6 +139,7 @@ jobs:
             echo "| Fase 1 — Barburhen OBJ + colliders | $(python3 scripts/build/export_barburhen_obj.py --selftest >/dev/null 2>&1 && python3 scripts/build/bake_barburhen_colliders.py --selftest >/dev/null 2>&1 && echo OK || echo ERROS) |"
             echo "| Mobile env assets audit | $(python3 scripts/build/audit_mobile_environment_assets.py --self-test >/dev/null 2>&1 && echo OK || echo ERROS) |"
             echo "| Unblock UE5.8/EAC (relatório + sonda ghcr) | $(node scripts/build/ue58_eac_unblock_selftest.mjs >/dev/null 2>&1 && echo OK || echo ERROS) |"
+            echo "| Lumen/Nanite/VSM render contract | $(python3 scripts/build/audit_ue58_render_config.py Unreal/KhaaosRun >/dev/null 2>&1 && echo OK || echo ERROS) |"
             echo "| Fidelidade Mundos ↔ README (F44) | $(cd game-runtime && npm run audit:fidelity >/dev/null 2>&1 && echo '✅ FIEL' || echo '❌ DERIVA') |"
             echo "| Game/Editor/Server targets | ✅ validados no preflight |"
             echo "| Includes de projeto | ✅ resolvidos em Source/ |"
