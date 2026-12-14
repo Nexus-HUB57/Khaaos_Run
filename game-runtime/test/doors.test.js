@@ -407,10 +407,15 @@ test('buildShellHost: folhas registradas == vãos do layout; animator converge; 
   const { scene, layout } = buildScene(4242, 'CIGKV', null, 'high');
   const reg = scene.userData.interiors;
   assert.equal(reg.doors.size, layout.doors.length, '1 folha visual por vão do plano');
-  // painel + travessas + maçaneta existem na cena (espessura .09 do painel)
+  // painel + travessas + maçaneta existem na cena — fundidos por material
+  // dentro da folha (veredito 2026-12-14, performance): cada folha tem
+  // 2–3 meshes com geometria real (bounding box de porta).
   let panels = 0;
-  reg.group.traverse((o) => { if (o.isMesh && o.geometry?.parameters?.depth === 0.09) panels++; });
-  assert.ok(panels >= reg.doors.size, `painéis de folha presentes (${panels})`);
+  for (const h of reg.doors.values()) {
+    assert.ok(h.leaf.children.length >= 2, 'folha com peças fundidas presentes');
+    panels += h.leaf.children.length;
+  }
+  assert.ok(panels >= reg.doors.size * 2, `peças de folha presentes (${panels})`);
   // animator: alvo aberto converge para openAngle com o SINAL da dobradiça
   const h = reg.doors.values().next().value;
   h.target = DOOR_MECH.openAngle;

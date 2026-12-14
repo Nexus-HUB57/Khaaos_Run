@@ -268,17 +268,24 @@ test('cascas substituem a caixa sólida: sem box duplicado, sem cap, collider in
     assert.equal(solidBoxes.length, 0, `${s.kind}: caixa sólida removida em favor da casca`);
     assert.ok(s.kind !== 'monolith' || true, 'monolito permanece caixa');
   }
-  // estruturas SEM casca continuam com a caixa sólida direta na cena
+  // estruturas SEM casca continuam sólidas — fundidas por material no
+  // grupo 'structures' (veredito 2026-12-14, performance): a geometria da
+  // caixa vive na malha fundida, cobrindo a pegada da estrutura.
   const plain = layout.structures.filter((s) => !registry.shells.has(s) && s.kind !== 'container');
   assert.ok(plain.length > 0, 'há estruturas fora do conjunto de cascas');
+  const structGroup = scene.children.find((o) => o.name === 'structures');
+  assert.ok(structGroup, 'grupo structures presente');
+  assert.ok(structGroup.children.length >= 3 && structGroup.children.length <= 16,
+    `estruturas fundidas por material (${structGroup.children.length} meshes)`);
   for (const s of plain.slice(0, 5)) {
-    const solid = scene.children.filter((o) =>
-      o.isMesh
-      && o.geometry?.parameters?.width === s.w
-      && o.geometry?.parameters?.height === s.h
-      && o.geometry?.parameters?.depth === s.d
-      && Math.abs(o.position.x - s.x) < .01 && Math.abs(o.position.z - s.z) < .01);
-    assert.equal(solid.length, 1, `${s.kind}: caixa sólida preservada`);
+    const covered = structGroup.children.some((o) => {
+      if (!o.isMesh) return false;
+      o.geometry.computeBoundingBox();
+      const b = o.geometry.boundingBox;
+      return s.x >= b.min.x - 1 && s.x <= b.max.x + 1 && s.z >= b.min.z - 1 && s.z <= b.max.z + 1
+        && b.max.y >= s.yMin + s.h - .6;
+    });
+    assert.ok(covered, `${s.kind}: caixa sólida preservada (fundida)`);
   }
   // colliders do layout NUNCA mudaram (contrato da Fase 23)
   const fresh = getWorldLayout('4242', 'CIGKV');

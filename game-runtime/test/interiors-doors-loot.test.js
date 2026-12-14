@@ -402,12 +402,19 @@ test('buildScene: doorPanels registrados (id → grupo) e painel completo (6 pe�
     for (const [doorId, h] of reg.doors) {
       assert.ok(doorId.startsWith('door-'), `${id}: id canônico`);
       // h: controlador de animação { pivot, leaf, openSign, current, target, broken }
-      assert.ok(h.leaf.children.length === 5, `${id}: painel+2 travessas+diagonal+maçaneta`);
+      // Veredito 2026-12-14: peças da folha fundem por material dentro da
+      // própria folha (5 peças → 2–3 meshes, mesma geometria).
+      assert.ok(h.leaf.children.length >= 2 && h.leaf.children.length <= 3,
+        `${id}: folha fundida por material (${h.leaf.children.length} meshes)`);
       assert.ok(h.pivot.children.includes(h.leaf), `${id}: folha pendurada no pivô da dobradiça`);
       assert.equal(h.current, 0, `${id}: fechada no spawn`);
-      const panel = h.leaf.children[0];
-      const p = panel.geometry.parameters;
-      assert.ok(p.height >= 2.2, `${id}: folha da base à verga`);
+      let leafTop = 0;
+      h.leaf.traverse((o) => {
+        if (!o.isMesh) return;
+        o.geometry.computeBoundingBox();
+        leafTop = Math.max(leafTop, o.geometry.boundingBox.max.y + o.position.y);
+      });
+      assert.ok(leafTop >= 2.2, `${id}: folha da base à verga (${leafTop.toFixed(2)} m)`);
 
     }
   }
