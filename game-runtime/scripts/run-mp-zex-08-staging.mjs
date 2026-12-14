@@ -125,7 +125,11 @@ function makeObstacleGrid(layout) {
   const min = -200;
   const count = 201;
   const blockers = [
-    ...(layout.baseColliders ?? layout.colliders ?? []),
+    // Física final (colisão sólida 2026-12-14): baseColliders são os
+    // sólidos pré-hollow SEM os derivados (dressing/props/heróis sólidos);
+    // planejar por eles roteava o jogador através de parede sólida
+    // (mesmo bug do MP-ZEX-09).
+    ...(layout.colliders ?? []),
     ...(layout.doors ?? []).map(doorBoxCollider).filter(Boolean),
   ].filter((box) => (box.yMin ?? 0) <= 1.2);
   const blocked = new Uint8Array(count * count);

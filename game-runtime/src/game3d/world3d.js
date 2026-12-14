@@ -30,7 +30,7 @@ import {
   windowsTexture, crateTexture, grassBladeTexture, cloudTexture,
   roadMaterial, sidewalkMaterial, crosswalkTexture, barrelMaterial,
   sandbagMaterial, palletMaterial, signTexture, mountainTexture, contactShadowTexture,
-  biomeSurfaceProfile, weatheredFamily, weatheredTint, weatheredVariantIndex,
+  biomeSurfaceProfile, weatheredFamily, weatheredTint, weatheredVariantIndex, scaleBoxUVs,
 } from './textures3d.js';
 import { createLootMesh, createTerminalMesh } from './entities3d.js';
 // Fase 31 — vegetação de produção: árvores por arquétipo de mundo, arbustos
@@ -1263,13 +1263,12 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
 
   // ---- estruturas ----
   const surface = biomeSurfaceProfile(scenario.id);
-  // Cidade fantasma (veredito 2026-12-14): estrutura de Barburhen usa a
-  // parede de reboco caído/tijolo/escorrimento em escala grande + UV em
-  // metros reais — o concreto genérico esticado lia "amador/artificial".
-  const ghost = scenario.id === 'Barburhen';
-  const concrete = ghost ? ghostWallMaterial('#8d8578') : concreteMaterial(2.2);
-  const concrete2 = ghost ? ghostWallMaterial('#7c766a') : concreteMaterial(1.4);
-  if (ghost) for (const m of [concrete, concrete2]) m.userData.ghostWall = true;
+  // Cidade fantasma (vereditos 2026-12-14, união #521+#522): a parede de
+  // Barburhen é a família weathered (abaixo) com UV em metros reais
+  // (userData.ghostWall + scaleBoxUVs) — concreto genérico aqui é só o
+  // baseline dos outros mundos, sobrescrito em Barburhen.
+  const concrete = concreteMaterial(2.2);
+  const concrete2 = concreteMaterial(1.4);
   const metalRust = metalMaterial('#7a4a2b');
   const metalBlue = metalMaterial('#31556b');
   const metalGreen = metalMaterial('#3d5a3a');
@@ -1316,8 +1315,11 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
     const concreteFam = fam('concrete', '#8d8a84', 2.2);
     const ruinFam = fam('ruin', '#948b78', 1.8, { rough: .97 });
     const metalFam = fam('metal', '#b0aca6', 1.8, { rough: .66, metal: .3 });
+    // contrato #521: parede fantasma = UV em metros reais (scaleBoxUVs
+    // nos boxes/caps), marcado nas famílias e nos clones tingidos.
     mats.barrack = mats.tower = mats.wall = concreteFam;
     mats.hangar = mats.barrier = tinted(concreteFam, '#b3aca0');
+    for (const m of [...concreteFam, ...ruinFam, ...mats.hangar]) m.userData.ghostWall = true;
     mats.ruin = ruinFam;
     mats.warehouse = mats.silo = tinted(metalFam, '#6a7076', { rough: .62 });
     mats.depot = tinted(metalFam, '#a06844', { rough: .7 });
@@ -1434,7 +1436,10 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
       structGroup.add(mesh);
     }
     if (s.h >= 6 && s.kind !== 'monolith' && !shellSpec) { // Fase 23 — cascas têm teto próprio
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(s.w * 1.04, .5, s.d * 1.04), matFor(s, mats.wall));
+      const capMat = matFor(s, mats.wall);
+      const capGeo = new THREE.BoxGeometry(s.w * 1.04, .5, s.d * 1.04);
+      if (capMat?.userData?.ghostWall) scaleBoxUVs(capGeo, s.w * 1.04, .5, s.d * 1.04);
+      const cap = new THREE.Mesh(capGeo, capMat);
       cap.position.set(s.x, s.yMin + s.h + .25, s.z);
       cap.rotation.y = s.rot ?? 0; // tampa acompanha a pegada girada (colisão 2026-12-14)
       cap.castShadow = true; cap.receiveShadow = true;

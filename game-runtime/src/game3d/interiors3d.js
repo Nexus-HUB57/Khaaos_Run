@@ -25,7 +25,7 @@ import * as THREE from 'three';
 import { SeededRng } from '../shared/rng.js';
 import {
   plankMaterial, concreteMaterial, crateTexture, barrelMaterial,
-  palletMaterial, sandbagMaterial, signTexture, weatheredFamily, weatheredTint, weatheredVariantIndex,
+  palletMaterial, sandbagMaterial, signTexture, weatheredFamily, weatheredTint, weatheredVariantIndex, scaleBoxUVs,
 } from './textures3d.js';
 import { ACCENTS, MEZZ, DOOR_MECH, interiorDressing, doorMaterialOf } from './interiorsPlan.js';
 
@@ -67,8 +67,11 @@ function sharedMaterials(scenario, q = {}) {
   // ruína/telhado são clones tingidos da família ruin
   const wallVariants = fam('concrete', '#8d8a84', 2.2);
   const ruinBase = fam('ruin', '#948b78', 1.8, { rough: .97 });
+  // contrato #521 (UV em metros): variantes da casca marcadas p/ o
+  // box() aplicar scaleBoxUVs quando ghostWall.
   const ruinVariants = ruinBase?.map((m) => weatheredTint(m, '#c4bcae')) ?? null;
   const roofVariants = ruinBase?.map((m) => weatheredTint(m, '#655f58', { rough: .95 })) ?? null;
+  for (const m of [...(wallVariants ?? []), ...(ruinVariants ?? []), ...(roofVariants ?? [])]) m.userData.ghostWall = true;
   return {
     wall: wallVariants?.[0] ?? concreteMaterial(1.6),
     wallVariants,

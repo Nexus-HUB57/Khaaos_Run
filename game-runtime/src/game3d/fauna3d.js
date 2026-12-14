@@ -1007,6 +1007,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       band.position.set(item.x, item.height, item.z);
       band.userData.species = 'seagull';
       band.userData.showcase = !!item.showcase;
+      if (item.showcase) band.scale.setScalar(1.4); // escala vitrine (união #521+#522)
       band.userData.band = true;
       const birds = [];
       for (let b = 0; b < item.birds; b++) {
@@ -1177,6 +1178,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       band.position.set(item.x, item.height, item.z);
       band.userData.species = item.kind;
       band.userData.showcase = !!item.showcase;
+      if (item.showcase) band.scale.setScalar(1.4); // escala vitrine (união #521+#522)
       band.userData.band = true;
       const birds = [];
       for (let b = 0; b < item.birds; b++) {
