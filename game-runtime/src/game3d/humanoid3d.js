@@ -534,8 +534,28 @@ export async function createHumanoidBody({ avatarId } = {}) {
   clone.rotation.y = HUMANOID_MODEL_YAW;       // rigs Tripo olham +Z → pivô expõe −Z
   normalizeAvatarScale(clone);
   fitAvatarToGround(clone);
+  // Upgrade avatares (2026-12-14): material do GLB sem brilho de plástico.
+  // Os materiais do asset Tripo vêm com roughness baixo/metalness alto p/
+  // tecido e pele — sob o sol do ring o operativo lia como boneco de
+  // vinil. Clona o material POR CORPO (o asset em cache não é mutado) e
+  // prende os valores em faixa de tecido/pele/equipamento fosco.
+  const polished = new Map();
+  const polishMaterial = (m) => {
+    if (!m || !m.isMeshStandardMaterial) return m;
+    if (!polished.has(m)) {
+      const c = m.clone();
+      c.roughness = Math.min(0.94, Math.max(0.58, c.roughness ?? 0.8));
+      c.metalness = Math.min(0.32, c.metalness ?? 0);
+      c.envMapIntensity = 0.55;
+      polished.set(m, c);
+    }
+    return polished.get(m);
+  };
   clone.traverse((n) => {
-    if (n.isMesh || n.isSkinnedMesh) { n.castShadow = true; n.receiveShadow = true; }
+    if (n.isMesh || n.isSkinnedMesh) {
+      n.castShadow = true; n.receiveShadow = true;
+      n.material = Array.isArray(n.material) ? n.material.map(polishMaterial) : polishMaterial(n.material);
+    }
     if (n.isObject3D) n.userData.avatarAsset = avatarId; // exclusão das rotinas de ocultação
   });
   // pivô limpo: rotation.y = 0 (animateHumanoid gerencia x/z); o π vive no clone

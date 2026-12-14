@@ -12,6 +12,13 @@
 //   • van com cabine + baú alto e linha de portas traseiras.
 // Determinístico (sem Math.random) e puramente visual: nada de colisores —
 // a sim continua autoritativa (mesmo contrato da Fase 8).
+//
+// IDENTIDADE 2026-12-13 (veredito Lucas: "veículos quadrados não realistas"):
+// o casco era UMA caixa de arestas retas. Agora o casco é um perfil lateral
+// extrudado (nariz inclinado, traseira afilada, linha de cintura), com
+// caixas de roda escuras atrás das rodas, saia lateral, espelhos, linhas de
+// porta e variação determinística de escala/ferrugem por instância — mesma
+// placement, mesmo instancing, +4 draw calls por tipo.
 import * as THREE from 'three';
 import { frustumPrism } from './prisms3d.js';
 
@@ -48,9 +55,54 @@ export function windshieldSlope(profile) {
   return Math.atan2(c.h, (c.lB - c.lT) / 2);
 }
 
+
+/**
+ * Casco afilado (identidade 2026-12-13): perfil lateral extrudado na largura
+ * do casco — nariz inclinado p/ baixo, cintura alta no meio, traseira
+ * afilada. Substitui a caixa única que lia "quadrada" de qualquer ângulo.
+ * Origem no centro do casco (mesma âncora da caixa: y = hull.y no placement).
+ */
+export function hullGeometry(profile) {
+  const { w, h, l } = profile.hull;
+  const hl = l / 2, hh = h / 2;
+  // perfil (z, y) horário a partir do nariz inferior; frente = -z
+  const prof = [
+    [-hl, -hh + h * .18],            // nariz baixo recuado
+    [-hl + l * .06, hh - h * .34],   // frente inclinada
+    [-hl + l * .3, hh],              // base do para-brisa / cintura
+    [hl - l * .24, hh],              // cintura até a traseira
+    [hl - l * .03, hh - h * .3],     // traseira afilada
+    [hl, -hh + h * .22],             // para-choque traseiro recuado
+    [hl - l * .08, -hh],             // fundo traseiro
+    [-hl + l * .1, -hh],             // fundo dianteiro
+  ];
+  const hw = w / 2, taper = .92;     // largura afila nas pontas (planta)
+  const pos = [], idx = [];
+  // dois anéis: x=-hw (esq) e x=+hw (dir); pontas com taper via escala z->x
+  for (const sx of [-1, 1]) {
+    for (const [z, y] of prof) {
+      const endK = Math.abs(z) / hl;              // 0 centro → 1 ponta
+      pos.push(sx * hw * (1 - (1 - taper) * endK * endK), y, z);
+    }
+  }
+  const n = prof.length;
+  for (let i = 0; i < n; i++) {
+    const a = i, b = (i + 1) % n, c = n + i, d = n + ((i + 1) % n);
+    idx.push(a, c, b, b, c, d);                   // laterais
+  }
+  // tampas laterais (leque a partir do vértice 0)
+  for (let i = 1; i < n - 1; i++) idx.push(0, i + 1, i);
+  for (let i = 1; i < n - 1; i++) idx.push(n, n + i, n + i + 1);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
 /** Roda cilíndrica (eixo ao longo do X local) — geometria compartilhada. */
 function wheelGeometry(r, w) {
-  const g = new THREE.CylinderGeometry(r, r, w, 12);
+  const g = new THREE.CylinderGeometry(r, r, w, 10);
   g.rotateZ(Math.PI / 2);      // eixo Y → X (rola no plano XY do veículo)
   return g;
 }
@@ -71,6 +123,8 @@ export function buildTrafficVehicles(scene, placements) {
   const bumperMat = new THREE.MeshStandardMaterial({ color: '#191b1f', roughness: .6, metalness: .3 });
   const headMat = new THREE.MeshStandardMaterial({ color: '#fff4d6', emissive: '#ffe9b0', emissiveIntensity: 1.1, roughness: .25 });
   const tailMat = new THREE.MeshStandardMaterial({ color: '#5c0f14', emissive: '#ff2d38', emissiveIntensity: 1.15, roughness: .3 });
+  const archMat = new THREE.MeshStandardMaterial({ color: '#0a0b0c', roughness: .95 }); // caixa de roda
+  const trimMat = new THREE.MeshStandardMaterial({ color: '#14161a', roughness: .55, metalness: .35 }); // saia/espelho/linha
 
   for (const type of ['car', 'van']) {
     const list = placements.filter((t) => t.type === type);
@@ -79,7 +133,7 @@ export function buildTrafficVehicles(scene, placements) {
     const p = VEHICLE_PROFILES[type];
     const n = list.length;
     const paintedMat = new THREE.MeshStandardMaterial({ roughness: .34, metalness: .62 });
-    const paint = new THREE.InstancedMesh(new THREE.BoxGeometry(p.hull.w, p.hull.h, p.hull.l), paintedMat, n);
+    const paint = new THREE.InstancedMesh(hullGeometry(p), paintedMat, n);
     // capô/tampa (car) ou baú (van) também pintados na cor da instância
     const lidSpec = type === 'car'
       ? { a: p.hoodLid, b: p.trunkLid }
@@ -101,20 +155,33 @@ export function buildTrafficVehicles(scene, placements) {
     if (type === 'van' && p.doorsLine) {
       doors = new THREE.InstancedMesh(new THREE.BoxGeometry(p.doorsLine.w, p.doorsLine.h, p.doorsLine.d), bumperMat, n);
     }
+    // identidade: caixas de roda (disco escuro atrás de cada roda), saia
+    // lateral, espelhos e linhas de porta — leitura automotiva à distância
+    const arches = new THREE.InstancedMesh(wheelGeometry(p.wheel.r * 1.18, .04), archMat, n * 4);
+    const skirts = new THREE.InstancedMesh(new THREE.BoxGeometry(.05, .14, p.hull.l * .62), trimMat, n * 2);
+    const mirrors = new THREE.InstancedMesh(new THREE.BoxGeometry(.07, .11, .16), trimMat, n * 2);
+    const doorLines = new THREE.InstancedMesh(new THREE.BoxGeometry(.03, p.hull.h * .72, .035), trimMat, n * 4);
 
     list.forEach((t, i) => {
       const cos = Math.cos(t.rot), sin = Math.sin(t.rot);
+      // variação anti-cópia determinística: escala ±4% e ferrugem (mistura
+      // p/ marrom de óxido) — frota abandonada, não clones de fábrica
+      const hash = ((i + 1) * 2654435761 >>> 0) / 4294967296;
+      const vs = .96 + hash * .08;
       const at = (lx, ly, lz) => {
-        dummy.position.set(t.x + cos * lx + sin * lz, ly, t.z - sin * lx + cos * lz);
+        dummy.position.set(t.x + cos * lx * vs + sin * lz * vs, ly * vs, t.z - sin * lx * vs + cos * lz * vs);
       };
       const place = (mesh, li, lx, ly, lz, extraRotX = 0) => {
         at(lx, ly, lz);
         dummy.rotation.set(extraRotX, t.rot, 0);
-        dummy.scale.setScalar(1);
+        dummy.scale.setScalar(vs);
         dummy.updateMatrix();
         if (li >= 0) mesh.setMatrixAt(li, dummy.matrix);
       };
-      const color = new THREE.Color(CAR_COLORS[t.color % CAR_COLORS.length]);
+      const rust = ((i + 7) * 40503 >>> 0) / 65536 % 1;
+      const color = new THREE.Color(CAR_COLORS[t.color % CAR_COLORS.length])
+        .lerp(new THREE.Color('#6e4526'), rust * .38)
+        .multiplyScalar(.82 + hash * .3);
       place(paint, i, 0, p.hull.y, 0);
       paint.setColorAt(i, color);
       // capô/tampa-malas/baú: o z do spec é deslocamento local ao veículo
@@ -126,11 +193,25 @@ export function buildTrafficVehicles(scene, placements) {
       }
       place(cabin, i, 0, p.cabin.y, p.cabin.z);
       place(roof, i, 0, p.roof.y, p.roof.z);
+      roof.setColorAt(i, color); // teto na cor do corpo (antes: branco p/ todos)
       let wi = i * 4;
       for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
         place(wheels, wi, sx * (p.wheel.track / 2), p.wheel.r, sz * (p.wheel.base / 2));
         place(rims, wi, sx * (p.wheel.track / 2 + .01), p.wheel.r, sz * (p.wheel.base / 2));
+        place(arches, wi, sx * (p.hull.w / 2 - .03), p.wheel.r, sz * (p.wheel.base / 2));
         wi++;
+      }
+      let ti2 = i * 2;
+      for (const sx of [-1, 1]) {
+        place(skirts, ti2, sx * (p.hull.w / 2 - .01), .2, 0);
+        place(mirrors, ti2, sx * (p.cabin.wB / 2 + .09), p.cabin.y + p.cabin.h * .62, p.cabin.z - p.cabin.lB / 2 + .18);
+        ti2++;
+      }
+      let di2 = i * 4;
+      for (const sx of [-1, 1]) {
+        for (const dz of [-.52, .48]) {
+          place(doorLines, di2++, sx * (p.hull.w / 2 + .005), p.hull.y, p.cabin.z + dz * (type === 'van' ? .7 : 1));
+        }
       }
       // faróis no nariz do casco; lanternas na traseira real (baú na van)
       const tailZ = (type === 'van' && p.cargo)
@@ -146,7 +227,7 @@ export function buildTrafficVehicles(scene, placements) {
       if (doors) place(doors, i, 0, p.doorsLine.y, p.doorsLine.z);
     });
 
-    const meshes = [paint, lidA, lidB, cabin, roof, wheels, rims, heads, tails, bumpers, doors].filter(Boolean);
+    const meshes = [paint, lidA, lidB, cabin, roof, wheels, rims, heads, tails, bumpers, doors, arches, skirts, mirrors, doorLines].filter(Boolean);
     for (const m of meshes) {
       m.castShadow = true; m.receiveShadow = true;
       m.instanceMatrix.needsUpdate = true;
@@ -156,6 +237,7 @@ export function buildTrafficVehicles(scene, placements) {
     paint.instanceColor.needsUpdate = true;
     if (lidA.instanceColor) lidA.instanceColor.needsUpdate = true;
     if (lidB?.instanceColor) lidB.instanceColor.needsUpdate = true;
+    if (roof.instanceColor) roof.instanceColor.needsUpdate = true;
   }
   return stats;
 }

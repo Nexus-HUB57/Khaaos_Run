@@ -45,9 +45,11 @@ test('GROUND_BIOMES: 5 mundos congelados com física de solo própria', () => {
     assert.ok(p.strength >= .8 && p.strength <= 2, `${id}: relevo plausível (${p.strength})`);
   }
   assert.equal(Object.isFrozen(GROUND_BIOMES), true, 'registro congelado');
-  // assinaturas físicas: neve compacta desliza; areia cede; basalto é áspero
-  assert.ok(GROUND_BIOMES.Barburhen.rough < GROUND_BIOMES.CIGKV.rough, 'neve menos rugosa que savana');
-  assert.ok(GROUND_BIOMES.Arukheea.rough > GROUND_BIOMES.Barburhen.rough, 'areia mais fosca que neve');
+  // assinaturas físicas: barro rachado/musgo é fosco e áspero (identidade
+  // 2026-12-13 — a neve da F49 saiu do cânone W1); areia cede; basalto áspero
+  assert.ok(GROUND_BIOMES.Barburhen.rough > GROUND_BIOMES.CIGKV.rough, 'barro/musgo mais fosco que savana');
+  assert.ok(GROUND_BIOMES.Arukheea.rough > GROUND_BIOMES.Barburhen.rough, 'areia mais fosca que barro');
+  assert.match(GROUND_BIOMES.Barburhen.label, /barro rachado · musgo/, 'rótulo canônico W1 (sem neve)');
   assert.ok(GROUND_BIOMES.Ckesalth.strength > GROUND_BIOMES.Arukheea.strength, 'basalto com relevo mais forte que areia');
 });
 
@@ -65,9 +67,9 @@ test('groundMaterial por bioma: roughness/relevo do registro + par PBR (map+norm
     assert.ok(m.map, `${id}: color map presente`);
     assert.ok(m.normalMap, `${id}: normal map presente`);
   }
-  const snow = groundMaterial(2, null, 'Barburhen');
+  const mud = groundMaterial(2, null, 'Barburhen');
   const sand = groundMaterial(2, null, 'Arukheea');
-  assert.notEqual(snow.roughness, sand.roughness, 'neve e areia não compartilham solo');
+  assert.notEqual(mud.roughness, sand.roughness, 'barro e areia não compartilham solo');
   const tinted = groundMaterial(2, '#886644', 'CIGKV');
   assert.ok(tinted.color, 'tint externo ainda aceito (IBL/legado)');
   assert.equal(groundMaterial(2, null, 'X-99').roughness, GROUND_BIOMES.CIGKV.rough, 'bioma desconhecido → savana');

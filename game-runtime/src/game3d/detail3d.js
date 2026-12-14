@@ -237,12 +237,64 @@ export function propPlacements(layout, { seed = 'props', density = 1 } = {}) {
       }
     }
     // Pequenos montes soltos quebram áreas vazias entre vias e pátios.
-    for (let i = 0; i < Math.round(24 * density); i++) {
-      const x = (rng.next() - .5) * 380, z = (rng.next() - .5) * 380;
+    // Fase 12.1 — contagem × área e vão do mundo ampliado (instanciado).
+    const rubbleSpan = (layout.size ?? 400) - 20;
+    for (let i = 0; i < Math.round(24 * density * linearScaleFor(layout.scenarioId) ** 2); i++) {
+      const x = (rng.next() - .5) * rubbleSpan, z = (rng.next() - .5) * rubbleSpan;
       push('rubble', x, z, rng.next() * Math.PI * 2, .45 + rng.next() * .65);
     }
   }
   return out;
+}
+
+// P0.2 itens 5/8 + P1.1–P1.5 — PALETA ASSINATURA do dressing natural.
+// Antes, pedra/tronco/toco tinham EXATAMENTE as mesmas três cores nos cinco
+// mundos e a samambaia só mudava em Priadus/Ckesalth: qualquer pedra servia
+// para qualquer mundo. Agora cada material de chão carrega a assinatura do
+// cânone — concreto militar e madeira de oficial (CIGKV), concreto com musgo
+// vivo e madeira encharcada (Barburhen), pedra de templo com limo e mangue
+// retorcido (Priadus), mesa estratificada cor de areia e palmeira seca
+// (Ckesalth), pedra da prisão e palha carbonizada (Arukheea). Três variantes
+// por material mantêm a variação anti-cópia sem custo: são só tints de
+// instância, nenhum draw call ou textura novos (orçamento low-end intacto).
+const dressingPalette = (stone, fallenLog, stump, fern) => Object.freeze({
+  stone: Object.freeze(stone), fallenLog: Object.freeze(fallenLog),
+  stump: Object.freeze(stump), fern: Object.freeze(fern),
+});
+export const WORLD_DRESSING_PALETTES = Object.freeze({
+  CIGKV: dressingPalette(
+    ['#9a958a', '#8a8f98', '#a89f8d'], // concreto militar gasto (P1.1)
+    ['#6b4a2f', '#7a5636', '#5d3f28'], // madeira velha de casa de oficial
+    ['#77522f', '#654628', '#86603a'],
+    ['#5a6b3f', '#687a49', '#4c5c35'], // verde-oliva
+  ),
+  Barburhen: dressingPalette(
+    ['#6d8a52', '#597a42', '#7f9a5e'], // concreto tomado por musgo vivo #3E7A34 (P1.2)
+    ['#4e3b2a', '#5c4a30', '#423324'], // madeira encharcada de chuva ácida
+    ['#5a4630', '#4c3a28', '#68543a'],
+    ['#3e7a34', '#4c8a3e', '#356b2c'], // musgo/grama vivos, não verde morto
+  ),
+  Priadus: dressingPalette(
+    ['#46523f', '#394735', '#55634a'], // pedra de templo coberta de limo (P1.3)
+    ['#4a3220', '#3d2a1c', '#573d28'], // mangue retorcido
+    ['#503824', '#43301e', '#5e442c'],
+    ['#2e5238', '#3a6344', '#27452f'], // verde-pântano escuro e fechado
+  ),
+  Ckesalth: dressingPalette(
+    ['#c9a86f', '#b98d55', '#e0c48d'], // mesa estratificada / areia pálida #E8D9A8 (P1.4)
+    ['#a98a5f', '#96754e', '#bda06f'], // palmeira derrubada e ressecada
+    ['#b08f5c', '#9c7a4e', '#c2a26e'],
+    ['#8a7c4a', '#777044', '#9a8a54'], // capim seco de deserto
+  ),
+  Arukheea: dressingPalette(
+    ['#5a5a58', '#4c4f4c', '#6b6a63'], // pedra da prisão #5A5A58 (P1.5)
+    ['#3a2c22', '#2e241d', '#54402c'], // palha/madeira carbonizada
+    ['#463628', '#382c20', '#5a4632'],
+    ['#4a5d4e', '#576c5a', '#3f5043'], // verde costeiro cinzento do porto encoberto
+  ),
+});
+export function dressingPaletteFor(scenarioId) {
+  return WORLD_DRESSING_PALETTES[scenarioId] ?? WORLD_DRESSING_PALETTES.CIGKV;
 }
 
 /**
@@ -270,16 +322,11 @@ export function naturalDressingPlacements(layout, {
     : layout.scenarioId === 'Ckesalth'
       ? [['stone', .58], ['fallenLog', .19], ['stump', .13], ['fern', .10]]
       : layout.scenarioId === 'Barburhen'
-        ? [['stone', .38], ['fallenLog', .34], ['stump', .16], ['fern', .12]]
+        // cidade fantasma: samambaia/musgo dominam; tronco/toco (caros em
+        // tris) raleiam e financiam a microgeometria do primeiro quadro
+        ? [['stone', .3], ['fallenLog', .24], ['stump', .12], ['fern', .34]]
         : [['stone', .32], ['fallenLog', .25], ['stump', .15], ['fern', .28]];
-  const palette = {
-    stone: ['#786f64', '#8b8174', '#625f5a'],
-    fallenLog: ['#604a35', '#70583d', '#524536'],
-    stump: ['#70583d', '#5b4936', '#806543'],
-    fern: layout.scenarioId === 'Priadus' ? ['#416347', '#527455', '#355c43']
-      : layout.scenarioId === 'Ckesalth' ? ['#777044', '#8a7c4a', '#665f39']
-        : ['#536b42', '#637b4c', '#455b39'],
-  };
+  const palette = dressingPaletteFor(layout.scenarioId);
   const radius = { stone: .58, fallenLog: 1.45, stump: .48, fern: .72 };
   const out = [];
   const blockedByRoad = (x, z) => roads.some((r) =>
@@ -290,7 +337,7 @@ export function naturalDressingPlacements(layout, {
   while (out.length < target && attempts++ < target * 80) {
     const x = (rng.next() - .5) * ((layout.size ?? 400) - 22);
     const z = (rng.next() - .5) * ((layout.size ?? 400) - 22);
-    if (!freeForNaturalDressing(x, z, colliders)) continue;
+    if (!freeForNaturalDressing(x, z, colliders, (layout.size ?? 400) / 2 - 11)) continue;
     if (districts.some((region) => Math.hypot(x - region.cx, z - region.cz) <= region.r + 4)) continue;
     if (loot.some((item) => Math.hypot(x - item.x, z - item.z) <= 4.2)) continue;
     if (blockedByRoad(x, z) || nearAvoid(x, z)) continue;
@@ -316,8 +363,10 @@ export function naturalDressingPlacements(layout, {
 // O maior item (tronco) alcança ~1,51m do centro na escala máxima; 2m de
 // margem AABB deixam tolerância adicional mesmo quando o tronco está rotacionado.
 const NATURAL_COLLIDER_MARGIN = 2.0;
-function freeForNaturalDressing(x, z, colliders) {
-  return Math.abs(x) <= 189 && Math.abs(z) <= 189
+function freeForNaturalDressing(x, z, colliders, bound = 189) {
+  // Fase 12.1 — o bound acompanha o mundo (189 na escala 1×; 436 no 5×):
+  // sem isso o alvo ×5 do dressing natural nunca era alcançado fora do centro.
+  return Math.abs(x) <= bound && Math.abs(z) <= bound
     && colliders.every((c) => c.yMin > .5
       || x < c.minX - NATURAL_COLLIDER_MARGIN || x > c.maxX + NATURAL_COLLIDER_MARGIN
       || z < c.minZ - NATURAL_COLLIDER_MARGIN || z > c.maxZ + NATURAL_COLLIDER_MARGIN);
@@ -337,7 +386,8 @@ export function trafficPlacements(layout, { seed = 'traffic', density = 1 } = {}
   const lootClear = (x, z) => (layout.lootSpots || []).every(l => Math.hypot(x - l.x, z - l.z) > 4.5);
   const out = [];
   const push = (type, x, z, rot, color) => {
-    if (Math.abs(x) > 196 || Math.abs(z) > 196) return;
+    // Fase 12.1 — tráfego até a borda do mundo (196 na escala 1×; 443 no 5×)
+    if (Math.abs(x) > (layout.size ?? 400) / 2 - 4 || Math.abs(z) > (layout.size ?? 400) / 2 - 4) return;
     if (!free(x, z) || !lootClear(x, z)) return;
     if (out.some(p => Math.hypot(p.x - x, p.z - z) < 9)) return; // um veículo não engarrafa o outro
     out.push({ type, x: +x.toFixed(2), z: +z.toFixed(2), rot: +rot.toFixed(3), color });
@@ -386,8 +436,9 @@ export function facadeDetails(s, { seed = 'facade' } = {}) {
   const frontZ = s.d >= s.w;
   const doorW = Math.min(2.2, (frontZ ? s.w : s.d) * .35);
   add('door', frontZ ? 'front' : 'right', 0, 0, doorW, 2.5, .12);
-  // placa do setor acima da porta
-  if (s.h >= 3 && (s.kind === 'barrack' || s.kind === 'warehouse' || s.kind === 'hangar' || s.kind === 'building')) {
+  // placa do setor acima da porta (Fase 12.1: estruturas canônicas de
+  // Barburhen — hospital/delegacia/posto de sniper — também ganham placa)
+  if (s.h >= 3 && (s.kind === 'barrack' || s.kind === 'warehouse' || s.kind === 'hangar' || s.kind === 'building' || s.canonicalType)) {
     add('sign', frontZ ? 'front' : 'right', 0, 2.9, Math.max(2.6, doorW * 1.6), .7, .1);
   }
   // faixas de janelas por andar (a partir de h>=4)

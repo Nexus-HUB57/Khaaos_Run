@@ -1,9 +1,11 @@
 {
   "online3d.js": "game-online3d",
   "main3d.js": "game-pack-00",
+  "dragFireGuard.js": "game-pack-00",
   "audio3d.js": "game-pack-00",
   "ambience3d.js": "game-pack-00",
   "audiomix.js": "game-pack-00",
+  "worldMusic.js": "game-pack-00",
   "convoyRide3d.js": "game-pack-00",
   "damageNumbers3d.js": "game-pack-00",
   "decals3d.js": "game-pack-00",
@@ -33,6 +35,7 @@
   "trainRide3d.js": "game-pack-01",
   "viewmode.js": "game-pack-01",
   "world3d.js": "game-pack-01",
+  "barburhenGhostTown3d.js": "game-pack-01",
   "assets3d.js": "game-pack-01",
   "districts3d.js": "game-pack-01",
   "detail3d.js": "game-pack-01",
@@ -66,6 +69,9 @@
   "worldmarks3d.js": "game-pack-02",
   "cull3d.js": "game-pack-02",
   "particles3d.js": "game-pack-02",
+  "hazards3d.js": "game-pack-02",
   "prisms3d.js": "game-pack-02",
-  "safeZone.js": "game-pack-02"
+  "safeZone.js": "game-pack-02",
+  "combat3d.js": "game-pack-01",
+  "passenger3d.js": "game-pack-01"
 }

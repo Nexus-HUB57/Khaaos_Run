@@ -21,6 +21,7 @@
 import * as THREE from 'three';
 import { SeededRng } from '../shared/rng.js';
 import { roadSegments } from './detail3d.js';
+import { mergeGeoms } from './vegetation3d.js'; // identidade: micro-dressing fundido
 import { frustumPrism } from './prisms3d.js';
 import { Emitter, getSharedParticles, bindParticleTicker } from './particles3d.js';
 import {
@@ -65,7 +66,7 @@ const KITS = {
     0: { tent: 3, flagmast: 2, holowall: 2, patioring: 1 },   // Pátio de Armamento
     1: { tirerow: 2, bleacher: 1, tent: 1 },           // Proving Grounds
     2: { bleacher: 1, flagmast: 2, ancienttree: 2, boulder: 3, stream: 2 }, // Parque Abandonado
-    3: { fanunit: 2, officerhouse: 4 },                // Urbano Denso (F66: vila abandonada das casas dos oficiais)
+    3: { fanunit: 2, officerhouse: 4, officerfence: 3, mudlane: 3 }, // Urbano Denso: vila abandonada, cercas e ruas de barro
     4: {},                                             // Terminal ZEX (praça limpa)
   },
   Barburhen: {
@@ -77,10 +78,18 @@ const KITS = {
     // F66 — DOCX de referência: "a floresta tomando a cidade, MUSGO e GRAMAS
     // por todos os lados, pouco concreto, pouco asfalto"; Parque com CORETO,
     // LAGO SECO e BANCOS QUEBRADOS; corpos estáticos (lore: não despawnam).
-    0: { stall: 3, billboard: 1, rubble: 3, burntcar: 1, deadtree: 1, skeleton: 1, collapse: 1, moss: 4, grasstuft: 10, rotcorpse: 1, crackasphalt: 2 },      // Área Urbana e Comercial — T74-opt T03: floresta engolindo o asfalto
-    1: { machinery: 1, snowpile: 2, snowpatch: 2, crater: 2, smokecolumn: 1, rail: 2, skeleton: 1, moss: 2, grasstuft: 3, silo: 2, container: 3, rotcorpse: 1 }, // Setor Industrial (estação) — T01 silos/containers + T04 corpos
-    2: { machinery: 2, snowpile: 1, deadtree: 2, rubble: 1, crater: 1, collapse: 1, gazebo: 1, brokenbench: 3, drylake: 1, moss: 4, grasstuft: 8, crackasphalt: 2, rotcorpse: 1 },     // Parque Abandonado — T03 rachaduras + T04 corpos
-    3: { machinery: 1, fanunit: 2, rubble: 2, smokecolumn: 1, burntcar: 1, skeleton: 1, moss: 2, grasstuft: 3, rotcorpse: 1 }, // Zona de Extração
+    // IDENTIDADE 2026-12-13 (veredito Lucas: "muito cinza, só espaços"):
+    // snowpile/snowpatch FORA (neve não é cânone W1 — barro rachado + musgo);
+    // kit densificado p/ a arena 5× (era contagem 1× espalhada em 5× área):
+    // patches instanciados (moss/crackasphalt) ×3–4, props de identidade ×2,
+    // grasstuft ×1,5 (item = 6 meshes; o volume de grama vive no campo LOD
+    // instanciado do world3d + scrub + cobertura de setor, não em draw calls).
+    // Rótulos corrigidos p/ o layout real: 1 = Extração/Estação (NE),
+    // 3 = Industrial (spawn do trem, SE).
+    0: { stall: 5, billboard: 2, rubble: 7, burntcar: 3, deadtree: 4, skeleton: 1, collapse: 1, moss: 14, grasstuft: 15, rotcorpse: 2, crackasphalt: 9 },        // Urbano/Comercial — floresta engolindo o pouco asfalto
+    1: { machinery: 3, crater: 5, smokecolumn: 2, rail: 4, skeleton: 1, moss: 10, grasstuft: 6, silo: 3, container: 6, rotcorpse: 2, crackasphalt: 6, deadtree: 3, rubble: 5 }, // Extração/Estação norte — trilhos, silos, containers
+    2: { machinery: 2, deadtree: 7, rubble: 4, crater: 3, collapse: 1, gazebo: 1, brokenbench: 6, drylake: 1, moss: 16, grasstuft: 13, crackasphalt: 6, rotcorpse: 2 },     // Parque Abandonado — coreto, lago seco, musgo dominante
+    3: { machinery: 3, fanunit: 4, rubble: 7, smokecolumn: 2, burntcar: 3, skeleton: 1, moss: 12, grasstuft: 8, rotcorpse: 2, crackasphalt: 8, deadtree: 3, container: 4 }, // Industrial — distrito do spawn: primeiro quadro com identidade
     4: {},
   },
   Priadus: {
@@ -91,24 +100,39 @@ const KITS = {
     // F66 — DOCX de referência: LAGO com "pontes em deterioração" + "pequenas
     // ilhas espalhadas" (ancorados ao espelho d'água, ver bloco canônico
     // adiante); "esqueletos e corpos apodrecendo em meio às folhagens".
-    0: { waterpool: 3, mudpatch: 2, mangrove: 2, hut: 1, walkway: 1, roots: 2, coral: 2, carnplant: 2, snaptrap: 2, mist: 2, lake: 1, skeleton: 1, rotcorpse: 1 },   // Área Pantanosa
-    1: { mangrove: 3, hut: 1, walkway: 1, mudpatch: 1, labdome: 1, fallenlog: 2, sporesac: 2, carnplant: 2, snaptrap: 1, mist: 2, skeleton: 1, rotcorpse: 1 }, // O Bosque
-    2: { waterpool: 1, walkway: 1, statue: 2, totem: 2, sporesac: 1, roots: 1, mist: 1, rotcorpse: 1 },             // Área de Caça
-    3: { templestep: 1, statue: 2, brazier: 2, fallenlog: 1, mist: 1 },                                // Templo Antigo
+    // Fase B (gráficos dos mundos, 2026-12-13) — DENSIDADE 57 → 92 colocados
+    // no kit (paridade Barburhen/CIGKV), só tipos já presentes no kit de
+    // Priadus e escalados por preset via dressingFactor (low 0,7 / medium
+    // 0,9 / high 1 — nada flat). A identidade fica explícita e posicionada:
+    // coral+mangue+flora carnívora na Pantanosa/Bosque, flora-armadilha e
+    // mangue também na Área de Caça (distrito do spawn), e o Templo Antigo
+    // deixa de ser templestep:1/statue:2/brazier:2 para virar lugar
+    // (degraus ×3, estátuas ×4, braseiros ×4, raízes/esporos tomando a pedra).
+    0: { waterpool: 3, mudpatch: 3, mangrove: 4, hut: 2, walkway: 2, roots: 2, coral: 3, carnplant: 3, snaptrap: 2, mist: 6, lake: 1, skeleton: 1, rotcorpse: 1 },   // Área Pantanosa (33)
+    1: { mangrove: 4, hut: 1, walkway: 2, mudpatch: 2, labdome: 2, fallenlog: 2, sporesac: 6, carnplant: 3, snaptrap: 1, mist: 2, skeleton: 1, rotcorpse: 1 }, // O Bosque (27)
+    2: { waterpool: 1, walkway: 1, statue: 2, totem: 3, sporesac: 3, roots: 2, carnplant: 2, mangrove: 1, mist: 1, rotcorpse: 1 },             // Área de Caça (17) — distrito do spawn: flora carnívora + mangue onde o jogador pousa
+    3: { templestep: 3, statue: 4, brazier: 4, fallenlog: 1, mist: 1, sporesac: 1, roots: 1 },                                // Templo Antigo (15) — lugar, não enfeite
     4: {},
   },
   Ckesalth: {
     // Diretiva (Mundos W3): resort murado, vilarejo beduíno, refinaria em chamas
     // e o cemitério de areia — óleo negro e ossos espalhados
     // T74 — README W3: "palmeiras DERRUBADAS" (fallenpalm) nos 3 setores de areia
-    0: { dune: 2, banner: 2, palmstump: 2, fallenpalm: 2, resortwall: 1, oilpool: 2 },  // Resort Abandonado
-    1: { tent: 2, campfire: 1, banner: 1, bones: 2, palmstump: 1, fallenpalm: 1 },      // Vilarejo Beduíno
-    2: { refinetower: 1, oiltank: 2, pipeline: 2, lavapatch: 2, minecart: 1, oilpool: 1, smokecolumn: 1 }, // Refinaria (F66: fumaça tóxica visível)
+    // Gráficos dos mundos (2026-12-13, Fase B): densidade 39 → 92 colocados
+    // (paridade com Barburhen), SÓ tipos que já estavam nos kits de Ckesalth
+    // e nas mesmas proibições canônicas (F70): quicksand só no Cemitério
+    // (R-SC-02), fallenpalm só nos 3 setores de areia (0/1/3), rotcorpse só
+    // no Cemitério, skyline sem montanhas/mar intocado (R-SC-01). O
+    // escalonamento é o dressingFactor existente (low 0,7 / medium 0,9 /
+    // high 1 — nada flat): tentativas low 62 / medium 86 / high 92.
+    0: { dune: 7, banner: 3, palmstump: 3, fallenpalm: 7, resortwall: 2, oilpool: 2 },  // Resort Abandonado — deserto plano, palmeiras caídas
+    1: { tent: 6, campfire: 2, banner: 4, bones: 4, palmstump: 3, fallenpalm: 5 },      // Vilarejo Beduíno — setor do spawn: detalhe onde o jogador olha
+    2: { refinetower: 3, oiltank: 6, pipeline: 6, lavapatch: 2, minecart: 2, oilpool: 3, smokecolumn: 2 }, // Refinaria — complexo (F66: fumaça tóxica visível)
     // F43 — README W3: "areia movediça" ganha o patch visual do terreno que
     // engole no setor canônico (a mecânica de afundamento segue UE5).
     // F66 — DOCX de referência: "os caídos são alimento dos abutres" no
     // Cemitério de Areia — corpo apodrecendo estático (mesh de lore).
-    3: { dune: 2, bones: 2, palmstump: 1, fallenpalm: 2, quicksand: 2, rotcorpse: 1 },                // Cemitério de Areia
+    3: { dune: 4, bones: 7, palmstump: 2, fallenpalm: 4, quicksand: 2, rotcorpse: 1 },                // Cemitério de Areia — ossos/banners dos caídos
     4: {},
   },
   Arukheea: {
@@ -118,12 +142,20 @@ const KITS = {
     // helicóptero de fuga, fábrica de óleo de baleia, marina com naufrágios.
     // Farol mantido; barris de óleo em chamas na marina (F48); aves carnicentas
     // (fauna3d) circulam o Cemitério das Baleias.
-    0: { palmtree: 3, burnthut: 2, strawhut: 1 },                              // Bosque dos Perdidos
+    // Gráficos W4 (2026-12-13) — densidade 30 → 92 colocados (paridade com
+    // Barburhen), SÓ tipos que já estavam no kit de Arukheea, escalados por
+    // preset via dressingFactor (low 64 / medium 85 / high 92 — nunca flat).
+    // oilbarrel entra também no distrito da fábrica (barris da fábrica de
+    // óleo de baleia, cânon DOCX); o resto adensa dentro do próprio setor.
+    // Emissores: barbwire 6 + whalefactory 2 = 8 ≤ teto de 12 do dressing —
+    // toda cerca em curto e toda chaminé mantém o emitter real de faíscas/
+    // fumaça mesmo em high.
+    0: { palmtree: 11, burnthut: 5, strawhut: 3 },                             // Bosque dos Perdidos (chalés de palha queimados entre palmeiras)
     // F66 — DOCX de referência: prisão ameaçadora — "mais arames farpados,
     // cercas em curto circuito e faíscas" (barbwire com ponta de energia).
-    1: { prisonwall: 2, prisonkeep: 1, heli: 1, lighthouse: 1, strawhut: 2, barbwire: 3 },  // Prisão do Sol da Noite + fuga
-    2: { whaleribs: 2, bones: 2, whalefactory: 1, strawhut: 1 },               // Fábrica / Cemitério das Baleias
-    3: { shipwreck: 2, palmtree: 2, burnthut: 1, oilbarrel: 3 },               // Marina Fantasma
+    1: { prisonwall: 12, prisonkeep: 2, heli: 1, lighthouse: 1, strawhut: 3, barbwire: 6 },  // Prisão do Sol da Noite + fuga (muros em sequência = perímetro, não muros soltos)
+    2: { whaleribs: 4, bones: 12, whalefactory: 2, strawhut: 2, oilbarrel: 3 }, // Fábrica / Cemitério das Baleias
+    3: { shipwreck: 7, palmtree: 8, burnthut: 4, oilbarrel: 6 },               // Marina Fantasma (naufrágios + barris em chamas)
     4: {},
   },
 };
@@ -133,7 +165,7 @@ const KITS = {
 // alucinógena) entram na MESMA gramática de patch de solo.
 // F48 — 'stream' (README CIGKV: "riachos" do Parque Abandonado) na mesma
 // gramática — faixa d'água alongada com margens.
-const PATCH_TYPES = new Set(['waterpool', 'mudpatch', 'snowpatch', 'lavapatch', 'runering', 'voidscorch', 'crater', 'oilpool', 'quicksand', 'mist', 'stream', 'patioring', 'moss', 'drylake', 'lake', 'crackasphalt']);
+const PATCH_TYPES = new Set(['waterpool', 'mudpatch', 'mudlane', 'snowpatch', 'lavapatch', 'runering', 'voidscorch', 'crater', 'oilpool', 'quicksand', 'mist', 'stream', 'patioring', 'moss', 'drylake', 'lake', 'crackasphalt']);
 
 /**
  * Placements determinísticos do dressing por cenário.
@@ -174,7 +206,10 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
 
   // tenta posicionar `n` unidades de `type` no anel do distrito
   const scatter = (district, type, n, { rMin = 14, rMax = null, sMin = 1, sMax = 1, tries = 26, gap = 3, size = 1, variant = null } = {}) => {
-    const R = rMax ?? Math.min(district.r + 6, 70);
+    // Fase 12.1 — o scatter acompanha o raio do distrito (68–72 m na escala
+    // 1×; 145–154 m no 5×): o teto fixo de 70 m concentrava o dressing no
+    // centro do distrito ampliado e deixava o anel externo vazio.
+    const R = rMax ?? district.r + 6;
     let placed = 0;
     for (let i = 0; i < n * tries && placed < n; i++) {
       const a = rng.next() * Math.PI * 2;
@@ -195,7 +230,7 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
     let placed = 0;
     for (let i = 0; i < n * tries && placed < n; i++) {
       const a = rng.next() * Math.PI * 2;
-      const r = 12 + rng.next() * (Math.min(district.r + 6, 70) - 12);
+      const r = 12 + rng.next() * (district.r + 6 - 12); // Fase 12.1 — idem scatter
       const x = district.cx + Math.cos(a) * r;
       const z = district.cz + Math.sin(a) * r;
       const pr = rMin + rng.next() * (rMax - rMin);
@@ -221,6 +256,7 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
           lake: { rMin: 5.5, rMax: 7.5, tries: 44 },
           drylake: { rMin: 4.4, rMax: 6.2, tries: 34 },
           moss: { rMin: 3.4, rMax: 5.4, tries: 30 },
+          mudlane: { rMin: 2.8, rMax: 4.8, tries: 36 },
           patioring: { rMin: 3.2, rMax: 4.4 },
         }[type] ?? {});
         continue;
@@ -274,6 +310,7 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
         brokenbench: { sMin: .9, sMax: 1.1, size: 1.4, gap: 5 },
         grasstuft: { sMin: .7, sMax: 1.3, size: .5, gap: 2.2 },
         officerhouse: { sMin: .95, sMax: 1.1, size: 3.2, gap: 12 },
+        officerfence: { sMin: .9, sMax: 1.1, size: 1.8, gap: 5.5 },
         barbwire: { sMin: 1, sMax: 1.1, size: 2.4, gap: 8 },
         rotcorpse: { sMin: .9, sMax: 1.1, size: 1.6, gap: 5 },
       }[type] ?? { sMin: .9, sMax: 1.25, size: 1.1, gap: 4.5 };
@@ -345,7 +382,7 @@ const SHADOW_SIZE = {
   // T74 — canon W3/W4/CIGKV
   fallenpalm: 3.0, burnthut: 2.2, prisonkeep: 2.6, heli: 2.4, whalefactory: 3.4, holowall: 2.0,
   // F66 — DOCX de referência
-  gazebo: 3.6, brokenbench: 1.6, grasstuft: .7, officerhouse: 4.4,
+  gazebo: 3.6, brokenbench: 1.6, grasstuft: .7, officerhouse: 4.4, officerfence: 2.1,
   brokenbridge: 4.4, isle: 2.4, rotcorpse: 1.8, barbwire: 2.6,
 };
 
@@ -358,12 +395,16 @@ const ST = (color, o = {}) => new THREE.MeshStandardMaterial({
 });
 
 // materiais compartilhados por build (uma cena por chamada)
-function sharedMaterials() {
+function sharedMaterials(scenarioId = null) {
   return {
     stone: ST('#9a948a', { rough: .92, flat: true }),
     stoneDark: ST('#6f6a62', { rough: .95, flat: true }),
-    wood: ST('#6e5433', { rough: .9 }),
-    woodDark: ST('#4e3a22', { rough: .92 }),
+    // cidade fantasma: madeira de Barburhen é APODRECIDA (textura com
+    // podridão/musgo/farpa), nunca cor sólida limpa
+    wood: scenarioId === 'Barburhen' ? plankMaterial(1, { rotten: true }) : ST('#6e5433', { rough: .9 }),
+    woodDark: scenarioId === 'Barburhen'
+      ? (() => { const m = plankMaterial(1, { rotten: true }).clone(); m.color = new THREE.Color('#9a8874'); return m; })()
+      : ST('#4e3a22', { rough: .92 }),
     steel: ST('#4c4f55', { metal: .6, rough: .45 }),
     rust: ST('#7a4a2b', { metal: .4, rough: .72 }),
     rubber: ST('#1c1d20', { rough: .95 }),
@@ -1041,11 +1082,11 @@ const BUILDERS = {
   },
   bones(m) {
     const g = new THREE.Group();
-    const rib = new THREE.Mesh(new THREE.TorusGeometry(.34, .045, 5, 10, Math.PI), m.bone);
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(.34, .045, 3, 8, Math.PI), m.bone); // W4 tris: toro enxuto (densidade 92 sem estourar o teto Low)
     rib.position.y = .18; rib.rotation.y = .4; rib.castShadow = true;
     const skull = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .26), m.bone);
     skull.position.set(.65, .11, .2); skull.rotation.y = .8; skull.castShadow = true;
-    const femur = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .8, 6), m.bone);
+    const femur = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .8, 5), m.bone);
     femur.rotation.z = Math.PI / 2; femur.rotation.y = -.6; femur.position.set(-.4, .06, -.25);
     g.add(rib, skull, femur);
     return g;
@@ -1069,7 +1110,7 @@ const BUILDERS = {
   // farol, caixas torácicas de baleia e casco de naufrágio
   palmtree(m) {
     const g = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.07, .12, 2.8, 7), m.palmTrunk);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.07, .12, 2.8, 6), m.palmTrunk);
     trunk.position.y = 1.4; trunk.rotation.z = .12; trunk.castShadow = true;
     g.add(trunk);
     for (let i = 0; i < 5; i++) {
@@ -1111,7 +1152,7 @@ const BUILDERS = {
   whaleribs(m) {
     const g = new THREE.Group();
     for (let i = 0; i < 4; i++) {
-      const rib = new THREE.Mesh(new THREE.TorusGeometry(.9 - i * .1, .06, 5, 12, Math.PI), m.bone);
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(.9 - i * .1, .06, 4, 8, Math.PI), m.bone); // W4 tris: era (5,12)=120 tris/costela
       rib.position.set(-.9 + i * .6, .5, 0);
       rib.rotation.y = Math.PI / 2;
       rib.castShadow = true;
@@ -1277,7 +1318,7 @@ const BUILDERS = {
     // círculo de estacas da costa pirata
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(.05, .07, 1.5, 5), frame);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(.05, .07, 1.5, 4), frame);
       post.position.set(Math.cos(a) * .85, .72, Math.sin(a) * .7);
       post.rotation.set(Math.sin(a) * .08, 0, -Math.cos(a) * .08);
       post.castShadow = true;
@@ -1309,18 +1350,18 @@ const BUILDERS = {
   // os cantos e chamas". variante 0=fechado enferrujado | 1=aberto com chama | 2=tombado
   oilbarrel(m, variant) {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, .88, 10), m.barrelRust);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(.32, .32, .88, 8), m.barrelRust);
     body.position.y = .44; body.castShadow = true;
     // aros reforçando (identidade industrial)
     for (const y of [.22, .66]) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(.33, .025, 5, 12), m.rust);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(.33, .025, 3, 8), m.rust); // W4 tris: era (5,12)=120 tris/aro
       ring.position.y = y; ring.rotation.x = Math.PI / 2;
       g.add(ring);
     }
     g.add(body);
     if (variant === 1) {
       // barril aberto: óleo negro visível + chama real (animator flames)
-      const oil = new THREE.Mesh(new THREE.CircleGeometry(.27, 10), m.oil);
+      const oil = new THREE.Mesh(new THREE.CircleGeometry(.27, 8), m.oil);
       oil.rotation.x = -Math.PI / 2; oil.position.y = .86;
       g.add(oil);
       const flame = new THREE.Mesh(new THREE.ConeGeometry(.14, .42, 6), m.fire.clone());
@@ -1454,7 +1495,7 @@ const BUILDERS = {
       g.add(straw);
     }
     // brasas sob a ruína (luz de fogo morto-vivo) — pulse: emissive respira
-    const ember = new THREE.Mesh(new THREE.SphereGeometry(.16, 6, 5), m.fire);
+    const ember = new THREE.Mesh(new THREE.SphereGeometry(.16, 5, 4), m.fire);
     ember.scale.set(1.4, .5, 1.1); ember.position.set(.1, .06, -.1);
     ember.name = 'ember';
     g.add(ember);
@@ -1480,7 +1521,7 @@ const BUILDERS = {
     }
     // grilhões na base (argolas vazias — os "gritos calados") — Fase 5 (gap 8): ferrugem, era m.steel
     for (const s of [-1, 1]) {
-      const shackle = new THREE.Mesh(new THREE.TorusGeometry(.1, .025, 5, 10), m.rust);
+      const shackle = new THREE.Mesh(new THREE.TorusGeometry(.1, .025, 3, 7), m.rust);
       shackle.rotation.x = Math.PI / 2; shackle.position.set(s * .8, .3, .6);
       g.add(shackle);
     }
@@ -1497,7 +1538,7 @@ const BUILDERS = {
   heli(m) {
     const g = new THREE.Group();
     g.name = 'heli';
-    const body = new THREE.Mesh(new THREE.SphereGeometry(.5, 9, 7), m.steel);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(.5, 8, 6), m.steel);
     body.scale.set(1, .75, 1.7); body.position.y = .62; body.castShadow = true;
     const tail = new THREE.Mesh(new THREE.CylinderGeometry(.07, .04, 1.4, 6), m.steel);
     tail.rotation.x = Math.PI / 2; tail.position.set(0, .7, -1.15); g.add(tail);
@@ -1522,11 +1563,11 @@ const BUILDERS = {
     shed.position.y = .75; shed.castShadow = shed.receiveShadow = true;
     const roof = new THREE.Mesh(new THREE.BoxGeometry(3.2, .12, 1.8), m.stoneDark);
     roof.position.y = 1.58; roof.rotation.z = .04; g.add(roof);
-    const chimney = new THREE.Mesh(new THREE.CylinderGeometry(.18, .22, 1.5, 8), m.rust);
+    const chimney = new THREE.Mesh(new THREE.CylinderGeometry(.18, .22, 1.5, 7), m.rust);
     chimney.position.set(1.15, 2.1, -.4); chimney.rotation.z = .08; chimney.castShadow = true;
     // F66 — a voluta ESTÁTICA saiu: a chaminé fumega de verdade (emitter de
     // partículas no buildDistrictDressing, boca em (1.28, 3.0, -.4) local).
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(.4, .4, .9, 10), m.rust);
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(.4, .4, .9, 8), m.rust);
     tank.rotation.z = Math.PI / 2; tank.position.set(-1.8, .4, .9); tank.castShadow = true;
     g.add(shed, roof, chimney, tank);
     return g;
@@ -1617,18 +1658,25 @@ const BUILDERS = {
   // nascendo das rachaduras do concreto/asfalto (o inverso da F58: a cidade
   // urbana PERDE asfalto para a natureza, como o cânon pede).
   grasstuft(m) {
-    const g = new THREE.Group();
-    const bladeGeo = new THREE.ConeGeometry(.032, .42, 4);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + (i % 3) * .35;
-      const blade = new THREE.Mesh(bladeGeo,
-        ST(i % 2 ? '#5d7a34' : '#6f8a3c', { rough: .92, flat: true }));
-      const tilt = .18 + (i % 4) * .07;
-      blade.position.set(Math.cos(a) * .09, .17, Math.sin(a) * .09);
-      blade.rotation.set(Math.cos(a) * tilt, 0, -Math.sin(a) * tilt);
-      blade.scale.y = .7 + (i % 3) * .3;
-      g.add(blade);
+    // identidade 2026-12-13: lâminas FUNDIDAS numa geometria (1 mesh/item,
+    // era 6 draw calls por tufo) — densificar sem multiplicar draw calls
+    if (!_grasstuftGeo) {
+      const parts = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + (i % 3) * .35;
+        const blade = new THREE.ConeGeometry(.032, .42, 4);
+        const tilt = .18 + (i % 4) * .07;
+        const mtx = new THREE.Matrix4()
+          .makeRotationFromEuler(new THREE.Euler(Math.cos(a) * tilt, 0, -Math.sin(a) * tilt))
+          .premultiply(new THREE.Matrix4().makeTranslation(Math.cos(a) * .09, .17, Math.sin(a) * .09))
+          .multiply(new THREE.Matrix4().makeScale(1, .7 + (i % 3) * .3, 1));
+        blade.applyMatrix4(mtx);
+        parts.push(blade);
+      }
+      _grasstuftGeo = mergeGeoms(parts);
     }
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(_grasstuftGeo, ST('#637f36', { rough: .92, flat: true })));
     return g;
   },
 
@@ -1640,7 +1688,7 @@ const BUILDERS = {
     const g = new THREE.Group();
     g.name = 'officerhouse';
     const burnt = variant === 1;
-    const wall = ST(burnt ? '#6e6254' : '#b0a898', { rough: .92, flat: true });
+    const wall = ST(burnt ? '#6e6254' : ['#b0a898', '#9eaa9d', '#b8a58f'][variant % 3], { rough: .92, flat: true });
     const body = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.9, 2.4), wall);
     body.position.y = .95; body.castShadow = body.receiveShadow = true;
     const roofL = new THREE.Mesh(new THREE.BoxGeometry(1.9, .09, 2.7), m.woodDark);
@@ -1661,12 +1709,44 @@ const BUILDERS = {
     }
     const door = new THREE.Mesh(new THREE.BoxGeometry(.72, 1.45, .06), m.woodDark);
     door.position.set(.15, .74, 1.21); door.rotation.y = .22; g.add(door);
+    // soleira e pequeno alpendre: a referência lê a casa pela transição
+    // rua-lama -> degrau -> porta, não só pelo volume do telhado.
+    const stoop = new THREE.Mesh(new THREE.BoxGeometry(1.25, .14, .62), m.stoneDark);
+    stoop.position.set(.15, .08, 1.38); stoop.castShadow = stoop.receiveShadow = true;
+    const step = new THREE.Mesh(new THREE.BoxGeometry(1.55, .1, .34), m.stone);
+    step.position.set(.15, .02, 1.68); step.castShadow = step.receiveShadow = true;
+    g.add(stoop, step);
     const mossBand = new THREE.Mesh(new THREE.BoxGeometry(3.28, .4, 2.48), ST('#46622e', { rough: .95, flat: true }));
     mossBand.position.y = .2;
     g.add(mossBand);
     const chimney = new THREE.Mesh(new THREE.BoxGeometry(.34, .8, .34), m.stoneDark);
     chimney.position.set(-1.1, 2.5, -.7); chimney.rotation.z = burnt ? .18 : .04;
     g.add(chimney);
+    return g;
+  },
+
+  // CERCA BAIXA DA VILA (CIGKV): postes de madeira irregular e arame frouxo.
+  // É somente leitura visual do perímetro; não cria collider nem bloqueia rota.
+  officerfence(m, variant) {
+    const g = new THREE.Group();
+    g.name = 'officerfence';
+    const postGeo = new THREE.CylinderGeometry(.055, .085, 1.15, 6);
+    for (let i = 0; i < 4; i++) {
+      const post = new THREE.Mesh(postGeo, i % 2 ? m.woodDark : m.rust);
+      post.position.set(-1.35 + i * .9, .575, (i % 2) * .04);
+      post.rotation.z = (i % 2 ? -.08 : .06) + variant * .015;
+      post.castShadow = true;
+      g.add(post);
+    }
+    for (const y of [.38, .78]) {
+      // três vãos com o centro cedido: o arame não lê como uma barra rígida.
+      for (let i = 0; i < 3; i++) {
+        const wire = new THREE.Mesh(new THREE.BoxGeometry(.9, .024, .024), m.rust);
+        wire.position.set(-.9 + i * .9, y - (i === 1 ? .09 : 0), .02);
+        wire.rotation.z = i === 1 ? -.02 : (i === 0 ? -.06 : .06);
+        g.add(wire);
+      }
+    }
     return g;
   },
 
@@ -1769,21 +1849,21 @@ const BUILDERS = {
     const g = new THREE.Group();
     g.name = 'barbwire';
     for (const s of [-1, 1]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(.055, .07, 1.15, 6), m.rust);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(.055, .07, 1.15, 5), m.rust);
       post.position.set(s * 1.05, .5, 0); post.rotation.z = s * .09; post.castShadow = true;
       g.add(post);
     }
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(.05, 6, 5),
-      ST('#bfe6ff', { emissive: '#7fc4ff', ei: 1.4, rough: .4 }));
+    const tip = new THREE.Mesh(new THREE.OctahedronGeometry(.06),
+      ST('#bfe6ff', { emissive: '#7fc4ff', ei: 1.4, rough: .4 })); // ponta em curto (cristal de faísca, 8 tris)
     tip.position.set(1.13, 1.12, 0); g.add(tip);
     const wireGeo = new THREE.BoxGeometry(2.15, .014, .014);
     for (const [h, sag] of [[.45, .015], [.72, .04], [1.0, .02]]) {
       const wire = new THREE.Mesh(wireGeo, m.rust);
       wire.position.set(0, h - sag, 0); wire.rotation.z = sag * .8;
       g.add(wire);
-      for (let b = 0; b < 3; b++) {
+      for (let b = 0; b < 2; b++) { // W4 tris: 2 farpas/fio
         const barb = new THREE.Mesh(new THREE.OctahedronGeometry(.032), m.rust);
-        barb.position.set(-.7 + b * .7, h - sag + .03, 0);
+        barb.position.set(-.55 + b * 1.1, h - sag + .03, 0);
         g.add(barb);
       }
     }
@@ -1791,11 +1871,196 @@ const BUILDERS = {
   },
 };
 
+// P0.2 item 2 — variação anti-cópia dos patches de solo instanciados:
+// o disco elíptico era o mesmo tint e o mesmo segundo eixo em toda
+// instância do tipo (lama/névoa de Priadus, óleo/areia movediça de
+// Ckesalth liam como carimbo repetido). Fase áurea por índice garante
+// vizinhos mensuravelmente diferentes, determinístico por seed+tipo,
+// sem draw call novo e sem mudar contagem/placements.
+export function patchInstanceVariation(seedKey = '', index = 0) {
+  let h = 2166136261 >>> 0;
+  const key = String(seedKey);
+  for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }
+  const base = (h >>> 0) / 4294967296;
+  const i = Math.max(0, Math.floor(index) || 0);
+  const phase = (base + (i + 1) * 0.6180339887498949) % 1;
+  const phase2 = (base * 1.7 + (i + 1) * 0.3819660112501051) % 1;
+  return Object.freeze({
+    sy: .80 + phase * .40,            // segundo eixo da elipse: .80–1.20
+    tintScale: .86 + phase2 * .14,    // .86–1.00 sobre o material do tipo
+    warmth: (phase - .5) * .06,       // ±3% quente/frio entre vizinhos
+  });
+}
+
+
+// ============================================================================
+// IDENTIDADE BARBURHEN 2026-12-13 — COBERTURA DE SOLO POR SETOR.
+// O kit de distrito (92 itens 1×) não cobre uma arena 5×: entre um prop e
+// outro sobrava "espaço" (veredito do Lucas). A leitura de setor nasce do
+// CHÃO: discos instanciados de musgo / asfalto rachado / barro-óleo com
+// mistura própria por distrito (Parque = musgo dominante; Industrial =
+// asfalto quebrado + musgo; Extração = barro escuro de óleo; Urbano =
+// musgo engolindo o asfalto). 1 InstancedMesh, 2 tris/disco, cor por
+// instância — densifica sem draw calls e sem inventar marco fora do cânone
+// (pouco concreto/asfalto: o asfalto é minoria em todos os setores).
+export const SECTOR_COVER_MIX = Object.freeze({
+  0: Object.freeze([['moss', .45], ['asphalt', .3], ['mud', .25]]),   // Urbano/Comercial
+  1: Object.freeze([['oil', .4], ['moss', .35], ['asphalt', .25]]),   // Extração/Estação
+  2: Object.freeze([['moss', .65], ['mud', .25], ['asphalt', .1]]),   // Parque Abandonado
+  3: Object.freeze([['moss', .4], ['asphalt', .35], ['oil', .25]]),   // Industrial (spawn)
+});
+const SECTOR_COVER_COLORS = {
+  moss: ['#3e7a34', '#356b2c', '#4a8a3c', '#2f5e28'],
+  asphalt: ['#3a3b3e', '#434448', '#333438'],
+  mud: ['#5d4230', '#6e5138', '#523a2a'],
+  oil: ['#2e2620', '#38302a', '#262019'],
+};
+
+/** Placements puros da cobertura de setor (determinístico, sem THREE). */
+export function sectorCoverPlacements(layout, { density = 1 } = {}) {
+  const rng = new SeededRng(`${layout.seed}:Barburhen:sector-cover`);
+  const bound = (layout.size ?? 400) / 2 - 4;
+  const total = Math.round(1100 * Math.max(0, density));
+  const perDistrict = Math.floor(total / 4);
+  const out = [];
+  for (let idx = 0; idx < 4; idx++) {
+    const district = layout.districts?.[idx];
+    const mix = SECTOR_COVER_MIX[idx];
+    if (!district || !mix) continue;
+    let placed = 0, guard = 0;
+    while (placed < perDistrict && guard++ < perDistrict * 30) {
+      const a = rng.next() * Math.PI * 2;
+      const r = Math.sqrt(rng.next()) * (district.r + 12);
+      const x = district.cx + Math.cos(a) * r;
+      const z = district.cz + Math.sin(a) * r;
+      if (Math.abs(x) > bound || Math.abs(z) > bound) continue;
+      if (Math.hypot(x, z) < PLAZA_R) continue;
+      if (!layout.colliders.every((c) => x < c.minX - .4 || x > c.maxX + .4 || z < c.minZ - .4 || z > c.maxZ + .4)) continue;
+      const roll = rng.next();
+      let acc = 0, kind = mix[mix.length - 1][0];
+      for (const [k, w] of mix) { acc += w; if (roll < acc) { kind = k; break; } }
+      const colors = SECTOR_COVER_COLORS[kind];
+      out.push({
+        district: idx, kind, x: +x.toFixed(2), z: +z.toFixed(2),
+        r: +(1.4 + rng.next() * 2.1).toFixed(2),
+        rot: +(rng.next() * Math.PI).toFixed(3),
+        sx: +(.75 + rng.next() * .6).toFixed(2),
+        color: colors[rng.int(0, colors.length - 1)],
+      });
+      placed++;
+    }
+  }
+  // primeiro quadro: cluster extra ao redor do desembarque (spawn real) e
+  // do corredor spawn→centro — é onde o jogador julga o mundo ao pousar
+  const spawn = layout.playerSpawn;
+  if (spawn) {
+    const extra = Math.round(150 * Math.max(0, density));
+    const mix = SECTOR_COVER_MIX[3];
+    let placed = 0, guard = 0;
+    while (placed < extra && guard++ < extra * 30) {
+      const t = rng.next();
+      const cx = spawn.x + (0 - spawn.x) * t * .45;   // desliza rumo ao centro
+      const cz = spawn.z + (0 - spawn.z) * t * .45;
+      const a = rng.next() * Math.PI * 2;
+      const r = Math.sqrt(rng.next()) * 62;
+      const x = cx + Math.cos(a) * r;
+      const z = cz + Math.sin(a) * r;
+      if (Math.abs(x) > bound || Math.abs(z) > bound) continue;
+      if (!layout.colliders.every((c) => x < c.minX - .4 || x > c.maxX + .4 || z < c.minZ - .4 || z > c.maxZ + .4)) continue;
+      const roll = rng.next();
+      let acc = 0, kind = mix[mix.length - 1][0];
+      for (const [k, w] of mix) { acc += w; if (roll < acc) { kind = k; break; } }
+      const colors = SECTOR_COVER_COLORS[kind];
+      out.push({
+        district: 3, kind, x: +x.toFixed(2), z: +z.toFixed(2),
+        r: +(1.4 + rng.next() * 2.1).toFixed(2),
+        rot: +(rng.next() * Math.PI).toFixed(3),
+        sx: +(.75 + rng.next() * .6).toFixed(2),
+        color: colors[rng.int(0, colors.length - 1)],
+      });
+      placed++;
+    }
+  }
+  return out;
+}
+
+let _coverTex = null;
+let _grasstuftGeo = null;
+function sectorCoverTexture() {
+  if (_coverTex) return _coverTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 6, 64, 64, 62);
+  g.addColorStop(0, 'rgba(255,255,255,.92)');
+  g.addColorStop(.62, 'rgba(255,255,255,.66)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 128, 128);
+  // grão orgânico: quebra a borda perfeita do disco (LCG fixo — determinístico)
+  let s = 1234567;
+  const rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+  for (let i = 0; i < 260; i++) {
+    const a = rnd() * Math.PI * 2, rr = 18 + rnd() * 44;
+    x.fillStyle = `rgba(255,255,255,${.1 + rnd() * .25})`;
+    x.beginPath();
+    x.arc(64 + Math.cos(a) * rr, 64 + Math.sin(a) * rr, 1 + rnd() * 4, 0, 7);
+    x.fill();
+  }
+  // cidade fantasma: grão ESCURO + fissuras dentro do disco — a cobertura
+  // deixa de ser mancha lisa pintada e ganha textura de solo quebrado
+  for (let i = 0; i < 340; i++) {
+    const a = rnd() * Math.PI * 2, rr = Math.sqrt(rnd()) * 58;
+    x.fillStyle = `rgba(0,0,0,${.08 + rnd() * .22})`;
+    x.beginPath();
+    x.arc(64 + Math.cos(a) * rr, 64 + Math.sin(a) * rr, .7 + rnd() * 2.6, 0, 7);
+    x.fill();
+  }
+  x.strokeStyle = 'rgba(0,0,0,.34)'; x.lineWidth = 1.1;
+  for (let i = 0; i < 16; i++) {
+    x.beginPath();
+    let px = 18 + rnd() * 92, py = 18 + rnd() * 92;
+    x.moveTo(px, py);
+    for (let k = 0; k < 5; k++) { px += (rnd() - .5) * 30; py += (rnd() - .5) * 30; x.lineTo(px, py); }
+    x.stroke();
+  }
+  _coverTex = new THREE.CanvasTexture(c);
+  return _coverTex;
+}
+
+function buildSectorCover(layout, q) {
+  const spots = sectorCoverPlacements(layout, { density: q.dressingFactor ?? 1 });
+  if (!spots.length) return null;
+  const geo = new THREE.PlaneGeometry(2, 2);
+  const mat = new THREE.MeshStandardMaterial({
+    map: sectorCoverTexture(), transparent: true, opacity: .74,
+    depthWrite: false, roughness: .97, metalness: 0,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+  const im = new THREE.InstancedMesh(geo, mat, spots.length);
+  im.name = 'barburhen-sector-cover';
+  const dummy = new THREE.Object3D();
+  spots.forEach((p, i) => {
+    dummy.position.set(p.x, .014 + (i % 7) * .0008, p.z);
+    dummy.rotation.set(-Math.PI / 2, 0, p.rot);
+    dummy.scale.set(p.r * p.sx, p.r, 1);
+    dummy.updateMatrix();
+    im.setMatrixAt(i, dummy.matrix);
+    im.setColorAt(i, new THREE.Color(p.color));
+  });
+  if (im.instanceColor) im.instanceColor.needsUpdate = true;
+  im.renderOrder = 1;
+  im.receiveShadow = true;
+  im.userData.spots = spots;
+  return im;
+}
+
 // materiais de patch por tipo
 function patchMaterial(type, scenario) {
   switch (type) {
     case 'waterpool': return waterPoolMaterial(scenario.id === 'Priadus' ? '#2e6b63' : '#3a7a70');
     case 'mudpatch': return mudMaterial(2);
+    case 'mudlane': return mudMaterial(1.35); // CIGKV: rua de barro e poças da vila
     case 'snowpatch': return snowMaterial(1.6);
     case 'lavapatch': return lavaMaterial(1);
     case 'runering': return runeMaterial('#59e6ff');
@@ -1870,7 +2135,7 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
   if (scene.userData.districtDressing) return scene.userData.districtDressing;
 
   const placements = districtDressing(layout, scenario, { density: q.dressingFactor ?? 1 });
-  const m = sharedMaterials();
+  const m = sharedMaterials(scenario.id);
   const dressing = new THREE.Group();
   dressing.name = 'district-dressing';
   const animators = [];
@@ -2021,7 +2286,7 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
   const snappers = [];   // T08 — plantas-armadilha: { a, b, phase } (bisagras)
 
   // ---------- patches de solo ----------
-  const patchGeo = new THREE.CircleGeometry(1, 26);
+  const patchGeo = new THREE.CircleGeometry(1, 18); // disco de solo (era 26 seg)
   const byType = new Map();
   for (const p of placements.patches) {
     if (!byType.has(p.type)) byType.set(p.type, []);
@@ -2033,15 +2298,44 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
     im.name = `patch-${type}`;                    // F66 — nome p/ auditoria de cânon
     const dummy = new THREE.Object3D();
     list.forEach((p, i) => {
+      const v = patchInstanceVariation(`${layout.seed}:${scenario.id}:${type}`, i);
       dummy.position.set(p.x, .018 + i * .0009, p.z); // stagger anti z-fight
       dummy.rotation.set(-Math.PI / 2, 0, p.rot);
-      dummy.scale.set(p.r * p.sx, p.r, 1);
+      dummy.scale.set(p.r * p.sx, p.r * v.sy, 1);
       dummy.updateMatrix();
       im.setMatrixAt(i, dummy.matrix);
+      const s = v.tintScale, w = v.warmth;
+      im.setColorAt(i, new THREE.Color(Math.min(1, s * (1 + w)), s, Math.min(1, s * (1 - w))));
     });
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
     im.renderOrder = 2;
     im.receiveShadow = false; im.castShadow = false;
     dressing.add(im);
+    if (type === 'mudlane') {
+      // Poças pequenas sobre o barro: uma segunda instância compartilhada
+      // preserva o orçamento de draw calls e mantém a leitura de água rasa.
+      const puddleGeo = new THREE.CircleGeometry(1, 18);
+      const puddleMat = waterPoolMaterial('#55777a');
+      const puddles = new THREE.InstancedMesh(puddleGeo, puddleMat, list.length * 2);
+      puddles.name = 'patch-mudlane-puddles';
+      const puddleRng = new SeededRng(`${layout.seed}:${layout.scenarioId}:mudlane-puddles`);
+      const puddleDummy = new THREE.Object3D();
+      let puddleIndex = 0;
+      for (const p of list) {
+        for (let j = 0; j < 2; j++) {
+          const a = puddleRng.next() * Math.PI * 2;
+          const rr = puddleRng.next() * p.r * .48;
+          puddleDummy.position.set(p.x + Math.cos(a) * rr, .026 + puddleIndex * .0001, p.z + Math.sin(a) * rr);
+          puddleDummy.rotation.set(-Math.PI / 2, 0, puddleRng.next() * Math.PI);
+          puddleDummy.scale.set(p.r * (.16 + puddleRng.next() * .12), p.r * (.08 + puddleRng.next() * .08), 1);
+          puddleDummy.updateMatrix();
+          puddles.setMatrixAt(puddleIndex++, puddleDummy.matrix);
+        }
+      }
+      puddles.renderOrder = 3;
+      puddles.receiveShadow = false; puddles.castShadow = false;
+      dressing.add(puddles);
+    }
     if (type === 'lavapatch' && mat.emissiveIntensity !== undefined) {
       const base = mat.emissiveIntensity;
       animators.push((dt, t) => { mat.emissiveIntensity = base * (0.82 + Math.sin(t * 1.35) * .3); });
@@ -2155,6 +2449,16 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
         s.b.rotation.x = -.55 * (1 - e);
       }
     });
+  }
+
+  // IDENTIDADE 2026-12-13 — cobertura de solo por setor (só Barburhen)
+  if (scenario.id === 'Barburhen') {
+    const cover = buildSectorCover(layout, q);
+    if (cover) {
+      dressing.add(cover);
+      scene.userData.sectorCover = cover;
+      scene.userData.sectorCoverCount = cover.count;
+    }
   }
 
   const registry = {

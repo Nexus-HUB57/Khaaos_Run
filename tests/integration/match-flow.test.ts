@@ -52,7 +52,7 @@ describe("MatchFlow", () => {
     });
 
     it("should have correct capacities", () => {
-      assert.strictEqual(DEFAULT_WORLD_PIPELINE[0].capacity, 100);  // CIGKV
+      assert.strictEqual(DEFAULT_WORLD_PIPELINE[0].capacity, 50);   // CIGKV match cap; physical map supports 100
       assert.strictEqual(DEFAULT_WORLD_PIPELINE[1].capacity, 100);  // Barburhen
       assert.strictEqual(DEFAULT_WORLD_PIPELINE[2].capacity, 100);  // Priadus
       assert.strictEqual(DEFAULT_WORLD_PIPELINE[3].capacity, 100);  // Ckesalth
@@ -122,6 +122,23 @@ describe("MatchFlow", () => {
       });
       assert.strictEqual(joined, false);
       smallMatch.destroy();
+    });
+
+    it("should cap CIGKV at 50 players even if config requests 100", () => {
+      for (let i = 0; i < 51; i++) {
+        const joined = matchFlow.joinPlayer({
+          id: `cigkv_${i}`,
+          displayName: `Operative ${i}`,
+          species: "HURAN",
+          skinRarity: "COMUM",
+          posX: 50,
+          posY: 50,
+          inWaterZone: false,
+          worldId: "cigkv",
+        });
+        assert.equal(joined, i < 50, `join ${i} respeita limite da partida`);
+      }
+      assert.equal(matchFlow.getState().players.size, 50);
     });
   });
 

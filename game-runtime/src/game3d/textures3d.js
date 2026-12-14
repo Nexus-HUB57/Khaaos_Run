@@ -5,6 +5,19 @@ import { buildMicroDetailMaps } from './materials3d.js'; // F41 — relevo de po
 // PRNG estável: a aparência procedural não pode mudar a cada reload ou entre
 // clientes. O estado é privado ao módulo e não participa da simulação/gameplay.
 let textureSeed = 0x4b52554e;
+
+// Anisotropia por tier de qualidade (orçamento low-end): o cap é definido
+// pelo main3d a partir do tier + teto real da GPU (getMaxAnisotropy) ANTES
+// de construir a cena. Default 8 = comportamento histórico (F41) p/ testes
+// e consumidores que não configuram. Texturas já criadas não são refeitas
+// numa troca de tier em runtime — o cap vale p/ as próximas.
+let anisotropyCap = 8;
+export function setTextureAnisotropy(value) {
+  const v = Math.round(Number(value));
+  anisotropyCap = Number.isFinite(v) ? Math.min(16, Math.max(1, v)) : 8;
+  return anisotropyCap;
+}
+export function textureAnisotropy() { return anisotropyCap; }
 function random() {
   textureSeed = (textureSeed * 1664525 + 1013904223) >>> 0;
   return textureSeed / 0x100000000;
@@ -29,9 +42,9 @@ function tex(c, { repeat = 1, srgb = true } = {}) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(repeat, repeat);
-  // F41 — anisotropia 8: chão/asfalto/fachadas em ângulo raso (TPS a correr)
-  // ficam nítidos até o horizonte; custo de GPU desprezível vs o ganho de leitura.
-  t.anisotropy = 8;
+  // F41 — anisotropia do tier: chão/asfalto/fachadas em ângulo raso (TPS a
+  // correr) nítidos até o horizonte; no low o cap cai p/ 2 (banda mobile).
+  t.anisotropy = anisotropyCap;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
@@ -68,7 +81,7 @@ function normalMapFromCanvas(srcCanvas, { strength = 1.6 } = {}) {
   octx.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(out);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 8; // F41 — normal maps acompanham a nitidez do color map
+  t.anisotropy = anisotropyCap; // F41 — normal maps acompanham a nitidez do color map
   return t;
 }
 
@@ -107,6 +120,107 @@ function concreteCanvas() {
 export function concreteTexture(repeat = 2) { return tex(concreteCanvas(), { repeat }); }
 export function concreteMaterial(repeat = 2) { return pbr(concreteCanvas(), { repeat, rough: .9, strength: 2.0 }); }
 
+// ---- parede de cidade fantasma (veredito 2026-12-14) ----
+// "Textura das estruturas ainda amador e sem vida, muito artificial."
+// Causa: o concreto genérico tem manchas de alfa .18 em escala de tile
+// esticado pela fachada inteira (UV 0..1 da caixa, repeat fixo) — a
+// 55% de resolução no Low, some tudo e sobra cor chapada. Esta parede
+// nasce em ESCALA GRANDE e contraste alto: placas de reboco, reboco
+// caído expondo tijolo, rachaduras grossas, escorrimento de ferrugem e
+// musgo, sujeira subindo da base. Combinada com UV em metros reais
+// (scaleBoxUVs), o detalhe tem o mesmo tamanho em qualquer prédio.
+export const GHOST_WALL_TILE_M = 6; // 1 tile da textura = 6 m de parede
+function ghostWallCanvas(base = '#8d8578') {
+  const S = 512;
+  const [c, x] = canvas(S);
+  x.fillStyle = base; x.fillRect(0, 0, S, S);
+  // placas de reboco em tons vizinhos (variação de grande escala)
+  for (let i = 0; i < 26; i++) {
+    const tone = random();
+    x.fillStyle = tone < .5 ? 'rgba(52,48,42,.28)' : 'rgba(214,206,188,.22)';
+    x.fillRect(random() * S, random() * S, 90 + random() * 220, 70 + random() * 180);
+  }
+  // reboco caído: manchas irregulares de tijolo aparente
+  for (let i = 0; i < 14; i++) {
+    const cx = random() * S, cy = random() * S, r = 26 + random() * 64;
+    x.fillStyle = 'rgba(122,66,44,.92)';
+    x.beginPath();
+    for (let a = 0; a <= 7; a++) {
+      const ang = (a / 7) * Math.PI * 2, rr = r * (.55 + random() * .6);
+      const px = cx + Math.cos(ang) * rr, py = cy + Math.sin(ang) * rr * .8;
+      if (a === 0) x.moveTo(px, py); else x.lineTo(px, py);
+    }
+    x.fill();
+    // fiadas de tijolo dentro da mancha
+    x.strokeStyle = 'rgba(58,32,22,.65)'; x.lineWidth = 3;
+    for (let yy = cy - r; yy < cy + r; yy += 16) {
+      x.beginPath(); x.moveTo(cx - r, yy); x.lineTo(cx + r, yy); x.stroke();
+    }
+    x.strokeStyle = 'rgba(40,34,28,.8)'; x.lineWidth = 5;
+    x.beginPath(); x.arc(cx, cy, r * .92, 0, 7); x.stroke();
+  }
+  // escorrimento vertical: ferrugem e musgo descendo da laje/janela
+  for (let i = 0; i < 34; i++) {
+    const sx = random() * S, sy = random() * S * .55, len = 90 + random() * 300, wdt = 5 + random() * 22;
+    const g = x.createLinearGradient(0, sy, 0, sy + len);
+    const rust = random() < .55;
+    g.addColorStop(0, rust ? 'rgba(110,54,26,.62)' : 'rgba(52,84,38,.58)');
+    g.addColorStop(1, 'rgba(40,36,30,0)');
+    x.fillStyle = g; x.fillRect(sx, sy, wdt, len);
+  }
+  // rachaduras grossas ramificadas
+  x.strokeStyle = 'rgba(28,25,22,.85)';
+  for (let i = 0; i < 12; i++) {
+    x.lineWidth = 2.5 + random() * 2.5;
+    x.beginPath();
+    let px = random() * S, py = random() * S * .4;
+    x.moveTo(px, py);
+    for (let s = 0; s < 7; s++) { px += (random() - .5) * 90; py += 30 + random() * 60; x.lineTo(px, py); }
+    x.stroke();
+  }
+  // juntas de placa (grade estrutural legível de longe)
+  x.strokeStyle = 'rgba(34,31,28,.55)'; x.lineWidth = 4;
+  for (let i = 0; i <= S; i += 128) {
+    x.beginPath(); x.moveTo(i, 0); x.lineTo(i, S); x.stroke();
+    x.beginPath(); x.moveTo(0, i); x.lineTo(S, i); x.stroke();
+  }
+  // sujeira e musgo subindo da base (o chão tomando a parede)
+  const baseG = x.createLinearGradient(0, S, 0, S * .62);
+  baseG.addColorStop(0, 'rgba(38,44,30,.78)');
+  baseG.addColorStop(.55, 'rgba(52,58,40,.34)');
+  baseG.addColorStop(1, 'rgba(52,58,40,0)');
+  x.fillStyle = baseG; x.fillRect(0, S * .62, S, S * .38);
+  for (let i = 0; i < 160; i++) {
+    x.fillStyle = `rgba(62,96,44,${.25 + random() * .4})`;
+    x.beginPath(); x.arc(random() * S, S - random() * S * .3, 4 + random() * 18, 0, 7); x.fill();
+  }
+  noise(x, S, 0.13);
+  return c;
+}
+export function ghostWallMaterial(base = '#8d8578', { rough = .94 } = {}) {
+  // repeat 1: a escala vem do UV em metros (scaleBoxUVs), não do repeat
+  return pbr(ghostWallCanvas(base), { repeat: 1, rough, strength: 2.4 });
+}
+// UV de caixa em metros reais: cada face repete a textura a cada tileM
+// metros, independente do tamanho do prédio. Sem isto, uma fachada de
+// 24 m estica o mesmo tile que uma de 6 m e o detalhe vira borrão —
+// metade da causa do "amador/artificial" no celular. BoxGeometry:
+// faces px,nx (d×h), py,ny (w×d), pz,nz (w×h), 4 vértices por face.
+export function scaleBoxUVs(geo, w, h, d, tileM = GHOST_WALL_TILE_M) {
+  const uv = geo?.attributes?.uv;
+  if (!uv || uv.count !== 24) return geo;
+  const faces = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) {
+    const [fu, fv] = faces[f];
+    for (let v = 0; v < 4; v++) {
+      const i = f * 4 + v;
+      uv.setXY(i, uv.getX(i) * (fu / tileM), uv.getY(i) * (fv / tileM));
+    }
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
 // ---- metal pintado / contêiner ----
 function metalCanvas(base = '#7a4a2b') {
   const [c, x] = canvas(256);
@@ -144,6 +258,20 @@ function groundCanvas() {
     x.fillStyle = `rgba(${90 + random() * 50},${86 + random() * 46},${80 + random() * 40},.5)`;
     x.fillRect(random() * 512, random() * 512, 1 + random() * 3, 1 + random() * 3);
   }
+  // CIGKV — a base não é uma cor única: tufos secos e marcas úmidas
+  // diferenciam a grama da rua de barro sem depender apenas de vertex color.
+  for (let i = 0; i < 180; i++) {
+    const gx = random() * 512, gy = random() * 512;
+    x.strokeStyle = `rgba(${54 + random() * 30},${70 + random() * 36},${30 + random() * 20},${.24 + random() * .24})`;
+    x.lineWidth = .7 + random() * .8;
+    x.beginPath(); x.moveTo(gx, gy);
+    x.lineTo(gx + (random() - .5) * 7, gy - 3 - random() * 9); x.stroke();
+  }
+  for (let i = 0; i < 26; i++) {
+    const mx = random() * 512, my = random() * 512;
+    x.fillStyle = `rgba(52,47,35,${.12 + random() * .13})`;
+    x.beginPath(); x.arc(mx, my, 8 + random() * 20, 0, 7); x.fill();
+  }
   noise(x, 512, 0.09);
   return c;
 }
@@ -151,16 +279,24 @@ export function groundTexture(repeat = 28, biome = null) { return tex(biomeGroun
 
 // ---- F49 — TERRENO POR BIOMA: a identidade do solo nasce da TEXTURA, não só
 // do tint por vértice. Antes os 5 mundos compartilhavam a MESMA terra seca
-// marrom (#6d5f45) e a bioma era sugerida por vertex colors — neve de
-// Barburhen e areia de Arukheea liam como terra tingida em ângulo raso.
+// marrom (#6d5f45) e a bioma era sugerida por vertex colors — o solo de
+// Barburhen e a areia de Arukheea liam como terra tingida em ângulo raso.
 // Agora cada mundo tem canvas próprio, motivado fisicamente, com
-// roughness/força de relevo próprias (neve compacta desliza, areia cede,
-// basalto queimado é áspero). Tint externo passa a ser opcional: o buildTerrain
-// usa null e deixa textura + vertex colors carregarem a bioma — o groundTint
-// do cenário continua servindo ao IBL (envmap) e ao minimapa.
+// roughness/força de relevo próprias (barro rachado é fosco e áspero, areia
+// cede, basalto queimado é áspero). Tint externo passa a ser opcional: o
+// buildTerrain usa null e deixa textura + vertex colors carregarem a bioma —
+// o groundTint do cenário continua servindo ao IBL (envmap) e ao minimapa.
+//
+// IDENTIDADE BARBURHEN (2026-12-13, veredito do Lucas no moto g(100): "ainda
+// muito cinza") — a F49 deu a Barburhen um canvas de NEVE COMPACTADA
+// (#c9cdd4), fora do cânone: o PDF/errata travam Barburhen em barro rachado
+// #6E5138 com musgo vivo #3E7A34 dominante, "pouco concreto, pouco asfalto",
+// a floresta tomando a cidade. A neve era a causa nº 1 do "cinza" no print —
+// o chão inteiro lia branco-azulado. Canvas trocado p/ barro rachado + musgo
+// (zero triângulos, maior ganho visual da frente).
 export const GROUND_BIOMES = Object.freeze({
-  CIGKV:     Object.freeze({ rough: .95, strength: 1.5,  label: 'terra seca · savana' }),
-  Barburhen: Object.freeze({ rough: .74, strength: 1.15, label: 'neve compactada · gelo' }),
+  CIGKV:     Object.freeze({ rough: .95, strength: 1.5,  label: 'grama seca · terra · trilhas úmidas' }),
+  Barburhen: Object.freeze({ rough: .96, strength: 1.6,  label: 'barro rachado · musgo' }),
   Priadus:   Object.freeze({ rough: .97, strength: 1.7,  label: 'musgo · pântano' }),
   Ckesalth:  Object.freeze({ rough: .9,  strength: 1.95, label: 'basalto queimado · brasa' }),
   Arukheea:  Object.freeze({ rough: .99, strength: .9,   label: 'areia branca · ondulações' }),
@@ -169,40 +305,75 @@ export function groundBiomeParams(id) { return GROUND_BIOMES[id] ?? GROUND_BIOME
 
 // F50 — assinatura PBR por mundo: o chão já possui textura própria; este
 // registro estende a mesma lógica às superfícies construídas, evitando que
-// neve, pântano, deserto e basalto compartilhem o mesmo brilho plástico.
+// barro/musgo, pântano, deserto e basalto compartilhem o mesmo brilho
+// plástico. Barburhen (identidade 2026-12-13): concreto/asfalto FOSCOS e
+// raros (cânone "pouco concreto, pouco asfalto") — o perfil antigo
+// (asphalt .58, env .62) era o brilho de gelo da bioma de neve removida.
 export const BIOME_SURFACE_PROFILES = Object.freeze({
   CIGKV: Object.freeze({ concrete: .9, metal: .52, metalness: .38, asphalt: .86, env: .42 }),
-  Barburhen: Object.freeze({ concrete: .78, metal: .46, metalness: .48, asphalt: .58, env: .62 }),
+  Barburhen: Object.freeze({ concrete: .9, metal: .55, metalness: .4, asphalt: .88, env: .45 }),
   Priadus: Object.freeze({ concrete: .96, metal: .64, metalness: .28, asphalt: .9, env: .34 }),
   Ckesalth: Object.freeze({ concrete: .84, metal: .57, metalness: .5, asphalt: .78, env: .46 }),
   Arukheea: Object.freeze({ concrete: .74, metal: .4, metalness: .58, asphalt: .68, env: .7 }),
 });
 export function biomeSurfaceProfile(id) { return BIOME_SURFACE_PROFILES[id] ?? BIOME_SURFACE_PROFILES.CIGKV; }
 
-// neve compactada com gelo e tufos secos pontuando (W1 Barburhen)
-// NOTA F49: só métodos presentes nos stubs de canvas dos testes (arc/lineTo...)
+// barro rachado com musgo invasor (W1 Barburhen — cânone: chão #6E5138,
+// musgo vivo #3E7A34 dominante, "a floresta tomando a cidade"). Placas de
+// lama seca separadas por rachaduras escuras, deriva de musgo por cima e
+// manchas úmidas — lê barro+verde em ângulo raso, nunca cinza/branco.
+// NOTA: só métodos presentes nos stubs de canvas dos testes (arc/lineTo...)
 // — sem rotate/ellipse, que não existem em todos os stubs legados.
-function snowGroundCanvas() {
+function crackedMudMossGroundCanvas() {
   const [c, x] = canvas(512);
-  x.fillStyle = '#c9cdd4'; x.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 2200; i++) {                       // nevascas/drifts
+  x.fillStyle = '#6e5138'; x.fillRect(0, 0, 512, 512);   // barro canônico
+  // variação do barro: placas mais claras/escuras de lama seca
+  for (let i = 0; i < 1500; i++) {
     const r = random();
-    x.fillStyle = r < .6 ? `rgba(${218 + random() * 20},${222 + random() * 18},${230 + random() * 14},${.14 + random() * .22})`
-      : `rgba(${175 + random() * 25},${184 + random() * 22},${198 + random() * 20},${.12 + random() * .2})`;
-    x.beginPath(); x.arc(random() * 512, random() * 512, 5 + random() * 24, 0, 7); x.fill();
+    x.fillStyle = r < .45 ? `rgba(${122 + random() * 26},${92 + random() * 20},${62 + random() * 16},${.16 + random() * .24})`
+      : r < .8 ? `rgba(${88 + random() * 20},${64 + random() * 16},${44 + random() * 12},${.16 + random() * .26})`
+        : `rgba(${140 + random() * 24},${110 + random() * 18},${78 + random() * 14},${.1 + random() * .16})`;
+    x.beginPath(); x.arc(random() * 512, random() * 512, 4 + random() * 26, 0, 7); x.fill();
   }
-  // placas de gelo compactado (pegadas/trilhas viram brilho frio)
-  x.strokeStyle = 'rgba(140,152,166,.5)'; x.lineWidth = 1.2;
-  for (let i = 0; i < 14; i++) {
+  // deriva de MUSGO vivo tomando o barro (dominante no cânone)
+  for (let i = 0; i < 1100; i++) {
+    const r = random();
+    x.fillStyle = r < .5 ? `rgba(${62 + random() * 22},${122 + random() * 26},${52 + random() * 18},${.18 + random() * .3})`
+      : r < .82 ? `rgba(${46 + random() * 18},${94 + random() * 22},${40 + random() * 14},${.16 + random() * .28})`
+        : `rgba(${92 + random() * 26},${142 + random() * 24},${66 + random() * 18},${.12 + random() * .2})`;
+    x.beginPath(); x.arc(random() * 512, random() * 512, 3 + random() * 22, 0, 7); x.fill();
+  }
+  // manchas úmidas escuras (chuva ácida / lama encharcada)
+  for (let i = 0; i < 130; i++) {
+    x.fillStyle = `rgba(${52 + random() * 14},${42 + random() * 10},${30 + random() * 8},${.14 + random() * .2})`;
+    x.beginPath(); x.arc(random() * 512, random() * 512, 6 + random() * 30, 0, 7); x.fill();
+  }
+  // rachaduras do barro seco (polígonos de lama — mesma gramática do lago seco)
+  x.strokeStyle = 'rgba(46,32,20,.62)'; x.lineWidth = 1.8;
+  for (let i = 0; i < 30; i++) {
+    x.beginPath();
+    const cx = random() * 512, cy = random() * 512;
+    const n = 5 + (random() * 3 | 0);
+    for (let s = 0; s <= n; s++) {
+      const a = (s / n) * Math.PI * 2;
+      const rr = 18 + random() * 34;
+      const fx = cx + Math.cos(a) * rr, fy = cy + Math.sin(a) * rr;
+      s === 0 ? x.moveTo(fx, fy) : x.lineTo(fx, fy);
+    }
+    x.stroke();
+  }
+  // fissuras finas ligando as placas
+  x.strokeStyle = 'rgba(52,38,24,.5)'; x.lineWidth = 1;
+  for (let i = 0; i < 22; i++) {
     x.beginPath();
     let px = random() * 512, py = random() * 512;
     x.moveTo(px, py);
-    for (let s = 0; s < 6; s++) { px += (random() - .5) * 80; py += (random() - .5) * 80; x.lineTo(px, py); }
+    for (let s = 0; s < 6; s++) { px += (random() - .5) * 70; py += (random() - .5) * 70; x.lineTo(px, py); }
     x.stroke();
   }
-  // tufos de grama seca atravessando a neve
-  for (let i = 0; i < 90; i++) {
-    x.strokeStyle = `rgba(${128 + random() * 30},${108 + random() * 24},${64 + random() * 20},${.35 + random() * .3})`;
+  // tufos de capim atravessando as rachaduras (grama invasora do cânone)
+  for (let i = 0; i < 130; i++) {
+    x.strokeStyle = `rgba(${86 + random() * 30},${124 + random() * 26},${58 + random() * 18},${.35 + random() * .3})`;
     x.lineWidth = 1;
     const gx = random() * 512, gy = random() * 512;
     for (let b = 0; b < 4; b++) {
@@ -210,7 +381,43 @@ function snowGroundCanvas() {
       x.lineTo(gx + (random() - .5) * 8, gy - 3 - random() * 6); x.stroke();
     }
   }
-  noise(x, 512, 0.05);
+  // CIDADE FANTASMA (2026-12-13, veredito "chão pintado, sem textura"):
+  // microdetalhe próximo — pedrinhas com sombra própria, raízes finas,
+  // bolsões de musgo com brilho de topo e lábio claro nas rachaduras. É o
+  // que o olho lê a 1–3 m quando o jogador olha para baixo.
+  for (let i = 0; i < 520; i++) {
+    const px = random() * 512, py = random() * 512, pr = .8 + random() * 2.6;
+    x.fillStyle = 'rgba(38,28,18,.5)';
+    x.beginPath(); x.arc(px + pr * .5, py + pr * .55, pr, 0, 7); x.fill();
+    x.fillStyle = `rgba(${118 + random() * 42},${104 + random() * 34},${82 + random() * 26},.75)`;
+    x.beginPath(); x.arc(px, py, pr, 0, 7); x.fill();
+  }
+  x.lineWidth = 1.1;
+  for (let i = 0; i < 90; i++) {
+    x.strokeStyle = `rgba(${58 + random() * 20},${42 + random() * 14},${26 + random() * 10},${.4 + random() * .3})`;
+    x.beginPath();
+    let px = random() * 512, py = random() * 512;
+    x.moveTo(px, py);
+    for (let k = 0; k < 5; k++) { px += (random() - .5) * 34; py += (random() - .5) * 34; x.lineTo(px, py); }
+    x.stroke();
+  }
+  for (let i = 0; i < 420; i++) {
+    const px = random() * 512, py = random() * 512, pr = 2 + random() * 6;
+    x.fillStyle = `rgba(${34 + random() * 16},${74 + random() * 22},${30 + random() * 14},.55)`;
+    x.beginPath(); x.arc(px, py + pr * .3, pr, 0, 7); x.fill();
+    x.fillStyle = `rgba(${96 + random() * 34},${150 + random() * 30},${72 + random() * 22},.5)`;
+    x.beginPath(); x.arc(px - pr * .25, py - pr * .3, pr * .62, 0, 7); x.fill();
+  }
+  // lábio claro de lama seca ao lado das fissuras (profundidade por luz)
+  x.strokeStyle = 'rgba(168,132,92,.4)'; x.lineWidth = 1;
+  for (let i = 0; i < 26; i++) {
+    x.beginPath();
+    let px = random() * 512, py = random() * 512;
+    x.moveTo(px + 2, py + 2);
+    for (let k = 0; k < 6; k++) { px += (random() - .5) * 64; py += (random() - .5) * 64; x.lineTo(px + 2, py + 2); }
+    x.stroke();
+  }
+  noise(x, 512, 0.09);
   return c;
 }
 
@@ -318,7 +525,7 @@ function sandGroundCanvas() {
 
 const BIOME_CANVASES = {
   CIGKV: groundCanvas,
-  Barburhen: snowGroundCanvas,
+  Barburhen: crackedMudMossGroundCanvas,
   Priadus: mossGroundCanvas,
   Ckesalth: basaltGroundCanvas,
   Arukheea: sandGroundCanvas,
@@ -327,9 +534,42 @@ function biomeGroundCanvas(biome) {
   const fn = BIOME_CANVASES[biome] ?? BIOME_CANVASES.CIGKV;
   return fn();
 }
+// Roughness derivada da luminância: barro úmido escuro reflete mais
+// (poça/lama encharcada), musgo claro é fosco. Sem mapa próprio o chão
+// inteiro tinha o mesmo brilho — metade do aspecto "pintado".
+function roughnessMapFromCanvas(srcCanvas) {
+  const size = srcCanvas.width;
+  const src = srcCanvas.getContext('2d').getImageData(0, 0, size, size).data;
+  const out = document.createElement('canvas');
+  out.width = out.height = size;
+  const octx = out.getContext('2d');
+  const img = octx.createImageData(size, size);
+  for (let i = 0; i < src.length; i += 4) {
+    const lum = (src[i] * .299 + src[i + 1] * .587 + src[i + 2] * .114) / 255;
+    const green = src[i + 1] > src[i] * 1.12;
+    const rough = Math.max(.34, Math.min(1, .42 + lum * .62 + (green ? .22 : 0)));
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = rough * 255;
+    img.data[i + 3] = 255;
+  }
+  octx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(out);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = anisotropyCap;
+  return t;
+}
 export function groundMaterial(repeat = 28, tint = null, biome = null) {
   const p = groundBiomeParams(biome);
-  return pbr(biomeGroundCanvas(biome), { repeat, rough: p.rough, strength: p.strength, extra: tint ? { color: new THREE.Color(tint) } : {} });
+  const c = biomeGroundCanvas(biome);
+  const mat = pbr(c, { repeat, rough: p.rough, strength: p.strength, extra: tint ? { color: new THREE.Color(tint) } : {} });
+  if (biome === 'Barburhen') {
+    // cidade fantasma: roughness própria + bump de micro-relevo próximo
+    mat.roughnessMap = roughnessMapFromCanvas(c);
+    mat.roughnessMap.repeat.set(repeat, repeat);
+    mat.bumpMap = mat.map;
+    mat.bumpScale = .55;
+    mat.userData.groundDetail = 'barburhen-micro';
+  }
+  return mat;
 }
 
 // ---- asfalto (praças/estradas) ----
@@ -368,14 +608,38 @@ export function cloudTexture() {
 }
 
 // ---- janelas de prédio (emissivas fracas) ----
-export function windowsTexture() {
+export function windowsTexture({ broken = false } = {}) {
   const [c, x] = canvas(256);
-  x.fillStyle = '#2e3238'; x.fillRect(0, 0, 256, 256);
+  x.fillStyle = broken ? '#3a3833' : '#2e3238'; x.fillRect(0, 0, 256, 256);
+  if (broken) {
+    // fachada fantasma: mancha de escorrimento e musgo na parede
+    for (let i = 0; i < 90; i++) {
+      x.fillStyle = random() < .5 ? 'rgba(62,82,44,.22)' : 'rgba(74,52,34,.2)';
+      x.beginPath(); x.arc(random() * 256, random() * 256, 4 + random() * 20, 0, 7); x.fill();
+    }
+  }
   for (let wy = 10; wy < 246; wy += 32) {
     for (let wx = 8; wx < 246; wx += 28) {
       const lit = random();
-      x.fillStyle = lit < .12 ? '#ffd28a' : lit < .3 ? '#5a6b78' : '#1a2026';
-      x.fillRect(wx, wy, 18, 22);
+      if (broken) {
+        // cidade fantasma: NENHUMA janela acesa; vidro quebrado/escuro,
+        // algumas tapadas com tábuas — prédio ocupado nunca mais
+        x.fillStyle = lit < .34 ? '#0d1114' : lit < .62 ? '#232a2e' : lit < .82 ? '#3d4442' : '#171c1a';
+        x.fillRect(wx, wy, 18, 22);
+        if (lit >= .82) {
+          x.fillStyle = '#5d4630';
+          x.fillRect(wx - 1, wy + 3, 20, 4);
+          x.fillRect(wx - 1, wy + 13, 20, 4);
+        } else if (lit < .34) {
+          x.strokeStyle = 'rgba(150,160,158,.4)'; x.lineWidth = 1;
+          x.beginPath();
+          x.moveTo(wx + 2, wy + 20); x.lineTo(wx + 9, wy + 8); x.lineTo(wx + 16, wy + 18);
+          x.stroke();
+        }
+      } else {
+        x.fillStyle = lit < .12 ? '#ffd28a' : lit < .3 ? '#5a6b78' : '#1a2026';
+        x.fillRect(wx, wy, 18, 22);
+      }
       x.strokeStyle = 'rgba(0,0,0,.6)'; x.lineWidth = 2;
       x.strokeRect(wx, wy, 18, 22);
     }
@@ -706,7 +970,7 @@ export function complexionTexture(skin = '#d9a06b', expression = 'neutral') {
 }
 
 // ---- estrada com faixas (central amarela tracejada + bordas brancas) ----
-function roadCanvas() {
+function roadCanvas(degraded = false) {
   const [c, x] = canvas(256);
   x.fillStyle = '#37383c'; x.fillRect(0, 0, 256, 256);
   // agregado
@@ -726,21 +990,48 @@ function roadCanvas() {
     for (let s = 0; s < 6; s++) { px += (random() - .5) * 50; py += (random() - .5) * 50; x.lineTo(px, py); }
     x.stroke();
   }
-  // bordas brancas contínuas (verticais no tile)
-  x.fillStyle = 'rgba(228,226,216,.75)';
+  if (degraded) {
+    // cidade fantasma: asfalto rachado com musgo nas fendas, faixas
+    // apagadas e lama invadindo as bordas (cânone: pouco asfalto, velho)
+    x.strokeStyle = 'rgba(10,10,12,.72)'; x.lineWidth = 2;
+    for (let i = 0; i < 22; i++) {
+      x.beginPath(); let px = random() * 256, py = random() * 256; x.moveTo(px, py);
+      for (let k = 0; k < 7; k++) { px += (random() - .5) * 66; py += (random() - .5) * 66; x.lineTo(px, py); }
+      x.stroke();
+    }
+    for (let i = 0; i < 260; i++) {
+      const edge = random() < .55;
+      const px = edge ? (random() < .5 ? random() * 42 : 214 + random() * 42) : random() * 256;
+      const py = random() * 256;
+      x.fillStyle = random() < .68
+        ? `rgba(${52 + random() * 26},${104 + random() * 30},${42 + random() * 20},${.3 + random() * .4})`
+        : `rgba(${96 + random() * 30},${72 + random() * 22},${46 + random() * 16},${.3 + random() * .35})`;
+      x.beginPath(); x.arc(px, py, 2 + random() * 9, 0, 7); x.fill();
+    }
+    for (let i = 0; i < 26; i++) { // poças de lama/ácido na pista
+      x.fillStyle = `rgba(${44 + random() * 16},${52 + random() * 18},${30 + random() * 12},${.28 + random() * .3})`;
+      x.beginPath(); x.arc(random() * 256, random() * 256, 5 + random() * 16, 0, 7); x.fill();
+    }
+  }
+  // bordas brancas (apagadas na cidade fantasma)
+  x.fillStyle = degraded ? 'rgba(206,202,188,.3)' : 'rgba(228,226,216,.75)';
   x.fillRect(6, 0, 4, 256); x.fillRect(246, 0, 4, 256);
-  // faixa central amarela tracejada
-  x.fillStyle = 'rgba(214,178,52,.85)';
-  for (let y = 0; y < 256; y += 64) x.fillRect(124, y, 8, 36);
+  // faixa central amarela tracejada (gasta e interrompida se degradada)
+  x.fillStyle = degraded ? 'rgba(186,152,52,.38)' : 'rgba(214,178,52,.85)';
+  for (let y = 0; y < 256; y += 64) {
+    if (degraded && random() < .35) continue;
+    x.fillRect(124, y + (degraded ? random() * 8 : 0), 8, degraded ? 24 : 36);
+  }
   noise(x, 256, 0.06);
   return c;
 }
-export function roadMaterial() {
-  return memo('road', () => pbr(roadCanvas(), { repeat: 1, rough: .88, strength: 1.5 }));
+export function roadMaterial({ degraded = false } = {}) {
+  return memo(degraded ? 'road-degraded' : 'road',
+    () => pbr(roadCanvas(degraded), { repeat: 1, rough: degraded ? .94 : .88, strength: degraded ? 1.9 : 1.5 }));
 }
 
 // ---- calçada (lajes de concreto com juntas) ----
-function sidewalkCanvas() {
+function sidewalkCanvas(degraded = false) {
   const [c, x] = canvas(256);
   x.fillStyle = '#8f8b82'; x.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 700; i++) {
@@ -752,11 +1043,27 @@ function sidewalkCanvas() {
   for (let i = 0; i <= 256; i += 64) {
     x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 256); x.moveTo(0, i); x.lineTo(256, i); x.stroke();
   }
+  if (degraded) {
+    // calçada quebrada: musgo nas juntas, laje afundada, lama por cima
+    for (let i = 0; i < 320; i++) {
+      x.fillStyle = random() < .7
+        ? `rgba(${54 + random() * 26},${108 + random() * 30},${44 + random() * 20},${.3 + random() * .42})`
+        : `rgba(${92 + random() * 28},${70 + random() * 20},${46 + random() * 16},${.3 + random() * .3})`;
+      x.beginPath(); x.arc(random() * 256, random() * 256, 2 + random() * 10, 0, 7); x.fill();
+    }
+    x.strokeStyle = 'rgba(34,32,28,.65)'; x.lineWidth = 1.6;
+    for (let i = 0; i < 14; i++) {
+      x.beginPath(); let px = random() * 256, py = random() * 256; x.moveTo(px, py);
+      for (let k = 0; k < 6; k++) { px += (random() - .5) * 58; py += (random() - .5) * 58; x.lineTo(px, py); }
+      x.stroke();
+    }
+  }
   noise(x, 256, 0.08);
   return c;
 }
-export function sidewalkMaterial() {
-  return memo('sidewalk', () => pbr(sidewalkCanvas(), { repeat: 1, rough: .92, strength: 1.8 }));
+export function sidewalkMaterial({ degraded = false } = {}) {
+  return memo(degraded ? 'sidewalk-degraded' : 'sidewalk',
+    () => pbr(sidewalkCanvas(degraded), { repeat: 1, rough: .95, strength: 1.9 }));
 }
 
 // ---- faixa de pedestre (alpha) ----
@@ -935,7 +1242,10 @@ function mudCanvas() {
   return c;
 }
 export function mudMaterial(repeat = 3) {
-  return dressMemo(`mud${repeat}`, () => pbr(mudCanvas(), { repeat, rough: .55, strength: 1.4, extra: { color: new THREE.Color('#cdd4c8') } }));
+  return dressMemo(`mud${repeat}`, () => pbr(mudCanvas(), {
+    repeat, rough: .68, strength: 1.7,
+    extra: { color: new THREE.Color('#8b7657') },
+  }));
 }
 
 // ---- água de poça (Priadus) — translúcida com relevo de ondulação ----
@@ -1115,7 +1425,7 @@ export function awningMaterial(base = '#b8452e') {
 }
 
 // ---- tábuas de madeira (passarelas de palafita) ----
-function plankCanvas() {
+function plankCanvas(rotten = false) {
   const [c, x] = canvas(256);
   x.fillStyle = '#7a5c38'; x.fillRect(0, 0, 256, 256);
   // tábuas horizontais com veios
@@ -1138,11 +1448,28 @@ function plankCanvas() {
     x.fillRect(10 + random() * 20, y + 16, 3, 3);
     x.fillRect(220 + random() * 20, y + 16, 3, 3);
   }
+  if (rotten) {
+    // madeira apodrecida: podridão escura, musgo, farpas e tábua faltando
+    for (let i = 0; i < 240; i++) {
+      x.fillStyle = random() < .55
+        ? `rgba(${40 + random() * 22},${30 + random() * 16},${18 + random() * 12},${.3 + random() * .4})`
+        : `rgba(${54 + random() * 26},${104 + random() * 28},${44 + random() * 20},${.26 + random() * .36})`;
+      x.beginPath(); x.arc(random() * 256, random() * 256, 2 + random() * 12, 0, 7); x.fill();
+    }
+    x.strokeStyle = 'rgba(28,20,12,.7)'; x.lineWidth = 1.4;
+    for (let i = 0; i < 30; i++) {
+      const px = random() * 256, py = random() * 256;
+      x.beginPath(); x.moveTo(px, py); x.lineTo(px + 14 + random() * 42, py + (random() - .5) * 7); x.stroke();
+    }
+    x.fillStyle = 'rgba(16,12,8,.88)';
+    x.fillRect(0, 42 * 3, 256, 38); // tábua que caiu: vão escuro
+  }
   noise(x, 256, 0.09);
   return c;
 }
-export function plankMaterial(repeat = 1) {
-  return dressMemo(`plank${repeat}`, () => pbr(plankCanvas(), { repeat, rough: .92, strength: 1.8 }));
+export function plankMaterial(repeat = 1, { rotten = false } = {}) {
+  return dressMemo(`plank${repeat}${rotten ? '-rotten' : ''}`,
+    () => pbr(plankCanvas(rotten), { repeat, rough: .96, strength: 2.0 }));
 }
 
 // ---- areia de duna (Ckesalth) — ondulações vento-sopradas ----

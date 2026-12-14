@@ -54,6 +54,16 @@ export const AMBIENCE_LAYERS = Object.freeze({
   waterAnimals: Object.freeze({ damp: .25, desc: 'densidade de fauna aquática (rãs/jacaré)' }),
 });
 
+/** Guarda anti-chiado (2026-12-11): teto dos submixes de ruído agudo
+ *  (sizzle ácido da chuva, areia da duna). Medido offline: a chuva de
+ *  Barburhen tinha energia >6 kHz a -0,9 dB do total (chiado puro sobre
+ *  a música); com estes tetos + corpo grave da chuva, o HF cai >10 dB. */
+export const AMBIENCE_HISS_GUARD = Object.freeze({ acidSizzle: .045, sand: .12 });
+// Equalização da chuva (veredito Lucas 2026-12-14: "chiado constante e
+// alto"): teto do patter agudo e do sizzle ácido — a chuva vira corpo
+// grave + pancada, mixada ABAIXO da música, sem mascarar o KTD.
+export const RAIN_EQ = Object.freeze({ patterGain: .16, bodyCut: .42, sizzleGain: .045 });
+
 /** Espécies audíveis: params de síntese + taxa base (eventos/s). */
 export const FAUNA_CALLS = Object.freeze({
   songbird:      Object.freeze({ gain: .20, wet: .35, desc: 'pássaro silvestre (arpejo de gorjeios)' }),
@@ -111,7 +121,7 @@ export const WORLD_AMBIENCE = Object.freeze({
     label: 'ruínas industriais sob chuva ácida — pancada em metal + trovão',
     layers: Object.freeze({
       wind:    Object.freeze({ base: .16, phase: Object.freeze([.9, 1, 1, 1.1, 1.2]), body: 240, howl: 430, howlQ: 7 }),
-      rain:    Object.freeze({ base: .34, phase: Object.freeze([1, 1, 1.05, 1.15, 1.25]), patter: 3200, acid: true }),
+      rain:    Object.freeze({ base: .13, phase: Object.freeze([1, 1, 1.05, 1.15, 1.25]), patter: 3200, acid: true }),
       birds:   Object.freeze({ base: .10, phase: Object.freeze([1, .85, .7, .5, .3]) }),
       insects: Object.freeze({ base: .05, phase: Object.freeze([.5, 1, 1.2, 1.35, 1.5]), freq: 4600 }),
       hum:     Object.freeze({ base: .05, phase: Object.freeze([1, 1, 1.15, 1.35, 1.6]), f: 185 }),
@@ -131,7 +141,7 @@ export const WORLD_AMBIENCE = Object.freeze({
     layers: Object.freeze({
       wind:         Object.freeze({ base: .09, phase: Object.freeze([.9, 1, 1.05, 1.1, 1.2]), body: 210, howl: 380, howlQ: 6 }),
       rain:         Object.freeze({ base: .10, phase: Object.freeze([1, 1.05, 1.1, 1.2, 1.3]), patter: 2900, acid: false }),
-      insects:      Object.freeze({ base: .17, phase: Object.freeze([.8, 1, 1.2, 1.35, 1.5]), freq: 3800 }),
+      insects:      Object.freeze({ base: .10, phase: Object.freeze([.8, 1, 1.2, 1.35, 1.5]), freq: 3800 }),
       waterAnimals: Object.freeze({ base: .30, phase: Object.freeze([1, 1.05, 1.1, 1.15, 1.2]) }),
       shimmer:      Object.freeze({ base: .10, phase: Object.freeze([.8, 1, 1.2, 1.4, 1.6]), f: 196.5 }),
       hum:          Object.freeze({ base: .05, phase: Object.freeze([1, 1, 1.15, 1.35, 1.6]), f: 165 }),
@@ -169,7 +179,7 @@ export const WORLD_AMBIENCE = Object.freeze({
       waves:   Object.freeze({ base: .26, phase: Object.freeze([.85, 1, 1.35, 1.8, 2.3]), crestRate: .14, tsunami: true }),
       wind:    Object.freeze({ base: .15, phase: Object.freeze([.9, 1, 1.1, 1.25, 1.4]), body: 260, howl: 520, howlQ: 7 }),
       birds:   Object.freeze({ base: .30, phase: Object.freeze([1.15, 1, .85, .6, .4]) }),
-      rain:    Object.freeze({ base: .16, phase: Object.freeze([1, 1, 1.05, 1.15, 1.25]), patter: 3400, acid: false }),
+      rain:    Object.freeze({ base: .12, phase: Object.freeze([1, 1, 1.05, 1.15, 1.25]), patter: 3400, acid: false }),
       shimmer: Object.freeze({ base: .05, phase: Object.freeze([.8, 1, 1.2, 1.4, 1.6]), f: 174.6 }),
       hum:     Object.freeze({ base: .05, phase: Object.freeze([1, 1, 1.15, 1.35, 1.6]), f: 110 }),
       urban:   Object.freeze({ base: .11, phase: Object.freeze([1, 1, 1.1, 1.2, 1.35]) }),
@@ -202,7 +212,7 @@ export class AmbienceEngine {
     this.sfxBus = null;       // barramento 'sfx' do audio3d (wet de passos)
     this.state = {
       world: worldId, phase: 0, weather, interior: !!interior,
-      urbanProximity: 0, layerGains: {}, events: [], attached: false,
+      urbanProximity: 0, rainExposure: 1, layerGains: {}, events: [], attached: false,
     };
     this._t = 0;
     this._rng = new SeededRng(`${worldId}:ambience:T67`);
@@ -300,6 +310,16 @@ export class AmbienceEngine {
     return this.state.urbanProximity;
   }
 
+  /** Exposição à chuva ácida 0..1 (0 = dentro da Safe Zone). */
+  setRainExposure(v = 1) {
+    this.state.rainExposure = clamp01(Number(v) || 0);
+    this.#refreshStateGains();
+    if (this.ctx && this._layers?.rain) {
+      this._layers.rain.gain.gain.setTargetAtTime(this.#layerTarget('rain'), this.ctx.currentTime, .6);
+    }
+    return this.state.rainExposure;
+  }
+
   setDistricts(districts = null) { this._districts = Array.isArray(districts) ? districts : null; }
 
   /**
@@ -312,6 +332,7 @@ export class AmbienceEngine {
     if (Number.isFinite(pos.x) && Number.isFinite(pos.z)) {
       this.setListenerPos(pos.x, pos.z, pos.yaw ?? 0);
       if (Array.isArray(pos.districts)) this.setDistricts(pos.districts);
+      if (Number.isFinite(pos.rainExposure)) this.setRainExposure(pos.rainExposure);
       if (this._districts?.length) this.setUrbanProximity(this.#urbanAt(pos.x, pos.z));
     }
     this.#scheduleEvents(dt, this.ctx ? this.ctx.currentTime : this._t);
@@ -351,6 +372,9 @@ export class AmbienceEngine {
     if (!l) return 0;
     let g = l.base * (l.phase?.[this.state.phase] ?? 1);
     if (this.state.weather === 'clear' && id === 'rain') g = 0;
+    // Chuva ácida só na área de risco (fora da Safe Zone): exposição 0
+    // dentro do círculo silencia a camada; a borda faz crossfade natural.
+    if (id === 'rain' && this.state.world === 'Barburhen') g *= this.state.rainExposure ?? 1;
     if (this.state.interior) g *= AMBIENCE_LAYERS[id]?.damp ?? 1;
     if (id === 'urban') g *= .25 + .75 * this.state.urbanProximity;
     return Math.max(0, Number.isFinite(g) ? g : 0);
@@ -426,8 +450,8 @@ export class AmbienceEngine {
         this._windHowl = bp; this._windHowlAt = 0;
         lfo(.07 + this._rng.next() * .06, gain.gain.value * .3, gain.gain);
         if (cfg.sand) { // chiado de areia na duna (Ckesalth)
-          const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 5200; hp.Q.value = .4;
-          const sg = ctx.createGain(); sg.gain.value = cfg.sand * .5;
+          const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 6500; hp.Q.value = .4;
+          const sg = ctx.createGain(); sg.gain.value = cfg.sand * AMBIENCE_HISS_GUARD.sand;
           noiseSrc().connect(hp); hp.connect(sg); sg.connect(gain); nodes.push(hp, sg);
         }
       } else if (id === 'waves') {
@@ -437,14 +461,23 @@ export class AmbienceEngine {
         this._waveSwell = lfo(.085, this.#layerTarget(id) * .45, gain.gain);
         this._waveCrestAt = 0;
       } else if (id === 'rain') {
-        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = cfg.patter; bp.Q.value = .35;
-        noiseSrc().connect(bp); bp.connect(gain);
+        // Corpo GRAVE da pancada (lowpass) + textura estreita do patter:
+        // o bandpass largo em 3,2 kHz (Q .35) era chiado branco contínuo
+        // sobre a música (medido: HF >6 kHz a -0,9 dB do total).
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cfg.patter * RAIN_EQ.bodyCut; lp.Q.value = .5;
+        noiseSrc().connect(lp); lp.connect(gain); nodes.push(lp);
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = cfg.patter; bp.Q.value = 2;
+        const bg = ctx.createGain(); bg.gain.value = RAIN_EQ.patterGain;
+        noiseSrc().connect(bp); bp.connect(bg); bg.connect(gain); nodes.push(bp, bg);
         if (cfg.acid) { // sizzle corrosivo da chuva ácida (Barburhen)
-          const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 6200; hp.Q.value = .4;
-          const sg = ctx.createGain(); sg.gain.value = .5;
+          const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 7500; hp.Q.value = .4;
+          const sg = ctx.createGain(); sg.gain.value = RAIN_EQ.sizzleGain;
           noiseSrc().connect(hp); hp.connect(sg); sg.connect(gain); nodes.push(hp, sg);
-          lfo(.5, .2, sg.gain);
+          lfo(.5, .04, sg.gain);
         }
+        // variação natural lenta (rajadas) — chuva de verdade respira,
+        // não é chiado constante em volume fixo.
+        lfo(.11 + this._rng.next() * .07, gain.gain.value * .28, gain.gain);
         this._rainDripAt = 0;
       } else if (id === 'fire') {
         const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cfg.roar; lp.Q.value = .7;
