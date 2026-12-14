@@ -134,7 +134,9 @@ test('loot interior: determinismo, mezanino em 2,95, chão em 0,55 e FORA de col
       assert.equal(spot.interior, true);
       if (spot.mezzanine) {
         mezz++;
-        assert.equal(spot.y, 2.95, `${id}: loot do mezanino em y=2,95 (2,4 + 0,55)`);
+        // mezanino 2,95 (2,4 + 0,55); telhado da torre de sniper 11,55
+        // (11 + 0,55, identidade 2026-12-13)
+        assert.ok(spot.y === 2.95 || spot.y === 11.55, `${id}: loot alto em y=2,95 ou 11,55 (${spot.y})`);
         // dentro da LAJE (x/z entre as bordas da pegada da estrutura)
         const s = layout.structures[spot.index];
         assert.ok(Math.abs(spot.x - s.x) < s.w / 2 - .3 && Math.abs(spot.z - s.z) < s.d / 2 - .3,
