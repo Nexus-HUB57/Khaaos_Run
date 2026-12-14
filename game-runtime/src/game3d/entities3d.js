@@ -30,6 +30,7 @@ import { validateEquippedEntityBudget } from './hero3d.js';
 // (bug latente do main: createLootMesh explodia no 1º gear/caixa no navegador)
 import { buildGearMesh, createDeathBox, createSupplyDrop } from './gear3d.js';
 import { createArmMotionState, stepArmMotion } from './arm-motion3d.js';
+import { climbPose, climbLandPose } from './gait.js'; // vault/mantle humanizado (pose pura compartilhada)
 
 // F41 — mapas de micro-detalle COMPARTILHADOS por preset (normal/roughness são
 // reutilizáveis entre materiais e atores: o material modula pelo scalar próprio).
@@ -600,7 +601,7 @@ export function createOperative({ skin = SKIN_TONES[0], vest = VEST_COLORS[0], s
 // Fase 12: `death` = { angle, power, age, seed } — agonia direcional aditiva
 // (membros abrem pelo envelope do fall); rosto reage via rig de blendshapes
 // (dor no impacto, morte, careta no DBNO, piscar automático dessincronizado).
-export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pitch = 0, dead = false, ads = false, crouch = false, knocked = false, air = 0, hit = null, death = null, sprintK = null, dt = 1 / 60 } = {}) {
+export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pitch = 0, dead = false, ads = false, crouch = false, knocked = false, air = 0, hit = null, death = null, sprintK = null, dt = 1 / 60, climb = null, climbLandT = 0 } = {}) {
   let hitEnv = 0;                                            // acopla rosto à dor
   // Fase 26 — Talon: física de mola SIMPLES das tiras da jaqueta (determinística:
   // fase semeada no userData; amplitude cresce com velocidade e no ar).
@@ -821,7 +822,7 @@ export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pi
     if (sk > 0) wr.mount.position.add(new THREE.Vector3(0, -.03 * sk, .05 * sk)); // puxada ao corpo
     // IK fake do suporte: a luva esquerda desliza até o ponto de apoio da arma
     // (magwell) — clamp .35 m para nunca "flutuar" longe do antebraço.
-    if (parts.armL?.hand && wr.magW) {
+    if (!climb && parts.armL?.hand && wr.magW) {
       const fistT = new THREE.Vector3(0, -.31, 0).applyQuaternion(qArm).add(HAND_EL.clone().applyQuaternion(qArm));
       const magT = fistT.clone(); // mesma origem: apoio relativo ao punho direito
       magT.add(wr.magW.clone().sub(wr.gripW).applyQuaternion(qDesired));
@@ -836,6 +837,35 @@ export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pi
         m.position.copy(m.userData.gripBase).add(delta);
       }
     }
+  }
+  // ---- vault/mantle humanizado (Lucas 2026-12-14): sequência corporal da
+  // pose pura (impulso → mãos no apoio → pernas recolhem/passam → absorção),
+  // MESMA fase sincronizada p/ jogador/bots/remotos. Mão esquerda planta no
+  // topo; direita guarda a arma. Sem deslize: membros seguem a fase do sim.
+  if (climb && !dead && !knocked) {
+    const cp = climbPose(climb.kind, climb.phase);
+    const mix = (cur, target, k) => cur + (target - cur) * Math.min(1, Math.max(0, k));
+    parts.torso.rotation.x += cp.torsoPitch;
+    parts.torso.position.y -= cp.hipDrop;
+    parts.armL.shoulder.rotation.x = mix(parts.armL.shoulder.rotation.x, 1.2, cp.armReachL);
+    parts.armL.elbow.rotation.x = mix(parts.armL.elbow.rotation.x, 0.5 + cp.elbowL * 0.35, cp.armReachL);
+    parts.armR.shoulder.rotation.x = mix(parts.armR.shoulder.rotation.x, 0.85, cp.armReachR);
+    parts.armR.elbow.rotation.x = mix(parts.armR.elbow.rotation.x, 0.95, cp.armReachR);
+    parts.legR.hip.rotation.x = cp.hipFlexR;
+    parts.legL.hip.rotation.x = cp.hipFlexL;
+    parts.legR.knee.rotation.x = -cp.kneeR;
+    parts.legL.knee.rotation.x = -cp.kneeL;
+    if (parts.legR.foot) parts.legR.foot.rotation.x = cp.footR;
+    if (parts.legL.foot) parts.legL.foot.rotation.x = cp.footL;
+    parts.head.rotation.x -= cp.headPitch; // olhar no apoio, depois à frente
+  } else if (climbLandT > 0 && !dead && !knocked) {
+    const lp = climbLandPose(climbLandT); // absorção da aterrissagem
+    parts.torso.rotation.x += lp.torsoPitch;
+    parts.torso.position.y -= lp.hipDrop;
+    parts.legR.knee.rotation.x -= lp.knee;
+    parts.legL.knee.rotation.x -= lp.knee;
+    parts.legR.hip.rotation.x += lp.knee * 0.55;
+    parts.legL.hip.rotation.x += lp.knee * 0.55;
   }
   // ---- cabeça: estabiliza (contra-rotação) + micro-olhar no idle + olhar
   // sobe um pouco no sprint (tronco inclinado compensa) ----
