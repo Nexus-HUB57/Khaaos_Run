@@ -65,8 +65,8 @@ function sharedMaterials(scenario, q = {}) {
   }) : null;
   // mesmas famílias canônicas do world3d (texturas compartilhadas na GPU);
   // ruína/telhado são clones tingidos da família ruin
-  const wallVariants = fam('concrete', '#8d8a84', 2.2);
-  const ruinBase = fam('ruin', '#948b78', 1.8, { rough: .97 });
+  const wallVariants = fam('concrete', '#8d8a84', 1) // repeat 1: escala vem do UV em metros (contrato #521);
+  const ruinBase = fam('ruin', '#948b78', 1, { rough: .97 });
   // contrato #521 (UV em metros): variantes da casca marcadas p/ o
   // box() aplicar scaleBoxUVs quando ghostWall.
   const ruinVariants = ruinBase?.map((m) => weatheredTint(m, '#c4bcae')) ?? null;
