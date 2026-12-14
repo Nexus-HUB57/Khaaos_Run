@@ -58,7 +58,8 @@ test('doorwaysOf: determinístico, SEM pavilhão e com todos os tipos restantes'
     assert.equal(layout.doors.length, a.length, `${id}: layout.doors == doorwaysOf`);
     // folhas visuais do mundo batem com os vãos (contrato física↔visual)
     for (const d of a) {
-      assert.ok(d.w >= 1.8 && d.h >= 2.3, `${id}: vão habitável (${d.w}×${d.h})`);
+      // torre de sniper: porta estreita de posto militar 1,3×2,4 (identidade 2026-12-13)
+      assert.ok(d.w >= (d.kind === 'tower' ? 1.3 : 1.8) && d.h >= 2.3, `${id}: vão habitável (${d.w}×${d.h})`);
       assert.ok(Math.abs(Math.hypot(d.nx, d.nz) - 1) < 0.01, `${id}: normal unitária`);
     }
   }
