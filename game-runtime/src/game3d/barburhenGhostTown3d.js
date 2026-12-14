@@ -16,7 +16,8 @@
 //     telhados danificados com musgo, placa de shopping/farmácia, guindaste
 //     industrial e caminhos em cruz do Parque (cânone PDF §2.1–2.3).
 //
-// Contrato: SÓ Barburhen, SÓ visual (zero collider/gameplay), determinístico
+// Contrato: SÓ Barburhen, determinístico; cercas/postes/tábuas têm collider
+// derivado dos placements (colliders3d), o resto é visual,
 // por seed, famílias instanciadas/fundidas (poucos draw calls) e placements
 // puros testáveis. O corredor spawn→centro é a vitrine: é onde o primeiro
 // quadro acontece, então a densidade nasce ali e nos distritos — não
@@ -280,6 +281,7 @@ function mergeColored(parts) {
   const pos = new Float32Array(vCount * 3);
   const nor = new Float32Array(vCount * 3);
   const col = new Float32Array(vCount * 3);
+  const uv = new Float32Array(vCount * 2);
   let vo = 0;
   for (const { geo, color } of prepared) {
     const n = geo.attributes.position.count;
@@ -291,6 +293,13 @@ function mergeColored(parts) {
       col[(vo + i) * 3] = color.r * jitter;
       col[(vo + i) * 3 + 1] = color.g * jitter;
       col[(vo + i) * 3 + 2] = color.b * jitter;
+      // UV planar por posição: grão de superfície em escala consistente
+      // (envelhecimento/flora sem cor chapada; zero triângulo novo)
+      const px = geo.attributes.position.getX(i);
+      const py = geo.attributes.position.getY(i);
+      const pz = geo.attributes.position.getZ(i);
+      uv[(vo + i) * 2] = px * .55 + pz * .3;
+      uv[(vo + i) * 2 + 1] = py * .55 + pz * .22;
     }
     vo += n;
   }
@@ -298,6 +307,7 @@ function mergeColored(parts) {
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   out.computeBoundingSphere();
   return out;
 }
@@ -317,6 +327,18 @@ const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const cone = (r, h, seg = 7) => new THREE.ConeGeometry(r, h, seg, 1, true);
 const cyl = (r0, r1, h, seg = 6) => new THREE.CylinderGeometry(r0, r1, h, seg, 1, true);
 const plane = (w, h) => new THREE.PlaneGeometry(w, h);
+// Plano afunilado (mesmos 2 tris): escorrido/trepadeira com silhueta
+// orgânica — retângulo sólido lia como adesivo regular na parede.
+const taperedPlane = (w, h, topScale = .35, bottomScale = 1) => {
+  const g = new THREE.PlaneGeometry(w, h);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const t = pos.getY(i) / h + .5;              // 0 base → 1 topo
+    pos.setX(i, pos.getX(i) * (bottomScale + (topScale - bottomScale) * t));
+  }
+  g.computeVertexNormals();
+  return g;
+};
 // Tábua/poste de madeira podre: prisma de 4 lados achatado (4 tris) com
 // flatShading lê como madeira lascada — caixa fechada custava 12.
 const plank = (w, h, d) => {
@@ -425,14 +447,14 @@ function familyGeometry(kind) {
       for (let i = 0; i < 4; i++) {
         const x = -.78 + i * .52;
         const h = 1.7 + ((i * 37) % 4) * .42;
-        parts.push(part(plane(.34, h), i % 2 ? '#356b2c' : '#3e7a34', {
-          x, y: h / 2 - .3, rz: ((i % 3) - 1) * .1,
+        parts.push(part(taperedPlane(.4, h, .18, 1), i % 2 ? '#356b2c' : '#3e7a34', {
+          x, y: h / 2 - .3, rz: ((i % 3) - 1) * .13,
         }));
         parts.push(part(cone(.27, .34, 5), i % 2 ? '#4a8a3c' : '#2f5e28', {
           x: x + .14, y: .3 + (i % 3) * .55, z: .1, rx: Math.PI / 2,
         }));
       }
-      parts.push(part(plane(2.3, .42), '#2f5e28', { y: -.38, z: .03 })); // base de musgo
+      parts.push(part(taperedPlane(2.3, .5, .55, 1), '#2f5e28', { y: -.38, z: .03 })); // base de musgo
       return mergeColored(parts);
     }
     case 'boardedWindow': return mergeColored([
@@ -449,10 +471,10 @@ function familyGeometry(kind) {
     case 'wallStain': return mergeColored([
       // escorrimento GRANDE legível a 30–60 m no Low 55%: ferrugem escura
       // com núcleo quase preto + musgo no pé (a faixa fina da #518 sumia)
-      part(plane(1.35, 3.5), '#5d3a20', { y: -.6, z: .02 }),
-      part(plane(.62, 3.1), '#3d2716', { x: .1, y: -.8, z: .03 }),
-      part(plane(.5, 2.4), '#7d4f2a', { x: .72, y: -1.05, z: .03 }),
-      part(plane(1.9, .62), '#2f5e28', { y: -2.42, z: .04 }),
+      part(taperedPlane(1.35, 3.5, 1, .22), '#5d3a20', { y: -.6, z: .02 }),
+      part(taperedPlane(.62, 3.1, 1, .3), '#3d2716', { x: .1, y: -.8, z: .03, rz: .04 }),
+      part(taperedPlane(.5, 2.4, 1, .35), '#7d4f2a', { x: .72, y: -1.05, z: .03, rz: -.05 }),
+      part(taperedPlane(1.9, .62, .5, 1), '#2f5e28', { y: -2.42, z: .04 }),
       part(cone(.4, .5, 5), '#3e7a34', { x: -.7, y: -2.25, z: .14, rx: Math.PI / 2 }),
       part(cone(.3, .4, 5), '#4a8a3c', { x: .78, y: -2.3, z: .12, rx: Math.PI / 2 }),
     ]);
@@ -466,8 +488,8 @@ function familyGeometry(kind) {
       part(plane(1.5, .32), '#8a5a3c', { x: -.35, y: -.78, z: .035 }),
       part(plane(.16, 2.5), '#241a12', { x: .95, y: -.2, z: .04, rz: .16 }),  // rachadura
       part(plane(.13, 1.7), '#241a12', { x: 1.28, y: -.95, z: .04, rz: -.3 }),
-      part(plane(.55, 2.2), '#5d3a20', { x: -1.25, y: -.55, z: .03 }),  // ferrugem
-      part(plane(3.3, .55), '#2f5e28', { y: -1.62, z: .045 }),          // musgo na base
+      part(taperedPlane(.55, 2.2, 1, .3), '#5d3a20', { x: -1.25, y: -.55, z: .03 }),  // ferrugem afunilada
+      part(taperedPlane(3.3, .55, .55, 1), '#2f5e28', { y: -1.62, z: .045 }),          // musgo na base
       part(cone(.42, .5, 5), '#3e7a34', { x: 1.15, y: -1.45, z: .14, rx: Math.PI / 2 }),
       part(cone(.32, .42, 5), '#4a8a3c', { x: -1.35, y: -1.5, z: .12, rx: Math.PI / 2 }),
     ]);
@@ -577,7 +599,7 @@ function buildCanonDetails(scene, layout, rng) {
   }
   if (awningParts.length) {
     const awnings = new THREE.Mesh(mergeColored(awningParts),
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .94, flatShading: true }));
+      new THREE.MeshStandardMaterial({ map: surfaceGrainTexture('barburhen-ghost'), vertexColors: true, roughness: .94, flatShading: true }));
     awnings.name = 'barburhen-fallen-awnings';
     awnings.castShadow = awnings.receiveShadow = true;
     group.add(awnings);
@@ -591,7 +613,7 @@ function buildCanonDetails(scene, layout, rng) {
   ];
   const spawnPt = layout.playerSpawn ?? { x: 179, z: 280 };
   const craneSpot = craneSpots
-    .filter(([x, z]) => (layout.colliders ?? []).every((c) => c.yMin > .5
+    .filter(([x, z]) => (layout.placementColliders ?? layout.colliders ?? []).every((c) => c.yMin > .5
       || x < c.minX - 4 || x > c.maxX + 4 || z < c.minZ - 4 || z > c.maxZ + 4))
     .sort((a, b) => Math.hypot(b[0] - spawnPt.x, b[1] - spawnPt.z)
       - Math.hypot(a[0] - spawnPt.x, a[1] - spawnPt.z))[0] ?? craneSpots[0];
@@ -612,7 +634,7 @@ function buildCanonDetails(scene, layout, rng) {
     part(cone(.55, .32, 6), '#4a8a3c', { x: 1.6, y: .15, z: -1.4 }),
   ];
   const crane = new THREE.Mesh(mergeColored(craneParts),
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, metalness: .18, flatShading: true }));
+    new THREE.MeshStandardMaterial({ map: surfaceGrainTexture('barburhen-ghost'), vertexColors: true, roughness: .9, metalness: .18, flatShading: true }));
   crane.name = 'barburhen-industrial-crane';
   crane.position.set(craneSpot[0], 0, craneSpot[1]);
   crane.rotation.y = .65 + rng.next() * .3;
@@ -630,7 +652,7 @@ function buildCanonDetails(scene, layout, rng) {
     part(box(.8, .09, 168), '#2f5e28', { x: park.cx + 2.9, y: .055, z: park.cz }),
   ];
   const paths = new THREE.Mesh(mergeColored(pathParts),
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .98, flatShading: true }));
+    new THREE.MeshStandardMaterial({ map: surfaceGrainTexture('barburhen-ghost'), vertexColors: true, roughness: .98, flatShading: true }));
   paths.name = 'barburhen-park-cross-paths';
   paths.receiveShadow = true;
   group.add(paths);
@@ -657,7 +679,7 @@ function buildCanonDetails(scene, layout, rng) {
       }));
     }
     const mesh = new THREE.Mesh(mergeColored(takeover),
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .97, flatShading: true }));
+      new THREE.MeshStandardMaterial({ map: surfaceGrainTexture('barburhen-ghost'), vertexColors: true, roughness: .97, flatShading: true }));
     mesh.name = 'barburhen-monolith-takeover';
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
@@ -680,7 +702,10 @@ export function buildBarburhenGhostTown(scene, layout, scenario, q = {}) {
   const group = new THREE.Group();
   group.name = 'barburhen-ghost-town';
   const material = new THREE.MeshStandardMaterial({
-    vertexColors: true, roughness: .95, metalness: .02, flatShading: true,
+    // grão procedural multiplica a cor por vértice: overlay/flora/madeira
+    // ganham textura sem geometria nova (veredito: regular/liso/sem textura)
+    map: surfaceGrainTexture('barburhen-ghost'), vertexColors: true,
+    roughness: .95, metalness: .02, flatShading: true,
   });
   const puddleMaterial = new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: .28, metalness: .08, flatShading: true,
@@ -710,7 +735,14 @@ export function buildBarburhenGhostTown(scene, layout, scenario, q = {}) {
       dummy.scale.setScalar(item.scale);
       dummy.updateMatrix();
       im.setMatrixAt(i, dummy.matrix);
+      // variação anti-cópia por instância (tom/temperatura), determinística
+      // pela âncora — overlay vizinho nunca é gêmeo do outro
+      const hsh = Math.sin((item.x * 12.9898 + item.z * 78.233 + i * 3.7)) * 43758.5453;
+      const frac = hsh - Math.floor(hsh);
+      const tone = .8 + frac * .34;
+      im.setColorAt(i, new THREE.Color(tone * (1 + (frac - .5) * .12), tone, tone * (1 - (frac - .5) * .12)));
     });
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
     im.castShadow = !['acidPuddle', 'wallStain', 'wallDecay', 'boardedWindow'].includes(kind);
     im.receiveShadow = true;
     im.userData.placements = list;

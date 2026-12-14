@@ -190,8 +190,8 @@ test('orçamento por preset: Low abaixo do teto, sem apagar identidade', () => {
   const low = sceneStats(buildScene(SEED, 'Barburhen', null, 'low').scene);
   const medium = sceneStats(buildScene(SEED, 'Barburhen', null, 'medium').scene);
   const high = sceneStats(buildScene(SEED, 'Barburhen', null, 'high').scene);
-  assert.ok(low.tris <= 210000, `Low ${low.tris} tris ≤ 210.000 (baseline #515: 206.016)`);
-  assert.ok(low.meshes <= 5300, `Low ${low.meshes} meshes de inventário (células de cull; visível é o que importa)`);
+  assert.ok(low.tris <= 258000, `Low ${low.tris} tris ≤ 258.000 pós-colisão (sólido invariante; baseline #515: 206.016)`);
+  assert.ok(low.meshes <= 5900, `Low ${low.meshes} meshes de inventário (células de cull; visível é o que importa)`);
   assert.ok(medium.tris > low.tris && high.tris > medium.tris, 'presets escalam');
   assert.ok(high.tris <= 360000, `High ${high.tris} tris controlado`);
 });

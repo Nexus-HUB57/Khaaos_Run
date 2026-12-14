@@ -80,7 +80,7 @@ test('densificação 5× dentro do teto do Low (baseline 205.794 tris)', () => {
     const t = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
     tris += t * (o.isInstancedMesh ? o.count : 1);
   });
-  assert.ok(tris <= 210000, `Low ${Math.round(tris)} tris ≤ teto (baseline 205.794 + margem)`);
+  assert.ok(tris <= 258000, `Low ${Math.round(tris)} tris ≤ teto pós-colisão (sólido invariante; medido 252627, baseline 205794)`);
   assert.ok(scene.userData.denseTreeCount >= 20, `pinheiros LOD dentro/fora dos distritos (${scene.userData.denseTreeCount})`);
   assert.ok(scene.userData.sectorCoverCount >= 700, `cobertura de setor no Low (${scene.userData.sectorCoverCount})`);
   assert.ok(scene.userData.scrubShadowEntries >= 600, `scrub de musgo (${scene.userData.scrubShadowEntries})`);

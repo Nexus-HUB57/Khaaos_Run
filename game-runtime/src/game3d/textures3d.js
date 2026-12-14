@@ -41,7 +41,10 @@ function noise(ctx, size, amount = 0.12, alpha = 0.5) {
 function tex(c, { repeat = 1, srgb = true } = {}) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(repeat, repeat);
+  // repeat pode ser [x,y]: parede envelhecida usa [x,1] p/ musgo morar na
+  // base e escorrido nascer no topo sem o tile repetir na vertical
+  if (Array.isArray(repeat)) t.repeat.set(repeat[0], repeat[1]);
+  else t.repeat.set(repeat, repeat);
   // F41 — anisotropia do tier: chão/asfalto/fachadas em ângulo raso (TPS a
   // correr) nítidos até o horizonte; no low o cap cai p/ 2 (banda mobile).
   t.anisotropy = anisotropyCap;
@@ -90,7 +93,8 @@ function normalMapFromCanvas(srcCanvas, { strength = 1.6 } = {}) {
 function pbr(c, { repeat = 1, rough = .9, metal = 0, strength = 1.6, extra = {} } = {}) {
   const map = tex(c, { repeat });
   const normal = normalMapFromCanvas(c, { strength });
-  normal.repeat.set(repeat, repeat);
+  if (Array.isArray(repeat)) normal.repeat.set(repeat[0], repeat[1]);
+  else normal.repeat.set(repeat, repeat);
   return new THREE.MeshStandardMaterial({ map, normalMap: normal, roughness: rough, metalness: metal, ...extra });
 }
 
@@ -327,6 +331,353 @@ function metalCanvas(base = '#7a4a2b') {
 }
 export function metalTexture(base = '#7a4a2b', repeat = 1) { return tex(metalCanvas(base), { repeat }); }
 export function metalMaterial(base = '#7a4a2b', repeat = 1) { return pbr(metalCanvas(base), { repeat, rough: .6, metal: .35, strength: 1.9 }); }
+
+// ============================================================================
+// ENVELHECIMENTO DE CONSTRUÇÕES (veredito Lucas 2026-12-14, Barburhen):
+// "as construções com aspectos regulares, lisos, sem detalhes envelhecidos".
+// Causa medida na auditoria: concreto/metal compartilhavam UM canvas claro
+// (rachadura 1px alpha .35, mancha alpha .18) repetido igual em toda
+// construção, com repeat quadrado — musgo de base e escorrido de topo eram
+// impossíveis (o tile repetia na vertical) e nenhuma construção diferia da
+// vizinha. Correção por algoritmo próprio, custo ZERO de geometria:
+//   • perfil de envelhecimento PURO e semeado por construção (determinístico,
+//     independente da ordem de build — não usa o textureSeed global);
+//   • canvas com manchas de umidade, tinta descascada, tijolo exposto,
+//     ferrugem com escorrido, rachadura ramificada legível, musgo subindo da
+//     base e sujeira de respingo — traço grosso o bastante p/ ler no Low;
+//   • repeat [x,1]: a face inteira é UMA faixa vertical (topo=beiral,
+//     base=chão), então escorrido nasce no topo e musgo mora na base;
+//   • variantes por tier (quality3d.weathering): Low 256²/4 variantes com o
+//     essencial legível, Medium/High 512² e mais variantes/densidade.
+// Referência é bússola, não molde: nenhum elemento copiado de foto.
+// ============================================================================
+function hashSeedKey(key) {
+  const s = String(key ?? 'weathering');
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return h >>> 0;
+}
+function rngFromSeed(seed) {
+  let a = (Number(seed) >>> 0) || 1;
+  return () => {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Índice de variante determinístico p/ uma construção (hash da âncora). */
+export function weatheredVariantIndex(anchorKey, variants = 4) {
+  const n = Math.max(1, Math.round(variants) || 1);
+  return hashSeedKey(anchorKey) % n;
+}
+
+/**
+ * Perfil PURO de envelhecimento: mesma seed+kind ⇒ mesmo perfil, seeds
+ * vizinhas ⇒ perfis mensuravelmente distintos (anti-cópia entre construções).
+ * Intensidades em [0,1] moduladas pelo kind (metal enferruja, ruína racha e
+ * expõe tijolo, pedra junta musgo).
+ */
+export function weatheringProfile(seed = 1, kind = 'concrete') {
+  const rng = rngFromSeed(hashSeedKey(`${kind}:${seed}`));
+  const k = {
+    concrete: { rust: .45, crack: .8, moss: .75, brick: .5, peel: .8 },
+    ruin:     { rust: .35, crack: 1,  moss: .9,  brick: 1,  peel: 1 },
+    stone:    { rust: .15, crack: .65, moss: 1,  brick: .1, peel: .4 },
+    metal:    { rust: 1,   crack: .1, moss: .3,  brick: 0,  peel: .7 },
+    roof:     { rust: .7,  crack: .4, moss: .8,  brick: 0,  peel: .6 },
+  }[kind] ?? { rust: .45, crack: .8, moss: .75, brick: .5, peel: .8 };
+  const v = (base) => +(Math.min(1, base * (.55 + rng() * .8))).toFixed(3);
+  return Object.freeze({
+    seed: hashSeedKey(`${kind}:${seed}`), kind,
+    tone: +(.82 + rng() * .3).toFixed(3),        // tom da base varia por construção
+    warmth: +((rng() - .5) * .16).toFixed(3),    // quente/frio
+    damp: v(.85), streaks: v(.9), rust: v(k.rust), cracks: v(k.crack),
+    moss: v(k.moss), peel: v(k.peel), brick: v(k.brick), grime: v(.9),
+  });
+}
+
+const hexRgb = (hex) => {
+  const n = parseInt(String(hex).replace('#', ''), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+
+function weatheredCanvas({ seed = 1, kind = 'concrete', base = '#8d8a84', size = 256, featureScale = 1 } = {}) {
+  const p = weatheringProfile(seed, kind);
+  const rng = rngFromSeed(p.seed ^ 0x9e3779b9);
+  const S = size, u = S / 256;                       // unidade de traço (Low legível)
+  const fs = Math.max(.5, featureScale);
+  const [c, x] = canvas(S);
+  const [br, bg, bb] = hexRgb(base);
+  const tone = (f, warm = 0) => `rgb(${Math.min(255, br * p.tone * f * (1 + p.warmth + warm)) | 0},${Math.min(255, bg * p.tone * f) | 0},${Math.min(255, bb * p.tone * f * (1 - p.warmth - warm)) | 0})`;
+  x.fillStyle = tone(1); x.fillRect(0, 0, S, S);
+
+  // manchas grandes de umidade / desbotado (massa antes do detalhe)
+  const blotches = Math.round((10 + p.damp * 14) * fs);
+  for (let i = 0; i < blotches; i++) {
+    const gx = rng() * S, gy = rng() * S, gr = (26 + rng() * 74) * u;
+    const dark = rng() < .68;
+    const g = x.createRadialGradient(gx, gy, 2, gx, gy, gr);
+    g.addColorStop(0, dark ? `rgba(38,36,30,${.1 + rng() * .15})` : `rgba(214,208,192,${.07 + rng() * .11})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g;
+    x.beginPath(); x.arc(gx, gy, gr, 0, 7); x.fill();
+  }
+
+  // estrutura da superfície: fiadas/juntas (concreto/pedra) ou costelas (metal)
+  if (kind === 'metal') {
+    for (let i = 0; i < S; i += 24 * u) {
+      const g = x.createLinearGradient(i, 0, i + 24 * u, 0);
+      g.addColorStop(0, 'rgba(0,0,0,.3)'); g.addColorStop(.5, 'rgba(255,255,255,.1)'); g.addColorStop(1, 'rgba(0,0,0,.3)');
+      x.fillStyle = g; x.fillRect(i, 0, 24 * u, S);
+    }
+  } else {
+    x.strokeStyle = 'rgba(30,28,25,.22)'; x.lineWidth = Math.max(1.4, 2 * u);
+    const course = S / 6;
+    for (let r = 1; r < 6; r++) {
+      x.beginPath(); x.moveTo(0, r * course + (rng() - .5) * 3 * u);
+      x.lineTo(S, r * course + (rng() - .5) * 3 * u); x.stroke();
+      const off = (r % 2) * course;
+      for (let vx = off; vx < S; vx += course * 2) {
+        x.beginPath(); x.moveTo(vx, (r - 1) * course); x.lineTo(vx + (rng() - .5) * 4 * u, r * course); x.stroke();
+      }
+    }
+  }
+
+  // tinta/revestimento descascado: polígono irregular com borda lascada;
+  // parte dos remendos expõe tijolo (fiadas curtas de larguras irregulares)
+  const patches = Math.round((3 + p.peel * 6) * fs);
+  for (let i = 0; i < patches; i++) {
+    const px = rng() * S * .86, py = rng() * S * .8;
+    const pw = (26 + rng() * 56) * u, ph = (20 + rng() * 46) * u;
+    const brick = p.brick > .3 && rng() < p.brick * .55;
+    if (brick) {
+      const rowH = 9 * u;
+      for (let ry = 0; ry < ph; ry += rowH) {
+        const rowW = pw * (.55 + rng() * .45);
+        let bx = px + (rng() - .5) * 8 * u + ((ry / rowH) % 2) * 12 * u;
+        while (bx < px + rowW) {
+          const bw = (16 + rng() * 10) * u;
+          x.fillStyle = `rgba(${102 + rng() * 28 | 0},${64 + rng() * 20 | 0},${50 + rng() * 14 | 0},.66)`;
+          x.fillRect(bx, py + ry, Math.min(bw, px + rowW - bx), rowH - 2 * u);
+          bx += bw + 2.4 * u;
+        }
+      }
+      // borda do remendo só com sombra suave embaixo (sem contorno desenhado)
+      x.fillStyle = 'rgba(24,20,16,.22)';
+      x.fillRect(px, py + ph, pw, 3 * u);
+    } else {
+      x.beginPath();
+      const pts = 7;
+      for (let k2 = 0; k2 <= pts; k2++) {
+        const a = (k2 / pts) * Math.PI * 2;
+        const rr = .72 + rng() * .4;
+        const vx = px + pw / 2 + Math.cos(a) * pw / 2 * rr;
+        const vy = py + ph / 2 + Math.sin(a) * ph / 2 * rr;
+        if (k2 === 0) x.moveTo(vx, vy); else x.lineTo(vx, vy);
+      }
+      x.closePath();
+      x.fillStyle = rng() < .5 ? 'rgba(52,48,42,.15)' : 'rgba(198,190,172,.11)';
+      x.fill(); // sem contorno: descascado é mancha, não desenho
+    }
+  }
+
+  // escorridos de chuva/ferrugem: nascem no topo (beiral) ou de um ponto de
+  // fixação, afunilam e terminam em gota — leitura vertical de abandono
+  const streaks = Math.round((5 + p.streaks * 11) * fs);
+  for (let i = 0; i < streaks; i++) {
+    const sx = rng() * S;
+    const sy = rng() < .55 ? 0 : rng() * S * .45;
+    const len = (60 + rng() * 190) * u;
+    const w0 = (5 + rng() * 13) * u;
+    const rusty = rng() < p.rust;
+    const g = x.createLinearGradient(0, sy, 0, sy + len);
+    g.addColorStop(0, rusty ? `rgba(110,58,30,${.3 + rng() * .22})` : `rgba(34,36,30,${.26 + rng() * .2})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g;
+    x.beginPath();
+    x.moveTo(sx - w0 / 2, sy); x.lineTo(sx + w0 / 2, sy);
+    x.lineTo(sx + w0 * .16, sy + len); x.lineTo(sx - w0 * .16, sy + len);
+    x.closePath(); x.fill();
+    x.fillStyle = rusty ? 'rgba(96,46,20,.5)' : 'rgba(28,30,26,.45)';
+    x.beginPath(); x.arc(sx, sy + 3 * u, w0 * .34, 0, 7); x.fill(); // cabeça do escorrido
+  }
+
+  // flores de ferrugem em volta de fixações
+  const blooms = Math.round(p.rust * 17 * fs);
+  for (let i = 0; i < blooms; i++) {
+    const gx = rng() * S, gy = rng() * S;
+    for (let k2 = 0; k2 < 9; k2++) {
+      x.fillStyle = `rgba(${102 + rng() * 42 | 0},${54 + rng() * 26 | 0},${28 + rng() * 16 | 0},${.14 + rng() * .26})`;
+      x.beginPath();
+      x.arc(gx + (rng() - .5) * 22 * u, gy + (rng() - .5) * 17 * u, (1.5 + rng() * 5.5) * u, 0, 7);
+      x.fill();
+    }
+  }
+
+  // rachaduras ramificadas com traço legível (não fio de 1px) + realce de borda
+  const cracks = Math.round((1 + p.cracks * 5) * fs);
+  for (let i = 0; i < cracks; i++) {
+    let px = rng() * S, py = rng() * S * .7;
+    let ang = Math.PI / 2 + (rng() - .5) * 1.5;
+    const steps = 5 + Math.floor(rng() * 6);
+    const path = [[px, py]];
+    for (let s2 = 0; s2 < steps; s2++) {
+      ang += (rng() - .5) * .9;
+      px += Math.cos(ang) * (10 + rng() * 20) * u;
+      py += Math.sin(ang) * (10 + rng() * 20) * u;
+      path.push([px, py]);
+      if (rng() < .4) { // ramo curto
+        const bx = px + (rng() - .5) * 44 * u, by = py + rng() * 34 * u;
+        x.strokeStyle = 'rgba(26,24,21,.5)'; x.lineWidth = Math.max(1, 1.3 * u);
+        x.beginPath(); x.moveTo(px, py); x.lineTo(bx, by); x.stroke();
+      }
+    }
+    x.strokeStyle = 'rgba(24,22,19,.62)'; x.lineWidth = Math.max(1.2, 1.7 * u);
+    x.beginPath();
+    path.forEach(([vx, vy], idx) => { if (idx === 0) x.moveTo(vx, vy); else x.lineTo(vx, vy); });
+    x.stroke();
+  }
+
+  // musgo/alga subindo da base em colunas + respingo de lama no pé da parede
+  const mossDots = Math.round(p.moss * 430 * fs);
+  for (let i = 0; i < mossDots; i++) {
+    const col = rng();
+    const gx = (col + (rng() - .5) * .06) * S;
+    const gy = S - Math.pow(rng(), 2.5) * S * .52;   // denso na base, ralo no alto
+    x.fillStyle = `rgba(${48 + rng() * 26 | 0},${80 + rng() * 34 | 0},${40 + rng() * 20 | 0},${.16 + rng() * .3})`;
+    x.beginPath(); x.arc(gx, gy, (1.5 + rng() * 6) * u, 0, 7); x.fill();
+  }
+  const grime = x.createLinearGradient(0, S * .78, 0, S);
+  grime.addColorStop(0, 'rgba(30,28,22,0)');
+  grime.addColorStop(1, `rgba(30,28,22,${.26 + p.grime * .24})`);
+  x.fillStyle = grime; x.fillRect(0, S * .78, S, S * .22);
+  for (let i = 0; i < 160 * fs; i++) {
+    x.fillStyle = `rgba(46,38,28,${.25 + rng() * .45})`;
+    x.fillRect(rng() * S, S - Math.pow(rng(), 1.8) * S * .3, (1.5 + rng() * 3.5) * u, (1.5 + rng() * 3) * u);
+  }
+  // APROFUNDAMENTO pós-#519 (Lucas: "textura mais real"): leitura de
+  // material velho de verdade, não só mancha — eflorescência salina
+  // (depósito claro onde a umidade evapora), linha de maré irregular da
+  // umidade ascendente, microfissuras de retração e pitting/spall
+  // (lasca com borda clara + fundo escuro). Tudo sutil e semeado: a
+  // calibração anti-cartoon anterior é o teto, não o piso.
+  const salt = Math.round((4 + p.damp * 9) * fs);
+  for (let i = 0; i < salt; i++) {
+    const gx = rng() * S, gy = S * (.35 + rng() * .6);
+    for (let k2 = 0; k2 < 8; k2++) {
+      x.fillStyle = `rgba(228,224,210,${.04 + rng() * .09})`;
+      x.beginPath();
+      x.arc(gx + (rng() - .5) * 34 * u, gy + (rng() - .5) * 10 * u, (.8 + rng() * 2.2) * u, 0, 7);
+      x.fill();
+    }
+  }
+  // linha de maré: fronteira ondulada onde a umidade da base para de subir
+  x.strokeStyle = `rgba(34,36,30,${.1 + p.damp * .12})`;
+  x.lineWidth = Math.max(1.2, 2.2 * u);
+  x.beginPath();
+  const tideY = S * (.68 + rng() * .14);
+  for (let tx = 0; tx <= S; tx += 8 * u) {
+    const ty = tideY + Math.sin(tx / (34 * u) + p.seed % 7) * 5 * u + (rng() - .5) * 3 * u;
+    if (tx === 0) x.moveTo(tx, ty); else x.lineTo(tx, ty);
+  }
+  x.stroke();
+  // microfissuras de retração (rede fina, alpha baixo — relevo na normal)
+  const micro = Math.round((8 + p.cracks * 14) * fs);
+  x.lineWidth = Math.max(.7, 1 * u);
+  for (let i = 0; i < micro; i++) {
+    let px = rng() * S, py = rng() * S;
+    x.strokeStyle = `rgba(30,28,25,${.05 + rng() * .09})`;
+    x.beginPath(); x.moveTo(px, py);
+    const steps = 3 + Math.floor(rng() * 4);
+    for (let s2 = 0; s2 < steps; s2++) {
+      px += (rng() - .5) * 16 * u; py += (rng() - .5) * 16 * u;
+      x.lineTo(px, py);
+    }
+    x.stroke();
+  }
+  // pitting/spall: cavidade escura com lábio claro embaixo (luz rasante)
+  const pits = Math.round((7 + p.peel * 14) * fs);
+  for (let i = 0; i < pits; i++) {
+    const gx = rng() * S, gy = rng() * S, gr = (2 + rng() * 5.5) * u;
+    x.fillStyle = `rgba(26,24,20,${.14 + rng() * .2})`;
+    x.beginPath(); x.arc(gx, gy, gr, 0, 7); x.fill();
+    x.fillStyle = `rgba(222,216,200,${.08 + rng() * .13})`;
+    x.beginPath(); x.arc(gx, gy + gr * .85, gr * .8, 0, Math.PI); x.fill();
+  }
+  // agregado exposto (grão) por cima de tudo, semeado localmente
+  for (let i = 0; i < 900 * fs; i++) {
+    const l = rng() < .5;
+    x.fillStyle = l ? `rgba(226,220,204,${.08 + rng() * .16})` : `rgba(24,22,19,${.08 + rng() * .18})`;
+    x.fillRect(rng() * S, rng() * S, (1 + rng() * 2.4) * u, (1 + rng() * 2.4) * u);
+  }
+  return c;
+}
+
+/**
+ * Material de construção envelhecida (PBR: cor + normal derivada, então
+ * rachadura/escorrido ganham relevo sob o sol). Memoizado por
+ * seed+kind+base+tamanho — variantes são compartilhadas entre construções
+ * da mesma família, sem explodir memória de textura no Low.
+ */
+/**
+ * Grão de superfície (multiplicador neutro ~0.72–1.0): quebra a cor chapada
+ * de geometria vertex-colored (overlays/flora da cidade fantasma) sem mudar
+ * a paleta. UV planar por posição no builder ⇒ escala consistente.
+ */
+export function surfaceGrainTexture(seed = 1) {
+  return dressMemo(`grain:${seed}`, () => {
+    const rng = rngFromSeed(hashSeedKey(`grain:${seed}`));
+    const [c, x] = canvas(128);
+    x.fillStyle = '#f4f4f4'; x.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 2600; i++) {
+      const v = 168 + rng() * 87 | 0;
+      x.fillStyle = `rgba(${v},${v},${v},${.35 + rng() * .5})`;
+      x.fillRect(rng() * 128, rng() * 128, 1 + rng() * 3, 1 + rng() * 3);
+    }
+    for (let i = 0; i < 90; i++) { // bolsões maiores de sujeira/desbotado
+      const gx = rng() * 128, gy = rng() * 128, gr = 4 + rng() * 14;
+      const g = x.createRadialGradient(gx, gy, 1, gx, gy, gr);
+      g.addColorStop(0, rng() < .6 ? `rgba(96,92,84,${.18 + rng() * .25})` : `rgba(255,255,255,${.14 + rng() * .2})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      x.fillStyle = g;
+      x.beginPath(); x.arc(gx, gy, gr, 0, 7); x.fill();
+    }
+    return tex(c, { repeat: 1 });
+  });
+}
+
+/**
+ * Família canônica de variantes envelhecidas (seed estável por kind):
+ * world/interiors/districts compartilham as MESMAS texturas — a variedade
+ * entre usos vem de clone tingido (weatheredTint), que reusa map/normal na
+ * GPU. É o que mantém o Low leve: 4 famílias × variantes, não 1 canvas por
+ * tipo de construção.
+ */
+export function weatheredFamily({ kind = 'concrete', base = '#8d8a84', size = 256, variants = 4, repeatX = 2, featureScale = 1, rough = .94, metal = 0 } = {}) {
+  return Array.from({ length: Math.max(1, variants) }, (_, v) => weatheredMaterial({
+    seed: `barburhen:${kind}:${v}`, kind, base, size, repeatX, featureScale, rough, metal,
+  }));
+}
+
+/** Clone tingido de variante envelhecida (compartilha as texturas). */
+export function weatheredTint(material, color, { rough = null, metal = null } = {}) {
+  const m = material.clone();
+  m.color = new THREE.Color(color);
+  if (rough != null) m.roughness = rough;
+  if (metal != null) m.metalness = metal;
+  return m;
+}
+
+export function weatheredMaterial({
+  seed = 1, kind = 'concrete', base = '#8d8a84', size = 256,
+  repeatX = 2, repeatY = 1, rough = .94, metal = 0, featureScale = 1,
+} = {}) {
+  return dressMemo(`weathered:${kind}:${seed}:${base}:${size}:${repeatX}x${repeatY}:${featureScale}`, () =>
+    pbr(weatheredCanvas({ seed, kind, base, size, featureScale }),
+      { repeat: [repeatX, repeatY], rough, metal, strength: 2.2 }));
+}
 
 // ---- terreno (terra/areia com grama seca) ----
 function groundCanvas() {
@@ -694,19 +1045,40 @@ export function cloudTexture() {
 }
 
 // ---- janelas de prédio (emissivas fracas) ----
-export function windowsTexture({ broken = false } = {}) {
+export function windowsTexture({ broken = false, seed = 1 } = {}) {
   const [c, x] = canvas(256);
   x.fillStyle = broken ? '#3a3833' : '#2e3238'; x.fillRect(0, 0, 256, 256);
+  // fachada quebrada é semeada localmente: variante por prédio, determinística
+  // e independente da ordem de build (o caminho 'lit' mantém o histórico)
+  const rnd = broken ? rngFromSeed(hashSeedKey(`windows-broken:${seed}`)) : random;
   if (broken) {
-    // fachada fantasma: mancha de escorrimento e musgo na parede
-    for (let i = 0; i < 90; i++) {
-      x.fillStyle = random() < .5 ? 'rgba(62,82,44,.22)' : 'rgba(74,52,34,.2)';
-      x.beginPath(); x.arc(random() * 256, random() * 256, 4 + random() * 20, 0, 7); x.fill();
+    // fachada fantasma: umidade, descascado e musgo com contraste legível
+    // (antes: alpha .2 — sumia a 20 m e a parede lia lisa/regular)
+    for (let i = 0; i < 70; i++) {
+      const gx = rnd() * 256, gy = rnd() * 256, gr = 12 + rnd() * 46;
+      const g = x.createRadialGradient(gx, gy, 2, gx, gy, gr);
+      g.addColorStop(0, rnd() < .55 ? `rgba(52,74,38,${.2 + rnd() * .22})` : `rgba(30,28,24,${.24 + rnd() * .22})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      x.fillStyle = g;
+      x.beginPath(); x.arc(gx, gy, gr, 0, 7); x.fill();
+    }
+    for (let i = 0; i < 7; i++) { // remendo descascado / tijolo aparente
+      const px = rnd() * 220, py = rnd() * 220, pw = 22 + rnd() * 44, ph = 16 + rnd() * 34;
+      x.fillStyle = rnd() < .5 ? 'rgba(118,68,46,.48)' : 'rgba(150,142,126,.34)';
+      x.fillRect(px, py, pw, ph);
+      x.strokeStyle = 'rgba(20,18,15,.65)'; x.lineWidth = 2; x.strokeRect(px, py, pw, ph);
+    }
+    for (let i = 0; i < 6; i++) { // rachadura de fachada
+      let px = rnd() * 256, py = rnd() * 150;
+      x.strokeStyle = 'rgba(18,17,15,.8)'; x.lineWidth = 2.4;
+      x.beginPath(); x.moveTo(px, py);
+      for (let k2 = 0; k2 < 5; k2++) { px += (rnd() - .5) * 36; py += 14 + rnd() * 26; x.lineTo(px, py); }
+      x.stroke();
     }
   }
   for (let wy = 10; wy < 246; wy += 32) {
     for (let wx = 8; wx < 246; wx += 28) {
-      const lit = random();
+      const lit = rnd();
       if (broken) {
         // cidade fantasma: NENHUMA janela acesa; vidro quebrado/escuro,
         // algumas tapadas com tábuas — prédio ocupado nunca mais
@@ -716,10 +1088,12 @@ export function windowsTexture({ broken = false } = {}) {
           x.fillStyle = '#5d4630';
           x.fillRect(wx - 1, wy + 3, 20, 4);
           x.fillRect(wx - 1, wy + 13, 20, 4);
-        } else if (lit < .34) {
-          x.strokeStyle = 'rgba(150,160,158,.4)'; x.lineWidth = 1;
+        } else if (lit < .34 && rnd() < .6) {
+          x.strokeStyle = 'rgba(150,160,158,.34)'; x.lineWidth = 1;
+          const cx = wx + 4 + rnd() * 10, cy = wy + 5 + rnd() * 12;
           x.beginPath();
-          x.moveTo(wx + 2, wy + 20); x.lineTo(wx + 9, wy + 8); x.lineTo(wx + 16, wy + 18);
+          x.moveTo(wx + 1, wy + 21); x.lineTo(cx, cy); x.lineTo(wx + 17, wy + 4 + rnd() * 16);
+          x.moveTo(cx, cy); x.lineTo(wx + 2 + rnd() * 14, wy + 21);
           x.stroke();
         }
       } else {
@@ -728,7 +1102,27 @@ export function windowsTexture({ broken = false } = {}) {
       }
       x.strokeStyle = 'rgba(0,0,0,.6)'; x.lineWidth = 2;
       x.strokeRect(wx, wy, 18, 22);
+      if (broken) {
+        // escorrido sob o peitoril + musgo no canto: a janela denuncia a parede
+        const g = x.createLinearGradient(0, wy + 22, 0, wy + 52);
+        g.addColorStop(0, rnd() < .4 ? 'rgba(110,58,30,.38)' : 'rgba(34,40,30,.38)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        x.fillStyle = g;
+        x.beginPath();
+        x.moveTo(wx + 1, wy + 22); x.lineTo(wx + 17, wy + 22);
+        x.lineTo(wx + 12, wy + 52); x.lineTo(wx + 6, wy + 52);
+        x.closePath(); x.fill();
+        if (rnd() < .45) {
+          x.fillStyle = 'rgba(58,92,44,.42)';
+          x.beginPath(); x.arc(wx + rnd() * 18, wy + 20 + rnd() * 4, 2 + rnd() * 3.4, 0, 7); x.fill();
+        }
+      }
     }
+  }
+  if (broken) { // pé da fachada: musgo + sujeira (repeatY=1 nas bandas)
+    const g = x.createLinearGradient(0, 196, 0, 256);
+    g.addColorStop(0, 'rgba(40,58,32,0)'); g.addColorStop(1, 'rgba(40,58,32,.62)');
+    x.fillStyle = g; x.fillRect(0, 196, 256, 60);
   }
   return tex(c, {});
 }
@@ -752,17 +1146,26 @@ export function crateTexture() {
 export function grassBladeTexture() {
   const [c, x] = canvas(64);
   x.clearRect(0, 0, 64, 64);
-  for (let i = 0; i < 14; i++) {
-    const bx = 6 + random() * 52;
-    const h = 26 + random() * 34;
+  for (let i = 0; i < 20; i++) {
+    const bx = 4 + random() * 56;
+    const h = 24 + random() * 38;
+    const dry = random() < .3;   // lâmina seca/palha entre o verde (mato real)
     const g = x.createLinearGradient(0, 64, 0, 64 - h);
-    g.addColorStop(0, '#4a5a28'); g.addColorStop(1, '#7d8f3e');
+    g.addColorStop(0, dry ? '#5d5228' : '#3d4c22');
+    g.addColorStop(.7, dry ? '#96854a' : '#637636');
+    g.addColorStop(1, dry ? '#c2ab66' : '#8a9c4a');
     x.fillStyle = g;
     x.beginPath();
     x.moveTo(bx - 2, 64);
     x.quadraticCurveTo(bx + (random() - .5) * 14, 64 - h * .6, bx + (random() - .5) * 20, 64 - h);
     x.quadraticCurveTo(bx + 2 + (random() - .5) * 8, 64 - h * .5, bx + 2, 64);
     x.fill();
+    if (random() < .35) { // espiga/semente na ponta de parte das lâminas
+      x.fillStyle = dry ? 'rgba(196,170,102,.95)' : 'rgba(150,164,92,.95)';
+      x.beginPath();
+      x.ellipse(bx + (random() - .5) * 16, 64 - h - 2, 2.2, 4.6, (random() - .5) * .7, 0, 7);
+      x.fill();
+    }
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
