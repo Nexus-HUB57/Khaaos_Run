@@ -2085,6 +2085,7 @@ export class Game3D {
       const agitation = Math.max(0, Math.min(1, 1 - (r?.radius ?? 170) / 170));
       const px = this.sim?.player?.x ?? this.playerOp?.group?.position?.x;
       const pz = this.sim?.player?.z ?? this.playerOp?.group?.position?.z;
+      if (px != null && pz != null) this.scene.userData.playerFocus = { x: px, z: pz };
       const cam = this.camera?.position;
       if (fauna.setContext) {
         fauna.setContext({
