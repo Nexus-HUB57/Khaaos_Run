@@ -113,7 +113,7 @@ test('fase9 drop: bot NÃO atira em jogador de paraquedas acima do teto de engaj
 test('fase9 drop: chute baixo é engajado com dano teto-reduzido (nunca letal de longe)', () => {
   const { sim, p, b } = landedBotScenario('DROP-CHUTE-LOW-F9', { dropPhase: 'chute', y: 10, vy: -9, onGround: false }, { hiY: 10 });
   const w = WEAPONS3D[b.weapon];
-  const cap = w.damage * botDamageScale(8) * DROP_ENGAGEMENT.airborneDmgScale * 1.75; // teto com headshot
+  const cap = w.damage * botDamageScale(8) * DROP_ENGAGEMENT.airborneDmgScale * 2.5; // teto com headshot ×2,5 (combate)
   let hit = false, maxDrop = 0;
   for (let i = 0; i < 240 && !hit; i++) {
     p.dropPhase = 'chute'; p.y = 10; p.vy = -9;
@@ -154,7 +154,7 @@ test('fase9 drop: dano recebido dentro da janela de pouso é reduzido', () => {
   b.x = bx; b.z = bz; b.y = 0; b.dropPhase = null; b.onGround = true;
   b.cooldown = 0; b.reloadT = 0; b.ai = { ...b.ai, reactT: 0, state: 'patrol', stunTicks: 0 };
   const w = WEAPONS3D[b.weapon];
-  const cap = w.damage * botDamageScale(8) * DROP_ENGAGEMENT.graceDmgScale * 1.75;
+  const cap = w.damage * botDamageScale(8) * DROP_ENGAGEMENT.graceDmgScale * 2.5; // headshot ×2,5 (combate)
   let hit = false, maxDrop = 0;
   for (let i = 0; i < 240 && (p.landGraceT ?? 0) > 0 && !hit; i++) {
     b.x = p.x + 8; b.z = p.z; b.cooldown = 0; b.ai.reactT = 0;
