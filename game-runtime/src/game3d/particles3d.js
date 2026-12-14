@@ -230,6 +230,10 @@ export class Emitter {
 
   #emit(origin) {
     const p = this.params();
+    // params() pode VETAR o spawn devolvendo null (ex.: chuva ácida cuja
+    // gota cairia dentro da safe zone — hazards3d): nenhum slot do pool é
+    // gasto com partícula invisível e emittedTotal conta só o que nasceu.
+    if (!p) return;
     this.system.spawn({
       x: origin.x + (p.dx ?? 0), y: origin.y + (p.dy ?? 0), z: origin.z + (p.dz ?? 0),
       vx: p.vx ?? 0, vy: p.vy ?? 0, vz: p.vz ?? 0,

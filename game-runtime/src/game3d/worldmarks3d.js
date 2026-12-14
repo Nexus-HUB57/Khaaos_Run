@@ -412,7 +412,7 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1) {
   const tentCanvas = M('#5c6148', { rough: .95 });
   const tentRoofMat = M('#8a7a55', { rough: .95 });
   const tentSpots = [[-9, VITRINE_SPAWN.z - 18], [17, VITRINE_SPAWN.z - 21]];
-  for (const [tx, tz] of tentSpots.slice(0, scaledCount(tentSpots.length))) {
+  for (const [tx, tz] of tentSpots) { // sólido invariante por preset (colisão)
     const tent = new THREE.Group();
     tent.name = 'cigkv-foreground-tent';
     const body = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.7, 3.2), tentCanvas);
@@ -426,7 +426,7 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1) {
     counts.foregroundTents++;
   }
   const mastSpots = [[-6, VITRINE_SPAWN.z - 37], [15, VITRINE_SPAWN.z - 39], [-17, VITRINE_SPAWN.z - 43], [24, VITRINE_SPAWN.z - 45]];
-  for (const [mx, mz] of mastSpots.slice(0, scaledCount(mastSpots.length))) {
+  for (const [mx, mz] of mastSpots) { // sólido invariante por preset (colisão)
     const mast = new THREE.Group();
     mast.name = 'cigkv-foreground-flagmast';
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(.09, .13, 7, 8), steel);
@@ -441,7 +441,7 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1) {
   }
   const amberMat = M('#d98a2b', { rough: .75, emissive: '#7a3d08', ei: .35 });
   const barrierSpots = [[-5, VITRINE_SPAWN.z - 23], [14, VITRINE_SPAWN.z - 25], [-7, VITRINE_SPAWN.z - 33], [16, VITRINE_SPAWN.z - 35], [-4, VITRINE_SPAWN.z - 41], [13, VITRINE_SPAWN.z - 43]];
-  for (const [bx, bz] of barrierSpots.slice(0, scaledCount(barrierSpots.length))) {
+  for (const [bx, bz] of barrierSpots) { // sólido invariante por preset (colisão)
     const barrier = new THREE.Group();
     barrier.name = 'cigkv-foreground-barrier';
     const block = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1, .8), concrete);
@@ -455,7 +455,7 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1) {
     counts.foregroundBarriers++;
   }
   const crateSpots = [[-10, VITRINE_SPAWN.z - 24], [13, VITRINE_SPAWN.z - 28], [-12, VITRINE_SPAWN.z - 35], [18, VITRINE_SPAWN.z - 38], [-2, VITRINE_SPAWN.z - 45], [12, VITRINE_SPAWN.z - 46]];
-  for (const [cx, cz] of crateSpots.slice(0, scaledCount(crateSpots.length))) {
+  for (const [cx, cz] of crateSpots) { // sólido invariante por preset (colisão)
     const crate = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), wood);
     crate.name = 'cigkv-foreground-crate';
     crate.position.set(cx, .7, cz);
@@ -820,11 +820,11 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   const hullGeo = new THREE.BoxGeometry(5.2, 1.6, 3.0);
   const turretGeo = new THREE.CylinderGeometry(1.1, 1.3, 0.9, 8);
   const barrelGeo = new THREE.CylinderGeometry(0.09, 0.12, 3.4, 6);
-  for (const spot of tankSpots) {
+  tankSpots.forEach((spot, tankIndex) => {
     const tank = new THREE.Group();
     tank.name = 'barburhen-tank';
     tank.position.set(spot.x, 0, spot.z);
-    tank.rotation.y = rng.next() * Math.PI * 2; // cada tanque aponta para um lado
+    rng.next(); tank.rotation.y = [0.65, 2.25, 1.15, 5.35, 3.75][tankIndex]; // rotação fixa: collider SSOT = visual (colisão)
     const hull = new THREE.Mesh(hullGeo, rust);
     hull.position.y = 0.8;
     const turret = new THREE.Mesh(turretGeo, steel);
@@ -837,17 +837,17 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
     tank.add(hull, turret, barrel, tankMoss);
     heroes.add(tank);
     counts.tanks++;
-  }
+  });
 
   // BUNKERS (P1.2 — 2: 1 Industrial, 1 Urbano): caixa de concreto baixa
   // com laje, entrada escura e musgo na borda do teto. Visual puro.
   // (100,-60) foi descartado: o depot extra da estação (95,-53) deixa
   // só 0,25 m de folga — com a rotação do bunker haveria intersecção.
-  for (const [bx, bz] of [[316, 252], [-125 * S, -110 * S]]) { // Fase 12.1 — 1 Industrial, 1 Urbano
+  [[316, 252, 0.45], [-125 * S, -110 * S, 2.35]].forEach(([bx, bz, brot]) => { // Fase 12.1 — 1 Industrial, 1 Urbano; rot fixa p/ collider
     const bunker = new THREE.Group();
     bunker.name = 'barburhen-bunker';
     bunker.position.set(bx, 0, bz);
-    bunker.rotation.y = rng.next() * Math.PI;
+    rng.next(); bunker.rotation.y = brot; // consome rng histórico; visual = collider SSOT
     const body = new THREE.Mesh(new THREE.BoxGeometry(8, 2.6, 5.5), concrete);
     body.position.y = 1.3;
     const roof = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.5, 6.0), M('#7a7568', { rough: .95 }));
@@ -859,7 +859,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
     bunker.add(body, roof, door, bunkerMoss);
     heroes.add(bunker);
     counts.bunkers++;
-  }
+  });
 
   // ---------- Fase B (gráficos dos mundos, 2026-12-13) — VITRINE +
   // POI VISITÁVEL DE BARBURHEN no corredor spawn→centro.

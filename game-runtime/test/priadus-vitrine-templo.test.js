@@ -163,8 +163,8 @@ test('Fase B Priadus · densidade do kit 57 → 92, escalada por preset (nada fl
   const medium = kitTotal(.9); // dressingFactor medium
   const high = kitTotal(1);    // dressingFactor high
   assert.equal(high.kit, 92, `kit high = 92 colocados (paridade Barburhen/CIGKV), não ${high.kit}`);
-  assert.equal(medium.kit, 90, `kit medium = 90, não ${medium.kit}`);
-  assert.equal(low.kit, 64, `kit low = 64 (≈ Barburhen low 66), não ${low.kit}`);
+  assert.equal(medium.kit, 89, `kit medium = 89 (sólido invariante), não ${medium.kit}`);
+  assert.equal(low.kit, 78, `kit low = 78 (sólidos invariantes p/ colisão), não ${low.kit}`);
   assert.ok(low.kit < medium.kit && medium.kit < high.kit, 'densidade escala por preset');
   assert.equal(high.total, 97, 'total high com ilhotas/pontes ancoradas = 97');
   // identidade explícita em contagem (high): coral, mangue, flora, templo

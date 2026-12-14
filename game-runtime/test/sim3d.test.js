@@ -157,7 +157,7 @@ test('ZEX: movimento ou dano cancela sem gastar o terminal nem conceder XP', () 
   p.x = t.x; p.z = t.z;
   const xp0 = p.xp;
   s.step({ ...idle(), interact: true }, STEP);
-  p.x += 0.8;
+  p.x += 3; // além do push-out do terminal sólido
   s.step(idle(), STEP);
   assert.equal(p.zexChannel, null);
   assert.equal(t.active, true);
@@ -199,7 +199,7 @@ test('ZEX MP-ZEX-04: girar a câmera sem transladar NÃO cancela o canal', () =>
   assert.ok(p.zexChannel, 'rotação de câmera não cancela a canalização');
   assert.ok(p.zexChannel.progress > 0.4 && p.zexChannel.progress < 0.65,
     `progresso ~50% no meio do canal (obtido ${(p.zexChannel.progress * 100).toFixed(1)}%)`);
-  assert.equal(Math.hypot(p.x - t.x, p.z - t.z), 0, 'câmera girou, personagem não transladou');
+  assert.ok(Math.hypot(p.x - t.x, p.z - t.z) <= 1.1, 'câmera girou; personagem encostado no terminal sólido, sem transladar');
 
   // conclui girando: terminal consumido, XP concedido EXATAMENTE uma vez
   for (let i = half; i < total; i++) s.step(turn(i), STEP);

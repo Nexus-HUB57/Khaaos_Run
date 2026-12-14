@@ -25,6 +25,7 @@ const OFFLINE_RING = { x: 0, z: 0, radius: WORLD.ring.radius, target: WORLD.ring
 export class Sim3DView {
   constructor(scenarioId = 'CIGKV') {
     this.online = true;
+    this.scenarioId = scenarioId; // colisão: preditor usa o layout DO MUNDO da sala
     this.seed = null;
     this.tick = 0;
     this.time = matchDurationSecondsFor(scenarioId);
@@ -65,6 +66,7 @@ export class Sim3DView {
   applySnapshot(s) {
     if (!s) return;
     if (s.seed) this.seed = s.seed;
+    if (s.scenarioId) this.scenarioId = s.scenarioId;
     this.tick = s.tick ?? this.tick;
     this.time = s.time ?? this.time;
     this.over = s.over ?? this.over;
@@ -110,9 +112,9 @@ export class Sim3DView {
 
 // ---------- jogo online ----------
 export class OnlineGame3D extends Game3D {
-  constructor(seed, net) {
-    super(seed, { net });
-    this.view = new Sim3DView();
+  constructor(seed, net, scenarioId = 'CIGKV') {
+    super(seed, { net, scenarioId });
+    this.view = new Sim3DView(scenarioId);
     this.view.myId = net.myId;
     this.view.onSwitchSlot = (slot) => { this.pendingSlot = slot; };
     this.sim = this.view;
@@ -122,12 +124,12 @@ export class OnlineGame3D extends Game3D {
     this.onEliminated = () => this.#fetchMyCourtAta();
     // predição client-side (Fase 3): mundo local idêntico ao da sala (seed sincronizada)
     this.inputSeq = 0;
-    this.predictor = new LocalPredictor({ world: getWorldLayout(this.seed) });
+    this.predictor = new LocalPredictor({ world: getWorldLayout(this.seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV') });
     // Fase 4 — preditor enxerga Gloo Walls (colliders dinâmicos) sem mutar o layout cacheado
-    this.predictorWorld = { colliders: getWorldLayout(this.seed).colliders, floors: getWorldLayout(this.seed).floors, size: getWorldLayout(this.seed).size }; // Fase 12 — stepActorMovement lê world.size p/ o clamp (CIGKV 894)
+    this.predictorWorld = { colliders: getWorldLayout(this.seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV').colliders, floors: getWorldLayout(this.seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV').floors, size: getWorldLayout(this.seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV').size }; // Fase 12 — stepActorMovement lê world.size p/ o clamp (CIGKV 894)
     this.predictor.world = this.predictorWorld;
     this.view.onWallsChanged = (walls) => {
-      const staticColliders = getWorldLayout(this.seed).colliders;
+      const staticColliders = getWorldLayout(this.seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV').colliders;
       const active = walls.filter((w) => w.active !== false);
       this.predictorWorld.colliders = active.length
         ? staticColliders.concat(active.map(glooCollider))
@@ -295,7 +297,7 @@ export class OnlineGame3D extends Game3D {
   // Fase 25 — colliders do preditor = estáticos + gloo ativas + portas ativas
   #rebuildPredictorColliders() {
     if (!this.predictorWorld) return;
-    const layout = getWorldLayout(this.seed);
+    const layout = getWorldLayout(this.seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV');
     const staticColliders = layout.colliders;
     const gloo = (this.view.walls ?? []).filter((w) => w.active !== false).map(glooCollider);
     const doorState = new Map((this.view.doors ?? []).map((d) => [d.id, d]));
@@ -317,11 +319,11 @@ export class OnlineGame3D extends Game3D {
     this.initEntities();
     this.initCamera(); // initCamera → initPost (composer acompanha nova cena/câmera)
     // preditor acompanha o novo layout (mesma seed autoritativa) + mundo físico próprio
-    this.predictor = new LocalPredictor({ world: getWorldLayout(seed) });
-    this.predictorWorld = { colliders: getWorldLayout(seed).colliders, floors: getWorldLayout(seed).floors, size: getWorldLayout(seed).size }; // Fase 12 — stepActorMovement lê world.size p/ o clamp (CIGKV 894)
+    this.predictor = new LocalPredictor({ world: getWorldLayout(seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV') });
+    this.predictorWorld = { colliders: getWorldLayout(seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV').colliders, floors: getWorldLayout(seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV').floors, size: getWorldLayout(seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV').size }; // Fase 12 — stepActorMovement lê world.size p/ o clamp (CIGKV 894)
     this.predictor.world = this.predictorWorld;
     this.view.onWallsChanged = (walls) => {
-      const staticColliders = getWorldLayout(this.seed).colliders;
+      const staticColliders = getWorldLayout(this.seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV').colliders;
       const active = walls.filter((w) => w.active !== false);
       this.predictorWorld.colliders = active.length
         ? staticColliders.concat(active.map(glooCollider))
