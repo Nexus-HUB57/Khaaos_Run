@@ -82,6 +82,10 @@ jobs:
           python3 scripts/build/fix_ue1021_includes.py check Unreal/KhaaosRun
       - name: UE5.8 engine-less preflight
         run: node scripts/build/ue58_preflight.mjs Unreal/KhaaosRun
+      - name: UE5.8 render optimization contract
+        run: |
+          python3 scripts/build/audit_ue58_render_config.py --self-test
+          python3 scripts/build/audit_ue58_render_config.py Unreal/KhaaosRun --output "$RUNNER_TEMP/ue58-render-config-audit.json"
       - name: Runtime and TypeScript validation
         run: |
           npm run check
