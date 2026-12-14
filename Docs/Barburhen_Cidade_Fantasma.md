@@ -146,3 +146,34 @@ Aprendizado (lei da melhora constante): orçamento de tris não é
 orçamento de frame — draw call visível no spawn é a métrica que o celular
 sente; e textura só existe na escala em que o olho a recebe (metros
 reais, contraste grande, preset do aparelho).
+
+## Intervenção 2026-12-14 — PR #522 (fauna no slot, textura, colisão sólida)
+
+CI vermelho com causa única dominante: a resolução do merge com a #521
+manteve o uso de `ghostWallMaterial`/`scaleBoxUVs` e perdeu os imports
+(66 falhas, todas `ghostWallMaterial is not defined`). A mesma resolução
+perdeu contratos da #521 sem quebrar sintaxe: escala de reconhecimento da
+fauna vitrine, sombra de contato forte e a flag `ghostWall` (UV em metros)
+nas famílias envelhecidas da #522 — restaurados combinando com os ganhos
+da #522 (âncora no slot real de desembarque, variantes por construção).
+
+MP-ZEX-09: a conta A prendia em (17.8, 304.7) na casa de oficiais. Duas
+causas: a grade A* do script lia `baseColliders` (pré-oco/pré-sólido) e
+ignorava a colisão nova; e cortar o canto de segmento suavizado cai no
+bolso côncavo da grade de AABBs de retângulo rotacionado. Correções:
+grade com colliders completos, replanejamento A* da posição atual sem
+progresso (como jogador real) e deslizamento eixo/tangente no movimento
+quando o passo diagonal quase não progride. MP-ZEX-09 PASS local.
+
+Custo honesto: sólido invariante por preset sobe tris totais Low de
+209.295 para 252.613 (visíveis no spawn 66.231; draw calls 820, ainda
+< 900). Teto alinhado ao pin pós-colisão de 258.000 das outras suítes;
+compensação futura é LOD/densidade não-sólida, nunca remover collider
+nem marco. FPS final é veredito do Lucas no moto g(100).
+
+Aprendizado (lei da melhora constante): merge de frentes paralelas pode
+manter o uso e perder o import — e, pior, perder contrato sem quebrar
+sintaxe (escala, flag, sombra). Depois de merge de branch longa, conferir
+os contratos da frente anterior um a um, não só o CI verde da própria
+frente. E colisão presente não é navegação legível: quem navega (bot,
+script, jogador) precisa enxergar os mesmos sólidos que o corpo sente.

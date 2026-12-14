@@ -17,12 +17,12 @@ import assert from 'node:assert/strict';
 import { AMBIENCE_HISS_GUARD, WORLD_AMBIENCE } from '../src/game3d/ambience3d.js';
 
 test('anti-chiado: tetos dos submixes agudos (sizzle ácido e areia)', () => {
-  assert.ok(AMBIENCE_HISS_GUARD.acidSizzle <= .12, `acidSizzle ${AMBIENCE_HISS_GUARD.acidSizzle}`);
+  assert.ok(AMBIENCE_HISS_GUARD.acidSizzle <= .05, `acidSizzle ${AMBIENCE_HISS_GUARD.acidSizzle} (equalizado #518)`);
   assert.ok(AMBIENCE_HISS_GUARD.sand <= .12, `sand ${AMBIENCE_HISS_GUARD.sand}`);
 });
 
 test('anti-chiado: bases das camadas de ruído agudo sob o teto medido', () => {
-  assert.ok(WORLD_AMBIENCE.Barburhen.layers.rain.base <= .22);
+  assert.ok(WORLD_AMBIENCE.Barburhen.layers.rain.base <= .15, 'base W1 equalizada (#518)');
   assert.ok(WORLD_AMBIENCE.Arukheea.layers.rain.base <= .12);
   assert.ok(WORLD_AMBIENCE.Priadus.layers.insects.base <= .10);
   for (const [world, profile] of Object.entries(WORLD_AMBIENCE)) {

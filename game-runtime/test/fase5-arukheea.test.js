@@ -141,7 +141,7 @@ test('Fase 5 · prisão monumental: ~19 m no topo do morro, visível de qualquer
   }
 });
 
-test('Fase 5 · custo da vitrine: 137 meshes (Gráficos W4: complexo da prisão + primeiro plano), zero texturas novas, zero colliders', () => {
+test('Fase 5 · custo da vitrine: 137 meshes (Gráficos W4: complexo da prisão + primeiro plano), zero texturas novas, vitrine sólida sem colidir com estrutura alta', () => {
   const { scene } = buildScene(1234, 'Arukheea', null, 'high');
   scene.updateMatrixWorld(true);
   const meshes = vitrineMeshes(scene);
@@ -151,7 +151,7 @@ test('Fase 5 · custo da vitrine: 137 meshes (Gráficos W4: complexo da prisão 
   // h≤5 e a varredura de 200 seeds abaixo já cobre as altas por centro)
   const layout = scene.userData.layout;
   assert.ok(layout, 'layout presente na cena');
-  const tall = layout.colliders.filter((c) => (c.yMax ?? 0) - (c.yMin ?? 0) > 6);
+  const tall = layout.placementColliders.filter((c) => (c.yMax ?? 0) - (c.yMin ?? 0) > 6); // estruturas do layout; a vitrine agora TEM collider próprio (colisão)
   for (const m of meshes) {
     const p = m.getWorldPosition(new THREE.Vector3());
     const inside = tall.some((c) => p.x >= c.minX && p.x <= c.maxX && p.z >= c.minZ && p.z <= c.maxZ);
@@ -226,7 +226,7 @@ test('Fase 5 · spawn: novo spawn (-100,-60) dentro do anel, longe da torre de c
   for (let seed = 1; seed <= 200; seed++) {
     const l = getWorldLayout(seed, 'Arukheea');
     const clear = (x, z, margin) => {
-      for (const c of l.colliders) {
+      for (const c of l.placementColliders) { // estruturas do layout; herói/vitrine sólido é identidade, não invasão
         const h = (c.yMax ?? 0) - (c.yMin ?? 0);
         if (h <= 6) continue;
         const dx = Math.max(c.minX - x, 0, x - c.maxX);

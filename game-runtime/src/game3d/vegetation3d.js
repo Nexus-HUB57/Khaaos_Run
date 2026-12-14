@@ -22,6 +22,63 @@
 // onBeforeCompile (string de shader) — inerte sem renderer.
 import * as THREE from 'three';
 
+// Textura procedural da flora (veredito Lucas 2026-12-14: "flora regular
+// ainda sem textura"): DataTexture gerada por algoritmo próprio — o módulo
+// mantém o contrato headless (zero document/canvas, testável em Node).
+// Multiplicador perto do branco: a paleta continua vindo de vertex/instance
+// colors; a textura entra com folhagem/casca em escala fina. Cache por tipo.
+const _floraTexCache = new Map();
+export function floraTexture(kind = 'foliage', size = 128) {
+  const key = `${kind}:${size}`;
+  if (_floraTexCache.has(key)) return _floraTexCache.get(key);
+  const rng = vegRng(kind === 'bark' ? 0xba12c : 0xf011a);
+  const data = new Uint8Array(size * size * 4);
+  const lum = new Float32Array(size * size);
+  if (kind === 'bark') {
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        // sulcos verticais irregulares de casca + quebra horizontal rara
+        const rib = Math.sin(x * .55 + Math.sin(y * .08 + x * .021) * 3.1 + Math.sin(y * .013) * 2) * .5 + .5;
+        const crack = Math.sin(y * .32 + x * .05 + Math.sin(x * .11) * 2.4) > .965 ? .8 : 1;
+        lum[y * size + x] = (.76 + rib * .17 + (rng() - .5) * .2) * crack;
+      }
+    }
+  } else {
+    // folhagem por carimbo de bolsões pequenos com queda suave (rápido e
+    // sem círculo desenhado): sombra de folha sobre folha
+    for (let i = 0; i < lum.length; i++) lum[i] = .9 + (rng() - .5) * .16;
+    for (let b = 0; b < 1500; b++) {
+      const bx = rng() * size, by = rng() * size, r = 1.6 + rng() * 4.6;
+      const depth = .08 + rng() * .24;
+      const x0 = Math.floor(bx - r), x1 = Math.ceil(bx + r);
+      const y0 = Math.floor(by - r), y1 = Math.ceil(by + r);
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const d = Math.hypot(x - bx, y - by) / r;
+          if (d >= 1) continue;
+          const idx = ((y + size) % size) * size + ((x + size) % size);
+          lum[idx] -= depth * (1 - d) * (1 - d);
+        }
+      }
+    }
+  }
+  for (let i = 0; i < lum.length; i++) {
+    const v = Math.max(.34, Math.min(1.02, lum[i]));
+    const o = i * 4;
+    data[o] = Math.min(255, 255 * v * (kind === 'bark' ? 1.05 : .96));
+    data[o + 1] = Math.min(255, 255 * v);
+    data[o + 2] = Math.min(255, 255 * v * (kind === 'bark' ? .88 : .9));
+    data[o + 3] = 255;
+  }
+  const tex = new THREE.DataTexture(data, size, size);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 2;               // teto do Low: banda mobile respeitada
+  tex.needsUpdate = true;
+  _floraTexCache.set(key, tex);
+  return tex;
+}
+
 // ---------------------------------------------------------------- utils ----
 // PRNG mulberry32 — determinístico, independente do SeededRng do runtime
 // (módulo auto-contido, mesmo contrato do gear3d.seededRng).
@@ -298,7 +355,7 @@ export function buildBushGeometry({ seed = 1, detail = 1 } = {}) {
     });
     parts.push(blob);
   }
-  return mergeGeoms(parts);
+  return addSurfaceMottle(mergeGeoms(parts), seed + 55, 'foliage');
 }
 
 // ---------------------------------------------------- tufo de grama ----
@@ -371,8 +428,8 @@ export function tickVegetationWind(scene, t) {
 // (tronco+raízes+galhos | dossel) com tint por instância e vento ativo.
 export function buildTreeField({ archetype = 'temperate', seed = 1, spots = [], swayStrength = .045, detail = 1 } = {}) {
   const { trunk, canopy } = buildTreeGeometries({ archetype, seed, detail });
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .96, metalness: 0, vertexColors: true });
-  const canopyMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .92, metalness: 0, flatShading: true, vertexColors: true });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(1.22, 1.2, 1.16), map: floraTexture('bark'), roughness: .96, metalness: 0, vertexColors: true });
+  const canopyMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(1.18, 1.18, 1.14), map: floraTexture('foliage'), roughness: .92, metalness: 0, flatShading: true, vertexColors: true });
   patchSway(canopyMat, { strength: swayStrength, freq: 1.45, yScale: .2 });
   const trunks = new THREE.InstancedMesh(trunk, trunkMat, Math.max(1, spots.length));
   const canopies = new THREE.InstancedMesh(canopy, canopyMat, Math.max(1, spots.length));
@@ -403,7 +460,7 @@ export function buildTreeField({ archetype = 'temperate', seed = 1, spots = [], 
 // Campo de arbustos (1 InstancedMesh, tint por instância).
 export function buildBushField({ seed = 1, spots = [], swayStrength = .06, detail = 1 } = {}) {
   const geo = buildBushGeometry({ seed, detail });
-  const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .92, metalness: 0, flatShading: true });
+  const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(1.18, 1.18, 1.14), map: floraTexture('foliage'), roughness: .92, metalness: 0, flatShading: true, vertexColors: true });
   patchSway(mat, { strength: swayStrength, freq: 1.8, yScale: .8 });
   const bushes = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));
   bushes.castShadow = bushes.receiveShadow = true;
@@ -491,7 +548,8 @@ export function buildNaturalDressingField({ placements = [], seed = 1 } = {}) {
     const list = placements.filter((p) => p.type === type);
     if (!list.length) continue;
     const material = new THREE.MeshStandardMaterial({
-      color: '#ffffff', roughness: spec.roughness, metalness: 0,
+      color: new THREE.Color(1.16, 1.16, 1.13), roughness: spec.roughness, metalness: 0,
+      map: floraTexture(type === 'fern' ? 'foliage' : 'bark'),
       vertexColors: true, flatShading: type !== 'fern',
       side: type === 'fern' ? THREE.DoubleSide : THREE.FrontSide,
     });
