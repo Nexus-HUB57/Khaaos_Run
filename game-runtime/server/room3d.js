@@ -18,7 +18,7 @@ import {
   WORLD, PLAYER_R, WEAPONS3D, AMMO_CAP, DROP_ENGAGEMENT,
   FRAG, GLOO, DROP_START_Y, DBNO, BOT_COMBAT, DOOR, WINDOW,
   doorHpFor, doorMeleeMultFor,
-  getWorldLayout, circlePushAabb, rayAabb, rayCharacter, stepActorMovement, botSteerTarget,
+  getWorldLayout, circlePushAabb, rayAabb, rayCharacter, stepActorMovement, botSteerTarget, botWantsClimb,
   throwFragProjectile, stepFragProjectile, explosionDamage, glooCollider, glooDeployPlacement,
   knockActor, reviveTargetFor, stepRevive, assignSquads, botAimError, botDamageScale,
   botCanEngage, botTargetModifiers, // Fase 9 — paraquedistas intocáveis (mesma tabela offline)
@@ -1383,7 +1383,8 @@ export class MatchRoom3D {
       tx = this.ring.x + Math.cos(ang) * this.ring.radius * 0.85;
       tz = this.ring.z + Math.sin(ang) * this.ring.radius * 0.85;
     }
-    if (run > 0 && (!route || dist2d(b.x, b.z, tx, tz) > 4)) {
+    const climbJump = run > 0 && botWantsClimb(b, tx, tz, this.physicsWorld);
+    if (run > 0 && !climbJump && (!route || dist2d(b.x, b.z, tx, tz) > 4)) {
       const steer = botSteerTarget(b, tx, tz, this.physicsWorld, dt);
       tx = steer.x; tz = steer.z;
       if (steer.stuck && b.ai.state !== 'engage') { b.ai.waypoint = null; b.ai.think = 0; }
@@ -1392,7 +1393,7 @@ export class MatchRoom3D {
     const inAngle = Math.atan2(-ax, -az);
     b.yaw += Math.atan2(Math.sin(inAngle - b.yaw), Math.cos(inAngle - b.yaw)) * Math.min(1, dt * 6);
     // frente do ator é -Z: para CAMINHAR na direção do yaw o input é dy negativo
-    this.#stepActor(b, { dx: 0, dy: -run, yaw: b.yaw, pitch: 0 }, dt);
+    this.#stepActor(b, { dx: 0, dy: -run, yaw: b.yaw, pitch: 0, jump: climbJump }, dt);
     // Fase 32 — coleta/cura/frag/gloo: economia de sobrevivência no step
     // (paridade 1:1 com a sim offline; alvos ocultos nunca chegam aqui)
     this.#botSurvival(b, dt, !!target, bestD);
@@ -2626,6 +2627,7 @@ export class MatchRoom3D {
       slots: { ...a.slots }, alive: a.alive, onGround: a.onGround,
       moving: a.moving, sprinting: a.sprinting, ads: a.ads, stamina: a.stamina,
       crouching: a.crouching, sliding: a.sliding, slideT: a.slideT,      dropPhase: a.dropPhase ?? null,
+      climb: a.climb ? { kind: a.climb.kind, phase: a.climbPhase ?? 0 } : null, climbLandT: a.climbLandT ?? 0,
       knocked: !!a.knocked, knockT: a.knockT ?? 0, reviveProgress: a.reviveProgress ?? 0, downedCount: a.downedCount ?? 0,
       squad: a.squad ?? null, zexChannel: a.zexChannel ? { terminalId: a.zexChannel.terminalId, progress: a.zexChannel.progress, duration: ZEX_CHANNEL_SECONDS } : null,
       // Fase 11 — patente do perfil (nametag/HUD) + identidade OCE reivindicada
@@ -2652,6 +2654,7 @@ export class MatchRoom3D {
       attachmentRarities: [...(a.attachmentRarities ?? [])],
       mythicStage: a.mythicStage ?? 0,
       moving: a.moving, sprinting: a.sprinting, ads: a.ads, crouching: a.crouching, sliding: a.sliding, kills: a.kills,      dropPhase: a.dropPhase ?? null,
+      climb: a.climb ? { kind: a.climb.kind, phase: a.climbPhase ?? 0 } : null, climbLandT: a.climbLandT ?? 0,
       knocked: !!a.knocked, knockT: a.knocked ? Math.max(0, a.knockT ?? 0) : 0, squad: a.squad ?? null,
       // Fase 8 — identidade do operativo + marca de recon p/ minimapa
       op: a.operativeId ?? null, revealed: (a.revealedTicks ?? 0) > 0,
