@@ -862,7 +862,10 @@ function buildWhaleSkeleton(rng) {
  */
 // Sombra de contato da vitrine: disco escuro sob o animal ancora a silhueta
 // no chão e lê como presença mesmo no Low 55% em cena escura (sem glow).
-const _shadowMat = new THREE.MeshBasicMaterial({ color: '#101408', transparent: true, opacity: .42, depthWrite: false });
+// Veredito 2026-12-14: presença provada, espécie NÃO reconhecível a 55% —
+// vitrine sobe de escala (rato ×1,8, canídeo ×1,55, aves ×1,6) e a sombra
+// de contato ganha presença; reconhecimento é tamanho de pixel + contraste.
+const _shadowMat = new THREE.MeshBasicMaterial({ color: '#101408', transparent: true, opacity: .58, depthWrite: false });
 function addContactShadow(body, r = .8) {
   const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 10), _shadowMat);
   disc.rotation.x = -Math.PI / 2;
@@ -900,7 +903,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const body = buildRat(rng);
       body.userData.species = 'rat';
       body.userData.showcase = !!item.showcase;
-      if (item.showcase) { body.scale.multiplyScalar(1.45); addContactShadow(body, .55); }
+      if (item.showcase) { body.scale.multiplyScalar(1.8); addContactShadow(body, .72); }
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
       const brain = createBrain('rat', {
@@ -938,7 +941,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const birds = [];
       for (let b = 0; b < item.birds; b++) {
         const bird = buildSeagull();
-        bird.scale.setScalar((1.28 + rng.next() * .3) * (item.showcase ? 1.35 : 1));
+        bird.scale.setScalar((1.28 + rng.next() * .3) * (item.showcase ? 1.65 : 1));
         bird.userData.species = 'seagull';
         band.add(bird);
         birds.push({ bird, phase: (b / item.birds) * Math.PI * 2, r: 6 + rng.next() * 6 });
@@ -965,6 +968,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const swarm = buildMosquitoSwarm(rng);
       swarm.userData.species = 'mosquito';
       swarm.userData.showcase = !!item.showcase;
+      if (item.showcase) swarm.scale.setScalar(1.6); // enxame legível a 55% (veredito 2026-12-14)
       swarm.position.set(item.x, 1.15, item.z);
       group.add(swarm);
       const brain = createBrain('mosquito', {
@@ -990,6 +994,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const swarm = buildLocustSwarm(rng);
       swarm.userData.species = 'locust';
       swarm.userData.showcase = !!item.showcase;
+      if (item.showcase) swarm.scale.setScalar(1.6); // enxame legível a 55% (veredito 2026-12-14)
       swarm.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(swarm);
       const brain = createBrain('locust', {
@@ -1064,6 +1069,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const swarm = buildFlySwarm(rng);
       swarm.userData.species = 'fly';
       swarm.userData.showcase = !!item.showcase;
+      if (item.showcase) swarm.scale.setScalar(1.6); // enxame legível a 55% (veredito 2026-12-14)
       swarm.position.set(item.x, groundY(item.x, item.z) + .4, item.z);
       group.add(swarm);
       const brain = createBrain('fly', {
@@ -1097,7 +1103,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const birds = [];
       for (let b = 0; b < item.birds; b++) {
         const bird = item.kind === 'vulture' ? buildVulture(rng) : buildCarrionBird(rng);
-        if (item.showcase) bird.scale.multiplyScalar(1.3);
+        if (item.showcase) bird.scale.multiplyScalar(1.6);
         bird.userData.species = item.kind;
         band.add(bird);
         birds.push({ bird, phase: (b / item.birds) * Math.PI * 2, r: item.orbit * (.72 + rng.next() * .5) });
@@ -1127,7 +1133,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const body = buildJackal(rng);
       body.userData.species = 'jackal';
       body.userData.showcase = !!item.showcase;
-      if (item.showcase) { body.scale.multiplyScalar(1.3); addContactShadow(body, 1.0); }
+      if (item.showcase) { body.scale.multiplyScalar(1.55); addContactShadow(body, 1.25); }
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
       const brain = createBrain('jackal', {
@@ -1162,7 +1168,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const body = buildDog(rng);
       body.userData.species = 'dog';
       body.userData.showcase = !!item.showcase;
-      if (item.showcase) { body.scale.multiplyScalar(1.3); addContactShadow(body, 1.05); }
+      if (item.showcase) { body.scale.multiplyScalar(1.55); addContactShadow(body, 1.3); }
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
       const brain = createBrain('dog', {
