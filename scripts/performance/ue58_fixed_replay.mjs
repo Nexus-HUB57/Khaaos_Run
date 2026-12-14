@@ -193,15 +193,18 @@ function run() {
   const metrics = collectMetrics(outputDir);
   const final = {
     ...manifest,
-    status: result.error ? 'failed' : result.status === 0 ? 'passed' : 'failed',
+    status: result.error ? 'FAILED' : result.status === 0 ? 'PASSED_PROCESS' : 'FAILED',
     returnCode: result.status,
     error: result.error?.message ?? null,
     metrics,
     acceptance: evaluateAcceptance(replay, metrics),
     command: command.replace(/(--token|TOKEN|PASSWORD)=\S+/gi, '$1=<redacted>'),
   };
+  if (final.status === 'PASSED_PROCESS' && !final.acceptance.realRunnerPass) {
+    final.status = 'FAILED_ACCEPTANCE';
+  }
   fs.writeFileSync(path.join(outputDir, 'replay-result.json'), `${JSON.stringify(final, null, 2)}\n`);
   console.log(JSON.stringify(final, null, 2));
-  if (final.status !== 'passed') process.exitCode = 1;
+  if (final.status !== 'PASSED_PROCESS') process.exitCode = 1;
 }
 run();

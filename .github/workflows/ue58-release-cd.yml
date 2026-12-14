@@ -147,6 +147,13 @@ jobs:
             -project="$UPROJECT" -noP4 -utf8output -serverconfig=Shipping \
             -server -build -cook -stage -pak -archive \
             -archivedirectory="${{ github.workspace }}/Build/Staging"
+      - name: Native UE5.8 smoke gate (cooked artifact + AutomationTest)
+        run: |
+          node scripts/build/ue58_native_smoke.mjs \
+            --ue-root "$UE5_ROOT" \
+            --uproject "$UPROJECT" \
+            --staging Build/Staging \
+            --output Build/Staging/ue58-native-smoke.json
       - name: Run UE5.8 stress hook
         env:
           UE5_WORLD_STRESS_COMMAND: ${{ vars.UE5_WORLD_STRESS_COMMAND }}
