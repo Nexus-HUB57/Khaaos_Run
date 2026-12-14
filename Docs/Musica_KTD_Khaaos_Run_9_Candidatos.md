@@ -16,7 +16,7 @@
 | Ckesalth | Golden Dust and Steel | `ckesalth-golden-dust-and-steel.mp3` |
 | Arukheea | Voices Through Stone | `arukheea-voices-through-stone.mp3` |
 
-Todos os arquivos foram verificados como MP3 estéreo, 44,1 kHz, com duração aproximada de 87–93 segundos. O manifesto `game-runtime/public/assets/music/khaaos-run-nine-candidate-manifest.json` registra hashes e durações medidos, além dos BPMs e tonalidades solicitados nos prompts. BPM/tonalidade reais ainda não foram analisados; loops ainda não passaram por audição/validação de jogo.
+Todos os arquivos foram verificados como MP3 estéreo, 44,1 kHz, com duração aproximada de 87–93 segundos. O manifesto `game-runtime/public/assets/music/khaaos-run-nine-candidate-manifest.json` registra hashes/durações e parâmetros pedidos versus estimativas extraídas do áudio. O [relatório da análise automatizada](KTD_Khaaos_Run_Audio_Analysis_2026-12-14.md) descreve método, alternativas e ambiguidades. BPM/tom ainda requerem confirmação musical; loops não passaram por audição/validação de jogo.
 
 ## Não integrado aos slots atuais
 
