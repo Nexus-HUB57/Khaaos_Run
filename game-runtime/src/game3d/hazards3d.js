@@ -114,6 +114,30 @@ const _tierName = (quality) => {
 };
 
 /**
+ * Exposição à chuva ácida de Barburhen (veredito Lucas 2026-12-14): a chuva
+ * cai SÓ na área de risco — fora da Safe Zone (anel/Pulso). Dentro do
+ * círculo: 0 (nem gota, nem som, nem dano). Na borda, transição legível:
+ * de dentro, vê-se a cortina caindo fora do círculo ao se aproximar
+ * (fator sobe nos últimos 45 m internos); fora, exposição cheia.
+ * Pura e determinística — mesma função p/ visual, áudio e teste.
+ * @returns {number} 0..1
+ */
+export function acidRainExposureAt(x = 0, z = 0, ring = null) {
+  if (!ring || !Number.isFinite(ring.radius)) return 0;
+  const d = Math.hypot(x - (ring.x ?? 0), z - (ring.z ?? 0));
+  const over = d - ring.radius; // >0 = fora da Safe Zone (área de risco)
+  if (over >= 6) return 1;
+  if (over <= -45) return 0;
+  return _smooth((over + 45) / 51);
+}
+
+/** Ponto de queda da gota está na área de risco (fora da Safe Zone)? */
+export function acidRainDropOutside(x = 0, z = 0, ring = null) {
+  if (!ring || !Number.isFinite(ring.radius)) return false;
+  return Math.hypot(x - (ring.x ?? 0), z - (ring.z ?? 0)) > ring.radius + .5;
+}
+
+/**
  * Plano de hazards ambientes p/ (mundo, preset, seed) — puro.
  * @returns {{ world: string, tier: string, seed: string, emitters: Array<object> }}
  *   emitters: descritores { kind, rate, origin? , angle?, radius? }.
@@ -158,16 +182,30 @@ export function hazardPlanFor(worldId = 'CIGKV', quality = 'high', seed = 'CIGKV
 // gravidade 6) e mesmo verde-ácido — o ambiente É a chuva, o evento é a
 // intensificação. Fumaça = spawn 'toxicSmoke' do SurvivalFX. Espuma = spawn
 // 'foam' do SurvivalFX (deriva para dentro, como a arrebentação).
-function _paramsFor(kind, rng, desc) {
+function _paramsFor(kind, rng, desc, ctx = null) {
   switch (kind) {
     case 'rain': return () => {
-      // CIDADE FANTASMA: volume LOCAL ao redor do jogador (antes: disco de
-      // 170 m centrado na origem — o spawn 5× fica a ~332 m, fora da chuva)
-      // com forma de GOTA (shape 1), vento lateral e queda legível.
-      const a = rng.next() * Math.PI * 2;
-      const r = Math.sqrt(rng.next()) * 42;
+      // Volume LOCAL ao redor do jogador, forma de GOTA (shape 1) — mas a
+      // queda é REJEITADA dentro da Safe Zone: amostra até cair fora do
+      // círculo (área de risco), p/ a cortina desenhar a borda do anel.
+      let dx = 0, dz = 0;
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const a = rng.next() * Math.PI * 2;
+        const r = Math.sqrt(rng.next()) * 42;
+        dx = Math.cos(a) * r; dz = Math.sin(a) * r;
+        const o = ctx?.focus?.() ?? { x: 0, z: 0 };
+        if (!ctx?.ring || acidRainDropOutside(o.x + dx, o.z + dz, ctx.ring())) break;
+        if (attempt === 7) { // empurra radialmente p/ fora da borda
+          const ring = ctx.ring();
+          const px = o.x + dx - ring.x, pz = o.z + dz - ring.z;
+          const len = Math.hypot(px, pz) || 1;
+          const target = ring.radius + 1.5 + rng.next() * 10;
+          dx = ring.x + (px / len) * target - o.x;
+          dz = ring.z + (pz / len) * target - o.z;
+        }
+      }
       return {
-        dx: Math.cos(a) * r, dy: 16 + rng.next() * 12, dz: Math.sin(a) * r,
+        dx, dy: 16 + rng.next() * 12, dz,
         vx: 2 + rng.next() * 1.4, vy: -17 - rng.next() * 7, vz: .5 + rng.next(),
         size: .34 + rng.next() * .22, growth: 0, life: 1.1,
         drag: 0, gravity: 2, alpha: .62, shape: 1,
@@ -175,10 +213,25 @@ function _paramsFor(kind, rng, desc) {
       };
     };
     case 'rainSplash': return () => {
-      const a = rng.next() * Math.PI * 2;
-      const r = Math.sqrt(rng.next()) * 30;
+      // respingo só onde a gota pode cair: fora da Safe Zone
+      let dx = 0, dz = 0;
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const a = rng.next() * Math.PI * 2;
+        const r = Math.sqrt(rng.next()) * 30;
+        dx = Math.cos(a) * r; dz = Math.sin(a) * r;
+        const o = ctx?.focus?.() ?? { x: 0, z: 0 };
+        if (!ctx?.ring || acidRainDropOutside(o.x + dx, o.z + dz, ctx.ring())) break;
+        if (attempt === 7) {
+          const ring = ctx.ring();
+          const px = o.x + dx - ring.x, pz = o.z + dz - ring.z;
+          const len = Math.hypot(px, pz) || 1;
+          const target = ring.radius + 1.5 + rng.next() * 8;
+          dx = ring.x + (px / len) * target - o.x;
+          dz = ring.z + (pz / len) * target - o.z;
+        }
+      }
       return {
-        dx: Math.cos(a) * r, dy: .07, dz: Math.sin(a) * r,
+        dx, dy: .07, dz,
         vx: 0, vy: 0, vz: 0,
         size: .3 + rng.next() * .25, growth: 2.4, life: .5,
         drag: 0, gravity: 0, alpha: .5, shape: 2,
@@ -256,16 +309,31 @@ export function buildAmbientHazards(scene, layout, scenario, quality = 'high') {
         z: Math.sin(desc.angle) * desc.radius,
       })
       : { ...desc.origin };
+    const rainCtx = desc.local ? {
+      focus: () => scene.userData.playerFocus ?? layout?.playerSpawn ?? { x: 0, z: 0 },
+      ring: () => scene.userData.ringState ?? null,
+    } : null;
     const emitter = new Emitter(system, {
       origin,
       rate: desc.rate,
-      params: _paramsFor(desc.kind, rng, desc),
+      params: _paramsFor(desc.kind, rng, desc, rainCtx),
     });
+    emitter.userData = { kind: desc.kind, baseRate: desc.rate };
     registry.emitters.push(emitter);
     registry.counts[desc.kind] = (registry.counts[desc.kind] ?? 0) + 1;
   }
   registry.counts.emitters = registry.emitters.length;
-  registry.animators.push(...registry.emitters.map((e) => (dt, t) => e.update(dt, t)));
+  registry.animators.push(...registry.emitters.map((e) => (dt, t) => {
+    // Chuva ácida só na área de risco: taxa escala pela exposição do
+    // jogador (0 dentro da Safe Zone, cortina na borda, cheia fora).
+    if (e.userData?.kind === 'rain' || e.userData?.kind === 'rainSplash') {
+      const f = scene.userData.playerFocus ?? layout?.playerSpawn ?? { x: 0, z: 0 };
+      const exposure = acidRainExposureAt(f.x ?? 0, f.z ?? 0, scene.userData.ringState ?? null);
+      e.rate = e.userData.baseRate * exposure;
+      registry.rainExposure = exposure;
+    }
+    return e.update(dt, t);
+  }));
   bindParticleTicker(scene, system, registry.animators);
   return registry;
 }

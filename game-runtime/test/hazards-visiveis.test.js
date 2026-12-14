@@ -125,6 +125,9 @@ test('buildScene registra ambientHazards por mundo (counts = plano)', () => {
 
 test('Barburhen: chuva ácida em gotas locais com respingo (cidade fantasma)', () => {
   const { scene, layout } = buildScene(7, 'Barburhen', null, 'high');
+  // chuva só na área de risco: foco fora da Safe Zone, perto do spawn
+  scene.userData.ringState = { x: 0, z: 0, radius: 300 };
+  scene.userData.playerFocus = { ...layout.playerSpawn };
   tickAll(scene, 3);
   const snap = scene.userData.particles.snapshot();
   const drops = snap.filter((p) => p.shape === 1);
@@ -139,6 +142,7 @@ test('Barburhen: chuva ácida em gotas locais com respingo (cidade fantasma)', (
   }
   for (const p of splashes) assert.ok(p.y < 1, 'respingo rente ao chão');
   const fresh = buildScene(7, 'Barburhen', null, 'high').scene;
+  fresh.userData.ringState = { x: 0, z: 0, radius: 300 };
   tickAll(fresh, 1);
   assert.ok(fresh.userData.particles.snapshot().some((p) => p.shape === 1), 'chove no 1º segundo');
 });
@@ -212,6 +216,9 @@ test('orçamento do pool: < 1000 vivos por mundo/tier após 5 s; low < high', ()
 test('determinismo: mesma seed → mesmo snapshot de partículas', () => {
   const snapOf = (seed) => {
     const { scene } = buildScene(seed, 'Barburhen', null, 'high');
+    // chuva ácida só na área de risco: jogador fora da Safe Zone
+    scene.userData.ringState = { x: 0, z: 0, radius: 380 };
+    scene.userData.playerFocus = { x: 430, z: 0 };
     tickAll(scene, 3);
     return scene.userData.particles.snapshot().map((p) => ({
       x: +p.x.toFixed(3), y: +p.y.toFixed(3), z: +p.z.toFixed(3),
