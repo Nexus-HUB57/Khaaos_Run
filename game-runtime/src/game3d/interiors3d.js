@@ -25,7 +25,7 @@ import * as THREE from 'three';
 import { SeededRng } from '../shared/rng.js';
 import {
   plankMaterial, concreteMaterial, crateTexture, barrelMaterial,
-  palletMaterial, sandbagMaterial, signTexture,
+  palletMaterial, sandbagMaterial, signTexture, ghostWallMaterial, scaleBoxUVs,
 } from './textures3d.js';
 import { ACCENTS, MEZZ, DOOR_MECH, interiorDressing, doorMaterialOf } from './interiorsPlan.js';
 
@@ -54,12 +54,20 @@ const ST = (color, o = {}) => new THREE.MeshStandardMaterial({
 // materiais compartilhados por build (uma cena por chamada)
 function sharedMaterials(scenario) {
   const accent = ACCENTS[scenario.id] ?? ACCENTS.CIGKV;
+  // Cidade fantasma (veredito 2026-12-14): parede de Barburhen é reboco
+  // caído/tijolo/escorrimento em escala grande + UV em metros — nunca o
+  // concreto genérico esticado que lia "amador e sem vida" no celular.
+  const ghost = scenario.id === 'Barburhen';
+  const wall = ghost ? ghostWallMaterial('#8d8578') : concreteMaterial(1.6);
+  const wallIn = ghost ? ghostWallMaterial('#6f6a5e') : ST('#6b675f', { rough: .94 });
+  const roof = ghost ? ghostWallMaterial('#4e4a44', { rough: .96 }) : ST('#4c4842', { rough: .92 });
+  if (ghost) for (const m of [wall, wallIn, roof]) m.userData.ghostWall = true;
   return {
-    wall: concreteMaterial(1.6),
-    wallIn: ST('#6b675f', { rough: .94 }),
+    wall,
+    wallIn,
     floor: ST('#57534c', { rough: .95 }),
     floorWood: plankMaterial(1.4),
-    roof: ST('#4c4842', { rough: .92 }),
+    roof,
     frame: ST('#35383d', { metal: .4, rough: .6 }),
     wood: ST('#6e5433', { rough: .9 }),
     woodDark: ST('#4e3a22', { rough: .92 }),
@@ -90,11 +98,86 @@ function sharedMaterials(scenario) {
 
 // ---- helper: caixa posicionada (menos verbosidade nos builders) ----
 function box(g, w, h, d, mat, x, y, z, ry = 0) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  const geo = new THREE.BoxGeometry(w, h, d);
+  if (mat?.userData?.ghostWall) scaleBoxUVs(geo, w, h, d); // textura em metros reais
+  const m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z); m.rotation.y = ry;
   m.castShadow = m.receiveShadow = true;
   g.add(m);
   return m;
+}
+
+// ---- fusão de meshes estáticas (performance, veredito 2026-12-14) ----
+// A cena é DRAW-CALL BOUND no celular (sonda: 1.914 meshes visíveis no
+// spawn de Barburhen Low, 1.384 só das cascas — paredes segmentadas,
+// mobília peça a peça). Tris eram irrelevantes (53k visíveis); o custo é
+// o submit por mesh. Fundir o estático por (material, shellDetail,
+// sombras) dentro de cada host corta ~85% dos submits sem remover NENHUM
+// marco/detalhe: mesma geometria, mesmos materiais, só menos draw calls.
+// Excluídos: folha de porta (anima), vidro registrado (estilhaça), meshes
+// nomeadas (contratos de teste/lookup) e instanciadas.
+export function mergeStaticMeshes(root, { exclude = null } = {}) {
+  root.updateMatrixWorld(true);
+  const rootInv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const groups = new Map();
+  const collect = [];
+  root.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || !o.geometry) return;
+    if (o.name) return;
+    if (exclude?.(o)) return;
+    collect.push(o);
+  });
+  for (const mesh of collect) {
+    const key = [mesh.material.uuid, mesh.userData.shellDetail ? 1 : 0,
+      mesh.castShadow ? 1 : 0, mesh.receiveShadow ? 1 : 0].join('|');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(mesh);
+  }
+  let merged = 0, removed = 0;
+  const m4 = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3();
+  for (const meshes of groups.values()) {
+    if (meshes.length < 2) continue;
+    const mat = meshes[0].material;
+    const wantColor = !!mat.vertexColors;
+    let total = 0;
+    const parts = meshes.map((mesh) => {
+      const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+      total += g.attributes.position.count;
+      return { mesh, g };
+    });
+    const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3);
+    const uv = new Float32Array(total * 2);
+    const col = wantColor ? new Float32Array(total * 3) : null;
+    let off = 0;
+    for (const { mesh, g } of parts) {
+      m4.multiplyMatrices(rootInv, mesh.matrixWorld);
+      nm.getNormalMatrix(m4);
+      const p = g.attributes.position, n = g.attributes.normal, t = g.attributes.uv, c = g.attributes.color;
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).applyMatrix4(m4);
+        pos.set([v.x, v.y, v.z], (off + i) * 3);
+        if (n) { v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); nor.set([v.x, v.y, v.z], (off + i) * 3); }
+        if (t) uv.set([t.getX(i), t.getY(i)], (off + i) * 2);
+        if (col) col.set(c ? [c.getX(i), c.getY(i), c.getZ(i)] : [1, 1, 1], (off + i) * 3);
+      }
+      off += p.count;
+      g.dispose?.();
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.computeBoundingSphere();
+    const out = new THREE.Mesh(geo, mat);
+    out.castShadow = meshes[0].castShadow;
+    out.receiveShadow = meshes[0].receiveShadow;
+    if (meshes[0].userData.shellDetail) out.userData.shellDetail = true;
+    root.add(out);
+    for (const mesh of meshes) { mesh.parent?.remove(mesh); removed++; }
+    merged++;
+  }
+  return { merged, removed };
 }
 
 // ---- mobília (cada builder retorna meshes em coords locais, pivô no chão) ----
@@ -431,11 +514,12 @@ export function buildShellHost(s, spec, m) {
     const len = wallLen(s, face);
     const half = len / 2 - Math.abs(segU) - segLen / 2;
     if (half < -.01) return;
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(
-      face === 'front' || face === 'back' ? segLen : T,
-      segH,
-      face === 'front' || face === 'back' ? T : segLen,
-    ), ruin ? m.wallIn : m.wall);
+    const wallMat = ruin ? m.wallIn : m.wall;
+    const bw = face === 'front' || face === 'back' ? segLen : T;
+    const bd = face === 'front' || face === 'back' ? T : segLen;
+    const geo = new THREE.BoxGeometry(bw, segH, bd);
+    if (wallMat?.userData?.ghostWall) scaleBoxUVs(geo, bw, segH, bd);
+    const mesh = new THREE.Mesh(geo, wallMat);
     const y = yBase + segH / 2;
     if (face === 'front') mesh.position.set(segU, y, -d / 2 + T / 2);
     if (face === 'back') mesh.position.set(segU, y, d / 2 - T / 2);
@@ -565,6 +649,9 @@ export function buildShellHost(s, spec, m) {
       leaf.add(handle);
       // sinal de abertura: folha gira PARA DENTRO do interior (−normal)
       // front/back: interior = ±Z local; left/right: interior = ∓X local
+      // Performance: painel/travessas/diagonal/maçaneta fundem por material
+      // DENTRO da folha (o pivô continua girando a folha inteira).
+      mergeStaticMeshes(leaf);
       const openSign = hingeSide * (face === 'front' || face === 'right' ? 1 : -1);
       host.userData.doorHandle = {
         id: `door-${spec.index}`,
@@ -734,6 +821,15 @@ export function buildShellHost(s, spec, m) {
 
   // Fase 26 — painéis de vidro registrados no host (world3d alimenta o registry)
   if (glassPanels.length) host.userData.glassPanels = glassPanels;
+
+  // Performance (veredito 2026-12-14, FPS 9–19 no G100): funde o estático
+  // da casca por material — a folha da porta (anima) e o vidro registrado
+  // (estilhaça) ficam fora. Geometria/material idênticos, só menos submits.
+  const doorPivot = host.userData.doorHandle?.pivot ?? null;
+  const inDoor = (o) => { let p = o; while (p) { if (p === doorPivot) return true; p = p.parent; } return false; };
+  host.userData.mergedStatic = mergeStaticMeshes(host, {
+    exclude: (o) => !!o.userData.windowId || (doorPivot && inDoor(o)),
+  });
 
   return host;
 }
