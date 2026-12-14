@@ -280,3 +280,14 @@ test('combate áudio: shot roteia p/ eco do mundo (sfxWet) com pan e corta fora 
   assert.equal(audio.shotSilenced('m4', 56), false, 'silenciado além de 55 m: silêncio');
   assert.equal(audio.shotSilenced('m4', 20, -0.5), true);
 });
+
+test('combate: projétil sintético sem arma do catálogo carrega baseDamage explícito (regressão PR #513 CI)', () => {
+  // Fixture de operative-abilities injeta bullet weapon:'test' damage:20 —
+  // contrato legado: dano do projétil é a fonte. Sem baseDamage, zero.
+  assert.ok(close(bulletDamage('test', 2, 'body', { baseDamage: 20 }), 20));
+  assert.ok(close(bulletDamage('test', 2, 'head', { baseDamage: 20 }), 50));
+  assert.ok(close(bulletDamage('test', 2, 'body', { baseDamage: 20, vestLevel: 1 }), 15));
+  assert.equal(bulletDamage('test', 2, 'body'), 0);
+  // arma real segue com teto duro mesmo com baseDamage explícito
+  assert.equal(bulletDamage('g19', 31, 'body', { baseDamage: 20 }), 0);
+});

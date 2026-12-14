@@ -130,7 +130,16 @@ export function falloffFactorFor(envelope, distance) {
 // bulletDamage (sim3d.js), sem segunda fonte de números.
 // opts: baseDamage (escala de bot já aplicada no spawn), vestLevel da vítima.
 export function bulletDamageFor(weapon, distance, zone = 'body', opts = {}) {
-  if (!weapon) return 0;
+  if (!weapon) {
+    // Projétil sintético/ambiental sem arma do catálogo, mas com dano
+    // explícito no projétil (contrato legado: `damage` do bullet é a fonte,
+    // ex. fixture de habilidade com weapon:'test'): carrega o baseDamage com
+    // zona/colete, sem envelope de falloff. Armas reais sempre têm envelope
+    // e teto duro acima; sem baseDamage, dano zero.
+    if (opts.baseDamage == null) return 0;
+    const zoned = opts.baseDamage * (ZONE_MULT[zone] ?? 1);
+    return applyVest(zoned, opts.vestLevel ?? 0, zone).dmg;
+  }
   const envelope = {
     range: weapon.range,
     falloffStart: weapon.ballistic?.falloffStart ?? 0,
