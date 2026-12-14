@@ -9,18 +9,25 @@
 // O QUE ESTE MÓDULO É — e o que NÃO é:
 //   • É APENAS apresentação (cores/materiais/luz/textos de identidade). Não
 //     contém regra, tempo, fase ou pose: o protocolo continua 100% na SSOT
-//     src/shared/zuTrain.js (zu_train_v1) e o modo de entrada continua em
-//     scenarios.js/sim3d.js (só o CIGKV entra de trem; fora dele o modo é
-//     zu_portal_v1, intencional e travado por teste — NADA aqui muda isso).
+//     src/shared/zuTrain.js (zu_train_v1/zu_convoy_v1) e o modo de entrada
+//     continua em scenarios.js/sim3d.js — os 5 mundos entram de trem/comboio
+//     (zuIngress pino por test/zu-ingress-contract.test.js; o fallback
+//     zu_portal_v1 foi REMOVIDO na limpeza pós-#473 — PR #524 — e nada aqui
+//     o ressuscita).
 //   • É PURO (sem three.js, sem DOM, sem rng): os mesmos hexes alimentam o
-//     TrainRide (vagão), a ZuStation (estação de chegada) e o rádio do portal
-//     (main3d) — um mundo, uma identidade, em todo o transporte.
+//     TrainRide (vagão), a ZuStation (estação de chegada) e o rádio de
+//     embarque (main3d) — um mundo, uma identidade, em todo o transporte.
 //   • NÃO cria gameplay, sistema novo, mesh nova ou draw call nova: o trem e
 //     a estação trocam SÓ a cor/luz dos materiais que já existem.
 //
 // REGRAS DE DERIVAÇÃO (para não inventar paleta):
 //   • `body`/`livery`/`stripe`/`windowGlow`/`seatPlayer`/`portal.accent` são
 //     SEMPRE um dos 5 cores dominantes da P1 do mundo — nunca um hex inventado.
+//   • O campo `portal` (accent/accentName/label) é nome da época em que o
+//     ingresso podia ser pelo portal — hoje é o acento do holowall/estação,
+//     consumido pelo rádio de embarque (main3d). Nome mantido para não tocar
+//     main3d; os RÓTULOS não dizem mais "portal" (reteste ao vivo 15-12
+//     mostrou "portal laranja-chama…" no rádio do comboio).
 //   • `glass`/`glassEmissive`/`interiorLight`/`liveryEmissive` são DERIVADOS
 //     (escurecido/clareado da cor P1 correspondente) e marcados como tal.
 //   • `seatPlayer` segue a regra do CIGKV canônico: o lugar 0 usa a cor da
@@ -60,7 +67,7 @@ export const ZU_TRAIN_THEMES = Object.freeze({
     station: 'Estação de treino',
     windowView: 'pátio de armamento visível pela janela',
     wear: 'aço limpo de treino, holowall de instrução no interior',
-    portal: Object.freeze({ accent: 0x00e5ff, accentName: 'ciano holowall', label: 'portal ciano do holowall' }),
+    portal: Object.freeze({ accent: 0x00e5ff, accentName: 'ciano holowall', label: 'ciano do holowall de instrução' }),
   }),
   BARBURHEN: Object.freeze({
     worldId: 'Barburhen',
@@ -77,7 +84,7 @@ export const ZU_TRAIN_THEMES = Object.freeze({
     station: 'Estação de chegada — trilhos paralelos e torre de controle',
     windowView: 'cidade tomada por vegetação; trilhos paralelos e torre de controle',
     wear: 'ferrugem e musgo entrando pelas frestas; chuva em metal',
-    portal: Object.freeze({ accent: 0xb8d94a, accentName: 'verde-ácido', label: 'portal verde-ácido da estação em ruínas' }),
+    portal: Object.freeze({ accent: 0xb8d94a, accentName: 'verde-ácido', label: 'verde-ácido da estação em ruínas' }),
   }),
   PRIADUS: Object.freeze({
     worldId: 'Priadus',
@@ -87,7 +94,7 @@ export const ZU_TRAIN_THEMES = Object.freeze({
     // Priadus de Barburhen, onde o acento é verde-ácido). Estação tomada por
     // vegetação; luz verde filtrada; névoa entrando na estação.
     body: 0x2e4a33, bodyMetal: 0.45, bodyRough: 0.7,
-    livery: 0x4a3220, liveryEmissive: 0x1e1408, // derivado: mangue escurecido
+    livery: 0x4a3220, liveryEmissive: 0x1e1408, // derivado: mangue escurecida
     stripe: 0x7a4a8c,
     seatPlayer: 0x4a3220,
     interiorLight: 0x9dbb8a, windowGlow: 0x7ed957, // derivado: verde filtrado clareado
@@ -95,7 +102,7 @@ export const ZU_TRAIN_THEMES = Object.freeze({
     station: 'Estação tomada por vegetação',
     windowView: 'pântano e mangue; névoa entrando na estação',
     wear: 'vegetação e limo sobre a madeira; madeira rangendo',
-    portal: Object.freeze({ accent: 0x7a4a8c, accentName: 'violeta de esporo', label: 'portal violeta de esporos do pântano' }),
+    portal: Object.freeze({ accent: 0x7a4a8c, accentName: 'violeta de esporo', label: 'violeta de esporos do pântano' }),
   }),
   CKESALTH: Object.freeze({
     worldId: 'Ckesalth',
@@ -112,7 +119,7 @@ export const ZU_TRAIN_THEMES = Object.freeze({
     station: 'Estação de expedição no deserto',
     windowView: 'dunas e refinaria ao longe',
     wear: 'poeira e calor; metal quente ao sol de meio-dia',
-    portal: Object.freeze({ accent: 0xff6a00, accentName: 'laranja-chama', label: 'portal laranja-chama da expedição' }),
+    portal: Object.freeze({ accent: 0xff6a00, accentName: 'laranja-chama', label: 'laranja-chama da expedição' }),
   }),
   ARUKHEEA: Object.freeze({
     worldId: 'Arukheea',
@@ -130,7 +137,7 @@ export const ZU_TRAIN_THEMES = Object.freeze({
     station: 'Estação portuária',
     windowView: 'mar, prisão e fábrica',
     wear: 'ferrugem salgada e fuligem; faíscas de cerca em curto-circuito na chegada',
-    portal: Object.freeze({ accent: 0xc22e12, accentName: 'vermelho de óleo', label: 'portal vermelho de óleo do porto' }),
+    portal: Object.freeze({ accent: 0xc22e12, accentName: 'vermelho de óleo', label: 'vermelho de óleo do porto' }),
   }),
 });
 
