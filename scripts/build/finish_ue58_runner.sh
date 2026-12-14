@@ -19,7 +19,7 @@ set -euo pipefail
 
 REPO="${REPO:-Nexus-HUB57/Khaaos_Run}"
 UE5_ROOT="${UE5_ROOT:-/opt/UnrealEngine}"
-RUNNER_LABELS_REQUIRED="${RUNNER_LABELS_REQUIRED:-self-hosted,linux,x64,ue5.8,ue5}"
+RUNNER_LABELS_REQUIRED="${RUNNER_LABELS_REQUIRED:-self-hosted,linux,x64,ue5.8,ue5,gpu}"
 UE5_WORLD_STRESS_COMMAND="${UE5_WORLD_STRESS_COMMAND:-"\"\$UE5_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd\" \"\$GITHUB_WORKSPACE/Unreal/KhaaosRun/KhaaosRun.uproject\" -nullrhi -unattended -nosplash -nopause -ExecCmds=\"Automation RunTests Khaaos.Worlds.Stress; Quit\" -testexit=\"Automation Test Queue Finished\" -log"}"
 
 command -v gh >/dev/null 2>&1 || { echo "ERRO: gh CLI ausente"; exit 1; }
