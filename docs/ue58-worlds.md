@@ -49,7 +49,7 @@ iluminação (direcional + sky + atmosfera + fog — Lumen pronto).
 Arena 120 m × 120 m determinística:
 - **Solo** + **4 paredes de borda** (KillZ −2000 no WorldSettings);
 - **8 POIs** com os nomes dos mundos (`AruKheea`, `Barburhen`, `Ckesalth`,
-  `Priadus`, `Zentrum`, `Cigarra`, `VaalNor`, `Iguassu`) — cada um com portal,
+  `Priadus`, `Zentrum`, `Cigarra`, `VaalNor`, `Iguassu`) — cada um com portal (objeto do mapa UE; no runtime web pós-#473/#524 o ingresso é só trem/comboio),
   2 blocos, torre, **1 PlayerStart** e **3 pontos de loot** (`TargetPoint`);
 - Marcador central do anel (fase 1 da zona nasce no centro);
 - Manchas de vegetação (material foliage) ao redor dos POIs.
