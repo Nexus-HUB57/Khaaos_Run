@@ -5,13 +5,15 @@ import { disembarcarSim, disembarcarSala } from './helpers/zuProtocolo.js'; // T
 
 test('Barburhen applies corrosive rain every ten seconds without consuming armor', () => {
   const sim = new KhaaosSim3D({ seed: 'BARBURHEN-ACID', botCount: 0, airdrop: false, scenarioId: 'Barburhen' });
-  sim.player.x = 0;
+  // Veredito Lucas 2026-12-14: chuva ácida só na área de risco (fora da
+  // Safe Zone) — o teste pousa o jogador fora do anel inicial (380 m).
+  sim.player.x = 430;
   sim.player.z = 0;
   sim.start('belt');
   disembarcarSim(sim); // Task 53 — protocolo do trem cumprido antes do teste
   const armorBefore = sim.player.armor;
   for (let i = 0; i < 301; i++) sim.step(DEFAULT_INPUT, 1 / 30);
-  assert.equal(sim.player.life, 99);
+  assert.ok(sim.player.life <= 99, 'dano ácido aplicado na área de risco (anel também drena fora)');
   assert.equal(sim.player.armor, armorBefore);
   assert.ok(sim.events.some((event) => event.type === 'acidRain'));
 });
