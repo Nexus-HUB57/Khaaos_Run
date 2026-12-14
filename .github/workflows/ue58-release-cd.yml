@@ -184,6 +184,9 @@ jobs:
     env:
       UE5_ROOT: ${{ vars.UE5_ROOT || '/opt/UnrealEngine' }}
       UE5_REPLAY_COMMAND: ${{ vars.UE5_REPLAY_COMMAND }}
+      UE5_REPLAY_BASELINE_DIR: ${{ vars.UE5_REPLAY_BASELINE_DIR || '/opt/khaaos-baselines/ue58-fixed-replay' }}
+      UE5_REPLAY_WRITE_BASELINE: ${{ vars.UE5_REPLAY_WRITE_BASELINE || '0' }}
+      UE5_REPLAY_MAX_REGRESSION_PERCENT: ${{ vars.UE5_REPLAY_MAX_REGRESSION_PERCENT || '5' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -205,9 +208,16 @@ jobs:
       - name: Run fixed 10-minute Lumen/VSM soak
         run: |
           mkdir -p artifacts/performance/ue58-fixed-replay
+          baseline_args=()
+          if [[ "$UE5_REPLAY_WRITE_BASELINE" == "1" ]]; then
+            baseline_args+=(--write-baseline)
+          fi
           node scripts/performance/ue58_fixed_replay.mjs \
             --replay scripts/performance/ue58-fixed-replay.json \
-            --output-dir artifacts/performance/ue58-fixed-replay
+            --output-dir artifacts/performance/ue58-fixed-replay \
+            --baseline-dir "$UE5_REPLAY_BASELINE_DIR" \
+            --max-regression-percent "$UE5_REPLAY_MAX_REGRESSION_PERCENT" \
+            "${baseline_args[@]}"
       - name: Upload Game/Render/GPU metrics
         uses: actions/upload-artifact@v4
         with:

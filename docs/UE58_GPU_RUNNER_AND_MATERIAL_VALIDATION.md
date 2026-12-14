@@ -23,6 +23,34 @@ sudo RUNNER_REGISTRATION_TOKEN='TOKEN_EFEMERO' \
 
 O host precisa de x86_64, UE5.8 em `UE5_INSTALL_DIR`, Blender 4.x, preferencialmente 32 GB RAM e 150 GB livres, além de `nvidia-smi`. O script usa os labels `self-hosted,linux,x64,ue5.8,ue5,gpu` e cria `.env` com `UE5_ROOT` e `CIGKV_GPU_RUNNER=1`. Tokens não são impressos nem persistidos pelo repositório.
 
+### Registro e tags obrigatórias do pipeline gráfico
+
+Depois do `--check`/`--install`, o registro exige um token efêmero de Actions ou um PAT administrativo somente no host. O comando completo é:
+
+```bash
+sudo RUNNER_REGISTRATION_TOKEN='TOKEN_EFEMERO' \
+  RUNNER_LABELS='self-hosted,linux,x64,ue5.8,ue5,gpu' \
+  UE5_INSTALL_DIR=/opt/UnrealEngine \
+  bash scripts/build/provision_ue58_gpu_runner.sh --register
+```
+
+Valide o registro com `bash scripts/build/finish_ue58_runner.sh`. O script agora exige explicitamente `self-hosted,linux,x64,ue5.8,ue5,gpu`, exatamente o conjunto usado por `graphics_soak`; ele também grava `UE58_ENABLED`, `UE5_ROOT` e `UE5_WORLD_STRESS_COMMAND` como variáveis do repositório. O token nunca deve ser colocado em workflow, commit ou URL.
+
+O runner precisa manter um diretório persistente para comparação, por exemplo `/opt/khaaos-baselines/ue58-fixed-replay`, com permissão de escrita para o usuário do serviço. Na primeira captura nativa, configure temporariamente `UE5_REPLAY_WRITE_BASELINE=1`; nas capturas seguintes mantenha `0`. O workflow usa ainda `UE5_REPLAY_MAX_REGRESSION_PERCENT=5` e `UE5_REPLAY_BASELINE_DIR`.
+
+Fluxo de baseline:
+
+```bash
+sudo install -d -o runner -g runner /opt/khaaos-baselines/ue58-fixed-replay
+gh variable set UE5_REPLAY_BASELINE_DIR --repo Nexus-HUB57/Khaaos_Run --body /opt/khaaos-baselines/ue58-fixed-replay
+gh variable set UE5_REPLAY_MAX_REGRESSION_PERCENT --repo Nexus-HUB57/Khaaos_Run --body 5
+gh variable set UE5_REPLAY_WRITE_BASELINE --repo Nexus-HUB57/Khaaos_Run --body 1
+# execute uma captura nativa; depois de revisar baseline-metrics.json:
+gh variable set UE5_REPLAY_WRITE_BASELINE --repo Nexus-HUB57/Khaaos_Run --body 0
+```
+
+O replay grava `replay-result.json`, `baseline-metrics.json` (quando solicitado) e deltas p95 por Game Thread, Render Thread, GPU, Lumen e Nanite. Um delta positivo representa regressão; acima de 5% falha o gate comparativo. A primeira captura pode ter `baselineStatus=NOT_PROVISIONED`, mas não é um aceite de otimização comparativa até o baseline ser preservado.
+
 A instalação automática do driver NVIDIA é opt-in (`INSTALL_NVIDIA_DRIVER=1`) porque pode exigir reboot e depende da imagem Ubuntu/GPU. O script falha com mensagem explícita quando `GPU_REQUIRED=1` e não há `nvidia-smi`; não simula GPU.
 
 O diagnóstico reproduzível é:
