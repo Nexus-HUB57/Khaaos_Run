@@ -89,3 +89,29 @@ quadro a partir do slot real** (vitrine determinística no corredor
 spawn→centro, distância de reconhecimento por espécie, modelagem 3D
 onde o olho pousa), além de contagem e orçamento. Densificação e
 identidade entram na mesma frente da escala, nunca depois.
+
+## Veredito 2026-12-14 (BUILD d197a72) — correção
+
+Lucas no moto g(100): chuva em todo o território (deve cair só na área de
+risco, fora da Safe Zone), som da chuva como chiado constante e alto,
+construções lisas sem envelhecimento legível, fauna não presente, flora
+aceitável sem textura.
+
+Causas demonstradas:
+- Chuva: emissor local seguia o jogador sem consultar o anel; dano ácido
+  do sim incidia em todo Barburhen, inclusive dentro da Safe Zone.
+- Som: base .22 (a camada mais alta) + patter agudo .35 + sizzle .12 em
+  volume constante = chiado sobre a música.
+- Construções: overlays da #518 só em faces traseira/laterais, pequenos
+  (0,66–1,35 m) e esparsos — a fachada encarada pelo jogador lia lisa.
+- Fauna: vitrine longe/pequena/escura e fora do cone central no Low 55%.
+
+Correções: chuva (visual, som e dano) gated pela Safe Zone com cortina
+legível na borda; EQ da chuva (base .13, patter .16, sizzle .045, corpo
+grave, variação lenta); envelhecimento frontal deslocado da porta/placa +
+painel de degradação grande; vitrine de fauna mais perto, maior, no cone
+de visão e com sombra de contato; flora com dois tons + pontas claras.
+
+Aprendizado (lei da melhora constante): presença legível exige consultar
+o estado que o jogador vive (anel, fachada encarada, cone de visão,
+preset do celular) — não só existir na cena.
