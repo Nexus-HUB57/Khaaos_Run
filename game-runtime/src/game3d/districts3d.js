@@ -402,12 +402,16 @@ const ST = (color, o = {}) => new THREE.MeshStandardMaterial({
 });
 
 // materiais compartilhados por build (uma cena por chamada)
-function sharedMaterials() {
+function sharedMaterials(scenarioId = null) {
   return {
     stone: ST('#9a948a', { rough: .92, flat: true }),
     stoneDark: ST('#6f6a62', { rough: .95, flat: true }),
-    wood: ST('#6e5433', { rough: .9 }),
-    woodDark: ST('#4e3a22', { rough: .92 }),
+    // cidade fantasma: madeira de Barburhen é APODRECIDA (textura com
+    // podridão/musgo/farpa), nunca cor sólida limpa
+    wood: scenarioId === 'Barburhen' ? plankMaterial(1, { rotten: true }) : ST('#6e5433', { rough: .9 }),
+    woodDark: scenarioId === 'Barburhen'
+      ? (() => { const m = plankMaterial(1, { rotten: true }).clone(); m.color = new THREE.Color('#9a8874'); return m; })()
+      : ST('#4e3a22', { rough: .92 }),
     steel: ST('#4c4f55', { metal: .6, rough: .45 }),
     rust: ST('#7a4a2b', { metal: .4, rough: .72 }),
     rubber: ST('#1c1d20', { rough: .95 }),
@@ -1978,6 +1982,23 @@ function sectorCoverTexture() {
     x.arc(64 + Math.cos(a) * rr, 64 + Math.sin(a) * rr, 1 + rnd() * 4, 0, 7);
     x.fill();
   }
+  // cidade fantasma: grão ESCURO + fissuras dentro do disco — a cobertura
+  // deixa de ser mancha lisa pintada e ganha textura de solo quebrado
+  for (let i = 0; i < 340; i++) {
+    const a = rnd() * Math.PI * 2, rr = Math.sqrt(rnd()) * 58;
+    x.fillStyle = `rgba(0,0,0,${.08 + rnd() * .22})`;
+    x.beginPath();
+    x.arc(64 + Math.cos(a) * rr, 64 + Math.sin(a) * rr, .7 + rnd() * 2.6, 0, 7);
+    x.fill();
+  }
+  x.strokeStyle = 'rgba(0,0,0,.34)'; x.lineWidth = 1.1;
+  for (let i = 0; i < 16; i++) {
+    x.beginPath();
+    let px = 18 + rnd() * 92, py = 18 + rnd() * 92;
+    x.moveTo(px, py);
+    for (let k = 0; k < 5; k++) { px += (rnd() - .5) * 30; py += (rnd() - .5) * 30; x.lineTo(px, py); }
+    x.stroke();
+  }
   _coverTex = new THREE.CanvasTexture(c);
   return _coverTex;
 }
@@ -1987,7 +2008,7 @@ function buildSectorCover(layout, q) {
   if (!spots.length) return null;
   const geo = new THREE.PlaneGeometry(2, 2);
   const mat = new THREE.MeshStandardMaterial({
-    map: sectorCoverTexture(), transparent: true, opacity: .88,
+    map: sectorCoverTexture(), transparent: true, opacity: .74,
     depthWrite: false, roughness: .97, metalness: 0,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
@@ -2088,7 +2109,7 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
   if (scene.userData.districtDressing) return scene.userData.districtDressing;
 
   const placements = districtDressing(layout, scenario, { density: q.dressingFactor ?? 1 });
-  const m = sharedMaterials();
+  const m = sharedMaterials(scenario.id);
   const dressing = new THREE.Group();
   dressing.name = 'district-dressing';
   const animators = [];

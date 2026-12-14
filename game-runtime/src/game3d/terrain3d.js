@@ -138,7 +138,11 @@ export function buildTerrain(scenario, { segments = 96 } = {}) {
   // F49 — a bioma vive na TEXTURA (canvas próprio por mundo); o groundTint do
   // cenário NÃO multiplica mais o terreno (evita rebaptizar barro/areia) — ele
   // segue alimentando o IBL/envmap (world3d) e o minimapa.
-  const mat = groundMaterial(34, null, scenario.id);
+  // Cidade fantasma: tile menor em Barburhen (984/72 ≈ 13,7 m vs 29 m) —
+  // o detalhe próximo do canvas de barro/musgo aparece ao olhar para baixo;
+  // a repetição macro é quebrada por vertex colors, cobertura de setor e
+  // microgeometria instanciada. Demais mundos intactos.
+  const mat = groundMaterial(scenario.id === 'Barburhen' ? 72 : 34, null, scenario.id);
   mat.vertexColors = true;
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;

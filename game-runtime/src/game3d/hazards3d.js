@@ -73,9 +73,9 @@ export function ambientTideY(t = 0) {
 //   Arukheea espuma:  6 emissores × 3 / 5 / 8 por s (~30 / ~50 / ~77 vivos)
 export const HAZARD_PLANS = Object.freeze({
   Barburhen: Object.freeze({
-    low: Object.freeze({ rainRate: 60 }),
-    medium: Object.freeze({ rainRate: 110 }),
-    high: Object.freeze({ rainRate: 160 }),
+    low: Object.freeze({ rainRate: 90, splashRate: 36 }),
+    medium: Object.freeze({ rainRate: 150, splashRate: 60 }),
+    high: Object.freeze({ rainRate: 220, splashRate: 90 }),
   }),
   Priadus: Object.freeze({
     low: Object.freeze({ bankCount: 3, bankRate: 6 }),
@@ -127,7 +127,8 @@ export function hazardPlanFor(worldId = 'CIGKV', quality = 'high', seed = 'CIGKV
   if (!spec) return plan; // CIGKV / desconhecido: sem hazard ambiente
   const rng = new SeededRng(`${plan.seed}:${world}:hazards`);
   if (world === 'Barburhen') {
-    plan.emitters.push({ kind: 'rain', rate: spec.rainRate, origin: { x: 0, y: 0, z: 0 } });
+    plan.emitters.push({ kind: 'rain', rate: spec.rainRate, origin: { x: 0, y: 0, z: 0 }, local: true });
+    plan.emitters.push({ kind: 'rainSplash', rate: spec.splashRate, origin: { x: 0, y: 0, z: 0 }, local: true });
   } else if (world === 'Priadus') {
     for (let i = 0; i < spec.bankCount; i++) {
       const anchor = SPORE_ANCHORS[i];
@@ -160,14 +161,28 @@ export function hazardPlanFor(worldId = 'CIGKV', quality = 'high', seed = 'CIGKV
 function _paramsFor(kind, rng, desc) {
   switch (kind) {
     case 'rain': return () => {
+      // CIDADE FANTASMA: volume LOCAL ao redor do jogador (antes: disco de
+      // 170 m centrado na origem — o spawn 5× fica a ~332 m, fora da chuva)
+      // com forma de GOTA (shape 1), vento lateral e queda legível.
       const a = rng.next() * Math.PI * 2;
-      const r = Math.sqrt(rng.next()) * 170; // disco uniforme sobre a arena
+      const r = Math.sqrt(rng.next()) * 42;
       return {
-        dx: Math.cos(a) * r, dy: 96 + rng.next() * 24, dz: Math.sin(a) * r,
-        vx: (rng.next() - .5) * 1.6, vy: -34 - rng.next() * 8, vz: (rng.next() - .5) * 1.6,
-        size: .38 + rng.next() * .3, growth: 0, life: 3.4,
-        drag: 0, gravity: 6, alpha: .55,
-        color: [.48, .85, .29], endColor: [.2, .45, .18],
+        dx: Math.cos(a) * r, dy: 16 + rng.next() * 12, dz: Math.sin(a) * r,
+        vx: 2 + rng.next() * 1.4, vy: -17 - rng.next() * 7, vz: .5 + rng.next(),
+        size: .34 + rng.next() * .22, growth: 0, life: 1.1,
+        drag: 0, gravity: 2, alpha: .62, shape: 1,
+        color: [.55, .9, .34], endColor: [.24, .52, .2],
+      };
+    };
+    case 'rainSplash': return () => {
+      const a = rng.next() * Math.PI * 2;
+      const r = Math.sqrt(rng.next()) * 30;
+      return {
+        dx: Math.cos(a) * r, dy: .07, dz: Math.sin(a) * r,
+        vx: 0, vy: 0, vz: 0,
+        size: .3 + rng.next() * .25, growth: 2.4, life: .5,
+        drag: 0, gravity: 0, alpha: .5, shape: 2,
+        color: [.6, .92, .4], endColor: [.3, .58, .24],
       };
     };
     case 'sporeBank': return () => ({
@@ -229,7 +244,12 @@ export function buildAmbientHazards(scene, layout, scenario, quality = 'high') {
   // disso. Determinístico por (seed, mundo, tier).
   const rng = new SeededRng(`${plan.seed}:${id}:hazards`);
   for (const desc of plan.emitters) {
-    const origin = desc.kind === 'tideFoam'
+    const origin = desc.local
+      ? () => {
+        const f = scene.userData.playerFocus ?? layout?.playerSpawn ?? { x: 0, z: 0 };
+        return { x: f.x ?? 0, y: 0, z: f.z ?? 0 };
+      }
+      : desc.kind === 'tideFoam'
       ? (t) => ({
         x: Math.cos(desc.angle) * desc.radius,
         y: .3 + ambientTideY(t) + .6, // espuma na linha d'água — sobe com a maré

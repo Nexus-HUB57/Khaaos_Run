@@ -46,14 +46,14 @@ function tickAll(scene, seconds) {
 }
 
 test('plano por mundo × preset: taxas e contagens escalam, nunca flat', () => {
-  // Barburhen: 1 emitter de chuva, taxa cresce por tier
+  // Barburhen cidade fantasma: gotas locais + respingo, taxas por tier
   const rain = ['low', 'medium', 'high'].map((t) => hazardPlanFor('Barburhen', t, 7));
-  assert.deepEqual(rain.map((p) => p.emitters.length), [1, 1, 1], 'chuva = 1 emitter em todo tier');
-  assert.ok(rain[0].emitters[0].rate < rain[1].emitters[0].rate, 'low < medium');
-  assert.ok(rain[1].emitters[0].rate < rain[2].emitters[0].rate, 'medium < high');
-  assert.deepEqual(
-    rain.map((p) => p.emitters[0].rate), [60, 110, 160], 'taxas da chuva pinadas por preset',
-  );
+  assert.deepEqual(rain.map((p) => p.emitters.map((e) => e.kind)), [
+    ['rain', 'rainSplash'], ['rain', 'rainSplash'], ['rain', 'rainSplash'],
+  ], 'chuva em gotas + respingo em todo tier');
+  assert.ok(rain.every((p) => p.emitters.every((e) => e.local)), 'volume local ao jogador');
+  assert.deepEqual(rain.map((p) => p.emitters[0].rate), [90, 150, 220], 'gotas por preset');
+  assert.deepEqual(rain.map((p) => p.emitters[1].rate), [36, 60, 90], 'respingos por preset');
   // Priadus: MAIS bancos E mais taxa por banco no high (contagem reduzida no low)
   const banks = ['low', 'medium', 'high'].map((t) => hazardPlanFor('Priadus', t, 7));
   assert.deepEqual(banks.map((p) => p.emitters.length), [3, 5, 6], 'bancos por preset');
@@ -74,7 +74,7 @@ test('plano por mundo × preset: taxas e contagens escalam, nunca flat', () => {
   // Mundo desconhecido / tier desconhecido: vazio / fallback high
   assert.deepEqual(hazardPlanFor('Mundo-Futuro-99', 'high', 7).emitters, [], 'desconhecido vazio');
   assert.equal(hazardPlanFor('Barburhen', 'ultra', 7).tier, 'high', 'tier desconhecido → high');
-  assert.equal(hazardPlanFor('Barburhen', 'ultra', 7).emitters[0].rate, 160, 'fallback high');
+  assert.equal(hazardPlanFor('Barburhen', 'ultra', 7).emitters[0].rate, 220, 'fallback high');
 });
 
 test('plano é determinístico por seed; seeds diferentes mudam os bancos', () => {
@@ -123,23 +123,24 @@ test('buildScene registra ambientHazards por mundo (counts = plano)', () => {
   assert.deepEqual(cigkv.counts, {}, 'CIGKV: counts vazio');
 });
 
-test('Barburhen: chuva ácida cai de verdade (vy<0, espalhada na arena)', () => {
-  const { scene } = buildScene(7, 'Barburhen', null, 'high');
+test('Barburhen: chuva ácida em gotas locais com respingo (cidade fantasma)', () => {
+  const { scene, layout } = buildScene(7, 'Barburhen', null, 'high');
   tickAll(scene, 3);
   const snap = scene.userData.particles.snapshot();
-  const falling = snap.filter((p) => p.vy < -20);
-  assert.ok(falling.length > 100, `gotas caindo (${falling.length})`);
-  for (const p of falling) {
-    assert.ok(Math.hypot(p.x, p.z) <= 175, 'gota dentro da arena');
-    // Cauda abaixo do chão: a vida (3,4 s, mesma do drizzle do SurvivalFX)
-    // sobrevive à queda (~2,7 s) — a gota morre sob o terreno, ocluída
-    // pelo depth test; o envelope é spawn 96–120 m até ~-81 m no pior caso.
-    assert.ok(p.y >= -85 && p.y <= 125, 'gota no envelope da queda');
+  const drops = snap.filter((p) => p.shape === 1);
+  const splashes = snap.filter((p) => p.shape === 2);
+  assert.ok(drops.length > 80, `gotas caindo (${drops.length})`);
+  assert.ok(splashes.length > 10, `respingos no chão (${splashes.length})`);
+  const spawn = layout.playerSpawn;
+  for (const p of drops) {
+    assert.ok(p.vy < -14, 'gota em queda');
+    assert.ok(Math.hypot(p.x - spawn.x, p.z - spawn.z) <= 60, 'gota no volume local do spawn');
+    assert.ok(p.y >= -15 && p.y <= 30, 'gota no envelope local');
   }
-  // a chuva é AMBIENTE: existe antes de qualquer evento de sobrevivência
+  for (const p of splashes) assert.ok(p.y < 1, 'respingo rente ao chão');
   const fresh = buildScene(7, 'Barburhen', null, 'high').scene;
   tickAll(fresh, 1);
-  assert.ok(fresh.userData.particles.snapshot().some((p) => p.vy < -20), 'chove no 1º segundo');
+  assert.ok(fresh.userData.particles.snapshot().some((p) => p.shape === 1), 'chove no 1º segundo');
 });
 
 test('Priadus: bancos de névoa com volume perto do chão', () => {

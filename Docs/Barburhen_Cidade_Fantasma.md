@@ -1,0 +1,91 @@
+# Barburhen — cidade fantasma (2026-12-13)
+
+Frente aberta após o veredito do Lucas no moto g(100) sobre a #515
+(BUILD `2e3cf9e`): *"Melhorou bastante, mas ainda faltam muitos detalhes
+como as referências a serem utilizadas, e a fauna e a flora — não vi
+nada. O chão não tem vida, é como um pedaço de chão pintado, sem
+textura, sem modelagem."* Reforço do Lucas na mesma noite: *"preciso de
+todos os animais e aves perfeitos."*
+
+## Diagnóstico (causa, não sintoma)
+
+A #515 provou a **cor** do bioma (barro rachado + musgo, sem neve) e o
+inventário canônico. A **legibilidade** falhava por três causas:
+
+1. **Chão pintado:** uma textura repetida em tile de ~29 m + discos
+   planos de cobertura de setor. Sem microgeometria, olhar para baixo
+   lia pintura.
+2. **Vida fora do quadro:** fauna ancorada nos centros de distrito de
+   uma arena 5× (âncoras a 60–650 m do spawn), flora dispersa
+   uniformemente, grama pequena e desbotada contra o musgo. Contagem
+   presente ≠ presença legível.
+3. **Identidade cullada inteira:** campos instanciados vivem na origem;
+   o passe de culling escondia o campo todo a >110 m do centro — spawn e
+   fecho ficam a ~330 m. Boa parte do que a #515 densificou nunca
+   apareceu na tela. Correção: campos grandes divididos em células de
+   150 m com posição real (`chunkInstancedFields`), cull por célula.
+4. **Chuva fora do jogador:** o volume de chuva ácida era um disco de
+   170 m centrado na origem; o spawn 5× fica a ~332 m — fora da chuva.
+   E a partícula era um ponto redondo, não uma gota.
+
+## O que entrou
+
+- **Chão com modelagem:** camada instanciada de almofadas de musgo,
+  montículos de barro, lábios de rachadura com fenda, poças ácidas com
+  borda, entulho e raízes em 3D; textura de barro/musgo com
+  microdetalhe próximo (pedrinhas, raízes, bolsões de musgo), tile
+  menor, roughness/bump próprios; vias degradadas (marcações gastas,
+  musgo nas bordas, poças) e calçada rachada com musgo nas juntas.
+- **Flora dominante:** árvore `ghostwood` (morta/torta com copa rala de
+  musgo — o pinheiro frio da era da neve saiu da identidade), tufos 3D
+  de samambaia, trepadeiras nas bases/fachadas, vegetação nas fendas e
+  bordas do asfalto, grama maior e concentrada no corredor do pouso
+  com vitrine determinística ao redor do spawn.
+- **Cidade fantasma:** cercas/postes de madeira apodrecida, pilhas de
+  tábuas, madeira podre texturizada, janelas quebradas/tapadas sem
+  janela acesa, escorrimento de ferrugem/musgo, telhados danificados
+  (nunca no telhado pisável das torres SN), placas **SHOPPING
+  SAQUEADO** e **FARMÁCIA** com toldo caído, guindaste industrial,
+  caminhos em cruz do Parque e o monolito/praça tomados pelo musgo
+  (marco nunca removido — retomado).
+- **Fauna perfeita (todas as espécies canônicas):** abutre (diedro,
+  primárias em dedos, branco sob a asa, cabeça careca rosada),
+  gaivota (bico amarelo, pontas pretas, bater→planio), rato (marrom,
+  orelhas rosadas, bigodes, cauda segmentada, arranque–farejar–
+  erguer), chacal (focinho fino, orelhas eretas, sela escura, trote
+  diagonal), cão raivoso pastor-alemão da errata (orelhas eretas,
+  sela preta, dentes e espuma, rosnado), mosca de carniça (olhos
+  vermelhos, nuvem baixa), mosquito (probóscide, pernas longas,
+  nuvem errática) e gafanhoto dedo-duro que faltava em Barburhen
+  (fêmur traseiro enorme, salto em arco). Vitrine determinística no
+  corredor spawn→centro a distância de reconhecimento de cada
+  espécie; corpos fundidos com cor por vértice e enxames instanciados
+  (mais detalhe, menos draw calls).
+- **Chuva ácida em gotas:** forma de gota no shader de partículas
+  (cabeça redonda, cauda afunilando, brilho), volume local ao redor
+  do jogador com respingo no chão, vento lateral; o evento de
+  sobrevivência usa a mesma receita. Dano/mecânica inalterados.
+
+## O que ficou para depois (com motivo)
+
+- Dano do cão e alerta/UI do rato: o PDF marca como fase posterior
+  (gameplay/servidor, fora desta frente visual).
+- Interior do shopping: escopo próprio.
+- Reflexo dinâmico de poça e wetness total: Fase 11 (orçamento de
+  performance com gate no CI).
+- Corvo só em áudio (sem corpo, sem cânone em Barburhen): remover o
+  som ou criar a ave é decisão de cânone — não alterado em silêncio.
+- Luz do ZEX azul (PDF) × verde (código): divergência registrada,
+  aguardando decisão do Lucas; não alterada em silêncio.
+- Gafanhoto entra visual (dedo-duro); tabela de caça/comida não muda
+  nesta frente.
+
+## Aprendizado (lei da melhora constante, #514)
+
+**Contagem presente ≠ presença legível.** A #515 tinha fauna, flora e
+cobertura em contagem testada — e o Lucas não viu nada. A régua sobe:
+toda frente de identidade passa a provar **legibilidade no primeiro
+quadro a partir do slot real** (vitrine determinística no corredor
+spawn→centro, distância de reconhecimento por espécie, modelagem 3D
+onde o olho pousa), além de contagem e orçamento. Densificação e
+identidade entram na mesma frente da escala, nunca depois.

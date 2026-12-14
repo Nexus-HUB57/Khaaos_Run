@@ -6,7 +6,7 @@
 //   • ÁRVORES POR ARQUÉTIPO DE MUNDO — tronco afilado com raízes em cone,
 //     galhos primários (com sub-galhos) e dossel em blobs deformados por
 //     ruído determinístico. 5 arquétipos = identidade W1-W4:
-//       temperate (CIGKV) · pine (Barburhen) · jungle (Priadus)
+//       temperate (CIGKV) · ghostwood (Barburhen) · jungle (Priadus)
 //       dry/acácia (Ckesalth) · astral (Arukheea);
 //   • MERGE REAL DE GEOMETRIA — tronco+raízes+galhos viram UMA BufferGeometry
 //     e o dossel outra: 2 draw calls instanciadas para a floresta inteira;
@@ -172,7 +172,13 @@ export const TREE_ARCHETYPES = Object.freeze({
   // CIGKV — temperada crepuscular: copa oval densa em 2 andares
   temperate: Object.freeze({ trunkH: 3.4, rBase: .3, rTop: .13, branches: 3, blobs: 5, blobR: 1.55, squash: .82, spreadY: [2.7, 4.6], lean: .07, droop: 0 }),
   // Barburhen — pinheiro frio: porte alto, dossel cônico em camadas caídas
+  // (arquétipo histórico; NÃO é mais o de Barburhen — ver ghostwood)
   pine: Object.freeze({ trunkH: 4.6, rBase: .26, rTop: .07, branches: 4, blobs: 6, blobR: 1.25, squash: .62, spreadY: [2.0, 4.9], lean: .04, droop: .55 }),
+  // Barburhen cidade fantasma — árvore morta/torta retomada pelo musgo:
+  // tronco inclinado, galhos nus caídos e copa esparsa achatada de musgo.
+  // O pinheiro frio era herança da bioma de neve removida (cânone: árvores
+  // mortas sem folhagem + floresta tomando a cidade, nunca pinhal frio).
+  ghostwood: Object.freeze({ trunkH: 4.1, rBase: .34, rTop: .09, branches: 5, blobs: 3, blobR: 1.35, squash: .5, spreadY: [2.5, 4.3], lean: .17, droop: .38, wide: 1.18 }),
   // Priadus — selva: tronco robusto, dossel alto e largo com raízes aéreas
   jungle: Object.freeze({ trunkH: 4.4, rBase: .38, rTop: .16, branches: 4, blobs: 6, blobR: 1.9, squash: .74, spreadY: [3.2, 5.6], lean: .09, droop: .2 }),
   // Ckesalth — acácia seca: tronco retorcido baixo, copa achatada e larga
@@ -183,7 +189,7 @@ export const TREE_ARCHETYPES = Object.freeze({
 
 export function treeArchetypeFor(scenarioId = 'CIGKV') {
   return {
-    CIGKV: 'temperate', Barburhen: 'pine', Priadus: 'jungle',
+    CIGKV: 'temperate', Barburhen: 'ghostwood', Priadus: 'jungle',
     Ckesalth: 'dry', Arukheea: 'astral',
   }[scenarioId] ?? 'temperate';
 }

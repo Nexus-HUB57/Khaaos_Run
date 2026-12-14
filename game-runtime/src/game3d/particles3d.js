@@ -18,11 +18,14 @@ const VERT = /* glsl */`
 attribute float aSize;
 attribute float aAlpha;
 attribute vec3 aColor;
+attribute float aShape;
 varying float vAlpha;
 varying vec3 vColor;
+varying float vShape;
 void main() {
   vAlpha = aAlpha;
   vColor = aColor;
+  vShape = aShape;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   gl_PointSize = aSize * (140.0 / max(1.0, -mv.z));
   gl_Position = projectionMatrix * mv;
@@ -32,11 +35,28 @@ const FRAG = /* glsl */`
 precision mediump float;
 varying float vAlpha;
 varying vec3 vColor;
+varying float vShape;
 void main() {
   vec2 d = gl_PointCoord - vec2(0.5);
-  float r = length(d);
-  if (r > 0.5) discard;
-  float falloff = smoothstep(0.5, 0.12, r);
+  float falloff;
+  if (vShape > 1.5) {
+    // respingo: anel expandindo no chão
+    float r = length(vec2(d.x, d.y * 1.9));
+    falloff = smoothstep(0.5, 0.42, r) * smoothstep(0.18, 0.34, r);
+  } else if (vShape > 0.5) {
+    // gota de chuva (pedido do Lucas: gota, não risco): cabeça redonda
+    // embaixo, cauda afunilando p/ cima, brilho deslocado
+    float head = length(vec2(d.x, (d.y - 0.14) * 1.25));
+    float tailW = mix(0.16, 0.015, clamp((0.14 - d.y) / 0.64, 0.0, 1.0));
+    float tail = (d.y < 0.14 && abs(d.x) < tailW) ? smoothstep(tailW, 0.0, abs(d.x)) * 0.75 : 0.0;
+    falloff = max(smoothstep(0.34, 0.1, head), tail);
+    float glint = smoothstep(0.14, 0.0, length(d - vec2(-0.09, 0.2)));
+    falloff = max(falloff, glint * 0.9);
+  } else {
+    float r = length(d);
+    if (r > 0.5) discard;
+    falloff = smoothstep(0.5, 0.12, r);
+  }
   float a = vAlpha * falloff;
   if (a < 0.004) discard;
   gl_FragColor = vec4(vColor, a);
@@ -58,6 +78,7 @@ export class ParticleSystem {
     this.size0 = new Float32Array(n); this.growth = new Float32Array(n);
     this.drag = new Float32Array(n); this.gravity = new Float32Array(n);
     this.alpha0 = new Float32Array(n);
+    this.shape = new Float32Array(n);
     this.cr = new Float32Array(n); this.cg = new Float32Array(n); this.cb = new Float32Array(n);
     this.tr = new Float32Array(n); this.tg = new Float32Array(n); this.tb = new Float32Array(n);
     this.cursor = 0;
@@ -68,14 +89,17 @@ export class ParticleSystem {
     this.sizeAttr = new THREE.BufferAttribute(new Float32Array(n), 1);
     this.alphaAttr = new THREE.BufferAttribute(new Float32Array(n), 1);
     this.colorAttr = new THREE.BufferAttribute(new Float32Array(n * 3), 3);
+    this.shapeAttr = new THREE.BufferAttribute(new Float32Array(n), 1);
     this.posAttr.setUsage(THREE.DynamicDrawUsage);
     this.sizeAttr.setUsage(THREE.DynamicDrawUsage);
     this.alphaAttr.setUsage(THREE.DynamicDrawUsage);
     this.colorAttr.setUsage(THREE.DynamicDrawUsage);
+    this.shapeAttr.setUsage(THREE.DynamicDrawUsage);
     this.geometry.setAttribute('position', this.posAttr);
     this.geometry.setAttribute('aSize', this.sizeAttr);
     this.geometry.setAttribute('aAlpha', this.alphaAttr);
     this.geometry.setAttribute('aColor', this.colorAttr);
+    this.geometry.setAttribute('aShape', this.shapeAttr);
     this.posAttr.array.fill(0); this.posAttr.array[1] = DEAD_Y; // fora de cena até o 1º spawn
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERT,
@@ -107,6 +131,9 @@ export class ParticleSystem {
     this.drag[i] = Math.min(0.99, Math.max(0, cfg.drag ?? 0));
     this.gravity[i] = cfg.gravity ?? 0;
     this.alpha0[i] = Math.min(1, Math.max(0, cfg.alpha ?? 1));
+    this.shape[i] = cfg.shape ?? 0;
+    this.shapeAttr.array[i] = this.shape[i];
+    this.shapeAttr.needsUpdate = true;
     const c = cfg.color ?? [1, 1, 1];
     const e = cfg.endColor ?? c;
     this.cr[i] = c[0]; this.cg[i] = c[1]; this.cb[i] = c[2];
@@ -166,7 +193,7 @@ export class ParticleSystem {
         x: this.px[i], y: this.py[i], z: this.pz[i],
         vx: this.vx[i], vy: this.vy[i], vz: this.vz[i],
         age: this.age[i], life: this.life[i],
-        alpha: this.alphaAttr.array[i], size: this.sizeAttr.array[i],
+        alpha: this.alphaAttr.array[i], size: this.sizeAttr.array[i], shape: this.shape[i],
       });
     }
     return out;
@@ -208,7 +235,7 @@ export class Emitter {
       vx: p.vx ?? 0, vy: p.vy ?? 0, vz: p.vz ?? 0,
       size: p.size ?? 1, growth: p.growth ?? 0, life: p.life ?? 1,
       drag: p.drag ?? 0, gravity: p.gravity ?? 0, alpha: p.alpha ?? 1,
-      color: p.color, endColor: p.endColor,
+      color: p.color, endColor: p.endColor, shape: p.shape ?? 0,
     });
     this.emittedTotal++;
   }

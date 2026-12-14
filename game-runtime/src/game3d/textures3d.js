@@ -266,6 +266,42 @@ function crackedMudMossGroundCanvas() {
       x.lineTo(gx + (random() - .5) * 8, gy - 3 - random() * 6); x.stroke();
     }
   }
+  // CIDADE FANTASMA (2026-12-13, veredito "chão pintado, sem textura"):
+  // microdetalhe próximo — pedrinhas com sombra própria, raízes finas,
+  // bolsões de musgo com brilho de topo e lábio claro nas rachaduras. É o
+  // que o olho lê a 1–3 m quando o jogador olha para baixo.
+  for (let i = 0; i < 520; i++) {
+    const px = random() * 512, py = random() * 512, pr = .8 + random() * 2.6;
+    x.fillStyle = 'rgba(38,28,18,.5)';
+    x.beginPath(); x.arc(px + pr * .5, py + pr * .55, pr, 0, 7); x.fill();
+    x.fillStyle = `rgba(${118 + random() * 42},${104 + random() * 34},${82 + random() * 26},.75)`;
+    x.beginPath(); x.arc(px, py, pr, 0, 7); x.fill();
+  }
+  x.lineWidth = 1.1;
+  for (let i = 0; i < 90; i++) {
+    x.strokeStyle = `rgba(${58 + random() * 20},${42 + random() * 14},${26 + random() * 10},${.4 + random() * .3})`;
+    x.beginPath();
+    let px = random() * 512, py = random() * 512;
+    x.moveTo(px, py);
+    for (let k = 0; k < 5; k++) { px += (random() - .5) * 34; py += (random() - .5) * 34; x.lineTo(px, py); }
+    x.stroke();
+  }
+  for (let i = 0; i < 420; i++) {
+    const px = random() * 512, py = random() * 512, pr = 2 + random() * 6;
+    x.fillStyle = `rgba(${34 + random() * 16},${74 + random() * 22},${30 + random() * 14},.55)`;
+    x.beginPath(); x.arc(px, py + pr * .3, pr, 0, 7); x.fill();
+    x.fillStyle = `rgba(${96 + random() * 34},${150 + random() * 30},${72 + random() * 22},.5)`;
+    x.beginPath(); x.arc(px - pr * .25, py - pr * .3, pr * .62, 0, 7); x.fill();
+  }
+  // lábio claro de lama seca ao lado das fissuras (profundidade por luz)
+  x.strokeStyle = 'rgba(168,132,92,.4)'; x.lineWidth = 1;
+  for (let i = 0; i < 26; i++) {
+    x.beginPath();
+    let px = random() * 512, py = random() * 512;
+    x.moveTo(px + 2, py + 2);
+    for (let k = 0; k < 6; k++) { px += (random() - .5) * 64; py += (random() - .5) * 64; x.lineTo(px + 2, py + 2); }
+    x.stroke();
+  }
   noise(x, 512, 0.09);
   return c;
 }
@@ -383,9 +419,42 @@ function biomeGroundCanvas(biome) {
   const fn = BIOME_CANVASES[biome] ?? BIOME_CANVASES.CIGKV;
   return fn();
 }
+// Roughness derivada da luminância: barro úmido escuro reflete mais
+// (poça/lama encharcada), musgo claro é fosco. Sem mapa próprio o chão
+// inteiro tinha o mesmo brilho — metade do aspecto "pintado".
+function roughnessMapFromCanvas(srcCanvas) {
+  const size = srcCanvas.width;
+  const src = srcCanvas.getContext('2d').getImageData(0, 0, size, size).data;
+  const out = document.createElement('canvas');
+  out.width = out.height = size;
+  const octx = out.getContext('2d');
+  const img = octx.createImageData(size, size);
+  for (let i = 0; i < src.length; i += 4) {
+    const lum = (src[i] * .299 + src[i + 1] * .587 + src[i + 2] * .114) / 255;
+    const green = src[i + 1] > src[i] * 1.12;
+    const rough = Math.max(.34, Math.min(1, .42 + lum * .62 + (green ? .22 : 0)));
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = rough * 255;
+    img.data[i + 3] = 255;
+  }
+  octx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(out);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = anisotropyCap;
+  return t;
+}
 export function groundMaterial(repeat = 28, tint = null, biome = null) {
   const p = groundBiomeParams(biome);
-  return pbr(biomeGroundCanvas(biome), { repeat, rough: p.rough, strength: p.strength, extra: tint ? { color: new THREE.Color(tint) } : {} });
+  const c = biomeGroundCanvas(biome);
+  const mat = pbr(c, { repeat, rough: p.rough, strength: p.strength, extra: tint ? { color: new THREE.Color(tint) } : {} });
+  if (biome === 'Barburhen') {
+    // cidade fantasma: roughness própria + bump de micro-relevo próximo
+    mat.roughnessMap = roughnessMapFromCanvas(c);
+    mat.roughnessMap.repeat.set(repeat, repeat);
+    mat.bumpMap = mat.map;
+    mat.bumpScale = .55;
+    mat.userData.groundDetail = 'barburhen-micro';
+  }
+  return mat;
 }
 
 // ---- asfalto (praças/estradas) ----
@@ -424,14 +493,38 @@ export function cloudTexture() {
 }
 
 // ---- janelas de prédio (emissivas fracas) ----
-export function windowsTexture() {
+export function windowsTexture({ broken = false } = {}) {
   const [c, x] = canvas(256);
-  x.fillStyle = '#2e3238'; x.fillRect(0, 0, 256, 256);
+  x.fillStyle = broken ? '#3a3833' : '#2e3238'; x.fillRect(0, 0, 256, 256);
+  if (broken) {
+    // fachada fantasma: mancha de escorrimento e musgo na parede
+    for (let i = 0; i < 90; i++) {
+      x.fillStyle = random() < .5 ? 'rgba(62,82,44,.22)' : 'rgba(74,52,34,.2)';
+      x.beginPath(); x.arc(random() * 256, random() * 256, 4 + random() * 20, 0, 7); x.fill();
+    }
+  }
   for (let wy = 10; wy < 246; wy += 32) {
     for (let wx = 8; wx < 246; wx += 28) {
       const lit = random();
-      x.fillStyle = lit < .12 ? '#ffd28a' : lit < .3 ? '#5a6b78' : '#1a2026';
-      x.fillRect(wx, wy, 18, 22);
+      if (broken) {
+        // cidade fantasma: NENHUMA janela acesa; vidro quebrado/escuro,
+        // algumas tapadas com tábuas — prédio ocupado nunca mais
+        x.fillStyle = lit < .34 ? '#0d1114' : lit < .62 ? '#232a2e' : lit < .82 ? '#3d4442' : '#171c1a';
+        x.fillRect(wx, wy, 18, 22);
+        if (lit >= .82) {
+          x.fillStyle = '#5d4630';
+          x.fillRect(wx - 1, wy + 3, 20, 4);
+          x.fillRect(wx - 1, wy + 13, 20, 4);
+        } else if (lit < .34) {
+          x.strokeStyle = 'rgba(150,160,158,.4)'; x.lineWidth = 1;
+          x.beginPath();
+          x.moveTo(wx + 2, wy + 20); x.lineTo(wx + 9, wy + 8); x.lineTo(wx + 16, wy + 18);
+          x.stroke();
+        }
+      } else {
+        x.fillStyle = lit < .12 ? '#ffd28a' : lit < .3 ? '#5a6b78' : '#1a2026';
+        x.fillRect(wx, wy, 18, 22);
+      }
       x.strokeStyle = 'rgba(0,0,0,.6)'; x.lineWidth = 2;
       x.strokeRect(wx, wy, 18, 22);
     }
@@ -762,7 +855,7 @@ export function complexionTexture(skin = '#d9a06b', expression = 'neutral') {
 }
 
 // ---- estrada com faixas (central amarela tracejada + bordas brancas) ----
-function roadCanvas() {
+function roadCanvas(degraded = false) {
   const [c, x] = canvas(256);
   x.fillStyle = '#37383c'; x.fillRect(0, 0, 256, 256);
   // agregado
@@ -782,21 +875,48 @@ function roadCanvas() {
     for (let s = 0; s < 6; s++) { px += (random() - .5) * 50; py += (random() - .5) * 50; x.lineTo(px, py); }
     x.stroke();
   }
-  // bordas brancas contínuas (verticais no tile)
-  x.fillStyle = 'rgba(228,226,216,.75)';
+  if (degraded) {
+    // cidade fantasma: asfalto rachado com musgo nas fendas, faixas
+    // apagadas e lama invadindo as bordas (cânone: pouco asfalto, velho)
+    x.strokeStyle = 'rgba(10,10,12,.72)'; x.lineWidth = 2;
+    for (let i = 0; i < 22; i++) {
+      x.beginPath(); let px = random() * 256, py = random() * 256; x.moveTo(px, py);
+      for (let k = 0; k < 7; k++) { px += (random() - .5) * 66; py += (random() - .5) * 66; x.lineTo(px, py); }
+      x.stroke();
+    }
+    for (let i = 0; i < 260; i++) {
+      const edge = random() < .55;
+      const px = edge ? (random() < .5 ? random() * 42 : 214 + random() * 42) : random() * 256;
+      const py = random() * 256;
+      x.fillStyle = random() < .68
+        ? `rgba(${52 + random() * 26},${104 + random() * 30},${42 + random() * 20},${.3 + random() * .4})`
+        : `rgba(${96 + random() * 30},${72 + random() * 22},${46 + random() * 16},${.3 + random() * .35})`;
+      x.beginPath(); x.arc(px, py, 2 + random() * 9, 0, 7); x.fill();
+    }
+    for (let i = 0; i < 26; i++) { // poças de lama/ácido na pista
+      x.fillStyle = `rgba(${44 + random() * 16},${52 + random() * 18},${30 + random() * 12},${.28 + random() * .3})`;
+      x.beginPath(); x.arc(random() * 256, random() * 256, 5 + random() * 16, 0, 7); x.fill();
+    }
+  }
+  // bordas brancas (apagadas na cidade fantasma)
+  x.fillStyle = degraded ? 'rgba(206,202,188,.3)' : 'rgba(228,226,216,.75)';
   x.fillRect(6, 0, 4, 256); x.fillRect(246, 0, 4, 256);
-  // faixa central amarela tracejada
-  x.fillStyle = 'rgba(214,178,52,.85)';
-  for (let y = 0; y < 256; y += 64) x.fillRect(124, y, 8, 36);
+  // faixa central amarela tracejada (gasta e interrompida se degradada)
+  x.fillStyle = degraded ? 'rgba(186,152,52,.38)' : 'rgba(214,178,52,.85)';
+  for (let y = 0; y < 256; y += 64) {
+    if (degraded && random() < .35) continue;
+    x.fillRect(124, y + (degraded ? random() * 8 : 0), 8, degraded ? 24 : 36);
+  }
   noise(x, 256, 0.06);
   return c;
 }
-export function roadMaterial() {
-  return memo('road', () => pbr(roadCanvas(), { repeat: 1, rough: .88, strength: 1.5 }));
+export function roadMaterial({ degraded = false } = {}) {
+  return memo(degraded ? 'road-degraded' : 'road',
+    () => pbr(roadCanvas(degraded), { repeat: 1, rough: degraded ? .94 : .88, strength: degraded ? 1.9 : 1.5 }));
 }
 
 // ---- calçada (lajes de concreto com juntas) ----
-function sidewalkCanvas() {
+function sidewalkCanvas(degraded = false) {
   const [c, x] = canvas(256);
   x.fillStyle = '#8f8b82'; x.fillRect(0, 0, 256, 256);
   for (let i = 0; i < 700; i++) {
@@ -808,11 +928,27 @@ function sidewalkCanvas() {
   for (let i = 0; i <= 256; i += 64) {
     x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 256); x.moveTo(0, i); x.lineTo(256, i); x.stroke();
   }
+  if (degraded) {
+    // calçada quebrada: musgo nas juntas, laje afundada, lama por cima
+    for (let i = 0; i < 320; i++) {
+      x.fillStyle = random() < .7
+        ? `rgba(${54 + random() * 26},${108 + random() * 30},${44 + random() * 20},${.3 + random() * .42})`
+        : `rgba(${92 + random() * 28},${70 + random() * 20},${46 + random() * 16},${.3 + random() * .3})`;
+      x.beginPath(); x.arc(random() * 256, random() * 256, 2 + random() * 10, 0, 7); x.fill();
+    }
+    x.strokeStyle = 'rgba(34,32,28,.65)'; x.lineWidth = 1.6;
+    for (let i = 0; i < 14; i++) {
+      x.beginPath(); let px = random() * 256, py = random() * 256; x.moveTo(px, py);
+      for (let k = 0; k < 6; k++) { px += (random() - .5) * 58; py += (random() - .5) * 58; x.lineTo(px, py); }
+      x.stroke();
+    }
+  }
   noise(x, 256, 0.08);
   return c;
 }
-export function sidewalkMaterial() {
-  return memo('sidewalk', () => pbr(sidewalkCanvas(), { repeat: 1, rough: .92, strength: 1.8 }));
+export function sidewalkMaterial({ degraded = false } = {}) {
+  return memo(degraded ? 'sidewalk-degraded' : 'sidewalk',
+    () => pbr(sidewalkCanvas(degraded), { repeat: 1, rough: .95, strength: 1.9 }));
 }
 
 // ---- faixa de pedestre (alpha) ----
@@ -1171,7 +1307,7 @@ export function awningMaterial(base = '#b8452e') {
 }
 
 // ---- tábuas de madeira (passarelas de palafita) ----
-function plankCanvas() {
+function plankCanvas(rotten = false) {
   const [c, x] = canvas(256);
   x.fillStyle = '#7a5c38'; x.fillRect(0, 0, 256, 256);
   // tábuas horizontais com veios
@@ -1194,11 +1330,28 @@ function plankCanvas() {
     x.fillRect(10 + random() * 20, y + 16, 3, 3);
     x.fillRect(220 + random() * 20, y + 16, 3, 3);
   }
+  if (rotten) {
+    // madeira apodrecida: podridão escura, musgo, farpas e tábua faltando
+    for (let i = 0; i < 240; i++) {
+      x.fillStyle = random() < .55
+        ? `rgba(${40 + random() * 22},${30 + random() * 16},${18 + random() * 12},${.3 + random() * .4})`
+        : `rgba(${54 + random() * 26},${104 + random() * 28},${44 + random() * 20},${.26 + random() * .36})`;
+      x.beginPath(); x.arc(random() * 256, random() * 256, 2 + random() * 12, 0, 7); x.fill();
+    }
+    x.strokeStyle = 'rgba(28,20,12,.7)'; x.lineWidth = 1.4;
+    for (let i = 0; i < 30; i++) {
+      const px = random() * 256, py = random() * 256;
+      x.beginPath(); x.moveTo(px, py); x.lineTo(px + 14 + random() * 42, py + (random() - .5) * 7); x.stroke();
+    }
+    x.fillStyle = 'rgba(16,12,8,.88)';
+    x.fillRect(0, 42 * 3, 256, 38); // tábua que caiu: vão escuro
+  }
   noise(x, 256, 0.09);
   return c;
 }
-export function plankMaterial(repeat = 1) {
-  return dressMemo(`plank${repeat}`, () => pbr(plankCanvas(), { repeat, rough: .92, strength: 1.8 }));
+export function plankMaterial(repeat = 1, { rotten = false } = {}) {
+  return dressMemo(`plank${repeat}${rotten ? '-rotten' : ''}`,
+    () => pbr(plankCanvas(rotten), { repeat, rough: .96, strength: 2.0 }));
 }
 
 // ---- areia de duna (Ckesalth) — ondulações vento-sopradas ----
