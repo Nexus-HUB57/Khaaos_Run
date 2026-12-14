@@ -535,25 +535,57 @@ export function stepActorMovement(a, input, dt, world) {
   // frente do ator: -Z quando yaw=0 (convenção Three.js)
   // rotação local→mundo em torno de Y: [x' = x·cosθ + z·sinθ; z' = -x·sinθ + z·cosθ]
   const oldX = a.x, oldZ = a.z;
-  let nx = a.x + (mx * cos + mz * sin), nz = a.z + (-mx * sin + mz * cos);
+  const wantX = a.x + (mx * cos + mz * sin), wantZ = a.z + (-mx * sin + mz * cos);
+  let nx = wantX, nz = wantZ;
   // colisão XZ com o mundo (no ar: só a borda do mundo — paredes altas não alcançam)
   if (!a.dropPhase) {
     // broadphase: candidatos ao redor do segmento old->new (+folga do push-out)
     const cand = boxesNear(world.colliders,
       Math.min(oldX, nx) - 2.2, Math.max(oldX, nx) + 2.2,
       Math.min(oldZ, nz) - 2.2, Math.max(oldZ, nz) + 2.2);
-    for (const box of cand) {
-      if (box.yMin > a.y + 0.4 && box.yMin > 1.2) continue; // estruturas aéreas não bloqueiam no chão
-      // Fase 24 — lajes/degraus FINOS abaixo dos pés não empurram: o ator
-      // ESTÁ sobre eles (mezanino/laje); paredes/peitoris finos continuam sólidos
-      if (box.yMin > 0.01 && box.yMax <= a.y + STEP_UP && box.yMax - box.yMin <= 0.6) continue; // laje ELEVADA; prop baixo no chão (saco de areia/toco) é sólido
-      // IDENTIDADE 2026-12-13 (torre de sniper) — caixa com o TOPO abaixo dos
-      // pés não colide horizontalmente, qualquer espessura: o guarda-corpo do
-      // lance térreo (y≤3,3) empurrava o ator no TELHADO (y=11) e travava a
-      // travessia da plataforma. Fisicamente: pés acima do topo = sem contato.
-      if (box.yMax <= a.y) continue;
-      const hit = circlePushAabb(nx, nz, PLAYER_R, box);
-      if (hit) { nx = hit.x; nz = hit.z; }
+    const resolve = (px, pz) => {
+      let x = px, z = pz;
+      for (const box of cand) {
+        if (box.yMin > a.y + 0.4 && box.yMin > 1.2) continue; // estruturas aéreas não bloqueiam no chão
+        // Fase 24 — lajes/degraus FINOS abaixo dos pés não empurram: o ator
+        // ESTÁ sobre eles (mezanino/laje); paredes/peitoris finos continuam sólidos
+        if (box.yMin > 0.01 && box.yMax <= a.y + STEP_UP && box.yMax - box.yMin <= 0.6) continue; // laje ELEVADA; prop baixo no chão (saco de areia/toco) é sólido
+        // IDENTIDADE 2026-12-13 (torre de sniper) — caixa com o TOPO abaixo dos
+        // pés não colide horizontalmente, qualquer espessura: o guarda-corpo do
+        // lance térreo (y≤3,3) empurrava o ator no TELHADO (y=11) e travava a
+        // travessia da plataforma. Fisicamente: pés acima do topo = sem contato.
+        if (box.yMax <= a.y) continue;
+        const hit = circlePushAabb(x, z, PLAYER_R, box);
+        if (hit) { x = hit.x; z = hit.z; }
+      }
+      return { x, z };
+    };
+    const full = resolve(nx, nz);
+    nx = full.x; nz = full.z;
+    // Intervenção #522 (MP-ZEX-09): retângulo rotacionado vira grade de
+    // AABBs em escada; o push-out diagonal cai numa armadilha côncava e o
+    // ator fica preso empurrando a casa de oficiais (medido: conta A parada
+    // em (17.8,304.7) no CIGKV). Se o passo cheio quase não progride,
+    // tenta deslizar por um eixo de cada vez e fica com o maior progresso
+    // na direção desejada — determinístico, mesmo resultado sim/servidor.
+    const wantDx = wantX - oldX, wantDz = wantZ - oldZ;
+    const wantLen = Math.hypot(wantDx, wantDz);
+    if (wantLen > 1e-6) {
+      const progress = (p) => ((p.x - oldX) * wantDx + (p.z - oldZ) * wantDz) / wantLen;
+      if (progress(full) < wantLen * 0.5) {
+        // eixo a eixo + tangente à face (deslizar ao longo da parede até o
+        // canto, como um jogador faria; só eixo a eixo ainda prende no
+        // canto côncavo da grade de AABBs)
+        const tx = -wantDz / wantLen, tz = wantDx / wantLen;
+        const cands = [
+          resolve(wantX, oldZ), resolve(oldX, wantZ),
+          resolve(oldX + tx * wantLen, oldZ + tz * wantLen),
+          resolve(oldX - tx * wantLen, oldZ - tz * wantLen),
+        ];
+        for (const candPos of cands) {
+          if (progress(candPos) > progress({ x: nx, z: nz })) { nx = candPos.x; nz = candPos.z; }
+        }
+      }
     }
   }
   const lim = (world?.size ?? WORLD.size) / 2 - 2; // Fase 12 — clamp do mundo (CIGKV ±445); `world` é o parâmetro — `stepActorMovement` é função avulsa, `this` é undefined em ESM
