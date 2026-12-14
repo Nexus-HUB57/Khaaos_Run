@@ -165,15 +165,17 @@ test('F66 CIGKV: vila dos oficiais constrói barro, casas e cercas sem collider'
   assert.ok((reg.counts.officerhouse ?? 0) >= 4, 'casas dos oficiais presentes');
   assert.ok((reg.counts.officerfence ?? 0) >= 3, 'cercas baixas presentes');
   assert.ok((reg.counts.mudlane ?? 0) >= 3, 'ruas de barro presentes');
-  let houses = 0, fences = 0, lanes = 0;
+  let houses = 0, fences = 0, lanes = 0, puddles = 0;
   scene.traverse((o) => {
     if (o.name === 'officerhouse') houses++;
     if (o.name === 'officerfence') fences++;
     if (o.name === 'patch-mudlane') lanes++;
+    if (o.name === 'patch-mudlane-puddles') puddles++;
   });
   assert.equal(houses, reg.counts.officerhouse, 'builders de casas executados');
   assert.equal(fences, reg.counts.officerfence, 'builders de cercas executados');
   assert.equal(lanes, 1, 'ruas instanciadas em um único draw call');
+  assert.equal(puddles, 1, 'poças instanciadas em um único draw call');
   assert.equal(scene.userData.layout.colliders.length, colliderCount, 'dressing não adiciona colliders');
 });
 

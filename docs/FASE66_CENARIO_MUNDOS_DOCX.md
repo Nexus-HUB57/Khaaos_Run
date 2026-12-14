@@ -97,7 +97,7 @@ Fonte: `word/media/image65.wmf`. A imagem orienta escala e silhueta da fauna cos
 
 - A vila deve ser reconhecível pela combinação de casas dos oficiais, rua de barro e cercas baixas, sem depender de textura externa.
 - `districtDressing` mantém seed determinística, exclusividade de tipos e filtragem contra praça, loot, estradas e colliders.
-- `mudlane` é patch visual instanciado. `officerfence` é dressing visual e não altera navegação, colisão ou loot.
+- `mudlane` é patch visual instanciado com duas poças rasas refletivas por trecho. `officerfence` usa arame em três vãos com cedimento central e não altera navegação, colisão ou loot.
 - A implementação continua procedural e os assets de referência ficam restritos à documentação.
 
 ## Pendências fora do escopo desta fase

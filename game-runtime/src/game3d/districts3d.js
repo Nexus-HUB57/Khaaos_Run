@@ -1693,10 +1693,13 @@ const BUILDERS = {
       g.add(post);
     }
     for (const y of [.38, .78]) {
-      const wire = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, 2.7, 5), m.rust);
-      wire.rotation.z = Math.PI / 2;
-      wire.position.set(0, y, .02);
-      g.add(wire);
+      // três vãos com o centro cedido: o arame não lê como uma barra rígida.
+      for (let i = 0; i < 3; i++) {
+        const wire = new THREE.Mesh(new THREE.BoxGeometry(.9, .024, .024), m.rust);
+        wire.position.set(-.9 + i * .9, y - (i === 1 ? .09 : 0), .02);
+        wire.rotation.z = i === 1 ? -.02 : (i === 0 ? -.06 : .06);
+        g.add(wire);
+      }
     }
     return g;
   },
@@ -2099,6 +2102,31 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
     im.renderOrder = 2;
     im.receiveShadow = false; im.castShadow = false;
     dressing.add(im);
+    if (type === 'mudlane') {
+      // Poças pequenas sobre o barro: uma segunda instância compartilhada
+      // preserva o orçamento de draw calls e mantém a leitura de água rasa.
+      const puddleGeo = new THREE.CircleGeometry(1, 18);
+      const puddleMat = waterPoolMaterial('#55777a');
+      const puddles = new THREE.InstancedMesh(puddleGeo, puddleMat, list.length * 2);
+      puddles.name = 'patch-mudlane-puddles';
+      const puddleRng = new SeededRng(`${layout.seed}:${layout.scenarioId}:mudlane-puddles`);
+      const puddleDummy = new THREE.Object3D();
+      let puddleIndex = 0;
+      for (const p of list) {
+        for (let j = 0; j < 2; j++) {
+          const a = puddleRng.next() * Math.PI * 2;
+          const rr = puddleRng.next() * p.r * .48;
+          puddleDummy.position.set(p.x + Math.cos(a) * rr, .026 + puddleIndex * .0001, p.z + Math.sin(a) * rr);
+          puddleDummy.rotation.set(-Math.PI / 2, 0, puddleRng.next() * Math.PI);
+          puddleDummy.scale.set(p.r * (.16 + puddleRng.next() * .12), p.r * (.08 + puddleRng.next() * .08), 1);
+          puddleDummy.updateMatrix();
+          puddles.setMatrixAt(puddleIndex++, puddleDummy.matrix);
+        }
+      }
+      puddles.renderOrder = 3;
+      puddles.receiveShadow = false; puddles.castShadow = false;
+      dressing.add(puddles);
+    }
     if (type === 'lavapatch' && mat.emissiveIntensity !== undefined) {
       const base = mat.emissiveIntensity;
       animators.push((dt, t) => { mat.emissiveIntensity = base * (0.82 + Math.sin(t * 1.35) * .3); });
