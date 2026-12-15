@@ -346,10 +346,15 @@ test('Fase 2 · CIGKV: Pátio de Armamento, Holowall e Casas dos Oficiais presen
   assert.equal(houses.length, 3, '3 casas dos oficiais');
   // Errata P1 (p. 1, foto 1): casas térreas de cores PASTÉIS, uma vermelha —
   // nunca um bloco uniforme de concreto militar.
+  // CIGKV REALISMO: detalhe da casa é fundido por material (BufferGeometry),
+  // então a cor da parede é lida dos materiais da casa, não de um Box cru.
+  const pastels = ['d9c7a8', 'c9d4c5', 'b85c4a'];
   const wallColors = new Set();
   for (const h of houses) {
-    const body = h.children.find((c) => c.geometry?.type === 'BoxGeometry');
-    wallColors.add(body.material.color.getHexString());
+    const colors = h.children.map((c) => c.material?.color?.getHexString?.()).filter(Boolean);
+    const pastel = colors.find((c) => pastels.includes(c));
+    assert.ok(pastel, `casa com parede pastel canônica (${colors.join(',')})`);
+    wallColors.add(pastel);
   }
   assert.equal(wallColors.size, 3, '3 pastéis distintos, uma casa por cor');
   assert.ok(wallColors.has('b85c4a'), 'uma construção vermelha (foto 1 da p. 1)');

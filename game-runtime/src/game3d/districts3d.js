@@ -23,7 +23,7 @@ import * as THREE from 'three';
 import { SeededRng } from '../shared/rng.js';
 import { districtDressing, sectorCoverPlacements, SECTOR_COVER_MIX } from './districtsPlan.js';
 export { districtDressing, sectorCoverPlacements, SECTOR_COVER_MIX, SOLID_DRESSING_TYPES } from './districtsPlan.js';
-import { mergeGeoms } from './vegetation3d.js'; // identidade: micro-dressing fundido
+import { mergeGeoms, floraTexture } from './vegetation3d.js'; // identidade: micro-dressing fundido + flora texturizada
 import { frustumPrism } from './prisms3d.js';
 import { Emitter, getSharedParticles, bindParticleTicker } from './particles3d.js';
 import {
@@ -33,7 +33,8 @@ import {
   quicksandMaterial, mistMaterial, // F43 — areia movediça (W3) + neblina alucinógena (W2)
   mossMaterial, dryLakeMaterial,   // F66 — musgo invasor (W1) + lago seco (W1)
   crackAsphaltMaterial,            // T74-opt T03 — asfalto rachado com musgo (W1)
-  weatheredFamily, weatheredTint,  // envelhecimento das construções (veredito 2026-12-14)
+  weatheredFamily, weatheredTint, weatheredVariantIndex, scaleBoxUVs,
+  camoMaterial, surfaceGrainTexture,
 } from './textures3d.js';
 
 // Placements puros vivem em districtsPlan.js (SSOT sim/sala/visual).
@@ -74,37 +75,75 @@ const ST = (color, o = {}) => new THREE.MeshStandardMaterial({
   ...(o.side ? { side: o.side } : {}),
 });
 
+// Funde meshes estáticas filhas por material (mesma geometria, menos draw
+// calls) — detalhe de relevo não pode custar um submit por peça no Low.
+function mergeStaticByMaterial(group) {
+  const byMat = new Map();
+  for (const child of [...group.children]) {
+    if (!child.isMesh || child.isInstancedMesh) continue;
+    child.updateMatrix();
+    const geo = child.geometry.clone().applyMatrix4(child.matrix);
+    if (!byMat.has(child.material)) byMat.set(child.material, { geos: [], cast: false, receive: false });
+    const entry = byMat.get(child.material);
+    entry.geos.push(geo);
+    entry.cast ||= child.castShadow;
+    entry.receive ||= child.receiveShadow;
+    group.remove(child);
+  }
+  for (const [mat, entry] of byMat) {
+    const mesh = new THREE.Mesh(mergeGeoms(entry.geos), mat);
+    mesh.castShadow = entry.cast;
+    mesh.receiveShadow = entry.receive;
+    group.add(mesh);
+  }
+  return group;
+}
+
 // materiais compartilhados por build (uma cena por chamada)
 function sharedMaterials(scenarioId = null, q = {}) {
-  // Envelhecimento (veredito Lucas 2026-12-14): em Barburhen pedra/concreto/
-  // entulho/ferro do dressing NÃO são cor sólida lisa — textura procedural
-  // semeada (mancha/ferrugem/rachadura/musgo) por família, tamanho por tier.
-  // Outros mundos mantêm o histórico (frente é de Barburhen).
+  // Envelhecimento (vereditos Lucas 2026-12-14): Barburhen e CIGKV — pedra/
+  // concreto/entulho/ferro/lona/madeira do dressing NÃO são cor sólida
+  // lisa: textura procedural semeada por família, tamanho por tier. A
+  // calibração difere (seedPrefix + painted/canvas no CIGKV, sem madeira
+  // apodrecida de cidade fantasma). Outros mundos mantêm o histórico.
   const ghost = scenarioId === 'Barburhen';
+  const cigkv = scenarioId === 'CIGKV';
+  const aged = ghost || cigkv;
   const w = q.weathering ?? { size: 256, variants: 4, featureScale: 1 };
   const fam = (kind, base, repeatX, extra = {}) => weatheredFamily({
-    kind, base, size: w.size, variants: w.variants, repeatX, featureScale: w.featureScale, ...extra,
+    kind, base, size: w.size, variants: w.variants, repeatX, featureScale: w.featureScale,
+    seedPrefix: cigkv ? 'cigkv' : 'barburhen', ...extra,
   });
   // famílias canônicas compartilhadas com world/interiors; cada uso é um
   // clone tingido de uma variante (zero canvas novo por tipo de dressing)
-  const ruinFam = ghost ? fam('ruin', '#948b78', 1.8, { rough: .97 }) : null;
-  const metalFam = ghost ? fam('metal', '#b0aca6', 1.8, { rough: .66, metal: .3 }) : null;
+  const ruinFam = aged ? fam('ruin', '#948b78', 1.8, { rough: .97 }) : null;
+  const metalFam = aged ? fam('metal', '#b0aca6', 1.8, { rough: .66, metal: .3 }) : null;
+  const concreteFam = cigkv ? fam('concrete', '#8d8a84', 1.4) : null;
+  const paintedFam = cigkv ? fam('painted', '#e8e2d4', 1, { rough: .92 }) : null;
+  const canvasFam = cigkv ? fam('canvas', '#8a8a72', 1.6, { rough: .96 }) : null;
+  const woodFam = cigkv ? fam('wood', '#e2d8c8', 1.4, { rough: .95 }) : null;
   const pick = (family, v, color, extra) => weatheredTint(family[v % family.length], color, extra);
   return {
-    stone: ghost ? pick(ruinFam, 1, '#c9c2b4') : ST('#9a948a', { rough: .92, flat: true }),
-    stoneDark: ghost ? pick(ruinFam, 2, '#8f8a80') : ST('#6f6a62', { rough: .95, flat: true }),
+    stone: aged ? pick(ruinFam, 1, '#c9c2b4') : ST('#9a948a', { rough: .92, flat: true }),
+    stoneDark: aged ? pick(ruinFam, 2, '#8f8a80') : ST('#6f6a62', { rough: .95, flat: true }),
     // cidade fantasma: madeira de Barburhen é APODRECIDA (textura com
     // podridão/musgo/farpa), nunca cor sólida limpa
-    wood: scenarioId === 'Barburhen' ? plankMaterial(1, { rotten: true }) : ST('#6e5433', { rough: .9 }),
-    woodDark: scenarioId === 'Barburhen'
+    wood: ghost ? plankMaterial(1, { rotten: true })
+      : cigkv ? pick(woodFam, 0, '#8a6a48') : ST('#6e5433', { rough: .9 }),
+    woodDark: ghost
       ? (() => { const m = plankMaterial(1, { rotten: true }).clone(); m.color = new THREE.Color('#9a8874'); return m; })()
-      : ST('#4e3a22', { rough: .92 }),
-    steel: ghost ? pick(metalFam, 1, '#62666c', { rough: .55, metal: .45 }) : ST('#4c4f55', { metal: .6, rough: .45 }),
-    rust: ghost ? pick(metalFam, 2, '#a06844', { rough: .72 }) : ST('#7a4a2b', { metal: .4, rough: .72 }),
-    rubber: ST('#1c1d20', { rough: .95 }),
-    cloth: ST('#5d6b4a', { rough: .95, side: THREE.DoubleSide }),
-    clothCold: ST('#5a6a74', { rough: .95, side: THREE.DoubleSide }),
-    clothDesert: ST('#8a6f42', { rough: .95, side: THREE.DoubleSide }),
+      : cigkv ? pick(woodFam, 1, '#5d4630') : ST('#4e3a22', { rough: .92 }),
+    steel: aged ? pick(metalFam, 1, '#62666c', { rough: .55, metal: .45 }) : ST('#4c4f55', { metal: .6, rough: .45 }),
+    rust: aged ? pick(metalFam, 2, '#a06844', { rough: .72 }) : ST('#7a4a2b', { metal: .4, rough: .72 }),
+    rubber: cigkv
+      ? (() => { const m = ST('#232326', { rough: .98 }); m.bumpMap = surfaceGrainTexture(7); m.bumpScale = .35; return m; })()
+      : ST('#1c1d20', { rough: .95 }),
+    cloth: cigkv ? (() => { const m = camoMaterial(0, { repeat: 1.35 }).clone(); m.side = THREE.DoubleSide; return m; })()
+      : ST('#5d6b4a', { rough: .95, side: THREE.DoubleSide }),
+    clothCold: cigkv ? (() => { const m = pick(canvasFam, 1, '#6d7a72'); m.side = THREE.DoubleSide; return m; })()
+      : ST('#5a6a74', { rough: .95, side: THREE.DoubleSide }),
+    clothDesert: cigkv ? (() => { const m = pick(canvasFam, 2, '#9a8a64'); m.side = THREE.DoubleSide; return m; })()
+      : ST('#8a6f42', { rough: .95, side: THREE.DoubleSide }),
     mangroveTrunk: ST('#4e3d2c', { rough: .95 }),
     mangroveCanopy: ST('#2f5d43', { rough: .92, flat: true }),
     thatch: ST('#8a7444', { rough: .95, flat: true }),
@@ -134,17 +173,27 @@ function sharedMaterials(scenarioId = null, q = {}) {
       color: '#ffd28a', transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false,
     }),                                                        // luz do farol
     // F43 — materiais dos detalhes fiéis por mundo
-    concrete: ghost ? pick(ruinFam, 3, '#b5aea2') : ST('#8f8a80', { rough: .93, flat: true }), // concreto cru (esqueleto W1)
-    debris: ghost ? pick(ruinFam, 0, '#7a756c') : ST('#5c574f', { rough: .96, flat: true }), // entulho do desabamento W1
+    concrete: cigkv ? pick(concreteFam, 0, '#b8b2a4') : ghost ? pick(ruinFam, 3, '#b5aea2') : ST('#8f8a80', { rough: .93, flat: true }),
+    debris: aged ? pick(ruinFam, 0, '#7a756c') : ST('#5c574f', { rough: .96, flat: true }),
     acid: ST('#7dd45a', { emissive: '#3f8a1e', ei: .75, rough: .55, flat: true }), // flora carnívora W2
     vine: ST('#3f6b2a', { rough: .92 }),                       // tentáculos rasteiros W2
     finMat: ST('#3d4a52', { rough: .35, metal: .1 }),          // pele molhada do tubarão W4
     // F48 — fidelidade canônica W4/CIGKV
-    oakCanopy: ST('#4f7a38', { rough: .9, flat: true, side: THREE.DoubleSide }), // copa do carvalho antigo CIGKV
-    oakTrunk: ST('#4a3a26', { rough: .95, flat: true }),       // tronco grosso da árvore antiga
+    // copa/tronco do carvalho antigo com a MESMA flora texturizada das
+    // árvores globais — esfera chapada era o "Roblox" do Parque Abandonado
+    oakCanopy: cigkv
+      ? new THREE.MeshStandardMaterial({ color: '#7d9a58', map: floraTexture('foliage'), roughness: .92, flatShading: true, side: THREE.DoubleSide })
+      : ST('#4f7a38', { rough: .9, flat: true, side: THREE.DoubleSide }),
+    oakTrunk: cigkv
+      ? new THREE.MeshStandardMaterial({ color: '#8a765c', map: floraTexture('bark'), roughness: .96, flatShading: true })
+      : ST('#4a3a26', { rough: .95, flat: true }),
     strawFresh: ST('#9c8448', { rough: .95, flat: true, side: THREE.DoubleSide }), // palha intacta W4
     strawChar: ST('#2b241c', { rough: .96, flat: true, side: THREE.DoubleSide }),  // palha queimada W4
-    barrelRust: ST('#8a3c26', { metal: .35, rough: .68 }),     // barril da fábrica de óleo W4
+    barrelRust: aged ? pick(metalFam, 3, '#a85a38', { rough: .72 }) : ST('#8a3c26', { metal: .35, rough: .68 }),
+    // CIGKV REALISMO: famílias p/ a casa dos oficiais do dressing reusar
+    // o pastel canônico com variante por construção (null fora do CIGKV)
+    officerPainted: paintedFam,
+    officerRoof: woodFam,
   };
 }
 
@@ -1382,22 +1431,43 @@ const BUILDERS = {
     const g = new THREE.Group();
     g.name = 'officerhouse';
     const burnt = variant === 1;
-    const wall = ST(burnt ? '#6e6254' : ['#b0a898', '#9eaa9d', '#b8a58f'][variant % 3], { rough: .92, flat: true });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.9, 2.4), wall);
+    // CIGKV REALISMO: pastel canônico (areia/sálvia/vermelha) em reboco
+    // pintado envelhecido com variante — a paleta dessaturada chapada
+    // anterior nem era o cânone nem tinha textura.
+    const pastels = ['#D9C7A8', '#C9D4C5', '#B85C4A'];
+    const wall = m.officerPainted
+      ? weatheredTint(
+        m.officerPainted[weatheredVariantIndex(`officerhouse:${variant}`, m.officerPainted.length)],
+        burnt ? '#8a7a68' : pastels[variant % 3])
+      : ST(burnt ? '#6e6254' : ['#b0a898', '#9eaa9d', '#b8a58f'][variant % 3], { rough: .92, flat: true });
+    const bodyGeo = new THREE.BoxGeometry(3.2, 1.9, 2.4);
+    if (m.officerPainted) scaleBoxUVs(bodyGeo, 3.2, 1.9, 2.4, 6, { fullVertical: true });
+    const body = new THREE.Mesh(bodyGeo, wall);
     body.position.y = .95; body.castShadow = body.receiveShadow = true;
-    const roofL = new THREE.Mesh(new THREE.BoxGeometry(1.9, .09, 2.7), m.woodDark);
+    const roofMat = m.officerRoof
+      ? weatheredTint(m.officerRoof[variant % m.officerRoof.length], '#7d5c3c')
+      : m.woodDark;
+    const roofL = new THREE.Mesh(new THREE.BoxGeometry(1.9, .09, 2.7), roofMat);
     roofL.position.set(-.85, 2.28, 0); roofL.rotation.z = .52;
     const roofR = roofL.clone(); roofR.position.x = .85; roofR.rotation.z = -.52;
     if (burnt) { roofL.rotation.z = .95; roofL.position.y = 2.05; roofR.rotation.z = -.2; }
-    g.add(body, roofL, roofR);
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(.16, .13, 2.74), m.woodDark);
+    ridge.position.y = 2.72; if (burnt) ridge.rotation.z = .22;
+    g.add(body, roofL, roofR, ridge);
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: burnt ? '#12100c' : '#46545e', roughness: .42, metalness: .08,
+    });
     for (const wx of [-.85, .85]) {
-      const win = new THREE.Mesh(new THREE.BoxGeometry(.52, .6, .06),
-        new THREE.MeshStandardMaterial({ color: '#12100c', roughness: 1 }));
-      win.position.set(wx, 1.25, 1.21);
-      g.add(win);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(.64, .74, .07), m.woodDark);
+      frame.position.set(wx, 1.25, 1.21);
+      const win = new THREE.Mesh(new THREE.BoxGeometry(.5, .6, .05), glassMat);
+      win.position.set(wx, 1.25, 1.25);
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(.76, .08, .16), m.stoneDark);
+      sill.position.set(wx, .84, 1.26);
+      g.add(frame, win, sill);
       for (const bx of [-.12, .13]) {
         const bar = new THREE.Mesh(new THREE.BoxGeometry(.05, .62, .02), m.woodDark);
-        bar.position.set(wx + bx, 1.25, 1.25); bar.rotation.z = (bx > 0 ? .1 : -.14);
+        bar.position.set(wx + bx, 1.25, 1.29); bar.rotation.z = (bx > 0 ? .1 : -.14);
         g.add(bar);
       }
     }
@@ -1410,13 +1480,16 @@ const BUILDERS = {
     const step = new THREE.Mesh(new THREE.BoxGeometry(1.55, .1, .34), m.stone);
     step.position.set(.15, .02, 1.68); step.castShadow = step.receiveShadow = true;
     g.add(stoop, step);
-    const mossBand = new THREE.Mesh(new THREE.BoxGeometry(3.28, .4, 2.48), ST('#46622e', { rough: .95, flat: true }));
-    mossBand.position.y = .2;
-    g.add(mossBand);
+    // fundação de concreto gasto (o grime/musgo de base vive na textura
+    // painted) — a caixa verde chapada anterior lia como bloco de jogo.
+    const foundation = new THREE.Mesh(new THREE.BoxGeometry(3.36, .38, 2.56), m.stoneDark);
+    foundation.position.y = .19;
+    foundation.castShadow = foundation.receiveShadow = true;
+    g.add(foundation);
     const chimney = new THREE.Mesh(new THREE.BoxGeometry(.34, .8, .34), m.stoneDark);
     chimney.position.set(-1.1, 2.5, -.7); chimney.rotation.z = burnt ? .18 : .04;
     g.add(chimney);
-    return g;
+    return mergeStaticByMaterial(g);
   },
 
   // CERCA BAIXA DA VILA (CIGKV): postes de madeira irregular e arame frouxo.

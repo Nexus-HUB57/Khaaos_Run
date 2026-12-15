@@ -31,7 +31,9 @@
 //    + steering; reage ao jogador via setContext({ playerX, playerZ }).
 //
 // Espécies por mundo (ÂNCORAS nos distritos canônicos de layout3d):
-//   CIGKV     — ratos (quartel/armory+proving), gaivotas (banda), gafanhotos (Parque);
+//   CIGKV     — ratos + gafanhotos dedo-duro (mínimo coerente: a Bíblia não
+//               explicita fauna hero no campo de instrução e a errata atribui
+//               gaivota ao fundo costeiro de Arukheea — sem gaivota aqui);
 //   Barburhen — ratos (urbano+industrial), gaivotas, mosquitos (poças ácidas),
 //               MOSCAS (cadáveres / dedo-duro urbano);
 //   Priadus   — JACARÉS (Área Pantanosa), mosquitos (pântano/bosque);
@@ -101,10 +103,20 @@ export const FAUNA_REAL_SIZE = Object.freeze({
 });
 
 export const FAUNA_PLAN = Object.freeze({
+  // CIGKV REALISMO — auditoria canônica: Bíblia P1.1 "nenhuma fauna
+  // canônica explicitada no PDF para o CIGKV. Não inventar fauna hero
+  // aqui. A vida é humana"; errata: gaivota é fundo costeiro de Arukheea.
+  // O mínimo coerente é o dedo-duro terrestre já caçável no mundo
+  // (hunger3d: rat/locust) em tamanho natural e PRESENTE no desembarque —
+  // antes os ratos nasciam a 558–597 m do slot e o gafanhoto a 258 m:
+  // fauna existia no plano e era invisível no jogo. Gaivota removida do
+  // CIGKV (correção de cânone). Contagens também fecham o bind
+  // caça↔visual: a sim spawna 6 ratos + 3 enxames caçáveis e a vitrine
+  // (showcase) não é bindável — no Low (density .7) sobram 9-3=6 ratos e
+  // 4-1=3 enxames bindáveis, sem animal de caça invisível.
   CIGKV: Object.freeze({
-    rat: { count: 6, districts: [0, 1], roam: 26 },
-    seagull: { bands: 1, birdsPerBand: 6, orbit: 110, height: 42 },
-    locust: { swarms: 1, districts: [2], roam: 30 },
+    rat: { count: 13, districts: [0, 1], roam: 26 },
+    locust: { swarms: 6, districts: [2], roam: 30 },
   }),
   // IDENTIDADE 2026-12-13 (veredito Lucas: "sem vida, sem fauna e flora"):
   // a fauna canônica existia em contagem 1× — na arena 5× era invisível.
@@ -364,6 +376,69 @@ export function faunaPlacements(layout, scenarioId, { density = 1 } = {}) {
       if (rng.next() >= .6) continue;
       for (let tries = 0; tries < 6; tries++) {
         const p = at(85 + rng.next() * 175, (rng.next() * 2 - 1) * 38);
+        if (Math.hypot(p.x, p.z) > 365 || Math.hypot(p.x, p.z) < 55) continue;
+        if (((layout.placementColliders ?? layout.colliders) ?? []).some((c) => insideCollider(p.x, p.z, c, 2.5))) continue;
+        item.x = p.x; item.z = p.z;
+        item.homeR = Math.min(item.homeR ?? 16, 16);
+        item.corridor = Math.hypot(p.x - slot.x, p.z - slot.z);
+        break;
+      }
+    }
+  }
+
+  // CIGKV REALISMO — vitrine do primeiro quadro ancorada no SLOT REAL de
+  // desembarque (mesma gramática provada em Barburhen): cone retrato
+  // |ângulo| ≤ ~12°, tamanho natural, linha de visada livre, homeR curto
+  // e travessia lateral. Ratos junto às casas/barreiras do corredor e
+  // gafanhotos sobre o capim — dedo-duro legível sem inventar fauna hero.
+  // O restante sai dos centros de distrito (centenas de metros) para o
+  // corredor desembarque→centro que o jogador atravessa.
+  if (scenarioId === 'CIGKV' && layout.playerSpawn) {
+    const slot = platformSlotPose(trainRoute(layout.playerSpawn, seedHashOf(layout.seed)), 0, 0, 0);
+    const len = Math.hypot(slot.x, slot.z) || 1;
+    const ux = -slot.x / len, uz = -slot.z / len, vx = -uz, vz = ux;
+    const at = (along, lateral) => ({
+      x: +(slot.x + ux * along + vx * lateral).toFixed(2),
+      z: +(slot.z + uz * along + vz * lateral).toFixed(2),
+    });
+    const losClear = (x, z) => !(layout.colliders ?? []).some((c) =>
+      (c.yMax ?? 99) > 1.6 && segmentHitsBox(slot.x, slot.z, x, z, c));
+    const showcase = [
+      ['rat', 9, -1.6, 2.4], ['rat', 13, 2.1, 3.6], ['rat', 18, -3.0, 5.0],
+      ['locust', 14, 2.4, 3.8],
+    ];
+    const used = {};
+    for (const [kind, along, lateral, homeR] of showcase) {
+      const idx = used[kind] ?? 0;
+      used[kind] = idx + 1;
+      const item = items.filter((i) => i.kind === kind)[idx];
+      if (!item) continue;
+      let placed = null;
+      for (const dAlong of [0, 3, -3, 6, -5]) {
+        for (const dLat of [0, 1.5, -1.5, 3, -3]) {
+          const a = along + dAlong, l = lateral + dLat;
+          if (a < 8 || Math.abs(Math.atan2(l, a)) > 12 * Math.PI / 180) continue;
+          const p = at(a, l);
+          if (((layout.placementColliders ?? layout.colliders) ?? []).some((c) => insideCollider(p.x, p.z, c, 2.5))) continue;
+          if (!losClear(p.x, p.z)) continue;
+          placed = { ...p, along: a, lateral: l };
+          break;
+        }
+        if (placed) break;
+      }
+      const p = placed ?? { ...at(along, lateral), along, lateral };
+      item.x = p.x; item.z = p.z;
+      item.homeR = homeR; item.showcase = true; item.corridor = p.along;
+      item.cross = at(p.along, -Math.sign(p.lateral || 1) * Math.max(2.5, homeR * .8));
+    }
+    // Presença no corredor além do primeiro quadro: toda a fauna restante
+    // (campo de instrução não é floresta — presença perto da rota humana,
+    // não espalhada por distritos a 500 m do pouso).
+    for (const item of items) {
+      if (item.showcase || item.band) continue;
+      if (!['rat', 'locust'].includes(item.kind)) continue;
+      for (let tries = 0; tries < 8; tries++) {
+        const p = at(55 + rng.next() * 150, (rng.next() * 2 - 1) * 34);
         if (Math.hypot(p.x, p.z) > 365 || Math.hypot(p.x, p.z) < 55) continue;
         if (((layout.placementColliders ?? layout.colliders) ?? []).some((c) => insideCollider(p.x, p.z, c, 2.5))) continue;
         item.x = p.x; item.z = p.z;
