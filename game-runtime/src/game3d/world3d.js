@@ -1594,18 +1594,23 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // (vão 1×) — o spawn do Industrial (179,280) nascia FORA da grama e a
   // arena 5× lia vazia. Barburhen planta no vão do mundo com contagem
   // ×1,83 (o LOD por chunk protege o frame: full <28 m, hidden ≥110 m).
-  // Fase 12.2: o vão da grama acompanha o tamanho do mundo em qualquer
-  // mundo 5× (Priadus spawn z=280 nasceria fora do vão fixo de 400 m).
-  const grassSpan = (scenario.id === 'Barburhen' || scenario.id === 'Priadus')
+  // Fase 12.2 + CIGKV REALISMO (#532): o vão da grama acompanha o tamanho
+  // do mundo em qualquer mundo 5× (Priadus spawn z=280 e CIGKV z=335
+  // nasceriam fora do vão fixo de 400 m — desembarque sobre terra lisa).
+  // Intervenção #533 (2026-12-15): a resolução do merge com a main pós-#532
+  // manteve "Barburhen||Priadus" e apagou o CIGKV das condições da grama sem
+  // quebrar sintaxe (contrato perdido, lição da #522) — os três mundos 5×
+  // plantam no vão do mundo, cada um com sua contagem provada.
+  const grassSpan = (scenario.id === 'Barburhen' || scenario.id === 'Priadus' || scenario.id === 'CIGKV')
     ? (layout.size ?? 400) - 16 : 400;
-  const GRASS = Math.max(240, Math.round((scenario.id === 'Barburhen' ? 2750 : scenario.id === 'Priadus' ? 2600 : 2300) * q.grassFactor));
+  const GRASS = Math.max(240, Math.round((scenario.id === 'Barburhen' ? 2750 : scenario.id === 'Priadus' ? 2600 : scenario.id === 'CIGKV' ? 1950 : 2300) * q.grassFactor));
   const seedRng = { s: 12345, next() { this.s = (this.s * 1103515245 + 12345) & 0x7fffffff; return this.s / 0x7fffffff; } };
   const grassSpots = []; // {x,z,y,rot,s,sy,tintJitter} — clumps de 6-14 tufos
   let placed = 0, clumps = 0;
   // Cidade fantasma: vitrine determinística de grama ao redor do pouso e no
   // corredor (atrás e à frente do spawn) — chunk sorteado deixava o primeiro
   // quadro sem capim legível. Conta dentro do GRASS, não soma tris.
-  if ((scenario.id === 'Barburhen' || scenario.id === 'Priadus') && layout.playerSpawn) {
+  if ((scenario.id === 'Barburhen' || scenario.id === 'Priadus' || scenario.id === 'CIGKV') && layout.playerSpawn) {
     const spawn = layout.playerSpawn;
     const len = Math.hypot(spawn.x, spawn.z) || 1;
     const ux = -spawn.x / len, uz = -spawn.z / len, vx = -uz, vz = ux;
@@ -1639,7 +1644,7 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
     let cx = (seedRng.next() - .5) * grassSpan, cz = (seedRng.next() - .5) * grassSpan;
     // identidade: quase metade dos clumps nasce nos distritos (musgo/grama
     // tomando a cidade onde o jogador está, não só no vazio entre setores)
-    if ((scenario.id === 'Barburhen' || scenario.id === 'Priadus') && seedRng.next() < .68) {
+    if ((scenario.id === 'Barburhen' || scenario.id === 'Priadus' || scenario.id === 'CIGKV') && seedRng.next() < (scenario.id === 'CIGKV' ? .58 : .68)) {
       const a = seedRng.next() * Math.PI * 2;
       const r = Math.sqrt(seedRng.next());
       if (seedRng.next() < .75) {
