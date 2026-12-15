@@ -49,11 +49,21 @@ Os eventos do jogador usam strike real do gait, enquanto os bots usam strike rea
 
 A voz do passo continua dividida em scuff e thump. O thump usa `thumpGain = .9`, `thumpDrop = .55` e `audibleFloor = .015`. O cálculo garante que o impacto grave não desapareça no passo mínimo, mas permaneça abaixo do corpo normal do scuff.
 
-Na primeira execução, o navegador deixou o `AudioContext` em estado `suspended`. A correção aplicada em `main3d.js` inicializa e chama `resume()` no primeiro `pointerdown` ou `keydown`, em paralelo ao desbloqueio da música do lobby. O fluxo de `startMatch` continua chamando `init()` e `resume()`, portanto a mudança também cobre a entrada direta na partida.
+Na primeira execução, o navegador deixou o `AudioContext` em estado `suspended`. A correção do PR #538 inicializava e chamava `resume()` no primeiro `pointerdown` ou `keydown`, em paralelo ao desbloqueio da música do lobby. O fluxo de `startMatch` continua chamando `init()` e `resume()`, portanto a entrada direta na partida também é coberta.
 
 Na segunda execução, um `AudioContext` criado no navegador Sandbox passou de `suspended` para `running` após um clique real. Em seguida, uma instância real de `GameAudio` foi inicializada e emitiu os quatro casos de passo da tabela com o contexto em `running`. O grafo criou o barramento SFX e executou `scuff + thump` sem exceção.
 
-A escuta subjetiva por hardware não pode ser confirmada pela API do navegador. A sessão atual também não conseguiu criar o WebGL (`Error creating WebGL context` em `WebGLRenderer`), então a partida 3D não foi iniciada nesta segunda execução. A transição de autoplay e o caminho real de áudio foram validados de ponta a ponta fora do renderizador.
+A escuta subjetiva por hardware não pode ser confirmada pela API do navegador. A sessão atual também não conseguiu criar o WebGL (`Error creating WebGL context` em `WebGLRenderer`), então a partida 3D não foi iniciada nesta segunda execução. O que foi exercitado no navegador foi a transição de autoplay de um `AudioContext` e o caminho de passos do `GameAudio` fora do renderizador — o handler de primeiro gesto em si não foi exercitado em navegador nesta validação, portanto não se afirma validação ponta a ponta do handler.
+
+### Follow-up do #538 (2026-12-15)
+
+A análise posterior provou dois defeitos no handler do #538 e um efeito não declarado, corrigidos no follow-up:
+
+- `once: true` é por tipo de evento e não havia guard compartilhado: o handler rodava no primeiro clique **e** na primeira tecla. Clicar SALTAR e depois apertar WASD chamava `playMusic('lobby')` por cima da faixa do trem. Agora `createFirstGestureAudioUnlock` (`audio3d.js`) executa o desbloqueio uma única vez, no primeiro gesto de qualquer tipo; gestos seguintes são no-op.
+- Se `audio.init()` lançasse (ex.: limite de `AudioContext`s), `music.unlock()` e `playMusic('lobby')` nunca rodavam naquele gesto. Agora o desbloqueio da música fica em `finally`, independente de falha do grafo, e a construção do grafo é transacional (falha no meio não deixa contexto parcial registrado; `startMatch` pode tentar de novo).
+- O primeiro gesto também anexava a ambiência do mundo (vento/chuva + convolver) sob a música do lobby. Decisão: é defeito de escopo — o aquecimento usa `init({ ambience: false })` e a ambiência só é anexada no `init()` padrão de `startMatch`/online, quando a partida existe.
+
+Cobertura: `game-runtime/test/audio-first-gesture.test.js` (segundo gesto clique→trem→tecla e tecla→clique, falha de `init`/`resume`, ambiência adiada, retry após falha parcial, fiação no `main3d.js`), com `GameAudio` e `MusicEngine` reais. A leitura audível final continua dependendo de reteste em navegador/celular.
 
 ## Análise da F67
 

@@ -289,7 +289,7 @@ test('GameAudio possui o motor de música; setMix repassa o GERAL; delegação f
 test('fiação: main3d troca a faixa no lobby, trem, salto, chegada, pulso final e vitória', () => {
   const src = readFileSync(new URL('../src/game3d/main3d.js', import.meta.url), 'utf8');
   for (const hook of [
-    "playMusic('lobby')", // primeiro gesto → lobby
+    'createFirstGestureAudioUnlock(this.audio)', // primeiro gesto → lobby (guard compartilhado, follow-up #538)
     "? 'train' : musicSlotForWorld", // startMatch a bordo
     'musicSlotForWorld(this.scenario?.id)', // portal / salto / chegada
     "playMusic('final')", // pulso 5/5
