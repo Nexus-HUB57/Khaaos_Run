@@ -1,5 +1,13 @@
 # Fase 4a — Priadus: Floresta da Escuridão (identidade visual/cenário P1.3)
 
+> **STATUS 2026-12-15 (pós-#473/#524):** o modo portal descrito neste registro
+> foi APOSENTADO — decisão do Lucas (09-12): os 5 mundos entram de
+> trem/comboio (`zu_train_v1`/`zu_convoy_v1`); o fallback `zu_portal_v1` foi
+> removido do runtime (PR #524) e o ingresso é pino por
+> `test/zu-ingress-contract.test.js`. O texto abaixo permanece como registro
+> histórico da época, sem valor de comportamento atual.
+
+
 **Base:** `main` = `feaa82de` (merge da PR #448, auditoria Fase 2.2).
 **Branch:** `feat/fase4a-priadas` — **não mergear sem `npm test` verde (ver §6).**
 **Escopo:** SÓ identidade visual/cenário de Priadus + piso de luz em 1ª pessoa +
