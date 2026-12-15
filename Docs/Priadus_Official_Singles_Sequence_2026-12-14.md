@@ -18,8 +18,12 @@ A passagem completa pelas três faixas dura **450,638 s (7 min 30,638 s)**, abai
 
 O arquivo antigo `priadus-the-dragon-sleeps.mp3` permanece preservado, sem exclusão; ele deixa de ser a seleção ativa de Priadus. Os demais slots musicais não mudam.
 
-## Validação e escopo
+## Validação técnica e audição humana
 
-Os três arquivos são MP3 estéreo, 44,1 kHz e 192 kbps. `ffprobe` e decodificação completa por `ffmpeg` passaram. O manifesto técnico e os hashes estão em [`game-runtime/public/assets/music/priadus-official-single-sequence.json`](../game-runtime/public/assets/music/priadus-official-single-sequence.json).
+Os três arquivos são MP3 estéreo, 44,1 kHz e aproximadamente 192 kbps. `ffprobe` e decodificação completa por `ffmpeg` passaram em 15/12/2026. Os hashes e detalhes técnicos estão no [manifesto da sequência](../game-runtime/public/assets/music/priadus-official-single-sequence.json).
 
-A audição humana das transições e o teste de reprodução no navegador/runtime ainda são necessários antes de mesclar a PR. Esta PR não promove os outros oito instrumentais do pacote de nove candidatos.
+Na mesma data, a suíte completa do runtime terminou com 1.946 testes aprovados, 13 ignorados e nenhuma falha. Os checks de GitHub Actions da PR #534 tiveram 28 aprovações, 7 itens ignorados e nenhuma falha; a PR foi mesclada.
+
+O teste de navegador usou Chromium 156 e `HTMLAudioElement` real no runtime servido por Vite. Os eventos `ended` avançaram por Single 1 → Single 2 → Single 3 e retornaram ao Single 1, sem erros de mídia. Para acelerar o teste, cada faixa foi buscada para perto do fim; isso verificou carregamento e transições, não uma audição integral.
+
+A audição humana de timbre, mixagem, letra e transições ainda está pendente. Os outros oito instrumentais do pacote de nove candidatos continuam sem aprovação.

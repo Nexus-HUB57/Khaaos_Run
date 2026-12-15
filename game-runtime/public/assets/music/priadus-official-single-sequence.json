@@ -52,8 +52,22 @@
   "technical_validation": {
     "ffprobe": "passed",
     "ffmpeg_decode": "passed",
-    "loop_transition_audition": "pending human listening",
-    "browser_runtime_audio_test": "not performed"
+    "loop_transition_audition": "pending human subjective listening; browser transition test passed",
+    "browser_runtime_audio_test": "passed: Chromium 156 HTMLAudioElement; 0 media errors",
+    "browser_runtime_audio_test_details": {
+      "tested_at": "2026-12-15",
+      "playback_sequence": [
+        "priadus-single-01-violet-trace.mp3",
+        "priadus-roots-in-the-dark.mp3",
+        "priadus-single-03-violet-trace.mp3",
+        "priadus-single-01-violet-trace.mp3"
+      ],
+      "ended_events_observed": 3,
+      "media_errors": 0,
+      "method": "currentTime foi avançado para perto do fim de cada faixa para disparar eventos ended reais; valida reprodução e transições no navegador, não audição integral."
+    },
+    "runtime_test_suite": "passed: 1946 passed, 13 skipped, 0 failed",
+    "github_actions_pr_534": "passed: 28 successful, 7 skipped, 0 failed; PR merged"
   },
   "notes": [
     "Singles 1 and 3 usam a mesma letra original e arranjos diferentes, conforme a decisão explícita de numerar a Prova 2 como Single 1 e a Prova 1 como Single 3.",
