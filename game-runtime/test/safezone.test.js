@@ -58,8 +58,8 @@ test('F61 · arenaRadiusFor projeta fração sobre [floor, start] DO MUNDO (Fase
   assert.ok(Math.abs(arenaRadiusFor('CIGKV', 2) - (94 + .45 * 286)) < 1e-9);
   // Fase 12.1: Barburhen 5× área — fase 2 = 94 + .4×286 = 208.4
   assert.ok(Math.abs(arenaRadiusFor('Barburhen', 2) - (94 + .4 * 286)) < 1e-9);
-  // demais mundos intactos (escala 1×): Priadus fase 2 = 42 + (750/1750)×128
-  assert.ok(Math.abs(arenaRadiusFor('Priadus', 2) - (42 + (750 / 1750) * 128)) < 1e-9);
+  // Fase 12.2: Priadus 5× área — fase 2 = 94 + (750/1750)×286
+  assert.ok(Math.abs(arenaRadiusFor('Priadus', 2) - (94 + (750 / 1750) * 286)) < 1e-9);
 });
 
 test('F61 · scheduleFor: janelas contíguas 0/120/240/360/480 e contínuas', () => {
