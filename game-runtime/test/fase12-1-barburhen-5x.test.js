@@ -40,12 +40,13 @@ if (typeof globalThis.document === 'undefined') {
   globalThis.document = { createElement() { return { width: 0, height: 0, getContext: () => ctx2d }; } };
 }
 
-test('Fase 12.1 SSOT: Barburhen 5× área; anel 380, colapso 94; demais 1× intactos', () => {
-  assert.deepEqual(WORLD_AREA_SCALE, { CIGKV: 5, Barburhen: 5, Priadus: 1, Ckesalth: 1, Arukheea: 1 });
+test('Fase 12.1 SSOT: Barburhen 5× área; anel 380, colapso 94; Ckesalth/Arukheea 1× intactos', () => {
+  // Fase 12.2: Priadus também 5× (re-pin registrado)
+  assert.deepEqual(WORLD_AREA_SCALE, { CIGKV: 5, Barburhen: 5, Priadus: 5, Ckesalth: 1, Arukheea: 1 });
   assert.ok(Math.abs(linearScaleFor('Barburhen') - SQRT5) < 1e-9);
   assert.equal(arenaRingStartFor('Barburhen'), 380, 'anel 170 → 380 m');
   assert.equal(arenaRingFloorFor('Barburhen'), 94, 'colapso 42 → 94 m');
-  for (const id of ['Priadus', 'Ckesalth', 'Arukheea']) {
+  for (const id of ['Ckesalth', 'Arukheea']) {
     assert.equal(linearScaleFor(id), 1, `${id} segue 1×`);
     assert.equal(arenaRingStartFor(id), 170);
     assert.equal(getWorldLayout('F121', id).size, 400, `${id} segue 400 m`);
