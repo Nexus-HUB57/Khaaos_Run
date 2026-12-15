@@ -301,7 +301,7 @@ export const WORLD_DRESSING_PALETTES = Object.freeze({
     ['#3e7a34', '#4c8a3e', '#356b2c'], // musgo/grama vivos, não verde morto
   ),
   Priadus: dressingPalette(
-    ['#46523f', '#394735', '#55634a'], // pedra de templo coberta de limo (P1.3)
+    ['#7a7d6e', '#686c5c', '#8a8d7a'], // PRIADUS REALISMO: pedra cinzenta legível contra o musgo fundo
     ['#4a3220', '#3d2a1c', '#573d28'], // mangue retorcido
     ['#503824', '#43301e', '#5e442c'],
     ['#2e5238', '#3a6344', '#27452f'], // verde-pântano escuro e fechado
