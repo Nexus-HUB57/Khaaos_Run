@@ -18,9 +18,11 @@
 // (octógono grosseiro). Plataformas/degraus viram `floors` pisáveis.
 import { districtDressing, SOLID_DRESSING_TYPES } from './districtsPlan.js';
 import { ghostTownPlacements, SOLID_GHOST_TYPES } from './ghostTownPlan.js';
+import { priadusSwampPlacements, SOLID_SWAMP_TYPES } from './priadusSwampPlan.js';
 import { naturePlacements, natureCounts, NATURE_LOW } from './naturePlan.js';
 import { propPlacements, trafficPlacements, naturalDressingPlacements } from './detail3d.js';
 import { localPointToWorld } from './interiorsPlan.js';
+import { linearScaleFor } from './safeZone.js'; // Fase 12.2 — heróis de Priadus escalam em par com worldmarks3d
 import { trainRoute, seedHashOf } from '../shared/zuTrain.js';
 
 const SQRT1_2 = Math.SQRT1_2;
@@ -403,6 +405,17 @@ export function deriveSolidColliders(layout, scenario) {
     }
   }
 
+  // ---------- 3b. pântano modelado (Priadus, Fase 12.2) ----------
+  if (scenario.id === 'Priadus') {
+    for (const it of priadusSwampPlacements(layout, { density: 1 }).items) {
+      if (!SOLID_SWAMP_TYPES.has(it.kind) || it.x === undefined) continue;
+      const s = it.scale ?? 1;
+      if (it.kind === 'fallenLog') addRect('swamp', it.kind, it.x, it.z, 3.4 * s, 0.72 * s, it.rot ?? 0, 0, 0.68 * s);
+      else if (it.kind === 'templeStone') addRect('swamp', it.kind, it.x, it.z, 1.6 * s, 1.25 * s, it.rot ?? 0, 0, 1.2 * s);
+      else if (it.kind === 'walkwayPlank') addRect('swamp', it.kind, it.x, it.z, 3.1 * s, 1.25 * s, it.rot ?? 0, 0, 0.45 * s);
+    }
+  }
+
   // ---------- 4. natureza (prefixo Low: presente em todos os presets) ----------
   const TRUNK = {
     CIGKV: { r: 0.38, h: 3.4 }, Barburhen: { r: 0.42, h: 4.1 }, Priadus: { r: 0.46, h: 4.4 },
@@ -551,6 +564,7 @@ export function deriveSolidColliders(layout, scenario) {
     { const p = at(92, -16); bunkerAt(p.x, p.z, faceSpawn(p.x, p.z)); }
     for (const [x, z] of [[30, 98], [58, 72]]) { const p = rel(x, z); addCircle('hero', 'deadTree', p.x, p.z, 0.34, 0, 4.8); }
   } else if (scenario.id === 'Priadus') {
+    const S = linearScaleFor(scenario.id); // Fase 12.2: posições ×√5, geometria intacta
     const temple = (cx, cz, rot, tiers, tierH, stairW, zBase, zTop) => {
       const f = { x: cx, z: cz, rot };
       tiers.forEach((w, i) => {
@@ -560,7 +574,7 @@ export function deriveSolidColliders(layout, scenario) {
       stairsIn('hero', 'templeStairs', f, stairW, zBase, zTop, 9, tierH);
       return f;
     };
-    { const f = temple(100, 110, Math.atan2(-100, -110), [14, 10.08, 7.26], 3, 2.6, 7.6, 1.04);
+    { const f = temple(100 * S, 110 * S, Math.atan2(-100, -110), [14, 10.08, 7.26], 3, 2.6, 7.6, 1.04);
       for (const lx of [-1.4, 1.4]) rectIn('hero', 'templeJamb', f, lx, 7.1, 0.62, 0.82, 0, 3.4);
       for (const lx of [-4.5, 4.5]) rectIn('hero', 'templeStatue', f, lx, 8.5, 1.05, 1.05, 0, 3.6);
     }
@@ -570,14 +584,14 @@ export function deriveSolidColliders(layout, scenario) {
       for (const [lx, lz, drot] of bridges) floorIn('hero', 'lakeBridge', f, lx, lz, 3.4, 0.95, 0.62, drot);
       return f;
     };
-    lake(-125, -125, 0, [[4, 2, 1.6], [-5, 3, 1.6], [0, -5, 1.6]], [[-10, -2, 0.5], [2, 10, 1.9]]);
-    { const f = { x: -100, z: 45, rot: 0 }; // matadouro
+    lake(-125 * S, -125 * S, 0, [[4, 2, 1.6], [-5, 3, 1.6], [0, -5, 1.6]], [[-10, -2, 0.5], [2, 10, 1.9]]);
+    { const f = { x: -100 * S, z: 45 * S, rot: 0 }; // matadouro
       for (const lx of [-3, 3]) for (const lz of [-2, 2]) circleIn('hero', 'matadouroPost', f, lx, lz, 0.16, 0, 3.1);
       rectIn('hero', 'matadouroRoof', f, 0, 0, 7.5, 5.5, 3.0, 3.3);
       for (const lx of [-1.6, 1.6]) rectIn('hero', 'matadouroTable', f, lx, -1.2, 1.85, 0.85, 0, 0.95);
     }
-    addCircle('hero', 'carnivorousFlora', -110, -110, 0.85, 0, 2.4);
-    addCircle('hero', 'carnivorousFlora', 88, 118, 0.85, 0, 2.4);
+    addCircle('hero', 'carnivorousFlora', -110 * S, -110 * S, 0.85, 0, 2.4);
+    addCircle('hero', 'carnivorousFlora', 88 * S, 118 * S, 0.85, 0, 2.4);
     const { at } = corridor();
     { const p = at(60, 15);
       const f = temple(p.x, p.z, faceSpawn(p.x, p.z), [13, 9.62, 7.12], 2.6, 3, 7.2, 1.6);

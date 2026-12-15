@@ -98,7 +98,9 @@ export const SCENARIOS = Object.freeze({
     // Priadus embarca no Zu (tema de vegetação da #454).
     zuIngress: Object.freeze({ protocol: 'zu_train_v1', eventProtocol: 'ZU_TRAIN_V1', mode: 'train', durationMs: 3400 }),
     sectorNames: ['Área Pantanosa', 'Bosque', 'Área de Caça', 'Templo Antigo', 'Terminal ZEX'],
-    playerSpawn: { x: -80, z: 125 }, // Fase 2.1 — dentro do anel inicial (170 m): o spawn antigo (-90,150), a 174.9 m, nascia FORA do anel (ver Barburhen)
+    // Fase 12.2 — Priadus 5× em área (raio ×√5): spawn (-80,125) → (-179,280),
+    // mesma fração do anel inicial (148 m de 170 → 332 m de 380), padrão 12.1.
+    playerSpawn: { x: -179, z: 280 },
     ringDamageMultiplier: 1.75,
     krcMultiplier: 1.5,
     xpMultiplier: 1.5,
@@ -106,13 +108,17 @@ export const SCENARIOS = Object.freeze({
     // esporos tóxicos pune atraso". A neblina-teto sobe até sporeTopY (o tsunami
     // canônico migrou para W4/Arukheea).
     survival: Object.freeze({ type: 'SPORE_FOG', intervalSeconds: 150, durationSeconds: 45, damagePerSecond: 7, sporeTopY: 90 }),
-    ringFinal: Object.freeze({ x: 100, z: 95, name: 'Templo Antigo' }),
+    // Fase 12.2: centro do fecho escala com o mundo (100,95) → (224,212),
+    // centro do distrito Templo Antigo ampliado (Docs/Fase12_Escala_5x.md §6.3).
+    ringFinal: Object.freeze({ x: 224, z: 212, name: 'Templo Antigo' }),
     groundTint: '#86a58e',
-    // Fase 2 (P1) — neblina de ESPOROS VERDE, visível: o fog azul-marinho
-    // quase preto (#2a2f45) deixava Priadus ilegível — em 1ª pessoa a tela
-    // ficava totalmente preta no pouso. A assinatura é a névoa verde-esporo,
-    // densa mas legível, nunca preta.
-    fogColor: '#42584a',
+    // Fase 2 (P1) — neblina visível: o fog azul-marinho quase preto
+    // (#2a2f45) deixava Priadus ilegível — em 1ª pessoa a tela ficava
+    // totalmente preta no pouso. Fase 12.2 (P1.3 + errata): a assinatura é
+    // a névoa ALUCINÓGENA CINZA, não verde — cinza fechado com o violeta
+    // dos esporos como acento (sacos/pós-processo), densa mas legível,
+    // nunca preta e nunca verde-clara.
+    fogColor: '#525a58',
     treeDensity: 7, // T71 — identidade da vegetação (PRIADUS)
     // Fase 4a — PISO DE VISIBILIDADE EM 1ª PESSOA: o zênite quase preto
     // ('#0a0f1c') + meio '#252c44' deixavam o céu e o horizonte sem nenhuma
@@ -121,7 +127,7 @@ export const SCENARIOS = Object.freeze({
     // preto total; no celular o mundo voltou a ser visível). O céu continua
     // fechado/entardecer (bem abaixo do dia claro do CIGKV), mas agora há
     // luz no zênite e no meio para o olho se orientar. Névoa e chão intactos.
-    sky: { top: '#1d2836', mid: '#37455e', horizon: '#7d9078' },
+    sky: { top: '#1d2836', mid: '#37455e', horizon: '#7e8a84' }, // horizonte cinza da névoa (12.2)
   }),
   CKESALTH: Object.freeze({
     id: 'Ckesalth',

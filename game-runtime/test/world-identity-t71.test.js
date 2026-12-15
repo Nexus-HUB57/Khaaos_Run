@@ -58,7 +58,7 @@ test('T71 · fórmula de árvores: priadus low-tier = 64×0.55×7 = 246 (≥ flo
 test('Fase 2 · névoa com assinatura por mundo (P1): nunca preta, nunca igual', () => {
   // Errata P1 (opção A): dia claro — névoa leve azul-acinzentada CLARA.
   assert.equal(SCENARIOS.CIGKV.fogColor, '#b8ccd9', 'CIGKV: névoa leve azul-acinzentada clara (dia claro)');
-  assert.equal(SCENARIOS.PRIADUS.fogColor, '#42584a', 'Priadus: neblina verde-esporo visível, não preta');
+  assert.equal(SCENARIOS.PRIADUS.fogColor, '#525a58', 'Fase 12.2: Priadus névoa alucinógena cinza visível, não preta nem verde');
   assert.notEqual(SCENARIOS.CIGKV.fogColor, SCENARIOS.PRIADUS.fogColor, 'névoas distintas por mundo');
   assert.notEqual(SCENARIOS.PRIADUS.fogColor, '#2a2f45', 'Priadus não usa mais o fog azul-marinho quase preto');
 });

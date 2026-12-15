@@ -44,11 +44,11 @@ export function totalSecondsFor(scenarioId) {
 
 // Fase 12 — ESCALA 5× (área) por mundo: fator de ÁREA por mundo (1 = escala
 // original). O fator LINEAR é √área (5× área ⇒ raio ×√5 ≈ 2,236). CIGKV é o
-// piloto (5, PR #461); Barburhen entra na Fase 12.1 (5); Priadus, Ckesalth e
-// Arukheea seguem em 1 até as Fases 12.2–12.4. SSOT única: todo
+// piloto (5, PR #461); Barburhen entra na Fase 12.1 (5); Priadus entra na
+// Fase 12.2 (5); Ckesalth e Arukheea seguem em 1 até as Fases 12.3–12.4. SSOT única: todo
 // raio/distância que depende da escala deriva daqui — nunca hardcode
 // 380/94/335 em outro módulo.
-export const WORLD_AREA_SCALE = Object.freeze({ CIGKV: 5, Barburhen: 5, Priadus: 1, Ckesalth: 1, Arukheea: 1 });
+export const WORLD_AREA_SCALE = Object.freeze({ CIGKV: 5, Barburhen: 5, Priadus: 5, Ckesalth: 1, Arukheea: 1 });
 /** Fator LINEAR de escala do mundo (√área): CIGKV/Barburhen ≈ 2,236; demais = 1. */
 export function linearScaleFor(worldId) {
   const key = normalizeWorldId(worldId);
