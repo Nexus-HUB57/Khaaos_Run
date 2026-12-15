@@ -45,7 +45,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SeededRng } from '../shared/rng.js';
 import {
-  weatheredFamily, weatheredTint, weatheredVariantIndex, scaleBoxUVs,
+  weatheredFamily, weatheredTint, weatheredVariantIndex, scaleBoxUVs, ghostWallMaterial,
   mudMaterial, puddleMaterial, dirtRoadMaterial, crateTexture,
   bannerMaterial, camoMaterial, crackedGlassMaterial,
 } from './textures3d.js';
@@ -1521,7 +1521,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
     ziggurat.add(body);
     w *= .62;
   }
-  const portal = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.6, .5), M('#b49cc7', { emissive: '#7a4a8c', ei: .8 })); // portal violeta de esporos (12.2)
+  const portal = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.6, .5), M('#8a76a0', { emissive: '#5a3a6e', ei: .35 })); // portal violeta de esporos (12.2)
   portal.position.set(0, 1.6, -7.2);
   ziggurat.add(portal);
   group.add(ziggurat);
@@ -1614,12 +1614,12 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   // P1.3 — 5 cores dominantes: verde-pântano '#1E3A24', verde-esporo
   // '#7ED957', mangue '#4A3220', cinza-névoa '#A8B8A0', violeta '#7A4A8C'.
   const swampGreen = M('#1e3a24', { rough: .95 });
-  const sporeGreen = M('#7ed957', { emissive: '#7ed957', ei: .55, rough: .6 });
+  const sporeGreen = M('#5e8a44', { emissive: '#3a5c22', ei: .25, rough: .7 }); // PRIADUS REALISMO: sem neon
   const mangroveBrown = M('#4a3220', { rough: .95 });
   const mistGrey = M('#a8b8a0', { rough: .9 });
-  const templeStone = M('#7d7468', { rough: .95 }); // pedra coberta de limo
-  const templeMoss = M('#4a6b3f', { rough: 1 });
-  const sporeViolet = (ei = .8) => {
+  const templeStone = ghostWallMaterial('#6e6455'); // PRIADUS REALISMO: pedra texturizada com limo/rachadura (caixa bege lisa lia castelo de brinquedo)
+  const templeMoss = M('#3d5a34', { rough: 1 });
+  const sporeViolet = (ei = .35) => { // PRIADUS REALISMO: violeta contido, não esfera neon
     const m = new THREE.MeshStandardMaterial({ color: '#7a4a8c', emissive: '#7a4a8c', emissiveIntensity: ei, roughness: .5 });
     sporeSacMats.push(m);
     return m;
@@ -1640,7 +1640,9 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   temple.rotation.y = Math.atan2(-100, -110); // direção ao centro invariante à escala // portão (+z local) para o centro
   let tw = 14;
   for (let tier = 0; tier < 3; tier++) {
-    const body = new THREE.Mesh(new THREE.BoxGeometry(tw, 3, tw), templeStone);
+    const tierGeo = new THREE.BoxGeometry(tw, 3, tw);
+    scaleBoxUVs(tierGeo, tw, 3, tw, 6, { fullVertical: true }); // pedra em escala real
+    const body = new THREE.Mesh(tierGeo, templeStone);
     body.position.y = 1.5 + tier * 3;
     body.rotation.y = tier * .06;
     temple.add(body);
