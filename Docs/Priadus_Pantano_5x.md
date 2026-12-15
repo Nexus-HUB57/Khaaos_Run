@@ -92,3 +92,35 @@ Nenhum marco/colider removido. FPS final é veredito do moto g(100).
   de vitrine; unificar é decisão do Lucas.
 - Densidade de árvores dentro dos distritos (`districtClear`) segue
   proibida pelo plano de natureza; a mata vive entre distritos.
+
+## Veredito Roblox e correção de realismo (2026-12-15)
+
+Lucas no G100 (BUILD e4ecc32): "Priadus horrível, parecendo Roblox,
+zero realismo, 100% reprovado. Não parece uma floresta, parece um
+espaço sem nexo."
+
+Diagnóstico demonstrado por sonda (seed CIGKV-3D-01, spawn real): o
+spawn cai dentro do distrito Área de Caça e o plano de natureza
+proibia árvores/arbustos dentro de distritos — **0 árvores a <60 m
+do pouso e 0 no cone de 80 m** do primeiro quadro. A contagem de
+floresta existia (448 árvores), mas entre distritos, longe do olho:
+contagem presente ≠ presença legível, de novo. Somam-se: árvore
+jungle de 5,8 m (jardim, não selva), tile de chão de 29 m (pintado),
+céu azul-noite e chão pastel.
+
+Correção (gramática provada em Barburhen #528): mata densa LOD
+plantada no corredor spawn→centro e dentro dos distritos (prefixo do
+preset = mata mais perto do pouso; colliders derivam do mesmo
+prefixo), sub-bosque como camada do meio, porte tropical (tronco
+7,6 m, dossel 5,4–9,4 m), copa suave (flatShading em blob de 20
+faces lê quadriculado), paleta de dossel fechado e tile de chão de
+~15 m. O campo principal em LOD suave (324 vs 776 tris/árvore)
+financia a mata: tris Low 324k → ~261k medidos, nenhum marco
+removido. Cone de 80 m do pouso: 19 dosséis + 41 sub-bosques no Low
+(antes: 0 + 0).
+
+Aprendizado (lei da melhora constante): **escala + identidade sem a
+camada de realismo repete o veredito Roblox.** A gramática de
+realismo (densidade onde o olho pousa, porte real, material fosco,
+paleta harmoniosa) entra junto com a escala, não como frente
+seguinte — vale para Ckesalth (12.3) e Arukheea (12.4).
