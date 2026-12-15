@@ -74,6 +74,17 @@ Os bundles principais permanecem no mesmo patamar do baseline (`three-runtime-cy
 - `git diff --check`: aprovado.
 - Benchmark JSON: parseado e validado com `python3 -m json.tool`.
 
+## Aprendizado (intervenção #537, 15/12/2026)
+
+Módulo novo em `src/game3d` exige registro explícito em `vite.game-chunks.json`
+no mesmo commit, mesmo quando só script de benchmark e teste o importam: a
+guarda de boot (`build-chunks.test.js`) reprova qualquer módulo sem chunk
+para impedir fallthrough silencioso no bundle publicado. Foi essa ausência —
+`metrics3d.js` sem registro — que derrubou Game Runtime Tests, Validate
+project and runtime e o PR Validation Gate; a correção é o registro no
+`game-pack-00`, junto de `perf3d.js`, sem custo de bundle (o módulo não entra
+no grafo do jogo).
+
 ## Limitações e próximo gate
 
 Não há host autorizado com GPU e Editor UE5.8 nesta sessão. Não foi declarada validação nativa de UE5.8, Lumen, Nanite, VSM, GPU frame time ou Render Thread. Esses gates permanecem pendentes para um runner autorizado; este relatório deve ser lido exclusivamente como evidência engine-less de composição e regressão estrutural.
