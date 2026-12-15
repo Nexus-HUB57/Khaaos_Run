@@ -42,7 +42,7 @@ const build = (seed, id) => buildScene(seed, id, null, 'medium').scene;
 test('fauna: espécies canônicas presentes por mundo (cânon README/worlds.ts)', () => {
   const cigkv = build('FAUNA-1', 'CIGKV');
   assert.ok(cigkv.userData.fauna.counts.rat >= 4, 'dedo-duro: ratos no campo de instrução');
-  assert.ok(cigkv.userData.fauna.counts.seagull >= 1, 'dedo-duro: gaivotas');
+  assert.equal(cigkv.userData.fauna.counts.seagull ?? 0, 0, 'errata: gaivota é fundo costeiro de Arukheea, não do CIGKV');
   assert.ok(cigkv.userData.fauna.counts.locust >= 1, 'dedo-duro: gafanhotos no Parque Abandonado');
   assert.equal(cigkv.userData.fauna.counts.croc ?? 0, 0, 'jacaré NÃO pertence ao CIGKV');
   assert.equal(cigkv.userData.fauna.counts.shark ?? 0, 0, 'tubarão NÃO pertence ao CIGKV');
