@@ -668,6 +668,25 @@ function poseCrouch(entry) {
   applyAddRot(entry, 'leftfoot', 'x', .18);        // sola compensa no chão
   applyAddRot(entry, 'rightfoot', 'x', .18);
 }
+function poseProne(entry, t, sn, pitch = 0) {
+  // Deitado de barriga (posição de tiro), NÃO o DBNO de costas: raiz gira
+  // p/ frente no chão, cabeça erguida na mira, cotovelos apoiados e
+  // pernas estendidas alternando no rastejo (contrafase, fase da passada).
+  const crawl = Math.sin(t * 5.2) * Math.min(1, sn * 2.2);
+  entry.root.rotation.x = -1.22;
+  const hips = entry.bones.hips;
+  if (hips?.position) hips.position.add(addRootVec(entry, 'hips', 0, -.55, 0));
+  applySetRot(entry, 'spine2', .35 + pitch * .4, crawl * .05, 0);
+  applySetRot(entry, 'head', .75 + pitch * .5, 0, 0);
+  applySetRot(entry, 'rightarm', 1.05 + pitch, 0, -.12);
+  applySetRot(entry, 'leftarm', 1.0 + pitch - crawl * .18, 0, .12);
+  applySetRot(entry, 'rightforearm', .55, 0, 0);
+  applySetRot(entry, 'leftforearm', .6 + crawl * .15, 0, 0);
+  applySetRot(entry, 'rightupleg', -.1 - crawl * .25, 0, .06);
+  applySetRot(entry, 'leftupleg', -.1 + crawl * .25, 0, -.06);
+  applySetRot(entry, 'rightleg', -.2 - Math.max(0, -crawl) * .45, 0, 0);
+  applySetRot(entry, 'leftleg', -.2 - Math.max(0, crawl) * .45, 0, 0);
+}
 function poseKnocked(entry, t) {                   // deitado de costas arrastando (DBNO)
   const crawl = Math.sin(t * 5.2) * .5;
   entry.root.rotation.x = 1.15;                     // costas no chão (front −Z sobe)
@@ -758,7 +777,7 @@ function blendWeights(entry, target, dt) {
  */
 export function animateHumanoid(entry, {
   t = 0, speedNorm = 0, phase = null, pitch = 0,
-  dead = false, ads = false, crouch = false, knocked = false, air = 0,
+  dead = false, ads = false, crouch = false, prone = false, knocked = false, air = 0,
   leanVel = 0,
   accel = 0, yaw = 0, armed = false, sex = null, onLand = false,
   actorSeed = '',
@@ -789,7 +808,7 @@ export function animateHumanoid(entry, {
   // Estados especiais (rastejo/queda) CORTAM a locomoção instantaneamente —
   // são eventos abruptos (a pose procedural assume no mesmo frame); a saída
   // volta SUAVE pela EWMA (fade-in da passada). Morto congela via deadPose.
-  const special = knocked || air > 0 || !!climb;
+  const special = knocked || air > 0 || !!climb || prone;
   if (special) {
     entry.w.idle = 0; entry.w.walk = 0; entry.w.run = 0;
   } else {
@@ -846,6 +865,7 @@ export function animateHumanoid(entry, {
   ex.prevAir = air;
   if (climb) { poseClimb(entry, climb); return entry; }
   if (knocked) { poseKnocked(entry, t); return entry; }
+  if (prone) { poseProne(entry, t, sn, pitch); return entry; }
   if (air > 0) { poseAir(entry, t); return entry; }
   poseAim(entry, pitch, ads);
   // Fase 60 — camada humana final (sobre o aim, antes do crouch):
