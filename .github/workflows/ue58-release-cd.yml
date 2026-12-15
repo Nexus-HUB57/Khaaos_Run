@@ -125,7 +125,7 @@ jobs:
     name: Build and cook UE5.8 package
     needs: [validate, stress]
     if: inputs.run_engine == true && vars.UE58_ENABLED == 'true'
-    runs-on: [self-hosted, linux, ue5.8, x64]
+    runs-on: [self-hosted, linux, gpu, ue5.8, x64]
     timeout-minutes: 180
     permissions:
       contents: read
@@ -138,8 +138,13 @@ jobs:
           lfs: true
       - name: Verify UE5.8 installation
         run: |
+          test "$(uname -m)" = "x86_64"
           test -x "$UE5_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd"
           test -x "$UE5_ROOT/Engine/Build/BatchFiles/Linux/Build.sh"
+          test -f "$UE5_ROOT/Engine/Build/Build.version"
+          grep -q '"MajorVersion": 5' "$UE5_ROOT/Engine/Build/Build.version"
+          grep -q '"MinorVersion": 8' "$UE5_ROOT/Engine/Build/Build.version"
+          nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
       - name: Build dedicated server Shipping
         run: |
           "$UE5_ROOT/Engine/Build/BatchFiles/Linux/Build.sh" \

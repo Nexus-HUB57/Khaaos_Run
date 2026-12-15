@@ -76,7 +76,10 @@ test('cânone: dia claro sem estrela, porto encoberto sem halo laranja, deserto 
 test('névoa por mundo com piso de visibilidade (nunca tela preta)', () => {
   // Pins históricos intactos.
   assert.ok(Math.abs(fogDensityFor('Barburhen') - 0.0036 / Math.sqrt(5)) < 1e-9, 'Fase 12.1: Barburhen 0,0036/√5 (borda de 380 m legível)');
-  assert.ok(fogDensityFor('Priadus') > fogDensityFor('Ckesalth'), 'esporos > poeira');
+  // Fase 12.2: Priadus 5× divide a densidade por √5 (borda de 380 m
+  // legível); o perfil-base de esporos segue mais denso que a poeira.
+  assert.ok(Math.abs(fogDensityFor('Priadus') - 0.0034 / Math.sqrt(5)) < 1e-9, 'Fase 12.2: Priadus 0,0034/√5');
+  assert.ok(atmosphereProfile('Priadus').fogDensity > atmosphereProfile('Ckesalth').fogDensity, 'perfil esporos > poeira');
   assert.ok(fogDensityFor('Arukheea') > fogDensityFor('Ckesalth'), 'névoa marinha > poeira');
   for (const id of WORLDS) {
     // A 100 m (regra dos marcos visíveis) nenhum mundo pode fechar a vista.

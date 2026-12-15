@@ -96,7 +96,7 @@ test('Priadus: a água é um ANEL no horizonte — a arena permanece seca', () =
   const water = scene.getObjectByName('priadus-water-ring');
   assert.ok(water, 'anel d\'água presente');
   assert.equal(water.geometry.type, 'RingGeometry', 'não inunda o mapa (anel)');
-  assert.equal(water.geometry.parameters.innerRadius, 190, 'borda interna fora da área jogável');
+  assert.ok(Math.abs(water.geometry.parameters.innerRadius - 190 * Math.sqrt(5)) < 1e-9, 'Fase 12.2: borda interna 190×√5 fora da arena 5×');
 });
 
 test('Fase 5 · Arukheea: sem resíduo "quantum" — pilões, espira, fragmentos e fendas saíram; a prisão é a vitrine', () => {
