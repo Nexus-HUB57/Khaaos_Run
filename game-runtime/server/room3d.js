@@ -359,7 +359,9 @@ export class MatchRoom3D {
     } else {
       // posições humanas distribuídas na borda do ring (determinístico por ordem de entrada)
       const angle = (this.humans.size / this.capacity) * Math.PI * 2;
-      const radius = 118 + (this.humans.size % 3) * 12;
+      // Fase 12.2: raio de spawn humano escala com o mundo (118–142 m em 1×
+      // → 264–318 m em 5×, mesma fração do anel inicial).
+      const radius = (118 + (this.humans.size % 3) * 12) * linearScaleFor(this.scenario?.id);
       actor.x = Math.cos(angle) * radius;
       actor.z = Math.sin(angle) * radius;
     }
@@ -2461,7 +2463,7 @@ export class MatchRoom3D {
     }
     const pose = convoy
       ? safeConvoyJumpPose(elapsedMs, this.trainRoutePts, actor.wagon ?? 0, this.jumpSafeRadius)
-      : safeJumpPose(elapsedMs, this.trainRoutePts, actor.wagon ?? 0);
+      : safeJumpPose(elapsedMs, this.trainRoutePts, actor.wagon ?? 0, this.jumpSafeRadius); // Fase 12.2: paridade com a sim (era default 155 m)
     actor.x = pose.x; actor.z = pose.z; actor.y = pose.y; actor.yaw = pose.yaw;
     actor.vy = 0; actor.onGround = false; actor.dropPhase = 'chute';
     actor.trainOnboard = false;
