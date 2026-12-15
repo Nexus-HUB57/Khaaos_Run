@@ -34,6 +34,28 @@ A geometria compartilhada reduz alocações e o conjunto de geometrias únicas d
 
 Barburhen mantém a maior densidade de composição por preservar a leitura de cidade abandonada tomada pela floresta: o resultado não remove o dressing orgânico, musgo, scrub e estruturas vivas que sustentam sua identidade visual.
 
+## Gargalos identificados entre tiers
+
+Os principais aumentos do low para o high foram medidos nos mundos, não nos runners. Os runners ficaram estáveis porque a amostra distribui os 24 personagens pelas bandas de LOD e mantém a geometria compartilhada.
+
+| Mundo | Draw calls high vs low | Triângulos high vs low | Bytes estimados high vs low | Diagnóstico |
+|---|---:|---:|---:|---|
+| CIGKV | +4,0% | +27,4% | +137,8% | Texturas e dressing high dominam a memória; o aumento é intencional e limitado por instancing e LOD. |
+| Barburhen | +7,5% | +30,5% | +87,7% | É o maior custo de draw calls por preservar vegetação, scrub, estruturas vivas e props urbanos. |
+| Priadus | +9,3% | +68,2% | +2,5% | Fauna e flora de alta fidelidade elevam triângulos e instâncias, sem aumento relevante de texturas. |
+| Ckesalth | +2,7% | +39,0% | +1,8% | Geometria adicional de refinamento visual é o custo dominante; instancing mantém draw calls controladas. |
+| Arukheea | +6,1% | +58,3% | +2,6% | Flora costeira, fauna e estruturas detalhadas elevam triângulos; texturas permanecem compartilhadas. |
+
+As correções aplicadas eliminaram os problemas acionáveis encontrados na medição:
+
+- **Contagem incorreta de LOD oculto:** corrigida em `metrics3d.js`. A coleta agora percorre a cadeia de pais e exclui qualquer mesh descendente de um grupo `visible = false`. O modo `includeHidden: true` continua disponível para auditoria estrutural.
+- **Runners iguais nos três tiers:** corrigido no benchmark. Cada runner agora usa `buildOperativeProxy`, `buildOperativeSilhouette`, `createCharacterLOD`, `lodThresholds` e `lod.update(distance)`.
+- **Alocações repetidas de acessórios:** corrigidas com geometrias compartilhadas em `humanoidCosmetics3d.js`.
+- **Repetição de vegetação, fauna, veículos e props:** mantida sob instancing, fusão de geometrias, chunks e impostores já cobertos pelas suítes dos cinco mundos.
+- **Draw calls confundidas com memória de geometria:** corrigido no relatório. Geometrias únicas, bytes estimados, meshes visíveis e draw calls são reportados separadamente.
+
+Não há defeito de composição pendente nesta medição. Os custos altos de high em CIGKV, Barburhen, Priadus, Ckesalth e Arukheea são o orçamento visual escolhido para preservar as identidades dos mundos. Eles permanecem como alvos de tuning quando houver telemetria nativa de GPU, sem reduzir qualidade ou identidade visual por meio de uma conclusão engine-less.
+
 ## Build de produção
 
 - `npm run build`: aprovado.
@@ -47,7 +69,8 @@ Os bundles principais permanecem no mesmo patamar do baseline (`three-runtime-cy
 ## Validações executadas
 
 - Build de produção: aprovado.
-- Suíte direcionada de GLB, humanoides, LOD, métricas, vegetação, fauna e cinco mundos: **130 testes aprovados, 0 falhas**.
+- Suíte direcionada de GLB, humanoides, LOD, métricas, vegetação, fauna e cinco mundos: **131 testes aprovados, 0 falhas**.
+- Regressão específica de visibilidade herdada: mesh sob grupo LOD oculto não entra em `drawCalls`; `includeHidden` recupera a contagem estrutural.
 - `git diff --check`: aprovado.
 - Benchmark JSON: parseado e validado com `python3 -m json.tool`.
 

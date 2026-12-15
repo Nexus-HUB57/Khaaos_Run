@@ -22,6 +22,27 @@ test('métricas 3D: contabiliza meshes, instâncias, triângulos, materiais e me
   assert.ok(m.estimatedGeometryBytes > 0);
 });
 
+test('métricas 3D: grupo LOD oculto suprime descendentes e includeHidden mantém auditoria completa', () => {
+  const root = new THREE.Group();
+  const visible = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+  const lod = new THREE.Group();
+  const hiddenDetail = new THREE.Group();
+  const hiddenMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+  hiddenDetail.add(hiddenMesh);
+  lod.add(hiddenDetail);
+  lod.visible = false;
+  root.add(visible, lod);
+
+  const submitted = collect3dMetrics(root);
+  assert.equal(submitted.meshes, 2, 'a auditoria estrutural ainda vê o mesh descendente');
+  assert.equal(submitted.visibleMeshes, 1, 'grupo LOD oculto remove o descendente da composição');
+  assert.equal(submitted.drawCalls, 1);
+
+  const complete = collect3dMetrics(root, { includeHidden: true });
+  assert.equal(complete.visibleMeshes, 2, 'includeHidden permite auditar todos os estados LOD');
+  assert.equal(complete.drawCalls, 2);
+});
+
 test('cosméticos GLB: low poda apenas microdetalhes e high restaura tudo', () => {
   const root = new THREE.Group();
   for (const name of ['faction_trim', 'pack_webbing_l', 'pack_front_pouch', 'pack_body', 'hg_visor']) {
