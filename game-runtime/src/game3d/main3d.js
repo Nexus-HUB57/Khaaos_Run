@@ -169,14 +169,18 @@ export class Game3D {
     this.hud.onViewToggle = () => this.toggleView(); // Task 62 — botão ◉ VISTA
     // Música por mundo (KTD — "Kháirus the Dragon"): volume persistido
     // (KR_AUDIO_MUSIC) + "tocando agora" no HUD. Autoplay: o navegador só
-    // permite áudio após gesto do usuário — o primeiro clique/tecla
-    // desbloqueia a faixa do lobby; startMatch troca p/ trem/mundo. Sem
-    // gesto a faixa fica pendente (nunca quebra o jogo nem o lobby).
+    // permite áudio após gesto do usuário. O primeiro clique/tecla inicializa
+    // e retoma também o grafo de GameAudio, antes da entrada na partida.
     this.audio.music.setVolume(loadMusicVolume());
     this.audio.music.onNowPlaying = (label) => this.hud.setNowPlaying(label);
-    const unlockMusic = () => { this.audio.music.unlock(); this.audio.playMusic('lobby'); };
-    document.addEventListener('pointerdown', unlockMusic, { once: true });
-    document.addEventListener('keydown', unlockMusic, { once: true });
+    const unlockAudio = () => {
+      this.audio.init();
+      this.audio.resume();
+      this.audio.music.unlock();
+      this.audio.playMusic('lobby');
+    };
+    document.addEventListener('pointerdown', unlockAudio, { once: true });
+    document.addEventListener('keydown', unlockAudio, { once: true });
     // Task 61 — look/aim touch: o pad direito entrega Δpixels; aqui vira yaw/pitch
     // com a MESMA convenção, sensibilidade e clamp do mousemove (initInput) —
     // incluindo a razão de ADS (~0.52×) e a sensibilidade do painel KR_GFX.
