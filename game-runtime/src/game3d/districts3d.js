@@ -165,7 +165,7 @@ function sharedMaterials(scenarioId = null, q = {}) {
       color: '#0c0e10', roughness: .16, metalness: .45,        // óleo negro espelhado
     }),
     swampRoot: ST('#3a3020', { rough: .96, flat: true }),      // raízes do pântano
-    spore: ST('#8aa04a', { emissive: '#5a7a20', ei: .7, rough: .7, flat: true }), // esporos de Priadus
+    spore: ST('#6e7f42', { emissive: '#42541e', ei: .28, rough: .8, flat: true }), // PRIADUS REALISMO: esporo fosco, não disco neon
     palmTrunk: ST('#6b5433', { rough: .94 }),
     palmFrond: ST('#3f6b35', { rough: .9, flat: true, side: THREE.DoubleSide }),
     prisonStone: ST('#5e5a52', { rough: .93, flat: true }),    // pedra da prisão
@@ -175,7 +175,7 @@ function sharedMaterials(scenarioId = null, q = {}) {
     // F43 — materiais dos detalhes fiéis por mundo
     concrete: cigkv ? pick(concreteFam, 0, '#b8b2a4') : ghost ? pick(ruinFam, 3, '#b5aea2') : ST('#8f8a80', { rough: .93, flat: true }),
     debris: aged ? pick(ruinFam, 0, '#7a756c') : ST('#5c574f', { rough: .96, flat: true }),
-    acid: ST('#7dd45a', { emissive: '#3f8a1e', ei: .75, rough: .55, flat: true }), // flora carnívora W2
+    acid: ST('#5e8a44', { emissive: '#2e5216', ei: .3, rough: .7, flat: true }), // PRIADUS REALISMO: flora carnívora orgânica, não neon
     vine: ST('#3f6b2a', { rough: .92 }),                       // tentáculos rasteiros W2
     finMat: ST('#3d4a52', { rough: .35, metal: .1 }),          // pele molhada do tubarão W4
     // F48 — fidelidade canônica W4/CIGKV
