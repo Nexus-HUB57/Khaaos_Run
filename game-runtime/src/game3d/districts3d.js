@@ -1653,7 +1653,7 @@ export function patchInstanceVariation(seedKey = '', index = 0) {
   const phase = (base + (i + 1) * 0.6180339887498949) % 1;
   const phase2 = (base * 1.7 + (i + 1) * 0.3819660112501051) % 1;
   return Object.freeze({
-    sy: .80 + phase * .40,            // segundo eixo da elipse: .80–1.20
+    sy: .66 + phase * .68,            // segundo eixo da elipse: .66–1.34 (PRIADUS REALISMO: vizinhos distintos)
     tintScale: .86 + phase2 * .14,    // .86–1.00 sobre o material do tipo
     warmth: (phase - .5) * .06,       // ±3% quente/frio entre vizinhos
   });
