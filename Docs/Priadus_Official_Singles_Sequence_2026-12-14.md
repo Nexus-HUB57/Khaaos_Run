@@ -36,8 +36,14 @@ As medições EBU R128 e de silêncio foram feitas com FFmpeg em 15/12/2026. Ela
 | 2 — Roots in the Dark | −13,2 LUFS | 9,7 LU | 0,0 dBFS | Não detectado por 0,25 s ou mais |
 | 3 — Violet Trace (Prova 1) | −12,4 LUFS | 10,5 LU | +0,3 dBFS | 0,493 s |
 
-Os true peaks dos Singles 1 e 3 passam de 0 dBFS no decodificado. Esse dado não confirma distorção audível; incluo-o como ponto de checagem durante a audição humana. O Single 1 também tem uma cauda abaixo de −60 dBFS mais longa que as demais.
+Os true peaks dos Singles 1 e 3 passam de 0 dBFS no áudio decodificado. Isso, isoladamente, não demonstra distorção audível. O Single 1 também tem uma cauda abaixo de −60 dBFS mais longa que as demais.
+
+### Impacto dos true peaks no volume do runtime
+
+O `MusicEngine` inicia com volume musical 0,7 e master 1, aplicando ao player o produto desses valores. A redução de ganho é −3,10 dB. Nesse ajuste, os true peaks estimados ficam em −2,60 dBTP no Single 1 e −2,80 dBTP no Single 3, antes do ganho do sistema ou do dispositivo.
+
+Em volume musical e master máximos, os picos medidos permanecem em +0,5 dBTP e +0,3 dBTP. Isso pode sobrecarregar uma etapa de saída sem headroom, mas as medições não mostram se haverá distorção audível no equipamento do ouvinte. A conclusão técnica é que o risco é baixo no ajuste inicial do jogo e maior em volume máximo. Não foi aplicada alteração de ganho aos MP3s.
 
 ### Avaliação humana em andamento
 
-A avaliação auditiva de timbre, mixagem, inteligibilidade da voz/letra e transições está em andamento. As observações subjetivas do ouvinte ainda não foram registradas; a tabela acima contém apenas medições técnicas. Os outros oito instrumentais do pacote de nove candidatos continuam sem aprovação.
+A análise técnica dos picos foi concluída, mas a avaliação auditiva humana não foi finalizada. Ainda não há observações de ouvinte sobre distorção percebida, timbre, mixagem, inteligibilidade da voz/letra ou transições. A tabela contém medições do sinal, não resultados subjetivos. Os outros oito instrumentais do pacote de nove candidatos continuam sem aprovação.
