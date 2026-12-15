@@ -12,6 +12,17 @@
 // por isso a suíte verde não pegou. Esta guarda torna o mapa TOTAL:
 // todo .js de src/game3d precisa de chunk explícito — módulo novo sem
 // entrada falha aqui, antes de quebrar o boot publicado.
+//
+// Incidente 2026-12-14 (BUILD 3bb7496, PR #530 vault+mantle): MESMO
+// sintoma — modal de inserção nunca fechava, operativo em "CARREGANDO…"
+// vazio. Causa: entities3d.js (game-pack-01) passou a importar gait.js
+// (game-pack-00) p/ a pose de escalada, criando a ÚNICA aresta
+// pack-01 → pack-00 e o ciclo pack-00 ⇄ pack-01 ("Circular chunk" no
+// build) — bootstrap em TDZ antes de popular o seletor/fechar o modal.
+// Correção: gait.js mora no game-pack-01 (importadores do pack-00 já
+// apontavam 00 → 01). Guarda nova abaixo: o grafo de packs derivado
+// dos imports reais de src/game3d precisa ser ACÍCLICO — import novo
+// que feche ciclo entre chunks falha aqui, não no celular do jogador.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -30,4 +41,44 @@ test('boot prod: todo módulo de src/game3d tem chunk explícito (sem fallthroug
 test('boot prod: worldMusic.js vive no mesmo pack do audio3d/main3d (ciclo TDZ 2026-12-11)', () => {
   assert.equal(chunks['worldMusic.js'], chunks['audio3d.js']);
   assert.equal(chunks['worldMusic.js'], chunks['main3d.js']);
+});
+
+test('boot prod: grafo de packs é acíclico (ciclo TDZ 2026-12-14, entities3d → gait)', () => {
+  // Arestas pack → pack derivadas dos imports reais entre módulos de
+  // src/game3d. Um ciclo aqui = "Circular chunk" no Vite e risco de
+  // TDZ no bootstrap publicado (modal travado, seletor vazio).
+  const edges = new Map(); // pack -> Set(pack)
+  const examples = new Map(); // "a>b" -> "modA -> modB"
+  for (const file of modules) {
+    const from = chunks[file];
+    if (!from) continue;
+    const src = readFileSync(resolve(here, '../src/game3d', file), 'utf8');
+    for (const match of src.matchAll(/from\s+'\.\/([\w.-]+\.js)'/g)) {
+      const to = chunks[match[1]];
+      if (!to || to === from) continue;
+      if (!edges.has(from)) edges.set(from, new Set());
+      edges.get(from).add(to);
+      examples.set(`${from}>${to}`, `${file} -> ${match[1]}`);
+    }
+  }
+  // DFS com pilha: qualquer aresta de volta a um pack na pilha é ciclo.
+  const state = new Map(); // pack -> 'visiting' | 'done'
+  const stack = [];
+  const visit = (pack) => {
+    state.set(pack, 'visiting');
+    stack.push(pack);
+    for (const next of edges.get(pack) ?? []) {
+      if (state.get(next) === 'visiting') {
+        const cycle = [...stack.slice(stack.indexOf(next)), next];
+        const detail = cycle.slice(0, -1)
+          .map((p, i) => examples.get(`${p}>${cycle[i + 1]}`))
+          .join(' · ');
+        assert.fail(`ciclo entre chunks: ${cycle.join(' -> ')} (${detail}) — mova o módulo importado p/ o pack de quem importa ou p/ um pack abaixo na cadeia`);
+      }
+      if (!state.has(next)) visit(next);
+    }
+    stack.pop();
+    state.set(pack, 'done');
+  };
+  for (const pack of edges.keys()) if (!state.has(pack)) visit(pack);
 });
