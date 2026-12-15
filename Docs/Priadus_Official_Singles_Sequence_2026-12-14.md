@@ -26,4 +26,18 @@ Na mesma data, a suíte completa do runtime terminou com 1.946 testes aprovados,
 
 O teste de navegador usou Chromium 156 e `HTMLAudioElement` real no runtime servido por Vite. Os eventos `ended` avançaram por Single 1 → Single 2 → Single 3 e retornaram ao Single 1, sem erros de mídia. Para acelerar o teste, cada faixa foi buscada para perto do fim; isso verificou carregamento e transições, não uma audição integral.
 
-A audição humana de timbre, mixagem, letra e transições ainda está pendente. Os outros oito instrumentais do pacote de nove candidatos continuam sem aprovação.
+### Medições do sinal
+
+As medições EBU R128 e de silêncio foram feitas com FFmpeg em 15/12/2026. Elas descrevem os arquivos decodificados e não substituem a avaliação auditiva.
+
+| Single | Loudness integrado | LRA | True peak | Trecho final abaixo de −60 dBFS |
+|---|---:|---:|---:|---:|
+| 1 — Violet Trace (Prova 2) | −12,2 LUFS | 10,5 LU | +0,5 dBFS | 2,680 s |
+| 2 — Roots in the Dark | −13,2 LUFS | 9,7 LU | 0,0 dBFS | Não detectado por 0,25 s ou mais |
+| 3 — Violet Trace (Prova 1) | −12,4 LUFS | 10,5 LU | +0,3 dBFS | 0,493 s |
+
+Os true peaks dos Singles 1 e 3 passam de 0 dBFS no decodificado. Esse dado não confirma distorção audível; incluo-o como ponto de checagem durante a audição humana. O Single 1 também tem uma cauda abaixo de −60 dBFS mais longa que as demais.
+
+### Avaliação humana em andamento
+
+A avaliação auditiva de timbre, mixagem, inteligibilidade da voz/letra e transições está em andamento. As observações subjetivas do ouvinte ainda não foram registradas; a tabela acima contém apenas medições técnicas. Os outros oito instrumentais do pacote de nove candidatos continuam sem aprovação.

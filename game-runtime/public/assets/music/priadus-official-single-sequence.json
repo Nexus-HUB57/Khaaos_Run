@@ -52,7 +52,9 @@
   "technical_validation": {
     "ffprobe": "passed",
     "ffmpeg_decode": "passed",
-    "loop_transition_audition": "pending human subjective listening; browser transition test passed",
+    "loop_transition_audition": "in_progress",
+    "human_evaluation_status": "in_progress",
+    "human_observations_recorded": false,
     "browser_runtime_audio_test": "passed: Chromium 156 HTMLAudioElement; 0 media errors",
     "browser_runtime_audio_test_details": {
       "tested_at": "2026-12-15",
@@ -65,6 +67,42 @@
       "ended_events_observed": 3,
       "media_errors": 0,
       "method": "currentTime foi avançado para perto do fim de cada faixa para disparar eventos ended reais; valida reprodução e transições no navegador, não audição integral."
+    },
+    "audio_signal_analysis": {
+      "measured_at": "2026-12-15",
+      "tools": "FFmpeg ebur128=peak=true, astats e silencedetect",
+      "silence_threshold_dbfs": -60,
+      "minimum_silence_duration_seconds": 0.25,
+      "tracks": [
+        {
+          "single_number": 1,
+          "filename": "priadus-single-01-violet-trace.mp3",
+          "integrated_loudness_lufs": -12.2,
+          "loudness_range_lu": 10.5,
+          "true_peak_dbfs": 0.5,
+          "tail_below_threshold_seconds": 2.680
+        },
+        {
+          "single_number": 2,
+          "filename": "priadus-roots-in-the-dark.mp3",
+          "integrated_loudness_lufs": -13.2,
+          "loudness_range_lu": 9.7,
+          "true_peak_dbfs": 0.0,
+          "tail_below_threshold_seconds": null
+        },
+        {
+          "single_number": 3,
+          "filename": "priadus-single-03-violet-trace.mp3",
+          "integrated_loudness_lufs": -12.4,
+          "loudness_range_lu": 10.5,
+          "true_peak_dbfs": 0.3,
+          "tail_below_threshold_seconds": 0.493
+        }
+      ],
+      "notes": [
+        "Singles 1 e 3 excedem 0 dBFS em true peak; isso, isoladamente, não confirma distorção audível.",
+        "As métricas são observações do sinal decodificado e não avaliações subjetivas de timbre, mixagem ou inteligibilidade."
+      ]
     },
     "runtime_test_suite": "passed: 1946 passed, 13 skipped, 0 failed",
     "github_actions_pr_534": "passed: 28 successful, 7 skipped, 0 failed; PR merged"
