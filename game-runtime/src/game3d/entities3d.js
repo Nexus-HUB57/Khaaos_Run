@@ -68,13 +68,18 @@ function geo(key, factory) {
 const sphereGeo = (r, w = 10, h = 8) => geo(`s${r}:${w}x${h}`, () => new THREE.SphereGeometry(r, w, h));
 const capsuleGeo = (r, l) => geo(`c${r}:${l}`, () => new THREE.CapsuleGeometry(r, l, 3, 8));
 const cylGeo = (rt, rb, h, seg = 10) => geo(`y${rt}:${rb}:${h}:${seg}`, () => new THREE.CylinderGeometry(rt, rb, h, seg));
+// Acessórios, pouches, patches e partes do colete repetem poucas dimensões
+// canônicas entre dezenas de runners. Compartilhar a malha evita uma
+// BoxGeometry por peça/ator e reduz pressão de memória/upload sem compartilhar
+// transformadas (posição/rotação/escala continuam no Mesh de cada instância).
+const boxGeo = (w, h, d) => geo(`b${w}:${h}:${d}`, () => new THREE.BoxGeometry(w, h, d));
 const roundedBoxGeo = (w, h, d, radius = 0.04) => geo(
   `rb${w}:${h}:${d}:${radius}`,
   () => new RoundedBoxGeometry(w, h, d, 1, radius),
 );
 
 function box(w, h, d, mat, x = 0, y = 0, z = 0) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  const m = new THREE.Mesh(boxGeo(w, h, d), mat);
   m.position.set(x, y, z);
   m.castShadow = true; m.receiveShadow = true;
   return m;
