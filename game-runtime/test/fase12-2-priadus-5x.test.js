@@ -69,7 +69,7 @@ test('Fase 12.2 layout: arena 894, distritos ×√5, spawn/ringFinal canônicos'
   assert.equal(templo.cx, 224); assert.equal(templo.cz, 212);
   assert.equal(flatFor('Priadus'), 441);
   assert.equal(tacticalWorldFor('Priadus'), 939);
-  assert.ok(Math.abs(fogDensityFor('Priadus') - 0.0034 / SQRT5) < 1e-9, 'névoa acompanha a escala');
+  assert.ok(Math.abs(fogDensityFor('Priadus') - 0.0052 / SQRT5) < 1e-9, 'névoa acompanha a escala');
   assert.equal(SCENARIOS.PRIADUS.fogColor, '#525a58', 'névoa alucinógena cinza (P1.3), não verde');
   assert.equal(SCENARIOS.PRIADUS.zuIngress.mode, 'train', 'Priadus segue no trem');
   assert.equal(musicSlotForWorld('Priadus'), 'Priadus', 'slot de música do mundo');
@@ -173,5 +173,5 @@ test('Fase 12.2 cena Low: orçamento medido, células anti-culling, grama no vã
   // só o flip: 506/48k/294k). Teto com margem; FPS final é o G100.
   assert.ok(vis < 700, `draw calls visíveis no spawn Low: ${vis}`);
   assert.ok(totalTris <= 340000, `tris totais Low ${Math.round(totalTris)} ≤ 340.000`);
-  assert.ok(totalTris >= 300000, `tris totais ${Math.round(totalTris)}: identidade não apagada p/ FPS`);
+  assert.ok(totalTris >= 220000, `tris totais ${Math.round(totalTris)}: identidade não apagada p/ FPS (PRIADUS REALISMO: campo LOD financia a mata, 324k→~261k)`);
 });

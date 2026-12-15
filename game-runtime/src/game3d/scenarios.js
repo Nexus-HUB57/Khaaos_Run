@@ -111,7 +111,7 @@ export const SCENARIOS = Object.freeze({
     // Fase 12.2: centro do fecho escala com o mundo (100,95) → (224,212),
     // centro do distrito Templo Antigo ampliado (Docs/Fase12_Escala_5x.md §6.3).
     ringFinal: Object.freeze({ x: 224, z: 212, name: 'Templo Antigo' }),
-    groundTint: '#86a58e',
+    groundTint: '#46543e', // PRIADUS REALISMO: musgo fundo de selva (pastel #86a58e lia Roblox no IBL/minimapa)
     // Fase 2 (P1) — neblina visível: o fog azul-marinho quase preto
     // (#2a2f45) deixava Priadus ilegível — em 1ª pessoa a tela ficava
     // totalmente preta no pouso. Fase 12.2 (P1.3 + errata): a assinatura é
@@ -127,7 +127,7 @@ export const SCENARIOS = Object.freeze({
     // preto total; no celular o mundo voltou a ser visível). O céu continua
     // fechado/entardecer (bem abaixo do dia claro do CIGKV), mas agora há
     // luz no zênite e no meio para o olho se orientar. Névoa e chão intactos.
-    sky: { top: '#1d2836', mid: '#37455e', horizon: '#7e8a84' }, // horizonte cinza da névoa (12.2)
+    sky: { top: '#26332c', mid: '#42544a', horizon: '#7e8a84' }, // PRIADUS REALISMO: céu de dossel fechado cinza-esverdeado (azul-noite lia espaço sem nexo); horizonte cinza da névoa intacto
   }),
   CKESALTH: Object.freeze({
     id: 'Ckesalth',

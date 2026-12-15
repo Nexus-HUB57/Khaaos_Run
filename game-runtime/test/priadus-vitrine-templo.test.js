@@ -163,13 +163,13 @@ test('Fase B Priadus · densidade do kit 57 → 92, escalada por preset (nada fl
   const medium = kitTotal(.9); // dressingFactor medium
   const high = kitTotal(1);    // dressingFactor high
   assert.equal(high.kit, 92, `kit high = 92 colocados (paridade Barburhen/CIGKV), não ${high.kit}`);
-  assert.equal(medium.kit, 89, `kit medium = 89 (sólido invariante), não ${medium.kit}`);
+  assert.equal(medium.kit, 88, `kit medium = 88 (PRIADUS REALISMO: spawn livre, -1), não ${medium.kit}`);
   assert.equal(low.kit, 78, `kit low = 78 (sólidos invariantes p/ colisão), não ${low.kit}`);
   assert.ok(low.kit < medium.kit && medium.kit < high.kit, 'densidade escala por preset');
   assert.equal(high.total, 97, 'total high com ilhotas/pontes ancoradas = 97');
   // identidade explícita em contagem (high): coral, mangue, flora, templo
   assert.ok(high.counts.mangrove >= 9, `mangue no dressing (${high.counts.mangrove})`);
-  assert.ok(high.counts.coral >= 3, `coral no dressing (${high.counts.coral})`);
+  assert.ok(!high.counts.coral, 'PRIADUS REALISMO: coral neon fora do dressing da selva');
   assert.ok(high.counts.carnplant >= 8, `flora carnívora (${high.counts.carnplant})`);
   assert.ok(high.counts.snaptrap >= 3, `armadilhas (${high.counts.snaptrap})`);
   assert.ok(high.counts.templestep >= 3, `degraus do templo (${high.counts.templestep})`);
