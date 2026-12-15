@@ -58,7 +58,7 @@ export class Sim3DView {
       inventory: { ammo: { '9MM': 45 }, medkit: 1, food: 2, water: 2, frag: 1, gloo: 1 },
       slots: { 1: 'g19' },
       alive: true, onGround: true, moving: false, sprinting: false, ads: false,
-      stamina: 100, crouching: false, sliding: false, slideT: 0,
+      stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0,
       dropPhase: null,
     };
   }
@@ -432,6 +432,7 @@ export class OnlineGame3D extends Game3D {
           moving: this.predictor?.actor.moving ?? serverPlayer.moving,
           sprinting: this.predictor?.actor.sprinting ?? serverPlayer.sprinting,
           crouching: this.predictor?.actor.crouching ?? serverPlayer.crouching,
+          prone: this.predictor?.actor.prone ?? serverPlayer.prone,
           onGround: this.predictor?.actor.onGround ?? serverPlayer.onGround,
         };
       }

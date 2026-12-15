@@ -606,7 +606,7 @@ export function createOperative({ skin = SKIN_TONES[0], vest = VEST_COLORS[0], s
 // Fase 12: `death` = { angle, power, age, seed } — agonia direcional aditiva
 // (membros abrem pelo envelope do fall); rosto reage via rig de blendshapes
 // (dor no impacto, morte, careta no DBNO, piscar automático dessincronizado).
-export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pitch = 0, dead = false, ads = false, crouch = false, knocked = false, air = 0, hit = null, death = null, sprintK = null, dt = 1 / 60, climb = null, climbLandT = 0 } = {}) {
+export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pitch = 0, dead = false, ads = false, crouch = false, prone = false, knocked = false, air = 0, hit = null, death = null, sprintK = null, dt = 1 / 60, climb = null, climbLandT = 0 } = {}) {
   let hitEnv = 0;                                            // acopla rosto à dor
   // Fase 26 — Talon: física de mola SIMPLES das tiras da jaqueta (determinística:
   // fase semeada no userData; amplitude cresce com velocidade e no ar).
@@ -804,6 +804,34 @@ export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pi
     parts.armR.shoulder.rotation.y = shoulderCounter;
     parts.armL.shoulder.rotation.y = shoulderCounter; // F34: juntos, contra o tronco
   }
+  // ---- Postura DEITADO/RATEJAR (comandos mobile 2026-12-15) ----
+  // Transição suave (proneK EWMA por dt): corpo desce p/ barriga no chão,
+  // cotovelos apoiam e a arma segue à frente; rastejando, pernas e
+  // cotovelos alternam em contrafase (mesma fase da passada, sem patinar).
+  // Diferente do DBNO (de costas, careta): aqui é posição de tiro estável.
+  const pUd = parts.userData ?? (parts.userData = {});
+  const pkTarget = prone && !knocked ? 1 : 0;
+  pUd.proneK = (pUd.proneK ?? 0) + (pkTarget - (pUd.proneK ?? 0)) * Math.min(1, dt * 7);
+  const pk = pUd.proneK;
+  if (pk > .001) {
+    const crawl = Math.sin(PH) * Math.min(1, speedNorm * 2.2);
+    const mixP = (cur, target) => cur + (target - cur) * pk;
+    parts.torso.rotation.x = mixP(parts.torso.rotation.x, -1.18);
+    parts.torso.rotation.y = mixP(parts.torso.rotation.y, crawl * .07);
+    parts.torso.rotation.z = mixP(parts.torso.rotation.z, crawl * .05);
+    parts.torso.position.y = mixP(parts.torso.position.y, .34);
+    parts.torso.position.x = mixP(parts.torso.position.x, 0);
+    parts.legL.hip.rotation.x = mixP(parts.legL.hip.rotation.x, -.12 + crawl * .28);
+    parts.legR.hip.rotation.x = mixP(parts.legR.hip.rotation.x, -.12 - crawl * .28);
+    parts.legL.knee.rotation.x = mixP(parts.legL.knee.rotation.x, -.18 - Math.max(0, crawl) * .5);
+    parts.legR.knee.rotation.x = mixP(parts.legR.knee.rotation.x, -.18 - Math.max(0, -crawl) * .5);
+    if (parts.legL.foot) { parts.legL.foot.rotation.x = mixP(parts.legL.foot.rotation.x, .55); parts.legR.foot.rotation.x = mixP(parts.legR.foot.rotation.x, .55); }
+    // cotovelos no chão, antebraços à frente segurando a arma na mira
+    parts.armR.shoulder.rotation.x = mixP(parts.armR.shoulder.rotation.x, 1.05 + pitch);
+    parts.armL.shoulder.rotation.x = mixP(parts.armL.shoulder.rotation.x, 1.0 + pitch - crawl * .18);
+    parts.armR.elbow.rotation.x = mixP(parts.armR.elbow.rotation.x, .55);
+    parts.armL.elbow.rotation.x = mixP(parts.armL.elbow.rotation.x, .6 + crawl * .15);
+  }
   // ---- Task 62 — MONTAGEM DA ARMA NO PUNHO (solda exata por frame) ----
   // mount = filho do cotovelo direito. quaternion local resolve R_arm⁻¹·R_desej:
   //   R_desej = R_y(cant) · R_x(pitch + queda + sk·inclinação) · R_z(cantado sk)
@@ -880,6 +908,10 @@ export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pi
   // F41 — estabilização VESTIBULAR do olhar: a cabeça contra-move o bounce
   // vertical (30% do sinal do tronco) e o sway lateral — a linha de mira fica
   // nivelada enquanto o corpo sobe/desce/rola (ergonomia humana de mirar).
+  if (pk > .001) { // cabeça erguida sobre os cotovelos, olhar na mira
+    parts.head.rotation.x = parts.head.rotation.x + (0.95 + pitch * .5 - parts.head.rotation.x) * pk;
+    parts.head.rotation.y *= 1 - pk;
+  }
   parts.head.position.y = .46 - (crouch ? 0 : bounce * .3);
   parts.head.position.x = -sway * .3;
   // ---- F49 — movimento secundário de CABELO (rabo) e CAPA: onda viajante ----

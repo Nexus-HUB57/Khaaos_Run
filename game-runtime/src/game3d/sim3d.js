@@ -173,13 +173,17 @@ export function bulletDamage(weaponId, distance, zone = 'body', opts = {}) {
 }
 export const AMMO_CAP = { '9MM': 120, '5.56': 150, '7.62': 120, '.338': 25, CELL: 60, SHELL: 32 }; // F28: 7.62 (AR-47) · F36: SHELL (SG-12)
 
+// Rastejar voluntário (deitado): fração da velocidade base. Abaixo do
+// agachado (0.58) e do rastejo DBNO (0.42 é nocaute; aqui o corpo está
+// íntegro e mira estável — spread ×0.6 compensa a exposição ao se mover).
+export const PRONE_CRAWL_MULT = 0.38;
 export const ZEX_CHANNEL_SECONDS = 4;
 export const ZEX_CHANNEL_CANCEL_DISTANCE = 0.75;
 export const EXTRACT_XP = 250;
 
 export const DEFAULT_INPUT = Object.freeze({
   seq: 0, dx: 0, dy: 0, yaw: 0, pitch: 0, fire: false, ads: false, sprint: false,
-  crouch: false, jump: false, interact: false, reload: false, medkit: false, throw: false, gloo: false, ability: false,
+  crouch: false, prone: false, jump: false, interact: false, reload: false, medkit: false, throw: false, gloo: false, ability: false,
   eat: false,   // fome — consumir ração / carne
   drink: false, // sede — beber cantil / água de Safe Pack
 });
@@ -399,6 +403,11 @@ export function rayCharacter(ox, oy, oz, dx, dy, dz, ch, maxT) {
   // cápsula aproximada: cilindro vertical r=PLAYER_R, y∈[ch.y, ch.y+PLAYER_H]
   // (ch.y é a base do ator; 0 no chão — suporte a salto/lag compensation)
   const base = ch.y ?? 0;
+  // Postura (comandos mobile 2026-12-15): deitado/agachado abaixam a
+  // cápsula de verdade — cobertura baixa protege quem deita, como no
+  // FreeFire; a zona de cabeça acompanha a altura real do corpo.
+  const height = ch.prone ? 0.55 : (ch.crouching ? 1.15 : PLAYER_H);
+  const headY = ch.prone ? 0.42 : (ch.crouching ? 0.95 : HEAD_Y);
   const mx = ox - ch.x, mz = oz - ch.z;
   const a = dx * dx + dz * dz;
   if (a < 1e-9) return null;
@@ -408,8 +417,8 @@ export function rayCharacter(ox, oy, oz, dx, dy, dz, ch, maxT) {
   const t = (-b - Math.sqrt(disc)) / (2 * a);
   if (t < 0 || t > maxT) return null;
   const hy = oy + dy * t;
-  if (hy < base || hy > base + PLAYER_H) return null;
-  const zone = hy > base + HEAD_Y ? 'head' : (hy < base + LIMBS_Y ? 'limbs' : 'body');
+  if (hy < base || hy > base + height) return null;
+  const zone = hy > base + headY ? 'head' : (hy < base + LIMBS_Y ? 'limbs' : 'body');
   return { t, head: zone === 'head', zone };
 }
 
@@ -686,9 +695,12 @@ export function stepActorMovement(a, input, dt, world) {
   const stamRegenMul = Math.min(stamH, stamT);
   a.stamina = clamp((a.stamina ?? 100) + (sprintIntent ? -28 : 20 * stamRegenMul) * dt, 0, 100);
   // Fase 7 — caído não corre, não desliza e não salta: só rasteja
-  a.sprinting = sprintIntent && !input.crouch && a.stamina > 0.1 && !a.knocked;  a.ads = !!input.ads;
-  if (a.knocked) a.sliding = false;
-  if (!a.sliding && a.onGround && sprintIntent && input.crouch && a.stamina > 0.1) {
+  // Postura deitado (botão único mobile: 1 toque agacha, 2 deita): deitado
+  // não corre, não desliza, não salta nem escala — movimentar é RASTEJAR.
+  a.prone = !!input.prone && !a.knocked && !a.dropPhase && a.onGround;
+  a.sprinting = sprintIntent && !input.crouch && !a.prone && a.stamina > 0.1 && !a.knocked;  a.ads = !!input.ads;
+  if (a.knocked || a.prone) a.sliding = false;
+  if (!a.sliding && a.onGround && sprintIntent && input.crouch && !a.prone && a.stamina > 0.1) {
     a.sliding = true;
     a.slideT = 0.68;
   }
@@ -696,17 +708,19 @@ export function stepActorMovement(a, input, dt, world) {
     a.slideT = Math.max(0, (a.slideT ?? 0) - dt);
     if (a.slideT <= 0 || !a.onGround) a.sliding = false;
   }
-  a.crouching = !!input.crouch || !!a.sliding;
+  a.crouching = (!!input.crouch && !a.prone) || !!a.sliding;
   const w = WEAPONS3D[a.weapon] ?? WEAPONS3D.g19;
   // Fome + sede: multiplica velocidade (usa o pior dos dois)
   const hungerMul = Number.isFinite(a.hunger) ? hungerEffects(a.hunger).speedMul : 1;
   const thirstMul = Number.isFinite(a.thirst) ? thirstEffects(a.thirst).speedMul : 1;
   const needMul = Math.min(hungerMul, thirstMul);
   let sp = a.speed * (a.abilitySpeedMultiplier ?? 1) * (a.sprinting ? 1.42 : 1) * (a.ads ? 0.55 : 1) * needMul;
-  if (a.crouching) sp *= a.sliding ? 1.2 : 0.58;  if (w.category === 'sniper' && !a.ads) sp *= 0.9;
+  if (a.crouching) sp *= a.sliding ? 1.2 : 0.58;
+  if (a.prone) sp *= PRONE_CRAWL_MULT; // rastejar voluntário (mais lento que agachar, estável p/ mirar)
+  if (w.category === 'sniper' && !a.ads) sp *= 0.9;
   if (a.knocked) sp *= DBNO.crawlSpeedMult; // rastejar (DBNO)
   // Fase 4 — queda/infiltração: deriva horizontal ampliada, sem sprint/ADS no ar
-  if (a.dropPhase) { a.sprinting = false; a.ads = false; a.crouching = false; sp = a.speed * DROP_SPEED_MULT; }
+  if (a.dropPhase) { a.sprinting = false; a.ads = false; a.crouching = false; a.prone = false; sp = a.speed * DROP_SPEED_MULT; }
   if (Number.isFinite(a.abilityDistanceBudget)) sp = Math.min(sp, a.abilityDistanceBudget / Math.max(dt, 1e-6));
   const len = Math.hypot(input.dx, input.dy) || 1;
   const mx = (input.dx / len) * sp * dt, mz = (input.dy / len) * sp * dt;
@@ -805,11 +819,11 @@ export function stepActorMovement(a, input, dt, world) {
     else a.onGround = false;                                     // pisou no vazio
   }
   // vertical (caído não salta — Fase 7)
-  const wantJump = !!input.jump && !a.knocked;
+  const wantJump = !!input.jump && !a.knocked && !a.prone; // deitado: salto primeiro levanta (botão de postura)
   // Vault/mantle: salto encostado em obstáculo escalável vira escalada
   // (direção do movimento; parado, a frente do ator). Sem plano = salto
   // normal. Agachado/deslizando não escala; a bordo/queda nunca chega aqui.
-  if (a.onGround && wantJump && !input.crouch && !a.sliding && !a.dropPhase) {
+  if (a.onGround && wantJump && !input.crouch && !a.prone && !a.sliding && !a.dropPhase) {
     let dirX, dirZ;
     if (hasMove) {
       const ml = Math.hypot(input.dx, input.dy) || 1;
@@ -1162,7 +1176,7 @@ export class KhaaosSim3D {
       mythicKills: 0, mythicStage: 0, attachStats: attachmentStats([]),
       inventory: { metal: 0, wood: 0, components: 0, medkit: 1, food: 2, water: 2, fuel: 0, frag: 1, gloo: 1, ammo: { '9MM': 45 } },
       slots: { 1: 'g19' }, activeSlot: 1, extracted: 0, zexChannel: null, interactLatch: false, alive: true, onGround: true, moving: false, sprinting: false, ads: false,
-      stamina: 100, crouching: false, sliding: false, slideT: 0,      dropPhase: null, dropTarget: null,
+      stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0,      dropPhase: null, dropTarget: null,
       // Vitalidade — fome + sede (parity UKhaaosVitalityComponent)
       hunger: HUNGER.MAX, hungerTier: 'ok', eatCd: 0,
       thirst: THIRST.MAX, thirstTier: 'ok', drinkCd: 0 };
@@ -1188,7 +1202,7 @@ export class KhaaosSim3D {
       // ordem de antes (jx, jz, yaw, arma, cooldown) — determinismo intacto.
       inventory: { metal: 0, wood: 0, components: 0, medkit: 1, fuel: 0, frag: 1, gloo: 1, ammo: { '9MM': 45 } },
       slots: { 1: weapon }, activeSlot: 1, extracted: 0,
-      stamina: 100, crouching: false, sliding: false, slideT: 0, revealedTicks: 0, speed: 4.55, weapon, weaponSkin: null,
+      stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0, revealedTicks: 0, speed: 4.55, weapon, weaponSkin: null,
       cooldown, reloadT: 0, burst: 0,
       knocked: false, knockT: 0, reviveProgress: 0, downedCount: 0, lastReviveTick: -1, squad: null,
       dropPhase: null, dropTarget: null,
@@ -1205,7 +1219,7 @@ export class KhaaosSim3D {
       x: spot.x + jx, y: 0, z: spot.z + jz, vy: 0, yaw: this.rng.next() * Math.PI * 2, pitch: 0,
       life: 100, armor: def.armor, alive: true, onGround: true, moving: false, sprinting: false, ads: false,
       gear: { vest: 2, helmet: 1, pack: 1 }, // Fase 28 — oficiais chegam equipados
-      stamina: 100, crouching: false, sliding: false, slideT: 0, revealedTicks: 0, speed: def.speed,
+      stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0, revealedTicks: 0, speed: def.speed,
       weapon: def.weapon, weaponSkin: null, operativeId: def.operativeId, officer: true,
       officerCallsign: def.callsign, combat: officerCombatParams(BOT_COMBAT),
       cooldown: this.rng.next() * 1.2, reloadT: 0, burst: 0,
@@ -2375,7 +2389,7 @@ export class KhaaosSim3D {
     const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
     const accuracy = isPlayer ? (a.abilityAccuracyMultiplier ?? 1) : 1;
     const spread = isPlayer
-      ? (w.spread * st.spreadMul / accuracy) * (a.ads ? 0.35 : 1) * (a.sprinting ? 1.8 : 1) * (a.moving ? 1.35 : 1) * (a.crouching ? 0.72 : 1)
+      ? (w.spread * st.spreadMul / accuracy) * (a.ads ? 0.35 : 1) * (a.sprinting ? 1.8 : 1) * (a.moving ? 1.35 : 1) * (a.prone ? 0.6 : a.crouching ? 0.72 : 1)
       : 0;
     this.#spawnBullet(a, { dx, dy, dz, ox: m.x, oy: m.y, oz: m.z }, spread, w, isPlayer ? 1 : BOT_COMBAT.dmgScaleClose, st);
     this.emit('shot', { owner: a.id, weapon: a.weapon, x: m.x, y: m.y, z: m.z, silenced: !!st.silenced });
