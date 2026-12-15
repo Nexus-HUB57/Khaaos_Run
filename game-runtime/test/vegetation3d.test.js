@@ -901,7 +901,7 @@ test('F39 · buildScene Barburhen: scrub com campo de sombras em bandas registra
 });
 
 test('F39 · outros mundos: sem scrub → sem campo de bandas (custo 0)', () => {
-  for (const scenarioId of ['CIGKV', 'Priadus', 'Ckesalth', 'Arukheea']) {
+  for (const scenarioId of ['CIGKV', 'Ckesalth', 'Arukheea']) { // PRIADUS REALISMO: Priadus ganhou sub-bosque/scrub
     const { scene } = buildScene(`f39-noscrub-${scenarioId}`, scenarioId, null, 'high');
     assert.equal(scene.userData.scrubBandShadows, undefined, `${scenarioId}: sem scrub, sem campo`);
     assert.equal(scene.userData.scrubShadowEntries, undefined, `${scenarioId}: sem registro`);
