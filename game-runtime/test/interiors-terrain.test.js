@@ -275,8 +275,11 @@ test('cascas substituem a caixa sólida: sem box duplicado, sem cap, collider in
   assert.ok(plain.length > 0, 'há estruturas fora do conjunto de cascas');
   const structGroup = scene.children.find((o) => o.name === 'structures');
   assert.ok(structGroup, 'grupo structures presente');
-  assert.ok(structGroup.children.length >= 3 && structGroup.children.length <= 16,
-    `estruturas fundidas por material (${structGroup.children.length} meshes)`);
+  // CIGKV REALISMO: variantes weathered por construção multiplicam os
+  // materiais (painted/concrete/metal/canvas × variantes do tier), então o
+  // grupo fundido tem mais baldes — ainda dezenas, não centenas de submits.
+  assert.ok(structGroup.children.length >= 3 && structGroup.children.length <= 32,
+    `estruturas fundidas por material/variante (${structGroup.children.length} meshes)`);
   for (const s of plain.slice(0, 5)) {
     const covered = structGroup.children.some((o) => {
       if (!o.isMesh) return false;

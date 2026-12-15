@@ -54,48 +54,64 @@ const ST = (color, o = {}) => new THREE.MeshStandardMaterial({
 // materiais compartilhados por build (uma cena por chamada)
 function sharedMaterials(scenario, q = {}) {
   const accent = ACCENTS[scenario.id] ?? ACCENTS.CIGKV;
-  // Envelhecimento (veredito Lucas 2026-12-14): casca de Barburhen não é
-  // caixa lisa — variantes semeadas de parede/ruína/telhado por tier, cada
-  // construção escolhe a sua por hash da âncora (buildShellHost). Outros
-  // mundos mantêm os materiais históricos.
+  // Envelhecimento (vereditos Lucas 2026-12-14): casca de Barburhen e do
+  // CIGKV não é caixa lisa — variantes semeadas de parede/ruína/telhado por
+  // tier, cada construção escolhe a sua por hash da âncora (buildShellHost).
+  // CIGKV usa reboco pintado gasto em dia claro (seedPrefix próprio), nunca
+  // a ruína-musgo da cidade fantasma. Outros mundos: histórico.
   const ghost = scenario.id === 'Barburhen';
+  const cigkv = scenario.id === 'CIGKV';
+  const aged = ghost || cigkv;
   const w = q.weathering ?? { size: 256, variants: 4, featureScale: 1 };
-  const fam = (kind, base, repeatX, extra = {}) => ghost ? weatheredFamily({
-    kind, base, size: w.size, variants: w.variants, repeatX, featureScale: w.featureScale, ...extra,
+  const fam = (kind, base, repeatX, extra = {}) => aged ? weatheredFamily({
+    kind, base, size: w.size, variants: w.variants, repeatX, featureScale: w.featureScale,
+    seedPrefix: cigkv ? 'cigkv' : 'barburhen', ...extra,
   }) : null;
   // mesmas famílias canônicas do world3d (texturas compartilhadas na GPU);
   // ruína/telhado são clones tingidos da família ruin
-  const wallVariants = fam('concrete', '#8d8a84', 1) // repeat 1: escala vem do UV em metros (contrato #521);
+  const wallBase = cigkv ? fam('painted', '#e8e2d4', 1, { rough: .92 }) : fam('concrete', '#8d8a84', 1);
+  const wallVariants = cigkv ? wallBase.map((m) => weatheredTint(m, '#d8c9a8')) : wallBase;
   const ruinBase = fam('ruin', '#948b78', 1, { rough: .97 });
+  const metalFam = cigkv ? fam('metal', '#b0aca6', 1.8, { rough: .66, metal: .3 }) : null;
+  const woodFam = cigkv ? fam('wood', '#e2d8c8', 1.4, { rough: .95 }) : null;
+  const canvasFam = cigkv ? fam('canvas', '#8a8a72', 1.6, { rough: .96 }) : null;
+  const concreteFam = cigkv ? fam('concrete', '#8d8a84', 1.4) : null;
+  const pick = (family, v, color, extra) => weatheredTint(family[v % family.length], color, extra);
   // contrato #521 (UV em metros): variantes da casca marcadas p/ o
-  // box() aplicar scaleBoxUVs quando ghostWall.
+  // box()/addWall aplicar scaleBoxUVs (ghostWall Barburhen, meterUV CIGKV).
   const ruinVariants = ruinBase?.map((m) => weatheredTint(m, '#c4bcae')) ?? null;
-  const roofVariants = ruinBase?.map((m) => weatheredTint(m, '#655f58', { rough: .95 })) ?? null;
-  for (const m of [...(wallVariants ?? []), ...(ruinVariants ?? []), ...(roofVariants ?? [])]) m.userData.ghostWall = true;
+  const roofVariants = cigkv
+    ? metalFam.map((m) => weatheredTint(m, '#5d666d', { rough: .7, metal: .32 }))
+    : ruinBase?.map((m) => weatheredTint(m, '#655f58', { rough: .95 })) ?? null;
+  for (const m of [...(wallVariants ?? []), ...(ruinVariants ?? []), ...(roofVariants ?? [])]) {
+    if (ghost) m.userData.ghostWall = true;
+    if (cigkv) m.userData.meterUV = true;
+  }
   return {
     wall: wallVariants?.[0] ?? concreteMaterial(1.6),
     wallVariants,
-    wallIn: ruinVariants?.[0] ?? ST('#6b675f', { rough: .94 }),
+    wallIn: cigkv ? pick(wallBase, 1, '#b8b0a0') : ruinVariants?.[0] ?? ST('#6b675f', { rough: .94 }),
     ruinVariants,
-    floor: ST('#57534c', { rough: .95 }),
+    floor: cigkv ? pick(concreteFam, 2, '#7a756c') : ST('#57534c', { rough: .95 }),
     floorWood: plankMaterial(1.4, ghost ? { rotten: true } : {}),
     roof: roofVariants?.[0] ?? ST('#4c4842', { rough: .92 }),
     roofVariants,
-    frame: ST('#35383d', { metal: .4, rough: .6 }),
-    wood: ST('#6e5433', { rough: .9 }),
-    woodDark: ST('#4e3a22', { rough: .92 }),
-    steel: ST('#4c4f55', { metal: .6, rough: .45 }),
-    rust: ST('#7a4a2b', { metal: .4, rough: .72 }),
+    frame: cigkv ? pick(metalFam, 1, '#454a4e', { rough: .72, metal: .3 }) : ST('#35383d', { metal: .4, rough: .6 }),
+    wood: cigkv ? pick(woodFam, 0, '#8a6a48') : ST('#6e5433', { rough: .9 }),
+    woodDark: cigkv ? pick(woodFam, 1, '#5d4630') : ST('#4e3a22', { rough: .92 }),
+    steel: cigkv ? pick(metalFam, 1, '#62666c', { rough: .58, metal: .42 }) : ST('#4c4f55', { metal: .6, rough: .45 }),
+    rust: cigkv ? pick(metalFam, 2, '#a06844', { rough: .72 }) : ST('#7a4a2b', { metal: .4, rough: .72 }),
     rubber: ST('#1c1d20', { rough: .95 }),
     crate: ST('#8a7350', { map: crateTexture(), rough: .85 }),
     barrel: barrelMaterial('#4a5545'),
     pallet: palletMaterial(),
     bag: sandbagMaterial(),
-    cloth: ST(accent.cloth, { rough: .95 }),
+    cloth: cigkv ? pick(canvasFam, 0, accent.cloth) : ST(accent.cloth, { rough: .95 }),
     paper: ST('#cfc9b8', { rough: .9 }),
     plant: ST('#4d6b35', { rough: .95, flat: true }),
     lamp: new THREE.MeshStandardMaterial({
-      color: '#ffe9b8', emissive: '#ffdf9e', emissiveIntensity: 1.05, roughness: .4,
+      color: '#ffe9b8', emissive: '#ffdf9e',
+      emissiveIntensity: cigkv ? .18 : 1.05, roughness: .4, // dia claro: lâmpada quase apagada
     }),
     screen: new THREE.MeshStandardMaterial({
       color: '#173a4a', emissive: '#2e9bb8', emissiveIntensity: 1.1, roughness: .3,
@@ -103,8 +119,8 @@ function sharedMaterials(scenario, q = {}) {
     flame: ST('#ffb347', { emissive: '#ff8c1e', ei: 1.3, rough: .5 }),
     // Fase 24 — vidro das janelas (translúcido, DoubleSide, sem depthWrite)
     glass: new THREE.MeshStandardMaterial({
-      color: '#9fb8c8', roughness: .08, metalness: .1,
-      transparent: true, opacity: .3, side: THREE.DoubleSide, depthWrite: false,
+      color: cigkv ? '#8aa4b2' : '#9fb8c8', roughness: cigkv ? .24 : .08, metalness: .1,
+      transparent: true, opacity: cigkv ? .36 : .3, side: THREE.DoubleSide, depthWrite: false,
     }),
   };
 }
@@ -113,6 +129,7 @@ function sharedMaterials(scenario, q = {}) {
 function box(g, w, h, d, mat, x, y, z, ry = 0) {
   const geo = new THREE.BoxGeometry(w, h, d);
   if (mat?.userData?.ghostWall) scaleBoxUVs(geo, w, h, d); // textura em metros reais
+  else if (mat?.userData?.meterUV) scaleBoxUVs(geo, w, h, d, 6, { fullVertical: h < 6 });
   const m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z); m.rotation.y = ry;
   m.castShadow = m.receiveShadow = true;
@@ -535,11 +552,15 @@ export function buildShellHost(s, spec, m) {
     const len = wallLen(s, face);
     const half = len / 2 - Math.abs(segU) - segLen / 2;
     if (half < -.01) return;
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(
-      face === 'front' || face === 'back' ? segLen : T,
-      segH,
-      face === 'front' || face === 'back' ? T : segLen,
-    ), ruin ? ruinMat : wallMat);
+    const segW = face === 'front' || face === 'back' ? segLen : T;
+    const segD = face === 'front' || face === 'back' ? T : segLen;
+    const segGeo = new THREE.BoxGeometry(segW, segH, segD);
+    const segMat = ruin ? ruinMat : wallMat;
+    // UV em metros também no segmento de parede (antes só o box() tinha):
+    // sem isto o perfil topo/base esticava por segmento de qualquer tamanho.
+    if (segMat?.userData?.ghostWall) scaleBoxUVs(segGeo, segW, segH, segD);
+    else if (segMat?.userData?.meterUV) scaleBoxUVs(segGeo, segW, segH, segD, 6, { fullVertical: segH < 6 });
+    const mesh = new THREE.Mesh(segGeo, segMat);
     const y = yBase + segH / 2;
     if (face === 'front') mesh.position.set(segU, y, -d / 2 + T / 2);
     if (face === 'back') mesh.position.set(segU, y, d / 2 - T / 2);
