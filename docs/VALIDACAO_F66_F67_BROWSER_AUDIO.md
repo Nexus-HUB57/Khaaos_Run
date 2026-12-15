@@ -65,12 +65,6 @@ A análise posterior provou dois defeitos no handler do #538 e um efeito não de
 
 Cobertura: `game-runtime/test/audio-first-gesture.test.js` (segundo gesto clique→trem→tecla e tecla→clique, falha de `init`/`resume`, ambiência adiada, retry após falha parcial, fiação no `main3d.js`), com `GameAudio` e `MusicEngine` reais. A leitura audível final continua dependendo de reteste em navegador/celular.
 
-## Diagnóstico do WebGL no Sandbox
-
-O navegador Sandbox foi testado diretamente com canvas novos. `webgl2`, `webgl` e `experimental-webgl` retornaram `null`. A falha se repetiu com contexto padrão, `antialias: false`, `powerPreference: 'default'` e `powerPreference: 'low-power'`. Portanto, não é uma rejeição causada apenas por antialias ou pelo hint de GPU usado pelo renderer.
-
-`initRenderer()` agora tenta primeiro a configuração de produção e depois duas configurações conservadoras. Quando nenhuma cria contexto, o jogo mostra uma mensagem visível e registra a causa original em vez de deixar uma exceção opaca na inicialização. A correção melhora o fallback e o diagnóstico, mas a sessão Sandbox continua sem fornecer uma GPU/WebGL funcional para renderizar a partida.
-
 ## Análise da F67
 
 A suíte específica executada foi:
