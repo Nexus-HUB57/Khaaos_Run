@@ -59,14 +59,14 @@ const luminance = (hex) => {
 
 test('Fase 4a · céu de Priadus tem luz no zênite — o preto total saiu', () => {
   const p = SCENARIOS.PRIADUS;
-  assert.equal(p.sky.top, '#1d2836', 'zênite fechado mas com luz (não #0a0f1c quase preto)');
-  assert.equal(p.sky.mid, '#37455e', 'meio do céu com luz (não #252c44)');
+  assert.equal(p.sky.top, '#26332c', 'zênite fechado mas com luz (não #0a0f1c quase preto)');
+  assert.equal(p.sky.mid, '#42544a', 'meio do céu com luz (não #252c44)');
   assert.equal(p.sky.horizon, '#7e8a84', 'Fase 12.2: horizonte cinza da névoa alucinógena (P1.3)');
   assert.ok(luminance(p.sky.top) > luminance('#0a0f1c') * 3, `zênite legível (lum ${luminance(p.sky.top).toFixed(3)})`);
   assert.ok(luminance(p.sky.mid) > luminance('#252c44'), 'meio do céu mais claro que antes');
   // identidade intacta: névoa verde-esporo e chão de pântano não mudam
   assert.equal(p.fogColor, '#525a58', 'Fase 12.2: névoa alucinógena CINZA, não verde (P1.3/errata)');
-  assert.equal(p.groundTint, '#86a58e', 'chão de pântano preservado');
+  assert.equal(p.groundTint, '#46543e', 'chão de pântano preservado');
   // o dia claro do CIGKV (opção A, travada pelo Lucas) NÃO muda
   assert.equal(SCENARIOS.CIGKV.sky.top, '#5b9bd5', 'CIGKV segue céu azul de dia claro');
   assert.equal(SCENARIOS.CIGKV.fogColor, '#b8ccd9', 'CIGKV segue névoa clara');
@@ -75,12 +75,12 @@ test('Fase 4a · céu de Priadus tem luz no zênite — o preto total saiu', () 
 
 test('Fase 4a · perfil de luz: piso de rebatida no chão, sem virar dia claro', () => {
   const lp = lightingProfile('Priadus');
-  assert.equal(lp.hemiGround, '#55604e', 'rebatida de musgo no chão (não #2c3138 quase preto)');
-  assert.ok(luminance(lp.hemiGround) > luminance('#2c3138') * 3, 'chão devolve luz');
-  assert.equal(lp.hemiIntensity, 1.3, 'hemisfério mais presente');
-  assert.equal(lp.fillIntensity, 0.75, 'fill mais presente');
+  assert.equal(lp.hemiGround, '#3e4a38', 'PRIADUS REALISMO: rebatida de musgo fundo (não #2c3138 quase preto)');
+  assert.ok(luminance(lp.hemiGround) > luminance('#2c3138') * 1.5, 'chão devolve luz (PRIADUS REALISMO: musgo fundo, piso anti-preto preservado)');
+  assert.equal(lp.hemiIntensity, 1.25, 'hemisfério mais presente');
+  assert.equal(lp.fillIntensity, 0.7, 'fill mais presente');
   assert.equal(lp.exposure, 1.16, 'exposição subiu do piso 1.12 sem virar dia claro');
-  assert.equal(lp.sunIntensity, 2.1, 'sol frio e baixo intacto (faixa plausível F41: 1.8–2.8)');
+  assert.equal(lp.sunIntensity, 2.0, 'sol frio e baixo intacto (faixa plausível F41: 1.8–2.8)');
   assert.ok(lp.sunIntensity >= 1.8 && lp.sunIntensity <= 2.8, 'sol plausível (F41)');
   assert.ok(lp.exposure >= 1.0 && lp.exposure <= 1.4, 'exposição ACES plausível (F41)');
   assert.ok(lp.exposure < lightingProfile('CIGKV').exposure, 'Priadus continua o mais escuro (1.16 < 1.26)');

@@ -99,9 +99,12 @@ export const LIGHTING_PROFILES = Object.freeze({
     // (exposição 1.16 < CIGKV 1.26, F41) e o sol continua frio e baixo, mas
     // agora há rebatida de musgo no chão e fill mais presente. Sol e céu
     // (scenarios.js) intactos em caráter; só o piso subiu.
-    sunColor: '#b8c4e8', sunIntensity: 2.1,
-    hemiSky: '#7a8ab8', hemiGround: '#55604e', hemiIntensity: 1.3,
-    fillColor: '#4a5a88', fillIntensity: 0.75,
+    // PRIADUS REALISMO: luz azul-noite sobre verde pastel lia Roblox.
+    // Luz difusa de dossel fechado — sol pálido filtrado, céu cinza-
+    // esverdeado da névoa, rebatida de musgo escuro.
+    sunColor: '#d9e4c8', sunIntensity: 2.0,
+    hemiSky: '#8b9a8a', hemiGround: '#3e4a38', hemiIntensity: 1.25,
+    fillColor: '#5a6e5e', fillIntensity: 0.7,
     backColor: '#8a7a5e', backIntensity: 0.45,
     exposure: 1.16, envIntensity: .42,
     shadowBias: -0.00022, shadowNormalBias: .02,
@@ -162,7 +165,7 @@ export const ATMOSPHERE_PROFILES = Object.freeze({
     cloudColor: '#9aa79c', cloudOpacity: .9, starVisibility: 0,
   }),
   Priadus: Object.freeze({
-    fogDensity: 0.0034, sunHaloColor: '#8fa3cc', sunHaloStrength: .5,
+    fogDensity: 0.0052, sunHaloColor: '#8fa3cc', sunHaloStrength: .5, // PRIADUS REALISMO: névoa com profundidade no 5×
     sunDiscColor: '#dfe8ff', sunDiscStrength: 1.6,
     cloudColor: '#5d6f63', cloudOpacity: .92, starVisibility: .35,
   }),
@@ -915,7 +918,7 @@ function buildMountains(scene, scenario) {
 const GRASS_TINTS = {
   CIGKV: ['#93a860', '#7d9550'],                                   // CIGKV REALISMO: capim seco legível em dia claro (pálido lavava)
   Barburhen: ['#8aa864', '#7a9a52'],                               // Fase 3 (P1.2) — capim de musgo (era "capim gélido")
-  Priadus: ['#5f7f6a', '#4f6f5c'],                                 // capim de mangue
+  Priadus: ['#4d6e42', '#3e5e38'],                                 // PRIADUS REALISMO: capim de selva fundo (pastel lia Roblox)
   Ckesalth: ['#c9b078', '#bfa267'],                                // capim seco dourado
   Arukheea: ['#9aa4b8', '#8a94ac'],                                // capim de cinza astral
 };
@@ -963,7 +966,12 @@ function buildNature(scene, layout, rng, q, scenario = null) {
   const treeSpots = plan.treeSpots.slice(0, counts.trees)
     .map((p) => ({ ...p, y: terrainHeightAt(p.x, p.z, scenario?.id) }));
   for (const p of treeSpots) shadowSpots.push({ x: p.x, y: p.y, z: p.z, sizeX: 3.1 * p.s, sizeZ: 2.35 * p.s });
-  const field = buildTreeField({ archetype, seed: seedBase + 1, spots: treeSpots });
+  const priadus = scenario?.id === 'Priadus';
+  // PRIADUS REALISMO: campo principal em LOD suave (324 vs 776 tris/árvore)
+  // financia a mata densa do corredor/distritos sem estourar o Low — as
+  // árvores do campo vivem entre distritos, longe do olho; quem está perto
+  // do pouso é a mata densa + sub-bosque.
+  const field = buildTreeField({ archetype, seed: seedBase + 1, spots: treeSpots, detail: priadus ? 0 : 1, smoothCanopy: priadus });
   scene.add(field.trunks, field.canopies);
   scene.userData.treeSpotCount = treeSpots.length;
 
@@ -979,7 +987,7 @@ function buildNature(scene, layout, rng, q, scenario = null) {
       ? '#' + new THREE.Color(p.tintRaw).multiplyScalar(.78).getHexString()
       : '#45542c',
   }));
-  const bushes = buildBushField({ seed: seedBase + 2, spots: bushSpots, detail: barburhen ? 0 : 1 });
+  const bushes = buildBushField({ seed: seedBase + 2, spots: bushSpots, detail: barburhen || priadus ? 0 : 1, smooth: priadus });
   scene.add(bushes);
   // sem avoidSpots: o placement precisa ser o MESMO que a sim usa p/
   // derivar colliders de pedra/tronco (SSOT) — pedra sob copa é aceitável.
@@ -1014,25 +1022,40 @@ function buildNature(scene, layout, rng, q, scenario = null) {
   // herói) plantado DENTRO e fora dos distritos. A 12.1 deixou árvores em
   // contagem 1× fora dos distritos pelo teto de tris; com LOD a arena 5×
   // ganha massa verde sem estourar o Low (medido no probe da frente).
-  if (barburhen) {
+  if (barburhen || priadus) {
     const denseSpots = plan.denseSpots.slice(0, counts.dense)
       .map((p) => ({ ...p, y: terrainHeightAt(p.x, p.z, scenario.id) }));
     for (const p of denseSpots) shadowSpots.push({ x: p.x, y: p.y, z: p.z, sizeX: 3.1 * p.s, sizeZ: 2.35 * p.s });
-    const dense = buildTreeField({ archetype, seed: seedBase + 11, spots: denseSpots, detail: 0 });
-    dense.trunks.name = 'barburhen-dense-trunks';
-    dense.canopies.name = 'barburhen-dense-canopies';
+    const dense = buildTreeField({ archetype, seed: seedBase + 11, spots: denseSpots, detail: 0, smoothCanopy: priadus });
+    dense.trunks.name = priadus ? 'priadus-forest-trunks' : 'barburhen-dense-trunks';
+    dense.canopies.name = priadus ? 'priadus-forest-canopies' : 'barburhen-dense-canopies';
     scene.add(dense.trunks, dense.canopies);
     (scene.userData.swayMats ??= []).push(dense.canopies.material);
     scene.userData.denseTreeCount = denseSpots.length;
   }
 
+  // PRIADUS REALISMO — sub-bosque: arbustos grandes/samambaias no corredor
+  // e nos distritos (camada do meio entre chão e dossel).
+  if (priadus && plan.understorySpots?.length) {
+    const underSpots = plan.understorySpots.slice(0, counts.understory).map((p) => ({
+      x: p.x, y: terrainHeightAt(p.x, p.z, scenario.id), z: p.z, s: p.s, rot: p.rot,
+      tint: '#' + new THREE.Color(p.tintRaw).multiplyScalar(.72).getHexString(),
+    }));
+    const under = buildBushField({ seed: seedBase + 21, spots: underSpots, detail: 0, smooth: true });
+    under.name = 'priadus-understory';
+    scene.add(under);
+    (scene.userData.swayMats ??= []).push(under.material);
+    scene.userData.understoryCount = underSpots.length;
+    for (const p of underSpots) shadowSpots.push({ x: p.x, y: p.y, z: p.z, sizeX: 2.2 * p.s, sizeZ: 1.8 * p.s });
+  }
+
   // Barburhen — mato de musgo crescendo entre concreto e pátios.
   // Planos cruzados com vento por shader mantêm a silhueta orgânica.
-  if (scenario?.id === 'Barburhen') {
-    const SCRUB = Math.round(228 * q.treeFactor * areaScale); // cidade fantasma: menos, maiores e no corredor
+  if (scenario?.id === 'Barburhen' || priadus) {
+    const SCRUB = Math.round((priadus ? 190 : 228) * q.treeFactor * areaScale); // cidade fantasma/selva: menos, maiores e no corredor
     const scrubGeo = new THREE.PlaneGeometry(.9, 1.35);
     const scrubTex = grassBladeTexture();
-    const scrubMats = ['#5d7a34', '#4a6b2f'].map((color) => { // Fase 3 (P1.2) — mato de musgo vivo (era cinza-esverdeado frio)
+    const scrubMats = (priadus ? ['#3f6034', '#33522c'] : ['#5d7a34', '#4a6b2f']).map((color) => { // Fase 3 (P1.2) — mato de musgo vivo; Priadus: sub-bosque fundo
       const m = new THREE.MeshStandardMaterial({
         map: scrubTex.clone(), alphaTest: .42, side: THREE.DoubleSide, roughness: 1, color,
       });

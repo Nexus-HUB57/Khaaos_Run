@@ -41,7 +41,7 @@ const IDS = ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea'];
 const SIGNATURES = {
   CIGKV: ['tent', 'flagmast', 'tirerow', 'bleacher', 'fanunit', 'ancienttree', 'boulder', 'stream', 'holowall', 'patioring'],
   Barburhen: ['stall', 'billboard', 'machinery', 'moss', 'crackasphalt', 'silo', 'container', 'burntcar', 'deadtree'], // identidade 2026-12-13: neve fora do cânone
-  Priadus: ['waterpool', 'mudpatch', 'mangrove', 'hut', 'walkway', 'templestep', 'statue', 'brazier', 'coral', 'labdome', 'snaptrap'],
+  Priadus: ['waterpool', 'mudpatch', 'mangrove', 'hut', 'walkway', 'templestep', 'statue', 'brazier', 'labdome', 'snaptrap'], // PRIADUS REALISMO: coral neon fora da selva
   Ckesalth: ['tent', 'campfire', 'dune', 'banner', 'minecart', 'lavapatch', 'refinetower', 'fallenpalm'],
   Arukheea: ['strawhut', 'oilbarrel', 'burnthut', 'prisonkeep', 'heli', 'whalefactory'],
 };

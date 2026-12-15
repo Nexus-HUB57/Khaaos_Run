@@ -104,8 +104,8 @@ const KITS = {
     // mangue também na Área de Caça (distrito do spawn), e o Templo Antigo
     // deixa de ser templestep:1/statue:2/brazier:2 para virar lugar
     // (degraus ×3, estátuas ×4, braseiros ×4, raízes/esporos tomando a pedra).
-    0: { waterpool: 3, mudpatch: 3, mangrove: 4, hut: 2, walkway: 2, roots: 2, coral: 3, carnplant: 3, snaptrap: 2, mist: 6, lake: 1, skeleton: 1, rotcorpse: 1 },   // Área Pantanosa (33)
-    1: { mangrove: 4, hut: 1, walkway: 2, mudpatch: 2, labdome: 2, fallenlog: 2, sporesac: 6, carnplant: 3, snaptrap: 1, mist: 2, skeleton: 1, rotcorpse: 1 }, // O Bosque (27)
+    0: { waterpool: 3, mudpatch: 3, mangrove: 6, hut: 2, walkway: 2, roots: 3, carnplant: 3, snaptrap: 2, mist: 6, lake: 1, skeleton: 1, rotcorpse: 1 }, // PRIADUS REALISMO: coral neon fora da selva   // Área Pantanosa (33)
+    1: { mangrove: 4, hut: 2, walkway: 2, mudpatch: 2, labdome: 1, fallenlog: 2, sporesac: 6, carnplant: 3, snaptrap: 1, mist: 2, skeleton: 1, rotcorpse: 1 }, // O Bosque (27)
     2: { waterpool: 1, walkway: 1, statue: 2, totem: 3, sporesac: 3, roots: 2, carnplant: 2, mangrove: 1, mist: 1, rotcorpse: 1 },             // Área de Caça (17) — distrito do spawn: flora carnívora + mangue onde o jogador pousa
     3: { templestep: 3, statue: 4, brazier: 4, fallenlog: 1, mist: 1, sporesac: 1, roots: 1 },                                // Templo Antigo (15) — lugar, não enfeite
     4: {},
@@ -186,6 +186,10 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
   const accept = (x, z, r = 1) => {
     if (Math.abs(x) > bound - r || Math.abs(z) > bound - r) return false;
     if (Math.hypot(x, z) < PLAZA_R + r) return false;
+    // PRIADUS REALISMO (diagnóstico visual 2026-12-15): spawn com visão
+    // livre — nenhum dressing nasce a <14 m do pouso (tronco/cogumelo na
+    // mira do primeiro quadro). Vale para todos os mundos.
+    if (layout.playerSpawn && Math.hypot(x - layout.playerSpawn.x, z - layout.playerSpawn.z) < 14 + r) return false;
     if (!free(x, z, MARGIN + r * .6)) return false;
     if (!lootClear(x, z)) return false;
     if (roadsAt(x, z, r * .5)) return false;
