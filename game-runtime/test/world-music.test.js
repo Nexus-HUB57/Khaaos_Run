@@ -1,14 +1,15 @@
 // Khaaos Run — música por mundo (KTD — "Kháirus the Dragon").
-// Mapa aprovado pelo Lucas em 2026-12-09: uma faixa por mundo + lobby,
-// trem, ring final e vitória. Os arquivos .mp3 ainda NÃO estão no repo
-// (locais do Lucas) — o motor resolve slot → assets/music/<arquivo>.mp3 e,
-// sem o arquivo, fica em silêncio sem quebrar o jogo.
+// Mapa aprovado pelo Lucas em 2026-12-09 e atualizado em 2026-12-14:
+// uma faixa por mundo, com uma sequência de três singles em Priadus, + lobby,
+// trem, ring final e vitória. Os arquivos .mp3 ativos são resolvidos em
+// public/assets/music/<arquivo>.mp3; arquivos ausentes deixam o slot em
+// silêncio sem quebrar o jogo.
 // Contrato testado aqui: tabela canônica, resolução de slots, volume
 // persistido (KR_AUDIO_MUSIC), máquina de estados do MusicEngine (com
 // FakePlayer — sem Audio real) e a integração no GameAudio.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { GameAudio } from '../src/game3d/audio3d.js';
 import { memoryStorage } from '../src/game3d/audiomix.js';
 import {
@@ -17,6 +18,7 @@ import {
   WORLD_MUSIC_WORLDS,
   musicSlotForWorld,
   musicTrackFor,
+  musicPlaylistFor,
   musicUrl,
   requiredMusicFiles,
   loadMusicVolume,
@@ -74,14 +76,14 @@ const engine = (opts = {}) => {
 
 // ---------- Tabela canônica (o contrato com o Lucas) ----------
 
-test('tabela canônica: 9 slots, arquivos em assets/music/, .mp3, títulos do mapa aprovado', () => {
+test('tabela canônica: 9 slots, playlist de três singles em Priadus e arquivos em assets/music/', () => {
   assert.equal(Object.keys(WORLD_MUSIC_SLOTS).length, 9);
   assert.deepEqual(WORLD_MUSIC_WORLDS, ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']);
   const expected = {
     lobby: ['lobby-six-names-rebuilt-soul.mp3', 'Six Names, Rebuilt Soul'],
     CIGKV: ['cigkv-pressure-speaks.mp3', 'Pressure Speaks'],
     Barburhen: ['barburhen-fire-in-the-flood.mp3', 'Fire in the Flood'],
-    Priadus: ['priadus-the-dragon-sleeps.mp3', 'The Dragon Sleeps'],
+    Priadus: ['priadus-single-01-violet-trace.mp3', 'Violet Trace — Single 1'],
     Ckesalth: ['ckesalth-golden-scars.mp3', 'Golden Scars'],
     Arukheea: ['arukheea-no-more-quiet-cries.mp3', 'No More Quiet Cries'],
     train: ['train-no-one-saved-me-a-seat.mp3', 'No One Saved Me a Seat'],
@@ -92,8 +94,57 @@ test('tabela canônica: 9 slots, arquivos em assets/music/, .mp3, títulos do ma
     assert.equal(WORLD_MUSIC_SLOTS[slot].file, file, slot);
     assert.equal(WORLD_MUSIC_SLOTS[slot].title, title, slot);
   }
-  assert.deepEqual(requiredMusicFiles(), Object.values(expected).map(([f]) => `${MUSIC_BASE_URL}${f}`));
+  assert.deepEqual(musicPlaylistFor('Priadus').map(({ file, title }) => [file, title]), [
+    ['priadus-single-01-violet-trace.mp3', 'Violet Trace — Single 1'],
+    ['priadus-roots-in-the-dark.mp3', 'Roots in the Dark — Single 2'],
+    ['priadus-single-03-violet-trace.mp3', 'Violet Trace — Single 3'],
+  ]);
+  assert.deepEqual(requiredMusicFiles(), [
+    'lobby-six-names-rebuilt-soul.mp3',
+    'cigkv-pressure-speaks.mp3',
+    'barburhen-fire-in-the-flood.mp3',
+    'priadus-single-01-violet-trace.mp3',
+    'priadus-roots-in-the-dark.mp3',
+    'priadus-single-03-violet-trace.mp3',
+    'ckesalth-golden-scars.mp3',
+    'arukheea-no-more-quiet-cries.mp3',
+    'train-no-one-saved-me-a-seat.mp3',
+    'final-the-dragon-remembers.mp3',
+    'victory-you-came-back-when-i-won.mp3',
+  ].map((f) => `${MUSIC_BASE_URL}${f}`));
   assert.equal(MUSIC_BASE_URL, 'assets/music/');
+});
+
+test('playlist Priadus: Single 1 → Single 2 → Single 3 → reinicia Single 1 até a saída do mundo', () => {
+  const { e, players } = engine();
+  e.unlock();
+  e.play('Priadus');
+  assert.equal(players[0].src, 'assets/music/priadus-single-01-violet-trace.mp3');
+  assert.equal(players[0].loop, false, 'faixas da playlist avançam por ended, não por loop individual');
+  assert.equal(e.nowPlayingLabel, '♪ Violet Trace — Single 1 — KTD');
+
+  players[0]._emit('ended');
+  assert.equal(players[1].src, 'assets/music/priadus-roots-in-the-dark.mp3');
+  assert.equal(e.nowPlayingLabel, '♪ Roots in the Dark — Single 2 — KTD');
+
+  players[1]._emit('ended');
+  assert.equal(players[2].src, 'assets/music/priadus-single-03-violet-trace.mp3');
+  assert.equal(e.nowPlayingLabel, '♪ Violet Trace — Single 3 — KTD');
+
+  players[2]._emit('ended');
+  assert.equal(players[3].src, 'assets/music/priadus-single-01-violet-trace.mp3');
+  assert.equal(e.nowPlayingLabel, '♪ Violet Trace — Single 1 — KTD');
+});
+
+test('manifesto Priadus corresponde à playlist, os três MP3s existem e cabem no Ring de 10 minutos', () => {
+  const musicDirectory = new URL('../public/assets/music/', import.meta.url);
+  const manifest = JSON.parse(readFileSync(new URL('../public/assets/music/priadus-official-single-sequence.json', import.meta.url), 'utf8'));
+  const playlist = musicPlaylistFor('Priadus');
+  assert.deepEqual(manifest.tracks.map(({ filename }) => filename), playlist.map(({ file }) => file));
+  for (const { filename } of manifest.tracks) assert.ok(existsSync(new URL(filename, musicDirectory)), `${filename} exists`);
+  const summedDuration = manifest.tracks.reduce((sum, { duration_seconds }) => sum + duration_seconds, 0);
+  assert.ok(Math.abs(summedDuration - manifest.sequence_duration_seconds) < 0.000001);
+  assert.ok(manifest.sequence_duration_seconds <= manifest.ring_duration_limit_seconds);
 });
 
 test('resolução: mundo → slot, desconhecido cai no CIGKV, slot inválido → null', () => {
@@ -164,7 +215,7 @@ test('motor: mesmo slot não reinicia; trocar de slot pausa o antigo e toca o no
   e.play('Priadus');
   assert.equal(players.length, 2, 'troca = novo player');
   assert.equal(players[0].paused, true, 'faixa antiga pausada');
-  assert.equal(players[1].src, 'assets/music/priadus-the-dragon-sleeps.mp3');
+  assert.equal(players[1].src, 'assets/music/priadus-single-01-violet-trace.mp3');
   assert.equal(e.snapshot().slot, 'Priadus');
   e.play('inexistente');
   assert.equal(e.snapshot().slot, 'Priadus', 'slot inválido é no-op (mantém a atual)');
