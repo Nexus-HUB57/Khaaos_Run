@@ -1,0 +1,269 @@
+{
+  "disclaimer": "engine-less composition estimate; not native GPU validation",
+  "runners": {
+    "low": {
+      "drawCalls": 863,
+      "visibleMeshes": 863,
+      "meshes": 3451,
+      "instancedMeshes": 0,
+      "instances": 0,
+      "triangles": 46036,
+      "geometryCount": 133,
+      "materialCount": 140,
+      "textureCount": 30,
+      "estimatedGeometryBytes": 266360,
+      "estimatedTextureBytes": 2359296,
+      "estimatedBytes": 2625656
+    },
+    "medium": {
+      "drawCalls": 858,
+      "visibleMeshes": 858,
+      "meshes": 3451,
+      "instancedMeshes": 0,
+      "instances": 0,
+      "triangles": 45852,
+      "geometryCount": 133,
+      "materialCount": 140,
+      "textureCount": 30,
+      "estimatedGeometryBytes": 266360,
+      "estimatedTextureBytes": 2359296,
+      "estimatedBytes": 2625656
+    },
+    "high": {
+      "drawCalls": 863,
+      "visibleMeshes": 863,
+      "meshes": 3451,
+      "instancedMeshes": 0,
+      "instances": 0,
+      "triangles": 46036,
+      "geometryCount": 133,
+      "materialCount": 141,
+      "textureCount": 30,
+      "estimatedGeometryBytes": 266360,
+      "estimatedTextureBytes": 2359296,
+      "estimatedBytes": 2625656
+    }
+  },
+  "worlds": {
+    "CIGKV": {
+      "low": {
+        "drawCalls": 981,
+        "visibleMeshes": 981,
+        "meshes": 1052,
+        "instancedMeshes": 71,
+        "instances": 3583,
+        "triangles": 168746,
+        "geometryCount": 945,
+        "materialCount": 256,
+        "textureCount": 126,
+        "estimatedGeometryBytes": 3683352,
+        "estimatedTextureBytes": 34344960,
+        "estimatedBytes": 38028312
+      },
+      "medium": {
+        "drawCalls": 1011,
+        "visibleMeshes": 1011,
+        "meshes": 1135,
+        "instancedMeshes": 72,
+        "instances": 3745,
+        "triangles": 198880,
+        "geometryCount": 972,
+        "materialCount": 261,
+        "textureCount": 138,
+        "estimatedGeometryBytes": 4135184,
+        "estimatedTextureBytes": 46632960,
+        "estimatedBytes": 50768144
+      },
+      "high": {
+        "drawCalls": 1020,
+        "visibleMeshes": 1020,
+        "meshes": 1178,
+        "instancedMeshes": 73,
+        "instances": 3887,
+        "triangles": 214960,
+        "geometryCount": 981,
+        "materialCount": 261,
+        "textureCount": 138,
+        "estimatedGeometryBytes": 4179716,
+        "estimatedTextureBytes": 86249472,
+        "estimatedBytes": 90429188
+      }
+    },
+    "Barburhen": {
+      "low": {
+        "drawCalls": 2964,
+        "visibleMeshes": 2964,
+        "meshes": 3039,
+        "instancedMeshes": 1170,
+        "instances": 7856,
+        "triangles": 239133,
+        "geometryCount": 1749,
+        "materialCount": 371,
+        "textureCount": 120,
+        "estimatedGeometryBytes": 6869792,
+        "estimatedTextureBytes": 30117888,
+        "estimatedBytes": 36987680
+      },
+      "medium": {
+        "drawCalls": 3120,
+        "visibleMeshes": 3120,
+        "meshes": 3253,
+        "instancedMeshes": 1251,
+        "instances": 9399,
+        "triangles": 278170,
+        "geometryCount": 1820,
+        "materialCount": 385,
+        "textureCount": 126,
+        "estimatedGeometryBytes": 7434020,
+        "estimatedTextureBytes": 37294080,
+        "estimatedBytes": 44728100
+      },
+      "high": {
+        "drawCalls": 3187,
+        "visibleMeshes": 3187,
+        "meshes": 3367,
+        "instancedMeshes": 1285,
+        "instances": 10504,
+        "triangles": 312108,
+        "geometryCount": 1848,
+        "materialCount": 395,
+        "textureCount": 126,
+        "estimatedGeometryBytes": 7853204,
+        "estimatedTextureBytes": 61575168,
+        "estimatedBytes": 69428372
+      }
+    },
+    "Priadus": {
+      "low": {
+        "drawCalls": 1124,
+        "visibleMeshes": 1124,
+        "meshes": 1212,
+        "instancedMeshes": 30,
+        "instances": 1179,
+        "triangles": 265983,
+        "geometryCount": 1099,
+        "materialCount": 226,
+        "textureCount": 56,
+        "estimatedGeometryBytes": 3456982,
+        "estimatedTextureBytes": 14815232,
+        "estimatedBytes": 18272214
+      },
+      "medium": {
+        "drawCalls": 1209,
+        "visibleMeshes": 1209,
+        "meshes": 1357,
+        "instancedMeshes": 31,
+        "instances": 1580,
+        "triangles": 371744,
+        "geometryCount": 1183,
+        "materialCount": 239,
+        "textureCount": 56,
+        "estimatedGeometryBytes": 3895392,
+        "estimatedTextureBytes": 14815232,
+        "estimatedBytes": 18710624
+      },
+      "high": {
+        "drawCalls": 1229,
+        "visibleMeshes": 1229,
+        "meshes": 1407,
+        "instancedMeshes": 31,
+        "instances": 1901,
+        "triangles": 447363,
+        "geometryCount": 1203,
+        "materialCount": 242,
+        "textureCount": 56,
+        "estimatedGeometryBytes": 3921038,
+        "estimatedTextureBytes": 14815232,
+        "estimatedBytes": 18736270
+      }
+    },
+    "Ckesalth": {
+      "low": {
+        "drawCalls": 997,
+        "visibleMeshes": 997,
+        "meshes": 1093,
+        "instancedMeshes": 26,
+        "instances": 492,
+        "triangles": 86348,
+        "geometryCount": 987,
+        "materialCount": 165,
+        "textureCount": 59,
+        "estimatedGeometryBytes": 3268800,
+        "estimatedTextureBytes": 14422016,
+        "estimatedBytes": 17690816
+      },
+      "medium": {
+        "drawCalls": 1018,
+        "visibleMeshes": 1018,
+        "meshes": 1166,
+        "instancedMeshes": 27,
+        "instances": 583,
+        "triangles": 109616,
+        "geometryCount": 1008,
+        "materialCount": 167,
+        "textureCount": 59,
+        "estimatedGeometryBytes": 3587476,
+        "estimatedTextureBytes": 14422016,
+        "estimatedBytes": 18009492
+      },
+      "high": {
+        "drawCalls": 1024,
+        "visibleMeshes": 1024,
+        "meshes": 1208,
+        "instancedMeshes": 27,
+        "instances": 654,
+        "triangles": 119986,
+        "geometryCount": 1014,
+        "materialCount": 167,
+        "textureCount": 59,
+        "estimatedGeometryBytes": 3593592,
+        "estimatedTextureBytes": 14422016,
+        "estimatedBytes": 18015608
+      }
+    },
+    "Arukheea": {
+      "low": {
+        "drawCalls": 1050,
+        "visibleMeshes": 1050,
+        "meshes": 1130,
+        "instancedMeshes": 32,
+        "instances": 726,
+        "triangles": 109832,
+        "geometryCount": 1030,
+        "materialCount": 153,
+        "textureCount": 54,
+        "estimatedGeometryBytes": 2868964,
+        "estimatedTextureBytes": 14487552,
+        "estimatedBytes": 17356516
+      },
+      "medium": {
+        "drawCalls": 1099,
+        "visibleMeshes": 1099,
+        "meshes": 1249,
+        "instancedMeshes": 32,
+        "instances": 892,
+        "triangles": 150412,
+        "geometryCount": 1079,
+        "materialCount": 157,
+        "textureCount": 54,
+        "estimatedGeometryBytes": 3303644,
+        "estimatedTextureBytes": 14487552,
+        "estimatedBytes": 17791196
+      },
+      "high": {
+        "drawCalls": 1114,
+        "visibleMeshes": 1114,
+        "meshes": 1299,
+        "instancedMeshes": 32,
+        "instances": 1034,
+        "triangles": 173898,
+        "geometryCount": 1094,
+        "materialCount": 160,
+        "textureCount": 54,
+        "estimatedGeometryBytes": 3317552,
+        "estimatedTextureBytes": 14487552,
+        "estimatedBytes": 17805104
+      }
+    }
+  }
+}
