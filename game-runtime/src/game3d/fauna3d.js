@@ -130,14 +130,17 @@ export const FAUNA_PLAN = Object.freeze({
     // apenas: a tabela de caça (hunger3d) não muda nesta frente.
     locust: { swarms: 3, districts: [2, 0, 3], roam: 30 },
   }),
+  // Fase 12.2 — Priadus 5×: contagens sobem com a área (densidade não cai
+  // 5×; lição da #515) sem multiplicador de tamanho — reconhecimento por
+  // proximidade no slot real (vitrine abaixo), silhueta e movimento.
   Priadus: Object.freeze({
-    croc: { count: 4, districts: [0], roam: 22 },
-    mosquito: { count: 3, districts: [0, 2], roam: 12 },
+    croc: { count: 6, districts: [0, 2], roam: 26 },
+    mosquito: { count: 5, districts: [0, 2], roam: 14 },
     // F66 — DOCX W2: "Abutres, Chacais e Corpos Apodrecendo" (lago da Área
     // Pantanosa) — térmico sobre a água/lago e matilha no Bosque/Caça; os
     // corpos/esqueletos são meshes de lore no districts3d.
-    vulture: { bands: 1, birdsPerBand: 3, districts: [0, 2], roam: 26, orbit: 15, height: 22 },
-    jackal: { count: 2, districts: [1, 2], roam: 22 },
+    vulture: { bands: 2, birdsPerBand: 3, districts: [0, 2], roam: 30, orbit: 15, height: 22 },
+    jackal: { count: 5, districts: [1, 2], roam: 26 },
   }),
   Ckesalth: Object.freeze({
     locust: { swarms: 3, districts: [1, 2, 3], roam: 34 },
@@ -283,7 +286,7 @@ export function faunaPlacements(layout, scenarioId, { density = 1 } = {}) {
   // reconhecimento por espécie, linha de visada livre de colliders altos,
   // homeR curto p/ a vitrine não derivar para fora do quadro e alvo de
   // travessia lateral (movimento perpendicular = velocidade de tela).
-  if (scenarioId === 'Barburhen' && layout.playerSpawn) {
+  if ((scenarioId === 'Barburhen' || scenarioId === 'Priadus') && layout.playerSpawn) {
     const slot = platformSlotPose(trainRoute(layout.playerSpawn, seedHashOf(layout.seed)), 0, 0, 0);
     const len = Math.hypot(slot.x, slot.z) || 1;
     const ux = -slot.x / len, uz = -slot.z / len, vx = -uz, vz = ux;
@@ -294,11 +297,18 @@ export function faunaPlacements(layout, scenarioId, { density = 1 } = {}) {
     const losClear = (x, z) => !(layout.colliders ?? []).some((c) =>
       (c.yMax ?? 99) > 1.6 && segmentHitsBox(slot.x, slot.z, x, z, c));
     // [espécie, along, lateral, homeR] — ângulo máx. ~10°, tamanho natural
-    const showcase = [
-      // Reconciliação #528×#522: tamanho natural (sem multiplicador de
-      // vitrine — "moscas gigantes" reprovadas no G100) com proximidade
-      // de reconhecimento dentro do cone retrato do slot real (≤ ~10°).
-      // homeR ~0,28×along: a vitrine não deriva para fora do retrato
+    // Reconciliação #528×#522: tamanho natural (sem multiplicador de
+    // vitrine — "moscas gigantes" reprovadas no G100) com proximidade
+    // de reconhecimento dentro do cone retrato do slot real (≤ ~10°).
+    // homeR ~0,28×along: a vitrine não deriva para fora do retrato.
+    // Fase 12.2: Priadus entra na mesma gramática com as espécies do
+    // cânone W2 (mosquito do pântano, chacal, jacaré junto ao lago da
+    // vitrine, abutre em térmico baixo sobre o corredor).
+    const showcase = scenarioId === 'Priadus' ? [
+      ['mosquito', 10, 1.7, 2.8], ['mosquito', 14, -2.4, 3.9],
+      ['jackal', 20, -3.4, 5.6], ['croc', 30, -5.2, 8.4],
+      ['jackal', 32, 5.5, 9.0], ['croc', 40, 6.5, 11.2],
+    ] : [
       ['rat', 8, -1.4, 2.2], ['rat', 12, 2, 3.4], ['rat', 16, -2.8, 4.5],
       ['fly', 10, 1.7, 2.8], ['mosquito', 13, -2.2, 3.6], ['locust', 12, 2, 3.4],
       ['jackal', 22, -3.8, 6.2], ['dog', 27, 4.7, 7.6], ['jackal', 34, 5.9, 9.5],
@@ -331,7 +341,9 @@ export function faunaPlacements(layout, scenarioId, { density = 1 } = {}) {
     // Aves dentro do cone retrato e abaixo do topo do quadro (meio-FOV
     // vertical 31°), em envergadura natural (#528): proximidade faz o
     // reconhecimento — gaivota elevação ~21°, abutre ~19° sobre o corredor.
-    const bandShowcase = [['seagull', 34, -5, 13, 11], ['vulture', 40, 5, 17, 13]];
+    const bandShowcase = scenarioId === 'Priadus'
+      ? [['vulture', 40, 5, 17, 13]]
+      : [['seagull', 34, -5, 13, 11], ['vulture', 40, 5, 17, 13]];
     for (const [kind, along, lateral, height, orbit] of bandShowcase) {
       const item = items.find((i) => i.kind === kind);
       if (!item) continue;
@@ -348,7 +360,7 @@ export function faunaPlacements(layout, scenarioId, { density = 1 } = {}) {
     // Contagens/meshes inalterados; determinístico pela mesma seed.
     for (const item of items) {
       if (item.showcase || item.band) continue;
-      if (!['rat', 'jackal', 'dog', 'fly', 'mosquito', 'locust'].includes(item.kind)) continue;
+      if (!['rat', 'jackal', 'dog', 'fly', 'mosquito', 'locust', 'croc'].includes(item.kind)) continue;
       if (rng.next() >= .6) continue;
       for (let tries = 0; tries < 6; tries++) {
         const p = at(85 + rng.next() * 175, (rng.next() * 2 - 1) * 38);
