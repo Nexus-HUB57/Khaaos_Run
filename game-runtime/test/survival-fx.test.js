@@ -25,12 +25,12 @@ if (typeof globalThis.document === 'undefined') {
 
 const PRIADUS = { id: 'Priadus', survival: { type: 'TSUNAMI_WAVE', intervalSeconds: 180, durationSeconds: 40, damagePerSecond: 6, submergeBelowY: 90 } };
 const CKESALTH = { id: 'Ckesalth', survival: { type: 'VOLCANIC_LAVA', intervalSeconds: 140, durationSeconds: 35, damagePerSecond: 9, lavaBelowY: 180 } };
-const ARUKHEEA = {
-  id: 'Arukheea',
+const CIGKV = {
+  id: 'CIGKV',
   survival: {
-    type: 'KHAOS_GRAVITY', intervalSeconds: 120, durationSeconds: 30,
-    damagePerSecond: 12, gravityScale: .35, anchorRadius: 28,
-    anchors: [{ id: 'NEXUS', name: 'Nexus of Khaaos', x: 0, z: 0 }, { id: 'OESTE', name: 'Oeste', x: -40, z: 30 }],
+    type: 'KHAOS_GRAVITY', intervalSeconds: 600, durationSeconds: 30,
+    damagePerSecond: 12, gravityScale: .35, anchorRadius: 63,
+    anchors: [{ id: 'NEXUS', name: 'Nexus of Khaaos', x: 0, z: 0 }, { id: 'OESTE', name: 'Oeste', x: -212, z: 0 }],
   },
 };
 
@@ -110,8 +110,8 @@ test('idempotência: tsunamiStart duplicado NÃO duplica a superfície', () => {
 });
 
 test('anomalia KHAOS: domos nos anchors oficiais, pulso e encerramento', () => {
-  const { particles, fx } = makeFX(ARUKHEEA);
-  fx.handleEvent({ type: 'gravityAnomalyStart', durationSeconds: 30, gravityScale: .35, anchorRadius: 28, anchors: ARUKHEEA.survival.anchors });
+  const { particles, fx } = makeFX(CIGKV);
+  fx.handleEvent({ type: 'gravityAnomalyStart', durationSeconds: 30, gravityScale: .35, anchorRadius: 63, anchors: CIGKV.survival.anchors });
   assert.equal(fx.state.active, 'gravity');
   assert.equal(fx.state.domes, 2, 'um domo por anchor');
   fx.update(1 / 30, 0);
@@ -130,7 +130,11 @@ test('anomalia KHAOS: domos nos anchors oficiais, pulso e encerramento', () => {
 });
 
 test('acidRain: drizzle por evento, decai sozinho', () => {
-  const { particles, fx } = makeFX({ id: 'CIGKV' });
+  const { scene, particles, fx } = makeFX({ id: 'Barburhen' });
+  // Veredito Lucas (#518): drizzle só na área de risco — foco fora da zona
+  scene.userData.playerFocus = { x: 160, z: 0 };
+  scene.userData.ringState = { x: 0, z: 0, radius: 100 };
+  scene.userData.safeZone = scene.userData.ringState;
   fx.handleEvent({ type: 'acidRain', damage: 1, intervalSeconds: 10 });
   assert.ok(fx.state.acidT > 0, 'drizzle ativo');
   for (let i = 0; i < 20; i++) { fx.update(1 / 30, i / 30); particles.update(1 / 30); }
@@ -263,8 +267,8 @@ test('Fase 26/42: fumaça/esporos e gravidade abastecem os marcos com o MESMO co
   for (let i = 0; i < 10; i++) spore.fx.update(1 / 30, i / 30);
   assert.equal(spore.pushes.at(-1).kind, 'spore');
   assert.ok(spore.pushes.at(-1).boost > 0, 'boost da neblina começa a subir');
-  const grav = makeFXWithLandmarks(ARUKHEEA);
-  grav.fx.handleEvent({ type: 'gravityAnomalyStart', durationSeconds: 30, anchors: ARUKHEEA.survival.anchors, anchorRadius: 28 });
+  const grav = makeFXWithLandmarks(CIGKV);
+  grav.fx.handleEvent({ type: 'gravityAnomalyStart', durationSeconds: 30, anchors: CIGKV.survival.anchors, anchorRadius: 63 });
   grav.fx.update(1 / 30, 0);
   grav.fx.update(1 / 30, 1 / 30);
   assert.equal(grav.pushes.at(-1).kind, 'gravity');

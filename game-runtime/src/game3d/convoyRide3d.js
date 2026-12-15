@@ -33,6 +33,13 @@
 // colete/pele por instanceColor — a lição da Fase 9a (torso tingido pela
 // carcaça lia como "bola dourada") não se repete aqui.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'; // bancos de ripas fundidas da carroceria
+// Upgrade avatares/vagão (2026-12-14) — gramática ÚNICA do passageiro
+// (comboio + trem): tronco de operativo com colete, capacete, bota, luva.
+import {
+  passengerMaterials, passengerGeometries,
+  paintPassenger, passengerColorsNeedUpdate,
+} from './passenger3d.js';
 import { resolveTrainTheme } from '../shared/zuTrainTheme.js';
 import {
   ZU_CONVOY, LAST_TRUCK_STOP_MS, convoyDoorWindowOpen, convoyPoseAtInto,
@@ -47,6 +54,10 @@ import {
 } from '../shared/zuRideFx.js';
 // Evento aleatório do ring (SSOT — estados puros, mesma gramática do trem)
 import { zuEventStateAt } from '../shared/zuInterior.js';
+// Relevo (Fase 23): a rota P0 sai da zona plana e a cauda da coluna de
+// 88 m cai nas colinas — o grupo acompanha o terreno (elevação + pitch),
+// senão os caminhões traseiros afundam (até 6 m no seed do reteste 10-12).
+import { terrainHeightAt } from './terrain3d.js';
 
 const FLOOR_Y = ZU_CONVOY.BED_FLOOR_Y; // 1,35 — piso da carroceria
 const EYE_Y = 1.5;                     // altura do olhar dentro da carroceria
@@ -84,6 +95,9 @@ export class ConvoyRide {
     this._eventState = 'idle'; this.eventShake = 0;
     this.audio = audio;
     this._qSpin = new THREE.Quaternion();
+    this._qYaw = new THREE.Quaternion();
+    this._qPitch = new THREE.Quaternion();
+    this._AXIS_Y = new THREE.Vector3(0, 1, 0);
     this._qBase = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
     this._AXIS_Z = new THREE.Vector3(0, 0, 1);
     this._dummy = new THREE.Object3D();
@@ -108,13 +122,19 @@ export class ConvoyRide {
     this.group.userData.noCamBlock = true; // a câmera própria não colide com o comboio
     this.#build();
     scene.add(this.group);
+    // Quadro 0 já correto: o grupo nasce na pose P0, sobre o terreno — sem
+    // ele, o primeiro frame teria o grupo na origem (0,0,0) e a câmera no P0.
+    this._terrainLift = 0;
+    this._terrainPitch = 0;
+    this.#placeGroup(this.pose);
   }
 
   #build() {
     const g = this.group;
     const T = this.theme;
     const STEEL = mat(T.body, { metal: T.bodyMetal, rough: T.bodyRough }); // carcaça do mundo
-    const OPERATIVE = mat(0x8f97a3, { metal: .82, rough: .34 }); // base neutra dos operativos (sempre)
+    const PM = passengerMaterials(); // tronco fosco de tecido/colete (era tubo metálico metal .82)
+    const OPERATIVE = PM.OPERATIVE; // base neutra dos operativos (sempre)
     const DARK = mat(0x22262d, { metal: .5, rough: .62 });
     const CHASSIS = mat(0x191b1f, { metal: .6, rough: .5 }); // aço do chassi/para-choques (Fase 16)
     const AMBER = mat(T.livery, { metal: .45, rough: .4, emissive: T.liveryEmissive, emissiveIntensity: .5 });
@@ -123,7 +143,7 @@ export class ConvoyRide {
     const GLASS = mat(T.glass, { metal: .55, rough: .14, emissive: T.glassEmissive, emissiveIntensity: .3, opacity: .35 });
     const RUBBER = mat(0x14161a, { metal: .05, rough: .95 });
     const FLOOR_C = mat(0x3a3f49, { metal: .3, rough: .7 });
-    const PEOPLE = mat(0xffffff, { metal: .02, rough: .75 }); // cor por INSTÂNCIA (colete/pele)
+    const PEOPLE = PM.PEOPLE; // pele/uniforme foscos, cor por INSTÂNCIA (passenger3d.js)
     const PANEL = mat(this.dressing.panel, { metal: .6, rough: .55 });
     const BENCH = mat(this.dressing.benchMetal, { metal: .7, rough: .5 });
     const BENCHSLAT = mat(this.dressing.benchSlat, { metal: .6, rough: .55 });
@@ -153,28 +173,24 @@ export class ConvoyRide {
       headlight: new THREE.BoxGeometry(0.08, 0.18, 0.3),
       taillight: new THREE.BoxGeometry(0.08, 0.18, 0.3),
       exhaust: new THREE.CylinderGeometry(0.07, 0.07, 1.6, 8),
-      benchBase: new THREE.BoxGeometry(ZU_CONVOY.BENCH_LEN_M, 0.12, 0.78),
-      benchBack: new THREE.BoxGeometry(ZU_CONVOY.BENCH_LEN_M, 0.55, 0.08),
+      // banco de RIPAS fundidas (mesma gramática do trem — chapa lisa não)
+      benchBase: mergeGeometries([
+        ...[-0.26, 0, 0.26].map((dz) => new THREE.BoxGeometry(ZU_CONVOY.BENCH_LEN_M, 0.07, 0.20).translate(0, 0.025, dz)),
+        new THREE.BoxGeometry(ZU_CONVOY.BENCH_LEN_M, 0.12, 0.06).translate(0, 0, 0.36),
+        new THREE.BoxGeometry(ZU_CONVOY.BENCH_LEN_M, 0.12, 0.06).translate(0, 0, -0.36),
+      ]),
+      benchBack: mergeGeometries([
+        ...[-0.18, 0, 0.18].map((dy) => new THREE.BoxGeometry(ZU_CONVOY.BENCH_LEN_M, 0.13, 0.06).translate(0, dy, 0)),
+        ...[-2.4, -1.2, 0, 1.2, 2.4].map((dx) => new THREE.BoxGeometry(0.09, 0.55, 0.08).translate(dx, 0, -0.01)),
+      ]),
       benchLeg: new THREE.BoxGeometry(0.12, 0.24, 0.7),
       benchMarker: new THREE.BoxGeometry(0.5, 0.03, 0.12),
-      torso: new THREE.CylinderGeometry(0.30, 0.24, 0.68, 10),
-      head: new THREE.SphereGeometry(0.15, 10, 8),
-      helmet: new THREE.SphereGeometry(0.165, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5),
-      pelvis: new THREE.SphereGeometry(0.17, 10, 8),
-      thigh: new THREE.CapsuleGeometry(0.082, 0.2, 3, 8),
-      shin: new THREE.CapsuleGeometry(0.062, 0.26, 3, 8),
-      foot: new THREE.BoxGeometry(0.11, 0.07, 0.22),
-      upperArm: new THREE.CapsuleGeometry(0.055, 0.17, 3, 8),
-      forearm: new THREE.CapsuleGeometry(0.05, 0.15, 3, 8),
-      hand: new THREE.SphereGeometry(0.048, 8, 6),
+      // Passageiro do Zu — gramática compartilhada (passenger3d.js)
+      ...passengerGeometries(),
       smokePuff: new THREE.SphereGeometry(0.5, 8, 6),
       fireFlame: new THREE.ConeGeometry(0.35, 0.9, 8),
       dustPuff: new THREE.SphereGeometry(0.6, 8, 6),
     };
-    geo.torso.scale(1, 1, 0.62);
-    geo.head.scale(1, 1.18, 1.05);
-    geo.helmet.scale(1, 1.18, 1.05);
-    geo.pelvis.scale(1.25, 0.85, 1.05);
     geo.arch.rotateY(Math.PI / 2); // meio-toro no plano ZY (arco sobre a carroceria)
     geo.canvasRoll.rotateZ(Math.PI / 2); // eixo ao longo de X
     this._geo = geo;
@@ -209,11 +225,11 @@ export class ConvoyRide {
     put('benchMarker', N * ZU_CONVOY.TRUCK_CAPACITY, geo.benchMarker, MARKER);
     put('torso', N * ZU_CONVOY.TRUCK_CAPACITY, geo.torso, OPERATIVE);
     put('head', N * ZU_CONVOY.TRUCK_CAPACITY, geo.head, PEOPLE);
-    put('helmet', N * ZU_CONVOY.TRUCK_CAPACITY, geo.helmet, DARK);
-    put('pelvis', N * ZU_CONVOY.TRUCK_CAPACITY, geo.pelvis, DARK);
-    put('thigh', N * ZU_CONVOY.TRUCK_CAPACITY * 2, geo.thigh, DARK);
-    put('shin', N * ZU_CONVOY.TRUCK_CAPACITY * 2, geo.shin, DARK);
-    put('foot', N * ZU_CONVOY.TRUCK_CAPACITY * 2, geo.foot, DARK);
+    put('helmet', N * ZU_CONVOY.TRUCK_CAPACITY, geo.helmet, PM.DARK);
+    put('pelvis', N * ZU_CONVOY.TRUCK_CAPACITY, geo.pelvis, PEOPLE); // uniforme/bota por instância
+    put('thigh', N * ZU_CONVOY.TRUCK_CAPACITY * 2, geo.thigh, PEOPLE); // uniforme/bota por instância
+    put('shin', N * ZU_CONVOY.TRUCK_CAPACITY * 2, geo.shin, PEOPLE); // uniforme/bota por instância
+    put('foot', N * ZU_CONVOY.TRUCK_CAPACITY * 2, geo.foot, PEOPLE); // uniforme/bota por instância
     put('upperArm', N * ZU_CONVOY.TRUCK_CAPACITY * 2, geo.upperArm, PEOPLE);
     put('forearm', N * ZU_CONVOY.TRUCK_CAPACITY * 2, geo.forearm, PEOPLE);
     put('hand', N * ZU_CONVOY.TRUCK_CAPACITY * 2, geo.hand, PEOPLE);
@@ -288,8 +304,6 @@ export class ConvoyRide {
     }
 
     // ---- operativos: marcadores + anatomia sentada (100 lugares) ----
-    const vestColors = [0x4a6b8a, 0x6b4a4a, 0x506b4a, 0x5a4a6b, 0x6b5f4a, 0x44596b, 0x6b6b4a];
-    const skinColors = [0xd9a06b, 0x8a5a3b, 0xe8b98a];
     const cTmp = new THREE.Color();
     this._occupiedSeats = occupiedConvoySeats(this.operativeCount).map((st) => ({
       ...st, g: st.index, wx: TRUCK_CX(st.truck),
@@ -318,24 +332,23 @@ export class ConvoyRide {
         continue;
       }
       const an = convoySeatAnatomyPose(st.seat, 0, FLOOR_Y);
-      const seatHex = vestColors[gIdx % vestColors.length];
-      const skinHex = skinColors[gIdx % skinColors.length];
+      // tronco gira com a face: placa do colete/coldre direcionais (frente −z)
       dummy.position.set(st.wx + st.sx, FLOOR_Y + 0.65, st.sz);
-      dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix();
+      dummy.rotation.set(0, st.face >= 0 ? Math.PI : 0, 0);
+      dummy.scale.setScalar(1); dummy.updateMatrix();
       bucket.torso.setMatrixAt(gIdx, dummy.matrix);
-      bucket.torso.setColorAt(gIdx, cTmp.setHex(seatHex));
+      paintPassenger(bucket, gIdx, cTmp); // colete/pele/uniforme/luva/bota
+      // Reteste 10-12 (achado 3) — a cabeça/capacete OLHA para a face do
+      // lugar (ry = π p/ face +1): a viseira e o nariz esculpido são
+      // direcionais (frente −z) e a matriz antiga usava só o headYaw
+      // (±.16), então a fileira −Z (face +1, METADE dos passageiros)
+      // andava com a viseira NA NUCA e a pele nua para o corredor — a
+      // bola dourada que o celular via. O capacete segue a MESMA matriz.
       dummy.position.set(st.wx + st.sx, FLOOR_Y + 1.14, st.sz);
+      dummy.rotation.set(0, st.face >= 0 ? Math.PI : 0, 0);
       dummy.updateMatrix();
       bucket.head.setMatrixAt(gIdx, dummy.matrix);
-      bucket.head.setColorAt(gIdx, cTmp.setHex(skinHex));
       bucket.helmet.setMatrixAt(gIdx, dummy.matrix);
-      // braços = colete, antebraços/mãos = pele (mesma gramática do trem)
-      bucket.upperArm.setColorAt(gIdx * 2, cTmp.setHex(seatHex));
-      bucket.upperArm.setColorAt(gIdx * 2 + 1, cTmp.setHex(seatHex));
-      bucket.forearm.setColorAt(gIdx * 2, cTmp.setHex(skinHex));
-      bucket.forearm.setColorAt(gIdx * 2 + 1, cTmp.setHex(skinHex));
-      bucket.hand.setColorAt(gIdx * 2, cTmp.setHex(skinHex));
-      bucket.hand.setColorAt(gIdx * 2 + 1, cTmp.setHex(skinHex));
       this.#writePart(bucket.pelvis, gIdx, an.parts.pelvis, st.wx);
       for (const i of [0, 1]) {
         this.#writePart(bucket.thigh, gIdx * 2 + i, an.parts[i === 0 ? 'thighL' : 'thighR'], st.wx);
@@ -346,11 +359,7 @@ export class ConvoyRide {
         this.#writePart(bucket.hand, gIdx * 2 + i, an.parts[i === 0 ? 'handL' : 'handR'], st.wx);
       }
     }
-    if (bucket.torso.instanceColor) bucket.torso.instanceColor.needsUpdate = true;
-    if (bucket.head.instanceColor) bucket.head.instanceColor.needsUpdate = true;
-    if (bucket.upperArm.instanceColor) bucket.upperArm.instanceColor.needsUpdate = true;
-    if (bucket.forearm.instanceColor) bucket.forearm.instanceColor.needsUpdate = true;
-    if (bucket.hand.instanceColor) bucket.hand.instanceColor.needsUpdate = true;
+    passengerColorsNeedUpdate(bucket);
     // contagens REAIS da anatomia (#writePart/setZero escrevem matrizes SEM
     // incrementar o count — o render exige o count explícito por coletor)
     const N_SEATS = N * ZU_CONVOY.TRUCK_CAPACITY; // 100 lugares (5 caminhões × 20)
@@ -428,6 +437,27 @@ export class ConvoyRide {
     this.collectors = bucket; // coletores inspecionáveis (testes/debug — 1 draw call cada)
   }
 
+  // Posiciona o grupo na pose pura + relevo. A pose x/z é a SSOT (idêntica
+  // à autoridade — o contrato dos testes); o y e a inclinação seguem o
+  // terreno: elevação na pose do líder + pitch pela rampa líder→cauda
+  // (88 m). Sem isto a cauda da coluna afunda nas colinas fora da zona
+  // plana: no seed do reteste 10-12 os caminhões 2–4 ficavam 4,4–6,3 m
+  // ABAIXO do terreno no início da viagem — invisíveis mesmo com a câmera
+  // certa. O pitch é sobre o eixo lateral LOCAL (quaternion yaw×pitch):
+  // φ negativo levanta a cauda (local −X) quando o terreno atrás é mais
+  // alto. Custo: 2 terrainHeightAt por chamada (função pura, ~µs).
+  #placeGroup(pose) {
+    const { ux, uz } = this.routeFrame;
+    const hL = terrainHeightAt(pose.x, pose.z, this.worldId);
+    const hT = terrainHeightAt(pose.x - ux * 88, pose.z - uz * 88, this.worldId);
+    this._terrainLift = hL;
+    this._terrainPitch = -Math.atan2(hT - hL, 88);
+    this.group.position.set(pose.x, hL + (this.bounceY ?? 0), pose.z);
+    this._qYaw.setFromAxisAngle(this._AXIS_Y, this.routeFrame.heading);
+    this._qPitch.setFromAxisAngle(this._AXIS_Z, this._terrainPitch);
+    this.group.quaternion.copy(this._qYaw).multiply(this._qPitch);
+  }
+
   // Escrita de UMA parte anatômica no InstancedMesh (Euler → matriz).
   // `dx` desloca a parte ao longo do comboio (caminhão t ≠ 0).
   #writePart(im, index, part, dx = 0) {
@@ -458,13 +488,11 @@ export class ConvoyRide {
     this.muretaOpenT += (want - this.muretaOpenT) * Math.min(1, dt * 2.6);
     // pose pura compartilhada (idêntica à autoridade) + balanço de estrada
     const pose = convoyPoseAtInto(this.elapsedMs, this.route, this.pose);
-    this.group.position.set(pose.x, 0, pose.z);
-    this.group.rotation.y = this.routeFrame.heading;
     this._speedNorm = trainSpeedNormAt(this.elapsedMs, this.routeFrame.len);
     this.sway = (Math.sin(this.elapsedMs / 1000 * 2.2) * 0.022 + Math.sin(this.elapsedMs / 1000 * 5.1) * 0.008) * (0.3 + 0.7 * this._speedNorm);
     this._bounce *= Math.exp(-dt * 7);
     this.bounceY = -0.035 * this._bounce;
-    this.group.position.y = this.bounceY;
+    this.#placeGroup(pose); // pose + relevo (elevação do líder + pitch da coluna)
     this.#updateRideFx(traveledAt(this.elapsedMs, this.routeFrame.len));
     // — SOM PROCEDURAL (audio injetado; mock-safe com ?. — sem clack de
     // trilho: o comboio rola em terra — rumble + buzina + freio)
@@ -520,12 +548,12 @@ export class ConvoyRide {
         const g = st.g;
         const br = seatBreathAt(g, el);
         dummy.position.set(st.wx + st.sx, FLOOR_Y + 0.65 + br.bobY, st.sz);
-        dummy.rotation.set(0, 0, 0);
+        dummy.rotation.set(0, st.face >= 0 ? Math.PI : 0, 0); // colete p/ a face do lugar
         dummy.scale.setScalar(1);
         dummy.updateMatrix();
         this._torsoIM.setMatrixAt(g, dummy.matrix);
         dummy.position.set(st.wx + st.sx, FLOOR_Y + 1.14 + br.bobY * 1.15, st.sz);
-        dummy.rotation.set(0, br.headYaw, 0);
+        dummy.rotation.set(0, (st.face >= 0 ? Math.PI : 0) + br.headYaw, 0); // viseira/nariz p/ a face do lugar (achado 3)
         dummy.updateMatrix();
         this._headIM.setMatrixAt(g, dummy.matrix);
         if (this._helmetIM) this._helmetIM.setMatrixAt(g, dummy.matrix);
@@ -677,8 +705,7 @@ export class ConvoyRide {
     this._bounce *= Math.exp(-dt * 7);
     this.bounceY = -0.035 * this._bounce;
     const { ux, uz } = this.routeFrame;
-    this.group.position.set(this.route.x1 + ux * dTrav, this.bounceY, this.route.z1 + uz * dTrav);
-    this.group.rotation.y = this.routeFrame.heading;
+    this.#placeGroup({ x: this.route.x1 + ux * dTrav, z: this.route.z1 + uz * dTrav });
     this.#updateRideFx(total);
     const A = this.audio;
     if (A) {
@@ -712,44 +739,61 @@ export class ConvoyRide {
       // POV SENTADO: os olhos do passageiro do lugar 0 (o jogador). O olhar
       // cruza a carroceria pela face do lugar e SAI POR CIMA DA MURETA:
       // salão, co-passageiros e paisagem no quadro (não há janela).
+      // O grupo acompanha o relevo — o olhar soma a elevação do líder
+      // (lugar 0 = caminhão 0), senão a câmera fica ABAIXO do piso da
+      // carroceria quando a rota sai da zona plana.
       const pose = convoyPoseAtInto(this.elapsedMs, this.route, this.pose);
       const { ux, uz, rx, rz } = this.routeFrame;
       const v = convoyEyeLocal(this.elapsedMs, 0, FLOOR_Y);
+      const lift = this._terrainLift ?? 0;
       this.cameraEye.set(
         pose.x + ux * v.eye.x + rx * v.eye.z,
-        v.eye.y + (this.sway ?? 0) + (this.bounceY ?? 0) * 0.6,
+        v.eye.y + lift + (this.sway ?? 0) + (this.bounceY ?? 0) * 0.6,
         pose.z + uz * v.eye.x + rz * v.eye.z,
       );
       camera.position.copy(this.cameraEye);
       this.cameraLook.set(
         pose.x + ux * v.look.x + rx * v.look.z,
-        v.look.y + (this.bounceY ?? 0) * 0.6,
+        v.look.y + lift + (this.bounceY ?? 0) * 0.6,
         pose.z + uz * v.look.x + rz * v.look.z,
       );
       camera.lookAt(this.cameraLook);
       camera.rotation.z += (this.sway ?? 0) * 0.6 + (this.eventShake ?? 0) * 0.03 * Math.sin(this._fxMs / 70);
       return;
     }
-    // câmera na mureta (lado +Z local = lateral SSOT do salto): vê a rota e o Ring
+    // Câmera CINEMA — UM plano para a viagem inteira: PERSEGUIÇÃO atrás
+    // da coluna (chase), em rota E na janela (portas). Reteste 10-12
+    // (21:09–21:19, tela preta na mureta): na janela a câmera ia PARA A
+    // MURETA — olho a 2,85 m olhando o corredor do salto — e o quadro
+    // virava SÓ CHÃO: o comboio inteiro saía do frustum (cabines a NDC
+    // x ≈ −1,6…−1,9, sonda Node com a ride real, seed CIGKV-3D-01), 2/3 do
+    // quadro era o solo e o resto céu/parede do anel. Em Ckesalth esse
+    // chão é basalto escuro (#37322f) sob o céu marrom-escuro e a parede
+    // de fumaça tóxica quase preta (#100d09) — o viewport lia como
+    // TOTALMENTE PRETO e só voltava no salto (handover p/ a TPS). Em
+    // Arukheea a mesma moldura ficava legível (areia pálida + céu cinza
+    // + parede teal) — por isso só Ckesalth apagou. Relevo descartado
+    // (varredura de 360 ângulos: o olho da mureta nunca fica a menos de
+    // 2,69 m do terreno) e context lost descartado (a cena voltava no
+    // salto, sem restore). A chase fica até o salto: os 5 caminhões, os
+    // operativos e o corredor de pouso à direita seguem no quadro nas
+    // duas fases, nos dois mundos. O POV interior (X) continua sendo a
+    // câmera DENTRO da carroceria.
     const pose = convoyPoseAtInto(this.elapsedMs, this.route, this.pose);
     const { ux, uz, rx, rz } = this.routeFrame;
-    const atMureta = this.phase === 'portas';
-    const localX = atMureta ? -0.5 : -2.6; // na janela: junto à mureta
-    const outZ = atMureta ? 1.45 : 0.95;   // na janela: colado ao vão de saída
-    this.cameraEye.set(
-      pose.x + ux * localX + rx * outZ,
-      FLOOR_Y + EYE_Y + (this.sway ?? 0) + (this.bounceY ?? 0) * 0.6,
-      pose.z + uz * localX + rz * outZ,
-    );
+    // Chase: 95 m atrás do líder (7 m atrás da cauda), 14 m de lado,
+    // 9 m acima do terreno no ponto da câmera; olhar no caminhão 2
+    // (40 m atrás do líder, centro da coluna). Enquadramento medido em
+    // teste (Node, seed do reteste): os 5 caminhões + cabeças dos
+    // passageiros dentro do quadro (|NDC| ≤ 0,8) nos dois mundos, em
+    // rota; robusto a aspecto (até 1:1).
+    const ex = pose.x - ux * 95 + rx * 14, ez = pose.z - uz * 95 + rz * 14;
+    const ey = terrainHeightAt(ex, ez, this.worldId) + 9;
+    const lx = pose.x - ux * 40, lz = pose.z - uz * 40;
+    const ly = terrainHeightAt(lx, lz, this.worldId) + 1.5;
+    this.cameraEye.set(ex, ey, ez);
     camera.position.copy(this.cameraEye);
-    // olhar: FORA pela mureta na janela — o corredor do SALTO CONTROLADO
-    // (lateral SSOT + avanço da rota): o jogador vê a trajetória do pouso.
-    // Em rota: vista à frente da coluna (paisagem + caminhão da frente).
-    if (atMureta) {
-      this.cameraLook.set(pose.x + rx * 13 + ux * 5, FLOOR_Y - 1.8, pose.z + rz * 13 + uz * 5);
-    } else {
-      this.cameraLook.set(pose.x + ux * 30, 1.0, pose.z + uz * 30);
-    }
+    this.cameraLook.set(lx, ly, lz);
     camera.lookAt(this.cameraLook);
     camera.rotation.z += (this.sway ?? 0) * 0.6 + (this.eventShake ?? 0) * 0.03 * Math.sin(this._fxMs / 70);
   }

@@ -96,136 +96,54 @@ TArray<FBarburhenEnvironmentMarker> UKhaaosBarburhenMapData::GetMarkersByType(EB
 
 void UKhaaosBarburhenMapData::InitializeDefaults()
 {
-    // ─── Sectors (12km x 12km = 12000 x 12000) ──────────────────────────────
+    // ─── Sectors (50km x 50km; origem no Parque Abandonado) ─────────────────
 
     Sectors.Empty();
 
-    // Industrial (2/10 = 20%)
+    // Área Urbana e Comercial (2/8 = 25% do perímetro lógico)
+    FBarburhenSector UrbanCommercial;
+    UrbanCommercial.SectorName = TEXT("UrbanCommercial");
+    UrbanCommercial.MapFraction = 0.25f;
+    UrbanCommercial.BoundsMin = FVector(-25000.0f, -25000.0f, 0.0f);
+    UrbanCommercial.BoundsMax = FVector(-6250.0f, 25000.0f, 800.0f);
+    UrbanCommercial.bIsNeutralZone = false;
+    Sectors.Add(UrbanCommercial);
+
+    // Industrial (3/8; desembarque/spawn)
     FBarburhenSector Industrial;
     Industrial.SectorName = TEXT("Industrial");
-    Industrial.MapFraction = 0.20f;
-    Industrial.BoundsMin = FVector(-6000.0f, -6000.0f, 0.0f);
-    Industrial.BoundsMax = FVector(-2400.0f, 6000.0f, 800.0f);
+    Industrial.MapFraction = 0.375f;
+    Industrial.BoundsMin = FVector(-6250.0f, -25000.0f, 0.0f);
+    Industrial.BoundsMax = FVector(3125.0f, 25000.0f, 800.0f);
     Industrial.bIsNeutralZone = false;
     Sectors.Add(Industrial);
 
-    // Residential (2/10 = 20%)
-    FBarburhenSector Residential;
-    Residential.SectorName = TEXT("Residential");
-    Residential.MapFraction = 0.20f;
-    Residential.BoundsMin = FVector(-2400.0f, -6000.0f, 0.0f);
-    Residential.BoundsMax = FVector(1200.0f, 6000.0f, 600.0f);
-    Residential.bIsNeutralZone = false;
-    Sectors.Add(Residential);
+    // Parque Abandonado (3/8; centro do anel)
+    FBarburhenSector AbandonedPark;
+    AbandonedPark.SectorName = TEXT("AbandonedPark");
+    AbandonedPark.MapFraction = 0.375f;
+    AbandonedPark.BoundsMin = FVector(3125.0f, -25000.0f, 0.0f);
+    AbandonedPark.BoundsMax = FVector(25000.0f, 25000.0f, 800.0f);
+    AbandonedPark.bIsNeutralZone = false;
+    Sectors.Add(AbandonedPark);
 
-    // Military (3/10 = 30%)
-    FBarburhenSector Military;
-    Military.SectorName = TEXT("Military");
-    Military.MapFraction = 0.30f;
-    Military.BoundsMin = FVector(1200.0f, -6000.0f, 0.0f);
-    Military.BoundsMax = FVector(6000.0f, 6000.0f, 800.0f);
-    Military.bIsNeutralZone = false;
-    Sectors.Add(Military);
-
-    // Wasteland (2/10 = 20%)
-    FBarburhenSector Wasteland;
-    Wasteland.SectorName = TEXT("Wasteland");
-    Wasteland.MapFraction = 0.20f;
-    Wasteland.BoundsMin = FVector(6000.0f, -6000.0f, 0.0f);
-    Wasteland.BoundsMax = FVector(10800.0f, 6000.0f, 400.0f);
-    Wasteland.bIsNeutralZone = false;
-    Sectors.Add(Wasteland);
-
-    // Port (1/10 = 10%)
-    FBarburhenSector Port;
-    Port.SectorName = TEXT("Port");
-    Port.MapFraction = 0.10f;
-    Port.BoundsMin = FVector(10800.0f, -6000.0f, 0.0f);
-    Port.BoundsMax = FVector(12000.0f, 6000.0f, 200.0f);
-    Port.bIsNeutralZone = false;
-    Sectors.Add(Port);
-
-    // ─── Player Spawn Points (100) ───────────────────────────────────────────
+    // ─── Player Spawn Points (8; somente no Industrial/desembarque) ─────────
 
     PlayerSpawnPoints.Empty();
 
-    // 20 spawns in Industrial
-    for (int32 i = 0; i < 20; i++)
+    // O desembarque do trem é concentrado no Setor Industrial.
+    for (int32 i = 0; i < 8; i++)
     {
         FBarburhenSpawnPoint Spawn;
         Spawn.Location = FVector(
-            FMath::RandRange(-5500.0f, -2600.0f),
-            FMath::RandRange(-5500.0f, 5500.0f),
+            FMath::RandRange(-5000.0f, 2500.0f),
+            FMath::RandRange(-22000.0f, 22000.0f),
             100.0f
         );
         Spawn.Rotation = FRotator(0.0f, FMath::RandRange(0.0f, 360.0f), 0.0f);
         Spawn.SectorName = TEXT("Industrial");
         Spawn.TeamIndex = -1;
         Spawn.Priority = 8;
-        PlayerSpawnPoints.Add(Spawn);
-    }
-
-    // 20 spawns in Residential
-    for (int32 i = 0; i < 20; i++)
-    {
-        FBarburhenSpawnPoint Spawn;
-        Spawn.Location = FVector(
-            FMath::RandRange(-2200.0f, 1000.0f),
-            FMath::RandRange(-5500.0f, 5500.0f),
-            FMath::RandRange(0.0f, 400.0f)
-        );
-        Spawn.Rotation = FRotator(0.0f, FMath::RandRange(0.0f, 360.0f), 0.0f);
-        Spawn.SectorName = TEXT("Residential");
-        Spawn.TeamIndex = -1;
-        Spawn.Priority = 6;
-        PlayerSpawnPoints.Add(Spawn);
-    }
-
-    // 30 spawns in Military
-    for (int32 i = 0; i < 30; i++)
-    {
-        FBarburhenSpawnPoint Spawn;
-        Spawn.Location = FVector(
-            FMath::RandRange(1600.0f, 5500.0f),
-            FMath::RandRange(-5500.0f, 5500.0f),
-            FMath::RandRange(0.0f, 500.0f)
-        );
-        Spawn.Rotation = FRotator(0.0f, FMath::RandRange(0.0f, 360.0f), 0.0f);
-        Spawn.SectorName = TEXT("Military");
-        Spawn.TeamIndex = -1;
-        Spawn.Priority = 10;
-        PlayerSpawnPoints.Add(Spawn);
-    }
-
-    // 20 spawns in Wasteland
-    for (int32 i = 0; i < 20; i++)
-    {
-        FBarburhenSpawnPoint Spawn;
-        Spawn.Location = FVector(
-            FMath::RandRange(6500.0f, 10500.0f),
-            FMath::RandRange(-5500.0f, 5500.0f),
-            100.0f
-        );
-        Spawn.Rotation = FRotator(0.0f, FMath::RandRange(0.0f, 360.0f), 0.0f);
-        Spawn.SectorName = TEXT("Wasteland");
-        Spawn.TeamIndex = -1;
-        Spawn.Priority = 4;
-        PlayerSpawnPoints.Add(Spawn);
-    }
-
-    // 10 spawns in Port
-    for (int32 i = 0; i < 10; i++)
-    {
-        FBarburhenSpawnPoint Spawn;
-        Spawn.Location = FVector(
-            FMath::RandRange(11000.0f, 11800.0f),
-            FMath::RandRange(-5500.0f, 5500.0f),
-            50.0f
-        );
-        Spawn.Rotation = FRotator(0.0f, FMath::RandRange(0.0f, 360.0f), 0.0f);
-        Spawn.SectorName = TEXT("Port");
-        Spawn.TeamIndex = -1;
-        Spawn.Priority = 3;
         PlayerSpawnPoints.Add(Spawn);
     }
 
@@ -318,14 +236,14 @@ void UKhaaosBarburhenMapData::InitializeDefaults()
         LootSpawnPoints.Add(Loot);
     }
 
-    // ─── ZEX Locations (30) ──────────────────────────────────────────────────
+    // ─── ZEX Locations (15; terminais do Setor Industrial) ──────────────────
 
     ZEXLocation.Empty();
-    for (int32 i = 0; i < 30; i++)
+    for (int32 i = 0; i < 15; i++)
     {
         FVector Loc = FVector(
-            FMath::RandRange(-5000.0f, 11000.0f),
-            FMath::RandRange(-5000.0f, 5000.0f),
+            FMath::RandRange(-5000.0f, 2500.0f),
+            FMath::RandRange(-22000.0f, 22000.0f),
             0.0f
         );
         ZEXLocation.Add(Loc);

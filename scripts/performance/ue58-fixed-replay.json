@@ -13,6 +13,14 @@
     "Arukheea"
   ],
   "renderProfile": "Medium",
+  "optimizationContract": {
+    "schema": "khaaos.ue58.render-config-audit/v1",
+    "configAudit": "scripts/build/audit_ue58_render_config.py",
+    "baseline": "pre-UE58_RENDER_CONTRACT-v1",
+    "applied": "UE58_RENDER_CONTRACT-v1",
+    "nativeComparisonRequired": true,
+    "successRule": "same fixed replay, same resolution and seed; all acceptance limits pass and no metric regresses beyond 5% versus baseline"
+  },
   "features": {
     "lumen": true,
     "virtualShadowMaps": true,
@@ -27,6 +35,22 @@
     "csv": true,
     "insightsTrace": true,
     "shaderPipelineCache": true
+  },
+  "metricContract": {
+    "requiredColumns": [
+      "Game Thread",
+      "Render Thread",
+      "GPU",
+      "Lumen GPU",
+      "Nanite Fallback Percent",
+      "Server Tick",
+      "Client Render",
+      "Memory Growth MB",
+      "Persistent Hitch"
+    ],
+    "baselineStatistics": ["mean", "p50", "p95", "max"],
+    "regressionTolerancePercent": 5,
+    "missingMetricPolicy": "fail_native_acceptance"
   },
   "acceptance": {
     "serverTickP95Ms": 33.33,

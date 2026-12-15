@@ -6,8 +6,9 @@
 // servidor) e reconcilia a cada snapshot — input responsivo com correção suave.
 // bootstrapOnline conecta o NetClient3D e injeta o modo online no Game3D.
 import { Game3D } from './main3d.js';
-import { NetClient3D } from './net3d.js';
-import { MATCH_TIME, WORLD, getWorldLayout, glooCollider } from './sim3d.js';
+import { NetClient3D, onlineServerUrl } from './net3d.js';
+import { WORLD, getWorldLayout, glooCollider } from './sim3d.js';
+import { matchDurationSecondsFor } from './scenarios.js';
 import { doorBoxCollider } from './interiorsPlan.js';
 import { LocalPredictor } from './predict3d.js';
 import { attachWeapon } from './entities3d.js';
@@ -22,11 +23,12 @@ const OFFLINE_RING = { x: 0, z: 0, radius: WORLD.ring.radius, target: WORLD.ring
 
 // ---------- view: snapshots → contrato da sim local ----------
 export class Sim3DView {
-  constructor() {
+  constructor(scenarioId = 'CIGKV') {
     this.online = true;
+    this.scenarioId = scenarioId; // colisão: preditor usa o layout DO MUNDO da sala
     this.seed = null;
     this.tick = 0;
-    this.time = MATCH_TIME;
+    this.time = matchDurationSecondsFor(scenarioId);
     this.over = false;
     this.started = false;
     this.aliveCount = 1;
@@ -50,7 +52,10 @@ export class Sim3DView {
       id: 'player', name: 'OPERATIVO', x: 0, y: 0, z: 150, yaw: 0, pitch: 0,
       life: 100, armor: 35, xp: 0, krc: 250, kills: 0, extracted: 0,
       weapon: 'g19', ammoMag: 15, reloadT: 0, activeSlot: 1,
-      inventory: { ammo: { '9MM': 45 }, medkit: 1, frag: 1, gloo: 1 },
+      gear: { vest: 1, helmet: 0, pack: 0 },
+      weaponAttachments: [], attachmentRarities: [], attachmentBag: [], attachmentBagRarities: [],
+      mythicStage: 0, attachStats: { magBonus: 0, spreadMul: 1, adsZoom: 1, rangeMul: 1, silenced: false },
+      inventory: { ammo: { '9MM': 45 }, medkit: 1, food: 2, water: 2, frag: 1, gloo: 1 },
       slots: { 1: 'g19' },
       alive: true, onGround: true, moving: false, sprinting: false, ads: false,
       stamina: 100, crouching: false, sliding: false, slideT: 0,
@@ -61,6 +66,7 @@ export class Sim3DView {
   applySnapshot(s) {
     if (!s) return;
     if (s.seed) this.seed = s.seed;
+    if (s.scenarioId) this.scenarioId = s.scenarioId;
     this.tick = s.tick ?? this.tick;
     this.time = s.time ?? this.time;
     this.over = s.over ?? this.over;
@@ -106,9 +112,9 @@ export class Sim3DView {
 
 // ---------- jogo online ----------
 export class OnlineGame3D extends Game3D {
-  constructor(seed, net) {
-    super(seed, { net });
-    this.view = new Sim3DView();
+  constructor(seed, net, scenarioId = 'CIGKV') {
+    super(seed, { net, scenarioId });
+    this.view = new Sim3DView(scenarioId);
     this.view.myId = net.myId;
     this.view.onSwitchSlot = (slot) => { this.pendingSlot = slot; };
     this.sim = this.view;
@@ -118,12 +124,12 @@ export class OnlineGame3D extends Game3D {
     this.onEliminated = () => this.#fetchMyCourtAta();
     // predição client-side (Fase 3): mundo local idêntico ao da sala (seed sincronizada)
     this.inputSeq = 0;
-    this.predictor = new LocalPredictor({ world: getWorldLayout(this.seed) });
+    this.predictor = new LocalPredictor({ world: getWorldLayout(this.seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV') });
     // Fase 4 — preditor enxerga Gloo Walls (colliders dinâmicos) sem mutar o layout cacheado
-    this.predictorWorld = { colliders: getWorldLayout(this.seed).colliders, floors: getWorldLayout(this.seed).floors, size: getWorldLayout(this.seed).size }; // Fase 12 — stepActorMovement lê world.size p/ o clamp (CIGKV 894)
+    this.predictorWorld = { colliders: getWorldLayout(this.seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV').colliders, floors: getWorldLayout(this.seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV').floors, size: getWorldLayout(this.seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV').size }; // Fase 12 — stepActorMovement lê world.size p/ o clamp (CIGKV 894)
     this.predictor.world = this.predictorWorld;
     this.view.onWallsChanged = (walls) => {
-      const staticColliders = getWorldLayout(this.seed).colliders;
+      const staticColliders = getWorldLayout(this.seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV').colliders;
       const active = walls.filter((w) => w.active !== false);
       this.predictorWorld.colliders = active.length
         ? staticColliders.concat(active.map(glooCollider))
@@ -291,7 +297,7 @@ export class OnlineGame3D extends Game3D {
   // Fase 25 — colliders do preditor = estáticos + gloo ativas + portas ativas
   #rebuildPredictorColliders() {
     if (!this.predictorWorld) return;
-    const layout = getWorldLayout(this.seed);
+    const layout = getWorldLayout(this.seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV');
     const staticColliders = layout.colliders;
     const gloo = (this.view.walls ?? []).filter((w) => w.active !== false).map(glooCollider);
     const doorState = new Map((this.view.doors ?? []).map((d) => [d.id, d]));
@@ -313,11 +319,11 @@ export class OnlineGame3D extends Game3D {
     this.initEntities();
     this.initCamera(); // initCamera → initPost (composer acompanha nova cena/câmera)
     // preditor acompanha o novo layout (mesma seed autoritativa) + mundo físico próprio
-    this.predictor = new LocalPredictor({ world: getWorldLayout(seed) });
-    this.predictorWorld = { colliders: getWorldLayout(seed).colliders, floors: getWorldLayout(seed).floors, size: getWorldLayout(seed).size }; // Fase 12 — stepActorMovement lê world.size p/ o clamp (CIGKV 894)
+    this.predictor = new LocalPredictor({ world: getWorldLayout(seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV') });
+    this.predictorWorld = { colliders: getWorldLayout(seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV').colliders, floors: getWorldLayout(seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV').floors, size: getWorldLayout(seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV').size }; // Fase 12 — stepActorMovement lê world.size p/ o clamp (CIGKV 894)
     this.predictor.world = this.predictorWorld;
     this.view.onWallsChanged = (walls) => {
-      const staticColliders = getWorldLayout(this.seed).colliders;
+      const staticColliders = getWorldLayout(this.seed, this.view?.scenarioId ?? this.scenario?.id ?? 'CIGKV').colliders;
       const active = walls.filter((w) => w.active !== false);
       this.predictorWorld.colliders = active.length
         ? staticColliders.concat(active.map(glooCollider))
@@ -486,22 +492,12 @@ export class OnlineGame3D extends Game3D {
 }
 
 // ---------- bootstrap ----------
-// FIX "ZU não aplicado no preview": em produção o cliente NÃO é servido pelo
-// servidor autoritativo — o preview da plataforma expõe apenas o :3000 (Next).
-// As APIs HTTP são encaminhadas por rewrites do Next; o UPGRADE de WebSocket,
-// porém, não é proxyável pelo Next. O roteador de borda da plataforma encami-
-// nha WS quando a requisição carrega ?XTransformPort=<porta> (padrão do
-// Caddyfile da plataforma). Em host não-local, o WS anexa o query e passa a
-// alcançar o servidor autoritativo — snapshots, trem do ZU e matchmaking.
-export function onlineServerUrl() {
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const local = ['localhost', '127.0.0.1', '0.0.0.0', ''].includes(location.hostname);
-  const tp = new URLSearchParams(location.search).get('XTransformPort');
-  const edge = tp || (!local ? '8787' : ''); // explícito > preview (borda) > local
-  // SEM barra final: NetClient3D concatena `${url}/ws?token=…` e o roteador de
-  // borda casa `query XTransformPort=*` em qualquer posição do query.
-  return `${proto}://${location.host}${edge ? `?XTransformPort=${edge}` : ''}`;
-}
+// onlineServerUrl vive em net3d.js (módulo importável em teste, sem DOM/WebGL)
+// e devolve a origem WS limpa da própria página — sem o antigo
+// ?XTransformPort=8787, que empurrava o /ws para dentro da query string e
+// matava o online em produção (pathname `/` nunca casa location /ws).
+// Re-exportado aqui para preservar a API pública deste módulo.
+export { onlineServerUrl };
 
 export function bootstrapOnline() {
   const net = new NetClient3D({ url: onlineServerUrl() });

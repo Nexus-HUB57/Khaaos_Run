@@ -130,6 +130,50 @@ test("permite resume e ignora close atrasado do socket antigo", async () => {
   assert.equal(state.room?.players?.[0]?.isConnected, true);
 });
 
+test("resume replaya eventos após o cursor e pede snapshot fora da janela", async () => {
+  const first = await join("replay-user");
+  const room = (manager as any).rooms.get(first.roomId);
+  const initialState = first.messages.find((message) => (message as { type?: string }).type === "room_state") as { sequence?: number };
+  assert.equal(initialState.sequence, 1);
+
+  (manager as any).broadcast(room, { type: "countdown", seconds: 3 });
+  manager.onDisconnect("replay-user", first.socket);
+
+  const replayed = fakeSocket();
+  (manager as any).resumeRoom("replay-user", replayed.socket, first.roomId, 1);
+  const replayEvent = replayed.messages.find((message) => (message as { type?: string }).type === "room_event") as { seq?: number; event?: { type?: string } };
+  assert.equal(replayEvent.seq, 2);
+  assert.equal(replayEvent.event?.type, "countdown");
+  await (manager as any).handleMessage("replay-user", "replay-user", replayed.socket, {
+    type: "room_ack",
+    roomId: first.roomId,
+    seq: 2,
+  });
+  assert.equal(room.eventReplay.acknowledged, 2);
+  assert.deepEqual(replayed.messages.at(-1), {
+    type: "room_replay_complete",
+    roomId: first.roomId,
+    latestSequence: 3,
+    replayed: 1,
+    snapshotRequired: false,
+  });
+
+  for (let index = 0; index < 256; index += 1) {
+    (manager as any).broadcast(room, { type: "countdown", seconds: index % 10 });
+  }
+  const latestSequence = room.eventReplay.latestSequence;
+  const snapshotFallback = fakeSocket();
+  (manager as any).resumeRoom("replay-user", snapshotFallback.socket, first.roomId, 0);
+  assert.ok(snapshotFallback.messages.some((message) => (message as { type?: string }).type === "room_state"));
+  assert.deepEqual(snapshotFallback.messages.at(-1), {
+    type: "room_replay_complete",
+    roomId: first.roomId,
+    latestSequence,
+    replayed: 0,
+    snapshotRequired: true,
+  });
+});
+
 test("rejeita ingresso em sala cheia", async () => {
   const first = await join("capacity-host");
   const room = (manager as any).rooms.get(first.roomId);

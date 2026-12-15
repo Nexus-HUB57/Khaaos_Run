@@ -122,6 +122,7 @@ export function buildMicroDetailMaps(preset = 'fabric', seed = 1, size = 128) {
   const tex = (c, srgb = false) => {
     const t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4; // micro-detalle é close-up: 4× basta, sem pagar 8×
     t.repeat.set(p.repeat, p.repeat);
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     return t;

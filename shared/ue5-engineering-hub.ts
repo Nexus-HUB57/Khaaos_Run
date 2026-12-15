@@ -82,7 +82,7 @@ export const KHAAOS_NIAGARA_SYSTEMS: NiagaraSystemDescriptor[] = [
     lifetimeSeconds: 3.5,
     colorHex: "#00f0ff",
     significanceRank: 1,
-    description: "Onda radial eletromagnética de calibração no domo CIGKV (varredura anti-camping a cada 180s).",
+    description: "Onda radial eletromagnética de calibração no domo CIGKV (varredura anti-camping a cada 600s).",
   },
   {
     id: "NS_AcidRain_Barburhen",
@@ -236,8 +236,8 @@ export const KHAAOS_WORLD_3D_BUNDLES: Record<WorldId, World3DAssetBundle> = {
     maxPlayers: 100,
     ringStartRadiusMeters: 1000,
     ringEndRadiusMeters: 60,
-    ringCloseSeconds: 600,
-    hazardFormulaSummary: "Pulso Khaaos EMP a cada 180s (1.5 DPS fora dos domos blindados) + 1000 KRC iniciais no Zu 1",
+    ringCloseSeconds: 10800,
+    hazardFormulaSummary: "Pulso Khaaos EMP a cada 600s (1.5 DPS fora dos domos blindados) + 1000 KRC iniciais no Zu 1",
     sectors: [
       { id: "ArmoryHub", name: "Pátio de Armamento", fraction: "1/8", centerMeters: [-450, -450, 10], extentMeters: [250, 250, 40] },
       { id: "ProvingGrounds", name: "Setor de Testes Urbano", fraction: "3/8", centerMeters: [250, -250, 18], extentMeters: [480, 420, 65] },

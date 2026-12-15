@@ -3,8 +3,9 @@
 // Cobre: SSOT de temas (src/shared/zuTrainTheme.js — paleta P1 por mundo),
 // TrainRide com worldId (só cor/luz — geometria, protocolo e orçamento
 // intactos), ZuStation com scenarioId (antes aceito e ignorado) e a
-// coerência do portal (modo zu_portal_v1 NÃO muda; só a identidade do
-// transporte — cor/rótulo do tema — aparece no rádio).
+// coerência do transporte por mundo. Decisão do Lucas (2026-12-09): trem
+// nos 4 mundos — o modo portal sai; os temas da #454 passam a aparecer
+// ao vivo fora do CIGKV (antes o portal carregava só a cor/rótulo).
 //
 // Contratos pinados:
 //   • CIGKV default = aparência EXATA pré-Fase 6 (aço 0x8f97a3, âmbar
@@ -164,12 +165,14 @@ test('F6 — TrainRide veste o tema do mundo: carcaça, lituraria, stripe, vidro
     const seat = new THREE.Color(t.seatPlayer);
     assert.ok(Math.abs(arr[0] - seat.r) < 1e-4 && Math.abs(arr[1] - seat.g) < 1e-4 && Math.abs(arr[2] - seat.b) < 1e-4,
       `${id}: lugar 0 na cor do mundo (0x${t.seatPlayer.toString(16)})`);
-    // passageiros NÃO são tingidos pela carcaça: base neutra sempre
-    // (tronco cônico .30/.24/.68, 10 segmentos — a calota é 1.7/16.1/14).
+    // passageiros NÃO são tingidos pela carcaça: base neutra sempre.
+    // Upgrade avatares (2026-12-14): tronco fundido de operativo, base
+    // neutra clara fosca 0xa7aeb8 (não o aço metálico da carcaça).
     // Fase 9a: 1 torso por lugar do protocolo (100), não 1 por vagão (10).
-    const torso = instanced.find((im) => im.geometry?.type === 'CylinderGeometry'
-      && im.geometry?.parameters?.height === 0.68 && im.geometry?.parameters?.radialSegments === 10
-      && im.count === W * ZU_TRAIN.WAGON_CAPACITY && im.material?.color?.getHex() === 0x8f97a3);
+    const torso = ride.collectors.torso;
+    assert.equal(torso.count, W * ZU_TRAIN.WAGON_CAPACITY, `${id}: 100 torsos do protocolo`);
+    assert.equal(torso.material.color.getHex(), 0xa7aeb8, `${id}: base neutra clara`);
+    assert.ok(torso.material.metalness <= .1, `${id}: tronco fosco`);
     assert.ok(torso, `${id}: torso dos operativos com base neutra (colete por instanceColor)`);
     ride.dispose();
   }
@@ -247,23 +250,23 @@ test('F6 — estação: geometria/zonas canônicas idênticas em todo mundo (só
   ref.dispose();
 });
 
-// ---------- 4. Portal: modo NÃO muda, identidade sim ----------
-// Comboio: Ckesalth e Arukheea SAÍRAM do portal (zu_convoy_v1) — o portal
-// fica só em Barburhen e Priadus. O teste trava a decisão: quem mudar o
-// transporte de um mundo precisa atualizar este teste junto.
+// ---------- 4. Trem em Barburhen e Priadus (decisão 09-12): modo trem, tema próprio ----------
 
-test('F6 — fora do CIGKV o modo continua portal (zu_portal_v1) E o tema existe', () => {
+test('F6 — Barburhen e Priadus entram de trem (decisão 09-12) E o tema existe', () => {
   for (const id of ['Barburhen', 'Priadus']) {
-    const sim = new KhaaosSim3D({ seed: 'ZU-F6-PORTAL', botCount: 0, scenarioId: id });
+    const sim = new KhaaosSim3D({ seed: 'ZU-F6-TRAIN', botCount: 0, scenarioId: id });
     sim.start('belt');
     const ingress = sim.events.find((event) => event.type === 'zuIngress');
-    assert.equal(sim.entryProtocol, 'zu_portal_v1', `${id}: modo portal intacto`);
-    assert.equal(ingress.mode, 'portal', `${id}: evento portal intacto`);
-    assert.equal(sim.trainT, null, `${id}: sem trem, sem salto`);
-    // a identidade do transporte existe mesmo sem trem: portal tem cor/rótulo próprios
+    assert.equal(sim.entryProtocol, 'zu_train_v1', `${id}: modo trem (portal aposentado)`);
+    assert.equal(ingress.mode, 'train', `${id}: evento trem`);
+    assert.equal(sim.trainT, 0, `${id}: viagem a bordo desde o start`);
+    // a identidade do transporte agora aparece ao vivo no trem (antes só
+    // a cor/rótulo do portal, que nunca tinha trem): portal tem cor/rótulo
+    // próprios por mundo, e o trem veste livery/stripe do mundo.
     const t = resolveTrainTheme(id);
     assert.ok(t.portal.accent !== ZU_TRAIN_THEMES.CIGKV.portal.accent, `${id}: portal com acento próprio`);
     assert.ok(t.portal.label.length > 0, `${id}: portal com rótulo p/ o rádio`);
+    assert.ok(t.livery !== ZU_TRAIN_THEMES.CIGKV.livery, `${id}: lituraria própria do trem`);
   }
   const cigkv = new KhaaosSim3D({ seed: 'ZU-F6-TRAIN', botCount: 0, scenarioId: 'CIGKV' });
   cigkv.start('belt');

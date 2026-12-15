@@ -8,6 +8,8 @@ const {
   PHASE_COUNT,
   PHASE_SECONDS,
   TOTAL_SECONDS,
+  phaseSecondsFor,
+  totalSecondsFor,
   ARENA_RING_START,
   ARENA_RING_FLOOR,
   canonFraction,
@@ -20,7 +22,7 @@ const {
   normalizeWorldId,
 } = await import('../src/game3d/safeZone.js');
 
-test('F61 · 5 mundos com 5 fases × 120 s = 600 s', () => {
+test('F61 · CIGKV usa 5 fases × 2160 s; W1–W4 preservam 5 × 120 s', () => {
   assert.equal(Object.keys(CANON_PHASES).length, 5);
   assert.equal(PHASE_COUNT * PHASE_SECONDS, TOTAL_SECONDS);
   for (const phases of Object.values(CANON_PHASES)) {
@@ -30,6 +32,12 @@ test('F61 · 5 mundos com 5 fases × 120 s = 600 s', () => {
       assert.ok(p.dps > 0);
       assert.ok(p.name.length > 0);
     }
+  }
+  assert.equal(phaseSecondsFor('CIGKV'), 2160);
+  assert.equal(totalSecondsFor('CIGKV'), 10800);
+  for (const id of ['Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']) {
+    assert.equal(phaseSecondsFor(id), 120);
+    assert.equal(totalSecondsFor(id), 600);
   }
 });
 
@@ -48,8 +56,10 @@ test('F61 · arenaRadiusFor projeta fração sobre [floor, start] DO MUNDO (Fase
   }
   // fase 2 do CIGKV (5× área): fração .45 → 94 + .45×286 = 222.7
   assert.ok(Math.abs(arenaRadiusFor('CIGKV', 2) - (94 + .45 * 286)) < 1e-9);
-  // demais mundos intactos (escala 1×): Barburhen fase 2 = 42 + .4×128 = 93.2
-  assert.ok(Math.abs(arenaRadiusFor('Barburhen', 2) - (42 + .4 * 128)) < 1e-9);
+  // Fase 12.1: Barburhen 5× área — fase 2 = 94 + .4×286 = 208.4
+  assert.ok(Math.abs(arenaRadiusFor('Barburhen', 2) - (94 + .4 * 286)) < 1e-9);
+  // Fase 12.2: Priadus 5× área — fase 2 = 94 + (750/1750)×286
+  assert.ok(Math.abs(arenaRadiusFor('Priadus', 2) - (94 + (750 / 1750) * 286)) < 1e-9);
 });
 
 test('F61 · scheduleFor: janelas contíguas 0/120/240/360/480 e contínuas', () => {
@@ -59,8 +69,8 @@ test('F61 · scheduleFor: janelas contíguas 0/120/240/360/480 e contínuas', ()
     assert.equal(sched[0].radiusFrom, arenaRingStartFor(id));
     for (let i = 1; i < 5; i++) {
       assert.ok(Math.abs(sched[i].radiusFrom - sched[i - 1].radius) < 1e-9);
-      assert.equal(sched[i].startAt, i * PHASE_SECONDS);
-      assert.equal(sched[i].endAt, (i + 1) * PHASE_SECONDS);
+      assert.equal(sched[i].startAt, i * phaseSecondsFor(id));
+      assert.equal(sched[i].endAt, (i + 1) * phaseSecondsFor(id));
     }
   }
 });
@@ -71,13 +81,13 @@ test('F61 · phaseStateAt: fase 0 segura no anel inicial; fases 1-4 encolhem', (
   assert.ok(Math.abs(phaseStateAt(sched, 0).radius - 380) < 1e-9);
   // cânon: fase 0 = raio inicial (1000 m canônico = 380 arena no CIGKV 5×) — sem encolhimento
   assert.ok(Math.abs(phaseStateAt(sched, 60).radius - 380) < 1e-9, 'fase 0 segura');
-  const mid = phaseStateAt(sched, 180); // metade da fase 1 (Compressão Alfa)
+  const mid = phaseStateAt(sched, 2700); // metade da fase 1 (Compressão Alfa), após 2160 s iniciais
   assert.equal(mid.index, 1);
   assert.ok(mid.radius < 380 && mid.radius > sched[1].radius, 'interpolado entre 380 e o alvo da fase');
-  const p3 = phaseStateAt(sched, 400);
+  const p3 = phaseStateAt(sched, 7000);
   assert.equal(p3.index, 3);
   assert.equal(p3.name, 'Fechamento Crítico');
-  const end = phaseStateAt(sched, 999);
+  const end = phaseStateAt(sched, 11_000);
   assert.equal(end.index, 4);
   assert.equal(end.active, false);
   assert.ok(Math.abs(end.radius - sched[4].radius) < 1e-9);
@@ -106,7 +116,7 @@ import { disembarcarSim } from './helpers/zuProtocolo.js'; // Task 53 — protoc
 
 function simPronto(seed, scenarioId, { bots = 0 } = {}) {
   // bots 0 + spectate false: ninguém elimina o jogador em idle — a sim corre
-  // os 600 s para o teste exercitar o schedule completo da zona segura
+  // o schedule é derivado da duração contratual de cada cenário
   const sim = new KhaaosSim3D({ seed, scenarioId, botCount: bots, airdrop: false, spectate: false });
   sim.start('belt');
   disembarcarSim(sim); // protocolo ZU cumprido — combate liberado
@@ -130,16 +140,18 @@ function runSeconds(sim, seconds, { standOutside = false } = {}) {
 test('F61 SIM · fase 0 segura no anel inicial e fases seguintes encolhem CONTINUAMENTE', () => {
   const sim = simPronto('f61-ring', 'CIGKV');
   assert.equal(sim.zone.length, 5);
-  const { radii } = runSeconds(sim, 150); // fase 0 completa + metade da fase 1
+  sim.zoneElapsed = 2150; // aproxima a fronteira da fase 0 sem simular 36 minutos de frames
+  const { radii } = runSeconds(sim, 210);
   assert.ok(Math.abs(radii[0] - 380) < 1e-6, `começa em 380 (${radii[0]})`);
-  // fase 0 (primeiros 120 s): anel seguro NO RAIO INICIAL (cânon)
-  for (let i = 0; i < 120 * 30; i += 30) assert.ok(Math.abs(radii[i] - 380) < 1e-6, `fase 0 segura em ${i / 30}s`);
+  // até 10 s completados após 2150 s, o anel permanece no raio inicial;
+  // depois da borda, a janela longa torna observável o encolhimento contínuo
+  for (let i = 0; i < 10 * 30; i += 30) assert.ok(Math.abs(radii[i] - 380) < 1e-6, `fase 0 segura em ${i / 30}s`);
   // fase 1 (Compressão Alfa): encolhimento contínuo
   assert.ok(radii[radii.length - 1] < 380 - 1, `diminuiu (${radii[radii.length - 1].toFixed(2)})`);
   for (let i = 1; i < radii.length; i++) assert.ok(radii[i] <= radii[i - 1] + 1e-9, `monotônico em ${i}`);
 });
 
-test('F61 SIM · 5 fases de 120 s com dps OFICIAL por mundo', () => {
+test('F61 SIM · 5 fases com duração contratual e dps OFICIAL por mundo', () => {
   const sim = simPronto('f61-phases', 'Arukheea');
   assert.equal(sim.zone[0].name, 'Maré Baixa 1');
   assert.equal(sim.zone[4].name, 'Prisão do Sol da Noite');
@@ -151,8 +163,14 @@ test('F61 SIM · 5 fases de 120 s com dps OFICIAL por mundo', () => {
 });
 
 test('F61 SIM · eventos pulse carregam fase oficial, dps e destino canônico', () => {
-  const sim = simPronto('f61-events', 'Priadus');
-  const { events } = runSeconds(sim, 3);
+  const sim = new KhaaosSim3D({ seed: 'f61-events', scenarioId: 'Priadus', botCount: 0, airdrop: false, spectate: false });
+  sim.start('belt');
+  // Decisão 09-12 — Priadus embarca no trem: o pulso da fase 0 é emitido no
+  // passo de desbloqueio DENTRO do fixture, então este teste o observa ali
+  // (keepEvents), em vez de nos 3 s de runSeconds como na era do portal —
+  // quando o fixture era no-op e o pulso vinha no primeiro passo do teste.
+  disembarcarSim(sim, { keepEvents: true }); // protocolo ZU cumprido — combate liberado
+  const events = sim.consumeEvents().filter((e) => e.type === 'pulse');
   assert.ok(events.length >= 1, 'primeira fase emite ao destravar combate');
   const e0 = events[0];
   assert.equal(e0.phaseName, 'Neblina Crescente 1');

@@ -1,0 +1,63 @@
+{
+  "package": "Khaaos Run — sequência oficial de singles de Priadus",
+  "version": "1.0.0",
+  "status": "approved_for_world_runtime",
+  "approved_by": "Lucas Thomaz",
+  "approval_date": "2026-12-14",
+  "approval_scope": "Seleção oficial para o mundo Priadus no runtime de Khaaos Run; não representa autorização de distribuição comercial fora do jogo.",
+  "world": "Priadus",
+  "ring_duration_limit_seconds": 600,
+  "sequence_duration_seconds": 450.638167,
+  "sequence_duration_display": "7:30.638",
+  "fits_within_ring_duration_limit": true,
+  "playback_policy": "Tocar Single 1 → Single 2 → Single 3 em ordem; reiniciar do Single 1 quando Single 3 terminar enquanto Priadus permanecer ativo. Troca de slot interrompe a sequência.",
+  "format": {
+    "container": "MP3",
+    "sample_rate_hz": 44100,
+    "channels": 2,
+    "bit_rate_bps": 192000
+  },
+  "tracks": [
+    {
+      "single_number": 1,
+      "title": "Violet Trace — Single 1",
+      "source_proof": "Prova 2 — versão rap gangster old-school",
+      "filename": "priadus-single-01-violet-trace.mp3",
+      "duration_seconds": 184.372167,
+      "size_bytes": 4432702,
+      "sha256": "d13c660753e24563f8a046a45331d9418751ff09c1645bf7e1ad7a183b0adb6d",
+      "source_platform": "Nexus-HUB57/KAIR-S-SONICA"
+    },
+    {
+      "single_number": 2,
+      "title": "Roots in the Dark — Single 2",
+      "source_proof": "Single Priadus preexistente no repositório de Khaaos_Run",
+      "filename": "priadus-roots-in-the-dark.mp3",
+      "duration_seconds": 86.883208,
+      "size_bytes": 2092967,
+      "sha256": "843acb4716a2cbcec416ca4352b6fd489ad324c3a104196ed4ebef16c16a355e",
+      "source_platform": "Nexus-HUB57/Khaaos_Run"
+    },
+    {
+      "single_number": 3,
+      "title": "Violet Trace — Single 3",
+      "source_proof": "Prova 1 — arranjo boom-bap cinematográfico original",
+      "filename": "priadus-single-03-violet-trace.mp3",
+      "duration_seconds": 179.382792,
+      "size_bytes": 4312957,
+      "sha256": "adefd3bb76e5f7ea9c7442e0e783097339e042ff7b78f86ba6e3244fe375c566",
+      "source_platform": "Nexus-HUB57/KAIR-S-SONICA"
+    }
+  ],
+  "technical_validation": {
+    "ffprobe": "passed",
+    "ffmpeg_decode": "passed",
+    "loop_transition_audition": "pending human listening",
+    "browser_runtime_audio_test": "not performed"
+  },
+  "notes": [
+    "Singles 1 and 3 usam a mesma letra original e arranjos diferentes, conforme a decisão explícita de numerar a Prova 2 como Single 1 e a Prova 1 como Single 3.",
+    "O arquivo legado priadus-the-dragon-sleeps.mp3 é preservado no repositório, mas deixa de ser selecionado pelo slot de Priadus.",
+    "A sequência completa dura aproximadamente 7 minutos e 31 segundos; o player reinicia a sequência se o Ring continuar depois da primeira passagem."
+  ]
+}

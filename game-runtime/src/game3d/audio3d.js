@@ -7,6 +7,43 @@ import { DEFAULT_AUDIO_MIX, normalizeAudioMix } from './audiomix.js';
 import { worldAudioProfile } from './worldAudioProfiles.js';
 import { stepVoice } from './footsteps3d.js'; // Task 69 — foley de passos (voz pura)
 import { AmbienceEngine } from './ambience3d.js';
+import { MusicEngine } from './worldMusic.js'; // Música por mundo (KTD)
+import { audibleRangeFor } from './combat3d.js'; // Combate: alcance audível por arma (SSOT)
+
+// Timbre procedural por arma (síntese própria, zero arquivo externo):
+// dur/freq/peak do corpo de ruído + crack inicial próprio por arma.
+// AR-47: corpo mais grave e longo que o M4 (7.62 vs 5.56) — antes caía no
+// default genérico justamente no fuzil do airdrop.
+// Veredito 2026-12-14 ("tiros muito baixos, não consegui ver se o som dos
+// disparos está compatível"): o pico próprio era .5 × master .5 = .25 por
+// 0,12 s com lowpass fechando em 140 Hz — enterrado sob a música KTD
+// (.7 × master) e inaudível no falante do celular, que não reproduz o
+// corpo grave. Makeup: picos ~×1,8 (teto .98) e corpo mais alto
+// (freq do lowpass sobe) p/ o estalo ler no falante pequeno; a hierarquia
+// por calibre se mantém (barrett/shotgun > fuzil > pistola > sucata).
+export const SHOT_PROFILES = Object.freeze({
+  g19: Object.freeze({ dur: .13, freq: 2600, peak: .92, crackHz: 240, crackEndHz: 70 }),
+  mp5: Object.freeze({ dur: .1, freq: 3000, peak: .8, crackHz: 280, crackEndHz: 90 }),
+  m4: Object.freeze({ dur: .15, freq: 2100, peak: .98, crackHz: 240, crackEndHz: 70 }),
+  ar47: Object.freeze({ dur: .18, freq: 1700, peak: .98, crackHz: 190, crackEndHz: 55 }),
+  barrett: Object.freeze({ dur: .32, freq: 1300, peak: .98, crackHz: 150, crackEndHz: 45 }),
+  pulse: Object.freeze({ dur: .18, freq: 3400, peak: .88, crackHz: 520, crackEndHz: 180 }),
+  sucata: Object.freeze({ dur: .11, freq: 1600, peak: .76, crackHz: 320, crackEndHz: 130 }),
+  shotgun: Object.freeze({ dur: .28, freq: 1100, peak: .98, crackHz: 175, crackEndHz: 50 }),
+  lmg: Object.freeze({ dur: .13, freq: 1800, peak: .95, crackHz: 220, crackEndHz: 62 }),
+});
+export { audibleRangeFor };
+
+/** Ganho da camada contínua do pulso ácido (equalizado — veredito #518). */
+export const ACID_SURVIVAL_GAIN = .10;
+// Volume do tiro pela distância: 1 na boca do cano → 0 no audibleRange,
+// SEM piso audível infinito (além do alcance, silêncio de verdade).
+export function shotVolumeFor(weapon = 'g19', distance = 0, silenced = false) {
+  const audible = audibleRangeFor(weapon, silenced);
+  const d = Math.max(0, Number(distance) || 0);
+  if (d >= audible) return 0;
+  return Math.pow(1 - d / audible, 1.35);
+}
 
 export class GameAudio {
   constructor() {
@@ -23,10 +60,15 @@ export class GameAudio {
     this.survivalLayers = {};
     this.survivalNodes = {};   // kind → nós WebAudio p/ teardown com fade
     this.worldAmbience = { ...worldAudioProfile('CIGKV'), weather: 'clear', interior: false };
-    this.ambientNodes = null;
+    // (sem loop legado aqui: o vento/chuva contínuos vivem SÓ no
+    // AmbienceEngine — ver #startAmbient removido abaixo.)
     // Task 67 — motor de ambiência por mundo (headless-safe: estado funciona
     // sem AudioContext, grafo nasce no attach() durante o init).
     this.ambience = new AmbienceEngine(this.worldAmbience.world);
+    // Música por mundo (KTD — "Kháirus the Dragon"): motor próprio
+    // (HTMLAudioElement sob demanda, headless-safe — sem Audio no Node vira
+    // só estado; os arquivos .mp3 vivem em assets/music/).
+    this.music = new MusicEngine();
     this.zonePhase = { idx: 0, name: null };
   }
   init() {
@@ -48,10 +90,23 @@ export class GameAudio {
     }
     // Task 67 — ambiência viva entra no barramento 'world' (com envio wet de
     // SFX p/ o espaço do mundo — passos/tiros ecoam conforme o cenário).
+    // É a ÚNICA fonte de vento/chuva contínuos: o loop legado de ruído
+    // branco de #startAmbient (pré-F43) foi removido — ele duplicava o vento
+    // do AmbienceEngine e, sem a música (.mp3 ausentes), era o "chiado"
+    // ouvido ao vivo (ruído branco em loop, lowpass 900 Hz, ganho .26).
     this.ambience.attach(this.ctx, this.buses.world, this.buses.sfx);
-    this.#startAmbient();
+    // Música por mundo (KTD): init() só roda a partir de um gesto do usuário
+    // (startMatch) — o navegador já liberou áudio; retoma o slot pendente.
+    this.music.unlock();
   }
   resume() { this.ctx?.resume?.(); }
+
+  // ---------- Música por mundo (KTD — "Kháirus the Dragon") ----------
+  // Delegação fina p/ o MusicEngine (main3d não toca no motor direto).
+  playMusic(slot) { return this.music.play(slot); }
+  stopMusic() { return this.music.stop(); }
+  toggleMusicMute() { return this.music.toggleMute(); }
+  setMusicVolume(v) { return this.music.setVolume(v); }
 
   // ---------- Fase 19 — mixagem de volume (KR_AUDIO_*) ----------
   /**
@@ -64,6 +119,8 @@ export class GameAudio {
     this.mix = normalizeAudioMix(partial, this.mix);
     if (this.master) this.master.gain.value = this.mix.master;
     if (this.buses) for (const ch of Object.keys(this.buses)) this.buses[ch].gain.value = this.mix[ch];
+    // Música por mundo (KTD): o slider GERAL também abaixa a música.
+    this.music?.setMaster(this.mix.master);
     return { ...this.mix };
   }
 
@@ -97,11 +154,9 @@ export class GameAudio {
     this.worldAmbience = { ...worldAudioProfile(worldId), weather, interior: !!interior };
     // Task 67 — o motor de ambiência (fauna/mar/fogo/urbano/reverb) segue a
     // troca de mundo; em headless (sem ctx) o estado já fica registrado.
+    // O motor reconstrói as camadas sozinho quando há ctx (setWorld) — não
+    // há mais loop legado p/ reiniciar aqui (ver #startAmbient removido).
     this.ambience?.setWorld(worldId, { weather, interior });
-    if (this.ctx) {
-      this.#stopAmbient();
-      this.#startAmbient();
-    }
     return { ...this.worldAmbience };
   }
 
@@ -115,75 +170,68 @@ export class GameAudio {
   /** Tick por frame: listener 3D, proximidade urbana e agenda de eventos. */
   ambienceTick(dt = 0, pos = {}) { return this.ambience?.tick(dt, pos); }
 
-  #stopAmbient() {
-    if (!this.ambientNodes) return;
-    for (const node of this.ambientNodes) {
-      try { node.stop?.(); } catch { /* já parado */ }
-      try { node.disconnect?.(); } catch { /* já desconectado */ }
-    }
-    this.ambientNodes = null;
-  }
+  // REMOVIDO (achado 3 do reteste ao vivo 2026-12-10 — "sem música, só
+  // chiado"): #stopAmbient/#startAmbient — loop LEGADO (pré-F43) de vento +
+  // chuva em ruído branco (2 s em loop, lowpass 900 Hz, ganho = perfil do
+  // mundo, ex. .26 no CIGKV) ligado em init() e reiniciado a cada troca de
+  // mundo. A Task 67 já entrega o MESMO vento/chuva no AmbienceEngine
+  // (vento com corpo 320 Hz + uivo + chuva por clima, por mundo e por fase
+  // do anel) — os dois loops rodavam EMPILHADOS no barramento 'world' desde
+  // o startMatch. Sem os .mp3 da música p/ mascarar, o ruído branco
+  // duplicado — sem corpo grave no falante do celular — era ouvido como
+  // estática ("chiado"), não como vento. A música em si é inocente: o
+  // MusicEngine marca o slot 'unavailable' em silêncio quando o arquivo
+  // falta (worldMusic.js, sem retentativa) — ver teste chiado-sem-musica.
+  // Não apagar o #noiseBuffer: os SFX de um tiro (bursts curtos) usam ele.
 
-  #startAmbient() {
-    // Camada de vento + corpo grave do mundo, calibrados por perfil.
-    const profile = this.worldAmbience;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.#noiseBuffer(2); src.loop = true;
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = profile.filter; lp.Q.value = profile.resonance;
-    const g = this.ctx.createGain(); g.gain.value = profile.interior ? profile.wind * .45 : profile.wind;
-    const lfo = this.ctx.createOscillator(); lfo.frequency.value = .11 + profile.wind * .12;
-    const lfoG = this.ctx.createGain(); lfoG.gain.value = .018 + profile.wind * .025;
-    lfo.connect(lfoG); lfoG.connect(g.gain);
-    src.connect(lp); lp.connect(g); g.connect(this.#bus('world'));
-    src.start(); lfo.start();
-    this.ambientNodes = [src, lfo, lp, g, lfoG];
-
-    // Chuva é uma camada separada: pode ser abafada ao entrar em interiores.
-    if (profile.rain > 0 && this.worldAmbience.weather !== 'clear') {
-      const rain = this.ctx.createBufferSource();
-      rain.buffer = this.#noiseBuffer(2); rain.loop = true;
-      const hp = this.ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2100;
-      const rg = this.ctx.createGain(); rg.gain.value = profile.rain * (this.worldAmbience.interior ? .18 : .55);
-      rain.connect(hp); hp.connect(rg); rg.connect(this.#bus('world')); rain.start();
-      this.ambientNodes.push(rain, hp, rg);
+  // Saída do tiro: pan direcional (se o contexto tem StereoPanner) → bus sfx
+  // (seco) + envio wet do mundo (eco por cenário — mesmo padrão dos passos).
+  #shotOut(node, pan = 0) {
+    const pn = (this.ctx.createStereoPanner && pan)
+      ? this.ctx.createStereoPanner() : null;
+    if (pn) {
+      pn.pan.value = Math.max(-1, Math.min(1, pan));
+      node.connect(pn);
+      pn.connect(this.#bus('sfx'));
+      if (this.ambience?.sfxWet) pn.connect(this.ambience.sfxWet);
+    } else {
+      node.connect(this.#bus('sfx'));
+      if (this.ambience?.sfxWet) node.connect(this.ambience.sfxWet);
     }
   }
 
-  shot(weapon = 'g19', distance = 0) {
-    if (!this.ctx || !this.enabled) return;
+  // Tiro procedural por arma. Audível além do alcance de dano
+  // (audibleRangeFor: pistola 70 m > 30, espingarda 95 > 40, fuzil 160 > 100),
+  // com atenuação de volume E de brilho (lowpass fecha com a distância),
+  // direção (pan −1..1) e eco do mundo via sfxWet. Retorna false fora do
+  // alcance audível (corte real, sem piso de 8% eterno).
+  shot(weapon = 'g19', distance = 0, pan = 0) {
+    if (!this.ctx || !this.enabled) return false;
+    const vol = shotVolumeFor(weapon, distance, false);
+    if (vol <= 0) return false;
     const t = this.ctx.currentTime;
-    const vol = Math.max(.08, 1 - distance / 120);
-    const cfg = {
-      g19: { dur: .12, freq: 1600, peak: .5 },
-      mp5: { dur: .09, freq: 1900, peak: .42 },
-      m4: { dur: .14, freq: 1200, peak: .58 },
-      barrett: { dur: .3, freq: 700, peak: .85 },
-      pulse: { dur: .18, freq: 2600, peak: .5 },
-      sucata: { dur: .1, freq: 900, peak: .3 },
-      // F36 — SG-12: BOOM grave e longo (boca larga); MG-6: rasgo metálico
-      // sustentado (cadência alta, corpo médio)
-      shotgun: { dur: .26, freq: 520, peak: .8 },
-      lmg: { dur: .12, freq: 950, peak: .55 },
-    }[weapon] ?? { dur: .12, freq: 1400, peak: .5 };
+    const cfg = SHOT_PROFILES[weapon] ?? { dur: .13, freq: 2200, peak: .9, crackHz: 240, crackEndHz: 70 };
+    const audible = audibleRangeFor(weapon, false);
+    const dark = 1 - 0.55 * Math.min(1, Math.max(0, distance) / audible); // longe = abafado
     // corpo do tiro: burst de ruído filtrado
     const src = this.ctx.createBufferSource();
     src.buffer = this.#noiseBuffer(cfg.dur * 2);
     const bp = this.ctx.createBiquadFilter();
-    bp.type = 'lowpass'; bp.frequency.setValueAtTime(cfg.freq, t);
+    bp.type = 'lowpass'; bp.frequency.setValueAtTime(cfg.freq * dark, t);
     bp.frequency.exponentialRampToValueAtTime(140, t + cfg.dur);
     const g = this.ctx.createGain();
     this.#env(g, t, .002, cfg.dur, cfg.peak * vol);
-    src.connect(bp); bp.connect(g); g.connect(this.#bus('sfx'));
+    src.connect(bp); bp.connect(g); this.#shotOut(g, pan);
     src.start(t); src.stop(t + cfg.dur * 2 + .05);
-    // crack inicial
+    // crack inicial (timbre por arma)
     const osc = this.ctx.createOscillator();
-    osc.type = 'square'; osc.frequency.setValueAtTime(220, t);
-    osc.frequency.exponentialRampToValueAtTime(60, t + .06);
+    osc.type = 'square'; osc.frequency.setValueAtTime(cfg.crackHz, t);
+    osc.frequency.exponentialRampToValueAtTime(cfg.crackEndHz, t + .06);
     const og = this.ctx.createGain();
-    this.#env(og, t, .001, .06, .3 * vol);
-    osc.connect(og); og.connect(this.#bus('sfx'));
+    this.#env(og, t, .001, .06, .52 * vol); // crack legível no falante (veredito 2026-12-14)
+    osc.connect(og); this.#shotOut(og, pan);
     osc.start(t); osc.stop(t + .1);
+    return true;
   }
 
   // Fase 31 — tiro SILENCIADO (Silenciador no socket muzzle): "thump" abafado
@@ -191,11 +239,14 @@ export class GameAudio {
   //   1) thump grave (sine 120→48 Hz, decay curto) — o "pum" do supressor;
   //   2) sopro de gás (ruído lowpass 480→95 Hz) — sem conteúdo de agudos;
   //   3) ciclo da ação (2 cliques highpass curtos) — realismo mecânico.
-  // Alcance audível curto (supressor): ~55 m vs 120 m do tiro cru.
-  shotSilenced(weapon = 'm4', distance = 0) {
-    if (!this.ctx || !this.enabled) return;
+  // Combate: alcance audível curto POR ARMA (silencedAudibleRange do
+  // envelope: fuzil 55 m vs 160 m cru), corte real sem piso, pan + eco.
+  shotSilenced(weapon = 'm4', distance = 0, pan = 0) {
+    if (!this.ctx || !this.enabled) return false;
+    const baseVol = shotVolumeFor(weapon, distance, true);
+    if (baseVol <= 0) return false;
     const t = this.ctx.currentTime;
-    const vol = Math.max(.05, (1 - distance / 55)) * .62;
+    const vol = baseVol * .85; // supressor abafa o timbre, não some do mix
     // 1) thump grave — assinatura do supressor
     const osc = this.ctx.createOscillator();
     osc.type = 'sine';
@@ -203,7 +254,7 @@ export class GameAudio {
     osc.frequency.exponentialRampToValueAtTime(46, t + .1);
     const og = this.ctx.createGain();
     this.#env(og, t, .002, .11, .5 * vol);
-    osc.connect(og); og.connect(this.#bus('sfx'));
+    osc.connect(og); this.#shotOut(og, pan);
     osc.start(t); osc.stop(t + .18);
     // 2) sopro de gás abafado (lowpass agressivo — zero crack)
     const src = this.ctx.createBufferSource();
@@ -214,7 +265,7 @@ export class GameAudio {
     lp.frequency.exponentialRampToValueAtTime(95, t + .12);
     const g = this.ctx.createGain();
     this.#env(g, t, .003, .1, .42 * vol);
-    src.connect(lp); lp.connect(g); g.connect(this.#bus('sfx'));
+    src.connect(lp); lp.connect(g); this.#shotOut(g, pan);
     src.start(t); src.stop(t + .3);
     // 3) ação mecânica (bolt) — dois cliques curtos e secos
     [0.055, 0.095].forEach((off, i) => {
@@ -224,9 +275,10 @@ export class GameAudio {
       hp.type = 'highpass'; hp.frequency.value = 1800;
       const cg = this.ctx.createGain();
       this.#env(cg, t + off, .001, .022, (.16 - i * .05) * vol);
-      cl.connect(hp); hp.connect(cg); cg.connect(this.#bus('sfx'));
+      cl.connect(hp); hp.connect(cg); this.#shotOut(cg, pan);
       cl.start(t + off); cl.stop(t + off + .08);
     });
+    return true;
   }
 
   hit(head = false) {
@@ -687,8 +739,10 @@ export class GameAudio {
   // feel: o jogador OUVE o que ameaça e CONFIRMA o que abate.
 
   // perfis de mixagem por hazard (ganho alvo da camada contínua) — Fase 42:
-  // lava sai; esporos (W2) e fumaça (W3) entram com identidade própria
-  #SURVIVAL_GAIN = { tsunami: .5, spore: .32, smoke: .44, gravity: .3, acid: .24 };
+  // lava sai; esporos (W2) e fumaça (W3) entram com identidade própria.
+  // Ácido equalizado no veredito Lucas #518: .24 → .10 (era highpass puro
+  // em 3,6 kHz somando ao chiado da camada ambiente de chuva).
+  #SURVIVAL_GAIN = { tsunami: .5, spore: .32, smoke: .44, gravity: .3, acid: ACID_SURVIVAL_GAIN };
 
   /**
    * Liga/desliga a camada contínua de um hazard.
@@ -783,13 +837,24 @@ export class GameAudio {
         sh.connect(shG); sh.start(); tre.start();
         nodes.push(o1, o2, sh, tre); gains.push(hG, shG);
       } else if (kind === 'acid') {
-        // hiss de chuva ácida (ruído filtrado agudo)
+        // Pulso de chuva ácida EQUALIZADO (veredito Lucas #518): antes era
+        // highpass puro em 3,6 kHz a .24 — chiado agudo por cima da camada
+        // ambiente. Agora: corpo grave (lowpass 1,1 kHz) + patter estreito
+        // baixo com respiro lento, no mesmo vocabulário do RAIN_EQ.
         const n = mkNoise();
-        const hp = this.ctx.createBiquadFilter();
-        hp.type = 'highpass'; hp.frequency.value = 3600; hp.Q.value = .4;
-        const nG = mkGain(base);
-        n.connect(hp); hp.connect(nG); n.start();
-        nodes.push(n); gains.push(nG);
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = 1100; lp.Q.value = .5;
+        const nG = mkGain(base * .8);
+        n.connect(lp); lp.connect(nG); n.start();
+        const p = mkNoise();
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 1.4;
+        const pG = mkGain(base * .25);
+        const lfo = this.ctx.createOscillator(); lfo.frequency.value = .09;
+        const lfoG = this.ctx.createGain(); lfoG.gain.value = base * .08;
+        lfo.connect(lfoG); lfoG.connect(pG.gain);
+        p.connect(bp); bp.connect(pG); p.start(); lfo.start();
+        nodes.push(n, p, lfo); gains.push(nG, pG);
       }
       this.survivalNodes[kind] = { nodes, gains };
       if (duration > 0) {
@@ -1015,9 +1080,9 @@ export class GameAudio {
         tone('sine', 220, 880, .01, .55, .26);
         tone('sine', 227, 908, .01, .55, .18, .03);
         break;
-      case 'acid': // duplo hiss corrosivo
-        noise(4200, 2600, .16, .3, 'highpass');
-        noise(4200, 2600, .16, .24, 'highpass', .22);
+      case 'acid': // duplo patter corrosivo equalizado (sem highpass gritante — #518)
+        noise(2400, 1600, .16, .14, 'bandpass');
+        noise(2400, 1600, .16, .10, 'bandpass', .22);
         break;
       default: tone('sine', 520, 520, .01, .2, .3);
     }

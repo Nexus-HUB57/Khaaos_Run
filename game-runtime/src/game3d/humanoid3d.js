@@ -29,7 +29,7 @@
 import * as THREE from 'three';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { avatarById, loadAvatarGlb, normalizeAvatarScale, fitAvatarToGround } from './avatars3d.js';
-import { ewma } from './gait.js';
+import { ewma, climbPose, climbLandPose } from './gait.js';
 
 // Rigs com ESQUELETO real (animated ou rigged) — elegíveis para gameplay.
 // Estáticos (T/A-pose sem skin) ficam de fora: corpo que não anima regrediria.
@@ -534,8 +534,28 @@ export async function createHumanoidBody({ avatarId } = {}) {
   clone.rotation.y = HUMANOID_MODEL_YAW;       // rigs Tripo olham +Z → pivô expõe −Z
   normalizeAvatarScale(clone);
   fitAvatarToGround(clone);
+  // Upgrade avatares (2026-12-14): material do GLB sem brilho de plástico.
+  // Os materiais do asset Tripo vêm com roughness baixo/metalness alto p/
+  // tecido e pele — sob o sol do ring o operativo lia como boneco de
+  // vinil. Clona o material POR CORPO (o asset em cache não é mutado) e
+  // prende os valores em faixa de tecido/pele/equipamento fosco.
+  const polished = new Map();
+  const polishMaterial = (m) => {
+    if (!m || !m.isMeshStandardMaterial) return m;
+    if (!polished.has(m)) {
+      const c = m.clone();
+      c.roughness = Math.min(0.94, Math.max(0.58, c.roughness ?? 0.8));
+      c.metalness = Math.min(0.32, c.metalness ?? 0);
+      c.envMapIntensity = 0.55;
+      polished.set(m, c);
+    }
+    return polished.get(m);
+  };
   clone.traverse((n) => {
-    if (n.isMesh || n.isSkinnedMesh) { n.castShadow = true; n.receiveShadow = true; }
+    if (n.isMesh || n.isSkinnedMesh) {
+      n.castShadow = true; n.receiveShadow = true;
+      n.material = Array.isArray(n.material) ? n.material.map(polishMaterial) : polishMaterial(n.material);
+    }
     if (n.isObject3D) n.userData.avatarAsset = avatarId; // exclusão das rotinas de ocultação
   });
   // pivô limpo: rotation.y = 0 (animateHumanoid gerencia x/z); o π vive no clone
@@ -663,6 +683,26 @@ function poseKnocked(entry, t) {                   // deitado de costas arrastan
   applySetRot(entry, 'leftleg', .5, 0, 0);
   applySetRot(entry, 'head', 0, Math.sin(t * 1.3) * .18, 0);
 }
+function poseClimb(entry, climb) {                 // vault/mantle humanizado
+  const cp = climbPose(climb.kind, climb.phase);
+  const hips = entry.bones.hips;
+  if (hips?.position) hips.position.add(addRootVec(entry, 'hips', 0, -cp.hipDrop, 0));
+  applySetRot(entry, 'spine2', -cp.torsoPitch, 0, 0);   // tronco sobre o apoio
+  applySetRot(entry, 'spine1', -cp.torsoPitch * 0.5, 0, 0);
+  // mão esquerda planta no topo; direita guarda a arma (alcança menos)
+  applySetRot(entry, 'leftarm', cp.armReachL * 1.2, 0, cp.armReachL * 0.12);
+  applySetRot(entry, 'leftforearm', 0.35 + cp.elbowL * 0.55, 0, 0);
+  applySetRot(entry, 'rightarm', cp.armReachR * 0.95, 0, -cp.armReachR * 0.1);
+  applySetRot(entry, 'rightforearm', 0.5 + cp.elbowR * 0.5, 0, 0);
+  // perna de ataque passa a borda; a outra recolhe e segue
+  applySetRot(entry, 'rightupleg', cp.hipFlexR, 0, 0);
+  applySetRot(entry, 'leftupleg', cp.hipFlexL, 0, 0);
+  applySetRot(entry, 'rightleg', cp.kneeR * 0.85, 0, 0);
+  applySetRot(entry, 'leftleg', cp.kneeL * 0.85, 0, 0);
+  applySetRot(entry, 'rightfoot', cp.footR, 0, 0);
+  applySetRot(entry, 'leftfoot', cp.footL, 0, 0);
+  applySetRot(entry, 'head', -cp.headPitch, 0, 0);      // olhar no apoio
+}
 function poseAir(entry, t) {                       // queda livre: espalhado
   const flap = Math.sin(t * 5) * .35;
   applySetRot(entry, 'rightarm', 0, 0, -1.05 - flap * .3);
@@ -723,6 +763,7 @@ export function animateHumanoid(entry, {
   accel = 0, yaw = 0, armed = false, sex = null, onLand = false,
   actorSeed = '',
   dt = 1 / 60,
+  climb = null, climbLandT = 0,
 } = {}) {
   if (!entry?.mixer) return entry;
   if (dead) {
@@ -748,7 +789,7 @@ export function animateHumanoid(entry, {
   // Estados especiais (rastejo/queda) CORTAM a locomoção instantaneamente —
   // são eventos abruptos (a pose procedural assume no mesmo frame); a saída
   // volta SUAVE pela EWMA (fade-in da passada). Morto congela via deadPose.
-  const special = knocked || air > 0;
+  const special = knocked || air > 0 || !!climb;
   if (special) {
     entry.w.idle = 0; entry.w.walk = 0; entry.w.run = 0;
   } else {
@@ -803,6 +844,7 @@ export function animateHumanoid(entry, {
     ex.leanZ = 0;
   }
   ex.prevAir = air;
+  if (climb) { poseClimb(entry, climb); return entry; }
   if (knocked) { poseKnocked(entry, t); return entry; }
   if (air > 0) { poseAir(entry, t); return entry; }
   poseAim(entry, pitch, ads);
@@ -812,6 +854,13 @@ export function animateHumanoid(entry, {
     const k = Math.max(0, Math.min(1, 1 - entry.landT / .32));
     if (entry.bones.hips?.position) entry.bones.hips.position.add(addRootVec(entry, 'hips', 0, -.09 * Math.sin(Math.PI * k), 0));
     entry.landT = Math.max(0, entry.landT - dtMixer);
+  }
+  if (climbLandT > 0) {                                // absorção pós-escalada
+    const lp = climbLandPose(climbLandT);
+    if (entry.bones.hips?.position) entry.bones.hips.position.add(addRootVec(entry, 'hips', 0, -lp.hipDrop, 0));
+    applyAddRot(entry, 'leftleg', 'x', -lp.knee);
+    applyAddRot(entry, 'rightleg', 'x', -lp.knee);
+    applyAddRot(entry, 'spine2', 'x', -lp.torsoPitch);
   }
   const lean = leanPitch(accel, sn);                   // tronco responde à aceleração
   if (lean) {

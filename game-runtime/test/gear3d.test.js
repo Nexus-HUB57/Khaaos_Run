@@ -377,7 +377,9 @@ test('F28 · sim: morte final de bot gera caixa de morte coletável com bundle',
 });
 
 test('F28 · sim: airdrop de suprimento nasce UMA vez e o loot é coletável', () => {
-  const s = groundSim('f28-airdrop', 0);
+  // Airdrop usa fração da duração contratual; W1 mantém 600 s. O contrato
+  // CIGKV de 3 h é validado separadamente e não deve alongar esta sonda genérica.
+  const s = groundSim('f28-airdrop', 0, { scenarioId: 'Barburhen' });
   muteWorldLoot(s);
   // avança até o tick agendado; jogador é mantido vivo no centro do ring
   // (a partida idle termina antes do airdrop agendado — o teste isola o agendador)

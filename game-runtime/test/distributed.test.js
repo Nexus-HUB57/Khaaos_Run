@@ -215,6 +215,27 @@ test('M3: relay entre réplicas — ordem monotônica, dedup, replay limitado (M
   assert.deepEqual(relay.read('room-1', 0), [], 'TTL limpa o stream');
 });
 
+test('M3: RedisRelay limita cada stream com MAXLEN exato', async () => {
+  const writes = [];
+  let seq = 0;
+  const client = {
+    incr: async () => ++seq,
+    xAdd: async (...args) => { writes.push(args); },
+    expire: async () => 1,
+  };
+  const relay = new RedisRelay(client, { maxlen: 2, ttlMs: 5_000 });
+
+  await relay.publish('room-cap', 'join', { id: 'p1' });
+  await relay.publish('room-cap', 'leave', { id: 'p1' });
+
+  assert.equal(writes.length, 2);
+  assert.deepEqual(writes[0][3], {
+    TRIM: { strategy: 'MAXLEN', strategyModifier: '=', threshold: 2 },
+  });
+  assert.equal(writes[0][0], 'kr:relay:room-cap');
+  assert.deepEqual(JSON.parse(writes[0][2].payload), { id: 'p1' });
+});
+
 // ─── 4) Readiness falha com dependência necessária indisponível ──────────────
 test('M3: /readyz responde 503 not_ready quando a dependência necessária está indisponível', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kr-m3-ready-'));
@@ -244,6 +265,43 @@ test('M3: /readyz responde 503 not_ready quando a dependência necessária está
     assert.equal(live.status, 200);
   } finally {
     await app.close();
+  }
+});
+
+test('M3: readiness inclui Redis distribuído, usa cache e mantém liveness independente', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kr-m3-distributed-ready-'));
+  const distributed = createDistributed({ enabled: true, replicaId: 'ready-replica' });
+  let probes = 0;
+  distributed.ready = async () => { probes++; throw new Error('redis_down'); };
+  const app = createAuthoritativeServer({
+    port: 0,
+    auth: makeAuth(),
+    store: new DurableJsonStore(path.join(dir, 'state.json')),
+    rateStore: new SharedMemoryRateStore(),
+    distributed,
+    adminToken: 'legacy',
+  });
+  app.ready.catch(() => {}); // boot registra a mesma falha; readiness do HTTP precisa reportá-la
+  await new Promise((r) => app.server.listen(0, r));
+  probes = 0; // mede somente chamadas HTTP após o bootstrap
+  const base = `http://127.0.0.1:${app.server.address().port}`;
+  try {
+    const first = await fetch(`${base}/readyz`);
+    assert.equal(first.status, 503);
+    const body = await first.json();
+    assert.equal(body.status, 'not_ready');
+    assert.equal(body.checks.distributed, false);
+    assert.equal(body.errors.distributed, 'redis_down');
+
+    const again = await fetch(`${base}/readyz`);
+    assert.equal(again.status, 503);
+    assert.equal(probes, 1, 'TTL evita PING Redis em cada requisição readiness');
+
+    const live = await fetch(`${base}/healthz`);
+    assert.equal(live.status, 200, 'liveness continua independente da readiness');
+  } finally {
+    await app.close();
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
@@ -305,13 +363,21 @@ test('M3: paridade Redis — ownership/relay com as mesmas semânticas do driver
     assert.ok(!(await own.verify(`${prefix}:room`, 'rep-b', b.fence ?? a.fence)));
     assert.ok(await own.release(`${prefix}:room`, 'rep-a', a.fence));
 
-    const relay = new RedisRelay(client, { maxlen: 4, ttlMs: 60 });
+    const relay = new RedisRelay(client, { maxlen: 4, ttlMs: 5_000 });
     const e1 = await relay.publish(`${prefix}:stream`, 't1', { n: 1 });
     const e2 = await relay.publish(`${prefix}:stream`, 't2', { n: 2 });
     assert.equal(e2.seq, e1.seq + 1);
-    const read = await relay.read(`${prefix}:stream`, 0);
-    assert.equal(read.length, 2);
-    assert.deepEqual(read.map((e) => e.seq).sort((x, y) => x - y), [e1.seq, e2.seq]);
+    let last;
+    for (let i = 0; i < 4; i++) last = await relay.publish(`${prefix}:stream`, 'pulse', { i });
+    const read = await relay.read(`${prefix}:stream`, e1.seq);
+    assert.equal(read.length, 4, 'Redis mantém somente os quatro eventos mais recentes');
+    assert.equal(read[0].seq, e2.seq + 1, 'eventos anteriores ao MAXLEN foram removidos');
+    assert.equal(read.at(-1).seq, last.seq, 'replay alcança o evento mais recente');
+    const consumer = new RelayConsumer();
+    consumer.lastSeq = e1.seq;
+    assert.equal(consumer.feed(read).length, 4);
+    assert.equal(consumer.gaps, 1, 'cursor anterior ao evento retido detecta a lacuna');
+    assert.equal(consumer.feed(read).length, 0, 'eventos repetidos após replay são descartados');
     await relay.reset(`${prefix}:stream`);
     assert.deepEqual(await relay.read(`${prefix}:stream`, 0), []);
   } finally {

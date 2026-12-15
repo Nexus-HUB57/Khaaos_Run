@@ -13,7 +13,13 @@ const H = 560;
 function percentile(values, p) {
   if (!values.length) return null;
   const sorted = [...values].sort((a, b) => a - b);
-  return Number(sorted[Math.max(0, Math.ceil(p * sorted.length) - 1)].toFixed(3));
+  const position = (sorted.length - 1) * Math.max(0, Math.min(1, p));
+  const lower = Math.floor(position);
+  const upper = Math.ceil(position);
+  const value = lower === upper
+    ? sorted[lower]
+    : sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
+  return Number(value.toFixed(3));
 }
 
 function median(values) {

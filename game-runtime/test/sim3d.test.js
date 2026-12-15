@@ -74,7 +74,7 @@ test('headshot multiplica dano e rende XP bônus', () => {
   s.physicsWorld.colliders = s.world.colliders;
   p.x = 0; p.z = 0; p.yaw = 0;
   bot.x = 0; bot.z = -8; bot.y = 0;
-  // Barrett headshot: 92 * 1.75 = 161 — atravessa o soak de armadura e elimina
+  // Barrett headshot: 92 * 2,5 = 230 (combate: ×2,5, cabeça sem colete) — elimina
   p.slots[1] = 'barrett'; p.weapon = 'barrett'; p.ammoMag = 5;
   let killed = false;
   for (let i = 0; i < 30 * 8 && !killed; i++) {
@@ -95,9 +95,9 @@ test('zona encolhe em pulsos e causa dano fora do anel', () => {
   disembarcarSim(s); // Task 53 — protocolo do trem cumprido antes do teste
   s.player.x = 0; s.player.z = 0; // fica dentro do anel para a partida continuar
   const r0 = s.ring.radius;
-  // Fase 61 — cânon: fase 0 segura 120 s no raio inicial; a Compressão Alfa
-  // (fase 1) encolhe continuamente entre 120 s e 240 s.
-  for (let i = 0; i < 30 * 150; i++) s.step(idle(), STEP); // 150 s => fase 1 em curso
+  // CIGKV: fase 0 segura 2160 s; aproxima a fronteira para não simular 36 min.
+  s.zoneElapsed = 2140;
+  for (let i = 0; i < 30 * 50; i++) s.step(idle(), STEP); // cruza a fase 0 e avança 30 s na fase 1
   assert.ok(s.ring.radius < r0, 'anel deveria encolher na fase 1');
   assert.equal(s.ring.pulse, 2, 'fase 1 = pulso 02 (Compressão Alfa)');
   assert.equal(s.ring.phaseName, 'Compressão Alfa');
@@ -157,7 +157,7 @@ test('ZEX: movimento ou dano cancela sem gastar o terminal nem conceder XP', () 
   p.x = t.x; p.z = t.z;
   const xp0 = p.xp;
   s.step({ ...idle(), interact: true }, STEP);
-  p.x += 0.8;
+  p.x += 3; // além do push-out do terminal sólido
   s.step(idle(), STEP);
   assert.equal(p.zexChannel, null);
   assert.equal(t.active, true);
@@ -199,7 +199,7 @@ test('ZEX MP-ZEX-04: girar a câmera sem transladar NÃO cancela o canal', () =>
   assert.ok(p.zexChannel, 'rotação de câmera não cancela a canalização');
   assert.ok(p.zexChannel.progress > 0.4 && p.zexChannel.progress < 0.65,
     `progresso ~50% no meio do canal (obtido ${(p.zexChannel.progress * 100).toFixed(1)}%)`);
-  assert.equal(Math.hypot(p.x - t.x, p.z - t.z), 0, 'câmera girou, personagem não transladou');
+  assert.ok(Math.hypot(p.x - t.x, p.z - t.z) <= 1.1, 'câmera girou; personagem encostado no terminal sólido, sem transladar');
 
   // conclui girando: terminal consumido, XP concedido EXATAMENTE uma vez
   for (let i = half; i < total; i++) s.step(turn(i), STEP);

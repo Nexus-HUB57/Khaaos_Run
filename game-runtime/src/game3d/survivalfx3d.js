@@ -24,6 +24,8 @@
 // (CKESALTH), despertar dos pilões (CIGKV), estrobo dos beacons (ácido/W1).
 import * as THREE from 'three';
 import { SeededRng } from '../shared/rng.js';
+import { arenaRingStartFor } from './safeZone.js';
+import { acidRainDropOutside } from './hazards3d.js'; // SSOT da borda (#519)
 
 const ARENA_RADIUS = 172;   // parede do Ring — borda visual da superfície
 const RISE_FRACTION = .28;  // sobe em ≤28% da duração (rápido, ameaça legível)
@@ -177,7 +179,8 @@ export class SurvivalFX {
     const n = Math.floor(this.#emitDebt[spawn.tag ?? 'x']);
     if (n > 0) {
       this.#emitDebt[spawn.tag ?? 'x'] -= n;
-      for (let i = 0; i < n; i++) this.particles.spawn(spawn.fn());
+      // spawn.fn() pode vetar com null (gota de ácido dentro da safe zone)
+      for (let i = 0; i < n; i++) { const cfg = spawn.fn(); if (cfg) this.particles.spawn(cfg); }
     }
   }
 
@@ -349,14 +352,30 @@ export class SurvivalFX {
         spawn: {
           tag: 'acid',
           fn: () => {
+            // mesmo volume local + gota do ambiente (hazards3d) — o evento
+            // intensifica, não diverge; foco = jogador ou spawn do layout
+            const f = this.scene?.userData?.playerFocus
+              ?? this.scene?.userData?.layout?.playerSpawn ?? { x: 0, z: 0 };
             const a = this.rng.next() * Math.PI * 2;
-            const r = this.rng.next() * 160;
+            const r = Math.sqrt(this.rng.next()) * 42;
+            const x = (f.x ?? 0) + Math.cos(a) * r, z = (f.z ?? 0) + Math.sin(a) * r;
+            // Veredito Lucas (#518): o pulso intensifica a chuva da ÁREA DE
+            // RISCO — dentro da safe zone não cai gota nem no evento. Sem
+            // safeZone publicada vale o anel inicial do mundo (mesmo
+            // fallback do emissor ambiente em hazards3d).
+            const ring = this.scene?.userData?.ringState ?? this.scene?.userData?.safeZone
+              ?? { x: 0, z: 0, radius: arenaRingStartFor(this.scenario?.id) };
+            // gota do drizzle só nasce na área de risco (mesma borda do
+            // emissor ambiente #519); alpha sobe nos primeiros metros fora
+            if (!acidRainDropOutside(x, z, ring)) return null;
+            const beyond = Math.hypot(x - (ring.x ?? 0), z - (ring.z ?? 0)) - ring.radius;
+            const factor = Math.min(1, Math.max(.15, beyond / 18));
             return {
-              x: Math.cos(a) * r, y: 96 + this.rng.next() * 24, z: Math.sin(a) * r,
-              vx: (this.rng.next() - .5) * 1.6, vy: -34 - this.rng.next() * 8, vz: (this.rng.next() - .5) * 1.6,
-              size: .38 + this.rng.next() * .3, growth: 0, life: 3.4,
-              drag: 0, gravity: 6, alpha: .55,
-              color: [.48, .85, .29], endColor: [.2, .45, .18],
+              x, y: 16 + this.rng.next() * 12, z,
+              vx: 2 + this.rng.next() * 1.4, vy: -17 - this.rng.next() * 7, vz: .5 + this.rng.next(),
+              size: .34 + this.rng.next() * .22, growth: 0, life: 1.1,
+              drag: 0, gravity: 2, alpha: .62 * (.35 + .65 * factor), shape: 1,
+              color: [.55, .9, .34], endColor: [.24, .52, .2],
             };
           },
         },

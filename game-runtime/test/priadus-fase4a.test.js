@@ -61,11 +61,11 @@ test('Fase 4a · céu de Priadus tem luz no zênite — o preto total saiu', () 
   const p = SCENARIOS.PRIADUS;
   assert.equal(p.sky.top, '#1d2836', 'zênite fechado mas com luz (não #0a0f1c quase preto)');
   assert.equal(p.sky.mid, '#37455e', 'meio do céu com luz (não #252c44)');
-  assert.equal(p.sky.horizon, '#7d9078', 'horizonte verde-acinzentado intacto');
+  assert.equal(p.sky.horizon, '#7e8a84', 'Fase 12.2: horizonte cinza da névoa alucinógena (P1.3)');
   assert.ok(luminance(p.sky.top) > luminance('#0a0f1c') * 3, `zênite legível (lum ${luminance(p.sky.top).toFixed(3)})`);
   assert.ok(luminance(p.sky.mid) > luminance('#252c44'), 'meio do céu mais claro que antes');
   // identidade intacta: névoa verde-esporo e chão de pântano não mudam
-  assert.equal(p.fogColor, '#42584a', 'névoa verde-esporo preservada');
+  assert.equal(p.fogColor, '#525a58', 'Fase 12.2: névoa alucinógena CINZA, não verde (P1.3/errata)');
   assert.equal(p.groundTint, '#86a58e', 'chão de pântano preservado');
   // o dia claro do CIGKV (opção A, travada pelo Lucas) NÃO muda
   assert.equal(SCENARIOS.CIGKV.sky.top, '#5b9bd5', 'CIGKV segue céu azul de dia claro');
@@ -93,7 +93,7 @@ test('Fase 4a · perfil de luz: piso de rebatida no chão, sem virar dia claro',
   assert.equal(lightingProfile('CIGKV').sunColor, '#fff3e0', 'CIGKV segue sol alto e branco');
   // cena construída usa o perfil (névoa + luz do cenário, não valores antigos)
   const { scene } = buildScene(SEED, 'Priadus', null, 'high');
-  assert.equal(scene.fog.color.getHexString(), '42584a', 'FogExp2 verde-esporo');
+  assert.equal(scene.fog.color.getHexString(), '525a58', 'FogExp2 cinza alucinógeno');
   assert.equal(scene.userData.lighting.exposure, 1.16, 'exposição do perfil na cena');
 });
 
@@ -106,7 +106,7 @@ test('Fase 4a · templo Angkor é o marco herói no fim do anel (foto de BAIXO, 
   const temple = scene.getObjectByName('priadus-temple-angkor');
   assert.ok(temple, 'templo Angkor presente');
   const pos = worldPos(scene, temple);
-  assert.ok(Math.abs(pos.x - 100) < 0.01 && Math.abs(pos.z - 110) < 0.01, `templo em (100, 110), não por rng (${pos.x}, ${pos.z})`);
+  assert.ok(Math.abs(pos.x - 100 * Math.sqrt(5)) < 0.01 && Math.abs(pos.z - 110 * Math.sqrt(5)) < 0.01, `Fase 12.2: templo em (100√5, 110√5), não por rng (${pos.x}, ${pos.z})`);
   // silhueta dominante: 3 terraços + capitel, altura ≥ 10 m
   const box = new THREE.Box3().setFromObject(temple);
   const size = new THREE.Vector3();
@@ -121,6 +121,7 @@ test('Fase 4a · templo Angkor é o marco herói no fim do anel (foto de BAIXO, 
     waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26,
     angkorTemple: 1, heroLake: 1, heroIsles: 3, heroBridges: 2, matadouro: 1,
     heroFlora: 7, heroSkeletons: 2, heroCroc: 1, heroVulture: 1,
+    vitrineTemple: 1, vitrineStatues: 2, vitrineBraziers: 2, vitrineLake: 1, vitrineIsles: 3, vitrineBridges: 2, vitrineCoralDomes: 5, vitrineMangroves: 6, vitrineFlora: 5, // Fase B: vitrine/POI Priadus (chaves novas)
   });
 });
 
@@ -129,7 +130,7 @@ test('Fase 4a · lago herói com pontes em deterioração, ilhotas e jacaré', (
   const lake = scene.getObjectByName('priadus-hero-lake');
   assert.ok(lake, 'lago herói presente');
   const pos = worldPos(scene, lake);
-  assert.ok(Math.abs(pos.x + 125) < 0.01 && Math.abs(pos.z + 125) < 0.01, `lago em (-125, -125), não por rng (${pos.x}, ${pos.z})`);
+  assert.ok(Math.abs(pos.x + 125 * Math.sqrt(5)) < 0.01 && Math.abs(pos.z + 125 * Math.sqrt(5)) < 0.01, `Fase 12.2: lago em (-125√5, -125√5) (${pos.x}, ${pos.z})`);
   const disc = scene.getObjectByName('priadus-hero-lake-disc');
   assert.ok(disc, 'espelho d\'água presente');
   assert.equal(disc.geometry.parameters.radius, 11, 'espelho r 11 m — legível a 100 m (o do dressing tem r 5,5–7,5 m)');
@@ -138,7 +139,7 @@ test('Fase 4a · lago herói com pontes em deterioração, ilhotas e jacaré', (
   assert.equal(isles.length, 3, '3 ilhotas');
   for (const isle of isles) {
     const p = worldPos(scene, isle);
-    assert.ok(Math.hypot(p.x + 125, p.z + 125) < 11, `ilhota dentro do espelho (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
+    assert.ok(Math.hypot(p.x + 125 * Math.sqrt(5), p.z + 125 * Math.sqrt(5)) < 11, `ilhota dentro do espelho (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
   }
   // 2 pontes em deterioração: 3 pranchas (1 faltando) + 2 postes cada
   const bridges = byName(scene, 'priadus-hero-bridge');
@@ -146,14 +147,14 @@ test('Fase 4a · lago herói com pontes em deterioração, ilhotas e jacaré', (
   for (const b of bridges) {
     assert.equal(b.children.length, 5, 'ponte: 3 pranchas + 2 postes (o vão da 4ª prancha é o deteriorado)');
     const bp = worldPos(scene, b);
-    const d = Math.hypot(bp.x + 125, bp.z + 125);
+    const d = Math.hypot(bp.x + 125 * Math.sqrt(5), bp.z + 125 * Math.sqrt(5));
     assert.ok(d >= 11 * 0.6 && d <= 11 * 1.15, `ponte na borda do lago (dist ${d.toFixed(1)} m)`);
   }
   // jacaré tomando sol na ilhota (4, 2) → mundo (-121, -123)
   const croc = scene.getObjectByName('priadus-hero-croc');
   assert.ok(croc, 'jacaré estático no lago');
   const cp = worldPos(scene, croc);
-  assert.ok(Math.hypot(cp.x + 121, cp.z + 123) < 0.5, `jacaré sobre a ilhota (${cp.x.toFixed(1)}, ${cp.z.toFixed(1)})`);
+  assert.ok(Math.hypot(cp.x + 125 * Math.sqrt(5) - 4, cp.z + 125 * Math.sqrt(5) - 2) < 0.5, `jacaré sobre a ilhota (${cp.x.toFixed(1)}, ${cp.z.toFixed(1)})`);
 });
 
 test('Fase 4a · matadouro, flora carnívora herói, esqueletos e abutre', () => {
@@ -161,14 +162,14 @@ test('Fase 4a · matadouro, flora carnívora herói, esqueletos e abutre', () =>
   const slaughter = scene.getObjectByName('priadus-matadouro');
   assert.ok(slaughter, 'matadouro presente (marco nº 3 da P1.3)');
   const sp = worldPos(scene, slaughter);
-  assert.ok(Math.abs(sp.x + 100) < 0.01 && Math.abs(sp.z - 45) < 0.01, `matadouro em (-100, 45) (${sp.x}, ${sp.z})`);
+  assert.ok(Math.abs(sp.x + 100 * Math.sqrt(5)) < 0.01 && Math.abs(sp.z - 45 * Math.sqrt(5)) < 0.01, `Fase 12.2: matadouro em (-100√5, 45√5) (${sp.x}, ${sp.z})`);
   assert.equal(byName(scene, 'priadus-hero-pitcher').length, 3, '3 plantas-bulbo herói');
   assert.equal(byName(scene, 'priadus-hero-snaptrap').length, 2, '2 armadilhas de mandíbula herói');
   assert.equal(byName(scene, 'priadus-spore-sac').length, 4, '4 sacos de esporo violeta (2 no templo + 2 na flora)');
   const skels = byName(scene, 'priadus-hero-skeleton');
   assert.equal(skels.length, 2, '2 esqueletos inteiros na folhagem (não concreto)');
   const skelPos = skels.map((s) => { const p = worldPos(scene, s); return `${Math.round(p.x)},${Math.round(p.z)}`; }).sort();
-  assert.deepEqual(skelPos, ['-118,-112', '112,118'], 'esqueletos nas posições canônicas (margem do lago e templo)');
+  assert.deepEqual(skelPos, ['-264,-250', '250,264'], 'Fase 12.2: esqueletos nas posições canônicas ×√5 (margem do lago e templo)');
   const vulture = scene.getObjectByName('priadus-hero-vulture');
   assert.ok(vulture, 'abutre pousado no templo');
   const vp = worldPos(scene, vulture);
@@ -272,6 +273,7 @@ test('Fase 4a · outros mundos não ganham heróis de Priadus; anel preservado',
   assert.deepEqual(ckesalth.userData.worldMarks.counts, {
     mesas: 4, columns: 3, flareStack: 1, dunes: 8,
     resort: 1, bedouinVillage: 1, refinery: 1, oilLagoon: 1, quicksand: 1,
+    vitrineRefinery: 1, vitrineColumns: 3, vitrineTanks: 3, vitrinePipelines: 4, vitrineChimney: 1, vitrineOilLagoon: 1, vitrineFallenPalms: 3, vitrineDunes: 3, // Fase B — vitrine/POI (chaves novas)
   }, 'Ckesalth intacto');
   // o anel de Priadus (geração antiga) segue existindo — nada foi removido por FPS
   const scene = priadusScene();
@@ -313,10 +315,10 @@ test('Fase 4a · sacos de esporo pulsam e INCANDESCEM com o SPORE_FOG', () => {
 
 test('Fase 4a · fauna de Priadus: jacaré hero, chacal e abutre como elementos visuais', () => {
   const plan = FAUNA_PLAN.Priadus;
-  assert.equal(plan.croc.count, 4, 'jacarés: 4 na Área Pantanosa');
-  assert.deepEqual(plan.croc.districts, [0], 'jacarés patrulham a Pantanosa');
-  assert.equal(plan.jackal.count, 2, 'chacais: 2 no Bosque/Caça');
-  assert.equal(plan.vulture.bands, 1, 'abutres: 1 banda de 3 aves');
+  assert.equal(plan.croc.count, 6, 'Fase 12.2: jacarés 6 (densidade acompanha a área 5×)');
+  assert.deepEqual(plan.croc.districts, [0, 2], 'jacarés patrulham Pantanosa e Caça');
+  assert.equal(plan.jackal.count, 5, 'Fase 12.2: chacais 5 no Bosque/Caça');
+  assert.equal(plan.vulture.bands, 2, 'Fase 12.2: abutres 2 bandas de 3 aves');
   assert.equal(plan.vulture.birdsPerBand, 3, 'abutres: 3 aves por banda');
   // fauna presente na cena construída (visual/ambiente — sem sistema novo)
   const scene = priadusScene();
@@ -359,20 +361,21 @@ test('Fase 4a · lerp de 1,5 s + API setSporeTint + ativação no clima canônic
   assert.match(mainSrc, /scenario\?\.id === 'Priadus'/);
 });
 
-// ---------- rádio do modo portal no celular (causa confirmada) ----------
+// ---------- rádio do embarque no celular (causa confirmada na Fase 4a) ----------
 
-test('Fase 4a · modo portal avisa TAMBÉM por toast — o feed some no celular', () => {
+test('Fase 4a · aviso de embarque vai TAMBÉM por toast — o feed some no celular', () => {
   // Diagnóstico pinado: o painel do rádio é display:none em telas de toque,
   // por isso o feed('ZU', ...) nunca foi visto no reteste no celular.
   assert.match(stylesSrc, /@media \(pointer: coarse\)/);
   assert.match(stylesSrc, /\.feed-panel, \.mission-panel \{ display: none; \}/);
   // O toast (Task 62) não tem regra de mídia que o esconda — é o canal visível no celular.
   assert.match(hudSrc, /viewToast\(msg\)/);
-  // startMatch: portal → feed (registro no desktop) + toast (visível em todo ponteiro)
-  // Comboio (#472) — o gate do portal em startMatch deixou de ser
-  // `trainT === null` e passou a ser `zuIngress.mode === 'portal'`
-  // (SSOT do modo de entrada; o portal continua só em Barburhen/Priadus).
-  assert.match(mainSrc, /if \(this\.sim\.zuIngress\?\.mode === 'portal'\) \{/);
-  assert.match(mainSrc, /Entrada pelo portal — em solo; neste mundo não há salto do trem\./);
-  assert.match(mainSrc, /viewToast\('MODO PORTAL — EM SOLO · ESCUDO 15s · SEM SALTO DO TREM'\)/);
+  // Pós-#473 (decisão 09-12): o modo portal foi aposentado — startMatch não
+  // pode mais anunciar entrada em solo nem ter gate por modo de portal;
+  // só trem/comboio (contrato pino por test/zu-ingress-contract.test.js).
+  assert.doesNotMatch(mainSrc, /mode === 'portal'/);
+  assert.doesNotMatch(mainSrc, /Entrada pelo portal/);
+  assert.doesNotMatch(mainSrc, /MODO PORTAL/);
+  // Comboio (#472) — o toast do embarque segue pinado (Ckesalth/Arukheea).
+  assert.match(mainSrc, /viewToast\('MODO COMBOIO — NA CARROCERIA · ESCUDO 15s'\)/);
 });

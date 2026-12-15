@@ -88,6 +88,20 @@ test('proxy: materiais estáticos são compartilhados, mas a sombra é por inst�
   assert.notEqual(a.parts.shadow.material, b.parts.shadow.material, 'opacity da sombra permanece independente');
 });
 
+test('runner detalhado: BoxGeometry repetida é compartilhada entre instâncias', () => {
+  const a = createOperative({ variant: 'OP_MALE_TALON' });
+  const b = createOperative({ variant: 'OP_MALE_TALON' });
+  const boxes = (root) => {
+    const out = [];
+    root.traverse((o) => { if (o.isMesh && o.geometry.type === 'BoxGeometry') out.push(o.geometry); });
+    return out;
+  };
+  const aBoxes = boxes(a.group), bBoxes = boxes(b.group);
+  assert.ok(aBoxes.length > 5 && bBoxes.length > 5, 'runner possui acessórios em BoxGeometry');
+  assert.ok(aBoxes.some((geometry) => bBoxes.includes(geometry)), 'geometria de acessório compartilhada');
+  assert.notEqual(a.group, b.group, 'raízes continuam independentes');
+});
+
 test('orçamento do proxy: ≤ 1200 tris e ≥ 3× mais leve que o detalhado', () => {
   const proxy = buildOperativeProxy({});
   // F34 recalibrou o teto: o proxy ORGÂNICO (mini-operativo com cápsulas suaves,

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { KhaaosSim3D, WEAPONS3D, DEFAULT_INPUT, WORLD, GLOO, DBNO, DOOR, WINDOW, ZEX_CHANNEL_SECONDS, EXTRACT_XP, doorHpFor, windowPaneOnSegment } from './sim3d.js';
 import { doorMaterialOf } from './interiorsPlan.js'; // Fase 26 — material (metal/wood) p/ áudio por kind da estrutura
-import { buildScene, createRingWall, applyGltfProps, applyNightness, tickVegetationWind } from './world3d.js';
+import { buildScene, createRingWall, applyGltfProps, applyNightness, tickVegetationWind, sunOffsetFor, shadowAnchorFor, applyShadowFrustum } from './world3d.js';
 import { nightnessFor } from './skyPhase.js';
 import { createOperative, createFirstPersonRig, createWeaponModel, animateOperative, attachWeapon, createLootMesh, createParachute, createFragMesh, createGlooMesh, poseFirstPersonHands, SKIN_TONES, VEST_COLORS_FALLBACK } from './entities3d.js';
 import { resolveViewMode, VIEW_STORAGE_KEY } from './viewmode.js';
@@ -23,15 +23,18 @@ import { deathFall } from './entities3d.js';
 import { Effects } from './effects3d.js';
 import { GameAudio } from './audio3d.js';
 import { loadAudioMix, saveAudioMix } from './audiomix.js'; // Fase 19 — mixagem KR_AUDIO_*
+import { loadMusicVolume, saveMusicVolume, musicSlotForWorld, DEFAULT_MUSIC_VOLUME } from './worldMusic.js'; // Música por mundo (KTD)
 import { FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, DRS_MIN, DRS_MAX, postFxPlanFor, splitFrameDt } from './perf3d.js'; // Fase 35 — DRS + auto-tier
 import { loadGfxSettings, saveGfxSettings, effectiveBaseTier } from './gfxsettings.js'; // Fase 35 — settings KR_GFX_*
 import { HUD, shieldStatusText, shieldExpiredStatusText } from './hud3d.js';
 import { createPostFX } from './postfx3d.js';
 import { resolveQuality, qualityTier } from './quality3d.js';
+import { setTextureAnisotropy } from './textures3d.js'; // anisotropia por tier (orçamento low-end)
 import operativeCatalog from '../../../Content/Avatars/avatar_catalog.json';
 import { officerCatalogEntries } from './officers.js';
 import { SCENARIOS, resolveScenario } from './scenarios.js';
 import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo (culling das shells)
+import { acidRainExposureAt } from './hazards3d.js'; // SSOT exposição chuva ácida (#519)
 import { getOperativeAbility } from './operativeAbilities.js';
 import { TrainIntro } from './trainIntro.js';
 // Task 53 — TREM OFICIAL DO ZU: viagem a bordo + SSOT do protocolo (fases/grace)
@@ -51,6 +54,7 @@ import { DamageNumbers3D } from './damageNumbers3d.js'; // Fase 27 — números 
 import { TACTICAL_HOTKEY } from './tacticalmap3d.js'; // Fase 40 — hotkey do mapa tático (fonte única)
 import { SeededRng } from '../shared/rng.js'; // Fase 18 — rng determinístico do FX de combate
 import { refreshPojStrip, refreshPatenteChip } from './pojstrip.js'; // Fase 9 (fix) — painel POJ também no modo local
+import { createDragFireGuard } from './dragFireGuard.js'; // arrasto-disparo — arrastar p/ olhar não vira rajada (desktop)
 import './styles3d.css';
 
 const SIM_DT = 1 / 30;
@@ -163,6 +167,20 @@ export class Game3D {
     });
     this.hud.audio = this.audio;
     this.hud.onViewToggle = () => this.toggleView(); // Task 62 — botão ◉ VISTA
+    // Música por mundo (KTD — "Kháirus the Dragon"): volume persistido
+    // (KR_AUDIO_MUSIC) + "tocando agora" no HUD. Autoplay: o navegador só
+    // permite áudio após gesto do usuário. O primeiro clique/tecla inicializa
+    // e retoma também o grafo de GameAudio, antes da entrada na partida.
+    this.audio.music.setVolume(loadMusicVolume());
+    this.audio.music.onNowPlaying = (label) => this.hud.setNowPlaying(label);
+    const unlockAudio = () => {
+      this.audio.init();
+      this.audio.resume();
+      this.audio.music.unlock();
+      this.audio.playMusic('lobby');
+    };
+    document.addEventListener('pointerdown', unlockAudio, { once: true });
+    document.addEventListener('keydown', unlockAudio, { once: true });
     // Task 61 — look/aim touch: o pad direito entrega Δpixels; aqui vira yaw/pitch
     // com a MESMA convenção, sensibilidade e clamp do mousemove (initInput) —
     // incluindo a razão de ADS (~0.52×) e a sensibilidade do painel KR_GFX.
@@ -223,6 +241,29 @@ export class Game3D {
         if (out) out.textContent = `${input.value}%`;
       });
     }
+    // Música por mundo (KTD): slider próprio + botão de mudo (KR_AUDIO_MUSIC).
+    // Canal separado dos 4 canônicos — o contrato da Fase 19 não muda. Sem
+    // tecla de mudo: M já é o mapa tático (TACTICAL_HOTKEY).
+    const musicInput = panel.querySelector('input[type="range"][data-music="volume"]');
+    const musicOut = panel.querySelector('[data-out="music"]');
+    const musicMute = panel.querySelector('#musicMuteBtn');
+    const syncMusic = () => {
+      const m = this.audio?.music;
+      if (musicInput) musicInput.value = String(Math.round((m?.volume ?? DEFAULT_MUSIC_VOLUME) * 100));
+      if (musicOut) musicOut.textContent = `${musicInput?.value ?? Math.round(DEFAULT_MUSIC_VOLUME * 100)}%`;
+      if (musicMute) musicMute.textContent = m?.muted ? '♪ MÚSICA: MUDO' : '♪ MÚSICA: ON';
+    };
+    syncMusic();
+    musicInput?.addEventListener('input', () => {
+      const v = this.audio?.music.setVolume(Number(musicInput.value) / 100);
+      if (v !== undefined) saveMusicVolume(v);
+      syncMusic();
+    });
+    musicMute?.addEventListener('click', () => {
+      this.audio?.toggleMusicMute?.();
+      this.audio?.ui?.();
+      syncMusic();
+    });
   }
 
   // ---------- Fase 35 — painel de vídeo/performance (KR_GFX_*) ----------
@@ -334,6 +375,12 @@ export class Game3D {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.24;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // Anisotropia do tier, limitada ao teto real da GPU — definida ANTES de
+    // initWorld construir as texturas procedurais da cena.
+    setTextureAnisotropy(Math.min(
+      qualityTier(this.quality).anisotropy ?? 8,
+      this.renderer.capabilities.getMaxAnisotropy(),
+    ));
     // Fase 3 — perda de contexto WebGL: sem este listener, um context lost
     // (renderização por software, aba em background) deixa a tela preta sem
     // deixar rastro — hipótese aberta da Fase 2.1 (item 1). Com ele, o
@@ -364,12 +411,13 @@ export class Game3D {
     const fxOff = new URLSearchParams(location.search).get('fx') === '0';
     if (fxOff || !this.gfx.postfx || !postFxPlanFor(this.quality)) { this.post = null; return; }
     this.post = createPostFX(this.renderer, this.scene, this.camera, { quality: this.quality });
-    // T74-opt T02 — DOCX W1: chuva ácida é o clima canônico (ACID_RAIN F42):
-    // Barburhen inicia com o tint verde-ácido do grade (lerp 1,5 s in/out) e
-    // publica a flag p/ probes/audit em scene.userData.postfx.
+    // T74-opt T02 — DOCX W1: chuva ácida é o clima canônico (ACID_RAIN F42).
+    // Veredito Lucas: a chuva é da ÁREA DE RISCO — o tint verde-ácido só
+    // entra fora da safe zone (updateRing liga/desliga pela exposição SSOT
+    // do #519, lerp 1,5 s in/out). Dentro, céu limpo também no grade.
     if (this.post && this.scenario?.id === 'Barburhen') {
-      this.post.setAcidTint(true);
-      (this.scene.userData.postfx ??= {}).acidTint = true;
+      this.post.setAcidTint(false);
+      (this.scene.userData.postfx ??= {}).acidTint = false;
     }
     // Fase 4a — P1.3: névoa alucinógena é o clima canônico de Priadus
     // (SPORE_FOG F42): Priadus inicia com o tint violeta + warp sutil do
@@ -407,14 +455,21 @@ export class Game3D {
   applyTierRuntime(tier) {
     if (!this.renderer) return;
     this.quality = tier;
+    // Cap de anisotropia acompanha o tier (vale p/ texturas criadas daqui
+    // em diante; as da cena atual não são refeitas numa troca adaptativa).
+    setTextureAnisotropy(Math.min(
+      qualityTier(tier).anisotropy ?? 8,
+      this.renderer.capabilities.getMaxAnisotropy(),
+    ));
     this.basePixelRatio = Math.min(devicePixelRatio, qualityTier(tier).pixelRatio);
     const q = qualityTier(tier);
     if (this.sun) {
       const size = q.shadowMapSize;
       if (this.sun.shadow.mapSize.width !== size) {
-        this.sun.shadow.mapSize.set(size, size);
         if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
       }
+      // raio/texel do volume acompanham o tier (não só a resolução do mapa)
+      applyShadowFrustum(this.sun, tier);
     }
     this.rebuildPost();
     this.applyRenderScale();
@@ -447,6 +502,16 @@ export class Game3D {
     }
   }
 
+  // Sol acompanha o alvo com âncora em snap de texel (sem shimmer nas
+  // bordas de sombra) e offset canônico do mundo.
+  followSun(x, z) {
+    if (!this.sun) return;
+    const a = shadowAnchorFor(x, z, this.quality);
+    const o = this.sunOffset ?? sunOffsetFor(this.scenario.id);
+    this.sun.position.set(a.x + o.x, o.y, a.z + o.z);
+    this.sun.target.position.set(a.x, 0, a.z);
+  }
+
   initWorld() {
     const { scene, sun } = buildScene(this.seed, this.scenario.id, this.renderer, this.quality); // cenário + envmap PBR (renderer)
     // T71 — o CHÃO é gameplay: nunca culled (esfera gigante já protege; tag cinta-e-cintas)
@@ -469,7 +534,9 @@ export class Game3D {
       particles: scene.userData.particles ?? null,
       rng: new SeededRng(`${this.seed}:effects`),
     });
-    // fonte da luz segue o jogador (sombras estáveis)
+    // fonte da luz segue o jogador (sombras estáveis) preservando a
+    // direção CANÔNICA do cenário (sunOffsetFor) — nunca o sol baixo único
+    this.sunOffset = sunOffsetFor(this.scenario.id);
     this.sun.target = new THREE.Object3D();
     scene.add(this.sun.target);
     // Fase 27 — números de dano flutuantes (assinatura Free Fire): pool de DOM
@@ -548,6 +615,7 @@ export class Game3D {
     }
     const scenarioName = document.querySelector('#scenarioName');
     if (scenarioName) scenarioName.textContent = `${this.scenario.shortLabel} // ${this.scenario.mapLabel}`;
+    document.title = `Khaaos Run // Battle Royale 3D — ${this.scenario.label}`;
     const selectionStatus = document.querySelector('#contentSelectionStatus');
     if (selectionStatus) selectionStatus.textContent = 'Aplicado no modo local. A habilidade individual é acionada com Q; o modo online ainda não a sincroniza.';
     // Fase 56 — vitrine de avatares GLB no menu (rigs reais, animação ao vivo)
@@ -589,6 +657,7 @@ export class Game3D {
         this.sim.player.weapon = operative.officerWeapon;
         this.sim.player.ammoMag = WEAPONS3D[operative.officerWeapon].magazine;
         this.sim.player.armor = operative.officerArmor;
+        this.sim.player.gear = { vest: 2, helmet: 1, pack: 1 }; // combate: oficial de colete L2
         this.sim.player.speed = operative.officerSpeed;
       }
       this.hud.setAbility(operative.id, this.online);
@@ -712,12 +781,19 @@ export class Game3D {
 
   initInput() {
     const canvas = this.renderer.domElement;
+    // Arrasto-disparo: vigia o gesto do botão esquerdo (só desktop/pointer
+    // lock). Clique que (re)trava o pointer nunca atira: o mousedown dele
+    // chega com pointerLocked=false e cai no guard abaixo; o estado do
+    // guard também é zerado a cada mudança de lock.
+    this.dragFire = createDragFireGuard();
     canvas.addEventListener('click', () => {
       if (!this.zuOpen && !this.ended && !this.pointerLocked && !this.isTouch()) canvas.requestPointerLock();
     });
     document.addEventListener('pointerlockchange', () => {
       this.pointerLocked = document.pointerLockElement === canvas;
       document.body.classList.toggle('locked', this.pointerLocked);
+      this.dragFire.reset();
+      if (!this.pointerLocked) this.input.fire = false;
     });
     document.addEventListener('mousemove', (e) => {
       if (!this.pointerLocked) return;
@@ -727,14 +803,19 @@ export class Game3D {
       this.input.yaw -= e.movementX * sens;
       this.input.pitch -= e.movementY * sens;
       this.input.pitch = Math.max(-1.35, Math.min(1.35, this.input.pitch));
+      // Arrasto de olhar detectado na janela inicial: corta o tiro e
+      // suprime até soltar (a câmera continua girando normalmente).
+      if (this.dragFire.pointerMove(e.movementX, e.movementY, performance.now())) {
+        this.input.fire = false;
+      }
     });
     document.addEventListener('mousedown', (e) => {
       if (!this.pointerLocked) return;
-      if (e.button === 0) this.input.fire = true;
+      if (e.button === 0) this.input.fire = this.dragFire.pointerDown(performance.now());
       if (e.button === 2) this.input.ads = true;
     });
     document.addEventListener('mouseup', (e) => {
-      if (e.button === 0) this.input.fire = false;
+      if (e.button === 0) this.input.fire = this.dragFire.pointerUp();
       if (e.button === 2) this.input.ads = false;
     });
     document.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -863,14 +944,17 @@ export class Game3D {
       }
       // Fase 12: o raio de culling das shells escala com o mundo (320 → 716 m no CIGKV) — sem isso as cascas da borda sumiriam dentro do anel maior.
       // Reteste 08-12: o DETALHE fino das shells (vidro, batente, folha de
-      // porta — userData.shellDetail) usa shellDetailM (150 → 335 m no CIGKV):
-      // o casco (skyline/marcos) continua visível até 716 m, só o detalhe
-      // fino some — −22% de meshes visíveis no spawn, sem remover nenhum marco.
+      // porta — userData.shellDetail) usa shellDetailM: o casco
+      // (skyline/marcos) continua visível até 716 m, só o detalhe fino some.
+      // Veredito 2026-12-14 (FPS 9–19 no G100): o detalhe NÃO escala com o
+      // mundo — batente de 0,1 m a 335 m é sub-pixel a 55% de resolução em
+      // qualquer escala de mapa; escalar o raio submetia o detalhe da arena
+      // inteira. 150 m absolutos (legibilidade é pixel, não fração do anel).
       const radius = cullRadiusFor({
         name: cullName, worldY: wp.y,
         shellM: Math.round(CULL.shellM * linearScaleFor(this.scenario.id)),
         shellDetail: !!u.shellDetail,
-        shellDetailM: Math.round(CULL.shellDetailM * linearScaleFor(this.scenario.id)),
+        shellDetailM: CULL.shellDetailM,
       });
       if (radius == null) { o.visible = true; return; }      // céu/montanhas: SEMPRE
       // T71 FIX regressão: meshes GRANDES (terreno 440 m, domo, shells) têm o
@@ -1038,8 +1122,9 @@ export class Game3D {
     this.hud.hideZu();
     this.hud.setMatchStatus('RING EM OPERAÇÃO');
     this.hud.feed('CIGKV', entry === 'belt' ? 'Cinto travado. Defesa de impacto ampliada.' : 'Entrada agressiva. Velocidade ampliada.');
-    // Fase 2.1 (item 6) — em modo portal não há trem nem salto de porta:
-    // avisa no rádio para o jogador não ficar esperando "PORTAS ABERTAS".
+    // Pós-#473 (decisão 09-12): o modo portal foi aposentado — o rádio de
+    // embarque agora só tem o ramo do comboio (o trem não tem aviso próprio
+    // neste ponto); o ramo de entrada em solo saiu junto com o modo.
     // Fase 4a — CAUSA CONFIRMADA do "nenhum aviso observado" no reteste ao
     // vivo no CELULAR (2026-12-07): o feed('ZU', ...) acima EXISTE e roda,
     // mas o painel do rádio é `display: none` em telas de toque
@@ -1051,15 +1136,9 @@ export class Game3D {
     // CSS do painel (espaço de tela no touch é decisão de layout, não bug
     // do aviso) — se o Lucas quiser o rádio persistente no celular, é
     // follow-up de HUD, não desta fase.
-    // Fase 6 — o aviso carrega a identidade do transporte do mundo (o portal
-    // tem a cor/rótulo do tema do mundo; o modo portal em si não muda).
     // Comboio — o rádio do Zu no embarque é o do comboio (spec §6), com o
-    // toast do modo (o portal continua só em Barburhen/Priadus).
-    if (this.sim.zuIngress?.mode === 'portal') {
-      this.hud.feed('ZU', 'Entrada pelo portal — em solo; neste mundo não há salto do trem.', '');
-      this.hud.viewToast('MODO PORTAL — EM SOLO · ESCUDO 15s · SEM SALTO DO TREM');
-      this.hud.feed('ZU', `Transporte: ${resolveTrainTheme(this.scenario?.id).trainName} — ${resolveTrainTheme(this.scenario?.id).portal.label}.`, '');
-    } else if (this.sim.zuIngress?.mode === 'convoy') {
+    // toast do modo.
+    if (this.sim.zuIngress?.mode === 'convoy') {
       this.hud.feed('ZU', convoyRadioFor(this.scenario?.id), '');
       this.hud.viewToast('MODO COMBOIO — NA CARROCERIA · ESCUDO 15s');
       this.hud.feed('ZU', `Transporte: ${convoyNameFor(this.scenario?.id)} — ${resolveTrainTheme(this.scenario?.id).portal.label}.`, '');
@@ -1071,8 +1150,18 @@ export class Game3D {
     // Task 53 — protocolo OFICIAL: a entrada é a VIAGEM a bordo (embarque → rota
     // → portas → chegada → grace 15 s). A cinemática curta permanece p/ o QTE
     // de descarrilamento (suite zu-derail-qte) — não é mais a entrada.
-    this.startTrainRide();
-    this.startConvoyRide();
+    // Comboio (Ckesalth/Arukheea): startTrainRide retorna cedo para o modo
+    // 'convoy' ("comboio tem a sua própria apresentação") — sem este
+    // despacho o ConvoyRide nunca era instanciado no caminho OFFLINE
+    // (regressão ao vivo 10-12: nenhum caminhão em 3D, câmera parada no
+    // spawn durante o transporte e chegada "de paraquedas"). O caminho
+    // ONLINE já despachava (online3d.syncTrainWithServer); a viagem é SÓ
+    // apresentação — regras na SSOT/autoridade.
+    if (this.sim.zuIngress?.mode === 'convoy') this.startConvoyRide();
+    else this.startTrainRide();
+    // Música por mundo (KTD): a bordo do transporte (trem ou comboio) toca
+    // a faixa do trem; no portal, a do mundo.
+    this.audio.playMusic((this.trainRide ?? this.convoyRide) ? 'train' : musicSlotForWorld(this.scenario?.id));
   }
 
   // Fase 11 — cinemática do trem do ZU (offline e online; skippable).
@@ -1203,6 +1292,7 @@ export class Game3D {
       // estava olhando no trem (yaw 0 = -Z), de costas para a vitrine em
       // ~40% dos saltos. O snap é 1× no pouso; depois o jogador olha livre.
       this.input.yaw = faceCenterYaw(p.x, p.z);
+      this.input.pitch = 0; // pitch da viagem não vaza para o pouso
       this._landingYawApplied = true;
       this.audio?.wind?.(true, 0.2);
       this.hud.feed('ZU', convoy ? 'SALTO CONTROLADO — antes da parada do caminhão. Acidentes prevenidos: capotamento, colisão, atropelamento, queda. Escudo de pouso: 15 s.' : 'SALTO CONTROLADO — antes da parada do vagão. Acidentes prevenidos: batida, descarrilamento, incêndio, colisão. Escudo de pouso: 15 s.', 'warn');
@@ -1218,7 +1308,11 @@ export class Game3D {
   // vagão limpou a estação — SSOT zuRideFx.departGoneMs).
   #endTrainRide(reason) {
     if (!this.trainRide) return;
-    if (reason === 'arrived') this.hud.feed('ZU', 'COMBOIO NA ESTAÇÃO — aguarde a parada do SEU vagão (chegada a cada 5 s) para o desembarque na plataforma.', 'warn');
+    if (reason === 'arrived') {
+      this.hud.feed('ZU', 'COMBOIO NA ESTAÇÃO — aguarde a parada do SEU vagão (chegada a cada 5 s) para o desembarque na plataforma.', 'warn');
+      // Música por mundo (KTD): chegou à estação — a faixa do mundo assume.
+      this.audio.playMusic(musicSlotForWorld(this.scenario?.id));
+    }
   }
 
   // Comboio — handover da câmera (salto ou chegada). O comboio segue o
@@ -1226,7 +1320,16 @@ export class Game3D {
   // parte para frente; dispose só quando gone().
   #endConvoyRide(reason) {
     if (!this.convoyRide) return;
-    if (reason === 'arrived') this.hud.feed('ZU', 'COMBOIO PARADO — aguarde a parada do SEU caminhão (chegada a cada 5 s) para o desembarque em solo aberto.', 'warn');
+    if (reason === 'arrived') {
+      this.hud.feed('ZU', 'COMBOIO PARADO — aguarde a parada do SEU caminhão (chegada a cada 5 s) para o desembarque em solo aberto.', 'warn');
+      // Música por mundo (KTD): comboio parou — a faixa do mundo assume
+      // (mesma regra da chegada do trem em #endTrainRide; sem isto, quem
+      // vai até o fim da viagem no comboio fica com a faixa do trem em
+      // loop e a do mundo nunca toca — reteste 10-12: Arukheea sem
+      // "No More Quiet Cries", Ckesalth com "Golden Scars" só porque o
+      // jogador saltou antes — zuEarlyJump já trocava).
+      this.audio.playMusic(musicSlotForWorld(this.scenario?.id));
+    }
   }
 
   // Task 53/68 — HUD do protocolo por frame (countdown do grace + fases a bordo
@@ -1302,7 +1405,8 @@ export class Game3D {
     }
     if (info.phase === 'grace') {
       const s = Math.ceil(info.combatLockedRemainingS ?? 0);
-      this.hud.setMatchStatus(`GRACE ZU // COMBATE EM ${s}s${wagonTag ? ' // ' + wagonTag : ''}`);
+      // Veredito 2026-12-14: em solo o vagão sai do status (só a bordo).
+      this.hud.setMatchStatus(`GRACE ZU // COMBATE EM ${s}s${info.playerOnboard && wagonTag ? ' // ' + wagonTag : ''}`);
     } else if (info.phase === 'combate' && !this._combatStatusSet) {
       this._combatStatusSet = true;
       this.hud.setMatchStatus('COMBATE LIVRE // RING');
@@ -1371,6 +1475,9 @@ export class Game3D {
     if (this.firstPersonRig) this.firstPersonRig.visible = this.viewMode === 'fps';
     this.audio.stopAllSurvival?.(); // Fase 18 — camadas de hazard morrem com a partida
     this.audio.stinger(win);
+    // Música por mundo (KTD): vitória toca a faixa de vitória; na derrota
+    // a música para (o espectador acompanha o resto em silêncio musical).
+    if (win) this.audio.playMusic('victory'); else this.audio.stopMusic();
     this.hud.setMatchStatus(win ? 'SOBREVIVENTE' : 'ELIMINADO');
     this.hud.showEnd(win, stats);
     if (document.pointerLockElement) document.exitPointerLock();
@@ -1489,8 +1596,7 @@ export class Game3D {
     const targetFov = 62;
     this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 6);
     this.camera.updateProjectionMatrix();
-    this.sun.position.set(t.x - 160, 160, t.z - 240);
-    this.sun.target.position.set(t.x, 0, t.z);
+    this.followSun(t.x, t.z);
   }
 
   // ---------- sincronização visual ----------
@@ -1750,6 +1856,8 @@ export class Game3D {
       hit: this.#hitParam('player'), // Fase 10 — flinch direcional do jogador
       death: p.alive ? null : this.deathFX.get('player'), // Fase 12 — agonia direcional
       sprintK: this._sk, // Task 59 — low-ready do sprint (suavizado por ator)
+      climb: p.climb ? { kind: p.climb.kind, phase: p.climb.phase ?? p.climbPhase ?? 0 } : null,
+      climbLandT: p.climbLandT ?? 0,
     });
     // Task 62 — o low-ready da arma no sprint é resolvido DENTRO de
     // animateOperative (solda punho↔grip por frame); sem pose externa.
@@ -1820,6 +1928,8 @@ export class Game3D {
         knocked: !!p.knocked, air: airborne ? Math.max(0, p.y) : 0, leanVel: yawVel,
         accel: hAccel, yaw: headYaw, armed: !!(p.alive && this.playerWeapon),
         sex: this.humanoidPlayerSex ?? null, actorSeed: 'player', onLand: groundedNow && !wasGroundBefore,
+        climb: p.climb ? { kind: p.climb.kind, phase: p.climb.phase ?? p.climbPhase ?? 0 } : null,
+        climbLandT: p.climbLandT ?? 0,
         dt, // Task 65 — dt REAL do frame (idle respira na velocidade renderizada)
       });
       if (this.playerWeapon && p.alive && !p.knocked && !airborne) {
@@ -1938,7 +2048,7 @@ export class Game3D {
         entry.sk ??= 0;
         entry.sk += (bSkT - entry.sk) * (1 - Math.exp(-(bSkT > entry.sk ? 5.5 : 7) * dt));
         if (entry.sk < 1e-4) entry.sk = 0;
-        animateOperative(parts, { t: this.animT + b.id.charCodeAt(4), phase: entry.gait.phase, speedNorm: gsn, pitch: 0, dead: false, crouch: !!b.crouching, knocked: !!b.knocked, air: b.dropPhase ? Math.max(0, b.y) : 0, hit: this.#hitParam(b.id), sprintK: entry.sk });
+        animateOperative(parts, { t: this.animT + b.id.charCodeAt(4), phase: entry.gait.phase, speedNorm: gsn, pitch: 0, dead: false, crouch: !!b.crouching, knocked: !!b.knocked, air: b.dropPhase ? Math.max(0, b.y) : 0, hit: this.#hitParam(b.id), sprintK: entry.sk, climb: b.climb ? { kind: b.climb.kind, phase: b.climb.phase ?? b.climbPhase ?? 0 } : null, climbLandT: b.climbLandT ?? 0 });
         // Fase 57 — corpo humano REAL do ator remoto: locomoção fase-travada
         // (mesma fase do gait.js), rastejo/queda/agachamento + arma na mão.
         if (entry.humanoid && entry.op.level === 'full') {
@@ -1950,7 +2060,7 @@ export class Game3D {
           entry._hSn ??= 0; // Fase 60 — lean do bot pela aceleração real da passada
           const bAccel = Math.max(-1, Math.min(1, (gsn - entry._hSn) / Math.max(1e-3, dt * 6)));
           entry._hSn = gsn;
-          animateHumanoid(entry.humanoid, { t: this.animT + b.id.charCodeAt(4), phase: entry.gait.phase, speedNorm: gsn, pitch: 0, dead: false, crouch: !!b.crouching, knocked: !!b.knocked, air: b.dropPhase ? Math.max(0, b.y) : 0, leanVel: bYawVel, accel: bAccel, armed: !!entry.op.group.userData?.weaponRig, sex: entry.humanoidSex ?? null, actorSeed: b.id, dt });
+          animateHumanoid(entry.humanoid, { t: this.animT + b.id.charCodeAt(4), phase: entry.gait.phase, speedNorm: gsn, pitch: 0, dead: false, crouch: !!b.crouching, knocked: !!b.knocked, air: b.dropPhase ? Math.max(0, b.y) : 0, leanVel: bYawVel, accel: bAccel, armed: !!entry.op.group.userData?.weaponRig, sex: entry.humanoidSex ?? null, actorSeed: b.id, dt, climb: b.climb ? { kind: b.climb.kind, phase: b.climb.phase ?? b.climbPhase ?? 0 } : null, climbLandT: b.climbLandT ?? 0 });
           const bwr = entry.op.group.userData?.weaponRig;
           if (bwr && !b.knocked && !b.dropPhase) {
             updateHumanoidWeaponPose(entry.humanoid, bwr, { speedNorm: gsn, ads: !!b.ads, dt });
@@ -1998,6 +2108,24 @@ export class Game3D {
 
   updateRing() {
     const r = this.sim.ring;
+    // Estado do anel p/ hazards/áudio: chuva ácida só fora da Safe Zone.
+    this.scene.userData.ringState = { x: r.x, z: r.z, radius: r.radius };
+    this.scene.userData.safeZone = this.scene.userData.ringState; // alias p/ drizzle
+    if (this.scenario?.id === 'Barburhen') {
+      const px = this.sim?.player?.x ?? this.playerOp?.group?.position?.x;
+      const pz = this.sim?.player?.z ?? this.playerOp?.group?.position?.z;
+      if (px != null && pz != null) {
+        const exposure = acidRainExposureAt(px, pz, r);
+        this.scene.userData.acidRainExposure = exposure;
+        const tintOn = exposure > .02;
+        if (this._acidTintOn !== tintOn) {
+          this._acidTintOn = tintOn;
+          this.post?.setAcidTint(tintOn);
+          (this.scene.userData.postfx ??= {}).acidTint = tintOn;
+        }
+        if (exposure <= 0 && this.audio?.survivalLayers?.acid) this.audio.survival('acid', false);
+      }
+    }
     this.ringWall.position.set(r.x, 23, r.z);
     this.ringWall.scale.set(r.radius, 1, r.radius);
     const t = performance.now() / 1000;
@@ -2017,6 +2145,7 @@ export class Game3D {
       const agitation = Math.max(0, Math.min(1, 1 - (r?.radius ?? 170) / 170));
       const px = this.sim?.player?.x ?? this.playerOp?.group?.position?.x;
       const pz = this.sim?.player?.z ?? this.playerOp?.group?.position?.z;
+      if (px != null && pz != null) this.scene.userData.playerFocus = { x: px, z: pz };
       const cam = this.camera?.position;
       if (fauna.setContext) {
         fauna.setContext({
@@ -2153,8 +2282,7 @@ export class Game3D {
       const targetFov = p.ads ? 42 * zoom : (p.sliding ? 74 : (p.sprinting ? 72 : 68));
       this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 8);
       this.camera.updateProjectionMatrix();
-      this.sun.position.set(p.x - 160, 160, p.z - 240);
-      this.sun.target.position.set(p.x, 0, p.z);
+      this.followSun(p.x, p.z);
       return;
     }
     // Task 66 — fim do recuo de câmera no sprint: o enquadramento fica
@@ -2212,8 +2340,7 @@ export class Game3D {
     this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 8);
     this.camera.updateProjectionMatrix();
     // sol acompanha (sombras)
-    this.sun.position.set(p.x - 160, 160, p.z - 240);
-    this.sun.target.position.set(p.x, 0, p.z);
+    this.followSun(p.x, p.z);
   }
 
   // Fase 26 — silhueta LARANJA do fieldScan: tinge os materiais do operativo
@@ -2299,12 +2426,19 @@ export class Game3D {
       switch (e.type) {
         case 'shot': {
           const dist = e.owner === 'player' ? 0 : Math.hypot(e.x - p.x, e.z - p.z);
+          // Combate: direção do tiro (pan estéreo pela posição relativa ao
+          // yaw do jogador) — ouve-se DE ONDE veio, além do volume/distância.
+          let pan = 0;
+          if (e.owner !== 'player' && dist > 0.01) {
+            const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw); // direita do jogador
+            pan = Math.max(-1, Math.min(1, ((e.x - p.x) * rx + (e.z - p.z) * rz) / dist));
+          }
           // Fase 31 — Silenciador: sem clarão de boca + áudio "thump" abafado
           // DEDICADO (antes: hack de distância reusando shot() cru)
-          if (e.silenced) this.audio.shotSilenced(e.weapon, dist);
+          if (e.silenced) this.audio.shotSilenced(e.weapon, dist, pan);
           else {
             this.effects.muzzleFlash(new THREE.Vector3(e.x, e.y, e.z));
-            this.audio.shot(e.weapon, dist);
+            this.audio.shot(e.weapon, dist, pan);
           }
           if (e.owner === 'player') this.camKick = Math.min(0.03, this.camKick + (e.silenced ? 0.007 : 0.011));
           break;
@@ -2418,6 +2552,7 @@ export class Game3D {
           // partida; se o jogador já saltou, o zuEarlyJump/doorJump já aplicou).
           if (!this._landingYawApplied && this.sim.player && !this.sim.player.trainOnboard && e.wagon === (this.sim.player.wagon ?? 0)) {
             this.input.yaw = faceCenterYaw(this.sim.player.x, this.sim.player.z);
+            this.input.pitch = 0; // pitch da viagem não vaza para o pouso
             this._landingYawApplied = true;
           }
           this.hud.feed('ZU', this.#isConvoyMode()
@@ -2429,11 +2564,12 @@ export class Game3D {
           // evento; offline o #requestDoorJump já aplicou o snap direto).
           if (!this._landingYawApplied && (e.id === undefined || e.id === 'player')) {
             this.input.yaw = faceCenterYaw(p.x, p.z);
+            this.input.pitch = 0; // pitch da viagem não vaza para o pouso
             this._landingYawApplied = true;
           }
-          this.hud.feed('ZU', this.#isConvoyMode()
-            ? `SALTO CONTROLADO registrado (caminhão ${Number(e.wagon ?? 0) + 1}) — prevenido: ${(e.prevented ?? []).join(', ')}. Adentre a Safe Zone em ${e.shieldS ?? 15}s.`
-            : `SALTO CONTROLADO registrado (vagão ${Number(e.wagon ?? 0) + 1}) — prevenido: ${(e.prevented ?? []).join(', ')}. Adentre a Safe Zone em ${e.shieldS ?? 15}s.`, 'warn');
+          this.hud.feed('ZU', `SALTO CONTROLADO registrado (vagão ${Number(e.wagon ?? 0) + 1}) — prevenido: ${(e.prevented ?? []).join(', ')}. Adentre a Safe Zone em ${e.shieldS ?? 15}s.`, 'warn');
+          // Música por mundo (KTD): saltou do trem — a faixa do mundo assume.
+          this.audio.playMusic(musicSlotForWorld(this.scenario?.id));
           break;
         case 'trainArrived':
           this.hud.feed('ZU', this.#isConvoyMode()
@@ -2492,6 +2628,9 @@ export class Game3D {
           // Task 67 — a paisagem sonora segue a fase: pássaros esvaziam, pressão
           // do anel cresce, mar de Arukheea engrossa para o tsunami (cânon).
           this.audio.setZonePhase?.((e.pulse ?? 1) - 1, e.phaseName);
+          // Música por mundo (KTD): o último pulso (5/5 — Colapso ZU) troca
+          // p/ a faixa do ring final; os pulsos 1–4 mantêm a do mundo.
+          if ((e.pulse ?? 1) >= 5) this.audio.playMusic('final');
           const fase = e.phaseName ? ` Fase oficial: ${e.phaseName}.` : '';
           const destino = e.finalName ? ` O anel fecha em direção ao ${e.finalName}.` : '';
           this.hud.feed('PULSO', `Anel recalibrado. Setor seguro: ${Math.round(e.target)}m.${fase}${destino}`, 'warn');
@@ -2675,14 +2814,20 @@ export class Game3D {
           this.audio?.survival?.('gravity', false);
           this.hud.feed('SOBREVIVÊNCIA', 'Pulso Khaaos dissipado. Gravidade restaurada.', 'good');
           break;
-        case 'acidRain':
+        case 'acidRain': {
+          // FX/som do pulso só p/ quem está na área de risco (fora da Safe
+          // Zone) — dentro do círculo não chove (veredito Lucas 2026-12-14).
+          const pl = this.sim?.player, rg = this.sim?.ring;
+          const exposed = pl && rg && Math.hypot(pl.x - rg.x, pl.z - rg.z) > rg.radius;
+          if (!exposed) break;
           this.survivalFX?.handleEvent(e);
           this.audio?.survival?.('acid', true, { duration: 2.2 }); // hiss curto por pulso
           if (!this._acidWarned || performance.now() - this._acidWarned > 30000) {
             this._acidWarned = performance.now();
-            this.hud.feed('SOBREVIVÊNCIA', 'Chuva ácida no setor — procure cobertura.', 'warn');
+            this.hud.feed('SOBREVIVÊNCIA', 'Chuva ácida na área de risco — volte para a Safe Zone.', 'warn');
           }
           break;
+        }
         // ---------- Fase 4 — infiltração aérea + arremessáveis ----------
         case 'airdrop':
           this.hud.feed('ZU', `Infiltração aérea confirmada. Altitude ${Math.round(e.altitude)}m — paraquedas abre a 45m.`, 'warn');
@@ -2963,6 +3108,7 @@ export class Game3D {
       this.audio.ambienceTick(dt, {
         x: pl?.x ?? cam?.x ?? 0,
         z: pl?.z ?? cam?.z ?? 0,
+        rainExposure: this.scene?.userData?.ambientHazards?.rainExposure ?? 0, // spawn dentro da safe zone: sem som até provar exposição
         yaw: this.input?.yaw ?? 0,
         districts: this.scene?.userData?.layout?.districts,
       });
@@ -2970,6 +3116,11 @@ export class Game3D {
     // Fase 16 (P1) — marcos de mundo: deriva dos fragmentos, fumaça, fendas
     const marksAnim = this.scene.userData.worldMarks?.animators;
     if (marksAnim) for (const fn of marksAnim) fn(dt, this.animT);
+    // Passo 3 — hazards ambientes por mundo (chuva ácida, névoa de esporos,
+    // fumaça tóxica, maré): spawns ANTES da integração do pool (o tick do
+    // sistema vive nos animators do dressing — mesma ordem dos marcos).
+    const hazardAnim = this.scene.userData.ambientHazards?.animators;
+    if (hazardAnim) for (const fn of hazardAnim) fn(dt, this.animT);
     // Fase 22 — cenários vivos: bob dos estilhaços, chamas, bandeiras, rotor
     const dressingAnim = this.scene.userData.districtDressing?.animators;
     if (dressingAnim) for (const fn of dressingAnim) fn(dt, this.animT);

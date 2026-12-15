@@ -298,7 +298,7 @@ test('room3d: salto de porta autoritativo — rejeita fora da janela, aplica na 
     const me = room.humans.get('human');
     assert.equal(room.doorJump('human'), true);
     const elapsed = Date.now() - room.trainStartedAtEpoch; // = 9000 exato
-    const pose = safeJumpPose(elapsed, room.trainRoutePts, me.wagon ?? 0);
+    const pose = safeJumpPose(elapsed, room.trainRoutePts, me.wagon ?? 0, room.jumpSafeRadius);
     assert.ok(Math.abs(me.x - pose.x) < 1e-6);
     assert.ok(Math.abs(me.z - pose.z) < 1e-6);
     assert.equal(me.dropPhase, 'chute');

@@ -43,7 +43,7 @@ for (const seed of seeds) {
       const len = Math.hypot(r.x2 - r.x1, r.z2 - r.z1);
       const t0 = Math.max(0, 1 - 12 / len);
       const tail = { ...r, x1: r.x1 + (r.x2 - r.x1) * t0, z1: r.z1 + (r.z2 - r.z1) * t0 };
-      assert.ok(segClear(tail, layout.colliders, -0.4), `cauda da estrada livre: (${r.x1},${r.z1})->(${r.x2},${r.z2})`);
+      assert.ok(segClear(tail, layout.placementColliders, -0.4), `cauda da estrada livre: (${r.x1},${r.z1})->(${r.x2},${r.z2})`);
     }
   });
 
@@ -52,7 +52,7 @@ for (const seed of seeds) {
     const props = propPlacements(layout);
     assert.ok(props.length >= 12, 'cenário povoado (' + props.length + ')');
     for (const p of props) {
-      for (const c of layout.colliders) {
+      for (const c of layout.placementColliders) { // estruturas (o collider derivado do próprio prop não conta)
         const inside = p.x > c.minX - .6 && p.x < c.maxX + .6 && p.z > c.minZ - .6 && p.z < c.maxZ + .6;
         assert.ok(!inside, `prop ${p.type} (${p.x},${p.z}) fora do collider ${c.kind}`);
       }
@@ -123,8 +123,8 @@ test('F45 · clutter natural determinístico, fora de rotas, loot, distritos e c
     assert.deepEqual(new Set(spots.map((p) => p.type)), new Set(['stone', 'fallenLog', 'stump', 'fern']),
       `${scenarioId}: quatro famílias naturais presentes`);
     for (const p of spots) {
-      assert.ok(Math.abs(p.x) <= 189 && Math.abs(p.z) <= 189, 'item dentro do campo válido');
-      assert.ok(layout.colliders.every((c) => c.yMin > .5
+      assert.ok(Math.abs(p.x) <= layout.size / 2 - 11 && Math.abs(p.z) <= layout.size / 2 - 11, 'Fase 12.1: item dentro do campo válido do mundo (189 na escala 1×, 436 no 5×)');
+      assert.ok(layout.placementColliders.every((c) => c.yMin > .5 // estruturas; derivado do próprio clutter não conta
         || p.x < c.minX - 2 || p.x > c.maxX + 2 || p.z < c.minZ - 2 || p.z > c.maxZ + 2),
       `${p.type}: fora de collider`);
       assert.ok(layout.lootSpots.every((l) => Math.hypot(p.x - l.x, p.z - l.z) > 4.2), `${p.type}: longe do loot`);
