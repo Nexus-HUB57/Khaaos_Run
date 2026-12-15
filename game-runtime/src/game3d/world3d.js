@@ -19,6 +19,7 @@ import { buildDistrictDressing } from './districts3d.js'; // Fase 22 — cenári
 import { naturePlacements, natureCounts } from './naturePlan.js'; // plano puro (colliders de tronco/pedra)
 import { buildFauna } from './fauna3d.js'; // Task 65 — fauna canônica por mundo (dedo-duro/jacarés/tubarões)
 import { buildBarburhenGhostTown } from './barburhenGhostTown3d.js'; // cidade fantasma: chão modelado/flora/madeira podre
+import { buildPriadusSwamp } from './priadusSwamp3d.js'; // Fase 12.2: pântano modelado de Priadus
 import { buildInteriors, buildShellHost, mergeStaticMeshes } from './interiors3d.js'; // Fase 23 — interiores reais
 import { buildTerrain, terrainHeightAt } from './terrain3d.js'; // Fase 23 — relevo do terreno
 import { buildLightShafts } from './lightshafts3d.js'; // Fase 24 — raios de luz pelas janelas
@@ -1381,6 +1382,7 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // Barburhen cidade fantasma: chão modelado, flora dominante, madeira
   // apodrecida e envelhecimento das estruturas (só Barburhen, só visual).
   buildBarburhenGhostTown(scene, layout, scenario, q);
+  buildPriadusSwamp(scene, layout, scenario, q); // Fase 12.2 (só Priadus)
   // Task 65 — fauna canônica por mundo: ratos/gaivotas/gafanhotos/mosquitos
   // (dedo-duro do README), jacarés (Priadus), tubarões + esqueletos de baleia
   // (Arukheea), moscas (Barburhen), escorpiões (Ckesalth), caranguejos (Arukheea).
@@ -1481,15 +1483,18 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // (vão 1×) — o spawn do Industrial (179,280) nascia FORA da grama e a
   // arena 5× lia vazia. Barburhen planta no vão do mundo com contagem
   // ×1,83 (o LOD por chunk protege o frame: full <28 m, hidden ≥110 m).
-  const grassSpan = scenario.id === 'Barburhen' ? (layout.size ?? 400) - 16 : 400;
-  const GRASS = Math.max(240, Math.round((scenario.id === 'Barburhen' ? 2750 : 2300) * q.grassFactor));
+  // Fase 12.2: o vão da grama acompanha o tamanho do mundo em qualquer
+  // mundo 5× (Priadus spawn z=280 nasceria fora do vão fixo de 400 m).
+  const grassSpan = (scenario.id === 'Barburhen' || scenario.id === 'Priadus')
+    ? (layout.size ?? 400) - 16 : 400;
+  const GRASS = Math.max(240, Math.round((scenario.id === 'Barburhen' ? 2750 : scenario.id === 'Priadus' ? 2600 : 2300) * q.grassFactor));
   const seedRng = { s: 12345, next() { this.s = (this.s * 1103515245 + 12345) & 0x7fffffff; return this.s / 0x7fffffff; } };
   const grassSpots = []; // {x,z,y,rot,s,sy,tintJitter} — clumps de 6-14 tufos
   let placed = 0, clumps = 0;
   // Cidade fantasma: vitrine determinística de grama ao redor do pouso e no
   // corredor (atrás e à frente do spawn) — chunk sorteado deixava o primeiro
   // quadro sem capim legível. Conta dentro do GRASS, não soma tris.
-  if (scenario.id === 'Barburhen' && layout.playerSpawn) {
+  if ((scenario.id === 'Barburhen' || scenario.id === 'Priadus') && layout.playerSpawn) {
     const spawn = layout.playerSpawn;
     const len = Math.hypot(spawn.x, spawn.z) || 1;
     const ux = -spawn.x / len, uz = -spawn.z / len, vx = -uz, vz = ux;
@@ -1516,7 +1521,7 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
     let cx = (seedRng.next() - .5) * grassSpan, cz = (seedRng.next() - .5) * grassSpan;
     // identidade: quase metade dos clumps nasce nos distritos (musgo/grama
     // tomando a cidade onde o jogador está, não só no vazio entre setores)
-    if (scenario.id === 'Barburhen' && seedRng.next() < .68) {
+    if ((scenario.id === 'Barburhen' || scenario.id === 'Priadus') && seedRng.next() < .68) {
       const a = seedRng.next() * Math.PI * 2;
       const r = Math.sqrt(seedRng.next());
       if (seedRng.next() < .75) {
@@ -1631,9 +1636,9 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   scene.userData.nightUniforms = skyMesh?.material.uniforms ?? null;
   scene.userData.nightLights = { sun, hemi, fill, back };
   scene.userData.nightT = -1; // força 1ª aplicação
-  // cidade fantasma: campos instanciados em células p/ o cull enxergar o
-  // spawn (ver chunkInstancedFields) — só Barburhen nesta frente
-  if (scenario.id === 'Barburhen') scene.userData.instancedChunks = chunkInstancedFields(scene);
+  // cidade fantasma + Fase 12.2: campos instanciados em células p/ o cull
+  // enxergar o spawn (ver chunkInstancedFields) — Barburhen e Priadus 5×
+  if (scenario.id === 'Barburhen' || scenario.id === 'Priadus') scene.userData.instancedChunks = chunkInstancedFields(scene);
   return { scene, layout, sun, materials: mats, quality: q };
 }
 
