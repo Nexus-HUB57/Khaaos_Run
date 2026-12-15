@@ -74,7 +74,7 @@ test('Errata P1 · CIGKV travado em DIA CLARO COM POÇAS E LAMA (opção A, Luca
 });
 
 test('T71 · groundTint oficial existe por mundo (o chão recebe identidade)', () => {
-  assert.equal(SCENARIOS.PRIADUS.groundTint, '#86a58e', 'musgo de pântano oficial');
+  assert.equal(SCENARIOS.PRIADUS.groundTint, '#46543e', 'musgo de pântano oficial');
   assert.equal(SCENARIOS.CKESALTH.groundTint, '#cdbb9d', 'areia de refinaria');
   assert.equal(SCENARIOS.CIGKV.groundTint, '#8a6f4d', 'terra/lama do dia claro (errata P1, opção A)');
 });
