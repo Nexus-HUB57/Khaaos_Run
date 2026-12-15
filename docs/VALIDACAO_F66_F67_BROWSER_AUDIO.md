@@ -49,7 +49,11 @@ Os eventos do jogador usam strike real do gait, enquanto os bots usam strike rea
 
 A voz do passo continua dividida em scuff e thump. O thump usa `thumpGain = .9`, `thumpDrop = .55` e `audibleFloor = .015`. O cálculo garante que o impacto grave não desapareça no passo mínimo, mas permaneça abaixo do corpo normal do scuff.
 
-O navegador deixou o `AudioContext` em estado `suspended`, mesmo após `audio.resume()`. Por isso, a validação confirma a construção do evento, os argumentos, o barramento e a atenuação, mas não declara aprovação de escuta subjetiva no hardware. A escuta final deve ser repetida depois de uma interação de usuário que autorize áudio ou em uma sessão com autoplay liberado.
+Na primeira execução, o navegador deixou o `AudioContext` em estado `suspended`. A correção aplicada em `main3d.js` inicializa e chama `resume()` no primeiro `pointerdown` ou `keydown`, em paralelo ao desbloqueio da música do lobby. O fluxo de `startMatch` continua chamando `init()` e `resume()`, portanto a mudança também cobre a entrada direta na partida.
+
+Na segunda execução, um `AudioContext` criado no navegador Sandbox passou de `suspended` para `running` após um clique real. Em seguida, uma instância real de `GameAudio` foi inicializada e emitiu os quatro casos de passo da tabela com o contexto em `running`. O grafo criou o barramento SFX e executou `scuff + thump` sem exceção.
+
+A escuta subjetiva por hardware não pode ser confirmada pela API do navegador. A sessão atual também não conseguiu criar o WebGL (`Error creating WebGL context` em `WebGLRenderer`), então a partida 3D não foi iniciada nesta segunda execução. A transição de autoplay e o caminho real de áudio foram validados de ponta a ponta fora do renderizador.
 
 ## Análise da F67
 
