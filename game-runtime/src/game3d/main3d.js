@@ -975,7 +975,7 @@ export class Game3D {
     // explícito de pool usa o look do próprio operativo quando existir).
     const look = resolveIdentityLook(identityId);
     this.humanoidPlayerSex = look.sex;
-    dressHumanoid(body, look);
+    dressHumanoid(body, look, { tier: this.quality });
     syncHumanoidGear(body, this.playerOp.parts); // Task 64 — capacete/colete/mochila nos bones reais
     this.humanoidPlayer = body;
   }
@@ -993,7 +993,7 @@ export class Game3D {
     const body = await createHumanoidBody({ avatarId: poolBodyForIdentity(identityId) });
     if (!body || !entry.op?.detailGroup) return; // ator saiu durante o load → GC
     attachHumanoidToOperative({ group: entry.op.detailGroup, parts: entry.op.detailParts }, body);
-    dressHumanoid(body, look);
+    dressHumanoid(body, look, { tier: this.quality });
     entry.humanoidSex = look.sex;
     syncHumanoidGear(body, entry.op.detailParts ?? entry.op.parts); // Task 64 — gear nos bones do remoto
     entry.humanoid = body;

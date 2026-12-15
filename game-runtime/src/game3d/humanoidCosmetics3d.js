@@ -155,6 +155,8 @@ const GEO = {
   cap: new THREE.SphereGeometry(.115, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2.15),
   helmet: new THREE.SphereGeometry(.13, 14, 10, 0, Math.PI * 2, 0, Math.PI / 1.9),
   visor: new THREE.BoxGeometry(.155, .045, .03),
+  capBrim: new THREE.BoxGeometry(.16, .012, .09),
+  headsetCup: new THREE.CylinderGeometry(.035, .035, .02, 10),
   mask: new THREE.BoxGeometry(.115, .09, .062),
   band: new THREE.CylinderGeometry(.112, .112, .045, 12, 1, true),
   hood: new THREE.SphereGeometry(.14, 12, 10, 0, Math.PI * 2, 0, Math.PI / 1.65),
@@ -238,7 +240,7 @@ export function buildHumanoidCosmetics(look) {
     case 'cap': {
       const c = mesh(GEO.cap, uniformMat, 'hg_cap');
       c.position.set(0, .055, 0);
-      const brim = mesh(new THREE.BoxGeometry(.16, .012, .09), darkMat, 'hg_brim');
+      const brim = mesh(GEO.capBrim, darkMat, 'hg_brim');
       brim.position.set(0, .045, -.09);
       anchor(c, 'head', [0, .095, 0]);
       anchor(brim, 'head', [0, .075, -.105]);
@@ -280,7 +282,7 @@ export function buildHumanoidCosmetics(look) {
       // tirou o dourado da viseira: ouro emissivo na cabeça some como bola
       // dourada à distância; o acento dourado da identidade fica só no
       // filete da viseira (hg_visor_trim). Copos agora escuros (darkMat).
-      const cupL = mesh(new THREE.CylinderGeometry(.035, .035, .02, 10), darkMat, 'hg_cupL');
+      const cupL = mesh(GEO.headsetCup, darkMat, 'hg_cupL');
       cupL.rotation.z = Math.PI / 2;
       cupL.position.set(.085, 0, 0);
       const cupR = cupL.clone();
@@ -414,13 +416,31 @@ export function buildHumanoidCosmetics(look) {
  * Vista o corpo humano com a identidade (roupa/acessórios/facção).
  * Idempotente; NUNCA lança — falha devolve o body intacto (doutrina F57).
  */
-export function dressHumanoid(body, look) {
+export function dressHumanoid(body, look, { tier = 'high' } = {}) {
   try {
     if (!body?.root || !look) return body;
     const kit = buildHumanoidCosmetics(look);
     kit.attach(body);
+    applyHumanoidCosmeticTier(body, tier);
     return body;
   } catch { return body; }
+}
+
+// Microdetalhes ficam sub-pixel nos perfis leves. Headgear, placa, mochila e
+// paleta continuam presentes em todos os tiers, preservando a identidade.
+export function applyHumanoidCosmeticTier(body, tier = 'high') {
+  const hidden = tier === 'low'
+    ? new Set(['faction_trim', 'pack_webbing_l', 'pack_webbing_r', 'pack_front_pouch'])
+    : tier === 'medium'
+      ? new Set(['pack_webbing_l', 'pack_webbing_r'])
+      : new Set();
+  body?.root?.traverse?.((node) => {
+    if (!node.userData?.avatarCosmetic) return;
+    node.visible = !hidden.has(node.name);
+    if (tier === 'low' && node.name.startsWith('pauldron_')) node.castShadow = false;
+  });
+  if (body?.root) body.root.userData.cosmeticTier = tier;
+  return body;
 }
 
 // escala visual dos cosméticos para corpos normalizados (1.8 m canônico).
