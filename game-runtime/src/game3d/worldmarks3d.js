@@ -1286,11 +1286,15 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
 // identidade canônica: a P1.3 + auditoria F2.2 §3 pedem lago, templo
 // Angkor, matadouro e esqueletos NA ARENA, legíveis a 100 m.
 function marksPriadus(group, scene, scenario, rng, hazard) {
+  // Fase 12.2 — Priadus 5× em área: posições dos marcos ×√5 (geometria e
+  // tamanhos intactos, padrão 12.1); a vitrine do corredor é relativa ao
+  // spawn e desliza sozinha com os offsets preservados.
+  const S = linearScaleFor(scenario.id);
   const counts = { waterPlane: 0, temple: 0, coralDomes: 0, mangroves: 0, angkorTemple: 0, heroLake: 0, heroIsles: 0, heroBridges: 0, matadouro: 0, heroFlora: 0, heroSkeletons: 0, heroCroc: 0, heroVulture: 0, vitrineTemple: 0, vitrineStatues: 0, vitrineBraziers: 0, vitrineLake: 0, vitrineIsles: 0, vitrineBridges: 0, vitrineCoralDomes: 0, vitrineMangroves: 0, vitrineFlora: 0 }; // Fase B: vitrine+POI do Templo Antigo no corredor do spawn
   // lâmina d'água do arquipélago — ANEL no horizonte (190→360 m): a arena
   // permanece seca (gameplay intacto) e o mundo vira ilhas cercadas d'água.
   const water = new THREE.Mesh(
-    new THREE.RingGeometry(190, 360, 48),
+    new THREE.RingGeometry(190 * S, 360 * S, 48),
     new THREE.MeshStandardMaterial({
       color: '#1f6470', transparent: true, opacity: .8, roughness: .12, metalness: .25,
     }),
@@ -1302,7 +1306,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   counts.waterPlane++;
   // zigurate antigo (3 corpos + portal emissivo)
   const stone = M('#5a6b5e', { rough: .95 });
-  const s0 = ringSpot(rng);
+  const s0 = ringSpot(rng, 1.4, S);
   const ziggurat = new THREE.Group();
   ziggurat.name = 'priadus-ziggurat'; // marco nomeável do contrato de legibilidade
   ziggurat.position.set(s0.x, .3, s0.z);
@@ -1314,14 +1318,14 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
     ziggurat.add(body);
     w *= .62;
   }
-  const portal = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.6, .5), M('#9cc7b4', { emissive: '#4fd8b0', ei: .8 }));
+  const portal = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.6, .5), M('#b49cc7', { emissive: '#7a4a8c', ei: .8 })); // portal violeta de esporos (12.2)
   portal.position.set(0, 1.6, -7.2);
   ziggurat.add(portal);
   group.add(ziggurat);
   counts.temple++;
   // domos de coral (laboratório coral): cascas esféricas + tubos
-  const domeMat = M('#d98a7a', { rough: .55 });
-  const tubeMat = M('#8fb6a8', { rough: .5 });
+  const domeMat = M('#6b7263', { rough: .95 }); // Fase 12.2: domo de pedra com limo, não coral rosa
+  const tubeMat = M('#5c6b52', { rough: .9 }); // juncos de pedra/mangue
   const domeGeo = new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2);
   const tubeGeo = new THREE.CylinderGeometry(.22, .3, 1, 6);
   const domes = new THREE.InstancedMesh(domeGeo, domeMat, 5);
@@ -1331,21 +1335,21 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   const coralDummy = new THREE.Object3D();
   let tubeIndex = 0;
   for (let i = 0; i < 5; i++) {
-    const s = ringSpot(rng);
+    const s = ringSpot(rng, 1.4, S);
     const domeRadius = 3.4 + rng.next() * 1.8;
     coralDummy.position.set(s.x, .3, s.z);
     coralDummy.rotation.set(0, 0, 0);
     coralDummy.scale.setScalar(domeRadius);
     coralDummy.updateMatrix();
     domes.setMatrixAt(i, coralDummy.matrix);
-    varyInstanceHue(domes, i, rng, '#d98a7a'); // Fase 2 — cada domo com matiz própria
+    varyInstanceHue(domes, i, rng, '#6b7263'); // cada domo com matiz própria
     for (let tIdx = 0; tIdx < 2; tIdx++) {
       const tubeHeight = 2.4 + rng.next() * 2;
       coralDummy.position.set(s.x + (rng.next() - .5) * 5, 1.4, s.z + (rng.next() - .5) * 5);
       coralDummy.rotation.set(0, 0, (rng.next() - .5) * .5);
       coralDummy.scale.set(1, tubeHeight, 1);
       coralDummy.updateMatrix();
-      varyInstanceHue(tubes, tubeIndex, rng, '#8fb6a8'); // Fase 2 — tubos sem cópia
+      varyInstanceHue(tubes, tubeIndex, rng, '#5c6b52'); // tubos sem cópia
       tubes.setMatrixAt(tubeIndex++, coralDummy.matrix);
     }
     counts.coralDomes++;
@@ -1369,7 +1373,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   canopies.name = 'priadus-mangrove-canopies';
   const dummy = new THREE.Object3D();
   for (let i = 0; i < N; i++) {
-    const s = ringSpot(rng, .8);
+    const s = ringSpot(rng, .8, S);
     dummy.position.set(s.x, 2.2, s.z);
     dummy.rotation.set((rng.next() - .5) * .3, rng.next() * Math.PI, (rng.next() - .5) * .3);
     dummy.updateMatrix();
@@ -1429,8 +1433,8 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   // centro da arena. Altura ~16 m com as torres prasat.
   const temple = new THREE.Group();
   temple.name = 'priadus-temple-angkor';
-  temple.position.set(100, 0, 110);
-  temple.rotation.y = Math.atan2(-100, -110); // portão (+z local) para o centro
+  temple.position.set(100 * S, 0, 110 * S);
+  temple.rotation.y = Math.atan2(-100, -110); // direção ao centro invariante à escala // portão (+z local) para o centro
   let tw = 14;
   for (let tier = 0; tier < 3; tier++) {
     const body = new THREE.Mesh(new THREE.BoxGeometry(tw, 3, tw), templeStone);
@@ -1548,7 +1552,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   // este é o lago legível a 100 m que a P1 exige.
   const heroLake = new THREE.Group();
   heroLake.name = 'priadus-hero-lake';
-  heroLake.position.set(-125, 0, -125);
+  heroLake.position.set(-125 * S, 0, -125 * S);
   const heroWater = new THREE.Mesh(new THREE.CircleGeometry(11, 32), darkWater);
   heroWater.rotation.x = -Math.PI / 2;
   heroWater.position.y = .08;
@@ -1632,7 +1636,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   // — borda sul da Área de Caça (distrito 2), livre das AABBs fixas.
   const slaughter = new THREE.Group();
   slaughter.name = 'priadus-matadouro';
-  slaughter.position.set(-100, 0, 45);
+  slaughter.position.set(-100 * S, 0, 45 * S);
   for (const [px, pz] of [[-3, -2], [3, -2], [-3, 2], [3, 2]]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(.12, .14, 3, 6), mangroveBrown);
     post.position.set(px, 1.5, pz);
@@ -1676,8 +1680,8 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   // O dressing (carnplant/snaptrap por rng) e o CARNIVORE_PLAN da
   // vegetação continuam existindo; estes são os exemplares legíveis a 100 m.
   const floraSpots = [
-    { x: -110, z: -110, pitchers: 2, traps: 1, sacs: 1 },
-    { x: 88, z: 118, pitchers: 1, traps: 1, sacs: 1 },
+    { x: -110 * S, z: -110 * S, pitchers: 2, traps: 1, sacs: 1 },
+    { x: 88 * S, z: 118 * S, pitchers: 1, traps: 1, sacs: 1 },
   ];
   for (const spot of floraSpots) {
     const clump = new THREE.Group();
@@ -1744,7 +1748,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   // é esqueleto de CONCRETO, não ósseo): 2 esqueletos inteiros deitados na
   // folhagem, meio-enterrados — um na margem do lago herói (-118,-112) e
   // um junto ao templo (112,118). Crânio + espinha + costelas + membros.
-  for (const [sx, sz, srot] of [[-118, -112, .7], [112, 118, 2.4]]) {
+  for (const [sx, sz, srot] of [[-118 * S, -112 * S, .7], [112 * S, 118 * S, 2.4]]) {
     const skel = new THREE.Group();
     skel.name = 'priadus-hero-skeleton';
     skel.position.set(sx, 0, sz);
@@ -1788,7 +1792,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   // frente Fase A — aqui só a geometria-assinatura posicionada.
   const vitrineFlames = [];
   {
-    const spawn = scenario.playerSpawn ?? { x: -80, z: 125 };
+    const spawn = scenario.playerSpawn ?? { x: -179, z: 280 }; // Fase 12.2 spawn 5×
     const axisLen = Math.hypot(-spawn.x, -spawn.z) || 1;
     const AX = -spawn.x / axisLen, AZ = -spawn.z / axisLen; // spawn→centro
     const SX = -AZ, SZ = AX;                                // lateral
