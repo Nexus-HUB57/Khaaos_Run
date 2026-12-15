@@ -23,7 +23,7 @@ import { tickMythicWeapons, unregisterMythic, MYTHIC_SKIN, MYTHIC_SKINS, mythicS
 import { createCharacterLOD, buildOperativeProxy, buildOperativeSilhouette, createFrustumGate } from './lod3d.js';
 import { deathFall } from './entities3d.js';
 import { Effects } from './effects3d.js';
-import { GameAudio } from './audio3d.js';
+import { GameAudio, createFirstGestureAudioUnlock } from './audio3d.js';
 import { loadAudioMix, saveAudioMix } from './audiomix.js'; // Fase 19 — mixagem KR_AUDIO_*
 import { loadMusicVolume, saveMusicVolume, musicSlotForWorld, DEFAULT_MUSIC_VOLUME } from './worldMusic.js'; // Música por mundo (KTD)
 import { FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, DRS_MIN, DRS_MAX, postFxPlanFor, splitFrameDt } from './perf3d.js'; // Fase 35 — DRS + auto-tier
@@ -178,16 +178,13 @@ export class Game3D {
     this.hud.setPostureUI(this.postureButton.posture);
     // Música por mundo (KTD — "Kháirus the Dragon"): volume persistido
     // (KR_AUDIO_MUSIC) + "tocando agora" no HUD. Autoplay: o navegador só
-    // permite áudio após gesto do usuário. O primeiro clique/tecla inicializa
-    // e retoma também o grafo de GameAudio, antes da entrada na partida.
+    // permite áudio após gesto do usuário. O primeiro clique OU tecla aquece
+    // o grafo de GameAudio e desbloqueia o lobby — uma única vez, com guard
+    // compartilhado (follow-up #538): `once` sozinho é por tipo de evento e
+    // o segundo gesto sequestrava a faixa da partida de volta pro lobby.
     this.audio.music.setVolume(loadMusicVolume());
     this.audio.music.onNowPlaying = (label) => this.hud.setNowPlaying(label);
-    const unlockAudio = () => {
-      this.audio.init();
-      this.audio.resume();
-      this.audio.music.unlock();
-      this.audio.playMusic('lobby');
-    };
+    const unlockAudio = createFirstGestureAudioUnlock(this.audio);
     document.addEventListener('pointerdown', unlockAudio, { once: true });
     document.addEventListener('keydown', unlockAudio, { once: true });
     // Task 61 — look/aim touch: o pad direito entrega Δpixels; aqui vira yaw/pitch
