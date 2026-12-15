@@ -45,6 +45,43 @@ export function shotVolumeFor(weapon = 'g19', distance = 0, silenced = false) {
   return Math.pow(1 - d / audible, 1.35);
 }
 
+/**
+ * Handler do PRIMEIRO gesto (pointerdown OU keydown) — follow-up do #538.
+ *
+ * `once: true` é por tipo de evento: sem um guard compartilhado, o handler
+ * rodava no primeiro clique E na primeira tecla. Clicar SALTAR e depois
+ * apertar WASD chamava playMusic('lobby') por cima da faixa do trem.
+ * Aqui o desbloqueio acontece uma única vez, no primeiro gesto de qualquer
+ * tipo; gestos seguintes são no-op e nunca sequestram a música da partida.
+ *
+ * A música do lobby também é independente do grafo WebAudio: se init()
+ * lançar (ex.: limite de AudioContexts), o finally ainda desbloqueia e toca
+ * o lobby. O erro não é propagado ao listener — startMatch chama init() de
+ * novo e pode recuperar o grafo na entrada da partida.
+ *
+ * O aquecimento usa init({ ambience: false }): cria/retoma o AudioContext
+ * sem anexar as camadas do mundo sob a música do lobby (vento/chuva +
+ * convolver antes de existir partida). A ambiência entra no init() padrão
+ * do startMatch/online.
+ */
+export function createFirstGestureAudioUnlock(audio) {
+  let unlocked = false;
+  return () => {
+    if (unlocked) return false;
+    unlocked = true;
+    try {
+      audio.init({ ambience: false });
+      audio.resume();
+    } catch {
+      // Grafo indisponível neste gesto; a música abaixo não depende dele.
+    } finally {
+      audio.music.unlock();
+      audio.playMusic('lobby');
+    }
+    return true;
+  };
+}
+
 export class GameAudio {
   constructor() {
     this.ctx = null;
@@ -70,34 +107,66 @@ export class GameAudio {
     // só estado; os arquivos .mp3 vivem em assets/music/).
     this.music = new MusicEngine();
     this.zonePhase = { idx: 0, name: null };
+    this._ambienceAttached = false;
   }
-  init() {
-    if (this.ctx) return;
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    this.ctx = new AC();
-    this.master = this.ctx.createGain();
-    this.master.gain.value = this.mix.master;
-    this.master.connect(this.ctx.destination);
-    // Fase 19 — barramentos da mixagem: cada família de som desemboca num
-    // canal com volume próprio (sliders do HUD) antes do master.
-    this.buses = {};
-    for (const ch of ['sfx', 'world', 'ui']) {
-      const g = this.ctx.createGain();
-      g.gain.value = this.mix[ch];
-      g.connect(this.master);
-      this.buses[ch] = g;
-    }
+  #attachAmbience() {
+    if (this._ambienceAttached || !this.ctx || !this.buses) return this._ambienceAttached;
     // Task 67 — ambiência viva entra no barramento 'world' (com envio wet de
     // SFX p/ o espaço do mundo — passos/tiros ecoam conforme o cenário).
     // É a ÚNICA fonte de vento/chuva contínuos: o loop legado de ruído
     // branco de #startAmbient (pré-F43) foi removido — ele duplicava o vento
     // do AmbienceEngine e, sem a música (.mp3 ausentes), era o "chiado"
     // ouvido ao vivo (ruído branco em loop, lowpass 900 Hz, ganho .26).
-    this.ambience.attach(this.ctx, this.buses.world, this.buses.sfx);
-    // Música por mundo (KTD): init() só roda a partir de um gesto do usuário
-    // (startMatch) — o navegador já liberou áudio; retoma o slot pendente.
-    this.music.unlock();
+    this._ambienceAttached = this.ambience.attach(this.ctx, this.buses.world, this.buses.sfx) === true;
+    return this._ambienceAttached;
+  }
+  /**
+   * Inicializa o grafo WebAudio. Com `{ ambience: false }`, apenas aquece o
+   * contexto/buses (primeiro gesto no lobby) sem ligar as camadas do mundo;
+   * um init() padrão posterior (startMatch/online) anexa a ambiência no
+   * mesmo contexto. A construção é transacional: se algo lançar no meio,
+   * nenhum ctx parcial fica registrado e um init() futuro pode tentar de
+   * novo, em vez de retornar cedo para sempre sobre um grafo quebrado.
+   */
+  init({ ambience = true } = {}) {
+    if (this.ctx) {
+      if (ambience) this.#attachAmbience();
+      this.music.unlock();
+      return true;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    let ctx = null;
+    try {
+      ctx = new AC();
+      const master = ctx.createGain();
+      master.gain.value = this.mix.master;
+      master.connect(ctx.destination);
+      // Fase 19 — barramentos da mixagem: cada família de som desemboca num
+      // canal com volume próprio (sliders do HUD) antes do master.
+      const buses = {};
+      for (const ch of ['sfx', 'world', 'ui']) {
+        const g = ctx.createGain();
+        g.gain.value = this.mix[ch];
+        g.connect(master);
+        buses[ch] = g;
+      }
+      this.ctx = ctx;
+      this.master = master;
+      this.buses = buses;
+      if (ambience) this.#attachAmbience();
+      // Música por mundo (KTD): init() só roda a partir de um gesto do usuário
+      // (startMatch) — o navegador já liberou áudio; retoma o slot pendente.
+      this.music.unlock();
+      return true;
+    } catch (error) {
+      this.ctx = null;
+      this.master = null;
+      this.buses = null;
+      this._ambienceAttached = false;
+      try { ctx?.close?.(); } catch { /* best-effort: contexto já inválido */ }
+      throw error;
+    }
   }
   resume() { this.ctx?.resume?.(); }
 
