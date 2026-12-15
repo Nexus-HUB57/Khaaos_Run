@@ -335,7 +335,35 @@ export class Game3D {
 
   // ---------- infra (protegidos: reusados pelo OnlineGame3D) ----------
   initRenderer() {
-    this.renderer = new THREE.WebGLRenderer({ canvas: document.querySelector('#arena3d'), antialias: true, powerPreference: 'high-performance' });
+    const canvas = document.querySelector('#arena3d');
+    const rendererAttempts = [
+      { antialias: true, powerPreference: 'high-performance' },
+      // Sandboxes e GPUs integradas podem rejeitar o primeiro pedido de
+      // contexto por causa do antialias/power hint, então tentamos o caminho
+      // conservador antes de declarar WebGL indisponível.
+      { antialias: false, powerPreference: 'low-power' },
+      { antialias: false, powerPreference: 'default' },
+    ];
+    let lastRendererError = null;
+    for (const options of rendererAttempts) {
+      try {
+        this.renderer = new THREE.WebGLRenderer({ canvas, ...options });
+        break;
+      } catch (error) {
+        lastRendererError = error;
+      }
+    }
+    if (!this.renderer) {
+      const message = 'WebGL indisponível neste navegador. Ative a aceleração gráfica ou use um navegador com WebGL habilitado.';
+      const overlay = document.createElement('div');
+      overlay.id = 'webgl-init-error';
+      overlay.setAttribute('role', 'alert');
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:24px;background:#090b12;color:#f8fafc;font:600 16px/1.5 system-ui,sans-serif;text-align:center';
+      overlay.textContent = message;
+      document.body.appendChild(overlay);
+      console.error('[Khaaos] falha de inicialização WebGL:', lastRendererError);
+      throw new Error(message, { cause: lastRendererError });
+    }
     this.renderer.setSize(innerWidth, innerHeight);
     // Fase 35 — pixelRatio BASE do tier (cap); a escala DRS multiplicada é
     // aplicada por applyRenderScale() (inicia em 1.0 = comportamento antigo).
