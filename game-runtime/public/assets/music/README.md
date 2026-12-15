@@ -1,31 +1,25 @@
 # Música por mundo — arquivos de áudio (KTD)
 
-Esta pasta recebe os 9 arquivos `.mp3` da trilha do jogo (playlist
-"Kháirus 'KTD'", rapper KTD). Os nove arquivos com os nomes esperados abaixo
-já estão versionados no repositório. Os novos instrumentais candidatos,
-listados no fim deste README, são assets separados e não substituem esses
-arquivos nem alteram o contrato slot → arquivo:
+Os 9 slots musicais usam 11 arquivos `.mp3`: os outros oito slots têm uma faixa cada, e Priadus tem uma playlist oficial com três singles. Os arquivos ativos e a ordem da playlist são:
 
-| Slot | Arquivo esperado | Faixa |
+| Slot | Arquivo(s) esperado(s) | Faixa(s) |
 |---|---|---|
 | Lobby | `lobby-six-names-rebuilt-soul.mp3` | Six Names, Rebuilt Soul |
 | CIGKV | `cigkv-pressure-speaks.mp3` | Pressure Speaks |
 | Barburhen | `barburhen-fire-in-the-flood.mp3` | Fire in the Flood |
-| Priadus | `priadus-the-dragon-sleeps.mp3` | The Dragon Sleeps |
+| Priadus | `priadus-single-01-violet-trace.mp3` → `priadus-roots-in-the-dark.mp3` → `priadus-single-03-violet-trace.mp3` | Violet Trace — Single 1 → Roots in the Dark — Single 2 → Violet Trace — Single 3 |
 | Ckesalth | `ckesalth-golden-scars.mp3` | Golden Scars |
 | Arukheea | `arukheea-no-more-quiet-cries.mp3` | No More Quiet Cries |
 | Trem do Zu | `train-no-one-saved-me-a-seat.mp3` | No One Saved Me a Seat |
 | Ring final | `final-the-dragon-remembers.mp3` | The Dragon Remembers |
 | Vitória | `victory-you-came-back-when-i-won.mp3` | You Came Back When I Won |
 
-Formato dos arquivos esperados: `.mp3` estéreo, 44,1 kHz. O player aplica loop;
-verifique início/fim e transições em escuta. Se algum arquivo de slot estiver
-ausente ou falhar ao carregar, o slot correspondente fica em silêncio e o jogo
-segue normal.
+Formato: MP3 estéreo, 44,1 kHz. As faixas de slots simples repetem em loop. Em Priadus, o player reproduz Single 1 → Single 2 → Single 3 e recomeça do Single 1 enquanto o slot estiver ativo. A passagem completa dura 7:30,638, abaixo do limite de 10 minutos informado para o Ring.
 
-Detalhes do sistema: `Docs/Musica_Por_Mundo_KTD.md`.
+Se um arquivo ativo estiver ausente ou falhar ao carregar, o slot correspondente fica em silêncio (`unavailable`) e o jogo segue normalmente. A faixa legada `priadus-the-dragon-sleeps.mp3` é preservada, mas não faz parte da playlist ativa.
 
+Detalhes de seleção/runtime: [`../../../../Docs/Musica_Por_Mundo_KTD.md`](../../../../Docs/Musica_Por_Mundo_KTD.md). Aprovação, sequência, durações e hashes: [`priadus-official-single-sequence.json`](priadus-official-single-sequence.json).
 
-## Novos instrumentais originais KTD — candidatos separados (2026-12-14)
+## Outros instrumentais candidatos KTD (2026-12-14)
 
-Nove novos MP3s foram adicionados como candidatos de avaliação em `Docs/Musica_KTD_Khaaos_Run_9_Candidatos.md`. Eles usam nomes próprios e **não substituem** os nove arquivos esperados na tabela acima; o runtime ainda não os seleciona. Não são masters aprovados nem lançamentos. Consulte `khaaos-run-nine-candidate-manifest.json` nesta pasta para hashes, duração e proveniência técnica. A integração requer aprovação editorial, mapeamento e testes.
+O pacote histórico de nove instrumentais está catalogado em [`../../../../Docs/Musica_KTD_Khaaos_Run_9_Candidatos.md`](../../../../Docs/Musica_KTD_Khaaos_Run_9_Candidatos.md). `Roots in the Dark` foi aprovado como Single 2 de Priadus; os outros oito candidatos continuam separados e não substituem os slots do jogo. A sequência oficial de Priadus está no manifesto JSON acima.
