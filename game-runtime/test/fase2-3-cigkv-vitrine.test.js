@@ -73,9 +73,16 @@ test('Fase 2.3 vitrine: anel, holowall, 3 casas pastéis, rua e poças a ≤100 
   const houses = [];
   scene.traverse((o) => { if (o.name === 'cigkv-vitrine-officer-house') houses.push(o); });
   assert.equal(houses.length, 3, '3 casas da vitrine');
+  // CIGKV REALISMO: casa é fundida por material; pastel vive no material
+  // da parede (BufferGeometry), não num BoxGeometry cru.
+  const pastels = ['b85c4a', 'c9d4c5', 'd9c7a8'];
   const wallColors = new Set();
   for (const h of houses) {
-    h.traverse((o) => { if (o.isMesh && o.geometry?.type === 'BoxGeometry') wallColors.add(o.material.color.getHexString()); });
+    const colors = [];
+    h.traverse((o) => { if (o.isMesh) colors.push(o.material.color.getHexString()); });
+    const pastel = colors.find((c) => pastels.includes(c));
+    assert.ok(pastel, `casa da vitrine com parede pastel (${colors.join(',')})`);
+    wallColors.add(pastel);
   }
   assert.deepEqual([...wallColors].sort(), ['b85c4a', 'c9d4c5', 'd9c7a8'], 'pastéis canônicos (areia, sálvia, vermelha)');
   // distância ao spawn + névoa: tudo ≤100 m, névoa <10% (no anel era ~290 m / 43%)

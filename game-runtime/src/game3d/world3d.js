@@ -31,6 +31,7 @@ import {
   roadMaterial, sidewalkMaterial, crosswalkTexture, barrelMaterial,
   sandbagMaterial, palletMaterial, signTexture, mountainTexture, contactShadowTexture,
   biomeSurfaceProfile, weatheredFamily, weatheredTint, weatheredVariantIndex, scaleBoxUVs,
+  trafficConeMaterial, surfaceGrainTexture,
 } from './textures3d.js';
 import { createLootMesh, createTerminalMesh } from './entities3d.js';
 // Fase 31 — vegetação de produção: árvores por arquétipo de mundo, arbustos
@@ -415,7 +416,22 @@ function buildTraffic(scene, layout, q) {
 // userData.surfaceTag para inspeção e2e/testes ('asphalt-plaza'|'biome-ground').
 export function centralPlazaMaterial(scenarioId) {
   if (hasCanonicalRoads(scenarioId)) {
-    const m = asphaltMaterial(8, scenarioId);
+    // CIGKV REALISMO: praça de campo militar gasto (rachadura/lama/faixa
+    // comida) — o asfalto limpo lia como disco de maquete em dia claro.
+    // clone: roadMaterial é memoizado e compartilhado com a rede viária;
+    // mutar repeat/roughness aqui vazaria para as ruas.
+    const m = scenarioId === 'CIGKV'
+      ? roadMaterial({ worn: true }).clone()
+      : asphaltMaterial(8, scenarioId);
+    if (scenarioId === 'CIGKV') {
+      for (const key of ['map', 'normalMap', 'roughnessMap']) {
+        if (m[key]) { m[key] = m[key].clone(); m[key].needsUpdate = true; }
+      }
+      m.map.repeat.set(7, 7); m.normalMap.repeat.set(7, 7);
+      if (m.roughnessMap) m.roughnessMap.repeat.set(7, 7);
+      m.roughness = biomeSurfaceProfile(scenarioId).asphalt;
+      m.envMapIntensity = biomeSurfaceProfile(scenarioId).env;
+    }
     m.userData.surfaceTag = 'asphalt-plaza';
     return m;
   }
@@ -435,11 +451,12 @@ function buildRoads(scene, layout, scenarioId = 'CIGKV') {
   const segments = roadSegments(layout);
   if (!segments.length) return; // Fase 58 — mundos de natureza: sem vias
   const degraded = scenarioId === 'Barburhen'; // cidade fantasma: via velha
-  const road = roadMaterial({ degraded });
+  const worn = scenarioId === 'CIGKV'; // campo militar gasto, dia claro
+  const road = roadMaterial({ degraded, worn });
   const surface = biomeSurfaceProfile(scenarioId);
   road.roughness = surface.asphalt;
   road.envMapIntensity = surface.env;
-  const walk = sidewalkMaterial({ degraded });
+  const walk = sidewalkMaterial({ degraded, worn });
   walk.roughness = Math.min(1, surface.concrete + .06);
   walk.envMapIntensity = surface.env;
   const group = new THREE.Group();
@@ -489,7 +506,7 @@ function buildRoads(scene, layout, scenarioId = 'CIGKV') {
   addMergedMesh(batches.sidewalk, walk, 'road-sidewalks', true);
   if (batches.crosswalk.length) {
     addMergedMesh(batches.crosswalk,
-      new THREE.MeshBasicMaterial({ map: crosswalkTexture(), transparent: true, depthWrite: false, opacity: degraded ? .42 : 1 }),
+      new THREE.MeshBasicMaterial({ map: crosswalkTexture(), transparent: true, depthWrite: false, opacity: degraded ? .42 : worn ? .62 : 1 }),
       'road-crosswalks');
   }
   scene.add(group);
@@ -500,15 +517,21 @@ function buildRoads(scene, layout, scenarioId = 'CIGKV') {
 // da fachada é pulada; ruínas (paredes quebradas) também não recebem janelas.
 const KIND_SIGN = { barrack: 'ARMAMENTO', hangar: 'PROVING', warehouse: 'SUPRIMENTOS', building: 'CIVIC', depot: 'MUNIÇÃO', ruin: 'RUÍNA', pavilion: 'QUIOSQUE', tower: 'TORRE', hospital: 'HOSPITAL', police: 'DELEGACIA', sniper: 'SNIPER' };
 const _winMatsByKind = new Map();
-function windowBandMaterials(scenarioId = 'CIGKV') {
+function windowBandMaterials(scenarioId = 'CIGKV', anchorKey = '') {
   const broken = scenarioId === 'Barburhen'; // cidade fantasma: sem janela acesa
-  const key = broken ? 'broken' : 'lit';
+  const abandoned = scenarioId === 'CIGKV'; // vila militar abandonada, dia claro
+  const variant = (broken || abandoned) ? weatheredVariantIndex(`facade:${anchorKey}`, 4) : 0;
+  const key = broken ? `broken:${variant}` : abandoned ? `abandoned:${variant}` : 'lit';
   if (_winMatsByKind.has(key)) return _winMatsByKind.get(key);
-  const base = windowsTexture({ broken });
+  const base = windowsTexture({
+    broken, mode: abandoned ? 'abandoned' : null,
+    seed: `${scenarioId.toLowerCase()}:facade:${variant}`,
+  });
   const mats = [0.6, 1.4, 2.6].map((rep) => {
     const map = base.clone(); map.needsUpdate = true;
     map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(rep, 1);
-    if (broken) return new THREE.MeshStandardMaterial({ map, roughness: .92 });
+    // Sem emissive em dia claro/abandono: janela acesa às 10h era xadrez.
+    if (broken || abandoned) return new THREE.MeshStandardMaterial({ map, roughness: abandoned ? .68 : .92, metalness: abandoned ? .08 : 0 });
     const em = map.clone(); em.needsUpdate = true; em.repeat.set(rep, 1);
     return new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: '#ffd28a', emissiveIntensity: .5, roughness: .8 });
   });
@@ -518,11 +541,25 @@ function windowBandMaterials(scenarioId = 'CIGKV') {
 function buildFacades(scene, layout, shellSet = null, scenarioId = 'CIGKV') {
   const concreteDark = concreteMaterial(1.2);
   concreteDark.color = new THREE.Color('#56534e');
-  const doorM = new THREE.MeshStandardMaterial({ color: '#2a2c30', roughness: .7, metalness: .3 });
-  const acM = metalMaterial('#9aa0a6');
-  const pipeM = metalMaterial('#5d6266');
-  const tankM = metalMaterial('#8a929a');
-  const frameM = new THREE.MeshStandardMaterial({ color: '#3a3d42', roughness: .6, metalness: .4 });
+  let doorM = new THREE.MeshStandardMaterial({ color: '#2a2c30', roughness: .7, metalness: .3 });
+  let acM = metalMaterial('#9aa0a6');
+  let pipeM = metalMaterial('#5d6266');
+  let tankM = metalMaterial('#8a929a');
+  let frameM = new THREE.MeshStandardMaterial({ color: '#3a3d42', roughness: .6, metalness: .4 });
+  if (scenarioId === 'CIGKV') {
+    // CIGKV REALISMO: o relevo da fachada também envelhece — porta de
+    // metal pintado descascado, AC/tanque com ferrugem de fixação e
+    // moldura com grão, em vez de caixas lisas coladas na parede.
+    const metalFam = weatheredFamily({
+      kind: 'metal', base: '#b0aca6', size: 256, variants: 4, repeatX: 1.4,
+      featureScale: 1, rough: .66, metal: .3, seedPrefix: 'cigkv',
+    });
+    doorM = weatheredTint(metalFam[0], '#4a5548', { rough: .74, metal: .24 });
+    acM = weatheredTint(metalFam[1], '#9aa0a6', { rough: .7, metal: .28 });
+    pipeM = weatheredTint(metalFam[2], '#6a7076', { rough: .62, metal: .4 });
+    tankM = weatheredTint(metalFam[3], '#8a929a', { rough: .68, metal: .32 });
+    frameM = weatheredTint(metalFam[1], '#454a4e', { rough: .72, metal: .3 });
+  }
   const rng = new SeededRng(`${layout.seed}:facades`);
   const facades = new THREE.Group();
   for (const s of layout.structures) {
@@ -543,7 +580,7 @@ function buildFacades(scene, layout, shellSet = null, scenarioId = 'CIGKV') {
         place(frame, d.face, d.u, y - .02, s, .06);
       } else if (d.kind === 'windows') {
         const bucket = d.w < 8 ? 0 : d.w < 18 ? 1 : 2;
-        m = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h), windowBandMaterials(scenarioId)[bucket]);
+        m = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h), windowBandMaterials(scenarioId, `${s.kind}:${s.x}:${s.z}`)[bucket]);
         place(m, d.face, d.u, y, s, .08);
       } else if (d.kind === 'sign') {
         m = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h),
@@ -682,6 +719,21 @@ export function buildBandContactShadows(scene, entries, {
 // ---------- Fase 6 — props instanciados (postes, barris, pneus, sacos, paletes) ----------
 function buildProps(scene, layout, q) {
   const isBarburhen = layout.scenarioId === 'Barburhen';
+  const isCigkv = layout.scenarioId === 'CIGKV';
+  // CIGKV REALISMO: props militares envelhecidos (mesma gramática de
+  // Barburhen, calibração de campo em dia claro) — poste/barreira/entulho
+  // deixam de ser cor sólida; cone e pneu ganham desgaste e grão.
+  const cigkvMetalFam = isCigkv ? weatheredFamily({
+    kind: 'metal', base: '#b0aca6', size: q.weathering?.size ?? 256,
+    variants: q.weathering?.variants ?? 4, repeatX: 1.4,
+    featureScale: q.weathering?.featureScale ?? 1, rough: .66, metal: .3,
+    seedPrefix: 'cigkv',
+  }) : null;
+  const cigkvConcreteFam = isCigkv ? weatheredFamily({
+    kind: 'concrete', base: '#8d8a84', size: q.weathering?.size ?? 256,
+    variants: q.weathering?.variants ?? 4, repeatX: 1,
+    featureScale: q.weathering?.featureScale ?? 1, seedPrefix: 'cigkv',
+  }) : null;
   const props = propPlacements(layout, { density: q.propsFactor * (isBarburhen ? 1.22 : 1) });
   if (!props.length) return;
   // Fase 7 — sombras de contato sob TODOS os props
@@ -707,7 +759,7 @@ function buildProps(scene, layout, q) {
 
   // postes de luz: mastro + braço + cabeça emissiva
   const lamps = byType('lamp');
-  const poleM = metalMaterial('#3c4046');
+  const poleM = isCigkv ? weatheredTint(cigkvMetalFam[2], '#4c5157', { rough: .68, metal: .36 }) : metalMaterial('#3c4046');
   inst(new THREE.CylinderGeometry(.07, .1, 5.2, 6), poleM, lamps, (p) => {
     dummy.position.set(p.x, 2.6, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(p.s);
   }, { cast: false, type: 'lamp-pole' });
@@ -715,7 +767,10 @@ function buildProps(scene, layout, q) {
     dummy.position.set(p.x + Math.sin(p.rot) * .5, 5.1, p.z + Math.cos(p.rot) * .5);
     dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
   }, { cast: false });
-  const headM = new THREE.MeshStandardMaterial({ color: '#ffe9b8', emissive: '#ffdf9e', emissiveIntensity: 1.1, roughness: .4 });
+  // dia claro canônico: luminária apagada/suja, não farol aceso ao meio-dia
+  const headM = isCigkv
+    ? new THREE.MeshStandardMaterial({ color: '#cfc4a4', emissive: '#ffdf9e', emissiveIntensity: .04, roughness: .58, metalness: .05 })
+    : new THREE.MeshStandardMaterial({ color: '#ffe9b8', emissive: '#ffdf9e', emissiveIntensity: 1.1, roughness: .4 });
   inst(new THREE.BoxGeometry(.5, .12, .3), headM, lamps, (p) => {
     dummy.position.set(p.x + Math.sin(p.rot) * 1, 5.02, p.z + Math.cos(p.rot) * 1);
     dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
@@ -730,7 +785,9 @@ function buildProps(scene, layout, q) {
     dummy.position.set(p.x, .34, p.z); dummy.rotation.set(Math.PI / 2, p.rot, 0); dummy.scale.setScalar(p.s);
   });
   // pneus (torus)
-  inst(new THREE.TorusGeometry(.36, .15, 8, 14), new THREE.MeshStandardMaterial({ color: '#1c1d20', roughness: .95 }), byType('tire'), (p) => {
+  const tireM = new THREE.MeshStandardMaterial({ color: '#232326', roughness: .98 });
+  if (isCigkv) { tireM.bumpMap = surfaceGrainTexture(7); tireM.bumpScale = .35; }
+  inst(new THREE.TorusGeometry(.36, .15, 8, 14), tireM, byType('tire'), (p) => {
     dummy.position.set(p.x, .16, p.z); dummy.rotation.set(Math.PI / 2, 0, p.rot); dummy.scale.setScalar(p.s);
   });
   // sacos de areia: pilha de 3 (2 embaixo + 1 em cima)
@@ -752,30 +809,44 @@ function buildProps(scene, layout, q) {
     dummy.position.set(p.x, .07, p.z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
   });
   // barricadas de concreto (jersey barrier com listras) — GLTF real pós-load
-  const barM = concreteMaterial(1);
-  barM.color = new THREE.Color('#9a958b');
-  inst(new THREE.BoxGeometry(2.2, .95, .55), barM, byType('barrierprop'), (p) => {
+  const barM = isCigkv
+    ? weatheredTint(cigkvConcreteFam[1], '#b8b2a4')
+    : (() => { const m = concreteMaterial(1); m.color = new THREE.Color('#9a958b'); return m; })();
+  const barrierGeo = new THREE.BoxGeometry(2.2, .95, .55);
+  if (isCigkv) scaleBoxUVs(barrierGeo, 2.2, .95, .55, 6, { fullVertical: true });
+  inst(barrierGeo, barM, byType('barrierprop'), (p) => {
     dummy.position.set(p.x, .48, p.z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
   }, { type: 'barrierprop' });
+  if (isCigkv) {
+    // faixa âmbar gasta em relevo (1 InstancedMesh p/ todas as barreiras)
+    const stripeM = weatheredTint(cigkvMetalFam[0], '#c07a2e', { rough: .8, metal: .05 });
+    inst(new THREE.BoxGeometry(2.24, .17, .59), stripeM, byType('barrierprop'), (p) => {
+      dummy.position.set(p.x, .78, p.z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
+    });
+  }
   // caixotes de suprimento (fallback procedural — GLTF substitui pós-load)
-  const crateM = new THREE.MeshStandardMaterial({ map: crateTexture(), roughness: .85 });
+  const crateTex = crateTexture();
+  const crateM = new THREE.MeshStandardMaterial({ map: crateTex, roughness: .88 });
+  if (isCigkv) { crateM.bumpMap = crateTex; crateM.bumpScale = .5; }
   inst(new THREE.BoxGeometry(.9, .9, .9), crateM, byType('crate'), (p) => {
     dummy.position.set(p.x, .45 * p.s, p.z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
   }, { type: 'crate' });
   // cones de trânsito (fallback procedural — GLTF substitui pós-load)
-  const coneM = new THREE.MeshStandardMaterial({ color: '#e65214', roughness: .7 });
+  const coneM = isCigkv ? trafficConeMaterial()
+    : new THREE.MeshStandardMaterial({ color: '#e65214', roughness: .7 });
   inst(new THREE.ConeGeometry(.22, .7, 10), coneM, byType('cone'), (p) => {
     dummy.position.set(p.x, .35 * p.s, p.z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
   }, { type: 'cone' });
   // Barburhen — detritos de concreto e chapa, instanciados para manter custo baixo.
-  const rubbleM = concreteMaterial(1.4);
-  rubbleM.color = new THREE.Color('#777875');
+  const rubbleM = isCigkv
+    ? weatheredTint(cigkvConcreteFam[3], '#8f8a80')
+    : (() => { const m = concreteMaterial(1.4); m.color = new THREE.Color('#777875'); return m; })();
   inst(new THREE.DodecahedronGeometry(.42, 0), rubbleM, byType('rubble'), (p) => {
     dummy.position.set(p.x, .2 * p.s, p.z);
     dummy.rotation.set(p.rot * .7, p.rot, p.rot * .35);
     dummy.scale.set(p.s, p.s * (.55 + (p.x * p.x + p.z * p.z) % .35), p.s * .72);
   }, { type: 'rubble' });
-  const slabM = metalMaterial('#50565a');
+  const slabM = isCigkv ? weatheredTint(cigkvMetalFam[3], '#646a70', { rough: .7, metal: .34 }) : metalMaterial('#50565a');
   inst(new THREE.BoxGeometry(.9, .16, .42), slabM, byType('rubbleSlab'), (p) => {
     dummy.position.set(p.x, .1 * p.s, p.z);
     dummy.rotation.set((p.rot % .25) - .12, p.rot, (p.rot % .18) - .09);
@@ -841,7 +912,7 @@ function buildMountains(scene, scenario) {
 // A copa e a grama acompanham a identidade do mundo (antes: sempre oliva
 // crepuscular do CIGKV, mesmo no deserto de lava ou no arquipélago).
 const GRASS_TINTS = {
-  CIGKV: ['#c9cfa0', '#b3bd8c'],                                   // original
+  CIGKV: ['#93a860', '#7d9550'],                                   // CIGKV REALISMO: capim seco legível em dia claro (pálido lavava)
   Barburhen: ['#8aa864', '#7a9a52'],                               // Fase 3 (P1.2) — capim de musgo (era "capim gélido")
   Priadus: ['#5f7f6a', '#4f6f5c'],                                 // capim de mangue
   Ckesalth: ['#c9b078', '#bfa267'],                                // capim seco dourado
@@ -1296,16 +1367,54 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
     monolith: (() => { const m = metalBlue.clone(); m.roughness = .4; m.metalness = .6; m.emissive = new THREE.Color('#1a2e3a'); m.emissiveIntensity = .5; return m; })(),
     building: scenario.id === 'Barburhen'
       ? new THREE.MeshStandardMaterial({ map: winTex, roughness: .92 }) // fantasma: nada aceso
-      : new THREE.MeshStandardMaterial({ map: winTex, roughness: .8, emissive: '#ffd28a', emissiveMap: winTex, emissiveIntensity: .55 }),
+      : scenario.id === 'CIGKV'
+        ? new THREE.MeshStandardMaterial({ map: windowsTexture({ mode: 'abandoned', seed: 'cigkv:building:0' }), roughness: .72, metalness: .05 })
+        : new THREE.MeshStandardMaterial({ map: winTex, roughness: .8, emissive: '#ffd28a', emissiveMap: winTex, emissiveIntensity: .55 }),
   };
   const containerMats = [metalRust, metalBlue, metalGreen, metalGray];
 
-  // ---- envelhecimento das construções (veredito Lucas 2026-12-14) ----
-  // SÓ Barburhen: cada família ganha N variantes semeadas (N/tamanho por
-  // tier) e cada estrutura escolhe a sua por hash da âncora — vizinhas não
-  // repetem mancha/rachadura/musgo. Zero geometria nova: só textura.
-  // Outros mundos mantêm os materiais históricos (frente é de Barburhen).
+  // ---- envelhecimento das construções (vereditos Lucas 2026-12-14) ----
+  // Barburhen (cidade fantasma) e CIGKV (vila militar abandonada em dia
+  // claro): cada família ganha N variantes semeadas (N/tamanho por tier) e
+  // cada estrutura escolhe a sua por hash da âncora — vizinhas não repetem
+  // mancha/rachadura/musgo. Zero geometria nova: só textura. A calibração
+  // difere por mundo (seedPrefix + kind painted no CIGKV): importar a
+  // identidade fantasma pastel seria trocar um erro por outro.
   let containerWeathered = null;
+  if (scenario.id === 'CIGKV') {
+    const w = q.weathering ?? { size: 256, variants: 4, featureScale: 1 };
+    const fam = (kind, base, repeatX, extra = {}) => weatheredFamily({
+      kind, base, size: w.size, variants: w.variants, repeatX,
+      featureScale: w.featureScale, seedPrefix: 'cigkv', ...extra,
+    });
+    const tinted = (family, color, extra) => family.map((m) => weatheredTint(m, color, extra));
+    const concreteFam = fam('concrete', '#8d8a84', 1);
+    const paintedFam = fam('painted', '#e8e2d4', 1, { rough: .92 });
+    const ruinFam = fam('ruin', '#948b78', 1, { rough: .97 });
+    const metalFam = fam('metal', '#b0aca6', 1.8, { rough: .66, metal: .3 });
+    const canvasFam = fam('canvas', '#8a8a72', 1.6, { rough: .96 });
+    // UV em metros reais (meterUV) nas estruturas; volume baixo usa o arco
+    // vertical inteiro do perfil (fullVertical no loop de estruturas).
+    mats.barrack = tinted(paintedFam, '#d8c9a8');       // quartel reboco areia gasto
+    mats.hangar = tinted(concreteFam, '#b3aca0');
+    mats.tower = mats.wall = concreteFam;
+    mats.barrier = tinted(concreteFam, '#c2bcb0');
+    mats.ruin = ruinFam;
+    mats.warehouse = mats.silo = tinted(metalFam, '#6a7076', { rough: .62 });
+    mats.depot = tinted(metalFam, '#a06844', { rough: .7 });
+    mats.pavilion = tinted(canvasFam, '#7a8464', { rough: .96, metal: 0 });
+    for (const entry of [mats.barrack, mats.hangar, mats.tower, mats.barrier, mats.ruin]) {
+      for (const m of entry) m.userData.meterUV = true;
+    }
+    mats.building = Array.from({ length: w.variants }, (_, v) => {
+      const map = windowsTexture({ mode: 'abandoned', seed: `cigkv:building:${v}` });
+      map.repeat.set(2, 1);
+      return new THREE.MeshStandardMaterial({ map, roughness: .72, metalness: .05 });
+    });
+    containerWeathered = ['#a06844', '#466a84', '#527a52', '#5c6066']
+      .map((color) => tinted(metalFam, color));
+    scene.userData.weathering = { world: 'CIGKV', size: w.size, variants: w.variants, featureScale: w.featureScale };
+  }
   if (scenario.id === 'Barburhen') {
     const w = q.weathering ?? { size: 256, variants: 4, featureScale: 1 };
     const fam = (kind, base, repeatX, extra = {}) => weatheredFamily({
@@ -1331,7 +1440,7 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
     });
     containerWeathered = ['#a06844', '#466a84', '#527a52', '#5c6066']
       .map((color) => tinted(metalFam, color));
-    scene.userData.weathering = { size: w.size, variants: w.variants, featureScale: w.featureScale };
+    scene.userData.weathering = { world: 'Barburhen', size: w.size, variants: w.variants, featureScale: w.featureScale };
   }
   // material (possivelmente família de variantes) resolvido por construção
   const matFor = (s, entry) => Array.isArray(entry)
@@ -1393,7 +1502,7 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // Fase 8/16 — tráfego urbano estático (silhueta automotiva real)
   buildTraffic(scene, layout, q);
   // Fase 16 (P1) — marcos de mundo: identidade visual de cada cenário no horizonte
-  buildWorldMarks(scene, layout, scenario, q.dressingFactor);
+  buildWorldMarks(scene, layout, scenario, q); // q inteiro: marcos CIGKV usam weathering do tier
   // Passo 3 (auditoria de mundos) — hazards AMBIENTES visíveis por mundo
   // (chuva ácida, névoa de esporos, fumaça tóxica, maré) — gramática F33,
   // escalados por preset; animators em scene.userData.ambientHazards
@@ -1429,6 +1538,7 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
         : matFor(s, mats[s.kind] ?? mats.wall);
       const geo = new THREE.BoxGeometry(s.w, s.h, s.d);
       if (mat?.userData?.ghostWall) scaleBoxUVs(geo, s.w, s.h, s.d);
+      else if (mat?.userData?.meterUV) scaleBoxUVs(geo, s.w, s.h, s.d, 6, { fullVertical: s.h < 6 });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(s.x, s.yMin + s.h / 2, s.z);
       mesh.rotation.y = s.rot ?? 0;
@@ -1439,6 +1549,7 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
       const capMat = matFor(s, mats.wall);
       const capGeo = new THREE.BoxGeometry(s.w * 1.04, .5, s.d * 1.04);
       if (capMat?.userData?.ghostWall) scaleBoxUVs(capGeo, s.w * 1.04, .5, s.d * 1.04);
+      else if (capMat?.userData?.meterUV) scaleBoxUVs(capGeo, s.w * 1.04, .5, s.d * 1.04, 6, { fullVertical: true });
       const cap = new THREE.Mesh(capGeo, capMat);
       cap.position.set(s.x, s.yMin + s.h + .25, s.z);
       cap.rotation.y = s.rot ?? 0; // tampa acompanha a pegada girada (colisão 2026-12-14)
@@ -1447,7 +1558,7 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
     }
     // torre de sniper: telhado é espaço de gameplay (parapeto) — sem antena
     if (s.h >= 8 && s.canonicalType !== 'sniper') {
-      const ant = new THREE.Mesh(new THREE.CylinderGeometry(.08, .12, 4.5, 6), mats.silo);
+      const ant = new THREE.Mesh(new THREE.CylinderGeometry(.08, .12, 4.5, 6), matFor(s, mats.silo));
       ant.position.set(s.x + s.w * .3, s.yMin + s.h + 2.2, s.z + s.d * .3);
       structGroup.add(ant);
       const beacon = new THREE.Mesh(new THREE.SphereGeometry(.18, 8, 8),
@@ -1481,21 +1592,30 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // (vão 1×) — o spawn do Industrial (179,280) nascia FORA da grama e a
   // arena 5× lia vazia. Barburhen planta no vão do mundo com contagem
   // ×1,83 (o LOD por chunk protege o frame: full <28 m, hidden ≥110 m).
-  const grassSpan = scenario.id === 'Barburhen' ? (layout.size ?? 400) - 16 : 400;
-  const GRASS = Math.max(240, Math.round((scenario.id === 'Barburhen' ? 2750 : 2300) * q.grassFactor));
+  // CIGKV REALISMO: o span fixo de 400 m deixava o desembarque (z=335,
+  // fora do ±200) SEM grama nenhuma — primeiro quadro sobre terra lisa.
+  // CIGKV planta no vão do mundo 5× como Barburhen; a contagem sobe só o
+  // que o LOD por chunk protege (full <28 m, hidden ≥110 m).
+  const grassSpan = (scenario.id === 'Barburhen' || scenario.id === 'CIGKV')
+    ? (layout.size ?? 400) - 16 : 400;
+  const GRASS = Math.max(240, Math.round((scenario.id === 'Barburhen' ? 2750 : scenario.id === 'CIGKV' ? 1950 : 2300) * q.grassFactor));
   const seedRng = { s: 12345, next() { this.s = (this.s * 1103515245 + 12345) & 0x7fffffff; return this.s / 0x7fffffff; } };
   const grassSpots = []; // {x,z,y,rot,s,sy,tintJitter} — clumps de 6-14 tufos
   let placed = 0, clumps = 0;
   // Cidade fantasma: vitrine determinística de grama ao redor do pouso e no
   // corredor (atrás e à frente do spawn) — chunk sorteado deixava o primeiro
   // quadro sem capim legível. Conta dentro do GRASS, não soma tris.
-  if (scenario.id === 'Barburhen' && layout.playerSpawn) {
+  if ((scenario.id === 'Barburhen' || scenario.id === 'CIGKV') && layout.playerSpawn) {
     const spawn = layout.playerSpawn;
     const len = Math.hypot(spawn.x, spawn.z) || 1;
     const ux = -spawn.x / len, uz = -spawn.z / len, vx = -uz, vz = ux;
     for (let i = 0; i < 28 && placed < GRASS; i++) {
       const along = -18 + i * 3.6;
-      const lateral = (i % 2 ? 1 : -1) * (8 + (i % 5) * 5);
+      // CIGKV: lateral fora da rua de terra central (x≈5) e do eixo da
+      // Torre — capim flanqueia o corredor sem invadir o raycast do POI.
+      const lateral = scenario.id === 'CIGKV'
+        ? (i % 2 ? 1 : -1) * (10 + (i % 5) * 5)
+        : (i % 2 ? 1 : -1) * (8 + (i % 5) * 5);
       const cx = spawn.x + ux * along + vx * lateral;
       const cz = spawn.z + uz * along + vz * lateral;
       for (let k = 0; k < 7 && placed < GRASS; k++) {
@@ -1506,7 +1626,10 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
         const vr = seedRng.next();
         grassSpots.push({
           x, z, y: .04 + terrainHeightAt(x, z, scenario.id),
-          rot: seedRng.next() * Math.PI, s: 1.1 + vr * .72, sy: 1.15 + vr * .43, tintJitter: vr,
+          rot: seedRng.next() * Math.PI,
+          s: scenario.id === 'CIGKV' ? .92 + vr * .58 : 1.1 + vr * .72,
+          sy: scenario.id === 'CIGKV' ? .98 + vr * .38 : 1.15 + vr * .43,
+          tintJitter: vr,
         });
         placed++;
       }
@@ -1516,7 +1639,7 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
     let cx = (seedRng.next() - .5) * grassSpan, cz = (seedRng.next() - .5) * grassSpan;
     // identidade: quase metade dos clumps nasce nos distritos (musgo/grama
     // tomando a cidade onde o jogador está, não só no vazio entre setores)
-    if (scenario.id === 'Barburhen' && seedRng.next() < .68) {
+    if ((scenario.id === 'Barburhen' || scenario.id === 'CIGKV') && seedRng.next() < (scenario.id === 'CIGKV' ? .58 : .68)) {
       const a = seedRng.next() * Math.PI * 2;
       const r = Math.sqrt(seedRng.next());
       if (seedRng.next() < .75) {
@@ -1525,7 +1648,14 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
         const spawn = layout.playerSpawn;
         const len = Math.hypot(spawn.x, spawn.z) || 1;
         const ux = -spawn.x / len, uz = -spawn.z / len, vx = -uz, vz = ux;
-        const along = Math.pow(seedRng.next(), .72) * 150;
+        // CIGKV: corredor segue até perto do centro (70% no trecho do
+        // desembarque, 30% no restante da rota) — viés só nos primeiros
+        // 150 m deixava o miolo da arena sem chunk de grama.
+        const along = scenario.id === 'CIGKV'
+          ? (seedRng.next() < .7
+            ? Math.pow(seedRng.next(), .72) * 150
+            : 150 + seedRng.next() * 145)
+          : Math.pow(seedRng.next(), .72) * 150;
         const lateral = (seedRng.next() + seedRng.next() - 1) * (9 + along * .15);
         cx = spawn.x + ux * along + vx * lateral;
         cz = spawn.z + uz * along + vz * lateral;
@@ -1548,11 +1678,13 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
       if (!ok) continue;
       const rot = seedRng.next() * Math.PI;
       const vr = seedRng.next();
-      const s = scenario.id === 'Barburhen' ? 1.02 + vr * .8 : .7 + vr * .75;
+      const s = scenario.id === 'Barburhen' ? 1.02 + vr * .8
+        : scenario.id === 'CIGKV' ? .86 + vr * .62 : .7 + vr * .75;
       // Fase 23 — grama acompanha o relevo (só muda além da área jogável)
       grassSpots.push({
         x, z, y: .04 + terrainHeightAt(x, z, scenario.id),
-        rot, s, sy: scenario.id === 'Barburhen' ? 1.08 + vr * .5 : .85 + vr * .4, tintJitter: vr,
+        rot, s, sy: scenario.id === 'Barburhen' ? 1.08 + vr * .5
+          : scenario.id === 'CIGKV' ? .94 + vr * .42 : .85 + vr * .4, tintJitter: vr,
       });
       placed++;
     }
@@ -1579,6 +1711,7 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
     sway: { strength: .07, freq: 2.1, yScale: 1.1 },
   });
   scene.add(grassLOD.group);
+  scene.userData.grassSpots = grassSpots; // inspeção/medição (presença no corredor)
   (scene.userData.swayMats ??= []).push(...grassLOD.mats, ...grassLOD.impostorMats); // Fase 34 — impostor balança
   scene.userData.grassLOD = grassLOD; // main3d chama update(camX, camZ) 1×/frame
 
