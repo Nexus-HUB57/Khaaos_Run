@@ -71,6 +71,17 @@ Nenhum marco/colider removido. FPS final é veredito do moto g(100).
 4. **Import novo entre packs é mudança de boot** (lição da #531):
    módulos novos nasceram no game-pack-01 importando só 01/02, e a
    guarda de grafo acíclico + build de produção provam o boot.
+5. **Generalizar condição de mundo apaga o mundo irmão** (intervenção
+   #533, 2026-12-15): a branch nasceu antes da #532 (CIGKV realismo)
+   trocando `Barburhen` por `Barburhen||Priadus` nas condições da
+   grama; o merge com a main pós-#532 manteve essa forma e apagou o
+   CIGKV do vão/vitrine/viés da grama sem quebrar sintaxe — 3 testes
+   vermelhos (grama no desembarque 0 tufos, tris Low 183.146 > teto
+   182.000 pela contagem default 2.300 no lugar dos 1.950 provados).
+   Correção: os três mundos 5× na condição, cada um com sua contagem.
+   Regra: ao atualizar branch com main que tocou o mesmo arquivo,
+   conferir contrato a contrato o que a main ganhou — merge limpo
+   não é merge íntegro (mesma lição da intervenção na #522).
 
 ## Pendências honestas
 
