@@ -1,7 +1,8 @@
 {
   "package": "Khaaos Run — nine original KTD-inspired instrumental candidates",
   "version": "candidate-1",
-  "status": "candidate_not_approved",
+  "status": "partially_approved",
+  "status_summary": "Roots in the Dark was approved by Lucas Thomaz as Priadus Single 2; the other eight candidates remain unapproved.",
   "tracks": [
     {
       "filename": "gcodegames-top-run-the-world.mp3",
@@ -505,7 +506,10 @@
       "filename": "priadus-roots-in-the-dark.mp3",
       "title": "Roots in the Dark",
       "intended_use": "Mundo Priadus",
-      "status": "candidate_not_approved",
+      "status": "approved_world_single",
+      "single_number": 2,
+      "approval_date": "2026-12-14",
+      "approval_scope": "Priadus world Ring sequence in Khaaos Run runtime; not standalone external distribution authorization.",
       "format": "MP3",
       "duration_seconds": 86.883,
       "sample_rate_hz": 44100,

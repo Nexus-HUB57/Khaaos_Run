@@ -1,6 +1,6 @@
 // Khaaos Run — música por mundo (KTD — "Kháirus the Dragon").
-// Trilha do jogo: uma faixa por mundo + lobby, trem do Zu, ring final e
-// vitória — mapa aprovado pelo Lucas em 2026-12-09 (playlist "Kháirus 'KTD'").
+// Trilha do jogo: um slot por mundo (Priadus contém uma playlist de três singles) + lobby, trem do Zu, ring final e
+// vitória — mapa-base aprovado em 2026-12-09; sequência de Priadus aprovada em 2026-12-14.
 // As faixas são arquivos LOCAIS do Lucas (subidos no Spotify como /local/...),
 // não faixas do catálogo — os .mp3 devem ser colocados em
 // public/assets/music/ (ver Docs/Musica_Por_Mundo_KTD.md e
@@ -21,8 +21,8 @@ export const MUSIC_BASE_URL = 'assets/music/';
 export const MUSIC_VOLUME_KEY = 'KR_AUDIO_MUSIC';
 export const DEFAULT_MUSIC_VOLUME = 0.7;
 
-// Tabela canônica slot → arquivo (o nome do arquivo é o contrato com o
-// Lucas: exatamente estes 9 .mp3 em public/assets/music/).
+// Tabela canônica slot → faixa/playlist: 9 slots e 11 arquivos MP3 ativos
+// (Priadus contém 3 faixas) em public/assets/music/.
 export const WORLD_MUSIC_SLOTS = Object.freeze({
   lobby: Object.freeze({
     file: 'lobby-six-names-rebuilt-soul.mp3', title: 'Six Names, Rebuilt Soul', label: 'LOBBY',
@@ -34,7 +34,12 @@ export const WORLD_MUSIC_SLOTS = Object.freeze({
     file: 'barburhen-fire-in-the-flood.mp3', title: 'Fire in the Flood', label: 'BARBURHEN',
   }),
   Priadus: Object.freeze({
-    file: 'priadus-the-dragon-sleeps.mp3', title: 'The Dragon Sleeps', label: 'PRIADUS',
+    file: 'priadus-single-01-violet-trace.mp3', title: 'Violet Trace — Single 1', label: 'PRIADUS',
+    tracks: Object.freeze([
+      Object.freeze({ file: 'priadus-single-01-violet-trace.mp3', title: 'Violet Trace — Single 1' }),
+      Object.freeze({ file: 'priadus-roots-in-the-dark.mp3', title: 'Roots in the Dark — Single 2' }),
+      Object.freeze({ file: 'priadus-single-03-violet-trace.mp3', title: 'Violet Trace — Single 3' }),
+    ]),
   }),
   Ckesalth: Object.freeze({
     file: 'ckesalth-golden-scars.mp3', title: 'Golden Scars', label: 'CKESALTH',
@@ -61,9 +66,16 @@ export function musicSlotForWorld(worldId = 'CIGKV') {
   return WORLD_MUSIC_WORLDS.includes(worldId) ? worldId : 'CIGKV';
 }
 
-/** Slot → faixa canônica, ou null quando o slot não existe. */
+/** Slot → primeira faixa canônica, ou null quando o slot não existe. */
 export function musicTrackFor(slot) {
-  return WORLD_MUSIC_SLOTS[slot] ?? null;
+  const entry = WORLD_MUSIC_SLOTS[slot];
+  return entry?.tracks?.[0] ?? entry ?? null;
+}
+
+/** Slot → playlist canônica (faixas simples viram playlists de uma faixa). */
+export function musicPlaylistFor(slot) {
+  const entry = WORLD_MUSIC_SLOTS[slot];
+  return entry ? (entry.tracks ?? [entry]) : [];
 }
 
 /** URL do arquivo da faixa (relativa à raiz do jogo). */
@@ -71,9 +83,10 @@ export function musicUrl(track) {
   return track ? `${MUSIC_BASE_URL}${track.file}` : null;
 }
 
-/** Lista dos arquivos que o Lucas precisa enviar (1 por slot, na ordem da tabela). */
+/** Lista dos arquivos ativos do runtime (ordem dos slots e das playlists). */
 export function requiredMusicFiles() {
-  return Object.values(WORLD_MUSIC_SLOTS).map((t) => `${MUSIC_BASE_URL}${t.file}`);
+  return Object.values(WORLD_MUSIC_SLOTS).flatMap((entry) =>
+    (entry.tracks ?? [entry]).map((track) => `${MUSIC_BASE_URL}${track.file}`));
 }
 
 const fallbackStorage = () => (typeof localStorage !== 'undefined' ? localStorage : memoryStorage());
@@ -115,6 +128,8 @@ export class MusicEngine {
     this.fadeMs = fadeMs;
     this.slot = null;
     this.track = null;
+    this.playlist = [];
+    this.trackIndex = 0;
     this.status = 'idle'; // idle | loading | playing | unavailable
     this.volume = DEFAULT_MUSIC_VOLUME;
     this.muted = false;
@@ -157,10 +172,13 @@ export class MusicEngine {
    * em silêncio — nunca quebra o jogo.
    */
   play(slot) {
-    const track = musicTrackFor(slot);
+    const playlist = musicPlaylistFor(slot);
+    const track = playlist[0];
     if (!track) return this.snapshot();
     if (slot === this.slot && (this.status === 'playing' || this.status === 'loading')) return this.snapshot();
     this.slot = slot;
+    this.playlist = playlist;
+    this.trackIndex = 0;
     this.track = track;
     if (this._missing.has(slot)) { this.status = 'unavailable'; this.#notify(); return this.snapshot(); }
     if (!this.unlocked) { this.status = 'idle'; this.#notify(); return this.snapshot(); }
@@ -175,6 +193,8 @@ export class MusicEngine {
     this._player = null;
     this.slot = null;
     this.track = null;
+    this.playlist = [];
+    this.trackIndex = 0;
     this.status = 'idle';
     if (old) {
       this.#ramp(old, old.volume ?? 0, 0, () => { try { old.pause(); } catch { /* best-effort */ } });
@@ -218,6 +238,13 @@ export class MusicEngine {
     try { this.onNowPlaying?.(this.nowPlayingLabel); } catch { /* HUD best-effort */ }
   }
 
+  #advancePlaylist(player) {
+    if (this._player !== player || this.playlist.length < 2) return;
+    this.trackIndex = (this.trackIndex + 1) % this.playlist.length;
+    this.track = this.playlist[this.trackIndex];
+    this.#start();
+  }
+
   #start() {
     const slot = this.slot;
     const track = this.track;
@@ -233,7 +260,7 @@ export class MusicEngine {
     if (!player) { this.status = 'idle'; return; } // sem Audio neste ambiente — fica pendente
     this._player = player;
     this.status = 'loading';
-    try { player.loop = true; } catch { /* player sem loop — segue sem repetir */ }
+    try { player.loop = this.playlist.length < 2; } catch { /* player sem loop — segue sem repetir */ }
     player.addEventListener?.('error', () => {
       if (this._player !== player) return;
       this._missing.add(slot);
@@ -246,6 +273,7 @@ export class MusicEngine {
       this.status = 'playing';
       this.#notify();
     });
+    player.addEventListener?.('ended', () => this.#advancePlaylist(player));
     try { player.src = musicUrl(track); } catch { /* src inválido → error event */ }
     try { player.volume = 0; } catch { /* best-effort */ }
     let p = null;
