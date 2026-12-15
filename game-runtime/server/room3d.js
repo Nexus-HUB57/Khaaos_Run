@@ -318,7 +318,7 @@ export class MatchRoom3D {
       inventory: { metal: 0, wood: 0, components: 0, medkit: 1, food: 2, water: 2, fuel: 0, frag: 1, gloo: 1, ammo: { '9MM': 45 } },
       slots: { 1: 'g19' }, activeSlot: 1,
       alive: true, onGround: true, moving: false, sprinting: false, ads: false,
-      stamina: 100, crouching: false, sliding: false, slideT: 0,      dropPhase: null, dropTarget: null, landed: false,
+      stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0,      dropPhase: null, dropTarget: null, landed: false,
       knocked: false, knockT: 0, reviveProgress: 0, downedCount: 0, lastReviveTick: -1, squad: null,
       // Fase 8 — identidade do operativo + estado de habilidade autoritativo
       operativeId: 'OP_MALE_VANGUARD', temporaryArmor: 0, revealedTicks: 0,
@@ -874,7 +874,7 @@ export class MatchRoom3D {
   #actors() { return [...this.humans.values(), ...this.bots]; }
 
   defaultInputFor(actor) {
-    return { seq: actor.lastSeq, dx: 0, dy: 0, yaw: actor.yaw, pitch: 0, fire: false, ads: false, sprint: false, crouch: false, jump: false, interact: false, reload: false, medkit: false, throw: false, gloo: false, ability: false, slot: 0 };  }
+    return { seq: actor.lastSeq, dx: 0, dy: 0, yaw: actor.yaw, pitch: 0, fire: false, ads: false, sprint: false, crouch: false, prone: false, jump: false, interact: false, reload: false, medkit: false, throw: false, gloo: false, ability: false, slot: 0 };  }
 
   // ---------- passo de ator (idêntico à sim offline) ----------
   #stepActor(a, input, dt) {
@@ -1561,7 +1561,7 @@ export class MatchRoom3D {
     const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
     const st = a.attachStats ?? attachmentStats([]); // combate: anexos online (grip/mira/silenciador)
     const spread = a.isBot ? 0
-      : w.spread * st.spreadMul * (a.ads ? 0.35 : 1) * (a.sprinting ? 1.8 : 1) * (a.moving ? 1.35 : 1) * (a.crouching ? 0.72 : 1)
+      : w.spread * st.spreadMul * (a.ads ? 0.35 : 1) * (a.sprinting ? 1.8 : 1) * (a.moving ? 1.35 : 1) * (a.prone ? 0.6 : a.crouching ? 0.72 : 1)
         * (a.abilityAccuracyMultiplier ?? 1); // Fase 8 — precisão da habilidade
     // lag compensation: tiro humano é testado contra as posições que o ATIRADOR via
     // (rewind de rtt + buffer de interpolação); bots atiram no estado vivo atual.
@@ -2628,7 +2628,7 @@ export class MatchRoom3D {
       attachStats: a.attachStats ?? attachmentStats([]),
       slots: { ...a.slots }, alive: a.alive, onGround: a.onGround,
       moving: a.moving, sprinting: a.sprinting, ads: a.ads, stamina: a.stamina,
-      crouching: a.crouching, sliding: a.sliding, slideT: a.slideT,      dropPhase: a.dropPhase ?? null,
+      crouching: a.crouching, prone: !!a.prone, sliding: a.sliding, slideT: a.slideT,      dropPhase: a.dropPhase ?? null,
       climb: a.climb ? { kind: a.climb.kind, phase: a.climbPhase ?? 0 } : null, climbLandT: a.climbLandT ?? 0,
       knocked: !!a.knocked, knockT: a.knockT ?? 0, reviveProgress: a.reviveProgress ?? 0, downedCount: a.downedCount ?? 0,
       squad: a.squad ?? null, zexChannel: a.zexChannel ? { terminalId: a.zexChannel.terminalId, progress: a.zexChannel.progress, duration: ZEX_CHANNEL_SECONDS } : null,
@@ -2655,7 +2655,7 @@ export class MatchRoom3D {
       weaponAttachments: [...(a.weaponAttachments ?? [])],
       attachmentRarities: [...(a.attachmentRarities ?? [])],
       mythicStage: a.mythicStage ?? 0,
-      moving: a.moving, sprinting: a.sprinting, ads: a.ads, crouching: a.crouching, sliding: a.sliding, kills: a.kills,      dropPhase: a.dropPhase ?? null,
+      moving: a.moving, sprinting: a.sprinting, ads: a.ads, crouching: a.crouching, prone: !!a.prone, sliding: a.sliding, kills: a.kills,      dropPhase: a.dropPhase ?? null,
       climb: a.climb ? { kind: a.climb.kind, phase: a.climbPhase ?? 0 } : null, climbLandT: a.climbLandT ?? 0,
       knocked: !!a.knocked, knockT: a.knocked ? Math.max(0, a.knockT ?? 0) : 0, squad: a.squad ?? null,
       // Fase 8 — identidade do operativo + marca de recon p/ minimapa
