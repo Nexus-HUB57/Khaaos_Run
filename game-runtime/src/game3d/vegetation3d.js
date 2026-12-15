@@ -237,7 +237,10 @@ export const TREE_ARCHETYPES = Object.freeze({
   // mortas sem folhagem + floresta tomando a cidade, nunca pinhal frio).
   ghostwood: Object.freeze({ trunkH: 4.1, rBase: .34, rTop: .09, branches: 5, blobs: 3, blobR: 1.35, squash: .5, spreadY: [2.5, 4.3], lean: .17, droop: .38, wide: 1.18 }),
   // Priadus — selva: tronco robusto, dossel alto e largo com raízes aéreas
-  jungle: Object.freeze({ trunkH: 4.4, rBase: .38, rTop: .16, branches: 4, blobs: 6, blobR: 1.9, squash: .74, spreadY: [3.2, 5.6], lean: .09, droop: .2 }),
+  // PRIADUS REALISMO (veredito Roblox): a jungle antiga tinha 5,8 m de
+  // altura — árvore de jardim, não selva. Porte de floresta tropical:
+  // tronco de 7,6 m com sapopemas, dossel largo entre 5,4–9,4 m.
+  jungle: Object.freeze({ trunkH: 7.6, rBase: .52, rTop: .2, branches: 5, blobs: 6, blobR: 2.7, squash: .68, spreadY: [5.4, 9.4], lean: .07, droop: .24, wide: 1.25 }),
   // Ckesalth — acácia seca: tronco retorcido baixo, copa achatada e larga
   dry: Object.freeze({ trunkH: 2.3, rBase: .3, rTop: .14, branches: 3, blobs: 4, blobR: 1.5, squash: .42, spreadY: [1.9, 2.8], lean: .14, droop: 0, wide: 1.5 }),
   // Arukheea — astral: esguia e alta, dossel estreito flutuando no topo
@@ -426,10 +429,14 @@ export function tickVegetationWind(scene, t) {
 // Fábrica de campo de árvores: recebe spots {x,z,s,rot,tilt} já validados
 // pelo chamador (colliders/distritos) e devolve o PAR InstancedMesh
 // (tronco+raízes+galhos | dossel) com tint por instância e vento ativo.
-export function buildTreeField({ archetype = 'temperate', seed = 1, spots = [], swayStrength = .045, detail = 1 } = {}) {
+export function buildTreeField({ archetype = 'temperate', seed = 1, spots = [], swayStrength = .045, detail = 1, smoothCanopy = false } = {}) {
   const { trunk, canopy } = buildTreeGeometries({ archetype, seed, detail });
+  // PRIADUS REALISMO: flatShading em blob de 20 faces lê quadriculado
+  // (lição #528). Com smoothCanopy, normals recalculadas da geometria
+  // deformada e material liso — massa de folhagem, não polígono.
+  if (smoothCanopy) canopy.computeVertexNormals();
   const trunkMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(1.22, 1.2, 1.16), map: floraTexture('bark'), roughness: .96, metalness: 0, vertexColors: true });
-  const canopyMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(1.18, 1.18, 1.14), map: floraTexture('foliage'), roughness: .92, metalness: 0, flatShading: true, vertexColors: true });
+  const canopyMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(1.18, 1.18, 1.14), map: floraTexture('foliage'), roughness: .92, metalness: 0, flatShading: !smoothCanopy, vertexColors: true });
   patchSway(canopyMat, { strength: swayStrength, freq: 1.45, yScale: .2 });
   const trunks = new THREE.InstancedMesh(trunk, trunkMat, Math.max(1, spots.length));
   const canopies = new THREE.InstancedMesh(canopy, canopyMat, Math.max(1, spots.length));
@@ -458,9 +465,10 @@ export function buildTreeField({ archetype = 'temperate', seed = 1, spots = [], 
 }
 
 // Campo de arbustos (1 InstancedMesh, tint por instância).
-export function buildBushField({ seed = 1, spots = [], swayStrength = .06, detail = 1 } = {}) {
+export function buildBushField({ seed = 1, spots = [], swayStrength = .06, detail = 1, smooth = false } = {}) {
   const geo = buildBushGeometry({ seed, detail });
-  const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(1.18, 1.18, 1.14), map: floraTexture('foliage'), roughness: .92, metalness: 0, flatShading: true, vertexColors: true });
+  if (smooth) geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(1.18, 1.18, 1.14), map: floraTexture('foliage'), roughness: .92, metalness: 0, flatShading: !smooth, vertexColors: true });
   patchSway(mat, { strength: swayStrength, freq: 1.8, yScale: .8 });
   const bushes = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));
   bushes.castShadow = bushes.receiveShadow = true;
