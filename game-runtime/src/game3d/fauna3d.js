@@ -31,7 +31,9 @@
 //    + steering; reage ao jogador via setContext({ playerX, playerZ }).
 //
 // Espécies por mundo (ÂNCORAS nos distritos canônicos de layout3d):
-//   CIGKV     — ratos (quartel/armory+proving), gaivotas (banda), gafanhotos (Parque);
+//   CIGKV     — ratos + gafanhotos dedo-duro (mínimo coerente: a Bíblia não
+//               explicita fauna hero no campo de instrução e a errata atribui
+//               gaivota ao fundo costeiro de Arukheea — sem gaivota aqui);
 //   Barburhen — ratos (urbano+industrial), gaivotas, mosquitos (poças ácidas),
 //               MOSCAS (cadáveres / dedo-duro urbano);
 //   Priadus   — JACARÉS (Área Pantanosa), mosquitos (pântano/bosque);
@@ -50,10 +52,27 @@ import * as THREE from 'three';
 import { SeededRng } from '../shared/rng.js';
 import { terrainHeightAt } from './terrain3d.js';
 import { createBrain, createFaunaContext } from './faunaAI3d.js';
+import { trainRoute, platformSlotPose, seedHashOf } from '../shared/zuTrain.js';
 
 // distância ponto→AABB expandida (mesma matemática dos placements do dressing)
 function insideCollider(x, z, c, margin) {
   return x > c.minX - margin && x < c.maxX + margin && z > c.minZ - margin && z < c.maxZ + margin;
+}
+
+// Segmento XZ × AABB (slab): linha de visada da vitrine livre de estruturas.
+function segmentHitsBox(x0, z0, x1, z1, c) {
+  let t0 = 0, t1 = 1;
+  const dx = x1 - x0, dz = z1 - z0;
+  for (const [p, d, lo, hi] of [[x0, dx, c.minX, c.maxX], [z0, dz, c.minZ, c.maxZ]]) {
+    if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) return false; }
+    else {
+      let a = (lo - p) / d, b = (hi - p) / d;
+      if (a > b) [a, b] = [b, a];
+      t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+      if (t0 > t1) return false;
+    }
+  }
+  return t1 > .02 && t0 < .98;
 }
 
 /**
@@ -62,11 +81,42 @@ function insideCollider(x, z, c, margin) {
  * e raios de vagância. shark usa ANEL marítimo fora da arena (205–268 m, mesmo
  * vocabulário dos marcos F16); whaleSkeleton é CENÁRIO fixo.
  */
+// REALISMO 3D (veredito Lucas 2026-12-14): "Moscas gigantes, animais
+// quadriculados — tá parecendo Roblox e não FreeFire." A sonda mediu a
+// causa: mosca de 47 cm, mosquito de 51 cm, chacal de 2,19 m, cão de
+// 2,30 m — frentes anteriores compraram reconhecimento com ESCALA
+// exagerada (vitrine ×1,55–1,8 sobre builders já grandes) e flatShading
+// em esferas de 5×3 segmentos lia bloco quadriculado. Agora cada espécie
+// tem o tamanho natural da referência (metros, dimensão dominante) e o
+// reconhecimento vem de proximidade no corredor, silhueta, cor, movimento
+// e contexto — nunca de tamanho. Aprendizado: reconhecimento por escala
+// exagerada destrói o realismo que ele devia provar.
+export const FAUNA_REAL_SIZE = Object.freeze({
+  rat: .45,        // comprimento com cauda
+  jackal: .95,     // comprimento com cauda (ombro ~.45)
+  dog: 1.15,       // pastor-alemão, comprimento com cauda (ombro ~.60)
+  seagull: 1.3,    // envergadura
+  vulture: 2.7,   // envergadura (condor/abutre)
+  carrionbird: 1.5,
+  fly: .02, mosquito: .02, locust: .07,
+  scorpion: .14, crab: .3, croc: 2.2, shark: 3.2,
+});
+
 export const FAUNA_PLAN = Object.freeze({
+  // CIGKV REALISMO — auditoria canônica: Bíblia P1.1 "nenhuma fauna
+  // canônica explicitada no PDF para o CIGKV. Não inventar fauna hero
+  // aqui. A vida é humana"; errata: gaivota é fundo costeiro de Arukheea.
+  // O mínimo coerente é o dedo-duro terrestre já caçável no mundo
+  // (hunger3d: rat/locust) em tamanho natural e PRESENTE no desembarque —
+  // antes os ratos nasciam a 558–597 m do slot e o gafanhoto a 258 m:
+  // fauna existia no plano e era invisível no jogo. Gaivota removida do
+  // CIGKV (correção de cânone). Contagens também fecham o bind
+  // caça↔visual: a sim spawna 6 ratos + 3 enxames caçáveis e a vitrine
+  // (showcase) não é bindável — no Low (density .7) sobram 9-3=6 ratos e
+  // 4-1=3 enxames bindáveis, sem animal de caça invisível.
   CIGKV: Object.freeze({
-    rat: { count: 6, districts: [0, 1], roam: 26 },
-    seagull: { bands: 1, birdsPerBand: 6, orbit: 110, height: 42 },
-    locust: { swarms: 1, districts: [2], roam: 30 },
+    rat: { count: 13, districts: [0, 1], roam: 26 },
+    locust: { swarms: 6, districts: [2], roam: 30 },
   }),
   // IDENTIDADE 2026-12-13 (veredito Lucas: "sem vida, sem fauna e flora"):
   // a fauna canônica existia em contagem 1× — na arena 5× era invisível.
@@ -92,14 +142,17 @@ export const FAUNA_PLAN = Object.freeze({
     // apenas: a tabela de caça (hunger3d) não muda nesta frente.
     locust: { swarms: 3, districts: [2, 0, 3], roam: 30 },
   }),
+  // Fase 12.2 — Priadus 5×: contagens sobem com a área (densidade não cai
+  // 5×; lição da #515) sem multiplicador de tamanho — reconhecimento por
+  // proximidade no slot real (vitrine abaixo), silhueta e movimento.
   Priadus: Object.freeze({
-    croc: { count: 4, districts: [0], roam: 22 },
-    mosquito: { count: 3, districts: [0, 2], roam: 12 },
+    croc: { count: 6, districts: [0, 2], roam: 26 },
+    mosquito: { count: 5, districts: [0, 2], roam: 14 },
     // F66 — DOCX W2: "Abutres, Chacais e Corpos Apodrecendo" (lago da Área
     // Pantanosa) — térmico sobre a água/lago e matilha no Bosque/Caça; os
     // corpos/esqueletos são meshes de lore no districts3d.
-    vulture: { bands: 1, birdsPerBand: 3, districts: [0, 2], roam: 26, orbit: 15, height: 22 },
-    jackal: { count: 2, districts: [1, 2], roam: 22 },
+    vulture: { bands: 2, birdsPerBand: 3, districts: [0, 2], roam: 30, orbit: 15, height: 22 },
+    jackal: { count: 5, districts: [1, 2], roam: 26 },
   }),
   Ckesalth: Object.freeze({
     locust: { swarms: 3, districts: [1, 2, 3], roam: 34 },
@@ -145,7 +198,7 @@ export function faunaPlacements(layout, scenarioId, { density = 1 } = {}) {
       const x = d.cx + Math.cos(a) * r;
       const z = d.cz + Math.sin(a) * r;
       if (Math.hypot(x, z) < 50) continue;                       // praça central
-      if ((layout.colliders ?? []).some((c) => insideCollider(x, z, c, 2.5))) continue;
+      if (((layout.placementColliders ?? layout.colliders) ?? []).some((c) => insideCollider(x, z, c, 2.5))) continue;
       return { x, z };
     }
     const d = districts[districtsIdx] ?? { cx: 0, cz: 0 };
@@ -233,24 +286,44 @@ export function faunaPlacements(layout, scenarioId, { density = 1 } = {}) {
     return { ...anchor(dIdx, plan.crab.roam), homeR: plan.crab.roam, district: dIdx };
   });
 
-  // CIDADE FANTASMA — vitrine de fauna do primeiro quadro (Barburhen):
-  // as primeiras âncoras de cada espécie nascem no corredor spawn→centro,
-  // a distância de RECONHECIMENTO da espécie (rato 14–38 m, canídeo
-  // 46–68 m, aves em termal sobre o corredor), com homeR curto p/ não
-  // vagarem para longe. Âncora sorteada em distrito a 300–600 m foi o que
-  // fez o Lucas não ver fauna nenhuma na #515. Sem mudar contagens.
-  if (scenarioId === 'Barburhen' && layout.playerSpawn) {
-    const spawn = layout.playerSpawn;
-    const len = Math.hypot(spawn.x, spawn.z) || 1;
-    const ux = -spawn.x / len, uz = -spawn.z / len, vx = -uz, vz = ux;
-    // Veredito 2026-12-14: fauna "não presente" de novo. Causas: vitrine
-    // longe/pequena/escura no Low 55% e fora do cone central de visão.
-    // Agora: mais perto, lateral/along <= .45 (dentro do FOV ao pousar
-    // olhando p/ o centro), homeR curto e escala de vitrine maior.
-    const showcase = [
-      ['rat', 9, -4, 6], ['rat', 15, 6, 7], ['rat', 23, -8, 8],
-      ['fly', 12, 5, 4], ['mosquito', 18, -6, 5], ['locust', 16, 7, 8],
-      ['jackal', 30, -11, 11], ['jackal', 44, 14, 12], ['dog', 36, 10, 10],
+  // CIDADE FANTASMA + VEREDITO 2026-12-14 ("a fauna não presente", moto
+  // g100) — vitrine do primeiro quadro ancorada no SLOT REAL de
+  // desembarque, não no playerSpawn canônico. Diagnóstico medido: o slot
+  // do jogador (platformSlotPose da rota da sim) fica ~13 m do spawn e o
+  // meio-FOV horizontal em retrato (FOVy 62, aspect ~0,46) é só ~15,5° —
+  // as âncoras antigas, laterais de 7–30 m a partir do spawn, caíam
+  // 16–72° fora do eixo do slot: só 3–5 das 11 no quadro retrato, e as
+  // restantes vagavam para fora (homeR 9–18 m). Correção: origem = slot,
+  // cone retrato |ângulo| ≤ ~10° (margem dentro dos 15,5°), distância de
+  // reconhecimento por espécie, linha de visada livre de colliders altos,
+  // homeR curto p/ a vitrine não derivar para fora do quadro e alvo de
+  // travessia lateral (movimento perpendicular = velocidade de tela).
+  if ((scenarioId === 'Barburhen' || scenarioId === 'Priadus') && layout.playerSpawn) {
+    const slot = platformSlotPose(trainRoute(layout.playerSpawn, seedHashOf(layout.seed)), 0, 0, 0);
+    const len = Math.hypot(slot.x, slot.z) || 1;
+    const ux = -slot.x / len, uz = -slot.z / len, vx = -uz, vz = ux;
+    const at = (along, lateral) => ({
+      x: +(slot.x + ux * along + vx * lateral).toFixed(2),
+      z: +(slot.z + uz * along + vz * lateral).toFixed(2),
+    });
+    const losClear = (x, z) => !(layout.colliders ?? []).some((c) =>
+      (c.yMax ?? 99) > 1.6 && segmentHitsBox(slot.x, slot.z, x, z, c));
+    // [espécie, along, lateral, homeR] — ângulo máx. ~10°, tamanho natural
+    // Reconciliação #528×#522: tamanho natural (sem multiplicador de
+    // vitrine — "moscas gigantes" reprovadas no G100) com proximidade
+    // de reconhecimento dentro do cone retrato do slot real (≤ ~10°).
+    // homeR ~0,28×along: a vitrine não deriva para fora do retrato.
+    // Fase 12.2: Priadus entra na mesma gramática com as espécies do
+    // cânone W2 (mosquito do pântano, chacal, jacaré junto ao lago da
+    // vitrine, abutre em térmico baixo sobre o corredor).
+    const showcase = scenarioId === 'Priadus' ? [
+      ['mosquito', 10, 1.7, 2.8], ['mosquito', 14, -2.4, 3.9],
+      ['jackal', 20, -3.4, 5.6], ['croc', 30, -5.2, 8.4],
+      ['jackal', 32, 5.5, 9.0], ['croc', 40, 6.5, 11.2],
+    ] : [
+      ['rat', 8, -1.4, 2.2], ['rat', 12, 2, 3.4], ['rat', 16, -2.8, 4.5],
+      ['fly', 10, 1.7, 2.8], ['mosquito', 13, -2.2, 3.6], ['locust', 12, 2, 3.4],
+      ['jackal', 22, -3.8, 6.2], ['dog', 27, 4.7, 7.6], ['jackal', 34, 5.9, 9.5],
     ];
     const used = {};
     for (const [kind, along, lateral, homeR] of showcase) {
@@ -258,23 +331,121 @@ export function faunaPlacements(layout, scenarioId, { density = 1 } = {}) {
       used[kind] = idx + 1;
       const item = items.filter((i) => i.kind === kind)[idx];
       if (!item) continue;
-      for (const shift of [0, 4, -4, 8, -8, 13, -13]) {
-        const x = spawn.x + ux * along + vx * (lateral + shift);
-        const z = spawn.z + uz * along + vz * (lateral + shift);
-        if ((layout.colliders ?? []).some((c) => insideCollider(x, z, c, 2.5))) continue;
-        item.x = +x.toFixed(2); item.z = +z.toFixed(2);
-        item.homeR = homeR; item.showcase = true; item.corridor = along;
-        break;
+      let placed = null;
+      for (const dAlong of [0, 3, -3, 6, -5]) {
+        for (const dLat of [0, 1.5, -1.5, 3, -3]) {
+          const a = along + dAlong, l = lateral + dLat;
+          if (a < 8 || Math.abs(Math.atan2(l, a)) > 12 * Math.PI / 180) continue;
+          const p = at(a, l);
+          if (((layout.placementColliders ?? layout.colliders) ?? []).some((c) => insideCollider(p.x, p.z, c, 2.5))) continue;
+          if (!losClear(p.x, p.z)) continue;
+          placed = { ...p, along: a, lateral: l };
+          break;
+        }
+        if (placed) break;
       }
+      const p = placed ?? { ...at(along, lateral), along, lateral };
+      item.x = p.x; item.z = p.z;
+      item.homeR = homeR; item.showcase = true; item.corridor = p.along;
+      // travessia lateral inicial: cruza o quadro em vez de fugir pelo eixo
+      item.cross = at(p.along, -Math.sign(p.lateral || 1) * Math.max(2.5, homeR * .8));
     }
-    const bandShowcase = [['seagull', 38, -14, 21, 13], ['vulture', 58, 18, 24, 15]];
+    // Aves dentro do cone retrato e abaixo do topo do quadro (meio-FOV
+    // vertical 31°), em envergadura natural (#528): proximidade faz o
+    // reconhecimento — gaivota elevação ~21°, abutre ~19° sobre o corredor.
+    const bandShowcase = scenarioId === 'Priadus'
+      ? [['vulture', 40, 5, 17, 13]]
+      : [['seagull', 34, -5, 13, 11], ['vulture', 40, 5, 17, 13]];
     for (const [kind, along, lateral, height, orbit] of bandShowcase) {
       const item = items.find((i) => i.kind === kind);
       if (!item) continue;
-      item.x = +(spawn.x + ux * along + vx * lateral).toFixed(2);
-      item.z = +(spawn.z + uz * along + vz * lateral).toFixed(2);
+      const p = at(along, lateral);
+      item.x = p.x; item.z = p.z;
       item.height = height; item.orbit = orbit;
       item.showcase = true; item.corridor = along;
+    }
+    // Presença na área jogável além do primeiro quadro: ~60% da fauna
+    // terrestre fora da vitrine sai dos centros de distrito (300–600 m do
+    // pouso, mediana medida 68–120 m no Low) para o corredor
+    // desembarque→centro que o jogador atravessa (85–260 m do slot,
+    // lateral ±38 m, dentro do anel inicial de 380 m, fora da praça).
+    // Contagens/meshes inalterados; determinístico pela mesma seed.
+    for (const item of items) {
+      if (item.showcase || item.band) continue;
+      if (!['rat', 'jackal', 'dog', 'fly', 'mosquito', 'locust', 'croc'].includes(item.kind)) continue;
+      if (rng.next() >= .6) continue;
+      for (let tries = 0; tries < 6; tries++) {
+        const p = at(85 + rng.next() * 175, (rng.next() * 2 - 1) * 38);
+        if (Math.hypot(p.x, p.z) > 365 || Math.hypot(p.x, p.z) < 55) continue;
+        if (((layout.placementColliders ?? layout.colliders) ?? []).some((c) => insideCollider(p.x, p.z, c, 2.5))) continue;
+        item.x = p.x; item.z = p.z;
+        item.homeR = Math.min(item.homeR ?? 16, 16);
+        item.corridor = Math.hypot(p.x - slot.x, p.z - slot.z);
+        break;
+      }
+    }
+  }
+
+  // CIGKV REALISMO — vitrine do primeiro quadro ancorada no SLOT REAL de
+  // desembarque (mesma gramática provada em Barburhen): cone retrato
+  // |ângulo| ≤ ~12°, tamanho natural, linha de visada livre, homeR curto
+  // e travessia lateral. Ratos junto às casas/barreiras do corredor e
+  // gafanhotos sobre o capim — dedo-duro legível sem inventar fauna hero.
+  // O restante sai dos centros de distrito (centenas de metros) para o
+  // corredor desembarque→centro que o jogador atravessa.
+  if (scenarioId === 'CIGKV' && layout.playerSpawn) {
+    const slot = platformSlotPose(trainRoute(layout.playerSpawn, seedHashOf(layout.seed)), 0, 0, 0);
+    const len = Math.hypot(slot.x, slot.z) || 1;
+    const ux = -slot.x / len, uz = -slot.z / len, vx = -uz, vz = ux;
+    const at = (along, lateral) => ({
+      x: +(slot.x + ux * along + vx * lateral).toFixed(2),
+      z: +(slot.z + uz * along + vz * lateral).toFixed(2),
+    });
+    const losClear = (x, z) => !(layout.colliders ?? []).some((c) =>
+      (c.yMax ?? 99) > 1.6 && segmentHitsBox(slot.x, slot.z, x, z, c));
+    const showcase = [
+      ['rat', 9, -1.6, 2.4], ['rat', 13, 2.1, 3.6], ['rat', 18, -3.0, 5.0],
+      ['locust', 14, 2.4, 3.8],
+    ];
+    const used = {};
+    for (const [kind, along, lateral, homeR] of showcase) {
+      const idx = used[kind] ?? 0;
+      used[kind] = idx + 1;
+      const item = items.filter((i) => i.kind === kind)[idx];
+      if (!item) continue;
+      let placed = null;
+      for (const dAlong of [0, 3, -3, 6, -5]) {
+        for (const dLat of [0, 1.5, -1.5, 3, -3]) {
+          const a = along + dAlong, l = lateral + dLat;
+          if (a < 8 || Math.abs(Math.atan2(l, a)) > 12 * Math.PI / 180) continue;
+          const p = at(a, l);
+          if (((layout.placementColliders ?? layout.colliders) ?? []).some((c) => insideCollider(p.x, p.z, c, 2.5))) continue;
+          if (!losClear(p.x, p.z)) continue;
+          placed = { ...p, along: a, lateral: l };
+          break;
+        }
+        if (placed) break;
+      }
+      const p = placed ?? { ...at(along, lateral), along, lateral };
+      item.x = p.x; item.z = p.z;
+      item.homeR = homeR; item.showcase = true; item.corridor = p.along;
+      item.cross = at(p.along, -Math.sign(p.lateral || 1) * Math.max(2.5, homeR * .8));
+    }
+    // Presença no corredor além do primeiro quadro: toda a fauna restante
+    // (campo de instrução não é floresta — presença perto da rota humana,
+    // não espalhada por distritos a 500 m do pouso).
+    for (const item of items) {
+      if (item.showcase || item.band) continue;
+      if (!['rat', 'locust'].includes(item.kind)) continue;
+      for (let tries = 0; tries < 8; tries++) {
+        const p = at(55 + rng.next() * 150, (rng.next() * 2 - 1) * 34);
+        if (Math.hypot(p.x, p.z) > 365 || Math.hypot(p.x, p.z) < 55) continue;
+        if (((layout.placementColliders ?? layout.colliders) ?? []).some((c) => insideCollider(p.x, p.z, c, 2.5))) continue;
+        item.x = p.x; item.z = p.z;
+        item.homeR = Math.min(item.homeR ?? 16, 16);
+        item.corridor = Math.hypot(p.x - slot.x, p.z - slot.z);
+        break;
+      }
     }
   }
 
@@ -296,11 +467,13 @@ const mat = (color, o = {}) => new THREE.MeshStandardMaterial({
 
 const noShadow = (m) => { m.castShadow = false; m.receiveShadow = false; return m; };
 
+// Smooth shading: flatShading em esfera de poucos segmentos era o
+// "quadriculado" do veredito — corpo de animal é superfície contínua.
 const FAUNA_MAT = new THREE.MeshStandardMaterial({
-  vertexColors: true, roughness: .78, metalness: .02, flatShading: true,
+  vertexColors: true, roughness: .86, metalness: .0,
 });
 const FAUNA_WING_MAT = new THREE.MeshStandardMaterial({
-  vertexColors: true, roughness: .62, metalness: .02, flatShading: true,
+  vertexColors: true, roughness: .7, metalness: .0,
   side: THREE.DoubleSide,
 });
 
@@ -321,7 +494,7 @@ function mergeFaunaParts(parts) {
     pos.set(geo.attributes.position.array, vo * 3);
     nor.set(geo.attributes.normal.array, vo * 3);
     for (let i = 0; i < n; i++) {
-      const jitter = .9 + (((Math.sin((vo + i) * 12.9898) * 43758.5453) % 1 + 1) % 1) * .16;
+      const jitter = .965 + (((Math.sin((vo + i) * 12.9898) * 43758.5453) % 1 + 1) % 1) * .06;
       col[(vo + i) * 3] = color.r * jitter;
       col[(vo + i) * 3 + 1] = color.g * jitter;
       col[(vo + i) * 3 + 2] = color.b * jitter;
@@ -344,7 +517,10 @@ const fp = (geo, color, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, s
   return { geo, color };
 };
 const fMesh = (parts, material = FAUNA_MAT) => noShadow(new THREE.Mesh(mergeFaunaParts(parts), material));
-const sph = (r, w = 5, h = 3) => new THREE.SphereGeometry(r, w, h);
+// segmentos por raio: olho/orelha minúsculos não pagam esfera cheia;
+// corpo grande ganha superfície contínua (smooth shading faz o resto)
+const sph = (r, w, h) => new THREE.SphereGeometry(r,
+  w ?? (r < .06 ? 5 : r < .14 ? 5 : 6), h ?? 3);
 const coneF = (r, h, seg = 5) => new THREE.ConeGeometry(r, h, seg);
 const cylF = (r0, r1, h, seg = 5) => new THREE.CylinderGeometry(r0, r1, h, seg, 1, true);
 const boxF = (w, h, d) => new THREE.BoxGeometry(w, h, d);
@@ -357,7 +533,7 @@ const flatF = (w, d) => { const g = new THREE.PlaneGeometry(w, d); g.rotateX(-Ma
 // Corpo ~42 cm com cauda (legível a 8–15 m sem virar monstro).
 function buildRat(rng) {
   const g = new THREE.Group();
-  const fur = '#6b4a33', dark = '#4e3423', belly = '#a98a6d', pink = '#c98a7d';
+  const fur = '#7a5638', dark = '#3d2817', belly = '#c9ab84', pink = '#c98a7d'; // contraste contra o barro #6e5138 (veredito 2026-12-14: marrom sobre marrom sumia)
   const body = fMesh([
     fp(sph(.115), fur, { y: .105, sx: .92, sy: .82, sz: 1.72 }),
     fp(sph(.095), dark, { y: .13, z: -.1, sx: .9, sy: .72, sz: 1.25 }),
@@ -405,7 +581,7 @@ function buildRat(rng) {
   g.userData.head = head;
   g.userData.legs = legs;
   g.userData.body = body;
-  g.scale.setScalar(1.18 + rng.next() * .22);
+  g.scale.setScalar(.40 + rng.next() * .07); // ~45 cm com cauda (FAUNA_REAL_SIZE)
   return g;
 }
 
@@ -492,14 +668,10 @@ function mosquitoGeometry() {
     fp(coneF(.016, .03, 4), '#5d1f18', { x: .024, y: .012, z: .09 }),
     fp(flatF(.15, .045), '#cfd4cc', { x: -.085, y: .035, z: -.01, ry: .45, rz: .25 }),
     fp(flatF(.15, .045), '#cfd4cc', { x: .085, y: .035, z: -.01, ry: -.45, rz: -.25 }),
-    fp(new THREE.PlaneGeometry(.004, .13), '#241f18', { x: -.045, y: -.07, z: .03, rz: .5 }),
-    fp(new THREE.PlaneGeometry(.004, .13), '#241f18', { x: .045, y: -.07, z: .03, rz: -.5 }),
-    fp(new THREE.PlaneGeometry(.004, .15), '#241f18', { x: -.05, y: -.075, z: -.05, rz: .65, rx: -.3 }),
-    fp(new THREE.PlaneGeometry(.004, .15), '#241f18', { x: .05, y: -.075, z: -.05, rz: -.65, rx: -.3 }),
   ]);
 }
 function buildMosquitoSwarm(rng) {
-  return buildSwarm(mosquitoGeometry(), 14, rng, 1);
+  return buildSwarm(mosquitoGeometry(), 12, rng, .8);
 }
 
 // GAFANHOTO: corpo alongado, cabeça com olhos grandes e antenas, asas
@@ -589,7 +761,7 @@ function flyGeometry() {
   ]);
 }
 function buildFlySwarm(rng) {
-  return buildSwarm(flyGeometry(), 10, rng, .62);
+  return buildSwarm(flyGeometry(), 10, rng, .5);
 }
 
 // ABUTRE (condor da errata): asas largas em diedro com primárias em
@@ -633,7 +805,7 @@ function buildVulture(rng) {
   }
   g.userData.wings = wings;
   g.userData.body = body;
-  g.scale.setScalar(1.32 + rng.next() * .28);
+  g.scale.setScalar(.60 + rng.next() * .07); // envergadura ~2,7 m
   return g;
 }
 
@@ -669,7 +841,7 @@ function buildCarrionBird(rng) {
   }
   g.userData.wings = wings;
   g.userData.body = body;
-  g.scale.setScalar(1.05 + rng.next() * .3);
+  g.scale.setScalar(.50 + rng.next() * .06); // envergadura ~1,5 m
   return g;
 }
 
@@ -719,7 +891,7 @@ function buildCanid({ fur, saddle, belly, dark, scale, headParts, bodyPitch = 0,
 function buildJackal(rng) {
   return buildCanid({
     fur: '#a5825a', saddle: '#5e4630', belly: '#d9c39a', dark: '#3a2a1c',
-    scale: 1.02 + rng.next() * .22,
+    scale: .47 + rng.next() * .06, // ~95 cm com cauda
     headParts: [
       fp(sph(.115), '#a5825a', { sx: .84, sy: .82, sz: 1.22 }),
       fp(coneF(.052, .24, 6), '#8a6c48', { y: -.03, z: .2, rx: -Math.PI / 2 }),
@@ -744,7 +916,7 @@ function buildJackal(rng) {
 function buildDog(rng) {
   return buildCanid({
     fur: '#9a6c42', saddle: '#241c16', belly: '#c49a68', dark: '#171310',
-    scale: 1.14 + rng.next() * .2, bodyPitch: .045,
+    scale: .60 + rng.next() * .07, bodyPitch: .045, // ~1,15 m
     headParts: [
       fp(sph(.125), '#9a6c42', { sx: .86, sy: .86, sz: 1.18 }),
       fp(sph(.1), '#241c16', { y: .055, z: -.04, sx: .82, sy: .62, sz: 1.05 }),
@@ -801,7 +973,7 @@ function buildScorpion(rng) {
   tail.add(stinger);
   g.add(tail);
   g.userData.tail = tail;
-  g.scale.setScalar(.85 + rng.next() * .35);
+  g.scale.setScalar(.36 + rng.next() * .08); // ~14 cm
   return g;
 }
 
@@ -825,7 +997,7 @@ function buildCrab(rng) {
       g.add(leg);
     }
   }
-  g.scale.setScalar(.7 + rng.next() * .4);
+  g.scale.setScalar(.55 + rng.next() * .18); // ~30 cm de largura
   return g;
 }
 
@@ -860,12 +1032,10 @@ function buildWhaleSkeleton(rng) {
  * { group, animators, setAgitation, counts, species, placements }.
  * Idempotente (mesmo contrato do dressing F22).
  */
-// Sombra de contato da vitrine: disco escuro sob o animal ancora a silhueta
-// no chão e lê como presença mesmo no Low 55% em cena escura (sem glow).
-// Veredito 2026-12-14: presença provada, espécie NÃO reconhecível a 55% —
-// vitrine sobe de escala (rato ×1,8, canídeo ×1,55, aves ×1,6) e a sombra
-// de contato ganha presença; reconhecimento é tamanho de pixel + contraste.
-const _shadowMat = new THREE.MeshBasicMaterial({ color: '#101408', transparent: true, opacity: .58, depthWrite: false });
+// Sombra de contato da vitrine: disco suave sob o animal ancora a
+// silhueta no chão. Em tamanho natural (o disco antigo tinha 3,5 m sob
+// um rato) e opacidade de sombra, não de mancha.
+const _shadowMat = new THREE.MeshBasicMaterial({ color: '#101408', transparent: true, opacity: .34, depthWrite: false });
 function addContactShadow(body, r = .8) {
   const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 10), _shadowMat);
   disc.rotation.x = -Math.PI / 2;
@@ -889,11 +1059,33 @@ export function buildFauna(scene, layout, scenario, q = {}) {
   const groundY = (x, z) => terrainHeightAt(x, z, scenario.id);
   const brains = [];
 
+  // Sombra de contato da vitrine: disco escuro barato (1 mesh, ~12 tris)
+  // que assenta a silhueta no barro — sem ela o animal "flutua" e some
+  // contra o chão modelado (veredito 2026-12-14). Só showcase terrestre.
+  const shadowGeo = new THREE.CircleGeometry(1, 10);
+  const shadowMat = new THREE.MeshBasicMaterial({
+    color: 0x14100c, transparent: true, opacity: .58, depthWrite: false, // presença #521
+  });
+  const attachContactShadow = (body, radius) => {
+    const disc = new THREE.Mesh(shadowGeo, shadowMat);
+    disc.rotation.x = -Math.PI / 2;
+    disc.scale.set(radius, radius * .72, 1);
+    disc.position.set(body.position.x, groundY(body.position.x, body.position.z) + .02, body.position.z);
+    disc.renderOrder = 1;
+    disc.name = 'fauna-contact-shadow';
+    disc.userData.contactShadow = true;
+    group.add(disc);
+    body.userData.contactShadow = disc;
+  };
+
   /** Aplica pose do brain no mesh (solo). */
   const applyGroundBrain = (body, brain, t, tailWag = 9) => {
     body.position.x = brain.x;
     body.position.z = brain.z;
     body.position.y = groundY(brain.x, brain.z) + (brain.yOffset || 0);
+    if (body.userData.contactShadow) {
+      body.userData.contactShadow.position.set(brain.x, body.position.y + .02, brain.z);
+    }
     body.rotation.y = brain.yaw;
     if (body.userData.tail) body.userData.tail.rotation.z = Math.sin(t * tailWag) * (0.25 + brain.alert * 0.2);
   };
@@ -903,13 +1095,15 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const body = buildRat(rng);
       body.userData.species = 'rat';
       body.userData.showcase = !!item.showcase;
-      if (item.showcase) { body.scale.multiplyScalar(1.8); addContactShadow(body, .72); }
+      if (item.showcase) addContactShadow(body, .3);
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
+      if (item.showcase) attachContactShadow(body, .5);
       const brain = createBrain('rat', {
         x: item.x, z: item.z, homeX: item.x, homeZ: item.z, homeR: item.homeR,
         seed: rng.next() * 1000,
       });
+      if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       let gaitT = rng.next() * 10;
       animators.push((dt, t) => {
@@ -938,10 +1132,14 @@ export function buildFauna(scene, layout, scenario, q = {}) {
     } else if (item.kind === 'seagull') {
       const band = new THREE.Group();
       band.position.set(item.x, item.height, item.z);
+      band.userData.species = 'seagull';
+      band.userData.showcase = !!item.showcase;
+      // tamanho natural também na banda (#528): sem escala de vitrine
+      band.userData.band = true;
       const birds = [];
       for (let b = 0; b < item.birds; b++) {
         const bird = buildSeagull();
-        bird.scale.setScalar((1.28 + rng.next() * .3) * (item.showcase ? 1.65 : 1));
+        bird.scale.setScalar(.44 + rng.next() * .06); // envergadura ~1,3 m
         bird.userData.species = 'seagull';
         band.add(bird);
         birds.push({ bird, phase: (b / item.birds) * Math.PI * 2, r: 6 + rng.next() * 6 });
@@ -968,13 +1166,13 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const swarm = buildMosquitoSwarm(rng);
       swarm.userData.species = 'mosquito';
       swarm.userData.showcase = !!item.showcase;
-      if (item.showcase) swarm.scale.setScalar(1.6); // enxame legível a 55% (veredito 2026-12-14)
       swarm.position.set(item.x, 1.15, item.z);
       group.add(swarm);
       const brain = createBrain('mosquito', {
         x: item.x, z: item.z, homeX: item.x, homeZ: item.z, homeR: item.homeR ?? 12,
         seed: rng.next() * 1000,
       });
+      if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       animators.push((dt, t) => {
         brain.step(dt, t, ctx);
@@ -986,7 +1184,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
             Math.cos(a) * m.radius * spread,
             Math.sin(a * 1.7 + m.yPhase) * .38,
             Math.sin(a) * m.radius * spread,
-            -a, Math.sin(a * 2.3) * .35, Math.cos(a * 1.9) * .3, 1.15);
+            -a, Math.sin(a * 2.3) * .35, Math.cos(a * 1.9) * .3, .07); // mosquito ~2 cm
         });
         finishSwarm(swarm);
       });
@@ -994,13 +1192,13 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const swarm = buildLocustSwarm(rng);
       swarm.userData.species = 'locust';
       swarm.userData.showcase = !!item.showcase;
-      if (item.showcase) swarm.scale.setScalar(1.6); // enxame legível a 55% (veredito 2026-12-14)
       swarm.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(swarm);
       const brain = createBrain('locust', {
         x: item.x, z: item.z, homeX: item.x, homeZ: item.z, homeR: item.homeR ?? 30,
         seed: rng.next() * 1000,
       });
+      if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       animators.push((dt, t) => {
         brain.step(dt, t, ctx);
@@ -1016,7 +1214,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
             .07 + hop * .55,
             Math.sin(m.dir + m.offset) * m.orbitR + d * Math.sin(m.dir),
             Math.atan2(Math.cos(m.dir), Math.sin(m.dir)),
-            -hop * .5 + m.hopPhase * .35, Math.sin(t * 9 + m.offset) * hop * .12, 1.25);
+            -hop * .5 + m.hopPhase * .35, Math.sin(t * 9 + m.offset) * hop * .12, .15); // gafanhoto ~7 cm
         });
         finishSwarm(swarm);
       });
@@ -1029,6 +1227,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
         x: item.x, z: item.z, homeX: item.x, homeZ: item.z, homeR: item.homeR,
         seed: rng.next() * 1000, dir: 1,
       });
+      if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       animators.push((dt, t) => {
         brain.step(dt, t, ctx);
@@ -1050,6 +1249,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
         x: item.x, z: item.z, angle: ang0, r: r0, dir: item.dir,
         ringMin: 205, ringMax: 268, seed: item.dive ?? rng.next() * 10,
       });
+      if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       let roll = 0;
       animators.push((dt, t) => {
@@ -1069,13 +1269,13 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const swarm = buildFlySwarm(rng);
       swarm.userData.species = 'fly';
       swarm.userData.showcase = !!item.showcase;
-      if (item.showcase) swarm.scale.setScalar(1.6); // enxame legível a 55% (veredito 2026-12-14)
       swarm.position.set(item.x, groundY(item.x, item.z) + .4, item.z);
       group.add(swarm);
       const brain = createBrain('fly', {
         x: item.x, z: item.z, homeX: item.x, homeZ: item.z, homeR: item.homeR ?? 18,
         seed: rng.next() * 1000,
       });
+      if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       animators.push((dt, t) => {
         brain.step(dt, t, ctx);
@@ -1090,7 +1290,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
             Math.cos(a) * m.radius * spread,
             Math.abs(Math.sin(a * 1.9 + m.yPhase)) * .42,
             Math.sin(a) * m.radius * spread,
-            -a + Math.PI / 2, Math.sin(a * 2.7) * .45, Math.cos(a * 2.1) * .35, 1.3);
+            -a + Math.PI / 2, Math.sin(a * 2.7) * .45, Math.cos(a * 2.1) * .35, .075); // mosca ~2 cm
         });
         finishSwarm(swarm);
       });
@@ -1100,10 +1300,14 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       // curtas. Agitação dedo-duro = círculo mais rápido e mais baixo.
       const band = new THREE.Group();
       band.position.set(item.x, item.height, item.z);
+      band.userData.species = item.kind;
+      band.userData.showcase = !!item.showcase;
+      // tamanho natural também na banda (#528): sem escala de vitrine
+      band.userData.band = true;
       const birds = [];
       for (let b = 0; b < item.birds; b++) {
         const bird = item.kind === 'vulture' ? buildVulture(rng) : buildCarrionBird(rng);
-        if (item.showcase) bird.scale.multiplyScalar(1.6);
+        // tamanho natural também na vitrine — proximidade, não escala
         bird.userData.species = item.kind;
         band.add(bird);
         birds.push({ bird, phase: (b / item.birds) * Math.PI * 2, r: item.orbit * (.72 + rng.next() * .5) });
@@ -1133,13 +1337,15 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const body = buildJackal(rng);
       body.userData.species = 'jackal';
       body.userData.showcase = !!item.showcase;
-      if (item.showcase) { body.scale.multiplyScalar(1.55); addContactShadow(body, 1.25); }
+      if (item.showcase) addContactShadow(body, .55);
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
+      if (item.showcase) attachContactShadow(body, 1.05);
       const brain = createBrain('jackal', {
         x: item.x, z: item.z, homeX: item.x, homeZ: item.z, homeR: item.homeR,
         seed: rng.next() * 1000,
       });
+      if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       let gaitT = rng.next() * 10;
       animators.push((dt, t) => {
@@ -1168,13 +1374,15 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const body = buildDog(rng);
       body.userData.species = 'dog';
       body.userData.showcase = !!item.showcase;
-      if (item.showcase) { body.scale.multiplyScalar(1.55); addContactShadow(body, 1.3); }
+      if (item.showcase) addContactShadow(body, .62);
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
+      if (item.showcase) attachContactShadow(body, 1.05);
       const brain = createBrain('dog', {
         x: item.x, z: item.z, homeX: item.x, homeZ: item.z, homeR: item.homeR,
         seed: rng.next() * 1000,
       });
+      if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       let gaitT = rng.next() * 10;
       animators.push((dt, t) => {
@@ -1207,6 +1415,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
         x: item.x, z: item.z, homeX: item.x, homeZ: item.z, homeR: item.homeR,
         seed: rng.next() * 1000,
       });
+      if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       animators.push((dt, t) => {
         brain.step(dt, t, ctx);
@@ -1224,6 +1433,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
         x: item.x, z: item.z, homeX: item.x, homeZ: item.z, homeR: item.homeR,
         seed: rng.next() * 1000,
       });
+      if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       animators.push((dt, t) => {
         brain.step(dt, t, ctx);
@@ -1262,7 +1472,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const bySpecies = new Map();
       for (const child of group.children) {
         const sp = child.userData?.species;
-        if (!sp || child.userData?.showcase) continue; // vitrine não vira caça da sim
+        if (!sp || child.userData?.showcase || child.userData?.band) continue; // vitrine/banda não vira caça da sim
         if (!bySpecies.has(sp)) bySpecies.set(sp, []);
         bySpecies.get(sp).push(child);
       }

@@ -18,6 +18,12 @@ Fechar o achado medido da PR #473 ("rota do trem cruza estruturas altas em 2 mun
 | Ckesalth | **comboio** | 12/512 | **0** |
 | Arukheea | **comboio** | 84/512 | **0** |
 
+> **ATUALIZAÇÃO 2026-12-15 (pós-#473/#524):** as linhas "portal (trem pendente,
+> #473)" de Barburhen e Priadus descrevem o estado NA DATA DA SONDA. Hoje os
+> dois entram de TREM: o fallback `zu_portal_v1` foi removido do runtime
+> (limpeza pós-#473, PR #524) e o ingresso dos 5 mundos é pino por
+> `test/zu-ingress-contract.test.js`. Tabela preservada como registro histórico.
+
 Fallback residual (Barburhen, ~7%): a densidade urbana do distrito de spawn bloqueia TODOS os 2×25 candidatos (±150°, passo 6°) — o planejador devolve a rota base (comportamento de hoje) de forma determinística. Margem menor (2,2 m) cairia para 25/512 ao custo de ~0,4 m de folga visual do trem (sway/bounce do POV) — rejeitado.
 
 ## O que mudou

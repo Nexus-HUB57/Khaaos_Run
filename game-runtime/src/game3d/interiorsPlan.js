@@ -221,10 +221,10 @@ export function interiorDressing(layout, scenario, { seed = 'interiors', density
 
     const recipe = { ...(KITS[s.kind] ?? {}) };
     recipe[accent.prop] = (recipe[accent.prop] ?? 0) + 1;   // acento do mundo entra sempre
-    let budget = Math.max(2, Math.round(maxItemsFor(s) * density));
+    let budget = Math.max(2, maxItemsFor(s)); // mobília sólida invariante por preset (e a porta da próxima estrutura não desloca com o tier)
     for (const [type, count] of Object.entries(recipe)) {
       if (budget <= 0) break;
-      const n = Math.max(1, Math.min(budget, Math.round(count * Math.max(density, .5))));
+      const n = Math.max(1, Math.min(budget, count));
       for (let i = 0; i < n && budget > 0; i++) {
         let placed = false;
         for (let t = 0; t < 14 && !placed; t++) {
@@ -653,10 +653,13 @@ export function hollowAccess(layout, scenario, opts = {}) {
     // fail-safe: o collider legado DEVE ser a pegada da estrutura (lockstep
     // addBox). Se não for (layout futuro), mantém sólido — nunca "mundo furado".
     if (legacy) {
-      const match = Math.abs(legacy.minX - (s.x - s.w / 2)) < EPS
-        && Math.abs(legacy.maxX - (s.x + s.w / 2)) < EPS
-        && Math.abs(legacy.minZ - (s.z - s.d / 2)) < EPS
-        && Math.abs(legacy.maxZ - (s.z + s.d / 2)) < EPS;
+      // pegada no mundo troca w↔d com rot 90° (collider do layout idem)
+      const fw = Math.abs(Math.sin(s.rot ?? 0)) > .5 ? s.d : s.w;
+      const fd = Math.abs(Math.sin(s.rot ?? 0)) > .5 ? s.w : s.d;
+      const match = Math.abs(legacy.minX - (s.x - fw / 2)) < EPS
+        && Math.abs(legacy.maxX - (s.x + fw / 2)) < EPS
+        && Math.abs(legacy.minZ - (s.z - fd / 2)) < EPS
+        && Math.abs(legacy.maxZ - (s.z + fd / 2)) < EPS;
       if (!match) { colliders.push(legacy); return; }
     }
 

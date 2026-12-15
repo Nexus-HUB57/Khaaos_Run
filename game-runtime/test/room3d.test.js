@@ -264,7 +264,7 @@ test('room3d: terminal ZEX fica reservado, cancela por movimento e pode ser reto
   assert.equal(spectatorSnapshot.player.zexChannel, null);
   assert.ok(spectatorSnapshot.events.some((e) => e.type === 'extractUnavailable'));
 
-  p1.x += 1;
+  p1.x += 3; // além do push-out do terminal sólido
   room.tick(DT);
   assert.equal(p1.zexChannel, null, 'deslocamento acima do limite cancela');
   assert.equal(t.channelerId, null, 'cancelamento libera a reserva');

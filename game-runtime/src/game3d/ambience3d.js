@@ -57,12 +57,40 @@ export const AMBIENCE_LAYERS = Object.freeze({
 /** Guarda anti-chiado (2026-12-11): teto dos submixes de ruído agudo
  *  (sizzle ácido da chuva, areia da duna). Medido offline: a chuva de
  *  Barburhen tinha energia >6 kHz a -0,9 dB do total (chiado puro sobre
- *  a música); com estes tetos + corpo grave da chuva, o HF cai >10 dB. */
-export const AMBIENCE_HISS_GUARD = Object.freeze({ acidSizzle: .045, sand: .12 });
-// Equalização da chuva (veredito Lucas 2026-12-14: "chiado constante e
-// alto"): teto do patter agudo e do sizzle ácido — a chuva vira corpo
-// grave + pancada, mixada ABAIXO da música, sem mascarar o KTD.
-export const RAIN_EQ = Object.freeze({ patterGain: .16, bodyCut: .42, sizzleGain: .045 });
+ *  a música); com estes tetos + corpo grave da chuva, o HF cai >10 dB.
+ *  Veredito Lucas (#518, moto g100): "um chiado constante e alto ...
+ *  precisa ser equalizado" — mesmo após a guarda de 2026-12-11 a camada
+ *  ainda era ruído branco contínuo sem variação (loop curto 0,6–1,5 s,
+ *  lowpass único em 1,76 kHz, patter 3,2 kHz a .35, sizzle a .12, base
+ *  .22). A equalização nova (RAIN_EQ) corta o agudo, baixa o ganho e
+ *  modula devagar; o sizzle cai para .05. */
+export const AMBIENCE_HISS_GUARD = Object.freeze({ acidSizzle: .045, sand: .12 }); // teto do #519
+
+/**
+ * Equalização da camada de chuva (veredito Lucas #518) — parâmetros puros
+ * pinados por teste. Corpo: DOIS lowpass em cascata (24 dB/oit) em
+ * patter×bodyFactor; patter estreito e baixo; sizzle ácido mínimo;
+ * loops longos (4 s, como o vento — loop curto vira estática cíclica);
+ * modulação lenta multiplicativa (duas senoides incomensuráveis) para a
+ * chuva respirar em vez de chiar constante. Ganho espacial: a camada
+ * ácida multiplica por state.rainExposure (0 dentro da safe zone).
+ */
+export const RAIN_EQ = Object.freeze({
+  bodyFactor: .42,        // lowpass do corpo = patter × .42 (≈1,34 kHz W1)
+  bodyCut: .42,           // alias do #519 (mesmo corte)
+  bodyStages: 2,          // cascata = corte de agudo de verdade
+  patterGain: .16,        // ganho do #519 (antes .35)
+  sizzleGain: .045,       // ganho do #519
+  patterQ: 1.4,
+  acidHighpassHz: 7500,
+  loopSeconds: 4,         // antes 0,6–1,5 s (estática cíclica)
+  swell: Object.freeze([  // [Hz, profundidade] — variação natural lenta
+    Object.freeze([.045, .16]),
+    Object.freeze([.11, .07]),
+  ]),
+  patterWanderHz: .07,    // centro do patter vagueia ±12% devagar
+  dripPeak: .04,          // goteja discreto (antes pico .05–.09)
+});
 
 /** Espécies audíveis: params de síntese + taxa base (eventos/s). */
 export const FAUNA_CALLS = Object.freeze({
@@ -179,7 +207,7 @@ export const WORLD_AMBIENCE = Object.freeze({
       waves:   Object.freeze({ base: .26, phase: Object.freeze([.85, 1, 1.35, 1.8, 2.3]), crestRate: .14, tsunami: true }),
       wind:    Object.freeze({ base: .15, phase: Object.freeze([.9, 1, 1.1, 1.25, 1.4]), body: 260, howl: 520, howlQ: 7 }),
       birds:   Object.freeze({ base: .30, phase: Object.freeze([1.15, 1, .85, .6, .4]) }),
-      rain:    Object.freeze({ base: .12, phase: Object.freeze([1, 1, 1.05, 1.15, 1.25]), patter: 3400, acid: false }),
+      rain:    Object.freeze({ base: .10, phase: Object.freeze([1, 1, 1.05, 1.15, 1.25]), patter: 3400, acid: false }),
       shimmer: Object.freeze({ base: .05, phase: Object.freeze([.8, 1, 1.2, 1.4, 1.6]), f: 174.6 }),
       hum:     Object.freeze({ base: .05, phase: Object.freeze([1, 1, 1.15, 1.35, 1.6]), f: 110 }),
       urban:   Object.freeze({ base: .11, phase: Object.freeze([1, 1, 1.1, 1.2, 1.35]) }),
@@ -212,7 +240,11 @@ export class AmbienceEngine {
     this.sfxBus = null;       // barramento 'sfx' do audio3d (wet de passos)
     this.state = {
       world: worldId, phase: 0, weather, interior: !!interior,
-      urbanProximity: 0, rainExposure: 1, layerGains: {}, events: [], attached: false,
+      urbanProximity: 0, layerGains: {}, events: [], attached: false,
+      // Exposição à chuva ácida (0..1): 0 dentro da safe zone (céu limpo,
+      // sem som), 1 na área de risco — veredito Lucas #518. Nasce 0: o
+      // spawn é dentro do anel; main3d alimenta via tick(pos.rainExposure).
+      rainExposure: 0,
     };
     this._t = 0;
     this._rng = new SeededRng(`${worldId}:ambience:T67`);
@@ -221,6 +253,7 @@ export class AmbienceEngine {
     this._spaceSend = null;   // entrada wet dos one-shots
     this._sfxWet = null;      // entrada wet de SFX (passos/tiros)
     this._districts = null;   // cache dos centros urbanos (layout3d)
+    this.#refreshStateGains(); // espelho de ganhos válido desde o nascimento
   }
 
   get profile() { return worldAmbience(this.state.world); }
@@ -310,17 +343,23 @@ export class AmbienceEngine {
     return this.state.urbanProximity;
   }
 
-  /** Exposição à chuva ácida 0..1 (0 = dentro da Safe Zone). */
-  setRainExposure(v = 1) {
-    this.state.rainExposure = clamp01(Number(v) || 0);
+  setDistricts(districts = null) { this._districts = Array.isArray(districts) ? districts : null; }
+
+  /**
+   * Exposição à chuva ácida (0..1) — ganho espacial da camada ácida.
+   * Suavização curta (tau .35 s) p/ cruzar a borda sem degrau audível;
+   * o gradiente espacial de 24 m (acidRainExposureAt) já é a transição.
+   */
+  setRainExposure(v = 0) {
+    const next = clamp01(Number(v) || 0);
+    if (Math.abs(next - this.state.rainExposure) < .001) return this.state.rainExposure;
+    this.state.rainExposure = next;
     this.#refreshStateGains();
     if (this.ctx && this._layers?.rain) {
-      this._layers.rain.gain.gain.setTargetAtTime(this.#layerTarget('rain'), this.ctx.currentTime, .6);
+      this._layers.rain.gain.gain.setTargetAtTime(this.#layerTarget('rain'), this.ctx.currentTime, .35);
     }
     return this.state.rainExposure;
   }
-
-  setDistricts(districts = null) { this._districts = Array.isArray(districts) ? districts : null; }
 
   /**
    * Atualiza listener 3D + proximidade urbana + agenda de eventos.
@@ -332,8 +371,10 @@ export class AmbienceEngine {
     if (Number.isFinite(pos.x) && Number.isFinite(pos.z)) {
       this.setListenerPos(pos.x, pos.z, pos.yaw ?? 0);
       if (Array.isArray(pos.districts)) this.setDistricts(pos.districts);
-      if (Number.isFinite(pos.rainExposure)) this.setRainExposure(pos.rainExposure);
       if (this._districts?.length) this.setUrbanProximity(this.#urbanAt(pos.x, pos.z));
+      // Chuva ácida só na área de risco: main3d passa a exposição SSOT
+      // (hazards3d.acidRainExposureAt via registry, #519).
+      if (Number.isFinite(pos.rainExposure)) this.setRainExposure(pos.rainExposure);
     }
     this.#scheduleEvents(dt, this.ctx ? this.ctx.currentTime : this._t);
     return this.getSnapshot();
@@ -353,6 +394,7 @@ export class AmbienceEngine {
     return {
       world: s.world, phase: s.phase, weather: s.weather, interior: s.interior,
       urbanProximity: r3(s.urbanProximity), attached: s.attached,
+      rainExposure: r3(s.rainExposure),
       layerGains: { ...s.layerGains }, events: s.events.slice(-12),
     };
   }
@@ -372,9 +414,9 @@ export class AmbienceEngine {
     if (!l) return 0;
     let g = l.base * (l.phase?.[this.state.phase] ?? 1);
     if (this.state.weather === 'clear' && id === 'rain') g = 0;
-    // Chuva ácida só na área de risco (fora da Safe Zone): exposição 0
-    // dentro do círculo silencia a camada; a borda faz crossfade natural.
-    if (id === 'rain' && this.state.world === 'Barburhen') g *= this.state.rainExposure ?? 1;
+    // Chuva ÁCIDA (Barburhen) só soa na área de risco; chuva comum dos
+    // outros mundos não é hazard de zona e segue o clima.
+    if (id === 'rain' && l.acid) g *= this.state.rainExposure;
     if (this.state.interior) g *= AMBIENCE_LAYERS[id]?.damp ?? 1;
     if (id === 'urban') g *= .25 + .75 * this.state.urbanProximity;
     return Math.max(0, Number.isFinite(g) ? g : 0);
@@ -461,23 +503,26 @@ export class AmbienceEngine {
         this._waveSwell = lfo(.085, this.#layerTarget(id) * .45, gain.gain);
         this._waveCrestAt = 0;
       } else if (id === 'rain') {
-        // Corpo GRAVE da pancada (lowpass) + textura estreita do patter:
-        // o bandpass largo em 3,2 kHz (Q .35) era chiado branco contínuo
-        // sobre a música (medido: HF >6 kHz a -0,9 dB do total).
-        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cfg.patter * RAIN_EQ.bodyCut; lp.Q.value = .5;
-        noiseSrc().connect(lp); lp.connect(gain); nodes.push(lp);
-        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = cfg.patter; bp.Q.value = 2;
+        // Equalização do veredito Lucas (#518 — "chiado constante e alto"):
+        // corpo grave com DOIS lowpass em cascata, patter baixo/estreito,
+        // sizzle mínimo, loops LONGOS e swell lento MULTIPLICATIVO (bus
+        // antes do ganho da camada: exposição 0 dentro da safe zone =
+        // silêncio absoluto, o LFO nunca vaza por cima do zero).
+        const bus = ctx.createGain(); bus.gain.value = 1; bus.connect(gain); nodes.push(bus);
+        for (const [hz, depth] of RAIN_EQ.swell) lfo(hz, depth, bus.gain);
+        const lp1 = ctx.createBiquadFilter(); lp1.type = 'lowpass'; lp1.frequency.value = cfg.patter * RAIN_EQ.bodyFactor; lp1.Q.value = .5;
+        const lp2 = ctx.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = cfg.patter * RAIN_EQ.bodyFactor; lp2.Q.value = .5;
+        noiseSrc(RAIN_EQ.loopSeconds).connect(lp1); lp1.connect(lp2); lp2.connect(bus); nodes.push(lp1, lp2);
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = cfg.patter; bp.Q.value = RAIN_EQ.patterQ;
         const bg = ctx.createGain(); bg.gain.value = RAIN_EQ.patterGain;
-        noiseSrc().connect(bp); bp.connect(bg); bg.connect(gain); nodes.push(bp, bg);
-        if (cfg.acid) { // sizzle corrosivo da chuva ácida (Barburhen)
-          const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 7500; hp.Q.value = .4;
-          const sg = ctx.createGain(); sg.gain.value = RAIN_EQ.sizzleGain;
-          noiseSrc().connect(hp); hp.connect(sg); sg.connect(gain); nodes.push(hp, sg);
-          lfo(.5, .04, sg.gain);
+        noiseSrc(RAIN_EQ.loopSeconds).connect(bp); bp.connect(bg); bg.connect(bus); nodes.push(bp, bg);
+        lfo(RAIN_EQ.patterWanderHz, cfg.patter * .12, bp.frequency);
+        if (cfg.acid) { // sizzle corrosivo da chuva ácida (Barburhen) — tempero, não prato
+          const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = RAIN_EQ.acidHighpassHz; hp.Q.value = .4;
+          const sg = ctx.createGain(); sg.gain.value = AMBIENCE_HISS_GUARD.acidSizzle;
+          noiseSrc(RAIN_EQ.loopSeconds).connect(hp); hp.connect(sg); sg.connect(bus); nodes.push(hp, sg);
+          lfo(.23, .015, sg.gain);
         }
-        // variação natural lenta (rajadas) — chuva de verdade respira,
-        // não é chiado constante em volume fixo.
-        lfo(.11 + this._rng.next() * .07, gain.gain.value * .28, gain.gain);
         this._rainDripAt = 0;
       } else if (id === 'fire') {
         const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cfg.roar; lp.Q.value = .7;
@@ -827,10 +872,13 @@ export class AmbienceEngine {
         this._logEvent('world', 'waveCrest', now, px, pz);
       }
     }
-    if (p.layers.rain && this._layers?.rain && !this.state.interior) {
-      if (this._t >= this._rainDripAt && this._rng.next() < 2.4 * this.#eventWeight('rain') * dt) {
+    // Goteja só onde chove: na chuva ácida, exposição 0 (dentro da safe
+    // zone) = nenhum drip; a taxa acompanha a exposição na borda.
+    const dripExposure = p.layers.rain?.acid ? this.state.rainExposure : 1;
+    if (p.layers.rain && this._layers?.rain && !this.state.interior && dripExposure > 0) {
+      if (this._t >= this._rainDripAt && this._rng.next() < 2.4 * this.#eventWeight('rain') * dripExposure * dt) {
         this._rainDripAt = this._t + .08;
-        this.#tone({ when: now, type: 'sine', f0: 1500 + this._rng.next() * 1400, dur: .09, attack: .002, peak: .05 + this._rng.next() * .04, pan: this._positionAround(pl.x, pl.z, 3, 26) });
+        this.#tone({ when: now, type: 'sine', f0: 1100 + this._rng.next() * 1000, dur: .09, attack: .002, peak: RAIN_EQ.dripPeak * (.6 + this._rng.next() * .4), pan: this._positionAround(pl.x, pl.z, 3, 26) });
       }
     }
     if (p.layers.fire && this._layers?.fire) {
@@ -903,8 +951,10 @@ export class AmbienceEngine {
         plan.push({ at: this._rng.next() * duration, family: 'world', call: 'fireCrackle', x: pos.x, z: pos.z, layerId: 'fire' });
       }
     }
-    if (p.layers.rain && this.state.weather !== 'clear') {
-      const n = Math.round(2.4 * this.#eventWeight('rain') * duration);
+    if (p.layers.rain && this.state.weather !== 'clear'
+      && (!p.layers.rain.acid || this.state.rainExposure > 0)) {
+      const n = Math.round(2.4 * this.#eventWeight('rain')
+        * (p.layers.rain.acid ? this.state.rainExposure : 1) * duration);
       for (let i = 0; i < Math.min(n, 160); i++) {
         const pos = this._positionAround(x0, z0, 3, 26);
         plan.push({ at: this._rng.next() * duration, family: 'world', call: 'rainDrip', x: pos.x, z: pos.z, layerId: 'rain' });
@@ -924,7 +974,7 @@ export class AmbienceEngine {
       const w = this.#eventWeight('fire');
       this.#noiseHit({ when, dur: .03 + this._rng.next() * .04, peak: (.06 + this._rng.next() * .08) * Math.max(.3, w), f0: 1100 + this._rng.next() * 1700, type: 'bandpass', q: 2.4, pan: { x: ev.x, z: ev.z } });
     } else if (ev.call === 'rainDrip') {
-      this.#tone({ when, type: 'sine', f0: 1500 + this._rng.next() * 1400, dur: .09, attack: .002, peak: .05 + this._rng.next() * .04, pan: { x: ev.x, z: ev.z } });
+      this.#tone({ when, type: 'sine', f0: 1100 + this._rng.next() * 1000, dur: .09, attack: .002, peak: RAIN_EQ.dripPeak * (.6 + this._rng.next() * .4), pan: { x: ev.x, z: ev.z } });
     }
   }
 
@@ -942,6 +992,7 @@ export class AmbienceEngine {
     const mk = (solo = null) => {
       const oc = new OfflineAudioContext(2, Math.ceil(sr * seconds), sr);
       const eng = new AmbienceEngine(worldId, { weather });
+      eng.state.rainExposure = 1; // auditoria mede a camada em exposição plena (área de risco)
       eng.attach(oc, oc.destination, oc.destination);
       eng.state.phase = phase; eng.state.urbanProximity = clamp01(urbanProximity);
       // ganhos diretos (sem setTargetAtTime — render imediato); solo isola a camada

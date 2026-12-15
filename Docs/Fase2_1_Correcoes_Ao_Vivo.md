@@ -1,5 +1,13 @@
 # Fase 2.1 — Correções do reteste ao vivo (Fase 2)
 
+> **STATUS 2026-12-15 (pós-#473/#524):** o modo portal descrito neste registro
+> foi APOSENTADO — decisão do Lucas (09-12): os 5 mundos entram de
+> trem/comboio (`zu_train_v1`/`zu_convoy_v1`); o fallback `zu_portal_v1` foi
+> removido do runtime (PR #524) e o ingresso é pino por
+> `test/zu-ingress-contract.test.js`. O texto abaixo permanece como registro
+> histórico da época, sem valor de comportamento atual.
+
+
 Data: 2026-12-06. Base: `main` após a PR #446 (clima do CIGKV travado em dia
 claro com poças e lama, opção A do Lucas). Branch:
 `feat/fase2-1-correcoes-ao-vivo`. **Não reverte a PR #446.**

@@ -44,11 +44,11 @@ export function totalSecondsFor(scenarioId) {
 
 // Fase 12 — ESCALA 5× (área) por mundo: fator de ÁREA por mundo (1 = escala
 // original). O fator LINEAR é √área (5× área ⇒ raio ×√5 ≈ 2,236). CIGKV é o
-// piloto (5, PR #461); Barburhen entra na Fase 12.1 (5); Priadus, Ckesalth e
-// Arukheea seguem em 1 até as Fases 12.2–12.4. SSOT única: todo
+// piloto (5, PR #461); Barburhen entra na Fase 12.1 (5); Priadus entra na
+// Fase 12.2 (5); Ckesalth e Arukheea seguem em 1 até as Fases 12.3–12.4. SSOT única: todo
 // raio/distância que depende da escala deriva daqui — nunca hardcode
 // 380/94/335 em outro módulo.
-export const WORLD_AREA_SCALE = Object.freeze({ CIGKV: 5, Barburhen: 5, Priadus: 1, Ckesalth: 1, Arukheea: 1 });
+export const WORLD_AREA_SCALE = Object.freeze({ CIGKV: 5, Barburhen: 5, Priadus: 5, Ckesalth: 1, Arukheea: 1 });
 /** Fator LINEAR de escala do mundo (√área): CIGKV/Barburhen ≈ 2,236; demais = 1. */
 export function linearScaleFor(worldId) {
   const key = normalizeWorldId(worldId);
@@ -187,4 +187,16 @@ export function centerDrift(scenario, phaseIndex) {
   // testes lerem o centro; agora os 4 mundos passam, e o centro do anel
   // nascia -0 em Arukheea/Ckesalth. `v + 0` normaliza sem mudar nenhum valor.
   return { x: fin.x * k + 0, z: fin.z * k + 0 };
+}
+
+// ---------- Chuva ácida × safe zone (rebase pós-#519) ---------------------
+// A exposição de apresentação (visual/áudio, cortina na borda) é SSOT em
+// hazards3d.acidRainExposureAt (#519, preservada). O DANO é binário como o
+// do anel: só fere quem está FORA da safe zone e não a bordo — sim3d (#519)
+// e servidor room3d (paridade, gap do #519) compartilham esta pergunta.
+/** true se (x,z) está FORA da safe zone (área de risco). Ring inválido → false. */
+export function isOutsideSafeZone(x, z, ring) {
+  if (!ring || !Number.isFinite(ring.radius) || ring.radius < 0) return false;
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+  return Math.hypot(x - (ring.x ?? 0), z - (ring.z ?? 0)) > ring.radius;
 }

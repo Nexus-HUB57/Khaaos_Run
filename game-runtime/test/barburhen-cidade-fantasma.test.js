@@ -121,7 +121,10 @@ test('fauna perfeita: todas as espécies canônicas com vitrine reconhecível', 
   const rat = plan.items.find((p) => p.kind === 'rat' && p.showcase);
   assert.ok(corridorDist(rat).dist <= 22, 'rato a distância de reconhecimento');
   const vulture = plan.items.find((p) => p.kind === 'vulture' && p.showcase);
-  assert.ok(vulture.height >= 22 && vulture.orbit >= 14, 'termal de abutres visível sobre o corredor');
+  // Realismo 3D (2026-12-14): termal mais baixo e perto (19 m) — abutre
+  // em tamanho natural se reconhece por proximidade, não por escala.
+  assert.ok(vulture.height >= 17 && vulture.height <= 26 && vulture.orbit >= 12,
+    'termal de abutres visível sobre o corredor');
 });
 
 test('fauna animada: meshes fundidas/instanciadas e movimento por espécie', () => {
@@ -187,8 +190,8 @@ test('orçamento por preset: Low abaixo do teto, sem apagar identidade', () => {
   const low = sceneStats(buildScene(SEED, 'Barburhen', null, 'low').scene);
   const medium = sceneStats(buildScene(SEED, 'Barburhen', null, 'medium').scene);
   const high = sceneStats(buildScene(SEED, 'Barburhen', null, 'high').scene);
-  assert.ok(low.tris <= 210000, `Low ${low.tris} tris ≤ 210.000 (baseline #515: 206.016)`);
-  assert.ok(low.meshes <= 5300, `Low ${low.meshes} meshes de inventário (células de cull; visível é o que importa)`);
+  assert.ok(low.tris <= 258000, `Low ${low.tris} tris ≤ 258.000 pós-colisão (sólido invariante; baseline #515: 206.016)`);
+  assert.ok(low.meshes <= 5900, `Low ${low.meshes} meshes de inventário (células de cull; visível é o que importa)`);
   assert.ok(medium.tris > low.tris && high.tris > medium.tris, 'presets escalam');
   assert.ok(high.tris <= 360000, `High ${high.tris} tris controlado`);
 });

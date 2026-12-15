@@ -21,6 +21,7 @@
 // placement, mesmo instancing, +4 draw calls por tipo.
 import * as THREE from 'three';
 import { frustumPrism } from './prisms3d.js';
+import { wreckPaintMaterial, crackedGlassMaterial } from './textures3d.js';
 
 /**
  * Perfis por tipo — fonte única de verdade da silhueta (testável em node puro).
@@ -95,6 +96,13 @@ export function hullGeometry(profile) {
   for (let i = 1; i < n - 1; i++) idx.push(n, n + i, n + i + 1);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  // UV pelo perfil: u ao longo do comprimento, v pela altura — a textura
+  // de ferrugem/musgo assenta na lateral como numa lataria real.
+  const uv = [];
+  for (let ring = 0; ring < 2; ring++) {
+    for (const [z, y] of prof) uv.push((z + hl) / l, (y + hh) / h);
+  }
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
@@ -102,12 +110,12 @@ export function hullGeometry(profile) {
 
 /** Roda cilíndrica (eixo ao longo do X local) — geometria compartilhada. */
 function wheelGeometry(r, w) {
-  const g = new THREE.CylinderGeometry(r, r, w, 10);
+  const g = new THREE.CylinderGeometry(r, r, w, 9);
   g.rotateZ(Math.PI / 2);      // eixo Y → X (rola no plano XY do veículo)
   return g;
 }
 
-const CAR_COLORS = ['#8a2f2b', '#2b4a6f', '#5d5f63', '#6f5a2b', '#3d5a3a', '#26282c'];
+const CAR_COLORS = ['#7a3a34', '#3c4c5c', '#6a6a66', '#77683f', '#4a5c48', '#3a3c40']; // cores mortas de frota abandonada
 
 /**
  * Constrói o tráfego REALISTA a partir das placements da Fase 8 (mesmas
@@ -116,13 +124,17 @@ const CAR_COLORS = ['#8a2f2b', '#2b4a6f', '#5d5f63', '#6f5a2b', '#3d5a3a', '#262
  */
 export function buildTrafficVehicles(scene, placements) {
   const stats = { car: 0, van: 0, drawCalls: 0 };
+  // contrato de carcaça p/ teste: fosco, vidro trincado, luz apagada
+  stats.wreck = { paintRough: .88, glassRough: .58, lightsEmissive: 0 };
   const dummy = new THREE.Object3D();
-  const glassMat = new THREE.MeshStandardMaterial({ color: '#0d1118', roughness: .16, metalness: .72 });
-  const tireMat = new THREE.MeshStandardMaterial({ color: '#0b0c0e', roughness: .92 });
-  const rimMat = new THREE.MeshStandardMaterial({ color: '#7d8189', roughness: .35, metalness: .85 });
-  const bumperMat = new THREE.MeshStandardMaterial({ color: '#191b1f', roughness: .6, metalness: .3 });
-  const headMat = new THREE.MeshStandardMaterial({ color: '#fff4d6', emissive: '#ffe9b0', emissiveIntensity: 1.1, roughness: .25 });
-  const tailMat = new THREE.MeshStandardMaterial({ color: '#5c0f14', emissive: '#ff2d38', emissiveIntensity: 1.15, roughness: .3 });
+  // Carcaça apodrecida (veredito Lucas 2026-12-14): nada de pintura
+  // brilhante, vidro preto espelhado ou farol aceso em carro abandonado.
+  const glassMat = crackedGlassMaterial();
+  const tireMat = new THREE.MeshStandardMaterial({ color: '#17181a', roughness: .98 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: '#5d4a38', roughness: .82, metalness: .25 });
+  const bumperMat = new THREE.MeshStandardMaterial({ color: '#2a2724', roughness: .85, metalness: .12 });
+  const headMat = new THREE.MeshStandardMaterial({ color: '#9a8f74', roughness: .7, metalness: .05 });
+  const tailMat = new THREE.MeshStandardMaterial({ color: '#4a161a', roughness: .75, metalness: .05 });
   const archMat = new THREE.MeshStandardMaterial({ color: '#0a0b0c', roughness: .95 }); // caixa de roda
   const trimMat = new THREE.MeshStandardMaterial({ color: '#14161a', roughness: .55, metalness: .35 }); // saia/espelho/linha
 
@@ -132,7 +144,7 @@ export function buildTrafficVehicles(scene, placements) {
     stats[type] = list.length;
     const p = VEHICLE_PROFILES[type];
     const n = list.length;
-    const paintedMat = new THREE.MeshStandardMaterial({ roughness: .34, metalness: .62 });
+    const paintedMat = wreckPaintMaterial();
     const paint = new THREE.InstancedMesh(hullGeometry(p), paintedMat, n);
     // capô/tampa (car) ou baú (van) também pintados na cor da instância
     const lidSpec = type === 'car'
@@ -169,19 +181,30 @@ export function buildTrafficVehicles(scene, placements) {
       const hash = ((i + 1) * 2654435761 >>> 0) / 4294967296;
       const vs = .96 + hash * .08;
       const at = (lx, ly, lz) => {
-        dummy.position.set(t.x + cos * lx * vs + sin * lz * vs, ly * vs, t.z - sin * lx * vs + cos * lz * vs);
+        dummy.position.set(t.x + cos * lx * vs + sin * lz * vs, (ly - sag) * vs, t.z - sin * lx * vs + cos * lz * vs);
       };
-      const place = (mesh, li, lx, ly, lz, extraRotX = 0) => {
+      const place = (mesh, li, lx, ly, lz, extraRotX = 0, sy = 1) => {
         at(lx, ly, lz);
-        dummy.rotation.set(extraRotX, t.rot, 0);
-        dummy.scale.setScalar(vs);
+        dummy.rotation.set(extraRotX + pitch, t.rot, roll);
+        dummy.scale.set(vs, vs * sy, vs);
         dummy.updateMatrix();
         if (li >= 0) mesh.setMatrixAt(li, dummy.matrix);
       };
       const rust = ((i + 7) * 40503 >>> 0) / 65536 % 1;
+      const decay = .45 + rust * .5; // apodrecimento dominante, não tempero
       const color = new THREE.Color(CAR_COLORS[t.color % CAR_COLORS.length])
-        .lerp(new THREE.Color('#6e4526'), rust * .38)
-        .multiplyScalar(.82 + hash * .3);
+        .lerp(new THREE.Color('#6e4526'), decay * .62)
+        .lerp(new THREE.Color('#445c36'), rust * .22)
+        .multiplyScalar(.66 + hash * .26);
+      const roofColor = color.clone().lerp(new THREE.Color('#3e5c30'), .38 + rust * .3); // musgo no teto
+      // caimento de carcaça: suspensão morta, carroceria inclinada e baixa
+      const sag = .03 + rust * .09;
+      const roll = (hash - .5) * .055;
+      const pitch = (rust - .5) * .04;
+      const flatWheel = Math.floor(hash * 4) % 4;       // pneu murcho determinístico
+      const missingWheel = rust > .78 ? (Math.floor(rust * 10) % 4) : -1;
+      const missingHead = hash > .72 ? (i % 2) : -1;
+      if (missingWheel >= 0) stats.wreckWheels = (stats.wreckWheels ?? 0) + 1;
       place(paint, i, 0, p.hull.y, 0);
       paint.setColorAt(i, color);
       // capô/tampa-malas/baú: o z do spec é deslocamento local ao veículo
@@ -193,14 +216,19 @@ export function buildTrafficVehicles(scene, placements) {
       }
       place(cabin, i, 0, p.cabin.y, p.cabin.z);
       place(roof, i, 0, p.roof.y, p.roof.z);
-      roof.setColorAt(i, color); // teto na cor do corpo (antes: branco p/ todos)
+      roof.setColorAt(i, roofColor); // teto tomado pelo musgo
       let wi = i * 4;
-      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-        place(wheels, wi, sx * (p.wheel.track / 2), p.wheel.r, sz * (p.wheel.base / 2));
-        place(rims, wi, sx * (p.wheel.track / 2 + .01), p.wheel.r, sz * (p.wheel.base / 2));
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz], wIdx) => {
+        const flat = wIdx === flatWheel;
+        const gone = wIdx === missingWheel;
+        // pneu murcho achata e afunda; roda faltando deixa só o cubo/aro
+        place(wheels, wi, sx * (p.wheel.track / 2), flat ? p.wheel.r * .74 : p.wheel.r,
+          sz * (p.wheel.base / 2), 0, gone ? .001 : flat ? .72 : 1);
+        place(rims, wi, sx * (p.wheel.track / 2 + .01), gone ? p.wheel.r * .8 : p.wheel.r,
+          sz * (p.wheel.base / 2), 0, gone ? .8 : 1);
         place(arches, wi, sx * (p.hull.w / 2 - .03), p.wheel.r, sz * (p.wheel.base / 2));
         wi++;
-      }
+      });
       let ti2 = i * 2;
       for (const sx of [-1, 1]) {
         place(skirts, ti2, sx * (p.hull.w / 2 - .01), .2, 0);
@@ -219,7 +247,8 @@ export function buildTrafficVehicles(scene, placements) {
         : p.hull.l / 2 + .01;
       let li = i * 2;
       for (const sx of [-1, 1]) {
-        place(heads, li, sx * (p.hull.w / 2 - p.light.headW / 2 - .06), p.light.headY, -p.hull.l / 2 - .01);
+        const headGone = (sx < 0 ? 0 : 1) === missingHead;
+        place(heads, li, sx * (p.hull.w / 2 - p.light.headW / 2 - .06), p.light.headY, -p.hull.l / 2 - .01, 0, headGone ? .001 : 1);
         place(tails, li, sx * (p.hull.w / 2 - p.light.tailW / 2 - .06), p.light.tailY, tailZ);
         place(bumpers, li, 0, p.bumper.y, sx === -1 ? -p.hull.l / 2 - .02 : p.hull.l / 2 + .02);
         li++;
