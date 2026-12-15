@@ -1,8 +1,10 @@
 // Khaaos Run — Cliente 3D (TPS Battle Royale // FreeFire-style)
 // Renderizador Three.js sobre a simulação determinística KhaaosSim3D.
 // Controles: WASD + mouse (pointer lock), RMB mira, Shift corre, Espaço salta,
-// C agacha (toggle), R recarrega, E coleta, Q habilidade local, H medkit, G granada,
-// F gloo, N comer, B beber (sede), 1..2 slots. Espectador: ←/→. Touch: joystick + botões.
+// C postura (1× agacha, 2× deita, de novo levanta), R recarrega, E coleta, Q habilidade, H medkit, G granada,
+// F gloo, N comer, B beber (sede), 1..2 slots. Espectador: ←/→. Touch estilo
+// FreeFire: joystick + botões nomeados, tocar na arma troca, botão contextual
+// coleta, botão único de postura (touchControls3d.js).
 import * as THREE from 'three';
 import { KhaaosSim3D, WEAPONS3D, DEFAULT_INPUT, WORLD, GLOO, DBNO, DOOR, WINDOW, ZEX_CHANNEL_SECONDS, EXTRACT_XP, doorHpFor, windowPaneOnSegment } from './sim3d.js';
 import { doorMaterialOf } from './interiorsPlan.js'; // Fase 26 — material (metal/wood) p/ áudio por kind da estrutura
@@ -55,6 +57,7 @@ import { TACTICAL_HOTKEY } from './tacticalmap3d.js'; // Fase 40 — hotkey do m
 import { SeededRng } from '../shared/rng.js'; // Fase 18 — rng determinístico do FX de combate
 import { refreshPojStrip, refreshPatenteChip } from './pojstrip.js'; // Fase 9 (fix) — painel POJ também no modo local
 import { createDragFireGuard } from './dragFireGuard.js'; // arrasto-disparo — arrastar p/ olhar não vira rajada (desktop)
+import { createPostureButton, postureInput, weaponSlotForTap, interactPromptText, POSTURE_LABEL } from './touchControls3d.js'; // comandos mobile estilo FreeFire
 import './styles3d.css';
 
 const SIM_DT = 1 / 30;
@@ -117,6 +120,7 @@ export class Game3D {
     this._landingYawApplied = false; // BUG 2 — snap de olhar no pouso (1× por partida)
     this.keys = new Set();
     this.abilityPending = false;
+    this.postureButton = createPostureButton(); // botão único: 1 toque agacha, 2 deita, toque levanta
     this.abilityTouchDown = false;
     this.pointerLocked = false;
     this.accumulator = 0;
@@ -167,6 +171,11 @@ export class Game3D {
     });
     this.hud.audio = this.audio;
     this.hud.onViewToggle = () => this.toggleView(); // Task 62 — botão ◉ VISTA
+    // Comandos mobile: postura e troca de arma por toque (mesma gramática
+    // do teclado — C e 1/2 chamam os mesmos métodos).
+    this.hud.onPostureTap = () => this.tapPosture();
+    this.hud.onWeaponTap = () => this.tapWeaponPanel();
+    this.hud.setPostureUI(this.postureButton.posture);
     // Música por mundo (KTD — "Kháirus the Dragon"): volume persistido
     // (KR_AUDIO_MUSIC) + "tocando agora" no HUD. Autoplay: o navegador só
     // permite áudio após gesto do usuário. O primeiro clique/tecla inicializa
@@ -832,12 +841,11 @@ export class Game3D {
       if (k === 'h') this.input.medkit = true;
       if (k === 'n') this.input.eat = true; // fome — ração / carne
       if (k === 'b') this.input.drink = true; // sede — cantil / Safe Pack
-      if (k === 'c') this.input.crouch = true;
       if (k === 'g') this.input.throw = true;      // Fase 4 — granada FRAG
       if (k === 'f') this.input.gloo = true;       // Fase 4 — Gloo Wall
       // Fase 40 — mapa tático em tela cheia (toggle; a partida NUNCA pausa)
       if (k === TACTICAL_HOTKEY && !e.repeat) this.hud?.toggleMap();
-      if (k === 'c' && !e.repeat) this.input.crouch = !this.input.crouch; // Fase 5 — agachar (toggle)
+      if (k === 'c' && !e.repeat) this.tapPosture(); // postura: 1× agacha, 2× deita, de novo levanta
       // Task 62 — alternância 1ª/3ª pessoa (V)
       if (k === 'v' && !e.repeat) this.toggleView();
       // Fase 2.1 (item 2) — F3 alterna o painel GFX mesmo com o ponteiro
@@ -873,6 +881,27 @@ export class Game3D {
   }
 
   isTouch() { return matchMedia('(pointer: coarse)').matches; }
+
+  // Botão único de postura (toque ou tecla C): 1× agacha, 2× rápido deita,
+  // toque de novo levanta. Deitado + movimento = rastejar (sim input.prone).
+  tapPosture(now = performance.now()) {
+    const posture = this.postureButton.tap(now);
+    this.hud?.setPostureUI(posture);
+    this.hud?.feed('POSTURA', POSTURE_LABEL[posture], '');
+    this.audio?.ui?.();
+    return posture;
+  }
+
+  // Tocar no painel da arma alterna o slot (1↔2); sem arma secundária,
+  // avisa em vez de fingir troca. Online agenda no próximo input (slot).
+  tapWeaponPanel() {
+    const p = this.sim.player;
+    const slot = weaponSlotForTap(p.activeSlot ?? 1, p.slots ?? {});
+    if (!slot) { this.hud?.feed('ARMA', 'Sem arma secundária — colete outra arma no ring', ''); return false; }
+    this.sim.switchSlot(slot);
+    this.audio?.ui?.();
+    return true;
+  }
 
   // ---------- Task 62 — alternância de câmera (1ª pessoa ↔ avatar à frente) ----------
   // Tecla V + botão ◉ VISTA do HUD. Persistida em localStorage (kr_view_mode);
@@ -1835,7 +1864,7 @@ export class Game3D {
     // TEMPO PRÓPRIA por ator (peso do corpo — banda instantânea de speedNorm
     // atravessava em ~1 frame na frenagem exponencial); ADS/crouch/fire
     // erguem na hora (hint false).
-    const skT = (!p.alive || p.knocked || p.ads || p.crouching || !p.sprinting) ? 0 : 1;
+    const skT = (!p.alive || p.knocked || p.ads || p.crouching || p.prone || !p.sprinting) ? 0 : 1;
     this._sk ??= 0;
     this._sk += (skT - this._sk) * (1 - Math.exp(-(skT > this._sk ? 5.5 : 7) * dt));
     if (this._sk < 1e-4) this._sk = 0;
@@ -1850,7 +1879,7 @@ export class Game3D {
     this._dip.v *= Math.exp(-dt * 6.5);
     const pFx = animateOperative(this.playerOp.parts, {
       t: this.animT, phase: this._gait.phase, speedNorm: this._gait.speed,
-      pitch: p.pitch, dead: !p.alive, ads: p.ads, crouch: !!p.crouching,
+      pitch: p.pitch, dead: !p.alive, ads: p.ads, crouch: !!p.crouching, prone: !!p.prone,
       knocked: !!p.knocked, // Fase 7 — pose de rastejo DBNO (só quando vivo)
       air: airborne ? Math.max(0, p.y) : 0,
       hit: this.#hitParam('player'), // Fase 10 — flinch direcional do jogador
@@ -1924,7 +1953,7 @@ export class Game3D {
       }
       animateHumanoid(this.humanoidPlayer, {
         t: this.animT, phase: this._gait.phase, speedNorm: hsn,
-        pitch: p.pitch, dead: !p.alive, ads: p.ads, crouch: !!p.crouching,
+        pitch: p.pitch, dead: !p.alive, ads: p.ads, crouch: !!p.crouching, prone: !!p.prone,
         knocked: !!p.knocked, air: airborne ? Math.max(0, p.y) : 0, leanVel: yawVel,
         accel: hAccel, yaw: headYaw, armed: !!(p.alive && this.playerWeapon),
         sex: this.humanoidPlayerSex ?? null, actorSeed: 'player', onLand: groundedNow && !wasGroundBefore,
@@ -2048,7 +2077,7 @@ export class Game3D {
         entry.sk ??= 0;
         entry.sk += (bSkT - entry.sk) * (1 - Math.exp(-(bSkT > entry.sk ? 5.5 : 7) * dt));
         if (entry.sk < 1e-4) entry.sk = 0;
-        animateOperative(parts, { t: this.animT + b.id.charCodeAt(4), phase: entry.gait.phase, speedNorm: gsn, pitch: 0, dead: false, crouch: !!b.crouching, knocked: !!b.knocked, air: b.dropPhase ? Math.max(0, b.y) : 0, hit: this.#hitParam(b.id), sprintK: entry.sk, climb: b.climb ? { kind: b.climb.kind, phase: b.climb.phase ?? b.climbPhase ?? 0 } : null, climbLandT: b.climbLandT ?? 0 });
+        animateOperative(parts, { t: this.animT + b.id.charCodeAt(4), phase: entry.gait.phase, speedNorm: gsn, pitch: 0, dead: false, crouch: !!b.crouching, prone: !!b.prone, knocked: !!b.knocked, air: b.dropPhase ? Math.max(0, b.y) : 0, hit: this.#hitParam(b.id), sprintK: entry.sk, climb: b.climb ? { kind: b.climb.kind, phase: b.climb.phase ?? b.climbPhase ?? 0 } : null, climbLandT: b.climbLandT ?? 0 });
         // Fase 57 — corpo humano REAL do ator remoto: locomoção fase-travada
         // (mesma fase do gait.js), rastejo/queda/agachamento + arma na mão.
         if (entry.humanoid && entry.op.level === 'full') {
@@ -2060,7 +2089,7 @@ export class Game3D {
           entry._hSn ??= 0; // Fase 60 — lean do bot pela aceleração real da passada
           const bAccel = Math.max(-1, Math.min(1, (gsn - entry._hSn) / Math.max(1e-3, dt * 6)));
           entry._hSn = gsn;
-          animateHumanoid(entry.humanoid, { t: this.animT + b.id.charCodeAt(4), phase: entry.gait.phase, speedNorm: gsn, pitch: 0, dead: false, crouch: !!b.crouching, knocked: !!b.knocked, air: b.dropPhase ? Math.max(0, b.y) : 0, leanVel: bYawVel, accel: bAccel, armed: !!entry.op.group.userData?.weaponRig, sex: entry.humanoidSex ?? null, actorSeed: b.id, dt, climb: b.climb ? { kind: b.climb.kind, phase: b.climb.phase ?? b.climbPhase ?? 0 } : null, climbLandT: b.climbLandT ?? 0 });
+          animateHumanoid(entry.humanoid, { t: this.animT + b.id.charCodeAt(4), phase: entry.gait.phase, speedNorm: gsn, pitch: 0, dead: false, crouch: !!b.crouching, prone: !!b.prone, knocked: !!b.knocked, air: b.dropPhase ? Math.max(0, b.y) : 0, leanVel: bYawVel, accel: bAccel, armed: !!entry.op.group.userData?.weaponRig, sex: entry.humanoidSex ?? null, actorSeed: b.id, dt, climb: b.climb ? { kind: b.climb.kind, phase: b.climb.phase ?? b.climbPhase ?? 0 } : null, climbLandT: b.climbLandT ?? 0 });
           const bwr = entry.op.group.userData?.weaponRig;
           if (bwr && !b.knocked && !b.dropPhase) {
             updateHumanoidWeaponPose(entry.humanoid, bwr, { speedNorm: gsn, ads: !!b.ads, dt });
@@ -2227,7 +2256,7 @@ export class Game3D {
     if (this.viewMode === 'fps') {
       const cp = Math.cos(p.pitch), sp = Math.sin(p.pitch);
       const fx = -Math.sin(p.yaw) * cp, fy = sp, fz = -Math.cos(p.yaw) * cp;
-      const eyeHeight = p.sliding ? 0.92 : (p.crouching ? 1.12 : 1.62);
+      const eyeHeight = p.prone ? 0.55 : p.sliding ? 0.92 : (p.crouching ? 1.12 : 1.62);
       const eye = new THREE.Vector3(p.x, p.y + eyeHeight, p.z);
       this.camera.position.lerp(eye, Math.min(1, dt * 18));
       this.camera.lookAt(eye.clone().add(new THREE.Vector3(fx, fy, fz).multiplyScalar(40)));
@@ -2293,7 +2322,7 @@ export class Game3D {
     const targetDist = p.ads ? 2.2 : 4.4;
     rig.curDist += (targetDist - rig.curDist) * Math.min(1, dt * 8);
     // altura do olhar: agachado ~1.15m / deslizando ~0.92m (Fase 5 + movimento avançado)
-    const eyeH = p.sliding ? 0.92 : (p.crouching ? 1.15 : 1.62);
+    const eyeH = p.prone ? 0.6 : p.sliding ? 0.92 : (p.crouching ? 1.15 : 1.62);
     if (!Number.isFinite(rig.curEye)) rig.curEye = eyeH;
     rig.curEye += (eyeH - rig.curEye) * Math.min(1, dt * 10);
     // posição da câmera: atrás/abaixo do olhar com deslocamento de ombro
@@ -2388,6 +2417,14 @@ export class Game3D {
       this.#requestDoorJump();
     }
     if (!k.has(' ') && !touch.jump) this._doorJumpLatch = false;
+    // Saltar deitado levanta primeiro (nunca fica preso no chão esperando
+    // o botão de postura): a borda do salto põe em pé e o salto sai.
+    const jumpHeld = k.has(' ') || !!touch.jump;
+    if (jumpHeld && !this._jumpHeld && this.postureButton.posture === 'prone' && !onboard) {
+      this.postureButton.set('stand');
+      this.hud?.setPostureUI('stand');
+    }
+    this._jumpHeld = jumpHeld;
     const abilityTouch = !!touch.ability;
     const abilityTouchPressed = abilityTouch && !this.abilityTouchDown;
     this.abilityTouchDown = abilityTouch;
@@ -2396,11 +2433,12 @@ export class Game3D {
       seq: this.sim.tick + 1,
       dx, dy,
       sprint: !trainStunned && !onboard && (k.has('shift') || !!touch.sprint),
-      crouch: k.has('c') || !!touch.crouch,
       jump: !trainStunned && !onboard && (k.has(' ') || !!touch.jump),
       fire: !trainStunned && !onboard && (this.input.fire || !!touch.fire),
       ads: this.input.ads || !!touch.ads,
-      crouch: !!(this.input.crouch || touch.crouch), // Fase 5 — C alterna; touch segura
+      // Postura do botão único (toque/C): agachado ou deitado-rastejando.
+      // A bordo/queda a sim ignora prone; o botão continua honesto no HUD.
+      ...postureInput(onboard || trainStunned ? 'stand' : this.postureButton.posture),
       reload: !trainStunned && !onboard && (this.input.reload || !!touch.reload),
       interact: !trainStunned && !onboard && (this.input.interact || !!touch.interact),
       medkit: !trainStunned && !onboard && (this.input.medkit || !!touch.medkit),
@@ -2952,7 +2990,7 @@ export class Game3D {
       }
       if (mate) {
         const pct = Math.min(100, Math.round(((mate.reviveProgress ?? 0) / DBNO.reviveSeconds) * 100));
-        this.hud.prompt(`[E] SEGURE para reviver ${mate.name} — ${pct}%`);
+        this.hud.prompt(interactPromptText('reviver', `${mate.name} — ${pct}%`, { touch: this.isTouch(), hold: true }));
         this.hud.target(null);
         return;
       }
@@ -2967,13 +3005,13 @@ export class Game3D {
     for (const i of this.sim.loot) {
       if (!i.active) continue;
       const d = Math.hypot(i.x - p.x, i.z - p.z);
-      if (d < 2.6 && d < textD) { text = `[E] Coletar ${i.name || i.id}${i.rarity ? ' — ' + i.rarity : ''}`; textD = d; }
+      if (d < 2.6 && d < textD) { text = interactPromptText('coletar', `${i.name || i.id}${i.rarity ? ' — ' + i.rarity : ''}`, { touch: this.isTouch() }); textD = d; }
     }
     if (!text) {
       for (const t of this.sim.terminals) {
         if (!t.active) continue;
         if (Math.hypot(t.x - p.x, t.z - p.z) < 3.4) {
-          text = t.channeling ? `[ZEX] Em uso — ${Math.round((t.channelProgress ?? 0) * 100)}%` : `[E] Iniciar extração no ${t.label || 'terminal ZEX'} — ${ZEX_CHANNEL_SECONDS} s`;
+          text = t.channeling ? `[ZEX] Em uso — ${Math.round((t.channelProgress ?? 0) * 100)}%` : interactPromptText('extrair', `${t.label || 'terminal ZEX'} — ${ZEX_CHANNEL_SECONDS} s`, { touch: this.isTouch(), hold: true });
           break;
         }
       }
@@ -2992,7 +3030,7 @@ export class Game3D {
         if (dd < 2.3 && dd < doorD) { door = d; doorD = dd; }
       }
       if (door && doorD <= textD) {
-        doorText = door.open ? '[E] Fechar porta' : '[E] Abrir porta';
+        doorText = interactPromptText(door.open ? 'fechar porta' : 'abrir porta', '', { touch: this.isTouch() });
         target = { label: doorMaterialOf(door.kind) === 'metal' ? 'PORTA METÁLICA' : 'PORTA', hp: Math.max(0, Math.round(door.hp ?? 0)), max: doorHpFor(door.kind), cls: doorMaterialOf(door.kind) };
       }
       // Fase 26 — janela no alcance (o E não interage com vidro; o painel é
@@ -3020,7 +3058,7 @@ export class Game3D {
         if (hit) target = { label: 'JANELA', hp: Math.max(0, Math.round(hit.pane.hp ?? 0)), max: WINDOW.hp, cls: 'glass' };
       }
     }
-    this.hud.prompt(doorText);
+    this.hud.prompt(doorText ?? text); // porta mais próxima manda; senão loot/ZEX (antes o loot nunca aparecia)
     this.hud.target(target);
   }
 
