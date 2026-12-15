@@ -470,14 +470,56 @@ export function collidersNear(world, x, z, r = 4) {
 }
 
 export const STEP_UP = 0.55, STEP_DOWN = 0.36;
-export function supportAt(world, x, z, y) {
-  const floors = world.floors;
-  if (!floors) return 0;
+
+// ---------- vault + mantle (proposta do Lucas, 2026-12-14) ----------
+// "Ao saltar, se o avatar estiver sobre algo baixo, ele saltará sobre ou
+// subirá em cima; se apertar o botão de salto em um obstáculo mais alto,
+// até da sua altura ou um pouco mais, ele escala e consegue subir —
+// inclusive em árvores, carros e caminhões."
+// Gramática ÚNICA e determinística (sim offline = MatchRoom3D = predição,
+// pois todos chamam stepActorMovement): detecção sobre a colisão sólida
+// SSOT, trajetória com peso (impulso → apoio → passagem → absorção) e
+// estado `a.climb` sincronizado p/ animação humanizada em todos os rigs.
+// Faixas (altura do topo acima dos pés): ≤ STEP_UP sobe andando (degrau);
+// STEP_UP..VAULT_MAX = vault (sobre ou por cima); VAULT_MAX..MANTLE_MAX =
+// mantle/escalada com mãos no apoio; acima = parede, não escala.
+// MANTLE_MAX 2,70 cobre teto de van/caminhão (2,60) e container baixo
+// (2,27) medidos no layout; prédio/ruína/torre ficam fora por altura.
+export const VAULT_MAX = 1.25, MANTLE_MAX = 2.7;
+export const CLIMB_REACH = 1.2; // distância máx. do centro à face p/ agarrar
+const TREE_PERCH_Y = 2.35; // galho/forquilha: topo útil da árvore p/ subir
+// Kinds que NÃO são superfície de apoio (vidro, porta, poste, terminal…).
+const NON_STANDABLE = /(^|:)(window|door|lamp|billboard|skeleton|smokecolumn|leaningPole|zex|terminal|railing|stringer|parapet|canopy|bandstandColumn|vitrineStationPost|railwayZex|vitrineStationZex|menuboard|targetboard|rebar|lanternpost|lightPost|dockColumn)$/i;
+const TREE_KIND = /(^|:)(tree|deadtree)$/i;
+/** Topo pisável de um collider (null = não é apoio). Árvore = forquilha. */
+export function standableTop(box) {
+  if (!box || box.noBlock) return null;
+  const kind = box.kind ?? '';
+  if (kind === 'window' || kind === 'door' || NON_STANDABLE.test(kind)) return null;
+  if (TREE_KIND.test(kind)) return Math.min(box.yMax, TREE_PERCH_Y);
+  return box.yMax;
+}
+function colliderSupportAt(world, x, z, y) {
   let sup = 0;
-  for (const f of boxesNear(floors, x, x, z, z)) {
-    if (x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ && f.yMax <= y + STEP_UP && f.yMax > sup) sup = f.yMax;
+  for (const box of boxesNear(world.colliders ?? [], x, x, z, z)) {
+    const top = standableTop(box);
+    if (top === null || top <= sup || top > y + STEP_UP) continue;
+    // centro sobre a pegada (folga de meia largura do corpo na borda)
+    const pad = PLAYER_R * 0.5;
+    if (x >= box.minX - pad && x <= box.maxX + pad && z >= box.minZ - pad && z <= box.maxZ + pad) sup = top;
   }
   return sup;
+}
+export function supportAt(world, x, z, y) {
+  let sup = 0;
+  const floors = world.floors;
+  if (floors) {
+    for (const f of boxesNear(floors, x, x, z, z)) {
+      if (x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ && f.yMax <= y + STEP_UP && f.yMax > sup) sup = f.yMax;
+    }
+  }
+  // topo de prop/veículo/cerca também sustenta (subiu, fica em cima)
+  return Math.max(sup, colliderSupportAt(world, x, z, y));
 }
 
 // Altura de POUSO durante uma queda de yFrom → yTo: o maior topo de floor
@@ -493,12 +535,150 @@ function landingHeight(world, x, z, yFrom, yTo) {
       if (crossed && f.yMax > best) best = f.yMax;
     }
   }
+  for (const box of boxesNear(world.colliders ?? [], x, x, z, z)) {
+    const top = standableTop(box);
+    if (top === null || top <= best) continue;
+    const pad = PLAYER_R * 0.5;
+    if (x < box.minX - pad || x > box.maxX + pad || z < box.minZ - pad || z > box.maxZ + pad) continue;
+    if (yFrom >= top && yTo <= top) best = top; // pousa no teto do carro/caixa
+  }
   return Math.max(best, supportAt(world, x, z, yFrom));
+}
+
+/**
+ * Detecção determinística de vault/mantle: obstáculo sólido à frente, na
+ * faixa de altura, com pouso livre (topo ou outro lado). Retorna o plano
+ * { kind, top, height, toX, toY, toZ, dur, box } ou null (salto normal).
+ * `dirX/dirZ` = direção desejada (movimento ou frente do ator), normalizada
+ * aqui dentro. Sem rng: mesma entrada = mesmo plano em sim/servidor/cliente.
+ */
+export function findClimb(world, a, dirX, dirZ) {
+  const dl = Math.hypot(dirX, dirZ);
+  if (!(dl > 1e-6) || !world?.colliders) return null;
+  const ux = dirX / dl, uz = dirZ / dl;
+  const lim = (world.size ?? WORLD.size) / 2 - 2;
+  let best = null;
+  for (const box of boxesNear(world.colliders, a.x - 3, a.x + 3, a.z - 3, a.z + 3)) {
+    const top = standableTop(box);
+    if (top === null) continue;
+    const height = top - a.y;
+    if (height <= STEP_UP + 0.05 || height > MANTLE_MAX) continue;
+    if (box.yMin > a.y + 0.4 && box.yMin > 1.2) continue; // estrutura aérea
+    // ponto mais próximo da pegada e distância da face
+    const cx = clamp(a.x, box.minX, box.maxX), cz = clamp(a.z, box.minZ, box.maxZ);
+    const fx = cx - a.x, fz = cz - a.z;
+    const faceDist = Math.hypot(fx, fz);
+    if (faceDist > PLAYER_R + CLIMB_REACH) continue;
+    if (faceDist < 1e-6) continue; // centro dentro da pegada: já está sobre/dentro
+    if ((fx * ux + fz * uz) / faceDist < 0.45) continue; // obstáculo não está à frente
+    // profundidade do obstáculo ao longo da direção (p/ vault por cima)
+    const corners = [[box.minX, box.minZ], [box.maxX, box.minZ], [box.minX, box.maxZ], [box.maxX, box.maxZ]];
+    let dMin = Infinity, dMax = -Infinity;
+    for (const [px, pz] of corners) {
+      const d = (px - a.x) * ux + (pz - a.z) * uz;
+      if (d < dMin) dMin = d;
+      if (d > dMax) dMax = d;
+    }
+    const depth = dMax - Math.max(0, dMin);
+    const kind = height <= VAULT_MAX ? 'vault' : 'mantle';
+    // pouso: por cima (vault em obstáculo fino/baixo) ou em cima do topo
+    let toX, toY, toZ, over = false;
+    if (kind === 'vault' && depth <= 1.0) {
+      over = true;
+      toX = a.x + ux * (dMax + PLAYER_R + 0.25);
+      toZ = a.z + uz * (dMax + PLAYER_R + 0.25);
+      toY = supportAt(world, toX, toZ, a.y + height);
+      if (toY > a.y + STEP_UP) over = false; // outro lado é alto: sobe em cima
+    }
+    if (!over) {
+      // ponto sobre o topo, recuado da borda o quanto a pegada permite
+      const insetX = Math.min(0.32, (box.maxX - box.minX) * 0.32);
+      const insetZ = Math.min(0.32, (box.maxZ - box.minZ) * 0.32);
+      toX = clamp(a.x + ux * (faceDist + PLAYER_R + 0.3), box.minX + insetX, box.maxX - insetX);
+      toZ = clamp(a.z + uz * (faceDist + PLAYER_R + 0.3), box.minZ + insetZ, box.maxZ - insetZ);
+      toY = top;
+    }
+    if (Math.abs(toX) > lim || Math.abs(toZ) > lim) continue; // nunca sai do mundo
+    // espaço livre p/ o corpo no pouso (cabeça não entra em laje/parede)
+    let blocked = false;
+    for (const o of boxesNear(world.colliders, toX - 1, toX + 1, toZ - 1, toZ + 1)) {
+      if (o === box || o.noBlock || o.kind === 'window') continue;
+      const oTop = standableTop(o) ?? o.yMax;
+      if (oTop <= toY + 0.05) continue; // apoio vizinho na mesma altura
+      if (o.yMin >= toY + PLAYER_H - 0.1) continue; // passa por baixo
+      const ox = clamp(toX, o.minX, o.maxX) - toX, oz = clamp(toZ, o.minZ, o.maxZ) - toZ;
+      if (Math.hypot(ox, oz) < PLAYER_R * 0.85) { blocked = true; break; }
+    }
+    if (blocked) continue;
+    const dur = kind === 'vault' ? 0.44 : 0.58 + height * 0.14;
+    const cand = { kind, top, height, toX, toY, toZ, dur, over, box, faceDist };
+    if (!best || faceDist < best.faceDist - 1e-6 ||
+        (Math.abs(faceDist - best.faceDist) <= 1e-6 && height < best.height)) best = cand;
+  }
+  return best;
+}
+
+/** Bots: mesma gramática — pula p/ escalar quando o destino está além do
+ *  obstáculo escalável à frente (senão o steering contorna como antes). */
+export function botWantsClimb(b, tx, tz, world) {
+  if (b.climb || b.knocked || b.dropPhase || !b.onGround) return false;
+  const dx = tx - b.x, dz = tz - b.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 1.2) return false;
+  const plan = findClimb(world, b, dx / dist, dz / dist);
+  if (!plan) return false;
+  // destino além do pouso (não escala à toa p/ loot ao lado do carro)
+  const beyond = (tx - plan.toX) * (dx / dist) + (tz - plan.toZ) * (dz / dist);
+  return beyond > 0.4;
+}
+
+// Trajetória com PESO (humanizada, sem deslize de boneco): impulso carrega
+// o corpo, apoio transfere o peso p/ as mãos, passagem leva o quadril sobre
+// a borda e a aterrissagem absorve. Easing por segmento, determinístico.
+const seg = (p, a, b) => { const k = clamp((p - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+function climbPoseAt(c, phase) {
+  const p = clamp(phase, 0, 1);
+  let hk, yk;
+  if (c.kind === 'vault') {
+    hk = seg(p, 0.08, 0.92);                       // impulso curto, voo contínuo
+    yk = seg(p, 0.05, 0.62);                       // sobe cedo (mãos empurram)
+  } else {
+    hk = seg(p, 0.3, 0.95) * 0.85 + seg(p, 0, 0.3) * 0.15; // primeiro sobe, depois avança
+    yk = seg(p, 0.12, 0.78);                       // puxada longa com os braços
+  }
+  const arc = c.over ? Math.sin(Math.PI * clamp(p, 0, 1)) * 0.3
+    : Math.sin(Math.PI * seg(p, 0.35, 1)) * 0.1;   // quadril passa acima da borda
+  return {
+    x: c.fromX + (c.toX - c.fromX) * hk,
+    z: c.fromZ + (c.toZ - c.fromZ) * hk,
+    y: c.fromY + (c.toY - c.fromY) * yk + arc,
+  };
 }
 
 export function stepActorMovement(a, input, dt, world) {
   // Fase 9 — janela de impacto de pouso (contagem regressiva compartilhada)
   if ((a.landGraceT ?? 0) > 0) a.landGraceT = Math.max(0, a.landGraceT - dt);
+  if ((a.climbLandT ?? 0) > 0) a.climbLandT = Math.max(0, a.climbLandT - dt);
+  // Vault/mantle em curso: a trajetória manda (input não desvia no meio da
+  // escalada); caído/queda cancela. Estado sincronizado p/ animação/rede.
+  if (a.climb) {
+    if (a.knocked || a.dropPhase || a.alive === false) { a.climb = null; a.climbPhase = 0; }
+    else {
+      const c = a.climb;
+      c.t += dt;
+      const phase = clamp(c.t / c.dur, 0, 1);
+      const pos = climbPoseAt(c, phase);
+      a.x = pos.x; a.y = pos.y; a.z = pos.z;
+      a.vy = 0; a.onGround = false; a.moving = true; a.sprinting = false;
+      a.climbPhase = phase;
+      if (phase >= 1) {
+        a.x = c.toX; a.y = c.toY; a.z = c.toZ;
+        a.onGround = true; a.climb = null; a.climbPhase = 0;
+        a.climbLandT = 0.3; // absorção da aterrissagem (pose + câmera)
+      }
+      return a;
+    }
+  }
   const hasMove = Math.abs(input.dx) + Math.abs(input.dy) > 0.01;
   const sprintIntent = !!(input.sprint && !input.ads && hasMove);
   const stamH = Number.isFinite(a.hunger) ? hungerEffects(a.hunger).staminaRegenMul : 1;
@@ -626,6 +806,27 @@ export function stepActorMovement(a, input, dt, world) {
   }
   // vertical (caído não salta — Fase 7)
   const wantJump = !!input.jump && !a.knocked;
+  // Vault/mantle: salto encostado em obstáculo escalável vira escalada
+  // (direção do movimento; parado, a frente do ator). Sem plano = salto
+  // normal. Agachado/deslizando não escala; a bordo/queda nunca chega aqui.
+  if (a.onGround && wantJump && !input.crouch && !a.sliding && !a.dropPhase) {
+    let dirX, dirZ;
+    if (hasMove) {
+      const ml = Math.hypot(input.dx, input.dy) || 1;
+      const lx = input.dx / ml, lz = input.dy / ml;
+      dirX = lx * cos + lz * sin; dirZ = -lx * sin + lz * cos;
+    } else { dirX = -sin; dirZ = -cos; }
+    const plan = findClimb(world, a, dirX, dirZ);
+    if (plan) {
+      a.climb = {
+        kind: plan.kind, t: 0, dur: plan.dur, over: plan.over, top: plan.top,
+        fromX: a.x, fromY: a.y, fromZ: a.z, toX: plan.toX, toY: plan.toY, toZ: plan.toZ,
+      };
+      a.climbPhase = 0;
+      a.vy = 0; a.onGround = false; a.moving = true; a.sprinting = false;
+      return a;
+    }
+  }
   if (!a.onGround || wantJump) {
     if (a.onGround && wantJump) { a.vy = WORLD.jumpVel; a.onGround = false; }
     const prevY = a.y;
@@ -1995,7 +2196,10 @@ export class KhaaosSim3D {
     // colisão sólida: desvia de estrutura/dressing no caminho (não na rota
     // de porta curta — o standoff da porta manda); preso fora de engage
     // re-sorteia waypoint em vez de empurrar a parede para sempre.
-    if (run > 0 && (!route || dist2d(b.x, b.z, tx, tz) > 4)) {
+    // Vault/mantle do bot: obstáculo escalável entre ele e o destino vira
+    // escalada (mesma gramática do jogador) em vez de contorno.
+    const climbJump = run > 0 && botWantsClimb(b, tx, tz, this.physicsWorld);
+    if (run > 0 && !climbJump && (!route || dist2d(b.x, b.z, tx, tz) > 4)) {
       const steer = botSteerTarget(b, tx, tz, this.physicsWorld, dt);
       tx = steer.x; tz = steer.z;
       if (steer.stuck && b.ai.state !== 'engage') { b.ai.waypoint = null; b.ai.think = 0; }
@@ -2005,7 +2209,7 @@ export class KhaaosSim3D {
     b.yaw += Math.atan2(Math.sin(inAngle - b.yaw), Math.cos(inAngle - b.yaw)) * Math.min(1, dt * 6);
     // frente do ator é -Z: para CAMINHAR na direção do yaw o input é dy negativo
     const inReviveRange = rescuing && dist2d(b.x, b.z, rescuing.x, rescuing.z) < DBNO.reviveDistance;
-    const input = { ...DEFAULT_INPUT, dx: 0, dy: inReviveRange ? 0 : -run, yaw: b.yaw, pitch: 0, interact: inReviveRange };
+    const input = { ...DEFAULT_INPUT, dx: 0, dy: inReviveRange ? 0 : -run, yaw: b.yaw, pitch: 0, interact: inReviveRange, jump: climbJump };
     this.#stepActor(b, input, dt, false); // #tryRevive (via input.interact) canaliza o revive
     if (inReviveRange) return; // canalizando: não atira
     // Fase 32 — coleta/cura/frag/gloo: economia de sobrevivência no step

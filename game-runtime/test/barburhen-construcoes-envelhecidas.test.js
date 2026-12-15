@@ -91,7 +91,7 @@ test('flora: textura procedural headless com variação real (folhagem ≠ casca
 
 test('cena Barburhen Low: construções variadas envelhecidas dentro do teto', () => {
   const { scene } = buildScene('CIGKV-3D-01', 'Barburhen', null, 'low');
-  assert.deepEqual(scene.userData.weathering, { size: 256, variants: 4, featureScale: 1 });
+  assert.deepEqual(scene.userData.weathering, { world: 'Barburhen', size: 256, variants: 4, featureScale: 1 });
 
   let meshes = 0, tris = 0;
   const weatheredMaps = new Set();
@@ -121,8 +121,9 @@ test('cena Barburhen Low: construções variadas envelhecidas dentro do teto', (
   assert.ok(meshes <= 5900, `Low ${meshes} meshes ≤ 5.900 pós-colisão`);
 });
 
-test('escopo: envelhecimento é de Barburhen, CIGKV mantém o histórico', () => {
+test('escopo: CIGKV tem envelhecimento próprio, sem virar cidade fantasma', () => {
   const { scene } = buildScene(555, 'CIGKV', null, 'low');
-  assert.equal(scene.userData.weathering, undefined, 'CIGKV sem camada de envelhecimento');
-  assert.equal(scene.userData.ghostTown, undefined);
+  assert.deepEqual(scene.userData.weathering,
+    { world: 'CIGKV', size: 256, variants: 4, featureScale: 1 });
+  assert.equal(scene.userData.ghostTown, undefined, 'identidade própria: sem ghost town');
 });

@@ -121,7 +121,10 @@ test('fauna perfeita: todas as espécies canônicas com vitrine reconhecível', 
   const rat = plan.items.find((p) => p.kind === 'rat' && p.showcase);
   assert.ok(corridorDist(rat).dist <= 22, 'rato a distância de reconhecimento');
   const vulture = plan.items.find((p) => p.kind === 'vulture' && p.showcase);
-  assert.ok(vulture.height >= 22 && vulture.orbit >= 14, 'termal de abutres visível sobre o corredor');
+  // Realismo 3D (2026-12-14): termal mais baixo e perto (19 m) — abutre
+  // em tamanho natural se reconhece por proximidade, não por escala.
+  assert.ok(vulture.height >= 17 && vulture.height <= 26 && vulture.orbit >= 12,
+    'termal de abutres visível sobre o corredor');
 });
 
 test('fauna animada: meshes fundidas/instanciadas e movimento por espécie', () => {
