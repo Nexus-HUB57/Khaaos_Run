@@ -29,6 +29,7 @@ export const GHOST_TOWN_COUNTS = Object.freeze({
   wallStain: 72,      // escorrimento de ferrugem/musgo na parede
   wallDecay: 72,      // painel de degradação: reboco caído/tijolo/rachadura      // escorrimento de ferrugem/musgo na parede
   roofDamage: 22,     // laje danificada + musgo + viga exposta no telhado
+  facadeRelief: 14,   // relevo arquitetônico: cornija, moldura, peitoril, pilastra
 });
 
 const distToSeg = (px, pz, seg) => {
@@ -237,6 +238,14 @@ export function ghostTownPlacements(layout, { density = 1 } = {}) {
   pushOverlay('wallStain', (s) => Math.min(s.h - .8, 1.8 + rng.next() * Math.max(1, s.h - 2.6)));
   pushOverlay('wallDecay', (s) => Math.min(s.h - 1.4, 2.2 + rng.next() * Math.max(1, s.h - 3.6)));
   pushOverlay('roofDamage', (s) => s.h, (s) => s.canonicalType !== 'sniper' && s.kind !== 'tower');
+  // REALISMO 3D (2026-12-14, #528): "estruturas quadriculadas e sem
+  // harmonia". Caixa lisa com textura não lê arquitetura — falta
+  // PROFUNDIDADE: cornija que projeta sombra, janela recuada com moldura
+  // e peitoril, pilastras marcando ritmo. Relevo modelado nas estruturas
+  // do corredor (primeiro quadro), mesma paleta da cidade fantasma.
+  // (Transplantado para o plano puro na reconciliação com a #522, que
+  // extraiu os placements para cá para derivar colliders no servidor.)
+  pushOverlay('facadeRelief', (s) => Math.min(s.h - 1.8, 3.1 + rng.next() * Math.max(.6, s.h - 5)));
 
   const totals = {}, keepIdx = {};
   for (const item of items) totals[item.kind] = (totals[item.kind] ?? 0) + 1;
