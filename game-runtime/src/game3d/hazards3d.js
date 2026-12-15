@@ -42,6 +42,7 @@
 // subir, o teste quebra antes do jogador sentir.
 import { SeededRng } from '../shared/rng.js';
 import { Emitter, getSharedParticles, bindParticleTicker } from './particles3d.js';
+import { linearScaleFor } from './safeZone.js'; // Fase 12.2 — âncoras de esporo escalam com o mundo
 
 // ---------- maré ambiente de Arukheea (pura, determinística) ----------
 // Ciclo de 150 s: sobe 0 → +2,4 m em 60 s (smoothstep), segura 15 s, desce
@@ -95,7 +96,8 @@ export const HAZARD_PLANS = Object.freeze({
 });
 
 // Âncoras canônicas dos bancos de esporos de Priadus (posições fixas dos
-// marcos heróis em worldmarks3d.js): lago herói (-125,-125) e matadouro
+// marcos heróis em worldmarks3d.js, escala 1× — multiplicadas por
+// linearScaleFor no uso, Fase 12.2): lago herói (-125,-125) e matadouro
 // (-100,45). Os demais bancos caem por seed no disco da arena.
 const SPORE_ANCHORS = Object.freeze([
   Object.freeze({ x: -125, z: -125, y: 1.6 }),
@@ -154,13 +156,14 @@ export function hazardPlanFor(worldId = 'CIGKV', quality = 'high', seed = 'CIGKV
     plan.emitters.push({ kind: 'rain', rate: spec.rainRate, origin: { x: 0, y: 0, z: 0 }, local: true });
     plan.emitters.push({ kind: 'rainSplash', rate: spec.splashRate, origin: { x: 0, y: 0, z: 0 }, local: true });
   } else if (world === 'Priadus') {
+    const S = linearScaleFor(world); // Fase 12.2: âncoras/disco ×√5
     for (let i = 0; i < spec.bankCount; i++) {
       const anchor = SPORE_ANCHORS[i];
       const origin = anchor
-        ? { x: anchor.x, y: anchor.y, z: anchor.z }
+        ? { x: anchor.x * S, y: anchor.y, z: anchor.z * S }
         : (() => {
           const a = rng.next() * Math.PI * 2;
-          const r = 30 + rng.next() * 120;
+          const r = (30 + rng.next() * 120) * S;
           return { x: Math.cos(a) * r, y: 1 + rng.next() * 2, z: Math.sin(a) * r };
         })();
       plan.emitters.push({ kind: 'sporeBank', rate: spec.bankRate, origin });

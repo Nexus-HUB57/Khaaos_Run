@@ -42,7 +42,13 @@
 //   Barburhen + acid     → o farol da estação estroboscopia em verde-ácido
 //                         e a fumaça das chaminés engrossa (Fase 3).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SeededRng } from '../shared/rng.js';
+import {
+  weatheredFamily, weatheredTint, weatheredVariantIndex, scaleBoxUVs,
+  mudMaterial, puddleMaterial, dirtRoadMaterial, crateTexture,
+  bannerMaterial, camoMaterial, crackedGlassMaterial,
+} from './textures3d.js';
 import { Emitter, getSharedParticles, bindParticleTicker } from './particles3d.js';
 import { ambientTideY } from './hazards3d.js'; // Passo 3 — maré ambiente de Arukheea
 import { frustumPrism } from './prisms3d.js';
@@ -111,31 +117,180 @@ function varyInstanceHue(inst, i, rng, baseHex, hueJitter = 0.03, lightJitter = 
 }
 
 // ---------- helpers de marcos ----------
-function tower(group, mat, x, z, h = 9) {
+function tower(group, mats, x, z, h = 9) {
   const legs = new THREE.Group();
   legs.name = 'cigkv-watchtower'; // marco nomeável do contrato de legibilidade
+  const concrete = mats?.concrete ?? mats;
+  const steel = mats?.steel ?? mats;
+  const roofMat = mats?.roof ?? mats;
+  const glass = mats?.glass ?? mats;
+  const parts = new Map();
+  const add = (mat, geo, px, py, pz, rx = 0, ry = 0, rz = 0) => {
+    const m = new THREE.Matrix4().compose(
+      new THREE.Vector3(px, py, pz),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
+      new THREE.Vector3(1, 1, 1));
+    geo.applyMatrix4(m);
+    if (!parts.has(mat)) parts.set(mat, []);
+    parts.get(mat).push(geo);
+  };
   for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(.28, h, .28), mat);
-    leg.position.set(x + lx * 1.1, h / 2, z + lz * 1.1);
-    leg.rotation.z = -lx * .08; leg.rotation.x = lz * .08;
-    legs.add(leg);
+    add(steel, new THREE.BoxGeometry(.28, h, .28), lx * 1.1, h / 2, lz * 1.1, lz * .08, 0, -lx * .08);
   }
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(3, 2, 3), mat);
-  cabin.position.set(x, h + 1, z);
-  const roof = new THREE.Mesh(frustumPrism({ wB: 3.3, wT: .4, lB: 3.3, lT: .4, h: 1.4 }), mat);
-  roof.position.set(x, h + 2.7, z);
-  legs.add(cabin, roof);
+  // contraventamento em X nas 4 faces + plataforma: silhueta de torre real
+  for (const face of [0, 1, 2, 3]) {
+    const a = face * Math.PI / 2;
+    const fx = Math.sin(a) * 1.1, fz = Math.cos(a) * 1.1;
+    for (const dir of [-1, 1]) {
+      add(steel, new THREE.BoxGeometry(.11, h * .72, .11),
+        fx, h * .42, fz, Math.cos(a) * dir * .24, a, -Math.sin(a) * dir * .24);
+    }
+  }
+  add(concrete, new THREE.BoxGeometry(3.5, .28, 3.5), 0, h + .05, 0);
+  const cabinGeo = new THREE.BoxGeometry(3, 2, 3);
+  scaleBoxUVs(cabinGeo, 3, 2, 3, 6, { fullVertical: true });
+  add(concrete, cabinGeo, 0, h + 1.18, 0);
+  // faixa de vidro da cabine (4 faces) + moldura inferior
+  for (const [px, pz, ry] of [[0, 1.52, 0], [0, -1.52, Math.PI], [1.52, 0, Math.PI / 2], [-1.52, 0, -Math.PI / 2]]) {
+    add(glass, new THREE.BoxGeometry(2.35, .78, .05), px, h + 1.52, pz, 0, ry, 0);
+    add(steel, new THREE.BoxGeometry(2.5, .1, .08), px, h + 1.08, pz, 0, ry, 0);
+  }
+  add(roofMat, frustumPrism({ wB: 3.5, wT: .45, lB: 3.5, lT: .45, h: 1.4 }), 0, h + 2.88, 0);
+  for (const [mat, geos] of parts) {
+    const mesh = new THREE.Mesh(mergeGeometries(geos, false), mat);
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    legs.add(mesh);
+    for (const g of geos) g.dispose();
+  }
+  legs.position.set(x, 0, z);
   group.add(legs);
   return legs;
 }
 
 // ---------- CIGKV — Campo de Instrução ----------
-function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1) {
+function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, quality = {}) {
   // Fase 12: todos os marcos do anel do CIGKV escalam ×√5 com o mundo.
   const S = linearScaleFor(scenario.id);
-  const concrete = M('#8d8a80', { rough: .92 });
-  const wood = M('#6e5433');
-  const steel = M('#4c4f55', { metal: .6, rough: .45 });
+  // CIGKV REALISMO (veredito Lucas: "meio Roblox"): os marcos do primeiro
+  // quadro eram o único builder sem a gramática weathered/PBR de Barburhen
+  // — cor sólida em caixa. Agora famílias semeadas por tier (painted p/
+  // casas pastel, concrete/metal/canvas/wood p/ militar), variantes por
+  // construção e detalhe fundido por material (relevo sem explodir draw
+  // calls). Posições/tamanhos/contagens do #510 intactos.
+  const w = quality.weathering ?? { size: 256, variants: 4, featureScale: 1 };
+  const fam = (kind, base, repeatX, extra = {}) => weatheredFamily({
+    kind, base, size: w.size, variants: w.variants, repeatX,
+    featureScale: w.featureScale, seedPrefix: 'cigkv', ...extra,
+  });
+  const paintedFam = fam('painted', '#e8e2d4', 1, { rough: .92 });
+  const concreteFam = fam('concrete', '#8d8a84', 1);
+  const metalFam = fam('metal', '#b0aca6', 1.8, { rough: .66, metal: .3 });
+  const canvasFam = fam('canvas', '#8a8a72', 1.6, { rough: .96 });
+  const woodFam = fam('wood', '#e2d8c8', 1.4, { rough: .95 });
+  const concrete = weatheredTint(concreteFam[0], '#b8b2a4');
+  const wood = weatheredTint(woodFam[0], '#8a6a48');
+  const steel = weatheredTint(metalFam[1], '#62666c', { rough: .58, metal: .42 });
+  const glassDay = (() => {
+    const m = crackedGlassMaterial().clone();
+    m.color = new THREE.Color('#a9c2ce'); m.roughness = .34; m.metalness = .06;
+    m.envMapIntensity = .9;
+    return m;
+  })();
+  const officerPastels = ['#D9C7A8', '#C9D4C5', '#B85C4A'];
+  const houseMats = officerPastels.map((color) =>
+    paintedFam.map((m) => weatheredTint(m, color)));
+  const roofMats = woodFam.map((m) => weatheredTint(m, '#7d5c3c'));
+  const foundationMat = weatheredTint(concreteFam[2], '#8f8a80');
+  const trimMat = weatheredTint(woodFam[1 % woodFam.length], '#5d4630');
+  const doorMat = weatheredTint(metalFam[0], '#4a5548', { rough: .74, metal: .24 });
+  const chimneyMat = weatheredTint(concreteFam[3 % concreteFam.length], '#9a6a54');
+  // detalhe fundido por material: relevo de verdade, ~5 meshes por casa
+  const mergedParts = (host, parts) => {
+    for (const [mat, geos] of parts) {
+      if (!geos.length) continue;
+      const mesh = new THREE.Mesh(mergeGeometries(geos, false), mat);
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      host.add(mesh);
+      for (const g of geos) g.dispose();
+    }
+  };
+  const partAdder = (parts) => (mat, geo, px, py, pz, rx = 0, ry = 0, rz = 0) => {
+    const m = new THREE.Matrix4().compose(
+      new THREE.Vector3(px, py, pz),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
+      new THREE.Vector3(1, 1, 1));
+    geo.applyMatrix4(m);
+    if (!parts.has(mat)) parts.set(mat, []);
+    parts.get(mat).push(geo);
+  };
+  const officerHouse = (colorIdx, variantSeed, { ruin = false, detail = true } = {}) => {
+    const house = new THREE.Group();
+    const variant = weatheredVariantIndex(`house:${variantSeed}`, paintedFam.length);
+    const parts = new Map();
+    const add = partAdder(parts);
+    const bodyGeo = new THREE.BoxGeometry(5, 3, 4);
+    scaleBoxUVs(bodyGeo, 5, 3, 4, 6, { fullVertical: true });
+    add(houseMats[colorIdx][variant], bodyGeo, 0, 1.5, 0);
+    // fundação + soleira: a casa assenta na lama, não flutua sobre ela
+    add(foundationMat, new THREE.BoxGeometry(5.34, .44, 4.34), 0, .22, 0);
+    add(foundationMat, new THREE.BoxGeometry(1.5, .16, .72), 0, .08, 2.42);
+    add(foundationMat, new THREE.BoxGeometry(1.8, .1, .42), 0, .03, 2.82);
+    // telhado de madeira velha + cumeeira + beirais
+    const roofGeo = frustumPrism({ wB: 5.5, wT: 1.05, lB: 4.5, lT: 1.05, h: 1.6 });
+    add(roofMats[variant % roofMats.length], roofGeo, 0, 3.8, 0, 0, 0, ruin ? .1 : 0);
+    add(trimMat, new THREE.BoxGeometry(1.28, .16, 1.28), 0, 4.66, 0, 0, 0, ruin ? .1 : 0);
+    add(trimMat, new THREE.BoxGeometry(5.56, .13, .18), 0, 3.04, 2.2);
+    add(trimMat, new THREE.BoxGeometry(5.56, .13, .18), 0, 3.04, -2.2);
+    if (detail) {
+      add(trimMat, new THREE.BoxGeometry(.18, .13, 4.56), 2.7, 3.04, 0);
+      add(trimMat, new THREE.BoxGeometry(.18, .13, 4.56), -2.7, 3.04, 0);
+    }
+    // janelas frontais com caixilho, vidro de dia, peitoril e veneziana
+    for (const wx of [-1.5, 1.5]) {
+      add(trimMat, new THREE.BoxGeometry(.86, 1.02, .1), wx, 1.72, 2.03);
+      add(glassDay, new THREE.BoxGeometry(.68, .84, .05), wx, 1.72, 2.09);
+      if (detail) add(trimMat, new THREE.BoxGeometry(.07, .84, .06), wx, 1.72, 2.12);
+      add(foundationMat, new THREE.BoxGeometry(1.02, .1, .2), wx, 1.16, 2.08);
+      if (detail) {
+        add(trimMat, new THREE.BoxGeometry(.34, .98, .05), wx - .64, 1.72, 2.04, 0, .1, ruin ? .08 : .02);
+        add(trimMat, new THREE.BoxGeometry(.34, .98, .05), wx + .64, 1.72, 2.04, 0, -.1, ruin ? -.14 : -.02);
+      }
+    }
+    // janela lateral + porta militar com moldura e maçaneta
+    add(trimMat, new THREE.BoxGeometry(.1, .92, .8), 2.53, 1.72, -.7);
+    add(glassDay, new THREE.BoxGeometry(.05, .74, .62), 2.59, 1.72, -.7);
+    add(trimMat, new THREE.BoxGeometry(1.08, 2.22, .12), 0, 1.11, 2.03);
+    add(trimMat, new THREE.BoxGeometry(.9, 2.06, .07), 0, 1.03, 2.1, 0, ruin ? .16 : 0, 0);
+    add(trimMat, new THREE.BoxGeometry(.09, .09, .09), .32, 1.02, 2.17);
+    // chaminé de tijolo gasto (tombada na ruína)
+    add(chimneyMat, new THREE.BoxGeometry(.46, 1.05, .46), -1.55, 4.35, -.85, 0, 0, ruin ? .14 : .03);
+    add(foundationMat, new THREE.BoxGeometry(.6, .14, .6), -1.55, 4.92, -.85, 0, 0, ruin ? .14 : .03);
+    mergedParts(house, parts);
+    return house;
+  };
+  // lama/poças instanciadas com elipse/rotação variadas (1 draw call cada)
+  const mudSpots = [], puddleSpots = [];
+  const addGroundDiscs = () => {
+    const dummy = new THREE.Object3D();
+    const build = (spots, mat, name) => {
+      if (!spots.length) return;
+      const im = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 12), mat, spots.length);
+      im.name = name;
+      spots.forEach((sp, i) => {
+        dummy.position.set(sp.x, sp.y, sp.z);
+        dummy.rotation.set(-Math.PI / 2, 0, sp.rot);
+        dummy.scale.set(sp.rx, sp.rz, 1);
+        dummy.updateMatrix();
+        im.setMatrixAt(i, dummy.matrix);
+      });
+      im.instanceMatrix.needsUpdate = true;
+      im.receiveShadow = true;
+      im.renderOrder = 1;
+      group.add(im);
+    };
+    build(mudSpots, mudMaterial(2), 'cigkv-mud-patch');
+    build(puddleSpots, puddleMaterial(), 'cigkv-puddle');
+  };
   const counts = { watchtowers: 0, targets: 0, masts: 0, armoryRing: 0, holowall: 0, officerHouses: 0, dirtRoad: 0, mudPatches: 0, puddles: 0, vitrineRing: 0, vitrineHolowall: 0, vitrineHouses: 0, vitrineRoad: 0, vitrineMudPatches: 0, vitrinePuddles: 0, vitrineRingCross: 0, vitrineHolowallCross: 0, commandTower: 0, commandTowerHolo: 0, commandTowerRing: 0, foregroundRoad: 0, foregroundHouses: 0, foregroundTents: 0, foregroundMasts: 0, foregroundBarriers: 0, foregroundCrates: 0, foregroundMudPatches: 0, foregroundPuddles: 0 };
   // Fase 2 (P1) — PÁTIO DE ARMAMENTO: anel de energia CIANO (#00E5FF), a
   // assinatura do CIGKV. Anel no horizonte (r ≥ 190 m, fora da área jogável),
@@ -173,18 +328,10 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1) {
   // TÉRREAS DE CORES PASTÉIS — uma construção VERMELHA — e não um bloco
   // uniforme de concreto militar. Uma cor pastel por casa, determinística
   // por índice (sem rng): areia pálida, sálvia pálida e vermelha.
-  const officerPastels = ['#D9C7A8', '#C9D4C5', '#B85C4A'];
-  const officerWood = M('#6B4A2F', { rough: .95 });
   for (let i = 0; i < 3; i++) {
     const s = ringSpot(rng, 1.4, S); // Fase 12 — casas distantes escalam com o mundo (anel 458–760 m no CIGKV)
-    const house = new THREE.Group();
+    const house = officerHouse(i, `ring:${i}`, { ruin: i === 2, detail: dressingFactor > .7 });
     house.name = 'cigkv-officer-house';
-    const body = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 4), M(officerPastels[i], { rough: .92 }));
-    body.position.set(0, 1.5, 0);
-    const roof = new THREE.Mesh(frustumPrism({ wB: 5.4, wT: 1, lB: 4.4, lT: 1, h: 1.6 }), officerWood);
-    roof.position.set(0, 3.8, 0);
-    if (i === 2) roof.rotation.z = .12; // ruína: telhado tombado
-    house.add(body, roof);
     house.position.set(s.x, 0, s.z);
     house.rotation.y = rng.next() * Math.PI;
     group.add(house);
@@ -201,36 +348,43 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1) {
   const roadAngle = Math.atan2(roadSpot.z, -roadSpot.x); // eixo longo radial
   const dirX = Math.cos(roadAngle), dirZ = -Math.sin(roadAngle);
   const latX = Math.sin(roadAngle), latZ = Math.cos(roadAngle);
-  const dirtRoadMat = M('#7A5C3E', { rough: 1 });
-  const dirtRoad = new THREE.Mesh(new THREE.BoxGeometry(56, 0.12, 9), dirtRoadMat);
+  const dirtRoadMat = dirtRoadMaterial([1, 6]);
+  const dirtRoadMatH = (() => { // rua horizontal: sulcos ao longo do eixo X
+    const m = dirtRoadMaterial([6, 1]).clone();
+    for (const key of ['map', 'normalMap']) {
+      m[key] = m[key].clone();
+      m[key].center.set(.5, .5);
+      m[key].rotation = Math.PI / 2;
+      m[key].needsUpdate = true;
+    }
+    return m;
+  })();
+  const dirtRoad = new THREE.Mesh(new THREE.BoxGeometry(56, 0.12, 9), dirtRoadMatH);
   dirtRoad.name = 'cigkv-dirt-road';
   dirtRoad.position.set(roadSpot.x, 0.06, roadSpot.z);
   dirtRoad.rotation.y = roadAngle;
   group.add(dirtRoad);
   counts.dirtRoad++;
-  const mudMat = M('#6E5138', { rough: 1 });
-  const puddleMat = new THREE.MeshStandardMaterial({
-    color: '#A8C8E0', roughness: .05, metalness: .85,
-    transparent: true, opacity: .85,
-  });
   for (let i = 0; i < 4; i++) {
     const along = -20 + i * 13 + (rng.next() - .5) * 4;
     const lat = (rng.next() - .5) * 5;
-    const mud = new THREE.Mesh(new THREE.CircleGeometry(3.2 + rng.next() * 1.6, 20), mudMat);
-    mud.name = 'cigkv-mud-patch';
-    mud.rotation.x = -Math.PI / 2;
-    mud.position.set(roadSpot.x + along * dirX + lat * latX, 0.14, roadSpot.z + along * dirZ + lat * latZ);
-    group.add(mud);
+    const r = 3.2 + rng.next() * 1.6;
+    mudSpots.push({
+      x: roadSpot.x + along * dirX + lat * latX, y: .14,
+      z: roadSpot.z + along * dirZ + lat * latZ,
+      rx: r, rz: r * (.62 + rng.next() * .3), rot: rng.next() * Math.PI,
+    });
     counts.mudPatches++;
   }
   for (let i = 0; i < 5; i++) {
     const along = -22 + i * 11 + (rng.next() - .5) * 4;
     const lat = (rng.next() - .5) * 5;
-    const puddle = new THREE.Mesh(new THREE.CircleGeometry(1.4 + rng.next() * 1.1, 20), puddleMat);
-    puddle.name = 'cigkv-puddle';
-    puddle.rotation.x = -Math.PI / 2;
-    puddle.position.set(roadSpot.x + along * dirX + lat * latX, 0.16, roadSpot.z + along * dirZ + lat * latZ);
-    group.add(puddle);
+    const r = 1.4 + rng.next() * 1.1;
+    puddleSpots.push({
+      x: roadSpot.x + along * dirX + lat * latX, y: .16,
+      z: roadSpot.z + along * dirZ + lat * latZ,
+      rx: r, rz: r * (.58 + rng.next() * .3), rot: rng.next() * Math.PI,
+    });
     counts.puddles++;
   }
   // Fase 2.3 — VITRINE DO CIGKV (auditoria Fase 2.2, gap 1; regra P1 nº 3):
@@ -291,37 +445,34 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1) {
   group.add(vitrineHoloCross);
   counts.vitrineHolowallCross++;
   for (let i = 0; i < 3; i++) {
-    const house = new THREE.Group();
+    const house = officerHouse(i, `vitrine:${i}`, { ruin: i === 2, detail: dressingFactor > .7 });
     house.name = 'cigkv-vitrine-officer-house';
-    const body = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 4), M(officerPastels[i], { rough: .92 }));
-    body.position.set(0, 1.5, 0);
-    const roof = new THREE.Mesh(frustumPrism({ wB: 5.4, wT: 1, lB: 4.4, lT: 1, h: 1.6 }), officerWood);
-    roof.position.set(0, 3.8, 0);
-    if (i === 2) roof.rotation.z = .12; // ruína: telhado tombado (igual ao anel)
-    house.add(body, roof);
     house.position.set([-39, -25, -11][i], 0, VITRINE_SPAWN.z + [-56, -54, -56][i]);
+    house.rotation.y = faceSpawn(house.position.x, house.position.z);
     group.add(house);
     counts.vitrineHouses++;
   }
-  const vitrineRoad = new THREE.Mesh(new THREE.BoxGeometry(56, 0.12, 9), dirtRoadMat);
+  const vitrineRoad = new THREE.Mesh(new THREE.BoxGeometry(56, 0.12, 9), dirtRoadMatH);
   vitrineRoad.name = 'cigkv-vitrine-dirt-road';
   vitrineRoad.position.set(-25, 0.06, VITRINE_SPAWN.z - 44);
   group.add(vitrineRoad);
   counts.vitrineRoad++;
   for (let i = 0; i < 4; i++) {
-    const mud = new THREE.Mesh(new THREE.CircleGeometry([3.6, 4.4, 3.2, 4.0][i], 20), mudMat);
-    mud.name = 'cigkv-vitrine-mud-patch';
-    mud.rotation.x = -Math.PI / 2;
-    mud.position.set(-25 + [-20, -7, 6, 19][i], 0.14, VITRINE_SPAWN.z - 44 + [-2, 2.5, -1.5, 1][i]);
-    group.add(mud);
+    const r = [3.6, 4.4, 3.2, 4.0][i];
+    mudSpots.push({
+      x: -25 + [-20, -7, 6, 19][i], y: .14,
+      z: VITRINE_SPAWN.z - 44 + [-2, 2.5, -1.5, 1][i],
+      rx: r, rz: r * [.68, .6, .74, .64][i], rot: i * .83,
+    });
     counts.vitrineMudPatches++;
   }
   for (let i = 0; i < 5; i++) {
-    const puddle = new THREE.Mesh(new THREE.CircleGeometry([1.8, 2.2, 1.5, 2.4, 1.7][i], 20), puddleMat);
-    puddle.name = 'cigkv-vitrine-puddle';
-    puddle.rotation.x = -Math.PI / 2;
-    puddle.position.set(-25 + [-22, -11, 0, 11, 22][i], 0.16, VITRINE_SPAWN.z - 44 + [2, -2.5, 1.5, -1, 2.5][i]);
-    group.add(puddle);
+    const r = [1.8, 2.2, 1.5, 2.4, 1.7][i];
+    puddleSpots.push({
+      x: -25 + [-22, -11, 0, 11, 22][i], y: .16,
+      z: VITRINE_SPAWN.z - 44 + [2, -2.5, 1.5, -1, 2.5][i],
+      rx: r, rz: r * [.62, .7, .58, .66, .6][i], rot: i * 1.17,
+    });
     counts.vitrinePuddles++;
   }
   // TORRE DE COMANDO HOLOGRÁFICA (Central Core, POI tier-3 canônico do
@@ -340,25 +491,70 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1) {
   const cmdTower = new THREE.Group();
   cmdTower.name = 'cigkv-vitrine-command-tower';
   const cmdH = 12;
-  for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(.48, cmdH, .48), concrete);
-    leg.position.set(lx * 2.3, cmdH / 2, lz * 2.3);
-    leg.rotation.z = -lx * .08; leg.rotation.x = lz * .08;
-    cmdTower.add(leg);
+  {
+    // CIGKV REALISMO: mesma massa/posição do #510, superfície e relevo de
+    // torre real — concreto/metal envelhecidos, contraventamento, escada,
+    // plataforma, cabine com faixa de vidro e porta. Detalhe fundido por
+    // material (menos meshes que a versão chapada).
+    const parts = new Map();
+    const add = partAdder(parts);
+    const cabinMat = weatheredTint(paintedFam[1 % paintedFam.length], '#cfc4ae');
+    const roofMat = weatheredTint(metalFam[3 % metalFam.length], '#5d666d', { rough: .68, metal: .34 });
+    for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      add(concrete, new THREE.BoxGeometry(.48, cmdH, .48), lx * 2.3, cmdH / 2, lz * 2.3, lz * .08, 0, -lx * .08);
+      add(foundationMat, new THREE.BoxGeometry(1.05, .5, 1.05), lx * 2.42, .25, lz * 2.42);
+    }
+    const coreGeo = new THREE.BoxGeometry(2.4, cmdH, 2.4);
+    scaleBoxUVs(coreGeo, 2.4, cmdH, 2.4);
+    add(steel, coreGeo, 0, cmdH / 2, 0);
+    // contraventamento entre pernas (X nas 4 faces, 2 andares)
+    for (const face of [0, 1, 2, 3]) {
+      const a = face * Math.PI / 2;
+      const fx = Math.sin(a) * 2.3, fz = Math.cos(a) * 2.3;
+      for (const cy of [3.1, 7.6]) {
+        for (const dir of [-1, 1]) {
+          add(steel, new THREE.BoxGeometry(.13, 5.4, .13), fx, cy, fz,
+            Math.cos(a) * dir * .62, a, -Math.sin(a) * dir * .62);
+        }
+      }
+    }
+    for (const collarY of [4, 8.5]) {
+      const collarGeo = new THREE.BoxGeometry(4.6, .5, 4.6);
+      scaleBoxUVs(collarGeo, 4.6, .5, 4.6, 6, { fullVertical: true });
+      add(concrete, collarGeo, 0, collarY, 0);
+    }
+    // escada de manutenção no núcleo (trilhos + degraus fundidos)
+    add(steel, new THREE.BoxGeometry(.07, 10.6, .07), -.42, 5.6, 1.28);
+    add(steel, new THREE.BoxGeometry(.07, 10.6, .07), .42, 5.6, 1.28);
+    for (let i = 0; i < 16; i++) {
+      add(steel, new THREE.BoxGeometry(.84, .055, .055), 0, .8 + i * .62, 1.28);
+    }
+    // plataforma + guarda-corpo sob a cabine
+    add(concrete, new THREE.BoxGeometry(6.1, .3, 6.1), 0, cmdH - .12, 0);
+    for (const [px, pz, ry] of [[0, 2.98, 0], [0, -2.98, 0], [2.98, 0, Math.PI / 2], [-2.98, 0, Math.PI / 2]]) {
+      add(steel, new THREE.BoxGeometry(6.0, .07, .07), px, cmdH + .78, pz, 0, ry, 0);
+      add(steel, new THREE.BoxGeometry(6.0, .06, .06), px, cmdH + .42, pz, 0, ry, 0);
+    }
+    const cabinGeo = new THREE.BoxGeometry(6.8, 3.2, 6.8);
+    scaleBoxUVs(cabinGeo, 6.8, 3.2, 6.8, 6, { fullVertical: true });
+    add(cabinMat, cabinGeo, 0, cmdH + 1.6, 0);
+    // faixa de vidro + montantes nas 4 faces, porta e respiros
+    for (const [px, pz, ry] of [[0, 3.42, 0], [0, -3.42, Math.PI], [3.42, 0, Math.PI / 2], [-3.42, 0, -Math.PI / 2]]) {
+      add(glassDay, new THREE.BoxGeometry(5.5, 1.05, .06), px, cmdH + 2.18, pz, 0, ry, 0);
+      add(steel, new THREE.BoxGeometry(5.7, .12, .09), px, cmdH + 1.6, pz, 0, ry, 0);
+      for (const mx of [-1.85, 0, 1.85]) {
+        const ox = Math.cos(ry) * mx, oz = -Math.sin(ry) * mx;
+        add(steel, new THREE.BoxGeometry(.09, 1.05, .08), px + ox, cmdH + 2.18, pz + oz, 0, ry, 0);
+      }
+    }
+    add(doorMat, new THREE.BoxGeometry(1.0, 2.15, .08), -2.2, cmdH + 1.08, 3.43);
+    for (const vx of [1.7, 2.35]) {
+      add(steel, new THREE.BoxGeometry(.5, .62, .08), vx, cmdH + .72, 3.43);
+    }
+    add(roofMat, frustumPrism({ wB: 7.4, wT: .7, lB: 7.4, lT: .7, h: 1.8 }), 0, cmdH + 4.1, 0);
+    add(steel, new THREE.CylinderGeometry(.07, .1, 2.1, 7), 1.9, cmdH + 5.2, -1.9);
+    mergedParts(cmdTower, parts);
   }
-  const cmdCore = new THREE.Mesh(new THREE.BoxGeometry(2.4, cmdH, 2.4), steel);
-  cmdCore.position.y = cmdH / 2;
-  cmdTower.add(cmdCore);
-  for (const collarY of [4, 8.5]) {
-    const collar = new THREE.Mesh(new THREE.BoxGeometry(4.6, .5, 4.6), concrete);
-    collar.position.y = collarY;
-    cmdTower.add(collar);
-  }
-  const cmdCabin = new THREE.Mesh(new THREE.BoxGeometry(6.8, 3.2, 6.8), concrete);
-  cmdCabin.position.y = cmdH + 1.6;
-  const cmdRoof = new THREE.Mesh(frustumPrism({ wB: 7.4, wT: .7, lB: 7.4, lT: .7, h: 1.8 }), concrete);
-  cmdRoof.position.y = cmdH + 4.1;
-  cmdTower.add(cmdCabin, cmdRoof);
   // coroa holográfica cruzada (2 planos a 90° — o yaw do grupo já aponta
   // para o spawn, então os planos usam 0°/90° LOCAIS, sem duplicar o yaw)
   for (let i = 0; i < 2; i++) {
@@ -396,114 +592,121 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1) {
   group.add(foregroundRoad);
   counts.foregroundRoad++;
   for (const [i, hx, hz] of [[0, -14, VITRINE_SPAWN.z - 29], [2, 20, VITRINE_SPAWN.z - 32]]) {
-    const house = new THREE.Group();
+    const house = officerHouse(i, `foreground:${i}`, { ruin: i === 2 });
     house.name = 'cigkv-foreground-officer-house';
-    const body = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 4), M(officerPastels[i], { rough: .92 }));
-    body.position.set(0, 1.5, 0);
-    const roof = new THREE.Mesh(frustumPrism({ wB: 5.4, wT: 1, lB: 4.4, lT: 1, h: 1.6 }), officerWood);
-    roof.position.set(0, 3.8, 0);
-    if (i === 2) roof.rotation.z = .12;
-    house.add(body, roof);
     house.position.set(hx, 0, hz);
     house.rotation.y = faceSpawn(hx, hz);
     group.add(house);
     counts.foregroundHouses++;
   }
-  const tentCanvas = M('#5c6148', { rough: .95 });
-  const tentRoofMat = M('#8a7a55', { rough: .95 });
+  const tentCanvas = weatheredTint(canvasFam[0], '#6d7355');
+  const tentRoofMat = camoMaterial(0, { repeat: 1.35 });
   const tentSpots = [[-9, VITRINE_SPAWN.z - 18], [17, VITRINE_SPAWN.z - 21]];
-  for (const [tx, tz] of tentSpots.slice(0, scaledCount(tentSpots.length))) {
+  for (const [ti, [tx, tz]] of tentSpots.entries()) { // sólido invariante por preset (colisão)
     const tent = new THREE.Group();
     tent.name = 'cigkv-foreground-tent';
-    const body = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.7, 3.2), tentCanvas);
-    body.position.y = .85;
-    const roof = new THREE.Mesh(frustumPrism({ wB: 4.6, wT: .8, lB: 3.6, lT: .8, h: 1.3 }), tentRoofMat);
-    roof.position.y = 2.35;
-    tent.add(body, roof);
+    const parts = new Map();
+    const add = partAdder(parts);
+    const bodyGeo = new THREE.BoxGeometry(4.2, 1.7, 3.2);
+    scaleBoxUVs(bodyGeo, 4.2, 1.7, 3.2, 6, { fullVertical: true });
+    add(ti === 0 ? tentCanvas : weatheredTint(canvasFam[1 % canvasFam.length], '#7a7d5e'), bodyGeo, 0, .85, 0);
+    add(tentRoofMat, frustumPrism({ wB: 4.6, wT: .8, lB: 3.6, lT: .8, h: 1.3 }), 0, 2.35, 0);
+    // aba de entrada entreaberta, cumeeira, mastros e estais com estacas
+    add(tentCanvas, new THREE.BoxGeometry(1.15, 1.45, .05), -.28, .78, 1.66, 0, .34, 0);
+    add(tentCanvas, new THREE.BoxGeometry(1.15, 1.45, .05), .42, .78, 1.63, 0, -.08, 0);
+    add(trimMat, new THREE.BoxGeometry(.12, .14, 3.75), 0, 3.04, 0);
+    for (const [px, pz] of [[-2.05, -1.55], [2.05, -1.55], [-2.05, 1.55], [2.05, 1.55]]) {
+      add(trimMat, new THREE.CylinderGeometry(.045, .06, 2.15, 6), px, 1.02, pz);
+      add(steel, new THREE.BoxGeometry(.035, 1.55, .035), px * 1.22, .72, pz * 1.22, pz > 0 ? .62 : -.62, 0, px > 0 ? -.62 : .62);
+      add(steel, new THREE.CylinderGeometry(.035, .02, .42, 5), px * 1.42, .18, pz * 1.42, pz > 0 ? .3 : -.3, 0, px > 0 ? -.3 : .3);
+    }
+    mergedParts(tent, parts);
     tent.position.set(tx, 0, tz);
     tent.rotation.y = faceSpawn(tx, tz);
     group.add(tent);
     counts.foregroundTents++;
   }
+  // Props do primeiro plano instanciados: mesmo sólido/posição/contagem,
+  // 5 draw calls em vez de 20 — o orçamento financia o relevo das casas.
+  const dummy = new THREE.Object3D();
+  const instanced = (geo, mat, spots, name, place) => {
+    const im = new THREE.InstancedMesh(geo, mat, spots.length);
+    im.name = name;
+    spots.forEach((sp, i) => {
+      place(sp, i);
+      dummy.updateMatrix();
+      im.setMatrixAt(i, dummy.matrix);
+    });
+    im.instanceMatrix.needsUpdate = true;
+    im.castShadow = true; im.receiveShadow = true;
+    group.add(im);
+    return im;
+  };
   const mastSpots = [[-6, VITRINE_SPAWN.z - 37], [15, VITRINE_SPAWN.z - 39], [-17, VITRINE_SPAWN.z - 43], [24, VITRINE_SPAWN.z - 45]];
-  for (const [mx, mz] of mastSpots.slice(0, scaledCount(mastSpots.length))) {
-    const mast = new THREE.Group();
-    mast.name = 'cigkv-foreground-flagmast';
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.09, .13, 7, 8), steel);
-    pole.position.y = 3.5;
-    const banner = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.4), armoryMat);
-    banner.position.set(.9, 5.6, 0);
-    mast.add(pole, banner);
-    mast.position.set(mx, 0, mz);
-    mast.rotation.y = faceSpawn(mx, mz);
-    group.add(mast);
-    counts.foregroundMasts++;
-  }
-  const amberMat = M('#d98a2b', { rough: .75, emissive: '#7a3d08', ei: .35 });
+  instanced(new THREE.CylinderGeometry(.09, .13, 7, 8), steel, mastSpots, 'cigkv-foreground-flagmast',
+    ([mx, mz]) => { dummy.position.set(mx, 3.5, mz); dummy.rotation.set(0, faceSpawn(mx, mz), 0); dummy.scale.setScalar(1); });
+  const bannerMat = (() => {
+    const m = bannerMaterial('#14586b', '#aef2ff').clone();
+    m.transparent = true; m.opacity = .88;
+    m.emissive = new THREE.Color('#0e4a5c'); m.emissiveIntensity = .55;
+    return m;
+  })();
+  instanced(new THREE.PlaneGeometry(1.7, 2.4), bannerMat, mastSpots, 'cigkv-foreground-banner',
+    ([mx, mz]) => {
+      const yaw = faceSpawn(mx, mz);
+      dummy.position.set(mx + Math.cos(yaw) * .9, 5.6, mz - Math.sin(yaw) * .9);
+      dummy.rotation.set(0, yaw, 0); dummy.scale.setScalar(1);
+    });
+  counts.foregroundMasts = mastSpots.length;
+  const amberMat = weatheredTint(metalFam[0], '#c07a2e', { rough: .8, metal: .05 });
   const barrierSpots = [[-5, VITRINE_SPAWN.z - 23], [14, VITRINE_SPAWN.z - 25], [-7, VITRINE_SPAWN.z - 33], [16, VITRINE_SPAWN.z - 35], [-4, VITRINE_SPAWN.z - 41], [13, VITRINE_SPAWN.z - 43]];
-  for (const [bx, bz] of barrierSpots.slice(0, scaledCount(barrierSpots.length))) {
-    const barrier = new THREE.Group();
-    barrier.name = 'cigkv-foreground-barrier';
-    const block = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1, .8), concrete);
-    block.position.y = .5;
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(3.25, .18, .84), amberMat);
-    stripe.position.y = .82;
-    barrier.add(block, stripe);
-    barrier.position.set(bx, 0, bz);
-    barrier.rotation.y = bx < 5 ? .16 : -.16;
-    group.add(barrier);
-    counts.foregroundBarriers++;
-  }
+  const barrierGeo = new THREE.BoxGeometry(3.2, 1, .8);
+  scaleBoxUVs(barrierGeo, 3.2, 1, .8, 6, { fullVertical: true });
+  instanced(barrierGeo, concrete, barrierSpots, 'cigkv-foreground-barrier',
+    ([bx, bz]) => { dummy.position.set(bx, .5, bz); dummy.rotation.set(0, bx < 5 ? .16 : -.16, 0); dummy.scale.setScalar(1); });
+  instanced(new THREE.BoxGeometry(3.25, .18, .84), amberMat, barrierSpots, 'cigkv-foreground-barrier-stripe',
+    ([bx, bz]) => { dummy.position.set(bx, .82, bz); dummy.rotation.set(0, bx < 5 ? .16 : -.16, 0); dummy.scale.setScalar(1); });
+  counts.foregroundBarriers = barrierSpots.length;
   const crateSpots = [[-10, VITRINE_SPAWN.z - 24], [13, VITRINE_SPAWN.z - 28], [-12, VITRINE_SPAWN.z - 35], [18, VITRINE_SPAWN.z - 38], [-2, VITRINE_SPAWN.z - 45], [12, VITRINE_SPAWN.z - 46]];
-  for (const [cx, cz] of crateSpots.slice(0, scaledCount(crateSpots.length))) {
-    const crate = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 1.4), wood);
-    crate.name = 'cigkv-foreground-crate';
-    crate.position.set(cx, .7, cz);
-    crate.rotation.y = cx < 5 ? .28 : -.22;
-    group.add(crate);
-    counts.foregroundCrates++;
-  }
+  const crateTex = crateTexture();
+  const crateMat = new THREE.MeshStandardMaterial({ map: crateTex, bumpMap: crateTex, bumpScale: .5, roughness: .88 });
+  instanced(new THREE.BoxGeometry(1.4, 1.4, 1.4), crateMat, crateSpots, 'cigkv-foreground-crate',
+    ([cx, cz]) => { dummy.position.set(cx, .7, cz); dummy.rotation.set(0, cx < 5 ? .28 : -.22, 0); dummy.scale.setScalar(1); });
+  counts.foregroundCrates = crateSpots.length;
   const foregroundMudSpots = [[1, VITRINE_SPAWN.z - 20, 3.4], [8, VITRINE_SPAWN.z - 29, 4.0], [2, VITRINE_SPAWN.z - 38, 3.2], [9, VITRINE_SPAWN.z - 46, 3.8]];
-  for (const [mx, mz, r] of foregroundMudSpots.slice(0, scaledCount(foregroundMudSpots.length))) {
-    const mud = new THREE.Mesh(new THREE.CircleGeometry(r, 20), mudMat);
-    mud.name = 'cigkv-foreground-mud-patch';
-    mud.rotation.x = -Math.PI / 2;
-    mud.position.set(mx, .14, mz);
-    group.add(mud);
+  for (const [i, [mx, mz, r]] of foregroundMudSpots.slice(0, scaledCount(foregroundMudSpots.length)).entries()) {
+    mudSpots.push({ x: mx, y: .14, z: mz, rx: r, rz: r * [.66, .72, .6, .7][i], rot: i * .97 });
     counts.foregroundMudPatches++;
   }
   const foregroundPuddleSpots = [[7, VITRINE_SPAWN.z - 17, 1.7], [2, VITRINE_SPAWN.z - 26, 2.1], [8, VITRINE_SPAWN.z - 34, 1.5], [3, VITRINE_SPAWN.z - 42, 2.3], [7, VITRINE_SPAWN.z - 48, 1.6], [1, VITRINE_SPAWN.z - 31, 1.4]];
-  for (const [px, pz, r] of foregroundPuddleSpots.slice(0, scaledCount(foregroundPuddleSpots.length))) {
-    const puddle = new THREE.Mesh(new THREE.CircleGeometry(r, 20), puddleMat);
-    puddle.name = 'cigkv-foreground-puddle';
-    puddle.rotation.x = -Math.PI / 2;
-    puddle.position.set(px, .16, pz);
-    group.add(puddle);
+  for (const [i, [px, pz, r]] of foregroundPuddleSpots.slice(0, scaledCount(foregroundPuddleSpots.length)).entries()) {
+    puddleSpots.push({ x: px, y: .16, z: pz, rx: r, rz: r * [.64, .7, .6, .68, .62, .66][i], rot: i * 1.31 });
     counts.foregroundPuddles++;
   }
+  addGroundDiscs();
   // torres de vigia no anel
   for (let i = 0; i < 4; i++) {
     const s = ringSpot(rng, 1.4, S);
-    tower(group, concrete, s.x, s.z, 8 + rng.next() * 3);
+    tower(group, { concrete, steel, roof: roofMats[i % roofMats.length], glass: glassDay }, s.x, s.z, 8 + rng.next() * 3);
     counts.watchtowers++;
   }
   // raia de tiro: alvos prancha com anel emissivo (face p/ a arena)
-  const targetMat = M('#d8d2c4', { rough: .9 });
+  const targetMat = weatheredTint(paintedFam[2 % paintedFam.length], '#d8d2c4');
   const ringMat = M('#c8ff3d', { emissive: '#c8ff3d', ei: .9 });
-  for (let i = 0; i < 6; i++) {
-    const s = ringSpot(rng, 1.4, S);
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(.1, .12, 2.2, 6), wood);
-    post.position.set(s.x, 1.1, s.z);
-    const board = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.7, .12), targetMat);
-    board.position.set(s.x, 2.6, s.z);
-    board.rotation.y = Math.atan2(-s.x, -s.z);
-    const ring = new THREE.Mesh(new THREE.BoxGeometry(.9, .9, .14), ringMat);
-    ring.position.copy(board.position).add(new THREE.Vector3(0, 0, 0));
-    ring.rotation.copy(board.rotation);
-    ring.translateZ(.02);
-    group.add(post, board, ring);
-    counts.targets++;
-  }
+  const targetSpots = Array.from({ length: 6 }, () => ringSpot(rng, 1.4, S));
+  instanced(new THREE.CylinderGeometry(.1, .12, 2.2, 6), wood, targetSpots, 'cigkv-target-post',
+    (sp) => { dummy.position.set(sp.x, 1.1, sp.z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); });
+  const boardGeo = new THREE.BoxGeometry(1.7, 1.7, .12);
+  scaleBoxUVs(boardGeo, 1.7, 1.7, .12, 6, { fullVertical: true });
+  instanced(boardGeo, targetMat, targetSpots, 'cigkv-target-board',
+    (sp) => { dummy.position.set(sp.x, 2.6, sp.z); dummy.rotation.set(0, Math.atan2(-sp.x, -sp.z), 0); dummy.scale.setScalar(1); });
+  instanced(new THREE.BoxGeometry(.9, .9, .14), ringMat, targetSpots, 'cigkv-target-ring',
+    (sp) => {
+      const yaw = Math.atan2(-sp.x, -sp.z);
+      dummy.position.set(sp.x + Math.sin(yaw) * .02, 2.6, sp.z + Math.cos(yaw) * .02);
+      dummy.rotation.set(0, yaw, 0); dummy.scale.setScalar(1);
+    });
+  counts.targets = targetSpots.length;
   // mastros de antena com beacon
   const beaconMat = M('#ff3d52', { emissive: '#ff3d52', ei: 1.2 });
   const beacons = [];
@@ -820,11 +1023,11 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   const hullGeo = new THREE.BoxGeometry(5.2, 1.6, 3.0);
   const turretGeo = new THREE.CylinderGeometry(1.1, 1.3, 0.9, 8);
   const barrelGeo = new THREE.CylinderGeometry(0.09, 0.12, 3.4, 6);
-  for (const spot of tankSpots) {
+  tankSpots.forEach((spot, tankIndex) => {
     const tank = new THREE.Group();
     tank.name = 'barburhen-tank';
     tank.position.set(spot.x, 0, spot.z);
-    tank.rotation.y = rng.next() * Math.PI * 2; // cada tanque aponta para um lado
+    rng.next(); tank.rotation.y = [0.65, 2.25, 1.15, 5.35, 3.75][tankIndex]; // rotação fixa: collider SSOT = visual (colisão)
     const hull = new THREE.Mesh(hullGeo, rust);
     hull.position.y = 0.8;
     const turret = new THREE.Mesh(turretGeo, steel);
@@ -837,17 +1040,17 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
     tank.add(hull, turret, barrel, tankMoss);
     heroes.add(tank);
     counts.tanks++;
-  }
+  });
 
   // BUNKERS (P1.2 — 2: 1 Industrial, 1 Urbano): caixa de concreto baixa
   // com laje, entrada escura e musgo na borda do teto. Visual puro.
   // (100,-60) foi descartado: o depot extra da estação (95,-53) deixa
   // só 0,25 m de folga — com a rotação do bunker haveria intersecção.
-  for (const [bx, bz] of [[316, 252], [-125 * S, -110 * S]]) { // Fase 12.1 — 1 Industrial, 1 Urbano
+  [[316, 252, 0.45], [-125 * S, -110 * S, 2.35]].forEach(([bx, bz, brot]) => { // Fase 12.1 — 1 Industrial, 1 Urbano; rot fixa p/ collider
     const bunker = new THREE.Group();
     bunker.name = 'barburhen-bunker';
     bunker.position.set(bx, 0, bz);
-    bunker.rotation.y = rng.next() * Math.PI;
+    rng.next(); bunker.rotation.y = brot; // consome rng histórico; visual = collider SSOT
     const body = new THREE.Mesh(new THREE.BoxGeometry(8, 2.6, 5.5), concrete);
     body.position.y = 1.3;
     const roof = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.5, 6.0), M('#7a7568', { rough: .95 }));
@@ -859,7 +1062,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
     bunker.add(body, roof, door, bunkerMoss);
     heroes.add(bunker);
     counts.bunkers++;
-  }
+  });
 
   // ---------- Fase B (gráficos dos mundos, 2026-12-13) — VITRINE +
   // POI VISITÁVEL DE BARBURHEN no corredor spawn→centro.
@@ -1286,11 +1489,15 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
 // identidade canônica: a P1.3 + auditoria F2.2 §3 pedem lago, templo
 // Angkor, matadouro e esqueletos NA ARENA, legíveis a 100 m.
 function marksPriadus(group, scene, scenario, rng, hazard) {
+  // Fase 12.2 — Priadus 5× em área: posições dos marcos ×√5 (geometria e
+  // tamanhos intactos, padrão 12.1); a vitrine do corredor é relativa ao
+  // spawn e desliza sozinha com os offsets preservados.
+  const S = linearScaleFor(scenario.id);
   const counts = { waterPlane: 0, temple: 0, coralDomes: 0, mangroves: 0, angkorTemple: 0, heroLake: 0, heroIsles: 0, heroBridges: 0, matadouro: 0, heroFlora: 0, heroSkeletons: 0, heroCroc: 0, heroVulture: 0, vitrineTemple: 0, vitrineStatues: 0, vitrineBraziers: 0, vitrineLake: 0, vitrineIsles: 0, vitrineBridges: 0, vitrineCoralDomes: 0, vitrineMangroves: 0, vitrineFlora: 0 }; // Fase B: vitrine+POI do Templo Antigo no corredor do spawn
   // lâmina d'água do arquipélago — ANEL no horizonte (190→360 m): a arena
   // permanece seca (gameplay intacto) e o mundo vira ilhas cercadas d'água.
   const water = new THREE.Mesh(
-    new THREE.RingGeometry(190, 360, 48),
+    new THREE.RingGeometry(190 * S, 360 * S, 48),
     new THREE.MeshStandardMaterial({
       color: '#1f6470', transparent: true, opacity: .8, roughness: .12, metalness: .25,
     }),
@@ -1302,7 +1509,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   counts.waterPlane++;
   // zigurate antigo (3 corpos + portal emissivo)
   const stone = M('#5a6b5e', { rough: .95 });
-  const s0 = ringSpot(rng);
+  const s0 = ringSpot(rng, 1.4, S);
   const ziggurat = new THREE.Group();
   ziggurat.name = 'priadus-ziggurat'; // marco nomeável do contrato de legibilidade
   ziggurat.position.set(s0.x, .3, s0.z);
@@ -1314,14 +1521,14 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
     ziggurat.add(body);
     w *= .62;
   }
-  const portal = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.6, .5), M('#9cc7b4', { emissive: '#4fd8b0', ei: .8 }));
+  const portal = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.6, .5), M('#b49cc7', { emissive: '#7a4a8c', ei: .8 })); // portal violeta de esporos (12.2)
   portal.position.set(0, 1.6, -7.2);
   ziggurat.add(portal);
   group.add(ziggurat);
   counts.temple++;
   // domos de coral (laboratório coral): cascas esféricas + tubos
-  const domeMat = M('#d98a7a', { rough: .55 });
-  const tubeMat = M('#8fb6a8', { rough: .5 });
+  const domeMat = M('#6b7263', { rough: .95 }); // Fase 12.2: domo de pedra com limo, não coral rosa
+  const tubeMat = M('#5c6b52', { rough: .9 }); // juncos de pedra/mangue
   const domeGeo = new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2);
   const tubeGeo = new THREE.CylinderGeometry(.22, .3, 1, 6);
   const domes = new THREE.InstancedMesh(domeGeo, domeMat, 5);
@@ -1331,21 +1538,21 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   const coralDummy = new THREE.Object3D();
   let tubeIndex = 0;
   for (let i = 0; i < 5; i++) {
-    const s = ringSpot(rng);
+    const s = ringSpot(rng, 1.4, S);
     const domeRadius = 3.4 + rng.next() * 1.8;
     coralDummy.position.set(s.x, .3, s.z);
     coralDummy.rotation.set(0, 0, 0);
     coralDummy.scale.setScalar(domeRadius);
     coralDummy.updateMatrix();
     domes.setMatrixAt(i, coralDummy.matrix);
-    varyInstanceHue(domes, i, rng, '#d98a7a'); // Fase 2 — cada domo com matiz própria
+    varyInstanceHue(domes, i, rng, '#6b7263'); // cada domo com matiz própria
     for (let tIdx = 0; tIdx < 2; tIdx++) {
       const tubeHeight = 2.4 + rng.next() * 2;
       coralDummy.position.set(s.x + (rng.next() - .5) * 5, 1.4, s.z + (rng.next() - .5) * 5);
       coralDummy.rotation.set(0, 0, (rng.next() - .5) * .5);
       coralDummy.scale.set(1, tubeHeight, 1);
       coralDummy.updateMatrix();
-      varyInstanceHue(tubes, tubeIndex, rng, '#8fb6a8'); // Fase 2 — tubos sem cópia
+      varyInstanceHue(tubes, tubeIndex, rng, '#5c6b52'); // tubos sem cópia
       tubes.setMatrixAt(tubeIndex++, coralDummy.matrix);
     }
     counts.coralDomes++;
@@ -1369,7 +1576,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   canopies.name = 'priadus-mangrove-canopies';
   const dummy = new THREE.Object3D();
   for (let i = 0; i < N; i++) {
-    const s = ringSpot(rng, .8);
+    const s = ringSpot(rng, .8, S);
     dummy.position.set(s.x, 2.2, s.z);
     dummy.rotation.set((rng.next() - .5) * .3, rng.next() * Math.PI, (rng.next() - .5) * .3);
     dummy.updateMatrix();
@@ -1429,8 +1636,8 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   // centro da arena. Altura ~16 m com as torres prasat.
   const temple = new THREE.Group();
   temple.name = 'priadus-temple-angkor';
-  temple.position.set(100, 0, 110);
-  temple.rotation.y = Math.atan2(-100, -110); // portão (+z local) para o centro
+  temple.position.set(100 * S, 0, 110 * S);
+  temple.rotation.y = Math.atan2(-100, -110); // direção ao centro invariante à escala // portão (+z local) para o centro
   let tw = 14;
   for (let tier = 0; tier < 3; tier++) {
     const body = new THREE.Mesh(new THREE.BoxGeometry(tw, 3, tw), templeStone);
@@ -1548,7 +1755,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   // este é o lago legível a 100 m que a P1 exige.
   const heroLake = new THREE.Group();
   heroLake.name = 'priadus-hero-lake';
-  heroLake.position.set(-125, 0, -125);
+  heroLake.position.set(-125 * S, 0, -125 * S);
   const heroWater = new THREE.Mesh(new THREE.CircleGeometry(11, 32), darkWater);
   heroWater.rotation.x = -Math.PI / 2;
   heroWater.position.y = .08;
@@ -1632,7 +1839,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   // — borda sul da Área de Caça (distrito 2), livre das AABBs fixas.
   const slaughter = new THREE.Group();
   slaughter.name = 'priadus-matadouro';
-  slaughter.position.set(-100, 0, 45);
+  slaughter.position.set(-100 * S, 0, 45 * S);
   for (const [px, pz] of [[-3, -2], [3, -2], [-3, 2], [3, 2]]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(.12, .14, 3, 6), mangroveBrown);
     post.position.set(px, 1.5, pz);
@@ -1676,8 +1883,8 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   // O dressing (carnplant/snaptrap por rng) e o CARNIVORE_PLAN da
   // vegetação continuam existindo; estes são os exemplares legíveis a 100 m.
   const floraSpots = [
-    { x: -110, z: -110, pitchers: 2, traps: 1, sacs: 1 },
-    { x: 88, z: 118, pitchers: 1, traps: 1, sacs: 1 },
+    { x: -110 * S, z: -110 * S, pitchers: 2, traps: 1, sacs: 1 },
+    { x: 88 * S, z: 118 * S, pitchers: 1, traps: 1, sacs: 1 },
   ];
   for (const spot of floraSpots) {
     const clump = new THREE.Group();
@@ -1744,7 +1951,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   // é esqueleto de CONCRETO, não ósseo): 2 esqueletos inteiros deitados na
   // folhagem, meio-enterrados — um na margem do lago herói (-118,-112) e
   // um junto ao templo (112,118). Crânio + espinha + costelas + membros.
-  for (const [sx, sz, srot] of [[-118, -112, .7], [112, 118, 2.4]]) {
+  for (const [sx, sz, srot] of [[-118 * S, -112 * S, .7], [112 * S, 118 * S, 2.4]]) {
     const skel = new THREE.Group();
     skel.name = 'priadus-hero-skeleton';
     skel.position.set(sx, 0, sz);
@@ -1788,7 +1995,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   // frente Fase A — aqui só a geometria-assinatura posicionada.
   const vitrineFlames = [];
   {
-    const spawn = scenario.playerSpawn ?? { x: -80, z: 125 };
+    const spawn = scenario.playerSpawn ?? { x: -179, z: 280 }; // Fase 12.2 spawn 5×
     const axisLen = Math.hypot(-spawn.x, -spawn.z) || 1;
     const AX = -spawn.x / axisLen, AZ = -spawn.z / axisLen; // spawn→centro
     const SX = -AZ, SZ = AX;                                // lateral
@@ -3622,7 +3829,13 @@ function particles(scene) {
  * animadores de cada mundo na criação — zero lookup por frame).
  * @returns {{ id: string, counts: Record<string, number>, animators: Function[], applyHazard: Function, hazardState: object }}
  */
-export function buildWorldMarks(scene, layout, scenario, dressingFactor = 1) {
+export function buildWorldMarks(scene, layout, scenario, dressingFactorOrQuality = 1) {
+  // compat: número = dressingFactor histórico; objeto = tier de qualidade
+  // inteiro (CIGKV REALISMO usa q.weathering nos marcos do 1º quadro).
+  const quality = typeof dressingFactorOrQuality === 'object' && dressingFactorOrQuality
+    ? dressingFactorOrQuality : {};
+  const dressingFactor = typeof dressingFactorOrQuality === 'number'
+    ? dressingFactorOrQuality : (quality.dressingFactor ?? 1);
   const builder = BUILDERS[scenario.id];
   const registry = { id: scenario.id, counts: {}, animators: [], hazardState: { kind: null, boost: 0, surfaceY: 0 } };
   registry.applyHazard = (kind, boost, surfaceY = 0) => {
@@ -3635,7 +3848,7 @@ export function buildWorldMarks(scene, layout, scenario, dressingFactor = 1) {
   group.name = `world-marks:${scenario.id}`;
   // dressingFactor (tier): marcos/vitrine são iguais em todo tier (regra
   // dura); só a camada de detalhe posicionado escala (Fase B Barburhen).
-  const built = builder(group, scene, scenario, rng, registry.hazardState, dressingFactor);
+  const built = builder(group, scene, scenario, rng, registry.hazardState, dressingFactor, quality);
   registry.counts = built.counts;
   // Fase 17 — tick do sistema de partículas SEMPRE primeiro (emissores dos
   // marcos escrevem no mesmo frame; update integra depois dos spawns).

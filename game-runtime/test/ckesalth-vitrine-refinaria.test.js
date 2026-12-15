@@ -123,8 +123,8 @@ test('Fase B Ckesalth · densidade 39 → 92 colocados, escalada por preset (nad
     const d = districtDressing(layout, scenario, { density });
     return { total: d.items.length + d.patches.length, counts: d.counts };
   };
-  assert.equal(placed(0.7).total, 62, 'low (dressingFactor 0,7): 62 colocados');
-  assert.equal(placed(0.9).total, 86, 'medium (dressingFactor 0,9): 86 colocados');
+  assert.equal(placed(0.7).total, 86, 'low: 86 colocados (sólidos invariantes p/ colisão; só não-sólido escala)');
+  assert.equal(placed(0.9).total, 91, 'medium: 91 colocados');
   const high = placed(1);
   assert.equal(high.total, 92, 'high: 92 colocados (paridade com Barburhen)');
   // identidade canônica explícita no kit denso

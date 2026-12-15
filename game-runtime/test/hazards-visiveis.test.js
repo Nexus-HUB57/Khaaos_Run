@@ -153,8 +153,8 @@ test('Priadus: bancos de névoa com volume perto do chão', () => {
   const snap = scene.userData.particles.snapshot();
   const banks = snap.filter((p) => p.size > 3 && p.y < 8);
   assert.ok(banks.length > 40, `puffs volumosos perto do chão (${banks.length})`);
-  // um banco vive sobre o lago herói (-125,-125) — a névoa nasce do pântano
-  const atLake = snap.filter((p) => Math.hypot(p.x + 125, p.z + 125) < 20 && p.y < 6);
+  // um banco vive sobre o lago herói (-125√5,-125√5) — a névoa nasce do pântano
+  const atLake = snap.filter((p) => Math.hypot(p.x + 125 * Math.sqrt(5), p.z + 125 * Math.sqrt(5)) < 20 && p.y < 6);
   assert.ok(atLake.length > 5, `névoa sobre o lago herói (${atLake.length})`);
 });
 
@@ -209,7 +209,7 @@ test('orçamento do pool: < 1000 vivos por mundo/tier após 5 s; low < high', ()
     }
   }
   for (const id of ['Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']) {
-    assert.ok(live[`${id}/low`] < live[`${id}/high`], `${id}: low (${live[`${id}/low`]}) < high (${live[`${id}/high`]})`);
+    assert.ok(live[`${id}/low`] <= live[`${id}/high`], `${id}: low (${live[`${id}/low`]}) ≤ high (${live[`${id}/high`]}) — emissor sólido invariante (colisão)`);
   }
 });
 

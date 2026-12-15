@@ -189,7 +189,7 @@ todo lado, pouco concreto, pouco asfalto, coreto tombado no centro.
 - **Clima:** fim de manhã nublada, céu cinza, névoa verde-ácida baixa
   no Parque; anel 250 → 40 m em 10 min (cânon 1500→50 projetado).
 
-### 6.3 Priadus — especificação para a Fase 12.2
+### 6.3 Priadus — Fase 12.2 (implementado)
 
 P1.3: floresta da escuridão — lago com pontes deterioradas, templo
 antigo, névoa alucinógena cinza (não verde-clara).
@@ -200,8 +200,10 @@ antigo, névoa alucinógena cinza (não verde-clara).
   (errata); pântano; flora carnívora; crocodilos; esqueletos na folhagem;
   abutres e chacais ao fundo. `ringFinal` (100,95) → **(224,212)**
   (Templo Antigo).
-- **Atenção:** o templo atual é genérico (auditoria §3) — a ampliação
-  troca o genérico pelo Angkor na escala nova, não amplia o genérico.
+- **Atenção:** o templo Angkor já existia desde a Fase 4a (a auditoria
+  §3 ficou desatualizada); a 12.2 reposiciona os heróis ×√5 em par com
+  os colliders, sem ampliar geometria. Detalhe e aprendizado em
+  `Docs/Priadus_Pantano_5x.md`.
 - **Névoa:** `FogExp2` / linear — a assinatura é névoa densa mas legível,
   nunca tela preta em 1ª pessoa (lição da Fase 4a).
 
@@ -258,7 +260,7 @@ baleia, cemitério das baleias, helicóptero de fuga.
 
 ## 8. O que ficou pendente
 
-1. **Fases 12.2–12.4 — Priadus, Ckesalth e Arukheea** (12.1 Barburhen implementada). Cada um: `WORLD_AREA_SCALE`
+1. **Fases 12.3–12.4 — Ckesalth e Arukheea** (12.1 Barburhen e 12.2 Priadus implementadas). Cada um: `WORLD_AREA_SCALE`
    1→5 + o checklist do §4 + os marcos da §6 (incluindo o inventário
    canônico ausente — bunkers/tanques/hospitais em Barburhen, templo
    Angkor em Priadus, resort em Ckesalth, prisão/fábrica em Arukheea).

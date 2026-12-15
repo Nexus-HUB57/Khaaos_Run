@@ -1,0 +1,797 @@
+// Khaaos Run — SSOT PURA de colliders sólidos derivados (frente colisão
+// 2026-12-14, veredito do Lucas: avatares atravessavam estruturas "como
+// fantasmas"). Sem THREE: sim offline, MatchRoom3D autoritativa e predição
+// do cliente consomem o MESMO layout (getWorldLayout em sim3d.js), logo a
+// mesma lista de AABBs — paridade por construção, não por cópia.
+//
+// Princípio: geometria sólida de gameplay é INVARIANTE por preset gráfico.
+// Os planos puros (districtsPlan/ghostTownPlan/naturePlan/detail3d) geram o
+// conjunto completo; o visual fatia só o não-sólido por density (prefixo),
+// então todo collider daqui tem mesh visível em qualquer tier — nada de
+// parede invisível no Low, nada de fantasma no High. Exceção medida:
+// árvores/pedras de natureza além do prefixo Low (floresta invariante
+// estouraria o teto de tris do Low em Priadus) — pendência em COLISAO.md.
+//
+// Retângulos rotacionados viram grade de AABBs (célula ≤2,4 m): aproxima o
+// OBB sem custo de OBB no passo quente e preserva o deslizamento tangencial
+// do circlePushAabb. Círculos grandes viram cruz de dois retângulos
+// (octógono grosseiro). Plataformas/degraus viram `floors` pisáveis.
+import { districtDressing, SOLID_DRESSING_TYPES } from './districtsPlan.js';
+import { ghostTownPlacements, SOLID_GHOST_TYPES } from './ghostTownPlan.js';
+import { priadusSwampPlacements, SOLID_SWAMP_TYPES } from './priadusSwampPlan.js';
+import { naturePlacements, natureCounts, NATURE_LOW } from './naturePlan.js';
+import { propPlacements, trafficPlacements, naturalDressingPlacements } from './detail3d.js';
+import { localPointToWorld } from './interiorsPlan.js';
+import { linearScaleFor } from './safeZone.js'; // Fase 12.2 — heróis de Priadus escalam em par com worldmarks3d
+import { trainRoute, seedHashOf } from '../shared/zuTrain.js';
+
+const SQRT1_2 = Math.SQRT1_2;
+const isAxisAligned = (rot) => {
+  const a = Math.abs(((rot % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2));
+  return a < 1e-6 || Math.PI / 2 - a < 1e-6;
+};
+// ponto local (lx,lz) de um frame com rotation.y=rot -> mundo (convenção Three)
+const framePoint = (f, lx, lz) => {
+  const c = Math.cos(f.rot ?? 0), s = Math.sin(f.rot ?? 0);
+  return { x: f.x + lx * c + lz * s, z: f.z - lx * s + lz * c };
+};
+// SAT entre polígonos convexos (cantos [{x,z}]) — proteção de spawn/porta.
+function polysOverlap(a, b) {
+  for (const poly of [a, b]) {
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length];
+      const ax = -(q.z - p.z), az = q.x - p.x;
+      let minA = Infinity, maxA = -Infinity, minB = Infinity, maxB = -Infinity;
+      for (const v of a) { const d = v.x * ax + v.z * az; if (d < minA) minA = d; if (d > maxA) maxA = d; }
+      for (const v of b) { const d = v.x * ax + v.z * az; if (d < minB) minB = d; if (d > maxB) maxB = d; }
+      if (maxA < minB || maxB < minA) return false;
+    }
+  }
+  return true;
+}
+const boxCorners = (b) => [
+  { x: b.minX, z: b.minZ }, { x: b.maxX, z: b.minZ },
+  { x: b.maxX, z: b.maxZ }, { x: b.minX, z: b.maxZ },
+];
+const obbCorners = (cx, cz, ux, uz, hu, hv) => {
+  const vx = -uz, vz = ux;
+  return [
+    { x: cx + ux * hu + vx * hv, z: cz + uz * hu + vz * hv },
+    { x: cx + ux * hu - vx * hv, z: cz + uz * hu - vz * hv },
+    { x: cx - ux * hu - vx * hv, z: cz - uz * hu - vz * hv },
+    { x: cx - ux * hu + vx * hv, z: cz - uz * hu + vz * hv },
+  ];
+};
+
+
+function slotFrameFor(layout, scenario) {
+  const spawn = layout.playerSpawn ?? scenario.playerSpawn ?? { x: 0, z: 0 };
+  const mode = scenario.zuIngress?.mode ?? 'train';
+  const route = trainRoute(spawn, seedHashOf(layout.seed));
+  const dx = route.x1 - route.x0, dz = route.z1 - route.z0;
+  const len = Math.hypot(dx, dz) || 1;
+  const ru = { x: dx / len, z: dz / len };
+  const halfAlong = mode === 'convoy' ? 17.7 : 8.7;
+  const halfLat = mode === 'convoy' ? 5.4 : 11.4;
+  const rects = [0, 35].map((off) => obbCorners(
+    spawn.x + ru.x * off, spawn.z + ru.z * off, ru.x, ru.z, halfAlong, halfLat));
+  return { spawn, mode, route, ru, rects };
+}
+
+/**
+ * Estrutura do layout base nascendo sobre a grade de desembarque (jogador
+ * ou bots +35 m) é REALOCADA deterministicamente antes do ocamento —
+ * visual, collider e interior nascem juntos no lugar novo. Sem isso o bot
+ * desembarcava dentro de container/muro (medido: Barburhen/Arukheea).
+ * Canônicas nunca movem (registradas em `unresolved`).
+ */
+export function relocateStructuresFromSlots(layout, scenario) {
+  const { spawn, rects } = slotFrameFor(layout, scenario);
+  const moved = [], unresolved = [];
+  const footprint = (s, x = s.x, z = s.z) => {
+    const fw = s.rot ? s.d : s.w, fd = s.rot ? s.w : s.d;
+    return { minX: x - fw / 2, maxX: x + fw / 2, minZ: z - fd / 2, maxZ: z + fd / 2, fw, fd };
+  };
+  const hitsSlot = (box, pad = 0.5) => {
+    const corners = boxCorners({
+      minX: box.minX - pad, maxX: box.maxX + pad,
+      minZ: box.minZ - pad, maxZ: box.maxZ + pad,
+    });
+    return rects.some((r) => polysOverlap(corners, r));
+  };
+  const lim = (layout.size ?? 400) / 2 - 10;
+  layout.structures.forEach((s, idx) => {
+    if ((s.yMin ?? 0) > 0.01) return; // andar superior segue o térreo
+    if (!hitsSlot(footprint(s))) return;
+    if (s.canonicalType) { unresolved.push({ index: idx, kind: s.kind, canonicalId: s.canonicalId }); return; }
+    const followers = layout.structures
+      .map((o, oi) => ({ o, oi }))
+      .filter(({ o }) => (o.yMin ?? 0) > 0.01 && Math.hypot(o.x - s.x, o.z - s.z) < 3.5);
+    let placed = null;
+    for (let ring = 6; ring <= 78 && !placed; ring += 6) {
+      for (let k = 0; k < 24 && !placed; k++) {
+        const a = (k / 24) * Math.PI * 2 + idx * 0.31;
+        const x = s.x + Math.cos(a) * ring, z = s.z + Math.sin(a) * ring;
+        if (Math.abs(x) > lim || Math.abs(z) > lim) continue;
+        const box = footprint(s, x, z);
+        if (hitsSlot(box, 1.2)) continue;
+        const overlaps = layout.structures.some((o, oi) => {
+          if (oi === idx || (o.yMin ?? 0) > 0.01) return false;
+          const ob = footprint(o);
+          return box.minX - 1 < ob.maxX && box.maxX + 1 > ob.minX &&
+            box.minZ - 1 < ob.maxZ && box.maxZ + 1 > ob.minZ;
+        });
+        if (overlaps) continue;
+        const coversPoint = [spawn, ...(layout.terminals ?? []), ...(layout.spawnPoints ?? [])]
+          .some((pt) => pt.x > box.minX - 2 && pt.x < box.maxX + 2 && pt.z > box.minZ - 2 && pt.z < box.maxZ + 2);
+        if (coversPoint) continue;
+        // fora do corredor de identidade spawn->centro (vitrine/heróis):
+        // estrutura realocada não pode cair sobre o primeiro quadro
+        const segLen2 = spawn.x * spawn.x + spawn.z * spawn.z || 1;
+        const tSeg = Math.max(0, Math.min(1, (x * spawn.x + z * spawn.z) / segLen2));
+        const distCorridor = Math.hypot(x - spawn.x * tSeg, z - spawn.z * tSeg);
+        if (distCorridor < 16 + Math.max(box.fw, box.fd) / 2) continue;
+        placed = { x, z };
+      }
+    }
+    if (!placed) { unresolved.push({ index: idx, kind: s.kind }); return; }
+    const dx = placed.x - s.x, dz = placed.z - s.z;
+    const apply = (o, oi) => {
+      o.x = +(o.x + dx).toFixed(2); o.z = +(o.z + dz).toFixed(2);
+      const c = layout.colliders[oi];
+      if (c) {
+        const fw = o.rot ? o.d : o.w, fd = o.rot ? o.w : o.d;
+        c.minX = o.x - fw / 2; c.maxX = o.x + fw / 2;
+        c.minZ = o.z - fd / 2; c.maxZ = o.z + fd / 2;
+      }
+    };
+    apply(s, idx);
+    followers.forEach(({ o, oi }) => apply(o, oi));
+    moved.push({ index: idx, kind: s.kind, dx: +dx.toFixed(1), dz: +dz.toFixed(1) });
+  });
+  return { moved, unresolved };
+}
+
+/**
+ * Deriva colliders/floors sólidos de todos os placements existentes.
+ * @param layout layout com placementColliders/doors/dressing já anexados
+ * @param scenario resolveScenario(id)
+ * @returns {{colliders, floors, counts, excluded, relocated}}
+ */
+export function deriveSolidColliders(layout, scenario) {
+  const colliders = [], floors = [], excluded = [];
+  const counts = {};
+  const bump = (source, field) => {
+    counts[source] ??= { colliders: 0, floors: 0, excluded: 0 };
+    counts[source][field]++;
+  };
+  const { spawn, mode, ru, rects: slotRects } = slotFrameFor(layout, scenario);
+  const doorRects = (layout.doors ?? []).map((d) => {
+    const tx = -d.nz, tz = d.nx; // tangente da parede
+    return obbCorners(d.x + d.nx * 1.35, d.z + d.nz * 1.35, tx, tz, d.w / 2 + 0.55, 1.45);
+  });
+  const terminals = layout.terminals ?? [];
+  const spawnPoints = layout.spawnPoints ?? [];
+
+  // Um segmento derivado nunca pode nascer cobrindo slot de desembarque,
+  // corredor de porta, terminal ZEX ou spawn point canônico: o segmento é
+  // omitido e REGISTRADO (excluded) — ghost parcial auditável, nunca
+  // spawn preso. Mobília interior é isenta (vive dentro da casca, o plano
+  // de interiores já evita corredor da porta/escada).
+  const protectionReason = (source, box) => {
+    if (source === 'interior') return null;
+    if (box.yMin >= 1.2) return null; // aéreo não prende ninguém no chão
+    const corners = boxCorners(box);
+    for (const rect of slotRects) if (polysOverlap(corners, rect)) return 'slot';
+    for (const rect of doorRects) if (polysOverlap(corners, rect)) return 'door';
+    if (source !== 'terminal') {
+      for (const t of terminals) {
+        const cx = Math.max(box.minX, Math.min(t.x, box.maxX));
+        const cz = Math.max(box.minZ, Math.min(t.z, box.maxZ));
+        if (Math.hypot(t.x - cx, t.z - cz) < 1.15) return 'terminal';
+      }
+    }
+    for (const p of spawnPoints) {
+      const cx = Math.max(box.minX, Math.min(p.x, box.maxX));
+      const cz = Math.max(box.minZ, Math.min(p.z, box.maxZ));
+      if (Math.hypot(p.x - cx, p.z - cz) < 1.0) return 'spawnPoint';
+    }
+    return null;
+  };
+
+  const pushBox = (source, kind, cx, cz, w, d, rot, yMin, yMax) => {
+    const f = { x: cx, z: cz, rot };
+    const corners = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]]
+      .map(([lx, lz]) => framePoint(f, lx, lz));
+    const box = {
+      minX: Math.min(...corners.map((p) => p.x)), maxX: Math.max(...corners.map((p) => p.x)),
+      minZ: Math.min(...corners.map((p) => p.z)), maxZ: Math.max(...corners.map((p) => p.z)),
+      yMin, yMax, kind: `${source}:${kind}`,
+    };
+    const reason = protectionReason(source, box);
+    if (reason) { bump(source, 'excluded'); excluded.push({ source, kind, reason, x: +cx.toFixed(2), z: +cz.toFixed(2) }); return; }
+    colliders.push(box); bump(source, 'colliders');
+  };
+  // retângulo rotacionado -> grade de AABBs (exato se axis-aligned)
+  const addRect = (source, kind, cx, cz, w, d, rot = 0, yMin = 0, yMax = 1, opts = {}) => {
+    if (!(w > 0 && d > 0 && yMax > yMin)) return;
+    const maxSeg = opts.maxSeg ?? (yMin >= 2 ? 6 : 2.4);
+    const nx = isAxisAligned(rot) ? 1 : Math.max(1, Math.ceil(w / maxSeg));
+    const nz = isAxisAligned(rot) ? 1 : Math.max(1, Math.ceil(d / maxSeg));
+    const f = { x: cx, z: cz, rot };
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const lx = -w / 2 + (i + 0.5) * (w / nx), lz = -d / 2 + (j + 0.5) * (d / nz);
+      if (opts.skipLocal?.(lx, lz)) continue;
+      const p = framePoint(f, lx, lz);
+      pushBox(source, kind, p.x, p.z, w / nx, d / nz, rot, yMin, yMax);
+    }
+  };
+  const addCircle = (source, kind, cx, cz, r, yMin = 0, yMax = 1, rot = 0) => {
+    if (!(r > 0)) return;
+    if (r <= 0.55) { pushBox(source, kind, cx, cz, r * 2, r * 2, rot, yMin, yMax); return; }
+    addRect(source, kind, cx, cz, r * 2, r * 2 * SQRT1_2, rot, yMin, yMax);
+    addRect(source, kind, cx, cz, r * 2 * SQRT1_2, r * 2, rot, yMin, yMax);
+  };
+  const pushFloor = (source, kind, cx, cz, w, d, rot, yMax) => {
+    const f = { x: cx, z: cz, rot };
+    const corners = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]]
+      .map(([lx, lz]) => framePoint(f, lx, lz));
+    floors.push({
+      minX: Math.min(...corners.map((p) => p.x)), maxX: Math.max(...corners.map((p) => p.x)),
+      minZ: Math.min(...corners.map((p) => p.z)), maxZ: Math.max(...corners.map((p) => p.z)),
+      yMax, kind: `${source}:${kind}`,
+    });
+    bump(source, 'floors');
+  };
+  const addFloorRect = (source, kind, cx, cz, w, d, rot = 0, yMax = 0.5) => {
+    const maxSeg = yMax > 3 ? 6 : 3;
+    const nx = isAxisAligned(rot) ? 1 : Math.max(1, Math.ceil(w / maxSeg));
+    const nz = isAxisAligned(rot) ? 1 : Math.max(1, Math.ceil(d / maxSeg));
+    const f = { x: cx, z: cz, rot };
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const p = framePoint(f, -w / 2 + (i + 0.5) * (w / nx), -d / 2 + (j + 0.5) * (d / nz));
+      pushFloor(source, kind, p.x, p.z, w / nx, d / nz, rot, yMax);
+    }
+  };
+  const addFloorCircle = (source, kind, cx, cz, r, yMax, rot = 0) => {
+    if (r <= 0.8) { pushFloor(source, kind, cx, cz, r * 2, r * 2, rot, yMax); return; }
+    addFloorRect(source, kind, cx, cz, r * 2, r * 2 * SQRT1_2, rot, yMax);
+    addFloorRect(source, kind, cx, cz, r * 2 * SQRT1_2, r * 2, rot, yMax);
+  };
+  // helpers em frame local (heróis/vitrines/estação/mobília)
+  const rectIn = (source, kind, f, lx, lz, w, d, yMin, yMax, drot = 0, opts) => {
+    const p = framePoint(f, lx, lz);
+    addRect(source, kind, p.x, p.z, w, d, (f.rot ?? 0) + drot, yMin, yMax, opts);
+  };
+  const circleIn = (source, kind, f, lx, lz, r, yMin, yMax) => {
+    const p = framePoint(f, lx, lz);
+    addCircle(source, kind, p.x, p.z, r, yMin, yMax, f.rot ?? 0);
+  };
+  const floorIn = (source, kind, f, lx, lz, w, d, yMax, drot = 0) => {
+    const p = framePoint(f, lx, lz);
+    addFloorRect(source, kind, p.x, p.z, w, d, (f.rot ?? 0) + drot, yMax);
+  };
+  const floorCircleIn = (source, kind, f, lx, lz, r, yMax) => {
+    const p = framePoint(f, lx, lz);
+    addFloorCircle(source, kind, p.x, p.z, r, yMax, f.rot ?? 0);
+  };
+  // escadaria pisável: degraus-floor subindo de z0 (base) a z1 (topo)
+  const stairsIn = (source, kind, f, width, z0, z1, steps, totalH, xOff = 0) => {
+    for (let i = 0; i < steps; i++) {
+      const za = z0 + (z1 - z0) * (i / steps), zb = z0 + (z1 - z0) * ((i + 1) / steps);
+      floorIn(source, kind, f, xOff, (za + zb) / 2, width, Math.abs(zb - za) + 0.05, totalH * ((i + 1) / steps));
+    }
+  };
+
+  // ---------- 1. dressing de distrito ----------
+  // Tabela de pegadas derivada das geometrias dos builders (districts3d).
+  // Ops: R=rect(dx,dz,w,d,drot,y0,y1) C=circle(dx,dz,r,y0,y1)
+  //      F=floorRect(dx,dz,w,d,drot,y) FC=floorCircle(dx,dz,r,y)
+  const dressingOps = (it) => {
+    const s = it.s ?? 1, a = it.a ?? 0;
+    const R = (dx, dz, w, d, y1, drot = 0, y0 = 0) => ['R', dx * s, dz * s, w * s, d * s, drot, y0 * s, y1 * s];
+    const C = (dx, dz, r, y1, y0 = 0) => ['C', dx * s, dz * s, r * s, y0 * s, y1 * s];
+    const F = (dx, dz, w, d, y, drot = 0) => ['F', dx * s, dz * s, w * s, d * s, drot, y * s];
+    const FC = (dx, dz, r, y) => ['FC', dx * s, dz * s, r * s, y * s];
+    switch (it.type) {
+      case 'tent': return [R(0, 0, 2.6, 3.4, 1.7)];
+      case 'flagmast': case 'banner': return [C(0, 0, 0.14, 5.0)];
+      case 'holowall': return [C(0, 0, 0.5, 0.14)]; // painel é holograma: atravessa
+      case 'fanunit': return [C(0, 0, 1.15, 1.25)];
+      case 'tirerow': return [R(0, 0, 3.4, 0.75, 0.38)];
+      case 'bleacher': return [F(0, 0, 4.2, 0.9, 0.34), F(0, -0.85, 4.2, 0.9, 0.64), F(0, -1.7, 4.2, 0.9, 0.94)];
+      case 'ancienttree': return [C(0, 0, 0.62, 5.6)];
+      case 'boulder': return [C(0, 0, 1.05 + a * 0.15, 1.15), C(0.9, 0.55, 0.5, 0.7)];
+      case 'officerhouse': return [R(0, 0, 3.2, 2.4, 2.8)];
+      case 'stall': return [R(0, 0, 2.3, 1.4, 1.05)];
+      case 'billboard': return [C(-0.9, 0, 0.14, 3.0), C(0.9, 0, 0.14, 3.0), R(0, 0, 2.9, 0.18, 4.25, 0, 2.55)];
+      case 'burntcar': return [R(0, 0, 1.95, 1.15, 1.25)];
+      case 'deadtree': return [C(0, 0, 0.2, 2.6)];
+      case 'skeleton': return [
+        C(-1, -1, 0.24, 3.2), C(1, -1, 0.24, 3.2), C(-1, 1, 0.24, 3.2), C(1, 1, 0.24, 3.2),
+        R(0, 0, 2.5, 2.5, 1.65, 0, 1.5), R(0, 0, 2.5, 2.5, 3.2, 0, 3.05),
+        F(0, 0, 2.5, 2.5, 1.65), F(0, 0, 2.5, 2.5, 3.2)];
+      case 'collapse': return [R(0, 0, 2.4, 1.8, 1.0)];
+      case 'machinery': return [R(0, 0, 2.4, 1.6, 2.4)];
+      case 'silo': return [C(0, 0, 1.6, 5.2)];
+      case 'container': return a % 2 === 1
+        ? [R(0, 0, 6, 2.4, 2.5), R(0, 0, 6, 2.4, 5.03, 0.06, 2.5)]
+        : [R(0, 0, 6, 2.4, 2.5)];
+      case 'gazebo': return [FC(0, 0, 1.65, 0.38),
+        ...[0, 1, 2, 3, 4].map((i) => { const t = i / 6 * Math.PI * 2; return C(Math.cos(t) * 1.3, Math.sin(t) * 1.3, 0.11, 2.5, 0.38); })];
+      case 'brokenbench': return [R(0, 0, 1.9, 0.62, 0.8)];
+      case 'mangrove': return [C(0, 0, 0.38, 3.8)];
+      case 'hut': return [C(-0.9, -0.7, 0.13, 1.4), C(0.9, -0.7, 0.13, 1.4), C(-0.9, 0.7, 0.13, 1.4), C(0.9, 0.7, 0.13, 1.4),
+        R(0, 0, 2.2, 1.8, 3.6, 0, 1.4), F(0, 0, 2.2, 1.8, 1.44)];
+      case 'walkway': return [F(0, 0, 1.5, 5, 0.5)];
+      case 'labdome': return [C(0, 0, 1.6, 1.75)];
+      case 'statue': return [R(0, 0, 0.9, 0.9, 2.6)];
+      case 'totem': return [R(0, 0, 0.24, 0.24, 2.2)];
+      case 'templestep': return [F(0, 0, 4.6, 3.68, 0.55), F(0, 0, 3.5, 2.8, 1.05), F(0, 0, 2.4, 1.92, 1.5)];
+      case 'brazier': return [C(0, 0, 0.44, 1.1)];
+      case 'fallenlog': return [R(0, 0, 2.6, 0.56, 0.55, 0.3)];
+      case 'isle': return [FC(0, 0, 1.1, 0.45), C(0, 0, 0.16, 2.2)];
+      case 'brokenbridge': return [F(0, 0, 4.4, 0.95, 0.65),
+        C(-1.9, -0.35, 0.1, 0.65), C(1.9, -0.35, 0.1, 0.65), C(-1.9, 0.35, 0.1, 0.65), C(1.9, 0.35, 0.1, 0.65)];
+      case 'dune': return [F(0, 0, 4.6, 3.0, 0.45)];
+      case 'resortwall': return [R(0.45, 0, 2.9, 0.32, 0.95), C(-1.15, 0, 0.14, 2.8)];
+      case 'refinetower': return [C(0, 0, 0.64, 7.2)];
+      case 'oiltank': return [C(0, 0, 0.76, 1.25)];
+      case 'pipeline': return [R(0, 0, 3.2, 0.34, 0.62, 0.5)];
+      case 'minecart': return [R(0, 0, 1.2, 1.75, 1.25), F(0, 0, 1.35, 9, 0.16)];
+      case 'palmtree': return [C(0, 0, 0.18, 2.9)];
+      case 'palmstump': return [C(0, 0, 0.28, 0.52)];
+      case 'fallenpalm': return [R(0, 0, 3.4, 0.42, 0.52)];
+      case 'burnthut': return [R(-0.75, 0, 1.7, 0.16, 1.05), R(0.72, 0.3, 0.16, 1.4, 0.85)];
+      case 'strawhut': return [C(0, 0, 1.08, 2.5)];
+      case 'prisonwall': return [R(0, 0, 2.6, 0.34, 2.15)];
+      case 'prisonkeep': return [C(0, 0, 1.18, 4.0)];
+      case 'heli': return [R(0, -0.35, 1.15, 3.3, 1.12), R(0, 0, 2.6, 0.2, 1.3, 0, 1.16)];
+      case 'lighthouse': return [C(0, 0, 0.6, 4.25)];
+      case 'barbwire': return [R(0, 0, 2.25, 0.18, 1.15)];
+      case 'whaleribs': return [R(0, 0, 2.6, 0.45, 1.0)];
+      case 'whalefactory': return [R(0, 0, 3.0, 1.65, 1.9), C(-1.8, 0.9, 0.44, 1.3)];
+      case 'oilbarrel': return a === 2 ? [R(0, 0, 1.0, 0.68, 0.68)] : [C(0, 0, 0.35, 0.9)];
+      case 'shipwreck': return [R(0, 0, 2.85, 1.15, 1.05), C(0.4, 0, 0.12, 3.2)];
+      case 'campfire': return [C(0, 0, 0.66, 0.36)];
+      case 'rail': return [F(0, 0, 3.2, 1.7, 0.22)];
+      case 'rubble': return [C(0, 0, 0.72, 0.52)];
+      case 'smokecolumn': return [C(0, 0, 0.24, 1.05)];
+      default: return [C(0, 0, 0.5, 1.0)]; // sólido sem tabela: nunca fantasma silencioso
+    }
+  };
+  const applyOps = (source, kind, x, z, rot, ops) => {
+    const f = { x, z, rot };
+    for (const op of ops) {
+      if (op[0] === 'R') rectIn(source, kind, f, op[1], op[2], op[3], op[4], op[6], op[7], op[5]);
+      else if (op[0] === 'C') circleIn(source, kind, f, op[1], op[2], op[3], op[4], op[5]);
+      else if (op[0] === 'F') floorIn(source, kind, f, op[1], op[2], op[3], op[4], op[6], op[5]);
+      else if (op[0] === 'FC') floorCircleIn(source, kind, f, op[1], op[2], op[3], op[4]);
+    }
+  };
+  for (const it of districtDressing(layout, scenario, { density: 1 }).items) {
+    if (!SOLID_DRESSING_TYPES.has(it.type)) continue;
+    applyOps('dressing', it.type, it.x, it.z, it.rot ?? 0, dressingOps(it));
+  }
+
+  // ---------- 2. props / tráfego / dressing natural ----------
+  for (const p of propPlacements(layout, { density: 1 })) {
+    const s = p.s ?? 1;
+    if (p.type === 'lamp') addCircle('props', p.type, p.x, p.z, 0.14, 0, 5.2);
+    else if (p.type === 'barrel') addCircle('props', p.type, p.x, p.z, 0.37 * s, 0, 0.98 * s);
+    else if (p.type === 'crate') addRect('props', p.type, p.x, p.z, 0.94 * s, 0.94 * s, p.rot ?? 0, 0, 0.94 * s);
+    else if (p.type === 'sandbag') addRect('props', p.type, p.x, p.z, 1.28 * s, 0.98 * s, p.rot ?? 0, 0, 0.64 * s);
+    else if (p.type === 'barrierprop') addRect('props', p.type, p.x, p.z, 2.24 * s, 0.58 * s, p.rot ?? 0, 0, 0.98 * s);
+  }
+  for (const v of trafficPlacements(layout, { density: 1 })) {
+    if (v.type === 'van') addRect('traffic', v.type, v.x, v.z, 2.05, 5.35, v.rot ?? 0, 0, 2.6);
+    else addRect('traffic', v.type, v.x, v.z, 1.9, 4.35, v.rot ?? 0, 0, 1.28);
+  }
+  for (const p of naturalDressingPlacements(layout, { seed: `${scenario.id}:ground`, density: 1 })) {
+    const s = p.scale ?? 1;
+    if (p.type === 'stone') addCircle('natural', p.type, p.x, p.z, 0.64 * s, 0, 0.78 * s);
+    else if (p.type === 'fallenLog') addRect('natural', p.type, p.x, p.z, 2.4 * s, 0.52 * s, p.rot ?? 0, 0, 0.5 * s);
+    else if (p.type === 'stump') addCircle('natural', p.type, p.x, p.z, 0.38 * s, 0, 0.62 * s);
+  }
+
+  // ---------- 3. cidade fantasma (Barburhen) ----------
+  if (scenario.id === 'Barburhen') {
+    for (const it of ghostTownPlacements(layout, { density: 1 }).items) {
+      if (!SOLID_GHOST_TYPES.has(it.kind) || it.x === undefined) continue;
+      const s = it.scale ?? 1;
+      if (it.kind === 'rottenFence') addRect('ghosttown', it.kind, it.x, it.z, 3.2 * s, 0.24 * s, it.rot ?? 0, 0, 1.32 * s);
+      else if (it.kind === 'leaningPole') addCircle('ghosttown', it.kind, it.x, it.z, 0.2 * s, 0, 6.4 * s);
+      else if (it.kind === 'plankPile') addRect('ghosttown', it.kind, it.x, it.z, 1.85 * s, 0.78 * s, it.rot ?? 0, 0, 0.52 * s);
+    }
+  }
+
+  // ---------- 3b. pântano modelado (Priadus, Fase 12.2) ----------
+  if (scenario.id === 'Priadus') {
+    for (const it of priadusSwampPlacements(layout, { density: 1 }).items) {
+      if (!SOLID_SWAMP_TYPES.has(it.kind) || it.x === undefined) continue;
+      const s = it.scale ?? 1;
+      if (it.kind === 'fallenLog') addRect('swamp', it.kind, it.x, it.z, 3.4 * s, 0.72 * s, it.rot ?? 0, 0, 0.68 * s);
+      else if (it.kind === 'templeStone') addRect('swamp', it.kind, it.x, it.z, 1.6 * s, 1.25 * s, it.rot ?? 0, 0, 1.2 * s);
+      else if (it.kind === 'walkwayPlank') addRect('swamp', it.kind, it.x, it.z, 3.1 * s, 1.25 * s, it.rot ?? 0, 0, 0.45 * s);
+    }
+  }
+
+  // ---------- 4. natureza (prefixo Low: presente em todos os presets) ----------
+  const TRUNK = {
+    CIGKV: { r: 0.38, h: 3.4 }, Barburhen: { r: 0.42, h: 4.1 }, Priadus: { r: 0.46, h: 4.4 },
+    Ckesalth: { r: 0.38, h: 2.3 }, Arukheea: { r: 0.3, h: 5.0 },
+  }[scenario.id] ?? { r: 0.38, h: 3.4 };
+  {
+    const plan = naturePlacements(layout, scenario);
+    const low = natureCounts(scenario, NATURE_LOW);
+    const tree = (p) => addCircle('nature', 'tree', p.x, p.z,
+      TRUNK.r * (p.s ?? 1) * Math.max(p.sx ?? 1, p.sz ?? 1), 0, TRUNK.h * (p.s ?? 1) * (p.sy ?? 1));
+    plan.treeSpots.slice(0, low.trees).forEach(tree);
+    plan.denseSpots.slice(0, low.dense).forEach(tree);
+    for (const p of plan.rockSpots.slice(0, low.rocks)) {
+      addRect('nature', 'rock', p.x, p.z, 1.8 * p.rs, 1.8 * p.scaleZ, p.rotY ?? 0, 0, Math.max(0.35, 1.8 * p.rockYScale));
+    }
+  }
+
+  // ---------- 5. terminais ZEX + estação do Zu ----------
+  for (const t of terminals) addRect('terminal', 'zex', t.x, t.z, 1.16, 1.16, 0, 0, 2.05);
+  if (mode === 'train') {
+    // frame da estação: +X ao longo da rota, +Z lateral da porta
+    const f = { x: spawn.x, z: spawn.z, rot: Math.atan2(-ru.z, ru.x) };
+    floorIn('station', 'platform', f, 0, 0, 19, 25.2, 0.04);
+    for (const along of [-8.5, 0, 8.5]) for (const lat of [-11.9, 11.9]) {
+      circleIn('station', 'canopyColumn', f, along, lat, 0.34, 0, 8.9);
+    }
+    rectIn('station', 'canopy', f, 0, 0, 21, 26.4, 8.85, 9.25);
+    for (const along of [-4.25, 4.25]) for (const lat of [-12, 12]) {
+      circleIn('station', 'lightPost', f, along, lat, 0.17, 0, 3.35);
+    }
+    floorIn('station', 'dock', f, 18.1, 4.9, 12.8, 3.2, 0.52);
+    for (const along of [12.8, 23.4]) circleIn('station', 'dockColumn', f, along, 4.9, 0.27, 0.5, 3.65);
+  }
+
+  // ---------- 6. mobília de interiores ----------
+  const FURNITURE = {
+    bunk: [1.9, 0.9, 1.25], locker: [0.8, 0.5, 1.9], weaponsrack: [2, 0.36, 1.5],
+    cratestack: [2.1, 1.3, 1.6], workbench: [2.2, 0.9, 1.16], tirestack: [1.02, 1.02, 0.96],
+    toolcart: [0.9, 0.55, 0.93], targetboard: [0.34, 0.34, 1.9], shelfrack: [2.19, 0.5, 2.1],
+    palletstack: [1.25, 1.05, 0.83], barrelrow: [1.5, 1.5, 0.95], table: [1.5, 0.9, 0.81],
+    shelf: [1.17, 0.38, 1.6], planter: [0.55, 0.55, 0.92], counter: [2.2, 0.7, 0.98],
+    stool: [0.48, 0.48, 0.66], menuboard: [1.3, 0.14, 1.45], fridge: [0.65, 0.6, 1.5],
+    rubble: [1.6, 1.1, 0.5], rebar: [0.3, 0.3, 1.3], brokenbench: [1.4, 0.45, 0.47],
+    lanternpost: [0.26, 0.26, 1.95], heater: [0.6, 0.5, 1.45], hammock: [2.1, 0.7, 1.1],
+    waterdrum: [0.9, 0.9, 0.95], astralconsole: [1.4, 0.6, 1.45],
+  };
+  for (const spec of layout.dressing?.structures ?? []) {
+    const s = layout.structures[spec.index];
+    if (!s) continue;
+    for (const it of spec.items ?? []) {
+      const dim = FURNITURE[it.type] ?? [0.8, 0.8, 1.0];
+      const c = localPointToWorld(s, it.u, it.v);
+      const sc = it.s ?? 1;
+      addRect('interior', it.type, c.x, c.z, dim[0] * sc, dim[1] * sc,
+        (s.rot ?? 0) + (it.rot ?? 0), s.yMin ?? 0, (s.yMin ?? 0) + dim[2] * sc);
+    }
+  }
+
+  // ---------- 7. heróis / vitrines (worldmarks3d: coordenadas fixas) ----------
+  const faceSpawn = (x, z) => Math.atan2(spawn.x - x, spawn.z - z);
+  const corridor = () => {
+    const len = Math.hypot(spawn.x, spawn.z) || 1;
+    const u = { x: -spawn.x / len, z: -spawn.z / len };
+    const v = { x: -u.z, z: u.x };
+    return {
+      at: (along, side) => ({ x: spawn.x + u.x * along + v.x * side, z: spawn.z + u.z * along + v.z * side }),
+      u, v,
+    };
+  };
+  const tankAt = (x, z, rot) => {
+    const f = { x, z, rot };
+    rectIn('hero', 'tank', f, 0, 0, 5.2, 3.0, 0, 1.65);
+    circleIn('hero', 'tankTurret', f, 0, 0, 1.3, 1.55, 2.5);
+  };
+  const bunkerAt = (x, z, rot) => addRect('hero', 'bunker', x, z, 8.6, 6.0, rot, 0, 3.15);
+  const bandstandAt = (x, z, baseR, baseY, colR, colH) => {
+    const f = { x, z, rot: faceSpawn(x, z) };
+    floorCircleIn('hero', 'bandstandBase', f, 0, 0, baseR, baseY);
+    addCircle('hero', 'bandstandBaseSide', x, z, baseR, 0, Math.max(0.2, baseY - 0.5));
+    for (let i = 0; i < 7; i++) {
+      const t = i / 8 * Math.PI * 2;
+      circleIn('hero', 'bandstandColumn', f, Math.cos(t) * colR, Math.sin(t) * colR, 0.24, baseY, baseY + colH);
+    }
+  };
+
+  if (scenario.id === 'CIGKV') {
+    for (const [hx, hz] of [[-39, 279], [-25, 281], [-11, 279], [-14, 306], [20, 303]]) {
+      addRect('hero', 'officerHouse', hx, hz, 5, 4, faceSpawn(hx, hz), 0, 3.1);
+    }
+    { // Torre de Comando (8,285): núcleo + 4 pernas + cabine alta
+      const f = { x: 8, z: 285, rot: faceSpawn(8, 285) };
+      rectIn('hero', 'commandTowerCore', f, 0, 0, 2.4, 2.4, 0, 12);
+      for (const lx of [-2.3, 2.3]) for (const lz of [-2.3, 2.3]) rectIn('hero', 'commandTowerLeg', f, lx, lz, 0.52, 0.52, 0, 12);
+      rectIn('hero', 'commandTowerCabin', f, 0, 0, 6.8, 6.8, 12, 15.2);
+    }
+    for (const [tx, tz] of [[-9, 317], [17, 314]]) addRect('hero', 'tent', tx, tz, 4.2, 3.2, faceSpawn(tx, tz), 0, 2.4);
+    for (const [mx, mz] of [[-6, 298], [15, 296], [-17, 292], [24, 290]]) addCircle('hero', 'flagmast', mx, mz, 0.16, 0, 7);
+    for (const [bx, bz] of [[-5, 312], [14, 310], [-7, 302], [16, 300], [-4, 294], [13, 292]]) {
+      addRect('hero', 'barrier', bx, bz, 3.2, 0.84, bx < 5 ? 0.16 : -0.16, 0, 1.0);
+    }
+    for (const [cx, cz] of [[-10, 311], [13, 307], [-12, 300], [18, 297], [-2, 290], [12, 289]]) {
+      addRect('hero', 'crate', cx, cz, 1.42, 1.42, cx < 5 ? 0.28 : -0.22, 0, 1.42);
+    }
+  } else if (scenario.id === 'Barburhen') {
+    const S = Math.sqrt(5);
+    bandstandAt(-98 * S, 97 * S, 4.5, 1.0, 3.4, 5.2);
+    { // estação herói norte (0,-195S)
+      const f = { x: 0, z: -195 * S, rot: 0 };
+      rectIn('hero', 'railwayShaft', f, 0, 0, 4, 4, 0, 12);
+      floorIn('hero', 'railwayPlatform', f, 0, 7, 36, 6, 1.0);
+      rectIn('hero', 'railwayDepot', f, -13, 7, 10, 5.5, 0, 4.2);
+      circleIn('hero', 'railwayWaterTank', f, 14, 7, 2.25, 0, 5.6);
+      rectIn('hero', 'railwayZex', f, 8, 7, 0.54, 0.54, 1.0, 3.3);
+    }
+    const tankSpots = [[286, 286], [150, 150], [-60 * S, -135 * S], [-135 * S, 55 * S], [25 * S, -185 * S]];
+    const tankRots = [0.65, 2.25, 1.15, 5.35, 3.75]; // mesmas do builder (fixas p/ SSOT)
+    tankSpots.forEach(([x, z], i) => tankAt(x, z, tankRots[i]));
+    bunkerAt(316, 252, 0.45);
+    bunkerAt(-125 * S, -110 * S, 2.35);
+    const { at, u, v } = corridor();
+    const rel = (x, z) => at((x - 80) * u.x + (z - 125) * u.z, (x - 80) * v.x + (z - 125) * v.z);
+    { // vitrine: estação visitável
+      const p = at(54, -14), f = { x: p.x, z: p.z, rot: faceSpawn(p.x, p.z) };
+      floorIn('hero', 'vitrineStationPlatform', f, 0, 5, 30, 6, 1.0);
+      for (const x of [-12.5, -7.5, -2.5, 2.5, 7.5, 12.5]) circleIn('hero', 'vitrineStationPost', f, x, 7.2, 0.14, 1.0, 4.45);
+      rectIn('hero', 'vitrineStationDepot', f, -8, 0.5, 11, 5, 0, 4.1);
+      rectIn('hero', 'vitrineStationShaft', f, 10.5, -1, 3.4, 3.4, 0, 9.6);
+      circleIn('hero', 'vitrineStationTank', f, 14.8, 4.5, 2.05, 2.7, 6.6);
+      for (const [lx, lz] of [[13.6, 3.4], [16, 3.4], [13.6, 5.6], [16, 5.6]]) rectIn('hero', 'vitrineStationTankLeg', f, lx, lz, 0.26, 0.26, 0, 2.8);
+      rectIn('hero', 'vitrineStationZex', f, -1, 6.5, 0.54, 0.54, 1.0, 3.3);
+    }
+    { const p = at(36, -16); bandstandAt(p.x, p.z, 3.85, 0.9, 2.9, 4.4); }
+    for (const [x, z] of [[41.5, 99.5], [39, 111], [52, 108]]) {
+      const p = rel(x, z);
+      addRect('hero', 'bench', p.x, p.z, 2.1, 0.72, faceSpawn(p.x, p.z), 0, 1.0);
+    }
+    { const p = rel(52, 58), f = { x: p.x, z: p.z, rot: faceSpawn(p.x, p.z) + 0.3 };
+      for (const lx of [-2.4, 2.4]) for (const lz of [-2.4, 2.4]) rectIn('hero', 'skeletonPillar', f, lx, lz, 0.58, 0.58, 0, 7);
+      rectIn('hero', 'skeletonSlab', f, 0, 0, 6, 6, 3.25, 3.6);
+      rectIn('hero', 'skeletonSlab', f, 0, 0, 6, 6, 6.75, 7.1);
+      floorIn('hero', 'skeletonSlab', f, 0, 0, 6, 6, 3.6);
+      floorIn('hero', 'skeletonSlab', f, 0, 0, 6, 6, 7.1);
+    }
+    { const p = rel(66, 90); addRect('hero', 'burntCar', p.x, p.z, 3.7, 1.88, 0.85, 0, 1.45); }
+    { const p = at(78, 6); tankAt(p.x, p.z, faceSpawn(p.x, p.z) + 0.6); }
+    { const p = at(92, -16); bunkerAt(p.x, p.z, faceSpawn(p.x, p.z)); }
+    for (const [x, z] of [[30, 98], [58, 72]]) { const p = rel(x, z); addCircle('hero', 'deadTree', p.x, p.z, 0.34, 0, 4.8); }
+  } else if (scenario.id === 'Priadus') {
+    const S = linearScaleFor(scenario.id); // Fase 12.2: posições ×√5, geometria intacta
+    const temple = (cx, cz, rot, tiers, tierH, stairW, zBase, zTop) => {
+      const f = { x: cx, z: cz, rot };
+      tiers.forEach((w, i) => {
+        rectIn('hero', 'templeTier', f, 0, 0, w, w, i * tierH, (i + 1) * tierH);
+        floorIn('hero', 'templeTier', f, 0, 0, w, w, (i + 1) * tierH);
+      });
+      stairsIn('hero', 'templeStairs', f, stairW, zBase, zTop, 9, tierH);
+      return f;
+    };
+    { const f = temple(100 * S, 110 * S, Math.atan2(-100, -110), [14, 10.08, 7.26], 3, 2.6, 7.6, 1.04);
+      for (const lx of [-1.4, 1.4]) rectIn('hero', 'templeJamb', f, lx, 7.1, 0.62, 0.82, 0, 3.4);
+      for (const lx of [-4.5, 4.5]) rectIn('hero', 'templeStatue', f, lx, 8.5, 1.05, 1.05, 0, 3.6);
+    }
+    const lake = (cx, cz, rot, isles, bridges) => {
+      const f = { x: cx, z: cz, rot };
+      for (const [lx, lz, r] of isles) floorCircleIn('hero', 'lakeIsle', f, lx, lz, r, 0.5);
+      for (const [lx, lz, drot] of bridges) floorIn('hero', 'lakeBridge', f, lx, lz, 3.4, 0.95, 0.62, drot);
+      return f;
+    };
+    lake(-125 * S, -125 * S, 0, [[4, 2, 1.6], [-5, 3, 1.6], [0, -5, 1.6]], [[-10, -2, 0.5], [2, 10, 1.9]]);
+    { const f = { x: -100 * S, z: 45 * S, rot: 0 }; // matadouro
+      for (const lx of [-3, 3]) for (const lz of [-2, 2]) circleIn('hero', 'matadouroPost', f, lx, lz, 0.16, 0, 3.1);
+      rectIn('hero', 'matadouroRoof', f, 0, 0, 7.5, 5.5, 3.0, 3.3);
+      for (const lx of [-1.6, 1.6]) rectIn('hero', 'matadouroTable', f, lx, -1.2, 1.85, 0.85, 0, 0.95);
+    }
+    addCircle('hero', 'carnivorousFlora', -110 * S, -110 * S, 0.85, 0, 2.4);
+    addCircle('hero', 'carnivorousFlora', 88 * S, 118 * S, 0.85, 0, 2.4);
+    const { at } = corridor();
+    { const p = at(60, 15);
+      const f = temple(p.x, p.z, faceSpawn(p.x, p.z), [13, 9.62, 7.12], 2.6, 3, 7.2, 1.6);
+      for (const lx of [-1.5, 1.5]) rectIn('hero', 'templeJamb', f, lx, 6.6, 0.68, 0.88, 0, 3.6);
+      for (const lx of [-4.6, 4.6]) rectIn('hero', 'templeStatue', f, lx, 8.6, 1.12, 1.12, 0, 3.8);
+      for (const lx of [-3.2, 3.2]) circleIn('hero', 'templeBrazier', f, lx, 10.4, 0.58, 0, 1.25);
+      rectIn('hero', 'fallenColumn', f, -7.6, 9.2, 3.6, 0.86, 0, 0.86, 0.5);
+      rectIn('hero', 'capital', f, -5.4, 10.6, 1.05, 1.05, 0, 0.72);
+    }
+    { const p = at(38, -24);
+      const f = lake(p.x, p.z, faceSpawn(p.x, p.z),
+        [[3, 1.6, 1.35], [-3.8, 2.4, 1.35], [0, -3.8, 1.35]], [[-7.4, -1.6, 0.5], [1.6, 7.4, 1.9]]);
+      for (const [lx, lz, r] of [[9.6, 3.4, 2.4], [8.8, -4.6, 1.9], [-9.4, 4.2, 2.9], [-8.6, -5.2, 2.1], [3.2, 9.8, 1.9]]) {
+        circleIn('hero', 'coralDome', f, lx, lz, r, 0, r * 0.82);
+      }
+      for (const [lx, lz] of [[-6, 6], [6, 6], [-6, -6], [6, -6]]) circleIn('hero', 'mangrove', f, lx, lz, 0.38, 0, 4.9);
+    }
+    for (const [along, side, sc] of [[30, -9, 1.25], [44, 4, 1.45], [52, 22, 1.15], [36, 10, 1.3], [48, -14, 1.2]]) {
+      const p = at(along, side);
+      addCircle('hero', 'carnivorousFlora', p.x, p.z, 0.58 * sc, 0, 2.3 * sc);
+    }
+  } else if (scenario.id === 'Ckesalth') {
+    { const f = { x: -70, z: -130, rot: 0 }; // resort
+      rectIn('hero', 'resortMain', f, 0, 0, 18, 6, 0, 7.1);
+      circleIn('hero', 'resortColumn', f, 6, 3.6, 0.45, 0, 3.0);
+      rectIn('hero', 'resortRoofSlab', f, -6, 5.5, 6, 4, 0, 0.52, 0.4);
+      for (const [lx, lz, drot] of [[-8.5, 4, 0.45], [-11, 7, 0.9], [-11.5, 9.5, 1.35]]) {
+        rectIn('hero', 'resortWing', f, lx, lz, 5, 3, 0, 5.6, drot);
+      }
+      floorIn('hero', 'resortPool', f, 6, -6, 7, 4, 0.42);
+      rectIn('hero', 'fallenPalm', f, -13, 4, 6.5, 0.55, 0, 0.62, 0.7);
+      rectIn('hero', 'fallenPalm', f, 13, -7, 6.5, 0.55, 0, 0.62, -0.5);
+    }
+    { const f = { x: 80, z: -50, rot: 0 }; // vilarejo beduíno
+      for (const [lx, lz] of [[-8, -3], [6, -5], [11, 7]]) circleIn('hero', 'bedouinTent', f, lx, lz, 2.25, 0, 2.65);
+      circleIn('hero', 'bannerPole', f, -4, 4, 0.12, 0, 3.0);
+      circleIn('hero', 'palmStump', f, -10, 6, 0.28, 0, 0.52);
+      circleIn('hero', 'campfire', f, 0, 0, 0.7, 0, 0.38);
+    }
+    { const f = { x: -118, z: 108, rot: 0 }; // refinaria herói
+      rectIn('hero', 'pumpjack', f, -4, -4, 2.5, 1.7, 0, 2.6);
+      circleIn('hero', 'flareStack', f, 10, 6, 0.72, 0, 12.2);
+      circleIn('hero', 'oilTank', f, -8, 6, 1.85, 0, 3.3);
+      circleIn('hero', 'oilTank', f, 6, -8, 1.85, 0, 3.3);
+      rectIn('hero', 'pipeline', f, 0, 0, 6, 0.36, 0, 0.72);
+      rectIn('hero', 'pipeline', f, 2, 2, 5, 0.36, 0, 0.72, Math.PI / 2);
+    }
+    { const f = { x: 95, z: 130, rot: 0 }; // areia movediça: lápides + palmeira afundada
+      for (const [lx, lz] of [[-6, -4], [6, 5], [0, 7]]) rectIn('hero', 'gravestone', f, lx, lz, 0.94, 0.22, 0, 1.42);
+      rectIn('hero', 'sunkenPalm', f, 3, -2, 4.5, 0.5, 0, 0.9, 0.4);
+    }
+    { const f = { x: 72, z: -20, rot: faceSpawn(72, -20) }; // vitrine refinaria
+      floorIn('hero', 'refineryPad', f, 0, 0, 27, 17, 0.32);
+      for (const [lx, lz, h, r] of [[-9, -4, 15, 1.15], [-4.5, -5.5, 18, 1.3], [0, -4, 12.5, 1.0]]) {
+        circleIn('hero', 'refineryColumn', f, lx, lz, r, 0, h);
+      }
+      circleIn('hero', 'refineryChimney', f, 7.5, -5, 0.92, 0, 19.2);
+      for (const [lx, lz, r, h] of [[-8, 3, 2.4, 4], [-2.5, 4.5, 2, 3.4], [3, 3, 2.7, 4.6]]) {
+        circleIn('hero', 'refineryTank', f, lx, lz, r, 0, h);
+      }
+      // pipelines elevados: pernas finas + tubo quando baixo
+      for (const [lx, lz, len, drot, y] of [[-4.5, 0.5, 15, 0, 2.6], [4.5, -1, 9, Math.PI / 2, 3.4], [-8, -0.5, 7, Math.PI / 2, 1.4], [1, 6.8, 13, 0, 1.2]]) {
+        rectIn('hero', 'refineryPipeline', f, lx, lz, len, 0.36, Math.max(0, y - 0.2), y + 0.2, drot);
+        for (const t of [-0.42, 0, 0.42]) {
+          const px = lx + Math.cos(drot) * len * t, pz = lz - Math.sin(drot) * len * t;
+          circleIn('hero', 'refineryPipelineLeg', f, px, pz, 0.13, 0, y);
+        }
+      }
+      rectIn('hero', 'pumpjack', f, 9.5, 4, 3.7, 2.5, 0, 3.9);
+      floorCircleIn('hero', 'oilLagoon', f, -4, 12, 4.75, 0.52);
+      for (const [lx, lz, drot] of [[-13.5, 8, 0.8], [12.5, 9.5, -0.6], [-12, -8.5, 2.2]]) {
+        rectIn('hero', 'fallenPalm', f, lx, lz, 6.5, 0.55, 0, 0.62, drot);
+      }
+      for (const [lx, lz, ds] of [[13.5, -7, 1.15], [-14.5, -3, 0.95], [11, 13, 0.8]]) {
+        floorIn('hero', 'dune', f, lx, lz, 12.6 * ds, 8.4 * ds, 1.45 * ds);
+      }
+      for (const [lx, lz] of [[-12.5, 11], [12.8, 1.5]]) circleIn('hero', 'bannerPole', f, lx, lz, 0.13, 0, 5.6);
+    }
+  } else if (scenario.id === 'Arukheea') {
+    const { at } = corridor();
+    const prisonPos = at(62, 0);
+    const pf = { x: prisonPos.x, z: prisonPos.z, rot: faceSpawn(prisonPos.x, prisonPos.z) };
+    { // morro da prisão: anéis sólidos com vão na escadaria (+Z local)
+      const ring = (r, h, kind) => {
+        const n = 28;
+        for (let i = 0; i < n; i++) {
+          const t = i / n * Math.PI * 2;
+          const lx = Math.cos(t) * r, lz = Math.sin(t) * r;
+          if (lz > r * 0.82 && Math.abs(lx) < 2.4) continue; // vão da escada/portão
+          rectIn('hero', kind, pf, lx, lz, 2 * Math.PI * r / n + 0.3, 1.5, 0, h, -t + Math.PI / 2);
+        }
+      };
+      ring(12.4, 1.15, 'prisonMound');
+      ring(11.2, 2.3, 'prisonMound');
+      ring(10.2, 3.5, 'prisonMound');
+      floorCircleIn('hero', 'prisonPlateau', pf, 0, 0, 9.9, 5.22);
+      circleIn('hero', 'prisonKeep', pf, 0, 0, 4.35, 5.2, 16.4);
+      floorCircleIn('hero', 'heliPad', pf, 6.6, 0, 3.25, 5.34);
+      rectIn('hero', 'prisonHeli', pf, 6.6, 0, 2.0, 5.9, 5.34, 7.35);
+      for (const lz of [-3.2, 3.2]) circleIn('hero', 'watchtower', pf, -6.8, lz, 1.32, 5.2, 11.3);
+      rectIn('hero', 'gateWall', pf, -8.5, 11, 9, 0.64, 0, 2.45, -0.45);
+      rectIn('hero', 'gateWall', pf, 8.5, 11, 9, 0.64, 0, 2.45, 0.45);
+      rectIn('hero', 'cellWing', pf, -11.5, 5.5, 9, 3.65, 0, 5.05, -0.38);
+      rectIn('hero', 'cellWing', pf, 11.5, 5.5, 9, 3.65, 0, 5.05, 0.38);
+      for (const lx of [-2.6, 2.6]) rectIn('hero', 'gatePillar', pf, lx, 13.8, 0.94, 0.94, 0, 4.65);
+      rectIn('hero', 'gateLeafClosed', pf, -1.09, 13.8, 1.96, 0.16, 0, 3.4);
+      stairsIn('hero', 'prisonStairs', pf, 2.4, 13.1, 9.9, 9, 4.85);
+    }
+    { const p = at(70, 18), f = { x: p.x, z: p.z, rot: faceSpawn(p.x, p.z) }; // fábrica
+      rectIn('hero', 'whaleFactory', f, 0, 0, 7.5, 4.05, 0, 3.9);
+      circleIn('hero', 'factoryChimney', f, 2.6, -1.2, 0.62, 3.8, 8.6);
+      rectIn('hero', 'factoryTank', f, -4.6, 1.8, 2.25, 1.85, 0, 1.85);
+      rectIn('hero', 'factoryTank', f, -4.2, -1.6, 1.85, 1.45, 0, 1.45);
+      for (const [lx, lz] of [[4.8, 1.5], [5.6, 0.2], [4.9, -1.2]]) circleIn('hero', 'oilBarrel', f, lx, lz, 0.35, 0, 0.9);
+      for (const lx of [-6.4, -2.8]) rectIn('hero', 'gantryPost', f, lx, 1.8, 0.28, 0.28, 0, 5.05);
+      circleIn('hero', 'factoryPipe', f, 3.6, -1.2, 0.16, 0, 4.6);
+    }
+    { const p = at(76, -16), f = { x: p.x, z: p.z, rot: faceSpawn(p.x, p.z) }; // cemitério de baleias ×2,4
+      rectIn('hero', 'whaleCemetery', f, 0, 0, 6.3, 1.1, 0, 2.4);
+      circleIn('hero', 'cemeteryMast', f, 1.8, 0.8, 0.16, 0, 6.2);
+    }
+    for (const [along, side, collapsed] of [[32, 12, false], [44, -14, true]]) {
+      const p = at(along, side);
+      addCircle('hero', collapsed ? 'burntHut' : 'strawHut', p.x, p.z, 1.08, 0, 2.5);
+      const f = { x: p.x, z: p.z, rot: faceSpawn(p.x, p.z) + (collapsed ? 0.8 : -0.4) };
+      rectIn('hero', 'hutFence', f, 0, 2.1, 3.2, 0.18, 0, 0.95);
+    }
+    { // arame farpado ao redor da prisão: segmentos com vão no portão
+      const gateDir = framePoint({ x: 0, z: 0, rot: pf.rot }, 0, 1);
+      const n = 36, r = 12.8;
+      for (let i = 0; i < n; i++) {
+        const t = i / n * Math.PI * 2;
+        const dx = Math.cos(t), dz = Math.sin(t);
+        if (dx * gateDir.x + dz * gateDir.z > 0.965) continue; // vão do portão/escada
+        addRect('hero', 'prisonBarbwire', prisonPos.x + dx * r, prisonPos.z + dz * r,
+          2 * Math.PI * r / n + 0.15, 0.16, -t + Math.PI / 2, 0, 1.18);
+      }
+    }
+    { const p = at(22, -8); addRect('hero', 'foregroundRibs', p.x, p.z, 4.45, 0.75, faceSpawn(p.x, p.z) + 0.5, 0, 1.7); }
+    { const p = at(26, 10); addRect('hero', 'foregroundBarbwire', p.x, p.z, 6.85, 0.18, faceSpawn(p.x, p.z) + 1.25, 0, 1.18); }
+  }
+
+  // ---------- 8. realocação determinística de spawn/loot cobertos ----------
+  const allColliders = [...(layout.placementColliders ?? []), ...colliders];
+  const blockedAt = (x, z, margin = 0.5) => allColliders.some((b) =>
+    b.yMin < 1.0 && b.yMax > 0.55 &&
+    x > b.minX - margin && x < b.maxX + margin && z > b.minZ - margin && z < b.maxZ + margin);
+  const relocated = { botSpawns: 0, lootSpots: 0 };
+  const relocate = (list, key) => {
+    if (!Array.isArray(list)) return;
+    list.forEach((p, idx) => {
+      if (!p || !blockedAt(p.x, p.z)) return;
+      for (let ring = 1; ring <= 14; ring++) {
+        let done = false;
+        for (let k = 0; k < 16 && !done; k++) {
+          const a = (k / 16) * Math.PI * 2 + idx * 0.37;
+          const x = p.x + Math.cos(a) * ring * 1.1, z = p.z + Math.sin(a) * ring * 1.1;
+          const lim = (layout.size ?? 400) / 2 - 3;
+          if (Math.abs(x) > lim || Math.abs(z) > lim || blockedAt(x, z)) continue;
+          p.x = +x.toFixed(2); p.z = +z.toFixed(2);
+          relocated[key]++; done = true;
+        }
+        if (done) break;
+      }
+    });
+  };
+  relocate(layout.botSpawns, 'botSpawns');
+  relocate(layout.lootSpots, 'lootSpots');
+  // loot interior sob mobília sólida: move dentro da casca (nunca p/ fora)
+  relocated.interiorSpots = 0;
+  const blockedInterior = (x, z, margin) => allColliders.some((b) =>
+    b.yMin < 0.95 && b.yMax > 0.35 &&
+    x > b.minX - margin && x < b.maxX + margin && z > b.minZ - margin && z < b.maxZ + margin);
+  (layout.interiorSpots ?? []).forEach((spot, idx) => {
+    if (!spot || spot.mezzanine || !blockedInterior(spot.x, spot.z, 0.05)) return;
+    const s = layout.structures?.[spot.index];
+    for (const ring of [0.6, 1.0, 1.4, 1.8, 2.2, 2.6, 3.0, 3.6]) {
+      let done = false;
+      for (let k = 0; k < 16 && !done; k++) {
+        const a = (k / 16) * Math.PI * 2 + idx * 0.41;
+        const x = spot.x + Math.cos(a) * ring, z = spot.z + Math.sin(a) * ring;
+        if (blockedInterior(x, z, 0.15)) continue;
+        if (s) {
+          const c = Math.cos(s.rot ?? 0), sn = Math.sin(s.rot ?? 0);
+          const dx = x - s.x, dz = z - s.z;
+          const lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+          if (Math.abs(lx) > s.w / 2 - 0.4 || Math.abs(lz) > s.d / 2 - 0.4) continue;
+        }
+        spot.x = +x.toFixed(2); spot.z = +z.toFixed(2);
+        relocated.interiorSpots++; done = true;
+      }
+      if (done) break;
+    }
+  });
+
+  return { colliders, floors, counts, excluded, relocated };
+}
+
+/** Ponto dentro de algum collider sólido (teste/auditoria). */
+export function pointInColliders(colliders, x, z, margin = 0) {
+  return (colliders ?? []).some((b) => b.yMin < 1.0 && b.yMax > 0.55 &&
+    x > b.minX - margin && x < b.maxX + margin && z > b.minZ - margin && z < b.maxZ + margin);
+}

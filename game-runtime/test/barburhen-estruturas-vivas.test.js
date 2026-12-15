@@ -84,7 +84,15 @@ test('performance: draw calls visíveis no spawn caem de 1.914 p/ < 900 sem remo
   const { scene } = buildScene(SEED, 'Barburhen', null, 'low');
   const r = visibleDrawCalls(scene);
   assert.ok(r.vis < 900, `draw calls visíveis no spawn Low: ${r.vis} (antes 1.914)`);
-  assert.ok(r.totalTris <= 210000, `tris totais Low ${r.totalTris} ≤ teto 210.000 (identidade intacta)`);
+  // Re-pin registrado (união #521+#522, 2026-12-14): teto 210.000 -> 258.000.
+  // Justificativa: a colisão sólida do #522 é invariante por preset (avatar
+  // não atravessa estrutura nem no Low — veredito Lucas), então o sólido
+  // entra inteiro também no Low e a cena sobe de ~209k p/ ~252k tris; o
+  // mesmo teto já estava pinado em barburhen-construcoes-envelhecidas.
+  // Não é rebaixamento silencioso: piso >= 200.000 e draw calls < 900
+  // seguem pinados, e a leveza final é julgada pelo reteste do Lucas no
+  // moto g100 (FPS real), não por este número isolado.
+  assert.ok(r.totalTris <= 258000, `tris totais Low ${r.totalTris} ≤ teto 258.000 pós-colisão sólida (identidade intacta)`);
   assert.ok(r.totalTris >= 200000, `tris totais ${r.totalTris}: nada foi apagado p/ ganhar FPS`);
 });
 
@@ -132,13 +140,17 @@ test('HUD: escudo em solo sem vocabulário de veículo', () => {
     'ESCUDO COMBOIO 12s // ADENTRE A ZONA SEGURA');
 });
 
-test('fauna vitrine: escala de reconhecimento a 55% de resolução', () => {
+test('fauna vitrine: tamanho natural, reconhecimento por proximidade', () => {
+  // Veredito Lucas 2026-12-14 ("moscas gigantes, animais quadriculados —
+  // parecendo Roblox"): a escala de reconhecimento ≥1,4 desta frente foi
+  // REPROVADA no G100. Pin invertido com justificativa: vitrine em escala
+  // natural (≤1,05), presença por proximidade no corredor.
   const { scene } = buildScene(SEED, 'Barburhen', null, 'low');
   const showcase = [];
   scene.traverse((o) => { if (o.userData?.showcase && o.userData?.species) showcase.push(o); });
   assert.ok(showcase.length >= 4, `vitrine presente (${showcase.length})`);
   for (const body of showcase) {
     const s = body.scale.x;
-    assert.ok(s >= 1.4, `${body.userData.species} vitrine escala ${s.toFixed(2)} ≥ 1,4`);
+    assert.ok(s <= 1.05, `${body.userData.species} vitrine escala natural ${s.toFixed(2)} ≤ 1,05`);
   }
 });

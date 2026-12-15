@@ -163,8 +163,8 @@ test('Fase B Priadus · densidade do kit 57 → 92, escalada por preset (nada fl
   const medium = kitTotal(.9); // dressingFactor medium
   const high = kitTotal(1);    // dressingFactor high
   assert.equal(high.kit, 92, `kit high = 92 colocados (paridade Barburhen/CIGKV), não ${high.kit}`);
-  assert.equal(medium.kit, 90, `kit medium = 90, não ${medium.kit}`);
-  assert.equal(low.kit, 64, `kit low = 64 (≈ Barburhen low 66), não ${low.kit}`);
+  assert.equal(medium.kit, 89, `kit medium = 89 (sólido invariante), não ${medium.kit}`);
+  assert.equal(low.kit, 78, `kit low = 78 (sólidos invariantes p/ colisão), não ${low.kit}`);
   assert.ok(low.kit < medium.kit && medium.kit < high.kit, 'densidade escala por preset');
   assert.equal(high.total, 97, 'total high com ilhotas/pontes ancoradas = 97');
   // identidade explícita em contagem (high): coral, mangue, flora, templo
@@ -192,10 +192,11 @@ test('Fase B Priadus · posições canônicas (iguais em toda seed) e animadores
   const poi = worldPos(high, high.getObjectByName('priadus-vitrine-templo-antigo'));
   const lake = worldPos(high, high.getObjectByName('priadus-vitrine-lago'));
   // corredor spawn→centro: templo along 60/lateral +15, lago along 38/lateral -24
-  assert.ok(Math.abs(poi.x - -35.0) < 1.5 && Math.abs(poi.z - 82.5) < 1.5,
-    `POI em (-35, 82.5) ±1.5, não por rng (${poi.x.toFixed(1)}, ${poi.z.toFixed(1)})`);
-  assert.ok(Math.abs(lake.x - -79.7) < 1.5 && Math.abs(lake.z - 80.1) < 1.5,
-    `lago da vitrine em (-79.7, 80.1) ±1.5 (${lake.x.toFixed(1)}, ${lake.z.toFixed(1)})`);
+  // Fase 12.2: spawn 5× (-179, 280); offsets do corredor intactos
+  assert.ok(Math.abs(poi.x - -134.0) < 1.5 && Math.abs(poi.z - 237.5) < 1.5,
+    `POI em (-134, 237.5) ±1.5, não por rng (${poi.x.toFixed(1)}, ${poi.z.toFixed(1)})`);
+  assert.ok(Math.abs(lake.x - -178.7) < 1.5 && Math.abs(lake.z - 235.1) < 1.5,
+    `lago da vitrine em (-178.7, 235.1) ±1.5 (${lake.x.toFixed(1)}, ${lake.z.toFixed(1)})`);
   // animadores (água, pulso de esporos, chamas dos braseiros) sem NaN
   const marks = high.userData.worldMarks;
   assert.ok(marks.animators.length >= 3, `animadores registrados (${marks.animators.length})`);

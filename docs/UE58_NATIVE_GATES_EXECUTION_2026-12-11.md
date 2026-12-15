@@ -7,7 +7,7 @@ A branch implementa gates fail-closed para diferenciar proxy de execução nativ
 | Gate | Resultado | Evidência |
 |---|---|---|
 | Preflight estrutural UE5.8 | PASS | `0 errors`, 2 warnings esperados (`UE1031`, `UE1040`) |
-| Testes Python | PASS | `58/58` |
+| Testes Python | PASS | `60/60` |
 | Selftests EAC | PASS | resolver, smoke e unblock |
 | Runtime game-runtime | PASS | `1778 testes`, `1765 pass`, `13 skipped`, `0 fail` |
 | Build web | PASS | `npm run build` |
@@ -24,6 +24,8 @@ A branch implementa gates fail-closed para diferenciar proxy de execução nativ
 - `bootstrap_ue58_runner.sh` deixou de colocar o PAT Epic na URL do `git clone`; usa `GIT_ASKPASS` temporário.
 - `finish_ue58_runner.sh` valida os labels configurados em `RUNNER_LABELS_REQUIRED`, em vez de apenas imprimir essa configuração.
 - Foram adicionados testes determinísticos para `BLOCKED_NO_ENGINE`, `BLOCKED_NO_GPU` e `PASS` usando probes simuladas, sem depender de hardware.
+- `ue58_native_smoke.mjs` agora é executado depois do `BuildCookRun`: exige artefato cookado, `EngineAssociation=5.8`, `UnrealEditor-Cmd` e o marcador de conclusão do AutomationTest; ausência de engine retorna `BLOCKED_NO_ENGINE` com exit 2.
+- `ue58_fixed_replay.mjs` agora falha com `FAILED_ACCEPTANCE` quando o processo UE5 termina zero, mas as métricas Lumen/Nanite/Game/Render/GPU não satisfazem os limites reais.
 
 ## O que ainda exige ação externa
 
