@@ -25,7 +25,7 @@ import * as THREE from 'three';
 import { SeededRng } from '../shared/rng.js';
 import {
   plankMaterial, concreteMaterial, crateTexture, barrelMaterial,
-  palletMaterial, sandbagMaterial, signTexture,
+  palletMaterial, sandbagMaterial, signTexture, weatheredFamily, weatheredTint, weatheredVariantIndex, scaleBoxUVs,
 } from './textures3d.js';
 import { ACCENTS, MEZZ, DOOR_MECH, interiorDressing, doorMaterialOf } from './interiorsPlan.js';
 
@@ -52,14 +52,35 @@ const ST = (color, o = {}) => new THREE.MeshStandardMaterial({
 });
 
 // materiais compartilhados por build (uma cena por chamada)
-function sharedMaterials(scenario) {
+function sharedMaterials(scenario, q = {}) {
   const accent = ACCENTS[scenario.id] ?? ACCENTS.CIGKV;
+  // Envelhecimento (veredito Lucas 2026-12-14): casca de Barburhen não é
+  // caixa lisa — variantes semeadas de parede/ruína/telhado por tier, cada
+  // construção escolhe a sua por hash da âncora (buildShellHost). Outros
+  // mundos mantêm os materiais históricos.
+  const ghost = scenario.id === 'Barburhen';
+  const w = q.weathering ?? { size: 256, variants: 4, featureScale: 1 };
+  const fam = (kind, base, repeatX, extra = {}) => ghost ? weatheredFamily({
+    kind, base, size: w.size, variants: w.variants, repeatX, featureScale: w.featureScale, ...extra,
+  }) : null;
+  // mesmas famílias canônicas do world3d (texturas compartilhadas na GPU);
+  // ruína/telhado são clones tingidos da família ruin
+  const wallVariants = fam('concrete', '#8d8a84', 1) // repeat 1: escala vem do UV em metros (contrato #521);
+  const ruinBase = fam('ruin', '#948b78', 1, { rough: .97 });
+  // contrato #521 (UV em metros): variantes da casca marcadas p/ o
+  // box() aplicar scaleBoxUVs quando ghostWall.
+  const ruinVariants = ruinBase?.map((m) => weatheredTint(m, '#c4bcae')) ?? null;
+  const roofVariants = ruinBase?.map((m) => weatheredTint(m, '#655f58', { rough: .95 })) ?? null;
+  for (const m of [...(wallVariants ?? []), ...(ruinVariants ?? []), ...(roofVariants ?? [])]) m.userData.ghostWall = true;
   return {
-    wall: concreteMaterial(1.6),
-    wallIn: ST('#6b675f', { rough: .94 }),
+    wall: wallVariants?.[0] ?? concreteMaterial(1.6),
+    wallVariants,
+    wallIn: ruinVariants?.[0] ?? ST('#6b675f', { rough: .94 }),
+    ruinVariants,
     floor: ST('#57534c', { rough: .95 }),
-    floorWood: plankMaterial(1.4),
-    roof: ST('#4c4842', { rough: .92 }),
+    floorWood: plankMaterial(1.4, ghost ? { rotten: true } : {}),
+    roof: roofVariants?.[0] ?? ST('#4c4842', { rough: .92 }),
+    roofVariants,
     frame: ST('#35383d', { metal: .4, rough: .6 }),
     wood: ST('#6e5433', { rough: .9 }),
     woodDark: ST('#4e3a22', { rough: .92 }),
@@ -90,11 +111,86 @@ function sharedMaterials(scenario) {
 
 // ---- helper: caixa posicionada (menos verbosidade nos builders) ----
 function box(g, w, h, d, mat, x, y, z, ry = 0) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  const geo = new THREE.BoxGeometry(w, h, d);
+  if (mat?.userData?.ghostWall) scaleBoxUVs(geo, w, h, d); // textura em metros reais
+  const m = new THREE.Mesh(geo, mat);
   m.position.set(x, y, z); m.rotation.y = ry;
   m.castShadow = m.receiveShadow = true;
   g.add(m);
   return m;
+}
+
+// ---- fusão de meshes estáticas (performance, veredito 2026-12-14) ----
+// A cena é DRAW-CALL BOUND no celular (sonda: 1.914 meshes visíveis no
+// spawn de Barburhen Low, 1.384 só das cascas — paredes segmentadas,
+// mobília peça a peça). Tris eram irrelevantes (53k visíveis); o custo é
+// o submit por mesh. Fundir o estático por (material, shellDetail,
+// sombras) dentro de cada host corta ~85% dos submits sem remover NENHUM
+// marco/detalhe: mesma geometria, mesmos materiais, só menos draw calls.
+// Excluídos: folha de porta (anima), vidro registrado (estilhaça), meshes
+// nomeadas (contratos de teste/lookup) e instanciadas.
+export function mergeStaticMeshes(root, { exclude = null } = {}) {
+  root.updateMatrixWorld(true);
+  const rootInv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const groups = new Map();
+  const collect = [];
+  root.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || !o.geometry) return;
+    if (o.name) return;
+    if (exclude?.(o)) return;
+    collect.push(o);
+  });
+  for (const mesh of collect) {
+    const key = [mesh.material.uuid, mesh.userData.shellDetail ? 1 : 0,
+      mesh.castShadow ? 1 : 0, mesh.receiveShadow ? 1 : 0].join('|');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(mesh);
+  }
+  let merged = 0, removed = 0;
+  const m4 = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3();
+  for (const meshes of groups.values()) {
+    if (meshes.length < 2) continue;
+    const mat = meshes[0].material;
+    const wantColor = !!mat.vertexColors;
+    let total = 0;
+    const parts = meshes.map((mesh) => {
+      const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+      total += g.attributes.position.count;
+      return { mesh, g };
+    });
+    const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3);
+    const uv = new Float32Array(total * 2);
+    const col = wantColor ? new Float32Array(total * 3) : null;
+    let off = 0;
+    for (const { mesh, g } of parts) {
+      m4.multiplyMatrices(rootInv, mesh.matrixWorld);
+      nm.getNormalMatrix(m4);
+      const p = g.attributes.position, n = g.attributes.normal, t = g.attributes.uv, c = g.attributes.color;
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i).applyMatrix4(m4);
+        pos.set([v.x, v.y, v.z], (off + i) * 3);
+        if (n) { v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); nor.set([v.x, v.y, v.z], (off + i) * 3); }
+        if (t) uv.set([t.getX(i), t.getY(i)], (off + i) * 2);
+        if (col) col.set(c ? [c.getX(i), c.getY(i), c.getZ(i)] : [1, 1, 1], (off + i) * 3);
+      }
+      off += p.count;
+      g.dispose?.();
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.computeBoundingSphere();
+    const out = new THREE.Mesh(geo, mat);
+    out.castShadow = meshes[0].castShadow;
+    out.receiveShadow = meshes[0].receiveShadow;
+    if (meshes[0].userData.shellDetail) out.userData.shellDetail = true;
+    root.add(out);
+    for (const mesh of meshes) { mesh.parent?.remove(mesh); removed++; }
+    merged++;
+  }
+  return { merged, removed };
 }
 
 // ---- mobília (cada builder retorna meshes em coords locais, pivô no chão) ----
@@ -348,7 +444,7 @@ export function buildInteriors(scene, layout, scenario, q) {
   if (scene.userData.interiors) return scene.userData.interiors;
 
   const placements = interiorDressing(layout, scenario, { density: q.interiorFactor ?? 1 });
-  const mats = sharedMaterials(scenario);
+  const mats = sharedMaterials(scenario, q);
   const group = new THREE.Group();
   group.name = 'interiors';
   scene.add(group);
@@ -413,6 +509,14 @@ export function buildShellHost(s, spec, m) {
   host.position.set(s.x, s.yMin, s.z);
   host.rotation.y = s.rot ?? 0;
   const { w, d, h } = s;
+  // variante de envelhecimento DESTA construção (hash da âncora; sem
+  // variantes — outros mundos — cai nos materiais compartilhados)
+  const pickVariant = (variants, fallback) => variants
+    ? variants[weatheredVariantIndex(`shell:${s.kind}:${s.x}:${s.z}`, variants.length)]
+    : fallback;
+  const wallMat = pickVariant(m.wallVariants, m.wall);
+  const ruinMat = pickVariant(m.ruinVariants, m.wallIn);
+  const roofMat = pickVariant(m.roofVariants, m.roof);
   const T = .26;              // espessura das paredes
   const ruin = s.kind === 'ruin';
   const pavilion = s.kind === 'pavilion';
@@ -435,7 +539,7 @@ export function buildShellHost(s, spec, m) {
       face === 'front' || face === 'back' ? segLen : T,
       segH,
       face === 'front' || face === 'back' ? T : segLen,
-    ), ruin ? m.wallIn : m.wall);
+    ), ruin ? ruinMat : wallMat);
     const y = yBase + segH / 2;
     if (face === 'front') mesh.position.set(segU, y, -d / 2 + T / 2);
     if (face === 'back') mesh.position.set(segU, y, d / 2 - T / 2);
@@ -565,6 +669,9 @@ export function buildShellHost(s, spec, m) {
       leaf.add(handle);
       // sinal de abertura: folha gira PARA DENTRO do interior (−normal)
       // front/back: interior = ±Z local; left/right: interior = ∓X local
+      // Performance: painel/travessas/diagonal/maçaneta fundem por material
+      // DENTRO da folha (o pivô continua girando a folha inteira).
+      mergeStaticMeshes(leaf);
       const openSign = hingeSide * (face === 'front' || face === 'right' ? 1 : -1);
       host.userData.doorHandle = {
         id: `door-${spec.index}`,
@@ -647,21 +754,74 @@ export function buildShellHost(s, spec, m) {
   }
 
   // ---- teto ----
-  if (pavilion || h < 6) {
-    box(host, w + .5, .24, d + .5, m.roof, 0, h + .12, 0);
+  if (spec.towerStairs) {
+    // IDENTIDADE 2026-12-13 — telhado JOGÁVEL da torre de sniper: plataforma
+    // nos retângulos do plano (alçapão aberto no canto da chegada), parapeto
+    // nas bordas e banda de musgo na base (a floresta tomando a torre).
+    const ts = spec.towerStairs;
+    for (const f of ts.floors) {
+      if (f.roof) {
+        box(host, f.x1 - f.x0, .3, f.z1 - f.z0, m.floor, (f.x0 + f.x1) / 2, f.y - .15, (f.z0 + f.z1) / 2);
+      }
+    }
+    // lances como RAMPA inclinada única por lance (48 caixas de degrau
+    // custavam ~700 meshes nas 10 torres; a rampa lê escada metálica e os
+    // FLOORS pisáveis continuam sendo os degraus do plano)
+    for (const fl of ts.flights) {
+      const len = Math.hypot(ts.flightLen, fl.topY - fl.baseY);
+      const ang = Math.atan2(fl.topY - fl.baseY, ts.flightLen);
+      const midY = (fl.baseY + fl.topY) / 2 - .09;
+      let ramp;
+      if (fl.axis === 'z') {
+        ramp = box(host, fl.b1 - fl.b0, .14, len, m.steel, (fl.b0 + fl.b1) / 2, midY, (fl.a0 + fl.a1) / 2);
+        ramp.rotation.x = fl.dir > 0 ? -ang : ang;
+      } else {
+        ramp = box(host, len, .14, fl.b1 - fl.b0, m.steel, (fl.a0 + fl.a1) / 2, midY, (fl.b0 + fl.b1) / 2);
+        ramp.rotation.z = fl.dir > 0 ? ang : -ang;
+      }
+      ramp.userData.shellDetail = true; // LOD: interior some antes do casco
+      // patamar de chegada do lance (topo)
+      const last = fl.steps[fl.steps.length - 1];
+      box(host, last.x1 - last.x0, .16, last.z1 - last.z0, m.steel,
+        (last.x0 + last.x1) / 2, last.y - .08, (last.z0 + last.z1) / 2);
+    }
+    for (const c of ts.colliders) {
+      if (c.kind === 'parapet') {
+        box(host, c.x1 - c.x0, c.y1 - c.y0, c.z1 - c.z0, wallMat, (c.x0 + c.x1) / 2, (c.y0 + c.y1) / 2, (c.z0 + c.z1) / 2);
+      } else {
+        // guarda-corpo interno: corrimão + postes (collider de cintura do plano)
+        const alongZ = (c.z1 - c.z0) > (c.x1 - c.x0);
+        const len = alongZ ? c.z1 - c.z0 : c.x1 - c.x0;
+        const cx = (c.x0 + c.x1) / 2, cz = (c.z0 + c.z1) / 2;
+        const rail = box(host, alongZ ? .06 : len, .06, alongZ ? len : .06, m.steel, cx, c.y1, cz);
+        rail.userData.shellDetail = true;
+        for (let i = 0; i <= 2; i++) {
+          const t = -len / 2 + (len * i) / 2;
+          const post = box(host, .05, .55, .05, m.steel, alongZ ? cx : cx + t, c.y1 - .28, alongZ ? cz + t : cz);
+          post.userData.shellDetail = true;
+        }
+      }
+    }
+    const mossBand = new THREE.Mesh(new THREE.BoxGeometry(w + .12, .7, d + .12),
+      ST('#3e6b2e', { rough: .97, flat: true }));
+    mossBand.position.y = .35;
+    mossBand.castShadow = mossBand.receiveShadow = true;
+    host.add(mossBand);
+  } else if (pavilion || h < 6) {
+    box(host, w + .5, .24, d + .5, roofMat, 0, h + .12, 0);
   } else if (ruin) {
     // laje parcial colapsada
-    const slab = box(host, w * .42, .3, d * .38, m.roof, -w * .18, h * .8, -d * .1, .4);
+    const slab = box(host, w * .42, .3, d * .38, roofMat, -w * .18, h * .8, -d * .1, .4);
     slab.rotation.z = .1; slab.rotation.x = .08;
   } else {
     // telhado externo (h ≥ 6): replica o "cap" do world3d (que não é mais
     // desenhado p/ cascas) + forro interno fechando o teto visto pela porta
-    box(host, w + .34, .5, d + .34, m.roof, 0, h + .25, 0);
-    box(host, w - T * 2, .16, d - T * 2, m.roof, 0, h - .1, 0);
+    box(host, w + .34, .5, d + .34, roofMat, 0, h + .25, 0);
+    box(host, w - T * 2, .16, d - T * 2, roofMat, 0, h - .1, 0);
   }
 
-  // ---- luminária de teto (pavilion: pendente no telhado) ----
-  if (!ruin) {
+  // ---- luminária de teto (pavilion: pendente no telhado; torre: sem teto) ----
+  if (!ruin && !spec.towerStairs) {
     const lampY = pavilion ? h - .3 : h - .5;
     const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.15, .08, .3), m.lamp);
     lamp.position.set(0, lampY, 0);
@@ -681,6 +841,15 @@ export function buildShellHost(s, spec, m) {
 
   // Fase 26 — painéis de vidro registrados no host (world3d alimenta o registry)
   if (glassPanels.length) host.userData.glassPanels = glassPanels;
+
+  // Performance (veredito 2026-12-14, FPS 9–19 no G100): funde o estático
+  // da casca por material — a folha da porta (anima) e o vidro registrado
+  // (estilhaça) ficam fora. Geometria/material idênticos, só menos submits.
+  const doorPivot = host.userData.doorHandle?.pivot ?? null;
+  const inDoor = (o) => { let p = o; while (p) { if (p === doorPivot) return true; p = p.parent; } return false; };
+  host.userData.mergedStatic = mergeStaticMeshes(host, {
+    exclude: (o) => !!o.userData.windowId || (doorPivot && inDoor(o)),
+  });
 
   return host;
 }

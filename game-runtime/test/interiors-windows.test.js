@@ -62,8 +62,9 @@ test('windowPanelsOf: determinístico, ids únicos e 1:1 com as aberturas do dre
     assert.equal(new Set(a.map((w) => w.id)).size, a.length, `${id}: ids únicos`);
     for (const w of a) {
       assert.ok(w.id.startsWith('win-'), 'id win-<estrutura>-<k>');
-      assert.ok(w.w === 1.5 || w.w === 1.7, 'largura do vão (WINDOW_SPEC 1,5 / UPPER 1,7)');
-      assert.ok(w.y0 === 1.55 || w.y0 === 3.35, 'peitoril na banda lower/upper');
+      // vão padrão 1,5/1,7; fenda de sniper da torre 3,4 (identidade 2026-12-13)
+      assert.ok(w.w === 1.5 || w.w === 1.7 || w.w === 3.4, `largura do vão (${w.w})`);
+      assert.ok(w.y0 === 1.55 || w.y0 === 3.35 || w.y0 === 9.85, `peitoril na banda (${w.y0})`);
       assert.ok(w.y1 > w.y0, 'banda vertical válida');
       assert.equal(Math.hypot(w.nx, w.nz), 1, 'normal exterior unitária');
     }

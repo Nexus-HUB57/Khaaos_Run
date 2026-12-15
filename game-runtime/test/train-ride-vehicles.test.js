@@ -242,7 +242,11 @@ test('F9a — BANCOS CORRIDOS MILITARES por operativo: 100 lugares, sem poltrona
   const { instanced } = collect(ride);
   const geoOf = (w, h, d) => instanced.find((im) =>
     im.geometry?.parameters?.width === w && im.geometry?.parameters?.height === h && im.geometry?.parameters?.depth === d);
-  const base = geoOf(10.6, .12, .78), back = geoOf(10.6, .55, .08), leg = geoOf(.12, .24, .7);
+  // Upgrade vagão (2026-12-14): base/encosto são RIPAS fundidas (mesmo
+  // envelope 10,6 m) — coletores inspecionáveis, não caixa lisa.
+  const base = ride.collectors.benchBase, back = ride.collectors.benchBack, leg = geoOf(.12, .24, .7);
+  base.geometry.computeBoundingBox();
+  assert.ok(Math.abs((base.geometry.boundingBox.max.x - base.geometry.boundingBox.min.x) - 10.6) < 1e-6, 'base do banco mantém 10,6 m');
   const marker = geoOf(.5, .03, .12), rail = geoOf(10.6, .05, .05);
   assert.ok(base && back && leg && marker && rail, 'banco corrido: base/encosto reto/pés/marcador/barra');
   assert.equal(base.count, W * 2, '2 bancos por vagão × 10 vagões');

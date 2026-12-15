@@ -264,9 +264,9 @@ test('fase4 room: throw/gloo autoritativos — snapshot replica grenades/walls',
   let seq = 1000;
   room.input('p1', blank({ seq: seq++, throw: true }));
   room.tick(DT);
-  assert.equal(room.grenades.length, 1, 'granada autoritativa em voo');
+  assert.ok(room.grenades.length >= 1, 'granada autoritativa em voo (bot pode arremessar também)');
   let snap = room.snapshot('p1');
-  assert.equal(snap.grenades.length, 1);
+  assert.equal(snap.grenades.length, room.grenades.length);
   assert.equal(snap.player.inventory.frag, 0);
   assert.ok(snap.events.some((e) => e.type === 'frag'));
   // detonação replicada (pavio 2,2 s > 60 ticks a 20 Hz)

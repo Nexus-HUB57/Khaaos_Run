@@ -11,15 +11,18 @@ import { SeededRng } from '../shared/rng.js';
 import { getWorldLayout } from './sim3d.js';
 import { resolveScenario } from './scenarios.js';
 import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo (névoa, sombras)
-import { roadSegments, propPlacements, facadeDetails, canopyTint, trafficPlacements, naturalDressingPlacements, hasCanonicalRoads } from './detail3d.js';
+import { roadSegments, propPlacements, facadeDetails, trafficPlacements, naturalDressingPlacements, hasCanonicalRoads } from './detail3d.js';
 import { buildTrafficVehicles } from './vehicles3d.js';
 import { buildWorldMarks } from './worldmarks3d.js';
+import { buildAmbientHazards } from './hazards3d.js'; // Passo 3 — hazards ambientes visíveis por mundo
 import { buildDistrictDressing } from './districts3d.js'; // Fase 22 — cenários vivos
+import { naturePlacements, natureCounts } from './naturePlan.js'; // plano puro (colliders de tronco/pedra)
 import { buildFauna } from './fauna3d.js'; // Task 65 — fauna canônica por mundo (dedo-duro/jacarés/tubarões)
-import { buildInteriors, buildShellHost } from './interiors3d.js'; // Fase 23 — interiores reais
+import { buildBarburhenGhostTown } from './barburhenGhostTown3d.js'; // cidade fantasma: chão modelado/flora/madeira podre
+import { buildInteriors, buildShellHost, mergeStaticMeshes } from './interiors3d.js'; // Fase 23 — interiores reais
 import { buildTerrain, terrainHeightAt } from './terrain3d.js'; // Fase 23 — relevo do terreno
 import { buildLightShafts } from './lightshafts3d.js'; // Fase 24 — raios de luz pelas janelas
-import { qualityTier } from './quality3d.js';
+import { qualityTier, shadowFrustumFor } from './quality3d.js';
 import { loadGltfModel, cloneModel } from './assets3d.js';
 import { NIGHT, nightSceneState } from './skyPhase.js';
 import {
@@ -27,7 +30,7 @@ import {
   windowsTexture, crateTexture, grassBladeTexture, cloudTexture,
   roadMaterial, sidewalkMaterial, crosswalkTexture, barrelMaterial,
   sandbagMaterial, palletMaterial, signTexture, mountainTexture, contactShadowTexture,
-  biomeSurfaceProfile,
+  biomeSurfaceProfile, weatheredFamily, weatheredTint, weatheredVariantIndex, scaleBoxUVs,
 } from './textures3d.js';
 import { createLootMesh, createTerminalMesh } from './entities3d.js';
 // Fase 31 — vegetação de produção: árvores por arquétipo de mundo, arbustos
@@ -125,6 +128,64 @@ export function lightingProfile(scenarioId = '') {
   return LIGHTING_PROFILES[scenarioId] ?? LIGHTING_PROFILES.default;
 }
 
+// ---------- ATMOSFERA CANÔNICA POR MUNDO (realismo PhD) ----------
+// Auditoria P0 item 1: "mesma névoa, mesma luz, mesma LUT nos 5 mundos".
+// Os perfis de luz (F41) diferenciaram sol/hemisfério/exposição, mas o CÉU
+// seguia com halo/disco solares laranja fixos no shader, nuvens rosa-crepúsculo
+// ('#d8b8a8') em todos os mundos, estrelas visíveis de dia e a MESMA
+// densidade de névoa (0,0026) para selva de esporos, deserto de fumaça tóxica
+// e porto encoberto. Este perfil fecha a assinatura atmosférica de cada
+// mundo a partir do cânone (P1 + errata), custo zero de frame (uniforms):
+//   CIGKV     dia claro (opção A): halo branco-azulado fraco, nuvem branca,
+//             ZERO estrela de dia;
+//   Barburhen chuva ácida: halo verde-doente abafado, nuvem verde-cinza,
+//             névoa mais densa do jogo (0,0036, pinado Fase 3);
+//   Priadus   neblina de esporos: halo frio violeta-azulado, névoa densa
+//             (0,0034) MAS com piso de visibilidade — a 100 m o FogExp2
+//             cobre ~11%, nunca a tela preta do fog antigo;
+//   Ckesalth  meio-dia deserto: halo âmbar quente forte (o calor é a
+//             assinatura), nuvem fina de poeira, névoa de poeira 0,0029;
+//   Arukheea  porto cinza encoberto (errata p.38): halo quase apagado,
+//             nuvem cinza fechada e opaca, névoa marinha 0,0031 — sem o
+//             pôr-do-sol laranja que contradizia a referência.
+export const ATMOSPHERE_PROFILES = Object.freeze({
+  CIGKV: Object.freeze({
+    fogDensity: 0.0026, sunHaloColor: '#cfe4f2', sunHaloStrength: .55,
+    sunDiscColor: '#fff6e8', sunDiscStrength: 2.6,
+    cloudColor: '#ffffff', cloudOpacity: .75, starVisibility: 0,
+  }),
+  Barburhen: Object.freeze({
+    fogDensity: 0.0036, sunHaloColor: '#aebfae', sunHaloStrength: .35,
+    sunDiscColor: '#e8f0e6', sunDiscStrength: 1.2,
+    cloudColor: '#9aa79c', cloudOpacity: .9, starVisibility: 0,
+  }),
+  Priadus: Object.freeze({
+    fogDensity: 0.0034, sunHaloColor: '#8fa3cc', sunHaloStrength: .5,
+    sunDiscColor: '#dfe8ff', sunDiscStrength: 1.6,
+    cloudColor: '#5d6f63', cloudOpacity: .92, starVisibility: .35,
+  }),
+  Ckesalth: Object.freeze({
+    fogDensity: 0.0029, sunHaloColor: '#ffb36b', sunHaloStrength: 1.35,
+    sunDiscColor: '#fff0d0', sunDiscStrength: 3.2,
+    cloudColor: '#e8c9a0', cloudOpacity: .55, starVisibility: 0,
+  }),
+  Arukheea: Object.freeze({
+    fogDensity: 0.0031, sunHaloColor: '#b9c2c7', sunHaloStrength: .22,
+    sunDiscColor: '#e6ecee', sunDiscStrength: .7,
+    cloudColor: '#aeb8bd', cloudOpacity: .95, starVisibility: 0,
+  }),
+  // Desconhecidos: baseline histórica do shader (halo laranja de crepúsculo).
+  default: Object.freeze({
+    fogDensity: 0.0026, sunHaloColor: '#ff9e4d', sunHaloStrength: 1.35,
+    sunDiscColor: '#ffd999', sunDiscStrength: 3.2,
+    cloudColor: '#d8b8a8', cloudOpacity: .85, starVisibility: .5,
+  }),
+});
+
+export function atmosphereProfile(scenarioId = '') {
+  return ATMOSPHERE_PROFILES[scenarioId] ?? ATMOSPHERE_PROFILES.default;
+}
+
 // ---------- céu ----------
 function createSky(scenario) {
   const geo = new THREE.SphereGeometry(900, 32, 20);
@@ -145,6 +206,13 @@ function createSky(scenario) {
       // para o fogColor abaixo do horizonte (leitura de solo distante na névoa,
       // como em qualquer BR). Uniform sincronizado no applyNightness.
       fogColor: { value: new THREE.Color(scenario.fogColor) },
+      // Atmosfera canônica por mundo: halo/disco/estrelas do perfil do
+      // cenário (antes: laranja fixo + estrela de dia em todos os mundos).
+      sunHalo: { value: new THREE.Color(atmosphereProfile(scenario.id).sunHaloColor) },
+      sunHaloStrength: { value: atmosphereProfile(scenario.id).sunHaloStrength },
+      sunDisc: { value: new THREE.Color(atmosphereProfile(scenario.id).sunDiscColor) },
+      sunDiscStrength: { value: atmosphereProfile(scenario.id).sunDiscStrength },
+      starVisibility: { value: atmosphereProfile(scenario.id).starVisibility },
       // Fase 8 — céu dinâmico: cada pulso do Ring aprofunda a noite
       night: { value: 0 },
       nTop: { value: new THREE.Color(NIGHT.skyTop) },
@@ -158,7 +226,8 @@ function createSky(scenario) {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: `
-      uniform vec3 top, mid, horizon, sunDir, fogColor;
+      uniform vec3 top, mid, horizon, sunDir, fogColor, sunHalo, sunDisc;
+      uniform float sunHaloStrength, sunDiscStrength, starVisibility;
       uniform float night;
       uniform vec3 nTop, nMid, nHorizon;
       varying vec3 vDir;
@@ -176,12 +245,12 @@ function createSky(scenario) {
         vec3 below = fogColor * mix(.9, .25, night);
         col = mix(col, below, under);
         float sun = max(dot(normalize(vDir), sunDir), 0.0);
-        col += vec3(1.0, .62, .3) * pow(sun, 22.0) * 1.35 * (1.0 - night * 0.88);   // halo cede à noite
-        col += vec3(1.0, .85, .6) * pow(sun, 380.0) * 3.2 * (1.0 - night * 0.86);   // disco vira "lua"
+        col += sunHalo * pow(sun, 22.0) * sunHaloStrength * (1.0 - night * 0.88);   // halo do mundo, cede à noite
+        col += sunDisc * pow(sun, 380.0) * sunDiscStrength * (1.0 - night * 0.86);   // disco do mundo vira "lua"
         // estrelas — ganham peso com a noite
         vec3 sd = normalize(vDir) * 220.0;
         float star = step(0.9985, fract(sin(dot(floor(sd), vec3(12.9898, 78.233, 45.164))) * 43758.5453));
-        col += vec3(.9) * star * smoothstep(0.35, 0.9, h) * mix(.5, 1.7, night);
+        col += vec3(.9) * star * smoothstep(0.35, 0.9, h) * mix(starVisibility, 1.7, night);
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
@@ -365,11 +434,12 @@ export function centralPlazaMaterial(scenarioId) {
 function buildRoads(scene, layout, scenarioId = 'CIGKV') {
   const segments = roadSegments(layout);
   if (!segments.length) return; // Fase 58 — mundos de natureza: sem vias
-  const road = roadMaterial();
+  const degraded = scenarioId === 'Barburhen'; // cidade fantasma: via velha
+  const road = roadMaterial({ degraded });
   const surface = biomeSurfaceProfile(scenarioId);
   road.roughness = surface.asphalt;
   road.envMapIntensity = surface.env;
-  const walk = sidewalkMaterial();
+  const walk = sidewalkMaterial({ degraded });
   walk.roughness = Math.min(1, surface.concrete + .06);
   walk.envMapIntensity = surface.env;
   const group = new THREE.Group();
@@ -419,7 +489,7 @@ function buildRoads(scene, layout, scenarioId = 'CIGKV') {
   addMergedMesh(batches.sidewalk, walk, 'road-sidewalks', true);
   if (batches.crosswalk.length) {
     addMergedMesh(batches.crosswalk,
-      new THREE.MeshBasicMaterial({ map: crosswalkTexture(), transparent: true, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: crosswalkTexture(), transparent: true, depthWrite: false, opacity: degraded ? .42 : 1 }),
       'road-crosswalks');
   }
   scene.add(group);
@@ -428,20 +498,24 @@ function buildRoads(scene, layout, scenarioId = 'CIGKV') {
 // ---------- Fase 6 — fachadas detalhadas (decoro SEM colliders) ----------
 // Fase 23 — estruturas com casca (interiors3d) têm porta REAL: a porta pintada
 // da fachada é pulada; ruínas (paredes quebradas) também não recebem janelas.
-const KIND_SIGN = { barrack: 'ARMAMENTO', hangar: 'PROVING', warehouse: 'SUPRIMENTOS', building: 'CIVIC', depot: 'MUNIÇÃO', ruin: 'RUÍNA', pavilion: 'QUIOSQUE', tower: 'TORRE' };
-let _winMats = null;
-function windowBandMaterials() {
-  if (_winMats) return _winMats;
-  const base = windowsTexture();
-  _winMats = [0.6, 1.4, 2.6].map((rep) => {
+const KIND_SIGN = { barrack: 'ARMAMENTO', hangar: 'PROVING', warehouse: 'SUPRIMENTOS', building: 'CIVIC', depot: 'MUNIÇÃO', ruin: 'RUÍNA', pavilion: 'QUIOSQUE', tower: 'TORRE', hospital: 'HOSPITAL', police: 'DELEGACIA', sniper: 'SNIPER' };
+const _winMatsByKind = new Map();
+function windowBandMaterials(scenarioId = 'CIGKV') {
+  const broken = scenarioId === 'Barburhen'; // cidade fantasma: sem janela acesa
+  const key = broken ? 'broken' : 'lit';
+  if (_winMatsByKind.has(key)) return _winMatsByKind.get(key);
+  const base = windowsTexture({ broken });
+  const mats = [0.6, 1.4, 2.6].map((rep) => {
     const map = base.clone(); map.needsUpdate = true;
     map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(rep, 1);
+    if (broken) return new THREE.MeshStandardMaterial({ map, roughness: .92 });
     const em = map.clone(); em.needsUpdate = true; em.repeat.set(rep, 1);
     return new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: '#ffd28a', emissiveIntensity: .5, roughness: .8 });
   });
-  return _winMats;
+  _winMatsByKind.set(key, mats);
+  return mats;
 }
-function buildFacades(scene, layout, shellSet = null) {
+function buildFacades(scene, layout, shellSet = null, scenarioId = 'CIGKV') {
   const concreteDark = concreteMaterial(1.2);
   concreteDark.color = new THREE.Color('#56534e');
   const doorM = new THREE.MeshStandardMaterial({ color: '#2a2c30', roughness: .7, metalness: .3 });
@@ -469,11 +543,11 @@ function buildFacades(scene, layout, shellSet = null) {
         place(frame, d.face, d.u, y - .02, s, .06);
       } else if (d.kind === 'windows') {
         const bucket = d.w < 8 ? 0 : d.w < 18 ? 1 : 2;
-        m = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h), windowBandMaterials()[bucket]);
+        m = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h), windowBandMaterials(scenarioId)[bucket]);
         place(m, d.face, d.u, y, s, .08);
       } else if (d.kind === 'sign') {
         m = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h),
-          new THREE.MeshBasicMaterial({ map: signTexture(KIND_SIGN[s.kind] ?? 'SETOR'), toneMapped: false }));
+          new THREE.MeshBasicMaterial({ map: signTexture(KIND_SIGN[s.canonicalType ?? s.kind] ?? 'SETOR'), toneMapped: false }));
         place(m, d.face, d.u, y, s, .12);
       } else if (d.kind === 'ac') {
         m = new THREE.Mesh(new THREE.BoxGeometry(d.w, d.h, d.d), acM);
@@ -499,6 +573,10 @@ function buildFacades(scene, layout, shellSet = null) {
     }
     facades.add(host);
   }
+  // Performance (veredito 2026-12-14): fachada era 1 mesh por detalhe
+  // (porta/moldura/janela/AC/tanque/cano × 79 estruturas ≈ 143 submits no
+  // spawn). Funde por material — mesma geometria, ~10 draw calls.
+  mergeStaticMeshes(facades);
   scene.add(facades);
 }
 // posiciona um decore na face indicada (espaço LOCAL da estrutura)
@@ -762,13 +840,6 @@ function buildMountains(scene, scenario) {
 // ---------- Fase 22 — paletas de vegetação POR CENÁRIO ----------
 // A copa e a grama acompanham a identidade do mundo (antes: sempre oliva
 // crepuscular do CIGKV, mesmo no deserto de lava ou no arquipélago).
-const CANOPY_PALETTES = {
-  CIGKV: [0x6a7a3c, 0x59682f, 0x7d8443, 0x8a6f3c],                 // oliva crepuscular (original)
-  Barburhen: [0x3e7a34, 0x355e2f, 0x4a7a3a, 0x5d7a44],             // Fase 3 (P1.2) — MUSGO VIVO dominante (era "pinhais frios", o verde morto da auditoria F2.2)
-  Priadus: [0x2f5d43, 0x275043, 0x3a6b52, 0x4a6b3f],               // dossel pantanoso
-  Ckesalth: [0x7a6f3c, 0x8a7444, 0x6b6034, 0x6e5636],              // arbustos secos do deserto
-  Arukheea: [0x5f6f8a, 0x54647f, 0x6b7f9a, 0x7a6f9a],              // flora cinza-astral
-};
 const GRASS_TINTS = {
   CIGKV: ['#c9cfa0', '#b3bd8c'],                                   // original
   Barburhen: ['#8aa864', '#7a9a52'],                               // Fase 3 (P1.2) — capim de musgo (era "capim gélido")
@@ -776,70 +847,72 @@ const GRASS_TINTS = {
   Ckesalth: ['#c9b078', '#bfa267'],                                // capim seco dourado
   Arukheea: ['#9aa4b8', '#8a94ac'],                                // capim de cinza astral
 };
-function scenarioCanopyTint(scenario, rng) {
-  const palette = CANOPY_PALETTES[scenario.id] ?? CANOPY_PALETTES.CIGKV;
-  return palette[Math.floor(rng.next() * palette.length) % palette.length];
-}
 
 // ---------- Fase 31 — natureza: árvores/arquétipo, arbustos, pedras, nuvens ----
 // Vegetação de produção (vegetation3d): tronco com raízes e galhos, dossel
 // em blobs deformados, vento por shader e tint por instância. 2 draw calls
 // instanciadas para a floresta inteira (antes: tronco-cilindro + 3 icosaedros).
 function buildNature(scene, layout, rng, q, scenario = null) {
-  const free = (x, z, m = 4) => layout.colliders.every(c => x < c.minX - m || x > c.maxX + m || z < c.minZ - m || z > c.maxZ + m);
+  const free = (x, z, m = 4) => (layout.placementColliders ?? layout.colliders).every(c => x < c.minX - m || x > c.maxX + m || z < c.minZ - m || z > c.maxZ + m);
   const districtClear = (x, z, pad = 8) => layout.districts.every(d => Math.hypot(x - d.cx, z - d.cz) > d.r + pad);
+  // Cidade fantasma: amostragem com viés de vitrine (corredor spawn→centro
+  // + distritos). A dispersão uniforme pela arena 5× foi o que escondeu a
+  // flora na #515 — mesma contagem, presença onde o jogador pousa/caminha.
+  const focusPoint = (span) => {
+    const spawn = layout.playerSpawn ?? { x: 0, z: 0 };
+    const len = Math.hypot(spawn.x, spawn.z) || 1;
+    const ux = -spawn.x / len, uz = -spawn.z / len, vx = -uz, vz = ux;
+    if (rng.next() < .58) {
+      const along = Math.pow(rng.next(), .75) * 200;
+      const lateral = (rng.next() + rng.next() - 1) * (12 + along * .18);
+      return [spawn.x + ux * along + vx * lateral, spawn.z + uz * along + vz * lateral];
+    }
+    const dist = layout.districts[Math.floor(rng.next() * 4) % 4] ?? { cx: 0, cz: 0, r: 120 };
+    const a = rng.next() * Math.PI * 2, r = Math.sqrt(rng.next()) * dist.r * .95;
+    return [dist.cx + Math.cos(a) * r, dist.cz + Math.sin(a) * r];
+  };
 
   // ---- árvores (arquétipo por mundo — identidade W1-W4) ----
   // T71 — densidade pela IDENTIDADE do mundo: Priadus é "A Floresta da
   // Escuridão" (64 × 1 = savana era risível). InstancedMesh mantém o custo
   // em 2 draw calls independentemente do número de árvores (contrato T70).
-  const treeDensity = scenario?.treeDensity ?? 1;
-  const treeSpacing = treeDensity > 3 ? 3.4 : 5.5; // floresta densa: copa pode encostar
-  const TREES = Math.min(700, Math.max(8, Math.round(64 * q.treeFactor * treeDensity)));
+  // Fase 12.1 — natureza acompanha o VÃO do mundo (antes presa no quadrado
+  // 1× de ±196 m do centro). Contagem: árvores (~850 tris) e arbustos
+  // (~400 tris) ficam 1× espalhados pela arena — ×área estourava o teto
+  // de tris do Low (305k vs 152k medidos) e o FPS do celular; scrub e
+  // pedras, baratos em tris, multiplicam pela área.
+  const areaScale = linearScaleFor(scenario?.id) ** 2;
+  const span = (layout.size ?? 400) - 8;
+  const counts = natureCounts(scenario, q);
+  const plan = naturePlacements(layout, scenario);
   const shadowSpots = []; // Fase 7 — sombras de contato da natureza
   const seedBase = `${scenario?.id ?? 'CIGKV'}`.split('').reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
   const archetype = treeArchetypeFor(scenario?.id ?? 'CIGKV');
-  const treeSpots = [];
-  let ti = 0, guard = 0;
-  while (ti < TREES && guard++ < 600) {
-    const x = (rng.next() - .5) * 392, z = (rng.next() - .5) * 392;
-    if (!free(x, z) || !districtClear(x, z) || treeSpots.some((p) => Math.hypot(x - p.x, z - p.z) < treeSpacing)) continue;
-    const s = .8 + rng.next() * .7;
-    shadowSpots.push({ x, y: terrainHeightAt(x, z, scenario?.id), z, sizeX: 3.1 * s, sizeZ: 2.35 * s });
-    treeSpots.push({
-      x, y: terrainHeightAt(x, z, scenario?.id), z, s,
-      sx: .87 + rng.next() * .26, sy: .92 + rng.next() * .20, sz: .87 + rng.next() * .26,
-      rot: rng.next() * Math.PI * 2, tilt: (rng.next() - .5) * .1,
-      tint: scenario ? scenarioCanopyTint(scenario, rng) : canopyTint(rng),
-      trunkTint: rng.next() < .5 ? '#6b5433' : '#7a6140',
-    });
-    ti++;
-  }
+  const treeSpots = plan.treeSpots.slice(0, counts.trees)
+    .map((p) => ({ ...p, y: terrainHeightAt(p.x, p.z, scenario?.id) }));
+  for (const p of treeSpots) shadowSpots.push({ x: p.x, y: p.y, z: p.z, sizeX: 3.1 * p.s, sizeZ: 2.35 * p.s });
   const field = buildTreeField({ archetype, seed: seedBase + 1, spots: treeSpots });
   scene.add(field.trunks, field.canopies);
   scene.userData.treeSpotCount = treeSpots.length;
 
   // ---- arbustos (clusters de 5 blobs — Fase 31; tint por instância) ----
-  const BUSH = Math.max(6, Math.round(40 * q.bushFactor));
-  const bushSpots = [];
-  let bi = 0; guard = 0;
-  while (bi < BUSH && guard++ < 400) {
-    const x = (rng.next() - .5) * 380, z = (rng.next() - .5) * 380;
-    if (!free(x, z, 2.5) || !districtClear(x, z, 3)) continue;
-    const tintHex = scenario
-      ? '#' + new THREE.Color(scenarioCanopyTint(scenario, rng)).multiplyScalar(.78).getHexString()
-      : '#45542c';
-    bushSpots.push({
-      x, y: terrainHeightAt(x, z, scenario?.id), z,
-      s: .75 + rng.next() * .6, rot: rng.next() * Math.PI * 2, tint: tintHex,
-    });
-    bi++;
-  }
-  const bushes = buildBushField({ seed: seedBase + 2, spots: bushSpots });
+  // IDENTIDADE Barburhen 2026-12-13: arbusto é musgo tomando a cidade —
+  // ×2,2 em contagem com blob detail 0 (~100 tris vs ~400) e plantio
+  // TAMBÉM dentro dos distritos (antes districtClear deixava o primeiro
+  // quadro no Industrial sem vegetação baixa nenhuma).
+  const barburhen = scenario?.id === 'Barburhen';
+  const bushSpots = plan.bushSpots.slice(0, counts.bushes).map((p) => ({
+    x: p.x, y: terrainHeightAt(p.x, p.z, scenario?.id), z: p.z, s: p.s, rot: p.rot,
+    tint: p.tintRaw != null
+      ? '#' + new THREE.Color(p.tintRaw).multiplyScalar(.78).getHexString()
+      : '#45542c',
+  }));
+  const bushes = buildBushField({ seed: seedBase + 2, spots: bushSpots, detail: barburhen ? 0 : 1 });
   scene.add(bushes);
+  // sem avoidSpots: o placement precisa ser o MESMO que a sim usa p/
+  // derivar colliders de pedra/tronco (SSOT) — pedra sob copa é aceitável.
   const groundDressingSpots = naturalDressingPlacements(layout, {
     seed: `${scenario?.id ?? 'CIGKV'}:ground`, density: q.rockFactor,
-    avoidSpots: [...treeSpots, ...bushSpots],
   }).map((p) => ({ ...p, y: terrainHeightAt(p.x, p.z, scenario?.id) }));
   const groundDressing = buildNaturalDressingField({ placements: groundDressingSpots, seed: seedBase + 3 });
   scene.add(groundDressing.group);
@@ -864,10 +937,27 @@ function buildNature(scene, layout, rng, q, scenario = null) {
   shadowSpots.push(...bushShadows);
   scene.userData.bushShadowSpots = bushShadows;   // inspeção/teste (padrão propPlacements)
 
-  // Barburhen — vegetação baixa fria, crescendo entre concreto e pátios.
+  // IDENTIDADE Barburhen 2026-12-13 — FLORESTA TOMANDO A CIDADE: campo
+  // denso de pinheiros LOD (blob detail 0, ~180 tris/árvore vs ~950 do
+  // herói) plantado DENTRO e fora dos distritos. A 12.1 deixou árvores em
+  // contagem 1× fora dos distritos pelo teto de tris; com LOD a arena 5×
+  // ganha massa verde sem estourar o Low (medido no probe da frente).
+  if (barburhen) {
+    const denseSpots = plan.denseSpots.slice(0, counts.dense)
+      .map((p) => ({ ...p, y: terrainHeightAt(p.x, p.z, scenario.id) }));
+    for (const p of denseSpots) shadowSpots.push({ x: p.x, y: p.y, z: p.z, sizeX: 3.1 * p.s, sizeZ: 2.35 * p.s });
+    const dense = buildTreeField({ archetype, seed: seedBase + 11, spots: denseSpots, detail: 0 });
+    dense.trunks.name = 'barburhen-dense-trunks';
+    dense.canopies.name = 'barburhen-dense-canopies';
+    scene.add(dense.trunks, dense.canopies);
+    (scene.userData.swayMats ??= []).push(dense.canopies.material);
+    scene.userData.denseTreeCount = denseSpots.length;
+  }
+
+  // Barburhen — mato de musgo crescendo entre concreto e pátios.
   // Planos cruzados com vento por shader mantêm a silhueta orgânica.
   if (scenario?.id === 'Barburhen') {
-    const SCRUB = Math.round(150 * q.treeFactor);
+    const SCRUB = Math.round(228 * q.treeFactor * areaScale); // cidade fantasma: menos, maiores e no corredor
     const scrubGeo = new THREE.PlaneGeometry(.9, 1.35);
     const scrubTex = grassBladeTexture();
     const scrubMats = ['#5d7a34', '#4a6b2f'].map((color) => { // Fase 3 (P1.2) — mato de musgo vivo (era cinza-esverdeado frio)
@@ -884,11 +974,20 @@ function buildNature(scene, layout, rng, q, scenario = null) {
     // próprio campo em BANDAS DE DISTÂNCIA: cheio perto, raleio suave, zero
     // no horizonte (o disco a 200 m era moiré — agora morre antes do fog).
     const scrubShadowSpots = [];
-    let si = 0; guard = 0;
+    // sombra duplicada não: scrub não nasce sobre spot já ancorado no lote
+    // estático (árvore/arbusto/clutter) — o disco dele vive na banda F39.
+    const staticShadowKeys = new Set(shadowSpots.map((p) => `${p.x.toFixed(2)}|${p.z.toFixed(2)}`));
+    let si = 0, guard = 0;
     while (si < SCRUB && guard++ < SCRUB * 14) {
-      const x = (rng.next() - .5) * 392, z = (rng.next() - .5) * 392;
-      if (!free(x, z, 1.8) || !districtClear(x, z, 4)) continue;
-      const s = .55 + rng.next() * .8;
+      const [x, z] = si < SCRUB * .62
+        ? focusPoint(span)
+        : [(rng.next() - .5) * span, (rng.next() - .5) * span];
+      // identidade: mato DENTRO dos distritos também (musgo na cidade);
+      // só a fração externa respeita o districtClear histórico
+      if (!free(x, z, 1.8)) continue;
+      if (staticShadowKeys.has(`${x.toFixed(2)}|${z.toFixed(2)}`)) continue;
+      if (si % 20 >= 11 && !districtClear(x, z, 4)) continue;
+      const s = .78 + rng.next() * .85;
       scrubShadowSpots.push({
         x, z, rot: 0, size: 1.05 * s,
         // ancoragem no RELEVO (contrato F37 do capim): lift 12mm embutido —
@@ -916,23 +1015,19 @@ function buildNature(scene, layout, rng, q, scenario = null) {
   }
 
   // ---- pedras ----
-  const ROCKS = Math.max(6, Math.round(40 * q.rockFactor));
+  const ROCKS = counts.rocks;
   const rockGeo = new THREE.DodecahedronGeometry(.9, 0);
   const rockMat = new THREE.MeshStandardMaterial({ color: '#7d766c', roughness: .92, flatShading: true });
   const rocks = new THREE.InstancedMesh(rockGeo, rockMat, ROCKS);
   rocks.castShadow = rocks.receiveShadow = true;
   const rockDummy = new THREE.Object3D();
-  let ri = 0; guard = 0;
-  while (ri < ROCKS && guard++ < 400) {
-    const x = (rng.next() - .5) * 390, z = (rng.next() - .5) * 390;
-    if (!free(x, z, 3) || !districtClear(x, z, 2)) continue;
-    const rs = .5 + rng.next() * .9;
-    const groundY = terrainHeightAt(x, z, scenario?.id);
-    const rockYScale = .35 + rng.next() * .5;
-    shadowSpots.push({ x, y: groundY, z, sizeX: 1.5 * rs, sizeZ: 1.25 * rs });
-    rockDummy.position.set(x, groundY + .9 * rockYScale, z);
-    rockDummy.scale.set(rs, rockYScale, .5 + rng.next() * .9);
-    rockDummy.rotation.set(rng.next() * .4, rng.next() * Math.PI * 2, rng.next() * .4);
+  let ri = 0;
+  for (const p of plan.rockSpots.slice(0, ROCKS)) {
+    const groundY = terrainHeightAt(p.x, p.z, scenario?.id);
+    shadowSpots.push({ x: p.x, y: groundY, z: p.z, sizeX: 1.5 * p.rs, sizeZ: 1.25 * p.rs });
+    rockDummy.position.set(p.x, groundY + .9 * p.rockYScale, p.z);
+    rockDummy.scale.set(p.rs, p.rockYScale, p.scaleZ);
+    rockDummy.rotation.set(p.rotX, p.rotY, p.rotZ);
     rockDummy.updateMatrix();
     rocks.setMatrixAt(ri++, rockDummy.matrix);
   }
@@ -949,9 +1044,12 @@ function buildNature(scene, layout, rng, q, scenario = null) {
 
   // ---- nuvens de crepúsculo ----
   const cloudTex = cloudTexture();
+  // Nuvem com a cor do clima canônico do mundo (antes: rosa-crepúsculo
+  // '#d8b8a8' igual na selva, no deserto e no porto cinza).
+  const atmo = atmosphereProfile(scenario?.id);
   const cloudMat = new THREE.MeshBasicMaterial({
-    map: cloudTex, transparent: true, depthWrite: false, opacity: .85,
-    color: '#d8b8a8',
+    map: cloudTex, transparent: true, depthWrite: false, opacity: atmo.cloudOpacity,
+    color: atmo.cloudColor,
   });
   const cloudGroup = new THREE.Group();
   for (let i = 0; i < q.cloudCount; i++) {
@@ -972,10 +1070,117 @@ function buildNature(scene, layout, rng, q, scenario = null) {
 // Barburhen mantém 0,0036/linear). Sem isso, o mapa 5× maior ficaria com a
 // borda ilegível (a névoa a 380 m seria 3,4× mais densa que a 170 m).
 export function fogDensityFor(scenarioId) {
-  return (scenarioId === 'Barburhen' ? 0.0036 : 0.0026) / linearScaleFor(scenarioId);
+  // Densidade-base do perfil atmosférico do mundo (CIGKV 0,0026 e
+  // Barburhen 0,0036 pinados desde a Fase 12/3; Priadus/Ckesalth/Arukheea
+  // ganham a assinatura própria — esporos, poeira e névoa marinha).
+  return atmosphereProfile(scenarioId).fogDensity / linearScaleFor(scenarioId);
 }
 
 // ---------- mundo completo ----------
+
+// Offset do sol em relação ao alvo (jogador): direção CANÔNICA do cenário
+// (sunDir × 300 — sol alto CIGKV/Barburhen/Ckesalth da errata P1); mundos
+// sem sunDir mantêm a posição histórica. O main3d preserva este offset ao
+// acompanhar o jogador — antes ele sobrescrevia todos os mundos com o
+// mesmo sol baixo (-160,160,-240), contradizendo o céu e o cânone.
+export function sunOffsetFor(scenarioId = 'CIGKV') {
+  const scenario = resolveScenario(scenarioId);
+  if (scenario.sunDir) return { x: scenario.sunDir.x * 300, y: scenario.sunDir.y * 300, z: scenario.sunDir.z * 300 };
+  return { x: -160, y: 60, z: -240 };
+}
+
+// Âncora do volume de sombra com SNAP de texel: sem snap, o volume desliza
+// continuamente com o jogador e as bordas de sombra "nadam" (shimmer).
+// Arredondar a âncora à grade do texel mantém cada texel preso ao mundo;
+// o deslocamento máximo é meio texel (<6 cm), invisível no gameplay.
+export function shadowAnchorFor(x, z, quality = 'high') {
+  const { texel } = shadowFrustumFor(quality);
+  return { x: Math.round(x / texel) * texel, z: Math.round(z / texel) * texel, texel };
+}
+
+// Aplica o frustum do tier à câmera de sombra do sol (build + troca de tier).
+export function applyShadowFrustum(sun, quality = 'high') {
+  const f = shadowFrustumFor(quality);
+  sun.shadow.mapSize.set(f.mapSize, f.mapSize);
+  sun.shadow.camera.left = -f.radius; sun.shadow.camera.right = f.radius;
+  sun.shadow.camera.top = f.radius; sun.shadow.camera.bottom = -f.radius;
+  sun.shadow.camera.near = f.near; sun.shadow.camera.far = f.far;
+  sun.shadow.camera.updateProjectionMatrix();
+  return f;
+}
+
+
+// CIDADE FANTASMA — causa nº 1 do "não vi nada" (auditoria 2026-12-13):
+// campos InstancedMesh vivem na origem com geometria pequena; o passe de
+// culling mede a distância até a origem e escondia o campo INTEIRO a
+// >110 m do centro — spawn e fecho de Barburhen ficam a ~330 m. A #515
+// densificou o invisível. Correção por técnica: dividir campos grandes
+// em células de 150 m com posição real; cull/frustum voltam a decidir
+// por célula e só o entorno submete. Tris idênticos, identidade visível.
+export function chunkInstancedFields(scene, cellSize = 150) {
+  scene.updateMatrixWorld(true);
+  const targets = [];
+  scene.traverse((o) => {
+    if (!o.isInstancedMesh || o.count < 24 || !o.parent) return;
+    for (let a = o; a; a = a.parent) if (a.userData?.noCull) return; // marcos/avatares intactos
+    const pe = o.parent.matrixWorld.elements;
+    const parentIdentity = Math.abs(pe[12]) < .01 && Math.abs(pe[13]) < .01 && Math.abs(pe[14]) < .01
+      && Math.abs(pe[0] - 1) < .01 && Math.abs(pe[5] - 1) < .01 && Math.abs(pe[10] - 1) < .01;
+    if (!parentIdentity) return;
+    const arr = o.instanceMatrix.array;
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (let i = 0; i < o.count; i++) {
+      const x = arr[i * 16 + 12], z = arr[i * 16 + 14];
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+    if (Math.max(maxX - minX, maxZ - minZ) < cellSize * 1.1) return;
+    targets.push(o);
+  });
+  let created = 0;
+  for (const mesh of targets) {
+    const arr = mesh.instanceMatrix.array;
+    const cells = new Map();
+    for (let i = 0; i < mesh.count; i++) {
+      const x = arr[i * 16 + 12], z = arr[i * 16 + 14];
+      const key = `${Math.floor(x / cellSize)},${Math.floor(z / cellSize)}`;
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(i);
+    }
+    if (cells.size < 2) continue;
+    const parent = mesh.parent;
+    for (const [key, indices] of cells) {
+      const [gx, gz] = key.split(',').map(Number);
+      const cx = (gx + .5) * cellSize, cz = (gz + .5) * cellSize;
+      const chunk = new THREE.InstancedMesh(mesh.geometry, mesh.material, indices.length);
+      chunk.name = mesh.name;
+      chunk.position.set(cx, 0, cz);
+      chunk.castShadow = mesh.castShadow;
+      chunk.receiveShadow = mesh.receiveShadow;
+      chunk.renderOrder = mesh.renderOrder;
+      chunk.frustumCulled = false; // quem decide é o cull por distância/célula
+      chunk.userData = { ...mesh.userData, instancedChunk: true, cell: key };
+      const out = chunk.instanceMatrix.array;
+      indices.forEach((src, dst) => {
+        out.set(arr.subarray(src * 16, src * 16 + 16), dst * 16);
+        out[dst * 16 + 12] -= cx;
+        out[dst * 16 + 14] -= cz;
+      });
+      chunk.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) {
+        chunk.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(indices.length * 3), 3);
+        const src = mesh.instanceColor.array;
+        indices.forEach((sIdx, dIdx) => chunk.instanceColor.array.set(src.subarray(sIdx * 3, sIdx * 3 + 3), dIdx * 3));
+        chunk.instanceColor.needsUpdate = true;
+      }
+      parent.add(chunk);
+      created++;
+    }
+    parent.remove(mesh);
+  }
+  return created;
+}
+
 export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality = 'high') {
   const scenario = resolveScenario(scenarioId);
   const q = qualityTier(quality);
@@ -998,21 +1203,17 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // Exposição e IBL vão no userData p/ o main3d (ACES) e o nightBase capturar.
   const lp = lightingProfile(scenario.id);
   scene.userData.lighting = lp;
+  scene.userData.atmosphere = atmosphereProfile(scenario.id);
   const sun = new THREE.DirectionalLight(lp.sunColor, lp.sunIntensity);
   // Errata P1 (opção A): o sol do CIGKV é ALTO — a direcional acompanha o
   // sunDir do cenário; os demais mundos mantêm a posição histórica.
-  if (scenario.sunDir) sun.position.set(scenario.sunDir.x * 300, scenario.sunDir.y * 300, scenario.sunDir.z * 300);
-  else sun.position.set(-160, 60, -240);
+  const sunOff = sunOffsetFor(scenario.id);
+  sun.position.set(sunOff.x, sunOff.y, sunOff.z);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize);
-  // Fase 12: o volume de sombra cobre a arena do mundo (far 700 → 1565 m e
-  // ortho ±150 → ±335 m no CIGKV). O mapa de sombra mantém a resolução — a
-  // densidade de texel cai ~2,2× (0,15 → 0,33 m/texel a 2048), aceitável
-  // para o piloto; a Fase 11 (orçamento de performance) reavalia.
-  sun.shadow.camera.near = 10; sun.shadow.camera.far = Math.round(700 * linearScaleFor(scenario.id));
-  const S = Math.round(150 * linearScaleFor(scenario.id));
-  sun.shadow.camera.left = -S; sun.shadow.camera.right = S;
-  sun.shadow.camera.top = S; sun.shadow.camera.bottom = -S;
+  // Volume de sombra POR TIER centrado na ação (o sol acompanha o jogador):
+  // ±60/80/100 m em vez da arena inteira (±150/±335 m) — texel até ~5× mais
+  // denso no CIGKV high (0,33 → 0,098 m) sem custo extra de GPU.
+  scene.userData.shadowFrustum = applyShadowFrustum(sun, quality);
   // F41 — normalBias mata acne nas cápsulas curvas dos personagens; o bias
   // negativo cai pela metade (peter-panning menor nas bases dos props).
   sun.shadow.bias = lp.shadowBias;
@@ -1030,7 +1231,17 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
 
   // ---- terreno (Fase 23: relevo por elevação FORA da área jogável; plano
   // jogável permanece y=0 exato — entidades/sombras/loot intactos) ----
-  const ground = buildTerrain(scenario);
+  // IDENTIDADE 2026-12-13 — segmentos do terreno por tier: o relevo vive
+  // FORA da área jogável (plano exato dentro); low 96→64 segmentos libera
+  // ~10k tris p/ densificar Barburhen sem apagar marco (regra dura).
+  // Cidade fantasma: o relevo vive FORA da área jogável (plano exato
+  // dentro), então Barburhen financia a microgeometria do primeiro quadro
+  // com segmentos de horizonte (low 64→44, medium 96→64) — técnica, nunca
+  // remoção de marco. High mantém 96.
+  const terrainSegments = scenario.id === 'Barburhen'
+    ? (q.grassFactor <= .35 ? 44 : q.grassFactor < 1 ? 64 : 96)
+    : (q.grassFactor <= .35 ? 64 : 96);
+  const ground = buildTerrain(scenario, { segments: terrainSegments });
   scene.add(ground);
 
   // praça central — Fase 58: asfalto APENAS nos mundos urbanos (cânon README);
@@ -1052,6 +1263,10 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
 
   // ---- estruturas ----
   const surface = biomeSurfaceProfile(scenario.id);
+  // Cidade fantasma (vereditos 2026-12-14, união #521+#522): a parede de
+  // Barburhen é a família weathered (abaixo) com UV em metros reais
+  // (userData.ghostWall + scaleBoxUVs) — concreto genérico aqui é só o
+  // baseline dos outros mundos, sobrescrito em Barburhen.
   const concrete = concreteMaterial(2.2);
   const concrete2 = concreteMaterial(1.4);
   const metalRust = metalMaterial('#7a4a2b');
@@ -1062,7 +1277,7 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   for (const m of [metalRust, metalBlue, metalGreen, metalGray]) {
     m.roughness = surface.metal; m.metalness = surface.metalness; m.envMapIntensity = surface.env;
   }
-  const winTex = windowsTexture();
+  const winTex = windowsTexture({ broken: scenario.id === 'Barburhen' });
   const crateTex = crateTexture();
 
   const mats = {
@@ -1079,9 +1294,49 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
     silo: metalGray,
     pavilion: metalGreen,
     monolith: (() => { const m = metalBlue.clone(); m.roughness = .4; m.metalness = .6; m.emissive = new THREE.Color('#1a2e3a'); m.emissiveIntensity = .5; return m; })(),
-    building: new THREE.MeshStandardMaterial({ map: winTex, roughness: .8, emissive: '#ffd28a', emissiveMap: winTex, emissiveIntensity: .55 }),
+    building: scenario.id === 'Barburhen'
+      ? new THREE.MeshStandardMaterial({ map: winTex, roughness: .92 }) // fantasma: nada aceso
+      : new THREE.MeshStandardMaterial({ map: winTex, roughness: .8, emissive: '#ffd28a', emissiveMap: winTex, emissiveIntensity: .55 }),
   };
   const containerMats = [metalRust, metalBlue, metalGreen, metalGray];
+
+  // ---- envelhecimento das construções (veredito Lucas 2026-12-14) ----
+  // SÓ Barburhen: cada família ganha N variantes semeadas (N/tamanho por
+  // tier) e cada estrutura escolhe a sua por hash da âncora — vizinhas não
+  // repetem mancha/rachadura/musgo. Zero geometria nova: só textura.
+  // Outros mundos mantêm os materiais históricos (frente é de Barburhen).
+  let containerWeathered = null;
+  if (scenario.id === 'Barburhen') {
+    const w = q.weathering ?? { size: 256, variants: 4, featureScale: 1 };
+    const fam = (kind, base, repeatX, extra = {}) => weatheredFamily({
+      kind, base, size: w.size, variants: w.variants, repeatX, featureScale: w.featureScale, ...extra,
+    });
+    const tinted = (family, color, extra) => family.map((m) => weatheredTint(m, color, extra));
+    const concreteFam = fam('concrete', '#8d8a84', 1) // repeat 1: escala vem do UV em metros (contrato #521);
+    const ruinFam = fam('ruin', '#948b78', 1, { rough: .97 });
+    const metalFam = fam('metal', '#b0aca6', 1.8, { rough: .66, metal: .3 });
+    // contrato #521: parede fantasma = UV em metros reais (scaleBoxUVs
+    // nos boxes/caps), marcado nas famílias e nos clones tingidos.
+    mats.barrack = mats.tower = mats.wall = concreteFam;
+    mats.hangar = mats.barrier = tinted(concreteFam, '#b3aca0');
+    for (const m of [...concreteFam, ...ruinFam, ...mats.hangar]) m.userData.ghostWall = true;
+    mats.ruin = ruinFam;
+    mats.warehouse = mats.silo = tinted(metalFam, '#6a7076', { rough: .62 });
+    mats.depot = tinted(metalFam, '#a06844', { rough: .7 });
+    mats.pavilion = tinted(metalFam, '#5c6e54', { rough: .72, metal: .22 });
+    mats.building = Array.from({ length: w.variants }, (_, v) => {
+      const map = windowsTexture({ broken: true, seed: `barburhen:building:${v}` });
+      map.repeat.set(2, 1);
+      return new THREE.MeshStandardMaterial({ map, roughness: .94 });
+    });
+    containerWeathered = ['#a06844', '#466a84', '#527a52', '#5c6066']
+      .map((color) => tinted(metalFam, color));
+    scene.userData.weathering = { size: w.size, variants: w.variants, featureScale: w.featureScale };
+  }
+  // material (possivelmente família de variantes) resolvido por construção
+  const matFor = (s, entry) => Array.isArray(entry)
+    ? entry[weatheredVariantIndex(`${seed}:${s.kind}:${s.x}:${s.z}`, entry.length)]
+    : entry;
 
   // Fase 6 — envmap coerente com o céu do cenário (antes: RoomEnvironment genérico)
   if (renderer) {
@@ -1123,6 +1378,9 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
       return band;
     },
   });
+  // Barburhen cidade fantasma: chão modelado, flora dominante, madeira
+  // apodrecida e envelhecimento das estruturas (só Barburhen, só visual).
+  buildBarburhenGhostTown(scene, layout, scenario, q);
   // Task 65 — fauna canônica por mundo: ratos/gaivotas/gafanhotos/mosquitos
   // (dedo-duro do README), jacarés (Priadus), tubarões + esqueletos de baleia
   // (Arukheea), moscas (Barburhen), escorpiões (Ckesalth), caranguejos (Arukheea).
@@ -1135,12 +1393,23 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // Fase 8/16 — tráfego urbano estático (silhueta automotiva real)
   buildTraffic(scene, layout, q);
   // Fase 16 (P1) — marcos de mundo: identidade visual de cada cenário no horizonte
-  buildWorldMarks(scene, layout, scenario);
+  buildWorldMarks(scene, layout, scenario, q.dressingFactor);
+  // Passo 3 (auditoria de mundos) — hazards AMBIENTES visíveis por mundo
+  // (chuva ácida, névoa de esporos, fumaça tóxica, maré) — gramática F33,
+  // escalados por preset; animators em scene.userData.ambientHazards
+  // (main3d ticka 1×/frame, na mesma cadência dos marcos).
+  buildAmbientHazards(scene, layout, scenario, quality);
 
   // Fase 23 — interiores reais: cascas com porta/mobília substituem a caixa
   // sólida das estruturas-habitação (colliders do layout intactos)
   const interiors = buildInteriors(scene, layout, scenario, q);
 
+  // Performance (veredito 2026-12-14): caixas/caps/antenas das estruturas
+  // nascem num grupo próprio e são fundidas por material no fim do loop —
+  // mesma geometria, dezenas de submits a menos. Beacons ficam fora
+  // (material pulsa por frame no main3d).
+  const structGroup = new THREE.Group();
+  structGroup.name = 'structures';
   for (const s of layout.structures) {
     const shellSpec = interiors.shells.get(s);
     if (shellSpec) {
@@ -1153,36 +1422,50 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
       // Fase 26 — painéis de vidro registrados p/ o visual de estilhaço
       for (const gp of host.userData.glassPanels ?? []) if (gp.id) interiors.glass.set(gp.id, gp.mesh);
     } else {
-      const mat = s.kind === 'container' ? containerMats[s.variant % 4] : (mats[s.kind] ?? mats.wall);
+      const mat = s.kind === 'container'
+        ? (containerWeathered
+          ? containerWeathered[s.variant % 4][weatheredVariantIndex(`${seed}:container:${s.x}:${s.z}`, containerWeathered[0].length)]
+          : containerMats[s.variant % 4])
+        : matFor(s, mats[s.kind] ?? mats.wall);
       const geo = new THREE.BoxGeometry(s.w, s.h, s.d);
+      if (mat?.userData?.ghostWall) scaleBoxUVs(geo, s.w, s.h, s.d);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(s.x, s.yMin + s.h / 2, s.z);
       mesh.rotation.y = s.rot ?? 0;
       mesh.castShadow = true; mesh.receiveShadow = true;
-      scene.add(mesh);
+      structGroup.add(mesh);
     }
     if (s.h >= 6 && s.kind !== 'monolith' && !shellSpec) { // Fase 23 — cascas têm teto próprio
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(s.w * 1.04, .5, s.d * 1.04), mats.wall);
+      const capMat = matFor(s, mats.wall);
+      const capGeo = new THREE.BoxGeometry(s.w * 1.04, .5, s.d * 1.04);
+      if (capMat?.userData?.ghostWall) scaleBoxUVs(capGeo, s.w * 1.04, .5, s.d * 1.04);
+      const cap = new THREE.Mesh(capGeo, capMat);
       cap.position.set(s.x, s.yMin + s.h + .25, s.z);
+      cap.rotation.y = s.rot ?? 0; // tampa acompanha a pegada girada (colisão 2026-12-14)
       cap.castShadow = true; cap.receiveShadow = true;
-      scene.add(cap);
+      structGroup.add(cap);
     }
-    if (s.h >= 8) {
+    // torre de sniper: telhado é espaço de gameplay (parapeto) — sem antena
+    if (s.h >= 8 && s.canonicalType !== 'sniper') {
       const ant = new THREE.Mesh(new THREE.CylinderGeometry(.08, .12, 4.5, 6), mats.silo);
       ant.position.set(s.x + s.w * .3, s.yMin + s.h + 2.2, s.z + s.d * .3);
-      scene.add(ant);
+      structGroup.add(ant);
       const beacon = new THREE.Mesh(new THREE.SphereGeometry(.18, 8, 8),
         new THREE.MeshBasicMaterial({ color: '#ff3d52' }));
       beacon.position.set(s.x + s.w * .3, s.yMin + s.h + 4.5, s.z + s.d * .3);
+      beacon.name = 'beacon';
       scene.add(beacon);
       scene.userData.beacons = scene.userData.beacons || [];
       scene.userData.beacons.push(beacon);
     }
   }
 
+  mergeStaticMeshes(structGroup);
+  scene.add(structGroup);
+
   // Fase 6 — fachadas detalhadas por cima das estruturas (depois dos meshes base)
   // Fase 23 — shells recebem o Set p/ pular porta pintada (agora é vão real)
-  buildFacades(scene, layout, interiors.shells);
+  buildFacades(scene, layout, interiors.shells, scenario.id);
 
   // Fase 24 — raios de luz pelas janelas (poça no piso, respiração suave;
   // 2 draw calls, gate por tier via q.lightFactor)
@@ -1194,12 +1477,64 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // distância da câmera — full (<28m), sparse (28-58m, fração .4) e hidden
   // (>=58m, render 0). O plantio gera spots; buildGrassFieldLOD monta tudo.
   const bladeTex = grassBladeTexture();
-  const GRASS = Math.max(240, Math.round(2300 * q.grassFactor));
+  // IDENTIDADE Barburhen 2026-12-13: o campo de grama era fixo em ±200 m
+  // (vão 1×) — o spawn do Industrial (179,280) nascia FORA da grama e a
+  // arena 5× lia vazia. Barburhen planta no vão do mundo com contagem
+  // ×1,83 (o LOD por chunk protege o frame: full <28 m, hidden ≥110 m).
+  const grassSpan = scenario.id === 'Barburhen' ? (layout.size ?? 400) - 16 : 400;
+  const GRASS = Math.max(240, Math.round((scenario.id === 'Barburhen' ? 2750 : 2300) * q.grassFactor));
   const seedRng = { s: 12345, next() { this.s = (this.s * 1103515245 + 12345) & 0x7fffffff; return this.s / 0x7fffffff; } };
   const grassSpots = []; // {x,z,y,rot,s,sy,tintJitter} — clumps de 6-14 tufos
   let placed = 0, clumps = 0;
+  // Cidade fantasma: vitrine determinística de grama ao redor do pouso e no
+  // corredor (atrás e à frente do spawn) — chunk sorteado deixava o primeiro
+  // quadro sem capim legível. Conta dentro do GRASS, não soma tris.
+  if (scenario.id === 'Barburhen' && layout.playerSpawn) {
+    const spawn = layout.playerSpawn;
+    const len = Math.hypot(spawn.x, spawn.z) || 1;
+    const ux = -spawn.x / len, uz = -spawn.z / len, vx = -uz, vz = ux;
+    for (let i = 0; i < 28 && placed < GRASS; i++) {
+      const along = -18 + i * 3.6;
+      const lateral = (i % 2 ? 1 : -1) * (8 + (i % 5) * 5);
+      const cx = spawn.x + ux * along + vx * lateral;
+      const cz = spawn.z + uz * along + vz * lateral;
+      for (let k = 0; k < 7 && placed < GRASS; k++) {
+        const a = seedRng.next() * Math.PI * 2;
+        const rad = seedRng.next() * 2.6;
+        const x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad;
+        if ((layout.placementColliders ?? layout.colliders).some((c) => x > c.minX - 1 && x < c.maxX + 1 && z > c.minZ - 1 && z < c.maxZ + 1)) continue;
+        const vr = seedRng.next();
+        grassSpots.push({
+          x, z, y: .04 + terrainHeightAt(x, z, scenario.id),
+          rot: seedRng.next() * Math.PI, s: 1.1 + vr * .72, sy: 1.15 + vr * .43, tintJitter: vr,
+        });
+        placed++;
+      }
+    }
+  }
   while (placed < GRASS && clumps++ < GRASS * 2) {
-    const cx = (seedRng.next() - .5) * 400, cz = (seedRng.next() - .5) * 400;
+    let cx = (seedRng.next() - .5) * grassSpan, cz = (seedRng.next() - .5) * grassSpan;
+    // identidade: quase metade dos clumps nasce nos distritos (musgo/grama
+    // tomando a cidade onde o jogador está, não só no vazio entre setores)
+    if (scenario.id === 'Barburhen' && seedRng.next() < .68) {
+      const a = seedRng.next() * Math.PI * 2;
+      const r = Math.sqrt(seedRng.next());
+      if (seedRng.next() < .75) {
+        // corredor do desembarque: faixa spawn→centro (não disco) — grama
+        // legível no primeiro quadro e no caminho que o jogador faz
+        const spawn = layout.playerSpawn;
+        const len = Math.hypot(spawn.x, spawn.z) || 1;
+        const ux = -spawn.x / len, uz = -spawn.z / len, vx = -uz, vz = ux;
+        const along = Math.pow(seedRng.next(), .72) * 150;
+        const lateral = (seedRng.next() + seedRng.next() - 1) * (9 + along * .15);
+        cx = spawn.x + ux * along + vx * lateral;
+        cz = spawn.z + uz * along + vz * lateral;
+      } else {
+        const d = layout.districts[Math.floor(seedRng.next() * 4) % 4];
+        cx = d.cx + Math.cos(a) * r * d.r;
+        cz = d.cz + Math.sin(a) * r * d.r;
+      }
+    }
     const inField = seedRng.next() < .82;
     const n = 6 + Math.floor(seedRng.next() * 9);
     for (let k = 0; k < n && placed < GRASS; k++) {
@@ -1207,17 +1542,17 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
       const a = seedRng.next() * Math.PI * 2;
       const x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad;
       let ok = true;
-      for (const c of layout.colliders) {
+      for (const c of (layout.placementColliders ?? layout.colliders)) {
         if (x > c.minX - 1 && x < c.maxX + 1 && z > c.minZ - 1 && z < c.maxZ + 1) { ok = false; break; }
       }
       if (!ok) continue;
       const rot = seedRng.next() * Math.PI;
       const vr = seedRng.next();
-      const s = .7 + vr * .75;
+      const s = scenario.id === 'Barburhen' ? 1.02 + vr * .8 : .7 + vr * .75;
       // Fase 23 — grama acompanha o relevo (só muda além da área jogável)
       grassSpots.push({
         x, z, y: .04 + terrainHeightAt(x, z, scenario.id),
-        rot, s, sy: .85 + vr * .4, tintJitter: vr,
+        rot, s, sy: scenario.id === 'Barburhen' ? 1.08 + vr * .5 : .85 + vr * .4, tintJitter: vr,
       });
       placed++;
     }
@@ -1296,6 +1631,9 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   scene.userData.nightUniforms = skyMesh?.material.uniforms ?? null;
   scene.userData.nightLights = { sun, hemi, fill, back };
   scene.userData.nightT = -1; // força 1ª aplicação
+  // cidade fantasma: campos instanciados em células p/ o cull enxergar o
+  // spawn (ver chunkInstancedFields) — só Barburhen nesta frente
+  if (scenario.id === 'Barburhen') scene.userData.instancedChunks = chunkInstancedFields(scene);
   return { scene, layout, sun, materials: mats, quality: q };
 }
 

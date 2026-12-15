@@ -75,6 +75,13 @@ test('T69 · atenuação: falloff monotônico com a distância, 1 em d=0', () =>
   assert.equal(v0.att, 1);
   assert.ok(v10.att < v0.att && v30.att < v10.att, `${v0.att.toFixed(2)} → ${v10.att.toFixed(3)} → ${v30.att.toFixed(4)}`);
 });
+test('T69 · passo baixo, porém audível: thump respeita piso sem volume alto', () => {
+  const quiet = stepVoice({ intensity: 0, surface: 'mud', distance: 60 });
+  assert.equal(quiet.thumpPeak, FOOTSTEP.audibleFloor);
+  assert.ok(quiet.thumpPeak < .02, `piso baixo ${quiet.thumpPeak}`);
+  const normal = stepVoice({ intensity: .6, surface: 'concrete', distance: 0 });
+  assert.ok(normal.thumpPeak > quiet.thumpPeak, 'passo próximo permanece mais presente');
+});
 
 // ---- determinismo ---------------------------------------------------------------
 test('T69 · determinismo: mesmas entradas → mesma voz (zero Math.random)', () => {

@@ -121,6 +121,7 @@ test('Fase 4a · templo Angkor é o marco herói no fim do anel (foto de BAIXO, 
     waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26,
     angkorTemple: 1, heroLake: 1, heroIsles: 3, heroBridges: 2, matadouro: 1,
     heroFlora: 7, heroSkeletons: 2, heroCroc: 1, heroVulture: 1,
+    vitrineTemple: 1, vitrineStatues: 2, vitrineBraziers: 2, vitrineLake: 1, vitrineIsles: 3, vitrineBridges: 2, vitrineCoralDomes: 5, vitrineMangroves: 6, vitrineFlora: 5, // Fase B: vitrine/POI Priadus (chaves novas)
   });
 });
 
@@ -272,6 +273,7 @@ test('Fase 4a · outros mundos não ganham heróis de Priadus; anel preservado',
   assert.deepEqual(ckesalth.userData.worldMarks.counts, {
     mesas: 4, columns: 3, flareStack: 1, dunes: 8,
     resort: 1, bedouinVillage: 1, refinery: 1, oilLagoon: 1, quicksand: 1,
+    vitrineRefinery: 1, vitrineColumns: 3, vitrineTanks: 3, vitrinePipelines: 4, vitrineChimney: 1, vitrineOilLagoon: 1, vitrineFallenPalms: 3, vitrineDunes: 3, // Fase B — vitrine/POI (chaves novas)
   }, 'Ckesalth intacto');
   // o anel de Priadus (geração antiga) segue existindo — nada foi removido por FPS
   const scene = priadusScene();
@@ -359,20 +361,21 @@ test('Fase 4a · lerp de 1,5 s + API setSporeTint + ativação no clima canônic
   assert.match(mainSrc, /scenario\?\.id === 'Priadus'/);
 });
 
-// ---------- rádio do modo portal no celular (causa confirmada) ----------
+// ---------- rádio do embarque no celular (causa confirmada na Fase 4a) ----------
 
-test('Fase 4a · modo portal avisa TAMBÉM por toast — o feed some no celular', () => {
+test('Fase 4a · aviso de embarque vai TAMBÉM por toast — o feed some no celular', () => {
   // Diagnóstico pinado: o painel do rádio é display:none em telas de toque,
   // por isso o feed('ZU', ...) nunca foi visto no reteste no celular.
   assert.match(stylesSrc, /@media \(pointer: coarse\)/);
   assert.match(stylesSrc, /\.feed-panel, \.mission-panel \{ display: none; \}/);
   // O toast (Task 62) não tem regra de mídia que o esconda — é o canal visível no celular.
   assert.match(hudSrc, /viewToast\(msg\)/);
-  // startMatch: portal → feed (registro no desktop) + toast (visível em todo ponteiro)
-  // Comboio (#472) — o gate do portal em startMatch deixou de ser
-  // `trainT === null` e passou a ser `zuIngress.mode === 'portal'`
-  // (SSOT do modo de entrada; o portal continua só em Barburhen/Priadus).
-  assert.match(mainSrc, /if \(this\.sim\.zuIngress\?\.mode === 'portal'\) \{/);
-  assert.match(mainSrc, /Entrada pelo portal — em solo; neste mundo não há salto do trem\./);
-  assert.match(mainSrc, /viewToast\('MODO PORTAL — EM SOLO · ESCUDO 15s · SEM SALTO DO TREM'\)/);
+  // Pós-#473 (decisão 09-12): o modo portal foi aposentado — startMatch não
+  // pode mais anunciar entrada em solo nem ter gate por modo de portal;
+  // só trem/comboio (contrato pino por test/zu-ingress-contract.test.js).
+  assert.doesNotMatch(mainSrc, /mode === 'portal'/);
+  assert.doesNotMatch(mainSrc, /Entrada pelo portal/);
+  assert.doesNotMatch(mainSrc, /MODO PORTAL/);
+  // Comboio (#472) — o toast do embarque segue pinado (Ckesalth/Arukheea).
+  assert.match(mainSrc, /viewToast\('MODO COMBOIO — NA CARROCERIA · ESCUDO 15s'\)/);
 });

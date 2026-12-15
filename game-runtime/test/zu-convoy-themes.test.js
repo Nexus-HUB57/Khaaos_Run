@@ -98,9 +98,12 @@ test('ConvoyRide: materiais por mundo — carcaça, lituraria, stripe e marcador
       const c = new THREE.Color();
       ride.collectors.benchMarker.getColorAt(0, c);
       assert.equal(c.getHex(), t.seatPlayer, `${id}: lugar do jogador marcado com seatPlayer`);
-      // base dos operativos NEUTRA (o bug da #462 não volta: o material do
-      // torso é o aço neutro 0x8f97a3 — nunca a carcaça do mundo)
-      assert.equal(ride.collectors.torso.material.color.getHex(), 0x8f97a3, `${id}: base do operativo neutra, não tingida`);
+      // base dos operativos NEUTRA (o bug da #462 não volta: nunca a
+      // carcaça do mundo). Upgrade avatares (2026-12-14): base neutra
+      // clara 0xa7aeb8 e FOSCA (tecido/colete — o aço metálico 0x8f97a3
+      // metal .82 lia como tubo de boneco).
+      assert.equal(ride.collectors.torso.material.color.getHex(), 0xa7aeb8, `${id}: base do operativo neutra, não tingida`);
+      assert.ok(ride.collectors.torso.material.metalness <= .1, `${id}: tronco fosco, não metálico`);
       assert.notEqual(ride.collectors.torso.material.color.getHex(), t.body, `${id}: torso não herda a carcaça`);
       // holowall ciano do CIGKV NÃO aparece no comboio
       const all = collect(ride.group);

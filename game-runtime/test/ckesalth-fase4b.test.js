@@ -113,6 +113,7 @@ test('Fase 4b · heróis presentes com contagens exatas (anel preservado)', () =
   assert.deepEqual(scene.userData.worldMarks.counts, {
     mesas: 4, columns: 3, flareStack: 1, dunes: 8,
     resort: 1, bedouinVillage: 1, refinery: 1, oilLagoon: 1, quicksand: 1,
+    vitrineRefinery: 1, vitrineColumns: 3, vitrineTanks: 3, vitrinePipelines: 4, vitrineChimney: 1, vitrineOilLagoon: 1, vitrineFallenPalms: 3, vitrineDunes: 3, // Fase B — vitrine/POI Refinaria no corredor spawn→centro (chaves novas)
   });
   assert.ok(scene.getObjectByName('ckesalth-heroes'), 'grupo de heróis presente');
   assert.ok(scene.getObjectByName('ckesalth-resort'), 'resort presente');
@@ -391,7 +392,13 @@ test('Fase 4b · outros mundos pinados (nada muda fora de Ckesalth)', () => {
   assert.deepEqual(barburhen.userData.worldMarks.counts, {
     coolingTowers: 2, smokestacks: 3, pipeBridges: 1,
     bandstand: 1, dryLake: 1, railwayStation: 1, tanks: 5, bunkers: 2,
-  }, 'Barburhen: anel industrial + heróis da Fase 3');
+    // Fase B (gráficos dos mundos): vitrine + POI visitável de Barburhen
+    // no corredor spawn→centro + detalhe por preset (valores high).
+    vitrineStation: 1, vitrineBandstand: 1, vitrineDryLake: 1, vitrineBenches: 3,
+    vitrineTank: 1, vitrineBunker: 1, vitrineSkeleton: 1, vitrineBurntCar: 1,
+    vitrineCorpses: 3, vitrineDeadTrees: 2,
+    vitrineMoss: 14, vitrineGrass: 36, vitrineCracks: 6, vitrineRubble: 15,
+  }, 'Barburhen: anel industrial + heróis da Fase 3 + vitrine da Fase B');
   const { scene: priadus } = buildScene(SEED, 'Priadus', null, 'high');
   // Priadus pinado COM os heróis da Fase 4a (#453, mergeada na main):
   // o deepEqual original (só o anel) quebrou no merge da main.
@@ -399,6 +406,7 @@ test('Fase 4b · outros mundos pinados (nada muda fora de Ckesalth)', () => {
     waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26,
     angkorTemple: 1, heroLake: 1, heroIsles: 3, heroBridges: 2, matadouro: 1,
     heroFlora: 7, heroSkeletons: 2, heroCroc: 1, heroVulture: 1,
+    vitrineTemple: 1, vitrineStatues: 2, vitrineBraziers: 2, vitrineLake: 1, vitrineIsles: 3, vitrineBridges: 2, vitrineCoralDomes: 5, vitrineMangroves: 6, vitrineFlora: 5, // Fase B: vitrine/POI Priadus (chaves novas)
   }, 'Priadus pinado');
   const { scene: cigkv } = buildScene(SEED, 'CIGKV', null, 'high');
   assert.equal(cigkv.userData.worldMarks.counts.armoryRing, 1, 'CIGKV: anel do pátio intacto');

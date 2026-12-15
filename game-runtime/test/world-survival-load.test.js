@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { KhaaosSim3D, DEFAULT_INPUT } from '../src/game3d/sim3d.js';
+import { SCENARIOS } from '../src/game3d/scenarios.js';
 import { MatchRoom3D } from '../server/room3d.js';
 import { disembarcarSim, disembarcarSala } from './helpers/zuProtocolo.js'; // Task 53 — fixture do protocolo do trem
 
@@ -44,7 +45,7 @@ test('CIGKV Pulso Khaaos drains exposed shields while quantum anchors protect ex
   exposed.player.vy = 6;
   exposed.player.onGround = false;
   const exposedArmor = exposed.player.armor;
-  exposed.quantumTimer = 119.99;
+  exposed.quantumTimer = SCENARIOS.CIGKV.survival.intervalSeconds - 0.01;
   exposed.step(DEFAULT_INPUT, 0.02);
   assert.equal(exposed.quantumActive, true);
   assert.equal(exposed.player.gravityScale, 0.35);
@@ -58,7 +59,7 @@ test('CIGKV Pulso Khaaos drains exposed shields while quantum anchors protect ex
   anchored.player.x = 0;
   anchored.player.z = 0;
   const anchoredArmor = anchored.player.armor;
-  anchored.quantumTimer = 119.99;
+  anchored.quantumTimer = SCENARIOS.CIGKV.survival.intervalSeconds - 0.01;
   anchored.step(DEFAULT_INPUT, 0.02);
   assert.equal(anchored.player.armor, anchoredArmor, 'Nexus deve proteger o escudo durante o Pulso Khaaos');
   assert.deepEqual(anchored.world.quantumAnchors.map((anchor) => anchor.id), ['NEXUS', 'NORTH', 'EAST', 'WEST']);
@@ -74,7 +75,7 @@ test('CIGKV authoritative room replicates anomaly events and anchor protection',
   room.humans.get('exposed').z = -90;
   room.humans.get('anchored').x = 0;
   room.humans.get('anchored').z = 0;
-  room.quantumTimer = 119.99;
+  room.quantumTimer = SCENARIOS.CIGKV.survival.intervalSeconds - 0.01;
   room.tick(0.02);
   const exposedEvents = room.drainEvents('exposed');
   const anchoredEvents = room.drainEvents('anchored');

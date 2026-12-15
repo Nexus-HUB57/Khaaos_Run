@@ -1507,13 +1507,17 @@ export class RoomManager {
 
     const all = [...room.players.values()];
     const campaignRankById = new Map(campaignResolution?.results.map((result) => [result.playerId, result.survivorRank]) ?? []);
+    // Sem campanha, TODOS os jogadores entram em `ordered` — o vencedor é
+    // movido ao topo logo abaixo. Filtrá-lo aqui o excluía de participants,
+    // rankings e payouts (partida de 2: rankings [] e só 1 claim de payout,
+    // do perdedor promovido a 1º lugar).
     const ordered = campaignResolution
       ? all.sort((a, b) => {
         const rankA = campaignRankById.get(a.userId) ?? Number.POSITIVE_INFINITY;
         const rankB = campaignRankById.get(b.userId) ?? Number.POSITIVE_INFINITY;
         return rankA - rankB || b.kills - a.kills || b.joinedMatchAt - a.joinedMatchAt;
       })
-      : all.filter((player) => player.userId !== room.winnerId)
+      : all
         .sort((a, b) => b.kills - a.kills || b.joinedMatchAt - a.joinedMatchAt);
     if (!campaignResolution && room.winnerId) {
       const winnerIndex = ordered.findIndex((player) => player.userId === room.winnerId);
@@ -1557,7 +1561,10 @@ export class RoomManager {
     if (room.campaign) room.campaign.finishPromise = finishPromise;
 
     // Fase 16 — payouts KRC do fim de partida (2PC + idempotency por room/player).
-    const payouts = computeMatchPayouts(participants.map((participant) => ({
+    // Paridade com o guard de ranking (applyMatchRankings): participante
+    // único (ex.: adversário saiu no meio da partida) não gera prêmio —
+    // sem isso, lobby privado + conta alt saindo farmaria o 1º lugar.
+    const payouts = participants.length < 2 ? [] : computeMatchPayouts(participants.map((participant) => ({
       userId: participant.userId,
       kills: participant.kills,
       placement: participant.placement,
