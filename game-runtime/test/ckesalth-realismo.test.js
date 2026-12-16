@@ -126,8 +126,11 @@ test('Ckesalth: chão de areia de refinaria modelado, tint pinado intacto', () =
   assert.equal(SCENARIOS.CKESALTH.groundTint, '#cdbb9d', 'groundTint pinado (T71)');
   assert.match(GROUND_BIOMES.Ckesalth.label, /areia de refinaria/);
   assert.doesNotMatch(GROUND_BIOMES.Ckesalth.label, /basalto|brasa/);
-  assert.ok(GROUND_BIOMES.Ckesalth.strength > GROUND_BIOMES.Arukheea.strength,
-    'relevo da ondulação/crosta mais forte que a areia branca');
+  // #554: Arukheea deixou a areia branca (strength .9) e virou rocha
+  // costeira fraturada (1.7) — relevo dela agora supera o da areia de
+  // refinaria; o pin antigo contradizia o f49 atualizado no mesmo PR.
+  assert.ok(GROUND_BIOMES.Arukheea.strength > GROUND_BIOMES.Ckesalth.strength,
+    'rocha costeira fraturada com relevo mais forte que areia de refinaria');
   const { scene } = buildScene('CIGKV-3D-01', 'Ckesalth', null, 'low');
   const terrain = scene.getObjectByName('terrain');
   assert.equal(terrain.material.userData.groundDetail, 'ckesalth-micro');
