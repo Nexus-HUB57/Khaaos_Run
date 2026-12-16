@@ -59,7 +59,6 @@ import { refreshPojStrip, refreshPatenteChip } from './pojstrip.js'; // Fase 9 (
 import { createDragFireGuard } from './dragFireGuard.js'; // arrasto-disparo — arrastar p/ olhar não vira rajada (desktop)
 import { createPostureButton, postureInput, weaponSlotForTap, interactPromptText, POSTURE_LABEL } from './touchControls3d.js'; // comandos mobile estilo FreeFire
 import { populateBootSelectors, bindBootEntry, showBootError, setBootStatus } from './boot3d.js'; // boot vivo: seletores/botões antes do mundo (2026-12-15)
-import './styles3d.css';
 
 const SIM_DT = 1 / 30;
 const VEST_COLORS = VEST_COLORS_FALLBACK;
@@ -3238,14 +3237,15 @@ if (query.has('spectate')) {
     .then(({ bootstrapOnline }) => bootstrapOnline())
     .catch((error) => showBootError({ error }));
 } else {
-  let queuedEntry = null;
-  const unbindBootEntry = bindBootEntry({ onQueued: (entry) => { queuedEntry = entry; } });
+  let queuedEntry = window.__krQueuedEntry ?? null; // clique no shell leve
+  const unbindBootEntry = bindBootEntry({ onQueued: (entry) => { queuedEntry = entry; }, isReady: () => Boolean(window.__krReady) });
   // Um frame p/ o modal vivo pintar antes da construção síncrona pesada.
   requestAnimationFrame(() => {
     try {
       const game = new Game3D(seed, { scenarioId });
       window.KhaaosReplay3D = { export: () => game.sim.exportReplay(), game };
       unbindBootEntry(); // HUD assume os botões — sem duplicar startMatch
+      window.__krReady = true;
       if (queuedEntry) game.startMatch(queuedEntry);
     } catch (error) {
       unbindBootEntry();
