@@ -3086,3 +3086,7 @@ Testes:
 - Fix (ambience3d.js): chuva ganha corpo grave (lowpass patter×.55) + patter estreito (Q 2, submix .35); AMBIENCE_HISS_GUARD tetos acidSizzle/sand .12 (HPs 7,5/6,5 kHz); bases rain Barburhen .34→.22, Arukheea .16→.12, insects Priadus .17→.10.
 - Pós-fix medido: HF rel Barburhen -11,8 dB (chuva solo HF -18 dB), Ckesalth -14,3, Arukheea -23,3, Priadus -21,7, CIGKV -22,2. Identidade dos mundos preservada (chuva/areia/insetos audíveis, sem estática sobre a música).
 - Guarda: test/ambience-hiss.test.js. Relacionados 51/51.
+
+## Sessão 2026-12-16 — Anti-hang publicado (Ben57 AI)
+
+- Guarda anti-hang em infrastructure.test.js rebaseada sobre main 6e4484fa (cherry-pick limpo, arquivo intocado pela main). Evidência: 7/7 repetido 10/10 em 2026-12-13 e 3/3 repetições 7/7 em 2026-12-16 (4ª rodada interrompida por saturação da máquina com agentes paralelos, não por falha).
