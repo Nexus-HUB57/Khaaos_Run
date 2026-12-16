@@ -169,6 +169,9 @@ test('pouso zera o pitch da viagem e título da aba segue o mundo', () => {
   const src = readFileSync(new URL('../src/game3d/main3d.js', import.meta.url), 'utf8');
   const pitchResets = src.match(/this\.input\.pitch = 0;/g) ?? [];
   assert.ok(pitchResets.length >= 3, `snap de pouso zera pitch nos 3 caminhos (${pitchResets.length})`);
-  assert.ok(src.includes('document.title = `Khaaos Run // Battle Royale 3D — ${this.scenario.label}`;'),
+  // Boot vivo (2026-12-15): o título nasce no populateBootSelectors
+  // (boot3d.js), antes da construção do mundo — mesmo texto por mundo.
+  const boot = readFileSync(new URL('../src/game3d/boot3d.js', import.meta.url), 'utf8');
+  assert.ok(boot.includes('doc.title = `Khaaos Run // Battle Royale 3D — ${scenario.label}`;'),
     'título da aba por mundo');
 });
