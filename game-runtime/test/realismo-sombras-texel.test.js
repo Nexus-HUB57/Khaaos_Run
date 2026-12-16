@@ -64,7 +64,10 @@ test('direção do sol é a canônica do mundo (não o sol baixo único)', () =>
       const len = Math.hypot(o.x, o.y, o.z), dLen = Math.hypot(dir.x, dir.y, dir.z);
       const dot = (o.x * dir.x + o.y * dir.y + o.z * dir.z) / (len * dLen);
       assert.ok(dot > 0.999, `${id}: offset alinhado ao sunDir canônico (dot ${dot.toFixed(4)})`);
-      assert.ok(o.y > 180, `${id}: sol alto preservado (y=${o.y})`);
+      // CIGKV: sol BAIXO de fim de tarde dourado (Lucas 2026-12-16, y=114);
+      // os demais mundos com sunDir mantêm o sol alto canônico.
+      if (id === 'CIGKV') assert.equal(o.y, 114, 'CIGKV fim de tarde (0,38×300)');
+      else assert.ok(o.y > 180, `${id}: sol alto preservado (y=${o.y})`);
     } else {
       assert.deepEqual(o, { x: -160, y: 60, z: -240 }, `${id}: posição histórica sem sunDir`);
     }

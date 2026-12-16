@@ -64,20 +64,34 @@ const BASELINE_CIGKV = Object.freeze({ // crepúsculo violeta (baseline históri
   exposure: 1.24, envIntensity: .45,
   shadowBias: -0.00028, shadowNormalBias: .018,
 });
-// Errata P1 + decisão do Lucas (2026-12-06, opção A): DIA CLARO COM POÇAS
-// E LAMA — substitui o crepúsculo violeta/âmbar do CIGKV. Sol alto e branco,
-// hemisfério azul claro, chão de terra/lama como rebatida, exposição neutra
-// alta. A baseline violeta segue como `default` p/ cenários desconhecidos.
-const CLEAR_DAY_CIGKV = Object.freeze({
-  sunColor: '#fff3e0', sunIntensity: 2.6,
-  hemiSky: '#bcd6ea', hemiGround: '#8a6f4d', hemiIntensity: 1.25,
-  fillColor: '#9db8d6', fillIntensity: 0.6,
-  backColor: '#e8dcc8', backIntensity: 0.5,
-  exposure: 1.26, envIntensity: .5, // abaixo do deserto (Arukheea 1.3, o mais exposto) e acima da noite (Priadus 1.16)
-  shadowBias: -0.00028, shadowNormalBias: .018,
+// Missão CIGKV Onda 1/A1 (decisão do Lucas, 2026-12-16): FIM DE TARDE
+// DOURADO — supersede o dia claro da errata P1 (poças/lama seguem no chão).
+// Auditoria mediu luz chapada: sol 2,6 contra hemisfério 1,25 + fill 0,6 +
+// back 0,5 + IBL 0,5 → razão iluminado/sombra (orçamento de irradiância)
+// (2,6+2,85)/2,85 ≈ 1,91:1, sombra só ~metade do iluminado (dia real: 3–4×).
+// Rebalanceamento custo zero/negativo: sol quente e BAIXO (sunDir em
+// scenarios.js, elevação ~22°) sobe p/ 3,7 e os fills caem — hemisfério
+// azul-frio 0,70 (sombra azul complementar ao dourado), fill frio 0,25,
+// back quente 0,30 (rim de contraluz: piso de legibilidade do operativo
+// contra o sol, não iluminação de cena), IBL 0,35. Soma ambiente = 1,60 →
+// razão (3,7+1,60)/1,60 ≈ 3,31:1 (shadowContrastRatio, pinado em teste).
+// O piso foi calibrado na captura low em contraluz: com ambiente 1,44 a
+// face em sombra lia quase preta — legibilidade competitiva manda.
+// Exposição 1,26→1,22: segura o highlight do sol forte no ACES sem apagar
+// o piso de sombra (fill+back+hemi+IBL = 1,60 × 1,22) e mantém a ordem de
+// exposição entre mundos (Priadus 1,16 < CIGKV < Ckesalth 1,28).
+// normalBias .018→.024: sol rasante gera acne no chão em ângulo de
+// pastoreio; o deslocamento extra (~6 mm) não descola sombra de prop.
+const GOLDEN_HOUR_CIGKV = Object.freeze({
+  sunColor: '#ffb066', sunIntensity: 3.7,
+  hemiSky: '#7d94b8', hemiGround: '#6e5638', hemiIntensity: 0.7,
+  fillColor: '#8fa8c8', fillIntensity: 0.25,
+  backColor: '#ffc38a', backIntensity: 0.3,
+  exposure: 1.22, envIntensity: .35,
+  shadowBias: -0.00028, shadowNormalBias: .024,
 });
 export const LIGHTING_PROFILES = Object.freeze({
-  CIGKV: CLEAR_DAY_CIGKV,   // dia claro com poças e lama (errata P1, opção A)
+  CIGKV: GOLDEN_HOUR_CIGKV, // fim de tarde dourado (Lucas, 2026-12-16; poças/lama da errata P1 seguem)
   default: BASELINE_CIGKV,   // desconhecidos herdam a baseline violeta
   Barburhen: Object.freeze({ // Fase 3 (P1.2) — fim de manhã nublada, sol
     // difuso FRIO, exposição levemente subexposta ("a luz é fria e doente;
@@ -133,6 +147,16 @@ export function lightingProfile(scenarioId = '') {
   return LIGHTING_PROFILES[scenarioId] ?? LIGHTING_PROFILES.default;
 }
 
+// Razão iluminado/sombra do orçamento de irradiância do perfil: a face
+// iluminada recebe sol + toda a luz ambiente (hemisfério+fill+back+IBL);
+// a face em sombra recebe só o ambiente. É o teto físico do contraste de
+// sombra antes do ACES (que comprime) — a auditoria CIGKV mediu ~1,91:1
+// (chapado); o alvo de fim de tarde é ≥3:1 sem zerar o piso de legibilidade.
+export function shadowContrastRatio(lp) {
+  const ambient = lp.hemiIntensity + lp.fillIntensity + lp.backIntensity + lp.envIntensity;
+  return (lp.sunIntensity + ambient) / ambient;
+}
+
 // ---------- ATMOSFERA CANÔNICA POR MUNDO (realismo PhD) ----------
 // Auditoria P0 item 1: "mesma névoa, mesma luz, mesma LUT nos 5 mundos".
 // Os perfis de luz (F41) diferenciaram sol/hemisfério/exposição, mas o CÉU
@@ -141,7 +165,7 @@ export function lightingProfile(scenarioId = '') {
 // densidade de névoa (0,0026) para selva de esporos, deserto de fumaça tóxica
 // e porto encoberto. Este perfil fecha a assinatura atmosférica de cada
 // mundo a partir do cânone (P1 + errata), custo zero de frame (uniforms):
-//   CIGKV     dia claro (opção A): halo branco-azulado fraco, nuvem branca,
+//   CIGKV     fim de tarde dourado (Lucas 2026-12-16): halo quente do sol baixo, nuvem dourada,
 //             ZERO estrela de dia;
 //   Barburhen chuva ácida: halo verde-doente abafado, nuvem verde-cinza,
 //             névoa mais densa do jogo (0,0036, pinado Fase 3);
@@ -155,9 +179,15 @@ export function lightingProfile(scenarioId = '') {
 //             pôr-do-sol laranja que contradizia a referência.
 export const ATMOSPHERE_PROFILES = Object.freeze({
   CIGKV: Object.freeze({
-    fogDensity: 0.0026, sunHaloColor: '#cfe4f2', sunHaloStrength: .55,
-    sunDiscColor: '#fff6e8', sunDiscStrength: 2.6,
-    cloudColor: '#ffffff', cloudOpacity: .75, starVisibility: 0,
+    // Fim de tarde dourado (Onda 1/A1): névoa quente mais presente —
+    // base 0,0026→0,0038 (efetiva 0,0038/√5 ≈ 0,00170 no 5×: ~11% a
+    // 200 m, ~34% na borda de 380 m) p/ perspectiva aérea dissolver o
+    // horizonte em vez do corte duro de maquete; combate a 30 m segue
+    // limpo (~0,3%). Halo/disco quentes do sol baixo, nuvem tingida de
+    // dourado e menos opaca, zero estrela (é fim de tarde, não noite).
+    fogDensity: 0.0038, sunHaloColor: '#ffb066', sunHaloStrength: 1.15,
+    sunDiscColor: '#ffe3b0', sunDiscStrength: 3.4,
+    cloudColor: '#f7d9b8', cloudOpacity: .62, starVisibility: 0,
   }),
   Barburhen: Object.freeze({
     fogDensity: 0.0036, sunHaloColor: '#aebfae', sunHaloStrength: .35,
@@ -201,8 +231,8 @@ function createSky(scenario) {
       top: { value: new THREE.Color(scenario.sky.top) },
       mid: { value: new THREE.Color(scenario.sky.mid) },
       horizon: { value: new THREE.Color(scenario.sky.horizon) },
-      // Errata P1 (opção A): o sol do CIGKV é ALTO (dia claro); os demais
-      // mundos mantêm o sol baixo padrão (-.55, .18, -.82).
+      // O sunDir vem do cenário (CIGKV: sol baixo dourado de fim de
+      // tarde); mundos sem sunDir mantêm o padrão histórico (-.55, .18, -.82).
       sunDir: { value: new THREE.Vector3(scenario.sunDir?.x ?? -.55, scenario.sunDir?.y ?? .18, scenario.sunDir?.z ?? -.82).normalize() },
       // FIX "mundo vermelho" (parte 3 — causa raiz): abaixo do horizonte o domo
       // era 100% `horizon` (laranja vivo). No paraquedas (135 m), o chão só
@@ -257,6 +287,15 @@ function createSky(scenario) {
         float star = step(0.9985, fract(sin(dot(floor(sd), vec3(12.9898, 78.233, 45.164))) * 43758.5453));
         col += vec3(.9) * star * smoothstep(0.35, 0.9, h) * mix(starVisibility, 1.7, night);
         gl_FragColor = vec4(col, 1.0);
+        // Onda 1/A1 — céu no MESMO pipeline de cor do resto da cena: sem
+        // estes chunks o ShaderMaterial ignorava ACES/exposição e a
+        // conversão sRGB, então o céu mudava de cor entre tiers (low
+        // direto vs medium/high com composer+OutputPass). Com os chunks,
+        // no render direto eles aplicam ACES+sRGB; dentro do composer
+        // viram no-op (render target) e quem aplica é o OutputPass —
+        // céu idêntico nos três tiers, custo zero.
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }`,
   });
   return new THREE.Mesh(geo, mat);
@@ -922,8 +961,11 @@ function buildMountains(scene, scenario) {
   // sem cordilheira de fundo (os outros mundos mantêm a marca de skyline).
   if (scenario.id === 'Ckesalth') return;
   const tint = '#' + new THREE.Color(scenario.sky.horizon).multiplyScalar(.5).getHexString();
+  // Onda 1/A1 — cordilheira DENTRO da névoa (era fog:false): a 560 m o
+  // FogExp2 cobre ~60% no CIGKV dourado e dissolve a silhueta na
+  // perspectiva aérea, em vez do cartão recortado de cenário de teatro.
   const mat = new THREE.MeshBasicMaterial({
-    map: mountainTexture(tint), transparent: true, depthWrite: false, fog: false,
+    map: mountainTexture(tint), transparent: true, depthWrite: false, fog: true,
   });
   const R = 560, W = 760, H = 190;
   for (let i = 0; i < 4; i++) {
@@ -1198,7 +1240,7 @@ export function fogDensityFor(scenarioId) {
 // ---------- mundo completo ----------
 
 // Offset do sol em relação ao alvo (jogador): direção CANÔNICA do cenário
-// (sunDir × 300 — sol alto CIGKV/Barburhen/Ckesalth da errata P1); mundos
+// (sunDir × 300 — direção canônica de cada mundo); mundos
 // sem sunDir mantêm a posição histórica. O main3d preserva este offset ao
 // acompanhar o jogador — antes ele sobrescrevia todos os mundos com o
 // mesmo sol baixo (-160,160,-240), contradizendo o céu e o cânone.
@@ -1324,8 +1366,8 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   scene.userData.lighting = lp;
   scene.userData.atmosphere = atmosphereProfile(scenario.id);
   const sun = new THREE.DirectionalLight(lp.sunColor, lp.sunIntensity);
-  // Errata P1 (opção A): o sol do CIGKV é ALTO — a direcional acompanha o
-  // sunDir do cenário; os demais mundos mantêm a posição histórica.
+  // A direcional acompanha o sunDir canônico do cenário (CIGKV: sol
+  // baixo dourado); mundos sem sunDir mantêm a posição histórica.
   const sunOff = sunOffsetFor(scenario.id);
   sun.position.set(sunOff.x, sunOff.y, sunOff.z);
   sun.castShadow = true;
