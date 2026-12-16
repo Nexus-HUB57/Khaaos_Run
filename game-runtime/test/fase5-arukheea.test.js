@@ -196,8 +196,8 @@ test('Fase 5 · clima: porto cinza encoberto (foto 2 da p. 38), não pôr do sol
   assert.ok(lp.exposure < 1.25, `exposição contida (${lp.exposure}, era 1.3, a maior do jogo)`);
   // o dia claro do CIGKV (decisão travada do Lucas, opção A) não foi tocado
   const cigkv = lightingProfile('CIGKV');
-  assert.equal(cigkv.sunColor, '#fff3e0', 'CIGKV segue dia claro');
-  assert.equal(cigkv.sunIntensity, 2.6, 'CIGKV segue sol forte');
+  assert.equal(cigkv.sunColor, '#ffb066', 'CIGKV fim de tarde dourado (Lucas 2026-12-16)');
+  assert.equal(cigkv.sunIntensity, 3.7, 'CIGKV sol quente dominante de fim de tarde (Lucas 2026-12-16)');
   assert.equal(SCENARIOS.CIGKV.playerSpawn.x, 0, 'spawn do CIGKV intacto');
 });
 

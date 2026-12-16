@@ -42,18 +42,18 @@ export const SCENARIOS = Object.freeze({
         Object.freeze({ id: 'WEST', name: 'West Quantum Array', x: -212, z: 0 }),
       ]),
     }),
-    // Errata P1 + decisão do Lucas (2026-12-06, opção A): DIA CLARO COM
-    // POÇAS E LAMA — substitui o "fim de tarde, sol baixo âmbar" da P1 e
-    // da Fase 2. Sol alto e branco, céu azul claro, névoa leve
-    // azul-acinzentada CLARA; chão de terra/lama. Não misturar os dois
-    // climas (as duas fotos da p. 1 do PDF se contradizem; a opção A foi
-    // travada pelo Lucas). O contraste agora é dia claro neutro × tecnologia
-    // fria (holowall ciano); a névoa marrom anterior apagava a cena.
+    // Decisão do Lucas (2026-12-16, Missão CIGKV Onda 1): FIM DE TARDE
+    // DOURADO — supersede o dia claro da errata P1/opção A (as poças e a
+    // lama no chão seguem). Sol quente e baixo a noroeste (~22° de
+    // elevação: sombras longas, contraluz na aproximação spawn→centro),
+    // zênite azul-aço dessaturado, banda média e horizonte quentes, névoa
+    // dourada casando com o horizonte (sem corte duro). O contraste é
+    // dourado quente × tecnologia fria (holowall ciano) × sombra azul.
     groundTint: '#8a6f4d',
-    fogColor: '#b8ccd9',
+    fogColor: '#d8af82',
     treeDensity: 1, // T71 — identidade da vegetação (CIGKV)
-    sky: { top: '#5b9bd5', mid: '#9cc3e5', horizon: '#dceefb' },
-    sunDir: { x: -0.25, y: 0.75, z: -0.6 }, // sol alto de dia claro
+    sky: { top: '#4a6fa5', mid: '#cfa07a', horizon: '#f6cf9a' },
+    sunDir: { x: -0.6, y: 0.38, z: -0.7 }, // sol baixo de fim de tarde
   }),
   BARBURHEN: Object.freeze({
     id: 'Barburhen',
@@ -82,7 +82,7 @@ export const SCENARIOS = Object.freeze({
     // manhã nublada. Substitui o concreto pálido '#d9d4ca', a névoa bege
     // '#a89e92' e o horizonte de areia quente '#d8b894' — que faziam
     // Barburhen ler ao vivo como "concreto cinza" (F2.2). Não confundir
-    // com CIGKV (terra/lama '#8a6f4d', névoa clara '#b8ccd9', dia claro).
+    // com CIGKV (terra/lama '#8a6f4d', névoa dourada '#d8af82', fim de tarde).
     groundTint: '#6e5138',
     fogColor: '#5c6b66',
     treeDensity: 1.4, // T71 — identidade da vegetação (BARBURHEN)
