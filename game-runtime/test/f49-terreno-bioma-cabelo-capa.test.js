@@ -48,9 +48,15 @@ test('GROUND_BIOMES: 5 mundos congelados com física de solo própria', () => {
   // assinaturas físicas: barro rachado/musgo é fosco e áspero (identidade
   // 2026-12-13 — a neve da F49 saiu do cânone W1); areia cede; basalto áspero
   assert.ok(GROUND_BIOMES.Barburhen.rough > GROUND_BIOMES.CIGKV.rough, 'barro/musgo mais fosco que savana');
-  assert.ok(GROUND_BIOMES.Arukheea.rough > GROUND_BIOMES.Barburhen.rough, 'areia mais fosca que barro');
+  assert.ok(GROUND_BIOMES.Arukheea.rough < GROUND_BIOMES.Barburhen.rough, 'rocha costeira molhada menos rugosa que barro rachado');
+  // guarda anti-pré-cânone: nenhum rótulo volta às identidades antigas
+  // (neve em Barburhen, basalto em Ckesalth, areia branca em Arukheea).
+  for (const id of WORLDS) {
+    assert.doesNotMatch(GROUND_BIOMES[id].label, /neve|basalto|areia branca/i, `${id}: rótulo sem identidade pré-cânone`);
+  }
+  assert.match(GROUND_BIOMES.Arukheea.label, /rocha costeira/, 'Arukheea: rocha costeira do cânone');
   assert.match(GROUND_BIOMES.Barburhen.label, /barro rachado · musgo/, 'rótulo canônico W1 (sem neve)');
-  assert.ok(GROUND_BIOMES.Ckesalth.strength > GROUND_BIOMES.Arukheea.strength, 'basalto com relevo mais forte que areia');
+  assert.ok(GROUND_BIOMES.Arukheea.strength > GROUND_BIOMES.Ckesalth.strength, 'rocha fraturada com relevo mais forte que areia de refinaria');
 });
 
 test('groundBiomeParams: mundo desconhecido cai na savana sem explodir', () => {
@@ -68,8 +74,8 @@ test('groundMaterial por bioma: roughness/relevo do registro + par PBR (map+norm
     assert.ok(m.normalMap, `${id}: normal map presente`);
   }
   const mud = groundMaterial(2, null, 'Barburhen');
-  const sand = groundMaterial(2, null, 'Arukheea');
-  assert.notEqual(mud.roughness, sand.roughness, 'barro e areia não compartilham solo');
+  const rock = groundMaterial(2, null, 'Arukheea');
+  assert.notEqual(mud.roughness, rock.roughness, 'barro rachado e rocha costeira não compartilham solo');
   const tinted = groundMaterial(2, '#886644', 'CIGKV');
   assert.ok(tinted.color, 'tint externo ainda aceito (IBL/legado)');
   assert.equal(groundMaterial(2, null, 'X-99').roughness, GROUND_BIOMES.CIGKV.rough, 'bioma desconhecido → savana');
@@ -86,7 +92,7 @@ test('BIOME_SURFACE_PROFILES: construções e asfalto mudam de resposta PBR por 
     assert.ok(p.env > 0, `${id}: ambiente PBR presente`);
     assert.equal(asphaltMaterial(4, id).roughness, p.asphalt, `${id}: asfalto usa o perfil`);
   }
-  assert.notEqual(BIOME_SURFACE_PROFILES.Barburhen.asphalt, BIOME_SURFACE_PROFILES.Arukheea.asphalt, 'neve molhada e areia não compartilham brilho');
+  assert.notEqual(BIOME_SURFACE_PROFILES.Barburhen.asphalt, BIOME_SURFACE_PROFILES.Arukheea.asphalt, 'ruína molhada e rocha costeira não compartilham brilho');
   assert.equal(biomeSurfaceProfile('futuro'), BIOME_SURFACE_PROFILES.CIGKV, 'fallback visual seguro');
 });
 

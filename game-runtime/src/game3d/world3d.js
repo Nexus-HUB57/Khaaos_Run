@@ -415,7 +415,7 @@ function buildTraffic(scene, layout, q) {
 // ---------- Fase 58 — material da praça central fiel ao cânon do mundo ----------
 // Urbanos (CIGKV/Barburhen): asfalto — a praça é o coração viário da cidade.
 // Natureza (Priadus/Ckesalth/Arukheea): clareira com a textura de solo F49 do
-// próprio bioma (musgo·pântano / basalto queimado / areia branca) — nenhuma
+// próprio bioma (musgo·pântano / areia de refinaria / rocha costeira) — nenhuma
 // mancha de asfalto onde o README não descreve cidade. O material carrega
 // userData.surfaceTag para inspeção e2e/testes ('asphalt-plaza'|'biome-ground').
 export function centralPlazaMaterial(scenarioId) {

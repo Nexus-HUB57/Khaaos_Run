@@ -3087,9 +3087,8 @@ Testes:
 - Pós-fix medido: HF rel Barburhen -11,8 dB (chuva solo HF -18 dB), Ckesalth -14,3, Arukheea -23,3, Priadus -21,7, CIGKV -22,2. Identidade dos mundos preservada (chuva/areia/insetos audíveis, sem estática sobre a música).
 - Guarda: test/ambience-hiss.test.js. Relacionados 51/51.
 
-## Sessão 2026-12-16 — Missão CIGKV Onda 1 / B1: UV das vias + praça sem faixas
+## Sessão 2026-12-16 — Terreno-resíduo final: Arukheea rocha costeira (Ben57 AI)
 
-- Bug (auditoria CIGKV, culpado 5): buildRoads escalava a GEOMETRIA do plano (scale.y = len/12 pista, len/8 calçada) achando que repetia a textura — UV 0..1 e pista final de len²/12 (segmento de 235 m → 4.602 m de asfalto atravessando o mapa; traço central de 539 m; texel longitudinal 0,02–0,22/m). Praça central reusava a textura da estrada em repeat 7×7 (grade de faixas no disco).
-- Fix (world3d.js buildRoads/centralPlazaMaterial + textures3d.js roadCanvas/wornPlazaMaterial/crosswalkTexture): geometria exata do segmento, repetição métrica no UV — pista tile 9 m (texel/m 34,1×28,4 radial, 40,2×28,4 anel), calçada laje quadrada de 1,3 m via u 0..0,5 + v len/5,2 (49,2×49,2), faixa de pedestre u 2×/v 0,5× (37,1×26,7), praça asfalto gasto próprio sem pintura de faixa (repeat 7 no Ø68 m, 26,4/m). Traço central redesenhado p/ escala real (2/tile; worn 2,53 m). Zero draws/texturas novos (canvas 256² já existia como clone). Vale também p/ Barburhen (mesmo builder, via degradada).
-- Testes: test/cigkv-uv-vias.test.js (NOVO, 4: geometria = segmento + texel/m 25–50 nos 3 kinds em CIGKV/Barburhen, traço 2–3,2 m, praça sem faixa via canvas gravador); relacionados mundos-vias-canon + cigkv-realismo + build-chunks + realism-f41 verdes (37/37 no lote).
-- Capturas antes/depois mesma pose, tier low 960×540 swiftshader via harness de buildScene (cinemática do trem não alcança a praça, como na auditoria): files/cigkv-uv-vias-2026-12-16/ no workspace de goals (praca/via/via2). Branch fix/cigkv-uv-vias sobre e5234f9e, commit local p/ PR de merge manual — não publicado nesta frente.
+- Reauditoria contra main 6e4484fa (#553): Barburhen e Ckesalth já resolvidos pela main (#549 Ckesalth 5× areia de refinaria); restava só Arukheea areia branca pré-cânone.
+- Fix: GROUND_BIOMES Arukheea rough .82/strength 1.7, label 'rocha costeira escura · ferrugem'; sandGroundCanvas → coastalRockGroundCanvas (pedra #4c4f4c/#5A5A58, ferrugem, salitre, poças de mar frio); tint de altitude rocha costeira; comentário da praça atualizado.
+- Guarda anti-pré-cânone no f49 (nenhum rótulo neve/basalto/areia branca). Testes f49+mundos-vias+mundos-detalhes 36/36. Sem teste visual ainda (após merge).

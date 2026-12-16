@@ -93,7 +93,7 @@ const TINTS = {
   Barburhen: { low: [.8, .88, .72],  mid: [1, 1, 1],    high: [.82, .76, .66] }, // barro/musgo: baixo úmido esverdeado → alto barro seco (identidade 2026-12-13; antes gelo azulado)
   Priadus:   { low: [.72, .8, .7],   mid: [1, 1, 1],    high: [.82, .9, .82] },   // pântano: baixo encharcado
   Ckesalth:  { low: [1.02, .97, .9], mid: [1, 1, 1],    high: [.94, .86, .72] },  // CKESALTH REALISMO: alto = mesa estratificada clara (era basalto negro)
-  Arukheea:  { low: [1.04, 1.0, .95], mid: [1, 1, 1],   high: [.72, .74, .8] },   // areia: alto falésia cinza
+  Arukheea:  { low: [.78, .82, .84], mid: [1, 1, 1],    high: [.85, .87, .88] },  // rocha costeira: baixo molhado → alto falésia
 };
 const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
