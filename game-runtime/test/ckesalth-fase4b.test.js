@@ -52,6 +52,7 @@ if (typeof globalThis.document === 'undefined') {
 }
 
 const SEED = 1234;
+const S = Math.sqrt(5); // Fase 12.3: centros dos heróis ×√5, geometria/local intactos
 const ckesalthScene = () => buildScene(SEED, 'Ckesalth', null, 'high').scene;
 const byName = (scene, name) => {
   const found = [];
@@ -97,7 +98,7 @@ test('Fase 4b · perfil de luz: sol branco de meio-dia, exposição alta', () =>
 });
 
 test('Fase 4b · ringFinal segue a VILA SOMBRIA (âncora do README, F44 R1)', () => {
-  assert.deepEqual({ ...SCENARIOS.CKESALTH.ringFinal }, { x: 95, z: -95, name: 'Vila Sombria' });
+  assert.deepEqual({ ...SCENARIOS.CKESALTH.ringFinal }, { x: 212, z: -212, name: 'Vila Sombria' }); // Fase 12.3: (95,-95) ×√5 arredondado
   // posição do fecho NÃO muda; o SETOR canônico é o Vilarejo dos Beduínos
   // (sectorNames[1]) — o nome do fecho é a âncora do README, não o setor
   assert.deepEqual(SCENARIOS.CKESALTH.sectorNames,
@@ -133,8 +134,8 @@ test('Fase 4b · resort abandonado: concreto branco curvo em ruína + piscina ve
   const scene = ckesalthScene();
   const resort = scene.getObjectByName('ckesalth-resort');
   const p = worldPos(scene, resort);
-  assert.ok(Math.hypot(p.x + 70, p.z + 130) < 1, `resort no distrito do Resort (-70,-130), não espalhado (está em ${p.x.toFixed(1)},${p.z.toFixed(1)})`);
-  assert.ok(Math.hypot(p.x + 95, p.z + 95) < 66, 'resort DENTRO do distrito do Resort (r 62 + margem)');
+  assert.ok(Math.hypot(p.x + 70 * S, p.z + 130 * S) < 1, `resort no distrito do Resort (-70√5,-130√5), não espalhado (está em ${p.x.toFixed(1)},${p.z.toFixed(1)})`);
+  assert.ok(Math.hypot(p.x + 212, p.z + 212) < 66 * S, 'resort DENTRO do distrito do Resort 5× (r 139 + margem)');
   const main = scene.getObjectByName('ckesalth-resort-main');
   assert.equal(main.material.color.getHexString(), 'f2ead8', 'concreto BRANCO-OSSO #F2EAD8 (P1.4)');
   assert.equal(main.geometry.parameters.width, 18, 'bloco principal de 18 m (marco, não muro de 3 segmentos)');
@@ -176,13 +177,14 @@ test('Fase 4b · vilarejo dos beduínos: 3 tendas + fogueira no ringFinal', () =
   const scene = ckesalthScene();
   const village = scene.getObjectByName('ckesalth-bedouin-village');
   const p = worldPos(scene, village);
-  assert.ok(Math.hypot(p.x - 80, p.z + 50) < 1, `vilarejo em (80,-50), não espalhado (está em ${p.x.toFixed(1)},${p.z.toFixed(1)})`);
-  assert.ok(Math.hypot(p.x - 95, p.z + 95) < 66, 'vilarejo DENTRO do distrito do Vilarejo (r 62 + margem)');
-  assert.ok(Math.hypot(p.x - 95, p.z + 95) < 50, 'vilarejo junto ao ringFinal (95,-95)');
+  assert.ok(Math.hypot(p.x - 80 * S, p.z + 50 * S) < 1, `vilarejo em (80√5,-50√5), não espalhado (está em ${p.x.toFixed(1)},${p.z.toFixed(1)})`);
+  assert.ok(Math.hypot(p.x - 212, p.z + 212) < 66 * S, 'vilarejo DENTRO do distrito do Vilarejo 5× (r 139 + margem)');
+  assert.ok(Math.hypot(p.x - 212, p.z + 212) < 50 * S, 'vilarejo junto ao ringFinal (212,-212)');
   const tents = byName(scene, 'ckesalth-bedouin-tent');
   assert.equal(tents.length, 3, '3 tendas de tecido');
   const tentPos = tents.map((t) => { const q = worldPos(scene, t); return `${q.x},${q.z}`; }).sort();
-  assert.deepEqual(tentPos, ['72,-53', '86,-55', '91,-43'].sort(), 'tendas nas posições canônicas');
+  // Fase 12.3: centro do vilarejo ×√5 + offsets locais das tendas intactos
+  assert.deepEqual(tentPos, [[-8, -3], [6, -5], [11, 7]].map(([lx, lz]) => `${80 * S + lx},${-50 * S + lz}`).sort(), 'tendas nas posições canônicas 5×');
   for (const t of tents) {
     assert.equal(t.children.length, 2, 'tenda: cone de tecido + mastro');
     assert.equal(t.children[0].geometry.type, 'ConeGeometry', 'tenda é pirâmide de tecido');
@@ -199,13 +201,13 @@ test('Fase 4b · refinaria: PUMPJACK + flare + 2 tanques', () => {
   const scene = ckesalthScene();
   const refinery = scene.getObjectByName('ckesalth-refinery');
   const p = worldPos(scene, refinery);
-  assert.ok(Math.hypot(p.x + 118, p.z - 108) < 1, `refinaria no distrito da Refinaria (-118,108), não espalhada (está em ${p.x.toFixed(1)},${p.z.toFixed(1)})`);
-  assert.ok(Math.hypot(p.x + 100, p.z - 95) < 66, 'refinaria DENTRO do distrito da Refinaria (r 66)');
+  assert.ok(Math.hypot(p.x - (-118 * S - 9), p.z - 108 * S) < 1, `refinaria no distrito da Refinaria (-118√5-9,108√5; -9 m de colisão), não espalhada (está em ${p.x.toFixed(1)},${p.z.toFixed(1)})`);
+  assert.ok(Math.hypot(p.x + 224, p.z - 212) < 66 * S, 'refinaria DENTRO do distrito da Refinaria 5× (r 148)');
   // pumpjack — o elemento que tinha ZERO ocorrências em todo o código
   const pumpjack = scene.getObjectByName('ckesalth-pumpjack');
   assert.ok(pumpjack, 'pumpjack presente (antes: grep zero)');
   const pp = worldPos(scene, pumpjack);
-  assert.ok(Math.hypot(pp.x + 122, pp.z - 104) < 1, `pumpjack em (-122,104) (está em ${pp.x.toFixed(1)},${pp.z.toFixed(1)})`);
+  assert.ok(Math.hypot(pp.x - (-118 * S - 13), pp.z - (108 * S - 4)) < 1, `pumpjack no centro 5× + local (-4,-4) (está em ${pp.x.toFixed(1)},${pp.z.toFixed(1)})`);
   const beam = scene.getObjectByName('ckesalth-pumpjack-beam');
   assert.ok(beam, 'viga (gangorra) do pumpjack presente');
   assert.equal(beam.geometry.parameters.width, 4.2, 'viga de 4,2 m');
@@ -220,7 +222,7 @@ test('Fase 4b · refinaria: PUMPJACK + flare + 2 tanques', () => {
   const tanks = byName(scene, 'ckesalth-refinery-tank');
   assert.equal(tanks.length, 2, '2 tanques de refinaria');
   const tankPos = tanks.map((t) => { const q = worldPos(scene, t); return `${q.x},${q.z}`; }).sort();
-  assert.deepEqual(tankPos, ['-126,114', '-112,100'].sort(), 'tanques nas posições canônicas');
+  assert.deepEqual(tankPos, [[-8, 6], [6, -8]].map(([lx, lz]) => `${-118 * S - 9 + lx},${108 * S + lz}`).sort(), 'tanques nas posições canônicas 5×');
   for (const t of tanks) {
     assert.equal(t.children.length, 3, 'tanque: corpo + tampa + respiro');
     assert.equal(t.children[0].material.color.getHexString(), '9a4a1a', 'tanque de FERRUGEM #9A4A1A');
@@ -233,7 +235,7 @@ test('Fase 4b · lagoa de óleo em chamas: disco negro r 9 m + 3 chamas + fagulh
   const scene = ckesalthScene();
   const lagoon = scene.getObjectByName('ckesalth-oil-lagoon');
   const p = worldPos(scene, lagoon);
-  assert.ok(Math.hypot(p.x + 46, p.z - 60) < 1, `lagoa em (-46,60), entre Refinaria e Terminal (está em ${p.x.toFixed(1)},${p.z.toFixed(1)})`);
+  assert.ok(Math.hypot(p.x + 46 * S, p.z - 60 * S) < 1, `lagoa em (-46√5,60√5), entre Refinaria e Terminal (está em ${p.x.toFixed(1)},${p.z.toFixed(1)})`);
   const disc = scene.getObjectByName('ckesalth-oil-lagoon-disc');
   assert.equal(disc.geometry.type, 'CircleGeometry', 'lagoa é um disco plano no chão');
   assert.equal(disc.geometry.parameters.radius, 9, 'lagoa de 9 m de raio (marco, não patch de dressing)');
@@ -256,8 +258,8 @@ test('Fase 4b · areia movediça: disco r 10 m + palmeira meio-afundada + Cemit�
   const scene = ckesalthScene();
   const qs = scene.getObjectByName('ckesalth-quicksand');
   const p = worldPos(scene, qs);
-  assert.ok(Math.hypot(p.x - 95, p.z - 130) < 1, `areia movediça em (95,130), não espalhada (está em ${p.x.toFixed(1)},${p.z.toFixed(1)})`);
-  assert.ok(Math.hypot(p.x - 100, p.z - 95) < 66, 'areia movediça DENTRO do distrito da Areia Movediça (r 66)');
+  assert.ok(Math.hypot(p.x - 95 * S, p.z - 130 * S) < 1, `areia movediça em (95√5,130√5), não espalhada (está em ${p.x.toFixed(1)},${p.z.toFixed(1)})`);
+  assert.ok(Math.hypot(p.x - 224, p.z - 212) < 66 * S, 'areia movediça DENTRO do distrito da Areia Movediça 5× (r 148)');
   const disc = scene.getObjectByName('ckesalth-quicksand-disc');
   assert.equal(disc.geometry.type, 'CircleGeometry', 'areia movediça é um disco plano no chão');
   assert.equal(disc.geometry.parameters.radius, 10, 'disco de 10 m de raio (marco, não patch de dressing)');
@@ -277,7 +279,8 @@ test('Fase 4b · palmeiras caídas como lápides: 3 heróis (2 no resort, 1 na a
   const palms = byName(scene, 'ckesalth-fallen-palm');
   assert.equal(palms.length, 3, '3 palmeiras caídas heróis');
   const palmPos = palms.map((t) => { const q = worldPos(scene, t); return `${q.x},${q.z}`; }).sort();
-  assert.deepEqual(palmPos, ['-83,-126', '-57,-137', '98,128'].sort(), 'palmeiras nas posições canônicas');
+  // Fase 12.3: centros (resort/areia) ×√5 + offsets locais intactos
+  assert.deepEqual(palmPos, [`${-70 * S - 13},${-130 * S + 4}`, `${-70 * S + 13},${-130 * S - 7}`, `${95 * S + 3},${130 * S - 2}`].sort(), 'palmeiras nas posições canônicas 5×');
   for (const palm of palms) {
     const trunk = palm.children[0];
     assert.equal(trunk.geometry.type, 'CylinderGeometry', 'tronco tombado');
@@ -286,7 +289,7 @@ test('Fase 4b · palmeiras caídas como lápides: 3 heróis (2 no resort, 1 na a
     assert.equal(palm.children.length, 5, 'palmeira: tronco + raízes + 3 frondes');
   }
   // a da areia movediça está MEIO-AFUNDADA (mais inclinada e mais baixa)
-  const sunk = palms.find((t) => { const q = worldPos(scene, t); return q.x === 98 && q.z === 128; });
+  const sunk = palms.find((t) => { const q = worldPos(scene, t); return q.x === 95 * S + 3 && q.z === 130 * S - 2; });
   assert.ok(sunk, 'palmeira da areia movediça presente');
   assert.ok(Math.abs(sunk.children[0].rotation.z - Math.PI / 2) > 0.2, 'ponta afundada (inclinação maior)');
   assert.ok(sunk.children[0].position.y < 0.25, 'tronco afundado no disco');
@@ -348,16 +351,36 @@ test('Fase 4b · heróis livres das estruturas fixas dos distritos (layout3d)', 
     { name: 'caixa do Terminal 1', x0: -16.5, x1: -11.5, z0: 9.5, z1: 14.5 },
     { name: 'caixa do Terminal 2', x0: 12.5, x1: 17.5, z0: -14.5, z1: -9.5 },
   ];
-  for (const h of heroes) {
-    for (const s of structures) {
-      assert.ok(!rectsOverlap(h, s), `${h.name} sobrepõe ${s.name}`);
+  // Fase 12.3: tabelas acima são a especificação 1×; na arena 5× o CENTRO
+  // de cada herói/estrutura escala ×√5 (centro do distrito ×√5 + offset
+  // local intacto) e os tamanhos não mudam — mesmo assert de não-sobreposição
+  // sobre a geometria real 5×.
+  const districtCenters1x = [[-95, -95], [95, -95], [-100, 95], [100, 95], [0, 0]];
+  const scaleRect = (r) => {
+    const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+    const [dcx, dcz] = districtCenters1x.reduce((best, d) =>
+      (Math.hypot(cx - d[0], cz - d[1]) < Math.hypot(cx - best[0], cz - best[1]) ? d : best));
+    const nx = Math.round(dcx * S) + (cx - dcx), nz = Math.round(dcz * S) + (cz - dcz);
+    return { ...r, x0: nx - (r.x1 - r.x0) / 2, x1: nx + (r.x1 - r.x0) / 2, z0: nz - (r.z1 - r.z0) / 2, z1: nz + (r.z1 - r.z0) / 2 };
+  };
+  // heróis: centro absoluto ×√5 (não é offset de distrito)
+  const scaleHero = (r) => {
+    const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+    const dx = r.name === 'refinaria' ? -9 : 0; // deslocamento mínimo de colisão (worldmarks3d)
+    return { ...r, x0: cx * S + dx - (r.x1 - r.x0) / 2, x1: cx * S + dx + (r.x1 - r.x0) / 2, z0: cz * S - (r.z1 - r.z0) / 2, z1: cz * S + (r.z1 - r.z0) / 2 };
+  };
+  const heroes5x = heroes.map(scaleHero);
+  const structures5x = structures.map(scaleRect);
+  for (const h of heroes5x) {
+    for (const s of structures5x) {
+      assert.ok(!rectsOverlap(h, s), `${h.name} sobrepõe ${s.name} (5×)`);
     }
   }
-  // e os heróis estão dentro da arena jogável (|x|,|z| < 194)
+  // e os heróis estão dentro da arena jogável 5× (|x|,|z| < 434)
   const layout = getWorldLayout(SEED, 'Ckesalth');
-  assert.equal(layout.size, 400, 'arena 400×400');
-  for (const h of heroes) {
-    assert.ok(Math.abs(h.x0) < 194 && Math.abs(h.x1) < 194 && Math.abs(h.z0) < 194 && Math.abs(h.z1) < 194, `${h.name} dentro da arena`);
+  assert.equal(layout.size, 894, 'arena 894×894 (Fase 12.3)');
+  for (const h of heroes5x) {
+    assert.ok(Math.abs(h.x0) < 434 && Math.abs(h.x1) < 434 && Math.abs(h.z0) < 434 && Math.abs(h.z1) < 434, `${h.name} dentro da arena 5×`);
   }
 });
 
@@ -382,7 +405,7 @@ test('Fase 4b · posições canônicas idênticas em toda seed (heróis fixos, a
       .map((n) => { const p = worldPos(scene, scene.getObjectByName(n)); return `${p.x},${p.z}`; }).join(';');
   };
   assert.equal(heroPos(111), heroPos(222), 'heróis fixos: mesma posição em qualquer seed');
-  assert.equal(heroPos(111), '-70,-130;80,-50;-118,108;-46,60;95,130', 'posições canônicas');
+  assert.equal(heroPos(111), [[-70, -130], [80, -50], [-118, 108], [-46, 60], [95, 130]].map(([x, z], i) => `${x * S + (i === 2 ? -9 : 0)},${z * S}`).join(';'), 'posições canônicas 5× (refinaria -9 m de colisão)');
 });
 
 test('Fase 4b · outros mundos pinados (nada muda fora de Ckesalth)', () => {

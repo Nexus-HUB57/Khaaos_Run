@@ -524,18 +524,19 @@ const _winMatsByKind = new Map();
 function windowBandMaterials(scenarioId = 'CIGKV', anchorKey = '') {
   const broken = scenarioId === 'Barburhen'; // cidade fantasma: sem janela acesa
   const abandoned = scenarioId === 'CIGKV'; // vila militar abandonada, dia claro
-  const variant = (broken || abandoned) ? weatheredVariantIndex(`facade:${anchorKey}`, 4) : 0;
-  const key = broken ? `broken:${variant}` : abandoned ? `abandoned:${variant}` : 'lit';
+  const desert = scenarioId === 'Ckesalth'; // CKESALTH REALISMO: meio-dia, sol branco
+  const variant = (broken || abandoned || desert) ? weatheredVariantIndex(`facade:${anchorKey}`, 4) : 0;
+  const key = broken ? `broken:${variant}` : abandoned ? `abandoned:${variant}` : desert ? `desert:${variant}` : 'lit';
   if (_winMatsByKind.has(key)) return _winMatsByKind.get(key);
   const base = windowsTexture({
-    broken, mode: abandoned ? 'abandoned' : null,
+    broken, mode: abandoned ? 'abandoned' : desert ? 'desert' : null,
     seed: `${scenarioId.toLowerCase()}:facade:${variant}`,
   });
   const mats = [0.6, 1.4, 2.6].map((rep) => {
     const map = base.clone(); map.needsUpdate = true;
     map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(rep, 1);
-    // Sem emissive em dia claro/abandono: janela acesa às 10h era xadrez.
-    if (broken || abandoned) return new THREE.MeshStandardMaterial({ map, roughness: abandoned ? .68 : .92, metalness: abandoned ? .08 : 0 });
+    // Sem emissive em dia claro/abandono/meio-dia: janela acesa era xadrez.
+    if (broken || abandoned || desert) return new THREE.MeshStandardMaterial({ map, roughness: abandoned ? .68 : desert ? .88 : .92, metalness: abandoned ? .08 : 0 });
     const em = map.clone(); em.needsUpdate = true; em.repeat.set(rep, 1);
     return new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: '#ffd28a', emissiveIntensity: .5, roughness: .8 });
   });
@@ -563,6 +564,19 @@ function buildFacades(scene, layout, shellSet = null, scenarioId = 'CIGKV') {
     pipeM = weatheredTint(metalFam[2], '#6a7076', { rough: .62, metal: .4 });
     tankM = weatheredTint(metalFam[3], '#8a929a', { rough: .68, metal: .32 });
     frameM = weatheredTint(metalFam[1], '#454a4e', { rough: .72, metal: .3 });
+  }
+  if (scenarioId === 'Ckesalth') {
+    // CKESALTH REALISMO: relevo da fachada em metal corroído pelo calor e
+    // porta de reboco/madeira ressecada — nada de caixa lisa colada no muro
+    const heatFam = weatheredFamily({
+      kind: 'heatmetal', base: '#a89c8c', size: 256, variants: 4, repeatX: 1.4,
+      featureScale: 1, rough: .68, metal: .34, seedPrefix: 'ckesalth',
+    });
+    doorM = weatheredTint(heatFam[0], '#6b5540', { rough: .8, metal: .2 });
+    acM = weatheredTint(heatFam[1], '#a89c8c', { rough: .72, metal: .3 });
+    pipeM = weatheredTint(heatFam[2], '#7a6a54', { rough: .66, metal: .38 });
+    tankM = weatheredTint(heatFam[3], '#9a8a72', { rough: .7, metal: .34 });
+    frameM = weatheredTint(heatFam[1], '#5c5042', { rough: .74, metal: .3 });
   }
   const rng = new SeededRng(`${layout.seed}:facades`);
   const facades = new THREE.Group();
@@ -919,7 +933,7 @@ const GRASS_TINTS = {
   CIGKV: ['#93a860', '#7d9550'],                                   // CIGKV REALISMO: capim seco legível em dia claro (pálido lavava)
   Barburhen: ['#8aa864', '#7a9a52'],                               // Fase 3 (P1.2) — capim de musgo (era "capim gélido")
   Priadus: ['#4d6e42', '#3e5e38'],                                 // PRIADUS REALISMO: capim de selva fundo (pastel lia Roblox)
-  Ckesalth: ['#c9b078', '#bfa267'],                                // capim seco dourado
+  Ckesalth: ['#a8894a', '#96783c'],                                // CKESALTH REALISMO: capim seco dourado FUNDO (pálido sumia na areia clara)
   Arukheea: ['#9aa4b8', '#8a94ac'],                                // capim de cinza astral
 };
 
@@ -1466,6 +1480,41 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
       .map((color) => tinted(metalFam, color));
     scene.userData.weathering = { world: 'Barburhen', size: w.size, variants: w.variants, featureScale: w.featureScale };
   }
+  if (scenario.id === 'Ckesalth') {
+    // CKESALTH REALISMO (Fase 12.3): mesma gramática de Barburhen/CIGKV com
+    // identidade do deserto — resort em reboco desbotado pelo sol, pedra-mesa
+    // clara, refinaria em metal corroído pelo calor, lona beduína e fachada
+    // SEM janela acesa ao meio-dia (o emissive histórico era o xadrez do W3).
+    const w = q.weathering ?? { size: 256, variants: 4, featureScale: 1 };
+    const fam = (kind, base, repeatX, extra = {}) => weatheredFamily({
+      kind, base, size: w.size, variants: w.variants, repeatX,
+      featureScale: w.featureScale, seedPrefix: 'ckesalth', ...extra,
+    });
+    const tinted = (family, color, extra) => family.map((m) => weatheredTint(m, color, extra));
+    const stuccoFam = fam('stucco', '#e6d9bc', 1, { rough: .94 });
+    const sandstoneFam = fam('sandstone', '#e2d2ac', 1, { rough: .96 });
+    const heatFam = fam('heatmetal', '#a89c8c', 1.8, { rough: .68, metal: .34 });
+    const bedouinFam = fam('bedouin', '#cbb490', 1.4, { rough: .97 });
+    mats.barrack = tinted(stuccoFam, '#e3d2ac');        // resort/vila em reboco gasto
+    mats.hangar = tinted(stuccoFam, '#cdbb96');
+    mats.tower = mats.wall = sandstoneFam;              // pedra-mesa estratificada clara
+    mats.barrier = tinted(sandstoneFam, '#d3be92');
+    mats.ruin = tinted(sandstoneFam, '#bfa87c', { rough: .97 });
+    mats.warehouse = mats.silo = tinted(heatFam, '#7a7468', { rough: .62, metal: .4 });
+    mats.depot = tinted(heatFam, '#a06844', { rough: .72 });
+    mats.pavilion = tinted(bedouinFam, '#b8a078', { rough: .97, metal: 0 });
+    for (const entry of [mats.barrack, mats.hangar, mats.tower, mats.barrier, mats.ruin]) {
+      for (const m of entry) m.userData.meterUV = true;
+    }
+    mats.building = Array.from({ length: w.variants }, (_, v) => {
+      const map = windowsTexture({ mode: 'desert', seed: `ckesalth:building:${v}` });
+      map.repeat.set(2, 1);
+      return new THREE.MeshStandardMaterial({ map, roughness: .9, metalness: .02 });
+    });
+    containerWeathered = ['#a06844', '#6b6252', '#7d6a4a', '#5c564c']
+      .map((color) => tinted(heatFam, color));
+    scene.userData.weathering = { world: 'Ckesalth', size: w.size, variants: w.variants, featureScale: w.featureScale };
+  }
   // material (possivelmente família de variantes) resolvido por construção
   const matFor = (s, entry) => Array.isArray(entry)
     ? entry[weatheredVariantIndex(`${seed}:${s.kind}:${s.x}:${s.z}`, entry.length)]
@@ -1633,7 +1682,7 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // Cidade fantasma: vitrine determinística de grama ao redor do pouso e no
   // corredor (atrás e à frente do spawn) — chunk sorteado deixava o primeiro
   // quadro sem capim legível. Conta dentro do GRASS, não soma tris.
-  if ((scenario.id === 'Barburhen' || scenario.id === 'Priadus' || scenario.id === 'CIGKV') && layout.playerSpawn) {
+  if ((scenario.id === 'Barburhen' || scenario.id === 'Priadus' || scenario.id === 'CIGKV' || scenario.id === 'Ckesalth') && layout.playerSpawn) {
     const spawn = layout.playerSpawn;
     const len = Math.hypot(spawn.x, spawn.z) || 1;
     const ux = -spawn.x / len, uz = -spawn.z / len, vx = -uz, vz = ux;
@@ -1667,7 +1716,7 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
     let cx = (seedRng.next() - .5) * grassSpan, cz = (seedRng.next() - .5) * grassSpan;
     // identidade: quase metade dos clumps nasce nos distritos (musgo/grama
     // tomando a cidade onde o jogador está, não só no vazio entre setores)
-    if ((scenario.id === 'Barburhen' || scenario.id === 'Priadus' || scenario.id === 'CIGKV') && seedRng.next() < (scenario.id === 'CIGKV' ? .58 : .68)) {
+    if ((scenario.id === 'Barburhen' || scenario.id === 'Priadus' || scenario.id === 'CIGKV' || scenario.id === 'Ckesalth') && seedRng.next() < (scenario.id === 'CIGKV' ? .58 : .68)) {
       const a = seedRng.next() * Math.PI * 2;
       const r = Math.sqrt(seedRng.next());
       if (seedRng.next() < .75) {
