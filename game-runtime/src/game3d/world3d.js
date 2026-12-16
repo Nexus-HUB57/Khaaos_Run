@@ -29,7 +29,7 @@ import { NIGHT, nightSceneState } from './skyPhase.js';
 import {
   concreteMaterial, metalMaterial, groundMaterial, asphaltMaterial,
   windowsTexture, crateTexture, grassBladeTexture, cloudTexture,
-  roadMaterial, sidewalkMaterial, crosswalkTexture, barrelMaterial,
+  roadMaterial, sidewalkMaterial, crosswalkTexture, barrelMaterial, wornPlazaMaterial,
   sandbagMaterial, palletMaterial, signTexture, mountainTexture, contactShadowTexture,
   biomeSurfaceProfile, weatheredFamily, weatheredTint, weatheredVariantIndex, scaleBoxUVs,
   trafficConeMaterial, surfaceGrainTexture,
@@ -415,24 +415,20 @@ function buildTraffic(scene, layout, q) {
 // ---------- Fase 58 — material da praça central fiel ao cânon do mundo ----------
 // Urbanos (CIGKV/Barburhen): asfalto — a praça é o coração viário da cidade.
 // Natureza (Priadus/Ckesalth/Arukheea): clareira com a textura de solo F49 do
-// próprio bioma (musgo·pântano / basalto queimado / areia branca) — nenhuma
+// próprio bioma (musgo·pântano / areia de refinaria / rocha costeira) — nenhuma
 // mancha de asfalto onde o README não descreve cidade. O material carrega
 // userData.surfaceTag para inspeção e2e/testes ('asphalt-plaza'|'biome-ground').
 export function centralPlazaMaterial(scenarioId) {
   if (hasCanonicalRoads(scenarioId)) {
-    // CIGKV REALISMO: praça de campo militar gasto (rachadura/lama/faixa
-    // comida) — o asfalto limpo lia como disco de maquete em dia claro.
-    // clone: roadMaterial é memoizado e compartilhado com a rede viária;
-    // mutar repeat/roughness aqui vazaria para as ruas.
+    // CIGKV REALISMO: praça de campo militar gasto (rachadura/lama) — o
+    // asfalto limpo lia como disco de maquete em dia claro. B1: material
+    // próprio SEM pintura de faixa (antes: clone da textura da estrada em
+    // repeat 7×7 = grade de faixas no disco); repeat 7 no Ø68 m mantém
+    // texel/m 26,4, mesma escala de detalhe da pista.
     const m = scenarioId === 'CIGKV'
-      ? roadMaterial({ worn: true }).clone()
+      ? wornPlazaMaterial(7)
       : asphaltMaterial(8, scenarioId);
     if (scenarioId === 'CIGKV') {
-      for (const key of ['map', 'normalMap', 'roughnessMap']) {
-        if (m[key]) { m[key] = m[key].clone(); m[key].needsUpdate = true; }
-      }
-      m.map.repeat.set(7, 7); m.normalMap.repeat.set(7, 7);
-      if (m.roughnessMap) m.roughnessMap.repeat.set(7, 7);
       m.roughness = biomeSurfaceProfile(scenarioId).asphalt;
       m.envMapIntensity = biomeSurfaceProfile(scenarioId).env;
     }
@@ -467,11 +463,25 @@ function buildRoads(scene, layout, scenarioId = 'CIGKV') {
   group.name = 'road-network';
   const batches = { road: [], sidewalk: [], crosswalk: [] };
   const transform = new THREE.Object3D();
-  const appendPlane = (batch, width, height, x, y, z, angle, scaleY = 1) => {
+  // B1 (Missão CIGKV) — UV MÉTRICO, geometria exata do segmento. Antes o
+  // plano era escalado (scale.y = len/12) achando que repetia a textura:
+  // o UV ficava 0..1 e a pista final media len²/12 (segmento de 235 m →
+  // 4.602 m de asfalto atravessando o mapa, traço central de 539 m,
+  // texel longitudinal 0,02–0,22/m). Agora a repetição mora no UV:
+  //  · pista: u 0..1 na largura (bordas/centro no lugar), v = len/9
+  //    (tile de 9 m → texel/m 34,1×28,4 na radial, 40,2×28,4 no anel);
+  //  · calçada: u 0..0,5 (meio canvas = 2 lajes de 1,3 m nos 2,6 m),
+  //    v = len/5,2 (laje quadrada de 1,3 m → texel/m 49,2×49,2);
+  //  · faixa de pedestre: u 0..2, v 0..0,5 (texel/m 37,1×26,7).
+  // Gate da auditoria: texel/m 25–50 nos dois eixos, todos os kinds —
+  // pinado em test/cigkv-uv-vias.test.js. Zero draws/texturas novos.
+  const appendPlane = (batch, width, height, x, y, z, angle, uvU = 1, uvV = 1) => {
     const geometry = new THREE.PlaneGeometry(width, height);
+    const uv = geometry.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * uvU, uv.getY(i) * uvV);
     transform.position.set(x, y, z);
     transform.rotation.set(-Math.PI / 2, 0, -angle);
-    transform.scale.set(1, scaleY, 1);
+    transform.scale.set(1, 1, 1);
     transform.updateMatrix();
     geometry.applyMatrix4(transform.matrix);
     batch.push(geometry);
@@ -481,20 +491,20 @@ function buildRoads(scene, layout, scenarioId = 'CIGKV') {
     const len = Math.hypot(dx, dz);
     if (len < 2) continue;
     const ang = Math.atan2(dx, dz); // rotação em Y para o plano alongado em Z
-    // pista de asfalto com faixas
+    // pista de asfalto com faixas (tile longitudinal de 9 m)
     appendPlane(batches.road, seg.width, len,
-      (seg.x1 + seg.x2) / 2, .045, (seg.z1 + seg.z2) / 2, ang, len / 12);
-    // calçadas nas duas margens
+      (seg.x1 + seg.x2) / 2, .045, (seg.z1 + seg.z2) / 2, ang, 1, len / 9);
+    // calçadas nas duas margens (laje de 1,3 m)
     const nx = -dz / len, nz = dx / len;
     for (const s of [1, -1]) {
       appendPlane(batches.sidewalk, 2.6, len,
         (seg.x1 + seg.x2) / 2 + nx * (seg.width / 2 + 1.3) * s, .03,
-        (seg.z1 + seg.z2) / 2 + nz * (seg.width / 2 + 1.3) * s, ang, len / 8);
+        (seg.z1 + seg.z2) / 2 + nz * (seg.width / 2 + 1.3) * s, ang, .5, len / 5.2);
     }
     // faixa de pedestre no início da radial (saída da praça)
     if (seg.kind === 'radial') {
       appendPlane(batches.crosswalk, seg.width * .92, 2.4,
-        seg.x1 + dx / len * 3.4, .075, seg.z1 + dz / len * 3.4, ang);
+        seg.x1 + dx / len * 3.4, .075, seg.z1 + dz / len * 3.4, ang, 2, .5);
     }
   }
   const addMergedMesh = (batch, material, name, receiveShadow = false) => {

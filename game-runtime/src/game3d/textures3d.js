@@ -971,7 +971,7 @@ export const GROUND_BIOMES = Object.freeze({
   // brasa — identidade antiga que contradizia o groundTint pinado
   // '#cdbb9d' (areia de refinaria), o meio-dia branco e a mesa clara.
   Ckesalth:  Object.freeze({ rough: .97, strength: 1.35, label: 'areia de refinaria · ondulação · crosta rachada' }),
-  Arukheea:  Object.freeze({ rough: .99, strength: .9,   label: 'areia branca · ondulações' }),
+  Arukheea:  Object.freeze({ rough: .82, strength: 1.7,  label: 'rocha costeira escura · ferrugem' }),
 });
 export function groundBiomeParams(id) { return GROUND_BIOMES[id] ?? GROUND_BIOMES.CIGKV; }
 
@@ -1202,32 +1202,48 @@ function desertSandGroundCanvas() {
   return c;
 }
 
-// areia branca com ondulações de vento (W4 Arukheea)
-function sandGroundCanvas() {
+// rocha costeira escura molhada com ferrugem de porto (W4 Arukheea)
+// Cânone: Ilha dos Gritos Calados — pedra escura da prisão (#5A5A58, mesma
+// assinatura do dressing P1.5), porto cinza encoberto, ferrugem e mar frio
+// (errata visual p. 38 foto 2 / p. 43). Substitui a areia branca pré-cânone.
+function coastalRockGroundCanvas() {
   const [c, x] = canvas(512);
-  x.fillStyle = '#cfc9b2'; x.fillRect(0, 0, 512, 512);
-  // ondulações de duna: faixas onduladas claro/escuro (ripple de vento) —
-  // polilinha senoidal (só moveTo/lineTo: compatível com stubs de teste)
-  for (let band = 0; band < 36; band++) {
-    const y0 = band * 15 - 6;
-    x.fillStyle = band % 2 ? 'rgba(215,209,190,.4)' : 'rgba(198,192,170,.36)';
+  x.fillStyle = '#4c4f4c'; x.fillRect(0, 0, 512, 512); // pedra escura molhada
+  for (let i = 0; i < 2300; i++) {
+    const r = random();
+    x.fillStyle = r < .45 ? `rgba(${90 + random() * 22},${90 + random() * 20},${84 + random() * 18},${.14 + random() * .24})`
+      : r < .78 ? `rgba(${56 + random() * 18},${60 + random() * 18},${58 + random() * 16},${.18 + random() * .26})`
+        : r < .92 ? `rgba(${74 + random() * 20},${92 + random() * 20},${78 + random() * 18},${.1 + random() * .18})`
+          : `rgba(${128 + random() * 36},${74 + random() * 26},${40 + random() * 18},${.12 + random() * .2})`;
+    x.beginPath(); x.arc(random() * 512, random() * 512, 3 + random() * 18, 0, 7); x.fill();
+  }
+  x.strokeStyle = 'rgba(26,28,27,.55)'; x.lineWidth = 1.8;
+  for (let i = 0; i < 20; i++) {
     x.beginPath();
-    x.moveTo(-4, y0);
-    for (let px = 0; px <= 516; px += 43) x.lineTo(px, y0 + Math.sin(px * .021 + band * 1.7) * 5);
-    x.lineTo(516, y0 + 9);
-    for (let px = 516; px >= -4; px -= 43) x.lineTo(px, y0 + 9 + Math.sin(px * .017 + band * 2.3) * 5);
-    x.closePath(); x.fill();
+    const cx = random() * 512, cy = random() * 512;
+    const n = 4 + (random() * 3 | 0);
+    for (let s2 = 0; s2 <= n; s2++) {
+      const a = (s2 / n) * Math.PI * 2;
+      const rr = 18 + random() * 30;
+      const fx = cx + Math.cos(a) * rr, fy = cy + Math.sin(a) * rr;
+      s2 === 0 ? x.moveTo(fx, fy) : x.lineTo(fx, fy);
+    }
+    x.stroke();
   }
-  // grãos e conchinhas
-  for (let i = 0; i < 700; i++) {
-    x.fillStyle = `rgba(${230 + random() * 18},${224 + random() * 16},${202 + random() * 20},${.14 + random() * .2})`;
-    x.fillRect(random() * 512, random() * 512, 1 + random() * 2.4, 1 + random() * 2.4);
+  for (let i = 0; i < 420; i++) {
+    x.fillStyle = `rgba(${196 + random() * 30},${200 + random() * 28},${192 + random() * 26},${.1 + random() * .2})`;
+    x.fillRect(random() * 512, random() * 512, 1 + random() * 2.6, 1 + random() * 2.6);
   }
-  for (let i = 0; i < 120; i++) {
-    x.fillStyle = `rgba(${150 + random() * 30},${142 + random() * 28},${118 + random() * 26},${.3 + random() * .3})`;
-    x.beginPath(); x.arc(random() * 512, random() * 512, .8 + random() * 2.2, 0, 7); x.fill();
+  for (let i = 0; i < 8; i++) {
+    const px = random() * 512, py = random() * 512, pr = 10 + random() * 24;
+    const g = x.createRadialGradient(px, py, 2, px, py, pr);
+    g.addColorStop(0, 'rgba(22,30,34,.8)');
+    g.addColorStop(.75, 'rgba(36,48,52,.45)');
+    g.addColorStop(1, 'rgba(44,58,60,0)');
+    x.fillStyle = g;
+    x.beginPath(); x.arc(px, py, pr, 0, 7); x.fill();
   }
-  noise(x, 512, 0.06);
+  noise(x, 512, 0.08);
   return c;
 }
 
@@ -1236,7 +1252,7 @@ const BIOME_CANVASES = {
   Barburhen: crackedMudMossGroundCanvas,
   Priadus: mossGroundCanvas,
   Ckesalth: desertSandGroundCanvas,
-  Arukheea: sandGroundCanvas,
+  Arukheea: coastalRockGroundCanvas,
 };
 function biomeGroundCanvas(biome) {
   const fn = BIOME_CANVASES[biome] ?? BIOME_CANVASES.CIGKV;
@@ -1954,7 +1970,12 @@ export function complexionTexture(skin = '#d9a06b', expression = 'neutral') {
 }
 
 // ---- estrada com faixas (central amarela tracejada + bordas brancas) ----
-function roadCanvas(degraded = false, worn = false) {
+// B1 (Missão CIGKV): lanes:false = mesmo asfalto gasto SEM pintura viária —
+// é o material da praça central, que antes reusava a textura da estrada em
+// repeat 7×7 e virava grade de faixas. O tile longitudinal da pista é 9 m
+// (UV métrico em world3d buildRoads): 2 traços por tile, traço worn de
+// 72 px = 2,53 m com vão de 1,97 m — escala real, texel/m 28,4.
+function roadCanvas(degraded = false, worn = false, { lanes = true } = {}) {
   const [c, x] = canvas(256);
   x.fillStyle = '#37383c'; x.fillRect(0, 0, 256, 256);
   // agregado
@@ -2021,34 +2042,53 @@ function roadCanvas(degraded = false, worn = false) {
       x.beginPath(); x.arc(random() * 256, random() * 256, 5 + random() * 16, 0, 7); x.fill();
     }
   }
-  // bordas brancas (apagadas na cidade fantasma)
-  x.fillStyle = degraded ? 'rgba(206,202,188,.3)' : worn ? 'rgba(222,218,202,.48)' : 'rgba(228,226,216,.75)';
-  x.fillRect(6, 0, 4, 256); x.fillRect(246, 0, 4, 256);
-  if (worn) { // pintura comida em trechos, não faixa de maquete
-    for (let i = 0; i < 90; i++) {
-      x.fillStyle = `rgba(55,56,60,${.3 + random() * .45})`;
-      x.fillRect(random() < .5 ? 5 + random() * 6 : 245 + random() * 6, random() * 256, 2 + random() * 4, 3 + random() * 12);
+  if (lanes) {
+    // bordas brancas (apagadas na cidade fantasma) — 4 px ≈ 12 cm na pista de 7,5 m
+    x.fillStyle = degraded ? 'rgba(206,202,188,.3)' : worn ? 'rgba(222,218,202,.48)' : 'rgba(228,226,216,.75)';
+    x.fillRect(6, 0, 4, 256); x.fillRect(246, 0, 4, 256);
+    if (worn) { // pintura comida em trechos, não faixa de maquete
+      for (let i = 0; i < 90; i++) {
+        x.fillStyle = `rgba(55,56,60,${.3 + random() * .45})`;
+        x.fillRect(random() < .5 ? 5 + random() * 6 : 245 + random() * 6, random() * 256, 2 + random() * 4, 3 + random() * 12);
+      }
     }
-  }
-  // faixa central amarela tracejada (gasta e interrompida se degradada/worn)
-  x.fillStyle = degraded ? 'rgba(186,152,52,.38)' : worn ? 'rgba(198,164,58,.56)' : 'rgba(214,178,52,.85)';
-  for (let y = 0; y < 256; y += 64) {
-    if (degraded && random() < .35) continue;
-    if (worn && random() < .18) continue;
-    x.fillRect(124, y + ((degraded || worn) ? random() * 8 : 0), 8, degraded ? 24 : worn ? 30 : 36);
-  }
-  if (worn) {
-    for (let i = 0; i < 60; i++) {
-      x.fillStyle = `rgba(55,56,60,${.28 + random() * .4})`;
-      x.fillRect(123 + random() * 10, random() * 256, 2 + random() * 5, 2 + random() * 9);
+    // faixa central amarela tracejada: 2 traços por tile de 9 m (traço
+    // worn 72 px = 2,53 m, degradado 56 px = 1,97 m, limpo 80 px = 2,81 m)
+    x.fillStyle = degraded ? 'rgba(186,152,52,.38)' : worn ? 'rgba(198,164,58,.56)' : 'rgba(214,178,52,.85)';
+    for (let y = 0; y < 256; y += 128) {
+      if (degraded && random() < .3) continue;
+      if (worn && random() < .12) continue;
+      x.fillRect(124, y + ((degraded || worn) ? random() * 8 : 0), 8, degraded ? 56 : worn ? 72 : 80);
+    }
+    if (worn) {
+      for (let i = 0; i < 60; i++) {
+        x.fillStyle = `rgba(55,56,60,${.28 + random() * .4})`;
+        x.fillRect(123 + random() * 10, random() * 256, 2 + random() * 5, 2 + random() * 9);
+      }
     }
   }
   noise(x, 256, 0.06);
   return c;
 }
 export function roadMaterial({ degraded = false, worn = false } = {}) {
-  return memo(degraded ? 'road-degraded' : worn ? 'road-worn' : 'road',
-    () => pbr(roadCanvas(degraded, worn), { repeat: 1, rough: degraded ? .94 : worn ? .9 : .88, strength: degraded ? 1.9 : worn ? 1.75 : 1.5 }));
+  return memo(degraded ? 'road-degraded' : worn ? 'road-worn' : 'road', () => {
+    const m = pbr(roadCanvas(degraded, worn), { repeat: 1, rough: degraded ? .94 : worn ? .9 : .88, strength: degraded ? 1.9 : worn ? 1.75 : 1.5 });
+    m.userData.lanes = true;
+    return m;
+  });
+}
+
+// Praça central do CIGKV: o MESMO asfalto gasto da via militar (rachadura/
+// lama/mancha úmida) sem nenhuma pintura de faixa. Canvas 256² idêntico em
+// custo ao clone que existia antes; repeat 7 no disco de Ø68 m = tile de
+// 9,7 m, texel/m 26,4 — mesma escala de detalhe da pista (tile 9 m).
+export function wornPlazaMaterial(repeat = 7) {
+  return memo(`plaza-worn:${repeat}`, () => {
+    const m = pbr(roadCanvas(false, true, { lanes: false }),
+      { repeat, rough: .9, strength: 1.75 });
+    m.userData.lanes = false;
+    return m;
+  });
 }
 
 // ---- calçada (lajes de concreto com juntas) ----
@@ -2116,12 +2156,14 @@ export function sidewalkMaterial({ degraded = false, worn = false } = {}) {
 }
 
 // ---- faixa de pedestre (alpha) ----
+// B1: 2 zebras por tile e UV 2×/0,5× no plano de 6,9×2,4 m (world3d) —
+// mesmo desenho final (4 zebras de ~0,86 m), texel/m 37,1 × 26,7 no gate.
 export function crosswalkTexture() {
   return memo('crosswalk', () => {
     const [c, x] = canvas(128);
     x.clearRect(0, 0, 128, 128);
     x.fillStyle = 'rgba(226,222,210,.82)';
-    for (let i = 8; i < 128; i += 32) x.fillRect(i, 0, 16, 128);
+    for (let i = 8; i < 128; i += 64) x.fillRect(i, 0, 32, 128);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
