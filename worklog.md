@@ -3087,31 +3087,47 @@ Testes:
 - Pós-fix medido: HF rel Barburhen -11,8 dB (chuva solo HF -18 dB), Ckesalth -14,3, Arukheea -23,3, Priadus -21,7, CIGKV -22,2. Identidade dos mundos preservada (chuva/areia/insetos audíveis, sem estática sobre a música).
 - Guarda: test/ambience-hiss.test.js. Relacionados 51/51.
 
-## Sessão 2026-12-16 — Missão CIGKV Onda 1, frente C1: reescala do dressing (escala humana)
+## Sessão 2026-12-16 — Missão CIGKV Onda 1/A1: luz/céu/névoa fim de tarde dourado
 
-Task: Lucas autorizou a Onda 1 como pacote; frente C1 ataca o culpado 4 do diagnóstico ("efeito Roblox"): casa dos oficiais com porta de 1,45 m, tenda de 1,7 m (abaixo do avatar de 1,8 m), arquibancada de 0,94 m — enquanto a vitrine do spawn já usava 5×3×4 m com porta de 2,06 m. Branch feat/cigkv-escala-dressing sobre origin/main e5234f9e, sem publicar (PR após rebase do coordenador; merge manual do time).
+- Decisão do Lucas: fim de tarde dourado (supersede o dia claro da errata P1; poças/lama seguem). Culpado nº 1 da auditoria: sol 2,6 vs ambiente 2,85 (hemi 1,25 + fill 0,6 + back 0,5 + IBL 0,5) = razão iluminado/sombra ≈1,91:1, céu saturado, névoa efetiva 0,00116, shader do céu sem tone mapping.
+- world3d.js: perfil GOLDEN_HOUR_CIGKV — sol quente #ffb066 3,7, hemi azul-frio 0,70, fill 0,25, back quente 0,30 (rim/piso de contraluz), IBL 0,35, exposição 1,22, normalBias 0,024 (sol rasante). Ambiente 1,60 → razão (3,7+1,60)/1,60 ≈ 3,31:1 (`shadowContrastRatio` exportado e pinado). Atmosfera: névoa base 0,0038 (efetiva ≈0,00170; 11% a 200 m, combate a 30 m <1%), halo/disco quentes, nuvem dourada 0,62. Shader do céu ganha `#include <tonemapping_fragment>` + `<colorspace_fragment>` (cor igual entre tiers: direto aplica ACES/sRGB, composer vira no-op e o OutputPass aplica). Cordilheira entra na névoa (fog:true, dissolve a 560 m).
+- scenarios.js: sunDir baixo (-0,6; 0,38; -0,7, ~22°), céu #4a6fa5→#cfa07a→#f6cf9a, fogColor #d8af82 casando com o horizonte.
+- Custo zero/negativo: nenhum PointLight novo, nenhum passe novo; irradiância total do iluminado cai (5,45→5,30), é redistribuição p/ contraste.
+- Testes: novo test/cigkv-luz-dourada.test.js (5: razão ≥3:1, piso de legibilidade, sol baixo/cores, névoa, chunks do céu + montanha com fog). Pinos do dia claro atualizados com justificativa (realism-f41 teto de sol 2,8→3,8 com evidência da redistribuição; fase12 teto de névoa na borda 0,2→0,4 pela perspectiva aérea pedida; world-identity/worldmarks/fases 3/4a/4b/5/sombras-texel). Relacionados verdes: cigkv-luz-dourada+f41+atmosfera+t71 41/41, ckesalth-fase4b 18/18, fase12+worldmarks 32/32, sombras-texel 5/5, fidelity 20/20.
+- Captura antes/depois mesma pose tier low em build de produção (vite preview, 960×540 swiftshader, câmera fixa no corredor do spawn olhando p/ centro/sol): files/cigkv-onda1-a1-luz-dourada/{antes-dia-claro,depois-fim-de-tarde}-low.png no workspace de goals. Piso de sombra calibrado pela captura em contraluz (ambiente 1,44 lia quase preto → 1,60).
+- Pendente: validação no moto g(100) do Lucas (legibilidade em contraluz em partida real) e rebase contra a main do momento da publicação (coordenador publica; merge manual do time).
+- Reauditoria contra main 6e4484fa (#553): Barburhen e Ckesalth já resolvidos pela main (#549 Ckesalth 5× areia de refinaria); restava só Arukheea areia branca pré-cânone.
+- Fix: GROUND_BIOMES Arukheea rough .82/strength 1.7, label 'rocha costeira escura · ferrugem'; sandGroundCanvas → coastalRockGroundCanvas (pedra #4c4f4c/#5A5A58, ferrugem, salitre, poças de mar frio); tint de altitude rocha costeira; comentário da praça atualizado.
+- Guarda anti-pré-cânone no f49 (nenhum rótulo neve/basalto/areia branca). Testes f49+mundos-vias+mundos-detalhes 36/36. Sem teste visual ainda (após merge).
 
-Implementado:
-- districtsPlan.js: SSOT pura DRESSING_SCALE (dimensões-base s=1) consumida pelo builder visual E pela tabela de colliders — paridade collider↔visual por construção. Specs de placement acompanham a pegada nova (officerhouse size 3,3/gap 14; tent size 2,1/gap 7; bleacher/fanunit ganham spec própria; holowall size 2,0), preservando clearances de estrada/loot/praça/spawn do accept().
-- districts3d.js: officerhouse nas proporções da vitrine (corpo 5×3,1×4 m, porta 0,95×2,15 m — ≥2,04 m mesmo no sMin 0,95 —, janela 0,86×1,02 a 1,72 m, fundação/soleira da vitrine, telhado = prisma frustrado da vitrine fechando o frontão que as lajes deixavam aberto); tent militar 3,2×4,2 m com cumeeira a 2,4 m e topo alongado (cordas/estacas do Ckesalth acompanham — builder compartilhado); bleacher 5,4 m × 3 fileiras reais (espelho 0,45/piso 0,85, topo 1,35 m); holowall painel 2,6×1,7 centrado a 1,55 m (topo 2,4 m); fanunit base r1,3/aro r1,1 a 1,4 m (topo 1,52 m; compartilhado com Barburhen). SHADOW_SIZE acompanhando. Auditados e mantidos (já em escala): flagmast 4,6 m, ancienttree, boulder, tirerow, officerfence 1,15 m (cerca baixa).
-- colliders3d.js: pegadas de tent/bleacher/holowall/fanunit/officerhouse lidas da DRESSING_SCALE (casa até o beiral 3,1 m, como o hero officerHouse da vitrine; bleacher = 3 floors pisáveis 0,45/0,90/1,35 ×s; holowall só a base colide).
-- Orçamento medido (seed escala-cigkv, tier low): contagens do kit intactas (86 itens; casa 10/tenda 12/arquibancada 7/holowall 8/fanunit 6), draws 453→453, tris 19.174→19.054 (−120 do telhado-prisma), zero colliders excluídos por proteção.
+---
+Task ID: CIGKV Onda 2/B2
+Agent: Ben57-3 AI (frente B — Materiais & Paleta)
+Task: Materiais do CIGKV sem canal único (culpado 5 da auditoria 2026-12-16)
 
-Testes:
-- test/cigkv-escala-dressing.test.js (NOVO, 4): SSOT/porta ≥2,0 m no sMin, alturas mínimas do visual construído por tipo, paridade collider↔visual + zero exclusões, orçamento draws/tris.
-- Relacionados verdes: district-dressing + mundos-detalhes + colisao-solida + cigkv-realismo + cigkv-primeiro-quadro + ckesalth-realismo + barburhen-realismo 54/54; re-rodada pós-ajuste de telhado (escala+district+colisão) 27/27.
-- Capturas antes/depois (harness isolado, avatar de referência 1,8 m, mesmo enquadramento): files/cigkv-escala-2026-12-16/ no workspace do goal. Captura em partida/distrito e FPS no G100 seguem pendentes de validação do Lucas.
+Work Log:
+- Base origin/main ac159bb1, branch feat/cigkv-materiais-meteruv, arquivos-dono
+  textures3d.js + materials3d.js (+ teste novo). Sem tocar world3d/scenarios/
+  districts/cull (frentes #556/#558/#559).
+- roughnessMap derivada do albedo (64²) em toda família weathered +
+  concreto/metal/asfalto/via/calçada/praça: materiais com roughnessMap na
+  cena CIGKV low 1 → 100. Roughness do chão 512² → 128² paga o custo.
+- envMapIntensity unificado 0,55 (SURFACE_ENV_INTENSITY): construções/chão
+  saem do default 1,0, vias/concreto saem de 0,42 (perfil CIGKV alinhado).
+  Calibrado p/ a luz dourada do #556.
+- Paleta: weatheredTint compensa tint/base — albedo final = cor autorada
+  (concreto auditado #635d53 volta a #b3aca0). Vale p/ Barburhen/Ckesalth
+  também (mesma causa, mesma correção).
+- meterUV total: toda família weathered nasce marcada (21 → 95 materiais);
+  warehouse/silo/depot/pavilion/container e interior param de esticar UV.
+  Kind 'roof' próprio + roofFamily() prontos; uso no cap exige 1 linha no
+  world3d (diff mínimo declarado no PR, arquivo de outra frente).
+- Anti-repetição do tile de chão: quebra macro por posição de mundo
+  (ruído 64 m/23 m em albedo+roughness, onBeforeCompile, zero textura/draw).
+- Medido CIGKV low: texturas 43,8 → 43,23 MB (teto 48), tris/meshes/
+  materiais idênticos (181.682 / 1.101 / 267). Teste novo 5/5; relacionados
+  verdes. Capturas antes/depois tier low em poses fixas no relatório da missão.
 
-## Sessão 2026-12-16 — Missão CIGKV Onda 2, frentes C2+D1: kit de silhueta + cobertura de setor (empilhado sobre #558)
-
-Task: Lucas autorizou a Onda 2; direção de arte fim de tarde dourado. Branch feat/cigkv-silhueta-cobertura empilhada sobre feat/cigkv-escala-dressing (fa758dc8, PR #558) — mergear depois dele, merge manual do time. Ataca os culpados 2 (vazio 1× em arena 5×: 87 itens, vizinho mediano 28,9 m, zero cobertura de setor) e 4 (arquitetura-caixa) do diagnóstico.
-
-Implementado:
-- districtsPlan.js: CIGKV_SECTOR_COVER_MIX + sectorCoverPlacements com scenarioId (default Barburhen bit a bit: seed/mistura/rng históricos, regressão pinada 873/1.250 discos e 1º placement idêntico). CIGKV: 1.100 discos + 150 do corredor spawn→centro (× dressingFactor), mistura por setor — Pátio circular LIMPO sem vegetação (terra batida/asfalto gasto/barro), Parque verde (capim dominante), Urbano barro/terra batida, Proving terra/barro/capim; Terminal ZEX sem cobertura (distrito 4 fora + exclusão radial 100 m); disco não nasce sobre a via. cigkvSilhouetteKit puro: plinto (rodapé 0,5 m, sobressai 0,18 m/lado) + cornija sob o beiral + telhado de duas águas com cumeeira no eixo longo (quartel/hangar/galpões/depósitos/quiosques) ou parapeto/coroa quebrada (torres/ruínas), derivado das estruturas do layout; monolito/contêiner/silo/caixa/muro fora (cânone). Sem collider novo; cornija/parapeto/telhado acima de 2,2 m/topo — paridade collider↔visual.
-- districts3d.js: cobertura CIGKV = 1 InstancedMesh (opacidade .62 p/ chão claro dourado), kit fundido em 2 draws (trim de concreto gasto + telhados de madeira envelhecida) — família nova total 3 draws (gate ≤4). Financiamento dentro do teto Low, sem afrouxar teto: árvore antiga fundida por material (16→2 meshes/árvore), fileira de pneus/arquibancada/cerca dos oficiais/exaustor fundidos, toros pneu 8×14→6×12 e aro do exaustor 8×18→6×14.
-- Medido (seed escala-cigkv, tier low): cobertura 873 discos, NN mediano dressing+cobertura 27,7→8,2 m (gate ≤16); kit 65 peças/780 tris; dressing 453→244 draws e 19.054→18.940 tris (líquido negativo); cena low seed 555: meshes 1.101→892, tris 181.562→181.604 (teto 182.000 intacto).
-
-Testes:
-- test/cigkv-silhueta-cobertura.test.js (NOVO, 6): NN mediano, cânone Pátio/Terminal/via, regressão Barburhen, kit completo por estrutura, paridade collider, orçamento líquido/família ≤4 draws.
-- Relacionados verdes: cigkv-escala-dressing + district-dressing + barburhen-identidade + colisao-solida + cigkv-realismo + cigkv-primeiro-quadro + fase12-escala-5x-cigkv (63/63 nas rodadas da frente). Build de produção OK.
-- Capturas antes/depois em poses fixas tier low (spawn/urbano/pátio/parque): files/cigkv-onda2-c2-silhueta-cobertura/ no workspace do goal. FPS/veredito no G100 seguem pendentes de Lucas.
+Stage Summary:
+- Material deixa de ser um canal só sem custar orçamento low; merge manual
+  pelo time, dependência declarada do #556 (calibração sob luz dourada).
