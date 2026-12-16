@@ -32,6 +32,16 @@
 # construído com falha dura no build; asset vazio aborta ANTES de publicar;
 # candidate conferido antes do reload; verificação ao vivo por string exata
 # do asset construído (hash confere), sem nome hardcoded.
+#
+# Incidente 2026-12-15 (deploy vermelho pós-#543, nada publicado): a
+# derivação acima ainda era grep hardcoded por game-pack-00-*.js, mas o
+# bootstrap leve da #543 fez o entry virar game-bootstrap-<hash>.js
+# (runtime em import dinâmico) — o grep não achou e o step falhou duro
+# antes de publicar. Correção: derivação genérica do <script
+# type="module"> do index.html construído em
+# game-runtime/scripts/deploy-entry-asset.sh, com teste nos dois
+# formatos. Aprendizado: guarda de deploy acoplada a nome de chunk
+# quebra a cada otimização de bundle; o contrato é o entry, não o nome.
 # =============================================================================
 
 name: Deploy GCodeGames Static (gcodegames.top)
@@ -76,20 +86,16 @@ jobs:
           set -euo pipefail
           npm ci --include=dev --no-audit --no-fund
           npm run build -- --base=/
-          # Asset esperado derivado do index.html CONSTRUÍDO (o que o
-          # navegador vai pedir), nunca de nome hardcoded: o entry vira
-          # game-pack-00-<hash>.js via manualChunks, não main-<hash>.js.
-          # Atribuição separada + pipefail: se não achar, o step FALHA aqui
-          # (o antigo echo "ASSET=$(ls main-*.js...)" engolia o erro).
-          ASSET_PATHS=$(grep -o 'assets/game-pack-00-[^"]*\.js' dist/index.html | sort -u) || {
-            echo "::error::asset game-pack-00 não encontrado no dist/index.html construído"
-            exit 1
-          }
-          if [[ $(printf '%s\n' "$ASSET_PATHS" | wc -l) -ne 1 ]]; then
-            echo "::error::esperado exatamente 1 asset game-pack-00 no dist/index.html, achei: $ASSET_PATHS"
-            exit 1
-          fi
-          ASSET=$(basename "$ASSET_PATHS")
+          # Asset esperado derivado do index.html CONSTRUÍDO (o entry
+          # <script type="module"> que o navegador executa), nunca de
+          # nome de chunk hardcoded: o entry já foi main-<hash>.js,
+          # game-pack-00-<hash>.js e game-bootstrap-<hash>.js (#543) —
+          # guarda acoplada a nome quebra a cada otimização de bundle
+          # (incidente 2026-12-15). Derivação em script testado
+          # (test/deploy-entry-asset.test.js); 0 ou >1 entries = falha
+          # dura aqui, antes de publicar qualquer coisa.
+          ASSET_PATH=$(bash scripts/deploy-entry-asset.sh dist/index.html)
+          ASSET=$(basename "$ASSET_PATH")
           test -f "dist/assets/$ASSET"
           echo "asset do build: assets/$ASSET"
           echo "ASSET=$ASSET" >> "$GITHUB_ENV"
