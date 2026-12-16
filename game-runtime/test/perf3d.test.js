@@ -225,8 +225,13 @@ test('[perf] RateLimiter: intervalo mínimo respeitado (~30 passes/s a 33 ms)', 
 });
 
 // ---------- plano de pós-FX (achado G2) ----------
-test('[perf] postFxPlanFor: SSR exclusivo do high; low não tem composer', () => {
-  assert.deepEqual(postFxPlanFor('low'), null);
+test('[perf] postFxPlanFor: SSR exclusivo do high; low é grade-only (Onda 2/A2)', () => {
+  // Onda 2/A2 (2026-12-16): low deixou de ser render direto — plano grade-only
+  // de 1 passe fundido + AO fake, ainda sem SAO/bloom/SSR (pinos no teste A2).
+  const low = postFxPlanFor('low');
+  assert.equal(low.gradeOnly, true);
+  assert.equal(low.ssao, null);
+  assert.equal(low.bloomStrength, 0);
   const med = postFxPlanFor('medium');
   assert.equal(med.ssr, false, 'medium NÃO paga SSR (G2)');
   assert.ok(med.bloomStrength > 0 && med.bloomStrength < 0.24);
@@ -237,5 +242,5 @@ test('[perf] postFxPlanFor: SSR exclusivo do high; low não tem composer', () =>
   assert.ok(hi.grain < 0.02 && med.grain < hi.grain, 'grão reduzido não mascara o material PBR');
   assert.ok(hi.ssao.intensity > med.ssao.intensity, 'High recebe AO mais profundo');
   assert.ok(hi.ssao.resolutionScale > med.ssao.resolutionScale, 'Medium usa AO em resolução reduzida');
-  assert.equal(postFxPlanFor('low'), null, 'Low não cria SSAO');
+  assert.equal(postFxPlanFor('low').ssao, null, 'Low não cria SSAO');
 });

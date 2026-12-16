@@ -174,15 +174,38 @@ export class RateLimiter {
 /** Plano de pós-FX por tier — única fonte de verdade usada pelo createPostFX.
  * Corrige o achado G2 da revisão: o main3d passava quality:'high' HARDCODED,
  * fazendo o tier MEDIUM pagar SSR completo (custo de GPU alto demais p/ o
- * ganho visual em telas de touch). SSR permanece exclusivo do high. */
+ * ganho visual em telas de touch). SSR permanece exclusivo do high.
+ *
+ * Onda 2/A2 (Missão CIGKV, 2026-12-16) — o LOW deixou de ser render direto:
+ * era o tier do moto g(100) (onde Lucas julga) e o único SEM grade nenhum
+ * (sem contraste/saturação/vinheta/split-tone, céu/cor divergindo dos outros
+ * tiers). O plano low é GRADE-ONLY de 1 passe fundido (grade + ACES + sRGB
+ * no mesmo shader, 1 tap de textura, sem grão/sharpen/bloom/SAO/SSR) +
+ * AO fake estrutural (saia de contato instanciada, 1 draw). Custo extra vs
+ * render direto: 1 quad fullscreen + RT HalfFloat com MSAA 2× (preserva o
+ * antialias que o canvas direto tinha) na resolução do tier×DRS.
+ * Grade calibrado p/ o fim de tarde dourado do PR #556 (altas luzes quentes,
+ * sombras azuis — dourado × sombra azul); se o #556 não mergear, recalibrar. */
 export function postFxPlanFor(tier = 'high') {
   if (tier === 'high') return {
     ssr: true, bloomStrength: 0.24, grain: 0.018, sharpen: 0.16,
     ssao: { resolutionScale: .62, intensity: 1.35, scale: 7, bias: .12, kernelRadius: 18, minResolution: .0001, blurRadius: 5, blurStdDev: 3 },
+    grade: { contrast: 1.035, saturation: 1.045, vignette: 0.23, highlightRollOff: 0.28, shadowTint: [0.93, 0.985, 1.06], highTint: [1.05, 1.0, 0.94] },
   };
   if (tier === 'medium') return {
     ssr: false, bloomStrength: 0.18, grain: 0.012, sharpen: 0.12,
     ssao: { resolutionScale: .42, intensity: .95, scale: 5, bias: .16, kernelRadius: 12, minResolution: .0002, blurRadius: 3, blurStdDev: 2 },
+    grade: { contrast: 1.035, saturation: 1.045, vignette: 0.23, highlightRollOff: 0.28, shadowTint: [0.93, 0.985, 1.06], highTint: [1.05, 1.0, 0.94] },
   };
-  return null; // low: render direto, sem composer
+  // low (moto g(100)): 1 passe de grade fundido + AO fake; NADA de SAO/bloom/SSR.
+  // Contraste/saturação só um degrau acima do medium: em espaço linear o
+  // grade morde forte — a 1ª calibração (1,07/1,09) avermelhou o chão do
+  // fim de tarde dourado na captura; 1,045/1,055 mantém o punch sem virar
+  // filtro. Legibilidade competitiva manda (vinheta contida).
+  return {
+    gradeOnly: true, ssr: false, bloomStrength: 0, grain: 0, sharpen: 0, ssao: null,
+    samples: 2, // MSAA do RT — o render direto tinha antialias de canvas
+    grade: { contrast: 1.045, saturation: 1.055, vignette: 0.26, highlightRollOff: 0.30, shadowTint: [0.925, 0.98, 1.065], highTint: [1.06, 1.0, 0.925] },
+    fakeAo: { maxSkirts: 160, opacity: 0.5 },
+  };
 }
