@@ -558,6 +558,12 @@ body.locked .controls-hint { opacity: .25; }
 .tbtn.fire.pressed, .tbtn.fire:active { background: rgba(255,107,44,.55); border-color: #ffb37d; }
 .tbtn.posture[data-posture='crouch'] { border-color: var(--gold); background: rgba(255,210,138,.22); }
 .tbtn.posture[data-posture='prone'] { border-color: var(--cyan); background: rgba(66,217,222,.25); }
+.tbtn[data-count] { position: relative; }
+.tbtn[data-count]::after {
+  content: attr(data-count); position: absolute; top: -4px; right: -4px;
+  font: 9px var(--font-mono); color: #101408; background: var(--acid);
+  border-radius: 8px; padding: 1px 5px; pointer-events: none;
+}
 /* painel da arma tocável (trocar de arma) + chips de consumível */
 .weapon-panel { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .weapon-panel.pressed { transform: scale(.96); }
@@ -646,18 +652,24 @@ body.locked .controls-hint { opacity: .25; }
   /* a topbar quebra em 2–3 linhas (~85–120px) — painéis fixos descem abaixo
      dela para não cobrir SEED/MIX/GFX/MAPA nem serem cobertos */
   .map-corner { top: 122px; right: 10px; }
-  .minimap-frame canvas { width: 128px; height: 128px; }
+  .minimap-frame canvas { width: 104px; height: 104px; }
   .feed-panel { width: min(170px, 42vw); top: 122px; }
   .feed-entry { font-size: 10px; padding: 3px 7px; }
-  .vitals { left: 10px; bottom: 10px; width: min(200px, 50vw); }
-  .stat-strip { gap: 7px; font-size: 9px; flex-wrap: wrap; }
-  .stat-strip b { font-size: 11px; }
+  .vitals { left: 10px; bottom: 10px; width: min(168px, 42vw); }
+  /* retrato: a faixa de stats invadia o joystick — barras bastam no celular */
+  .stat-strip { display: none; }
   .vitality-row .bar { height: 10px; }
   .weapon-panel { right: 10px; bottom: 10px; max-width: 46vw; }
-  .touch-actions { right: 6px; bottom: 158px; grid-template-columns: repeat(3, 54px); gap: 7px; }
-  .tbtn { width: 54px; height: 54px; }
-  .tbtn.big { width: 62px; height: 62px; }
-  .tbtn.fire { width: 78px; height: 78px; }
+  /* Avatar humanizado/HUD (screenshot G100 2026-12-15): chips granada/gloo/
+     kit/habilidade dentro do painel DUPLICAVAM os botões circulares e o
+     cluster cobria minimapa + painel da arma. Em retrato os circulares são
+     a única superfície de toque; painel da arma fica só arma/munição. */
+  .weapon-panel .throwables-row, .weapon-panel .ability-chip { display: none; }
+  .touch-actions { right: 6px; bottom: 132px; grid-template-columns: repeat(3, 50px); gap: 6px; }
+  .tbtn { width: 50px; height: 50px; }
+  .tbtn .ticon { font-size: 17px; }
+  .tbtn.big { width: 58px; height: 58px; }
+  .tbtn.fire { width: 72px; height: 72px; }
   #joyBase { left: 16px; bottom: 118px; width: 104px; height: 104px; }
   #interactPrompt { top: 54%; font-size: 14px; padding: 13px 20px; max-width: 88vw; }
   .ammo-row b { font-size: 30px; }

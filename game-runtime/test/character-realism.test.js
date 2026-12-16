@@ -201,9 +201,10 @@ test('sombra de contato: opaca no chão, esvanece com altitude e morre com o cor
 
 test('poses especiais preservadas: crouch, rastejo DBNO e morte sem NaN', () => {
   const { parts } = createOperative({ variant: 'onith' });
-  animateOperative(parts, { t: 1, speedNorm: .5, crouch: true });
-  assert.equal(parts.torso.position.y, .88, 'tronco abaixa no crouch');
-  assert.equal(parts.legL.knee.rotation.x, -1.45, 'joelho dobra');
+  // postura é transição suave (avatar humanizado): assenta antes de assertar
+  for (let i = 0; i < 90; i++) animateOperative(parts, { t: 1 + i / 60, dt: 1 / 60, speedNorm: .5, crouch: true });
+  assert.ok(Math.abs(parts.torso.position.y - .88) < .01, 'tronco abaixa no crouch');
+  assert.ok(Math.abs(parts.legL.knee.rotation.x + 1.45) < .02, 'joelho dobra');
   animateOperative(parts, { t: 2, speedNorm: 0, knocked: true });
   assert.equal(parts.torso.rotation.x, 1.22, 'rastejo deita o tronco');
   for (let i = 0; i < 40; i++) animateOperative(parts, { t: 3 + i / 30, speedNorm: 0, dead: true });
@@ -263,8 +264,8 @@ test('pivô do tornozelo existe e os pés rolam calcanhar→ponta em contrafase'
   }
   assert.ok(idleZ.size > 10, `transferência de peso no pé no idle (${idleZ.size})`);
   // poses especiais também controlam os pés (sem congelar no último passo)
-  animateOperative(parts, { t: 1, speedNorm: .5, crouch: true });
-  assert.ok(Math.abs(parts.legL.foot.rotation.x - .2) < 1e-9, 'agachado apoia nos antepés');
+  for (let i = 0; i < 90; i++) animateOperative(parts, { t: 1 + i / 60, dt: 1 / 60, speedNorm: .5, crouch: true });
+  assert.ok(Math.abs(parts.legL.foot.rotation.x - .2) < .01, 'agachado apoia nos antepés');
   animateOperative(parts, { t: 2, speedNorm: 0, knocked: true });
   assert.ok(parts.legL.foot.rotation.x > .2, 'rastejo arrasta a ponta do pé');
 });

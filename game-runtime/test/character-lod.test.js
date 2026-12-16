@@ -154,8 +154,9 @@ test('equivalência de animação: proxy responde aos mesmos ângulos do detalha
 
 test('proxy anima todas as poses especiais sem NaN (crouch/DBNO/morte/sombra)', () => {
   const { parts } = buildOperativeProxy({});
-  animateOperative(parts, { t: 1, speedNorm: .5, crouch: true });
-  assert.equal(parts.torso.position.y, .88, 'crouch abaixa o tronco no proxy também');
+  // postura é transição suave (avatar humanizado): assenta antes de assertar
+  for (let i = 0; i < 90; i++) animateOperative(parts, { t: 1 + i / 60, dt: 1 / 60, speedNorm: .5, crouch: true });
+  assert.ok(Math.abs(parts.torso.position.y - .88) < .01, 'crouch abaixa o tronco no proxy também');
   animateOperative(parts, { t: 2, speedNorm: 0, knocked: true });
   assert.equal(parts.torso.rotation.x, 1.22, 'rastejo DBNO no proxy');
   animateOperative(parts, { t: 0, speedNorm: 0, air: 9 });
