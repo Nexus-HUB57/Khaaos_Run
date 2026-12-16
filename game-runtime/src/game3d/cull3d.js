@@ -17,14 +17,46 @@ export const CULL = Object.freeze({
   landmarkY: 18,         // acima disso = céu/montanhas — NUNCA cull
   hysteresisM: 8,        // folga ao REABRIR (fronteira não pisca)
   passMs: 250,           // período do passe (4 Hz — custo O(n) barato)
+  chunkCellM: 100,       // Missão CIGKV E1 — célula de chunking ≤100 m
+  chunkRadiusCigkvM: 135, // dia claro + névoa mais fraca do jogo: prop
+                         // pipocando a 110 m é visível; chunk aguenta 135 m
+                         // dentro do orçamento (medido low seed CIGKV-3D-01:
+                         // instâncias visíveis no spawn 404 ≥400, draws
+                         // 353/439 spawn/centro ≤450, tris visíveis
+                         // 42,5k/50,9k — centro era 138,6k sem chunking)
 });
+
+/** Política de chunking de campos instanciados por mundo (Missão CIGKV E1).
+ * O bug: campo InstancedMesh vive na origem; o cull mede até a origem e
+ * esconde o campo INTEIRO a >110 m do centro (CIGKV low no spawn: 96 de
+ * 4.363 instâncias visíveis, 2,2%). Fatiar em células com posição real +
+ * esfera da nuvem (cloudCull: visível se a instância mais próxima está no
+ * raio) devolve o dressing ao spawn e corta tris no centro.
+ * Barburhen/Priadus mantêm célula 150/sem nuvem por ora: já estouram o
+ * orçamento de draws no spawn low (846/587 medidos) e célula 100+nuvem
+ * piora o spawn deles (draws 922/638, tris 76k/101k medidos) — migrar
+ * exige re-orçamento próprio, fora desta frente. Ganham mesmo assim a
+ * esfera de frustum por célula e a exclusão dos campos dinâmicos. */
+export function chunkPolicyFor(scenarioId) {
+  switch (scenarioId) {
+    case 'CIGKV': return { cellSize: CULL.chunkCellM, cullRadiusM: CULL.chunkRadiusCigkvM, cloudCull: true };
+    case 'Ckesalth':
+    case 'Arukheea': return { cellSize: CULL.chunkCellM, cullRadiusM: CULL.propM, cloudCull: true };
+    case 'Barburhen':
+    case 'Priadus': return { cellSize: 150, cullRadiusM: CULL.propM, cloudCull: false };
+    default: return null;
+  }
+}
 
 /** Raio de culling para um mesh, ou null quando NUNCA deve ser escondido.
  * name: (parent.name || name) como o passe resolve; worldY: altura mundial.
  * shellDetail: mesh marcado userData.shellDetail (detalhe fino de shell —
  * vidro, batente, folha de porta) usa shellDetailM, menor que shellM. */
-export function cullRadiusFor({ name = '', worldY = 0, shellM = CULL.shellM, shellDetail = false, shellDetailM = CULL.shellDetailM } = {}) {
+export function cullRadiusFor({ name = '', worldY = 0, shellM = CULL.shellM, shellDetail = false, shellDetailM = CULL.shellDetailM, overrideM = null } = {}) {
   if (!Number.isFinite(worldY) || worldY >= CULL.landmarkY) return null; // céu/montanhas
+  // E1 — chunk instanciado pode carregar raio próprio (userData.cullRadiusM,
+  // ex.: 135 m no CIGKV); override inválido cai na regra por nome.
+  if (Number.isFinite(overrideM) && overrideM > 0) return overrideM;
   const n = String(name);
   // Fase 12: o raio das shells pode vir escalado com o mundo (716 m no CIGKV).
   // Reteste 08-12: o detalhe fino das shells usa shellDetailM (335 m no CIGKV 5×).

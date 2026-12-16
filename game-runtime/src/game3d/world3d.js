@@ -22,6 +22,7 @@ import { buildBarburhenGhostTown } from './barburhenGhostTown3d.js'; // cidade f
 import { buildPriadusSwamp } from './priadusSwamp3d.js'; // Fase 12.2: pântano modelado de Priadus
 import { buildInteriors, buildShellHost, mergeStaticMeshes } from './interiors3d.js'; // Fase 23 — interiores reais
 import { buildTerrain, terrainHeightAt } from './terrain3d.js'; // Fase 23 — relevo do terreno
+import { chunkPolicyFor } from './cull3d.js'; // Missão CIGKV E1 — política de chunking por mundo
 import { buildLightShafts } from './lightshafts3d.js'; // Fase 24 — raios de luz pelas janelas
 import { qualityTier, shadowFrustumFor } from './quality3d.js';
 import { loadGltfModel, cloneModel } from './assets3d.js';
@@ -1224,13 +1225,24 @@ export function applyShadowFrustum(sun, quality = 'high') {
 // culling mede a distância até a origem e escondia o campo INTEIRO a
 // >110 m do centro — spawn e fecho de Barburhen ficam a ~330 m. A #515
 // densificou o invisível. Correção por técnica: dividir campos grandes
-// em células de 150 m com posição real; cull/frustum voltam a decidir
-// por célula e só o entorno submete. Tris idênticos, identidade visível.
-export function chunkInstancedFields(scene, cellSize = 150) {
+// em células com posição real; cull/frustum voltam a decidir por célula
+// e só o entorno submete. Tris idênticos, identidade visível.
+// Missão CIGKV E1 (2026-12-16): generalizado p/ todos os mundos via
+// chunkPolicyFor (cull3d) — CIGKV/Ckesalth/Arukheea em células de 100 m
+// com esfera da nuvem (cloudCull: o passe mede até a instância mais
+// próxima, não até o centro da célula — sem isso instância a 40 m some
+// porque o centro da célula está a 115 m). Campos DINÂMICOS ficam fora:
+// visible=false no build (sombras em banda/impostores de grama, cujo
+// update() por frame escreve no mesh original) e geometria com
+// instanceAlpha (alpha por instância remapearia errado por célula).
+// Limiar 12 (era 24): campo de 20 árvores × 400 tris espalhado por 856 m
+// era o mesmo bug em miniatura — invisível no spawn, 8k tris no centro.
+export function chunkInstancedFields(scene, cellSize = 100, { cullRadiusM = null, cloudCull = false } = {}) {
   scene.updateMatrixWorld(true);
   const targets = [];
   scene.traverse((o) => {
-    if (!o.isInstancedMesh || o.count < 24 || !o.parent) return;
+    if (!o.isInstancedMesh || o.count < 12 || !o.parent || o.visible === false) return;
+    if (o.geometry?.attributes?.instanceAlpha) return; // dinâmico por instância
     for (let a = o; a; a = a.parent) if (a.userData?.noCull) return; // marcos/avatares intactos
     const pe = o.parent.matrixWorld.elements;
     const parentIdentity = Math.abs(pe[12]) < .01 && Math.abs(pe[13]) < .01 && Math.abs(pe[14]) < .01
@@ -1267,8 +1279,12 @@ export function chunkInstancedFields(scene, cellSize = 150) {
       chunk.castShadow = mesh.castShadow;
       chunk.receiveShadow = mesh.receiveShadow;
       chunk.renderOrder = mesh.renderOrder;
-      chunk.frustumCulled = false; // quem decide é o cull por distância/célula
-      chunk.userData = { ...mesh.userData, instancedChunk: true, cell: key };
+      chunk.visible = mesh.visible;
+      chunk.userData = {
+        ...mesh.userData, instancedChunk: true, cell: key, cellSize,
+        ...(cloudCull ? { cloudCull: true } : {}),
+        ...(cullRadiusM ? { cullRadiusM } : {}),
+      };
       const out = chunk.instanceMatrix.array;
       indices.forEach((src, dst) => {
         out.set(arr.subarray(src * 16, src * 16 + 16), dst * 16);
@@ -1282,6 +1298,13 @@ export function chunkInstancedFields(scene, cellSize = 150) {
         indices.forEach((sIdx, dIdx) => chunk.instanceColor.array.set(src.subarray(sIdx * 3, sIdx * 3 + 3), dIdx * 3));
         chunk.instanceColor.needsUpdate = true;
       }
+      // E1 — esfera EXATA da nuvem de instâncias da célula: o renderer
+      // (frustum da câmera E do shadow map) e o passe de cull (cloudCull)
+      // decidem por ela. Antes frustumCulled=false submetia toda célula
+      // visível atrás da câmera e no shadow map. +0,5 m de folga p/ sway.
+      chunk.computeBoundingSphere();
+      if (chunk.boundingSphere) chunk.boundingSphere.radius += .5;
+      chunk.frustumCulled = true;
       parent.add(chunk);
       created++;
     }
@@ -1841,9 +1864,15 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   scene.userData.nightUniforms = skyMesh?.material.uniforms ?? null;
   scene.userData.nightLights = { sun, hemi, fill, back };
   scene.userData.nightT = -1; // força 1ª aplicação
-  // cidade fantasma + Fase 12.2: campos instanciados em células p/ o cull
-  // enxergar o spawn (ver chunkInstancedFields) — Barburhen e Priadus 5×
-  if (scenario.id === 'Barburhen' || scenario.id === 'Priadus') scene.userData.instancedChunks = chunkInstancedFields(scene);
+  // cidade fantasma + Fase 12.2 + Missão CIGKV E1: campos instanciados em
+  // células p/ o cull enxergar o spawn (ver chunkInstancedFields e
+  // chunkPolicyFor) — todos os mundos; CIGKV era o pior caso (96/4.363
+  // instâncias visíveis no spawn low) justamente por ficar de fora.
+  const chunkPolicy = chunkPolicyFor(scenario.id);
+  if (chunkPolicy) {
+    scene.userData.instancedChunks = chunkInstancedFields(scene, chunkPolicy.cellSize, chunkPolicy);
+    scene.userData.chunkPolicy = chunkPolicy;
+  }
   return { scene, layout, sun, materials: mats, quality: q };
 }
 
