@@ -64,7 +64,7 @@ test('README 1:1 — o anel FECHA sobre o setor canônico de cada mundo', () => 
   // "Assassino Silencioso — anel fecha na Vila Sombria" (W3; o setor é o
   // Vilarejo dos Beduínos, mas o fecho do anel é a âncora do README — portão
   // F44 R1 pinado em fidelity-audit-lib.mjs)
-  assert.deepEqual({ ...SCENARIOS.CKESALTH.ringFinal }, { x: 95, z: -95, name: 'Vila Sombria' });
+  assert.deepEqual({ ...SCENARIOS.CKESALTH.ringFinal }, { x: 212, z: -212, name: 'Vila Sombria' }); // Fase 12.3: centro do Vilarejo ampliado
   // "Tsunami — anel fecha na Prisão" (W4)
   assert.deepEqual({ ...SCENARIOS.ARUKHEEA.ringFinal }, { x: 95, z: -95, name: 'Prisão do Sol da Noite' });
   // CIGKV: protocolo de longa duração — praça central (sem desvio)

@@ -62,7 +62,7 @@ test('zone canon: DPS OFICIAL por fase fere fora do anel (sem multiplicador lega
   room.start('p1', 'belt');
   disembarcarSala(room, 'p1');
   const p = room.humans.get('p1');
-  p.x = 195; p.z = 0; // fora do anel inicial (170)
+  p.x = 430; p.z = 0; // fora do anel inicial 5× (380) — Fase 12.3
   room.zoneElapsed = 0;
   const life0 = p.life;
   room.tick(DT); // fase 0 dps 2.0

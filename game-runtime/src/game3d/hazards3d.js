@@ -105,8 +105,12 @@ const SPORE_ANCHORS = Object.freeze([
 ]);
 
 // Chaminé da refinaria herói de Ckesalth (worldmarks3d.js: flare stack
-// local (10,6,6) do grupo em (-118,108) → boca da chama em (-108,13.5,114)).
-const REFINERY_FLARE = Object.freeze({ x: -108, y: 13, z: 114 });
+// local (10,6,6) do grupo herói; Fase 12.3 o grupo escala ×√5 —
+// (-118,108) → (-118√5-9,108√5) (-9 m de colisão, ver worldmarks3d) — e
+// o offset local fica intacto, geometria não escala: boca em
+// (-118√5+1, 13, 108√5+6) ≈ (-262,9, 13, 247,5)). Guardado na escala 1×
+// do CENTRO + local, multiplicado no uso (padrão SPORE_ANCHORS 12.2).
+const REFINERY_FLARE = Object.freeze({ cx: -118, cz: 108, lx: 1, lz: 6, y: 13 });
 
 // Nome canônico do tier (mesmos nomes de quality3d.js: low/medium/high;
 // desconhecido → high, mesmo fallback de qualityTier()).
@@ -169,8 +173,12 @@ export function hazardPlanFor(worldId = 'CIGKV', quality = 'high', seed = 'CIGKV
       plan.emitters.push({ kind: 'sporeBank', rate: spec.bankRate, origin });
     }
   } else if (world === 'Ckesalth') {
+    const S = linearScaleFor(world); // Fase 12.3: centro do herói ×√5, offset local intacto
     plan.emitters.push({ kind: 'smokeVeil', rate: spec.veilRate, origin: { x: 0, y: 0, z: 0 } });
-    plan.emitters.push({ kind: 'smokeColumn', rate: spec.columnRate, origin: { ...REFINERY_FLARE } });
+    plan.emitters.push({
+      kind: 'smokeColumn', rate: spec.columnRate,
+      origin: { x: REFINERY_FLARE.cx * S + REFINERY_FLARE.lx, y: REFINERY_FLARE.y, z: REFINERY_FLARE.cz * S + REFINERY_FLARE.lz },
+    });
   } else if (world === 'Arukheea') {
     for (let i = 0; i < spec.foamEmitters; i++) {
       const angle = (i / spec.foamEmitters) * Math.PI * 2 + 0.12;

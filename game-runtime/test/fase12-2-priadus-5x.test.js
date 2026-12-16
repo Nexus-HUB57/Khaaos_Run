@@ -7,7 +7,7 @@
 // junto da escala, células anti-culling, primeiro quadro do slot real,
 // nenhum multiplicador de vitrine, nenhum marco removido por FPS.
 // O que NÃO muda: velocidade, tempos do Pulso/anel (5×120 s), trem,
-// música 'The Dragon Sleeps', Ckesalth/Arukheea em 1×.
+// música 'The Dragon Sleeps'. (Fase 12.3: Ckesalth também 5×; Arukheea 1×.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -42,15 +42,16 @@ if (typeof globalThis.document === 'undefined') {
 }
 const SEED = 'CIGKV-3D-01';
 
-test('Fase 12.2 SSOT: Priadus 5× área; anel 380, colapso 94; Ckesalth/Arukheea 1×', () => {
-  assert.deepEqual(WORLD_AREA_SCALE, { CIGKV: 5, Barburhen: 5, Priadus: 5, Ckesalth: 1, Arukheea: 1 });
+test('Fase 12.2 SSOT: Priadus 5× área; anel 380, colapso 94; Arukheea 1×', () => {
+  // Fase 12.3: Ckesalth também 5× (re-pin registrado)
+  assert.deepEqual(WORLD_AREA_SCALE, { CIGKV: 5, Barburhen: 5, Priadus: 5, Ckesalth: 5, Arukheea: 1 });
   assert.ok(Math.abs(linearScaleFor('Priadus') - SQRT5) < 1e-9);
   assert.equal(arenaRingStartFor('Priadus'), 380, 'anel 170 → 380 m');
   assert.equal(arenaRingFloorFor('Priadus'), 94, 'colapso 42 → 94 m');
-  for (const id of ['Ckesalth', 'Arukheea']) {
-    assert.equal(linearScaleFor(id), 1, `${id} segue 1×`);
-    assert.equal(getWorldLayout('F122', id).size, 400, `${id} segue 400 m`);
-  }
+  assert.ok(Math.abs(linearScaleFor('Ckesalth') - SQRT5) < 1e-9, 'Ckesalth linear √5 (12.3)');
+  assert.equal(getWorldLayout('F122', 'Ckesalth').size, 894, 'Ckesalth arena 894 m (12.3)');
+  assert.equal(linearScaleFor('Arukheea'), 1, 'Arukheea segue 1×');
+  assert.equal(getWorldLayout('F122', 'Arukheea').size, 400, 'Arukheea segue 400 m');
 });
 
 test('Fase 12.2 anel: schedule projeta o cânon W2 sobre [94, 380], tempos intactos', () => {
