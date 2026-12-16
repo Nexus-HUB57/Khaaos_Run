@@ -2,11 +2,25 @@
 // Busca /assets/models/<nome>.gltf (respeitando a base do deploy), memoiza a
 // promessa e devolve null em qualquer falha — o chamador mantém o fallback
 // procedural (zero regressão visual se o asset faltar).
+//
+// Forge3D (motor descentralizado exclusivo KR, repo KR_In-Gamers-3D): props
+// forjados entram como .glb binário com textura embutida e cadeia LOD — só o
+// LOD0 está na cena do arquivo. Para esses nomes o loader tenta o .glb
+// primeiro e cai para o .gltf legado se ele faltar/falhar; o fallback
+// procedural continua sendo a última rede.
 import * as THREE from 'three';
 
 const cache = new Map();
 const failed = new Set();
 let loaderPromise = null;
+
+// Props gerados pelo Forge3D (asset .glb ao lado do .gltf legado).
+const GLB_MODELS = new Set(['barrel']);
+
+function modelUrls(name) {
+  const base = `${baseUrl()}assets/models/${name}`;
+  return GLB_MODELS.has(name) ? [`${base}.glb`, `${base}.gltf`] : [`${base}.gltf`];
+}
 
 function getLoader() {
   if (loaderPromise) return loaderPromise;
@@ -31,31 +45,40 @@ function baseUrl() {
 
 export function gltfAvailable(name) { return !failed.has(name) || cache.has(name); }
 
-// Promise<THREE.Group | null> — nunca rejeita (pipeline à prova de asset ausente).
-export function loadGltfModel(name) {
-  if (cache.has(name)) return cache.get(name);
-  if (failed.has(name)) return Promise.resolve(null);
-  const url = `${baseUrl()}assets/models/${name}.gltf`;
-  const p = getLoader().then((loader) => new Promise((resolve) => {
+function attemptLoad(loader, url) {
+  return new Promise((resolve) => {
     try {
       loader.load(
         url,
         (gltf) => {
           const scene = gltf.scene || gltf.scenes?.[0];
-          if (!scene) { failed.add(name); resolve(null); return; }
+          if (!scene) { resolve(null); return; }
           scene.traverse((o) => {
             if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; }
           });
           resolve(scene);
         },
         undefined,
-        () => { failed.add(name); resolve(null); },
+        () => resolve(null),
       );
     } catch {
-      failed.add(name);
       resolve(null);
     }
-  })).catch(() => {
+  });
+}
+
+// Promise<THREE.Group | null> — nunca rejeita (pipeline à prova de asset ausente).
+export function loadGltfModel(name) {
+  if (cache.has(name)) return cache.get(name);
+  if (failed.has(name)) return Promise.resolve(null);
+  const p = getLoader().then(async (loader) => {
+    for (const url of modelUrls(name)) {
+      const scene = await attemptLoad(loader, url);
+      if (scene) return scene;
+    }
+    failed.add(name);
+    return null;
+  }).catch(() => {
     failed.add(name);
     return null;
   });
