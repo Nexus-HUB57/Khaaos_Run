@@ -3096,3 +3096,38 @@ Testes:
 - Testes: novo test/cigkv-luz-dourada.test.js (5: razão ≥3:1, piso de legibilidade, sol baixo/cores, névoa, chunks do céu + montanha com fog). Pinos do dia claro atualizados com justificativa (realism-f41 teto de sol 2,8→3,8 com evidência da redistribuição; fase12 teto de névoa na borda 0,2→0,4 pela perspectiva aérea pedida; world-identity/worldmarks/fases 3/4a/4b/5/sombras-texel). Relacionados verdes: cigkv-luz-dourada+f41+atmosfera+t71 41/41, ckesalth-fase4b 18/18, fase12+worldmarks 32/32, sombras-texel 5/5, fidelity 20/20.
 - Captura antes/depois mesma pose tier low em build de produção (vite preview, 960×540 swiftshader, câmera fixa no corredor do spawn olhando p/ centro/sol): files/cigkv-onda1-a1-luz-dourada/{antes-dia-claro,depois-fim-de-tarde}-low.png no workspace de goals. Piso de sombra calibrado pela captura em contraluz (ambiente 1,44 lia quase preto → 1,60).
 - Pendente: validação no moto g(100) do Lucas (legibilidade em contraluz em partida real) e rebase contra a main do momento da publicação (coordenador publica; merge manual do time).
+- Reauditoria contra main 6e4484fa (#553): Barburhen e Ckesalth já resolvidos pela main (#549 Ckesalth 5× areia de refinaria); restava só Arukheea areia branca pré-cânone.
+- Fix: GROUND_BIOMES Arukheea rough .82/strength 1.7, label 'rocha costeira escura · ferrugem'; sandGroundCanvas → coastalRockGroundCanvas (pedra #4c4f4c/#5A5A58, ferrugem, salitre, poças de mar frio); tint de altitude rocha costeira; comentário da praça atualizado.
+- Guarda anti-pré-cânone no f49 (nenhum rótulo neve/basalto/areia branca). Testes f49+mundos-vias+mundos-detalhes 36/36. Sem teste visual ainda (após merge).
+
+---
+Task ID: CIGKV Onda 2/B2
+Agent: Ben57-3 AI (frente B — Materiais & Paleta)
+Task: Materiais do CIGKV sem canal único (culpado 5 da auditoria 2026-12-16)
+
+Work Log:
+- Base origin/main ac159bb1, branch feat/cigkv-materiais-meteruv, arquivos-dono
+  textures3d.js + materials3d.js (+ teste novo). Sem tocar world3d/scenarios/
+  districts/cull (frentes #556/#558/#559).
+- roughnessMap derivada do albedo (64²) em toda família weathered +
+  concreto/metal/asfalto/via/calçada/praça: materiais com roughnessMap na
+  cena CIGKV low 1 → 100. Roughness do chão 512² → 128² paga o custo.
+- envMapIntensity unificado 0,55 (SURFACE_ENV_INTENSITY): construções/chão
+  saem do default 1,0, vias/concreto saem de 0,42 (perfil CIGKV alinhado).
+  Calibrado p/ a luz dourada do #556.
+- Paleta: weatheredTint compensa tint/base — albedo final = cor autorada
+  (concreto auditado #635d53 volta a #b3aca0). Vale p/ Barburhen/Ckesalth
+  também (mesma causa, mesma correção).
+- meterUV total: toda família weathered nasce marcada (21 → 95 materiais);
+  warehouse/silo/depot/pavilion/container e interior param de esticar UV.
+  Kind 'roof' próprio + roofFamily() prontos; uso no cap exige 1 linha no
+  world3d (diff mínimo declarado no PR, arquivo de outra frente).
+- Anti-repetição do tile de chão: quebra macro por posição de mundo
+  (ruído 64 m/23 m em albedo+roughness, onBeforeCompile, zero textura/draw).
+- Medido CIGKV low: texturas 43,8 → 43,23 MB (teto 48), tris/meshes/
+  materiais idênticos (181.682 / 1.101 / 267). Teste novo 5/5; relacionados
+  verdes. Capturas antes/depois tier low em poses fixas no relatório da missão.
+
+Stage Summary:
+- Material deixa de ser um canal só sem custar orçamento low; merge manual
+  pelo time, dependência declarada do #556 (calibração sob luz dourada).

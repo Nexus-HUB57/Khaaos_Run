@@ -1,6 +1,9 @@
 // Khaaos Run — Texturas procedurais (canvas) para materiais PBR sem assets externos.
 import * as THREE from 'three';
-import { buildMicroDetailMaps } from './materials3d.js'; // F41 — relevo de poros na pele
+import {
+  buildMicroDetailMaps, SURFACE_ENV_INTENSITY, derivedRoughness,
+  compensatedTint, applyMacroBreakup,
+} from './materials3d.js'; // F41 poros · B2 env/roughness/tint/macro
 
 // PRNG estável: a aparência procedural não pode mudar a cada reload ou entre
 // clientes. O estado é privado ao módulo e não participa da simulação/gameplay.
@@ -90,12 +93,59 @@ function normalMapFromCanvas(srcCanvas, { strength = 1.6 } = {}) {
 
 // Material PBR de uma passada: cor + normal derivada da própria textura.
 // `repeat` aplica-se igualmente a map e normalMap para o relevo bater com a cor.
-function pbr(c, { repeat = 1, rough = .9, metal = 0, strength = 1.6, extra = {} } = {}) {
+function pbr(c, { repeat = 1, rough = .9, metal = 0, strength = 1.6, extra = {}, roughVar = 0 } = {}) {
   const map = tex(c, { repeat });
   const normal = normalMapFromCanvas(c, { strength });
   if (Array.isArray(repeat)) normal.repeat.set(repeat[0], repeat[1]);
   else normal.repeat.set(repeat, repeat);
-  return new THREE.MeshStandardMaterial({ map, normalMap: normal, roughness: rough, metalness: metal, ...extra });
+  // B2 — envMapIntensity UNIFICADO (construções×chão×vias): antes famílias
+  // weathered/chão ficavam no default 1,0 do three e concreto/metal/vias em
+  // 0,42 — o IBL lavava metade da cena e a outra metade lia plástico.
+  const mat = new THREE.MeshStandardMaterial({
+    map, normalMap: normal, roughness: rough, metalness: metal,
+    envMapIntensity: SURFACE_ENV_INTENSITY, ...extra,
+  });
+  // B2 — roughness DERIVADA do albedo (64², ~22 KB c/ mips): fim da
+  // roughness constante nas superfícies construídas. 64² basta: variação
+  // de roughness é baixa frequência e o bilinear suaviza; o orçamento low
+  // (≤48 MB) não paga 256² por variante.
+  if (roughVar > 0) {
+    mat.roughnessMap = derivedRoughnessMap(c, roughVar);
+    if (Array.isArray(repeat)) mat.roughnessMap.repeat.set(repeat[0], repeat[1]);
+    else mat.roughnessMap.repeat.set(repeat, repeat);
+  }
+  return mat;
+}
+
+// RoughnessMap derivada do canvas de cor, amostrada p/ 64² (média 4×4 do
+// bloco — sem drawImage, compatível com stubs de canvas dos testes).
+function derivedRoughnessMap(srcCanvas, amount = .38) {
+  const size = srcCanvas.width, out = 64, step = Math.max(1, Math.floor(size / out));
+  const src = srcCanvas.getContext('2d').getImageData(0, 0, size, size).data;
+  const c = document.createElement('canvas');
+  c.width = c.height = out;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(out, out);
+  for (let y = 0; y < out; y++) {
+    for (let x = 0; x < out; x++) {
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let dy = 0; dy < step; dy += Math.max(1, step >> 1)) {
+        for (let dx = 0; dx < step; dx += Math.max(1, step >> 1)) {
+          const i = ((y * step + dy) * size + (x * step + dx)) * 4;
+          r += src[i]; g += src[i + 1]; b += src[i + 2]; n++;
+        }
+      }
+      const v = derivedRoughness(r / n, g / n, b / n, { amount }) * 255;
+      const o = (y * out + x) * 4;
+      img.data[o] = img.data[o + 1] = img.data[o + 2] = v;
+      img.data[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = anisotropyCap;
+  return t;
 }
 
 // ---- concreto ----
@@ -122,7 +172,7 @@ function concreteCanvas() {
   return c;
 }
 export function concreteTexture(repeat = 2) { return tex(concreteCanvas(), { repeat }); }
-export function concreteMaterial(repeat = 2) { return pbr(concreteCanvas(), { repeat, rough: .9, strength: 2.0 }); }
+export function concreteMaterial(repeat = 2) { return pbr(concreteCanvas(), { repeat, rough: .9, strength: 2.0, roughVar: .34 }); }
 
 // ---- parede de cidade fantasma (veredito 2026-12-14) ----
 // "Textura das estruturas ainda amador e sem vida, muito artificial."
@@ -335,7 +385,7 @@ function metalCanvas(base = '#7a4a2b') {
   return c;
 }
 export function metalTexture(base = '#7a4a2b', repeat = 1) { return tex(metalCanvas(base), { repeat }); }
-export function metalMaterial(base = '#7a4a2b', repeat = 1) { return pbr(metalCanvas(base), { repeat, rough: .6, metal: .35, strength: 1.9 }); }
+export function metalMaterial(base = '#7a4a2b', repeat = 1) { return pbr(metalCanvas(base), { repeat, rough: .6, metal: .35, strength: 1.9, roughVar: .42 }); }
 
 // ============================================================================
 // ENVELHECIMENTO DE CONSTRUÇÕES (veredito Lucas 2026-12-14, Barburhen):
@@ -609,6 +659,28 @@ function weatheredCanvas({ seed = 1, kind = 'concrete', base = '#8d8a84', size =
       x.stroke();
       sy += sh;
     }
+  } else if (kind === 'roof') {
+    // B2 — telhado PRÓPRIO (antes o cap reusava a parede): chapa ondulada/
+    // telha em fiadas horizontais com junta de transpasse e sujeira de
+    // escorrimento entre fiadas — leitura de cobertura vista de cima/rasante.
+    const rows = 5;
+    for (let r = 0; r < rows; r++) {
+      const y0 = r * S / rows;
+      for (let i = 0; i < S; i += 18 * u) { // onda da chapa
+        const g = x.createLinearGradient(i, 0, i + 18 * u, 0);
+        g.addColorStop(0, 'rgba(0,0,0,.3)'); g.addColorStop(.5, 'rgba(255,250,238,.12)'); g.addColorStop(1, 'rgba(0,0,0,.3)');
+        x.fillStyle = g; x.fillRect(i, y0, 18 * u, S / rows);
+      }
+      x.fillStyle = 'rgba(24,20,16,.5)'; // transpasse/sombra da fiada
+      x.fillRect(0, y0 + S / rows - 3 * u, S, 3 * u);
+      x.fillStyle = 'rgba(255,248,232,.1)';
+      x.fillRect(0, y0, S, 1.6 * u);
+      // parafusos de fixação por fiada
+      x.fillStyle = 'rgba(30,26,22,.6)';
+      for (let fx = 9 * u; fx < S; fx += 36 * u) {
+        x.beginPath(); x.arc(fx + (r % 2) * 9 * u, y0 + 7 * u, 1.8 * u, 0, 7); x.fill();
+      }
+    }
   } else if (kind === 'metal') {
     for (let i = 0; i < S; i += 24 * u) {
       const g = x.createLinearGradient(i, 0, i + 24 * u, 0);
@@ -860,7 +932,17 @@ export function weatheredFamily({ kind = 'concrete', base = '#8d8a84', size = 25
 /** Clone tingido de variante envelhecida (compartilha as texturas). */
 export function weatheredTint(material, color, { rough = null, metal = null } = {}) {
   const m = material.clone();
-  m.color = new THREE.Color(color);
+  // B2 — fim da multiplicação dupla: o canvas já nasce na cor `base` e o
+  // tint multiplicava por cima (concreto auditado virava #635d53). Com a
+  // razão tint/base o albedo final é a cor autorada no call-site.
+  const base = material.userData?.baseColor;
+  if (base) {
+    const [r, g, b] = compensatedTint(hexRgb(color), hexRgb(base));
+    m.color = new THREE.Color(r, g, b);
+    m.userData.tintTarget = color;
+  } else {
+    m.color = new THREE.Color(color);
+  }
   if (rough != null) m.roughness = rough;
   if (metal != null) m.metalness = metal;
   return m;
@@ -870,9 +952,31 @@ export function weatheredMaterial({
   seed = 1, kind = 'concrete', base = '#8d8a84', size = 256,
   repeatX = 2, repeatY = 1, rough = .94, metal = 0, featureScale = 1,
 } = {}) {
-  return dressMemo(`weathered:${kind}:${seed}:${base}:${size}:${repeatX}x${repeatY}:${featureScale}`, () =>
-    pbr(weatheredCanvas({ seed, kind, base, size, featureScale }),
-      { repeat: [repeatX, repeatY], rough, metal, strength: 2.2 }));
+  return dressMemo(`weathered:${kind}:${seed}:${base}:${size}:${repeatX}x${repeatY}:${featureScale}`, () => {
+    const mat = pbr(weatheredCanvas({ seed, kind, base, size, featureScale }),
+      { repeat: [repeatX, repeatY], rough, metal, strength: 2.2, roughVar: .38 });
+    // B2 — meterUV TOTAL: toda família weathered nasce marcada; os loops
+    // de estrutura/interior (world3d/interiors3d) aplicam scaleBoxUVs a
+    // qualquer material marcado — warehouse/silo/depot/pavilion/container
+    // e piso/frame de interior deixam de esticar UV 0..1 pela caixa.
+    // tileM efetivo = 6/repeatX (repeat autorado preserva a escala de
+    // feição: costela de contêiner ~0,31 m, fiada de concreto ~1 m).
+    mat.userData.meterUV = true;
+    mat.userData.tileM = 6 / repeatX;
+    mat.userData.baseColor = base;
+    mat.userData.weatheredKind = kind;
+    return mat;
+  });
+}
+
+/**
+ * B2 — família de TELHADO próprio (kind 'roof'): cobertura em chapa
+ * ondulada envelhecida, meterUV como o resto. Uso no cap das estruturas
+ * exige 1 linha no world3d (arquivo da frente A/E nesta onda) — diff
+ * mínimo declarado no PR; até lá a família fica pronta e testada.
+ */
+export function roofFamily({ base = '#6e6258', size = 256, variants = 4, seedPrefix = 'cigkv' } = {}) {
+  return weatheredFamily({ kind: 'roof', base, size, variants, repeatX: 1, rough: .78, metal: .18, seedPrefix });
 }
 
 // ---- terreno (terra/areia com grama seca) ----
@@ -982,7 +1086,7 @@ export function groundBiomeParams(id) { return GROUND_BIOMES[id] ?? GROUND_BIOME
 // raros (cânone "pouco concreto, pouco asfalto") — o perfil antigo
 // (asphalt .58, env .62) era o brilho de gelo da bioma de neve removida.
 export const BIOME_SURFACE_PROFILES = Object.freeze({
-  CIGKV: Object.freeze({ concrete: .9, metal: .52, metalness: .38, asphalt: .86, env: .42 }),
+  CIGKV: Object.freeze({ concrete: .9, metal: .52, metalness: .38, asphalt: .86, env: SURFACE_ENV_INTENSITY }), // B2: env unificado c/ construções/chão
   Barburhen: Object.freeze({ concrete: .9, metal: .55, metalness: .4, asphalt: .88, env: .45 }),
   Priadus: Object.freeze({ concrete: .96, metal: .64, metalness: .28, asphalt: .9, env: .34 }),
   Ckesalth: Object.freeze({ concrete: .84, metal: .57, metalness: .5, asphalt: .78, env: .46 }),
@@ -1262,18 +1366,25 @@ function biomeGroundCanvas(biome) {
 // (poça/lama encharcada), musgo claro é fosco. Sem mapa próprio o chão
 // inteiro tinha o mesmo brilho — metade do aspecto "pintado".
 function roughnessMapFromCanvas(srcCanvas) {
-  const size = srcCanvas.width;
+  // B2 — 128² em vez de 512²: roughness é baixa frequência (bilinear
+  // suaviza) e a economia (~1,3 MB c/ mips) paga os roughnessMaps
+  // derivados das construções sem estourar o teto low de 48 MB.
+  const size = srcCanvas.width, outSize = 128, step = Math.max(1, Math.floor(size / outSize));
   const src = srcCanvas.getContext('2d').getImageData(0, 0, size, size).data;
   const out = document.createElement('canvas');
-  out.width = out.height = size;
+  out.width = out.height = outSize;
   const octx = out.getContext('2d');
-  const img = octx.createImageData(size, size);
-  for (let i = 0; i < src.length; i += 4) {
-    const lum = (src[i] * .299 + src[i + 1] * .587 + src[i + 2] * .114) / 255;
-    const green = src[i + 1] > src[i] * 1.12;
-    const rough = Math.max(.34, Math.min(1, .42 + lum * .62 + (green ? .22 : 0)));
-    img.data[i] = img.data[i + 1] = img.data[i + 2] = rough * 255;
-    img.data[i + 3] = 255;
+  const img = octx.createImageData(outSize, outSize);
+  for (let y = 0; y < outSize; y++) {
+    for (let x = 0; x < outSize; x++) {
+      const i = ((y * step) * size + (x * step)) * 4;
+      const lum = (src[i] * .299 + src[i + 1] * .587 + src[i + 2] * .114) / 255;
+      const green = src[i + 1] > src[i] * 1.12;
+      const rough = Math.max(.34, Math.min(1, .42 + lum * .62 + (green ? .22 : 0)));
+      const o = (y * outSize + x) * 4;
+      img.data[o] = img.data[o + 1] = img.data[o + 2] = rough * 255;
+      img.data[o + 3] = 255;
+    }
   }
   octx.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(out);
@@ -1298,6 +1409,10 @@ export function groundMaterial(repeat = 28, tint = null, biome = null) {
     mat.userData.groundDetail = biome === 'Barburhen' ? 'barburhen-micro'
       : biome === 'Ckesalth' ? 'ckesalth-micro' : 'cigkv-micro';
   }
+  // B2 — anti-repetição macro do tile (56× em 984 m): ruído de mundo
+  // 64 m/23 m modula albedo+roughness, zero textura/draw novo. Só CIGKV
+  // nesta onda (os outros mundos têm cobertura modelada própria).
+  if (biome === 'CIGKV') applyMacroBreakup(mat, { strength: .13, roughAmount: .1 });
   return mat;
 }
 
@@ -1314,7 +1429,7 @@ function asphaltCanvas() {
 }
 export function asphaltTexture(repeat = 6) { return tex(asphaltCanvas(), { repeat }); }
 export function asphaltMaterial(repeat = 6, biome = null) {
-  return pbr(asphaltCanvas(), { repeat, rough: biomeSurfaceProfile(biome).asphalt, strength: 1.7 });
+  return pbr(asphaltCanvas(), { repeat, rough: biomeSurfaceProfile(biome).asphalt, strength: 1.7, roughVar: .4 });
 }
 
 // ---- nuvem (sprite com alpha procedural) ----
@@ -2072,7 +2187,7 @@ function roadCanvas(degraded = false, worn = false, { lanes = true } = {}) {
 }
 export function roadMaterial({ degraded = false, worn = false } = {}) {
   return memo(degraded ? 'road-degraded' : worn ? 'road-worn' : 'road', () => {
-    const m = pbr(roadCanvas(degraded, worn), { repeat: 1, rough: degraded ? .94 : worn ? .9 : .88, strength: degraded ? 1.9 : worn ? 1.75 : 1.5 });
+    const m = pbr(roadCanvas(degraded, worn), { repeat: 1, rough: degraded ? .94 : worn ? .9 : .88, strength: degraded ? 1.9 : worn ? 1.75 : 1.5, roughVar: .42 });
     m.userData.lanes = true;
     return m;
   });
@@ -2085,7 +2200,7 @@ export function roadMaterial({ degraded = false, worn = false } = {}) {
 export function wornPlazaMaterial(repeat = 7) {
   return memo(`plaza-worn:${repeat}`, () => {
     const m = pbr(roadCanvas(false, true, { lanes: false }),
-      { repeat, rough: .9, strength: 1.75 });
+      { repeat, rough: .9, strength: 1.75, roughVar: .42 });
     m.userData.lanes = false;
     return m;
   });
@@ -2152,7 +2267,7 @@ function sidewalkCanvas(degraded = false, worn = false) {
 }
 export function sidewalkMaterial({ degraded = false, worn = false } = {}) {
   return memo(degraded ? 'sidewalk-degraded' : worn ? 'sidewalk-worn' : 'sidewalk',
-    () => pbr(sidewalkCanvas(degraded, worn), { repeat: 1, rough: .95, strength: 1.9 }));
+    () => pbr(sidewalkCanvas(degraded, worn), { repeat: 1, rough: .95, strength: 1.9, roughVar: .36 }));
 }
 
 // ---- faixa de pedestre (alpha) ----
