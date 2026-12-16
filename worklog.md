@@ -3101,3 +3101,17 @@ Testes:
 - test/cigkv-escala-dressing.test.js (NOVO, 4): SSOT/porta ≥2,0 m no sMin, alturas mínimas do visual construído por tipo, paridade collider↔visual + zero exclusões, orçamento draws/tris.
 - Relacionados verdes: district-dressing + mundos-detalhes + colisao-solida + cigkv-realismo + cigkv-primeiro-quadro + ckesalth-realismo + barburhen-realismo 54/54; re-rodada pós-ajuste de telhado (escala+district+colisão) 27/27.
 - Capturas antes/depois (harness isolado, avatar de referência 1,8 m, mesmo enquadramento): files/cigkv-escala-2026-12-16/ no workspace do goal. Captura em partida/distrito e FPS no G100 seguem pendentes de validação do Lucas.
+
+## Sessão 2026-12-16 — Missão CIGKV Onda 2, frentes C2+D1: kit de silhueta + cobertura de setor (empilhado sobre #558)
+
+Task: Lucas autorizou a Onda 2; direção de arte fim de tarde dourado. Branch feat/cigkv-silhueta-cobertura empilhada sobre feat/cigkv-escala-dressing (fa758dc8, PR #558) — mergear depois dele, merge manual do time. Ataca os culpados 2 (vazio 1× em arena 5×: 87 itens, vizinho mediano 28,9 m, zero cobertura de setor) e 4 (arquitetura-caixa) do diagnóstico.
+
+Implementado:
+- districtsPlan.js: CIGKV_SECTOR_COVER_MIX + sectorCoverPlacements com scenarioId (default Barburhen bit a bit: seed/mistura/rng históricos, regressão pinada 873/1.250 discos e 1º placement idêntico). CIGKV: 1.100 discos + 150 do corredor spawn→centro (× dressingFactor), mistura por setor — Pátio circular LIMPO sem vegetação (terra batida/asfalto gasto/barro), Parque verde (capim dominante), Urbano barro/terra batida, Proving terra/barro/capim; Terminal ZEX sem cobertura (distrito 4 fora + exclusão radial 100 m); disco não nasce sobre a via. cigkvSilhouetteKit puro: plinto (rodapé 0,5 m, sobressai 0,18 m/lado) + cornija sob o beiral + telhado de duas águas com cumeeira no eixo longo (quartel/hangar/galpões/depósitos/quiosques) ou parapeto/coroa quebrada (torres/ruínas), derivado das estruturas do layout; monolito/contêiner/silo/caixa/muro fora (cânone). Sem collider novo; cornija/parapeto/telhado acima de 2,2 m/topo — paridade collider↔visual.
+- districts3d.js: cobertura CIGKV = 1 InstancedMesh (opacidade .62 p/ chão claro dourado), kit fundido em 2 draws (trim de concreto gasto + telhados de madeira envelhecida) — família nova total 3 draws (gate ≤4). Financiamento dentro do teto Low, sem afrouxar teto: árvore antiga fundida por material (16→2 meshes/árvore), fileira de pneus/arquibancada/cerca dos oficiais/exaustor fundidos, toros pneu 8×14→6×12 e aro do exaustor 8×18→6×14.
+- Medido (seed escala-cigkv, tier low): cobertura 873 discos, NN mediano dressing+cobertura 27,7→8,2 m (gate ≤16); kit 65 peças/780 tris; dressing 453→244 draws e 19.054→18.940 tris (líquido negativo); cena low seed 555: meshes 1.101→892, tris 181.562→181.604 (teto 182.000 intacto).
+
+Testes:
+- test/cigkv-silhueta-cobertura.test.js (NOVO, 6): NN mediano, cânone Pátio/Terminal/via, regressão Barburhen, kit completo por estrutura, paridade collider, orçamento líquido/família ≤4 draws.
+- Relacionados verdes: cigkv-escala-dressing + district-dressing + barburhen-identidade + colisao-solida + cigkv-realismo + cigkv-primeiro-quadro + fase12-escala-5x-cigkv (63/63 nas rodadas da frente). Build de produção OK.
+- Capturas antes/depois em poses fixas tier low (spawn/urbano/pátio/parque): files/cigkv-onda2-c2-silhueta-cobertura/ no workspace do goal. FPS/veredito no G100 seguem pendentes de Lucas.
