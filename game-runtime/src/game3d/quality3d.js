@@ -22,6 +22,8 @@ export const QUALITY_TIERS = {
     interiorFactor: 0.55, // Fase 23 — mobília reduzida nos interiores no mobile
     lightFactor: 0.4,     // Fase 24 — poucos raios de luz no mobile (custo de overdraw)
     bloom: false,
+    grade: true,            // Onda 2/A2 — grade de 1 passe fundido (postfx3d); low não perde mais o pós
+    fakeAo: true,           // Onda 2/A2 — saia de contato estrutural (1 draw) no lugar do SAO
     contactShadows: true,   // barato (1 InstancedMesh) e sustenta a leitura visual
     gltfProps: true,
   },
@@ -42,6 +44,8 @@ export const QUALITY_TIERS = {
     interiorFactor: 0.8,
     lightFactor: 0.8,     // Fase 24 — maioria dos raios de luz
     bloom: true,
+    grade: true,
+    fakeAo: false,          // SAO real no composer; saia fake só onde não há SAO (low)
     contactShadows: true,
     gltfProps: true,
   },
@@ -62,6 +66,8 @@ export const QUALITY_TIERS = {
     interiorFactor: 1,
     lightFactor: 1,       // Fase 24 — todos os raios de luz
     bloom: true,
+    grade: true,
+    fakeAo: false,          // SAO real no composer; saia fake só onde não há SAO (low)
     contactShadows: true,
     gltfProps: true,
   },
