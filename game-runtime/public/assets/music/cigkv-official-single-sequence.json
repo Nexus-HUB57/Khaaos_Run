@@ -1,0 +1,96 @@
+{
+  "package": "Khaaos Run — sequência oficial de singles de CIGKV",
+  "version": "1.0.0",
+  "status": "approved_for_world_runtime",
+  "approved_by": "Lucas Thomaz",
+  "approval_date": "2026-12-16",
+  "approval_scope": "Seleção oficial para o mundo CIGKV no runtime de Khaaos Run; não representa autorização de distribuição comercial fora do jogo.",
+  "world": "CIGKV",
+  "ring_duration_limit_seconds": 600,
+  "sequence_duration_seconds": 329.665241,
+  "sequence_duration_display": "5:29.665",
+  "fits_within_ring_duration_limit": true,
+  "playback_policy": "Tocar single oficial → faixa sincronizada em ordem; reiniciar do single oficial quando a faixa sincronizada terminar enquanto CIGKV permanecer ativo. Troca de slot interrompe a sequência. Novos singles futuros entram como níveis seguintes (3º em diante), após aprovação.",
+  "format": {
+    "container": "MP3",
+    "sample_rate_hz": 44100,
+    "channels": 2,
+    "bit_rate_bps": 192000
+  },
+  "tracks": [
+    {
+      "duration_seconds": 166.164833,
+      "bit_rate_bps": 192374,
+      "size_bytes": 3995726,
+      "sha256": "4d13958abb5c019602ba03488bb25fa5d4ad066f77fcab1f512fb921740636b1",
+      "tier": 1,
+      "title": "Built for the Pressure — demo v1",
+      "filename": "cigkv-built-for-the-pressure-demo-v1.mp3",
+      "source_proof": "Arquivo oficial enviado pelo Lucas (upload direto, 2026-12-15)",
+      "source_platform": "upload direto (sessão de integração, 2026-12-16)",
+      "integrated_loudness_lufs": -12.4,
+      "loudness_range_lu": 6.0,
+      "true_peak_dbfs": 0.4,
+      "estimated_effective_true_peak_dbfs": -2.698
+    },
+    {
+      "duration_seconds": 163.500408,
+      "bit_rate_bps": 320053,
+      "size_bytes": 6541105,
+      "sha256": "0b757691bd739acb88ec335cffe7ab96777149f0e2b4424d0521e3d4ed624254",
+      "tier": 2,
+      "title": "Pressure Speaks",
+      "filename": "cigkv-pressure-speaks.mp3",
+      "source_proof": "Faixa já sincronizada ao jogo (pré-existente no repositório Khaaos_Run)",
+      "source_platform": "Nexus-HUB57/Khaaos_Run",
+      "integrated_loudness_lufs": -12.5,
+      "loudness_range_lu": 7.2,
+      "true_peak_dbfs": 0.1,
+      "estimated_effective_true_peak_dbfs": -2.998
+    }
+  ],
+  "technical_validation": {
+    "ffprobe": "passed",
+    "ffmpeg_decode": "passed (decode integral sem erro durante a análise ebur128)",
+    "loop_transition_audition": "in_progress",
+    "human_evaluation_status": "in_progress",
+    "human_observations_recorded": false,
+    "browser_runtime_audio_test": "pending: deploy + reteste ao vivo é o gate desta entrega",
+    "audio_signal_analysis": {
+      "measured_at": "2026-12-16",
+      "tools": "FFmpeg ebur128=peak=true",
+      "tracks": [
+        {
+          "tier": 1,
+          "filename": "cigkv-built-for-the-pressure-demo-v1.mp3",
+          "integrated_loudness_lufs": -12.4,
+          "loudness_range_lu": 6.0,
+          "true_peak_dbfs": 0.4
+        },
+        {
+          "tier": 2,
+          "filename": "cigkv-pressure-speaks.mp3",
+          "integrated_loudness_lufs": -12.5,
+          "loudness_range_lu": 7.2,
+          "true_peak_dbfs": 0.1
+        }
+      ],
+      "notes": [
+        "Singles oficiais excedem 0 dBFS em true peak; isso, isoladamente, não confirma distorção audível.",
+        "As métricas são observações do sinal decodificado e não avaliações subjetivas de timbre, mixagem ou inteligibilidade."
+      ]
+    },
+    "true_peak_runtime_impact": {
+      "runtime_default_music_volume": 0.7,
+      "runtime_default_master_volume": 1.0,
+      "combined_player_gain": 0.7,
+      "gain_reduction_db": -3.098,
+      "technical_conclusion": "Risco baixo no volume inicial 0.7 do runtime; risco maior em volume máximo. Nenhuma alteração de ganho foi aplicada aos MP3s."
+    }
+  },
+  "notes": [
+    "Ordem da playlist por mundo (decisão do Lucas, 2026-12-16): 1º single oficial (arquivo mp3), 2º faixa já sincronizada ao jogo.",
+    "A sequência completa dura menos que o limite de 10 minutos do Ring; o player reinicia do single oficial se o Ring continuar depois da segunda faixa.",
+    "Novos singles futuros (3º nível) entram após aprovação do Lucas e novo manifesto."
+  ]
+}

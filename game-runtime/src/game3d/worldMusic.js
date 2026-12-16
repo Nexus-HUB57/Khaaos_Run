@@ -1,6 +1,9 @@
 // Khaaos Run — música por mundo (KTD — "Kháirus the Dragon").
-// Trilha do jogo: um slot por mundo (Priadus contém uma playlist de três singles) + lobby, trem do Zu, ring final e
-// vitória — mapa-base aprovado em 2026-12-09; sequência de Priadus aprovada em 2026-12-14.
+// Trilha do jogo: um slot por mundo (Priadus contém uma playlist de três
+// singles; CIGKV, Barburhen, Ckesalth e Arukheea contêm a playlist oficial
+// por mundo) + lobby, trem do Zu, ring final e vitória — mapa-base aprovado
+// em 2026-12-09; sequência de Priadus aprovada em 2026-12-14; playlists
+// oficiais por mundo aprovadas em 2026-12-16.
 // As faixas são arquivos LOCAIS do Lucas (subidos no Spotify como /local/...),
 // não faixas do catálogo — os .mp3 devem ser colocados em
 // public/assets/music/ (ver Docs/Musica_Por_Mundo_KTD.md e
@@ -21,17 +24,29 @@ export const MUSIC_BASE_URL = 'assets/music/';
 export const MUSIC_VOLUME_KEY = 'KR_AUDIO_MUSIC';
 export const DEFAULT_MUSIC_VOLUME = 0.7;
 
-// Tabela canônica slot → faixa/playlist: 9 slots e 11 arquivos MP3 ativos
-// (Priadus contém 3 faixas) em public/assets/music/.
+// Tabela canônica slot → faixa/playlist: 9 slots e 15 arquivos MP3 ativos
+// (CIGKV, Barburhen, Ckesalth e Arukheea têm playlist de dois níveis;
+// Priadus contém 3 faixas) em public/assets/music/.
+// Ordem por mundo (decisão do Lucas, 2026-12-16): 1º single oficial (arquivo
+// mp3), 2º faixa já sincronizada ao jogo; novos singles futuros entram como
+// níveis seguintes (ver manifestos *-official-single-sequence.json).
 export const WORLD_MUSIC_SLOTS = Object.freeze({
   lobby: Object.freeze({
     file: 'lobby-six-names-rebuilt-soul.mp3', title: 'Six Names, Rebuilt Soul', label: 'LOBBY',
   }),
   CIGKV: Object.freeze({
-    file: 'cigkv-pressure-speaks.mp3', title: 'Pressure Speaks', label: 'CIGKV',
+    file: 'cigkv-built-for-the-pressure-demo-v1.mp3', title: 'Built for the Pressure — demo v1', label: 'CIGKV',
+    tracks: Object.freeze([
+      Object.freeze({ file: 'cigkv-built-for-the-pressure-demo-v1.mp3', title: 'Built for the Pressure — demo v1' }),
+      Object.freeze({ file: 'cigkv-pressure-speaks.mp3', title: 'Pressure Speaks' }),
+    ]),
   }),
   Barburhen: Object.freeze({
-    file: 'barburhen-fire-in-the-flood.mp3', title: 'Fire in the Flood', label: 'BARBURHEN',
+    file: 'barburhen-legacy-in-the-ruins-demo-v1.mp3', title: 'Legacy in the Ruins — demo v1', label: 'BARBURHEN',
+    tracks: Object.freeze([
+      Object.freeze({ file: 'barburhen-legacy-in-the-ruins-demo-v1.mp3', title: 'Legacy in the Ruins — demo v1' }),
+      Object.freeze({ file: 'barburhen-fire-in-the-flood.mp3', title: 'Fire in the Flood' }),
+    ]),
   }),
   Priadus: Object.freeze({
     file: 'priadus-single-01-violet-trace.mp3', title: 'Violet Trace — Single 1', label: 'PRIADUS',
@@ -42,10 +57,18 @@ export const WORLD_MUSIC_SLOTS = Object.freeze({
     ]),
   }),
   Ckesalth: Object.freeze({
-    file: 'ckesalth-golden-scars.mp3', title: 'Golden Scars', label: 'CKESALTH',
+    file: 'ckesalth-buried-not-broken-demo-v1.mp3', title: 'Buried Not Broken — demo v1', label: 'CKESALTH',
+    tracks: Object.freeze([
+      Object.freeze({ file: 'ckesalth-buried-not-broken-demo-v1.mp3', title: 'Buried Not Broken — demo v1' }),
+      Object.freeze({ file: 'ckesalth-golden-scars.mp3', title: 'Golden Scars' }),
+    ]),
   }),
   Arukheea: Object.freeze({
-    file: 'arukheea-no-more-quiet-cries.mp3', title: 'No More Quiet Cries', label: 'ARUKHEEA',
+    file: 'arukheea-only-one-left-standing-demo-v1.mp3', title: 'Only One Left Standing — demo v1', label: 'ARUKHEEA',
+    tracks: Object.freeze([
+      Object.freeze({ file: 'arukheea-only-one-left-standing-demo-v1.mp3', title: 'Only One Left Standing — demo v1' }),
+      Object.freeze({ file: 'arukheea-no-more-quiet-cries.mp3', title: 'No More Quiet Cries' }),
+    ]),
   }),
   train: Object.freeze({
     file: 'train-no-one-saved-me-a-seat.mp3', title: 'No One Saved Me a Seat', label: 'TREM DO ZU',
