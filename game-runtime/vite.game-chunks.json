@@ -1,4 +1,6 @@
 {
+  "bootstrap.js": "game-bootstrap",
+  "webglFallback.js": "game-bootstrap",
   "online3d.js": "game-online3d",
   "main3d.js": "game-pack-00",
   "dragFireGuard.js": "game-pack-00",
@@ -30,7 +32,7 @@
   "spectator3d.js": "game-spectator3d",
   "directorCalibration.js": "game-pack-01",
   "station3d.js": "game-pack-01",
-  "styles3d.css": "game-pack-01",
+  "styles3d.css": "game-bootstrap",
   "survivalfx3d.js": "game-pack-01",
   "tacticalmap3d.js": "game-pack-01",
   "trainIntro.js": "game-pack-01",
