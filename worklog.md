@@ -3086,3 +3086,9 @@ Testes:
 - Fix (ambience3d.js): chuva ganha corpo grave (lowpass patter×.55) + patter estreito (Q 2, submix .35); AMBIENCE_HISS_GUARD tetos acidSizzle/sand .12 (HPs 7,5/6,5 kHz); bases rain Barburhen .34→.22, Arukheea .16→.12, insects Priadus .17→.10.
 - Pós-fix medido: HF rel Barburhen -11,8 dB (chuva solo HF -18 dB), Ckesalth -14,3, Arukheea -23,3, Priadus -21,7, CIGKV -22,2. Identidade dos mundos preservada (chuva/areia/insetos audíveis, sem estática sobre a música).
 - Guarda: test/ambience-hiss.test.js. Relacionados 51/51.
+
+## Sessão 2026-12-16 — Terreno-resíduo final: Arukheea rocha costeira (Ben57 AI)
+
+- Reauditoria contra main 6e4484fa (#553): Barburhen e Ckesalth já resolvidos pela main (#549 Ckesalth 5× areia de refinaria); restava só Arukheea areia branca pré-cânone.
+- Fix: GROUND_BIOMES Arukheea rough .82/strength 1.7, label 'rocha costeira escura · ferrugem'; sandGroundCanvas → coastalRockGroundCanvas (pedra #4c4f4c/#5A5A58, ferrugem, salitre, poças de mar frio); tint de altitude rocha costeira; comentário da praça atualizado.
+- Guarda anti-pré-cânone no f49 (nenhum rótulo neve/basalto/areia branca). Testes f49+mundos-vias+mundos-detalhes 36/36. Sem teste visual ainda (após merge).
