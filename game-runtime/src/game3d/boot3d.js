@@ -14,8 +14,19 @@
 //     aplicado quando o jogo fica pronto; depois disso quem responde
 //     é o HUD (sem duplicar startMatch).
 //  3. Falha de boot aparece na tela com ação de recarregar.
-// Sem imports: mora no mesmo pack do main3d (vite.game-chunks.json),
-// nenhuma aresta nova entre chunks.
+// Sem imports: mora no chunk leve game-bootstrap (vite.game-chunks.json)
+// p/ o bootstrap.js ligar o modal antes de baixar o runtime pesado;
+// main3d (pack-00) importa daí sem ciclo.
+
+// Os 5 mundos canônicos p/ o shell leve — espelho guardado em teste
+// contra scenarios.js (rótulos nunca dessincronizam em silêncio).
+export const BOOT_SCENARIOS = Object.freeze([
+  { id: 'CIGKV', label: 'CIGKV — Campo de Instrução', shortLabel: 'CIGKV', mapLabel: 'Khaaos Ville' },
+  { id: 'Barburhen', label: 'Barburhen — O Mundo da Destruição', shortLabel: 'BARBURHEN / W1', mapLabel: 'Ruínas Urbanas de Barburhen' },
+  { id: 'Priadus', label: 'Priadus — A Floresta da Escuridão', shortLabel: 'PRIADUS / W2', mapLabel: 'Selva Hostil de Priadus' },
+  { id: 'Ckesalth', label: 'Ckesalth — O Deserto das Almas Esquecidas', shortLabel: 'CKESALTH / W3', mapLabel: 'Refinaria de Ckesalth' },
+  { id: 'Arukheea', label: 'Arukheea — A Ilha dos Gritos Calados', shortLabel: 'ARUKHEEA / W4', mapLabel: 'Ilha dos Gritos Calados' },
+]);
 
 export function setBootStatus({ doc = document, text }) {
   const status = doc.querySelector('#contentSelectionStatus');
@@ -63,14 +74,14 @@ export function populateBootSelectors({ doc = document, scenarios, operatives, s
 // clique enfileira a entrada; cliques seguintes durante o carregamento
 // são ignorados (feedback no status). Retorna unbind p/ o bootstrap
 // desligar ao ficar pronto — aí o HUD assume sem duplicar.
-export function bindBootEntry({ doc = document, onQueued }) {
+export function bindBootEntry({ doc = document, onQueued, isReady = () => false }) {
   let queued = false;
   const bindings = [];
   for (const [selector, entry] of [['#beltBtn', 'belt'], ['#rushBtn', 'rush']]) {
     const btn = doc.querySelector(selector);
     if (!btn) continue;
     const handler = () => {
-      if (queued) return;
+      if (queued || isReady()) return; // pronto: quem responde é o HUD
       queued = true;
       setBootStatus({ doc, text: 'Entrada registrada — carregando o mundo…' });
       onQueued(entry);
