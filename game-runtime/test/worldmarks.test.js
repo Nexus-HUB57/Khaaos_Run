@@ -348,10 +348,14 @@ test('Fase 2 · CIGKV: Pátio de Armamento, Holowall e Casas dos Oficiais presen
   // nunca um bloco uniforme de concreto militar.
   // CIGKV REALISMO: detalhe da casa é fundido por material (BufferGeometry),
   // então a cor da parede é lida dos materiais da casa, não de um Box cru.
+  // B2 (#560): material.color virou MULTIPLICADOR compensado (tint/base);
+  // a cor autorada — o pastel canônico, albedo final — vive em
+  // userData.tintTarget. Mesmo conjunto exato pinado, sem afrouxar.
   const pastels = ['d9c7a8', 'c9d4c5', 'b85c4a'];
   const wallColors = new Set();
   for (const h of houses) {
-    const colors = h.children.map((c) => c.material?.color?.getHexString?.()).filter(Boolean);
+    const colors = h.children.map((c) => c.material?.userData?.tintTarget?.replace('#', '').toLowerCase()
+      ?? c.material?.color?.getHexString?.()).filter(Boolean);
     const pastel = colors.find((c) => pastels.includes(c));
     assert.ok(pastel, `casa com parede pastel canônica (${colors.join(',')})`);
     wallColors.add(pastel);

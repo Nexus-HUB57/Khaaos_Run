@@ -141,3 +141,85 @@ export function applyMicroDetail(material, { preset = 'fabric', seed = 1, size =
   }
   return maps.params;
 }
+
+// ============================================================================
+// ONDA 2/B2 — Materiais & Paleta (Missão CIGKV Realismo PhD, 2026-12-16).
+// Culpado 5 da auditoria: material de um canal só. Helpers PUROS (testáveis
+// headless) consumidos por textures3d.js:
+//  · envMapIntensity UNIFICADO construções×chão (antes 1,0 nas famílias
+//    weathered/chão contra 0,42 no concreto/metal/vias = plástico lavado);
+//  · roughness derivada do albedo (fim da roughness constante);
+//  · tint compensado (fim do escurecimento por multiplicação dupla);
+//  · quebra macro anti-repetição do tile de chão por posição de mundo
+//    (zero textura nova, zero draw novo).
+// Calibração pensada p/ a luz dourada do PR #556 (fim de tarde): env 0,55
+// mantém o IBL presente sem lavar o albedo sob sol quente rasante.
+// ============================================================================
+export const SURFACE_ENV_INTENSITY = 0.55;
+
+/**
+ * Roughness derivada de um texel do albedo, em [floor, ceil] como
+ * MULTIPLICADOR de material.roughness (contrato do three: roughness final =
+ * roughness × roughnessMap.g). Leitura física: superfície clara/seca e
+ * ferrugem saturada são foscas; mancha escura de umidade/grime é mais lisa
+ * e devolve brilho rasante. `amount` = força da variação (0 = constante).
+ */
+export function derivedRoughness(r, g, b, { floor = 0.62, amount = 0.38 } = {}) {
+  const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+  const rust = Math.max(0, (r - b) / 255 - 0.12); // laranja/vermelho saturado
+  const v = floor + amount * Math.min(1, lum * 0.85 + rust * 1.4);
+  return Math.min(1, Math.max(0.05, v));
+}
+
+/**
+ * Tint compensado: o canvas weathered já nasce colorido (base) e o clone
+ * tingido multiplicava a cor-alvo por cima — concreto #8d8a84 × tint
+ * #b3aca0 virava #635d53 (auditoria). A razão tint/base faz o albedo final
+ * ser EXATAMENTE a cor autorada no call-site; o envelhecimento (tone/
+ * manchas do canvas) continua modulando em volta dela. Razões >1 são
+ * legítimas em THREE.Color (multiplicador, não cor de tela).
+ */
+export function compensatedTint(tintRgb, baseRgb) {
+  return tintRgb.map((t, i) => {
+    const base = Math.max(1, baseRgb[i] ?? 255);
+    return Math.min(2.5, Math.max(0, t / base));
+  });
+}
+
+/**
+ * Quebra macro do tile de chão: ruído de valor 2 oitavas por posição de
+ * MUNDO (escalas ~64 m e ~23 m, muito maiores que o tile de 17,6 m)
+ * modulando albedo ±strength e roughness. Sem isto o tile repete 56×
+ * idêntico e o olho lê a grade (bilhar/maquete). Custo: ~20 ALU/fragmento
+ * num único material (o terreno), zero textura/draw novo.
+ */
+export function applyMacroBreakup(material, { strength = 0.13, roughAmount = 0.1 } = {}) {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vMacroWorldPos;')
+      .replace('#include <worldpos_vertex>',
+        '#include <worldpos_vertex>\nvMacroWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vMacroWorldPos;
+        float krHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float krNoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(mix(krHash(i), krHash(i + vec2(1.0, 0.0)), u.x),
+                     mix(krHash(i + vec2(0.0, 1.0)), krHash(i + vec2(1.0, 1.0)), u.x), u.y);
+        }
+        float krMacro(vec2 xz) {
+          return krNoise(xz / 64.0) * 0.62 + krNoise(xz / 23.0 + 17.31) * 0.38;
+        }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float krM = krMacro(vMacroWorldPos.xz);
+        diffuseColor.rgb *= ${(1 - strength).toFixed(3)} + krM * ${(strength * 2).toFixed(3)};`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor * ${(1 - roughAmount).toFixed(3)}
+          + krMacro(vMacroWorldPos.xz + 41.7) * ${(roughAmount * 2).toFixed(3)}, 0.05, 1.0);`);
+  };
+  material.customProgramCacheKey = () => `kr-macro-${strength}-${roughAmount}`;
+  material.userData.macroBreakup = { strength, roughAmount };
+  return material;
+}
