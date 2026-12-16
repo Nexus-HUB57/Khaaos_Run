@@ -964,14 +964,18 @@ export class Game3D {
         shellM: Math.round(CULL.shellM * linearScaleFor(this.scenario.id)),
         shellDetail: !!u.shellDetail,
         shellDetailM: CULL.shellDetailM,
+        overrideM: u.cullRadiusM ?? null, // E1 — raio próprio do chunk (CIGKV 130 m)
       });
       if (radius == null) { o.visible = true; return; }      // céu/montanhas: SEMPRE
       // T71 FIX regressão: meshes GRANDES (terreno 440 m, domo, shells) têm o
       // CENTRO além do raio com o jogador EM CIMA — cull pela bounding sphere
       // (dist efetiva = dist(centro) − raio; dentro da esfera ⇒ nunca culled).
+      // E1 — chunk com cloudCull usa a esfera da NUVEM de instâncias
+      // (o.boundingSphere do InstancedMesh), não a da geometria pequena:
+      // visível se a instância mais próxima está no raio.
       const geo = o.geometry;
       if (!geo?.boundingSphere) geo?.computeBoundingSphere?.();
-      const bs = geo?.boundingSphere;
+      const bs = (u.cloudCull && o.boundingSphere) ? o.boundingSphere : geo?.boundingSphere;
       let eff;
       if (bs) {
         const cx = bs.center.x, cy = bs.center.y, cz = bs.center.z;

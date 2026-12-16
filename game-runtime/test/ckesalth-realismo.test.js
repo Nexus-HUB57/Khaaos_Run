@@ -71,7 +71,10 @@ test('Ckesalth Low: envelhecimento desértico mensurável dentro do teto', () =>
   // teto re-pinado 130k→135k documentado — segue o 5× mais leve (CIGKV 182k,
   // Barburhen 258k, Priadus ~314k); leveza final é veredito do Lucas no G100.
   assert.ok(stats.tris <= 135000, `Low ${stats.tris} tris ≤ 135.000`);
-  assert.ok(stats.meshes <= 1400, `Low ${stats.meshes} meshes ≤ 1400`);
+  // Missão CIGKV E1 (2026-12-16): chunking em células de 100 m sobe o
+  // inventário p/ 1684 meshes (432 células de cull); visível cai
+  // (centro tris 82,9k→36,8k). Teto re-pinado 1400→1750 documentado.
+  assert.ok(stats.meshes <= 1750, `Low ${stats.meshes} meshes ≤ 1750 (inventário c/ células)`);
 });
 
 test('Ckesalth: preset scaling do envelhecimento (Low leve, High detalha)', () => {
