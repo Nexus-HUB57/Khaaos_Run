@@ -68,8 +68,8 @@ test('Fase 4a · céu de Priadus tem luz no zênite — o preto total saiu', () 
   assert.equal(p.fogColor, '#525a58', 'Fase 12.2: névoa alucinógena CINZA, não verde (P1.3/errata)');
   assert.equal(p.groundTint, '#46543e', 'chão de pântano preservado');
   // o dia claro do CIGKV (opção A, travada pelo Lucas) NÃO muda
-  assert.equal(SCENARIOS.CIGKV.sky.top, '#5b9bd5', 'CIGKV segue céu azul de dia claro');
-  assert.equal(SCENARIOS.CIGKV.fogColor, '#b8ccd9', 'CIGKV segue névoa clara');
+  assert.equal(SCENARIOS.CIGKV.sky.top, '#4a6fa5', 'CIGKV zênite azul-aço de fim de tarde (Lucas 2026-12-16)');
+  assert.equal(SCENARIOS.CIGKV.fogColor, '#d8af82', 'CIGKV névoa dourada de fim de tarde (Lucas 2026-12-16)');
   assert.equal(SCENARIOS.CIGKV.groundTint, '#8a6f4d', 'CIGKV segue terra/lama');
 });
 
@@ -83,14 +83,14 @@ test('Fase 4a · perfil de luz: piso de rebatida no chão, sem virar dia claro',
   assert.equal(lp.sunIntensity, 2.0, 'sol frio e baixo intacto (faixa plausível F41: 1.8–2.8)');
   assert.ok(lp.sunIntensity >= 1.8 && lp.sunIntensity <= 2.8, 'sol plausível (F41)');
   assert.ok(lp.exposure >= 1.0 && lp.exposure <= 1.4, 'exposição ACES plausível (F41)');
-  assert.ok(lp.exposure < lightingProfile('CIGKV').exposure, 'Priadus continua o mais escuro (1.16 < 1.26)');
+  assert.ok(lp.exposure < lightingProfile('CIGKV').exposure, 'Priadus continua o mais escuro (1.16 < 1.22)');
   // os 5 mundos mantêm perfil próprio e exposição na faixa F41
   for (const id of ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']) {
     const p = lightingProfile(id);
     assert.ok(p, `${id}: perfil próprio presente`);
     assert.ok(p.exposure >= 1.0 && p.exposure <= 1.4, `${id}: exposição na faixa F41`);
   }
-  assert.equal(lightingProfile('CIGKV').sunColor, '#fff3e0', 'CIGKV segue sol alto e branco');
+  assert.equal(lightingProfile('CIGKV').sunColor, '#ffb066', 'CIGKV sol quente de fim de tarde (Lucas 2026-12-16)');
   // cena construída usa o perfil (névoa + luz do cenário, não valores antigos)
   const { scene } = buildScene(SEED, 'Priadus', null, 'high');
   assert.equal(scene.fog.color.getHexString(), '525a58', 'FogExp2 cinza alucinógeno');
