@@ -419,7 +419,9 @@ export function createOperative({ skin = SKIN_TONES[0], vest = VEST_COLORS[0], s
   const gearM2 = M('#26282d', { rough: .8 });
   const bootM = M('#141517', { rough: .7 });
   const metalM = M('#4a4e55', { rough: .4, metal: .7 });
-  const trimM = new THREE.MeshStandardMaterial({ color: trim, emissive: trim, emissiveIntensity: .55, roughness: .5 });
+  // Avatar humanizado (veredito 2026-12-15): trim é tecido/faixa, não LED —
+  // emissivo alto lia como robô neon em retrato/Low. Fosco, legível sem brilhar.
+  const trimM = new THREE.MeshStandardMaterial({ color: trim, emissive: trim, emissiveIntensity: .16, roughness: .72 });
   const hairM = M(hair, { rough: .95 });
   // F41 — vestuário INTEIRO com relevo PBR (fim do plástico liso nos acessórios):
   // couro/plástico do gear, tecido do secundário, couro da bota, metal do coldre
@@ -442,15 +444,22 @@ export function createOperative({ skin = SKIN_TONES[0], vest = VEST_COLORS[0], s
   shadow.renderOrder = 1;
   g.add(shadow);
 
-  // ---- quadril fixo: pelve arredondada + glúteos + cinto tático + coldre ----
-  const pelvis = ball(.2, secM, 0, .84, 0, 10, 8, 1.15, .6, .82);   // elipse = quadril humano
-  const belt = box(.46, .07, .31, gearM, 0, .94, 0);
-  const buckle = box(.08, .06, .04, metalM, 0, .94, -.155);
-  const holster = box(.1, .18, .08, gearM, .19, .82, -.06);
+  // ---- quadril ARTICULADO: pelve arredondada + glúteos + cinto + coldre ----
+  // Avatar humanizado (veredito 2026-12-15 "cadê ele"): a pelve era fixa em
+  // y=.84 — deitado, o tronco girava horizontal e quadril/pernas ficavam em
+  // pé (corpo quebrado na cintura, torso-caixa com pernas-pilar). Grupo
+  // próprio p/ a postura mover o corpo INTEIRO (agachar desce, deitar deita).
+  const pelvisG = new THREE.Group();
+  pelvisG.position.set(0, .84, 0);
+  const pelvis = ball(.2, secM, 0, 0, 0, 10, 8, 1.15, .6, .82);   // elipse = quadril humano
+  const belt = box(.46, .07, .31, gearM, 0, .1, 0);
+  const buckle = box(.08, .06, .04, metalM, 0, .1, -.155);
+  const holster = box(.1, .18, .08, gearM, .19, -.02, -.06);
   // Fase 16 (P1) — glúteos: quebra a reta pelve→coxa (silhueta humana de costas)
-  const gluteL = ball(.09, secM, -.105, .82, .08, 8, 6, 1, .82, .9);
-  const gluteR = ball(.09, secM, .105, .82, .08, 8, 6, 1, .82, .9);
-  g.add(pelvis, belt, buckle, holster, gluteL, gluteR);
+  const gluteL = ball(.09, secM, -.105, -.02, .08, 8, 6, 1, .82, .9);
+  const gluteR = ball(.09, secM, .105, -.02, .08, 8, 6, 1, .82, .9);
+  pelvisG.add(pelvis, belt, buckle, holster, gluteL, gluteR);
+  g.add(pelvisG);
 
   // ---- TRONCO (grupo — bob de corrida move tudo acima) ----
   // V-taper: peitoral cônico mais largo que o abdômen, seção elíptica
@@ -487,7 +496,9 @@ export function createOperative({ skin = SKIN_TONES[0], vest = VEST_COLORS[0], s
   torso.add(strapF, strapB);
   // mochila tática: volume arredondado, bolso frontal e bolsos laterais
   // encaixados no mesmo envelope do torso (BASE — F28 substitui por Nv1-3).
-  const pack = softBox(.36, .42, .17, gearM2, .035, 0, .02, .22);
+  // mochila em tecido secundário (não caixa preta): de costas/deitado ela é
+  // a maior superfície do avatar — gear quase-preto lia como torso-robô.
+  const pack = softBox(.36, .42, .17, secM, .035, 0, .02, .22);
   pack.name = 'pack_body'; pack.userData.basePack = true;
   torso.add(pack);
   const packLid = box(.31, .07, .18, vestDarkM, 0, .22, .22);
@@ -585,7 +596,7 @@ export function createOperative({ skin = SKIN_TONES[0], vest = VEST_COLORS[0], s
   // (noCamBlock): vale só para os raycasts de câmera (TPS e espectador) —
   // o combate usa rayAabb contra colliders físicos, não meshes de cena.
   g.traverse((o) => { if (o.isMesh) o.userData.noCamBlock = true; });
-  const parts = { head, torso, legL, legR, armL, armR, shadow, face: faceRig, straps: acc?.straps ?? null, hairTail: acc?.hairTail?.length ? acc.hairTail : null, cape: acc?.cape ?? null };
+  const parts = { head, torso, pelvis: pelvisG, legL, legR, armL, armR, shadow, face: faceRig, straps: acc?.straps ?? null, hairTail: acc?.hairTail?.length ? acc.hairTail : null, cape: acc?.cape ?? null };
   parts.userData = { vestColor: vest, root: g }; // root permite validar a entidade completa após equipar
   return { group: g, parts };
 }
@@ -656,6 +667,10 @@ export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pi
     parts.torso.rotation.z = Math.sin(t * 5.2) * .05;      // Fase 9: esforço do arrasto
     parts.torso.position.y = .5;
     parts.torso.position.x = 0;
+    // corpo inteiro no chão também no DBNO (pelve/quadril descem com o tronco)
+    parts.legL.hip.position.y = .38;
+    parts.legR.hip.position.y = .38;
+    if (parts.pelvis) { parts.pelvis.position.y = .38; parts.pelvis.rotation.x = .9; }
     parts.legL.hip.rotation.x = .85 + crawl * .18;
     parts.legR.hip.rotation.x = .85 - crawl * .18;
     parts.legL.knee.rotation.x = -.55;
@@ -690,14 +705,15 @@ export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pi
   const PH = Number.isFinite(phase) ? phase : t * W;
   const swing = Math.sin(PH) * .62 * speedNorm + Math.sin(PH + 1.9) * .05 * speedNorm;
   const swing2 = Math.cos(PH) * .5 * speedNorm;
-  if (crouch) {
-    parts.legL.hip.rotation.x = 1.15 + swing * .15;
-    parts.legR.hip.rotation.x = 1.15 - swing * .15;
-    parts.legL.knee.rotation.x = -1.45;
-    parts.legR.knee.rotation.x = -1.45;
-    // agachamento apoia nos antepés (calcanhares levemente erguidos)
-    if (parts.legL.foot) { parts.legL.foot.rotation.x = .2; parts.legR.foot.rotation.x = .2; }
-  } else {
+  // Avatar humanizado: postura é TRANSIÇÃO (crouchK EWMA por dt), nunca snap
+  // de um frame — snap de postura lê como robô. A pose de passada é sempre
+  // calculada e o agachamento mistura por cima (pernas, pelve e tronco).
+  const postureUd = parts.userData ?? (parts.userData = {});
+  const crouchTarget = crouch && !prone ? 1 : 0;
+  postureUd.crouchK = (postureUd.crouchK ?? 0)
+    + (crouchTarget - (postureUd.crouchK ?? 0)) * Math.min(1, dt * 8);
+  const ck = postureUd.crouchK;
+  {
     parts.legL.hip.rotation.x = swing;
     parts.legR.hip.rotation.x = -swing;
     // Fase 16: flexão do joelho mais profunda no sprint (fase de balanço)
@@ -720,6 +736,29 @@ export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pi
       parts.legL.foot.rotation.z = Math.sin(t * .7) * .03 * idle;   // peso no idle
       parts.legR.foot.rotation.z = -Math.sin(t * .7) * .03 * idle;
     }
+  }
+  if (ck > .001) {
+    // agachamento humano: quadril DESCE (pelve+hips .84→.58), joelhos dobram
+    // e os pés ficam no chão (antes: quadril fixo e pé flutuando a .38 m).
+    const mixC = (cur, target) => cur + (target - cur) * ck;
+    parts.legL.hip.rotation.x = mixC(parts.legL.hip.rotation.x, 1.15 + swing * .15);
+    parts.legR.hip.rotation.x = mixC(parts.legR.hip.rotation.x, 1.15 - swing * .15);
+    parts.legL.knee.rotation.x = mixC(parts.legL.knee.rotation.x, -1.45);
+    parts.legR.knee.rotation.x = mixC(parts.legR.knee.rotation.x, -1.45);
+    if (parts.legL.foot) {
+      parts.legL.foot.rotation.x = mixC(parts.legL.foot.rotation.x, .2);
+      parts.legR.foot.rotation.x = mixC(parts.legR.foot.rotation.x, .2);
+    }
+    const hipY = .84 - .26 * ck;
+    parts.legL.hip.position.y = hipY;
+    parts.legR.hip.position.y = hipY;
+    if (parts.pelvis) parts.pelvis.position.y = hipY;
+  } else {
+    parts.legL.hip.position.y = .84;
+    parts.legR.hip.position.y = .84;
+    parts.legL.hip.position.z = 0;
+    parts.legR.hip.position.z = 0;
+    if (parts.pelvis) { parts.pelvis.position.y = .84; parts.pelvis.rotation.x = 0; parts.pelvis.rotation.z = 0; parts.pelvis.position.z = 0; }
   }
   // ---- Task 62 — POSTURA DE TIRO REAL (arma nas mãos) ----
   // Braço DIREITO pilota o grip: ombro no plano sagital, elevação de mira com
@@ -792,7 +831,7 @@ export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pi
   // F41 — bounce extraído: a estabilização de olhar da cabeça consome o MESMO
   // sinal (determinístico, sem duplicar a fórmula).
   const bounce = Math.abs(Math.sin(PH)) * (.045 + .02 * speedNorm) * speedNorm;
-  parts.torso.position.y = crouch ? .88 : 1.22 + bounce;
+  parts.torso.position.y = (1.22 + bounce) + (.88 - (1.22 + bounce)) * ck;
   const br = 1 + breathe * .008 * idle;                              // peito expande no idle
   parts.torso.scale.set(br, 1, 1 + breathe * .012 * idle);
   // Fase 34 — contra-balanço dos ombros: giram em CONTRAFASE ao sway do tronco
@@ -819,13 +858,30 @@ export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pi
     parts.torso.rotation.x = mixP(parts.torso.rotation.x, -1.18);
     parts.torso.rotation.y = mixP(parts.torso.rotation.y, crawl * .07);
     parts.torso.rotation.z = mixP(parts.torso.rotation.z, crawl * .05);
-    parts.torso.position.y = mixP(parts.torso.position.y, .34);
+    parts.torso.position.y = mixP(parts.torso.position.y, .36);
     parts.torso.position.x = mixP(parts.torso.position.x, 0);
-    parts.legL.hip.rotation.x = mixP(parts.legL.hip.rotation.x, -.12 + crawl * .28);
-    parts.legR.hip.rotation.x = mixP(parts.legR.hip.rotation.x, -.12 - crawl * .28);
-    parts.legL.knee.rotation.x = mixP(parts.legL.knee.rotation.x, -.18 - Math.max(0, crawl) * .5);
-    parts.legR.knee.rotation.x = mixP(parts.legR.knee.rotation.x, -.18 - Math.max(0, -crawl) * .5);
-    if (parts.legL.foot) { parts.legL.foot.rotation.x = mixP(parts.legL.foot.rotation.x, .55); parts.legR.foot.rotation.x = mixP(parts.legR.foot.rotation.x, .55); }
+    // CORPO INTEIRO deita (veredito "cadê ele"): pelve desce e gira com o
+    // tronco, coxas estendem para trás (+Z) rente ao chão e canelas trailing
+    // com joelho que empurra em contrafase ao cotovelo. Antes só o tronco
+    // girava: quadril a .84 m e pernas-pilar em pé atrás da caixa preta.
+    const hipY = .84 + (.3 - .84) * pk;
+    parts.legL.hip.position.y = hipY;
+    parts.legR.hip.position.y = hipY;
+    parts.legL.hip.position.z = .16 * pk;
+    parts.legR.hip.position.z = .16 * pk;
+    if (parts.pelvis) {
+      parts.pelvis.position.y = hipY;
+      parts.pelvis.position.z = .16 * pk;
+      parts.pelvis.rotation.x = -1.05 * pk;
+      parts.pelvis.rotation.z = crawl * .06 * pk;
+    }
+    parts.legL.hip.rotation.x = mixP(parts.legL.hip.rotation.x, -1.32 + crawl * .22);
+    parts.legR.hip.rotation.x = mixP(parts.legR.hip.rotation.x, -1.32 - crawl * .22);
+    parts.legL.knee.rotation.x = mixP(parts.legL.knee.rotation.x, .2 + Math.max(0, crawl) * .5);
+    parts.legR.knee.rotation.x = mixP(parts.legR.knee.rotation.x, .2 + Math.max(0, -crawl) * .5);
+    if (parts.legL.foot) { parts.legL.foot.rotation.x = mixP(parts.legL.foot.rotation.x, .5); parts.legR.foot.rotation.x = mixP(parts.legR.foot.rotation.x, .5); }
+    // sombra de contato acompanha o corpo alongado (não disco sob o tronco)
+    if (parts.shadow) parts.shadow.scale.set(1, 1 + .9 * pk, 1);
     // cotovelos no chão, antebraços à frente segurando a arma na mira
     parts.armR.shoulder.rotation.x = mixP(parts.armR.shoulder.rotation.x, 1.05 + pitch);
     parts.armL.shoulder.rotation.x = mixP(parts.armL.shoulder.rotation.x, 1.0 + pitch - crawl * .18);

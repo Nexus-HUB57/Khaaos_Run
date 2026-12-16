@@ -656,36 +656,38 @@ function poseAim(entry, pitch, ads) {
     applyAddRot(entry, 'leftarm', 'z', .04);
   }
 }
-function poseCrouch(entry) {
+function poseCrouch(entry, k = 1) {
   const hips = entry.bones.hips;
   if (hips?.position) {                            // agachamento real do rig
-    const d = addRootVec(entry, 'hips', 0, -.32, 0);
+    const d = addRootVec(entry, 'hips', 0, -.32 * k, 0);
     hips.position.add(d);
   }
-  applyAddRot(entry, 'spine2', 'x', -.28);         // tronco adianta (−Z desce)
-  applyAddRot(entry, 'leftleg', 'x', -.5);         // joelhos dobram (pé → +Z)
-  applyAddRot(entry, 'rightleg', 'x', -.5);
-  applyAddRot(entry, 'leftfoot', 'x', .18);        // sola compensa no chão
-  applyAddRot(entry, 'rightfoot', 'x', .18);
+  applyAddRot(entry, 'spine2', 'x', -.28 * k);     // tronco adianta (−Z desce)
+  applyAddRot(entry, 'leftleg', 'x', -.5 * k);     // joelhos dobram (pé → +Z)
+  applyAddRot(entry, 'rightleg', 'x', -.5 * k);
+  applyAddRot(entry, 'leftfoot', 'x', .18 * k);    // sola compensa no chão
+  applyAddRot(entry, 'rightfoot', 'x', .18 * k);
 }
-function poseProne(entry, t, sn, pitch = 0) {
+function poseProne(entry, phase, sn, pitch = 0, k = 1) {
   // Deitado de barriga (posição de tiro), NÃO o DBNO de costas: raiz gira
-  // p/ frente no chão, cabeça erguida na mira, cotovelos apoiados e
-  // pernas estendidas alternando no rastejo (contrafase, fase da passada).
-  const crawl = Math.sin(t * 5.2) * Math.min(1, sn * 2.2);
-  entry.root.rotation.x = -1.22;
+  // p/ frente no chão, cabeça erguida na mira, cotovelos apoiados e pernas
+  // estendidas alternando no rastejo. Avatar humanizado: contrafase vem da
+  // FASE DA PASSADA (mesma do procedural/sim — sem patinar nem dessincronizar
+  // jogador/bots/rede) e `k` é o peso da transição (sem snap de raiz).
+  const crawl = Math.sin(phase) * Math.min(1, sn * 2.2);
+  entry.root.rotation.x = -1.22 * k;
   const hips = entry.bones.hips;
-  if (hips?.position) hips.position.add(addRootVec(entry, 'hips', 0, -.55, 0));
-  applySetRot(entry, 'spine2', .35 + pitch * .4, crawl * .05, 0);
-  applySetRot(entry, 'head', .75 + pitch * .5, 0, 0);
-  applySetRot(entry, 'rightarm', 1.05 + pitch, 0, -.12);
-  applySetRot(entry, 'leftarm', 1.0 + pitch - crawl * .18, 0, .12);
-  applySetRot(entry, 'rightforearm', .55, 0, 0);
-  applySetRot(entry, 'leftforearm', .6 + crawl * .15, 0, 0);
-  applySetRot(entry, 'rightupleg', -.1 - crawl * .25, 0, .06);
-  applySetRot(entry, 'leftupleg', -.1 + crawl * .25, 0, -.06);
-  applySetRot(entry, 'rightleg', -.2 - Math.max(0, -crawl) * .45, 0, 0);
-  applySetRot(entry, 'leftleg', -.2 - Math.max(0, crawl) * .45, 0, 0);
+  if (hips?.position) hips.position.add(addRootVec(entry, 'hips', 0, -.55 * k, 0));
+  applySetRot(entry, 'spine2', (.35 + pitch * .4) * k, crawl * .05 * k, 0);
+  applySetRot(entry, 'head', (.75 + pitch * .5) * k, 0, 0);
+  applySetRot(entry, 'rightarm', (1.05 + pitch) * k, 0, -.12 * k);
+  applySetRot(entry, 'leftarm', (1.0 + pitch - crawl * .18) * k, 0, .12 * k);
+  applySetRot(entry, 'rightforearm', .55 * k, 0, 0);
+  applySetRot(entry, 'leftforearm', (.6 + crawl * .15) * k, 0, 0);
+  applySetRot(entry, 'rightupleg', (-.1 - crawl * .25) * k, 0, .06 * k);
+  applySetRot(entry, 'leftupleg', (-.1 + crawl * .25) * k, 0, -.06 * k);
+  applySetRot(entry, 'rightleg', (-.2 - Math.max(0, -crawl) * .45) * k, 0, 0);
+  applySetRot(entry, 'leftleg', (-.2 - Math.max(0, crawl) * .45) * k, 0, 0);
 }
 function poseKnocked(entry, t) {                   // deitado de costas arrastando (DBNO)
   const crawl = Math.sin(t * 5.2) * .5;
@@ -865,7 +867,10 @@ export function animateHumanoid(entry, {
   ex.prevAir = air;
   if (climb) { poseClimb(entry, climb); return entry; }
   if (knocked) { poseKnocked(entry, t); return entry; }
-  if (prone) { poseProne(entry, t, sn, pitch); return entry; }
+  // transição de postura por peso EWMA (entrar E sair deitado sem snap)
+  ex.proneK = (ex.proneK ?? 0) + ((prone ? 1 : 0) - (ex.proneK ?? 0)) * Math.min(1, dtMixer * 7);
+  if (prone || ex.proneK > .02) { poseProne(entry, PH, sn, pitch, ex.proneK); return entry; }
+  ex.crouchK = (ex.crouchK ?? 0) + ((crouch ? 1 : 0) - (ex.crouchK ?? 0)) * Math.min(1, dtMixer * 8);
   if (air > 0) { poseAir(entry, t); return entry; }
   poseAim(entry, pitch, ads);
   // Fase 60 — camada humana final (sobre o aim, antes do crouch):
@@ -927,7 +932,7 @@ export function animateHumanoid(entry, {
     applyAddRot(entry, 'rightforearm', 'x', .42);      // antebraço dobra p/ frente
     applyAddRot(entry, 'leftforearm', 'x', .3);
   }
-  if (crouch) poseCrouch(entry);
+  if (ex.crouchK > .001) poseCrouch(entry, ex.crouchK);
   return entry;
 }
 
@@ -1193,7 +1198,7 @@ export const HUMANOID_LAND = Object.freeze({ seconds: .42, hipDrop: .16, knee: .
 
 // Estado inicial dos extras (mutado por animateHumanoid — determinístico).
 export function newHumanoidExtras() {
-  return { leanZ: 0, landT: 0, prevAir: 0, prevT: null, headYaw: 0, adsK: 0, lowK: 0, motionSeed: null, idlePhase: 0, idleHeadPhase: 0 };
+  return { leanZ: 0, landT: 0, prevAir: 0, prevT: null, headYaw: 0, adsK: 0, lowK: 0, proneK: 0, crouchK: 0, motionSeed: null, idlePhase: 0, idleHeadPhase: 0 };
 }
 
 

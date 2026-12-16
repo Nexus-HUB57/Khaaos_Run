@@ -626,6 +626,11 @@ export class HUD {
     // Fase 4 — arremessáveis táticos (G/F)
     $('#fragCount').textContent = `×${p.inventory.frag ?? 0}`;
     $('#glooCount').textContent = `×${p.inventory.gloo ?? 0}`;
+    // retrato: chips do painel somem (duplicavam os circulares) — a contagem
+    // vive como selo no próprio botão circular de toque.
+    for (const [key, n] of [['throw', p.inventory.frag ?? 0], ['gloo', p.inventory.gloo ?? 0], ['medkit', p.inventory.medkit ?? 0]]) {
+      document.querySelector(`.tbtn[data-key="${key}"]`)?.setAttribute('data-count', `×${n}`);
+    }
     // Fase 4 — altímetro da infiltração aérea
     // Hotfix spawn/altímetro — o salto do trem é um pulo de 5,5 m, mas o
     // HUD lia a escala do airdrop de 140 m e rotulava tudo como "QUEDA

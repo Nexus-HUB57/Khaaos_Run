@@ -194,10 +194,11 @@ test('continuidade preservada: 30 Hz sem saltos de junta com as novas camadas', 
   }
 });
 
-test('poses canônicas intactas: crouch .88 exato, pivôs e morte sem NaN', () => {
+test('poses canônicas intactas: crouch .88 assentado, pivôs e morte sem NaN', () => {
   const { parts } = createOperative({ variant: 'f41-poses' });
-  animateOperative(parts, { t: 1, speedNorm: .5, crouch: true });
-  assert.equal(parts.torso.position.y, .88, 'tronco do crouch exato');
+  // postura é transição suave (avatar humanizado): assenta antes de assertar
+  for (let i = 0; i < 90; i++) animateOperative(parts, { t: 1 + i / 60, dt: 1 / 60, speedNorm: .5, crouch: true });
+  assert.ok(Math.abs(parts.torso.position.y - .88) < .01, 'tronco do crouch assentado');
   assert.equal(parts.head.position.y, .46, 'crouch não herda bounce no olhar');
   animateOperative(parts, { t: 2, speedNorm: 0, knocked: true });
   assert.equal(parts.torso.rotation.x, 1.22, 'rastejo deita o tronco');
