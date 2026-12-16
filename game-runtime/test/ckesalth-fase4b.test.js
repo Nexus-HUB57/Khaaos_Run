@@ -76,9 +76,9 @@ test('Fase 4b · sol de MEIO-DIA: alto e branco, não sol baixo laranja', () => 
   assert.equal(scene.userData.lighting.sunColor, '#ffe0b8', 'sol branco de meio-dia no perfil');
   // o dia claro do CIGKV (opção A, travada pelo Lucas) NÃO muda
   assert.equal(SCENARIOS.CIGKV.groundTint, '#8a6f4d', 'CIGKV segue terra/lama');
-  assert.equal(SCENARIOS.CIGKV.fogColor, '#b8ccd9', 'CIGKV segue névoa clara');
-  assert.equal(SCENARIOS.CIGKV.sky.top, '#5b9bd5', 'CIGKV segue céu azul de dia claro');
-  assert.equal(SCENARIOS.CIGKV.sunDir.y, 0.75, 'CIGKV segue sol alto de dia claro');
+  assert.equal(SCENARIOS.CIGKV.fogColor, '#d8af82', 'CIGKV névoa dourada de fim de tarde (Lucas 2026-12-16)');
+  assert.equal(SCENARIOS.CIGKV.sky.top, '#4a6fa5', 'CIGKV zênite azul-aço de fim de tarde (Lucas 2026-12-16)');
+  assert.equal(SCENARIOS.CIGKV.sunDir.y, 0.38, 'CIGKV sol baixo de fim de tarde dourado (Lucas 2026-12-16)');
   // groundTint de Ckesalth FICA '#cdbb9d' ("areia de refinaria", pinado T71)
   assert.equal(c.groundTint, '#cdbb9d', 'chão segue areia de refinaria (T71)');
 });
@@ -93,8 +93,8 @@ test('Fase 4b · perfil de luz: sol branco de meio-dia, exposição alta', () =>
   const suns = new Set(['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea'].map((id) => lightingProfile(id).sunColor));
   assert.ok(suns.size >= 4, 'temperatura do sol varia por mundo');
   // CIGKV segue dia claro (opção A)
-  assert.equal(lightingProfile('CIGKV').sunColor, '#fff3e0', 'CIGKV segue sol alto e branco');
-  assert.equal(lightingProfile('CIGKV').exposure, 1.26, 'CIGKV segue exposição neutra-alta');
+  assert.equal(lightingProfile('CIGKV').sunColor, '#ffb066', 'CIGKV sol quente de fim de tarde (Lucas 2026-12-16)');
+  assert.equal(lightingProfile('CIGKV').exposure, 1.22, 'CIGKV exposição de fim de tarde (Lucas 2026-12-16)');
 });
 
 test('Fase 4b · ringFinal segue a VILA SOMBRIA (âncora do README, F44 R1)', () => {
