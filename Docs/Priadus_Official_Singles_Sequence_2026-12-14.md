@@ -54,7 +54,7 @@ Não há escala numérica nem limiar formal de aprovação definidos neste regis
 
 | Campo | Registro |
 |---|---|
-| Ouvinte e data | Pendente |
+| Ouvinte e data | Lucas Thomaz — 15/12/2026 |
 | Navegador/runtime | Pendente |
 | Saída de áudio e equipamento | Pendente |
 | Volume de música/master do player | Pendente |
@@ -65,8 +65,10 @@ Não há escala numérica nem limiar formal de aprovação definidos neste regis
 | Faixa | Distorção/aspereza (sim/não e timestamp) | Timbre e mixagem | Clareza da voz/letra | Decisão da faixa |
 |---|---|---|---|---|
 | Single 1 — Violet Trace | Pendente | Pendente | Pendente | Pendente |
-| Single 2 — Roots in the Dark | Pendente | Pendente | Pendente | Pendente |
+| Single 2 — Roots in the Dark (gravação KTD mantida) | Pendente | Pendente | Pendente | Manter a faixa KTD preexistente; candidata instrumental reprovada |
 | Single 3 — Violet Trace | Pendente | Pendente | Pendente | Pendente |
+
+**Registro de Lucas Thomaz em 15/12/2026:** a candidata instrumental do Single 2 foi reprovada. Deve permanecer no slot o single KTD que já estava em Priadus: **“Roots in the Dark”** (`priadus-roots-in-the-dark.mp3`). Esta decisão não avalia timbre, mixagem ou clareza vocal/letra da gravação mantida.
 
 #### Avaliação das transições
 
@@ -80,10 +82,10 @@ Verificar cortes ou silêncios inesperados e mudanças de nível que prejudiquem
 
 #### Conclusão da audição
 
-- **Decisão da sequência:** Pendente — aprovar, solicitar ajustes ou repetir a escuta.
-- **Ajustes solicitados e faixa/timestamp:** Pendente.
-- **Observação final do ouvinte:** Pendente.
+- **Decisão da sequência:** Parcial — candidata instrumental do Single 2 reprovada; manter “Roots in the Dark” KTD. Avaliação global pendente.
+- **Ajustes solicitados e faixa/timestamp:** retirar a candidata instrumental do Single 2 e manter o arquivo KTD preexistente.
+- **Observação final do ouvinte:** demais faixas, critérios e transições ainda sem avaliação registrada.
 
 ### Avaliação humana em andamento
 
-A análise técnica dos picos foi concluída, mas a avaliação auditiva humana não foi finalizada. Ainda não há observações de ouvinte sobre distorção percebida, timbre, mixagem, inteligibilidade da voz/letra ou transições. A tabela contém medições do sinal, não resultados subjetivos. Os outros oito instrumentais do pacote de nove candidatos continuam sem aprovação.
+A avaliação humana recebeu uma decisão parcial de Lucas Thomaz em 15/12/2026: reprovar a candidata instrumental do Single 2 e manter o single KTD preexistente “Roots in the Dark”. As avaliações de distorção/aspereza, timbre/mixagem e clareza da voz/letra permanecem pendentes para as gravações mantidas. As três transições e a decisão global da sequência também permanecem pendentes. A candidata instrumental do Single 2 foi reprovada; os outros oito instrumentais do pacote de nove candidatos seguem sem aprovação.

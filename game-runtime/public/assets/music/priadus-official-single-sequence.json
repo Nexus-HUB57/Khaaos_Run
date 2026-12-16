@@ -54,7 +54,17 @@
     "ffmpeg_decode": "passed",
     "loop_transition_audition": "in_progress",
     "human_evaluation_status": "in_progress",
-    "human_observations_recorded": false,
+    "human_observations_recorded": true,
+    "human_evaluation_observations": [
+      {
+        "listener": "Lucas Thomaz",
+        "recorded_at": "2026-12-15",
+        "subject": "Candidata instrumental do Single 2",
+        "decision": "reprovada",
+        "observation": "Manter no slot o single KTD preexistente em Priadus: Roots in the Dark (priadus-roots-in-the-dark.mp3).",
+        "scope": "Decisão sobre a versão candidata; não avalia timbre, mixagem ou clareza vocal/letra da gravação mantida, nem as transições."
+      }
+    ],
     "browser_runtime_audio_test": "passed: Chromium 156 HTMLAudioElement; 0 media errors",
     "browser_runtime_audio_test_details": {
       "tested_at": "2026-12-15",
