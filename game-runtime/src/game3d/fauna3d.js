@@ -53,6 +53,7 @@ import { SeededRng } from '../shared/rng.js';
 import { terrainHeightAt } from './terrain3d.js';
 import { createBrain, createFaunaContext } from './faunaAI3d.js';
 import { trainRoute, platformSlotPose, seedHashOf } from '../shared/zuTrain.js';
+import { convoySlotPose } from '../shared/zuConvoy.js'; // Ckesalth desembarca de COMBOIO (slot ≠ trem)
 
 // distância ponto→AABB expandida (mesma matemática dos placements do dressing)
 function insideCollider(x, z, c, margin) {
@@ -154,14 +155,21 @@ export const FAUNA_PLAN = Object.freeze({
     vulture: { bands: 2, birdsPerBand: 3, districts: [0, 2], roam: 30, orbit: 15, height: 22 },
     jackal: { count: 5, districts: [1, 2], roam: 26 },
   }),
+  // Fase 12.3 — Ckesalth 5×: contagens sobem com a área (densidade não cai
+  // 5×; lição da #515) sem multiplicador de tamanho. As contagens também
+  // fecham o bind caça↔visual no Low (density .7, vitrine não é bindável):
+  // a sim spawna 4 escorpiões + 3 enxames de gafanhoto caçáveis
+  // (hunger3d/sim3d) e sobram 6−2=4 escorpiões e 4−1=3 enxames bindáveis —
+  // sem caça invisível no celular fraco. Abutre 3 bandas: no Low restam 2
+  // (vitrine do corredor + térmico do Cemitério de Areia, cânone F48).
   Ckesalth: Object.freeze({
-    locust: { swarms: 3, districts: [1, 2, 3], roam: 34 },
-    mosquito: { count: 1, districts: [2], roam: 12 },
-    // Areia / refinaria — escorpiões e lagartos de deserto
-    scorpion: { count: 5, districts: [0, 1, 3], roam: 16 },
+    locust: { swarms: 6, districts: [1, 2, 3], roam: 34 },
+    mosquito: { count: 3, districts: [2], roam: 12 },
+    // Areia / refinaria — escorpiões de deserto
+    scorpion: { count: 9, districts: [0, 1, 3], roam: 16 },
     // F48 — README W3: "alimentos dos ABUTRES" — térmico sobre o Cemitério de
     // Areia (distrito dos bones/quicksand), o corpo do vultureScreech.
-    vulture: { bands: 1, birdsPerBand: 3, districts: [3], roam: 24, orbit: 17, height: 28 },
+    vulture: { bands: 3, birdsPerBand: 3, districts: [3], roam: 24, orbit: 17, height: 28 },
   }),
   Arukheea: Object.freeze({
     shark: { count: 4, ringMin: 205, ringMax: 268 },
@@ -440,6 +448,93 @@ export function faunaPlacements(layout, scenarioId, { density = 1 } = {}) {
       for (let tries = 0; tries < 8; tries++) {
         const p = at(55 + rng.next() * 150, (rng.next() * 2 - 1) * 34);
         if (Math.hypot(p.x, p.z) > 365 || Math.hypot(p.x, p.z) < 55) continue;
+        if (((layout.placementColliders ?? layout.colliders) ?? []).some((c) => insideCollider(p.x, p.z, c, 2.5))) continue;
+        item.x = p.x; item.z = p.z;
+        item.homeR = Math.min(item.homeR ?? 16, 16);
+        item.corridor = Math.hypot(p.x - slot.x, p.z - slot.z);
+        break;
+      }
+    }
+  }
+
+  // Fase 12.3 — CKESALTH: vitrine do primeiro quadro ancorada no SLOT REAL
+  // do COMBOIO (convoySlotPose da rota da sim, caminhão 0/lugar 0 do
+  // jogador — grade 20×5: along −17,1 m × lateral −4,8 m a partir do
+  // spawn, NÃO o slot do trem). Medido antes: 0 fauna no cone retrato e 0
+  // no corredor desembarque→centro (1× e 5×). Mesma gramática provada em
+  // Barburhen/Priadus/CIGKV: cone retrato |ângulo| ≤ ~12° (meio-FOV
+  // retrato ~15,5°), tamanho natural sem multiplicador (#528), linha de
+  // visada livre de colliders altos, homeR curto anti-deriva e travessia
+  // lateral. O olhar assume faceCenterYaw (centro do mapa) — eixo
+  // derivado do slot, nunca coordenada absoluta: vale em 1× e em 5×
+  // (spawn (125,−80) → (280,−179)) sem tocar em safeZone/layout.
+  // Espécies só do cânone W3: escorpião perto (silhueta/cauda), enxame de
+  // gafanhotos cruzando, nuvem de mosquitos legível como nuvem (membro de
+  // 2 cm, sem "mosca gigante") e abutre em térmico baixo sobre o corredor
+  // — as demais bandas seguem sobre o Cemitério de Areia (distrito 3).
+  if (scenarioId === 'Ckesalth' && layout.playerSpawn) {
+    const slot = convoySlotPose(trainRoute(layout.playerSpawn, seedHashOf(layout.seed)), 0, 0, 0);
+    const len = Math.hypot(slot.x, slot.z) || 1;
+    const ux = -slot.x / len, uz = -slot.z / len, vx = -uz, vz = ux;
+    const at = (along, lateral) => ({
+      x: +(slot.x + ux * along + vx * lateral).toFixed(2),
+      z: +(slot.z + uz * along + vz * lateral).toFixed(2),
+    });
+    const losClear = (x, z) => !(layout.colliders ?? []).some((c) =>
+      (c.yMax ?? 99) > 1.6 && segmentHitsBox(slot.x, slot.z, x, z, c));
+    // [espécie, along, lateral, homeR] — escorpião de 14 cm pede
+    // proximidade (7/10,5 m); enxames reconhecem por movimento/nuvem.
+    const showcase = [
+      ['scorpion', 7, -1.2, 2.0], ['scorpion', 10.5, 1.8, 3.0],
+      ['locust', 11, 1.9, 3.1], ['mosquito', 16, -2.7, 4.5],
+    ];
+    const used = {};
+    for (const [kind, along, lateral, homeR] of showcase) {
+      const idx = used[kind] ?? 0;
+      used[kind] = idx + 1;
+      const item = items.filter((i) => i.kind === kind)[idx];
+      if (!item) continue;
+      let placed = null;
+      for (const dAlong of [0, 3, -3, 6, -5]) {
+        for (const dLat of [0, 1.5, -1.5, 3, -3]) {
+          const a = along + dAlong, l = lateral + dLat;
+          if (a < 6.5 || Math.abs(Math.atan2(l, a)) > 12 * Math.PI / 180) continue;
+          const p = at(a, l);
+          if (((layout.placementColliders ?? layout.colliders) ?? []).some((c) => insideCollider(p.x, p.z, c, 2.5))) continue;
+          if (!losClear(p.x, p.z)) continue;
+          placed = { ...p, along: a, lateral: l };
+          break;
+        }
+        if (placed) break;
+      }
+      const p = placed ?? { ...at(along, lateral), along, lateral };
+      item.x = p.x; item.z = p.z;
+      item.homeR = homeR; item.showcase = true; item.corridor = p.along;
+      // travessia lateral inicial: cruza o quadro em vez de fugir pelo eixo
+      item.cross = at(p.along, -Math.sign(p.lateral || 1) * Math.max(2.5, homeR * .8));
+    }
+    // Abutre em térmico baixo sobre o corredor (elevação ~20°, dentro do
+    // meio-FOV vertical de 31°), envergadura natural — só a 1ª banda;
+    // as restantes ficam sobre o Cemitério de Areia.
+    const band = items.find((i) => i.kind === 'vulture');
+    if (band) {
+      const p = at(42, 5);
+      band.x = p.x; band.z = p.z;
+      band.height = 17; band.orbit = 13;
+      band.showcase = true; band.corridor = 42;
+    }
+    // Presença no corredor desembarque→centro: ~60% da fauna terrestre
+    // fora da vitrine sai dos centros de distrito distantes para o eixo
+    // que o jogador atravessa (padrão Barburhen). Faixa derivada da
+    // distância do slot ao centro — mesma fração em 1× e 5×, dentro do
+    // anel inicial e fora da praça. Contagens/meshes inalterados.
+    for (const item of items) {
+      if (item.showcase || item.band) continue;
+      if (!['scorpion', 'locust', 'mosquito'].includes(item.kind)) continue;
+      if (rng.next() >= .6) continue;
+      for (let tries = 0; tries < 6; tries++) {
+        const p = at(70 + rng.next() * len * .55, (rng.next() * 2 - 1) * 38);
+        if (Math.hypot(p.x, p.z) > len * 1.1 || Math.hypot(p.x, p.z) < 55) continue;
         if (((layout.placementColliders ?? layout.colliders) ?? []).some((c) => insideCollider(p.x, p.z, c, 2.5))) continue;
         item.x = p.x; item.z = p.z;
         item.homeR = Math.min(item.homeR ?? 16, 16);
@@ -944,36 +1039,63 @@ function buildDog(rng) {
 }
 
 
-/** Escorpião de deserto (Ckesalth). Corpo + pinças + cauda articulada. */
+/** Escorpião de deserto (Ckesalth): abdômen segmentado, pinças de
+ * pedipalpo, 4 pares de pernas e cauda (metassoma) arqueada sobre o
+ * dorso com ferrão — silhueta legível a 8–12 m em tamanho natural
+ * (~14 cm), na mesma gramática fundida/suave das demais espécies
+ * (caixa quadriculada lia "Roblox" no veredito de realismo). */
 function buildScorpion(rng) {
   const g = new THREE.Group();
-  const shell = mat('#6b4a2a', { rough: .88, metal: .12 });
-  const dark = mat('#3d2818', { rough: .9 });
-  const body = noShadow(new THREE.Mesh(new THREE.BoxGeometry(.22, .08, .34), shell));
-  body.position.y = .05; g.add(body);
-  // pinças
+  const shell = '#8a5a30', dark = '#4a2f18', pale = '#c49a68';
+  const parts = [
+    // cefalotórax + abdômen segmentado (mesossoma)
+    fp(sph(.085, 6, 4), shell, { y: .075, z: .1, sx: 1.05, sy: .62, sz: 1.25 }),
+    fp(sph(.082, 6, 4), dark, { y: .082, z: -.01, sx: 1.02, sy: .6, sz: 1.1 }),
+    fp(sph(.078, 6, 4), shell, { y: .08, z: -.11, sx: .98, sy: .58, sz: 1.05 }),
+    fp(sph(.07, 6, 4), pale, { y: .075, z: -.2, sx: .92, sy: .55, sz: 1 }),
+    // olhos medianos
+    fp(sph(.016), '#171310', { x: -.03, y: .125, z: .17 }),
+    fp(sph(.016), '#171310', { x: .03, y: .125, z: .17 }),
+    // quelíceras (boca)
+    fp(coneF(.022, .07, 5), dark, { x: -.028, y: .055, z: .23, rx: -Math.PI / 2 }),
+    fp(coneF(.022, .07, 5), dark, { x: .028, y: .055, z: .23, rx: -Math.PI / 2 }),
+  ];
   for (const s of [-1, 1]) {
-    const claw = noShadow(new THREE.Mesh(new THREE.BoxGeometry(.06, .04, .14), dark));
-    claw.position.set(s * .14, .06, .18);
-    claw.rotation.y = s * .35;
-    g.add(claw);
+    // pedipalpo: braço + pinça (mão + dedo fixo/móvel)
+    parts.push(
+      fp(cylF(.026, .032, .16, 5), shell, { x: s * .115, y: .06, z: .17, rx: Math.PI / 2 - .3, rz: s * .5 }),
+      fp(sph(.052, 6, 4), dark, { x: s * .16, y: .065, z: .27, sx: .72, sy: .66, sz: 1.35 }),
+      fp(coneF(.02, .11, 5), pale, { x: s * .145, y: .06, z: .38, rx: -Math.PI / 2, ry: s * .16 }),
+      fp(coneF(.017, .1, 5), shell, { x: s * .185, y: .07, z: .37, rx: -Math.PI / 2, ry: -s * .3 }),
+    );
+    // 4 pares de pernas articuladas (fêmur sobe, tíbia desce ao chão)
+    for (let i = 0; i < 4; i++) {
+      const z = .12 - i * .085, spread = .16 + (i === 0 || i === 3 ? .03 : .055);
+      parts.push(
+        fp(new THREE.PlaneGeometry(.012, .17), dark, { x: s * spread * .62, y: .075, z, rz: s * 1.05, ry: s * (i - 1.5) * .22 }),
+        fp(new THREE.PlaneGeometry(.01, .15), shell, { x: s * spread, y: .035, z: z + (i - 1.5) * .03, rz: s * .35, ry: s * (i - 1.5) * .3 }),
+      );
+    }
   }
-  // cauda em 3 segmentos + ferrão
+  g.add(fMesh(parts));
+  // cauda articulada arqueada sobre o dorso + ferrão (télson) — pivô na
+  // base p/ o animator erguer no alerta sem descolar do abdômen
   const tail = new THREE.Group();
-  let ty = .08, tz = -.16;
-  for (let i = 0; i < 3; i++) {
-    const seg = noShadow(new THREE.Mesh(new THREE.BoxGeometry(.05, .05, .1), shell));
-    seg.position.set(0, ty + i * .06, tz - i * .08);
-    seg.rotation.x = -.4 - i * .25;
-    tail.add(seg);
-  }
-  const stinger = noShadow(new THREE.Mesh(new THREE.ConeGeometry(.025, .1, 5), dark));
-  stinger.position.set(0, ty + .22, tz - .28);
-  stinger.rotation.x = -1.1;
-  tail.add(stinger);
+  const tailParts = [];
+  const arc = [[0, .01, -.05], [0, .07, -.11], [0, .15, -.14], [0, .23, -.13], [0, .3, -.08]];
+  arc.forEach(([x, y, z], i) => {
+    tailParts.push(fp(sph(.042 - i * .004, 5, 4), i % 2 ? dark : shell,
+      { x, y, z, sx: .9, sy: .85, sz: 1.25 }));
+  });
+  tailParts.push(
+    fp(sph(.045, 6, 4), pale, { y: .355, z: -.015, sx: .85, sy: 1.05, sz: 1.2 }), // télson
+    fp(coneF(.016, .1, 5), '#2a1a0e', { y: .42, z: .035, rx: .85 }),              // ferrão curvo p/ frente
+  );
+  tail.add(fMesh(tailParts));
+  tail.position.set(0, .07, -.24);
   g.add(tail);
   g.userData.tail = tail;
-  g.scale.setScalar(.36 + rng.next() * .08); // ~14 cm
+  g.scale.setScalar(.17 + rng.next() * .03); // ~15–17 cm pinças→cauda (FAUNA_REAL_SIZE .14)
   return g;
 }
 
@@ -1409,8 +1531,13 @@ export function buildFauna(scene, layout, scenario, q = {}) {
     } else if (item.kind === 'scorpion') {
       const body = buildScorpion(rng);
       body.userData.species = 'scorpion';
+      // vitrine marcada: bindGameAnimals exclui showcase — sem a flag o
+      // escorpião do primeiro quadro viraria caça da sim e teleportaria
+      body.userData.showcase = !!item.showcase;
+      if (item.showcase) addContactShadow(body, .16);
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
+      if (item.showcase) attachContactShadow(body, .3);
       const brain = createBrain('scorpion', {
         x: item.x, z: item.z, homeX: item.x, homeZ: item.z, homeR: item.homeR,
         seed: rng.next() * 1000,

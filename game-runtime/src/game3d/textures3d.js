@@ -399,6 +399,16 @@ export function weatheringProfile(seed = 1, kind = 'concrete') {
     canvas:   { rust: .04, crack: .04, moss: .34, brick: 0,   peel: .28 },
     // madeira velha de telhado/cerca: veio, farpa e musgo de base
     wood:     { rust: .08, crack: .62, moss: .5,  brick: 0,   peel: .42 },
+    // CKESALTH REALISMO (Fase 12.3) — deserto das almas esquecidas, meio-dia
+    // sol alto branco: o envelhecimento é SOL + AREIA + ÓLEO, nunca musgo.
+    // reboco de resort desbotado pelo sol: descasca, racha e expõe bloco
+    stucco:   { rust: .12, crack: .55, moss: .05, brick: .38, peel: .95 },
+    // lona beduína tecida e desbotada: faixa tecida, remendo, poeira
+    bedouin:  { rust: .02, crack: .03, moss: .06, brick: 0,   peel: .4 },
+    // metal de refinaria corroído pelo calor: ferrugem + tinta cozida
+    heatmetal:{ rust: 1,   crack: .05, moss: 0,   brick: 0,   peel: .85 },
+    // pedra-mesa estratificada clara (resort/cemitério): estratos, sem basalto
+    sandstone:{ rust: .08, crack: .5,  moss: .04, brick: 0,   peel: .32 },
   }[kind] ?? { rust: .45, crack: .8, moss: .75, brick: .5, peel: .8 };
   const v = (base) => +(Math.min(1, base * (.55 + rng() * .8))).toFixed(3);
   return Object.freeze({
@@ -424,14 +434,19 @@ function weatheredCanvas({ seed = 1, kind = 'concrete', base = '#8d8a84', size =
   const [br, bg, bb] = hexRgb(base);
   const tone = (f, warm = 0) => `rgb(${Math.min(255, br * p.tone * f * (1 + p.warmth + warm)) | 0},${Math.min(255, bg * p.tone * f) | 0},${Math.min(255, bb * p.tone * f * (1 - p.warmth - warm)) | 0})`;
   x.fillStyle = tone(1); x.fillRect(0, 0, S, S);
+  // CKESALTH: kinds desérticos trocam umidade/musgo por desbotado de sol,
+  // deriva de areia na base e sujeira quente — verde aqui seria outro mundo.
+  const desert = kind === 'stucco' || kind === 'bedouin' || kind === 'heatmetal' || kind === 'sandstone';
 
   // manchas grandes de umidade / desbotado (massa antes do detalhe)
   const blotches = Math.round((10 + p.damp * 14) * fs);
   for (let i = 0; i < blotches; i++) {
     const gx = rng() * S, gy = rng() * S, gr = (26 + rng() * 74) * u;
-    const dark = rng() < .68;
+    const dark = rng() < (desert ? .42 : .68);
     const g = x.createRadialGradient(gx, gy, 2, gx, gy, gr);
-    g.addColorStop(0, dark ? `rgba(38,36,30,${.1 + rng() * .15})` : `rgba(214,208,192,${.07 + rng() * .11})`);
+    g.addColorStop(0, dark
+      ? (desert ? `rgba(74,56,34,${.09 + rng() * .13})` : `rgba(38,36,30,${.1 + rng() * .15})`)
+      : (desert ? `rgba(238,226,196,${.1 + rng() * .15})` : `rgba(214,208,192,${.07 + rng() * .11})`));
     g.addColorStop(1, 'rgba(0,0,0,0)');
     x.fillStyle = g;
     x.beginPath(); x.arc(gx, gy, gr, 0, 7); x.fill();
@@ -492,6 +507,107 @@ function weatheredCanvas({ seed = 1, kind = 'concrete', base = '#8d8a84', size =
         x.fillStyle = 'rgba(30,19,10,.55)';
         x.beginPath(); x.arc(kx, ky, (2.4 + rng() * 3) * u, 0, 7); x.fill();
       }
+    }
+  } else if (kind === 'stucco') {
+    // reboco de resort: juntas de bloco grandes e irregulares sob o reboco
+    // gasto + faixa de desbotado onde o sol bate (topo mais claro que a base)
+    const bleach = x.createLinearGradient(0, 0, 0, S);
+    bleach.addColorStop(0, 'rgba(244,234,208,.2)');
+    bleach.addColorStop(.55, 'rgba(244,234,208,0)');
+    bleach.addColorStop(1, 'rgba(96,72,44,.14)');
+    x.fillStyle = bleach; x.fillRect(0, 0, S, S);
+    x.strokeStyle = 'rgba(84,66,44,.2)'; x.lineWidth = Math.max(1, 1.8 * u);
+    for (const jy of [.3 + rng() * .1, .62 + rng() * .1]) {
+      x.beginPath(); x.moveTo(0, S * jy);
+      x.lineTo(S, S * (jy + (rng() - .5) * .03)); x.stroke();
+    }
+    for (let i = 0; i < 4; i++) {
+      const jx = S * (.12 + rng() * .76);
+      x.beginPath(); x.moveTo(jx, S * rng() * .4);
+      x.lineTo(jx + (rng() - .5) * 12 * u, S * (.5 + rng() * .5)); x.stroke();
+    }
+  } else if (kind === 'bedouin') {
+    // lona beduína: faixas tecidas horizontais desbotadas (vermelho/ocre/
+    // carvão lavados pelo sol) + costura vertical e remendos — tecido de
+    // vilarejo, não lona militar verde nem cor chapada de brinquedo
+    const bands = ['rgba(122,52,38,.34)', 'rgba(154,110,58,.3)', 'rgba(52,44,36,.3)', 'rgba(168,140,92,.26)'];
+    let by = 0;
+    while (by < S) {
+      const bh = (16 + rng() * 30) * u;
+      x.fillStyle = bands[Math.floor(rng() * bands.length) % bands.length];
+      x.fillRect(0, by, S, bh);
+      x.fillStyle = 'rgba(40,30,20,.34)';
+      x.fillRect(0, by, S, Math.max(1, 1.6 * u)); // fio da trama entre faixas
+      by += bh;
+    }
+    for (let px = S / 3; px < S; px += S / 3) {
+      x.fillStyle = 'rgba(36,28,18,.3)'; x.fillRect(px - 1.4 * u, 0, 2.8 * u, S);
+      x.fillStyle = 'rgba(232,220,190,.3)';
+      for (let py = 5 * u; py < S; py += 13 * u) x.fillRect(px - .8 * u, py, 1.6 * u, 5 * u);
+    }
+    for (let i = 0; i < 3; i++) {
+      const px = rng() * S * .78, py = rng() * S * .72, pw = (32 + rng() * 48) * u, ph = (26 + rng() * 40) * u;
+      x.fillStyle = rng() < .5 ? 'rgba(146,118,78,.36)' : 'rgba(104,66,44,.32)';
+      x.fillRect(px, py, pw, ph);
+      x.strokeStyle = 'rgba(40,30,18,.44)'; x.lineWidth = Math.max(1, 1.4 * u);
+      x.strokeRect(px, py, pw, ph);
+    }
+    x.globalAlpha = .06;
+    for (let i = 0; i < S; i += 4 * u) {
+      x.fillStyle = '#000'; x.fillRect(i, 0, 1, S);
+      x.fillStyle = '#fff'; x.fillRect(0, i, S, 1);
+    }
+    x.globalAlpha = 1;
+  } else if (kind === 'heatmetal') {
+    // chapa de refinaria: costelas verticais largas, fileiras de rebites e
+    // têmpera de calor (faixas azul/palha sutis) — metal cozido, não pintado
+    for (let i = 0; i < S; i += 42 * u) {
+      const g = x.createLinearGradient(i, 0, i + 42 * u, 0);
+      g.addColorStop(0, 'rgba(0,0,0,.34)'); g.addColorStop(.5, 'rgba(255,246,230,.1)'); g.addColorStop(1, 'rgba(0,0,0,.34)');
+      x.fillStyle = g; x.fillRect(i, 0, 42 * u, S);
+      x.fillStyle = 'rgba(28,20,14,.55)';
+      for (let ry = 10 * u; ry < S; ry += 26 * u) {
+        x.beginPath(); x.arc(i + 5 * u, ry, 2 * u, 0, 7); x.fill();
+      }
+    }
+    for (let i = 0; i < 5; i++) {
+      const gy = rng() * S, gh = (18 + rng() * 46) * u;
+      const g = x.createLinearGradient(0, gy, 0, gy + gh);
+      const temper = rng() < .5 ? '72,84,110' : '168,128,66';
+      g.addColorStop(0, `rgba(${temper},0)`);
+      g.addColorStop(.5, `rgba(${temper},${.1 + rng() * .12})`);
+      g.addColorStop(1, `rgba(${temper},0)`);
+      x.fillStyle = g; x.fillRect(0, gy, S, gh);
+    }
+    // escorrido de óleo: faixas escuras quase pretas descendo das juntas
+    for (let i = 0; i < 6; i++) {
+      const sx = rng() * S, sy = rng() * S * .4, len = (70 + rng() * 160) * u, w0 = (6 + rng() * 14) * u;
+      const g = x.createLinearGradient(0, sy, 0, sy + len);
+      g.addColorStop(0, `rgba(12,10,8,${.34 + rng() * .24})`);
+      g.addColorStop(1, 'rgba(12,10,8,0)');
+      x.fillStyle = g;
+      x.beginPath();
+      x.moveTo(sx - w0 / 2, sy); x.lineTo(sx + w0 / 2, sy);
+      x.lineTo(sx + w0 * .18, sy + len); x.lineTo(sx - w0 * .18, sy + len);
+      x.closePath(); x.fill();
+    }
+  } else if (kind === 'sandstone') {
+    // estratos de mesa: faixas horizontais onduladas de tom areia/ocre com
+    // juntas escuras irregulares — pedra clara do deserto, nunca basalto
+    let sy = 0;
+    while (sy < S) {
+      const sh = (20 + rng() * 34) * u;
+      x.fillStyle = rng() < .5 ? `rgba(226,204,158,${.1 + rng() * .14})` : `rgba(150,116,72,${.1 + rng() * .15})`;
+      x.beginPath();
+      x.moveTo(0, sy);
+      for (let px = 0; px <= S; px += 32 * u) x.lineTo(px, sy + Math.sin(px / (46 * u) + sy) * 3.4 * u);
+      x.lineTo(S, sy + sh); x.lineTo(0, sy + sh);
+      x.closePath(); x.fill();
+      x.strokeStyle = 'rgba(92,68,40,.34)'; x.lineWidth = Math.max(1, 1.8 * u);
+      x.beginPath(); x.moveTo(0, sy + sh);
+      for (let px = 0; px <= S; px += 32 * u) x.lineTo(px, sy + sh + Math.sin(px / (52 * u) + sy * 2) * 3 * u);
+      x.stroke();
+      sy += sh;
     }
   } else if (kind === 'metal') {
     for (let i = 0; i < S; i += 24 * u) {
@@ -560,14 +676,16 @@ function weatheredCanvas({ seed = 1, kind = 'concrete', base = '#8d8a84', size =
     const w0 = (5 + rng() * 13) * u;
     const rusty = rng() < p.rust;
     const g = x.createLinearGradient(0, sy, 0, sy + len);
-    g.addColorStop(0, rusty ? `rgba(110,58,30,${.3 + rng() * .22})` : `rgba(34,36,30,${.26 + rng() * .2})`);
+    // deserto: escorrido não-ferrugem é poeira/óleo quente, nunca verde-musgo
+    g.addColorStop(0, rusty ? `rgba(110,58,30,${.3 + rng() * .22})`
+      : desert ? `rgba(66,48,28,${.22 + rng() * .18})` : `rgba(34,36,30,${.26 + rng() * .2})`);
     g.addColorStop(1, 'rgba(0,0,0,0)');
     x.fillStyle = g;
     x.beginPath();
     x.moveTo(sx - w0 / 2, sy); x.lineTo(sx + w0 / 2, sy);
     x.lineTo(sx + w0 * .16, sy + len); x.lineTo(sx - w0 * .16, sy + len);
     x.closePath(); x.fill();
-    x.fillStyle = rusty ? 'rgba(96,46,20,.5)' : 'rgba(28,30,26,.45)';
+    x.fillStyle = rusty ? 'rgba(96,46,20,.5)' : desert ? 'rgba(58,42,24,.45)' : 'rgba(28,30,26,.45)';
     x.beginPath(); x.arc(sx, sy + 3 * u, w0 * .34, 0, 7); x.fill(); // cabeça do escorrido
   }
 
@@ -608,20 +726,28 @@ function weatheredCanvas({ seed = 1, kind = 'concrete', base = '#8d8a84', size =
   }
 
   // musgo/alga subindo da base em colunas + respingo de lama no pé da parede
-  const mossDots = Math.round(p.moss * 430 * fs);
+  // CKESALTH: a mesma camada vira DERIVA DE AREIA encostada na base (grão
+  // claro denso no pé, ralo no alto) — o deserto enterra, não mofa.
+  const mossDots = Math.round((desert ? .55 + p.moss : p.moss) * 430 * fs);
   for (let i = 0; i < mossDots; i++) {
     const col = rng();
     const gx = (col + (rng() - .5) * .06) * S;
     const gy = S - Math.pow(rng(), 2.5) * S * .52;   // denso na base, ralo no alto
-    x.fillStyle = `rgba(${48 + rng() * 26 | 0},${80 + rng() * 34 | 0},${40 + rng() * 20 | 0},${.16 + rng() * .3})`;
+    x.fillStyle = desert
+      ? `rgba(${196 + rng() * 34 | 0},${164 + rng() * 28 | 0},${112 + rng() * 24 | 0},${.14 + rng() * .26})`
+      : `rgba(${48 + rng() * 26 | 0},${80 + rng() * 34 | 0},${40 + rng() * 20 | 0},${.16 + rng() * .3})`;
     x.beginPath(); x.arc(gx, gy, (1.5 + rng() * 6) * u, 0, 7); x.fill();
   }
   const grime = x.createLinearGradient(0, S * .78, 0, S);
-  grime.addColorStop(0, 'rgba(30,28,22,0)');
-  grime.addColorStop(1, `rgba(30,28,22,${.26 + p.grime * .24})`);
+  grime.addColorStop(0, desert ? 'rgba(88,64,36,0)' : 'rgba(30,28,22,0)');
+  grime.addColorStop(1, desert
+    ? `rgba(88,64,36,${.2 + p.grime * .2})`
+    : `rgba(30,28,22,${.26 + p.grime * .24})`);
   x.fillStyle = grime; x.fillRect(0, S * .78, S, S * .22);
   for (let i = 0; i < 160 * fs; i++) {
-    x.fillStyle = `rgba(46,38,28,${.25 + rng() * .45})`;
+    x.fillStyle = desert
+      ? `rgba(${150 + rng() * 50 | 0},${118 + rng() * 36 | 0},${74 + rng() * 26 | 0},${.22 + rng() * .4})`
+      : `rgba(46,38,28,${.25 + rng() * .45})`;
     x.fillRect(rng() * S, S - Math.pow(rng(), 1.8) * S * .3, (1.5 + rng() * 3.5) * u, (1.5 + rng() * 3) * u);
   }
   // APROFUNDAMENTO pós-#519 (Lucas: "textura mais real"): leitura de
@@ -641,7 +767,10 @@ function weatheredCanvas({ seed = 1, kind = 'concrete', base = '#8d8a84', size =
     }
   }
   // linha de maré: fronteira ondulada onde a umidade da base para de subir
-  x.strokeStyle = `rgba(34,36,30,${.1 + p.damp * .12})`;
+  // (deserto: linha da deriva de areia encostada na parede)
+  x.strokeStyle = desert
+    ? `rgba(150,116,72,${.16 + p.damp * .12})`
+    : `rgba(34,36,30,${.1 + p.damp * .12})`;
   x.lineWidth = Math.max(1.2, 2.2 * u);
   x.beginPath();
   const tideY = S * (.68 + rng() * .14);
@@ -838,7 +967,10 @@ export const GROUND_BIOMES = Object.freeze({
   CIGKV:     Object.freeze({ rough: .95, strength: 1.5,  label: 'grama seca · terra · trilhas úmidas' }),
   Barburhen: Object.freeze({ rough: .96, strength: 1.6,  label: 'barro rachado · musgo' }),
   Priadus:   Object.freeze({ rough: .97, strength: 1.7,  label: 'musgo · pântano' }),
-  Ckesalth:  Object.freeze({ rough: .9,  strength: 1.95, label: 'basalto queimado · brasa' }),
+  // CKESALTH REALISMO (12.3): o canvas era basalto quase-preto com fenda de
+  // brasa — identidade antiga que contradizia o groundTint pinado
+  // '#cdbb9d' (areia de refinaria), o meio-dia branco e a mesa clara.
+  Ckesalth:  Object.freeze({ rough: .97, strength: 1.35, label: 'areia de refinaria · ondulação · crosta rachada' }),
   Arukheea:  Object.freeze({ rough: .99, strength: .9,   label: 'areia branca · ondulações' }),
 });
 export function groundBiomeParams(id) { return GROUND_BIOMES[id] ?? GROUND_BIOMES.CIGKV; }
@@ -995,42 +1127,78 @@ function mossGroundCanvas() {
   return c;
 }
 
-// basalto queimado com cinza e fendas de brasa (W3 Ckesalth)
-function basaltGroundCanvas() {
+// CKESALTH REALISMO (12.3) — areia de refinaria modelada (W3): ondulação de
+// vento legível, pedrinhas, placas de crosta rachada pelo sol e manchas de
+// óleo esparsas (a refinaria vaza para o deserto). Substitui o basalto
+// quase-preto com fenda de brasa, que contradizia o groundTint pinado
+// '#cdbb9d', o meio-dia de sol branco e a mesa estratificada clara — o chão
+// lia "terra de lava", não o deserto das almas esquecidas.
+function desertSandGroundCanvas() {
   const [c, x] = canvas(512);
-  x.fillStyle = '#37322f'; x.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 2100; i++) {
+  x.fillStyle = '#c2aa80'; x.fillRect(0, 0, 512, 512); // areia de refinaria (perto do tint pinado, um tom abaixo p/ contraste)
+  // massa: manchas quentes/frias grandes quebram a cor única do tile
+  for (let i = 0; i < 900; i++) {
     const r = random();
-    x.fillStyle = r < .5 ? `rgba(${66 + random() * 22},${60 + random() * 20},${56 + random() * 18},${.16 + random() * .26})`
-      : r < .85 ? `rgba(${46 + random() * 14},${42 + random() * 12},${40 + random() * 12},${.18 + random() * .24})`
-        : `rgba(${104 + random() * 30},${96 + random() * 26},${90 + random() * 24},${.1 + random() * .18})`; // cinza pousada
-    x.beginPath(); x.arc(random() * 512, random() * 512, 2 + random() * 16, 0, 7); x.fill();
+    x.fillStyle = r < .45 ? `rgba(${176 + random() * 30},${148 + random() * 24},${104 + random() * 20},${.14 + random() * .22})`
+      : r < .8 ? `rgba(${206 + random() * 26},${182 + random() * 22},${136 + random() * 20},${.12 + random() * .2})`
+        : `rgba(${148 + random() * 24},${120 + random() * 20},${82 + random() * 16},${.1 + random() * .18})`;
+    x.beginPath(); x.arc(random() * 512, random() * 512, 3 + random() * 24, 0, 7); x.fill();
   }
-  // placas de basalto com juntas (lava resfriada quebra em polígonos)
-  x.strokeStyle = 'rgba(22,20,19,.6)'; x.lineWidth = 2;
-  for (let i = 0; i < 22; i++) {
+  // ondulação de vento: cristas senoidais claro/sombra (ripple de duna) —
+  // polilinha moveTo/lineTo, compatível com os stubs de canvas dos testes
+  for (let band = 0; band < 30; band++) {
+    const y0 = band * 18 - 8;
+    x.fillStyle = band % 2 ? 'rgba(228,206,162,.34)' : 'rgba(158,130,88,.3)';
     x.beginPath();
-    const cx = random() * 512, cy = random() * 512;
-    const n = 4 + (random() * 3 | 0);
-    for (let s = 0; s <= n; s++) {
-      const a = (s / n) * Math.PI * 2;
-      const rr = 16 + random() * 26;
-      const fx = cx + Math.cos(a) * rr, fy = cy + Math.sin(a) * rr;
-      s === 0 ? x.moveTo(fx, fy) : x.lineTo(fx, fy);
-    }
-    x.stroke();
+    x.moveTo(-4, y0);
+    for (let px = 0; px <= 516; px += 36) x.lineTo(px, y0 + Math.sin(px * .019 + band * 1.9) * 6);
+    x.lineTo(516, y0 + 8);
+    for (let px = 516; px >= -4; px -= 36) x.lineTo(px, y0 + 8 + Math.sin(px * .016 + band * 2.4) * 6);
+    x.closePath(); x.fill();
   }
-  // fendas de brasa (a luz do perfil "terra de brasa" faz o resto)
+  // crosta rachada: placas poligonais de areia cozida com junta escura
   for (let i = 0; i < 26; i++) {
-    x.strokeStyle = `rgba(${150 + random() * 60},${60 + random() * 40},${18 + random() * 16},${.4 + random() * .35})`;
-    x.lineWidth = .8 + random() * 1.6;
+    const cx = random() * 512, cy = random() * 512;
+    const n = 5 + (random() * 3 | 0);
     x.beginPath();
-    let px = random() * 512, py = random() * 512;
-    x.moveTo(px, py);
-    for (let s = 0; s < 5; s++) { px += (random() - .5) * 46; py += (random() - .5) * 46; x.lineTo(px, py); }
+    for (let s2 = 0; s2 <= n; s2++) {
+      const a = (s2 / n) * Math.PI * 2;
+      const rr = 14 + random() * 30;
+      const fx = cx + Math.cos(a) * rr, fy = cy + Math.sin(a) * rr * .8;
+      if (s2 === 0) x.moveTo(fx, fy); else x.lineTo(fx, fy);
+    }
+    x.fillStyle = `rgba(${198 + random() * 24},${172 + random() * 20},${128 + random() * 18},${.16 + random() * .16})`;
+    x.fill();
+    x.strokeStyle = 'rgba(96,74,46,.42)'; x.lineWidth = 1.6;
     x.stroke();
   }
-  noise(x, 512, 0.1);
+  // manchas de óleo: vazamento antigo escurece a areia (esparso — a lagoa
+  // em chamas é o patch; aqui é só a assinatura da refinaria no solo)
+  for (let i = 0; i < 14; i++) {
+    const gx = random() * 512, gy = random() * 512, gr = 10 + random() * 30;
+    const g = x.createRadialGradient(gx, gy, 2, gx, gy, gr);
+    g.addColorStop(0, `rgba(30,24,16,${.2 + random() * .22})`);
+    g.addColorStop(1, 'rgba(30,24,16,0)');
+    x.fillStyle = g;
+    x.beginPath(); x.arc(gx, gy, gr, 0, 7); x.fill();
+  }
+  // pedrinhas e grão grosso
+  for (let i = 0; i < 650; i++) {
+    x.fillStyle = random() < .5
+      ? `rgba(${120 + random() * 40},${100 + random() * 32},${70 + random() * 24},${.3 + random() * .3})`
+      : `rgba(${232 + random() * 18},${214 + random() * 16},${176 + random() * 18},${.24 + random() * .3})`;
+    x.fillRect(random() * 512, random() * 512, 1 + random() * 3, 1 + random() * 2.4);
+  }
+  // fiapos de capim seco dourado presos na areia
+  x.lineWidth = 1.1;
+  for (let i = 0; i < 130; i++) {
+    const gx = random() * 512, gy = random() * 512;
+    x.strokeStyle = `rgba(${150 + random() * 40},${124 + random() * 30},${64 + random() * 20},${.3 + random() * .3})`;
+    x.beginPath(); x.moveTo(gx, gy);
+    x.lineTo(gx + (random() - .5) * 10, gy - 3 - random() * 6);
+    x.stroke();
+  }
+  noise(x, 512, 0.07);
   return c;
 }
 
@@ -1067,7 +1235,7 @@ const BIOME_CANVASES = {
   CIGKV: groundCanvas,
   Barburhen: crackedMudMossGroundCanvas,
   Priadus: mossGroundCanvas,
-  Ckesalth: basaltGroundCanvas,
+  Ckesalth: desertSandGroundCanvas,
   Arukheea: sandGroundCanvas,
 };
 function biomeGroundCanvas(biome) {
@@ -1101,15 +1269,18 @@ export function groundMaterial(repeat = 28, tint = null, biome = null) {
   const p = groundBiomeParams(biome);
   const c = biomeGroundCanvas(biome);
   const mat = pbr(c, { repeat, rough: p.rough, strength: p.strength, extra: tint ? { color: new THREE.Color(tint) } : {} });
-  if (biome === 'Barburhen' || biome === 'CIGKV') {
+  if (biome === 'Barburhen' || biome === 'CIGKV' || biome === 'Ckesalth') {
     // roughness própria + bump de micro-relevo próximo: lama úmida reflete,
     // grama seca é fosca — sem isto o chão inteiro tem o mesmo brilho
     // plástico (metade do "pintado/Roblox" no primeiro quadro).
+    // CKESALTH: a ondulação/crosta ganha relevo e a mancha de óleo reflete
+    // rasante sob o sol alto (roughness derivada da luminância).
     mat.roughnessMap = roughnessMapFromCanvas(c);
     mat.roughnessMap.repeat.set(repeat, repeat);
     mat.bumpMap = mat.map;
-    mat.bumpScale = biome === 'Barburhen' ? .55 : .42;
-    mat.userData.groundDetail = biome === 'Barburhen' ? 'barburhen-micro' : 'cigkv-micro';
+    mat.bumpScale = biome === 'Barburhen' ? .55 : biome === 'Ckesalth' ? .5 : .42;
+    mat.userData.groundDetail = biome === 'Barburhen' ? 'barburhen-micro'
+      : biome === 'Ckesalth' ? 'ckesalth-micro' : 'cigkv-micro';
   }
   return mat;
 }
@@ -1157,12 +1328,17 @@ export function windowsTexture({ broken = false, seed = 1, mode = null } = {}) {
   // era o xadrez mais visível do mundo. 'broken' (Barburhen) e o caminho
   // histórico 'lit' ficam intactos.
   const abandoned = mode === 'abandoned';
-  const weatheredFacade = broken || abandoned;
+  // CKESALTH REALISMO: 'desert' = fachada de resort/refinaria ao MEIO-DIA —
+  // reboco cor de areia desbotado, vidro escuro refletindo o céu branco,
+  // persiana/tábua e deriva de areia no peitoril. NENHUMA janela acesa:
+  // o caminho histórico 'lit' com emissive ao sol alto era o xadrez do W3.
+  const desert = mode === 'desert';
+  const weatheredFacade = broken || abandoned || desert;
   const [c, x] = canvas(256);
-  x.fillStyle = broken ? '#3a3833' : abandoned ? '#4a463e' : '#2e3238'; x.fillRect(0, 0, 256, 256);
+  x.fillStyle = broken ? '#3a3833' : desert ? '#7d6c50' : abandoned ? '#4a463e' : '#2e3238'; x.fillRect(0, 0, 256, 256);
   // fachada envelhecida é semeada localmente: variante por prédio,
   // determinística e independente da ordem de build ('lit' mantém histórico)
-  const rnd = weatheredFacade ? rngFromSeed(hashSeedKey(`windows-${abandoned ? 'abandoned' : 'broken'}:${seed}`)) : random;
+  const rnd = weatheredFacade ? rngFromSeed(hashSeedKey(`windows-${desert ? 'desert' : abandoned ? 'abandoned' : 'broken'}:${seed}`)) : random;
   if (weatheredFacade) {
     // fachada fantasma: umidade, descascado e musgo com contraste legível
     // (antes: alpha .2 — sumia a 20 m e a parede lia lisa/regular)
@@ -1170,14 +1346,18 @@ export function windowsTexture({ broken = false, seed = 1, mode = null } = {}) {
       const gx = rnd() * 256, gy = rnd() * 256, gr = 12 + rnd() * 46;
       const g = x.createRadialGradient(gx, gy, 2, gx, gy, gr);
       // CIGKV: umidade/poeira dominam; musgo é tempero, não identidade
-      g.addColorStop(0, rnd() < (abandoned ? .24 : .55) ? `rgba(52,74,38,${.2 + rnd() * .22})` : `rgba(30,28,24,${.24 + rnd() * .22})`);
+      g.addColorStop(0, desert
+        ? (rnd() < .5 ? `rgba(232,216,180,${.16 + rnd() * .2})` : `rgba(84,64,40,${.18 + rnd() * .2})`)
+        : rnd() < (abandoned ? .24 : .55) ? `rgba(52,74,38,${.2 + rnd() * .22})` : `rgba(30,28,24,${.24 + rnd() * .22})`);
       g.addColorStop(1, 'rgba(0,0,0,0)');
       x.fillStyle = g;
       x.beginPath(); x.arc(gx, gy, gr, 0, 7); x.fill();
     }
     for (let i = 0; i < 7; i++) { // remendo descascado / tijolo aparente
       const px = rnd() * 220, py = rnd() * 220, pw = 22 + rnd() * 44, ph = 16 + rnd() * 34;
-      x.fillStyle = rnd() < .5 ? 'rgba(118,68,46,.48)' : 'rgba(150,142,126,.34)';
+      x.fillStyle = desert
+        ? (rnd() < .5 ? 'rgba(146,110,74,.5)' : 'rgba(214,196,158,.4)')
+        : rnd() < .5 ? 'rgba(118,68,46,.48)' : 'rgba(150,142,126,.34)';
       x.fillRect(px, py, pw, ph);
       x.strokeStyle = 'rgba(20,18,15,.65)'; x.lineWidth = 2; x.strokeRect(px, py, pw, ph);
     }
@@ -1192,7 +1372,7 @@ export function windowsTexture({ broken = false, seed = 1, mode = null } = {}) {
   for (let wy = 10; wy < 246; wy += 32) {
     for (let wx = 8; wx < 246; wx += 28) {
       const lit = rnd();
-      if (abandoned) {
+      if (abandoned || desert) {
         // vidro de dia: céu refletido em gradiente, sujeira, trinca ou tábua
         const state = rnd();
         if (state < .14) {
@@ -1202,9 +1382,9 @@ export function windowsTexture({ broken = false, seed = 1, mode = null } = {}) {
           x.fillRect(wx - 1, wy + 14, 20, 4);
         } else {
           const g = x.createLinearGradient(wx, wy, wx + 18, wy + 22);
-          g.addColorStop(0, state < .62 ? '#7d97a8' : '#546672');
-          g.addColorStop(.55, state < .62 ? '#3d4c56' : '#2c363e');
-          g.addColorStop(1, '#1d252c');
+          g.addColorStop(0, desert ? (state < .62 ? '#a8b4ac' : '#7d8478') : state < .62 ? '#7d97a8' : '#546672');
+          g.addColorStop(.55, desert ? (state < .62 ? '#56584c' : '#3e4038') : state < .62 ? '#3d4c56' : '#2c363e');
+          g.addColorStop(1, desert ? '#2a2822' : '#1d252c');
           x.fillStyle = g; x.fillRect(wx, wy, 18, 22);
           x.fillStyle = `rgba(196,214,226,${.1 + rnd() * .16})`;
           x.beginPath();
@@ -1249,15 +1429,17 @@ export function windowsTexture({ broken = false, seed = 1, mode = null } = {}) {
       if (weatheredFacade) {
         // escorrido sob o peitoril + musgo no canto: a janela denuncia a parede
         const g = x.createLinearGradient(0, wy + 22, 0, wy + 52);
-        g.addColorStop(0, rnd() < (abandoned ? .22 : .4)
-          ? `rgba(110,58,30,${abandoned ? .24 : .38})` : `rgba(34,40,30,${abandoned ? .24 : .38})`);
+        g.addColorStop(0, desert
+          ? `rgba(150,116,72,${.26 + rnd() * .16})` // poeira/areia escorrendo do peitoril
+          : rnd() < (abandoned ? .22 : .4)
+            ? `rgba(110,58,30,${abandoned ? .24 : .38})` : `rgba(34,40,30,${abandoned ? .24 : .38})`);
         g.addColorStop(1, 'rgba(0,0,0,0)');
         x.fillStyle = g;
         x.beginPath();
         x.moveTo(wx + 1, wy + 22); x.lineTo(wx + 17, wy + 22);
         x.lineTo(wx + 12, wy + 52); x.lineTo(wx + 6, wy + 52);
         x.closePath(); x.fill();
-        if (rnd() < (abandoned ? .2 : .45)) {
+        if (!desert && rnd() < (abandoned ? .2 : .45)) {
           x.fillStyle = 'rgba(58,92,44,.42)';
           x.beginPath(); x.arc(wx + rnd() * 18, wy + 20 + rnd() * 4, 2 + rnd() * 3.4, 0, 7); x.fill();
         }
@@ -1266,8 +1448,8 @@ export function windowsTexture({ broken = false, seed = 1, mode = null } = {}) {
   }
   if (weatheredFacade) { // pé da fachada: musgo + sujeira (repeatY=1 nas bandas)
     const g = x.createLinearGradient(0, 196, 0, 256);
-    g.addColorStop(0, 'rgba(40,58,32,0)');
-    g.addColorStop(1, abandoned ? 'rgba(52,50,38,.5)' : 'rgba(40,58,32,.62)');
+    g.addColorStop(0, desert ? 'rgba(196,164,112,0)' : 'rgba(40,58,32,0)');
+    g.addColorStop(1, desert ? 'rgba(196,164,112,.55)' : abandoned ? 'rgba(52,50,38,.5)' : 'rgba(40,58,32,.62)');
     x.fillStyle = g; x.fillRect(0, 196, 256, 60);
   }
   return tex(c, {});
@@ -2372,6 +2554,19 @@ export function bannerMaterial(bg = '#8a2a22', glyph = '#e8d9a8') {
   return dressMemo(`banner${bg}${glyph}`, () => {
     const [c, x] = canvas(128);
     x.fillStyle = bg; x.fillRect(0, 0, 128, 128);
+    // CKESALTH REALISMO: tecido desbotado pelo sol — trama, clareamento no
+    // topo e poeira de areia na barra (banner chapado lia prop de brinquedo)
+    const fade = x.createLinearGradient(0, 0, 0, 128);
+    fade.addColorStop(0, 'rgba(240,228,198,.34)');
+    fade.addColorStop(.5, 'rgba(240,228,198,.08)');
+    fade.addColorStop(1, 'rgba(150,116,72,.3)');
+    x.fillStyle = fade; x.fillRect(0, 0, 128, 128);
+    x.globalAlpha = .08;
+    for (let i = 0; i < 128; i += 3) {
+      x.fillStyle = '#000'; x.fillRect(i, 0, 1, 128);
+      x.fillStyle = '#fff'; x.fillRect(0, i, 128, 1);
+    }
+    x.globalAlpha = 1;
     // borda gasta
     x.strokeStyle = 'rgba(20,12,8,.5)'; x.lineWidth = 6;
     x.strokeRect(3, 3, 122, 122);
@@ -2448,12 +2643,59 @@ function quicksandCanvas() {
   return c;
 }
 export function quicksandMaterial() {
-  return dressMemo('quicksand', () => new THREE.MeshStandardMaterial({
-    map: tex(quicksandCanvas(), { repeat: 1 }),
-    roughness: .42, metalness: .05,          // molhado = brilho raso
-    transparent: true, opacity: .94,
-    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-  }));
+  return dressMemo('quicksand', () => {
+    const map = tex(quicksandCanvas(), { repeat: 1 });
+    const m = new THREE.MeshStandardMaterial({
+      map, bumpMap: map, bumpScale: .6,        // anéis de afundamento com relevo
+      roughness: .42, metalness: .05,          // molhado = brilho raso
+      transparent: true, opacity: .94,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    });
+    m.userData.surfaceTag = 'ckesalth-quicksand';
+    return m;
+  });
+}
+
+// CKESALTH REALISMO — lagoa de óleo em chamas: espelho negro com veio de
+// iridescência e crosta de areia queimada na borda (disco chapado lia
+// "buraco preto pintado"). Roughness baixa = o sol alto reflete no óleo.
+function oilPoolCanvas() {
+  const [c, x] = canvas(256);
+  x.fillStyle = '#0b0a09'; x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 60; i++) {
+    const gx = random() * 256, gy = random() * 256, gr = 12 + random() * 52;
+    const g = x.createRadialGradient(gx, gy, 2, gx, gy, gr);
+    const sheen = random();
+    g.addColorStop(0, sheen < .4 ? `rgba(58,52,44,${.14 + random() * .18})`
+      : sheen < .7 ? `rgba(44,54,66,${.1 + random() * .14})`
+        : `rgba(84,56,30,${.1 + random() * .14})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g;
+    x.beginPath(); x.arc(gx, gy, gr, 0, 7); x.fill();
+  }
+  // crosta queimada irregular na borda do disco
+  for (let i = 0; i < 130; i++) {
+    const a = random() * Math.PI * 2;
+    const rr = 104 + random() * 24;
+    x.fillStyle = `rgba(${52 + random() * 30},${40 + random() * 22},${26 + random() * 16},${.3 + random() * .4})`;
+    x.beginPath();
+    x.arc(128 + Math.cos(a) * rr, 128 + Math.sin(a) * rr, 2 + random() * 7, 0, 7);
+    x.fill();
+  }
+  noise(x, 256, 0.06);
+  return c;
+}
+export function oilPoolMaterial() {
+  return dressMemo('oilpool', () => {
+    const m = new THREE.MeshStandardMaterial({
+      map: tex(oilPoolCanvas(), { repeat: 1 }),
+      color: '#8a8478', roughness: .14, metalness: .5,
+      transparent: true, opacity: .94, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    });
+    m.userData.surfaceTag = 'ckesalth-oil-pool';
+    return m;
+  });
 }
 
 // Fase 43 — NEBLINA ALUCINÓGENA RASTEIRA (Priadus, README W2): banco de névoa

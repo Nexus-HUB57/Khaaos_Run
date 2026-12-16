@@ -3,6 +3,7 @@
   "webglFallback.js": "game-bootstrap",
   "online3d.js": "game-online3d",
   "main3d.js": "game-pack-00",
+  "boot3d.js": "game-bootstrap",
   "dragFireGuard.js": "game-pack-00",
   "touchControls3d.js": "game-pack-00",
   "audio3d.js": "game-pack-00",

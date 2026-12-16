@@ -52,19 +52,19 @@ const SQRT5 = Math.sqrt(5);
 // 1. SSOT DE ESCALA — 5× área no CIGKV, 1× nos demais
 // ══════════════════════════════════════════════════════════════════════════
 
-test('Fase 12 SSOT: CIGKV, Barburhen e Priadus 5× área (linear √5); Ckesalth/Arukheea 1×', () => {
-  assert.deepEqual(WORLD_AREA_SCALE, { CIGKV: 5, Barburhen: 5, Priadus: 5, Ckesalth: 1, Arukheea: 1 });
+test('Fase 12 SSOT: CIGKV, Barburhen, Priadus e Ckesalth 5× área (linear √5); Arukheea 1×', () => {
+  assert.deepEqual(WORLD_AREA_SCALE, { CIGKV: 5, Barburhen: 5, Priadus: 5, Ckesalth: 5, Arukheea: 1 });
   assert.ok(Math.abs(linearScaleFor('CIGKV') - SQRT5) < 1e-9, 'linear CIGKV = √5');
   assert.ok(Math.abs(linearScaleFor('Barburhen') - SQRT5) < 1e-9, 'Fase 12.1: linear Barburhen = √5');
-  for (const id of ['Ckesalth', 'Arukheea']) {
-    assert.equal(linearScaleFor(id), 1, `${id} segue na escala 1×`);
-  }
+  assert.ok(Math.abs(linearScaleFor('Ckesalth') - SQRT5) < 1e-9, 'Fase 12.3: linear Ckesalth = √5');
+  assert.equal(linearScaleFor('Arukheea'), 1, 'Arukheea segue na escala 1×');
   assert.equal(arenaRingStartFor('CIGKV'), 380, 'anel inicial CIGKV 170 → 380');
   assert.equal(arenaRingFloorFor('CIGKV'), 94, 'colapso CIGKV 42 → 94');
   assert.equal(arenaRingStartFor('Barburhen'), 380, 'Fase 12.1: anel Barburhen 170 → 380');
   assert.equal(arenaRingFloorFor('Barburhen'), 94, 'Fase 12.1: colapso Barburhen 42 → 94');
   assert.equal(arenaRingStartFor('Priadus'), 380, 'Fase 12.2: anel Priadus 170 → 380');
-  assert.equal(arenaRingStartFor('Ckesalth'), 170, 'demais mundos: anel 170 intacto');
+  assert.equal(arenaRingStartFor('Ckesalth'), 380, 'Fase 12.3: anel Ckesalth 170 → 380');
+  assert.equal(arenaRingStartFor('Arukheea'), 170, 'Arukheea: anel 170 intacto');
 });
 
 test('Fase 12 densidade: 5× área preserva a densidade 10 → 50 jogadores', () => {
@@ -213,7 +213,8 @@ test('Fase 12 terreno: plano jogável até 441 m no CIGKV; relevo além da borda
   assert.equal(flatFor('CIGKV'), 441, 'flat 197 → 441 m');
   assert.equal(flatFor('Barburhen'), 441, 'Fase 12.1: flat Barburhen 197 → 441 m');
   assert.equal(flatFor('Priadus'), 441, 'Fase 12.2: flat Priadus 197 → 441 m');
-  assert.equal(flatFor('Ckesalth'), 197, 'demais mundos: flat 197 intacto');
+  assert.equal(flatFor('Ckesalth'), 441, 'Fase 12.3: flat Ckesalth 197 → 441 m');
+  assert.equal(flatFor('Arukheea'), 197, 'Arukheea: flat 197 intacto');
   assert.equal(terrainHeightAt(0, 0, 'CIGKV'), 0);
   assert.equal(terrainHeightAt(440, 0, 'CIGKV'), 0, 'borda do plano ainda plana');
   assert.equal(terrainHeightAt(441, 0, 'CIGKV'), 0, 'limite do plano exato');
@@ -260,7 +261,8 @@ test('Fase 12 mapas: tático e radar cobrem o mundo 894 m (não cortam em 420 m)
   assert.equal(tacticalWorldFor('CIGKV'), 939, 'janela tática 420 → 939 m');
   assert.equal(tacticalWorldFor('Barburhen'), 939, 'Fase 12.1: janela tática Barburhen 420 → 939 m');
   assert.equal(tacticalWorldFor('Priadus'), 939, 'Fase 12.2: janela tática Priadus 420 → 939 m');
-  assert.equal(tacticalWorldFor('Ckesalth'), 420, 'demais mundos: 420 m intactos');
+  assert.equal(tacticalWorldFor('Ckesalth'), 939, 'Fase 12.3: janela tática Ckesalth 420 → 939 m');
+  assert.equal(tacticalWorldFor('Arukheea'), 420, 'Arukheea: 420 m intactos');
   const px = tacticalProject(335, 0, 720, tacticalWorldFor('CIGKV'));
   assert.ok(px.px > 0 && px.px < 720, `spawn (0,335) dentro do canvas tático (px=${px.px.toFixed(0)})`);
   const pxOld = tacticalProject(335, 0, 720, 420);

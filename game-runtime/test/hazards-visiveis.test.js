@@ -162,12 +162,12 @@ test('Ckesalth: coluna densa na refinaria + véu na arena', () => {
   const { scene } = buildScene(7, 'Ckesalth', null, 'high');
   tickAll(scene, 5);
   const snap = scene.userData.particles.snapshot();
-  // coluna na boca da chama da refinaria herói (-108, 13.5, 114)
+  // coluna na boca da chama da refinaria herói 5× (-262.9, 13.5, 247.5) — Fase 12.3
   const column = snap.filter((p) =>
-    Math.hypot(p.x + 108, p.z - 114) < 15 && p.y > 10);
+    Math.hypot(p.x + 262.9, p.z - 247.5) < 15 && p.y > 10);
   assert.ok(column.length > 5, `fumaça densa na chaminé da refinaria (${column.length})`);
   // véu: fumaça subindo espalhada pela arena
-  const veil = snap.filter((p) => p.y >= 1 && p.y <= 20 && Math.hypot(p.x, p.z) < 165);
+  const veil = snap.filter((p) => p.y >= 1 && p.y <= 20 && Math.hypot(p.x, p.z) < 369); // Fase 12.3: véu na arena 5×
   assert.ok(veil.length > 30, `véu de fumaça na arena (${veil.length})`);
 });
 

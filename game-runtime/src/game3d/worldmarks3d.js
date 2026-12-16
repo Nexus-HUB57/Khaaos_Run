@@ -2384,6 +2384,10 @@ function waterShimmer(water, hazard) {
 
 // ---------- CKESALTH — Deserto das Almas Esquecidas ----------
 function marksCkesalth(group, scene, scenario, rng, hazard) {
+  // Fase 12.3 — Ckesalth 5× em área: posições dos heróis ×√5 (geometria e
+  // tamanhos intactos, padrão 12.2); a vitrine é relativa ao spawn (corredor
+  // spawn→centro, ver abaixo) e os marcos do anel escalam via ringSpot(S).
+  const S = linearScaleFor(scenario.id);
   const counts = { mesas: 0, columns: 0, flareStack: 0, dunes: 0, resort: 0, bedouinVillage: 0, refinery: 0, oilLagoon: 0, quicksand: 0, vitrineRefinery: 0, vitrineColumns: 0, vitrineTanks: 0, vitrinePipelines: 0, vitrineChimney: 0, vitrineOilLagoon: 0, vitrineFallenPalms: 0, vitrineDunes: 0 };
   const rock = M('#a4744a', { rough: .96 });
   const rockDark = M('#7d5535', { rough: .97 });
@@ -2466,7 +2470,7 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   // (-70,-130), distrito do Resort Abandonado (d0, centro -95,-95).
   const resort = new THREE.Group();
   resort.name = 'ckesalth-resort';
-  resort.position.set(-70, 0, -130);
+  resort.position.set(-70 * S, 0, -130 * S); // Fase 12.3: (-70,-130) ×√5
   const resortMain = new THREE.Mesh(new THREE.BoxGeometry(18, 7, 6), concreteWhite);
   resortMain.position.y = 3.5;
   resortMain.name = 'ckesalth-resort-main';
@@ -2512,7 +2516,7 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   // distrito do Vilarejo (d1, centro 95,-95) — o mesmo ponto do ringFinal.
   const village = new THREE.Group();
   village.name = 'ckesalth-bedouin-village';
-  village.position.set(80, 0, -50);
+  village.position.set(80 * S, 0, -50 * S); // Fase 12.3: (80,-50) ×√5
   const tent = (x, z, cloth) => {
     const g = new THREE.Group();
     g.name = 'ckesalth-bedouin-tent';
@@ -2561,7 +2565,11 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   // oleoduto. Centro (-118,108), distrito da Refinaria (d2, centro -100,95).
   const refinery = new THREE.Group();
   refinery.name = 'ckesalth-refinery';
-  refinery.position.set(-118, 0, 108);
+  // Fase 12.3: (-118,108) ×√5 com deslocamento mínimo de colisão (-9 m em x):
+  // na posição ×√5 exata o tanque local (6,-8) nascia dentro da caixa fixa
+  // do distrito da Refinaria (centro do distrito ×√5 + offset intacto
+  // (-34,24) → caixa em (-258,236)); -9 m livra o tanque e o AABB do herói.
+  refinery.position.set(-118 * S - 9, 0, 108 * S);
   const pumpjack = new THREE.Group();
   pumpjack.name = 'ckesalth-pumpjack';
   pumpjack.position.set(-4, 0, -4);
@@ -2622,7 +2630,7 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   // Refinaria e o Terminal — visível do centro da arena e da refinaria.
   const lagoon = new THREE.Group();
   lagoon.name = 'ckesalth-oil-lagoon';
-  lagoon.position.set(-46, 0, 60);
+  lagoon.position.set(-46 * S, 0, 60 * S); // Fase 12.3: (-46,60) ×√5
   const lagoonDisc = new THREE.Mesh(new THREE.CircleGeometry(9, 24), oilBlack);
   lagoonDisc.rotation.x = -Math.PI / 2;
   lagoonDisc.position.y = .12;
@@ -2648,7 +2656,7 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   counts.oilLagoon++;
   const lagoonEmitters = [
     new Emitter(particles(scene), {
-      origin: { x: -46, y: 2.2, z: 60 },
+      origin: { x: -46 * S, y: 2.2, z: 60 * S }, // Fase 12.3: emissor acompanha a lagoa 5×
       rate: 3,
       params: () => ({
         dx: (hrng.next() - .5) * 4, dy: 0, dz: (hrng.next() - .5) * 4,
@@ -2659,7 +2667,7 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
       }),
     }),
     new Emitter(particles(scene), {
-      origin: { x: -46, y: 2.6, z: 60 },
+      origin: { x: -46 * S, y: 2.6, z: 60 * S }, // Fase 12.3: emissor acompanha a lagoa 5×
       rate: 1.2,
       params: () => ({
         dx: (hrng.next() - .5) * 3, dy: 0, dz: (hrng.next() - .5) * 3,
@@ -2677,7 +2685,7 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   // SÓ visual — a mecânica de afundamento segue UE5 (comentário do kit).
   const quicksand = new THREE.Group();
   quicksand.name = 'ckesalth-quicksand';
-  quicksand.position.set(95, 0, 130);
+  quicksand.position.set(95 * S, 0, 130 * S); // Fase 12.3: (95,130) ×√5
   const qsDisc = new THREE.Mesh(new THREE.CircleGeometry(10, 24), M('#c9b078', { rough: 1 }));
   qsDisc.rotation.x = -Math.PI / 2;
   qsDisc.position.y = .12;
@@ -2712,31 +2720,47 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   heroes.add(quicksand);
   counts.quicksand++;
   // ---------- Gráficos dos mundos Fase B (2026-12-13) — VITRINE + POI ----------
-  // A Refinaria herói (-118,108) fica a ~307 m do spawn (125,-80): fora do
-  // primeiro quadro, a identidade-assinatura de W3 não chegava aos olhos do
-  // jogador (auditoria de mundos §3 W3). No padrão da Fase 2.3 (CIGKV), uma
-  // segunda instância da Refinaria como COMPLEXO/LUGAR entra no corredor
-  // spawn→centro, deslocada para o flanco esquerdo do olhar inicial (o eixo
-  // segue livre e o Vilarejo, a 54 m no eixo, não é tapado): centro (72,-20),
-  // 80,1 m do spawn, ~16° fora do eixo — dentro do frustum inicial (FOV 62°,
-  // 16:9) em low e high (marco nunca sai/encolhe por preset, regra dura).
+  // A Refinaria herói fica longe do spawn: fora do primeiro quadro, a
+  // identidade-assinatura de W3 não chegava aos olhos do jogador (auditoria
+  // de mundos §3 W3). No padrão da Fase 2.3 (CIGKV), uma segunda instância
+  // da Refinaria como COMPLEXO/LUGAR entra no corredor spawn→centro.
+  // Fase 12.3 (primeiro quadro do SLOT REAL, padrão cigkv-primeiro-quadro):
+  // a vitrine é RELATIVA AO SPAWN no corredor spawn→centro — along 77 m
+  // (o along 1× era 76,9 m: offset longitudinal preservado, ~77 m do spawn
+  // 5× (280,-179) → centro ≈ (215,-138)) e lateral 0. Por que lateral 0 e
+  // não o offset 1× integral (along 76,9 / lateral -21,9 → (227,-119)):
+  // medido do slot real do comboio na seed padrão CIGKV-3D-01
+  // (caminhão 0, assento 0 ≈ (274,7,-196,0), yaw p/ o centro), o offset
+  // integral põe o centro da vitrine a 22,5° fora do eixo (>15° do
+  // critério) — o slot nasce 17,2 m para o lado oposto do corredor e soma
+  // com o flanco da vitrine. O deslocamento lateral mínimo p/ ≤15° seria
+  // lateral ≈ -4,7; lateral 0 dá margem p/ TPS/bbox (medido em teste:
+  // centro ≤15° do slot e da câmera TPS, retrato 9:16, sem oclusão — o
+  // hangar do distrito do Vilarejo, escalado p/ (212,-212), fica fora da
+  // linha slot→vitrine; nenhum marco removido).
   // Composição só com a gramática/materiais existentes dos heróis acima
   // (colunas de destilação com bandejas, tanques com banda/escada, oleodutos
   // sobre cavaletes, pumpjack animado, chaminé com chama+fumaça reais,
   // lagoa de óleo em chamas com volume, palmeiras caídas, dunas baixas,
   // ossos e estandartes do Cemitério de Areia). ZERO collider novo, ZERO
   // consumo do rng compartilhado (posições fixas — o anel segue idêntico).
-  // A refinaria original e a boca da sua tocha (-108,13,114) NÃO se movem:
-  // é a âncora da coluna de fumaça ambiente (Fase A/hazards) — a vitrine
-  // SOMA, não substitui. Skyline canônico preservado (R-SC-01): nenhuma
+  // A refinaria original escala com o mundo (Fase 12.3) e a âncora da
+  // coluna de fumaça ambiente (Fase A/hazards) acompanha o centro 5× +
+  // offset local — a vitrine SOMA, não substitui. Skyline canônico preservado (R-SC-01): nenhuma
   // montanha, nenhum mar, nenhuma mesa nova (as 4 mesas estratificadas do
   // anel ficam — decisão Fase 4b pinada em teste); o fundo da vitrine é
   // deserto plano com palmeiras caídas, como manda o DOCX do resort.
   const vitrine = new THREE.Group();
   vitrine.name = 'ckesalth-vitrine-refinery';
-  vitrine.position.set(72, 0, -20);
+  // Fase 12.3: posição no corredor spawn→centro (along 77, lateral 0) —
+  // mesma gramática at(along, side) da vitrine de Priadus/colliders3d.
+  const vSpawn = scenario.playerSpawn;
+  const vLen = Math.hypot(vSpawn.x, vSpawn.z) || 1;
+  const vU = { x: -vSpawn.x / vLen, z: -vSpawn.z / vLen };
+  const vPos = { x: vSpawn.x + vU.x * 77, z: vSpawn.z + vU.z * 77 };
+  vitrine.position.set(vPos.x, 0, vPos.z);
   // de frente para o spawn (padrão faceSpawn da vitrine CIGKV)
-  vitrine.rotation.y = Math.atan2(scenario.playerSpawn.x - 72, scenario.playerSpawn.z - (-20));
+  vitrine.rotation.y = Math.atan2(vSpawn.x - vPos.x, vSpawn.z - vPos.z);
   // laje do complexo: concreto manchado de óleo sobre a areia
   const pad = new THREE.Mesh(new THREE.BoxGeometry(27, .3, 17), M('#9c8a72', { rough: .95 }));
   pad.position.y = .15;
@@ -2990,7 +3014,7 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   mesaTops.name = 'ckesalth-mesa-tops';
   const mesaDummy = new THREE.Object3D();
   for (let i = 0; i < 4; i++) {
-    const s = ringSpot(rng);
+    const s = ringSpot(rng, 1.4, S); // Fase 12.3: anel de marcos ×√5 (r 458–760 m)
     const h0 = 7 + rng.next() * 5;
     const baseTopRadius = 7 + rng.next() * 3;
     const baseBottomRadius = 10 + rng.next() * 3;
@@ -3026,7 +3050,7 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   trays.name = 'ckesalth-distillation-trays';
   const columnDummy = new THREE.Object3D();
   for (let i = 0; i < 3; i++) {
-    const s = ringSpot(rng);
+    const s = ringSpot(rng, 1.4, S); // Fase 12.3: anel de marcos ×√5 (r 458–760 m)
     const h = 13 + rng.next() * 6;
     columnDummy.position.set(s.x, h / 2, s.z);
     columnDummy.rotation.set(0, 0, 0);
@@ -3048,7 +3072,7 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   columns.computeBoundingSphere();
   trays.computeBoundingSphere();
   group.add(columns, trays);
-  const fs = ringSpot(rng);
+  const fs = ringSpot(rng, 1.4, S); // Fase 12.3: tocha do anel ×√5
   const stackH = 17;
   const stack = new THREE.Mesh(new THREE.CylinderGeometry(.5, .8, stackH, 8), steel);
   stack.position.set(fs.x, stackH / 2, fs.z);
@@ -3093,7 +3117,7 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   dunes.name = 'ckesalth-dunes';
   const dummy = new THREE.Object3D();
   for (let i = 0; i < 8; i++) {
-    const s = ringSpot(rng, .6);
+    const s = ringSpot(rng, .6, S); // Fase 12.3: dunas do anel ×√5
     dummy.position.set(s.x, -4.5, s.z);
     dummy.scale.set(1 + rng.next() * .8, .55, .8 + rng.next() * .6);
     dummy.rotation.y = rng.next() * Math.PI;

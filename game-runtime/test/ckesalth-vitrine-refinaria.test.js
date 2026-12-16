@@ -8,7 +8,7 @@
 //     high 92 — paridade com Barburhen, nada flat;
 //   - skyline canônico preservado: sem montanhas, sem mar (R-SC-01),
 //     mesas do anel = 4 (decisão Fase 4b, nenhuma mesa nova);
-//   - âncora da Fase A intacta: tocha da refinaria original em (-108,114);
+//   - âncora da Fase A acompanha o herói 5×: tocha em (-118√5+1, 108√5+6);
 //   - Low mais leve que o Barburhen Low já embarcado (meshes e tris, seed 555).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -35,7 +35,8 @@ if (typeof globalThis.document === 'undefined') {
   globalThis.document = { createElement() { return { width: 0, height: 0, getContext: () => ctx2d }; } };
 }
 
-const SPAWN = SCENARIOS.CKESALTH.playerSpawn; // (125, -80)
+const SPAWN = SCENARIOS.CKESALTH.playerSpawn; // Fase 12.3: (280, -179)
+const S = Math.sqrt(5);
 
 // câmera do olhar inicial: olho no spawn, de frente para o centro do mapa
 // (faceCenterYaw — main3d/sim3d), FOV 62°, 16:9 (padrão fase2-3/vitrine)
@@ -74,8 +75,10 @@ test('Fase B Ckesalth · vitrine/POI Refinaria: complexo completo a ≤100 m do 
   const vitrine = scene.getObjectByName('ckesalth-vitrine-refinery');
   assert.ok(vitrine, 'grupo da vitrine/POI presente');
   const p = worldPos(scene, vitrine);
-  assert.equal(p.x, 72, 'centro do complexo em x=72 (corredor spawn→centro, flanco esquerdo)');
-  assert.equal(p.z, -20, 'centro do complexo em z=-20');
+  // Fase 12.3: vitrine relativa ao spawn no corredor spawn→centro
+  // (along 77, lateral 0) — centro ≈ (215,1, -137,5), 77 m do spawn 5×
+  assert.ok(Math.abs(p.x - 215.12) < 0.5, `centro do complexo em x≈215,1 (corredor spawn→centro), não ${p.x.toFixed(1)}`);
+  assert.ok(Math.abs(p.z - -137.53) < 0.5, `centro do complexo em z≈-137,5, não ${p.z.toFixed(1)}`);
   const dist = Math.hypot(p.x - SPAWN.x, p.z - SPAWN.z);
   assert.ok(dist <= 100, `complexo a ${dist.toFixed(1)} m do spawn (≤100 m)`);
   // todas as peças do complexo dentro da faixa jogável perto do spawn
@@ -157,13 +160,14 @@ test('Fase B Ckesalth · skyline canônico preservado: sem montanhas, sem mar, m
   assert.equal(scene.userData.worldMarks.counts.dunes, 8, 'dunas do anel preservadas');
 });
 
-test('Fase B Ckesalth · âncora da Fase A intacta e refinaria original no lugar', () => {
+test('Fase B Ckesalth · âncora da Fase A acompanha o herói 5× e refinaria original no lugar', () => {
   const { scene } = buildScene(555, 'Ckesalth', null, 'high');
   const stack = scene.getObjectByName('ckesalth-refinery-flare-stack');
   assert.ok(stack, 'tocha da refinaria original presente');
   const p = worldPos(scene, stack);
-  assert.equal(p.x, -108, 'boca da tocha em x=-108 (âncora da coluna de fumaça da Fase A)');
-  assert.equal(p.z, 114, 'boca da tocha em z=114 (âncora da coluna de fumaça da Fase A)');
+  // Fase 12.3: centro do herói ×√5 + offset local (10,6) intacto
+  assert.ok(Math.abs(p.x - (-118 * S + 1)) < 1e-9, `boca da tocha em x=-118√5+1≈-262,9 (âncora Fase A; herói -9 m de colisão), não ${p.x.toFixed(1)}`);
+  assert.ok(Math.abs(p.z - (108 * S + 6)) < 1e-9, `boca da tocha em z=108√5+6≈247,5 (âncora Fase A), não ${p.z.toFixed(1)}`);
   assert.ok(scene.getObjectByName('ckesalth-refinery'), 'refinaria herói original presente (vitrine soma, não substitui)');
   assert.equal(scene.userData.worldMarks.counts.refinery, 1, 'refinaria original contada 1×');
 });
