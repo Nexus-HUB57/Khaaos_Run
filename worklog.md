@@ -3086,3 +3086,18 @@ Testes:
 - Fix (ambience3d.js): chuva ganha corpo grave (lowpass patter×.55) + patter estreito (Q 2, submix .35); AMBIENCE_HISS_GUARD tetos acidSizzle/sand .12 (HPs 7,5/6,5 kHz); bases rain Barburhen .34→.22, Arukheea .16→.12, insects Priadus .17→.10.
 - Pós-fix medido: HF rel Barburhen -11,8 dB (chuva solo HF -18 dB), Ckesalth -14,3, Arukheea -23,3, Priadus -21,7, CIGKV -22,2. Identidade dos mundos preservada (chuva/areia/insetos audíveis, sem estática sobre a música).
 - Guarda: test/ambience-hiss.test.js. Relacionados 51/51.
+
+## Sessão 2026-12-16 — Missão CIGKV Onda 1, frente C1: reescala do dressing (escala humana)
+
+Task: Lucas autorizou a Onda 1 como pacote; frente C1 ataca o culpado 4 do diagnóstico ("efeito Roblox"): casa dos oficiais com porta de 1,45 m, tenda de 1,7 m (abaixo do avatar de 1,8 m), arquibancada de 0,94 m — enquanto a vitrine do spawn já usava 5×3×4 m com porta de 2,06 m. Branch feat/cigkv-escala-dressing sobre origin/main e5234f9e, sem publicar (PR após rebase do coordenador; merge manual do time).
+
+Implementado:
+- districtsPlan.js: SSOT pura DRESSING_SCALE (dimensões-base s=1) consumida pelo builder visual E pela tabela de colliders — paridade collider↔visual por construção. Specs de placement acompanham a pegada nova (officerhouse size 3,3/gap 14; tent size 2,1/gap 7; bleacher/fanunit ganham spec própria; holowall size 2,0), preservando clearances de estrada/loot/praça/spawn do accept().
+- districts3d.js: officerhouse nas proporções da vitrine (corpo 5×3,1×4 m, porta 0,95×2,15 m — ≥2,04 m mesmo no sMin 0,95 —, janela 0,86×1,02 a 1,72 m, fundação/soleira da vitrine, telhado = prisma frustrado da vitrine fechando o frontão que as lajes deixavam aberto); tent militar 3,2×4,2 m com cumeeira a 2,4 m e topo alongado (cordas/estacas do Ckesalth acompanham — builder compartilhado); bleacher 5,4 m × 3 fileiras reais (espelho 0,45/piso 0,85, topo 1,35 m); holowall painel 2,6×1,7 centrado a 1,55 m (topo 2,4 m); fanunit base r1,3/aro r1,1 a 1,4 m (topo 1,52 m; compartilhado com Barburhen). SHADOW_SIZE acompanhando. Auditados e mantidos (já em escala): flagmast 4,6 m, ancienttree, boulder, tirerow, officerfence 1,15 m (cerca baixa).
+- colliders3d.js: pegadas de tent/bleacher/holowall/fanunit/officerhouse lidas da DRESSING_SCALE (casa até o beiral 3,1 m, como o hero officerHouse da vitrine; bleacher = 3 floors pisáveis 0,45/0,90/1,35 ×s; holowall só a base colide).
+- Orçamento medido (seed escala-cigkv, tier low): contagens do kit intactas (86 itens; casa 10/tenda 12/arquibancada 7/holowall 8/fanunit 6), draws 453→453, tris 19.174→19.054 (−120 do telhado-prisma), zero colliders excluídos por proteção.
+
+Testes:
+- test/cigkv-escala-dressing.test.js (NOVO, 4): SSOT/porta ≥2,0 m no sMin, alturas mínimas do visual construído por tipo, paridade collider↔visual + zero exclusões, orçamento draws/tris.
+- Relacionados verdes: district-dressing + mundos-detalhes + colisao-solida + cigkv-realismo + cigkv-primeiro-quadro + ckesalth-realismo + barburhen-realismo 54/54; re-rodada pós-ajuste de telhado (escala+district+colisão) 27/27.
+- Capturas antes/depois (harness isolado, avatar de referência 1,8 m, mesmo enquadramento): files/cigkv-escala-2026-12-16/ no workspace do goal. Captura em partida/distrito e FPS no G100 seguem pendentes de validação do Lucas.
