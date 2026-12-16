@@ -670,6 +670,19 @@ body.locked .controls-hint { opacity: .25; }
   .classic-link { bottom: 8px; }
 }
 
+/* Retrato touch (prova G100 2026-12-15): cluster denso sobrepondo
+   minimapa/painel da arma e chips TOQUE duplicando os botões circulares
+   (granada/gloo/kit/habilidade apareciam duas vezes). Em retrato os
+   chips somem (o botão circular é o comando), o minimapa encolhe e o
+   cluster sobe só o necessário p/ não cobrir "Pistola 9MM". */
+@media (pointer: coarse) and (orientation: portrait) {
+  .throwables-row, .ability-chip { display: none; }
+  .minimap-frame canvas { width: 104px; height: 104px; }
+  .weapon-panel { max-width: 40vw; }
+  .touch-actions { bottom: 138px; }
+  .classic-link { display: none; }
+}
+
 /* ---------- Fase 4 — arremessáveis táticos + infiltração aérea ---------- */
 .throwables-row {
   margin-top: 6px; display: flex; align-items: center; gap: 6px;
