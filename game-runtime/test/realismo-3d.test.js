@@ -114,15 +114,21 @@ test('carcaças apodrecidas: sem brilho de brinquedo nem farol aceso', () => {
   const stats = scene.userData.trafficStats;
   assert.ok(stats.car + stats.van > 0, 'veículos presentes');
   assert.ok((stats.wreckWheels ?? 0) >= 1, `rodas faltando/murchas na frota (${stats.wreckWheels})`);
+  // Presença medida em INSTÂNCIAS, não em meshes: o chunking E1 (#559)
+  // fatia o campo em células de cull e cada célula pode ter <10
+  // instâncias — contar meshes com count>=10 lia 0 vidros com os mesmos
+  // 305 vidros na cena. O limiar de presença continua o mesmo em
+  // instâncias (lataria ≥2×10, vidro ≥1×10), só a unidade acompanha
+  // o fatiamento.
   let painted = 0, glass = 0;
   scene.traverse((o) => {
     if (!o.isInstancedMesh || !o.material) return;
     const m = o.material;
-    if (m.map && m.roughness >= .8 && m.metalness <= .1 && o.count >= 10) painted++;
-    if (m.map && m.roughness >= .5 && m.roughness < .8 && o.count >= 10) glass++;
+    if (m.map && m.roughness >= .8 && m.metalness <= .1) painted += o.count;
+    if (m.map && m.roughness >= .5 && m.roughness < .8) glass += o.count;
   });
-  assert.ok(painted >= 2, `lataria apodrecida fosca com textura (${painted} meshes)`);
-  assert.ok(glass >= 1, `vidro fosco trincado (${glass} meshes)`);
+  assert.ok(painted >= 20, `lataria apodrecida fosca com textura (${painted} instâncias)`);
+  assert.ok(glass >= 10, `vidro fosco trincado (${glass} instâncias)`);
   assert.equal(stats.wreck.lightsEmissive, 0, 'farol/lanterna apagados na carcaça');
   assert.ok(stats.wreck.paintRough >= .8, 'lataria fosca apodrecida');
 });
