@@ -7,7 +7,7 @@
 //   CIGKV     — colinas secas crepusculares
 //   Barburhen — planície baixa de barro rachado e musgo (cânone W1)
 //   Priadus   — ilhas de mangue emergindo do anel de água abissal (y=.3)
-//   Ckesalth  — dunas altas + cristas rochosas de basalto
+//   Ckesalth  — dunas altas + mesas estratificadas claras (sem montanha/mar: cânone)
 //   Arukheea  — fragmentos irregulares cinza-astral
 //
 // CONTRATO DE GAMEPLAY (inviolável): dentro da área jogável (chebyshev ≤
@@ -92,7 +92,7 @@ const TINTS = {
   CIGKV:     { low: [.9, .85, .78],  mid: [1, 1, 1],    high: [.7, .65, .58] },   // savana: baixo úmido → alto rocha
   Barburhen: { low: [.8, .88, .72],  mid: [1, 1, 1],    high: [.82, .76, .66] }, // barro/musgo: baixo úmido esverdeado → alto barro seco (identidade 2026-12-13; antes gelo azulado)
   Priadus:   { low: [.72, .8, .7],   mid: [1, 1, 1],    high: [.82, .9, .82] },   // pântano: baixo encharcado
-  Ckesalth:  { low: [1.0, .95, .9],  mid: [1, 1, 1],    high: [.6, .55, .52] },   // brasa: alto basalto negro
+  Ckesalth:  { low: [1.02, .97, .9], mid: [1, 1, 1],    high: [.94, .86, .72] },  // CKESALTH REALISMO: alto = mesa estratificada clara (era basalto negro)
   Arukheea:  { low: [1.04, 1.0, .95], mid: [1, 1, 1],   high: [.72, .74, .8] },   // areia: alto falésia cinza
 };
 const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -145,7 +145,7 @@ export function buildTerrain(scenario, { segments = 96 } = {}) {
   // CIGKV REALISMO: tile de ~17,6 m (984/56) em vez de 29 m — o microdetalhe
   // de terra pisada/capim seco/lama úmida aparece ao olhar para baixo no
   // desembarque; vertex colors + cobertura quebram a repetição macro.
-  const mat = groundMaterial(scenario.id === 'Barburhen' ? 72 : scenario.id === 'CIGKV' ? 56 : scenario.id === 'Priadus' ? 64 : 34, null, scenario.id); // PRIADUS REALISMO: tile ~15 m (29 m lia chão pintado)
+  const mat = groundMaterial(scenario.id === 'Barburhen' ? 72 : scenario.id === 'CIGKV' ? 56 : scenario.id === 'Priadus' ? 64 : scenario.id === 'Ckesalth' ? 56 : 34, null, scenario.id); // PRIADUS/CKESALTH REALISMO: tile próximo (29 m lia chão pintado; no 5× vira ~17,6 m como o CIGKV)
   mat.vertexColors = true;
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;

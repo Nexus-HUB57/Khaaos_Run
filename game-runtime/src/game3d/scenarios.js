@@ -140,7 +140,9 @@ export const SCENARIOS = Object.freeze({
     // embarcam no trem — ver acima — nesta PR.)
     zuIngress: Object.freeze({ protocol: 'zu_convoy_v1', eventProtocol: 'ZU_CONVOY_V1', mode: 'convoy', durationMs: 3400 }),
     sectorNames: ['Resort Abandonado', 'Vilarejo dos Beduínos', 'Refinaria de Petróleo', 'Areia Movediça', 'Terminal ZEX'],
-    playerSpawn: { x: 125, z: -80 }, // Fase 2.1 — dentro do anel inicial (170 m): o spawn antigo (150,-90), a 174.9 m, nascia FORA do anel (ver Barburhen)
+    // Fase 12.3 — Ckesalth 5× em área (raio ×√5): spawn (125,-80) → (280,-179),
+    // mesma fração do anel inicial (148 m de 170 → 332 m de 380), padrão 12.1/12.2.
+    playerSpawn: { x: 280, z: -179 },
     ringDamageMultiplier: 2,
     krcMultiplier: 2.25,
     xpMultiplier: 2.0,
@@ -151,9 +153,10 @@ export const SCENARIOS = Object.freeze({
     // fecha na Vila Sombria sob fumaça tóxica"; portão F44 R1 pinado em
     // fidelity-audit-lib.mjs). O SETOR canônico é o Vilarejo dos Beduínos
     // (P1.4; sectorNames[1]) — o nome do fecho é a âncora do README, não
-    // o rótulo do setor. Posição do fecho intacta (95,-95).
+    // o rótulo do setor. Fase 12.3: centro do fecho escala com o mundo
+    // (95,-95) → (212,-212), centro do distrito do Vilarejo ampliado.
     survival: Object.freeze({ type: 'TOXIC_SMOKE', intervalSeconds: 140, durationSeconds: 35, damagePerSecond: 9, smokeTopY: 180 }),
-    ringFinal: Object.freeze({ x: 95, z: -95, name: 'Vila Sombria' }),
+    ringFinal: Object.freeze({ x: 212, z: -212, name: 'Vila Sombria' }),
     groundTint: '#cdbb9d', // T71 — "areia de refinaria" (pinado em world-identity-t71.test.js; a areia pálida #E8D9A8 da P1.4 vive nas dunas/mesas, não no tint do chão)
     fogColor: '#5e452c',
     treeDensity: 0.8, // T71 — identidade da vegetação (CKESALTH)

@@ -241,8 +241,10 @@ export const TREE_ARCHETYPES = Object.freeze({
   // altura — árvore de jardim, não selva. Porte de floresta tropical:
   // tronco de 7,6 m com sapopemas, dossel largo entre 5,4–9,4 m.
   jungle: Object.freeze({ trunkH: 7.6, rBase: .52, rTop: .2, branches: 5, blobs: 6, blobR: 2.7, squash: .68, spreadY: [5.4, 9.4], lean: .07, droop: .24, wide: 1.25 }),
-  // Ckesalth — acácia seca: tronco retorcido baixo, copa achatada e larga
-  dry: Object.freeze({ trunkH: 2.3, rBase: .3, rTop: .14, branches: 3, blobs: 4, blobR: 1.5, squash: .42, spreadY: [1.9, 2.8], lean: .14, droop: 0, wide: 1.5 }),
+  // Ckesalth — acácia seca: tronco retorcido, copa achatada e larga em
+  // guarda-sol. CKESALTH REALISMO: porte adulto (antes 2,8 m lia arbusto
+  // de jardim no deserto); copa esparsa e seca, sombra é o marco.
+  dry: Object.freeze({ trunkH: 3.4, rBase: .34, rTop: .15, branches: 4, blobs: 4, blobR: 1.75, squash: .4, spreadY: [2.7, 4.1], lean: .16, droop: .06, wide: 1.62 }),
   // Arukheea — astral: esguia e alta, dossel estreito flutuando no topo
   astral: Object.freeze({ trunkH: 5.0, rBase: .22, rTop: .08, branches: 3, blobs: 4, blobR: 1.2, squash: .9, spreadY: [3.6, 5.8], lean: .05, droop: 0, wide: .85 }),
 });

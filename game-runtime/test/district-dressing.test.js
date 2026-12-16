@@ -267,7 +267,7 @@ test('Fase 26: lavapatches (fendas de lava) cospem brasas — Encosta Média/Pic
   assert.ok(system.activeCount > 0, `brasas vivas (${system.activeCount})`);
   // partículas nascem DENTRO da arena (brasas em x/z |p| ≤ BOUND)
   const snap = system.snapshot();
-  const inside = snap.filter((p) => Math.abs(p.x) <= 172 && Math.abs(p.z) <= 172).length;
+  const inside = snap.filter((p) => Math.abs(p.x) <= 447 && Math.abs(p.z) <= 447).length; // Fase 12.3: arena 894 m
   assert.ok(inside >= Math.floor(snap.length * .9), `brasas na arena (${inside}/${snap.length})`);
 });
 

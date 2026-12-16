@@ -34,7 +34,7 @@ import {
   mossMaterial, dryLakeMaterial,   // F66 — musgo invasor (W1) + lago seco (W1)
   crackAsphaltMaterial,            // T74-opt T03 — asfalto rachado com musgo (W1)
   weatheredFamily, weatheredTint, weatheredVariantIndex, scaleBoxUVs,
-  camoMaterial, surfaceGrainTexture,
+  camoMaterial, surfaceGrainTexture, oilPoolMaterial,
 } from './textures3d.js';
 
 // Placements puros vivem em districtsPlan.js (SSOT sim/sala/visual).
@@ -108,42 +108,62 @@ function sharedMaterials(scenarioId = null, q = {}) {
   // apodrecida de cidade fantasma). Outros mundos mantêm o histórico.
   const ghost = scenarioId === 'Barburhen';
   const cigkv = scenarioId === 'CIGKV';
-  const aged = ghost || cigkv;
+  // CKESALTH REALISMO (12.3): o deserto entra na gramática de envelhecimento
+  // com identidade própria — reboco de resort desbotado, lona beduína,
+  // metal de refinaria corroído pelo calor e pedra-mesa clara. Antes o W3
+  // inteiro era cor sólida chapada (e a duna, material default branco).
+  const ckesalth = scenarioId === 'Ckesalth';
+  const aged = ghost || cigkv || ckesalth;
   const w = q.weathering ?? { size: 256, variants: 4, featureScale: 1 };
   const fam = (kind, base, repeatX, extra = {}) => weatheredFamily({
     kind, base, size: w.size, variants: w.variants, repeatX, featureScale: w.featureScale,
-    seedPrefix: cigkv ? 'cigkv' : 'barburhen', ...extra,
+    seedPrefix: cigkv ? 'cigkv' : ckesalth ? 'ckesalth' : 'barburhen', ...extra,
   });
   // famílias canônicas compartilhadas com world/interiors; cada uso é um
   // clone tingido de uma variante (zero canvas novo por tipo de dressing)
-  const ruinFam = aged ? fam('ruin', '#948b78', 1.8, { rough: .97 }) : null;
-  const metalFam = aged ? fam('metal', '#b0aca6', 1.8, { rough: .66, metal: .3 }) : null;
+  const ruinFam = ghost || cigkv ? fam('ruin', '#948b78', 1.8, { rough: .97 }) : null;
+  const metalFam = ghost || cigkv ? fam('metal', '#b0aca6', 1.8, { rough: .66, metal: .3 }) : null;
   const concreteFam = cigkv ? fam('concrete', '#8d8a84', 1.4) : null;
   const paintedFam = cigkv ? fam('painted', '#e8e2d4', 1, { rough: .92 }) : null;
   const canvasFam = cigkv ? fam('canvas', '#8a8a72', 1.6, { rough: .96 }) : null;
-  const woodFam = cigkv ? fam('wood', '#e2d8c8', 1.4, { rough: .95 }) : null;
+  const woodFam = cigkv || ckesalth ? fam('wood', '#e2d8c8', 1.4, { rough: .95 }) : null;
+  const stuccoFam = ckesalth ? fam('stucco', '#e6d9bc', 1.2, { rough: .94 }) : null;
+  const bedouinFam = ckesalth ? fam('bedouin', '#cbb490', 1.4, { rough: .97 }) : null;
+  const heatFam = ckesalth ? fam('heatmetal', '#a89c8c', 1.6, { rough: .68, metal: .34 }) : null;
+  const sandstoneFam = ckesalth ? fam('sandstone', '#e2d2ac', 1.3, { rough: .96 }) : null;
   const pick = (family, v, color, extra) => weatheredTint(family[v % family.length], color, extra);
   return {
-    stone: aged ? pick(ruinFam, 1, '#c9c2b4') : ST('#9a948a', { rough: .92, flat: true }),
-    stoneDark: aged ? pick(ruinFam, 2, '#8f8a80') : ST('#6f6a62', { rough: .95, flat: true }),
+    stone: ckesalth ? pick(sandstoneFam, 1, '#d9c49a')
+      : aged ? pick(ruinFam, 1, '#c9c2b4') : ST('#9a948a', { rough: .92, flat: true }),
+    stoneDark: ckesalth ? pick(sandstoneFam, 2, '#b39468')
+      : aged ? pick(ruinFam, 2, '#8f8a80') : ST('#6f6a62', { rough: .95, flat: true }),
     // cidade fantasma: madeira de Barburhen é APODRECIDA (textura com
     // podridão/musgo/farpa), nunca cor sólida limpa
     wood: ghost ? plankMaterial(1, { rotten: true })
-      : cigkv ? pick(woodFam, 0, '#8a6a48') : ST('#6e5433', { rough: .9 }),
+      : cigkv ? pick(woodFam, 0, '#8a6a48')
+        : ckesalth ? pick(woodFam, 0, '#a98a5f') // madeira ressecada pelo sol
+          : ST('#6e5433', { rough: .9 }),
     woodDark: ghost
       ? (() => { const m = plankMaterial(1, { rotten: true }).clone(); m.color = new THREE.Color('#9a8874'); return m; })()
-      : cigkv ? pick(woodFam, 1, '#5d4630') : ST('#4e3a22', { rough: .92 }),
-    steel: aged ? pick(metalFam, 1, '#62666c', { rough: .55, metal: .45 }) : ST('#4c4f55', { metal: .6, rough: .45 }),
-    rust: aged ? pick(metalFam, 2, '#a06844', { rough: .72 }) : ST('#7a4a2b', { metal: .4, rough: .72 }),
+      : cigkv ? pick(woodFam, 1, '#5d4630')
+        : ckesalth ? pick(woodFam, 1, '#7d6242')
+          : ST('#4e3a22', { rough: .92 }),
+    steel: ckesalth ? pick(heatFam, 1, '#7a7468', { rough: .58, metal: .42 })
+      : aged ? pick(metalFam, 1, '#62666c', { rough: .55, metal: .45 }) : ST('#4c4f55', { metal: .6, rough: .45 }),
+    rust: ckesalth ? pick(heatFam, 2, '#a06844', { rough: .74 })
+      : aged ? pick(metalFam, 2, '#a06844', { rough: .72 }) : ST('#7a4a2b', { metal: .4, rough: .72 }),
     rubber: cigkv
       ? (() => { const m = ST('#232326', { rough: .98 }); m.bumpMap = surfaceGrainTexture(7); m.bumpScale = .35; return m; })()
       : ST('#1c1d20', { rough: .95 }),
     cloth: cigkv ? (() => { const m = camoMaterial(0, { repeat: 1.35 }).clone(); m.side = THREE.DoubleSide; return m; })()
-      : ST('#5d6b4a', { rough: .95, side: THREE.DoubleSide }),
+      : ckesalth ? (() => { const m = pick(bedouinFam, 0, '#b8a078'); m.side = THREE.DoubleSide; return m; })()
+        : ST('#5d6b4a', { rough: .95, side: THREE.DoubleSide }),
     clothCold: cigkv ? (() => { const m = pick(canvasFam, 1, '#6d7a72'); m.side = THREE.DoubleSide; return m; })()
-      : ST('#5a6a74', { rough: .95, side: THREE.DoubleSide }),
+      : ckesalth ? (() => { const m = pick(bedouinFam, 1, '#9a7a58'); m.side = THREE.DoubleSide; return m; })()
+        : ST('#5a6a74', { rough: .95, side: THREE.DoubleSide }),
     clothDesert: cigkv ? (() => { const m = pick(canvasFam, 2, '#9a8a64'); m.side = THREE.DoubleSide; return m; })()
-      : ST('#8a6f42', { rough: .95, side: THREE.DoubleSide }),
+      : ckesalth ? (() => { const m = pick(bedouinFam, 2, '#c4a878'); m.side = THREE.DoubleSide; return m; })()
+        : ST('#8a6f42', { rough: .95, side: THREE.DoubleSide }),
     mangroveTrunk: ST('#4e3d2c', { rough: .95 }),
     mangroveCanopy: ST('#2f5d43', { rough: .92, flat: true }),
     thatch: ST('#8a7444', { rough: .95, flat: true }),
@@ -160,21 +180,30 @@ function sharedMaterials(scenarioId = null, q = {}) {
     // Fase 31 — diretiva dos 4 mundos
     burnt: ST('#26221e', { rough: .95, flat: true }),          // madeira/metal carbonizados
     ash: ST('#4a4642', { rough: .98, flat: true }),            // cinza de Barburhen
-    bone: ST('#d8d0bc', { rough: .85, flat: true }),           // marfim de osso
+    bone: ckesalth
+      ? (() => { const m = ST('#d8cbb0', { rough: .88, flat: true }); m.bumpMap = surfaceGrainTexture(11); m.bumpScale = .3; return m; })()
+      : ST('#d8d0bc', { rough: .85, flat: true }),           // marfim de osso (W3: branqueado pelo sol, com grão)
     oil: new THREE.MeshStandardMaterial({
       color: '#0c0e10', roughness: .16, metalness: .45,        // óleo negro espelhado
     }),
     swampRoot: ST('#3a3020', { rough: .96, flat: true }),      // raízes do pântano
     spore: ST('#6e7f42', { emissive: '#42541e', ei: .28, rough: .8, flat: true }), // PRIADUS REALISMO: esporo fosco, não disco neon
-    palmTrunk: ST('#6b5433', { rough: .94 }),
-    palmFrond: ST('#3f6b35', { rough: .9, flat: true, side: THREE.DoubleSide }),
+    palmTrunk: ckesalth
+      ? new THREE.MeshStandardMaterial({ color: '#a98a5f', map: floraTexture('bark'), roughness: .96, flatShading: true })
+      : ST('#6b5433', { rough: .94 }),
+    // W3: fronde de palmeira CAÍDA é seca/dourada, não verde vivo de praia
+    palmFrond: ckesalth
+      ? new THREE.MeshStandardMaterial({ color: '#9a8a54', map: floraTexture('foliage'), roughness: .94, flatShading: true, side: THREE.DoubleSide })
+      : ST('#3f6b35', { rough: .9, flat: true, side: THREE.DoubleSide }),
     prisonStone: ST('#5e5a52', { rough: .93, flat: true }),    // pedra da prisão
     holo: new THREE.MeshBasicMaterial({
       color: '#ffd28a', transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false,
     }),                                                        // luz do farol
     // F43 — materiais dos detalhes fiéis por mundo
-    concrete: cigkv ? pick(concreteFam, 0, '#b8b2a4') : ghost ? pick(ruinFam, 3, '#b5aea2') : ST('#8f8a80', { rough: .93, flat: true }),
-    debris: aged ? pick(ruinFam, 0, '#7a756c') : ST('#5c574f', { rough: .96, flat: true }),
+    concrete: cigkv ? pick(concreteFam, 0, '#b8b2a4') : ghost ? pick(ruinFam, 3, '#b5aea2')
+      : ckesalth ? pick(stuccoFam, 0, '#d9c8a4') : ST('#8f8a80', { rough: .93, flat: true }),
+    debris: ckesalth ? pick(sandstoneFam, 0, '#bfa87c')
+      : aged ? pick(ruinFam, 0, '#7a756c') : ST('#5c574f', { rough: .96, flat: true }),
     acid: ST('#5e8a44', { emissive: '#2e5216', ei: .3, rough: .7, flat: true }), // PRIADUS REALISMO: flora carnívora orgânica, não neon
     vine: ST('#3f6b2a', { rough: .92 }),                       // tentáculos rasteiros W2
     finMat: ST('#3d4a52', { rough: .35, metal: .1 }),          // pele molhada do tubarão W4
@@ -189,7 +218,14 @@ function sharedMaterials(scenarioId = null, q = {}) {
       : ST('#4a3a26', { rough: .95, flat: true }),
     strawFresh: ST('#9c8448', { rough: .95, flat: true, side: THREE.DoubleSide }), // palha intacta W4
     strawChar: ST('#2b241c', { rough: .96, flat: true, side: THREE.DoubleSide }),  // palha queimada W4
-    barrelRust: aged ? pick(metalFam, 3, '#a85a38', { rough: .72 }) : ST('#8a3c26', { metal: .35, rough: .68 }),
+    barrelRust: ckesalth ? pick(heatFam, 3, '#a85a38', { rough: .74 })
+      : aged ? pick(metalFam, 3, '#a85a38', { rough: .72 }) : ST('#8a3c26', { metal: .35, rough: .68 }),
+    // CKESALTH REALISMO: duna com areia ondulada texturizada — m.dune não
+    // existia e a duna nascia com material default BRANCO (11 meshes Low)
+    dune: duneMaterial(2),
+    // variantes por construção (null fora do Ckesalth): cada item escolhe a
+    // sua pelo variant do placement — vizinhos não repetem mancha/ferrugem
+    ckStucco: stuccoFam, ckBedouin: bedouinFam, ckHeat: heatFam, ckSandstone: sandstoneFam,
     // CIGKV REALISMO: famílias p/ a casa dos oficiais do dressing reusar
     // o pastel canônico com variante por construção (null fora do CIGKV)
     officerPainted: paintedFam,
@@ -208,6 +244,20 @@ const BUILDERS = {
     const ridge = new THREE.Mesh(new THREE.BoxGeometry(.08, .22, 3.4), m.woodDark);
     ridge.position.y = 1.68;
     g.add(body, ridge);
+    // CKESALTH REALISMO: cordas de sustentação + estacas — a tenda do
+    // vilarejo beduíno é amarrada contra o vento do deserto, não um prisma
+    if (m.ckBedouin) {
+      for (const [sx, sz] of [[-1.7, -1.5], [1.7, -1.5], [-1.7, 1.5], [1.7, 1.5]]) {
+        const rope = new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, 1.5, 4), m.woodDark);
+        rope.position.set(sx * .82, .62, sz * .92);
+        rope.rotation.z = sx > 0 ? .62 : -.62;
+        rope.rotation.x = sz > 0 ? -.3 : .3;
+        const stake = new THREE.Mesh(new THREE.CylinderGeometry(.03, .045, .34, 5), m.wood);
+        stake.position.set(sx, .14, sz);
+        stake.rotation.z = sx > 0 ? -.35 : .35;
+        g.add(rope, stake);
+      }
+    }
     return g;
   },
   flagmast(m, variant) {
@@ -539,25 +589,54 @@ const BUILDERS = {
     g.userData.flame = flame;
     return g;
   },
-  dune(m) {
+  dune(m, variant) {
     const g = new THREE.Group();
     const mound = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), m.dune);
     mound.scale.set(2.3, .42, 1.5);
     mound.position.y = .05;
     mound.receiveShadow = true; mound.castShadow = false; // rente ao chão
     g.add(mound);
+    // crista de vento + montículo satélite: silhueta de duna, não meia-esfera
+    const crest = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), m.dune);
+    crest.scale.set(1.7, .3, .62);
+    crest.position.set(-.3 + variant * .3, .3, -.28);
+    crest.rotation.y = .24 - variant * .18;
+    crest.receiveShadow = true;
+    const satellite = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), m.dune);
+    satellite.scale.set(1.15, .26, .85);
+    satellite.position.set(1.55 - variant * .5, .02, .95);
+    satellite.receiveShadow = true;
+    g.add(crest, satellite);
     return g;
   },
-  refinetower(m) {
+  refinetower(m, variant) {
     const g = new THREE.Group();
     g.name = 'refinetower';
-    const column = new THREE.Mesh(new THREE.CylinderGeometry(.42, .55, 6.4, 10), m.steel);
+    // CKESALTH REALISMO: coluna em metal corroído pelo calor, variante por torre
+    const columnMat = m.ckHeat
+      ? weatheredTint(m.ckHeat[variant % m.ckHeat.length], '#8a8074', { rough: .62, metal: .38 })
+      : m.steel;
+    const column = new THREE.Mesh(new THREE.CylinderGeometry(.42, .55, 6.4, 10), columnMat);
     column.position.y = 3.2; column.castShadow = true;
     g.add(column);
     for (const y of [1.6, 3.2, 4.8]) {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(.62, .05, 6, 14), m.rust);
       ring.position.y = y; ring.rotation.x = Math.PI / 2;
       g.add(ring);
+    }
+    // plataforma de manutenção + escada de marinheiro (relevo industrial)
+    const platform = new THREE.Mesh(new THREE.CylinderGeometry(.78, .78, .07, 12), m.steel);
+    platform.position.y = 4.84; platform.castShadow = true;
+    g.add(platform);
+    for (const lx of [-.16, .16]) {
+      const railBar = new THREE.Mesh(new THREE.BoxGeometry(.045, 4.8, .045), m.rust);
+      railBar.position.set(lx, 2.4, .62);
+      g.add(railBar);
+    }
+    for (let i = 0; i < 9; i++) {
+      const rung = new THREE.Mesh(new THREE.BoxGeometry(.34, .04, .04), m.rust);
+      rung.position.set(0, .45 + i * .52, .62);
+      g.add(rung);
     }
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(.18, .3, .8, 8), m.rust);
     cap.position.y = 6.8; cap.castShadow = true;
@@ -595,7 +674,7 @@ const BUILDERS = {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(.06, .1, 5.4, 7), m.woodDark);
     pole.position.y = 2.7; pole.castShadow = true;
     const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.5),
-      bannerMaterial(['#8a2a22', '#2e5a8a', '#6b4a8a'][variant % 3], '#e8d9a8'));
+      bannerMaterial(['#7d3a2c', '#4a5a68', '#6b5540'][variant % 3], '#e8d9a8')); // CKESALTH: tecido lavado pelo sol, não cor de brinquedo
     cloth.position.set(.8, 4, 0);
     cloth.castShadow = false;
     g.add(pole, cloth);
@@ -780,24 +859,45 @@ const BUILDERS = {
     }
     return g;
   },
-  oiltank(m) {
+  oiltank(m, variant) {
     const g = new THREE.Group();
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(.7, .7, 1.1, 12), m.rust);
+    const tankMat = m.ckHeat
+      ? weatheredTint(m.ckHeat[variant % m.ckHeat.length], '#9a6a44', { rough: .72 })
+      : m.rust;
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(.7, .7, 1.1, 12), tankMat);
     tank.position.y = .55; tank.castShadow = tank.receiveShadow = true;
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(.74, .74, .1, 12), m.steel);
     cap.position.y = 1.12; cap.castShadow = true;
+    // flange inferior + válvula lateral (tanque de verdade, não lata lisa)
+    const flange = new THREE.Mesh(new THREE.TorusGeometry(.71, .045, 6, 16), m.steel);
+    flange.rotation.x = Math.PI / 2; flange.position.y = .16;
+    const valve = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .3, 7), m.steel);
+    valve.rotation.z = Math.PI / 2; valve.position.set(.78, .34, 0);
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(.11, .025, 5, 10), m.rust);
+    wheel.rotation.y = Math.PI / 2; wheel.position.set(.94, .34, 0);
+    g.add(flange, valve, wheel);
     const flame = new THREE.Mesh(new THREE.ConeGeometry(.16, .5, 6), m.fire);
     flame.position.set(.3, 1.4, 0); flame.name = 'flame';
     g.add(tank, cap, flame);
     g.userData.flame = flame; // tremulação no animator
     return g;
   },
-  pipeline(m) {
+  pipeline(m, variant) {
     const g = new THREE.Group();
-    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, 3.2, 8), m.rust);
+    const pipeMat = m.ckHeat
+      ? weatheredTint(m.ckHeat[variant % m.ckHeat.length], '#8a6a4c', { rough: .7 })
+      : m.rust;
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(.14, .14, 3.2, 8), pipeMat);
     pipe.rotation.z = Math.PI / 2; pipe.rotation.y = .5; pipe.position.y = .42;
     pipe.castShadow = true;
     g.add(pipe);
+    // flanges de junção ao longo do tubo (oleoduto montado, não cano solto)
+    for (const t of [-1.05, 0, 1.05]) {
+      const flange = new THREE.Mesh(new THREE.TorusGeometry(.155, .035, 6, 12), m.steel);
+      flange.position.set(Math.cos(.5) * t, .42, -Math.sin(.5) * t);
+      flange.rotation.y = .5 + Math.PI / 2;
+      g.add(flange);
+    }
     for (let i = 0; i < 3; i++) {
       const leg = new THREE.Mesh(new THREE.BoxGeometry(.08, .42, .08), m.steel);
       leg.position.set(Math.cos(i * 2.1) * 1.1, .21, Math.sin(i * 2.1) * 1.1);
@@ -832,16 +932,45 @@ const BUILDERS = {
     const femur = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .8, 5), m.bone);
     femur.rotation.z = Math.PI / 2; femur.rotation.y = -.6; femur.position.set(-.4, .06, -.25);
     g.add(rib, skull, femur);
+    // segunda costela menor + fileira de vértebras semi-enterradas
+    const rib2 = new THREE.Mesh(new THREE.TorusGeometry(.26, .038, 3, 8, Math.PI), m.bone);
+    rib2.position.set(.3, .14, -.18); rib2.rotation.y = .9; rib2.castShadow = true;
+    g.add(rib2);
+    for (let i = 0; i < 4; i++) {
+      const vert = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .09, 6), m.bone);
+      vert.position.set(-.15 + i * .17, .045, .42 - i * .05);
+      vert.rotation.set(.4, i * .7, .2);
+      g.add(vert);
+    }
     return g;
   },
-  resortwall(m) {
+  resortwall(m, variant) {
     const g = new THREE.Group();
+    // CKESALTH REALISMO: muro do resort em reboco desbotado (variante por
+    // muro), capa de pedra-mesa e entulho no pé — fim do bloco liso
+    const wallMat = m.ckStucco
+      ? weatheredTint(m.ckStucco[variant % m.ckStucco.length], '#e0cda6')
+      : m.stone;
     for (let i = 0; i < 3; i++) {
       const h = .9 - (i === 2 ? .3 : 0);  // trecho desabado
-      const seg = new THREE.Mesh(new THREE.BoxGeometry(.9, h, .24), m.stone);
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(.9, h, .24), wallMat);
       seg.position.set(i * .92, h / 2, 0);
       seg.castShadow = seg.receiveShadow = true;
       g.add(seg);
+      if (i < 2) {
+        const capStone = new THREE.Mesh(new THREE.BoxGeometry(.96, .09, .32), m.stoneDark);
+        capStone.position.set(i * .92, h + .045, 0);
+        capStone.rotation.y = (i ? -1 : 1) * .03;
+        capStone.castShadow = true;
+        g.add(capStone);
+      }
+    }
+    for (let i = 0; i < 3; i++) {
+      const rubble = new THREE.Mesh(new THREE.DodecahedronGeometry(.13 + i * .04, 0), m.debris);
+      rubble.position.set(1.7 + i * .42, .09, .34 - i * .14);
+      rubble.rotation.set(i * 1.3, i * .8, 0);
+      rubble.castShadow = rubble.receiveShadow = true;
+      g.add(rubble);
     }
     const palm = new THREE.Mesh(new THREE.CylinderGeometry(.06, .09, 1.4, 6), m.palmTrunk);
     palm.position.set(-1.0, .7, .3); palm.rotation.z = .18; palm.castShadow = true;
@@ -1752,7 +1881,7 @@ function patchMaterial(type, scenario) {
     case 'runering': return runeMaterial('#59e6ff');
     case 'voidscorch': return voidScorchMaterial();
     case 'crater': return craterMaterial();     // Fase 31 — cratera de Barburhen
-    case 'oilpool': return oilPoolMaterial();   // Fase 31 — óleo negro de Ckesalth
+    case 'oilpool': return oilPoolMaterial();   // CKESALTH REALISMO: espelho de óleo texturizado (textures3d)
     case 'quicksand': return quicksandMaterial(); // F43 — areia movediça (W3)
     case 'mist': return mistMaterial();         // F43 — neblina alucinógena (W2)
     case 'crackasphalt': return crackAsphaltMaterial(); // T74-opt T03 — asfalto rachado, musgo nas juntas (W1)
@@ -1793,17 +1922,6 @@ function patioRingMaterial() {
     });
   }
   return _patioRing;
-}
-let _oil = null;
-function oilPoolMaterial() {
-  if (!_oil) {
-    _oil = new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#0a0c0e'), roughness: .14, metalness: .5,
-      transparent: true, opacity: .92, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-    });
-  }
-  return _oil;
 }
 
 /**

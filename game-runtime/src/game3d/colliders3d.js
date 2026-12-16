@@ -22,7 +22,7 @@ import { priadusSwampPlacements, SOLID_SWAMP_TYPES } from './priadusSwampPlan.js
 import { naturePlacements, natureCounts, NATURE_LOW } from './naturePlan.js';
 import { propPlacements, trafficPlacements, naturalDressingPlacements } from './detail3d.js';
 import { localPointToWorld } from './interiorsPlan.js';
-import { linearScaleFor } from './safeZone.js'; // Fase 12.2 — heróis de Priadus escalam em par com worldmarks3d
+import { linearScaleFor } from './safeZone.js'; // Fases 12.2/12.3 — heróis de Priadus/Ckesalth escalam em par com worldmarks3d
 import { trainRoute, seedHashOf } from '../shared/zuTrain.js';
 
 const SQRT1_2 = Math.SQRT1_2;
@@ -614,7 +614,8 @@ export function deriveSolidColliders(layout, scenario) {
       addCircle('hero', 'carnivorousFlora', p.x, p.z, 0.58 * sc, 0, 2.3 * sc);
     }
   } else if (scenario.id === 'Ckesalth') {
-    { const f = { x: -70, z: -130, rot: 0 }; // resort
+    const S = linearScaleFor(scenario.id); // Fase 12.3: posições ×√5, geometria intacta (par com worldmarks3d)
+    { const f = { x: -70 * S, z: -130 * S, rot: 0 }; // resort
       rectIn('hero', 'resortMain', f, 0, 0, 18, 6, 0, 7.1);
       circleIn('hero', 'resortColumn', f, 6, 3.6, 0.45, 0, 3.0);
       rectIn('hero', 'resortRoofSlab', f, -6, 5.5, 6, 4, 0, 0.52, 0.4);
@@ -625,13 +626,13 @@ export function deriveSolidColliders(layout, scenario) {
       rectIn('hero', 'fallenPalm', f, -13, 4, 6.5, 0.55, 0, 0.62, 0.7);
       rectIn('hero', 'fallenPalm', f, 13, -7, 6.5, 0.55, 0, 0.62, -0.5);
     }
-    { const f = { x: 80, z: -50, rot: 0 }; // vilarejo beduíno
+    { const f = { x: 80 * S, z: -50 * S, rot: 0 }; // vilarejo beduíno
       for (const [lx, lz] of [[-8, -3], [6, -5], [11, 7]]) circleIn('hero', 'bedouinTent', f, lx, lz, 2.25, 0, 2.65);
       circleIn('hero', 'bannerPole', f, -4, 4, 0.12, 0, 3.0);
       circleIn('hero', 'palmStump', f, -10, 6, 0.28, 0, 0.52);
       circleIn('hero', 'campfire', f, 0, 0, 0.7, 0, 0.38);
     }
-    { const f = { x: -118, z: 108, rot: 0 }; // refinaria herói
+    { const f = { x: -118 * S - 9, z: 108 * S, rot: 0 }; // refinaria herói (-9 m: colisão c/ caixa do distrito, ver worldmarks3d)
       rectIn('hero', 'pumpjack', f, -4, -4, 2.5, 1.7, 0, 2.6);
       circleIn('hero', 'flareStack', f, 10, 6, 0.72, 0, 12.2);
       circleIn('hero', 'oilTank', f, -8, 6, 1.85, 0, 3.3);
@@ -639,11 +640,12 @@ export function deriveSolidColliders(layout, scenario) {
       rectIn('hero', 'pipeline', f, 0, 0, 6, 0.36, 0, 0.72);
       rectIn('hero', 'pipeline', f, 2, 2, 5, 0.36, 0, 0.72, Math.PI / 2);
     }
-    { const f = { x: 95, z: 130, rot: 0 }; // areia movediça: lápides + palmeira afundada
+    { const f = { x: 95 * S, z: 130 * S, rot: 0 }; // areia movediça: lápides + palmeira afundada
       for (const [lx, lz] of [[-6, -4], [6, 5], [0, 7]]) rectIn('hero', 'gravestone', f, lx, lz, 0.94, 0.22, 0, 1.42);
       rectIn('hero', 'sunkenPalm', f, 3, -2, 4.5, 0.5, 0, 0.9, 0.4);
     }
-    { const f = { x: 72, z: -20, rot: faceSpawn(72, -20) }; // vitrine refinaria
+    { const { at } = corridor(); const p = at(77, 0); // Fase 12.3: vitrine no corredor spawn→centro (par com worldmarks3d)
+      const f = { x: p.x, z: p.z, rot: faceSpawn(p.x, p.z) }; // vitrine refinaria
       floorIn('hero', 'refineryPad', f, 0, 0, 27, 17, 0.32);
       for (const [lx, lz, h, r] of [[-9, -4, 15, 1.15], [-4.5, -5.5, 18, 1.3], [0, -4, 12.5, 1.0]]) {
         circleIn('hero', 'refineryColumn', f, lx, lz, r, 0, h);
