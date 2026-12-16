@@ -20,7 +20,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { populateBootSelectors, bindBootEntry, showBootError, setBootStatus } from '../src/game3d/boot3d.js';
+import { BOOT_SCENARIOS, populateBootSelectors, bindBootEntry, showBootError, setBootStatus } from '../src/game3d/boot3d.js';
+import { SCENARIOS } from '../src/game3d/scenarios.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const main3d = readFileSync(resolve(here, '../src/game3d/main3d.js'), 'utf8');
@@ -103,6 +104,14 @@ test('boot morto: bootstrap liga seletores/botões ANTES de construir o mundo e 
   assert.match(boot, /showBootError/, 'erro de boot tem superfície na tela');
 });
 
-test('boot morto: boot3d.js registrado no mesmo pack do main3d (sem aresta nova entre chunks)', () => {
-  assert.equal(chunks['boot3d.js'], chunks['main3d.js']);
+test('boot morto: boot3d.js no shell leve e BOOT_SCENARIOS espelha o cânone', () => {
+  assert.equal(chunks['boot3d.js'], chunks['bootstrap.js']);
+  const canon = Object.values(SCENARIOS).map(({ id, label, shortLabel, mapLabel }) => ({ id, label, shortLabel, mapLabel }));
+  assert.deepEqual(BOOT_SCENARIOS.map((s) => ({ ...s })), canon);
+  const bootstrap = readFileSync(resolve(here, '../src/game3d/bootstrap.js'), 'utf8');
+  const iPopulate = bootstrap.indexOf('populateBootSelectors');
+  const iBind = bootstrap.indexOf('bindBootEntry');
+  const iImport = bootstrap.indexOf("import('./main3d.js')");
+  assert.ok(iPopulate >= 0 && iPopulate < iImport, 'shell leve popula seletores antes de baixar o runtime');
+  assert.ok(iBind >= 0 && iBind < iImport, 'shell leve liga botões antes de baixar o runtime');
 });
