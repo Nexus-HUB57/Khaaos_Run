@@ -30,6 +30,7 @@ import {
   ZU_TRAIN, COMBAT_UNLOCK_MS,
   zuTrainPhase, canAttackAt, combatUnlockEpoch, canAttackEpoch,
   trainRoute, trainPoseAt, trainPoseAtInto, safeJumpPose, seedHashOf,
+  faceCenterYaw,
 } from './zuTrain.js';
 import { drawZuEvent, zuInteriorDressing, shade } from './zuInterior.js';
 import { ZU_SEAT_ANATOMY, seatBreathAt } from './zuRideFx.js';
@@ -180,7 +181,10 @@ export function convoySlotPose(route, truck, seat, alongOffsetM = 0) {
   const lat = (t - (ZU_CONVOY.TRUCKS - 1) / 2) * ZU_TRAIN.PLATFORM_WAGON_SPACING;
   const x = route.x1 + ux * along + rx * lat;
   const z = route.z1 + uz * along + rz * lat;
-  return { x, z, y: 0, yaw: Math.atan2(-x, -z), truck: t, seat: s };
+  // Fase 12.3 — yaw p/ o CENTRO via faceCenterYaw (convenção frente =
+  // (-sin,-cos)): o atan2(-x,-z) antigo olhava p/ FORA, de costas p/ a
+  // vitrine/centro (mesmo BUG 2 já corrigido no trem; vale Ckesalth+Arukheea).
+  return { x, z, y: 0, yaw: faceCenterYaw(x, z), truck: t, seat: s };
 }
 
 // ---------- grade de assentos da carroceria ----------

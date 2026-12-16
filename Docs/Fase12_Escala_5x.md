@@ -207,7 +207,7 @@ antigo, névoa alucinógena cinza (não verde-clara).
 - **Névoa:** `FogExp2` / linear — a assinatura é névoa densa mas legível,
   nunca tela preta em 1ª pessoa (lição da Fase 4a).
 
-### 6.4 Ckesalth — especificação para a Fase 12.3
+### 6.4 Ckesalth — Fase 12.3 (implementado, worker A: escala/primeiro quadro/colisão)
 
 P1.4: deserto das almas esquecidas — resort em ruína, refinaria, vila
 beduína, areia movediça, lagoas de óleo em chamas.
@@ -220,6 +220,17 @@ beduína, areia movediça, lagoas de óleo em chamas.
   `ringFinal` (95,−95) → **(212,−212)** (Vila Sombria).
 - **Atenção:** o resort hoje é só um muro (auditoria §4) — a ampliação
   constrói o resort, não amplia o muro.
+- **Implementado (worker A):** `WORLD_AREA_SCALE.Ckesalth` 1→5; spawn
+  (125,-80) → **(280,-179)**; heróis (resort/vilarejo/refinaria/lagoa/
+  areia) ×√5 em par visual×collider, geometria intacta; marcos do anel
+  r 458–760 m; âncora da fumaça no flare 5× (-262,9,247,5); vitrine da
+  refinaria relativa ao spawn no corredor spawn→centro (along 77,
+  lateral 0 — o offset integral punha o centro a 22,5° do eixo do slot
+  real; medido 8,3° do slot e da TPS, retrato 9:16 dentro, zero
+  oclusão de cenário; refinaria herói com -9 m de colisão p/ não nascer
+  dentro da caixa fixa do distrito); yaw do comboio corrigido p/ o centro
+  (`faceCenterYaw`, vale Ckesalth+Arukheea). Detalhe e números em
+  `Docs/Ckesalth_Deserto_5x.md`.
 
 ### 6.5 Arukheea — especificação para a Fase 12.4
 
@@ -260,7 +271,7 @@ baleia, cemitério das baleias, helicóptero de fuga.
 
 ## 8. O que ficou pendente
 
-1. **Fases 12.3–12.4 — Ckesalth e Arukheea** (12.1 Barburhen e 12.2 Priadus implementadas). Cada um: `WORLD_AREA_SCALE`
+1. **Fase 12.4 — Arukheea** (12.1 Barburhen, 12.2 Priadus e 12.3 Ckesalth implementadas). Cada um: `WORLD_AREA_SCALE`
    1→5 + o checklist do §4 + os marcos da §6 (incluindo o inventário
    canônico ausente — bunkers/tanques/hospitais em Barburhen, templo
    Angkor em Priadus, resort em Ckesalth, prisão/fábrica em Arukheea).
