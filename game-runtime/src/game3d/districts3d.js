@@ -21,8 +21,8 @@
 //  - QUALIDADE: density vem do tier (quality3d.dressingFactor).
 import * as THREE from 'three';
 import { SeededRng } from '../shared/rng.js';
-import { districtDressing, sectorCoverPlacements, SECTOR_COVER_MIX, DRESSING_SCALE } from './districtsPlan.js';
-export { districtDressing, sectorCoverPlacements, SECTOR_COVER_MIX, SOLID_DRESSING_TYPES, DRESSING_SCALE } from './districtsPlan.js';
+import { districtDressing, sectorCoverPlacements, SECTOR_COVER_MIX, CIGKV_SECTOR_COVER_MIX, cigkvSilhouetteKit, DRESSING_SCALE } from './districtsPlan.js';
+export { districtDressing, sectorCoverPlacements, SECTOR_COVER_MIX, CIGKV_SECTOR_COVER_MIX, cigkvSilhouetteKit, SOLID_DRESSING_TYPES, DRESSING_SCALE } from './districtsPlan.js';
 import { mergeGeoms, floraTexture } from './vegetation3d.js'; // identidade: micro-dressing fundido + flora texturizada
 import { frustumPrism } from './prisms3d.js';
 import { Emitter, getSharedParticles, bindParticleTicker } from './particles3d.js';
@@ -279,7 +279,11 @@ const BUILDERS = {
   },
   tirerow(m) {
     const g = new THREE.Group();
-    const geo = new THREE.TorusGeometry(.36, .16, 8, 14);
+    // Onda 2/C2+D1: segmentos do toro 8×14 -> 6×12 e fileira fundida num
+    // mesh só — pneu deitado com bump de borracha lê igual a distância de
+    // jogo e devolve ~1,9k tris + 3 draws/fileira p/ financiar a
+    // cobertura de setor e o kit de silhueta dentro do teto Low.
+    const geo = new THREE.TorusGeometry(.36, .16, 6, 12);
     for (let i = 0; i < 4; i++) {
       const t = new THREE.Mesh(geo, m.rubber);
       t.position.set(-1.35 + i * .9, .18, (i % 2 ? .06 : -.06));
@@ -287,7 +291,7 @@ const BUILDERS = {
       t.castShadow = t.receiveShadow = true;
       g.add(t);
     }
-    return g;
+    return mergeStaticByMaterial(g);
   },
   bleacher(m) {
     // C1 (escala humana): 3 fileiras reais de arquibancada — espelho de
@@ -302,7 +306,7 @@ const BUILDERS = {
       step.castShadow = step.receiveShadow = true;
       g.add(step);
     }
-    return g;
+    return mergeStaticByMaterial(g); // Onda 2: 3 fileiras, 1 draw
   },
   fanunit(m) {
     // C1: exaustor industrial em escala — base r1,3, aro r1,1 a 1,4 m
@@ -311,20 +315,26 @@ const BUILDERS = {
     const g = new THREE.Group();
     const base = new THREE.Mesh(new THREE.CylinderGeometry(baseR - .1, baseR, .6, 12), m.steel);
     base.position.y = .3; base.castShadow = base.receiveShadow = true;
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(rimR, .08, 8, 18), m.steel);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(rimR, .08, 6, 14), m.steel); // Onda 2: aro 8×18 -> 6×14 (financia o teto Low)
     rim.position.y = rimY; rim.rotation.x = Math.PI / 2;
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, .34, 8), m.rust);
     hub.position.y = rimY;
     g.add(base, rim, hub);
     const blades = new THREE.Group();
+    // Onda 2: pás fundidas num mesh só dentro do rotor (gira igual, 1 draw)
+    const bladeGeos = [];
     for (let i = 0; i < 4; i++) {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(.92, .05, .3), m.steel);
-      b.position.set(Math.cos(i * Math.PI / 2) * .6, rimY, Math.sin(i * Math.PI / 2) * .6);
-      b.rotation.y = -i * Math.PI / 2 + Math.PI / 4;
-      b.castShadow = true;
-      blades.add(b);
+      const geo = new THREE.BoxGeometry(.92, .05, .3);
+      geo.applyMatrix4(new THREE.Matrix4()
+        .makeRotationY(-i * Math.PI / 2 + Math.PI / 4)
+        .setPosition(Math.cos(i * Math.PI / 2) * .6, rimY, Math.sin(i * Math.PI / 2) * .6));
+      bladeGeos.push(geo);
     }
+    const bladeMesh = new THREE.Mesh(mergeGeoms(bladeGeos), m.steel);
+    bladeMesh.castShadow = true;
+    blades.add(bladeMesh);
     blades.userData.spin = true; // animator gira o rotor
+    mergeStaticByMaterial(g); // base+aro (aço) e hub (ferrugem): 2 draws
     g.add(blades);
     g.userData.rotor = blades;
     return g;
@@ -1295,7 +1305,6 @@ const BUILDERS = {
       g.add(root);
     }
     // galhos primários espalhados (cânon: "galhos bem espalhados")
-    const canopy = [];
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2 + variant;
       const branch = new THREE.Mesh(new THREE.CylinderGeometry(.07, .13, 2.6, 5), m.oakTrunk);
@@ -1307,13 +1316,15 @@ const BUILDERS = {
       blob.position.set(Math.cos(a) * 2.1, 5.3 + (i % 2) * 1.1, Math.sin(a) * 2.1);
       blob.scale.y = .72;
       blob.castShadow = true;
-      g.add(blob); canopy.push(blob);
+      g.add(blob);
     }
     const top = new THREE.Mesh(new THREE.SphereGeometry(1.5, 8, 6), m.oakCanopy);
     top.position.y = 7.4; top.scale.y = .8; top.castShadow = true;
     g.add(top);
-    g.userData.canopy = canopy;
-    return g;
+    // Onda 2/C2+D1: árvore antiga fundida por material (tronco/copa) —
+    // eram 16 meshes/árvore (160 draws nas 10 do Parque); mesma geometria
+    // e sombras, 2 draws/árvore. É a maior devolução de draws da frente.
+    return mergeStaticByMaterial(g);
   },
 
   // ════════ T74 — canon W3/W4/CIGKV (README 1:1, reconciliado da VPS) ════════
@@ -1670,7 +1681,7 @@ const BUILDERS = {
         g.add(wire);
       }
     }
-    return g;
+    return mergeStaticByMaterial(g); // Onda 2: postes+arame fundidos por material
   },
 
   // PONTE DETERIORADA (W2 — DOCX: "pontes em deterioração" do lago): dois
@@ -1870,17 +1881,19 @@ function sectorCoverTexture() {
   return _coverTex;
 }
 
-function buildSectorCover(layout, q) {
-  const spots = sectorCoverPlacements(layout, { density: q.dressingFactor ?? 1 });
+function buildSectorCover(layout, q, scenarioId = 'Barburhen') {
+  const spots = sectorCoverPlacements(layout, { density: q.dressingFactor ?? 1, scenarioId });
   if (!spots.length) return null;
   const geo = new THREE.PlaneGeometry(2, 2);
   const mat = new THREE.MeshStandardMaterial({
-    map: sectorCoverTexture(), transparent: true, opacity: .74,
+    // CIGKV em fim de tarde dourado: opacidade menor p/ a cobertura ler
+    // como desgaste do chão claro, não mancha pintada (Barburhen .74)
+    map: sectorCoverTexture(), transparent: true, opacity: scenarioId === 'CIGKV' ? .62 : .74,
     depthWrite: false, roughness: .97, metalness: 0,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
   const im = new THREE.InstancedMesh(geo, mat, spots.length);
-  im.name = 'barburhen-sector-cover';
+  im.name = `${scenarioId.toLowerCase()}-sector-cover`;
   const dummy = new THREE.Object3D();
   spots.forEach((p, i) => {
     dummy.position.set(p.x, .014 + (i % 7) * .0008, p.z);
@@ -1895,6 +1908,47 @@ function buildSectorCover(layout, q) {
   im.receiveShadow = true;
   im.userData.spots = spots;
   return im;
+}
+
+// ============================================================================
+// KIT DE SILHUETA CIGKV (Onda 2/C2): plinto + cornija + parapeto fundidos
+// num mesh de concreto gasto e telhados de duas águas fundidos num mesh de
+// madeira envelhecida — 2 draws no total p/ todas as estruturas grandes,
+// ~780 tris. O plano puro (cigkvSilhouetteKit, districtsPlan) deriva das
+// estruturas do layout; aqui só materializa. Sem collider novo: plinto é
+// rodapé de tornozelo (≤0,18 m/lado) e o resto vive acima do avatar/topo.
+function buildSilhouetteKit(layout, m) {
+  const pieces = cigkvSilhouetteKit(layout);
+  if (!pieces.length) return null;
+  const group = new THREE.Group();
+  group.name = 'cigkv-silhouette-kit';
+  const boxGeos = [], roofGeos = [];
+  for (const piece of pieces) {
+    const geo = piece.piece === 'gable'
+      ? frustumPrism({ wB: piece.w, wT: piece.topW, lB: piece.d, lT: piece.topD, h: piece.h })
+      : new THREE.BoxGeometry(piece.w, piece.h, piece.d);
+    geo.applyMatrix4(new THREE.Matrix4()
+      .makeRotationY(piece.rot)
+      .setPosition(piece.x, piece.y, piece.z));
+    (piece.piece === 'gable' ? roofGeos : boxGeos).push(geo);
+  }
+  if (boxGeos.length) {
+    const trim = new THREE.Mesh(mergeGeoms(boxGeos), m.concrete);
+    trim.name = 'cigkv-silhouette-trim'; // plinto/cornija/parapeto
+    trim.castShadow = trim.receiveShadow = true;
+    group.add(trim);
+  }
+  if (roofGeos.length) {
+    const roofMat = m.officerRoof
+      ? weatheredTint(m.officerRoof[0], '#96754e')
+      : m.woodDark;
+    const roofs = new THREE.Mesh(mergeGeoms(roofGeos), roofMat);
+    roofs.name = 'cigkv-silhouette-roofs'; // telhados de duas águas
+    roofs.castShadow = roofs.receiveShadow = true;
+    group.add(roofs);
+  }
+  group.userData.pieces = pieces;
+  return group;
 }
 
 // materiais de patch por tipo
@@ -2282,13 +2336,31 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
     });
   }
 
-  // IDENTIDADE 2026-12-13 — cobertura de solo por setor (só Barburhen)
-  if (scenario.id === 'Barburhen') {
-    const cover = buildSectorCover(layout, q);
+  // IDENTIDADE 2026-12-13 — cobertura de solo por setor (Barburhen);
+  // Onda 2/D1 (2026-12-16) — o CIGKV 5× ganha a mesma camada com mistura
+  // própria (Pátio limpo sem vegetação, Terminal ZEX sem cobertura) e o
+  // kit de silhueta C2 sobre as estruturas grandes. Família nova total:
+  // 3 draws (1 cobertura instanciada + 2 kit fundido), financiada pelas
+  // fusões/segmentos devolvidos nos builders do dressing (draws e tris
+  // líquidos negativos no tier low — medido no teste da frente).
+  let sectorCoverCount = 0;
+  let silhouettePieces = [];
+  if (scenario.id === 'Barburhen' || scenario.id === 'CIGKV') {
+    const cover = buildSectorCover(layout, q, scenario.id);
     if (cover) {
       dressing.add(cover);
       scene.userData.sectorCover = cover;
       scene.userData.sectorCoverCount = cover.count;
+      sectorCoverCount = cover.count;
+    }
+  }
+  if (scenario.id === 'CIGKV') {
+    const kit = buildSilhouetteKit(layout, m);
+    if (kit) {
+      dressing.add(kit);
+      silhouettePieces = kit.userData.pieces;
+      scene.userData.silhouetteKit = kit;
+      scene.userData.silhouetteKitCount = silhouettePieces.length;
     }
   }
 
@@ -2298,6 +2370,8 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
     animators,
     placements,
     group: dressing,
+    sectorCoverCount,
+    silhouettePieces,
   };
   scene.userData.districtDressing = registry;
   return registry;
