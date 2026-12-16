@@ -1970,7 +1970,12 @@ export function complexionTexture(skin = '#d9a06b', expression = 'neutral') {
 }
 
 // ---- estrada com faixas (central amarela tracejada + bordas brancas) ----
-function roadCanvas(degraded = false, worn = false) {
+// B1 (Missão CIGKV): lanes:false = mesmo asfalto gasto SEM pintura viária —
+// é o material da praça central, que antes reusava a textura da estrada em
+// repeat 7×7 e virava grade de faixas. O tile longitudinal da pista é 9 m
+// (UV métrico em world3d buildRoads): 2 traços por tile, traço worn de
+// 72 px = 2,53 m com vão de 1,97 m — escala real, texel/m 28,4.
+function roadCanvas(degraded = false, worn = false, { lanes = true } = {}) {
   const [c, x] = canvas(256);
   x.fillStyle = '#37383c'; x.fillRect(0, 0, 256, 256);
   // agregado
@@ -2037,34 +2042,53 @@ function roadCanvas(degraded = false, worn = false) {
       x.beginPath(); x.arc(random() * 256, random() * 256, 5 + random() * 16, 0, 7); x.fill();
     }
   }
-  // bordas brancas (apagadas na cidade fantasma)
-  x.fillStyle = degraded ? 'rgba(206,202,188,.3)' : worn ? 'rgba(222,218,202,.48)' : 'rgba(228,226,216,.75)';
-  x.fillRect(6, 0, 4, 256); x.fillRect(246, 0, 4, 256);
-  if (worn) { // pintura comida em trechos, não faixa de maquete
-    for (let i = 0; i < 90; i++) {
-      x.fillStyle = `rgba(55,56,60,${.3 + random() * .45})`;
-      x.fillRect(random() < .5 ? 5 + random() * 6 : 245 + random() * 6, random() * 256, 2 + random() * 4, 3 + random() * 12);
+  if (lanes) {
+    // bordas brancas (apagadas na cidade fantasma) — 4 px ≈ 12 cm na pista de 7,5 m
+    x.fillStyle = degraded ? 'rgba(206,202,188,.3)' : worn ? 'rgba(222,218,202,.48)' : 'rgba(228,226,216,.75)';
+    x.fillRect(6, 0, 4, 256); x.fillRect(246, 0, 4, 256);
+    if (worn) { // pintura comida em trechos, não faixa de maquete
+      for (let i = 0; i < 90; i++) {
+        x.fillStyle = `rgba(55,56,60,${.3 + random() * .45})`;
+        x.fillRect(random() < .5 ? 5 + random() * 6 : 245 + random() * 6, random() * 256, 2 + random() * 4, 3 + random() * 12);
+      }
     }
-  }
-  // faixa central amarela tracejada (gasta e interrompida se degradada/worn)
-  x.fillStyle = degraded ? 'rgba(186,152,52,.38)' : worn ? 'rgba(198,164,58,.56)' : 'rgba(214,178,52,.85)';
-  for (let y = 0; y < 256; y += 64) {
-    if (degraded && random() < .35) continue;
-    if (worn && random() < .18) continue;
-    x.fillRect(124, y + ((degraded || worn) ? random() * 8 : 0), 8, degraded ? 24 : worn ? 30 : 36);
-  }
-  if (worn) {
-    for (let i = 0; i < 60; i++) {
-      x.fillStyle = `rgba(55,56,60,${.28 + random() * .4})`;
-      x.fillRect(123 + random() * 10, random() * 256, 2 + random() * 5, 2 + random() * 9);
+    // faixa central amarela tracejada: 2 traços por tile de 9 m (traço
+    // worn 72 px = 2,53 m, degradado 56 px = 1,97 m, limpo 80 px = 2,81 m)
+    x.fillStyle = degraded ? 'rgba(186,152,52,.38)' : worn ? 'rgba(198,164,58,.56)' : 'rgba(214,178,52,.85)';
+    for (let y = 0; y < 256; y += 128) {
+      if (degraded && random() < .3) continue;
+      if (worn && random() < .12) continue;
+      x.fillRect(124, y + ((degraded || worn) ? random() * 8 : 0), 8, degraded ? 56 : worn ? 72 : 80);
+    }
+    if (worn) {
+      for (let i = 0; i < 60; i++) {
+        x.fillStyle = `rgba(55,56,60,${.28 + random() * .4})`;
+        x.fillRect(123 + random() * 10, random() * 256, 2 + random() * 5, 2 + random() * 9);
+      }
     }
   }
   noise(x, 256, 0.06);
   return c;
 }
 export function roadMaterial({ degraded = false, worn = false } = {}) {
-  return memo(degraded ? 'road-degraded' : worn ? 'road-worn' : 'road',
-    () => pbr(roadCanvas(degraded, worn), { repeat: 1, rough: degraded ? .94 : worn ? .9 : .88, strength: degraded ? 1.9 : worn ? 1.75 : 1.5 }));
+  return memo(degraded ? 'road-degraded' : worn ? 'road-worn' : 'road', () => {
+    const m = pbr(roadCanvas(degraded, worn), { repeat: 1, rough: degraded ? .94 : worn ? .9 : .88, strength: degraded ? 1.9 : worn ? 1.75 : 1.5 });
+    m.userData.lanes = true;
+    return m;
+  });
+}
+
+// Praça central do CIGKV: o MESMO asfalto gasto da via militar (rachadura/
+// lama/mancha úmida) sem nenhuma pintura de faixa. Canvas 256² idêntico em
+// custo ao clone que existia antes; repeat 7 no disco de Ø68 m = tile de
+// 9,7 m, texel/m 26,4 — mesma escala de detalhe da pista (tile 9 m).
+export function wornPlazaMaterial(repeat = 7) {
+  return memo(`plaza-worn:${repeat}`, () => {
+    const m = pbr(roadCanvas(false, true, { lanes: false }),
+      { repeat, rough: .9, strength: 1.75 });
+    m.userData.lanes = false;
+    return m;
+  });
 }
 
 // ---- calçada (lajes de concreto com juntas) ----
@@ -2132,12 +2156,14 @@ export function sidewalkMaterial({ degraded = false, worn = false } = {}) {
 }
 
 // ---- faixa de pedestre (alpha) ----
+// B1: 2 zebras por tile e UV 2×/0,5× no plano de 6,9×2,4 m (world3d) —
+// mesmo desenho final (4 zebras de ~0,86 m), texel/m 37,1 × 26,7 no gate.
 export function crosswalkTexture() {
   return memo('crosswalk', () => {
     const [c, x] = canvas(128);
     x.clearRect(0, 0, 128, 128);
     x.fillStyle = 'rgba(226,222,210,.82)';
-    for (let i = 8; i < 128; i += 32) x.fillRect(i, 0, 16, 128);
+    for (let i = 8; i < 128; i += 64) x.fillRect(i, 0, 32, 128);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     return t;
