@@ -41,6 +41,28 @@ export const SOLID_DRESSING_TYPES = new Set([
 ]);
 
 /**
+ * ESCALA HUMANA do dressing identitário (Missão CIGKV, Onda 1 frente C1,
+ * 2026-12-16): SSOT pura das dimensões-base (s=1) consumida pelo builder
+ * visual (districts3d) E pela tabela de colliders (colliders3d) — paridade
+ * collider↔visual por construção, não por cópia de números.
+ * Referência: avatar ~1,8 m; porta ≥2,0 m mesmo no s mínimo do placement
+ * (officerhouse sMin 0,95 × porta 2,15 = 2,04 m); casa dos oficiais na
+ * MESMA escala da vitrine do spawn (worldmarks3d officerHouse: 5×3×4 m,
+ * porta 2,06 m) — antes o distrito usava miniatura 3,2×1,9×2,4 m com
+ * porta de 1,45 m, tenda de 1,7 m (abaixo da cabeça do avatar) e
+ * arquibancada de 0,94 m: o efeito casa-de-boneca do diagnóstico.
+ * tent/fanunit são builders compartilhados (Ckesalth/Barburhen): a escala
+ * humana vale nos outros mundos também, sem tipo novo.
+ */
+export const DRESSING_SCALE = Object.freeze({
+  officerhouse: Object.freeze({ w: 5, h: 3.1, d: 4, doorW: .95, doorH: 2.15, roofTop: 4.45 }),
+  tent: Object.freeze({ w: 3.2, d: 4.2, h: 2.4 }),
+  bleacher: Object.freeze({ w: 5.4, rowD: .85, rise: .45, rows: 3 }),
+  holowall: Object.freeze({ w: 2.6, panelH: 1.7, centerY: 1.55, baseR: .6 }),
+  fanunit: Object.freeze({ baseR: 1.3, rimR: 1.1, rimY: 1.4, top: 1.52 }),
+});
+
+/**
  * Kits de cenário por distrito. Cada entrada: quantos itens de cada tipo o
  * distrito recebe (× density). Tipos exclusivos por cenário garantem leitura
  * de identidade imediata (teste de exclusividade cruzada).
@@ -271,7 +293,7 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
         machinery: { sMin: .9, sMax: 1.15, size: 1.9, gap: 7 },
         stall: { sMin: .9, sMax: 1.1, size: 1.6, gap: 6 },
         dune: { sMin: 1.1, sMax: 1.7, size: 2.4, gap: 8 },
-        tent: { sMin: .9, sMax: 1.2, size: 1.6, gap: 6 },
+        tent: { sMin: .9, sMax: 1.2, size: 2.1, gap: 7 }, // C1: pegada 3,2×4,2 (DRESSING_SCALE)
         walkway: { sMin: .9, sMax: 1.1, size: 2.4, gap: 7 },
         minecart: { sMin: 1, sMax: 1, size: 2.2, gap: 8 },
         // Fase 31 — grandes marcos da diretiva W1-W4
@@ -303,13 +325,15 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
         prisonkeep: { sMin: 1, sMax: 1, size: 2.4, gap: 10 },   // torre da Prisão W4
         heli: { sMin: 1, sMax: 1, size: 2.4, gap: 9 },          // helicóptero de fuga W4
         whalefactory: { sMin: 1, sMax: 1, size: 3.0, gap: 10 }, // fábrica de óleo W4
-        holowall: { sMin: .95, sMax: 1.15, size: 1.9, gap: 6 }, // parede holográfica CIGKV
+        holowall: { sMin: .95, sMax: 1.15, size: 2.0, gap: 6 }, // parede holográfica CIGKV (C1: painel 2,6 m)
+        bleacher: { sMin: .95, sMax: 1.15, size: 2.8, gap: 7 }, // C1: arquibancada 5,4 m × 3 fileiras de 0,45
+        fanunit: { sMin: .95, sMax: 1.15, size: 1.7, gap: 6 },  // C1: base r1,3
         // F66 — DOCX de referência: coreto/bancos/grama W1, casas dos oficiais
         // CIGKV, cerca em curto W4, corpo apodrecendo W1/W2/W3
         gazebo: { sMin: 1, sMax: 1, size: 2.6, gap: 12 },
         brokenbench: { sMin: .9, sMax: 1.1, size: 1.4, gap: 5 },
         grasstuft: { sMin: .7, sMax: 1.3, size: .5, gap: 2.2 },
-        officerhouse: { sMin: .95, sMax: 1.1, size: 3.2, gap: 12 },
+        officerhouse: { sMin: .95, sMax: 1.1, size: 3.3, gap: 14 }, // C1: casa 5×4 m (vitrine), porta ≥2,04 m no sMin
         officerfence: { sMin: .9, sMax: 1.1, size: 1.8, gap: 5.5 }, // #523: cerca baixa da vila (sem collider, como no teste F66)
         barbwire: { sMin: 1, sMax: 1.1, size: 2.4, gap: 8 },
         rotcorpse: { sMin: .9, sMax: 1.1, size: 1.6, gap: 5 },

@@ -61,8 +61,8 @@ test('Fase 3 · paleta P1.2: chão de barro rachado, névoa verde-ácida, céu c
   assert.equal(scene.userData.lighting.exposure, 1.08, 'exposição levemente subexposta');
   // o dia claro do CIGKV (opção A, travada pelo Lucas) NÃO muda
   assert.equal(SCENARIOS.CIGKV.groundTint, '#8a6f4d', 'CIGKV segue terra/lama');
-  assert.equal(SCENARIOS.CIGKV.fogColor, '#b8ccd9', 'CIGKV segue névoa clara');
-  assert.equal(SCENARIOS.CIGKV.sky.top, '#5b9bd5', 'CIGKV segue céu azul de dia claro');
+  assert.equal(SCENARIOS.CIGKV.fogColor, '#d8af82', 'CIGKV névoa dourada de fim de tarde (Lucas 2026-12-16)');
+  assert.equal(SCENARIOS.CIGKV.sky.top, '#4a6fa5', 'CIGKV zênite azul-aço de fim de tarde (Lucas 2026-12-16)');
 });
 
 test('Fase 3 · perfil de luz: fim de manhã nublada, não golden hour', () => {
@@ -77,8 +77,8 @@ test('Fase 3 · perfil de luz: fim de manhã nublada, não golden hour', () => {
     assert.ok(lightingProfile(id), `${id}: perfil próprio presente`);
   }
   // CIGKV segue dia claro (opção A)
-  assert.equal(lightingProfile('CIGKV').sunColor, '#fff3e0', 'CIGKV segue sol alto e branco');
-  assert.equal(lightingProfile('CIGKV').exposure, 1.26, 'CIGKV segue exposição neutra-alta');
+  assert.equal(lightingProfile('CIGKV').sunColor, '#ffb066', 'CIGKV sol quente de fim de tarde (Lucas 2026-12-16)');
+  assert.equal(lightingProfile('CIGKV').exposure, 1.22, 'CIGKV exposição de fim de tarde (Lucas 2026-12-16)');
 });
 
 // ---------- heróis: presença e contagens ----------

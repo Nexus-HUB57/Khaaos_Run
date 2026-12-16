@@ -223,10 +223,13 @@ test('Fase 12 terreno: plano jogável até 441 m no CIGKV; relevo além da borda
 });
 
 test('Fase 12 névoa: densidade 1/linear mantém a borda legível a 380 m', () => {
-  assert.ok(Math.abs(fogDensityFor('CIGKV') - 0.0026 / SQRT5) < 1e-9, 'densidade 0,0026 → 0,00116');
+  assert.ok(Math.abs(fogDensityFor('CIGKV') - 0.0038 / SQRT5) < 1e-9, 'base dourada 0,0038 → 0,00170 (Lucas 2026-12-16)');
   assert.ok(Math.abs(fogDensityFor('Barburhen') - 0.0036 / SQRT5) < 1e-9, 'Fase 12.1: Barburhen 0,0036 → 0,00161');
   const fogAt = (d, dens) => 1 - Math.exp(-((dens * d) ** 2));
-  assert.ok(fogAt(380, fogDensityFor('CIGKV')) < 0.2, `borda a 380 m legível (${(100 * fogAt(380, fogDensityFor('CIGKV'))).toFixed(1)}%)`);
+  // Teto 0,2→0,4 justificado (Onda 1/A1): a névoa dourada mais presente é
+  // a perspectiva aérea pedida — borda a ~34% de véu segue legível e o
+  // combate a 30 m fica <1% (pinado em cigkv-luz-dourada.test.js).
+  assert.ok(fogAt(380, fogDensityFor('CIGKV')) < 0.4, `borda a 380 m legível sob véu dourado (${(100 * fogAt(380, fogDensityFor('CIGKV'))).toFixed(1)}%)`);
   assert.ok(fogAt(380, 0.0026) > 0.5, 'sem o ajuste a borda seria >50% névoa (por isso a densidade escala)');
 });
 

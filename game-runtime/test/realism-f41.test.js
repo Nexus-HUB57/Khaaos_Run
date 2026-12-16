@@ -39,7 +39,10 @@ test('perfis de luz: cada cenário tem perfil próprio, congelado e completo', (
       assert.ok(k in lp, `${id}.${k} presente`);
     }
     assert.equal(Object.isFrozen(lp), true, `${id} congelado`);
-    assert.ok(lp.sunIntensity >= 1.8 && lp.sunIntensity <= 2.8, `${id}: sol plausível (${lp.sunIntensity})`);
+    // Teto 2,8→3,8 (Onda 1/A1, Lucas 2026-12-16): o sol dourado do CIGKV
+    // sobe p/ 3,7 MAS os fills caem — irradiância total do iluminado cai
+    // (5,45→5,30); é redistribuição p/ contraste ≥3:1, não cena mais clara.
+    assert.ok(lp.sunIntensity >= 1.8 && lp.sunIntensity <= 3.8, `${id}: sol plausível (${lp.sunIntensity})`);
     assert.ok(lp.exposure >= 1.0 && lp.exposure <= 1.4, `${id}: exposição ACES plausível (${lp.exposure})`);
     assert.ok(lp.envIntensity >= .3 && lp.envIntensity <= .8, `${id}: IBL plausível (${lp.envIntensity})`);
     assert.ok(lp.shadowBias < 0 && lp.shadowBias > -0.001, `${id}: bias negativo contido (${lp.shadowBias})`);
@@ -56,9 +59,9 @@ test('perfis distintos entre mundos — fim da régua quente única', () => {
   // noite gélida é a mais escura; o deserto (Ckesalth) é o mais exposto.
   // Fase 5 (errata p. 38): Arukheea NÃO é deserto — é porto cinza encoberto,
   // luz fria e difusa, MENOS exposta que o dia claro do CIGKV.
-  assert.ok(lightingProfile('Priadus').exposure < lightingProfile('CIGKV').exposure, 'Priadus (noite) < CIGKV (dia claro)');
-  assert.ok(lightingProfile('Ckesalth').exposure > lightingProfile('CIGKV').exposure, 'Ckesalth (deserto) > CIGKV (dia claro)');
-  assert.ok(lightingProfile('Arukheea').exposure < lightingProfile('CIGKV').exposure, 'Arukheea (porto cinza) < CIGKV (dia claro)');
+  assert.ok(lightingProfile('Priadus').exposure < lightingProfile('CIGKV').exposure, 'Priadus (noite) < CIGKV (fim de tarde)');
+  assert.ok(lightingProfile('Ckesalth').exposure > lightingProfile('CIGKV').exposure, 'Ckesalth (deserto) > CIGKV (fim de tarde)');
+  assert.ok(lightingProfile('Arukheea').exposure < lightingProfile('CIGKV').exposure, 'Arukheea (porto cinza) < CIGKV (fim de tarde)');
 });
 
 test('cenário desconhecido cai na baseline violeta sem explodir', () => {
@@ -75,12 +78,13 @@ test('Fase 3 (P1.2): Barburhen troca o golden hour F7 pelo nublado frio', () => 
   assert.equal(b.backIntensity, 0.4, 'back frio');
   assert.equal(b.sunColor, '#e6ede8', 'cor do sol branco-frio (era âmbar #f0c7a2)');
   assert.equal(b.exposure, 1.08, 'exposição levemente subexposta (P1.2)');
-  // Errata P1 (opção A, Lucas 2026-12-06): o CIGKV NÃO é mais o crepúsculo
-  // violeta — é dia claro com poças e lama. Os valores históricos (sol 2.35,
-  // hemi 1.18) vivem agora só no `default`, p/ cenários desconhecidos.
+  // Lucas 2026-12-16 (Missão CIGKV Onda 1/A1): fim de tarde dourado
+  // supersede o dia claro da errata P1 — sol quente dominante e fills
+  // cortados (razão sombra ≥3:1 pinada em cigkv-luz-dourada.test.js).
+  // Os valores históricos (sol 2.35, hemi 1.18) vivem só no `default`.
   const d = lightingProfile('CIGKV');
-  assert.equal(d.sunIntensity, 2.6, 'sol CIGKV de dia claro (errata P1)');
-  assert.equal(d.hemiIntensity, 1.25, 'hemisfério CIGKV de dia claro');
+  assert.equal(d.sunIntensity, 3.7, 'sol quente de fim de tarde');
+  assert.equal(d.hemiIntensity, 0.7, 'hemisfério azul-frio reduzido');
   const def = lightingProfile('Mundo-Futuro-99');
   assert.equal(def.sunIntensity, 2.35, 'baseline violeta histórica preservada no default');
   assert.equal(def.hemiIntensity, 1.18, 'hemisfério histórico preservado no default');

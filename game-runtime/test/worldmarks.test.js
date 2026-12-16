@@ -385,12 +385,12 @@ test('Fase 2.1 · CIGKV: marcos heróis nunca são cullados; anel em pé; holowa
   assert.ok(holo.material.opacity >= .5, `holowall opaca o bastante (opacity ${holo.material.opacity})`);
 });
 
-test('Errata P1 · CIGKV: perfil de luz de DIA CLARO (opção A), não crepúsculo violeta', () => {
+test('Lucas 2026-12-16 · CIGKV: perfil de FIM DE TARDE DOURADO, não crepúsculo violeta', () => {
   const lp = lightingProfile('CIGKV');
-  assert.equal(lp.sunColor, '#fff3e0', 'sol alto e branco, não âmbar de fim de tarde');
-  assert.equal(lp.sunIntensity, 2.6, 'sol forte de dia claro');
-  assert.equal(lp.hemiSky, '#bcd6ea', 'hemisfério azul claro');
-  assert.equal(lp.hemiGround, '#8a6f4d', 'rebatida de terra/lama');
+  assert.equal(lp.sunColor, '#ffb066', 'sol quente de fim de tarde');
+  assert.equal(lp.sunIntensity, 3.7, 'sol dominante (razão sombra ≥3:1)');
+  assert.equal(lp.hemiSky, '#7d94b8', 'hemisfério azul-frio (sombra complementar)');
+  assert.equal(lp.hemiGround, '#6e5638', 'rebatida quente de terra/lama');
   assert.notEqual(lp.sunColor, '#ffc98f', 'não é mais o sol âmbar do crepúsculo violeta');
   // cenários desconhecidos seguem na baseline violeta histórica
   assert.equal(lightingProfile('DESCONHECIDO').sunColor, '#ffc98f', 'default preservado');
