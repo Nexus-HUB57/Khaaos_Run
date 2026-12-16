@@ -88,9 +88,13 @@ test('fauna F48: térmicos de carniça ancorados nas zonas de carniça (não no 
   assert.ok(vultures.length >= 1, 'banda de abutres presente');
   for (const v of vultures) {
     assert.ok(v.x !== 0 || v.z !== 0, 'banda ancorada na zona de carniça (não no 0,0)');
-    assert.ok(v.height >= 24 && v.height <= 40, `altitude de térmico (${v.height.toFixed(1)} m)`);
+    // Fase 12.3: a banda da vitrine gira BAIXO sobre o corredor do comboio
+    // (primeiro quadro); as do Cemitério mantêm o térmico alto canônico.
+    if (v.showcase) assert.ok(v.height <= 20, `vitrine em térmico baixo (${v.height.toFixed(1)} m)`);
+    else assert.ok(v.height >= 24 && v.height <= 40, `altitude de térmico (${v.height.toFixed(1)} m)`);
     assert.ok(v.orbit >= 12 && v.orbit <= 26, `raio de círculo de espera (${v.orbit.toFixed(1)} m)`);
   }
+  assert.ok(vultures.some((v) => !v.showcase), 'Cemitério de Areia mantém banda própria');
   // W4 — aves carnicentas em círculo BAIXO (esperando a carcaça)
   const arukheeaPlacements = faunaPlacements(getWorldLayout('FAUNA-F48-W4', 'Arukheea'), 'Arukheea');
   const carrions = arukheeaPlacements.items.filter((p) => p.kind === 'carrionbird');

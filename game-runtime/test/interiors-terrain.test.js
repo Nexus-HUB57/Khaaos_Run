@@ -76,14 +76,14 @@ test('terreno: contínuo (sem degraus) na rampa da borda', () => {
 
 test('terreno: perfis por mundo (Ckesalth dunes ≫ Barburhen planície; cantos mais altos)', () => {
   let maxCke = 0, maxBarb = 0;
-  for (let x = -220; x <= 220; x += 4) for (let z = -220; z <= 220; z += 4) {
+  for (let x = -520; x <= 520; x += 8) for (let z = -520; z <= 520; z += 8) { // Fase 12.3: platô 5× (flat 441) — amostrar além dele
     maxCke = Math.max(maxCke, terrainHeightAt(x, z, 'Ckesalth'));
     maxBarb = Math.max(maxBarb, terrainHeightAt(x, z, 'Barburhen'));
   }
   assert.ok(maxCke > maxBarb * 2, `Ckesalth (${maxCke.toFixed(1)}) deveria superar Barburhen (${maxBarb.toFixed(1)})`);
   // cristas cheias nos cantos (far term) vs. platô moderado nas bordas retas
-  const corner = terrainHeightAt(216, 216, 'Ckesalth');
-  const edge = terrainHeightAt(0, 216, 'Ckesalth');
+  const corner = terrainHeightAt(483, 483, 'Ckesalth'); // Fase 12.3: 216×√5
+  const edge = terrainHeightAt(0, 483, 'Ckesalth');
   assert.ok(corner > edge, `canto (${corner}) > borda (${edge})`);
 });
 
