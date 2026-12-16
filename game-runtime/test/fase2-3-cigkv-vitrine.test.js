@@ -75,11 +75,17 @@ test('Fase 2.3 vitrine: anel, holowall, 3 casas pastéis, rua e poças a ≤100 
   assert.equal(houses.length, 3, '3 casas da vitrine');
   // CIGKV REALISMO: casa é fundida por material; pastel vive no material
   // da parede (BufferGeometry), não num BoxGeometry cru.
+  // B2 (#560): material.color virou MULTIPLICADOR compensado (tint/base);
+  // a cor autorada — o pastel canônico, albedo final — vive em
+  // userData.tintTarget. Mesmo conjunto exato pinado, sem afrouxar.
   const pastels = ['b85c4a', 'c9d4c5', 'd9c7a8'];
   const wallColors = new Set();
   for (const h of houses) {
     const colors = [];
-    h.traverse((o) => { if (o.isMesh) colors.push(o.material.color.getHexString()); });
+    h.traverse((o) => {
+      if (o.isMesh) colors.push(o.material.userData?.tintTarget?.replace('#', '').toLowerCase()
+        ?? o.material.color.getHexString());
+    });
     const pastel = colors.find((c) => pastels.includes(c));
     assert.ok(pastel, `casa da vitrine com parede pastel (${colors.join(',')})`);
     wallColors.add(pastel);

@@ -41,6 +41,28 @@ export const SOLID_DRESSING_TYPES = new Set([
 ]);
 
 /**
+ * ESCALA HUMANA do dressing identitário (Missão CIGKV, Onda 1 frente C1,
+ * 2026-12-16): SSOT pura das dimensões-base (s=1) consumida pelo builder
+ * visual (districts3d) E pela tabela de colliders (colliders3d) — paridade
+ * collider↔visual por construção, não por cópia de números.
+ * Referência: avatar ~1,8 m; porta ≥2,0 m mesmo no s mínimo do placement
+ * (officerhouse sMin 0,95 × porta 2,15 = 2,04 m); casa dos oficiais na
+ * MESMA escala da vitrine do spawn (worldmarks3d officerHouse: 5×3×4 m,
+ * porta 2,06 m) — antes o distrito usava miniatura 3,2×1,9×2,4 m com
+ * porta de 1,45 m, tenda de 1,7 m (abaixo da cabeça do avatar) e
+ * arquibancada de 0,94 m: o efeito casa-de-boneca do diagnóstico.
+ * tent/fanunit são builders compartilhados (Ckesalth/Barburhen): a escala
+ * humana vale nos outros mundos também, sem tipo novo.
+ */
+export const DRESSING_SCALE = Object.freeze({
+  officerhouse: Object.freeze({ w: 5, h: 3.1, d: 4, doorW: .95, doorH: 2.15, roofTop: 4.45 }),
+  tent: Object.freeze({ w: 3.2, d: 4.2, h: 2.4 }),
+  bleacher: Object.freeze({ w: 5.4, rowD: .85, rise: .45, rows: 3 }),
+  holowall: Object.freeze({ w: 2.6, panelH: 1.7, centerY: 1.55, baseR: .6 }),
+  fanunit: Object.freeze({ baseR: 1.3, rimR: 1.1, rimY: 1.4, top: 1.52 }),
+});
+
+/**
  * Kits de cenário por distrito. Cada entrada: quantos itens de cada tipo o
  * distrito recebe (× density). Tipos exclusivos por cenário garantem leitura
  * de identidade imediata (teste de exclusividade cruzada).
@@ -271,7 +293,7 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
         machinery: { sMin: .9, sMax: 1.15, size: 1.9, gap: 7 },
         stall: { sMin: .9, sMax: 1.1, size: 1.6, gap: 6 },
         dune: { sMin: 1.1, sMax: 1.7, size: 2.4, gap: 8 },
-        tent: { sMin: .9, sMax: 1.2, size: 1.6, gap: 6 },
+        tent: { sMin: .9, sMax: 1.2, size: 2.1, gap: 7 }, // C1: pegada 3,2×4,2 (DRESSING_SCALE)
         walkway: { sMin: .9, sMax: 1.1, size: 2.4, gap: 7 },
         minecart: { sMin: 1, sMax: 1, size: 2.2, gap: 8 },
         // Fase 31 — grandes marcos da diretiva W1-W4
@@ -303,13 +325,15 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
         prisonkeep: { sMin: 1, sMax: 1, size: 2.4, gap: 10 },   // torre da Prisão W4
         heli: { sMin: 1, sMax: 1, size: 2.4, gap: 9 },          // helicóptero de fuga W4
         whalefactory: { sMin: 1, sMax: 1, size: 3.0, gap: 10 }, // fábrica de óleo W4
-        holowall: { sMin: .95, sMax: 1.15, size: 1.9, gap: 6 }, // parede holográfica CIGKV
+        holowall: { sMin: .95, sMax: 1.15, size: 2.0, gap: 6 }, // parede holográfica CIGKV (C1: painel 2,6 m)
+        bleacher: { sMin: .95, sMax: 1.15, size: 2.8, gap: 7 }, // C1: arquibancada 5,4 m × 3 fileiras de 0,45
+        fanunit: { sMin: .95, sMax: 1.15, size: 1.7, gap: 6 },  // C1: base r1,3
         // F66 — DOCX de referência: coreto/bancos/grama W1, casas dos oficiais
         // CIGKV, cerca em curto W4, corpo apodrecendo W1/W2/W3
         gazebo: { sMin: 1, sMax: 1, size: 2.6, gap: 12 },
         brokenbench: { sMin: .9, sMax: 1.1, size: 1.4, gap: 5 },
         grasstuft: { sMin: .7, sMax: 1.3, size: .5, gap: 2.2 },
-        officerhouse: { sMin: .95, sMax: 1.1, size: 3.2, gap: 12 },
+        officerhouse: { sMin: .95, sMax: 1.1, size: 3.3, gap: 14 }, // C1: casa 5×4 m (vitrine), porta ≥2,04 m no sMin
         officerfence: { sMin: .9, sMax: 1.1, size: 1.8, gap: 5.5 }, // #523: cerca baixa da vila (sem collider, como no teste F66)
         barbwire: { sMin: 1, sMax: 1.1, size: 2.4, gap: 8 },
         rotcorpse: { sMin: .9, sMax: 1.1, size: 1.6, gap: 5 },
@@ -395,18 +419,52 @@ const SECTOR_COVER_COLORS = {
   asphalt: ['#3a3b3e', '#434448', '#333438'],
   mud: ['#5d4230', '#6e5138', '#523a2a'],
   oil: ['#2e2620', '#38302a', '#262019'],
+  // CIGKV (Onda 2/D1): terra batida gasta e capim seco de fim de tarde —
+  // nada do musgo/óleo da cidade fantasma; o Pátio não recebe vegetação.
+  worn: ['#8a7a5c', '#7d6e52', '#96865f', '#74644a'],
+  grass: ['#6d7f3e', '#5f7034', '#7a8a48', '#55652e'],
 };
 
-/** Placements puros da cobertura de setor (determinístico, sem THREE). */
-export function sectorCoverPlacements(layout, { density = 1 } = {}) {
-  const rng = new SeededRng(`${layout.seed}:Barburhen:sector-cover`);
+/**
+ * Cobertura de setor do CIGKV 5× (Missão CIGKV, Onda 2 frente D1,
+ * 2026-12-16): o diagnóstico mediu 87 itens de dressing em 894 m com
+ * vizinho mediano a 28,9 m e ZERO cobertura de setor — o único mundo 5×
+ * sem a camada que Barburhen já tinha. Mesma gramática (discos
+ * instanciados de solo, 1 draw, 2 tris/disco), mistura própria por setor
+ * e cânone respeitado: Pátio de Armamento (0) circular LIMPO — só terra
+ * batida/asfalto gasto/barro, nenhuma vegetação invasiva; Parque (2) é o
+ * setor verde; Urbano (3, vila dos oficiais) é barro e terra batida;
+ * Terminal ZEX (4) não recebe cobertura (praça limpa, exclusão radial no
+ * placement). Transporte segue trem; nenhum portal/elemento novo de cânone.
+ */
+export const CIGKV_SECTOR_COVER_MIX = Object.freeze({
+  0: Object.freeze([['worn', .55], ['asphalt', .3], ['mud', .15]]),  // Pátio de Armamento — limpo, sem vegetação
+  1: Object.freeze([['worn', .45], ['mud', .3], ['grass', .25]]),   // Proving Grounds
+  2: Object.freeze([['grass', .55], ['mud', .3], ['worn', .15]]),   // Parque Abandonado
+  3: Object.freeze([['mud', .45], ['worn', .35], ['grass', .2]]),   // Urbano Denso (vila dos oficiais)
+});
+
+/** Placements puros da cobertura de setor (determinístico, sem THREE).
+ *  Default Barburhen = comportamento histórico bit a bit (seed, mistura e
+ *  sequência de rng intactos); scenarioId 'CIGKV' liga a mistura D1. */
+export function sectorCoverPlacements(layout, { density = 1, scenarioId = 'Barburhen' } = {}) {
+  const cigkv = scenarioId === 'CIGKV';
+  const mixes = cigkv ? CIGKV_SECTOR_COVER_MIX : SECTOR_COVER_MIX;
+  // Terminal ZEX limpo: no CIGKV 5× a praça central tem r≈89 m — a
+  // exclusão histórica de 46 m deixaria disco de solo dentro dela.
+  const plazaR = cigkv ? 100 : PLAZA_R;
+  // D1: disco não nasce sobre a via (a leitura da estrada do #557 fica);
+  // a borda do disco pode lamber o acostamento — desgaste natural.
+  const roads = cigkv ? roadSegments(layout) : [];
+  const onRoad = (x, z) => roads.some((seg) => distToSeg(x, z, seg) < seg.width / 2 + .5);
+  const rng = new SeededRng(`${layout.seed}:${cigkv ? 'CIGKV' : 'Barburhen'}:sector-cover`);
   const bound = (layout.size ?? 400) / 2 - 4;
   const total = Math.round(1100 * Math.max(0, density));
   const perDistrict = Math.floor(total / 4);
   const out = [];
   for (let idx = 0; idx < 4; idx++) {
     const district = layout.districts?.[idx];
-    const mix = SECTOR_COVER_MIX[idx];
+    const mix = mixes[idx];
     if (!district || !mix) continue;
     let placed = 0, guard = 0;
     while (placed < perDistrict && guard++ < perDistrict * 30) {
@@ -415,7 +473,8 @@ export function sectorCoverPlacements(layout, { density = 1 } = {}) {
       const x = district.cx + Math.cos(a) * r;
       const z = district.cz + Math.sin(a) * r;
       if (Math.abs(x) > bound || Math.abs(z) > bound) continue;
-      if (Math.hypot(x, z) < PLAZA_R) continue;
+      if (Math.hypot(x, z) < plazaR) continue;
+      if (cigkv && onRoad(x, z)) continue;
       if (!(layout.placementColliders ?? layout.colliders).every((c) => x < c.minX - .4 || x > c.maxX + .4 || z < c.minZ - .4 || z > c.maxZ + .4)) continue;
       const roll = rng.next();
       let acc = 0, kind = mix[mix.length - 1][0];
@@ -436,7 +495,7 @@ export function sectorCoverPlacements(layout, { density = 1 } = {}) {
   const spawn = layout.playerSpawn;
   if (spawn) {
     const extra = Math.round(150 * Math.max(0, density));
-    const mix = SECTOR_COVER_MIX[3];
+    const mix = mixes[3];
     let placed = 0, guard = 0;
     while (placed < extra && guard++ < extra * 30) {
       const t = rng.next();
@@ -447,6 +506,7 @@ export function sectorCoverPlacements(layout, { density = 1 } = {}) {
       const x = cx + Math.cos(a) * r;
       const z = cz + Math.sin(a) * r;
       if (Math.abs(x) > bound || Math.abs(z) > bound) continue;
+      if (cigkv && (Math.hypot(x, z) < plazaR || onRoad(x, z))) continue;
       if (!(layout.placementColliders ?? layout.colliders).every((c) => x < c.minX - .4 || x > c.maxX + .4 || z < c.minZ - .4 || z > c.maxZ + .4)) continue;
       const roll = rng.next();
       let acc = 0, kind = mix[mix.length - 1][0];
@@ -465,3 +525,79 @@ export function sectorCoverPlacements(layout, { density = 1 } = {}) {
   return out;
 }
 
+
+/**
+ * KIT DE SILHUETA do CIGKV (Missão CIGKV, Onda 2 frente C2, 2026-12-16):
+ * as estruturas grandes do layout (quartel, hangar, galpões, depósitos,
+ * ruínas, quiosques, torres) eram caixa + tampa plana — a leitura
+ * "maquete/Roblox" do culpado 4 a qualquer distância. O kit é plano puro
+ * derivado das MESMAS estruturas do layout (sem THREE, sem placement
+ * novo): cada estrutura elegível ganha plinto (rodapé que ancora a caixa
+ * no chão), cornija (banda sob o beiral) e fecho de topo legível —
+ * telhado de duas águas (prisma com cumeeira no eixo longo) nas
+ * construções, parapeto nas torres e coroa quebrada nas ruínas.
+ *
+ * Paridade collider↔visual por construção: plinto sobressai ≤0,18 m por
+ * lado na altura do tornozelo (0,5 m, rodapé); cornija/parapeto/telhado
+ * vivem acima de 2,2 m ou acima do topo do collider — nenhum collider
+ * novo, nenhuma parede invisível na altura do avatar. Monolito do
+ * Terminal ZEX, contêineres, silos, caixas, muros e barreiras ficam fora
+ * (cânone/identidade própria). O builder funde tudo em 2 draws.
+ */
+const SILHOUETTE_GABLE_KINDS = new Set(['barrack', 'hangar', 'warehouse', 'depot', 'pavilion']);
+const SILHOUETTE_PARAPET_KINDS = new Set(['tower', 'ruin']);
+
+export function cigkvSilhouetteKit(layout) {
+  const pieces = [];
+  const push = (piece, s, { dx = 0, dz = 0, y, w, d, h, topW = null, topD = null }) => {
+    const rot = s.rot ?? 0;
+    // offset local -> mundo na mesma rotação do host (rotation.y do visual)
+    const cos = Math.cos(rot), sin = Math.sin(rot);
+    pieces.push({
+      piece, structureKind: s.kind,
+      x: +(s.x + dx * cos + dz * sin).toFixed(2),
+      z: +(s.z - dx * sin + dz * cos).toFixed(2),
+      y: +y.toFixed(2), rot: +rot.toFixed(3),
+      w: +w.toFixed(2), d: +d.toFixed(2), h: +h.toFixed(2),
+      ...(topW !== null ? { topW: +topW.toFixed(2), topD: +topD.toFixed(2) } : {}),
+    });
+  };
+  for (const s of layout.structures ?? []) {
+    if ((s.yMin ?? 0) > 0.01 || s.h < 3) continue;
+    const gable = SILHOUETTE_GABLE_KINDS.has(s.kind);
+    const parapet = SILHOUETTE_PARAPET_KINDS.has(s.kind);
+    if (!gable && !parapet) continue;
+    // plinto: rodapé de concreto gasto, sobressai 0,18 m por lado
+    push('plinth', s, { y: .25, w: s.w + .36, d: s.d + .36, h: .5 });
+    // cornija: banda sob a tampa/beiral existente (cap h..h+0,5 nas
+    // estruturas altas, laje h..h+0,24 nas baixas) — linha de sombra que
+    // separa parede de telhado na leitura distante
+    push('cornice', s, { y: s.h - .42, w: s.w + .56, d: s.d + .56, h: .34 });
+    if (gable) {
+      // duas águas: base embutida na tampa (h+0,34), beiral sobressaindo
+      // 0,45 m por lado, cumeeira no eixo longo; altura proporcional à
+      // menor dimensão, com piso legível e teto p/ o hangar não virar pirâmide
+      const roofH = Math.max(1.3, Math.min(3.8, .85 + Math.min(s.w, s.d) * .2));
+      const alongW = s.w >= s.d;
+      push('gable', s, {
+        y: s.h + .34, w: s.w + .9, d: s.d + .9, h: roofH,
+        topW: alongW ? s.w * .42 : .7, topD: alongW ? .7 : s.d * .42,
+      });
+    } else {
+      // parapeto: 4 bordas; torre fecha o topo acima da tampa, ruína ganha
+      // coroa quebrada (lado faltante determinístico pela variante)
+      const topY = s.kind === 'tower' ? s.h + .6 : s.h - .12;
+      const sides = [
+        { dx: 0, dz: s.d / 2 - .02, w: s.w + .2, d: .28 },
+        { dx: 0, dz: -s.d / 2 + .02, w: s.w + .2, d: .28 },
+        { dx: s.w / 2 - .02, dz: 0, w: .28, d: s.d + .2 },
+        { dx: -s.w / 2 + .02, dz: 0, w: .28, d: s.d + .2 },
+      ];
+      sides.forEach((side, i) => {
+        if (s.kind === 'ruin' && i === (s.variant ?? 0) % 4) return; // trecho colapsado
+        push('parapet', s, { ...side, y: topY, h: .62 });
+      });
+    }
+  }
+  return pieces;
+}

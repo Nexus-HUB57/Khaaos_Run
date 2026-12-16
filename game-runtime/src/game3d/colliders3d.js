@@ -16,7 +16,7 @@
 // OBB sem custo de OBB no passo quente e preserva o deslizamento tangencial
 // do circlePushAabb. Círculos grandes viram cruz de dois retângulos
 // (octógono grosseiro). Plataformas/degraus viram `floors` pisáveis.
-import { districtDressing, SOLID_DRESSING_TYPES } from './districtsPlan.js';
+import { districtDressing, SOLID_DRESSING_TYPES, DRESSING_SCALE } from './districtsPlan.js';
 import { ghostTownPlacements, SOLID_GHOST_TYPES } from './ghostTownPlan.js';
 import { priadusSwampPlacements, SOLID_SWAMP_TYPES } from './priadusSwampPlan.js';
 import { naturePlacements, natureCounts, NATURE_LOW } from './naturePlan.js';
@@ -294,15 +294,19 @@ export function deriveSolidColliders(layout, scenario) {
     const F = (dx, dz, w, d, y, drot = 0) => ['F', dx * s, dz * s, w * s, d * s, drot, y * s];
     const FC = (dx, dz, r, y) => ['FC', dx * s, dz * s, r * s, y * s];
     switch (it.type) {
-      case 'tent': return [R(0, 0, 2.6, 3.4, 1.7)];
+      // C1 (escala humana): pegadas da SSOT DRESSING_SCALE — a mesma fonte
+      // dos builders em districts3d (paridade collider↔visual por construção)
+      case 'tent': { const t = DRESSING_SCALE.tent; return [R(0, 0, t.w, t.d, t.h)]; }
       case 'flagmast': case 'banner': return [C(0, 0, 0.14, 5.0)];
-      case 'holowall': return [C(0, 0, 0.5, 0.14)]; // painel é holograma: atravessa
-      case 'fanunit': return [C(0, 0, 1.15, 1.25)];
+      case 'holowall': return [C(0, 0, DRESSING_SCALE.holowall.baseR, 0.14)]; // painel é holograma: atravessa
+      case 'fanunit': { const f = DRESSING_SCALE.fanunit; return [C(0, 0, f.baseR, f.top)]; }
       case 'tirerow': return [R(0, 0, 3.4, 0.75, 0.38)];
-      case 'bleacher': return [F(0, 0, 4.2, 0.9, 0.34), F(0, -0.85, 4.2, 0.9, 0.64), F(0, -1.7, 4.2, 0.9, 0.94)];
+      case 'bleacher': { const b = DRESSING_SCALE.bleacher;
+        return [0, 1, 2].map((i) => F(0, -i * (b.rowD - .03), b.w, b.rowD, b.rise * (i + 1))); }
       case 'ancienttree': return [C(0, 0, 0.62, 5.6)];
       case 'boulder': return [C(0, 0, 1.05 + a * 0.15, 1.15), C(0.9, 0.55, 0.5, 0.7)];
-      case 'officerhouse': return [R(0, 0, 3.2, 2.4, 2.8)];
+      // parede até o beiral (3,1), como a casa da vitrine (hero officerHouse 5×4×3,1)
+      case 'officerhouse': { const o = DRESSING_SCALE.officerhouse; return [R(0, 0, o.w, o.d, o.h)]; }
       case 'stall': return [R(0, 0, 2.3, 1.4, 1.05)];
       case 'billboard': return [C(-0.9, 0, 0.14, 3.0), C(0.9, 0, 0.14, 3.0), R(0, 0, 2.9, 0.18, 4.25, 0, 2.55)];
       case 'burntcar': return [R(0, 0, 1.95, 1.15, 1.25)];

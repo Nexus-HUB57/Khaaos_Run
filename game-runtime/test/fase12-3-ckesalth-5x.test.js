@@ -272,7 +272,12 @@ test('Fase 12.3 cena Low: orçamento medido (seed padrão)', () => {
   // Teto com margem; FPS final é o veredito no moto g100.
   // Integração 12.3: realismo+fauna somam meshes (1266 medidos); teto
   // re-pinado 1150→1300 documentado — draw calls reais caem com culling.
-  assert.ok(meshes <= 1300, `Low ${meshes} meshes ≤ 1300`);
+  // Missão CIGKV E1 (2026-12-16): chunking de instanciados em células de
+  // 100 m (432 chunks) sobe o INVENTÁRIO p/ 1684 meshes, mas é o visível
+  // que submete: centro low tris visíveis 82,9k→36,8k, spawn instâncias
+  // visíveis 216→293 (test/cigkv-chunking-e1.test.js). Teto re-pinado
+  // 1300→1750 documentado, mesma gramática do Barburhen (inventário ≠ draw).
+  assert.ok(meshes <= 1750, `Low ${meshes} meshes ≤ 1750 (inventário c/ células de cull)`);
   // Integração 12.3: escala+realismo+fauna somam 130.684 medidos; teto
   // re-pinado 130k→135k documentado (5× mais leve; veredito Lucas no G100).
   assert.ok(tris <= 135000, `Low ${Math.round(tris)} tris ≤ 135.000`);
