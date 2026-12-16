@@ -58,6 +58,7 @@ import { SeededRng } from '../shared/rng.js'; // Fase 18 — rng determinístico
 import { refreshPojStrip, refreshPatenteChip } from './pojstrip.js'; // Fase 9 (fix) — painel POJ também no modo local
 import { createDragFireGuard } from './dragFireGuard.js'; // arrasto-disparo — arrastar p/ olhar não vira rajada (desktop)
 import { createPostureButton, postureInput, weaponSlotForTap, interactPromptText, POSTURE_LABEL } from './touchControls3d.js'; // comandos mobile estilo FreeFire
+import { populateBootSelectors, bindBootEntry, showBootError, setBootStatus } from './boot3d.js'; // boot vivo: seletores/botões antes do mundo (2026-12-15)
 import './styles3d.css';
 
 const SIM_DT = 1 / 30;
@@ -69,7 +70,11 @@ export class Game3D {
   constructor(seed, { net = null, scenarioId = 'CIGKV' } = {}) {
     this.seed = seed;
     this.scenario = resolveScenario(scenarioId);
-    this.selectedOperative = operativeCatalog[0];
+    // Boot vivo: se o jogador trocou o operativo enquanto o mundo
+    // carregava (seletor já populado pelo bootstrap), a escolha vale.
+    const bootOperativeId = document.querySelector('#operativeSelect')?.value;
+    this.selectedOperative = [...operativeCatalog, ...officerCatalogEntries()]
+      .find((operative) => operative.id === bootOperativeId) ?? operativeCatalog[0];
     // Fase 7 — modo squad (DBNO/revive) via ?squad=1; LOD mobile via ?q=low|medium|high
     // Fase 10 — prévia offline dos Oficiais de Classe Especial via ?officers=1
     const urlParams = new URLSearchParams(location.search);
@@ -604,24 +609,22 @@ export class Game3D {
   }
 
   initContentSelectors() {
-    const scenarioSelect = document.querySelector('#scenarioSelect');
-    if (scenarioSelect) {
-      scenarioSelect.replaceChildren(...Object.values(SCENARIOS).map((scenario) => {
-        const option = document.createElement('option');
-        option.value = scenario.id.toLowerCase();
-        option.textContent = scenario.label;
-        return option;
-      }));
-      scenarioSelect.value = this.scenario.id.toLowerCase();
-      scenarioSelect.addEventListener('change', () => {
+    // Boot vivo (2026-12-15): o bootstrap já populou seletores e ligou a
+    // troca de teatro ANTES de construir o mundo; aqui é idempotente
+    // (dataset.bootBound impede listener duplicado) e cobre o caminho
+    // online, onde o construtor roda sem o bootstrap local.
+    populateBootSelectors({
+      scenarios: SCENARIOS,
+      operatives: [...operativeCatalog, ...officerCatalogEntries()],
+      scenarioId: this.scenario.id,
+      selectedOperativeId: this.selectedOperative.id,
+      onScenarioChange: (value) => {
         const url = new URL(location.href);
-        url.searchParams.set('scenario', scenarioSelect.value);
+        url.searchParams.set('scenario', value);
         location.assign(url);
-      });
-    }
-    const scenarioName = document.querySelector('#scenarioName');
-    if (scenarioName) scenarioName.textContent = `${this.scenario.shortLabel} // ${this.scenario.mapLabel}`;
-    document.title = `Khaaos Run // Battle Royale 3D — ${this.scenario.label}`;
+      },
+    });
+    this.#selectableOperatives = [...operativeCatalog, ...officerCatalogEntries()];
     const selectionStatus = document.querySelector('#contentSelectionStatus');
     if (selectionStatus) selectionStatus.textContent = 'Aplicado no modo local. A habilidade individual é acionada com Q; o modo online ainda não a sincroniza.';
     // Fase 56 — vitrine de avatares GLB no menu (rigs reais, animação ao vivo)
@@ -640,16 +643,8 @@ export class Game3D {
         location.assign(url);
       });
     }
-    select.replaceChildren(...this.#operativeOptions());
-    select.value = this.selectedOperative.id;
-    // Fase 11 (fix) — o rótulo "16 DISPONÍVEIS" era fixo no HTML e ficou
-    // desatualizado quando o catálogo cresceu (operativos + insígnias OCE).
-    // A contagem real vem das opções recém-montadas — nunca dessincroniza.
-    const operativeLabel = document.querySelector('label[for="operativeSelect"]');
-    if (operativeLabel && this.#selectableOperatives?.length) {
-      const total = this.#selectableOperatives.length;
-      operativeLabel.textContent = `OPERATIVO CANÔNICO · ${total} ${total === 1 ? 'DISPONÍVEL' : 'DISPONÍVEIS'}`;
-    }
+    // Opções e rótulo com contagem real já vieram do boot vivo acima
+    // (populateBootSelectors) — aqui só o cartão e a troca de operativo.
     this.renderOperativeCard(this.selectedOperative);
     select.addEventListener('change', () => {
       if (this.sim.started) return;
@@ -686,18 +681,7 @@ export class Game3D {
 
   // Fase 11 — catálogo selecionável: operativos canônicos + as 3 insígnias OCE
   // (jogáveis — online o servidor valida contra o plano do POJ; a insígnia é
-  // única por partida). Marcadas com ★ dourada no rótulo.
-  #operativeOptions() {
-    const entries = [...operativeCatalog, ...officerCatalogEntries()];
-    this.#selectableOperatives = entries;
-    return entries.map((operative) => {
-      const option = document.createElement('option');
-      option.value = operative.id;
-      option.textContent = operative.officerWeapon ? `★ ${operative.codename} — ${operative.rank}` : `${operative.codename} — ${operative.rank}`;
-      if (operative.officerWeapon) option.dataset.officer = '1';
-      return option;
-    });
-  }
+  // única por partida). Opções montadas pelo boot vivo (boot3d.js), ★ dourada.
   #findSelectable(id) {
     return (this.#selectableOperatives ?? [...operativeCatalog, ...officerCatalogEntries()]).find((o) => o.id === id) ?? null;
   }
@@ -3220,20 +3204,52 @@ export class Game3D {
 }
 
 // ---------- bootstrap ----------
+// Boot vivo (2026-12-15, "botões estáticos" no G100): seletores e botões
+// do modal nascem ANTES da construção pesada do mundo, com um frame p/
+// pintar; clique de entrada durante o carregamento enfileira; qualquer
+// falha aparece na tela com RECARREGAR — nunca modal morto em silêncio.
 const seed = decodeURIComponent(location.hash.slice(1)) || 'CIGKV-3D-01';
 const query = new URLSearchParams(location.search);
 const online = query.get('online') === '1';
 const spectateRoom = query.get('spectate'); // Fase 13/14 — espectador remoto (pipeline /ws/spectator)
-const scenarioId = query.get('scenario') || 'CIGKV';
+const scenarioId = resolveScenario(query.get('scenario') || 'CIGKV').id;
+populateBootSelectors({
+  scenarios: SCENARIOS,
+  operatives: [...operativeCatalog, ...officerCatalogEntries()],
+  scenarioId,
+  selectedOperativeId: operativeCatalog[0].id,
+  onScenarioChange: (value) => {
+    const url = new URL(location.href);
+    url.searchParams.set('scenario', value);
+    location.assign(url);
+  },
+});
+setBootStatus({ text: 'Carregando o mundo… seletores e botões já ativos.' });
 if (query.has('spectate')) {
   // modo espectador: transmissão atrasada do servidor, sem jogador local
   // (import dinâmico evita ciclo ESM — mesmo padrão do online3d).
   // Fase 14 — presença do parâmetro basta: ?spectate= vazio cai na sala default.
-  import('./spectator3d.js').then(({ bootstrapSpectator }) => bootstrapSpectator({ roomId: spectateRoom || 'default', camera: query.get('cam') }));
+  import('./spectator3d.js')
+    .then(({ bootstrapSpectator }) => bootstrapSpectator({ roomId: spectateRoom || 'default', camera: query.get('cam') }))
+    .catch((error) => showBootError({ error }));
 } else if (online) {
   // modo online: NetClient3D + OnlineGame3D (import dinâmico evita ciclo ESM)
-  import('./online3d.js').then(({ bootstrapOnline }) => bootstrapOnline());
+  import('./online3d.js')
+    .then(({ bootstrapOnline }) => bootstrapOnline())
+    .catch((error) => showBootError({ error }));
 } else {
-  const game = new Game3D(seed, { scenarioId });
-  window.KhaaosReplay3D = { export: () => game.sim.exportReplay(), game };
+  let queuedEntry = null;
+  const unbindBootEntry = bindBootEntry({ onQueued: (entry) => { queuedEntry = entry; } });
+  // Um frame p/ o modal vivo pintar antes da construção síncrona pesada.
+  requestAnimationFrame(() => {
+    try {
+      const game = new Game3D(seed, { scenarioId });
+      window.KhaaosReplay3D = { export: () => game.sim.exportReplay(), game };
+      unbindBootEntry(); // HUD assume os botões — sem duplicar startMatch
+      if (queuedEntry) game.startMatch(queuedEntry);
+    } catch (error) {
+      unbindBootEntry();
+      showBootError({ error });
+    }
+  });
 }
