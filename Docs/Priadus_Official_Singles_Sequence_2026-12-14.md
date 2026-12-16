@@ -44,6 +44,46 @@ O `MusicEngine` inicia com volume musical 0,7 e master 1, aplicando ao player o 
 
 Em volume musical e master máximos, os picos medidos permanecem em +0,5 dBTP e +0,3 dBTP. Isso pode sobrecarregar uma etapa de saída sem headroom, mas as medições não mostram se haverá distorção audível no equipamento do ouvinte. A conclusão técnica é que o risco é baixo no ajuste inicial do jogo e maior em volume máximo. Não foi aplicada alteração de ganho aos MP3s.
 
+### Ficha de avaliação humana
+
+Preencher após ouvir integralmente a sequência no navegador, na ordem Single 1 → Single 2 → Single 3 → retorno ao Single 1. Usar volume confortável e registrar os controles do player; o volume inicial do runtime é música 0,7 e master 1. Se a escuta for feita em outro nível ou equipamento, anotar isso. Campos `Pendente` significam que ainda não foram avaliados.
+
+Não há escala numérica nem limiar formal de aprovação definidos neste registro. Para cada faixa, avaliar distorção ou aspereza audível, timbre e equilíbrio da mixagem, e clareza da voz/letra. Anotar timestamps aproximados para qualquer problema percebido, em especial nos picos dos Singles 1 e 3.
+
+#### Dados da sessão
+
+| Campo | Registro |
+|---|---|
+| Ouvinte e data | Pendente |
+| Navegador/runtime | Pendente |
+| Saída de áudio e equipamento | Pendente |
+| Volume de música/master do player | Pendente |
+| Escuta integral da sequência concluída | Pendente |
+
+#### Avaliação por faixa
+
+| Faixa | Distorção/aspereza (sim/não e timestamp) | Timbre e mixagem | Clareza da voz/letra | Decisão da faixa |
+|---|---|---|---|---|
+| Single 1 — Violet Trace | Pendente | Pendente | Pendente | Pendente |
+| Single 2 — Roots in the Dark | Pendente | Pendente | Pendente | Pendente |
+| Single 3 — Violet Trace | Pendente | Pendente | Pendente | Pendente |
+
+#### Avaliação das transições
+
+Verificar cortes ou silêncios inesperados e mudanças de nível que prejudiquem a continuidade. Registrar timestamp ou posição aproximada quando houver algo a corrigir.
+
+| Transição | Continuidade/corte | Mudança de nível | Observações e timestamp | Decisão |
+|---|---|---|---|---|
+| Single 1 → Single 2 | Pendente | Pendente | Pendente | Pendente |
+| Single 2 → Single 3 | Pendente | Pendente | Pendente | Pendente |
+| Single 3 → Single 1 | Pendente | Pendente | Pendente | Pendente |
+
+#### Conclusão da audição
+
+- **Decisão da sequência:** Pendente — aprovar, solicitar ajustes ou repetir a escuta.
+- **Ajustes solicitados e faixa/timestamp:** Pendente.
+- **Observação final do ouvinte:** Pendente.
+
 ### Avaliação humana em andamento
 
 A análise técnica dos picos foi concluída, mas a avaliação auditiva humana não foi finalizada. Ainda não há observações de ouvinte sobre distorção percebida, timbre, mixagem, inteligibilidade da voz/letra ou transições. A tabela contém medições do sinal, não resultados subjetivos. Os outros oito instrumentais do pacote de nove candidatos continuam sem aprovação.
