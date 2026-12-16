@@ -5,7 +5,7 @@
 // redor da área jogável (colinas, escarpas, ilhas). Aqui o terreno ganha
 // elevação VISUAL fora da área jogável, com perfil por mundo:
 //   CIGKV     — colinas secas crepusculares
-//   Barburhen — planícies gélidas baixas com neve nos pontos altos
+//   Barburhen — planície baixa de barro rachado e musgo (cânone W1)
 //   Priadus   — ilhas de mangue emergindo do anel de água abissal (y=.3)
 //   Ckesalth  — dunas altas + cristas rochosas de basalto
 //   Arukheea  — fragmentos irregulares cinza-astral
@@ -87,10 +87,10 @@ export function terrainHeightAt(x, z, scenarioId = 'CIGKV') {
 // Antes os tints CARREGAVAM a bioma (multiplicavam a terra seca marrom comum aos
 // 5 mundos). Com texturas de bioma próprias (textures3d GROUND_BIOMES) viraram
 // um MODULADOR estreito ao redor de 1.0: mantém baixo úmido → cume rochoso sem
-// rebaptizar a textura (neve continua neve em ângulo raso).
+// rebaptizar a textura (barro/musgo continuam barro/musgo em ângulo raso).
 const TINTS = {
   CIGKV:     { low: [.9, .85, .78],  mid: [1, 1, 1],    high: [.7, .65, .58] },   // savana: baixo úmido → alto rocha
-  Barburhen: { low: [.9, .93, .99],  mid: [1, 1, 1],    high: [1.05, 1.07, 1.1] }, // neve: baixo gelo azulado → cume iluminado
+  Barburhen: { low: [.8, .88, .72],  mid: [1, 1, 1],    high: [.82, .76, .66] }, // barro/musgo: baixo úmido esverdeado → alto barro seco (identidade 2026-12-13; antes gelo azulado)
   Priadus:   { low: [.72, .8, .7],   mid: [1, 1, 1],    high: [.82, .9, .82] },   // pântano: baixo encharcado
   Ckesalth:  { low: [1.0, .95, .9],  mid: [1, 1, 1],    high: [.6, .55, .52] },   // brasa: alto basalto negro
   Arukheea:  { low: [1.04, 1.0, .95], mid: [1, 1, 1],   high: [.72, .74, .8] },   // areia: alto falésia cinza
@@ -136,9 +136,16 @@ export function buildTerrain(scenario, { segments = 96 } = {}) {
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   // F49 — a bioma vive na TEXTURA (canvas próprio por mundo); o groundTint do
-  // cenário NÃO multiplica mais o terreno (evita rebaptizar neve/areia) — ele
+  // cenário NÃO multiplica mais o terreno (evita rebaptizar barro/areia) — ele
   // segue alimentando o IBL/envmap (world3d) e o minimapa.
-  const mat = groundMaterial(34, null, scenario.id);
+  // Cidade fantasma: tile menor em Barburhen (984/72 ≈ 13,7 m vs 29 m) —
+  // o detalhe próximo do canvas de barro/musgo aparece ao olhar para baixo;
+  // a repetição macro é quebrada por vertex colors, cobertura de setor e
+  // microgeometria instanciada. Demais mundos intactos.
+  // CIGKV REALISMO: tile de ~17,6 m (984/56) em vez de 29 m — o microdetalhe
+  // de terra pisada/capim seco/lama úmida aparece ao olhar para baixo no
+  // desembarque; vertex colors + cobertura quebram a repetição macro.
+  const mat = groundMaterial(scenario.id === 'Barburhen' ? 72 : scenario.id === 'CIGKV' ? 56 : scenario.id === 'Priadus' ? 64 : 34, null, scenario.id); // PRIADUS REALISMO: tile ~15 m (29 m lia chão pintado)
   mat.vertexColors = true;
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;

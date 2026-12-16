@@ -21,8 +21,9 @@ export const FOOTSTEP = Object.freeze({
   landGain: 1.5,         // pouso: impacto pesado (absorção visual tem par áudio)
   landLowK: .72,         // thump do pouso bem mais grave
   landDecay: 1.55,
-  thumpGain: .85,        // corpo grave relativo ao scuff
+  thumpGain: .9,         // corpo grave relativo ao scuff
   thumpDrop: .55,        // oscilador desce para .55× a Hz base (impacto "afunda")
+  audibleFloor: .015,    // baixo, mas audível mesmo no passo mais leve
 });
 
 /** Voz completa de um passo — PURA e determinística. Entradas:
@@ -45,7 +46,7 @@ export function stepVoice({ intensity = .5, side = 'R', surface, sprint = false,
   const lowHz = cfg.low * pitchK * (land ? FOOTSTEP.landLowK : 1);
   return {
     peak,
-    thumpPeak: peak * FOOTSTEP.thumpGain,
+    thumpPeak: Math.max(FOOTSTEP.audibleFloor, peak * FOOTSTEP.thumpGain),
     bandHz,
     bandEndHz: Math.max(60, cfg.low * pitchK),
     lowHz,

@@ -40,8 +40,8 @@ const IDS = ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea'];
 // CIGKV com patioring/holowall (Pátio de Armamento) e Parque canônico.
 const SIGNATURES = {
   CIGKV: ['tent', 'flagmast', 'tirerow', 'bleacher', 'fanunit', 'ancienttree', 'boulder', 'stream', 'holowall', 'patioring'],
-  Barburhen: ['stall', 'billboard', 'machinery', 'snowpile', 'snowpatch', 'silo', 'container'],
-  Priadus: ['waterpool', 'mudpatch', 'mangrove', 'hut', 'walkway', 'templestep', 'statue', 'brazier', 'coral', 'labdome', 'snaptrap'],
+  Barburhen: ['stall', 'billboard', 'machinery', 'moss', 'crackasphalt', 'silo', 'container', 'burntcar', 'deadtree'], // identidade 2026-12-13: neve fora do cânone
+  Priadus: ['waterpool', 'mudpatch', 'mangrove', 'hut', 'walkway', 'templestep', 'statue', 'brazier', 'labdome', 'snaptrap'], // PRIADUS REALISMO: coral neon fora da selva
   Ckesalth: ['tent', 'campfire', 'dune', 'banner', 'minecart', 'lavapatch', 'refinetower', 'fallenpalm'],
   Arukheea: ['strawhut', 'oilbarrel', 'burnthut', 'prisonkeep', 'heli', 'whalefactory'],
 };
@@ -51,7 +51,7 @@ const EXCLUSIVE = {
   Priadus: ['waterpool', 'mangrove', 'templestep', 'labdome', 'snaptrap'],
   Ckesalth: ['lavapatch', 'dune', 'refinetower', 'minecart', 'fallenpalm'],
   Arukheea: ['strawhut', 'oilbarrel', 'burnthut', 'prisonkeep', 'heli', 'whalefactory'],
-  Barburhen: ['stall', 'billboard', 'snowpile', 'silo', 'container', 'crackasphalt'],
+  Barburhen: ['stall', 'billboard', 'moss', 'silo', 'container', 'crackasphalt'],
   // F48/T74 — riacho/árvore antiga/rocha/holo/pátio são o Cânon do CIGKV
   CIGKV: ['tirerow', 'bleacher', 'ancienttree', 'boulder', 'stream', 'patioring', 'holowall'],
 };
@@ -119,7 +119,7 @@ test('zero impacto em gameplay: bounds, praça, colliders, loot e estradas respe
       const pr = p.r ?? 0;
       assert.ok(Math.hypot(p.x, p.z) >= 46 - pr - 0.5, `${id}: (${p.x},${p.z}) fora da praça central`);
       // livre de colliders (folga >= 1.2; placements usam >= 1.6)
-      for (const c of layout.colliders) {
+      for (const c of layout.placementColliders) { // estruturas; o derivado do próprio dressing não conta
         const clear = p.x < c.minX - 1.2 || p.x > c.maxX + 1.2 || p.z < c.minZ - 1.2 || p.z > c.maxZ + 1.2;
         assert.ok(clear, `${id}: (${p.x},${p.z}) sem colisão com collider [${c.kind}]`);
       }

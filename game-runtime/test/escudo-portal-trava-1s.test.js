@@ -22,9 +22,18 @@
 // O fix (main3d.js + hud3d.js) resolve o status pós-escudo no portal —
 // offline (`!info`) e online (phase 'portal') — com 'COMBATE LIVRE // RING'
 // (no portal nunca houve trava de combate), uma única vez por partida, sem
-// tocar na mecânica do trem. Cada teste ancora um fato da reprodução:
-// a contagem ao vivo, a expiração mecânica, o "1s" como teto do último
-// segundo, e os guards do fallback (lobby, fim, espectador, já-escrito).
+// tocar na mecânica do trem.
+//
+// Decisão do Lucas (2026-12-09, PR #473): trem em Barburhen e Priadus
+// (Ckesalth/Arukheea ficam no comboio da #472) — o modo portal sai.
+// Barburhen e Priadus embarcam no Zu como o CIGKV, então a
+// seção 1 abaixo virou o equivalente de TREM: o escudo nasce zerado no
+// embarque, entra em vigor no pouso (15 s), conta 15s…1s, RENOVA por 15 s
+// no desbloqueio de combate (31 s, #465) e só então expira de vez — o
+// "1s" nunca congela, porque no trem `info` existe e o fluxo sobrescreve
+// o status. As seções 2 e 3 seguem fixando o fix da #470 em hud3d.js e
+// main3d.js (os ramos de fallback do portal continuam no código como
+// default defensivo).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -92,67 +101,69 @@ const shieldTxt = (sim) => {
   const outside = Math.hypot(p.x - sim.ring.x, p.z - sim.ring.z) > sim.ring.radius;
   return shieldStatusText({ shieldS: p.zuShieldT ?? 0, wagonOf: p.wagon ?? null, outside, wagons: ZU_TRAIN.WAGONS });
 };
-const portalSim = (scenarioId, seed) => new KhaaosSim3D({ seed, botCount: 0, scenarioId });
+const trainSim = (scenarioId, seed) => new KhaaosSim3D({ seed, botCount: 0, scenarioId });
 
 // ══════════════════════════════════════════════════════════════════════════
-// 1. REPRODUÇÃO — o caminho exato do portal (sim + HUD), mundo por mundo
+// 1. REPRODUÇÃO (trem) — o caminho exato do trem (sim + HUD), mundo por mundo
 // ══════════════════════════════════════════════════════════════════════════
 
-test('BUG 1 — Barburhen (portal): HUD conta 15s…1s e a sim zera o escudo em 15 s', () => {
-  const sim = portalSim('Barburhen', 'BARBURHEN-ESCUDO-1S');
+test('BUG 1 — Barburhen (trem): embarque sem escudo, pouso com 15 s, contagem 15s…1s, renovação no desbloqueio', () => {
+  const sim = trainSim('Barburhen', 'BARBURHEN-ESCUDO-1S');
   sim.start('belt');
-  // Portal: sem trem — é isto que deixa `info` null em updateTrainHud.
-  assert.equal(sim.trainT, null, 'portal não tem trainT');
-  assert.equal(sim.snapshot().train, null, 'snapshot().train é null no portal');
-  assert.equal(sim.player.zuShieldT, ZU_TRAIN.GRACE_S, 'escudo nasce com 15 s no portal');
-  assert.match(shieldTxt(sim), /^ESCUDO ZU 15s/, 't=0: "ESCUDO ZU 15s"');
-  step(sim, 1.5);
-  assert.match(shieldTxt(sim), /^ESCUDO ZU 14s/, 't=1,5 s: "ESCUDO ZU 14s" (meio do segundo)');
-  step(sim, 13);
-  assert.match(shieldTxt(sim), /^ESCUDO ZU 1s/, 't=14,5 s: último segundo exibe "ESCUDO ZU 1s"');
+  // Trem (decisão 09-12): há trem desde o start — é isto que deixa `info`
+  // não-nulo em updateTrainHud (o fall-through do portal não existe aqui).
+  assert.equal(sim.trainT, 0, 'trem: trainT nasce 0 (não null)');
+  assert.notEqual(sim.snapshot().train, null, 'trem: snapshot().train existe → `info` existe em updateTrainHud');
+  assert.equal(sim.player.zuShieldT, 0, 't=0: escudo zerado no embarque (só entra em vigor no pouso)');
+  assert.equal(shieldTxt(sim), null, 't=0: nada a exibir a bordo');
+  // Desembarque do vagão 0 (chegada aos 16 s — passo com 0,1 s de margem:
+  // 480 ticks de 1/30 somam 15,999999999999954 < 16 em float, e o
+  // desembarque só dispara com trainT ≥ 16): o jogador pousa com o
+  // escudo de pouso de 15 s — a mesma mecânica que o portal tinha no start.
+  step(sim, 16.1);
+  assert.equal(sim.player.trainOnboard, false, 't=16,1 s: jogador desembarcou do vagão 0');
+  assert.ok(sim.player.zuShieldT > 14 && sim.player.zuShieldT <= 15, 't=16,1 s: escudo de pouso de 15 s');
+  assert.match(shieldTxt(sim), /^ESCUDO ZU 15s/, 't=16,1 s: "ESCUDO ZU 15s"');
+  // Contagem regressiva do pouso: aos 30,1 s o último segundo exibe "1s".
+  step(sim, 14);
+  assert.match(shieldTxt(sim), /^ESCUDO ZU 1s/, 't=30,1 s: último segundo exibe "ESCUDO ZU 1s"');
   assert.ok(sim.player.zuShieldT > 0 && sim.player.zuShieldT <= 1, 'zuShieldT em (0, 1] no último segundo');
+  assert.ok(sim.player.alive, 'jogador segue vivo no fim do escudo de pouso');
+  // Desbloqueio de combate (31,1 s): o escudo RENOVA por 15 s (#465) — o
+  // "1s" nunca congela: a contagem recomeça em 15 s em vez de travar.
   step(sim, 1);
-  // 15,5 s: 15 − 465×(1/30) em float deixa um resíduo de ~4e-14 aos 15,0 s
-  // exatos, morto no tick seguinte pelo Math.max(0, …) — o escudo expira
-  // em 15 s + 1 tick, não fica preso em valor residual.
-  assert.equal(sim.player.zuShieldT, 0, 't=15,5 s: mecânica expira — zuShieldT zera');
-  assert.equal(shieldTxt(sim), null, 't=15,5 s: shieldStatusText retorna null (nada a exibir)');
-  assert.ok(sim.player.alive, 'jogador segue vivo após o escudo expirar');
+  assert.ok(sim.player.zuShieldT > 14, 't=31,1 s: escudo renovado no desbloqueio');
+  assert.match(shieldTxt(sim), /^ESCUDO ZU 15s/, 't=31,1 s: contagem recomeça em "ESCUDO ZU 15s"');
+  // Expiração definitiva: 15,5 s depois do desbloqueio o escudo zera e o
+  // texto some (shieldStatusText retorna null — nada a exibir).
+  step(sim, 15.5);
+  assert.equal(sim.player.zuShieldT, 0, 't=46,6 s: escudo expira — zuShieldT zera');
+  assert.equal(shieldTxt(sim), null, 't=46,6 s: shieldStatusText retorna null (nada a exibir)');
 });
 
-test('BUG 1 — Priadus (portal): mesmo caminho — escudo zera em 15 s, texto some', () => {
-  const sim = portalSim('Priadus', 'PRIADUS-ESCUDO-1S');
+test('BUG 1 — Priadus (trem): mesmo caminho — pouso com 15 s, renovação e expiração', () => {
+  const sim = trainSim('Priadus', 'PRIADUS-ESCUDO-1S');
   sim.start('belt');
-  assert.equal(sim.trainT, null, 'portal não tem trainT');
-  assert.match(shieldTxt(sim), /^ESCUDO ZU 15s/, 't=0: "ESCUDO ZU 15s"');
-  step(sim, 16);
-  assert.equal(sim.player.zuShieldT, 0, 't=16 s: zuShieldT zerado em Priadus');
+  assert.equal(sim.trainT, 0, 'trem: trainT nasce 0 (não null)');
+  assert.equal(shieldTxt(sim), null, 't=0: nada a exibir a bordo');
+  step(sim, 16.1);
+  assert.equal(sim.player.trainOnboard, false, 't=16,1 s: jogador desembarcou do vagão 0');
+  assert.match(shieldTxt(sim), /^ESCUDO ZU 15s/, 't=16,1 s: "ESCUDO ZU 15s" no pouso');
+  step(sim, 30.5); // t=46,6 s: renovação aos 31 s + 15,5 s de decaimento
+  assert.equal(sim.player.zuShieldT, 0, 't=46,6 s: zuShieldT zerado em Priadus');
   assert.equal(shieldTxt(sim), null, 'shieldStatusText null após expirar');
 });
 
-// Comboio (#472): Ckesalth NÃO é mais portal — o teste acima (portal) mudou
-// para Priadus; aqui fica pinado que Ckesalth entra de comboio (trainT ativo,
-// jogador a bordo, sem o escudo de 15 s do start do portal).
-test('BUG 1 — Ckesalth (comboio): não é mais portal — trainT ativo, sem escudo de portal no start', () => {
-  const sim = new KhaaosSim3D({ seed: 'CKESALTH-CONVOY-ESCUDO', botCount: 0, scenarioId: 'Ckesalth' });
+test('BUG 1 — trem: escudo NÃO rearma depois da expiração definitiva (não é escudo infinito)', () => {
+  const sim = trainSim('Barburhen', 'BARBURHEN-ESCUDO-SEM-REARME');
   sim.start('belt');
-  assert.notEqual(sim.trainT, null, 'comboio: relógio do transporte ativo (não é portal)');
-  assert.notEqual(sim.snapshot().train, null, 'comboio: snapshot().train existe');
-  assert.equal(sim.snapshot().train.mode, 'convoy', 'comboio: modo convoy');
-  assert.equal(sim.player.trainOnboard, true, 'comboio: jogador a bordo');
-  assert.equal(sim.player.zuShieldT, 0, 'comboio: sem escudo de portal no start (o escudo vem no pouso)');
-});
-
-test('BUG 1 — portal: escudo NÃO rearma depois de expirar (não é escudo infinito)', () => {
-  const sim = portalSim('Barburhen', 'BARBURHEN-ESCUDO-SEM-REARME');
-  sim.start('belt');
-  step(sim, 16);
-  assert.equal(sim.player.zuShieldT, 0, 'expirou aos 15 s');
-  // 120 s de partida — nenhum rearme: todos os rearmes vivem em
-  // #stepTrainProtocol, que só roda com trainT !== null (trem).
+  step(sim, 46.5);
+  assert.equal(sim.player.zuShieldT, 0, 'expirou aos 46,5 s (pouso + renovação do desbloqueio)');
+  // 120 s de partida — nenhum rearme: o único rearme do trem vive no
+  // desbloqueio de combate (31 s); depois dele, nada rearma o escudo.
   for (let i = 0; i < 12; i++) {
     step(sim, 10);
-    assert.equal(sim.player.zuShieldT, 0, `zuShieldT segue 0 após ${16 + (i + 1) * 10} s de partida`);
+    assert.equal(sim.player.zuShieldT, 0, `zuShieldT segue 0 após ${46.5 + (i + 1) * 10} s de partida`);
   }
 });
 

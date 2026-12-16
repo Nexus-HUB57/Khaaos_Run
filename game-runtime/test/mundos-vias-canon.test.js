@@ -141,6 +141,32 @@ test('F58 — buildScene: praça "central-plaza" com material fiel em TODOS os m
   }
 });
 
+test('F58 — buildRoads agrupa a rede urbana em três meshes com cobertura integral', () => {
+  const seed = 5858;
+  for (const id of URBAN) {
+    const layout = getWorldLayout(seed, id);
+    const segments = roadSegments(layout).filter((segment) =>
+      Math.hypot(segment.x2 - segment.x1, segment.z2 - segment.z1) >= 2);
+    const radialCount = segments.filter((segment) => segment.kind === 'radial').length;
+    const { scene } = buildScene(seed, id, null, 'low');
+    const network = scene.children.find((object) => object.name === 'road-network');
+    assert.ok(network, `${id}: grupo da rede viária presente`);
+
+    const meshes = network.children.filter((object) => object.isMesh);
+    assert.equal(meshes.length, 3, `${id}: no máximo um mesh por material viário`);
+    const byName = new Map(meshes.map((mesh) => [mesh.name, mesh]));
+    assert.deepEqual([...byName.keys()].sort(),
+      ['road-crosswalks', 'road-sidewalks', 'road-surface'].sort(),
+      `${id}: pista, calçadas e faixas continuam representadas`);
+    assert.equal(byName.get('road-surface').geometry.attributes.position.count, 4 * segments.length,
+      `${id}: pista cobre todos os segmentos`);
+    assert.equal(byName.get('road-sidewalks').geometry.attributes.position.count, 8 * segments.length,
+      `${id}: duas calçadas cobrem cada segmento`);
+    assert.equal(byName.get('road-crosswalks').geometry.attributes.position.count, 4 * radialCount,
+      `${id}: faixa permanece em cada saída radial`);
+  }
+});
+
 test('F58 — dressing natural preenche o solo antes ocupado por vias (sem buracos)', () => {
   for (const id of NATURE) {
     const layout = getWorldLayout(`f58-nat-${id}`, id);

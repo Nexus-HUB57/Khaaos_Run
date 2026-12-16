@@ -44,11 +44,11 @@ if (typeof globalThis.document === 'undefined') {
 }
 
 // ---------------------------------------------------------------- 1 ----
-test('F31 · 5 arquétipos de árvore mapeiam os 4 mundos + CIGKV', () => {
+test('F31 · arquétipos de árvore mapeiam os 4 mundos + CIGKV (Barburhen ghostwood)', () => {
   assert.deepEqual(Object.keys(TREE_ARCHETYPES).sort(),
-    ['astral', 'dry', 'jungle', 'pine', 'temperate']);
+    ['astral', 'dry', 'ghostwood', 'jungle', 'pine', 'temperate']);
   assert.equal(treeArchetypeFor('CIGKV'), 'temperate');
-  assert.equal(treeArchetypeFor('Barburhen'), 'pine');
+  assert.equal(treeArchetypeFor('Barburhen'), 'ghostwood', 'cidade fantasma: morta/musgo, não pinheiro frio');
   assert.equal(treeArchetypeFor('Priadus'), 'jungle');
   assert.equal(treeArchetypeFor('Ckesalth'), 'dry');
   assert.equal(treeArchetypeFor('Arukheea'), 'astral');
@@ -100,8 +100,9 @@ test('F31 · arbusto em cluster e tufo de grama curvado (não mais primitivas cr
   assert.ok(bushBox.max.y < 1.1, `arbusto rente ao chão (maxY=${bushBox.max.y.toFixed(2)})`);
   assert.ok(bush.attributes.position.count > 200, 'cluster de blobs, não 1 esfera');
   const tuft = grassTuftGeometry({ seed: 5 });
-  // 3 lâminas (PlaneGeometry 1×3 seg = 18 verts non-indexed cada) = 54
-  assert.equal(tuft.attributes.position.count, 54);
+  // 3 lâminas (PlaneGeometry 1×2 seg = 12 verts non-indexed cada) = 36
+  // (identidade 2026-12-13: 18→12 tris/tufo financia o campo 5× de Barburhen)
+  assert.equal(tuft.attributes.position.count, 36);
   const tuftBox = new THREE.Box3().setFromBufferAttribute(tuft.attributes.position);
   assert.ok(tuftBox.max.y > .5 && tuftBox.max.y < 1.2, `tufo de ~0.7m (maxY=${tuftBox.max.y.toFixed(2)})`);
   assert.ok(tuft.attributes.normal, 'normais presentes (merge preserva)');
@@ -773,12 +774,14 @@ test('F38 · buildScene W1-W4: arbustos com sombra de contato + cross-fade canô
     assert.ok(bushEntries?.length > 0, `${scenarioId}: arbustos registrados p/ sombra (${bushEntries?.length})`);
     // cada arbusto tem SEU disco no instanceMatrix (posição x|z no chão)
     const mat4 = shadows.instanceMatrix;
-    const packed = new Set();
+    const packed = [];
     for (let i = 0; i < shadows.count; i++) {
-      packed.add(`${mat4.array[i * 16 + 12].toFixed(2)}|${mat4.array[i * 16 + 14].toFixed(2)}`);
+      packed.push([mat4.array[i * 16 + 12], mat4.array[i * 16 + 14]]);
     }
     for (const e of bushEntries) {
-      assert.ok(packed.has(`${e.x.toFixed(2)}|${e.z.toFixed(2)}`),
+      // tolerância: instanceMatrix é float32 e o mundo 5× vive a centenas
+      // de metros — igualdade de string a 2 casas quebra na fronteira
+      assert.ok(packed.some(([x, z]) => Math.abs(x - e.x) < .01 && Math.abs(z - e.z) < .01),
         `${scenarioId}: arbusto (${e.x.toFixed(1)},${e.z.toFixed(1)}) ancorado com sombra`);
     }
     // campo de grama: zonas do desbaste + pre-roll canônicos
@@ -877,10 +880,12 @@ test('F39 · buildScene Barburhen: scrub com campo de sombras em bandas registra
     assert.ok(e.size > 0, `sombra ${e.x.toFixed(1)}: tamanho plantado`);
     assert.ok(e.y >= .012, `sombra ${e.x.toFixed(1)}: lift anti-z-fight (y=${e.y.toFixed(3)})`);
   }
-  // update acende a banda com a câmera no spawn (o mb de alpha varia por dist)
-  handle.update(0, 0);
+  // update acende a banda com a câmera sobre o scrub (alpha varia por dist).
+  // Fase 12.1: no mundo 5× o distrito central (r 89) exclui scrub a <90 m
+  // do centro — a câmera de prova vai sobre uma entrada real do campo.
+  handle.update(handle.entries[0].x, handle.entries[0].z);
   const lit = [...handle.alpha.array].filter((a) => a > 0).length;
-  assert.ok(lit > 0, `câmera no centro: ${lit} sombras na banda`);
+  assert.ok(lit > 0, `câmera sobre o scrub: ${lit} sombras na banda`);
   assert.equal(handle.mesh.visible, true, 'campo visível com banda ocupada');
   // scrub NÃO está mais no lote estático da natureza (evita sombra duplicada)
   const staticShadows = scene.userData.natureContactShadows;
@@ -896,7 +901,7 @@ test('F39 · buildScene Barburhen: scrub com campo de sombras em bandas registra
 });
 
 test('F39 · outros mundos: sem scrub → sem campo de bandas (custo 0)', () => {
-  for (const scenarioId of ['CIGKV', 'Priadus', 'Ckesalth', 'Arukheea']) {
+  for (const scenarioId of ['CIGKV', 'Ckesalth', 'Arukheea']) { // PRIADUS REALISMO: Priadus ganhou sub-bosque/scrub
     const { scene } = buildScene(`f39-noscrub-${scenarioId}`, scenarioId, null, 'high');
     assert.equal(scene.userData.scrubBandShadows, undefined, `${scenarioId}: sem scrub, sem campo`);
     assert.equal(scene.userData.scrubShadowEntries, undefined, `${scenarioId}: sem registro`);

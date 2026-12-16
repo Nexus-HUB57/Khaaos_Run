@@ -82,6 +82,10 @@ jobs:
           python3 scripts/build/fix_ue1021_includes.py check Unreal/KhaaosRun
       - name: UE5.8 engine-less preflight
         run: node scripts/build/ue58_preflight.mjs Unreal/KhaaosRun
+      - name: UE5.8 render optimization contract
+        run: |
+          python3 scripts/build/audit_ue58_render_config.py --self-test
+          python3 scripts/build/audit_ue58_render_config.py Unreal/KhaaosRun --output "$RUNNER_TEMP/ue58-render-config-audit.json"
       - name: Runtime and TypeScript validation
         run: |
           npm run check
@@ -106,7 +110,6 @@ jobs:
           node scripts/performance/ue58_all_world_stress.mjs \
             --duration-seconds 30 \
             --players-per-world 60 \
-            --run-engine \
             --output artifacts/performance/ue58-all-worlds-stress.json \
             --markdown docs/performance/UE58_LIVE_ACTION_FPS_REPORT.md
       - name: Upload performance report
@@ -122,7 +125,7 @@ jobs:
     name: Build and cook UE5.8 package
     needs: [validate, stress]
     if: inputs.run_engine == true && vars.UE58_ENABLED == 'true'
-    runs-on: [self-hosted, linux, ue5.8, x64]
+    runs-on: [self-hosted, linux, gpu, ue5.8, x64]
     timeout-minutes: 180
     permissions:
       contents: read
@@ -135,8 +138,13 @@ jobs:
           lfs: true
       - name: Verify UE5.8 installation
         run: |
+          test "$(uname -m)" = "x86_64"
           test -x "$UE5_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd"
           test -x "$UE5_ROOT/Engine/Build/BatchFiles/Linux/Build.sh"
+          test -f "$UE5_ROOT/Engine/Build/Build.version"
+          grep -q '"MajorVersion": 5' "$UE5_ROOT/Engine/Build/Build.version"
+          grep -q '"MinorVersion": 8' "$UE5_ROOT/Engine/Build/Build.version"
+          nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
       - name: Build dedicated server Shipping
         run: |
           "$UE5_ROOT/Engine/Build/BatchFiles/Linux/Build.sh" \
@@ -148,6 +156,13 @@ jobs:
             -project="$UPROJECT" -noP4 -utf8output -serverconfig=Shipping \
             -server -build -cook -stage -pak -archive \
             -archivedirectory="${{ github.workspace }}/Build/Staging"
+      - name: Native UE5.8 smoke gate (cooked artifact + AutomationTest)
+        run: |
+          node scripts/build/ue58_native_smoke.mjs \
+            --ue-root "$UE5_ROOT" \
+            --uproject "$UPROJECT" \
+            --staging Build/Staging \
+            --output Build/Staging/ue58-native-smoke.json
       - name: Run UE5.8 stress hook
         env:
           UE5_WORLD_STRESS_COMMAND: ${{ vars.UE5_WORLD_STRESS_COMMAND }}
@@ -174,6 +189,9 @@ jobs:
     env:
       UE5_ROOT: ${{ vars.UE5_ROOT || '/opt/UnrealEngine' }}
       UE5_REPLAY_COMMAND: ${{ vars.UE5_REPLAY_COMMAND }}
+      UE5_REPLAY_BASELINE_DIR: ${{ vars.UE5_REPLAY_BASELINE_DIR || '/opt/khaaos-baselines/ue58-fixed-replay' }}
+      UE5_REPLAY_WRITE_BASELINE: ${{ vars.UE5_REPLAY_WRITE_BASELINE || '0' }}
+      UE5_REPLAY_MAX_REGRESSION_PERCENT: ${{ vars.UE5_REPLAY_MAX_REGRESSION_PERCENT || '5' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -195,9 +213,16 @@ jobs:
       - name: Run fixed 10-minute Lumen/VSM soak
         run: |
           mkdir -p artifacts/performance/ue58-fixed-replay
+          baseline_args=()
+          if [[ "$UE5_REPLAY_WRITE_BASELINE" == "1" ]]; then
+            baseline_args+=(--write-baseline)
+          fi
           node scripts/performance/ue58_fixed_replay.mjs \
             --replay scripts/performance/ue58-fixed-replay.json \
-            --output-dir artifacts/performance/ue58-fixed-replay
+            --output-dir artifacts/performance/ue58-fixed-replay \
+            --baseline-dir "$UE5_REPLAY_BASELINE_DIR" \
+            --max-regression-percent "$UE5_REPLAY_MAX_REGRESSION_PERCENT" \
+            "${baseline_args[@]}"
       - name: Upload Game/Render/GPU metrics
         uses: actions/upload-artifact@v4
         with:

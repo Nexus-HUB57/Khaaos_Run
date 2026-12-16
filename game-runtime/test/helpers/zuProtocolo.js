@@ -28,7 +28,7 @@ function acalmaBots(bots, posições, integridade) {
   }
 }
 
-export function disembarcarSim(sim) {
+export function disembarcarSim(sim, { keepEvents = false } = {}) {
   if (!sim) return false;
   if (sim.trainT === null || sim.trainT === undefined) {
     // Reteste 08-12 — modo portal: sem protocolo de trem, mas o start concede
@@ -72,7 +72,11 @@ export function disembarcarSim(sim) {
   // o helper devolve o ator ÍNTEGO (bots podem ter disparado no 1º tick livre)
   sim.player.life = life0; sim.player.armor = armor0;
   sim.replay = savedReplay;
-  sim.consumeEvents();
+  // Trem nos 4 mundos (decisão 09-12) — o pulso da fase 0 é emitido no passo
+  // de desbloqueio acima; por padrão ele é consumido (arena limpa), mas um
+  // teste pode pedi-lo com keepEvents para observar o evento de desbloqueio
+  // (antes, no portal, o fixture era no-op e o pulso vinha nos passos do teste).
+  if (!keepEvents) sim.consumeEvents();
   return true;
 }
 

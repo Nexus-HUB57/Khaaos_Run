@@ -5,6 +5,7 @@
 import { SeededRng } from '../shared/rng.js';
 import { WEAPONS, rollLoot, weaponSockets, ATTACHMENT_COMPAT } from '../shared/weapons.js';
 import { buildWorldLayout } from './layout3d.js';
+import { deriveSolidColliders, relocateStructuresFromSlots } from './colliders3d.js'; // colisão sólida SSOT (dressing/props/heróis/estação/mobília)
 // Fase 24 — interiores acessíveis: colliders ocos + floors pisáveis vêm do MESMO
 // plano determinístico da casca visual (interiors3d) — porta que se atravessa é
 // o vão que se vê; janelas deixam balas/LOS passarem
@@ -15,7 +16,7 @@ import {
   localPointToWorld, MEZZ, DOOR_MECH, doorMaterialOf,
   windowPanelsOf, windowBoxCollider, WINDOW_MECH,
 } from './interiorsPlan.js';
-import { resolveScenario } from './scenarios.js';
+import { matchDurationSecondsFor, resolveScenario } from './scenarios.js';
 import { getOperativeAbility } from './operativeAbilities.js';
 // Fase 10 — Oficiais de Classe Especial (7º/9º artigos do POJ): identidade e
 // combate de elite compartilhados com a MatchRoom3D (mesma tabela canônica)
@@ -33,12 +34,20 @@ import { attachmentsForDrop } from '../shared/weapons.js';
 import { tickHunger, eatFood, pickupFood, hungerEffects, HUNGER, ANIMAL_MEAT, SAFE_PACK, huntSpeciesForScenario } from './hunger3d.js';
 import { tickThirst, drinkWater, pickupWater, thirstEffects, THIRST } from './thirst3d.js';
 import { createBrain, propagateGroupFlee, SPECIES_AI } from './faunaAI3d.js';
+// Sistema de combate (design aprovado): envelopes por arma, zonas ×2,5/×1/×0,7
+// e colete % só no corpo — SSOT pura em combat3d.js, consumida aqui (offline),
+// pela sala online (room3d.js) e pelo áudio (audibleRange).
+import {
+  COMBAT_ENVELOPES, ZONE_MULT, VEST_REDUCTION, HEADSHOT_MULT,
+  vestReductionFor, applyVest, bulletDamageFor, audibleRangeFor,
+} from './combat3d.js';
+export { COMBAT_ENVELOPES, ZONE_MULT, VEST_REDUCTION, HEADSHOT_MULT, vestReductionFor, applyVest, audibleRangeFor };
 
 export const WORLD = { size: 400, ring: { x: 0, z: 0, radius: 170 }, gravity: -22, jumpVel: 7.4 }; // Fase 12 — defaults da escala 1×; por mundo: layout.size (clamp) e arenaRingStartFor (anel inicial)
-export const PLAYER_R = 0.45, PLAYER_H = 1.8, HEAD_Y = 1.5;
+export const PLAYER_R = 0.45, PLAYER_H = 1.8, HEAD_Y = 1.5, LIMBS_Y = 0.75; // zonas: cabeça >1,5 · corpo 0,75–1,5 · membros <0,75
 export const MATCH_TIME = 600, PULSE_INTERVAL = 45;
-// Fase 61 — PULSE_INTERVAL aposentado pelo cânon de zona segura por mundo
-// (safeZone.js: 5 fases × 120 s — mantido só por compatibilidade de import).
+// MATCH_TIME permanece como default legado de W1–W4; sim3d e salas resolvem
+// explicitamente a duração do cenário. PULSE_INTERVAL é legado sem uso.
 export const BOT_SIGHT_3D = 85; // alcance de visão da IA (m) — sim offline (igual ao da sala online)
 
 // Fase 25 — portas funcionais/destrutíveis: MESMOS números na sim offline,
@@ -118,40 +127,63 @@ export const BOT_SURVIVAL = Object.freeze({
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const dist2d = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
 
-// Conversão do catálogo 2D (px) para métricas 3D (m): escala única documentada.
-const SCALE = { range: 1 / 2.2, bullet: 1 / 2.2 };
+// Conversão do catálogo 2D (px) para métricas 3D (m): velocidade do projétil
+// pela escala documentada; gravidade/drag por categoria. Alcance máximo,
+// dano base, falloff e alcance audível vêm do ENVELOPE por arma do sistema
+// de combate (combat3d.js) — teto duro: pistola 30 m, espingarda 40 m,
+// fuzil 100 m, zero de dano além. O catálogo shared (2D legado) não muda.
+const SCALE = { bullet: 1 / 2.2 };
 export const WEAPONS3D = {};
 for (const [id, w] of Object.entries(WEAPONS)) {
-  const ballistic = {
-    sidearm: { gravity: 0.85, drag: 0.002, falloffStart: 24, falloffEnd: 92, minDamage: 0.62 },
-    smg: { gravity: 0.72, drag: 0.003, falloffStart: 18, falloffEnd: 76, minDamage: 0.52 },
-    rifle: { gravity: 0.48, drag: 0.0015, falloffStart: 38, falloffEnd: 150, minDamage: 0.72 },
-    sniper: { gravity: 0.22, drag: 0.0005, falloffStart: 90, falloffEnd: 300, minDamage: 0.84 },
-    energy: { gravity: 0.12, drag: 0.0008, falloffStart: 55, falloffEnd: 190, minDamage: 0.8 },
-    melee: { gravity: 0, drag: 0, falloffStart: 0, falloffEnd: 1, minDamage: 1 },
-    // F36 — SG-12: chumbo grosso cai RÁPIDO (piso .3 a ~34m — fora do alcance
-    // útil o pellet quase não morde); MG-6: cano longo sustenta o 7.62.
-    shotgun: { gravity: 1.05, drag: 0.005, falloffStart: 9, falloffEnd: 34, minDamage: 0.3 },
-    lmg: { gravity: 0.5, drag: 0.0018, falloffStart: 32, falloffEnd: 135, minDamage: 0.62 },
-  }[w.category] ?? { gravity: 0.8, drag: 0.002, falloffStart: 24, falloffEnd: 100, minDamage: 0.6 };
+  const env = COMBAT_ENVELOPES[id];
+  const phys = {
+    sidearm: { gravity: 0.85, drag: 0.002 },
+    smg: { gravity: 0.72, drag: 0.003 },
+    rifle: { gravity: 0.48, drag: 0.0015 },
+    sniper: { gravity: 0.22, drag: 0.0005 },
+    energy: { gravity: 0.12, drag: 0.0008 },
+    melee: { gravity: 0, drag: 0 },
+    // F36 — SG-12: chumbo grosso cai rápido; MG-6: cano longo sustenta o 7.62.
+    shotgun: { gravity: 1.05, drag: 0.005 },
+    lmg: { gravity: 0.5, drag: 0.0018 },
+  }[w.category] ?? { gravity: 0.8, drag: 0.002 };
   WEAPONS3D[id] = {
     ...w,
-    range: Math.round(w.range * SCALE.range),
+    damage: env?.damage ?? w.damage,
+    range: env?.range ?? Math.round(w.range / 2.2),
     bulletSpeed: Math.round(w.projectileSpeed * SCALE.bullet) || 0,
     spread: { melee: 0, sidearm: 0.014, smg: 0.024, rifle: 0.013, sniper: 0.003, energy: 0.007, shotgun: 0.05, lmg: 0.019 }[w.category] ?? 0.02,
     reload: { sidearm: 1.4, smg: 1.9, rifle: 2.1, sniper: 2.8, energy: 2.2, melee: 0, shotgun: 2.6, lmg: 3.6 }[w.category] ?? 2,
-    ballistic,
+    combatClass: env?.combatClass ?? w.category,
+    audibleRange: env?.audibleRange ?? 90,
+    silencedAudibleRange: env?.silencedAudibleRange ?? 40,
+    ballistic: {
+      ...phys,
+      falloffStart: env?.falloffStart ?? 24,
+      falloffEnd: env?.falloffEnd ?? 100,
+      minDamage: env?.minDamage ?? 0.6,
+    },
   };
+}
+// Função ÚNICA de dano de projétil (sim offline + sala online): base ×
+// falloff(distância, zero além do teto) × zona (cabeça ×2,5/corpo ×1/
+// membros ×0,7) × colete (só corpo). opts: { baseDamage, vestLevel }.
+export function bulletDamage(weaponId, distance, zone = 'body', opts = {}) {
+  return bulletDamageFor(WEAPONS3D[weaponId], distance, zone, opts);
 }
 export const AMMO_CAP = { '9MM': 120, '5.56': 150, '7.62': 120, '.338': 25, CELL: 60, SHELL: 32 }; // F28: 7.62 (AR-47) · F36: SHELL (SG-12)
 
+// Rastejar voluntário (deitado): fração da velocidade base. Abaixo do
+// agachado (0.58) e do rastejo DBNO (0.42 é nocaute; aqui o corpo está
+// íntegro e mira estável — spread ×0.6 compensa a exposição ao se mover).
+export const PRONE_CRAWL_MULT = 0.38;
 export const ZEX_CHANNEL_SECONDS = 4;
 export const ZEX_CHANNEL_CANCEL_DISTANCE = 0.75;
 export const EXTRACT_XP = 250;
 
 export const DEFAULT_INPUT = Object.freeze({
   seq: 0, dx: 0, dy: 0, yaw: 0, pitch: 0, fire: false, ads: false, sprint: false,
-  crouch: false, jump: false, interact: false, reload: false, medkit: false, throw: false, gloo: false, ability: false,
+  crouch: false, prone: false, jump: false, interact: false, reload: false, medkit: false, throw: false, gloo: false, ability: false,
   eat: false,   // fome — consumir ração / carne
   drink: false, // sede — beber cantil / água de Safe Pack
 });
@@ -227,8 +259,12 @@ export function stepRevive(target, dt) {
 // tempo de reação, erro por distância e rajadas mais curtas, além de dano que
 // decai com a distância (bots continuam letais de perto, toleráveis de longe).
 export const BOT_COMBAT = {
-  dmgScaleClose: 0.55,  // dano boca do cano (fração do dano da arma)
-  dmgScaleFar: 0.34,    // dano no limite do decaimento
+  // Recalibrado no sistema de combate: o soak de pool (60%) saiu e o dano
+  // base do fuzil subiu (44/48) — manter 0,55→0,34 dobraria a letalidade
+  // do bot contra o jogador. 0,42→0,26 preserva a ordem de grandeza do
+  // dano na vida de quem tem colete, sem apagar o bot de perto.
+  dmgScaleClose: 0.42,  // dano boca do cano (fração do dano da arma)
+  dmgScaleFar: 0.26,    // dano no limite do decaimento
   dmgFarStart: 14,      // m — início do decaimento de dano
   dmgFarEnd: 64,        // m — fim do decaimento
   aimErrBase: 0.5,      // erro humano base (m no ponto alvo)
@@ -367,6 +403,11 @@ export function rayCharacter(ox, oy, oz, dx, dy, dz, ch, maxT) {
   // cápsula aproximada: cilindro vertical r=PLAYER_R, y∈[ch.y, ch.y+PLAYER_H]
   // (ch.y é a base do ator; 0 no chão — suporte a salto/lag compensation)
   const base = ch.y ?? 0;
+  // Postura (comandos mobile 2026-12-15): deitado/agachado abaixam a
+  // cápsula de verdade — cobertura baixa protege quem deita, como no
+  // FreeFire; a zona de cabeça acompanha a altura real do corpo.
+  const height = ch.prone ? 0.55 : (ch.crouching ? 1.15 : PLAYER_H);
+  const headY = ch.prone ? 0.42 : (ch.crouching ? 0.95 : HEAD_Y);
   const mx = ox - ch.x, mz = oz - ch.z;
   const a = dx * dx + dz * dz;
   if (a < 1e-9) return null;
@@ -376,8 +417,9 @@ export function rayCharacter(ox, oy, oz, dx, dy, dz, ch, maxT) {
   const t = (-b - Math.sqrt(disc)) / (2 * a);
   if (t < 0 || t > maxT) return null;
   const hy = oy + dy * t;
-  if (hy < base || hy > base + PLAYER_H) return null;
-  return { t, head: hy > base + HEAD_Y };
+  if (hy < base || hy > base + height) return null;
+  const zone = hy > base + headY ? 'head' : (hy < base + LIMBS_Y ? 'limbs' : 'body');
+  return { t, head: zone === 'head', zone };
 }
 
 // ---------- movimento compartilhado (servidor autoritativo + predição do cliente) ----------
@@ -388,16 +430,105 @@ export function rayCharacter(ox, oy, oz, dx, dy, dz, ch, maxT) {
 // Fase 24 — superfícies pisáveis (degraus, mezaninos). STEP_UP = degrau que o
 // ator sobe andando; STEP_DOWN = desnível que desce "grudado" ao chão (sem
 // virar queda). Mundo SEM floors => supportAt = 0 (comportamento legado).
+
+// ---------- broadphase espacial (colisão 2026-12-14) ----------
+// Grade uniforme de 16 m sobre colliders/floors, cache por identidade do
+// array (WeakMap). Arrays dinâmicos (concat com gloo/portas) ganham grade
+// própria; mutação no lugar (testes zeram length) é detectada por
+// length+pontas e reconstrói. Candidatos voltam em ORDEM ORIGINAL do array
+// — a resolução sequencial do circlePushAabb fica bit a bit determinística
+// e idêntica sim/servidor/predição.
+const GRID_CELL = 16;
+const gridCache = new WeakMap();
+function gridFor(boxes) {
+  if (!boxes || !boxes.length) return null;
+  const sig = [boxes.length, boxes[0], boxes[boxes.length >> 1], boxes[boxes.length - 1]];
+  let g = gridCache.get(boxes);
+  if (g && g.sig[0] === sig[0] && g.sig[1] === sig[1] && g.sig[2] === sig[2] && g.sig[3] === sig[3]) return g;
+  const cells = new Map();
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i];
+    const x0 = Math.floor(b.minX / GRID_CELL), x1 = Math.floor(b.maxX / GRID_CELL);
+    const z0 = Math.floor(b.minZ / GRID_CELL), z1 = Math.floor(b.maxZ / GRID_CELL);
+    for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) {
+      const key = cx * 4096 + cz;
+      let arr = cells.get(key);
+      if (!arr) cells.set(key, arr = []);
+      arr.push(i);
+    }
+  }
+  g = { sig, cells };
+  gridCache.set(boxes, g);
+  return g;
+}
+function boxesNear(boxes, minX, maxX, minZ, maxZ) {
+  const g = gridFor(boxes);
+  if (!g) return boxes ?? [];
+  const found = new Set();
+  const x0 = Math.floor(minX / GRID_CELL), x1 = Math.floor(maxX / GRID_CELL);
+  const z0 = Math.floor(minZ / GRID_CELL), z1 = Math.floor(maxZ / GRID_CELL);
+  for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) {
+    const arr = g.cells.get(cx * 4096 + cz);
+    if (arr) for (const i of arr) found.add(i);
+  }
+  return [...found].sort((a, b) => a - b).map((i) => boxes[i]);
+}
+/** Colliders perto de um ponto (broadphase) — bots/LOS/testes. */
+export function collidersNear(world, x, z, r = 4) {
+  return boxesNear(world?.colliders ?? [], x - r, x + r, z - r, z + r);
+}
+
 export const STEP_UP = 0.55, STEP_DOWN = 0.36;
-export function supportAt(world, x, z, y) {
-  const floors = world.floors;
-  if (!floors) return 0;
+
+// ---------- vault + mantle (proposta do Lucas, 2026-12-14) ----------
+// "Ao saltar, se o avatar estiver sobre algo baixo, ele saltará sobre ou
+// subirá em cima; se apertar o botão de salto em um obstáculo mais alto,
+// até da sua altura ou um pouco mais, ele escala e consegue subir —
+// inclusive em árvores, carros e caminhões."
+// Gramática ÚNICA e determinística (sim offline = MatchRoom3D = predição,
+// pois todos chamam stepActorMovement): detecção sobre a colisão sólida
+// SSOT, trajetória com peso (impulso → apoio → passagem → absorção) e
+// estado `a.climb` sincronizado p/ animação humanizada em todos os rigs.
+// Faixas (altura do topo acima dos pés): ≤ STEP_UP sobe andando (degrau);
+// STEP_UP..VAULT_MAX = vault (sobre ou por cima); VAULT_MAX..MANTLE_MAX =
+// mantle/escalada com mãos no apoio; acima = parede, não escala.
+// MANTLE_MAX 2,70 cobre teto de van/caminhão (2,60) e container baixo
+// (2,27) medidos no layout; prédio/ruína/torre ficam fora por altura.
+export const VAULT_MAX = 1.25, MANTLE_MAX = 2.7;
+export const CLIMB_REACH = 1.2; // distância máx. do centro à face p/ agarrar
+const TREE_PERCH_Y = 2.35; // galho/forquilha: topo útil da árvore p/ subir
+// Kinds que NÃO são superfície de apoio (vidro, porta, poste, terminal…).
+const NON_STANDABLE = /(^|:)(window|door|lamp|billboard|skeleton|smokecolumn|leaningPole|zex|terminal|railing|stringer|parapet|canopy|bandstandColumn|vitrineStationPost|railwayZex|vitrineStationZex|menuboard|targetboard|rebar|lanternpost|lightPost|dockColumn)$/i;
+const TREE_KIND = /(^|:)(tree|deadtree)$/i;
+/** Topo pisável de um collider (null = não é apoio). Árvore = forquilha. */
+export function standableTop(box) {
+  if (!box || box.noBlock) return null;
+  const kind = box.kind ?? '';
+  if (kind === 'window' || kind === 'door' || NON_STANDABLE.test(kind)) return null;
+  if (TREE_KIND.test(kind)) return Math.min(box.yMax, TREE_PERCH_Y);
+  return box.yMax;
+}
+function colliderSupportAt(world, x, z, y) {
   let sup = 0;
-  for (let i = 0; i < floors.length; i++) {
-    const f = floors[i];
-    if (x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ && f.yMax <= y + STEP_UP && f.yMax > sup) sup = f.yMax;
+  for (const box of boxesNear(world.colliders ?? [], x, x, z, z)) {
+    const top = standableTop(box);
+    if (top === null || top <= sup || top > y + STEP_UP) continue;
+    // centro sobre a pegada (folga de meia largura do corpo na borda)
+    const pad = PLAYER_R * 0.5;
+    if (x >= box.minX - pad && x <= box.maxX + pad && z >= box.minZ - pad && z <= box.maxZ + pad) sup = top;
   }
   return sup;
+}
+export function supportAt(world, x, z, y) {
+  let sup = 0;
+  const floors = world.floors;
+  if (floors) {
+    for (const f of boxesNear(floors, x, x, z, z)) {
+      if (x >= f.minX && x <= f.maxX && z >= f.minZ && z <= f.maxZ && f.yMax <= y + STEP_UP && f.yMax > sup) sup = f.yMax;
+    }
+  }
+  // topo de prop/veículo/cerca também sustenta (subiu, fica em cima)
+  return Math.max(sup, colliderSupportAt(world, x, z, y));
 }
 
 // Altura de POUSO durante uma queda de yFrom → yTo: o maior topo de floor
@@ -407,19 +538,156 @@ function landingHeight(world, x, z, yFrom, yTo) {
   let best = 0; // chão do mundo
   const floors = world.floors;
   if (floors) {
-    for (let i = 0; i < floors.length; i++) {
-      const f = floors[i];
+    for (const f of boxesNear(floors, x, x, z, z)) {
       if (x < f.minX || x > f.maxX || z < f.minZ || z > f.maxZ) continue;
       const crossed = yFrom >= f.yMax && yTo <= f.yMax;
       if (crossed && f.yMax > best) best = f.yMax;
     }
   }
+  for (const box of boxesNear(world.colliders ?? [], x, x, z, z)) {
+    const top = standableTop(box);
+    if (top === null || top <= best) continue;
+    const pad = PLAYER_R * 0.5;
+    if (x < box.minX - pad || x > box.maxX + pad || z < box.minZ - pad || z > box.maxZ + pad) continue;
+    if (yFrom >= top && yTo <= top) best = top; // pousa no teto do carro/caixa
+  }
   return Math.max(best, supportAt(world, x, z, yFrom));
+}
+
+/**
+ * Detecção determinística de vault/mantle: obstáculo sólido à frente, na
+ * faixa de altura, com pouso livre (topo ou outro lado). Retorna o plano
+ * { kind, top, height, toX, toY, toZ, dur, box } ou null (salto normal).
+ * `dirX/dirZ` = direção desejada (movimento ou frente do ator), normalizada
+ * aqui dentro. Sem rng: mesma entrada = mesmo plano em sim/servidor/cliente.
+ */
+export function findClimb(world, a, dirX, dirZ) {
+  const dl = Math.hypot(dirX, dirZ);
+  if (!(dl > 1e-6) || !world?.colliders) return null;
+  const ux = dirX / dl, uz = dirZ / dl;
+  const lim = (world.size ?? WORLD.size) / 2 - 2;
+  let best = null;
+  for (const box of boxesNear(world.colliders, a.x - 3, a.x + 3, a.z - 3, a.z + 3)) {
+    const top = standableTop(box);
+    if (top === null) continue;
+    const height = top - a.y;
+    if (height <= STEP_UP + 0.05 || height > MANTLE_MAX) continue;
+    if (box.yMin > a.y + 0.4 && box.yMin > 1.2) continue; // estrutura aérea
+    // ponto mais próximo da pegada e distância da face
+    const cx = clamp(a.x, box.minX, box.maxX), cz = clamp(a.z, box.minZ, box.maxZ);
+    const fx = cx - a.x, fz = cz - a.z;
+    const faceDist = Math.hypot(fx, fz);
+    if (faceDist > PLAYER_R + CLIMB_REACH) continue;
+    if (faceDist < 1e-6) continue; // centro dentro da pegada: já está sobre/dentro
+    if ((fx * ux + fz * uz) / faceDist < 0.45) continue; // obstáculo não está à frente
+    // profundidade do obstáculo ao longo da direção (p/ vault por cima)
+    const corners = [[box.minX, box.minZ], [box.maxX, box.minZ], [box.minX, box.maxZ], [box.maxX, box.maxZ]];
+    let dMin = Infinity, dMax = -Infinity;
+    for (const [px, pz] of corners) {
+      const d = (px - a.x) * ux + (pz - a.z) * uz;
+      if (d < dMin) dMin = d;
+      if (d > dMax) dMax = d;
+    }
+    const depth = dMax - Math.max(0, dMin);
+    const kind = height <= VAULT_MAX ? 'vault' : 'mantle';
+    // pouso: por cima (vault em obstáculo fino/baixo) ou em cima do topo
+    let toX, toY, toZ, over = false;
+    if (kind === 'vault' && depth <= 1.0) {
+      over = true;
+      toX = a.x + ux * (dMax + PLAYER_R + 0.25);
+      toZ = a.z + uz * (dMax + PLAYER_R + 0.25);
+      toY = supportAt(world, toX, toZ, a.y + height);
+      if (toY > a.y + STEP_UP) over = false; // outro lado é alto: sobe em cima
+    }
+    if (!over) {
+      // ponto sobre o topo, recuado da borda o quanto a pegada permite
+      const insetX = Math.min(0.32, (box.maxX - box.minX) * 0.32);
+      const insetZ = Math.min(0.32, (box.maxZ - box.minZ) * 0.32);
+      toX = clamp(a.x + ux * (faceDist + PLAYER_R + 0.3), box.minX + insetX, box.maxX - insetX);
+      toZ = clamp(a.z + uz * (faceDist + PLAYER_R + 0.3), box.minZ + insetZ, box.maxZ - insetZ);
+      toY = top;
+    }
+    if (Math.abs(toX) > lim || Math.abs(toZ) > lim) continue; // nunca sai do mundo
+    // espaço livre p/ o corpo no pouso (cabeça não entra em laje/parede)
+    let blocked = false;
+    for (const o of boxesNear(world.colliders, toX - 1, toX + 1, toZ - 1, toZ + 1)) {
+      if (o === box || o.noBlock || o.kind === 'window') continue;
+      const oTop = standableTop(o) ?? o.yMax;
+      if (oTop <= toY + 0.05) continue; // apoio vizinho na mesma altura
+      if (o.yMin >= toY + PLAYER_H - 0.1) continue; // passa por baixo
+      const ox = clamp(toX, o.minX, o.maxX) - toX, oz = clamp(toZ, o.minZ, o.maxZ) - toZ;
+      if (Math.hypot(ox, oz) < PLAYER_R * 0.85) { blocked = true; break; }
+    }
+    if (blocked) continue;
+    const dur = kind === 'vault' ? 0.44 : 0.58 + height * 0.14;
+    const cand = { kind, top, height, toX, toY, toZ, dur, over, box, faceDist };
+    if (!best || faceDist < best.faceDist - 1e-6 ||
+        (Math.abs(faceDist - best.faceDist) <= 1e-6 && height < best.height)) best = cand;
+  }
+  return best;
+}
+
+/** Bots: mesma gramática — pula p/ escalar quando o destino está além do
+ *  obstáculo escalável à frente (senão o steering contorna como antes). */
+export function botWantsClimb(b, tx, tz, world) {
+  if (b.climb || b.knocked || b.dropPhase || !b.onGround) return false;
+  const dx = tx - b.x, dz = tz - b.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 1.2) return false;
+  const plan = findClimb(world, b, dx / dist, dz / dist);
+  if (!plan) return false;
+  // destino além do pouso (não escala à toa p/ loot ao lado do carro)
+  const beyond = (tx - plan.toX) * (dx / dist) + (tz - plan.toZ) * (dz / dist);
+  return beyond > 0.4;
+}
+
+// Trajetória com PESO (humanizada, sem deslize de boneco): impulso carrega
+// o corpo, apoio transfere o peso p/ as mãos, passagem leva o quadril sobre
+// a borda e a aterrissagem absorve. Easing por segmento, determinístico.
+const seg = (p, a, b) => { const k = clamp((p - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+function climbPoseAt(c, phase) {
+  const p = clamp(phase, 0, 1);
+  let hk, yk;
+  if (c.kind === 'vault') {
+    hk = seg(p, 0.08, 0.92);                       // impulso curto, voo contínuo
+    yk = seg(p, 0.05, 0.62);                       // sobe cedo (mãos empurram)
+  } else {
+    hk = seg(p, 0.3, 0.95) * 0.85 + seg(p, 0, 0.3) * 0.15; // primeiro sobe, depois avança
+    yk = seg(p, 0.12, 0.78);                       // puxada longa com os braços
+  }
+  const arc = c.over ? Math.sin(Math.PI * clamp(p, 0, 1)) * 0.3
+    : Math.sin(Math.PI * seg(p, 0.35, 1)) * 0.1;   // quadril passa acima da borda
+  return {
+    x: c.fromX + (c.toX - c.fromX) * hk,
+    z: c.fromZ + (c.toZ - c.fromZ) * hk,
+    y: c.fromY + (c.toY - c.fromY) * yk + arc,
+  };
 }
 
 export function stepActorMovement(a, input, dt, world) {
   // Fase 9 — janela de impacto de pouso (contagem regressiva compartilhada)
   if ((a.landGraceT ?? 0) > 0) a.landGraceT = Math.max(0, a.landGraceT - dt);
+  if ((a.climbLandT ?? 0) > 0) a.climbLandT = Math.max(0, a.climbLandT - dt);
+  // Vault/mantle em curso: a trajetória manda (input não desvia no meio da
+  // escalada); caído/queda cancela. Estado sincronizado p/ animação/rede.
+  if (a.climb) {
+    if (a.knocked || a.dropPhase || a.alive === false) { a.climb = null; a.climbPhase = 0; }
+    else {
+      const c = a.climb;
+      c.t += dt;
+      const phase = clamp(c.t / c.dur, 0, 1);
+      const pos = climbPoseAt(c, phase);
+      a.x = pos.x; a.y = pos.y; a.z = pos.z;
+      a.vy = 0; a.onGround = false; a.moving = true; a.sprinting = false;
+      a.climbPhase = phase;
+      if (phase >= 1) {
+        a.x = c.toX; a.y = c.toY; a.z = c.toZ;
+        a.onGround = true; a.climb = null; a.climbPhase = 0;
+        a.climbLandT = 0.3; // absorção da aterrissagem (pose + câmera)
+      }
+      return a;
+    }
+  }
   const hasMove = Math.abs(input.dx) + Math.abs(input.dy) > 0.01;
   const sprintIntent = !!(input.sprint && !input.ads && hasMove);
   const stamH = Number.isFinite(a.hunger) ? hungerEffects(a.hunger).staminaRegenMul : 1;
@@ -427,9 +695,12 @@ export function stepActorMovement(a, input, dt, world) {
   const stamRegenMul = Math.min(stamH, stamT);
   a.stamina = clamp((a.stamina ?? 100) + (sprintIntent ? -28 : 20 * stamRegenMul) * dt, 0, 100);
   // Fase 7 — caído não corre, não desliza e não salta: só rasteja
-  a.sprinting = sprintIntent && !input.crouch && a.stamina > 0.1 && !a.knocked;  a.ads = !!input.ads;
-  if (a.knocked) a.sliding = false;
-  if (!a.sliding && a.onGround && sprintIntent && input.crouch && a.stamina > 0.1) {
+  // Postura deitado (botão único mobile: 1 toque agacha, 2 deita): deitado
+  // não corre, não desliza, não salta nem escala — movimentar é RASTEJAR.
+  a.prone = !!input.prone && !a.knocked && !a.dropPhase && a.onGround;
+  a.sprinting = sprintIntent && !input.crouch && !a.prone && a.stamina > 0.1 && !a.knocked;  a.ads = !!input.ads;
+  if (a.knocked || a.prone) a.sliding = false;
+  if (!a.sliding && a.onGround && sprintIntent && input.crouch && !a.prone && a.stamina > 0.1) {
     a.sliding = true;
     a.slideT = 0.68;
   }
@@ -437,17 +708,19 @@ export function stepActorMovement(a, input, dt, world) {
     a.slideT = Math.max(0, (a.slideT ?? 0) - dt);
     if (a.slideT <= 0 || !a.onGround) a.sliding = false;
   }
-  a.crouching = !!input.crouch || !!a.sliding;
+  a.crouching = (!!input.crouch && !a.prone) || !!a.sliding;
   const w = WEAPONS3D[a.weapon] ?? WEAPONS3D.g19;
   // Fome + sede: multiplica velocidade (usa o pior dos dois)
   const hungerMul = Number.isFinite(a.hunger) ? hungerEffects(a.hunger).speedMul : 1;
   const thirstMul = Number.isFinite(a.thirst) ? thirstEffects(a.thirst).speedMul : 1;
   const needMul = Math.min(hungerMul, thirstMul);
   let sp = a.speed * (a.abilitySpeedMultiplier ?? 1) * (a.sprinting ? 1.42 : 1) * (a.ads ? 0.55 : 1) * needMul;
-  if (a.crouching) sp *= a.sliding ? 1.2 : 0.58;  if (w.category === 'sniper' && !a.ads) sp *= 0.9;
+  if (a.crouching) sp *= a.sliding ? 1.2 : 0.58;
+  if (a.prone) sp *= PRONE_CRAWL_MULT; // rastejar voluntário (mais lento que agachar, estável p/ mirar)
+  if (w.category === 'sniper' && !a.ads) sp *= 0.9;
   if (a.knocked) sp *= DBNO.crawlSpeedMult; // rastejar (DBNO)
   // Fase 4 — queda/infiltração: deriva horizontal ampliada, sem sprint/ADS no ar
-  if (a.dropPhase) { a.sprinting = false; a.ads = false; a.crouching = false; sp = a.speed * DROP_SPEED_MULT; }
+  if (a.dropPhase) { a.sprinting = false; a.ads = false; a.crouching = false; a.prone = false; sp = a.speed * DROP_SPEED_MULT; }
   if (Number.isFinite(a.abilityDistanceBudget)) sp = Math.min(sp, a.abilityDistanceBudget / Math.max(dt, 1e-6));
   const len = Math.hypot(input.dx, input.dy) || 1;
   const mx = (input.dx / len) * sp * dt, mz = (input.dy / len) * sp * dt;
@@ -456,16 +729,57 @@ export function stepActorMovement(a, input, dt, world) {
   // frente do ator: -Z quando yaw=0 (convenção Three.js)
   // rotação local→mundo em torno de Y: [x' = x·cosθ + z·sinθ; z' = -x·sinθ + z·cosθ]
   const oldX = a.x, oldZ = a.z;
-  let nx = a.x + (mx * cos + mz * sin), nz = a.z + (-mx * sin + mz * cos);
+  const wantX = a.x + (mx * cos + mz * sin), wantZ = a.z + (-mx * sin + mz * cos);
+  let nx = wantX, nz = wantZ;
   // colisão XZ com o mundo (no ar: só a borda do mundo — paredes altas não alcançam)
   if (!a.dropPhase) {
-    for (const box of world.colliders) {
-      if (box.yMin > a.y + 0.4 && box.yMin > 1.2) continue; // estruturas aéreas não bloqueiam no chão
-      // Fase 24 — lajes/degraus FINOS abaixo dos pés não empurram: o ator
-      // ESTÁ sobre eles (mezanino/laje); paredes/peitoris finos continuam sólidos
-      if (box.yMax <= a.y + STEP_UP && box.yMax - box.yMin <= 0.6) continue;
-      const hit = circlePushAabb(nx, nz, PLAYER_R, box);
-      if (hit) { nx = hit.x; nz = hit.z; }
+    // broadphase: candidatos ao redor do segmento old->new (+folga do push-out)
+    const cand = boxesNear(world.colliders,
+      Math.min(oldX, nx) - 2.2, Math.max(oldX, nx) + 2.2,
+      Math.min(oldZ, nz) - 2.2, Math.max(oldZ, nz) + 2.2);
+    const resolve = (px, pz) => {
+      let x = px, z = pz;
+      for (const box of cand) {
+        if (box.yMin > a.y + 0.4 && box.yMin > 1.2) continue; // estruturas aéreas não bloqueiam no chão
+        // Fase 24 — lajes/degraus FINOS abaixo dos pés não empurram: o ator
+        // ESTÁ sobre eles (mezanino/laje); paredes/peitoris finos continuam sólidos
+        if (box.yMin > 0.01 && box.yMax <= a.y + STEP_UP && box.yMax - box.yMin <= 0.6) continue; // laje ELEVADA; prop baixo no chão (saco de areia/toco) é sólido
+        // IDENTIDADE 2026-12-13 (torre de sniper) — caixa com o TOPO abaixo dos
+        // pés não colide horizontalmente, qualquer espessura: o guarda-corpo do
+        // lance térreo (y≤3,3) empurrava o ator no TELHADO (y=11) e travava a
+        // travessia da plataforma. Fisicamente: pés acima do topo = sem contato.
+        if (box.yMax <= a.y) continue;
+        const hit = circlePushAabb(x, z, PLAYER_R, box);
+        if (hit) { x = hit.x; z = hit.z; }
+      }
+      return { x, z };
+    };
+    const full = resolve(nx, nz);
+    nx = full.x; nz = full.z;
+    // Intervenção #522 (MP-ZEX-09): retângulo rotacionado vira grade de
+    // AABBs em escada; o push-out diagonal cai numa armadilha côncava e o
+    // ator fica preso empurrando a casa de oficiais (medido: conta A parada
+    // em (17.8,304.7) no CIGKV). Se o passo cheio quase não progride,
+    // tenta deslizar por um eixo de cada vez e fica com o maior progresso
+    // na direção desejada — determinístico, mesmo resultado sim/servidor.
+    const wantDx = wantX - oldX, wantDz = wantZ - oldZ;
+    const wantLen = Math.hypot(wantDx, wantDz);
+    if (wantLen > 1e-6) {
+      const progress = (p) => ((p.x - oldX) * wantDx + (p.z - oldZ) * wantDz) / wantLen;
+      if (progress(full) < wantLen * 0.5) {
+        // eixo a eixo + tangente à face (deslizar ao longo da parede até o
+        // canto, como um jogador faria; só eixo a eixo ainda prende no
+        // canto côncavo da grade de AABBs)
+        const tx = -wantDz / wantLen, tz = wantDx / wantLen;
+        const cands = [
+          resolve(wantX, oldZ), resolve(oldX, wantZ),
+          resolve(oldX + tx * wantLen, oldZ + tz * wantLen),
+          resolve(oldX - tx * wantLen, oldZ - tz * wantLen),
+        ];
+        for (const candPos of cands) {
+          if (progress(candPos) > progress({ x: nx, z: nz })) { nx = candPos.x; nz = candPos.z; }
+        }
+      }
     }
   }
   const lim = (world?.size ?? WORLD.size) / 2 - 2; // Fase 12 — clamp do mundo (CIGKV ±445); `world` é o parâmetro — `stepActorMovement` é função avulsa, `this` é undefined em ESM
@@ -505,7 +819,28 @@ export function stepActorMovement(a, input, dt, world) {
     else a.onGround = false;                                     // pisou no vazio
   }
   // vertical (caído não salta — Fase 7)
-  const wantJump = !!input.jump && !a.knocked;
+  const wantJump = !!input.jump && !a.knocked && !a.prone; // deitado: salto primeiro levanta (botão de postura)
+  // Vault/mantle: salto encostado em obstáculo escalável vira escalada
+  // (direção do movimento; parado, a frente do ator). Sem plano = salto
+  // normal. Agachado/deslizando não escala; a bordo/queda nunca chega aqui.
+  if (a.onGround && wantJump && !input.crouch && !a.prone && !a.sliding && !a.dropPhase) {
+    let dirX, dirZ;
+    if (hasMove) {
+      const ml = Math.hypot(input.dx, input.dy) || 1;
+      const lx = input.dx / ml, lz = input.dy / ml;
+      dirX = lx * cos + lz * sin; dirZ = -lx * sin + lz * cos;
+    } else { dirX = -sin; dirZ = -cos; }
+    const plan = findClimb(world, a, dirX, dirZ);
+    if (plan) {
+      a.climb = {
+        kind: plan.kind, t: 0, dur: plan.dur, over: plan.over, top: plan.top,
+        fromX: a.x, fromY: a.y, fromZ: a.z, toX: plan.toX, toY: plan.toY, toZ: plan.toZ,
+      };
+      a.climbPhase = 0;
+      a.vy = 0; a.onGround = false; a.moving = true; a.sprinting = false;
+      return a;
+    }
+  }
   if (!a.onGround || wantJump) {
     if (a.onGround && wantJump) { a.vy = WORLD.jumpVel; a.onGround = false; }
     const prevY = a.y;
@@ -514,6 +849,73 @@ export function stepActorMovement(a, input, dt, world) {
     if (a.y <= supLand) { a.y = supLand; a.vy = 0; a.onGround = true; }
   }
   return a;
+}
+
+
+// ---------- desvio de obstáculos dos bots (colisão 2026-12-14) ----------
+// Com colliders sólidos em todo o dressing, bot em linha reta empurraria a
+// parede para sempre (waypoint do outro lado). Helper ÚNICO sim+room:
+// sonda à frente; se bloqueado, desvia ±65° com lado travado (latch) até
+// liberar; detecção de preso por deslocamento em janela de 1,2 s inverte o
+// lado e sinaliza `stuck` p/ o chamador re-sortear waypoint fora de engage.
+// Determinístico: sem rng, só geometria + estado em b.ai.
+export function botSteerTarget(b, tx, tz, world, dt) {
+  const ai = b.ai ?? (b.ai = {});
+  const dx = tx - b.x, dz = tz - b.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 0.6 || !(dt > 0)) return { x: tx, z: tz, stuck: false };
+  const ux = dx / dist, uz = dz / dist;
+  const y = b.y ?? 0;
+  const blockingBoxAt = (px, pz) => collidersNear(world, px, pz, 1.2).find((box) =>
+    !box.noBlock && box.kind !== 'window' && box.kind !== 'door' &&
+    box.yMin < y + 1.25 && box.yMax > y + STEP_UP &&
+    px > box.minX - PLAYER_R - 0.1 && px < box.maxX + PLAYER_R + 0.1 &&
+    pz > box.minZ - PLAYER_R - 0.1 && pz < box.maxZ + PLAYER_R + 0.1);
+  const probeBox = (vx, vz) => {
+    for (const d of [1.3, 2.3, 3.3]) {
+      if (d >= dist + 0.5) break;
+      const box = blockingBoxAt(b.x + vx * d, b.z + vz * d);
+      if (box) return box;
+    }
+    return null;
+  };
+  // janela de preso
+  ai.avoidAnchor ??= { x: b.x, z: b.z, t: 0 };
+  ai.avoidAnchor.t += dt;
+  let stuck = false;
+  if (ai.avoidAnchor.t >= 1.2) {
+    const moved = Math.hypot(b.x - ai.avoidAnchor.x, b.z - ai.avoidAnchor.z);
+    if (moved < 0.35 && dist > 3) {
+      stuck = true;
+      ai.avoidSide = -(ai.avoidSide || 1);
+      ai.avoidT = 1.6;
+    }
+    ai.avoidAnchor = { x: b.x, z: b.z, t: 0 };
+  }
+  ai.avoidT = Math.max(0, (ai.avoidT ?? 0) - dt);
+  const frontBox = probeBox(ux, uz);
+  if (!frontBox && ai.avoidT <= 0) return { x: tx, z: tz, stuck };
+  if (frontBox) {
+    // tangente à face bloqueadora (normal do ponto mais próximo da caixa):
+    // desliza ao longo da parede em vez de empurrá-la; lado travado até
+    // liberar, com viés leve rumo ao alvo p/ sair do canto.
+    const cx = clamp(b.x, frontBox.minX, frontBox.maxX);
+    const cz = clamp(b.z, frontBox.minZ, frontBox.maxZ);
+    let nx = b.x - cx, nz = b.z - cz;
+    const nl = Math.hypot(nx, nz);
+    if (nl < 1e-6) { nx = -ux; nz = -uz; } else { nx /= nl; nz /= nl; }
+    if (ai.avoidT <= 0) {
+      const dot = (-nz) * ux + nx * uz; // tangente +1 alinhada ao alvo?
+      ai.avoidSide = dot > 0.05 ? 1 : dot < -0.05 ? -1 : (ai.avoidSide || 1);
+    }
+    ai.avoidT = Math.max(ai.avoidT, 0.45);
+    ai.avoidTangent = { x: -nz * ai.avoidSide, z: nx * ai.avoidSide };
+  }
+  const t = ai.avoidTangent ?? { x: -uz * (ai.avoidSide || 1), z: ux * (ai.avoidSide || 1) };
+  let vx = t.x + ux * 0.3, vz = t.z + uz * 0.3;
+  const vl = Math.hypot(vx, vz) || 1;
+  vx /= vl; vz /= vl;
+  return { x: b.x + vx * 7, z: b.z + vz * 7, stuck };
 }
 
 // ---------- arremessáveis táticos (Fase 4) ----------
@@ -617,6 +1019,9 @@ export function getWorldLayout(seed, scenarioId = 'CIGKV') {
   const key = `${scenario.id}:${String(seed)}`;
   if (!layoutCache.has(key)) {
     const layout = buildWorldLayout(String(seed), scenario.id);
+    // desembarque livre: estrutura sobre a grade de slots muda de lugar
+    // (visual+collider+interior juntos) antes de qualquer derivação
+    layout.collisionStructureRelocated = relocateStructuresFromSlots(layout, scenario);
     // Fase 24 — COLLIDERS OCOS: estruturas-casca viram paredes com vão de porta
     // REAL e faixas de janela; degraus/mezaninos viram floors pisáveis. Estruturas
     // fora do conjunto de cascas preservam o collider sólido bit a bit.
@@ -635,6 +1040,18 @@ export function getWorldLayout(seed, scenarioId = 'CIGKV') {
     layout.doors = doorwaysOf(layout, access.dressing);
     // Fase 26 — PAINÉIS DE VIDRO das janelas (mesma fonte do vão visual)
     layout.windows = windowPanelsOf(layout, access.dressing);
+    // COLISÃO SÓLIDA (2026-12-14): snapshot pré-derivação p/ os placements
+    // visuais continuarem evitando só as estruturas (não os próprios
+    // colliders derivados — senão o dressing fugiria de si mesmo), e a
+    // lista física final = cascas/sólidos base + derivados SSOT.
+    layout.placementColliders = access.colliders;
+    const solid = deriveSolidColliders(layout, scenario);
+    layout.solidColliders = solid.colliders;
+    layout.collisionCounts = solid.counts;
+    layout.collisionExcluded = solid.excluded;
+    layout.collisionRelocated = solid.relocated;
+    layout.colliders = access.colliders.concat(solid.colliders);
+    layout.floors = access.floors.concat(solid.floors);
     layoutCache.set(key, layout);
   }
   return layoutCache.get(key);
@@ -646,8 +1063,9 @@ export class KhaaosSim3D {
     this.seedHash = seedHashOf(this.seed); // Task 53 — paridade sim ↔ servidor (rota do trem)
     this.scenario = resolveScenario(scenarioId);
     this.rng = new SeededRng(`${this.seed}:sim`);
-    this.tickRate = tickRate; this.tick = 0; this.time = MATCH_TIME; this.pulseTimer = 0; this.acidTimer = 0;
-    // Fase 61 — schedule canônico da zona segura DO MUNDO (5 × 120 s)
+    this.matchDurationSeconds = matchDurationSecondsFor(this.scenario.id);
+    this.tickRate = tickRate; this.tick = 0; this.time = this.matchDurationSeconds; this.pulseTimer = 0; this.acidTimer = 0;
+    // Fase 61 — schedule canônico da zona segura DO MUNDO (duração do contrato)
     this.zone = scheduleFor(this.scenario.id); this.zoneElapsed = 0;
     // Fase 12 — raio seguro do salto controlado DO MUNDO (anel − 15 m; CIGKV 365).
     this.jumpSafeRadius = arenaRingStartFor(this.scenario.id) - 15;
@@ -659,7 +1077,7 @@ export class KhaaosSim3D {
     this.events = []; this.replay = []; this.over = false; this.started = false;
     // Task 53 — protocolo do trem do ZU: elapsed desde o start (s), rota pura e
     // trava global de combate (chegada + 15 s). `trainT === null` = entrada
-    // sem trem (portal/legacy) — nenhum gate ativo.
+    // sem trem (fixture legado do airdrop) — nenhum gate ativo.
     this.trainT = null; this.trainRoutePts = null; this.trainArrived = false;
     this.lastWagonArrived = -1; // Task 68 — chegada escalonada dos vagões (a cada 5 s)
     // F68 — vagão de armamentos com LOOT REAL: instâncias dormentes (active:false)
@@ -672,7 +1090,10 @@ export class KhaaosSim3D {
     this.combatLockedUntil = 0; this.combatUnlockedAnnounced = false;
     this.spawnProtectT = 0; // Reteste 08-12 — janela de proteção de spawn (s de jogo desde o desbloqueio)
     this.airdrop = !!airdrop; // Compatibilidade explícita; ingresso aéreo legado desativado por padrão.
-    const zuIngress = this.scenario.zuIngress ?? { protocol: 'zu_portal_v1', eventProtocol: 'ZU_PORTAL_V1', mode: 'portal', durationMs: 2200 };
+    // Contrato do ingresso (SSOT scenarios.js): 'train' ou 'convoy' — o
+    // fallback do portal foi REMOVIDO (limpeza pós-#473); contrato pino por
+    // test/zu-ingress-contract.test.js. zuIngress ausente = bug de config.
+    const zuIngress = this.scenario.zuIngress;
     this.entryProtocol = this.airdrop ? 'legacy_airdrop' : zuIngress.protocol;
     this.zuIngress = { ...zuIngress, synchronized: true, startedAt: null };
     this.spectate = !!spectate; // Fase 5: partida continua após a eliminação do jogador
@@ -741,7 +1162,9 @@ export class KhaaosSim3D {
   #spawnPlayer() {
     return { id: 'player', name: 'ZHEERS-07', x: this.world.playerSpawn.x, y: 0, z: this.world.playerSpawn.z, vy: 0, yaw: faceCenterYaw(this.world.playerSpawn.x, this.world.playerSpawn.z), pitch: 0,
       life: 100, armor: 35, xp: 0, krc: 250, kills: 0, speed: 5.2, weapon: 'g19', weaponSkin: null,
-      gear: { vest: 0, helmet: 0, pack: 0 }, // Fase 28 — níveis visíveis de capacete/colete/mochila
+      // Combate: nasce de colete L1 (−25% corpo) — os 35 de armor são a
+      // durabilidade VD do colete (feedback/reparo), não pool de soak.
+      gear: { vest: 1, helmet: 0, pack: 0 }, // Fase 28 — níveis visíveis de capacete/colete/mochila
       knocked: false, knockT: 0, reviveProgress: 0, downedCount: 0, lastReviveTick: -1, squad: null,
       operativeId: 'OP_MALE_VANGUARD',
       temporaryArmor: 0,
@@ -753,7 +1176,7 @@ export class KhaaosSim3D {
       mythicKills: 0, mythicStage: 0, attachStats: attachmentStats([]),
       inventory: { metal: 0, wood: 0, components: 0, medkit: 1, food: 2, water: 2, fuel: 0, frag: 1, gloo: 1, ammo: { '9MM': 45 } },
       slots: { 1: 'g19' }, activeSlot: 1, extracted: 0, zexChannel: null, interactLatch: false, alive: true, onGround: true, moving: false, sprinting: false, ads: false,
-      stamina: 100, crouching: false, sliding: false, slideT: 0,      dropPhase: null, dropTarget: null,
+      stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0,      dropPhase: null, dropTarget: null,
       // Vitalidade — fome + sede (parity UKhaaosVitalityComponent)
       hunger: HUNGER.MAX, hungerTier: 'ok', eatCd: 0,
       thirst: THIRST.MAX, thirstTier: 'ok', drinkCd: 0 };
@@ -768,7 +1191,7 @@ export class KhaaosSim3D {
     const cooldown = this.rng.next() * 2;
     return { id: `bot-${String(i + 1).padStart(2, '0')}`, name: `ZHEERS-${String(i + 1).padStart(2, '0')}`,
       x: spot.x + jx, y: 0, z: spot.z + jz, vy: 0, yaw, pitch: 0,
-      life: 100, armor: 20, alive: true, onGround: true, moving: false, sprinting: false, ads: false,
+      life: 100, armor: 0, alive: true, onGround: true, moving: false, sprinting: false, ads: false, // combate: bot nasce sem colete (loot de vest protege)
       gear: { vest: 0, helmet: 0, pack: 0 }, // Fase 28
       // Fase 30/32 — paridade de anexos/mítica/raridade entre TODOS os atores
       weaponAttachments: [], attachmentRarities: [], attachmentBag: [], attachmentBagRarities: [],
@@ -779,7 +1202,7 @@ export class KhaaosSim3D {
       // ordem de antes (jx, jz, yaw, arma, cooldown) — determinismo intacto.
       inventory: { metal: 0, wood: 0, components: 0, medkit: 1, fuel: 0, frag: 1, gloo: 1, ammo: { '9MM': 45 } },
       slots: { 1: weapon }, activeSlot: 1, extracted: 0,
-      stamina: 100, crouching: false, sliding: false, slideT: 0, revealedTicks: 0, speed: 4.55, weapon, weaponSkin: null,
+      stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0, revealedTicks: 0, speed: 4.55, weapon, weaponSkin: null,
       cooldown, reloadT: 0, burst: 0,
       knocked: false, knockT: 0, reviveProgress: 0, downedCount: 0, lastReviveTick: -1, squad: null,
       dropPhase: null, dropTarget: null,
@@ -796,7 +1219,7 @@ export class KhaaosSim3D {
       x: spot.x + jx, y: 0, z: spot.z + jz, vy: 0, yaw: this.rng.next() * Math.PI * 2, pitch: 0,
       life: 100, armor: def.armor, alive: true, onGround: true, moving: false, sprinting: false, ads: false,
       gear: { vest: 2, helmet: 1, pack: 1 }, // Fase 28 — oficiais chegam equipados
-      stamina: 100, crouching: false, sliding: false, slideT: 0, revealedTicks: 0, speed: def.speed,
+      stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0, revealedTicks: 0, speed: def.speed,
       weapon: def.weapon, weaponSkin: null, operativeId: def.operativeId, officer: true,
       officerCallsign: def.callsign, combat: officerCombatParams(BOT_COMBAT),
       cooldown: this.rng.next() * 1.2, reloadT: 0, burst: 0,
@@ -852,13 +1275,18 @@ export class KhaaosSim3D {
     const dressing = this.world.dressing;
     if (dressing) {
       let li = 0;
+      // IDENTIDADE 2026-12-13 — loot das torres de sniper em stream DEDICADO
+      // (padrão fauna): não desloca o RNG da sim nem a partida determinística
+      // existente; térreo + TELHADO (y=11,55, recompensa da subida).
+      const towerRng = new SeededRng(`${this.seed}:tower-loot`);
       for (const spec of dressing.structures) {
         const s = this.world.structures[spec.index];
+        const rng = spec.tower ? towerRng : this.rng;
         if (spec.items.length) {
           const it = spec.items[0];
           const p = localPointToWorld(s, it.u, it.v);
-          const drop = rollLoot(this.rng, 'industrial', 1)[0];
-          const atts = attachmentsForDrop(this.rng, drop.id, drop.rarity);
+          const drop = rollLoot(rng, 'industrial', 1)[0];
+          const atts = attachmentsForDrop(rng, drop.id, drop.rarity);
           if (atts) drop.attachments = atts;
           // F33 — MESMO contrato do loot geral: id canônico loot-i* + referência
           // de catálogo em weaponId/ammoId/resourceId/attachmentId (o spread
@@ -873,6 +1301,14 @@ export class KhaaosSim3D {
           const atts2 = attachmentsForDrop(this.rng, drop.id, drop.rarity);
           if (atts2) drop.attachments = atts2;
           items.push(toInstance(drop, `loot-m${li}`, p.x, p.z, st.height + .55, 'interior'));
+          li++;
+        }
+        if (spec.towerStairs) {
+          const p = localPointToWorld(s, .6, .6);
+          const drop = rollLoot(towerRng, 'armory', 1)[0];
+          const atts3 = attachmentsForDrop(towerRng, drop.id, drop.rarity);
+          if (atts3) drop.attachments = atts3;
+          items.push(toInstance(drop, `loot-t${li}`, p.x, p.z, spec.towerStairs.roofY + .55, 'interior'));
           li++;
         }
       }
@@ -1025,6 +1461,10 @@ export class KhaaosSim3D {
     this.started = true;
     const p = this.player;
     p.armor = entry === 'belt' ? 60 : 18;
+    // Combate: kit de entrada = colete (belt L2 −40% corpo / rush L1 −25%);
+    // nunca rebaixa um colete já equipado (insígnia OCE nasce L2).
+    p.gear = p.gear ?? { vest: 0, helmet: 0, pack: 0 };
+    p.gear.vest = Math.max(p.gear.vest ?? 0, entry === 'belt' ? 2 : 1);
     p.speed = entry === 'belt' ? 5.2 : 6.1;
     // Zu de entrada: os operativos já estão no spawn autoritativo de solo.
     // O relógio compartilhado serve apenas para a apresentação do portal.
@@ -1091,14 +1531,6 @@ export class KhaaosSim3D {
         // determinístico do trem — convoyEventOf só troca a encenação).
         this.zuEvent = convoyEventOf(this.seed);
         this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
-      } else {
-        // Reteste 08-12 — modo portal NÃO tinha grace, escudo nem trava de
-        // combate: os bots engajavam no tick 0 e o jogador era nocauteado em
-        // <5 s (Barburhen: eliminação em ~11 s de jogo). Paridade com o trem:
-        // escudo de pouso de 15 s + proteção de spawn de 30 s desde o início.
-        this.player.zuShieldT = ZU_TRAIN.GRACE_S;
-        for (const b of this.bots) b.zuShieldT = ZU_TRAIN.GRACE_S;
-        this.spawnProtectT = SPAWN_PROTECTION.seconds;
       }
       this.emit('zuIngress', {
         protocol: this.zuIngress.eventProtocol,
@@ -1262,7 +1694,7 @@ export class KhaaosSim3D {
     this.#advanceAbility();
     if (input.ability && !this.player.trainOnboard) this.#activateAbility();
 
-    // --- zona segura (Fase 61 — CÂNON DO MUNDO: 5 fases × 120 s com nome,
+    // --- zona segura (Fase 61 — CÂNON DO MUNDO: fases com duração oficial por cenário,
     // raio projetado da fração oficial e dps oficial; encolhimento CONTÍNUO
     // dentro da fase e centro derivando ao setor canônico ringFinal).
     // Como o relógio da partida, o schedule só corre com o COMBATE LIBERADO
@@ -1317,11 +1749,9 @@ export class KhaaosSim3D {
     // Fase 2.3 — o Pulso Khaaos (CIGKV) é o PULSO do campo (Fase 42) e, como o
     // relógio do Ring, só corre com o COMBATE LIBERADO (Task 53: "o Ring
     // começa a contar APÓS o desbloqueio"). Antes, o timer acumulava durante
-    // a viagem de trem (31 s de embarque/rota/grace) e o primeiro pulso
-    // disparava 120 s após o matchStart — 89 s após o desbloqueio — drenando
-    // 12 dps e nocauteando quem estava fora das âncoras aos ~130 s
-    // (reprodução: CIGKV-3D-01 parado morre aos 137 s sem nunca tomar dano
-    // de anel). Os demais hazards seguem sem gate (fora do escopo CIGKV;
+    // a viagem de trem (31 s de embarque/rota/grace), antecipando o Pulso.
+    // O intervalo oficial CIGKV de 600 s começa após liberar o combate. Os
+    // demais hazards seguem sem gate (fora do escopo CIGKV;
     // mundos de portal não têm trava de combate — trainT null — e o gate
     // não os afeta). Paridade 1:1 com room3d.js.
     const survivalType = this.scenario.survival?.type ?? null;
@@ -1333,7 +1763,7 @@ export class KhaaosSim3D {
     // --- Fase 28 — airdrop de suprimento (caixa blindada com AR-47 LENDÁRIO) ---
     if (!this.supplyDropItem) {
       const ev = supplyDropEvent(this.supplyDropState, {
-        tick: this.tick, tickRate: this.tickRate, durationS: MATCH_TIME,
+        tick: this.tick, tickRate: this.tickRate, durationS: this.matchDurationSeconds,
         ringX: this.ring.x, ringZ: this.ring.z, ringR: this.ring.radius, seed: this.seedHash,
       });
       if (ev) this.#spawnSupplyDrop(ev);
@@ -1533,6 +1963,7 @@ export class KhaaosSim3D {
     }
   }
 
+  
   // ---------- arremessáveis táticos (Fase 4) ----------
   #throwFrag(a) {
     if ((a.inventory.frag ?? 0) <= 0 || a.reloadT > 0) return;
@@ -1776,12 +2207,23 @@ export class KhaaosSim3D {
       const ang = Math.atan2(tz - this.ring.z, tx - this.ring.x);
       tx = this.ring.x + Math.cos(ang) * this.ring.radius * 0.85; tz = this.ring.z + Math.sin(ang) * this.ring.radius * 0.85;
     }
+    // colisão sólida: desvia de estrutura/dressing no caminho (não na rota
+    // de porta curta — o standoff da porta manda); preso fora de engage
+    // re-sorteia waypoint em vez de empurrar a parede para sempre.
+    // Vault/mantle do bot: obstáculo escalável entre ele e o destino vira
+    // escalada (mesma gramática do jogador) em vez de contorno.
+    const climbJump = run > 0 && botWantsClimb(b, tx, tz, this.physicsWorld);
+    if (run > 0 && !climbJump && (!route || dist2d(b.x, b.z, tx, tz) > 4)) {
+      const steer = botSteerTarget(b, tx, tz, this.physicsWorld, dt);
+      tx = steer.x; tz = steer.z;
+      if (steer.stuck && b.ai.state !== 'engage') { b.ai.waypoint = null; b.ai.think = 0; }
+    }
     const ax = tx - b.x, az = tz - b.z;
     const inAngle = Math.atan2(-ax, -az); // yaw apontando para o destino
     b.yaw += Math.atan2(Math.sin(inAngle - b.yaw), Math.cos(inAngle - b.yaw)) * Math.min(1, dt * 6);
     // frente do ator é -Z: para CAMINHAR na direção do yaw o input é dy negativo
     const inReviveRange = rescuing && dist2d(b.x, b.z, rescuing.x, rescuing.z) < DBNO.reviveDistance;
-    const input = { ...DEFAULT_INPUT, dx: 0, dy: inReviveRange ? 0 : -run, yaw: b.yaw, pitch: 0, interact: inReviveRange };
+    const input = { ...DEFAULT_INPUT, dx: 0, dy: inReviveRange ? 0 : -run, yaw: b.yaw, pitch: 0, interact: inReviveRange, jump: climbJump };
     this.#stepActor(b, input, dt, false); // #tryRevive (via input.interact) canaliza o revive
     if (inReviveRange) return; // canalizando: não atira
     // Fase 32 — coleta/cura/frag/gloo: economia de sobrevivência no step
@@ -1798,7 +2240,10 @@ export class KhaaosSim3D {
       }
       b.ai.reactT -= dt;
     } else b.ai.reactTargetId = null;
-    if (sees && target && b.cooldown <= 0 && b.reloadT <= 0 && (b.ai.reactT ?? 0) <= 0) {
+    // Combate: bot só dispara dentro do alcance da arma (pistola 30 m não
+    // atira a 85 m de visão — aproxima primeiro); visão 85 m < fuzil 100 m é
+    // vantagem de quem tem mira de precisão, decisão de IA registrada.
+    if (sees && target && bestD <= w.range && b.cooldown <= 0 && b.reloadT <= 0 && (b.ai.reactT ?? 0) <= 0) {
       // Fase 9 — modificadores contra alvo no ar / pós-pouso (paraquedista protegido)
       let mods = botTargetModifiers(target);
       // Reteste 08-12 — proteção de spawn: nos primeiros 30 s após o
@@ -1850,6 +2295,9 @@ export class KhaaosSim3D {
         ty: _ty + _uy * _eU,
         tz: target.z + _rz * _eR + _uz * _eU,
       }, 0.012, w, dmgScale);
+      // Combate (paridade): tiro de bot EMITE 'shot' — som posicional por
+      // audibleRange + muzzle flash no cliente (antes: bot offline era mudo).
+      this.emit('shot', { owner: b.id, weapon: b.weapon, x: _ox, y: _oy, z: _oz, silenced: !!b.attachStats?.silenced, isBot: true });
       b.burst++;
       if (b.burst >= ((w.category === 'sniper' || w.category === 'shotgun') ? 1 : C.burstMin + Math.floor(this.rng.next() * (C.burstMax - C.burstMin + 1)))) {
         // F36 — shotgun: a SALVA inteira conta como 1 estouro (recarga da bomba)
@@ -1941,9 +2389,9 @@ export class KhaaosSim3D {
     const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
     const accuracy = isPlayer ? (a.abilityAccuracyMultiplier ?? 1) : 1;
     const spread = isPlayer
-      ? (w.spread * st.spreadMul / accuracy) * (a.ads ? 0.35 : 1) * (a.sprinting ? 1.8 : 1) * (a.moving ? 1.35 : 1) * (a.crouching ? 0.72 : 1)
+      ? (w.spread * st.spreadMul / accuracy) * (a.ads ? 0.35 : 1) * (a.sprinting ? 1.8 : 1) * (a.moving ? 1.35 : 1) * (a.prone ? 0.6 : a.crouching ? 0.72 : 1)
       : 0;
-    this.#spawnBullet(a, { dx, dy, dz, ox: m.x, oy: m.y, oz: m.z }, spread, w, isPlayer ? 1 : 0.55, st);
+    this.#spawnBullet(a, { dx, dy, dz, ox: m.x, oy: m.y, oz: m.z }, spread, w, isPlayer ? 1 : BOT_COMBAT.dmgScaleClose, st);
     this.emit('shot', { owner: a.id, weapon: a.weapon, x: m.x, y: m.y, z: m.z, silenced: !!st.silenced });
     return true;
   }
@@ -1976,8 +2424,9 @@ export class KhaaosSim3D {
       this.bullets.push({ id: this.nextBulletId++, x: ox, y: oy, z: oz, vx: pdx * w.bulletSpeed, vy: pdy * w.bulletSpeed, vz: pdz * w.bulletSpeed,
         owner: a.id, damage: w.damage * dmgScale, baseDamage: w.damage * dmgScale, distance: 0,
         gravity: (w.ballistic?.gravity ?? 0) * 9.81, drag: w.ballistic?.drag ?? 0,
-        // Fase 30 — Mira 4x estende o voo útil do projétil (+8%)
-        life: (w.range * (st?.rangeMul ?? 1)) / w.bulletSpeed, weapon: w.id });
+        // Combate: teto DURO do envelope — a Mira 4x é precisão (ADS zoom),
+        // não estende o alcance aprovado (pistola 30 m / fuzil 100 m).
+        life: w.range / w.bulletSpeed, weapon: w.id });
     }
   }
   #aimDir(a, tx, ty, tz) {
@@ -1996,13 +2445,13 @@ export class KhaaosSim3D {
         const ang = Math.atan2(b.z - a.z, b.x - a.x);
         const diff = Math.abs(Math.atan2(Math.sin(ang - facing), Math.cos(ang - facing)));
         if (diff < 1.2) {
-          this.#damageBot(b, w.damage, a.id, false);
+          const meleeDmg = this.#damageBot(b, w.damage, a.id, false, 'melee');
           // Fase 28 — evento 'melee' com o CONTRATO do número de dano: o
           // atacante vê o número flutuante na mesma gramática do hit de bala.
           this.emit('melee', {
             target: b.id, x: b.x, y: (b.y ?? 0) + 1, z: b.z,
             victim: b.id, owner: a.id,
-            damage: Math.max(1, Math.round(w.damage)), head: false,
+            damage: Math.max(1, Math.round(meleeDmg || w.damage)), head: false, zone: 'body',
           });
           hitFlesh = true; break;
         }
@@ -2087,12 +2536,12 @@ export class KhaaosSim3D {
       let charHit = null, charT = Infinity;
       if (b.owner !== 'player' && p.alive) {
         const h = rayCharacter(ox, oy, oz, dx, dy, dz, p, len);
-        if (h && h.t < charT) { charT = h.t; charHit = { ref: p, head: h.head, isPlayer: true }; }
+        if (h && h.t < charT) { charT = h.t; charHit = { ref: p, head: h.head, zone: h.zone, isPlayer: true }; }
       }
       for (const bot of this.bots) {
         if (!bot.alive || bot.id === b.owner) continue;
         const h = rayCharacter(ox, oy, oz, dx, dy, dz, bot, len);
-        if (h && h.t < charT) { charT = h.t; charHit = { ref: bot, head: h.head, isPlayer: false }; }
+        if (h && h.t < charT) { charT = h.t; charHit = { ref: bot, head: h.head, zone: h.zone, isPlayer: false }; }
       }
       // Caça — interseção esférica simples com animais abatíveis
       let animalHit = null, animalT = Infinity;
@@ -2110,22 +2559,25 @@ export class KhaaosSim3D {
       }
       if (animalHit && animalT < hitT && animalT < charT) {
         b.life = 0;
-        const dmg = (b.baseDamage ?? b.damage) * (b.distance > 40 ? 0.75 : 1);
+        const dmg = bulletDamage(b.weapon, b.distance, 'body', { baseDamage: b.baseDamage ?? b.damage });
         this.#damageGameAnimal(animalHit, dmg, b.owner);
         this.emit('impact', { x: animalHit.x, y: 0.4, z: animalHit.z, kind: 'animal' });
         continue;
       }
       if (charHit && charT < hitT) {
         b.life = 0;
-        const profile = WEAPONS3D[b.weapon]?.ballistic;
-        const tFalloff = profile ? Math.max(0, Math.min(1, (b.distance - profile.falloffStart) / Math.max(0.001, profile.falloffEnd - profile.falloffStart))) : 0;
-        const falloff = profile ? 1 - tFalloff * (1 - profile.minDamage) : 1;
-        const dmg = (b.baseDamage ?? b.damage) * falloff * (charHit.head ? 1.75 : 1);
-        if (charHit.isPlayer) this.#hurtPlayer(dmg, b.owner, charHit.head ? 'headshot' : 'body');
-        else this.#damageBot(charHit.ref, dmg, b.owner, charHit.head);
+        // Função única de dano (combat3d via bulletDamage): falloff com teto
+        // duro + zona ×2,5/×1/×0,7. O colete (% só corpo) entra no funil
+        // #hurtPlayer/#damageBot, que devolve o dano FINAL p/ o número.
+        const zone = charHit.zone ?? (charHit.head ? 'head' : 'body');
+        const dmg = bulletDamage(b.weapon, b.distance, zone, { baseDamage: b.baseDamage ?? b.damage });
+        const kind = zone === 'head' ? 'headshot' : zone;
+        const finalDmg = charHit.isPlayer
+          ? this.#hurtPlayer(dmg, b.owner, kind)
+          : this.#damageBot(charHit.ref, dmg, b.owner, charHit.head, kind);
         // Fase 27 — `owner` identifica o atirador (números de dano/hitmarker
         // só para acertos PRÓPRIOS; bot×bot deixa de vazar no marker).
-        this.emit('hit', { x: ox + dx * charT, y: oy + dy * charT, z: oz + dz * charT, victim: charHit.ref.id, head: charHit.head, damage: Math.round(dmg), owner: b.owner });
+        this.emit('hit', { x: ox + dx * charT, y: oy + dy * charT, z: oz + dz * charT, victim: charHit.ref.id, head: charHit.head, zone, damage: Math.round(finalDmg ?? dmg), owner: b.owner });
         continue;
       }
       if (hitT < len) {
@@ -2165,9 +2617,15 @@ export class KhaaosSim3D {
     const pulses = Math.floor(this.acidTimer / 10);
     this.acidTimer -= pulses * 10;
     for (let i = 0; i < pulses; i++) {
-      if (this.player.alive) this.#hurtPlayer(1, null, 'acid');
-      for (const bot of this.bots) if (bot.alive) this.#damageBot(bot, 1, null, false, 'acid');
-      this.emit('acidRain', { damage: 1, intervalSeconds: 10 });
+      // Chuva ácida só na ÁREA DE RISCO (veredito Lucas 2026-12-14): fora
+      // da Safe Zone. Dentro do círculo não chove — nem dano, nem evento
+      // p/ quem está seguro. A bordo do trem, imune (mesma regra do ring).
+      const inRisk = (a) => a.alive && !a.trainOnboard
+        && dist2d(a.x, a.z, this.ring.x, this.ring.z) > this.ring.radius;
+      let hit = 0;
+      if (inRisk(this.player)) { this.#hurtPlayer(1, null, 'acid'); hit++; }
+      for (const bot of this.bots) if (inRisk(bot)) { this.#damageBot(bot, 1, null, false, 'acid'); hit++; }
+      if (hit) this.emit('acidRain', { damage: 1, intervalSeconds: 10, exposed: hit });
     }
   }
   #stepTsunami(dt) {
@@ -2295,20 +2753,29 @@ export class KhaaosSim3D {
     // Bots sem DBNO de jogador continuam finalizados diretamente pela anomalia.
     this.#finalizeDeath(actor, null, 'quantum');
   }
+  // Retorna o dano FINAL na vida (0 se bloqueado) p/ número de dano honesto.
   #damageBot(bot, dmg, ownerId, head, kind = 'flesh') {
-    if (!bot.alive) return;
+    if (!bot.alive) return 0;
     // Task 53 — grace global do trem: NENHUM ataque entre operativos antes do
     // desbloqueio (último vagão + 15 s). Dano ambiental (ownerId null) segue canônico.
-    if (ownerId && this.#combatLocked()) return;
+    if (ownerId && this.#combatLocked()) return 0;
     // Task 68 — A BORDO do trem: fora de alcance de ataques MESMO após o
     // desbloqueio global (vagões tardios chegam até 61 s; penalizar quem não
     // pode agir é armadilha, não mecânica — paridade 1:1 com room3d).
-    if (bot.trainOnboard && ownerId) return;
+    if (bot.trainOnboard && ownerId) return 0;
     // Task 68 — ESCUDO DE POUSO ZU (15 s): quem pousou está protegido de ATAQUES
     // e da penalidade de estar FORA DA SAFE ZONE (ring) — 15 s para adentrá-la.
     // Dano ambiental do mundo (acid/tsunami/spore/smoke) segue canônico.
-    if ((bot.zuShieldT ?? 0) > 0 && (ownerId || kind === 'ring')) return;
-    if (bot.armor > 0 && kind !== 'acid' && kind !== 'tsunami' && kind !== 'spore' && kind !== 'smoke' && kind !== 'zu-event') { const soak = Math.min(bot.armor, dmg * 0.6); bot.armor -= soak; dmg -= soak; }
+    if ((bot.zuShieldT ?? 0) > 0 && (ownerId || kind === 'ring')) return 0;
+    // Combate: colete reduz % SÓ no corpo (L1 −25/L2 −40/L3 −55; cabeça e
+    // membros sem proteção; capacete não reduz headshot nesta frente —
+    // pendência registrada). Ambiental fura o colete. O absorvido desgasta
+    // a durabilidade VD (armor) como feedback; proteção é o nível.
+    if (kind === 'body' || kind === 'flesh' || kind === 'melee' || kind === 'explosion') {
+      const v = applyVest(dmg, bot.gear?.vest ?? 0, head ? 'head' : 'body');
+      bot.armor = Math.max(0, (bot.armor ?? 0) - v.absorbed);
+      dmg = v.dmg;
+    }
     bot.life -= dmg;
     if (ownerId) bot.lastHitBy = ownerId;
     if (bot.life <= 0) {
@@ -2325,7 +2792,7 @@ export class KhaaosSim3D {
           // 'player', que nunca batia). Agora o autor é o nome ('VOCÊ'
           // para o jogador; null quando é o mundo) e o kind viaja junto.
           by: this.bots.find((b) => b.id === ownerId)?.name ?? null, kind });
-        return;
+        return dmg;
       }
       bot.alive = false;
       bot.knocked = false;
@@ -2341,18 +2808,20 @@ export class KhaaosSim3D {
         // do bot (null quando é o mundo) e o kind viaja junto.
         by: this.bots.find((b) => b.id === ownerId)?.name ?? null });
     }
+    return dmg;
   }
+  // Retorna o dano FINAL na vida (0 se bloqueado).
   #hurtPlayer(dmg, ownerId, kind) {
     const p = this.player;
-    if (!p.alive) return;
+    if (!p.alive) return 0;
     // Task 53 — grace global do trem (mesmo contrato do #damageBot)
-    if (ownerId && this.#combatLocked()) return;
+    if (ownerId && this.#combatLocked()) return 0;
     // Task 68 — A BORDO: fora de alcance de ataques mesmo após o desbloqueio
     // (vagões tardios até 61 s — quem não pode agir não pode ser penalizado).
-    if (p.trainOnboard && ownerId) return;
+    if (p.trainOnboard && ownerId) return 0;
     // Task 68 — ESCUDO DE POUSO ZU (15 s): protegido de ataques E da penalidade
     // de estar fora da Safe Zone (ring) — tempo de adentrar a zona.
-    if ((p.zuShieldT ?? 0) > 0 && (ownerId || kind === 'ring')) return;
+    if ((p.zuShieldT ?? 0) > 0 && (ownerId || kind === 'ring')) return 0;
     // Reteste 09-12 — a proteção de spawn só era consultada no ramo de bala:
     // a explosão (frag) ignorava os 30 s e o jogador tomava a frag cheia
     // (até 37 de dano/partida) sem atirador visível. Paridade com a bala.
@@ -2368,10 +2837,14 @@ export class KhaaosSim3D {
       const soak = Math.min(p.temporaryArmor, dmg);
       p.temporaryArmor -= soak; dmg -= soak;
     }
-    // Fase 42 — mantos ambientais (ácido/tsunami/esporos/fumaça) furam blindagem
-    // Fase 9a — o evento do Zu ('zu-event') também é ambiental: o dano leve do
-    // incidente não é absorvido pela blindagem (valor exato, pinado em teste).
-    if (p.armor > 0 && kind !== 'ring' && kind !== 'acid' && kind !== 'tsunami' && kind !== 'spore' && kind !== 'smoke' && kind !== 'zu-event') { const soak = Math.min(p.armor, dmg * 0.6); p.armor -= soak; dmg -= soak; }
+    // Combate: colete % só no corpo (bala no corpo/melee/explosão); cabeça,
+    // membros, ring e mantos ambientais (ácido/tsunami/esporos/fumaça/Zu)
+    // furam o colete — valores ambientais exatos pinados em teste seguem.
+    if (kind === 'body' || kind === 'melee' || kind === 'explosion') {
+      const v = applyVest(dmg, p.gear?.vest ?? 0, 'body');
+      p.armor = Math.max(0, (p.armor ?? 0) - v.absorbed);
+      dmg = v.dmg;
+    }
     // Reteste 09-12 — o assassino só era ancorado no golpe do nocaute
     // (knockActor): quem feria o jogador sem nocautear e depois o ring ou o
     // mundo dava o golpe final morria "sem assassino" (by: null). Paridade
@@ -2384,10 +2857,11 @@ export class KhaaosSim3D {
       if (!p.knocked) {
         knockActor(p, ownerId, kind);
         this.emit('knocked', { by: ownerId, kind, knockT: p.knockT });
-        return;
+        return dmg;
       }
       p.life = 0;
     }
+    return dmg;
   }
   // Fase 7 — morte final (sangramento no DBNO)
   #finalizeDeath(a, ownerId, kind) {
@@ -2513,7 +2987,7 @@ export class KhaaosSim3D {
     switch (it.kind) {
       case 'weapon': {
         // Fase 32 — contrato weaponId || id (loot interior preserva catálogo)
-        // F36 — dano de REFERÊNCIA com chumbo (SG-12: 13×7 = 91 ponto-cego):
+        // F36 — dano de REFERÊNCIA com chumbo (SG-12: 16×7 = 112 ponto-cego):
         // sem o pellet, a escopeta nunca seria "upgrade" para o bot (13 < 22).
         const cur = WEAPONS3D[b.weapon], nxt = WEAPONS3D[it.weaponId || it.id];
         const ref = (x) => (x ? x.damage * (x.pellets ?? 1) : 0);
@@ -2709,13 +3183,15 @@ export class KhaaosSim3D {
       }
     } else if (item.kind === 'armor') {
       a.armor = Math.min(100, a.armor + (item.amount || 18));
-      // Fase 28 — placa cerâmica também reflete na silhueta do colete
+      // Combate: placa cerâmica repara a durabilidade VD e pode subir o nível do colete (silhueta + %)
       const lv = gearFromArmor(a.armor);
       if (lv > (a.gear.vest ?? 0)) { a.gear.vest = lv; this.emit('gear', { kind: 'vest', level: lv, name: GEAR_NAMES.vest[lv] }); }
       this.emit('loot', { item: 'Placa Cerâmica', kind: 'armor' });
     } else if (item.kind === 'helmet' || item.kind === 'vest' || item.kind === 'pack') {
       // Fase 28 — equipamento por NÍVEL (capacete 1-3 / colete 1-4 / mochila 1-3):
-      // sobe o nível (nunca desce), concede bônus de armor e vira silhueta.
+      // sobe o nível (nunca desce), concede durabilidade VD e vira silhueta.
+      // Combate: colete L1/L2/L3 = −25/−40/−55% no corpo (Nv4 = teto L3);
+      // capacete é silhueta nesta frente (não reduz headshot — pendência).
       const lv = Math.max(1, Math.min(GEAR_LIMITS[item.kind], item.level || 1));
       const prev = a.gear[item.kind] ?? 0;
       a.gear[item.kind] = Math.max(prev, lv);

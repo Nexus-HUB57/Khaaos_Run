@@ -8,6 +8,7 @@ import { MYTHIC_SKIN, MYTHIC_STAGE_NAMES, mythicSkinFor } from './attachments3d.
 import { RateLimiter } from './perf3d.js'; // Fase 35 — throttle do minimapa (achado G4)
 import { hudAuraFor, shiftAuraHex, weaponIconVars, crosshairVars, killfeedVars, damageVars, seasonIndexFor, minimapTintFor } from './aura3d.js'; // F36-39 — aura sazonal do HUD + ícone + mira + killfeed/dano + minimapa
 import { tacticalProject, tacticalScale, tacticalMarkers, tacticalWorldFor } from './tacticalmap3d.js'; // F40 — mapa tático em tela cheia; Fase 12 — janela por mundo
+import { POSTURE_LABEL } from './touchControls3d.js'; // comandos mobile: rótulo do botão único de postura
 
 const ATTACH_SHORTS = { mira4x: '4X', silenciador: 'SIL', magestendida: 'MAG', gripvertical: 'GRP' };
 
@@ -29,8 +30,12 @@ export function shieldStatusText({ shieldS, wagonOf, outside, wagons, vehicleWor
   if (!((shieldS ?? 0) > 0)) return null;
   const s = Math.ceil(shieldS);
   const zoneMsg = outside === false ? 'DENTRO DA ZONA SEGURA' : 'ADENTRE A ZONA SEGURA';
-  const wagonTag = wagonOf !== null && wagonOf !== undefined ? `${vehicleWord} ${Number(wagonOf) + 1}/${wagons}` : null;
-  return `${shieldWord} ${s}s // ${wagonTag ? wagonTag + ' // ' : ''}${zoneMsg}`;
+  // Veredito 2026-12-14: o escudo de pouso só existe EM SOLO — exibir
+  // "VAGÃO 1/10" junto de "EM SOLO" é contradição no HUD. O veículo é
+  // vocabulário de bordo; depois do desembarque ele sai do status.
+  // (wagonOf/wagons/vehicleWord seguem na assinatura p/ compatibilidade.)
+  void wagonOf; void wagons; void vehicleWord;
+  return `${shieldWord} ${s}s // ${zoneMsg}`;
 }
 
 // BUG 1 — Reteste 09-12 (portal): texto do status quando o escudo de pouso
@@ -81,13 +86,59 @@ export class HUD {
     $('#seedInput')?.addEventListener('change', (e) => {
       this.onRestart(e.target.value.trim() || this.seed);
     });
-    document.querySelectorAll('[data-key]').forEach(btn => {
-      const key = btn.dataset.key;
-      const set = (v) => (e) => { e.preventDefault(); this.touchState ??= {}; this.touchState[key] = v; };
+    // Comandos mobile (Lucas 2026-12-15): todo botão de ação responde no
+    // pointerdown com feedback visual (.pressed) + vibração curta — o
+    // comando entra na primeira tentativa e o jogador SENTE que entrou.
+    // pointer events cobrem toque e mouse; touch* fica como rede de
+    // segurança p/ navegadores sem pointer events no botão.
+    const buzz = () => { try { globalThis.navigator?.vibrate?.(8); } catch { /* sem háptico */ } };
+    const bindHold = (btn, key) => {
+      if (!btn || !key) return;
+      const set = (v) => (e) => {
+        e.preventDefault?.();
+        this.touchState ??= {};
+        if (this.touchState[key] !== v) { this.touchState[key] = v; if (v) buzz(); }
+        btn.classList?.toggle('pressed', v);
+      };
+      btn.addEventListener('pointerdown', set(true));
+      btn.addEventListener('pointerup', set(false));
+      btn.addEventListener('pointercancel', set(false));
+      btn.addEventListener('pointerleave', set(false));
       btn.addEventListener('touchstart', set(true), { passive: false });
       btn.addEventListener('touchend', set(false), { passive: false });
       btn.addEventListener('touchcancel', set(false), { passive: false });
+      btn.addEventListener('contextmenu', (e) => e.preventDefault?.());
+    };
+    document.querySelectorAll('[data-key]').forEach(btn => bindHold(btn, btn.dataset.key));
+    // Chips do painel (granada/gloo/kit/habilidade) também são botões:
+    // tocar no ícone usa o recurso — nada preso a G/F/H/Q no celular.
+    document.querySelectorAll('[data-tap]').forEach(chip => bindHold(chip, chip.dataset.tap));
+    // Botão contextual de coleta: o prompt junto do objeto É o botão
+    // (segurar revive/canaliza, igual segurar E no desktop).
+    bindHold($('#interactPrompt'), 'interact');
+    // Botão único de postura: 1 toque agacha, 2 deita, toque levanta
+    // (gramática em touchControls3d; main3d decide e devolve o estado).
+    const postureBtn = $('#postureBtn');
+    postureBtn?.addEventListener('pointerdown', (e) => {
+      e.preventDefault?.(); buzz();
+      postureBtn.classList?.add('pressed');
+      this.onPostureTap?.();
     });
+    const postureUp = () => postureBtn?.classList?.remove('pressed');
+    postureBtn?.addEventListener('pointerup', postureUp);
+    postureBtn?.addEventListener('pointercancel', postureUp);
+    // Tocar no painel da arma troca o slot (1↔2), como no FreeFire.
+    const weaponPanel = $('#weaponPanel');
+    weaponPanel?.addEventListener('pointerdown', (e) => {
+      // chips internos têm ação própria — não trocar de arma junto
+      if (e.target?.closest?.('[data-tap]')) return;
+      buzz();
+      weaponPanel.classList?.add('pressed');
+      this.onWeaponTap?.();
+    });
+    const weaponUp = () => weaponPanel?.classList?.remove('pressed');
+    weaponPanel?.addEventListener('pointerup', weaponUp);
+    weaponPanel?.addEventListener('pointercancel', weaponUp);
     // joystick touch
     const stick = $('#joyBase'), knob = $('#joyKnob');
     if (stick && knob) {
@@ -115,6 +166,8 @@ export class HUD {
         this.joy.active = false; this.joy.dx = 0; this.joy.dy = 0; this.joy.id = null;
         knob.style.transform = 'translate(-50%,-50%)';
         this.look && (this.look.active = false, this.look.id = null);
+        if (this.touchState) for (const k of Object.keys(this.touchState)) this.touchState[k] = false;
+        document.querySelectorAll?.('.tbtn.pressed, #interactPrompt.pressed')?.forEach?.(el => el.classList?.remove('pressed'));
       };
       globalThis.addEventListener?.('blur', releaseAll);
       document.addEventListener?.('visibilitychange', () => { if (document.hidden) releaseAll(); });
@@ -368,7 +421,16 @@ export class HUD {
     const armorTotal = Math.max(0, p.armor + (p.temporaryArmor || 0));
     $('#armorBar').style.width = `${Math.min(100, armorTotal)}%`;
     $('#armorValue').textContent = `${Math.round(armorTotal)}`;
-    $('#armorValue').title = p.temporaryArmor > 0 ? `${Math.round(p.armor)} VD permanente + ${Math.round(p.temporaryArmor)} temporária` : '';
+    // Combate: nível do colete junto ao VD (L1 −25% / L2 −40% / L3 −55% corpo)
+    const vestLv = Math.max(0, Math.min(4, p.gear?.vest ?? 0));
+    const vestEl = $('#vestLabel');
+    if (vestEl) vestEl.textContent = vestLv > 0 ? `VD·L${Math.min(3, vestLv)}` : 'VD';
+    const vestTitle = vestLv > 0
+      ? `Colete L${Math.min(3, vestLv)}: −${[0, 25, 40, 55][Math.min(3, vestLv)]}% dano no corpo (cabeça sem proteção)`
+      : 'Sem colete';
+    $('#armorValue').title = p.temporaryArmor > 0
+      ? `${vestTitle} · ${Math.round(p.armor)} VD + ${Math.round(p.temporaryArmor)} temporária`
+      : vestTitle;
     $('#lifeBar').classList.toggle('low', p.life < 30);
     // Fome (FM) — vitalidade
     const hungerEl = $('#hungerBar');
@@ -748,8 +810,20 @@ export class HUD {
 
   prompt(text) {
     const el = $('#interactPrompt');
+    if (!el) return;
     if (text) { el.textContent = text; el.classList.add('visible'); }
-    else el.classList.remove('visible');
+    else { el.classList.remove('visible'); el.classList.remove('pressed'); }
+  }
+
+  // Botão único de postura reflete a postura REAL (stand/crouch/prone):
+  // ícone + nome mudam na hora — sem tutorial, o botão ensina o estado.
+  setPostureUI(posture) {
+    const btn = $('#postureBtn');
+    if (!btn || btn.dataset.posture === posture) return;
+    btn.dataset.posture = posture;
+    const icon = $('#postureIcon'), label = $('#postureLabel');
+    if (icon) icon.textContent = posture === 'prone' ? '🛌' : posture === 'crouch' ? '🧎' : '🧍';
+    if (label) label.textContent = POSTURE_LABEL[posture] ?? 'EM PÉ';
   }
 
   // Fase 26 — BARRA DE HP do alvo quebrável (porta/janela) no alcance.
@@ -874,6 +948,9 @@ export class HUD {
   }
   hideEnd() { $('#endModal').classList.add('hidden'); }
   setMatchStatus(txt) { $('#matchStatus').textContent = txt; }
+
+  // Música por mundo (KTD): "tocando agora" discreto no HUD (null/'' esconde).
+  setNowPlaying(label) { const el = $('#nowPlaying'); if (el) el.textContent = label ?? ''; }
 
   dispose() { /* DOM é recriado a cada partida via location.reload-free reset */ }
 }

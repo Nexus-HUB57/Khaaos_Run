@@ -6,7 +6,7 @@
 //   • ÁRVORES POR ARQUÉTIPO DE MUNDO — tronco afilado com raízes em cone,
 //     galhos primários (com sub-galhos) e dossel em blobs deformados por
 //     ruído determinístico. 5 arquétipos = identidade W1-W4:
-//       temperate (CIGKV) · pine (Barburhen) · jungle (Priadus)
+//       temperate (CIGKV) · ghostwood (Barburhen) · jungle (Priadus)
 //       dry/acácia (Ckesalth) · astral (Arukheea);
 //   • MERGE REAL DE GEOMETRIA — tronco+raízes+galhos viram UMA BufferGeometry
 //     e o dossel outra: 2 draw calls instanciadas para a floresta inteira;
@@ -21,6 +21,63 @@
 // zero document/canvas, geometrias inspecionáveis em Node. O sway usa
 // onBeforeCompile (string de shader) — inerte sem renderer.
 import * as THREE from 'three';
+
+// Textura procedural da flora (veredito Lucas 2026-12-14: "flora regular
+// ainda sem textura"): DataTexture gerada por algoritmo próprio — o módulo
+// mantém o contrato headless (zero document/canvas, testável em Node).
+// Multiplicador perto do branco: a paleta continua vindo de vertex/instance
+// colors; a textura entra com folhagem/casca em escala fina. Cache por tipo.
+const _floraTexCache = new Map();
+export function floraTexture(kind = 'foliage', size = 128) {
+  const key = `${kind}:${size}`;
+  if (_floraTexCache.has(key)) return _floraTexCache.get(key);
+  const rng = vegRng(kind === 'bark' ? 0xba12c : 0xf011a);
+  const data = new Uint8Array(size * size * 4);
+  const lum = new Float32Array(size * size);
+  if (kind === 'bark') {
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        // sulcos verticais irregulares de casca + quebra horizontal rara
+        const rib = Math.sin(x * .55 + Math.sin(y * .08 + x * .021) * 3.1 + Math.sin(y * .013) * 2) * .5 + .5;
+        const crack = Math.sin(y * .32 + x * .05 + Math.sin(x * .11) * 2.4) > .965 ? .8 : 1;
+        lum[y * size + x] = (.76 + rib * .17 + (rng() - .5) * .2) * crack;
+      }
+    }
+  } else {
+    // folhagem por carimbo de bolsões pequenos com queda suave (rápido e
+    // sem círculo desenhado): sombra de folha sobre folha
+    for (let i = 0; i < lum.length; i++) lum[i] = .9 + (rng() - .5) * .16;
+    for (let b = 0; b < 1500; b++) {
+      const bx = rng() * size, by = rng() * size, r = 1.6 + rng() * 4.6;
+      const depth = .08 + rng() * .24;
+      const x0 = Math.floor(bx - r), x1 = Math.ceil(bx + r);
+      const y0 = Math.floor(by - r), y1 = Math.ceil(by + r);
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const d = Math.hypot(x - bx, y - by) / r;
+          if (d >= 1) continue;
+          const idx = ((y + size) % size) * size + ((x + size) % size);
+          lum[idx] -= depth * (1 - d) * (1 - d);
+        }
+      }
+    }
+  }
+  for (let i = 0; i < lum.length; i++) {
+    const v = Math.max(.34, Math.min(1.02, lum[i]));
+    const o = i * 4;
+    data[o] = Math.min(255, 255 * v * (kind === 'bark' ? 1.05 : .96));
+    data[o + 1] = Math.min(255, 255 * v);
+    data[o + 2] = Math.min(255, 255 * v * (kind === 'bark' ? .88 : .9));
+    data[o + 3] = 255;
+  }
+  const tex = new THREE.DataTexture(data, size, size);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 2;               // teto do Low: banda mobile respeitada
+  tex.needsUpdate = true;
+  _floraTexCache.set(key, tex);
+  return tex;
+}
 
 // ---------------------------------------------------------------- utils ----
 // PRNG mulberry32 — determinístico, independente do SeededRng do runtime
@@ -41,6 +98,41 @@ function hash2(i, j = 0) {
   let h = (Math.imul(i + 0x9e3779b9, 0x85ebca6b) ^ Math.imul(j + 0x165667b1, 0xc2b2ae35)) >>> 0;
   h ^= h >>> 13; h = Math.imul(h, 0x27d4eb2f) >>> 0; h ^= h >>> 16;
   return h / 4294967296;
+}
+
+// P0.2 item 2 — variação anti-cópia por instância (Priadus/Ckesalth e
+// demais mundos): lotes InstancedMesh com a mesma geometria não podem sair
+// com escala/rotação/tint idênticos em sequência, senão o olho detecta a
+// cópia em segundos. Sequência de fase áurea por índice: vizinhos diferem
+// sempre de forma mensurável (sx ≥ .10, sy ≥ .07, tint ≥ .06), sem rng com
+// estado, sem draw call novo e com determinismo total por seed.
+export function instanceVariation(seed = 1, index = 0) {
+  const rawBase = hash2(Number(seed) >>> 0, 7919);
+  const base = ((rawBase % 1) + 1) % 1; // hash2 pode devolver negativo
+  const i = Math.max(0, Math.floor(index) || 0);
+  const phase = (base + (i + 1) * 0.6180339887498949) % 1;
+  const phase2 = (base * 1.7 + (i + 1) * 0.3819660112501051) % 1;
+  const phase3 = (base * 2.3 + (i + 1) * 0.7548776662466927) % 1;
+  return Object.freeze({
+    sx: .86 + phase * .28,          // .86–1.14
+    sy: .90 + phase2 * .20,         // .90–1.10
+    sz: .86 + phase3 * .28,         // .86–1.14
+    rot: (phase2 - .5) * .7,        // ±.35 rad quando o spot não traz rotação
+    tilt: (phase3 - .5) * .07,      // inclinação orgânica sutil
+    tintScale: .87 + phase * .24,   // .87–1.11 sobre o tint do spot
+    warmth: (phase2 - .5) * .10,    // ±5% quente/frio entre vizinhos
+  });
+}
+
+// Tint do spot com jitter anti-cópia: mesma cor de paleta em sequência
+// nunca renderiza igual (brilho + temperatura variam por instância).
+function jitterTint(base, variation) {
+  const c = new THREE.Color(base);
+  const s = variation.tintScale, w = variation.warmth;
+  c.r = Math.min(1, c.r * s * (1 + w));
+  c.g = Math.min(1, c.g * s);
+  c.b = Math.min(1, c.b * s * (1 - w));
+  return c;
 }
 
 // Funde N BufferGeometry (todas com position/normal/uv) em UMA nova. Converte
@@ -137,9 +229,18 @@ export const TREE_ARCHETYPES = Object.freeze({
   // CIGKV — temperada crepuscular: copa oval densa em 2 andares
   temperate: Object.freeze({ trunkH: 3.4, rBase: .3, rTop: .13, branches: 3, blobs: 5, blobR: 1.55, squash: .82, spreadY: [2.7, 4.6], lean: .07, droop: 0 }),
   // Barburhen — pinheiro frio: porte alto, dossel cônico em camadas caídas
+  // (arquétipo histórico; NÃO é mais o de Barburhen — ver ghostwood)
   pine: Object.freeze({ trunkH: 4.6, rBase: .26, rTop: .07, branches: 4, blobs: 6, blobR: 1.25, squash: .62, spreadY: [2.0, 4.9], lean: .04, droop: .55 }),
+  // Barburhen cidade fantasma — árvore morta/torta retomada pelo musgo:
+  // tronco inclinado, galhos nus caídos e copa esparsa achatada de musgo.
+  // O pinheiro frio era herança da bioma de neve removida (cânone: árvores
+  // mortas sem folhagem + floresta tomando a cidade, nunca pinhal frio).
+  ghostwood: Object.freeze({ trunkH: 4.1, rBase: .34, rTop: .09, branches: 5, blobs: 3, blobR: 1.35, squash: .5, spreadY: [2.5, 4.3], lean: .17, droop: .38, wide: 1.18 }),
   // Priadus — selva: tronco robusto, dossel alto e largo com raízes aéreas
-  jungle: Object.freeze({ trunkH: 4.4, rBase: .38, rTop: .16, branches: 4, blobs: 6, blobR: 1.9, squash: .74, spreadY: [3.2, 5.6], lean: .09, droop: .2 }),
+  // PRIADUS REALISMO (veredito Roblox): a jungle antiga tinha 5,8 m de
+  // altura — árvore de jardim, não selva. Porte de floresta tropical:
+  // tronco de 7,6 m com sapopemas, dossel largo entre 5,4–9,4 m.
+  jungle: Object.freeze({ trunkH: 7.6, rBase: .52, rTop: .2, branches: 5, blobs: 6, blobR: 2.7, squash: .68, spreadY: [5.4, 9.4], lean: .07, droop: .24, wide: 1.25 }),
   // Ckesalth — acácia seca: tronco retorcido baixo, copa achatada e larga
   dry: Object.freeze({ trunkH: 2.3, rBase: .3, rTop: .14, branches: 3, blobs: 4, blobR: 1.5, squash: .42, spreadY: [1.9, 2.8], lean: .14, droop: 0, wide: 1.5 }),
   // Arukheea — astral: esguia e alta, dossel estreito flutuando no topo
@@ -148,7 +249,7 @@ export const TREE_ARCHETYPES = Object.freeze({
 
 export function treeArchetypeFor(scenarioId = 'CIGKV') {
   return {
-    CIGKV: 'temperate', Barburhen: 'pine', Priadus: 'jungle',
+    CIGKV: 'temperate', Barburhen: 'ghostwood', Priadus: 'jungle',
     Ckesalth: 'dry', Arukheea: 'astral',
   }[scenarioId] ?? 'temperate';
 }
@@ -157,27 +258,34 @@ export function treeArchetypeFor(scenarioId = 'CIGKV') {
 //   trunk  — tronco afilado + 4 raízes em cone + galhos primários (com cotões)
 //   canopy — blobs deformados nas pontas dos galhos + andar superior
 //   height — altura aproximada (para sombras de contato e LOD)
-export function buildTreeGeometries({ archetype = 'temperate', seed = 1 } = {}) {
+// `detail` (identidade Barburhen 2026-12-13): 1 = herói (blob 80 tris);
+// 0 = campo denso de LOD (blob 20 tris) — a MESMA silhueta de arquétipo a
+// ~1/4 dos tris, p/ densificar a arena 5× sem estourar o teto do Low
+// (identidade não se apaga p/ FPS; resolve-se com técnica).
+export function buildTreeGeometries({ archetype = 'temperate', seed = 1, detail = 1 } = {}) {
   const A = TREE_ARCHETYPES[archetype] ?? TREE_ARCHETYPES.temperate;
   const rng = vegRng(seed);
   const barkParts = [];
 
-  // tronco afilado (12 segmentos de altura p/ leve curva do lean)
-  const SEG = 4;
+  // tronco afilado (segmentos de altura p/ leve curva do lean);
+  // detail 0 (campo denso): tronco é o custo dominante — 2 segmentos,
+  // 5 lados, 2 raízes, galhos de 4 lados (silhueta igual de longe)
+  const SEG = detail === 0 ? 2 : 4;
+  const radial = detail === 0 ? 5 : 6;
   let px = 0, pz = 0;
   for (let i = 0; i < SEG; i++) {
     const t0 = i / SEG, t1 = (i + 1) / SEG;
     const h = (A.trunkH / SEG) * 1.06;             // overlap evita fresta
     const r0 = THREE.MathUtils.lerp(A.rBase, A.rTop, t0);
     const r1 = THREE.MathUtils.lerp(A.rBase, A.rTop, t1);
-    const seg = new THREE.CylinderGeometry(r1, r0, h, 7);
+    const seg = new THREE.CylinderGeometry(r1, r0, h, radial);
     const drift = A.lean * t0;
     xform(seg, { x: px + drift * .6, y: A.trunkH * t0 + h / 2, z: pz, rz: -drift * .35 });
     px += drift * .6; pz += drift * .22;
     barkParts.push(seg);
   }
-  // raízes em cone sapando a base (4 direções com jitter determinístico)
-  for (let i = 0; i < 4; i++) {
+  // raízes em cone sapando a base (direções com jitter determinístico)
+  for (let i = 0; i < (detail === 0 ? 2 : 4); i++) {
     const a = (i / 4) * Math.PI * 2 + rng() * .8;
     const len = .55 + rng() * .35;
     const root = new THREE.ConeGeometry(A.rBase * .55, len, 5);
@@ -196,14 +304,16 @@ export function buildTreeGeometries({ archetype = 'temperate', seed = 1 } = {}) 
     const bLen = A.blobR * (.8 + rng() * .5);
     const bY = bY0 + rng() * (A.trunkH * .35);
     const tilt = A.droop > 0 ? 1.15 + A.droop : .95 + rng() * .3;   // pinheiro deixa cair
-    const branch = new THREE.CylinderGeometry(.05, .09, bLen, 5);
+    const branch = new THREE.CylinderGeometry(.05, .09, bLen, detail === 0 ? 4 : 5);
     xform(branch, {
       x: Math.cos(a) * bLen * .5, y: bY - bLen * Math.cos(tilt) * .32, z: Math.sin(a) * bLen * .5,
       rz: Math.cos(a) * tilt, rx: -Math.sin(a) * tilt,
     });
     barkParts.push(branch);
     // blob da ponta do galho (dossel inferior)
-    const tip = new THREE.IcosahedronGeometry(A.blobR * .62, 1);
+    // blob de ponta é pequeno: detail 0 sempre (20 vs 80 tris) — financia
+    // a densificação sem tocar na silhueta do dossel principal
+    const tip = new THREE.IcosahedronGeometry(A.blobR * .62, 0);
     deformOrganic(tip, { amp: .2, seed: seed + b * 7 });
     xform(tip, {
       x: Math.cos(a) * bLen * .92, y: bY - bLen * Math.cos(tilt) * .52 + .12, z: Math.sin(a) * bLen * .92,
@@ -217,7 +327,7 @@ export function buildTreeGeometries({ archetype = 'temperate', seed = 1 } = {}) 
     const t = k / Math.max(1, A.blobs - 1);
     const y = THREE.MathUtils.lerp(A.spreadY[0], A.spreadY[1], t);
     const shrink = .62 + .38 * Math.sin(Math.PI * Math.min(1, t * .85 + .12));
-    const blob = new THREE.IcosahedronGeometry(A.blobR * shrink, 1);
+    const blob = new THREE.IcosahedronGeometry(A.blobR * shrink, detail);
     deformOrganic(blob, { amp: .26, seed: seed + 31 + k * 13 });
     xform(blob, {
       x: (rng() - .5) * 1.1 * wide, y, z: (rng() - .5) * 1.1 * wide,
@@ -233,14 +343,14 @@ export function buildTreeGeometries({ archetype = 'temperate', seed = 1 } = {}) 
 // ---------------------------------------------------------- arbusto ----
 // Cluster de 5 blobs achatados fundidos (massa orgânica com "bolsões"),
 // raio total ~.95 — substitui a esfera única da Fase 4.
-export function buildBushGeometry({ seed = 1 } = {}) {
+export function buildBushGeometry({ seed = 1, detail = 1 } = {}) {
   const rng = vegRng(seed);
   const parts = [];
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2 + rng() * 1.1;
     const r = i === 0 ? 0 : .32 + rng() * .3;
     const rad = .42 + rng() * .26;
-    const blob = new THREE.IcosahedronGeometry(rad, 1);
+    const blob = new THREE.IcosahedronGeometry(rad, detail);
     deformOrganic(blob, { amp: .12, seed: seed + i * 5 });
     xform(blob, {
       x: Math.cos(a) * r, y: .3 + rng() * .14, z: Math.sin(a) * r,
@@ -248,7 +358,7 @@ export function buildBushGeometry({ seed = 1 } = {}) {
     });
     parts.push(blob);
   }
-  return mergeGeoms(parts);
+  return addSurfaceMottle(mergeGeoms(parts), seed + 55, 'foliage');
 }
 
 // ---------------------------------------------------- tufo de grama ----
@@ -258,7 +368,7 @@ export function grassTuftGeometry({ seed = 1 } = {}) {
   const rng = vegRng(seed);
   const parts = [];
   for (let i = 0; i < 3; i++) {
-    const g = new THREE.PlaneGeometry(.5 + rng() * .22, .68 + rng() * .3, 1, 3);
+    const g = new THREE.PlaneGeometry(.5 + rng() * .22, .68 + rng() * .3, 1, 2); // 12 tris/tufo (era 18)
     const p = g.attributes.position;
     for (let v = 0; v < p.count; v++) {
       const vy = p.getY(v);                          // -h/2..h/2 → 0..1
@@ -319,10 +429,14 @@ export function tickVegetationWind(scene, t) {
 // Fábrica de campo de árvores: recebe spots {x,z,s,rot,tilt} já validados
 // pelo chamador (colliders/distritos) e devolve o PAR InstancedMesh
 // (tronco+raízes+galhos | dossel) com tint por instância e vento ativo.
-export function buildTreeField({ archetype = 'temperate', seed = 1, spots = [], swayStrength = .045 } = {}) {
-  const { trunk, canopy } = buildTreeGeometries({ archetype, seed });
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .96, metalness: 0, vertexColors: true });
-  const canopyMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .92, metalness: 0, flatShading: true, vertexColors: true });
+export function buildTreeField({ archetype = 'temperate', seed = 1, spots = [], swayStrength = .045, detail = 1, smoothCanopy = false } = {}) {
+  const { trunk, canopy } = buildTreeGeometries({ archetype, seed, detail });
+  // PRIADUS REALISMO: flatShading em blob de 20 faces lê quadriculado
+  // (lição #528). Com smoothCanopy, normals recalculadas da geometria
+  // deformada e material liso — massa de folhagem, não polígono.
+  if (smoothCanopy) canopy.computeVertexNormals();
+  const trunkMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(1.22, 1.2, 1.16), map: floraTexture('bark'), roughness: .96, metalness: 0, vertexColors: true });
+  const canopyMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(1.18, 1.18, 1.14), map: floraTexture('foliage'), roughness: .92, metalness: 0, flatShading: !smoothCanopy, vertexColors: true });
   patchSway(canopyMat, { strength: swayStrength, freq: 1.45, yScale: .2 });
   const trunks = new THREE.InstancedMesh(trunk, trunkMat, Math.max(1, spots.length));
   const canopies = new THREE.InstancedMesh(canopy, canopyMat, Math.max(1, spots.length));
@@ -331,14 +445,17 @@ export function buildTreeField({ archetype = 'temperate', seed = 1, spots = [], 
   const dummy = new THREE.Object3D();
   spots.forEach((sp, i) => {
     const s = sp.s ?? 1;
+    const v = instanceVariation(seed, i);
     dummy.position.set(sp.x, sp.y ?? 0, sp.z);
-    dummy.rotation.set((sp.tiltX ?? 0), sp.rot ?? 0, sp.tilt ?? 0);
-    dummy.scale.set(s * (sp.sx ?? 1), s * (sp.sy ?? 1), s * (sp.sz ?? 1));
+    // eixos explícitos do chamador são respeitados; o que falta, a variação
+    // anti-cópia preenche (nunca escala/rotação/tint idênticos em sequência)
+    dummy.rotation.set((sp.tiltX ?? v.tilt), sp.rot ?? v.rot, sp.tilt ?? -v.tilt);
+    dummy.scale.set(s * (sp.sx ?? v.sx), s * (sp.sy ?? v.sy), s * (sp.sz ?? v.sz));
     dummy.updateMatrix();
     trunks.setMatrixAt(i, dummy.matrix);
     canopies.setMatrixAt(i, dummy.matrix);
-    if (sp.trunkTint) trunks.setColorAt(i, new THREE.Color(sp.trunkTint));
-    if (sp.tint) canopies.setColorAt(i, new THREE.Color(sp.tint));
+    if (sp.trunkTint) trunks.setColorAt(i, jitterTint(sp.trunkTint, v));
+    if (sp.tint) canopies.setColorAt(i, jitterTint(sp.tint, v));
   });
   trunks.count = canopies.count = spots.length;
   if (trunks.instanceColor) trunks.instanceColor.needsUpdate = true;
@@ -348,20 +465,25 @@ export function buildTreeField({ archetype = 'temperate', seed = 1, spots = [], 
 }
 
 // Campo de arbustos (1 InstancedMesh, tint por instância).
-export function buildBushField({ seed = 1, spots = [], swayStrength = .06 } = {}) {
-  const geo = buildBushGeometry({ seed });
-  const mat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .92, metalness: 0, flatShading: true });
+export function buildBushField({ seed = 1, spots = [], swayStrength = .06, detail = 1, smooth = false } = {}) {
+  const geo = buildBushGeometry({ seed, detail });
+  if (smooth) geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(1.18, 1.18, 1.14), map: floraTexture('foliage'), roughness: .92, metalness: 0, flatShading: !smooth, vertexColors: true });
   patchSway(mat, { strength: swayStrength, freq: 1.8, yScale: .8 });
   const bushes = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));
   bushes.castShadow = bushes.receiveShadow = true;
   const dummy = new THREE.Object3D();
   spots.forEach((sp, i) => {
+    const s = sp.s ?? 1;
+    const v = instanceVariation(seed + 17, i);
     dummy.position.set(sp.x, sp.y ?? 0, sp.z);
-    dummy.rotation.set(0, sp.rot ?? 0, 0);
-    dummy.scale.set(sp.sx ?? sp.s ?? 1, sp.s ?? 1, sp.sz ?? sp.s ?? 1);
+    // anti-cópia: escala anisotrópica + inclinação + tint por instância —
+    // o cluster único de 5 blobs nunca se repete igual ao vizinho
+    dummy.rotation.set(v.tilt, (sp.rot ?? 0) + v.rot * .5, -v.tilt);
+    dummy.scale.set(sp.sx ?? s * v.sx, sp.sy ?? s * v.sy, sp.sz ?? s * v.sz);
     dummy.updateMatrix();
     bushes.setMatrixAt(i, dummy.matrix);
-    if (sp.tint) bushes.setColorAt(i, new THREE.Color(sp.tint));
+    bushes.setColorAt(i, jitterTint(sp.tint ?? '#f2f2f2', v));
   });
   bushes.count = spots.length;
   if (bushes.instanceColor) bushes.instanceColor.needsUpdate = true;
@@ -372,23 +494,23 @@ export function buildBushField({ seed = 1, spots = [], swayStrength = .06 } = {}
 // F45 — elementos naturais do chão: malhas de detalhe geradas uma vez e
 // instanciadas por família para manter o custo de draw calls previsível.
 function buildFallenLogGeometry(seed) {
-  const trunk = new THREE.CylinderGeometry(.15, .22, 2.25, 8, 3);
+  const trunk = new THREE.CylinderGeometry(.15, .22, 2.25, 7, 2);
   xform(trunk, { rz: Math.PI / 2 }); // eixo longitudinal no chão (X)
-  const branchA = new THREE.CylinderGeometry(.035, .075, .62, 6, 2);
+  const branchA = new THREE.CylinderGeometry(.035, .075, .62, 5, 1);
   xform(branchA, { x: -.42, y: .18, z: .02, rz: .78 });
-  const branchB = new THREE.CylinderGeometry(.03, .065, .48, 6, 2);
+  const branchB = new THREE.CylinderGeometry(.03, .065, .48, 5, 1);
   xform(branchB, { x: .38, y: .13, z: -.03, rz: -.9 });
   return addSurfaceMottle(mergeGeoms([trunk, branchA, branchB]), seed, 'bark');
 }
 
 function buildStumpGeometry(seed) {
-  const body = new THREE.CylinderGeometry(.22, .34, .58, 9, 2);
+  const body = new THREE.CylinderGeometry(.22, .34, .58, 8, 1);
   xform(body, { y: .29 });
-  const top = new THREE.CircleGeometry(.22, 9);
+  const top = new THREE.CircleGeometry(.22, 8);
   xform(top, { rx: -Math.PI / 2, y: .58 });
-  const ringA = new THREE.TorusGeometry(.15, .009, 4, 14);
+  const ringA = new THREE.TorusGeometry(.15, .009, 3, 10);
   xform(ringA, { rx: -Math.PI / 2, y: .585 });
-  const ringB = new THREE.TorusGeometry(.08, .006, 4, 12);
+  const ringB = new THREE.TorusGeometry(.08, .006, 3, 8);
   xform(ringB, { rx: -Math.PI / 2, y: .586 });
   return addSurfaceMottle(mergeGeoms([body, top, ringA, ringB]), seed, 'bark');
 }
@@ -434,7 +556,8 @@ export function buildNaturalDressingField({ placements = [], seed = 1 } = {}) {
     const list = placements.filter((p) => p.type === type);
     if (!list.length) continue;
     const material = new THREE.MeshStandardMaterial({
-      color: '#ffffff', roughness: spec.roughness, metalness: 0,
+      color: new THREE.Color(1.16, 1.16, 1.13), roughness: spec.roughness, metalness: 0,
+      map: floraTexture(type === 'fern' ? 'foliage' : 'bark'),
       vertexColors: true, flatShading: type !== 'fern',
       side: type === 'fern' ? THREE.DoubleSide : THREE.FrontSide,
     });
@@ -444,12 +567,15 @@ export function buildNaturalDressingField({ placements = [], seed = 1 } = {}) {
     mesh.receiveShadow = spec.shadow;
     list.forEach((p, i) => {
       const s = p.scale ?? 1;
+      const v = instanceVariation(seed + type.length * 131, i);
       dummy.position.set(p.x, (p.y ?? 0) + spec.offset * s, p.z);
-      dummy.rotation.set(type === 'fallenLog' ? (p.tilt ?? 0) : 0, p.rot ?? 0, type === 'fallenLog' ? (p.tilt ?? 0) : 0);
-      dummy.scale.setScalar(s);
+      dummy.rotation.set(type === 'fallenLog' ? (p.tilt ?? 0) : v.tilt, (p.rot ?? 0) + v.rot * .5, type === 'fallenLog' ? (p.tilt ?? 0) : -v.tilt);
+      // anti-cópia: pedra/tronco/toco/samambaia da mesma família ganham
+      // proporção e tint próprios — zero draw call novo, mesma contagem
+      dummy.scale.set(s * v.sx, s * v.sy, s * v.sz);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
-      if (p.tint) mesh.setColorAt(i, new THREE.Color(p.tint));
+      mesh.setColorAt(i, jitterTint(p.tint ?? '#f2f2f2', v));
     });
     mesh.count = list.length;
     mesh.computeBoundingSphere?.();

@@ -1,8 +1,7 @@
 // Fase 42 — MUNDOS FIEIS AO README: rótulos, setores, dinâmicas e fecho de anel
 // 1:1 com a seção "Ontologia dos Mundos" / "Mundos Oficiais (W1–W4)" do README.
 // Dinâmica por mundo (README):
-//   CIGKV     — Protocolo CIGKV + PULSO KHAAOS (anomalia de gravidade: o runtime
-//               comprime o Ring de 3 h em MATCH_TIME 600 s — pulso ~2 min);
+//   CIGKV     — Protocolo CIGKV + PULSO KHAAOS a cada 10 min; Ring de 3 h;
 //   W1 Barburhen — "Água da Morte": anel + chuva ácida (acidRain no sim, id-gated);
 //   W2 Priadus   — "Emboscada Verde": neblina com esporos tóxicos (SPORE_FOG);
 //   W3 Ckesalth  — "Assassino Silencioso": fumaça tóxica (TOXIC_SMOKE);
@@ -12,6 +11,8 @@
 export const SCENARIOS = Object.freeze({
   CIGKV: Object.freeze({
     id: 'CIGKV',
+    matchCapacity: 50,
+    matchDurationSeconds: 10_800,
     label: 'CIGKV — Campo de Instrução',
     shortLabel: 'CIGKV',
     mapLabel: 'Khaaos Ville', // F42 — README: "Khaaos Ville" (antes: typo 'Khaoos Ville')
@@ -29,10 +30,10 @@ export const SCENARIOS = Object.freeze({
     // que drenam escudo/vida fora deles) é o Pulso do campo de instrução — números
     // pinados da F29/F30 (12 dps, âncora 28 m, gravidade 0.35, 4 pilões).
     // Fase 12 — âncoras e raio escalam ×√5 com o mundo (28 → 63 m; ±95 → ±212 m).
-    // Tempos do Pulso NÃO mudam (intervalo 120 s, duração 30 s): a partida
-    // continua 600 s; o que muda é a área coberta por cada âncora.
+    // O Pulso é regra de tempo real do CIGKV, não uma função da escala geométrica.
+    // O MP-ZEX-09 deve sobreviver à navegação dentro da janela real de 10 minutos.
     survival: Object.freeze({
-      type: 'KHAOS_GRAVITY', intervalSeconds: 120, durationSeconds: 30,
+      type: 'KHAOS_GRAVITY', intervalSeconds: 600, durationSeconds: 30,
       damagePerSecond: 12, gravityScale: 0.35, anchorRadius: 63,
       anchors: Object.freeze([
         Object.freeze({ id: 'NEXUS', name: 'Nexus of Khaaos', x: 0, z: 0 }),
@@ -59,13 +60,22 @@ export const SCENARIOS = Object.freeze({
     label: 'Barburhen — O Mundo da Destruição',
     shortLabel: 'BARBURHEN / W1',
     mapLabel: 'Ruínas Urbanas de Barburhen',
+    // Decisão do Lucas (2026-12-09): trem nos mundos sem transporte — o
+    // modo portal sai. Barburhen embarca no Zu como o CIGKV (mesmo
+    // protocolo, tema industrial da #454). Ckesalth/Arukheea ficam no
+    // comboio de guerra (zu_convoy_v1, #472, já na main).
+    zuIngress: Object.freeze({ protocol: 'zu_train_v1', eventProtocol: 'ZU_TRAIN_V1', mode: 'train', durationMs: 3400 }),
     sectorNames: ['Área Urbana e Comercial', 'Setor Industrial', 'Parque Abandonado', 'Zona de Extração', 'Terminal ZEX'],
-    playerSpawn: { x: 80, z: 125 }, // Fase 2.1 — dentro do anel inicial (170 m): o spawn antigo (90,150), a 174.9 m, nascia FORA do anel e o jogador perdia VL desde o 1º segundo em modo portal (reteste ao vivo: VL 100→66 em Priadus antes de qualquer salto)
+    // Fase 12.1 — Barburhen 5× em área (raio ×√5): spawn (80,125) → (179,280),
+    // mesma fração do anel inicial (148 m de 170 → 332 m de 380). A geometria
+    // maior alivia o spawn apertado (~37 s) sem mudar mecânica de bots/escudo.
+    playerSpawn: { x: 179, z: 280 },
     ringDamageMultiplier: 1.5,
     krcMultiplier: 1.0,
     xpMultiplier: 1.25,
     // F42 — README W1: "anel de conflito fecha em 10 min em direção ao Parque".
-    ringFinal: Object.freeze({ x: -100, z: 95, name: 'Parque Abandonado' }),
+    // Fase 12.1: centro do fecho escala com o mundo (-100,95) → (-224,212).
+    ringFinal: Object.freeze({ x: -224, z: 212, name: 'Parque Abandonado' }),
     // Fase 3 (P1.2 + auditoria F2.2) — paleta travada da bíblia: barro
     // rachado no chão (#6E5138), névoa verde-ácida de chuva (#5C6B66), céu
     // cinza frio com horizonte verde-acinzentado, sol difuso de fim de
@@ -84,8 +94,13 @@ export const SCENARIOS = Object.freeze({
     label: 'Priadus — A Floresta da Escuridão',
     shortLabel: 'PRIADUS / W2',
     mapLabel: 'Selva Hostil de Priadus',
+    // Decisão do Lucas (2026-12-09): trem nos mundos sem transporte.
+    // Priadus embarca no Zu (tema de vegetação da #454).
+    zuIngress: Object.freeze({ protocol: 'zu_train_v1', eventProtocol: 'ZU_TRAIN_V1', mode: 'train', durationMs: 3400 }),
     sectorNames: ['Área Pantanosa', 'Bosque', 'Área de Caça', 'Templo Antigo', 'Terminal ZEX'],
-    playerSpawn: { x: -80, z: 125 }, // Fase 2.1 — dentro do anel inicial (170 m): o spawn antigo (-90,150), a 174.9 m, nascia FORA do anel (ver Barburhen)
+    // Fase 12.2 — Priadus 5× em área (raio ×√5): spawn (-80,125) → (-179,280),
+    // mesma fração do anel inicial (148 m de 170 → 332 m de 380), padrão 12.1.
+    playerSpawn: { x: -179, z: 280 },
     ringDamageMultiplier: 1.75,
     krcMultiplier: 1.5,
     xpMultiplier: 1.5,
@@ -93,13 +108,17 @@ export const SCENARIOS = Object.freeze({
     // esporos tóxicos pune atraso". A neblina-teto sobe até sporeTopY (o tsunami
     // canônico migrou para W4/Arukheea).
     survival: Object.freeze({ type: 'SPORE_FOG', intervalSeconds: 150, durationSeconds: 45, damagePerSecond: 7, sporeTopY: 90 }),
-    ringFinal: Object.freeze({ x: 100, z: 95, name: 'Templo Antigo' }),
-    groundTint: '#86a58e',
-    // Fase 2 (P1) — neblina de ESPOROS VERDE, visível: o fog azul-marinho
-    // quase preto (#2a2f45) deixava Priadus ilegível — em 1ª pessoa a tela
-    // ficava totalmente preta no pouso. A assinatura é a névoa verde-esporo,
-    // densa mas legível, nunca preta.
-    fogColor: '#42584a',
+    // Fase 12.2: centro do fecho escala com o mundo (100,95) → (224,212),
+    // centro do distrito Templo Antigo ampliado (Docs/Fase12_Escala_5x.md §6.3).
+    ringFinal: Object.freeze({ x: 224, z: 212, name: 'Templo Antigo' }),
+    groundTint: '#46543e', // PRIADUS REALISMO: musgo fundo de selva (pastel #86a58e lia Roblox no IBL/minimapa)
+    // Fase 2 (P1) — neblina visível: o fog azul-marinho quase preto
+    // (#2a2f45) deixava Priadus ilegível — em 1ª pessoa a tela ficava
+    // totalmente preta no pouso. Fase 12.2 (P1.3 + errata): a assinatura é
+    // a névoa ALUCINÓGENA CINZA, não verde — cinza fechado com o violeta
+    // dos esporos como acento (sacos/pós-processo), densa mas legível,
+    // nunca preta e nunca verde-clara.
+    fogColor: '#525a58',
     treeDensity: 7, // T71 — identidade da vegetação (PRIADUS)
     // Fase 4a — PISO DE VISIBILIDADE EM 1ª PESSOA: o zênite quase preto
     // ('#0a0f1c') + meio '#252c44' deixavam o céu e o horizonte sem nenhuma
@@ -108,17 +127,17 @@ export const SCENARIOS = Object.freeze({
     // preto total; no celular o mundo voltou a ser visível). O céu continua
     // fechado/entardecer (bem abaixo do dia claro do CIGKV), mas agora há
     // luz no zênite e no meio para o olho se orientar. Névoa e chão intactos.
-    sky: { top: '#1d2836', mid: '#37455e', horizon: '#7d9078' },
+    sky: { top: '#26332c', mid: '#42544a', horizon: '#7e8a84' }, // PRIADUS REALISMO: céu de dossel fechado cinza-esverdeado (azul-noite lia espaço sem nexo); horizonte cinza da névoa intacto
   }),
   CKESALTH: Object.freeze({
     id: 'Ckesalth',
     label: 'Ckesalth — O Deserto das Almas Esquecidas',
     shortLabel: 'CKESALTH / W3',
     mapLabel: 'Refinaria de Ckesalth',
-    // Comboio de caminhões de guerra do Zu (zu_convoy_v1): Ckesalth deixa
-    // de ser mundo de portal — o esquadrão chega em 5 caminhões 6×6 em
-    // coluna, 20 operativos por carroceria aberta. Barburhen/Priadus ficam
-    // no portal, intocados.
+    // Comboio de caminhões de guerra do Zu (zu_convoy_v1, #472): Ckesalth
+    // deixa de ser mundo de portal — o esquadrão chega em 5 caminhões 6×6
+    // em coluna, 20 operativos por carroceria aberta. (Barburhen/Priadus
+    // embarcam no trem — ver acima — nesta PR.)
     zuIngress: Object.freeze({ protocol: 'zu_convoy_v1', eventProtocol: 'ZU_CONVOY_V1', mode: 'convoy', durationMs: 3400 }),
     sectorNames: ['Resort Abandonado', 'Vilarejo dos Beduínos', 'Refinaria de Petróleo', 'Areia Movediça', 'Terminal ZEX'],
     playerSpawn: { x: 125, z: -80 }, // Fase 2.1 — dentro do anel inicial (170 m): o spawn antigo (150,-90), a 174.9 m, nascia FORA do anel (ver Barburhen)
@@ -185,4 +204,12 @@ export function resolveScenario(value = 'CIGKV') {
   if (normalized === 'ckesalth' || normalized === 'w3' || normalized === 'w3/c3') return SCENARIOS.CKESALTH;
   if (normalized === 'arukheea' || normalized === 'w4' || normalized === 'w4/c4') return SCENARIOS.ARUKHEEA;
   return SCENARIOS.CIGKV;
+}
+
+export function matchDurationSecondsFor(value = 'CIGKV') {
+  return resolveScenario(value).matchDurationSeconds ?? 600;
+}
+
+export function matchCapacityFor(value = 'CIGKV') {
+  return resolveScenario(value).matchCapacity ?? 100;
 }

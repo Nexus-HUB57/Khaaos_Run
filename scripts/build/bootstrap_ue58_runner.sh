@@ -72,8 +72,21 @@ phase_engine() {
   else
     mkdir -p "$(dirname "$ENGINE_DIR")"
     git config --global advice.detachedHead false
-    git clone --depth 1 --branch "${UE_VERSION}-release" \
-      "https://${UE5_GITHUB_TOKEN}@github.com/EpicGames/UnrealEngine.git" "${ENGINE_DIR}"
+    # Nunca coloque o PAT na URL: isso o expõe em argv, logs e possivelmente no
+    # histórico do processo. O askpass temporário vive só durante o clone.
+    askpass="$(mktemp)"
+    chmod 700 "$askpass"
+    cat >"$askpass" <<'ASKPASS'
+#!/usr/bin/env bash
+case "${1:-}" in
+  *Username*) printf '%s\n' "x-access-token" ;;
+  *) printf '%s\n' "${UE5_GITHUB_TOKEN}" ;;
+esac
+ASKPASS
+    trap 'rm -f "$askpass"' RETURN
+    GIT_ASKPASS="$askpass" GIT_TERMINAL_PROMPT=0 git clone --depth 1 --branch "${UE_VERSION}-release" \
+      "https://github.com/EpicGames/UnrealEngine.git" "${ENGINE_DIR}"
+    rm -f "$askpass"
   fi
   log "Setup.sh (binários de terceiros, ~30-60 min)"
   ( cd "${ENGINE_DIR}" && chmod +x Setup.sh GenerateProjectFiles.sh && ./Setup.sh )

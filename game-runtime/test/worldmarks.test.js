@@ -66,6 +66,7 @@ test('Priadus: coral e mangues usam lotes instanciados sem alterar o catálogo',
     waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26,
     angkorTemple: 1, heroLake: 1, heroIsles: 3, heroBridges: 2, matadouro: 1,
     heroFlora: 7, heroSkeletons: 2, heroCroc: 1, heroVulture: 1,
+    vitrineTemple: 1, vitrineStatues: 2, vitrineBraziers: 2, vitrineLake: 1, vitrineIsles: 3, vitrineBridges: 2, vitrineCoralDomes: 5, vitrineMangroves: 6, vitrineFlora: 5, // Fase B: vitrine/POI Priadus (chaves novas)
   });
 });
 
@@ -86,6 +87,7 @@ test('Ckesalth: mesas estratificadas, colunas e dunas usam lotes instanciados', 
   assert.deepEqual(scene.userData.worldMarks.counts, {
     mesas: 4, columns: 3, flareStack: 1, dunes: 8,
     resort: 1, bedouinVillage: 1, refinery: 1, oilLagoon: 1, quicksand: 1, // Fase 4b — heróis de Ckesalth
+    vitrineRefinery: 1, vitrineColumns: 3, vitrineTanks: 3, vitrinePipelines: 4, vitrineChimney: 1, vitrineOilLagoon: 1, vitrineFallenPalms: 3, vitrineDunes: 3, // Fase B — vitrine/POI (chaves novas)
   });
 });
 
@@ -94,7 +96,7 @@ test('Priadus: a água é um ANEL no horizonte — a arena permanece seca', () =
   const water = scene.getObjectByName('priadus-water-ring');
   assert.ok(water, 'anel d\'água presente');
   assert.equal(water.geometry.type, 'RingGeometry', 'não inunda o mapa (anel)');
-  assert.equal(water.geometry.parameters.innerRadius, 190, 'borda interna fora da área jogável');
+  assert.ok(Math.abs(water.geometry.parameters.innerRadius - 190 * Math.sqrt(5)) < 1e-9, 'Fase 12.2: borda interna 190×√5 fora da arena 5×');
 });
 
 test('Fase 5 · Arukheea: sem resíduo "quantum" — pilões, espira, fragmentos e fendas saíram; a prisão é a vitrine', () => {
@@ -344,10 +346,15 @@ test('Fase 2 · CIGKV: Pátio de Armamento, Holowall e Casas dos Oficiais presen
   assert.equal(houses.length, 3, '3 casas dos oficiais');
   // Errata P1 (p. 1, foto 1): casas térreas de cores PASTÉIS, uma vermelha —
   // nunca um bloco uniforme de concreto militar.
+  // CIGKV REALISMO: detalhe da casa é fundido por material (BufferGeometry),
+  // então a cor da parede é lida dos materiais da casa, não de um Box cru.
+  const pastels = ['d9c7a8', 'c9d4c5', 'b85c4a'];
   const wallColors = new Set();
   for (const h of houses) {
-    const body = h.children.find((c) => c.geometry?.type === 'BoxGeometry');
-    wallColors.add(body.material.color.getHexString());
+    const colors = h.children.map((c) => c.material?.color?.getHexString?.()).filter(Boolean);
+    const pastel = colors.find((c) => pastels.includes(c));
+    assert.ok(pastel, `casa com parede pastel canônica (${colors.join(',')})`);
+    wallColors.add(pastel);
   }
   assert.equal(wallColors.size, 3, '3 pastéis distintos, uma casa por cor');
   assert.ok(wallColors.has('b85c4a'), 'uma construção vermelha (foto 1 da p. 1)');
@@ -415,9 +422,11 @@ test('Fase 2 · variação por instância: lotes instanciados têm matiz própri
     waterPlane: 1, temple: 1, coralDomes: 5, mangroves: 26,
     angkorTemple: 1, heroLake: 1, heroIsles: 3, heroBridges: 2, matadouro: 1,
     heroFlora: 7, heroSkeletons: 2, heroCroc: 1, heroVulture: 1,
+    vitrineTemple: 1, vitrineStatues: 2, vitrineBraziers: 2, vitrineLake: 1, vitrineIsles: 3, vitrineBridges: 2, vitrineCoralDomes: 5, vitrineMangroves: 6, vitrineFlora: 5, // Fase B: vitrine/POI Priadus (chaves novas)
   });
   assert.deepEqual(ckesalth.userData.worldMarks.counts, {
     mesas: 4, columns: 3, flareStack: 1, dunes: 8,
     resort: 1, bedouinVillage: 1, refinery: 1, oilLagoon: 1, quicksand: 1, // Fase 4b — heróis de Ckesalth
+    vitrineRefinery: 1, vitrineColumns: 3, vitrineTanks: 3, vitrinePipelines: 4, vitrineChimney: 1, vitrineOilLagoon: 1, vitrineFallenPalms: 3, vitrineDunes: 3, // Fase B — vitrine/POI (chaves novas)
   });
 });

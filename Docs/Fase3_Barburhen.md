@@ -1,5 +1,13 @@
 # Fase 3 — Barburhen: Mundo da Destruição (identidade visual)
 
+> **STATUS 2026-12-15 (pós-#473/#524):** o modo portal descrito neste registro
+> foi APOSENTADO — decisão do Lucas (09-12): os 5 mundos entram de
+> trem/comboio (`zu_train_v1`/`zu_convoy_v1`); o fallback `zu_portal_v1` foi
+> removido do runtime (PR #524) e o ingresso é pino por
+> `test/zu-ingress-contract.test.js`. O texto abaixo permanece como registro
+> histórico da época, sem valor de comportamento atual.
+
+
 **Base:** `main` = `feaa82de` (merge da PR #448, auditoria Fase 2.2, 2026-12-07). O trabalho foi desenvolvido sobre `3fce53e1` (merge da PR #447) e re-verificado contra a `main` atual antes da abertura: nenhum dos 5 arquivos tocados mudou entre as duas bases (o merge da #448 só trouxe o doc de auditoria) — diff limpo, só as mudanças desta fase.
 **Branch:** `feat/fase3-barburhen` → PR para `main` (sem merge).
 **Escopo:** SÓ identidade visual/cenário de Barburhen no runtime web
@@ -39,7 +47,7 @@ A auditoria F2.2 classificou Barburhen como **7 EXISTE / 3 PARCIAL /
 | 15 terminais ZEX | AUSENTE | Terminais ZEX são **3**, iguais para todos os mundos (`layout3d.js`: CENTRO, OESTE, LESTE) |
 | Musgo/grama tomando a cidade | EXISTE | `moss` 12 patches + `grasstuft` 24 tufos; `crackasphalt` (asfalto rachado com musgo nas juntas); musgo em coreto, bancos e casas |
 | Pouco concreto/asfalto | PARCIAL | Intenção no dressing, mas a rede viária asfaltada permanece estrutural: 4 radiais + anel de perímetro, largura 7,5 m (`world3d.js:352-398`), praça central de asfalto |
-| Corpos estáticos que não despawnam | EXISTE | `rotcorpse: 1` em cada um dos 4 distritos = 4 corpos; builder `districts3d.js:1722-1750` ("mesh ESTÁTICO que não despawna") |
+| Corpos estáticos que não despawnam | EXISTE | `rotcorpse: 1` em cada um dos 4 distritos = 4 corpos; builder `districts3d.js:1722-1750` ("mesh ESTÁTICO que não despawnam") |
 | Fauna: chacal (hero), cão raivoso, rato; abutre só fundo | EXISTE (confirmado nesta fase) | `fauna3d.js` `FAUNA_PLAN.Barburhen`: `rat: 8`, `vulture: 1 banda × 3`, `jackal: 3` (hero), `dog: 2` (cão raivoso), + `mosquito: 2`, `fly: 2` enxames, `seagull: 1` banda. A F2.2 deixou como "verificar na Fase 3" — verificado: existe, nenhum trabalho de fauna nesta PR |
 | Trem do Zu por mundo | PARCIAL | Estação genérica igual para os 5 mundos; variação por mundo não implementada (Fase 6) |
 

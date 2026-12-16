@@ -84,6 +84,10 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          # Os gates visuais e o mock de importação consomem PNG/GLB/OBJ
+          # versionados em LFS; sem o download, o checkout contém ponteiros.
+          lfs: true
 
       - name: Set up Python
         uses: actions/setup-python@v5

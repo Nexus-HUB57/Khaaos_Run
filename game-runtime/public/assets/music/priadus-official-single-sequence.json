@@ -1,0 +1,138 @@
+{
+  "package": "Khaaos Run — sequência oficial de singles de Priadus",
+  "version": "1.0.0",
+  "status": "approved_for_world_runtime",
+  "approved_by": "Lucas Thomaz",
+  "approval_date": "2026-12-14",
+  "approval_scope": "Seleção oficial para o mundo Priadus no runtime de Khaaos Run; não representa autorização de distribuição comercial fora do jogo.",
+  "world": "Priadus",
+  "ring_duration_limit_seconds": 600,
+  "sequence_duration_seconds": 450.638167,
+  "sequence_duration_display": "7:30.638",
+  "fits_within_ring_duration_limit": true,
+  "playback_policy": "Tocar Single 1 → Single 2 → Single 3 em ordem; reiniciar do Single 1 quando Single 3 terminar enquanto Priadus permanecer ativo. Troca de slot interrompe a sequência.",
+  "format": {
+    "container": "MP3",
+    "sample_rate_hz": 44100,
+    "channels": 2,
+    "bit_rate_bps": 192000
+  },
+  "tracks": [
+    {
+      "single_number": 1,
+      "title": "Violet Trace — Single 1",
+      "source_proof": "Prova 2 — versão rap gangster old-school",
+      "filename": "priadus-single-01-violet-trace.mp3",
+      "duration_seconds": 184.372167,
+      "size_bytes": 4432702,
+      "sha256": "d13c660753e24563f8a046a45331d9418751ff09c1645bf7e1ad7a183b0adb6d",
+      "source_platform": "Nexus-HUB57/KAIR-S-SONICA"
+    },
+    {
+      "single_number": 2,
+      "title": "Roots in the Dark — Single 2",
+      "source_proof": "Single Priadus preexistente no repositório de Khaaos_Run",
+      "filename": "priadus-roots-in-the-dark.mp3",
+      "duration_seconds": 86.883208,
+      "size_bytes": 2092967,
+      "sha256": "843acb4716a2cbcec416ca4352b6fd489ad324c3a104196ed4ebef16c16a355e",
+      "source_platform": "Nexus-HUB57/Khaaos_Run"
+    },
+    {
+      "single_number": 3,
+      "title": "Violet Trace — Single 3",
+      "source_proof": "Prova 1 — arranjo boom-bap cinematográfico original",
+      "filename": "priadus-single-03-violet-trace.mp3",
+      "duration_seconds": 179.382792,
+      "size_bytes": 4312957,
+      "sha256": "adefd3bb76e5f7ea9c7442e0e783097339e042ff7b78f86ba6e3244fe375c566",
+      "source_platform": "Nexus-HUB57/KAIR-S-SONICA"
+    }
+  ],
+  "technical_validation": {
+    "ffprobe": "passed",
+    "ffmpeg_decode": "passed",
+    "loop_transition_audition": "in_progress",
+    "human_evaluation_status": "in_progress",
+    "human_observations_recorded": true,
+    "human_evaluation_observations": [
+      {
+        "listener": "Lucas Thomaz",
+        "recorded_at": "2026-12-15",
+        "subject": "Candidata instrumental do Single 2",
+        "decision": "reprovada",
+        "observation": "Manter no slot o single KTD preexistente em Priadus: Roots in the Dark (priadus-roots-in-the-dark.mp3).",
+        "scope": "Decisão sobre a versão candidata; não avalia timbre, mixagem ou clareza vocal/letra da gravação mantida, nem as transições."
+      }
+    ],
+    "browser_runtime_audio_test": "passed: Chromium 156 HTMLAudioElement; 0 media errors",
+    "browser_runtime_audio_test_details": {
+      "tested_at": "2026-12-15",
+      "playback_sequence": [
+        "priadus-single-01-violet-trace.mp3",
+        "priadus-roots-in-the-dark.mp3",
+        "priadus-single-03-violet-trace.mp3",
+        "priadus-single-01-violet-trace.mp3"
+      ],
+      "ended_events_observed": 3,
+      "media_errors": 0,
+      "method": "currentTime foi avançado para perto do fim de cada faixa para disparar eventos ended reais; valida reprodução e transições no navegador, não audição integral."
+    },
+    "audio_signal_analysis": {
+      "measured_at": "2026-12-15",
+      "tools": "FFmpeg ebur128=peak=true, astats e silencedetect",
+      "silence_threshold_dbfs": -60,
+      "minimum_silence_duration_seconds": 0.25,
+      "tracks": [
+        {
+          "single_number": 1,
+          "filename": "priadus-single-01-violet-trace.mp3",
+          "integrated_loudness_lufs": -12.2,
+          "loudness_range_lu": 10.5,
+          "true_peak_dbfs": 0.5,
+          "tail_below_threshold_seconds": 2.680
+        },
+        {
+          "single_number": 2,
+          "filename": "priadus-roots-in-the-dark.mp3",
+          "integrated_loudness_lufs": -13.2,
+          "loudness_range_lu": 9.7,
+          "true_peak_dbfs": 0.0,
+          "tail_below_threshold_seconds": null
+        },
+        {
+          "single_number": 3,
+          "filename": "priadus-single-03-violet-trace.mp3",
+          "integrated_loudness_lufs": -12.4,
+          "loudness_range_lu": 10.5,
+          "true_peak_dbfs": 0.3,
+          "tail_below_threshold_seconds": 0.493
+        }
+      ],
+      "notes": [
+        "Singles 1 e 3 excedem 0 dBFS em true peak; isso, isoladamente, não confirma distorção audível.",
+        "As métricas são observações do sinal decodificado e não avaliações subjetivas de timbre, mixagem ou inteligibilidade."
+      ]
+    },
+    "true_peak_runtime_impact": {
+      "runtime_default_music_volume": 0.7,
+      "runtime_default_master_volume": 1.0,
+      "combined_player_gain": 0.7,
+      "gain_reduction_db": -3.098,
+      "estimated_effective_true_peak_dbfs": {
+        "single_1": -2.598,
+        "single_3": -2.798
+      },
+      "maximum_volume_note": "Com volume musical e master em 1.0, os picos permanecem em +0.5 e +0.3 dBTP; clipping audível depende do headroom do browser, sistema e dispositivo.",
+      "technical_conclusion": "Risco baixo no volume inicial 0.7 do runtime; risco maior em volume máximo. Nenhuma alteração de ganho foi aplicada aos MP3s.",
+      "human_listening_status": "in_progress; no subjective listening observations recorded"
+    },
+    "runtime_test_suite": "passed: 1946 passed, 13 skipped, 0 failed",
+    "github_actions_pr_534": "passed: 28 successful, 7 skipped, 0 failed; PR merged"
+  },
+  "notes": [
+    "Singles 1 and 3 usam a mesma letra original e arranjos diferentes, conforme a decisão explícita de numerar a Prova 2 como Single 1 e a Prova 1 como Single 3.",
+    "O arquivo legado priadus-the-dragon-sleeps.mp3 é preservado no repositório, mas deixa de ser selecionado pelo slot de Priadus.",
+    "A sequência completa dura aproximadamente 7 minutos e 31 segundos; o player reinicia a sequência se o Ring continuar depois da primeira passagem."
+  ]
+}

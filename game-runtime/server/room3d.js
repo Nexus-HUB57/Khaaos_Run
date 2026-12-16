@@ -7,24 +7,25 @@
 // Reutiliza os helpers de física exportados de src/game3d/sim3d.js para garantir
 // que o comportamento online seja idêntico ao offline (mesmas constantes e colisões).
 import { SeededRng } from '../src/shared/rng.js';
-import { rollLoot } from '../src/shared/weapons.js';
-import { resolveScenario } from '../src/game3d/scenarios.js';
-// Task 65 — zona no CÂNON de cada mundo (Fase 61): 5 fases × 120 s, raio
+import { rollLoot, attachmentsForDrop, weaponSockets, ATTACHMENT_COMPAT } from '../src/shared/weapons.js';
+import { matchCapacityFor, matchDurationSecondsFor, resolveScenario } from '../src/game3d/scenarios.js';
+// Task 65 — zona no CÂNON de cada mundo (Fase 61): duração derivada do cenário, raio
 // projetado da fração oficial e DPS OFICIAL por fase — paridade 1:1 com a
 // sim offline (sim3d) e com o SSOT shared/worlds.ts (safeZone.js).
-import { scheduleFor, phaseStateAt, centerDrift, arenaRingStartFor } from '../src/game3d/safeZone.js';
+import { scheduleFor, phaseStateAt, centerDrift, arenaRingStartFor, isOutsideSafeZone, linearScaleFor } from '../src/game3d/safeZone.js';
 import { ROOM_STATES } from './room.js';
 import {
-  WORLD, PLAYER_R, MATCH_TIME, WEAPONS3D, AMMO_CAP, DROP_ENGAGEMENT,
+  WORLD, PLAYER_R, WEAPONS3D, AMMO_CAP, DROP_ENGAGEMENT,
   FRAG, GLOO, DROP_START_Y, DBNO, BOT_COMBAT, DOOR, WINDOW,
   doorHpFor, doorMeleeMultFor,
-  getWorldLayout, circlePushAabb, rayAabb, rayCharacter, stepActorMovement,
+  getWorldLayout, circlePushAabb, rayAabb, rayCharacter, stepActorMovement, botSteerTarget, botWantsClimb,
   throwFragProjectile, stepFragProjectile, explosionDamage, glooCollider, glooDeployPlacement,
   knockActor, reviveTargetFor, stepRevive, assignSquads, botAimError, botDamageScale,
   botCanEngage, botTargetModifiers, // Fase 9 — paraquedistas intocáveis (mesma tabela offline)
   SPAWN_PROTECTION, // Reteste 08-12 — proteção de spawn (mesma janela offline)
   windowPaneOnSegment, // Fase 31 — vão de vidro consciente (mira no vão + standoff)
   BOT_SURVIVAL, // Fase 32 — economia de sobrevivência dos bots (mesmos números)
+  BOT_SIGHT_3D, bulletDamage, applyVest, audibleRangeFor, HEADSHOT_MULT, // Combate: mesma SSOT da sim offline
   ZEX_CHANNEL_SECONDS, ZEX_CHANNEL_CANCEL_DISTANCE, EXTRACT_XP as SIM_EXTRACT_XP,
 } from '../src/game3d/sim3d.js';
 // Fase 8 — habilidades autoritativas por operativo (mesma tabela da sim offline)
@@ -44,6 +45,9 @@ import { TRAIN_INTRO_DURATION_MS } from '../src/shared/clock.js';
 import { ZU_TRAIN, COMBAT_UNLOCK_MS, LAST_WAGON_STOP_MS, zuTrainPhase, doorWindowOpen, wagonOfIndex, wagonSeatOfIndex, wagonStopMs, wagonJumpWindowOpen, trainRoute, safeJumpPose, platformSlotPose, combatUnlockEpoch, seedHashOf, faceCenterYaw, ZU_ACCIDENTS } from '../src/shared/zuTrain.js';
 import { ZU_CONVOY, LAST_TRUCK_STOP_MS, truckOfIndex, truckSeatOfIndex, truckStopMs, truckJumpWindowOpen, convoyDoorWindowOpen, safeConvoyJumpPose, convoySlotPose, convoyEventOf, ZU_CONVOY_ACCIDENTS } from '../src/shared/zuConvoy.js'; // Comboio de caminhões de guerra do Zu (Ckesalth/Arukheea) — mesmo protocolo do trem, outro veículo
 import { ZU_ARMORY, armoryLootInstances, armoryActivate } from '../src/shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL na chegada
+// Combate (paridade): gear por nível + anexos na sala — mesmas tabelas da sim.
+import { GEAR_LIMITS, GEAR_NAMES, GEAR_ARMOR_BONUS, gearFromArmor } from '../src/game3d/gear3d.js';
+import { attachmentStats, ATTACHMENTS, attachmentRarityFor, mythicSkinFor, mythicStageFromKills, MYTHIC_STAGE_NAMES } from '../src/game3d/attachments3d.js';
 // Fase 11 — insígnias OCE jogáveis + patente no nametag (hierarquia canônica do POJ)
 const OFFICER_IDS = SPECIAL_CLASS_OFFICERS.map((o) => o.id);
 
@@ -85,10 +89,10 @@ const OFFICER_COMBAT_EFFECTIVE = officerCombatParams(BOT_COMBAT);
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 const dist2d = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
 
-export const HEADSHOT_MULT = 1.75;
+export { HEADSHOT_MULT }; // ×2,5 — SSOT combat3d via sim3d (sem segunda fonte)
 export const KILL_XP = 120, KILL_XP_HEAD = 180, KILL_KRC = 15;
 export const EXTRACT_XP = SIM_EXTRACT_XP;
-export const BOT_SIGHT = 70;
+export const BOT_SIGHT = BOT_SIGHT_3D; // 85 m — paridade com a sim offline (antes 70)
 
 // Fase 3 — netfeel: fila de inputs (predição/reconciliação) e lag compensation.
 export const INPUT_DT = 1 / 30;        // cada input cobre 1/30s (cadência do cliente)
@@ -126,18 +130,15 @@ export class MatchRoom3D {
     this.matchIndex = 0;      // nº da partida nesta sala (salas são single-match hoje)
     this.matchId = null;      // "<roomId>#<matchIndex>" — chave de idempotência das recompensas
     this.matchRewarded = false;
-    this.capacity = capacity;
-    this.botFill = Number.isFinite(botFill) ? botFill : capacity - 1;
-    // Doutrina MPZEX §4 — Opção B (anel lento em partidas de teste): salas com
-    // capacidade 2 sem botFill (perfil exato das salas do despacho MP-ZEX em
-    // staging) têm as FASES do Ring 3× mais longas. No cânon F61/Task 65 cada
-    // fase já dura 120 s (fase 0 sem encolhimento, dps 1) — a escala 3× preserva
-    // a doutrina (fase = 360 s) sem tocar no schedule canônico.
-    this.zonePhaseScale = (capacity === 2 && this.botFill === 0) ? 3 : 1;
     this.scenario = resolveScenario(scenarioId);
+    this.capacity = Math.min(capacity, matchCapacityFor(this.scenario.id));
+    this.botFill = Number.isFinite(botFill) ? Math.max(0, Math.min(botFill, this.capacity)) : this.capacity - 1;
     this.worldXp = (base) => Math.round(base * (this.scenario.xpMultiplier ?? 1));
     this.airdrop = !!airdrop; // Compatibilidade explícita; ingresso aéreo legado desativado por padrão.
-    const zuIngress = this.scenario?.zuIngress ?? { protocol: 'zu_portal_v1', eventProtocol: 'ZU_PORTAL_V1', mode: 'portal', durationMs: 2200 };
+    // Contrato do ingresso (SSOT scenarios.js): 'train' ou 'convoy' — o
+    // fallback do portal foi REMOVIDO (limpeza pós-#473); contrato pino por
+    // test/zu-ingress-contract.test.js. zuIngress ausente = bug de config.
+    const zuIngress = this.scenario?.zuIngress;
     this.entryProtocol = this.airdrop ? 'legacy_airdrop' : zuIngress.protocol;
     this.zuIngress = { ...zuIngress, synchronized: true, startedAt: null };
     this.squad = !!squad;     // Fase 7: squads com DBNO/revive (salas privadas)
@@ -147,9 +148,10 @@ export class MatchRoom3D {
     this.is3d = true;
     this.rng = new SeededRng(`${this.seed}:room3d`);
     this.world = getWorldLayout(this.seed, this.scenario.id);
-    this.ring = { x: 0, z: 0, radius: WORLD.ring.radius, target: WORLD.ring.radius, pulse: 0 };
-    // Fase 61/Task 65 — CÂNON DO MUNDO: 5 fases × 120 s com nome, raio projetado
-    // da fração oficial e DPS OFICIAL por fase (scheduleFor/phaseStateAt) —
+    const ringStart = arenaRingStartFor(this.scenario.id);
+    this.ring = { x: 0, z: 0, radius: ringStart, target: ringStart, pulse: 0 };
+    // Fase 61/Task 65 — CÂNON DO MUNDO: fases com a duração do cenário, nome,
+    // raio projetado da fração oficial e DPS OFICIAL (scheduleFor/phaseStateAt) —
     // mesmo contrato da sim offline (sim3d.step).
     this.zone = scheduleFor(this.scenario.id);
     this.zoneElapsed = 0;
@@ -167,7 +169,7 @@ export class MatchRoom3D {
     this.terminals = [];
     this.events = new Map();   // humanId -> [{tick, type, ...}]
     this.tickCount = 0; // contador público no snapshot (método tick(dt) avança a sala)
-    this.time = MATCH_TIME;
+    this.time = matchDurationSecondsFor(this.scenario.id);
     // Task 65 — pulseTimer aposentado pelo schedule canônico (zoneElapsed)
     // Task 53 — protocolo do trem: epoch de início da rota, trava de combate
     // (chegada + 15 s) e rota pura compartilhada com o cliente (mesma pose).
@@ -308,10 +310,15 @@ export class MatchRoom3D {
       life: 100, armor: 35, xp: 0, krc: 250, kills: 0, extracted: 0,
       speed: 5.2, weapon: 'g19', weaponSkin: null, cooldown: 0, reloadT: 0,
       ammoMag: WEAPONS3D.g19.magazine,
-      inventory: { metal: 0, wood: 0, components: 0, medkit: 1, fuel: 0, frag: 1, gloo: 1, ammo: { '9MM': 45 } },
+      // Combate (paridade): colete L1 de spawn (armor 35 = durabilidade VD),
+      // gear/anexos replicados no snapshot como na sim offline.
+      gear: { vest: 1, helmet: 0, pack: 0 },
+      weaponAttachments: [], attachmentRarities: [], attachmentBag: [], attachmentBagRarities: [],
+      mythicKills: 0, mythicStage: 0, attachStats: attachmentStats([]),
+      inventory: { metal: 0, wood: 0, components: 0, medkit: 1, food: 2, water: 2, fuel: 0, frag: 1, gloo: 1, ammo: { '9MM': 45 } },
       slots: { 1: 'g19' }, activeSlot: 1,
       alive: true, onGround: true, moving: false, sprinting: false, ads: false,
-      stamina: 100, crouching: false, sliding: false, slideT: 0,      dropPhase: null, dropTarget: null, landed: false,
+      stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0,      dropPhase: null, dropTarget: null, landed: false,
       knocked: false, knockT: 0, reviveProgress: 0, downedCount: 0, lastReviveTick: -1, squad: null,
       // Fase 8 — identidade do operativo + estado de habilidade autoritativo
       operativeId: 'OP_MALE_VANGUARD', temporaryArmor: 0, revealedTicks: 0,
@@ -337,11 +344,27 @@ export class MatchRoom3D {
     const actor = this.#baseActor(id, String(name).slice(0, 24));
     // Fase 8 — identidade: operativo validado contra o catálogo (fallback VANGUARD)
     if (operativeId && OPERATIVE_IDS.includes(operativeId)) actor.operativeId = operativeId;
-    // posições humanas distribuídas na borda do ring (determinístico por ordem de entrada)
-    const angle = (this.humans.size / this.capacity) * Math.PI * 2;
-    const radius = 118 + (this.humans.size % 3) * 12;
-    actor.x = Math.cos(angle) * radius;
-    actor.z = Math.sin(angle) * radius;
+    // Fase 12.1 — mundo com spawn points canônicos (Barburhen: 8, só no
+    // Industrial): humanos nascem neles por ordem de entrada; além do 8º,
+    // o ponto repete com um anel de deslocamento de 3 m por volta (sala
+    // segue 10–16 — capacidade/matchmaking não mudam nesta fase).
+    const spawnPoints = this.world.spawnPoints ?? [];
+    if (spawnPoints.length) {
+      const idx = this.humans.size;
+      const spot = spawnPoints[idx % spawnPoints.length];
+      const lap = Math.floor(idx / spawnPoints.length);
+      const offA = idx * 2.399963; // ângulo áureo — deslocamentos sem colisão
+      actor.x = spot.x + Math.cos(offA) * lap * 3;
+      actor.z = spot.z + Math.sin(offA) * lap * 3;
+    } else {
+      // posições humanas distribuídas na borda do ring (determinístico por ordem de entrada)
+      const angle = (this.humans.size / this.capacity) * Math.PI * 2;
+      // Fase 12.2: raio de spawn humano escala com o mundo (118–142 m em 1×
+      // → 264–318 m em 5×, mesma fração do anel inicial).
+      const radius = (118 + (this.humans.size % 3) * 12) * linearScaleFor(this.scenario?.id);
+      actor.x = Math.cos(angle) * radius;
+      actor.z = Math.sin(angle) * radius;
+    }
     actor.yaw = faceCenterYaw(actor.x, actor.z); // olhando para o centro (BUG 2: atan2(-x,-z) olhava para fora)
     // Fase 7 — esquadrão humano pela ordem de entrada (grupos de 4, estilo FreeFire)
     if (this.squad) actor.squad = `sq-${Math.floor(this.humans.size / 4) + 1}`;
@@ -389,6 +412,7 @@ export class MatchRoom3D {
     actor.weapon = def.weapon;
     actor.ammoMag = WEAPONS3D[def.weapon].magazine;
     actor.armor = def.armor;
+    actor.gear = { vest: 2, helmet: 1, pack: 1 }; // oficiais chegam equipados (paridade offline)
     actor.speed = def.speed;
     return true;
   }
@@ -456,7 +480,7 @@ export class MatchRoom3D {
     bot.isBot = true;
     bot.x = spot.x + jx; bot.z = spot.z + jz;
     bot.yaw = this.rng.next() * Math.PI * 2;
-    bot.armor = 20;
+    bot.armor = 0; bot.gear = { vest: 0, helmet: 0, pack: 0 }; // combate: bot nasce sem colete (loot protege)
     bot.speed = 4.55;
     bot.weapon = this.rng.pick(['g19', 'mp5', 'm4', 'm4', 'g19']);
     bot.ammoMag = WEAPONS3D[bot.weapon].magazine;
@@ -486,6 +510,7 @@ export class MatchRoom3D {
     o.x = spot.x + jx; o.z = spot.z + jz;
     o.yaw = this.rng.next() * Math.PI * 2;
     o.armor = def.armor;
+    o.gear = { vest: 2, helmet: 1, pack: 1 };
     o.speed = def.speed;
     o.weapon = def.weapon;
     o.ammoMag = WEAPONS3D[o.weapon].magazine;
@@ -503,6 +528,8 @@ export class MatchRoom3D {
     if (!actor || this.state !== ROOM_STATES.LOBBY) return false;
     if (!['belt', 'rush'].includes(entry)) return false;
     actor.armor = entry === 'belt' ? 60 : 18;
+    actor.gear = actor.gear ?? { vest: 0, helmet: 0, pack: 0 };
+    actor.gear.vest = Math.max(actor.gear.vest ?? 0, entry === 'belt' ? 2 : 1); // kit de entrada (paridade offline)
     actor.speed = entry === 'belt' ? 5.2 : 6.1;
     this.state = ROOM_STATES.IN_PROGRESS;
     this.started = true;
@@ -578,13 +605,6 @@ export class MatchRoom3D {
         // Evento do ring com os TEXTOS do comboio (mesmo sorteio do trem).
         this.zuEvent = convoyEventOf(this.seed);
         this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
-      } else {
-        // Reteste 08-12 — modo portal NÃO tinha grace, escudo nem trava de
-        // combate: os bots engajavam no tick 0 e o jogador era nocauteado em
-        // <5 s. Paridade com o trem: escudo de pouso de 15 s + proteção de
-        // spawn de 30 s desde o início.
-        for (const a of this.#actors()) a.zuShieldT = ZU_TRAIN.GRACE_S;
-        this.spawnProtectUntil = Date.now() + SPAWN_PROTECTION.seconds * 1000;
       }
       this.#emitAll('zuIngress', {
         protocol: this.zuIngress.eventProtocol,
@@ -635,19 +655,31 @@ export class MatchRoom3D {
   #spawnLoot() {
     // mesmo gerador da sim offline (catálogo/raridades idênticos), remapeado para
     // o formato serializável da sala: id da instância ≠ id do catálogo.
+    // Combate (paridade): attachmentId/consumableId viajam e arma com sockets
+    // rola anexos de série como offline — gear/anexo online deixam de ser inertes.
     const zones = ['armory', 'industrial', 'park', 'extraction'];
-    const items = Array.from({ length: 24 }, (_, i) => {
-      const spot = this.world.lootSpots[i % this.world.lootSpots.length];
-      const drop = rollLoot(this.rng, zones[i % zones.length], 1)[0];
+    const toInstance = (drop, id, x, z, y) => {
       const { id: dropId, weapon, ...rest } = drop;
       return {
-        id: `loot-${i}`, x: spot.x, z: spot.z, y: 0.55, ...rest,
+        id, x, z, y, ...rest,
         name: drop.kind === 'weapon' ? drop.name : `${dropId}${drop.amount ? ` ×${drop.amount}` : ''}`.toUpperCase(),
         weaponId: drop.kind === 'weapon' ? dropId : undefined,
         ammoId: drop.kind === 'ammo' ? dropId : undefined,
         resourceId: drop.kind === 'resource' ? dropId : undefined,
+        attachmentId: drop.kind === 'attachment' ? dropId : undefined,
+        consumableId: drop.kind === 'consumable' ? dropId : undefined,
         active: true,
       };
+    };
+    const roll = (zone) => {
+      const drop = rollLoot(this.rng, zone, 1)[0];
+      const atts = attachmentsForDrop(this.rng, drop.id, drop.rarity);
+      if (atts) drop.attachments = atts;
+      return drop;
+    };
+    const items = Array.from({ length: 24 }, (_, i) => {
+      const spot = this.world.lootSpots[i % this.world.lootSpots.length];
+      return toInstance(roll(zones[i % zones.length]), `loot-${i}`, spot.x, spot.z, 0.55);
     });
     // Fase 4 — arremessáveis táticos espalhados deterministamente (FRAG/GLOO)
     const bonus = ['frag', 'gloo', 'frag', 'frag', 'gloo', 'frag'];
@@ -662,35 +694,16 @@ export class MatchRoom3D {
     if (dressing) {
       let li = 0;
       for (const spec of dressing.structures) {
-        const s = this.world.structures[spec.index];
+        const st = this.world.structures[spec.index];
         if (spec.items.length) {
           const it = spec.items[0];
-          const p = localPointToWorld(s, it.u, it.v);
-          const drop = rollLoot(this.rng, 'industrial', 1)[0];
-          const { id: dropId, weapon, ...rest } = drop;
-          items.push({
-            id: `loot-i${li}`, x: p.x + .45, z: p.z + .45, y: .55, ...rest,
-            name: drop.kind === 'weapon' ? drop.name : `${dropId}${drop.amount ? ` ×${drop.amount}` : ''}`.toUpperCase(),
-            weaponId: drop.kind === 'weapon' ? dropId : undefined,
-            ammoId: drop.kind === 'ammo' ? dropId : undefined,
-            resourceId: drop.kind === 'resource' ? dropId : undefined,
-            active: true,
-          });
+          const p = localPointToWorld(st, it.u, it.v);
+          items.push(toInstance(roll('industrial'), `loot-i${li}`, p.x + .45, p.z + .45, .55));
           li++;
         }
         if (spec.stairs) {
-          const st = spec.stairs;
-          const p = localPointToWorld(s, st.x0 + .75, (st.mezzZ0 + st.mezzZ1) / 2);
-          const drop = rollLoot(this.rng, 'armory', 1)[0];
-          const { id: dropId, weapon, ...rest } = drop;
-          items.push({
-            id: `loot-m${li}`, x: p.x, z: p.z, y: st.height + .55, ...rest,
-            name: drop.kind === 'weapon' ? drop.name : `${dropId}${drop.amount ? ` ×${drop.amount}` : ''}`.toUpperCase(),
-            weaponId: drop.kind === 'weapon' ? dropId : undefined,
-            ammoId: drop.kind === 'ammo' ? dropId : undefined,
-            resourceId: drop.kind === 'resource' ? dropId : undefined,
-            active: true,
-          });
+          const p = localPointToWorld(st, spec.stairs.x0 + .75, (spec.stairs.mezzZ0 + spec.stairs.mezzZ1) / 2);
+          items.push(toInstance(roll('armory'), `loot-m${li}`, p.x, p.z, spec.stairs.height + .55));
           li++;
         }
       }
@@ -726,13 +739,12 @@ export class MatchRoom3D {
     // Task 68 — decaimento do ESCUDO DE POUSO ZU (15 s para adentrar a zona)
     for (const a of this.#actors()) if ((a.zuShieldT ?? 0) > 0) a.zuShieldT = Math.max(0, a.zuShieldT - dt);
 
-    // --- zona segura (Fase 61/Task 65 — CÂNON DO MUNDO: 5 fases × 120 s com
+    // --- zona segura (Fase 61/Task 65 — CÂNON DO MUNDO: duração oficial por cenário,
     // nome, raio projetado da fração oficial e DPS OFICIAL; encolhimento
     // CONTÍNUO por smoothstep dentro da fase e centro derivando ao setor
-    // canônico ringFinal — paridade 1:1 com a sim offline (sim3d.step);
-    // Opção B MPZEX: fases 3× mais longas em salas cap-2 sem bots) ---
+    // canônico ringFinal — paridade 1:1 com a sim offline (sim3d.step) ---
     if (!this.#combatLocked()) this.zoneElapsed += dt;
-    const zone = phaseStateAt(this.zone, this.zoneElapsed / this.zonePhaseScale);
+    const zone = phaseStateAt(this.zone, this.zoneElapsed);
     if (zone) {
       if (zone.index !== this.ring.pulse - 1) {
         this.ring.pulse = zone.index + 1;
@@ -862,7 +874,7 @@ export class MatchRoom3D {
   #actors() { return [...this.humans.values(), ...this.bots]; }
 
   defaultInputFor(actor) {
-    return { seq: actor.lastSeq, dx: 0, dy: 0, yaw: actor.yaw, pitch: 0, fire: false, ads: false, sprint: false, crouch: false, jump: false, interact: false, reload: false, medkit: false, throw: false, gloo: false, ability: false, slot: 0 };  }
+    return { seq: actor.lastSeq, dx: 0, dy: 0, yaw: actor.yaw, pitch: 0, fire: false, ads: false, sprint: false, crouch: false, prone: false, jump: false, interact: false, reload: false, medkit: false, throw: false, gloo: false, ability: false, slot: 0 };  }
 
   // ---------- passo de ator (idêntico à sim offline) ----------
   #stepActor(a, input, dt) {
@@ -980,9 +992,9 @@ export class MatchRoom3D {
     } else if (ability.effect === 'ringRead' || ability.effect === 'ringForecast') {
       // Fase 61/Task 65 — leitura no CÂNON: segundos até a PRÓXIMA FASE oficial
       // + raio-alvo dela (paridade 1:1 com sim3d).
-      const zNow = phaseStateAt(this.zone, this.zoneElapsed / this.zonePhaseScale);
+      const zNow = phaseStateAt(this.zone, this.zoneElapsed);
       const next = this.zone[Math.min(this.zone.length - 1, (zNow?.index ?? 0) + 1)];
-      details.nextPulseSeconds = next ? Math.max(0, next.startAt - this.zoneElapsed / this.zonePhaseScale) : 0;
+      details.nextPulseSeconds = next ? Math.max(0, next.startAt - this.zoneElapsed) : 0;
       details.targetRadius = zNow ? (this.ring.radius > (next?.radius ?? 42) ? (next?.radius ?? this.ring.radius) : this.ring.radius) : this.ring.radius;
     } else if (ability.effect === 'terminalScan') {
       const terminal = this.terminals.filter((item) => item.active)
@@ -1098,14 +1110,14 @@ export class MatchRoom3D {
       if (!a.alive) continue;
       const dmg = explosionDamage(g.x, g.y, g.z, a, this.physicsWorld.colliders);
       if (dmg <= 0) continue;
-      this.#damage(a, dmg, g.owner === a.id ? null : g.owner, 'explosion');
+      const finalDmg = this.#damage(a, dmg, g.owner === a.id ? null : g.owner, 'explosion');
       // Fase 27 — número de dano da explosão p/ o DONO da granada (paridade com
       // a sim offline): mesmo contrato do 'hit' de bala (kind distingue o FX —
       // cliente mostra só o número, sem hitmarker/flesh que a explosão já cobre)
       if (g.owner && g.owner !== a.id) {
         const owner = this.humans.get(g.owner);
         if (owner && dist2d(owner.x, owner.z, a.x, a.z) < 110) {
-          this.#emitTo(g.owner, 'hit', { x: a.x, y: a.y + 1, z: a.z, victim: a.id, head: false, damage: Math.round(dmg), owner: g.owner, kind: 'explosion' });
+          this.#emitTo(g.owner, 'hit', { x: a.x, y: a.y + 1, z: a.z, victim: a.id, head: false, damage: Math.round(finalDmg ?? dmg), owner: g.owner, kind: 'explosion', zone: 'body' });
         }
       }
     }
@@ -1165,8 +1177,23 @@ export class MatchRoom3D {
     if (old && old.ammo !== 'none') a.inventory.ammo[old.ammo] = (a.inventory.ammo[old.ammo] || 0) + a.ammoMag;
     a.activeSlot = slot; a.weapon = a.slots[slot];
     a.weaponSkin = null; // skin pertence à arma coletada, não ao slot
+    // Combate (paridade): anexos da arma guardada voltam ao bolso e
+    // re-instalam na arma nova (mesma regra da sim offline).
+    if (a.weaponAttachments?.length) {
+      for (let i = 0; i < a.weaponAttachments.length; i++) {
+        if (a.attachmentBag.length < 4) {
+          a.attachmentBag.push(a.weaponAttachments[i]);
+          (a.attachmentBagRarities ??= []).push(a.attachmentRarities?.[i] ?? 'INCOMUM');
+        }
+      }
+      a.weaponAttachments = [];
+      a.attachmentRarities = [];
+    }
+    a.mythicKills = 0; a.mythicStage = 0;
+    this.#installBagAttachments(a);
+    this.#recalcAttachStats(a);
     const w = WEAPONS3D[a.weapon];
-    a.ammoMag = Math.min(w.magazine, a.inventory.ammo[w.ammo] || 0);
+    a.ammoMag = Math.min(this.#magCap(a, w), a.inventory.ammo[w.ammo] || 0);
     if (a.inventory.ammo[w.ammo] > 0) a.inventory.ammo[w.ammo] -= a.ammoMag;
     a.reloadT = 0;
     if (!a.isBot) this.#emitTo(a.id, 'weaponSwitch', { weapon: a.weapon });
@@ -1176,18 +1203,22 @@ export class MatchRoom3D {
   // MESMOS números (BOT_SURVIVAL) e MESMAS regras da trilha offline — a decisão
   // de "vale a pena" é #botWantsItem; a coleta usa o #pickup autoritativo local.
   #botWantsItem(b, it) {
-    // room3d: #pickup local suporta weapon/ammo/consumable/armor/resource/frag/gloo
-    // (sem anexos/gear/deathBox — bots não carregam o que a sala não replica)
+    // Combate (paridade): #pickup da sala suporta gear/anexos como offline —
+    // bot online também sobe de colete e instala anexo.
     switch (it.kind) {
       case 'weapon': {
         // F36 — dano de REFERÊNCIA com chumbo (paridade 1:1 com a sim offline):
-        // SG-12 13×7 = 91 ponto-cego — a escopeta é upgrade legítimo p/ o bot.
+        // SG-12 16×7 = 112 ponto-cego — a escopeta é upgrade legítimo p/ o bot.
         const cur = WEAPONS3D[b.weapon], nxt = WEAPONS3D[it.weaponId || it.id];
         const ref = (x) => (x ? x.damage * (x.pellets ?? 1) : 0);
         return !!nxt && (!cur || ref(nxt) > ref(cur)); // anti-rebaixamento (regra do #pickup)
       }
+      case 'attachment': return (b.attachmentBag?.length ?? 0) < 4;
       case 'consumable': return (b.inventory.medkit ?? 0) < 5;
       case 'armor': return b.armor < 100;
+      case 'helmet': return (b.gear?.helmet ?? 0) < GEAR_LIMITS.helmet;
+      case 'vest': return (b.gear?.vest ?? 0) < GEAR_LIMITS.vest;
+      case 'pack': return (b.gear?.pack ?? 0) < GEAR_LIMITS.pack;
       case 'frag': return (b.inventory.frag ?? 0) < FRAG.cap;
       case 'gloo': return (b.inventory.gloo ?? 0) < GLOO.cap;
       default: return false; // ammo (reserva infinita), resource e demais — bots não carregam
@@ -1299,7 +1330,8 @@ export class MatchRoom3D {
         }
         if (!picked) {
           const ang = this.rng.next() * Math.PI * 2, rr = this.rng.next() * this.ring.radius * 0.85;
-          b.ai.waypoint = { x: clamp(this.ring.x + Math.cos(ang) * rr, -190, 190), z: clamp(this.ring.z + Math.sin(ang) * rr, -190, 190) };
+          const wlim = Math.round(190 * linearScaleFor(this.scenario.id));
+          b.ai.waypoint = { x: clamp(this.ring.x + Math.cos(ang) * rr, -wlim, wlim), z: clamp(this.ring.z + Math.sin(ang) * rr, -wlim, wlim) };
         }
       }
     }
@@ -1353,11 +1385,17 @@ export class MatchRoom3D {
       tx = this.ring.x + Math.cos(ang) * this.ring.radius * 0.85;
       tz = this.ring.z + Math.sin(ang) * this.ring.radius * 0.85;
     }
+    const climbJump = run > 0 && botWantsClimb(b, tx, tz, this.physicsWorld);
+    if (run > 0 && !climbJump && (!route || dist2d(b.x, b.z, tx, tz) > 4)) {
+      const steer = botSteerTarget(b, tx, tz, this.physicsWorld, dt);
+      tx = steer.x; tz = steer.z;
+      if (steer.stuck && b.ai.state !== 'engage') { b.ai.waypoint = null; b.ai.think = 0; }
+    }
     const ax = tx - b.x, az = tz - b.z;
     const inAngle = Math.atan2(-ax, -az);
     b.yaw += Math.atan2(Math.sin(inAngle - b.yaw), Math.cos(inAngle - b.yaw)) * Math.min(1, dt * 6);
     // frente do ator é -Z: para CAMINHAR na direção do yaw o input é dy negativo
-    this.#stepActor(b, { dx: 0, dy: -run, yaw: b.yaw, pitch: 0 }, dt);
+    this.#stepActor(b, { dx: 0, dy: -run, yaw: b.yaw, pitch: 0, jump: climbJump }, dt);
     // Fase 32 — coleta/cura/frag/gloo: economia de sobrevivência no step
     // (paridade 1:1 com a sim offline; alvos ocultos nunca chegam aqui)
     this.#botSurvival(b, dt, !!target, bestD);
@@ -1370,7 +1408,7 @@ export class MatchRoom3D {
       }
       b.ai.reactT -= dt;
     } else b.ai.reactTargetId = null;
-    if (target && b.cooldown <= 0 && b.reloadT <= 0 && (b.ai.reactT ?? 0) <= 0) {
+    if (target && bestD <= w.range && b.cooldown <= 0 && b.reloadT <= 0 && (b.ai.reactT ?? 0) <= 0) { // combate: só dentro do alcance da arma
       // Fase 9 — modificadores contra alvo no ar / pós-pouso (paraquedista protegido)
       let mods = botTargetModifiers(target);
       // Reteste 08-12 — proteção de spawn: nos primeiros 30 s após o
@@ -1416,15 +1454,18 @@ export class MatchRoom3D {
         tz: target.z + _rz * _eR + _uz * _eU,
       }, 0.012, w, dmgScale);
       b.burst = (b.burst ?? 0) + 1;
-      if (b.burst >= (w.category === 'sniper' ? 1 : C.burstMin + Math.floor(this.rng.next() * (C.burstMax - C.burstMin + 1)))) {
+      if (b.burst >= ((w.category === 'sniper' || w.category === 'shotgun') ? 1 : C.burstMin + Math.floor(this.rng.next() * (C.burstMax - C.burstMin + 1)))) {
         b.burst = 0; b.cooldown = C.burstCooldownMin + this.rng.next() * (C.burstCooldownMax - C.burstCooldownMin);
         if (this.rng.next() < C.reloadChance) b.reloadT = w.reload;
       } else b.cooldown = 1 / w.fireRate;
-      if (!target.isBot) {
-        // som posicional do tiro dos bots para todos os humanos próximos (raio 90m)
+      // Combate: som do tiro de bot entregue até o audibleRange da arma
+      // (> alcance de dano) p/ todo humano no raio — bot×bot também se ouve.
+      {
+        const silenced = !!b.attachStats?.silenced;
+        const audible = audibleRangeFor(b.weapon, silenced);
         for (const h of this.humans.values()) {
           if (!h.alive) continue;
-          if (dist2d(h.x, h.z, b.x, b.z) < 90) this.#emitTo(h.id, 'shot', { owner: b.id, weapon: b.weapon, x: b.x, y: b.y + 1.42, z: b.z, isBot: true });
+          if (dist2d(h.x, h.z, b.x, b.z) < audible) this.#emitTo(h.id, 'shot', { owner: b.id, weapon: b.weapon, x: b.x, y: b.y + 1.42, z: b.z, isBot: true, silenced });
         }
       }
     }
@@ -1449,10 +1490,14 @@ export class MatchRoom3D {
     let dx = b.x - ox, dy = (b.y + 1.6) - oy, dz = b.z - oz;
     const len = Math.hypot(dx, dy, dz); if (len < 0.01) return true;
     dx /= len; dy /= len; dz /= len;
+    const minX = Math.min(ox, b.x), maxX = Math.max(ox, b.x);
+    const minY = Math.min(oy, b.y + 1.6), maxY = Math.max(oy, b.y + 1.6);
+    const minZ = Math.min(oz, b.z), maxZ = Math.max(oz, b.z);
     for (const box of this.physicsWorld.colliders) {
       if (box.noBlock) continue;
       // Fase 26 — vidro é TRANSPARENTE p/ visão (bloqueio só balístico)
       if (box.kind === 'window') continue;
+      if (box.maxX < minX || box.minX > maxX || box.maxZ < minZ || box.minZ > maxZ || box.yMax < minY || box.yMin > maxY) continue;
       if (rayAabb(ox, oy, oz, dx, dy, dz, box, len) !== null) return false;
     }
     return true;
@@ -1514,18 +1559,21 @@ export class MatchRoom3D {
     const ax = a.x + vdx * conv, ay = a.y + 1.55 + vdy * conv, az = a.z + vdz * conv;
     let dx = ax - m.x, dy = ay - m.y, dz = az - m.z;
     const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
+    const st = a.attachStats ?? attachmentStats([]); // combate: anexos online (grip/mira/silenciador)
     const spread = a.isBot ? 0
-      : w.spread * (a.ads ? 0.35 : 1) * (a.sprinting ? 1.8 : 1) * (a.moving ? 1.35 : 1) * (a.crouching ? 0.72 : 1)
+      : w.spread * st.spreadMul * (a.ads ? 0.35 : 1) * (a.sprinting ? 1.8 : 1) * (a.moving ? 1.35 : 1) * (a.prone ? 0.6 : a.crouching ? 0.72 : 1)
         * (a.abilityAccuracyMultiplier ?? 1); // Fase 8 — precisão da habilidade
     // lag compensation: tiro humano é testado contra as posições que o ATIRADOR via
     // (rewind de rtt + buffer de interpolação); bots atiram no estado vivo atual.
     const lagTargets = a.isBot ? null : this.#lagTargetsFor(a);
     this.#spawnBullet(a, { dx, dy, dz, ox: m.x, oy: m.y, oz: m.z }, spread, w, 1, lagTargets);
-    // áudio/flash do tiro: para o atirador e para humanos próximos (raio 90m)
+    // Combate: áudio/flash até o audibleRange da arma (silenciador encurta);
+    // o atirador sempre recebe o próprio tiro.
+    const audible = audibleRangeFor(a.weapon, !!st.silenced);
     for (const h of this.humans.values()) {
       if (!h.alive) continue;
-      if (h.id === a.id || dist2d(h.x, h.z, a.x, a.z) < 90) {
-        this.#emitTo(h.id, 'shot', { owner: a.id, weapon: a.weapon, x: m.x, y: m.y, z: m.z, isBot: a.isBot });
+      if (h.id === a.id || dist2d(h.x, h.z, a.x, a.z) < audible) {
+        this.#emitTo(h.id, 'shot', { owner: a.id, weapon: a.weapon, x: m.x, y: m.y, z: m.z, isBot: a.isBot, silenced: !!st.silenced });
       }
     }
     return true;
@@ -1537,20 +1585,32 @@ export class MatchRoom3D {
       const tl = Math.hypot(tx, ty, tz) || 1;
       dx = tx / tl; dy = ty / tl; dz = tz / tl;
     }
-    if (spread > 0) {
-      const r1 = (this.rng.next() - 0.5) * 2 * spread, r2 = (this.rng.next() - 0.5) * 2 * spread;
-      const rx = Math.cos(a.yaw), rz = -Math.sin(a.yaw);
-      dx += rx * r1; dz += rz * r1; dy += r2;
-      const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l;
+    // Combate (paridade P1): espingarda gera os 7 pellets em leque na sala,
+    // cada um com cone próprio — mesma regra da sim offline.
+    const pellets = Math.max(1, w.pellets ?? 1);
+    for (let p = 0; p < pellets; p++) {
+      let pdx = dx, pdy = dy, pdz = dz;
+      if (spread > 0) {
+        const r1 = (this.rng.next() - 0.5) * 2 * spread, r2 = (this.rng.next() - 0.5) * 2 * spread;
+        const rx = Math.cos(a.yaw), rz = -Math.sin(a.yaw);
+        pdx += rx * r1; pdz += rz * r1; pdy += r2;
+      }
+      if (pellets > 1) {
+        const cone = (w.spread ?? 0.02) * 0.85;
+        const c1 = (this.rng.next() - 0.5) * 2 * cone, c2 = (this.rng.next() - 0.5) * 2 * cone;
+        const rx = Math.cos(a.yaw), rz = -Math.sin(a.yaw);
+        pdx += rx * c1; pdz += rz * c1; pdy += c2;
+      }
+      const l = Math.hypot(pdx, pdy, pdz); pdx /= l; pdy /= l; pdz /= l;
+      this.bullets.push({
+        id: this.nextBulletId++, x: ox, y: oy, z: oz,
+        vx: pdx * w.bulletSpeed, vy: pdy * w.bulletSpeed, vz: pdz * w.bulletSpeed,
+        owner: a.id, damage: w.damage * dmgScale, baseDamage: w.damage * dmgScale, distance: 0,
+        gravity: (w.ballistic?.gravity ?? 0) * 9.81, drag: w.ballistic?.drag ?? 0,
+        life: w.range / w.bulletSpeed, weapon: w.id, // teto duro do envelope
+        lagTargets,
+      });
     }
-    this.bullets.push({
-      id: this.nextBulletId++, x: ox, y: oy, z: oz,
-      vx: dx * w.bulletSpeed, vy: dy * w.bulletSpeed, vz: dz * w.bulletSpeed,
-      owner: a.id, damage: w.damage * dmgScale, baseDamage: w.damage * dmgScale, distance: 0,
-      gravity: (w.ballistic?.gravity ?? 0) * 9.81, drag: w.ballistic?.drag ?? 0,
-      life: w.range / w.bulletSpeed, weapon: w.id,
-      lagTargets,
-    });
   }
   // rewind: posições dos outros atores no tick que o atirador estava vendo
   #lagTargetsFor(shooter) {
@@ -1583,11 +1643,11 @@ export class MatchRoom3D {
           // Fase 29 — kind 'melee' no lugar de false: o DAMAGE da transmissão
           // carrega a identidade do golpe (o funil #damage trata igual — só o
           // vocabulário do evento fica honesto).
-          this.#damage(other, w.damage, a.id, 'melee');
+          const meleeDmg = this.#damage(other, w.damage, a.id, 'melee');
           this.#emitTo(a.id, 'melee', {
             target: other.id, x: other.x, y: (other.y ?? 0) + 1, z: other.z,
             victim: other.id, owner: a.id,
-            damage: Math.max(1, Math.round(w.damage)), head: false,
+            damage: Math.max(1, Math.round(meleeDmg || w.damage)), head: false, zone: 'body',
           });
           hitFlesh = true; break;
         }
@@ -1668,24 +1728,23 @@ export class MatchRoom3D {
           const real = actorById.get(t.id);
           if (!real || !real.alive || t.id === b.owner) continue;
           const h = rayCharacter(ox, oy, oz, dx, dy, dz, t, len);
-          if (h && h.t < charT) { charT = h.t; charHit = { ref: real, head: h.head }; }
+          if (h && h.t < charT) { charT = h.t; charHit = { ref: real, head: h.head, zone: h.zone }; }
         }
       } else {
         for (const actor of actors) {
           if (!actor.alive || actor.id === b.owner) continue;
           const h = rayCharacter(ox, oy, oz, dx, dy, dz, actor, len);
-          if (h && h.t < charT) { charT = h.t; charHit = { ref: actor, head: h.head }; }
+          if (h && h.t < charT) { charT = h.t; charHit = { ref: actor, head: h.head, zone: h.zone }; }
         }
       }
       if (charHit && charT < hitT) {
         b.life = 0;
-        const profile = WEAPONS3D[b.weapon]?.ballistic;
-        const tFalloff = profile ? Math.max(0, Math.min(1, (b.distance - profile.falloffStart) / Math.max(0.001, profile.falloffEnd - profile.falloffStart))) : 0;
-        const falloff = profile ? 1 - tFalloff * (1 - profile.minDamage) : 1;
-        const dmg = (b.baseDamage ?? b.damage) * falloff * (charHit.head ? HEADSHOT_MULT : 1);
+        // Função única de dano (mesma da sim offline): teto duro + zona.
+        const zone = charHit.zone ?? (charHit.head ? 'head' : 'body');
+        const dmg = bulletDamage(b.weapon, b.distance, zone, { baseDamage: b.baseDamage ?? b.damage });
         const hx = ox + dx * charT, hy = oy + dy * charT, hz = oz + dz * charT;
-        this.#damage(charHit.ref, dmg, b.owner, charHit.head ? 'headshot' : 'body');
-        this.#impactEvent(hx, hy, hz, 'flesh', actors, charHit.ref, charHit.head, Math.round(dmg), b.owner);
+        const finalDmg = this.#damage(charHit.ref, dmg, b.owner, zone === 'head' ? 'headshot' : zone);
+        this.#impactEvent(hx, hy, hz, 'flesh', actors, charHit.ref, charHit.head, Math.round(finalDmg ?? dmg), b.owner, zone);
         continue;
       }
       if (hitT < len) {
@@ -1717,13 +1776,13 @@ export class MatchRoom3D {
     }
     this.bullets = this.bullets.filter((b) => b.life > 0);
   }
-  #impactEvent(x, y, z, kind, actors, victim = null, head = false, damage = 0, owner = undefined) {
+  #impactEvent(x, y, z, kind, actors, victim = null, head = false, damage = 0, owner = undefined, zone = 'body') {
     // impactos são entregues apenas a humanos próximos (raio 110m) para economizar banda;
     // humanos MORTOS também recebem (modo espectador: som/FX perto do corpo/alvo)
     for (const h of this.humans.values()) {
       const near = dist2d(h.x, h.z, x, z) < 110;
       if (!near) continue;
-      if (kind === 'flesh' && victim) this.#emitTo(h.id, 'hit', { x, y, z, victim: victim.id, head, damage, owner, victimIsSelf: victim.id === h.id });
+      if (kind === 'flesh' && victim) this.#emitTo(h.id, 'hit', { x, y, z, victim: victim.id, head, zone, damage, owner, victimIsSelf: victim.id === h.id });
       else this.#emitTo(h.id, 'impact', { x, y, z, kind });
     }
   }
@@ -1733,7 +1792,14 @@ export class MatchRoom3D {
     const pulses = Math.floor(this.acidTimer / 10);
     this.acidTimer -= pulses * 10;
     for (let i = 0; i < pulses; i++) {
-      for (const actor of this.#actors()) if (actor.alive) this.#damage(actor, 1, null, 'acid');
+      // Veredito Lucas (#518): chuva ácida só na ÁREA DE RISCO — pulso só
+      // fere ator FORA da safe zone (a bordo do trem, protegido como no
+      // dano de anel). Paridade 1:1 com sim3d.#stepAcidRain.
+      for (const actor of this.#actors()) {
+        if (actor.alive && !actor.trainOnboard && isOutsideSafeZone(actor.x, actor.z, this.ring)) {
+          this.#damage(actor, 1, null, 'acid');
+        }
+      }
       this.#emitAll('acidRain', { damage: 1, intervalSeconds: 10 });
     }
   }
@@ -1869,19 +1935,20 @@ export class MatchRoom3D {
     // Bots continuam sujeitos à regra de eliminação ambiental já existente.
     this.#finalizeDeath(actor, null, 'quantum');
   }
+  // Retorna o dano FINAL na vida (0 se bloqueado) — paridade com a sim.
   #damage(actor, dmg, ownerId, kind) {
-    if (!actor.alive || dmg <= 0) return;
+    if (!actor.alive || dmg <= 0) return 0;
     // Task 53 — grace global do trem: NENHUM ataque entre operativos antes do
     // desbloqueio (último vagão + 15 s). Ambiental (ownerId null) segue canônico.
-    if (ownerId && this.#combatLocked()) return;
+    if (ownerId && this.#combatLocked()) return 0;
     // Task 68 — A BORDO do trem: fora de alcance de ataques MESMO após o
     // desbloqueio global (vagões tardios chegam até 61 s — quem não pode agir
     // não pode ser penalizado; paridade 1:1 com sim3d).
-    if (actor.trainOnboard && ownerId) return;
+    if (actor.trainOnboard && ownerId) return 0;
     // Task 68 — ESCUDO DE POUSO ZU (15 s): protegido de ATAQUES e da penalidade
     // de estar FORA DA SAFE ZONE (ring) — 15 s para adentrá-la. Dano ambiental
     // do mundo (acid/tsunami/spore/smoke) segue canônico.
-    if ((actor.zuShieldT ?? 0) > 0 && (ownerId || kind === 'ring')) return;
+    if ((actor.zuShieldT ?? 0) > 0 && (ownerId || kind === 'ring')) return 0;
     // Reteste 09-12 — paridade com a sim: a explosão (frag) respeita a
     // proteção de spawn dos humanos (antes, só a bala a consultava).
     if (kind === 'explosion' && !actor.isBot && (this.spawnProtectUntil ?? 0) > Date.now()) dmg *= SPAWN_PROTECTION.dmgMult;
@@ -1902,12 +1969,15 @@ export class MatchRoom3D {
       actor.temporaryArmor -= soakT;
       dmg -= soakT;
     }
-    // Fase 42 — mantos ambientais (ácido/tsunami/esporos/fumaça) não são
-    // absorvidos por blindagem (kevlar não filtra o mundo; máscara/terreno alto sim).
-    // Comboio — o evento do Zu ('zu-event') também é ambiental: o dano leve do
-    // incidente não é absorvido pela blindagem (paridade 1:1 com a sim; valor
-    // exato, pinado em teste).
-    if (actor.armor > 0 && kind !== 'ring' && kind !== 'acid' && kind !== 'tsunami' && kind !== 'spore' && kind !== 'smoke' && kind !== 'zu-event') { const soak = Math.min(actor.armor, dmg * 0.6); actor.armor -= soak; dmg -= soak; }
+    // Combate: colete % só no corpo (L1 −25/L2 −40/L3 −55; cabeça/membros
+    // sem proteção, capacete não reduz headshot nesta frente). Ring e
+    // mantos ambientais furam o colete (paridade 1:1 com a sim). O absorvido
+    // desgasta a durabilidade VD (armor); a proteção é o nível do gear.
+    if (kind === 'body' || kind === 'melee' || kind === 'explosion') {
+      const v = applyVest(dmg, actor.gear?.vest ?? 0, 'body');
+      actor.armor = Math.max(0, (actor.armor ?? 0) - v.absorbed);
+      dmg = v.dmg;
+    }
     actor.life -= dmg;
     if (ownerId) actor.lastHitBy = ownerId;
     // Fase 28 — dano na TRANSMISSÃO: evento DAMAGE (número flutuante do
@@ -1932,14 +2002,15 @@ export class MatchRoom3D {
             this.#emitTo(knocker.id, 'knock', { target: actor.name, head: kind === 'headshot', xp: this.worldXp(kind === 'headshot' ? 60 : 40), krc: Math.round(5 * this.scenario.krcMultiplier) });
           }
         }
-        return;
+        return dmg;
       }
       if (!actor.isBot) {
         actor.life = 0; // o prazo de 7 s continua contando após qualquer dano adicional
-        return;
+        return dmg;
       }
       this.#finalizeDeath(actor, ownerId, kind);
     }
+    return dmg;
   }
 
   // Fase 7 — morte FINAL (finalização, sangramento, ring/caído)
@@ -1955,6 +2026,7 @@ export class MatchRoom3D {
     const killer = killerId ? this.#actors().find((a) => a.id === killerId) : null;
     if (killer && killer.id !== actor.id) {
       killer.kills++;
+      this.#creditMythic(killer); // combate: abate evolui a skin mítica (paridade offline)
       if (!killer.isBot) {
         const head = eliminationKind === 'headshot';
         killer.xp += this.worldXp(head ? KILL_XP_HEAD : KILL_XP);
@@ -1977,15 +2049,15 @@ export class MatchRoom3D {
     const w = WEAPONS3D[a.weapon];
     if (!w || w.ammo === 'none' || a.reloadT > 0) return;
     const reserve = a.isBot ? 999 : (a.inventory.ammo[w.ammo] || 0);
-    if (reserve <= 0 || a.ammoMag >= w.magazine) return;
+    if (reserve <= 0 || a.ammoMag >= this.#magCap(a, w)) return;
     a.reloadT = w.reload;
     if (!a.isBot) this.#emitTo(a.id, 'reload', { weapon: w.name });
   }
   #finishReload(a) {
     const w = WEAPONS3D[a.weapon];
-    if (a.isBot) { a.ammoMag = w.magazine; return; }
+    if (a.isBot) { a.ammoMag = this.#magCap(a, w); return; }
     const reserve = a.inventory.ammo[w.ammo] || 0;
-    const need = Math.min(w.magazine - a.ammoMag, reserve);
+    const need = Math.min(this.#magCap(a, w) - a.ammoMag, reserve);
     a.ammoMag += need; a.inventory.ammo[w.ammo] = reserve - need;
     this.#emitTo(a.id, 'reloaded', { weapon: w.name, mag: a.ammoMag });
   }
@@ -2111,34 +2183,134 @@ export class MatchRoom3D {
       this.syncPhysicsWorld();
     }
   }
+  // Combate (paridade): pickup completo da sala — arma com anexos de série,
+  // anexo avulso, gear por nível (vest/helmet/pack), placa cerâmica e
+  // consumível identificado, espelhando a sim offline.
   #pickup(a, item) {
+    a.gear = a.gear ?? { vest: 0, helmet: 0, pack: 0 };
+    a.weaponAttachments = a.weaponAttachments ?? [];
+    a.attachmentRarities = a.attachmentRarities ?? [];
+    a.attachmentBag = a.attachmentBag ?? [];
+    a.attachmentBagRarities = a.attachmentBagRarities ?? [];
+    const loot = (payload) => { if (!a.isBot) this.#emitTo(a.id, 'loot', payload); };
     if (item.kind === 'weapon') {
       const id = item.weaponId || item.id, w = WEAPONS3D[id] || WEAPONS3D.g19;
+      if (a.weaponAttachments.length) {
+        for (let i = 0; i < a.weaponAttachments.length; i++) {
+          if (a.attachmentBag.length < 4) {
+            a.attachmentBag.push(a.weaponAttachments[i]);
+            a.attachmentBagRarities.push(a.attachmentRarities[i] ?? 'INCOMUM');
+          }
+        }
+      }
       a.slots[a.activeSlot] = id; a.weapon = id;
-      a.weaponSkin = item.rarity ?? null; // Fase 7 — skin por raridade do loot
-      a.ammoMag = Math.min(w.magazine, a.inventory.ammo[w.ammo] || 0);
+      a.weaponSkin = item.rarity ?? null;
+      a.weaponAttachments = Array.isArray(item.attachments) ? [...item.attachments] : [];
+      a.attachmentRarities = (Array.isArray(item.attachmentRarities) && item.attachmentRarities.length === a.weaponAttachments.length)
+        ? [...item.attachmentRarities]
+        : a.weaponAttachments.map(() => item.rarity ?? 'INCOMUM');
+      a.mythicKills = 0;
+      a.mythicStage = item.rarity === 'MITICA' && mythicSkinFor(id) ? 1 : 0;
+      this.#installBagAttachments(a);
+      this.#recalcAttachStats(a);
+      a.ammoMag = Math.min(this.#magCap(a, w), a.inventory.ammo[w.ammo] || 0);
       if (a.inventory.ammo[w.ammo] > 0) a.inventory.ammo[w.ammo] -= a.ammoMag;
       a.reloadT = 0;
-      if (!a.isBot) this.#emitTo(a.id, 'loot', { item: item.name || id, rarity: item.rarity, kind: 'weapon' });
+      loot({ item: item.name || id, rarity: item.rarity, kind: 'weapon', attachments: [...a.weaponAttachments] });
+    } else if (item.kind === 'attachment') {
+      const att = ATTACHMENTS[item.attachmentId || item.id] ? (item.attachmentId || item.id) : null;
+      const sockCap = weaponSockets(a.weapon).length;
+      const attRarity = attachmentRarityFor(item.rarity ?? null);
+      if (att && sockCap > 0 && this.#weaponTakes(a, att) && !a.weaponAttachments.includes(att) && a.weaponAttachments.length < sockCap) {
+        a.weaponAttachments.push(att);
+        a.attachmentRarities.push(attRarity);
+      } else if (att && a.attachmentBag.length < 4) {
+        a.attachmentBag.push(att);
+        a.attachmentBagRarities.push(attRarity);
+      }
+      this.#installBagAttachments(a);
+      this.#recalcAttachStats(a);
+      loot({ item: item.name ?? att ?? 'Anexo', kind: 'attachment', installed: a.weaponAttachments.length, pocket: a.attachmentBag.length });
     } else if (item.kind === 'ammo') {
-      const cap = AMMO_CAP[item.ammoId] || 100;
-      a.inventory.ammo[item.ammoId] = Math.min(cap, (a.inventory.ammo[item.ammoId] || 0) + item.amount);
-      if (!a.isBot) this.#emitTo(a.id, 'loot', { item: `${item.amount}× ${item.ammoId}`, kind: 'ammo' });
+      const ammoId = item.ammoId || item.id;
+      const cap = AMMO_CAP[ammoId] || 100;
+      a.inventory.ammo[ammoId] = Math.min(cap, (a.inventory.ammo[ammoId] || 0) + item.amount);
+      loot({ item: `${item.amount}× ${ammoId}`, kind: 'ammo' });
     } else if (item.kind === 'consumable') {
-      a.inventory.medkit = Math.min(5, (a.inventory.medkit || 0) + 1);
-      if (!a.isBot) this.#emitTo(a.id, 'loot', { item: 'Kit Médico', kind: 'consumable' });
+      const id = item.consumableId || item.id_consumable || 'medkit';
+      if (id === 'food' || id === 'ration' || id === 'meat') {
+        a.inventory.food = (a.inventory.food ?? 0) + (item.amount ?? 1);
+        loot({ item: item.name || 'Ração', kind: 'consumable', food: a.inventory.food });
+      } else if (id === 'water' || id === 'canteen') {
+        a.inventory.water = (a.inventory.water ?? 0) + (item.amount ?? 1);
+        loot({ item: 'Água', kind: 'consumable', water: a.inventory.water });
+      } else {
+        a.inventory.medkit = Math.min(5, (a.inventory.medkit || 0) + 1);
+        loot({ item: 'Kit Médico', kind: 'consumable' });
+      }
     } else if (item.kind === 'armor') {
       a.armor = Math.min(100, a.armor + (item.amount || 18));
-      if (!a.isBot) this.#emitTo(a.id, 'loot', { item: 'Placa Cerâmica', kind: 'armor' });
+      const lv = gearFromArmor(a.armor);
+      if (lv > (a.gear.vest ?? 0)) {
+        a.gear.vest = lv;
+        if (!a.isBot) this.#emitTo(a.id, 'gear', { kind: 'vest', level: lv, name: GEAR_NAMES.vest[lv] });
+      }
+      loot({ item: 'Placa Cerâmica', kind: 'armor' });
+    } else if (item.kind === 'helmet' || item.kind === 'vest' || item.kind === 'pack') {
+      const lv = Math.max(1, Math.min(GEAR_LIMITS[item.kind], item.level || 1));
+      const prev = a.gear[item.kind] ?? 0;
+      a.gear[item.kind] = Math.max(prev, lv);
+      const bonus = GEAR_ARMOR_BONUS[item.kind]?.[a.gear[item.kind]] ?? 0;
+      const gained = Math.max(0, bonus - (GEAR_ARMOR_BONUS[item.kind]?.[prev] ?? 0));
+      if (gained > 0) a.armor = Math.min(100, a.armor + gained);
+      if (!a.isBot) this.#emitTo(a.id, 'gear', { kind: item.kind, level: a.gear[item.kind], name: GEAR_NAMES[item.kind][a.gear[item.kind]] });
+      loot({ item: GEAR_NAMES[item.kind][a.gear[item.kind]], kind: item.kind });
     } else if (item.kind === 'resource') {
-      a.inventory[item.resourceId] = (a.inventory[item.resourceId] || 0) + (item.amount || 1);
-      if (!a.isBot) this.#emitTo(a.id, 'loot', { item: item.resourceId, kind: 'resource' });
+      const resId = item.resourceId || item.id;
+      a.inventory[resId] = (a.inventory[resId] || 0) + (item.amount || 1);
+      loot({ item: resId, kind: 'resource' });
     } else if (item.kind === 'frag') {
       a.inventory.frag = Math.min(FRAG.cap, (a.inventory.frag || 0) + 1);
-      if (!a.isBot) this.#emitTo(a.id, 'loot', { item: 'Granada FRAG', kind: 'frag' });
+      loot({ item: 'Granada FRAG', kind: 'frag' });
     } else if (item.kind === 'gloo') {
       a.inventory.gloo = Math.min(GLOO.cap, (a.inventory.gloo || 0) + 1);
-      if (!a.isBot) this.#emitTo(a.id, 'loot', { item: 'Gloo Wall', kind: 'gloo' });
+      loot({ item: 'Gloo Wall', kind: 'gloo' });
+    }
+  }
+  // --- helpers de anexo (mesma regra da sim offline) ---
+  #weaponTakes(a, attId) {
+    if (!ATTACHMENTS[attId]) return false;
+    const sockets = weaponSockets(a.weapon);
+    return !!sockets.length && !!ATTACHMENT_COMPAT[attId]?.includes(a.weapon);
+  }
+  #magCap(a, w) { return w.magazine + (weaponSockets(a.weapon).length ? (a.attachStats?.magBonus ?? 0) : 0); }
+  #installBagAttachments(a) {
+    const sockCap = weaponSockets(a.weapon).length;
+    if (!sockCap || !a.attachmentBag?.length) return;
+    for (const att of [...a.attachmentBag]) {
+      const bi = a.attachmentBag.indexOf(att);
+      if (!ATTACHMENTS[att]) {
+        a.attachmentBag.splice(bi, 1);
+        a.attachmentBagRarities?.splice(bi, 1);
+        continue;
+      }
+      if (a.weaponAttachments.length >= sockCap || a.weaponAttachments.includes(att) || !this.#weaponTakes(a, att)) continue;
+      a.weaponAttachments.push(att);
+      (a.attachmentRarities ??= []).push(a.attachmentBagRarities?.[bi] ?? 'INCOMUM');
+      a.attachmentBag.splice(bi, 1);
+      a.attachmentBagRarities?.splice(bi, 1);
+    }
+  }
+  #recalcAttachStats(a) {
+    a.attachStats = attachmentStats(weaponSockets(a.weapon).length ? a.weaponAttachments : [], a.weapon);
+  }
+  #creditMythic(a) {
+    if (a.weaponSkin !== 'MITICA' || !mythicSkinFor(a.weapon)) return;
+    a.mythicKills = (a.mythicKills ?? 0) + 1;
+    const stage = mythicStageFromKills(a.mythicKills);
+    if (stage !== a.mythicStage) {
+      a.mythicStage = stage;
+      if (!a.isBot) this.#emitTo(a.id, 'mythic', { stage, name: MYTHIC_STAGE_NAMES[stage - 1], weapon: a.weapon });
     }
   }
 
@@ -2291,7 +2463,7 @@ export class MatchRoom3D {
     }
     const pose = convoy
       ? safeConvoyJumpPose(elapsedMs, this.trainRoutePts, actor.wagon ?? 0, this.jumpSafeRadius)
-      : safeJumpPose(elapsedMs, this.trainRoutePts, actor.wagon ?? 0);
+      : safeJumpPose(elapsedMs, this.trainRoutePts, actor.wagon ?? 0, this.jumpSafeRadius); // Fase 12.2: paridade com a sim (era default 155 m)
     actor.x = pose.x; actor.z = pose.z; actor.y = pose.y; actor.yaw = pose.yaw;
     actor.vy = 0; actor.onGround = false; actor.dropPhase = 'chute';
     actor.trainOnboard = false;
@@ -2334,7 +2506,7 @@ export class MatchRoom3D {
       doors: this.doors.map((d) => ({ id: d.id, open: d.open, destroyed: d.destroyed, hp: Math.round(d.hp) })),
       // Fase 26 — estado do VIDRO (global: visual estilhaça em todo cliente)
       windows: this.windows.map((w) => ({ id: w.id, destroyed: w.destroyed, hp: Math.round(w.hp) })),
-      loot: this.loot.map((i) => ({ id: i.id, x: i.x, y: i.y, z: i.z, name: i.name, kind: i.kind, rarity: i.rarity, active: i.active })),
+      loot: this.loot.map((i) => ({ id: i.id, x: i.x, y: i.y, z: i.z, name: i.name, kind: i.kind, rarity: i.rarity, level: i.level ?? null, active: i.active })),
       terminals: this.terminals.map((t) => ({ id: t.id, x: t.x, z: t.z, label: t.label, active: t.active, channeling: !!t.channelerId, channelProgress: t.channelProgress ?? 0 })),
       // Fase 12 — anúncio autoritativo do trem (late join/reconexão sincronizam
       // ou pulam a cinemática pelo elapsed; null antes do primeiro start).
@@ -2424,8 +2596,8 @@ export class MatchRoom3D {
         isShrinking: this.ring.radius > this.ring.target,
         // Fase 61/Task 65 — segundos até a PRÓXIMA FASE canônica do mundo
         nextPhaseIn: Math.round(Math.max(0,
-          (this.zone[Math.min(this.zone.length - 1, (phaseStateAt(this.zone, this.zoneElapsed / this.zonePhaseScale)?.index ?? 0) + 1)]?.startAt ?? 0)
-          - this.zoneElapsed / this.zonePhaseScale)),
+          (this.zone[Math.min(this.zone.length - 1, (phaseStateAt(this.zone, this.zoneElapsed)?.index ?? 0) + 1)]?.startAt ?? 0)
+          - this.zoneElapsed)),
       },
       // Fase 25 — estado das FOLHAS na TRANSMISSÃO (id/open/destroyed/hp;
       // a posição é estática — o cliente busca o vão no layout pela seed)
@@ -2445,10 +2617,19 @@ export class MatchRoom3D {
       id: a.id, name: a.name, x: a.x, y: a.y, z: a.z, vy: a.vy, yaw: a.yaw, pitch: a.pitch,
       life: a.life, armor: a.armor, xp: a.xp, krc: a.krc, kills: a.kills, extracted: a.extracted,
       speed: a.speed, weapon: a.weapon, weaponSkin: a.weaponSkin ?? null, ammoMag: a.ammoMag, reloadT: a.reloadT, activeSlot: a.activeSlot,
-      inventory: { ammo: { ...a.inventory.ammo }, medkit: a.inventory.medkit, frag: a.inventory.frag ?? 0, gloo: a.inventory.gloo ?? 0 },
+      inventory: { ammo: { ...a.inventory.ammo }, medkit: a.inventory.medkit, food: a.inventory.food ?? 0, water: a.inventory.water ?? 0, frag: a.inventory.frag ?? 0, gloo: a.inventory.gloo ?? 0 },
+      // Combate (paridade): gear/anexos do próprio jogador p/ HUD/silhueta/ADS
+      gear: { ...(a.gear ?? { vest: 0, helmet: 0, pack: 0 }) },
+      weaponAttachments: [...(a.weaponAttachments ?? [])],
+      attachmentRarities: [...(a.attachmentRarities ?? [])],
+      attachmentBag: [...(a.attachmentBag ?? [])],
+      attachmentBagRarities: [...(a.attachmentBagRarities ?? [])],
+      mythicKills: a.mythicKills ?? 0, mythicStage: a.mythicStage ?? 0,
+      attachStats: a.attachStats ?? attachmentStats([]),
       slots: { ...a.slots }, alive: a.alive, onGround: a.onGround,
       moving: a.moving, sprinting: a.sprinting, ads: a.ads, stamina: a.stamina,
-      crouching: a.crouching, sliding: a.sliding, slideT: a.slideT,      dropPhase: a.dropPhase ?? null,
+      crouching: a.crouching, prone: !!a.prone, sliding: a.sliding, slideT: a.slideT,      dropPhase: a.dropPhase ?? null,
+      climb: a.climb ? { kind: a.climb.kind, phase: a.climbPhase ?? 0 } : null, climbLandT: a.climbLandT ?? 0,
       knocked: !!a.knocked, knockT: a.knockT ?? 0, reviveProgress: a.reviveProgress ?? 0, downedCount: a.downedCount ?? 0,
       squad: a.squad ?? null, zexChannel: a.zexChannel ? { terminalId: a.zexChannel.terminalId, progress: a.zexChannel.progress, duration: ZEX_CHANNEL_SECONDS } : null,
       // Fase 11 — patente do perfil (nametag/HUD) + identidade OCE reivindicada
@@ -2470,7 +2651,12 @@ export class MatchRoom3D {
       id: a.id, name: a.name, isBot: a.isBot,
       x: a.x, y: a.y, z: a.z, yaw: a.yaw, life: a.life,
       weapon: a.weapon, weaponSkin: a.weaponSkin ?? null, alive: a.alive, onGround: a.onGround,
-      moving: a.moving, sprinting: a.sprinting, ads: a.ads, crouching: a.crouching, sliding: a.sliding, kills: a.kills,      dropPhase: a.dropPhase ?? null,
+      gear: { ...(a.gear ?? { vest: 0, helmet: 0, pack: 0 }) },
+      weaponAttachments: [...(a.weaponAttachments ?? [])],
+      attachmentRarities: [...(a.attachmentRarities ?? [])],
+      mythicStage: a.mythicStage ?? 0,
+      moving: a.moving, sprinting: a.sprinting, ads: a.ads, crouching: a.crouching, prone: !!a.prone, sliding: a.sliding, kills: a.kills,      dropPhase: a.dropPhase ?? null,
+      climb: a.climb ? { kind: a.climb.kind, phase: a.climbPhase ?? 0 } : null, climbLandT: a.climbLandT ?? 0,
       knocked: !!a.knocked, knockT: a.knocked ? Math.max(0, a.knockT ?? 0) : 0, squad: a.squad ?? null,
       // Fase 8 — identidade do operativo + marca de recon p/ minimapa
       op: a.operativeId ?? null, revealed: (a.revealedTicks ?? 0) > 0,

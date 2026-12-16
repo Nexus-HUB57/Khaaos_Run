@@ -403,14 +403,20 @@ body[data-aura-season='primavera'] .weapon-icon.mythic::before { opacity: .52; }
 .medkit-chip small { color: var(--muted); font-size: 9px; }
 
 /* ---------- prompt ---------- */
+/* Botão contextual de coleta (mobile): o prompt É o botão — grande,
+   pulsante e tocável junto do objeto; no desktop é só o aviso [E]. */
 #interactPrompt {
   position: fixed; left: 50%; top: 58%; transform: translateX(-50%);
-  z-index: 17; background: rgba(11,8,20,.85); border: 1px solid rgba(200,255,61,.4);
-  color: var(--acid); font-family: var(--font-mono); font-size: 13px;
-  padding: 8px 16px; border-radius: 4px; opacity: 0; transition: opacity .12s;
-  pointer-events: none;
+  z-index: 27; background: rgba(11,8,20,.88); border: 2px solid rgba(200,255,61,.65);
+  color: var(--acid); font-family: var(--font-mono); font-size: 15px; font-weight: 700;
+  letter-spacing: 1px; padding: 14px 22px; border-radius: 999px; opacity: 0;
+  transition: opacity .12s, transform .08s; pointer-events: none;
+  box-shadow: 0 0 18px rgba(200,255,61,.25); touch-action: none; cursor: pointer;
 }
-#interactPrompt.visible { opacity: 1; }
+#interactPrompt.visible { opacity: 1; pointer-events: auto; animation: interactPulse 1.1s ease-in-out infinite; }
+#interactPrompt.pressed { transform: translateX(-50%) scale(.94); background: rgba(200,255,61,.35); color: #fff; }
+@keyframes interactPulse { 50% { box-shadow: 0 0 28px rgba(200,255,61,.55); } }
+@media (prefers-reduced-motion: reduce) { #interactPrompt.visible { animation: none; } }
 
 /* ---------- Fase 26 — HP do alvo quebrável (porta/janela) ---------- */
 #targetPanel {
@@ -515,8 +521,8 @@ body.locked .controls-hint { opacity: .25; }
   background: rgba(200,255,61,.35); border: 1px solid var(--acid);
 }
 .touch-actions {
-  position: fixed; right: 18px; bottom: 86px; z-index: 25;
-  display: grid; grid-template-columns: repeat(2, 64px); gap: 12px;
+  position: fixed; right: 10px; bottom: 168px; z-index: 25;
+  display: grid; grid-template-columns: repeat(3, 58px); gap: 8px;
   /* Task 67 — o CONTAINER não pode pegar hit-test: o box inteiro do grid
      (vãos entre botões + bordas) ficava ACIMA do lookPad (z 24) e engolia
      os toques de mira num retângulo ~140×382 no meio do lado direito —
@@ -525,17 +531,39 @@ body.locked .controls-hint { opacity: .25; }
   pointer-events: none;
 }
 .tbtn {
-  width: 64px; height: 64px; border-radius: 50%;
+  width: 58px; height: 58px; border-radius: 50%;
   background: rgba(11,8,20,.55); border: 1px solid var(--panel-border);
-  color: var(--text); font-size: 18px; font-family: var(--font-mono);
+  color: var(--text); font-family: var(--font-mono);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
   pointer-events: auto; /* Task 67 — botões seguem capturando toque */
+  touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none;
+  transition: transform .07s, background .07s, border-color .07s;
 }
-.tbtn.small { width: 46px; height: 46px; font-size: 14px; justify-self: end; }
+.tbtn .ticon { font-size: 20px; line-height: 1.05; pointer-events: none; }
+.tbtn small { font-size: 7.5px; letter-spacing: .6px; color: var(--muted); pointer-events: none; }
+.tbtn.big { width: 66px; height: 66px; justify-self: center; border-color: rgba(200,255,61,.5); }
+.tbtn.big .ticon { font-size: 26px; }
 .tbtn.fire {
-  width: 84px; height: 84px; border-color: rgba(255,107,44,.6);
-  background: rgba(255,107,44,.22); font-size: 26px;
+  width: 84px; height: 84px; justify-self: center; border-color: rgba(255,107,44,.75);
+  background: rgba(255,107,44,.25);
 }
-.tbtn:active { background: rgba(200,255,61,.3); }
+.tbtn.fire .ticon { font-size: 30px; }
+/* feedback imediato do toque: cresce, acende e o rótulo clareia — o
+   jogador sabe que o comando entrou antes de ver o efeito no mundo */
+.tbtn.pressed, .tbtn:active {
+  background: rgba(200,255,61,.38); border-color: var(--acid);
+  transform: scale(1.12); color: #fff;
+}
+.tbtn.pressed small, .tbtn:active small { color: #fff; }
+.tbtn.fire.pressed, .tbtn.fire:active { background: rgba(255,107,44,.55); border-color: #ffb37d; }
+.tbtn.posture[data-posture='crouch'] { border-color: var(--gold); background: rgba(255,210,138,.22); }
+.tbtn.posture[data-posture='prone'] { border-color: var(--cyan); background: rgba(66,217,222,.25); }
+/* painel da arma tocável (trocar de arma) + chips de consumível */
+.weapon-panel { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.weapon-panel.pressed { transform: scale(.96); }
+.weapon-swap-hint { font: 8px var(--font-mono); letter-spacing: 1px; color: var(--muted); }
+[data-tap] { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+[data-tap].pressed { background: rgba(200,255,61,.3); }
 
 /* ---------- modais ---------- */
 .modal {
@@ -626,6 +654,12 @@ body.locked .controls-hint { opacity: .25; }
   .stat-strip b { font-size: 11px; }
   .vitality-row .bar { height: 10px; }
   .weapon-panel { right: 10px; bottom: 10px; max-width: 46vw; }
+  .touch-actions { right: 6px; bottom: 158px; grid-template-columns: repeat(3, 54px); gap: 7px; }
+  .tbtn { width: 54px; height: 54px; }
+  .tbtn.big { width: 62px; height: 62px; }
+  .tbtn.fire { width: 78px; height: 78px; }
+  #joyBase { left: 16px; bottom: 118px; width: 104px; height: 104px; }
+  #interactPrompt { top: 54%; font-size: 14px; padding: 13px 20px; max-width: 88vw; }
   .ammo-row b { font-size: 30px; }
   .ammo-row span { font-size: 13px; }
   .weapon-name { font-size: 11px; letter-spacing: 1px; }
@@ -981,6 +1015,15 @@ body.spectating-remote #hitmarker { display: none !important; }
   font-family: var(--font-mono); font-size: 9px; letter-spacing: .08em; padding: 2px 4px; cursor: pointer;
 }
 .audio-mixer input[type='checkbox'] { accent-color: #c8ff3d; cursor: pointer; }
+/* Música por mundo (KTD): botão de mudo dentro do painel de mixagem */
+.audio-mixer .music-mute { width: 100%; }
+/* Música por mundo (KTD): "tocando agora" discreto sob a barra superior */
+.now-playing {
+  position: fixed; top: 58px; left: 16px; z-index: 25;
+  font-family: var(--font-mono); font-size: 10px; letter-spacing: .12em;
+  color: rgba(255,255,255,.55); pointer-events: none;
+}
+.now-playing:empty { display: none; }
 /* Fase 35 — telemetria de performance (FPS · RES · tier), setting KR_GFX fps */
 .perf-readout {
   position: fixed; right: 14px; bottom: 12px; z-index: 26; padding: 3px 8px;

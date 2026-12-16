@@ -1,3 +1,5 @@
+import { matchDurationSecondsFor } from './scenarios.js';
+
 // Khaaos Run — Fase 61: ZONA SEGURA NO CÂNON DE CADA MUNDO (fim do anel genérico).
 // ==============================================================================
 // Problema: a sim fechava o anel com um schedule ÚNICO para os 5 mundos
@@ -6,7 +8,7 @@
 // (shared/worlds.ts safeZonePhases) e a parede era sempre a mesma grade
 // amarela, que não é o visual canônico de nenhum mundo.
 //
-// Cânon (SSOT = shared/worlds.ts, 5 fases × 120 s = 600 s por Ring):
+// Cânon (SSOT = shared/worlds.ts): 5 fases; CIGKV = 3 h, W1–W4 = 10 min.
 //   CIGKV     "Calibração Inicial → Colapso ZU"           1000→700→450→220→60  dps 1/2/5/10/20
 //   Barburhen "Anel Industrial → Colapso da Refinaria"    1500→1000→600→300→50 dps 1/2/5/10/20
 //   Priadus   "Neblina Crescente → Coração do Templo"     1750→1200→750→380→60 dps 1.5/3/6/12/25
@@ -27,18 +29,27 @@
 //
 // Headless-safe: puro e determinístico (zero THREE, zero Math.random).
 export const PHASE_COUNT = 5;
-export const PHASE_SECONDS = 120;
-export const TOTAL_SECONDS = PHASE_COUNT * PHASE_SECONDS; // 600 — contrato F42
+export const PHASE_SECONDS = 120; // default dos mundos W1–W4; CIGKV deriva 2160 s do cenário
+export const TOTAL_SECONDS = PHASE_COUNT * PHASE_SECONDS; // default W1–W4: 600 s
 export const ARENA_RING_START = 170;  // raio inicial do anel na arena runtime (escala 1×)
 export const ARENA_RING_FLOOR = 42;   // colapso final (mesmo piso do runtime F42, escala 1×)
 
+export function phaseSecondsFor(scenarioId) {
+  return matchDurationSecondsFor(scenarioId) / PHASE_COUNT;
+}
+
+export function totalSecondsFor(scenarioId) {
+  return matchDurationSecondsFor(scenarioId);
+}
+
 // Fase 12 — ESCALA 5× (área) por mundo: fator de ÁREA por mundo (1 = escala
 // original). O fator LINEAR é √área (5× área ⇒ raio ×√5 ≈ 2,236). CIGKV é o
-// piloto (5); os demais mundos entram em 1 até passarem pelo mesmo piloto
-// (Fases 12.1–12.4). SSOT única: todo raio/distância que depende da escala
-// deriva daqui — nunca hardcode 380/94/335 em outro módulo.
-export const WORLD_AREA_SCALE = Object.freeze({ CIGKV: 5, Barburhen: 1, Priadus: 1, Ckesalth: 1, Arukheea: 1 });
-/** Fator LINEAR de escala do mundo (√área): CIGKV ≈ 2,236; demais = 1. */
+// piloto (5, PR #461); Barburhen entra na Fase 12.1 (5); Priadus entra na
+// Fase 12.2 (5); Ckesalth e Arukheea seguem em 1 até as Fases 12.3–12.4. SSOT única: todo
+// raio/distância que depende da escala deriva daqui — nunca hardcode
+// 380/94/335 em outro módulo.
+export const WORLD_AREA_SCALE = Object.freeze({ CIGKV: 5, Barburhen: 5, Priadus: 5, Ckesalth: 1, Arukheea: 1 });
+/** Fator LINEAR de escala do mundo (√área): CIGKV/Barburhen ≈ 2,236; demais = 1. */
 export function linearScaleFor(worldId) {
   const key = normalizeWorldId(worldId);
   return Math.sqrt(WORLD_AREA_SCALE[key] ?? 1);
@@ -108,22 +119,23 @@ export function arenaRadiusFor(worldId, phaseIndex) {
 }
 
 /**
- * Schedule de zona segura do mundo: 5 fases × 120 s com raio de arena, dps
+ * Schedule de zona segura: 5 fases com duração do cenário, raio de arena, dps
  * oficial e nome canônico. `radiusFrom` = raio de abertura da fase (igual ao
  * alvo da fase anterior) — o anel desliza contínuo dentro da fase.
  */
 export function scheduleFor(scenarioId) {
   const worldId = normalizeWorldId(scenarioId);
   const canon = CANON_PHASES[worldId] ?? CANON_PHASES.CIGKV;
+  const phaseSeconds = phaseSecondsFor(worldId);
   return canon.map((c, i) => Object.freeze({
     index: i,
     name: c.name,
-    seconds: PHASE_SECONDS,
+    seconds: phaseSeconds,
     radius: arenaRadiusFor(worldId, i),
     radiusFrom: i === 0 ? arenaRingStartFor(worldId) : arenaRadiusFor(worldId, i - 1),
     dps: c.dps,
-    startAt: i * PHASE_SECONDS,
-    endAt: (i + 1) * PHASE_SECONDS,
+    startAt: i * phaseSeconds,
+    endAt: (i + 1) * phaseSeconds,
   }));
 }
 
@@ -150,10 +162,11 @@ export function phaseStateAt(schedule, elapsed) {
   if (e >= last.endAt) {
     return { index: last.index, name: last.name, dps: last.dps, radius: last.radius, radiusFrom: last.radiusFrom, radiusTo: last.radius, phaseProgress: 1, active: false };
   }
-  const idx = Math.min(schedule.length - 1, Math.floor(e / PHASE_SECONDS));
+  const idx = Math.max(0, schedule.findIndex((phase) => e < phase.endAt));
   const ph = schedule[idx];
   const local = e - ph.startAt;
-  const progress = Math.max(0, Math.min(1, local / PHASE_SECONDS));
+  const phaseSeconds = ph.seconds ?? PHASE_SECONDS;
+  const progress = Math.max(0, Math.min(1, local / phaseSeconds));
   const radius = ph.radiusFrom + (ph.radius - ph.radiusFrom) * smooth(progress);
   return { index: ph.index, name: ph.name, dps: ph.dps, radius, radiusFrom: ph.radiusFrom, radiusTo: ph.radius, phaseProgress: progress, active: true };
 }
@@ -167,9 +180,23 @@ export function centerDrift(scenario, phaseIndex) {
   const fin = scenario?.ringFinal;
   if (!fin) return null;
   const k = Math.max(0, Math.min(1, phaseIndex / (PHASE_COUNT - 1)));
-  // Comboio (#472) — normaliza -0 para +0: na fase 0, k = 0 e um
-  // ringFinal.z negativo produz -95 * 0 = -0, que é igual a 0 em quase
-  // tudo (JSON, Math.abs, <) mas FALHA em assert.equal/Object.is.
-  // Mesma normalização da #473. `v + 0` normaliza sem mudar nenhum valor.
+  // Trem nos 4 mundos (decisão 09-12) — normaliza -0 para +0: na fase 0,
+  // k = 0 e um ringFinal.z negativo produz -95 * 0 = -0, que é igual a 0
+  // em quase tudo (JSON, Math.abs, <) mas FALHA em assert.equal/Object.is.
+  // Antes só o CIGKV passava pelo passo de desbloqueio do trem antes dos
+  // testes lerem o centro; agora os 4 mundos passam, e o centro do anel
+  // nascia -0 em Arukheea/Ckesalth. `v + 0` normaliza sem mudar nenhum valor.
   return { x: fin.x * k + 0, z: fin.z * k + 0 };
+}
+
+// ---------- Chuva ácida × safe zone (rebase pós-#519) ---------------------
+// A exposição de apresentação (visual/áudio, cortina na borda) é SSOT em
+// hazards3d.acidRainExposureAt (#519, preservada). O DANO é binário como o
+// do anel: só fere quem está FORA da safe zone e não a bordo — sim3d (#519)
+// e servidor room3d (paridade, gap do #519) compartilham esta pergunta.
+/** true se (x,z) está FORA da safe zone (área de risco). Ring inválido → false. */
+export function isOutsideSafeZone(x, z, ring) {
+  if (!ring || !Number.isFinite(ring.radius) || ring.radius < 0) return false;
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+  return Math.hypot(x - (ring.x ?? 0), z - (ring.z ?? 0)) > ring.radius;
 }

@@ -8,11 +8,12 @@ const root = new URL('../', import.meta.url);
 const read = (file) => readFile(new URL(file, root), 'utf8');
 
 test('entrypoint 3D usa bootstrap leve e runtime assíncrono', async () => {
-  const [html, bootstrap, main, viteConfig] = await Promise.all([
+  const [html, bootstrap, main, viteConfig, gameChunks] = await Promise.all([
     read('index.html'),
     read('src/game3d/bootstrap.js'),
     read('src/game3d/main3d.js'),
     read('vite.config.js'),
+    read('vite.game-chunks.json'),
   ]);
 
   assert.match(html, /src\/game3d\/bootstrap\.js/);
@@ -23,8 +24,15 @@ test('entrypoint 3D usa bootstrap leve e runtime assíncrono', async () => {
   assert.match(bootstrap, /async:start/);
   assert.match(bootstrap, /failed:webgl/);
   assert.doesNotMatch(main, /import ['"]\.\/styles3d\.css['"]/);
-  assert.match(viteConfig, /manualChunks/);
-  assert.match(viteConfig, /three: \['three'\]/);
+  assert.match(viteConfig, /function manualChunks\(id, \{ getModuleInfo \}\)/);
+  assert.match(viteConfig, /three-runtime-cycle/);
+  assert.match(viteConfig, /three-examples-/);
+  assert.match(viteConfig, /GAME_CHUNKS\[file\]/);
+  const chunks = JSON.parse(gameChunks);
+  assert.equal(chunks['bootstrap.js'], 'game-bootstrap');
+  assert.equal(chunks['webglFallback.js'], 'game-bootstrap');
+  assert.notEqual(chunks['bootstrap.js'], chunks['main3d.js']);
+  assert.equal(chunks['styles3d.css'], 'game-bootstrap');
 });
 
 test('fallback WebGL simula contexto ausente e mantém uma tela 2D utilizável', () => {

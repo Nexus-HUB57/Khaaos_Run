@@ -35,8 +35,11 @@ test('T02 — API pública setAcidTint + leitura acidTintActive', () => {
   assert.match(postfxSrc, /get acidTintActive/);
 });
 
-test('T02 — main3d ativa o tint no clima canônico W1 (Barburhen) e publica flag', () => {
-  assert.match(mainSrc, /this\.post\.setAcidTint\(true\)/);
-  assert.match(mainSrc, /acidTint = true/);
+test('T02 — main3d liga o tint só na área de risco (veredito #518) e publica flag', () => {
+  // Dentro da safe zone o céu é limpo também no grade: o tint segue a
+  // exposição à chuva ácida calculada no updateRing, não nasce ligado.
+  assert.match(mainSrc, /acidRainExposureAt\(px, pz, r\)/);
+  assert.match(mainSrc, /this\.post\?\.setAcidTint\(tintOn\)/);
+  assert.match(mainSrc, /acidTint = tintOn/);
   assert.match(mainSrc, /Barburhen/);
 });

@@ -1,11 +1,37 @@
 // Khaaos Run — Fase 6: detalhes de cenário (lógica PURA, sem THREE).
 // Estradas, props e detalhes de fachada calculados de forma determinística
 // (mesma seed => mesma decoração) para o renderizador consumir como "burro".
-// A simulação/colisão permanece intocada: nada aqui gera colliders.
+// COLISÃO (2026-12-14): props/tráfego/natureza sólidos têm collider derivado
+// destes placements (colliders3d) e são invariantes por preset gráfico;
+// só o não-sólido (pneu/cone/palete/entulho/samambaia) escala por density
+// como prefixo determinístico do conjunto completo.
 import { SeededRng } from '../shared/rng.js';
 import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo
 
 const MARGIN = 1.2; // folga padrão contra colliders
+
+export const SOLID_PROP_TYPES = new Set(['lamp', 'barrel', 'crate', 'sandbag', 'barrierprop']);
+export const SOLID_NATURAL_TYPES = new Set(['stone', 'fallenLog', 'stump']);
+
+// Filtra o não-sólido por density (amostra espaçada por tipo — distribuição
+// espacial preservada, contagem exata); sólido sempre fica.
+function keepSolidPrefix(list, density, solidTypes) {
+  const d = Math.max(0, Math.min(1, Number(density) || 0));
+  if (d >= 1) return list;
+  const totals = {}, keepIdx = {};
+  for (const item of list) totals[item.type] = (totals[item.type] ?? 0) + 1;
+  for (const [type, total] of Object.entries(totals)) {
+    const target = Math.round(total * d);
+    keepIdx[type] = new Set(Array.from({ length: target },
+      (_, k) => Math.floor((k + .5) * total / Math.max(1, target))));
+  }
+  const seen = {};
+  return list.filter((item) => {
+    if (solidTypes.has(item.type)) return true;
+    const i = seen[item.type] = (seen[item.type] ?? 0) + 1;
+    return keepIdx[item.type].has(i - 1);
+  });
+}
 
 // distância ponto→segmento (para props acompanharem a estrada)
 function distToSeg(px, pz, x1, z1, x2, z2) {
@@ -95,7 +121,7 @@ export function roadSegments(layout, { width = 7.5 } = {}) {
   if (!hasCanonicalRoads(layout.scenarioId)) return [];
   // Fase 12: o joelho de desvio das vias pode ir até a borda do mundo (195 na escala 1×; 442 no CIGKV).
   const bound = (layout.size ?? 400) / 2 - 5;
-  const colliders = layout.colliders;
+  const colliders = layout.placementColliders ?? layout.colliders;
   const outer = layout.districts.slice(0, 4); // 4 distritos externos; [4] é a praça central
   const starts = outer.map((d) => {
     const L = Math.hypot(d.cx, d.cz) || 1;
@@ -136,14 +162,14 @@ export function roadSegments(layout, { width = 7.5 } = {}) {
 }
 
 /**
- * Props decorativos (sem colisão): postes de luz, barris, pneus, sacos de areia,
+ * Props decorativos (sólidos têm collider via colliders3d): postes de luz, barris, pneus, sacos de areia,
  * paletes e margens de calçada — ao longo das estradas e nas bordas de estruturas.
  * @returns [{ type, x, z, rot, s }]
  */
 export function propPlacements(layout, { seed = 'props', density = 1 } = {}) {
   const rng = new SeededRng(`${layout.seed}:${layout.scenarioId}:${seed}`);
   const roads = roadSegments(layout);
-  const colliders = layout.colliders;
+  const colliders = layout.placementColliders ?? layout.colliders;
   const free = (x, z, m = 1.1) => colliders.every(c => x < c.minX - m || x > c.maxX + m || z < c.minZ - m || z > c.maxZ + m);
   const lootClear = (x, z) => (layout.lootSpots || []).every(l => Math.hypot(x - l.x, z - l.z) > 3.2);
   const out = [];
@@ -167,7 +193,7 @@ export function propPlacements(layout, { seed = 'props', density = 1 } = {}) {
         Math.atan2(nx * side, nz * side) * -1);
     }
     // barris e pneus rentes à borda (junk de beira de estrada) — densidade Fase 7
-    const junk = Math.round((seg.kind === 'radial' ? 5 : 3) * density);
+    const junk = seg.kind === 'radial' ? 5 : 3;
     for (let i = 0; i < junk; i++) {
       const d = 10 + rng.next() * Math.max(4, len - 22);
       const side = rng.next() < .5 ? 1 : -1;
@@ -178,7 +204,7 @@ export function propPlacements(layout, { seed = 'props', density = 1 } = {}) {
         .85 + rng.next() * .4);
     }
     // caixotes de suprimento perto de estruturas logísticas (GLTF crate)
-    if (seg.kind === 'radial' && rng.next() < .5 * density) {
+    if (seg.kind === 'radial' && rng.next() < .5) {
       const d = 14 + rng.next() * Math.max(6, len - 30);
       const side = rng.next() < .5 ? 1 : -1;
       push('crate', seg.x1 + ux * d + nx * (half + 1.1) * side,
@@ -195,9 +221,9 @@ export function propPlacements(layout, { seed = 'props', density = 1 } = {}) {
   // sacos de areia e barricadas de trincheira junto a estruturas grandes (h>=2)
   for (const s of layout.structures) {
     if (s.h < 2 || s.kind === 'monolith') continue;
-    const n = Math.round((s.h >= 6 ? 2 : 1) * density);
+    const n = s.h >= 6 ? 2 : 1;
     // caixotes junto a depósitos/armazéns (Fase 7 — densidade de props)
-    if ((s.kind === 'warehouse' || s.kind === 'depot' || s.kind === 'hangar') && rng.next() < .75 * density) {
+    if ((s.kind === 'warehouse' || s.kind === 'depot' || s.kind === 'hangar') && rng.next() < .75) {
       for (let i = 0; i < 2; i++) {
         const side = rng.int(0, 3);
         const off = (side === 0 ? [s.x + s.w / 2 + 1.4, s.z + (rng.next() - .5) * s.d]
@@ -224,7 +250,7 @@ export function propPlacements(layout, { seed = 'props', density = 1 } = {}) {
   if (layout.scenarioId === 'Barburhen') {
     for (const s of layout.structures) {
       if (s.h < 2 || s.kind === 'monolith' || s.kind === 'crate') continue;
-      const count = Math.round((s.h >= 6 ? 5 : 3) * density);
+      const count = s.h >= 6 ? 5 : 3;
       for (let i = 0; i < count; i++) {
         const side = rng.int(0, 3);
         const along = (rng.next() - .5) * .78;
@@ -237,23 +263,76 @@ export function propPlacements(layout, { seed = 'props', density = 1 } = {}) {
       }
     }
     // Pequenos montes soltos quebram áreas vazias entre vias e pátios.
-    for (let i = 0; i < Math.round(24 * density); i++) {
-      const x = (rng.next() - .5) * 380, z = (rng.next() - .5) * 380;
+    // Fase 12.1 — contagem × área e vão do mundo ampliado (instanciado).
+    const rubbleSpan = (layout.size ?? 400) - 20;
+    for (let i = 0; i < Math.round(24 * linearScaleFor(layout.scenarioId) ** 2); i++) {
+      const x = (rng.next() - .5) * rubbleSpan, z = (rng.next() - .5) * rubbleSpan;
       push('rubble', x, z, rng.next() * Math.PI * 2, .45 + rng.next() * .65);
     }
   }
-  return out;
+  return keepSolidPrefix(out, density, SOLID_PROP_TYPES);
+}
+
+// P0.2 itens 5/8 + P1.1–P1.5 — PALETA ASSINATURA do dressing natural.
+// Antes, pedra/tronco/toco tinham EXATAMENTE as mesmas três cores nos cinco
+// mundos e a samambaia só mudava em Priadus/Ckesalth: qualquer pedra servia
+// para qualquer mundo. Agora cada material de chão carrega a assinatura do
+// cânone — concreto militar e madeira de oficial (CIGKV), concreto com musgo
+// vivo e madeira encharcada (Barburhen), pedra de templo com limo e mangue
+// retorcido (Priadus), mesa estratificada cor de areia e palmeira seca
+// (Ckesalth), pedra da prisão e palha carbonizada (Arukheea). Três variantes
+// por material mantêm a variação anti-cópia sem custo: são só tints de
+// instância, nenhum draw call ou textura novos (orçamento low-end intacto).
+const dressingPalette = (stone, fallenLog, stump, fern) => Object.freeze({
+  stone: Object.freeze(stone), fallenLog: Object.freeze(fallenLog),
+  stump: Object.freeze(stump), fern: Object.freeze(fern),
+});
+export const WORLD_DRESSING_PALETTES = Object.freeze({
+  CIGKV: dressingPalette(
+    ['#9a958a', '#8a8f98', '#a89f8d'], // concreto militar gasto (P1.1)
+    ['#6b4a2f', '#7a5636', '#5d3f28'], // madeira velha de casa de oficial
+    ['#77522f', '#654628', '#86603a'],
+    ['#5a6b3f', '#687a49', '#4c5c35'], // verde-oliva
+  ),
+  Barburhen: dressingPalette(
+    ['#6d8a52', '#597a42', '#7f9a5e'], // concreto tomado por musgo vivo #3E7A34 (P1.2)
+    ['#4e3b2a', '#5c4a30', '#423324'], // madeira encharcada de chuva ácida
+    ['#5a4630', '#4c3a28', '#68543a'],
+    ['#3e7a34', '#4c8a3e', '#356b2c'], // musgo/grama vivos, não verde morto
+  ),
+  Priadus: dressingPalette(
+    ['#7a7d6e', '#686c5c', '#8a8d7a'], // PRIADUS REALISMO: pedra cinzenta legível contra o musgo fundo
+    ['#4a3220', '#3d2a1c', '#573d28'], // mangue retorcido
+    ['#503824', '#43301e', '#5e442c'],
+    ['#2e5238', '#3a6344', '#27452f'], // verde-pântano escuro e fechado
+  ),
+  Ckesalth: dressingPalette(
+    ['#c9a86f', '#b98d55', '#e0c48d'], // mesa estratificada / areia pálida #E8D9A8 (P1.4)
+    ['#a98a5f', '#96754e', '#bda06f'], // palmeira derrubada e ressecada
+    ['#b08f5c', '#9c7a4e', '#c2a26e'],
+    ['#8a7c4a', '#777044', '#9a8a54'], // capim seco de deserto
+  ),
+  Arukheea: dressingPalette(
+    ['#5a5a58', '#4c4f4c', '#6b6a63'], // pedra da prisão #5A5A58 (P1.5)
+    ['#3a2c22', '#2e241d', '#54402c'], // palha/madeira carbonizada
+    ['#463628', '#382c20', '#5a4632'],
+    ['#4a5d4e', '#576c5a', '#3f5043'], // verde costeiro cinzento do porto encoberto
+  ),
+});
+export function dressingPaletteFor(scenarioId) {
+  return WORLD_DRESSING_PALETTES[scenarioId] ?? WORLD_DRESSING_PALETTES.CIGKV;
 }
 
 /**
  * Dressing natural fora das rotas/distritos: pedras pequenas, troncos caídos,
- * tocos e samambaias. É apenas visual (sem collider), determinístico por
+ * tocos e samambaias. Pedra/tronco/toco têm collider (colliders3d);
+ * samambaia é visual. Determinístico por
  * mundo/seed e respeita os mesmos contratos espaciais dos props urbanos.
  */
 export function naturalDressingPlacements(layout, {
   seed = 'forest-floor', density = 1, avoidSpots = [],
 } = {}) {
-  const d = Math.max(0, Math.min(1.5, Number(density) || 0));
+  const d = 1; // conjunto completo; samambaia filtra no retorno por density
   // Fase 12: o dressing natural cobre a arena maior — alvo × área do mundo
   // (76 na escala 1×; 380 no CIGKV) e vão de ±189 m → ±(size−22)/2.
   // O campo é instanciado (buildNaturalDressingField), sem draw call por item.
@@ -262,7 +341,7 @@ export function naturalDressingPlacements(layout, {
 
   const rng = new SeededRng(`${layout.seed}:${layout.scenarioId}:${seed}`);
   const roads = roadSegments(layout);
-  const colliders = layout.colliders ?? [];
+  const colliders = layout.placementColliders ?? layout.colliders ?? [];
   const districts = layout.districts ?? [];
   const loot = layout.lootSpots ?? [];
   const weights = layout.scenarioId === 'Priadus'
@@ -270,16 +349,11 @@ export function naturalDressingPlacements(layout, {
     : layout.scenarioId === 'Ckesalth'
       ? [['stone', .58], ['fallenLog', .19], ['stump', .13], ['fern', .10]]
       : layout.scenarioId === 'Barburhen'
-        ? [['stone', .38], ['fallenLog', .34], ['stump', .16], ['fern', .12]]
+        // cidade fantasma: samambaia/musgo dominam; tronco/toco (caros em
+        // tris) raleiam e financiam a microgeometria do primeiro quadro
+        ? [['stone', .3], ['fallenLog', .24], ['stump', .12], ['fern', .34]]
         : [['stone', .32], ['fallenLog', .25], ['stump', .15], ['fern', .28]];
-  const palette = {
-    stone: ['#786f64', '#8b8174', '#625f5a'],
-    fallenLog: ['#604a35', '#70583d', '#524536'],
-    stump: ['#70583d', '#5b4936', '#806543'],
-    fern: layout.scenarioId === 'Priadus' ? ['#416347', '#527455', '#355c43']
-      : layout.scenarioId === 'Ckesalth' ? ['#777044', '#8a7c4a', '#665f39']
-        : ['#536b42', '#637b4c', '#455b39'],
-  };
+  const palette = dressingPaletteFor(layout.scenarioId);
   const radius = { stone: .58, fallenLog: 1.45, stump: .48, fern: .72 };
   const out = [];
   const blockedByRoad = (x, z) => roads.some((r) =>
@@ -290,7 +364,7 @@ export function naturalDressingPlacements(layout, {
   while (out.length < target && attempts++ < target * 80) {
     const x = (rng.next() - .5) * ((layout.size ?? 400) - 22);
     const z = (rng.next() - .5) * ((layout.size ?? 400) - 22);
-    if (!freeForNaturalDressing(x, z, colliders)) continue;
+    if (!freeForNaturalDressing(x, z, colliders, (layout.size ?? 400) / 2 - 11)) continue;
     if (districts.some((region) => Math.hypot(x - region.cx, z - region.cz) <= region.r + 4)) continue;
     if (loot.some((item) => Math.hypot(x - item.x, z - item.z) <= 4.2)) continue;
     if (blockedByRoad(x, z) || nearAvoid(x, z)) continue;
@@ -310,21 +384,23 @@ export function naturalDressingPlacements(layout, {
       tint: colors[rng.int(0, colors.length - 1)],
     });
   }
-  return out;
+  return keepSolidPrefix(out, density, SOLID_NATURAL_TYPES);
 }
 
 // O maior item (tronco) alcança ~1,51m do centro na escala máxima; 2m de
 // margem AABB deixam tolerância adicional mesmo quando o tronco está rotacionado.
 const NATURAL_COLLIDER_MARGIN = 2.0;
-function freeForNaturalDressing(x, z, colliders) {
-  return Math.abs(x) <= 189 && Math.abs(z) <= 189
+function freeForNaturalDressing(x, z, colliders, bound = 189) {
+  // Fase 12.1 — o bound acompanha o mundo (189 na escala 1×; 436 no 5×):
+  // sem isso o alvo ×5 do dressing natural nunca era alcançado fora do centro.
+  return Math.abs(x) <= bound && Math.abs(z) <= bound
     && colliders.every((c) => c.yMin > .5
       || x < c.minX - NATURAL_COLLIDER_MARGIN || x > c.maxX + NATURAL_COLLIDER_MARGIN
       || z < c.minZ - NATURAL_COLLIDER_MARGIN || z > c.maxZ + NATURAL_COLLIDER_MARGIN);
 }
 
 /**
- * Fase 8 — Tráfego urbano estático (sem colisão): carros e vans abandonados nas
+ * Fase 8 — Tráfego urbano estático (sólido, invariante por preset): carros e vans abandonados nas
  * faixas das estradas, alinhados à direção da via, com espaçamento mínimo e
  * afastados de loot/estruturas. Determinístico por seed do layout.
  * @returns [{ type, x, z, rot, color }] — rot = yaw alinhado à via; color = índice de paleta.
@@ -332,12 +408,13 @@ function freeForNaturalDressing(x, z, colliders) {
 export function trafficPlacements(layout, { seed = 'traffic', density = 1 } = {}) {
   const rng = new SeededRng(`${layout.seed}:${layout.scenarioId}:${seed}`);
   const roads = roadSegments(layout);
-  const colliders = layout.colliders;
+  const colliders = layout.placementColliders ?? layout.colliders;
   const free = (x, z, m = 1.6) => colliders.every(c => x < c.minX - m || x > c.maxX + m || z < c.minZ - m || z > c.maxZ + m);
   const lootClear = (x, z) => (layout.lootSpots || []).every(l => Math.hypot(x - l.x, z - l.z) > 4.5);
   const out = [];
   const push = (type, x, z, rot, color) => {
-    if (Math.abs(x) > 196 || Math.abs(z) > 196) return;
+    // Fase 12.1 — tráfego até a borda do mundo (196 na escala 1×; 443 no 5×)
+    if (Math.abs(x) > (layout.size ?? 400) / 2 - 4 || Math.abs(z) > (layout.size ?? 400) / 2 - 4) return;
     if (!free(x, z) || !lootClear(x, z)) return;
     if (out.some(p => Math.hypot(p.x - x, p.z - z) < 9)) return; // um veículo não engarrafa o outro
     out.push({ type, x: +x.toFixed(2), z: +z.toFixed(2), rot: +rot.toFixed(3), color });
@@ -352,7 +429,7 @@ export function trafficPlacements(layout, { seed = 'traffic', density = 1 } = {}
     const lane = Math.max(1.7, half * 0.52); // faixa de rolamento (não invada a calçada)
     const yaw = Math.atan2(ux, uz);          // alinhado à via (modelo aponta +Z)
     // ~1 carro a cada 34m × densidade, alternando faixas (mão dupla)
-    const count = Math.floor((len / 34) * density);
+    const count = Math.floor(len / 34); // veículo é sólido: invariante por preset
     for (let i = 0; i < count; i++) {
       const d = 12 + (i + rng.next()) * (len / Math.max(1, count)) * 0.9;
       if (d > len - 8) break;
@@ -386,8 +463,9 @@ export function facadeDetails(s, { seed = 'facade' } = {}) {
   const frontZ = s.d >= s.w;
   const doorW = Math.min(2.2, (frontZ ? s.w : s.d) * .35);
   add('door', frontZ ? 'front' : 'right', 0, 0, doorW, 2.5, .12);
-  // placa do setor acima da porta
-  if (s.h >= 3 && (s.kind === 'barrack' || s.kind === 'warehouse' || s.kind === 'hangar' || s.kind === 'building')) {
+  // placa do setor acima da porta (Fase 12.1: estruturas canônicas de
+  // Barburhen — hospital/delegacia/posto de sniper — também ganham placa)
+  if (s.h >= 3 && (s.kind === 'barrack' || s.kind === 'warehouse' || s.kind === 'hangar' || s.kind === 'building' || s.canonicalType)) {
     add('sign', frontZ ? 'front' : 'right', 0, 2.9, Math.max(2.6, doorW * 1.6), .7, .1);
   }
   // faixas de janelas por andar (a partir de h>=4)

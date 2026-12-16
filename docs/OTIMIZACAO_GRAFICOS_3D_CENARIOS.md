@@ -6,9 +6,11 @@ Data: 2026-12-15
 
 O HTML do cliente 3D agora carrega `src/game3d/bootstrap.js`. O bootstrap aplica os estilos e importa `main3d.js` de forma assíncrona. O runtime Three.js deixou de bloquear o parsing inicial da página.
 
-O build também separa Three.js em um chunk vendor estável. A biblioteca gráfica pode ser reutilizada pelo cliente 3D, pelo espectador e por builds seguintes sem ser reempacotada junto do código dos cenários.
+O build preserva a separação já existente na main: `manualChunks` divide Three.js por diretórios (`three-runtime-cycle`, `three-*` e `three-examples-*`) e os módulos do jogo pelos packs de `vite.game-chunks.json`. Na resolução de conflitos com a main, essa função foi mantida em vez do objeto `manualChunks: { three: ['three'] }` da branch original, porque ela também sustenta a doutrina anti-TDZ dos packs. `bootstrap.js`, `webglFallback.js` e `styles3d.css` vivem no chunk dedicado `game-bootstrap`, distinto do pack do `main3d.js`, para não apagar a fronteira do import dinâmico nem arrastar o `game-pack-01` para o entry pelo CSS (o que gerava `Circular chunk: game-bootstrap -> game-pack-01 -> game-bootstrap` no build resolvido).
 
 ## Medição
+
+Os números abaixo são a medição original da branch do PR #543, antes da resolução com a main atual; servem como registro da intenção e devem ser remedidos no build do head resolvido antes de qualquer claim novo de tamanho.
 
 Build antes da mudança:
 
