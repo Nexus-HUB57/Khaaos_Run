@@ -21,8 +21,8 @@
 //  - QUALIDADE: density vem do tier (quality3d.dressingFactor).
 import * as THREE from 'three';
 import { SeededRng } from '../shared/rng.js';
-import { districtDressing, sectorCoverPlacements, SECTOR_COVER_MIX } from './districtsPlan.js';
-export { districtDressing, sectorCoverPlacements, SECTOR_COVER_MIX, SOLID_DRESSING_TYPES } from './districtsPlan.js';
+import { districtDressing, sectorCoverPlacements, SECTOR_COVER_MIX, DRESSING_SCALE } from './districtsPlan.js';
+export { districtDressing, sectorCoverPlacements, SECTOR_COVER_MIX, SOLID_DRESSING_TYPES, DRESSING_SCALE } from './districtsPlan.js';
 import { mergeGeoms, floraTexture } from './vegetation3d.js'; // identidade: micro-dressing fundido + flora texturizada
 import { frustumPrism } from './prisms3d.js';
 import { Emitter, getSharedParticles, bindParticleTicker } from './particles3d.js';
@@ -45,7 +45,7 @@ import {
 
 // sombra de contato por tipo (área aproximada da pegada)
 const SHADOW_SIZE = {
-  tent: 2.6, flagmast: .8, tirerow: 3.4, bleacher: 3.2, fanunit: 2.2,
+  tent: 3.4, flagmast: .8, tirerow: 3.4, bleacher: 4.6, fanunit: 2.8, // C1: sombras acompanham a reescala
   stall: 2.6, billboard: 2.4, snowpile: 1.8, machinery: 3.4,
   mangrove: 2.9, walkway: 4.6, hut: 3.4, templestep: 4.8, statue: 1.3,
   brazier: 1.0, coral: 1.4, labdome: 3.2, campfire: 1.5, refinetower: 2.8,
@@ -61,9 +61,9 @@ const SHADOW_SIZE = {
   // F48 — W4 chalés/barris + CIGKV parque canônico
   strawhut: 3.0, oilbarrel: 1.0, boulder: 2.0, ancienttree: 5.0,
   // T74 — canon W3/W4/CIGKV
-  fallenpalm: 3.0, burnthut: 2.2, prisonkeep: 2.6, heli: 2.4, whalefactory: 3.4, holowall: 2.0,
+  fallenpalm: 3.0, burnthut: 2.2, prisonkeep: 2.6, heli: 2.4, whalefactory: 3.4, holowall: 2.8,
   // F66 — DOCX de referência
-  gazebo: 3.6, brokenbench: 1.6, grasstuft: .7, officerhouse: 4.4, officerfence: 2.1,
+  gazebo: 3.6, brokenbench: 1.6, grasstuft: .7, officerhouse: 6.2, officerfence: 2.1,
   brokenbridge: 4.4, isle: 2.4, rotcorpse: 1.8, barbwire: 2.6,
 };
 
@@ -236,24 +236,29 @@ function sharedMaterials(scenarioId = null, q = {}) {
 // ---------- item builders (cada um retorna um Group com pivô no chão) ----------
 const BUILDERS = {
   tent(m, variant) {
+    // C1 (escala humana): barraca militar 3,2×4,2 m, cumeeira a 2,4 m —
+    // a anterior (2,6×3,4×1,7) ficava abaixo da cabeça do avatar (1,8 m).
+    const { w, d, h } = DRESSING_SCALE.tent;
     const g = new THREE.Group();
-    const body = new THREE.Mesh(frustumPrism({ wB: 2.6, wT: .3, lB: 3.4, lT: .3, h: 1.7 }),
+    // topo alongado (lT 62% do comprimento): cumeeira de barraca militar,
+    // não pirâmide — mesma geometria/tris do frustum
+    const body = new THREE.Mesh(frustumPrism({ wB: w, wT: .35, lB: d, lT: d * .62, h }),
       variant === 0 ? m.cloth : variant === 1 ? m.clothCold : m.clothDesert);
     body.castShadow = body.receiveShadow = true;
     // ripa central
-    const ridge = new THREE.Mesh(new THREE.BoxGeometry(.08, .22, 3.4), m.woodDark);
-    ridge.position.y = 1.68;
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(.08, .22, d), m.woodDark);
+    ridge.position.y = h - .02;
     g.add(body, ridge);
     // CKESALTH REALISMO: cordas de sustentação + estacas — a tenda do
     // vilarejo beduíno é amarrada contra o vento do deserto, não um prisma
     if (m.ckBedouin) {
-      for (const [sx, sz] of [[-1.7, -1.5], [1.7, -1.5], [-1.7, 1.5], [1.7, 1.5]]) {
-        const rope = new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, 1.5, 4), m.woodDark);
-        rope.position.set(sx * .82, .62, sz * .92);
+      for (const [sx, sz] of [[-2.05, -1.85], [2.05, -1.85], [-2.05, 1.85], [2.05, 1.85]]) {
+        const rope = new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, 1.9, 4), m.woodDark);
+        rope.position.set(sx * .82, .8, sz * .92);
         rope.rotation.z = sx > 0 ? .62 : -.62;
         rope.rotation.x = sz > 0 ? -.3 : .3;
-        const stake = new THREE.Mesh(new THREE.CylinderGeometry(.03, .045, .34, 5), m.wood);
-        stake.position.set(sx, .14, sz);
+        const stake = new THREE.Mesh(new THREE.CylinderGeometry(.03, .045, .4, 5), m.wood);
+        stake.position.set(sx, .16, sz);
         stake.rotation.z = sx > 0 ? -.35 : .35;
         g.add(rope, stake);
       }
@@ -285,28 +290,36 @@ const BUILDERS = {
     return g;
   },
   bleacher(m) {
+    // C1 (escala humana): 3 fileiras reais de arquibancada — espelho de
+    // 0,45 m (degrau de banco), piso de 0,85 m, topo a 1,35 m e 5,4 m de
+    // largura; a anterior somava 0,94 m de altura total (banco de brinquedo).
+    const { w, rowD, rise, rows } = DRESSING_SCALE.bleacher;
     const g = new THREE.Group();
-    for (let i = 0; i < 3; i++) {
-      const step = new THREE.Mesh(new THREE.BoxGeometry(4.2, .34 + i * .3, .9), m.wood);
-      step.position.set(0, (.34 + i * .3) / 2, -i * .85);
+    for (let i = 0; i < rows; i++) {
+      const stepH = rise * (i + 1);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(w, stepH, rowD), m.wood);
+      step.position.set(0, stepH / 2, -i * (rowD - .03));
       step.castShadow = step.receiveShadow = true;
       g.add(step);
     }
     return g;
   },
   fanunit(m) {
+    // C1: exaustor industrial em escala — base r1,3, aro r1,1 a 1,4 m
+    // (topo 1,52 m); antes base r1,15 com aro a 1,15 m.
+    const { baseR, rimR, rimY } = DRESSING_SCALE.fanunit;
     const g = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, .5, 12), m.steel);
-    base.position.y = .25; base.castShadow = base.receiveShadow = true;
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(.95, .07, 8, 18), m.steel);
-    rim.position.y = 1.15; rim.rotation.x = Math.PI / 2;
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(.16, .16, .3, 8), m.rust);
-    hub.position.y = 1.15;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(baseR - .1, baseR, .6, 12), m.steel);
+    base.position.y = .3; base.castShadow = base.receiveShadow = true;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(rimR, .08, 8, 18), m.steel);
+    rim.position.y = rimY; rim.rotation.x = Math.PI / 2;
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, .34, 8), m.rust);
+    hub.position.y = rimY;
     g.add(base, rim, hub);
     const blades = new THREE.Group();
     for (let i = 0; i < 4; i++) {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(.78, .05, .26), m.steel);
-      b.position.set(Math.cos(i * Math.PI / 2) * .52, 1.15, Math.sin(i * Math.PI / 2) * .52);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(.92, .05, .3), m.steel);
+      b.position.set(Math.cos(i * Math.PI / 2) * .6, rimY, Math.sin(i * Math.PI / 2) * .6);
       b.rotation.y = -i * Math.PI / 2 + Math.PI / 4;
       b.castShadow = true;
       blades.add(b);
@@ -1455,19 +1468,23 @@ const BUILDERS = {
       roughness: .18, metalness: .1, emissive: new THREE.Color('#2fd8f0'), emissiveIntensity: .55,
       side: THREE.DoubleSide, depthWrite: false,
     });
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.25, .05), glass);
-    panel.position.y = 1.0; panel.name = 'holoGlass';
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.35, .04), m.steel);
-    frame.position.set(0, 1.0, -.02);
+    // C1 (escala humana): painel de instrução 2,6×1,7 m centrado a 1,55 m
+    // (topo 2,4 m, leitura acima da cabeça); antes 1,9×1,25 com topo a
+    // 1,68 m — display de criança ao lado do avatar de 1,8 m.
+    const { w: hw, panelH, centerY, baseR } = DRESSING_SCALE.holowall;
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(hw, panelH, .05), glass);
+    panel.position.y = centerY; panel.name = 'holoGlass';
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(hw + .12, panelH + .12, .04), m.steel);
+    frame.position.set(0, centerY, -.02);
     g.add(frame, panel);
     // barras de stats holográficas (3 linhas de leitura legível de longe)
     for (let i = 0; i < 3; i++) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(.9 - i * .22, .07, .01),
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(1.25 - i * .3, .09, .01),
         new THREE.MeshBasicMaterial({ color: '#aefffb', transparent: true, opacity: .85 }));
-      bar.position.set(-.12, 1.28 - i * .22, .04);
+      bar.position.set(-.18, centerY + .42 - i * .32, .04);
       g.add(bar);
     }
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(.5, .55, .1, 10), m.holo);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(baseR, baseR + .05, .1, 10), m.holo);
     base.position.y = .05; g.add(base);
     return g;
   },
@@ -1556,7 +1573,14 @@ const BUILDERS = {
   // casa térrea com telhado de duas águas, janelas escurecidas com ripas
   // tortas, porta entreaberta e banda de musgo na base (abandonada há anos);
   // variante 1 = telhado parcialmente colapsado.
+  // C1 (escala humana): MESMAS proporções da vitrine do spawn
+  // (worldmarks3d officerHouse) — corpo 5×3,1×4 m, porta 0,95×2,15 m
+  // (≥2,04 m mesmo no sMin 0,95), janela 0,86×1,02 a 1,72 m, fundação e
+  // soleira da vitrine. Antes: miniatura 3,2×1,9×2,4 m, porta de 1,45 m —
+  // casa-de-boneca ao lado do avatar de 1,8 m. Mesmas peças/draws (fundido
+  // por material), zero tris novos: só dimensões.
   officerhouse(m, variant) {
+    const { w, h, d, doorW, doorH } = DRESSING_SCALE.officerhouse;
     const g = new THREE.Group();
     g.name = 'officerhouse';
     const burnt = variant === 1;
@@ -1569,54 +1593,57 @@ const BUILDERS = {
         m.officerPainted[weatheredVariantIndex(`officerhouse:${variant}`, m.officerPainted.length)],
         burnt ? '#8a7a68' : pastels[variant % 3])
       : ST(burnt ? '#6e6254' : ['#b0a898', '#9eaa9d', '#b8a58f'][variant % 3], { rough: .92, flat: true });
-    const bodyGeo = new THREE.BoxGeometry(3.2, 1.9, 2.4);
-    if (m.officerPainted) scaleBoxUVs(bodyGeo, 3.2, 1.9, 2.4, 6, { fullVertical: true });
+    const bodyGeo = new THREE.BoxGeometry(w, h, d);
+    if (m.officerPainted) scaleBoxUVs(bodyGeo, w, h, d, 6, { fullVertical: true });
     const body = new THREE.Mesh(bodyGeo, wall);
-    body.position.y = .95; body.castShadow = body.receiveShadow = true;
+    body.position.y = h / 2; body.castShadow = body.receiveShadow = true;
     const roofMat = m.officerRoof
       ? weatheredTint(m.officerRoof[variant % m.officerRoof.length], '#7d5c3c')
       : m.woodDark;
-    const roofL = new THREE.Mesh(new THREE.BoxGeometry(1.9, .09, 2.7), roofMat);
-    roofL.position.set(-.85, 2.28, 0); roofL.rotation.z = .52;
-    const roofR = roofL.clone(); roofR.position.x = .85; roofR.rotation.z = -.52;
-    if (burnt) { roofL.rotation.z = .95; roofL.position.y = 2.05; roofR.rotation.z = -.2; }
-    const ridge = new THREE.Mesh(new THREE.BoxGeometry(.16, .13, 2.74), m.woodDark);
-    ridge.position.y = 2.72; if (burnt) ridge.rotation.z = .22;
-    g.add(body, roofL, roofR, ridge);
+    // telhado = prisma frustrado da vitrine (beiral 0,35, topo a roofTop
+    // 4,45): fecha o frontão que as duas lajes antigas deixavam aberto e
+    // ainda corta tris (12 vs 36 das lajes+cumeeira)
+    const roof = new THREE.Mesh(
+      frustumPrism({ wB: w + .7, wT: 1.05, lB: d + .6, lT: 1.05, h: 1.35 }), roofMat);
+    roof.position.y = h; roof.castShadow = roof.receiveShadow = true;
+    if (burnt) roof.rotation.z = .1;
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(1.28, .16, 1.28), m.woodDark);
+    ridge.position.y = h + 1.38; if (burnt) ridge.rotation.z = .1;
+    g.add(body, roof, ridge);
     const glassMat = new THREE.MeshStandardMaterial({
       color: burnt ? '#12100c' : '#46545e', roughness: .42, metalness: .08,
     });
-    for (const wx of [-.85, .85]) {
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(.64, .74, .07), m.woodDark);
-      frame.position.set(wx, 1.25, 1.21);
-      const win = new THREE.Mesh(new THREE.BoxGeometry(.5, .6, .05), glassMat);
-      win.position.set(wx, 1.25, 1.25);
-      const sill = new THREE.Mesh(new THREE.BoxGeometry(.76, .08, .16), m.stoneDark);
-      sill.position.set(wx, .84, 1.26);
+    for (const wx of [-1.5, 1.5]) {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(.86, 1.02, .1), m.woodDark);
+      frame.position.set(wx, 1.72, d / 2 + .03);
+      const win = new THREE.Mesh(new THREE.BoxGeometry(.68, .84, .05), glassMat);
+      win.position.set(wx, 1.72, d / 2 + .09);
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(1.02, .1, .2), m.stoneDark);
+      sill.position.set(wx, 1.16, d / 2 + .08);
       g.add(frame, win, sill);
-      for (const bx of [-.12, .13]) {
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(.05, .62, .02), m.woodDark);
-        bar.position.set(wx + bx, 1.25, 1.29); bar.rotation.z = (bx > 0 ? .1 : -.14);
+      for (const bx of [-.16, .17]) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(.06, .9, .02), m.woodDark);
+        bar.position.set(wx + bx, 1.72, d / 2 + .13); bar.rotation.z = (bx > 0 ? .1 : -.14);
         g.add(bar);
       }
     }
-    const door = new THREE.Mesh(new THREE.BoxGeometry(.72, 1.45, .06), m.woodDark);
-    door.position.set(.15, .74, 1.21); door.rotation.y = .22; g.add(door);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(doorW, doorH, .07), m.woodDark);
+    door.position.set(0, doorH / 2, d / 2 + .04); door.rotation.y = .22; g.add(door);
     // soleira e pequeno alpendre: a referência lê a casa pela transição
     // rua-lama -> degrau -> porta, não só pelo volume do telhado.
-    const stoop = new THREE.Mesh(new THREE.BoxGeometry(1.25, .14, .62), m.stoneDark);
-    stoop.position.set(.15, .08, 1.38); stoop.castShadow = stoop.receiveShadow = true;
-    const step = new THREE.Mesh(new THREE.BoxGeometry(1.55, .1, .34), m.stone);
-    step.position.set(.15, .02, 1.68); step.castShadow = step.receiveShadow = true;
+    const stoop = new THREE.Mesh(new THREE.BoxGeometry(1.5, .16, .72), m.stoneDark);
+    stoop.position.set(0, .08, d / 2 + .42); stoop.castShadow = stoop.receiveShadow = true;
+    const step = new THREE.Mesh(new THREE.BoxGeometry(1.8, .1, .42), m.stone);
+    step.position.set(0, .03, d / 2 + .82); step.castShadow = step.receiveShadow = true;
     g.add(stoop, step);
     // fundação de concreto gasto (o grime/musgo de base vive na textura
     // painted) — a caixa verde chapada anterior lia como bloco de jogo.
-    const foundation = new THREE.Mesh(new THREE.BoxGeometry(3.36, .38, 2.56), m.stoneDark);
-    foundation.position.y = .19;
+    const foundation = new THREE.Mesh(new THREE.BoxGeometry(w + .34, .44, d + .34), m.stoneDark);
+    foundation.position.y = .22;
     foundation.castShadow = foundation.receiveShadow = true;
     g.add(foundation);
-    const chimney = new THREE.Mesh(new THREE.BoxGeometry(.34, .8, .34), m.stoneDark);
-    chimney.position.set(-1.1, 2.5, -.7); chimney.rotation.z = burnt ? .18 : .04;
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(.46, 1.05, .46), m.stoneDark);
+    chimney.position.set(-1.55, 4.1, -.85); chimney.rotation.z = burnt ? .18 : .04;
     g.add(chimney);
     return mergeStaticByMaterial(g);
   },
