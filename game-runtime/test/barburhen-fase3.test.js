@@ -273,6 +273,8 @@ test('Fase 3 · outros mundos intactos (contagens pinadas)', () => {
     foregroundBarriers: 6, foregroundCrates: 6, foregroundMudPatches: 4, foregroundPuddles: 6,
     // F1 cânone RTF (#569): Armory Hub + arco + placas nomeadas no CIGKV.
     armoryHub: 1, hubHoloPanels: 8, hubSign: 1, khaaosVilleArch: 1, sectorSigns: 4, perimeterSigns: 8,
+    // Frente C cânone RTF (#577): campo de treinamento do Proving Grounds.
+    trainingGround: 1, trainingTargets: 8, trainingLanes: 4,
   });
   // Contagens dos outros mundos = main atual (Fase 4a Priadus: heróis do
   // templo/lago; Fase 5 Arukheea: quantum removido, vitrine no lugar) +

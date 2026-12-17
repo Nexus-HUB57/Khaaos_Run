@@ -58,6 +58,7 @@ import { frustumPrism } from './prisms3d.js';
 import { propagateNoCull } from './cull3d.js'; // Fase 2.1 — marcos heróis nunca são cullados (item 3)
 import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo
 import { CIGKV_OFFICER_VILLAGE_PLAN, cigkvVillagePoint } from './officerVillagePlan.js'; // F5 — rua da vila dos oficiais (plano puro, mesmo pack)
+import { CIGKV_TRAINING_GROUND_PLAN, trainingTargets } from './trainingGroundPlan.js'; // Frente C — campo de treinamento do Proving Grounds (plano puro, mesmo pack)
 import { krBannerMaterial } from './krLogoFlag3d.js'; // Frente A — logo oficial KR no estandarte da vitrine
 
 const RING_MIN = 205, RING_MAX = 340;
@@ -304,7 +305,7 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
     build(mudSpots, mudMaterial(2), 'cigkv-mud-patch');
     build(puddleSpots, puddleMaterial(), 'cigkv-puddle');
   };
-  const counts = { watchtowers: 0, targets: 0, masts: 0, armoryRing: 0, holowall: 0, officerHouses: 0, dirtRoad: 0, mudPatches: 0, puddles: 0, vitrineRing: 0, vitrineHolowall: 0, vitrineHouses: 0, vitrineRoad: 0, vitrineMudPatches: 0, vitrinePuddles: 0, vitrineRingCross: 0, vitrineHolowallCross: 0, commandTower: 0, commandTowerHolo: 0, commandTowerRing: 0, foregroundRoad: 0, foregroundHouses: 0, foregroundTents: 0, foregroundMasts: 0, foregroundBarriers: 0, foregroundCrates: 0, foregroundMudPatches: 0, foregroundPuddles: 0, armoryHub: 0, hubHoloPanels: 0, hubSign: 0, khaaosVilleArch: 0, sectorSigns: 0, perimeterSigns: 0 };
+  const counts = { watchtowers: 0, targets: 0, masts: 0, armoryRing: 0, holowall: 0, officerHouses: 0, dirtRoad: 0, mudPatches: 0, puddles: 0, vitrineRing: 0, vitrineHolowall: 0, vitrineHouses: 0, vitrineRoad: 0, vitrineMudPatches: 0, vitrinePuddles: 0, vitrineRingCross: 0, vitrineHolowallCross: 0, commandTower: 0, commandTowerHolo: 0, commandTowerRing: 0, foregroundRoad: 0, foregroundHouses: 0, foregroundTents: 0, foregroundMasts: 0, foregroundBarriers: 0, foregroundCrates: 0, foregroundMudPatches: 0, foregroundPuddles: 0, armoryHub: 0, hubHoloPanels: 0, hubSign: 0, khaaosVilleArch: 0, sectorSigns: 0, perimeterSigns: 0, trainingGround: 0, trainingTargets: 0, trainingLanes: 0 };
   // Fase 2 (P1) — PÁTIO DE ARMAMENTO: anel de energia CIANO (#00E5FF), a
   // assinatura do CIGKV. Anel no horizonte (r ≥ 190 m, fora da área jogável),
   // visível como marco nomeável sem HUD.
@@ -833,8 +834,10 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
     solid.castShadow = true; solid.receiveShadow = true;
     const signage = new THREE.Mesh(mergeGeometries(signGeos, false),
       new THREE.MeshStandardMaterial({
-        map: signageAtlasTexture(signRows),
-        emissive: '#ffffff', emissiveMap: signageAtlasTexture(signRows),
+        // atlas menor (512×64/linha): família nova não estoura o teto
+        // de texturas do low (48 MB, gate B2) — placa legível a 13 m
+        map: signageAtlasTexture(signRows, { width: 512, rowH: 64 }),
+        emissive: '#ffffff', emissiveMap: signageAtlasTexture(signRows, { width: 512, rowH: 64 }),
         emissiveIntensity: .55, roughness: .6, metalness: .15,
       }));
     signage.name = 'cigkv-armory-hub-vitrine-signage';
@@ -1066,6 +1069,324 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
       im.userData.villageStreet = true;
       group.add(im);
     }
+  }
+  // CAMPO DE TREINAMENTO DO PROVING GROUNDS (cânone RTF, frente C
+  // 2026-12-17): estações completas no canto NE do distrito 1 — entrada
+  // nomeada, briefing, linha de tiro 25/50/75/100 m com backstop,
+  // percurso de movimento/obstáculos e cerca perimetral com filete holo
+  // ciano (plano puro em trainingGroundPlan.js, mesma SSOT dos
+  // colliders). Família = 4 draws fundidos (concreto / lona-oliva /
+  // aço-ferrugem com vertex color + atlas de sinalização ciano), nasce
+  // DEPOIS do propagateNoCull: cullável como prop (centro/spawn não
+  // pagam), zero PointLight novo. Alvo/cobertura/plataforma são
+  // interativos de verdade via colliders/floors da sim (bala para na
+  // prancha, deck/trave/escada/rampa pisáveis); alvo que cai/pontua e
+  // cronômetro ficam mapeados p/ sistema futuro (ver plano).
+  {
+    const plan = CIGKV_TRAINING_GROUND_PLAN;
+    const concMat = weatheredTint(concreteFam[1 % concreteFam.length], '#b3aa98');
+    concMat.vertexColors = true;
+    const canvasMat = weatheredTint(canvasFam[0], '#8a8a68', { rough: .96 });
+    canvasMat.vertexColors = true;
+    const steelMat = weatheredTint(metalFam[1 % metalFam.length], '#7d8288', { rough: .6, metal: .38 });
+    steelMat.vertexColors = true;
+    const parts = new Map();
+    const _c = new THREE.Color();
+    // normaliza p/ merge: non-indexed + uv + vertex color em toda peça
+    const prep = (geo, tint) => {
+      let g = geo.index ? geo.toNonIndexed() : geo;
+      if (!g.attributes.uv) {
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+      }
+      _c.set(tint);
+      const col = new Float32Array(g.attributes.position.count * 3);
+      for (let i = 0; i < g.attributes.position.count; i++) col.set([_c.r, _c.g, _c.b], i * 3);
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      return g;
+    };
+    const add = (mat, geo, tint, px, py, pz, rx = 0, ry = 0, rz = 0) => {
+      const g = prep(geo, tint);
+      g.applyMatrix4(new THREE.Matrix4().compose(
+        new THREE.Vector3(px, py, pz),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
+        new THREE.Vector3(1, 1, 1)));
+      if (!parts.has(mat)) parts.set(mat, []);
+      parts.get(mat).push(g);
+    };
+    const box = (mat, tint, w, h, d, x, y, z, ry = 0) =>
+      add(mat, new THREE.BoxGeometry(w, h, d), tint, x, y, z, 0, ry, 0);
+    const plane = (mat, tint, w, h, x, y, z, rx = 0, ry = 0, rz = 0) =>
+      add(mat, new THREE.PlaneGeometry(w, h), tint, x, y, z, rx, ry, rz);
+    const ground = (mat, tint, w, d, x, z, y = .04) =>
+      plane(mat, tint, w, d, x, y, z, -Math.PI / 2);
+    // filetes/faixas holo ciano: vão p/ o draw do atlas (UV no bloco
+    // ciano da placa) — emissivo de verdade sem draw nem luz novos
+    const cyanGeos = [];
+    const cyanPlane = (w, h, x, y, z, rx = 0, ry = 0, rz = 0) => {
+      const geo = new THREE.PlaneGeometry(w, h);
+      const g = geo.index ? geo.toNonIndexed() : geo;
+      g.applyMatrix4(new THREE.Matrix4().compose(
+        new THREE.Vector3(x, y, z),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
+        new THREE.Vector3(1, 1, 1)));
+      cyanGeos.push(g);
+    };
+    const cyanGround = (w, d, x, z, y = .055) => cyanPlane(w, d, x, y, z, -Math.PI / 2);
+    // --- solo das estações: faixas de terra batida (leitura de lugar) ---
+    for (const lane of plan.lanes) {
+      ground(concMat, '#9a8a6c', 112, 9.6, plan.firingLineX + 52, lane.z, .035);
+    }
+    ground(concMat, '#94835f', 118, 34, 335, -224, .03); // faixa do percurso
+    ground(concMat, '#8d7c5a', 17, 19, 263, -230, .032); // pátio do briefing
+    ground(concMat, '#8d7c5a', 12, 13, 258, -252, .032); // átrio da entrada
+    // --- bermas de contenção (terra/concreto gasto) ---
+    for (const b of plan.berms) {
+      add(concMat, frustumPrism({
+        wB: b.w, wT: Math.max(1.2, b.w * .42), lB: b.d, lT: Math.max(1.2, b.d - 5), h: b.h,
+      }), b.id === 'backstop' ? '#a08b62' : '#97835f', b.x, 0, b.z);
+      // filete ciano no topo do backstop (assinatura holo do CIGKV)
+      if (b.id === 'backstop') {
+        cyanPlane( b.d - 6, .22, b.x - b.w * .21 - .06, b.h - .25, b.z, 0, -Math.PI / 2);
+      }
+    }
+    // --- divisórias entre raias + parapeito de sacos de areia ---
+    for (const dv of plan.laneDividers) {
+      box(canvasMat, '#7c7a52', dv.w, dv.h, dv.d, dv.x, dv.h / 2, dv.z);
+      plane(canvasMat, '#8a875c', dv.w, dv.d * .7, dv.x, dv.h + .12, dv.z, -Math.PI / 2);
+      plane(canvasMat, '#8a875c', dv.w, .14, dv.x, dv.h + .07, dv.z + dv.d * .35);
+      plane(canvasMat, '#8a875c', dv.w, .14, dv.x, dv.h + .07, dv.z - dv.d * .35, 0, Math.PI);
+    }
+    for (const p of plan.parapet) {
+      box(canvasMat, '#7c7a52', p.w, p.h, p.d, p.x, p.h / 2, p.z);
+      plane(canvasMat, '#8a875c', p.w * .75, p.d, p.x, p.h + .14, p.z, -Math.PI / 2);
+      plane(canvasMat, '#8a875c', p.d, .16, p.x + p.w * .38, p.h + .08, p.z, 0, Math.PI / 2);
+      plane(canvasMat, '#8a875c', p.d, .16, p.x - p.w * .38, p.h + .08, p.z, 0, -Math.PI / 2);
+    }
+    // --- bancadas de tiro + linha de tiro holo no solo ---
+    for (const lane of plan.lanes) {
+      box(steelMat, '#5d6167', 1.7, .12, 1.5, plan.firingLineX + .4, .92, lane.z);
+      for (const dz of [-.62, .62]) {
+        box(steelMat, '#4c5054', .14, .92, .14, plan.firingLineX + .4, .46, lane.z + dz);
+      }
+      // bordas ciano da raia (solo) + faixa de distância no alvo
+      for (const dz of [-4.8, 4.8]) {
+        cyanGround( 104, .16, plan.firingLineX + 52, lane.z + dz, .055);
+      }
+    }
+    cyanGround( .3, 48, plan.firingLineX, -272, .06); // linha de tiro
+    // --- alvos-prancha nas distâncias marcadas ---
+    const targets = trainingTargets(plan);
+    for (const t of targets) {
+      box(steelMat, '#4c5054', .16, plan.targetPlate.postH + .6, .16, t.x, (plan.targetPlate.postH + .6) / 2, t.z);
+      box(steelMat, '#3f444a', .14, plan.targetPlate.h, plan.targetPlate.w, t.x, plan.targetPlate.centerY, t.z);
+      // moldura ciano da prancha (face p/ a linha de tiro)
+      cyanPlane( plan.targetPlate.w + .12, .09, t.x - .09, plan.targetPlate.centerY + plan.targetPlate.h / 2 + .02, t.z, 0, -Math.PI / 2);
+      cyanPlane( plan.targetPlate.w + .12, .09, t.x - .09, plan.targetPlate.centerY - plan.targetPlate.h / 2 - .02, t.z, 0, -Math.PI / 2);
+    }
+    // --- briefing: deck, cobertura, bancos, plataforma do instrutor ---
+    const bf = plan.briefing;
+    box(concMat, '#a79c86', bf.deck.w, bf.deck.h, bf.deck.d, bf.deck.x, bf.deck.h / 2, bf.deck.z);
+    box(concMat, '#b3aa98', bf.instructorDeck.w, bf.instructorDeck.h, bf.instructorDeck.d,
+      bf.instructorDeck.x, bf.instructorDeck.h / 2, bf.instructorDeck.z);
+    for (const [px, pz] of [[-7, -8], [7, -8], [-7, 8], [7, 8], [-7, 0], [7, 0]]) {
+      plane(steelMat, '#4c5054', .2, bf.canopy.y, bf.canopy.x + px, bf.canopy.y / 2, bf.canopy.z + pz);
+      plane(steelMat, '#4c5054', .2, bf.canopy.y, bf.canopy.x + px, bf.canopy.y / 2, bf.canopy.z + pz, 0, Math.PI / 2);
+    }
+    // cobertura leve de lona (duas águas rasas inclinadas p/ fora)
+    add(canvasMat, new THREE.BoxGeometry(bf.canopy.w / 2 + .7, .09, bf.canopy.d), '#6d7355',
+      bf.canopy.x - bf.canopy.w / 4, bf.canopy.y + .3, bf.canopy.z, 0, 0, .12);
+    add(canvasMat, new THREE.BoxGeometry(bf.canopy.w / 2 + .7, .09, bf.canopy.d), '#77754f',
+      bf.canopy.x + bf.canopy.w / 4, bf.canopy.y + .3, bf.canopy.z, 0, 0, -.12);
+    for (const b of bf.benches) {
+      box(canvasMat, '#8a6a48', b.w, .1, b.d, b.x, bf.deck.h + b.h, b.z);
+      for (const dx of [-3.2, 0, 3.2]) {
+        plane(steelMat, '#4c5054', .42, b.h, b.x + dx, bf.deck.h + b.h / 2, b.z, 0, Math.PI / 2);
+        plane(steelMat, '#4c5054', .42, b.h, b.x + dx, bf.deck.h + b.h / 2, b.z, 0, -Math.PI / 2);
+      }
+    }
+    // postes do quadro holo do briefing
+    for (const dz of [-4.2, 4.2]) {
+      plane(steelMat, '#4c5054', .22, 4.4, bf.board.x, 2.2, bf.board.z + dz);
+      plane(steelMat, '#4c5054', .22, 4.4, bf.board.x, 2.2, bf.board.z + dz, 0, Math.PI / 2);
+    }
+    // --- percurso: muros, coberturas, jerseys, trave, rastejo, pneus ---
+    const cs = plan.course;
+    for (const w of [...cs.vaultWalls, ...cs.coverWalls]) {
+      box(concMat, '#a79c86', w.w, w.h, w.d, w.x, w.h / 2, w.z);
+      plane(concMat, '#8f8672', w.w === .45 ? .62 : w.w, w.d === .45 ? .62 : w.d, w.x, w.h + .1, w.z, -Math.PI / 2);
+    }
+    for (const j of cs.jerseys) {
+      box(concMat, '#b3aa98', 3.2, 1, .8, j.x, .5, j.z, j.rot);
+      box(canvasMat, '#c07a2e', 3.25, .18, .84, j.x, .82, j.z, j.rot); // faixa amber
+    }
+    // trave de equilíbrio + postes
+    box(steelMat, '#5d6167', cs.beam.w, .12, cs.beam.d, cs.beam.x, cs.beam.topY - .06, cs.beam.z);
+    for (const dx of [-6.4, -2.2, 2.2, 6.4]) {
+      plane(steelMat, '#4c5054', .3, cs.beam.topY - .12, cs.beam.x + dx, (cs.beam.topY - .12) / 2, cs.beam.z, 0, Math.PI / 2);
+      plane(steelMat, '#4c5054', .3, cs.beam.topY - .12, cs.beam.x + dx, (cs.beam.topY - .12) / 2, cs.beam.z, 0, -Math.PI / 2);
+    }
+    // pórtico de rastejo: barra baixa + laterais (passa agachado/deitado)
+    for (const dz of [-cs.crawl.d / 2, cs.crawl.d / 2]) {
+      box(steelMat, '#4c5054', cs.crawl.w, .12, .12, cs.crawl.x, cs.crawl.barY, cs.crawl.z + dz);
+      for (const dx of [-cs.crawl.w / 2, 0, cs.crawl.w / 2]) {
+        box(steelMat, '#4c5054', .12, cs.crawl.barY, .12, cs.crawl.x + dx, cs.crawl.barY / 2, cs.crawl.z + dz);
+      }
+    }
+    for (let i = 0; i < 6; i++) { // travessas do pórtico
+      box(steelMat, '#5d6167', .1, .08, cs.crawl.d, cs.crawl.x - cs.crawl.w / 2 + i * (cs.crawl.w / 5), cs.crawl.barY + .05, cs.crawl.z);
+    }
+    // pilhas de pneus (cilindros baixos, gramática tirerow do kit)
+    for (const st of cs.tireStacks) {
+      for (let i = 0; i < st.n; i++) {
+        add(steelMat, new THREE.CylinderGeometry(.52, .52, .34, 7), '#2e3134',
+          st.x + (i % 2) * .08, .17 + i * .35, st.z, 0, i * .5, 0);
+      }
+      add(steelMat, new THREE.CylinderGeometry(.52, .52, .34, 7), '#34383c',
+        st.x + 1.05, .17, st.z + .3, 0, .3, 0);
+    }
+    // --- plataforma elevada: deck, pernas, escada, rampa, guarda-corpo ---
+    const pf = cs.platform;
+    box(concMat, '#a79c86', pf.w, .24, pf.d, pf.x, pf.deckY - .12, pf.z);
+    for (const dx of [-pf.w / 2 + .4, pf.w / 2 - .4]) for (const dz of [-pf.d / 2 + .4, pf.d / 2 - .4]) {
+      plane(steelMat, '#4c5054', .28, pf.deckY, pf.x + dx, pf.deckY / 2, pf.z + dz);
+        plane(steelMat, '#4c5054', .28, pf.deckY, pf.x + dx, pf.deckY / 2, pf.z + dz, 0, Math.PI / 2);
+    }
+    // contraventamento nas faces sul/norte (planos cruzados)
+    for (const dz of [-pf.d / 2 + .4, pf.d / 2 - .4]) {
+      plane(steelMat, '#5d6167', pf.w - .6, .12, pf.x, pf.deckY / 2, pf.z + dz, 0, 0, .24);
+      plane(steelMat, '#5d6167', pf.w - .6, .12, pf.x, pf.deckY / 2, pf.z + dz, 0, Math.PI, .24);
+      plane(steelMat, '#5d6167', pf.w - .6, .12, pf.x, pf.deckY / 2, pf.z + dz, 0, 0, -.24);
+      plane(steelMat, '#5d6167', pf.w - .6, .12, pf.x, pf.deckY / 2, pf.z + dz, 0, Math.PI, -.24);
+    }
+    // guarda-corpo (vão oeste=escada, leste=rampa)
+    for (const dz of [-pf.d / 2 + .12, pf.d / 2 - .12]) {
+      cyanPlane( pf.w, .09, pf.x, pf.deckY + .95, pf.z + dz);
+      plane(steelMat, '#5d6167', pf.w, .07, pf.x, pf.deckY + .5, pf.z + dz);
+      plane(steelMat, '#5d6167', pf.w, .07, pf.x, pf.deckY + .5, pf.z + dz, 0, Math.PI);
+    }
+    // escada oeste (degraus) e rampa leste (plano inclinado + laterais)
+    for (let i = 0; i < pf.steps; i++) {
+      const f = (i + 1) / pf.steps;
+      plane(steelMat, '#5d6167', .62, 2.2, pf.stairX + (1 - f) * 3.4, f * pf.deckY, pf.z, -Math.PI / 2);
+      plane(steelMat, '#4c5054', 2.2, .34, pf.stairX + (1 - f) * 3.4 - .31, f * pf.deckY - .17, pf.z, 0, -Math.PI / 2);
+    }
+    plane(concMat, '#a79c86', 5.6, 2.4, pf.rampX + 2.2, pf.deckY / 2, pf.z, -Math.PI / 2, 0, -.43);
+    plane(concMat, '#a79c86', 5.6, 2.4, pf.rampX + 2.2, pf.deckY / 2 - .04, pf.z, Math.PI / 2, 0, .43);
+    // --- caixas de munição ---
+    for (const c of plan.crates) {
+      box(canvasMat, '#6d7355', c.s, c.s, c.s, c.x, c.s / 2, c.z, .12);
+      box(canvasMat, '#7c7a52', c.s * .82, c.s * .7, c.s * .82, c.x + .1, c.s + c.s * .35, c.z - .06, -.18);
+    }
+    // --- cerca perimetral: postes cruzados + trilhos + filete ciano ---
+    for (const seg of plan.fence) {
+      const alongX = seg.w > seg.d;
+      const len = Math.max(seg.w, seg.d);
+      const yaw = alongX ? 0 : Math.PI / 2;
+      for (const [ry, tint] of [[.55, '#5d6167'], [1.25, '#5d6167']]) {
+        plane(steelMat, tint, len, .07, seg.x, ry, seg.z, 0, yaw);
+        plane(steelMat, tint, len, .07, seg.x, ry, seg.z, 0, yaw + Math.PI);
+      }
+      cyanPlane( len, .1, seg.x, seg.h - .06, seg.z, 0, yaw);
+      cyanPlane( len, .1, seg.x, seg.h - .06, seg.z, 0, yaw + Math.PI);
+      const n = Math.floor(len / 12);
+      for (let i = 0; i <= n; i++) {
+        const t = -len / 2 + (i / Math.max(1, n)) * len;
+        const px = alongX ? seg.x + t : seg.x;
+        const pz = alongX ? seg.z : seg.z + t;
+        plane(steelMat, '#4c5054', .16, seg.h, px, seg.h / 2, pz, 0, yaw);
+        plane(steelMat, '#4c5054', .16, seg.h, px, seg.h / 2, pz, 0, yaw + Math.PI / 2);
+      }
+    }
+    // --- pórticos de entrada/início/fim + postes das placas ---
+    const gate = plan.entrance;
+    for (const dz of [-gate.halfSpan, gate.halfSpan]) {
+      box(steelMat, '#4c5054', .34, gate.height, .34, gate.x, gate.height / 2, gate.z + dz);
+      box(concMat, '#a79c86', 1.1, .5, 1.1, gate.x, .25, gate.z + dz);
+    }
+    box(steelMat, '#5d6167', .3, .34, gate.halfSpan * 2 + .6, gate.x, gate.height - .1, gate.z);
+    for (const s of plan.signs) {
+      if (s.id === 'gate' || s.id === 'briefing') continue; // postes próprios acima
+      for (const off of [-s.w / 2 + .4, s.w / 2 - .4]) {
+        const px = s.x + Math.cos(s.yaw) * off, pz = s.z - Math.sin(s.yaw) * off;
+        plane(steelMat, '#4c5054', .18, s.y + s.h / 2, px, (s.y + s.h / 2) / 2, pz, 0, s.yaw);
+        plane(steelMat, '#4c5054', .18, s.y + s.h / 2, px, (s.y + s.h / 2) / 2, pz, 0, s.yaw + Math.PI / 2);
+      }
+    }
+    // placas de distância na berma norte, alinhadas ao alvo de cada raia
+    for (const lane of plan.lanes) {
+      plane(steelMat, '#4c5054', .18, 2.6, plan.firingLineX + lane.dist, 1.3, -296.6);
+      plane(steelMat, '#4c5054', .18, 2.6, plan.firingLineX + lane.dist, 1.3, -296.6, 0, Math.PI / 2);
+    }
+    const family = new THREE.Group();
+    family.name = 'cigkv-training-ground';
+    for (const [mat, geos] of parts) {
+      const mesh = new THREE.Mesh(mergeGeometries(geos, false), mat);
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      mesh.userData.trainingGround = true;
+      family.add(mesh);
+      for (const g of geos) g.dispose();
+    }
+    // 4º draw: atlas de sinalização (placas nomeadas + distâncias +
+    // faces dos alvos) — texto nunca espelhado (par frente/verso)
+    const signRows = [
+      ...plan.signs.map((s) => ({ title: s.title, sub: s.sub })),
+      ...plan.lanes.map((l) => ({ title: l.label, sub: `RAIA ${l.id}` })),
+      { title: 'ALVO', sub: 'PROVING GROUNDS' },
+    ];
+    const signGeos = [];
+    const signPlane = (title, w, h, x, y, z, yaw, both = true) => {
+      const row = signRows.findIndex((r) => r.title === title);
+      for (const flip of both ? [0, Math.PI] : [0]) {
+        const geo = new THREE.PlaneGeometry(w, h);
+        const uv = geo.attributes.uv;
+        for (let i = 0; i < uv.count; i++) {
+          uv.setY(i, 1 - (row + 1 - uv.getY(i)) / signRows.length);
+        }
+        const a = yaw + flip;
+        const g = geo.index ? geo.toNonIndexed() : geo;
+        g.applyMatrix4(new THREE.Matrix4().compose(
+          new THREE.Vector3(x + Math.sin(a) * .07, y, z + Math.cos(a) * .07),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, a, 0)),
+          new THREE.Vector3(1, 1, 1)));
+        signGeos.push(g);
+      }
+    };
+    for (const s of plan.signs) signPlane(s.title, s.w, s.h, s.x, s.y, s.z, s.yaw);
+    for (const lane of plan.lanes) {
+      signPlane(lane.label, 2.6, 1.05, plan.firingLineX + lane.dist, 2.9, -296.6, Math.PI);
+    }
+    for (const t of targets) {
+      signPlane('ALVO', plan.targetPlate.w - .08, plan.targetPlate.h - .1,
+        t.x - .1, plan.targetPlate.centerY, t.z, -Math.PI / 2, false);
+    }
+    for (const g of cyanGeos) {
+      const uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, .045, 1 - 8 / (64 * signRows.length));
+      signGeos.push(g);
+    }
+    const signage = new THREE.Mesh(mergeGeometries(signGeos, false),
+      new THREE.MeshStandardMaterial({
+        // atlas menor (448×64/linha): família nova não estoura o teto
+        // de texturas do low (48 MB, gate B2) somada às bandeiras KR da
+        // frente A (#575) — placa legível a 13 m
+        map: signageAtlasTexture(signRows, { width: 448, rowH: 64 }),
+        emissive: '#ffffff', emissiveMap: signageAtlasTexture(signRows, { width: 448, rowH: 64 }),
+        emissiveIntensity: .55, roughness: .6, metalness: .15,
+      }));
+    signage.name = 'cigkv-training-ground-signage';
+    signage.userData.trainingGround = true;
+    for (const g of signGeos) g.dispose();
+    family.add(signage);
+    // geometria relativa ao centro do campo: esfera de cull honesta
+    for (const mesh of family.children) {
+      mesh.geometry.translate(-plan.center.x, 0, -plan.center.z);
+      mesh.geometry.boundingSphere = null;
+      mesh.position.set(plan.center.x, 0, plan.center.z);
+    }
+    counts.trainingGround = 1;
+    counts.trainingTargets = targets.length;
+    counts.trainingLanes = plan.lanes.length;
+    group.add(family);
   }
   return { counts, animators: [beaconPulse(beacons, hazard), holoPulse(holoMat), ...(hubPanelMat ? [holoPulse(hubPanelMat)] : [])] };
 }
