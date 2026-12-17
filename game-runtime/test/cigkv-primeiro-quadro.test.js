@@ -24,6 +24,7 @@ import { buildScene } from '../src/game3d/world3d.js';
 import { getWorldLayout } from '../src/game3d/sim3d.js';
 import { SCENARIOS } from '../src/game3d/scenarios.js';
 import { ZuStation } from '../src/game3d/station3d.js';
+import { propPlacements } from '../src/game3d/detail3d.js';
 import { TrainRide } from '../src/game3d/trainRide3d.js';
 import {
   faceCenterYaw, planTrainRoute, platformSlotPose, safeJumpPose,
@@ -108,6 +109,23 @@ test('CIGKV primeiro quadro: Torre reconhecível do slot real + TPS, em retrato,
   const ndc = center.clone().project(cam);
   assert.ok(Math.abs(ndc.x) <= 1 && Math.abs(ndc.y) <= 1 && ndc.z < 1,
     `centro do POI em retrato NDC (${ndc.x.toFixed(2)}, ${ndc.y.toFixed(2)})`);
+
+  // Barril forjado (Forge3D) no primeiro quadro — veredito Lucas
+  // 2026-12-16: asset ao vivo, mas nenhum barril no caminho do pouso.
+  // O cluster hero determinístico (3 barris) precisa estar em quadro
+  // em retrato a partir da TPS e do olho, sem ocluir a Torre (raycast
+  // abaixo cobre a oclusão com a cena completa, props incluídos).
+  const heroBarrels = propPlacements(getWorldLayout(SEED, 'CIGKV'))
+    .filter((p) => p.type === 'barrel' && p.x >= -1 && p.x <= 5 && p.z >= 308 && p.z <= 315);
+  assert.equal(heroBarrels.length, 3, `cluster hero: 3 barris no pouso (${heroBarrels.length})`);
+  for (const barrel of heroBarrels) {
+    const point = new THREE.Vector3(barrel.x, .44, barrel.z);
+    const ndcB = point.clone().project(cam);
+    assert.ok(Math.abs(ndcB.x) <= 1 && Math.abs(ndcB.y) <= 1 && ndcB.z < 1,
+      `barril (${barrel.x}, ${barrel.z}) em retrato TPS NDC (${ndcB.x.toFixed(2)}, ${ndcB.y.toFixed(2)})`);
+    const offB = angleDeg(rig.eye, rig.forward, point);
+    assert.ok(offB <= 18, `barril (${barrel.x}, ${barrel.z}) a ${offB.toFixed(1)}° do eixo do olho (≤18°)`);
+  }
 
   const targets = [
     ['centro', center],

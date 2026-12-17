@@ -155,7 +155,7 @@ function tower(group, mats, x, z, h = 9) {
     add(glass, new THREE.BoxGeometry(2.35, .78, .05), px, h + 1.52, pz, 0, ry, 0);
     add(steel, new THREE.BoxGeometry(2.5, .1, .08), px, h + 1.08, pz, 0, ry, 0);
   }
-  add(roofMat, frustumPrism({ wB: 3.5, wT: .45, lB: 3.5, lT: .45, h: 1.4 }), 0, h + 2.88, 0);
+  add(roofMat, frustumPrism({ wB: 3.5, wT: .45, lB: 3.5, lT: .45, h: 1.4 }), 0, h + 2.18, 0); // base do prisma no topo da cabine
   for (const [mat, geos] of parts) {
     const mesh = new THREE.Mesh(mergeGeometries(geos, false), mat);
     mesh.castShadow = true; mesh.receiveShadow = true;
@@ -237,7 +237,7 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
     add(foundationMat, new THREE.BoxGeometry(1.8, .1, .42), 0, .03, 2.82);
     // telhado de madeira velha + cumeeira + beirais
     const roofGeo = frustumPrism({ wB: 5.5, wT: 1.05, lB: 4.5, lT: 1.05, h: 1.6 });
-    add(roofMats[variant % roofMats.length], roofGeo, 0, 3.8, 0, 0, 0, ruin ? .1 : 0);
+    add(roofMats[variant % roofMats.length], roofGeo, 0, 3.0, 0, 0, 0, ruin ? .1 : 0); // base no topo do corpo (frustumPrism: base y=0)
     add(trimMat, new THREE.BoxGeometry(1.28, .16, 1.28), 0, 4.66, 0, 0, 0, ruin ? .1 : 0);
     add(trimMat, new THREE.BoxGeometry(5.56, .13, .18), 0, 3.04, 2.2);
     add(trimMat, new THREE.BoxGeometry(5.56, .13, .18), 0, 3.04, -2.2);
@@ -551,7 +551,7 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
     for (const vx of [1.7, 2.35]) {
       add(steel, new THREE.BoxGeometry(.5, .62, .08), vx, cmdH + .72, 3.43);
     }
-    add(roofMat, frustumPrism({ wB: 7.4, wT: .7, lB: 7.4, lT: .7, h: 1.8 }), 0, cmdH + 4.1, 0);
+    add(roofMat, frustumPrism({ wB: 7.4, wT: .7, lB: 7.4, lT: .7, h: 1.8 }), 0, cmdH + 3.2, 0); // base no topo da cabine
     add(steel, new THREE.CylinderGeometry(.07, .1, 2.1, 7), 1.9, cmdH + 5.2, -1.9);
     mergedParts(cmdTower, parts);
   }
@@ -610,7 +610,7 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
     const bodyGeo = new THREE.BoxGeometry(4.2, 1.7, 3.2);
     scaleBoxUVs(bodyGeo, 4.2, 1.7, 3.2, 6, { fullVertical: true });
     add(ti === 0 ? tentCanvas : weatheredTint(canvasFam[1 % canvasFam.length], '#7a7d5e'), bodyGeo, 0, .85, 0);
-    add(tentRoofMat, frustumPrism({ wB: 4.6, wT: .8, lB: 3.6, lT: .8, h: 1.3 }), 0, 2.35, 0);
+    add(tentRoofMat, frustumPrism({ wB: 4.6, wT: .8, lB: 3.6, lT: .8, h: 1.3 }), 0, 1.7, 0); // base no topo do corpo da tenda
     // aba de entrada entreaberta, cumeeira, mastros e estais com estacas
     add(tentCanvas, new THREE.BoxGeometry(1.15, 1.45, .05), -.28, .78, 1.66, 0, .34, 0);
     add(tentCanvas, new THREE.BoxGeometry(1.15, 1.45, .05), .42, .78, 1.63, 0, -.08, 0);
@@ -945,7 +945,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   const towerGlass = new THREE.Mesh(new THREE.BoxGeometry(6.1, 1.1, 5.1), new THREE.MeshStandardMaterial({ color: '#9fc4c8', roughness: .15, metalness: .6 }));
   towerGlass.position.set(0, 13.9, 0);
   const towerRoof = new THREE.Mesh(frustumPrism({ wB: 6.6, wT: 1.2, lB: 5.6, lT: 1.2, h: 1.6 }), rust);
-  towerRoof.position.set(0, 15.8, 0);
+  towerRoof.position.set(0, 15.0, 0); // base no topo da cabine
   const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 3.6, 6), steel);
   antenna.position.set(2.2, 17.2, -1.5);
   // farol de sinalização verde-ácido — ESTROBOSCOPIA com a chuva ácida
@@ -960,7 +960,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   const depot = new THREE.Mesh(new THREE.BoxGeometry(10, 4, 5.5), M('#7a7568', { rough: .9 }));
   depot.position.set(-13, 3, 7);
   const depotRoof = new THREE.Mesh(frustumPrism({ wB: 10.6, wT: 3, lB: 6.1, lT: 2, h: 1.4 }), rust);
-  depotRoof.position.set(-13, 5.7, 7);
+  depotRoof.position.set(-13, 5.0, 7); // base no topo do depósito
   const waterTank = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 4.5, 12), rust);
   waterTank.position.set(14, 3.25, 7);
   station.add(platform, depot, depotRoof, waterTank);
@@ -1160,7 +1160,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   const vDepot = new THREE.Mesh(new THREE.BoxGeometry(11, 4, 5), M('#7a7568', { rough: .9 }));
   vDepot.position.set(-8, 2, 0.5);
   const vDepotRoof = new THREE.Mesh(frustumPrism({ wB: 11.6, wT: 3, lB: 5.6, lT: 2, h: 1.5 }), rust);
-  vDepotRoof.position.set(-8, 4.75, 0.5);
+  vDepotRoof.position.set(-8, 4.0, 0.5); // base no topo do depósito
   const vDepotDoor = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.6, 0.25), M('#24282c', { rough: 1 }));
   vDepotDoor.position.set(-8, 1.3, 3.05);
   const vDepotMoss = new THREE.Mesh(new THREE.BoxGeometry(11.1, 0.8, 5.1), moss);
@@ -1176,7 +1176,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
     new THREE.MeshStandardMaterial({ color: '#9fc4c8', roughness: .15, metalness: .6 }));
   vGlass.position.set(10.5, 11.2, -1);
   const vTowerRoof = new THREE.Mesh(frustumPrism({ wB: 5.6, wT: 1, lB: 5, lT: 1, h: 1.4 }), rust);
-  vTowerRoof.position.set(10.5, 12.8, -1);
+  vTowerRoof.position.set(10.5, 12.1, -1); // base no topo da cabine
   const vAntenna = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 3.2, 6), steel);
   vAntenna.position.set(12.2, 14.6, -2.2);
   const vitrineBeaconMat = new THREE.MeshStandardMaterial({ color: '#b8d94a', emissive: '#b8d94a', emissiveIntensity: 0.8, roughness: .4 });
@@ -1649,7 +1649,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
     tw *= .72;
   }
   const cap = new THREE.Mesh(frustumPrism({ wB: 4.5, wT: 1.5, lB: 4.5, lT: 1.5, h: 1.6 }), templeStone);
-  cap.position.y = 9.8;
+  cap.position.y = 9.0; // base no topo do 3º terraço
   temple.add(cap);
   // TORRES PRASAT + ESCADARIA (auditoria F2.2 gap 3 — faltavam): a silhueta
   // Angkor é o conjunto de torres em forma de lótus sobre os terraços, não um
@@ -1661,7 +1661,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
     const tower = new THREE.Group();
     tower.name = name;
     const shaft = new THREE.Mesh(frustumPrism({ wB: w, wT: w * .55, lB: w, lT: w * .55, h: h * .62 }), templeStone);
-    shaft.position.y = h * .31;
+    shaft.position.y = 0; // base do prisma na base do grupo (cone em h·0,62)
     const lotus = new THREE.Mesh(new THREE.ConeGeometry(w * .42, h * .38, 8), templeMoss);
     lotus.position.y = h * .62 + h * .19;
     tower.add(shaft, lotus);
@@ -2033,14 +2033,14 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
       poiW *= .74;
     }
     const poiCap = new THREE.Mesh(frustumPrism({ wB: 4.2, wT: 1.4, lB: 4.2, lT: 1.4, h: 1.6 }), templeStone);
-    poiCap.position.y = 8.6;
+    poiCap.position.y = 7.8; // base no topo do 3º terraço
     poiCap.name = vname('templo-capitel');
     poi.add(poiCap);
     const poiPrasat = (x, z, baseY, w, h, name) => {
       const tower = new THREE.Group();
       tower.name = name;
       const shaft = new THREE.Mesh(frustumPrism({ wB: w, wT: w * .55, lB: w, lT: w * .55, h: h * .62 }), templeStone);
-      shaft.position.y = h * .31;
+      shaft.position.y = 0; // base do prisma na base do grupo (cone em h·0,62)
       const lotus = new THREE.Mesh(new THREE.ConeGeometry(w * .42, h * .38, 8), templeMoss);
       lotus.position.y = h * .62 + h * .19;
       tower.add(shaft, lotus);

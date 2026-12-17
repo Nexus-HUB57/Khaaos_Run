@@ -40,6 +40,21 @@ test('postura: agachado há tempo, toque levanta (não deita sem querer)', () =>
   assert.equal(b.tap(2150), 'prone');
 });
 
+test('postura: duplo toque em escala humana (700 ms) deita — janela 900 ms', () => {
+  // Veredito Lucas no G100 (2026-12-16): "não consegui abaixar ou
+  // rastejar". Com a janela antiga de 380 ms, o 2º toque a 700 ms
+  // virava "levantar" (provado vermelho no estado antigo). Decisão
+  // dele: janela de 900 ms; toque parado (>900 ms) levanta.
+  assert.equal(POSTURE_DOUBLE_TAP_MS, 900);
+  const b = createPostureButton();
+  assert.equal(b.tap(0), 'crouch');
+  assert.equal(b.tap(700), 'prone');   // polegar humano, não automação
+  assert.equal(b.tap(5000), 'stand');
+  const c = createPostureButton();
+  assert.equal(c.tap(0), 'crouch');
+  assert.equal(c.tap(901), 'stand');   // parado levanta, não deita
+});
+
 test('postura → input da sim: crouch/prone exclusivos', () => {
   assert.deepEqual(postureInput('stand'), { crouch: false, prone: false });
   assert.deepEqual(postureInput('crouch'), { crouch: true, prone: false });
