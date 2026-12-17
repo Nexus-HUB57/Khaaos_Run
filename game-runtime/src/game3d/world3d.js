@@ -16,7 +16,7 @@ import { buildTrafficVehicles } from './vehicles3d.js';
 import { buildWorldMarks } from './worldmarks3d.js';
 import { buildAmbientHazards } from './hazards3d.js'; // Passo 3 — hazards ambientes visíveis por mundo
 import { buildDistrictDressing } from './districts3d.js'; // Fase 22 — cenários vivos
-import { naturePlacements, natureCounts } from './naturePlan.js'; // plano puro (colliders de tronco/pedra)
+import { naturePlacements, natureCounts, floraCoverSpots } from './naturePlan.js'; // plano puro (colliders de tronco/pedra)
 import { buildFauna } from './fauna3d.js'; // Task 65 — fauna canônica por mundo (dedo-duro/jacarés/tubarões)
 import { buildBarburhenGhostTown } from './barburhenGhostTown3d.js'; // cidade fantasma: chão modelado/flora/madeira podre
 import { buildPriadusSwamp } from './priadusSwamp3d.js'; // Fase 12.2: pântano modelado de Priadus
@@ -1059,6 +1059,8 @@ function buildNature(scene, layout, rng, q, scenario = null) {
   const field = buildTreeField({ archetype, seed: seedBase + 1, spots: treeSpots, detail: priadus ? 0 : 1, smoothCanopy: priadus });
   scene.add(field.trunks, field.canopies);
   scene.userData.treeSpotCount = treeSpots.length;
+  // flora funcional: mesmos pontos de cobertura que a sim usa (prefixo Low)
+  scene.userData.floraCoverSpots = floraCoverSpots(layout, scenario);
 
   // ---- arbustos (clusters de 5 blobs — Fase 31; tint por instância) ----
   // IDENTIDADE Barburhen 2026-12-13: arbusto é musgo tomando a cidade —
@@ -1803,8 +1805,10 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // manteve "Barburhen||Priadus" e apagou o CIGKV das condições da grama sem
   // quebrar sintaxe (contrato perdido, lição da #522) — os três mundos 5×
   // plantam no vão do mundo, cada um com sua contagem provada.
-  const grassSpan = (scenario.id === 'Barburhen' || scenario.id === 'Priadus' || scenario.id === 'CIGKV')
-    ? (layout.size ?? 400) - 16 : 400;
+  // Fauna/Flora IA: TODOS os mundos são 5× (Fase 12 completa) — Ckesalth e
+  // Arukheea ficaram no vão fixo de 400 m e o desembarque nascia fora do
+  // capim. Mesmo vão do mundo, mesma contagem (LOD por chunk protege).
+  const grassSpan = (layout.size ?? 400) - 16;
   const GRASS = Math.max(240, Math.round((scenario.id === 'Barburhen' ? 2750 : scenario.id === 'Priadus' ? 2600 : scenario.id === 'CIGKV' ? 1950 : 2300) * q.grassFactor));
   const seedRng = { s: 12345, next() { this.s = (this.s * 1103515245 + 12345) & 0x7fffffff; return this.s / 0x7fffffff; } };
   const grassSpots = []; // {x,z,y,rot,s,sy,tintJitter} — clumps de 6-14 tufos
@@ -1812,7 +1816,7 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // Cidade fantasma: vitrine determinística de grama ao redor do pouso e no
   // corredor (atrás e à frente do spawn) — chunk sorteado deixava o primeiro
   // quadro sem capim legível. Conta dentro do GRASS, não soma tris.
-  if ((scenario.id === 'Barburhen' || scenario.id === 'Priadus' || scenario.id === 'CIGKV' || scenario.id === 'Ckesalth') && layout.playerSpawn) {
+  if (layout.playerSpawn) {
     const spawn = layout.playerSpawn;
     const len = Math.hypot(spawn.x, spawn.z) || 1;
     const ux = -spawn.x / len, uz = -spawn.z / len, vx = -uz, vz = ux;
@@ -1846,7 +1850,7 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
     let cx = (seedRng.next() - .5) * grassSpan, cz = (seedRng.next() - .5) * grassSpan;
     // identidade: quase metade dos clumps nasce nos distritos (musgo/grama
     // tomando a cidade onde o jogador está, não só no vazio entre setores)
-    if ((scenario.id === 'Barburhen' || scenario.id === 'Priadus' || scenario.id === 'CIGKV' || scenario.id === 'Ckesalth') && seedRng.next() < (scenario.id === 'CIGKV' ? .58 : .68)) {
+    if (seedRng.next() < (scenario.id === 'CIGKV' ? .58 : .68)) {
       const a = seedRng.next() * Math.PI * 2;
       const r = Math.sqrt(seedRng.next());
       if (seedRng.next() < .75) {
