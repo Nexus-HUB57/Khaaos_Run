@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildScene } from '../src/game3d/world3d.js';
-import { CIGKV_ARMORY_HUB_PLAN } from '../src/game3d/districtsPlan.js';
+import { CIGKV_ARMORY_HUB_PLAN } from '../src/game3d/layout3d.js';
 
 const ctx2d = {
   fillStyle: '', strokeStyle: '', lineWidth: 1, font: '',
