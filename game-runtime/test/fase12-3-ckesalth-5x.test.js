@@ -41,13 +41,13 @@ if (typeof globalThis.document === 'undefined') {
   globalThis.document = { createElement() { return { width: 0, height: 0, getContext: () => ctx2d }; } };
 }
 
-test('Fase 12.3 SSOT: Ckesalth 5× área; anel 380, colapso 94; Arukheea 1×', () => {
-  assert.deepEqual(WORLD_AREA_SCALE, { CIGKV: 5, Barburhen: 5, Priadus: 5, Ckesalth: 5, Arukheea: 1 });
+test('Fase 12.3 SSOT: Ckesalth 5× área; anel 380, colapso 94; Arukheea 5× (12.4)', () => {
+  assert.deepEqual(WORLD_AREA_SCALE, { CIGKV: 5, Barburhen: 5, Priadus: 5, Ckesalth: 5, Arukheea: 5 });
   assert.ok(Math.abs(linearScaleFor('Ckesalth') - SQRT5) < 1e-9);
   assert.equal(arenaRingStartFor('Ckesalth'), 380, 'anel 170 → 380 m');
   assert.equal(arenaRingFloorFor('Ckesalth'), 94, 'colapso 42 → 94 m');
-  assert.equal(linearScaleFor('Arukheea'), 1, 'Arukheea segue 1× até a 12.4');
-  assert.equal(getWorldLayout('F123', 'Arukheea').size, 400, 'Arukheea segue 400 m');
+  assert.ok(Math.abs(linearScaleFor('Arukheea') - Math.sqrt(5)) < 1e-9, 'Arukheea linear √5 (12.4)');
+  assert.equal(getWorldLayout('F123', 'Arukheea').size, 894, 'Arukheea arena 894 m (12.4)');
 });
 
 test('Fase 12.3 anel: schedule projeta o cânon W3 sobre [94, 380], tempos/dps intactos', () => {

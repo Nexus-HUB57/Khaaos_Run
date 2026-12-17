@@ -177,7 +177,13 @@ export const SCENARIOS = Object.freeze({
     // 20 por carroceria aberta), com o tema do porto.
     zuIngress: Object.freeze({ protocol: 'zu_convoy_v1', eventProtocol: 'ZU_CONVOY_V1', mode: 'convoy', durationMs: 3400 }),
     sectorNames: ['Bosque dos Perdidos', 'Prisão do Sol da Noite', 'Fábrica / Cemitério das Baleias', 'Marina Fantasma', 'Terminal ZEX'],
-    playerSpawn: { x: -100, z: -60 }, // Fase 5 — o spawn antigo (-125,-80) caía DENTRO da pegada 10×10 da torre de concreto do distrito 0 (layout3d.js: torre 10×10×9 m em (-125,-77)): o jogador nascia embutido na caixa, no eixo do olhar inicial (yaw 0 → -Z) — a "parede preta de textura ruidosa" do ao vivo. O novo spawn é aberto (nenhuma estrutura h>6 a <10 m, verificado em 200 seeds no teste da Fase 5), segue dentro do anel inicial (116,6 m do centro < 170 m) e mantém a vitrine no corredor spawn→centro.
+    // Fase 12.4 — Arukheea 5× em área (raio ×√5): spawn (-100,-60) →
+    // (-224,-134), mesma fração do anel inicial (116,6 m de 170 → 260,8 m
+    // de 380), padrão 12.1/12.2/12.3. O spawn 1× era aberto (Fase 5: fora
+    // da torre do distrito 0); no 5× o cluster do distrito mantém offsets
+    // e a vitrine segue no corredor spawn→centro (worldmarks3d deriva do
+    // playerSpawn, sem coordenada absoluta).
+    playerSpawn: { x: -224, z: -134 }, // Fase 5 (origem 1×: -100,-60) — o spawn antigo (-125,-80) caía DENTRO da pegada 10×10 da torre de concreto do distrito 0 (layout3d.js: torre 10×10×9 m em (-125,-77)): o jogador nascia embutido na caixa, no eixo do olhar inicial (yaw 0 → -Z) — a "parede preta de textura ruidosa" do ao vivo. O novo spawn é aberto (nenhuma estrutura h>6 a <10 m, verificado em 200 seeds no teste da Fase 5), segue dentro do anel inicial (116,6 m do centro < 170 m) e mantém a vitrine no corredor spawn→centro.
     ringDamageMultiplier: 2.25,
     krcMultiplier: 3.5,
     xpMultiplier: 3.0,
@@ -185,7 +191,9 @@ export const SCENARIOS = Object.freeze({
     // helicóptero torna-se 'grito calado'". A anomalia KHAOS migrou para o
     // Pulso do CIGKV (Protocolo CIGKV).
     survival: Object.freeze({ type: 'TSUNAMI_WAVE', intervalSeconds: 180, durationSeconds: 40, damagePerSecond: 6, submergeBelowY: 90 }),
-    ringFinal: Object.freeze({ x: 95, z: -95, name: 'Prisão do Sol da Noite' }),
+    // Fase 12.4: centro do fecho escala com o mundo (95,-95) → (212,-212),
+    // centro do distrito da Prisão ampliado.
+    ringFinal: Object.freeze({ x: 212, z: -212, name: 'Prisão do Sol da Noite' }),
     groundTint: '#b5c2bb',
     // Fase 5 (P1.5 + errata p. 38, item 6): o clima de referência é o PORTO
     // CINZA ENCOBERTO da foto 2 da p. 38 (navio enferrujado, guindaste, cais

@@ -180,9 +180,10 @@ export function hazardPlanFor(worldId = 'CIGKV', quality = 'high', seed = 'CIGKV
       origin: { x: REFINERY_FLARE.cx * S + REFINERY_FLARE.lx, y: REFINERY_FLARE.y, z: REFINERY_FLARE.cz * S + REFINERY_FLARE.lz },
     });
   } else if (world === 'Arukheea') {
+    const S = linearScaleFor(world); // Fase 12.4: linha da arrebentação ×√5 (193 → 432 m, junto ao anel do mar)
     for (let i = 0; i < spec.foamEmitters; i++) {
       const angle = (i / spec.foamEmitters) * Math.PI * 2 + 0.12;
-      plan.emitters.push({ kind: 'tideFoam', rate: spec.foamRate, angle, radius: 193 + (i % 2) * 4 });
+      plan.emitters.push({ kind: 'tideFoam', rate: spec.foamRate, angle, radius: (193 + (i % 2) * 4) * S });
     }
   }
   return plan;

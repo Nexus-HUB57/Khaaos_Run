@@ -39,8 +39,9 @@ if (typeof globalThis.document === 'undefined') {
   globalThis.document = { createElement() { return { width: 0, height: 0, getContext: () => ctx2d }; } };
 }
 
-const SPAWN = { x: -100, z: -60 };
-const AXIS = { x: 100 / Math.hypot(100, 60), z: 60 / Math.hypot(100, 60) };
+// Fase 12.4: spawn 5× (-224,-134), mesma fração do anel; eixo spawn→centro.
+const SPAWN = { x: -224, z: -134 };
+const AXIS = { x: 224 / Math.hypot(224, 134), z: 134 / Math.hypot(224, 134) };
 const byName = (scene, name) => {
   const found = [];
   scene.traverse((o) => { if (o.name === name) found.push(o); });
