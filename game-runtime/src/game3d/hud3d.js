@@ -56,6 +56,16 @@ export function shieldExpiredStatusText({ shieldShown, ended, spectating, combat
   return 'COMBATE LIVRE // RING';
 }
 
+// HUD mobile (veredito G100 2026-12-17, "rastreador fantasma"): o
+// minimapa desenhava o mundo inteiro — 914 m em 104 px virava poeira
+// de pontos ilegível. Agora é RADAR centrado no jogador: janela de
+// 480 m de diâmetro (contatos/loot/terminais legíveis); a leitura
+// completa do ring continua no mapa tático (tecla M, F40).
+export const MINIMAP_VIEW_M = 480;
+export function minimapViewM(worldM) {
+  return worldM > 0 ? Math.min(worldM, MINIMAP_VIEW_M) : MINIMAP_VIEW_M;
+}
+
 export class HUD {
   constructor({ sim, seed, onEntry, onRestart, onReplayExport }) {
     this.sim = sim; this.seed = seed;
@@ -750,9 +760,11 @@ export class HUD {
     ctx.clearRect(0, 0, size, size);
     ctx.save();
     ctx.translate(size / 2, size / 2);
-    // Fase 12 — o radar cobre o mundo (420 m na escala 1×; 914 m no CIGKV).
+    // Radar centrado no jogador (janela ≤480 m — ver minimapViewM):
+    // o mundo desliza sob a seta fixa no centro, como no FreeFire.
     const worldM = (this.sim.world?.size ?? 400) + 20;
-    const scale = size / worldM; // mundo 400m na escala 1×
+    const viewM = minimapViewM(worldM);
+    const scale = size / viewM;
     // F39 — TINT SAZONAL POR ESTAÇÃO: o radar obedece ao CALENDÁRIO (mesma
     // fonte da vinheta — seasonIndexFor). Semáforos funcionais (terminais,
     // loot, recon, jogador, anéis) NUNCA mudam — a estação tinge só as
@@ -766,17 +778,27 @@ export class HUD {
     // fundo
     ctx.fillStyle = 'rgba(10,10,16,.72)';
     ctx.fillRect(-size / 2, -size / 2, size, size);
-    // grid — cor da ESTAÇÃO (antes roxo fixo)
+    // grid do MUNDO (50 m) deslizando com a janela — cor da ESTAÇÃO
     ctx.strokeStyle = tint.grid; ctx.lineWidth = 1;
-    const gridHalf = Math.floor((worldM / 2 - 10) / 50) * 50;
-    for (let g = -gridHalf; g <= gridHalf; g += 50) {
-      ctx.beginPath(); ctx.moveTo(g * scale, -size / 2); ctx.lineTo(g * scale, size / 2); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-size / 2, g * scale); ctx.lineTo(size / 2, g * scale); ctx.stroke();
+    const gridFrom = Math.floor((p.x - viewM / 2) / 50) * 50;
+    for (let g = gridFrom; g <= p.x + viewM / 2; g += 50) {
+      const x = (g - p.x) * scale;
+      ctx.beginPath(); ctx.moveTo(x, -size / 2); ctx.lineTo(x, size / 2); ctx.stroke();
+    }
+    const gridFromZ = Math.floor((p.z - viewM / 2) / 50) * 50;
+    for (let g = gridFromZ; g <= p.z + viewM / 2; g += 50) {
+      const y = (g - p.z) * scale;
+      ctx.beginPath(); ctx.moveTo(-size / 2, y); ctx.lineTo(size / 2, y); ctx.stroke();
     }
     // véu da estação sobre fundo+grade (ANTES dos marcadores funcionais —
     // alpha ≤ .12: leitura tática preservada, temporada presente)
     ctx.fillStyle = tint.overlay;
     ctx.fillRect(-size / 2, -size / 2, size, size);
+    // anel de alcance do radar (borda da janela de 480 m)
+    ctx.strokeStyle = 'rgba(200,255,61,.28)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(0, 0, size / 2 - 1, 0, 7); ctx.stroke();
+    // daqui em diante, coordenadas do mundo com o jogador no centro
+    ctx.translate(-p.x * scale, -p.z * scale);
     // anel alvo (tracejado) + atual
     ctx.setLineDash([4, 4]);
     ctx.strokeStyle = 'rgba(255,107,44,.75)';
@@ -798,9 +820,12 @@ export class HUD {
     for (const bot of s.bots) if (bot.alive && (bot.revealedTicks > 0 || bot.revealed)) {
       ctx.beginPath(); ctx.arc(bot.x * scale, bot.z * scale, 3.5, 0, Math.PI * 2); ctx.fill();
     }
-    // loot
-    ctx.fillStyle = 'rgba(66,217,222,.8)';
-    for (const i of s.loot) if (i.active) ctx.fillRect(i.x * scale - 1, i.z * scale - 1, 2, 2);
+    // loot — só o da janela do radar (o resto é a poeira do "fantasma")
+    ctx.fillStyle = 'rgba(66,217,222,.85)';
+    for (const i of s.loot) {
+      if (!i.active || Math.abs(i.x - p.x) > viewM / 2 || Math.abs(i.z - p.z) > viewM / 2) continue;
+      ctx.fillRect(i.x * scale - 1.5, i.z * scale - 1.5, 3, 3);
+    }
     // jogador (seta com rotação do yaw) — Task 62: aponta a direção de mira
     ctx.save();
     ctx.translate(p.x * scale, p.z * scale);
