@@ -17,6 +17,7 @@
 // do circlePushAabb. Círculos grandes viram cruz de dois retângulos
 // (octógono grosseiro). Plataformas/degraus viram `floors` pisáveis.
 import { districtDressing, SOLID_DRESSING_TYPES, DRESSING_SCALE } from './districtsPlan.js';
+import { CIGKV_OFFICER_VILLAGE_PLAN, cigkvVillagePoint } from './officerVillagePlan.js';
 import { ghostTownPlacements, SOLID_GHOST_TYPES } from './ghostTownPlan.js';
 import { priadusSwampPlacements, SOLID_SWAMP_TYPES } from './priadusSwampPlan.js';
 import { naturePlacements, natureCounts, NATURE_LOW } from './naturePlan.js';
@@ -522,6 +523,49 @@ export function deriveSolidColliders(layout, scenario) {
     }
     for (const [cx, cz] of [[-10, 311], [13, 307], [-12, 300], [18, 297], [-2, 290], [12, 289]]) {
       addRect('hero', 'crate', cx, cz, 1.42, 1.42, cx < 5 ? 0.28 : -0.22, 0, 1.42);
+    }
+    // F5 — rua da vila dos oficiais (cânone RTF, gap G6): colliders dos
+    // elementos novos derivados do MESMO plano puro do visual
+    // (worldmarks3d) — pernas + plataforma pisável + escada da torre de
+    // sucata, cavalete da caixa d'água e postes do portão. Casas já têm
+    // collider pelo dressing sólido dirigido; cercas de quintal sem
+    // collider, como a officerfence do kit (leitura visual do perímetro,
+    // não bloqueia rota). Postes/painéis do Armory Hub (#569, ainda não
+    // mergeado) NÃO entram aqui: collider sem visual seria parede
+    // invisível se esta frente mergear primeiro — dependência declarada
+    // no PR, entra na frente que rebasear por último.
+    {
+      const plan = CIGKV_OFFICER_VILLAGE_PLAN;
+      const yaw = Math.atan2(plan.dir.x, plan.dir.z);
+      const frameAt = (t, side) => {
+        const p = cigkvVillagePoint(plan, t, side);
+        return { x: p.x, z: p.z, rot: yaw };
+      };
+      const tw = plan.tower;
+      const legOff = tw.footprint / 2 - .25;
+      const tf = frameAt(tw.t, tw.side);
+      // frame local: x = -side, z = ao longo da rua (convenção do visual)
+      for (const lx of [-legOff, legOff]) for (const lz of [-legOff, legOff]) {
+        rectIn('hero', 'villageTowerLeg', tf, lx, lz, .3, .3, 0, tw.platformY);
+      }
+      floorIn('hero', 'villageTowerPlatform', tf, 0, 0,
+        tw.footprint + .7, tw.footprint + .7, tw.platformY + .18);
+      // escada da rua (side+ ⇒ local x negativo) até a plataforma
+      const railOff = (tw.footprint + .7) / 2 - .06;
+      for (let i = 0; i < 9; i++) {
+        const f = i / 8;
+        floorIn('hero', 'villageTowerStair', tf,
+          -(railOff + 2.6 * (1 - f)), 0, .5, 1.15, .4 + f * (tw.platformY - .15));
+      }
+      // caixa d'água: cavalete sólido sob o tanque
+      const tankF = frameAt(tw.t + 4.6, tw.side - 1.2);
+      rectIn('hero', 'villageWaterTank', tankF, 0, 0, 1.9, 1.9, 0, 2.6);
+      circleIn('hero', 'villageWaterTankTop', tankF, 0, 0, 1.05, 2.6, 4.1);
+      // postes do portão da rua
+      for (const s of [1, -1]) {
+        const gf = frameAt(plan.gate.t, s * plan.gate.halfSpan);
+        rectIn('hero', 'villageGatePost', gf, 0, 0, .3, .3, 0, plan.gate.height);
+      }
     }
   } else if (scenario.id === 'Barburhen') {
     const S = Math.sqrt(5);
