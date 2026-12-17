@@ -58,6 +58,7 @@ import { frustumPrism } from './prisms3d.js';
 import { propagateNoCull } from './cull3d.js'; // Fase 2.1 — marcos heróis nunca são cullados (item 3)
 import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo
 import { CIGKV_OFFICER_VILLAGE_PLAN, cigkvVillagePoint } from './officerVillagePlan.js'; // F5 — rua da vila dos oficiais (plano puro, mesmo pack)
+import { buildCigkvTrenches } from './trenches3d.js'; // Frente B — trincheiras do CIGKV (builder próprio, mesmo pack)
 
 const RING_MIN = 205, RING_MAX = 340;
 
@@ -1068,6 +1069,12 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
       group.add(im);
     }
   }
+  // Frente B (2026-12-17) — TRINCHEIRAS do CIGKV: builder próprio
+  // (trenches3d.js + plano puro trenchPlan.js), chamado aqui depois do
+  // propagateNoCull como a rua da vila — família dentro da arena,
+  // cullável por linha (3 draws/linha, raio 80 m), colliders em
+  // colliders3d a partir do mesmo plano. Sem PointLight novo.
+  Object.assign(counts, buildCigkvTrenches(group));
   return { counts, animators: [beaconPulse(beacons, hazard), holoPulse(holoMat), ...(hubPanelMat ? [holoPulse(hubPanelMat)] : [])] };
 }
 
