@@ -40,19 +40,19 @@ if (typeof globalThis.document === 'undefined') {
   globalThis.document = { createElement() { return { width: 0, height: 0, getContext: () => ctx2d }; } };
 }
 
-test('Fase 12.1 SSOT: Barburhen 5× área; anel 380, colapso 94; Arukheea 1× intacta', () => {
+test('Fase 12.1 SSOT: Barburhen 5× área; anel 380, colapso 94; Arukheea 5× (12.4)', () => {
   // Fases 12.2/12.3: Priadus e Ckesalth também 5× (re-pins registrados)
-  assert.deepEqual(WORLD_AREA_SCALE, { CIGKV: 5, Barburhen: 5, Priadus: 5, Ckesalth: 5, Arukheea: 1 });
+  assert.deepEqual(WORLD_AREA_SCALE, { CIGKV: 5, Barburhen: 5, Priadus: 5, Ckesalth: 5, Arukheea: 5 });
   assert.ok(Math.abs(linearScaleFor('Barburhen') - SQRT5) < 1e-9);
   assert.equal(arenaRingStartFor('Barburhen'), 380, 'anel 170 → 380 m');
   assert.equal(arenaRingFloorFor('Barburhen'), 94, 'colapso 42 → 94 m');
-  // Fase 12.3: Ckesalth 5× (anel 380, arena 894); Arukheea segue 1× até a 12.4
+  // Fases 12.3/12.4: Ckesalth e Arukheea 5× (anel 380, arena 894) — re-pin 12.4
   assert.ok(Math.abs(linearScaleFor('Ckesalth') - SQRT5) < 1e-9, 'Ckesalth linear √5 (12.3)');
   assert.equal(arenaRingStartFor('Ckesalth'), 380, 'Ckesalth anel 170 → 380 m (12.3)');
   assert.equal(getWorldLayout('F121', 'Ckesalth').size, 894, 'Ckesalth arena 894 m (12.3)');
-  assert.equal(linearScaleFor('Arukheea'), 1, 'Arukheea segue 1×');
-  assert.equal(arenaRingStartFor('Arukheea'), 170);
-  assert.equal(getWorldLayout('F121', 'Arukheea').size, 400, 'Arukheea segue 400 m');
+  assert.ok(Math.abs(linearScaleFor('Arukheea') - SQRT5) < 1e-9, 'Arukheea linear √5 (12.4)');
+  assert.equal(arenaRingStartFor('Arukheea'), 380, 'Arukheea anel 170 → 380 m (12.4)');
+  assert.equal(getWorldLayout('F121', 'Arukheea').size, 894, 'Arukheea arena 894 m (12.4)');
   assert.deepEqual(getWorldLayout('F121', 'Arukheea').spawnPoints, [], 'Arukheea sem spawn points canônicos nesta fase');
   assert.equal(getWorldLayout('F121', 'Arukheea').terminals.length, 3, 'Arukheea segue com 3 terminais');
 });

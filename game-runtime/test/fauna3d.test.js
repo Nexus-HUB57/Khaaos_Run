@@ -131,14 +131,15 @@ test('fauna: ZERO impacto em gameplay — nenhum collider novo', () => {
   }
 });
 
-test('fauna: tubarões patrulham FORA da arena (anel marítimo ≥ 200 m)', () => {
+test('fauna: tubarões patrulham FORA da arena (anel marítimo 5× ≥ 440 m)', () => {
   const arukheea = build('FAUNA-SEA', 'Arukheea');
   const sharks = arukheea.userData.fauna.placements.filter((p) => p.kind === 'shark');
   assert.ok(sharks.length >= 3);
   for (const s of sharks) {
     const dist = Math.hypot(s.x, s.z);
-    assert.ok(dist >= 200, `tubarão a ${Math.round(dist)} m do centro — fora da área jogável`);
-    assert.ok(dist <= 275, 'e dentro do anel marítimo dos marcos (205–340)');
+    // Fase 12.4: anel marítimo escalou ×√5 (205–268 → 458–599 m)
+    assert.ok(dist >= 440, `tubarão a ${Math.round(dist)} m do centro — fora da área jogável 5×`);
+    assert.ok(dist <= 620, 'e dentro do anel marítimo dos marcos (425–805)');
   }
 });
 

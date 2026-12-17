@@ -60,10 +60,10 @@ test('F61 · arenaRadiusFor projeta fração sobre [floor, start] DO MUNDO (Fase
   assert.ok(Math.abs(arenaRadiusFor('Barburhen', 2) - (94 + .4 * 286)) < 1e-9);
   // Fase 12.2: Priadus 5× área — fase 2 = 94 + (750/1750)×286
   assert.ok(Math.abs(arenaRadiusFor('Priadus', 2) - (94 + (750 / 1750) * 286)) < 1e-9);
-  // Fase 12.3: Ckesalth 5× área — fase 2 = 94 + (800/2000)×286 = 208.4; Arukheea 1×
+  // Fases 12.3/12.4: Ckesalth e Arukheea 5× área — fase 2 Ckesalth = 94 + (800/2000)×286 = 208.4
   assert.ok(Math.abs(arenaRadiusFor('Ckesalth', 2) - (94 + (800 / 2000) * 286)) < 1e-9);
   assert.equal(arenaRingStartFor('Ckesalth'), 380, 'Ckesalth anel 380 (12.3)');
-  assert.equal(arenaRingStartFor('Arukheea'), 170, 'Arukheea anel 170 intacto');
+  assert.equal(arenaRingStartFor('Arukheea'), 380, 'Arukheea anel 380 (12.4)');
 });
 
 test('F61 · scheduleFor: janelas contíguas 0/120/240/360/480 e contínuas', () => {

@@ -575,18 +575,19 @@ function windowBandMaterials(scenarioId = 'CIGKV', anchorKey = '') {
   const broken = scenarioId === 'Barburhen'; // cidade fantasma: sem janela acesa
   const abandoned = scenarioId === 'CIGKV'; // vila militar abandonada, dia claro
   const desert = scenarioId === 'Ckesalth'; // CKESALTH REALISMO: meio-dia, sol branco
-  const variant = (broken || abandoned || desert) ? weatheredVariantIndex(`facade:${anchorKey}`, 4) : 0;
-  const key = broken ? `broken:${variant}` : abandoned ? `abandoned:${variant}` : desert ? `desert:${variant}` : 'lit';
+  const harbor = scenarioId === 'Arukheea'; // ARUKHEEA REALISMO: porto cinza, sem janela acesa (luz perpétua é local à prisão)
+  const variant = (broken || abandoned || desert || harbor) ? weatheredVariantIndex(`facade:${anchorKey}`, 4) : 0;
+  const key = broken ? `broken:${variant}` : abandoned ? `abandoned:${variant}` : desert ? `desert:${variant}` : harbor ? `harbor:${variant}` : 'lit';
   if (_winMatsByKind.has(key)) return _winMatsByKind.get(key);
   const base = windowsTexture({
-    broken, mode: abandoned ? 'abandoned' : desert ? 'desert' : null,
+    broken, mode: abandoned ? 'abandoned' : desert ? 'desert' : harbor ? 'harbor' : null,
     seed: `${scenarioId.toLowerCase()}:facade:${variant}`,
   });
   const mats = [0.6, 1.4, 2.6].map((rep) => {
     const map = base.clone(); map.needsUpdate = true;
     map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(rep, 1);
     // Sem emissive em dia claro/abandono/meio-dia: janela acesa era xadrez.
-    if (broken || abandoned || desert) return new THREE.MeshStandardMaterial({ map, roughness: abandoned ? .68 : desert ? .88 : .92, metalness: abandoned ? .08 : 0 });
+    if (broken || abandoned || desert || harbor) return new THREE.MeshStandardMaterial({ map, roughness: abandoned ? .68 : desert ? .88 : harbor ? .74 : .92, metalness: abandoned ? .08 : harbor ? .06 : 0 });
     const em = map.clone(); em.needsUpdate = true; em.repeat.set(rep, 1);
     return new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: '#ffd28a', emissiveIntensity: .5, roughness: .8 });
   });
@@ -627,6 +628,23 @@ function buildFacades(scene, layout, shellSet = null, scenarioId = 'CIGKV') {
     pipeM = weatheredTint(heatFam[2], '#7a6a54', { rough: .66, metal: .38 });
     tankM = weatheredTint(heatFam[3], '#9a8a72', { rough: .7, metal: .34 });
     frameM = weatheredTint(heatFam[1], '#5c5042', { rough: .74, metal: .3 });
+  }
+  if (scenarioId === 'Arukheea') {
+    // ARUKHEEA REALISMO: relevo da fachada em metal enferrujado pelo sal
+    // e porta de madeira encharcada — nada de caixa lisa colada no muro
+    const saltMetalFam = weatheredFamily({
+      kind: 'saltmetal', base: '#a89c90', size: 256, variants: 4, repeatX: 1.4,
+      featureScale: 1, rough: .7, metal: .34, seedPrefix: 'arukheea',
+    });
+    const woodFam = weatheredFamily({
+      kind: 'wood', base: '#e2d8c8', size: 256, variants: 4, repeatX: 1.4,
+      featureScale: 1, rough: .95, seedPrefix: 'arukheea',
+    });
+    doorM = weatheredTint(woodFam[0], '#4e3a22', { rough: .92, metal: 0 });
+    acM = weatheredTint(saltMetalFam[1], '#8a929a', { rough: .7, metal: .3 });
+    pipeM = weatheredTint(saltMetalFam[2], '#6a5a4a', { rough: .72, metal: .32 });
+    tankM = weatheredTint(saltMetalFam[3], '#7d6a54', { rough: .74, metal: .3 });
+    frameM = weatheredTint(saltMetalFam[1], '#454a4e', { rough: .74, metal: .3 });
   }
   const rng = new SeededRng(`${layout.seed}:facades`);
   const facades = new THREE.Group();
@@ -1589,6 +1607,43 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
     containerWeathered = ['#a06844', '#6b6252', '#7d6a4a', '#5c564c']
       .map((color) => tinted(heatFam, color));
     scene.userData.weathering = { world: 'Ckesalth', size: w.size, variants: w.variants, featureScale: w.featureScale };
+  }
+  if (scenario.id === 'Arukheea') {
+    // ARUKHEEA REALISMO (Fase 12.4): mesma gramática de Barburhen/CIGKV/
+    // Ckesalth com identidade da ilha-prisão — pedra/concreto com salitre
+    // e musgo de base, metal de porto enferrujado pelo sal, rocha
+    // costeira molhada nas ruínas e fachada de porto SEM janela acesa
+    // (a luz perpétua do Sol da Noite é local aos holofotes da prisão;
+    // o emissive histórico era o xadrez do W4). UV em metros (meterUV).
+    const w = q.weathering ?? { size: 256, variants: 4, featureScale: 1 };
+    const fam = (kind, base, repeatX, extra = {}) => weatheredFamily({
+      kind, base, size: w.size, variants: w.variants, repeatX,
+      featureScale: w.featureScale, seedPrefix: 'arukheea', ...extra,
+    });
+    const tinted = (family, color, extra) => family.map((m) => weatheredTint(m, color, extra));
+    const saltStoneFam = fam('saltstone', '#9a9a94', 1, { rough: .93 });
+    const wetRockFam = fam('wetrock', '#6a7278', 1, { rough: .62 });
+    const saltMetalFam = fam('saltmetal', '#a89c90', 1.8, { rough: .7, metal: .34 });
+    const thatchFam = fam('thatch', '#c9b183', 1.4, { rough: .96 });
+    mats.barrack = tinted(saltStoneFam, '#7d7d76');       // quartel da prisão em pedra salgada
+    mats.hangar = tinted(saltStoneFam, '#6e726e');
+    mats.tower = mats.wall = saltStoneFam;                 // torre/muro da prisão
+    mats.barrier = tinted(saltStoneFam, '#8a8a84');
+    mats.ruin = tinted(wetRockFam, '#5c6468', { rough: .68 }); // ruína de rocha costeira molhada
+    mats.warehouse = mats.silo = tinted(saltMetalFam, '#6a7076', { rough: .66, metal: .36 });
+    mats.depot = tinted(saltMetalFam, '#8a5a3a', { rough: .74, metal: .3 });
+    mats.pavilion = tinted(thatchFam, '#8a7444', { rough: .96, metal: 0 });
+    for (const entry of [mats.barrack, mats.hangar, mats.tower, mats.barrier, mats.ruin]) {
+      for (const m of entry) m.userData.meterUV = true;
+    }
+    mats.building = Array.from({ length: w.variants }, (_, v) => {
+      const map = windowsTexture({ mode: 'harbor', seed: `arukheea:building:${v}` });
+      map.repeat.set(2, 1);
+      return new THREE.MeshStandardMaterial({ map, roughness: .76, metalness: .06 });
+    });
+    containerWeathered = ['#8a5a3a', '#46606e', '#4e6656', '#5c6066']
+      .map((color) => tinted(saltMetalFam, color));
+    scene.userData.weathering = { world: 'Arukheea', size: w.size, variants: w.variants, featureScale: w.featureScale };
   }
   // material (possivelmente família de variantes) resolvido por construção
   const matFor = (s, entry) => Array.isArray(entry)

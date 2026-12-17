@@ -145,7 +145,7 @@ export function buildTerrain(scenario, { segments = 96 } = {}) {
   // CIGKV REALISMO: tile de ~17,6 m (984/56) em vez de 29 m — o microdetalhe
   // de terra pisada/capim seco/lama úmida aparece ao olhar para baixo no
   // desembarque; vertex colors + cobertura quebram a repetição macro.
-  const mat = groundMaterial(scenario.id === 'Barburhen' ? 72 : scenario.id === 'CIGKV' ? 56 : scenario.id === 'Priadus' ? 64 : scenario.id === 'Ckesalth' ? 56 : 34, null, scenario.id); // PRIADUS/CKESALTH REALISMO: tile próximo (29 m lia chão pintado; no 5× vira ~17,6 m como o CIGKV)
+  const mat = groundMaterial(scenario.id === 'Barburhen' ? 72 : scenario.id === 'CIGKV' ? 56 : scenario.id === 'Priadus' ? 64 : scenario.id === 'Ckesalth' ? 56 : scenario.id === 'Arukheea' ? 56 : 34, null, scenario.id); // PRIADUS/CKESALTH/ARUKHEEA REALISMO: tile próximo (29 m lia chão pintado; no 5× vira ~17,6 m como o CIGKV)
   mat.vertexColors = true;
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;

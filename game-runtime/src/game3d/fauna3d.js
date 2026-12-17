@@ -53,7 +53,7 @@ import { SeededRng } from '../shared/rng.js';
 import { terrainHeightAt } from './terrain3d.js';
 import { createBrain, createFaunaContext } from './faunaAI3d.js';
 import { trainRoute, platformSlotPose, seedHashOf } from '../shared/zuTrain.js';
-import { convoySlotPose } from '../shared/zuConvoy.js'; // Ckesalth desembarca de COMBOIO (slot ≠ trem)
+import { convoySlotPose } from '../shared/zuConvoy.js'; // Ckesalth/Arukheea desembarcam de COMBOIO (slot ≠ trem)
 
 // distância ponto→AABB expandida (mesma matemática dos placements do dressing)
 function insideCollider(x, z, c, margin) {
@@ -171,16 +171,26 @@ export const FAUNA_PLAN = Object.freeze({
     // Areia (distrito dos bones/quicksand), o corpo do vultureScreech.
     vulture: { bands: 3, birdsPerBand: 3, districts: [3], roam: 24, orbit: 17, height: 28 },
   }),
+  // Fase 12.4 — Arukheea 5×: contagens sobem com a área (densidade não cai
+  // 5×; lição da #515) sem multiplicador de tamanho. Anel dos tubarões e
+  // órbita das gaivotas escalam ×√5 com o mar (205–268 → 458–599 m, fora
+  // do anel inicial de 380 m; órbita 130 → 290 m). As contagens também
+  // fecham o bind caça↔visual no Low (density .7, vitrine não é
+  // bindável): a sim spawna 4 caranguejos caçáveis (hunger3d/sim3d) e
+  // sobram 7−2=5 bindáveis — sem caça invisível no celular fraco.
+  // Gaivota 3 bandas: no Low restam 2 (vitrine do corredor + fundo
+  // costeiro canônico em órbita alta). Carnicenta 2 bandas sobre o
+  // Cemitério das Baleias (no Low, 1 — o círculo baixo canônico F48).
   Arukheea: Object.freeze({
-    shark: { count: 4, ringMin: 205, ringMax: 268 },
-    seagull: { bands: 2, birdsPerBand: 5, orbit: 130, height: 46 },
-    whaleSkeleton: { count: 2, districts: [2], roam: 24 },
-    // Costão / enseadas — caranguejos na linha d'água
-    crab: { count: 6, districts: [0, 1], roam: 14 },
+    shark: { count: 6, ringMin: 458, ringMax: 599 },
+    seagull: { bands: 3, birdsPerBand: 5, orbit: 290, height: 46 },
+    whaleSkeleton: { count: 3, districts: [2], roam: 30 },
+    // Costão / enseadas / marina — caranguejos na linha d'água
+    crab: { count: 10, districts: [0, 1, 3], roam: 18 },
     // F48 — README W4: "alimentos dos tubarões e AVES CARNICENTAS" — círculo
     // BAIXO e nervoso sobre o Cemitério das Baleias (diferente das gaivotas
     // altas: a carnicenta espera a carcaça, não o peixe).
-    carrionbird: { bands: 1, birdsPerBand: 4, districts: [2], roam: 22, orbit: 12, height: 17 },
+    carrionbird: { bands: 2, birdsPerBand: 4, districts: [2], roam: 26, orbit: 12, height: 17 },
   }),
 });
 
@@ -531,6 +541,86 @@ export function faunaPlacements(layout, scenarioId, { density = 1 } = {}) {
     for (const item of items) {
       if (item.showcase || item.band) continue;
       if (!['scorpion', 'locust', 'mosquito'].includes(item.kind)) continue;
+      if (rng.next() >= .6) continue;
+      for (let tries = 0; tries < 6; tries++) {
+        const p = at(70 + rng.next() * len * .55, (rng.next() * 2 - 1) * 38);
+        if (Math.hypot(p.x, p.z) > len * 1.1 || Math.hypot(p.x, p.z) < 55) continue;
+        if (((layout.placementColliders ?? layout.colliders) ?? []).some((c) => insideCollider(p.x, p.z, c, 2.5))) continue;
+        item.x = p.x; item.z = p.z;
+        item.homeR = Math.min(item.homeR ?? 16, 16);
+        item.corridor = Math.hypot(p.x - slot.x, p.z - slot.z);
+        break;
+      }
+    }
+  }
+
+  // Fase 12.4 — ARUKHEEA: vitrine do primeiro quadro ancorada no SLOT
+  // REAL do COMBOIO (convoySlotPose, caminhão 0/lugar 0 — mesma gramática
+  // provada em Ckesalth 12.3). Medido antes (1× e 5×): 0 fauna no cone
+  // retrato — gaivotas em órbita alta sobre o centro, caranguejos a
+  // ~440 m nos distritos, carnicentas sobre o Cemitério distante.
+  // Espécies só do cânone W4: caranguejos do costão perto (pinça/silhueta
+  // lateral, travessia de lado é a assinatura do caranguejo) e gaivota —
+  // fundo costeiro canônico de Arukheea (errata) — em voo baixo sobre o
+  // corredor, rumo à prisão. Tubarões seguem no mar (anel 458–599 m) e
+  // as carnicentas sobre o Cemitério das Baleias (F48): a vitrine soma,
+  // não rouba o cânone. Tamanho natural, sem multiplicador (#528).
+  if (scenarioId === 'Arukheea' && layout.playerSpawn) {
+    const slot = convoySlotPose(trainRoute(layout.playerSpawn, seedHashOf(layout.seed)), 0, 0, 0);
+    const len = Math.hypot(slot.x, slot.z) || 1;
+    const ux = -slot.x / len, uz = -slot.z / len, vx = -uz, vz = ux;
+    const at = (along, lateral) => ({
+      x: +(slot.x + ux * along + vx * lateral).toFixed(2),
+      z: +(slot.z + uz * along + vz * lateral).toFixed(2),
+    });
+    const losClear = (x, z) => !(layout.colliders ?? []).some((c) =>
+      (c.yMax ?? 99) > 1.6 && segmentHitsBox(slot.x, slot.z, x, z, c));
+    // [espécie, along, lateral, homeR] — caranguejo de 30 cm pede
+    // proximidade (7/10,5 m); cone retrato |ângulo| ≤ ~12°.
+    const showcase = [
+      ['crab', 7, -1.2, 2.0], ['crab', 10.5, 1.8, 3.0],
+    ];
+    const used = {};
+    for (const [kind, along, lateral, homeR] of showcase) {
+      const idx = used[kind] ?? 0;
+      used[kind] = idx + 1;
+      const item = items.filter((i) => i.kind === kind)[idx];
+      if (!item) continue;
+      let placed = null;
+      for (const dAlong of [0, 3, -3, 6, -5]) {
+        for (const dLat of [0, 1.5, -1.5, 3, -3]) {
+          const a = along + dAlong, l = lateral + dLat;
+          if (a < 6.5 || Math.abs(Math.atan2(l, a)) > 12 * Math.PI / 180) continue;
+          const p = at(a, l);
+          if (((layout.placementColliders ?? layout.colliders) ?? []).some((c) => insideCollider(p.x, p.z, c, 2.5))) continue;
+          if (!losClear(p.x, p.z)) continue;
+          placed = { ...p, along: a, lateral: l };
+          break;
+        }
+        if (placed) break;
+      }
+      const p = placed ?? { ...at(along, lateral), along, lateral };
+      item.x = p.x; item.z = p.z;
+      item.homeR = homeR; item.showcase = true; item.corridor = p.along;
+      // travessia lateral inicial: caranguejo cruza de lado pelo quadro
+      item.cross = at(p.along, -Math.sign(p.lateral || 1) * Math.max(2.5, homeR * .8));
+    }
+    // Gaivota em voo baixo sobre o corredor (elevação ~21°, dentro do
+    // meio-FOV vertical de 31°), envergadura natural — só a 1ª banda;
+    // as restantes seguem o fundo costeiro em órbita alta.
+    const band = items.find((i) => i.kind === 'seagull');
+    if (band) {
+      const p = at(34, -5);
+      band.x = p.x; band.z = p.z;
+      band.height = 13; band.orbit = 11;
+      band.showcase = true; band.corridor = 34;
+    }
+    // Presença no corredor desembarque→centro: ~60% dos caranguejos fora
+    // da vitrine sai dos centros de distrito distantes para o eixo que o
+    // jogador atravessa rumo à prisão (padrão Ckesalth/Barburhen).
+    for (const item of items) {
+      if (item.showcase || item.band) continue;
+      if (item.kind !== 'crab') continue;
       if (rng.next() >= .6) continue;
       for (let tries = 0; tries < 6; tries++) {
         const p = at(70 + rng.next() * len * .55, (rng.next() * 2 - 1) * 38);
@@ -1554,8 +1644,13 @@ export function buildFauna(scene, layout, scenario, q = {}) {
     } else if (item.kind === 'crab') {
       const body = buildCrab(rng);
       body.userData.species = 'crab';
+      // vitrine marcada (Fase 12.4): bindGameAnimals exclui showcase — sem
+      // a flag o caranguejo do primeiro quadro viraria caça da sim
+      body.userData.showcase = !!item.showcase;
+      if (item.showcase) addContactShadow(body, .3);
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
+      if (item.showcase) attachContactShadow(body, .55);
       const brain = createBrain('crab', {
         x: item.x, z: item.z, homeX: item.x, homeZ: item.z, homeR: item.homeR,
         seed: rng.next() * 1000,
