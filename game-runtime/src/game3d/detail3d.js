@@ -173,13 +173,27 @@ export function propPlacements(layout, { seed = 'props', density = 1 } = {}) {
   const free = (x, z, m = 1.1) => colliders.every(c => x < c.minX - m || x > c.maxX + m || z < c.minZ - m || z > c.maxZ + m);
   const lootClear = (x, z) => (layout.lootSpots || []).every(l => Math.hypot(x - l.x, z - l.z) > 3.2);
   const out = [];
-  const push = (type, x, z, rot, s = 1) => {
+  const push = (type, x, z, rot, s = 1, minGap = 2.4) => {
     // Fase 12: props de via até a borda do mundo (196 na escala 1×; 443 no CIGKV).
     if (Math.abs(x) > (layout.size ?? 400) / 2 - 4 || Math.abs(z) > (layout.size ?? 400) / 2 - 4) return;
     if (!free(x, z) || !lootClear(x, z)) return;
-    if (out.some(p => Math.hypot(p.x - x, p.z - z) < 2.4)) return; // evita amontoado
+    if (out.some(p => Math.hypot(p.x - x, p.z - z) < minGap)) return; // evita amontoado
     out.push({ type, x: +x.toFixed(2), z: +z.toFixed(2), rot: +rot.toFixed(3), s: +s.toFixed(2) });
   };
+
+  // CIGKV — cluster hero do barril forjado (Forge3D #564) no PRIMEIRO
+  // QUADRO do pouso (veredito Lucas 2026-12-16: asset provado, mas os
+  // placements junk de beira de estrada não garantiam nenhum barril no
+  // caminho). 3 barris em pé a ~21–25 m à frente do spawn (0,335),
+  // 1–3 m à esquerda do eixo: dentro do meio-quadro em retrato a partir
+  // do slot real/TPS, sem ocluir a Torre (guarda em
+  // cigkv-primeiro-quadro.test.js). Sólidos: collider e troca pelo GLB
+  // forjado vêm de graça pelo mesmo caminho dos demais placements.
+  if (layout.scenarioId === 'CIGKV') {
+    push('barrel', 2, 312, .4, 1, .9);
+    push('barrel', 3.1, 310.7, 2.2, .95, .9);
+    push('barrel', 1.2, 310.2, 4.1, 1.05, .9);
+  }
 
   for (const seg of roads) {
     const len = Math.hypot(seg.x2 - seg.x1, seg.z2 - seg.z1);
