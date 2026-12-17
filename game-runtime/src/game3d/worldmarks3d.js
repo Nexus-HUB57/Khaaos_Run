@@ -51,7 +51,7 @@ import {
   bannerMaterial, camoMaterial, crackedGlassMaterial,
   signageAtlasTexture, holoStatsTexture,
 } from './textures3d.js';
-import { CIGKV_ARMORY_HUB_PLAN } from './districtsPlan.js'; // F1 — plano puro do Hub/sinalização
+import { CIGKV_ARMORY_HUB_PLAN } from './layout3d.js'; // F1 — plano puro do Hub/sinalização (pack-02: sem ciclo)
 import { Emitter, getSharedParticles, bindParticleTicker } from './particles3d.js';
 import { ambientTideY } from './hazards3d.js'; // Passo 3 — maré ambiente de Arukheea
 import { frustumPrism } from './prisms3d.js';
