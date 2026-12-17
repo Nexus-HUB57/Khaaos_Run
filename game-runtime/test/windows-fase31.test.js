@@ -127,6 +127,11 @@ test('room3d: MESMA leitura — bot estilhaça o vidro e fere pelo vão (autorit
   shooter.weapon = 'm4'; shooter.ammoMag = 999;
   let down = null, victimHurt = 0, minDist = Infinity;
   for (let i = 0; i < 600 && !(down && victimHurt > 0); i++) {
+    // F2 cânone (2026-12-17): com 15 ZEX a rota de patrulha da vítima muda
+    // e ela sai do vão/mata o atirador — o contrato aqui é a LOS da janela,
+    // então a vítima fica exposta e parada como o jogador da trilha sim.
+    victim.x = win.x - win.nx * 2.5; victim.z = win.z - win.nz * 2.5; victim.y = 0;
+    victim.cooldown = 9999; victim.ammoMag = 0;
     room.tick(DT);
     for (const e of room.drainEvents('viewer0')) {
       if (e.type === 'windowDown' && e.id === win.id) down = e;
