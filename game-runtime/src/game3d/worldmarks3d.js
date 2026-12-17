@@ -49,7 +49,9 @@ import {
   surfaceGrainTexture,
   mudMaterial, puddleMaterial, dirtRoadMaterial, crateTexture,
   bannerMaterial, camoMaterial, crackedGlassMaterial,
+  signageAtlasTexture, holoStatsTexture,
 } from './textures3d.js';
+import { CIGKV_ARMORY_HUB_PLAN } from './layout3d.js'; // F1 — plano puro do Hub/sinalização (pack-02: sem ciclo)
 import { Emitter, getSharedParticles, bindParticleTicker } from './particles3d.js';
 import { ambientTideY } from './hazards3d.js'; // Passo 3 — maré ambiente de Arukheea
 import { frustumPrism } from './prisms3d.js';
@@ -292,7 +294,7 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
     build(mudSpots, mudMaterial(2), 'cigkv-mud-patch');
     build(puddleSpots, puddleMaterial(), 'cigkv-puddle');
   };
-  const counts = { watchtowers: 0, targets: 0, masts: 0, armoryRing: 0, holowall: 0, officerHouses: 0, dirtRoad: 0, mudPatches: 0, puddles: 0, vitrineRing: 0, vitrineHolowall: 0, vitrineHouses: 0, vitrineRoad: 0, vitrineMudPatches: 0, vitrinePuddles: 0, vitrineRingCross: 0, vitrineHolowallCross: 0, commandTower: 0, commandTowerHolo: 0, commandTowerRing: 0, foregroundRoad: 0, foregroundHouses: 0, foregroundTents: 0, foregroundMasts: 0, foregroundBarriers: 0, foregroundCrates: 0, foregroundMudPatches: 0, foregroundPuddles: 0 };
+  const counts = { watchtowers: 0, targets: 0, masts: 0, armoryRing: 0, holowall: 0, officerHouses: 0, dirtRoad: 0, mudPatches: 0, puddles: 0, vitrineRing: 0, vitrineHolowall: 0, vitrineHouses: 0, vitrineRoad: 0, vitrineMudPatches: 0, vitrinePuddles: 0, vitrineRingCross: 0, vitrineHolowallCross: 0, commandTower: 0, commandTowerHolo: 0, commandTowerRing: 0, foregroundRoad: 0, foregroundHouses: 0, foregroundTents: 0, foregroundMasts: 0, foregroundBarriers: 0, foregroundCrates: 0, foregroundMudPatches: 0, foregroundPuddles: 0, armoryHub: 0, hubHoloPanels: 0, hubSign: 0, khaaosVilleArch: 0, sectorSigns: 0, perimeterSigns: 0 };
   // Fase 2 (P1) — PÁTIO DE ARMAMENTO: anel de energia CIANO (#00E5FF), a
   // assinatura do CIGKV. Anel no horizonte (r ≥ 190 m, fora da área jogável),
   // visível como marco nomeável sem HUD.
@@ -303,7 +305,7 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
   // exige a bíblia P1.
   const armorySpot = ringSpot(rng, 1.4, S);
   const armoryMat = M('#00E5FF', { emissive: '#00E5FF', ei: 1.4, rough: .3, metal: .2 });
-  const armoryRing = new THREE.Mesh(new THREE.TorusGeometry(10, .55, 8, 40), armoryMat);
+  const armoryRing = new THREE.Mesh(new THREE.TorusGeometry(10, .55, 6, 32), armoryMat);
   armoryRing.name = 'cigkv-armory-ring';
   armoryRing.position.set(armorySpot.x, 10, armorySpot.z);
   armoryRing.rotation.y = Math.atan2(-armorySpot.x, -armorySpot.z);
@@ -406,7 +408,7 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
   // a vitrine; o corredor estação→centro é livre de estruturas.
   const VITRINE_SPAWN = { ...scenario.playerSpawn }; // SCENARIOS.CIGKV.playerSpawn — Fase 12: (0, 335)
   const faceSpawn = (x, z) => Math.atan2(VITRINE_SPAWN.x - x, VITRINE_SPAWN.z - z);
-  const vitrineRing = new THREE.Mesh(new THREE.TorusGeometry(10, .55, 8, 40), armoryMat);
+  const vitrineRing = new THREE.Mesh(new THREE.TorusGeometry(10, .55, 6, 32), armoryMat);
   vitrineRing.name = 'cigkv-vitrine-ring';
   vitrineRing.position.set(-25, 10, VITRINE_SPAWN.z - 74);
   vitrineRing.rotation.y = faceSpawn(-25, VITRINE_SPAWN.z - 74);
@@ -419,7 +421,7 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
   // toro perpendicular, de QUALQUER direção horizontal um dos dois apresenta
   // ≥14 m de largura aparente (cos 45° × 20 m). Mesmo material/mesh, sem
   // collider — a vitrine SOMA, não substitui (regra dura Fase 2.3).
-  const vitrineRingCross = new THREE.Mesh(new THREE.TorusGeometry(10, .55, 8, 40), armoryMat);
+  const vitrineRingCross = new THREE.Mesh(new THREE.TorusGeometry(10, .55, 6, 32), armoryMat);
   vitrineRingCross.name = 'cigkv-vitrine-ring-cross';
   vitrineRingCross.position.copy(vitrineRing.position);
   vitrineRingCross.rotation.y = vitrineRing.rotation.y + Math.PI / 2;
@@ -567,7 +569,7 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
     counts.commandTowerHolo++;
   }
   // anel emissivo da coroa (horizontal, acima do telhado, cinto do holo)
-  const cmdRing = new THREE.Mesh(new THREE.TorusGeometry(4.8, .28, 8, 32), armoryMat);
+  const cmdRing = new THREE.Mesh(new THREE.TorusGeometry(4.8, .28, 6, 24), armoryMat);
   cmdRing.name = 'cigkv-vitrine-command-tower-ring';
   cmdRing.position.y = cmdH + 5.2;
   cmdRing.rotation.x = Math.PI / 2;
@@ -721,6 +723,149 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
     beacons.push(beacon);
     counts.masts++;
   }
+  // ARMORY HUB CIRCULAR + HOLO-STATS + LETREIROS NOMEADOS (cânone RTF,
+  // frente F1 2026-12-17 — gap G2): o Hub vira LUGAR sinalizado dentro do
+  // layout atual (sem re-layout macro ⅛/⅜/½, decisão posterior de Lucas):
+  // plataforma circular neutra ao redor do monolito ZEX, anel elevado
+  // ciano, 8 holowalls com estatísticas das armas voltadas p/ fora e p/
+  // dentro, letreiro "THE ARMORY HUB", arco "KHAAOS VILLE — Military
+  // Training Complex" no corredor estação→centro, placas dos 4 setores e
+  // 8 marcos nomeados nos acessos do PERÍMETRO (identidade na borda, não
+  // só no centro). Família inteira = 4 draws (sólido fundido, letreiros
+  // fundidos c/ atlas, painéis instanciados, anel ciano fundido), zero
+  // PointLight novo, holo ciano como acento sob a luz dourada (#556).
+  // Nomes *-vitrine-*: exceção nomeada do teste de marcos fora da área
+  // jogável — Hub/arco/placas vivem NA arena por design (identidade
+  // legível), como a vitrine do spawn; os marcos do anel não saem.
+  // Sem colliders novos (marco visual, padrão deste arquivo): postes do
+  // arco/placas são atravessáveis — collider é dependência declarada no
+  // PR p/ a frente dona de colliders3d.js, não toque fora do escopo.
+  let hubPanelMat = null;
+  {
+    const plan = CIGKV_ARMORY_HUB_PLAN;
+    const solidGeos = [], signGeos = [], cyanGeos = [];
+    const pushGeo = (list, geo, px, py, pz, rx = 0, ry = 0, rz = 0) => {
+      geo.applyMatrix4(new THREE.Matrix4().compose(
+        new THREE.Vector3(px, py, pz),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
+        new THREE.Vector3(1, 1, 1)));
+      list.push(geo);
+    };
+    const signRows = [
+      { title: plan.arch.sign, sub: plan.arch.signSub },
+      { title: plan.hub.sign, sub: plan.hub.signSub },
+      ...plan.sectorSigns.map((s) => ({ title: s.sign })),
+      { title: plan.perimeterSigns[0].sign },
+    ];
+    const rowOf = (title) => signRows.findIndex((r) => r.title === title);
+    // plano de letreiro com UV na linha do atlas; par frente/verso p/ o
+    // texto nunca ler espelhado de nenhum dos lados
+    const signPlane = (title, w, h, x, y, z, yaw) => {
+      const row = rowOf(title), n = signRows.length;
+      for (const flip of [0, Math.PI]) {
+        const geo = new THREE.PlaneGeometry(w, h);
+        const uv = geo.attributes.uv;
+        for (let i = 0; i < uv.count; i++) {
+          uv.setY(i, 1 - (row + 1 - uv.getY(i)) / n);
+        }
+        const a = yaw + flip;
+        pushGeo(signGeos, geo,
+          x + Math.sin(a) * .07, y, z + Math.cos(a) * .07, 0, a, 0);
+      }
+    };
+    const faceCenter = (x, z) => Math.atan2(-x, -z);
+    // --- Hub: plataforma circular + bases dos painéis + suportes do letreiro
+    pushGeo(solidGeos, new THREE.CylinderGeometry(plan.hub.platformR, plan.hub.platformR + .6, .22, 40),
+      plan.hub.x, .11, plan.hub.z);
+    for (let i = 0; i < plan.hub.panelCount; i++) {
+      const a = (i / plan.hub.panelCount) * Math.PI * 2 + Math.PI / plan.hub.panelCount;
+      const px = plan.hub.x + Math.cos(a) * plan.hub.panelR;
+      const pz = plan.hub.z + Math.sin(a) * plan.hub.panelR;
+      pushGeo(solidGeos, new THREE.BoxGeometry(2.2, .5, .8), px, .35, pz, 0, -a + Math.PI / 2, 0);
+    }
+    for (const sx of [-6, 6]) {
+      pushGeo(solidGeos, new THREE.BoxGeometry(.28, 2.6, .28),
+        sx, plan.hub.elevatedRingY + 1.1, plan.hub.elevatedRingR - .4);
+    }
+    signPlane(plan.hub.sign, 16, 2.4, 0, plan.hub.elevatedRingY + 2.4, plan.hub.elevatedRingR, 0);
+    counts.hubSign = 1;
+    // anel ciano de piso + anel elevado segmentado (leitura da vista de
+    // solo canônica: plataforma circular + anel flutuante + holo ciano)
+    pushGeo(cyanGeos, new THREE.RingGeometry(plan.hub.ringR - .8, plan.hub.ringR + .8, 40),
+      plan.hub.x, .24, plan.hub.z, -Math.PI / 2, 0, 0);
+    pushGeo(cyanGeos, new THREE.TorusGeometry(plan.hub.elevatedRingR, .3, 5, 40),
+      plan.hub.x, plan.hub.elevatedRingY, plan.hub.z, Math.PI / 2, 0, 0);
+    counts.armoryHub = 1;
+    // --- Arco KHAAOS VILLE no corredor estação→centro
+    for (const sx of [-plan.arch.halfSpan, plan.arch.halfSpan]) {
+      pushGeo(solidGeos, new THREE.BoxGeometry(1.1, plan.arch.height, 1.1),
+        plan.arch.x + sx, plan.arch.height / 2, plan.arch.z);
+      pushGeo(solidGeos, new THREE.BoxGeometry(2.0, .6, 2.0),
+        plan.arch.x + sx, .3, plan.arch.z);
+    }
+    pushGeo(solidGeos, new THREE.BoxGeometry(plan.arch.halfSpan * 2 + 2.2, 1.5, 1.0),
+      plan.arch.x, plan.arch.height - .4, plan.arch.z);
+    pushGeo(cyanGeos, new THREE.BoxGeometry(plan.arch.halfSpan * 2 + 2.2, .22, 1.06),
+      plan.arch.x, plan.arch.height - 1.28, plan.arch.z);
+    signPlane(plan.arch.sign, 17, 2.5, plan.arch.x, plan.arch.height - 2.6, plan.arch.z, 0);
+    counts.khaaosVilleArch = 1;
+    // --- Placas de setor + acessos do perímetro (poste + travessa fundidos)
+    const postSign = (s, w, h, y) => {
+      const yaw = faceCenter(s.x, s.z);
+      const bx = s.x - Math.sin(yaw) * .3, bz = s.z - Math.cos(yaw) * .3; // poste atrás da placa
+      pushGeo(solidGeos, new THREE.BoxGeometry(.32, y + h / 2, .32), bx, (y + h / 2) / 2, bz);
+      pushGeo(solidGeos, new THREE.BoxGeometry(w * .7, .24, .24), bx, y + h / 2 - .1, bz, 0, yaw, 0);
+      signPlane(s.sign, w, h, s.x, y, s.z, yaw);
+    };
+    for (const s of plan.sectorSigns) postSign(s, 11, 1.9, 3.9);
+    counts.sectorSigns = plan.sectorSigns.length;
+    for (const s of plan.perimeterSigns) postSign(s, 10, 1.8, 4.4);
+    counts.perimeterSigns = plan.perimeterSigns.length;
+    // --- 4 draws da família
+    const solid = new THREE.Mesh(mergeGeometries(solidGeos, false), concrete);
+    solid.name = 'cigkv-armory-hub-vitrine-solid';
+    solid.castShadow = true; solid.receiveShadow = true;
+    const signage = new THREE.Mesh(mergeGeometries(signGeos, false),
+      new THREE.MeshStandardMaterial({
+        map: signageAtlasTexture(signRows),
+        emissive: '#ffffff', emissiveMap: signageAtlasTexture(signRows),
+        emissiveIntensity: .55, roughness: .6, metalness: .15,
+      }));
+    signage.name = 'cigkv-armory-hub-vitrine-signage';
+    const cyan = new THREE.Mesh(mergeGeometries(cyanGeos, false), armoryMat);
+    cyan.name = 'cigkv-armory-hub-vitrine-cyan-ring';
+    for (const geos of [solidGeos, signGeos, cyanGeos]) for (const g of geos) g.dispose();
+    // holowalls de estatísticas: 8 painéis × frente/verso, 1 InstancedMesh
+    const panelMat = new THREE.MeshStandardMaterial({
+      map: holoStatsTexture(), emissive: '#ffffff', emissiveMap: holoStatsTexture(),
+      emissiveIntensity: .9, transparent: true, opacity: .94,
+      roughness: .3, metalness: .1,
+    });
+    const panels = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(plan.hub.panelW, plan.hub.panelH), panelMat, plan.hub.panelCount * 2);
+    panels.name = 'cigkv-armory-hub-vitrine-holo-panels';
+    {
+      const dummy = new THREE.Object3D();
+      let idx = 0;
+      for (let i = 0; i < plan.hub.panelCount; i++) {
+        const a = (i / plan.hub.panelCount) * Math.PI * 2 + Math.PI / plan.hub.panelCount;
+        const px = plan.hub.x + Math.cos(a) * plan.hub.panelR;
+        const pz = plan.hub.z + Math.sin(a) * plan.hub.panelR;
+        for (const flip of [0, Math.PI]) {
+          const yaw = Math.atan2(px - plan.hub.x, pz - plan.hub.z) + flip;
+          dummy.position.set(px + Math.sin(yaw) * .07, plan.hub.panelY, pz + Math.cos(yaw) * .07);
+          dummy.rotation.set(0, yaw, 0);
+          dummy.scale.setScalar(1);
+          dummy.updateMatrix();
+          panels.setMatrixAt(idx++, dummy.matrix);
+        }
+      }
+      panels.instanceMatrix.needsUpdate = true;
+    }
+    counts.hubHoloPanels = plan.hub.panelCount;
+    group.add(solid, signage, cyan, panels);
+    hubPanelMat = panelMat; // pulsa com o holowall (animador abaixo)
+  }
   // Fase 2.1 (item 3) — marcos de identidade NUNCA são cullados: o grupo
   // chama-se `world-marks:cigkv` (sem prefixo `shell:`) e os meshes ficam
   // abaixo de landmarkY (18 m), logo o passe de culling a 4 Hz os escondia
@@ -729,7 +874,7 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
   // O culling é para props anônimos, não para a identidade do mundo.
   // Posições mantidas fora da área jogável (r ≥ 190 m na escala 1×; r ≥ 441 m no CIGKV).
   propagateNoCull(group);
-  return { counts, animators: [beaconPulse(beacons, hazard), holoPulse(holoMat)] };
+  return { counts, animators: [beaconPulse(beacons, hazard), holoPulse(holoMat), ...(hubPanelMat ? [holoPulse(hubPanelMat)] : [])] };
 }
 
 // Fase 2 (P1) — holowall PULSA: brilho ciano respirando, para o marco ser
