@@ -11,6 +11,8 @@
 // completo (low ⊂ medium ⊂ high, mesmas posições).
 import { SeededRng } from '../shared/rng.js';
 import { roadSegments } from './detail3d.js';
+import { CIGKV_OFFICER_VILLAGE_PLAN, cigkvVillagePoint } from './officerVillagePlan.js';
+export { CIGKV_OFFICER_VILLAGE_PLAN, cigkvVillagePoint } from './officerVillagePlan.js';
 
 const PLAZA_R = 46;
 const MARGIN = 1.6;
@@ -84,7 +86,7 @@ const KITS = {
     0: { tent: 6, flagmast: 5, holowall: 8, patioring: 3, fanunit: 2 },   // Pátio de Armamento
     1: { tirerow: 6, bleacher: 4, tent: 4, flagmast: 4 },           // Proving Grounds
     2: { bleacher: 3, flagmast: 4, ancienttree: 10, boulder: 10, stream: 5, tent: 2 }, // Parque Abandonado
-    3: { fanunit: 4, officerhouse: 10, officerfence: 3, mudlane: 3, flagmast: 2 }, // Urbano Denso (F66/#523: vila dos oficiais, cercas e ruas de barro)
+    3: { fanunit: 4, officerhouse: 10, officerfence: 3, mudlane: 8, flagmast: 2 }, // Urbano Denso (F66/#523 vila; F5 cânone: rua dirigida — 8 patches de lama instanciados formam a via contínua, ver CIGKV_OFFICER_VILLAGE_PLAN)
     4: {},                                             // Terminal ZEX (praça limpa)
   },
   Barburhen: {
@@ -205,7 +207,21 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
   const bump = (k) => { counts[k] = (counts[k] ?? 0) + 1; };
 
   // aceitação com TODAS as garantias (bounds, colliders, loot, estradas, praça)
-  const accept = (x, z, r = 1) => {
+  // F5 (cânone RTF, gap G6): o corredor da rua da vila dos oficiais é
+  // RESERVADO no CIGKV — scatter de outros tipos (fanunit/flagmast do
+  // distrito 3) não nasce sobre a via/quintais; o placement dirigido da
+  // vila usa `acceptDirected` (mesmas garantias, sem a reserva).
+  const villageCorridor = scenario.id === 'CIGKV' ? CIGKV_OFFICER_VILLAGE_PLAN : null;
+  const inVillageCorridor = (x, z) => {
+    if (!villageCorridor) return false;
+    const { origin, dir, streetLength, corridorHalf } = villageCorridor;
+    const dx = x - origin.x, dz = z - origin.z;
+    const t = dx * dir.x + dz * dir.z;
+    const side = -dx * dir.z + dz * dir.x;
+    return t > -8 && t < streetLength + 8 && Math.abs(side) < corridorHalf;
+  };
+  const accept = (x, z, r = 1, directed = false) => {
+    if (!directed && inVillageCorridor(x, z)) return false;
     if (Math.abs(x) > bound - r || Math.abs(z) > bound - r) return false;
     if (Math.hypot(x, z) < PLAZA_R + r) return false;
     // PRIADUS REALISMO (diagnóstico visual 2026-12-15): spawn com visão
@@ -264,12 +280,77 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
     return placed;
   };
 
+  // F5 — VILA DOS OFICIAIS COMO RUA (cânone RTF, gap G6): placement
+  // DIRIGIDO no distrito 3 do CIGKV substituindo o scatter das casas/
+  // cercas/lama — duas fileiras de officerhouse frente a frente ao longo
+  // de uma mudlane contínua rumo ao canto SE (perímetro povoado, refino
+  // de Lucas 2026-12-17), cercas de quintal na linha da via e poças na
+  // lama (instanciadas pelo builder de patch existente). Contagens do kit
+  // intactas (10 casas sólidas invariantes, 3 cercas); só a lama sobe
+  // 3 → 9 patches instanciados (1 draw, prefixo por density espalha no
+  // low). Cada slot valida as MESMAS garantias do scatter (colliders/
+  // loot/estradas/spawn/praça/bounds); slot inválido desliza ao longo da
+  // rua e, no limite, cai no scatter — contagem sólida nunca quebra.
+  const placeOfficerVillage = (district, type, n) => {
+    const plan = CIGKV_OFFICER_VILLAGE_PLAN;
+    const at = (t, side) => cigkvVillagePoint(plan, t, side);
+    if (type === 'officerhouse') {
+      let placed = 0;
+      for (const slot of plan.houses.slice(0, n)) {
+        let done = false;
+        for (const dt of [0, 4, -4, 8, -8]) {
+          const p = at(slot.t + dt, slot.side);
+          if (!accept(p.x, p.z, 3.3, true)) continue;
+          // frente da casa (+z local) voltada para a rua
+          const front = { x: -Math.sign(slot.side) * -plan.dir.z, z: -Math.sign(slot.side) * plan.dir.x };
+          pushItem(type, p.x, p.z, Math.atan2(front.x, front.z), slot.s, slot.a);
+          placed++; done = true; break;
+        }
+        if (!done) placed += scatter(district, type, 1, { sMin: .95, sMax: 1.1, size: 3.3, gap: 14 });
+      }
+      return placed;
+    }
+    if (type === 'officerfence') {
+      let placed = 0;
+      for (const slot of plan.yardFences.slice(0, n)) {
+        const p = at(slot.t, slot.side);
+        if (!accept(p.x, p.z, 1.8, true)) continue;
+        pushItem(type, p.x, p.z, Math.atan2(plan.dir.x, plan.dir.z) + Math.PI / 2, 1, slot.a);
+        placed++;
+      }
+      return placed;
+    }
+    if (type === 'mudlane') {
+      let placed = 0;
+      for (const slot of plan.mudLane.slice(0, n)) {
+        const p = at(slot.t, slot.side ?? 0);
+        // patch de solo: bounds/praça/spawn + fora de estrutura; lama pode
+        // lamber loot/estrada (é chão, não corpo) — a via é a própria rua
+        if (Math.abs(p.x) > bound - 4 || Math.abs(p.z) > bound - 4) continue;
+        if (Math.hypot(p.x, p.z) < PLAZA_R + 4) continue;
+        if (layout.playerSpawn && Math.hypot(p.x - layout.playerSpawn.x, p.z - layout.playerSpawn.z) < 18) continue;
+        if (!free(p.x, p.z, 1)) continue;
+        pushPatch(type, p.x, p.z, slot.r, slot.rot, slot.sx);
+        placed++;
+      }
+      return placed;
+    }
+    return 0;
+  };
+
   const kit = KITS[scenario.id] ?? {};
   for (const [idx, recipe] of Object.entries(kit)) {
     const district = layout.districts[Number(idx)];
     if (!district) continue;
     for (const [type, count] of Object.entries(recipe)) {
       const n = count; // sólido invariante; não-sólido filtra no retorno (prefixo)
+      // F5: vila dos oficiais dirigida (só CIGKV distrito 3; demais mundos
+      // e tipos seguem o scatter histórico bit a bit)
+      if (scenario.id === 'CIGKV' && Number(idx) === 3
+        && (type === 'officerhouse' || type === 'officerfence' || type === 'mudlane')) {
+        placeOfficerVillage(district, type, n);
+        continue;
+      }
       if (PATCH_TYPES.has(type)) {
         // F66 — raio canônico por patch: o LAGO de Priadus precisa de espelho
         // grande (ilhotas dentro + pontes na borda); o LAGO SECO do Parque W1
@@ -601,3 +682,4 @@ export function cigkvSilhouetteKit(layout) {
   }
   return pieces;
 }
+

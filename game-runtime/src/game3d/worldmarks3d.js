@@ -57,6 +57,7 @@ import { ambientTideY } from './hazards3d.js'; // Passo 3 — maré ambiente de 
 import { frustumPrism } from './prisms3d.js';
 import { propagateNoCull } from './cull3d.js'; // Fase 2.1 — marcos heróis nunca são cullados (item 3)
 import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo
+import { CIGKV_OFFICER_VILLAGE_PLAN, cigkvVillagePoint } from './officerVillagePlan.js'; // F5 — rua da vila dos oficiais (plano puro, mesmo pack)
 
 const RING_MIN = 205, RING_MAX = 340;
 
@@ -145,8 +146,12 @@ function tower(group, mats, x, z, h = 9) {
     const a = face * Math.PI / 2;
     const fx = Math.sin(a) * 1.1, fz = Math.cos(a) * 1.1;
     for (const dir of [-1, 1]) {
-      add(steel, new THREE.BoxGeometry(.11, h * .72, .11),
+      // plano cruzado (F5, financiamento de tris): mesma silhueta a
+      // distância de marco, 4 tris em vez de 12 por contraventamento
+      add(steel, new THREE.PlaneGeometry(.11, h * .72),
         fx, h * .42, fz, Math.cos(a) * dir * .24, a, -Math.sin(a) * dir * .24);
+      add(steel, new THREE.PlaneGeometry(.11, h * .72),
+        fx, h * .42, fz, Math.cos(a) * dir * .24, a + Math.PI, -Math.sin(a) * dir * .24);
     }
   }
   add(concrete, new THREE.BoxGeometry(3.5, .28, 3.5), 0, h + .05, 0);
@@ -155,7 +160,7 @@ function tower(group, mats, x, z, h = 9) {
   add(concrete, cabinGeo, 0, h + 1.18, 0);
   // faixa de vidro da cabine (4 faces) + moldura inferior
   for (const [px, pz, ry] of [[0, 1.52, 0], [0, -1.52, Math.PI], [1.52, 0, Math.PI / 2], [-1.52, 0, -Math.PI / 2]]) {
-    add(glass, new THREE.BoxGeometry(2.35, .78, .05), px, h + 1.52, pz, 0, ry, 0);
+    add(glass, new THREE.PlaneGeometry(2.35, .78), px, h + 1.52, pz, 0, ry, 0);
     add(steel, new THREE.BoxGeometry(2.5, .1, .08), px, h + 1.08, pz, 0, ry, 0);
   }
   add(roofMat, frustumPrism({ wB: 3.5, wT: .45, lB: 3.5, lT: .45, h: 1.4 }), 0, h + 2.18, 0); // base do prisma no topo da cabine
@@ -242,8 +247,12 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
     const roofGeo = frustumPrism({ wB: 5.5, wT: 1.05, lB: 4.5, lT: 1.05, h: 1.6 });
     add(roofMats[variant % roofMats.length], roofGeo, 0, 3.0, 0, 0, 0, ruin ? .1 : 0); // base no topo do corpo (frustumPrism: base y=0)
     add(trimMat, new THREE.BoxGeometry(1.28, .16, 1.28), 0, 4.66, 0, 0, 0, ruin ? .1 : 0);
-    add(trimMat, new THREE.BoxGeometry(5.56, .13, .18), 0, 3.04, 2.2);
-    add(trimMat, new THREE.BoxGeometry(5.56, .13, .18), 0, 3.04, -2.2);
+    // beirais como planos cruzados (F5: financiamento de tris da rua da
+    // vila — mesma linha de sombra, 4 tris em vez de 12 por beiral)
+    add(trimMat, new THREE.PlaneGeometry(5.56, .18), 0, 3.04, 2.2);
+    add(trimMat, new THREE.PlaneGeometry(5.56, .18), 0, 3.04, 2.2, 0, Math.PI);
+    add(trimMat, new THREE.PlaneGeometry(5.56, .18), 0, 3.04, -2.2);
+    add(trimMat, new THREE.PlaneGeometry(5.56, .18), 0, 3.04, -2.2, 0, Math.PI);
     if (detail) {
       add(trimMat, new THREE.BoxGeometry(.18, .13, 4.56), 2.7, 3.04, 0);
       add(trimMat, new THREE.BoxGeometry(.18, .13, 4.56), -2.7, 3.04, 0);
@@ -251,7 +260,7 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
     // janelas frontais com caixilho, vidro de dia, peitoril e veneziana
     for (const wx of [-1.5, 1.5]) {
       add(trimMat, new THREE.BoxGeometry(.86, 1.02, .1), wx, 1.72, 2.03);
-      add(glassDay, new THREE.BoxGeometry(.68, .84, .05), wx, 1.72, 2.09);
+      add(glassDay, new THREE.PlaneGeometry(.68, .84), wx, 1.72, 2.09); // F5: vidro plano
       if (detail) add(trimMat, new THREE.BoxGeometry(.07, .84, .06), wx, 1.72, 2.12);
       add(foundationMat, new THREE.BoxGeometry(1.02, .1, .2), wx, 1.16, 2.08);
       if (detail) {
@@ -261,9 +270,9 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
     }
     // janela lateral + porta militar com moldura e maçaneta
     add(trimMat, new THREE.BoxGeometry(.1, .92, .8), 2.53, 1.72, -.7);
-    add(glassDay, new THREE.BoxGeometry(.05, .74, .62), 2.59, 1.72, -.7);
+    add(glassDay, new THREE.PlaneGeometry(.62, .74), 2.59, 1.72, -.7, 0, Math.PI / 2); // F5: vidro plano
     add(trimMat, new THREE.BoxGeometry(1.08, 2.22, .12), 0, 1.11, 2.03);
-    add(trimMat, new THREE.BoxGeometry(.9, 2.06, .07), 0, 1.03, 2.1, 0, ruin ? .16 : 0, 0);
+    add(trimMat, new THREE.PlaneGeometry(.9, 2.06), 0, 1.03, 2.1, 0, ruin ? .16 : 0, 0); // F5: porta plana
     add(trimMat, new THREE.BoxGeometry(.09, .09, .09), .32, 1.02, 2.17);
     // chaminé de tijolo gasto (tombada na ruína)
     add(chimneyMat, new THREE.BoxGeometry(.46, 1.05, .46), -1.55, 4.35, -.85, 0, 0, ruin ? .14 : .03);
@@ -277,7 +286,7 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
     const dummy = new THREE.Object3D();
     const build = (spots, mat, name) => {
       if (!spots.length) return;
-      const im = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 12), mat, spots.length);
+      const im = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 8), mat, spots.length); // F5: 8 seg financia tris, silhueta igual
       im.name = name;
       spots.forEach((sp, i) => {
         dummy.position.set(sp.x, sp.y, sp.z);
@@ -646,7 +655,7 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
     return im;
   };
   const mastSpots = [[-6, VITRINE_SPAWN.z - 37], [15, VITRINE_SPAWN.z - 39], [-17, VITRINE_SPAWN.z - 43], [24, VITRINE_SPAWN.z - 45]];
-  instanced(new THREE.CylinderGeometry(.09, .13, 7, 8), steel, mastSpots, 'cigkv-foreground-flagmast',
+  instanced(new THREE.CylinderGeometry(.09, .13, 7, 6), steel, mastSpots, 'cigkv-foreground-flagmast',
     ([mx, mz]) => { dummy.position.set(mx, 3.5, mz); dummy.rotation.set(0, faceSpawn(mx, mz), 0); dummy.scale.setScalar(1); });
   const bannerMat = (() => {
     const m = bannerMaterial('#14586b', '#aef2ff').clone();
@@ -697,13 +706,11 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
   const targetMat = weatheredTint(paintedFam[2 % paintedFam.length], '#d8d2c4');
   const ringMat = M('#c8ff3d', { emissive: '#c8ff3d', ei: .9 });
   const targetSpots = Array.from({ length: 6 }, () => ringSpot(rng, 1.4, S));
-  instanced(new THREE.CylinderGeometry(.1, .12, 2.2, 6), wood, targetSpots, 'cigkv-target-post',
+  instanced(new THREE.CylinderGeometry(.1, .12, 2.2, 5), wood, targetSpots, 'cigkv-target-post',
     (sp) => { dummy.position.set(sp.x, 1.1, sp.z); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); });
-  const boardGeo = new THREE.BoxGeometry(1.7, 1.7, .12);
-  scaleBoxUVs(boardGeo, 1.7, 1.7, .12, 6, { fullVertical: true });
-  instanced(boardGeo, targetMat, targetSpots, 'cigkv-target-board',
+  instanced(new THREE.PlaneGeometry(1.7, 1.7), targetMat, targetSpots, 'cigkv-target-board',
     (sp) => { dummy.position.set(sp.x, 2.6, sp.z); dummy.rotation.set(0, Math.atan2(-sp.x, -sp.z), 0); dummy.scale.setScalar(1); });
-  instanced(new THREE.BoxGeometry(.9, .9, .14), ringMat, targetSpots, 'cigkv-target-ring',
+  instanced(new THREE.PlaneGeometry(.9, .9), ringMat, targetSpots, 'cigkv-target-ring',
     (sp) => {
       const yaw = Math.atan2(-sp.x, -sp.z);
       dummy.position.set(sp.x + Math.sin(yaw) * .02, 2.6, sp.z + Math.cos(yaw) * .02);
@@ -715,9 +722,9 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
   const beacons = [];
   for (let i = 0; i < 3; i++) {
     const s = ringSpot(rng, 1.4, S);
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(.08, .16, 11, 6), steel);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(.08, .16, 11, 5), steel);
     mast.position.set(s.x, 5.5, s.z);
-    const beacon = new THREE.Mesh(new THREE.SphereGeometry(.2, 8, 6), beaconMat.clone());
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(.2, 6, 5), beaconMat.clone());
     beacon.position.set(s.x, 11.2, s.z);
     group.add(mast, beacon);
     beacons.push(beacon);
@@ -874,6 +881,193 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
   // O culling é para props anônimos, não para a identidade do mundo.
   // Posições mantidas fora da área jogável (r ≥ 190 m na escala 1×; r ≥ 441 m no CIGKV).
   propagateNoCull(group);
+  // F5 — RUA DA VILA DOS OFICIAIS (cânone RTF, gap G6): cercas remendadas
+  // contínuas dos quintais + torre de vigia de sucata + portão da rua,
+  // fundidos por material em 3 draws (madeira / metal enferrujado / lona-
+  // telhado). As casas e a lama com poças vivem no placement dirigido do
+  // districtsPlan (mesmo plano puro); aqui só o que o kit não tinha.
+  // DIFERENTE dos marcos acima, a família nasce DEPOIS do propagateNoCull:
+  // ela fica DENTRO da arena e é cullável como prop (110 m) — é assim que
+  // o centro/spawn não pagam nenhum draw pela vila (margem do low é de
+  // poucos draws; família financiada pelo rearranjo do scatter).
+  // Sem PointLight novo; colliders da torre/portão em colliders3d (cercas
+  // sem collider, como a officerfence do kit). Perímetro: a rua corre até
+  // ~(392,392) rumo ao canto SE — identidade também na borda do setor.
+  {
+    const plan = CIGKV_OFFICER_VILLAGE_PLAN;
+    const at = (t, side) => cigkvVillagePoint(plan, t, side);
+    const yaw = Math.atan2(plan.dir.x, plan.dir.z); // eixo da rua no frame local
+    const rustMat = weatheredTint(metalFam[2 % metalFam.length], '#8a5a3c', { rough: .82, metal: .18 });
+    const scrapCanvas = weatheredTint(canvasFam[1 % canvasFam.length], '#7a6a4e', { rough: .96 });
+    const parts = new Map();
+    const add = partAdder(parts);
+    // peça no frame da rua: (t ao longo, side perp., y) + rotação local
+    const addAt = (mat, geo, t, side, y, rx = 0, ry = 0, rz = 0) => {
+      const p = at(t, side);
+      add(mat, geo, p.x, y, p.z, rx, yaw + ry, rz);
+    };
+    // cercas de quintal: linhas contínuas nos dois lados com vão no portão
+    // de cada casa (t da casa ±3,4 no seu lado); postes tortos a cada 3 m,
+    // dois trilhos por trecho e chapas de sucata remendadas alternando
+    // ferrugem/lona — a cerca da referência é remendo, não grade nova.
+    for (const sideSign of [1, -1]) {
+      const side = sideSign * plan.fenceOffset;
+      const gaps = plan.houses.filter((h) => Math.sign(h.side) === sideSign)
+        .map((h) => [h.t - 3.4, h.t + 3.4]);
+      const inGap = (t) => gaps.some(([a, b]) => t > a && t < b);
+      // trechos contínuos entre vãos (t 2..142)
+      const runs = [];
+      let runStart = 2;
+      for (const [a, b] of [...gaps].sort((p, q) => p[0] - q[0])) {
+        if (a > runStart) runs.push([runStart, a]);
+        runStart = Math.max(runStart, b);
+      }
+      if (runStart < 142) runs.push([runStart, 142]);
+      for (const [a, b] of runs) {
+        const len = b - a;
+        if (len < 1.2) continue;
+        for (const ry of [.42, .86]) {
+          // trilho = plano vertical cruzado (4 tris; caixa custava 12)
+          addAt(trimMat, new THREE.PlaneGeometry(len, .07), (a + b) / 2, side, ry, 0, Math.PI / 2);
+          addAt(trimMat, new THREE.PlaneGeometry(len, .07), (a + b) / 2, side, ry, 0, -Math.PI / 2);
+        }
+        // chapas remendadas a cada ~9 m dentro do trecho
+        for (let t = a + 4.5; t < b - 1.4; t += 9) {
+          const k = Math.round(t / 9) + (sideSign > 0 ? 0 : 1);
+          addAt(k % 2 ? rustMat : scrapCanvas,
+            new THREE.PlaneGeometry(2.6, .78), t, side, .52, 0, Math.PI / 2, (k % 3 - 1) * .05);
+          addAt(k % 2 ? rustMat : scrapCanvas,
+            new THREE.PlaneGeometry(2.6, .78), t, side, .52, 0, -Math.PI / 2, (k % 3 - 1) * .05);
+        }
+      }
+      for (let t = 2; t <= 142; t += 4.5) {
+        if (inGap(t)) continue;
+        const tilt = ((Math.round(t * 7) % 5) - 2) * .035;
+        const postMat = Math.round(t / 4.5) % 3 === 0 ? rustMat : trimMat;
+        // poste = planos cruzados (4 tris; caixa custava 12) — a 4,5 m de
+        // passo a cerca remendada mantém o ritmo sem estourar o teto Low
+        addAt(postMat, new THREE.PlaneGeometry(.15, 1.18), t, side, .59, tilt, 0, -tilt);
+        addAt(postMat, new THREE.PlaneGeometry(.15, 1.18), t, side, .59, tilt, Math.PI / 2, -tilt);
+      }
+    }
+    // portão de entrada (t=0): dois postes remendados + verga torta
+    for (const s of [1, -1]) {
+      addAt(trimMat, new THREE.BoxGeometry(.22, plan.gate.height, .22),
+        plan.gate.t, s * plan.gate.halfSpan, plan.gate.height / 2, 0, 0, s * .03);
+      addAt(rustMat, new THREE.BoxGeometry(.3, .5, .06),
+        plan.gate.t, s * plan.gate.halfSpan, plan.gate.height - .55);
+    }
+    addAt(trimMat, new THREE.BoxGeometry(.14, .16, plan.gate.halfSpan * 2 + .8),
+      plan.gate.t, 0, plan.gate.height + .12, 0, Math.PI / 2, .02);
+    // torre de vigia de sucata (fim da rua, lado SW): pernas de madeira/
+    // metal com contraventamento, plataforma com guarda-corpo remendado,
+    // telhado de lona/chapa torto, escada para a rua e caixa d'água
+    // lateral — a torre das referências, não a watchtower genérica do anel.
+    const tw = plan.tower;
+    const legOff = tw.footprint / 2 - .25;
+    for (const lt of [-legOff, legOff]) for (const ls of [-legOff, legOff]) {
+      addAt(trimMat, new THREE.BoxGeometry(.24, tw.platformY, .24),
+        tw.t + lt, tw.side + ls, tw.platformY / 2, ls > 0 ? .04 : -.04, 0, lt > 0 ? -.04 : .04);
+    }
+    // contraventamento em X nas faces da rua e lateral (2 níveis)
+    for (const yBase of [.4, 2.7]) {
+      for (const ls of [-legOff, legOff]) {
+        addAt(rustMat, new THREE.PlaneGeometry(tw.footprint + .5, .1),
+          tw.t, tw.side + ls, yBase + 1.05, 0, Math.PI / 2, .62);
+        addAt(rustMat, new THREE.PlaneGeometry(tw.footprint + .5, .1),
+          tw.t, tw.side + ls, yBase + 1.05, 0, -Math.PI / 2, .62);
+        addAt(rustMat, new THREE.PlaneGeometry(tw.footprint + .5, .1),
+          tw.t, tw.side + ls, yBase + 1.05, 0, Math.PI / 2, -.62);
+        addAt(rustMat, new THREE.PlaneGeometry(tw.footprint + .5, .1),
+          tw.t, tw.side + ls, yBase + 1.05, 0, -Math.PI / 2, -.62);
+      }
+    }
+    // plataforma + guarda-corpo (vão na face da escada, side+)
+    addAt(trimMat, new THREE.BoxGeometry(tw.footprint + .7, .18, tw.footprint + .7),
+      tw.t, tw.side, tw.platformY + .09);
+    const railOff = (tw.footprint + .7) / 2 - .06;
+    for (const [rt, rs, along] of [[0, -railOff, true], [-railOff, 0, false], [railOff, 0, false]]) {
+      addAt(rustMat, new THREE.PlaneGeometry(tw.footprint + .7, .08),
+        tw.t + rt, tw.side + rs, tw.platformY + 1.02, 0, along ? 0 : Math.PI / 2);
+      addAt(rustMat, new THREE.PlaneGeometry(tw.footprint + .7, .08),
+        tw.t + rt, tw.side + rs, tw.platformY + 1.02, 0, along ? Math.PI : -Math.PI / 2);
+      addAt(scrapCanvas, new THREE.PlaneGeometry(tw.footprint + .7, .5),
+        tw.t + rt, tw.side + rs, tw.platformY + .55, 0, along ? 0 : Math.PI / 2);
+      addAt(scrapCanvas, new THREE.PlaneGeometry(tw.footprint + .7, .5),
+        tw.t + rt, tw.side + rs, tw.platformY + .55, 0, along ? Math.PI : -Math.PI / 2);
+    }
+    for (const pt of [-railOff, railOff]) for (const ps of [-railOff, railOff]) {
+      addAt(trimMat, new THREE.BoxGeometry(.12, 2.5, .12),
+        tw.t + pt, tw.side + ps, tw.platformY + 1.25);
+    }
+    // telhado de sucata: duas chapas inclinadas desencontradas
+    addAt(rustMat, new THREE.BoxGeometry(tw.footprint + .7, .07, 2.6),
+      tw.t, tw.side - 1.05, tw.platformY + 2.8, .42);
+    addAt(scrapCanvas, new THREE.BoxGeometry(tw.footprint + .5, .06, 2.4),
+      tw.t + .25, tw.side + 1.1, tw.platformY + 2.72, -.38, 0, .04);
+    // escada de madeira da rua (side+) até a plataforma: degraus + longarinas
+    const stairSteps = 9;
+    for (let i = 0; i < stairSteps; i++) {
+      const f = i / (stairSteps - 1);
+      addAt(trimMat, new THREE.PlaneGeometry(.46, 1.15),
+        tw.t, tw.side + railOff + 2.6 * (1 - f), .35 + f * (tw.platformY - .2), -Math.PI / 2);
+    }
+    for (const st of [-.62, .62]) {
+      addAt(trimMat, new THREE.PlaneGeometry(6.1, .16),
+        tw.t + st, tw.side + railOff + 1.3, tw.platformY / 2 + .1, 0, 0, 1.06);
+      addAt(trimMat, new THREE.PlaneGeometry(6.1, .16),
+        tw.t + st, tw.side + railOff + 1.3, tw.platformY / 2 + .1, 0, Math.PI, 1.06);
+    }
+    // caixa d'água lateral sobre cavalete (assinatura do assentamento)
+    const tankT = tw.t + 4.6, tankSide = tw.side - 1.2;
+    for (const lt of [-.8, .8]) for (const ls of [-.8, .8]) {
+      addAt(trimMat, new THREE.BoxGeometry(.16, 2.6, .16), tankT + lt, tankSide + ls, 1.3);
+    }
+    addAt(rustMat, new THREE.CylinderGeometry(1.05, 1.05, 1.5, 8), tankT, tankSide, 3.35);
+    addAt(scrapCanvas, new THREE.CylinderGeometry(.25, 1.12, .55, 8), tankT, tankSide, 4.35);
+    const family = new THREE.Group();
+    family.name = 'cigkv-village-street';
+    mergedParts(family, parts);
+    // meshes centrados no meio da rua com geometria relativa (não na
+    // origem): posição mundial honesta p/ cull/teste de marcos e esfera
+    // de bounding local à vila
+    const center = at(72, 0);
+    for (const mesh of family.children) {
+      mesh.geometry.translate(-center.x, 0, -center.z);
+      mesh.geometry.boundingSphere = null;
+      mesh.position.set(center.x, 0, center.z);
+    }
+    family.traverse((o) => { o.userData.villageStreet = true; });
+    group.add(family);
+    // poças espelhadas na via (referência nº 1 do cânone: lama refletindo
+    // o céu) — 1 draw instanciado com o puddleMaterial da vitrine, discos
+    // alongados no eixo da rua sobre a lama do placement dirigido
+    {
+      const spots = [];
+      for (let i = 0; i < 12; i++) {
+        const t = 8 + i * 12.2;
+        const side = ((i * 37) % 5 - 2) * 1.15;
+        spots.push({ t, side, rx: 1.5 + (i % 3) * .45, rz: 2.3 + (i % 4) * .5, rot: (i % 5) * .31 });
+      }
+      const im = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 10), puddleMaterial(), spots.length);
+      im.name = 'cigkv-village-puddles';
+      const dummy = new THREE.Object3D();
+      spots.forEach((sp, i) => {
+        const p = at(sp.t, sp.side);
+        dummy.position.set(p.x - center.x, .045 + i * .0006, p.z - center.z);
+        dummy.rotation.set(-Math.PI / 2, 0, -Math.PI / 4 + sp.rot);
+        dummy.scale.set(sp.rx, sp.rz, 1);
+        dummy.updateMatrix();
+        im.setMatrixAt(i, dummy.matrix);
+      });
+      im.instanceMatrix.needsUpdate = true;
+      im.position.set(center.x, 0, center.z);
+      im.receiveShadow = true;
+      im.renderOrder = 3;
+      im.userData.villageStreet = true;
+      group.add(im);
+    }
+  }
   return { counts, animators: [beaconPulse(beacons, hazard), holoPulse(holoMat), ...(hubPanelMat ? [holoPulse(hubPanelMat)] : [])] };
 }
 
