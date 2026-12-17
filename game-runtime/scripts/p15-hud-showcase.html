@@ -1,0 +1,102 @@
+<!doctype html>
+<!-- P1.5 — vitrine dev (evidência visual): HUD SEM COLISÕES.
+     Réplica do DOM do HUD (index.html) sobre o styles3d.css REAL.
+     Botões alternam ANTES (posições soltas pré-P1.5, via overrides)
+     e DEPOIS (zonas --hud-*). Redimensione a janela p/ 1366×768,
+     1920×1080 e 390×844. Serve via `npm run dev` em
+     /scripts/p15-hud-showcase.html — CSS real, fundo céu/cena simulado. -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Khaaos Run · P1.5 Showcase — HUD sem colisões</title>
+<link rel="stylesheet" href="../src/game3d/styles3d.css" />
+<style>
+  body { background: linear-gradient(180deg, #f2c48d 0%, #d98e5f 34%, #6b7a4a 62%, #33402a 100%); }
+  #rail { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 60; display: flex; gap: 6px; }
+  #rail button { font: 700 11px/1 monospace; letter-spacing: 1px; color: #e8e3d5;
+    background: rgba(16,12,26,.9); border: 1px solid rgba(122,90,158,.6);
+    border-radius: 4px; padding: 8px 12px; cursor: pointer; }
+  #rail button.on { border-color: #42d9de; color: #42d9de; }
+  /* ANTES: posições soltas que colidiam (pré-P1.5) */
+  body.antes .now-playing { top: 58px; left: 16px; height: auto; background: none; border: 0; color: rgba(255,255,255,.55); }
+  body.antes .feed-panel { top: 64px; }
+  body.antes .mission-panel { top: 300px; }
+  body.antes #killfeed { max-height: none; }
+  body.antes .perf-readout { left: auto; right: 14px; bottom: 12px; }
+  body.antes .vitals, body.antes .weapon-panel { background: none; border: 0; padding: 0; }
+  body.antes .vitality-row span { width: 18px; }
+  body.antes .controls-hint { bottom: 96px; background: none; border: 0; color: var(--muted); opacity: .75; max-width: none; }
+  body.antes .audio-toggle { color: var(--muted); background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.14); box-shadow: none; }
+</style>
+</head>
+<body>
+<header class="topbar3d">
+  <div class="brand"><span class="brand-mark">KR</span><div><strong>KHAAOS RUN</strong><small>CIGKV // Khaaos Ville</small></div></div>
+  <div class="match-state"><span class="live-dot"></span><span>EM SOLO</span><b id="matchClock">03:12</b>
+    <span class="alive-chip"><i>◇</i><b>13</b> VIVOS</span><span class="pulse-chip">PULSO 01</span></div>
+  <div class="seed-box"><label>SEED</label><input value="ZU-01" /></div>
+  <button class="audio-toggle" type="button">♪ MIX</button>
+  <button class="audio-toggle" type="button">⚙ GFX</button>
+  <button class="audio-toggle" type="button">🗺 MAPA</button>
+  <button class="audio-toggle" type="button">◉ VISTA</button>
+  <div class="operator-chip">OPERATIVO // KHAEL VANCE</div>
+</header>
+<div class="now-playing">♪ Hino dos Fuzileiros do CIGKV — KTD</div>
+<div class="map-corner">
+  <div class="minimap-frame"><canvas width="196" height="196" style="background:#22301e"></canvas><span class="compass">N</span></div>
+  <div id="killfeed">
+    <div class="kill-entry"><span>ZHEERS-03</span><i>✕</i><span>ZHEERS-07</span></div>
+    <div class="kill-entry mine"><span>VOCÊ</span><i>☠ HEADSHOT</i><span>ZHEERS-05</span></div>
+    <div class="kill-entry"><span>ZHEERS-01</span><i>◌ NOCAUTE</i><span>ZHEERS-09</span></div>
+    <div class="kill-entry"><span>ZHEERS-02</span><i>✕</i><span>ZHEERS-11</span></div>
+  </div>
+</div>
+<div class="feed-panel"><div class="section-label">RÁDIO // LOG AO VIVO</div><div id="feedList">
+  <div class="feed-entry warn"><b>RING //</b> pulso em 60s</div>
+  <div class="feed-entry"><b>ZU //</b> desembarque concluído</div>
+  <div class="feed-entry good"><b>LOOT //</b> colete L2 coletado</div>
+</div></div>
+<div class="mission-panel"><div class="section-label">ORDEM ATIVA</div><h3>DOMINE O RING</h3>
+  <div class="objective"><span class="check">◈</span><span>Sobreviver ao primeiro pulso</span></div>
+  <div class="objective"><span class="check">◇</span><span>Extrair dados em um terminal</span></div>
+  <div class="objective"><span class="check">◇</span><span>3 abates confirmados</span></div>
+</div>
+<div class="vitals">
+  <div class="stat-strip"><span>ACCUR/XP <b>0000</b></span><span>KRC <b>0250</b></span><span>ABATES <b>00</b></span><span>ZEX <b>0 / 3</b></span></div>
+  <div class="vitality-row"><span>VL</span><div class="bar"><i style="width:95%"></i></div><b>95</b></div>
+  <div class="vitality-row defense"><span>VD·L1</span><div class="bar"><i style="width:35%"></i></div><b>35</b></div>
+  <div class="vitality-row"><span>FM</span><div class="bar"><i style="width:80%"></i></div><b>80</b></div>
+  <div class="vitality-row"><span>SD</span><div class="bar"><i style="width:72%"></i></div><b>72</b></div>
+</div>
+<div class="weapon-panel">
+  <div class="ammo-row"><b>15</b><span>/ 45</span></div>
+  <div class="weapon-name">PISTOLA 9MM</div>
+  <div class="throwables-row">
+    <div class="throw-chip frag">💣 <span>×1</span><small>TOQUE</small></div>
+    <div class="throw-chip gloo">🧊 <span>×1</span><small>TOQUE</small></div>
+    <div class="medkit-chip">✚ <span>×1</span><small>TOQUE</small></div>
+  </div>
+  <div class="ability-chip"><span class="ability-symbol">◇</span>
+    <span class="ability-copy"><strong>RUPTURA DE VIELA</strong><small>Q · PRONTA</small></span><kbd>TOQUE</kbd></div>
+</div>
+<div class="controls-hint">
+  <span><kbd>WASD</kbd> mover</span><span><kbd>MOUSE</kbd> mirar/atirar</span><span><kbd>RMB</kbd> mira precisa</span>
+  <span><kbd>SHIFT</kbd> correr</span><span><kbd>ESPAÇO</kbd> saltar</span><span><kbd>R</kbd> recarregar</span>
+  <span><kbd>E</kbd> coletar</span><span><kbd>Q</kbd> habilidade</span><span><kbd>H</kbd> medkit</span>
+  <span><kbd>G</kbd> granada</span><span><kbd>F</kbd> gloo</span><span><kbd>ESC</kbd> liberar mouse</span>
+</div>
+<a class="classic-link" href="#">2D CLASSIC</a>
+<div class="perf-readout">4 FPS · RES 55% · LOW</div>
+<div id="rail">
+  <button data-mode="antes">ANTES</button>
+  <button data-mode="depois" class="on">DEPOIS (P1.5)</button>
+</div>
+<script>
+  document.querySelectorAll('#rail button').forEach((b) => b.addEventListener('click', () => {
+    document.body.classList.toggle('antes', b.dataset.mode === 'antes');
+    document.querySelectorAll('#rail button').forEach((x) => x.classList.toggle('on', x === b));
+  }));
+</script>
+</body>
+</html>
