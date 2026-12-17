@@ -2497,6 +2497,101 @@ export function signTexture(text = 'SETOR', accent = '#c8ff3d') {
   });
 }
 
+// ---- sinalização nomeada do CIGKV (cânone RTF, frente F1) ----
+// Atlas de letreiros: TODAS as placas nomeadas do mundo (arco KHAAOS
+// VILLE, letreiro do Armory Hub, setores, perímetro) numa textura só —
+// worldmarks3d funde os planos com UV por linha e a família inteira custa
+// 1 draw call. rows: [{ title, sub? }]; linha 0 no topo do canvas.
+// Placa escura cyber-militar, filete e texto em ciano holográfico (a cor
+// da tecnologia no cânone), subtítulo quente discreto.
+export function signageAtlasTexture(rows) {
+  const key = `signage-atlas:${rows.map((r) => `${r.title}|${r.sub ?? ''}`).join(';')}`;
+  return memo(key, () => {
+    const W = 768, ROW = 96; // orçamento low: atlas inteiro ≈2,6 MB c/ mips
+    const c = document.createElement('canvas');
+    c.width = W; c.height = ROW * rows.length;
+    const x = c.getContext('2d');
+    rows.forEach((row, i) => {
+      const y0 = i * ROW;
+      x.fillStyle = '#10151c'; x.fillRect(0, y0, W, ROW);
+      // desgaste leve determinístico (sem rng global: não desloca seeds)
+      x.fillStyle = 'rgba(255,255,255,.045)';
+      for (let s = 0; s < 26; s++) {
+        const px = ((s * 197 + i * 61) % W), py = y0 + ((s * 83 + i * 29) % ROW);
+        x.fillRect(px, py, 22 + (s % 5) * 9, 2);
+      }
+      x.strokeStyle = '#00e5ff'; x.lineWidth = 5;
+      x.strokeRect(7, y0 + 7, W - 14, ROW - 14);
+      x.fillStyle = '#00e5ff';
+      x.fillRect(7, y0 + 7, 54, 10); x.fillRect(W - 61, y0 + ROW - 17, 54, 10);
+      x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = '#d9fbff';
+      x.font = 'bold 44px "Rajdhani", "Share Tech Mono", monospace';
+      x.fillText(row.title, W / 2, y0 + (row.sub ? 35 : ROW / 2));
+      if (row.sub) {
+        x.fillStyle = '#ffb066'; // acento quente sob a luz dourada (#556)
+        x.font = 'bold 23px "Rajdhani", "Share Tech Mono", monospace';
+        x.fillText(row.sub, W / 2, y0 + 71);
+      }
+    });
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = anisotropyCap;
+    return t;
+  });
+}
+
+// ---- holowall de estatísticas do Armory Hub (cânone RTF, frente F1) ----
+// "Paredes holográficas exibem estatísticas de cada arma; montar loadout
+// sem restrições" — painel ciano translúcido com o arsenal e barras de
+// dano/cadência/alcance. Procedural, sem asset externo; os valores são
+// leitura de vitrine do Hub (balanceamento real vive na sim).
+export function holoStatsTexture() {
+  return memo('holo-stats:cigkv', () => {
+    const W = 512, H = 288;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const x = c.getContext('2d');
+    x.fillStyle = 'rgba(2,32,44,.88)'; x.fillRect(0, 0, W, H);
+    x.strokeStyle = '#00e5ff'; x.lineWidth = 4; x.strokeRect(4, 4, W - 8, H - 8);
+    x.textBaseline = 'middle';
+    x.textAlign = 'left';
+    x.fillStyle = '#d9fbff';
+    x.font = 'bold 27px "Rajdhani", "Share Tech Mono", monospace';
+    x.fillText('THE ARMORY HUB', 22, 32);
+    x.fillStyle = '#ffb066';
+    x.font = 'bold 17px "Rajdhani", "Share Tech Mono", monospace';
+    x.fillText('ARSENAL LIBERADO · LOADOUT SEM RESTRIÇÕES', 22, 60);
+    const weapons = [
+      ['RIFLE DE PULSO', .78, .72, .66],
+      ['BARRETT MRAD MK22', .98, .24, .97],
+      ['PISTOLA 9 MM', .42, .68, .38],
+      ['FACA DE COMBATE', .55, .95, .08],
+    ];
+    weapons.forEach(([name, dmg, rate, range], i) => {
+      const y = 96 + i * 47;
+      x.fillStyle = '#aef2ff';
+      x.font = 'bold 19px "Rajdhani", "Share Tech Mono", monospace';
+      x.fillText(name, 22, y);
+      [dmg, rate, range].forEach((v, j) => {
+        const bx = 252 + j * 84;
+        x.fillStyle = 'rgba(0,229,255,.22)'; x.fillRect(bx, y - 6, 72, 12);
+        x.fillStyle = '#00e5ff'; x.fillRect(bx, y - 6, 72 * v, 12);
+      });
+    });
+    x.fillStyle = 'rgba(174,242,255,.75)';
+    x.font = 'bold 14px "Rajdhani", "Share Tech Mono", monospace';
+    x.fillText('DANO        CADÊNCIA     ALCANCE', 252, 80);
+    // scanlines holográficas
+    x.fillStyle = 'rgba(0,229,255,.06)';
+    for (let y = 0; y < H; y += 6) x.fillRect(0, y, W, 2);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = anisotropyCap;
+    return t;
+  });
+}
+
 // ---- cordilheira de fundo (silhueta com alpha) ----
 export function mountainTexture(tint = '#3a2438') {
   return memo(`mountain:${tint}`, () => {
