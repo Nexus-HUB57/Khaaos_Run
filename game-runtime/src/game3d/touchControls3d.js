@@ -48,9 +48,10 @@ export const POSTURES = Object.freeze(['stand', 'crouch', 'prone']);
 export const POSTURE_LABEL = Object.freeze({
   stand: 'EM PÉ', crouch: 'AGACHADO', prone: 'DEITADO · RASTEJAR',
 });
-// Janela do toque duplo: generosa p/ polegar no G100, curta o bastante
-// para o toque de levantar não virar deitar sem querer.
-export const POSTURE_DOUBLE_TAP_MS = 380;
+// Janela do toque duplo: 900 ms (decisão do Lucas, 2026-12-16 — a
+// janela de 380 ms fazia o 2º toque em escala humana virar "levantar"
+// em vez de "deitar" no G100). Toque parado (>900 ms) levanta.
+export const POSTURE_DOUBLE_TAP_MS = 900;
 
 // Botão único de postura (pedido literal do Lucas): um clique agacha,
 // dois deita, deitado se movimentar é rastejar; toque de novo levanta.
