@@ -46,6 +46,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SeededRng } from '../shared/rng.js';
 import {
   weatheredFamily, weatheredTint, weatheredVariantIndex, scaleBoxUVs, ghostWallMaterial,
+  surfaceGrainTexture,
   mudMaterial, puddleMaterial, dirtRoadMaterial, crateTexture,
   bannerMaterial, camoMaterial, crackedGlassMaterial,
 } from './textures3d.js';
@@ -3209,7 +3210,7 @@ function flameFlicker(mats, flame, hazard, flareEmitters = []) {
 // mantêm o stream determinístico); sem colliders, como todo marco deste
 // arquivo; paleta P1.5 (pedra da prisão #5A5A58, ferrugem #6B2E1A, palha
 // queimada #8A6A3A, vermelho de óleo em chamas #C22E12).
-function marksArukheea(group, scene, scenario, rng, hazard) {
+function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, quality = {}) {
   // Gráficos W4 (2026-12-13): a vitrine da Fase 5 vira LUGAR — complexo da
   // Prisão do Sol da Noite com alas de celas, portão de grades, escadaria,
   // holofotes de busca (a "luz perpétua" do nome, LOCAL: emissiva + feixe,
@@ -3219,18 +3220,40 @@ function marksArukheea(group, scene, scenario, rng, hazard) {
   // curto com faíscas). Contagens novas = contrato explícito (pins da
   // Fase 5 e do barburhen-fase3 atualizados acrescentando as chaves).
   const counts = { sea: 0, sharks: 0, vitrinePrison: 0, vitrineHeli: 0, vitrineFactory: 0, vitrineBarrels: 0, vitrineHuts: 0, vitrineCemetery: 0, vitrineBarbwire: 0, vitrineCellWings: 0, vitrineGate: 0, vitrineSearchlights: 0, vitrineForegroundRibs: 0 };
-  const prisonStone = M('#5A5A58', { rough: .93, flat: true });
-  const stoneDark = M('#4a4642', { rough: .95, flat: true });
-  const rockDark = M('#3a3f45', { rough: .95, flat: true });
-  const rust = M('#6B2E1A', { metal: .4, rough: .72 });
-  const barrelRust = M('#8a3c26', { metal: .35, rough: .68 });
-  const bone = M('#d8d0bc', { rough: .85, flat: true });
-  const strawChar = M('#2b241c', { rough: .96, flat: true, side: THREE.DoubleSide });
-  const thatch = M('#8a7444', { rough: .95, flat: true });
-  const woodDark = M('#3a2f22', { rough: .96 });
+  // ARUKHEEA REALISMO (Fase 12.4): a vitrine era 137 meshes e ZERO
+  // texturas — cor sólida chapada era o "Roblox" da ilha. Gramática
+  // própria da ilha-prisão (kinds salinos de textures3d, variantes por
+  // tier do quality.weathering, PBR/normal derivado): pedra da prisão com
+  // salitre/escorrido/musgo de base, rocha costeira molhada no morro,
+  // metal de porto enferrujado pelo sal, palha de chalé desbotada e osso
+  // com grão. Paleta P1.5 preservada nos tints; geometria/contagens
+  // intactas (zero mesh novo). SEM painéis solares/jardim/geradores
+  // (errata) e luz perpétua só nos holofotes locais da prisão.
+  const wq = quality?.weathering ?? { size: 256, variants: 4, featureScale: 1 };
+  const fam = (kind, base, repeatX, extra = {}) => weatheredFamily({
+    kind, base, size: wq.size, variants: wq.variants, repeatX,
+    featureScale: wq.featureScale, seedPrefix: 'arukheea', ...extra,
+  });
+  const saltStoneFam = fam('saltstone', '#9a9a94', 1.4, { rough: .93 });
+  const saltMetalFam = fam('saltmetal', '#a89c90', 1.6, { rough: .7, metal: .34 });
+  const wetRockFam = fam('wetrock', '#6a7278', 1.8, { rough: .62 }); // molhado: rough baixo, brilho de maré
+  const thatchFam = fam('thatch', '#c9b183', 1.6, { rough: .96 });
+  const woodFam = fam('wood', '#d8cbb8', 1.4, { rough: .95 });
+  const pick = (family, v, color, extra) => weatheredTint(family[v % family.length], color, extra);
+  const prisonStone = pick(saltStoneFam, 0, '#5A5A58');
+  const prisonStoneAlt = pick(saltStoneFam, 1, '#63625c'); // ala/torre vizinha não repete mancha
+  const stoneDark = pick(saltStoneFam, 2, '#4a4642');
+  const rockDark = pick(wetRockFam, 0, '#3a3f45', { rough: .6 });
+  const rust = pick(saltMetalFam, 0, '#6B2E1A', { rough: .72, metal: .34 });
+  const rustAlt = pick(saltMetalFam, 1, '#7a3a20', { rough: .74, metal: .3 });
+  const barrelRust = pick(saltMetalFam, 2, '#8a3c26', { rough: .68, metal: .32 });
+  const bone = (() => { const m = M('#d8d0bc', { rough: .85, flat: true }); m.bumpMap = surfaceGrainTexture(17); m.bumpScale = .3; return m; })();
+  const strawChar = (() => { const m = pick(thatchFam, 1, '#3a322a', { rough: .97 }); m.side = THREE.DoubleSide; return m; })();
+  const thatch = (() => { const m = pick(thatchFam, 0, '#8a7444'); m.side = THREE.DoubleSide; return m; })();
+  const woodDark = pick(woodFam, 0, '#3a2f22');
   const fireMat = new THREE.MeshStandardMaterial({ color: '#ffb347', emissive: '#ff8c1e', emissiveIntensity: 1.6, roughness: .5 });
   const flagMat = new THREE.MeshStandardMaterial({ color: '#7a2a1a', roughness: .9, side: THREE.DoubleSide });
-  const padMat = M('#2e3236', { rough: .9 });
+  const padMat = pick(saltStoneFam, 3, '#2e3236', { rough: .88 }); // heliporto: concreto salgado
   const darkInset = M('#1e2124', { rough: .95 }); // vão escuro de cela/janela
   const lampMat = new THREE.MeshStandardMaterial({ color: '#ffe9b0', emissive: '#ffd98a', emissiveIntensity: 2.2, roughness: .4 }); // Sol da Noite: holofote sempre aceso
   const beamMat = new THREE.MeshBasicMaterial({ color: '#ffe9b0', transparent: true, opacity: .1, depthWrite: false, side: THREE.DoubleSide });
@@ -3252,17 +3275,23 @@ function marksArukheea(group, scene, scenario, rng, hazard) {
   };
   const searchlights = []; // grupos que varrem o pátio (animator abaixo)
 
-  // Vitrine fixa, relativa ao spawn (SCENARIOS.ARUKHEEA.playerSpawn).
-  // Eixo spawn→centro normalizado (100,60)/116.6; lateral esquerda (-AZ, AX).
-  const VITRINE_SPAWN = { x: -100, z: -60 };
-  const _len = Math.hypot(100, 60);
-  const AX = 100 / _len, AZ = 60 / _len, SX = -AZ, SZ = AX;
+  // Vitrine fixa, relativa ao spawn (SCENARIOS.ARUKHEEA.playerSpawn) —
+  // Fase 12.4: âncora DERIVADA do spawn 5× (-224,-134), sem coordenada
+  // absoluta 1× (o hardcoded (-100,-60) deixaria a vitrine 144 m atrás do
+  // desembarque). Eixo spawn→centro normalizado; lateral (-AZ, AX).
+  const VITRINE_SPAWN = { ...scenario.playerSpawn };
+  const _len = Math.hypot(VITRINE_SPAWN.x, VITRINE_SPAWN.z) || 1;
+  const AX = -VITRINE_SPAWN.x / _len, AZ = -VITRINE_SPAWN.z / _len, SX = -AZ, SZ = AX;
   const faceSpawn = (x, z) => Math.atan2(VITRINE_SPAWN.x - x, VITRINE_SPAWN.z - z);
   const at = (along, lateral) => ({ x: VITRINE_SPAWN.x + AX * along + SX * lateral, z: VITRINE_SPAWN.z + AZ * along + SZ * lateral });
   const vname = (n) => `arukheea-vitrine-${n}`;
 
   // --- PRISÃO DO SOL DA NOITE (marco herói, ~19 m no topo do morro) ---
-  const prisonPos = at(62, 0);
+  // Fase 12.4 (primeiro quadro do SLOT REAL do comboio): along 62 → 55 —
+  // medido no 1×, o centro da prisão ficava a 76 m do slot (caminhão
+  // 0/lugar 0); along 55 põe o centro a ~69 m do slot no 5× (≤~70 m),
+  // ≤15° do eixo, sem mover fábrica/cemitério/chalés do corredor.
+  const prisonPos = at(55, 0);
   const prison = new THREE.Group();
   prison.name = vname('prison');
   prison.position.set(prisonPos.x, 0, prisonPos.z);
@@ -3304,7 +3333,7 @@ function marksArukheea(group, scene, scenario, rng, hazard) {
   heli.name = vname('heli');
   heli.position.set(6.6, 5.45, 0);
   heli.rotation.y = .3;
-  const heliSteel = M('#4c4f55', { metal: .6, rough: .45 });
+  const heliSteel = pick(saltMetalFam, 3, '#4c4f55', { rough: .52, metal: .5 });
   const heliBody = new THREE.Mesh(new THREE.SphereGeometry(.5, 8, 6), heliSteel);
   heliBody.scale.set(1, .75, 1.7); heliBody.position.y = .62;
   const heliTail = new THREE.Mesh(new THREE.CylinderGeometry(.07, .04, 1.4, 6), heliSteel);
@@ -3324,7 +3353,7 @@ function marksArukheea(group, scene, scenario, rng, hazard) {
   counts.vitrineHeli++;
   // torres de vigia de pedra no platô
   for (const tz of [-3.2, 3.2]) {
-    const towerBody = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.3, 6, 8), prisonStone);
+    const towerBody = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.3, 6, 8), tz < 0 ? prisonStone : prisonStoneAlt);
     towerBody.position.set(-6.8, 8.2, tz); towerBody.name = vname('prison-watchtower');
     const towerTop = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, .4, 8), stoneDark);
     towerTop.position.set(-6.8, 11.4, tz); towerTop.name = vname('prison-watchtower-top');
@@ -3347,7 +3376,7 @@ function marksArukheea(group, scene, scenario, rng, hazard) {
     wing.name = vname('prison-cellwing');
     wing.position.set(s * 11.5, 0, 5.5);
     wing.rotation.y = s * -.38;
-    const wingBody = new THREE.Mesh(new THREE.BoxGeometry(9, 5, 3.6), prisonStone);
+    const wingBody = new THREE.Mesh(new THREE.BoxGeometry(9, 5, 3.6), s < 0 ? prisonStone : prisonStoneAlt);
     wingBody.position.y = 2.5; wingBody.name = vname('prison-cellwing-body');
     const wingRoof = new THREE.Mesh(new THREE.BoxGeometry(9.5, .35, 4.1), stoneDark);
     wingRoof.position.y = 5.18; wingRoof.name = vname('prison-cellwing-roof');
@@ -3453,7 +3482,7 @@ function marksArukheea(group, scene, scenario, rng, hazard) {
   factory.name = vname('factory');
   factory.position.set(factoryPos.x, 0, factoryPos.z);
   factory.rotation.y = faceSpawn(factoryPos.x, factoryPos.z);
-  const shed = new THREE.Mesh(new THREE.BoxGeometry(7.5, 3.8, 4), rust);
+  const shed = new THREE.Mesh(new THREE.BoxGeometry(7.5, 3.8, 4), rustAlt); // galpão: variante própria do metal salgado
   shed.position.y = 1.9; shed.name = vname('factory-shed');
   const shedRoof = new THREE.Mesh(new THREE.BoxGeometry(7.9, .25, 4.4), stoneDark);
   shedRoof.position.y = 3.9; shedRoof.rotation.z = .04; shedRoof.name = vname('factory-roof');
@@ -3732,7 +3761,7 @@ function marksArukheea(group, scene, scenario, rng, hazard) {
   });
 
   // F43 — mar + tubarões (README W4) — veja buildArukheeaSea (mantido)
-  const { sharks, sea } = buildArukheeaSea(group, counts, rng);
+  const { sharks, sea } = buildArukheeaSea(group, counts, rng, linearScaleFor(scenario.id));
   // Fase 5 — marcos de identidade NUNCA são cullados (Fase 2.1, item 3):
   // a vitrine vive a 30–80 m, mas o passe de culling a 4 Hz escondia os
   // marcos do anel além de 110 m — a vitrine não pode sumir por culling.
@@ -3753,9 +3782,12 @@ function marksArukheea(group, scene, scenario, rng, hazard) {
   };
 }
 
-function buildArukheeaSea(group, counts, rng) {
+function buildArukheeaSea(group, counts, rng, S = 1) {
+  // Fase 12.4: anel do mar escala com o mundo (190–360 → 425–805 m, fora
+  // do anel inicial de 380 m; padrão do anel de Priadus). Sem escalar, o
+  // mar nascia DENTRO da arena 5× e os tubarões patrulhavam terra firme.
   const sea = new THREE.Mesh(
-    new THREE.RingGeometry(190, 360, 48),
+    new THREE.RingGeometry(190 * S, 360 * S, 48),
     new THREE.MeshStandardMaterial({
       color: '#3d566e', transparent: true, opacity: .82, roughness: .14, metalness: .3,
     }),
@@ -3770,7 +3802,7 @@ function buildArukheeaSea(group, counts, rng) {
   const sharks = [];
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2 + .7;
-    const r = 208 + rng.next() * 40;   // mar aberto, além da rampa do terreno
+    const r = (208 + rng.next() * 40) * S;   // mar aberto 5×, além da rampa do terreno
     const anchor = { x: Math.cos(a) * r, z: Math.sin(a) * r };
     const shark = new THREE.Group();
     shark.name = 'sharkfin';

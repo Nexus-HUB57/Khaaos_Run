@@ -96,7 +96,7 @@ test('Arukheea tsunami integrates 60 players and remains within the simulation b
   // (mezaninos); uma plataforma em y=95 (> submergeBelowY 90) abriga 12 atores
   // que CAEM de 120m e pousam (pouso varrido) — o tsunami completa o ciclo
   // porque a partida não acaba (sobreviventes > 1).
-  room.physicsWorld.floors.push({ minX: -200, maxX: 200, minZ: -200, maxZ: 200, yMax: 95 });
+  room.physicsWorld.floors.push({ minX: -500, maxX: 500, minZ: -500, maxZ: 500, yMax: 95 }); // Fase 12.4: refúgio cobre a arena 894 m
   for (const [index, actor] of [...room.humans.values()].entries()) actor.y = index % 5 === 0 ? 120 : 0;
   room.tsunamiTimer = 179.99;
 

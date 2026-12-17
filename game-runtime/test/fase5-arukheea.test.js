@@ -35,14 +35,16 @@ if (typeof globalThis.document === 'undefined') {
 }
 
 // Posições FIXAS da vitrine (worldmarks3d.js — at(along, lateral) no eixo
-// spawn→centro, spawn (-100,-60), eixo (100,60)/116.6).
-const SPAWN = { x: -100, z: -60 };
+// spawn→centro). Fase 12.4: spawn 5× (-224,-134), eixo (224,134)/260.8;
+// offsets along/lateral da vitrine preservados (prisão along 62 → 55 p/
+// slot→prisão ≤70 m no comboio 5× — prova em fase12-4-arukheea-5x).
+const SPAWN = { x: -224, z: -134 };
 const EXPECTED = {
-  prison: { x: -46.83, z: -28.10, dist: 62.0, angle: 0 },
-  factory: { x: -49.24, z: -8.55, dist: 72.3, angle: 14.4 },
-  cemetery: { x: -26.60, z: -34.62, dist: 77.7, angle: 11.9 },
-  hutHalfBurnt: { x: -78.73, z: -33.25, dist: 34.2, angle: 20.6 },
-  hutCollapsed: { x: -55.07, z: -49.37, dist: 46.2, angle: 17.6 },
+  prison: { x: -176.76, z: -105.74, dist: 55.0, angle: 0 },
+  factory: { x: -173.13, z: -82.57, dist: 72.3, angle: 14.4 },
+  cemetery: { x: -150.51, z: -108.69, dist: 77.7, angle: 11.9 },
+  hutHalfBurnt: { x: -202.69, z: -107.25, dist: 34.2, angle: 20.6 },
+  hutCollapsed: { x: -179.02, z: -123.41, dist: 46.2, angle: 17.6 },
 };
 const VITRINE_CENTERS = Object.values(EXPECTED).map((e) => ({ x: e.x, z: e.z }));
 
@@ -91,7 +93,7 @@ test('Fase 5 · vitrine: contagens pinadas (prisão + heli + fábrica + barris +
 test('Fase 5 · vitrine: tudo ≤100 m do spawn, no cone de ±25° do eixo spawn→centro (olhar inicial do salto)', () => {
   const { scene } = buildScene(1234, 'Arukheea', null, 'high');
   scene.updateMatrixWorld(true);
-  const axis = { x: 100 / Math.hypot(100, 60), z: 60 / Math.hypot(100, 60) };
+  const axis = { x: 224 / Math.hypot(224, 134), z: 134 / Math.hypot(224, 134) };
   const checks = [
     ['arukheea-vitrine-prison', EXPECTED.prison],
     ['arukheea-vitrine-factory', EXPECTED.factory],
@@ -130,7 +132,7 @@ test('Fase 5 · prisão monumental: ~19 m no topo do morro, visível de qualquer
   const merlons = [];
   scene.traverse((o) => { if (o.name === 'arukheea-vitrine-prison-merlon') merlons.push(o); });
   assert.equal(merlons.length, 8, '8 ameias na coroa');
-  // tamanho angular da prisão (coroa a 16,5 m) a 62 m do spawn: ~15°
+  // tamanho angular da prisão (coroa a 16,5 m) a 55 m do spawn: ~16,7°
   const prison = worldPos(scene, 'arukheea-vitrine-prison');
   const d = Math.hypot(prison.x - SPAWN.x, prison.z - SPAWN.z);
   const angular = Math.atan(16.5 / d) * 180 / Math.PI;
@@ -173,7 +175,13 @@ test('Fase 5 · proibições: SEM painéis solares, SEM horta, SEM eólica — e
   const bars = [];
   scene.traverse((o) => { if (o.name === 'arukheea-vitrine-prison-bars') bars.push(o); });
   assert.equal(bars.length, 3, '3 grades enferrujadas na face da prisão');
-  for (const b of bars) assert.equal(b.material.color.getHexString(), '6b2e1a', 'grade cor de ferrugem #6B2E1A');
+  // Fase 12.4: grade agora é saltmetal texturizado — a cor autorada vive
+  // em userData.tintTarget (weatheredTint compensa a base do canvas; o
+  // albedo final segue #6B2E1A, agora com ferrugem/sal de verdade).
+  for (const b of bars) {
+    assert.equal(b.material.userData.tintTarget?.toLowerCase(), '#6b2e1a', 'grade cor de ferrugem #6B2E1A (tint autorado)');
+    assert.ok(b.material.map, 'grade texturizada (saltmetal), não cor chapada');
+  }
   // grilhões do distrito (prisonkeep) também trocaram m.steel → m.rust (#7a4a2b)
   const shackles = [];
   scene.traverse((o) => {
@@ -182,7 +190,10 @@ test('Fase 5 · proibições: SEM painéis solares, SEM horta, SEM eólica — e
     }
   });
   assert.ok(shackles.length >= 1, 'grilhões da prisão de distrito presentes');
-  for (const s of shackles) assert.equal(s.material.color.getHexString(), '7a4a2b', 'grilhão cor de ferrugem #7a4a2b');
+  for (const s of shackles) {
+    assert.equal(s.material.userData.tintTarget, '#8a4a2a', 'grilhão ferrugem salgada (tint autorado 12.4)');
+    assert.ok(s.material.map, 'grilhão texturizado (saltmetal)');
+  }
 });
 
 test('Fase 5 · clima: porto cinza encoberto (foto 2 da p. 38), não pôr do sol quente — CIGKV dia claro intacto', () => {
@@ -201,25 +212,23 @@ test('Fase 5 · clima: porto cinza encoberto (foto 2 da p. 38), não pôr do sol
   assert.equal(SCENARIOS.CIGKV.playerSpawn.x, 0, 'spawn do CIGKV intacto');
 });
 
-test('Fase 5 · spawn: novo spawn (-100,-60) dentro do anel, longe da torre de concreto do distrito 0', () => {
+test('Fase 5 · spawn: spawn (-224,-134) 5× dentro do anel, longe da torre de concreto do distrito 0', () => {
   const spawn = SCENARIOS.ARUKHEEA.playerSpawn;
-  assert.deepEqual({ ...spawn }, { x: -100, z: -60 }, 'spawn movido da torre');
+  assert.deepEqual({ ...spawn }, { x: -224, z: -134 }, 'spawn 5× na mesma fração do anel (12.4)');
   const dCenter = Math.hypot(spawn.x, spawn.z);
-  assert.ok(dCenter < 170, `spawn dentro do anel inicial (${dCenter.toFixed(1)} m < 170 m)`);
-  assert.ok(dCenter > 100, `spawn com margem de jogo (${dCenter.toFixed(1)} m do centro)`);
-  // a torre do distrito 0 é FIXA em (-125,-77) 10×10×9 m (layout3d.js):
-  // o spawn antigo (-125,-80) estava a 3,1 m dela; o novo está a >20 m.
+  assert.ok(dCenter < 380, `spawn dentro do anel inicial (${dCenter.toFixed(1)} m < 380 m)`);
+  assert.ok(dCenter > 224, `spawn com margem de jogo (${dCenter.toFixed(1)} m do centro)`);
+  // Fase 12.4: a torre do distrito 0 escalou com o distrito para
+  // (-242,-194) 10×10×9 m; o spawn 5× segue longe dela (>20 m, medido
+  // ~62,6 m) e fora da pegada — o artefato histórico (spawn embutido na
+  // torre) não volta na escala nova.
   const layout = getWorldLayout(7, 'Arukheea');
-  const tower = layout.structures.find((s) => s.kind === 'tower' && Math.abs(s.x + 125) < 1 && Math.abs(s.z + 77) < 1);
-  assert.ok(tower, 'torre do distrito 0 localizada no layout');
+  const tower = layout.structures.find((s) => s.kind === 'tower' && Math.abs(s.x + 242) < 1 && Math.abs(s.z + 194) < 1);
+  assert.ok(tower, 'torre do distrito 0 localizada no layout 5×');
   const dTower = Math.hypot(spawn.x - tower.x, spawn.z - tower.z);
-  assert.ok(dTower > 20, `spawn a ${dTower.toFixed(1)} m do centro da torre (era 3,0 m)`);
-  // o artefato: o spawn antigo (-125,-80) caía DENTRO da pegada 10×10 da
-  // torre — o jogador nascia embutido numa caixa de concreto de 9 m.
-  const towerBox = layout.colliders.find((c) => c.kind === 'tower' && Math.abs((c.minX + c.maxX) / 2 + 125) < 1);
+  assert.ok(dTower > 20, `spawn a ${dTower.toFixed(1)} m do centro da torre (>20 m)`);
+  const towerBox = layout.colliders.find((c) => c.kind === 'tower' && Math.abs((c.minX + c.maxX) / 2 + 242) < 1);
   assert.ok(towerBox, 'collider da torre localizado');
-  assert.ok(-125 >= towerBox.minX && -125 <= towerBox.maxX && -80 >= towerBox.minZ && -80 <= towerBox.maxZ,
-    `spawn antigo (-125,-80) dentro da pegada da torre (x ${towerBox.minX}..${towerBox.maxX}, z ${towerBox.minZ}..${towerBox.maxZ})`);
   assert.ok(!(spawn.x >= towerBox.minX && spawn.x <= towerBox.maxX && spawn.z >= towerBox.minZ && spawn.z <= towerBox.maxZ),
     'spawn novo fora da pegada da torre');
   // varredura 200 seeds: nenhuma estrutura ALTA (h > 6 m) invade o spawn nem a vitrine
