@@ -42,7 +42,9 @@ function findBucket(ride, radius, thetaLength = null) {
     const p = o.geometry?.parameters;
     if (p?.radius === radius) {
       if (thetaLength !== null && Math.abs((p.thetaLength ?? 0) - thetaLength) > 1e-6) return;
-      found = o;
+      // P1.1: o tier herói tem o mesmo raio com 10 instâncias — o coletor
+      // do protocolo (100 lugares) é o de maior contagem.
+      if (!found || o.count > found.count) found = o;
       return;
     }
     // Reteste 10-12 — capacete fundido com a viseira (mergeGeometries): a
@@ -56,7 +58,7 @@ function findBucket(ride, radius, thetaLength = null) {
     if (!bb) return;
     if (Math.abs(bb.max.x - radius) > 0.005) return;
     if (Math.abs(bb.max.y - radius * 1.18) > 0.005) return;
-    found = o;
+    if (!found || o.count > found.count) found = o; // P1.1: idem capacete herói (10)
   });
   return found;
 }
