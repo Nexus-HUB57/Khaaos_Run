@@ -204,6 +204,41 @@ export function buildWorldLayout(seed, scenarioId = 'CIGKV') {
     canonical(-72, -392, 7, 7, 11, 'tower', 'sniper', 'SN9', 'Estação');
     canonical(72, -392, 7, 7, 11, 'tower', 'sniper', 'SN10', 'Estação');
   }
+  // ---- F2 cânone CIGKV (2026-12-17): 15 terminais ZEX ----
+  // O RTF canônico (Docs/KhaaosRun-MundosCIGKV.rtf) trava 15 terminais ZEX
+  // "espalhados pelo perímetro"; o runtime tinha 3 (centro/oeste/leste).
+  // Distribuição por setor + perímetro (refino de Lucas: povoar também as
+  // bordas do mundo, não só centro/distritos): Centro 1 (ao lado do
+  // monolito, posição histórica), Pátio 2, Proving 3, Parque 3, Urbano 2
+  // e Perímetro cardinal 4 (N/O/L/S) = 15. Doze dos quinze ficam na banda
+  // do perímetro (r ≥ 282 m, dentro do anel inicial de 380 m): cada
+  // quadrante ganha dois terminais de borda em r ≈ 307 m e os cardeais
+  // fecham os eixos — o jogador encontra a identidade ZEX (holo ciano)
+  // também na borda, e a extração vira decisão de rota pelo perímetro,
+  // não só corrida ao centro. Os três interiores (centro, sul do Proving,
+  // norte do Parque) mantêm extração viável quando o Ring fecha.
+  // Posições fixas fora de vias (radiais/anel de detail3d: folga ≥ 17 m),
+  // fora da zona de containers sorteados do Urbano e do corredor
+  // spawn→centro (o terminal sul fica a 74 m do desembarque, fora do
+  // primeiro quadro); o scatter abaixo desvia deles em qualquer seed.
+  const cigkvTerminals = [
+    { x: 18, z: 0, label: 'ZEX-01 // CENTRO', sector: 'Centro', ring: 'centro', nearMonolith: true },
+    { x: -160, z: -262, label: 'ZEX-02 // PÁTIO', sector: 'Pátio de Armamento', ring: 'perimetro' },
+    { x: -262, z: -160, label: 'ZEX-03 // PÁTIO', sector: 'Pátio de Armamento', ring: 'perimetro' },
+    { x: 160, z: -262, label: 'ZEX-04 // PROVING', sector: 'Proving Grounds', ring: 'perimetro' },
+    { x: 262, z: -160, label: 'ZEX-05 // PROVING', sector: 'Proving Grounds', ring: 'perimetro' },
+    { x: 212, z: -96, label: 'ZEX-06 // PROVING', sector: 'Proving Grounds', ring: 'distrito' },
+    { x: -262, z: 160, label: 'ZEX-07 // PARQUE', sector: 'Parque Abandonado', ring: 'perimetro' },
+    { x: -160, z: 262, label: 'ZEX-08 // PARQUE', sector: 'Parque Abandonado', ring: 'perimetro' },
+    { x: -224, z: 96, label: 'ZEX-09 // PARQUE', sector: 'Parque Abandonado', ring: 'distrito' },
+    { x: 262, z: 160, label: 'ZEX-10 // URBANO', sector: 'Urbano Denso', ring: 'perimetro' },
+    { x: 160, z: 262, label: 'ZEX-11 // URBANO', sector: 'Urbano Denso', ring: 'perimetro' },
+    { x: 0, z: -330, label: 'ZEX-12 // PERÍMETRO NORTE', sector: 'Perímetro', ring: 'perimetro' },
+    { x: -291, z: -67, label: 'ZEX-13 // PERÍMETRO OESTE', sector: 'Perímetro', ring: 'perimetro' },
+    { x: 268, z: 89, label: 'ZEX-14 // PERÍMETRO LESTE', sector: 'Perímetro', ring: 'perimetro' },
+    { x: 72, z: 322, label: 'ZEX-15 // PERÍMETRO SUL', sector: 'Perímetro', ring: 'perimetro' },
+  ];
+
   // ---- espalha ruínas/props de ligação entre distritos ----
   for (let i = 0; i < 14; i++) {
     const a = rng.next() * Math.PI * 2, r = sc(30) + rng.next() * sc(130);
@@ -211,16 +246,20 @@ export function buildWorldLayout(seed, scenarioId = 'CIGKV') {
     const kind = rng.pick(['crate', 'barrier', 'wall', 'ruin', 'pavilion']);
     const dims = { crate: [5, 5, 1.8], barrier: [7, 7, 2.4], wall: [12, 3, 2.6], ruin: [10, 8, 5], pavilion: [8, 8, 3.2] }[kind];
     if (Math.hypot(x, z) < sc(26)) continue; // não bloqueia o terminal central
+    // F2 — prop de ligação nunca nasce sobre um terminal ZEX do CIGKV
+    // (interação a <3,4 m; folga de 9 m cobre a maior pegada do scatter).
+    if (scenario.id === 'CIGKV' && cigkvTerminals.some((t) => Math.hypot(x - t.x, z - t.z) < 9)) continue;
     addBox(x, z, dims[0], dims[1], dims[2], kind, rng.int(0, 3));
   }
 
-  // ---- terminais ZEX (3) ----
+  // ---- terminais ZEX ----
   // O terminal central fica AO LADO do monolito (10×10 no centro): dentro do colisor
   // o jogador seria empurrado além do alcance de interação (bug de extração).
   // Fase 12.1 — Barburhen tem os 15 terminais canônicos funcionais (§6.2:
   // Industrial ZEX 1–4, Urbano 5–8, Parque 9–12, Estação 13–15), todos
-  // fora de colliders e dentro da arena ampliada; os demais mundos seguem
-  // com os 3 genéricos até as suas fases de escala.
+  // fora de colliders e dentro da arena ampliada. F2 (2026-12-17) — o
+  // CIGKV ganha os seus 15 canônicos (lista acima); os demais mundos
+  // seguem com os 3 genéricos até as suas fases de escala.
   const terminals = scenario.id === 'Barburhen' ? [
     { x: 224, z: 150, label: 'ZEX-01 // INDUSTRIAL', sector: 'Industrial' },
     { x: 300, z: 224, label: 'ZEX-02 // INDUSTRIAL', sector: 'Industrial' },
@@ -237,7 +276,7 @@ export function buildWorldLayout(seed, scenarioId = 'CIGKV') {
     { x: -36, z: -408, label: 'ZEX-13 // ESTAÇÃO', sector: 'Estação' },
     { x: 0, z: -396, label: 'ZEX-14 // ESTAÇÃO', sector: 'Estação' },
     { x: 36, z: -408, label: 'ZEX-15 // ESTAÇÃO', sector: 'Estação' },
-  ] : [
+  ] : scenario.id === 'CIGKV' ? cigkvTerminals : [
     { x: sc(8), z: 0, label: 'ZEX // CENTRO', nearMonolith: true },
     { x: sc(-130), z: sc(-30), label: 'ZEX // OESTE' },
     { x: sc(120), z: sc(40), label: 'ZEX // LESTE' },

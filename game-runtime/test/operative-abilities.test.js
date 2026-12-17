@@ -128,7 +128,11 @@ test('pulso de desarme paralisa sem dano e o scan marca o terminal ZEX mais pró
   assert.equal(stun.bots[0].life, life);
 
   const scan = createSim({ seed: 'ABILITY-SCAN', botCount: 0 });
-  const terminal = scan.terminals.find((item) => item.active);
+  // F2 cânone (2026-12-17): com 15 ZEX, o mais próximo do desembarque sul
+  // é o ZEX-15 Perímetro Sul — o scan marca o mais próximo, não o primeiro.
+  const terminal = scan.terminals.filter((item) => item.active)
+    .sort((a, b) => Math.hypot(a.x - scan.player.x, a.z - scan.player.z)
+      - Math.hypot(b.x - scan.player.x, b.z - scan.player.z))[0];
   const scanEvent = activate(scan, 'OP_FEMALE_PILOT_EURO');
   assert.equal(scanEvent.terminalLabel, terminal.label || terminal.id);
   assert.equal(scan.player.abilityState.targetTerminalId, terminal.id);
