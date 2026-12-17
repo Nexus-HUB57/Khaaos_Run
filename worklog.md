@@ -3097,6 +3097,15 @@ Testes:
 - Captura antes/depois mesma pose tier low em build de produção (vite preview, 960×540 swiftshader, câmera fixa no corredor do spawn olhando p/ centro/sol): files/cigkv-onda1-a1-luz-dourada/{antes-dia-claro,depois-fim-de-tarde}-low.png no workspace de goals. Piso de sombra calibrado pela captura em contraluz (ambiente 1,44 lia quase preto → 1,60).
 - Pendente: validação no moto g(100) do Lucas (legibilidade em contraluz em partida real) e rebase contra a main do momento da publicação (coordenador publica; merge manual do time).
 
+## Sessão 2026-12-16 — Missão CIGKV E1 (Onda 1, frente 4): chunking de instanciados
+
+- Bug (auditoria 2026-12-16, culpado 3): cull mede distância até a ORIGEM do InstancedMesh e `chunkInstancedFields` só rodava em Barburhen/Priadus — CIGKV low no spawn tinha 96/4.363 instâncias visíveis (2,2%; 253 contando o grassLOD final do frame) e 138,6k tris visíveis no centro.
+- `cull3d.js`: `chunkPolicyFor` por mundo + override de raio no `cullRadiusFor`. CIGKV célula 100 m + esfera da nuvem (cloudCull) + raio de chunk 135 m (dia claro/névoa fraca); Ckesalth/Arukheea 100 m+nuvem/110 m; Barburhen/Priadus mantêm 150 m/sem nuvem (100 m+nuvem medido pior no spawn deles: draws 922/638, tris 76k/101k).
+- `world3d.js` (trecho de chunking): campos dinâmicos fora do fatiamento (visible=false no build = sombras em banda/impostores, cujo update por frame escreve no mesh original — antes eram fatiados e quebrados em Barburhen/Priadus; instanceAlpha idem), limiar 24→12, chunk com esfera exata da nuvem + frustumCulled=true (câmera e shadow map decidem por célula; antes frustumCulled=false submetia célula atrás da câmera).
+- `main3d.js` (#cullPass, 2 pontos): raio próprio do chunk (`userData.cullRadiusM`) e esfera da nuvem (`o.boundingSphere`) quando cloudCull.
+- Medido low seed CIGKV-3D-01 (réplica do frame: cull → grassLOD.update): CIGKV spawn inst 253→404, draws 296→353, tris 35,9k→42,5k; centro inst 3.568→778 (fresco; 849 pós-spawn c/ histerese), draws 321→430, tris 138,7k→49,1k. Gates da auditoria: inst spawn ≥400 ✓, draws low ≤450 ✓, célula ≤100 m ✓. Ckesalth centro tris 82,9k→36,8k; Arukheea spawn inst 201→440 (draws 509→564, já acima de 450 antes — risco registrado). Capturas antes/depois mesma pose low em `files/cigkv-e1-chunking-2026-12-16/` (goal).
+- Testes: novo `test/cigkv-chunking-e1.test.js` (política, override, gate spawn/centro, dinâmicos intactos, generalização Arukheea); tetos de inventário Ckesalth re-pinados 1300/1400→1750 com justificativa (células de cull; visível cai). Relacionados: 123/124 na 1ª rodada (só o teto Ckesalth), depois verdes.
+
 ## Sessão 2026-12-16 — Missão CIGKV Onda 2/A2: grade barato no low + AO fake (Ben57-3 AI)
 
 - Base main ac159bb1 (#554+#557), rebaseada p/ b667763d após o merge do #556; branch feat/cigkv-grade-low-ao. Arquivos-dono: postfx3d.js, perf3d.js, quality3d.js (+ teste novo, pino do perf3d.test.js, worklog). Sem tocar world3d/main3d/scenarios/districts/cull (frentes #556/#558/#559).
