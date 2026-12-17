@@ -122,20 +122,20 @@ test('reteste-10-12 tigela: TREM — a cabeça OLHA para a face do lugar (viseir
   const ride = new TrainRide({ scene, route: ROUTE });
   try {
     // lugar 0: fileira −Z, face +1 (olha p/ +Z); lugar 5: fileira +Z, face −1 (olha p/ −Z)
-    const f0 = lookDir(ride._headIM, 0);
-    const f5 = lookDir(ride._headIM, 5);
+    const f0 = lookDir(ride._heroHeadIM, 0); // P1.1: lugar 0 é tier herói
+    const f5 = lookDir(ride._heroHeadIM, 5);
     assert.ok(f0.z > 0.99, `lugar 0 (face +1) olha p/ +Z no build (fwd.z ${f0.z.toFixed(3)})`);
     assert.ok(f5.z < -0.99, `lugar 5 (face −1) olha p/ −Z no build (fwd.z ${f5.z.toFixed(3)})`);
     // o capacete segue a MESMA matriz da cabeça
-    const h0 = lookDir(ride._helmetIM, 0);
-    const h5 = lookDir(ride._helmetIM, 5);
+    const h0 = lookDir(ride._heroHelmetIM, 0);
+    const h5 = lookDir(ride._heroHelmetIM, 5);
     assert.ok(h0.z > 0.99, `capacete do lugar 0 olha p/ +Z (fwd.z ${h0.z.toFixed(3)})`);
     assert.ok(h5.z < -0.99, `capacete do lugar 5 olha p/ −Z (fwd.z ${h5.z.toFixed(3)})`);
     // por frame: a base da face sobrevive ao headYaw da respiração
     ride.update(1.0);
-    assert.ok(lookDir(ride._headIM, 0).z > 0.9, 'lugar 0 continua olhando p/ +Z após o update');
-    assert.ok(lookDir(ride._headIM, 5).z < -0.9, 'lugar 5 continua olhando p/ −Z após o update');
-    assert.ok(lookDir(ride._helmetIM, 0).z > 0.9, 'capacete do lugar 0 acompanha após o update');
+    assert.ok(lookDir(ride._heroHeadIM, 0).z > 0.9, 'lugar 0 continua olhando p/ +Z após o update');
+    assert.ok(lookDir(ride._heroHeadIM, 5).z < -0.9, 'lugar 5 continua olhando p/ −Z após o update');
+    assert.ok(lookDir(ride._heroHelmetIM, 0).z > 0.9, 'capacete do lugar 0 acompanha após o update');
   } finally {
     ride.dispose();
   }
@@ -146,14 +146,14 @@ test('reteste-10-12 tigela: COMBOIO — a cabeça OLHA para a face do lugar (vis
   const ride = new ConvoyRide({ scene, route: ROUTE, startAt: 0, worldId: 'Ckesalth', operativeCount: 20 });
   try {
     // lugar 0: fileira −Z, face +1; lugar 10: fileira +Z, face −1 (caminhão 0, 20 lugares)
-    const f0 = lookDir(ride._headIM, 0);
+    const f0 = lookDir(ride._heroHeadIM, 0); // P1.1: lugar 0 é tier herói
     const f10 = lookDir(ride._headIM, 10);
     assert.ok(f0.z > 0.99, `lugar 0 (face +1) olha p/ +Z no build (fwd.z ${f0.z.toFixed(3)})`);
     assert.ok(f10.z < -0.99, `lugar 10 (face −1) olha p/ −Z no build (fwd.z ${f10.z.toFixed(3)})`);
-    const h0 = lookDir(ride._helmetIM, 0);
+    const h0 = lookDir(ride._heroHelmetIM, 0);
     assert.ok(h0.z > 0.99, `capacete do lugar 0 olha p/ +Z (fwd.z ${h0.z.toFixed(3)})`);
     ride.update(1.0);
-    assert.ok(lookDir(ride._headIM, 0).z > 0.9, 'lugar 0 continua olhando p/ +Z após o update');
+    assert.ok(lookDir(ride._heroHeadIM, 0).z > 0.9, 'lugar 0 continua olhando p/ +Z após o update');
     assert.ok(lookDir(ride._headIM, 10).z < -0.9, 'lugar 10 continua olhando p/ −Z após o update');
   } finally {
     ride.dispose();
@@ -228,7 +228,8 @@ function assertSculptedSkin(ride, seats, label) {
   // tons de pele menos laranja (ciclo de 3 por lugar)
   const c = new THREE.Color();
   for (let i = 0; i < 3; i++) {
-    head.getColorAt(i, c);
+    // P1.1: lugares 0–2 pintam no coletor herói (mesmo determinismo)
+    ride.collectors.heroHead.getColorAt(i, c);
     assert.equal(c.getHex(), SKIN[i], `${label}: pele do lugar ${i} é o tom dessaturado (#${c.getHexString()})`);
   }
 }
@@ -274,7 +275,7 @@ test('reteste-10-12 tigela: COMBOIO — capacete+rosto fundidos não criam draw 
     assert.ok(total <= 147, `malha total ≤ 147 (${total}) — rosto e capacete fundidos, zero coletor novo`);
     const instanced = [];
     ride.group.traverse((o) => { if (o.isInstancedMesh) instanced.push(o); });
-    assert.equal(instanced.length, 31, '31 coletores = 31 draw calls de geometria (sem coletor novo)');
+    assert.equal(instanced.length, 41, '41 coletores = 31 + 10 herói P1.1 (teto de 147 intacto)');
   } finally {
     ride.dispose();
   }

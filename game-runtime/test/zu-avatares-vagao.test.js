@@ -60,16 +60,16 @@ test('passageiro: tronco fundido de operativo (colete, ombros, gola, coldre)', (
 test('trem: tronco gira com a face, uniforme/luva/bota por lugar, teto de 147', () => {
   const ride = new TrainRide({ scene: makeScene(), route: ROUTE });
   // lugar 0: fileira −Z, face +1 → tronco girado π (colete p/ o corredor)
-  const q0 = quatAt(ride.collectors.torso, 0);
+  const q0 = quatAt(ride.collectors.heroTorso, 0); // P1.1: lugar 0 é tier herói
   assert.ok(Math.abs(Math.abs(q0.y) - 1) < 1e-6, 'tronco do lugar 0 encara a face (+Z)');
   // lugar 5: lado da porta, face −1 → sem giro (frente −z canônica)
-  const q5 = quatAt(ride.collectors.torso, 5);
+  const q5 = quatAt(ride.collectors.heroTorso, 5);
   assert.ok(Math.abs(q5.y) < 1e-6 && Math.abs(q5.w - 1) < 1e-6, 'tronco do lugar 5 encara −Z');
   // cores determinísticas do lugar 1
-  assert.equal(colorAt(ride.collectors.hand, 2), PASSENGER_GLOVE_HEX, 'mão = luva, não bola de pele');
-  assert.equal(colorAt(ride.collectors.foot, 2), PASSENGER_BOOT_HEX, 'pé = bota');
-  assert.equal(colorAt(ride.collectors.thigh, 2), PASSENGER_UNIFORM_COLORS[1 % PASSENGER_UNIFORM_COLORS.length], 'calça do uniforme');
-  assert.equal(colorAt(ride.collectors.upperArm, 2), PASSENGER_UNIFORM_COLORS[1 % PASSENGER_UNIFORM_COLORS.length], 'manga do uniforme');
+  assert.equal(colorAt(ride.collectors.heroHand, 2), PASSENGER_GLOVE_HEX, 'mão = luva, não bola de pele');
+  assert.equal(colorAt(ride.collectors.heroFoot, 2), PASSENGER_BOOT_HEX, 'pé = bota');
+  assert.equal(colorAt(ride.collectors.heroThigh, 2), PASSENGER_UNIFORM_COLORS[1 % PASSENGER_UNIFORM_COLORS.length], 'calça do uniforme');
+  assert.equal(colorAt(ride.collectors.heroUpperArm, 2), PASSENGER_UNIFORM_COLORS[1 % PASSENGER_UNIFORM_COLORS.length], 'manga do uniforme');
   // orçamento: zero draw call nova
   let meshes = 0;
   ride.group.traverse((o) => { if (o.isMesh) meshes++; });
@@ -80,8 +80,8 @@ test('trem: tronco gira com a face, uniforme/luva/bota por lugar, teto de 147', 
 test('comboio: mesma gramática do passageiro (tronco fosco, face, luva/bota)', () => {
   const ride = new ConvoyRide({ scene: makeScene(), route: ROUTE, startAt: 0, worldId: 'Ckesalth', operativeCount: 20 });
   assert.ok(ride.collectors.torso.material.metalness <= 0.1, 'tronco fosco no comboio');
-  assert.equal(colorAt(ride.collectors.hand, 0), PASSENGER_GLOVE_HEX, 'luva no comboio');
-  assert.equal(colorAt(ride.collectors.foot, 0), PASSENGER_BOOT_HEX, 'bota no comboio');
+  assert.equal(colorAt(ride.collectors.heroHand, 0), PASSENGER_GLOVE_HEX, 'luva no comboio');
+  assert.equal(colorAt(ride.collectors.heroFoot, 0), PASSENGER_BOOT_HEX, 'bota no comboio');
   let meshes = 0;
   ride.group.traverse((o) => { if (o.isMesh) meshes++; });
   assert.ok(meshes <= 147, `comboio ≤ 147 meshes (${meshes})`);

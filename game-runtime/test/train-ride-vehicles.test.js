@@ -94,6 +94,10 @@ test('rodas NOS trilhos em TODO o veículo: 12 veículos × 2 bogies × 4 rodas 
     // revestimento (9 painéis) + fumaça do evento (6) + fogo do evento (3)
     9, 6, 3,
     18,                                    // F71 — piers da parede envidraçada (10 face −Z + 8 face +Z)
+    // P1.1 — tier HERÓI do vagão da câmera: 4 partes simples × 10 lugares
+    // + 6 membros pares × 20 (compensado fundindo LITWIN/AMBER da loco)
+    10, 10, 10, 10,
+    20, 20, 20, 20, 20, 20,
   ].sort((a, b) => a - b);
   assert.deepEqual(byCount, expected, 'partes repetidas EXATAMENTE nas instâncias projetadas');
   // rodas sobre a bitola: nenhuma roda fora do trilho (±0.75 do centro)
