@@ -48,7 +48,7 @@ import {
   weatheredFamily, weatheredTint, weatheredVariantIndex, scaleBoxUVs, ghostWallMaterial,
   surfaceGrainTexture,
   mudMaterial, puddleMaterial, dirtRoadMaterial, crateTexture,
-  bannerMaterial, camoMaterial, crackedGlassMaterial,
+  camoMaterial, crackedGlassMaterial,
   signageAtlasTexture, holoStatsTexture,
 } from './textures3d.js';
 import { CIGKV_ARMORY_HUB_PLAN } from './layout3d.js'; // F1 — plano puro do Hub/sinalização (pack-02: sem ciclo)
@@ -658,18 +658,16 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
   const mastSpots = [[-6, VITRINE_SPAWN.z - 37], [15, VITRINE_SPAWN.z - 39], [-17, VITRINE_SPAWN.z - 43], [24, VITRINE_SPAWN.z - 45]];
   instanced(new THREE.CylinderGeometry(.09, .13, 7, 6), steel, mastSpots, 'cigkv-foreground-flagmast',
     ([mx, mz]) => { dummy.position.set(mx, 3.5, mz); dummy.rotation.set(0, faceSpawn(mx, mz), 0); dummy.scale.setScalar(1); });
-  const bannerMat = (() => {
-    const m = bannerMaterial('#14586b', '#aef2ff').clone();
-    m.transparent = true; m.opacity = .88;
-    m.emissive = new THREE.Color('#0e4a5c'); m.emissiveIntensity = .55;
-    return m;
-  })();
-  instanced(new THREE.PlaneGeometry(1.7, 2.4), bannerMat, mastSpots, 'cigkv-foreground-banner',
+  // Frente A: estandarte da vitrine = logo oficial KR (krLogoFlag3d,
+  // formato vertical) em vez do glifo ciano genérico — mesmo plano
+  // instanciado/draw, tecido opaco p/ leitura no primeiro quadro.
+  const bannerMesh = instanced(new THREE.PlaneGeometry(1.7, 2.4), krBannerMaterial(), mastSpots, 'cigkv-foreground-banner',
     ([mx, mz]) => {
       const yaw = faceSpawn(mx, mz);
       dummy.position.set(mx + Math.cos(yaw) * .9, 5.6, mz - Math.sin(yaw) * .9);
       dummy.rotation.set(0, yaw, 0); dummy.scale.setScalar(1);
     });
+  bannerMesh.userData.krLogoFlag = true;
   counts.foregroundMasts = mastSpots.length;
   const amberMat = weatheredTint(metalFam[0], '#c07a2e', { rough: .8, metal: .05 });
   const barrierSpots = [[-5, VITRINE_SPAWN.z - 23], [14, VITRINE_SPAWN.z - 25], [-7, VITRINE_SPAWN.z - 33], [16, VITRINE_SPAWN.z - 35], [-4, VITRINE_SPAWN.z - 41], [13, VITRINE_SPAWN.z - 43]];
