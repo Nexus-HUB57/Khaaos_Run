@@ -33,7 +33,8 @@ import { scheduleFor, phaseStateAt, centerDrift, linearScaleFor, arenaRingStartF
 import { attachmentsForDrop } from '../shared/weapons.js';
 import { tickHunger, eatFood, pickupFood, hungerEffects, HUNGER, ANIMAL_MEAT, SAFE_PACK, huntSpeciesForScenario } from './hunger3d.js';
 import { tickThirst, drinkWater, pickupWater, thirstEffects, THIRST } from './thirst3d.js';
-import { createBrain, propagateGroupFlee, SPECIES_AI } from './faunaAI3d.js';
+import { createBrain, propagateGroupFlee, SPECIES_AI, createFaunaContext, ringAgitation } from './faunaAI3d.js';
+import { floraCoverSpots, floraCoverIndex, floraCoverAt } from './naturePlan.js'; // flora funcional: cobertura do prefixo Low
 // Sistema de combate (design aprovado): envelopes por arma, zonas ×2,5/×1/×0,7
 // e colete % só no corpo — SSOT pura em combat3d.js, consumida aqui (offline),
 // pela sala online (room3d.js) e pelo áudio (audibleRange).
@@ -1127,6 +1128,12 @@ export class KhaaosSim3D {
     this.terminals = this.world.terminals.map((t, i) => ({ id: `zex-${i}`, ...t, active: true, channelerId: null, channelProgress: 0 }));
     // Caça — nós de animais abatíveis (carne → inventory.food)
     this.gameAnimals = this.#spawnGameAnimals();
+    // Fauna/Flora IA: cobertura de flora (prefixo Low, índice em grade) +
+    // fila de estímulos (tiro/explosão/ferimento) consumida pelos cérebros.
+    this.floraCover = floraCoverIndex(floraCoverSpots(this.world, this.scenario));
+    this.faunaStimuli = [];
+    this._faunaSignalCd = 0; // anti-spam global do sinal dedo-duro no HUD
+    this._faunaStimulusSeq = 0;
     // Fase 28 — airdrop de suprimento / Safe Pack: agendado por seed a ~38% da partida
     this.supplyDropState = { scheduledTick: null, done: false };
     this.supplyDropItem = null; // item de loot da caixa após o pouso
@@ -1368,18 +1375,24 @@ export class KhaaosSim3D {
 
   #stepGameAnimals(dt) {
     const animals = this.gameAnimals;
-    if (!animals?.length) return;
+    if (!animals?.length) { this.faunaStimuli = []; return; }
     const p = this.player;
-    const ringR = this.ring?.radius ?? 170;
-    const agitation = Math.max(0, Math.min(1, 1 - ringR / 170));
-    const ctx = {
-      playerX: p?.alive ? p.x : null,
-      playerZ: p?.alive ? p.z : null,
+    // agitação normalizada pelo anel inicial DO MUNDO (380 nos 5×) — a
+    // fórmula legada /170 mantinha a fauna calma até o fim da partida.
+    const agitation = ringAgitation(this.ring?.radius, arenaRingStartFor(this.scenario.id));
+    const stimuli = this.faunaStimuli;
+    this.faunaStimuli = [];
+    const ctx = createFaunaContext({
+      player: this.playerFaunaProfile(),
       agitation,
       camX: p?.x, camZ: p?.z,
+      ring: this.ring ? { x: this.ring.x, z: this.ring.z, radius: this.ring.radius } : null,
+      dangers: this.#faunaDangers(),
+      stimuli,
       attractors: this.#faunaAttractors(),
       microBoids: true,
-    };
+    });
+    if (this._faunaSignalCd > 0) this._faunaSignalCd = Math.max(0, this._faunaSignalCd - dt);
     const t = this.tick / (this.tickRate || 30);
     const brains = [];
     for (const ga of animals) {
@@ -1392,7 +1405,22 @@ export class KhaaosSim3D {
       ga.yOffset = ga.brain.yOffset || 0;
       ga.state = ga.brain.state;
       ga.alert = ga.brain.alert;
+      ga.panic = ga.brain.panic;
       brains.push(ga.brain);
+      // dedo-duro denuncia: sinal vira evento (HUD/áudio) com anti-spam
+      if (ga.brain.signal) {
+        if (this._faunaSignalCd <= 0) {
+          this.emit('faunaSignal', { ...ga.brain.signal, id: ga.id });
+          this._faunaSignalCd = 4;
+        }
+        ga.brain.signal = null;
+      }
+      // predador telegrafa antes do bote (justiça: dá tempo de reagir)
+      if (ga.brain.state === 'stalk' && ga.brain.telegraphT > 0 && (ga._telegraphCd ?? 0) <= 0) {
+        this.emit('predatorTelegraph', { species: ga.species, x: ga.x, z: ga.z });
+        ga._telegraphCd = 3;
+      }
+      if ((ga._telegraphCd ?? 0) > 0) ga._telegraphCd -= dt;
       // predador: micro-dano + fear event
       if (ga.brain.predatorContact && p?.alive && ga.brain.profile.predator) {
         const dmg = (ga.brain.profile.predatorDamage ?? 0) * dt;
@@ -1408,6 +1436,18 @@ export class KhaaosSim3D {
       if ((ga._fearCd ?? 0) > 0) ga._fearCd -= dt;
     }
     propagateGroupFlee(brains, 16);
+  }
+
+  /** Hazards posicionais do mundo que a fauna evita (fogo/ácido/esporos). */
+  #faunaDangers() {
+    const list = [];
+    // (chuva ácida/anel já entram via ctx.ring — fauna foge p/ dentro)
+    for (const g of this.grenades ?? []) {
+      if (g?.active !== false && g.x != null) {
+        list.push({ x: g.x, z: g.z, radius: 14, strength: 0.7 });
+      }
+    }
+    return list;
   }
 
   /** Attractors: poças/corpos (loot meat ativo, supply) puxam swarms. */
@@ -1429,6 +1469,15 @@ export class KhaaosSim3D {
   #damageGameAnimal(animal, dmg, ownerId) {
     if (!animal?.alive) return;
     animal.life -= dmg;
+    // ferido espanta (presa foge, predador vira p/ o agressor) e o bairro
+    // inteiro ouve: estímulo de ferimento na posição do animal.
+    this.queueFaunaStimulus({ kind: 'wound', x: animal.x, z: animal.z, radius: 30, strength: 1 });
+    if (animal.brain && animal.life > 0) {
+      animal.brain.panic = 1;
+      const owner = ownerId === 'player' ? this.player
+        : this.bots.find((b) => b.id === ownerId);
+      if (owner) { animal.brain.panicX = owner.x; animal.brain.panicZ = owner.z; }
+    }
     this.emit('animalHit', { id: animal.id, species: animal.species, life: Math.max(0, animal.life), owner: ownerId });
     // locust swarm: cada hit reduz membros visuais
     if (animal.species === 'locust' && animal.swarmMembers > 1) {
@@ -1583,7 +1632,40 @@ export class KhaaosSim3D {
     const spot = lootSpots[(idx * 5) % lootSpots.length];
     a.dropTarget = { x: spot.x, z: spot.z };
   }
-  emit(type, payload = {}) { this.events.push({ tick: this.tick, type, ...payload }); }
+  emit(type, payload = {}) {
+    this.events.push({ tick: this.tick, type, ...payload });
+    // Fauna/Flora IA: tiro/explosão viram estímulo sonoro p/ os animais no
+    // próximo passo de fauna (raio = alcance audível real da arma).
+    if ((type === 'shot' || type === 'explosion') && payload.x != null && payload.z != null) {
+      this.queueFaunaStimulus({
+        kind: type, x: payload.x, z: payload.z,
+        radius: type === 'explosion' ? 150
+          : audibleRangeFor(payload.weapon, !!payload.silenced),
+        strength: type === 'explosion' ? 1 : 0.9,
+        silenced: !!payload.silenced,
+      });
+    }
+  }
+  /** Enfileira estímulo p/ a fauna (tiro/explosão/impacto/ferimento). */
+  queueFaunaStimulus(stimulus) {
+    if (!stimulus || stimulus.x == null || stimulus.z == null) return;
+    this.faunaStimuli.push({ ...stimulus, at: ++this._faunaStimulusSeq });
+    if (this.faunaStimuli.length > 24) this.faunaStimuli.splice(0, this.faunaStimuli.length - 24);
+  }
+  /** Perfil de percepção do jogador: postura + ruído + cobertura de flora. */
+  playerFaunaProfile() {
+    const p = this.player;
+    if (!p?.alive) return null;
+    const posture = p.prone ? 'prone' : p.crouching ? 'crouch' : 'stand';
+    const noise = p.sprinting ? 1.55 : p.sliding ? 1.3 : p.moving ? 1 : 0.55;
+    const cover = floraCoverAt(this.floraCover, p.x, p.z, { posture, noise });
+    const ability = p.abilityState?.effect === 'concealment' && p.abilityState.activeTicks > 0 ? 0.6 : 0;
+    return {
+      x: p.x, z: p.z, posture, noise,
+      concealment: Math.min(1, cover + ability),
+      floraCover: cover,
+    };
+  }
   consumeEvents() { const e = this.events; this.events = []; return e; }
   record(input) { this.replay.push({ tick: this.tick, input: { ...DEFAULT_INPUT, ...input } }); }
 
@@ -2094,7 +2176,15 @@ export class KhaaosSim3D {
         if (!botCanEngage(other)) continue;
         if (this.squad && other.squad === b.squad) continue;
         const d = dist2d(b.x, b.z, other.x, other.z);
-        if (d < bestD && this.#hasLos(b, other)) { bestD = d; target = other; }
+        // flora funcional: jogador no mato (prefixo Low) só é visto de
+        // perto — cobertura reduz o alcance efetivo; sprint/tiro anulam.
+        let sightLimit = bestD;
+        if (other === p && d > 10) {
+          const prof = this.playerFaunaProfile();
+          const cover = prof?.floraCover ?? 0;
+          if (cover > 0.25) sightLimit = Math.min(bestD, BOT_SIGHT_3D * (1 - cover * 0.62));
+        }
+        if (d < sightLimit && this.#hasLos(b, other)) { bestD = d; target = other; }
       }
       if (target) break;
     }

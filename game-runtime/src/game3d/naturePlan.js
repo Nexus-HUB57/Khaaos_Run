@@ -218,3 +218,74 @@ export function naturePlacements(layout, scenario) {
   }
   return { treeSpots, bushSpots, denseSpots, rockSpots, understorySpots };
 }
+
+// ── Flora funcional (Fauna/Flora IA 2026-12-17) ─────────────────────────
+// Cobertura de flora que ESCONDE de verdade: arbustos/sub-bosque/mata do
+// prefixo LOW (visível no celular fraco — nunca cobertura invisível de
+// High) viram pontos de concealment puros e determinísticos. A sim usa
+// para percepção da fauna e visão dos bots; o visual expõe os mesmos
+// pontos. Índice em grade 12 m: consulta O(vizinhos), sem varrer o campo.
+export const FLORA_COVER_CELL = 12;
+
+/**
+ * Pontos de cobertura do prefixo Low: bush (raio ~1.6·s), understory
+ * (~2.0·s) e dense canopy (~2.6·s, só quebra silhueta). `strength` é a
+ * densidade local 0..1 antes da postura/ruído do jogador.
+ */
+export function floraCoverSpots(layout, scenario) {
+  const plan = naturePlacements(layout, scenario);
+  const low = natureCounts(scenario, NATURE_LOW);
+  const spots = [];
+  const push = (list, n, kind, radiusMul, strength) => {
+    for (const p of (list ?? []).slice(0, n)) {
+      spots.push({
+        x: p.x, z: p.z, kind,
+        radius: Math.max(1.1, radiusMul * (p.s ?? 1)),
+        strength,
+      });
+    }
+  };
+  push(plan.bushSpots, low.bushes, 'bush', 1.7, 0.85);
+  push(plan.understorySpots, low.understory, 'understory', 2.1, 0.95);
+  push(plan.denseSpots, low.dense, 'canopy', 2.7, 0.55);
+  return spots;
+}
+
+/** Índice espacial simples (grade) para consultas de cobertura. */
+export function floraCoverIndex(spots) {
+  const cells = new Map();
+  for (const s of spots ?? []) {
+    const key = `${Math.floor(s.x / FLORA_COVER_CELL)},${Math.floor(s.z / FLORA_COVER_CELL)}`;
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(s);
+  }
+  return { spots: spots ?? [], cells };
+}
+
+/**
+ * Cobertura 0..1 num ponto, modulada por postura e ruído:
+ * deitado no mato some; em pé correndo, o mato só quebra a silhueta.
+ * opts: { posture: 'stand'|'crouch'|'prone', noise: 0..2, firing }
+ */
+export function floraCoverAt(index, x, z, opts = {}) {
+  if (!index?.cells) return 0;
+  const cx = Math.floor(x / FLORA_COVER_CELL);
+  const cz = Math.floor(z / FLORA_COVER_CELL);
+  let best = 0;
+  for (let gx = cx - 1; gx <= cx + 1; gx++) {
+    for (let gz = cz - 1; gz <= cz + 1; gz++) {
+      for (const s of index.cells.get(`${gx},${gz}`) ?? []) {
+        const d = Math.hypot(x - s.x, z - s.z);
+        if (d > s.radius) continue;
+        const fall = 1 - (d / s.radius) * 0.45;
+        best = Math.max(best, s.strength * fall);
+      }
+    }
+  }
+  if (best <= 0) return 0;
+  const postureMul = opts.posture === 'prone' ? 1
+    : opts.posture === 'crouch' ? 0.78 : 0.45;
+  const noiseMul = 1 - Math.min(1, Math.max(0, (opts.noise ?? 1) - 0.6)) * 0.45;
+  const firingMul = opts.firing ? 0.25 : 1;
+  return Math.max(0, Math.min(1, best * postureMul * noiseMul * firingMul));
+}

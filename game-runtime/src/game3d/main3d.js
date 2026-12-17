@@ -35,7 +35,8 @@ import { setTextureAnisotropy } from './textures3d.js'; // anisotropia por tier 
 import operativeCatalog from '../../../Content/Avatars/avatar_catalog.json';
 import { officerCatalogEntries } from './officers.js';
 import { SCENARIOS, resolveScenario } from './scenarios.js';
-import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo (culling das shells)
+import { linearScaleFor, arenaRingStartFor } from './safeZone.js';
+import { ringAgitation } from './faunaAI3d.js'; // Fauna/Flora IA: pressão do anel normalizada // Fase 12 — escala do mundo (culling das shells)
 import { acidRainExposureAt } from './hazards3d.js'; // SSOT exposição chuva ácida (#519)
 import { getOperativeAbility } from './operativeAbilities.js';
 import { TrainIntro } from './trainIntro.js';
@@ -2155,17 +2156,23 @@ export class Game3D {
     // (flee / hunt / investigate via faunaAI3d).
     const fauna = this.scene.userData.fauna;
     if (fauna) {
-      const agitation = Math.max(0, Math.min(1, 1 - (r?.radius ?? 170) / 170));
+      const agitation = ringAgitation(r?.radius, arenaRingStartFor(this.scenario?.id));
       const px = this.sim?.player?.x ?? this.playerOp?.group?.position?.x;
       const pz = this.sim?.player?.z ?? this.playerOp?.group?.position?.z;
       if (px != null && pz != null) this.scene.userData.playerFocus = { x: px, z: pz };
       const cam = this.camera?.position;
       if (fauna.setContext) {
         fauna.setContext({
+          // perfil completo: postura/ruído/cobertura de flora (sim SSOT);
+          // online sem sim local cai p/ posição pura.
+          player: this.sim?.playerFaunaProfile?.() ?? (px != null ? { x: px, z: pz } : null),
           playerX: px, playerZ: pz, agitation,
           camX: cam?.x, camZ: cam?.z,
+          ring: r ? { x: r.x, z: r.z, radius: r.radius } : null,
+          stimuli: this._faunaStimuli ?? [],
           microBoids: true,
         });
+        this._faunaStimuli = [];
       } else {
         fauna.setAgitation?.(agitation);
       }
@@ -2463,6 +2470,11 @@ export class Game3D {
             this.audio.shot(e.weapon, dist, pan);
           }
           if (e.owner === 'player') this.camKick = Math.min(0.03, this.camKick + (e.silenced ? 0.007 : 0.011));
+          // fauna visual espanta com o tiro (a sim já cuida dos de caça)
+          (this._faunaStimuli ??= []).push({
+            kind: 'shot', x: e.x, z: e.z, silenced: !!e.silenced,
+            radius: e.silenced ? 30 : 95, strength: .9, at: performance.now() / 1000,
+          });
           break;
         }
         case 'hit': {
@@ -2723,6 +2735,13 @@ export class Game3D {
         case 'thirst': this.hud.feed('VITALIDADE', e.label || 'Sede', e.tier === 'dehydrate' || e.tier === 'weak' ? 'bad' : 'warn'); break;
         case 'animalKill': this.hud.feed('CAÇA', `${e.label || e.species} abatido · +${e.food} comida no chão.`, 'good'); break;
         case 'predatorFear': this.hud.feed('AMEAÇA', e.species === 'croc' ? 'Jacaré à espreita!' : 'Predador próximo!', 'bad'); break;
+        case 'predatorTelegraph': this.hud.feed('AMEAÇA', e.species === 'croc' ? 'O jacaré está te cercando…' : 'Um predador está te cercando…', 'warn'); break;
+        case 'faunaSignal': {
+          // dedo-duro denunciou: o bairro sabe onde você está
+          const label = { rat: 'Ratos dedo-duro', locust: 'Gafanhotos', mosquito: 'Mosquitos', seagull: 'Gaivotas', dog: 'O cão' }[e.species] ?? 'A fauna';
+          this.hud.feed('DEDO-DURO', `${label} denunciaram sua posição!`, 'warn');
+          break;
+        }
         case 'swarmShrink': break;
         case 'ability': {
           // Fase 8 — online: distingue o próprio disparo da habilidade de outro operativo
@@ -2872,6 +2891,10 @@ export class Game3D {
           // explosão alta deixa marca mais fraca (blast dissipa no ar).
           const yBlast = Number.isFinite(e.y) ? e.y : 0;
           const scorchPower = Math.max(.55, Math.min(1, 1 - yBlast / 9));
+          (this._faunaStimuli ??= []).push({
+            kind: 'explosion', x: e.x, z: e.z, radius: 150, strength: 1,
+            at: performance.now() / 1000,
+          });
           this.deathDecals?.spawn({
             kind: 'scorch', x: e.x, z: e.z, power: scorchPower,
             seed: Math.floor(Math.abs(e.x * 73.13 + e.z * 179.71) * 100) % 100000,

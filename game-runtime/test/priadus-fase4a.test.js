@@ -315,7 +315,7 @@ test('Fase 4a · sacos de esporo pulsam e INCANDESCEM com o SPORE_FOG', () => {
 
 test('Fase 4a · fauna de Priadus: jacaré hero, chacal e abutre como elementos visuais', () => {
   const plan = FAUNA_PLAN.Priadus;
-  assert.equal(plan.croc.count, 6, 'Fase 12.2: jacarés 6 (densidade acompanha a área 5×)');
+  assert.equal(plan.croc.count, 7, 'Fauna/Flora IA: jacarés 7 — Low round(7×.7)=5 − 2 vitrine = 3 bindáveis = caça da sim (antes 1 jacaré invisível no Low)');
   assert.deepEqual(plan.croc.districts, [0, 2], 'jacarés patrulham Pantanosa e Caça');
   assert.equal(plan.jackal.count, 5, 'Fase 12.2: chacais 5 no Bosque/Caça');
   assert.equal(plan.vulture.bands, 2, 'Fase 12.2: abutres 2 bandas de 3 aves');
