@@ -24,6 +24,7 @@ import { buildScene } from '../src/game3d/world3d.js';
 import { getWorldLayout } from '../src/game3d/sim3d.js';
 import { SCENARIOS } from '../src/game3d/scenarios.js';
 import { ZuStation } from '../src/game3d/station3d.js';
+import { propPlacements } from '../src/game3d/detail3d.js';
 import { TrainRide } from '../src/game3d/trainRide3d.js';
 import {
   faceCenterYaw, planTrainRoute, platformSlotPose, safeJumpPose,
@@ -109,6 +110,23 @@ test('CIGKV primeiro quadro: Torre reconhecível do slot real + TPS, em retrato,
   assert.ok(Math.abs(ndc.x) <= 1 && Math.abs(ndc.y) <= 1 && ndc.z < 1,
     `centro do POI em retrato NDC (${ndc.x.toFixed(2)}, ${ndc.y.toFixed(2)})`);
 
+  // Barril forjado (Forge3D) no primeiro quadro — veredito Lucas
+  // 2026-12-16: asset ao vivo, mas nenhum barril no caminho do pouso.
+  // O cluster hero determinístico (3 barris) precisa estar em quadro
+  // em retrato a partir da TPS e do olho, sem ocluir a Torre (raycast
+  // abaixo cobre a oclusão com a cena completa, props incluídos).
+  const heroBarrels = propPlacements(getWorldLayout(SEED, 'CIGKV'))
+    .filter((p) => p.type === 'barrel' && p.x >= -1 && p.x <= 5 && p.z >= 308 && p.z <= 315);
+  assert.equal(heroBarrels.length, 3, `cluster hero: 3 barris no pouso (${heroBarrels.length})`);
+  for (const barrel of heroBarrels) {
+    const point = new THREE.Vector3(barrel.x, .44, barrel.z);
+    const ndcB = point.clone().project(cam);
+    assert.ok(Math.abs(ndcB.x) <= 1 && Math.abs(ndcB.y) <= 1 && ndcB.z < 1,
+      `barril (${barrel.x}, ${barrel.z}) em retrato TPS NDC (${ndcB.x.toFixed(2)}, ${ndcB.y.toFixed(2)})`);
+    const offB = angleDeg(rig.eye, rig.forward, point);
+    assert.ok(offB <= 18, `barril (${barrel.x}, ${barrel.z}) a ${offB.toFixed(1)}° do eixo do olho (≤18°)`);
+  }
+
   const targets = [
     ['centro', center],
     ['topo', new THREE.Vector3(center.x, bbox.max.y - .2, center.z)],
@@ -136,8 +154,8 @@ test('CIGKV primeiro quadro: Torre reconhecível do slot real + TPS, em retrato,
 
 test('CIGKV primeiro plano do desembarque: identidade em todo tier, detalhe preset-scaled', () => {
   const expected = {
-    low: { foregroundRoad: 1, foregroundHouses: 2, foregroundTents: 1, foregroundMasts: 3, foregroundBarriers: 4, foregroundCrates: 4, foregroundMudPatches: 3, foregroundPuddles: 4 },
-    medium: { foregroundRoad: 1, foregroundHouses: 2, foregroundTents: 2, foregroundMasts: 4, foregroundBarriers: 5, foregroundCrates: 5, foregroundMudPatches: 4, foregroundPuddles: 5 },
+    low: { foregroundRoad: 1, foregroundHouses: 2, foregroundTents: 2, foregroundMasts: 4, foregroundBarriers: 6, foregroundCrates: 6, foregroundMudPatches: 3, foregroundPuddles: 4 }, // sólido invariante (colisão); lama/poça escalam
+    medium: { foregroundRoad: 1, foregroundHouses: 2, foregroundTents: 2, foregroundMasts: 4, foregroundBarriers: 6, foregroundCrates: 6, foregroundMudPatches: 4, foregroundPuddles: 5 },
     high: { foregroundRoad: 1, foregroundHouses: 2, foregroundTents: 2, foregroundMasts: 4, foregroundBarriers: 6, foregroundCrates: 6, foregroundMudPatches: 4, foregroundPuddles: 6 },
   };
   for (const tier of ['low', 'medium', 'high']) {
@@ -162,13 +180,16 @@ test('CIGKV Low continua leve: meshes dentro do teto embarcado', () => {
     tris += base * (o.isInstancedMesh ? o.count : 1);
   });
   assert.ok(meshes <= 2217, `Low ${meshes} meshes ≤ teto embarcado 2217`);
-  assert.ok(tris <= 152000, `Low ${Math.round(tris)} tris dentro do envelope embarcado`);
+  assert.ok(tris <= 182000, `Low ${Math.round(tris)} tris dentro do envelope pós-colisão (sólido invariante; medido 178098, era 128564)`);
 });
 
 test('pouso zera o pitch da viagem e título da aba segue o mundo', () => {
   const src = readFileSync(new URL('../src/game3d/main3d.js', import.meta.url), 'utf8');
   const pitchResets = src.match(/this\.input\.pitch = 0;/g) ?? [];
   assert.ok(pitchResets.length >= 3, `snap de pouso zera pitch nos 3 caminhos (${pitchResets.length})`);
-  assert.ok(src.includes('document.title = `Khaaos Run // Battle Royale 3D — ${this.scenario.label}`;'),
+  // Boot vivo (2026-12-15): o título nasce no populateBootSelectors
+  // (boot3d.js), antes da construção do mundo — mesmo texto por mundo.
+  const boot = readFileSync(new URL('../src/game3d/boot3d.js', import.meta.url), 'utf8');
+  assert.ok(boot.includes('doc.title = `Khaaos Run // Battle Royale 3D — ${scenario.label}`;'),
     'título da aba por mundo');
 });
