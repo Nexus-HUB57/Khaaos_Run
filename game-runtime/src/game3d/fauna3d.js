@@ -22,13 +22,16 @@
 // Contrato (idêntico ao districts3d/worldmarks3d):
 //  - placements PUROS e determinísticos (SeededRng por seed+cenário);
 //  - builder THREE headless-safe, ZERO assets externos (geometria 100% procedural);
-//  - ZERO impacto em gameplay: nenhum collider novo, nenhum dano, nenhum alvo —
-//    fauna é AMBIENTE (a regra de dano da zona/inatividade segue na sim/servidor);
+//  - Fauna/Flora IA (2026-12-17): a fauna TEM função de jogo — dedo-duro
+//    denuncia (sinal), predador telegrafa e morde, caça dropa carne. A
+//    autoridade é a sim (gameAnimals); o visual espelha via bind/sync e os
+//    cérebros visuais cuidam do resto (vitrine/ambiente/bandas).
 //  - ANIMATORS em scene.userData.fauna.animators (main3d tick 1×/frame);
-//  - AGITAÇÃO "dedo-duro": setAgitation(0..1) — pressão do Ring (1 − raio/170)
-//    acelera patrulhas e enxames (visual; a punição canônica continua na sim).
-//  - IA de comportamento (faunaAI3d): estados idle/wander/flee/investigate/hunt
-//    + steering; reage ao jogador via setContext({ playerX, playerZ }).
+//  - AGITAÇÃO "dedo-duro": setAgitation(0..1) — pressão do Ring normalizada
+//    pelo raio inicial do mundo (ringAgitation; 380 m nos mundos 5×).
+//  - IA de comportamento (faunaAI3d): idle/wander/flee/investigate/stalk/
+//    strike/swarm/flock + percepção (postura/ruído/cobertura), estímulos
+//    (tiro/explosão/ferimento), fuga do anel/hazard via setContext.
 //
 // Espécies por mundo (ÂNCORAS nos distritos canônicos de layout3d):
 //   CIGKV     — ratos + gafanhotos dedo-duro (mínimo coerente: a Bíblia não
@@ -40,7 +43,7 @@
 //               + flora carnívora em vegetation3d (pitcher / snap-trap);
 //   Ckesalth  — GAFANHOTOS (vilarejo/refinaria/areia), mosquitos (lagoas de óleo),
 //               ESCORPIÕES (areia / refinaria);
-//   Arukheea  — TUBARÕES (mar, anel 205–268 m FORA da arena), gaivotas,
+//   Arukheea  — TUBARÕES (mar, anel 458–599 m FORA da arena 5×), gaivotas,
 //               esqueletos de baleia (Cemitério das Baleias), CARANGUEJOS (costão).
 // F66 (DOCX de referência "Animais do Jogo": abutre, CACHORRO, chacal, rato,
 // crocodilo, tubarão, gaivota):
@@ -147,7 +150,9 @@ export const FAUNA_PLAN = Object.freeze({
   // 5×; lição da #515) sem multiplicador de tamanho — reconhecimento por
   // proximidade no slot real (vitrine abaixo), silhueta e movimento.
   Priadus: Object.freeze({
-    croc: { count: 6, districts: [0, 2], roam: 26 },
+    // count 7 fecha o bind no Low: round(7×.7)=5 visuais − 2 vitrine = 3
+    // bindáveis = os 3 jacarés de caça da sim (antes: 2 < 3, 1 invisível).
+    croc: { count: 7, districts: [0, 2], roam: 26 },
     mosquito: { count: 5, districts: [0, 2], roam: 14 },
     // F66 — DOCX W2: "Abutres, Chacais e Corpos Apodrecendo" (lago da Área
     // Pantanosa) — térmico sobre a água/lago e matilha no Bosque/Caça; os
@@ -258,7 +263,8 @@ export function faunaPlacements(layout, scenarioId, { density = 1 } = {}) {
   });
   if (plan.shark) push('shark', plan.shark.count, () => {
     const p = seaRingAnchor(plan.shark.ringMin, plan.shark.ringMax);
-    return { ...p, dir: rng.next() < .5 ? 1 : -1, dive: 1 + rng.next() * 1.4 };
+    return { ...p, dir: rng.next() < .5 ? 1 : -1, dive: 1 + rng.next() * 1.4,
+      ringMin: plan.shark.ringMin, ringMax: plan.shark.ringMax };
   });
   if (plan.whaleSkeleton) push('whaleSkeleton', plan.whaleSkeleton.count, () => {
     const dIdx = plan.whaleSkeleton.districts[0];
@@ -1292,14 +1298,33 @@ export function buildFauna(scene, layout, scenario, q = {}) {
 
   /** Aplica pose do brain no mesh (solo). */
   const applyGroundBrain = (body, brain, t, tailWag = 9) => {
-    body.position.x = brain.x;
-    body.position.z = brain.z;
-    body.position.y = groundY(brain.x, brain.z) + (brain.yOffset || 0);
+    if (!body.userData.simDriven) {
+      body.position.x = brain.x;
+      body.position.z = brain.z;
+      body.position.y = groundY(brain.x, brain.z) + (brain.yOffset || 0);
+    }
     if (body.userData.contactShadow) {
       body.userData.contactShadow.position.set(brain.x, body.position.y + .02, brain.z);
     }
-    body.rotation.y = brain.yaw;
+    if (!body.userData.simDriven) body.rotation.y = brain.yaw;
     if (body.userData.tail) body.userData.tail.rotation.z = Math.sin(t * tailWag) * (0.25 + brain.alert * 0.2);
+  };
+
+  // Bind caça↔visual HONESTO: mesh amarrado à sim NÃO posa pelo cérebro
+  // visual (era o bug da ordem do frame: sync escrevia a pose da sim e o
+  // animator sobrescrevia — atirar no animal visível não acertava nada).
+  // O animator só anima a marcha com speed/alert vindos do sync.
+  const stepVisual = (mesh, brain, dt, t) => {
+    if (mesh.userData.simDriven) {
+      brain.speed = mesh.userData.simSpeed ?? 0;
+      brain.alert = mesh.userData.simAlert ?? 0;
+      brain.state = mesh.userData.simState ?? brain.state;
+      brain.x = mesh.position.x;
+      brain.z = mesh.position.z;
+      brain.yaw = mesh.rotation.y;
+      return;
+    }
+    brain.step(dt, t, ctx);
   };
 
   for (const item of plan.items) {
@@ -1319,7 +1344,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       brains.push(brain);
       let gaitT = rng.next() * 10;
       animators.push((dt, t) => {
-        brain.step(dt, t, ctx);
+        stepVisual(body, brain, dt, t);
         applyGroundBrain(body, brain, t, 11);
         // marcha de rato: arranque–parada–farejar–erguer-se
         gaitT += dt * (5 + brain.speed * 5.5);
@@ -1358,8 +1383,14 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       }
       group.add(band);
       let angle = rng.next() * Math.PI * 2;
+      let burst = 0; // espanto da banda por tiro/explosão próximo
       animators.push((dt, t) => {
-        angle += dt * (.14 + .18 * ctx.agitation) * item.dir;
+        for (const st of ctx.stimuli ?? []) {
+          if (Math.hypot(st.x - item.x, st.z - item.z) < (item.orbit ?? 60) + 130) burst = 1;
+        }
+        burst = Math.max(0, burst - dt * .5);
+        band.position.y = item.height + burst * 9;
+        angle += dt * (.14 + .18 * ctx.agitation + burst * .3) * item.dir;
         for (const { bird, phase, r } of birds) {
           const a = angle + phase;
           bird.position.set(Math.cos(a) * r, Math.sin(t * 1.7 + phase) * 1.4, Math.sin(a) * r);
@@ -1387,8 +1418,8 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       animators.push((dt, t) => {
-        brain.step(dt, t, ctx);
-        swarm.position.set(brain.x, 1.05 + Math.sin(t * .5 + brain.seed) * .25, brain.z);
+        stepVisual(swarm, brain, dt, t);
+        if (!swarm.userData.simDriven) swarm.position.set(brain.x, 1.05 + Math.sin(t * .5 + brain.seed) * .25, brain.z);
         const spread = 1 + ctx.agitation * .9 + brain.alert * .4;
         swarm.userData.members.forEach((m, i) => {
           const a = t * m.speed + m.phase;
@@ -1413,9 +1444,10 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       animators.push((dt, t) => {
-        brain.step(dt, t, ctx);
-        const gx = brain.x, gz = brain.z;
-        swarm.position.set(gx, groundY(gx, gz), gz);
+        stepVisual(swarm, brain, dt, t);
+        const gx = swarm.userData.simDriven ? swarm.position.x : brain.x;
+        const gz = swarm.userData.simDriven ? swarm.position.z : brain.z;
+        if (!swarm.userData.simDriven) swarm.position.set(gx, groundY(gx, gz), gz);
         swarm.userData.members.forEach((m, i) => {
           m.hopPhase += dt * m.hopSpeed * (1 + .8 * ctx.agitation + brain.alert);
           if (m.hopPhase >= 1) { m.hopPhase = 0; m.dir += (Math.sin(t + m.offset) * .5 + .5) * 1.6; }
@@ -1433,6 +1465,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
     } else if (item.kind === 'croc') {
       const body = buildCroc();
       body.userData.species = 'croc';
+      body.userData.showcase = !!item.showcase; // vitrine não vira caça da sim
       body.position.set(item.x, groundY(item.x, item.z) + .05, item.z);
       group.add(body);
       const brain = createBrain('croc', {
@@ -1442,10 +1475,12 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       animators.push((dt, t) => {
-        brain.step(dt, t, ctx);
-        body.position.x = brain.x;
-        body.position.z = brain.z;
-        body.rotation.y = brain.yaw;
+        stepVisual(body, brain, dt, t);
+        if (!body.userData.simDriven) {
+          body.position.x = brain.x;
+          body.position.z = brain.z;
+          body.rotation.y = brain.yaw;
+        }
         const targetY = groundY(brain.x, brain.z) + (brain.yOffset || 0.05);
         body.position.y += (targetY - body.position.y) * Math.min(1, dt * 2.2);
         body.userData.tailParts?.forEach((seg, i) => {
@@ -1454,18 +1489,19 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       });
     } else if (item.kind === 'shark') {
       const body = buildShark();
+      body.userData.species = 'shark';
       const ang0 = Math.atan2(item.z, item.x);
       const r0 = Math.hypot(item.x, item.z);
       group.add(body);
       const brain = createBrain('shark', {
         x: item.x, z: item.z, angle: ang0, r: r0, dir: item.dir,
-        ringMin: 205, ringMax: 268, seed: item.dive ?? rng.next() * 10,
+        ringMin: item.ringMin ?? 458, ringMax: item.ringMax ?? 599, seed: item.dive ?? rng.next() * 10,
       });
       if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       let roll = 0;
       animators.push((dt, t) => {
-        brain.step(dt, t, ctx);
+        stepVisual(body, brain, dt, t);
         body.position.set(brain.x, brain.yOffset || 0.1, brain.z);
         body.rotation.y = brain.yaw;
         roll += (Math.sin(t * .8 + brain.seed) * .12 - roll) * Math.min(1, dt * 2);
@@ -1490,10 +1526,12 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       animators.push((dt, t) => {
-        brain.step(dt, t, ctx);
-        swarm.position.x = brain.x;
-        swarm.position.z = brain.z;
-        swarm.position.y = groundY(brain.x, brain.z) + .35 + Math.sin(t * 3.1) * .08;
+        stepVisual(swarm, brain, dt, t);
+        if (!swarm.userData.simDriven) {
+          swarm.position.x = brain.x;
+          swarm.position.z = brain.z;
+          swarm.position.y = groundY(brain.x, brain.z) + .35 + Math.sin(t * 3.1) * .08;
+        }
         // nuvem baixa nervosa: órbitas curtas, mergulhos e explosão no alerta
         const spread = .75 + brain.alert * 1.1 + ctx.agitation * .5;
         swarm.userData.members.forEach((m, i) => {
@@ -1526,9 +1564,15 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       }
       group.add(band);
       let angle = rng.next() * Math.PI * 2;
+      let burst = 0;
       animators.push((dt, t) => {
-        angle += dt * (.11 + .14 * ctx.agitation) * item.dir;
-        const sink = Math.sin(t * .21 + angle) * (1.4 + ctx.agitation * 1.8); // desce p/ a carcaça
+        for (const st of ctx.stimuli ?? []) {
+          if (Math.hypot(st.x - item.x, st.z - item.z) < (item.orbit ?? 20) + 110) burst = 1;
+        }
+        burst = Math.max(0, burst - dt * .45);
+        band.position.y = item.height + burst * 12;
+        angle += dt * (.11 + .14 * ctx.agitation + burst * .35) * item.dir;
+        const sink = Math.sin(t * .21 + angle) * (1.4 + ctx.agitation * 1.8) * (1 - burst); // desce p/ a carcaça
         for (const { bird, phase, r } of birds) {
           const a = angle + phase;
           bird.position.set(Math.cos(a) * r, sink + Math.sin(t * 1.3 + phase) * .8, Math.sin(a) * r);
@@ -1561,7 +1605,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       brains.push(brain);
       let gaitT = rng.next() * 10;
       animators.push((dt, t) => {
-        brain.step(dt, t, ctx);
+        stepVisual(body, brain, dt, t);
         applyGroundBrain(body, brain, t, 7);
         gaitT += dt * (3.4 + brain.speed * 2.7);
         const legs = body.userData.legs;
@@ -1598,7 +1642,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       brains.push(brain);
       let gaitT = rng.next() * 10;
       animators.push((dt, t) => {
-        brain.step(dt, t, ctx);
+        stepVisual(body, brain, dt, t);
         applyGroundBrain(body, brain, t, 7);
         gaitT += dt * (3.7 + brain.speed * 2.9);
         const legs = body.userData.legs;
@@ -1635,7 +1679,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       animators.push((dt, t) => {
-        brain.step(dt, t, ctx);
+        stepVisual(body, brain, dt, t);
         applyGroundBrain(body, brain, t, 0);
         if (body.userData.tail) {
           body.userData.tail.rotation.x = Math.sin(t * 2.4) * .12 + brain.alert * .25;
@@ -1658,11 +1702,13 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       if (item.cross) { brain.tx = item.cross.x; brain.tz = item.cross.z; }
       brains.push(brain);
       animators.push((dt, t) => {
-        brain.step(dt, t, ctx);
-        body.position.x = brain.x;
-        body.position.z = brain.z;
-        body.position.y = groundY(brain.x, brain.z) + (brain.yOffset || 0);
-        body.rotation.y = brain.yaw;
+        stepVisual(body, brain, dt, t);
+        if (!body.userData.simDriven) {
+          body.position.x = brain.x;
+          body.position.z = brain.z;
+          body.position.y = groundY(brain.x, brain.z) + (brain.yOffset || 0);
+          body.rotation.y = brain.yaw;
+        }
       });
     }
   }
@@ -1678,7 +1724,9 @@ export function buildFauna(scene, layout, scenario, q = {}) {
     placements: plan.items,
     meshById,
     setAgitation(v) { ctx.agitation = Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0)); },
-    setContext({ playerX = null, playerZ = null, agitation, camX, camZ, attractors, microBoids } = {}) {
+    setContext({ player = null, playerX = null, playerZ = null, agitation, camX, camZ,
+      attractors, microBoids, ring = null, dangers = null, stimuli = null } = {}) {
+      if (player) { ctx.player = player; ctx.playerX = player.x; ctx.playerZ = player.z; }
       if (playerX != null) ctx.playerX = playerX;
       if (playerZ != null) ctx.playerZ = playerZ;
       if (agitation != null) ctx.agitation = Math.max(0, Math.min(1, agitation));
@@ -1686,6 +1734,22 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       if (camZ != null) ctx.camZ = camZ;
       if (attractors) ctx.attractors = attractors;
       if (microBoids != null) ctx.microBoids = !!microBoids;
+      if (ring) ctx.ring = ring;
+      if (dangers) ctx.dangers = dangers;
+      if (stimuli) ctx.stimuli = stimuli;
+    },
+    /** Estímulo avulso p/ os cérebros visuais (tiro/explosão do frame). */
+    queueStimulus(stimulus) {
+      if (!stimulus) return;
+      ctx.stimuli = [...(ctx.stimuli ?? []), stimulus].slice(-16);
+    },
+    /** Drena sinais dedo-duro dos cérebros visuais (HUD/áudio). */
+    drainSignals() {
+      const out = [];
+      for (const b of brains) {
+        if (b.signal) { out.push({ ...b.signal }); b.signal = null; }
+      }
+      return out;
     },
     getContext: () => ({ ...ctx }),
     /** P0: amarra meshes aos gameAnimals da sim. */
@@ -1703,6 +1767,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
         const mesh = list.shift();
         if (mesh) {
           mesh.userData.gameId = ga.id;
+          mesh.userData.simDriven = true; // pose é da sim; animator só marcha
           meshById.set(ga.id, mesh);
         }
       }
@@ -1718,6 +1783,12 @@ export function buildFauna(scene, layout, scenario, q = {}) {
         mesh.position.z = ga.z;
         mesh.position.y = groundY(ga.x, ga.z) + (ga.yOffset || 0);
         if (ga.yaw != null) mesh.rotation.y = ga.yaw;
+        mesh.userData.simSpeed = ga.brain?.speed ?? 0;
+        mesh.userData.simAlert = ga.alert ?? ga.brain?.alert ?? 0;
+        mesh.userData.simState = ga.state ?? ga.brain?.state ?? null;
+        if (mesh.userData.contactShadow) {
+          mesh.userData.contactShadow.position.set(ga.x, mesh.position.y + .02, ga.z);
+        }
         if (ga.species === 'locust' && mesh.userData.swarmMesh) {
           mesh.userData.swarmMesh.count = Math.max(0, Math.min(
             mesh.userData.members.length, ga.swarmMembers ?? mesh.userData.members.length));

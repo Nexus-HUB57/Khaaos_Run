@@ -5,52 +5,67 @@
 //
 // P0: brains ↔ gameAnimals, group flee, LOD por distância, predador→fear/dano
 // P1: attractors, dispersion burst, micro-boids leaders, swarm centroid
+// Fauna/Flora IA (2026-12-17): papéis de jogo (dedo-duro/predador/presa/
+// carniceiro/territorial), percepção por postura+ruído+cobertura, estímulos
+// (tiro/explosão/impacto/ferimento), fuga do anel/hazard, sinal de denúncia
+// do dedo-duro e telegrafia de predador (stalk→strike). Puro e determinístico:
+// o mesmo cérebro roda na sim offline, no visual e (quando a sala online
+// ganhar fauna autoritativa) no servidor — sem THREE, sem Math.random.
 
 export const SPECIES_AI = Object.freeze({
   rat: Object.freeze({
+    role: 'dedo-duro', hearing: 1.15, signal: 1,
     baseSpeed: 2.4, fleeSpeed: 4.2, fearRadius: 14, homePull: 0.35,
     idleMin: 0.6, idleMax: 2.2, states: ['idle', 'wander', 'flee'],
     boldness: 0.15, huntable: true, groupFlee: true,
   }),
   crab: Object.freeze({
+    role: 'prey', hearing: 0.8,
     baseSpeed: 1.2, fleeSpeed: 2.6, fearRadius: 11, homePull: 0.4,
     idleMin: 0.4, idleMax: 1.6, states: ['idle', 'wander', 'flee'],
     boldness: 0.08, sideways: true, huntable: true, groupFlee: true,
   }),
   scorpion: Object.freeze({
+    role: 'prey', hearing: 0.7,
     baseSpeed: 0.7, fleeSpeed: 1.5, fearRadius: 9, homePull: 0.45,
     idleMin: 0.9, idleMax: 2.8, states: ['idle', 'wander', 'flee', 'investigate'],
     boldness: 0.35, huntable: true, groupFlee: true,
   }),
   croc: Object.freeze({
+    role: 'predator', hearing: 0.9, telegraph: 0.9,
     baseSpeed: 0.85, fleeSpeed: 1.1, huntSpeed: 1.9, fearRadius: 0,
     huntRadius: 22, homePull: 0.2, idleMin: 1.5, idleMax: 4,
-    states: ['wander', 'hunt', 'surface'], boldness: 0.7, aquatic: true,
+    states: ['wander', 'stalk', 'strike', 'hunt', 'surface'], boldness: 0.7, aquatic: true,
     huntable: true, predator: true, predatorDamage: 4, predatorFear: 0.55,
   }),
   shark: Object.freeze({
+    role: 'predator', hearing: 1.1, telegraph: 1.2,
     baseSpeed: 1.4, fleeSpeed: 1.2, huntSpeed: 2.8, fearRadius: 0,
     huntRadius: 40, homePull: 0.05, idleMin: 0, idleMax: 0,
-    states: ['wander', 'hunt', 'surface'], boldness: 0.85, aquatic: true,
+    states: ['wander', 'stalk', 'strike', 'hunt', 'surface'], boldness: 0.85, aquatic: true,
     ringPatrol: true, huntable: false, predator: true,
     predatorDamage: 0, predatorFear: 0.35,
   }),
   seagull: Object.freeze({
+    role: 'dedo-duro', hearing: 1.2, signal: 0.9,
     baseSpeed: 0.18, fleeSpeed: 0.32, fearRadius: 18, homePull: 0.05,
     idleMin: 0, idleMax: 0, states: ['flock', 'flee'], boldness: 0.2,
     airborne: true, huntable: false,
   }),
   mosquito: Object.freeze({
+    role: 'dedo-duro', hearing: 0.65, signal: 0.75,
     baseSpeed: 0.55, fleeSpeed: 1.1, fearRadius: 6, homePull: 0.25,
     idleMin: 0, idleMax: 0, states: ['swarm'], boldness: 0.5, airborne: true,
     huntable: false, swarm: true,
   }),
   fly: Object.freeze({
+    role: 'scavenger', hearing: 0.6,
     baseSpeed: 0.7, fleeSpeed: 1.4, fearRadius: 5, homePull: 0.3,
     idleMin: 0, idleMax: 0, states: ['swarm'], boldness: 0.4, airborne: true,
     huntable: false, swarm: true,
   }),
   locust: Object.freeze({
+    role: 'dedo-duro', hearing: 1.05, signal: 0.85,
     baseSpeed: 0.4, fleeSpeed: 1.0, fearRadius: 10, homePull: 0.3,
     idleMin: 0.2, idleMax: 0.8, states: ['swarm', 'wander'], boldness: 0.25,
     huntable: true, swarm: true, groupFlee: true,
@@ -58,6 +73,7 @@ export const SPECIES_AI = Object.freeze({
   // F48 — chacal (W1 Barburhen): canídeo nervoso da carniça urbana — vasculha
   // longe do jogador (investigate/boldness alto) mas foge RÁPIDO em grupo.
   jackal: Object.freeze({
+    role: 'scavenger', hearing: 1.15,
     baseSpeed: 2.9, fleeSpeed: 5.2, fearRadius: 15, homePull: 0.3,
     idleMin: 0.4, idleMax: 1.8, states: ['idle', 'wander', 'flee', 'investigate'],
     boldness: 0.42, huntable: true, groupFlee: true,
@@ -66,6 +82,7 @@ export const SPECIES_AI = Object.freeze({
   // e OUSADO — boldness acima do chacal (investiga o jogador de longe e manda
   // alerta em vez de fugir; só recua com passada direta bem perto).
   dog: Object.freeze({
+    role: 'territorial', hearing: 1.35, signal: 1,
     baseSpeed: 2.4, fleeSpeed: 5.8, fearRadius: 11, homePull: 0.34,
     idleMin: 0.3, idleMax: 1.4, states: ['idle', 'wander', 'flee', 'investigate'],
     boldness: 0.58, huntable: true, groupFlee: false,
@@ -73,11 +90,13 @@ export const SPECIES_AI = Object.freeze({
   // F48 — abutre (W1/W3) e ave carnicenta (W4): termal de carniça — voo em
   // círculo (flock) que ignora o jogador a menos que passe direto por baixo.
   vulture: Object.freeze({
+    role: 'scavenger', hearing: 0.8,
     baseSpeed: 0.11, fleeSpeed: 0.3, fearRadius: 9, homePull: 0.02,
     idleMin: 0, idleMax: 0, states: ['flock', 'flee'], boldness: 0.05,
     airborne: true, huntable: false,
   }),
   carrionbird: Object.freeze({
+    role: 'scavenger', hearing: 0.85,
     baseSpeed: 0.14, fleeSpeed: 0.36, fearRadius: 10, homePull: 0.02,
     idleMin: 0, idleMax: 0, states: ['flock', 'flee'], boldness: 0.08,
     airborne: true, huntable: false,
@@ -87,6 +106,38 @@ export const SPECIES_AI = Object.freeze({
 /** Distância para AI completa (flee/hunt); além disso só wander barato. */
 export const AI_LOD_FULL_RANGE = 55;
 export const AI_LOD_MEDIUM_RANGE = 90;
+
+/** Papéis de jogo por espécie (dedo-duro é o quarteto canônico + cão territorial). */
+export const FAUNA_ROLES = Object.freeze(Object.fromEntries(
+  Object.entries(SPECIES_AI).map(([k, v]) => [k, v.role ?? 'prey']),
+));
+
+/**
+ * Pressão do anel normalizada pelo raio INICIAL do mundo (Fase 12: 380 m).
+ * A fórmula legada 1−r/170 ficava em 0 até o anel cair abaixo de 170 m —
+ * o dedo-duro só acordava no fim da partida nos mundos 5×.
+ */
+export function ringAgitation(radius, initialRadius) {
+  const r0 = Number.isFinite(initialRadius) && initialRadius > 0 ? initialRadius : 170;
+  const r = Number.isFinite(radius) ? radius : r0;
+  return Math.max(0, Math.min(1, 1 - r / r0));
+}
+
+/**
+ * Fator de percepção do jogador (0..~1.6): sprint/ruído expõe; agachar,
+ * deitar, ficar parado e cobertura de flora escondem. ctx.player pode
+ * trazer { noise, concealment, posture, speed, firing } ou os campos
+ * soltos playerNoise/playerConcealment/playerPosture (compat).
+ */
+export function playerPerceptionFactor(ctx = {}) {
+  const pl = ctx.player ?? {};
+  const noise = clamp(pl.noise ?? ctx.playerNoise ?? 1, 0, 2);
+  const conceal = clamp(pl.concealment ?? ctx.playerConcealment ?? 0, 0, 1);
+  const posture = pl.posture ?? ctx.playerPosture ?? 'stand';
+  const postureMul = posture === 'prone' ? 0.45 : posture === 'crouch' ? 0.68 : 1;
+  const firingMul = pl.firing || ctx.playerFiring ? 1.5 : 1;
+  return clamp(noise * postureMul * firingMul * (1 - conceal * 0.72), 0.08, 1.8);
+}
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function len2(x, z) { return Math.hypot(x, z); }
@@ -137,6 +188,14 @@ export function createBrain(species, opts = {}) {
     groupAlert: 0,
     // swarm leaders (micro-boids) — preenchidos sob demanda
     leaders: null,
+    // Fauna/Flora IA: denúncia dedo-duro + telegrafia + pânico por estímulo
+    signal: null,        // último sinal emitido (consumido pela sim/HUD)
+    signalCd: 0,         // cooldown anti-spam do sinal (s)
+    panic: 0,            // 0..1 — espanto por tiro/ferimento (decai)
+    panicX: null, panicZ: null, // origem do espanto (fugir DELA)
+    telegraphT: 0,       // tempo em stalk antes do strike (predador justo)
+    strikeCd: 0,         // cooldown entre botes
+    lastStimulusAt: -Infinity,
   };
   brain.step = (dt, t, ctx = {}) => stepBrain(brain, dt, t, ctx);
   return brain;
@@ -149,9 +208,117 @@ function pickWanderTarget(brain, t) {
   brain.tz = brain.homeZ + Math.sin(a) * r;
 }
 
+function playerPos(ctx) {
+  const x = ctx.player?.x ?? ctx.playerX;
+  const z = ctx.player?.z ?? ctx.playerZ;
+  return x == null || z == null ? null : { x, z };
+}
 function distToPlayer(brain, ctx) {
-  if (ctx.playerX == null || ctx.playerZ == null) return Infinity;
-  return Math.hypot(brain.x - ctx.playerX, brain.z - ctx.playerZ);
+  const pl = playerPos(ctx);
+  if (!pl) return Infinity;
+  return Math.hypot(brain.x - pl.x, brain.z - pl.z);
+}
+
+/** Emite o sinal de denúncia (dedo-duro/territorial) com cooldown anti-spam. */
+function emitSignal(brain, t, target, strength, cause) {
+  const P = brain.profile;
+  if (!(P.signal > 0) || brain.signalCd > 0 || !target) return false;
+  brain.signal = {
+    kind: 'dedo-duro', cause, species: brain.species, role: P.role,
+    x: brain.x, z: brain.z, targetX: target.x, targetZ: target.z,
+    strength: clamp(strength * P.signal, 0, 1), at: t,
+  };
+  brain.signalCd = 6;
+  return true;
+}
+
+/**
+ * Estímulos do mundo: tiro/explosão/impacto/ferimento. ctx.stimuli =
+ * [{ kind, x, z, radius?, strength?, at?, silenced? }]. Presa/dedo-duro/
+ * carniceiro espanta e foge da ORIGEM; territorial investiga de longe;
+ * predador é atraído (stalk) se o estímulo for de combate próximo.
+ */
+function applyStimuli(brain, t, ctx) {
+  const list = ctx.stimuli;
+  if (!list?.length) return;
+  const P = brain.profile;
+  for (const st of list) {
+    if (st == null || st.x == null || st.z == null) continue;
+    const at = st.at ?? t;
+    if (at <= brain.lastStimulusAt && st.at != null) continue;
+    const baseR = st.radius ?? (st.kind === 'explosion' ? 130
+      : st.kind === 'shot' ? (st.silenced ? 28 : 85)
+      : st.kind === 'wound' ? 16 : 22);
+    const R = baseR * (P.hearing ?? 1);
+    const d = Math.hypot(brain.x - st.x, brain.z - st.z);
+    if (d > R) continue;
+    brain.lastStimulusAt = Math.max(brain.lastStimulusAt, at);
+    const fall = clamp(1 - d / (R + 0.01), 0.08, 1);
+    const strength = clamp((st.strength ?? 1) * fall, 0, 1);
+    if (P.role === 'predator') {
+      // combate próximo atrai o predador: ele entra em stalk rumo ao som
+      if (d < (P.huntRadius ?? 24) * 1.6) {
+        brain.panic = Math.max(brain.panic, strength * 0.4);
+        brain.panicX = st.x; brain.panicZ = st.z;
+        brain.alert = Math.max(brain.alert, 0.55 + strength * 0.4);
+        if (brain.state === 'wander' || brain.state === 'idle') enter(brain, 'stalk', t);
+      }
+      continue;
+    }
+    brain.panic = Math.max(brain.panic, 0.35 + strength * 0.65);
+    brain.panicX = st.x; brain.panicZ = st.z;
+    brain.groupAlert = Math.max(brain.groupAlert, strength * 0.8);
+    brain.dispersion = 1;
+    brain.alert = Math.max(brain.alert, 0.5 + strength * 0.5);
+    emitSignal(brain, t, { x: st.x, z: st.z }, strength, st.kind ?? 'stimulus');
+    if (P.states.includes('flee') && brain.lod !== 'far') {
+      if (P.role === 'territorial' && d > (P.fearRadius ?? 10) * 1.2 && st.kind !== 'wound') {
+        enter(brain, 'investigate', t); // cão late e investiga o tiro de longe
+      } else {
+        enter(brain, 'flee', t);
+      }
+    }
+  }
+}
+
+/** Perigo posicional: fora do anel ou dentro de hazard → fugir p/ o seguro. */
+function applyDanger(brain, t, ctx) {
+  const P = brain.profile;
+  if (P.ringPatrol) return; // tubarão vive fora do anel por cânone
+  let danger = 0, safeX = null, safeZ = null;
+  const ring = ctx.ring;
+  if (ring && ring.radius > 0) {
+    const d = Math.hypot(brain.x - ring.x, brain.z - ring.z);
+    if (d > ring.radius - 6) {
+      danger = Math.max(danger, clamp((d - (ring.radius - 6)) / 30, 0.25, 1));
+      safeX = ring.x; safeZ = ring.z;
+    }
+  }
+  for (const hz of ctx.dangers ?? []) {
+    if (hz?.x == null || hz?.z == null) continue;
+    const d = Math.hypot(brain.x - hz.x, brain.z - hz.z);
+    const R = hz.radius ?? 18;
+    if (d < R) {
+      danger = Math.max(danger, clamp((hz.strength ?? 0.8) * (1 - d / (R + 0.01)) + 0.25, 0, 1));
+      const away = norm(brain.x - hz.x, brain.z - hz.z);
+      safeX = brain.x + away.x * (R + 14); safeZ = brain.z + away.z * (R + 14);
+    }
+  }
+  if (danger <= 0) return;
+  brain.panic = Math.max(brain.panic, danger);
+  // fugir DA origem do perigo = rumo ao ponto seguro: panicX/Z guarda a
+  // origem virtual oposta, para o steering de flee apontar ao seguro.
+  if (safeX != null) {
+    brain.panicX = brain.x - (safeX - brain.x);
+    brain.panicZ = brain.z - (safeZ - brain.z);
+    // o lar migra para o seguro: animal não volta para fora do anel
+    brain.homeX += (safeX - brain.homeX) * 0.02;
+    brain.homeZ += (safeZ - brain.homeZ) * 0.02;
+  }
+  brain.alert = Math.max(brain.alert, 0.45 + danger * 0.5);
+  if (P.states.includes('flee') && brain.lod !== 'far' && P.role !== 'predator') {
+    enter(brain, 'flee', t);
+  }
 }
 
 function enter(brain, state, t) {
@@ -189,8 +356,13 @@ function stepBrain(brain, dt, t, ctx) {
   }
   const P = brain.profile;
   const agit = clamp(ctx.agitation ?? 0, 0, 1);
+  const pl = playerPos(ctx);
   const dPlayer = distToPlayer(brain, ctx);
+  const perception = playerPerceptionFactor(ctx);
   brain.stateT += dt;
+  if (brain.signalCd > 0) brain.signalCd = Math.max(0, brain.signalCd - dt);
+  if (brain.strikeCd > 0) brain.strikeCd = Math.max(0, brain.strikeCd - dt);
+  if (brain.panic > 0) brain.panic = Math.max(0, brain.panic - dt * 0.45);
 
   // LOD: far = only wander integration
   const camDist = ctx.camX != null
@@ -211,36 +383,71 @@ function stepBrain(brain, dt, t, ctx) {
     }
   }
 
-  const fearR = (P.fearRadius ?? 0) * (1 - agit * 0.25);
-  const huntR = (P.huntRadius ?? 0) * (1 + agit * 0.35);
+  applyStimuli(brain, t, ctx);
+  applyDanger(brain, t, ctx);
+
+  // percepção: sprint/tiro expõe, postura+cobertura de flora esconde
+  const fearR = (P.fearRadius ?? 0) * (1 - agit * 0.25) * perception;
+  const huntR = (P.huntRadius ?? 0) * (1 + agit * 0.35) * clamp(perception, 0.35, 1.35);
 
   // group flee: vizinho em pânico eleva alerta
-  const effectiveFear = fearR * (1 + brain.groupAlert * 0.5);
+  const effectiveFear = fearR * (1 + brain.groupAlert * 0.5 + brain.panic * 0.6);
+
+  // dedo-duro/territorial denuncia quem detecta (alerta + exposição)
+  if (pl && P.signal > 0 && brain.lod !== 'far'
+      && dPlayer < Math.max(effectiveFear * 1.35, (P.fearRadius ?? 0) * 0.9)) {
+    emitSignal(brain, t, pl, clamp(1 - dPlayer / (effectiveFear * 1.6 + 0.01), 0.3, 1), 'player');
+  }
 
   if (brain.lod !== 'far') {
-    if (P.states.includes('flee') && (dPlayer < effectiveFear || brain.groupAlert > 0.4)) {
-      if (P.states.includes('investigate') && dPlayer > effectiveFear * 0.55
-          && brain.groupAlert < 0.3
-          && n2(t, brain.seed, dPlayer) < P.boldness * (1 - agit * 0.5)) {
+    if (P.role === 'predator' && P.states.includes('stalk')) {
+      if (dPlayer < huntR) {
+        if (brain.state !== 'stalk' && brain.state !== 'strike') {
+          enter(brain, 'stalk', t);
+          brain.telegraphT = 0;
+        }
+        if (brain.state === 'stalk') {
+          brain.telegraphT += dt;
+          // bote justo: só após telegrafia visível, ou contato inevitável
+          if ((dPlayer <= 7 && brain.telegraphT >= (P.telegraph ?? 0.9)) || dPlayer < 2.6) {
+            enter(brain, 'strike', t);
+          }
+        } else if (brain.state === 'strike' && brain.stateT > 0.85) {
+          enter(brain, 'stalk', t);
+          brain.telegraphT = 0;
+        }
+      } else if (brain.state === 'stalk' || brain.state === 'strike' || brain.state === 'hunt') {
+        if (dPlayer > huntR * 1.3 && brain.panic < 0.2) {
+          enter(brain, 'wander', t);
+          brain.telegraphT = 0;
+        }
+      }
+    } else if (P.states.includes('flee')
+        && (dPlayer < effectiveFear || brain.groupAlert > 0.4 || brain.panic > 0.45)) {
+      // histerese: quem já investiga não oscila flee↔investigate por tick
+      const keepInvestigating = brain.state === 'investigate'
+        && dPlayer > effectiveFear * 0.45 && brain.panic < 0.55;
+      if (keepInvestigating) {
+        // mantém investigate
+      } else if (P.states.includes('investigate') && dPlayer > effectiveFear * 0.55
+          && dPlayer < effectiveFear * 1.5
+          && brain.groupAlert < 0.3 && brain.panic < 0.45
+          && n2(Math.floor(t / 2.5), brain.seed, 7) < P.boldness * (1 - agit * 0.5)) {
         enter(brain, 'investigate', t);
       } else {
         const was = brain.state;
         enter(brain, 'flee', t);
-        // dispersion burst on first enter fear
-        if (was !== 'flee' && dPlayer < fearR) brain.dispersion = 1;
+        if (was !== 'flee' && (dPlayer < fearR || brain.panic > 0.45)) brain.dispersion = 1;
       }
-    } else if (P.states.includes('hunt') && dPlayer < huntR) {
-      enter(brain, 'hunt', t);
-    } else if (brain.state === 'flee' || brain.state === 'investigate' || brain.state === 'hunt') {
-      if (dPlayer > (brain.state === 'hunt' ? huntR * 1.25 : effectiveFear * 1.4)
-          && brain.groupAlert < 0.15) {
+    } else if (brain.state === 'flee' || brain.state === 'investigate') {
+      if (dPlayer > effectiveFear * 1.4 && brain.groupAlert < 0.15 && brain.panic < 0.2) {
         enter(brain, P.states.includes('wander') ? 'wander' : P.states[0], t);
       }
     }
   }
 
   let vx = 0, vz = 0;
-  const speedMul = 1 + agit * (brain.state === 'flee' || brain.state === 'hunt' ? 1.3 : 0.7);
+  const speedMul = 1 + agit * (['flee', 'hunt', 'strike'].includes(brain.state) ? 1.3 : 0.7) + brain.panic * 0.35;
   brain.alert = Math.max(brain.alert * 0.9, brain.groupAlert * 0.5);
 
   // predator contact pressure (reportado via ctx callback / flag)
@@ -278,15 +485,17 @@ function stepBrain(brain, dt, t, ctx) {
       break;
     }
     case 'flee': {
-      if (ctx.playerX != null) {
-        const away = norm(brain.x - ctx.playerX, brain.z - ctx.playerZ);
+      const origin = brain.panic > 0.25 && brain.panicX != null
+        ? { x: brain.panicX, z: brain.panicZ } : pl;
+      if (origin) {
+        const away = norm(brain.x - origin.x, brain.z - origin.z);
         const sp = P.fleeSpeed * speedMul;
         vx = away.x * sp; vz = away.z * sp;
         brain.speed = sp;
-        brain.alert = clamp(1 - dPlayer / (effectiveFear + 0.01), 0.4, 1);
+        brain.alert = clamp(Math.max(brain.panic, 1 - dPlayer / (effectiveFear + 0.01)), 0.4, 1);
         const hx = brain.homeX - brain.x, hz = brain.homeZ - brain.z;
         const hd = len2(hx, hz);
-        if (hd > brain.homeR * 0.85) {
+        if (hd > brain.homeR * 0.85 && brain.panic < 0.35) {
           const hn = norm(hx, hz);
           vx += hn.x * P.baseSpeed * P.homePull * 2;
           vz += hn.z * P.baseSpeed * P.homePull * 2;
@@ -295,27 +504,53 @@ function stepBrain(brain, dt, t, ctx) {
       break;
     }
     case 'investigate': {
-      if (ctx.playerX != null) {
-        const toward = norm(ctx.playerX - brain.x, ctx.playerZ - brain.z);
+      const target = brain.panic > 0.2 && brain.panicX != null
+        ? { x: brain.panicX, z: brain.panicZ } : pl;
+      if (target) {
+        const dT = Math.hypot(target.x - brain.x, target.z - brain.z);
+        const toward = norm(target.x - brain.x, target.z - brain.z);
         const sp = P.baseSpeed * 0.55 * speedMul;
-        const desired = fearR * 0.45;
-        if (dPlayer > desired + 1) { vx = toward.x * sp; vz = toward.z * sp; }
-        else if (dPlayer < desired - 1) { vx = -toward.x * sp; vz = -toward.z * sp; }
+        const desired = Math.max(4, fearR * 0.45);
+        if (dT > desired + 1) { vx = toward.x * sp; vz = toward.z * sp; }
+        else if (dT < desired - 1) { vx = -toward.x * sp; vz = -toward.z * sp; }
         brain.speed = sp;
-        brain.alert = 0.4;
+        brain.alert = 0.55;
+        brain.yaw = Math.atan2(toward.x, toward.z);
       }
       break;
     }
+    case 'stalk':
+    case 'strike':
     case 'hunt': {
-      if (ctx.playerX != null) {
-        const toward = norm(ctx.playerX - brain.x, ctx.playerZ - brain.z);
-        const sp = (P.huntSpeed ?? P.baseSpeed * 1.6) * speedMul;
+      // alvo: jogador detectado, ou origem do som que atraiu o predador
+      const target = pl && dPlayer < huntR * 1.3 ? pl
+        : (brain.panicX != null ? { x: brain.panicX, z: brain.panicZ } : pl);
+      if (target) {
+        const toward = norm(target.x - brain.x, target.z - brain.z);
+        const huntSp = (P.huntSpeed ?? P.baseSpeed * 1.6) * speedMul;
+        // stalk = aproximação lenta e legível (telegrafia); strike = bote
+        const sp = brain.state === 'stalk' ? huntSp * 0.75
+          : brain.state === 'strike' ? huntSp * 1.6 : huntSp;
         vx = toward.x * sp; vz = toward.z * sp;
         brain.speed = sp;
-        brain.alert = clamp(1 - dPlayer / (huntR + 0.01), 0, 1);
-        // contato predador
-        if (dPlayer < 2.2 && P.predator) {
+        brain.alert = brain.state === 'stalk'
+          ? clamp(0.45 + brain.telegraphT / Math.max(0.01, P.telegraph ?? 0.9) * 0.4, 0, 0.9)
+          : clamp(1 - dPlayer / (huntR + 0.01), 0.5, 1);
+        brain.yaw = Math.atan2(toward.x, toward.z);
+        // contato só no bote (ou hunt legado), com cooldown entre mordidas
+        if (dPlayer < 2.2 && P.predator && brain.state !== 'stalk' && brain.strikeCd <= 0) {
           brain.predatorContact = 1;
+          brain.strikeCd = 1.1;
+        }
+        if (P.ringPatrol) {
+          // tubarão persegue DENTRO do anel marítimo — nunca congela nem
+          // entra na arena: integra rumo ao alvo e re-projeta no anel.
+          brain.x += vx * dt; brain.z += vz * dt;
+          const rr = Math.hypot(brain.x, brain.z) || 1;
+          brain.r = clamp(rr, brain.ringMin, brain.ringMax);
+          brain.angle = Math.atan2(brain.z, brain.x);
+          brain.x = Math.cos(brain.angle) * brain.r;
+          brain.z = Math.sin(brain.angle) * brain.r;
         }
       }
       break;
@@ -326,8 +561,9 @@ function stepBrain(brain, dt, t, ctx) {
     }
     case 'flock': {
       // gaivotas: órbita + flee se perto
-      if (dPlayer < fearR && ctx.playerX != null && brain.lod !== 'far') {
-        const away = norm(brain.x - ctx.playerX, brain.z - ctx.playerZ);
+      if ((dPlayer < fearR || brain.panic > 0.4) && pl && brain.lod !== 'far') {
+        const origin = brain.panic > 0.25 && brain.panicX != null ? { x: brain.panicX, z: brain.panicZ } : pl;
+        const away = norm(brain.x - origin.x, brain.z - origin.z);
         brain.x += away.x * P.fleeSpeed * speedMul * dt * 8;
         brain.z += away.z * P.fleeSpeed * speedMul * dt * 8;
         brain.alert = 0.7;
@@ -345,8 +581,9 @@ function stepBrain(brain, dt, t, ctx) {
       const drift = P.baseSpeed * speedMul;
       vx = Math.sin(t * 0.55 + brain.seed) * drift;
       vz = Math.cos(t * 0.41 + brain.seed * 1.3) * drift;
-      if (dPlayer < fearR && ctx.playerX != null) {
-        const away = norm(brain.x - ctx.playerX, brain.z - ctx.playerZ);
+      if ((dPlayer < fearR || brain.panic > 0.35) && (pl || brain.panicX != null)) {
+        const origin = brain.panic > 0.25 && brain.panicX != null ? { x: brain.panicX, z: brain.panicZ } : pl;
+        const away = norm(brain.x - origin.x, brain.z - origin.z);
         vx += away.x * P.fleeSpeed * 0.6;
         vz += away.z * P.fleeSpeed * 0.6;
         brain.alert = 0.6;
@@ -382,10 +619,13 @@ function stepBrain(brain, dt, t, ctx) {
     }
     const hx = brain.x - brain.homeX, hz = brain.z - brain.homeZ;
     const hd = len2(hx, hz);
-    if (hd > brain.homeR * 1.15) {
+    // pânico (tiro/anel/hazard) pode sair do homeR — fuga direcionada real;
+    // sem pânico, o clamp mantém o animal no território.
+    const homeLimit = brain.homeR * (brain.panic > 0.3 ? 2.4 : 1.15);
+    if (hd > homeLimit) {
       const n = norm(hx, hz);
-      brain.x = brain.homeX + n.x * brain.homeR;
-      brain.z = brain.homeZ + n.z * brain.homeR;
+      brain.x = brain.homeX + n.x * homeLimit;
+      brain.z = brain.homeZ + n.z * homeLimit;
     }
   }
 
@@ -443,43 +683,63 @@ function stepLeaders(brain, dt, t) {
  * Propaga group-flee: qualquer brain em `flee` com alert alto eleva vizinhos
  * da mesma espécie (ou groupFlee) dentro de radius.
  */
-export function propagateGroupFlee(brains, radius = 16) {
-  const sources = [];
-  for (const b of brains) {
-    if (!b.alive) continue;
-    if (b.state === 'flee' && b.alert > 0.55 && b.profile.groupFlee) {
-      sources.push(b);
-    }
-  }
+export function propagateGroupFlee(brains, radius = 18) {
+  if (!brains?.length) return;
+  const sources = brains.filter((b) => b.alive
+    && (b.state === 'flee' || b.panic > 0.5 || b.signal != null)
+    && (b.profile.groupFlee || b.species === 'rat' || b.profile.role === 'dedo-duro'));
   if (!sources.length) return;
-  for (const b of brains) {
-    if (!b.alive || !b.profile.groupFlee) continue;
-    for (const s of sources) {
-      if (s === b) continue;
-      if (s.species !== b.species && s.species !== 'rat') continue;
-      const d = Math.hypot(b.x - s.x, b.z - s.z);
-      if (d < radius) {
-        b.groupAlert = Math.max(b.groupAlert, s.alert * (1 - d / radius));
+  for (const dst of brains) {
+    if (!dst.alive) continue;
+    for (const src of sources) {
+      if (src === dst) continue;
+      // alarme cruza espécies entre dedo-duro/presa/carniceiro/territorial:
+      // rato denuncia, gafanhoto explode, cão late — o bairro inteiro sabe.
+      const crossOk = dst.species === src.species
+        || ['dedo-duro', 'prey', 'scavenger', 'territorial'].includes(dst.profile.role);
+      if (!crossOk) continue;
+      const d = Math.hypot(dst.x - src.x, dst.z - src.z);
+      if (d >= radius) continue;
+      dst.groupAlert = Math.max(dst.groupAlert, Math.max(src.alert, 0.6) * (1 - d / radius));
+      if (src.panicX != null && dst.panic < 0.4) {
+        dst.panic = Math.max(dst.panic, 0.45 * (1 - d / radius));
+        dst.panicX = src.panicX; dst.panicZ = src.panicZ;
       }
     }
   }
 }
 
-export function createFaunaContext() {
+/**
+ * Contexto canônico do cérebro (sim, visual e futura sala online usam o
+ * MESMO formato): jogador com postura/ruído/cobertura, anel, hazards e
+ * estímulos do tick. Orçamento: O(animais × (estímulos+hazards)) por tick.
+ */
+export function createFaunaContext(overrides = {}) {
+  const player = overrides.player ?? null;
   return {
-    playerX: null, playerZ: null, agitation: 0,
-    camX: null, camZ: null,
-    attractors: [],
-    microBoids: true,
+    player,
+    playerX: player?.x ?? overrides.playerX ?? null,
+    playerZ: player?.z ?? overrides.playerZ ?? null,
+    agitation: overrides.agitation ?? 0,
+    camX: overrides.camX ?? null, camZ: overrides.camZ ?? null,
+    ring: overrides.ring ?? null,
+    dangers: overrides.dangers ?? [],
+    stimuli: overrides.stimuli ?? [],
+    attractors: overrides.attractors ?? [],
+    microBoids: overrides.microBoids ?? true,
   };
 }
+export const faunaContext = createFaunaContext;
 
 /** Snapshot serializável do brain p/ net / debug. */
 export function brainSnapshot(brain) {
   return {
-    id: brain.id, species: brain.species, state: brain.state,
+    id: brain.id, species: brain.species, role: brain.profile.role,
+    state: brain.state,
     x: brain.x, z: brain.z, yaw: brain.yaw, alert: brain.alert,
     alive: brain.alive, lod: brain.lod, dispersion: brain.dispersion,
     predatorContact: brain.predatorContact || 0,
+    panic: brain.panic, telegraphT: brain.telegraphT,
+    signal: brain.signal ? { ...brain.signal } : null,
   };
 }
