@@ -59,6 +59,7 @@ import { propagateNoCull } from './cull3d.js'; // Fase 2.1 — marcos heróis nu
 import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo
 import { CIGKV_OFFICER_VILLAGE_PLAN, cigkvVillagePoint } from './officerVillagePlan.js'; // F5 — rua da vila dos oficiais (plano puro, mesmo pack)
 import { CIGKV_TRAINING_GROUND_PLAN, trainingTargets } from './trainingGroundPlan.js'; // Frente C — campo de treinamento do Proving Grounds (plano puro, mesmo pack)
+import { krBannerMaterial } from './krLogoFlag3d.js'; // Frente A — logo oficial KR no estandarte da vitrine
 
 const RING_MIN = 205, RING_MAX = 340;
 
@@ -1365,10 +1366,11 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
     }
     const signage = new THREE.Mesh(mergeGeometries(signGeos, false),
       new THREE.MeshStandardMaterial({
-        // atlas menor (512×64/linha): família nova não estoura o teto
-        // de texturas do low (48 MB, gate B2) — placa legível a 13 m
-        map: signageAtlasTexture(signRows, { width: 512, rowH: 64 }),
-        emissive: '#ffffff', emissiveMap: signageAtlasTexture(signRows, { width: 512, rowH: 64 }),
+        // atlas menor (448×64/linha): família nova não estoura o teto
+        // de texturas do low (48 MB, gate B2) somada às bandeiras KR da
+        // frente A (#575) — placa legível a 13 m
+        map: signageAtlasTexture(signRows, { width: 448, rowH: 64 }),
+        emissive: '#ffffff', emissiveMap: signageAtlasTexture(signRows, { width: 448, rowH: 64 }),
         emissiveIntensity: .55, roughness: .6, metalness: .15,
       }));
     signage.name = 'cigkv-training-ground-signage';
