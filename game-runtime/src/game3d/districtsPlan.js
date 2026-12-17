@@ -63,48 +63,6 @@ export const DRESSING_SCALE = Object.freeze({
 });
 
 /**
- * ARMORY HUB + SINALIZAÇÃO NOMEADA do CIGKV (cânone RTF, frente F1
- * 2026-12-17 — gap G2 da auditoria do cânone): plano PURO (sem THREE) do
- * lugar que o cânone pede e o layout atual não tinha — plataforma circular
- * neutra com holowalls de estatísticas e loadout livre, arco de entrada
- * "KHAAOS VILLE", letreiro do Hub, placas de setor e marcos de acesso no
- * PERÍMETRO (identidade também na borda do mundo, não só no centro).
- * SEM re-layout macro ⅛/⅜/½ (decisão posterior de Lucas): o Hub
- * ressignifica a praça central/Terminal ZEX existente, sem mover setores,
- * spawns ou colliders. Consumido por worldmarks3d.js (visual fundido/
- * instanciado, família ≤4 draws) e pelo teste cigkv-armory-hub.
- * Coordenadas no mundo 5× atual (spawn (0,335), perímetro jogável r≈441).
- */
-export const CIGKV_ARMORY_HUB_PLAN = Object.freeze({
-  hub: Object.freeze({
-    x: 0, z: 0, platformR: 28, ringR: 26.5, elevatedRingR: 24, elevatedRingY: 9,
-    panelCount: 8, panelR: 19, panelW: 6, panelH: 3.4, panelY: 2.6,
-    sign: 'THE ARMORY HUB', signSub: 'PÁTIO DE ARMAMENTO · LOADOUT LIVRE',
-  }),
-  arch: Object.freeze({
-    x: 0, z: 240, halfSpan: 9, height: 9,
-    sign: 'KHAAOS VILLE', signSub: 'MILITARY TRAINING COMPLEX',
-  }),
-  // placas na aproximação de cada distrito (0,7× centro do distrito),
-  // voltadas para o centro — o jogador lê o nome antes de entrar no setor
-  sectorSigns: Object.freeze([
-    Object.freeze({ x: -148, z: -148, sign: 'PÁTIO DE ARMAMENTO' }),
-    Object.freeze({ x: 148, z: -148, sign: 'PROVING GROUNDS' }),
-    Object.freeze({ x: -157, z: 148, sign: 'PARQUE ABANDONADO' }),
-    Object.freeze({ x: 157, z: 148, sign: 'URBANO DENSO' }),
-  ]),
-  // acessos do perímetro: 8 marcos nomeados a r=425 (dentro do bound 441),
-  // voltados para o centro — a borda do mundo também se apresenta pelo nome
-  perimeterSigns: Object.freeze(Array.from({ length: 8 }, (_, i) => {
-    const a = (i / 8) * Math.PI * 2;
-    return Object.freeze({
-      x: Math.round(Math.cos(a) * 425), z: Math.round(Math.sin(a) * 425),
-      sign: 'CIGKV · KHAAOS VILLE',
-    });
-  })),
-});
-
-/**
  * Kits de cenário por distrito. Cada entrada: quantos itens de cada tipo o
  * distrito recebe (× density). Tipos exclusivos por cenário garantem leitura
  * de identidade imediata (teste de exclusividade cruzada).
