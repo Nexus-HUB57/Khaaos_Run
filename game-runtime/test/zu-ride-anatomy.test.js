@@ -142,8 +142,8 @@ test('F72 — TrainRide: 7 InstancedMesh novos com contagens canônicas (100/200
   for (const im of [ride._thighIM, ride._shinIM, ride._footIM, ride._upperArmIM, ride._forearmIM, ride._handIM]) {
     assert.equal(im.count, 200, '2 instâncias por membro par × 100 lugares');
   }
-  assert.ok(ride._upperArmIM.instanceColor, 'braços com IDENTIDADE (colete do operativo)');
-  assert.ok(ride._forearmIM.instanceColor, 'antebraços com IDENTIDADE (pele)');
+  assert.ok(ride.collectors.heroUpperArm.instanceColor, 'braços com IDENTIDADE (colete do operativo)'); // P1.1: ocupados são herói
+  assert.ok(ride.collectors.heroForearm.instanceColor, 'antebraços com IDENTIDADE (pele)');
   // geometria anatômica: tronco cônico elíptico, crânio oval, membros em cápsula
   // Upgrade avatares (2026-12-14): tronco FUNDIDO de operativo (peito +
   // colete + ombreiras + cinto + coldre) — não é mais o cilindro liso
@@ -165,9 +165,9 @@ test('F72 — update por frame: anatomia acompanha a respiração (matrizes muda
   const scene = makeScene();
   const ride = new TrainRide({ scene, route: ROUTE });
   const m0 = new THREE.Matrix4(), m1 = new THREE.Matrix4();
-  ride._pelvisIM.getMatrixAt(2, m0);
+  ride.collectors.heroPelvis.getMatrixAt(2, m0); // P1.1: lugar 2 é tier herói
   ride.update(1.0); ride.update(1 / 60);
-  ride._pelvisIM.getMatrixAt(2, m1);
+  ride.collectors.heroPelvis.getMatrixAt(2, m1);
   assert.ok(!m1.equals(m0), 'pelve do lugar 2 respira (matriz por frame)');
   // paridade: matriz escrita = pose pura da SSOT
   const ride2 = new TrainRide({ scene: makeScene(), route: ROUTE });
@@ -175,7 +175,7 @@ test('F72 — update por frame: anatomia acompanha a respiração (matrizes muda
   ride2.update(1 / 60);
   const an = seatAnatomyPose(2, ride2.elapsedMs, FLOOR);
   const m2 = new THREE.Matrix4();
-  ride2._handIM.getMatrixAt(2 * 2 + 1, m2);
+  ride2.collectors.heroHand.getMatrixAt(2 * 2 + 1, m2);
   const pos = new THREE.Vector3();
   m2.decompose(pos, new THREE.Quaternion(), new THREE.Vector3());
   const hp = an.parts.handR;
@@ -184,9 +184,9 @@ test('F72 — update por frame: anatomia acompanha a respiração (matrizes muda
   ride2.dispose();
   // contratos F70 preservados: tronco e cabeça continuam respirando/olhando
   const torso0 = new THREE.Matrix4(), torso1 = new THREE.Matrix4();
-  ride._torsoIM.getMatrixAt(3, torso0);
+  ride._heroTorsoIM.getMatrixAt(3, torso0);
   ride.update(1 / 60);
-  ride._torsoIM.getMatrixAt(3, torso1);
+  ride._heroTorsoIM.getMatrixAt(3, torso1);
   assert.ok(!torso1.equals(torso0), 'contrato F70: tronco do lugar 3 respira');
   ride.dispose();
 });

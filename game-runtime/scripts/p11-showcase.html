@@ -1,0 +1,142 @@
+<!doctype html>
+<!-- P1.1 — vitrine dev (evidência visual): PASSAGEIRO HERÓI vs FUNDO.
+     Passageiro sentado (pose da SSOT seatAnatomyPose) nas duas gramáticas
+     de passenger3d.js, lado a lado, sob luz âmbar de cabine. Botões
+     alternam a resolução de render (100% / 55% = DRS do tier LOW) para
+     conferir a leitura no pior caso. Serve via `npm run dev` em
+     /scripts/p11-showcase.html — módulos REAIS, zero mock. -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Khaaos Run · P1.1 Showcase — Passageiro Herói</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #171310; overflow: hidden; }
+  canvas { display: block; }
+  #hud { position: fixed; left: 12px; top: 12px; color: #e8e3d5; font: 12px/1.5 monospace; z-index: 5; text-shadow: 0 1px 2px #000; }
+  #hud b { color: #ffb52e; }
+  #rail { position: fixed; left: 12px; bottom: 12px; z-index: 6; display: flex; gap: 6px; }
+  #rail button {
+    font: 700 11px/1 monospace; letter-spacing: 1px; color: #e8e3d5;
+    background: rgba(16,12,26,.85); border: 1px solid rgba(122,90,158,.5);
+    border-radius: 4px; padding: 7px 10px; cursor: pointer;
+  }
+  #rail button.on { border-color: #42d9de; color: #42d9de; }
+</style>
+</head>
+<body>
+<div id="hud"><b>KHAAOS RUN — P1.1</b><br>
+<b>ESQUERDA:</b> gramática de fundo (90 lugares) · <b>DIREITA:</b> tier HERÓI v2 (vagão da câmera)<br>
+Silhueta segmentada + textura procedural + AO falso + rosto em traço grosso (RES 55%).</div>
+<div id="rail">
+  <button data-res="1" class="on">RES 100%</button>
+  <button data-res="0.55">RES 55% (LOW)</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {
+  passengerGeometries, passengerMaterials,
+  heroPassengerGeometries, heroPassengerMaterials, paintPassenger,
+} from '../src/game3d/passenger3d.js';
+import { seatAnatomyPose, CAMERA_WAGON_SEATS } from '../src/shared/zuRideFx.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#241c16');
+const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 60);
+
+const amber = new THREE.PointLight('#ffb066', 30, 12, 1.6);
+amber.position.set(0, 3.2, -1.6);
+scene.add(amber);
+scene.add(new THREE.HemisphereLight('#8a7a68', '#2c2620', 0.9));
+const rim = new THREE.DirectionalLight('#ffd9a0', 1.1);
+rim.position.set(-3, 4, -4);
+scene.add(rim);
+
+const FLOOR_Y = 4.2;
+const SEAT = 7;
+const anchor = CAMERA_WAGON_SEATS[SEAT];
+
+function buildPassenger(geos, mats, offsetX) {
+  const bucket = {};
+  for (const [part, geo] of Object.entries(geos)) {
+    const paired = ['thigh', 'shin', 'foot', 'upperArm', 'forearm', 'hand'].includes(part);
+    const mat = part === 'torso' ? mats.OPERATIVE : part === 'helmet' ? mats.DARK : mats.PEOPLE;
+    bucket[part] = new THREE.InstancedMesh(geo, mat, paired ? 20 : 10);
+    bucket[`hero${part[0].toUpperCase()}${part.slice(1)}`] = bucket[part];
+  }
+  paintPassenger(bucket, SEAT, new THREE.Color());
+  const group = new THREE.Group();
+  const pose = seatAnatomyPose(SEAT, 0, FLOOR_Y);
+  const faceRy = anchor.face >= 0 ? Math.PI : 0;
+  const add = (part, x, y, z, rx = 0, ry = 0, side = null) => {
+    const im = bucket[part];
+    const idx = side === null ? SEAT : SEAT * 2 + side;
+    const mesh = new THREE.Mesh(im.geometry, im.material);
+    const color = new THREE.Color(0xffffff);
+    if (im.instanceColor) im.getColorAt(idx, color);
+    mesh.material = im.material.clone();
+    mesh.material.color = im.material.color.clone().multiply(color);
+    mesh.position.set(x - anchor.sx + offsetX, y - FLOOR_Y, z - anchor.sz);
+    mesh.rotation.set(rx, ry, 0);
+    group.add(mesh);
+  };
+  add('torso', anchor.sx, FLOOR_Y + 0.65, anchor.sz, 0, faceRy);
+  add('head', anchor.sx, FLOOR_Y + 1.14, anchor.sz, 0, faceRy);
+  add('helmet', anchor.sx, FLOOR_Y + 1.14, anchor.sz, 0, faceRy);
+  add('pelvis', pose.parts.pelvis.x, pose.parts.pelvis.y, pose.parts.pelvis.z);
+  for (const i of [0, 1]) {
+    const s = i === 0 ? 'L' : 'R';
+    for (const part of ['thigh', 'shin', 'foot', 'upperArm', 'forearm', 'hand']) {
+      const p = pose.parts[`${part}${s}`];
+      add(part, p.x, p.y, p.z, p.rx, p.ry, i);
+    }
+  }
+  return group;
+}
+
+scene.add(buildPassenger(passengerGeometries(), passengerMaterials(), -0.85));
+scene.add(buildPassenger(heroPassengerGeometries(), heroPassengerMaterials(), 0.85));
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(8, 5),
+  new THREE.MeshStandardMaterial({ color: '#3a342c', roughness: 0.95 }),
+);
+floor.rotation.x = -Math.PI / 2;
+scene.add(floor);
+
+let resScale = 1;
+function resize() {
+  const w = Math.max(320, Math.round(innerWidth * resScale));
+  const h = Math.max(240, Math.round(innerHeight * resScale));
+  renderer.setSize(w, h, false);
+  renderer.domElement.style.width = '100vw';
+  renderer.domElement.style.height = '100vh';
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+for (const btn of document.querySelectorAll('#rail button')) {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#rail button').forEach((b) => b.classList.remove('on'));
+    btn.classList.add('on');
+    resScale = Number(btn.dataset.res);
+    resize();
+  });
+}
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const t = clock.getElapsedTime();
+  camera.position.set(Math.sin(t * 0.18) * 0.7, 1.15, -3.1);
+  camera.lookAt(0, 0.78, 0);
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

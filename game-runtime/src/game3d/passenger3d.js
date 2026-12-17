@@ -182,22 +182,284 @@ export function paintPassenger(bucket, g, color) {
   const seatHex = PASSENGER_VEST_COLORS[g % PASSENGER_VEST_COLORS.length];
   const skinHex = PASSENGER_SKIN_COLORS[g % PASSENGER_SKIN_COLORS.length];
   const uniformHex = PASSENGER_UNIFORM_COLORS[g % PASSENGER_UNIFORM_COLORS.length];
-  bucket.torso?.setColorAt(g, color.setHex(seatHex));
-  bucket.head?.setColorAt(g, color.setHex(skinHex));
+  // P1.1 — lugares herói (0..9) pintam nos coletores herói, mesmo índice
+  // global; os de fundo seguem exatamente como antes.
+  const paint = (part, hex, side = null) => {
+    const [im, index] = passengerPartTarget(bucket, part, g, side);
+    im?.setColorAt(index, color.setHex(hex));
+  };
+  paint('torso', seatHex);
+  paint('head', skinHex);
   for (const i of [0, 1]) {
-    bucket.upperArm?.setColorAt(g * 2 + i, color.setHex(uniformHex)); // manga do uniforme
-    bucket.forearm?.setColorAt(g * 2 + i, color.setHex(skinHex));
-    bucket.hand?.setColorAt(g * 2 + i, color.setHex(PASSENGER_GLOVE_HEX));
-    bucket.thigh?.setColorAt(g * 2 + i, color.setHex(uniformHex)); // calça do uniforme
-    bucket.shin?.setColorAt(g * 2 + i, color.setHex(uniformHex));
-    bucket.foot?.setColorAt(g * 2 + i, color.setHex(PASSENGER_BOOT_HEX));
+    paint('upperArm', uniformHex, i); // manga do uniforme
+    paint('forearm', skinHex, i);
+    paint('hand', PASSENGER_GLOVE_HEX, i);
+    paint('thigh', uniformHex, i); // calça do uniforme
+    paint('shin', uniformHex, i);
+    paint('foot', PASSENGER_BOOT_HEX, i);
   }
-  bucket.pelvis?.setColorAt(g, color.setHex(uniformHex));
+  paint('pelvis', uniformHex);
   return { seatHex, skinHex, uniformHex };
 }
 
 export function passengerColorsNeedUpdate(bucket) {
   for (const name of ['torso', 'head', 'upperArm', 'forearm', 'hand', 'thigh', 'shin', 'foot', 'pelvis']) {
     if (bucket[name]?.instanceColor) bucket[name].instanceColor.needsUpdate = true;
+    const hero = bucket[heroCollectorName(name)];
+    if (hero?.instanceColor) hero.instanceColor.needsUpdate = true;
   }
+}
+
+// ================= P1.1 — TIER HERÓI (vagão da câmera) =================
+//
+// Diagnóstico (2026-12-16, observação CIGKV manhã/tarde): mesmo depois do
+// upgrade de 14/12 o passageiro lia "Roblox" porque (1) a silhueta é de
+// primitivas de baixa segmentação (tronco 10 seg, cabeça 12×10, membros
+// cápsula 8 lados) — o contorno manda na leitura e o contorno é poligonal;
+// (2) cor chapada (instanceColor sobre material liso, sem textura/AO) — a
+// luz âmbar da cabine não encontra volume para sombrear; (3) fidelidade
+// única para os 100 lugares — quem está a 1,5 m da câmera tem o mesmo
+// orçamento de quem ninguém vê; (4) no RES 55% do tier LOW o detalhe fino
+// some e sobra a silhueta blocada.
+//
+// Rota: gramática procedural v2 SÓ nos 10 lugares do vagão da câmera
+// (índices globais 0..9; no comboio, os 10 primeiros lugares do caminhão
+// líder, próximos à câmera dele). Os outros 90 lugares seguem na
+// gramática de fundo, intocados. Sem GLB no trem (4,4–5,7 MB/avatar
+// quebraria o instanciamento e o teto de 147 draw calls).
+//
+// Orçamentos duros (pinados em test/p11-passageiro-heroi.test.js):
+//   • trem ≤ 147 draw calls no total (os 10 coletores herói são
+//     compensados fundindo peças estáticas da locomotiva — trainRide3d.js);
+//   • ≤ 2.500 tris por passageiro herói CONTANDO os membros pares
+//     (a gramática de fundo soma 3.012: cápsula capSegments=3 desperdiça
+//     triângulo em anel de calota que ninguém vê; a herói gasta em lados
+//     radiais — silhueta — e economiza na calota);
+//   • zero download novo (textura procedural gerada em runtime);
+//   • zero escrita por frame além das matrizes que já existiam (mesmas
+//     poses/coletores por parte; a respiração escreve as mesmas matrizes,
+//     só muda o coletor de destino nos lugares herói).
+export const PASSENGER_HERO_SEATS = 10;
+export const PASSENGER_PARTS = Object.freeze([
+  'torso', 'head', 'helmet', 'pelvis', 'thigh', 'shin', 'foot',
+  'upperArm', 'forearm', 'hand',
+]);
+const PASSENGER_PAIRED = new Set(['thigh', 'shin', 'foot', 'upperArm', 'forearm', 'hand']);
+
+export function isHeroPassengerSeat(g) {
+  return Number.isInteger(g) && g >= 0 && g < PASSENGER_HERO_SEATS;
+}
+
+export function heroCollectorName(part) {
+  return `hero${part[0].toUpperCase()}${part.slice(1)}`;
+}
+
+// Destino de escrita de uma parte: [InstancedMesh, índice]. Lugares herói
+// escrevem nos coletores herói com o MESMO índice global (0..9; membros
+// pares 0..19) — a respiração/anatomia não muda uma linha de matemática.
+export function passengerPartTarget(bucket, part, g, side = null) {
+  const im = isHeroPassengerSeat(g) ? bucket[heroCollectorName(part)] : bucket[part];
+  const index = PASSENGER_PAIRED.has(part) ? g * 2 + (side ?? 0) : g;
+  return [im, index];
+}
+
+// ---- textura procedural (sem download, determinística) ----
+// Pixels gerados por PRNG de semente fixa; no browser viram CanvasTexture
+// (mesma família de textures3d.js), em headless viram DataTexture com os
+// MESMOS pixels — o teste mede o que o jogador vê, sem stub de canvas.
+function heroTexturePixels(kind, size = 128) {
+  let seed = kind === 'fabric' ? 0x50313131 : kind === 'skin' ? 0x50313132 : 0x50313133;
+  const rnd = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 0x100000000;
+  };
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4;
+      let v;
+      if (kind === 'fabric') {
+        // trama de tecido: fio alternado 2px + costura horizontal a cada
+        // 32px (lê como MOLLE/costura do colete mesmo borrado no RES 55%)
+        const weave = ((x >> 1) + (y >> 1)) % 2 === 0 ? 0.94 : 1.0;
+        const stitch = y % 32 < 2 ? 0.72 : 1.0;
+        const seam = x % 64 < 2 ? 0.85 : 1.0;
+        v = 235 * weave * stitch * seam + (rnd() - 0.5) * 14;
+      } else if (kind === 'skin') {
+        // pele: moteado fino de baixa frequência + sombreamento vertical
+        // suave (a instanceColor de pele multiplica — base quase branca)
+        const mottle = Math.sin(x * 0.31 + Math.sin(y * 0.23) * 2.1) * 5
+          + Math.sin(y * 0.41 + x * 0.07) * 4;
+        v = 244 + mottle + (rnd() - 0.5) * 7 - (y / size) * 10;
+      } else {
+        // escuro gasto (capacete): arranhão fino + poeira nos vincos
+        const scratch = rnd() > 0.997 ? 46 : 0;
+        v = 225 + (rnd() - 0.5) * 22 + scratch - (y % 48 < 3 ? 26 : 0);
+      }
+      const c = Math.max(0, Math.min(255, Math.round(v)));
+      data[i] = data[i + 1] = data[i + 2] = c;
+      data[i + 3] = 255;
+    }
+  }
+  return { data, size };
+}
+
+function heroTexture(kind, repeat) {
+  const { data, size } = heroTexturePixels(kind);
+  let tex;
+  if (typeof document !== 'undefined' && document.createElement) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const img = ctx.createImageData(size, size);
+    img.data.set(data);
+    ctx.putImageData(img, 0, 0);
+    tex = new THREE.CanvasTexture(canvas);
+  } else {
+    tex = new THREE.DataTexture(data, size, size);
+  }
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeat, repeat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// AO falso assado em vertex color: face virada para baixo e base da peça
+// escurecem (vincos de pescoço/axila/dobra leem volume sob a luz âmbar).
+// instanceColor continua multiplicando por cima — cor por lugar intacta.
+export function bakePassengerAO(geo, { strength = 0.34 } = {}) {
+  geo.computeBoundingBox();
+  const { min, max } = geo.boundingBox;
+  const spanY = Math.max(1e-6, max.y - min.y);
+  const pos = geo.attributes.position;
+  const nor = geo.attributes.normal;
+  const colors = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const ny = nor ? nor.getY(i) : 0;
+    const downFace = Math.max(0, -ny); // underside: sombra de contato
+    const low = 1 - (pos.getY(i) - min.y) / spanY; // base da peça
+    const ao = 1 - strength * Math.min(1, downFace * 0.85 + low * low * 0.45);
+    colors[i * 3] = colors[i * 3 + 1] = colors[i * 3 + 2] = ao;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geo;
+}
+
+export function heroPassengerMaterials() {
+  const base = passengerMaterials();
+  for (const m of Object.values(base)) m.vertexColors = true;
+  base.OPERATIVE.map = heroTexture('fabric', 3);
+  base.PEOPLE.map = heroTexture('skin', 1);
+  base.DARK.map = heroTexture('dark', 2);
+  return base;
+}
+
+// Tronco herói: mesma pose/envelope do fundo, silhueta lisa (peito 18
+// seg), placa com chanfro de leitura (borda superior inclinada), bolsos
+// verticais além das fileiras MOLLE, ombreiras mais redondas.
+export function buildHeroPassengerTorsoGeo() {
+  const chest = new THREE.CylinderGeometry(0.30, 0.235, 0.68, 16);
+  chest.scale(1, 1, 0.62);
+  const parts = [
+    chest,
+    new THREE.BoxGeometry(0.36, 0.44, 0.09).rotateX(0.06).translate(0, 0.03, -0.175),
+    new THREE.BoxGeometry(0.30, 0.055, 0.035).translate(0, -0.10, -0.225),
+    new THREE.BoxGeometry(0.30, 0.055, 0.035).translate(0, -0.175, -0.225),
+    // bolsos verticais sobre a placa (equipamento legível a 2 m)
+    new THREE.BoxGeometry(0.085, 0.20, 0.045).translate(0.10, 0.10, -0.225),
+    new THREE.BoxGeometry(0.085, 0.20, 0.045).translate(-0.10, 0.10, -0.225),
+    new THREE.BoxGeometry(0.34, 0.46, 0.13).translate(0, 0.02, 0.185),
+    new THREE.BoxGeometry(0.26, 0.16, 0.05).translate(0, -0.16, 0.26),
+    new THREE.SphereGeometry(0.115, 7, 5).scale(1, 0.85, 1).translate(0.285, 0.27, 0),
+    new THREE.SphereGeometry(0.115, 7, 5).scale(1, 0.85, 1).translate(-0.285, 0.27, 0),
+    new THREE.CylinderGeometry(0.07, 0.145, 0.22, 14).translate(0, 0.40, 0), // gola+pescoço fundidos
+    new THREE.CylinderGeometry(0.255, 0.26, 0.09, 16).scale(1, 1, 0.66).translate(0, -0.30, 0),
+    new THREE.BoxGeometry(0.07, 0.20, 0.11).translate(0.27, -0.34, -0.02),
+    new THREE.BoxGeometry(0.045, 0.09, 0.06).rotateX(-0.35).translate(0.27, -0.22, 0.015),
+  ];
+  return bakePassengerAO(mergeGeometries(parts));
+}
+
+export function buildHeroPassengerHeadGeo() {
+  const geo = new THREE.SphereGeometry(0.15, 16, 11);
+  sculptPassengerHead(geo);
+  geo.scale(1, 1.18, 1.05);
+  return bakePassengerAO(geo, { strength: 0.26 });
+}
+
+// Capacete herói + rosto legível a 2 m no RES 55%: viseira maior, sombra
+// de olho (caixa escura saliente sob a viseira), sobrancelha e boca com
+// contraste/escala maiores que os do fundo — detalhe fino some no LOW,
+// então o rosto herói é desenhado em traço grosso de propósito.
+export function buildHeroPassengerHelmetGeo() {
+  const geo = mergeGeometries([
+    new THREE.SphereGeometry(0.165, 15, 8, 0, Math.PI * 2, 0, Math.PI * 0.5),
+    new THREE.SphereGeometry(0.166, 9, 2, 0, Math.PI, 1.35, 0.5),
+    new THREE.BoxGeometry(0.25, 0.028, 0.09).translate(0, 0.078, -0.158),
+    new THREE.BoxGeometry(0.055, 0.045, 0.04).translate(0, 0.13, -0.145),
+    new THREE.BoxGeometry(0.032, 0.05, 0.13).translate(0.15, 0.06, 0),
+    new THREE.BoxGeometry(0.032, 0.05, 0.13).translate(-0.15, 0.06, 0),
+    new THREE.BoxGeometry(0.23, 0.07, 0.045).translate(0, 0.035, -0.178), // viseira (acima dos olhos)
+    new THREE.BoxGeometry(0.17, 0.04, 0.035).translate(0, -0.038, -0.155), // sombra dos olhos
+    new THREE.BoxGeometry(0.19, 0.018, 0.03).translate(0, -0.008, -0.16), // sobrancelha
+    new THREE.BoxGeometry(0.07, 0.014, 0.025).translate(0, -0.105, -0.126), // boca
+  ]);
+  geo.scale(1, 1.18, 1.05);
+  return bakePassengerAO(geo, { strength: 0.3 });
+}
+
+export function buildHeroPassengerBootGeo() {
+  return bakePassengerAO(mergeGeometries([
+    new THREE.BoxGeometry(0.11, 0.07, 0.24).translate(0, 0, -0.01),
+    new THREE.SphereGeometry(0.058, 8, 5).scale(0.95, 0.62, 1.1).translate(0, -0.005, -0.125),
+    new THREE.BoxGeometry(0.12, 0.035, 0.27).translate(0, -0.045, -0.015),
+    new THREE.CylinderGeometry(0.068, 0.075, 0.14, 10).translate(0, 0.075, 0.045),
+  ]));
+}
+
+// Geometrias herói (mesmos nomes/poses do fundo). Membros: cápsula de
+// 10–12 lados radiais e 1 anel de calota — silhueta lisa onde o olho está,
+// sem pagar anel de calota que a junta/bota/luva escondem.
+export function heroPassengerGeometries() {
+  const pelvis = new THREE.SphereGeometry(0.17, 10, 7);
+  pelvis.scale(1.25, 0.85, 1.05);
+  const limb = (r, len, radial = 12) => bakePassengerAO(new THREE.CapsuleGeometry(r, len, 1, radial));
+  return {
+    torso: buildHeroPassengerTorsoGeo(),
+    head: buildHeroPassengerHeadGeo(),
+    helmet: buildHeroPassengerHelmetGeo(),
+    pelvis: bakePassengerAO(pelvis),
+    thigh: limb(0.082, 0.2),
+    shin: limb(0.062, 0.26, 11),
+    foot: buildHeroPassengerBootGeo(),
+    upperArm: limb(0.058, 0.17, 11),
+    forearm: limb(0.05, 0.15, 10),
+    hand: bakePassengerAO(new THREE.SphereGeometry(0.05, 8, 6).scale(0.85, 1.1, 0.95)),
+  };
+}
+
+export function passengerTriCount(geometries) {
+  let total = 0;
+  for (const part of PASSENGER_PARTS) {
+    const geo = geometries[part];
+    const tris = (geo.index ? geo.index.count : geo.attributes.position.count) / 3;
+    total += tris * (PASSENGER_PAIRED.has(part) ? 2 : 1);
+  }
+  return total;
+}
+
+// Cria os 10 coletores herói no bucket (put = mesmo contrato dos dois
+// transportes). Capacidade: 10 lugares, 20 por membro par.
+export function addHeroPassengerCollectors(bucket, put) {
+  const geo = heroPassengerGeometries();
+  const mats = heroPassengerMaterials();
+  const materialFor = {
+    torso: mats.OPERATIVE, head: mats.PEOPLE, helmet: mats.DARK,
+  };
+  for (const part of PASSENGER_PARTS) {
+    const count = PASSENGER_HERO_SEATS * (PASSENGER_PAIRED.has(part) ? 2 : 1);
+    put(heroCollectorName(part), count, geo[part], materialFor[part] ?? mats.PEOPLE);
+  }
+  return bucket;
 }

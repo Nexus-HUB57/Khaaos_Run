@@ -225,11 +225,11 @@ test('F70 — PASSAGEIROS VIVOS: respiração e olhar aplicados aos 10 lugares p
   const ride = new TrainRide({ scene, route: ROUTE });
   const torso0 = new THREE.Matrix4(), torso1 = new THREE.Matrix4();
   const head0 = new THREE.Matrix4(), head1 = new THREE.Matrix4();
-  ride._torsoIM.getMatrixAt(3, torso0);
-  ride._headIM.getMatrixAt(3, head0);
+  ride._heroTorsoIM.getMatrixAt(3, torso0); // P1.1: lugar 3 é tier herói
+  ride._heroHeadIM.getMatrixAt(3, head0);
   ride.update(1.0); ride.update(1 / 60);
-  ride._torsoIM.getMatrixAt(3, torso1);
-  ride._headIM.getMatrixAt(3, head1);
+  ride._heroTorsoIM.getMatrixAt(3, torso1);
+  ride._heroHeadIM.getMatrixAt(3, head1);
   assert.ok(!torso1.equals(torso0), 'tronco do lugar 3 RESPIRA (bob por frame)');
   assert.ok(!head1.equals(head0), 'cabeça do lugar 3 olha em volta (yaw por frame)');
   // determinismo: mesma elapsed → mesma pose do passageiro
@@ -238,7 +238,7 @@ test('F70 — PASSAGEIROS VIVOS: respiração e olhar aplicados aos 10 lugares p
   ride2.update(1 / 60);
   const br = seatBreathAt(3, ride2.elapsedMs);
   const m2 = new THREE.Matrix4();
-  ride2._torsoIM.getMatrixAt(3, m2);
+  ride2._heroTorsoIM.getMatrixAt(3, m2);
   const pos = new THREE.Vector3();
   m2.decompose(pos, new THREE.Quaternion(), new THREE.Vector3());
   assert.ok(Math.abs(pos.y - (4.2 + .65 + br.bobY)) < 1e-5, 'altura do tronco = fórmula pura (SSOT zuRideFx; buffer Float32)');

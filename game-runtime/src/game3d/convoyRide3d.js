@@ -39,6 +39,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'; // 
 import {
   passengerMaterials, passengerGeometries,
   paintPassenger, passengerColorsNeedUpdate,
+  PASSENGER_HERO_SEATS, PASSENGER_PARTS, isHeroPassengerSeat,
+  passengerPartTarget, addHeroPassengerCollectors,
 } from './passenger3d.js';
 import { resolveTrainTheme } from '../shared/zuTrainTheme.js';
 import {
@@ -233,6 +235,9 @@ export class ConvoyRide {
     put('upperArm', N * ZU_CONVOY.TRUCK_CAPACITY * 2, geo.upperArm, PEOPLE);
     put('forearm', N * ZU_CONVOY.TRUCK_CAPACITY * 2, geo.forearm, PEOPLE);
     put('hand', N * ZU_CONVOY.TRUCK_CAPACITY * 2, geo.hand, PEOPLE);
+    // P1.1 — tier HERÓI nos 10 primeiros lugares (caminhão líder, próximos
+    // à câmera): mesma gramática v2 do trem (passenger3d.js).
+    addHeroPassengerCollectors(bucket, put);
     put('smokePuff', 6, geo.smokePuff, SMOKE);
     put('fireFlame', 3, geo.fireFlame, FIRE);
     put('dustPuff', N * 3, geo.dustPuff, DUST);
@@ -329,6 +334,14 @@ export class ConvoyRide {
         for (const im of [bucket.thigh, bucket.shin, bucket.foot, bucket.upperArm, bucket.forearm, bucket.hand]) {
           setZero(im, gIdx * 2); setZero(im, gIdx * 2 + 1);
         }
+        // P1.1 — lugar herói vazio: coletores herói também nascem ocultos
+        if (isHeroPassengerSeat(gIdx)) {
+          for (const part of PASSENGER_PARTS) {
+            const [im, index] = passengerPartTarget(bucket, part, gIdx);
+            setZero(im, index);
+            if (['thigh', 'shin', 'foot', 'upperArm', 'forearm', 'hand'].includes(part)) setZero(im, index + 1);
+          }
+        }
         continue;
       }
       const an = convoySeatAnatomyPose(st.seat, 0, FLOOR_Y);
@@ -336,7 +349,8 @@ export class ConvoyRide {
       dummy.position.set(st.wx + st.sx, FLOOR_Y + 0.65, st.sz);
       dummy.rotation.set(0, st.face >= 0 ? Math.PI : 0, 0);
       dummy.scale.setScalar(1); dummy.updateMatrix();
-      bucket.torso.setMatrixAt(gIdx, dummy.matrix);
+      passengerPartTarget(bucket, 'torso', gIdx)[0].setMatrixAt(gIdx, dummy.matrix);
+      if (isHeroPassengerSeat(gIdx)) setZero(bucket.torso, gIdx);
       paintPassenger(bucket, gIdx, cTmp); // colete/pele/uniforme/luva/bota
       // Reteste 10-12 (achado 3) — a cabeça/capacete OLHA para a face do
       // lugar (ry = π p/ face +1): a viseira e o nariz esculpido são
@@ -346,17 +360,30 @@ export class ConvoyRide {
       // bola dourada que o celular via. O capacete segue a MESMA matriz.
       dummy.position.set(st.wx + st.sx, FLOOR_Y + 1.14, st.sz);
       dummy.rotation.set(0, st.face >= 0 ? Math.PI : 0, 0);
+      dummy.scale.setScalar(1); // setZero() do fundo mexeu na escala do dummy
       dummy.updateMatrix();
-      bucket.head.setMatrixAt(gIdx, dummy.matrix);
-      bucket.helmet.setMatrixAt(gIdx, dummy.matrix);
-      this.#writePart(bucket.pelvis, gIdx, an.parts.pelvis, st.wx);
+      passengerPartTarget(bucket, 'head', gIdx)[0].setMatrixAt(gIdx, dummy.matrix);
+      passengerPartTarget(bucket, 'helmet', gIdx)[0].setMatrixAt(gIdx, dummy.matrix);
+      if (isHeroPassengerSeat(gIdx)) { setZero(bucket.head, gIdx); setZero(bucket.helmet, gIdx); }
+      const write = (part, posePart, side = null) => {
+        const [im, index] = passengerPartTarget(bucket, part, gIdx, side);
+        this.#writePart(im, index, posePart, st.wx);
+      };
+      write('pelvis', an.parts.pelvis);
       for (const i of [0, 1]) {
-        this.#writePart(bucket.thigh, gIdx * 2 + i, an.parts[i === 0 ? 'thighL' : 'thighR'], st.wx);
-        this.#writePart(bucket.shin, gIdx * 2 + i, an.parts[i === 0 ? 'shinL' : 'shinR'], st.wx);
-        this.#writePart(bucket.foot, gIdx * 2 + i, an.parts[i === 0 ? 'footL' : 'footR'], st.wx);
-        this.#writePart(bucket.upperArm, gIdx * 2 + i, an.parts[i === 0 ? 'upperArmL' : 'upperArmR'], st.wx);
-        this.#writePart(bucket.forearm, gIdx * 2 + i, an.parts[i === 0 ? 'forearmL' : 'forearmR'], st.wx);
-        this.#writePart(bucket.hand, gIdx * 2 + i, an.parts[i === 0 ? 'handL' : 'handR'], st.wx);
+        write('thigh', an.parts[i === 0 ? 'thighL' : 'thighR'], i);
+        write('shin', an.parts[i === 0 ? 'shinL' : 'shinR'], i);
+        write('foot', an.parts[i === 0 ? 'footL' : 'footR'], i);
+        write('upperArm', an.parts[i === 0 ? 'upperArmL' : 'upperArmR'], i);
+        write('forearm', an.parts[i === 0 ? 'forearmL' : 'forearmR'], i);
+        write('hand', an.parts[i === 0 ? 'handL' : 'handR'], i);
+      }
+      // lugar herói ocupado: instâncias de fundo ocultas
+      if (isHeroPassengerSeat(gIdx)) {
+        setZero(bucket.pelvis, gIdx);
+        for (const im of [bucket.thigh, bucket.shin, bucket.foot, bucket.upperArm, bucket.forearm, bucket.hand]) {
+          setZero(im, gIdx * 2); setZero(im, gIdx * 2 + 1);
+        }
       }
     }
     passengerColorsNeedUpdate(bucket);
@@ -369,6 +396,11 @@ export class ConvoyRide {
     bucket.pelvis.count = N_SEATS;
     bucket.thigh.count = bucket.shin.count = bucket.foot.count = N_SEATS * 2;
     bucket.upperArm.count = bucket.forearm.count = bucket.hand.count = N_SEATS * 2;
+    // P1.1 — contagens herói: 10 lugares (20 por membro par)
+    for (const part of PASSENGER_PARTS) {
+      const [im] = passengerPartTarget(bucket, part, 0);
+      im.count = PASSENGER_HERO_SEATS * (['thigh', 'shin', 'foot', 'upperArm', 'forearm', 'hand'].includes(part) ? 2 : 1);
+    }
     bucket.benchMarker.count = N_SEATS;
     bucket.smokePuff.count = 6;
     bucket.fireFlame.count = 3;
@@ -429,6 +461,9 @@ export class ConvoyRide {
     g.traverse((o) => { o.userData.noCamBlock = true; });
     this._wheelIM = bucket.wheel; this._hubIM = bucket.hub;
     this._torsoIM = bucket.torso; this._headIM = bucket.head; this._helmetIM = bucket.helmet;
+    // P1.1 — refs herói (update/testes)
+    this._heroTorsoIM = bucket.heroTorso; this._heroHeadIM = bucket.heroHead;
+    this._heroHelmetIM = bucket.heroHelmet;
     this._pelvisIM = bucket.pelvis; this._thighIM = bucket.thigh; this._shinIM = bucket.shin;
     this._footIM = bucket.foot; this._upperArmIM = bucket.upperArm;
     this._forearmIM = bucket.forearm; this._handIM = bucket.hand;
@@ -544,41 +579,42 @@ export class ConvoyRide {
     }
     // — PASSAGEIROS VIVOS: respiração + olhar por lugar (protocolo 5×20)
     if (this._torsoIM && this._occupiedSeats.length) {
+      const bucket = this.collectors;
       for (const st of this._occupiedSeats) {
         const g = st.g;
         const br = seatBreathAt(g, el);
+        // P1.1 — mesmas matrizes, destino por tier (herói g<10)
+        const target = (part, side = null) => passengerPartTarget(bucket, part, g, side);
         dummy.position.set(st.wx + st.sx, FLOOR_Y + 0.65 + br.bobY, st.sz);
         dummy.rotation.set(0, st.face >= 0 ? Math.PI : 0, 0); // colete p/ a face do lugar
         dummy.scale.setScalar(1);
         dummy.updateMatrix();
-        this._torsoIM.setMatrixAt(g, dummy.matrix);
+        target('torso')[0].setMatrixAt(g, dummy.matrix);
         dummy.position.set(st.wx + st.sx, FLOOR_Y + 1.14 + br.bobY * 1.15, st.sz);
         dummy.rotation.set(0, (st.face >= 0 ? Math.PI : 0) + br.headYaw, 0); // viseira/nariz p/ a face do lugar (achado 3)
         dummy.updateMatrix();
-        this._headIM.setMatrixAt(g, dummy.matrix);
-        if (this._helmetIM) this._helmetIM.setMatrixAt(g, dummy.matrix);
+        target('head')[0].setMatrixAt(g, dummy.matrix);
+        target('helmet')[0].setMatrixAt(g, dummy.matrix);
         const an = convoySeatAnatomyPose(st.seat, el, FLOOR_Y);
         const wx = st.wx;
-        this.#writePart(this._pelvisIM, g, an.parts.pelvis, wx);
+        const write = (part, posePart, side = null) => {
+          const [im, index] = target(part, side);
+          this.#writePart(im, index, posePart, wx);
+        };
+        write('pelvis', an.parts.pelvis);
         for (const i of [0, 1]) {
-          this.#writePart(this._thighIM, g * 2 + i, an.parts[i === 0 ? 'thighL' : 'thighR'], wx);
-          this.#writePart(this._shinIM, g * 2 + i, an.parts[i === 0 ? 'shinL' : 'shinR'], wx);
-          this.#writePart(this._footIM, g * 2 + i, an.parts[i === 0 ? 'footL' : 'footR'], wx);
-          this.#writePart(this._upperArmIM, g * 2 + i, an.parts[i === 0 ? 'upperArmL' : 'upperArmR'], wx);
-          this.#writePart(this._forearmIM, g * 2 + i, an.parts[i === 0 ? 'forearmL' : 'forearmR'], wx);
-          this.#writePart(this._handIM, g * 2 + i, an.parts[i === 0 ? 'handL' : 'handR'], wx);
+          write('thigh', an.parts[i === 0 ? 'thighL' : 'thighR'], i);
+          write('shin', an.parts[i === 0 ? 'shinL' : 'shinR'], i);
+          write('foot', an.parts[i === 0 ? 'footL' : 'footR'], i);
+          write('upperArm', an.parts[i === 0 ? 'upperArmL' : 'upperArmR'], i);
+          write('forearm', an.parts[i === 0 ? 'forearmL' : 'forearmR'], i);
+          write('hand', an.parts[i === 0 ? 'handL' : 'handR'], i);
         }
       }
-      this._torsoIM.instanceMatrix.needsUpdate = true;
-      this._headIM.instanceMatrix.needsUpdate = true;
-      if (this._helmetIM) this._helmetIM.instanceMatrix.needsUpdate = true;
-      this._pelvisIM.instanceMatrix.needsUpdate = true;
-      this._thighIM.instanceMatrix.needsUpdate = true;
-      this._shinIM.instanceMatrix.needsUpdate = true;
-      this._footIM.instanceMatrix.needsUpdate = true;
-      this._upperArmIM.instanceMatrix.needsUpdate = true;
-      this._forearmIM.instanceMatrix.needsUpdate = true;
-      this._handIM.instanceMatrix.needsUpdate = true;
+      for (const part of PASSENGER_PARTS) {
+        bucket[part].instanceMatrix.needsUpdate = true;
+        passengerPartTarget(bucket, part, 0)[0].instanceMatrix.needsUpdate = true;
+      }
     }
     // — LUZ: farol com fade-in canônico
     if (this.headlight) this.headlight.intensity = headlightIntensityAt(el);
