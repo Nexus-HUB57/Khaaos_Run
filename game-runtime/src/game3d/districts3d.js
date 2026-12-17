@@ -36,6 +36,7 @@ import {
   weatheredFamily, weatheredTint, weatheredVariantIndex, scaleBoxUVs,
   camoMaterial, surfaceGrainTexture, oilPoolMaterial,
 } from './textures3d.js';
+import { krFlagMaterial } from './krLogoFlag3d.js'; // Frente A — logo oficial KR nas bandeiras do CIGKV
 
 // Placements puros vivem em districtsPlan.js (SSOT sim/sala/visual).
 
@@ -296,9 +297,14 @@ const BUILDERS = {
     const g = new THREE.Group();
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(.05, .08, 4.6, 6), m.steel);
     pole.position.y = 2.3; pole.castShadow = true;
-    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.15, .7),
-      ST(['#3d5a8a', '#8a2a22', '#3d6b46'][variant % 3], { rough: .9, side: THREE.DoubleSide }));
-    flag.position.set(.62, 4.1, 0); // ancorada no mastro (pivô na borda p/ sway)
+    // Frente A: bandeira = logo oficial KR (krLogoFlag3d) em vez de cor
+    // chapada por variante — mesmo plano/draw, maior p/ leitura a distância
+    // (1,5×0,94 m, topo a 4,55 m sob o topo do mastro). flagmast só existe
+    // no kit do CIGKV (districtsPlan), os 4 setores + perímetro.
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.5, .94), krFlagMaterial());
+    flag.name = 'cigkv-kr-flag';
+    flag.userData.krLogoFlag = true;
+    flag.position.set(.78, 4.08, 0); // ancorada no mastro (pivô na borda p/ sway)
     flag.castShadow = false;
     g.add(pole, flag);
     g.userData.flag = flag;
