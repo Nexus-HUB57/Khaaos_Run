@@ -339,8 +339,9 @@ test('F43 worldmarks: Arukheea ganha o MAR e TUBARÕES patrulhando o anel oceân
     minR = Math.min(minR, r); maxR = Math.max(maxR, r);
     assert.ok(Number.isFinite(fin.position.x + fin.position.y + fin.position.z), 'posição finita');
   }
-  assert.ok(minR >= 200, `sempre no mar (raio mínimo ${minR.toFixed(1)} m ≥ 200)`);
-  assert.ok(maxR <= 255, `nunca escapa do anel (raio máximo ${maxR.toFixed(1)} m ≤ 255)`);
+  // Fase 12.4: faixa do mar escalou ×√5 (200–255 → 447–570 m)
+  assert.ok(minR >= 440, `sempre no mar (raio mínimo ${minR.toFixed(1)} m ≥ 440)`);
+  assert.ok(maxR <= 580, `nunca escapa do anel (raio máximo ${maxR.toFixed(1)} m ≤ 580)`);
   assert.equal(fins.length, 3, 'sem tubarão extra');
 });
 

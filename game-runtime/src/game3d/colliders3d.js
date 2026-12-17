@@ -678,7 +678,9 @@ export function deriveSolidColliders(layout, scenario) {
     }
   } else if (scenario.id === 'Arukheea') {
     const { at } = corridor();
-    const prisonPos = at(62, 0);
+    // Fase 12.4: prisão along 55 (par visual×collider com worldmarks3d —
+    // centro a ~69 m do slot real do comboio no 5×; spawn deriva do layout)
+    const prisonPos = at(55, 0);
     const pf = { x: prisonPos.x, z: prisonPos.z, rot: faceSpawn(prisonPos.x, prisonPos.z) };
     { // morro da prisão: anéis sólidos com vão na escadaria (+Z local)
       const ring = (r, h, kind) => {

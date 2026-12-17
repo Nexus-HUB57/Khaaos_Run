@@ -113,11 +113,16 @@ function sharedMaterials(scenarioId = null, q = {}) {
   // metal de refinaria corroído pelo calor e pedra-mesa clara. Antes o W3
   // inteiro era cor sólida chapada (e a duna, material default branco).
   const ckesalth = scenarioId === 'Ckesalth';
-  const aged = ghost || cigkv || ckesalth;
+  // ARUKHEEA REALISMO (12.4): a ilha-prisão entra na gramática com
+  // identidade própria — pedra da prisão com salitre, metal de porto
+  // enferrujado pelo sal, rocha costeira molhada e palha de chalé
+  // desbotada. Antes o W4 inteiro era cor sólida chapada.
+  const arukheea = scenarioId === 'Arukheea';
+  const aged = ghost || cigkv || ckesalth || arukheea;
   const w = q.weathering ?? { size: 256, variants: 4, featureScale: 1 };
   const fam = (kind, base, repeatX, extra = {}) => weatheredFamily({
     kind, base, size: w.size, variants: w.variants, repeatX, featureScale: w.featureScale,
-    seedPrefix: cigkv ? 'cigkv' : ckesalth ? 'ckesalth' : 'barburhen', ...extra,
+    seedPrefix: cigkv ? 'cigkv' : ckesalth ? 'ckesalth' : arukheea ? 'arukheea' : 'barburhen', ...extra,
   });
   // famílias canônicas compartilhadas com world/interiors; cada uso é um
   // clone tingido de uma variante (zero canvas novo por tipo de dressing)
@@ -126,7 +131,11 @@ function sharedMaterials(scenarioId = null, q = {}) {
   const concreteFam = cigkv ? fam('concrete', '#8d8a84', 1.4) : null;
   const paintedFam = cigkv ? fam('painted', '#e8e2d4', 1, { rough: .92 }) : null;
   const canvasFam = cigkv ? fam('canvas', '#8a8a72', 1.6, { rough: .96 }) : null;
-  const woodFam = cigkv || ckesalth ? fam('wood', '#e2d8c8', 1.4, { rough: .95 }) : null;
+  const woodFam = cigkv || ckesalth || arukheea ? fam('wood', '#e2d8c8', 1.4, { rough: .95 }) : null;
+  const saltStoneFam = arukheea ? fam('saltstone', '#9a9a94', 1.4, { rough: .93 }) : null;
+  const saltMetalFam = arukheea ? fam('saltmetal', '#a89c90', 1.6, { rough: .7, metal: .34 }) : null;
+  const wetRockFam = arukheea ? fam('wetrock', '#6a7278', 1.8, { rough: .62 }) : null;
+  const thatchFam = arukheea ? fam('thatch', '#c9b183', 1.6, { rough: .96 }) : null;
   const stuccoFam = ckesalth ? fam('stucco', '#e6d9bc', 1.2, { rough: .94 }) : null;
   const bedouinFam = ckesalth ? fam('bedouin', '#cbb490', 1.4, { rough: .97 }) : null;
   const heatFam = ckesalth ? fam('heatmetal', '#a89c8c', 1.6, { rough: .68, metal: .34 }) : null;
@@ -134,24 +143,30 @@ function sharedMaterials(scenarioId = null, q = {}) {
   const pick = (family, v, color, extra) => weatheredTint(family[v % family.length], color, extra);
   return {
     stone: ckesalth ? pick(sandstoneFam, 1, '#d9c49a')
-      : aged ? pick(ruinFam, 1, '#c9c2b4') : ST('#9a948a', { rough: .92, flat: true }),
+      : arukheea ? pick(saltStoneFam, 1, '#8a8a84')
+        : aged ? pick(ruinFam, 1, '#c9c2b4') : ST('#9a948a', { rough: .92, flat: true }),
     stoneDark: ckesalth ? pick(sandstoneFam, 2, '#b39468')
-      : aged ? pick(ruinFam, 2, '#8f8a80') : ST('#6f6a62', { rough: .95, flat: true }),
+      : arukheea ? pick(wetRockFam, 1, '#4a4642', { rough: .66 })
+        : aged ? pick(ruinFam, 2, '#8f8a80') : ST('#6f6a62', { rough: .95, flat: true }),
     // cidade fantasma: madeira de Barburhen é APODRECIDA (textura com
     // podridão/musgo/farpa), nunca cor sólida limpa
     wood: ghost ? plankMaterial(1, { rotten: true })
       : cigkv ? pick(woodFam, 0, '#8a6a48')
         : ckesalth ? pick(woodFam, 0, '#a98a5f') // madeira ressecada pelo sol
-          : ST('#6e5433', { rough: .9 }),
+          : arukheea ? pick(woodFam, 0, '#6e5433') // madeira de naufrágio encharcada de sal
+            : ST('#6e5433', { rough: .9 }),
     woodDark: ghost
       ? (() => { const m = plankMaterial(1, { rotten: true }).clone(); m.color = new THREE.Color('#9a8874'); return m; })()
       : cigkv ? pick(woodFam, 1, '#5d4630')
         : ckesalth ? pick(woodFam, 1, '#7d6242')
-          : ST('#4e3a22', { rough: .92 }),
+          : arukheea ? pick(woodFam, 1, '#4e3a22')
+            : ST('#4e3a22', { rough: .92 }),
     steel: ckesalth ? pick(heatFam, 1, '#7a7468', { rough: .58, metal: .42 })
-      : aged ? pick(metalFam, 1, '#62666c', { rough: .55, metal: .45 }) : ST('#4c4f55', { metal: .6, rough: .45 }),
+      : arukheea ? pick(saltMetalFam, 1, '#62666c', { rough: .58, metal: .42 })
+        : aged ? pick(metalFam, 1, '#62666c', { rough: .55, metal: .45 }) : ST('#4c4f55', { metal: .6, rough: .45 }),
     rust: ckesalth ? pick(heatFam, 2, '#a06844', { rough: .74 })
-      : aged ? pick(metalFam, 2, '#a06844', { rough: .72 }) : ST('#7a4a2b', { metal: .4, rough: .72 }),
+      : arukheea ? pick(saltMetalFam, 2, '#8a4a2a', { rough: .74, metal: .3 })
+        : aged ? pick(metalFam, 2, '#a06844', { rough: .72 }) : ST('#7a4a2b', { metal: .4, rough: .72 }),
     rubber: cigkv
       ? (() => { const m = ST('#232326', { rough: .98 }); m.bumpMap = surfaceGrainTexture(7); m.bumpScale = .35; return m; })()
       : ST('#1c1d20', { rough: .95 }),
@@ -166,7 +181,9 @@ function sharedMaterials(scenarioId = null, q = {}) {
         : ST('#8a6f42', { rough: .95, side: THREE.DoubleSide }),
     mangroveTrunk: ST('#4e3d2c', { rough: .95 }),
     mangroveCanopy: ST('#2f5d43', { rough: .92, flat: true }),
-    thatch: ST('#8a7444', { rough: .95, flat: true }),
+    thatch: arukheea
+      ? (() => { const m = pick(thatchFam, 0, '#8a7444'); m.side = THREE.DoubleSide; return m; })()
+      : ST('#8a7444', { rough: .95, flat: true }),
     glass: new THREE.MeshStandardMaterial({
       color: '#9fd8d2', transparent: true, opacity: .28, roughness: .12, metalness: .1,
       side: THREE.DoubleSide, depthWrite: false,
@@ -180,30 +197,33 @@ function sharedMaterials(scenarioId = null, q = {}) {
     // Fase 31 — diretiva dos 4 mundos
     burnt: ST('#26221e', { rough: .95, flat: true }),          // madeira/metal carbonizados
     ash: ST('#4a4642', { rough: .98, flat: true }),            // cinza de Barburhen
-    bone: ckesalth
-      ? (() => { const m = ST('#d8cbb0', { rough: .88, flat: true }); m.bumpMap = surfaceGrainTexture(11); m.bumpScale = .3; return m; })()
-      : ST('#d8d0bc', { rough: .85, flat: true }),           // marfim de osso (W3: branqueado pelo sol, com grão)
+    bone: ckesalth || arukheea
+      ? (() => { const m = ST(ckesalth ? '#d8cbb0' : '#d8d0bc', { rough: .88, flat: true }); m.bumpMap = surfaceGrainTexture(11); m.bumpScale = .3; return m; })()
+      : ST('#d8d0bc', { rough: .85, flat: true }),           // marfim de osso (W3/W4: branqueado, com grão)
     oil: new THREE.MeshStandardMaterial({
       color: '#0c0e10', roughness: .16, metalness: .45,        // óleo negro espelhado
     }),
     swampRoot: ST('#3a3020', { rough: .96, flat: true }),      // raízes do pântano
     spore: ST('#6e7f42', { emissive: '#42541e', ei: .28, rough: .8, flat: true }), // PRIADUS REALISMO: esporo fosco, não disco neon
-    palmTrunk: ckesalth
-      ? new THREE.MeshStandardMaterial({ color: '#a98a5f', map: floraTexture('bark'), roughness: .96, flatShading: true })
+    palmTrunk: ckesalth || arukheea
+      ? new THREE.MeshStandardMaterial({ color: ckesalth ? '#a98a5f' : '#6b5433', map: floraTexture('bark'), roughness: .96, flatShading: true })
       : ST('#6b5433', { rough: .94 }),
     // W3: fronde de palmeira CAÍDA é seca/dourada, não verde vivo de praia
-    palmFrond: ckesalth
-      ? new THREE.MeshStandardMaterial({ color: '#9a8a54', map: floraTexture('foliage'), roughness: .94, flatShading: true, side: THREE.DoubleSide })
-      : ST('#3f6b35', { rough: .9, flat: true, side: THREE.DoubleSide }),
-    prisonStone: ST('#5e5a52', { rough: .93, flat: true }),    // pedra da prisão
+    palmFrond: ckesalth || arukheea
+      ? new THREE.MeshStandardMaterial({ color: ckesalth ? '#9a8a54' : '#4a6b42', map: floraTexture('foliage'), roughness: .94, flatShading: true, side: THREE.DoubleSide })
+      : ST('#3f6b35', { rough: .9, flat: true, side: THREE.DoubleSide }), // W4: verde costeiro cinzento, não verde de praia
+    prisonStone: arukheea ? pick(saltStoneFam, 0, '#5e5a52')
+      : ST('#5e5a52', { rough: .93, flat: true }),    // pedra da prisão (W4: salitre/escorrido/musgo de base)
     holo: new THREE.MeshBasicMaterial({
       color: '#ffd28a', transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false,
     }),                                                        // luz do farol
     // F43 — materiais dos detalhes fiéis por mundo
     concrete: cigkv ? pick(concreteFam, 0, '#b8b2a4') : ghost ? pick(ruinFam, 3, '#b5aea2')
-      : ckesalth ? pick(stuccoFam, 0, '#d9c8a4') : ST('#8f8a80', { rough: .93, flat: true }),
+      : ckesalth ? pick(stuccoFam, 0, '#d9c8a4')
+        : arukheea ? pick(saltStoneFam, 3, '#8f8a80') : ST('#8f8a80', { rough: .93, flat: true }),
     debris: ckesalth ? pick(sandstoneFam, 0, '#bfa87c')
-      : aged ? pick(ruinFam, 0, '#7a756c') : ST('#5c574f', { rough: .96, flat: true }),
+      : arukheea ? pick(wetRockFam, 2, '#5c574f', { rough: .7 })
+        : aged ? pick(ruinFam, 0, '#7a756c') : ST('#5c574f', { rough: .96, flat: true }),
     acid: ST('#5e8a44', { emissive: '#2e5216', ei: .3, rough: .7, flat: true }), // PRIADUS REALISMO: flora carnívora orgânica, não neon
     vine: ST('#3f6b2a', { rough: .92 }),                       // tentáculos rasteiros W2
     finMat: ST('#3d4a52', { rough: .35, metal: .1 }),          // pele molhada do tubarão W4
@@ -216,16 +236,23 @@ function sharedMaterials(scenarioId = null, q = {}) {
     oakTrunk: cigkv
       ? new THREE.MeshStandardMaterial({ color: '#8a765c', map: floraTexture('bark'), roughness: .96, flatShading: true })
       : ST('#4a3a26', { rough: .95, flat: true }),
-    strawFresh: ST('#9c8448', { rough: .95, flat: true, side: THREE.DoubleSide }), // palha intacta W4
-    strawChar: ST('#2b241c', { rough: .96, flat: true, side: THREE.DoubleSide }),  // palha queimada W4
+    strawFresh: arukheea
+      ? (() => { const m = pick(thatchFam, 2, '#9c8448'); m.side = THREE.DoubleSide; return m; })()
+      : ST('#9c8448', { rough: .95, flat: true, side: THREE.DoubleSide }), // palha intacta W4
+    strawChar: arukheea
+      ? (() => { const m = pick(thatchFam, 1, '#3a322a', { rough: .97 }); m.side = THREE.DoubleSide; return m; })()
+      : ST('#2b241c', { rough: .96, flat: true, side: THREE.DoubleSide }),  // palha queimada W4
     barrelRust: ckesalth ? pick(heatFam, 3, '#a85a38', { rough: .74 })
-      : aged ? pick(metalFam, 3, '#a85a38', { rough: .72 }) : ST('#8a3c26', { metal: .35, rough: .68 }),
+      : arukheea ? pick(saltMetalFam, 3, '#a85a38', { rough: .72, metal: .3 })
+        : aged ? pick(metalFam, 3, '#a85a38', { rough: .72 }) : ST('#8a3c26', { metal: .35, rough: .68 }),
     // CKESALTH REALISMO: duna com areia ondulada texturizada — m.dune não
     // existia e a duna nascia com material default BRANCO (11 meshes Low)
     dune: duneMaterial(2),
     // variantes por construção (null fora do Ckesalth): cada item escolhe a
     // sua pelo variant do placement — vizinhos não repetem mancha/ferrugem
     ckStucco: stuccoFam, ckBedouin: bedouinFam, ckHeat: heatFam, ckSandstone: sandstoneFam,
+    // variantes por construção (null fora de Arukheea)
+    arSaltStone: saltStoneFam, arSaltMetal: saltMetalFam, arWetRock: wetRockFam, arThatch: thatchFam,
     // CIGKV REALISMO: famílias p/ a casa dos oficiais do dressing reusar
     // o pastel canônico com variante por construção (null fora do CIGKV)
     officerPainted: paintedFam,
@@ -1018,9 +1045,13 @@ const BUILDERS = {
     }
     return g;
   },
-  prisonwall(m) {
+  prisonwall(m, variant = 0) {
     const g = new THREE.Group();
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.0, .3), m.prisonStone);
+    // variante por item: muro vizinho não repete salitre/escorrido
+    const wallMat = m.arSaltStone
+      ? weatheredTint(m.arSaltStone[variant % m.arSaltStone.length], '#5e5a52')
+      : m.prisonStone;
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.0, .3), wallMat);
     wall.position.y = 1.0; wall.castShadow = wall.receiveShadow = true;
     const crenel = new THREE.Mesh(new THREE.BoxGeometry(2.6, .18, .36), m.stoneDark);
     crenel.position.y = 2.06;
@@ -1029,9 +1060,12 @@ const BUILDERS = {
     g.add(wall, crenel, bars);
     return g;
   },
-  lighthouse(m) {
+  lighthouse(m, variant = 0) {
     const g = new THREE.Group();
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(.42, .58, 3.4, 10), m.stone);
+    const towerMat = m.arSaltStone
+      ? weatheredTint(m.arSaltStone[(variant + 2) % m.arSaltStone.length], '#8a8a84')
+      : m.stone;
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(.42, .58, 3.4, 10), towerMat);
     tower.position.y = 1.7; tower.castShadow = true;
     const lamp = new THREE.Mesh(new THREE.CylinderGeometry(.34, .3, .5, 8), m.holo);
     lamp.position.y = 3.62; lamp.name = 'lampGlass';
@@ -1058,9 +1092,13 @@ const BUILDERS = {
     g.add(spine);
     return g;
   },
-  shipwreck(m) {
+  shipwreck(m, variant = 0) {
     const g = new THREE.Group();
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.8, .8, 1.1), m.woodDark);
+    // casco encharcado: variante de madeira por naufrágio (marina fantasma)
+    const hullMat = m.arSaltMetal && variant % 2
+      ? weatheredTint(m.arSaltMetal[variant % m.arSaltMetal.length], '#5a4632', { rough: .8, metal: .15 })
+      : m.woodDark;
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.8, .8, 1.1), hullMat);
     hull.position.y = .3; hull.rotation.z = -.22; hull.castShadow = hull.receiveShadow = true;
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(.05, .07, 2.0, 6), m.wood);
     mast.position.set(.5, 1.2, 0); mast.rotation.z = .5; mast.castShadow = true;
@@ -1401,10 +1439,13 @@ const BUILDERS = {
 
   // TORRE DA PRISÃO (W4): a "Prisão do Sol da Noite" monumental — keep de
   // pedra com ameias, grilhões vazios e a bandeira esfarrapada do carcereiro.
-  prisonkeep(m) {
+  prisonkeep(m, variant = 0) {
     const g = new THREE.Group();
     g.name = 'prisonkeep';
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(.95, 1.1, 3.4, 9), m.prisonStone);
+    const bodyMat = m.arSaltStone
+      ? weatheredTint(m.arSaltStone[(variant + 1) % m.arSaltStone.length], '#5e5a52')
+      : m.prisonStone;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(.95, 1.1, 3.4, 9), bodyMat);
     body.position.y = 1.7; body.castShadow = body.receiveShadow = true;
     g.add(body);
     const crown = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.18, .3, 9), m.stoneDark);
@@ -1452,10 +1493,13 @@ const BUILDERS = {
   // FÁBRICA DE ÓLEO DE BALEIA (W4): "na marina, onde ficava a velha fábrica de
   // óleo de baleia, só restava a sua estrutura velha e enferrujada" — galpão
   // em ruína com chaminé fumegando (floaters) e tanque tombado.
-  whalefactory(m) {
+  whalefactory(m, variant = 0) {
     const g = new THREE.Group();
     g.name = 'whalefactory';
-    const shed = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.5, 1.6), m.rust);
+    const shedMat = m.arSaltMetal
+      ? weatheredTint(m.arSaltMetal[variant % m.arSaltMetal.length], '#7a3a20', { rough: .74, metal: .3 })
+      : m.rust;
+    const shed = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.5, 1.6), shedMat);
     shed.position.y = .75; shed.castShadow = shed.receiveShadow = true;
     const roof = new THREE.Mesh(new THREE.BoxGeometry(3.2, .12, 1.8), m.stoneDark);
     roof.position.y = 1.58; roof.rotation.z = .04; g.add(roof);

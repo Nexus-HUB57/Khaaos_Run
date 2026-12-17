@@ -66,7 +66,7 @@ test('README 1:1 — o anel FECHA sobre o setor canônico de cada mundo', () => 
   // F44 R1 pinado em fidelity-audit-lib.mjs)
   assert.deepEqual({ ...SCENARIOS.CKESALTH.ringFinal }, { x: 212, z: -212, name: 'Vila Sombria' }); // Fase 12.3: centro do Vilarejo ampliado
   // "Tsunami — anel fecha na Prisão" (W4)
-  assert.deepEqual({ ...SCENARIOS.ARUKHEEA.ringFinal }, { x: 95, z: -95, name: 'Prisão do Sol da Noite' });
+  assert.deepEqual({ ...SCENARIOS.ARUKHEEA.ringFinal }, { x: 212, z: -212, name: 'Prisão do Sol da Noite' }); // Fase 12.4: centro da Prisão ampliado
   // CIGKV: protocolo de longa duração — praça central (sem desvio)
   assert.equal(SCENARIOS.CIGKV.ringFinal, undefined);
   // as posições batem com os distritos reais do layout
@@ -86,8 +86,8 @@ test('F42 — o centro do anel deriva em passos determinísticos até o setor ca
   for (let i = 1; i <= 4; i++) {
     sim.zoneElapsed = i * 120;
     sim.step(DEFAULT_INPUT, TICK);
-    assert.ok(Math.abs(sim.ring.x - 95 * (i / 4)) < 1e-9, `fase ${i}: x=${sim.ring.x}`);
-    assert.ok(Math.abs(sim.ring.z - -95 * (i / 4)) < 1e-9, `fase ${i}: z=${sim.ring.z}`);
+    assert.ok(Math.abs(sim.ring.x - 212 * (i / 4)) < 1e-9, `fase ${i}: x=${sim.ring.x}`);
+    assert.ok(Math.abs(sim.ring.z - -212 * (i / 4)) < 1e-9, `fase ${i}: z=${sim.ring.z}`);
   }
   const pulseEvents = sim.events.filter((e) => e.type === 'pulse');
   assert.equal(pulseEvents.at(-1).finalName, 'Prisão do Sol da Noite');

@@ -42,16 +42,16 @@ if (typeof globalThis.document === 'undefined') {
 }
 const SEED = 'CIGKV-3D-01';
 
-test('Fase 12.2 SSOT: Priadus 5× área; anel 380, colapso 94; Arukheea 1×', () => {
-  // Fase 12.3: Ckesalth também 5× (re-pin registrado)
-  assert.deepEqual(WORLD_AREA_SCALE, { CIGKV: 5, Barburhen: 5, Priadus: 5, Ckesalth: 5, Arukheea: 1 });
+test('Fase 12.2 SSOT: Priadus 5× área; anel 380, colapso 94; Arukheea 5× (12.4)', () => {
+  // Fases 12.3/12.4: Ckesalth e Arukheea também 5× (re-pins registrados)
+  assert.deepEqual(WORLD_AREA_SCALE, { CIGKV: 5, Barburhen: 5, Priadus: 5, Ckesalth: 5, Arukheea: 5 });
   assert.ok(Math.abs(linearScaleFor('Priadus') - SQRT5) < 1e-9);
   assert.equal(arenaRingStartFor('Priadus'), 380, 'anel 170 → 380 m');
   assert.equal(arenaRingFloorFor('Priadus'), 94, 'colapso 42 → 94 m');
   assert.ok(Math.abs(linearScaleFor('Ckesalth') - SQRT5) < 1e-9, 'Ckesalth linear √5 (12.3)');
   assert.equal(getWorldLayout('F122', 'Ckesalth').size, 894, 'Ckesalth arena 894 m (12.3)');
-  assert.equal(linearScaleFor('Arukheea'), 1, 'Arukheea segue 1×');
-  assert.equal(getWorldLayout('F122', 'Arukheea').size, 400, 'Arukheea segue 400 m');
+  assert.ok(Math.abs(linearScaleFor('Arukheea') - SQRT5) < 1e-9, 'Arukheea linear √5 (12.4)');
+  assert.equal(getWorldLayout('F122', 'Arukheea').size, 894, 'Arukheea arena 894 m (12.4)');
 });
 
 test('Fase 12.2 anel: schedule projeta o cânon W2 sobre [94, 380], tempos intactos', () => {

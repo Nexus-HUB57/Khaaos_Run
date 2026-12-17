@@ -145,12 +145,18 @@ test('E1 CIGKV low: gate da auditoria no spawn e no centro', () => {
   assert.ok(atCenter.visTris <= 70000, `tris visíveis no centro ${atCenter.visTris} ≤ 70k (era 138,6k)`);
 });
 
-test('E1 generalização: Arukheea (1×) também fatia em células de 100 m', () => {
+test('E1 generalização: Arukheea (5×, Fase 12.4) também fatia em células de 100 m', () => {
   const { scene } = buildScene(SEED, 'Arukheea', null, 'low');
   assert.ok(scene.userData.instancedChunks > 50, `chunks Arukheea (${scene.userData.instancedChunks})`);
   assert.equal(scene.userData.chunkPolicy.cellSize, 100);
   const spawn = getWorldLayout(SEED, 'Arukheea').playerSpawn;
   const atSpawn = frameMeasure(scene, 'Arukheea', { x: spawn.x, y: 2, z: spawn.z });
-  // antes: 201 instâncias visíveis no spawn; depois: 440 (medido 2026-12-16)
-  assert.ok(atSpawn.instVis >= 400, `instâncias visíveis no spawn Arukheea ${atSpawn.instVis} ≥ 400`);
+  // 1×: 201 → 440 instâncias visíveis no spawn (2026-12-16). Fase 12.4
+  // (5×): o spawn abre p/ a costa e a natureza espalha pela área — medido
+  // 215 instâncias / 502 draws / 33.066 tris visíveis no spawn (antes
+  // 440/564/59.318): frame MAIS leve, identidade no primeiro quadro
+  // provada em fase12-4-arukheea-5x. Pin re-registrado com teto de frame.
+  assert.ok(atSpawn.instVis >= 200, `instâncias visíveis no spawn Arukheea ${atSpawn.instVis} ≥ 200`);
+  assert.ok(atSpawn.draws <= 560, `draws visíveis no spawn Arukheea ${atSpawn.draws} ≤ 560`);
+  assert.ok(atSpawn.visTris <= 45000, `tris visíveis no spawn Arukheea ${atSpawn.visTris} ≤ 45k`);
 });

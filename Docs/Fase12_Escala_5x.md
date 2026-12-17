@@ -232,7 +232,7 @@ beduína, areia movediça, lagoas de óleo em chamas.
   (`faceCenterYaw`, vale Ckesalth+Arukheea). Detalhe e números em
   `Docs/Ckesalth_Deserto_5x.md`.
 
-### 6.5 Arukheea — especificação para a Fase 12.4
+### 6.5 Arukheea — Fase 12.4 (implementado: escala + identidade + realismo)
 
 P1.5: ilha dos gritos calados — prisão monumental, fábrica de óleo de
 baleia, cemitério das baleias, helicóptero de fuga.
@@ -245,8 +245,15 @@ baleia, cemitério das baleias, helicóptero de fuga.
   `ringFinal` (95,−95) → **(212,−212)** (Prisão do Sol da Noite).
 - **Clima:** porto cinza encoberto (foto 2 da p. 38) — nunca o pôr do
   sol laranja que o runtime usou (visto ao vivo no reteste).
-- **Atenção:** remover a identidade "quantum" residual (fragmentos
-  flutuantes, espiral astral — auditoria §5) na ampliação, não depois.
+- **Implementado (12.4):** `WORLD_AREA_SCALE.Arukheea` 1→5 (os cinco
+  mundos em 5×); spawn (-100,-60) → **(-224,-134)**; mar 425–805 m e
+  espuma da maré 432/441 m fora da arena; vitrine relativa ao spawn
+  (prisão along 55; slot→prisão 69,0 m a 7,3°, retrato/paisagem sem
+  oclusão de cenário com comboio em dwell); realismo salino próprio
+  (`saltstone`/`saltmetal`/`wetrock`/`thatch`, fachada `harbor` sem
+  janela acesa, luz perpétua local); fauna W4 com showcase no slot
+  real e bind fechado no Low. Detalhe e números em
+  `Docs/Arukheea_Ilha_5x.md`.
 
 ## 7. O que o piloto muda no CIGKV (resumo da implementação)
 
@@ -271,11 +278,11 @@ baleia, cemitério das baleias, helicóptero de fuga.
 
 ## 8. O que ficou pendente
 
-1. **Fase 12.4 — Arukheea** (12.1 Barburhen, 12.2 Priadus e 12.3 Ckesalth implementadas). Cada um: `WORLD_AREA_SCALE`
-   1→5 + o checklist do §4 + os marcos da §6 (incluindo o inventário
-   canônico ausente — bunkers/tanques/hospitais em Barburhen, templo
-   Angkor em Priadus, resort em Ckesalth, prisão/fábrica em Arukheea).
-   Uma PR por mundo, com reteste ao vivo após cada merge.
+1. **Fase 12 completa nos cinco mundos** (CIGKV, 12.1 Barburhen, 12.2
+   Priadus, 12.3 Ckesalth, 12.4 Arukheea). Resta o reteste ao vivo do
+   Lucas no moto g100 após cada merge e, na sequência do roadmap, a
+   Fase 10 (blind test ≥80% por mundo) e a Fase 11 (orçamentos de
+   performance + gate de CI).
 2. **Lobby 50–100 jogadores.** A arena comporta; a sala, o matchmaking
    e o `botFill` ainda operam no regime de 10–16 jogadores. Decisão de
    capacidade e de distribuição de spawns (hoje 1 spawn de jogador +
