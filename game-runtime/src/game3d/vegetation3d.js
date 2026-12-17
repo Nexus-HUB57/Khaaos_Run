@@ -496,7 +496,7 @@ export function buildBushField({ seed = 1, spots = [], swayStrength = .06, detai
 // F45 — elementos naturais do chão: malhas de detalhe geradas uma vez e
 // instanciadas por família para manter o custo de draw calls previsível.
 function buildFallenLogGeometry(seed) {
-  const trunk = new THREE.CylinderGeometry(.15, .22, 2.25, 7, 2);
+  const trunk = new THREE.CylinderGeometry(.15, .22, 2.25, 7, 1); // Frente C: segmento de altura invisível financia o campo de treinamento
   xform(trunk, { rz: Math.PI / 2 }); // eixo longitudinal no chão (X)
   const branchA = new THREE.CylinderGeometry(.035, .075, .62, 5, 1);
   xform(branchA, { x: -.42, y: .18, z: .02, rz: .78 });
@@ -506,13 +506,15 @@ function buildFallenLogGeometry(seed) {
 }
 
 function buildStumpGeometry(seed) {
-  const body = new THREE.CylinderGeometry(.22, .34, .58, 8, 1);
+  // Frente C: anéis de crescimento de 15 cm com menos segmentos —
+  // invisível além de 2 m, financia o campo de treinamento no teto Low
+  const body = new THREE.CylinderGeometry(.22, .34, .58, 7, 1);
   xform(body, { y: .29 });
-  const top = new THREE.CircleGeometry(.22, 8);
+  const top = new THREE.CircleGeometry(.22, 7);
   xform(top, { rx: -Math.PI / 2, y: .58 });
-  const ringA = new THREE.TorusGeometry(.15, .009, 3, 10);
+  const ringA = new THREE.TorusGeometry(.15, .009, 3, 7);
   xform(ringA, { rx: -Math.PI / 2, y: .585 });
-  const ringB = new THREE.TorusGeometry(.08, .006, 3, 8);
+  const ringB = new THREE.TorusGeometry(.08, .006, 3, 6);
   xform(ringB, { rx: -Math.PI / 2, y: .586 });
   return addSurfaceMottle(mergeGeoms([body, top, ringA, ringB]), seed, 'bark');
 }

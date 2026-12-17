@@ -18,6 +18,7 @@
 // (octógono grosseiro). Plataformas/degraus viram `floors` pisáveis.
 import { districtDressing, SOLID_DRESSING_TYPES, DRESSING_SCALE } from './districtsPlan.js';
 import { CIGKV_OFFICER_VILLAGE_PLAN, cigkvVillagePoint } from './officerVillagePlan.js';
+import { CIGKV_TRAINING_GROUND_PLAN, trainingTargets } from './trainingGroundPlan.js'; // Frente C — campo de treinamento (mesma SSOT do visual)
 import { ghostTownPlacements, SOLID_GHOST_TYPES } from './ghostTownPlan.js';
 import { priadusSwampPlacements, SOLID_SWAMP_TYPES } from './priadusSwampPlan.js';
 import { naturePlacements, natureCounts, NATURE_LOW } from './naturePlan.js';
@@ -565,6 +566,115 @@ export function deriveSolidColliders(layout, scenario) {
       for (const s of [1, -1]) {
         const gf = frameAt(plan.gate.t, s * plan.gate.halfSpan);
         rectIn('hero', 'villageGatePost', gf, 0, 0, .3, .3, 0, plan.gate.height);
+      }
+    }
+    // Frente C — campo de treinamento do Proving Grounds: colliders e
+    // floors derivados do MESMO plano puro do visual (worldmarks3d) —
+    // alvo/cobertura param bala e avatar, deck/trave/plataforma/escada/
+    // rampa são pisáveis, cerca fecha o perímetro com vãos de rota.
+    {
+      const plan = CIGKV_TRAINING_GROUND_PLAN;
+      const R = (kind, x, z, w, d, y1, y0 = 0, rot = 0) =>
+        addRect('hero', kind, x, z, w, d, rot, y0, y1);
+      const F = (kind, x, z, w, d, y) => addFloorRect('hero', kind, x, z, w, d, 0, y);
+      for (const b of plan.berms) R('trainingBerm', b.x, b.z, b.w, b.d, b.h);
+      for (const dv of plan.laneDividers) R('trainingDivider', dv.x, dv.z, dv.w, dv.d, dv.h + .14);
+      for (const p of plan.parapet) R('trainingParapet', p.x, p.z, p.w, p.d, p.h + .16);
+      for (const lane of plan.lanes) {
+        R('trainingBench', plan.firingLineX + .4, lane.z, 1.7, 1.5, .98);
+        F('trainingBenchTop', plan.firingLineX + .4, lane.z, 1.7, 1.5, .98);
+      }
+      for (const t of trainingTargets(plan)) {
+        R('trainingTargetPost', t.x, t.z, .2, .2, plan.targetPlate.postH + .6);
+        R('trainingTarget', t.x, t.z, .18, plan.targetPlate.w,
+          plan.targetPlate.centerY + plan.targetPlate.h / 2,
+          plan.targetPlate.centerY - plan.targetPlate.h / 2);
+      }
+      const bf = plan.briefing;
+      R('trainingDeck', bf.deck.x, bf.deck.z, bf.deck.w, bf.deck.d, bf.deck.h);
+      F('trainingDeckTop', bf.deck.x, bf.deck.z, bf.deck.w, bf.deck.d, bf.deck.h);
+      R('trainingInstructorDeck', bf.instructorDeck.x, bf.instructorDeck.z,
+        bf.instructorDeck.w, bf.instructorDeck.d, bf.instructorDeck.h);
+      F('trainingInstructorTop', bf.instructorDeck.x, bf.instructorDeck.z,
+        bf.instructorDeck.w, bf.instructorDeck.d, bf.instructorDeck.h);
+      for (const [px, pz] of [[-7, -8], [7, -8], [-7, 8], [7, 8], [-7, 0], [7, 0]]) {
+        R('trainingCanopyPost', bf.canopy.x + px, bf.canopy.z + pz, .22, .22, bf.canopy.y);
+      }
+      for (const dz of [-4.2, 4.2]) {
+        R('trainingBoardPost', bf.board.x, bf.board.z + dz, .24, .24, 4.4);
+      }
+      for (const b of bf.benches) {
+        R('trainingBriefingBench', b.x, b.z, b.w, b.d, bf.deck.h + b.h + .1, bf.deck.h);
+        F('trainingBriefingBenchTop', b.x, b.z, b.w, b.d, bf.deck.h + b.h + .1);
+      }
+      const cs = plan.course;
+      for (const w of [...cs.vaultWalls, ...cs.coverWalls]) {
+        R('trainingCoverWall', w.x, w.z, w.w, w.d, w.h + .12);
+        F('trainingCoverTop', w.x, w.z, w.w, w.d, w.h + .12);
+      }
+      for (const j of cs.jerseys) {
+        const rot = j.rot;
+        R('trainingJersey', j.x, j.z, 3.2, .84, 1.0, 0, rot);
+        // topo pisável só no eixo (floor AABB do jersey rotacionado)
+        addFloorRect('hero', 'trainingJerseyTop', j.x, j.z, 3.2, .84, rot, 1.0);
+      }
+      F('trainingBeam', cs.beam.x, cs.beam.z, cs.beam.w, cs.beam.d, cs.beam.topY);
+      for (const dx of [-6.4, -2.2, 2.2, 6.4]) {
+        R('trainingBeamPost', cs.beam.x + dx, cs.beam.z, .2, .34, cs.beam.topY - .12);
+      }
+      // pórtico de rastejo: só a barra/laterais colidem (vão livre embaixo)
+      for (const dz of [-cs.crawl.d / 2, cs.crawl.d / 2]) {
+        R('trainingCrawlBar', cs.crawl.x, cs.crawl.z + dz, cs.crawl.w, .16,
+          cs.crawl.barY + .08, cs.crawl.barY - .08);
+        for (const dx of [-cs.crawl.w / 2, 0, cs.crawl.w / 2]) {
+          R('trainingCrawlPost', cs.crawl.x + dx, cs.crawl.z + dz, .16, .16, cs.crawl.barY);
+        }
+      }
+      for (const st of cs.tireStacks) {
+        R('trainingTires', st.x, st.z, 1.1, 1.1, st.n * .35);
+        F('trainingTiresTop', st.x, st.z, 1.1, 1.1, st.n * .35);
+        R('trainingTires', st.x + 1.05, st.z + .3, 1.1, 1.1, .35);
+      }
+      const pf = cs.platform;
+      F('trainingPlatform', pf.x, pf.z, pf.w, pf.d, pf.deckY);
+      R('trainingPlatformDeck', pf.x, pf.z, pf.w, pf.d, pf.deckY, pf.deckY - .24);
+      for (const dx of [-pf.w / 2 + .4, pf.w / 2 - .4]) {
+        for (const dz of [-pf.d / 2 + .4, pf.d / 2 - .4]) {
+          R('trainingPlatformLeg', pf.x + dx, pf.z + dz, .3, .3, pf.deckY);
+        }
+      }
+      for (const dz of [-pf.d / 2 + .12, pf.d / 2 - .12]) {
+        R('trainingPlatformRail', pf.x, pf.z + dz, pf.w, .14, pf.deckY + 1.0, pf.deckY + .42);
+      }
+      for (let i = 0; i < pf.steps; i++) {
+        const f = (i + 1) / pf.steps;
+        F('trainingStair', pf.stairX + (1 - f) * 3.4, pf.z, .72, 2.2, f * pf.deckY);
+      }
+      // rampa leste: floors em degraus suaves descendo p/ o percurso
+      for (let i = 0; i < 6; i++) {
+        const f = i / 6;
+        F('trainingRamp', pf.rampX + .4 + f * 4.6, pf.z, .95, 2.4, pf.deckY * (1 - f) - .1);
+      }
+      for (const c of plan.crates) {
+        R('trainingCrate', c.x, c.z, c.s, c.s, c.s * 1.7);
+        F('trainingCrateTop', c.x, c.z, c.s, c.s, c.s * 1.7);
+      }
+      for (const seg of plan.fence) {
+        R('trainingFence', seg.x, seg.z, seg.w, seg.d, seg.h);
+      }
+      const gate = plan.entrance;
+      for (const dz of [-gate.halfSpan, gate.halfSpan]) {
+        R('trainingGatePost', gate.x, gate.z + dz, .4, .4, gate.height);
+      }
+      for (const s of plan.signs) {
+        if (s.id === 'gate' || s.id === 'briefing') continue;
+        for (const off of [-s.w / 2 + .4, s.w / 2 - .4]) {
+          R('trainingSignPost', s.x + Math.cos(s.yaw) * off, s.z - Math.sin(s.yaw) * off,
+            .2, .2, s.y + s.h / 2);
+        }
+      }
+      for (const lane of plan.lanes) {
+        R('trainingSignPost', plan.firingLineX + lane.dist, -296.6, .2, .2, 3.4);
       }
     }
   } else if (scenario.id === 'Barburhen') {

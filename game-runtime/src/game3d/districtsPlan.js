@@ -12,6 +12,7 @@
 import { SeededRng } from '../shared/rng.js';
 import { roadSegments } from './detail3d.js';
 import { CIGKV_OFFICER_VILLAGE_PLAN, cigkvVillagePoint } from './officerVillagePlan.js';
+import { inTrainingGround } from './trainingGroundPlan.js'; // Frente C — reserva do campo de treinamento
 export { CIGKV_OFFICER_VILLAGE_PLAN, cigkvVillagePoint } from './officerVillagePlan.js';
 
 const PLAZA_R = 46;
@@ -222,6 +223,10 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
   };
   const accept = (x, z, r = 1, directed = false) => {
     if (!directed && inVillageCorridor(x, z)) return false;
+    // Frente C: o retângulo do campo de treinamento (Proving Grounds NE)
+    // é RESERVADO — scatter de distrito não nasce sobre raia/percurso em
+    // nenhuma seed (contagens do kit intactas: rearranjo, não remoção).
+    if (scenario.id === 'CIGKV' && inTrainingGround(x, z, r)) return false;
     if (Math.abs(x) > bound - r || Math.abs(z) > bound - r) return false;
     if (Math.hypot(x, z) < PLAZA_R + r) return false;
     // PRIADUS REALISMO (diagnóstico visual 2026-12-15): spawn com visão
