@@ -35,7 +35,7 @@ import {
   biomeSurfaceProfile, weatheredFamily, weatheredTint, weatheredVariantIndex, scaleBoxUVs,
   trafficConeMaterial, surfaceGrainTexture,
 } from './textures3d.js';
-import { createLootMesh, createTerminalMesh } from './entities3d.js';
+import { createLootMesh } from './entities3d.js';
 // Fase 31 — vegetação de produção: árvores por arquétipo de mundo, arbustos
 // em cluster, tufos de grama curvados e vento por shader (vegetation3d).
 import {
@@ -1385,6 +1385,80 @@ export function chunkInstancedFields(scene, cellSize = 100, { cullRadiusM = null
   return created;
 }
 
+// F2 cânone CIGKV (2026-12-17) — terminais ZEX INSTANCIADOS.
+// Antes: 1 grupo por terminal (base+pilar+tela = 3 draws cada) — com os
+// 15 terminais canônicos do CIGKV seriam 45 draws; Barburhen já pagava
+// esses 45. Agora são 3 famílias instanciadas (corpo base+pilar fundido
+// com vertex colors, tela, anel holo no chão) = 3 draws para QUALQUER
+// contagem (CIGKV 9→3 draws mesmo subindo de 3 p/ 15 terminais; tris
+// 108→870, pagos pelos faróis octaédricos — envelope low intacto).
+// O grupo é noCull: objetivo/marco nunca some pelo passe de cull nem é
+// fatiado pelo chunking (3 draws sempre submetidos, frustum pela esfera
+// da nuvem). Zero PointLight: a leitura é emissivo, como no cânone
+// (terminal físico + tela holo "XP / EXTRACTION ZONE").
+// Cor da tecnologia: no CIGKV a tela/anel são CIANO holográfico — a cor
+// canônica do RTF e o contraste frio contra a luz dourada do #556 (antes
+// verde #39ff88, fora da paleta do mundo); os demais mundos mantêm o
+// verde histórico até as suas frentes de identidade. A tela de cada
+// terminal encara o centro do mapa (quem vem do interior lê a tela); o
+// central mantém a face p/ o sul (abordagem do desembarque).
+export function buildTerminalField(terminals, scenarioId = 'CIGKV') {
+  const holo = scenarioId === 'CIGKV' ? '#22d3ee' : '#39ff88';
+  // corpo fundido: base + pilar num só draw (vertex colors preservam os
+  // dois tons de metal do terminal histórico)
+  const coloredBox = (w, h, d, hex, y) => {
+    const geo = new THREE.BoxGeometry(w, h, d);
+    geo.translate(0, y, 0);
+    const c = new THREE.Color(hex);
+    const n = geo.attributes.position.count;
+    const colors = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) colors.set([c.r, c.g, c.b], i * 3);
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    return geo;
+  };
+  const bodyGeo = mergeGeometries([
+    coloredBox(1.1, .5, 1.1, '#2a2d33', .25),
+    coloredBox(.5, 1.5, .5, '#1d2024', 1.2),
+  ]);
+  const parts = [
+    { name: 'zex-body', geo: bodyGeo,
+      mat: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .65, roughness: .45 }),
+      local: new THREE.Vector3(0, 0, 0), rotX: 0, shadow: true },
+    // tela = plano emissivo (2 tris, DoubleSide): a caixa histórica custava
+    // 12 tris/terminal sem leitura extra a distância de interação
+    { name: 'zex-screen', geo: new THREE.PlaneGeometry(.56, .7),
+      mat: new THREE.MeshStandardMaterial({ color: '#0a1a12', emissive: holo, emissiveIntensity: 1.2, roughness: .3, side: THREE.DoubleSide }),
+      local: new THREE.Vector3(0, 1.55, .26), rotX: -.25, shadow: false },
+    { name: 'zex-holoring', geo: new THREE.RingGeometry(.82, 1.02, 16),
+      mat: new THREE.MeshBasicMaterial({ color: holo, transparent: true, opacity: .5, depthWrite: false, side: THREE.DoubleSide }),
+      local: new THREE.Vector3(0, .04, 0), rotX: -Math.PI / 2, shadow: false },
+  ];
+  const group = new THREE.Group();
+  group.name = 'zexTerminals';
+  group.userData.noCull = true; // marco/objetivo: fora do cull e do chunking
+  const m = new THREE.Matrix4(), yawM = new THREE.Matrix4(), partM = new THREE.Matrix4();
+  const q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
+  for (const part of parts) {
+    const mesh = new THREE.InstancedMesh(part.geo, part.mat, terminals.length);
+    mesh.name = part.name;
+    mesh.castShadow = part.shadow;
+    mesh.receiveShadow = part.shadow;
+    terminals.forEach((t, i) => {
+      const yaw = t.nearMonolith ? 0 : Math.atan2(-t.x, -t.z); // tela p/ o centro
+      yawM.makeRotationY(yaw).setPosition(t.x, 0, t.z);
+      q.setFromEuler(e.set(part.rotX, 0, 0));
+      partM.compose(part.local, q, one);
+      mesh.setMatrixAt(i, m.multiplyMatrices(yawM, partM));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    group.add(mesh);
+  }
+  group.userData.terminalCount = terminals.length;
+  group.userData.holoColor = holo;
+  return group;
+}
+
 export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality = 'high') {
   const scenario = resolveScenario(scenarioId);
   const q = qualityTier(quality);
@@ -1767,7 +1841,10 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
       const ant = new THREE.Mesh(new THREE.CylinderGeometry(.08, .12, 4.5, 6), matFor(s, mats.silo));
       ant.position.set(s.x + s.w * .3, s.yMin + s.h + 2.2, s.z + s.d * .3);
       structGroup.add(ant);
-      const beacon = new THREE.Mesh(new THREE.SphereGeometry(.18, 8, 8),
+      // F2 orçamento: farol de 0,18 m no topo da torre não precisa de
+      // esfera 8×8 (112 tris); octaedro (8 tris) lê igual a distância e
+      // paga os tris dos 15 terminais ZEX dentro do envelope low (182k).
+      const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(.2),
         new THREE.MeshBasicMaterial({ color: '#ff3d52' }));
       beacon.position.set(s.x + s.w * .3, s.yMin + s.h + 4.5, s.z + s.d * .3);
       beacon.name = 'beacon';
@@ -1945,14 +2022,11 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   scene.userData.lootMeshes = new Map();
   scene.add(lootGroup);
 
-  // ---- terminais ZEX ----
-  scene.userData.terminalMeshes = [];
-  for (const t of layout.terminals) {
-    const tm = createTerminalMesh();
-    tm.position.set(t.x, 0, t.z);
-    scene.add(tm);
-    scene.userData.terminalMeshes.push(tm);
-  }
+  // ---- terminais ZEX (F2: 3 famílias instanciadas, ver buildTerminalField) ----
+  const terminalField = buildTerminalField(layout.terminals, scenario.id);
+  scene.add(terminalField);
+  scene.userData.terminalMeshes = terminalField.children;
+  scene.userData.terminalField = terminalField;
 
   scene.userData.layout = layout;
   scene.userData.sectors = layout.sectors;

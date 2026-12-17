@@ -133,7 +133,13 @@ test('Fase 12 layout: distritos do CIGKV a ±212/±224 m, raios 139/148/89, aren
     [-212, -212, 139], [212, -212, 139], [-224, 212, 148], [224, 212, 148], [0, 0, 89],
   ]);
   assert.deepEqual(layout.playerSpawn, { x: 0, z: 335 }, 'spawn (0,150) → (0,335)');
-  assert.deepEqual(layout.terminals.map((t) => [t.x, t.z]), [[18, 0], [-291, -67], [268, 89]]);
+  // F2 cânone (2026-12-17): 3 → 15 terminais ZEX (RTF canônico, gap G3);
+  // centro/oeste/leste históricos preservados como ZEX-01/13/14.
+  assert.deepEqual(layout.terminals.map((t) => [t.x, t.z]), [
+    [18, 0], [-160, -262], [-262, -160], [160, -262], [262, -160], [212, -96],
+    [-262, 160], [-160, 262], [-224, 96], [262, 160], [160, 262],
+    [0, -330], [-291, -67], [268, 89], [72, 322],
+  ]);
   // bots: anel r 134/197/260/323 (60 + (i%4)×28, ×√5)
   const botR = layout.botSpawns.map((b) => Math.round(Math.hypot(b.x, b.z))).sort((a, b) => a - b);
   assert.deepEqual([...new Set(botR)], [134, 197, 260, 323]);
