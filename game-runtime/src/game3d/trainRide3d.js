@@ -100,6 +100,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'; // 
 import {
   PASSENGER_VEST_COLORS, passengerMaterials, passengerGeometries,
   paintPassenger, passengerColorsNeedUpdate,
+  PASSENGER_HERO_SEATS, PASSENGER_PARTS, isHeroPassengerSeat,
+  passengerPartTarget, addHeroPassengerCollectors,
 } from './passenger3d.js';
 import { ZU_TRAIN, zuTrainPhase, doorWindowOpen, trainPoseAtInto, trainDoorJumpPose } from '../shared/zuTrain.js';
 import { ZU_ARMORY } from '../shared/zuArmory.js';
@@ -389,6 +391,11 @@ export class TrainRide {
     put('upperArm', W * ZU_TRAIN.WAGON_CAPACITY * 2, geo.upperArm, PEOPLE);
     put('forearm', W * ZU_TRAIN.WAGON_CAPACITY * 2, geo.forearm, PEOPLE);
     put('hand', W * ZU_TRAIN.WAGON_CAPACITY * 2, geo.hand, PEOPLE);
+    // P1.1 — tier HERÓI: 10 coletores p/ os 10 lugares do vagão da câmera
+    // (gramática v2 em passenger3d.js). Os +10 draw calls são compensados
+    // fundindo peças estáticas da locomotiva (LITWIN/AMBER) — teto de 147
+    // intacto, pinado em test/p11-passageiro-heroi.test.js.
+    addHeroPassengerCollectors(bucket, put);
     // F71 — piers da parede envidraçada (18: 10 na face −Z + 8 na face +Z)
     put('pier', 18, geo.pier, PANEL); // parede interna no painel do tema (não na cor da carcaça)
 
@@ -730,23 +737,34 @@ export class TrainRide {
       // por frame com a respiração da SSOT; braços = colete, antebraços/mãos = pele)
       if (occ) {
         const p0 = seatAnatomyPose(s, 0, FLOOR_Y);
-        this.#writePart(bucket.pelvis, g, p0.parts.pelvis, wx);
+        // P1.1 — destino por tier (herói g<10, fundo g>=10), mesmo índice
+        const write = (part, posePart, side = null) => {
+          const [im, index] = passengerPartTarget(bucket, part, g, side);
+          this.#writePart(im, index, posePart, wx);
+        };
+        write('pelvis', p0.parts.pelvis);
         for (const i of [0, 1]) {
-          this.#writePart(bucket.thigh, g * 2 + i, p0.parts[i === 0 ? 'thighL' : 'thighR'], wx);
-          this.#writePart(bucket.shin, g * 2 + i, p0.parts[i === 0 ? 'shinL' : 'shinR'], wx);
-          this.#writePart(bucket.foot, g * 2 + i, p0.parts[i === 0 ? 'footL' : 'footR'], wx);
-          this.#writePart(bucket.upperArm, g * 2 + i, p0.parts[i === 0 ? 'upperArmL' : 'upperArmR'], wx);
-          this.#writePart(bucket.forearm, g * 2 + i, p0.parts[i === 0 ? 'forearmL' : 'forearmR'], wx);
-          this.#writePart(bucket.hand, g * 2 + i, p0.parts[i === 0 ? 'handL' : 'handR'], wx);
+          write('thigh', p0.parts[i === 0 ? 'thighL' : 'thighR'], i);
+          write('shin', p0.parts[i === 0 ? 'shinL' : 'shinR'], i);
+          write('foot', p0.parts[i === 0 ? 'footL' : 'footR'], i);
+          write('upperArm', p0.parts[i === 0 ? 'upperArmL' : 'upperArmR'], i);
+          write('forearm', p0.parts[i === 0 ? 'forearmL' : 'forearmR'], i);
+          write('hand', p0.parts[i === 0 ? 'handL' : 'handR'], i);
+        }
+        // lugar herói ocupado: a instância de fundo nasce oculta (escala 0)
+        if (isHeroPassengerSeat(g)) {
+          hide(bucket.pelvis, g);
+          for (const im of [bucket.thigh, bucket.shin, bucket.foot, bucket.upperArm, bucket.forearm, bucket.hand]) { hide(im, g * 2); hide(im, g * 2 + 1); }
         }
         // tronco gira com a face: a placa do colete/coldre são direcionais
         // (frente −z) — mesma lição da viseira na nuca (reteste 10-12)
         dummy.position.set(sx, FLOOR_Y + .65, sz);
         dummy.rotation.set(0, face >= 0 ? Math.PI : 0, 0);
         dummy.scale.setScalar(1); dummy.updateMatrix();
-        torsoIM.setMatrixAt(g, dummy.matrix);
+        passengerPartTarget(bucket, 'torso', g)[0].setMatrixAt(g, dummy.matrix);
+        if (isHeroPassengerSeat(g)) hide(torsoIM, g);
         paintPassenger(bucket, g, color); // colete/pele/uniforme/luva/bota
-        if (g === 0) torsoIM.setColorAt(g, color.setHex(PLAYER_SEAT_HEX)); // identidade do jogador
+        if (g === 0) bucket.heroTorso.setColorAt(g, color.setHex(PLAYER_SEAT_HEX)); // identidade do jogador
         // Reteste 10-12 (achado 3) — a cabeça/capacete OLHA para a face do
         // lugar (ry = π p/ face +1): a viseira e o nariz esculpido são
         // direcionais (frente −z) e a matriz antiga usava só o headYaw
@@ -755,13 +773,23 @@ export class TrainRide {
         // bola dourada que o celular via. O capacete segue a MESMA matriz.
         dummy.position.set(sx, FLOOR_Y + 1.14, sz);
         dummy.rotation.set(0, face >= 0 ? Math.PI : 0, 0);
+        dummy.scale.setScalar(1); // hide() do fundo zerou a escala do dummy
         dummy.updateMatrix();
-        headIM.setMatrixAt(g, dummy.matrix);
-        helmetIM.setMatrixAt(g, dummy.matrix); // capacete na MESMA matriz da cabeça
+        passengerPartTarget(bucket, 'head', g)[0].setMatrixAt(g, dummy.matrix);
+        passengerPartTarget(bucket, 'helmet', g)[0].setMatrixAt(g, dummy.matrix); // capacete na MESMA matriz da cabeça
+        if (isHeroPassengerSeat(g)) { hide(headIM, g); hide(helmetIM, g); }
       } else {
         hide(bucket.pelvis, g);
         for (const im of [bucket.thigh, bucket.shin, bucket.foot, bucket.upperArm, bucket.forearm, bucket.hand]) { hide(im, g * 2); hide(im, g * 2 + 1); }
         hide(torsoIM, g); hide(headIM, g); hide(helmetIM, g);
+        // P1.1 — lugar herói vazio: coletores herói também nascem ocultos
+        if (isHeroPassengerSeat(g)) {
+          for (const part of PASSENGER_PARTS) {
+            const [im, index] = passengerPartTarget(bucket, part, g);
+            hide(im, index);
+            if (['thigh', 'shin', 'foot', 'upperArm', 'forearm', 'hand'].includes(part)) hide(im, index + 1);
+          }
+        }
       }
     }
     passengerColorsNeedUpdate(bucket);
@@ -775,6 +803,11 @@ export class TrainRide {
     bucket.pelvis.count = N_SEATS;
     bucket.thigh.count = bucket.shin.count = bucket.foot.count = N_SEATS * 2;
     bucket.upperArm.count = bucket.forearm.count = bucket.hand.count = N_SEATS * 2;
+    // P1.1 — contagens herói: 10 lugares (20 por membro par)
+    for (const part of PASSENGER_PARTS) {
+      const [im] = passengerPartTarget(bucket, part, 0);
+      im.count = PASSENGER_HERO_SEATS * (['thigh', 'shin', 'foot', 'upperArm', 'forearm', 'hand'].includes(part) ? 2 : 1);
+    }
     bucket.benchMarker.count = N_SEATS;
     this.collectors = bucket; // coletores inspecionáveis (testes/debug — 1 draw call cada)
     addBogies(WAGON_CX(0));
@@ -802,20 +835,27 @@ export class TrainRide {
     nose.scale.set(2.35, 1.75, 1.5);                                                        // nariz elipsoidal
     const shield = addM(loco, new THREE.SphereGeometry(1, 18, 10, -.7, 1.4, Math.PI * .30, Math.PI * .22), GLASS, { x: -4.1, y: 5.1 });
     shield.scale.set(2.42, 1.8, 1.545);                                                     // para-brisa curvo
-    addM(loco, new THREE.BoxGeometry(1.9, .8, 2.3), AMBER, { x: -5.5, y: 3.85 });           // pilot
+    // P1.1 — peças ESTÁTICAS da locomotiva fundidas por material (LITWIN
+    // 10 janelas → 1 mesh; AMBER pilot+lituraria 3 → 1 mesh): compensam
+    // os 10 coletores herói do passageiro e mantêm o trem ≤ 147 draw
+    // calls. Geometria/posição/material idênticos — só o agrupamento muda.
+    const litwinParts = [];
+    const amberParts = [new THREE.BoxGeometry(1.9, .8, 2.3).translate(-5.5, 3.85, 0)]; // pilot
     addM(loco, new THREE.BoxGeometry(.5, .24, .22), DARK, { x: -6.7, y: 3.9 });             // engate
     for (const side of [-1, 1]) {
       addM(loco, new THREE.BoxGeometry(.8, .5, .07), GLASS, { x: -3.35, y: 5.8, z: side * 1.51 }); // janela da cabine
       addM(loco, new THREE.CylinderGeometry(.17, .17, .14, 10), GLOW, { x: -6.5, y: 4.05, z: side * .7, rz: Math.PI / 2 }); // farol
       addM(loco, new THREE.BoxGeometry(.16, .14, .12), GLOW, { x: -5.9, y: 5.9, z: side * .72 }); // lanterna de posição
       addM(loco, new THREE.BoxGeometry(11.0, .55, .14), DARK, { x: .8, y: 4.28, z: side * 1.5 }); // saia
-      for (const wx of [-1.9, -.7, .5, 1.7, 2.9]) addM(loco, new THREE.BoxGeometry(.62, .75, .07), LITWIN, { x: wx, y: 5.6, z: side * 1.51 }); // salão
+      for (const wx of [-1.9, -.7, .5, 1.7, 2.9]) litwinParts.push(new THREE.BoxGeometry(.62, .75, .07).translate(wx, 5.6, side * 1.51)); // salão
       for (const leaf of [-.31, .31]) {
         addM(loco, new THREE.BoxGeometry(.6, 1.9, .09), DARK, { x: 4.6 + leaf, y: 5.15, z: side * 1.56 }); // porta de serviço
       }
-      addM(loco, new THREE.BoxGeometry(9.4, .16, .06), AMBER, { x: 1.6, y: 4.9, z: side * 1.52 }); // lituraria
+      amberParts.push(new THREE.BoxGeometry(9.4, .16, .06).translate(1.6, 4.9, side * 1.52)); // lituraria
       addM(loco, new THREE.BoxGeometry(8.8, .12, .06), GLOW, { x: 1.6, y: 4.55, z: side * 1.52 }); // stripe
     }
+    addM(loco, mergeGeometries(litwinParts), LITWIN);
+    addM(loco, mergeGeometries(amberParts), AMBER);
     addM(loco, new THREE.SphereGeometry(.17, 10, 8), GLOW, { x: -6.35, y: 4.75 });          // farol central
     addM(loco, geo.ac, DARK, { x: 2.2, y: 6.9 });                                           // ar-condicionado
     // pantógrafo articulado (tração elétrica — gramática Fase 34)
@@ -897,6 +937,9 @@ export class TrainRide {
     this._pelvisIM = bucket.pelvis; this._thighIM = bucket.thigh; this._shinIM = bucket.shin;
     this._footIM = bucket.foot; this._upperArmIM = bucket.upperArm;
     this._forearmIM = bucket.forearm; this._handIM = bucket.hand;
+    // P1.1 — refs herói (update/testes): mesmos índices globais 0..9
+    this._heroTorsoIM = bucket.heroTorso; this._heroHeadIM = bucket.heroHead;
+    this._heroHelmetIM = bucket.heroHelmet;
   }
 
   // F72 — escrita de UMA parte anatômica no InstancedMesh (Euler → matriz;
@@ -1020,44 +1063,45 @@ export class TrainRide {
     // com escala 0); a fase de respiração usa o índice GLOBAL (g) para os
     // vagões nunca sincronizarem entre si; a anatomia translada ao vagão (wx).
     if (this._torsoIM && this._occupiedSeats.length) {
+      const bucket = this.collectors;
       for (const st of this._occupiedSeats) {
         const g = st.g;
         const br = seatBreathAt(g, el);
+        // P1.1 — mesmas matrizes, destino por tier (herói g<10)
+        const target = (part, side = null) => passengerPartTarget(bucket, part, g, side);
         dummy.position.set(st.sx, FLOOR_Y + .65 + br.bobY, st.sz);
         dummy.rotation.set(0, st.face >= 0 ? Math.PI : 0, 0); // colete p/ a face do lugar
         dummy.scale.setScalar(1);
         dummy.updateMatrix();
-        this._torsoIM.setMatrixAt(g, dummy.matrix);
+        target('torso')[0].setMatrixAt(g, dummy.matrix);
         dummy.position.set(st.sx, FLOOR_Y + 1.14 + br.bobY * 1.15, st.sz);
         dummy.rotation.set(0, (st.face >= 0 ? Math.PI : 0) + br.headYaw, 0); // viseira/nariz p/ a face do lugar (achado 3)
         dummy.updateMatrix();
-        this._headIM.setMatrixAt(g, dummy.matrix);
-        if (this._helmetIM) this._helmetIM.setMatrixAt(g, dummy.matrix); // capacete segue a cabeça
+        target('head')[0].setMatrixAt(g, dummy.matrix);
+        target('helmet')[0].setMatrixAt(g, dummy.matrix); // capacete segue a cabeça
         // F72 — anatomia SENTADA por frame: respiração nos membros superiores
         // (pelve/braços seguem o corpo) e pernas estáticas (a coxa não sobe
         // com o peito) — MESMA fonte pura do estado inicial do build
         const an = seatAnatomyPose(st.seat, el, FLOOR_Y);
         const wx = st.wx;
-        this.#writePart(this._pelvisIM, g, an.parts.pelvis, wx);
+        const write = (part, posePart, side = null) => {
+          const [im, index] = target(part, side);
+          this.#writePart(im, index, posePart, wx);
+        };
+        write('pelvis', an.parts.pelvis);
         for (const i of [0, 1]) {
-          this.#writePart(this._thighIM, g * 2 + i, an.parts[i === 0 ? 'thighL' : 'thighR'], wx);
-          this.#writePart(this._shinIM, g * 2 + i, an.parts[i === 0 ? 'shinL' : 'shinR'], wx);
-          this.#writePart(this._footIM, g * 2 + i, an.parts[i === 0 ? 'footL' : 'footR'], wx);
-          this.#writePart(this._upperArmIM, g * 2 + i, an.parts[i === 0 ? 'upperArmL' : 'upperArmR'], wx);
-          this.#writePart(this._forearmIM, g * 2 + i, an.parts[i === 0 ? 'forearmL' : 'forearmR'], wx);
-          this.#writePart(this._handIM, g * 2 + i, an.parts[i === 0 ? 'handL' : 'handR'], wx);
+          write('thigh', an.parts[i === 0 ? 'thighL' : 'thighR'], i);
+          write('shin', an.parts[i === 0 ? 'shinL' : 'shinR'], i);
+          write('foot', an.parts[i === 0 ? 'footL' : 'footR'], i);
+          write('upperArm', an.parts[i === 0 ? 'upperArmL' : 'upperArmR'], i);
+          write('forearm', an.parts[i === 0 ? 'forearmL' : 'forearmR'], i);
+          write('hand', an.parts[i === 0 ? 'handL' : 'handR'], i);
         }
       }
-      this._torsoIM.instanceMatrix.needsUpdate = true;
-      this._headIM.instanceMatrix.needsUpdate = true;
-      if (this._helmetIM) this._helmetIM.instanceMatrix.needsUpdate = true;
-      this._pelvisIM.instanceMatrix.needsUpdate = true;
-      this._thighIM.instanceMatrix.needsUpdate = true;
-      this._shinIM.instanceMatrix.needsUpdate = true;
-      this._footIM.instanceMatrix.needsUpdate = true;
-      this._upperArmIM.instanceMatrix.needsUpdate = true;
-      this._forearmIM.instanceMatrix.needsUpdate = true;
-      this._handIM.instanceMatrix.needsUpdate = true;
+      for (const part of PASSENGER_PARTS) {
+        bucket[part].instanceMatrix.needsUpdate = true;
+        passengerPartTarget(bucket, part, 0)[0].instanceMatrix.needsUpdate = true;
+      }
     }
     // — LUZ: farol com fade-in canônico + faísca do pantógrafo na captação
     if (this.headlight) this.headlight.intensity = headlightIntensityAt(el);

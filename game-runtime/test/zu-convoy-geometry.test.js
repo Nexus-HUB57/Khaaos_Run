@@ -47,7 +47,7 @@ test('orçamento: a cena do comboio fica abaixo do teto de 147 draw calls', () =
     assert.equal(meshes.length, 0, 'nenhum Mesh solto no grupo (tudo é InstancedMesh)');
     assert.ok(all.length <= 147, `total no grupo ≤ 147 (medido ${all.length})`);
     // 1 draw call por coletor + 2 luzes (não contam como mesh no traverse do grupo)
-    assert.equal(instanced.length, 31, '31 coletores = 31 draw calls de geometria');
+    assert.equal(instanced.length, 41, '41 coletores = 31 + 10 herói P1.1 (teto de 147 intacto)');
     assert.ok(collect(scene).length - all.length >= 1, 'a faixa de terra é mesh de cena (fora do grupo)');
   } finally {
     dispose(ride);
@@ -123,8 +123,8 @@ test('geometria: torso e cabeça VISÍVEIS acima da mureta de 0,45 m (carroceria
     assert.ok(an.parts.pelvis.y > FLOOR_Y, 'pelve sobre o banco, não no piso');
     assert.ok(an.parts.footL.y >= FLOOR_Y - 0.01, 'pé no piso da carroceria');
     // instâncias reais da ride: torso 0 e cabeça 0 acima da mureta
-    const torsoPos = instancePos(ride.collectors.torso, 0);
-    const headPos = instancePos(ride.collectors.head, 0);
+    const torsoPos = instancePos(ride.collectors.heroTorso, 0); // P1.1: lugar 0 é tier herói
+    const headPos = instancePos(ride.collectors.heroHead, 0);
     assert.ok(torsoPos.y > MURETA_TOP, `instância do torso a ${torsoPos.y.toFixed(2)} m`);
     assert.ok(headPos.y > MURETA_TOP, `instância da cabeça a ${headPos.y.toFixed(2)} m`);
     // lugar vazio = escala 0, fora da vista (não há fantasma na carroceria)
