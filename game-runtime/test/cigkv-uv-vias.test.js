@@ -76,13 +76,18 @@ for (const id of ['CIGKV', 'Barburhen']) {
     const network = scene.getObjectByName('road-network');
     assert.ok(network, `${id}: rede viária presente`);
 
+    // Vale F1: CIGKV drapeia a via no relevo em sub-quads de ~8 m
+    // (UV proporcional); Barburhen mantém 1 quad/segmento.
+    const subsOf = (seg) => id === 'CIGKV'
+      ? Math.max(1, Math.ceil(Math.hypot(seg.x2 - seg.x1, seg.z2 - seg.z1) / 8)) : 1;
+    const roadSegs = segments.flatMap((seg) => Array(subsOf(seg)).fill(seg));
     const road = quadMetrics(network.getObjectByName('road-surface').geometry, 256);
-    assert.equal(road.length, segments.length, `${id}: 1 quad de pista por segmento`);
+    assert.equal(road.length, roadSegs.length, `${id}: quads de pista cobrem os segmentos`);
     road.forEach((q, i) => {
-      const segLen = Math.hypot(segments[i].x2 - segments[i].x1, segments[i].z2 - segments[i].z1);
+      const segLen = Math.hypot(roadSegs[i].x2 - roadSegs[i].x1, roadSegs[i].z2 - roadSegs[i].z1) / subsOf(roadSegs[i]);
       assert.ok(Math.abs(q.length - segLen) < .01,
         `${id} pista[${i}]: comprimento ${q.length.toFixed(1)} m = segmento ${segLen.toFixed(1)} m (sem len²/12)`);
-      assert.ok(Math.abs(q.width - segments[i].width) < .01,
+      assert.ok(Math.abs(q.width - roadSegs[i].width) < .01,
         `${id} pista[${i}]: largura ${q.width.toFixed(2)} m`);
       assert.ok(q.texelU >= TEXEL_MIN && q.texelU <= TEXEL_MAX,
         `${id} pista[${i}]: texel/m transversal ${q.texelU.toFixed(1)} ∈ [25,50]`);
@@ -91,10 +96,10 @@ for (const id of ['CIGKV', 'Barburhen']) {
     });
 
     const walk = quadMetrics(network.getObjectByName('road-sidewalks').geometry, 256);
-    assert.equal(walk.length, segments.length * 2, `${id}: 2 calçadas por segmento`);
+    assert.equal(walk.length, roadSegs.length * 2, `${id}: 2 calçadas por sub-quad`);
     walk.forEach((q, i) => {
-      const seg = segments[Math.floor(i / 2)];
-      const segLen = Math.hypot(seg.x2 - seg.x1, seg.z2 - seg.z1);
+      const seg = roadSegs[Math.floor(i / 2)];
+      const segLen = Math.hypot(seg.x2 - seg.x1, seg.z2 - seg.z1) / subsOf(seg);
       assert.ok(Math.abs(q.length - segLen) < .01,
         `${id} calçada[${i}]: comprimento ${q.length.toFixed(1)} m = segmento`);
       assert.ok(Math.abs(q.width - 2.6) < .01, `${id} calçada[${i}]: largura 2,6 m`);
