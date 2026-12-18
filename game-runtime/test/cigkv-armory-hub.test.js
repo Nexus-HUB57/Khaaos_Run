@@ -83,3 +83,30 @@ test('F1 identidade não some no Low: counts iguais low/high', () => {
     assert.equal(low[k], high[k], `${k} low=${low[k]} high=${high[k]}`);
   }
 });
+
+test('Arco redesenhado (2026-12-18): estrutura fundida, meterUV, tint por peça, zero draw/textura nova', () => {
+  const { scene } = buildScene('CIGKV-3D-01', 'CIGKV', null, 'low');
+  const solid = scene.getObjectByName('cigkv-armory-hub-vitrine-solid');
+  assert.ok(solid, 'sólido da família presente');
+  // tint por vértice: aço/faixa/grime sobre o mesmo mapa weathered
+  assert.equal(solid.material.vertexColors, true, 'vertexColors no sólido fundido');
+  const colors = solid.geometry.attributes.color;
+  assert.ok(colors, 'atributo color fundido');
+  const tints = new Set();
+  for (let i = 0; i < colors.count; i += 7) {
+    tints.add([colors.getX(i), colors.getY(i), colors.getZ(i)].map((v) => v.toFixed(2)).join(','));
+  }
+  assert.ok(tints.size >= 6, `tints distintos por peça: ${tints.size} (aço, âmbar, grime, concreto...)`);
+  // meterUV: UV em metros repete além de 0–1 (fim do esticamento por face)
+  const uv = solid.geometry.attributes.uv;
+  let maxU = 0;
+  for (let i = 0; i < uv.count; i++) maxU = Math.max(maxU, uv.getX(i));
+  assert.ok(maxU > 2, `UV máximo ${maxU.toFixed(1)} > 2 (detalhe em metros, não borrão)`);
+  // estrutura de verdade custa tris, mas dentro do envelope da família
+  const tris = (solid.geometry.index ? solid.geometry.index.count : solid.geometry.attributes.position.count) / 3;
+  assert.ok(tris > 1200 && tris <= 3200, `sólido ${Math.round(tris)} tris (arco estruturado, família financiada)`);
+  // letreiro legível em contraluz dourada
+  const signage = scene.getObjectByName('cigkv-armory-hub-vitrine-signage');
+  assert.ok(signage.material.emissiveIntensity >= .6,
+    `emissivo do letreiro ${signage.material.emissiveIntensity} ≥ .6 (contraluz do spawn)`);
+});
