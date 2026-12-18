@@ -64,3 +64,17 @@ Três vozes, três poderes, um caos só — identidade que nenhum outro battle r
   evento, não ruído de fundo.
 - Arquivos de teste aprovados em 2026-12-18 (Marechal, Embaixadora e King) são a referência
   de timbre; qualquer regeração precisa soar como a mesma pessoa.
+
+## Arquivos oficiais no repo (2026-12-18)
+
+Referências de timbre aprovadas com louvor, em inglês oficial, versionadas em
+`game-runtime/public/assets/voices/`:
+
+| Voz | Arquivo |
+|---|---|
+| Marechal | `marshal-official-en.mp3` |
+| Embaixadora Uryan Horks | `ambassador-uryan-horks-official-en.mp3` |
+| King Krapulla | `king-krapulla-official-en.mp3` |
+
+Os testes em português anteriores à decisão de idioma são rascunho arquivado e não
+entram no repo como voz oficial.
