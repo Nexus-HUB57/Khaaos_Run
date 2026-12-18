@@ -871,6 +871,7 @@ export function buildGrassFieldLOD({
   const mats = tintFamilies.map(() => {
     const mat = new THREE.MeshStandardMaterial({
       map: texture ? texture.clone() : null, alphaTest, side: THREE.DoubleSide, roughness: 1, color: '#ffffff',
+      emissive: new THREE.Color('#243312'), emissiveIntensity: .45, // P1.2: tufo lê verde, não silhueta preta
     });
     if (mat.map) mat.map.needsUpdate = true;
     if (sway) patchSway(mat, sway);
@@ -916,7 +917,7 @@ export function buildGrassFieldLOD({
   // da banda) + sombras de contato falsas ancoradas no relevo (abaixo).
   const impGeo = grassImpostorGeometry({ height: impostorHeight, width: impostorWidth });
   const impMat = new THREE.MeshStandardMaterial({
-    color: '#ffffff', roughness: 1, metalness: 0, flatShading: true,
+    color: '#ffffff', roughness: 1, metalness: 0, flatShading: true, emissive: new THREE.Color('#243312'), emissiveIntensity: .4,
     transparent: true, opacity: Math.max(.08, Math.min(1, impostorOpacity)),
     depthWrite: true, side: THREE.DoubleSide,
   });
