@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {
   DECAL_LOD_TIERS, decalThresholds, decalLODDecision,
   fallDirectionWorld, decalYawWorld, decalPlan, decalColor,
-  POOL_VERTS, buildDecalGeometry, DeathDecalSystem,
+  POOL_VERTS, BLOOD_POOL_VERTS, buildDecalGeometry, DeathDecalSystem,
 } from '../src/game3d/decals3d.js';
 
 const fakeScene = () => {
@@ -88,7 +88,7 @@ test('decalColor: scorch é carvão (mais escuro que sangue), gloo é azul-gelo,
   assert.ok(scorch.r < .2, 'scorch quase sem vermelho');
   assert.ok(gloo.b > gloo.r && gloo.b > .7, 'gloo domina azul');
   // blood com 1 argumento = assinatura antiga intacta (testes da Fase 20)
-  assert.deepEqual(decalColor(0), { r: .30, g: .035, b: .045 });
+  assert.deepEqual(decalColor(0), { r: .295, g: .105, b: .095 });
   assert.notDeepEqual(decalColor(0), decalColor(1), 'tint muda a cor');
   // kind default: decalColor(t) === decalColor(t, 'blood')
   assert.deepEqual(decalColor(.7), decalColor(.7, 'blood'));
@@ -100,9 +100,15 @@ test('buildDecalGeometry: partição do drawRange preservada p/ todas as famíli
   for (const kind of ['blood', 'scorch', 'gloo']) {
     const plan = decalPlan({ kind, power: 1, seed: 33 });
     const { geometry, simpleVerts, fullVerts } = buildDecalGeometry(plan);
-    assert.equal(simpleVerts, POOL_VERTS, `${kind}: poça = fan de 12 tris`);
-    const esperado = POOL_VERTS + 6 * plan.streaks.length + 18 * plan.droplets.length;
-    assert.equal(fullVerts, esperado, `${kind}: +6/risco +18/gota`);
+    if (kind === 'blood') {
+      // 2026-12-18: mancha irregular com banda de absorção (não é disco)
+      assert.equal(simpleVerts, BLOOD_POOL_VERTS, 'blood: núcleo + banda');
+      assert.equal(fullVerts, BLOOD_POOL_VERTS + 12 * plan.streaks.length + 15 * plan.droplets.length);
+    } else {
+      assert.equal(simpleVerts, POOL_VERTS, `${kind}: poça = fan de 12 tris`);
+      assert.equal(fullVerts, POOL_VERTS + 6 * plan.streaks.length + 18 * plan.droplets.length,
+        `${kind}: +6/risco +18/gota`);
+    }
     const pos = geometry.getAttribute('position');
     assert.equal(pos.count, fullVerts);
     // planaridade: y = 0 em todos os vértices
@@ -130,21 +136,20 @@ test('buildDecalGeometry: quad de raio com ângulo `a` casa com a matemática si
   });
 });
 
-test('buildDecalGeometry: sangue com a=0 gera os MESMOS vértices da receita da Fase 20', () => {
+test('buildDecalGeometry: filete de sangue nasce na mancha e afunila até a ponta', () => {
   const plan = decalPlan({ power: .9, seed: 3 });
   const { geometry, simpleVerts } = buildDecalGeometry(plan);
   const pos = geometry.getAttribute('position');
+  const col = geometry.getAttribute('color');
   const st = plan.streaks[0];
-  const z0 = plan.poolOffset + plan.poolR * .35;
-  const z1 = z0 + st.len;
-  const i = simpleVerts * 3;
-  const near = (got, want) => Math.abs(got - want) < 1e-6; // Float32Array: ulp ~3e-8 @ 0.3
-  // 1º vértice do 1º risco: (off - w/2, z0) — exatamente como antes
-  assert.ok(near(pos.array[i], st.off - st.w / 2), 'x0 = off - w/2');
-  assert.ok(near(pos.array[i + 2], z0), 'z0 = poolOffset + poolR*.35');
-  // e o 2º vértice continua (off - w/2, z1)
-  assert.ok(near(pos.array[i + 3], st.off - st.w / 2));
-  assert.ok(near(pos.array[i + 5], z1));
+  const i = simpleVerts;
+  const near = (got, want) => Math.abs(got - want) < 1e-6;
+  // base do filete: (off - w/2, poolOffset + poolR*.3), alpha do plano
+  assert.ok(near(pos.getX(i), st.off - st.w / 2), 'x0 = off - w/2');
+  assert.ok(near(pos.getZ(i), plan.poolOffset + plan.poolR * .3), 'z0 dentro da mancha');
+  assert.ok(near(col.getW(i), st.alpha), 'alpha do plano finalmente usado');
+  // ponta do filete (último vértice do 1º filete): alpha 0 — escorrimento some
+  assert.equal(col.getW(i + 7), 0, 'ponta transparente');
 });
 
 // ---------- sistema: pool compartilhado entre famílias ----------
@@ -172,7 +177,7 @@ test('sistema: cor do material segue a família (scorch escuro, gloo gelo)', () 
   const [sc, gl, bl] = sys.slots.map((s) => s.material.color);
   assert.ok(sc.r < .2, 'scorch quase preto');
   assert.ok(gl.b > gl.r, 'gloo azulado');
-  assert.ok(bl.r > .25 && bl.g < .1, 'sangue vermelho escuro');
+  assert.ok(bl.r > .02 && bl.r > bl.g * 3, 'sangue marrom-avermelhado (linear escuro)');
 });
 
 test('sistema: ring buffer RECICLA entre famílias (orçamento constante p/ tudo)', () => {

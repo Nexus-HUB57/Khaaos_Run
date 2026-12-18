@@ -13,6 +13,16 @@
 //   'scorch'  — explosão de frag: disco de carbonização + raios radiais;
 //   'gloo'    — base de geada de Gloo Wall + cristais/estilhaços.
 //
+// 2026-12-18 (veredito Lucas: "sangue muito artificial" + "mancha não pode
+// ser arredondada; mortos apodrecem, não desaparecem"): a família 'blood'
+// foi refeita — borda quebrada em lobos com feather de alpha por vértice
+// (absorção), respingos/escorrimento afunilados, tom marrom-avermelhado
+// dessaturado em sRGB (antes: setRGB linear lia ROSA sob a luz dourada),
+// espalhamento nos primeiros segundos, secagem longa (vida ×6) e, no fim
+// deste módulo, o ciclo de decomposição do corpo (escurece, perde volume,
+// moscas, vestígio permanente com teto de detalhe — nunca some).
+// 'scorch'/'gloo' mantêm geometria e envelope da Fase 21.
+//
 // Filosofia do pool de partículas (Fase 17) aplicada a decals:
 //   - 100% procedural: UMA geometria mesclada por decal (fan da poça + riscos
 //     + gotículas), SEM textura/canvas — testável headless;
@@ -176,53 +186,99 @@ export function decalPlan({ kind = 'blood', angle = 0, yaw = 0, power = 1, seed 
     };
   }
 
-  // ---------- morte direcional (Fase 20, preservado) ----------
-  const poolR = .5 + .45 * p;            // raio da poça (m)
-  const poolStretch = 1.2 + .35 * p;     // alongamento na direção da queda
-  const poolOffset = .18 + .34 * p;      // centro deslocado p/ onde o corpo assentou
+  // ---------- morte direcional (2026-12-18: mancha ESPALHADA, nunca disco) ----------
+  // Menor e menos "poça de desenho": o raio-base encolhe e a borda quebra em
+  // lobos irregulares (rim por ângulo) com viés p/ a direção da queda (+z) —
+  // escorrimento plausível, não elipse perfeita. O feather de alpha por
+  // vértice (buildDecalGeometry) faz a absorção na borda.
+  const poolR = .50 + .42 * p;           // raio-base da mancha (m)
+  const poolStretch = 1.25 + .35 * p;    // alongamento na direção da queda
+  const poolOffset = .15 + .30 * p;      // centro deslocado p/ onde o corpo assentou
+  const rimPhase = hash(s, 31) * Math.PI * 2;
+  const rimPhase2 = hash(s, 32) * Math.PI * 2;
+  const rim = [];
+  for (let i = 0; i < BLOOD_POOL_SEGS; i++) {
+    const a = (i / BLOOD_POOL_SEGS) * Math.PI * 2;
+    // lobos de 2 e 3 ondas + jitter por vértice + língua na direção da queda
+    const lobe = .16 * Math.sin(2 * a + rimPhase) + .11 * Math.sin(3 * a + rimPhase2);
+    const tongue = .22 * Math.max(0, Math.sin(a)) ** 2;       // +z = queda
+    rim.push(Math.max(.55, Math.min(1.3, .88 + lobe + tongue + (hash(s, 40 + i) - .5) * .22)));
+  }
 
+  // escorrimento: filetes afunilados e levemente curvos saindo da mancha na
+  // direção da queda (antes: 2–3 retângulos de borda dura = "antenas")
   const streaks = [];
   if (p >= .25) {
-    const n = 2 + Math.round(hash(s, 1));                     // 2–3 riscos
+    const n = 3 + Math.round(hash(s, 1) * 2);                 // 3–5 filetes
     for (let i = 0; i < n; i++) {
       streaks.push({
-        off: (hash(s, 2 + i * 3) * 2 - 1) * poolR * .55,      // desvio lateral
-        len: poolR * (1.1 + 1.1 * p) * (.75 + .5 * hash(s, 3 + i * 3)),
-        w: .07 + .09 * hash(s, 4 + i * 3),
-        alpha: .3 + .35 * hash(s, 5 + i * 3),
+        off: (hash(s, 2 + i * 3) * 2 - 1) * poolR * .7,       // desvio lateral
+        len: poolR * (.8 + .9 * p) * (.6 + .6 * hash(s, 3 + i * 3)),
+        w: .035 + .045 * hash(s, 4 + i * 3),                  // finos
+        bend: (hash(s, 6 + i * 3) - .5) * poolR * .5,         // curva lateral
+        alpha: .35 + .35 * hash(s, 5 + i * 3),
       });
     }
   }
 
+  // respingos: gotas-satélite pequenas e assimétricas — perto da borda e
+  // algumas lançadas na direção da queda (antes: 2–4 hexágonos grandes)
   const droplets = [];
-  const nd = 2 + Math.round(hash(s, 11) * 2);                 // 2–4 gotículas
+  const nd = 5 + Math.round(hash(s, 11) * 3);                 // 5–8 respingos
   for (let i = 0; i < nd; i++) {
-    const dist = poolR * (1.3 + 1.6 * hash(s, 12 + i * 2)) * (.6 + .6 * p);
-    const lat = (hash(s, 13 + i * 2) * 2 - 1) * poolR * 1.4;
+    const dist = poolR * (.9 + 1.9 * hash(s, 12 + i * 2) ** 1.6) * (.55 + .65 * p);
+    const lat = (hash(s, 13 + i * 2) * 2 - 1) * poolR * (0.7 + hash(s, 16 + i) * 1.1);
     droplets.push({
-      x: lat, z: poolOffset + dist,
-      r: .035 + .05 * hash(s, 14 + i),
-      alpha: .4 + .4 * hash(s, 15 + i),
+      x: lat, z: poolOffset + dist * (hash(s, 17 + i) < .18 ? -.35 : 1), // poucos p/ trás
+      r: .016 + .04 * hash(s, 14 + i) ** 1.5,
+      alpha: .45 + .45 * hash(s, 15 + i),
+      seed: hash(s, 60 + i),
     });
   }
 
   return {
     kind: 'blood', yawWorld, dx: dir.x, dz: dir.z, power: p,
-    poolR, poolStretch, poolOffset, streaks, droplets,
+    poolR, poolStretch, poolOffset, rim, streaks, droplets,
     tint: hash(s, 21),                    // variação sutil de cor do sangue
-    opacity: .74 + .16 * hash(s, 22),
+    opacity: .72 + .14 * hash(s, 22),
   };
 }
 
-// cor por família (tint 0..1 = variação sutil dentro da família):
-//   blood  — vermelho escuro (Fase 20, preservado)
+// cor por família (tint 0..1 = variação sutil dentro da família), em sRGB
+// (o sistema converte p/ o espaço de trabalho — antes o setRGB direto
+// tratava os valores como lineares e a mancha lia ROSA sob a luz dourada):
+//   blood  — marrom-avermelhado escuro e dessaturado (sangue no chão, não
+//            vermelho vivo chapado); legível por luminância, sem gore
 //   scorch — carvão/quase-preto com variação quente
 //   gloo   — azul-gelo pálido
 export function decalColor(tint = .5, kind = 'blood') {
   const t = Math.max(0, Math.min(1, Number.isFinite(tint) ? tint : .5));
   if (kind === 'scorch') return { r: .09 + .05 * t, g: .085 + .045 * t, b: .075 + .04 * t };
   if (kind === 'gloo') return { r: .50 + .08 * t, g: .72 + .08 * t, b: .84 + .05 * t };
-  return { r: .30 + .07 * t, g: .035 + .025 * t, b: .045 + .02 * t };
+  return { r: .295 + .06 * t, g: .105 + .04 * t, b: .095 + .03 * t };
+}
+
+// sangue seco/absorvido: a mancha caminha p/ este tom ao longo da vida
+export function decalDryColor(kind = 'blood') {
+  if (kind === 'blood') return { r: .30, g: .16, b: .12 };
+  return null;
+}
+
+// envelope de opacidade por idade. blood: aparece rápido, ESPALHA (a escala
+// é aplicada no update), segura, seca devagar e só some no fim da vida longa
+// — vestígio, não pop. scorch/gloo: envelope da Fase 21 (soak 8%, fade 15%).
+export function decalEnvelope(age, life, kind = 'blood') {
+  const L = Math.max(.001, life);
+  const a = Math.max(0, age);
+  if (kind !== 'blood') {
+    const k = a / L;
+    return k < .08 ? k / .08 : (k > .85 ? Math.max(0, 1 - (k - .85) / .15) : 1);
+  }
+  if (a < .5) return .35 + .65 * (a / .5);                    // surge sob o corpo
+  const dryStart = Math.min(14, L * .12), dryEnd = L * .78;
+  if (a < dryStart) return 1;
+  if (a < dryEnd) return 1 - .38 * ((a - dryStart) / Math.max(.001, dryEnd - dryStart));
+  return Math.max(0, .62 * (1 - (a - dryEnd) / Math.max(.001, L - dryEnd)));
 }
 
 // ---------- geometria mesclada (poça + riscos + gotículas) ----------
@@ -230,16 +286,82 @@ export function decalColor(tint = .5, kind = 'blood') {
 //   [0, simpleVerts) = poça (LOD simple — 12 tris)
 //   [0, fullVerts)   = poça + riscos + gotículas (LOD full)
 export const POOL_SEGS = 12;
-export const POOL_VERTS = POOL_SEGS * 3;      // fan de 12 triângulos
+export const POOL_VERTS = POOL_SEGS * 3;      // fan de 12 triângulos (scorch/gloo)
 export const DROPLET_SEGS = 6;
 export const DROPLET_VERTS = DROPLET_SEGS * 3;
+// sangue: anel interno (núcleo) + banda de absorção até a borda quebrada
+export const BLOOD_POOL_SEGS = 16;
+export const BLOOD_POOL_VERTS = BLOOD_POOL_SEGS * 9; // fan 16 + banda 32 tris
+export const BLOOD_DROPLET_SEGS = 5;
 
 export function buildDecalGeometry(plan) {
   const pos = [];
-  const push = (x, z) => pos.push(x, 0, z);
+  const col = [];   // RGBA por vértice: alpha = feather/absorção (blood)
+  const push = (x, z, r = 1, g = 1, b = 1, a = 1) => { pos.push(x, 0, z); col.push(r, g, b, a); };
 
-  // poça: elipse alongada na direção da queda (+z local), centro deslocado
   const cz = plan.poolOffset;
+  if (plan.kind === 'blood') {
+    // núcleo denso → borda quebrada transparente e amarronzada (solo
+    // aparecendo através da absorção). Nenhum arco de círculo sobrevive:
+    // rim[i] varia por ângulo e o alpha morre antes da silhueta fechar.
+    const rimAt = (i) => plan.rim?.[((i % BLOOD_POOL_SEGS) + BLOOD_POOL_SEGS) % BLOOD_POOL_SEGS] ?? 1;
+    const pt = (i, f) => {
+      const a = (i / BLOOD_POOL_SEGS) * Math.PI * 2;
+      const r = plan.poolR * rimAt(i) * f;
+      return [Math.cos(a) * r, cz + Math.sin(a) * r * plan.poolStretch];
+    };
+    for (let i = 0; i < BLOOD_POOL_SEGS; i++) {
+      const [x0, z0] = pt(i, .40), [x1, z1] = pt(i + 1, .40);
+      push(0, cz, .82, .8, .85, 1);                       // centro mais escuro
+      push(x0, z0, 1, 1, 1, .94);
+      push(x1, z1, 1, 1, 1, .94);
+    }
+    for (let i = 0; i < BLOOD_POOL_SEGS; i++) {
+      const [ax, az] = pt(i, .40), [bx, bz] = pt(i + 1, .40);
+      const [cx2, cz2] = pt(i + 1, 1), [dx2, dz2] = pt(i, 1);
+      // banda de absorção: alpha → 0, cor → marrom do solo
+      push(ax, az, 1, 1, 1, .94); push(dx2, dz2, 1.15, 2.1, 1.7, 0); push(cx2, cz2, 1.15, 2.1, 1.7, 0);
+      push(ax, az, 1, 1, 1, .94); push(cx2, cz2, 1.15, 2.1, 1.7, 0); push(bx, bz, 1, 1, 1, .94);
+    }
+    const simpleVerts = pos.length / 3;
+    // escorrimento afunilado e curvo: base larga → ponta transparente
+    for (const st of plan.streaks) {
+      const s0 = cz + plan.poolR * .3;
+      const bend = st.bend ?? 0;
+      const rows = [
+        { z: s0, x: st.off, w: st.w / 2, a: st.alpha },
+        { z: s0 + st.len * .55, x: st.off + bend * .6, w: st.w * .3, a: st.alpha * .55 },
+        { z: s0 + st.len, x: st.off + bend, w: 0, a: 0 },
+      ];
+      for (let rI = 0; rI < 2; rI++) {
+        const A = rows[rI], B = rows[rI + 1];
+        push(A.x - A.w, A.z, 1.05, 1.5, 1.3, A.a);
+        push(B.x - B.w, B.z, 1.15, 2.0, 1.65, B.a);
+        push(B.x + B.w, B.z, 1.15, 2.0, 1.65, B.a);
+        push(A.x - A.w, A.z, 1.05, 1.5, 1.3, A.a);
+        push(B.x + B.w, B.z, 1.15, 2.0, 1.65, B.a);
+        push(A.x + A.w, A.z, 1.05, 1.5, 1.3, A.a);
+      }
+    }
+    // respingos: mini-fans irregulares com feather (centro → borda 0)
+    for (const d of plan.droplets) {
+      for (let i = 0; i < BLOOD_DROPLET_SEGS; i++) {
+        const a0 = (i / BLOOD_DROPLET_SEGS) * Math.PI * 2;
+        const a1 = ((i + 1) / BLOOD_DROPLET_SEGS) * Math.PI * 2;
+        const j0 = .7 + .55 * ((Math.sin((d.seed ?? .5) * 91 + i * 37) * .5) + .5);
+        const j1 = .7 + .55 * ((Math.sin((d.seed ?? .5) * 91 + (i + 1) * 37) * .5) + .5);
+        push(d.x, d.z, .9, .9, .95, d.alpha);
+        push(d.x + Math.cos(a0) * d.r * j0, d.z + Math.sin(a0) * d.r * j0, 1.15, 2.0, 1.65, 0);
+        push(d.x + Math.cos(a1) * d.r * j1, d.z + Math.sin(a1) * d.r * j1, 1.15, 2.0, 1.65, 0);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 4));
+    return { geometry, simpleVerts, fullVerts: pos.length / 3 };
+  }
+
+  // scorch/gloo (Fase 21, intactos): disco alongado + raios/cristais
   for (let i = 0; i < POOL_SEGS; i++) {
     const a0 = (i / POOL_SEGS) * Math.PI * 2;
     const a1 = ((i + 1) / POOL_SEGS) * Math.PI * 2;
@@ -279,12 +401,18 @@ export function buildDecalGeometry(plan) {
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 4));
   return { geometry, simpleVerts, fullVerts };
 }
 
 // ---------- sistema (pool em ring buffer, 1 mesh por decal) ----------
-const EPS = .045;    // acima da sombra de contato (+.02), abaixo do corpo
-const LAYER = .006;  // camadas anti z-fight entre decals sobrepostos
+// acima da sombra de contato (+.02) E do topo das vias/praça (a mancha a
+// .045 nascia ENTERRADA sob o asfalto — captura 2026-12-18), abaixo do corpo
+const EPS = .13;
+const LAYER = .004;  // camadas anti z-fight entre decals sobrepostos
+// sangue vive ×6 a vida base do tier (low 20 s → 120 s): seca e vira
+// vestígio junto do corpo; scorch/gloo mantêm a vida da Fase 21.
+export const BLOOD_LIFE_MULT = 6;
 
 export class DeathDecalSystem {
   constructor(scene, { capacity = null, tier = 'high', life = null, name = 'deathDecals' } = {}) {
@@ -300,14 +428,17 @@ export class DeathDecalSystem {
     for (let i = 0; i < this.capacity; i++) {
       const material = new THREE.MeshBasicMaterial({
         transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide,
+        vertexColors: true, // RGBA por vértice: feather/absorção da borda
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
       });
       const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
       mesh.visible = false;
       mesh.renderOrder = 2;              // sombra de contato = 1, partículas = 6
       scene.add(mesh);
       this.slots.push({
-        mesh, material, alive: false, age: 0, level: 'full',
+        mesh, material, alive: false, age: 0, level: 'full', life: this.life,
         baseOpacity: .85, simpleVerts: 0, fullVerts: 0, plan: null, kind: 'blood',
+        baseColor: new THREE.Color(1, 1, 1), dryColor: null,
       });
     }
   }
@@ -337,8 +468,14 @@ export class DeathDecalSystem {
     s.alive = true;
     s.level = 'full';
     s.baseOpacity = plan.opacity;
+    s.life = plan.kind === 'blood' ? this.life * BLOOD_LIFE_MULT : this.life;
     const c = decalColor(plan.tint, plan.kind);
-    s.material.color.setRGB(c.r, c.g, c.b);
+    // sRGB → espaço de trabalho (sem isto a mancha lia rosa-choque)
+    s.baseColor.setRGB(c.r, c.g, c.b, THREE.SRGBColorSpace);
+    const dry = decalDryColor(plan.kind);
+    s.dryColor = dry ? new THREE.Color().setRGB(dry.r, dry.g, dry.b, THREE.SRGBColorSpace) : null;
+    s.material.color.copy(s.baseColor);
+    s.mesh.scale.setScalar(plan.kind === 'blood' ? .55 : 1); // espalha no update
     s.mesh.position.set(x, y + EPS + (i % 6) * LAYER, z);
     s.mesh.rotation.y = plan.yawWorld;
     s.mesh.geometry.setDrawRange(0, fullVerts);
@@ -354,7 +491,7 @@ export class DeathDecalSystem {
       for (const s of this.slots) {
         if (!s.alive) continue;
         s.age += dt;
-        if (s.age >= this.life) this.#kill(s);
+        if (s.age >= s.life) this.#kill(s);
       }
     }
     for (const s of this.slots) {
@@ -365,10 +502,18 @@ export class DeathDecalSystem {
       if (s.level === 'hidden') { m.visible = false; continue; }
       m.visible = true;
       m.geometry.setDrawRange(0, s.level === 'full' ? s.fullVerts : s.simpleVerts);
-      const k = s.age / this.life;
-      // envelope: soak-in 8% da vida, hold, fade-out nos 15% finais
-      const env = k < .08 ? k / .08 : (k > .85 ? Math.max(0, 1 - (k - .85) / .15) : 1);
-      s.material.opacity = s.baseOpacity * env;
+      s.material.opacity = s.baseOpacity * decalEnvelope(s.age, s.life, s.kind);
+      if (s.kind === 'blood') {
+        // espalhamento/absorção: a mancha abre de 55% → 100% em ~2,8 s
+        // (ease-out) enquanto o corpo assenta — não nasce pronta
+        const t = Math.min(1, s.age / 2.8);
+        m.scale.setScalar(.55 + .45 * (1 - (1 - t) ** 3));
+        // secagem: cor caminha p/ o tom seco ao longo da vida longa
+        if (s.dryColor) {
+          const dryK = Math.min(1, Math.max(0, (s.age - 10) / Math.max(1, s.life * .7)));
+          s.material.color.copy(s.baseColor).lerp(s.dryColor, dryK);
+        }
+      }
     }
   }
 
@@ -388,7 +533,7 @@ export class DeathDecalSystem {
       if (!s.alive) continue;
       out.push({
         x: s.mesh.position.x, y: s.mesh.position.y, z: s.mesh.position.z,
-        yawWorld: s.mesh.rotation.y, age: s.age, level: s.level,
+        yawWorld: s.mesh.rotation.y, age: s.age, life: s.life, level: s.level,
         opacity: s.material.opacity, poolR: s.plan.poolR, power: s.plan.power,
         kind: s.plan.kind, simpleVerts: s.simpleVerts, fullVerts: s.fullVerts,
       });
@@ -410,4 +555,135 @@ export class DeathDecalSystem {
     this.live = 0;
     this.cursor = 0;
   }
+}
+
+// ---------- decomposição do corpo (2026-12-18, veredito Lucas) ----------
+// "Jogadores mortos NÃO devem desaparecer — devem apodrecer." O corpo já
+// permanecia como grupo do ator; o que sumia era a leitura (mancha em 20 s,
+// LOD longe) e nada mudava com o tempo. Agora o cadáver atravessa um ciclo
+// sóbrio e legível (sem gore gratuito), reusando o MESMO grupo/materiais
+// clonados uma vez na morte — zero draw novo, zero textura nova:
+//   fresh     0–15 s   corpo assentado, escurecimento leve começa
+//   darkening 15–70 s  escurece/dessatura, moscas orbitam (perto da câmera)
+//   collapse  70–150 s perde volume (achata) e afunda, tom terroso
+//   vestige   ≥150 s   vestígio achatado e escuro PERMANENTE (não some)
+// TETO: detalhe completo (moscas + atualização de tint) p/ os N cadáveres
+// mais recentes por tier (low 8 / medium 12 / high 16); ao passar do teto,
+// os mais antigos são avançados direto ao vestígio — continuam no mundo,
+// só param de gastar partícula/CPU. A mancha acompanha (vida ×6, teto do
+// pool de decals por tier; reciclagem ring só acima da capacidade).
+export const CORPSE_DECAY = {
+  cap: { low: 8, medium: 12, high: 16 },
+  vestigeAge: 150,
+  fliesFrom: 18, fliesUntil: 95, fliesRate: 5, fliesDist: 24,
+};
+export function corpseCapFor(tier = 'high') {
+  return CORPSE_DECAY.cap[tier] ?? CORPSE_DECAY.cap.high;
+}
+const smooth = (a, b, x) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+export function corpseDecayState(age = 0) {
+  const a = Math.max(0, Number.isFinite(age) ? age : 0);
+  const dark = .15 * smooth(0, 15, a) + .6 * smooth(15, 70, a) + .25 * smooth(70, 150, a);
+  const flatten = 1 - .18 * smooth(15, 70, a) - .32 * smooth(70, 150, a) - .05 * smooth(150, 240, a);
+  const stage = a < 15 ? 'fresh' : a < 70 ? 'darkening' : a < CORPSE_DECAY.vestigeAge ? 'collapse' : 'vestige';
+  return {
+    stage, dark: Math.min(1, dark), flatten,
+    flies: a >= CORPSE_DECAY.fliesFrom && a < CORPSE_DECAY.fliesUntil,
+  };
+}
+
+// Clona os materiais do grupo UMA vez (camo/pele são memoizados e
+// compartilhados entre operativos — tintar o original pintaria os vivos).
+// Mapas/texturas seguem compartilhados por referência: 0 MB novos.
+function ensureDecayMats(group) {
+  if (group.userData._decayMats) return group.userData._decayMats;
+  const list = [];
+  group.traverse((o) => {
+    if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+    if (o.material.transparent && o.renderOrder === 1) return; // sombra de contato
+    const orig = o.material;
+    const clone = orig.clone();
+    o.material = clone;
+    list.push({
+      mesh: o, orig, clone,
+      color: orig.color ? orig.color.clone() : null,
+      emissiveI: orig.emissiveIntensity ?? null,
+    });
+  });
+  group.userData._decayMats = list;
+  return list;
+}
+
+/** Aplica o estágio de decomposição ao grupo do cadáver. Retorna o estado. */
+export function applyCorpseDecay(group, age = 0) {
+  const st = corpseDecayState(age);
+  if (!group) return st;
+  for (const e of ensureDecayMats(group)) {
+    if (e.color && e.clone.color) {
+      // escurece + dessatura p/ terroso (sóbrio: lê "tempo passou", não gore)
+      const { r, g, b } = e.color;
+      const lum = .299 * r + .587 * g + .114 * b;
+      const desat = st.dark * .55, dim = 1 - st.dark * .62;
+      e.clone.color.setRGB(
+        (r + (lum - r) * desat) * dim + .012 * st.dark,
+        (g + (lum - g) * desat) * dim + .009 * st.dark,
+        (b + (lum - b) * desat) * dim + .006 * st.dark,
+      );
+    }
+    if (e.emissiveI != null && e.clone.emissiveIntensity != null) {
+      e.clone.emissiveIntensity = e.emissiveI * (1 - st.dark);
+    }
+  }
+  // perda de volume: achata no eixo da altura do corpo deitado (z local) e
+  // estreita um pouco — postura colapsada, sem sumir
+  group.scale.set(1 - .1 * st.dark, 1 - .04 * st.dark, st.flatten);
+  return st;
+}
+
+/** Devolve materiais/escala originais (revive/respawn do mesmo grupo). */
+export function restoreCorpse(group) {
+  if (!group) return;
+  const list = group.userData._decayMats;
+  if (list) {
+    for (const e of list) { e.mesh.material = e.orig; e.clone.dispose(); }
+    delete group.userData._decayMats;
+  }
+  group.scale.set(1, 1, 1);
+}
+
+/**
+ * Teto de detalhe: com mais cadáveres que o cap, os mais antigos avançam
+ * direto ao vestígio (permanecem no mundo; só moscas/tint param de gastar).
+ * `deathFX` é o Map id→{age,...} do main3d. Retorna quantos avançaram.
+ */
+export function enforceCorpseCap(deathFX, cap) {
+  if (!deathFX || deathFX.size <= cap) return 0;
+  const entries = [...deathFX.values()].sort((a, b) => b.age - a.age);
+  let advanced = 0;
+  for (const dfx of entries.slice(cap)) {
+    if (dfx.age < CORPSE_DECAY.vestigeAge) { dfx.age = CORPSE_DECAY.vestigeAge; advanced++; }
+  }
+  return advanced;
+}
+
+/** Moscas: pontinhos escuros orbitando o cadáver no pool compartilhado. */
+export function corpseFlies(pool, dfx, x, y, z, dt, t = 0) {
+  if (!pool || !dfx || dt <= 0) return 0;
+  dfx.flyAcc = (dfx.flyAcc ?? 0) + dt * CORPSE_DECAY.fliesRate;
+  let spawned = 0;
+  while (dfx.flyAcc >= 1) {
+    dfx.flyAcc -= 1;
+    const ph = (dfx.seed ?? 0) * 1.7 + t * 6.3 + spawned * 2.4;
+    pool.spawn({
+      x: x + Math.cos(ph) * .55, y: y + .45 + Math.sin(ph * 1.3) * .22, z: z + Math.sin(ph) * .55,
+      vx: -Math.sin(ph) * 1.6, vy: Math.cos(ph * 1.3) * .5, vz: Math.cos(ph) * 1.6,
+      size: .035, growth: 0, life: .55, drag: .25, gravity: 0, alpha: .8,
+      color: [.07, .06, .05], endColor: [.07, .06, .05],
+    });
+    spawned++;
+  }
+  return spawned;
 }

@@ -21,7 +21,8 @@ export class Effects {
     this.rng = rng;
     this.spriteTex = radialSprite();
     this.sparkTex = radialSprite('rgba(255,240,200,1)', 'rgba(255,160,60,0)');
-    this.bloodTex = radialSprite('rgba(200,30,30,1)', 'rgba(120,10,10,0)');
+    // 2026-12-18: tom escuro dessaturado (antes 200,30,30 = vermelho vivo)
+    this.bloodTex = radialSprite('rgba(122,34,30,1)', 'rgba(70,18,16,0)');
     this.smokeTex = radialSprite('rgba(120,112,104,1)', 'rgba(70,66,62,0)');
     this.fireTex = radialSprite('rgba(255,214,120,1)', 'rgba(255,90,20,0)');
 
@@ -86,10 +87,22 @@ export class Effects {
       const rnd = this.rng ? () => this.rng.next() : Math.random;
       const burst = (n, fn) => { for (let i = 0; i < n; i++) this.pool.spawn(fn()); };
       if (kind === 'blood') {
-        burst(9, () => ({
-          x: pos.x, y: pos.y, z: pos.z, vx: (rnd() - .5) * 4.6, vy: rnd() * 3.4 + .6, vz: (rnd() - .5) * 4.6,
-          size: .1 + rnd() * .09, growth: -.02, life: .3 + rnd() * .28, drag: .06, gravity: 14, alpha: .92,
-          color: [.55, .06, .05], endColor: [.25, .02, .02],
+        // 2026-12-18 (veredito Lucas): duas famílias no mesmo pool — gotas
+        // escuras que caem e névoa fina que dissipa. Antes: 9 bolas grandes
+        // (.10–.19 m) vermelho-vivas em fonte simétrica p/ cima = artificial.
+        // Agora: dispersão menor, viés p/ baixo, tamanhos variados, tom
+        // marrom-avermelhado dessaturado; leitura competitiva pelo contraste.
+        burst(8, () => ({ // gotas
+          x: pos.x, y: pos.y, z: pos.z,
+          vx: (rnd() - .5) * 3.2, vy: rnd() * 2.4 - .5, vz: (rnd() - .5) * 3.2,
+          size: .06 + rnd() * .065, growth: -.015, life: .34 + rnd() * .3, drag: .05, gravity: 16, alpha: .92,
+          color: [.36, .055, .05], endColor: [.18, .03, .03],
+        }));
+        burst(6, () => ({ // névoa fina
+          x: pos.x, y: pos.y, z: pos.z,
+          vx: (rnd() - .5) * 1.7, vy: rnd() * 1.1 - .2, vz: (rnd() - .5) * 1.7,
+          size: .09 + rnd() * .1, growth: .35, life: .22 + rnd() * .2, drag: .55, gravity: 2.5, alpha: .34,
+          color: [.26, .05, .045], endColor: [.18, .04, .04],
         }));
         return;
       }
@@ -169,9 +182,10 @@ export class Effects {
     for (let i = 0; i < n; i++) {
       const p = this.#getParticle(kind === 'blood' ? this.bloodTex : this.sparkTex);
       p.mesh.position.copy(pos);
-      p.vel.set((Math.random() - .5) * 7, Math.random() * 5 + 1, (Math.random() - .5) * 7);
+      if (kind === 'blood') p.vel.set((Math.random() - .5) * 3.4, Math.random() * 2.4 - .4, (Math.random() - .5) * 3.4);
+      else p.vel.set((Math.random() - .5) * 7, Math.random() * 5 + 1, (Math.random() - .5) * 7);
       p.life = .25 + Math.random() * .3;
-      p.size = kind === 'blood' ? .1 + Math.random() * .08 : .05 + Math.random() * .06;
+      p.size = kind === 'blood' ? .05 + Math.random() * .06 : .05 + Math.random() * .06;
       p.mesh.material.opacity = 1;
       p.mesh.visible = true;
       p.gravity = kind === 'blood' ? 14 : 9;

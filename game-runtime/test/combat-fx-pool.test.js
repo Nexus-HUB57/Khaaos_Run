@@ -47,10 +47,14 @@ test('impact ground: poeira marrom (7 chips + 2 puffs), sem faísca quente', () 
   assert.equal(pool.activeCount, 9);
 });
 
-test('hitFlesh: sangue com vermelho dominante sobre verde/azul', () => {
+test('hitFlesh: gotas + névoa, vermelho dominante mas escuro/dessaturado', () => {
   const { pool, fx } = makeFX();
   fx.hitFlesh(V(0, 1, 0));
-  assert.equal(pool.activeCount, 9);
+  assert.equal(pool.activeCount, 14, '8 gotas + 6 de névoa fina');
+  const { cr: crAll } = pool;
+  for (let i = 0; i < pool.capacity; i++) {
+    if (pool.age[i] < pool.life[i]) assert.ok(crAll[i] < .4, 'sem vermelho vivo chapado');
+  }
   // cor inicial do sangue (r > g,b) — sem antecipar o rng exato
   const { cr, cg, cb } = pool;
   let bloodSeen = false;
