@@ -578,7 +578,7 @@ export function deriveSolidColliders(layout, scenario) {
     // Norte/Oeste do mirante (cobertura 1,05 m sobre o platô +7 m,
     // vaultável de dentro), mastro e placa-bandeira KR sólidos p/
     // movimento/LOS. O relevo em si não é collider: é a altura única
-    // valeHeightAt no suporte da sim (penhasco bloqueia por inclinação).
+    // valeSurfaceHeightAt no suporte da sim (penhasco bloqueia por inclinação).
     {
       const P = VALE_MIRANTE_PLAN, F = VALE_F1_PLAN;
       for (const seg of valeParapetSegments()) {
