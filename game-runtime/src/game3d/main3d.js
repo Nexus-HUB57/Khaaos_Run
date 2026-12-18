@@ -2751,7 +2751,10 @@ export class Game3D {
           this.hud.feed('ZU', `SALTO CONTROLADO registrado (vagão ${Number(e.wagon ?? 0) + 1}) — prevenido: ${(e.prevented ?? []).join(', ')}. Adentre a Safe Zone em ${e.shieldS ?? 15}s.`, 'warn');
           if (e.id === undefined || e.id === 'player') this.#marshalGo(); // salto online: ordem do Marechal
           // Música por mundo (KTD): saltou do trem — a faixa do mundo assume.
-          this.audio.playMusic(musicSlotForWorld(this.scenario?.id));
+          // Só o salto do PRÓPRIO jogador troca a faixa: online, o salto de
+          // outro operativo não pode tirar quem ainda está a bordo da faixa
+          // do Zu (auditoria playlist 2026-12-18).
+          if (e.id === undefined || e.id === 'player') this.audio.playMusic(musicSlotForWorld(this.scenario?.id));
           break;
         case 'trainArrived':
           if (!this.sim.player?.trainOnboard) this.#marshalGo(); // desembarque concluído (fallback 1×)

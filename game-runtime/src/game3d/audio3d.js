@@ -75,8 +75,15 @@ export function createFirstGestureAudioUnlock(audio) {
     } catch {
       // Grafo indisponível neste gesto; a música abaixo não depende dele.
     } finally {
+      // Auditoria playlist 2026-12-18: o primeiro gesto pode chegar DEPOIS
+      // do startMatch (Espaço/Enter como primeiro gesto — o handler de
+      // input foi registrado antes deste e já trocou p/ trem/mundo; ou
+      // entrada enfileirada no boot, slot pendente). Nesse caso unlock()
+      // retoma o slot da partida e o lobby NÃO pode sequestrar a sequência.
+      // Lobby só assume quando nenhum slot de partida existe ainda.
+      const slotAntes = audio.music.slot;
       audio.music.unlock();
-      audio.playMusic('lobby');
+      if (!slotAntes || slotAntes === 'lobby') audio.playMusic('lobby');
     }
     return true;
   };

@@ -15,6 +15,7 @@ import { attachWeapon } from './entities3d.js';
 import { officerCatalogEntries } from './officers.js';
 import { TRAIN_INTRO_DURATION_MS, TRAIN_INTRO_GRACE_MS } from '../shared/clock.js';
 import { ZU_TRAIN } from '../shared/zuTrain.js'; // Task 53 — protocolo oficial do trem
+import { musicSlotForWorld } from './worldMusic.js'; // Música por mundo (KTD) — sequência online = offline
 import { spectateHref } from './spectator3d.js'; // Fase 14 — botão ASSISTIR (transmissão)
 import { refreshPojStrip as refreshPojStripShared, refreshPatenteChip } from './pojstrip.js'; // Fase 9 (fix) — ponte DOM compartilhada do painel POJ
 import operativeCatalog from '../../../Content/Avatars/avatar_catalog.json';
@@ -386,9 +387,20 @@ export class OnlineGame3D extends Game3D {
     this._trainSyncedFor = key;
     const elapsed = this.net?.serverElapsed?.(train.startedAt);
     if (!Number.isFinite(elapsed) || elapsed < -500) return;
-    if (elapsed > ZU_TRAIN.ARRIVAL_MS + ZU_TRAIN.GRACE_S * 1000) return; // protocolo já concluído
+    if (elapsed > ZU_TRAIN.ARRIVAL_MS + ZU_TRAIN.GRACE_S * 1000) {
+      // Protocolo já concluído (late join): a faixa do mundo assume direto —
+      // sem isto o lobby seguia tocando dentro da partida online.
+      this.audio.playMusic(musicSlotForWorld(this.scenario?.id));
+      return;
+    }
     if (train.mode === 'convoy') this.startConvoyRide(Math.max(0, elapsed) / 1000);
     else this.startTrainRide(Math.max(0, elapsed) / 1000);
+    // Música por mundo (KTD): a bordo do transporte online toca a faixa do
+    // trem, mesma sequência do offline (startMatch); a chegada/salto troca
+    // p/ a do mundo (#endTrainRide/#endConvoyRide/zuEarlyJump). Sem esta
+    // linha o online nunca tocava a faixa do Zu — o lobby atravessava a
+    // viagem inteira (auditoria playlist 2026-12-18).
+    this.audio.playMusic((this.trainRide ?? this.convoyRide) ? 'train' : musicSlotForWorld(this.scenario?.id));
   }
 
   loop() {
