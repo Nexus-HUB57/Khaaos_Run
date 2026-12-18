@@ -103,8 +103,8 @@ test('CIGKV: chão modelado, grama no desembarque e praça sem vazar p/ ruas', (
   const road = roadMaterial({ worn: true });
   assert.notEqual(plaza, road, 'praça clona o material memoizado das ruas');
   assert.notEqual(plaza.map, road.map, 'praça clona a textura antes do repeat');
-  assert.equal(plaza.map.repeat.x, 7);
-  assert.notEqual(road.map.repeat.x, 7, 'repeat da praça não vaza para a rede viária');
+  assert.equal(plaza.map.repeat.x, 12); // A1: repeat 7 lia ladrilho gigante (auditoria 2026-12-18)
+  assert.notEqual(road.map.repeat.x, 12, 'repeat da praça não vaza para a rede viária');
   assert.ok(windowsTexture({ mode: 'abandoned', seed: 'cigkv:test' }),
     'janelas abandonadas de dia claro geradas');
 });

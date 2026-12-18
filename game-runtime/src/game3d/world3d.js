@@ -463,10 +463,12 @@ export function centralPlazaMaterial(scenarioId) {
     // CIGKV REALISMO: praça de campo militar gasto (rachadura/lama) — o
     // asfalto limpo lia como disco de maquete em dia claro. B1: material
     // próprio SEM pintura de faixa (antes: clone da textura da estrada em
-    // repeat 7×7 = grade de faixas no disco); repeat 7 no Ø68 m mantém
-    // texel/m 26,4, mesma escala de detalhe da pista.
+    // repeat 7×7 = grade de faixas no disco). A1 (auditoria 2026-12-18,
+    // pose 02): repeat 7 no Ø68 m = tile de 9,7 m e remendo de até 2,6 m
+    // lia ladrilho gigante borrado sob a câmera; repeat 12 → tile 5,7 m,
+    // texel/m 45,2 (gate 25–50) + quebra macro no material.
     const m = scenarioId === 'CIGKV'
-      ? wornPlazaMaterial(7)
+      ? wornPlazaMaterial(12)
       : asphaltMaterial(8, scenarioId);
     if (scenarioId === 'CIGKV') {
       m.roughness = biomeSurfaceProfile(scenarioId).asphalt;
