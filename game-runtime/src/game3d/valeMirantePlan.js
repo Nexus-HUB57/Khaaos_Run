@@ -18,8 +18,10 @@
 export const VALE_MIRANTE_PLAN = Object.freeze({
   // Vale: elipse central assimétrica (pegada 190 × 160 m), fundo −7 m.
   vale: Object.freeze({ x: 0, z: 10, radiusX: 95, radiusZ: 80, floorY: -7 }),
-  // Platô da base militar existente (Armory Hub, r=28 + margem): y=0.
-  hubPlateau: Object.freeze({ x: 0, z: 0, radius: 36, y: 0 }),
+  // Platô da base militar existente (Armory Hub, r=28): y=0 exato até
+  // r=36; a função analítica segura o plano até r=44 p/ a triangulação
+  // do patch (célula ~5,5 m) não mergulhar a borda do Hub.
+  hubPlateau: Object.freeze({ x: 0, z: 0, radius: 44, y: 0 }),
   // Mirante no ombro norte: platô +7 m (14 m acima do fundo do vale).
   mirante: Object.freeze({ x: 0, z: -88, radius: 16, y: 7 }),
   // Placa-bandeira KR no ponto mais alto, face p/ o sul (spawn).
@@ -29,8 +31,10 @@ export const VALE_MIRANTE_PLAN = Object.freeze({
     south: Object.freeze({ halfWidth: 7, fromZ: 150, toZ: -72 }),
     east: Object.freeze({ halfWidth: 4, fromX: 140, toX: 14, z: -88 }),
   }),
-  // Penhasco honesto: queda do platô em ≤5 m horizontais (Norte/Oeste).
-  cliffRun: 5,
+  // Penhasco honesto Norte/Oeste: face contínua de ~47° (queda em 12 m);
+  // a gramática de inclinação da sim (≤0,55) barra a subida em qualquer
+  // velocidade — sem parede invisível e sem descontinuidade de altura.
+  cliffRun: 12,
   // Orçamento medido na main 21d98a9 + correção 2026-12-18 (seed 555,
   // Low, cena inteira): 179.105 tris + 2.440 dos GLBs = 181.545 ≤ 182k.
   // Margem real = 455 tris. F1/F2 NÃO cabem sem financiamento declarado
@@ -59,22 +63,42 @@ export function valeHeightAt(x, z) {
   let h = P.vale.floorY * (1 - smooth(0.72, 1.18, d));
   // Platô do Hub (base militar) emerge do fundo.
   const dh = Math.hypot(x - P.hubPlateau.x, z - P.hubPlateau.z);
-  h = Math.max(h, lerp(P.hubPlateau.y, P.vale.floorY, smooth(P.hubPlateau.radius, P.hubPlateau.radius + 34, dh)));
-  // Mirante: platô alto; queda íngreme fora dos corredores Sul/Leste.
-  const dm = Math.hypot(x - P.mirante.x, z - P.mirante.z);
-  const inSouth = Math.abs(x) <= P.routes.south.halfWidth && z >= P.mirante.z;
-  const inEast = Math.abs(z - P.routes.east.z) <= P.routes.east.halfWidth && x >= P.mirante.x;
-  const run = inSouth || inEast ? 60 : P.cliffRun; // rampa ≤22° (pico smoothstep)
+  h = Math.max(h, lerp(P.hubPlateau.y, P.vale.floorY, smooth(P.hubPlateau.radius, P.hubPlateau.radius + 26, dh)));
+  // Mirante: platô alto; ombros angulares CONTÍNUOS p/ Sul/Leste e
+  // face íngreme Norte/Oeste. Correção areia-movediça (veredito G100
+  // 2026-12-18): a F1 ligava/desligava a rampa na borda retangular do
+  // corredor — salto de 10,45 m em (7,-59)→(7,1,-59) — e a malha
+  // visual triangulava por cima do suporte, engolindo o jogador.
+  // Agora a largura da rampa mistura por ÂNGULO ao redor do mirante
+  // (cunha Sul ~14°→37°, cunha Leste ~8°→29°): altura contínua em
+  // toda direção, ombro de montanha em vez de causa elevada.
+  const dx = x - P.mirante.x, dz = z - P.mirante.z;
+  const dm = Math.hypot(dx, dz);
+  const ang = Math.atan2(dz, dx);
+  const angDist = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  const routeBand = Math.max(
+    1 - smooth(0.24, 0.65, angDist(ang, Math.PI / 2)), // cunha Sul (+Z)
+    1 - smooth(0.14, 0.50, angDist(ang, 0)),           // cunha Leste (+X)
+  );
+  const run = lerp(P.cliffRun, 60, routeBand); // rampa ≤22° (pico smoothstep)
   h = Math.max(h, lerp(P.mirante.y, P.vale.floorY, smooth(P.mirante.radius, P.mirante.radius + run, dm)));
-  // Rota Sul: rampa militar do platô sul (z=150, y=0) ao fundo e ao Hub.
-  if (Math.abs(x) <= P.routes.south.halfWidth && z > P.hubPlateau.z) {
-    const ramp = lerp(P.vale.floorY, 0, smooth(55, P.routes.south.fromZ, z));
-    h = Math.max(h, Math.min(ramp, h + 7 * (1 - Math.abs(x) / P.routes.south.halfWidth)));
+  // Rota Sul: rampa militar do platô sul (z=150, y=0) ao fundo e ao Hub,
+  // misturada lateralmente (ombro de 12 m) — nunca degrau vertical.
+  if (z > P.hubPlateau.z) {
+    const band = 1 - smooth(P.routes.south.halfWidth, P.routes.south.halfWidth + 12, Math.abs(x));
+    if (band > 0) {
+      const ramp = lerp(P.vale.floorY, 0, smooth(55, P.routes.south.fromZ, z));
+      h = lerp(h, Math.max(h, Math.min(ramp, h + 7)), band);
+    }
   }
-  // Rota Leste: trilha estreita do platô leste ao ombro do mirante.
-  if (Math.abs(z - P.routes.east.z) <= P.routes.east.halfWidth && x > P.mirante.x) {
-    const ramp = lerp(P.mirante.y, 0, smooth(P.routes.east.toX, P.routes.east.fromX, x));
-    h = Math.max(h, Math.min(ramp, h + 7 * (1 - Math.abs(z - P.routes.east.z) / P.routes.east.halfWidth)));
+  // Rota Leste: trilha estreita do platô leste ao ombro do mirante,
+  // idem ombro lateral contínuo.
+  if (x > P.mirante.x) {
+    const band = 1 - smooth(P.routes.east.halfWidth, P.routes.east.halfWidth + 12, Math.abs(z - P.routes.east.z));
+    if (band > 0) {
+      const ramp = lerp(P.mirante.y, 0, smooth(P.routes.east.toX, P.routes.east.fromX, x));
+      h = lerp(h, Math.max(h, Math.min(ramp, h + 7)), band);
+    }
   }
   return h === 0 ? 0 : h; // nunca -0 (contrato y=0 do plano)
 }
@@ -92,7 +116,9 @@ export const VALE_F1_PLAN = Object.freeze({
   // Patch local de terreno (densificação só onde o relevo existe; a
   // malha global segue grossa e rebaixada sob o patch p/ não furá-lo).
   patch: Object.freeze({ minX: -115, maxX: 150, minZ: -125, maxZ: 155 }),
-  patchSegments: Object.freeze({ low: [40, 43], medium: [56, 59], high: [68, 72] }),
+  // Grade ÚNICA em todos os tiers: o suporte da sim é a triangulação
+  // desta grade (valeSurfaceHeightAt) — tier gráfico nunca muda a física.
+  patchSegments: Object.freeze({ low: [48, 52], medium: [48, 52], high: [48, 52] }),
   // Parapeito: arco NW (160°→290°; 0°=leste, 90°=sul, 180°=oeste,
   // 270°=norte), r=13,5 m do centro do mirante, crista 1,05 m sobre o
   // platô (cobertura agachado; vault de dentro, nunca parede de fortaleza).
@@ -102,19 +128,50 @@ export const VALE_F1_PLAN = Object.freeze({
   flagBoard: Object.freeze({ w: 6, h: 3.4, centerY: 13.2, poleR: 0.16 }),
   // Financiamento declarado (medido na main 9eb0de6, seed 555, Low com
   // ocultos): cena 178.219 + GLBs 2.440 = 180.659 ≤ 182.000, margem
-  // 1.341. Patch Low 40×43 = 3.440 tris + estrutura fundida (290 tris
-  // medidos) + vias drapeadas no relevo (~1.800 tris) estouram a
-  // margem; financia por técnica, sem remover marco:
-  // segmentos de horizonte do CIGKV Low 58→34 (−4.416 tris; relevo só
-  // fora da área jogável, precedente Barburhen 44) e Medium/High
-  // 96→84 (−4.608 tris) p/ o patch maior desses tiers.
+  // 1.341. Patch + estrutura fundida (290 tris medidos) + vias
+  // drapeadas no relevo (~1.800 tris) estouram a margem; financia por
+  // técnica, sem remover marco: segmentos de horizonte do CIGKV
+  // Medium/High 96→84 e Low 58→34 na F1; correção areia-movediça
+  // (2026-12-18) sobe o patch p/ 48×52 em todos os tiers (+1.552 tris
+  // no Low) e paga com horizonte Low 34→22 (−1.680 tris) + faces da
+  // malha global removidas sob o patch — relevo só fora da área
+  // jogável, precedente Barburhen 44.
   financing: Object.freeze({
     baselineLowHiddenTris: 178219, glbTris: 2440, ceiling: 182000,
-    horizonLowFrom: 58, horizonLowTo: 34,
+    horizonLowFrom: 58, horizonLowTo: 22,
     horizonHighFrom: 96, horizonHighTo: 84,
-    patchLowTris: 40 * 43 * 2, structureMaxTris: 800, maxNewDraws: 6,
+    patchLowTris: 48 * 52 * 2, structureMaxTris: 800, maxNewDraws: 6,
   }),
 });
+
+/**
+ * Altura da SUPERFÍCIE jogável do vale: dentro do patch, a
+ * triangulação exata da malha visual (mesma grade 48×52 e mesma
+ * diagonal do PlaneGeometry: faces a-b-d e b-c-d); fora, a função
+ * analítica. Suporte da sim, ancoragem e olho leem a MESMA superfície
+ * — a classe "areia movediça" (visual metros acima dos pés) morre
+ * por construção, em qualquer tier gráfico.
+ */
+export function valeSurfaceHeightAt(x, z) {
+  const R = VALE_F1_PLAN.patch;
+  if (x < R.minX || x > R.maxX || z < R.minZ || z > R.maxZ) return valeHeightAt(x, z);
+  const [segX, segZ] = VALE_F1_PLAN.patchSegments.low;
+  const gx = (x - R.minX) / (R.maxX - R.minX) * segX;
+  const gz = (z - R.minZ) / (R.maxZ - R.minZ) * segZ;
+  const ix = Math.min(segX - 1, Math.floor(gx));
+  const iz = Math.min(segZ - 1, Math.floor(gz));
+  const u = gx - ix, v = gz - iz;
+  const x0 = R.minX + (R.maxX - R.minX) * ix / segX;
+  const x1 = R.minX + (R.maxX - R.minX) * (ix + 1) / segX;
+  const z0 = R.minZ + (R.maxZ - R.minZ) * iz / segZ;
+  const z1 = R.minZ + (R.maxZ - R.minZ) * (iz + 1) / segZ;
+  const a = valeHeightAt(x0, z0), b = valeHeightAt(x0, z1);
+  const c = valeHeightAt(x1, z1), d = valeHeightAt(x1, z0);
+  const h = u + v <= 1
+    ? a + (d - a) * u + (b - a) * v
+    : c + (b - c) * (1 - u) + (d - c) * (1 - v);
+  return h === 0 ? 0 : h;
+}
 
 /** Segmentos do parapeito (SSOT visual + collider): centro, rotação Y. */
 export function valeParapetSegments() {
