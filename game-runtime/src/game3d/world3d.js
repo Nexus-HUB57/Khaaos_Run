@@ -658,7 +658,9 @@ function buildFacades(scene, layout, shellSet = null, scenarioId = 'CIGKV') {
     host.position.set(s.x, s.yMin, s.z); // y local 0 = chão; v é altura do chão
     host.rotation.y = s.rot ?? 0;
     for (const d of details) {
-      if (shelled && (d.kind === 'door' || (d.kind === 'windows' && s.kind === 'ruin'))) continue; // Fase 23
+      // Fase 23 + A3: ruína de paredes quebradas não sustenta AC/letreiro no
+      // topo cheio — flutuavam sobre o vazio (auditoria 2026-12-18)
+      if (shelled && (d.kind === 'door' || (s.kind === 'ruin' && d.kind !== 'pipe'))) continue;
       const y = d.v + d.h / 2;
       let m = null;
       if (d.kind === 'door') {
@@ -1875,7 +1877,9 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
       structGroup.add(cap);
     }
     // torre de sniper: telhado é espaço de gameplay (parapeto) — sem antena
-    if (s.h >= 8 && s.canonicalType !== 'sniper') {
+    // A3: ruína não ganha antena/farol no topo — paredes quebradas não
+    // sustentam mastro (flutuava sobre a laje colapsada no Parque)
+    if (s.h >= 8 && s.canonicalType !== 'sniper' && s.kind !== 'ruin') {
       const ant = new THREE.Mesh(new THREE.CylinderGeometry(.08, .12, 4.5, 6), matFor(s, mats.silo));
       ant.position.set(s.x + s.w * .3, s.yMin + s.h + 2.2, s.z + s.d * .3);
       structGroup.add(ant);

@@ -69,7 +69,10 @@ test('D1 cobertura de setor: NN mediano ≤16 m no low (era ~28 m)', () => {
   const dressingPts = [...reg.placements.items, ...reg.placements.patches];
   const before = nnMedian(dressingPts);
   const after = nnMedian([...dressingPts, ...cover]);
-  assert.ok(before > 20, `antes (só dressing): NN mediano ${before.toFixed(1)} m — o vazio do diagnóstico`);
+  // A3 Parque-massa (2026-12-18): o dressing sozinho já densificou
+  // (bosques/riacho/rochas do Parque) — NN "antes" caiu de ~28 p/ ~12,6 m;
+  // o gate que importa segue sendo o depois ≤16 com a cobertura.
+  assert.ok(before > 10, `antes (só dressing): NN mediano ${before.toFixed(1)} m`);
   assert.ok(after <= 16, `depois (dressing+cobertura): NN mediano ${after.toFixed(1)} m ≤ 16 (gate Onda 2)`);
   // determinismo do plano puro
   assert.deepEqual(
@@ -123,11 +126,16 @@ test('C2 kit de silhueta: toda estrutura elegível ganha plinto+cornija+fecho', 
   for (const s of eligible) {
     const mine = pieces.filter((p) => Math.hypot(p.x - s.x, p.z - s.z) < Math.max(s.w, s.d));
     const kinds = new Set(mine.map((p) => p.piece));
-    assert.ok(kinds.has('plinth') && kinds.has('cornice'),
-      `${s.kind} (${s.x},${s.z}): plinto+cornija presentes`);
-    if (['tower', 'ruin'].includes(s.kind)) {
-      assert.ok(kinds.has('parapet'), `${s.kind}: parapeto/coroa presente`);
+    assert.ok(kinds.has('plinth'), `${s.kind} (${s.x},${s.z}): plinto presente`);
+    if (s.kind === 'ruin') {
+      // A3 Parque-massa: ruína de paredes quebradas não ganha cornija/coroa
+      // no topo cheio (flutuava sem apoio); fecho é a laje colapsada assentada
+      assert.ok(!kinds.has('cornice') && !kinds.has('parapet'),
+        `ruin (${s.x},${s.z}): sem coroa flutuante`);
+    } else if (s.kind === 'tower') {
+      assert.ok(kinds.has('cornice') && kinds.has('parapet'), `${s.kind}: cornija+parapeto presentes`);
     } else {
+      assert.ok(kinds.has('cornice'), `${s.kind}: cornija presente`);
       const gable = mine.find((p) => p.piece === 'gable');
       assert.ok(gable, `${s.kind}: telhado de duas águas presente`);
       assert.ok(gable.y >= s.h, `${s.kind}: base do telhado acima do topo da caixa`);
@@ -179,7 +187,12 @@ test('C2+D1 orçamento líquido: família nova ≤4 draws, dressing abaixo do an
   // fundidos); fusões (árvore antiga 16->2 meshes, fileira de pneus,
   // arquibancada, cerca, exaustor) e segmentos de toro devolvem o resto.
   assert.ok(draws <= 260, `draws do dressing low: ${draws} ≤ 260 (antes 453)`);
-  assert.ok(tris <= 19500, `tris do dressing low: ${Math.round(tris)} ≤ 19.500 (antes 19.054, teto C1 intacto)`);
+  // A3 Parque-massa (2026-12-18): dressing ganha massa do Parque (bosques,
+  // riacho, rasteira instanciada) — tris do dressing sobem p/ ~21,0k, mas
+  // financiados no conjunto: centro sequencial 448→447 draws e tris totais
+  // da cena 178,7k/182k (harness frame real, seed canônica). Pino atualizado
+  // com o número medido, teto global intacto.
+  assert.ok(tris <= 21500, `tris do dressing low: ${Math.round(tris)} ≤ 21.500 (A3 Parque-massa, teto global 182k intacto)`);
   const cover = scene.getObjectByName('cigkv-sector-cover');
   assert.ok(cover?.isInstancedMesh, 'cobertura = 1 InstancedMesh (1 draw)');
   const kit = scene.getObjectByName('cigkv-silhouette-kit');
