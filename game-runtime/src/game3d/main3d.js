@@ -1662,18 +1662,6 @@ export class Game3D {
   // + add/remove são baratos, mas evitados por frame).
   applyGearVisuals() {
     if (!this.sim) return;
-    const active = !!ext?.active;
-    const beamMesh = this.extractionPad.getObjectByName('extractionBeam');
-    if (beamMesh) beamMesh.material.opacity = active ? 0.22 : 0.06;
-    const discMesh = this.extractionPad.getObjectByName('extractionDisc');
-    if (discMesh) discMesh.material.opacity = active ? 0.24 : 0.08;
-    const flagMesh = this.extractionPad.getObjectByName('extractionFlag');
-    if (flagMesh) flagMesh.rotation.y = Math.sin(performance.now() / 700) * 0.18;
-    if (!active) {
-      for (const [, g] of this.extractionDrones) this.scene.remove(g);
-      this.extractionDrones.clear();
-      return;
-    }
     const actors = [this.sim.player, ...(this.sim.bots ?? [])];
     for (const a of actors) {
       if (!a?.gear) continue;
@@ -1858,6 +1846,22 @@ export class Game3D {
       propagateNoCull(pad);
       this.scene.add(pad);
       this.extractionPad = pad;
+    }
+    // Pátio acende forte quando a fase abre; bandeira tremula sempre.
+    // (Bloco restaurado aqui em 2026-12-18: ele tinha caído dentro de
+    // applyGearVisuals no #587, onde `ext` não existe — ReferenceError
+    // todo frame ANTES do render = tela preta com HUD vivo no G100.)
+    const active = !!ext?.active;
+    const beamMesh = this.extractionPad.getObjectByName('extractionBeam');
+    if (beamMesh) beamMesh.material.opacity = active ? 0.22 : 0.06;
+    const discMesh = this.extractionPad.getObjectByName('extractionDisc');
+    if (discMesh) discMesh.material.opacity = active ? 0.24 : 0.08;
+    const flagMesh = this.extractionPad.getObjectByName('extractionFlag');
+    if (flagMesh) flagMesh.rotation.y = Math.sin(performance.now() / 700) * 0.18;
+    if (!active) {
+      for (const [, g] of this.extractionDrones) this.scene.remove(g);
+      this.extractionDrones.clear();
+      return;
     }
     const actors = [this.sim.player, ...(this.sim.bots ?? [])];
     const seen = new Set();
