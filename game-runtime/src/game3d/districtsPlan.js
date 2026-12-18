@@ -14,6 +14,7 @@ import { roadSegments } from './detail3d.js';
 import { CIGKV_OFFICER_VILLAGE_PLAN, cigkvVillagePoint } from './officerVillagePlan.js';
 import { inTrainingGround } from './trainingGroundPlan.js'; // Frente C — reserva do campo de treinamento
 export { CIGKV_OFFICER_VILLAGE_PLAN, cigkvVillagePoint } from './officerVillagePlan.js';
+import { CIGKV_TRENCH_PLAN, trenchAxisDistance } from './trenchPlan.js'; // Frente B — reserva das trincheiras
 
 const PLAZA_R = 46;
 const MARGIN = 1.6;
@@ -223,6 +224,11 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
   };
   const accept = (x, z, r = 1, directed = false) => {
     if (!directed && inVillageCorridor(x, z)) return false;
+    // Frente B — corredores das trincheiras reservados no CIGKV: scatter
+    // (tenda/arquibancada/árvore antiga/casa) nunca nasce dentro do fosso
+    // nem sobre o parapeito, em nenhuma seed (precedente F5 acima).
+    if (!directed && scenario.id === 'CIGKV' &&
+      trenchAxisDistance(x, z) < CIGKV_TRENCH_PLAN.profile.reserveM + r * .6) return false;
     // Frente C: o retângulo do campo de treinamento (Proving Grounds NE)
     // é RESERVADO — scatter de distrito não nasce sobre raia/percurso em
     // nenhuma seed (contagens do kit intactas: rearranjo, não remoção).

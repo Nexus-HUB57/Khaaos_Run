@@ -512,9 +512,14 @@ function buildStumpGeometry(seed) {
   xform(body, { y: .29 });
   const top = new THREE.CircleGeometry(.22, 7);
   xform(top, { rx: -Math.PI / 2, y: .58 });
-  const ringA = new THREE.TorusGeometry(.15, .009, 3, 7);
+  // Frente B trincheiras (2026-12-17) — financiamento de tris do Low:
+  // anéis de crescimento de 9 mm custavam 108 tris/toco (torus 3×10 +
+  // 3×8) × ~65 instâncias no CIGKV low; segmentos menores mantêm o
+  // detalhe de perto e liberam ~4,4k tris p/ a família nova caber no
+  // teto de 182k da seed apertada (555), sem tocar contagens/posições.
+  const ringA = new THREE.TorusGeometry(.15, .009, 2, 6);
   xform(ringA, { rx: -Math.PI / 2, y: .585 });
-  const ringB = new THREE.TorusGeometry(.08, .006, 3, 6);
+  const ringB = new THREE.TorusGeometry(.08, .006, 2, 5);
   xform(ringB, { rx: -Math.PI / 2, y: .586 });
   return addSurfaceMottle(mergeGeoms([body, top, ringA, ringB]), seed, 'bark');
 }

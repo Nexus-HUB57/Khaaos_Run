@@ -18,6 +18,7 @@
 // (octógono grosseiro). Plataformas/degraus viram `floors` pisáveis.
 import { districtDressing, SOLID_DRESSING_TYPES, DRESSING_SCALE } from './districtsPlan.js';
 import { CIGKV_OFFICER_VILLAGE_PLAN, cigkvVillagePoint } from './officerVillagePlan.js';
+import { CIGKV_TRENCH_PLAN, trenchSegments } from './trenchPlan.js'; // Frente B — trincheiras (plano puro, SSOT visual+collider)
 import { CIGKV_TRAINING_GROUND_PLAN, trainingTargets } from './trainingGroundPlan.js'; // Frente C — campo de treinamento (mesma SSOT do visual)
 import { ghostTownPlacements, SOLID_GHOST_TYPES } from './ghostTownPlan.js';
 import { priadusSwampPlacements, SOLID_SWAMP_TYPES } from './priadusSwampPlan.js';
@@ -566,6 +567,63 @@ export function deriveSolidColliders(layout, scenario) {
       for (const s of [1, -1]) {
         const gf = frameAt(plan.gate.t, s * plan.gate.halfSpan);
         rectIn('hero', 'villageGatePost', gf, 0, 0, .3, .3, 0, plan.gate.height);
+      }
+    }
+    // Frente B (2026-12-17) — TRINCHEIRAS do CIGKV: colliders derivados
+    // do MESMO plano puro do visual (trenches3d.js) — parapeito frontal
+    // sólido 1,18 m (cobertura real de movimento E de LOS/tiro; vault
+    // por cima pois 1,18 ≤ VAULT_MAX 1,25), parados traseiro 0,92 m com
+    // VÃO de acesso no trecho do meio, pilhas de sacos nas extremidades,
+    // degrau de tiro/rampa de acesso/degraus da escada pisáveis. O
+    // interior (2,2 m) é livre; extremidades abertas — entrar/sair sem
+    // travar, nenhuma linha fecha via/rota (plano ≥12 m dos eixos).
+    {
+      const P = CIGKV_TRENCH_PLAN.profile;
+      for (const lineDef of CIGKV_TRENCH_PLAN.lines) {
+        const segs = trenchSegments(lineDef);
+        for (const seg of segs) {
+          // frame local: +z ao longo do trecho, +x = side × frontal
+          const rot = Math.atan2(seg.ux, seg.uz);
+          const side = Math.sign(seg.front.x * seg.uz - seg.front.z * seg.ux) || 1;
+          const f = { x: seg.ax, z: seg.az, rot };
+          const L = seg.len;
+          // Collider = NÚCLEO da crista (taludes visuais sem collider):
+          // faixa estreita + grade fina (maxSeg 0,9) porque a grade AABB
+          // padrão de retângulo rotacionado invadia o interior de 2,2 m
+          // em escada e prendia o ator no canto do zigzag (medido).
+          rectIn('hero', 'trenchFront', f, side * 1.82, L / 2,
+            1.05, L, 0, P.frontH, 0, { maxSeg: 0.9 });
+          // parados traseiro (núcleo −2,17–−1,27), vão de acesso no meio
+          const rearRect = (s0, s1) => {
+            if (s1 - s0 < 0.1) return;
+            rectIn('hero', 'trenchRear', f, side * -1.72, (s0 + s1) / 2,
+              0.9, s1 - s0, 0, P.rearH, 0, { maxSeg: 0.9 });
+          };
+          if (seg.index === 1) {
+            rearRect(0, L / 2 - P.accessHalf);
+            rearRect(L / 2 + P.accessHalf, L);
+            // rampa de acesso pisável + degraus da escada frontal
+            floorIn('hero', 'trenchAccess', f, side * -1.7, L / 2,
+              1.8, P.accessHalf * 2, 0.07);
+            for (const [ry, rv] of [[0.38, 0.62], [0.72, 1.02], [1.06, 1.42]]) {
+              floorIn('hero', 'trenchLadder', f, side * rv, L / 2 + 3.05,
+                0.3, 0.8, ry);
+            }
+          } else rearRect(0, L);
+          // degrau de tiro interno pisável (atirar por cima da crista),
+          // recuado das juntas do zigzag como o visual
+          floorIn('hero', 'trenchFireStep', f,
+            side * (P.fireStepIn + P.halfInterior) / 2, L / 2,
+            P.halfInterior - P.fireStepIn, L - 2.6, P.fireStepH);
+        }
+        // pilhas de sacos nas extremidades do parapeito
+        for (const seg of [segs[0], segs[segs.length - 1]]) {
+          const rot = Math.atan2(seg.ux, seg.uz);
+          const side = Math.sign(seg.front.x * seg.uz - seg.front.z * seg.ux) || 1;
+          const f = { x: seg.ax, z: seg.az, rot };
+          const sC = seg === segs[0] ? -0.7 : seg.len + 0.7;
+          rectIn('hero', 'trenchBag', f, side * 1.85, sC, 0.95, 1.6, 0, P.frontH - 0.12, 0, { maxSeg: 0.9 });
+        }
       }
     }
     // Frente C — campo de treinamento do Proving Grounds: colliders e
