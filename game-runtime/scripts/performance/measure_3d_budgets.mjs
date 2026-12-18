@@ -3,6 +3,7 @@ import { buildScene } from '../../src/game3d/world3d.js';
 import { createOperative } from '../../src/game3d/entities3d.js';
 import { buildOperativeProxy, buildOperativeSilhouette, createCharacterLOD, lodThresholds } from '../../src/game3d/lod3d.js';
 import { collect3dMetrics } from '../../src/game3d/metrics3d.js';
+import { PERF_BUDGET_SEED, perfBudgetViolations } from '../../src/game3d/perfBudget3d.js';
 
 const ctx2d = {
   fillStyle: '', fillRect() {}, strokeRect() {}, clearRect() {}, beginPath() {}, arc() {}, fill() {},
@@ -16,7 +17,7 @@ if (!globalThis.document) globalThis.document = { createElement: () => ({ width:
 
 const worlds = ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea'];
 const tiers = ['low', 'medium', 'high'];
-const out = { disclaimer: 'engine-less composition estimate; not native GPU validation', runners: {}, worlds: {} };
+const out = { disclaimer: 'engine-less composition estimate; not native GPU validation', seed: PERF_BUDGET_SEED, runners: {}, worlds: {} };
 
 for (const tier of tiers) {
   const group = new THREE.Group();
@@ -39,9 +40,10 @@ for (const tier of tiers) {
 for (const world of worlds) {
   out.worlds[world] = {};
   for (const tier of tiers) {
-    const { scene } = buildScene(`budget-${world}-20261215`, world, null, tier);
+    const { scene } = buildScene(PERF_BUDGET_SEED, world, null, tier);
     scene.updateMatrixWorld(true);
     out.worlds[world][tier] = collect3dMetrics(scene);
+    out.worlds[world][tier].budgetViolations = perfBudgetViolations(world, tier, out.worlds[world][tier]);
   }
 }
 

@@ -22,7 +22,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { AVATAR_TARGET_HEIGHT } from './avatars3d.js';
-import { placeOnBone } from './humanoid3d.js'; // Task 65 — ancoragem em espaço do CORPO
+import { placeOnBone, HUMANOID_COSMETIC_TIER_HIDDEN } from './humanoid3d.js'; // Task 65 — ancoragem em espaço do CORPO
 
 // ------------------------------------------------------------- tabela ----
 // 1:1 com shared/character-studio.ts (extraído verbatim do catálogo) + TALON
@@ -429,11 +429,7 @@ export function dressHumanoid(body, look, { tier = 'high' } = {}) {
 // Microdetalhes ficam sub-pixel nos perfis leves. Headgear, placa, mochila e
 // paleta continuam presentes em todos os tiers, preservando a identidade.
 export function applyHumanoidCosmeticTier(body, tier = 'high') {
-  const hidden = tier === 'low'
-    ? new Set(['faction_trim', 'pack_webbing_l', 'pack_webbing_r', 'pack_front_pouch'])
-    : tier === 'medium'
-      ? new Set(['pack_webbing_l', 'pack_webbing_r'])
-      : new Set();
+  const hidden = new Set(HUMANOID_COSMETIC_TIER_HIDDEN[tier] ?? []);
   body?.root?.traverse?.((node) => {
     if (!node.userData?.avatarCosmetic) return;
     node.visible = !hidden.has(node.name);

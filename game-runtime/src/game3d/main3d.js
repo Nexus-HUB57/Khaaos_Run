@@ -18,7 +18,7 @@ import { CULL, cullRadiusFor, cullEffectiveDist, propagateNoCull, cullDecide, ca
 import { applyOperativeGear } from './gear3d.js'; // Fase 28 — equipamento vira silhueta
 import { AVATAR_GLB_LIBRARY, avatarById, loadAvatarGlb, normalizeAvatarScale, fitAvatarToGround } from './avatars3d.js'; // Fase 56 — avatares GLB (rigs reais Tripo)
 import { resolveGameplayAvatar, LEGACY_BODY_IDS, createHumanoidBody, attachHumanoidToOperative, animateHumanoid, syncHumanoidGear, updateHumanoidWeaponPose, headYawClamp, strideCadenceScale } from './humanoid3d.js'; // Fase 57 + Task 64/68 — corpo real, gear, pose de arma e micro-look
-import { resolveIdentityLook, poolBodyForIdentity, identityForBot, dressHumanoid } from './humanoidCosmetics3d.js'; // Fase 60 — identidade humana dos 33 avatares
+import { resolveIdentityLook, poolBodyForIdentity, identityForBot, dressHumanoid, applyHumanoidCosmeticTier } from './humanoidCosmetics3d.js'; // Fase 60 — identidade humana dos 33 avatares
 import { tickMythicWeapons, unregisterMythic, MYTHIC_SKIN, MYTHIC_SKINS, mythicSkinFor } from './attachments3d.js'; // Fase 30/32 — anexos + míticas por arma
 import { createCharacterLOD, buildOperativeProxy, buildOperativeSilhouette, createFrustumGate } from './lod3d.js';
 import { deathFall } from './entities3d.js';
@@ -485,6 +485,13 @@ export class Game3D {
       }
       // raio/texel do volume acompanham o tier (não só a resolução do mapa)
       applyShadowFrustum(this.sun, tier);
+    }
+    // Fase 11 — a poda cosmética por tier acompanha a troca adaptativa nos
+    // corpos já vestidos (sem isto, cair p/ Low não podava nada e voltar
+    // p/ High não restaurava os microdetalhes).
+    if (this.humanoidPlayer) applyHumanoidCosmeticTier(this.humanoidPlayer, tier);
+    for (const entry of this.botOps?.values?.() ?? []) {
+      if (entry?.humanoid) applyHumanoidCosmeticTier(entry.humanoid, tier);
     }
     this.rebuildPost();
     this.applyRenderScale();
