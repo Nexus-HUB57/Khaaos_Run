@@ -1323,12 +1323,14 @@ const BUILDERS = {
     main.position.y = .42; main.rotation.set(variant * .7, variant * 1.3, variant * .4);
     main.castShadow = main.receiveShadow = true;
     g.add(main);
-    const side = new THREE.Mesh(new THREE.DodecahedronGeometry(.45 + variant * .08, 0), m.stoneDark);
+    const side = new THREE.Mesh(new THREE.DodecahedronGeometry(.45 + variant * .08, 0), m.stone);
     side.position.set(.9, .22, .55);
     side.rotation.set(variant, variant * .5, 0);
     side.castShadow = true;
     g.add(side);
-    return g;
+    // A3 Parque-massa: rocha fundida em 1 draw (era 2 materiais) — financia
+    // as rochas extras dos agrupamentos sem gastar draw no Parque.
+    return mergeStaticByMaterial(g);
   },
 
   // ÁRVORE ANTIGA (CIGKV — Parque Abandonado): "árvores antigas com as suas
@@ -1336,38 +1338,70 @@ const BUILDERS = {
   // em altura (7–9 m), silhueta de carvalho centenário.
   ancienttree(m, variant) {
     const g = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.34, .55, 5.6, 8), m.oakTrunk);
-    trunk.position.y = 2.8; trunk.castShadow = true;
+    // A3 Parque-massa: copa IRREGULAR — blobs icosaédricos deslocados por
+    // vértice (hash determinístico da variante), escalas não-uniformes e
+    // alturas desencontradas. A esfera lisa lia "pirulito" (auditoria
+    // 2026-12-18, achado 3); o blob facetado com textura de folhagem lê
+    // massa de mata antiga e ainda custa MENOS tris (detail 0 deslocado).
+    const jitter = (geo, seed) => {
+      const pos = geo.attributes.position;
+      const seen = new Map();
+      for (let i = 0; i < pos.count; i++) {
+        const key = `${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`;
+        if (!seen.has(key)) {
+          const h = Math.sin(seed * 127.1 + seen.size * 311.7) * 43758.5453;
+          seen.set(key, .78 + (h - Math.floor(h)) * .5);
+        }
+        const k = seen.get(key);
+        pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) * k * .82, pos.getZ(i) * k);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    };
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.3, .62, 5.6, 8), m.oakTrunk);
+    trunk.position.y = 2.8; trunk.rotation.z = (variant - 1) * .035; trunk.castShadow = true;
     g.add(trunk);
     // raízes em contraforte (árvore velha)
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + variant * .5;
-      const root = new THREE.Mesh(new THREE.ConeGeometry(.22, 1.3, 5), m.oakTrunk);
-      root.position.set(Math.cos(a) * .5, .3, Math.sin(a) * .5);
-      root.rotation.set(Math.sin(a) * .9, 0, -Math.cos(a) * .9);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + variant * .5;
+      const root = new THREE.Mesh(new THREE.ConeGeometry(.24, 1.5, 5), m.oakTrunk);
+      root.position.set(Math.cos(a) * .55, .32, Math.sin(a) * .55);
+      root.rotation.set(Math.sin(a) * .95, 0, -Math.cos(a) * .95);
       root.castShadow = true;
       g.add(root);
     }
-    // galhos primários espalhados (cânon: "galhos bem espalhados")
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2 + variant;
-      const branch = new THREE.Mesh(new THREE.CylinderGeometry(.07, .13, 2.6, 5), m.oakTrunk);
-      branch.position.set(Math.cos(a) * 1.2, 4.6 + (i % 2) * .9, Math.sin(a) * 1.2);
-      branch.rotation.set(Math.sin(a) * 1.1, 0, -Math.cos(a) * 1.1);
+    // galhos primários espalhados (cânon: "galhos bem espalhados") com
+    // blob de copa irregular na ponta + blobs intermediários de enchimento
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + variant * .7 + (i % 2) * .35;
+      const reach = 1.9 + ((i * 37 + variant * 13) % 10) / 10 * 1.1;
+      const hgt = 4.7 + ((i * 53 + variant * 7) % 10) / 10 * 1.9;
+      const branch = new THREE.Mesh(new THREE.CylinderGeometry(.06, .15, reach + .7, 5), m.oakTrunk);
+      branch.position.set(Math.cos(a) * reach * .52, hgt - .55, Math.sin(a) * reach * .52);
+      branch.rotation.set(Math.sin(a) * 1.05, 0, -Math.cos(a) * 1.05);
       g.add(branch);
-      // blob de copa na ponta do galho + copa do topo
-      const blob = new THREE.Mesh(new THREE.SphereGeometry(1.15 + (i % 3) * .22, 7, 6), m.oakCanopy);
-      blob.position.set(Math.cos(a) * 2.1, 5.3 + (i % 2) * 1.1, Math.sin(a) * 2.1);
-      blob.scale.y = .72;
+      const blob = new THREE.Mesh(
+        jitter(new THREE.IcosahedronGeometry(1.05 + ((i * 29 + variant) % 10) / 10 * .65, 0), variant * 10 + i),
+        m.oakCanopy);
+      blob.position.set(Math.cos(a) * reach, hgt, Math.sin(a) * reach);
+      blob.rotation.set(i * 1.3, a, i * .7);
       blob.castShadow = true;
       g.add(blob);
+      if (i % 2 === 0) {
+        const fill = new THREE.Mesh(
+          jitter(new THREE.IcosahedronGeometry(.72 + (i % 3) * .14, 0), variant * 31 + i),
+          m.oakCanopy);
+        fill.position.set(Math.cos(a + .5) * reach * .55, hgt + .85, Math.sin(a + .5) * reach * .55);
+        fill.rotation.set(i, i * 2.1, .4);
+        fill.castShadow = true;
+        g.add(fill);
+      }
     }
-    const top = new THREE.Mesh(new THREE.SphereGeometry(1.5, 8, 6), m.oakCanopy);
-    top.position.y = 7.4; top.scale.y = .8; top.castShadow = true;
+    const top = new THREE.Mesh(jitter(new THREE.IcosahedronGeometry(1.55, 0), variant * 7 + 3), m.oakCanopy);
+    top.position.set((variant - 1) * .3, 7.5, 0); top.rotation.y = variant * 1.1; top.castShadow = true;
     g.add(top);
     // Onda 2/C2+D1: árvore antiga fundida por material (tronco/copa) —
-    // eram 16 meshes/árvore (160 draws nas 10 do Parque); mesma geometria
-    // e sombras, 2 draws/árvore. É a maior devolução de draws da frente.
+    // mesma geometria e sombras, 2 draws/árvore.
     return mergeStaticByMaterial(g);
   },
 
@@ -2304,9 +2338,19 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
 
   // ---------- itens (multi-mesh, contagem pequena por tipo) ----------
   const variantRng = new SeededRng(`${layout.seed}:${layout.scenarioId}:dressing-variant`);
+  // A3 Parque-massa: carvalhos e rochas do Parque instanciados por variante
+  // (3 variantes × materiais do builder) — a massa nova não vira draw por
+  // item nas poses do Parque; cull de nuvem sobre o setor.
+  const parkInstanced = { ancienttree: [], boulder: [] };
   for (const item of placements.items) {
     const build = BUILDERS[item.type];
     if (!build) continue;
+    if (scenario.id === 'CIGKV' && parkInstanced[item.type]) {
+      parkInstanced[item.type].push(item);
+      const size = (SHADOW_SIZE[item.type] ?? 1.2) * item.s;
+      if (size) shadows.push({ x: item.x, z: item.z, rot: item.rot, size });
+      continue;
+    }
     const g = build(m, item.a ?? Math.floor(variantRng.next() * 3));
     g.position.set(item.x, 0, item.z);
     g.rotation.y = item.rot;
@@ -2330,6 +2374,37 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
       pulses.push({ mesh, base: mesh.material.emissiveIntensity ?? 1, phase: variantRng.next() * 6.28 });
     }
     if (g.userData?.snap) snappers.push({ a: g.userData.snap.a, b: g.userData.snap.b, phase: variantRng.next() * 6.28 }); // T08
+  }
+
+  for (const [type, list] of Object.entries(parkInstanced)) {
+    if (!list.length) continue;
+    const byVariant = new Map();
+    for (const item of list) {
+      const v = item.a ?? Math.floor(variantRng.next() * 3);
+      if (!byVariant.has(v)) byVariant.set(v, []);
+      byVariant.get(v).push(item);
+    }
+    for (const [v, items] of byVariant) {
+      const proto = BUILDERS[type](m, v);
+      for (const mesh of proto.children.filter((c) => c.isMesh)) {
+        const im = new THREE.InstancedMesh(mesh.geometry, mesh.material, items.length);
+        im.name = `cigkv-park-${type}-v${v}`;
+        const dummy = new THREE.Object3D();
+        items.forEach((item, i) => {
+          dummy.position.set(item.x, 0, item.z);
+          dummy.rotation.set(0, item.rot, 0);
+          dummy.scale.setScalar(item.s);
+          dummy.updateMatrix();
+          im.setMatrixAt(i, dummy.matrix);
+        });
+        im.castShadow = mesh.castShadow; im.receiveShadow = mesh.receiveShadow;
+        im.userData.cullRadiusM = 90;
+        im.userData.cloudCull = true;
+        const park = layout.districts?.[2];
+        if (park) im.boundingSphere = new THREE.Sphere(new THREE.Vector3(park.cx, 3, park.cz), 150);
+        dressing.add(im);
+      }
+    }
   }
 
   // F40 — as sombras do dressing entram nas BANDAS DE DISTÂNCIA quando o
@@ -2414,6 +2489,72 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
     }
   }
 
+  // A3 PARQUE-MASSA — rasteira do Parque Abandonado: 1 InstancedMesh de
+  // arbustos baixos irregulares agrupados ao redor dos carvalhos, rochas e
+  // margens do riacho (natureza retomando o enclave), com cull de nuvem a
+  // 95 m — fora do Parque custa 0 draws (centro intacto) e dentro lê mata,
+  // não deserto com árvores soltas. Geometria detail-0 deslocada, textura
+  // de folhagem existente (0 MB novos), tint por instância.
+  let parkUndergrowthCount = 0;
+  if (scenario.id === 'CIGKV') {
+    const park = layout.districts?.[2];
+    const anchors = [
+      ...placements.items.filter((i) => i.type === 'ancienttree' || i.type === 'boulder'),
+      ...placements.patches.filter((i) => i.type === 'stream'),
+    ];
+    if (park && anchors.length) {
+      const rngU = new SeededRng(`${layout.seed}:CIGKV:park-undergrowth`);
+      const spots = [];
+      const target = Math.round(80 * (q.dressingFactor ?? 1));
+      let guard = 0;
+      while (spots.length < target && guard++ < target * 30) {
+        const a0 = anchors[Math.floor(rngU.next() * anchors.length)];
+        const ang = rngU.next() * Math.PI * 2;
+        const rr = 1.8 + rngU.next() * 8.5;
+        const x = a0.x + Math.cos(ang) * rr, z = a0.z + Math.sin(ang) * rr;
+        if (Math.hypot(x - park.cx, z - park.cz) > park.r + 18) continue;
+        if (!(layout.placementColliders ?? layout.colliders).every((c) =>
+          x < c.minX - .8 || x > c.maxX + .8 || z < c.minZ - .8 || z > c.maxZ + .8)) continue;
+        if (spots.some((p) => Math.hypot(p.x - x, p.z - z) < 1.7)) continue;
+        spots.push({ x, z, s: .8 + rngU.next() * 1.15, rot: rngU.next() * Math.PI * 2, tint: .72 + rngU.next() * .5 });
+      }
+      if (spots.length) {
+        const parts = [];
+        for (let i = 0; i < 2; i++) {
+          const blob = new THREE.IcosahedronGeometry(.55 - i * .12, 0);
+          const pos = blob.attributes.position;
+          for (let v = 0; v < pos.count; v++) {
+            const k = .82 + ((Math.sin(v * 12.9898 + i * 78.233) * 43758.5453) % 1 + 1) % 1 * .42;
+            pos.setXYZ(v, pos.getX(v) * k, pos.getY(v) * k * .62, pos.getZ(v) * k);
+          }
+          blob.computeVertexNormals();
+          blob.translate((i - 1) * .42, .3 + (i % 2) * .12, (i % 2 ? .3 : -.22));
+          parts.push(blob);
+        }
+        const geo = mergeGeoms(parts);
+        const im = new THREE.InstancedMesh(geo, m.oakCanopy, spots.length);
+        im.name = 'cigkv-park-undergrowth';
+        const dummy = new THREE.Object3D();
+        spots.forEach((p, i) => {
+          dummy.position.set(p.x, 0, p.z);
+          dummy.rotation.set(0, p.rot, 0);
+          dummy.scale.set(p.s, p.s * (.8 + (i % 5) * .09), p.s);
+          dummy.updateMatrix();
+          im.setMatrixAt(i, dummy.matrix);
+          im.setColorAt(i, new THREE.Color(p.tint * .92, p.tint, p.tint * .8));
+        });
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        im.castShadow = true; im.receiveShadow = true;
+        im.userData.cullRadiusM = 80;
+        im.userData.cloudCull = true;
+        im.boundingSphere = new THREE.Sphere(new THREE.Vector3(park.cx, 1, park.cz), 118); // esfera real dos spots: fora do Parque culla (centro/spawn intactos)
+        dressing.add(im);
+        parkUndergrowthCount = spots.length;
+        scene.userData.parkUndergrowthCount = parkUndergrowthCount;
+      }
+    }
+  }
+
   const registry = {
     id: scenario.id,
     counts: placements.counts,
@@ -2422,6 +2563,7 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
     group: dressing,
     sectorCoverCount,
     silhouettePieces,
+    parkUndergrowthCount,
   };
   scene.userData.districtDressing = registry;
   return registry;

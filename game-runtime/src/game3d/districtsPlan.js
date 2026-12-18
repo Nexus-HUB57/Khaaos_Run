@@ -87,7 +87,7 @@ const KITS = {
     // do parque vive aqui, não no treeDensity (que segue 1, pinado pela T71).
     0: { tent: 6, flagmast: 5, holowall: 8, patioring: 3, fanunit: 2 },   // Pátio de Armamento
     1: { tirerow: 6, bleacher: 4, tent: 4, flagmast: 4 },           // Proving Grounds
-    2: { bleacher: 3, flagmast: 4, ancienttree: 10, boulder: 10, stream: 5, tent: 2 }, // Parque Abandonado
+    2: { bleacher: 3, flagmast: 4, ancienttree: 14, boulder: 12, stream: 12, tent: 2 }, // Parque Abandonado (A3 Parque-massa: mata em clusters + riacho encadeado, placement dirigido)
     3: { fanunit: 4, officerhouse: 10, officerfence: 3, mudlane: 8, flagmast: 2 }, // Urbano Denso (F66/#523 vila; F5 cânone: rua dirigida — 8 patches de lama instanciados formam a via contínua, ver CIGKV_OFFICER_VILLAGE_PLAN)
     4: {},                                             // Terminal ZEX (praça limpa)
   },
@@ -349,6 +349,69 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
     return 0;
   };
 
+  // A3 PARQUE-MASSA (auditoria 2026-12-18, achado 3): o Parque lia ralo —
+  // árvores pirulito isoladas, riacho em poças soltas, zero massa. Placement
+  // DIRIGIDO (precedente F5): carvalhos antigos em 5 BOSQUES (clusters ao
+  // redor das ruínas/quiosque/riacho, copas se tocando), rochas agrupadas nas
+  // margens e nas ruínas, e o riacho como CADEIA contínua de patches
+  // alongados sobre uma curva SW→NE atravessando o setor (natureza retomando
+  // o enclave). Mesmas garantias do scatter (accept); slot inválido desliza
+  // em anel e, no limite, cai no scatter — contagem sólida nunca quebra.
+  const PARK_CREEK = [[-78, 62], [-58, 50], [-40, 34], [-24, 14], [-4, -8], [10, -38], [38, -50], [62, -70]];
+  const placeParkMass = (district, type, n) => {
+    const { cx, cz } = district;
+    let placed = 0;
+    const tryAt = (x, z, size, gap) => {
+      if (!accept(x, z, size)) return false;
+      if (items.some((p) => p.type === type && Math.hypot(p.x - x, p.z - z) < gap)) return false;
+      return true;
+    };
+    if (type === 'stream') {
+      // cadeia: interpola a curva em n trechos sobrepostos (elipse longa no
+      // sentido do fluxo) — leitura de riacho contínuo, não de poças
+      for (let i = 0; i < n; i++) {
+        const t = n === 1 ? 0 : i / (n - 1);
+        const seg = Math.min(PARK_CREEK.length - 2, Math.floor(t * (PARK_CREEK.length - 1)));
+        const lt = t * (PARK_CREEK.length - 1) - seg;
+        const [ax, az] = PARK_CREEK[seg], [bx, bz] = PARK_CREEK[seg + 1];
+        let x = cx + ax + (bx - ax) * lt + (rng.next() - .5) * 3;
+        let z = cz + az + (bz - az) * lt + (rng.next() - .5) * 3;
+        // trecho sobre estrutura desliza perpendicular ao fluxo até sair
+        // dela — a cadeia nunca perde um elo (contagem pinada no teste A3)
+        for (let slide = 0; slide < 8 && !free(x, z, 1); slide++) {
+          const px = -(bz - az), pz = bx - ax, pl = Math.hypot(px, pz) || 1;
+          x += px / pl * 2.2; z += pz / pl * 2.2;
+        }
+        if (Math.abs(x) > bound - 6 || Math.abs(z) > bound - 6) continue;
+        if (!free(x, z, 1)) continue; // água não nasce dentro de estrutura
+        const ang = Math.atan2(bz - az, bx - ax);
+        pushPatch(type, x, z, 3.3 + rng.next() * .9, -ang, 3.4 + rng.next() * .6);
+        placed++;
+      }
+      return placed;
+    }
+    const groves = type === 'ancienttree'
+      ? [[-52, 28], [-14, 48], [30, 16], [-40, -38], [54, -20], [-84, -6]]
+      : [[-44, 34], [-8, 0], [34, -42], [-30, -28], [58, 34], [-66, 58]]; // boulder: margens/ruínas
+    for (let i = 0; i < n; i++) {
+      const [gx, gz] = groves[i % groves.length];
+      let done = false;
+      for (let t = 0; t < 14 && !done; t++) {
+        const a = rng.next() * Math.PI * 2;
+        const r = t === 0 ? 0 : 4 + rng.next() * 11;
+        const x = cx + gx + Math.cos(a) * r, z = cz + gz + Math.sin(a) * r;
+        const size = type === 'ancienttree' ? 3.2 : 1.5;
+        if (!tryAt(x, z, size, type === 'ancienttree' ? 6.5 : 4)) continue;
+        const s = type === 'ancienttree' ? 1 + rng.next() * .35 : .8 + rng.next() * .7;
+        pushItem(type, x, z, rng.next() * Math.PI * 2, s);
+        placed++; done = true;
+      }
+      if (!done) placed += scatter(district, type, 1, type === 'ancienttree'
+        ? { sMin: 1, sMax: 1.2, size: 3.6, gap: 11 } : { sMin: .8, sMax: 1.5, size: 1.5, gap: 5 });
+    }
+    return placed;
+  };
+
   const kit = KITS[scenario.id] ?? {};
   for (const [idx, recipe] of Object.entries(kit)) {
     const district = layout.districts[Number(idx)];
@@ -360,6 +423,12 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
       if (scenario.id === 'CIGKV' && Number(idx) === 3
         && (type === 'officerhouse' || type === 'officerfence' || type === 'mudlane')) {
         placeOfficerVillage(district, type, n);
+        continue;
+      }
+      // A3: Parque do CIGKV dirigido (bosques/riacho/rochas); demais intactos
+      if (scenario.id === 'CIGKV' && Number(idx) === 2
+        && (type === 'ancienttree' || type === 'boulder' || type === 'stream')) {
+        placeParkMass(district, type, n);
         continue;
       }
       if (PATCH_TYPES.has(type)) {
@@ -493,7 +562,7 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
     });
   };
   const itemsOut = keepPrefix(items, (t) => SOLID_DRESSING_TYPES.has(t));
-  const patchesOut = keepPrefix(patches, () => false);
+  const patchesOut = keepPrefix(patches, (t) => scenario.id === 'CIGKV' && t === 'stream'); // A3: cadeia do riacho não raleia no low (senão volta a ser poças)
   const countsOut = {};
   for (const p of [...itemsOut, ...patchesOut]) countsOut[p.type] = (countsOut[p.type] ?? 0) + 1;
   return { scenarioId: scenario.id, items: itemsOut, patches: patchesOut, counts: countsOut };
@@ -661,6 +730,12 @@ export function cigkvSilhouetteKit(layout) {
     if (!gable && !parapet) continue;
     // plinto: rodapé de concreto gasto, sobressai 0,18 m por lado
     push('plinth', s, { y: .25, w: s.w + .36, d: s.d + .36, h: .5 });
+    // A3 Parque-massa: ruína NÃO ganha cornija/coroa no topo cheio — as
+    // paredes da casca são quebradas (0,18–0,8·h) e a coroa flutuava sem
+    // apoio sobre o vazio (lajes flutuantes da auditoria 2026-12-18). O
+    // fecho da ruína é a laje colapsada assentada no entulho (interiors3d);
+    // aqui fica só o plinto ancorando a pegada no chão.
+    if (s.kind === 'ruin') continue;
     // cornija: banda sob a tampa/beiral existente (cap h..h+0,5 nas
     // estruturas altas, laje h..h+0,24 nas baixas) — linha de sombra que
     // separa parede de telhado na leitura distante

@@ -831,9 +831,38 @@ export function buildShellHost(s, spec, m) {
   } else if (pavilion || h < 6) {
     box(host, w + .5, .24, d + .5, roofMat, 0, h + .12, 0);
   } else if (ruin) {
-    // laje parcial colapsada
-    const slab = box(host, w * .42, .3, d * .38, roofMat, -w * .18, h * .8, -d * .1, .4);
-    slab.rotation.z = .1; slab.rotation.x = .08;
+    // A3 Parque-massa: laje colapsada ASSENTADA — antes flutuava a 0,8·h
+    // sobre paredes quebradas de 0,18–0,8·h (lajes flutuantes da auditoria
+    // 2026-12-18). Agora a laje desabou para dentro: borda alta apoiada num
+    // pilar quebrado + monte de entulho, borda baixa enterrada no piso
+    // interno, vergões expostos na fratura. Materiais já presentes na casca
+    // (roof/ruin) — a fusão estática mantém os draws.
+    const slabW = w * .46, slabD = d * .42;
+    const slab = box(host, slabW, .3, slabD, roofMat, -w * .16, h * .34, -d * .08, .4);
+    slab.rotation.z = .34; slab.rotation.x = .1;
+    // pilar quebrado sob a borda alta da laje
+    const pillarH = Math.max(1.2, h * .34 + slabW * .16);
+    box(host, .42, pillarH, .42, ruinMat, -w * .16 - slabW * .34, pillarH / 2, -d * .08);
+    // monte de entulho sob a laje (cones achatados + blocos tombados)
+    for (let i = 0; i < 5; i++) {
+      const a = i * 1.37 + w * .1;
+      const mound = new THREE.Mesh(new THREE.ConeGeometry(1.1 - i * .13, .8 - i * .09, 7), ruinMat);
+      mound.position.set(-w * .16 + Math.cos(a) * slabW * .3, .3, -d * .08 + Math.sin(a) * slabD * .32);
+      mound.rotation.y = a;
+      mound.castShadow = mound.receiveShadow = true;
+      host.add(mound);
+      const chunk = box(host, .7 - i * .07, .34, .5, ruinMat,
+        -w * .16 + Math.cos(a + .8) * slabW * .42, .17, -d * .08 + Math.sin(a + .8) * slabD * .45, a);
+      chunk.rotation.z = (i % 3 - 1) * .22;
+    }
+    // vergões expostos saindo da fratura da laje
+    for (let i = 0; i < 4; i++) {
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, 1.1, 4), ruinMat);
+      rod.position.set(-w * .16 + slabW * .48, h * .34 - slabW * .14 + i * .07, -d * .08 - slabD * .3 + i * slabD * .2);
+      rod.rotation.z = 1.15 + i * .12;
+      rod.castShadow = rod.receiveShadow = true; // mesma chave de fusão das paredes
+      host.add(rod);
+    }
   } else {
     // telhado externo (h ≥ 6): replica o "cap" do world3d (que não é mais
     // desenhado p/ cascas) + forro interno fechando o teto visto pela porta
