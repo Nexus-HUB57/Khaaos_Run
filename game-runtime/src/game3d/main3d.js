@@ -52,7 +52,7 @@ import { resolveTrainTheme } from '../shared/zuTrainTheme.js'; // Fase 6 — tem
 import { armoryDropPlan } from '../shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL
 import { buildWorldLayout as getWorldLayoutForTrain } from './layout3d.js';
 import { SurvivalFX } from './survivalfx3d.js';
-import { DeathDecalSystem } from './decals3d.js'; // Fase 20 — decal de morte direcional (LOD/decals)
+import { DeathDecalSystem, applyCorpseDecay, restoreCorpse, enforceCorpseCap, corpseCapFor, corpseFlies, CORPSE_DECAY } from './decals3d.js'; // Fase 20 — decal de morte; 2026-12-18 decomposição do corpo
 import { DamageNumbers3D } from './damageNumbers3d.js'; // Fase 27 — números de dano flutuantes
 import { TACTICAL_HOTKEY } from './tacticalmap3d.js'; // Fase 40 — hotkey do mapa tático (fonte única)
 import { SeededRng } from '../shared/rng.js'; // Fase 18 — rng determinístico do FX de combate
@@ -1809,6 +1809,7 @@ export class Game3D {
         const hf = this.hitFX.get('player');
         dfx = { angle: hf ? hf.angle : 0, power: hf ? hf.power : .7, age: 0, seed: 3 };
         this.deathFX.set('player', dfx);
+        enforceCorpseCap(this.deathFX, corpseCapFor(this.quality));
         // Fase 20 — decal de morte: poça/riscos orientados longe do atirador
         this.deathDecals?.spawn({ x: p.x, y: p.y, z: p.z, angle: dfx.angle, yaw: p.yaw, power: dfx.power, seed: dfx.seed });
       }
@@ -1817,12 +1818,14 @@ export class Game3D {
       pg.rotation.order = 'YXZ';          // yaw primeiro; queda em x/z locais ao modelo
       pg.rotation.x = df.rotX;
       pg.rotation.z = df.rotZ;
-      pg.position.y = .35;
+      // 2026-12-18: o corpo apodrece no lugar (escurece, achata, vestígio)
+      const decay = applyCorpseDecay(pg, dfx.age);
+      pg.position.y = .35 * decay.flatten + .02;
       pg.userData.deadPose = true;
     }
     if (p.alive) {
       pg.userData.deadPose = false;
-      this.deathFX.delete('player');
+      if (this.deathFX.delete('player')) restoreCorpse(pg);
       pg.rotation.x = 0; pg.rotation.z = 0;
     }
     // Fase 4 — pose de queda: braços abertos, pernas colhendo ar
@@ -2011,6 +2014,7 @@ export class Game3D {
           const hf = this.hitFX.get(b.id);
           dfx = { angle: hf ? hf.angle : 0, power: hf ? hf.power : .7, age: 0, seed: (b.id.charCodeAt(4) || 7) % 97 };
           this.deathFX.set(b.id, dfx);
+          enforceCorpseCap(this.deathFX, corpseCapFor(this.quality));
           g.visible = true;
           g.rotation.order = 'YXZ';
           entry.name.visible = false;
@@ -2021,7 +2025,14 @@ export class Game3D {
         const df = deathFall(dfx);
         g.rotation.x = df.rotX;
         g.rotation.z = df.rotZ;
-        g.position.y = b.y + .35;
+        // 2026-12-18: decomposição no lugar — escurece, perde volume,
+        // moscas na janela certa (só perto da câmera) e vestígio final;
+        // o corpo NUNCA some (teto só avança os antigos ao vestígio)
+        const decay = applyCorpseDecay(g, dfx.age);
+        g.position.y = b.y + .35 * decay.flatten + .02;
+        if (decay.flies && Math.hypot(b.x - cam.x, b.z - cam.z) < CORPSE_DECAY.fliesDist) {
+          corpseFlies(this.scene.userData.particles, dfx, b.x, b.y, b.z, dt, this.animT);
+        }
         g.userData.deadVisible = true;
         // agonia aditiva nos membros (se o nível ativo do LOD tem parts)
         // Fase 13 — congelada fora do frustum (rotação da raiz continua: barata)
@@ -2035,7 +2046,7 @@ export class Game3D {
         continue;
       }
       g.userData.deadVisible = false;
-      this.deathFX.delete(b.id);
+      if (this.deathFX.delete(b.id)) restoreCorpse(g);
       g.visible = true;
       g.rotation.x = 0; g.rotation.z = 0;
       g.position.set(b.x, b.y, b.z);
