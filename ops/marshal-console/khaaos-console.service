@@ -1,0 +1,28 @@
+[Unit]
+Description=Khaaos Run Marshal Console (app completo isolado)
+After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=khaaos-console
+Group=khaaos-console
+WorkingDirectory=/opt/khaaos-console/current
+EnvironmentFile=/etc/khaaos-console.env
+ExecStart=/usr/bin/node scripts/start.mjs
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/khaaos-console /var/log/khaaos-console
+MemoryMax=768M
+CPUQuota=60%
+TasksMax=256
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target
