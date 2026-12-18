@@ -768,7 +768,7 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
     const rowOf = (title) => signRows.findIndex((r) => r.title === title);
     // plano de letreiro com UV na linha do atlas; par frente/verso p/ o
     // texto nunca ler espelhado de nenhum dos lados
-    const signPlane = (title, w, h, x, y, z, yaw) => {
+    const signPlane = (title, w, h, x, y, z, yaw, off = .07) => {
       const row = rowOf(title), n = signRows.length;
       for (const flip of [0, Math.PI]) {
         const geo = new THREE.PlaneGeometry(w, h);
@@ -778,21 +778,42 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
         }
         const a = yaw + flip;
         pushGeo(signGeos, geo,
-          x + Math.sin(a) * .07, y, z + Math.cos(a) * .07, 0, a, 0);
+          x + Math.sin(a) * off, y, z + Math.cos(a) * off, 0, a, 0);
       }
     };
     const faceCenter = (x, z) => Math.atan2(-x, -z);
+    // REDESENHO DO ARCO (veredito Lucas 2026-12-18: "muito artificial"):
+    // a causa era gramática, não tamanho — caixa de concreto com UV 0–1
+    // esticado por face (sem meterUV), pilar sem base/capitel, letreiro
+    // como plano flutuando sob a viga e pé sem assentamento no chão.
+    // Correção dentro da MESMA família fundida (4 draws, zero textura
+    // nova — margem low de 0,07 MB): meterUV em toda caixa sólida,
+    // vertex-color por peça (aço/faixa de advertência/grime no pé sobre
+    // o mesmo mapa weathered) e estrutura com sustentação legível.
+    const tintGeo = (geo, hex) => {
+      const c = new THREE.Color(hex);
+      const n = geo.attributes.position.count;
+      const arr = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+      geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+      return geo;
+    };
+    const solidBox = (w, h, d, tint, px, py, pz, rx = 0, ry = 0, rz = 0) => {
+      const geo = new THREE.BoxGeometry(w, h, d);
+      scaleBoxUVs(geo, w, h, d, 6, { fullVertical: h < 6 }); // detalhe em metros (B2)
+      pushGeo(solidGeos, tintGeo(geo, tint), px, py, pz, rx, ry, rz);
+    };
     // --- Hub: plataforma circular + bases dos painéis + suportes do letreiro
-    pushGeo(solidGeos, new THREE.CylinderGeometry(plan.hub.platformR, plan.hub.platformR + .6, .22, 40),
+    pushGeo(solidGeos, tintGeo(new THREE.CylinderGeometry(plan.hub.platformR, plan.hub.platformR + .6, .22, 40), '#ffffff'),
       plan.hub.x, .11, plan.hub.z);
     for (let i = 0; i < plan.hub.panelCount; i++) {
       const a = (i / plan.hub.panelCount) * Math.PI * 2 + Math.PI / plan.hub.panelCount;
       const px = plan.hub.x + Math.cos(a) * plan.hub.panelR;
       const pz = plan.hub.z + Math.sin(a) * plan.hub.panelR;
-      pushGeo(solidGeos, new THREE.BoxGeometry(2.2, .5, .8), px, .35, pz, 0, -a + Math.PI / 2, 0);
+      solidBox(2.2, .5, .8, '#ffffff', px, .35, pz, 0, -a + Math.PI / 2, 0);
     }
     for (const sx of [-6, 6]) {
-      pushGeo(solidGeos, new THREE.BoxGeometry(.28, 2.6, .28),
+      solidBox(.28, 2.6, .28, '#ffffff',
         sx, plan.hub.elevatedRingY + 1.1, plan.hub.elevatedRingR - .4);
     }
     signPlane(plan.hub.sign, 16, 2.4, 0, plan.hub.elevatedRingY + 2.4, plan.hub.elevatedRingR, 0);
@@ -804,25 +825,98 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
     pushGeo(cyanGeos, new THREE.TorusGeometry(plan.hub.elevatedRingR, .3, 5, 40),
       plan.hub.x, plan.hub.elevatedRingY, plan.hub.z, Math.PI / 2, 0, 0);
     counts.armoryHub = 1;
-    // --- Arco KHAAOS VILLE no corredor estação→centro
-    for (const sx of [-plan.arch.halfSpan, plan.arch.halfSpan]) {
-      pushGeo(solidGeos, new THREE.BoxGeometry(1.1, plan.arch.height, 1.1),
-        plan.arch.x + sx, plan.arch.height / 2, plan.arch.z);
-      pushGeo(solidGeos, new THREE.BoxGeometry(2.0, .6, 2.0),
-        plan.arch.x + sx, .3, plan.arch.z);
+    // --- Arco KHAAOS VILLE no corredor estação→centro (redesenho
+    // 2026-12-18): pórtico industrial assentado — laje de fundação com
+    // meio-fio pintado gasto, pilares com plinto/base com faixa de
+    // advertência/fuste com cantoneiras e cintas de aço/capitel em
+    // degraus, contraventos, viga com flange/capa/rebites, letreiro em
+    // painel de aço emoldurado e pendurado por tirantes (não flutua).
+    // Mesmo vão/altura/eixo do plano; tudo fundido no draw sólido.
+    {
+      const ax = plan.arch.x, az = plan.arch.z, hs = plan.arch.halfSpan;
+      // tints claros de propósito: multiplicam mapa+cor do concreto e a
+      // face sul vive em contraluz dourada — aço escuro viraria silhueta
+      const STEEL = '#939ca6', STEEL_D = '#5f666f', GRIME = '#8a7c66',
+        AMBER = '#e8a33c', DARK = '#45413b';
+      // fundação: duas lajes em degrau assentam o pórtico no chão
+      solidBox(hs * 2 + 5.4, .14, 5.4, '#8a7f6d', ax, .07, az);
+      solidBox(hs * 2 + 2.6, .12, 3.8, '#978a76', ax, .19, az);
+      // meio-fio pintado (alternado gasto) nas bordas da laje
+      for (let i = 0; i < 12; i++) {
+        const x = ax - (hs + 1.65) + i * ((hs * 2 + 3.3) / 11);
+        for (const sz of [-1, 1]) {
+          solidBox(1.72, .07, .3, i % 2 ? DARK : AMBER, x, .17, az + sz * 2.52);
+        }
+      }
+      for (const sx of [-hs, hs]) {
+        const px = ax + sx;
+        // plinto em degraus + parafusos de ancoragem nos cantos
+        solidBox(2.9, .55, 2.9, '#7d7466', px, .52, az);
+        solidBox(2.25, .42, 2.25, '#8d8474', px, 1.0, az);
+        for (const bx of [-1.14, 1.14]) for (const bz of [-1.14, 1.14]) {
+          solidBox(.15, .2, .15, STEEL_D, px + bx, .88, az + bz, 0, Math.PI / 4, 0);
+        }
+        // base com grime + faixa de advertência frente/verso
+        solidBox(1.7, 1.2, 1.7, GRIME, px, 1.81, az);
+        for (let i = 0; i < 4; i++) for (const sz of [-1, 1]) {
+          solidBox(.4, .36, .05, i % 2 ? DARK : AMBER,
+            px - .63 + i * .42, 1.62, az + sz * .87);
+        }
+        // fuste com cantoneiras de aço (aresta lê em contraluz) e cintas
+        solidBox(1.22, 4.55, 1.22, '#ffffff', px, 4.68, az);
+        for (const cx of [-.59, .59]) for (const cz of [-.59, .59]) {
+          solidBox(.15, 4.55, .15, STEEL, px + cx, 4.68, az + cz);
+        }
+        for (const cy of [3.05, 6.25]) solidBox(1.4, .24, 1.4, STEEL, px, cy, az);
+        // contraventos plinto→fuste (frente/verso, eixo do corredor)
+        for (const sz of [-1, 1]) {
+          solidBox(.3, 3.3, .3, '#a39a89', px, 2.15, az + sz * 1.06, -sz * .3, 0, 0);
+        }
+        // capitel em degraus + chapa de apoio da viga
+        solidBox(1.72, .46, 1.72, '#c9c2b2', px, 7.18, az);
+        solidBox(2.08, .42, 2.08, '#b3ab9a', px, 7.62, az);
+        solidBox(1.55, .17, 1.55, STEEL_D, px, 7.91, az);
+        // mão-francesa pilar→viga (sustentação legível da esquina)
+        solidBox(.32, 3.5, .32, STEEL,
+          px - Math.sign(sx) * 1.55, 6.95, az, 0, 0, Math.sign(sx) * .86);
+      }
+      // viga: flange inferior de aço, alma de concreto, capa com beiral,
+      // chapas de extremidade e fileira de rebites frente/verso
+      solidBox(hs * 2 + 2.6, .2, 1.56, STEEL, ax, 8.09, az);
+      solidBox(hs * 2 + 2.6, 1.24, 1.34, '#ffffff', ax, 8.81, az);
+      solidBox(hs * 2 + 3.3, .3, 1.78, '#8d8474', ax, 9.58, az);
+      for (const sx of [-1, 1]) {
+        solidBox(.2, 1.44, 1.56, STEEL_D, ax + sx * (hs + 1.38), 8.81, az);
+      }
+      for (let i = 0; i < 9; i++) for (const sz of [-1, 1]) {
+        solidBox(.13, .13, .07, STEEL_D, ax - 8.6 + i * 2.15, 8.32, az + sz * .7);
+      }
+      // linha ciano sob a flange (identidade do Hub, acento sob o dourado)
+      pushGeo(cyanGeos, new THREE.BoxGeometry(hs * 2 + 2.6, .15, 1.6),
+        ax, 7.92, az);
+      // letreiro em painel de aço emoldurado, pendurado por tirantes e
+      // com as extremidades embutidas nos pilares — placa montada, não
+      // plano flutuante; vão livre sob o painel ≈ 4,4 m
+      solidBox(17.9, 2.78, .18, STEEL_D, ax, 5.92, az);
+      solidBox(18.7, .24, .3, STEEL, ax, 7.42, az);
+      solidBox(18.7, .24, .3, STEEL, ax, 4.42, az);
+      for (const tx of [-6.5, -2.2, 2.2, 6.5]) {
+        solidBox(.17, .62, .09, STEEL_D, ax + tx, 7.72, az);
+      }
+      for (const bx of [-8.2, 0, 8.2]) for (const by of [4.62, 7.22]) {
+        for (const sz of [-1, 1]) {
+          solidBox(.12, .12, .06, '#22262b', ax + bx, by, az + sz * .11);
+        }
+      }
+      signPlane(plan.arch.sign, 17, 2.5, ax, 5.92, az, 0, .12);
     }
-    pushGeo(solidGeos, new THREE.BoxGeometry(plan.arch.halfSpan * 2 + 2.2, 1.5, 1.0),
-      plan.arch.x, plan.arch.height - .4, plan.arch.z);
-    pushGeo(cyanGeos, new THREE.BoxGeometry(plan.arch.halfSpan * 2 + 2.2, .22, 1.06),
-      plan.arch.x, plan.arch.height - 1.28, plan.arch.z);
-    signPlane(plan.arch.sign, 17, 2.5, plan.arch.x, plan.arch.height - 2.6, plan.arch.z, 0);
     counts.khaaosVilleArch = 1;
     // --- Placas de setor + acessos do perímetro (poste + travessa fundidos)
     const postSign = (s, w, h, y) => {
       const yaw = faceCenter(s.x, s.z);
       const bx = s.x - Math.sin(yaw) * .3, bz = s.z - Math.cos(yaw) * .3; // poste atrás da placa
-      pushGeo(solidGeos, new THREE.BoxGeometry(.32, y + h / 2, .32), bx, (y + h / 2) / 2, bz);
-      pushGeo(solidGeos, new THREE.BoxGeometry(w * .7, .24, .24), bx, y + h / 2 - .1, bz, 0, yaw, 0);
+      solidBox(.32, y + h / 2, .32, '#ffffff', bx, (y + h / 2) / 2, bz);
+      solidBox(w * .7, .24, .24, '#ffffff', bx, y + h / 2 - .1, bz, 0, yaw, 0);
       signPlane(s.sign, w, h, s.x, y, s.z, yaw);
     };
     for (const s of plan.sectorSigns) postSign(s, 11, 1.9, 3.9);
@@ -830,7 +924,9 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
     for (const s of plan.perimeterSigns) postSign(s, 10, 1.8, 4.4);
     counts.perimeterSigns = plan.perimeterSigns.length;
     // --- 4 draws da família
-    const solid = new THREE.Mesh(mergeGeometries(solidGeos, false), concrete);
+    const solidMat = concrete.clone();
+    solidMat.vertexColors = true; // tint por peça sobre o mapa weathered
+    const solid = new THREE.Mesh(mergeGeometries(solidGeos, false), solidMat);
     solid.name = 'cigkv-armory-hub-vitrine-solid';
     solid.castShadow = true; solid.receiveShadow = true;
     const signage = new THREE.Mesh(mergeGeometries(signGeos, false),
@@ -839,7 +935,7 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
         // de texturas do low (48 MB, gate B2) — placa legível a 13 m
         map: signageAtlasTexture(signRows, { width: 360, rowH: 64 }),
         emissive: '#ffffff', emissiveMap: signageAtlasTexture(signRows, { width: 360, rowH: 64 }),
-        emissiveIntensity: .55, roughness: .6, metalness: .15,
+        emissiveIntensity: .68, roughness: .6, metalness: .15,
       }));
     signage.name = 'cigkv-armory-hub-vitrine-signage';
     const cyan = new THREE.Mesh(mergeGeometries(cyanGeos, false), armoryMat);
@@ -1800,7 +1896,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   // O farol verde-ácido é a leitura próxima do farol do anel/herói norte
   // (estroboscopia junto no acidPulse); o ZEX da plataforma repete a luz
   // do terminal canônico. Musgo/trepadeiras tomam plataforma e depot.
-  const stationPos = at(62, -4); // Fase 10: eixo do slot real (retrato)
+  const stationPos = at(54, -14); // (39,87)
   const vStation = new THREE.Group();
   vStation.name = 'barburhen-vitrine-station';
   vStation.position.set(stationPos.x, 0, stationPos.z);
@@ -2684,7 +2780,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
     // calçada de pedra vindo em direção ao spawn, braseiros acesos,
     // limo/raízes tomando a pedra e sacos de esporo violeta no portão
     // (pulsam no sporePulse existente). Portão (+z local) para o spawn.
-    const templePos = at(62, 2); // Fase 10: eixo do slot real (retrato)
+    const templePos = at(60, 15);
     const poi = new THREE.Group();
     poi.name = vname('templo-antigo');
     poi.position.set(templePos.x, 0, templePos.z);
