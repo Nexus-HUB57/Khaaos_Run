@@ -62,21 +62,21 @@ test('postura → input da sim: crouch/prone exclusivos', () => {
 });
 
 test('deitado + movimento = rastejar: lento, sem sprint/slide/salto/vault', () => {
-  const a = actor(); a.x = 60; a.z = 60;
+  const a = actor(); a.x = 0; a.z = 260; // plano do spawn (vale F1 tem inclinação)
   for (let i = 0; i < 60; i++) stepActorMovement(a, input({ dy: -1, prone: true, sprint: true }), 1 / 60, world);
   assert.equal(a.prone, true);
   assert.equal(a.sprinting, false);
   assert.equal(a.sliding, false);
-  assert.ok(Math.abs((60 - a.z) - 5.2 * PRONE_CRAWL_MULT) < 0.2, `rastejo ${60 - a.z} m em 1 s`);
+  assert.ok(Math.abs((260 - a.z) - 5.2 * PRONE_CRAWL_MULT) < 0.2, `rastejo ${260 - a.z} m em 1 s`);
   // salto deitado não sai do chão (primeiro levanta no botão de postura)
   const b = actor();
   stepActorMovement(b, input({ prone: true, jump: true }), 0.2, world);
   assert.equal(b.onGround, true);
   assert.equal(b.y, 0);
   // agachado continua mais rápido que deitado (hierarquia de postura)
-  const c = actor(); c.x = 60; c.z = 60;
+  const c = actor(); c.x = 0; c.z = 260;
   for (let i = 0; i < 60; i++) stepActorMovement(c, input({ dy: -1, crouch: true }), 1 / 60, world);
-  assert.ok((60 - c.z) > (60 - a.z), `agachado ${60 - c.z} > rastejando ${60 - a.z}`);
+  assert.ok((260 - c.z) > (260 - a.z), `agachado ${260 - c.z} > rastejando ${260 - a.z}`);
 });
 
 test('deitado abaixa a cápsula: cobertura baixa protege, cabeça desce', () => {
