@@ -1896,7 +1896,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   // O farol verde-ácido é a leitura próxima do farol do anel/herói norte
   // (estroboscopia junto no acidPulse); o ZEX da plataforma repete a luz
   // do terminal canônico. Musgo/trepadeiras tomam plataforma e depot.
-  const stationPos = at(54, -14); // (39,87)
+  const stationPos = at(62, -4); // Fase 10 (#583): slot real TPS, builder+colisor juntos
   const vStation = new THREE.Group();
   vStation.name = 'barburhen-vitrine-station';
   vStation.position.set(stationPos.x, 0, stationPos.z);
@@ -2780,7 +2780,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
     // calçada de pedra vindo em direção ao spawn, braseiros acesos,
     // limo/raízes tomando a pedra e sacos de esporo violeta no portão
     // (pulsam no sporePulse existente). Portão (+z local) para o spawn.
-    const templePos = at(60, 15);
+    const templePos = at(62, 2); // Fase 10 (#583): slot real TPS, builder+colisor juntos
     const poi = new THREE.Group();
     poi.name = vname('templo-antigo');
     poi.position.set(templePos.x, 0, templePos.z);
