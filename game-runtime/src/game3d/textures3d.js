@@ -2731,24 +2731,24 @@ function mudCanvas() {
   let ms = 246813579;
   const mrnd = () => { ms = (ms * 1103515245 + 12345) & 0x7fffffff; return ms / 0x7fffffff; };
   for (const ry of [86, 170]) { // dois sulcos horizontais ondulados
-    x.strokeStyle = 'rgba(30,26,18,.5)'; x.lineWidth = 13; x.beginPath();
+    x.strokeStyle = 'rgba(30,26,18,.26)'; x.lineWidth = 9; x.beginPath();
     for (let px = 0; px <= 256; px += 16) {
       const py = ry + Math.sin(px * .045 + ry) * 5;
       if (px === 0) x.moveTo(px, py); else x.lineTo(px, py);
     }
     x.stroke();
-    x.strokeStyle = 'rgba(150,132,96,.28)'; x.lineWidth = 3; x.beginPath();
+    x.strokeStyle = 'rgba(150,132,96,.16)'; x.lineWidth = 2; x.beginPath();
     for (let px = 0; px <= 256; px += 16) {
       const py = ry - 8 + Math.sin(px * .045 + ry) * 5;
       if (px === 0) x.moveTo(px, py); else x.lineTo(px, py);
     }
     x.stroke();
   }
-  for (let i = 0; i < 260; i++) { // pedrinhas com sombra (leitura de perto)
+  for (let i = 0; i < 170; i++) { // pedrinhas com sombra (leitura de perto)
     const px = mrnd() * 256, py = mrnd() * 256, pr = .8 + mrnd() * 2.6;
-    x.fillStyle = 'rgba(28,24,16,.5)';
+    x.fillStyle = 'rgba(28,24,16,.22)';
     x.beginPath(); x.arc(px + pr * .5, py + pr * .55, pr, 0, 7); x.fill();
-    x.fillStyle = `rgba(${130 + mrnd() * 44},${114 + mrnd() * 34},${88 + mrnd() * 26},.75)`;
+    x.fillStyle = `rgba(${112 + mrnd() * 30},${102 + mrnd() * 24},${84 + mrnd() * 18},.5)`;
     x.beginPath(); x.arc(px, py, pr, 0, 7); x.fill();
   }
   noise(x, 256, 0.08);
@@ -2756,9 +2756,14 @@ function mudCanvas() {
 }
 export function mudMaterial(repeat = 3, { feather = false, wet = false } = {}) {
   return dressMemo(`mud${repeat}${feather ? '-feather' : ''}${wet ? '-wet' : ''}`, () => {
+    // Retrabalho pós-prova real (2026-12-18): roughness .5 + env .9 +
+    // normal 1.7 lia como madeira envernizada no render WebGL. Lama de
+    // caminho é rugosa e fosca: roughness alta, env baixo, normal suave,
+    // roughnessMap derivada do albedo (variação coerente, sem textura nova
+    // além dos 64² já orçados no pbr()).
     const mat = pbr(mudCanvas(), {
-      repeat, rough: wet ? .5 : .68, strength: 1.7,
-      extra: { color: new THREE.Color('#8b7657') },
+      repeat, rough: wet ? .92 : .68, strength: wet ? .22 : 1.7, roughVar: wet ? .3 : 0,
+      extra: { color: new THREE.Color(wet ? '#9a8668' : '#8b7657') },
     });
     if (feather) {
       // P1.2 — borda orgânica sem sair do pipeline opaco (alphaTest):
@@ -2767,7 +2772,7 @@ export function mudMaterial(repeat = 3, { feather = false, wet = false } = {}) {
       mat.alphaTest = .32;
       mat.userData.patchFeather = true;
     }
-    if (wet) mat.envMapIntensity = .9; // brilho úmido rasante (lama viva)
+    if (wet) mat.envMapIntensity = .15; // umidade sutil, sem verniz (prova real)
     return mat;
   });
 }
@@ -2795,15 +2800,15 @@ function rippleCanvas() {
 }
 export function waterPoolMaterial(tint = '#2e6b63', { feather = false } = {}) {
   return dressMemo(`water${tint}${feather ? '-feather' : ''}`, () => {
-    const normal = normalMapFromCanvas(rippleCanvas(), { strength: 1.1 });
+    const normal = normalMapFromCanvas(rippleCanvas(), { strength: feather ? .45 : 1.1 });
     normal.wrapS = normal.wrapT = THREE.RepeatWrapping;
     normal.repeat.set(2, 2);
     const mat = new THREE.MeshStandardMaterial({
       color: new THREE.Color(tint), transparent: true, opacity: feather ? .86 : .8,
       // P1.2 poça: roughness baixa + env alto = reflexo de céu rasante,
       // fim do adesivo azul-cinza chapado.
-      roughness: feather ? .06 : .12, metalness: .08, normalMap: normal,
-      envMapIntensity: feather ? 1.25 : 1,
+      roughness: feather ? .1 : .12, metalness: 0, normalMap: normal,
+      envMapIntensity: feather ? .85 : 1,
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
     });
     if (feather) {
