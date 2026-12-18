@@ -389,6 +389,10 @@ export function deriveSolidColliders(layout, scenario) {
     else if (p.type === 'crate') addRect('props', p.type, p.x, p.z, 0.94 * s, 0.94 * s, p.rot ?? 0, 0, 0.94 * s);
     else if (p.type === 'sandbag') addRect('props', p.type, p.x, p.z, 1.28 * s, 0.98 * s, p.rot ?? 0, 0, 0.64 * s);
     else if (p.type === 'barrierprop') addRect('props', p.type, p.x, p.z, 2.24 * s, 0.58 * s, p.rot ?? 0, 0, 0.98 * s);
+    // Forge3D tanque/Hummer do CIGKV: retângulo do casco/carroceria medido
+    // no GLB (tanque 3,42×7,8 m sem o canhão fino; Hummer 2,41×5,16 m).
+    else if (p.type === 'tank') addRect('props', p.type, p.x, p.z, 3.5 * s, 7.8 * s, p.rot ?? 0, 0, 2.57 * s);
+    else if (p.type === 'hummer') addRect('props', p.type, p.x, p.z, 2.45 * s, 5.2 * s, p.rot ?? 0, 0, 1.86 * s);
   }
   for (const v of trafficPlacements(layout, { density: 1 })) {
     if (v.type === 'van') addRect('traffic', v.type, v.x, v.z, 2.05, 5.35, v.rot ?? 0, 0, 2.6);
