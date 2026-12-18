@@ -5,6 +5,7 @@
 import { SeededRng } from '../shared/rng.js';
 import { WEAPONS, rollLoot, weaponSockets, ATTACHMENT_COMPAT } from '../shared/weapons.js';
 import { buildWorldLayout } from './layout3d.js';
+import { valeHeightAt } from './valeMirantePlan.js'; // Vale F1 — altura única do CIGKV (pack-02, como layout3d)
 import { deriveSolidColliders, relocateStructuresFromSlots } from './colliders3d.js'; // colisão sólida SSOT (dressing/props/heróis/estação/mobília)
 // Fase 24 — interiores acessíveis: colliders ocos + floors pisáveis vêm do MESMO
 // plano determinístico da casca visual (interiors3d) — porta que se atravessa é
@@ -500,7 +501,7 @@ export const VAULT_MAX = 1.25, MANTLE_MAX = 2.7;
 export const CLIMB_REACH = 1.2; // distância máx. do centro à face p/ agarrar
 const TREE_PERCH_Y = 2.35; // galho/forquilha: topo útil da árvore p/ subir
 // Kinds que NÃO são superfície de apoio (vidro, porta, poste, terminal…).
-const NON_STANDABLE = /(^|:)(window|door|lamp|billboard|skeleton|smokecolumn|leaningPole|zex|terminal|railing|stringer|parapet|canopy|bandstandColumn|vitrineStationPost|railwayZex|vitrineStationZex|menuboard|targetboard|rebar|lanternpost|lightPost|dockColumn)$/i;
+const NON_STANDABLE = /(^|:)(window|door|lamp|billboard|skeleton|smokecolumn|leaningPole|zex|terminal|railing|stringer|parapet|canopy|bandstandColumn|vitrineStationPost|railwayZex|vitrineStationZex|menuboard|targetboard|rebar|lanternpost|lightPost|dockColumn|valeFlag|valeFlagPole)$/i;
 const TREE_KIND = /(^|:)(tree|deadtree)$/i;
 /** Topo pisável de um collider (null = não é apoio). Árvore = forquilha. */
 export function standableTop(box) {
@@ -510,8 +511,17 @@ export function standableTop(box) {
   if (TREE_KIND.test(kind)) return Math.min(box.yMax, TREE_PERCH_Y);
   return box.yMax;
 }
+/**
+ * Altura do SOLO do mundo (Vale F1): no CIGKV é valeHeightAt — a mesma
+ * função da malha do terreno; nos demais mundos, o plano y=0 histórico.
+ * Jogador, bots, predição e sala autoritativa leem daqui via
+ * supportAt/landingHeight/stepActorMovement (paridade por construção).
+ */
+export function groundHeightAt(world, x, z) {
+  return world?.scenarioId === 'CIGKV' ? valeHeightAt(x, z) : 0;
+}
 function colliderSupportAt(world, x, z, y) {
-  let sup = 0;
+  let sup = groundHeightAt(world, x, z);
   for (const box of boxesNear(world.colliders ?? [], x, x, z, z)) {
     const top = standableTop(box);
     if (top === null || top <= sup || top > y + STEP_UP) continue;
@@ -522,7 +532,7 @@ function colliderSupportAt(world, x, z, y) {
   return sup;
 }
 export function supportAt(world, x, z, y) {
-  let sup = 0;
+  let sup = groundHeightAt(world, x, z);
   const floors = world.floors;
   if (floors) {
     for (const f of boxesNear(floors, x, x, z, z)) {
@@ -537,7 +547,7 @@ export function supportAt(world, x, z, y) {
 // CRUZADO neste tick (anti-tunneling em quedas rápidas — ex.: infiltração
 // aérea) ou o suporte de repouso de onde partiu (quique no mesmo piso).
 function landingHeight(world, x, z, yFrom, yTo) {
-  let best = 0; // chão do mundo
+  let best = groundHeightAt(world, x, z); // chão do mundo (vale no CIGKV)
   const floors = world.floors;
   if (floors) {
     for (const f of boxesNear(floors, x, x, z, z)) {
@@ -786,6 +796,14 @@ export function stepActorMovement(a, input, dt, world) {
   }
   const lim = (world?.size ?? WORLD.size) / 2 - 2; // Fase 12 — clamp do mundo (CIGKV ±445); `world` é o parâmetro — `stepActorMovement` é função avulsa, `this` é undefined em ESM
   a.x = clamp(nx, -lim, lim); a.z = clamp(nz, -lim, lim);
+  // Vale F1 — penhasco honesto: no chão, o ator não sobe relevo mais
+  // íngreme que um degrau por passo (rotas Sul/Leste sobem ≤19° = poucos
+  // cm/tick; a face Norte/Oeste pediria metros/tick e bloqueia como
+  // parede de rocha, sem parede invisível). No ar vale o pouso varrido;
+  // vault/mantle seguem só sobre colliders (sem terceira rota).
+  if (a.onGround && !a.dropPhase && groundHeightAt(world, a.x, a.z) - a.y > STEP_UP) {
+    a.x = oldX; a.z = oldZ;
+  }
   if (Number.isFinite(a.abilityDistanceBudget)) {
     a.abilityDistanceBudget = Math.max(0, a.abilityDistanceBudget - Math.hypot(a.x - oldX, a.z - oldZ));
   }
@@ -936,14 +954,15 @@ export function throwFragProjectile(a, id) {
 }
 
 // Um passo de física da granada; retorna evento de impacto p/ FX ou null.
-export function stepFragProjectile(g, dt, colliders) {
+export function stepFragProjectile(g, dt, colliders, world = null) {
   g.fuse -= dt;
   const ox = g.x, oy = g.y, oz = g.z;
   g.vy += FRAG.gravity * dt;
   g.x += g.vx * dt; g.y += g.vy * dt; g.z += g.vz * dt;
-  // chão
-  if (g.y <= 0.12) {
-    g.y = 0.12;
+  // chão (Vale F1: relevo do CIGKV quando o mundo é passado)
+  const floorY = groundHeightAt(world, g.x, g.z) + 0.12;
+  if (g.y <= floorY) {
+    g.y = floorY;
     if (Math.abs(g.vy) > 2.2) {
       g.vy = -g.vy * FRAG.bounce; g.vx *= FRAG.bounce; g.vz *= FRAG.bounce;
       return { kind: 'bounce', x: g.x, y: g.y, z: g.z };
@@ -1144,7 +1163,7 @@ export class KhaaosSim3D {
     // layout (ex.: testes que removem colliders) continuam valendo para
     // balas/LOS/movimento (os testes unitários que zeram o mundo também zeram
     // s.doors e re-sincronizam via syncPhysicsWorld()).
-    this.physicsWorld = { colliders: this.world.colliders, losColliders: this.world.colliders, losSource: this.world.colliders, floors: this.world.floors, size: this.world.size }; // Fase 12 — stepActorMovement lê world.size p/ o clamp (CIGKV 894)
+    this.physicsWorld = { colliders: this.world.colliders, losColliders: this.world.colliders, losSource: this.world.colliders, floors: this.world.floors, size: this.world.size, scenarioId: this.scenario.id }; // Fase 12 — stepActorMovement lê world.size p/ o clamp (CIGKV 894)
     // Fase 25 — folhas fechadas entram no mundo físico desde o 1º tick
     this.syncPhysicsWorld();
   }
@@ -1269,14 +1288,15 @@ export class KhaaosSim3D {
       // Fase 30 — AR-47 LENDÁRIA/MÍTICA nasce com anexos de série (determinístico)
       const atts = attachmentsForDrop(this.rng, drop.id, drop.rarity);
       if (atts) drop.attachments = atts;
-      return toInstance(drop, `loot-${i}`, spot.x, spot.z, 0.55, spot.sectorId);
+      return toInstance(drop, `loot-${i}`, spot.x, spot.z, groundHeightAt(this.world, spot.x, spot.z) + 0.55, spot.sectorId); // Vale F1: loot assenta no relevo
     });
     // Fase 4 — arremessáveis táticos espalhados deterministamente (FRAG/GLOO)
     const bonus = ['frag', 'gloo', 'frag', 'frag', 'gloo', 'frag'];
     for (let i = 0; i < bonus.length; i++) {
       const spot = this.world.lootSpots[(i * 7 + 3) % this.world.lootSpots.length];
-      items.push({ id: `loot-t${i}`, x: spot.x + ((i % 2) - .5) * 1.6, z: spot.z + ((i % 3) - 1) * 1.4,
-        y: 0.55, kind: bonus[i], name: bonus[i] === 'frag' ? 'Granada FRAG' : 'Gloo Wall', active: true });
+      const bx = spot.x + ((i % 2) - .5) * 1.6, bz = spot.z + ((i % 3) - 1) * 1.4;
+      items.push({ id: `loot-t${i}`, x: bx, z: bz,
+        y: groundHeightAt(this.world, bx, bz) + 0.55, kind: bonus[i], name: bonus[i] === 'frag' ? 'Granada FRAG' : 'Gloo Wall', active: true });
     }
     // Fase 25 — loot DENTRO dos interiores (motivo p/ invadir casas): 1 item
     // ancorado na mobília do térreo + 1 NO MEZANINO quando há escada (y=2,95 —
@@ -1403,6 +1423,7 @@ export class KhaaosSim3D {
       ga.brain.step(dt, t, ctx);
       ga.x = ga.brain.x;
       ga.z = ga.brain.z;
+      ga.y = groundHeightAt(this.world, ga.x, ga.z); // Vale F1: fauna no relevo
       ga.yaw = ga.brain.yaw;
       ga.yOffset = ga.brain.yOffset || 0;
       ga.state = ga.brain.state;
@@ -1497,7 +1518,7 @@ export class KhaaosSim3D {
       amount: def.food,
       name: def.label,
       x: animal.x,
-      y: 0.4,
+      y: groundHeightAt(this.world, animal.x, animal.z) + 0.4,
       z: animal.z,
       active: true,
     });
@@ -2106,7 +2127,7 @@ export class KhaaosSim3D {
   #stepThrowables(dt) {
     // granadas: física + detonação
     for (const g of this.grenades) {
-      stepFragProjectile(g, dt, this.physicsWorld.colliders);
+      stepFragProjectile(g, dt, this.physicsWorld.colliders, this.physicsWorld);
       if (g.fuse <= 0) {
         g.dead = true;
         this.#detonate(g);
@@ -3033,7 +3054,7 @@ export class KhaaosSim3D {
       gear: a.gear ?? {},
     });
     const id = `deathbox-${this.loot.length}`;
-    this.loot.push({ id, kind: 'deathBox', x: a.x, y: 0.35, z: a.z, active: true,
+    this.loot.push({ id, kind: 'deathBox', x: a.x, y: (a.y ?? 0) + 0.35, z: a.z, active: true,
       bundle, victimName: a.name, accent: a.id === 'player' ? '#ffb52e' : '#ff4633',
       seed: (this.seedHash ^ Math.round(a.x * 131.7 + a.z * 57.31)) >>> 0 });
     this.emit('deathBox', { id, x: a.x, y: 0.35, z: a.z, victim: a.name, accent: a.id === 'player' ? '#ffb52e' : '#ff4633', seed: (this.seedHash ^ Math.round(a.x * 131.7 + a.z * 57.31)) >>> 0 });
