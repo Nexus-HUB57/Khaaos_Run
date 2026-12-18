@@ -1571,12 +1571,13 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // (−1.464 tris; relevo só fora da área jogável, plano y=0 intacto).
   // Vale F1 — financiamento declarado (VALE_F1_PLAN.financing): o patch
   // fino do vale + estrutura são pagos com segmentos de horizonte do
-  // CIGKV (Low 58→34, Medium/High 96→84; relevo fora da área jogável),
+  // CIGKV (Medium/High 96→84; Low 58→34 na F1 e 34→22 na correção
+  // areia-movediça, que sobe o patch p/ 48×52 em todos os tiers),
   // nunca removendo marco. Medido seed 555 no teste da frente.
   const terrainSegments = scenario.id === 'Barburhen'
     ? (q.grassFactor <= .35 ? 44 : q.grassFactor < 1 ? 64 : 96)
     : scenario.id === 'CIGKV'
-      ? (q.grassFactor <= .35 ? 34 : 84)
+      ? (q.grassFactor <= .35 ? 22 : 84)
       : (q.grassFactor <= .35 ? 64 : 96);
   const ground = buildTerrain(scenario, { segments: terrainSegments });
   scene.add(ground);
