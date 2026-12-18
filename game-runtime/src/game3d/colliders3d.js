@@ -758,7 +758,7 @@ export function deriveSolidColliders(layout, scenario) {
     const { at, u, v } = corridor();
     const rel = (x, z) => at((x - 80) * u.x + (z - 125) * u.z, (x - 80) * v.x + (z - 125) * v.z);
     { // vitrine: estação visitável
-      const p = at(54, -14), f = { x: p.x, z: p.z, rot: faceSpawn(p.x, p.z) };
+      const p = at(62, -4), f = { x: p.x, z: p.z, rot: faceSpawn(p.x, p.z) };
       floorIn('hero', 'vitrineStationPlatform', f, 0, 5, 30, 6, 1.0);
       for (const x of [-12.5, -7.5, -2.5, 2.5, 7.5, 12.5]) circleIn('hero', 'vitrineStationPost', f, x, 7.2, 0.14, 1.0, 4.45);
       rectIn('hero', 'vitrineStationDepot', f, -8, 0.5, 11, 5, 0, 4.1);
@@ -813,7 +813,7 @@ export function deriveSolidColliders(layout, scenario) {
     addCircle('hero', 'carnivorousFlora', -110 * S, -110 * S, 0.85, 0, 2.4);
     addCircle('hero', 'carnivorousFlora', 88 * S, 118 * S, 0.85, 0, 2.4);
     const { at } = corridor();
-    { const p = at(60, 15);
+    { const p = at(62, 2);
       const f = temple(p.x, p.z, faceSpawn(p.x, p.z), [13, 9.62, 7.12], 2.6, 3, 7.2, 1.6);
       for (const lx of [-1.5, 1.5]) rectIn('hero', 'templeJamb', f, lx, 6.6, 0.68, 0.88, 0, 3.6);
       for (const lx of [-4.6, 4.6]) rectIn('hero', 'templeStatue', f, lx, 8.6, 1.12, 1.12, 0, 3.8);
