@@ -67,7 +67,7 @@ test('Forge3D barril: orçamento G100 (tris, material, textura, LOD)', () => {
 
 test('Forge3D barril: loader tenta o .glb forjado antes do .gltf legado', () => {
   const src = readFileSync(loaderPath, 'utf8');
-  assert.match(src, /GLB_MODELS = new Set\(\['barrel'\]\)/, 'barrel registrado como asset Forge3D');
+  assert.match(src, /GLB_MODELS = new Set\(\['barrel', 'tank', 'hummer'\]\)/, 'barrel registrado como asset Forge3D');
   const glbIdx = src.indexOf('`${base}.glb`');
   const gltfIdx = src.indexOf('`${base}.gltf`');
   assert.ok(glbIdx > -1 && gltfIdx > glbIdx, '.glb primeiro, .gltf legado de fallback');

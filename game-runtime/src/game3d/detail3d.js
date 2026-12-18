@@ -11,7 +11,7 @@ import { inTrainingGround } from './trainingGroundPlan.js'; // Frente C — camp
 
 const MARGIN = 1.2; // folga padrão contra colliders
 
-export const SOLID_PROP_TYPES = new Set(['lamp', 'barrel', 'crate', 'sandbag', 'barrierprop']);
+export const SOLID_PROP_TYPES = new Set(['lamp', 'barrel', 'crate', 'sandbag', 'barrierprop', 'tank', 'hummer']);
 export const SOLID_NATURAL_TYPES = new Set(['stone', 'fallenLog', 'stump']);
 
 // Filtra o não-sólido por density (amostra espaçada por tipo — distribuição
@@ -196,6 +196,14 @@ export function propPlacements(layout, { seed = 'props', density = 1 } = {}) {
     push('barrel', 2, 312, .4, 1, .9);
     push('barrel', 3.1, 310.7, 2.2, .95, .9);
     push('barrel', 1.2, 310.2, 4.1, 1.05, .9);
+    // Forge3D 2º ciclo — tanque e Hummer velhos/apodrecidos flanqueando o
+    // desembarque a ~35 m do spawn (0,335): tanque à esquerda com o canhão
+    // em diagonal p/ o centro, Hummer à direita apontando p/ o centro.
+    // Dentro do retrato TPS sem girar a câmera e sem ocluir a Torre
+    // (x=8, z=285; guarda em forge3d-tanque-hummer-cigkv.test.js).
+    // minGap grande = nenhum prop de via nasce sobre o casco/carroceria.
+    push('tank', -2.5, 297, -2.67, 1, 7);
+    push('hummer', 11, 298, -2.73, 1, 6);
   }
 
   for (const seg of roads) {

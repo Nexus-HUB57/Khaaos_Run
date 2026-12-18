@@ -15,7 +15,7 @@ const failed = new Set();
 let loaderPromise = null;
 
 // Props gerados pelo Forge3D (asset .glb ao lado do .gltf legado).
-const GLB_MODELS = new Set(['barrel']);
+const GLB_MODELS = new Set(['barrel', 'tank', 'hummer']);
 
 function modelUrls(name) {
   const base = `${baseUrl()}assets/models/${name}`;
