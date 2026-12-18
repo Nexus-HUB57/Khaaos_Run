@@ -228,3 +228,178 @@ export function applyMacroBreakup(material, { strength = 0.13, roughAmount = 0.1
   material.userData.macroBreakup = { strength, roughAmount, hueAmount };
   return material;
 }
+
+// ============================================================================
+// A1 — CHÃO POR SETOR do CIGKV (auditoria de melhoria 2026-12-18, achado nº1).
+// O solo era UMA textura marrom de pegadas repetidas em todo o mundo
+// (40–60% do quadro; Parque lia deserto). Identidade por setor nasce no
+// SHADER do único material do terreno, por posição de mundo: tint +
+// gramática (escala de ruído, sulco, junta de laje, litter) + roughness
+// próprios por distrito/perímetro, com transição larga e borda ondulada
+// por ruído (sem círculo carimbado). Zero draw/tri/textura novo — é o
+// mesmo mesh, o mesmo material, o mesmo canvas 512² regenerado.
+// Centros/raios = layout 5× (layout3d: sc([-95,95,-100,100,0]) etc.);
+// a função pura abaixo é o espelho testável headless do GLSL gerado dos
+// MESMOS números (SSOT única: CIGKV_SECTOR_GROUND).
+// ============================================================================
+export const CIGKV_SECTOR_GROUND = Object.freeze([
+  // tint = multiplicador sobre o canvas base; rough = delta de roughness;
+  // detailM/detailAmp = gramática de ruído do setor (escala m / amplitude)
+  Object.freeze({ id: 'patio',    label: 'Pátio de Armamento', cx: -212, cz: -212, r: 139, tint: [1.12, 1.08, .98], rough: .06,  detailM: 26, detailAmp: .05 }),
+  Object.freeze({ id: 'proving',  label: 'Proving Grounds',    cx: 212,  cz: -212, r: 139, tint: [1.02, 1.06, .78],  rough: .02,  detailM: 13, detailAmp: .09 }),
+  Object.freeze({ id: 'parque',   label: 'Parque Abandonado',  cx: -224, cz: 212,  r: 148, tint: [.84, 1.06, .70],   rough: -.04, detailM: 6,  detailAmp: .13 }),
+  Object.freeze({ id: 'urbano',   label: 'Urbano Denso',       cx: 224,  cz: 212,  r: 148, tint: [1.04, .84, .70],  rough: -.08, detailM: 10, detailAmp: .10 }),
+  Object.freeze({ id: 'terminal', label: 'Terminal ZEX',       cx: 0,    cz: 0,    r: 104, tint: [1.08, 1.10, 1.12], rough: .04,  detailM: 18, detailAmp: .04 }),
+]);
+export const CIGKV_PERIMETER_GROUND = Object.freeze({
+  id: 'perimetro', label: 'Perímetro', tint: [1.14, 1.06, .92], rough: .05, detailM: 34, detailAmp: .07,
+});
+const SECTOR_FEATHER_M = 72;   // largura da transição entre setores
+const PERIMETER_IN_M = 322;    // savana de perímetro começa (chebyshev)
+const PERIMETER_OUT_M = 428;   // faixa de patrulha batida junto à borda
+
+const smoothstepJs = (a, b, v) => {
+  const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+  return t * t * t * (t * (t * 6 - 15) + 10);
+};
+// ruído de valor determinístico (espelho conceitual do krNoise do GLSL;
+// os valores exatos diferem — o que o teste trava é peso/tint/rough)
+function sectorNoise(x, z, scale) {
+  const ix = Math.floor(x / scale), iz = Math.floor(z / scale);
+  const fx = x / scale - ix, fz = z / scale - iz;
+  const h = (a, b) => {
+    let n = Math.imul(a, 374761393) + Math.imul(b, 668265263);
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+  };
+  const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
+  const v = fz * fz * fz * (fz * (fz * 6 - 15) + 10);
+  return h(ix, iz) + (h(ix + 1, iz) - h(ix, iz)) * u
+    + (h(ix, iz + 1) - h(ix, iz)) * v
+    + (h(ix, iz) - h(ix + 1, iz) - h(ix, iz + 1) + h(ix + 1, iz + 1)) * u * v;
+}
+
+/**
+ * Identidade do chão CIGKV em (x,z) — pura, determinística, headless.
+ * @returns {{weights:Object, tint:number[], roughDelta:number, dominant:string}}
+ */
+export function cigkvSectorGroundAt(x, z) {
+  const wobble = (sectorNoise(x + 913, z - 471, 52) - .5) * 30; // borda orgânica
+  const weights = {};
+  let tint = [1, 1, 1], roughDelta = 0, dominant = 'base', best = 0;
+  for (const s of CIGKV_SECTOR_GROUND) {
+    const d = Math.hypot(x - s.cx, z - s.cz) + wobble;
+    const w = smoothstepJs(s.r + SECTOR_FEATHER_M / 2, s.r - SECTOR_FEATHER_M / 2, d);
+    weights[s.id] = +w.toFixed(4);
+    if (w > 0) {
+      tint = tint.map((c, i) => c + (s.tint[i] - c) * w);
+      roughDelta += (s.rough - roughDelta) * w;
+      if (w > best) { best = w; dominant = s.id; }
+    }
+  }
+  const cheb = Math.max(Math.abs(x), Math.abs(z)) + wobble * .6;
+  const wp = smoothstepJs(PERIMETER_IN_M, PERIMETER_OUT_M, cheb) * .82;
+  weights.perimetro = +wp.toFixed(4);
+  if (wp > 0) {
+    tint = tint.map((c, i) => c + (CIGKV_PERIMETER_GROUND.tint[i] - c) * wp);
+    roughDelta += (CIGKV_PERIMETER_GROUND.rough - roughDelta) * wp;
+    if (wp > best) dominant = 'perimetro';
+  }
+  return { weights, tint: tint.map((c) => +c.toFixed(4)), roughDelta: +roughDelta.toFixed(4), dominant };
+}
+
+/**
+ * Aplica quebra macro (B2/P1.2) + chão por setor (A1) num material de
+ * terreno do CIGKV, num único onBeforeCompile. Custo: ~60 ALU/fragmento
+ * num único material (o terreno 40–60% do quadro); zero textura/draw/tri.
+ * A gramática por setor além do tint:
+ *  · Pátio — sulcos de veículo (ruído anisotrópico diagonal) sobre terra
+ *    batida clara e fosca;
+ *  · Proving — manchas de poeira clara de desgaste de instrução;
+ *  · Parque — litter fino (ruído 2,8 m) + umidade que baixa a roughness
+ *    em manchas (brilho de mata molhada, nunca areia molhada geral);
+ *  · Urbano — lama marrom-avermelhada com roughness menor em manchas;
+ *  · Terminal — juntas de laje de concreto (grade 6 m quebrada por ruído,
+ *    contraste baixo: avental gasto, não xadrez);
+ *  · Perímetro — manchas grandes de palha seca + faixa de patrulha.
+ */
+export function applySectorGround(material, { strength = 0.13, roughAmount = 0.1, hueAmount = 0.16 } = {}) {
+  const f = (n) => Number(n).toFixed(3);
+  const sectorGlsl = CIGKV_SECTOR_GROUND.map((s) => `
+        {
+          float krD = distance(krXZ, vec2(${f(s.cx)}, ${f(s.cz)})) + krWobble;
+          float krW = smoothstep(${f(s.r + SECTOR_FEATHER_M / 2)}, ${f(s.r - SECTOR_FEATHER_M / 2)}, krD);
+          krTint = mix(krTint, vec3(${s.tint.map(f).join(', ')}), krW);
+          krRough = mix(krRough, ${f(s.rough)}, krW);
+          krDetail += (krNoise(krXZ / ${f(s.detailM)} + ${f(s.cx * .01)}) - 0.5) * ${f(s.detailAmp)} * krW;
+          krW_${s.id} = krW;
+        }`).join('');
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vMacroWorldPos;')
+      .replace('#include <worldpos_vertex>',
+        '#include <worldpos_vertex>\nvMacroWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vMacroWorldPos;
+        float krHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float krNoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+          return mix(mix(krHash(i), krHash(i + vec2(1.0, 0.0)), u.x),
+                     mix(krHash(i + vec2(0.0, 1.0)), krHash(i + vec2(1.0, 1.0)), u.x), u.y);
+        }
+        float krMacro(vec2 xz) {
+          return krNoise(xz / 64.0) * 0.62 + krNoise(xz / 23.0 + 17.31) * 0.38;
+        }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float krM = krMacro(vMacroWorldPos.xz);
+        diffuseColor.rgb *= ${(1 - strength).toFixed(3)} + krM * ${(strength * 2).toFixed(3)};
+        vec3 krWarm = vec3(1.0 + ${hueAmount.toFixed(3)}, 1.0, 1.0 - ${hueAmount.toFixed(3)});
+        vec3 krCool = vec3(1.0 - ${hueAmount.toFixed(3)}, 1.0, 1.0 + ${hueAmount.toFixed(3)});
+        diffuseColor.rgb *= mix(krCool, krWarm, smoothstep(0.25, 0.75, krM));
+        // A1 — chão por setor (SSOT CIGKV_SECTOR_GROUND em materials3d)
+        vec2 krXZ = vMacroWorldPos.xz;
+        float krWobble = (krNoise((krXZ + vec2(913.0, -471.0)) / 52.0) - 0.5) * 30.0;
+        vec3 krTint = vec3(1.0);
+        float krRough = 0.0;
+        float krDetail = 0.0;
+        float krW_patio = 0.0; float krW_proving = 0.0; float krW_parque = 0.0;
+        float krW_urbano = 0.0; float krW_terminal = 0.0;
+        ${sectorGlsl}
+        float krCheb = max(abs(krXZ.x), abs(krXZ.y)) + krWobble * 0.6;
+        float krWPer = smoothstep(${f(PERIMETER_IN_M)}, ${f(PERIMETER_OUT_M)}, krCheb) * 0.82;
+        krTint = mix(krTint, vec3(${CIGKV_PERIMETER_GROUND.tint.map(f).join(', ')}), krWPer);
+        krRough = mix(krRough, ${f(CIGKV_PERIMETER_GROUND.rough)}, krWPer);
+        krDetail += (krNoise(krXZ / ${f(CIGKV_PERIMETER_GROUND.detailM)} + 7.7) - 0.5)
+          * ${f(CIGKV_PERIMETER_GROUND.detailAmp)} * krWPer;
+        diffuseColor.rgb *= krTint * (1.0 + krDetail);
+        // gramática: sulcos do Pátio (anisotrópico diagonal)
+        vec2 krRut = mat2(0.825, -0.565, 0.565, 0.825) * krXZ;
+        diffuseColor.rgb *= 1.0 - krW_patio
+          * smoothstep(0.55, 0.85, krNoise(vec2(krRut.x / 3.2, krRut.y / 30.0))) * 0.10;
+        // gramática: poeira de desgaste do Proving
+        diffuseColor.rgb *= 1.0 + krW_proving
+          * smoothstep(0.58, 0.88, krNoise(krXZ / 21.0 + 3.1)) * 0.12;
+        // gramática: litter fino do Parque
+        diffuseColor.rgb *= 1.0 + krW_parque
+          * (krNoise(krXZ / 2.8 + 11.3) - 0.5) * 0.22;
+        // gramática: juntas de laje do Terminal (grade 6 m, quebrada)
+        vec2 krSlab = abs(fract(krXZ / 6.0) - 0.5);
+        float krJoint = smoothstep(0.465, 0.5, max(krSlab.x, krSlab.y))
+          * (0.30 + 0.70 * krNoise(krXZ / 17.0 + 5.9));
+        diffuseColor.rgb *= 1.0 - krW_terminal * krJoint * 0.20;
+        // umidade localizada (Parque/Urbano): roughness menor em manchas
+        float krWet = krW_parque * smoothstep(0.52, 0.82, krNoise(krXZ / 19.0 + 8.4))
+          + krW_urbano * smoothstep(0.48, 0.80, krNoise(krXZ / 15.0 + 2.2));
+        float krSectorRough = krRough - krWet * 0.10;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor * ${(1 - roughAmount).toFixed(3)}
+          + krMacro(vMacroWorldPos.xz + 41.7) * ${(roughAmount * 2).toFixed(3)}
+          + krSectorRough, 0.45, 1.0);`);
+  };
+  material.customProgramCacheKey = () => `kr-sector-ground-${strength}-${roughAmount}-${hueAmount}`;
+  material.userData.macroBreakup = { strength, roughAmount, hueAmount };
+  material.userData.sectorGround = { sectors: CIGKV_SECTOR_GROUND.map((s) => s.id), featherM: SECTOR_FEATHER_M };
+  return material;
+}

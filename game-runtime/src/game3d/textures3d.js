@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import {
   buildMicroDetailMaps, SURFACE_ENV_INTENSITY, derivedRoughness,
-  compensatedTint, applyMacroBreakup,
-} from './materials3d.js'; // F41 poros · B2 env/roughness/tint/macro
+  compensatedTint, applyMacroBreakup, applySectorGround,
+} from './materials3d.js'; // F41 poros · B2 env/roughness/tint/macro · A1 chão por setor
 
 // PRNG estável: a aparência procedural não pode mudar a cada reload ou entre
 // clientes. O estado é privado ao módulo e não participa da simulação/gameplay.
@@ -1108,14 +1108,20 @@ export function roofFamily({ base = '#6e6258', size = 256, variants = 4, seedPre
 
 // ---- terreno (terra/areia com grama seca) ----
 function groundCanvas() {
+  // A1 (2026-12-18) — canvas base regenerado no MESMO 512²: a auditoria
+  // leu "pegadas repetidas" — eram 620 pedrinhas com sombra dura + bump
+  // forte + speckle de alto contraste em tile de 17,6 m. Agora a massa é
+  // mancha larga e suave (a identidade vem do chão por setor no shader,
+  // materials3d), pedrinha é detalhe esparso sem sombra carimbada e o
+  // capim em leque carrega a leitura próxima.
   const [c, x] = canvas(512);
   x.fillStyle = '#6d5f45'; x.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 2600; i++) {
+  for (let i = 0; i < 1500; i++) {
     const r = random();
-    x.fillStyle = r < .5 ? `rgba(96,84,58,${.2 + random() * .3})`
-      : r < .8 ? `rgba(120,104,72,${.15 + random() * .3})`
-        : `rgba(84,92,52,${.12 + random() * .25})`; // manchas de grama seca
-    x.beginPath(); x.arc(random() * 512, random() * 512, 2 + random() * 22, 0, 7); x.fill();
+    x.fillStyle = r < .5 ? `rgba(96,84,58,${.10 + random() * .16})`
+      : r < .8 ? `rgba(122,106,74,${.08 + random() * .15})`
+        : `rgba(86,96,54,${.07 + random() * .14})`; // manchas de grama seca
+    x.beginPath(); x.arc(random() * 512, random() * 512, 6 + random() * 34, 0, 7); x.fill();
   }
   // pedrinhas
   for (let i = 0; i < 300; i++) {
@@ -1140,20 +1146,20 @@ function groundCanvas() {
   // pedrinhas com sombra, capim seco em leque, raízes finas e bolsões de
   // lama úmida com brilho frio. Campo de instrução em dia claro: terra
   // pisada e grama seca, nunca o musgo dominante da cidade fantasma.
-  for (let i = 0; i < 620; i++) {
-    const px = random() * 512, py = random() * 512, pr = .8 + random() * 2.8;
-    x.fillStyle = 'rgba(40,34,24,.46)';
+  for (let i = 0; i < 240; i++) {
+    const px = random() * 512, py = random() * 512, pr = .7 + random() * 1.9;
+    x.fillStyle = 'rgba(40,34,24,.20)';
     x.beginPath(); x.arc(px + pr * .5, py + pr * .55, pr, 0, 7); x.fill();
     x.fillStyle = `rgba(${126 + random() * 44},${112 + random() * 34},${88 + random() * 26},.72)`;
     x.beginPath(); x.arc(px, py, pr, 0, 7); x.fill();
   }
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 210; i++) {
     const gx = random() * 512, gy = random() * 512;
     for (let b = 0; b < 5; b++) {
       const dry = random() < .42;
       x.strokeStyle = dry
-        ? `rgba(${150 + random() * 34},${126 + random() * 26},${70 + random() * 18},${.34 + random() * .3})`
-        : `rgba(${62 + random() * 28},${96 + random() * 34},${42 + random() * 20},${.32 + random() * .3})`;
+        ? `rgba(${150 + random() * 34},${126 + random() * 26},${70 + random() * 18},${.20 + random() * .2})`
+        : `rgba(${62 + random() * 28},${96 + random() * 34},${42 + random() * 20},${.18 + random() * .2})`;
       x.lineWidth = .8 + random() * .7;
       x.beginPath(); x.moveTo(gx, gy);
       x.quadraticCurveTo(gx + (random() - .5) * 9, gy - 5 - random() * 7,
@@ -1161,10 +1167,10 @@ function groundCanvas() {
       x.stroke();
     }
   }
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < 26; i++) {
     const mx = random() * 512, my = random() * 512, mr = 7 + random() * 24;
     const g = x.createRadialGradient(mx, my, 1, mx, my, mr);
-    g.addColorStop(0, `rgba(48,44,34,${.2 + random() * .18})`);
+    g.addColorStop(0, `rgba(48,44,34,${.12 + random() * .12})`);
     g.addColorStop(.72, `rgba(62,58,42,${.1 + random() * .1})`);
     g.addColorStop(1, 'rgba(62,58,42,0)');
     x.fillStyle = g;
@@ -1172,7 +1178,7 @@ function groundCanvas() {
     x.fillStyle = `rgba(168,190,204,${.05 + random() * .07})`; // reflexo do céu claro na umidade
     x.beginPath(); x.arc(mx - mr * .22, my - mr * .24, mr * .34, 0, 7); x.fill();
   }
-  noise(x, 512, 0.09);
+  noise(x, 512, 0.055);
   return c;
 }
 export function groundTexture(repeat = 28, biome = null) { return tex(biomeGroundCanvas(biome), { repeat }); }
@@ -1195,7 +1201,8 @@ export function groundTexture(repeat = 28, biome = null) { return tex(biomeGroun
 // o chão inteiro lia branco-azulado. Canvas trocado p/ barro rachado + musgo
 // (zero triângulos, maior ganho visual da frente).
 export const GROUND_BIOMES = Object.freeze({
-  CIGKV:     Object.freeze({ rough: .95, strength: 1.5,  label: 'grama seca · terra · trilhas úmidas' }),
+  // A1: strength (normal) 1.5→.8 — relevo forte lia pegada/ondulação de água
+  CIGKV:     Object.freeze({ rough: .95, strength: .8,  label: 'grama seca · terra · trilhas úmidas' }),
   Barburhen: Object.freeze({ rough: .96, strength: 1.6,  label: 'barro rachado · musgo' }),
   Priadus:   Object.freeze({ rough: .97, strength: 1.7,  label: 'musgo · pântano' }),
   // CKESALTH REALISMO (12.3): o canvas era basalto quase-preto com fenda de
@@ -1492,7 +1499,7 @@ function biomeGroundCanvas(biome) {
 // Roughness derivada da luminância: barro úmido escuro reflete mais
 // (poça/lama encharcada), musgo claro é fosco. Sem mapa próprio o chão
 // inteiro tinha o mesmo brilho — metade do aspecto "pintado".
-function roughnessMapFromCanvas(srcCanvas) {
+function roughnessMapFromCanvas(srcCanvas, floor = .34) {
   // B2 — 128² em vez de 512²: roughness é baixa frequência (bilinear
   // suaviza) e a economia (~1,3 MB c/ mips) paga os roughnessMaps
   // derivados das construções sem estourar o teto low de 48 MB.
@@ -1507,7 +1514,7 @@ function roughnessMapFromCanvas(srcCanvas) {
       const i = ((y * step) * size + (x * step)) * 4;
       const lum = (src[i] * .299 + src[i + 1] * .587 + src[i + 2] * .114) / 255;
       const green = src[i + 1] > src[i] * 1.12;
-      const rough = Math.max(.34, Math.min(1, .42 + lum * .62 + (green ? .22 : 0)));
+      const rough = Math.max(floor, Math.min(1, .42 + lum * .62 + (green ? .22 : 0)));
       const o = (y * outSize + x) * 4;
       img.data[o] = img.data[o + 1] = img.data[o + 2] = rough * 255;
       img.data[o + 3] = 255;
@@ -1529,17 +1536,24 @@ export function groundMaterial(repeat = 28, tint = null, biome = null) {
     // plástico (metade do "pintado/Roblox" no primeiro quadro).
     // CKESALTH: a ondulação/crosta ganha relevo e a mancha de óleo reflete
     // rasante sob o sol alto (roughness derivada da luminância).
-    mat.roughnessMap = roughnessMapFromCanvas(c);
+    // A1 — piso de roughness do CIGKV: roughnessMap MULTIPLICA no three;
+    // o piso histórico .34/.42 virava roughness final ~.48 no chão inteiro
+    // = brilho de areia molhada sob o sol baixo (auditoria 2026-12-18).
+    // Piso .78 → final .74–.95: terra seca fosca, umidade só onde o chão
+    // por setor a declara (Parque/Urbano, no shader). Outros mundos: piso
+    // histórico intacto.
+    mat.roughnessMap = roughnessMapFromCanvas(c, biome === 'CIGKV' ? .78 : .34);
     mat.roughnessMap.repeat.set(repeat, repeat);
     mat.bumpMap = mat.map;
-    mat.bumpScale = biome === 'Barburhen' ? .55 : biome === 'Ckesalth' ? .5 : .42;
+    mat.bumpScale = biome === 'Barburhen' ? .55 : biome === 'Ckesalth' ? .5 : .16; // A1: bump .42 carimbava "pegada" no tile
     mat.userData.groundDetail = biome === 'Barburhen' ? 'barburhen-micro'
       : biome === 'Ckesalth' ? 'ckesalth-micro' : 'cigkv-micro';
   }
-  // B2 — anti-repetição macro do tile (56× em 984 m): ruído de mundo
-  // 64 m/23 m modula albedo+roughness, zero textura/draw novo. Só CIGKV
-  // nesta onda (os outros mundos têm cobertura modelada própria).
-  if (biome === 'CIGKV') applyMacroBreakup(mat, { strength: .13, roughAmount: .1 });
+  // B2 — anti-repetição macro do tile (56× em 984 m) + A1 — chão por
+  // setor (tint/gramática/roughness por distrito e perímetro, transição
+  // ondulada): mesmo onBeforeCompile, zero textura/draw/tri novo. Só
+  // CIGKV (os outros mundos têm cobertura modelada própria).
+  if (biome === 'CIGKV') applySectorGround(mat, { strength: .13, roughAmount: .1 });
   return mat;
 }
 
@@ -2342,6 +2356,9 @@ export function wornPlazaMaterial(repeat = 7) {
     const m = pbr(roadCanvas(false, true, { lanes: false }),
       { repeat, rough: .9, strength: 1.75, roughVar: .42 });
     m.userData.lanes = false;
+    // A1 — quebra macro na praça: sem ela o repeat maior só trocaria
+    // ladrilho gigante por grade repetida (auditoria 2026-12-18, pose 02)
+    applyMacroBreakup(m, { strength: .16, roughAmount: .12 });
     return m;
   });
 }
