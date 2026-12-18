@@ -191,10 +191,12 @@ test('Fase B Priadus · posições canônicas (iguais em toda seed) e animadores
   const { high } = priadusScenes();
   const poi = worldPos(high, high.getObjectByName('priadus-vitrine-templo-antigo'));
   const lake = worldPos(high, high.getObjectByName('priadus-vitrine-lago'));
-  // corredor spawn→centro: templo along 60/lateral +15, lago along 38/lateral -24
-  // Fase 12.2: spawn 5× (-179, 280); offsets do corredor intactos
-  assert.ok(Math.abs(poi.x - -134.0) < 1.5 && Math.abs(poi.z - 237.5) < 1.5,
-    `POI em (-134, 237.5) ±1.5, não por rng (${poi.x.toFixed(1)}, ${poi.z.toFixed(1)})`);
+  // corredor spawn→centro: templo along 62/lateral +2, lago along 38/lateral -24
+  // Fase 12.2: spawn 5× (-179, 280). Fase 10: templo saiu de along 60/+15
+  // (17,0° fora do eixo do slot real, score 60) p/ o eixo do desembarque;
+  // invariante do pin é o mesmo: posição canônica fixa, não por rng.
+  assert.ok(Math.abs(poi.x - -143.9) < 1.5 && Math.abs(poi.z - 228.8) < 1.5,
+    `POI em (-143.9, 228.8) ±1.5, não por rng (${poi.x.toFixed(1)}, ${poi.z.toFixed(1)})`);
   assert.ok(Math.abs(lake.x - -178.7) < 1.5 && Math.abs(lake.z - 235.1) < 1.5,
     `lago da vitrine em (-178.7, 235.1) ±1.5 (${lake.x.toFixed(1)}, ${lake.z.toFixed(1)})`);
   // animadores (água, pulso de esporos, chamas dos braseiros) sem NaN
