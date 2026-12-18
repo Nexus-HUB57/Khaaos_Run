@@ -128,7 +128,7 @@ test('fase5 sim: com spectate a partida continua após a eliminação e termina 
   }
   assert.equal(s.over, true, 'matchEnd chega com o desfecho do ring');
   assert.ok(matchEnd, 'evento matchEnd emitido');
-  assert.ok(['time', 'last_alive'].includes(matchEnd.reason));
+  assert.ok(['extraction_complete', 'extraction_failed', 'no_survivors'].includes(matchEnd.reason), `desfecho via extração (${matchEnd.reason})`);
   assert.ok(matchEnd.winner, `matchEnd traz o vencedor (${matchEnd.winner})`);
   assert.ok(matchEnd.placement >= 2, `matchEnd preserva a posição do jogador (#${matchEnd.placement})`);
 });
@@ -205,16 +205,22 @@ test('fase5 room: humano eliminado permanece na sala e a partida segue até o ú
   const specSnap = room.snapshot('p1');
   assert.equal(specSnap.over, false);
   assert.ok(specSnap.others.filter((o) => o.isBot && o.alive).length >= 2, 'bots ainda vivos visíveis');
-  // encerra por último vivo: elimina todos os bots menos um
+  // último vivo NÃO encerra: abre a extração (Lucas 2026-12-18); a janela
+  // fechando sem o bot extrair encerra com matchEnd p/ o espectador.
   for (let i = 1; i < room.bots.length; i++) room.bots[i].alive = false;
+  room.bots[0].x = 300; room.bots[0].z = 300; // longe do pátio
   room.input('p1', blank({ seq: seq++ }));
   room.tick(DT);
-  assert.equal(room.state, 'FINISHED', 'encerra com o último operativo vivo');
+  assert.equal(room.state, 'IN_PROGRESS', 'último vivo abre extração, não encerra');
+  assert.ok(room.extraction?.active);
+  room.extraction.remaining = 0.01;
+  room.tick(DT); room.tick(DT);
+  assert.equal(room.state, 'FINISHED', 'janela de extração fechada encerra');
   const events = room.drainEvents('p1');
   const matchEnd = events.find((e) => e.type === 'matchEnd');
   assert.ok(matchEnd, 'matchEnd entregue ao espectador');
   assert.equal(matchEnd.reason, 'last_alive');
-  assert.ok(matchEnd.winner, `matchEnd nomeia o vencedor (${matchEnd.winner})`);
+  assert.equal(matchEnd.winner, null, 'bot que não extraiu não vence');
 });
 
 test('fase5 room: sala vazia (todos desconectaram) encerra para liberar recursos', () => {

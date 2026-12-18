@@ -395,9 +395,10 @@ test('room3d: MP-ZEX-07 fim de partida cancela todos os canais sem XP nem reserv
   room.tick(DT);
   assert.ok(p1.zexChannel);
 
-  room.time = 0.05; // relógio da partida encerra com canalização em curso
+  room.time = 0.05; // relógio zera com canalização em curso → abre a extração
   room.tick(DT);
-  assert.equal(room.state, 'FINISHED');
+  assert.equal(room.state, 'IN_PROGRESS', 'extração aberta, sala não encerra no relógio');
+  assert.ok(room.extraction?.active);
   assert.equal(p1.zexChannel, null, 'fim de partida cancela o canal');
   assert.equal(t.active, true, 'terminal não é consumido pelo cancelamento');
   assert.equal(t.channelerId, null, 'nenhuma reserva órfã após o match_end');
@@ -469,28 +470,36 @@ test('room3d: remoção de jogador emite killfeed e limpa eventos', () => {
   assert.ok(events.some((e) => e.type === 'killfeed' && e.killer === 'CONEXÃO'));
 });
 
-test('room3d: vitória por tempo e encerramento da sala', () => {
+test('room3d: relógio zero abre extração; vitória só de quem o drone retira', () => {
   const room = makeRoom({ humans: 2, botFill: 2 });
   room.start('p1', 'belt');
   disembarcarSala(room, 'p1'); // Task 53 — protocolo do trem cumprido antes do teste
+  for (const h of room.humans.values()) { h.x = 0; h.z = 0; } // pátio Nexus
+  for (const b of room.bots) b.alive = false;
   room.time = 0.02;
   room.tick(DT);
+  assert.equal(room.state, 'IN_PROGRESS', 'não encerra no relógio zero');
+  for (let i = 0; i < 120 && room.state === 'IN_PROGRESS'; i++) room.tick(DT);
   assert.equal(room.state, 'FINISHED');
   const s = room.snapshot('p1');
   assert.equal(s.over, true);
-  assert.ok(s.events.some((e) => e.type === 'victory'));
+  assert.ok(s.events.some((e) => e.type === 'victory' && e.extracted === true));
   assert.ok(s.events.some((e) => e.type === 'matchEnd'));
 });
 
-test('room3d: partida termina quando só resta um ator vivo', () => {
+test('room3d: último ator vivo abre extração em vez de encerrar', () => {
   const room = makeRoom({ humans: 1, botFill: 3 });
   room.start('p1', 'belt');
   disembarcarSala(room, 'p1'); // Task 53 — protocolo do trem cumprido antes do teste
   const p = room.humans.get('p1');
   for (const b of room.bots) b.alive = false;
   room.tick(DT);
+  assert.equal(room.state, 'IN_PROGRESS', 'último sobrevivente vai para a extração');
+  assert.ok(room.extraction?.active && room.extraction.reason === 'last_alive');
+  p.x = 0; p.z = 0; // pátio Nexus
+  for (let i = 0; i < 120 && room.state === 'IN_PROGRESS'; i++) room.tick(DT);
   assert.equal(room.state, 'FINISHED');
-  assert.ok(p.alive);
+  assert.equal(p.extractedOut, true);
 });
 
 // ---------- validateInput3D ----------

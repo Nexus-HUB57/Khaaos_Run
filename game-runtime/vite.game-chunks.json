@@ -90,5 +90,6 @@
   "priadusSwamp3d.js": "game-pack-01",
   "priadusSwampPlan.js": "game-pack-01",
   "trainingGroundPlan.js": "game-pack-02",
-  "blindTest3d.js": "game-pack-02"
+  "blindTest3d.js": "game-pack-02",
+  "extraction3d.js": "game-pack-02"
 }

@@ -34,6 +34,7 @@ export class Sim3DView {
     this.aliveCount = 1;
     this.squad = false; // Fase 7 — ativado quando o snapshot traz squads (salas privadas)
     this.ring = { ...OFFLINE_RING };
+    this.extraction = null; // fase de extração autoritativa (snapshot)
     this.player = this.#placeholderPlayer();
     this.bots = [];
     this.loot = [];
@@ -74,6 +75,7 @@ export class Sim3DView {
     this.aliveCount = s.aliveCount ?? this.aliveCount;
     this.squad = !!(s.player?.squad || (s.others ?? []).some((o) => o.squad)); // Fase 7
     if (s.ring) this.ring = { ...s.ring };
+    this.extraction = s.extraction ?? null;
     if (s.player) this.player = s.player;
     if (s.others) this.bots = s.others;
     if (s.loot) this.loot = s.loot;

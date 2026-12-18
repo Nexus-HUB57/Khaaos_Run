@@ -57,7 +57,9 @@ import { DamageNumbers3D } from './damageNumbers3d.js'; // Fase 27 — números 
 import { TACTICAL_HOTKEY } from './tacticalmap3d.js'; // Fase 40 — hotkey do mapa tático (fonte única)
 import { SeededRng } from '../shared/rng.js'; // Fase 18 — rng determinístico do FX de combate
 import { refreshPojStrip, refreshPatenteChip } from './pojstrip.js'; // Fase 9 (fix) — painel POJ também no modo local
-import { createDragFireGuard } from './dragFireGuard.js'; // arrasto-disparo — arrastar p/ olhar não vira rajada (desktop)
+import { createDragFireGuard } from './dragFireGuard.js';
+import { dronePose, EXTRACTION, extractionZoneFor } from './extraction3d.js';
+import { krFlagMaterial } from './krLogoFlag3d.js'; // bandeira KR oficial (#575) no pátio de extração // extração por drones: pose pura do canal // arrasto-disparo — arrastar p/ olhar não vira rajada (desktop)
 import { createPostureButton, postureInput, weaponSlotForTap, interactPromptText, POSTURE_LABEL } from './touchControls3d.js'; // comandos mobile estilo FreeFire
 import { populateBootSelectors, bindBootEntry, showBootError, setBootStatus } from './boot3d.js'; // boot vivo: seletores/botões antes do mundo (2026-12-15)
 
@@ -150,6 +152,8 @@ export class Game3D {
     this.wallMeshes = new Map();      // id → mesh
     this.wallPositions = new Map();   // Fase 21 — id → última posição conhecida (decal de glooDown)
     this.parachutes = new Map();      // actorId → { chute, group }
+    this.extractionDrones = new Map(); // actorId → grupo do drone de extração
+    this.extractionPad = null;         // visual do pátio (disco + feixe) da fase
     this.doorBrokenFx = new Set();    // Fase 25 — portas já com FX de quebra tocado
     this.shake = 0;                   // tremor de câmera (explosões)
     // Fase 5 — espectador + agachamento
@@ -1651,6 +1655,18 @@ export class Game3D {
   // + add/remove são baratos, mas evitados por frame).
   applyGearVisuals() {
     if (!this.sim) return;
+    const active = !!ext?.active;
+    const beamMesh = this.extractionPad.getObjectByName('extractionBeam');
+    if (beamMesh) beamMesh.material.opacity = active ? 0.22 : 0.06;
+    const discMesh = this.extractionPad.getObjectByName('extractionDisc');
+    if (discMesh) discMesh.material.opacity = active ? 0.24 : 0.08;
+    const flagMesh = this.extractionPad.getObjectByName('extractionFlag');
+    if (flagMesh) flagMesh.rotation.y = Math.sin(performance.now() / 700) * 0.18;
+    if (!active) {
+      for (const [, g] of this.extractionDrones) this.scene.remove(g);
+      this.extractionDrones.clear();
+      return;
+    }
     const actors = [this.sim.player, ...(this.sim.bots ?? [])];
     for (const a of actors) {
       if (!a?.gear) continue;
@@ -1787,6 +1803,100 @@ export class Game3D {
     }
     for (const [id, pc] of this.parachutes) {
       if (!seen.has(id)) { pc.chute.parent?.remove(pc.chute); this.parachutes.delete(id); }
+    }
+  }
+
+  // Extração por drones (Lucas 2026-12-18): pátio no último círculo da
+  // Safe Zone (disco + anel + feixe de luz na cor do mundo) e um drone
+  // leve por operativo em canal — desce, engata e sobe com ele (dronePose
+  // pura). Poucos meshes, sem textura: Low leve.
+  syncExtraction() {
+    const ext = this.sim.extraction;
+    // A bandeira KR é marco permanente do pátio (Lucas: "quero uma bandeira
+    // lá") — visível na aproximação mesmo antes da fase abrir; disco/feixe
+    // acendem forte quando a extração abre.
+    const zone = ext?.zone ?? extractionZoneFor(this.scenario);
+    if (!this.extractionPad) {
+      const pad = new THREE.Group();
+      const disc = new THREE.Mesh(
+        new THREE.CircleGeometry(zone.padRadius, 40),
+        new THREE.MeshBasicMaterial({ color: zone.color, transparent: true, opacity: 0.16, depthWrite: false }),
+      );
+      disc.rotation.x = -Math.PI / 2; disc.position.y = 0.06;
+      const rim = new THREE.Mesh(
+        new THREE.RingGeometry(zone.padRadius - 0.5, zone.padRadius, 40),
+        new THREE.MeshBasicMaterial({ color: zone.color, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }),
+      );
+      rim.rotation.x = -Math.PI / 2; rim.position.y = 0.08;
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.2, 2.4, 42, 12, 1, true),
+        new THREE.MeshBasicMaterial({ color: zone.color, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide }),
+      );
+      beam.position.y = 21;
+      beam.name = 'extractionBeam';
+      disc.name = 'extractionDisc';
+      // Bandeira KR oficial no pátio: mastro de 7 m + tecido 3,2×2 m com o
+      // material do #575 (logo não espelha no verso). Marco de leitura da
+      // extração, sem colisor novo e sem remover marco algum.
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.07, 0.09, 7, 8),
+        new THREE.MeshStandardMaterial({ color: '#3a3f47', roughness: 0.55, metalness: 0.6 }),
+      );
+      pole.position.set(zone.padRadius * 0.55, 3.5, 0);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2, 8, 1), krFlagMaterial());
+      flag.name = 'extractionFlag';
+      flag.position.set(zone.padRadius * 0.55 + 1.62, 5.9, 0);
+      pad.add(disc, rim, beam, pole, flag);
+      pad.position.set(zone.x, 0, zone.z);
+      propagateNoCull(pad);
+      this.scene.add(pad);
+      this.extractionPad = pad;
+    }
+    const actors = [this.sim.player, ...(this.sim.bots ?? [])];
+    const seen = new Set();
+    for (const a of actors) {
+      if (!a || !(a.extractT > 0) || a.extractedOut) continue;
+      seen.add(a.id);
+      let drone = this.extractionDrones.get(a.id);
+      if (!drone) {
+        drone = new THREE.Group();
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(1.5, 0.35, 1.5),
+          new THREE.MeshStandardMaterial({ color: '#2b2f36', roughness: 0.6, metalness: 0.4 }),
+        );
+        drone.add(body);
+        for (const [rx, rz] of [[-0.95, -0.95], [0.95, -0.95], [-0.95, 0.95], [0.95, 0.95]]) {
+          const rotor = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.42, 0.42, 0.05, 12),
+            new THREE.MeshBasicMaterial({ color: zone.color, transparent: true, opacity: 0.55 }),
+          );
+          rotor.position.set(rx, 0.22, rz);
+          drone.add(rotor);
+        }
+        const cable = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.03, 0.03, 1, 5),
+          new THREE.MeshBasicMaterial({ color: '#e8e3d5' }),
+        );
+        cable.name = 'cable';
+        drone.add(cable);
+        propagateNoCull(drone);
+        this.scene.add(drone);
+        this.extractionDrones.set(a.id, drone);
+      }
+      const pose = dronePose((a.extractT ?? 0) / EXTRACTION.channelSeconds);
+      drone.position.set(a.x, (a.y ?? 0) + pose.droneY, a.z);
+      drone.rotation.y += 0.04;
+      const cable = drone.getObjectByName('cable');
+      if (cable) {
+        cable.scale.y = Math.max(0.1, pose.cable);
+        cable.position.y = -pose.cable / 2;
+      }
+      // operativo sobe com o drone na segunda metade do canal
+      const op = a.id === 'player' || a === this.sim.player ? this.playerOp : this.botOps.get(a.id)?.op;
+      if (op?.group && pose.actorLift > 0) op.group.position.y = (a.y ?? 0) + pose.actorLift;
+    }
+    for (const [id, g] of this.extractionDrones) {
+      if (!seen.has(id)) { this.scene.remove(g); this.extractionDrones.delete(id); }
     }
   }
 
@@ -2129,6 +2239,7 @@ export class Game3D {
     // Fase 4 — arremessáveis + paraquedas compartilham o mesmo contrato offline/online
     this.syncThrowables(dt);
     this.syncParachutes();
+    this.syncExtraction();
   }
 
   updateRing() {
@@ -2957,6 +3068,17 @@ export class Game3D {
           this.effects.impact(new THREE.Vector3(e.x, (e.y ?? 2) + .3, e.z), 'glass');
           break;
         }
+        case 'extractionOpen': {
+          this.hud.setMatchStatus('EXTRAÇÃO ABERTA');
+          this.hud.feed('EXTRAÇÃO', `${e.reason === 'time' ? 'O relógio zerou' : 'Resta um sobrevivente'} — siga para ${e.zone.name} (${e.zone.sector}), marcada com KR no mapa. O drone retira quem chegar ao pátio.`, 'warn');
+          break;
+        }
+        case 'actorExtracting':
+          if (e.id === 'player' || e.id === this.sim.player?.id) this.hud.feed('EXTRAÇÃO', 'Drone descendo — fique no pátio!', 'warn');
+          break;
+        case 'actorExtracted':
+          this.hud.feed('EXTRAÇÃO', `${e.name} foi retirado pelo drone.`, 'good');
+          break;
         case 'victory': this.#endMatch(true, e); break;
         case 'matchEnd': this.#endMatch(false, { kills: p.kills, xp: p.xp, krc: p.krc, ...e, killer: this.killer ?? e.killer ?? null }); break;
         case 'eliminated': this.enterSpectate(e); break;
