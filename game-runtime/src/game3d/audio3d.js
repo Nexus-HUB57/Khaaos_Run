@@ -176,6 +176,7 @@ export class GameAudio {
   stopMusic() { return this.music.stop(); }
   toggleMusicMute() { return this.music.toggleMute(); }
   setMusicVolume(v) { return this.music.setVolume(v); }
+  duckMusic(ms, factor) { return this.music.duckFor(ms, factor); } // voz do Marechal
 
   // ---------- Fase 19 — mixagem de volume (KR_AUDIO_*) ----------
   /**
