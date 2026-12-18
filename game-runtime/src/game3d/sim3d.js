@@ -5,7 +5,7 @@
 import { SeededRng } from '../shared/rng.js';
 import { WEAPONS, rollLoot, weaponSockets, ATTACHMENT_COMPAT } from '../shared/weapons.js';
 import { buildWorldLayout } from './layout3d.js';
-import { valeHeightAt } from './valeMirantePlan.js'; // Vale F1 — altura única do CIGKV (pack-02, como layout3d)
+import { valeSurfaceHeightAt } from './valeMirantePlan.js'; // Vale F1 — altura única do CIGKV (pack-02, como layout3d)
 import { deriveSolidColliders, relocateStructuresFromSlots } from './colliders3d.js'; // colisão sólida SSOT (dressing/props/heróis/estação/mobília)
 // Fase 24 — interiores acessíveis: colliders ocos + floors pisáveis vêm do MESMO
 // plano determinístico da casca visual (interiors3d) — porta que se atravessa é
@@ -512,13 +512,13 @@ export function standableTop(box) {
   return box.yMax;
 }
 /**
- * Altura do SOLO do mundo (Vale F1): no CIGKV é valeHeightAt — a mesma
- * função da malha do terreno; nos demais mundos, o plano y=0 histórico.
+ * Altura do SOLO do mundo (Vale F1): no CIGKV é valeSurfaceHeightAt —
+ * a triangulação exata do patch visual; nos demais mundos, y=0.
  * Jogador, bots, predição e sala autoritativa leem daqui via
  * supportAt/landingHeight/stepActorMovement (paridade por construção).
  */
 export function groundHeightAt(world, x, z) {
-  return world?.scenarioId === 'CIGKV' ? valeHeightAt(x, z) : 0;
+  return world?.scenarioId === 'CIGKV' ? valeSurfaceHeightAt(x, z) : 0;
 }
 function colliderSupportAt(world, x, z, y) {
   let sup = groundHeightAt(world, x, z);
@@ -796,13 +796,17 @@ export function stepActorMovement(a, input, dt, world) {
   }
   const lim = (world?.size ?? WORLD.size) / 2 - 2; // Fase 12 — clamp do mundo (CIGKV ±445); `world` é o parâmetro — `stepActorMovement` é função avulsa, `this` é undefined em ESM
   a.x = clamp(nx, -lim, lim); a.z = clamp(nz, -lim, lim);
-  // Vale F1 — penhasco honesto: no chão, o ator não sobe relevo mais
-  // íngreme que um degrau por passo (rotas Sul/Leste sobem ≤19° = poucos
-  // cm/tick; a face Norte/Oeste pediria metros/tick e bloqueia como
-  // parede de rocha, sem parede invisível). No ar vale o pouso varrido;
-  // vault/mantle seguem só sobre colliders (sem terceira rota).
-  if (a.onGround && !a.dropPhase && groundHeightAt(world, a.x, a.z) - a.y > STEP_UP) {
-    a.x = oldX; a.z = oldZ;
+  // Vale F1 — penhasco honesto por INCLINAÇÃO (correção areia-movediça):
+  // no chão, o ator não sobe relevo mais íngreme que 0,55 (≈29°) em
+  // NENHUMA velocidade — a regra antiga (>STEP_UP por passo) deixava
+  // subir a face Norte/Oeste agachado, em passos curtos. Rotas Sul/
+  // Leste sobem ≤0,34; faces Norte/Oeste ≥0,76. Sem parede invisível:
+  // é a própria encosta que barra. Vault/mantle seguem só sobre
+  // colliders (sem terceira rota).
+  if (a.onGround && !a.dropPhase) {
+    const stepDist = Math.hypot(a.x - oldX, a.z - oldZ);
+    const rise = groundHeightAt(world, a.x, a.z) - a.y;
+    if (rise > stepDist * 0.55 + 0.005) { a.x = oldX; a.z = oldZ; }
   }
   if (Number.isFinite(a.abilityDistanceBudget)) {
     a.abilityDistanceBudget = Math.max(0, a.abilityDistanceBudget - Math.hypot(a.x - oldX, a.z - oldZ));

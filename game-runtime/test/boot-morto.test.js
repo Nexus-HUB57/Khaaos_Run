@@ -108,7 +108,7 @@ test('HUD retrato: sem chips duplicados sobre o cluster touch (prova G100)', () 
   const css = readFileSync(resolve(here, '../src/game3d/styles3d.css'), 'utf8');
   const portrait = css.slice(css.indexOf('@media (pointer: coarse) and (orientation: portrait)'));
   assert.match(portrait, /\.throwables-row, \.ability-chip \{ display: none; \}/);
-  assert.match(portrait, /\.minimap-frame canvas \{ width: 104px/);
+  assert.match(portrait, /\.minimap-frame canvas \{ width: 88px/);
 });
 
 test('boot morto: boot3d.js no shell leve e BOOT_SCENARIOS espelha o cânone', () => {

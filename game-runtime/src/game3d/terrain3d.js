@@ -23,7 +23,7 @@
 import * as THREE from 'three';
 import { groundMaterial } from './textures3d.js';
 import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo
-import { valeHeightAt, VALE_F1_PLAN } from './valeMirantePlan.js'; // Vale F1 — altura única do CIGKV
+import { valeHeightAt, valeSurfaceHeightAt, VALE_F1_PLAN } from './valeMirantePlan.js'; // Vale F1 — altura única do CIGKV
 
 // ---- perfis por cenário ----
 const FLAT = 197;            // chebyshev na escala 1×: jogo 100% plano até aqui (clamp sim = 198)
@@ -77,7 +77,8 @@ export function terrainHeightAt(x, z, scenarioId = 'CIGKV') {
   // usa p/ suporte/pouso. Fora da elipse valeHeightAt = 0 (spawn/distritos
   // intactos). Demais mundos mantêm o plano y=0 histórico.
   if (scenarioId === 'CIGKV' && cheb <= flat) {
-    const hv = +valeHeightAt(x, z).toFixed(3);
+    // superfície triangulada do patch (suporte/ancoragem = olho)
+    const hv = +valeSurfaceHeightAt(x, z).toFixed(3);
     return hv === 0 ? 0 : hv; // nunca -0
   }
   if (cheb <= flat) return 0;
@@ -148,6 +149,24 @@ export function buildTerrain(scenario, { segments = 96 } = {}) {
     const [r, g, b] = terrainTint(h, x, z, scenario.id);
     colors[i * 3] = r; colors[i * 3 + 1] = g; colors[i * 3 + 2] = b;
   }
+  // Correção areia-movediça: a malha global (célula ~45 m no Low) não
+  // triangula sob o patch do vale — uma face global entre o platô e o
+  // fundo passava até 8,77 m ACIMA da superfície jogável e engolia o
+  // jogador. Faces inteiras dentro do retângulo do patch saem; as que
+  // cruzam a borda ficam (cobrem a costura, altura ~0 ali).
+  if (scenario.id === 'CIGKV' && geo.index) {
+    const R = VALE_F1_PLAN.patch;
+    const idx = geo.index.array;
+    const kept = [];
+    for (let f = 0; f < idx.length; f += 3) {
+      const inside = [0, 1, 2].every((k) => {
+        const vx = pos.getX(idx[f + k]), vz = pos.getZ(idx[f + k]);
+        return vx > R.minX && vx < R.maxX && vz > R.minZ && vz < R.maxZ;
+      });
+      if (!inside) kept.push(idx[f], idx[f + 1], idx[f + 2]);
+    }
+    geo.setIndex(kept);
+  }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   // F49 — a bioma vive na TEXTURA (canvas próprio por mundo); o groundTint do
@@ -172,9 +191,10 @@ export function buildTerrain(scenario, { segments = 96 } = {}) {
 
 /**
  * Patch local do vale (F1): malha fina só onde o relevo jogável existe
- * (espaçamento ~6 m no Low contra ~27 m da malha global financiada),
- * deslocada pela MESMA valeHeightAt da sim — visual e colisão coincidem
- * dentro da resolução da malha. 1 draw, material/textura do terreno.
+ * (grade única 48×52, ~5,5 m/célula, em todos os tiers), vértices na
+ * valeHeightAt analítica e suporte da sim na triangulação desta malha
+ * (valeSurfaceHeightAt) — visual e colisão coincidem EXATAMENTE.
+ * 1 draw, material/textura do terreno.
  */
 export function buildValeTerrainPatch(scenario, tier = 'low', sharedMaterial = null) {
   if (scenario.id !== 'CIGKV') return null;

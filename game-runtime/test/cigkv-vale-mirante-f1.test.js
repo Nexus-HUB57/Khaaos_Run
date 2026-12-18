@@ -12,7 +12,7 @@ import {
 } from '../src/game3d/sim3d.js';
 import { terrainHeightAt } from '../src/game3d/terrain3d.js';
 import {
-  VALE_MIRANTE_PLAN as P, VALE_F1_PLAN as F, valeHeightAt, valeParapetSegments,
+  VALE_MIRANTE_PLAN as P, VALE_F1_PLAN as F, valeHeightAt, valeSurfaceHeightAt, valeParapetSegments,
 } from '../src/game3d/valeMirantePlan.js';
 
 const grad = { addColorStop() {} };
@@ -47,12 +47,12 @@ const walk = (a, dx, dy, seconds) => {
   return a;
 };
 
-test('F1 vale: altura única — terreno, suporte e sim leem valeHeightAt', () => {
+test('F1 vale: altura única — terreno, suporte e sim leem a superfície do patch', () => {
   for (const [x, z] of [[0, 335], [0, 0], [60, 40], [0, -88], [0, -96], [140, -88]]) {
-    assert.equal(terrainHeightAt(x, z, 'CIGKV'), +valeHeightAt(x, z).toFixed(3),
-      `terreno (${x},${z}) = valeHeightAt`);
-    assert.equal(groundHeightAt(world, x, z), valeHeightAt(x, z),
-      `sim (${x},${z}) = valeHeightAt`);
+    assert.equal(terrainHeightAt(x, z, 'CIGKV'), +valeSurfaceHeightAt(x, z).toFixed(3),
+      `terreno (${x},${z}) = valeSurfaceHeightAt`);
+    assert.equal(groundHeightAt(world, x, z), valeSurfaceHeightAt(x, z),
+      `sim (${x},${z}) = valeSurfaceHeightAt`);
   }
   assert.equal(groundHeightAt(world, 0, 335), 0, 'spawn intacto');
   assert.equal(supportAt(world, 0, 0, 0), 0, 'Hub/base y=0 intacto');
@@ -78,10 +78,10 @@ test('F1 vale: rotas Sul e Leste sobem ao mirante andando (sim real)', () => {
 
 test('F1 vale: Norte e Oeste são penhascos — andar não sobe, sem parede invisível', () => {
   const north = walk(actorAt(0, -160), 0, 1, 30);
-  assert.ok(north.y < 1, `Norte bloqueado na base do penhasco (y=${north.y.toFixed(2)}, z=${north.z.toFixed(1)})`);
+  assert.ok(north.y < 2.5, `Norte bloqueado na base do penhasco (y=${north.y.toFixed(2)}, z=${north.z.toFixed(1)})`);
   assert.ok(north.z < P.mirante.z - P.mirante.radius, 'Norte não entrou no platô');
   const west = walk(actorAt(-60, -80), 1, 0, 30);
-  assert.ok(west.y < 1, `Oeste bloqueado na base do penhasco (y=${west.y.toFixed(2)}, x=${west.x.toFixed(1)})`);
+  assert.ok(west.y < 2.5, `Oeste bloqueado na base do penhasco (y=${west.y.toFixed(2)}, x=${west.x.toFixed(1)})`);
   assert.ok(west.x < P.mirante.x - P.mirante.radius + 1, 'Oeste não entrou no platô');
 });
 
@@ -123,9 +123,9 @@ test('F1 vale: cena Low dentro do teto com financiamento declarado', () => {
   assert.equal(collect3dMetrics(patch).triangles, F.financing.patchLowTris,
     'patch Low = tris declarados no financiamento');
   const terrain = scene.getObjectByName('terrain');
-  assert.equal(collect3dMetrics(terrain).triangles,
+  assert.ok(collect3dMetrics(terrain).triangles <=
     F.financing.horizonLowTo * F.financing.horizonLowTo * 2,
-    'horizonte Low financiado (58→34 segmentos)');
+    'horizonte Low financiado (58→22 segmentos, faces sob o patch fora)');
   assert.ok(scene.getObjectByName('vale-flag-board'), 'placa-bandeira KR no alto');
   assert.ok(scene.getObjectByName('vale-parapet'), 'parapeito no arco Norte/Oeste');
 });

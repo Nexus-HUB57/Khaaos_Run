@@ -81,6 +81,6 @@ test('HUD retrato sem duplicação nem sobreposição (contrato CSS)', () => {
   assert.match(portrait, /\.weapon-panel \.throwables-row, \.weapon-panel \.ability-chip \{ display: none; \}/,
     'chips duplicados somem em retrato');
   assert.match(portrait, /\.touch-actions \{[^}]*bottom: 132px/, 'cluster acima do painel da arma');
-  assert.match(portrait, /\.minimap-frame canvas \{ width: 104px/, 'minimapa menor, fora do cluster');
+  assert.match(portrait, /\.minimap-frame canvas \{ width: 88px/, 'minimapa menor, fora do cluster');
   assert.match(css, /\.tbtn\[data-count\]::after/, 'contagem vive no botão circular');
 });
