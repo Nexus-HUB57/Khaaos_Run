@@ -274,6 +274,7 @@ test('Fase 3 · outros mundos intactos (contagens pinadas)', () => {
     // F1 cânone RTF (#569): Armory Hub + arco + placas nomeadas no CIGKV.
     armoryHub: 1, hubHoloPanels: 8, hubSign: 1, khaaosVilleArch: 1, sectorSigns: 4, perimeterSigns: 8,
     // Frente B (2026-12-17): trincheiras do CIGKV (6 linhas × 3 materiais).
+    trainingGround: 1, trainingTargets: 8, trainingLanes: 4,
     trenchLines: 6, trenchDraws: 18, trenchTris: 540,
   });
   // Contagens dos outros mundos = main atual (Fase 4a Priadus: heróis do

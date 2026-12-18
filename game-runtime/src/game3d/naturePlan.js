@@ -12,6 +12,7 @@ import { SeededRng } from '../shared/rng.js';
 import { linearScaleFor } from './safeZone.js';
 import { canopyTint } from './detail3d.js';
 import { CIGKV_TRENCH_PLAN, trenchAxisDistance } from './trenchPlan.js'; // Frente B — reserva das trincheiras
+import { inTrainingGround } from './trainingGroundPlan.js'; // Frente C — campo de treinamento reservado
 
 // Paletas de copa por mundo (mesmas do world3d — tint por instância).
 export const CANOPY_PALETTES = {
@@ -87,7 +88,7 @@ export function naturePlacements(layout, scenario) {
   let guard = 0;
   while (treeSpots.length < counts.trees && guard++ < Math.max(600, counts.trees * 6)) {
     const x = (rng.next() - .5) * span, z = (rng.next() - .5) * span;
-    if (!free(x, z) || !districtClear(x, z) || !trenchClear(x, z) || treeSpots.some((p) => Math.hypot(x - p.x, z - p.z) < treeSpacing)) continue;
+    if (!free(x, z) || !districtClear(x, z) || !trenchClear(x, z) || (scenario?.id === 'CIGKV' && inTrainingGround(x, z, 2)) || treeSpots.some((p) => Math.hypot(x - p.x, z - p.z) < treeSpacing)) continue;
     const s = .8 + rng.next() * .7;
     treeSpots.push({
       x, y: 0, z, s,
@@ -104,7 +105,7 @@ export function naturePlacements(layout, scenario) {
     const [x, z] = barburhen && bushSpots.length < counts.bushes * .62
       ? focusPoint(span)
       : [(rng.next() - .5) * (span - 12), (rng.next() - .5) * (span - 12)];
-    if (!free(x, z, 2.5) || !trenchClear(x, z) || (!barburhen && !districtClear(x, z, 3))) continue;
+    if (!free(x, z, 2.5) || !trenchClear(x, z) || (!barburhen && !districtClear(x, z, 3)) || (scenario?.id === 'CIGKV' && inTrainingGround(x, z, 2))) continue;
     const tintRaw = scenario ? scenarioCanopyTint(scenario, rng) : null;
     bushSpots.push({
       x, y: 0, z, tintRaw,
@@ -153,6 +154,7 @@ export function naturePlacements(layout, scenario) {
   while (rockSpots.length < counts.rocks && guard++ < Math.max(400, counts.rocks * 6)) {
     const x = (rng.next() - .5) * (span - 2), z = (rng.next() - .5) * (span - 2);
     if (!free(x, z, 3) || !trenchClear(x, z) || !districtClear(x, z, 2)) continue;
+    if (!free(x, z, 3) || !districtClear(x, z, 2) || (scenario?.id === 'CIGKV' && inTrainingGround(x, z, 2))) continue;
     const rs = .5 + rng.next() * .9;
     const rockYScale = .35 + rng.next() * .5;
     rockSpots.push({

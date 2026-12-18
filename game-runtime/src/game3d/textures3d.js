@@ -2504,10 +2504,10 @@ export function signTexture(text = 'SETOR', accent = '#c8ff3d') {
 // 1 draw call. rows: [{ title, sub? }]; linha 0 no topo do canvas.
 // Placa escura cyber-militar, filete e texto em ciano holográfico (a cor
 // da tecnologia no cânone), subtítulo quente discreto.
-export function signageAtlasTexture(rows) {
-  const key = `signage-atlas:${rows.map((r) => `${r.title}|${r.sub ?? ''}`).join(';')}`;
+export function signageAtlasTexture(rows, { width = 768, rowH = 96 } = {}) {
+  const key = `signage-atlas:${width}x${rowH}:${rows.map((r) => `${r.title}|${r.sub ?? ''}`).join(';')}`;
   return memo(key, () => {
-    const W = 768, ROW = 96; // orçamento low: atlas inteiro ≈2,6 MB c/ mips
+    const W = width, ROW = rowH; // orçamento low: atlas F1 768×96/linha ≈2,6 MB c/ mips; atlas menor p/ famílias novas (frente C: 512×64)
     const c = document.createElement('canvas');
     c.width = W; c.height = ROW * rows.length;
     const x = c.getContext('2d');
@@ -2526,12 +2526,12 @@ export function signageAtlasTexture(rows) {
       x.fillRect(7, y0 + 7, 54, 10); x.fillRect(W - 61, y0 + ROW - 17, 54, 10);
       x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillStyle = '#d9fbff';
-      x.font = 'bold 44px "Rajdhani", "Share Tech Mono", monospace';
-      x.fillText(row.title, W / 2, y0 + (row.sub ? 35 : ROW / 2));
+      x.font = `bold ${Math.round(44 * ROW / 96 * Math.min(1, W / 512))}px "Rajdhani", "Share Tech Mono", monospace`;
+      x.fillText(row.title, W / 2, y0 + (row.sub ? ROW * 35 / 96 : ROW / 2));
       if (row.sub) {
         x.fillStyle = '#ffb066'; // acento quente sob a luz dourada (#556)
-        x.font = 'bold 23px "Rajdhani", "Share Tech Mono", monospace';
-        x.fillText(row.sub, W / 2, y0 + 71);
+        x.font = `bold ${Math.round(23 * ROW / 96 * Math.min(1, W / 512))}px "Rajdhani", "Share Tech Mono", monospace`;
+        x.fillText(row.sub, W / 2, y0 + ROW * 71 / 96);
       }
     });
     const t = new THREE.CanvasTexture(c);

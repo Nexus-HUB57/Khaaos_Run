@@ -75,6 +75,7 @@
   "officerVillagePlan.js": "game-pack-02",
   "trenchPlan.js": "game-pack-02",
   "trenches3d.js": "game-pack-02",
+  "krLogoFlag3d.js": "game-pack-02",
   "cull3d.js": "game-pack-02",
   "particles3d.js": "game-pack-02",
   "hazards3d.js": "game-pack-02",
@@ -87,5 +88,6 @@
   "ghostTownPlan.js": "game-pack-01",
   "naturePlan.js": "game-pack-01",
   "priadusSwamp3d.js": "game-pack-01",
-  "priadusSwampPlan.js": "game-pack-01"
+  "priadusSwampPlan.js": "game-pack-01",
+  "trainingGroundPlan.js": "game-pack-02"
 }
