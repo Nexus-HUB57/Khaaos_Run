@@ -62,6 +62,7 @@ import { dronePose, EXTRACTION, extractionZoneFor } from './extraction3d.js';
 import { krFlagMaterial } from './krLogoFlag3d.js'; // bandeira KR oficial (#575) no pátio de extração // extração por drones: pose pura do canal // arrasto-disparo — arrastar p/ olhar não vira rajada (desktop)
 import { createPostureButton, postureInput, weaponSlotForTap, interactPromptText, POSTURE_LABEL } from './touchControls3d.js'; // comandos mobile estilo FreeFire
 import { populateBootSelectors, bindBootEntry, showBootError, setBootStatus } from './boot3d.js'; // boot vivo: seletores/botões antes do mundo (2026-12-15)
+import { createHaptics, createMarshalVoice, loadHapticsEnabled } from './immersion3d.js'; // imersão: vibração tiro/dano + voz do Marechal no desembarque
 
 const SIM_DT = 1 / 30;
 const VEST_COLORS = VEST_COLORS_FALLBACK;
@@ -110,6 +111,8 @@ export class Game3D {
     this.basePixelRatio = 1;
     this.sim = new KhaaosSim3D({ seed, botCount: 12, scenarioId: this.scenario.id, spectate: true, squad: this.squadMode, officers: this.officersMode });
     this.audio = new GameAudio();
+    this.haptics = createHaptics({ enabled: loadHapticsEnabled() }); // KR_HAPTICS, ligado por padrão
+    this.marshalVoice = createMarshalVoice(); // "GO GO GO... RUN" 1× por partida
     // Fase 19 — mixagem persistida (KR_AUDIO_*) aplicada ANTES do primeiro som
     this.audio.setMix(loadAudioMix());
     // Fase 43 — assinatura acústica por mundo (vento, chuva e piso padrão).
@@ -1138,7 +1141,14 @@ export class Game3D {
     for (const c of document.querySelectorAll('.avatar-glb-chip.is-active')) c.classList.remove('is-active');
   }
 
+  // Desembarque do Zu: a voz do Marechal ordena a saída (1× por partida,
+  // duck curto na música p/ a ordem passar por cima da trilha).
+  #marshalGo() {
+    if (this.marshalVoice.go()) this.audio.duckMusic(2600, 0.35);
+  }
+
   startMatch(entry) {
+    this.marshalVoice.reset();
     this.audio.init(); this.audio.resume();
     this.sim.start(entry);
     this.#removeAvatarShowcase(); // Fase 56 — vitrine de rigs sai quando a partida começa
@@ -1320,6 +1330,7 @@ export class Game3D {
       this.input.pitch = 0; // pitch da viagem não vaza para o pouso
       this._landingYawApplied = true;
       this.audio?.wind?.(true, 0.2);
+      this.#marshalGo(); // saltou: ordem do Marechal no desembarque
       this.hud.feed('ZU', convoy ? 'SALTO CONTROLADO — antes da parada do caminhão. Acidentes prevenidos: capotamento, colisão, atropelamento, queda. Escudo de pouso: 15 s.' : 'SALTO CONTROLADO — antes da parada do vagão. Acidentes prevenidos: batida, descarrilamento, incêndio, colisão. Escudo de pouso: 15 s.', 'warn');
     } else {
       this.hud.feed('ZU', convoy ? 'MURETA TRANCADA — o intertravamento impede salto com o comboio em rota fechada (prevenção de acidentes).' : 'PORTAS TRANCADAS — o intertravamento impede salto com o trem em rota fechada (prevenção de acidentes).', 'bad');
@@ -2598,7 +2609,7 @@ export class Game3D {
             this.effects.muzzleFlash(new THREE.Vector3(e.x, e.y, e.z));
             this.audio.shot(e.weapon, dist, pan);
           }
-          if (e.owner === 'player') this.camKick = Math.min(0.03, this.camKick + (e.silenced ? 0.007 : 0.011));
+          if (e.owner === 'player') { this.camKick = Math.min(0.03, this.camKick + (e.silenced ? 0.007 : 0.011)); this.haptics.shot(); }
           // fauna visual espanta com o tiro (a sim já cuida dos de caça)
           (this._faunaStimuli ??= []).push({
             kind: 'shot', x: e.x, z: e.z, silenced: !!e.silenced,
@@ -2610,6 +2621,7 @@ export class Game3D {
           if (e.victim === 'player') {
             this.effects.hitFlesh(new THREE.Vector3(e.x, e.y, e.z));
             this.audio.hurt();
+            this.haptics.hurt(); // recebeu tiro: celular treme
             this.hud.damageFlash = .4;
             this.#registerHit(e.victim, e); // Fase 10 — corpo também reage
           } else if (e.kind === 'explosion') {
@@ -2700,6 +2712,7 @@ export class Game3D {
           break;
         case 'matchStart':
           this._landingYawApplied = false; // BUG 2 — nova partida, novo snap de olhar no pouso
+          this.marshalVoice.reset(); // nova partida: o Marechal ordena de novo
           this.hud.feed('ZU', `Partida iniciada. Seed ${e.seed}. Bots no ring: ${e.bots}.`, 'warn');
           // Fase 12 — remotos entram na partida AQUI (modal ZU fecha, trem
           // sincronizado pelo startedAt do servidor). O iniciador local já
@@ -2718,6 +2731,7 @@ export class Game3D {
             this.input.pitch = 0; // pitch da viagem não vaza para o pouso
             this._landingYawApplied = true;
           }
+          if (!this.sim.player?.trainOnboard && e.wagon === (this.sim.player?.wagon ?? 0)) this.#marshalGo(); // desembarcou na parada do seu vagão/caminhão
           this.hud.feed('ZU', this.#isConvoyMode()
             ? `Caminhão ${Number(e.wagon ?? 0) + 1} parou — ${e.disembarked ?? 0} operativo(s) desembarcaram (escudo de pouso: ${e.graceS ?? 15}s).`
             : `Vagão ${Number(e.wagon ?? 0) + 1} parou na estação — ${e.disembarked ?? 0} operativo(s) desembarcaram (escudo de pouso: ${e.graceS ?? 15}s).`, 'warn');
@@ -2731,10 +2745,12 @@ export class Game3D {
             this._landingYawApplied = true;
           }
           this.hud.feed('ZU', `SALTO CONTROLADO registrado (vagão ${Number(e.wagon ?? 0) + 1}) — prevenido: ${(e.prevented ?? []).join(', ')}. Adentre a Safe Zone em ${e.shieldS ?? 15}s.`, 'warn');
+          if (e.id === undefined || e.id === 'player') this.#marshalGo(); // salto online: ordem do Marechal
           // Música por mundo (KTD): saltou do trem — a faixa do mundo assume.
           this.audio.playMusic(musicSlotForWorld(this.scenario?.id));
           break;
         case 'trainArrived':
+          if (!this.sim.player?.trainOnboard) this.#marshalGo(); // desembarque concluído (fallback 1×)
           this.hud.feed('ZU', this.#isConvoyMode()
             ? `ÚLTIMO CAMINHÃO parado — desembarque concluído. Combate liberado em ${e.graceS ?? 15}s (grace global).`
             : `ÚLTIMO VAGÃO na estação — desembarque concluído. Combate liberado em ${e.graceS ?? 15}s (grace global).`, 'warn');

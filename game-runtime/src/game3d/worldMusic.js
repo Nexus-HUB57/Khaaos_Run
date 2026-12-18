@@ -21,6 +21,16 @@ export const MUSIC_BASE_URL = 'assets/music/';
 export const MUSIC_VOLUME_KEY = 'KR_AUDIO_MUSIC';
 export const DEFAULT_MUSIC_VOLUME = 0.7;
 
+// Imersão (Lucas, 2026-12-18): "música mais baixo para o jogador sentir o
+// jogo" — em partida (trem/mundos/ring final) a trilha recua para 45% do
+// volume escolhido (−6,9 dB), abrindo frente para tiros/passos/ambiente.
+// Lobby e vitória mantêm o volume cheio (celebração/menu). O slider do
+// jogador continua mandando: o duck é multiplicador, não teto novo.
+export const MATCH_MUSIC_DUCK = 0.45;
+export function musicDuckForSlot(slot) {
+  return (slot === 'lobby' || slot === 'victory' || !slot) ? 1 : MATCH_MUSIC_DUCK;
+}
+
 // Tabela canônica slot → faixa/playlist: 9 slots e 11 arquivos MP3 ativos
 // (Priadus contém 3 faixas) em public/assets/music/.
 export const WORLD_MUSIC_SLOTS = Object.freeze({
@@ -138,6 +148,8 @@ export class MusicEngine {
     this._player = null;
     this._missing = new Set(); // slots sem arquivo — não retenta (sem spam de 404)
     this._fadeInTimer = null;
+    this._voiceDuck = 1; // duck temporário (voz do Marechal) — 1 = sem duck
+    this._voiceDuckTimer = null;
   }
 
   /** Rótulo discreto do "tocando agora" (null = nada tocando). */
@@ -188,6 +200,8 @@ export class MusicEngine {
 
   /** Para a música (fade-out curto) e limpa o slot. */
   stop() {
+    if (this._voiceDuckTimer) { clearTimeout(this._voiceDuckTimer); this._voiceDuckTimer = null; }
+    this._voiceDuck = 1;
     if (this._fadeInTimer) { clearInterval(this._fadeInTimer); this._fadeInTimer = null; }
     const old = this._player;
     this._player = null;
@@ -225,7 +239,20 @@ export class MusicEngine {
   }
 
   #effectiveVolume() {
-    return this.muted ? 0 : this.volume * this.master;
+    return this.muted ? 0 : this.volume * this.master * musicDuckForSlot(this.slot) * this._voiceDuck;
+  }
+
+  /** Duck temporário p/ a voz do Marechal abrir passagem; restaura sozinho. */
+  duckFor(ms = 2600, factor = 0.35) {
+    this._voiceDuck = Math.min(1, Math.max(0, Number(factor) || 0));
+    this.#applyVolume();
+    if (this._voiceDuckTimer) clearTimeout(this._voiceDuckTimer);
+    this._voiceDuckTimer = setTimeout(() => {
+      this._voiceDuck = 1;
+      this._voiceDuckTimer = null;
+      this.#applyVolume();
+    }, Math.max(0, ms));
+    return this._voiceDuck;
   }
 
   #applyVolume() {
