@@ -29,7 +29,8 @@ import { ZU_TRAIN, COMBAT_UNLOCK_MS, LAST_WAGON_STOP_MS, zuTrainPhase, doorWindo
 import { drawZuEvent } from '../shared/zuInterior.js'; // Fase 9a — evento aleatório do Zu por ring (sorteio determinístico da seed)
 import { ZU_CONVOY, LAST_TRUCK_STOP_MS, truckOfIndex, truckSeatOfIndex, truckStopMs, truckJumpWindowOpen, convoyDoorWindowOpen, safeConvoyJumpPose, convoySlotPose, convoyEventOf, ZU_CONVOY_ACCIDENTS } from '../shared/zuConvoy.js'; // Comboio de caminhões de guerra do Zu (Ckesalth/Arukheea) — mesmo protocolo do trem, outro veículo
 import { ZU_ARMORY, armoryLootInstances, armoryActivate } from '../shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL na chegada
-import { scheduleFor, phaseStateAt, centerDrift, linearScaleFor, arenaRingStartFor } from './safeZone.js'; // Fase 61 — zona segura no cânon de cada mundo; Fase 12 — escala do mundo
+import { scheduleFor, phaseStateAt, centerDrift, linearScaleFor, arenaRingStartFor } from './safeZone.js';
+import { createExtractionState, extractionTrigger, stepExtraction, inField } from './extraction3d.js'; // Extração por drones (Lucas 2026-12-18) // Fase 61 — zona segura no cânon de cada mundo; Fase 12 — escala do mundo
 import { attachmentsForDrop } from '../shared/weapons.js';
 import { tickHunger, eatFood, pickupFood, hungerEffects, HUNGER, ANIMAL_MEAT, SAFE_PACK, huntSpeciesForScenario } from './hunger3d.js';
 import { tickThirst, drinkWater, pickupWater, thirstEffects, THIRST } from './thirst3d.js';
@@ -1076,6 +1077,7 @@ export class KhaaosSim3D {
     this.smokeTimer = 0; this.smokeRemaining = 0; this.smokeActive = false;
     this.quantumTimer = 0; this.quantumRemaining = 0; this.quantumActive = false;
     this.events = []; this.replay = []; this.over = false; this.started = false;
+    this.extraction = null; // fase de extração por drones (abre no relógio zero / último sobrevivente)
     // Task 53 — protocolo do trem do ZU: elapsed desde o start (s), rota pura e
     // trava global de combate (chegada + 15 s). `trainT === null` = entrada
     // sem trem (fixture legado do airdrop) — nenhum gate ativo.
@@ -1768,7 +1770,7 @@ export class KhaaosSim3D {
     // Task 53 — relógio de PARTIDA e pulso do Ring só correm com o combate
     // liberado: rota/portas/grace não consomem tempo de jogo (o Ring começa a
     // contar APÓS o desbloqueio — protocolo oficial do ZU).
-    if (!this.#combatLocked()) this.time = Math.max(0, this.time - dt);
+    if (!this.#combatLocked() && !this.extraction) this.time = Math.max(0, this.time - dt);
     if (this.trainT !== null) { this.trainT += dt; this.#stepTrainProtocol(dt); }
     this.#stepZuShields(dt); // Task 68 — decaimento do escudo de pouso (15 s)
     // Reteste 08-12 — decaimento da proteção de spawn (30 s após o desbloqueio)
@@ -1781,7 +1783,7 @@ export class KhaaosSim3D {
     // dentro da fase e centro derivando ao setor canônico ringFinal).
     // Como o relógio da partida, o schedule só corre com o COMBATE LIBERADO
     // (Task 53 — rota/portas/grace não consomem zona nem pulso do Ring) ---
-    if (!this.#combatLocked()) {
+    if (!this.#combatLocked() && !this.extraction) {
       this.zoneElapsed += dt;
       const zone = phaseStateAt(this.zone, this.zoneElapsed);
       if (zone) {
@@ -1854,9 +1856,9 @@ export class KhaaosSim3D {
     // --- jogador ---
     // Task 53 — a bordo do trem: sem movimento/ação (a viagem é a entrada oficial;
     // o salto de porta sai por sim.doorJump() na janela das portas).
-    if (p.alive && !p.trainOnboard) this.#stepActor(p, input, dt, true);
+    if (p.alive && !p.extractedOut && !p.trainOnboard) this.#stepActor(p, input, dt, true);
     // --- bots ---
-    for (const b of this.bots) if (b.alive) this.#stepBot(b, dt);
+    for (const b of this.bots) if (b.alive && !b.extractedOut) this.#stepBot(b, dt);
     // --- Fase 10 — retirada dos oficiais ao fim da duração autorizada ---
     if (this.officerMeta && this.bots.some((b) => b.officer)) {
       this.officerMeta.elapsed += dt;
@@ -1879,12 +1881,41 @@ export class KhaaosSim3D {
     // --- projéteis e arremessáveis ---
     this.#stepBullets(dt);
     this.#stepThrowables(dt);
-    // --- fim de partida ---
+    // --- fim de partida → EXTRAÇÃO POR DRONES (Lucas 2026-12-18) ---
+    // Relógio zerado OU último sobrevivente NÃO encerram o Rings: abre a
+    // fase de extração no último espaço da Safe Zone do mundo. Só vence
+    // quem o drone retira; quem não extrai na janela fica para trás.
     const aliveAfter = [p, ...this.bots].filter(a => a.alive).length;
-    if (p.alive && this.time <= 0) {
-      if (p.zexChannel) this.#cancelZexChannel(p, 'match_end');
-      this.over = true;
-      this.emit('victory', { kills: p.kills, xp: p.xp, krc: p.krc });
+    const inFieldAfter = [p, ...this.bots].filter(inField).length;
+    if (!this.extraction && !this.over && !this.#combatLocked() && (p.alive || this.spectate)) {
+      const reason = extractionTrigger({ time: this.time, aliveInField: inFieldAfter, hadOpponents: this.bots.length > 0 });
+      if (reason) {
+        this.extraction = createExtractionState(this.scenario, reason);
+        for (const a of [p, ...this.bots]) if (a.zexChannel) this.#cancelZexChannel(a, 'match_end');
+        this.emit('extractionOpen', {
+          reason, zone: this.extraction.zone,
+          remaining: this.extraction.remaining, aliveInField: inFieldAfter,
+        });
+      }
+    }
+    if (this.extraction?.active) {
+      for (const ev of stepExtraction(this.extraction, [p, ...this.bots], dt)) this.emit(ev.type, ev);
+      if (p.extractedOut && !this.over) {
+        this.over = true;
+        this.emit('victory', { kills: p.kills, xp: p.xp, krc: p.krc, extracted: true, zone: this.extraction.zone });
+      } else if (this.extraction.resolved && !this.over && (this.spectate || p.alive)) {
+        this.over = true;
+        const extracted = [p, ...this.bots].filter((a) => a.extractedOut)
+          .sort((a, b) => b.kills - a.kills);
+        this.emit('matchEnd', {
+          reason: p.alive && !p.extractedOut ? 'extraction_failed' : 'extraction_complete',
+          trigger: this.extraction.reason,
+          winner: extracted[0]?.name ?? null,
+          extracted: extracted.map((a) => a.name),
+          placement: p.alive ? extracted.length + 1 : (this.placement ?? aliveAfter + 1),
+          kills: p.kills, xp: p.xp, krc: p.krc,
+        });
+      }
     }
     // Reteste 08-12 — este SEGUNDO emit 'eliminated' (fim de partida) não
     // carregava `by` nem `placement`: se o primeiro emit (#finalizeDeath)
@@ -1895,12 +1926,13 @@ export class KhaaosSim3D {
       const placement = [p, ...this.bots].filter((x) => x.alive).length + 1;
       this.emit('eliminated', { kills: p.kills, by: p.lastHitBy ?? null, placement });
     }
-    // Fase 5 — espectador: a partida segue até o último operativo (ou tempo zerar)
-    if (this.spectate && !this.over && (this.time <= 0 || aliveAfter <= 1)) {
+    // Fase 5 — espectador: sem ninguém em campo (todos mortos) encerra;
+    // com sobrevivente, quem encerra é a resolução da extração (acima).
+    if (this.spectate && !this.over && inFieldAfter === 0) {
       this.over = true;
       const winner = [p, ...this.bots].filter(a => a.alive).sort((a, b) => b.kills - a.kills)[0];
       this.emit('matchEnd', {
-        reason: this.time <= 0 ? 'time' : 'last_alive',
+        reason: 'no_survivors',
         winner: winner?.name ?? 'CIGKV',
         placement: p.alive ? 1 : (this.placement ?? aliveAfter + 1),
         kills: p.kills, xp: p.xp, krc: p.krc,
@@ -2169,7 +2201,7 @@ export class KhaaosSim3D {
     let target = null, bestD = BOT_SIGHT_3D;
     for (const passKnocked of [false, true]) {
       for (const other of [p, ...this.bots]) {
-        if (other === b || !other.alive || !!other.knocked !== passKnocked) continue;
+        if (other === b || !other.alive || other.extractedOut || !!other.knocked !== passKnocked) continue;
         // Task 53 — a bordo do trem: fora de seleção (grace global do ZU)
         if (other.trainOnboard) continue;
         // Fase 9 — paraquedistas intocáveis: queda livre e chute alto fora da seleção
@@ -2254,7 +2286,7 @@ export class KhaaosSim3D {
       if (!lp || b.ai.winLatchT > 6 || (target && target.id !== b.ai.winLatchTarget)) b.ai.winLatch = null;
       else paneCross = { pane: lp, t: Math.hypot(lp.x - b.x, lp.z - b.z) };
     }
-    if (b.ai.state === 'engage' && target) {
+    if (b.ai.state === 'engage' && target && (!this.extraction?.active || bestD < 24)) { // extração é o objetivo; combate só de perto
       // Fase 31 — alvo visível POR UMA JANELA: caminha até a posição de TIRO no
       // vão (2,4 m do vidro, no lado dele) e fica PLANTADO (run 0) atirando pelo
       // buraco — estilhaça o vidro e pressiona — em vez de orbitar a parede (FF).
@@ -2273,14 +2305,23 @@ export class KhaaosSim3D {
       }
     } else if (rescuing) {
       tx = rescuing.x; tz = rescuing.z; run = 1;
-    } else if (b.ai.state === 'hunt') {
+    } else if (b.ai.state === 'hunt' && !this.extraction?.active) {
       tx = b.ai.lx ?? p.x; tz = b.ai.lz ?? p.z;
       if (dist2d(b.x, b.z, tx, tz) < 5) b.ai.state = 'patrol';
+    } else if (this.extraction?.active) {
+      // Extração: bot busca o pátio do círculo final (slot próprio no disco
+      // para não empilhar todo mundo no mesmo ponto); combate próximo segue.
+      const z = this.extraction.zone;
+      const slot = (parseInt(String(b.id).replace(/\D/g, ''), 10) || 0) % 8;
+      const ang = slot / 8 * Math.PI * 2;
+      tx = z.x + Math.cos(ang) * z.padRadius * 0.45;
+      tz = z.z + Math.sin(ang) * z.padRadius * 0.45;
+      run = 1;
     } else { tx = b.ai.waypoint?.x ?? this.ring.x; tz = b.ai.waypoint?.z ?? this.ring.z; }
     // Fase 32 — loot no chão ATRAI em patrol/hunt (não interrompe engajamento
     // nem resgate): o item vivo mais próximo vale mais que o waypoint sorteado —
     // o bot desvia da rota, vai até o chão de loot e coleta (#botSurvival).
-    if (!rescuing && b.ai.state !== 'engage') {
+    if (!rescuing && b.ai.state !== 'engage' && !this.extraction?.active) {
       const want = this.#botLootInterest(b);
       if (want) { tx = want.x; tz = want.z; }
     }
@@ -2293,7 +2334,7 @@ export class KhaaosSim3D {
     if (route) {
       tx = route.x; tz = route.z;
       if (!route.door.open && dist2d(b.x, b.z, route.door.x, route.door.z) < 2.0) this.#toggleDoor(route.door, b.id);
-    } else if (dist2d(tx, tz, this.ring.x, this.ring.z) > this.ring.radius * 0.92) {
+    } else if (!this.extraction?.active && dist2d(tx, tz, this.ring.x, this.ring.z) > this.ring.radius * 0.92) {
       const ang = Math.atan2(tz - this.ring.z, tx - this.ring.x);
       tx = this.ring.x + Math.cos(ang) * this.ring.radius * 0.85; tz = this.ring.z + Math.sin(ang) * this.ring.radius * 0.85;
     }
@@ -3590,7 +3631,7 @@ export class KhaaosSim3D {
         zuEvent: this.zuEvent ?? null,
       } : null,
       survival: { type: this.scenario.survival?.type ?? null, active: this.quantumActive || this.tsunamiActive || this.sporeActive || this.smokeActive, remaining: this.quantumRemaining || this.tsunamiRemaining || this.sporeRemaining || this.smokeRemaining, anchors: this.world.quantumAnchors ?? [] },
-      ring: { ...this.ring }, player: structuredClone(this.player),
+      ring: { ...this.ring }, extraction: this.extraction ? structuredClone(this.extraction) : null, player: structuredClone(this.player),
       bots: this.bots.map(b => { const { ai, ...rest } = b; return rest; }),
       bullets: this.bullets.map(b => ({ ...b })), loot: this.loot.map(i => ({ ...i })),
       grenades: this.grenades.map(g => ({ ...g })), walls: this.walls.map(w => ({ ...w })),
@@ -3605,6 +3646,7 @@ export class KhaaosSim3D {
     this.seed = s.seed ?? this.seed; this.tick = s.tick ?? this.tick; this.time = s.time ?? this.time;
     this.over = s.over ?? this.over; this.started = s.started ?? this.started;
     this.ring = { ...this.ring, ...s.ring };
+    this.extraction = s.extraction ? structuredClone(s.extraction) : null;
     if (s.player) this.player = structuredClone(s.player);
     this.bots = (s.bots ?? []).map(b => ({ ...b, ai: b.ai ?? { state: 'patrol', think: 0, lostT: 0, strafe: 0, waypoint: null } }));
     this.bullets = (s.bullets ?? []).map(b => ({ ...b }));

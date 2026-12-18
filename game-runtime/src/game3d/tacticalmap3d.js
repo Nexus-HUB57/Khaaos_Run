@@ -52,7 +52,7 @@ export function tacticalProject(x = 0, z = 0, size = 720, worldM = TACTICAL_WORL
 // Layout/sim ausentes → degrada com graça (radar vazio, sem throw — o mapa
 // nunca quebra a partida por dado faltando).
 export function tacticalMarkers({
-  player = null, ring = null, terminals = [], bots = [], loot = [], districts = [],
+  player = null, ring = null, terminals = [], bots = [], loot = [], districts = [], extraction = null,
 } = {}) {
   // guards de coleção: lixo não-iterável degrada para vazio (o mapa NUNCA
   // quebra a partida por dado faltando/podre — contrato de robustez).
@@ -82,6 +82,15 @@ export function tacticalMarkers({
       out.push({ kind: 'recon', x: b.x, z: b.z });
     }
   }
+  // Extração por drones (Lucas 2026-12-18): área marcada com KR no mapa —
+  // último espaço da Safe Zone do mundo (círculo final + pátio no centro).
+  if (extraction && Number.isFinite(extraction.x) && Number.isFinite(extraction.z)) {
+    out.push({
+      kind: 'extraction', x: extraction.x, z: extraction.z,
+      r: extraction.padRadius ?? 16, finalR: extraction.finalRadius ?? 0,
+      label: 'KR', name: extraction.name ?? 'Extração', color: extraction.color ?? '#ffd28a',
+    });
+  }
   if (player && Number.isFinite(player.x) && Number.isFinite(player.z)) {
     out.push({ kind: 'player', x: player.x, z: player.z, yaw: player.yaw ?? 0 });
   }
@@ -90,7 +99,7 @@ export function tacticalMarkers({
 
 // Contagem por kind (PURO) — telemetria do mapa p/ o readout de teste/e2e.
 export function tacticalMarkerCounts(markers = []) {
-  const counts = { district: 0, ring: 0, ringTarget: 0, terminal: 0, loot: 0, recon: 0, player: 0 };
+  const counts = { district: 0, ring: 0, ringTarget: 0, terminal: 0, loot: 0, recon: 0, player: 0, extraction: 0 };
   for (const m of markers ?? []) if (m?.kind in counts) counts[m.kind]++;
   return counts;
 }

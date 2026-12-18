@@ -13,6 +13,7 @@ import { matchCapacityFor, matchDurationSecondsFor, resolveScenario } from '../s
 // projetado da fração oficial e DPS OFICIAL por fase — paridade 1:1 com a
 // sim offline (sim3d) e com o SSOT shared/worlds.ts (safeZone.js).
 import { scheduleFor, phaseStateAt, centerDrift, arenaRingStartFor, isOutsideSafeZone, linearScaleFor } from '../src/game3d/safeZone.js';
+import { createExtractionState, extractionTrigger, stepExtraction, inField } from '../src/game3d/extraction3d.js'; // Extração por drones (Lucas 2026-12-18) — mesma SSOT da sim
 import { ROOM_STATES } from './room.js';
 import {
   WORLD, PLAYER_R, WEAPONS3D, AMMO_CAP, DROP_ENGAGEMENT,
@@ -170,6 +171,7 @@ export class MatchRoom3D {
     this.events = new Map();   // humanId -> [{tick, type, ...}]
     this.tickCount = 0; // contador público no snapshot (método tick(dt) avança a sala)
     this.time = matchDurationSecondsFor(this.scenario.id);
+    this.extraction = null; // fase de extração por drones (relógio zero / último sobrevivente)
     // Task 65 — pulseTimer aposentado pelo schedule canônico (zoneElapsed)
     // Task 53 — protocolo do trem: epoch de início da rota, trava de combate
     // (chegada + 15 s) e rota pura compartilhada com o cliente (mesma pose).
@@ -734,7 +736,7 @@ export class MatchRoom3D {
     this.tickCount++;
     // Task 53 — relógio de PARTIDA e pulso do Ring só correm com o combate
     // liberado (chegada + 15 s): a rota/grace não consomem tempo de jogo.
-    if (!this.#combatLocked()) this.time = Math.max(0, this.time - dt);
+    if (!this.#combatLocked() && !this.extraction) this.time = Math.max(0, this.time - dt);
     if (this.trainStartedAtEpoch) this.#stepTrainProtocol(dt);
     // Task 68 — decaimento do ESCUDO DE POUSO ZU (15 s para adentrar a zona)
     for (const a of this.#actors()) if ((a.zuShieldT ?? 0) > 0) a.zuShieldT = Math.max(0, a.zuShieldT - dt);
@@ -743,7 +745,7 @@ export class MatchRoom3D {
     // nome, raio projetado da fração oficial e DPS OFICIAL; encolhimento
     // CONTÍNUO por smoothstep dentro da fase e centro derivando ao setor
     // canônico ringFinal — paridade 1:1 com a sim offline (sim3d.step) ---
-    if (!this.#combatLocked()) this.zoneElapsed += dt;
+    if (!this.#combatLocked() && !this.extraction) this.zoneElapsed += dt;
     const zone = phaseStateAt(this.zone, this.zoneElapsed);
     if (zone) {
       if (zone.index !== this.ring.pulse - 1) {
@@ -763,7 +765,7 @@ export class MatchRoom3D {
       // pode se mover para escapar do anel — penalizar quem não pode agir é
       // armadilha, não mecânica. Proteção vale até o desembarque (doorJump/
       // trainArrived limpa trainOnboard). Paridade 1:1 com sim3d.
-      if (actor.alive && !actor.trainOnboard && dist2d(actor.x, actor.z, this.ring.x, this.ring.z) > this.ring.radius) {
+      if (actor.alive && !actor.extractedOut && !actor.trainOnboard && dist2d(actor.x, actor.z, this.ring.x, this.ring.z) > this.ring.radius) {
         // Fase 61/Task 65 — DPS OFICIAL da fase canônica do mundo (1→40; sem
         // multiplicador legado — paridade 1:1 com sim3d).
         this.#damage(actor, (this.ring.dps || 1) * dt, null, 'ring');
@@ -784,7 +786,7 @@ export class MatchRoom3D {
 
     // --- atores: humanos (fila de inputs, até 3 por tick) + bots (IA) ---
     for (const actor of this.humans.values()) {
-      if (!actor.alive) continue;
+      if (!actor.alive || actor.extractedOut) continue;
       // Task 53 — a bordo do trem: sem física/ação (o salto de porta sai pela
       // porta autoritativa room.doorJump(id) na janela das portas).
       if (actor.trainOnboard) continue;
@@ -801,7 +803,7 @@ export class MatchRoom3D {
         this.#stepActor(actor, actor.lastInput ?? this.defaultInputFor(actor), dt);
       }
     }
-    for (const bot of this.bots) if (bot.alive) this.#stepBot(bot, dt);
+    for (const bot of this.bots) if (bot.alive && !bot.extractedOut) this.#stepBot(bot, dt);
 
     // --- Fase 7 — DBNO: sangramento, cancelamento de revive e mortes finais ---
     for (const actor of this.#actors()) {
@@ -834,36 +836,57 @@ export class MatchRoom3D {
     this.#stepBullets(dt);
     this.#stepThrowables(dt);
 
-    // --- fim de partida ---
-    const aliveAll = this.#actors().filter((a) => a.alive);
-    // Fase 5 — espectador: humanos mortos PERMANECEM na sala acompanhando a partida;
-    // o ring encerra apenas por tempo, último vivo ou sala vazia (todos desconectaram).
-    if (this.time <= 0 || aliveAll.length <= 1 || this.humans.size === 0) {
+    // --- fim de partida → EXTRAÇÃO POR DRONES (Lucas 2026-12-18) ---
+    // Relógio zerado OU último sobrevivente NÃO encerram o Rings: abre a
+    // extração no último espaço da Safe Zone do mundo (paridade sim3d).
+    // Sala vazia (todos desconectaram) segue encerrando p/ liberar recursos.
+    const inFieldAll = this.#actors().filter(inField);
+    if (!this.extraction && this.humans.size > 0 && !this.#combatLocked()) {
+      const reason = extractionTrigger({ time: this.time, aliveInField: inFieldAll.length, hadOpponents: this.humans.size + this.bots.length > 1 });
+      if (reason) {
+        this.extraction = createExtractionState(this.scenario, reason);
+        for (const actor of this.#actors()) if (actor.zexChannel) this.#cancelZexChannel(actor, 'match_end');
+        this.#emitAll('extractionOpen', {
+          reason, zone: this.extraction.zone,
+          remaining: this.extraction.remaining, aliveInField: inFieldAll.length,
+        });
+      }
+    }
+    if (this.extraction?.active) {
+      for (const ev of stepExtraction(this.extraction, this.#actors(), dt)) this.#emitAll(ev.type, ev);
+    }
+    const extractionDone = this.extraction?.resolved;
+    if (this.humans.size === 0 || extractionDone || inFieldAll.length === 0) {
       for (const actor of this.#actors()) if (actor.zexChannel) this.#cancelZexChannel(actor, 'match_end');
       this.state = ROOM_STATES.FINISHED;
-      // 'eliminated' já foi emitido no momento da morte (#damage); aqui só falta a vitória
-      const winner = aliveAll.sort((a, b) => b.kills - a.kills)[0];
+      // Vitória é de quem o drone retirou — sobrevivente em campo não vence.
+      const extracted = this.#actors().filter((a) => a.extractedOut).sort((a, b) => b.kills - a.kills);
+      const winner = extracted[0] ?? null;
       for (const a of this.humans.values()) {
-        if (a.alive) this.#emitTo(a.id, 'victory', { kills: a.kills, xp: a.xp, krc: a.krc });
+        if (a.extractedOut) this.#emitTo(a.id, 'victory', { kills: a.kills, xp: a.xp, krc: a.krc, extracted: true, zone: this.extraction?.zone ?? null });
       }
+      const reason = this.humans.size === 0 ? 'empty'
+        : this.extraction ? this.extraction.reason : 'no_survivors';
       this.#emitAll('matchEnd', {
-        reason: this.time <= 0 ? 'time' : aliveAll.length <= 1 ? 'last_alive' : 'empty',
-        winner: winner?.name ?? 'CIGKV',
+        reason,
+        extraction: this.extraction ? {
+          extracted: extracted.map((a) => a.name),
+          failed: [...this.extraction.failedIds],
+          zone: this.extraction.zone,
+        } : null,
+        winner: winner?.name ?? null,
       });
-      // Recompensas KRC: um único disparo por partida, com resultados dos
-      // humanos (id de conexão; o servidor resolve userId e concede via ledger
-      // idempotente). Erro do callback é contido — fim de partida já foi emitido.
       if (!this.matchRewarded && this.onMatchEnd) {
         this.matchRewarded = true;
         try {
           const results = [...this.humans.values()].map((a) => ({
             id: a.id, name: a.name, kills: a.kills, krc: a.krc, xp: a.xp,
-            survived: a.alive, winner: winner?.id === a.id,
+            survived: !!a.extractedOut, winner: winner?.id === a.id,
           }));
           this.onMatchEnd({
             matchId: this.matchId ?? `${this.id}#0`,
-            reason: this.time <= 0 ? 'time' : aliveAll.length <= 1 ? 'last_alive' : 'empty',
-            winnerId: winner?.id ?? null, winnerName: winner?.name ?? 'CIGKV',
+            reason,
+            winnerId: winner?.id ?? null, winnerName: winner?.name ?? null,
             results,
           });
         } catch { /* recompensa nunca derruba o fim de partida */ }
@@ -1301,7 +1324,7 @@ export class MatchRoom3D {
     const C = b.combat ?? BOT_COMBAT;
     for (const passKnocked of [false, true]) {
       for (const other of this.#actors()) {
-        if (other === b || !other.alive || !!other.knocked !== passKnocked) continue;
+        if (other === b || !other.alive || other.extractedOut || !!other.knocked !== passKnocked) continue;
         // Fase 9 — paraquedistas intocáveis: queda livre e chute alto fora da seleção
         if (!botCanEngage(other)) continue;
         // Fase 8 — Véu Crepuscular: alvo ocultado é invisível para a IA
@@ -1347,7 +1370,7 @@ export class MatchRoom3D {
       if (!lp || b.ai.winLatchT > 6 || (target && target.id !== b.ai.winLatchTarget)) b.ai.winLatch = null;
       else paneCross = { pane: lp, t: Math.hypot(lp.x - b.x, lp.z - b.z) };
     }
-    if (b.ai.state === 'engage' && target) {
+    if (b.ai.state === 'engage' && target && (!this.extraction?.active || bestD < 24)) { // extração é o objetivo; combate só de perto
       // Fase 31 — alvo visível POR UMA JANELA: caminha até a posição de TIRO no
       // vão e fica PLANTADO (run 0) atirando pelo buraco (MESMA regra offline).
       if (paneCross) {
@@ -1364,13 +1387,20 @@ export class MatchRoom3D {
         tz = target.z + Math.sin(b.ai.strafe) * away * 6;
         run = 1;
       }
-    } else if (b.ai.state === 'hunt') {
+    } else if (b.ai.state === 'hunt' && !this.extraction?.active) {
       tx = b.ai.lx; tz = b.ai.lz;
       if (dist2d(b.x, b.z, tx, tz) < 5) b.ai.state = 'patrol';
+    } else if (this.extraction?.active) {
+      const z = this.extraction.zone;
+      const slot = (parseInt(String(b.id).replace(/\D/g, ''), 10) || 0) % 8;
+      const ang = slot / 8 * Math.PI * 2;
+      tx = z.x + Math.cos(ang) * z.padRadius * 0.45;
+      tz = z.z + Math.sin(ang) * z.padRadius * 0.45;
+      run = 1;
     } else { tx = b.ai.waypoint?.x ?? this.ring.x; tz = b.ai.waypoint?.z ?? this.ring.z; }
     // Fase 32 — loot no chão ATRAI em patrol/hunt (MESMA regra da sim offline:
     // não interrompe engajamento — bots online não resgatam, sem cláusula extra)
-    if (b.ai.state !== 'engage') {
+    if (b.ai.state !== 'engage' && !this.extraction?.active) {
       const want = this.#botLootInterest(b);
       if (want) { tx = want.x; tz = want.z; }
     }
@@ -1380,7 +1410,7 @@ export class MatchRoom3D {
     if (route) {
       tx = route.x; tz = route.z;
       if (!route.door.open && dist2d(b.x, b.z, route.door.x, route.door.z) < 2.0) this.#toggleDoor(route.door, b.id);
-    } else if (dist2d(tx, tz, this.ring.x, this.ring.z) > this.ring.radius * 0.92) {
+    } else if (!this.extraction?.active && dist2d(tx, tz, this.ring.x, this.ring.z) > this.ring.radius * 0.92) {
       const ang = Math.atan2(tz - this.ring.z, tx - this.ring.x);
       tx = this.ring.x + Math.cos(ang) * this.ring.radius * 0.85;
       tz = this.ring.z + Math.sin(ang) * this.ring.radius * 0.85;
@@ -2496,6 +2526,7 @@ export class MatchRoom3D {
       over: this.state === ROOM_STATES.FINISHED,
       survival: { type: this.scenario.survival?.type ?? null, active: this.quantumActive || this.tsunamiActive || this.sporeActive || this.smokeActive, remaining: this.quantumRemaining || this.tsunamiRemaining || this.sporeRemaining || this.smokeRemaining, anchors: this.world.quantumAnchors ?? [] },
       ring: { ...this.ring },
+      extraction: this.extraction ? structuredClone(this.extraction) : null,
       aliveCount: actors.filter((a) => a.alive).length,
       player: self ? this.#selfView(self) : null,
       others: aoi.others.map((a) => this.#otherView(a)),
@@ -2631,6 +2662,7 @@ export class MatchRoom3D {
       crouching: a.crouching, prone: !!a.prone, sliding: a.sliding, slideT: a.slideT,      dropPhase: a.dropPhase ?? null,
       climb: a.climb ? { kind: a.climb.kind, phase: a.climbPhase ?? 0 } : null, climbLandT: a.climbLandT ?? 0,
       knocked: !!a.knocked, knockT: a.knockT ?? 0, reviveProgress: a.reviveProgress ?? 0, downedCount: a.downedCount ?? 0,
+      extractedOut: !!a.extractedOut, extractT: a.extractT ?? 0, extractionFailed: !!a.extractionFailed,
       squad: a.squad ?? null, zexChannel: a.zexChannel ? { terminalId: a.zexChannel.terminalId, progress: a.zexChannel.progress, duration: ZEX_CHANNEL_SECONDS } : null,
       // Fase 11 — patente do perfil (nametag/HUD) + identidade OCE reivindicada
       patente: a.patente ?? null, officer: !!a.officer, officerCallsign: a.officerCallsign ?? null,
@@ -2658,6 +2690,7 @@ export class MatchRoom3D {
       moving: a.moving, sprinting: a.sprinting, ads: a.ads, crouching: a.crouching, prone: !!a.prone, sliding: a.sliding, kills: a.kills,      dropPhase: a.dropPhase ?? null,
       climb: a.climb ? { kind: a.climb.kind, phase: a.climbPhase ?? 0 } : null, climbLandT: a.climbLandT ?? 0,
       knocked: !!a.knocked, knockT: a.knocked ? Math.max(0, a.knockT ?? 0) : 0, squad: a.squad ?? null,
+      extractedOut: !!a.extractedOut, extractT: a.extractT ?? 0,
       // Fase 8 — identidade do operativo + marca de recon p/ minimapa
       op: a.operativeId ?? null, revealed: (a.revealedTicks ?? 0) > 0,
       // Fase 10 — marca de Oficial de Classe Especial (render dourado + nametag)

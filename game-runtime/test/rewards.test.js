@@ -71,9 +71,15 @@ test('rewards: fim de partida real da MatchRoom3D dispara callback único e conc
   assert.ok(room.start('p1', 'belt'));
   disembarcarSala(room, 'p1'); // Task 53 — protocolo do trem cumprido antes do teste
   assert.ok(room.matchId.startsWith('ring3d-test#'), `matchId derivado da sala: ${room.matchId}`);
-  // Força fim por tempo com humano vivo (survived=true).
+  // Relógio zero abre a EXTRAÇÃO (Lucas 2026-12-18): humano no pátio é
+  // retirado pelo drone (survived=true) e aí sim a partida encerra.
+  const p1 = room.humans.get('p1');
+  p1.x = 0; p1.z = 0; // pátio Nexus (CIGKV)
+  for (const b of room.bots) b.alive = false;
   room.time = 0;
   room.tick(DT);
+  assert.equal(room.state, 'IN_PROGRESS', 'relógio zero abre extração');
+  for (let i = 0; i < 120 && room.state === 'IN_PROGRESS'; i++) room.tick(DT);
   assert.equal(room.state, 'FINISHED');
   assert.equal(ended.length, 1, 'callback dispara exatamente uma vez por partida');
   const payload = ended[0];

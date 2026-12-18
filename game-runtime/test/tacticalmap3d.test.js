@@ -89,7 +89,7 @@ test('F40 · markers: degradação com graça e contagem robusta (sem throw)', (
     'entradas não-iteráveis/lixo → vazio (guard, sem throw)');
   // contagem: kind desconhecido não explode (chave ausente é ignorada)
   assert.deepEqual(tacticalMarkerCounts([{ kind: 'district' }, { kind: 'fantasma' }, null]),
-    { district: 1, ring: 0, ringTarget: 0, terminal: 0, loot: 0, recon: 0, player: 0 });
+    { district: 1, ring: 0, ringTarget: 0, terminal: 0, loot: 0, recon: 0, player: 0, extraction: 0 });
 });
 
 test('F40 · hotkey: fonte única main3d↔módulo (sem literal espalhado)', () => {

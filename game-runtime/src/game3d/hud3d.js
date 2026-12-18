@@ -8,7 +8,9 @@ import { MYTHIC_SKIN, MYTHIC_STAGE_NAMES, mythicSkinFor } from './attachments3d.
 import { RateLimiter } from './perf3d.js'; // Fase 35 — throttle do minimapa (achado G4)
 import { hudAuraFor, shiftAuraHex, weaponIconVars, crosshairVars, killfeedVars, damageVars, seasonIndexFor, minimapTintFor } from './aura3d.js'; // F36-39 — aura sazonal do HUD + ícone + mira + killfeed/dano + minimapa
 import { tacticalProject, tacticalScale, tacticalMarkers, tacticalWorldFor } from './tacticalmap3d.js'; // F40 — mapa tático em tela cheia; Fase 12 — janela por mundo
-import { POSTURE_LABEL } from './touchControls3d.js'; // comandos mobile: rótulo do botão único de postura
+import { POSTURE_LABEL } from './touchControls3d.js';
+import { extractionZoneFor } from './extraction3d.js'; // área de extração marcada com KR (Lucas 2026-12-18)
+import { resolveScenario } from './scenarios.js'; // comandos mobile: rótulo do botão único de postura
 
 const ATTACH_SHORTS = { mira4x: '4X', silenciador: 'SIL', magestendida: 'MAG', gripvertical: 'GRP' };
 
@@ -294,6 +296,7 @@ export class HUD {
     const markers = tacticalMarkers({
       player: p, ring: s.ring, terminals: s.terminals,
       bots: s.bots, loot: s.loot, districts: this.sim.world?.districts ?? [],
+      extraction: this.extractionZone(),
     });
     ctx.font = '10px monospace'; ctx.textAlign = 'center';
     for (const m of markers) if (m.kind === 'district') {
@@ -315,6 +318,19 @@ export class HUD {
       const c = at(m.x, m.z);
       ctx.strokeStyle = 'rgba(200,255,61,.9)'; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.arc(c.px, c.py, m.r * scale, 0, 7); ctx.stroke();
+    }
+    // área de extração marcada com KR (Lucas 2026-12-18): último círculo
+    // da Safe Zone tracejado + pátio KR nomeado no centro.
+    for (const m of markers) if (m.kind === 'extraction') {
+      const c = at(m.x, m.z);
+      ctx.setLineDash([5, 6]);
+      ctx.strokeStyle = m.color; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(c.px, c.py, m.finalR * scale, 0, 7); ctx.stroke();
+      ctx.setLineDash([]);
+      this.#drawKrMarker(ctx, c.px, c.py, m.r * scale, m.color);
+      ctx.font = '700 11px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = m.color;
+      ctx.fillText(m.name.toUpperCase(), c.px, c.py + Math.max(16, m.r * scale) + 12);
     }
     // terminais (verde ativo/cinza inativo — mesmo semáforo do radar)
     for (const m of markers) if (m.kind === 'terminal') {
@@ -623,10 +639,15 @@ export class HUD {
     // existir (online), mantém a contagem local no modo offline.
     const alive = s.aliveCount ?? (s.bots.filter(b => b.alive).length + (p.alive ? 1 : 0));
     $('#aliveValue').textContent = String(alive).padStart(2, '0');
-    const mm = Math.floor(s.time / 60), ss = Math.floor(s.time % 60);
+    // Extração por drones: o relógio vira a janela de extração e o rótulo
+    // nomeia o pátio do mundo + distância — leitura imediata no celular.
+    const ext = s.extraction?.active ? s.extraction : null;
+    const clockS = ext ? Math.max(0, ext.remaining) : s.time;
+    const mm = Math.floor(clockS / 60), ss = Math.floor(clockS % 60);
     $('#matchClock').textContent = `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
-    // Fase 61 — HUD mostra a FASE OFICIAL do mundo (cânon safeZone.js) além do número
-    const phaseLabel = s.ring?.phaseName ? `PULSO ${String(s.ring.pulse).padStart(2, '0')} · ${s.ring.phaseName}` : `PULSO ${String(s.ring.pulse).padStart(2, '0')}`;
+    const phaseLabel = ext
+      ? `EXTRAÇÃO · ${ext.zone.name.toUpperCase()} · ${Math.round(Math.hypot(p.x - ext.zone.x, p.z - ext.zone.z))} m`
+      : s.ring?.phaseName ? `PULSO ${String(s.ring.pulse).padStart(2, '0')} · ${s.ring.phaseName}` : `PULSO ${String(s.ring.pulse).padStart(2, '0')}`;
     $('#pulseValue').textContent = phaseLabel;
     $('#krcValue').textContent = String(p.krc).padStart(4, '0');
     $('#xpValue').textContent = String(p.xp).padStart(4, '0');
@@ -754,6 +775,30 @@ export class HUD {
     return Math.round(base + s);
   }
 
+  // Zona de extração do mundo (último espaço da Safe Zone): vem do estado
+  // da fase quando aberta; antes disso deriva do cenário — o KR fica no
+  // mapa desde o início, destino conhecido, sem colidir com zonas do HUD.
+  extractionZone() {
+    return this.sim?.extraction?.zone
+      ?? extractionZoneFor(this.sim?.scenario ?? resolveScenario(this.sim?.scenarioId ?? 'CIGKV'));
+  }
+
+  // Símbolo KR da área de extração (mesmo logo das bandeiras, #575):
+  // disco do pátio + KR em negrito com contorno escuro — legível no celular.
+  #drawKrMarker(ctx, x, y, padPx, color) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(x, y, Math.max(9, padPx), 0, 7);
+    ctx.fillStyle = 'rgba(10,10,16,.55)'; ctx.fill();
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+    ctx.font = '900 11px system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.85)';
+    ctx.strokeText('KR', x, y);
+    ctx.fillStyle = color;
+    ctx.fillText('KR', x, y);
+    ctx.restore();
+  }
+
   #drawMinimap() {
     const ctx = this.mmCtx, size = this.minimap.width;
     const s = this.sim, p = s.player;
@@ -806,6 +851,21 @@ export class HUD {
     ctx.setLineDash([]);
     ctx.strokeStyle = 'rgba(200,255,61,.9)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(s.ring.x * scale, s.ring.z * scale, s.ring.radius * scale, 0, 7); ctx.stroke();
+    // área de extração marcada com KR (Lucas 2026-12-18): círculo final
+    // tracejado + pátio; fora da janela do radar, o KR cola na borda na
+    // direção do pátio — sempre legível no celular.
+    {
+      const zone = this.extractionZone();
+      ctx.setLineDash([3, 5]);
+      ctx.strokeStyle = zone.color; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(zone.x * scale, zone.z * scale, zone.finalRadius * scale, 0, 7); ctx.stroke();
+      ctx.setLineDash([]);
+      let kx = zone.x * scale, ky = zone.z * scale;
+      const cx = p.x * scale, cy = p.z * scale, maxR = size / 2 - 14;
+      const dx = kx - cx, dy = ky - cy, d = Math.hypot(dx, dy);
+      if (d > maxR) { kx = cx + dx / d * maxR; ky = cy + dy / d * maxR; }
+      this.#drawKrMarker(ctx, kx, ky, zone.padRadius * scale, zone.color);
+    }
     // terminais
     for (const t of s.terminals) {
       const abilityState = p.abilityState;
@@ -970,10 +1030,11 @@ export class HUD {
     // em main3d.js) aparece quando conhecido; sem assassino, o texto segue
     // o fallback anterior.
     const killer = stats?.killer && !win ? ` Você foi eliminado por ${stats.killer}.` : '';
-    $('#endTitle').textContent = win ? 'VOCÊ SOBREVIVEU AO RING' : 'VOCÊ FOI ELIMINADO';
+    $('#endTitle').textContent = win ? (stats?.extracted ? 'EXTRAÍDO PELO DRONE' : 'VOCÊ SOBREVIVEU AO RING')
+      : stats?.reason === 'extraction_failed' ? 'FICOU PARA TRÁS' : 'VOCÊ FOI ELIMINADO';
     $('#endTitle').classList.toggle('win', win);
     $('#endText').textContent = win
-      ? `Seed ${this.seed} concluída. ${stats.kills} abates, ${stats.xp} XP e ${stats.krc} KRC garantidos. O Marechal aguarda seu retorno ao QG.`
+      ? `Seed ${this.seed} concluída.${stats?.extracted ? ` O drone te retirou de ${stats.zone?.name ?? 'área de extração'}.` : ''} ${stats.kills} abates, ${stats.xp} XP e ${stats.krc} KRC garantidos. O Marechal aguarda seu retorno ao QG.`
       : `A mensagem de misericórdia aguarda no QG-War'I.${killer} ${stats.kills} abates antes da queda.${placement}${winner} O replay desta tentativa fica disponível no console.`;
   }
   hideEnd() { $('#endModal').classList.add('hidden'); }
