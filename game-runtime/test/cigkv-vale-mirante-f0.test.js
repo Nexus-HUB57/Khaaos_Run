@@ -20,10 +20,13 @@ test('F0 vale: rotas Sul e Leste caminháveis (≤22°), sem terceira rota', () 
   assert.ok(maxSlopeDeg(140, -88, 0, -88) <= 22, `Leste ${maxSlopeDeg(140, -88, 0, -88).toFixed(1)}°`);
 });
 
-test('F0 vale: Norte e Oeste são penhascos honestos (>60°)', () => {
-  assert.ok(maxSlopeDeg(0, -160, 0, -88) > 60, `Norte ${maxSlopeDeg(0, -160, 0, -88).toFixed(1)}°`);
-  assert.ok(maxSlopeDeg(-140, -88, 0, -88) > 60, `Oeste ${maxSlopeDeg(-140, -88, 0, -88).toFixed(1)}°`);
-  assert.ok(maxSlopeDeg(-100, -160, 0, -88) > 60, 'diagonal NO também não sobe');
+test('F0 vale: Norte e Oeste são penhascos honestos (>40°, gramática barra >29°)', () => {
+  // Correção areia-movediça: face contínua ~47° (era salto descontínuo
+  // >60° que a malha triangulava por cima do jogador); a gramática de
+  // inclinação da sim (0,55 ≈ 29°) barra a subida em qualquer velocidade.
+  assert.ok(maxSlopeDeg(0, -160, 0, -88) > 40, `Norte ${maxSlopeDeg(0, -160, 0, -88).toFixed(1)}°`);
+  assert.ok(maxSlopeDeg(-140, -88, 0, -88) > 40, `Oeste ${maxSlopeDeg(-140, -88, 0, -88).toFixed(1)}°`);
+  assert.ok(maxSlopeDeg(-100, -160, 0, -88) > 40, 'diagonal NO também não sobe');
 });
 
 test('F0 vale: bandeira KR no alto, legível do spawn sem ocluir o pouso', () => {
