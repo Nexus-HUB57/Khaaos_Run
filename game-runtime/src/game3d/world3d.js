@@ -721,6 +721,7 @@ function place(mesh, face, u, y, s, off) {
 const CONTACT_SHADOW_SIZES = {
   lamp: 1.7, barrel: 1.05, tire: 1.0, sandbag: 1.7, pallet: 1.8,
   barrierprop: 2.9, crate: 1.25, cone: 0.62, rubble: 1.15, rubbleSlab: 1.35,
+  tank: 8.5, hummer: 6.0,
 };
 export function buildContactShadows(scene, entries) {
   if (!entries.length) return null;
@@ -839,7 +840,7 @@ function buildProps(scene, layout, q) {
     im.count = i;
     im.castShadow = cast; im.receiveShadow = receive;
     scene.add(im);
-    if (type) propInstances[type] = im;
+    if (type) (propInstances[type] ??= []).push(im); // família multi-parte (tanque/Hummer)
     return im;
   };
 
@@ -939,7 +940,47 @@ function buildProps(scene, layout, q) {
     dummy.scale.setScalar(p.s);
   }, { type: 'rubbleSlab' });
   // tipos com asset GLTF real (aplicados depois por applyGltfProps)
-  scene.userData.gltfPropTypes = ['barrel', 'crate', 'cone', 'barrierprop'];
+  // Forge3D tanque/Hummer (CIGKV): fallback procedural multi-parte na
+  // mesma pose/escala do GLB — applyGltfProps remove a família inteira e
+  // põe o clone forjado (1 draw por veículo). Sem GLB, nada some.
+  const local = (p, lx, lz) => [
+    p.x + lx * Math.cos(p.rot) + lz * Math.sin(p.rot),
+    p.z - lx * Math.sin(p.rot) + lz * Math.cos(p.rot),
+  ];
+  const tankM = isCigkv ? weatheredTint(cigkvMetalFam[1], '#4a5545', { rough: .82, metal: .18 }) : metalMaterial('#4a5545');
+  const tanks = byType('tank');
+  inst(new THREE.BoxGeometry(3.42, 1.1, 7.7), tankM, tanks, (p) => {
+    dummy.position.set(p.x, .78, p.z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
+  }, { type: 'tank' });
+  inst(new THREE.BoxGeometry(.7, .9, 7.7), tankM, tanks.flatMap((p) => [-1.35, 1.35].map((lx) => ({ ...p, lx }))), (p) => {
+    const [x, z] = local(p, p.lx, 0);
+    dummy.position.set(x, .45, z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
+  }, { type: 'tank' });
+  inst(new THREE.BoxGeometry(2.2, .85, 3.2), tankM, tanks, (p) => {
+    const [x, z] = local(p, 0, .2);
+    dummy.position.set(x, 1.72, z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
+  }, { type: 'tank' });
+  inst(new THREE.BoxGeometry(.18, .18, 4.6), tankM, tanks, (p) => {
+    const [x, z] = local(p, 0, 4.1);
+    dummy.position.set(x, 1.95, z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
+  }, { type: 'tank' });
+  const hummerM = isCigkv ? weatheredTint(cigkvMetalFam[3], '#5a5a48', { rough: .85, metal: .12 }) : metalMaterial('#5a5a48');
+  const hummers = byType('hummer');
+  inst(new THREE.BoxGeometry(2.41, .95, 5.16), hummerM, hummers, (p) => {
+    dummy.position.set(p.x, .72, p.z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
+  }, { type: 'hummer' });
+  inst(new THREE.BoxGeometry(2.2, .85, 2.6), hummerM, hummers, (p) => {
+    const [x, z] = local(p, 0, -.5);
+    dummy.position.set(x, 1.45, z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
+  }, { type: 'hummer' });
+  const wheelM = new THREE.MeshStandardMaterial({ color: '#232326', roughness: .98 });
+  inst(new THREE.CylinderGeometry(.42, .42, .3, 10), wheelM,
+    hummers.flatMap((p) => [[-1.05, 1.65], [1.05, 1.65], [-1.05, -1.65], [1.05, -1.65]]
+      .map(([lx, lz]) => ({ ...p, lx, lz }))), (p) => {
+      const [x, z] = local(p, p.lx, p.lz);
+      dummy.position.set(x, .42, z); dummy.rotation.set(0, p.rot, Math.PI / 2); dummy.scale.setScalar(p.s);
+    }, { type: 'hummer' });
+  scene.userData.gltfPropTypes = ['barrel', 'crate', 'cone', 'barrierprop', 'tank', 'hummer'];
   scene.userData.propInstances = propInstances;
 }
 
@@ -950,15 +991,14 @@ export function applyGltfProps(scene) {
   const types = scene.userData.gltfPropTypes;
   const meshes = scene.userData.propInstances;
   if (!placements || !types || !meshes) return;
-  const map = { barrel: 'barrel', crate: 'crate', cone: 'cone', barrierprop: 'barrier' };
+  const map = { barrel: 'barrel', crate: 'crate', cone: 'cone', barrierprop: 'barrier', tank: 'tank', hummer: 'hummer' };
   for (const type of types) {
     const asset = map[type];
     if (!asset) continue;
     loadGltfModel(asset).then((model) => {
       if (!model) return;
       const list = placements.filter((p) => p.type === type);
-      const old = meshes[type];
-      if (old) scene.remove(old);
+      for (const old of [].concat(meshes[type] ?? [])) scene.remove(old);
       const group = new THREE.Group();
       for (const p of list) {
         const clone = cloneModel(model);
