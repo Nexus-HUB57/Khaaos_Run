@@ -1,0 +1,89 @@
+// Khaaos Run — Fase 11: orçamentos estruturais de performance por mundo/preset.
+//
+// Gate engine-less: mede a composição submetida à cena (draws visíveis no
+// estado montado, triângulos instanciados, memória estimada de texturas) e o
+// tamanho do mundo físico que os cérebros varrem por tick. NÃO mede FPS de
+// GPU — isso exige renderer.info no aparelho (veredito do Lucas no moto g100)
+// ou runner UE5.8. O orçamento aqui é teto de regressão: se um mundo estourar,
+// a correção é instancing/LOD/cull na causa, nunca remover marco, colisor ou
+// fauna para caber no número.
+//
+// Baseline medido em 2026-12-18 na main 9f92d66b, seed 555 (a mesma dos
+// testes de realismo), via collect3dMetrics(buildScene(555, mundo, null, tier)).
+// Margens: draws +~5%, tris até o teto Low já embarcado quando ele existe
+// (CIGKV 182k, Barburhen 258k, Ckesalth 135k, Arukheea 145k) e +~6% nos demais,
+// texturas +~10%. Priadus Low fecha em 260k — mais apertado que os tetos
+// antigos divergentes (300k/340k), porque o medido atual é ~245k.
+
+const MB = 1024 * 1024;
+
+export const PERF_BUDGET_SEED = 555;
+
+export const PERF_BUDGETS = Object.freeze({
+  CIGKV: Object.freeze({
+    low: Object.freeze({ drawCalls: 1920, triangles: 182000, textureBytes: 40 * MB }),
+    medium: Object.freeze({ drawCalls: 2000, triangles: 215000, textureBytes: 55 * MB }),
+    high: Object.freeze({ drawCalls: 2030, triangles: 232000, textureBytes: 102 * MB }),
+    maxColliders: 2560,
+  }),
+  Barburhen: Object.freeze({
+    low: Object.freeze({ drawCalls: 3080, triangles: 258000, textureBytes: 31 * MB }),
+    medium: Object.freeze({ drawCalls: 3220, triangles: 285000, textureBytes: 39 * MB }),
+    high: Object.freeze({ drawCalls: 3290, triangles: 320000, textureBytes: 64 * MB }),
+    maxColliders: 2330,
+  }),
+  Priadus: Object.freeze({
+    low: Object.freeze({ drawCalls: 1700, triangles: 260000, textureBytes: 19 * MB }),
+    medium: Object.freeze({ drawCalls: 1860, triangles: 348000, textureBytes: 19 * MB }),
+    high: Object.freeze({ drawCalls: 1940, triangles: 415000, textureBytes: 19 * MB }),
+    maxColliders: 1820,
+  }),
+  Ckesalth: Object.freeze({
+    low: Object.freeze({ drawCalls: 1710, triangles: 135000, textureBytes: 25 * MB }),
+    medium: Object.freeze({ drawCalls: 1800, triangles: 151000, textureBytes: 33 * MB }),
+    high: Object.freeze({ drawCalls: 1850, triangles: 165000, textureBytes: 61 * MB }),
+    maxColliders: 1340,
+  }),
+  Arukheea: Object.freeze({
+    low: Object.freeze({ drawCalls: 1760, triangles: 145000, textureBytes: 27 * MB }),
+    medium: Object.freeze({ drawCalls: 1910, triangles: 180000, textureBytes: 37 * MB }),
+    high: Object.freeze({ drawCalls: 1970, triangles: 207000, textureBytes: 71 * MB }),
+    maxColliders: 1450,
+  }),
+});
+
+export const PERF_BUDGET_WORLDS = Object.freeze(Object.keys(PERF_BUDGETS));
+export const PERF_BUDGET_TIERS = Object.freeze(['low', 'medium', 'high']);
+
+// Avalia métricas de collect3dMetrics contra o orçamento do mundo/tier.
+// Retorna lista de violações legíveis (vazia = dentro do orçamento).
+export function perfBudgetViolations(world, tier, metrics) {
+  const budget = PERF_BUDGETS[world]?.[tier];
+  if (!budget) return [`${world}/${tier}: sem orçamento definido`];
+  const checks = [
+    ['drawCalls', metrics?.drawCalls, budget.drawCalls],
+    ['triangles', metrics?.triangles, budget.triangles],
+    ['estimatedTextureBytes', metrics?.estimatedTextureBytes, budget.textureBytes],
+  ];
+  const violations = [];
+  for (const [name, value, limit] of checks) {
+    if (!Number.isFinite(value)) {
+      violations.push(`${world}/${tier}: ${name} não medido`);
+    } else if (value > limit) {
+      violations.push(`${world}/${tier}: ${name} ${value} > orçamento ${limit}`);
+    }
+  }
+  return violations;
+}
+
+// Orçamento estrutural de CPU: o mundo físico (colisores) é o que movimento,
+// balas, LOS e cérebros varrem por tick. Contagem determinística — tempo de
+// parede em CI é ruidoso e não entra no gate (medição local no relatório).
+export function colliderBudgetViolations(world, colliderCount) {
+  const limit = PERF_BUDGETS[world]?.maxColliders;
+  if (!limit) return [`${world}: sem orçamento de colisores`];
+  if (!Number.isFinite(colliderCount)) return [`${world}: colisores não medidos`];
+  return colliderCount > limit
+    ? [`${world}: colliders ${colliderCount} > orçamento ${limit}`]
+    : [];
+}

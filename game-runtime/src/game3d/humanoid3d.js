@@ -997,6 +997,17 @@ export const HUMANOID_GEAR_TAGS = Object.freeze({
   helmet: 'gear_helmet', vest: 'gear_vest', pack: 'gear_pack',
 });
 
+// Fase 11 — microdetalhes cosméticos podados por tier (SSOT compartilhada com
+// humanoidCosmetics3d.applyHumanoidCosmeticTier). A reconciliação de gear
+// abaixo PRECISA respeitar esta poda: antes ela religava faction_trim/
+// pack_front_pouch/pack_webbing_* sem conhecer o tier e anulava a poda do
+// Low no fluxo real (dress → syncHumanoidGear logo em seguida, main3d).
+export const HUMANOID_COSMETIC_TIER_HIDDEN = Object.freeze({
+  low: Object.freeze(['faction_trim', 'pack_webbing_l', 'pack_webbing_r', 'pack_front_pouch']),
+  medium: Object.freeze(['pack_webbing_l', 'pack_webbing_r']),
+  high: Object.freeze([]),
+});
+
 // Re-ancora (uma vez por mudança de pai) o gear procedural nos bones do GLB.
 // Retorna o número de peças movidas — 0 quando nada a fazer (barato por frame).
 // Upgrade de nível (applyOperativeGear recria o grupo no anchor procedural):
@@ -1053,7 +1064,9 @@ function _reconcileCosmeticGearVisibility(body) {
     // Fase 9b — a viseira NÃO é headgear: o capacete F28 cobre o casco, mas a
     // faixa escura sobre os olhos segue legível (sob o boné Nv1 ela é a única
     // leitura de rosto; sob o domo Nv2+ ela fica dentro dele, sem artefato).
-    m.visible = !f28 || m.name === 'faction_trim' || m.name === 'hg_visor' || m.name === 'hg_visor_trim';
+    const tierHidden = HUMANOID_COSMETIC_TIER_HIDDEN[body.root?.userData?.cosmeticTier] ?? [];
+    m.visible = (!f28 || m.name === 'faction_trim' || m.name === 'hg_visor' || m.name === 'hg_visor_trim')
+      && !tierHidden.includes(m.name);
   }
 }
 

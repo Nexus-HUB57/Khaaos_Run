@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { collect3dMetrics } from '../src/game3d/metrics3d.js';
-import { applyHumanoidCosmeticTier } from '../src/game3d/humanoidCosmetics3d.js';
+import { applyHumanoidCosmeticTier, dressHumanoid, resolveIdentityLook } from '../src/game3d/humanoidCosmetics3d.js';
+import { syncHumanoidGear } from '../src/game3d/humanoid3d.js';
 
 test('métricas 3D: contabiliza meshes, instâncias, triângulos, materiais e memória', () => {
   const root = new THREE.Group();
@@ -61,4 +62,32 @@ test('cosméticos GLB: low poda apenas microdetalhes e high restaura tudo', () =
   applyHumanoidCosmeticTier(body, 'high');
   assert.equal(root.getObjectByName('faction_trim').visible, true);
   assert.equal(root.userData.cosmeticTier, 'high');
+});
+
+test('Fase 11 · poda cosmética Low sobrevive ao syncHumanoidGear do fluxo real (dress → sync)', () => {
+  // Regressão #537: dressHumanoid(tier low) podava os microdetalhes e o
+  // syncHumanoidGear chamado logo depois (main3d) religava tudo na
+  // reconciliação de gear, anulando a poda. Sem gear F28 é o caso pior:
+  // nenhum cosmético é substituído, então só a poda pode esconder.
+  const root = new THREE.Group();
+  const bones = {};
+  for (const name of ['head', 'spine1', 'spine2', 'leftshoulder', 'rightshoulder']) {
+    bones[name] = new THREE.Object3D();
+    bones[name].name = name;
+    root.add(bones[name]);
+  }
+  const body = { root, bones };
+  dressHumanoid(body, resolveIdentityLook('OP_MALE_VANGUARD'), { tier: 'low' });
+  const parts = { head: new THREE.Group(), torso: new THREE.Group() };
+  syncHumanoidGear(body, parts);
+  const byName = (n) => root.getObjectByName(n);
+  assert.equal(byName('faction_trim').visible, false, 'faixa podada no Low após sync');
+  assert.equal(byName('pack_front_pouch').visible, false, 'bolso podado no Low após sync');
+  assert.equal(byName('pack_webbing_l').visible, false, 'webbing podado no Low após sync');
+  assert.equal(byName('pack_body').visible, true, 'mochila (identidade) permanece');
+  // Troca adaptativa p/ High restaura e o sync seguinte não volta a podar.
+  applyHumanoidCosmeticTier(body, 'high');
+  syncHumanoidGear(body, parts);
+  assert.equal(byName('faction_trim').visible, true, 'High restaura a faixa');
+  assert.equal(byName('pack_front_pouch').visible, true, 'High restaura o bolso');
 });
