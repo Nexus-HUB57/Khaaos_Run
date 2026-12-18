@@ -39,12 +39,19 @@ const IDS = ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea'];
 // TERRENO — relevo por elevação (visual) sem tocar o plano jogável
 // ============================================================================
 
-test('terreno: plano jogável permanece EXATAMENTE em y=0 (contrato de gameplay)', () => {
+test('terreno: plano jogável em y=0 — exceção única: vale do CIGKV (F1)', () => {
   for (const id of IDS) {
     for (let x = -196; x <= 196; x += 7) {
       for (let z = -196; z <= 196; z += 7) {
         const h = terrainHeightAt(x, z, id);
-        assert.equal(h, 0, `${id}: (${x},${z}) deveria ser plano (h=${h})`);
+        if (id === 'CIGKV') {
+          // Vale+Mirante F1 (Lucas, 2026-12-18): relevo jogável −7..+7
+          // só na elipse do vale/mirante; Hub e fora dela, y=0 exato.
+          assert.ok(h >= -7 && h <= 7, `CIGKV: (${x},${z}) dentro do relevo do vale (h=${h})`);
+          if (Math.hypot(x, z) <= 36) assert.equal(h, 0, `CIGKV Hub: (${x},${z}) y=0`);
+        } else {
+          assert.equal(h, 0, `${id}: (${x},${z}) deveria ser plano (h=${h})`);
+        }
       }
     }
   }
@@ -99,12 +106,16 @@ test('buildScene: malha de terreno com relevo + vertex colors + centro plano', (
   let center = null, corner = null;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
-    if (x === 0 && z === 0) center = pos.getY(i);
+    // Vale F1: horizonte financiado (84 segmentos) não tem vértice em
+    // (0,0) e a malha global é rebaixada sob o patch; o platô do Hub
+    // y=0 é provado pela altura única, não pelo vértice global.
+    if (Math.abs(x) < 12 && Math.abs(z) < 12) center = Math.max(center ?? -9, pos.getY(i));
     // Fase 12: o canto do plano é a meia-diagonal do terreno do mundo
     // (220 m na escala 1×; 492 m no CIGKV 5×) — o vértice mais distante.
     if (Math.abs(x) === 492 && Math.abs(z) === 492) corner = Math.max(corner ?? 0, pos.getY(i));
   }
-  assert.equal(center, 0, `vértice central plano (y=${center})`);
+  assert.ok(center !== null && center <= 0, `malha global sob o patch do vale (y=${center})`);
+  assert.equal(terrainHeightAt(0, 0, 'CIGKV'), 0, 'platô do Hub y=0 (altura única)');
   assert.ok(corner > 0.3, `vértice de canto elevado (y=${corner})`);
 });
 

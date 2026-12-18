@@ -21,7 +21,8 @@ import { buildFauna } from './fauna3d.js'; // Task 65 — fauna canônica por mu
 import { buildBarburhenGhostTown } from './barburhenGhostTown3d.js'; // cidade fantasma: chão modelado/flora/madeira podre
 import { buildPriadusSwamp } from './priadusSwamp3d.js'; // Fase 12.2: pântano modelado de Priadus
 import { buildInteriors, buildShellHost, mergeStaticMeshes } from './interiors3d.js'; // Fase 23 — interiores reais
-import { buildTerrain, terrainHeightAt } from './terrain3d.js'; // Fase 23 — relevo do terreno
+import { buildTerrain, buildValeTerrainPatch, terrainHeightAt } from './terrain3d.js'; // Fase 23 — relevo do terreno
+import { buildValeMirante } from './valeMirante3d.js'; // Vale+Mirante F1 — estrutura do alto
 import { chunkPolicyFor } from './cull3d.js'; // Missão CIGKV E1 — política de chunking por mundo
 import { buildLightShafts } from './lightshafts3d.js'; // Fase 24 — raios de luz pelas janelas
 import { qualityTier, shadowFrustumFor } from './quality3d.js';
@@ -518,6 +519,9 @@ function buildRoads(scene, layout, scenarioId = 'CIGKV') {
   // Gate da auditoria: texel/m 25–50 nos dois eixos, todos os kinds —
   // pinado em test/cigkv-uv-vias.test.js. Zero draws/texturas novos.
   const appendPlane = (batch, width, height, x, y, z, angle, uvU = 1, uvV = 1) => {
+    // Vale F1: via do CIGKV drapeada no relevo (segmentos ~8 m, vértice
+    // assenta em terrainHeightAt — a radial desce ao vale sem ponte).
+    const drape = scenarioId === 'CIGKV';
     const geometry = new THREE.PlaneGeometry(width, height);
     const uv = geometry.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * uvU, uv.getY(i) * uvV);
@@ -526,6 +530,13 @@ function buildRoads(scene, layout, scenarioId = 'CIGKV') {
     transform.scale.set(1, 1, 1);
     transform.updateMatrix();
     geometry.applyMatrix4(transform.matrix);
+    if (drape) {
+      const pos = geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        pos.setY(i, terrainHeightAt(pos.getX(i), pos.getZ(i), scenarioId) + y);
+      }
+      geometry.computeVertexNormals();
+    }
     batch.push(geometry);
   };
   for (const seg of segments) {
@@ -533,15 +544,19 @@ function buildRoads(scene, layout, scenarioId = 'CIGKV') {
     const len = Math.hypot(dx, dz);
     if (len < 2) continue;
     const ang = Math.atan2(dx, dz); // rotação em Y para o plano alongado em Z
-    // pista de asfalto com faixas (tile longitudinal de 9 m)
-    appendPlane(batches.road, seg.width, len,
-      (seg.x1 + seg.x2) / 2, .045, (seg.z1 + seg.z2) / 2, ang, 1, len / 9);
-    // calçadas nas duas margens (laje de 1,3 m)
+    // Vale F1: no CIGKV o segmento vira sub-quads de ~8 m drapeados no
+    // relevo (UV proporcional — texel/m idêntico); demais mundos, 1 quad.
+    const subs = scenarioId === 'CIGKV' ? Math.max(1, Math.ceil(len / 8)) : 1;
     const nx = -dz / len, nz = dx / len;
-    for (const s of [1, -1]) {
-      appendPlane(batches.sidewalk, 2.6, len,
-        (seg.x1 + seg.x2) / 2 + nx * (seg.width / 2 + 1.3) * s, .03,
-        (seg.z1 + seg.z2) / 2 + nz * (seg.width / 2 + 1.3) * s, ang, .5, len / 5.2);
+    for (let i = 0; i < subs; i++) {
+      const f = (i + .5) / subs, subLen = len / subs;
+      const cx = seg.x1 + dx * f, cz = seg.z1 + dz * f;
+      appendPlane(batches.road, seg.width, subLen, cx, .045, cz, ang, 1, subLen / 9);
+      for (const s of [1, -1]) {
+        appendPlane(batches.sidewalk, 2.6, subLen,
+          cx + nx * (seg.width / 2 + 1.3) * s, .03,
+          cz + nz * (seg.width / 2 + 1.3) * s, ang, .5, subLen / 5.2);
+      }
     }
     // faixa de pedestre no início da radial (saída da praça)
     if (seg.kind === 'radial') {
@@ -1554,13 +1569,23 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // do CIGKV em 1.009 tris (183.009 c/ GLBs). Financia por técnica, no
   // precedente de Barburhen: segmentos de horizonte do CIGKV low 64→58
   // (−1.464 tris; relevo só fora da área jogável, plano y=0 intacto).
+  // Vale F1 — financiamento declarado (VALE_F1_PLAN.financing): o patch
+  // fino do vale + estrutura são pagos com segmentos de horizonte do
+  // CIGKV (Low 58→34, Medium/High 96→84; relevo fora da área jogável),
+  // nunca removendo marco. Medido seed 555 no teste da frente.
   const terrainSegments = scenario.id === 'Barburhen'
     ? (q.grassFactor <= .35 ? 44 : q.grassFactor < 1 ? 64 : 96)
     : scenario.id === 'CIGKV'
-      ? (q.grassFactor <= .35 ? 58 : 96)
+      ? (q.grassFactor <= .35 ? 34 : 84)
       : (q.grassFactor <= .35 ? 64 : 96);
   const ground = buildTerrain(scenario, { segments: terrainSegments });
   scene.add(ground);
+  if (scenario.id === 'CIGKV') {
+    const patch = buildValeTerrainPatch(scenario, quality, ground.material);
+    if (patch) scene.add(patch);
+    const vale = buildValeMirante(scenario);
+    if (vale) scene.add(vale);
+  }
 
   // praça central — Fase 58: asfalto APENAS nos mundos urbanos (cânon README);
   // mundos de natureza recebem a clareira do PRÓPRIO bioma (textura F49),

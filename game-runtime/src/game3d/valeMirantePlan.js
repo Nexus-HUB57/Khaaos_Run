@@ -76,7 +76,61 @@ export function valeHeightAt(x, z) {
     const ramp = lerp(P.mirante.y, 0, smooth(P.routes.east.toX, P.routes.east.fromX, x));
     h = Math.max(h, Math.min(ramp, h + 7 * (1 - Math.abs(z - P.routes.east.z) / P.routes.east.halfWidth)));
   }
-  return h;
+  return h === 0 ? 0 : h; // nunca -0 (contrato y=0 do plano)
+}
+
+// ---- F1 (2026-12-18, autorização específica de Lucas) ----
+// Relevo jogável: valeHeightAt vira a altura ÚNICA do CIGKV — malha do
+// terreno (terrain3d), suporte/pouso da sim (sim3d: jogador, bots,
+// predição e sala autoritativa chamam o mesmo stepActorMovement) e
+// ancoragem de natureza/props (terrainHeightAt) leem a mesma função.
+// Estrutura mínima do mirante: parapeito baixo de sacos no arco
+// Norte/Oeste (cobertura parcial, vaultável de dentro), entradas Sul e
+// Leste abertas, mastro + placa-bandeira KR no topo (+15 m). Dressing
+// final, loot e balanceamento são F3/F4 do desenho — não entram aqui.
+export const VALE_F1_PLAN = Object.freeze({
+  // Patch local de terreno (densificação só onde o relevo existe; a
+  // malha global segue grossa e rebaixada sob o patch p/ não furá-lo).
+  patch: Object.freeze({ minX: -115, maxX: 150, minZ: -125, maxZ: 155 }),
+  patchSegments: Object.freeze({ low: [40, 43], medium: [56, 59], high: [68, 72] }),
+  // Parapeito: arco NW (160°→290°; 0°=leste, 90°=sul, 180°=oeste,
+  // 270°=norte), r=13,5 m do centro do mirante, crista 1,05 m sobre o
+  // platô (cobertura agachado; vault de dentro, nunca parede de fortaleza).
+  parapet: Object.freeze({ radius: 13.5, height: 1.05, depth: 0.55, fromDeg: 160, toDeg: 290, stepDeg: 13 }),
+  // Placa-bandeira: mastro do platô ao topo canônico; placa 6×3,4 m com
+  // o logo oficial (krLogoFlag3d), face sul p/ o spawn.
+  flagBoard: Object.freeze({ w: 6, h: 3.4, centerY: 13.2, poleR: 0.16 }),
+  // Financiamento declarado (medido na main 9eb0de6, seed 555, Low com
+  // ocultos): cena 178.219 + GLBs 2.440 = 180.659 ≤ 182.000, margem
+  // 1.341. Patch Low 40×43 = 3.440 tris + estrutura fundida (290 tris
+  // medidos) + vias drapeadas no relevo (~1.800 tris) estouram a
+  // margem; financia por técnica, sem remover marco:
+  // segmentos de horizonte do CIGKV Low 58→34 (−4.416 tris; relevo só
+  // fora da área jogável, precedente Barburhen 44) e Medium/High
+  // 96→84 (−4.608 tris) p/ o patch maior desses tiers.
+  financing: Object.freeze({
+    baselineLowHiddenTris: 178219, glbTris: 2440, ceiling: 182000,
+    horizonLowFrom: 58, horizonLowTo: 34,
+    horizonHighFrom: 96, horizonHighTo: 84,
+    patchLowTris: 40 * 43 * 2, structureMaxTris: 800, maxNewDraws: 6,
+  }),
+});
+
+/** Segmentos do parapeito (SSOT visual + collider): centro, rotação Y. */
+export function valeParapetSegments() {
+  const P = VALE_MIRANTE_PLAN, F = VALE_F1_PLAN.parapet;
+  const segs = [];
+  for (let deg = F.fromDeg; deg < F.toDeg; deg += F.stepDeg) {
+    const mid = (deg + F.stepDeg / 2) * Math.PI / 180;
+    segs.push(Object.freeze({
+      x: P.mirante.x + Math.cos(mid) * F.radius,
+      z: P.mirante.z + Math.sin(mid) * F.radius,
+      // caixa tangente ao arco: eixo longo perpendicular ao raio
+      rot: -mid - Math.PI / 2,
+      len: 2 * Math.PI * F.radius * (F.stepDeg / 360) + 0.25,
+    }));
+  }
+  return segs;
 }
 
 /** Inclinação máxima (graus) ao longo de um segmento amostrado. */

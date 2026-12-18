@@ -158,9 +158,12 @@ test('F58 — buildRoads agrupa a rede urbana em três meshes com cobertura inte
     assert.deepEqual([...byName.keys()].sort(),
       ['road-crosswalks', 'road-sidewalks', 'road-surface'].sort(),
       `${id}: pista, calçadas e faixas continuam representadas`);
-    assert.equal(byName.get('road-surface').geometry.attributes.position.count, 4 * segments.length,
+    // Vale F1: CIGKV drapeia em sub-quads de ~8 m; demais, 1 quad/segmento.
+    const quads = segments.reduce((n, seg) => n + (id === 'CIGKV'
+      ? Math.max(1, Math.ceil(Math.hypot(seg.x2 - seg.x1, seg.z2 - seg.z1) / 8)) : 1), 0);
+    assert.equal(byName.get('road-surface').geometry.attributes.position.count, 4 * quads,
       `${id}: pista cobre todos os segmentos`);
-    assert.equal(byName.get('road-sidewalks').geometry.attributes.position.count, 8 * segments.length,
+    assert.equal(byName.get('road-sidewalks').geometry.attributes.position.count, 8 * quads,
       `${id}: duas calçadas cobrem cada segmento`);
     assert.equal(byName.get('road-crosswalks').geometry.attributes.position.count, 4 * radialCount,
       `${id}: faixa permanece em cada saída radial`);
