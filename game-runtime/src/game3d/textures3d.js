@@ -2526,11 +2526,11 @@ export function signageAtlasTexture(rows, { width = 768, rowH = 96 } = {}) {
       x.fillRect(7, y0 + 7, 54, 10); x.fillRect(W - 61, y0 + ROW - 17, 54, 10);
       x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillStyle = '#d9fbff';
-      x.font = `bold ${Math.round(44 * ROW / 96)}px "Rajdhani", "Share Tech Mono", monospace`;
+      x.font = `bold ${Math.round(44 * ROW / 96 * Math.min(1, W / 512))}px "Rajdhani", "Share Tech Mono", monospace`;
       x.fillText(row.title, W / 2, y0 + (row.sub ? ROW * 35 / 96 : ROW / 2));
       if (row.sub) {
         x.fillStyle = '#ffb066'; // acento quente sob a luz dourada (#556)
-        x.font = `bold ${Math.round(23 * ROW / 96)}px "Rajdhani", "Share Tech Mono", monospace`;
+        x.font = `bold ${Math.round(23 * ROW / 96 * Math.min(1, W / 512))}px "Rajdhani", "Share Tech Mono", monospace`;
         x.fillText(row.sub, W / 2, y0 + ROW * 71 / 96);
       }
     });

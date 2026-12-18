@@ -58,8 +58,9 @@ import { frustumPrism } from './prisms3d.js';
 import { propagateNoCull } from './cull3d.js'; // Fase 2.1 — marcos heróis nunca são cullados (item 3)
 import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo
 import { CIGKV_OFFICER_VILLAGE_PLAN, cigkvVillagePoint } from './officerVillagePlan.js'; // F5 — rua da vila dos oficiais (plano puro, mesmo pack)
-import { CIGKV_TRAINING_GROUND_PLAN, trainingTargets } from './trainingGroundPlan.js'; // Frente C — campo de treinamento do Proving Grounds (plano puro, mesmo pack)
+import { buildCigkvTrenches } from './trenches3d.js'; // Frente B — trincheiras do CIGKV (builder próprio, mesmo pack)
 import { krBannerMaterial } from './krLogoFlag3d.js'; // Frente A — logo oficial KR no estandarte da vitrine
+import { CIGKV_TRAINING_GROUND_PLAN, trainingTargets } from './trainingGroundPlan.js'; // Frente C — campo de treinamento do Proving Grounds (plano puro, mesmo pack)
 
 const RING_MIN = 205, RING_MAX = 340;
 
@@ -834,10 +835,10 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
     solid.castShadow = true; solid.receiveShadow = true;
     const signage = new THREE.Mesh(mergeGeometries(signGeos, false),
       new THREE.MeshStandardMaterial({
-        // atlas menor (512×64/linha): família nova não estoura o teto
+        // atlas menor (360×64/linha, integração A+B+C 2026-12-18): não estoura o teto
         // de texturas do low (48 MB, gate B2) — placa legível a 13 m
-        map: signageAtlasTexture(signRows, { width: 512, rowH: 64 }),
-        emissive: '#ffffff', emissiveMap: signageAtlasTexture(signRows, { width: 512, rowH: 64 }),
+        map: signageAtlasTexture(signRows, { width: 360, rowH: 64 }),
+        emissive: '#ffffff', emissiveMap: signageAtlasTexture(signRows, { width: 360, rowH: 64 }),
         emissiveIntensity: .55, roughness: .6, metalness: .15,
       }));
     signage.name = 'cigkv-armory-hub-vitrine-signage';
@@ -1070,6 +1071,12 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
       group.add(im);
     }
   }
+  // Frente B (2026-12-17) — TRINCHEIRAS do CIGKV: builder próprio
+  // (trenches3d.js + plano puro trenchPlan.js), chamado aqui depois do
+  // propagateNoCull como a rua da vila — família dentro da arena,
+  // cullável por linha (3 draws/linha, raio 80 m), colliders em
+  // colliders3d a partir do mesmo plano. Sem PointLight novo.
+  Object.assign(counts, buildCigkvTrenches(group));
   // CAMPO DE TREINAMENTO DO PROVING GROUNDS (cânone RTF, frente C
   // 2026-12-17): estações completas no canto NE do distrito 1 — entrada
   // nomeada, briefing, linha de tiro 25/50/75/100 m com backstop,
@@ -1366,11 +1373,10 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
     }
     const signage = new THREE.Mesh(mergeGeometries(signGeos, false),
       new THREE.MeshStandardMaterial({
-        // atlas menor (448×64/linha): família nova não estoura o teto
-        // de texturas do low (48 MB, gate B2) somada às bandeiras KR da
-        // frente A (#575) — placa legível a 13 m
-        map: signageAtlasTexture(signRows, { width: 448, rowH: 64 }),
-        emissive: '#ffffff', emissiveMap: signageAtlasTexture(signRows, { width: 448, rowH: 64 }),
+        // atlas menor (360×64/linha, integração A+B+C 2026-12-18): não estoura o teto
+        // de texturas do low (48 MB, gate B2) — placa legível a 13 m
+        map: signageAtlasTexture(signRows, { width: 360, rowH: 64 }),
+        emissive: '#ffffff', emissiveMap: signageAtlasTexture(signRows, { width: 360, rowH: 64 }),
         emissiveIntensity: .55, roughness: .6, metalness: .15,
       }));
     signage.name = 'cigkv-training-ground-signage';
