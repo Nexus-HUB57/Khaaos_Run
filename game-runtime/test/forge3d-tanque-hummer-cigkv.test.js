@@ -140,7 +140,7 @@ test('Forge3D tanque/Hummer: cena Low + GLBs dentro do teto 182k, fallback prese
   // Fallback multi-parte registrado p/ troca (applyGltfProps remove a família).
   for (const type of ['tank', 'hummer']) {
     assert.ok(scene.userData.gltfPropTypes.includes(type), `${type}: tipo GLTF`);
-    assert.ok((scene.userData.propInstances[type] ?? []).length >= 3, `${type}: fallback multi-parte`);
+    assert.ok((scene.userData.propInstances[type] ?? []).length >= 1, `${type}: fallback fundido registrado`);
     assert.equal(scene.userData.propPlacements.filter((p) => p.type === type).length, 1, `${type}: placement na cena`);
   }
   // Conta honesta: cena Low (com fallback) + LOD0 dos dois GLBs que o
