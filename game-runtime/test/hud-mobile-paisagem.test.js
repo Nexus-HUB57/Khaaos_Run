@@ -68,8 +68,8 @@ test('retrato touch: painéis e botões translúcidos liberam a visão', () => {
   assert.match(port, /\.vitals \{ background: rgba\(16,12,26,\.5\d?\);/);
   assert.match(port, /\.weapon-panel \{ background: rgba\(16,12,26,\.5\d?\); \}/);
   assert.match(port, /\.tbtn \{ background: rgba\(11,8,20,\.3\d?\); \}/);
-  // toque não encolhe abaixo do usável e minimapa pinado segue 104
-  assert.match(port, /\.minimap-frame canvas \{ width: 104px/);
+  // toque não encolhe abaixo do usável e mapa mínimo pinado segue 88
+  assert.match(port, /\.minimap-frame canvas \{ width: 88px/);
 });
 
 test('minimapa: radar centrado no jogador, janela ≤480 m', () => {
