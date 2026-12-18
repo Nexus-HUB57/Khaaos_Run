@@ -2287,7 +2287,7 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
       // Poças pequenas sobre o barro: uma segunda instância compartilhada
       // preserva o orçamento de draw calls e mantém a leitura de água rasa.
       const puddleGeo = new THREE.CircleGeometry(1, 18);
-      const puddleMat = waterPoolMaterial('#6d8b8d', { feather: true }); // P1.2: margem irregular + reflexo de céu
+      const puddleMat = waterPoolMaterial('#4d6668', { feather: true }); // P1.2: margem irregular + reflexo de céu
       const puddles = new THREE.InstancedMesh(puddleGeo, puddleMat, list.length * 2);
       puddles.name = 'patch-mudlane-puddles';
       const puddleRng = new SeededRng(`${layout.seed}:${layout.scenarioId}:mudlane-puddles`);

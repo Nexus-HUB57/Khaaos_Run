@@ -1,79 +1,81 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8">
-<title>P1.2 — terreno: caminho/poça antes × depois</title>
-<style>body{background:#191713;color:#e8e3d5;font-family:monospace;margin:24px}
-canvas{border:1px solid #555;max-width:100%}button{margin:8px 4px;padding:8px 14px}</style></head>
-<body><h2>P1.2 — resíduo pós-gate: caminho, poça, fronteira macro, tufos</h2>
-<p>Diagrama 2D dos materiais reais (alpha de feather 128², matiz macro
-quente/frio, sulcos do mudCanvas) — não é screenshot do jogo. A prova
-final é o spawn do CIGKV ao vivo após o merge/deploy.</p>
-<button onclick="draw(false)">ANTES</button><button onclick="draw(true)">DEPOIS</button>
-<br><canvas id="c" width="960" height="540"></canvas>
-<script>
-const x=document.getElementById('c').getContext('2d');
-let s=987654321; const rnd=()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff};
-function ground(after){
-  x.fillStyle='#6d5f45';x.fillRect(0,0,960,540);
-  for(let i=0;i<2600;i++){x.fillStyle=`rgba(${80+rnd()*70},${70+rnd()*55},${40+rnd()*35},.25)`;
-    x.beginPath();x.arc(rnd()*960,rnd()*540,2+rnd()*18,0,7);x.fill()}
-  // manchas macro: antes fronteira poligonal reta; depois feather + matiz
-  for(let i=0;i<7;i++){const cx=rnd()*960,cy=rnd()*540,r=90+rnd()*130;
-    if(after){const g=x.createRadialGradient(cx,cy,10,cx,cy,r);
-      g.addColorStop(0,i%2?'rgba(150,110,60,.34)':'rgba(70,84,58,.34)');
-      g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;
-      x.beginPath();x.arc(cx,cy,r,0,7);x.fill()}
-    else{x.fillStyle=i%2?'rgba(150,110,60,.30)':'rgba(70,84,58,.30)';
-      x.beginPath();for(let a=0;a<6;a++){const an=a/6*6.28;
-        const px=cx+Math.cos(an)*r,py=cy+Math.sin(an)*r*.7;
-        a?x.lineTo(px,py):x.moveTo(px,py)}x.closePath();x.fill()}}
+<!-- P1.2 — vitrine de prova com RENDER REAL: buildScene('CIGKV') completo
+     (terreno, dressing de distrito, mudlane/poças, tufos, luz do perfil
+     CIGKV, ACES do main3d), câmera enquadrando a mudlane do spawn.
+     Serve via `npm run dev` em /scripts/p12-terreno-showcase.html.
+     ?res=0.55 simula o DRS do tier LOW (pixelRatio). -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Khaaos Run · P1.2 Terreno — prova WebGL real</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0d10; overflow: hidden; }
+  #hud { position: fixed; left: 12px; top: 12px; color: #e8e3d5; font: 12px/1.5 monospace; z-index: 2; text-shadow: 0 1px 2px #000; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<div id="hud"><b>P1.2 — terreno CIGKV (render real, buildScene)</b><br /><span id="info">carregando…</span></div>
+<script type="module">
+import * as THREE from 'three';
+import { buildScene } from '../src/game3d/world3d.js';
+
+const params = new URLSearchParams(location.search);
+const res = Math.max(.3, Math.min(1, parseFloat(params.get('res') || '1') || 1));
+const quality = params.get('q') || 'high';
+const seed = params.get('seed') || 'CIGKV-3D-01';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(res);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.24;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const { scene } = buildScene(seed, 'CIGKV', renderer, quality);
+const lpExposure = scene.userData?.lighting?.exposure;
+if (Number.isFinite(lpExposure) && lpExposure > 0) renderer.toneMappingExposure = lpExposure;
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, .1, 1200);
+
+// Enquadra a mudlane real do dressing: posição da 1ª poça instanciada.
+const puddles = scene.getObjectByName('patch-mudlane-puddles');
+let focus = new THREE.Vector3(0, 0, 300);
+if (puddles?.isInstancedMesh && puddles.count > 0) {
+  const m = new THREE.Matrix4();
+  puddles.getMatrixAt(0, m);
+  focus.setFromMatrixPosition(m);
 }
-function lane(after){
-  x.save();x.translate(480,300);x.rotate(-.08);
-  if(after){ // borda orgânica: elipse com mordidas + sulcos + brilho úmido
-    x.beginPath();for(let a=0;a<=40;a++){const an=a/40*6.28;
-      const rr=1+Math.sin(an*7)*.05+Math.sin(an*13)*.035;
-      const px=Math.cos(an)*360*rr,py=Math.sin(an)*105*rr;
-      a?x.lineTo(px,py):x.moveTo(px,py)}x.closePath();
-    x.fillStyle='#7a6547';x.fill();x.clip();
-    for(const ry of[-38,38]){x.strokeStyle='rgba(30,26,18,.55)';x.lineWidth=15;
-      x.beginPath();for(let px=-360;px<=360;px+=24)
-        px===-360?x.moveTo(px,ry+Math.sin(px*.02)*5):x.lineTo(px,ry+Math.sin(px*.02)*5);
-      x.stroke()}
-    const g=x.createLinearGradient(0,-105,0,105);
-    g.addColorStop(0,'rgba(190,205,215,.20)');g.addColorStop(.5,'rgba(0,0,0,0)');
-    g.addColorStop(1,'rgba(40,32,20,.25)');x.fillStyle=g;x.fillRect(-380,-120,760,240);
-  }else{ // elipse-carimbo chapada + emenda em cruz do repeat 1.35
-    x.fillStyle='#8b7657';x.beginPath();x.ellipse(0,0,360,105,0,0,7);x.fill();
-    x.strokeStyle='rgba(40,34,24,.6)';x.lineWidth=2;
-    x.beginPath();x.moveTo(95,-100);x.lineTo(95,100);x.moveTo(-360,0);x.lineTo(360,0);x.stroke();
-  }
-  x.restore();
+document.getElementById('info').textContent =
+  `seed ${seed} · qualidade ${quality} · RES ${Math.round(res * 100)}% · foco mudlane (${focus.x.toFixed(1)}, ${focus.z.toFixed(1)})`;
+
+function shot(camPos, look) {
+  camera.position.set(...camPos);
+  camera.lookAt(...look);
+  renderer.render(scene, camera);
+  window.__p12ready = true;
 }
-function puddle(cx,cy,after){
-  x.save();x.translate(cx,cy);x.rotate(.4);
-  x.beginPath();
-  if(after){for(let a=0;a<=36;a++){const an=a/36*6.28;
-      const rr=1+Math.sin(an*5+1)*.14+Math.sin(an*11)*.07;
-      const px=Math.cos(an)*105*rr,py=Math.sin(an)*46*rr;
-      a?x.lineTo(px,py):x.moveTo(px,py)}x.closePath();
-    const g=x.createLinearGradient(-105,-46,105,46);
-    g.addColorStop(0,'#aebfc2');g.addColorStop(.45,'#6d8b8d');g.addColorStop(1,'#42585c');
-    x.fillStyle=g;x.fill();
-    x.strokeStyle='rgba(52,44,30,.8)';x.lineWidth=7;x.stroke(); // anel de lama molhada
-    x.fillStyle='rgba(235,242,245,.5)';
-    x.beginPath();x.ellipse(-34,-14,42,10,-.3,0,7);x.fill(); // reflexo de céu
-  }else{x.fillStyle='#55777a';x.beginPath();x.ellipse(0,0,105,52,0,0,7);x.fill()}
-  x.restore();
-}
-function tufts(after){
-  for(let i=0;i<46;i++){const bx=rnd()*960,by=430+rnd()*100;
-    x.strokeStyle=after?`rgba(${105+rnd()*50},${140+rnd()*45},${55+rnd()*25},.95)`:'rgba(18,22,12,.95)';
-    x.lineWidth=2.4;for(let b=0;b<6;b++){x.beginPath();x.moveTo(bx,by);
-      x.quadraticCurveTo(bx+(rnd()-.5)*16,by-22,bx+(rnd()-.5)*30,by-34-rnd()*22);x.stroke()}}
-}
-function draw(after){s=987654321;ground(after);lane(after);
-  puddle(330,285,after);puddle(640,345,after);tufts(after);
-  x.fillStyle='#fff';x.font='bold 26px monospace';
-  x.fillText(after?'DEPOIS — feather + matiz + reflexo':'ANTES — elipse-carimbo + emenda',24,40)}
-draw(true);
-</script></body></html>
+// Vista padrão: olho de jogador (~1,7 m) a ~14 m da mudlane, olhando ao
+// longo dela — caminho, poças, tufos e manchas macro no mesmo quadro.
+const cam = (params.get('cam') || '-14,4.5,17').split(',').map(Number);
+const look = (params.get('look') || '2,.2,-14').split(',').map(Number);
+shot([focus.x + cam[0], cam[1], focus.z + cam[2]], [focus.x + look[0], look[1], focus.z + look[2]]);
+
+window.__p12 = {
+  focus: [focus.x, focus.y, focus.z],
+  shot,
+  info: () => ({ res, quality, seed, drawCalls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
+};
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

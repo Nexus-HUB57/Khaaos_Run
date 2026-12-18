@@ -219,7 +219,15 @@ export function applyMacroBreakup(material, { strength = 0.13, roughAmount = 0.1
         // terra úmida fria) pelo mesmo ruído: quebra matiz, não só brilho.
         vec3 krWarm = vec3(1.0 + ${hueAmount.toFixed(3)}, 1.0, 1.0 - ${hueAmount.toFixed(3)});
         vec3 krCool = vec3(1.0 - ${hueAmount.toFixed(3)}, 1.0, 1.0 + ${hueAmount.toFixed(3)});
-        diffuseColor.rgb *= mix(krCool, krWarm, smoothstep(0.25, 0.75, krM));`)
+        diffuseColor.rgb *= mix(krCool, krWarm, smoothstep(0.25, 0.75, krM));
+        // P1.2 retrabalho (prova real): detail procedural em duas escalas
+        // (~3,1 m e ~0,9 m, incoerentes com o tile de 17,6 m) — quebra a
+        // leitura de pegada/motivo repetido de perto sem textura nova.
+        // Referência: detail mapping multi-escala de terreno em tempo real
+        // (mesma família do tiling estocástico: decorrelação por escala).
+        float krDetail = krNoise(vMacroWorldPos.xz / 3.1 + 7.7) * 0.6
+                       + krNoise(vMacroWorldPos.xz / 0.9 + 23.3) * 0.4;
+        diffuseColor.rgb *= 0.92 + krDetail * 0.16;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = clamp(roughnessFactor * ${(1 - roughAmount).toFixed(3)}
           + krMacro(vMacroWorldPos.xz + 41.7) * ${(roughAmount * 2).toFixed(3)}, 0.05, 1.0);`);

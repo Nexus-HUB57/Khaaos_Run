@@ -49,7 +49,10 @@ test('P1.2: caminho (mudlane) repeat inteiro, borda orgânica, brilho úmido', (
   assert.ok(lane.alphaMap, 'alphaMap de feather presente');
   assert.equal(lane.alphaMap.image.width, 128, 'alpha 128² (orçamento)');
   assert.ok(lane.alphaTest > 0 && !lane.transparent, 'pipeline opaco preservado');
-  assert.ok(lane.roughness <= .55, `lama úmida reflete (rough ${lane.roughness})`);
+  // Prova real 2026-12-18: roughness baixa lia verniz/madeira no WebGL.
+  assert.ok(lane.roughness >= .88, `lama fosca, sem verniz (rough ${lane.roughness})`);
+  assert.ok(lane.envMapIntensity <= .25, `env baixo (env ${lane.envMapIntensity})`);
+  assert.ok(lane.roughnessMap, 'roughness derivada do albedo (coerência PBR)');
   assert.equal(lane.userData.patchFeather, true);
   // mudpatch genérico NÃO herda feather (escopo mínimo, outros mundos intactos)
   assert.equal(mudMaterial(2).alphaMap ?? null, null);
@@ -58,8 +61,8 @@ test('P1.2: caminho (mudlane) repeat inteiro, borda orgânica, brilho úmido', (
 test('P1.2: poça com margem irregular e reflexo de céu', () => {
   const puddle = waterPoolMaterial('#6d8b8d', { feather: true });
   assert.ok(puddle.alphaMap, 'margem irregular via alpha compartilhado');
-  assert.ok(puddle.roughness <= .08, `roughness baixa p/ reflexo (${puddle.roughness})`);
-  assert.ok(puddle.envMapIntensity >= 1.2, 'env alto = céu rasante na água');
+  assert.ok(puddle.roughness <= .14, `roughness baixa p/ reflexo (${puddle.roughness})`);
+  assert.ok(puddle.envMapIntensity >= .7 && puddle.envMapIntensity <= 1, 'env moderado = céu sem espelho');
   assert.equal(puddle.alphaMap, patchFeatherTexture(), 'alpha compartilhado (1 textura p/ tudo)');
   // água de outros mundos sem feather continua como estava
   assert.equal(waterPoolMaterial('#2e6b63').alphaMap ?? null, null);
