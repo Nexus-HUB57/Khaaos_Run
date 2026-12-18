@@ -730,6 +730,61 @@ body.locked .controls-hint { opacity: .55; }
   .weapon-panel { max-width: 40vw; }
   .touch-actions { bottom: 138px; }
   .classic-link { display: none; }
+  /* Veredito G100 2026-12-17: comandos ok, visão reduzida — painéis e
+     botões translúcidos (o mundo aparece através), toque intacto. */
+  .vitals { background: rgba(16,12,26,.55); width: min(152px, 40vw); }
+  .weapon-panel { background: rgba(16,12,26,.55); }
+  .tbtn { background: rgba(11,8,20,.38); }
+  .tbtn.fire { background: rgba(255,107,44,.22); }
+  .minimap-frame { background: rgba(16,12,26,.55); }
+  .ammo-row b { font-size: 26px; }
+}
+
+/* Paisagem touch (veredito G100 2026-12-17: "tela deitada poluída e sem
+   visão de jogo, sem os comandos completos"). Causa: não existia layout
+   de paisagem — largura >700px caía nos tamanhos de desktop numa altura
+   de ~360px CSS. Layout próprio: topbar em 1 linha, minimapa à esquerda
+   (padrão FreeFire), cluster compacto à direita com os 12 comandos
+   dentro da altura, vitais ao lado do joystick, duplicações fora. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .topbar3d { padding: 5px 10px; gap: 8px; flex-wrap: nowrap; }
+  .brand { gap: 7px; }
+  .brand-mark { width: 26px; height: 26px; font-size: 11px; }
+  .brand strong { font-size: 12px; letter-spacing: 2px; }
+  .brand small { display: none; }
+  .match-state { gap: 8px; padding: 4px 9px; font-size: 10px; flex-wrap: nowrap; white-space: nowrap; }
+  #matchClock { font-size: 14px; }
+  .alive-chip b { font-size: 13px; }
+  .seed-box, .operator-chip { display: none; }
+  .audio-toggle { height: 24px; padding: 0 8px; font-size: 9px; }
+  .feed-panel, .mission-panel, .now-playing, .classic-link { display: none; }
+  .map-corner { top: 46px; left: 8px; right: auto; align-items: flex-start; gap: 5px; }
+  .minimap-frame { background: rgba(16,12,26,.55); padding: 3px; }
+  .minimap-frame canvas { width: 88px; height: 88px; }
+  #killfeed { max-height: 56px; }
+  .kill-entry { font-size: 9px; padding: 2px 7px; max-width: 210px; }
+  #joyBase { left: 14px; bottom: 14px; width: 92px; height: 92px; }
+  #joyKnob { width: 40px; height: 40px; }
+  .vitals { left: 118px; bottom: 8px; width: 196px; padding: 6px 9px; gap: 4px; background: rgba(16,12,26,.55); }
+  .stat-strip { display: none; }
+  .vitality-row .bar { height: 8px; }
+  .vitality-row span { font-size: 9px; width: 30px; }
+  .vitality-row b { font-size: 11px; width: 30px; }
+  .perf-readout { left: 118px; bottom: 76px; }
+  .weapon-panel { right: 8px; bottom: 8px; max-width: 170px; padding: 5px 9px; background: rgba(16,12,26,.55); }
+  .weapon-panel .throwables-row, .weapon-panel .ability-chip { display: none; }
+  .ammo-row b { font-size: 24px; }
+  .ammo-row span { font-size: 12px; }
+  .weapon-name { font-size: 10px; letter-spacing: 1px; }
+  .touch-actions { right: 8px; bottom: 78px; grid-template-columns: repeat(3, 44px); gap: 5px; }
+  .tbtn { width: 44px; height: 44px; background: rgba(11,8,20,.42); }
+  .tbtn .ticon { font-size: 15px; }
+  .tbtn small { font-size: 6.5px; }
+  .tbtn.big { width: 50px; height: 50px; }
+  .tbtn.big .ticon { font-size: 20px; }
+  .tbtn.fire { width: 62px; height: 62px; background: rgba(255,107,44,.24); }
+  .tbtn.fire .ticon { font-size: 24px; }
+  #interactPrompt { top: 58%; font-size: 12px; padding: 10px 16px; max-width: 60vw; }
 }
 
 /* ---------- Fase 4 — arremessáveis táticos + infiltração aérea ---------- */

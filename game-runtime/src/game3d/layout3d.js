@@ -4,6 +4,7 @@
 import { SeededRng } from '../shared/rng.js';
 import { resolveScenario } from './scenarios.js';
 import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo
+import { inTrainingGround } from './trainingGroundPlan.js'; // Frente C — campo de treinamento reservado
 
 /**
  * ARMORY HUB + SINALIZAÇÃO NOMEADA do CIGKV (cânone RTF, frente F1
@@ -249,6 +250,9 @@ export function buildWorldLayout(seed, scenarioId = 'CIGKV') {
     // F2 — prop de ligação nunca nasce sobre um terminal ZEX do CIGKV
     // (interação a <3,4 m; folga de 9 m cobre a maior pegada do scatter).
     if (scenario.id === 'CIGKV' && cigkvTerminals.some((t) => Math.hypot(x - t.x, z - t.z) < 9)) continue;
+    // Frente C — prop de ligação nunca nasce dentro do campo de
+    // treinamento do Proving Grounds (estações dirigidas, qualquer seed).
+    if (scenario.id === 'CIGKV' && inTrainingGround(x, z, 6)) continue;
     addBox(x, z, dims[0], dims[1], dims[2], kind, rng.int(0, 3));
   }
 

@@ -1,0 +1,133 @@
+name: Deploy Marshal Console VPS (manual)
+
+# Manual apenas. Nao dispara por push e nao toca no deploy do jogo
+# (deploy-gcodegames-static.yml / vhost gcodegames.top).
+# Segredos somente por GitHub Secrets; valores nunca sao impressos.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "preflight | provision | deploy | rollback"
+        type: choice
+        options: [preflight, provision, deploy, rollback]
+        required: true
+      confirm:
+        description: "PREFLIGHT_CONSOLE | PROVISION_CONSOLE | DEPLOY_CONSOLE | ROLLBACK_CONSOLE"
+        type: string
+        required: true
+      domain:
+        description: "Subdominio do console"
+        type: string
+        default: console.gcodegames.top
+        required: true
+      release:
+        description: "Rollback: caminho da release (vazio = anterior registrada)"
+        type: string
+        default: ""
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: marshal-console-vps
+  cancel-in-progress: false
+
+jobs:
+  console:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VPS_HOST: ${{ vars.VPS_HOST || '143.95.213.237' }}
+      VPS_PORT: ${{ vars.VPS_PORT || '22022' }}
+      VPS_USER: ${{ vars.VPS_USER || 'root' }}
+      DOMAIN: ${{ inputs.domain }}
+    steps:
+      - name: Validar confirmacao
+        run: |
+          set -euo pipefail
+          case "${{ inputs.mode }}" in
+            preflight) want=PREFLIGHT_CONSOLE ;;
+            provision) want=PROVISION_CONSOLE ;;
+            deploy) want=DEPLOY_CONSOLE ;;
+            rollback) want=ROLLBACK_CONSOLE ;;
+            *) echo "::error::mode invalido"; exit 1 ;;
+          esac
+          [[ "${{ inputs.confirm }}" == "$want" ]] || { echo "::error::confirmacao deve ser $want"; exit 1; }
+          [[ "$DOMAIN" =~ ^[a-z0-9.-]+$ ]] || { echo "::error::domain invalido"; exit 1; }
+
+      - uses: actions/checkout@v7
+
+      - name: Preparar SSH (secret existente, sem eco)
+        env:
+          CREDENCIAIS_SSH: ${{ secrets.CREDENCIAIS_SSH }}
+        run: |
+          set -euo pipefail
+          [[ -n "$CREDENCIAIS_SSH" ]] || { echo "::error::Secret CREDENCIAIS_SSH ausente"; exit 1; }
+          mkdir -p ~/.ssh; chmod 700 ~/.ssh
+          printf '%s\n' "$CREDENCIAIS_SSH" > ~/.ssh/khaaos_vps
+          chmod 600 ~/.ssh/khaaos_vps
+          ssh-keyscan -p "$VPS_PORT" "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Preflight somente leitura
+        if: inputs.mode == 'preflight'
+        run: |
+          ssh -p "$VPS_PORT" -i ~/.ssh/khaaos_vps "$VPS_USER@$VPS_HOST" \
+            bash -s -- "$DOMAIN" < ops/marshal-console/preflight.sh
+
+      - name: Enviar scripts operacionais
+        if: inputs.mode != 'preflight'
+        run: |
+          set -euo pipefail
+          tar czf /tmp/marshal-ops.tgz -C ops marshal-console
+          scp -P "$VPS_PORT" -i ~/.ssh/khaaos_vps /tmp/marshal-ops.tgz "$VPS_USER@$VPS_HOST:/tmp/marshal-ops.tgz"
+          ssh -p "$VPS_PORT" -i ~/.ssh/khaaos_vps "$VPS_USER@$VPS_HOST" \
+            'mkdir -p /opt/khaaos-console/ops && tar xzf /tmp/marshal-ops.tgz -C /opt/khaaos-console/ops && chmod +x /opt/khaaos-console/ops/marshal-console/*.sh'
+
+      - name: Provisionar isolado
+        if: inputs.mode == 'provision'
+        env:
+          CONSOLE_REPL_ID: ${{ secrets.CONSOLE_REPL_ID }}
+          CONSOLE_MARSHAL_OPERATOR_IDS: ${{ secrets.CONSOLE_MARSHAL_OPERATOR_IDS }}
+          CONSOLE_ZONE_OPERATOR_IDS: ${{ secrets.CONSOLE_ZONE_OPERATOR_IDS }}
+        run: |
+          set -euo pipefail
+          # Valores opcionais via stdin; nenhum eco em log.
+          {
+            [[ -n "${CONSOLE_REPL_ID:-}" ]] && printf 'REPL_ID=%s\n' "$CONSOLE_REPL_ID"
+            [[ -n "${CONSOLE_MARSHAL_OPERATOR_IDS:-}" ]] && printf 'MARSHAL_CONSOLE_OPERATOR_IDS=%s\n' "$CONSOLE_MARSHAL_OPERATOR_IDS"
+            [[ -n "${CONSOLE_ZONE_OPERATOR_IDS:-}" ]] && printf 'ZONE_OPERATOR_IDS=%s\n' "$CONSOLE_ZONE_OPERATOR_IDS"
+            true
+          } | ssh -p "$VPS_PORT" -i ~/.ssh/khaaos_vps "$VPS_USER@$VPS_HOST" \
+            "/opt/khaaos-console/ops/marshal-console/provision.sh '$DOMAIN'"
+
+      - uses: actions/setup-node@v7
+        if: inputs.mode == 'deploy'
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Build e pacote da release
+        if: inputs.mode == 'deploy'
+        run: |
+          set -euo pipefail
+          npm ci --include=dev --no-audit --no-fund
+          npm run build
+          test -f dist/index.mjs
+          tar czf /tmp/khaaos-console-release.tgz \
+            dist node_modules package.json package-lock.json scripts/start.mjs
+          scp -P "$VPS_PORT" -i ~/.ssh/khaaos_vps \
+            /tmp/khaaos-console-release.tgz "$VPS_USER@$VPS_HOST:/tmp/khaaos-console-release.tgz"
+
+      - name: Deploy com health e rollback automatico
+        if: inputs.mode == 'deploy'
+        run: |
+          ssh -p "$VPS_PORT" -i ~/.ssh/khaaos_vps "$VPS_USER@$VPS_HOST" \
+            "/opt/khaaos-console/ops/marshal-console/deploy.sh '$DOMAIN'"
+
+      - name: Rollback
+        if: inputs.mode == 'rollback'
+        run: |
+          ssh -p "$VPS_PORT" -i ~/.ssh/khaaos_vps "$VPS_USER@$VPS_HOST" \
+            "/opt/khaaos-console/ops/marshal-console/rollback.sh '${{ inputs.release }}'"

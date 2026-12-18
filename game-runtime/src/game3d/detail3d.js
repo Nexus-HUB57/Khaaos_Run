@@ -6,7 +6,8 @@
 // só o não-sólido (pneu/cone/palete/entulho/samambaia) escala por density
 // como prefixo determinístico do conjunto completo.
 import { SeededRng } from '../shared/rng.js';
-import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo
+import { linearScaleFor } from './safeZone.js';
+import { inTrainingGround } from './trainingGroundPlan.js'; // Frente C — campo de treinamento reservado // Fase 12 — escala do mundo
 
 const MARGIN = 1.2; // folga padrão contra colliders
 
@@ -177,6 +178,8 @@ export function propPlacements(layout, { seed = 'props', density = 1 } = {}) {
     // Fase 12: props de via até a borda do mundo (196 na escala 1×; 443 no CIGKV).
     if (Math.abs(x) > (layout.size ?? 400) / 2 - 4 || Math.abs(z) > (layout.size ?? 400) / 2 - 4) return;
     if (!free(x, z) || !lootClear(x, z)) return;
+    // Frente C — prop de via/estrutura nunca nasce dentro do campo de treinamento
+    if (layout.scenarioId === 'CIGKV' && inTrainingGround(x, z, 1.5)) return;
     if (out.some(p => Math.hypot(p.x - x, p.z - z) < minGap)) return; // evita amontoado
     out.push({ type, x: +x.toFixed(2), z: +z.toFixed(2), rot: +rot.toFixed(3), s: +s.toFixed(2) });
   };
@@ -380,6 +383,8 @@ export function naturalDressingPlacements(layout, {
     const z = (rng.next() - .5) * ((layout.size ?? 400) - 22);
     if (!freeForNaturalDressing(x, z, colliders, (layout.size ?? 400) / 2 - 11)) continue;
     if (districts.some((region) => Math.hypot(x - region.cx, z - region.cz) <= region.r + 4)) continue;
+    // Frente C — dressing natural fora do campo de treinamento (Proving NE)
+    if (layout.scenarioId === 'CIGKV' && inTrainingGround(x, z, 2)) continue;
     if (loot.some((item) => Math.hypot(x - item.x, z - item.z) <= 4.2)) continue;
     if (blockedByRoad(x, z) || nearAvoid(x, z)) continue;
 
