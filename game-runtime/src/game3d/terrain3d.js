@@ -23,6 +23,7 @@
 import * as THREE from 'three';
 import { groundMaterial } from './textures3d.js';
 import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo
+import { valeHeightAt, VALE_F1_PLAN } from './valeMirantePlan.js'; // Vale F1 — altura única do CIGKV
 
 // ---- perfis por cenário ----
 const FLAT = 197;            // chebyshev na escala 1×: jogo 100% plano até aqui (clamp sim = 198)
@@ -64,13 +65,21 @@ function vnoise(x, z, freq, salt) {
  * - flat→flat+14×linear      → rampa suave até ~0.2–0.5× amp (margem do mapa)
  * - anel dos marcos          → platô moderado (marcos de horizonte permanecem legíveis)
  * - cantos do plano          → cristas cheias (amp + termo ridged)
- * @returns {number} altura em metros (≥ 0, 3 casas)
+ * @returns {number} altura em metros (CIGKV jogável: −7..+7 do vale; demais ≥ 0, 3 casas)
  */
 export function terrainHeightAt(x, z, scenarioId = 'CIGKV') {
   const p = PROFILES[scenarioId] ?? PROFILES.CIGKV;
   const s = linearScaleFor(scenarioId); // Fase 12: rampa/platô/cristas escalam com o mundo
   const flat = flatFor(scenarioId);
   const cheb = Math.max(Math.abs(x), Math.abs(z));
+  // Vale+Mirante F1: dentro da área jogável do CIGKV a altura é o relevo
+  // do vale (fundo −7 m, Hub y=0, mirante +7 m) — mesma função que a sim
+  // usa p/ suporte/pouso. Fora da elipse valeHeightAt = 0 (spawn/distritos
+  // intactos). Demais mundos mantêm o plano y=0 histórico.
+  if (scenarioId === 'CIGKV' && cheb <= flat) {
+    const hv = +valeHeightAt(x, z).toFixed(3);
+    return hv === 0 ? 0 : hv; // nunca -0
+  }
   if (cheb <= flat) return 0;
   const ramp = smoothstep(flat, flat + 14 * s, cheb);
   const r = Math.hypot(x, z);
@@ -128,7 +137,13 @@ export function buildTerrain(scenario, { segments = 96 } = {}) {
   const colors = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
-    const h = terrainHeightAt(x, z, scenario.id);
+    let h = terrainHeightAt(x, z, scenario.id);
+    // Vale F1: sob o patch local a malha global (grossa) fica 0,35 m
+    // abaixo do relevo fino — nunca fura a encosta/penhasco do patch.
+    if (scenario.id === 'CIGKV') {
+      const R = VALE_F1_PLAN.patch;
+      if (x >= R.minX && x <= R.maxX && z >= R.minZ && z <= R.maxZ) h -= 0.35;
+    }
     pos.setY(i, h);
     const [r, g, b] = terrainTint(h, x, z, scenario.id);
     colors[i * 3] = r; colors[i * 3 + 1] = g; colors[i * 3 + 2] = b;
@@ -152,5 +167,49 @@ export function buildTerrain(scenario, { segments = 96 } = {}) {
   mesh.name = 'terrain';
   mesh.userData.terrain = true;
   mesh.userData.biome = scenario.id;
+  return mesh;
+}
+
+/**
+ * Patch local do vale (F1): malha fina só onde o relevo jogável existe
+ * (espaçamento ~6 m no Low contra ~27 m da malha global financiada),
+ * deslocada pela MESMA valeHeightAt da sim — visual e colisão coincidem
+ * dentro da resolução da malha. 1 draw, material/textura do terreno.
+ */
+export function buildValeTerrainPatch(scenario, tier = 'low', sharedMaterial = null) {
+  if (scenario.id !== 'CIGKV') return null;
+  const R = VALE_F1_PLAN.patch;
+  const [segX, segZ] = VALE_F1_PLAN.patchSegments[tier] ?? VALE_F1_PLAN.patchSegments.low;
+  const w = R.maxX - R.minX, d = R.maxZ - R.minZ;
+  const geo = new THREE.PlaneGeometry(w, d, segX, segZ);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const cx = (R.minX + R.maxX) / 2, cz = (R.minZ + R.maxZ) / 2;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i) + cx, z = pos.getZ(i) + cz;
+    const h = valeHeightAt(x, z);
+    pos.setX(i, x); pos.setZ(i, z); pos.setY(i, h + 0.02);
+    // fundo úmido escuro → platô claro: modulador por altitude do vale
+    const k = Math.max(0, Math.min(1, (h + 7) / 14));
+    const tint = terrainTint(k * 3.9, x, z, 'CIGKV');
+    colors[i * 3] = tint[0]; colors[i * 3 + 1] = tint[1]; colors[i * 3 + 2] = tint[2];
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  // UV na mesma escala métrica da malha global (repeat 56 em 984 m):
+  // o tile de lama do patch casa com o do terreno ao redor.
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, (R.minX + uv.getX(i) * w) / 984 * 56, (R.minZ + uv.getY(i) * d) / 984 * 56);
+  }
+  geo.computeVertexNormals();
+  // material COMPARTILHADO com a malha global (zero textura nova)
+  const mat = sharedMaterial ?? groundMaterial(56, null, 'CIGKV');
+  mat.vertexColors = true;
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  mesh.name = 'vale-terrain-patch';
+  mesh.userData.terrain = true;
+  mesh.userData.valePatch = true;
   return mesh;
 }
