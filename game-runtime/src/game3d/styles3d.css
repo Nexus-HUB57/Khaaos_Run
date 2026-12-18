@@ -726,7 +726,7 @@ body.locked .controls-hint { opacity: .55; }
    cluster sobe só o necessário p/ não cobrir "Pistola 9MM". */
 @media (pointer: coarse) and (orientation: portrait) {
   .throwables-row, .ability-chip { display: none; }
-  .minimap-frame canvas { width: 104px; height: 104px; }
+  .minimap-frame canvas { width: 88px; height: 88px; }
   .weapon-panel { max-width: 40vw; }
   .touch-actions { bottom: 138px; }
   .classic-link { display: none; }
@@ -760,7 +760,7 @@ body.locked .controls-hint { opacity: .55; }
   .feed-panel, .mission-panel, .now-playing, .classic-link { display: none; }
   .map-corner { top: 46px; left: 8px; right: auto; align-items: flex-start; gap: 5px; }
   .minimap-frame { background: rgba(16,12,26,.55); padding: 3px; }
-  .minimap-frame canvas { width: 88px; height: 88px; }
+  .minimap-frame canvas { width: 72px; height: 72px; }
   #killfeed { max-height: 56px; }
   .kill-entry { font-size: 9px; padding: 2px 7px; max-width: 210px; }
   #joyBase { left: 14px; bottom: 14px; width: 92px; height: 92px; }
@@ -776,13 +776,13 @@ body.locked .controls-hint { opacity: .55; }
   .ammo-row b { font-size: 24px; }
   .ammo-row span { font-size: 12px; }
   .weapon-name { font-size: 10px; letter-spacing: 1px; }
-  .touch-actions { right: 8px; bottom: 78px; grid-template-columns: repeat(3, 44px); gap: 5px; }
-  .tbtn { width: 44px; height: 44px; background: rgba(11,8,20,.42); }
+  .touch-actions { right: 6px; bottom: 66px; grid-template-columns: repeat(3, 40px); gap: 4px; }
+  .tbtn { width: 40px; height: 40px; background: rgba(11,8,20,.42); }
   .tbtn .ticon { font-size: 15px; }
   .tbtn small { font-size: 6.5px; }
-  .tbtn.big { width: 50px; height: 50px; }
+  .tbtn.big { width: 48px; height: 48px; }
   .tbtn.big .ticon { font-size: 20px; }
-  .tbtn.fire { width: 62px; height: 62px; background: rgba(255,107,44,.24); }
+  .tbtn.fire { width: 58px; height: 58px; background: rgba(255,107,44,.24); }
   .tbtn.fire .ticon { font-size: 24px; }
   #interactPrompt { top: 58%; font-size: 12px; padding: 10px 16px; max-width: 60vw; }
 }
@@ -1177,3 +1177,88 @@ body.spectating-remote #hitmarker { display: none !important; }
 .avatar-glb-chip:hover { color: var(--acid); border-color: rgba(200,255,61,.55); }
 .avatar-glb-chip.is-active { color: var(--acid); border-color: var(--acid); background: rgba(200,255,61,.12); }
 .avatar-glb-hint { color: var(--muted); font: 9px var(--font-mono); letter-spacing: .4px; opacity: .85; }
+
+/* ---------- HUD CLEAN (Lucas, veredito G100 2026-12-18) ----------
+   "tela mais clean ... sem nome música ... sem muitos comando ...
+   Mapa mínimo ... Comando clean e harmoniosos" + "o HUD ainda tá
+   poluído" no reteste da montanha. Régua aprovada: o jogo é a tela;
+   HUD só quando a mão ou o olho precisam. Este bloco vem POR ÚLTIMO
+   de propósito: a regra base .now-playing (display:flex) ficava
+   depois da media query de paisagem e ressuscitava o nome da música
+   sobre o minimapa — causa demonstrada no screenshot do Lucas. */
+.now-playing { display: none; }
+@media (pointer: coarse) {
+  .brand, .seed-box, .operator-chip { display: none; }
+  .topbar3d { justify-content: center; padding: 4px 8px; background: none; }
+  .match-state {
+    gap: 7px; padding: 3px 9px; font-size: 9px; white-space: nowrap;
+    background: rgba(16,12,26,.45); border-color: rgba(122,90,158,.22);
+  }
+  #matchStatus { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; }
+  #matchClock { font-size: 13px; }
+  .alive-chip b { font-size: 12px; }
+  /* configurações fora da tela de jogo: só o ♪ (mixer) no canto;
+     mapa tático abre tocando no mapa mínimo (hud3d) */
+  #gfxBtn, #mapBtn, #viewBtn { display: none; }
+  #audioBtn {
+    position: absolute; right: 8px; top: 4px; height: 24px; width: 30px;
+    padding: 0; font-size: 12px; background: rgba(16,12,26,.45);
+    border-color: rgba(122,90,158,.22);
+  }
+  .feed-panel, .mission-panel, .classic-link { display: none; }
+  .minimap-frame {
+    background: rgba(16,12,26,.42); border-color: rgba(122,90,158,.22);
+    padding: 2px; box-shadow: none; cursor: pointer;
+  }
+  #killfeed { max-height: 38px; }
+  .kill-entry { font-size: 8.5px; padding: 2px 6px; background: rgba(11,8,20,.5); }
+  /* vida + colete sempre; fome/sede só quando importam (classe .low
+     do hud3d: FM<45, SD<40) — contexto, não mobília */
+  .vitals {
+    background: rgba(16,12,26,.42); border-color: rgba(122,90,158,.22);
+    padding: 5px 8px; gap: 3px;
+  }
+  .stat-strip { display: none; }
+  .vitality-row.hunger:not(.low), .vitality-row.thirst:not(.low) { display: none; }
+  .vitality-row .bar { height: 7px; }
+  .vitality-row span { font-size: 8.5px; width: 28px; }
+  .vitality-row b { font-size: 10.5px; width: 28px; }
+  /* arma = munição + nome; ícone/anexos/mítico/dica fora do combate */
+  .weapon-panel {
+    background: rgba(16,12,26,.42); border-color: rgba(122,90,158,.22);
+    padding: 4px 8px; gap: 0;
+  }
+  .weapon-icon, .attach-strip, .mythic-stage, .weapon-swap-hint { display: none; }
+  .ammo-row b { font-size: 21px; }
+  .ammo-row span { font-size: 11px; }
+  .weapon-name { font-size: 9.5px; letter-spacing: 1px; }
+  /* comandos harmoniosos: uma família só, translúcidos, só ícone —
+     o estado da postura continua legível (EM PÉ/AGACHADO/DEITADO) */
+  .tbtn {
+    background: rgba(11,8,20,.30); border-color: rgba(122,90,158,.28);
+  }
+  .tbtn small { display: none; }
+  .tbtn.posture small { display: block; font-size: 6px; }
+  .tbtn.fire { background: rgba(255,107,44,.20); }
+  #joyBase { background: rgba(11,8,20,.26); border-color: rgba(200,255,61,.22); }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .map-corner { top: 38px; left: 6px; }
+  .minimap-frame canvas { width: 72px; height: 72px; }
+  #joyBase { left: 12px; bottom: 12px; width: 84px; height: 84px; }
+  #joyKnob { width: 36px; height: 36px; }
+  .vitals { left: 106px; bottom: 6px; width: 154px; }
+  .weapon-panel { right: 6px; bottom: 6px; max-width: 132px; }
+  .perf-readout { left: 106px; bottom: 58px; }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .map-corner { top: 40px; right: 8px; }
+  .minimap-frame canvas { width: 88px; height: 88px; }
+  #joyBase { left: 14px; bottom: 104px; width: 92px; height: 92px; }
+  .vitals { left: 8px; bottom: 8px; width: min(142px, 38vw); }
+  .weapon-panel { right: 8px; bottom: 8px; max-width: 38vw; }
+  .touch-actions { right: 6px; bottom: 118px; grid-template-columns: repeat(3, 46px); gap: 5px; }
+  .tbtn { width: 46px; height: 46px; }
+  .tbtn.big { width: 54px; height: 54px; }
+  .tbtn.fire { width: 66px; height: 66px; }
+}
