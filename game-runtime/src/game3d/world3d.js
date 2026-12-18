@@ -1546,9 +1546,15 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // dentro), então Barburhen financia a microgeometria do primeiro quadro
   // com segmentos de horizonte (low 64→44, medium 96→64) — técnica, nunca
   // remoção de marco. High mantém 96.
+  // Correção main 2026-12-18: soma #582+#584+#585 estourou o teto Low
+  // do CIGKV em 1.009 tris (183.009 c/ GLBs). Financia por técnica, no
+  // precedente de Barburhen: segmentos de horizonte do CIGKV low 64→58
+  // (−1.464 tris; relevo só fora da área jogável, plano y=0 intacto).
   const terrainSegments = scenario.id === 'Barburhen'
     ? (q.grassFactor <= .35 ? 44 : q.grassFactor < 1 ? 64 : 96)
-    : (q.grassFactor <= .35 ? 64 : 96);
+    : scenario.id === 'CIGKV'
+      ? (q.grassFactor <= .35 ? 58 : 96)
+      : (q.grassFactor <= .35 ? 64 : 96);
   const ground = buildTerrain(scenario, { segments: terrainSegments });
   scene.add(ground);
 
