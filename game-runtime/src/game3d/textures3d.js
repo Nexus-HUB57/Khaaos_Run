@@ -2663,6 +2663,36 @@ function dressMemo(key, build) {
   return _dressMemo.get(key);
 }
 
+
+// P1.2 — alpha radial irregular compartilhado (128² ≈ +87 KB c/ mips):
+// borda orgânica p/ patch de lama/caminho e poça, mesma gramática da
+// cobertura de setor. RNG LOCAL semeado: zero sorteio do PRNG global,
+// nenhuma textura posterior desloca. Determinístico entre clientes.
+let _patchFeatherTex = null;
+export function patchFeatherTexture() {
+  if (_patchFeatherTex) return _patchFeatherTex;
+  const [c, x] = canvas(128);
+  const g = x.createRadialGradient(64, 64, 8, 64, 64, 63);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(.68, 'rgba(255,255,255,.96)');
+  g.addColorStop(.88, 'rgba(255,255,255,.45)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  let seed = 987654321;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  // mordidas na borda: apaga com destination-out em raios variados
+  x.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 90; i++) {
+    const a = rnd() * Math.PI * 2, rr = 46 + rnd() * 17;
+    x.fillStyle = `rgba(0,0,0,${.35 + rnd() * .6})`;
+    x.beginPath(); x.arc(64 + Math.cos(a) * rr, 64 + Math.sin(a) * rr, 2 + rnd() * 7, 0, 7); x.fill();
+  }
+  x.globalCompositeOperation = 'source-over';
+  _patchFeatherTex = new THREE.CanvasTexture(c);
+  _patchFeatherTex.userData.patchFeather = true;
+  return _patchFeatherTex;
+}
+
 // ---- lama de mangue (Priadus) — solo úmido escuro com poças rasas ----
 function mudCanvas() {
   const [c, x] = canvas(256);
@@ -2679,14 +2709,50 @@ function mudCanvas() {
     x.fillStyle = `rgba(120,130,120,${.04 + random() * .07})`;
     x.beginPath(); x.arc(random() * 256, random() * 256, 8 + random() * 20, 0, 7); x.fill();
   }
+  // P1.2 — feição de caminho: sulcos de roda, pedras e lama seca na
+  // borda (RNG local: não desloca o PRNG global nem as texturas seguintes)
+  let ms = 246813579;
+  const mrnd = () => { ms = (ms * 1103515245 + 12345) & 0x7fffffff; return ms / 0x7fffffff; };
+  for (const ry of [86, 170]) { // dois sulcos horizontais ondulados
+    x.strokeStyle = 'rgba(30,26,18,.5)'; x.lineWidth = 13; x.beginPath();
+    for (let px = 0; px <= 256; px += 16) {
+      const py = ry + Math.sin(px * .045 + ry) * 5;
+      if (px === 0) x.moveTo(px, py); else x.lineTo(px, py);
+    }
+    x.stroke();
+    x.strokeStyle = 'rgba(150,132,96,.28)'; x.lineWidth = 3; x.beginPath();
+    for (let px = 0; px <= 256; px += 16) {
+      const py = ry - 8 + Math.sin(px * .045 + ry) * 5;
+      if (px === 0) x.moveTo(px, py); else x.lineTo(px, py);
+    }
+    x.stroke();
+  }
+  for (let i = 0; i < 260; i++) { // pedrinhas com sombra (leitura de perto)
+    const px = mrnd() * 256, py = mrnd() * 256, pr = .8 + mrnd() * 2.6;
+    x.fillStyle = 'rgba(28,24,16,.5)';
+    x.beginPath(); x.arc(px + pr * .5, py + pr * .55, pr, 0, 7); x.fill();
+    x.fillStyle = `rgba(${130 + mrnd() * 44},${114 + mrnd() * 34},${88 + mrnd() * 26},.75)`;
+    x.beginPath(); x.arc(px, py, pr, 0, 7); x.fill();
+  }
   noise(x, 256, 0.08);
   return c;
 }
-export function mudMaterial(repeat = 3) {
-  return dressMemo(`mud${repeat}`, () => pbr(mudCanvas(), {
-    repeat, rough: .68, strength: 1.7,
-    extra: { color: new THREE.Color('#8b7657') },
-  }));
+export function mudMaterial(repeat = 3, { feather = false, wet = false } = {}) {
+  return dressMemo(`mud${repeat}${feather ? '-feather' : ''}${wet ? '-wet' : ''}`, () => {
+    const mat = pbr(mudCanvas(), {
+      repeat, rough: wet ? .5 : .68, strength: 1.7,
+      extra: { color: new THREE.Color('#8b7657') },
+    });
+    if (feather) {
+      // P1.2 — borda orgânica sem sair do pipeline opaco (alphaTest):
+      // fim da elipse-carimbo do caminho; mesma contagem de draws/tris.
+      mat.alphaMap = patchFeatherTexture();
+      mat.alphaTest = .32;
+      mat.userData.patchFeather = true;
+    }
+    if (wet) mat.envMapIntensity = .9; // brilho úmido rasante (lama viva)
+    return mat;
+  });
 }
 
 // ---- água de poça (Priadus) — translúcida com relevo de ondulação ----
@@ -2710,16 +2776,24 @@ function rippleCanvas() {
   x.putImageData(img, 0, 0);
   return c;
 }
-export function waterPoolMaterial(tint = '#2e6b63') {
-  return dressMemo(`water${tint}`, () => {
+export function waterPoolMaterial(tint = '#2e6b63', { feather = false } = {}) {
+  return dressMemo(`water${tint}${feather ? '-feather' : ''}`, () => {
     const normal = normalMapFromCanvas(rippleCanvas(), { strength: 1.1 });
     normal.wrapS = normal.wrapT = THREE.RepeatWrapping;
     normal.repeat.set(2, 2);
-    return new THREE.MeshStandardMaterial({
-      color: new THREE.Color(tint), transparent: true, opacity: .8,
-      roughness: .12, metalness: .08, normalMap: normal,
+    const mat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(tint), transparent: true, opacity: feather ? .86 : .8,
+      // P1.2 poça: roughness baixa + env alto = reflexo de céu rasante,
+      // fim do adesivo azul-cinza chapado.
+      roughness: feather ? .06 : .12, metalness: .08, normalMap: normal,
+      envMapIntensity: feather ? 1.25 : 1,
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
     });
+    if (feather) {
+      mat.alphaMap = patchFeatherTexture(); // margem irregular, sem elipse perfeita
+      mat.userData.patchFeather = true;
+    }
+    return mat;
   });
 }
 

@@ -193,7 +193,7 @@ export function compensatedTint(tintRgb, baseRgb) {
  * idêntico e o olho lê a grade (bilhar/maquete). Custo: ~20 ALU/fragmento
  * num único material (o terreno), zero textura/draw novo.
  */
-export function applyMacroBreakup(material, { strength = 0.13, roughAmount = 0.1 } = {}) {
+export function applyMacroBreakup(material, { strength = 0.13, roughAmount = 0.1, hueAmount = 0.16 } = {}) {
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vMacroWorldPos;')
@@ -205,7 +205,7 @@ export function applyMacroBreakup(material, { strength = 0.13, roughAmount = 0.1
         float krHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float krNoise(vec2 p) {
           vec2 i = floor(p), f = fract(p);
-          vec2 u = f * f * (3.0 - 2.0 * f);
+          vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0); // P1.2 smootherstep: fronteira macro orgânica, sem faceta triangular
           return mix(mix(krHash(i), krHash(i + vec2(1.0, 0.0)), u.x),
                      mix(krHash(i + vec2(0.0, 1.0)), krHash(i + vec2(1.0, 1.0)), u.x), u.y);
         }
@@ -214,12 +214,17 @@ export function applyMacroBreakup(material, { strength = 0.13, roughAmount = 0.1
         }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         float krM = krMacro(vMacroWorldPos.xz);
-        diffuseColor.rgb *= ${(1 - strength).toFixed(3)} + krM * ${(strength * 2).toFixed(3)};`)
+        diffuseColor.rgb *= ${(1 - strength).toFixed(3)} + krM * ${(strength * 2).toFixed(3)};
+        // P1.2 — mistura de dois tons do cânone (terra seca quente <->
+        // terra úmida fria) pelo mesmo ruído: quebra matiz, não só brilho.
+        vec3 krWarm = vec3(1.0 + ${hueAmount.toFixed(3)}, 1.0, 1.0 - ${hueAmount.toFixed(3)});
+        vec3 krCool = vec3(1.0 - ${hueAmount.toFixed(3)}, 1.0, 1.0 + ${hueAmount.toFixed(3)});
+        diffuseColor.rgb *= mix(krCool, krWarm, smoothstep(0.25, 0.75, krM));`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = clamp(roughnessFactor * ${(1 - roughAmount).toFixed(3)}
           + krMacro(vMacroWorldPos.xz + 41.7) * ${(roughAmount * 2).toFixed(3)}, 0.05, 1.0);`);
   };
-  material.customProgramCacheKey = () => `kr-macro-${strength}-${roughAmount}`;
-  material.userData.macroBreakup = { strength, roughAmount };
+  material.customProgramCacheKey = () => `kr-macro-${strength}-${roughAmount}-${hueAmount}`;
+  material.userData.macroBreakup = { strength, roughAmount, hueAmount };
   return material;
 }

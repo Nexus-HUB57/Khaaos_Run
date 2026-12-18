@@ -1626,7 +1626,7 @@ const BUILDERS = {
       _grasstuftGeo = mergeGeoms(parts);
     }
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(_grasstuftGeo, ST('#637f36', { rough: .92, flat: true })));
+    g.add(new THREE.Mesh(_grasstuftGeo, ST('#7d9a42', { rough: .92, flat: true, emissive: '#243312', ei: .5 }))); // P1.2: fim da silhueta preta
     return g;
   },
 
@@ -2006,7 +2006,7 @@ function patchMaterial(type, scenario) {
   switch (type) {
     case 'waterpool': return waterPoolMaterial(scenario.id === 'Priadus' ? '#2e6b63' : '#3a7a70');
     case 'mudpatch': return mudMaterial(2);
-    case 'mudlane': return mudMaterial(1.35); // CIGKV: rua de barro e poças da vila
+    case 'mudlane': return mudMaterial(1, { feather: true, wet: true }); // P1.2: repeat inteiro (fim da emenda em cruz), borda orgânica, brilho úmido
     case 'snowpatch': return snowMaterial(1.6);
     case 'lavapatch': return lavaMaterial(1);
     case 'runering': return runeMaterial('#59e6ff');
@@ -2250,7 +2250,7 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
       // Poças pequenas sobre o barro: uma segunda instância compartilhada
       // preserva o orçamento de draw calls e mantém a leitura de água rasa.
       const puddleGeo = new THREE.CircleGeometry(1, 18);
-      const puddleMat = waterPoolMaterial('#55777a');
+      const puddleMat = waterPoolMaterial('#6d8b8d', { feather: true }); // P1.2: margem irregular + reflexo de céu
       const puddles = new THREE.InstancedMesh(puddleGeo, puddleMat, list.length * 2);
       puddles.name = 'patch-mudlane-puddles';
       const puddleRng = new SeededRng(`${layout.seed}:${layout.scenarioId}:mudlane-puddles`);
@@ -2262,7 +2262,7 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
           const rr = puddleRng.next() * p.r * .48;
           puddleDummy.position.set(p.x + Math.cos(a) * rr, .026 + puddleIndex * .0001, p.z + Math.sin(a) * rr);
           puddleDummy.rotation.set(-Math.PI / 2, 0, puddleRng.next() * Math.PI);
-          puddleDummy.scale.set(p.r * (.16 + puddleRng.next() * .12), p.r * (.08 + puddleRng.next() * .08), 1);
+          puddleDummy.scale.set(p.r * (.15 + puddleRng.next() * .17), p.r * (.07 + puddleRng.next() * .15), 1); // P1.2: razão de elipse variada (não sempre ~2:1)
           puddleDummy.updateMatrix();
           puddles.setMatrixAt(puddleIndex++, puddleDummy.matrix);
         }
