@@ -1358,13 +1358,16 @@ const BUILDERS = {
       geo.computeVertexNormals();
       return geo;
     };
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.3, .62, 5.6, 8), m.oakTrunk);
+    // Financiamento A3 (intervenção): tampas invisíveis abertas — base no
+    // chão, topo dentro da copa, pontas de galho/raiz enterradas ou na
+    // folhagem. −101 tris/carvalho sem mudar silhueta (teto Low 182k).
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.3, .62, 5.6, 8, 1, true), m.oakTrunk);
     trunk.position.y = 2.8; trunk.rotation.z = (variant - 1) * .035; trunk.castShadow = true;
     g.add(trunk);
     // raízes em contraforte (árvore velha)
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2 + variant * .5;
-      const root = new THREE.Mesh(new THREE.ConeGeometry(.24, 1.5, 5), m.oakTrunk);
+      const root = new THREE.Mesh(new THREE.ConeGeometry(.24, 1.5, 5, 1, true), m.oakTrunk);
       root.position.set(Math.cos(a) * .55, .32, Math.sin(a) * .55);
       root.rotation.set(Math.sin(a) * .95, 0, -Math.cos(a) * .95);
       root.castShadow = true;
@@ -1376,7 +1379,7 @@ const BUILDERS = {
       const a = (i / 6) * Math.PI * 2 + variant * .7 + (i % 2) * .35;
       const reach = 1.9 + ((i * 37 + variant * 13) % 10) / 10 * 1.1;
       const hgt = 4.7 + ((i * 53 + variant * 7) % 10) / 10 * 1.9;
-      const branch = new THREE.Mesh(new THREE.CylinderGeometry(.06, .15, reach + .7, 5), m.oakTrunk);
+      const branch = new THREE.Mesh(new THREE.CylinderGeometry(.06, .15, reach + .7, 5, 1, true), m.oakTrunk);
       branch.position.set(Math.cos(a) * reach * .52, hgt - .55, Math.sin(a) * reach * .52);
       branch.rotation.set(Math.sin(a) * 1.05, 0, -Math.cos(a) * 1.05);
       g.add(branch);
@@ -2521,7 +2524,10 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
       if (spots.length) {
         const parts = [];
         for (let i = 0; i < 2; i++) {
-          const blob = new THREE.IcosahedronGeometry(.55 - i * .12, 0);
+          // Octaedro irregular (8 tris) em vez de icosaedro (20): a
+          // rasteira lê igual a distância de jogo e financia −24 tris/
+          // instância da massa nova (intervenção A3, teto Low 182k).
+          const blob = new THREE.OctahedronGeometry(.62 - i * .14, 0);
           const pos = blob.attributes.position;
           for (let v = 0; v < pos.count; v++) {
             const k = .82 + ((Math.sin(v * 12.9898 + i * 78.233) * 43758.5453) % 1 + 1) % 1 * .42;
