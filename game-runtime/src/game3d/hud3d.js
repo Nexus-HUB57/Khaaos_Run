@@ -84,6 +84,10 @@ export class HUD {
     this.mmLimiter = new RateLimiter(33);
     this.auraCombat = null; // F39 — vars da temporada p/ killfeed/números (decisão PURA no update)
     this.mapOpen = false;   // F40 — estado do mapa tático (toggle tecla M / botão)
+    // HUD clean (Lucas 2026-12-18): no touch o topo lê só o essencial
+    // (relógio/vivos/pulso curto); nome de música nunca ocupa a tela.
+    this.cleanTouch = globalThis.matchMedia?.('(pointer: coarse)')?.matches ?? false;
+    this.nowPlayingLabel = null;
     this.#bindButtons();
   }
 
@@ -93,6 +97,9 @@ export class HUD {
     $('#endBtn')?.addEventListener('click', () => { this.uiClick(); this.onRestart(); });
     $('#replayBtn')?.addEventListener('click', () => this.onReplayExport?.());
     $('#mapBtn')?.addEventListener('click', () => { this.uiClick(); this.toggleMap(); }); // F40 — mapa tático (touch)
+    // HUD clean: o mapa mínimo É o botão do mapa tático (sem botão MAPA
+    // ocupando a topbar no celular).
+    this.minimap?.parentElement?.addEventListener?.('click', () => { this.uiClick(); this.toggleMap(); });
     $('#viewBtn')?.addEventListener('click', () => { this.uiClick(); this.onViewToggle?.(); }); // Task 62 — 1ª/3ª pessoa (touch)
     $('#seedInput').value = this.seed;
     $('#seedInput')?.addEventListener('change', (e) => {
@@ -645,9 +652,11 @@ export class HUD {
     const clockS = ext ? Math.max(0, ext.remaining) : s.time;
     const mm = Math.floor(clockS / 60), ss = Math.floor(clockS % 60);
     $('#matchClock').textContent = `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
-    const phaseLabel = ext
-      ? `EXTRAÇÃO · ${ext.zone.name.toUpperCase()} · ${Math.round(Math.hypot(p.x - ext.zone.x, p.z - ext.zone.z))} m`
-      : s.ring?.phaseName ? `PULSO ${String(s.ring.pulse).padStart(2, '0')} · ${s.ring.phaseName}` : `PULSO ${String(s.ring.pulse).padStart(2, '0')}`;
+    const phaseLabel = this.cleanTouch
+      ? (ext ? 'EXTRAÇÃO' : `PULSO ${String(s.ring.pulse).padStart(2, '0')}`)
+      : ext
+        ? `EXTRAÇÃO · ${ext.zone.name.toUpperCase()} · ${Math.round(Math.hypot(p.x - ext.zone.x, p.z - ext.zone.z))} m`
+        : s.ring?.phaseName ? `PULSO ${String(s.ring.pulse).padStart(2, '0')} · ${s.ring.phaseName}` : `PULSO ${String(s.ring.pulse).padStart(2, '0')}`;
     $('#pulseValue').textContent = phaseLabel;
     $('#krcValue').textContent = String(p.krc).padStart(4, '0');
     $('#xpValue').textContent = String(p.xp).padStart(4, '0');
@@ -1040,8 +1049,13 @@ export class HUD {
   hideEnd() { $('#endModal').classList.add('hidden'); }
   setMatchStatus(txt) { $('#matchStatus').textContent = txt; }
 
-  // Música por mundo (KTD): "tocando agora" discreto no HUD (null/'' esconde).
-  setNowPlaying(label) { const el = $('#nowPlaying'); if (el) el.textContent = label ?? ''; }
+  // Música por mundo (KTD) + HUD clean (Lucas 2026-12-18: "sem nome
+  // música"): a faixa toca e o rótulo fica guardado p/ lobby/pausa,
+  // mas NUNCA é escrito na tela de jogo.
+  setNowPlaying(label) {
+    this.nowPlayingLabel = label ?? null;
+    const el = $('#nowPlaying'); if (el) el.textContent = '';
+  }
 
   dispose() { /* DOM é recriado a cada partida via location.reload-free reset */ }
 }
