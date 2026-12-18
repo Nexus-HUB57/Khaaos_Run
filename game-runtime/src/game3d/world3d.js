@@ -940,46 +940,36 @@ function buildProps(scene, layout, q) {
     dummy.scale.setScalar(p.s);
   }, { type: 'rubbleSlab' });
   // tipos com asset GLTF real (aplicados depois por applyGltfProps)
-  // Forge3D tanque/Hummer (CIGKV): fallback procedural multi-parte na
-  // mesma pose/escala do GLB — applyGltfProps remove a família inteira e
-  // põe o clone forjado (1 draw por veículo). Sem GLB, nada some.
-  const local = (p, lx, lz) => [
-    p.x + lx * Math.cos(p.rot) + lz * Math.sin(p.rot),
-    p.z - lx * Math.sin(p.rot) + lz * Math.cos(p.rot),
-  ];
+  // Forge3D tanque/Hummer (CIGKV): fallback procedural fundido por
+  // veículo (1 draw tanque, 2 Hummer) na mesma pose/escala do GLB —
+  // applyGltfProps remove a família e põe o clone forjado (1 draw por
+  // veículo). Sem GLB, nada some; fundido p/ não estourar o teto de
+  // draws do centro (gate trincheiras ≤450).
   const tankM = isCigkv ? weatheredTint(cigkvMetalFam[1], '#4a5545', { rough: .82, metal: .18 }) : metalMaterial('#4a5545');
-  const tanks = byType('tank');
-  inst(new THREE.BoxGeometry(3.42, 1.1, 7.7), tankM, tanks, (p) => {
-    dummy.position.set(p.x, .78, p.z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
-  }, { type: 'tank' });
-  inst(new THREE.BoxGeometry(.7, .9, 7.7), tankM, tanks.flatMap((p) => [-1.35, 1.35].map((lx) => ({ ...p, lx }))), (p) => {
-    const [x, z] = local(p, p.lx, 0);
-    dummy.position.set(x, .45, z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
-  }, { type: 'tank' });
-  inst(new THREE.BoxGeometry(2.2, .85, 3.2), tankM, tanks, (p) => {
-    const [x, z] = local(p, 0, .2);
-    dummy.position.set(x, 1.72, z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
-  }, { type: 'tank' });
-  inst(new THREE.BoxGeometry(.18, .18, 4.6), tankM, tanks, (p) => {
-    const [x, z] = local(p, 0, 4.1);
-    dummy.position.set(x, 1.95, z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
+  const tankGeo = mergeGeometries([
+    new THREE.BoxGeometry(3.42, 1.1, 7.7).translate(0, .78, 0),
+    new THREE.BoxGeometry(.7, .9, 7.7).translate(-1.35, .45, 0),
+    new THREE.BoxGeometry(.7, .9, 7.7).translate(1.35, .45, 0),
+    new THREE.BoxGeometry(2.2, .85, 3.2).translate(0, 1.72, .2),
+    new THREE.BoxGeometry(.18, .18, 4.6).translate(0, 1.95, 4.1),
+  ]);
+  inst(tankGeo, tankM, byType('tank'), (p) => {
+    dummy.position.set(p.x, 0, p.z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
   }, { type: 'tank' });
   const hummerM = isCigkv ? weatheredTint(cigkvMetalFam[3], '#5a5a48', { rough: .85, metal: .12 }) : metalMaterial('#5a5a48');
-  const hummers = byType('hummer');
-  inst(new THREE.BoxGeometry(2.41, .95, 5.16), hummerM, hummers, (p) => {
-    dummy.position.set(p.x, .72, p.z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
-  }, { type: 'hummer' });
-  inst(new THREE.BoxGeometry(2.2, .85, 2.6), hummerM, hummers, (p) => {
-    const [x, z] = local(p, 0, -.5);
-    dummy.position.set(x, 1.45, z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
+  const hummerGeo = mergeGeometries([
+    new THREE.BoxGeometry(2.41, .95, 5.16).translate(0, .72, 0),
+    new THREE.BoxGeometry(2.2, .85, 2.6).translate(0, 1.45, -.5),
+  ]);
+  inst(hummerGeo, hummerM, byType('hummer'), (p) => {
+    dummy.position.set(p.x, 0, p.z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
   }, { type: 'hummer' });
   const wheelM = new THREE.MeshStandardMaterial({ color: '#232326', roughness: .98 });
-  inst(new THREE.CylinderGeometry(.42, .42, .3, 10), wheelM,
-    hummers.flatMap((p) => [[-1.05, 1.65], [1.05, 1.65], [-1.05, -1.65], [1.05, -1.65]]
-      .map(([lx, lz]) => ({ ...p, lx, lz }))), (p) => {
-      const [x, z] = local(p, p.lx, p.lz);
-      dummy.position.set(x, .42, z); dummy.rotation.set(0, p.rot, Math.PI / 2); dummy.scale.setScalar(p.s);
-    }, { type: 'hummer' });
+  const wheelGeo = mergeGeometries([-1.05, 1.05].flatMap((lx) => [-1.65, 1.65].map((lz) =>
+    new THREE.CylinderGeometry(.42, .42, .3, 10).rotateZ(Math.PI / 2).translate(lx, .42, lz))));
+  inst(wheelGeo, wheelM, byType('hummer'), (p) => {
+    dummy.position.set(p.x, 0, p.z); dummy.rotation.set(0, p.rot, 0); dummy.scale.setScalar(p.s);
+  }, { type: 'hummer' });
   scene.userData.gltfPropTypes = ['barrel', 'crate', 'cone', 'barrierprop', 'tank', 'hummer'];
   scene.userData.propInstances = propInstances;
 }
