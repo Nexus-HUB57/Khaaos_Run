@@ -20,6 +20,7 @@ import { districtDressing, SOLID_DRESSING_TYPES, DRESSING_SCALE } from './distri
 import { CIGKV_OFFICER_VILLAGE_PLAN, cigkvVillagePoint } from './officerVillagePlan.js';
 import { CIGKV_TRENCH_PLAN, trenchSegments } from './trenchPlan.js'; // Frente B — trincheiras (plano puro, SSOT visual+collider)
 import { CIGKV_TRAINING_GROUND_PLAN, trainingTargets } from './trainingGroundPlan.js'; // Frente C — campo de treinamento (mesma SSOT do visual)
+import { VALE_MIRANTE_PLAN, VALE_F1_PLAN, valeParapetSegments } from './valeMirantePlan.js'; // Vale F1 — parapeito/mastro/placa (mesma SSOT do visual)
 import { ghostTownPlacements, SOLID_GHOST_TYPES } from './ghostTownPlan.js';
 import { priadusSwampPlacements, SOLID_SWAMP_TYPES } from './priadusSwampPlan.js';
 import { naturePlacements, natureCounts, NATURE_LOW } from './naturePlan.js';
@@ -572,6 +573,24 @@ export function deriveSolidColliders(layout, scenario) {
         const gf = frameAt(plan.gate.t, s * plan.gate.halfSpan);
         rectIn('hero', 'villageGatePost', gf, 0, 0, .3, .3, 0, plan.gate.height);
       }
+    }
+    // Vale+Mirante F1 (2026-12-18): parapeito de sacos no arco
+    // Norte/Oeste do mirante (cobertura 1,05 m sobre o platô +7 m,
+    // vaultável de dentro), mastro e placa-bandeira KR sólidos p/
+    // movimento/LOS. O relevo em si não é collider: é a altura única
+    // valeHeightAt no suporte da sim (penhasco bloqueia por inclinação).
+    {
+      const P = VALE_MIRANTE_PLAN, F = VALE_F1_PLAN;
+      for (const seg of valeParapetSegments()) {
+        addRect('hero', 'valeParapet', seg.x, seg.z, seg.len, F.parapet.depth,
+          seg.rot, P.mirante.y, P.mirante.y + F.parapet.height, { maxSeg: 1.2 });
+      }
+      addRect('hero', 'valeFlagPole', P.flag.x, P.flag.z,
+        F.flagBoard.poleR * 2, F.flagBoard.poleR * 2, 0, P.flag.baseY, P.flag.topY);
+      addRect('hero', 'valeFlag', P.flag.x, P.flag.z + 0.12,
+        F.flagBoard.w, 0.3, 0,
+        F.flagBoard.centerY - F.flagBoard.h / 2,
+        F.flagBoard.centerY + F.flagBoard.h / 2);
     }
     // Frente B (2026-12-17) — TRINCHEIRAS do CIGKV: colliders derivados
     // do MESMO plano puro do visual (trenches3d.js) — parapeito frontal
