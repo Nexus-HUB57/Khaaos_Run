@@ -1,0 +1,96 @@
+{
+  "package": "Khaaos Run — sequência oficial de singles de Barburhen",
+  "version": "1.0.0",
+  "status": "approved_for_world_runtime",
+  "approved_by": "Lucas Thomaz",
+  "approval_date": "2026-12-16",
+  "approval_scope": "Seleção oficial para o mundo Barburhen no runtime de Khaaos Run; não representa autorização de distribuição comercial fora do jogo.",
+  "world": "Barburhen",
+  "ring_duration_limit_seconds": 600,
+  "sequence_duration_seconds": 342.595881,
+  "sequence_duration_display": "5:42.595",
+  "fits_within_ring_duration_limit": true,
+  "playback_policy": "Tocar single oficial → faixa sincronizada em ordem; reiniciar do single oficial quando a faixa sincronizada terminar enquanto Barburhen permanecer ativo. Troca de slot interrompe a sequência. Novos singles futuros entram como níveis seguintes (3º em diante), após aprovação.",
+  "format": {
+    "container": "MP3",
+    "sample_rate_hz": 44100,
+    "channels": 2,
+    "bit_rate_bps": 192000
+  },
+  "tracks": [
+    {
+      "duration_seconds": 174.550167,
+      "bit_rate_bps": 192356,
+      "size_bytes": 4196974,
+      "sha256": "7649c4423e347cffe508cc0e79eba6c129c3787f18f8fd285d016bf357ebcd5c",
+      "tier": 1,
+      "title": "Legacy in the Ruins — demo v1",
+      "filename": "barburhen-legacy-in-the-ruins-demo-v1.mp3",
+      "source_proof": "Arquivo oficial enviado pelo Lucas (upload direto, 2026-12-15)",
+      "source_platform": "upload direto (sessão de integração, 2026-12-16)",
+      "integrated_loudness_lufs": -12.4,
+      "loudness_range_lu": 6.8,
+      "true_peak_dbfs": 0.4,
+      "estimated_effective_true_peak_dbfs": -2.698
+    },
+    {
+      "duration_seconds": 168.045714,
+      "bit_rate_bps": 320051,
+      "size_bytes": 6722917,
+      "sha256": "29c97dc68f487d945c6d0de02a88988ac41bd8fe3a9f56efaea6f743ab9ca208",
+      "tier": 2,
+      "title": "Fire in the Flood",
+      "filename": "barburhen-fire-in-the-flood.mp3",
+      "source_proof": "Faixa já sincronizada ao jogo (pré-existente no repositório Khaaos_Run)",
+      "source_platform": "Nexus-HUB57/Khaaos_Run",
+      "integrated_loudness_lufs": -13.9,
+      "loudness_range_lu": 4.1,
+      "true_peak_dbfs": -1.3,
+      "estimated_effective_true_peak_dbfs": -4.398
+    }
+  ],
+  "technical_validation": {
+    "ffprobe": "passed",
+    "ffmpeg_decode": "passed (decode integral sem erro durante a análise ebur128)",
+    "loop_transition_audition": "in_progress",
+    "human_evaluation_status": "in_progress",
+    "human_observations_recorded": false,
+    "browser_runtime_audio_test": "pending: deploy + reteste ao vivo é o gate desta entrega",
+    "audio_signal_analysis": {
+      "measured_at": "2026-12-16",
+      "tools": "FFmpeg ebur128=peak=true",
+      "tracks": [
+        {
+          "tier": 1,
+          "filename": "barburhen-legacy-in-the-ruins-demo-v1.mp3",
+          "integrated_loudness_lufs": -12.4,
+          "loudness_range_lu": 6.8,
+          "true_peak_dbfs": 0.4
+        },
+        {
+          "tier": 2,
+          "filename": "barburhen-fire-in-the-flood.mp3",
+          "integrated_loudness_lufs": -13.9,
+          "loudness_range_lu": 4.1,
+          "true_peak_dbfs": -1.3
+        }
+      ],
+      "notes": [
+        "Singles oficiais excedem 0 dBFS em true peak; isso, isoladamente, não confirma distorção audível.",
+        "As métricas são observações do sinal decodificado e não avaliações subjetivas de timbre, mixagem ou inteligibilidade."
+      ]
+    },
+    "true_peak_runtime_impact": {
+      "runtime_default_music_volume": 0.7,
+      "runtime_default_master_volume": 1.0,
+      "combined_player_gain": 0.7,
+      "gain_reduction_db": -3.098,
+      "technical_conclusion": "Risco baixo no volume inicial 0.7 do runtime; risco maior em volume máximo. Nenhuma alteração de ganho foi aplicada aos MP3s."
+    }
+  },
+  "notes": [
+    "Ordem da playlist por mundo (decisão do Lucas, 2026-12-16): 1º single oficial (arquivo mp3), 2º faixa já sincronizada ao jogo.",
+    "A sequência completa dura menos que o limite de 10 minutos do Ring; o player reinicia do single oficial se o Ring continuar depois da segunda faixa.",
+    "Novos singles futuros (3º nível) entram após aprovação do Lucas e novo manifesto."
+  ]
+}

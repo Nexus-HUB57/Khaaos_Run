@@ -1,6 +1,12 @@
 // Khaaos Run — música por mundo (KTD — "Kháirus the Dragon").
-// Trilha do jogo: um slot por mundo (Priadus contém uma playlist de três singles) + lobby, trem do Zu, ring final e
-// vitória — mapa-base aprovado em 2026-12-09; sequência de Priadus aprovada em 2026-12-14.
+// Trilha do jogo: um slot por mundo, cada mundo com sua sequência de singles
+// (Priadus: três singles; CIGKV, Barburhen, Ckesalth e Arukheea: 1º single
+// oficial → 2º faixa sincronizada) + lobby, trem do Zu, ring final e
+// vitória — mapa-base aprovado em 2026-12-09; sequência de Priadus aprovada
+// em 2026-12-14; playlists oficiais por mundo aprovadas em 2026-12-16
+// (branch feat/playlist-oficial-por-mundo-v2, portadas em 2026-12-18 após o
+// veredito do Lucas: "a única que está correta é Priadus, as outras estão
+// com o Single 2 como único").
 // As faixas são arquivos LOCAIS do Lucas (subidos no Spotify como /local/...),
 // não faixas do catálogo — os .mp3 devem ser colocados em
 // public/assets/music/ (ver Docs/Musica_Por_Mundo_KTD.md e
@@ -31,17 +37,30 @@ export function musicDuckForSlot(slot) {
   return (slot === 'lobby' || slot === 'victory' || !slot) ? 1 : MATCH_MUSIC_DUCK;
 }
 
-// Tabela canônica slot → faixa/playlist: 9 slots e 11 arquivos MP3 ativos
-// (Priadus contém 3 faixas) em public/assets/music/.
+// Tabela canônica slot → faixa/playlist: 9 slots e 15 arquivos MP3 ativos
+// em public/assets/music/. Ordem por mundo (decisão do Lucas, 2026-12-16):
+// 1º single oficial (arquivo demo v1 enviado por ele), 2º faixa já
+// sincronizada ao jogo; Priadus tem o 3º single. Novos singles futuros
+// entram como níveis seguintes (ver manifestos *-official-single-sequence.json).
+// Faixa da playlist que falhar ao carregar (arquivo ausente) é pulada para a
+// próxima — o slot só fica 'unavailable' se TODAS falharem.
 export const WORLD_MUSIC_SLOTS = Object.freeze({
   lobby: Object.freeze({
     file: 'lobby-six-names-rebuilt-soul.mp3', title: 'Six Names, Rebuilt Soul', label: 'LOBBY',
   }),
   CIGKV: Object.freeze({
-    file: 'cigkv-pressure-speaks.mp3', title: 'Pressure Speaks', label: 'CIGKV',
+    file: 'cigkv-built-for-the-pressure-demo-v1.mp3', title: 'Built for the Pressure — Single 1', label: 'CIGKV',
+    tracks: Object.freeze([
+      Object.freeze({ file: 'cigkv-built-for-the-pressure-demo-v1.mp3', title: 'Built for the Pressure — Single 1' }),
+      Object.freeze({ file: 'cigkv-pressure-speaks.mp3', title: 'Pressure Speaks — Single 2' }),
+    ]),
   }),
   Barburhen: Object.freeze({
-    file: 'barburhen-fire-in-the-flood.mp3', title: 'Fire in the Flood', label: 'BARBURHEN',
+    file: 'barburhen-legacy-in-the-ruins-demo-v1.mp3', title: 'Legacy in the Ruins — Single 1', label: 'BARBURHEN',
+    tracks: Object.freeze([
+      Object.freeze({ file: 'barburhen-legacy-in-the-ruins-demo-v1.mp3', title: 'Legacy in the Ruins — Single 1' }),
+      Object.freeze({ file: 'barburhen-fire-in-the-flood.mp3', title: 'Fire in the Flood — Single 2' }),
+    ]),
   }),
   Priadus: Object.freeze({
     file: 'priadus-single-01-violet-trace.mp3', title: 'Violet Trace — Single 1', label: 'PRIADUS',
@@ -52,10 +71,18 @@ export const WORLD_MUSIC_SLOTS = Object.freeze({
     ]),
   }),
   Ckesalth: Object.freeze({
-    file: 'ckesalth-golden-scars.mp3', title: 'Golden Scars', label: 'CKESALTH',
+    file: 'ckesalth-buried-not-broken-demo-v1.mp3', title: 'Buried Not Broken — Single 1', label: 'CKESALTH',
+    tracks: Object.freeze([
+      Object.freeze({ file: 'ckesalth-buried-not-broken-demo-v1.mp3', title: 'Buried Not Broken — Single 1' }),
+      Object.freeze({ file: 'ckesalth-golden-scars.mp3', title: 'Golden Scars — Single 2' }),
+    ]),
   }),
   Arukheea: Object.freeze({
-    file: 'arukheea-no-more-quiet-cries.mp3', title: 'No More Quiet Cries', label: 'ARUKHEEA',
+    file: 'arukheea-only-one-left-standing-demo-v1.mp3', title: 'Only One Left Standing — Single 1', label: 'ARUKHEEA',
+    tracks: Object.freeze([
+      Object.freeze({ file: 'arukheea-only-one-left-standing-demo-v1.mp3', title: 'Only One Left Standing — Single 1' }),
+      Object.freeze({ file: 'arukheea-no-more-quiet-cries.mp3', title: 'No More Quiet Cries — Single 2' }),
+    ]),
   }),
   train: Object.freeze({
     file: 'train-no-one-saved-me-a-seat.mp3', title: 'No One Saved Me a Seat', label: 'TREM DO ZU',
@@ -146,7 +173,8 @@ export class MusicEngine {
     this.master = 1; // multiplicador do GERAL (GameAudio.setMix) — 0 silencia tudo
     this.unlocked = false;
     this._player = null;
-    this._missing = new Set(); // slots sem arquivo — não retenta (sem spam de 404)
+    this._missing = new Set(); // slots com TODAS as faixas sem arquivo — não retenta (sem spam de 404)
+    this._missingTracks = new Set(); // arquivos que falharam — pulados na playlist do slot
     this._fadeInTimer = null;
     this._voiceDuck = 1; // duck temporário (voz do Marechal) — 1 = sem duck
     this._voiceDuckTimer = null;
@@ -185,13 +213,14 @@ export class MusicEngine {
    */
   play(slot) {
     const playlist = musicPlaylistFor(slot);
-    const track = playlist[0];
-    if (!track) return this.snapshot();
+    if (!playlist[0]) return this.snapshot();
     if (slot === this.slot && (this.status === 'playing' || this.status === 'loading')) return this.snapshot();
     this.slot = slot;
     this.playlist = playlist;
-    this.trackIndex = 0;
-    this.track = track;
+    // Começa na primeira faixa que ainda não falhou nesta sessão (arquivo
+    // ausente não silencia o mundo: a sequência segue na próxima).
+    this.trackIndex = Math.max(0, playlist.findIndex((t) => !this._missingTracks.has(t.file)));
+    this.track = playlist[this.trackIndex];
     if (this._missing.has(slot)) { this.status = 'unavailable'; this.#notify(); return this.snapshot(); }
     if (!this.unlocked) { this.status = 'idle'; this.#notify(); return this.snapshot(); }
     this.#start();
@@ -265,10 +294,39 @@ export class MusicEngine {
     try { this.onNowPlaying?.(this.nowPlayingLabel); } catch { /* HUD best-effort */ }
   }
 
+  // Próximo índice da playlist que ainda não falhou (cíclico); -1 se todas falharam.
+  #nextPlayableIndex(from) {
+    for (let step = 1; step <= this.playlist.length; step++) {
+      const i = (from + step) % this.playlist.length;
+      if (!this._missingTracks.has(this.playlist[i].file)) return i;
+    }
+    return -1;
+  }
+
   #advancePlaylist(player) {
     if (this._player !== player || this.playlist.length < 2) return;
-    this.trackIndex = (this.trackIndex + 1) % this.playlist.length;
+    const next = this.#nextPlayableIndex(this.trackIndex);
+    if (next < 0 || next === this.trackIndex) return; // só resta a atual (loop nativo cuida)
+    this.trackIndex = next;
     this.track = this.playlist[this.trackIndex];
+    this.#start();
+  }
+
+  // Faixa falhou ao carregar: marca o arquivo e pula para a próxima da
+  // sequência; o slot só fica 'unavailable' se TODAS as faixas falharem.
+  #failTrack(player, slot, track) {
+    if (this._player !== player) return;
+    this._missingTracks.add(track.file);
+    const next = this.#nextPlayableIndex(this.trackIndex);
+    if (next < 0) {
+      this._missing.add(slot);
+      this.status = 'unavailable';
+      this._player = null;
+      this.#notify();
+      return;
+    }
+    this.trackIndex = next;
+    this.track = this.playlist[next];
     this.#start();
   }
 
@@ -287,14 +345,11 @@ export class MusicEngine {
     if (!player) { this.status = 'idle'; return; } // sem Audio neste ambiente — fica pendente
     this._player = player;
     this.status = 'loading';
-    try { player.loop = this.playlist.length < 2; } catch { /* player sem loop — segue sem repetir */ }
-    player.addEventListener?.('error', () => {
-      if (this._player !== player) return;
-      this._missing.add(slot);
-      this.status = 'unavailable';
-      this._player = null;
-      this.#notify();
-    });
+    // Loop nativo só quando resta uma faixa tocável; com sequência, o
+    // avanço é pelo evento 'ended' (Single 1 → Single 2 → … → reinicia).
+    const playable = this.playlist.filter((t) => !this._missingTracks.has(t.file)).length;
+    try { player.loop = playable < 2; } catch { /* player sem loop — segue sem repetir */ }
+    player.addEventListener?.('error', () => this.#failTrack(player, slot, track));
     player.addEventListener?.('playing', () => {
       if (this._player !== player) return;
       this.status = 'playing';
@@ -313,12 +368,10 @@ export class MusicEngine {
         if (err?.name === 'NotAllowedError') {
           // Sem gesto (autoplay bloqueado): fica pendente — unlock() retoma.
           this.status = 'idle';
+          this.#notify();
         } else {
-          this._missing.add(slot);
-          this.status = 'unavailable';
-          this._player = null;
+          this.#failTrack(player, slot, track);
         }
-        this.#notify();
       });
     }
     this.#notify();

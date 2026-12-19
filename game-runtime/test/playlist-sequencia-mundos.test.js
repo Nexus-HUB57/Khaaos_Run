@@ -52,13 +52,15 @@ function engine() {
   return { e, players };
 }
 
-// Faixa esperada de cada mundo ao desembarcar (canon Docs/Musica_Por_Mundo_KTD.md).
-const WORLD_FIRST_TRACK = {
-  CIGKV: 'assets/music/cigkv-pressure-speaks.mp3',
-  Barburhen: 'assets/music/barburhen-fire-in-the-flood.mp3',
-  Priadus: 'assets/music/priadus-single-01-violet-trace.mp3',
-  Ckesalth: 'assets/music/ckesalth-golden-scars.mp3',
-  Arukheea: 'assets/music/arukheea-no-more-quiet-cries.mp3',
+// Sequência de singles de cada mundo (canon Docs/Musica_Por_Mundo_KTD.md +
+// manifestos *-official-single-sequence.json): 1º single oficial → 2º faixa
+// sincronizada (Priadus tem o 3º), reiniciando no Single 1.
+const WORLD_SEQUENCE = {
+  CIGKV: ['assets/music/cigkv-built-for-the-pressure-demo-v1.mp3', 'assets/music/cigkv-pressure-speaks.mp3'],
+  Barburhen: ['assets/music/barburhen-legacy-in-the-ruins-demo-v1.mp3', 'assets/music/barburhen-fire-in-the-flood.mp3'],
+  Priadus: ['assets/music/priadus-single-01-violet-trace.mp3', 'assets/music/priadus-roots-in-the-dark.mp3', 'assets/music/priadus-single-03-violet-trace.mp3'],
+  Ckesalth: ['assets/music/ckesalth-buried-not-broken-demo-v1.mp3', 'assets/music/ckesalth-golden-scars.mp3'],
+  Arukheea: ['assets/music/arukheea-only-one-left-standing-demo-v1.mp3', 'assets/music/arukheea-no-more-quiet-cries.mp3'],
 };
 
 test('sequência completa por mundo: lobby → trem do Zu → mundo → ring final → vitória', () => {
@@ -70,10 +72,9 @@ test('sequência completa por mundo: lobby → trem do Zu → mundo → ring fin
     e.play('lobby'); snap();
     e.play('train'); snap();
     e.play(musicSlotForWorld(world)); snap();
-    if (world === 'Priadus') {
-      // Playlist oficial: Single 1 → Roots in the Dark → Single 3 → reinicia.
-      players.at(-1)._emit('ended'); snap();
-      players.at(-1)._emit('ended'); snap();
+    // Sequência de singles do mundo até reiniciar no Single 1 (Lucas,
+    // 2026-12-18: nenhum mundo com o Single 2 como faixa única).
+    for (let i = 0; i < WORLD_SEQUENCE[world].length; i++) {
       players.at(-1)._emit('ended'); snap();
     }
     e.play('final'); snap();
@@ -82,12 +83,8 @@ test('sequência completa por mundo: lobby → trem do Zu → mundo → ring fin
     const expected = [
       ['lobby', 'assets/music/lobby-six-names-rebuilt-soul.mp3'],
       ['train', 'assets/music/train-no-one-saved-me-a-seat.mp3'],
-      [world, WORLD_FIRST_TRACK[world]],
-      ...(world === 'Priadus' ? [
-        ['Priadus', 'assets/music/priadus-roots-in-the-dark.mp3'],
-        ['Priadus', 'assets/music/priadus-single-03-violet-trace.mp3'],
-        ['Priadus', 'assets/music/priadus-single-01-violet-trace.mp3'],
-      ] : []),
+      // Singles do mundo na ordem + reinício no Single 1.
+      ...[...WORLD_SEQUENCE[world], WORLD_SEQUENCE[world][0]].map((src) => [world, src]),
       ['final', 'assets/music/final-the-dragon-remembers.mp3'],
       ['victory', 'assets/music/victory-you-came-back-when-i-won.mp3'],
     ];
@@ -127,7 +124,7 @@ test('primeiro gesto depois do startMatch não sequestra a faixa da partida pro 
   audioB.playMusic(musicSlotForWorld('Arukheea'));
   assert.equal(createFirstGestureAudioUnlock(audioB)(), true);
   assert.equal(audioB.music.snapshot().slot, 'Arukheea', 'mundo segue, lobby não sequestra');
-  assert.equal(playersB.at(-1).src, 'assets/music/arukheea-no-more-quiet-cries.mp3');
+  assert.equal(playersB.at(-1).src, 'assets/music/arukheea-only-one-left-standing-demo-v1.mp3');
 
   // Caso C: nenhum slot ainda (lobby de verdade) — o lobby assume, como antes.
   const audioC = new GameAudio();
