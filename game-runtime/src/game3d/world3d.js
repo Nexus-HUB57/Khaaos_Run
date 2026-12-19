@@ -2045,6 +2045,47 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
       placed++;
     }
   }
+  // CIGKV VIVO (veredito G100 2026-12-18 noite: "flora em algumas
+  // partes"): o plantio vivia no corredor do desembarque — vale/mirante
+  // e setores nasciam pelados. Reserva DENTRO da mesma contagem GRASS
+  // (zero triângulo novo, teto Low intacto): moitas secas maiores nas
+  // rotas Sul/Leste do vale, no anel do mirante e nos quatro setores,
+  // ancoradas no relevo (terrainHeightAt lê a superfície do vale).
+  if (scenario.id === 'CIGKV') {
+    // RNG próprio + substituição dos tufos do FIM do plantio aleatório:
+    // consumir o seedRng compartilhado deslocava todo o dressing
+    // seguinte e estourava draws no centro por efeito colateral.
+    const vivoRng = new SeededRng(`${seed}:cigkv-vivo-flora`);
+    let replaceIdx = grassSpots.length - 1;
+    // Centros consolidados (moita maior, menos centros): centro novo em
+    // chunk novo custa draw no centro do mapa — a primeira versão da
+    // reserva estourou o teto de 450 draws (470). Mesma presença,
+    // menos chunks.
+    const vivoCenters = [
+      [-13, -38, 27],                                   // rota Sul flanqueada
+      [65, -75, 26],                                    // rota Leste flanqueada
+      [-24, -88, 27],                                   // anel do mirante (encosta)
+    ];
+    for (const [qx, qz] of [[220, -220], [-220, -220], [220, 220], [-220, 220]]) {
+      vivoCenters.push([qx, qz, 32]);
+    }
+    for (const [cx, cz, tufts] of vivoCenters) {
+      for (let k = 0; k < tufts; k++) {
+        const a = vivoRng.next() * Math.PI * 2;
+        const rad = vivoRng.next() * 4.6;
+        const x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad;
+        if ((layout.placementColliders ?? layout.colliders).some((c) => x > c.minX - 1 && x < c.maxX + 1 && z > c.minZ - 1 && z < c.maxZ + 1)) continue;
+        const vr = vivoRng.next();
+        if (replaceIdx < 0) break;
+        grassSpots[replaceIdx--] = {
+          x, z, y: .04 + terrainHeightAt(x, z, scenario.id),
+          rot: vivoRng.next() * Math.PI,
+          s: 1.08 + vr * .55, sy: 1.12 + vr * .42, tintJitter: vr,
+        };
+      }
+    }
+    scene.userData.grassVivoCenters = vivoCenters.length;
+  }
   const grassTints = GRASS_TINTS[scenario.id] ?? GRASS_TINTS.CIGKV;
   const grassLOD = buildGrassFieldLOD({
     spots: grassSpots, seed: 77, texture: bladeTex, tintFamilies: grassTints,
