@@ -1,0 +1,98 @@
+// Khaaos Run — CIGKV vivo + HUD Packbag (veredito G100 2026-12-18 noite).
+// Lucas aprovou montanha/HUD clean/postura/FPS no BUILD 530bc31 e apontou:
+// textura do terreno com marcas/grade no solo, fauna ausente e flora só em
+// algumas partes, painel ainda com botões demais. Desenho dele: essenciais
+// tiro/mira/postura/pular-escalar/recolher + Packbag pop-up lateral que só
+// aparece quando acionado, por Armorypack/Safepack/Lifepack.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { buildScene } from '../src/game3d/world3d.js';
+import { getWorldLayout } from '../src/game3d/sim3d.js';
+import { faunaPlacements } from '../src/game3d/fauna3d.js';
+
+const grad = { addColorStop() {} };
+const ctx2d = {
+  fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: '', globalAlpha: 1,
+  fillRect() {}, strokeRect() {}, clearRect() {}, beginPath() {}, arc() {}, fill() {},
+  moveTo() {}, lineTo() {}, stroke() {}, ellipse() {}, quadraticCurveTo() {},
+  bezierCurveTo() {}, closePath() {}, save() {}, restore() {}, translate() {}, rotate() {},
+  scale() {}, fillText() {}, strokeText() {}, measureText() { return { width: 10 }; },
+  createLinearGradient() { return grad; }, createRadialGradient() { return grad; },
+  createPattern() { return {}; }, drawImage() {}, setLineDash() {},
+  getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(128), width: w, height: h }),
+  putImageData() {}, createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h }),
+};
+if (typeof globalThis.document === 'undefined') {
+  globalThis.document = { createElement() { return { width: 0, height: 0, style: {}, getContext: () => ctx2d }; } };
+}
+
+const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+
+test('solo CIGKV: canvas tileável sem emenda e tint do patch suave', () => {
+  const tex = read('../src/game3d/textures3d.js');
+  const ground = tex.slice(tex.indexOf('function groundCanvas()'), tex.indexOf('export function groundTexture'));
+  assert.match(ground, /wrapDraw|réplica.*bordas|tileável/i,
+    'primitivas do solo replicadas nas bordas (tile sem emenda)');
+  const terrain = read('../src/game3d/terrain3d.js');
+  assert.match(terrain, /CIGKV[^\n]*jitter|jitter[^\n]*CIGKV/,
+    'jitter de tint do CIGKV reduzido (sem banda da triangulação)');
+});
+
+test('flora CIGKV: capim presente no vale/montanha e nos quatro setores', () => {
+  const { scene } = buildScene(555, 'CIGKV', null, 'low');
+  const spots = scene.userData.grassSpots ?? [];
+  const near = (x, z, r) => spots.filter((s) => Math.hypot(s.x - x, s.z - z) <= r).length;
+  assert.ok(near(0, -88, 70) >= 40, `flora no vale/mirante (${near(0, -88, 70)} tufos)`);
+  for (const [name, x, z] of [['NE', 220, -220], ['NW', -220, -220], ['SE', 220, 220], ['SW', -220, 220]]) {
+    assert.ok(near(x, z, 150) >= 25, `flora no setor ${name} (${near(x, z, 150)} tufos)`);
+  }
+  // ancoragem no relevo do vale: tufo na encosta acompanha a altura
+  const slope = spots.filter((s) => Math.abs(s.x) < 45 && s.z > -125 && s.z < -45);
+  assert.ok(slope.some((s) => s.y > 1), 'flora ancorada na encosta do vale (y do relevo)');
+});
+
+test('fauna CIGKV: vida também no vale e nos setores, sem inventar espécie', () => {
+  const layout = getWorldLayout(555, 'CIGKV');
+  const fauna = faunaPlacements(layout, 'CIGKV', { density: .7 });
+  assert.deepEqual(Object.keys(fauna.counts).sort(), ['locust', 'rat'],
+    'só rato + gafanhoto canônicos');
+  const nearVale = fauna.items.filter((i) => Math.hypot(i.x, i.z + 88) <= 120);
+  assert.ok(nearVale.length >= 2, `fauna no vale/montanha (${nearVale.length})`);
+  const far = fauna.items.filter((i) => Math.hypot(i.x, i.z) > 180);
+  assert.ok(far.length >= 3, `fauna além do corredor inicial (${far.length})`);
+  // bind caça↔visual intacto
+  const bindable = fauna.items.filter((i) => !i.showcase && !i.band);
+  assert.equal(bindable.filter((i) => i.kind === 'rat').length, 6);
+  assert.equal(bindable.filter((i) => i.kind === 'locust').length, 3);
+});
+
+test('HUD Packbag: essenciais na tela, resto no pop-up por categoria', () => {
+  const html = read('../index.html');
+  const actions = html.slice(html.indexOf('class="touch-actions"'), html.indexOf('</div>', html.indexOf('class="touch-actions"')));
+  for (const key of ['ads', 'jump', 'fire', 'interact']) {
+    assert.match(actions, new RegExp(`data-key="${key}"`), `essencial ${key} sempre visível`);
+  }
+  assert.match(actions, /id="postureBtn"/, 'postura sempre visível');
+  assert.match(actions, /id="packbagBtn"/, 'botão Packbag sempre visível');
+  for (const key of ['eat', 'drink', 'reload', 'ability', 'medkit', 'throw', 'gloo', 'sprint']) {
+    assert.doesNotMatch(actions, new RegExp(`data-key="${key}"`),
+      `${key} fora da tela de combate (vive na Packbag/joystick)`);
+  }
+  const pack = html.slice(html.indexOf('id="packbagPanel"'));
+  for (const cat of ['Armorypack', 'Safepack', 'Lifepack']) {
+    assert.match(pack, new RegExp(cat), `categoria ${cat} na Packbag`);
+  }
+  for (const key of ['reload', 'throw', 'gloo', 'ability', 'medkit', 'eat', 'drink']) {
+    assert.match(pack, new RegExp(`data-key="${key}"`), `${key} acessível na Packbag`);
+  }
+  assert.match(html, /id="packbagPanel"[^>]*hidden|class="packbag-panel hidden"/,
+    'Packbag nasce fechada (pop-up só quando acionado)');
+  const hud = read('../src/game3d/hud3d.js');
+  assert.match(hud, /packbagBtn/, 'hud liga o botão Packbag');
+  assert.match(hud, /togglePackbag|packbagOpen/, 'hud abre/fecha a Packbag');
+  const css = read('../src/game3d/styles3d.css');
+  assert.match(css, /\.packbag-panel/, 'estilo do pop-up lateral');
+  assert.match(css, /\.packbag-panel\.hidden|\.packbag-panel\[hidden\]/,
+    'pop-up escondido quando fechado');
+});

@@ -2567,7 +2567,10 @@ export class Game3D {
       ...this.input,
       seq: this.sim.tick + 1,
       dx, dy,
-      sprint: !trainStunned && !onboard && (k.has('shift') || !!touch.sprint),
+      // HUD Packbag: correr saiu da tela de botões — joystick no limite
+      // (magnitude > .92) é o sprint touch; nenhum comando some.
+      sprint: !trainStunned && !onboard && (k.has('shift') || !!touch.sprint
+        || (this.hud.joy?.active && Math.hypot(this.hud.joy.dx, this.hud.joy.dy) > .92)),
       jump: !trainStunned && !onboard && (k.has(' ') || !!touch.jump),
       fire: !trainStunned && !onboard && (this.input.fire || !!touch.fire),
       ads: this.input.ads || !!touch.ads,

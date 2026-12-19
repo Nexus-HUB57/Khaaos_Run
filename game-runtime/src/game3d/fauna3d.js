@@ -455,12 +455,39 @@ export function faunaPlacements(layout, scenarioId, { density = 1 } = {}) {
       item.homeR = homeR; item.showcase = true; item.corridor = p.along;
       item.cross = at(p.along, -Math.sign(p.lateral || 1) * Math.max(2.5, homeR * .8));
     }
-    // Presença no corredor além do primeiro quadro: toda a fauna restante
-    // (campo de instrução não é floresta — presença perto da rota humana,
-    // não espalhada por distritos a 500 m do pouso).
+    // Presença além do primeiro quadro (CIGKV VIVO, veredito G100
+    // 2026-12-18 noite: "fauna ausente" na montanha): a fauna restante
+    // vivia só no corredor 55–205 m do desembarque — vale/mirante e
+    // setores nasciam sem vida. Mesmas contagens/espécies (bind
+    // caça↔visual intacto), âncoras determinísticas nas rotas do vale
+    // e nos setores; fallback = corredor histórico se o ponto cair
+    // dentro de collider.
+    // Por espécie: 1 rato na rota Sul do vale (5 meshes) + gafanhotos
+    // nas rotas Leste/Oeste (1 mesh o enxame) — três ratos no vale
+    // estouravam o teto de draws do centro (470 > 450). Mesma vida,
+    // orçamento honesto.
+    const vivoSpots = {
+      rat: [[38, -118], [12, 240], [-14, 190], [190, 180], [-210, 150], [265, -245]],
+      locust: [[105, -82], [-55, -115], [-230, -170]],
+    };
+    const vivoIdx = { rat: 0, locust: 0 };
     for (const item of items) {
       if (item.showcase || item.band) continue;
       if (!['rat', 'locust'].includes(item.kind)) continue;
+      const spots = vivoSpots[item.kind];
+      const [vx, vz] = spots[vivoIdx[item.kind]++ % spots.length];
+      const jitter = () => (rng.next() * 2 - 1) * 6;
+      let placedVivo = false;
+      for (let tries = 0; tries < 8 && !placedVivo; tries++) {
+        const px = vx + jitter(), pz = vz + jitter();
+        if (((layout.placementColliders ?? layout.colliders) ?? []).some((c) => insideCollider(px, pz, c, 2.5))) continue;
+        item.x = +px.toFixed(2); item.z = +pz.toFixed(2);
+        item.homeR = Math.min(item.homeR ?? 16, 16);
+        item.corridor = Math.hypot(px - slot.x, pz - slot.z);
+        item.cross = { x: +(px + 8).toFixed(2), z: pz };
+        placedVivo = true;
+      }
+      if (placedVivo) continue;
       for (let tries = 0; tries < 8; tries++) {
         const p = at(55 + rng.next() * 150, (rng.next() * 2 - 1) * 34);
         if (Math.hypot(p.x, p.z) > 365 || Math.hypot(p.x, p.z) < 55) continue;

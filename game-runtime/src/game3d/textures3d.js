@@ -1114,33 +1114,55 @@ function groundCanvas() {
   // mancha larga e suave (a identidade vem do chão por setor no shader,
   // materials3d), pedrinha é detalhe esparso sem sombra carimbada e o
   // capim em leque carrega a leitura próxima.
+  // CIGKV VIVO (veredito G100 2026-12-18 noite): "as marcas no solo não
+  // podem aparecer" — as primitivas eram cortadas na borda do tile e a
+  // emenda repetia como grade em perspectiva. Agora toda primitiva perto
+  // da borda é replicada nas bordas opostas (wrapDraw tileável): o tile
+  // fecha sem emenda em qualquer distância.
   const [c, x] = canvas(512);
+  const wrapDraw = (cx, cy, r, draw) => {
+    const oxs = cx - r < 0 ? [0, 512] : cx + r > 512 ? [0, -512] : [0];
+    const oys = cy - r < 0 ? [0, 512] : cy + r > 512 ? [0, -512] : [0];
+    for (const ox of oxs) for (const oy of oys) draw(ox, oy);
+  };
   x.fillStyle = '#6d5f45'; x.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 1500; i++) {
     const r = random();
-    x.fillStyle = r < .5 ? `rgba(96,84,58,${.10 + random() * .16})`
+    const fill = r < .5 ? `rgba(96,84,58,${.10 + random() * .16})`
       : r < .8 ? `rgba(122,106,74,${.08 + random() * .15})`
         : `rgba(86,96,54,${.07 + random() * .14})`; // manchas de grama seca
-    x.beginPath(); x.arc(random() * 512, random() * 512, 6 + random() * 34, 0, 7); x.fill();
+    const px = random() * 512, py = random() * 512, pr = 6 + random() * 34;
+    wrapDraw(px, py, pr, (ox, oy) => {
+      x.fillStyle = fill;
+      x.beginPath(); x.arc(px + ox, py + oy, pr, 0, 7); x.fill();
+    });
   }
   // pedrinhas
   for (let i = 0; i < 300; i++) {
-    x.fillStyle = `rgba(${90 + random() * 50},${86 + random() * 46},${80 + random() * 40},.5)`;
-    x.fillRect(random() * 512, random() * 512, 1 + random() * 3, 1 + random() * 3);
+    const fill = `rgba(${90 + random() * 50},${86 + random() * 46},${80 + random() * 40},.5)`;
+    const px = random() * 512, py = random() * 512;
+    const w = 1 + random() * 3, h = 1 + random() * 3;
+    wrapDraw(px, py, 4, (ox, oy) => { x.fillStyle = fill; x.fillRect(px + ox, py + oy, w, h); });
   }
   // CIGKV — a base não é uma cor única: tufos secos e marcas úmidas
   // diferenciam a grama da rua de barro sem depender apenas de vertex color.
   for (let i = 0; i < 180; i++) {
     const gx = random() * 512, gy = random() * 512;
-    x.strokeStyle = `rgba(${54 + random() * 30},${70 + random() * 36},${30 + random() * 20},${.24 + random() * .24})`;
-    x.lineWidth = .7 + random() * .8;
-    x.beginPath(); x.moveTo(gx, gy);
-    x.lineTo(gx + (random() - .5) * 7, gy - 3 - random() * 9); x.stroke();
+    const stroke = `rgba(${54 + random() * 30},${70 + random() * 36},${30 + random() * 20},${.24 + random() * .24})`;
+    const lw = .7 + random() * .8, dx = (random() - .5) * 7, dy = 3 + random() * 9;
+    wrapDraw(gx, gy, 14, (ox, oy) => {
+      x.strokeStyle = stroke; x.lineWidth = lw;
+      x.beginPath(); x.moveTo(gx + ox, gy + oy);
+      x.lineTo(gx + ox + dx, gy + oy - dy); x.stroke();
+    });
   }
   for (let i = 0; i < 26; i++) {
-    const mx = random() * 512, my = random() * 512;
-    x.fillStyle = `rgba(52,47,35,${.12 + random() * .13})`;
-    x.beginPath(); x.arc(mx, my, 8 + random() * 20, 0, 7); x.fill();
+    const mx = random() * 512, my = random() * 512, mr = 8 + random() * 20;
+    const fill = `rgba(52,47,35,${.12 + random() * .13})`;
+    wrapDraw(mx, my, mr, (ox, oy) => {
+      x.fillStyle = fill;
+      x.beginPath(); x.arc(mx + ox, my + oy, mr, 0, 7); x.fill();
+    });
   }
   // CIGKV REALISMO — leitura a 1–3 m (olhar para baixo no desembarque):
   // pedrinhas com sombra, capim seco em leque, raízes finas e bolsões de
@@ -1148,35 +1170,51 @@ function groundCanvas() {
   // pisada e grama seca, nunca o musgo dominante da cidade fantasma.
   for (let i = 0; i < 240; i++) {
     const px = random() * 512, py = random() * 512, pr = .7 + random() * 1.9;
-    x.fillStyle = 'rgba(40,34,24,.20)';
-    x.beginPath(); x.arc(px + pr * .5, py + pr * .55, pr, 0, 7); x.fill();
-    x.fillStyle = `rgba(${126 + random() * 44},${112 + random() * 34},${88 + random() * 26},.72)`;
-    x.beginPath(); x.arc(px, py, pr, 0, 7); x.fill();
+    const fill = `rgba(${126 + random() * 44},${112 + random() * 34},${88 + random() * 26},.72)`;
+    wrapDraw(px, py, pr + 2, (ox, oy) => {
+      x.fillStyle = 'rgba(40,34,24,.20)';
+      x.beginPath(); x.arc(px + ox + pr * .5, py + oy + pr * .55, pr, 0, 7); x.fill();
+      x.fillStyle = fill;
+      x.beginPath(); x.arc(px + ox, py + oy, pr, 0, 7); x.fill();
+    });
   }
   for (let i = 0; i < 210; i++) {
     const gx = random() * 512, gy = random() * 512;
+    const blades = [];
     for (let b = 0; b < 5; b++) {
       const dry = random() < .42;
-      x.strokeStyle = dry
-        ? `rgba(${150 + random() * 34},${126 + random() * 26},${70 + random() * 18},${.20 + random() * .2})`
-        : `rgba(${62 + random() * 28},${96 + random() * 34},${42 + random() * 20},${.18 + random() * .2})`;
-      x.lineWidth = .8 + random() * .7;
-      x.beginPath(); x.moveTo(gx, gy);
-      x.quadraticCurveTo(gx + (random() - .5) * 9, gy - 5 - random() * 7,
-        gx + (random() - .5) * 15, gy - 8 - random() * 11);
-      x.stroke();
+      blades.push({
+        stroke: dry
+          ? `rgba(${150 + random() * 34},${126 + random() * 26},${70 + random() * 18},${.20 + random() * .2})`
+          : `rgba(${62 + random() * 28},${96 + random() * 34},${42 + random() * 20},${.18 + random() * .2})`,
+        lw: .8 + random() * .7,
+        cx: (random() - .5) * 9, cy: 5 + random() * 7,
+        ex: (random() - .5) * 15, ey: 8 + random() * 11,
+      });
     }
+    wrapDraw(gx, gy, 22, (ox, oy) => {
+      for (const bl of blades) {
+        x.strokeStyle = bl.stroke; x.lineWidth = bl.lw;
+        x.beginPath(); x.moveTo(gx + ox, gy + oy);
+        x.quadraticCurveTo(gx + ox + bl.cx, gy + oy - bl.cy,
+          gx + ox + bl.ex, gy + oy - bl.ey);
+        x.stroke();
+      }
+    });
   }
   for (let i = 0; i < 26; i++) {
     const mx = random() * 512, my = random() * 512, mr = 7 + random() * 24;
-    const g = x.createRadialGradient(mx, my, 1, mx, my, mr);
-    g.addColorStop(0, `rgba(48,44,34,${.12 + random() * .12})`);
-    g.addColorStop(.72, `rgba(62,58,42,${.1 + random() * .1})`);
-    g.addColorStop(1, 'rgba(62,58,42,0)');
-    x.fillStyle = g;
-    x.beginPath(); x.arc(mx, my, mr, 0, 7); x.fill();
-    x.fillStyle = `rgba(168,190,204,${.05 + random() * .07})`; // reflexo do céu claro na umidade
-    x.beginPath(); x.arc(mx - mr * .22, my - mr * .24, mr * .34, 0, 7); x.fill();
+    const a0 = .12 + random() * .12, a1 = .1 + random() * .1, a2 = .05 + random() * .07;
+    wrapDraw(mx, my, mr, (ox, oy) => {
+      const g = x.createRadialGradient(mx + ox, my + oy, 1, mx + ox, my + oy, mr);
+      g.addColorStop(0, `rgba(48,44,34,${a0})`);
+      g.addColorStop(.72, `rgba(62,58,42,${a1})`);
+      g.addColorStop(1, 'rgba(62,58,42,0)');
+      x.fillStyle = g;
+      x.beginPath(); x.arc(mx + ox, my + oy, mr, 0, 7); x.fill();
+      x.fillStyle = `rgba(168,190,204,${a2})`; // reflexo do céu claro na umidade
+      x.beginPath(); x.arc(mx + ox - mr * .22, my + oy - mr * .24, mr * .34, 0, 7); x.fill();
+    });
   }
   noise(x, 512, 0.055);
   return c;
