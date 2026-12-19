@@ -21,6 +21,7 @@
 // zero document/canvas, geometrias inspecionáveis em Node. O sway usa
 // onBeforeCompile (string de shader) — inerte sem renderer.
 import * as THREE from 'three';
+import { priadusPbrMaterial } from './textures3d.js';
 
 // Textura procedural da flora (veredito Lucas 2026-12-14: "flora regular
 // ainda sem textura"): DataTexture gerada por algoritmo próprio — o módulo
@@ -1064,8 +1065,9 @@ const CARNIVORE_PLAN = Object.freeze({
 function buildPitcherPlant(rng) {
   const g = new THREE.Group();
   const stemM = new THREE.MeshStandardMaterial({ color: '#2d5a3a', roughness: .9 });
-  const potM = new THREE.MeshStandardMaterial({ color: '#1a4a32', roughness: .75, emissive: '#0a2a18', emissiveIntensity: .15 });
+  const potM = priadusPbrMaterial('pitcher-leaf');
   const lipM = new THREE.MeshStandardMaterial({ color: '#6b2a3a', roughness: .7 });
+  const cavityM = new THREE.MeshStandardMaterial({ color: '#101a13', roughness: .98, side: THREE.DoubleSide });
   // caule
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(.04, .07, 1.1, 6), stemM);
   stem.position.y = .55;
@@ -1073,9 +1075,24 @@ function buildPitcherPlant(rng) {
   g.add(stem);
   // jarro (cilindro afilado + boca)
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(.18, .28, .7, 8, 1, true), potM);
+  pot.name = 'priadus-pitcher-body';
   pot.position.y = 1.25;
+  pot.rotation.y = Math.PI; // a emenda U=0/1 fica no verso do jarro
   pot.castShadow = false; pot.receiveShadow = false;
   g.add(pot);
+  // Parede interna e fundo dão profundidade real à boca aberta do jarro,
+  // sem adicionar colisores ou alterar o footprint do prop.
+  const inner = new THREE.Mesh(new THREE.CylinderGeometry(.16, .23, .58, 12, 1, true), cavityM);
+  inner.name = 'priadus-pitcher-interior';
+  inner.position.y = 1.25;
+  inner.castShadow = false; inner.receiveShadow = false;
+  g.add(inner);
+  const basin = new THREE.Mesh(new THREE.CircleGeometry(.155, 12), cavityM);
+  basin.name = 'priadus-pitcher-basin';
+  basin.rotation.x = -Math.PI / 2;
+  basin.position.y = .96;
+  basin.castShadow = false; basin.receiveShadow = false;
+  g.add(basin);
   const lip = new THREE.Mesh(new THREE.TorusGeometry(.2, .04, 6, 12), lipM);
   lip.position.y = 1.6;
   lip.rotation.x = Math.PI / 2;
@@ -1095,7 +1112,7 @@ function buildPitcherPlant(rng) {
 function buildSnapTrap(rng) {
   const g = new THREE.Group();
   const leafM = new THREE.MeshStandardMaterial({ color: '#3a6b3a', roughness: .88 });
-  const jawM = new THREE.MeshStandardMaterial({ color: '#8a2a3a', roughness: .7, emissive: '#4a1020', emissiveIntensity: .2 });
+  const jawM = priadusPbrMaterial('pitcher-leaf', { roughness: .8, normalScale: .3 });
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(.03, .05, .55, 5), leafM);
   stem.position.y = .28;
   stem.castShadow = false;

@@ -50,6 +50,7 @@ import {
   mudMaterial, puddleMaterial, dirtRoadMaterial, crateTexture,
   camoMaterial, crackedGlassMaterial,
   signageAtlasTexture, holoStatsTexture,
+  priadusPbrMaterial,
 } from './textures3d.js';
 import { CIGKV_ARMORY_HUB_PLAN } from './layout3d.js'; // F1 — plano puro do Hub/sinalização (pack-02: sem ciclo)
 import { Emitter, getSharedParticles, bindParticleTicker } from './particles3d.js';
@@ -2377,6 +2378,8 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
   // '#7ED957', mangue '#4A3220', cinza-névoa '#A8B8A0', violeta '#7A4A8C'.
   const swampGreen = M('#1e3a24', { rough: .95 });
   const sporeGreen = M('#5e8a44', { emissive: '#3a5c22', ei: .25, rough: .7 }); // PRIADUS REALISMO: sem neon
+  const carnivoreSkin = priadusPbrMaterial('pitcher-leaf');
+  const crocodileSkin = priadusPbrMaterial('crocodile-scales');
   const mangroveBrown = M('#4a3220', { rough: .95 });
   const mistGrey = M('#a8b8a0', { rough: .9 });
   const templeStone = ghostWallMaterial('#6e6455'); // PRIADUS REALISMO: pedra texturizada com limo/rachadura (caixa bege lisa lia castelo de brinquedo)
@@ -2576,21 +2579,31 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
     reed.rotation.z = (i % 2 ? .12 : -.1);
     heroLake.add(reed);
   }
-  // jacaré tomando sol na ilhota (corpo + cauda + mandíbula + olhos emissivos)
+  // jacaré tomando sol na ilhota (corpo orgânico + escamas + olhos âmbar/pupilas)
   const basking = new THREE.Group();
   basking.name = 'priadus-hero-croc';
-  const cBody = new THREE.Mesh(new THREE.BoxGeometry(2.2, .4, .7), M('#3a4a2e', { rough: .9 }));
+  const cBodyGeo = new THREE.SphereGeometry(.5, 12, 8);
+  cBodyGeo.rotateZ(Math.PI / 2);
+  const cBody = new THREE.Mesh(cBodyGeo, crocodileSkin);
+  cBody.scale.set(2.2, .4, .7);
   cBody.position.y = .75;
-  const cTail = new THREE.Mesh(new THREE.ConeGeometry(.22, 1.6, 5), M('#3a4a2e', { rough: .9 }));
+  const cTail = new THREE.Mesh(new THREE.ConeGeometry(.22, 1.6, 7), crocodileSkin);
   cTail.rotation.z = Math.PI / 2;
   cTail.position.set(-1.8, .7, 0);
-  const cJaw = new THREE.Mesh(new THREE.BoxGeometry(.9, .15, .5), M('#2e3d24', { rough: .9 }));
+  const cJawGeo = new THREE.SphereGeometry(.5, 10, 7);
+  cJawGeo.rotateZ(Math.PI / 2);
+  const cJaw = new THREE.Mesh(cJawGeo, crocodileSkin);
+  cJaw.scale.set(.9, .15, .5);
   cJaw.position.set(1.4, .8, 0);
-  const cEyeL = new THREE.Mesh(new THREE.SphereGeometry(.09, 6, 5), M('#ff2d1a', { emissive: '#ff2d1a', ei: 1 }));
+  const cEyeL = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), M('#b08a45', { rough: .25 }));
   cEyeL.position.set(1.1, 1.0, .22);
-  const cEyeR = new THREE.Mesh(new THREE.SphereGeometry(.09, 6, 5), M('#ff2d1a', { emissive: '#ff2d1a', ei: 1 }));
+  const cEyeR = new THREE.Mesh(new THREE.SphereGeometry(.09, 8, 6), M('#b08a45', { rough: .25 }));
   cEyeR.position.set(1.1, 1.0, -.22);
-  basking.add(cBody, cTail, cJaw, cEyeL, cEyeR);
+  const cPupilL = new THREE.Mesh(new THREE.SphereGeometry(.025, 6, 4), M('#17130d', { rough: .18 }));
+  const cPupilR = cPupilL.clone();
+  cPupilL.position.set(1.16, 1.0, .22);
+  cPupilR.position.set(1.16, 1.0, -.22);
+  basking.add(cBody, cTail, cJaw, cEyeL, cEyeR, cPupilL, cPupilR);
   basking.position.set(4, 0, 2); // sobre a ilhota (4, 2)
   basking.rotation.y = -.6;
   heroLake.add(basking);
@@ -2659,7 +2672,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
       pitcher.name = 'priadus-hero-pitcher';
       const stalk = new THREE.Mesh(new THREE.CylinderGeometry(.12, .2, 1.2, 6), mangroveBrown);
       stalk.position.y = .6;
-      const pod = new THREE.Mesh(new THREE.SphereGeometry(.65, 8, 6, 0, Math.PI * 2, 0, Math.PI * .55), sporeGreen);
+      const pod = new THREE.Mesh(new THREE.SphereGeometry(.65, 8, 6, 0, Math.PI * 2, 0, Math.PI * .55), carnivoreSkin);
       pod.position.y = 1.4;
       pod.rotation.x = Math.PI;
       pod.scale.set(1, .8, 1);
@@ -2680,11 +2693,11 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
       trap.name = 'priadus-hero-snaptrap';
       const tStem = new THREE.Mesh(new THREE.CylinderGeometry(.14, .22, 1.3, 6), mangroveBrown);
       tStem.position.y = .65;
-      const jawTop = new THREE.Mesh(new THREE.SphereGeometry(.5, 8, 6, 0, Math.PI * 2, 0, Math.PI * .5), sporeGreen);
+      const jawTop = new THREE.Mesh(new THREE.SphereGeometry(.5, 8, 6, 0, Math.PI * 2, 0, Math.PI * .5), carnivoreSkin);
       jawTop.scale.set(1, .55, 1);
       jawTop.position.y = 1.55;
       jawTop.rotation.x = .5;
-      const jawBot = new THREE.Mesh(new THREE.SphereGeometry(.5, 8, 6, 0, Math.PI * 2, Math.PI * .5, Math.PI * .5), sporeGreen);
+      const jawBot = new THREE.Mesh(new THREE.SphereGeometry(.5, 8, 6, 0, Math.PI * 2, Math.PI * .5, Math.PI * .5), carnivoreSkin);
       jawBot.scale.set(1, .55, 1);
       jawBot.position.y = 1.45;
       jawBot.rotation.x = -.5;
@@ -3054,7 +3067,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
       pitcher.name = vname('flora-carnivora');
       const stalk = new THREE.Mesh(new THREE.CylinderGeometry(.13, .22, 1.5, 6), mangroveBrown);
       stalk.position.y = .75;
-      const pod = new THREE.Mesh(new THREE.SphereGeometry(.72, 8, 6, 0, Math.PI * 2, 0, Math.PI * .55), sporeGreen);
+      const pod = new THREE.Mesh(new THREE.SphereGeometry(.72, 8, 6, 0, Math.PI * 2, 0, Math.PI * .55), carnivoreSkin);
       pod.position.y = 1.75;
       pod.rotation.x = Math.PI;
       pod.scale.set(1, .8, 1);
@@ -3077,11 +3090,11 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
       trap.name = vname('flora-armadilha');
       const stem = new THREE.Mesh(new THREE.CylinderGeometry(.15, .24, 1.5, 6), mangroveBrown);
       stem.position.y = .75;
-      const jawTop = new THREE.Mesh(new THREE.SphereGeometry(.56, 8, 6, 0, Math.PI * 2, 0, Math.PI * .5), sporeGreen);
+      const jawTop = new THREE.Mesh(new THREE.SphereGeometry(.56, 8, 6, 0, Math.PI * 2, 0, Math.PI * .5), carnivoreSkin);
       jawTop.scale.set(1, .55, 1);
       jawTop.position.y = 1.78;
       jawTop.rotation.x = .5;
-      const jawBot = new THREE.Mesh(new THREE.SphereGeometry(.56, 8, 6, 0, Math.PI * 2, Math.PI * .5, Math.PI * .5), sporeGreen);
+      const jawBot = new THREE.Mesh(new THREE.SphereGeometry(.56, 8, 6, 0, Math.PI * 2, Math.PI * .5, Math.PI * .5), carnivoreSkin);
       jawBot.scale.set(1, .55, 1);
       jawBot.position.y = 1.66;
       jawBot.rotation.x = -.5;

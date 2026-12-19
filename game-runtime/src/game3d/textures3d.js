@@ -55,6 +55,63 @@ function tex(c, { repeat = 1, srgb = true } = {}) {
   return t;
 }
 
+// PBR estático de fauna/flora: as texturas são compartilhadas por espécie e
+// só são carregadas no browser. Node continua headless-safe (mapas null).
+const _staticTextureCache = new Map();
+const _priadusMaterialCache = new Map();
+function staticImageTexture(url, { srgb = false, repeat = 1, rotation = 0 } = {}) {
+  if (typeof window === 'undefined' || typeof document === 'undefined'
+    || typeof document.createElementNS !== 'function') return null;
+  const repeatKey = Array.isArray(repeat) ? repeat.join(',') : repeat;
+  const key = `${url}|${repeatKey}|${srgb}|${rotation}`;
+  if (_staticTextureCache.has(key)) return _staticTextureCache.get(key);
+  const t = new THREE.TextureLoader().load(url);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if (Array.isArray(repeat)) t.repeat.set(repeat[0], repeat[1]);
+  else t.repeat.set(repeat, repeat);
+  t.anisotropy = anisotropyCap;
+  if (rotation) {
+    t.center.set(.5, .5);
+    t.rotation = rotation;
+  }
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  _staticTextureCache.set(key, t);
+  return t;
+}
+
+/** Shared high-detail Priadus materials; base color is sRGB, data maps linear. */
+export function priadusPbrMaterial(kind, { roughness, normalScale } = {}) {
+  const presets = {
+    'pitcher-leaf': { roughness: .84, normalScale: .34 },
+    'crocodile-scales': { roughness: .91, normalScale: .48 },
+  };
+  const preset = presets[kind];
+  if (!preset) throw new Error(`Unknown Priadus PBR surface: ${kind}`);
+  const r = roughness ?? preset.roughness;
+  const n = normalScale ?? preset.normalScale;
+  const key = `${kind}:${r}:${n}`;
+  if (_priadusMaterialCache.has(key)) return _priadusMaterialCache.get(key);
+  const base = `/assets/textures/priadus/${kind}`;
+  // As fileiras de escamas correm ao longo do dorso (eixo V da malha).
+  const rotation = kind === 'crocodile-scales' ? Math.PI / 2 : 0;
+  const material = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    map: staticImageTexture(`${base}-albedo.jpg`, { srgb: true, rotation }),
+    normalMap: staticImageTexture(`${base}-normal.png`, { rotation }),
+    roughnessMap: staticImageTexture(`${base}-roughness.png`, { rotation }),
+    roughness: r,
+    normalScale: new THREE.Vector2(n, n),
+    envMapIntensity: SURFACE_ENV_INTENSITY,
+  });
+  material.name = `Priadus ${kind} PBR`;
+  material.userData.pbrAsset = kind;
+  material.userData.pbrMaps = Object.freeze({
+    albedo: `${base}-albedo.jpg`, normal: `${base}-normal.png`, roughness: `${base}-roughness.png`,
+  });
+  _priadusMaterialCache.set(key, material);
+  return material;
+}
+
 // Fase 4 — normal map procedural: deriva de altura por Sobel sobre o canvas de cor.
 // Converte a luminância em relevo (paredes/costelas/ferrugem ganham profundidade real
 // sob a luz do sol). Custo único por material (256²) — barato e sem assets externos.
