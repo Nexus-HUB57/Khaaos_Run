@@ -68,6 +68,26 @@ export function minimapViewM(worldM) {
   return worldM > 0 ? Math.min(worldM, MINIMAP_VIEW_M) : MINIMAP_VIEW_M;
 }
 
+// HUD organizado (Lucas 2026-12-18 noite): bússola do topo-centro.
+// Convenção do jogo: yaw 0 = -z = norte; girar p/ a direita (leste)
+// diminui o yaw — o rumo em graus (sentido horário a partir do norte)
+// é -yaw. Decisão PURA, testável headless.
+export const COMPASS_PX_PER_DEG = 2;
+export function compassHeadingDeg(yaw) {
+  if (!Number.isFinite(yaw)) return 0;
+  const deg = (-yaw * 180) / Math.PI;
+  return ((deg % 360) + 360) % 360;
+}
+export function compassLabel(deg) {
+  const points = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+  return points[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
+}
+// Deslocamento da fita: o rumo atual fica sob a agulha central. A fita
+// cobre -180..540 (três voltas de marcas) p/ nunca mostrar a emenda.
+export function compassTapeOffsetPx(yaw) {
+  return -(180 + compassHeadingDeg(yaw)) * COMPASS_PX_PER_DEG;
+}
+
 export class HUD {
   constructor({ sim, seed, onEntry, onRestart, onReplayExport }) {
     this.sim = sim; this.seed = seed;
@@ -88,6 +108,7 @@ export class HUD {
     // (relógio/vivos/pulso curto); nome de música nunca ocupa a tela.
     this.cleanTouch = globalThis.matchMedia?.('(pointer: coarse)')?.matches ?? false;
     this.nowPlayingLabel = null;
+    this.#buildCompass();
     this.#bindButtons();
   }
 
@@ -474,6 +495,7 @@ export class HUD {
 
   update(dt, input) {
     const s = this.sim, p = s.player;
+    this.#updateCompass(p.yaw);
     // barras
     $('#lifeBar').style.width = `${Math.max(0, p.life)}%`;
     $('#lifeValue').textContent = `${Math.max(0, Math.round(p.life))}`;
@@ -931,6 +953,30 @@ export class HUD {
     ctx.closePath(); ctx.fill();
     ctx.restore();
     ctx.restore();
+  }
+
+  // Fita da bússola: marcas a cada 15°, cardeais nomeados. Montada uma
+  // vez; no update só o transform desliza (sem layout, custo ~0 no Low).
+  #buildCompass() {
+    const tape = $('#compassTape');
+    if (!tape || tape.childElementCount) return;
+    let html = '';
+    for (let deg = -180; deg <= 540; deg += 15) {
+      const norm = ((deg % 360) + 360) % 360;
+      const cardinal = norm % 45 === 0;
+      html += `<span class="compass-tick${cardinal ? ' cardinal' : ''}" style="left:${(deg + 180) * COMPASS_PX_PER_DEG}px">${cardinal ? compassLabel(norm) : '·'}</span>`;
+    }
+    tape.innerHTML = html;
+    this._compassDeg = null;
+  }
+
+  #updateCompass(yaw) {
+    const tape = $('#compassTape');
+    if (!tape) return;
+    const deg = Math.round(compassHeadingDeg(yaw));
+    if (deg === this._compassDeg) return; // só redesenha quando o grau muda
+    this._compassDeg = deg;
+    tape.style.transform = `translateX(${compassTapeOffsetPx(yaw)}px)`; // fita nasce em left:50% (CSS)
   }
 
   // Packbag pop-up: abre/fecha o painel lateral e reflete no botão.

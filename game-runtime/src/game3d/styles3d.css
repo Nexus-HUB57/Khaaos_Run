@@ -1310,3 +1310,122 @@ body.spectating-remote #hitmarker { display: none !important; }
 @media (pointer: coarse) and (orientation: portrait) {
   .packbag-panel { width: min(210px, 56vw); }
 }
+
+/* ---------- HUD ORGANIZADO (Lucas, 2026-12-18 noite) ----------
+   Referência dele (foto Blood Strike) como bússola, não molde: zonas
+   claras e hierarquia própria do KR —
+     topo-centro : estado da partida + bússola fina abaixo dele
+     topo-esq/dir: minimapa+killfeed (paisagem esq., retrato/desktop dir.)
+     base-esq.   : movimento (joystick) + vitais ao lado/acima
+     base-dir.   : ação do polegar direito; arma/munição na base
+     centro      : livre — só mira, prompt contextual e altímetro
+   Correções medidas na auditoria (antes→depois no relatório):
+   1. sem bússola (só o "N" do minimapa) → fita de rumo no topo-centro;
+   2. cluster sem hierarquia de polegar (Packbag secundária no ponto
+      nobre, mira longe do tiro) → áreas nomeadas: ATIRAR no canto
+      inferior-direito (maior), SALTAR à esquerda dele, MIRA acima do
+      tiro (mesma coluna), PACKBAG no ponto mais distante;
+   3. cluster encostando no painel da arma (paisagem: bottom 66px com
+      painel ~60px = respiro ~0) → respiro explícito por formato;
+   4. Packbag sem teto de altura (com o botão lanterna do #605 a
+      coluna estoura 360px de paisagem) → max-height + rolagem, e o
+      slot da lanterna já cabe na linha do Armorypack (wrap);
+   5. cantos sem safe-area (notch/curva do G100 comia botão) →
+      env(safe-area-inset-*) somado às calhas de cada zona;
+   6. link "2D CLASSIC" sobre a partida → some com o mouse travado. */
+:root {
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+}
+
+/* bússola: fita fina, translúcida, sem capturar toque */
+#compassStrip {
+  position: fixed; top: calc(62px + var(--safe-t)); left: 50%;
+  transform: translateX(-50%); z-index: 17;
+  width: min(340px, 46vw); height: 18px; overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent);
+}
+#compassTape {
+  position: absolute; left: 50%; top: 0; height: 100%;
+  width: 1440px; /* 720° × 2px (COMPASS_PX_PER_DEG no hud3d) */
+  will-change: transform;
+}
+.compass-tick {
+  position: absolute; top: 1px; transform: translateX(-50%);
+  font: 9px var(--font-mono); letter-spacing: 1px; color: var(--muted);
+  text-shadow: 0 1px 3px rgba(0,0,0,.9);
+}
+.compass-tick.cardinal { color: var(--text); font-size: 10px; font-weight: 700; }
+.compass-needle {
+  position: absolute; left: 50%; top: 0; transform: translateX(-50%);
+  width: 2px; height: 7px; background: var(--volcanic);
+  box-shadow: 0 0 6px rgba(255,107,44,.8);
+}
+body.spectating #compassStrip, body.spectating-remote #compassStrip { display: none; }
+
+/* hierarquia do polegar direito: áreas nomeadas, mesma família visual */
+.touch-actions {
+  grid-template-areas:
+    "packbag posture ads"
+    "interact jump fire";
+}
+#packbagBtn { grid-area: packbag; }
+#postureBtn { grid-area: posture; }
+.touch-actions [data-key='ads'] { grid-area: ads; }
+.touch-actions [data-key='interact'] { grid-area: interact; }
+.touch-actions [data-key='jump'] { grid-area: jump; }
+.touch-actions [data-key='fire'] { grid-area: fire; }
+
+/* Packbag com teto e rolagem: nunca estoura a altura, nem com a
+   lanterna do #605 entrando na linha do Armorypack */
+.packbag-panel {
+  max-height: calc(100dvh - 16px - var(--safe-t) - var(--safe-b));
+  overflow-y: auto; overscroll-behavior: contain;
+  right: calc(8px + var(--safe-r));
+}
+
+/* safe-areas nas zonas de canto (desktop sem notch: env = 0, nada muda) */
+.topbar3d { padding-top: calc(10px + var(--safe-t)); }
+.map-corner { right: calc(var(--hud-gutter) + var(--safe-r)); }
+.vitals { left: calc(var(--hud-gutter) + var(--safe-l)); bottom: calc(var(--hud-gutter) + var(--safe-b)); }
+.weapon-panel { right: calc(var(--hud-gutter) + var(--safe-r)); bottom: calc(var(--hud-gutter) + var(--safe-b)); }
+#killfeed { max-width: min(280px, 44vw); }
+.kill-entry { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* vida manda, colete acompanha: hierarquia dentro dos vitais */
+.vitality-row .bar { height: 12px; }
+.vitality-row.defense .bar, .vitality-row.hunger .bar, .vitality-row.thirst .bar { height: 8px; }
+
+/* link de desenvolvedor não é HUD de partida */
+body.locked .classic-link { display: none; }
+
+@media (pointer: coarse) {
+  .topbar3d { padding-top: calc(4px + var(--safe-t)); }
+  #compassStrip { top: calc(38px + var(--safe-t)); width: min(300px, 44vw); }
+  .vitals { bottom: calc(6px + var(--safe-b)); }
+  .weapon-panel { bottom: calc(6px + var(--safe-b)); }
+  .touch-actions { right: calc(6px + var(--safe-r)); }
+  #joyBase { left: calc(12px + var(--safe-l)); }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  /* respiro real entre cluster e painel da arma (~60px): 66 → 76px;
+     cluster (102px) + 76 = 178 ≤ 360-44, segue abaixo da topbar */
+  .touch-actions { bottom: calc(76px + var(--safe-b)); }
+  .map-corner { left: calc(6px + var(--safe-l)); right: auto; }
+  .vitals { left: calc(106px + var(--safe-l)); }
+  .weapon-panel { right: calc(6px + var(--safe-r)); }
+  .packbag-panel { width: 188px; }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  /* cluster desce p/ o arco natural do polegar (118 → 92px) mantendo
+     respiro sobre o painel da arma (~58px) e longe do joystick */
+  .touch-actions { bottom: calc(92px + var(--safe-b)); }
+  .map-corner { right: calc(8px + var(--safe-r)); }
+  .vitals { left: calc(8px + var(--safe-l)); }
+  .weapon-panel { right: calc(8px + var(--safe-r)); }
+  #joyBase { left: calc(14px + var(--safe-l)); }
+}

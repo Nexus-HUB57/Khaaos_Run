@@ -34,6 +34,11 @@
       <div id="operativeDisplay" class="operator-chip">OPERATIVO // KHAEL VANCE</div>
     </header>
 
+    <!-- HUD organizado (Lucas 2026-12-18 noite): bússola fina no topo-centro,
+         abaixo do estado da partida — orientação sem ocupar o centro da ação.
+         A fita é montada pelo hud3d e desliza com o yaw (transform, custo ~0). -->
+    <div id="compassStrip" aria-hidden="true"><div id="compassTape"></div><i class="compass-needle"></i></div>
+
     <!-- Música por mundo (KTD): "tocando agora" discreto, some quando vazio -->
     <div id="nowPlaying" class="now-playing" aria-live="polite"></div>
 
