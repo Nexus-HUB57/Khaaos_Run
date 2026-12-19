@@ -1431,3 +1431,27 @@ body.locked .classic-link { display: none; }
   .weapon-panel { right: calc(8px + var(--safe-r)); }
   #joyBase { left: calc(14px + var(--safe-l)); }
 }
+
+/* Cadastro/QG/Alistamento (Lucas 2026-12-19): entrada clean, retrato e
+   paisagem, sem roubar o boot vivo — overlay acima do modal de inserção. */
+.platform-entry { position: fixed; inset: 0; z-index: 80; background: #05070d; color: var(--text); overflow-y: auto; }
+.platform-entry.hidden, .platform-screen.hidden { display: none; }
+.platform-screen { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px 18px; text-align: center; }
+.platform-screen h1 { font-size: clamp(34px, 9vw, 72px); letter-spacing: 4px; margin: 0; }
+.platform-screen h2 { font-size: clamp(24px, 6vw, 38px); letter-spacing: 2px; margin: 0; }
+.platform-logo { font-size: clamp(56px, 16vw, 120px); font-weight: 900; color: #7dd7ff; text-shadow: 0 0 28px rgba(66,217,222,.75); }
+.platform-watermark { position: absolute; font-size: 42vw; font-weight: 900; color: rgba(125,215,255,.07); pointer-events: none; }
+.freeze-cta { position: relative; background: transparent; border: 1px solid #42d9de; color: #b9f4ff; padding: 18px 22px; font: 700 clamp(18px,5vw,32px) var(--font-mono); letter-spacing: 2px; text-shadow: 0 0 18px rgba(66,217,222,.9); box-shadow: 0 0 28px rgba(66,217,222,.35); cursor: pointer; }
+.platform-form { width: min(420px, 100%); display: flex; flex-direction: column; gap: 12px; text-align: left; }
+.platform-form label { display: flex; flex-direction: column; gap: 6px; font: 11px var(--font-mono); letter-spacing: 1px; }
+.platform-form input[type="text"], .platform-form input:not([type="checkbox"]) { min-height: 48px; padding: 10px 12px; background: rgba(255,255,255,.06); border: 1px solid var(--panel-border); color: var(--text); font-size: 16px; }
+.platform-check { flex-direction: row !important; align-items: flex-start; gap: 10px !important; line-height: 1.45; }
+.platform-check input { width: 22px; height: 22px; flex: 0 0 auto; }
+.platform-status { min-height: 18px; color: #ffd28a; }
+.qg-summary { display: flex; align-items: center; gap: 16px; text-align: left; }
+.qg-avatar { width: 76px; height: 76px; display: grid; place-items: center; border: 1px solid #42d9de; color: #b9f4ff; font-size: 28px; font-weight: 900; }
+.qg-grid { width: min(680px, 100%); display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.qg-card { border: 1px solid var(--panel-border); background: rgba(255,255,255,.04); padding: 14px; text-align: left; display: flex; flex-direction: column; gap: 6px; }
+.qg-card small { color: var(--muted); }
+.oath-text { width: min(620px, 100%); margin: 0; padding: 18px; border-left: 3px solid #42d9de; background: rgba(66,217,222,.07); line-height: 1.65; text-align: left; }
+@media (max-height: 500px) { .platform-screen { justify-content: flex-start; } .platform-logo { font-size: 54px; } }

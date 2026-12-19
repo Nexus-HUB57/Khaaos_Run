@@ -249,6 +249,83 @@
     <!-- link clássico -->
     <a class="classic-link" href="/classic.html" title="Versão tática 2D">2D CLASSIC</a>
 
+    <!-- Cadastro, QG e Alistamento EP555 (Lucas 2026-12-19): abertura
+         pulável sem live action nesta execução, congela neon, cadastro
+         local-first, QG em camadas, juramento e ponte ao CIGKV.
+         Pagamento/KRC/Bankhaaos [GATED]: só vitrine "em breve". -->
+    <div id="platformEntry" class="platform-entry" data-step="opening">
+      <section data-step="opening" class="platform-screen opening-screen">
+        <div class="platform-logo" aria-hidden="true">KR</div>
+        <h1>KHAAOS RUN</h1>
+        <p>Cinco mundos. Um ring. Um nome permanece.</p>
+        <button id="openingSkip" class="ghost-btn" type="button">PULAR ABERTURA</button>
+      </section>
+      <section data-step="freeze" class="platform-screen freeze-screen hidden">
+        <div class="platform-watermark" aria-hidden="true">KR</div>
+        <button id="freezeCta" class="freeze-cta" type="button">FAÇA SEU CADASTRO — OU GAME OVER</button>
+        <button id="freezeLogin" class="ghost-btn" type="button">JÁ TENHO CONTA NESTE APARELHO</button>
+      </section>
+      <section data-step="register" class="platform-screen hidden">
+        <span class="eyebrow">CADASTRO // ZHEERS</span>
+        <h2>CRIE SUA CONTA</h2>
+        <form id="registerForm" class="platform-form">
+          <label>Nome de guerra<input id="regName" maxlength="32" autocomplete="name" required /></label>
+          <label>E-mail<input id="regEmail" type="email" maxlength="80" autocomplete="email" required /></label>
+          <label>Senha<input id="regPassword" type="password" maxlength="72" autocomplete="new-password" required /></label>
+          <label class="platform-check"><input id="regConsent" type="checkbox" /> Aceito os termos e a privacidade. Minha conta fica neste aparelho até o servidor de identidade entrar.</label>
+          <button class="primary-btn" type="submit">CADASTRAR E ENTRAR NO QG</button>
+          <button id="registerToLogin" class="ghost-btn" type="button">JÁ TENHO CONTA</button>
+          <button class="ghost-btn" type="button" disabled title="Provedor de identidade é decisão da Fase 0">GOOGLE — EM BREVE</button>
+          <small id="registerStatus" class="platform-status" aria-live="polite"></small>
+        </form>
+      </section>
+      <section data-step="login" class="platform-screen hidden">
+        <span class="eyebrow">QG // ACESSO</span>
+        <h2>ENTRAR</h2>
+        <form id="loginForm" class="platform-form">
+          <label>E-mail<input id="loginEmail" type="email" maxlength="80" autocomplete="email" required /></label>
+          <label>Senha<input id="loginPassword" type="password" maxlength="72" autocomplete="current-password" required /></label>
+          <button class="primary-btn" type="submit">ENTRAR NO QG</button>
+          <button id="loginToRegister" class="ghost-btn" type="button">FAZER CADASTRO</button>
+          <small id="loginStatus" class="platform-status" aria-live="polite"></small>
+        </form>
+      </section>
+      <section data-step="qg" class="platform-screen qg-screen hidden">
+        <span class="eyebrow">QG // PAINEL DE CONTROLE</span>
+        <div class="qg-summary">
+          <div id="qgAvatar" class="qg-avatar">KR</div>
+          <div><h2 id="qgName">—</h2><p id="qgRank">RECRUTA</p>
+          <small>XP <b id="qgXp">0</b> · <span id="qgGuild">SEM GUILDA</span></small></div>
+        </div>
+        <div class="qg-grid">
+          <div class="qg-card"><strong>WarBag</strong><small>Inventário da incursão</small></div>
+          <div class="qg-card"><strong>Forja do Armeiro</strong><small>Oficina do jogador — em breve</small></div>
+          <div class="qg-card"><strong>War'I</strong><small>Inteligência de guerra</small></div>
+          <div class="qg-card"><strong>Bankhaaos</strong><small>Em breve</small></div>
+          <div class="qg-card"><strong>Especialização</strong><small>Após o alistamento</small></div>
+          <div class="qg-card"><strong>Configurações</strong><small>Áudio e vídeo no jogo</small></div>
+        </div>
+        <div class="modal-actions">
+          <button id="qgEnlistBtn" class="primary-btn" type="button">ALISTAMENTO EP555</button>
+          <button id="qgIncursionBtn" class="primary-btn hidden" type="button">PRIMEIRA INCURSÃO — CIGKV</button>
+          <button id="qgLogoutBtn" class="ghost-btn" type="button">SAIR</button>
+          <button id="qgDeleteBtn" class="ghost-btn" type="button">APAGAR CONTA DESTE APARELHO</button>
+        </div>
+      </section>
+      <section data-step="enlist" class="platform-screen hidden">
+        <span class="eyebrow">ALISTAMENTO // EP555</span>
+        <h2>JURAMENTO ZHEERS</h2>
+        <p>EP555 é o regramento da Guerra do Khaaos: entrada voluntária, Pulso como lei, honra acima da sorte e nome que permanece após a queda.</p>
+        <blockquote id="oathText" class="oath-text"></blockquote>
+        <label class="platform-check"><input id="oathConsent" type="checkbox" /> Li o EP555 e faço este juramento por vontade própria.</label>
+        <div class="modal-actions">
+          <button id="enlistConfirm" class="primary-btn" type="button">EU ME ALISTO</button>
+          <button id="enlistBack" class="ghost-btn" type="button">VOLTAR AO QG</button>
+        </div>
+        <small id="enlistStatus" class="platform-status" aria-live="polite"></small>
+      </section>
+    </div>
+
     <!-- modal ZU -->
     <div id="zuModal" class="modal">
       <div class="modal-card">

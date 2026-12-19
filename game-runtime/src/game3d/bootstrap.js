@@ -4,6 +4,7 @@
 import './styles3d.css';
 import { classifyRuntimeError, showRuntimeLoadFallback, showWebGLFallback } from './webglFallback.js';
 import { BOOT_SCENARIOS, populateBootSelectors, bindBootEntry, setBootStatus } from './boot3d.js';
+import { bindPlatformEntry } from './platformEntry3d.js';
 
 const runtimeLoad = {
   state: 'loading',
@@ -21,6 +22,7 @@ console.info('[Khaaos] runtime 3D async:start');
 // o download enfileira em window.__krQueuedEntry e o main3d aplica ao
 // ficar pronto (window.__krReady); falha de import cai no fallback
 // visível abaixo — nunca modal morto em silêncio.
+bindPlatformEntry();
 const bootScenario = new URLSearchParams(location.search).get('scenario') || 'cigkv';
 populateBootSelectors({
   scenarios: BOOT_SCENARIOS,
