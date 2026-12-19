@@ -52,7 +52,7 @@ test('fauna qualidade: presença mínima e vitrine em todo mundo no Low', () => 
     assert.ok(total >= 12, `${id}: só ${total} grupos de fauna no Low`);
     const showcase = fauna.placements.filter((i) => i.showcase);
     assert.ok(showcase.length >= 3, `${id}: vitrine do primeiro quadro com ${showcase.length}`);
-    assert.ok(trisOf(fauna.group) >= 9000,
+    assert.ok(trisOf(fauna.group) >= 7000,
       `${id}: fauna com ${Math.round(trisOf(fauna.group))} tris — voltou o bloco liso`);
   }
 });

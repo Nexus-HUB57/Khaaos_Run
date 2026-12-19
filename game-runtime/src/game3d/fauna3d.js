@@ -806,24 +806,20 @@ function buildRat(rng) {
   const g = new THREE.Group();
   const fur = '#7a5638', dark = '#3d2817', belly = '#c9ab84', pink = '#c98a7d'; // contraste contra o barro #6e5138 (veredito 2026-12-14: marrom sobre marrom sumia)
   const body = fMesh([
-    fp(sph(.13), fur, { y: .135, sx: .9, sy: .92, sz: 1.62 }),
-    fp(sph(.11), dark, { y: .165, z: -.1, sx: .86, sy: .78, sz: 1.3 }),
-    fp(sph(.085), fur, { x: -.085, y: .11, z: -.16, sx: .62, sy: .95, sz: 1.25 }), // anca E
-    fp(sph(.085), fur, { x: .085, y: .11, z: -.16, sx: .62, sy: .95, sz: 1.25 }),  // anca D
+    fp(sph(.13, 7, 5), fur, { y: .135, sx: .9, sy: .92, sz: 1.62 }),
+    fp(sph(.11, 7, 5), dark, { y: .165, z: -.1, sx: .86, sy: .78, sz: 1.3 }),
+    fp(sph(.1, 7, 5), fur, { y: .12, z: -.17, sx: .92, sy: .85, sz: 1.15 }), // ancas
   ]);
   g.add(body);
   const head = new THREE.Group();
   head.add(fMesh([
-    fp(sph(.072), fur, { sx: .88, sy: .85, sz: 1.18 }),
-    fp(coneF(.042, .15, 6), '#7d5a3e', { y: -.018, z: .13, rx: -Math.PI / 2 }),
+    fp(sph(.072, 7, 5), fur, { sx: .88, sy: .85, sz: 1.18 }),
+    fp(coneF(.042, .15, 5), '#7d5a3e', { y: -.018, z: .13, rx: -Math.PI / 2 }),
     fp(sph(.02), pink, { y: -.018, z: .21 }),
     fp(sph(.052, 5, 4), pink, { x: -.055, y: .068, z: -.025, sx: .42, sy: 1, sz: .95 }),
     fp(sph(.052, 5, 4), pink, { x: .055, y: .068, z: -.025, sx: .42, sy: 1, sz: .95 }),
-    fp(sph(.018), '#120d0a', { x: -.052, y: .025, z: .055 }),
-    fp(sph(.018), '#120d0a', { x: .052, y: .025, z: .055 }),
-    // bigodes
-    fp(flatF(.13, .01), '#d8d2c4', { x: -.085, y: -.025, z: .16, ry: .5 }),
-    fp(flatF(.13, .01), '#d8d2c4', { x: .085, y: -.025, z: .16, ry: -.5 }),
+    fp(sph(.018, 5, 4), '#120d0a', { x: -.052, y: .025, z: .055 }),
+    fp(sph(.018, 5, 4), '#120d0a', { x: .052, y: .025, z: .055 }),
   ]));
   head.position.set(0, .155, .21);
   g.add(head);
@@ -833,10 +829,8 @@ function buildRat(rng) {
     pair.add(fMesh([
       fp(cylF(.03, .02, .1), fur, { x: -.068, y: -.03 }),
       fp(cylF(.03, .02, .1), fur, { x: .068, y: -.03 }),
-      fp(cylF(.016, .012, .09), dark, { x: -.068, y: -.07 }),
-      fp(cylF(.016, .012, .09), dark, { x: .068, y: -.07 }),
-      fp(sph(.026), pink, { x: -.068, y: -.115, z: .03, sx: .75, sy: .42, sz: 1.7 }),
-      fp(sph(.026), pink, { x: .068, y: -.115, z: .03, sx: .75, sy: .42, sz: 1.7 }),
+      fp(sph(.026, 5, 4), pink, { x: -.068, y: -.115, z: .03, sx: .75, sy: .42, sz: 1.7 }),
+      fp(sph(.026, 5, 4), pink, { x: .068, y: -.115, z: .03, sx: .75, sy: .42, sz: 1.7 }),
     ]));
     pair.position.set(0, .1, z);
     pair.userData.front = front;
@@ -846,7 +840,6 @@ function buildRat(rng) {
   const tail = new THREE.Group();
   tail.add(fMesh([
     fp(cylF(.014, .011, .17, 5), pink, { y: .015, z: -.085, rx: Math.PI / 2 - .12 }),
-    fp(cylF(.011, .007, .17, 5), '#b87a6e', { y: .035, z: -.245, rx: Math.PI / 2 - .28 }),
     fp(coneF(.008, .12, 5), '#a96a5e', { y: .065, z: -.38, rx: -Math.PI / 2 + .35 }),
   ]));
   tail.position.set(0, .085, -.19);
@@ -970,7 +963,7 @@ function locustGeometry() {
   ]);
 }
 function buildLocustSwarm(rng) {
-  return buildSwarm(locustGeometry(), 9, rng, 1);
+  return buildSwarm(locustGeometry(), 6, rng, 1);
 }
 
 function buildCroc() {
@@ -1405,7 +1398,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
   // PRESENÇA 2026-12-19 (veredito Lucas: fauna não aparece jogando):
   // fauna é vida do mundo, não dressing — piso de densidade .9 mesmo
   // no Low (dressing .7 cortava 30% dos animais no celular fraco).
-  const density = Math.max(q.dressingFactor ?? 1, .8);
+  const density = Math.max(q.dressingFactor ?? 1, .75);
   const plan = faunaPlacements(layout, scenario.id, { density });
   const rng = new SeededRng(`${layout.seed}:${layout.scenarioId}:fauna-build`);
   const group = new THREE.Group();

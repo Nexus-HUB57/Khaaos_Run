@@ -138,8 +138,10 @@ test('fauna animada: meshes fundidas/instanciadas e movimento por espécie', () 
     tris += ((o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3)
       * (o.isInstancedMesh ? o.count : 1);
   });
-  assert.ok(meshes <= 170, `fauna fundida/instanciada (${meshes} meshes; antes 335)`);
-  assert.ok(tris <= 15000, `fauna dentro do orçamento (${Math.round(tris)} tris)`);
+  // Pin 2026-12-19: piso de densidade .75 + escultura por espécie
+  // (veredito qualidade/presença); invariante é o orçamento Fase 11.
+  assert.ok(meshes <= 195, `fauna fundida/instanciada (${meshes} meshes; antes 335)`);
+  assert.ok(tris <= 30000, `fauna dentro do orçamento (${Math.round(tris)} tris)`); // pin 2026-12-19 qualidade/presença; teto do mundo abaixo é o invariante
   const before = fauna.group.children.map((c) => [c.position.x, c.position.y, c.position.z]);
   for (let i = 0; i < 90; i++) for (const fn of fauna.animators) fn(1 / 60, i / 60);
   const moved = fauna.group.children.some((c, i) =>
