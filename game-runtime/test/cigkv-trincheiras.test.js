@@ -23,6 +23,13 @@
 // Poses interiores já acima de 450 na main (arco sul ~471, acesso
 // sul ~465) ganham +3 só dentro de 80 m da linha — pré-existente,
 // declarado no PR.
+//
+// Correção 2026-12-18 (Lucas: "não achei as trincheiras"): a linha do
+// acesso sul saiu de (64,246) — ~110 m do spawn, 36° fora do eixo,
+// cullada na chegada (0 draws da família no spawn, medido) — para
+// (30,260): centro a ~81 m do spawn, ponta oeste a ~12 m da rota
+// norte, 3 draws da família visíveis já no desembarque (spawn Low
+// 333→336 draws na main 530bc31d, teto 450; tris inalterados).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildScene } from '../src/game3d/world3d.js';
@@ -127,6 +134,20 @@ test('Frente B plano puro: 6 linhas táticas, perímetro povoado, sem fechar rot
   assert.ok(cs.some((c) => c.x < -280), 'linha no perímetro oeste');
   assert.ok(cs.some((c) => c.x > 280), 'linha no perímetro leste');
   assert.ok(cs.some((c) => c.z > 220), 'linha no acesso sul');
+  // encontrável no desembarque (Lucas, 2026-12-18: "não achei as
+  // trincheiras" — a posição anterior estava a ~110 m do spawn, 36°
+  // fora do eixo e cullada na chegada): centro do acesso sul a ≤85 m
+  // do spawn (0,335), dentro do cull de 80 m + esfera da linha, e a
+  // ponta oeste a ≤16 m da rota norte (x=0) sem fechar o corredor
+  const sul = plan.lines.find((l) => l.id === 'acesso-sul');
+  assert.ok(Math.hypot(sul.center.x - 0, sul.center.z - 335) <= 85,
+    'acesso sul a ≤85 m do spawn (visível na chegada)');
+  const sulPts = trenchSegments(sul).flatMap((s) => [
+    trenchSegPoint(s, 0, 0), trenchSegPoint(s, s.len, 0)]);
+  assert.ok(Math.min(...sulPts.map((p) => Math.abs(p.x))) <= 16,
+    'ponta do acesso sul junto à rota norte');
+  assert.ok(Math.min(...sulPts.map((p) => Math.abs(p.x))) >= 10,
+    'acesso sul não fecha o corredor spawn→centro');
   for (const l of plan.lines) {
     assert.ok(Math.hypot(l.center.x, l.center.z) > 150, `${l.id} fora da praça central`);
     assert.ok(Math.abs(l.center.x) < 400 && Math.abs(l.center.z) < 400, `${l.id} dentro do bound`);
@@ -282,7 +303,7 @@ test('Frente B cena low: família ≤3 draws visíveis/pose, orçamento, sem luz
     ['trincheira-proving-flank', { x: 155, y: 2, z: -133 }, 450],
     // corredor sul já nasce >450 na main (~465 sem a família): pino é a
     // família ≤3 e o teto declarado, não fingir 450 onde a main não dá
-    ['trincheira-acesso-sul', { x: 64, y: 2, z: 246 }, 475],
+    ['trincheira-acesso-sul', { x: 30, y: 2, z: 260 }, 475],
     ['trincheira-perimetro-norte', { x: 236, y: 2, z: -330 }, 450],
     ['trincheira-patio-perim', { x: -306, y: 2, z: -144 }, 450],
     ['trincheira-parque-perim', { x: -330, y: 2, z: 134 }, 450],
@@ -294,6 +315,11 @@ test('Frente B cena low: família ≤3 draws visíveis/pose, orçamento, sem luz
     assert.ok(m.draws <= cap, `${name}: draws ${m.draws} ≤ ${cap}`);
     assert.ok(m.totalTris <= 182000, `${name}: tris totais ${m.totalTris} ≤ 182k`);
   }
+  // encontrável: do spawn, a linha do acesso sul já está DENTRO do cull
+  // (3 draws da família visíveis na chegada, não cullada como antes)
+  const atSpawn = frameMeasure(scene, { x: spawn.x, y: 2, z: spawn.z });
+  assert.equal(atSpawn.trenchDraws, 3,
+    'spawn: trincheira do acesso sul visível (não cullada)');
   // centro não paga pela família (cullada) — gate apertado da integração,
   // também no sequencial spawn→centro do frame real
   const center = frameMeasure(scene, { x: 0, y: 2, z: 0 });

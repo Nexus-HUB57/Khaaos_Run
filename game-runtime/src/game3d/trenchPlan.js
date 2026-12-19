@@ -18,7 +18,13 @@
  * cobrindo a aproximação sem fechar a via; linha do perímetro norte do
  * Proving; perímetro oeste (Pátio e Parque), leste (Urbano) e acesso sul
  * do desembarque — o perímetro inteiro povoado com identidade CIGKV
- * (refino de Lucas 2026-12-17), não só o centro. Nenhuma linha cruza via
+ * (refino de Lucas 2026-12-17), não só o centro. A linha do acesso sul
+ * fica a ~81 m do spawn (centro), ponta oeste a ~12 m da rota norte e
+ * dentro do raio de cull (80 m + esfera) já no desembarque: Lucas não
+ * achou as trincheiras em 2026-12-18 porque a posição anterior (64,246)
+ * estava a ~110 m do spawn, 36° fora do eixo e cullada na chegada —
+ * cobertura do acesso tem de ser encontrável na rota, não só existir.
+ * Nenhuma linha cruza via
  * (≥12 m do eixo), terminal ZEX (≥30 m), spawn de bot (≥50 m) ou o
  * corredor spawn→centro; extremidades abertas + acesso traseiro + vault
  * sobre o parapeito (1,18 m ≤ VAULT_MAX 1,25) = entrar/sair sem travar e
@@ -96,10 +102,11 @@ export const CIGKV_TRENCH_PLAN = Object.freeze({
     line('urbano-perimeter', 'Trincheira do perímetro leste',
       'cobertura da borda leste do Urbano Denso / ZEX-14 e ZEX-10',
       300, 120, 1, 0),
-    // acesso sul: flanco leste do corredor do desembarque, frontal p/ sul
+    // acesso sul: flanco leste do corredor do desembarque, frontal p/ sul,
+    // visível do spawn e a ~12 m da rota norte (encontrável, sem fechar)
     line('acesso-sul', 'Trincheira do acesso sul',
       'cobertura do acesso do desembarque (trem) sem fechar o corredor',
-      64, 246, 0, 1),
+      30, 260, 0, 1),
   ]),
 });
 
