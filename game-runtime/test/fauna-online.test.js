@@ -194,8 +194,8 @@ test('fauna cliente: wiring view/HUD/sync consome a fauna autoritativa', () => {
   assert.match(fauna3d, /ga\.speed \?\? ga\.brain\?\.speed/,
     'sync usa speed do snapshot online (marcha do mesh autoritativo)');
   const chunks = JSON.parse(read('vite.game-chunks.json'));
-  assert.equal(chunks['faunaGameplay3d.js'], 'game-pack-02',
-    'módulo novo registrado no chunk (sem chunk órfão no build)');
+  assert.equal(chunks['faunaGameplay3d.js'], 'game-pack-01',
+    'módulo no pack de quem importa (sim/naturePlan/combat) — pack-02 criaria ciclo pack-01⇄pack-02');
 });
 
 test('fauna cliente: interpolação de rede suaviza a fauna entre snapshots', () => {
