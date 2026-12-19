@@ -82,3 +82,17 @@ test('boot prod: grafo de packs é acíclico (ciclo TDZ 2026-12-14, entities3d �
   };
   for (const pack of edges.keys()) if (!state.has(pack)) visit(pack);
 });
+
+test('boot prod: three/src inteiro num chunk só (ciclo TDZ 2026-12-19, BUILD a714d1a)', () => {
+  // Incidente 2026-12-19 (G100 + desktop limpo): "Falha ao carregar o
+  // runtime 3D" — import dinâmico do main3d rejeitado com
+  // ReferenceError: Cannot access 'Jt' before initialization (three-math).
+  // Causa: manualChunks fatiava three/src por diretório
+  // (three-root/three-math/three-scenes/...), chunks mutuamente
+  // cíclicos ("Circular chunk" no build) cuja ordem de avaliação pode
+  // cair em TDZ conforme o grafo do jogo muda. O Three inteiro mora
+  // num chunk só; fatiar por diretório não volta.
+  const viteConfig = readFileSync(resolve(here, '../vite.config.js'), 'utf8');
+  assert.doesNotMatch(viteConfig, /three-\$\{directory\}/, 'three/src fatiado por diretório reabre o ciclo TDZ');
+  assert.match(viteConfig, /threeSource[\s\S]*?'three-runtime-cycle'/);
+});

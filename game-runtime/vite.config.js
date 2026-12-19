@@ -2,20 +2,20 @@ import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 
-const THREE_CYCLE_CHUNK_DIRS = new Set([
-  'core', 'textures', 'extras', 'objects', 'materials', 'renderers', 'geometries', 'cameras',
-]);
 const GAME_CHUNKS = JSON.parse(readFileSync(resolve(__dirname, 'vite.game-chunks.json'), 'utf8'));
 
 function manualChunks(id, { getModuleInfo }) {
   if (!getModuleInfo(id)?.isIncluded) return;
   const p = id.split('?', 1)[0].replace(/\\/g, '/');
   const threeSource = '/node_modules/three/src/';
-  const threeIndex = p.indexOf(threeSource);
-  if (threeIndex >= 0) {
-    const relative = p.slice(threeIndex + threeSource.length);
-    const directory = relative.includes('/') ? relative.split('/')[0] : 'root';
-    return THREE_CYCLE_CHUNK_DIRS.has(directory) ? 'three-runtime-cycle' : `three-${directory}`;
+  if (p.includes(threeSource)) {
+    // Three inteiro num chunk só. Fatiar three/src por diretório
+    // (three-root/three-math/three-scenes/...) cria chunks
+    // mutuamente cíclicos: em 2026-12-19 (BUILD a714d1a) a ordem de
+    // avaliação caiu em TDZ — "Cannot access 'Jt' before
+    // initialization" (three-math) — e o runtime 3D não carregou no
+    // G100 nem em desktop limpo. Guarda: test/build-chunks.test.js.
+    return 'three-runtime-cycle';
   }
   const examplesSource = '/node_modules/three/examples/jsm/';
   const examplesIndex = p.indexOf(examplesSource);
