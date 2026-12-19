@@ -70,14 +70,14 @@ test('fauna CIGKV: vida também no vale e nos setores, sem inventar espécie', (
 test('HUD Packbag: essenciais na tela, resto no pop-up por categoria', () => {
   const html = read('../index.html');
   const actions = html.slice(html.indexOf('class="touch-actions"'), html.indexOf('</div>', html.indexOf('class="touch-actions"')));
-  for (const key of ['ads', 'jump', 'fire', 'interact']) {
+  for (const key of ['ads', 'jump', 'fire', 'interact', 'sprint']) {
     assert.match(actions, new RegExp(`data-key="${key}"`), `essencial ${key} sempre visível`);
   }
   assert.match(actions, /id="postureBtn"/, 'postura sempre visível');
   assert.match(actions, /id="packbagBtn"/, 'botão Packbag sempre visível');
-  for (const key of ['eat', 'drink', 'reload', 'ability', 'medkit', 'throw', 'gloo', 'sprint']) {
+  for (const key of ['eat', 'drink', 'reload', 'ability', 'medkit', 'throw', 'gloo']) {
     assert.doesNotMatch(actions, new RegExp(`data-key="${key}"`),
-      `${key} fora da tela de combate (vive na Packbag/joystick)`);
+      `${key} fora da tela de combate (vive na Packbag)`);
   }
   const pack = html.slice(html.indexOf('id="packbagPanel"'));
   for (const cat of ['Armorypack', 'Safepack', 'Lifepack']) {

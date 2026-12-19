@@ -242,7 +242,7 @@ export function applyMacroBreakup(material, { strength = 0.13, roughAmount = 0.1
 // O solo era UMA textura marrom de pegadas repetidas em todo o mundo
 // (40–60% do quadro; Parque lia deserto). Identidade por setor nasce no
 // SHADER do único material do terreno, por posição de mundo: tint +
-// gramática (escala de ruído, sulco, junta de laje, litter) + roughness
+// gramática (escala de ruído, sulco, trinca orgânica, litter) + roughness
 // próprios por distrito/perímetro, com transição larga e borda ondulada
 // por ruído (sem círculo carimbado). Zero draw/tri/textura novo — é o
 // mesmo mesh, o mesmo material, o mesmo canvas 512² regenerado.
@@ -327,8 +327,8 @@ export function cigkvSectorGroundAt(x, z) {
  *  · Parque — litter fino (ruído 2,8 m) + umidade que baixa a roughness
  *    em manchas (brilho de mata molhada, nunca areia molhada geral);
  *  · Urbano — lama marrom-avermelhada com roughness menor em manchas;
- *  · Terminal — juntas de laje de concreto (grade 6 m quebrada por ruído,
- *    contraste baixo: avental gasto, não xadrez);
+ *  · Terminal — trincas orgânicas de concreto gasto (ridge de ruído, sem
+ *    grade reta: veredito G100 3724d26, "solo ainda marcado");
  *  · Perímetro — manchas grandes de palha seca + faixa de patrulha.
  */
 export function applySectorGround(material, { strength = 0.13, roughAmount = 0.1, hueAmount = 0.16 } = {}) {
@@ -392,11 +392,14 @@ export function applySectorGround(material, { strength = 0.13, roughAmount = 0.1
         // gramática: litter fino do Parque
         diffuseColor.rgb *= 1.0 + krW_parque
           * (krNoise(krXZ / 2.8 + 11.3) - 0.5) * 0.22;
-        // gramática: juntas de laje do Terminal (grade 6 m, quebrada)
-        vec2 krSlab = abs(fract(krXZ / 6.0) - 0.5);
-        float krJoint = smoothstep(0.465, 0.5, max(krSlab.x, krSlab.y))
-          * (0.30 + 0.70 * krNoise(krXZ / 17.0 + 5.9));
-        diffuseColor.rgb *= 1.0 - krW_terminal * krJoint * 0.20;
+        // gramática: trincas orgânicas do Terminal (veredito G100 BUILD
+        // 3724d26: "solo ainda marcado" — a junta de laje em grade reta de
+        // 6 m lia como grade no solo em retrato; marca reta não entra).
+        // Linha de crista do ruído (ridge) = trinca irregular, sem eixo.
+        float krCrack = smoothstep(0.90, 0.995,
+            1.0 - abs(krNoise(krXZ / 7.3 + 5.9) * 2.0 - 1.0))
+          * (0.35 + 0.65 * krNoise(krXZ / 23.0 + 1.7));
+        diffuseColor.rgb *= 1.0 - krW_terminal * krCrack * 0.16;
         // umidade localizada (Parque/Urbano): roughness menor em manchas
         float krWet = krW_parque * smoothstep(0.52, 0.82, krNoise(krXZ / 19.0 + 8.4))
           + krW_urbano * smoothstep(0.48, 0.80, krNoise(krXZ / 15.0 + 2.2));

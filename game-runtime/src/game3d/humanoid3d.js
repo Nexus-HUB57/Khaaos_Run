@@ -677,7 +677,13 @@ function poseProne(entry, phase, sn, pitch = 0, k = 1) {
   const crawl = Math.sin(phase) * Math.min(1, sn * 2.2);
   entry.root.rotation.x = -1.22 * k;
   const hips = entry.bones.hips;
-  if (hips?.position) hips.position.add(addRootVec(entry, 'hips', 0, -.55 * k, 0));
+  // Veredito G100 BUILD 3724d26: "rastejar transforma o avatar em
+  // fantasma". A rotação da raiz JÁ deita o corpo (quadril ~0,95 m em pé
+  // → ~0,32 m deitado); o drop extra de -.55 m era dupla queda — quadril
+  // a ~0,14 m, tronco enterrado no terreno e só fragmentos acima do solo.
+  // Drop curto de assentamento: quadril deitado a ~0,29 m, como o
+  // procedural (hipY 0,30 em entities3d).
+  if (hips?.position) hips.position.add(addRootVec(entry, 'hips', 0, -.1 * k, 0));
   applySetRot(entry, 'spine2', (.35 + pitch * .4) * k, crawl * .05 * k, 0);
   applySetRot(entry, 'head', (.75 + pitch * .5) * k, 0, 0);
   applySetRot(entry, 'rightarm', (1.05 + pitch) * k, 0, -.12 * k);

@@ -208,11 +208,14 @@
       <!-- HUD Packbag (Lucas 2026-12-18 noite): na tela só os essenciais
            — tiro, mira, postura, pular/escalar, recolher e a Packbag.
            O resto vive no pop-up lateral por categoria, que só aparece
-           quando acionado. Correr = joystick no limite (main3d). -->
+           quando acionado. Veredito BUILD 3724d26: "esquecemos o botão
+           de correr" — CORRER volta aos essenciais (joystick no limite
+           continua correndo também, main3d). -->
       <div class="touch-actions">
         <button class="tbtn packbag" id="packbagBtn" aria-label="Abrir Packbag" aria-expanded="false"><span class="ticon">🎒</span><small>PACKBAG</small></button>
         <button class="tbtn" data-key="ads" aria-label="Mira precisa"><span class="ticon">◎</span><small>MIRA</small></button>
         <button class="tbtn posture" id="postureBtn" aria-label="Postura: um toque agacha, dois deita, toque levanta"><span class="ticon" id="postureIcon">🧍</span><small id="postureLabel">EM PÉ</small></button>
+        <button class="tbtn" data-key="sprint" aria-label="Correr"><span class="ticon">≫</span><small>CORRER</small></button>
         <button class="tbtn" data-key="interact" aria-label="Recolher / interagir"><span class="ticon">✋</span><small>PEGAR</small></button>
         <button class="tbtn big" data-key="jump" aria-label="Saltar / escalar"><span class="ticon">⤒</span><small>SALTAR</small></button>
         <button class="tbtn fire" data-key="fire" aria-label="Atirar"><span class="ticon">🔥</span><small>ATIRAR</small></button>

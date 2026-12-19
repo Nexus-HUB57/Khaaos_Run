@@ -68,3 +68,33 @@ corredor do desembarque somem do resto do mundo 5×. Distribuição por
 rota/setor dentro da mesma contagem resolve sem devolver o frame que a
 montanha/HUD aprovaram. E canvas de chão que repete precisa nascer
 tileável — emenda de tile em perspectiva lê como grade desenhada.
+
+## Veredito BUILD 3724d26 (2026-12-18 22:35 BRT) — correções
+
+Lucas retestou a #604 no G100: Packbag **legal** (mantida); três
+apontamentos — "solo ainda marcado" (grade em retrato), "esquecemos o
+botão de correr" e "o rastejar ainda está transformando o avatar em
+fantasma". Causas demonstradas, distintas das da frente anterior:
+
+- **Solo ainda marcado**: não era o canvas (tileável desde a #604) — era
+  a gramática do setor Terminal no shader do chão por setor (#590):
+  juntas de laje em grade reta de 6 m (`fract(krXZ/6)`, escurecendo
+  20%). No centro/Terminal, em retrato, a grade dominava o quadro.
+  Correção: trincas orgânicas por ridge de ruído, sem eixo reto —
+  marca reta não entra no solo.
+- **Botão de correr**: a #604 deixou sprint só no joystick no limite.
+  `touch.sprint` já estava ligado no input da sim; faltava o botão.
+  CORRER volta aos essenciais (7 botões; ATIRAR ancorado na coluna do
+  polegar), joystick no limite continua correndo.
+- **Avatar fantasma no rastejo**: `poseProne` do humanoide gira a raiz
+  -1,22 rad (o corpo já deita: quadril ~0,95 m → ~0,32 m) e ainda
+  descia o quadril -.55 m — dupla queda, quadril a ~0,14 m e tronco
+  enterrado no terreno, só fragmentos acima do solo. Drop de
+  assentamento de -.10 m: quadril deitado a ~0,29 m, como o procedural.
+
+Prova: `game-runtime/test/veredito-3724-solo-correr-rastejo.test.js`
+(vermelho antes, verde depois) + testes da Packbag/paisagem/chao-setor
+atualizados para o novo veredito. Reteste no G100 após merge+deploy,
+conferindo o BUILD no F3: solo do Terminal sem grade em retrato, botão
+CORRER respondendo no dedo, Packbag abrindo/fechando, rastejo com o
+corpo inteiro visível acima do solo, FPS Low mantido.
