@@ -41,7 +41,10 @@ if (typeof globalThis.document === 'undefined') {
 const SPAWN = { x: -224, z: -134 };
 const EXPECTED = {
   prison: { x: -176.76, z: -105.74, dist: 55.0, angle: 0 },
-  factory: { x: -173.13, z: -82.57, dist: 72.3, angle: 14.4 },
+  // Fase 10 (resíduo Arukheea): fábrica at(70,18)→at(74,13) — lia a 17,5°
+  // do eixo do slot real do comboio (marca de 15° do primeiro quadro);
+  // mesmo invariante deste pin (posição fixa, ≤100 m do spawn, no cone).
+  factory: { x: -167.17, z: -84.85, dist: 75.1, angle: 10.0 },
   cemetery: { x: -150.51, z: -108.69, dist: 77.7, angle: 11.9 },
   hutHalfBurnt: { x: -202.69, z: -107.25, dist: 34.2, angle: 20.6 },
   hutCollapsed: { x: -179.02, z: -123.41, dist: 46.2, angle: 17.6 },

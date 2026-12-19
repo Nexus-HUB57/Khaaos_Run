@@ -4251,7 +4251,12 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   counts.vitrinePrison++;
 
   // --- FÁBRICA DE ÓLEO DE BALEIA (galpão enferrujado, chaminé fumegando) ---
-  const factoryPos = at(70, 18);
+  // Fase 10 (resíduo Arukheea): at(70,18) lia a 17,5° do eixo do slot real
+  // do comboio (acima da marca de 15° do primeiro quadro). at(74,13)
+  // traz a fábrica p/ dentro da marca mantendo a separação da prisão
+  // (centros ~23 m, como antes) e a mesma geometria — builder e colisor
+  // juntos (colliders3d.js), nenhum marco removido.
+  const factoryPos = at(74, 13);
   const factory = new THREE.Group();
   factory.name = vname('factory');
   factory.position.set(factoryPos.x, 0, factoryPos.z);
