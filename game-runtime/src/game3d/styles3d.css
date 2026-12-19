@@ -1262,3 +1262,44 @@ body.spectating-remote #hitmarker { display: none !important; }
   .tbtn.big { width: 54px; height: 54px; }
   .tbtn.fire { width: 66px; height: 66px; }
 }
+
+/* ---------- HUD PACKBAG (Lucas, veredito G100 2026-12-18 noite) ----------
+   "botões de tiro, mira, agachar/levantar/deitar, pular/escalar,
+   recolher e um botão da Packbag onde abriria um painel na lateral...
+   o Packbag é um pop-up que só aparece quando acionado" — categorias
+   Armorypack / Safepack / Lifepack. Na tela de combate ficam 6 botões;
+   o resto vive aqui dentro, translúcido e harmonioso com a HUD clean. */
+.packbag-panel {
+  position: fixed; right: 8px; top: 50%; transform: translateY(-50%);
+  z-index: 27; width: 196px; padding: 10px 12px;
+  background: rgba(16,12,26,.72); border: 1px solid rgba(122,90,158,.4);
+  border-radius: 10px; backdrop-filter: blur(4px);
+  font-family: var(--font-mono); color: var(--text);
+  pointer-events: auto;
+}
+.packbag-panel.hidden { display: none; }
+.packbag-head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 12px; letter-spacing: 2px; margin-bottom: 6px;
+}
+.packbag-head button {
+  background: none; border: 1px solid rgba(122,90,158,.4); border-radius: 50%;
+  color: var(--text); width: 26px; height: 26px; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.packbag-cat {
+  text-transform: uppercase;
+  font-size: 9px; letter-spacing: 2px; color: var(--gold, #ffd28a);
+  margin: 8px 0 4px;
+}
+.packbag-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.packbag-row .tbtn { width: 52px; height: 52px; }
+.packbag-row .tbtn small { display: block; font-size: 6.5px; }
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .packbag-panel { width: 176px; padding: 7px 10px; }
+  .packbag-row .tbtn { width: 44px; height: 44px; }
+  .packbag-cat { margin: 5px 0 3px; }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .packbag-panel { width: min(210px, 56vw); }
+}
