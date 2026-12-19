@@ -1329,9 +1329,9 @@ export function biomeSurfaceProfile(id) { return BIOME_SURFACE_PROFILES[id] ?? B
 // manchas úmidas — lê barro+verde em ângulo raso, nunca cinza/branco.
 // NOTA: só métodos presentes nos stubs de canvas dos testes (arc/lineTo...)
 // — sem rotate/ellipse, que não existem em todos os stubs legados.
-function crackedMudMossGroundCanvas() {
-  const [c, x] = canvas(512);
-  x.fillStyle = '#6e5138'; x.fillRect(0, 0, 512, 512);   // barro canônico
+function crackedMudMossGroundCanvas(targetCtx = null, wrapPass = false) {
+  const [c, x] = targetCtx ? [null, targetCtx] : canvas(512);
+  if (!wrapPass) { x.fillStyle = '#6e5138'; x.fillRect(0, 0, 512, 512); } // barro canônico
   // variação do barro: placas mais claras/escuras de lama seca
   for (let i = 0; i < 1500; i++) {
     const r = random();
@@ -1422,14 +1422,14 @@ function crackedMudMossGroundCanvas() {
     for (let k = 0; k < 6; k++) { px += (random() - .5) * 64; py += (random() - .5) * 64; x.lineTo(px + 2, py + 2); }
     x.stroke();
   }
-  noise(x, 512, 0.09);
+  if (!targetCtx) noise(x, 512, 0.09);
   return c;
 }
 
 // musgo escuro de pântano com poças e raízes (W2 Priadus)
-function mossGroundCanvas() {
-  const [c, x] = canvas(512);
-  x.fillStyle = '#3c4a33'; x.fillRect(0, 0, 512, 512);
+function mossGroundCanvas(targetCtx = null, wrapPass = false) {
+  const [c, x] = targetCtx ? [null, targetCtx] : canvas(512);
+  if (!wrapPass) { x.fillStyle = '#3c4a33'; x.fillRect(0, 0, 512, 512); }
   for (let i = 0; i < 2400; i++) {
     const r = random();
     x.fillStyle = r < .45 ? `rgba(${58 + random() * 22},${76 + random() * 24},${48 + random() * 18},${.2 + random() * .3})`
@@ -1456,7 +1456,7 @@ function mossGroundCanvas() {
     for (let s = 0; s < 7; s++) { px += (random() - .5) * 60; py += (random() - .5) * 60; x.quadraticCurveTo(px + 6, py - 6, px, py); }
     x.stroke();
   }
-  noise(x, 512, 0.08);
+  if (!targetCtx) noise(x, 512, 0.08);
   return c;
 }
 
@@ -1466,9 +1466,9 @@ function mossGroundCanvas() {
 // quase-preto com fenda de brasa, que contradizia o groundTint pinado
 // '#cdbb9d', o meio-dia de sol branco e a mesa estratificada clara — o chão
 // lia "terra de lava", não o deserto das almas esquecidas.
-function desertSandGroundCanvas() {
-  const [c, x] = canvas(512);
-  x.fillStyle = '#c2aa80'; x.fillRect(0, 0, 512, 512); // areia de refinaria (perto do tint pinado, um tom abaixo p/ contraste)
+function desertSandGroundCanvas(targetCtx = null, wrapPass = false) {
+  const [c, x] = targetCtx ? [null, targetCtx] : canvas(512);
+  if (!wrapPass) { x.fillStyle = '#c2aa80'; x.fillRect(0, 0, 512, 512); } // areia de refinaria (perto do tint pinado, um tom abaixo p/ contraste)
   // massa: manchas quentes/frias grandes quebram a cor única do tile
   for (let i = 0; i < 900; i++) {
     const r = random();
@@ -1479,14 +1479,17 @@ function desertSandGroundCanvas() {
   }
   // ondulação de vento: cristas senoidais claro/sombra (ripple de duna) —
   // polilinha moveTo/lineTo, compatível com os stubs de canvas dos testes
-  for (let band = 0; band < 30; band++) {
-    const y0 = band * 18 - 8;
+  // PADRÃO CIGKV (solo sem grade): 32 bandas × 16 px = 512 exatos e
+  // senoides com período divisor do tile (2π·2/512 e 2π/512) — a crista
+  // fecha na emenda; no wrapPass as bandas não redesenham (já tileáveis).
+  for (let band = 0; !wrapPass && band < 32; band++) {
+    const y0 = band * 16 - 8;
     x.fillStyle = band % 2 ? 'rgba(228,206,162,.34)' : 'rgba(158,130,88,.3)';
     x.beginPath();
     x.moveTo(-4, y0);
-    for (let px = 0; px <= 516; px += 36) x.lineTo(px, y0 + Math.sin(px * .019 + band * 1.9) * 6);
+    for (let px = 0; px <= 516; px += 36) x.lineTo(px, y0 + Math.sin(px * .02454 + band * 1.9) * 6);
     x.lineTo(516, y0 + 8);
-    for (let px = 516; px >= -4; px -= 36) x.lineTo(px, y0 + 8 + Math.sin(px * .016 + band * 2.4) * 6);
+    for (let px = 516; px >= -4; px -= 36) x.lineTo(px, y0 + 8 + Math.sin(px * .01227 + band * 2.4) * 6);
     x.closePath(); x.fill();
   }
   // crosta rachada: placas poligonais de areia cozida com junta escura
@@ -1531,7 +1534,7 @@ function desertSandGroundCanvas() {
     x.lineTo(gx + (random() - .5) * 10, gy - 3 - random() * 6);
     x.stroke();
   }
-  noise(x, 512, 0.07);
+  if (!targetCtx) noise(x, 512, 0.07);
   return c;
 }
 
@@ -1539,9 +1542,9 @@ function desertSandGroundCanvas() {
 // Cânone: Ilha dos Gritos Calados — pedra escura da prisão (#5A5A58, mesma
 // assinatura do dressing P1.5), porto cinza encoberto, ferrugem e mar frio
 // (errata visual p. 38 foto 2 / p. 43). Substitui a areia branca pré-cânone.
-function coastalRockGroundCanvas() {
-  const [c, x] = canvas(512);
-  x.fillStyle = '#4c4f4c'; x.fillRect(0, 0, 512, 512); // pedra escura molhada
+function coastalRockGroundCanvas(targetCtx = null, wrapPass = false) {
+  const [c, x] = targetCtx ? [null, targetCtx] : canvas(512);
+  if (!wrapPass) { x.fillStyle = '#4c4f4c'; x.fillRect(0, 0, 512, 512); } // pedra escura molhada
   for (let i = 0; i < 2300; i++) {
     const r = random();
     x.fillStyle = r < .45 ? `rgba(${90 + random() * 22},${90 + random() * 20},${84 + random() * 18},${.14 + random() * .24})`
@@ -1576,7 +1579,7 @@ function coastalRockGroundCanvas() {
     x.fillStyle = g;
     x.beginPath(); x.arc(px, py, pr, 0, 7); x.fill();
   }
-  noise(x, 512, 0.08);
+  if (!targetCtx) noise(x, 512, 0.08);
   return c;
 }
 
@@ -1587,9 +1590,38 @@ const BIOME_CANVASES = {
   Ckesalth: desertSandGroundCanvas,
   Arukheea: coastalRockGroundCanvas,
 };
+const GROUND_NOISE = { Barburhen: .09, Priadus: .08, Ckesalth: .07, Arukheea: .08 };
 function biomeGroundCanvas(biome) {
   const fn = BIOME_CANVASES[biome] ?? BIOME_CANVASES.CIGKV;
-  return fn();
+  if (biome === 'CIGKV' || !BIOME_CANVASES[biome]) return fn(); // CIGKV já tileável (wrapDraw #604)
+  const [c, x] = canvas(512);
+  if (typeof x.save !== 'function' || typeof x.clip !== 'function'
+      || typeof x.translate !== 'function' || typeof x.rect !== 'function') return fn();
+  // PADRÃO CIGKV (auditoria 2026-12-19): os canvas dos outros mundos
+  // cortavam primitivas na borda e a emenda repetia como grade — o
+  // defeito que o #604 corrigiu só no CIGKV. Replay determinístico:
+  // mesma seed, 8 passes deslocados de ±512 recortados às faixas de
+  // borda (64 px > maior raio de primitiva) replicam o que cruzava a
+  // emenda na borda oposta, sem redesenhar o miolo (alpha intacto) e
+  // sem mudar o estado final da seed (downstream idêntico).
+  const seed0 = textureSeed;
+  fn(x);
+  const EDGE = 64;
+  for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) {
+    if (!dx && !dy) continue;
+    textureSeed = seed0;
+    x.save();
+    x.beginPath();
+    x.rect(dx < 0 ? 0 : dx > 0 ? 512 - EDGE : 0,
+           dy < 0 ? 0 : dy > 0 ? 512 - EDGE : 0,
+           dx ? EDGE : 512, dy ? EDGE : 512);
+    x.clip();
+    x.translate(dx, dy);
+    fn(x, true);
+    x.restore();
+  }
+  noise(x, 512, GROUND_NOISE[biome] ?? .08);
+  return c;
 }
 // Roughness derivada da luminância: barro úmido escuro reflete mais
 // (poça/lama encharcada), musgo claro é fosco. Sem mapa próprio o chão
@@ -1625,7 +1657,7 @@ export function groundMaterial(repeat = 28, tint = null, biome = null) {
   const p = groundBiomeParams(biome);
   const c = biomeGroundCanvas(biome);
   const mat = pbr(c, { repeat, rough: p.rough, strength: p.strength, extra: tint ? { color: new THREE.Color(tint) } : {} });
-  if (biome === 'Barburhen' || biome === 'CIGKV' || biome === 'Ckesalth') {
+  if (biome) { // PADRÃO CIGKV: micro-relevo/roughness em TODOS os mundos (Priadus/Arukheea faltavam)
     // roughness própria + bump de micro-relevo próximo: lama úmida reflete,
     // grama seca é fosca — sem isto o chão inteiro tem o mesmo brilho
     // plástico (metade do "pintado/Roblox" no primeiro quadro).
@@ -1640,9 +1672,8 @@ export function groundMaterial(repeat = 28, tint = null, biome = null) {
     mat.roughnessMap = roughnessMapFromCanvas(c, biome === 'CIGKV' ? .78 : .34);
     mat.roughnessMap.repeat.set(repeat, repeat);
     mat.bumpMap = mat.map;
-    mat.bumpScale = biome === 'Barburhen' ? .55 : biome === 'Ckesalth' ? .5 : .16; // A1: bump .42 carimbava "pegada" no tile
-    mat.userData.groundDetail = biome === 'Barburhen' ? 'barburhen-micro'
-      : biome === 'Ckesalth' ? 'ckesalth-micro' : 'cigkv-micro';
+    mat.bumpScale = biome === 'Barburhen' ? .55 : biome === 'Ckesalth' ? .5 : biome === 'Priadus' ? .45 : biome === 'Arukheea' ? .55 : .16; // A1: bump .42 carimbava "pegada" no tile
+    mat.userData.groundDetail = `${biome.toLowerCase()}-micro`;
   }
   // B2 — anti-repetição macro do tile (56× em 984 m) + A1 — chão por
   // setor (tint/gramática/roughness por distrito e perímetro, transição
