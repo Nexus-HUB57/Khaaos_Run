@@ -156,5 +156,13 @@ test('orçamento: Low dentro do teto, sem apagar identidade', () => {
   // Low de ~209k para ~252k; pin alinhado ao teto 258.000 das outras
   // suítes na reconciliação — compensação é LOD, nunca remover sólido.
   assert.ok(tris <= 258000, `Low ${Math.round(tris)} tris ≤ teto 258.000 pós-colisão`);
-  assert.ok(meshes >= 2600, `inventário preservado (${meshes} meshes)`);
+  // Corte de draws (staticMerge3d): a fusão estática por célula absorve
+  // peças em meshes fundidas — a CONTAGEM de meshes cai por representação,
+  // não por identidade apagada (tris idênticos acima). O inventário se mede
+  // somando de volta o que a fusão absorveu (saved = peças − fundidas):
+  // mesmo piso de 2.600, mesma força, régua nova.
+  const saved = scene.userData.staticMerge?.saved ?? 0;
+  assert.ok(saved >= 400, `fusão cortou draws (${saved})`);
+  assert.ok(meshes + saved >= 2600,
+    `inventário preservado (${meshes} meshes + ${saved} absorvidas pela fusão)`);
 });

@@ -14,6 +14,12 @@
 // (CIGKV 182k, Barburhen 258k, Ckesalth 135k, Arukheea 145k) e +~6% nos demais,
 // texturas +~10%. Priadus Low fecha em 260k — mais apertado que os tetos
 // antigos divergentes (300k/340k), porque o medido atual é ~245k.
+//
+// Corte de draws Barburhen (2026-12-18, main f825ff6b): fusão de geometria
+// estática por célula (staticMerge3d) mediu 2.931→2.349 draws Low,
+// 3.057→2.473 Medium, 3.120→2.534 High, tris idênticos. O teto de draws de
+// Barburhen APERTA na mesma régua (+~5% sobre o novo medido) — catraca
+// explícita para o corte não regredir em silêncio, não folga nova.
 
 const MB = 1024 * 1024;
 
@@ -27,9 +33,9 @@ export const PERF_BUDGETS = Object.freeze({
     maxColliders: 2560,
   }),
   Barburhen: Object.freeze({
-    low: Object.freeze({ drawCalls: 3080, triangles: 258000, textureBytes: 31 * MB }),
-    medium: Object.freeze({ drawCalls: 3220, triangles: 285000, textureBytes: 39 * MB }),
-    high: Object.freeze({ drawCalls: 3290, triangles: 320000, textureBytes: 64 * MB }),
+    low: Object.freeze({ drawCalls: 2470, triangles: 258000, textureBytes: 31 * MB }),
+    medium: Object.freeze({ drawCalls: 2600, triangles: 285000, textureBytes: 39 * MB }),
+    high: Object.freeze({ drawCalls: 2670, triangles: 320000, textureBytes: 64 * MB }),
     maxColliders: 2330,
   }),
   Priadus: Object.freeze({
