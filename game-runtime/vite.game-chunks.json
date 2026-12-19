@@ -100,5 +100,6 @@
   "valeMirante3d.js": "game-pack-02",
   "immersion3d.js": "game-pack-00",
   "flashlight3d.js": "game-pack-00",
-  "platformEntry3d.js": "game-bootstrap"
+  "platformEntry3d.js": "game-bootstrap",
+  "liveActionEntry3d.js": "game-bootstrap"
 }
