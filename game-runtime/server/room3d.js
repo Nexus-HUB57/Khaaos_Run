@@ -14,12 +14,21 @@ import { matchCapacityFor, matchDurationSecondsFor, resolveScenario } from '../s
 // sim offline (sim3d) e com o SSOT shared/worlds.ts (safeZone.js).
 import { scheduleFor, phaseStateAt, centerDrift, arenaRingStartFor, isOutsideSafeZone, linearScaleFor } from '../src/game3d/safeZone.js';
 import { createExtractionState, extractionTrigger, stepExtraction, inField } from '../src/game3d/extraction3d.js'; // Extração por drones (Lucas 2026-12-18) — mesma SSOT da sim
+// Fauna de gameplay AUTORITATIVA (dedo-duro/predador/presa): mesma SSOT pura
+// da sim offline — a sala spawna pela seed, roda os cérebros por função,
+// roteia denúncia/telegrafia/dano e replica no snapshot (cliente interpola).
+import {
+  createFaunaState, stepFauna, damageGameAnimal, rayAnimalHit, faunaSnapshot,
+  queueFaunaSoundStimulus, actorFaunaProfile, faunaDangers, faunaAttractors,
+  FAUNA_SIGNAL_HEAR_M,
+} from '../src/game3d/faunaGameplay3d.js';
+import { floraCoverSpots, floraCoverIndex } from '../src/game3d/naturePlan.js'; // cobertura de flora (prefixo Low) p/ percepção
 import { ROOM_STATES } from './room.js';
 import {
   WORLD, PLAYER_R, WEAPONS3D, AMMO_CAP, DROP_ENGAGEMENT,
   FRAG, GLOO, DROP_START_Y, DBNO, BOT_COMBAT, DOOR, WINDOW,
   doorHpFor, doorMeleeMultFor,
-  getWorldLayout, circlePushAabb, rayAabb, rayCharacter, stepActorMovement, botSteerTarget, botWantsClimb,
+  getWorldLayout, groundHeightAt, circlePushAabb, rayAabb, rayCharacter, stepActorMovement, botSteerTarget, botWantsClimb,
   throwFragProjectile, stepFragProjectile, explosionDamage, glooCollider, glooDeployPlacement,
   knockActor, reviveTargetFor, stepRevive, assignSquads, botAimError, botDamageScale,
   botCanEngage, botTargetModifiers, // Fase 9 — paraquedistas intocáveis (mesma tabela offline)
@@ -172,6 +181,9 @@ export class MatchRoom3D {
     this.tickCount = 0; // contador público no snapshot (método tick(dt) avança a sala)
     this.time = matchDurationSecondsFor(this.scenario.id);
     this.extraction = null; // fase de extração por drones (relógio zero / último sobrevivente)
+    this.fauna = null;      // fauna de gameplay autoritativa (nasce no start, pela seed)
+    this.gameAnimals = [];  // alias de fauna.animals (contrato sim/snapshot)
+    this.floraCover = null; // índice de cobertura de flora p/ percepção da fauna
     // Task 65 — pulseTimer aposentado pelo schedule canônico (zoneElapsed)
     // Task 53 — protocolo do trem: epoch de início da rota, trava de combate
     // (chegada + 15 s) e rota pura compartilhada com o cliente (mesma pose).
@@ -539,6 +551,11 @@ export class MatchRoom3D {
     this.matchId = `${this.id}#${this.matchIndex}`;
     this.matchRewarded = false;
     this.loot = this.#spawnLoot();
+    // Fauna de gameplay: spawn determinístico pela seed (stream `:fauna` —
+    // mesmos animais da sim offline com a mesma seed/mundo).
+    this.fauna = createFaunaState({ seed: this.seed, scenarioId: this.scenario.id, world: this.world });
+    this.gameAnimals = this.fauna.animals;
+    this.floraCover = floraCoverIndex(floraCoverSpots(this.world, this.scenario));
     this.terminals = this.world.terminals.map((t, i) => ({ id: `zex-${i}`, ...t, active: true, channelerId: null, channelProgress: 0 }));
     // preenche com bots até a capacidade (botFill limita o máximo de bots)
     const botCount = Math.max(0, Math.min(this.botFill, this.capacity - this.humans.size));
@@ -805,6 +822,11 @@ export class MatchRoom3D {
     }
     for (const bot of this.bots) if (bot.alive && !bot.extractedOut) this.#stepBot(bot, dt);
 
+    // --- fauna de gameplay autoritativa (SSOT faunaGameplay3d, paridade sim) ---
+    // Só com combate liberado (mesmo gate da sim): a bordo do trem/comboio
+    // ninguém é denunciado nem mordido.
+    if (this.fauna && !this.#combatLocked()) this.#stepFauna(dt);
+
     // --- Fase 7 — DBNO: sangramento, cancelamento de revive e mortes finais ---
     for (const actor of this.#actors()) {
       if (!actor.alive || !actor.knocked) continue;
@@ -893,6 +915,42 @@ export class MatchRoom3D {
       }
     }
     this.lastActivity = Date.now();
+  }
+  // Fauna autoritativa: cérebros por função percebem o humano vivo mais
+  // próximo (postura/ruído/cobertura de flora); denúncia vai ao denunciado
+  // (aviso) e aos rivais no raio de audição (intel com a posição); predador
+  // telegrafa/morde só o alvo, dano pelo funil #damage da sala.
+  #stepFauna(dt) {
+    const targets = [...this.humans.values()]
+      .filter((a) => a.alive && !a.trainOnboard && !a.extractedOut)
+      .map((a) => actorFaunaProfile(a, this.floraCover));
+    const events = stepFauna(this.fauna, dt, {
+      scenarioId: this.scenario.id,
+      ring: this.ring,
+      targets,
+      dangers: faunaDangers(this.grenades),
+      attractors: faunaAttractors(this.loot, this.scenario.id, this.ring),
+      groundY: (x, z) => groundHeightAt(this.world, x, z),
+    });
+    for (const ev of events) {
+      if (ev.type === 'predatorDamage') {
+        const victim = this.humans.get(ev.targetId);
+        if (victim?.alive && !victim.trainOnboard) this.#damage(victim, ev.damage, null, 'predator');
+      } else if (ev.type === 'faunaSignal') {
+        const target = ev.targetId ? this.humans.get(ev.targetId) : null;
+        for (const h of this.humans.values()) {
+          if (!h.alive) continue;
+          const isTarget = h.id === ev.targetId;
+          if (!isTarget && dist2d(h.x, h.z, ev.x, ev.z) > FAUNA_SIGNAL_HEAR_M) continue;
+          this.#emitTo(h.id, 'faunaSignal', {
+            ...ev, denouncedSelf: isTarget,
+            targetName: target?.name ?? null,
+          });
+        }
+      } else if (ev.type === 'predatorTelegraph' || ev.type === 'predatorFear') {
+        if (ev.targetId && this.humans.has(ev.targetId)) this.#emitTo(ev.targetId, ev.type, ev);
+      }
+    }
   }
   #actors() { return [...this.humans.values(), ...this.bots]; }
 
@@ -1128,6 +1186,8 @@ export class MatchRoom3D {
     if (changed) this.syncPhysicsWorld();
   }
   #detonate(g) {
+    // Fauna espanta com a explosão autoritativa (mesmo estímulo da sim)
+    if (this.fauna) queueFaunaSoundStimulus(this.fauna, 'explosion', { x: g.x, z: g.z, owner: g.owner });
     const actors = this.#actors();
     for (const a of actors) {
       if (!a.alive) continue;
@@ -1597,6 +1657,8 @@ export class MatchRoom3D {
     // (rewind de rtt + buffer de interpolação); bots atiram no estado vivo atual.
     const lagTargets = a.isBot ? null : this.#lagTargetsFor(a);
     this.#spawnBullet(a, { dx, dy, dz, ox: m.x, oy: m.y, oz: m.z }, spread, w, 1, lagTargets);
+    // Fauna ouve o tiro autoritativo (raio audível real; silenciador encurta)
+    if (this.fauna) queueFaunaSoundStimulus(this.fauna, 'shot', { x: m.x, z: m.z, weapon: a.weapon, silenced: !!st.silenced });
     // Combate: áudio/flash até o audibleRange da arma (silenciador encurta);
     // o atirador sempre recebe o próprio tiro.
     const audible = audibleRangeFor(a.weapon, !!st.silenced);
@@ -1766,6 +1828,33 @@ export class MatchRoom3D {
           const h = rayCharacter(ox, oy, oz, dx, dy, dz, actor, len);
           if (h && h.t < charT) { charT = h.t; charHit = { ref: actor, head: h.head, zone: h.zone }; }
         }
+      }
+      // Caça autoritativa: bala abate animal de gameplay (SSOT — mesma
+      // interseção/dano/carne da sim; meat entra no loot da sala e qualquer
+      // humano pode coletar pelo caminho normal de consumível).
+      const animalHit = rayAnimalHit(this.gameAnimals, ox, oy, oz, dx, dy, dz, len);
+      if (animalHit && animalHit.t < hitT && animalHit.t < charT) {
+        b.life = 0;
+        const dmg = bulletDamage(b.weapon, b.distance, 'body', { baseDamage: b.baseDamage ?? b.damage });
+        const owner = actorById.get(b.owner) ?? null;
+        const { events, meat } = damageGameAnimal(
+          this.fauna, animalHit.animal, dmg, owner,
+          (x, z) => groundHeightAt(this.world, x, z),
+        );
+        if (meat) this.loot.push(meat);
+        for (const ev of events) {
+          if (ev.type === 'animalKill') {
+            for (const h of this.humans.values()) {
+              if (h.id === b.owner || dist2d(h.x, h.z, ev.x, ev.z) <= FAUNA_SIGNAL_HEAR_M) {
+                this.#emitTo(h.id, 'animalKill', ev);
+              }
+            }
+          } else if (this.humans.has(b.owner)) {
+            this.#emitTo(b.owner, ev.type, ev);
+          }
+        }
+        this.#impactEvent(animalHit.animal.x, 0.4, animalHit.animal.z, 'animal', actors);
+        continue;
       }
       if (charHit && charT < hitT) {
         b.life = 0;
@@ -2527,6 +2616,9 @@ export class MatchRoom3D {
       survival: { type: this.scenario.survival?.type ?? null, active: this.quantumActive || this.tsunamiActive || this.sporeActive || this.smokeActive, remaining: this.quantumRemaining || this.tsunamiRemaining || this.sporeRemaining || this.smokeRemaining, anchors: this.world.quantumAnchors ?? [] },
       ring: { ...this.ring },
       extraction: this.extraction ? structuredClone(this.extraction) : null,
+      // Fauna de gameplay autoritativa (≤12 animais; global, sem AOI — o
+      // bind do cliente precisa da lista inteira p/ amarrar os meshes).
+      gameAnimals: faunaSnapshot(this.fauna),
       aliveCount: actors.filter((a) => a.alive).length,
       player: self ? this.#selfView(self) : null,
       others: aoi.others.map((a) => this.#otherView(a)),

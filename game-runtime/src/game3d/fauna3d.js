@@ -1822,7 +1822,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
         mesh.position.z = ga.z;
         mesh.position.y = groundY(ga.x, ga.z) + (ga.yOffset || 0);
         if (ga.yaw != null) mesh.rotation.y = ga.yaw;
-        mesh.userData.simSpeed = ga.brain?.speed ?? 0;
+        mesh.userData.simSpeed = ga.speed ?? ga.brain?.speed ?? 0; // speed viaja no snapshot online
         mesh.userData.simAlert = ga.alert ?? ga.brain?.alert ?? 0;
         mesh.userData.simState = ga.state ?? ga.brain?.state ?? null;
         if (mesh.userData.contactShadow) {

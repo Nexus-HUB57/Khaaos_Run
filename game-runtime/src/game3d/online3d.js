@@ -44,6 +44,7 @@ export class Sim3DView {
     this.walls = [];     // Fase 4 — Gloo Walls ativas (snapshots)
     this.doors = [];     // Fase 25 — estado das folhas de porta (snapshots)
     this.windows = [];   // Fase 26 — estado do vidro das janelas (snapshots)
+    this.gameAnimals = []; // Fauna de gameplay autoritativa (snapshots) — bind/sync do main3d
     this.pendingEvents = [];
     this.myId = null;
     this.onSwitchSlot = null; // injetado pelo OnlineGame3D
@@ -89,6 +90,7 @@ export class Sim3DView {
     }
     if (s.doors) this.doors = s.doors; // Fase 25 — folhas seguem o estado da sala
     if (s.windows) this.windows = s.windows; // Fase 26 — vidro segue o estado da sala
+    if (s.gameAnimals) this.gameAnimals = s.gameAnimals; // fauna autoritativa da sala
   }
 
   // eventos do servidor → formas consumidas pelo handleEvents do modo offline
@@ -100,6 +102,8 @@ export class Sim3DView {
       // Fase 28 — número de dano corpo-a-corpo: mesmas localizações do 'hit'
       // (owner/victim viram 'player' quando são a conexão local).
       case 'melee': this.pendingEvents.push({ ...evt, victim: own(evt.victim), owner: own(evt.owner) }); break;
+      // Fauna: dedo-duro — denunciado sou eu ou um rival próximo (intel)
+      case 'faunaSignal': this.pendingEvents.push({ ...evt, denouncedSelf: evt.denouncedSelf ?? (evt.targetId === myId) }); break;
       default: this.pendingEvents.push({ ...evt });
     }
   }
