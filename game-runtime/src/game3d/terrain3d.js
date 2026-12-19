@@ -111,12 +111,11 @@ function terrainTint(h, x, z, scenarioId) {
   const p = TINTS[scenarioId] ?? TINTS.CIGKV;
   const amp = (PROFILES[scenarioId] ?? PROFILES.CIGKV).amp;
   const k = Math.max(0, Math.min(1, h / (amp * .85)));
-  // CIGKV VIVO: jitter histórico (freq .18, amp .12) bandava a encosta do
-  // patch do vale na triangulação — marca de grade no solo. No CIGKV o
-  // jitter é largo e suave; demais mundos mantêm o histórico.
-  const jitter = scenarioId === 'CIGKV'
-    ? (vnoise(x, z, .05, 0x7ea1) - .5) * .05
-    : (vnoise(x, z, .18, 0x7ea1) - .5) * .12; // quebra bandas retas
+  // PADRÃO CIGKV (jitter largo e suave, #604): o jitter histórico
+  // (freq .18, amp .12) bandava a encosta na triangulação — marca de
+  // grade no solo. Auditoria 2026-12-19: os demais mundos mantinham o
+  // histórico; agora o jitter suave vale para os cinco.
+  const jitter = (vnoise(x, z, .05, 0x7ea1) - .5) * .05;
   const base = k < .55 ? mix3(p.low, p.mid, k / .55) : mix3(p.mid, p.high, (k - .55) / .45);
   return [
     Math.max(0, Math.min(1.15, base[0] + jitter)),
