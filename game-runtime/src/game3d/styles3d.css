@@ -571,6 +571,8 @@ body.locked .controls-hint { opacity: .55; }
 .tbtn.big { width: 66px; height: 66px; justify-self: center; border-color: rgba(200,255,61,.5); }
 .tbtn.big .ticon { font-size: 26px; }
 .tbtn.fire {
+  /* 7 essenciais em 3 colunas: ATIRAR ancora na coluna do polegar (direita) */
+  grid-column: 3;
   width: 84px; height: 84px; justify-self: center; border-color: rgba(255,107,44,.75);
   background: rgba(255,107,44,.25);
 }
@@ -1267,7 +1269,7 @@ body.spectating-remote #hitmarker { display: none !important; }
    "botões de tiro, mira, agachar/levantar/deitar, pular/escalar,
    recolher e um botão da Packbag onde abriria um painel na lateral...
    o Packbag é um pop-up que só aparece quando acionado" — categorias
-   Armorypack / Safepack / Lifepack. Na tela de combate ficam 6 botões;
+   Armorypack / Safepack / Lifepack. Na tela de combate ficam 7 botões (CORRER voltou no veredito 3724d26);
    o resto vive aqui dentro, translúcido e harmonioso com a HUD clean. */
 .packbag-panel {
   position: fixed; right: 8px; top: 50%; transform: translateY(-50%);
