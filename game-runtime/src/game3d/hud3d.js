@@ -129,6 +129,21 @@ export class HUD {
       btn.addEventListener('contextmenu', (e) => e.preventDefault?.());
     };
     document.querySelectorAll('[data-key]').forEach(btn => bindHold(btn, btn.dataset.key));
+    // HUD Packbag (Lucas 2026-12-18 noite): pop-up lateral que só aparece
+    // quando acionado; usar um item fecha (voltar ao combate limpo).
+    this.packbagOpen = false;
+    const packbagBtn = $('#packbagBtn');
+    packbagBtn?.addEventListener('pointerdown', (e) => {
+      e.preventDefault?.(); buzz();
+      this.togglePackbag();
+    });
+    $('#packbagClose')?.addEventListener('pointerdown', (e) => {
+      e.preventDefault?.(); buzz();
+      this.togglePackbag(false);
+    });
+    document.querySelectorAll('#packbagPanel [data-key]').forEach(btn => {
+      btn.addEventListener('pointerup', () => this.togglePackbag(false));
+    });
     // Chips do painel (granada/gloo/kit/habilidade) também são botões:
     // tocar no ícone usa o recurso — nada preso a G/F/H/Q no celular.
     document.querySelectorAll('[data-tap]').forEach(chip => bindHold(chip, chip.dataset.tap));
@@ -905,6 +920,16 @@ export class HUD {
     ctx.closePath(); ctx.fill();
     ctx.restore();
     ctx.restore();
+  }
+
+  // Packbag pop-up: abre/fecha o painel lateral e reflete no botão.
+  togglePackbag(force) {
+    const el = $('#packbagPanel');
+    if (!el) return false;
+    this.packbagOpen = typeof force === 'boolean' ? force : !this.packbagOpen;
+    el.classList.toggle('hidden', !this.packbagOpen);
+    $('#packbagBtn')?.setAttribute?.('aria-expanded', String(this.packbagOpen));
+    return this.packbagOpen;
   }
 
   prompt(text) {
