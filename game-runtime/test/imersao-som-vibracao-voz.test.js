@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   HAPTIC_PATTERNS, HAPTIC_THROTTLE_MS, loadHapticsEnabled,
-  createHaptics, MARSHAL_VOICE, pickMarshalVoice, createMarshalVoice,
+  createHaptics, MARSHAL_VOICE, createMarshalVoice,
 } from '../src/game3d/immersion3d.js';
 import { MusicEngine, MATCH_MUSIC_DUCK, musicDuckForSlot, DEFAULT_MUSIC_VOLUME } from '../src/game3d/worldMusic.js';
 import { memoryStorage } from '../src/game3d/audiomix.js';
@@ -84,31 +84,40 @@ test('vibração: sem suporte/desligada nunca quebra; setting KR_HAPTICS', () =>
   assert.equal(loadHapticsEnabled(s), false);
 });
 
-test('voz do Marechal: grave, lenta, máxima; RUN mais grave que GO; 1× por partida', () => {
+test('voz oficial do Marechal: arquivo no timbre aprovado, preload, 1× por partida', () => {
+  assert.equal(MARSHAL_VOICE.text, 'GO! GO! GO! … RUN!');
+  assert.equal(MARSHAL_VOICE.src, 'assets/voices/marshal-go-go-go-run-en.mp3');
   assert.equal(MARSHAL_VOICE.volume, 1);
-  assert.deepEqual(MARSHAL_VOICE.lines.map((l) => l.text), ['GO! GO! GO!', 'RUN!']);
-  assert.ok(MARSHAL_VOICE.lines[0].pitch <= 0.3 && MARSHAL_VOICE.lines[0].rate < 0.85, 'imponente, não animado');
-  assert.ok(MARSHAL_VOICE.lines[1].pitch < MARSHAL_VOICE.lines[0].pitch, 'RUN desce: ordem final');
-  const spoken = [];
-  class U { constructor(text) { this.text = text; } }
+  const srcCode = readFileSync(new URL('../src/game3d/immersion3d.js', import.meta.url), 'utf8');
+  assert.ok(!srcCode.includes('SpeechSynthesisUtterance') && !srcCode.includes('synth.speak'), 'TTS mecanizado removido');
+  const made = [];
   const v = createMarshalVoice({
-    synth: { getVoices: () => [{ name: 'Microsoft Zira', lang: 'en-US' }, { name: 'Microsoft David', lang: 'en-US' }], speak: (u) => spoken.push(u) },
-    Utterance: U,
+    createPlayer: (src) => {
+      const pl = { src, preload: '', volume: 0, currentTime: 9, loads: 0, plays: 0,
+        load() { this.loads += 1; }, play() { this.plays += 1; return Promise.resolve(); } };
+      made.push(pl); return pl;
+    },
   });
+  assert.equal(made.length, 1, 'player criado uma vez');
+  assert.equal(made[0].src, MARSHAL_VOICE.src);
+  assert.equal(made[0].preload, 'auto', 'preload sem travar o boot');
+  assert.equal(made[0].loads, 1);
   assert.equal(v.go(), true);
-  assert.equal(spoken.length, 2);
-  assert.equal(spoken[0].voice.name, 'Microsoft David', 'prefere voz grave/masculina');
-  assert.equal(spoken[0].pitch, 0.3);
+  assert.equal(made[0].plays, 1);
+  assert.equal(made[0].currentTime, 0, 'começa do início');
   assert.equal(v.go(), false, 'segunda chamada na mesma partida: silêncio');
   v.reset();
   assert.equal(v.go(), true, 'partida nova: ordena de novo');
+  assert.equal(made[0].plays, 2);
 });
 
-test('voz: sem speechSynthesis = fallback silencioso; escolha de voz sã', () => {
-  const v = createMarshalVoice({ synth: null, Utterance: null });
-  assert.equal(v.go(), false);
-  assert.equal(pickMarshalVoice([]), null);
-  assert.equal(pickMarshalVoice([{ name: 'Voz PT', lang: 'pt-BR', default: true }]).name, 'Voz PT');
+test('voz: sem Audio/erro de play = fallback silencioso, nunca quebra', () => {
+  assert.equal(createMarshalVoice({ createPlayer: () => null }).go(), false);
+  assert.equal(createMarshalVoice({ createPlayer: () => { throw new Error('nope'); } }).go(), false);
+  const rejeita = createMarshalVoice({
+    createPlayer: () => ({ play: () => Promise.reject(new Error('autoplay')), load() {} }),
+  });
+  assert.equal(rejeita.go(), true, 'play tentado; rejeição async não quebra o jogo');
 });
 
 test('fiação main3d: tiro próprio, dano recebido e desembarque chamam imersão', () => {
@@ -116,7 +125,7 @@ test('fiação main3d: tiro próprio, dano recebido e desembarque chamam imersã
   assert.ok(src.includes('this.haptics.shot()'), 'tiro do jogador vibra');
   assert.ok(src.includes('this.haptics.hurt()'), 'receber tiro vibra');
   assert.ok((src.match(/#marshalGo\(\)/g) ?? []).length >= 4, 'salto offline/online + chegada chamam o Marechal');
-  assert.ok(src.includes('this.audio.duckMusic(2600, 0.35)'), 'duck curto sob a ordem');
+  assert.ok(src.includes('this.audio.duckMusic(3600, 0.35)'), 'duck curto sob a ordem');
   const chunks = JSON.parse(readFileSync(new URL('../vite.game-chunks.json', import.meta.url), 'utf8'));
   assert.equal(chunks['immersion3d.js'], 'game-pack-00', 'módulo registrado no chunk');
 });
