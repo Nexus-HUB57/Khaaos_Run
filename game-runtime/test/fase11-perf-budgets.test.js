@@ -11,7 +11,7 @@ import { buildScene } from '../src/game3d/world3d.js';
 import { collect3dMetrics } from '../src/game3d/metrics3d.js';
 import { getWorldLayout } from '../src/game3d/sim3d.js';
 import {
-  PERF_BUDGET_SEED, PERF_BUDGET_WORLDS, PERF_BUDGET_TIERS,
+  PERF_BUDGETS, PERF_BUDGET_SEED, PERF_BUDGET_WORLDS, PERF_BUDGET_TIERS,
   perfBudgetViolations, colliderBudgetViolations,
 } from '../src/game3d/perfBudget3d.js';
 
@@ -32,9 +32,11 @@ if (typeof globalThis.document === 'undefined') {
 }
 
 test('Fase 11 · avaliador de orçamento reprova estouro e aceita o limite exato', () => {
-  const ok = { drawCalls: 1920, triangles: 182000, estimatedTextureBytes: 40 * 1024 * 1024 };
+  // Limite exato derivado do orçamento vigente (catraca aperta sem pin velho).
+  const budget = PERF_BUDGETS.CIGKV.low;
+  const ok = { drawCalls: budget.drawCalls, triangles: budget.triangles, estimatedTextureBytes: budget.textureBytes };
   assert.deepEqual(perfBudgetViolations('CIGKV', 'low', ok), []);
-  const over = { drawCalls: 1921, triangles: 182001, estimatedTextureBytes: 41 * 1024 * 1024 };
+  const over = { drawCalls: budget.drawCalls + 1, triangles: budget.triangles + 1, estimatedTextureBytes: budget.textureBytes + 1 };
   assert.equal(perfBudgetViolations('CIGKV', 'low', over).length, 3);
   assert.equal(perfBudgetViolations('CIGKV', 'low', {}).length, 3, 'não medido reprova');
   assert.equal(perfBudgetViolations('Narnia', 'low', ok).length, 1);
