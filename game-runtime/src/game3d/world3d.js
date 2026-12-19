@@ -2187,14 +2187,16 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // células p/ o cull enxergar o spawn (ver chunkInstancedFields e
   // chunkPolicyFor) — todos os mundos; CIGKV era o pior caso (96/4.363
   // instâncias visíveis no spawn low) justamente por ficar de fora.
-  // Corte de draws Barburhen (Fase 11: 2.931 draws Low, o mais pesado dos
-  // cinco mundos): funde o estático sem nome de interiores + dressing de
-  // distrito por célula de 150 m/material/classe de cull — mesma geometria
-  // e tris, menos submits; folha de porta (anima) e vidro (estilhaça)
-  // ficam fora, peça animada do distrito carrega userData.noMerge. Só
-  // Barburhen nesta frente: os outros mundos ganham a fusão um a um, cada
-  // um com a sua medição (mesma doutrina do chunkPolicyFor).
-  if (scenario.id === 'Barburhen') {
+  // Corte de draws (Fase 11): funde o estático sem nome de interiores +
+  // dressing de distrito por célula de 150 m/material/classe de cull —
+  // mesma geometria e tris, menos submits; folha de porta (anima) e vidro
+  // (estilhaça) ficam fora, peça animada do distrito carrega
+  // userData.noMerge. Nasceu em Barburhen (2.931→2.349 draws Low) e em
+  // 2026-12-19 ganhou os outros quatro mundos, cada um com a sua medição
+  // seed 555 Low: CIGKV 1.798→1.697, Priadus 1.659→1.341,
+  // Ckesalth 1.626→1.089, Arukheea 1.669→1.216 — tris idênticos,
+  // budgets de draws apertados na mesma régua (+~5% sobre o novo medido).
+  {
     const doorPivots = [...(scene.userData.interiors?.doors?.values() ?? [])]
       .map((door) => door.pivot).filter(Boolean);
     mergeStaticCells(scene, {

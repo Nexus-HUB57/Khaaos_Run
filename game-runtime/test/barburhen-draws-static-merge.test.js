@@ -90,10 +90,13 @@ for (const tier of ['low', 'medium', 'high']) {
   });
 }
 
-test('Barburhen draws · outros mundos sem fusão nesta frente (zero regressão)', () => {
+test('Barburhen draws · fusão ganhou os outros mundos (2026-12-19)', () => {
+  // O pin antigo ("Ckesalth sem fusão") expirou quando a otimização dos
+  // mundos estendeu a fusão aos cinco, cada um medido — contrato completo
+  // em mundos-draws-static-merge.test.js.
   const { scene } = buildScene(555, 'Ckesalth', null, 'low');
-  assert.equal(scene.userData.staticMerge, undefined,
-    'fusão é por mundo, cada um com a sua medição — Ckesalth intacto');
+  assert.ok(scene.userData.staticMerge?.saved >= 500,
+    'Ckesalth funde estático com corte medido');
 });
 
 test('staticMerge3d · contrato unitário (nomeado/animado/transparente fora, tris iguais)', () => {

@@ -148,12 +148,20 @@ test('Ckesalth: dressing texturizado — duna não é mais material default', ()
   const dressing = scene.getObjectByName('district-dressing');
   assert.ok(dressing, 'dressing presente');
   let basic = 0, texturedMeshes = 0, totalMeshes = 0;
-  dressing.traverse((o) => {
-    if (!o.isMesh) return;
-    totalMeshes++;
+  const countPiece = (o, weight = 1) => {
+    totalMeshes += weight;
     const m = Array.isArray(o.material) ? o.material[0] : o.material;
-    if (m?.type === 'MeshBasicMaterial') basic++;
-    if (m?.map) texturedMeshes++;
+    if (m?.type === 'MeshBasicMaterial') basic += weight;
+    if (m?.map) texturedMeshes += weight;
+  };
+  dressing.traverse((o) => { if (o.isMesh) countPiece(o); });
+  // Fusão estática (2026-12-19): peças do dressing absorvidas vivem no
+  // holder da cena com sourceRoot — contam pelo mergedCount, mesmo
+  // material; a invariante é o dressing texturizado, não a representação.
+  scene.traverse((o) => {
+    if (o.isMesh && o.userData?.staticMerged && o.userData?.sourceRoot === 'district-dressing') {
+      countPiece(o, o.userData.mergedCount ?? 1);
+    }
   });
   assert.equal(basic, 0, 'nenhum mesh com material básico/default no dressing');
   assert.ok(texturedMeshes / totalMeshes >= .6,

@@ -20,6 +20,11 @@
 // 3.057→2.473 Medium, 3.120→2.534 High, tris idênticos. O teto de draws de
 // Barburhen APERTA na mesma régua (+~5% sobre o novo medido) — catraca
 // explícita para o corte não regredir em silêncio, não folga nova.
+// Otimização dos mundos (2026-12-19, main a714d1a5): a mesma fusão ganhou
+// os outros quatro mundos, medido seed 555 — CIGKV Low 1.798→1.697,
+// Priadus 1.659→1.341, Ckesalth 1.626→1.089, Arukheea 1.669→1.216 draws,
+// tris idênticos nos três presets. Tetos de draws desses mundos apertam
+// na mesma régua (+~5% sobre o novo medido).
 
 const MB = 1024 * 1024;
 
@@ -27,9 +32,9 @@ export const PERF_BUDGET_SEED = 555;
 
 export const PERF_BUDGETS = Object.freeze({
   CIGKV: Object.freeze({
-    low: Object.freeze({ drawCalls: 1920, triangles: 182000, textureBytes: 40 * MB }),
-    medium: Object.freeze({ drawCalls: 2000, triangles: 215000, textureBytes: 55 * MB }),
-    high: Object.freeze({ drawCalls: 2030, triangles: 232000, textureBytes: 102 * MB }),
+    low: Object.freeze({ drawCalls: 1790, triangles: 182000, textureBytes: 40 * MB }),
+    medium: Object.freeze({ drawCalls: 1860, triangles: 215000, textureBytes: 55 * MB }),
+    high: Object.freeze({ drawCalls: 1900, triangles: 232000, textureBytes: 102 * MB }),
     maxColliders: 2560,
   }),
   Barburhen: Object.freeze({
@@ -39,21 +44,21 @@ export const PERF_BUDGETS = Object.freeze({
     maxColliders: 2330,
   }),
   Priadus: Object.freeze({
-    low: Object.freeze({ drawCalls: 1700, triangles: 260000, textureBytes: 19 * MB }),
-    medium: Object.freeze({ drawCalls: 1860, triangles: 348000, textureBytes: 19 * MB }),
-    high: Object.freeze({ drawCalls: 1940, triangles: 415000, textureBytes: 19 * MB }),
+    low: Object.freeze({ drawCalls: 1410, triangles: 260000, textureBytes: 19 * MB }),
+    medium: Object.freeze({ drawCalls: 1550, triangles: 348000, textureBytes: 19 * MB }),
+    high: Object.freeze({ drawCalls: 1630, triangles: 415000, textureBytes: 19 * MB }),
     maxColliders: 1820,
   }),
   Ckesalth: Object.freeze({
-    low: Object.freeze({ drawCalls: 1710, triangles: 135000, textureBytes: 25 * MB }),
-    medium: Object.freeze({ drawCalls: 1800, triangles: 151000, textureBytes: 33 * MB }),
-    high: Object.freeze({ drawCalls: 1850, triangles: 165000, textureBytes: 61 * MB }),
+    low: Object.freeze({ drawCalls: 1150, triangles: 135000, textureBytes: 25 * MB }),
+    medium: Object.freeze({ drawCalls: 1230, triangles: 151000, textureBytes: 33 * MB }),
+    high: Object.freeze({ drawCalls: 1260, triangles: 165000, textureBytes: 61 * MB }),
     maxColliders: 1340,
   }),
   Arukheea: Object.freeze({
-    low: Object.freeze({ drawCalls: 1760, triangles: 145000, textureBytes: 27 * MB }),
-    medium: Object.freeze({ drawCalls: 1910, triangles: 180000, textureBytes: 37 * MB }),
-    high: Object.freeze({ drawCalls: 1970, triangles: 207000, textureBytes: 71 * MB }),
+    low: Object.freeze({ drawCalls: 1280, triangles: 145000, textureBytes: 27 * MB }),
+    medium: Object.freeze({ drawCalls: 1410, triangles: 180000, textureBytes: 37 * MB }),
+    high: Object.freeze({ drawCalls: 1470, triangles: 207000, textureBytes: 71 * MB }),
     maxColliders: 1450,
   }),
 });
