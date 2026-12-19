@@ -815,8 +815,8 @@ function buildRat(rng) {
     fp(coneF(.042, .15, 5), '#7d5a3e', { y: -.018, z: .13, rx: -Math.PI / 2 }),
     fp(sph(.052, 5, 4), pink, { x: -.055, y: .068, z: -.025, sx: .42, sy: 1, sz: .95 }),
     fp(sph(.052, 5, 4), pink, { x: .055, y: .068, z: -.025, sx: .42, sy: 1, sz: .95 }),
-    fp(sph(.018, 5, 4), '#120d0a', { x: -.052, y: .025, z: .055 }),
-    fp(sph(.018, 5, 4), '#120d0a', { x: .052, y: .025, z: .055 }),
+    fp(sph(.018, 5, 4), '#c46a1b', { x: -.052, y: .025, z: .055 }),
+    fp(sph(.018, 5, 4), '#c46a1b', { x: .052, y: .025, z: .055 }),
   ]));
   head.position.set(0, .155, .21);
   g.add(head);
@@ -1206,8 +1206,8 @@ function buildJackal(rng) {
       fp(coneF(.05, .19, 5), '#5e4630', { x: .062, y: .16, z: -.03, rz: -.14 }),
       fp(coneF(.03, .12, 5), '#d9a08a', { x: -.062, y: .15, z: -.005, rz: .14 }),
       fp(coneF(.03, .12, 5), '#d9a08a', { x: .062, y: .15, z: -.005, rz: -.14 }),
-      fp(sph(.021), '#171310', { x: -.062, y: .035, z: .085 }),
-      fp(sph(.021), '#171310', { x: .062, y: .035, z: .085 }),
+      fp(sph(.021), '#d98a2b', { x: -.062, y: .035, z: .085 }),
+      fp(sph(.021), '#d98a2b', { x: .062, y: .035, z: .085 }),
       fp(new THREE.PlaneGeometry(.09, .035), '#d9c39a', { y: -.085, z: .14 }),
     ],
     tailParts: [
@@ -1232,8 +1232,8 @@ function buildDog(rng) {
       fp(coneF(.055, .21, 5), '#3a2a1c', { x: .068, y: .18, z: -.035, rz: -.1 }),
       fp(coneF(.032, .13, 5), '#c98a7d', { x: -.068, y: .17, z: -.01, rz: .1 }),
       fp(coneF(.032, .13, 5), '#c98a7d', { x: .068, y: .17, z: -.01, rz: -.1 }),
-      fp(sph(.022), '#2a1608', { x: -.066, y: .04, z: .09 }),
-      fp(sph(.022), '#2a1608', { x: .066, y: .04, z: .09 }),
+      fp(sph(.022), '#e08a1e', { x: -.066, y: .04, z: .09 }),
+      fp(sph(.022), '#e08a1e', { x: .066, y: .04, z: .09 }),
       // mandíbula aberta: dentes brancos + língua/espuma de raiva
       fp(new THREE.PlaneGeometry(.095, .035), '#5d3f28', { y: -.105, z: .17, rx: .18 }),
       fp(coneF(.014, .055, 4), '#f0ead8', { x: -.038, y: -.085, z: .27, rx: Math.PI }),
@@ -1389,6 +1389,31 @@ function addContactShadow(body, r = .8) {
   return disc;
 }
 
+// ASSOMBRAÇÃO (direção Lucas 2026-12-19: "jogadores assombrados com os
+// animais"): medo sem jump-scare — o animal PARA, encara o jogador com
+// olhos âmbar, congela o micro-movimento (quietude errada) e só então
+// denuncia/foge/ataca. Custo zero: só rotações já existentes, nenhum
+// draw/tri novo, nenhuma luz nova. Funções puras p/ teste.
+/** Yaw relativo da cabeça p/ encarar o jogador (clamp anatômico). */
+export function hauntedStareYaw(brain, ctx = {}, max = .65) {
+  const px = ctx.player?.x ?? ctx.playerX;
+  const pz = ctx.player?.z ?? ctx.playerZ;
+  if (px == null || pz == null || !brain) return 0;
+  const target = Math.atan2(px - brain.x, pz - brain.z);
+  let rel = target - (brain.yaw ?? 0);
+  while (rel > Math.PI) rel -= Math.PI * 2;
+  while (rel < -Math.PI) rel += Math.PI * 2;
+  return Math.max(-max, Math.min(max, rel));
+}
+/** Quietude assombrada 0..1: alerta alto + parado/investigando/espreitando. */
+export function hauntedStillness(brain) {
+  if (!brain) return 0;
+  const watching = ['idle', 'investigate', 'stalk'].includes(brain.state);
+  const speedCap = brain.state === 'idle' ? .45 : 1.8; // investigar/espreitar é olhar andando devagar
+  if (!watching || (brain.speed ?? 0) > speedCap) return 0;
+  return Math.max(0, Math.min(1, ((brain.alert ?? 0) - .2) / .55));
+}
+
 export function buildFauna(scene, layout, scenario, q = {}) {
   if (scene.userData.fauna) return scene.userData.fauna;
   // PRESENÇA 2026-12-19 (veredito Lucas: fauna não aparece jogando):
@@ -1478,7 +1503,8 @@ export function buildFauna(scene, layout, scenario, q = {}) {
         gaitT += dt * (5 + brain.speed * 5.5);
         const moving = brain.speed > .25;
         body.position.y += moving ? Math.abs(Math.sin(gaitT)) * .022 : 0;
-        body.rotation.x = moving ? Math.sin(gaitT * 2) * .045 : (brain.alert > .25 ? -.22 : -.06);
+        const still = hauntedStillness(brain);
+        body.rotation.x = moving ? Math.sin(gaitT * 2) * .045 : (brain.alert > .25 ? -.3 : -.06); // ergue-se e encara
         for (const pair of body.userData.legs ?? []) {
           pair.rotation.x = moving
             ? Math.sin(gaitT + (pair.userData.front ? 0 : Math.PI)) * .62
@@ -1487,11 +1513,16 @@ export function buildFauna(scene, layout, scenario, q = {}) {
         if (body.userData.head) {
           body.userData.head.rotation.x = moving
             ? Math.sin(gaitT * 2) * .08
-            : .34 + Math.sin(t * 7.5 + brain.seed) * .09 - brain.alert * .5; // farejando
-          body.userData.head.rotation.y = Math.sin(t * 3.1 + brain.seed) * (moving ? .05 : .22);
+            : (.34 + Math.sin(t * 7.5 + brain.seed) * .09 - brain.alert * .5) * (1 - still)
+              + still * -.16; // para de farejar: olhar travado no jogador
+          body.userData.head.rotation.y = Math.sin(t * 3.1 + brain.seed) * (moving ? .05 : .22) * (1 - still)
+            + still * hauntedStareYaw(brain, ctx);
         }
         if (body.userData.tail) {
-          body.userData.tail.rotation.y = Math.sin(t * (moving ? 9 : 4.5) + brain.seed) * .34;
+          // cauda congela no olhar; só um espasmo raro quebra a quietude
+          const twitch = Math.sin(t * 1.27 + brain.seed) > .84 ? 1 : .04;
+          body.userData.tail.rotation.y = Math.sin(t * (moving ? 9 : 4.5) + brain.seed) * .34
+            * (moving ? 1 : (1 - still) + still * twitch);
         }
       });
     } else if (item.kind === 'seagull') {
@@ -1609,10 +1640,16 @@ export function buildFauna(scene, layout, scenario, q = {}) {
           body.position.z = brain.z;
           body.rotation.y = brain.yaw;
         }
-        const targetY = groundY(brain.x, brain.z) + (brain.yOffset || 0.05);
+        const stalking = brain.state === 'stalk';
+        const targetY = groundY(brain.x, brain.z) + (brain.yOffset || 0.05)
+          - (stalking ? .045 : 0); // afunda: só olhos e dorso fora da lama
         body.position.y += (targetY - body.position.y) * Math.min(1, dt * 2.2);
         body.userData.tailParts?.forEach((seg, i) => {
-          seg.rotation.y = Math.sin(t * (2.6 + brain.alert * 2) + i * .7) * (.22 + brain.alert * .12);
+          // cauda quase parada na espreita (o silêncio antes do bote);
+          // no strike ela chicoteia
+          const freq = brain.state === 'strike' ? 6.5 : stalking ? 1.15 : 2.6 + brain.alert * 2;
+          const amp = stalking ? .3 : .22 + brain.alert * .12;
+          seg.rotation.y = Math.sin(t * freq + i * .7) * amp;
         });
       });
     } else if (item.kind === 'shark') {
@@ -1700,7 +1737,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
         burst = Math.max(0, burst - dt * .45);
         band.position.y = item.height + burst * 12;
         angle += dt * (.11 + .14 * ctx.agitation + burst * .35) * item.dir;
-        const sink = Math.sin(t * .21 + angle) * (1.4 + ctx.agitation * 1.8) * (1 - burst); // desce p/ a carcaça
+        const sink = Math.sin(t * .21 + angle) * (1.4 + ctx.agitation * 2.6) * (1 - burst) - ctx.agitation * 1.6; // desce p/ a carcaça — o círculo aperta
         for (const { bird, phase, r } of birds) {
           const a = angle + phase;
           bird.position.set(Math.cos(a) * r, sink + Math.sin(t * 1.3 + phase) * .8, Math.sin(a) * r);
@@ -1708,7 +1745,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
           bird.rotation.z = (item.dir > 0 ? 1 : -1) * (.26 + Math.sin(a * 2 + phase) * .05); // banking
           const flap = .5 + .5 * Math.sin(t * .5 + phase * 2);   // 0=planio 1=batida
           for (const { wing, s } of bird.userData.wings) {
-            wing.rotation.z = s * (flap > .66
+            wing.rotation.z = s * (flap > .78
               ? Math.sin(t * 5.6 + phase) * .38
               : .22 + Math.sin(t * .9 + phase) * .07);          // diedro térmico
           }
@@ -1744,11 +1781,15 @@ export function buildFauna(scene, layout, scenario, q = {}) {
         }
         body.position.y += moving ? Math.abs(Math.sin(gaitT)) * .035 : 0;
         body.rotation.z = moving ? Math.sin(gaitT) * .035 : 0;
-        if (body.userData.tail) body.userData.tail.rotation.y = Math.sin(t * 4.2 + brain.seed) * .18;
+        const still = hauntedStillness(brain);
+        if (body.userData.tail) body.userData.tail.rotation.y = Math.sin(t * 4.2 + brain.seed) * .18 * (1 - still * .9);
         if (body.userData.head) {
-          // farejando o chão em idle; cabeça erguida quando alerta
+          // farejando o chão em idle; alerta = cabeça erguida ENCARA o
+          // jogador, inclinando devagar (curiosidade de predador)
           body.userData.head.rotation.x = (brain.speed > .2 ? -.08 : .3)
-            - brain.alert * .35 + Math.sin(t * 1.9 + brain.seed) * .05;
+            - brain.alert * .35 + Math.sin(t * 1.9 + brain.seed) * .05 * (1 - still);
+          body.userData.head.rotation.y = still * hauntedStareYaw(brain, ctx);
+          body.userData.head.rotation.z = still * Math.sin(t * .9 + brain.seed) * .09;
         }
       });
     } else if (item.kind === 'dog') {
@@ -1783,6 +1824,7 @@ export function buildFauna(scene, layout, scenario, q = {}) {
           // cabeça ERGUIDA o tempo todo (rastreado) — abaixa só no flee
           body.userData.head.rotation.x = (brain.speed > .2 ? -.05 : -.02)
             + brain.alert * -.18 + Math.sin(t * 2.3 + brain.seed) * .07;
+          body.userData.head.rotation.y = hauntedStillness(brain) * hauntedStareYaw(brain, ctx);
           body.userData.head.rotation.z = Math.sin(t * 5.1 + brain.seed) * (.02 + brain.alert * .06);
           body.userData.head.position.y = .82 + Math.sin(t * 9 + brain.seed) * brain.alert * .018; // rosnado
         }
