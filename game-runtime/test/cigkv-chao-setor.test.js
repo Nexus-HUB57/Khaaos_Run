@@ -158,7 +158,7 @@ test('A1: material do terreno com setor+macro, sem brilho de areia molhada', () 
     fragmentShader: '#include <common>\n#include <map_fragment>\n#include <roughnessmap_fragment>',
   };
   ground.onBeforeCompile(shader);
-  for (const token of ['krW_parque', 'krW_patio', 'krW_terminal', 'krSectorRough', 'krJoint']) {
+  for (const token of ['krW_parque', 'krW_patio', 'krW_terminal', 'krSectorRough', 'krCrack']) {
     assert.match(shader.fragmentShader, new RegExp(token), `GLSL contém ${token}`);
   }
   // fim da areia molhada: piso do roughnessMap alto (multiplica no three)
