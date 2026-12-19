@@ -12,7 +12,7 @@
 // 3. Minimapa desenhava o mundo inteiro (914 m) em 104 px.
 //
 // Contrato pinado: paisagem touch tem layout próprio compacto com os
-// comandos dentro da altura (desde a Packbag: 6 essenciais na tela, o
+// comandos dentro da altura (desde a Packbag: 7 essenciais na tela (CORRER voltou, veredito 3724d26), o
 // resto no pop-up lateral — ver cigkv-vivo-packbag.test.js); retrato
 // translúcido; minimapa é radar
 // centrado no jogador com janela ≤480 m (mapa tático M segue completo).
@@ -51,9 +51,10 @@ test('paisagem touch: layout próprio, cluster de comandos cabe em 360px', () =>
   const gap = num(declIn(land, '.touch-actions', 'gap'));
   const bottom = num(declIn(land, '.touch-actions', 'bottom'));
   assert.equal(num(declIn(land, '.tbtn', 'width')), colPx, 'botão = coluna do grid');
-  // 6 essenciais em 3 colunas = 2 linhas; a linha do ATIRAR é a maior
+  // 7 essenciais em 3 colunas = 3 linhas (ATIRAR ancorado na 3ª coluna)
   const fire = num(declIn(land, '.tbtn.fire', 'height'));
-  const clusterH = colPx + fire + gap;
+  const big = num(declIn(land, '.tbtn.big', 'height'));
+  const clusterH = colPx + big + fire + gap * 2;
   assert.ok(bottom + clusterH <= 360 - 44, `cluster (${bottom}+${clusterH}) abaixo da topbar em 360px`);
   // minimapa sai do lado dos comandos (vai p/ esquerda, padrão FreeFire)
   assert.equal(declIn(land, '.map-corner', 'right'), 'auto');
