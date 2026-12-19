@@ -227,6 +227,15 @@ export class NetClient3D {
         return { ...o, x: lerp(prev.x, o.x), y: lerp(prev.y, o.y), z: lerp(prev.z, o.z), yaw: angleLerp(prev.yaw ?? o.yaw, o.yaw, alpha) };
       });
     }
+    // Fauna de gameplay: lerp posicional + yaw pelo arco curto (como atores)
+    if (B.gameAnimals) {
+      const byIdF = new Map((A.gameAnimals ?? []).map((g) => [g.id, g]));
+      view.gameAnimals = B.gameAnimals.map((g) => {
+        const prev = byIdF.get(g.id);
+        if (!prev) return g;
+        return { ...g, x: lerp(prev.x, g.x), y: lerp(prev.y, g.y), z: lerp(prev.z, g.z), yaw: angleLerp(prev.yaw ?? g.yaw, g.yaw, alpha) };
+      });
+    }
     // Fase 4 — granadas: lerp posicional pelo mesmo par de snapshots
     if (B.grenades) {
       const byIdG = new Map((A.grenades ?? []).map((g) => [g.id, g]));

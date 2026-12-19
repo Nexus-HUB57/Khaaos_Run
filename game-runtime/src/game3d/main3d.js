@@ -2914,7 +2914,10 @@ export class Game3D {
         case 'faunaSignal': {
           // dedo-duro denunciou: o bairro sabe onde você está
           const label = { rat: 'Ratos dedo-duro', locust: 'Gafanhotos', mosquito: 'Mosquitos', seagull: 'Gaivotas', dog: 'O cão' }[e.species] ?? 'A fauna';
-          this.hud.feed('DEDO-DURO', `${label} denunciaram sua posição!`, 'warn');
+          // online: denunciado posso ser eu (aviso) ou um rival próximo (intel)
+          this.hud.feed('DEDO-DURO', e.denouncedSelf === false
+            ? `${label} denunciaram um operativo próximo!`
+            : `${label} denunciaram sua posição!`, 'warn');
           break;
         }
         case 'swarmShrink': break;
