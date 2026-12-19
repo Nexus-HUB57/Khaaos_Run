@@ -21,7 +21,8 @@
 //
 // Contrato (idêntico ao districts3d/worldmarks3d):
 //  - placements PUROS e determinísticos (SeededRng por seed+cenário);
-//  - builder THREE headless-safe, ZERO assets externos (geometria 100% procedural);
+//  - builder THREE headless-safe, geometria procedural; jacarés carregam mapas
+//    PBR compartilhados no browser, com fallback sem textura nos testes Node;
 //  - Fauna/Flora IA (2026-12-17): a fauna TEM função de jogo — dedo-duro
 //    denuncia (sinal), predador telegrafa e morde, caça dropa carne. A
 //    autoridade é a sim (gameAnimals); o visual espelha via bind/sync e os
@@ -52,6 +53,7 @@
 //   Priadus   — ABUTRES + CHACAIS (DOCX W2: "Abutres, Chacais e Corpos
 //               Apodrecendo" no lago da Área Pantanosa) + corpos no dressing.
 import * as THREE from 'three';
+import { priadusPbrMaterial } from './textures3d.js';
 import { SeededRng } from '../shared/rng.js';
 import { terrainHeightAt } from './terrain3d.js';
 import { createBrain, createFaunaContext } from './faunaAI3d.js';
@@ -919,15 +921,21 @@ function buildLocustSwarm(rng) {
 
 function buildCroc() {
   const g = new THREE.Group();
-  const hide = mat('#27402c', { rough: .95 });
-  const body = noShadow(new THREE.Mesh(new THREE.SphereGeometry(.3, 8, 6), hide));
+  const hide = priadusPbrMaterial('crocodile-scales');
+  // Reorienta o eixo V da esfera para o comprimento do corpo; mantém as
+  // dimensões canônicas e remove a leitura facetada sem inflar o animal.
+  const bodyGeo = new THREE.SphereGeometry(.3, 14, 10);
+  bodyGeo.rotateX(Math.PI / 2);
+  const body = noShadow(new THREE.Mesh(bodyGeo, hide));
   body.scale.set(1, .55, 2.1); body.position.y = .16; g.add(body);
-  const jaw = noShadow(new THREE.Mesh(new THREE.BoxGeometry(.22, .1, .5), hide));
+  const jaw = noShadow(new THREE.Mesh(new THREE.SphereGeometry(.11, 10, 6), hide));
+  jaw.scale.set(1, .55, 2.3);
   jaw.position.set(0, .12, .68); g.add(jaw);
   for (const s of [-1, 1]) {
-    const eye = noShadow(new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 5),
-      mat('#1a1a1a', { emissive: '#ff2d1a', ei: 1.6 })));
+    const eye = noShadow(new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 6), mat('#b08a45', { rough: .28 })));
     eye.position.set(s * .07, .24, .62); g.add(eye);
+    const pupil = noShadow(new THREE.Mesh(new THREE.SphereGeometry(.012, 6, 4), mat('#17130d', { rough: .22 })));
+    pupil.position.set(s * .07, .24, .652); g.add(pupil);
   }
   const tailParts = [];
   let z = -.52;
@@ -936,8 +944,12 @@ function buildCroc() {
     seg.rotation.x = -Math.PI / 2; seg.position.set(0, .14, z - .14);
     g.add(seg); tailParts.push(seg); z -= .3;
   }
-  const ridge = noShadow(new THREE.Mesh(new THREE.ConeGeometry(.05, .16, 4), hide));
-  ridge.position.set(0, .3, 0); g.add(ridge);
+  const ridgeGeo = new THREE.ConeGeometry(.05, .12, 5);
+  for (let i = 0; i < 5; i++) {
+    const ridge = noShadow(new THREE.Mesh(ridgeGeo, hide));
+    ridge.position.set(0, .29, -.42 + i * .21);
+    g.add(ridge);
+  }
   g.userData.tailParts = tailParts;
   return g;
 }
