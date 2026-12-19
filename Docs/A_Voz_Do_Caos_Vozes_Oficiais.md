@@ -78,3 +78,14 @@ Referências de timbre aprovadas com louvor, em inglês oficial, versionadas em
 
 Os testes em português anteriores à decisão de idioma são rascunho arquivado e não
 entram no repo como voz oficial.
+
+## Frase de desembarque do Zu — 2026-12-18
+
+- Ordem do Marechal no desembarque: **"GO! GO! GO! … RUN!"** (decisão de Lucas).
+- Arquivo: `game-runtime/public/assets/voices/marshal-go-go-go-run-en.mp3`,
+  produzido por clonagem neural zero-shot (Chatterbox, MIT) a partir da
+  referência oficial `marshal-official-en.mp3`, com masterização leve
+  (normalização, presença) — não é gravação humana nem TTS do aparelho.
+- Substitui o speechSynthesis do #595 (reprovado: "mecanizada/artificial").
+- Régua mantida: Lucas aprova ouvindo no G100; se não soar como o mesmo
+  Marechal imponente, o lote é refeito (banco de frases/gravação no timbre).

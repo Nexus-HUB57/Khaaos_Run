@@ -1144,7 +1144,7 @@ export class Game3D {
   // Desembarque do Zu: a voz do Marechal ordena a saída (1× por partida,
   // duck curto na música p/ a ordem passar por cima da trilha).
   #marshalGo() {
-    if (this.marshalVoice.go()) this.audio.duckMusic(2600, 0.35);
+    if (this.marshalVoice.go()) this.audio.duckMusic(3600, 0.35);
   }
 
   startMatch(entry) {

@@ -48,60 +48,50 @@ export function createHaptics({
   });
 }
 
-// Voz do Marechal: grave (pitch no piso confiável do speechSynthesis),
-// cadência lenta e pesada, volume máximo — autoridade, não entusiasmo.
-// O "RUN!" final desce ainda mais: é a ordem que fecha o desembarque.
+// Voz oficial do Marechal no desembarque: "GO! GO! GO! … RUN!" produzida no
+// timbre aprovado em Docs/A_Voz_Do_Caos_Vozes_Oficiais.md (referência
+// marshal-official-en.mp3, #600) — substitui o speechSynthesis mecanizado
+// do #595, reprovado por Lucas ("mecanizada/artificial", "nada amador").
+// Arquivo leve (mono) em public/assets/voices/, preload best-effort na
+// criação (não trava boot/Low: download assíncrono, erro = silêncio).
 export const MARSHAL_VOICE = Object.freeze({
   lang: 'en-US',
+  text: 'GO! GO! GO! … RUN!',
+  src: 'assets/voices/marshal-go-go-go-run-en.mp3',
   volume: 1,
-  lines: Object.freeze([
-    Object.freeze({ text: 'GO! GO! GO!', pitch: 0.3, rate: 0.78 }),
-    Object.freeze({ text: 'RUN!', pitch: 0.2, rate: 0.68 }),
-  ]),
 });
 
-// Preferência de voz do sistema: inglesa e grave/masculina quando o aparelho
-// oferece; sem candidata, a voz padrão do aparelho com pitch/rate do Marechal.
-const DEEP_VOICE_HINTS = ['david', 'daniel', 'george', 'james', 'male', 'deep', 'bass', 'christopher', 'eric', 'guy'];
-const LIGHT_VOICE_HINTS = ['female', 'zira', 'samantha', 'victoria', 'karen', 'moira', 'fiona', 'veena'];
-
-export function pickMarshalVoice(voices = []) {
-  const list = [...voices].filter(Boolean);
-  if (!list.length) return null;
-  const score = (v) => {
-    const name = String(v.name ?? '').toLowerCase();
-    let s = 0;
-    if (String(v.lang ?? '').toLowerCase().startsWith('en')) s += 4;
-    if (DEEP_VOICE_HINTS.some((h) => name.includes(h))) s += 3;
-    if (LIGHT_VOICE_HINTS.some((h) => name.includes(h))) s -= 3;
-    if (v.default) s += 1;
-    return s;
-  };
-  return list.sort((a, b) => score(b) - score(a))[0];
+function defaultCreateVoicePlayer(src) {
+  if (typeof Audio === 'undefined') return null;
+  const el = new Audio(src);
+  el.preload = 'auto';
+  return el;
 }
 
 export function createMarshalVoice({
-  synth = (typeof speechSynthesis !== 'undefined' ? speechSynthesis : null),
-  Utterance = (typeof SpeechSynthesisUtterance !== 'undefined' ? SpeechSynthesisUtterance : null),
+  createPlayer = defaultCreateVoicePlayer,
+  src = MARSHAL_VOICE.src,
 } = {}) {
   let spoken = false; // uma vez por partida — reset() na partida nova
+  let player = null;
+  try {
+    player = createPlayer(src) ?? null;
+    if (player) {
+      player.preload = 'auto';
+      player.volume = MARSHAL_VOICE.volume;
+      player.load?.();
+    }
+  } catch { player = null; }
   return Object.freeze({
     get spoken() { return spoken; },
     reset() { spoken = false; },
     /** Ordem de desembarque. Retorna true só se a voz realmente saiu. */
     go() {
-      if (spoken || !synth || !Utterance) return false;
+      if (spoken || !player) return false;
       try {
-        const voice = pickMarshalVoice(synth.getVoices?.() ?? []);
-        for (const line of MARSHAL_VOICE.lines) {
-          const u = new Utterance(line.text);
-          u.lang = MARSHAL_VOICE.lang;
-          u.volume = MARSHAL_VOICE.volume;
-          u.pitch = line.pitch;
-          u.rate = line.rate;
-          if (voice) u.voice = voice;
-          synth.speak(u);
-        }
+        player.currentTime = 0;
+        const p = player.play?.();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
         spoken = true;
         return true;
       } catch { return false; }
