@@ -12,7 +12,9 @@
 // 3. Minimapa desenhava o mundo inteiro (914 m) em 104 px.
 //
 // Contrato pinado: paisagem touch tem layout próprio compacto com os
-// 12 comandos dentro da altura; retrato translúcido; minimapa é radar
+// comandos dentro da altura (desde a Packbag: 6 essenciais na tela, o
+// resto no pop-up lateral — ver cigkv-vivo-packbag.test.js); retrato
+// translúcido; minimapa é radar
 // centrado no jogador com janela ≤480 m (mapa tático M segue completo).
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -42,16 +44,16 @@ const declIn = (text, selector, prop) => {
 };
 const num = (v) => Number.parseFloat(v);
 
-test('paisagem touch: layout próprio, cluster de 12 comandos cabe em 360px', () => {
+test('paisagem touch: layout próprio, cluster de comandos cabe em 360px', () => {
   const land = block('@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px)');
   const cols = declIn(land, '.touch-actions', 'grid-template-columns');
   const colPx = num(cols.match(/repeat\(3, ([\d.]+)px\)/)[1]);
   const gap = num(declIn(land, '.touch-actions', 'gap'));
   const bottom = num(declIn(land, '.touch-actions', 'bottom'));
   assert.equal(num(declIn(land, '.tbtn', 'width')), colPx, 'botão = coluna do grid');
-  // 12 botões em 3 colunas = 4 linhas; a linha do ATIRAR é a maior
+  // 6 essenciais em 3 colunas = 2 linhas; a linha do ATIRAR é a maior
   const fire = num(declIn(land, '.tbtn.fire', 'height'));
-  const clusterH = 3 * colPx + fire + 3 * gap;
+  const clusterH = colPx + fire + gap;
   assert.ok(bottom + clusterH <= 360 - 44, `cluster (${bottom}+${clusterH}) abaixo da topbar em 360px`);
   // minimapa sai do lado dos comandos (vai p/ esquerda, padrão FreeFire)
   assert.equal(declIn(land, '.map-corner', 'right'), 'auto');
