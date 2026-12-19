@@ -1,0 +1,218 @@
+// Khaaos Run — cadastro, QG e Alistamento EP555 (Lucas, 2026-12-19).
+//
+// Fluxo canônico (Docs/Diretrizes_Cadastro_Acesso_Plataforma.md):
+// abertura pulável → congela neon → cadastro → QG em camadas →
+// Alistamento EP555 + juramento → ponte ao CIGKV. Sem entrada live
+// action nesta execução (decisão de Lucas, 2026-12-19): a abertura é
+// pôster KR + neon, leve no G100, sem som automático.
+//
+// Honestidade de fase: a conta nasce LOCAL neste aparelho (local-first)
+// enquanto o backend de identidade no VPS (Fase 2 das diretrizes) e o
+// provedor Google (decisão Fase 0) não existem. Nada aqui finge
+// sincronização, verificação de e-mail ou recuperação remota. A senha
+// nunca é gravada em texto puro: só sal + PBKDF2-SHA256 (WebCrypto).
+// Pagamento/KRC/Bankhaaos seguem [GATED]: vitrine "em breve", sem
+// saldo, sem código de cobrança, sem promessa.
+//
+// Sem imports: mora no chunk leve game-bootstrap e é ligado pelo
+// bootstrap.js ANTES de baixar o runtime pesado (régua do boot vivo).
+
+export const PLATFORM_ACCOUNT_KEY = 'KR_PLATFORM_ACCOUNT_V1';
+export const PLATFORM_SESSION_KEY = 'KR_PLATFORM_SESSION_V1';
+export const OPENING_MS = 7000;
+
+export const OATH_TEXT = [
+  'Eu me alisto como Zheers da Guerra do Khaaos.',
+  'Entro no ring por vontade própria, respeito o EP555 e aceito o Pulso como lei.',
+  'Não recuo diante do Zu, não abandono meu esquadrão e não confundo sorte com honra.',
+  'Se eu cair, que meu nome fique. Se eu voltar, que seja com honra.',
+].join(' ');
+
+export function validateRegistration({ name, email, password, consent }) {
+  const errors = [];
+  if (!String(name ?? '').trim() || String(name).trim().length < 2) errors.push('Informe seu nome de guerra (mínimo 2 letras).');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email ?? '').trim())) errors.push('Informe um e-mail válido.');
+  if (String(password ?? '').length < 8) errors.push('A senha precisa de pelo menos 8 caracteres.');
+  if (!consent) errors.push('Aceite os termos e a privacidade para continuar.');
+  return errors;
+}
+
+export function validateLogin({ email, password }) {
+  const errors = [];
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email ?? '').trim())) errors.push('Informe um e-mail válido.');
+  if (!String(password ?? '')) errors.push('Informe sua senha.');
+  return errors;
+}
+
+const toHex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+export async function hashPassword(password, saltHex, subtle = globalThis.crypto?.subtle) {
+  if (!subtle) throw new Error('WebCrypto indisponível neste navegador.');
+  const enc = new TextEncoder();
+  const salt = Uint8Array.from(saltHex.match(/../g).map((h) => parseInt(h, 16)));
+  const key = await subtle.importKey('raw', enc.encode(String(password)), 'PBKDF2', false, ['deriveBits']);
+  const bits = await subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' }, key, 256);
+  return toHex(bits);
+}
+
+export function newSalt(random = globalThis.crypto) {
+  const bytes = new Uint8Array(16);
+  random.getRandomValues(bytes);
+  return toHex(bytes.buffer);
+}
+
+export function createAccountRecord({ name, email, salt, passwordHash, now = Date.now() }) {
+  return {
+    v: 1,
+    name: String(name).trim(),
+    email: String(email).trim().toLowerCase(),
+    salt,
+    passwordHash,
+    rank: 'RECRUTA',
+    xp: 0,
+    guild: null,
+    specialization: null,
+    enlistedAt: null,
+    createdAt: now,
+  };
+}
+
+export function enlistAccount(account, now = Date.now()) {
+  if (!account) return account;
+  if (account.enlistedAt) return account;
+  return { ...account, rank: 'ZHEERS', enlistedAt: now };
+}
+
+export function nextStep(account, session) {
+  if (!account || !session) return 'freeze';
+  if (!account.enlistedAt) return 'qg';
+  return 'qg';
+}
+
+function readJson(storage, key) {
+  try { return JSON.parse(storage.getItem(key) || 'null'); } catch { return null; }
+}
+
+export function bindPlatformEntry({ doc = document, storage = localStorage, location = globalThis.location, setTimeoutFn = setTimeout, clearTimeoutFn = clearTimeout } = {}) {
+  const root = doc.querySelector('#platformEntry');
+  if (!root || root.dataset.bound) return null;
+  root.dataset.bound = '1';
+  const params = new URLSearchParams(location.search || '');
+  if (params.get('platform') === 'off') { root.classList.add('hidden'); return null; }
+
+  const $ = (sel) => root.querySelector(sel);
+  const steps = [...root.querySelectorAll('[data-step]')];
+  let account = readJson(storage, PLATFORM_ACCOUNT_KEY);
+  let session = readJson(storage, PLATFORM_SESSION_KEY);
+  let openingTimer = null;
+
+  const show = (step) => {
+    for (const el of steps) el.classList.toggle('hidden', el.dataset.step !== step);
+    root.dataset.step = step;
+    if (step === 'qg') renderQg();
+  };
+  const status = (sel, text) => { const el = $(sel); if (el) el.textContent = text; };
+
+  function renderQg() {
+    if (!account) return;
+    $('#qgAvatar').textContent = account.name.slice(0, 2).toUpperCase();
+    $('#qgName').textContent = account.name;
+    $('#qgRank').textContent = account.enlistedAt ? 'ZHEERS · EP555' : 'RECRUTA · ALISTAMENTO PENDENTE';
+    $('#qgXp').textContent = String(account.xp ?? 0);
+    $('#qgGuild').textContent = account.guild || 'SEM GUILDA';
+    $('#qgEnlistBtn').classList.toggle('hidden', Boolean(account.enlistedAt));
+    $('#qgIncursionBtn').classList.toggle('hidden', !account.enlistedAt);
+  }
+
+  const saveSession = () => storage.setItem(PLATFORM_SESSION_KEY, JSON.stringify({ email: account.email, at: Date.now() }));
+
+  // 1) Abertura pulável (7 s) → congela ou QG se já há sessão.
+  show('opening');
+  const afterOpening = () => { clearTimeoutFn(openingTimer); show(nextStep(account, session)); };
+  openingTimer = setTimeoutFn(afterOpening, OPENING_MS);
+  $('#openingSkip').addEventListener('click', afterOpening);
+
+  // 2) Congela neon → cadastro.
+  $('#freezeCta').addEventListener('click', () => show('register'));
+  $('#freezeLogin').addEventListener('click', () => show('login'));
+
+  // 3) Cadastro local-first.
+  $('#registerForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const input = {
+      name: $('#regName').value, email: $('#regEmail').value,
+      password: $('#regPassword').value, consent: $('#regConsent').checked,
+    };
+    const errors = validateRegistration(input);
+    if (errors.length) { status('#registerStatus', errors[0]); return; }
+    if (account && account.email !== input.email.trim().toLowerCase()) {
+      status('#registerStatus', 'Já existe uma conta neste aparelho. Entre com ela ou apague-a no QG.');
+      return;
+    }
+    try {
+      const salt = newSalt();
+      const passwordHash = await hashPassword(input.password, salt);
+      account = createAccountRecord({ ...input, salt, passwordHash });
+      storage.setItem(PLATFORM_ACCOUNT_KEY, JSON.stringify(account));
+      saveSession(); session = readJson(storage, PLATFORM_SESSION_KEY);
+      status('#registerStatus', '');
+      show('qg');
+    } catch {
+      status('#registerStatus', 'Não foi possível proteger sua senha neste navegador. Tente de novo.');
+    }
+  });
+  $('#registerToLogin').addEventListener('click', () => show('login'));
+
+  // Login local (mesma conta do aparelho).
+  $('#loginForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const input = { email: $('#loginEmail').value, password: $('#loginPassword').value };
+    const errors = validateLogin(input);
+    if (errors.length) { status('#loginStatus', errors[0]); return; }
+    if (!account || account.email !== input.email.trim().toLowerCase()) {
+      status('#loginStatus', 'Conta não encontrada neste aparelho. Faça seu cadastro.');
+      return;
+    }
+    const hash = await hashPassword(input.password, account.salt).catch(() => '');
+    if (hash !== account.passwordHash) { status('#loginStatus', 'Senha incorreta.'); return; }
+    saveSession(); session = readJson(storage, PLATFORM_SESSION_KEY);
+    show('qg');
+  });
+  $('#loginToRegister').addEventListener('click', () => show('register'));
+
+  // 4) QG em camadas + sair/apagar (LGPD local).
+  $('#qgLogoutBtn').addEventListener('click', () => {
+    storage.removeItem(PLATFORM_SESSION_KEY); session = null; show('freeze');
+  });
+  $('#qgDeleteBtn').addEventListener('click', () => {
+    storage.removeItem(PLATFORM_ACCOUNT_KEY);
+    storage.removeItem(PLATFORM_SESSION_KEY);
+    account = null; session = null; show('freeze');
+  });
+  $('#qgEnlistBtn').addEventListener('click', () => show('enlist'));
+
+  // 5) Alistamento EP555 + juramento explícito.
+  $('#oathText').textContent = OATH_TEXT;
+  $('#enlistConfirm').addEventListener('click', () => {
+    if (!$('#oathConsent').checked) { status('#enlistStatus', 'Leia e confirme o juramento para se alistar.'); return; }
+    account = enlistAccount(account);
+    storage.setItem(PLATFORM_ACCOUNT_KEY, JSON.stringify(account));
+    show('qg');
+  });
+  $('#enlistBack').addEventListener('click', () => show('qg'));
+
+  // 6) Ponte ao CIGKV: revela o modal de inserção já vivo do boot.
+  $('#qgIncursionBtn').addEventListener('click', () => {
+    const scenario = params.get('scenario');
+    if (scenario && scenario.toLowerCase() !== 'cigkv') {
+      const url = new URL(location.href);
+      url.searchParams.set('scenario', 'cigkv');
+      location.assign(url);
+      return;
+    }
+    root.classList.add('hidden');
+    doc.querySelector('#zuModal')?.classList.remove('hidden');
+  });
+
+  return { show, getAccount: () => account };
+}
