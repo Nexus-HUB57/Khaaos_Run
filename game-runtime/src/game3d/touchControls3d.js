@@ -10,7 +10,8 @@
 //   · trocar de arma = tocar no painel da arma (alterna slot 1↔2);
 //   · pegar/interagir = botão contextual grande que aparece junto do
 //     objeto (o prompt vira botão; segurar revive/canaliza);
-//   · saltar/correr = botões dedicados grandes, alcançáveis com o polegar;
+//   · saltar = botão dedicado grande; correr = joystick no limite
+//     (HUD Packbag 2026-12-18: botão CORRER saiu da tela de combate);
 //   · UM botão de postura: 1 toque agacha, 2 toques deita, toque de novo
 //     levanta; deitado + movimento = rastejar (sim3d: input.prone);
 //   · arrastar a câmera NUNCA atira: o lookPad só gira yaw/pitch e não
@@ -28,7 +29,7 @@ export const TOUCH_ACTIONS = Object.freeze([
   { action: 'look', key: 'MOUSE', touch: 'lookPad', label: 'OLHAR' },
   { action: 'fire', key: 'MOUSE', touch: 'fire', label: 'ATIRAR' },
   { action: 'ads', key: 'RMB', touch: 'ads', label: 'MIRA' },
-  { action: 'sprint', key: 'SHIFT', touch: 'sprint', label: 'CORRER' },
+  { action: 'sprint', key: 'SHIFT', touch: 'joystick', label: 'CORRER (joystick no limite)' },
   { action: 'jump', key: 'ESPAÇO', touch: 'jump', label: 'SALTAR' },
   { action: 'posture', key: 'C', touch: 'posture', label: 'POSTURA' },
   { action: 'reload', key: 'R', touch: 'reload', label: 'RECARREGAR' },
