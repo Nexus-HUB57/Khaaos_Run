@@ -200,19 +200,40 @@
            nada de letra de teclado; saltar/correr grandes p/ o polegar;
            postura num botão só (1 toque agacha, 2 deita, toque levanta);
            pegar é o botão contextual #interactPrompt junto do objeto. -->
+      <!-- HUD Packbag (Lucas 2026-12-18 noite): na tela só os essenciais
+           — tiro, mira, postura, pular/escalar, recolher e a Packbag.
+           O resto vive no pop-up lateral por categoria, que só aparece
+           quando acionado. Correr = joystick no limite (main3d). -->
       <div class="touch-actions">
-        <button class="tbtn" data-key="eat" aria-label="Comer"><span class="ticon">🍖</span><small>COMER</small></button>
-        <button class="tbtn" data-key="drink" aria-label="Beber"><span class="ticon">💧</span><small>BEBER</small></button>
-        <button class="tbtn" data-key="reload" aria-label="Recarregar"><span class="ticon">↻</span><small>RECAR.</small></button>
-        <button class="tbtn" data-key="ability" aria-label="Habilidade"><span class="ticon">◇</span><small>HABIL.</small></button>
-        <button class="tbtn" data-key="medkit" aria-label="Kit médico"><span class="ticon">✚</span><small>KIT</small></button>
-        <button class="tbtn" data-key="throw" aria-label="Granada"><span class="ticon">💣</span><small>GRANADA</small></button>
-        <button class="tbtn" data-key="gloo" aria-label="Gloo Wall"><span class="ticon">🧊</span><small>GLOO</small></button>
+        <button class="tbtn packbag" id="packbagBtn" aria-label="Abrir Packbag" aria-expanded="false"><span class="ticon">🎒</span><small>PACKBAG</small></button>
         <button class="tbtn" data-key="ads" aria-label="Mira precisa"><span class="ticon">◎</span><small>MIRA</small></button>
         <button class="tbtn posture" id="postureBtn" aria-label="Postura: um toque agacha, dois deita, toque levanta"><span class="ticon" id="postureIcon">🧍</span><small id="postureLabel">EM PÉ</small></button>
-        <button class="tbtn big" data-key="sprint" aria-label="Correr"><span class="ticon">»</span><small>CORRER</small></button>
-        <button class="tbtn big" data-key="jump" aria-label="Saltar"><span class="ticon">⤒</span><small>SALTAR</small></button>
+        <button class="tbtn" data-key="interact" aria-label="Recolher / interagir"><span class="ticon">✋</span><small>PEGAR</small></button>
+        <button class="tbtn big" data-key="jump" aria-label="Saltar / escalar"><span class="ticon">⤒</span><small>SALTAR</small></button>
         <button class="tbtn fire" data-key="fire" aria-label="Atirar"><span class="ticon">🔥</span><small>ATIRAR</small></button>
+      </div>
+      <!-- Packbag pop-up lateral: fechada por padrão, abre no botão 🎒,
+           fecha ao tocar de novo ou ao usar um item. Categorias de Lucas:
+           Armorypack (armas e acessórios), Safepack (medicamentos),
+           Lifepack (mantimentos, água etc.). -->
+      <div id="packbagPanel" class="packbag-panel hidden" role="dialog" aria-label="Packbag">
+        <div class="packbag-head"><strong>🎒 PACKBAG</strong><button id="packbagClose" aria-label="Fechar Packbag">✕</button></div>
+        <div class="packbag-cat">Armorypack</div>
+        <div class="packbag-row">
+          <button class="tbtn" data-key="reload" aria-label="Recarregar"><span class="ticon">↻</span><small>RECAR.</small></button>
+          <button class="tbtn" data-key="throw" aria-label="Granada"><span class="ticon">💣</span><small>GRANADA</small></button>
+          <button class="tbtn" data-key="gloo" aria-label="Gloo Wall"><span class="ticon">🧊</span><small>GLOO</small></button>
+          <button class="tbtn" data-key="ability" aria-label="Habilidade"><span class="ticon">◇</span><small>HABIL.</small></button>
+        </div>
+        <div class="packbag-cat">Safepack</div>
+        <div class="packbag-row">
+          <button class="tbtn" data-key="medkit" aria-label="Kit médico"><span class="ticon">✚</span><small>KIT</small></button>
+        </div>
+        <div class="packbag-cat">Lifepack</div>
+        <div class="packbag-row">
+          <button class="tbtn" data-key="eat" aria-label="Comer"><span class="ticon">🍖</span><small>COMER</small></button>
+          <button class="tbtn" data-key="drink" aria-label="Beber"><span class="ticon">💧</span><small>BEBER</small></button>
+        </div>
       </div>
     </div>
 
