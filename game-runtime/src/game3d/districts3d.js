@@ -1502,6 +1502,7 @@ const BUILDERS = {
     // grilhões na base (argolas vazias — os "gritos calados") — Fase 5 (gap 8): ferrugem, era m.steel
     for (const s of [-1, 1]) {
       const shackle = new THREE.Mesh(new THREE.TorusGeometry(.1, .025, 3, 7), m.rust);
+      shackle.name = 'prisonkeep-shackle'; // nomeada: lookup + fora da fusão estática
       shackle.rotation.x = Math.PI / 2; shackle.position.set(s * .8, .3, .6);
       g.add(shackle);
     }

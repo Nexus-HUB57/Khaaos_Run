@@ -218,8 +218,12 @@ test('Fase 12.4 cena Low: orçamento medido (seed padrão)', () => {
     tris += ((g.index ? g.index.count : g.attributes.position.count) / 3)
       * (o.isInstancedMesh ? o.count : 1);
     const mats = Array.isArray(o.material) ? o.material : [o.material];
-    if (mats.some((m) => m?.map)) textured++; else flat++;
-    if (mats.some((m) => m?.normalMap || m?.bumpMap)) normal++;
+    // Fusão estática (2026-12-19): mesh fundida representa mergedCount
+    // peças do mesmo material — inventário de identidade conta peças,
+    // não submits (draws caem, peças/tris não).
+    const pieces = o.userData?.staticMerged ? (o.userData.mergedCount ?? 1) : 1;
+    if (mats.some((m) => m?.map)) textured += pieces; else flat += pieces;
+    if (mats.some((m) => m?.normalMap || m?.bumpMap)) normal += pieces;
   });
   // Medido 2026-12-17 (seed CIGKV-3D-01, Low): antes (1×) 1.300 meshes /
   // 110.806 tris / 292 texturizados / 1.008 chapados / 78 normal; depois
