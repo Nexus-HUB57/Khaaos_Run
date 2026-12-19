@@ -3317,6 +3317,11 @@ export class Game3D {
     if (this.scene.userData.grassLOD && this.camera?.position) {
       this.scene.userData.grassLOD.update(this.camera.position.x, this.camera.position.z);
     }
+    // Forge3D barril — LOD por distância do campo instanciado (≤4 draws;
+    // rebucket só quando alguma banda muda, câmera parada = zero upload)
+    if (this.scene.userData.barrelLOD && this.camera?.position) {
+      this.scene.userData.barrelLOD.update(this.camera.position.x, this.camera.position.z);
+    }
     // Fase 39 — sombras de contato do SCRUB de Barburhen em BANDAS DE
     // DISTÂNCIA: alpha por instância pela distância da câmera (cheio perto,
     // raleia suave e morre antes do fog — mesmo vocabulário de bandas do

@@ -27,7 +27,8 @@ import { chunkPolicyFor } from './cull3d.js'; // Missão CIGKV E1 — política 
 import { mergeStaticCells } from './staticMerge3d.js'; // corte de draws — fusão estática por célula
 import { buildLightShafts } from './lightshafts3d.js'; // Fase 24 — raios de luz pelas janelas
 import { qualityTier, shadowFrustumFor } from './quality3d.js';
-import { loadGltfModel, cloneModel } from './assets3d.js';
+import { loadGltfModel, loadGltfLods, cloneModel } from './assets3d.js';
+import { buildBarrelLodField, BARREL_LOD_BANDS } from './barrelLod3d.js'; // Forge3D barril: instancing + LOD por distância
 import { NIGHT, nightSceneState } from './skyPhase.js';
 import {
   concreteMaterial, metalMaterial, groundMaterial, asphaltMaterial,
@@ -996,30 +997,53 @@ function buildProps(scene, layout, q) {
 
 // Fase 7 — troca os props procedurais por modelos GLTF REAIS assim que carregam.
 // Se o fetch falhar (asset ausente/rede), o procedural PERMANECE — zero regressão.
+//
+// Forge3D barril: em vez de 1 clone por placement (CIGKV 26 draws sempre em
+// LOD0), o barril forjado entra como campo instanciado por banda LOD
+// (barrelLod3d — ≤4 draws, tris por distância, LOD0 idêntico de perto).
+// main3d rebucketta via scene.userData.barrelLOD.update(camX, camZ).
+// Sem a cadeia LOD completa do .glb (ex.: só o .gltf legado carregou), cai
+// no caminho de clone histórico — visual nunca pior que o de hoje. Os
+// barris procedurais DEITADOS (subset i%4==3, não registrado em
+// propInstances) permanecem como sempre permaneceram.
 export function applyGltfProps(scene) {
   const placements = scene.userData.propPlacements;
   const types = scene.userData.gltfPropTypes;
   const meshes = scene.userData.propInstances;
   if (!placements || !types || !meshes) return;
   const map = { barrel: 'barrel', crate: 'crate', cone: 'cone', barrierprop: 'barrier', tank: 'tank', hummer: 'hummer' };
+  const clonePath = (type, asset) => loadGltfModel(asset).then((model) => {
+    if (!model) return;
+    const list = placements.filter((p) => p.type === type);
+    for (const old of [].concat(meshes[type] ?? [])) scene.remove(old);
+    const group = new THREE.Group();
+    for (const p of list) {
+      const clone = cloneModel(model);
+      if (!clone) continue;
+      clone.position.set(p.x, 0, p.z);
+      clone.rotation.y = p.rot ?? 0;
+      clone.scale.setScalar(p.s ?? 1);
+      group.add(clone);
+    }
+    scene.add(group);
+  });
   for (const type of types) {
     const asset = map[type];
     if (!asset) continue;
-    loadGltfModel(asset).then((model) => {
-      if (!model) return;
-      const list = placements.filter((p) => p.type === type);
-      for (const old of [].concat(meshes[type] ?? [])) scene.remove(old);
-      const group = new THREE.Group();
-      for (const p of list) {
-        const clone = cloneModel(model);
-        if (!clone) continue;
-        clone.position.set(p.x, 0, p.z);
-        clone.rotation.y = p.rot ?? 0;
-        clone.scale.setScalar(p.s ?? 1);
-        group.add(clone);
-      }
-      scene.add(group);
-    });
+    if (type === 'barrel') {
+      loadGltfLods(asset).then((lods) => {
+        const list = placements.filter((p) => p.type === type);
+        const field = lods?.length >= BARREL_LOD_BANDS.length
+          ? buildBarrelLodField(lods, list)
+          : null;
+        if (!field) { clonePath(type, asset); return; }
+        for (const old of [].concat(meshes[type] ?? [])) scene.remove(old);
+        scene.add(field.group);
+        scene.userData.barrelLOD = field;
+      });
+      continue;
+    }
+    clonePath(type, asset);
   }
 }
 
