@@ -24,6 +24,7 @@ import { buildInteriors, buildShellHost, mergeStaticMeshes } from './interiors3d
 import { buildTerrain, buildValeTerrainPatch, terrainHeightAt } from './terrain3d.js'; // Fase 23 — relevo do terreno
 import { buildValeMirante } from './valeMirante3d.js'; // Vale+Mirante F1 — estrutura do alto
 import { chunkPolicyFor } from './cull3d.js'; // Missão CIGKV E1 — política de chunking por mundo
+import { mergeStaticCells } from './staticMerge3d.js'; // corte de draws — fusão estática por célula
 import { buildLightShafts } from './lightshafts3d.js'; // Fase 24 — raios de luz pelas janelas
 import { qualityTier, shadowFrustumFor } from './quality3d.js';
 import { loadGltfModel, cloneModel } from './assets3d.js';
@@ -2162,6 +2163,22 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // células p/ o cull enxergar o spawn (ver chunkInstancedFields e
   // chunkPolicyFor) — todos os mundos; CIGKV era o pior caso (96/4.363
   // instâncias visíveis no spawn low) justamente por ficar de fora.
+  // Corte de draws Barburhen (Fase 11: 2.931 draws Low, o mais pesado dos
+  // cinco mundos): funde o estático sem nome de interiores + dressing de
+  // distrito por célula de 150 m/material/classe de cull — mesma geometria
+  // e tris, menos submits; folha de porta (anima) e vidro (estilhaça)
+  // ficam fora, peça animada do distrito carrega userData.noMerge. Só
+  // Barburhen nesta frente: os outros mundos ganham a fusão um a um, cada
+  // um com a sua medição (mesma doutrina do chunkPolicyFor).
+  if (scenario.id === 'Barburhen') {
+    const doorPivots = [...(scene.userData.interiors?.doors?.values() ?? [])]
+      .map((door) => door.pivot).filter(Boolean);
+    mergeStaticCells(scene, {
+      cellSize: 150,
+      rootNames: ['interiors', 'district-dressing'],
+      excludeRoots: doorPivots,
+    });
+  }
   const chunkPolicy = chunkPolicyFor(scenario.id);
   if (chunkPolicy) {
     scene.userData.instancedChunks = chunkInstancedFields(scene, chunkPolicy.cellSize, chunkPolicy);

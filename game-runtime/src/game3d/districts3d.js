@@ -2330,6 +2330,7 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
           const rr = fireRng.next() * p.r * .55;
           cone.position.set(Math.cos(a) * rr, .18, Math.sin(a) * rr);
           cone.castShadow = false;
+          cone.userData.noMerge = true; // chama anima — fora da fusão estática
           fire.add(cone);
           flames.push({ mesh: cone, base: cone.material.emissiveIntensity ?? 1.6, phase: fireRng.next() * 6.28 });
         }
@@ -2361,10 +2362,17 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
     dressing.add(g);
     const size = (SHADOW_SIZE[item.type] ?? 1.2) * item.s;
     if (size) shadows.push({ x: item.x, z: item.z, rot: item.rot, size });
-    // registra peças animáveis
+    // registra peças animáveis — e marca userData.noMerge: peça que o
+    // animator move/escala/gira nunca entra na fusão estática por célula
+    // (staticMerge3d), senão a animação mutaria um mesh já absorvido.
+    const noMerge = (obj) => { if (obj?.userData) obj.userData.noMerge = true; };
     g.traverse((o) => {
-      if (o.userData?.flag) flags.push({ mesh: o.userData.flag, baseRot: o.rotation.z, phase: variantRng.next() * 6.28 });
+      if (o.userData?.flag) { noMerge(o.userData.flag); flags.push({ mesh: o.userData.flag, baseRot: o.rotation.z, phase: variantRng.next() * 6.28 }); }
     });
+    noMerge(g.userData?.flame); noMerge(g.userData?.floatMesh);
+    noMerge(g.userData?.rotor); noMerge(g.userData?.waver); noMerge(g.userData?.pulse);
+    for (const s of g.userData?.spinners ?? []) noMerge(s);
+    noMerge(g.userData?.snap?.a); noMerge(g.userData?.snap?.b);
     if (g.userData?.flame) flames.push({ mesh: g.userData.flame, base: g.userData.flame.material.emissiveIntensity ?? 1.4, phase: variantRng.next() * 6.28 });
     if (g.userData?.floatMesh) floaters.push({ mesh: g.userData.floatMesh, baseY: g.userData.floatMesh.position.y, phase: variantRng.next() * 6.28, speed: .8 + variantRng.next() * .8 });
     if (g.userData?.rotor) spinners.push({ obj: g.userData.rotor, axis: 'y', speed: 1.1, phase: 0 });
