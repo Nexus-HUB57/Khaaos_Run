@@ -844,7 +844,7 @@ function buildRat(rng) {
   g.userData.head = head;
   g.userData.legs = legs;
   g.userData.body = body;
-  g.scale.setScalar(.40 + rng.next() * .07); // ~45 cm com cauda (FAUNA_REAL_SIZE)
+  g.scale.setScalar(.56 + rng.next() * .07); // ~45 cm com cauda (FAUNA_REAL_SIZE; geometria ~.78 m × escala)
   return g;
 }
 
