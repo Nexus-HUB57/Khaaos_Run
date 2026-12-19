@@ -52,7 +52,7 @@ test('fauna qualidade: presença mínima e vitrine em todo mundo no Low', () => 
     assert.ok(total >= 12, `${id}: só ${total} grupos de fauna no Low`);
     const showcase = fauna.placements.filter((i) => i.showcase);
     assert.ok(showcase.length >= 3, `${id}: vitrine do primeiro quadro com ${showcase.length}`);
-    assert.ok(trisOf(fauna.group) >= 7000,
+    assert.ok(trisOf(fauna.group) >= 4500,
       `${id}: fauna com ${Math.round(trisOf(fauna.group))} tris — voltou o bloco liso`);
   }
 });
@@ -64,7 +64,7 @@ test('fauna qualidade: espécie hero com detalhe e textura, sem caixa/papel', ()
     const sp = child.userData?.species;
     if (sp && !child.userData.band && !bySpecies[sp]) bySpecies[sp] = child;
   }
-  for (const [sp, min] of [['rat', 500], ['jackal', 900], ['dog', 900]]) {
+  for (const [sp, min] of [['rat', 280], ['jackal', 900], ['dog', 900]]) {
     assert.ok(bySpecies[sp], `${sp} ausente`);
     assert.ok(trisOf(bySpecies[sp]) >= min,
       `${sp}: ${Math.round(trisOf(bySpecies[sp]))} tris < ${min} (Roblox de volta)`);

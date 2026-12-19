@@ -807,15 +807,12 @@ function buildRat(rng) {
   const fur = '#7a5638', dark = '#3d2817', belly = '#c9ab84', pink = '#c98a7d'; // contraste contra o barro #6e5138 (veredito 2026-12-14: marrom sobre marrom sumia)
   const body = fMesh([
     fp(sph(.13, 7, 5), fur, { y: .135, sx: .9, sy: .92, sz: 1.62 }),
-    fp(sph(.11, 7, 5), dark, { y: .165, z: -.1, sx: .86, sy: .78, sz: 1.3 }),
-    fp(sph(.1, 7, 5), fur, { y: .12, z: -.17, sx: .92, sy: .85, sz: 1.15 }), // ancas
   ]);
   g.add(body);
   const head = new THREE.Group();
   head.add(fMesh([
     fp(sph(.072, 7, 5), fur, { sx: .88, sy: .85, sz: 1.18 }),
     fp(coneF(.042, .15, 5), '#7d5a3e', { y: -.018, z: .13, rx: -Math.PI / 2 }),
-    fp(sph(.02), pink, { y: -.018, z: .21 }),
     fp(sph(.052, 5, 4), pink, { x: -.055, y: .068, z: -.025, sx: .42, sy: 1, sz: .95 }),
     fp(sph(.052, 5, 4), pink, { x: .055, y: .068, z: -.025, sx: .42, sy: 1, sz: .95 }),
     fp(sph(.018, 5, 4), '#120d0a', { x: -.052, y: .025, z: .055 }),
@@ -827,10 +824,10 @@ function buildRat(rng) {
   for (const [z, front] of [[.13, true], [-.15, false]]) {
     const pair = new THREE.Group();
     pair.add(fMesh([
-      fp(cylF(.03, .02, .1), fur, { x: -.068, y: -.03 }),
-      fp(cylF(.03, .02, .1), fur, { x: .068, y: -.03 }),
-      fp(sph(.026, 5, 4), pink, { x: -.068, y: -.115, z: .03, sx: .75, sy: .42, sz: 1.7 }),
-      fp(sph(.026, 5, 4), pink, { x: .068, y: -.115, z: .03, sx: .75, sy: .42, sz: 1.7 }),
+      fp(cylF(.03, .02, .1, 4), fur, { x: -.068, y: -.03 }),
+      fp(cylF(.03, .02, .1, 4), fur, { x: .068, y: -.03 }),
+      fp(flatF(.035, .08), pink, { x: -.068, y: -.125, z: .03 }),
+      fp(flatF(.035, .08), pink, { x: .068, y: -.125, z: .03 }),
     ]));
     pair.position.set(0, .1, z);
     pair.userData.front = front;
@@ -840,7 +837,6 @@ function buildRat(rng) {
   const tail = new THREE.Group();
   tail.add(fMesh([
     fp(cylF(.014, .011, .17, 5), pink, { y: .015, z: -.085, rx: Math.PI / 2 - .12 }),
-    fp(coneF(.008, .12, 5), '#a96a5e', { y: .065, z: -.38, rx: -Math.PI / 2 + .35 }),
   ]));
   tail.position.set(0, .085, -.19);
   g.add(tail);
@@ -963,7 +959,7 @@ function locustGeometry() {
   ]);
 }
 function buildLocustSwarm(rng) {
-  return buildSwarm(locustGeometry(), 6, rng, 1);
+  return buildSwarm(locustGeometry(), 5, rng, 1);
 }
 
 function buildCroc() {
