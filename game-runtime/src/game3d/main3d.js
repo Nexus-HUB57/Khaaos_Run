@@ -63,6 +63,7 @@ import { krFlagMaterial } from './krLogoFlag3d.js'; // bandeira KR oficial (#575
 import { createPostureButton, postureInput, weaponSlotForTap, interactPromptText, POSTURE_LABEL } from './touchControls3d.js'; // comandos mobile estilo FreeFire
 import { populateBootSelectors, bindBootEntry, showBootError, setBootStatus } from './boot3d.js'; // boot vivo: seletores/botões antes do mundo (2026-12-15)
 import { createHaptics, createMarshalVoice, loadHapticsEnabled } from './immersion3d.js'; // imersão: vibração tiro/dano + voz do Marechal no desembarque
+import { createFlashlight, FLASHLIGHT_HOTKEY } from './flashlight3d.js'; // lanterna do Packbag: feixe triangular (Lucas 2026-12-18)
 
 const SIM_DT = 1 / 30;
 const VEST_COLORS = VEST_COLORS_FALLBACK;
@@ -172,6 +173,11 @@ export class Game3D {
     this.initWorld();
     this.initEntities();
     this.initCamera();
+    // Lanterna do Packbag: nasce desligada/invisível (custo zero no Low);
+    // o grupo é isento de culling — 1 draw quando acesa, nunca some.
+    this.flashlight = createFlashlight({ THREE });
+    this.scene.add(this.flashlight.group);
+    propagateNoCull(this.flashlight.group);
     this.initInput();
 
     this.hud = new HUD({
@@ -187,6 +193,7 @@ export class Game3D {
     // do teclado — C e 1/2 chamam os mesmos métodos).
     this.hud.onPostureTap = () => this.tapPosture();
     this.hud.onWeaponTap = () => this.tapWeaponPanel();
+    this.hud.onFlashlightTap = () => this.toggleFlashlight(); // lanterna do Packbag
     this.hud.setPostureUI(this.postureButton.posture);
     // Música por mundo (KTD — "Kháirus the Dragon"): volume persistido
     // (KR_AUDIO_MUSIC) + "tocando agora" no HUD. Autoplay: o navegador só
@@ -843,6 +850,8 @@ export class Game3D {
       if (k === 'c' && !e.repeat) this.tapPosture(); // postura: 1× agacha, 2× deita, de novo levanta
       // Task 62 — alternância 1ª/3ª pessoa (V)
       if (k === 'v' && !e.repeat) this.toggleView();
+      // Lanterna do Packbag no desktop: L liga/desliga (F é gloo)
+      if (k === FLASHLIGHT_HOTKEY && !e.repeat) this.toggleFlashlight();
       // Fase 2.1 (item 2) — F3 alterna o painel GFX mesmo com o ponteiro
       // travado: o botão #gfxBtn é inalcançável sob pointer lock (startMatch
       // trava o ponteiro; só ESC liberava). Ao abrir, sai do pointer lock
@@ -889,6 +898,17 @@ export class Game3D {
 
   // Tocar no painel da arma alterna o slot (1↔2); sem arma secundária,
   // avisa em vez de fingir troca. Online agenda no próximo input (slot).
+  // Lanterna do Packbag (botão no pop-up ou tecla L): feixe triangular
+  // à frente do jogador p/ ambiente escuro. Só local neste slice —
+  // replicação p/ remotos e reação de bots/fauna são decisão do Lucas.
+  toggleFlashlight() {
+    const on = this.flashlight.toggle();
+    this.hud?.setFlashlightUI(on);
+    this.hud?.feed('LANTERNA', on ? 'Feixe aceso — perímetro triangular à frente (L apaga).' : 'Feixe apagado.', '');
+    this.audio?.ui?.();
+    return on;
+  }
+
   tapWeaponPanel() {
     const p = this.sim.player;
     const slot = weaponSlotForTap(p.activeSlot ?? 1, p.slots ?? {});
@@ -3351,6 +3371,17 @@ export class Game3D {
     // Fase 17 — FX das sobrevivências (nível do mar/lava, domos, drizzle)
     this.survivalFX?.update(dt, this.animT);
     this.updateCamera(dt);
+    // Lanterna segue o olhar do jogador local (morto/espectador: apaga
+    // o feixe sem perder o estado do botão).
+    {
+      const p = this.sim.player;
+      this.flashlight?.update({
+        x: p?.x ?? 0, y: p?.y ?? 0, z: p?.z ?? 0,
+        yaw: p?.yaw ?? this.input.yaw, pitch: p?.pitch ?? this.input.pitch,
+        eyeHeight: p?.prone ? 0.6 : p?.sliding ? 0.92 : (p?.crouching ? 1.15 : 1.62),
+        alive: !!p?.alive && !this.spectating && !this.ended,
+      });
+    }
     this.effects.update(dt);
     this.deathDecals?.update(dt, this.camera.position); // Fase 20 — fade + LOD dos decals pela câmera
     // F39 — números de dano no festival sazonal: as variáveis da temporada

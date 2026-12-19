@@ -95,5 +95,6 @@
   "extraction3d.js": "game-pack-02",
   "valeMirantePlan.js": "game-pack-02",
   "valeMirante3d.js": "game-pack-02",
-  "immersion3d.js": "game-pack-00"
+  "immersion3d.js": "game-pack-00",
+  "flashlight3d.js": "game-pack-00"
 }
