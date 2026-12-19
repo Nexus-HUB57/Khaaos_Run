@@ -154,8 +154,13 @@ test('fauna Barburhen: vitrine continua no quadro após 60 s de IA e orçamento 
     tris += ((o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3)
       * (o.isInstancedMesh ? o.count : 1);
   });
-  assert.ok(meshes <= 150, `Low ${meshes} meshes (antes 138; +6 sombras de contato)`);
-  assert.ok(tris <= 13000, `Low ${Math.round(tris)} tris (antes 12.612)`);
+  // Pin atualizado 2026-12-19 (vereditos Lucas: fauna invisível +
+  // qualidade "Roblox"): piso de densidade .8 e escultura/textura por
+  // espécie sobem meshes/tris da fauna; o invariante de leveza é o
+  // orçamento Fase 11 do mundo inteiro (provado em fase11-perf-budgets,
+  // sem re-pin), não o teto da representação lisa anterior.
+  assert.ok(meshes <= 200, `Low ${meshes} meshes`);
+  assert.ok(tris <= 32000, `Low ${Math.round(tris)} tris`);
   const shadows = fauna.group.children.filter((c) => c.isMesh && c.userData.contactShadow === true);
   assert.equal(shadows.length, 6, 'sombra de contato nos 6 terrestres da vitrine');
   // 60 s sem jogador (menu/trem) + jogador parado no spawn: a vitrine
