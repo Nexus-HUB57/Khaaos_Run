@@ -14,6 +14,17 @@
 // lateralmente dele. Correção: estação at(54,-14)→at(62,-4) e templo
 // at(60,15)→at(62,2), builders + colisores juntos, mesma geometria,
 // nenhum marco removido.
+//
+// Resíduos fechados depois (main f825ff6b, mesma seed/instrumento):
+// Priadus ficou 80 — os 4 raios centro/topo cruzavam troncos/dosséis da
+// mata densa a 5,5–35 m do slot. Correção: clareira de leitura em
+// naturePlan.js (corredor de visada desembarque→templo; amostragem
+// replanta nos flancos, mesma contagem de mata/sub-bosque, colliders do
+// mesmo plano) → Priadus estrutural 100, zero bloqueadores. Arukheea:
+// a fábrica secundária lia a 17,5° do eixo do slot (olho) / 16,2° (TPS),
+// acima da marca de 15°; at(70,18)→at(74,13) builder+colisor →
+// 13,6°/12,5°, separação da prisão preservada. As travas abaixo prendem
+// os dois resíduos; reconhecimento humano ≥80% segue veredito do Lucas.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -140,12 +151,29 @@ function measureWorld(id) {
     }
   }
 
-  const offAxis = (from) => {
-    const dir = center.clone().sub(from);
+  const offAxisTo = (from, target) => {
+    const dir = target.clone().sub(from);
     dir.y = 0;
     dir.normalize();
     return Math.acos(Math.max(-1, Math.min(1, dir.dot(forward)))) * 180 / Math.PI;
   };
+  const offAxis = (from) => offAxisTo(from, center);
+  // Identidade secundária de Arukheea: fábrica de óleo de baleia (grupo da
+  // vitrine) também dentro da marca de 15° do eixo do slot — resíduo
+  // medido a 17,5° (olho) antes da correção at(70,18)→at(74,13).
+  let factory = null;
+  if (id === 'Arukheea') {
+    const object = scene.getObjectByName('arukheea-vitrine-factory');
+    assert.ok(object, 'Arukheea: fábrica da vitrine presente no Low');
+    const fbox = new THREE.Box3().setFromObject(object);
+    const fcenter = fbox.getCenter(new THREE.Vector3());
+    factory = {
+      offAxisEyeDeg: offAxisTo(eye, fcenter),
+      offAxisTpsDeg: offAxisTo(tps, fcenter),
+      slotDistanceM: Math.hypot(fcenter.x - slot.x, fcenter.z - slot.z),
+      portraitCenterInFrame: inFrame(fcenter, cams.portrait),
+    };
+  }
   const top = new THREE.Vector3(center.x, bbox.max.y, center.z);
   const bottom = new THREE.Vector3(center.x, bbox.min.y, center.z);
   const palette = minPaletteDistance(scenario, SCENARIOS);
@@ -166,7 +194,7 @@ function measureWorld(id) {
     paletteMinDistance: palette.distance,
   };
   return {
-    metrics, blockerNames, size, palette,
+    metrics, blockerNames, size, palette, factory,
     ...scoreBlindFrame(metrics),
   };
 }
@@ -184,6 +212,21 @@ for (const id of Object.keys(BLIND_TEST_WORLDS)) {
     );
   });
 }
+
+test('Fase 10 resíduos: Priadus estrutural 100 (zero oclusão) e fábrica de Arukheea ≤15° do eixo do slot', () => {
+  const priadus = measureWorld('Priadus');
+  assert.equal(priadus.metrics.occlusionBlockers, 0,
+    `Priadus: bloqueadores ${priadus.blockerNames.join(', ') || 'nenhum'} (era 4 raios em troncos/dosséis)`);
+  assert.equal(priadus.score, 100, `Priadus: score estrutural ${priadus.score} (era 80)`);
+  const arukheea = measureWorld('Arukheea');
+  assert.equal(arukheea.score, 100, `Arukheea: score estrutural ${arukheea.score}`);
+  assert.ok(arukheea.factory.offAxisEyeDeg <= 15,
+    `fábrica a ${arukheea.factory.offAxisEyeDeg.toFixed(1)}° do eixo (olho; era 17,5°)`);
+  assert.ok(arukheea.factory.offAxisTpsDeg <= 15,
+    `fábrica a ${arukheea.factory.offAxisTpsDeg.toFixed(1)}° do eixo (TPS; era 16,2°)`);
+  assert.ok(arukheea.factory.portraitCenterInFrame,
+    'fábrica: centro dentro do retrato 9:16');
+});
 
 test('Fase 10: régua é honesta — quadro vazio reprova, quadro perfeito fecha 100', () => {
   const empty = scoreBlindFrame({

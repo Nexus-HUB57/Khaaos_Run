@@ -184,11 +184,34 @@ export function naturePlacements(layout, scenario) {
       const a = frng.next() * Math.PI * 2, r = Math.sqrt(frng.next()) * dist.r * .98;
       return [dist.cx + Math.cos(a) * r, dist.cz + Math.sin(a) * r];
     };
+    // FASE 10 (resíduo Priadus 80): CLAREIRA DE LEITURA do primeiro quadro.
+    // O instrumento do teste cego mediu os 4 raios (olho/TPS → centro/topo
+    // do Templo Antigo da vitrine, at(62,2) no frame do spawn) cruzando
+    // troncos/dosséis da mata a 5,5–35 m do slot real de desembarque
+    // (slot ≈ along 13, lateral −2 nesse frame; câmera TPS atrás dele).
+    // A mata continua densa e com a MESMA contagem: pontos sorteados
+    // dentro do corredor de visada desembarque→templo são rejeitados e a
+    // amostragem replanta nos flancos (transplante, não remoção — nenhum
+    // marco/colisor sai; colliders derivam deste mesmo plano). É a trilha
+    // da calçada do templo aberta na selva: flancos fechados, eixo legível.
+    const sightA = { along: 4, lat: -2 };   // atrás do slot/TPS
+    const sightB = { along: 62, lat: 2 };   // Templo Antigo da vitrine
+    const inSightCorridor = (x, z, halfWidth) => {
+      const dx = x - spawn.x, dz = z - spawn.z;
+      const along = dx * ux + dz * uz, lat = dx * vx + dz * vz;
+      const abAlong = sightB.along - sightA.along, abLat = sightB.lat - sightA.lat;
+      const t = Math.max(0, Math.min(1,
+        ((along - sightA.along) * abAlong + (lat - sightA.lat) * abLat)
+        / (abAlong * abAlong + abLat * abLat)));
+      const pa = sightA.along + abAlong * t, pl = sightA.lat + abLat * t;
+      return Math.hypot(along - pa, lat - pl) < halfWidth;
+    };
     const denseTarget = natureCounts(scenario, NATURE_HIGH).dense;
     guard = 0;
     while (denseSpots.length < denseTarget && guard++ < denseTarget * 16) {
       const [x, z] = forestPoint();
       if (!free(x, z, 5)) continue;
+      if (inSightCorridor(x, z, 6)) continue; // Fase 10: dossel fora da visada
       if (Math.hypot(x - spawn.x, z - spawn.z) < 15) continue;
       if (treeSpots.some((p) => Math.hypot(x - p.x, z - p.z) < 6)) continue;
       if (denseSpots.some((p) => Math.hypot(x - p.x, z - p.z) < 6.5)) continue;
@@ -206,6 +229,7 @@ export function naturePlacements(layout, scenario) {
     while (understorySpots.length < underTarget && guard++ < underTarget * 16) {
       const [x, z] = forestPoint();
       if (!free(x, z, 2)) continue;
+      if (inSightCorridor(x, z, 4)) continue; // Fase 10: sub-bosque fora da visada
       if (Math.hypot(x - spawn.x, z - spawn.z) < 6) continue;
       understorySpots.push({
         x, y: 0, z,

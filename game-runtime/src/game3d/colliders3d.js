@@ -943,7 +943,7 @@ export function deriveSolidColliders(layout, scenario) {
       rectIn('hero', 'gateLeafClosed', pf, -1.09, 13.8, 1.96, 0.16, 0, 3.4);
       stairsIn('hero', 'prisonStairs', pf, 2.4, 13.1, 9.9, 9, 4.85);
     }
-    { const p = at(70, 18), f = { x: p.x, z: p.z, rot: faceSpawn(p.x, p.z) }; // fábrica
+    { const p = at(74, 13), f = { x: p.x, z: p.z, rot: faceSpawn(p.x, p.z) }; // fábrica (Fase 10: ≤15° do eixo do slot; par com worldmarks3d)
       rectIn('hero', 'whaleFactory', f, 0, 0, 7.5, 4.05, 0, 3.9);
       circleIn('hero', 'factoryChimney', f, 2.6, -1.2, 0.62, 3.8, 8.6);
       rectIn('hero', 'factoryTank', f, -4.6, 1.8, 2.25, 1.85, 0, 1.85);
