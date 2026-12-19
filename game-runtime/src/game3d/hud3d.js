@@ -144,6 +144,17 @@ export class HUD {
     document.querySelectorAll('#packbagPanel [data-key]').forEach(btn => {
       btn.addEventListener('pointerup', () => this.togglePackbag(false));
     });
+    // Lanterna do Packbag (Lucas 2026-12-18 noite): toggle, não hold —
+    // sem data-key (não entra no bindHold nem fecha como item de uso
+    // antes de refletir o estado); acender/apagar fecha o pop-up e o
+    // botão guarda o estado p/ quando a Packbag reabrir.
+    this.flashlightOn = false;
+    $('#flashlightBtn')?.addEventListener('pointerdown', (e) => {
+      e.preventDefault?.(); buzz();
+      const next = this.onFlashlightTap?.();
+      if (typeof next === 'boolean') this.setFlashlightUI(next);
+      this.togglePackbag(false);
+    });
     // Chips do painel (granada/gloo/kit/habilidade) também são botões:
     // tocar no ícone usa o recurso — nada preso a G/F/H/Q no celular.
     document.querySelectorAll('[data-tap]').forEach(chip => bindHold(chip, chip.dataset.tap));
@@ -930,6 +941,18 @@ export class HUD {
     el.classList.toggle('hidden', !this.packbagOpen);
     $('#packbagBtn')?.setAttribute?.('aria-expanded', String(this.packbagOpen));
     return this.packbagOpen;
+  }
+
+  // Estado da lanterna no botão do Packbag: brilho + aria-pressed +
+  // rótulo — o jogador lê ligado/desligado sem abrir o pop-up de novo.
+  setFlashlightUI(on) {
+    this.flashlightOn = !!on;
+    const btn = $('#flashlightBtn');
+    btn?.classList?.toggle('on', this.flashlightOn);
+    btn?.setAttribute?.('aria-pressed', String(this.flashlightOn));
+    const label = $('#flashlightLabel');
+    if (label) label.textContent = this.flashlightOn ? 'ACESA' : 'LUZ';
+    return this.flashlightOn;
   }
 
   prompt(text) {
