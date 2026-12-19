@@ -1,6 +1,7 @@
 // Khaaos Run — música por mundo (KTD — "Kháirus the Dragon").
 // Mapa aprovado pelo Lucas em 2026-12-09 e atualizado em 2026-12-14:
-// uma faixa por mundo, com uma sequência de três singles em Priadus, + lobby,
+// sequência de singles por mundo (Priadus: três; demais: single oficial →
+// faixa sincronizada), + lobby,
 // trem, ring final e vitória. Os arquivos .mp3 ativos são resolvidos em
 // public/assets/music/<arquivo>.mp3; arquivos ausentes deixam o slot em
 // silêncio sem quebrar o jogo.
@@ -76,16 +77,16 @@ const engine = (opts = {}) => {
 
 // ---------- Tabela canônica (o contrato com o Lucas) ----------
 
-test('tabela canônica: 9 slots, playlist de três singles em Priadus e arquivos em assets/music/', () => {
+test('tabela canônica: 9 slots, sequência de singles nos 5 mundos e arquivos em assets/music/', () => {
   assert.equal(Object.keys(WORLD_MUSIC_SLOTS).length, 9);
   assert.deepEqual(WORLD_MUSIC_WORLDS, ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']);
   const expected = {
     lobby: ['lobby-six-names-rebuilt-soul.mp3', 'Six Names, Rebuilt Soul'],
-    CIGKV: ['cigkv-pressure-speaks.mp3', 'Pressure Speaks'],
-    Barburhen: ['barburhen-fire-in-the-flood.mp3', 'Fire in the Flood'],
+    CIGKV: ['cigkv-built-for-the-pressure-demo-v1.mp3', 'Built for the Pressure — Single 1'],
+    Barburhen: ['barburhen-legacy-in-the-ruins-demo-v1.mp3', 'Legacy in the Ruins — Single 1'],
     Priadus: ['priadus-single-01-violet-trace.mp3', 'Violet Trace — Single 1'],
-    Ckesalth: ['ckesalth-golden-scars.mp3', 'Golden Scars'],
-    Arukheea: ['arukheea-no-more-quiet-cries.mp3', 'No More Quiet Cries'],
+    Ckesalth: ['ckesalth-buried-not-broken-demo-v1.mp3', 'Buried Not Broken — Single 1'],
+    Arukheea: ['arukheea-only-one-left-standing-demo-v1.mp3', 'Only One Left Standing — Single 1'],
     train: ['train-no-one-saved-me-a-seat.mp3', 'No One Saved Me a Seat'],
     final: ['final-the-dragon-remembers.mp3', 'The Dragon Remembers'],
     victory: ['victory-you-came-back-when-i-won.mp3', 'You Came Back When I Won'],
@@ -99,14 +100,34 @@ test('tabela canônica: 9 slots, playlist de três singles em Priadus e arquivos
     ['priadus-roots-in-the-dark.mp3', 'Roots in the Dark — Single 2'],
     ['priadus-single-03-violet-trace.mp3', 'Violet Trace — Single 3'],
   ]);
+  // Sequência completa de cada mundo (Lucas, 2026-12-16/18): 1º single
+  // oficial → 2º faixa sincronizada (Priadus tem o 3º). Nenhum mundo pode
+  // voltar a ter o Single 2 como faixa única.
+  const worldSequences = {
+    CIGKV: [['cigkv-built-for-the-pressure-demo-v1.mp3', 'Built for the Pressure — Single 1'],
+            ['cigkv-pressure-speaks.mp3', 'Pressure Speaks — Single 2']],
+    Barburhen: [['barburhen-legacy-in-the-ruins-demo-v1.mp3', 'Legacy in the Ruins — Single 1'],
+                ['barburhen-fire-in-the-flood.mp3', 'Fire in the Flood — Single 2']],
+    Ckesalth: [['ckesalth-buried-not-broken-demo-v1.mp3', 'Buried Not Broken — Single 1'],
+               ['ckesalth-golden-scars.mp3', 'Golden Scars — Single 2']],
+    Arukheea: [['arukheea-only-one-left-standing-demo-v1.mp3', 'Only One Left Standing — Single 1'],
+               ['arukheea-no-more-quiet-cries.mp3', 'No More Quiet Cries — Single 2']],
+  };
+  for (const [world, seq] of Object.entries(worldSequences)) {
+    assert.deepEqual(musicPlaylistFor(world).map(({ file, title }) => [file, title]), seq, world);
+  }
   assert.deepEqual(requiredMusicFiles(), [
     'lobby-six-names-rebuilt-soul.mp3',
+    'cigkv-built-for-the-pressure-demo-v1.mp3',
     'cigkv-pressure-speaks.mp3',
+    'barburhen-legacy-in-the-ruins-demo-v1.mp3',
     'barburhen-fire-in-the-flood.mp3',
     'priadus-single-01-violet-trace.mp3',
     'priadus-roots-in-the-dark.mp3',
     'priadus-single-03-violet-trace.mp3',
+    'ckesalth-buried-not-broken-demo-v1.mp3',
     'ckesalth-golden-scars.mp3',
+    'arukheea-only-one-left-standing-demo-v1.mp3',
     'arukheea-no-more-quiet-cries.mp3',
     'train-no-one-saved-me-a-seat.mp3',
     'final-the-dragon-remembers.mp3',
@@ -152,11 +173,11 @@ test('resolução: mundo → slot, desconhecido cai no CIGKV, slot inválido →
   assert.equal(musicSlotForWorld('W99'), 'CIGKV');
   assert.equal(musicSlotForWorld(null), 'CIGKV');
   assert.equal(musicSlotForWorld(undefined), 'CIGKV');
-  assert.equal(musicTrackFor('CIGKV').title, 'Pressure Speaks');
+  assert.equal(musicTrackFor('CIGKV').title, 'Built for the Pressure — Single 1');
   assert.equal(musicTrackFor('final').title, 'The Dragon Remembers');
   assert.equal(musicTrackFor('inexistente'), null);
   assert.equal(musicTrackFor(null), null);
-  assert.equal(musicUrl(WORLD_MUSIC_SLOTS.Ckesalth), 'assets/music/ckesalth-golden-scars.mp3');
+  assert.equal(musicUrl(WORLD_MUSIC_SLOTS.Ckesalth), 'assets/music/ckesalth-buried-not-broken-demo-v1.mp3');
   assert.equal(musicUrl(null), null);
 });
 
@@ -196,11 +217,11 @@ test('motor: unlock retoma o slot pendente; tocando mostra "♪ <título> — KT
   assert.equal(players.length, 0);
   e.unlock();
   assert.equal(players.length, 1, 'player criado no unlock');
-  assert.equal(players[0].src, 'assets/music/barburhen-fire-in-the-flood.mp3');
-  assert.equal(players[0].loop, true, 'loop da faixa do mundo');
+  assert.equal(players[0].src, 'assets/music/barburhen-legacy-in-the-ruins-demo-v1.mp3');
+  assert.equal(players[0].loop, false, 'sequência do mundo avança por ended, não por loop individual');
   assert.equal(e.snapshot().status, 'playing');
-  assert.equal(e.nowPlayingLabel, '♪ Fire in the Flood — KTD');
-  assert.ok(labels.includes('♪ Fire in the Flood — KTD'));
+  assert.equal(e.nowPlayingLabel, '♪ Legacy in the Ruins — Single 1 — KTD');
+  assert.ok(labels.includes('♪ Legacy in the Ruins — Single 1 — KTD'));
   await Promise.resolve();
   assert.equal(e.snapshot().status, 'playing', 'play() resolvido não muda o estado');
 });
@@ -224,19 +245,64 @@ test('motor: mesmo slot não reinicia; trocar de slot pausa o antigo e toca o no
 
 // ---------- Motor: arquivo ausente → silêncio, sem retentativa ----------
 
-test('motor: erro de arquivo → unavailable, sem retentativa; outro slot ainda funciona', () => {
+test('motor: erro de arquivo em slot de faixa única → unavailable, sem retentativa; outro slot ainda funciona', () => {
   const { e, players } = engine();
   e.unlock();
-  e.play('Ckesalth');
+  e.play('final');
   players[0].fail();
   assert.equal(e.snapshot().status, 'unavailable');
   assert.equal(e.nowPlayingLabel, null);
-  e.play('Ckesalth');
+  e.play('final');
   assert.equal(players.length, 1, 'slot sem arquivo não retenta (sem spam de 404)');
   assert.equal(e.snapshot().status, 'unavailable');
   e.play('Arukheea');
   assert.equal(players.length, 2, 'outro slot ainda tenta');
   assert.equal(e.snapshot().status, 'playing');
+});
+
+test('motor: Single 1 ausente pula para o Single 2 sem silenciar o mundo; todas ausentes → unavailable', () => {
+  // Arquivo do single oficial ainda não pousou no repo: a sequência não pode
+  // virar silêncio — toca o Single 2 (comportamento anterior) e, quando o
+  // arquivo chegar, a sequência completa assume sem mudança de código.
+  const { e, players } = engine();
+  e.unlock();
+  e.play('CIGKV');
+  assert.equal(players[0].src, 'assets/music/cigkv-built-for-the-pressure-demo-v1.mp3');
+  players[0].fail();
+  assert.equal(players[1].src, 'assets/music/cigkv-pressure-speaks.mp3', 'pula para o Single 2');
+  assert.equal(e.snapshot().status, 'playing');
+  assert.equal(e.nowPlayingLabel, '♪ Pressure Speaks — Single 2 — KTD');
+  assert.equal(players[1].loop, true, 'restando uma faixa tocável, loop nativo nela');
+  // Reentrar no mundo não retenta o arquivo ausente (sem spam de 404).
+  e.play('lobby');
+  e.play('CIGKV');
+  assert.equal(players.at(-1).src, 'assets/music/cigkv-pressure-speaks.mp3');
+  // Se o Single 2 também falhar, aí sim o slot fica unavailable.
+  players.at(-1).fail();
+  assert.equal(e.snapshot().status, 'unavailable');
+  assert.equal(e.nowPlayingLabel, null);
+});
+
+test('manifestos oficiais dos 4 mundos correspondem às playlists e cabem no Ring', () => {
+  const musicDirectory = new URL('../public/assets/music/', import.meta.url);
+  for (const world of ['CIGKV', 'Barburhen', 'Ckesalth', 'Arukheea']) {
+    const manifest = JSON.parse(readFileSync(
+      new URL(`${world.toLowerCase()}-official-single-sequence.json`, musicDirectory), 'utf8'));
+    assert.equal(manifest.world, world);
+    assert.deepEqual(
+      manifest.tracks.map(({ filename }) => filename),
+      musicPlaylistFor(world).map(({ file }) => file),
+      `${world}: manifesto == playlist do runtime`,
+    );
+    assert.deepEqual(manifest.tracks.map(({ tier }) => tier), [1, 2], `${world}: tiers 1 → 2`);
+    const summed = manifest.tracks.reduce((sum, { duration_seconds }) => sum + duration_seconds, 0);
+    assert.ok(Math.abs(summed - manifest.sequence_duration_seconds) < 0.000001, world);
+    assert.ok(manifest.sequence_duration_seconds <= manifest.ring_duration_limit_seconds, world);
+    // O Single 2 (faixa sincronizada) existe no repo; o Single 1 (demo v1)
+    // tem hash/duração registrados no manifesto e entra ao pousar o arquivo.
+    assert.ok(existsSync(new URL(manifest.tracks[1].filename, musicDirectory)), `${world} Single 2 existe`);
+    assert.match(manifest.tracks[0].sha256, /^[0-9a-f]{64}$/, `${world} Single 1 com hash registrado`);
+  }
 });
 
 // ---------- Motor: volume, mudo, GERAL, stop ----------
@@ -346,8 +412,8 @@ test('motor: a bordo toca a faixa do trem; na chegada do comboio assume a do mun
   e.play(musicSlotForWorld('Arukheea'));
   assert.equal(e.snapshot().slot, 'Arukheea');
   assert.equal(e.snapshot().status, 'playing');
-  assert.equal(players.at(-1).src, 'assets/music/arukheea-no-more-quiet-cries.mp3');
-  assert.equal(e.nowPlayingLabel, '♪ No More Quiet Cries — KTD');
+  assert.equal(players.at(-1).src, 'assets/music/arukheea-only-one-left-standing-demo-v1.mp3');
+  assert.equal(e.nowPlayingLabel, '♪ Only One Left Standing — Single 1 — KTD');
 });
 
 test('fiação: HUD tem "tocando agora", index tem o slider/mudo e o CSS tem o estilo', () => {
