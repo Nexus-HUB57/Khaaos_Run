@@ -31,10 +31,13 @@ if (typeof globalThis.document === 'undefined') {
 }
 
 // Baseline medido na main f825ff6b (antes da fusão), seed 555.
+// Atualizado 2026-12-19 (fauna qualidade/presença, veredito Lucas):
+// escultura/textura por espécie + piso de densidade .75 no Low —
+// draws/tris novos medidos na mesma seed; tetos Fase 11 intactos.
 const BASELINE = {
-  low: { draws: 2931, tris: 230665 },
-  medium: { draws: 3057, tris: 269360 },
-  high: { draws: 3120, tris: 303068 },
+  low: { draws: 2964, tris: 240777 },
+  medium: { draws: 3051, tris: 277376 },
+  high: { draws: 3114, tris: 311784 },
 };
 
 for (const tier of ['low', 'medium', 'high']) {

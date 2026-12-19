@@ -689,12 +689,59 @@ const noShadow = (m) => { m.castShadow = false; m.receiveShadow = false; return 
 
 // Smooth shading: flatShading em esfera de poucos segmentos era o
 // "quadriculado" do veredito — corpo de animal é superfície contínua.
+// QUALIDADE 2026-12-19 (veredito Lucas: "qualidade dos animais
+// vergonhosa, tipo Roblox"): a causa medida era superfície lisa de cor
+// chapada — esfera 6x3 facetada, sem textura, perna/pata de papel.
+// Agora: textura procedural própria (pelo/pena/escama, canvas 256,
+// compartilhada, multiplica a cor por vértice), segmentos suaves e
+// escultura por espécie. Fauna inteira custava 5-12k tris/mundo no Low
+// (orçamentos 115-260k): havia folga, faltava acabamento.
+function faunaDetailTexture(kind) {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d'); if (!x) return null;
+  x.fillStyle = '#e8e8e8'; x.fillRect(0, 0, 256, 256);
+  let seed = kind === 'fur' ? 7 : kind === 'feather' ? 13 : 29;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  if (kind === 'fur') {
+    for (let i = 0; i < 5200; i++) {
+      const v = 150 + Math.floor(rnd() * 105);
+      x.strokeStyle = `rgb(${v},${v},${v})`; x.lineWidth = 1;
+      const px = rnd() * 256, py = rnd() * 256, len = 5 + rnd() * 11, a = .5 + rnd() * .5;
+      x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.sin(a) * 2, py + len); x.stroke();
+    }
+  } else if (kind === 'feather') {
+    for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) {
+      const v = 165 + Math.floor(rnd() * 80), cx = col * 32 + (row % 2) * 16, cy = row * 32;
+      x.fillStyle = `rgb(${v},${v},${v})`;
+      x.beginPath(); x.ellipse(cx, cy + 20, 17, 24, 0, 0, Math.PI * 2); x.fill();
+      x.strokeStyle = 'rgba(70,70,70,.55)'; x.lineWidth = 1.4;
+      x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx, cy + 42); x.stroke();
+    }
+  } else {
+    for (let row = 0; row < 10; row++) for (let col = 0; col < 10; col++) {
+      const v = 150 + Math.floor(rnd() * 95), cx = col * 26 + (row % 2) * 13, cy = row * 26;
+      x.fillStyle = `rgb(${v},${v},${v})`;
+      x.beginPath(); x.arc(cx, cy, 15, 0, Math.PI); x.fill();
+      x.strokeStyle = 'rgba(60,60,60,.6)'; x.lineWidth = 1.6;
+      x.beginPath(); x.arc(cx, cy, 15, 0, Math.PI); x.stroke();
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
 const FAUNA_MAT = new THREE.MeshStandardMaterial({
-  vertexColors: true, roughness: .86, metalness: .0,
+  vertexColors: true, roughness: .94, metalness: .0, map: faunaDetailTexture('fur'),
 });
 const FAUNA_WING_MAT = new THREE.MeshStandardMaterial({
-  vertexColors: true, roughness: .7, metalness: .0,
-  side: THREE.DoubleSide,
+  vertexColors: true, roughness: .82, metalness: .0,
+  side: THREE.DoubleSide, map: faunaDetailTexture('feather'),
+});
+const FAUNA_SHELL_MAT = new THREE.MeshStandardMaterial({
+  vertexColors: true, roughness: .62, metalness: .04, map: faunaDetailTexture('scale'),
 });
 
 function mergeFaunaParts(parts) {
@@ -708,11 +755,13 @@ function mergeFaunaParts(parts) {
   const pos = new Float32Array(vCount * 3);
   const nor = new Float32Array(vCount * 3);
   const col = new Float32Array(vCount * 3);
+  const uv = new Float32Array(vCount * 2);
   let vo = 0;
   for (const { geo, color } of prepared) {
     const n = geo.attributes.position.count;
     pos.set(geo.attributes.position.array, vo * 3);
     nor.set(geo.attributes.normal.array, vo * 3);
+    if (geo.attributes.uv) uv.set(geo.attributes.uv.array, vo * 2);
     for (let i = 0; i < n; i++) {
       const jitter = .965 + (((Math.sin((vo + i) * 12.9898) * 43758.5453) % 1 + 1) % 1) * .06;
       col[(vo + i) * 3] = color.r * jitter;
@@ -725,10 +774,12 @@ function mergeFaunaParts(parts) {
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   out.computeBoundingSphere();
   return out;
 }
-const fp = (geo, color, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1 } = {}) => {
+const fp = (geo, color, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, uv = 2 } = {}) => {
+  if (geo.attributes.uv) { const a = geo.attributes.uv.array; for (let i = 0; i < a.length; i++) a[i] *= uv; }
   const m = new THREE.Matrix4()
     .makeRotationFromEuler(new THREE.Euler(rx, ry, rz))
     .scale(new THREE.Vector3(sx, sy, sz));
@@ -740,7 +791,7 @@ const fMesh = (parts, material = FAUNA_MAT) => noShadow(new THREE.Mesh(mergeFaun
 // segmentos por raio: olho/orelha minúsculos não pagam esfera cheia;
 // corpo grande ganha superfície contínua (smooth shading faz o resto)
 const sph = (r, w, h) => new THREE.SphereGeometry(r,
-  w ?? (r < .06 ? 5 : r < .14 ? 5 : 6), h ?? 3);
+  w ?? (r < .05 ? 6 : r < .13 ? 7 : 8), h ?? (r < .05 ? 4 : 5));
 const coneF = (r, h, seg = 5) => new THREE.ConeGeometry(r, h, seg);
 const cylF = (r0, r1, h, seg = 5) => new THREE.CylinderGeometry(r0, r1, h, seg, 1, true);
 const boxF = (w, h, d) => new THREE.BoxGeometry(w, h, d);
@@ -755,34 +806,28 @@ function buildRat(rng) {
   const g = new THREE.Group();
   const fur = '#7a5638', dark = '#3d2817', belly = '#c9ab84', pink = '#c98a7d'; // contraste contra o barro #6e5138 (veredito 2026-12-14: marrom sobre marrom sumia)
   const body = fMesh([
-    fp(sph(.115), fur, { y: .105, sx: .92, sy: .82, sz: 1.72 }),
-    fp(sph(.095), dark, { y: .13, z: -.1, sx: .9, sy: .72, sz: 1.25 }),
-    fp(sph(.085), belly, { y: .07, z: .05, sx: .82, sy: .62, sz: 1.45 }),
+    fp(sph(.13, 7, 5), fur, { y: .135, sx: .9, sy: .92, sz: 1.62 }),
   ]);
   g.add(body);
   const head = new THREE.Group();
   head.add(fMesh([
-    fp(sph(.072), fur, { sx: .88, sy: .85, sz: 1.18 }),
-    fp(coneF(.042, .15, 6), '#7d5a3e', { y: -.018, z: .13, rx: -Math.PI / 2 }),
-    fp(sph(.02), pink, { y: -.018, z: .21 }),
-    fp(sph(.052), pink, { x: -.055, y: .068, z: -.025, sx: .42, sy: 1, sz: .95 }),
-    fp(sph(.052), pink, { x: .055, y: .068, z: -.025, sx: .42, sy: 1, sz: .95 }),
-    fp(sph(.018), '#120d0a', { x: -.052, y: .025, z: .055 }),
-    fp(sph(.018), '#120d0a', { x: .052, y: .025, z: .055 }),
-    // bigodes
-    fp(flatF(.13, .01), '#d8d2c4', { x: -.085, y: -.025, z: .16, ry: .5 }),
-    fp(flatF(.13, .01), '#d8d2c4', { x: .085, y: -.025, z: .16, ry: -.5 }),
+    fp(sph(.072, 7, 5), fur, { sx: .88, sy: .85, sz: 1.18 }),
+    fp(coneF(.042, .15, 5), '#7d5a3e', { y: -.018, z: .13, rx: -Math.PI / 2 }),
+    fp(sph(.052, 5, 4), pink, { x: -.055, y: .068, z: -.025, sx: .42, sy: 1, sz: .95 }),
+    fp(sph(.052, 5, 4), pink, { x: .055, y: .068, z: -.025, sx: .42, sy: 1, sz: .95 }),
+    fp(sph(.018, 5, 4), '#120d0a', { x: -.052, y: .025, z: .055 }),
+    fp(sph(.018, 5, 4), '#120d0a', { x: .052, y: .025, z: .055 }),
   ]));
-  head.position.set(0, .125, .2);
+  head.position.set(0, .155, .21);
   g.add(head);
   const legs = [];
   for (const [z, front] of [[.13, true], [-.15, false]]) {
     const pair = new THREE.Group();
     pair.add(fMesh([
-      fp(cylF(.021, .016, .1, 5), dark, { x: -.065, y: -.045 }),
-      fp(cylF(.021, .016, .1, 5), dark, { x: .065, y: -.045 }),
-      fp(boxF(.035, .018, .075), pink, { x: -.065, y: -.095, z: .025 }),
-      fp(boxF(.035, .018, .075), pink, { x: .065, y: -.095, z: .025 }),
+      fp(cylF(.03, .02, .1, 4), fur, { x: -.068, y: -.03 }),
+      fp(cylF(.03, .02, .1, 4), fur, { x: .068, y: -.03 }),
+      fp(flatF(.035, .08), pink, { x: -.068, y: -.125, z: .03 }),
+      fp(flatF(.035, .08), pink, { x: .068, y: -.125, z: .03 }),
     ]));
     pair.position.set(0, .1, z);
     pair.userData.front = front;
@@ -792,8 +837,6 @@ function buildRat(rng) {
   const tail = new THREE.Group();
   tail.add(fMesh([
     fp(cylF(.014, .011, .17, 5), pink, { y: .015, z: -.085, rx: Math.PI / 2 - .12 }),
-    fp(cylF(.011, .007, .17, 5), '#b87a6e', { y: .035, z: -.245, rx: Math.PI / 2 - .28 }),
-    fp(coneF(.008, .12, 5), '#a96a5e', { y: .065, z: -.38, rx: -Math.PI / 2 + .35 }),
   ]));
   tail.position.set(0, .085, -.19);
   g.add(tail);
@@ -916,39 +959,57 @@ function locustGeometry() {
   ]);
 }
 function buildLocustSwarm(rng) {
-  return buildSwarm(locustGeometry(), 9, rng, 1);
+  return buildSwarm(locustGeometry(), 5, rng, 1);
 }
 
 function buildCroc() {
   const g = new THREE.Group();
-  const hide = priadusPbrMaterial('crocodile-scales');
-  // Reorienta o eixo V da esfera para o comprimento do corpo; mantém as
-  // dimensões canônicas e remove a leitura facetada sem inflar o animal.
-  const bodyGeo = new THREE.SphereGeometry(.3, 14, 10);
-  bodyGeo.rotateX(Math.PI / 2);
-  const body = noShadow(new THREE.Mesh(bodyGeo, hide));
-  body.scale.set(1, .55, 2.1); body.position.y = .16; g.add(body);
-  const jaw = noShadow(new THREE.Mesh(new THREE.SphereGeometry(.11, 10, 6), hide));
-  jaw.scale.set(1, .55, 2.3);
-  jaw.position.set(0, .12, .68); g.add(jaw);
-  for (const s of [-1, 1]) {
-    const eye = noShadow(new THREE.Mesh(new THREE.SphereGeometry(.035, 8, 6), mat('#b08a45', { rough: .28 })));
-    eye.position.set(s * .07, .24, .62); g.add(eye);
-    const pupil = noShadow(new THREE.Mesh(new THREE.SphereGeometry(.012, 6, 4), mat('#17130d', { rough: .22 })));
-    pupil.position.set(s * .07, .24, .652); g.add(pupil);
+  const hide = '#4d5a38', dark = '#333d24', pale = '#8a9168', tooth = '#e8e2cc';
+  const parts = [
+    fp(sph(.3, 12, 8), hide, { y: .17, sx: 1, sy: .58, sz: 2.15, uv: 3 }),
+    fp(sph(.24), dark, { y: .24, z: -.05, sx: .92, sy: .5, sz: 1.9, uv: 3 }),
+    fp(sph(.2), pale, { y: .1, z: .05, sx: .88, sy: .42, sz: 1.85, uv: 3 }),
+    // focinho largo + mandíbula
+    fp(sph(.15), hide, { y: .15, z: .66, sx: .92, sy: .52, sz: 1.55, uv: 3 }),
+    fp(sph(.125), pale, { y: .09, z: .68, sx: .86, sy: .38, sz: 1.5, uv: 3 }),
+    fp(sph(.05), dark, { x: -.055, y: .2, z: .86, sx: .8, sy: .6, sz: 1 }), // narina E
+    fp(sph(.05), dark, { x: .055, y: .2, z: .86, sx: .8, sy: .6, sz: 1 }),
+    // sobrancelha + olho âmbar
+    fp(sph(.055), dark, { x: -.085, y: .26, z: .52, sx: 1, sy: .7, sz: 1.2 }),
+    fp(sph(.055), dark, { x: .085, y: .26, z: .52, sx: 1, sy: .7, sz: 1.2 }),
+    fp(sph(.034), '#c99a3f', { x: -.085, y: .285, z: .55 }),
+    fp(sph(.034), '#c99a3f', { x: .085, y: .285, z: .55 }),
+    fp(sph(.015), '#141008', { x: -.085, y: .3, z: .575, sx: .45, sy: 1.15, sz: .6 }),
+    fp(sph(.015), '#141008', { x: .085, y: .3, z: .575, sx: .45, sy: 1.15, sz: .6 }),
+  ];
+  // dentes aparentes ao longo da mandíbula
+  for (let i = 0; i < 4; i++) for (const sd of [-1, 1]) {
+    parts.push(fp(coneF(.013, .05, 5), tooth,
+      { x: sd * (.105 - i * .005), y: .105, z: .48 + i * .12, rx: Math.PI }));
   }
+  // escamas dorsais em duas fileiras
+  for (let i = 0; i < 5; i++) for (const sd of [-1, 1]) {
+    parts.push(fp(coneF(.045, .11, 5), dark,
+      { x: sd * .085, y: .33 - Math.abs(i - 2) * .014, z: -.42 + i * .23, rx: -.25, uv: 3 }));
+  }
+  // pernas curtas musculosas + pés com dedos (antes: sem pernas, flutuava)
+  for (const [sx, sz] of [[-1, .38], [1, .38], [-1, -.42], [1, -.42]]) {
+    parts.push(
+      fp(sph(.11), hide, { x: sx * .27, y: .13, z: sz, sx: .75, sy: .8, sz: 1.25, uv: 3 }),
+      fp(cylF(.05, .04, .2), dark, { x: sx * .34, y: .07, z: sz + .02, rz: sx * .5, uv: 3 }),
+      fp(sph(.06), dark, { x: sx * .39, y: .03, z: sz + .07, sx: .9, sy: .4, sz: 1.5, uv: 3 }),
+    );
+  }
+  g.add(fMesh(parts, FAUNA_SHELL_MAT));
   const tailParts = [];
   let z = -.52;
   for (let i = 0; i < 3; i++) {
-    const seg = noShadow(new THREE.Mesh(new THREE.ConeGeometry(.14 - i * .035, .4, 6), hide));
-    seg.rotation.x = -Math.PI / 2; seg.position.set(0, .14, z - .14);
+    const seg = fMesh([
+      fp(coneF(.15 - i * .038, .42, 9), hide, { rx: -Math.PI / 2, sx: .85, uv: 3 }),
+      fp(coneF(.04, .1, 5), dark, { y: .1 - i * .02, rx: -.3, uv: 3 }),
+    ], FAUNA_SHELL_MAT);
+    seg.position.set(0, .15, z - .14);
     g.add(seg); tailParts.push(seg); z -= .3;
-  }
-  const ridgeGeo = new THREE.ConeGeometry(.05, .12, 5);
-  for (let i = 0; i < 5; i++) {
-    const ridge = noShadow(new THREE.Mesh(ridgeGeo, hide));
-    ridge.position.set(0, .29, -.42 + i * .21);
-    g.add(ridge);
   }
   g.userData.tailParts = tailParts;
   return g;
@@ -956,20 +1017,31 @@ function buildCroc() {
 
 function buildShark() {
   const g = new THREE.Group();
-  const skin = mat('#54646d', { rough: .55, metal: .12 });
-  const belly = mat('#c9d2d6', { rough: .6 });
-  const body = noShadow(new THREE.Mesh(new THREE.SphereGeometry(.5, 9, 7), skin));
-  body.scale.set(.75, .8, 2.6); g.add(body);
-  const under = noShadow(new THREE.Mesh(new THREE.SphereGeometry(.42, 8, 6), belly));
-  under.scale.set(.7, .5, 2.3); under.position.y = -.12; g.add(under);
-  const dorsal = noShadow(new THREE.Mesh(new THREE.ConeGeometry(.18, .5, 4), skin));
-  dorsal.position.set(0, .42, .1); g.add(dorsal);
-  const tail = noShadow(new THREE.Mesh(new THREE.ConeGeometry(.3, .55, 4), skin));
-  tail.rotation.x = Math.PI / 2.4; tail.position.set(0, .05, -1.25); g.add(tail);
-  for (const s of [-1, 1]) {
-    const fin = noShadow(new THREE.Mesh(new THREE.ConeGeometry(.1, .3, 4), skin));
-    fin.rotation.z = s * 1.9; fin.position.set(s * .38, -.1, .3); g.add(fin);
+  const skin = '#54646d', belly = '#d3dde0', dark = '#39464e';
+  const parts = [
+    fp(sph(.5, 11, 7), skin, { sx: .74, sy: .82, sz: 2.6, uv: 2.5 }),
+    fp(sph(.43), belly, { y: -.13, sx: .68, sy: .55, sz: 2.3, uv: 2.5 }),
+    fp(coneF(.3, .75, 10), skin, { y: .02, z: 1.32, rx: -Math.PI / 2, sx: .82, uv: 2.5 }), // focinho
+    fp(sph(.035), '#0e1418', { x: -.27, y: .06, z: 1.08 }),
+    fp(sph(.035), '#0e1418', { x: .27, y: .06, z: 1.08 }),
+    fp(coneF(.17, .52, 8), dark, { y: .46, z: .08, rx: -.35, sx: .32, uv: 2.5 }), // dorsal
+    fp(coneF(.1, .34, 8), dark, { x: -.4, y: -.14, z: .32, rz: 1.15, sx: .35, uv: 2.5 }),
+    fp(coneF(.1, .34, 8), dark, { x: .4, y: -.14, z: .32, rz: -1.15, sx: .35, uv: 2.5 }),
+  ];
+  for (let i = 0; i < 4; i++) for (const sd of [-1, 1]) { // guelras
+    parts.push(fp(flatF(.02, .3), dark, { x: sd * .345, y: -.02, z: .78 - i * .09, ry: sd * .25, rz: sd * .2 }));
   }
+  for (let i = 0; i < 7; i++) { // dentes triangulares
+    parts.push(fp(coneF(.02, .07, 4), '#eef0e6',
+      { x: (i - 3) * .055, y: -.22, z: 1.42 - Math.abs(i - 3) * .035, rx: Math.PI }));
+  }
+  g.add(fMesh(parts, FAUNA_SHELL_MAT));
+  const tail = fMesh([
+    fp(coneF(.3, .6, 8), dark, { y: .14, rx: .5, sx: .3, uv: 2.5 }),
+    fp(coneF(.2, .42, 8), dark, { y: -.16, rx: Math.PI - .6, sx: .3, uv: 2.5 }),
+  ], FAUNA_SHELL_MAT);
+  tail.position.set(0, .02, -1.32);
+  g.add(tail);
   g.userData.tail = tail;
   return g;
 }
@@ -1080,11 +1152,14 @@ function buildCarrionBird(rng) {
 function buildCanid({ fur, saddle, belly, dark, scale, headParts, bodyPitch = 0, tailParts }) {
   const g = new THREE.Group();
   const body = fMesh([
-    fp(sph(.24, 6, 4), fur, { y: .56, sx: .82, sy: .78, sz: 1.95 }),
-    fp(sph(.21, 6, 4), saddle, { y: .66, z: -.04, sx: .72, sy: .55, sz: 1.72 }),
-    fp(sph(.19), belly, { y: .46, z: .04, sx: .74, sy: .58, sz: 1.6 }),
-    fp(sph(.17), fur, { y: .6, z: .36, sx: .8, sy: .85, sz: 1 }),
-    fp(cylF(.1, .15, .34, 7), fur, { y: .7, z: .48, rx: .72 }),
+    fp(sph(.24), fur, { y: .56, sx: .84, sy: .84, sz: 1.95 }),
+    fp(sph(.215), saddle, { y: .67, z: -.04, sx: .74, sy: .58, sz: 1.72 }),
+    fp(sph(.19), belly, { y: .45, z: .04, sx: .76, sy: .6, sz: 1.6 }),
+    fp(sph(.185), fur, { y: .58, z: .34, sx: .84, sy: .95, sz: 1.05 }), // peito
+    fp(sph(.15), fur, { x: -.13, y: .52, z: -.36, sx: .62, sy: 1.05, sz: 1.35 }), // anca E
+    fp(sph(.15), fur, { x: .13, y: .52, z: -.36, sx: .62, sy: 1.05, sz: 1.35 }),  // anca D
+    fp(sph(.12), saddle, { y: .72, z: .42, sx: .95, sy: .8, sz: .9 }), // juba do pescoço
+    fp(cylF(.105, .155, .36), fur, { y: .7, z: .48, rx: .72 }),
   ]);
   body.rotation.x = bodyPitch;
   g.add(body);
@@ -1096,16 +1171,17 @@ function buildCanid({ fur, saddle, belly, dark, scale, headParts, bodyPitch = 0,
   for (const [sx, sz] of [[-1, .34], [1, .34], [-1, -.36], [1, -.36]]) {
     const leg = new THREE.Group();
     leg.add(fMesh([
-      fp(cylF(.052, .04, .3, 6), fur, { y: -.15 }),
-      fp(cylF(.036, .028, .28, 6), belly, { y: -.42, z: .015 }),
-      fp(flatF(.075, .14), dark, { y: -.59, z: .045 }),
+      fp(sph(.085), fur, { y: -.13, sx: .72, sy: 1.5, sz: 1.05 }), // coxa
+      fp(cylF(.04, .03, .3), fur, { y: -.34, z: .01 }),
+      fp(cylF(.03, .024, .2), belly, { y: -.5, z: .02 }),
+      fp(sph(.045), dark, { y: -.585, z: .055, sx: .85, sy: .45, sz: 1.65 }), // pata
     ]));
     leg.position.set(sx * .145, .58, sz);
     g.add(leg);
     legs.push(leg);
   }
   const tail = new THREE.Group();
-  tail.add(fMesh(tailParts));
+  tail.add(fMesh(tailParts, FAUNA_SHELL_MAT));
   tail.position.set(0, .62, -.46);
   g.add(tail);
   g.userData.tail = tail;
@@ -1212,7 +1288,7 @@ function buildScorpion(rng) {
       );
     }
   }
-  g.add(fMesh(parts));
+  g.add(fMesh(parts, FAUNA_SHELL_MAT));
   // cauda articulada arqueada sobre o dorso + ferrão (télson) — pivô na
   // base p/ o animator erguer no alerta sem descolar do abdômen
   const tail = new THREE.Group();
@@ -1234,26 +1310,36 @@ function buildScorpion(rng) {
   return g;
 }
 
-/** Caranguejo de costão (Arukheea). Corpo achatado + pinças laterais. */
+/** Caranguejo de costão (Arukheea): carapaça segmentada, olhos em
+ * pedúnculo, pinças com dedo móvel e 4 pares de pernas articuladas —
+ * fundido num mesh só (antes: caixas soltas, 7 draws e leitura Roblox). */
 function buildCrab(rng) {
   const g = new THREE.Group();
-  const shell = mat('#c45c3a', { rough: .8 });
-  const dark = mat('#8a3a22', { rough: .85 });
-  const body = noShadow(new THREE.Mesh(new THREE.BoxGeometry(.28, .08, .2), shell));
-  body.position.y = .05; g.add(body);
-  for (const s of [-1, 1]) {
-    const claw = noShadow(new THREE.Mesh(new THREE.BoxGeometry(.08, .05, .16), dark));
-    claw.position.set(s * .18, .06, .08);
-    claw.rotation.y = s * .5;
-    g.add(claw);
-    // pernas laterais simples
-    for (let k = 0; k < 2; k++) {
-      const leg = noShadow(new THREE.Mesh(new THREE.CylinderGeometry(.015, .012, .18, 4), dark));
-      leg.position.set(s * (.12 + k * .04), .03, -.02 - k * .06);
-      leg.rotation.z = s * (.9 + k * .15);
-      g.add(leg);
+  const shell = '#c45c3a', dark = '#8a3a22', pale = '#e0a878';
+  const parts = [
+    fp(sph(.17, 8, 6), shell, { y: .085, sx: 1.25, sy: .5, sz: .95, uv: 3 }),
+    fp(sph(.145, 8, 5), dark, { y: .11, z: -.02, sx: 1.15, sy: .42, sz: .85, uv: 3 }),
+    fp(sph(.1), pale, { y: .05, z: .05, sx: 1.1, sy: .4, sz: .8, uv: 3 }),
+  ];
+  for (const sd of [-1, 1]) {
+    parts.push(
+      fp(cylF(.012, .016, .09, 6), dark, { x: sd * .05, y: .16, z: .13, rx: -.3 }),
+      fp(sph(.026), '#171310', { x: sd * .055, y: .21, z: .155 }),
+      // braço + pinça (palma + dedo fixo/móvel)
+      fp(cylF(.03, .04, .17, 7), shell, { x: sd * .2, y: .07, z: .1, rz: sd * 1.05, ry: sd * -.35, uv: 3 }),
+      fp(sph(.075, 7, 5), dark, { x: sd * .3, y: .075, z: .17, sx: .72, sy: .68, sz: 1.3, uv: 3 }),
+      fp(coneF(.028, .13, 6), pale, { x: sd * .315, y: .07, z: .3, rx: -Math.PI / 2, ry: sd * .14 }),
+      fp(coneF(.024, .115, 6), shell, { x: sd * .275, y: .085, z: .29, rx: -Math.PI / 2, ry: -sd * .32 }),
+    );
+    for (let i = 0; i < 4; i++) {
+      const z = .07 - i * .065;
+      parts.push(
+        fp(cylF(.016, .013, .19, 5), dark, { x: sd * .24, y: .075, z, rz: sd * 1.12, ry: sd * (i - 1.5) * .24, uv: 3 }),
+        fp(cylF(.012, .007, .17, 5), shell, { x: sd * .35, y: .035, z: z + (i - 1.5) * .035, rz: sd * .5, ry: sd * (i - 1.5) * .3, uv: 3 }),
+      );
     }
   }
+  g.add(fMesh(parts, FAUNA_SHELL_MAT));
   g.scale.setScalar(.55 + rng.next() * .18); // ~30 cm de largura
   return g;
 }
@@ -1262,7 +1348,8 @@ function buildWhaleSkeleton(rng) {
   const g = new THREE.Group();
   const bone = mat('#c9c0ac', { rough: .92 });
   // crânio alongado do cetáceo
-  const skull = noShadow(new THREE.Mesh(new THREE.BoxGeometry(.9, .7, 2.1), bone));
+  const skull = noShadow(new THREE.Mesh(new THREE.SphereGeometry(.62, 12, 9), bone));
+  skull.scale.set(.78, .62, 1.85);
   skull.position.y = .5; g.add(skull);
   const snout = noShadow(new THREE.Mesh(new THREE.ConeGeometry(.42, 1.4, 6), bone));
   snout.rotation.x = -Math.PI / 2; snout.position.set(0, .42, 1.7); g.add(snout);
@@ -1270,7 +1357,7 @@ function buildWhaleSkeleton(rng) {
   const ribs = [];
   for (let i = 0; i < 7; i++) {
     const rib = noShadow(new THREE.Mesh(
-      new THREE.TorusGeometry(1.5 - i * .05, .07, 5, 14, Math.PI), bone));
+      new THREE.TorusGeometry(1.5 - i * .05, .07, 5, 11, Math.PI), bone));
     rib.rotation.z = Math.PI / 2;                     // arco vertical
     rib.rotation.y = Math.PI / 2;                     // planos transversais
     rib.position.set(0, .2, .6 - i * .78);            // cauda a partir do crânio
@@ -1304,7 +1391,10 @@ function addContactShadow(body, r = .8) {
 
 export function buildFauna(scene, layout, scenario, q = {}) {
   if (scene.userData.fauna) return scene.userData.fauna;
-  const density = q.dressingFactor ?? 1;
+  // PRESENÇA 2026-12-19 (veredito Lucas: fauna não aparece jogando):
+  // fauna é vida do mundo, não dressing — piso de densidade .9 mesmo
+  // no Low (dressing .7 cortava 30% dos animais no celular fraco).
+  const density = Math.max(q.dressingFactor ?? 1, .75);
   const plan = faunaPlacements(layout, scenario.id, { density });
   const rng = new SeededRng(`${layout.seed}:${layout.scenarioId}:fauna-build`);
   const group = new THREE.Group();
@@ -1371,7 +1461,6 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const body = buildRat(rng);
       body.userData.species = 'rat';
       body.userData.showcase = !!item.showcase;
-      if (item.showcase) addContactShadow(body, .3);
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
       if (item.showcase) attachContactShadow(body, .5);
@@ -1632,7 +1721,6 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const body = buildJackal(rng);
       body.userData.species = 'jackal';
       body.userData.showcase = !!item.showcase;
-      if (item.showcase) addContactShadow(body, .55);
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
       if (item.showcase) attachContactShadow(body, 1.05);
@@ -1669,7 +1757,6 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       const body = buildDog(rng);
       body.userData.species = 'dog';
       body.userData.showcase = !!item.showcase;
-      if (item.showcase) addContactShadow(body, .62);
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
       if (item.showcase) attachContactShadow(body, 1.05);
@@ -1707,7 +1794,6 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       // vitrine marcada: bindGameAnimals exclui showcase — sem a flag o
       // escorpião do primeiro quadro viraria caça da sim e teleportaria
       body.userData.showcase = !!item.showcase;
-      if (item.showcase) addContactShadow(body, .16);
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
       if (item.showcase) attachContactShadow(body, .3);
@@ -1730,7 +1816,6 @@ export function buildFauna(scene, layout, scenario, q = {}) {
       // vitrine marcada (Fase 12.4): bindGameAnimals exclui showcase — sem
       // a flag o caranguejo do primeiro quadro viraria caça da sim
       body.userData.showcase = !!item.showcase;
-      if (item.showcase) addContactShadow(body, .3);
       body.position.set(item.x, groundY(item.x, item.z), item.z);
       group.add(body);
       if (item.showcase) attachContactShadow(body, .55);
