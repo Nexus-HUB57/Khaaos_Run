@@ -23,7 +23,8 @@ test('cadastro: conta nasce recruta, alistamento vira Zheers uma vez só', () =>
   assert.equal(account.name, 'Lucas');
   assert.equal(account.email, 'a@b.com');
   assert.equal(account.rank, 'RECRUTA');
-  assert.equal(nextStep(account, { email: account.email }), 'qg');
+  assert.equal(nextStep(account, { email: account.email }), 'freeze', 'freeze sempre, sessão não pula o ritual');
+  assert.equal(nextStep(null, null), 'freeze');
   const enlisted = enlistAccount(account, 2);
   assert.equal(enlisted.rank, 'ZHEERS');
   assert.equal(enlistAccount(enlisted, 3).enlistedAt, 2);
@@ -97,7 +98,7 @@ test('qg: cards respondem, mundo é escolhível e Barburhen entra', async () => 
   els['#qgWorldSelect'].value = 'Barburhen';
   els['#qgIncursionBtn'].click();
   assert.match(assigned, /scenario=Barburhen/);
-  assert.equal(sessionStore.getItem(PLATFORM_PASSED_KEY), 'Barburhen');
+  assert.equal(JSON.parse(sessionStore.getItem(PLATFORM_PASSED_KEY)).world, 'Barburhen');
 });
 
 test('qg: lançamento só CIGKV; beta=1 libera todos os mundos', async () => {
@@ -108,4 +109,73 @@ test('qg: lançamento só CIGKV; beta=1 libera todos os mundos', async () => {
   const beta = new URLSearchParams('beta=1');
   assert.equal(isBetaTest(beta, null), true);
   assert.equal(qgWorldFor(beta, null, 'Priadus'), 'Priadus');
+});
+
+
+// Regressão 2026-12-19 22:35 BRT (G100 do Lucas): página pulava o
+// login — sessão salva ia direto ao QG e a marca de passagem escondia
+// a plataforma em qualquer reload. Freeze sempre, com continuar/trocar
+// conta; marca é de uso único e só vale no retorno imediato da troca.
+test('freeze sempre: continuar como nome, trocar conta, marca de uso único', async () => {
+  const { bindPlatformEntry, consumePassedMark, PLATFORM_ACCOUNT_KEY, PLATFORM_SESSION_KEY, PLATFORM_PASSED_KEY } =
+    await import('../src/game3d/platformEntry3d.js');
+  assert.equal(consumePassedMark(JSON.stringify({ world: 'CIGKV', at: 1000 }), 'CIGKV', 2000), true);
+  assert.equal(consumePassedMark(JSON.stringify({ world: 'CIGKV', at: 1000 }), 'CIGKV', 99999), false, 'marca velha não vale');
+  assert.equal(consumePassedMark('CIGKV', 'CIGKV', 2000), false, 'marca antiga em texto puro é descartada');
+  assert.equal(consumePassedMark(JSON.stringify({ world: 'Priadus', at: 1000 }), 'CIGKV', 2000), false);
+
+  const html = read('../index.html');
+  assert.match(html, /id="freezeContinue"/);
+
+  const makeEl = (dataset = {}) => {
+    const el = { dataset, textContent: '', value: '', checked: false, listeners: {},
+      classList: { _s: new Set(), add(c) { this._s.add(c); }, toggle(c, on) { on ? this._s.add(c) : this._s.delete(c); }, contains(c) { return this._s.has(c); } },
+      addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
+      click() { for (const fn of this.listeners.click || []) fn({ preventDefault() {} }); } };
+    return el;
+  };
+  const account = { name: 'Lucas Thomaz', email: 'a@b.com', salt: '00', passwordHash: 'ff', rank: 'ZHEERS', xp: 0, guild: null, enlistedAt: 1 };
+  const build = (passed) => {
+    const store = new Map([[PLATFORM_ACCOUNT_KEY, JSON.stringify(account)], [PLATFORM_SESSION_KEY, '{"email":"a@b.com"}']]);
+    const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+    const sessionStore = { _m: new Map(passed ? [[PLATFORM_PASSED_KEY, passed]] : []),
+      getItem(k) { return this._m.get(k) ?? null; }, setItem(k, v) { this._m.set(k, v); }, removeItem(k) { this._m.delete(k); } };
+    const els = {}; const steps = ['opening', 'freeze', 'register', 'login', 'qg', 'enlist'].map((x) => makeEl({ step: x }));
+    const root = makeEl();
+    root.querySelector = (sel) => (els[sel] ||= makeEl());
+    root.querySelectorAll = (sel) => (sel === '[data-step]' ? steps : []);
+    const doc = { querySelector: (sel) => (sel === '#platformEntry' ? root : makeEl()) };
+    const location = { search: '?scenario=CIGKV', href: 'https://gcodegames.top/?scenario=CIGKV', assign() {} };
+    let timerFn = null;
+    const bound = bindPlatformEntry({ doc, storage, sessionStorage: sessionStore, location,
+      setTimeoutFn: (fn) => { timerFn = fn; return 1; }, clearTimeoutFn: () => {} });
+    return { bound, els, root, store, sessionStore, fireOpening: () => timerFn?.() };
+  };
+
+  // Reload comum com sessão salva: abertura → freeze (não QG).
+  const a = build(null);
+  a.fireOpening();
+  assert.equal(a.root.dataset.step, 'freeze');
+  assert.match(a.els['#freezeContinue'].textContent, /CONTINUAR COMO LUCAS THOMAZ/);
+  assert.ok(!a.els['#freezeContinue'].classList.contains('hidden'));
+  assert.ok(a.els['#freezeCta'].classList.contains('hidden'), 'com sessão, cadastro some do freeze');
+  assert.equal(a.els['#freezeLogin'].textContent, 'TROCAR DE CONTA');
+  a.els['#freezeContinue'].click();
+  assert.equal(a.root.dataset.step, 'qg');
+
+  // Trocar de conta encerra a sessão e pede login.
+  const b = build(null);
+  b.fireOpening();
+  b.els['#freezeLogin'].click();
+  assert.equal(b.root.dataset.step, 'login');
+  assert.equal(b.store.has(PLATFORM_SESSION_KEY), false);
+
+  // Marca fresca da troca de mundo: esconde uma vez e é consumida.
+  const c = build(JSON.stringify({ world: 'CIGKV', at: Date.now() }));
+  assert.equal(c.bound, null);
+  assert.equal(c.sessionStore.getItem(PLATFORM_PASSED_KEY), null, 'marca consumida: próximo reload mostra freeze');
+
+  // Marca velha/texto puro não esconde nada.
+  const d = build('CIGKV');
+  assert.ok(d.bound, 'reload com marca antiga mostra a plataforma');
 });
