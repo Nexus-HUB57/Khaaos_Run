@@ -34,10 +34,15 @@ if (typeof globalThis.document === 'undefined') {
 // Atualizado 2026-12-19 (fauna qualidade/presença, veredito Lucas):
 // escultura/textura por espécie + piso de densidade .75 no Low —
 // draws/tris novos medidos na mesma seed; tetos Fase 11 intactos.
+// Atualizado 2026-12-20 (acesso Barburhen, pergunta do Lucas): bunkers e
+// depósitos da estação viraram casca oca habitável (vão real no lugar de
+// caixa sólida + porta pintada) e degraus de plataforma/coreto —
+// baseline pré-fusão −5 draws/−210 tris medidos na mesma seed; pós-fusão
+// Low 2392 draws (teto Fase 11: 2470, sem re-pin).
 const BASELINE = {
-  low: { draws: 2964, tris: 240777 },
-  medium: { draws: 3051, tris: 277376 },
-  high: { draws: 3114, tris: 311784 },
+  low: { draws: 2959, tris: 240567 },
+  medium: { draws: 3046, tris: 277166 },
+  high: { draws: 3109, tris: 311574 },
 };
 
 for (const tier of ['low', 'medium', 'high']) {

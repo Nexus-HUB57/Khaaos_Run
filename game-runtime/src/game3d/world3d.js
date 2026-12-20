@@ -672,7 +672,7 @@ function buildFacades(scene, layout, shellSet = null, scenarioId = 'CIGKV') {
   const rng = new SeededRng(`${layout.seed}:facades`);
   const facades = new THREE.Group();
   for (const s of layout.structures) {
-    const details = facadeDetails(s);
+    const details = facadeDetails(s, { doorFace: shellSet?.get?.(s)?.door?.face ?? null });
     if (!details.length) continue;
     const shelled = shellSet?.has(s) ?? false;
     const host = new THREE.Group();

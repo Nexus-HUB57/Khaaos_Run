@@ -1531,6 +1531,28 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   const mud = M('#6e5138', { rough: 1 });              // P1.2 — barro rachado
   const woodDark = M('#6b4a2f', { rough: .95 });
   const counts = { coolingTowers: 0, smokestacks: 0, pipeBridges: 0, bandstand: 0, dryLake: 0, railwayStation: 0, tanks: 0, bunkers: 0, vitrineStation: 0, vitrineBandstand: 0, vitrineDryLake: 0, vitrineBenches: 0, vitrineTank: 0, vitrineBunker: 0, vitrineSkeleton: 0, vitrineBurntCar: 0, vitrineCorpses: 0, vitrineDeadTrees: 0, vitrineMoss: 0, vitrineGrass: 0, vitrineCracks: 0, vitrineRubble: 0 };
+  // Casca oca habitável (auditoria de acesso 2026-12-20): paredes com vão
+  // de porta REAL na face local +z — mesma geometria dos colliders SSOT
+  // (colliders3d bunkerAt/stationDepotAt). Interior escuro legível.
+  const hollowWalls = (parent, { w, d, h, yBase = 0, mat, doorW = 1.8, doorH = 2.0 }) => {
+    const t = 0.4, seg = (w - doorW) / 2;
+    const geos = [];
+    const wall = (bw, bh, bd, x, y, z) => geos.push(new THREE.BoxGeometry(bw, bh, bd).translate(x, yBase + y, z));
+    wall(w, h, t, 0, h / 2, -d / 2 + t / 2);
+    wall(t, h, d, -w / 2 + t / 2, h / 2, 0);
+    wall(t, h, d, w / 2 - t / 2, h / 2, 0);
+    wall(seg, h, t, -doorW / 2 - seg / 2, h / 2, d / 2 - t / 2);
+    wall(seg, h, t, doorW / 2 + seg / 2, h / 2, d / 2 - t / 2);
+    wall(doorW, h - doorH, t, 0, doorH + (h - doorH) / 2, d / 2 - t / 2);
+    const shell = new THREE.Mesh(mergeGeometries(geos), mat); shell.castShadow = true; shell.receiveShadow = true; parent.add(shell);
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(w - 0.4, 0.08, d - 0.4), M('#3a3f3a', { rough: 1 }));
+    floor.position.set(0, yBase + 0.04, 0); parent.add(floor);
+  };
+  const stepBoxes = (parent, list, mat) => {
+    const geos = list.map(([x, y, z, w, h, d]) => new THREE.BoxGeometry(w, h, d).translate(x, y, z));
+    const m = new THREE.Mesh(mergeGeometries(geos), mat); m.name = 'barburhen-access-step';
+    m.castShadow = true; m.receiveShadow = true; parent.add(m);
+  };
   // torres de resfriamento (cintura hiperbólica aproximada em 3 segmentos)
   for (let i = 0; i < 2; i++) {
     const s = ringSpot(rng, 1.4, S);
@@ -1621,6 +1643,11 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   bsMoss.position.y = 0.85;
   bsMoss.name = 'barburhen-bandstand-moss';
   bandstand.add(bsBase, bsMoss);
+  { // degraus de entrada andando (collider SSOT bandstandAt, face do spawn)
+    const rot = Math.atan2(scenario.playerSpawn.x - (-98 * S), scenario.playerSpawn.z - 97 * S);
+    const steps = new THREE.Group(); steps.rotation.y = rot; bandstand.add(steps);
+    stepBoxes(steps, [[0, 0.17, 5.35, 2.2, 0.34, 0.9], [0, 0.335, 4.8, 2.2, 0.67, 0.9]], M('#8a8578', { rough: .95 }));
+  }
   const colGeo = new THREE.CylinderGeometry(0.18, 0.24, 5.2, 6);
   const fallenAngle = (2 / 6) * Math.PI * 2; // coluna i === 2 — a tombada
   for (let i = 0; i < 6; i++) {
@@ -1720,8 +1747,10 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   // plataforma (leste–oeste) + edifício da estação + caixa d'água
   const platform = new THREE.Mesh(new THREE.BoxGeometry(36, 1, 6), M('#8d8578', { rough: .95 }));
   platform.position.set(0, 0.5, 7);
-  const depot = new THREE.Mesh(new THREE.BoxGeometry(10, 4, 5.5), M('#7a7568', { rough: .9 }));
-  depot.position.set(-13, 3, 7);
+  const depot = new THREE.Group(); depot.position.set(-13, 0, 7);
+  hollowWalls(depot, { w: 10, d: 5.5, h: 4, yBase: 1, mat: M('#7a7568', { rough: .9 }), doorH: 2.2 });
+  stepBoxes(station, [-13, 10].flatMap((sx) => [[sx, 0.17, 11.15, 3, 0.34, 0.9], [sx, 0.335, 10.45, 3, 0.67, 0.9]]),
+    M('#8d8578', { rough: .95 }));
   const depotRoof = new THREE.Mesh(frustumPrism({ wB: 10.6, wT: 3, lB: 6.1, lT: 2, h: 1.4 }), rust);
   depotRoof.position.set(-13, 5.0, 7); // base no topo do depósito
   const waterTank = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 4.5, 12), rust);
@@ -1814,15 +1843,12 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
     bunker.name = 'barburhen-bunker';
     bunker.position.set(bx, 0, bz);
     rng.next(); bunker.rotation.y = brot; // consome rng histórico; visual = collider SSOT
-    const body = new THREE.Mesh(new THREE.BoxGeometry(8, 2.6, 5.5), concrete);
-    body.position.y = 1.3;
+    hollowWalls(bunker, { w: 8.6, d: 6.0, h: 2.6, mat: concrete });
     const roof = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.5, 6.0), M('#7a7568', { rough: .95 }));
     roof.position.y = 2.85;
-    const door = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.0, 0.3), M('#24282c', { rough: 1 }));
-    door.position.set(0, 1.0, 2.8);
     const bunkerMoss = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.14, 0.9), moss);
     bunkerMoss.position.set(0, 3.14, 2.6);
-    bunker.add(body, roof, door, bunkerMoss);
+    bunker.add(roof, bunkerMoss);
     heroes.add(bunker);
     counts.bunkers++;
   });
@@ -1920,15 +1946,19 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   canopyMoss.rotation.x = 0.16;
   vStation.add(canopy, canopyMoss);
   // depot (edifício da estação) com telhado, vão escuro e banda de musgo
-  const vDepot = new THREE.Mesh(new THREE.BoxGeometry(11, 4, 5), M('#7a7568', { rough: .9 }));
-  vDepot.position.set(-8, 2, 0.5);
+  const vDepot = new THREE.Group(); vDepot.position.set(-8, 0, 0.5);
+  hollowWalls(vDepot, { w: 11, d: 5, h: 4.1, mat: M('#7a7568', { rough: .9 }), doorH: 2.2 });
   const vDepotRoof = new THREE.Mesh(frustumPrism({ wB: 11.6, wT: 3, lB: 5.6, lT: 2, h: 1.5 }), rust);
   vDepotRoof.position.set(-8, 4.0, 0.5); // base no topo do depósito
-  const vDepotDoor = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.6, 0.25), M('#24282c', { rough: 1 }));
-  vDepotDoor.position.set(-8, 1.3, 3.05);
-  const vDepotMoss = new THREE.Mesh(new THREE.BoxGeometry(11.1, 0.8, 5.1), moss);
-  vDepotMoss.position.set(-8, 0.4, 0.5);
-  vStation.add(vDepot, vDepotRoof, vDepotDoor, vDepotMoss);
+  // musgo na base sem selar o vão da porta (dois trechos laterais)
+  for (const mx of [-11.2, -4.8]) {
+    const vDepotMoss = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.8, 0.3), moss);
+    vDepotMoss.position.set(mx, 0.4, 3.05);
+    vStation.add(vDepotMoss);
+  }
+  vStation.add(vDepot, vDepotRoof);
+  stepBoxes(vStation, [-8, 12].flatMap((sx) => [[sx, 0.17, 9.15, 3, 0.34, 0.9], [sx, 0.335, 8.45, 3, 0.67, 0.9]]),
+    M('#8d8578', { rough: .95 }));
   // torre de controle (leitura próxima da torre norte): fuste + cabine +
   // vidro + telhado + antena + farol verde-ácido
   const vShaft = new THREE.Mesh(new THREE.BoxGeometry(3.4, 9.5, 3.4), concrete);
@@ -1999,6 +2029,7 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   vbMoss.position.y = 0.75;
   vbMoss.name = 'barburhen-vitrine-bandstand-moss';
   vBandstand.add(vbBase, vbMoss);
+  stepBoxes(vBandstand, [[0, 0.15, 4.7, 2.2, 0.31, 0.9], [0, 0.3, 4.15, 2.2, 0.6, 0.9]], stone);
   const vbColGeo = new THREE.CylinderGeometry(0.16, 0.21, 4.4, 6);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
@@ -2159,15 +2190,12 @@ function marksBarburhen(group, scene, scenario, rng, hazard, dressingFactor = 1)
   const bunkerPos = at(92, -16); // (17,56)
   vBunker.position.set(bunkerPos.x, 0, bunkerPos.z);
   vBunker.rotation.y = faceSpawn(bunkerPos.x, bunkerPos.z);
-  const vbBody = new THREE.Mesh(new THREE.BoxGeometry(8, 2.6, 5.5), concrete);
-  vbBody.position.y = 1.3;
+  hollowWalls(vBunker, { w: 8.6, d: 6.0, h: 2.6, mat: concrete });
   const vbRoofSlab = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.5, 6), M('#7a7568', { rough: .95 }));
   vbRoofSlab.position.y = 2.85;
-  const vbDoor = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2, 0.3), M('#24282c', { rough: 1 }));
-  vbDoor.position.set(0, 1, 2.8);
   const vbBunkerMoss = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.14, 0.9), moss);
   vbBunkerMoss.position.set(0, 3.14, 2.6);
-  vBunker.add(vbBody, vbRoofSlab, vbDoor, vbBunkerMoss);
+  vBunker.add(vbRoofSlab, vbBunkerMoss);
   vitrine.add(vBunker);
   counts.vitrineBunker++;
 

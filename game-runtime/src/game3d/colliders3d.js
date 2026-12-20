@@ -502,11 +502,42 @@ export function deriveSolidColliders(layout, scenario) {
     rectIn('hero', 'tank', f, 0, 0, 5.2, 3.0, 0, 1.65);
     circleIn('hero', 'tankTurret', f, 0, 0, 1.3, 1.55, 2.5);
   };
-  const bunkerAt = (x, z, rot) => addRect('hero', 'bunker', x, z, 8.6, 6.0, rot, 0, 3.15);
+  // Bunker HABITÁVEL (auditoria de acesso Barburhen 2026-12-20): era caixa
+  // sólida com porta pintada — interior inacessível. Agora paredes ocas com
+  // vão real na face da porta visual (local +z, 1,8 m), verga e laje pisável;
+  // mesma pegada 8,6×6,0 e mesma altura 3,15 (marco não encolhe).
+  const bunkerAt = (x, z, rot) => {
+    const f = { x, z, rot };
+    rectIn('hero', 'bunker', f, 0, -2.8, 8.6, 0.4, 0, 2.6);            // fundo
+    rectIn('hero', 'bunker', f, -4.1, 0, 0.4, 6.0, 0, 2.6);           // lateral E
+    rectIn('hero', 'bunker', f, 4.1, 0, 0.4, 6.0, 0, 2.6);            // lateral D
+    rectIn('hero', 'bunker', f, -2.6, 2.8, 3.4, 0.4, 0, 2.6);         // frente E do vão
+    rectIn('hero', 'bunker', f, 2.6, 2.8, 3.4, 0.4, 0, 2.6);          // frente D do vão
+    rectIn('hero', 'bunker', f, 0, 2.8, 1.8, 0.4, 2.0, 2.6);          // verga
+    rectIn('hero', 'bunker', f, 0, 0, 8.6, 6.0, 2.6, 3.15);           // laje
+    floorIn('hero', 'bunkerRoof', f, 0, 0, 8.6, 6.0, 3.15);
+  };
+  // Depósito da estação HABITÁVEL: paredes ocas sobre a plataforma (piso
+  // y=1), vão de porta 1,8 m na face dos trilhos (local +z); mesma pegada.
+  const stationDepotAt = (f, cx, cz, w, d, yBase, yTop, kind) => {
+    const t = 0.35, hw = w / 2, hd = d / 2;
+    rectIn('hero', kind, f, cx, cz - hd + t / 2, w, t, yBase, yTop);
+    rectIn('hero', kind, f, cx - hw + t / 2, cz, t, d, yBase, yTop);
+    rectIn('hero', kind, f, cx + hw - t / 2, cz, t, d, yBase, yTop);
+    const seg = (w - 1.8) / 2;
+    rectIn('hero', kind, f, cx - 0.9 - seg / 2, cz + hd - t / 2, seg, t, yBase, yTop);
+    rectIn('hero', kind, f, cx + 0.9 + seg / 2, cz + hd - t / 2, seg, t, yBase, yTop);
+    rectIn('hero', kind, f, cx, cz + hd - t / 2, 1.8, t, yBase + 2.2, yTop); // verga
+    rectIn('hero', kind, f, cx, cz, w, d, yTop, yTop + 0.3);                 // teto
+  };
   const bandstandAt = (x, z, baseR, baseY, colR, colH) => {
     const f = { x, z, rot: faceSpawn(x, z) };
     floorCircleIn('hero', 'bandstandBase', f, 0, 0, baseR, baseY);
     addCircle('hero', 'bandstandBaseSide', x, z, baseR, 0, Math.max(0.2, baseY - 0.5));
+    // degrau de entrada andando (base 0,9–1,0 m era só vault): dois pisos
+    // de 0,33/0,66 na face voltada ao spawn (local +z do frame)
+    floorIn('hero', 'bandstandStep', f, 0, baseR + 0.85, 2.2, 0.9, baseY * 0.34);
+    floorIn('hero', 'bandstandStep', f, 0, baseR + 0.3, 2.2, 0.9, baseY * 0.67);
     for (let i = 0; i < 7; i++) {
       const t = i / 8 * Math.PI * 2;
       circleIn('hero', 'bandstandColumn', f, Math.cos(t) * colR, Math.sin(t) * colR, 0.24, baseY, baseY + colH);
@@ -765,7 +796,12 @@ export function deriveSolidColliders(layout, scenario) {
       const f = { x: 0, z: -195 * S, rot: 0 };
       rectIn('hero', 'railwayShaft', f, 0, 0, 4, 4, 0, 12);
       floorIn('hero', 'railwayPlatform', f, 0, 7, 36, 6, 1.0);
-      rectIn('hero', 'railwayDepot', f, -13, 7, 10, 5.5, 0, 4.2);
+      // degraus andando p/ a plataforma (1,0 m era só vault) nas duas pontas
+      for (const sx of [-13, 10]) {
+        floorIn('hero', 'railwayStep', f, sx, 11.15, 3, 0.9, 0.34);
+        floorIn('hero', 'railwayStep', f, sx, 10.45, 3, 0.9, 0.67);
+      }
+      stationDepotAt(f, -13, 7, 10, 5.5, 1.0, 5.0, 'railwayDepot');
       circleIn('hero', 'railwayWaterTank', f, 14, 7, 2.25, 0, 5.6);
       rectIn('hero', 'railwayZex', f, 8, 7, 0.54, 0.54, 1.0, 3.3);
     }
@@ -779,8 +815,12 @@ export function deriveSolidColliders(layout, scenario) {
     { // vitrine: estação visitável
       const p = at(62, -4), f = { x: p.x, z: p.z, rot: faceSpawn(p.x, p.z) };
       floorIn('hero', 'vitrineStationPlatform', f, 0, 5, 30, 6, 1.0);
+      for (const sx of [-8, 12]) {
+        floorIn('hero', 'vitrineStationStep', f, sx, 9.15, 3, 0.9, 0.34);
+        floorIn('hero', 'vitrineStationStep', f, sx, 8.45, 3, 0.9, 0.67);
+      }
       for (const x of [-12.5, -7.5, -2.5, 2.5, 7.5, 12.5]) circleIn('hero', 'vitrineStationPost', f, x, 7.2, 0.14, 1.0, 4.45);
-      rectIn('hero', 'vitrineStationDepot', f, -8, 0.5, 11, 5, 0, 4.1);
+      stationDepotAt(f, -8, 0.5, 11, 5, 0, 4.1, 'vitrineStationDepot');
       rectIn('hero', 'vitrineStationShaft', f, 10.5, -1, 3.4, 3.4, 0, 9.6);
       circleIn('hero', 'vitrineStationTank', f, 14.8, 4.5, 2.05, 2.7, 6.6);
       for (const [lx, lz] of [[13.6, 3.4], [16, 3.4], [13.6, 5.6], [16, 5.6]]) rectIn('hero', 'vitrineStationTankLeg', f, lx, lz, 0.26, 0.26, 0, 2.8);
@@ -1011,10 +1051,12 @@ export function deriveSolidColliders(layout, scenario) {
   (layout.interiorSpots ?? []).forEach((spot, idx) => {
     if (!spot || spot.mezzanine || !blockedInterior(spot.x, spot.z, 0.05)) return;
     const s = layout.structures?.[spot.index];
-    for (const ring of [0.6, 1.0, 1.4, 1.8, 2.2, 2.6, 3.0, 3.6]) {
+    // anéis até 6 m + varredura fina: mobília com circulação garantida
+    // (acesso 2026-12-20) pode cercar o spot a >3,6 m do ponto livre
+    for (const ring of [0.6, 1.0, 1.4, 1.8, 2.2, 2.6, 3.0, 3.6, 4.2, 4.8, 5.4, 6.0]) {
       let done = false;
-      for (let k = 0; k < 16 && !done; k++) {
-        const a = (k / 16) * Math.PI * 2 + idx * 0.41;
+      for (let k = 0; k < 24 && !done; k++) {
+        const a = (k / 24) * Math.PI * 2 + idx * 0.41;
         const x = spot.x + Math.cos(a) * ring, z = spot.z + Math.sin(a) * ring;
         if (blockedInterior(x, z, 0.15)) continue;
         if (s) {
