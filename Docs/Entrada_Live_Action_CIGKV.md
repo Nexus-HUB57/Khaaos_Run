@@ -2,23 +2,33 @@
 
 Decisão de Lucas (2026-12-19 13:52 BRT): o Zu atual, com bonecos amadores
 sem realismo, estraga a entrada. Entrada padrão em live action por mundo,
-sem o jogador em cena; cenas repetidas não são problema — ingressa uma vez
-por mundo, morreu Game Over. O que importa é da chegada para frente.
+sem o jogador em cena como protagonista; cenas repetidas não são problema —
+ingressa uma vez por mundo, morreu Game Over. O que importa é da chegada
+para frente. Refinamento de Lucas (2026-12-20 08:03 BRT), após ver o
+primeiro vídeo no G100 (gráfico muito bom, mas curto/sem sentido): "só
+faltou o acidente e os Zheers desembarcando ou saltando". O grupo genérico
+de Zheers entra em cena de costas/silhueta — o jogador continua não
+aparecendo como protagonista.
 
 ## Primeira cena: CIGKV (cartão de visita)
 
-Roteiro-base (7–10 s, repetido a cada ingresso no CIGKV):
+Roteiro (10 s, repetido a cada ingresso no CIGKV):
 
-1. Plano de abertura: trem do Zu chegando à vila militar abandonada, dia
-   claro com poças e lama (clima travado do CIGKV), escala e som antes de
-   qualquer explicação. Nenhum jogador, nenhum boneco em cena.
-2. O mundo se revela: casas pastéis de oficiais, rua de terra com poças,
-   torre de vigia e o vale/mirante com a placa-bandeira KR ao fundo.
-3. Voz do Caos (inglês oficial, Marechal) nomeia o mundo e o perigo em uma
-   frase; KTD do CIGKV ("Pressure Speaks") sobe por baixo.
-4. Corte seco para o primeiro quadro jogável, na mesma direção da cena —
-   spawn legível, estrutura-assinatura no quadro sem girar a câmera, HUD
-   clean presente. Da chegada para frente é o jogador.
+1. 0–2 s: trem do Zu entrando na vila militar abandonada, dia claro com
+   poças e lama (clima travado do CIGKV), casas pastéis de oficiais.
+2. 2–4 s: o acidente do Zu acontece — freada brusca/descarrilamento
+   parcial, faíscas, poeira e lama levantando; o trem para torto na rua
+   de terra. É o evento do Zu materializado na cena padrão, sem mudar a
+   mecânica do evento aleatório no ring.
+3. 4–7 s: as portas abrem e os Zheers desembarcam/saltam do vagão —
+   grupo de costas/silhueta, sem protagonista identificado, caindo na
+   lama e se espalhando.
+4. 7–9 s: avanço pela rua de terra, torre de vigia e placa-bandeira KR
+   ao fundo, vale/mirante no horizonte. Voz do Caos (inglês oficial,
+   Marechal) por cima, sem corte no fim da frase.
+5. 9–10 s: corte seco para o primeiro quadro jogável, na mesma direção
+   da cena — spawn legível, estrutura-assinatura no quadro sem girar a
+   câmera, HUD clean presente. Da chegada para frente é o jogador.
 
 ## O que não muda
 
@@ -45,10 +55,14 @@ Roteiro-base (7–10 s, repetido a cada ingresso no CIGKV):
 Infraestrutura do player de cena (`liveActionEntry3d.js`, chunk leve
 `game-bootstrap`, ligado no `startMatch`) entrou antes do asset. Em
 2026-12-19 22:36 BRT Lucas aprovou gerar 1 vídeo da cena do CIGKV pelo
-roteiro acima; o asset pousou em
+roteiro então vigente; o asset pousou em
 `game-runtime/public/assets/video/cigkv-entry-live-action.mp4`
 (960×540, 10 s, ~1,3 MB, sem áudio — Voz do Marechal por cima) com
 poster `cigkv-entry-poster.jpg`, e o manifesto declara
 `videoApproved: true`. Mundo sem asset aprovado segue no fallback
 cartão cinematográfico + Voz do Caos; nenhum vídeo substituto é
-fabricado sem aprovação de Lucas.
+fabricado sem aprovação de Lucas. Em 2026-12-20 08:01 BRT Lucas aprovou
+refazer 1 vídeo de 10 s mostrando os Zheers chegando ao CIGKV e, às
+08:03 BRT, refinou: acidente do Zu + Zheers desembarcando/saltando, no
+mesmo padrão gráfico aprovado. O asset refeito substituiu o anterior no
+mesmo caminho (960×540, 10,0 s, ~1,3 MB, sem áudio) com poster novo.
