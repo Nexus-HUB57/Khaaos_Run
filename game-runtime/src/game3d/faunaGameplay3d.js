@@ -255,9 +255,11 @@ export function stepFauna(state, dt, {
       ga._telegraphCd = 3;
     }
     if ((ga._telegraphCd ?? 0) > 0) ga._telegraphCd -= dt;
-    // predador: micro-dano contínuo + fear (o chamador aplica o dano)
+    // predador: mordida por contato (biteDamage, canídeos de Barburhen) ou
+    // micro-dano contínuo legado (predatorDamage×dt, jacaré) + fear
     if (ga.brain.predatorContact && target && ga.brain.profile.predator) {
-      const dmg = (ga.brain.profile.predatorDamage ?? 0) * dt;
+      const dmg = ga.brain.profile.biteDamage
+        ?? (ga.brain.profile.predatorDamage ?? 0) * dt;
       if (dmg > 0) {
         events.push({
           type: 'predatorDamage', id: ga.id, species: ga.species,

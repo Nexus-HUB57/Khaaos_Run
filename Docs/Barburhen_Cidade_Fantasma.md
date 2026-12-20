@@ -235,3 +235,30 @@ mesmo sintoma por caminhos opostos (escala × proximidade), a
 reconciliação decide pelo veredito do aparelho, não pela ordem de
 merge — e registra a decisão para o contrato substituído não voltar
 como "correção" numa frente futura.
+
+## Auditoria end to end 2026-12-20 — famintos e perigosos + sinalização canônica
+
+Missão do Lucas: "cada detalhe característico presente, cidade fantasma
+assustadora e sombria, animais famintos e perigosos pelo caminho" +
+auditoria contra o cânone. Gaps achados e corrigidos na mesma frente:
+
+- **Cão raivoso e chacal nunca mordiam** (`predator` era só
+  jacaré/tubarão) — o "dano do cão" deixado para fase posterior entrou:
+  stalk telegrafado (cão 1,0 s, chacal 1,5 s observando) → strike →
+  mordida real no contato (cão 6, chacal 4) + fear. Tiro perto quebra a
+  caçada (pânico → fuga); ferimento atrai o canídeo faminto. Paridade
+  online automática pela SSOT `faunaGameplay3d` (vale ao vivo após
+  restart do backend na VPS).
+- **Sinalização canônica imperceptível**: após o emblema oficial (#626),
+  hospital/delegacia/shopping saqueado/farmácia liam iguais a prédio
+  genérico. Placa canônica = nome do cânone + emblema oficial
+  (`canonicalSignTexture`), envelhecida; escrita não aprovada segue
+  substituída pelo emblema.
+
+Inventário conferido presente (seed 555): 8 spawns só no Industrial,
+2 hospitais, 3 delegacias, 10 snipers, 5 tanques, 2 bunkers, 15 ZEX
+nos 4 setores, coreto com coluna tombada, lago seco, estação ao norte,
+chuva ácida só fora da Safe Zone, fauna canônica completa no ring.
+Decisões abertas nomeadas (não alteradas em silêncio): gaivota em
+Barburhen, mosca de carniça, corvo só em áudio, luz do ZEX azul×verde,
+Single 1 "Legacy in the Ruins" fora do repo.

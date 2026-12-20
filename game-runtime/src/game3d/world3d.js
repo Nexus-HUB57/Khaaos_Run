@@ -34,7 +34,7 @@ import {
   concreteMaterial, metalMaterial, groundMaterial, asphaltMaterial,
   windowsTexture, crateTexture, grassBladeTexture, cloudTexture,
   roadMaterial, sidewalkMaterial, crosswalkTexture, barrelMaterial, wornPlazaMaterial,
-  sandbagMaterial, palletMaterial, signTexture, mountainTexture, contactShadowTexture,
+  sandbagMaterial, palletMaterial, signTexture, canonicalSignTexture, mountainTexture, contactShadowTexture,
   biomeSurfaceProfile, weatheredFamily, weatheredTint, weatheredVariantIndex, scaleBoxUVs,
   trafficConeMaterial, surfaceGrainTexture,
 } from './textures3d.js';
@@ -588,7 +588,11 @@ function buildRoads(scene, layout, scenarioId = 'CIGKV') {
 // ---------- Fase 6 — fachadas detalhadas (decoro SEM colliders) ----------
 // Fase 23 — estruturas com casca (interiors3d) têm porta REAL: a porta pintada
 // da fachada é pulada; ruínas (paredes quebradas) também não recebem janelas.
-const KIND_SIGN = { barrack: 'ARMAMENTO', hangar: 'PROVING', warehouse: 'SUPRIMENTOS', building: 'CIVIC', depot: 'MUNIÇÃO', ruin: 'RUÍNA', pavilion: 'QUIOSQUE', tower: 'TORRE', hospital: 'HOSPITAL', police: 'DELEGACIA', sniper: 'SNIPER' };
+// Sinalização canônica (auditoria Barburhen E2E 2026-12-20): só o
+// inventário do cânone ganha nome na placa — sempre com o emblema oficial
+// (canonicalSignTexture). Escrita não aprovada segue substituída pelo
+// emblema (regra fundamental Lucas 2026-12-19, correção #626).
+const CANONICAL_FACADE_SIGN = { hospital: 'HOSPITAL', police: 'DELEGACIA' };
 const _winMatsByKind = new Map();
 function windowBandMaterials(scenarioId = 'CIGKV', anchorKey = '') {
   const broken = scenarioId === 'Barburhen'; // cidade fantasma: sem janela acesa
@@ -690,9 +694,15 @@ function buildFacades(scene, layout, shellSet = null, scenarioId = 'CIGKV') {
         m = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h), windowBandMaterials(scenarioId, `${s.kind}:${s.x}:${s.z}`)[bucket]);
         place(m, d.face, d.u, y, s, .08);
       } else if (d.kind === 'sign') {
-        m = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h),
-          new THREE.MeshBasicMaterial({ map: signTexture(), toneMapped: false }));
-        m.name = 'kr-emblema-sign'; m.userData.krLogoSign = true; // placa = emblema oficial
+        const canonLabel = CANONICAL_FACADE_SIGN[s.canonicalType];
+        m = new THREE.Mesh(
+          new THREE.PlaneGeometry(canonLabel ? d.w * 1.45 : d.w, d.h),
+          new THREE.MeshBasicMaterial({
+            map: canonLabel ? canonicalSignTexture(canonLabel) : signTexture(),
+            toneMapped: false,
+          }));
+        m.name = canonLabel ? `barburhen-sign-${canonLabel}` : 'kr-emblema-sign';
+        m.userData.krLogoSign = true; // placa carrega o emblema oficial
         place(m, d.face, d.u, y, s, .12);
       } else if (d.kind === 'ac') {
         m = new THREE.Mesh(new THREE.BoxGeometry(d.w, d.h, d.d), acM);

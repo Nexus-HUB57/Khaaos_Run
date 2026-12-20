@@ -72,20 +72,33 @@ export const SPECIES_AI = Object.freeze({
   }),
   // F48 — chacal (W1 Barburhen): canídeo nervoso da carniça urbana — vasculha
   // longe do jogador (investigate/boldness alto) mas foge RÁPIDO em grupo.
+  // Barburhen E2E (Lucas 2026-12-20: "animais famintos e perigosos pelo
+  // caminho"): o chacal FAMINTO caça — stalk telegrafado longo (observa
+  // antes do bote, assombração #620) e mordida real no contato. Tiro perto
+  // ou ferimento quebra a caçada (panic → flee): perigoso, não injusto.
   jackal: Object.freeze({
-    role: 'scavenger', hearing: 1.15,
-    baseSpeed: 2.9, fleeSpeed: 5.2, fearRadius: 15, homePull: 0.3,
-    idleMin: 0.4, idleMax: 1.8, states: ['idle', 'wander', 'flee', 'investigate'],
+    role: 'scavenger', hearing: 1.15, telegraph: 1.5,
+    baseSpeed: 2.9, fleeSpeed: 5.2, huntSpeed: 4.4, fearRadius: 15,
+    huntRadius: 17, homePull: 0.3,
+    idleMin: 0.4, idleMax: 1.8,
+    states: ['idle', 'wander', 'flee', 'investigate', 'stalk', 'strike'],
     boldness: 0.42, huntable: true, groupFlee: true,
+    predator: true, biteDamage: 4, predatorFear: 0.35,
   }),
   // F66 — cão raivoso (W1 Barburhen, DOCX "Plus −: cães raivosos"): territorial
   // e OUSADO — boldness acima do chacal (investiga o jogador de longe e manda
   // alerta em vez de fugir; só recua com passada direta bem perto).
+  // Barburhen E2E (2026-12-20): raivoso morde — o dano do cão que o doc da
+  // cidade fantasma deixou "para fase posterior" entra agora: stalk curto
+  // telegrafado + mordida de 6 no contato, denúncia dedo-duro mantida.
   dog: Object.freeze({
-    role: 'territorial', hearing: 1.35, signal: 1,
-    baseSpeed: 2.4, fleeSpeed: 5.8, fearRadius: 11, homePull: 0.34,
-    idleMin: 0.3, idleMax: 1.4, states: ['idle', 'wander', 'flee', 'investigate'],
+    role: 'territorial', hearing: 1.35, signal: 1, telegraph: 1.0,
+    baseSpeed: 2.4, fleeSpeed: 5.8, huntSpeed: 4.8, fearRadius: 11,
+    huntRadius: 19, homePull: 0.34,
+    idleMin: 0.3, idleMax: 1.4,
+    states: ['idle', 'wander', 'flee', 'investigate', 'stalk', 'strike'],
     boldness: 0.58, huntable: true, groupFlee: false,
+    predator: true, biteDamage: 6, predatorFear: 0.5,
   }),
   // F48 — abutre (W1/W3) e ave carnicenta (W4): termal de carniça — voo em
   // círculo (flock) que ignora o jogador a menos que passe direto por baixo.
@@ -257,9 +270,12 @@ function applyStimuli(brain, t, ctx) {
     brain.lastStimulusAt = Math.max(brain.lastStimulusAt, at);
     const fall = clamp(1 - d / (R + 0.01), 0.08, 1);
     const strength = clamp((st.strength ?? 1) * fall, 0, 1);
-    if (P.role === 'predator') {
-      // combate próximo atrai o predador: ele entra em stalk rumo ao som
-      if (d < (P.huntRadius ?? 24) * 1.6) {
+    if (P.predator && (P.role === 'predator' || st.kind === 'wound')) {
+      // combate próximo atrai o predador: ele entra em stalk rumo ao som.
+      // Canídeo faminto (chacal/cão) é atraído por FERIMENTO — o cheiro de
+      // sangue puxa a matilha; tiro espanta e quebra a caçada (fallthrough
+      // p/ pânico/fuga: perigoso, não injusto).
+      if (d < (P.huntRadius ?? 24) * 1.6 || st.kind === 'wound') {
         brain.panic = Math.max(brain.panic, strength * 0.4);
         brain.panicX = st.x; brain.panicZ = st.z;
         brain.alert = Math.max(brain.alert, 0.55 + strength * 0.4);
@@ -429,7 +445,10 @@ function stepBrain(brain, dt, t, ctx) {
   }
 
   if (brain.lod !== 'far') {
-    if (P.role === 'predator' && P.states.includes('stalk')) {
+    if (P.predator && P.states.includes('stalk') && brain.panic <= 0.65) {
+      // predador por FLAG (jacaré/tubarão role predator; chacal/cão de
+      // Barburhen caçam famintos sem perder o papel canônico). Pânico alto
+      // (tiro perto, ferimento, fora do anel) quebra a caçada → flee abaixo.
       if (dPlayer < huntR) {
         if (brain.state !== 'stalk' && brain.state !== 'strike') {
           enter(brain, 'stalk', t);
