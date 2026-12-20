@@ -1197,6 +1197,12 @@ export function createAuthoritativeServer({
             if (room?.is3d && room.started) room.doorJump(client.id);
             return;
           }
+          // Counterplay do Zu (cinto/máscara): a sala valida janela/a bordo.
+          if (message.type === 'zu_counterplay') {
+            const room = getRoom(client);
+            if (room?.is3d && room.started) room.zuCounterplay(client.id, message.action);
+            return;
+          }
           if (message.type !== 'input') return;
           const room = getRoom(client);
           if (room?.is3d) {
