@@ -4183,7 +4183,7 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   }
   const lintel = new THREE.Mesh(new THREE.BoxGeometry(6.4, .8, 1), stoneDark);
   lintel.position.set(0, 4.9, 13.8); lintel.name = vname('prison-gate-lintel');
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, .7),
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(2.2, .7, .08),
     new THREE.MeshBasicMaterial({ map: signTexture(), toneMapped: false, side: THREE.DoubleSide }));
   sign.userData.krLogoSign = true; // regra fundamental: placa = logo oficial KR
   sign.position.set(0, 4.15, 14.35); sign.rotation.z = .05; sign.name = vname('prison-gate-sign');
