@@ -101,11 +101,12 @@ test('qg: cards respondem, mundo é escolhível e Barburhen entra', async () => 
   assert.equal(JSON.parse(sessionStore.getItem(PLATFORM_PASSED_KEY)).world, 'Barburhen');
 });
 
-test('qg: lançamento só CIGKV; beta=1 libera todos os mundos', async () => {
+test('qg: seletor sempre tocável (2026-12-20); CIGKV é o padrão, beta é compat', async () => {
   const { isBetaTest, qgWorldFor } = await import('../src/game3d/platformEntry3d.js');
   const noBeta = new URLSearchParams('scenario=Barburhen');
   assert.equal(isBetaTest(noBeta, null), false);
-  assert.equal(qgWorldFor(noBeta, null, 'Barburhen'), 'CIGKV');
+  assert.equal(qgWorldFor(noBeta, null, 'Barburhen'), 'Barburhen', 'sem beta o QG não tranca o mundo');
+  assert.equal(qgWorldFor(new URLSearchParams(''), null, ''), 'CIGKV', 'padrão CIGKV');
   const beta = new URLSearchParams('beta=1');
   assert.equal(isBetaTest(beta, null), true);
   assert.equal(qgWorldFor(beta, null, 'Priadus'), 'Priadus');
