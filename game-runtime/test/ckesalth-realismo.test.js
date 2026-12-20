@@ -114,7 +114,7 @@ test('Ckesalth: nenhuma janela acesa ao meio-dia (só a lava emite)', () => {
   scene.traverse((o) => {
     if (!o.isMesh) return;
     for (const m of (Array.isArray(o.material) ? o.material : [o.material])) {
-      if (m?.emissiveMap && (m.emissiveIntensity ?? 0) > 0) {
+      if (m?.emissiveMap && (m.emissiveIntensity ?? 0) > 0 && !m.userData?.krLogo) { // logo KR não é janela
         lit.push('#' + m.emissive.getHexString());
       }
     }

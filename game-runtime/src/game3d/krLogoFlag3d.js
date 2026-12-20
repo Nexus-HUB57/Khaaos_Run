@@ -125,11 +125,14 @@ function krMaterial(key, w, h, portrait) {
     const t = new THREE.CanvasTexture(drawKrFlagCanvas(w, h, portrait));
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = textureAnisotropy();
-    memo.set(key, flipBackFace(new THREE.MeshStandardMaterial({
+    const mat = flipBackFace(new THREE.MeshStandardMaterial({
       map: t, emissiveMap: t, emissive: new THREE.Color('#ffffff'),
       emissiveIntensity: .22, roughness: .88, metalness: 0,
       side: THREE.DoubleSide,
-    })));
+    }));
+    mat.userData.krLogo = true; // regra fundamental (Lucas 2026-12-19)
+    mat.map.userData.krLogo = true;
+    memo.set(key, mat);
   }
   return memo.get(key);
 }

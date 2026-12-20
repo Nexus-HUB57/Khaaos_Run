@@ -29,14 +29,14 @@ import { Emitter, getSharedParticles, bindParticleTicker } from './particles3d.j
 import {
   mudMaterial, waterPoolMaterial, snowMaterial, lavaMaterial,
   runeMaterial, riftMaterial, awningMaterial, plankMaterial,
-  duneMaterial, bannerMaterial, signTexture,
+  duneMaterial, signTexture,
   quicksandMaterial, mistMaterial, // F43 — areia movediça (W3) + neblina alucinógena (W2)
   mossMaterial, dryLakeMaterial,   // F66 — musgo invasor (W1) + lago seco (W1)
   crackAsphaltMaterial,            // T74-opt T03 — asfalto rachado com musgo (W1)
   weatheredFamily, weatheredTint, weatheredVariantIndex, scaleBoxUVs,
   camoMaterial, surfaceGrainTexture, oilPoolMaterial,
 } from './textures3d.js';
-import { krFlagMaterial } from './krLogoFlag3d.js'; // Frente A — logo oficial KR nas bandeiras do CIGKV
+import { krFlagMaterial, krBannerMaterial } from './krLogoFlag3d.js'; // Frente A — logo oficial KR nas bandeiras do CIGKV
 
 // Placements puros vivem em districtsPlan.js (SSOT sim/sala/visual).
 
@@ -461,7 +461,7 @@ const BUILDERS = {
         map: signTexture(['SUPRIMENTOS', 'BARBURHEN', 'MUNIÇÃO'][variant % 3], '#7fd4ff'),
         toneMapped: false,
       }));
-    face.position.set(0, 3.4, .07);
+    face.position.set(0, 3.4, .07); face.name = 'kr-logo-sign'; face.userData.krLogoSign = true;
     g.add(panel, face);
     return g;
   },
@@ -730,7 +730,8 @@ const BUILDERS = {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(.06, .1, 5.4, 7), m.woodDark);
     pole.position.y = 2.7; pole.castShadow = true;
     const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.5),
-      bannerMaterial(['#7d3a2c', '#4a5a68', '#6b5540'][variant % 3], '#e8d9a8')); // CKESALTH: tecido lavado pelo sol, não cor de brinquedo
+      krBannerMaterial()); // regra fundamental: bandeira = logo oficial KR
+    cloth.name = 'ckesalth-kr-banner'; cloth.userData.krLogoFlag = true;
     cloth.position.set(.8, 4, 0);
     cloth.castShadow = false;
     g.add(pole, cloth);

@@ -88,7 +88,7 @@ test('Arukheea realismo: fachada harbor sem janela acesa (anti-xadrez)', () => {
     if (!o.isMesh) return;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
     for (const m of mats) {
-      if (m?.emissiveMap && (m.emissiveIntensity ?? 0) > 0) litFacades.push(o.name || 'sem-nome');
+      if (m?.emissiveMap && (m.emissiveIntensity ?? 0) > 0 && !m.userData?.krLogo) litFacades.push(o.name || 'sem-nome'); // logo KR não é fachada
     }
   });
   assert.deepEqual(litFacades, [], `sem fachada acesa em grade (${litFacades.join(', ')})`);
