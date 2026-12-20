@@ -169,12 +169,47 @@ export function interiorDressing(layout, scenario, { seed = 'interiors', density
     }
     if (!SHELL_KINDS.has(s.kind)) return;
     const frontZ = s.d >= s.w;                      // MESMA regra do facadeDetails
-    const face = frontZ ? 'front' : 'right';
     const spec = DOOR_SPEC[s.kind];
-    const wallLen = frontZ ? s.w : s.d;             // comprimento da parede da porta
-    const dw = Math.min(spec.w, wallLen * .5);
-    const du = (rng.next() - .5) * Math.max(0, wallLen - dw - 2.4); // desloca a porta na parede
-    const door = { face, w: +dw.toFixed(2), h: spec.h, u: +du.toFixed(2) };
+    const wallLen0 = frontZ ? s.w : s.d;            // comprimento da parede da porta
+    const dw0 = Math.min(spec.w, wallLen0 * .5);
+    const du = (rng.next() - .5) * Math.max(0, wallLen0 - dw0 - 2.4); // desloca a porta na parede
+    // ACESSO REAL (auditoria Barburhen 2026-12-20): porta que abre num beco
+    // selado contra a estrutura vizinha = interior inacessível (medido: prédio
+    // urbano de Barburhen, porta a 1 m da torre, beco fechado nas pontas em
+    // 3/6 seeds). O corredor da porta (3,6 m à frente do vão, largura do vão
+    // + corpo) precisa estar livre de outra estrutura alta; se não estiver,
+    // a porta muda de face (oposta primeiro) — mesmo rng, zero deslocamento
+    // da mobília das demais estruturas. Visual/física leem spec.door (SSOT).
+    const doorBlocked = (face, u, dw) => {
+      const n = face === 'front' ? [0, -1] : face === 'back' ? [0, 1] : face === 'right' ? [1, 0] : [-1, 0];
+      const c = face === 'front' ? [u, -s.d / 2] : face === 'back' ? [u, s.d / 2]
+        : face === 'right' ? [s.w / 2, u] : [-s.w / 2, u];
+      for (let t = 0.6; t <= 3.6; t += 0.6) {
+        for (const off of [-(dw / 2 + 0.2), 0, dw / 2 + 0.2]) {
+          const lx = c[0] + n[0] * t + (n[1] !== 0 ? off : 0);
+          const lz = c[1] + n[1] * t + (n[0] !== 0 ? off : 0);
+          const p = localPointToWorld(s, lx, lz);
+          for (const o of layout.structures) {
+            if (o === s || (o.h ?? 0) <= 1.25 || (o.yMin ?? 0) > 0.01) continue;
+            const fw = o.rot ? o.d : o.w, fd = o.rot ? o.w : o.d;
+            if (p.x > o.x - fw / 2 - 0.45 && p.x < o.x + fw / 2 + 0.45
+              && p.z > o.z - fd / 2 - 0.45 && p.z < o.z + fd / 2 + 0.45) return true;
+          }
+        }
+      }
+      return false;
+    };
+    const preferred = frontZ ? 'front' : 'right';
+    const faceOrder = [preferred, preferred === 'front' ? 'back' : 'left',
+      ...(frontZ ? ['right', 'left'] : ['front', 'back'])];
+    let face = preferred, dw = dw0, doorU = du;
+    for (const f of faceOrder) {
+      const len = (f === 'front' || f === 'back') ? s.w : s.d;
+      const w = Math.min(spec.w, len * .5);
+      const u = Math.max(-(len - w) / 2 + 0.6, Math.min((len - w) / 2 - 0.6, du * (len / wallLen0)));
+      if (!doorBlocked(f, u, w)) { face = f; dw = w; doorU = u; break; }
+    }
+    const door = { face, w: +dw.toFixed(2), h: spec.h, u: +doorU.toFixed(2) };
 
     // janelas: faces que NÃO são a da porta (ruína/pavilhão ficam como eram)
     const windows = [];
@@ -203,25 +238,67 @@ export function interiorDressing(layout, scenario, { seed = 'interiors', density
     // limites internos (folga das paredes)
     const limU = s.w / 2 - 1.0, limV = s.d / 2 - 1.0;
     // corredor da porta (nada de mobília bloqueando a leitura da entrada)
-    const inCorridor = (u, v, m = 1.35) => {
-      if (face === 'front') return v < -(s.d / 2 - 2.3) && Math.abs(u - door.u) < dw / 2 + m;
-      return u > (s.w / 2 - 2.3) && Math.abs(v - door.u) < dw / 2 + m;
+    // margem cobre o RAIO da mobília (centro fora do corredor mas caixa
+    // dentro dele travava a entrada — depot da estação, auditoria 2026-12-20)
+    const inCorridor = (u, v, m = 2.05) => {
+      if (face === 'front') return v < -(s.d / 2 - 3.1) && Math.abs(u - door.u) < dw / 2 + m;
+      if (face === 'back') return v > (s.d / 2 - 3.1) && Math.abs(u - door.u) < dw / 2 + m;
+      if (face === 'left') return u < -(s.w / 2 - 3.1) && Math.abs(v - door.u) < dw / 2 + m;
+      return u > (s.w / 2 - 3.1) && Math.abs(v - door.u) < dw / 2 + m;
     };
-    // Fase 24 — nada de mobília na escada (com folga de subida)
+    // Fase 24 — nada de mobília na escada nem no ÁTRIO de entrada dela
+    // (balcão encostado na base selava a subida ao mezanino — D1 seed 99)
     const inStairs = (u, v) => stairs
-      && u > stairs.x0 - 0.7 && u < stairs.x1 + 0.7 && v > stairs.z0 - 0.7 && v < stairs.z1 + 0.7;
+      && u > stairs.x0 - 1.2 && u < stairs.x1 + 1.2 && v > stairs.z0 - 2.4 && v < stairs.z1 + 1.0;
 
     const items = [];
+    // CIRCULAÇÃO GARANTIDA (auditoria de acesso 2026-12-20): cadeia de
+    // mobília atravessada selava o interior (depot seed 314). BFS local
+    // porta→centro (+ base da escada) com raio de pegada por item; item que
+    // fecha o caminho é rejeitado. Determinístico, zero rng novo.
+    const doorInner = face === 'front' ? [door.u, -s.d / 2 + 1]
+      : face === 'back' ? [door.u, s.d / 2 - 1]
+      : face === 'left' ? [-s.w / 2 + 1, door.u] : [s.w / 2 - 1, door.u];
+    const circulationOk = (cand) => {
+      const all = [...items, cand];
+      const cs = 0.4, nx = Math.max(2, Math.floor((limU * 2) / cs)), nz = Math.max(2, Math.floor((limV * 2) / cs));
+      const blocked = (ix, iz) => {
+        const u = -limU + (ix + 0.5) * cs, v = -limV + (iz + 0.5) * cs;
+        if (stairs && u > stairs.x0 - 0.3 && u < stairs.x1 + 0.3 && v > stairs.z0 && v < stairs.z1) return true;
+        return all.some((p) => Math.hypot(p.u - u, p.v - v) < 1.6);
+      };
+      const seen = new Set(), q = [];
+      const six = Math.min(nx - 1, Math.max(0, Math.floor((doorInner[0] + limU) / cs)));
+      const siz = Math.min(nz - 1, Math.max(0, Math.floor((doorInner[1] + limV) / cs)));
+      q.push([six, siz]); seen.add(six + ',' + siz);
+      let center = false, stairBase = !stairs;
+      while (q.length) {
+        const [ix, iz] = q.pop();
+        const u = -limU + (ix + 0.5) * cs, v = -limV + (iz + 0.5) * cs;
+        if (Math.hypot(u, v) < 1.7) center = true;
+        if (stairs && Math.hypot(u - (stairs.x0 + stairs.x1) / 2, v - (stairs.z0 - 1)) < 1.7) stairBase = true;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const jx = ix + dx, jz = iz + dz, k = jx + ',' + jz;
+          if (jx < 0 || jz < 0 || jx >= nx || jz >= nz || seen.has(k) || blocked(jx, jz)) continue;
+          seen.add(k); q.push([jx, jz]);
+        }
+      }
+      return center && stairBase;
+    };
     const fits = (u, v) => {
       if (Math.abs(u) > limU || Math.abs(v) > limV) return false;
       if (inCorridor(u, v)) return false;
       if (inStairs(u, v)) return false;
-      return !items.some((p) => Math.hypot(p.u - u, p.v - v) < 1.5);
+      // espaçamento pela PEGADA: centros a 1,5 m com caixas de 2,5 m selavam
+      // o interior estreito (depot 10×5, auditoria de acesso 2026-12-20)
+      if (items.some((p) => Math.hypot(p.u - u, p.v - v) < 2.4)) return false;
+      return circulationOk({ u, v });
     };
 
     const recipe = { ...(KITS[s.kind] ?? {}) };
     recipe[accent.prop] = (recipe[accent.prop] ?? 0) + 1;   // acento do mundo entra sempre
     let budget = Math.max(2, maxItemsFor(s)); // mobília sólida invariante por preset (e a porta da próxima estrutura não desloca com o tier)
+    if (Math.min(s.w, s.d) <= 5.5) budget = Math.min(budget, 2); // casca estreita: circular > encher
     for (const [type, count] of Object.entries(recipe)) {
       if (budget <= 0) break;
       const n = Math.max(1, Math.min(budget, count));

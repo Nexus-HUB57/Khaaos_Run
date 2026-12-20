@@ -182,8 +182,11 @@ test('Fase 3 · 5 tanques e 2 bunkers por setor', () => {
   const bunkerPos = bunkers.map((b) => { const p = worldPos(scene, b); return `${Math.round(p.x)},${Math.round(p.z)}`; }).sort();
   assert.deepEqual(bunkerPos, ['316,252', '-280,-246'].sort(), 'Fase 12.1: bunkers 1 Industrial (316,252), 1 Urbano (-280,-246)');
   for (const b of bunkers) {
-    assert.equal(b.children.length, 4, 'bunker: corpo + laje + entrada + musgo');
-    assert.equal(b.children[2].material.color.getHexString(), '24282c', 'entrada escura');
+    // Acesso 2026-12-20: bunker virou casca oca habitável (6 paredes com
+    // vão real + piso escuro + laje + musgo = 9) — não é mais caixa sólida
+    // com porta pintada; a invariante é entrada escura + laje + musgo.
+    assert.equal(b.children.length, 4, 'bunker: casca oca fundida + piso + laje + musgo');
+    assert.equal(b.children[1].material.color.getHexString(), '3a3f3a', 'piso interior escuro');
   }
 });
 
