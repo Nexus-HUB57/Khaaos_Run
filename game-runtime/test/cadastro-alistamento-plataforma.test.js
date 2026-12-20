@@ -87,7 +87,7 @@ test('qg: cards respondem, mundo é escolhível e Barburhen entra', async () => 
   root.querySelectorAll = (sel) => (sel === '[data-step]' ? steps : cards);
   const doc = { querySelector: (sel) => (sel === '#platformEntry' ? root : makeEl()) };
   let assigned = null;
-  const location = { search: '?scenario=CIGKV', href: 'https://gcodegames.top/?scenario=CIGKV', assign(u) { assigned = String(u); } };
+  const location = { search: '?scenario=CIGKV&beta=1', href: 'https://gcodegames.top/?scenario=CIGKV&beta=1', assign(u) { assigned = String(u); } };
   const bound = bindPlatformEntry({ doc, storage, sessionStorage: sessionStore, location, setTimeoutFn: () => 1, clearTimeoutFn: () => {} });
   bound.show('qg');
   assert.ok(els['#qgEnlistBtn'].classList.contains('hidden'), 'alistado não vê botão de alistamento');
@@ -98,4 +98,14 @@ test('qg: cards respondem, mundo é escolhível e Barburhen entra', async () => 
   els['#qgIncursionBtn'].click();
   assert.match(assigned, /scenario=Barburhen/);
   assert.equal(sessionStore.getItem(PLATFORM_PASSED_KEY), 'Barburhen');
+});
+
+test('qg: lançamento só CIGKV; beta=1 libera todos os mundos', async () => {
+  const { isBetaTest, qgWorldFor } = await import('../src/game3d/platformEntry3d.js');
+  const noBeta = new URLSearchParams('scenario=Barburhen');
+  assert.equal(isBetaTest(noBeta, null), false);
+  assert.equal(qgWorldFor(noBeta, null, 'Barburhen'), 'CIGKV');
+  const beta = new URLSearchParams('beta=1');
+  assert.equal(isBetaTest(beta, null), true);
+  assert.equal(qgWorldFor(beta, null, 'Priadus'), 'Priadus');
 });

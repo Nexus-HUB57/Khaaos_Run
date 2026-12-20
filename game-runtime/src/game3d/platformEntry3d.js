@@ -25,6 +25,16 @@ export const QG_WORLDS = Object.freeze(['CIGKV', 'Barburhen', 'Priadus', 'Ckesal
 export function normalizeQgWorld(value) {
   return QG_WORLDS.find((w) => w.toLowerCase() === String(value ?? '').toLowerCase()) ?? 'CIGKV';
 }
+// Design do Lucas (2026-12-19): no lançamento o start é só pelo CIGKV.
+// No beta test todos os mundos precisam ser experimentáveis: ?beta=1
+// libera o seletor (fica marcado na aba); sem beta, CIGKV é a lei.
+export function isBetaTest(params, sessionStore) {
+  if (params.get('beta') === '1') return true;
+  try { return sessionStore?.getItem('KR_BETA_TEST_V1') === '1'; } catch { return false; }
+}
+export function qgWorldFor(params, sessionStore, selected) {
+  return isBetaTest(params, sessionStore) ? normalizeQgWorld(selected || params.get('scenario')) : 'CIGKV';
+}
 const QG_CARD_MESSAGES = Object.freeze({
   warbag: 'WarBag: seu inventário abre dentro da partida, no Packbag.',
   forja: 'Forja do Armeiro: em breve. Nada é cobrado nem prometido aqui.',
@@ -114,6 +124,8 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   if (params.get('platform') === 'off') { root.classList.add('hidden'); return null; }
   // Quem já passou pelo QG nesta aba e trocou de mundo não cai no QG de novo.
   try { if (sessionStore?.getItem(PLATFORM_PASSED_KEY)) { root.classList.add('hidden'); return null; } } catch { /* segue o fluxo */ }
+  const beta = isBetaTest(params, sessionStore);
+  if (beta) { try { sessionStore?.setItem('KR_BETA_TEST_V1', '1'); } catch { /* segue */ } }
 
   const $ = (sel) => root.querySelector(sel);
   const steps = [...root.querySelectorAll('[data-step]')];
@@ -137,8 +149,9 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     $('#qgGuild').textContent = account.guild || 'SEM GUILDA';
     $('#qgEnlistBtn').classList.toggle('hidden', Boolean(account.enlistedAt));
     $('#qgIncursionBtn').classList.toggle('hidden', !account.enlistedAt);
-    const world = normalizeQgWorld($('#qgWorldSelect')?.value || params.get('scenario'));
-    if ($('#qgWorldSelect')) $('#qgWorldSelect').value = world;
+    const world = qgWorldFor(params, sessionStore, $('#qgWorldSelect')?.value);
+    if ($('#qgWorldSelect')) { $('#qgWorldSelect').value = world; $('#qgWorldSelect').disabled = !beta; }
+    status('#qgStatus', beta ? 'BETA TEST: todos os mundos liberados para experimentar.' : 'Start oficial: CIGKV. Beta test libera os mundos com ?beta=1.');
     $('#qgIncursionBtn').textContent = `ENTRAR EM PARTIDA — ${world.toUpperCase()}`;
   }
 
@@ -230,7 +243,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   // já vivo do boot; trocar de mundo recarrega com o cenário certo e a
   // marca de passagem impede o QG de prender o jogador no retorno.
   $('#qgIncursionBtn').addEventListener('click', () => {
-    const world = normalizeQgWorld($('#qgWorldSelect')?.value || params.get('scenario'));
+    const world = qgWorldFor(params, sessionStore, $('#qgWorldSelect')?.value);
     try { sessionStore?.setItem(PLATFORM_PASSED_KEY, world); } catch { /* sem marca, segue */ }
     const scenario = params.get('scenario');
     if (!scenario || scenario.toLowerCase() !== world.toLowerCase()) {
