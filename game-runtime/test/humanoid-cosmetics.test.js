@@ -137,7 +137,8 @@ test('F60 · buildHumanoidCosmetics anexa peças aos BONES do corpo real', () =>
   assert.ok(names.includes('hg_headset'), 'headgear no head');
   assert.ok(names.includes('vest_plate'), 'colete no spine2');
   assert.ok(names.includes('faction_trim'), 'faixa de facção no spine2');
-  assert.ok(names.includes('pack_body'), 'mochila no spine1');
+  assert.ok(names.includes('pack_body'), 'mochila no spine2 (peito, 2026-12-20)');
+  assert.ok(bones.spine2.children.some((m) => m.name === 'pack_body'), 'mochila cosmética vive no bone do peito');
   assert.ok(bones.head.children.some((m) => m.name === 'hg_headset'), 'headgear vive no bone head');
   assert.equal(root.userData.cosmeticGroup.userData.cosmeticLook, look.id);
 });
