@@ -359,7 +359,8 @@ const FURN = {
     box(g, .08, .9, .08, m.woodDark, .55, .45, 0);
     box(g, 1.3, .8, .06, m.woodDark, 0, 1.05, 0);
     const menu = new THREE.Mesh(new THREE.PlaneGeometry(1.15, .65),
-      new THREE.MeshBasicMaterial({ map: signTexture('CAFÉ ZEX', '#ffd28a'), toneMapped: false }));
+      new THREE.MeshBasicMaterial({ map: signTexture(), toneMapped: false }));
+    menu.name = 'kr-emblema-sign'; menu.userData.krLogoSign = true; // placa = emblema oficial
     menu.position.set(0, 1.05, .045);
     g.add(menu);
     return g;

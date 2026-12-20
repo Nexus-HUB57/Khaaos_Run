@@ -691,7 +691,8 @@ function buildFacades(scene, layout, shellSet = null, scenarioId = 'CIGKV') {
         place(m, d.face, d.u, y, s, .08);
       } else if (d.kind === 'sign') {
         m = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h),
-          new THREE.MeshBasicMaterial({ map: signTexture(KIND_SIGN[s.canonicalType ?? s.kind] ?? 'SETOR'), toneMapped: false }));
+          new THREE.MeshBasicMaterial({ map: signTexture(), toneMapped: false }));
+        m.name = 'kr-emblema-sign'; m.userData.krLogoSign = true; // placa = emblema oficial
         place(m, d.face, d.u, y, s, .12);
       } else if (d.kind === 'ac') {
         m = new THREE.Mesh(new THREE.BoxGeometry(d.w, d.h, d.d), acM);

@@ -11,6 +11,7 @@ import { tacticalProject, tacticalScale, tacticalMarkers, tacticalWorldFor } fro
 import { POSTURE_LABEL } from './touchControls3d.js';
 import { extractionZoneFor } from './extraction3d.js'; // área de extração marcada com KR (Lucas 2026-12-18)
 import { resolveScenario } from './scenarios.js'; // comandos mobile: rótulo do botão único de postura
+import { drawKrOfficialEmblem } from './krEmblemOfficial.js'; // emblema oficial (nunca texto KR)
 
 const ATTACH_SHORTS = { mira4x: '4X', silenciador: 'SIL', magestendida: 'MAG', gripvertical: 'GRP' };
 
@@ -840,19 +841,18 @@ export class HUD {
       ?? extractionZoneFor(this.sim?.scenario ?? resolveScenario(this.sim?.scenarioId ?? 'CIGKV'));
   }
 
-  // Símbolo KR da área de extração (mesmo logo das bandeiras, #575):
-  // disco do pátio + KR em negrito com contorno escuro — legível no celular.
+  // Marcador da área de extração: o EMBLEMA OFICIAL do KR (círculo de
+  // fogo), o mesmo das bandeiras — texto "KR" sozinho não é o logo
+  // (veredito do Lucas 2026-12-20). Anel na cor do mundo por fora p/
+  // leitura tática; emblema legível no celular.
   #drawKrMarker(ctx, x, y, padPx, color) {
     ctx.save();
-    ctx.beginPath(); ctx.arc(x, y, Math.max(9, padPx), 0, 7);
+    const r = Math.max(11, Math.min(24, padPx));
+    ctx.beginPath(); ctx.arc(x, y, r + 2, 0, 7);
     ctx.fillStyle = 'rgba(10,10,16,.55)'; ctx.fill();
     ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
-    ctx.font = '900 11px system-ui, sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.85)';
-    ctx.strokeText('KR', x, y);
-    ctx.fillStyle = color;
-    ctx.fillText('KR', x, y);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.clip();
+    drawKrOfficialEmblem(ctx, x, y, r * 2);
     ctx.restore();
   }
 

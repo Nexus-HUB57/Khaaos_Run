@@ -338,9 +338,9 @@ function buildCanonDetails(scene, layout, rng) {
     if (!host) continue;
     const sign = new THREE.Mesh(
       new THREE.PlaneGeometry(Math.min(9, host.w * .72), 1.15),
-      new THREE.MeshBasicMaterial({ map: signTexture(label), toneMapped: false }),
+      new THREE.MeshBasicMaterial({ map: signTexture(), toneMapped: false }),
     );
-    sign.name = `barburhen-sign-${label}`;
+    sign.name = `barburhen-sign-${label}`; sign.userData.krLogoSign = true; // placa = emblema oficial
     const rot = host.rot ?? 0;
     const lx = 0, lz = -host.d / 2 - .16;
     sign.position.set(
