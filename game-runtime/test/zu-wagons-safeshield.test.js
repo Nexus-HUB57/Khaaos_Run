@@ -363,6 +363,7 @@ test('room3d: A BORDO após o desbloqueio é fora de alcance — tiro de humano 
     // p2 segue a bordo do último vagão (força a alocação)
     const p2 = room.humans.get('p2');
     p2.wagon = 9; p2.zuSeat = 0;
+    room.zuEvent = null; // isola o contrato do tiro: sem DoT do evento do Zu a bordo (2026-12-20)
     room.trainStartedAtEpoch = realNow() - 32500; // ~32,5 s: combate já liberado
     room.tick(1 / 20);
     assert.equal(p2.trainOnboard, true);
