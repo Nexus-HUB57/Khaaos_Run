@@ -298,16 +298,26 @@
           <small>XP <b id="qgXp">0</b> · <span id="qgGuild">SEM GUILDA</span></small></div>
         </div>
         <div class="qg-grid">
-          <div class="qg-card"><strong>WarBag</strong><small>Inventário da incursão</small></div>
-          <div class="qg-card"><strong>Forja do Armeiro</strong><small>Oficina do jogador — em breve</small></div>
-          <div class="qg-card"><strong>War'I</strong><small>Inteligência de guerra</small></div>
-          <div class="qg-card"><strong>Bankhaaos</strong><small>Em breve</small></div>
-          <div class="qg-card"><strong>Especialização</strong><small>Após o alistamento</small></div>
-          <div class="qg-card"><strong>Configurações</strong><small>Áudio e vídeo no jogo</small></div>
+          <button class="qg-card" type="button" data-qg-card="warbag"><strong>WarBag</strong><small>Inventário da incursão</small></button>
+          <button class="qg-card" type="button" data-qg-card="forja"><strong>Forja do Armeiro</strong><small>Oficina do jogador — em breve</small></button>
+          <button class="qg-card" type="button" data-qg-card="wari"><strong>War'I</strong><small>Inteligência de guerra</small></button>
+          <button class="qg-card" type="button" data-qg-card="bank"><strong>Bankhaaos</strong><small>Em breve</small></button>
+          <button class="qg-card" type="button" data-qg-card="spec"><strong>Especialização</strong><small>Após o alistamento</small></button>
+          <button class="qg-card" type="button" data-qg-card="config"><strong>Configurações</strong><small>Áudio e vídeo no jogo</small></button>
         </div>
+        <label class="qg-world">MUNDO DA INCURSÃO
+          <select id="qgWorldSelect">
+            <option value="CIGKV">CIGKV — Campo de Instrução</option>
+            <option value="Barburhen">Barburhen — O Mundo da Destruição</option>
+            <option value="Priadus">Priadus — A Floresta da Escuridão</option>
+            <option value="Ckesalth">Ckesalth — O Deserto das Almas Esquecidas</option>
+            <option value="Arukheea">Arukheea — A Ilha dos Gritos Calados</option>
+          </select>
+        </label>
+        <small id="qgStatus" class="platform-status" aria-live="polite"></small>
         <div class="modal-actions">
           <button id="qgEnlistBtn" class="primary-btn" type="button">ALISTAMENTO EP555</button>
-          <button id="qgIncursionBtn" class="primary-btn hidden" type="button">PRIMEIRA INCURSÃO — CIGKV</button>
+          <button id="qgIncursionBtn" class="primary-btn hidden" type="button">ENTRAR EM PARTIDA — CIGKV</button>
           <button id="qgLogoutBtn" class="ghost-btn" type="button">SAIR</button>
           <button id="qgDeleteBtn" class="ghost-btn" type="button">APAGAR CONTA DESTE APARELHO</button>
         </div>

@@ -44,11 +44,58 @@ test('entrada: abertura 7s pulável, neon, QG, EP555 e ponte CIGKV no shell leve
   assert.equal(OPENING_MS, 7000);
   const html = read('../index.html');
   for (const marker of ['platformEntry', 'PULAR ABERTURA', 'FAÇA SEU CADASTRO — OU GAME OVER',
-    'CRIE SUA CONTA', 'QG // PAINEL DE CONTROLE', 'ALISTAMENTO EP555', 'PRIMEIRA INCURSÃO — CIGKV',
+    'CRIE SUA CONTA', 'QG // PAINEL DE CONTROLE', 'ALISTAMENTO EP555', 'ENTRAR EM PARTIDA',
     'Bankhaaos', 'GOOGLE — EM BREVE']) assert.ok(html.includes(marker), marker);
   assert.doesNotMatch(html.slice(html.indexOf('platformEntry'), html.indexOf('modal ZU')), /US\$1|saldo|KRC/);
   const bootstrap = read('../src/game3d/bootstrap.js');
   assert.ok(bootstrap.indexOf('bindPlatformEntry()') < bootstrap.indexOf("import('./main3d.js')"));
   const chunks = JSON.parse(read('../vite.game-chunks.json'));
   assert.equal(chunks['platformEntry3d.js'], 'game-bootstrap');
+});
+
+// Regressão 2026-12-19 (G100 do Lucas): QG com botões estáticos e sem
+// caminho para Barburhen. Causas: cards eram <div> sem handler, a
+// classe .hidden não escondia botões (alistamento e incursão visíveis
+// juntos, incursão fora da dobra) e a ponte forçava CIGKV.
+test('qg: cards respondem, mundo é escolhível e Barburhen entra', async () => {
+  const { bindPlatformEntry, PLATFORM_ACCOUNT_KEY, PLATFORM_SESSION_KEY, PLATFORM_PASSED_KEY, normalizeQgWorld } =
+    await import('../src/game3d/platformEntry3d.js');
+  assert.equal(normalizeQgWorld('barburhen'), 'Barburhen');
+  assert.equal(normalizeQgWorld('nada'), 'CIGKV');
+  const html = read('../index.html');
+  assert.match(html, /id="qgWorldSelect"/);
+  for (const w of ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']) assert.ok(html.includes(`value="${w}"`), w);
+  assert.equal((html.match(/<button class="qg-card"/g) || []).length, 6);
+  const css = read('../src/game3d/styles3d.css');
+  assert.match(css, /\.platform-entry \.hidden \{ display: none !important; \}/);
+
+  const makeEl = (dataset = {}) => {
+    const el = { dataset, textContent: '', value: '', checked: false, listeners: {},
+      classList: { _s: new Set(), add(c) { this._s.add(c); }, toggle(c, on) { on ? this._s.add(c) : this._s.delete(c); }, contains(c) { return this._s.has(c); } },
+      addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
+      click() { for (const fn of this.listeners.click || []) fn({ preventDefault() {} }); } };
+    return el;
+  };
+  const account = { name: 'Lucas Thomaz', email: 'a@b.com', salt: '00', passwordHash: 'ff', rank: 'ZHEERS', xp: 0, guild: null, enlistedAt: 1 };
+  const store = new Map([[PLATFORM_ACCOUNT_KEY, JSON.stringify(account)], [PLATFORM_SESSION_KEY, '{"email":"a@b.com"}']]);
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+  const sessionStore = { _m: new Map(), getItem(k) { return this._m.get(k) ?? null; }, setItem(k, v) { this._m.set(k, v); } };
+  const els = {}; const steps = ['opening', 'freeze', 'register', 'login', 'qg', 'enlist'].map((s) => makeEl({ step: s }));
+  const cards = ['warbag', 'forja', 'wari', 'bank', 'spec', 'config'].map((k) => makeEl({ qgCard: k }));
+  const root = makeEl();
+  root.querySelector = (sel) => (els[sel] ||= makeEl());
+  root.querySelectorAll = (sel) => (sel === '[data-step]' ? steps : cards);
+  const doc = { querySelector: (sel) => (sel === '#platformEntry' ? root : makeEl()) };
+  let assigned = null;
+  const location = { search: '?scenario=CIGKV', href: 'https://gcodegames.top/?scenario=CIGKV', assign(u) { assigned = String(u); } };
+  const bound = bindPlatformEntry({ doc, storage, sessionStorage: sessionStore, location, setTimeoutFn: () => 1, clearTimeoutFn: () => {} });
+  bound.show('qg');
+  assert.ok(els['#qgEnlistBtn'].classList.contains('hidden'), 'alistado não vê botão de alistamento');
+  assert.ok(!els['#qgIncursionBtn'].classList.contains('hidden'), 'alistado vê botão de partida');
+  cards[0].click();
+  assert.match(els['#qgStatus'].textContent, /WarBag/);
+  els['#qgWorldSelect'].value = 'Barburhen';
+  els['#qgIncursionBtn'].click();
+  assert.match(assigned, /scenario=Barburhen/);
+  assert.equal(sessionStore.getItem(PLATFORM_PASSED_KEY), 'Barburhen');
 });
