@@ -20,6 +20,29 @@
 export const PLATFORM_ACCOUNT_KEY = 'KR_PLATFORM_ACCOUNT_V1';
 export const PLATFORM_SESSION_KEY = 'KR_PLATFORM_SESSION_V1';
 export const OPENING_MS = 7000;
+export const PLATFORM_PASSED_KEY = 'KR_PLATFORM_PASSED_V1';
+export const QG_WORLDS = Object.freeze(['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']);
+export function normalizeQgWorld(value) {
+  return QG_WORLDS.find((w) => w.toLowerCase() === String(value ?? '').toLowerCase()) ?? 'CIGKV';
+}
+// Design do Lucas (2026-12-19): no lançamento o start é só pelo CIGKV.
+// No beta test todos os mundos precisam ser experimentáveis: ?beta=1
+// libera o seletor (fica marcado na aba); sem beta, CIGKV é a lei.
+export function isBetaTest(params, sessionStore) {
+  if (params.get('beta') === '1') return true;
+  try { return sessionStore?.getItem('KR_BETA_TEST_V1') === '1'; } catch { return false; }
+}
+export function qgWorldFor(params, sessionStore, selected) {
+  return isBetaTest(params, sessionStore) ? normalizeQgWorld(selected || params.get('scenario')) : 'CIGKV';
+}
+const QG_CARD_MESSAGES = Object.freeze({
+  warbag: 'WarBag: seu inventário abre dentro da partida, no Packbag.',
+  forja: 'Forja do Armeiro: em breve. Nada é cobrado nem prometido aqui.',
+  wari: "War'I: inteligência de guerra acompanha você no HUD da partida.",
+  bank: 'Bankhaaos: em breve, sem saldo e sem cobrança nesta fase.',
+  spec: 'Especialização: liberada após o alistamento EP555.',
+  config: 'Configurações: áudio e vídeo ficam no menu dentro do jogo.',
+});
 
 export const OATH_TEXT = [
   'Eu me alisto como Zheers da Guerra do Khaaos.',
@@ -93,12 +116,16 @@ function readJson(storage, key) {
   try { return JSON.parse(storage.getItem(key) || 'null'); } catch { return null; }
 }
 
-export function bindPlatformEntry({ doc = document, storage = localStorage, location = globalThis.location, setTimeoutFn = setTimeout, clearTimeoutFn = clearTimeout } = {}) {
+export function bindPlatformEntry({ doc = document, storage = localStorage, sessionStorage: sessionStore = globalThis.sessionStorage, location = globalThis.location, setTimeoutFn = setTimeout, clearTimeoutFn = clearTimeout } = {}) {
   const root = doc.querySelector('#platformEntry');
   if (!root || root.dataset.bound) return null;
   root.dataset.bound = '1';
   const params = new URLSearchParams(location.search || '');
   if (params.get('platform') === 'off') { root.classList.add('hidden'); return null; }
+  // Quem já passou pelo QG nesta aba e trocou de mundo não cai no QG de novo.
+  try { if (sessionStore?.getItem(PLATFORM_PASSED_KEY)) { root.classList.add('hidden'); return null; } } catch { /* segue o fluxo */ }
+  const beta = isBetaTest(params, sessionStore);
+  if (beta) { try { sessionStore?.setItem('KR_BETA_TEST_V1', '1'); } catch { /* segue */ } }
 
   const $ = (sel) => root.querySelector(sel);
   const steps = [...root.querySelectorAll('[data-step]')];
@@ -122,6 +149,10 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, loca
     $('#qgGuild').textContent = account.guild || 'SEM GUILDA';
     $('#qgEnlistBtn').classList.toggle('hidden', Boolean(account.enlistedAt));
     $('#qgIncursionBtn').classList.toggle('hidden', !account.enlistedAt);
+    const world = qgWorldFor(params, sessionStore, $('#qgWorldSelect')?.value);
+    if ($('#qgWorldSelect')) { $('#qgWorldSelect').value = world; $('#qgWorldSelect').disabled = !beta; }
+    status('#qgStatus', beta ? 'BETA TEST: todos os mundos liberados para experimentar.' : 'Start oficial: CIGKV. Beta test libera os mundos com ?beta=1.');
+    $('#qgIncursionBtn').textContent = `ENTRAR EM PARTIDA — ${world.toUpperCase()}`;
   }
 
   const saveSession = () => storage.setItem(PLATFORM_SESSION_KEY, JSON.stringify({ email: account.email, at: Date.now() }));
@@ -201,12 +232,23 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, loca
   });
   $('#enlistBack').addEventListener('click', () => show('qg'));
 
-  // 6) Ponte ao CIGKV: revela o modal de inserção já vivo do boot.
+  // 6) Cards do QG respondem ao toque (nunca botão morto): cada um
+  // diz honestamente onde a função mora ou que ainda é "em breve".
+  for (const card of root.querySelectorAll('[data-qg-card]')) {
+    card.addEventListener('click', () => status('#qgStatus', QG_CARD_MESSAGES[card.dataset.qgCard] || ''));
+  }
+  $('#qgWorldSelect')?.addEventListener('change', () => renderQg());
+
+  // 7) Ponte à partida no mundo escolhido: revela o modal de inserção
+  // já vivo do boot; trocar de mundo recarrega com o cenário certo e a
+  // marca de passagem impede o QG de prender o jogador no retorno.
   $('#qgIncursionBtn').addEventListener('click', () => {
+    const world = qgWorldFor(params, sessionStore, $('#qgWorldSelect')?.value);
+    try { sessionStore?.setItem(PLATFORM_PASSED_KEY, world); } catch { /* sem marca, segue */ }
     const scenario = params.get('scenario');
-    if (scenario && scenario.toLowerCase() !== 'cigkv') {
+    if (!scenario || scenario.toLowerCase() !== world.toLowerCase()) {
       const url = new URL(location.href);
-      url.searchParams.set('scenario', 'cigkv');
+      url.searchParams.set('scenario', world);
       location.assign(url);
       return;
     }
