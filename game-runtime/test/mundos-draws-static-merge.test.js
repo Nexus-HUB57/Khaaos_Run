@@ -29,27 +29,30 @@ if (typeof globalThis.document === 'undefined') {
 }
 
 // Baseline medido na main a714d1a5 (antes da fusão nestes mundos), seed 555.
+// Atualizado 2026-12-19 na integração #615 (fusão) × #616 (fauna qualidade/
+// presença, veredito Lucas): draws/tris remedidos na mesma seed com a fauna
+// nova; tetos Fase 11 do #615 intactos (draws finais abaixo deles).
 // savedMin = corte medido com margem (a fusão real corta >= isto).
 const BASELINE = {
   CIGKV: {
-    low: { draws: 1798, tris: 171105, savedMin: 90 },
-    medium: { draws: 1872, tris: 203915, savedMin: 90 },
-    high: { draws: 1906, tris: 220427, savedMin: 90 },
+    low: { draws: 1801, tris: 170355, savedMin: 90 },
+    medium: { draws: 1869, tris: 202141, savedMin: 90 },
+    high: { draws: 1903, tris: 218335, savedMin: 90 },
   },
   Priadus: {
-    low: { draws: 1659, tris: 247247, savedMin: 300 },
-    medium: { draws: 1815, tris: 332650, savedMin: 320 },
-    high: { draws: 1897, tris: 397013, savedMin: 330 },
+    low: { draws: 1616, tris: 256213, savedMin: 300 },
+    medium: { draws: 1753, tris: 342434, savedMin: 320 },
+    high: { draws: 1825, tris: 407663, savedMin: 330 },
   },
   Ckesalth: {
-    low: { draws: 1626, tris: 115661, savedMin: 500 },
-    medium: { draws: 1712, tris: 143055, savedMin: 520 },
-    high: { draws: 1754, tris: 156047, savedMin: 530 },
+    low: { draws: 1627, tris: 116503, savedMin: 500 },
+    medium: { draws: 1710, tris: 143143, savedMin: 520 },
+    high: { draws: 1752, tris: 155871, savedMin: 530 },
   },
   Arukheea: {
-    low: { draws: 1669, tris: 127565, savedMin: 430 },
-    medium: { draws: 1815, tris: 170677, savedMin: 450 },
-    high: { draws: 1873, tris: 196015, savedMin: 460 },
+    low: { draws: 1624, tris: 135729, savedMin: 430 },
+    medium: { draws: 1739, tris: 179107, savedMin: 450 },
+    high: { draws: 1787, tris: 205209, savedMin: 460 },
   },
 };
 
