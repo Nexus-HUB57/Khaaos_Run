@@ -1,0 +1,122 @@
+// Khaaos Run — guarda da entrada live action (Lucas, 2026-12-19).
+//
+// Decisão: bonecos amadores do Zu fora da vitrine de entrada; cena
+// padrão em live action por mundo, sem o jogador em cena, repetida a
+// cada ingresso. Primeira cena: CIGKV (cartão de visita). Evento do Zu
+// e transporte por mundo não mudam; a cena nunca bloqueia a partida.
+//
+// Contrato guardado aqui:
+//  1. Manifesto das 5 cenas existe; só o CIGKV está habilitado nesta
+//     frente (os outros mundos nascem um a um, sem placeholder amador).
+//  2. Asset de vídeo não aprovado NÃO é carregado — fallback oficial é
+//     cartão cinematográfico + Voz do Caos (inglês), nunca boneco.
+//  3. Primeira entrada assiste inteira; repetida pode pular após 2 s.
+//  4. Módulo registrado no chunk leve game-bootstrap e ligado no
+//     startMatch do main3d (sem ciclo de packs novo).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  LIVE_ACTION_SCENES, LIVE_ACTION_SEEN_KEY,
+  liveActionSceneFor, liveActionSkipAfterMs, shouldShowLiveAction, showLiveActionEntry,
+} from '../src/game3d/liveActionEntry3d.js';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const main3d = readFileSync(resolve(here, '../src/game3d/main3d.js'), 'utf8');
+const chunks = JSON.parse(readFileSync(resolve(here, '../vite.game-chunks.json'), 'utf8'));
+const doc = readFileSync(resolve(here, '../../Docs/Entrada_Live_Action_CIGKV.md'), 'utf8');
+
+function fakeElement(tag = 'div') {
+  return {
+    tag, children: [], listeners: {}, dataset: {}, textContent: '', className: '', id: '', hidden: false,
+    appendChild(kid) { this.children.push(kid); return kid; },
+    addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); },
+    dispatch(type) { for (const fn of [...(this.listeners[type] ?? [])]) fn({ type }); },
+    setAttribute() {},
+    remove() { this.removed = true; },
+  };
+}
+function fakeDocument() {
+  const body = fakeElement('body');
+  const head = fakeElement('head');
+  return {
+    body, head,
+    createElement: (tag) => fakeElement(tag),
+    querySelector: () => null,
+  };
+}
+function fakeStorage(initial = {}) {
+  const map = new Map(Object.entries(initial));
+  return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, v), map };
+}
+
+test('live action: manifesto dos 5 mundos, só CIGKV habilitado', () => {
+  assert.deepEqual(Object.keys(LIVE_ACTION_SCENES), ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']);
+  assert.equal(liveActionSceneFor('CIGKV').enabled, true);
+  for (const world of ['Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']) {
+    assert.equal(liveActionSceneFor(world).enabled, false, world);
+    assert.equal(shouldShowLiveAction({ scenarioId: world }), false, world);
+  }
+  assert.equal(shouldShowLiveAction({ scenarioId: 'CIGKV' }), true);
+  assert.equal(shouldShowLiveAction({ scenarioId: 'CIGKV', search: '?liveaction=off' }), false);
+  assert.equal(shouldShowLiveAction({ scenarioId: 'Narnia' }), false);
+});
+
+test('live action: sem asset aprovado não carrega vídeo — fallback Voz do Caos', () => {
+  const scene = liveActionSceneFor('CIGKV');
+  assert.equal(scene.videoApproved, false);
+  assert.match(scene.videoSrc, /cigkv-entry-live-action\.mp4$/);
+  assert.match(scene.voiceSrc, /marshal-official-en\.mp3$/);
+
+  const timers = [];
+  const handle = showLiveActionEntry({
+    scenarioId: 'CIGKV',
+    doc: fakeDocument(),
+    storage: fakeStorage(),
+    location: { search: '' },
+    setTimeoutFn: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimeoutFn: () => {},
+    AudioCtor: class { play() { return Promise.resolve(); } pause() {} },
+  });
+  assert.ok(handle);
+  assert.equal(handle.root.dataset.mode, 'fallback-voice');
+  assert.equal(handle.root.children.some((c) => c.tag === 'video'), false);
+  assert.equal(handle.root.children.some((c) => c.tag === 'h1' && c.textContent === 'CIGKV'), true);
+  handle.close();
+  assert.equal(handle.root.removed, true);
+});
+
+test('live action: primeira entrada inteira, repetida pula após 2s e conta vista', () => {
+  const scene = liveActionSceneFor('CIGKV');
+  assert.equal(liveActionSkipAfterMs(scene, 0), scene.durationMs);
+  assert.equal(liveActionSkipAfterMs(scene, 1), 2000);
+
+  const storage = fakeStorage({ [LIVE_ACTION_SEEN_KEY]: JSON.stringify({ CIGKV: 1 }) });
+  const timers = [];
+  const handle = showLiveActionEntry({
+    scenarioId: 'CIGKV',
+    doc: fakeDocument(),
+    storage,
+    location: { search: '' },
+    setTimeoutFn: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimeoutFn: () => {},
+    AudioCtor: null,
+  });
+  const skip = handle.root.children.find((c) => c.tag === 'button');
+  assert.equal(skip.hidden, true);
+  timers.find((t) => t.ms === 2000).fn();
+  assert.equal(skip.hidden, false);
+  skip.dispatch('click');
+  assert.equal(handle.root.removed, true);
+  assert.equal(JSON.parse(storage.map.get(LIVE_ACTION_SEEN_KEY)).CIGKV, 2);
+});
+
+test('live action: chunk leve registrado, ligado no startMatch, spec em inteiro teor', () => {
+  assert.equal(chunks['liveActionEntry3d.js'], 'game-bootstrap');
+  assert.match(main3d, /showLiveActionEntry\(\{ scenarioId: this\.scenario\?\.id \}\)/);
+  assert.match(doc, /sem o jogador/i);
+  assert.match(doc, /CIGKV \(cartão de visita\)/);
+  assert.match(doc, /videoApproved/);
+});

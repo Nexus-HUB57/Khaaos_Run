@@ -64,6 +64,7 @@ import { createPostureButton, postureInput, weaponSlotForTap, interactPromptText
 import { populateBootSelectors, bindBootEntry, showBootError, setBootStatus } from './boot3d.js'; // boot vivo: seletores/botões antes do mundo (2026-12-15)
 import { createHaptics, createMarshalVoice, loadHapticsEnabled } from './immersion3d.js'; // imersão: vibração tiro/dano + voz do Marechal no desembarque
 import { createFlashlight, FLASHLIGHT_HOTKEY } from './flashlight3d.js'; // lanterna do Packbag: feixe triangular (Lucas 2026-12-18)
+import { showLiveActionEntry } from './liveActionEntry3d.js'; // entrada live action por mundo (Lucas 2026-12-19): cena padrão sem o jogador, bonecos do Zu fora da vitrine
 
 const SIM_DT = 1 / 30;
 const VEST_COLORS = VEST_COLORS_FALLBACK;
@@ -1175,6 +1176,12 @@ export class Game3D {
     this.damageNumbers?.clear(); // Fase 27 — partida nova, tela limpa
     this.zuOpen = false;
     this.hud.hideZu();
+    // Entrada live action (Lucas, 2026-12-19): cena padrão do mundo sem o
+    // jogador em cena cobre a vitrine dos bonecos do Zu; evento do Zu,
+    // transporte e autoridade da sim seguem intactos por baixo, e a cena
+    // corta para o desembarque/primeiro quadro jogável. Best-effort:
+    // qualquer falha da cena nunca bloqueia a partida.
+    try { this.liveActionEntry = showLiveActionEntry({ scenarioId: this.scenario?.id }); } catch { this.liveActionEntry = null; }
     this.hud.setMatchStatus('RING EM OPERAÇÃO');
     this.hud.feed('CIGKV', entry === 'belt' ? 'Cinto travado. Defesa de impacto ampliada.' : 'Entrada agressiva. Velocidade ampliada.');
     // Pós-#473 (decisão 09-12): o modo portal foi aposentado — o rádio de
