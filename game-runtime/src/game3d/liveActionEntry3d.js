@@ -2,7 +2,9 @@
 //
 // Decisão: o Zu atual, com bonecos amadores sem realismo, estraga a
 // entrada. A vitrine de chegada passa a ser uma cena padrão em live
-// action por mundo, sem o jogador em cena — cenas repetidas não são
+// action por mundo, sem o jogador em cena como protagonista (grupo
+// genérico de Zheers de costas/silhueta entra no refinamento de Lucas
+// 2026-12-20: acidente do Zu + desembarque/salto) — cenas repetidas não são
 // problema: ingressa uma vez por mundo, morreu Game Over. O que importa
 // é da chegada para frente (Docs/Entrada_Live_Action_CIGKV.md).
 //
@@ -12,7 +14,8 @@
 // do ring começa no desembarque e nunca é bloqueada pela cena.
 //
 // Honestidade de fase: a primeira cena é a do CIGKV (cartão de visita).
-// Lucas aprovou gerar 1 vídeo em 2026-12-19 22:36 BRT; o asset pousou
+// Lucas aprovou gerar 1 vídeo em 2026-12-19 22:36 BRT e refazê-lo em
+// 2026-12-20 (acidente + Zheers desembarcando/saltando); o asset pousou
 // em public/assets/video/cigkv-entry-live-action.mp4 (960×540, ~1,3 MB,
 // sem áudio — a voz é a do Marechal por cima) com poster, e o manifesto
 // declara `videoApproved: true`. Mundo sem asset aprovado segue no
