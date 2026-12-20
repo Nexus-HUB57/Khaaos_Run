@@ -26,14 +26,20 @@ export function normalizeQgWorld(value) {
   return QG_WORLDS.find((w) => w.toLowerCase() === String(value ?? '').toLowerCase()) ?? 'CIGKV';
 }
 // Design do Lucas (2026-12-19): no lançamento o start é só pelo CIGKV.
-// No beta test todos os mundos precisam ser experimentáveis: ?beta=1
-// libera o seletor (fica marcado na aba); sem beta, CIGKV é a lei.
+// Correção de Lucas (2026-12-20, G100): o QG trancando o seletor atrás
+// de ?beta=1 impediu o próprio dono de entrar em Barburhen — nesta fase
+// de teste o seletor é sempre tocável, CIGKV segue o padrão e a escolha
+// persiste no aparelho. ?beta=1 continua aceito (compat), sem trancar.
+export const QG_WORLD_KEY = 'KR_QG_WORLD_V1';
 export function isBetaTest(params, sessionStore) {
   if (params.get('beta') === '1') return true;
   try { return sessionStore?.getItem('KR_BETA_TEST_V1') === '1'; } catch { return false; }
 }
-export function qgWorldFor(params, sessionStore, selected) {
-  return isBetaTest(params, sessionStore) ? normalizeQgWorld(selected || params.get('scenario')) : 'CIGKV';
+export function qgWorldFor(params, store, selected) {
+  if (selected) return normalizeQgWorld(selected);
+  let saved = null;
+  try { saved = store?.getItem?.(QG_WORLD_KEY); } catch { saved = null; }
+  return normalizeQgWorld(saved || params.get('scenario'));
 }
 const QG_CARD_MESSAGES = Object.freeze({
   warbag: 'WarBag: seu inventário abre dentro da partida, no Packbag.',
@@ -151,6 +157,9 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   if (beta) { try { sessionStore?.setItem('KR_BETA_TEST_V1', '1'); } catch { /* segue */ } }
 
   const $ = (sel) => root.querySelector(sel);
+  // Mundo salvo no aparelho (ou ?scenario=) nasce selecionado no QG —
+  // o <select> do HTML nasce em CIGKV e não pode apagar a escolha.
+  if ($('#qgWorldSelect')) $('#qgWorldSelect').value = qgWorldFor(params, storage, '');
   const steps = [...root.querySelectorAll('[data-step]')];
   let account = readJson(storage, PLATFORM_ACCOUNT_KEY);
   let session = readJson(storage, PLATFORM_SESSION_KEY);
@@ -173,9 +182,9 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     $('#qgGuild').textContent = account.guild || 'SEM GUILDA';
     $('#qgEnlistBtn').classList.toggle('hidden', Boolean(account.enlistedAt));
     $('#qgIncursionBtn').classList.toggle('hidden', !account.enlistedAt);
-    const world = qgWorldFor(params, sessionStore, $('#qgWorldSelect')?.value);
-    if ($('#qgWorldSelect')) { $('#qgWorldSelect').value = world; $('#qgWorldSelect').disabled = !beta; }
-    status('#qgStatus', beta ? 'BETA TEST: todos os mundos liberados para experimentar.' : 'Start oficial: CIGKV. Beta test libera os mundos com ?beta=1.');
+    const world = qgWorldFor(params, storage, $('#qgWorldSelect')?.value);
+    if ($('#qgWorldSelect')) { $('#qgWorldSelect').value = world; $('#qgWorldSelect').disabled = false; }
+    status('#qgStatus', `Mundo da incursão: ${world}. CIGKV é o start oficial; nesta fase todos os mundos são experimentáveis pelo QG.`);
     $('#qgIncursionBtn').textContent = `ENTRAR EM PARTIDA — ${world.toUpperCase()}`;
   }
 
@@ -278,13 +287,17 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   for (const card of root.querySelectorAll('[data-qg-card]')) {
     card.addEventListener('click', () => status('#qgStatus', QG_CARD_MESSAGES[card.dataset.qgCard] || ''));
   }
-  $('#qgWorldSelect')?.addEventListener('change', () => renderQg());
+  $('#qgWorldSelect')?.addEventListener('change', () => {
+    try { storage.setItem(QG_WORLD_KEY, normalizeQgWorld($('#qgWorldSelect')?.value)); } catch { /* segue */ }
+    renderQg();
+  });
 
   // 7) Ponte à partida no mundo escolhido: revela o modal de inserção
   // já vivo do boot; trocar de mundo recarrega com o cenário certo e a
   // marca de passagem impede o QG de prender o jogador no retorno.
   $('#qgIncursionBtn').addEventListener('click', () => {
-    const world = qgWorldFor(params, sessionStore, $('#qgWorldSelect')?.value);
+    const world = qgWorldFor(params, storage, $('#qgWorldSelect')?.value);
+    try { storage.setItem(QG_WORLD_KEY, world); } catch { /* segue */ }
     try { sessionStore?.setItem(PLATFORM_PASSED_KEY, JSON.stringify({ world, at: Date.now() })); } catch { /* sem marca, segue */ }
     const scenario = params.get('scenario');
     if (!scenario || scenario.toLowerCase() !== world.toLowerCase()) {
