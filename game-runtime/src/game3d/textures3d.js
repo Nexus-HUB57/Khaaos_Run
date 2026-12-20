@@ -2656,6 +2656,57 @@ export function signTexture() {
   });
 }
 
+// ---- placa de SINALIZAÇÃO CANÔNICA (nome do cânone + emblema oficial) ----
+// Auditoria Barburhen E2E (Lucas 2026-12-20): depois do #626 toda placa
+// virou só emblema — correto p/ escrita NÃO aprovada, mas hospital,
+// delegacia, shopping saqueado e farmácia são inventário CANÔNICO
+// (Docs/CIGKV_Barburhen) e liam iguais a prédio genérico: presente,
+// imperceptível. Sinalização canônica mantém o nome do cânone E o
+// emblema oficial em toda placa (mesma regra do arco/setores do CIGKV).
+// Placa envelhecida de cidade fantasma: fundo escuro gasto, ferrugem nas
+// bordas, texto osso — nunca o texto "KR" inventado reprovado no #623.
+export const CANONICAL_SIGN_LABELS = Object.freeze([
+  'HOSPITAL', 'DELEGACIA', 'SHOPPING SAQUEADO', 'FARMÁCIA',
+]);
+export function canonicalSignTexture(label) {
+  const name = String(label ?? '').toUpperCase();
+  return memo(`sign:canonica:${name}`, () => {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 96;
+    const x = c.getContext('2d');
+    const paint = () => {
+      const bg = x.createLinearGradient(0, 0, 512, 96);
+      bg.addColorStop(0, '#23282a'); bg.addColorStop(.55, '#171b1d'); bg.addColorStop(1, '#101314');
+      x.fillStyle = bg; x.fillRect(0, 0, 512, 96);
+      // ferrugem/musgo comendo as bordas (determinístico, sem rng global)
+      for (let s = 0; s < 42; s++) {
+        const px = (s * 173) % 512, py = s % 2 ? 0 : 88;
+        x.fillStyle = s % 3 ? 'rgba(140,74,38,.5)' : 'rgba(62,122,52,.45)';
+        x.fillRect(px, py, 14 + (s % 5) * 8, 8);
+      }
+      x.strokeStyle = 'rgba(184,217,74,.55)'; x.lineWidth = 3;
+      x.strokeRect(5, 5, 502, 86); // filete verde-ácido de Barburhen (P1.2)
+      drawKrOfficialEmblem(x, 52, 48, 88); // emblema oficial em toda placa
+      x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = '#e8e2d2';
+      const size = name.length > 12 ? 40 : 48;
+      x.font = `bold ${size}px "Rajdhani", "Share Tech Mono", monospace`;
+      x.fillText(name, 308, 50);
+      x.fillStyle = '#565d66';
+      for (const [px, py] of [[12, 12], [500, 12], [12, 84], [500, 84]]) {
+        x.beginPath(); x.arc(px, py, 3.4, 0, 7); x.fill();
+      }
+    };
+    paint();
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = anisotropyCap;
+    markKrOfficialEmblem(t); // regra fundamental: placa carrega o emblema
+    onKrOfficialEmblemReady(() => { paint(); t.needsUpdate = true; });
+    return t;
+  });
+}
+
 // ---- sinalização nomeada do CIGKV (cânone RTF, frente F1) ----
 // Atlas de letreiros: TODAS as placas nomeadas do mundo (arco KHAAOS
 // VILLE, letreiro do Armory Hub, setores, perímetro) numa textura só —

@@ -28,7 +28,7 @@ import { SeededRng } from '../shared/rng.js';
 import { roadSegments } from './detail3d.js';
 import { ghostTownPlacements, GHOST_TOWN_COUNTS } from './ghostTownPlan.js';
 export { ghostTownPlacements, GHOST_TOWN_COUNTS, SOLID_GHOST_TYPES } from './ghostTownPlan.js';
-import { signTexture, surfaceGrainTexture } from './textures3d.js';
+import { canonicalSignTexture, surfaceGrainTexture } from './textures3d.js';
 
 // ------------------------------------------------------------- geometria ----
 // Fusão com cor por vértice: cada família vira UMA geometria (1 draw call
@@ -338,9 +338,9 @@ function buildCanonDetails(scene, layout, rng) {
     if (!host) continue;
     const sign = new THREE.Mesh(
       new THREE.PlaneGeometry(Math.min(9, host.w * .72), 1.15),
-      new THREE.MeshBasicMaterial({ map: signTexture(), toneMapped: false }),
+      new THREE.MeshBasicMaterial({ map: canonicalSignTexture(label), toneMapped: false }),
     );
-    sign.name = `barburhen-sign-${label}`; sign.userData.krLogoSign = true; // placa = emblema oficial
+    sign.name = `barburhen-sign-${label}`; sign.userData.krLogoSign = true; // sinalização canônica: nome do cânone + emblema oficial
     const rot = host.rot ?? 0;
     const lx = 0, lz = -host.d / 2 - .16;
     sign.position.set(
