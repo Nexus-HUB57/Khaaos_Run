@@ -10,8 +10,12 @@ gated**.
 
 - **Abertura pulável de 7 s** com pôster KR/neon, sem som automático e sem
   vídeo: o G100 nunca espera a abertura para jogar.
-- **Congela neon:** tela preta, marca d'água KR e
-  "FAÇA SEU CADASTRO — OU GAME OVER".
+- **Congela neon sempre** (correção de Lucas, 2026-12-19 22:35 BRT):
+  tela preta, marca d'água KR e "FAÇA SEU CADASTRO — OU GAME OVER" em
+  todo carregamento. Sessão salva não pula o ritual: o freeze oferece
+  "CONTINUAR COMO [nome]" ou "TROCAR DE CONTA" (encerra a sessão e
+  pede login). A marca de passagem do QG é de uso único e curta — vale
+  só no retorno imediato da troca de mundo, nunca num reload qualquer.
 - **Cadastro simples:** nome de guerra, e-mail, senha e consentimento.
   Login com a mesma conta. Google aparece como "em breve" — provedor de
   identidade é decisão da Fase 0, não se finge integração.

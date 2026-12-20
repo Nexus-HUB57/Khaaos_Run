@@ -12,12 +12,12 @@
 // do ring começa no desembarque e nunca é bloqueada pela cena.
 //
 // Honestidade de fase: a primeira cena é a do CIGKV (cartão de visita).
-// O asset de vídeo aprovado ainda não pousou — `videoApproved: false`
-// faz o player usar o fallback oficial (cartão cinematográfico + Voz do
-// Caos em inglês), nunca boneco provisório nem vídeo fabricado sem
-// aprovação. Quando o asset aprovado pousar em
-// public/assets/video/cigkv-entry-live-action.mp4, basta virar
-// `videoApproved` para true na mesma frente do asset.
+// Lucas aprovou gerar 1 vídeo em 2026-12-19 22:36 BRT; o asset pousou
+// em public/assets/video/cigkv-entry-live-action.mp4 (960×540, ~1,3 MB,
+// sem áudio — a voz é a do Marechal por cima) com poster, e o manifesto
+// declara `videoApproved: true`. Mundo sem asset aprovado segue no
+// fallback oficial (cartão cinematográfico + Voz do Caos em inglês),
+// nunca boneco provisório.
 //
 // Sem imports: mora no chunk leve game-bootstrap (como platformEntry3d)
 // e é chamado pelo main3d no startMatch — mesmo padrão do boot3d, sem
@@ -33,9 +33,9 @@ export const LIVE_ACTION_SCENES = {
     subtitle: 'Khaaos Ville — the ring is open. Advance. Survive.',
     videoSrc: 'assets/video/cigkv-entry-live-action.mp4',
     posterSrc: 'assets/video/cigkv-entry-poster.jpg',
-    videoApproved: false,
+    videoApproved: true,
     voiceSrc: 'assets/voices/marshal-official-en.mp3',
-    durationMs: 9000,
+    durationMs: 10000,
     skipAfterMs: 2000,
   },
   Barburhen: { worldId: 'Barburhen', enabled: false, title: 'BARBURHEN', subtitle: 'The ghost town is listening.', videoSrc: 'assets/video/barburhen-entry-live-action.mp4', posterSrc: 'assets/video/barburhen-entry-poster.jpg', videoApproved: false, voiceSrc: 'assets/voices/marshal-official-en.mp3', durationMs: 9000, skipAfterMs: 2000 },
@@ -114,6 +114,7 @@ export function showLiveActionEntry({
     video.autoplay = true;
     video.muted = true;
     video.playsInline = true;
+    video.preload = 'auto';
     video.setAttribute?.('playsinline', '');
     root.appendChild(video);
     video.play?.()?.catch?.(() => { root.dataset.mode = 'fallback-voice'; });

@@ -8,14 +8,15 @@
 // Contrato guardado aqui:
 //  1. Manifesto das 5 cenas existe; só o CIGKV está habilitado nesta
 //     frente (os outros mundos nascem um a um, sem placeholder amador).
-//  2. Asset de vídeo não aprovado NÃO é carregado — fallback oficial é
-//     cartão cinematográfico + Voz do Caos (inglês), nunca boneco.
+//  2. Vídeo do CIGKV aprovado por Lucas (2026-12-19) pousa no repo com
+//     poster e teto de tamanho G100; mundo sem asset aprovado NÃO
+//     carrega vídeo — fallback é cartão + Voz do Caos, nunca boneco.
 //  3. Primeira entrada assiste inteira; repetida pode pular após 2 s.
 //  4. Módulo registrado no chunk leve game-bootstrap e ligado no
 //     startMatch do main3d (sem ciclo de packs novo).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -64,9 +65,14 @@ test('live action: manifesto dos 5 mundos, só CIGKV habilitado', () => {
   assert.equal(shouldShowLiveAction({ scenarioId: 'Narnia' }), false);
 });
 
-test('live action: sem asset aprovado não carrega vídeo — fallback Voz do Caos', () => {
+test('live action: vídeo CIGKV aprovado pousa no repo e carrega no player', () => {
   const scene = liveActionSceneFor('CIGKV');
-  assert.equal(scene.videoApproved, false);
+  assert.equal(scene.videoApproved, true);
+  const mp4 = statSync(resolve(here, '../public/assets/video/cigkv-entry-live-action.mp4'));
+  const poster = statSync(resolve(here, '../public/assets/video/cigkv-entry-poster.jpg'));
+  assert.ok(mp4.size > 100000 && mp4.size <= 2 * 1024 * 1024, `mp4 ${mp4.size} bytes dentro do teto G100`);
+  assert.ok(poster.size > 1000 && poster.size <= 256 * 1024, `poster ${poster.size} bytes`);
+  assert.match(scene.posterSrc, /cigkv-entry-poster\.jpg$/);
   assert.match(scene.videoSrc, /cigkv-entry-live-action\.mp4$/);
   assert.match(scene.voiceSrc, /marshal-official-en\.mp3$/);
 
@@ -81,8 +87,12 @@ test('live action: sem asset aprovado não carrega vídeo — fallback Voz do Ca
     AudioCtor: class { play() { return Promise.resolve(); } pause() {} },
   });
   assert.ok(handle);
-  assert.equal(handle.root.dataset.mode, 'fallback-voice');
-  assert.equal(handle.root.children.some((c) => c.tag === 'video'), false);
+  assert.equal(handle.root.dataset.mode, 'video');
+  const video = handle.root.children.find((c) => c.tag === 'video');
+  assert.ok(video, 'player carrega o vídeo aprovado');
+  assert.match(video.src, /cigkv-entry-live-action\.mp4$/);
+  assert.equal(video.muted, true);
+  assert.equal(video.playsInline, true);
   assert.equal(handle.root.children.some((c) => c.tag === 'h1' && c.textContent === 'CIGKV'), true);
   handle.close();
   assert.equal(handle.root.removed, true);

@@ -43,11 +43,12 @@ Roteiro-base (7–10 s, repetido a cada ingresso no CIGKV):
 ## Estado honesto desta frente
 
 Infraestrutura do player de cena (`liveActionEntry3d.js`, chunk leve
-`game-bootstrap`, ligado no `startMatch`) + fallback cartão
-cinematográfico/Voz do Caos entram antes do asset de vídeo aprovado;
-nenhum vídeo substituto é fabricado sem aprovação de Lucas. O manifesto
-declara `videoApproved: false` e o player não carrega vídeo nenhum nesse
-estado. Asset aprovado pousa em
-`game-runtime/public/assets/video/cigkv-entry-live-action.mp4` com poster
-`cigkv-entry-poster.jpg`, e a mesma frente do asset vira
-`videoApproved: true` no manifesto.
+`game-bootstrap`, ligado no `startMatch`) entrou antes do asset. Em
+2026-12-19 22:36 BRT Lucas aprovou gerar 1 vídeo da cena do CIGKV pelo
+roteiro acima; o asset pousou em
+`game-runtime/public/assets/video/cigkv-entry-live-action.mp4`
+(960×540, 10 s, ~1,3 MB, sem áudio — Voz do Marechal por cima) com
+poster `cigkv-entry-poster.jpg`, e o manifesto declara
+`videoApproved: true`. Mundo sem asset aprovado segue no fallback
+cartão cinematográfico + Voz do Caos; nenhum vídeo substituto é
+fabricado sem aprovação de Lucas.

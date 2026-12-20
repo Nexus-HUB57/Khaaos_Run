@@ -106,10 +106,25 @@ export function enlistAccount(account, now = Date.now()) {
   return { ...account, rank: 'ZHEERS', enlistedAt: now };
 }
 
+// Freeze sempre (Lucas, 2026-12-19): a abertura congela no neon em
+// todo carregamento — sessão salva não pula o ritual de entrada. O
+// freeze oferece "continuar como [nome]" ou trocar de conta.
 export function nextStep(account, session) {
-  if (!account || !session) return 'freeze';
-  if (!account.enlistedAt) return 'qg';
-  return 'qg';
+  void account; void session;
+  return 'freeze';
+}
+
+// Marca de passagem é de uso único e curta: vale só para o retorno da
+// troca de mundo disparada pelo QG (navegação imediata), nunca para um
+// reload qualquer da página. Valor antigo em texto puro é descartado.
+export const PLATFORM_PASSED_TTL_MS = 30000;
+export function consumePassedMark(raw, scenario, now = Date.now()) {
+  try {
+    const mark = JSON.parse(raw || 'null');
+    if (!mark || typeof mark !== 'object') return false;
+    if (String(mark.world || '').toLowerCase() !== String(scenario || '').toLowerCase()) return false;
+    return Number.isFinite(mark.at) && now - mark.at >= 0 && now - mark.at <= PLATFORM_PASSED_TTL_MS;
+  } catch { return false; }
 }
 
 function readJson(storage, key) {
@@ -122,8 +137,16 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   root.dataset.bound = '1';
   const params = new URLSearchParams(location.search || '');
   if (params.get('platform') === 'off') { root.classList.add('hidden'); return null; }
-  // Quem já passou pelo QG nesta aba e trocou de mundo não cai no QG de novo.
-  try { if (sessionStore?.getItem(PLATFORM_PASSED_KEY)) { root.classList.add('hidden'); return null; } } catch { /* segue o fluxo */ }
+  // Retorno imediato da troca de mundo pelo QG não cai no freeze de
+  // novo — mas a marca é consumida aqui: reload depois disso mostra o
+  // freeze sempre (Lucas, 2026-12-19).
+  try {
+    const raw = sessionStore?.getItem(PLATFORM_PASSED_KEY);
+    if (raw) {
+      sessionStore?.removeItem?.(PLATFORM_PASSED_KEY);
+      if (consumePassedMark(raw, params.get('scenario'))) { root.classList.add('hidden'); return null; }
+    }
+  } catch { /* segue o fluxo */ }
   const beta = isBetaTest(params, sessionStore);
   if (beta) { try { sessionStore?.setItem('KR_BETA_TEST_V1', '1'); } catch { /* segue */ } }
 
@@ -136,6 +159,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   const show = (step) => {
     for (const el of steps) el.classList.toggle('hidden', el.dataset.step !== step);
     root.dataset.step = step;
+    if (step === 'freeze') renderFreeze();
     if (step === 'qg') renderQg();
   };
   const status = (sel, text) => { const el = $(sel); if (el) el.textContent = text; };
@@ -155,9 +179,21 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     $('#qgIncursionBtn').textContent = `ENTRAR EM PARTIDA — ${world.toUpperCase()}`;
   }
 
+  function renderFreeze() {
+    const hasSession = Boolean(account && session);
+    const cont = $('#freezeContinue');
+    if (cont) {
+      cont.classList.toggle('hidden', !hasSession);
+      if (hasSession) cont.textContent = `CONTINUAR COMO ${account.name.toUpperCase()}`;
+    }
+    $('#freezeCta')?.classList.toggle('hidden', hasSession);
+    const loginBtn = $('#freezeLogin');
+    if (loginBtn) loginBtn.textContent = hasSession ? 'TROCAR DE CONTA' : 'JÁ TENHO CONTA NESTE APARELHO';
+  }
+
   const saveSession = () => storage.setItem(PLATFORM_SESSION_KEY, JSON.stringify({ email: account.email, at: Date.now() }));
 
-  // 1) Abertura pulável (7 s) → congela ou QG se já há sessão.
+  // 1) Abertura pulável (7 s) → congela sempre (freeze é o ritual).
   show('opening');
   const afterOpening = () => { clearTimeoutFn(openingTimer); show(nextStep(account, session)); };
   openingTimer = setTimeoutFn(afterOpening, OPENING_MS);
@@ -165,7 +201,12 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
 
   // 2) Congela neon → cadastro.
   $('#freezeCta').addEventListener('click', () => show('register'));
-  $('#freezeLogin').addEventListener('click', () => show('login'));
+  $('#freezeContinue')?.addEventListener('click', () => { if (account && session) show('qg'); });
+  $('#freezeLogin').addEventListener('click', () => {
+    // Trocar de conta: encerra a sessão salva e pede login de novo.
+    if (account && session) { storage.removeItem(PLATFORM_SESSION_KEY); session = null; }
+    show('login');
+  });
 
   // 3) Cadastro local-first.
   $('#registerForm').addEventListener('submit', async (event) => {
@@ -244,7 +285,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   // marca de passagem impede o QG de prender o jogador no retorno.
   $('#qgIncursionBtn').addEventListener('click', () => {
     const world = qgWorldFor(params, sessionStore, $('#qgWorldSelect')?.value);
-    try { sessionStore?.setItem(PLATFORM_PASSED_KEY, world); } catch { /* sem marca, segue */ }
+    try { sessionStore?.setItem(PLATFORM_PASSED_KEY, JSON.stringify({ world, at: Date.now() })); } catch { /* sem marca, segue */ }
     const scenario = params.get('scenario');
     if (!scenario || scenario.toLowerCase() !== world.toLowerCase()) {
       const url = new URL(location.href);
