@@ -1051,10 +1051,12 @@ export function deriveSolidColliders(layout, scenario) {
   (layout.interiorSpots ?? []).forEach((spot, idx) => {
     if (!spot || spot.mezzanine || !blockedInterior(spot.x, spot.z, 0.05)) return;
     const s = layout.structures?.[spot.index];
-    for (const ring of [0.6, 1.0, 1.4, 1.8, 2.2, 2.6, 3.0, 3.6]) {
+    // anéis até 6 m + varredura fina: mobília com circulação garantida
+    // (acesso 2026-12-20) pode cercar o spot a >3,6 m do ponto livre
+    for (const ring of [0.6, 1.0, 1.4, 1.8, 2.2, 2.6, 3.0, 3.6, 4.2, 4.8, 5.4, 6.0]) {
       let done = false;
-      for (let k = 0; k < 16 && !done; k++) {
-        const a = (k / 16) * Math.PI * 2 + idx * 0.41;
+      for (let k = 0; k < 24 && !done; k++) {
+        const a = (k / 24) * Math.PI * 2 + idx * 0.41;
         const x = spot.x + Math.cos(a) * ring, z = spot.z + Math.sin(a) * ring;
         if (blockedInterior(x, z, 0.15)) continue;
         if (s) {
