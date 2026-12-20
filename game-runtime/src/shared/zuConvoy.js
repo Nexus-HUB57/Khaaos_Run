@@ -371,7 +371,7 @@ export function convoyDressing(theme = null) {
 
 // ---------- evento aleatório por ring (REUSO + textos do comboio) ----------
 
-// Os 3 eventos são os MESMOS do trem (mesmos números, mesmo sorteio —
+// Os 4 eventos são os MESMOS do trem (mesmos números, mesmo sorteio —
 // drawZuEvent, mesmo stream `<seed>:zu-event:ring-<n>`). Só a ENCENAÇÃO
 // muda: "vagão" → "caminhão", "porta" → "lateral/mureta".
 export const CONVOY_EVENT_TEXTS = Object.freeze({
@@ -386,6 +386,10 @@ export const CONVOY_EVENT_TEXTS = Object.freeze({
   bomba: Object.freeze({
     warnText: 'Dispositivo na carga — explosão contida em instantes.',
     text: 'Explosão contida no comboio — clarão e tremor forte. Dano leve a bordo.',
+  }),
+  gas: Object.freeze({
+    warnText: 'Vazamento de gás na coluna — pegue a máscara de gás.',
+    text: 'Gás vazando na carroceria — dano leve por exposição; máscara de gás zera, salte pela lateral para escapar.',
   }),
 });
 
