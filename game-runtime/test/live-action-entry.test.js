@@ -129,4 +129,7 @@ test('live action: chunk leve registrado, ligado no startMatch, spec em inteiro 
   assert.match(doc, /sem o jogador/i);
   assert.match(doc, /CIGKV \(cartão de visita\)/);
   assert.match(doc, /videoApproved/);
+  assert.match(doc, /acidente do Zu/i);
+  assert.match(doc, /Zheers desembarcam\/saltam/i);
+  assert.equal(liveActionSceneFor('CIGKV').durationMs, 10000);
 });
