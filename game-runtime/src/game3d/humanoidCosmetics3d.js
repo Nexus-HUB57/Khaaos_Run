@@ -9,7 +9,7 @@
 //
 // Solução end-to-end: tabela IDENTIDADE_LOOKS (33 entradas, 1:1 com o catálogo)
 // + buildHumanoidCosmetics(): malhas low-poly SOLDADAS AOS BONES do rig real
-// (headgear no head, colete/placa no spine2, mochila no spine1, ombreiras nos
+// (headgear no head, colete/placa e mochila no spine2, ombreiras nos
 // shoulders, faixa de facção emissiva no peito). O corpo continua animando pelo
 // mixer (os cosméticos são filhos dos bones — seguem a animação).
 //
@@ -333,29 +333,31 @@ export function buildHumanoidCosmetics(look) {
   anchor(trim, 'spine2', [0, .13, -.075]);
   vestParts.push(trim);
 
-  // --- mochila (bone spine1, costas = +z local do torso mixamo) ---
+  // --- mochila (bone spine2/peito desde 2026-12-20 — no spine1 ela corria
+  // à frente da cabeça; offsets compensados pelo delta spine1→spine2 medido
+  // no rig real, Δy .144/Δz .018, preservando a posição de bind) ---
   const packParts = [];
   if (look.pack) {
     const pack = mesh(GEO.pack, uniformMat, 'pack_body');
     pack.position.set(0, .04, .085);
-    anchor(pack, 'spine1', [0, .04, .09]);
+    anchor(pack, 'spine2', [0, -.104, .072]);
     packParts.push(pack);
     const flap = mesh(GEO.packFlap, darkMat, 'pack_top_flap');
     flap.position.set(0, .19, .09);
-    anchor(flap, 'spine1', [0, .19, .09]);
+    anchor(flap, 'spine2', [0, .046, .072]);
     packParts.push(flap);
     const pocket = mesh(GEO.packPocket, darkMat, 'pack_front_pouch');
     pocket.position.set(0, -.025, .15);
-    anchor(pocket, 'spine1', [0, -.025, .15]);
+    anchor(pocket, 'spine2', [0, -.169, .132]);
     packParts.push(pocket);
     for (const side of [-1, 1]) {
       const pouch = mesh(GEO.packSide, darkMat, side < 0 ? 'pack_side_pouch_l' : 'pack_side_pouch_r');
       pouch.position.set(side * .12, .005, .09);
-      anchor(pouch, 'spine1', [side * .12, .005, .09]);
+      anchor(pouch, 'spine2', [side * .12, -.139, .072]);
       packParts.push(pouch);
       const strap = mesh(GEO.packWebbing, trimMat, side < 0 ? 'pack_webbing_l' : 'pack_webbing_r');
       strap.position.set(side * .055, -.03, .18);
-      anchor(strap, 'spine1', [side * .055, -.03, .18]);
+      anchor(strap, 'spine2', [side * .055, -.174, .162]);
       packParts.push(strap);
     }
   }
