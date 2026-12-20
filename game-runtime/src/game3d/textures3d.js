@@ -2620,22 +2620,42 @@ export function palletMaterial() {
   });
 }
 
-// ---- placa de setor (metal com texto) ----
-export function signTexture(text = 'SETOR', accent = '#c8ff3d') {
-  return memo(`sign:${text}:${accent}`, () => {
+// ---- placa KR (regra fundamental Lucas 2026-12-19) ----
+// Bandeiras e placas SEMPRE com o logo oficial do KR; escrita não
+// aprovada nos mundos é substituída pelo logo. A placa de setor vira
+// placa do logo (KR em gradiente de fogo sobre roxo-preto, mesma marca
+// de krLogoFlag3d/brand-mark) — o texto antigo não é mais desenhado.
+// Uma textura compartilhada p/ todas as placas (antes: uma por texto).
+export function drawKrEmblem(x, cx, cy, r) {
+  const fire = x.createLinearGradient(cx, cy - r, cx, cy + r);
+  fire.addColorStop(0, '#ffb03a'); fire.addColorStop(.45, '#ff6b2c'); fire.addColorStop(1, '#b83a12');
+  x.strokeStyle = fire; x.lineWidth = Math.max(2, r * .14);
+  x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke();
+  x.fillStyle = fire; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = `900 ${Math.round(r * 1.05)}px "Barlow Condensed", "Rajdhani", sans-serif`;
+  x.fillText('KR', cx, cy + r * .04);
+}
+export function signTexture() {
+  return memo('sign:kr-logo-oficial', () => {
     const c = document.createElement('canvas');
     c.width = 256; c.height = 64;
     const x = c.getContext('2d');
-    x.fillStyle = '#20242a'; x.fillRect(0, 0, 256, 64);
-    x.strokeStyle = accent; x.lineWidth = 4; x.strokeRect(3, 3, 250, 58);
-    x.font = 'bold 30px "Rajdhani", "Share Tech Mono", monospace';
+    const bg = x.createLinearGradient(0, 0, 256, 64);
+    bg.addColorStop(0, '#2a1a4d'); bg.addColorStop(.55, '#160f2e'); bg.addColorStop(1, '#0d0820');
+    x.fillStyle = bg; x.fillRect(0, 0, 256, 64);
+    const edge = x.createLinearGradient(0, 0, 256, 64);
+    edge.addColorStop(0, '#ff6b2c'); edge.addColorStop(1, '#b83a12');
+    x.strokeStyle = edge; x.lineWidth = 4; x.strokeRect(3, 3, 250, 58);
+    drawKrEmblem(x, 42, 32, 21);
     x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillStyle = accent; x.fillText(text, 128, 34);
-    // parafusos
+    x.fillStyle = '#f2e9d8';
+    x.font = '700 25px "Barlow Condensed", "Rajdhani", sans-serif';
+    x.fillText('K H A A O S   R U N', 158, 34);
     x.fillStyle = '#565d66';
     for (const [px, py] of [[10, 10], [246, 10], [10, 54], [246, 54]]) { x.beginPath(); x.arc(px, py, 3.4, 0, 7); x.fill(); }
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
+    t.userData.krLogo = true; // regra fundamental: placa = logo oficial
     return t;
   });
 }
@@ -2667,6 +2687,7 @@ export function signageAtlasTexture(rows, { width = 768, rowH = 96 } = {}) {
       x.strokeRect(7, y0 + 7, W - 14, ROW - 14);
       x.fillStyle = '#00e5ff';
       x.fillRect(7, y0 + 7, 54, 10); x.fillRect(W - 61, y0 + ROW - 17, 54, 10);
+      drawKrEmblem(x, ROW * .52, y0 + ROW / 2, ROW * .34); // logo oficial em toda placa
       x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillStyle = '#d9fbff';
       x.font = `bold ${Math.round(44 * ROW / 96 * Math.min(1, W / 512))}px "Rajdhani", "Share Tech Mono", monospace`;
@@ -2680,6 +2701,7 @@ export function signageAtlasTexture(rows, { width = 768, rowH = 96 } = {}) {
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = anisotropyCap;
+    t.userData.krLogo = true;
     return t;
   });
 }
@@ -2701,7 +2723,7 @@ export function holoStatsTexture() {
     x.textAlign = 'left';
     x.fillStyle = '#d9fbff';
     x.font = 'bold 27px "Rajdhani", "Share Tech Mono", monospace';
-    x.fillText('THE ARMORY HUB', 22, 32);
+    drawKrEmblem(x, W - 42, 40, 26); x.textAlign = 'left'; x.fillText('THE ARMORY HUB', 22, 32);
     x.fillStyle = '#ffb066';
     x.font = 'bold 17px "Rajdhani", "Share Tech Mono", monospace';
     x.fillText('ARSENAL LIBERADO · LOADOUT SEM RESTRIÇÕES', 22, 60);

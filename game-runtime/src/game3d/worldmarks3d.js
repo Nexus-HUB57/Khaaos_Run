@@ -49,7 +49,7 @@ import {
   surfaceGrainTexture,
   mudMaterial, puddleMaterial, dirtRoadMaterial, crateTexture,
   camoMaterial, crackedGlassMaterial,
-  signageAtlasTexture, holoStatsTexture,
+  signageAtlasTexture, holoStatsTexture, signTexture,
   priadusPbrMaterial,
 } from './textures3d.js';
 import { CIGKV_ARMORY_HUB_PLAN } from './layout3d.js'; // F1 — plano puro do Hub/sinalização (pack-02: sem ciclo)
@@ -60,7 +60,7 @@ import { propagateNoCull } from './cull3d.js'; // Fase 2.1 — marcos heróis nu
 import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo
 import { CIGKV_OFFICER_VILLAGE_PLAN, cigkvVillagePoint } from './officerVillagePlan.js'; // F5 — rua da vila dos oficiais (plano puro, mesmo pack)
 import { buildCigkvTrenches } from './trenches3d.js'; // Frente B — trincheiras do CIGKV (builder próprio, mesmo pack)
-import { krBannerMaterial } from './krLogoFlag3d.js'; // Frente A — logo oficial KR no estandarte da vitrine
+import { krBannerMaterial, krFlagMaterial } from './krLogoFlag3d.js'; // Frente A — logo oficial KR no estandarte da vitrine
 import { CIGKV_TRAINING_GROUND_PLAN, trainingTargets } from './trainingGroundPlan.js'; // Frente C — campo de treinamento do Proving Grounds (plano puro, mesmo pack)
 
 const RING_MIN = 205, RING_MAX = 340;
@@ -3318,8 +3318,8 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   village.add(fireRing, fireLog, villageFlame);
   const bannerPole = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, 3, 6), steel);
   bannerPole.position.set(-4, 1.5, 4);
-  const bannerCloth = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.1),
-    new THREE.MeshStandardMaterial({ color: '#9a4a1a', roughness: .9, side: THREE.DoubleSide }));
+  const bannerCloth = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.1), krBannerMaterial());
+  bannerCloth.userData.krLogoFlag = true;
   bannerCloth.position.set(-4, 2, 4);
   bannerCloth.name = 'ckesalth-bedouin-banner';
   village.add(bannerPole, bannerCloth);
@@ -3731,8 +3731,8 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(.07, .1, 5.6, 7), steel);
     pole.position.set(bx, 2.8, bz);
     pole.name = 'ckesalth-vitrine-banner-pole';
-    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.7),
-      new THREE.MeshStandardMaterial({ color: '#9a4a1a', roughness: .9, side: THREE.DoubleSide }));
+    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.7), krBannerMaterial());
+    cloth.userData.krLogoFlag = true;
     cloth.position.set(bx + .85, 4.1, bz);
     cloth.name = 'ckesalth-vitrine-banner';
     vitrine.add(pole, cloth);
@@ -4026,7 +4026,6 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   const thatch = (() => { const m = pick(thatchFam, 0, '#8a7444'); m.side = THREE.DoubleSide; return m; })();
   const woodDark = pick(woodFam, 0, '#3a2f22');
   const fireMat = new THREE.MeshStandardMaterial({ color: '#ffb347', emissive: '#ff8c1e', emissiveIntensity: 1.6, roughness: .5 });
-  const flagMat = new THREE.MeshStandardMaterial({ color: '#7a2a1a', roughness: .9, side: THREE.DoubleSide });
   const padMat = pick(saltStoneFam, 3, '#2e3236', { rough: .88 }); // heliporto: concreto salgado
   const darkInset = M('#1e2124', { rough: .95 }); // vão escuro de cela/janela
   const lampMat = new THREE.MeshStandardMaterial({ color: '#ffe9b0', emissive: '#ffd98a', emissiveIntensity: 2.2, roughness: .4 }); // Sol da Noite: holofote sempre aceso
@@ -4096,7 +4095,7 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   }
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.2, 5), rust);
   pole.position.y = 17.9; pole.name = vname('prison-flagpole');
-  const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.4, .9), flagMat);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.4, .9), krFlagMaterial()); flag.userData.krLogoFlag = true; // regra fundamental: bandeira = logo KR
   flag.position.set(0, 18.3, .75); flag.name = vname('prison-flag');
   prison.add(pole, flag);
   // heliporto no topo do morro, ao lado do keep + helicóptero de fuga
@@ -4184,7 +4183,9 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   }
   const lintel = new THREE.Mesh(new THREE.BoxGeometry(6.4, .8, 1), stoneDark);
   lintel.position.set(0, 4.9, 13.8); lintel.name = vname('prison-gate-lintel');
-  const sign = new THREE.Mesh(new THREE.BoxGeometry(2.2, .7, .08), rust);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, .7),
+    new THREE.MeshBasicMaterial({ map: signTexture(), toneMapped: false, side: THREE.DoubleSide }));
+  sign.userData.krLogoSign = true; // regra fundamental: placa = logo oficial KR
   sign.position.set(0, 4.15, 14.35); sign.rotation.z = .05; sign.name = vname('prison-gate-sign');
   prison.add(lintel, sign);
   const gateBars = [];
