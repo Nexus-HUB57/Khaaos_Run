@@ -4,6 +4,7 @@ import {
   buildMicroDetailMaps, SURFACE_ENV_INTENSITY, derivedRoughness,
   compensatedTint, applyMacroBreakup, applySectorGround,
 } from './materials3d.js'; // F41 poros · B2 env/roughness/tint/macro · A1 chão por setor
+import { drawKrOfficialEmblem, markKrOfficialEmblem, onKrOfficialEmblemReady } from './krEmblemOfficial.js';
 
 // PRNG estável: a aparência procedural não pode mudar a cada reload ou entre
 // clientes. O estado é privado ao módulo e não participa da simulação/gameplay.
@@ -2620,42 +2621,37 @@ export function palletMaterial() {
   });
 }
 
-// ---- placa KR (regra fundamental Lucas 2026-12-19) ----
-// Bandeiras e placas SEMPRE com o logo oficial do KR; escrita não
-// aprovada nos mundos é substituída pelo logo. A placa de setor vira
-// placa do logo (KR em gradiente de fogo sobre roxo-preto, mesma marca
-// de krLogoFlag3d/brand-mark) — o texto antigo não é mais desenhado.
-// Uma textura compartilhada p/ todas as placas (antes: uma por texto).
+// ---- placa do EMBLEMA OFICIAL (regra fundamental Lucas 2026-12-19;
+// correção de veredito 2026-12-20) ----
+// Bandeiras e placas SEMPRE com o logo oficial do KR — e o logo é o
+// EMBLEMA em círculo de fogo (krEmblemOfficial.js), nunca texto
+// "KR"/"KHAAOS RUN" em fonte (não aprovado, reprovado jogando).
+// Escrita não aprovada nos mundos é substituída pela placa do emblema.
+// Uma textura compartilhada p/ todas as placas (antes: uma por texto);
+// repinta quando a imagem oficial chega, sem travar o boot.
 export function drawKrEmblem(x, cx, cy, r) {
-  const fire = x.createLinearGradient(cx, cy - r, cx, cy + r);
-  fire.addColorStop(0, '#ffb03a'); fire.addColorStop(.45, '#ff6b2c'); fire.addColorStop(1, '#b83a12');
-  x.strokeStyle = fire; x.lineWidth = Math.max(2, r * .14);
-  x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke();
-  x.fillStyle = fire; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.font = `900 ${Math.round(r * 1.05)}px "Barlow Condensed", "Rajdhani", sans-serif`;
-  x.fillText('KR', cx, cy + r * .04);
+  return drawKrOfficialEmblem(x, cx, cy, r * 2);
 }
 export function signTexture() {
-  return memo('sign:kr-logo-oficial', () => {
+  return memo('sign:kr-emblema-oficial', () => {
     const c = document.createElement('canvas');
-    c.width = 256; c.height = 64;
+    c.width = 320; c.height = 160;
     const x = c.getContext('2d');
-    const bg = x.createLinearGradient(0, 0, 256, 64);
-    bg.addColorStop(0, '#2a1a4d'); bg.addColorStop(.55, '#160f2e'); bg.addColorStop(1, '#0d0820');
-    x.fillStyle = bg; x.fillRect(0, 0, 256, 64);
-    const edge = x.createLinearGradient(0, 0, 256, 64);
-    edge.addColorStop(0, '#ff6b2c'); edge.addColorStop(1, '#b83a12');
-    x.strokeStyle = edge; x.lineWidth = 4; x.strokeRect(3, 3, 250, 58);
-    drawKrEmblem(x, 42, 32, 21);
-    x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillStyle = '#f2e9d8';
-    x.font = '700 25px "Barlow Condensed", "Rajdhani", sans-serif';
-    x.fillText('K H A A O S   R U N', 158, 34);
-    x.fillStyle = '#565d66';
-    for (const [px, py] of [[10, 10], [246, 10], [10, 54], [246, 54]]) { x.beginPath(); x.arc(px, py, 3.4, 0, 7); x.fill(); }
+    const paint = () => {
+      const bg = x.createLinearGradient(0, 0, 320, 160);
+      bg.addColorStop(0, '#1d1136'); bg.addColorStop(.55, '#120a24'); bg.addColorStop(1, '#0a0618');
+      x.fillStyle = bg; x.fillRect(0, 0, 320, 160);
+      // emblema oficial inteiro, centrado, sem distorcer o círculo
+      drawKrOfficialEmblem(x, 160, 80, 156);
+      x.fillStyle = '#565d66';
+      for (const [px, py] of [[12, 12], [308, 12], [12, 148], [308, 148]]) { x.beginPath(); x.arc(px, py, 3.4, 0, 7); x.fill(); }
+    };
+    paint();
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
-    t.userData.krLogo = true; // regra fundamental: placa = logo oficial
+    t.anisotropy = anisotropyCap;
+    markKrOfficialEmblem(t); // regra fundamental: placa = emblema oficial
+    onKrOfficialEmblemReady(() => { paint(); t.needsUpdate = true; });
     return t;
   });
 }
@@ -2674,7 +2670,7 @@ export function signageAtlasTexture(rows, { width = 768, rowH = 96 } = {}) {
     const c = document.createElement('canvas');
     c.width = W; c.height = ROW * rows.length;
     const x = c.getContext('2d');
-    rows.forEach((row, i) => {
+    const paint = () => rows.forEach((row, i) => {
       const y0 = i * ROW;
       x.fillStyle = '#10151c'; x.fillRect(0, y0, W, ROW);
       // desgaste leve determinístico (sem rng global: não desloca seeds)
@@ -2687,21 +2683,23 @@ export function signageAtlasTexture(rows, { width = 768, rowH = 96 } = {}) {
       x.strokeRect(7, y0 + 7, W - 14, ROW - 14);
       x.fillStyle = '#00e5ff';
       x.fillRect(7, y0 + 7, 54, 10); x.fillRect(W - 61, y0 + ROW - 17, 54, 10);
-      drawKrEmblem(x, ROW * .52, y0 + ROW / 2, ROW * .34); // logo oficial em toda placa
+      drawKrOfficialEmblem(x, ROW * .54, y0 + ROW / 2, ROW * .96); // emblema oficial em toda placa
       x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillStyle = '#d9fbff';
       x.font = `bold ${Math.round(44 * ROW / 96 * Math.min(1, W / 512))}px "Rajdhani", "Share Tech Mono", monospace`;
-      x.fillText(row.title, W / 2, y0 + (row.sub ? ROW * 35 / 96 : ROW / 2));
+      x.fillText(row.title, (W + ROW) / 2, y0 + (row.sub ? ROW * 35 / 96 : ROW / 2));
       if (row.sub) {
         x.fillStyle = '#ffb066'; // acento quente sob a luz dourada (#556)
         x.font = `bold ${Math.round(23 * ROW / 96 * Math.min(1, W / 512))}px "Rajdhani", "Share Tech Mono", monospace`;
-        x.fillText(row.sub, W / 2, y0 + ROW * 71 / 96);
+        x.fillText(row.sub, (W + ROW) / 2, y0 + ROW * 71 / 96);
       }
     });
+    paint();
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = anisotropyCap;
-    t.userData.krLogo = true;
+    markKrOfficialEmblem(t);
+    onKrOfficialEmblemReady(() => { paint(); t.needsUpdate = true; });
     return t;
   });
 }
@@ -2717,13 +2715,14 @@ export function holoStatsTexture() {
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const x = c.getContext('2d');
+    const paint = () => {
     x.fillStyle = 'rgba(2,32,44,.88)'; x.fillRect(0, 0, W, H);
     x.strokeStyle = '#00e5ff'; x.lineWidth = 4; x.strokeRect(4, 4, W - 8, H - 8);
     x.textBaseline = 'middle';
     x.textAlign = 'left';
     x.fillStyle = '#d9fbff';
     x.font = 'bold 27px "Rajdhani", "Share Tech Mono", monospace';
-    drawKrEmblem(x, W - 42, 40, 26); x.textAlign = 'left'; x.fillText('THE ARMORY HUB', 22, 32);
+    drawKrOfficialEmblem(x, W - 40, 40, 62); x.textAlign = 'left'; x.fillText('THE ARMORY HUB', 22, 32);
     x.fillStyle = '#ffb066';
     x.font = 'bold 17px "Rajdhani", "Share Tech Mono", monospace';
     x.fillText('ARSENAL LIBERADO · LOADOUT SEM RESTRIÇÕES', 22, 60);
@@ -2750,9 +2749,13 @@ export function holoStatsTexture() {
     // scanlines holográficas
     x.fillStyle = 'rgba(0,229,255,.06)';
     for (let y = 0; y < H; y += 6) x.fillRect(0, y, W, 2);
+    };
+    paint();
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = anisotropyCap;
+    markKrOfficialEmblem(t);
+    onKrOfficialEmblemReady(() => { paint(); t.needsUpdate = true; });
     return t;
   });
 }
@@ -3183,38 +3186,6 @@ function duneCanvas() {
 }
 export function duneMaterial(repeat = 2) {
   return dressMemo(`dune${repeat}`, () => pbr(duneCanvas(), { repeat, rough: .96, strength: 1.2 }));
-}
-
-// ---- bandeira de tecido (mastros do cume / acampamento) ----
-export function bannerMaterial(bg = '#8a2a22', glyph = '#e8d9a8') {
-  return dressMemo(`banner${bg}${glyph}`, () => {
-    const [c, x] = canvas(128);
-    x.fillStyle = bg; x.fillRect(0, 0, 128, 128);
-    // CKESALTH REALISMO: tecido desbotado pelo sol — trama, clareamento no
-    // topo e poeira de areia na barra (banner chapado lia prop de brinquedo)
-    const fade = x.createLinearGradient(0, 0, 0, 128);
-    fade.addColorStop(0, 'rgba(240,228,198,.34)');
-    fade.addColorStop(.5, 'rgba(240,228,198,.08)');
-    fade.addColorStop(1, 'rgba(150,116,72,.3)');
-    x.fillStyle = fade; x.fillRect(0, 0, 128, 128);
-    x.globalAlpha = .08;
-    for (let i = 0; i < 128; i += 3) {
-      x.fillStyle = '#000'; x.fillRect(i, 0, 1, 128);
-      x.fillStyle = '#fff'; x.fillRect(0, i, 128, 1);
-    }
-    x.globalAlpha = 1;
-    // borda gasta
-    x.strokeStyle = 'rgba(20,12,8,.5)'; x.lineWidth = 6;
-    x.strokeRect(3, 3, 122, 122);
-    // glifo central (runa do mundo)
-    x.strokeStyle = glyph; x.lineWidth = 7; x.lineCap = 'round';
-    x.beginPath();
-    x.moveTo(64, 26); x.lineTo(40, 64); x.lineTo(64, 102); x.lineTo(88, 64); x.closePath();
-    x.moveTo(64, 26); x.lineTo(64, 102);
-    x.stroke();
-    noise(x, 128, 0.08);
-    return new THREE.MeshStandardMaterial({ map: tex(c, { srgb: true }), roughness: .85, side: THREE.DoubleSide });
-  });
 }
 
 // ============================================================================

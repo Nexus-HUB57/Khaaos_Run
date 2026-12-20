@@ -1,16 +1,11 @@
-// Khaaos Run — Frente A (2026-12-17): LOGO OFICIAL KR nas bandeiras do CIGKV.
+// Khaaos Run — EMBLEMA OFICIAL do KR nas bandeiras do CIGKV.
 //
-// Logo escolhido (sem asset de imagem utilizável no repo — favicon é
-// placeholder de blocos): a marca oficial em uso pelo jogo/site, o "KR"
-// do brand-mark (index.html/classic.html + styles3d.css: gradiente
-// #ff6b2c→#b83a12 sobre roxo-preto #160f2e), mesma identidade do logo
-// "KR — Khaaos Run Battle Million" do cânone RTF. Desenho procedural em
-// canvas (krLogoFlag3d), padrão zero-assets do repo.
-//
-// Orçamento low medido (seed CIGKV-3D-01, frame real do chunking E1,
-// sequencial spawn→centro): draws spawn 371→371, centro 447→447 (teto
-// 450), tris idênticos — troca de material em planos existentes, família
-// nova = 0 draws/0 tris, 2 texturas compartilhadas, zero PointLight.
+// Correção de veredito (Lucas 2026-12-20): texto "KR/KHAAOS RUN" em
+// fonte NÃO é o logo oficial e foi reprovado jogando. O logo é o
+// emblema em círculo de fogo (asset único krEmblemOfficial.js,
+// recorte da referência do Lucas). Este teste trava o emblema —
+// material marcado krOfficialEmblem com o src oficial — e a
+// ausência de desenho de texto como marca.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildScene } from '../src/game3d/world3d.js';
@@ -84,17 +79,19 @@ function frameMeasure(scene, cam) {
   return { draws, visTris: Math.round(visTris), totalTris: Math.round(totalTris) };
 }
 
-test('Frente A marca: KR oficial do brand-mark (cores pinadas)', () => {
-  assert.equal(KR_LOGO.mark, 'KR');
-  assert.equal(KR_LOGO.name, 'KHAAOS RUN');
-  assert.equal(KR_LOGO.fireHi, '#ff6b2c'); // --volcanic styles3d.css
-  assert.equal(KR_LOGO.fireLo, '#b83a12'); // gradiente do brand-mark
-  assert.equal(KR_LOGO.field, '#160f2e'); // roxo-preto do brand-mark/cânone
+test('marca: emblema oficial em círculo de fogo (texto KR não é o logo)', () => {
+  assert.equal(KR_LOGO.kind, 'official-emblem');
+  assert.equal(KR_LOGO.emblemSrc, 'assets/brand/kr-emblem-official.jpg');
+  assert.equal(KR_LOGO.mark, undefined, 'sem marca de texto');
+  assert.equal(KR_LOGO.name, undefined, 'sem nome desenhado como logo');
+  assert.equal(krFlagMaterial().userData.krOfficialEmblem, true);
+  assert.equal(krBannerMaterial().userData.krOfficialEmblem, true);
+  assert.equal(krFlagMaterial().map.userData.krEmblemSrc, KR_LOGO.emblemSrc);
   // material memoizado/compartilhado + flip de verso (logo não espelha)
   assert.equal(krFlagMaterial(), krFlagMaterial());
   assert.equal(krBannerMaterial(), krBannerMaterial());
   assert.notEqual(krFlagMaterial(), krBannerMaterial());
-  assert.equal(krFlagMaterial().customProgramCacheKey(), 'kr-logo-flag-flip');
+  assert.equal(krFlagMaterial().customProgramCacheKey(), 'kr-emblema-oficial-flip');
   assert.ok(krFlagMaterial().map && krFlagMaterial().emissiveMap === krFlagMaterial().map);
 });
 

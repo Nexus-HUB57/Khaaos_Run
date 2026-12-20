@@ -458,7 +458,7 @@ const BUILDERS = {
     panel.position.y = 3.4; panel.castShadow = true;
     const face = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.45),
       new THREE.MeshBasicMaterial({
-        map: signTexture(['SUPRIMENTOS', 'BARBURHEN', 'MUNIÇÃO'][variant % 3], '#7fd4ff'),
+        map: signTexture(), // escrita não aprovada fora: placa do emblema oficial
         toneMapped: false,
       }));
     face.position.set(0, 3.4, .07); face.name = 'kr-logo-sign'; face.userData.krLogoSign = true;
@@ -1507,7 +1507,10 @@ const BUILDERS = {
       shackle.rotation.x = Math.PI / 2; shackle.position.set(s * .8, .3, .6);
       g.add(shackle);
     }
-    const flag = new THREE.Mesh(new THREE.PlaneGeometry(.55, .8), m.palmFrond);
+    // bandeira da torre da prisão = emblema oficial (regra fundamental;
+    // antes era tecido de palmeira sem logo — achado na auditoria 2026-12-20)
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(.55, .8), krBannerMaterial());
+    flag.name = 'arukheea-prisonkeep-kr-banner'; flag.userData.krLogoFlag = true;
     flag.position.set(0, 4.15, .25); flag.rotation.y = .4;
     g.add(flag);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .8, 5), m.steel);
