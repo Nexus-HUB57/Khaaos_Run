@@ -477,7 +477,7 @@ export function trafficPlacements(layout, { seed = 'traffic', density = 1 } = {}
  * @returns [{ kind, face, u, v, w, h, d }] — face: front|back|left|right|top;
  *          u = deslocamento ao longo da face, v = altura do chão.
  */
-export function facadeDetails(s, { seed = 'facade' } = {}) {
+export function facadeDetails(s, { seed = 'facade', doorFace = null } = {}) {
   if (s.kind === 'monolith' || s.kind === 'crate' || s.kind === 'container') return [];
   const rng = new SeededRng(`${s.kind}:${s.x}:${s.z}:${seed}`);
   const out = [];
@@ -486,14 +486,17 @@ export function facadeDetails(s, { seed = 'facade' } = {}) {
 
   if (!isBuilding) return out;
 
-  // porta na face maior (front = +z se d>=w, senão +x)
+  // porta na face maior (front = -z local se d>=w, senão +x); quando o
+  // plano de interiores desloca a porta (beco selado, acesso 2026-12-20),
+  // a fachada acompanha a face real — placa nunca fica sobre parede cega.
   const frontZ = s.d >= s.w;
-  const doorW = Math.min(2.2, (frontZ ? s.w : s.d) * .35);
-  add('door', frontZ ? 'front' : 'right', 0, 0, doorW, 2.5, .12);
+  const face = doorFace ?? (frontZ ? 'front' : 'right');
+  const doorW = Math.min(2.2, ((face === 'front' || face === 'back') ? s.w : s.d) * .35);
+  add('door', face, 0, 0, doorW, 2.5, .12);
   // placa do setor acima da porta (Fase 12.1: estruturas canônicas de
   // Barburhen — hospital/delegacia/posto de sniper — também ganham placa)
   if (s.h >= 3 && (s.kind === 'barrack' || s.kind === 'warehouse' || s.kind === 'hangar' || s.kind === 'building' || s.canonicalType)) {
-    add('sign', frontZ ? 'front' : 'right', 0, 2.9, Math.max(2.6, doorW * 1.6), .7, .1);
+    add('sign', face, 0, 2.9, Math.max(2.6, doorW * 1.6), .7, .1);
   }
   // faixas de janelas por andar (a partir de h>=4)
   if (s.h >= 4 && s.kind !== 'silo') {

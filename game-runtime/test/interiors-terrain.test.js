@@ -15,6 +15,7 @@ import { terrainHeightAt, buildTerrain, flatFor } from '../src/game3d/terrain3d.
 import { getWorldLayout } from '../src/game3d/sim3d.js';
 import { resolveScenario, SCENARIOS } from '../src/game3d/scenarios.js';
 import { qualityTier, QUALITY_TIERS } from '../src/game3d/quality3d.js';
+import { facadeDetails } from '../src/game3d/detail3d.js';
 
 // stub de canvas p/ texturas procedurais headless (mesmo padrão do district-dressing)
 const ctx2d = {
@@ -182,8 +183,13 @@ test('interiores: ZERO impacto em gameplay — layout intacto, mobília dentro d
     for (const spec of structures) {
       const s = layout.structures[spec.index];
       assert.equal(s.kind, spec.kind, `${id}: índice da estrutura consistente`);
-      // porta na MESMA face da fachada (detail3d: front se d ≥ w, senão right)
-      assert.equal(spec.door.face, s.d >= s.w ? 'front' : 'right', `${id}: face da porta`);
+      // porta na MESMA face da fachada: regra detail3d (front se d ≥ w,
+      // senão right), salvo deslocamento por beco selado (acesso
+      // 2026-12-20) — nesse caso a fachada acompanha a face real da porta.
+      const facade = facadeDetails(s, { doorFace: spec.door.face });
+      for (const d of facade.filter((x) => x.kind === 'door' || x.kind === 'sign')) {
+        assert.equal(d.face, spec.door.face, `${id}: fachada alinhada à porta real`);
+      }
       assert.ok(spec.door.w >= (spec.tower ? 1.3 : 1.8) && spec.door.h >= 2.4, `${id}: porta transitável visualmente`);
       // mobília DENTRO da pegada (folga das paredes)
       for (const it of spec.items) {
@@ -193,7 +199,11 @@ test('interiores: ZERO impacto em gameplay — layout intacto, mobília dentro d
         const m = 1.2, dw = spec.door.w;
         const blocked = spec.door.face === 'front'
           ? (it.v < -(s.d / 2 - 2.3) && Math.abs(it.u - spec.door.u) < dw / 2 + m)
-          : (it.u > (s.w / 2 - 2.3) && Math.abs(it.v - spec.door.u) < dw / 2 + m);
+          : spec.door.face === 'back'
+            ? (it.v > (s.d / 2 - 2.3) && Math.abs(it.u - spec.door.u) < dw / 2 + m)
+            : spec.door.face === 'left'
+              ? (it.u < -(s.w / 2 - 2.3) && Math.abs(it.v - spec.door.u) < dw / 2 + m)
+              : (it.u > (s.w / 2 - 2.3) && Math.abs(it.v - spec.door.u) < dw / 2 + m);
         assert.ok(!blocked, `${id}: item (${it.u},${it.v}) não bloqueia a porta`);
       }
     }

@@ -33,26 +33,30 @@ if (typeof globalThis.document === 'undefined') {
 // presença, veredito Lucas): draws/tris remedidos na mesma seed com a fauna
 // nova; tetos Fase 11 do #615 intactos (draws finais abaixo deles).
 // savedMin = corte medido com margem (a fusão real corta >= isto).
+// Atualizado 2026-12-20 (acesso Barburhen): garantia de circulação da
+// mobília rejeita item que sela interior — baseline pré-fusão remedido
+// na mesma seed (tris −134…−194, draws iguais ou menores); tetos Fase 11
+// intactos, sem re-pin.
 const BASELINE = {
   CIGKV: {
-    low: { draws: 1801, tris: 170355, savedMin: 90 },
-    medium: { draws: 1869, tris: 202141, savedMin: 90 },
-    high: { draws: 1903, tris: 218335, savedMin: 90 },
+    low: { draws: 1801, tris: 170221, savedMin: 90 },
+    medium: { draws: 1869, tris: 202007, savedMin: 90 },
+    high: { draws: 1903, tris: 218201, savedMin: 90 },
   },
   Priadus: {
-    low: { draws: 1616, tris: 256213, savedMin: 300 },
-    medium: { draws: 1753, tris: 342434, savedMin: 320 },
-    high: { draws: 1825, tris: 407663, savedMin: 330 },
+    low: { draws: 1616, tris: 256019, savedMin: 300 },
+    medium: { draws: 1753, tris: 342240, savedMin: 320 },
+    high: { draws: 1825, tris: 407469, savedMin: 330 },
   },
   Ckesalth: {
-    low: { draws: 1627, tris: 116503, savedMin: 500 },
-    medium: { draws: 1710, tris: 143143, savedMin: 520 },
-    high: { draws: 1752, tris: 155871, savedMin: 530 },
+    low: { draws: 1625, tris: 116331, savedMin: 500 },
+    medium: { draws: 1708, tris: 142971, savedMin: 520 },
+    high: { draws: 1750, tris: 155699, savedMin: 530 },
   },
   Arukheea: {
-    low: { draws: 1624, tris: 135729, savedMin: 430 },
-    medium: { draws: 1739, tris: 179107, savedMin: 450 },
-    high: { draws: 1787, tris: 205209, savedMin: 460 },
+    low: { draws: 1619, tris: 135583, savedMin: 430 },
+    medium: { draws: 1734, tris: 178961, savedMin: 450 },
+    high: { draws: 1782, tris: 205063, savedMin: 460 },
   },
 };
 
