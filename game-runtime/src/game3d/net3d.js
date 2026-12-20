@@ -265,6 +265,12 @@ export class NetClient3D {
     if (this.socket?.readyState !== WebSocket.OPEN) return;
     this.socket.send(JSON.stringify({ type: 'door_jump' }));
   }
+  // Counterplay do Zu (cinto no acidente / máscara no gás): o servidor
+  // valida janela e a bordo; cliente só pede.
+  sendZuCounterplay(action) {
+    if (this.socket?.readyState !== WebSocket.OPEN) return;
+    this.socket.send(JSON.stringify({ type: 'zu_counterplay', action }));
+  }
 
   // Fase 7 — sala privada: cria sala squad e devolve código de convite
   createPrivate() {
