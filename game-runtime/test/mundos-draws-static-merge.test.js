@@ -37,26 +37,30 @@ if (typeof globalThis.document === 'undefined') {
 // mobília rejeita item que sela interior — baseline pré-fusão remedido
 // na mesma seed (tris −134…−194, draws iguais ou menores); tetos Fase 11
 // intactos, sem re-pin.
+// Atualizado 2026-12-20 (acesso quatro mundos): estrutura sobre casca é
+// realocada, dressing/props não nascem dentro de casca/porta e a
+// circulação garante o loot — baseline pré-fusão remedido na mesma seed
+// (draws/tris iguais ou menores nos 4 mundos); tetos Fase 11 intactos.
 const BASELINE = {
   CIGKV: {
-    low: { draws: 1801, tris: 170221, savedMin: 90 },
-    medium: { draws: 1869, tris: 202007, savedMin: 90 },
-    high: { draws: 1903, tris: 218201, savedMin: 90 },
+    low: { draws: 1799, tris: 170119, savedMin: 90 },
+    medium: { draws: 1867, tris: 201905, savedMin: 90 },
+    high: { draws: 1901, tris: 218099, savedMin: 90 },
   },
   Priadus: {
-    low: { draws: 1616, tris: 256019, savedMin: 300 },
-    medium: { draws: 1753, tris: 342240, savedMin: 320 },
-    high: { draws: 1825, tris: 407469, savedMin: 330 },
+    low: { draws: 1617, tris: 255951, savedMin: 300 },
+    medium: { draws: 1754, tris: 342172, savedMin: 320 },
+    high: { draws: 1826, tris: 407401, savedMin: 330 },
   },
   Ckesalth: {
-    low: { draws: 1625, tris: 116331, savedMin: 500 },
-    medium: { draws: 1708, tris: 142971, savedMin: 520 },
-    high: { draws: 1750, tris: 155699, savedMin: 530 },
+    low: { draws: 1632, tris: 116211, savedMin: 500 },
+    medium: { draws: 1714, tris: 142851, savedMin: 520 },
+    high: { draws: 1756, tris: 155579, savedMin: 530 },
   },
   Arukheea: {
-    low: { draws: 1619, tris: 135583, savedMin: 430 },
-    medium: { draws: 1734, tris: 178961, savedMin: 450 },
-    high: { draws: 1782, tris: 205063, savedMin: 460 },
+    low: { draws: 1612, tris: 135211, savedMin: 430 },
+    medium: { draws: 1727, tris: 178589, savedMin: 450 },
+    high: { draws: 1775, tris: 204691, savedMin: 460 },
   },
 };
 

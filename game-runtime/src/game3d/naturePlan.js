@@ -57,7 +57,7 @@ const NATURE_HIGH = Object.freeze({ treeFactor: 1, bushFactor: 1, rockFactor: 1 
  */
 export function naturePlacements(layout, scenario) {
   const rng = new SeededRng(`${layout.seed}:nature`);
-  const colliders = layout.placementColliders ?? layout.colliders ?? [];
+  const colliders = [...(layout.placementColliders ?? layout.colliders ?? []), ...(layout.placementGuards ?? [])]; // guardas: natureza fora das cascas
   const free = (x, z, m = 4) => colliders.every((c) => x < c.minX - m || x > c.maxX + m || z < c.minZ - m || z > c.maxZ + m);
   const districtClear = (x, z, pad = 8) => layout.districts.every((d) => Math.hypot(x - d.cx, z - d.cz) > d.r + pad);
   // Frente B — trincheiras do CIGKV: tronco/pedra/arbusto nunca nascem

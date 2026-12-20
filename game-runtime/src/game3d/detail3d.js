@@ -170,7 +170,7 @@ export function roadSegments(layout, { width = 7.5 } = {}) {
 export function propPlacements(layout, { seed = 'props', density = 1 } = {}) {
   const rng = new SeededRng(`${layout.seed}:${layout.scenarioId}:${seed}`);
   const roads = roadSegments(layout);
-  const colliders = layout.placementColliders ?? layout.colliders;
+  const colliders = [...(layout.placementColliders ?? layout.colliders), ...(layout.placementGuards ?? [])]; // guardas: nada dentro de casca/porta
   const free = (x, z, m = 1.1) => colliders.every(c => x < c.minX - m || x > c.maxX + m || z < c.minZ - m || z > c.maxZ + m);
   const lootClear = (x, z) => (layout.lootSpots || []).every(l => Math.hypot(x - l.x, z - l.z) > 3.2);
   const out = [];
@@ -366,7 +366,7 @@ export function naturalDressingPlacements(layout, {
 
   const rng = new SeededRng(`${layout.seed}:${layout.scenarioId}:${seed}`);
   const roads = roadSegments(layout);
-  const colliders = layout.placementColliders ?? layout.colliders ?? [];
+  const colliders = [...(layout.placementColliders ?? layout.colliders ?? []), ...(layout.placementGuards ?? [])];
   const districts = layout.districts ?? [];
   const loot = layout.lootSpots ?? [];
   const weights = layout.scenarioId === 'Priadus'
@@ -435,7 +435,7 @@ function freeForNaturalDressing(x, z, colliders, bound = 189) {
 export function trafficPlacements(layout, { seed = 'traffic', density = 1 } = {}) {
   const rng = new SeededRng(`${layout.seed}:${layout.scenarioId}:${seed}`);
   const roads = roadSegments(layout);
-  const colliders = layout.placementColliders ?? layout.colliders;
+  const colliders = [...(layout.placementColliders ?? layout.colliders), ...(layout.placementGuards ?? [])];
   const free = (x, z, m = 1.6) => colliders.every(c => x < c.minX - m || x > c.maxX + m || z < c.minZ - m || z > c.maxZ + m);
   const lootClear = (x, z) => (layout.lootSpots || []).every(l => Math.hypot(x - l.x, z - l.z) > 4.5);
   const out = [];

@@ -199,6 +199,31 @@ export function interiorDressing(layout, scenario, { seed = 'interiors', density
       }
       return false;
     };
+    // escada/mezanino (geometria pura da casca): a porta nunca pode abrir
+    // DENTRO da zona da escada — face esquerda com u na faixa da escada
+    // selava a circulação do plano e zerava a mobília (medido 2026-12-20)
+    let stairs = null;
+    if (MEZZ_KINDS.has(s.kind) && Math.min(s.w, s.d) >= 11 && s.h >= 6) {
+      const z1 = +(s.d * MEZZ.front).toFixed(3);
+      const z0 = +(z1 - MEZZ.steps * MEZZ.run).toFixed(3);
+      stairs = {
+        x0: +(-s.w / 2 + T).toFixed(3),
+        x1: +(-s.w / 2 + T + MEZZ.width).toFixed(3),
+        z0, z1,
+        mezzZ0: z1, mezzZ1: +(s.d / 2 - T).toFixed(3),
+        height: MEZZ.height, rise: MEZZ.rise, steps: MEZZ.steps, run: MEZZ.run,
+      };
+    }
+    const doorIntoStairs = (face, u, dw) => {
+      if (!stairs) return false;
+      // corredor interno da porta (3,1 m) × retângulo da escada+átrio
+      const c = face === 'front' ? [u - dw / 2, -s.d / 2, u + dw / 2, -s.d / 2 + 3.1]
+        : face === 'back' ? [u - dw / 2, s.d / 2 - 3.1, u + dw / 2, s.d / 2]
+        : face === 'left' ? [-s.w / 2, u - dw / 2, -s.w / 2 + 3.1, u + dw / 2]
+        : [s.w / 2 - 3.1, u - dw / 2, s.w / 2, u + dw / 2];
+      return c[0] < stairs.x1 + 0.6 && c[2] > stairs.x0 - 0.6
+        && c[1] < stairs.z1 + 0.6 && c[3] > stairs.z0 - 1.2;
+    };
     const preferred = frontZ ? 'front' : 'right';
     const faceOrder = [preferred, preferred === 'front' ? 'back' : 'left',
       ...(frontZ ? ['right', 'left'] : ['front', 'back'])];
@@ -207,7 +232,7 @@ export function interiorDressing(layout, scenario, { seed = 'interiors', density
       const len = (f === 'front' || f === 'back') ? s.w : s.d;
       const w = Math.min(spec.w, len * .5);
       const u = Math.max(-(len - w) / 2 + 0.6, Math.min((len - w) / 2 - 0.6, du * (len / wallLen0)));
-      if (!doorBlocked(f, u, w)) { face = f; dw = w; doorU = u; break; }
+      if (!doorBlocked(f, u, w) && !doorIntoStairs(f, u, w)) { face = f; dw = w; doorU = u; break; }
     }
     const door = { face, w: +dw.toFixed(2), h: spec.h, u: +doorU.toFixed(2) };
 
@@ -221,19 +246,7 @@ export function interiorDressing(layout, scenario, { seed = 'interiors', density
       }
     }
 
-    // escada + mezanino (estruturas grandes): zona de exclusão da mobília
-    let stairs = null;
-    if (MEZZ_KINDS.has(s.kind) && Math.min(s.w, s.d) >= 11 && s.h >= 6) {
-      const z1 = +(s.d * MEZZ.front).toFixed(3);                    // borda do mezanino
-      const z0 = +(z1 - MEZZ.steps * MEZZ.run).toFixed(3);          // base da escada
-      stairs = {
-        x0: +(-s.w / 2 + T).toFixed(3),                             // encostada na parede esquerda
-        x1: +(-s.w / 2 + T + MEZZ.width).toFixed(3),
-        z0, z1,
-        mezzZ0: z1, mezzZ1: +(s.d / 2 - T).toFixed(3),
-        height: MEZZ.height, rise: MEZZ.rise, steps: MEZZ.steps, run: MEZZ.run,
-      };
-    }
+    // escada + mezanino: plano calculado acima (antes da escolha da porta)
 
     // limites internos (folga das paredes)
     const limU = s.w / 2 - 1.0, limV = s.d / 2 - 1.0;
@@ -265,25 +278,34 @@ export function interiorDressing(layout, scenario, { seed = 'interiors', density
       const blocked = (ix, iz) => {
         const u = -limU + (ix + 0.5) * cs, v = -limV + (iz + 0.5) * cs;
         if (stairs && u > stairs.x0 - 0.3 && u < stairs.x1 + 0.3 && v > stairs.z0 && v < stairs.z1) return true;
-        return all.some((p) => Math.hypot(p.u - u, p.v - v) < 1.6);
+        // raio cobre a maior pegada rotacionada (cratestack) + corpo do jogador
+        return all.some((p) => Math.hypot(p.u - u, p.v - v) < 1.75);
       };
       const seen = new Set(), q = [];
       const six = Math.min(nx - 1, Math.max(0, Math.floor((doorInner[0] + limU) / cs)));
       const siz = Math.min(nz - 1, Math.max(0, Math.floor((doorInner[1] + limV) / cs)));
       q.push([six, siz]); seen.add(six + ',' + siz);
+      // alvos: centro, base da escada E âncoras de loot dos 2 primeiros itens
+      // (lootSpotsForStructure) — cadeia de mobília selava o loot num bolso
+      // sem fechar o centro (depot Priadus seed 99, auditoria 2026-12-20)
+      const lootAnchors = all.slice(0, 2).map((p) => [p.u + .55, p.v + .3]);
       let center = false, stairBase = !stairs;
+      const lootOk = lootAnchors.map(() => false);
       while (q.length) {
         const [ix, iz] = q.pop();
         const u = -limU + (ix + 0.5) * cs, v = -limV + (iz + 0.5) * cs;
         if (Math.hypot(u, v) < 1.7) center = true;
         if (stairs && Math.hypot(u - (stairs.x0 + stairs.x1) / 2, v - (stairs.z0 - 1)) < 1.7) stairBase = true;
+        lootAnchors.forEach(([lu, lv], li) => {
+          if (Math.hypot(u - lu, v - lv) < 2.0) lootOk[li] = true; // raio de coleta 2,6 m
+        });
         for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const jx = ix + dx, jz = iz + dz, k = jx + ',' + jz;
           if (jx < 0 || jz < 0 || jx >= nx || jz >= nz || seen.has(k) || blocked(jx, jz)) continue;
           seen.add(k); q.push([jx, jz]);
         }
       }
-      return center && stairBase;
+      return center && stairBase && lootOk.every(Boolean);
     };
     const fits = (u, v) => {
       if (Math.abs(u) > limU || Math.abs(v) > limV) return false;

@@ -35,7 +35,7 @@ export function priadusSwampPlacements(layout, { density = 1 } = {}) {
   const spawnLen = Math.hypot(spawn.x, spawn.z) || 1;
   const ux = -spawn.x / spawnLen, uz = -spawn.z / spawnLen; // spawn → centro
   const vx = -uz, vz = ux;
-  const colliders = layout.placementColliders ?? layout.colliders ?? [];
+  const colliders = [...(layout.placementColliders ?? layout.colliders ?? []), ...(layout.placementGuards ?? [])];
   const loot = layout.lootSpots ?? [];
   const districts = layout.districts ?? [];
 
