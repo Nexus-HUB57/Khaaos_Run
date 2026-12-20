@@ -36,7 +36,9 @@ function startedRoom(scenarioId, { seed = 'FAUNA-ONLINE', humans = 2 } = {}) {
 
 test('fauna online: spawn idêntico sim↔sala nos 5 mundos (mesma seed)', () => {
   const expected = {
-    CIGKV: 9, Barburhen: 6, Priadus: 3, Ckesalth: 7, Arukheea: 4,
+    // 2026-12-19 fauna no ring: contagens até o bind visual no Low +
+    // chacal/cão de gameplay (antes 9/6/3/7/4, agrupados em 2 spots)
+    CIGKV: 11, Barburhen: 13, Priadus: 5, Ckesalth: 9, Arukheea: 6,
   };
   for (const [id, count] of Object.entries(expected)) {
     const sim = new KhaaosSim3D({ seed: 'PARIDADE-7', botCount: 0, scenarioId: id });

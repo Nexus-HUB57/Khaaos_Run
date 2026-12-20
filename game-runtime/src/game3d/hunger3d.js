@@ -173,6 +173,10 @@ export const ANIMAL_MEAT = Object.freeze({
   crab: Object.freeze({ food: 1, hp: 22, label: 'Carne de caranguejo' }),
   scorpion: Object.freeze({ food: 1, hp: 16, label: 'Carne de escorpião' }),
   croc: Object.freeze({ food: 3, hp: 90, label: 'Carne de jacaré' }),
+  // chacal/cão: canídeos de gameplay (assombração no ring, 2026-12-19) —
+  // antes só visuais, o jogador quase não encontrava animal que JOGA
+  jackal: Object.freeze({ food: 2, hp: 42, label: 'Carne de chacal' }),
+  dog: Object.freeze({ food: 2, hp: 48, label: 'Carne de cão' }),
   // tubarão: opcional / alto risco — fora da arena jogável; não spawnado como caça
   locust: Object.freeze({ food: 1, hp: 8, label: 'Insetos' }),
 });
@@ -192,8 +196,8 @@ export const SAFE_PACK = Object.freeze({
 export function huntSpeciesForScenario(scenarioId) {
   const table = {
     CIGKV: ['rat', 'locust'],
-    Barburhen: ['rat'],
-    Priadus: ['croc'],
+    Barburhen: ['rat', 'jackal', 'dog'],
+    Priadus: ['croc', 'jackal'],
     Ckesalth: ['scorpion', 'locust'],
     Arukheea: ['crab'],
   };

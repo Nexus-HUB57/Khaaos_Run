@@ -61,26 +61,41 @@ export function spawnGameAnimals({ seed, scenarioId, world } = {}) {
   const faunaRng = new SeededRng(`${seed}:fauna`);
   const animals = [];
   let n = 0;
+  // Contagens até o limite do bind caça↔visual no Low (density .75,
+  // vitrine não bindável) — veredito Lucas 2026-12-19 "quase não vi
+  // animais no ring": eram 3–9 animais de gameplay por mundo, agrupados.
+  const COUNTS = {
+    CIGKV: { rat: 7, locust: 4 },
+    Barburhen: { rat: 8, jackal: 3, dog: 2 },
+    Priadus: { croc: 3, jackal: 2 },
+    Ckesalth: { scorpion: 5, locust: 4 },
+    Arukheea: { crab: 6 },
+  };
   for (const species of speciesList) {
     const def = ANIMAL_MEAT[species];
     const profile = SPECIES_AI[species];
     if (!def || !profile?.huntable) continue;
-    const count = species === 'croc' ? 3 : species === 'rat' ? 6 : species === 'locust' ? 3 : 4;
+    const count = COUNTS[scenarioId]?.[species] ?? 4;
     for (let i = 0; i < count; i++) {
-      const spot = spots[(n * 5 + i * 3) % Math.max(1, spots.length)] ?? { x: 0, z: 0 };
+      // stride 7 (coprimo com 16 botSpawns): espalha pelos 16 pontos em
+      // vez de agrupar em 2 (fórmula antiga (n*5+i*3) caía sempre nos
+      // mesmos spots leste/oeste ~130 m do centro)
+      const spot = spots[(n * 7 + 3) % Math.max(1, spots.length)] ?? { x: 0, z: 0 };
       const jx = (faunaRng.next() - 0.5) * 14;
       const jz = (faunaRng.next() - 0.5) * 14;
       const x = spot.x + jx, z = spot.z + jz;
       const id = `game-${species}-${n}`;
       const brain = createBrain(species, {
         id, x, z, homeX: x, homeZ: z,
-        homeR: species === 'croc' ? 22 : species === 'locust' ? 28 : 16,
+        homeR: species === 'croc' ? 22 : species === 'locust' ? 28
+          : (species === 'jackal' || species === 'dog') ? 30 : 16,
         seed: faunaRng.next() * 10000,
       });
       animals.push({
         id, species, x, y: 0, z,
         life: def.hp, maxLife: def.hp, alive: true,
-        r: species === 'croc' ? 0.9 : species === 'locust' ? 0.6 : 0.35,
+        r: species === 'croc' ? 0.9 : species === 'locust' ? 0.6
+          : (species === 'jackal' || species === 'dog') ? 0.55 : 0.35,
         brain,
         // swarm visual: membros restantes (locust)
         swarmMembers: species === 'locust' ? 8 : 1,
@@ -336,7 +351,7 @@ export function rayAnimalHit(animals, ox, oy, oz, dx, dy, dz, len) {
 const r2 = (v) => Math.round((v ?? 0) * 100) / 100;
 
 /**
- * Snapshot serializável da fauna p/ a rede (≤12 animais, campos mínimos p/
+ * Snapshot serializável da fauna p/ a rede (≤13 animais, campos mínimos p/
  * bind/sync/interpolação do cliente — sem brain, sem duplicar regra).
  * Mortos viajam com alive:false p/ o mesh sumir em todos os clientes.
  */
