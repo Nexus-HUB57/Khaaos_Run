@@ -44,10 +44,11 @@ import { TrainIntro } from './trainIntro.js';
 import { TrainRide } from './trainRide3d.js';
 // Comboio de caminhões de guerra do Zu (Ckesalth/Arukheea): viagem na carroceria aberta
 import { ConvoyRide } from './convoyRide3d.js';
-import { ZU_CONVOY, convoyRadioFor, convoyNameFor } from '../shared/zuConvoy.js';
+import { ZU_CONVOY, convoyRadioFor, convoyNameFor, convoyDoorWindowOpen } from '../shared/zuConvoy.js';
+import { zuCounterplayFor, zuCounterplayWindowOpen } from '../shared/zuInterior.js'; // counterplay do Zu por evento (cinto/máscara/salto)
 // F69 — ESTAÇÃO CANÔNICA DO ZU na chegada (cenário dirigido pelo pipeline de IA)
 import { ZuStation } from './station3d.js';
-import { ZU_TRAIN, zuTrainPhase, trainRoute, seedHashOf, faceCenterYaw } from '../shared/zuTrain.js';
+import { ZU_TRAIN, zuTrainPhase, trainRoute, seedHashOf, faceCenterYaw, doorWindowOpen } from '../shared/zuTrain.js';
 import { resolveTrainTheme } from '../shared/zuTrainTheme.js'; // Fase 6 — tema do trem/estação/portal por mundo
 import { armoryDropPlan } from '../shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL
 import { buildWorldLayout as getWorldLayoutForTrain } from './layout3d.js';
@@ -1168,6 +1169,18 @@ export class Game3D {
     if (this.marshalVoice.go()) this.audio.duckMusic(3600, 0.35);
   }
 
+  // Entrada live action + cobertura anti-resíduo (Lucas, 2026-12-20):
+  // onde há cena, ela SUBSTITUI a vitrine do transporte — a câmera da
+  // ride não volta ao interior após o vídeo; corte ao primeiro quadro
+  // (spawn) até o desembarque. Sim/autoridade/evento intactos por baixo.
+  // Offline (startMatch) e online (matchStart autoritativo) chamam aqui.
+  showLiveActionCover() {
+    try { this.liveActionEntry = showLiveActionEntry({ scenarioId: this.scenario?.id }); } catch { this.liveActionEntry = null; }
+    this._liveActionCover = !!this.liveActionEntry;
+    this._zuCounterplayDone = null;
+    return this.liveActionEntry;
+  }
+
   startMatch(entry) {
     this.marshalVoice.reset();
     this.audio.init(); this.audio.resume();
@@ -1181,7 +1194,7 @@ export class Game3D {
     // transporte e autoridade da sim seguem intactos por baixo, e a cena
     // corta para o desembarque/primeiro quadro jogável. Best-effort:
     // qualquer falha da cena nunca bloqueia a partida.
-    try { this.liveActionEntry = showLiveActionEntry({ scenarioId: this.scenario?.id }); } catch { this.liveActionEntry = null; }
+    this.showLiveActionCover();
     this.hud.setMatchStatus('RING EM OPERAÇÃO');
     this.hud.feed('CIGKV', entry === 'belt' ? 'Cinto travado. Defesa de impacto ampliada.' : 'Entrada agressiva. Velocidade ampliada.');
     // Pós-#473 (decisão 09-12): o modo portal foi aposentado — o rádio de
@@ -1279,7 +1292,7 @@ export class Game3D {
         // interiorLight/wear); sem ele, o default CIGKV canônico.
         worldId: this.scenario?.id ?? 'CIGKV',
         operativeCount: this.online ? ZU_TRAIN.WAGON_CAPACITY : (1 + (this.sim?.bots?.length ?? 0)),
-        zuEvent: this.online ? null : (this.sim?.zuEvent ?? null),
+        zuEvent: this.online ? (this._zuTrainView?.zuEvent ?? null) : (this.sim?.zuEvent ?? null),
         onDone: (reason) => this.#endTrainRide(reason),
         onPhase: (phase) => this.#onTrainPhase(phase),
       });
@@ -1395,9 +1408,59 @@ export class Game3D {
     }
   }
 
+
+  // Counterplay do Zu por evento (Lucas, 2026-12-20): prompt grande de
+  // toque ACIMA da cena live action (z95 > z90) — cinto no acidente,
+  // máscara no gás, salto legível no incêndio/bomba. Nunca escondido
+  // atrás do vídeo nem dependente de tecla no celular.
+  #requestZuCounterplay(action) {
+    if (action === 'jump') { this.#requestDoorJump(); return true; }
+    let ok = false;
+    if (this.online) { this.net?.sendZuCounterplay?.(action); ok = true; }
+    else ok = !!this.sim.zuCounterplay?.(action);
+    if (ok) {
+      this._zuCounterplayDone = action;
+      this.hud.feed('ZU', action === 'belt' ? 'CINTO TRAVADO — impacto do acidente zerado.' : 'MÁSCARA DE GÁS VESTIDA — exposição zerada.', 'good');
+      this.hud.viewToast(action === 'belt' ? 'CINTO TRAVADO' : 'MÁSCARA DE GÁS VESTIDA');
+    }
+    return ok;
+  }
+
+  #updateZuCounterplayPrompt() {
+    const onboard = !!this.sim.player?.trainOnboard;
+    const ride = this.trainRide ?? this.convoyRide;
+    const ev = ride?.zuEvent ?? this.sim?.zuEvent ?? this._zuTrainView?.zuEvent ?? null;
+    const elapsedMs = ride?.elapsedMs ?? (Number.isFinite(this.sim?.trainT) ? this.sim.trainT * 1000 : null);
+    let show = null;
+    if (onboard && ev && elapsedMs !== null && !this.ended) {
+      const cp = zuCounterplayFor(ev);
+      const done = this._zuCounterplayDone === cp.action
+        || (cp.action === 'belt' && (this.sim.player?.zuBelt || this._zuTrainView?.zuBelt))
+        || (cp.action === 'mask' && (this.sim.player?.zuGasMask || this._zuTrainView?.zuGasMask));
+      if (!done && cp.action !== 'jump' && zuCounterplayWindowOpen(ev, cp.action, elapsedMs)) show = cp;
+      else if (cp.action === 'jump' && elapsedMs >= ev.warnAtMs
+        && (this.#isConvoyMode() ? convoyDoorWindowOpen(elapsedMs) : doorWindowOpen(elapsedMs))) show = cp;
+    }
+    if (!show) { this.zuCounterplayPrompt?.remove?.(); this.zuCounterplayPrompt = null; this._zuPromptAction = null; return; }
+    if (!this.zuCounterplayPrompt) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'zuCounterplayPrompt';
+      btn.style.cssText = 'position:fixed;left:50%;bottom:22vh;transform:translateX(-50%);z-index:95;min-height:64px;padding:14px 26px;border:2px solid #ffd75e;border-radius:999px;background:rgba(20,12,2,.88);color:#fff7e0;font-size:20px;font-weight:800;letter-spacing:.06em;box-shadow:0 0 24px rgba(255,183,32,.55)';
+      btn.addEventListener('click', () => { if (this._zuPromptAction) this.#requestZuCounterplay(this._zuPromptAction); });
+      document.body.appendChild(btn);
+      this.zuCounterplayPrompt = btn;
+    }
+    this._zuPromptAction = show.action;
+    const label = `${show.label} — TOQUE`;
+    if (this.zuCounterplayPrompt.textContent !== label) this.zuCounterplayPrompt.textContent = label;
+    this.zuCounterplayPrompt.title = show.hint;
+  }
+
   // Task 53/68 — HUD do protocolo por frame (countdown do grace + fases a bordo
   // + vagão do jogador + ESCUDO DE POUSO: 15 s para adentrar a Safe Zone).
   updateTrainHud() {
+    this.#updateZuCounterplayPrompt();
     const wagonOf = this.online ? (this._zuTrainView?.wagon ?? null) : (this.sim.player?.wagon ?? null);
     const shieldS = this.online ? (this._zuTrainView?.shieldS ?? 0) : (this.sim.player?.zuShieldT ?? 0);
     // Comboio: o HUD fala a língua do veículo — CAMINHÃO n/5 + ESCUDO
@@ -2368,17 +2431,19 @@ export class Game3D {
     // Task 53 — TREM OFICIAL: câmera a bordo do vagão até o salto/chegada
     if (this.trainRide && !this.trainRide.done) {
       this.trainRide.update(dt);
-      this.trainRide.cameraPose(this.camera);
+      if (!this._liveActionCover) this.trainRide.cameraPose(this.camera);
       // salto (jogador saiu) ou chegada encerram a viagem — handover imediato
       if (this.sim.player && !this.sim.player.trainOnboard) {
         this.trainRide.end(this.trainRide.elapsedS() >= 16 ? 'arrived' : 'jumped');
+        this._liveActionCover = false;
       }
-      return;
+      if (!this._liveActionCover) return;
+      // com cobertura: cai para a câmera normal do spawn (primeiro quadro)
     }
     // F71 — PÓS-HANDOVER: o comboio segue o protocolo SEM a câmera (jogador
     // já controla): continua a viagem até a estação, permanece no dwell e
     // PARTE de verdade. dispose somente quando gone() (último vagão saiu).
-    if (this.trainRide) {
+    if (this.trainRide?.done) {
       this.trainRide.departStep(dt);
       if (this.trainRide.gone()) {
         this.trainRide.dispose();
@@ -2388,17 +2453,18 @@ export class Game3D {
     // Comboio de caminhões de guerra: câmera na carroceria até o salto/chegada
     if (this.convoyRide && !this.convoyRide.done) {
       this.convoyRide.update(dt);
-      this.convoyRide.cameraPose(this.camera);
+      if (!this._liveActionCover) this.convoyRide.cameraPose(this.camera);
       // salto (jogador saiu) ou chegada encerram a viagem — handover imediato
       if (this.sim.player && !this.sim.player.trainOnboard) {
         this.convoyRide.end(this.convoyRide.elapsedS() >= 16 ? 'arrived' : 'jumped');
+        this._liveActionCover = false;
       }
-      return;
+      if (!this._liveActionCover) return;
     }
     // F71 — PÓS-HANDOVER do comboio: continua a viagem até o ponto de
     // desembarque, permanece no dwell e PARTE de verdade. dispose somente
     // quando gone() (último caminhão saiu).
-    if (this.convoyRide) {
+    if (this.convoyRide?.done) {
       this.convoyRide.departStep(dt);
       if (this.convoyRide.gone()) {
         this.convoyRide.dispose();
@@ -2574,6 +2640,11 @@ export class Game3D {
     const onboard = !!this.sim.player?.trainOnboard;
     if (onboard) { dx = 0; dy = 0; }
     const touch = this.hud.touchState ?? {};
+    if (onboard && !this._zuCounterplayLatch && (k.has('e') || !!touch.interact) && this._zuPromptAction && this._zuPromptAction !== 'jump') {
+      this._zuCounterplayLatch = true;
+      this.#requestZuCounterplay(this._zuPromptAction);
+    }
+    if (!k.has('e') && !touch.interact) this._zuCounterplayLatch = false;
     if (onboard && !this._doorJumpLatch && (k.has(' ') || !!touch.jump)) {
       this._doorJumpLatch = true;
       this.#requestDoorJump();
@@ -2812,6 +2883,9 @@ export class Game3D {
         // interior, dano leve (≤10 VL) só a bordo. Rotulado ZU (nunca RING):
         // não é dano de anel. Offline emite da sim; online chega pelos
         // eventos da sala autoritativa quando o servidor adotar o sorteio.
+        case 'zuCounterplay':
+          if (e.id === undefined || e.id === 'player') this._zuCounterplayDone = e.action;
+          break;
         case 'zuEventWarn':
           this.hud.feed('ZU', `ALERTA ZU — ${e.label ?? 'INCIDENTE A BORDO'} em instantes: ${e.text ?? 'segure-se.'}`, 'warn');
           this.hud.setMatchStatus(`ALERTA ZU // ${e.label ?? 'INCIDENTE'}`);

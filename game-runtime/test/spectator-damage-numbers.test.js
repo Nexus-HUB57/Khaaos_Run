@@ -85,7 +85,9 @@ test('room3d: dano do ring vira evento DAMAGE no spectatorView com rate-limit po
   victim.z = room.ring.z;
   room.tick(0.02); // o ring morde a vítima
   const view = room.spectatorView();
-  const damageEvents = view.events.filter((e) => e.type === 'DAMAGE');
+  // 2026-12-20: o trem online também sorteia o evento do Zu — DAMAGE de
+  // 'zu-event' a bordo pode preceder o do ring; o contrato aqui é o ring.
+  const damageEvents = view.events.filter((e) => e.type === 'DAMAGE' && e.data.kind === 'ring');
   assert.ok(damageEvents.length >= 1, 'pelo menos um DAMAGE no primeiro tick fora do ring');
   const ev = damageEvents[0];
   assert.equal(ev.data.victim, victim.id);

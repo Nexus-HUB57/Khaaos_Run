@@ -1,6 +1,6 @@
 // Comboio de caminhões de guerra — evento aleatório por ring (spec §7).
 // O evento é o MESMO do trem (mesmo sorteio, mesmo stream, mesmos números:
-// 1 de 3, janela 9,5–13,5 s, aviso 1,2 s antes, dano total ≤ 10 VL). Só a
+// 1 de 4, janela 9,5–13,5 s, aviso 1,2 s antes, dano total ≤ 10 VL). Só a
 // ENCENAÇÃO muda ("vagão"→"caminhão", "porta"→"lateral"). Paridade
 // sim↔sala: mesma seed → mesmo evento, mesmo dano exato (sem soak de
 // blindagem), e quem saltou antes escapa.
@@ -47,18 +47,18 @@ test('evento: convoyEventOf = drawZuEvent em números — mesmo kind, instante e
   }
 });
 
-test('evento: determinístico por seed+ring, sempre 1 de 3, dano ≤ 10 VL, janela 9,5–13,5 s', () => {
+test('evento: determinístico por seed+ring, sempre 1 de 4, dano ≤ 10 VL, janela 9,5–13,5 s', () => {
   const kinds = new Set();
   for (let i = 0; i < 24; i += 1) {
     const ev = convoyEventOf(`ZU-CONVOY-EV-DET-${i}`, 0);
     kinds.add(ev.kind);
-    assert.ok(['acidente', 'incendio', 'bomba'].includes(ev.kind), `tipo válido (${ev.kind})`);
+    assert.ok(['acidente', 'incendio', 'bomba', 'gas'].includes(ev.kind), `tipo válido (${ev.kind})`);
     assert.ok(ev.atMs >= 9500 && ev.atMs <= 13500, `instante na janela (${ev.atMs} ms)`);
     assert.equal(ev.warnAtMs, ev.atMs - 1200, 'aviso 1,2 s antes do disparo');
     assert.ok(ev.totalDamageVL > 0 && ev.totalDamageVL <= 10, `dano total ≤ 10 VL (${ev.totalDamageVL})`);
     assert.deepEqual(convoyEventOf(`ZU-CONVOY-EV-DET-${i}`, 0), ev, 'mesma seed+ring → mesmo evento');
   }
-  assert.equal(kinds.size, 3, 'os 3 tipos aparecem (sorteio varia por seed)');
+  assert.equal(kinds.size, 4, 'os 4 tipos aparecem (sorteio varia por seed)');
   // ring diferente, seed igual → evento pode mudar (o stream inclui o ring)
   const a = convoyEventOf('ZU-CONVOY-EV-RING', 0);
   const b = convoyEventOf('ZU-CONVOY-EV-RING', 1);
@@ -66,7 +66,7 @@ test('evento: determinístico por seed+ring, sempre 1 de 3, dano ≤ 10 VL, jane
 });
 
 test('evento: textos do comboio — "caminhão" e "lateral", sem "vagão" nem "porta"', () => {
-  for (const kind of ['acidente', 'incendio', 'bomba']) {
+  for (const kind of ['acidente', 'incendio', 'bomba', 'gas']) {
     const t = CONVOY_EVENT_TEXTS[kind];
     assert.ok(t.warnText.length > 0 && t.text.length > 0, `${kind}: aviso e texto existem`);
     assert.ok(!t.warnText.includes('vagão') && !t.text.includes('vagão'), `${kind}: sem "vagão"`);

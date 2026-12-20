@@ -27,7 +27,7 @@ import { GEAR_LIMITS, GEAR_NAMES, GEAR_ARMOR_BONUS, gearFromArmor, deathBoxConte
 // Fase 30/31/32 — anexos generalizados, skins míticas por arma e raridade dos anexos
 import { attachmentStats, mythicStageFromKills, MYTHIC_STAGE_NAMES, ATTACHMENTS, mythicSkinFor, attachmentRarityFor } from './attachments3d.js';
 import { ZU_TRAIN, COMBAT_UNLOCK_MS, LAST_WAGON_STOP_MS, zuTrainPhase, doorWindowOpen, wagonOfIndex, wagonSeatOfIndex, wagonStopMs, wagonJumpWindowOpen, trainRoute, safeJumpPose, platformSlotPose, seedHashOf, faceCenterYaw, ZU_ACCIDENTS } from '../shared/zuTrain.js'; // Task 53/68 — protocolo oficial de entrada ZU (vagões + salto controlado + escudo)
-import { drawZuEvent } from '../shared/zuInterior.js'; // Fase 9a — evento aleatório do Zu por ring (sorteio determinístico da seed)
+import { drawZuEvent, zuCounterplayFor, zuCounterplayWindowOpen, zuEventDamageFor } from '../shared/zuInterior.js'; // Fase 9a — evento aleatório do Zu por ring (sorteio determinístico da seed)
 import { ZU_CONVOY, LAST_TRUCK_STOP_MS, truckOfIndex, truckSeatOfIndex, truckStopMs, truckJumpWindowOpen, convoyDoorWindowOpen, safeConvoyJumpPose, convoySlotPose, convoyEventOf, ZU_CONVOY_ACCIDENTS } from '../shared/zuConvoy.js'; // Comboio de caminhões de guerra do Zu (Ckesalth/Arukheea) — mesmo protocolo do trem, outro veículo
 import { ZU_ARMORY, armoryLootInstances, armoryActivate } from '../shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL na chegada
 import { scheduleFor, phaseStateAt, centerDrift, linearScaleFor, arenaRingStartFor } from './safeZone.js';
@@ -1437,6 +1437,7 @@ export class KhaaosSim3D {
         this.player.wagon = wagonOfIndex(0);
         this.player.zuSeat = wagonSeatOfIndex(0);
         this.player.zuShieldT = 0;
+        this.player.zuBelt = false; this.player.zuGasMask = false;
         for (let i = 0; i < this.bots.length; i++) {
           this.bots[i].wagon = wagonOfIndex(i + 1);
           this.bots[i].zuSeat = wagonSeatOfIndex(i + 1);
@@ -1463,6 +1464,7 @@ export class KhaaosSim3D {
         this.player.wagon = truckOfIndex(0);
         this.player.zuSeat = truckSeatOfIndex(0);
         this.player.zuShieldT = 0;
+        this.player.zuBelt = false; this.player.zuGasMask = false;
         for (let i = 0; i < this.bots.length; i++) {
           this.bots[i].wagon = truckOfIndex(i + 1);
           this.bots[i].zuSeat = truckSeatOfIndex(i + 1);
@@ -3311,6 +3313,22 @@ export class KhaaosSim3D {
   // Comboio: a mesma regra com a janela/pose/recibo do caminhão
   // (safeConvoyJumpPose — 1,5 m da carroceria; capotamento, colisão,
   // atropelamento, queda).
+  // Counterplay do Zu por evento (Lucas, 2026-12-20): cinto no aviso do
+  // acidente, máscara no aviso/durante o gás. Valida a bordo + janela na
+  // SSOT; proteção certa zera o dano (zuEventDamageFor). Salto segue
+  // doorJump(). Idempotente.
+  zuCounterplay(action) {
+    const p = this.player;
+    if (!this.started || this.over || !p.alive || !p.trainOnboard || !this.zuEvent) return false;
+    if (this.trainT === null) return false;
+    if (!zuCounterplayWindowOpen(this.zuEvent, action, this.trainT * 1000)) return false;
+    if (action === 'belt') p.zuBelt = true;
+    else if (action === 'mask') p.zuGasMask = true;
+    else return false;
+    this.emit('zuCounterplay', { action, kind: this.zuEvent.kind, label: zuCounterplayFor(this.zuEvent).label });
+    return true;
+  }
+
   doorJump() {
     const p = this.player;
     if (!this.started || this.over || !p.alive || !p.trainOnboard) return false;
@@ -3377,7 +3395,7 @@ export class KhaaosSim3D {
         this.emit('zuEvent', { kind: ev.kind, label: ev.label, atMs: ev.atMs, damageVL: ev.damageVL, dotDps: ev.dotDps, dotS: ev.dotS, text: ev.text });
         // dano instantâneo (acidente 5 / bomba 8) — ambiental, sem autor
         if (ev.damageVL > 0) {
-          if (this.player.alive && this.player.trainOnboard) this.#hurtPlayer(ev.damageVL, null, 'zu-event');
+          { const dmg = zuEventDamageFor(ev, this.player, ev.damageVL); if (dmg > 0 && this.player.alive && this.player.trainOnboard) this.#hurtPlayer(dmg, null, 'zu-event'); }
           for (const b of this.bots) if (b.alive && b.trainOnboard) this.#damageBot(b, ev.damageVL, null, false, 'zu-event');
         }
       }
@@ -3387,7 +3405,7 @@ export class KhaaosSim3D {
         this.zuEventDotT = Math.max(0, this.zuEventDotT - dt);
         const tick = step * ev.dotDps;
         if (tick > 0) {
-          if (this.player.alive && this.player.trainOnboard) this.#hurtPlayer(tick, null, 'zu-event');
+          { const dmg = zuEventDamageFor(ev, this.player, tick); if (dmg > 0 && this.player.alive && this.player.trainOnboard) this.#hurtPlayer(dmg, null, 'zu-event'); }
           for (const b of this.bots) if (b.alive && b.trainOnboard) this.#damageBot(b, tick, null, false, 'zu-event');
         }
       }

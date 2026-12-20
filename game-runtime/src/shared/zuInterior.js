@@ -141,9 +141,13 @@ export function zuInteriorDressing(theme = null) {
 // ---------- evento aleatório do Zu por ring ----------
 
 // REGRA DE DESIGN DO LUCAS: cada ring tem um Zu ALEATÓRIO — acidente,
-// incêndio, bomba, etc. O sorteio é determinístico por (seed da partida,
-// índice do ring): cliente e autoridade chegam ao MESMO evento sem trocar
-// mensagem. Um evento por ring, sempre um dos 3 — nunca "nenhum".
+// incêndio, bomba, gás, etc. O sorteio é determinístico por (seed da
+// partida, índice do ring): cliente e autoridade chegam ao MESMO evento
+// sem trocar mensagem. Um evento por ring, sempre um dos 4 — nunca
+// "nenhum". Cada evento tem counterplay próprio (Lucas, 2026-12-20):
+// acidente → APERTAR CINTO na janela de aviso; gás → MÁSCARA DE GÁS
+// (aviso ou durante); incêndio/bomba → SALTAR. Proteção certa zera o
+// dano do evento; errada não muda nada.
 //
 // SOBREVIVÊNCIA (contrato duro, pinado em teste):
 //   • dano TOTAL ≤ 10 VL (de 100 de partida) — o evento NUNCA mata sozinho;
@@ -163,7 +167,7 @@ export const ZU_RING_EVENTS = Object.freeze({
     damageVL: 5, dotDps: 0, dotS: 0, visualS: 4,
     light: 0xffb020, shake: 0.6,
     sound: Object.freeze(['metalCrash', 'alarm']),
-    smoke: true, fire: false,
+    smoke: true, fire: false, counterplay: 'belt',
   }),
   incendio: Object.freeze({
     kind: 'incendio',
@@ -173,7 +177,7 @@ export const ZU_RING_EVENTS = Object.freeze({
     damageVL: 0, dotDps: 2, dotS: 5, visualS: 6,
     light: 0xff3d00, shake: 0.35,
     sound: Object.freeze(['alarm', 'smoke']),
-    smoke: true, fire: true,
+    smoke: true, fire: true, counterplay: 'jump',
   }),
   bomba: Object.freeze({
     kind: 'bomba',
@@ -183,11 +187,21 @@ export const ZU_RING_EVENTS = Object.freeze({
     damageVL: 8, dotDps: 0, dotS: 0, visualS: 5,
     light: 0xff6a00, shake: 1.0,
     sound: Object.freeze(['explosion', 'alarm', 'tinnitus']),
-    smoke: true, fire: true,
+    smoke: true, fire: true, counterplay: 'jump',
+  }),
+  gas: Object.freeze({
+    kind: 'gas',
+    label: 'VAZAMENTO DE GÁS',
+    warnText: 'Vazamento de gás a bordo — pegue a máscara de gás.',
+    text: 'Gás vazando no vagão — dano leve por exposição; máscara de gás zera, salte pela porta para escapar.',
+    damageVL: 0, dotDps: 2, dotS: 4, visualS: 6,
+    light: 0x39ff6a, shake: 0.15,
+    sound: Object.freeze(['alarm', 'smoke']),
+    smoke: true, fire: false, counterplay: 'mask',
   }),
 });
 
-export const ZU_RING_EVENT_KINDS = Object.freeze(['acidente', 'incendio', 'bomba']);
+export const ZU_RING_EVENT_KINDS = Object.freeze(['acidente', 'incendio', 'bomba', 'gas']);
 
 // Dano total do evento (instantâneo + DoT) — sempre ≤ EVENT_MAX_DAMAGE_VL.
 export function zuEventTotalDamage(event) {
@@ -232,4 +246,36 @@ export function zuEventStateAt(event, elapsedMs) {
   if (t < event.atMs) return 'warn';
   if (t < event.atMs + (Number(event.visualMs) || 0)) return 'active';
   return 'done';
+}
+
+// Counterplay legível por evento (prompt de toque acima de qualquer
+// cena): ação + rótulo do botão grande. Salto é o counterplay de
+// incêndio/bomba; cinto e máscara são ações próprias do Zu.
+export const ZU_COUNTERPLAY = Object.freeze({
+  belt: Object.freeze({ action: 'belt', label: 'APERTAR CINTO', hint: 'Acidente à frente — cinto travado zera o impacto.' }),
+  mask: Object.freeze({ action: 'mask', label: 'PEGAR MÁSCARA DE GÁS', hint: 'Gás a bordo — máscara vestida zera a exposição.' }),
+  jump: Object.freeze({ action: 'jump', label: 'SALTAR', hint: 'Salte pela porta/lateral para escapar do evento.' }),
+});
+export function zuCounterplayFor(event) {
+  const action = ZU_RING_EVENTS[event?.kind]?.counterplay ?? 'jump';
+  return ZU_COUNTERPLAY[action];
+}
+// Dano do evento após a proteção do operativo: cinto zera o acidente,
+// máscara zera o gás; qualquer outra combinação cobra o dano cheio.
+export function zuEventDamageFor(event, actor, baseDamage) {
+  const dmg = Number(baseDamage) || 0;
+  if (event?.kind === 'acidente' && actor?.zuBelt) return 0;
+  if (event?.kind === 'gas' && actor?.zuGasMask) return 0;
+  return dmg;
+}
+// Janela em que a ação de counterplay vale: cinto só ANTES do impacto
+// (aviso); máscara no aviso ou durante o gás (pegar e vestir para o
+// restante). Salto segue a janela das portas do protocolo.
+export function zuCounterplayWindowOpen(event, action, elapsedMs) {
+  if (!event || zuCounterplayFor(event).action !== action) return false;
+  const t = Number(elapsedMs);
+  if (!Number.isFinite(t)) return false;
+  if (action === 'belt') return t >= event.warnAtMs && t < event.atMs;
+  if (action === 'mask') return t >= event.warnAtMs && t < event.atMs + (Number(event.dotS) || 0) * 1000;
+  return false;
 }

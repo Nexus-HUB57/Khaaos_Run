@@ -657,10 +657,10 @@ export class ConvoyRide {
       } else if (state === 'active') {
         if (ev.kind === 'acidente') A?.metalCrash?.(0);
         if (ev.kind === 'bomba') { A?.explosion?.(0); A?.tinnitus?.(2.5); }
-        if (ev.kind === 'incendio') A?.survival?.('smoke', true, { intensity: 0.8 });
+        if (ev.kind === 'incendio' || ev.kind === 'gas') A?.survival?.('smoke', true, { intensity: 0.8 });
       } else if (state === 'done') {
         A?.alarmSiren?.(false);
-        if (ev.kind === 'incendio') A?.survival?.('smoke', false);
+        if (ev.kind === 'incendio' || ev.kind === 'gas') A?.survival?.('smoke', false);
       }
     }
     const el = this._fxMs;
@@ -847,7 +847,7 @@ export class ConvoyRide {
 
   #stopEventAudio() {
     this.audio?.alarmSiren?.(false);
-    if (this.zuEvent?.kind === 'incendio') this.audio?.survival?.('smoke', false);
+    if (this.zuEvent?.kind === 'incendio' || this.zuEvent?.kind === 'gas') this.audio?.survival?.('smoke', false);
     this.eventShake = 0;
   }
 

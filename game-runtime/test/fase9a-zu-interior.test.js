@@ -6,7 +6,7 @@
 // CONSUME; a autoridade (sim3d.js) sorteia e aplica o dano.
 //
 // Contratos pinados:
-//   • SORTEIO: um evento por ring (acidente/incêndio/bomba), determinístico
+//   • SORTEIO: um evento por ring (acidente/incêndio/bomba/gás), determinístico
 //     por (seed, ringIndex), instante em [9500, 13500] ms (fase 'portas',
 //     antes da chegada) — cliente e autoridade chegam ao MESMO evento;
 //   • SOBREVIVÊNCIA: dano total ≤ 10 VL (de 100), só a bordo, DoT do
@@ -91,7 +91,7 @@ test('F9a — sorteio: determinístico por (seed, ring), um evento por ring, ins
   const b = drawZuEvent('CIGKV-3D-01');
   assert.deepEqual(a, b, 'mesma seed + ring → mesmo evento (cliente = autoridade)');
   assert.ok(Object.isFrozen(a), 'evento congelado (contrato serializável)');
-  assert.ok(ZU_RING_EVENT_KINDS.includes(a.kind), `kind ∈ {acidente, incêndio, bomba} (${a.kind})`);
+  assert.ok(ZU_RING_EVENT_KINDS.includes(a.kind), `kind ∈ {acidente, incêndio, bomba, gás} (${a.kind})`);
   assert.ok(a.atMs >= 9500 && a.atMs <= 13500, `disparo na fase 'portas' (${a.atMs} ms)`);
   assert.equal(a.warnAtMs, a.atMs - ZU_INTERIOR.EVENT_WARN_LEAD_MS, 'aviso 1,2 s antes');
   assert.equal(a.warnAtMs >= 8000, true, 'aviso SÓ depois das portas abrirem (8000 ms)');
@@ -103,7 +103,7 @@ test('F9a — sorteio: determinístico por (seed, ring), um evento por ring, ins
   // os 3 kinds são alcançáveis (varredura de seeds — o sorteio não é fixo)
   const seen = new Set();
   for (let i = 0; i < 200; i++) seen.add(drawZuEvent(`F9A-scan-${i}`).kind);
-  assert.deepEqual([...seen].sort(), ['acidente', 'bomba', 'incendio'], 'os 3 eventos ocorrem');
+  assert.deepEqual([...seen].sort(), ['acidente', 'bomba', 'gas', 'incendio'], 'os 4 eventos ocorrem');
 });
 
 test('F9a — sobrevivência: dano total ≤ 10 VL em TODOS os kinds (o evento nunca mata sozinho)', () => {
