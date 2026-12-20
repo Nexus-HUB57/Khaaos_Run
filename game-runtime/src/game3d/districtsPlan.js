@@ -199,7 +199,9 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
   const roads = roadSegments(layout);
   const roadsAt = (x, z, extra = 0) => roads.some((seg) =>
     distToSeg(x, z, seg) < seg.width / 2 + ROAD_GAP + extra);
-  const free = (x, z, m = MARGIN) => (layout.placementColliders ?? layout.colliders).every((c) =>
+  // guardas de acesso: interior de casca + corredor de porta não recebem dressing
+  const avoid = [...(layout.placementColliders ?? layout.colliders), ...(layout.placementGuards ?? [])];
+  const free = (x, z, m = MARGIN) => avoid.every((c) =>
     x < c.minX - m || x > c.maxX + m || z < c.minZ - m || z > c.maxZ + m);
   const lootClear = (x, z) => (layout.lootSpots || []).every((l) => Math.hypot(x - l.x, z - l.z) > LOOT_GAP);
 

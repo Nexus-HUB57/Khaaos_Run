@@ -6,7 +6,7 @@ import { SeededRng } from '../shared/rng.js';
 import { WEAPONS, rollLoot, weaponSockets, ATTACHMENT_COMPAT } from '../shared/weapons.js';
 import { buildWorldLayout } from './layout3d.js';
 import { valeSurfaceHeightAt } from './valeMirantePlan.js'; // Vale F1 — altura única do CIGKV (pack-02, como layout3d)
-import { deriveSolidColliders, relocateStructuresFromSlots } from './colliders3d.js'; // colisão sólida SSOT (dressing/props/heróis/estação/mobília)
+import { deriveSolidColliders, relocateStructuresFromSlots, relocateOverlappingStructures } from './colliders3d.js'; // colisão sólida SSOT (dressing/props/heróis/estação/mobília)
 // Fase 24 — interiores acessíveis: colliders ocos + floors pisáveis vêm do MESMO
 // plano determinístico da casca visual (interiors3d) — porta que se atravessa é
 // o vão que se vê; janelas deixam balas/LOS passarem
@@ -1053,6 +1053,10 @@ export function getWorldLayout(seed, scenarioId = 'CIGKV') {
     // desembarque livre: estrutura sobre a grade de slots muda de lugar
     // (visual+collider+interior juntos) antes de qualquer derivação
     layout.collisionStructureRelocated = relocateStructuresFromSlots(layout, scenario);
+    // acesso total (2026-12-20): estrutura sobre casca habitável (container
+    // no galpão, pavilhão/ruína dentro de outra casca) muda de lugar antes
+    // do ocamento — porta/escada/mezanino nunca nascem selados
+    layout.collisionOverlapRelocated = relocateOverlappingStructures(layout, scenario);
     // Fase 24 — COLLIDERS OCOS: estruturas-casca viram paredes com vão de porta
     // REAL e faixas de janela; degraus/mezaninos viram floors pisáveis. Estruturas
     // fora do conjunto de cascas preservam o collider sólido bit a bit.
@@ -1076,6 +1080,32 @@ export function getWorldLayout(seed, scenarioId = 'CIGKV') {
     // colliders derivados — senão o dressing fugiria de si mesmo), e a
     // lista física final = cascas/sólidos base + derivados SSOT.
     layout.placementColliders = access.colliders;
+    // ACESSO TOTAL (2026-12-20): as paredes ocas sozinhas faziam o INTERIOR
+    // da casca parecer livre p/ os placements externos — boulder de dressing
+    // e crate de props nasciam dentro da porta selando a entrada (medido em
+    // CIGKV/Arukheea). Guardas de placement (NÃO são física): pegada inteira
+    // de cada casca + corredor da porta; os planos puros somam as guardas à
+    // lista de avoidance, então visual e collider derivado movem juntos.
+    layout.placementGuards = [];
+    for (const spec of access.dressing.structures) {
+      const s = layout.structures[spec.index];
+      const fw = Math.abs(Math.sin(s.rot ?? 0)) > .5 ? s.d : s.w;
+      const fd = Math.abs(Math.sin(s.rot ?? 0)) > .5 ? s.w : s.d;
+      layout.placementGuards.push({
+        minX: s.x - fw / 2, maxX: s.x + fw / 2,
+        minZ: s.z - fd / 2, maxZ: s.z + fd / 2,
+        yMin: 0, yMax: s.h, kind: 'shell-guard',
+      });
+    }
+    for (const d of layout.doors) {
+      const cx = d.x + d.nx * 1.7, cz = d.z + d.nz * 1.7;
+      const hw = Math.abs(d.nx) > .5 ? 1.7 : d.w / 2 + .5;
+      const hd = Math.abs(d.nz) > .5 ? 1.7 : d.w / 2 + .5;
+      layout.placementGuards.push({
+        minX: cx - hw, maxX: cx + hw, minZ: cz - hd, maxZ: cz + hd,
+        yMin: 0, yMax: 2.2, kind: 'door-guard',
+      });
+    }
     const solid = deriveSolidColliders(layout, scenario);
     layout.solidColliders = solid.colliders;
     layout.collisionCounts = solid.counts;

@@ -25,7 +25,7 @@ import { ghostTownPlacements, SOLID_GHOST_TYPES } from './ghostTownPlan.js';
 import { priadusSwampPlacements, SOLID_SWAMP_TYPES } from './priadusSwampPlan.js';
 import { naturePlacements, natureCounts, NATURE_LOW } from './naturePlan.js';
 import { propPlacements, trafficPlacements, naturalDressingPlacements } from './detail3d.js';
-import { localPointToWorld } from './interiorsPlan.js';
+import { localPointToWorld, SHELL_KINDS } from './interiorsPlan.js';
 import { linearScaleFor } from './safeZone.js'; // Fases 12.2/12.3 — heróis de Priadus/Ckesalth escalam em par com worldmarks3d
 import { trainRoute, seedHashOf } from '../shared/zuTrain.js';
 
@@ -153,6 +153,94 @@ export function relocateStructuresFromSlots(layout, scenario) {
     followers.forEach(({ o, oi }) => apply(o, oi));
     moved.push({ index: idx, kind: s.kind, dx: +dx.toFixed(1), dz: +dz.toFixed(1) });
   });
+  return { moved, unresolved };
+}
+
+/**
+ * Estrutura nascendo SOBRE uma casca habitável (container dentro do galpão
+ * selando porta/escada/mezanino, pavilhão/ruína de ligação dentro de outra
+ * casca — auditoria de acesso dos quatro mundos, 2026-12-20) é REALOCADA
+ * deterministicamente antes do ocamento: visual, collider e interior nascem
+ * juntos no lugar novo, contagem e rng intactos. Canônicas nunca movem;
+ * entre duas cascas move a mais tardia, entre casca e sólido move o sólido.
+ */
+export function relocateOverlappingStructures(layout, scenario) {
+  const { spawn, rects } = slotFrameFor(layout, scenario);
+  const moved = [], unresolved = [];
+  const footprint = (s, x = s.x, z = s.z) => {
+    const fw = s.rot ? s.d : s.w, fd = s.rot ? s.w : s.d;
+    return { minX: x - fw / 2, maxX: x + fw / 2, minZ: z - fd / 2, maxZ: z + fd / 2, fw, fd };
+  };
+  const pen = (a, b) => Math.min(
+    Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX),
+    Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ));
+  const isShell = (s) => SHELL_KINDS.has(s.kind);
+  const lim = (layout.size ?? 400) / 2 - 10;
+  const segLen2 = spawn.x * spawn.x + spawn.z * spawn.z || 1;
+  // pares sobrepostos envolvendo casca (penetração real > 0,25 m nos 2 eixos)
+  const movers = new Set();
+  layout.structures.forEach((a, i) => {
+    if ((a.yMin ?? 0) > 0.01) return;
+    layout.structures.forEach((b, j) => {
+      if (j <= i || (b.yMin ?? 0) > 0.01) return;
+      if (!isShell(a) && !isShell(b)) return;
+      if (pen(footprint(a), footprint(b)) <= 0.25) return;
+      let mover = isShell(a) && !isShell(b) ? j : isShell(b) && !isShell(a) ? i : j;
+      if (layout.structures[mover].canonicalType) mover = mover === i ? j : i;
+      if (!layout.structures[mover].canonicalType) movers.add(mover);
+    });
+  });
+  for (const idx of [...movers].sort((p, q) => p - q)) {
+    const s = layout.structures[idx];
+    // já resolvido por um movimento anterior deste laço?
+    const stillBad = layout.structures.some((o, oi) => oi !== idx && (o.yMin ?? 0) <= 0.01
+      && (isShell(s) || isShell(o)) && pen(footprint(s), footprint(o)) > 0.25);
+    if (!stillBad) continue;
+    const followers = layout.structures
+      .map((o, oi) => ({ o, oi }))
+      .filter(({ o }) => (o.yMin ?? 0) > 0.01 && Math.hypot(o.x - s.x, o.z - s.z) < 3.5);
+    let placed = null;
+    for (let ring = 3; ring <= 72 && !placed; ring += 3) {
+      for (let k = 0; k < 32 && !placed; k++) {
+        const a = (k / 32) * Math.PI * 2 + idx * 0.31;
+        const x = s.x + Math.cos(a) * ring, z = s.z + Math.sin(a) * ring;
+        if (Math.abs(x) > lim || Math.abs(z) > lim) continue;
+        const box = footprint(s, x, z);
+        const corners = boxCorners({
+          minX: box.minX - 1.2, maxX: box.maxX + 1.2,
+          minZ: box.minZ - 1.2, maxZ: box.maxZ + 1.2,
+        });
+        if (rects.some((r) => polysOverlap(corners, r))) continue;
+        const overlaps = layout.structures.some((o, oi) => {
+          if (oi === idx || (o.yMin ?? 0) > 0.01) return false;
+          const ob = footprint(o);
+          return box.minX - 1 < ob.maxX && box.maxX + 1 > ob.minX &&
+            box.minZ - 1 < ob.maxZ && box.maxZ + 1 > ob.minZ;
+        });
+        if (overlaps) continue;
+        const coversPoint = [spawn, ...(layout.terminals ?? []), ...(layout.spawnPoints ?? [])]
+          .some((pt) => pt.x > box.minX - 2 && pt.x < box.maxX + 2 && pt.z > box.minZ - 2 && pt.z < box.maxZ + 2);
+        if (coversPoint) continue;
+        const tSeg = Math.max(0, Math.min(1, (x * spawn.x + z * spawn.z) / segLen2));
+        if (Math.hypot(x - spawn.x * tSeg, z - spawn.z * tSeg) < 16 + Math.max(box.fw, box.fd) / 2) continue;
+        placed = { x, z };
+      }
+    }
+    if (!placed) { unresolved.push({ index: idx, kind: s.kind }); continue; }
+    const dx = placed.x - s.x, dz = placed.z - s.z;
+    const apply = (o, oi) => {
+      o.x = +(o.x + dx).toFixed(2); o.z = +(o.z + dz).toFixed(2);
+      const c = layout.colliders[oi];
+      if (c) {
+        const fw = o.rot ? o.d : o.w, fd = o.rot ? o.w : o.d;
+        c.minX = o.x - fw / 2; c.maxX = o.x + fw / 2;
+        c.minZ = o.z - fd / 2; c.maxZ = o.z + fd / 2;
+      }
+    };
+    apply(s, idx);
+    followers.forEach(({ o, oi }) => apply(o, oi));
+    moved.push({ index: idx, kind: s.kind, dx: +dx.toFixed(1), dz: +dz.toFixed(1) });
+  }
   return { moved, unresolved };
 }
 
@@ -589,9 +677,12 @@ export function deriveSolidColliders(layout, scenario) {
       floorIn('hero', 'villageTowerPlatform', tf, 0, 0,
         tw.footprint + .7, tw.footprint + .7, tw.platformY + .18);
       // escada da rua (side+ ⇒ local x negativo) até a plataforma
+      // ACESSO (2026-12-20): 9 degraus = espelho 0,63 m > STEP_UP 0,55 —
+      // plataforma inalcançável andando (medido); 14 degraus, espelho
+      // 0,39 m, mesma corrida (par com o visual em worldmarks3d)
       const railOff = (tw.footprint + .7) / 2 - .06;
-      for (let i = 0; i < 9; i++) {
-        const f = i / 8;
+      for (let i = 0; i < 14; i++) {
+        const f = i / 13;
         floorIn('hero', 'villageTowerStair', tf,
           -(railOff + 2.6 * (1 - f)), 0, .5, 1.15, .4 + f * (tw.platformY - .15));
       }
@@ -758,14 +849,18 @@ export function deriveSolidColliders(layout, scenario) {
       for (const dz of [-pf.d / 2 + .12, pf.d / 2 - .12]) {
         R('trainingPlatformRail', pf.x, pf.z + dz, pf.w, .14, pf.deckY + 1.0, pf.deckY + .42);
       }
+      // ACESSO (2026-12-20): escada oeste subia PARA LONGE do deck (topo a
+      // 3 m da borda, flutuando) e a rampa leste começava a 4,4 m da borda
+      // leste — plataforma inalcançável andando (medido). Escada sobe de
+      // stairX até a borda oeste do deck; rampa desce da borda leste.
       for (let i = 0; i < pf.steps; i++) {
         const f = (i + 1) / pf.steps;
-        F('trainingStair', pf.stairX + (1 - f) * 3.4, pf.z, .72, 2.2, f * pf.deckY);
+        F('trainingStair', pf.stairX + f * 3.4 - .34, pf.z, .72, 2.2, f * pf.deckY);
       }
       // rampa leste: floors em degraus suaves descendo p/ o percurso
       for (let i = 0; i < 6; i++) {
         const f = i / 6;
-        F('trainingRamp', pf.rampX + .4 + f * 4.6, pf.z, .95, 2.4, pf.deckY * (1 - f) - .1);
+        F('trainingRamp', pf.x + pf.w / 2 + .45 + f * 4.6, pf.z, .95, 2.4, pf.deckY * (1 - f) - .1);
       }
       for (const c of plan.crates) {
         R('trainingCrate', c.x, c.z, c.s, c.s, c.s * 1.7);
@@ -846,11 +941,26 @@ export function deriveSolidColliders(layout, scenario) {
     const S = linearScaleFor(scenario.id); // Fase 12.2: posições ×√5, geometria intacta
     const temple = (cx, cz, rot, tiers, tierH, stairW, zBase, zTop) => {
       const f = { x: cx, z: cz, rot };
+      // ACESSO (2026-12-20): a escadaria visual sobe do portão ao terraço
+      // SUPERIOR, mas o collider era a caixa cheia de cada tier com degraus
+      // só até o 1º — subir andando travava no 2º degrau (medido). Cada tier
+      // ganha o canal da escada (mesma largura visual) e os floors sobem a
+      // altura total com espelho ≤0,5 m (STEP_UP 0,55).
+      // canal do collider mais largo que a escada visual: a grade AABB do
+      // retângulo rotacionado invade ~0,8 m de cada lado e prendia o ator
+      // no topo (medido); grade fina estouraria o orçamento de colliders
+      const chanW = stairW + 2.2;
       tiers.forEach((w, i) => {
-        rectIn('hero', 'templeTier', f, 0, 0, w, w, i * tierH, (i + 1) * tierH);
+        const sideW = (w - chanW) / 2;
+        rectIn('hero', 'templeTier', f, -(chanW / 2 + sideW / 2), 0, sideW, w, i * tierH, (i + 1) * tierH);
+        rectIn('hero', 'templeTier', f, chanW / 2 + sideW / 2, 0, sideW, w, i * tierH, (i + 1) * tierH);
+        const backZ = zTop - 1.0; // recuo: a AABB da peça de fundo invade o canal no eixo da escada
+        const backD = backZ + w / 2;
+        if (backD > 0.1) rectIn('hero', 'templeTier', f, 0, backZ - backD / 2, chanW, backD, i * tierH, (i + 1) * tierH);
         floorIn('hero', 'templeTier', f, 0, 0, w, w, (i + 1) * tierH);
       });
-      stairsIn('hero', 'templeStairs', f, stairW, zBase, zTop, 9, tierH);
+      const totalH = tiers.length * tierH;
+      stairsIn('hero', 'templeStairs', f, stairW, zBase, zTop, Math.ceil(totalH / 0.5), totalH);
       return f;
     };
     { const f = temple(100 * S, 110 * S, Math.atan2(-100, -110), [14, 10.08, 7.26], 3, 2.6, 7.6, 1.04);

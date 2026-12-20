@@ -1106,7 +1106,9 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
     addAt(scrapCanvas, new THREE.BoxGeometry(tw.footprint + .5, .06, 2.4),
       tw.t + .25, tw.side + 1.1, tw.platformY + 2.72, -.38, 0, .04);
     // escada de madeira da rua (side+) até a plataforma: degraus + longarinas
-    const stairSteps = 9;
+    // 14 degraus (espelho 0,39 m): com 9 o espelho 0,63 m passava do
+    // STEP_UP e a plataforma era inalcançável andando (acesso 2026-12-20)
+    const stairSteps = 14;
     for (let i = 0; i < stairSteps; i++) {
       const f = i / (stairSteps - 1);
       addAt(trimMat, new THREE.PlaneGeometry(.46, 1.15),
@@ -1369,13 +1371,16 @@ function marksCigkv(group, scene, scenario, rng, hazard, dressingFactor = 1, qua
       plane(steelMat, '#5d6167', pf.w, .07, pf.x, pf.deckY + .5, pf.z + dz, 0, Math.PI);
     }
     // escada oeste (degraus) e rampa leste (plano inclinado + laterais)
+    // ACESSO (2026-12-20): escada sobe ATÉ a borda oeste do deck e a rampa
+    // desce DA borda leste (antes invertidas/desconectadas — par com o
+    // collider em colliders3d, mesma fórmula)
     for (let i = 0; i < pf.steps; i++) {
       const f = (i + 1) / pf.steps;
-      plane(steelMat, '#5d6167', .62, 2.2, pf.stairX + (1 - f) * 3.4, f * pf.deckY, pf.z, -Math.PI / 2);
-      plane(steelMat, '#4c5054', 2.2, .34, pf.stairX + (1 - f) * 3.4 - .31, f * pf.deckY - .17, pf.z, 0, -Math.PI / 2);
+      plane(steelMat, '#5d6167', .62, 2.2, pf.stairX + f * 3.4 - .34, f * pf.deckY, pf.z, -Math.PI / 2);
+      plane(steelMat, '#4c5054', 2.2, .34, pf.stairX + f * 3.4 - .65, f * pf.deckY - .17, pf.z, 0, -Math.PI / 2);
     }
-    plane(concMat, '#a79c86', 5.6, 2.4, pf.rampX + 2.2, pf.deckY / 2, pf.z, -Math.PI / 2, 0, -.43);
-    plane(concMat, '#a79c86', 5.6, 2.4, pf.rampX + 2.2, pf.deckY / 2 - .04, pf.z, Math.PI / 2, 0, .43);
+    plane(concMat, '#a79c86', 5.6, 2.4, pf.x + pf.w / 2 + 2.8, pf.deckY / 2, pf.z, -Math.PI / 2, 0, -.43);
+    plane(concMat, '#a79c86', 5.6, 2.4, pf.x + pf.w / 2 + 2.8, pf.deckY / 2 - .04, pf.z, Math.PI / 2, 0, .43);
     // --- caixas de munição ---
     for (const c of plan.crates) {
       box(canvasMat, '#6d7355', c.s, c.s, c.s, c.x, c.s / 2, c.z, .12);

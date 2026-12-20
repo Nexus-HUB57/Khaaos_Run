@@ -55,7 +55,7 @@ export function ghostTownPlacements(layout, { density = 1 } = {}) {
   const ux = -spawn.x / spawnLen, uz = -spawn.z / spawnLen; // spawn → centro
   const vx = -uz, vz = ux;                                   // perpendicular
   const roads = roadSegments(layout);
-  const colliders = layout.placementColliders ?? layout.colliders ?? [];
+  const colliders = [...(layout.placementColliders ?? layout.colliders ?? []), ...(layout.placementGuards ?? [])];
   const loot = layout.lootSpots ?? [];
   const districts = layout.districts ?? [];
 

@@ -39,10 +39,13 @@ if (typeof globalThis.document === 'undefined') {
 // caixa sólida + porta pintada) e degraus de plataforma/coreto —
 // baseline pré-fusão −5 draws/−210 tris medidos na mesma seed; pós-fusão
 // Low 2392 draws (teto Fase 11: 2470, sem re-pin).
+// Atualizado 2026-12-20 (acesso quatro mundos): mesmas guardas de
+// placement/circulação valem p/ Barburhen — baseline remedido na mesma
+// seed (pós-fusão Low 2380 draws, teto intacto).
 const BASELINE = {
-  low: { draws: 2959, tris: 240567 },
-  medium: { draws: 3046, tris: 277166 },
-  high: { draws: 3109, tris: 311574 },
+  low: { draws: 2954, tris: 242288 },
+  medium: { draws: 3048, tris: 278775 },
+  high: { draws: 3109, tris: 313071 },
 };
 
 for (const tier of ['low', 'medium', 'high']) {
