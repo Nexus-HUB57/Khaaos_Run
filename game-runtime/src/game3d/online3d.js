@@ -372,6 +372,7 @@ export class OnlineGame3D extends Game3D {
         const weapon = this.sim.player?.weapon ?? 'g19';
         this.playerWeapon = attachWeapon(this.playerOp.parts, this.playerOp.group, weapon);
         this.playerWeapon.userData = { id: weapon };
+        this.showLiveActionCover(); // cena + anti-resíduo também no online
       } catch { /* entrada do remoto é best-effort — partida nunca quebra */ }
     }
     this.syncTrainWithServer(e?.train ?? null);
@@ -430,6 +431,9 @@ export class OnlineGame3D extends Game3D {
         // (a ride nasce sem evento no online, como o trem).
         if (this.convoyRide && !this.convoyRide.zuEvent && view.zuTrain.zuEvent) {
           this.convoyRide.zuEvent = view.zuTrain.zuEvent;
+        }
+        if (this.trainRide && !this.trainRide.zuEvent && view.zuTrain.zuEvent) {
+          this.trainRide.zuEvent = view.zuTrain.zuEvent;
         }
         if (!this.trainRide && !this.convoyRide && !this.trainIntro && view.player?.trainOnboard) {
           this.syncTrainWithServer({ startedAt: view.zuTrain.startedAt, mode: view.zuTrain.mode });
