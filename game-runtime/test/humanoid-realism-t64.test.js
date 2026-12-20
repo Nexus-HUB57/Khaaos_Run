@@ -91,7 +91,7 @@ test('T64 · syncHumanoidGear re-ancora capacete/colete/mochila nos bones do cor
   assert.equal(moved, 3, 'as três peças migram');
   assert.equal(body.bones.head.getObjectByName(HUMANOID_GEAR_TAGS.helmet), helmet);
   assert.equal(body.bones.spine2.getObjectByName(HUMANOID_GEAR_TAGS.vest), vest);
-  assert.equal(body.bones.spine1.getObjectByName(HUMANOID_GEAR_TAGS.pack), pack);
+  assert.equal(body.bones.spine2.getObjectByName(HUMANOID_GEAR_TAGS.pack), pack, 'mochila no peito (spine2, 2026-12-20)');
   assert.equal(vest.parent, body.bones.spine2, 'pai do colete é o bone do peito');
   // gear visível + exclusão de ocultação marcada
   assert.equal(vest.visible, true);
@@ -130,10 +130,10 @@ test('T64 · pickup durante a partida: gear recriado no anchor procedural é re-
 
 test('T64 · syncHumanoidGear sem bone alvo / sem parts → no-op seguro', () => {
   const body = fakeBody();
-  delete body.bones.spine1;
+  delete body.bones.spine2;
   const parts = fakeParts();
   const moved = syncHumanoidGear(body, parts);
-  assert.equal(moved, 2, 'colete+capacete migram; sem bone spine1 a mochila é ignorada');
+  assert.equal(moved, 1, 'só o capacete migra; sem bone spine2 colete+mochila são ignorados');
   assert.equal(syncHumanoidGear(null, parts), 0);
   assert.equal(syncHumanoidGear(body, null), 0);
 });

@@ -37,3 +37,34 @@ material, não por geometria nova.
 Postura nova sem mover a pelve é corpo quebrado na cintura: quem deita é
 o corpo inteiro, e a leitura de costas (mochila/trim) decide o realismo
 tanto quanto a frente. Snap de postura lê como robô mesmo com modelo bom.
+
+## Mochila fora do corpo — correção 2026-12-20 (BUILD 42d2b3d)
+
+Veredito do Lucas no G100: "mochila fora do corpo do jogador... parece uma
+corrida e a mochila tá ganhando". Medido no rig real
+(`animated-avatar-m-01`, bind: spine1 y=1,147/z=,035, spine2 y=1,291/z=,053,
+head y=1,490): a casca da mochila de gear nascia em z=,340 — 29 cm atrás do
+eixo do peito — com topo em 1,60 m, acima da cabeça; correndo, topo a
+1,72 m. Três causas somadas:
+
+1. Âncora no `spine1` com offset duplicado: o fit somava z +,09 sobre peças
+   já autorais em z≈,21 dentro do grupo.
+2. O bedroll Nv3 era um cilindro em pé (eixo Y, 30 cm) — o poste acima da
+   cabeça no print. Agora é horizontal sobre a tampa.
+3. A mochila cosmética de identidade usava a mesma âncora `spine1`.
+
+Correção: gear e cosmética ancoram no peito (`spine2`, como o colete), sem
+offset duplicado (gear pos y −,18/z −,03; cosmética compensada pelo delta
+spine1→spine2 medido, preservando a posição de bind). Bind resultante:
+casca y=1,13/z=,24, topo 1,42 m < cabeça 1,49 m; correndo, a casca fica na
+altura do peito, atrás dele. Como mochila e colete agora vivem no mesmo
+bone, a reconciliação gear×cosmético classifica a peça pelo nome
+(`pack_*`), não pelo bone. Capacete (head) e colete (spine2) auditados na
+mesma régua: sem offset duplicado. Guarda de regressão:
+`game-runtime/test/mochila-corrida.test.js` (rig nas medidas reais do bind
++ ciclo de corrida amostrado; vermelho antes, verde depois).
+
+Aprendizado: calibração provada só em bind pose não prova gear em movimento
+— peça ancorada longe do eixo vira pêndulo no clip, e cilindro sem rotação
+é poste, não rolo. Gear se prova no ciclo de corrida, com envelope
+atrás do peito e abaixo da cabeça em todos os quadros.

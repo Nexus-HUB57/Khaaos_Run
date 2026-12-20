@@ -997,7 +997,14 @@ const HUMANOID_GEAR_FIT = Object.freeze({
   // escala acumulada (×1.8) e os eixos não-canônicos dos rigs Tripo.
   helmet: Object.freeze({ bone: 'head', rel: true, pos: Object.freeze([0, .10, 0]), scale: .96 }),
   vest:   Object.freeze({ bone: 'spine2', rel: true, pos: Object.freeze([0, .01, -.02]), scale: 1.04 }),
-  pack:   Object.freeze({ bone: 'spine1', rel: true, pos: Object.freeze([0, .04, .09]), scale: 1.02 }),
+  // Mochila (2026-12-20, veredito Lucas BUILD 42d2b3d): âncora no PEITO
+  // (spine2, como o colete) e SEM offset duplicado — as peças já nascem em
+  // z≈.21 dentro do grupo; o fit antigo (spine1 + z .09) punha a casca a
+  // 29 cm do eixo do peito com topo acima da cabeça (medido no rig real:
+  // bind topo 1,60 m vs cabeça 1,49 m; correndo 1,72 m — a mochila ganhava
+  // a corrida). pos y −.18/z −.03 centra a casca nas costas abaixo da cabeça (bind:
+  // casca y 1,13/z .24, topo 1,42 < cabeça 1,49; corrida: casca no peito).
+  pack:   Object.freeze({ bone: 'spine2', rel: true, pos: Object.freeze([0, -.18, -.03]), scale: 1.02 }),
 });
 export const HUMANOID_GEAR_TAGS = Object.freeze({
   helmet: 'gear_helmet', vest: 'gear_vest', pack: 'gear_pack',
@@ -1065,7 +1072,9 @@ function _reconcileCosmeticGearVisibility(body) {
   for (const m of parts) {
     const a = m.userData?.cosmeticAnchor;
     if (!a) continue;
-    const kind = a.bone === 'head' ? 'helmet' : (a.bone === 'spine1' ? 'pack' : 'vest');
+    // mochila e colete vivem AMBOS no spine2 (2026-12-20) — o tipo vem do
+    // NOME da peça, não mais do bone (pack_* = mochila; resto do tronco = colete)
+    const kind = a.bone === 'head' ? 'helmet' : (m.name.startsWith('pack_') ? 'pack' : 'vest');
     const f28 = body.bones[a.bone]?.children?.find((c) => c.name === HUMANOID_GEAR_TAGS[kind]);
     // Fase 9b — a viseira NÃO é headgear: o capacete F28 cobre o casco, mas a
     // faixa escura sobre os olhos segue legível (sob o boné Nv1 ela é a única

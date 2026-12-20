@@ -237,7 +237,11 @@ export function buildGearMesh(kind, level, { vestColor = '#3a3f47', accent = '#c
         addPack(side < 0 ? 'pack_side_pouch_l' : 'pack_side_pouch_r',
           box(.085, .19, .12, darkM, side * (w * .52), -.035, z));
       }
-      addPack('pack_bedroll', cyl(.055, .055, .30, fabM, 0, .25, z + .01, 8));
+      // bedroll HORIZONTAL sobre a tampa (2026-12-20): o cilindro nascia em
+      // pé (eixo Y, 30 cm) — era o poste acima da cabeça no print do Lucas.
+      const bedroll = cyl(.055, .055, .30, fabM, 0, .25, z + .01, 8);
+      bedroll.rotation.z = Math.PI / 2;
+      addPack('pack_bedroll', bedroll);
       addPack('pack_team_band', box(w * .70, .028, .012, glowM, 0, -.115, z + d * .5 + .045));
     }
   }
