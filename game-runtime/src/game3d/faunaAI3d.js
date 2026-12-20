@@ -196,6 +196,8 @@ export function createBrain(species, opts = {}) {
     telegraphT: 0,       // tempo em stalk antes do strike (predador justo)
     strikeCd: 0,         // cooldown entre botes
     lastStimulusAt: -Infinity,
+    // migração p/ dentro do ring (alvo no setor do animal, ver applyDanger)
+    migrateX: null, migrateZ: null,
   };
   brain.step = (dt, t, ctx = {}) => stepBrain(brain, dt, t, ctx);
   return brain;
@@ -281,17 +283,45 @@ function applyStimuli(brain, t, ctx) {
   }
 }
 
-/** Perigo posicional: fora do anel ou dentro de hazard → fugir p/ o seguro. */
+/**
+ * Perigo posicional + MIGRAÇÃO ANTECIPADA p/ dentro do ring.
+ * Veredito Lucas 2026-12-19 ("quase não vi animais no ring"): antes o
+ * animal só reagia já FORA do anel (d > raio−6), em LOD far nem fugia
+ * (enter flee bloqueado + clamp de homeR prendia no território) e o lar
+ * "migrava" 2%/tick rumo ao centro — arrasto dependente de frame-rate
+ * que empilhava a fauna na borda, longe da rota do jogador.
+ * Agora: a partir de 85% do raio o animal ganha alvo de migração DENTRO
+ * do anel (45–70% do raio, mesmo setor — não empilha no centro), o lar
+ * vira esse alvo e ele VIAJA até lá à velocidade própria (steering em
+ * stepBrain, inclusive LOD far). Fora do anel = pânico/fuga como antes.
+ */
 function applyDanger(brain, t, ctx) {
   const P = brain.profile;
   if (P.ringPatrol) return; // tubarão vive fora do anel por cânone
-  let danger = 0, safeX = null, safeZ = null;
+  let danger = 0, safeX = null, safeZ = null, ringDanger = 0;
   const ring = ctx.ring;
   if (ring && ring.radius > 0) {
     const d = Math.hypot(brain.x - ring.x, brain.z - ring.z);
-    if (d > ring.radius - 6) {
-      danger = Math.max(danger, clamp((d - (ring.radius - 6)) / 30, 0.25, 1));
-      safeX = ring.x; safeZ = ring.z;
+    if (d > ring.radius * 0.85) {
+      const outside = d > ring.radius - 6;
+      ringDanger = outside
+        ? clamp((d - (ring.radius - 6)) / 30, 0.25, 1)
+        : clamp((d - ring.radius * 0.85) / (ring.radius * 0.3), 0.08, 0.4);
+      danger = Math.max(danger, ringDanger);
+      // alvo no setor do animal, bem dentro do anel (fração por seed:
+      // fauna espalha em profundidade, não numa linha só)
+      const frac = 0.45 + n2(brain.seed, 3, 7) * 0.25;
+      const dir = d > 1 ? { x: (brain.x - ring.x) / d, z: (brain.z - ring.z) / d }
+        : { x: Math.cos(brain.seed), z: Math.sin(brain.seed) };
+      const tx = ring.x + dir.x * ring.radius * frac;
+      const tz = ring.z + dir.z * ring.radius * frac;
+      // histerese: alvo só muda se o anel andou de verdade (sem jitter)
+      if (brain.migrateX == null
+          || Math.hypot(tx - brain.migrateX, tz - brain.migrateZ) > 25) {
+        brain.migrateX = tx; brain.migrateZ = tz;
+        brain.homeX = tx; brain.homeZ = tz;
+      }
+      safeX = brain.migrateX; safeZ = brain.migrateZ;
     }
   }
   for (const hz of ctx.dangers ?? []) {
@@ -305,19 +335,18 @@ function applyDanger(brain, t, ctx) {
     }
   }
   if (danger <= 0) return;
-  brain.panic = Math.max(brain.panic, danger);
+  // migração antecipada (ainda dentro) é calma; fora do anel/hazard é pânico
+  const calmMigration = ringDanger > 0 && ringDanger === danger && danger < 0.45;
+  brain.panic = Math.max(brain.panic, calmMigration ? danger * 0.5 : danger);
   // fugir DA origem do perigo = rumo ao ponto seguro: panicX/Z guarda a
   // origem virtual oposta, para o steering de flee apontar ao seguro.
   if (safeX != null) {
     brain.panicX = brain.x - (safeX - brain.x);
     brain.panicZ = brain.z - (safeZ - brain.z);
-    // o lar migra para o seguro: animal não volta para fora do anel
-    brain.homeX += (safeX - brain.homeX) * 0.02;
-    brain.homeZ += (safeZ - brain.homeZ) * 0.02;
   }
   brain.alert = Math.max(brain.alert, 0.45 + danger * 0.5);
-  if (P.states.includes('flee') && brain.lod !== 'far' && P.role !== 'predator') {
-    enter(brain, 'flee', t);
+  if (!calmMigration && P.states.includes('flee') && P.role !== 'predator') {
+    enter(brain, 'flee', t); // inclusive LOD far: fora do anel, foge p/ dentro
   }
 }
 
@@ -376,8 +405,8 @@ function stepBrain(brain, dt, t, ctx) {
   // dispersion burst decay
   if (brain.dispersion > 0) brain.dispersion = Math.max(0, brain.dispersion - dt * 1.2);
 
-  if (brain.lod === 'far') {
-    // cheap wander only
+  if (brain.lod === 'far' && brain.migrateX == null) {
+    // cheap wander only (migrando p/ o ring mantém flee/steering barato)
     if (brain.state !== 'wander' && brain.state !== 'swarm' && brain.state !== 'flock') {
       enter(brain, P.swarm ? 'swarm' : 'wander', t);
     }
@@ -440,7 +469,7 @@ function stepBrain(brain, dt, t, ctx) {
         if (was !== 'flee' && (dPlayer < fearR || brain.panic > 0.45)) brain.dispersion = 1;
       }
     } else if (brain.state === 'flee' || brain.state === 'investigate') {
-      if (dPlayer > effectiveFear * 1.4 && brain.groupAlert < 0.15 && brain.panic < 0.2) {
+      if (brain.migrateX == null && dPlayer > effectiveFear * 1.4 && brain.groupAlert < 0.15 && brain.panic < 0.2) {
         enter(brain, P.states.includes('wander') ? 'wander' : P.states[0], t);
       }
     }
@@ -606,6 +635,30 @@ function stepBrain(brain, dt, t, ctx) {
       enter(brain, 'wander', t);
   }
 
+  // MIGRAÇÃO p/ dentro do ring: viaja ao alvo à velocidade própria
+  // (flee×1,25; predador em wander usa huntSpeed). Não atropela fuga do
+  // jogador próximo nem stalk/strike — nesses casos o estado manda e a
+  // migração retoma depois. Bandas (flock): o centro da órbita migra.
+  if (brain.migrateX != null && !P.ringPatrol) {
+    const mdx = brain.migrateX - brain.x, mdz = brain.migrateZ - brain.z;
+    const md = len2(mdx, mdz);
+    if (md <= Math.max(6, brain.homeR * 0.7)) {
+      brain.migrateX = null; brain.migrateZ = null;
+      if (brain.state === 'wander') pickWanderTarget(brain, t);
+    } else if (brain.state === 'flock') {
+      const step = Math.min(md, 7 * dt);
+      brain.homeX += (mdx / md) * step;
+      brain.homeZ += (mdz / md) * step;
+    } else if (!['stalk', 'strike', 'investigate'].includes(brain.state)
+        && dPlayer > Math.max(effectiveFear * 1.2, 12)) {
+      const sp = (P.role === 'predator' ? (P.huntSpeed ?? P.baseSpeed * 1.6)
+        : P.fleeSpeed) * 1.25 * speedMul;
+      vx = (mdx / md) * sp; vz = (mdz / md) * sp;
+      brain.speed = sp;
+      if (brain.state === 'idle') enter(brain, 'wander', t);
+    }
+  }
+
   if (!P.ringPatrol && brain.state !== 'flock') {
     brain.x += vx * dt;
     brain.z += vz * dt;
@@ -622,7 +675,9 @@ function stepBrain(brain, dt, t, ctx) {
     // pânico (tiro/anel/hazard) pode sair do homeR — fuga direcionada real;
     // sem pânico, o clamp mantém o animal no território.
     const homeLimit = brain.homeR * (brain.panic > 0.3 ? 2.4 : 1.15);
-    if (hd > homeLimit) {
+    // migrando: sem clamp — o animal VIAJA ao novo lar (antes o clamp
+    // teleportava/arrastava o bicho atrás do lar que se movia 2%/tick)
+    if (brain.migrateX == null && hd > homeLimit) {
       const n = norm(hx, hz);
       brain.x = brain.homeX + n.x * homeLimit;
       brain.z = brain.homeZ + n.z * homeLimit;

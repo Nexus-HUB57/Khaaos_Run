@@ -100,7 +100,13 @@ test('anel/hazard: fauna foge para dentro do seguro', () => {
   step(rat, 3, createFaunaContext({
     player: { x: 0, z: 0 }, ring: { x: 0, z: 0, radius: 200 },
   }));
-  assert.ok(rat.x < 220, `rato escapou do anel: x=${rat.x}`);
+  // 2026-12-19 fauna no ring: sem teleporte de clamp — viaja à velocidade
+  // própria (antes o lar arrastava 2%/tick e x<220 em 3 s era arrasto)
+  assert.ok(rat.x < 290, `rato fugindo p/ dentro: x=${rat.x}`);
+  step(rat, 25, createFaunaContext({
+    player: { x: 0, z: 0 }, ring: { x: 0, z: 0, radius: 200 },
+  }));
+  assert.ok(Math.hypot(rat.x, rat.z) <= 200, `rato escapou do anel: x=${rat.x}`);
 });
 
 test('predador telegrafa antes de morder (stalk → strike → contato)', () => {
