@@ -565,7 +565,32 @@ body.locked .controls-hint { opacity: .55; }
   touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none;
   transition: transform .07s, background .07s, border-color .07s;
 }
-.tbtn .ticon { font-size: 20px; line-height: 1.05; pointer-events: none; }
+.tbtn .ticon { font-size: 20px; line-height: 1.05; pointer-events: none; display: grid; place-items: center; }
+/* Ícones dos botões (Lucas 2026-12-20 noite): família SVG original estilo
+   Free Fire — silhueta cheia, leitura em 1 segundo, sem emoji
+   infantilizado. Escala pelo font-size do botão em cada breakpoint;
+   o tiro de fogo aprovado segue emoji. */
+.tbtn .ticon svg.kr-icon {
+  width: 1.2em; height: 1.2em; fill: currentColor; display: block;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,.75));
+}
+.packbag-head svg.kr-icon { width: 18px; height: 18px; fill: currentColor; vertical-align: -3px; }
+/* Avisos do Ponto de Resgate (Lucas 2026-12-20 noite): pop-up central
+   que anuncia a retirada sem bloquear toque, mira ou movimento. */
+.rescue-alert {
+  position: fixed; left: 50%; top: 21%; transform: translateX(-50%);
+  z-index: 60; pointer-events: none; max-width: min(92vw, 560px);
+  padding: 14px 22px; text-align: center;
+  background: rgba(11,8,20,.82); border: 1px solid var(--acid);
+  border-radius: 6px; box-shadow: 0 0 24px rgba(200,255,61,.35);
+  animation: rescueAlertIn .25s ease-out;
+}
+.rescue-alert.hidden { display: none; }
+.rescue-alert strong {
+  font-family: var(--font-ui); font-size: clamp(17px, 4.6vw, 26px);
+  letter-spacing: 1px; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.8);
+}
+@keyframes rescueAlertIn { from { opacity: 0; transform: translate(-50%, -10px); } }
 .tbtn small { font-size: 7.5px; letter-spacing: .6px; color: var(--muted); pointer-events: none; }
 .tbtn.big { width: 66px; height: 66px; justify-self: center; border-color: rgba(200,255,61,.5); }
 .tbtn.big .ticon { font-size: 26px; }

@@ -104,6 +104,35 @@ export function createExtractionState(scenario, reason) {
   };
 }
 
+// Avisos do Ponto de Resgate (Lucas 2026-12-20 noite): quando a fase
+// abre (um sobrevivente ou fim do tempo dos Rings) e o cronômetro da
+// retirada começa, dois pop-ups anunciam a virada — o primeiro por
+// 5 segundos ("Vá até o Ponto de Resgate") e, 7 segundos depois dele,
+// o segundo ("O Ponto de Resgate está marcado com KR no Mapa", também
+// 5 s). Decisão PURA sobre o tempo decorrido da fase: HUD offline e
+// online leem o mesmo estado de extração (total − remaining), nenhuma
+// segunda cópia da regra no cliente.
+export const RESCUE_ALERT = Object.freeze({
+  firstText: 'Vá até o Ponto de Resgate',
+  secondText: 'O Ponto de Resgate está marcado com KR no Mapa',
+  firstSeconds: 5,
+  gapSeconds: 7,    // silêncio entre o fim do 1º aviso e o 2º
+  secondSeconds: 5,
+});
+
+/** Aviso visível aos `elapsedSeconds` da fase, ou null no silêncio. */
+export function rescueAlertAt(elapsedSeconds) {
+  if (!Number.isFinite(elapsedSeconds) || elapsedSeconds < 0) return null;
+  if (elapsedSeconds < RESCUE_ALERT.firstSeconds) {
+    return { id: 'go', text: RESCUE_ALERT.firstText };
+  }
+  const secondStart = RESCUE_ALERT.firstSeconds + RESCUE_ALERT.gapSeconds;
+  if (elapsedSeconds >= secondStart && elapsedSeconds < secondStart + RESCUE_ALERT.secondSeconds) {
+    return { id: 'map', text: RESCUE_ALERT.secondText };
+  }
+  return null;
+}
+
 /** Sobrevivente ainda em campo: vivo e não retirado pelo drone. */
 export function inField(actor) {
   return !!actor?.alive && !actor.extractedOut;

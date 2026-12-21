@@ -9,7 +9,7 @@ import { RateLimiter } from './perf3d.js'; // Fase 35 — throttle do minimapa (
 import { hudAuraFor, shiftAuraHex, weaponIconVars, crosshairVars, killfeedVars, damageVars, seasonIndexFor, minimapTintFor } from './aura3d.js'; // F36-39 — aura sazonal do HUD + ícone + mira + killfeed/dano + minimapa
 import { tacticalProject, tacticalScale, tacticalMarkers, tacticalWorldFor } from './tacticalmap3d.js'; // F40 — mapa tático em tela cheia; Fase 12 — janela por mundo
 import { POSTURE_LABEL } from './touchControls3d.js';
-import { extractionZoneFor } from './extraction3d.js'; // área de extração marcada com KR (Lucas 2026-12-18)
+import { extractionZoneFor, rescueAlertAt } from './extraction3d.js'; // área de extração marcada com KR (Lucas 2026-12-18)
 import { resolveScenario } from './scenarios.js'; // comandos mobile: rótulo do botão único de postura
 import { drawKrOfficialEmblem } from './krEmblemOfficial.js'; // emblema oficial (nunca texto KR)
 
@@ -699,12 +699,13 @@ export class HUD {
     // nomeia o pátio do mundo + distância — leitura imediata no celular.
     const ext = s.extraction?.active ? s.extraction : null;
     const clockS = ext ? Math.max(0, ext.remaining) : s.time;
+    this.#updateRescueAlert(ext);
     const mm = Math.floor(clockS / 60), ss = Math.floor(clockS % 60);
     $('#matchClock').textContent = `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
     const phaseLabel = this.cleanTouch
-      ? (ext ? 'EXTRAÇÃO' : `PULSO ${String(s.ring.pulse).padStart(2, '0')}`)
+      ? (ext ? 'RESGATE' : `PULSO ${String(s.ring.pulse).padStart(2, '0')}`)
       : ext
-        ? `EXTRAÇÃO · ${ext.zone.name.toUpperCase()} · ${Math.round(Math.hypot(p.x - ext.zone.x, p.z - ext.zone.z))} m`
+        ? `RESGATE · ${ext.zone.name.toUpperCase()} · ${Math.round(Math.hypot(p.x - ext.zone.x, p.z - ext.zone.z))} m`
         : s.ring?.phaseName ? `PULSO ${String(s.ring.pulse).padStart(2, '0')} · ${s.ring.phaseName}` : `PULSO ${String(s.ring.pulse).padStart(2, '0')}`;
     $('#pulseValue').textContent = phaseLabel;
     $('#krcValue').textContent = String(p.krc).padStart(4, '0');
@@ -979,6 +980,28 @@ export class HUD {
     tape.style.transform = `translateX(${compassTapeOffsetPx(yaw)}px)`; // fita nasce em left:50% (CSS)
   }
 
+  // Avisos do Ponto de Resgate (Lucas 2026-12-20 noite): pop-up central
+  // ao abrir a fase de retirada — 5 s "Vá até o Ponto de Resgate", 7 s
+  // depois "O Ponto de Resgate está marcado com KR no Mapa". Tempo
+  // decorrido vem do próprio estado (total − remaining): offline e
+  // online anunciam igual, uma vez por partida, sem bloquear toque.
+  #updateRescueAlert(ext) {
+    const el = $('#rescueAlert');
+    if (!el) return;
+    const alert = ext ? rescueAlertAt((ext.total ?? 150) - ext.remaining) : null;
+    if (!alert) {
+      if (!el.classList.contains('hidden')) el.classList.add('hidden');
+      this._rescueAlertId = null;
+      return;
+    }
+    if (this._rescueAlertId !== alert.id) {
+      this._rescueAlertId = alert.id;
+      const text = $('#rescueAlertText');
+      if (text) text.textContent = alert.text;
+    }
+    el.classList.remove('hidden');
+  }
+
   // Packbag pop-up: abre/fecha o painel lateral e reflete no botão.
   togglePackbag(force) {
     const el = $('#packbagPanel');
@@ -1014,8 +1037,12 @@ export class HUD {
     const btn = $('#postureBtn');
     if (!btn || btn.dataset.posture === posture) return;
     btn.dataset.posture = posture;
-    const icon = $('#postureIcon'), label = $('#postureLabel');
-    if (icon) icon.textContent = posture === 'prone' ? '🛌' : posture === 'crouch' ? '🧎' : '🧍';
+    const label = $('#postureLabel');
+    // Ícones SVG próprios por postura (Lucas 2026-12-20 noite): alterna a
+    // silhueta visível, sem emoji infantilizado.
+    document.querySelectorAll('[data-posture-icon]').forEach((el) => {
+      el.hidden = el.dataset.postureIcon !== posture;
+    });
     if (label) label.textContent = POSTURE_LABEL[posture] ?? 'EM PÉ';
   }
 
