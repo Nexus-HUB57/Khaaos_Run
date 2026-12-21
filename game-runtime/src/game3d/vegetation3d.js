@@ -184,7 +184,14 @@ function deformOrganic(geo, { amp = .22, seed = 0, minY = null, yFade = 1 } = {}
     const vy = p.getY(i);
     if (minY != null && vy < minY) continue;
     const fade = yFade === 1 ? 1 : THREE.MathUtils.clamp(vy * yFade, .15, 1);
-    const d = (hash2(i, seed) - .5) * 2 * amp * fade;
+    // ruído ESPACIAL multi-frequência (2026-12-21, veredito Roblox): o hash
+    // por ÍNDICE rachava vértices coincidentes de faces vizinhas e lia como
+    // polígono quebrado; por posição, a massa deforma contínua e orgânica.
+    const vx = p.getX(i), vz = p.getZ(i);
+    const nse = Math.sin(vx * 3.1 + seed * .7) * Math.cos(vy * 2.7 - seed * .3)
+      + .55 * Math.sin(vz * 5.3 + vx * 1.7 + seed * 1.3)
+      + .3 * Math.sin((vx + vz) * 9.1 - vy * 4.2);
+    const d = nse * .62 * amp * fade;
     p.setXYZ(i,
       p.getX(i) + n.getX(i) * d,
       vy + n.getY(i) * d * .6,
@@ -212,8 +219,10 @@ function addSurfaceMottle(geo, seed, surface = 'foliage') {
       const v = THREE.MathUtils.clamp(.82 + grain * .16 + rib * .045 - (1 - h) * .035, .68, 1.04);
       r = v * 1.04; g = v * .98; b = v * .88;
     } else {
-      const dapple = Math.sin(x * 5.2 + z * 4.1 + y * 3.2 + seed * .17) * .035;
-      const v = THREE.MathUtils.clamp(.78 + grain * .20 + Math.max(0, n.getY(i)) * .05 + (h - .45) * .04 + dapple, .68, 1.04);
+      const dapple = Math.sin(x * 5.2 + z * 4.1 + y * 3.2 + seed * .17) * .06;
+      // volume por luz: ventre em sombra profunda, topo aceso (2026-12-21)
+      const v = THREE.MathUtils.clamp(.62 + grain * .22 + Math.max(0, n.getY(i)) * .22
+        + Math.min(0, n.getY(i)) * .18 + (h - .45) * .16 + dapple, .42, 1.12);
       r = v * .95; g = v; b = v * .88;
     }
     colors[i * 3] = r; colors[i * 3 + 1] = g; colors[i * 3 + 2] = b;
@@ -349,19 +358,25 @@ export function buildTreeGeometries({ archetype = 'temperate', seed = 1, detail 
 export function buildBushGeometry({ seed = 1, detail = 1 } = {}) {
   const rng = vegRng(seed);
   const parts = [];
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2 + rng() * 1.1;
-    const r = i === 0 ? 0 : .32 + rng() * .3;
-    const rad = .42 + rng() * .26;
-    const blob = new THREE.IcosahedronGeometry(rad, detail);
-    deformOrganic(blob, { amp: .12, seed: seed + i * 5 });
+  // 2026-12-21 (veredito Roblox): 5 blobs achatados (sy .55) liam como
+  // losangos verdes no chão. Cluster de 9 massas menores e ALTAS (sy ~.9),
+  // blob detail 0 liso: silhueta redonda de arbusto por 180 tris (era 400).
+  const blobs = detail === 0 ? 6 : 9;
+  for (let i = 0; i < blobs; i++) {
+    const a = (i / blobs) * Math.PI * 2 + rng() * 1.1;
+    const r = i === 0 ? 0 : .3 + rng() * .34;
+    const rad = .34 + rng() * .22;
+    const blob = new THREE.IcosahedronGeometry(rad, 0);
+    deformOrganic(blob, { amp: .16, seed: seed + i * 5 });
     xform(blob, {
-      x: Math.cos(a) * r, y: .3 + rng() * .14, z: Math.sin(a) * r,
-      sy: .55 + rng() * .2, sz: .85 + rng() * .3,
+      x: Math.cos(a) * r, y: .3 + rng() * .18 + (i === 0 ? .1 : 0), z: Math.sin(a) * r,
+      sy: .8 + rng() * .25, sz: .85 + rng() * .3,
     });
     parts.push(blob);
   }
-  return addSurfaceMottle(mergeGeoms(parts), seed + 55, 'foliage');
+  const geo = addSurfaceMottle(mergeGeoms(parts), seed + 55, 'foliage');
+  geo.computeVertexNormals(); // massa lisa, nunca faceta de losango
+  return geo;
 }
 
 // ---------------------------------------------------- tufo de grama ----
@@ -432,14 +447,14 @@ export function tickVegetationWind(scene, t) {
 // Fábrica de campo de árvores: recebe spots {x,z,s,rot,tilt} já validados
 // pelo chamador (colliders/distritos) e devolve o PAR InstancedMesh
 // (tronco+raízes+galhos | dossel) com tint por instância e vento ativo.
-export function buildTreeField({ archetype = 'temperate', seed = 1, spots = [], swayStrength = .045, detail = 1, smoothCanopy = false } = {}) {
+export function buildTreeField({ archetype = 'temperate', seed = 1, spots = [], swayStrength = .045, detail = 1, smoothCanopy = true } = {}) {
   const { trunk, canopy } = buildTreeGeometries({ archetype, seed, detail });
   // PRIADUS REALISMO: flatShading em blob de 20 faces lê quadriculado
   // (lição #528). Com smoothCanopy, normals recalculadas da geometria
   // deformada e material liso — massa de folhagem, não polígono.
   if (smoothCanopy) canopy.computeVertexNormals();
   const trunkMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(1.22, 1.2, 1.16), map: floraTexture('bark'), roughness: .96, metalness: 0, vertexColors: true });
-  const canopyMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(1.18, 1.18, 1.14), map: floraTexture('foliage'), roughness: .92, metalness: 0, flatShading: !smoothCanopy, vertexColors: true });
+  const canopyMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(1.18, 1.18, 1.14), map: floraTexture('foliage'), bumpMap: floraTexture('foliage'), bumpScale: .6, roughness: .94, metalness: 0, flatShading: !smoothCanopy, vertexColors: true });
   patchSway(canopyMat, { strength: swayStrength, freq: 1.45, yScale: .2 });
   const trunks = new THREE.InstancedMesh(trunk, trunkMat, Math.max(1, spots.length));
   const canopies = new THREE.InstancedMesh(canopy, canopyMat, Math.max(1, spots.length));
@@ -468,10 +483,10 @@ export function buildTreeField({ archetype = 'temperate', seed = 1, spots = [], 
 }
 
 // Campo de arbustos (1 InstancedMesh, tint por instância).
-export function buildBushField({ seed = 1, spots = [], swayStrength = .06, detail = 1, smooth = false } = {}) {
+export function buildBushField({ seed = 1, spots = [], swayStrength = .06, detail = 1, smooth = true } = {}) {
   const geo = buildBushGeometry({ seed, detail });
   if (smooth) geo.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(1.18, 1.18, 1.14), map: floraTexture('foliage'), roughness: .92, metalness: 0, flatShading: !smooth, vertexColors: true });
+  const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(1.18, 1.18, 1.14), map: floraTexture('foliage'), bumpMap: floraTexture('foliage'), bumpScale: .6, roughness: .94, metalness: 0, flatShading: !smooth, vertexColors: true });
   patchSway(mat, { strength: swayStrength, freq: 1.8, yScale: .8 });
   const bushes = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));
   bushes.castShadow = bushes.receiveShadow = true;

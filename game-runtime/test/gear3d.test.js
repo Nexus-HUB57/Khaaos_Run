@@ -158,7 +158,7 @@ test('F28 · triângulos de gear crescem por nível e Nv2+ substitui base sem re
 
 test('F28 · batching estático reduz chamadas sem alterar triângulos nem sombras', () => {
   const cases = [
-    ['vest', 4, 12, 4], ['helmet', 3, 6, 4], ['pack', 2, 9, 3], ['pack', 3, 13, 4],
+    ['vest', 4, 12, 4], ['helmet', 3, 6, 4], ['pack', 2, 13, 3], ['pack', 3, 17, 4], // pack +4: webbing MOLLE/compressão 2026-12-21
   ];
   for (const [kind, level, baselineCalls, batchedCalls] of cases) {
     const baseline = buildGearMesh(kind, level, { batchStatic: false });

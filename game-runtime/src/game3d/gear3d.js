@@ -219,6 +219,12 @@ export function buildGearMesh(kind, level, { vestColor = '#3a3f47', accent = '#c
     addPack('pack_shell', softBox(w, h, d, fabM, 1, .025, 0, .015, z));
     addPack('pack_front_panel', box(w * .72, h * .45, .025, darkM, 0, -.015, z + d * .5 + .01));
     addPack('pack_top_flap', box(w * .78, .065, d * .72, darkM, 0, h * .5 - .01, z + .008));
+    // webbing horizontal MOLLE + faixa de compressão (2026-12-21): tecido
+    // com estrutura legível de costas, não bloco chapado.
+    for (let i = 0; i < 3; i++) {
+      addPack(`pack_molle_row_${i}`, box(w * .66, .022, .014, darkM, 0, .09 - i * .09, z + d * .5 + .026));
+    }
+    addPack('pack_compression_band', box(w * 1.02, .035, .02, plateM, 0, -.02, z + d * .5 + .02));
     for (const side of [-1, 1]) {
       const x = side * w * .19;
       addPack(side < 0 ? 'pack_molle_l' : 'pack_molle_r',

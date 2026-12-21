@@ -1158,7 +1158,7 @@ function buildNature(scene, layout, rng, q, scenario = null) {
   // financia a mata densa do corredor/distritos sem estourar o Low — as
   // árvores do campo vivem entre distritos, longe do olho; quem está perto
   // do pouso é a mata densa + sub-bosque.
-  const field = buildTreeField({ archetype, seed: seedBase + 1, spots: treeSpots, detail: priadus ? 0 : 1, smoothCanopy: priadus });
+  const field = buildTreeField({ archetype, seed: seedBase + 1, spots: treeSpots, detail: priadus ? 0 : 1, smoothCanopy: true });
   scene.add(field.trunks, field.canopies);
   scene.userData.treeSpotCount = treeSpots.length;
   // flora funcional: mesmos pontos de cobertura que a sim usa (prefixo Low)
@@ -1176,7 +1176,7 @@ function buildNature(scene, layout, rng, q, scenario = null) {
       ? '#' + new THREE.Color(p.tintRaw).multiplyScalar(.78).getHexString()
       : '#45542c',
   }));
-  const bushes = buildBushField({ seed: seedBase + 2, spots: bushSpots, detail: barburhen || priadus ? 0 : 1, smooth: priadus });
+  const bushes = buildBushField({ seed: seedBase + 2, spots: bushSpots, detail: barburhen || priadus ? 0 : 1, smooth: true });
   scene.add(bushes);
   // sem avoidSpots: o placement precisa ser o MESMO que a sim usa p/
   // derivar colliders de pedra/tronco (SSOT) — pedra sob copa é aceitável.
@@ -1215,7 +1215,7 @@ function buildNature(scene, layout, rng, q, scenario = null) {
     const denseSpots = plan.denseSpots.slice(0, counts.dense)
       .map((p) => ({ ...p, y: terrainHeightAt(p.x, p.z, scenario.id) }));
     for (const p of denseSpots) shadowSpots.push({ x: p.x, y: p.y, z: p.z, sizeX: 3.1 * p.s, sizeZ: 2.35 * p.s });
-    const dense = buildTreeField({ archetype, seed: seedBase + 11, spots: denseSpots, detail: 0, smoothCanopy: priadus });
+    const dense = buildTreeField({ archetype, seed: seedBase + 11, spots: denseSpots, detail: 0, smoothCanopy: true });
     dense.trunks.name = priadus ? 'priadus-forest-trunks' : 'barburhen-dense-trunks';
     dense.canopies.name = priadus ? 'priadus-forest-canopies' : 'barburhen-dense-canopies';
     scene.add(dense.trunks, dense.canopies);
