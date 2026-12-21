@@ -138,7 +138,7 @@ test('CIGKV: fauna mínima canônica presente no primeiro quadro, tamanho natura
       `${seed}: ${firstFrame.length} animais no primeiro quadro retrato`);
     assert.ok(firstFrame.some((i) => i.kind === 'rat'));
     assert.ok(firstFrame.some((i) => i.kind === 'locust'));
-    assert.equal(FAUNA_REAL_SIZE.rat, .45, 'rato em tamanho natural');
+    assert.equal(FAUNA_REAL_SIZE.rat, .58, 'rato em tamanho natural com cauda (medido 2026-12-21)');
     assert.equal(FAUNA_REAL_SIZE.locust, .07, 'gafanhoto em tamanho natural');
     const corridor = view.filter((i) => i.along > 0 && i.along <= 160 && Math.abs(i.lateral) <= 40);
     assert.ok(corridor.length >= 5, `${seed}: presença no corredor (${corridor.length})`);

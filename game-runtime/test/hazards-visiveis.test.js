@@ -49,7 +49,7 @@ test('plano por mundo × preset: taxas e contagens escalam, nunca flat', () => {
   // Barburhen cidade fantasma: gotas locais + respingo, taxas por tier
   const rain = ['low', 'medium', 'high'].map((t) => hazardPlanFor('Barburhen', t, 7));
   assert.deepEqual(rain.map((p) => p.emitters.map((e) => e.kind)), [
-    ['rain', 'rainSplash'], ['rain', 'rainSplash'], ['rain', 'rainSplash'],
+    ['rain', 'rainSplash', 'acidMist'], ['rain', 'rainSplash', 'acidMist'], ['rain', 'rainSplash', 'acidMist'], // nevoa corrosiva 2026-12-21
   ], 'chuva em gotas + respingo em todo tier');
   assert.ok(rain.every((p) => p.emitters.every((e) => e.local)), 'volume local ao jogador');
   assert.deepEqual(rain.map((p) => p.emitters[0].rate), [90, 150, 220], 'gotas por preset');

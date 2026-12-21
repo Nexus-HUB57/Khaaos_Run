@@ -74,9 +74,9 @@ export function ambientTideY(t = 0) {
 //   Arukheea espuma:  6 emissores × 3 / 5 / 8 por s (~30 / ~50 / ~77 vivos)
 export const HAZARD_PLANS = Object.freeze({
   Barburhen: Object.freeze({
-    low: Object.freeze({ rainRate: 90, splashRate: 36 }),
-    medium: Object.freeze({ rainRate: 150, splashRate: 60 }),
-    high: Object.freeze({ rainRate: 220, splashRate: 90 }),
+    low: Object.freeze({ rainRate: 90, splashRate: 36, mistRate: 5 }),
+    medium: Object.freeze({ rainRate: 150, splashRate: 60, mistRate: 8 }),
+    high: Object.freeze({ rainRate: 220, splashRate: 90, mistRate: 12 }),
   }),
   Priadus: Object.freeze({
     low: Object.freeze({ bankCount: 3, bankRate: 6 }),
@@ -159,6 +159,7 @@ export function hazardPlanFor(worldId = 'CIGKV', quality = 'high', seed = 'CIGKV
   if (world === 'Barburhen') {
     plan.emitters.push({ kind: 'rain', rate: spec.rainRate, origin: { x: 0, y: 0, z: 0 }, local: true });
     plan.emitters.push({ kind: 'rainSplash', rate: spec.splashRate, origin: { x: 0, y: 0, z: 0 }, local: true });
+    plan.emitters.push({ kind: 'acidMist', rate: spec.mistRate, origin: { x: 0, y: 0, z: 0 }, local: true });
   } else if (world === 'Priadus') {
     const S = linearScaleFor(world); // Fase 12.2: âncoras/disco ×√5
     for (let i = 0; i < spec.bankCount; i++) {
@@ -217,11 +218,13 @@ function _paramsFor(kind, rng, desc, ctx = null) {
         }
       }
       return {
-        dx, dy: 16 + rng.next() * 12, dz,
-        vx: 2 + rng.next() * 1.4, vy: -17 - rng.next() * 7, vz: .5 + rng.next(),
-        size: .34 + rng.next() * .22, growth: 0, life: 1.1,
-        drag: 0, gravity: 2, alpha: .62, shape: 1,
-        color: [.55, .9, .34], endColor: [.24, .52, .2],
+        dx, dy: 14 + rng.next() * 10, dz,
+        // queda quase vertical (vento leve): diagonal forte lia risco
+        vx: .7 + rng.next() * .7, vy: -15 - rng.next() * 5, vz: .2 + rng.next() * .5,
+        size: .2 + rng.next() * .13, growth: 0, life: 1.15,
+        drag: 0, gravity: 2, alpha: .5, shape: 1,
+        // verde-acido luminoso nos dois extremos: nunca escurece p/ preto
+        color: [.66, .96, .4], endColor: [.45, .82, .3],
       };
     };
     case 'rainSplash': return () => {
@@ -245,9 +248,28 @@ function _paramsFor(kind, rng, desc, ctx = null) {
       return {
         dx, dy: .07, dz,
         vx: 0, vy: 0, vz: 0,
-        size: .3 + rng.next() * .25, growth: 2.4, life: .5,
-        drag: 0, gravity: 0, alpha: .5, shape: 2,
-        color: [.6, .92, .4], endColor: [.3, .58, .24],
+        size: .26 + rng.next() * .2, growth: 2.2, life: .5,
+        drag: 0, gravity: 0, alpha: .55, shape: 2,
+        color: [.7, .97, .45], endColor: [.48, .85, .32],
+      };
+    };
+    case 'acidMist': return () => {
+      // nevoa corrosiva baixa sobre a area de risco: volume, nao risco
+      let dx = 0, dz = 0;
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const a = rng.next() * Math.PI * 2;
+        const r = 6 + Math.sqrt(rng.next()) * 34;
+        dx = Math.cos(a) * r; dz = Math.sin(a) * r;
+        const o = ctx?.focus?.() ?? { x: 0, z: 0 };
+        if (!ctx?.ring || acidRainDropOutside(o.x + dx, o.z + dz, ctx.ring())) break;
+        if (attempt === 7) return null;
+      }
+      return {
+        dx, dy: .5 + rng.next() * 1.6, dz,
+        vx: .5 + rng.next() * .6, vy: .12 + rng.next() * .2, vz: .15 + rng.next() * .3,
+        size: 2.6 + rng.next() * 2.4, growth: 1.1, life: 3.2 + rng.next() * 1.8,
+        drag: .35, gravity: -.06, alpha: .13, shape: 0,
+        color: [.58, .86, .38], endColor: [.42, .7, .3],
       };
     };
     case 'sporeBank': return () => ({
@@ -338,7 +360,7 @@ export function buildAmbientHazards(scene, layout, scenario, quality = 'high') {
   registry.animators.push(...registry.emitters.map((e) => (dt, t) => {
     // Chuva ácida só na área de risco: taxa escala pela exposição do
     // jogador (0 dentro da Safe Zone, cortina na borda, cheia fora).
-    if (e.userData?.kind === 'rain' || e.userData?.kind === 'rainSplash') {
+    if (e.userData?.kind === 'rain' || e.userData?.kind === 'rainSplash' || e.userData?.kind === 'acidMist') {
       const f = scene.userData.playerFocus ?? layout?.playerSpawn ?? { x: 0, z: 0 };
       const exposure = acidRainExposureAt(f.x ?? 0, f.z ?? 0, scene.userData.ringState ?? null);
       e.rate = e.userData.baseRate * exposure;

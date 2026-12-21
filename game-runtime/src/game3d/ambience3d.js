@@ -92,6 +92,55 @@ export const RAIN_EQ = Object.freeze({
   dripPeak: .04,          // goteja discreto (antes pico .05–.09)
 });
 
+
+// AUDIO ANCORADO (Lucas 2026-12-21): a chamada nasce DO animal real, no
+// estado dele — chacal cercando, rato denunciando, urubu descendo.
+// Mapa puro especie+estado -> chamada/alcance/cooldown.
+export function faunaCallForAnimal(animal) {
+  if (!animal || animal.alive === false) return null;
+  const st = animal.state ?? animal.brain?.state ?? 'idle';
+  const alert = animal.alert ?? animal.brain?.alert ?? 0;
+  const panic = animal.panic ?? animal.brain?.panic ?? 0;
+  const wounded = !!animal.wounded;
+  const M = (call, range, cooldown, gain = 1) => ({ call, range, cooldown, gain });
+  switch (animal.species) {
+    case 'jackal':
+      if (wounded) return M('jackalYip', 55, 2.5, 1.1);
+      if (st === 'stalk' || st === 'strike') return M('jackalGrowl', 42, 4.5, .8);
+      if (st === 'flee' || panic > .4) return M('jackalYip', 55, 3.5);
+      if (alert > .45) return M('jackalYip', 50, 7, .8);
+      return null;
+    case 'dog':
+      if (wounded) return M('dogBark', 60, 2, 1.1);
+      if (st === 'stalk' || st === 'strike' || alert > .5) return M('dogBark', 58, 3.2);
+      if (alert > .3) return M('dogGrowl', 40, 5, .8);
+      return null;
+    case 'rat':
+      if (wounded || panic > .4) return M('ratSqueak', 34, 2.2, 1.1);
+      if (st === 'signal' || alert > .5) return M('ratSqueak', 32, 4.5);
+      return null;
+    case 'croc':
+      if (wounded) return M('crocBellow', 70, 5, 1.1);
+      if (st === 'stalk' || st === 'strike') return M('crocHiss', 45, 6, .85);
+      return null;
+    case 'vulture':
+      return (st === 'descend' || st === 'circle') ? M('vultureScreech', 90, 11, .9) : null;
+    case 'carrionbird':
+      return (st === 'descend' || st === 'circle') ? M('crow', 70, 9, .9) : null;
+    case 'seagull':
+      return (st === 'signal' || alert > .5) ? M('gull', 75, 8, .9) : null;
+    case 'locust':
+      return (st === 'swarm' || panic > .3 || alert > .5) ? M('locustChirp', 40, 3.5, .9) : null;
+    case 'fly': return alert > .4 ? M('flyBuzz', 22, 3, .8) : null;
+    case 'mosquito': return alert > .4 ? M('mosquitoWhine', 18, 3.5, .8) : null;
+    case 'crab': return (wounded || panic > .4) ? M('crabClick', 16, 2.5, .9) : null;
+    case 'scorpion': return (wounded || alert > .6) ? M('crabClick', 14, 3, .8) : null;
+    case 'shark':
+      return (st === 'stalk' || st === 'strike') ? M('whaleMoan', 80, 14, .7) : null;
+    default: return null;
+  }
+}
+
 /** Espécies audíveis: params de síntese + taxa base (eventos/s). */
 export const FAUNA_CALLS = Object.freeze({
   songbird:      Object.freeze({ gain: .20, wet: .35, desc: 'pássaro silvestre (arpejo de gorjeios)' }),
@@ -105,6 +154,14 @@ export const FAUNA_CALLS = Object.freeze({
   vultureScreech:Object.freeze({ gain: .17, wet: .55, desc: 'abutre (rasgado ascendente)' }),
   whaleMoan:     Object.freeze({ gain: .28, wet: .45, desc: 'baleia distante (lamento sub)' }),
   locustChirp:   Object.freeze({ gain: .07, wet: .25, desc: 'gafanhoto (série de cliques)' }),
+  jackalYip:     Object.freeze({ gain: .20, wet: .4, desc: 'chacal (yip de alerta/ferido)' }),
+  jackalGrowl:   Object.freeze({ gain: .18, wet: .3, desc: 'chacal (rosnado cercando)' }),
+  dogBark:       Object.freeze({ gain: .26, wet: .35, desc: 'cao raivoso (latido que denuncia)' }),
+  dogGrowl:      Object.freeze({ gain: .2, wet: .3, desc: 'cao (rosnado territorial)' }),
+  crocHiss:      Object.freeze({ gain: .16, wet: .35, desc: 'jacare (sibilo de emboscada)' }),
+  flyBuzz:       Object.freeze({ gain: .06, wet: .2, desc: 'mosca de carnicia (zumbido)' }),
+  mosquitoWhine: Object.freeze({ gain: .05, wet: .2, desc: 'mosquito (zumbido dedo-duro)' }),
+  crabClick:     Object.freeze({ gain: .1, wet: .25, desc: 'caranguejo/escorpiao (cliques)' }),
 });
 
 /** Eventos urbanos: o pedido do titular — "ecoando coisas caindo, gritos, passos". */
@@ -247,6 +304,8 @@ export class AmbienceEngine {
       rainExposure: 0,
     };
     this._t = 0;
+    this._animalCallAt = new Map();
+    this._animals = [];
     this._rng = new SeededRng(`${worldId}:ambience:T67`);
     this._layers = null;      // grafo contínuo { id → { nodes, gains } }
     this._space = null;       // convolver do mundo
@@ -376,6 +435,7 @@ export class AmbienceEngine {
       // (hazards3d.acidRainExposureAt via registry, #519).
       if (Number.isFinite(pos.rainExposure)) this.setRainExposure(pos.rainExposure);
     }
+    if (Array.isArray(pos.animals)) this._animals = pos.animals;
     this.#scheduleEvents(dt, this.ctx ? this.ctx.currentTime : this._t);
     return this.getSnapshot();
   }
@@ -665,11 +725,28 @@ export class AmbienceEngine {
 
   /** Dispara uma chamada de fauna no instante `when` (world coords p/ panner).
    *  Headless: registra no contrato de estado e não sintetiza. */
-  #spawnFauna(callId, when, x, z) {
+  #tickAnimals(animals, lx, lz, when = this._t) {
+    if (!animals?.length) return;
+    for (const a of animals) {
+      const spec = faunaCallForAnimal(a);
+      if (!spec) continue;
+      const d = Math.hypot(a.x - lx, a.z - lz);
+      if (d > spec.range) continue;
+      const key = a.id ?? `${a.species}:${Math.round(a.x)}:${Math.round(a.z)}`;
+      const last = this._animalCallAt.get(key) ?? -1e9;
+      if (this._t - last < spec.cooldown) continue;
+      this._animalCallAt.set(key, this._t);
+      // posicao EXATA do animal; ganho cai com a distancia (panner faz o resto)
+      const gain = spec.gain * Math.max(.12, 1 - d / spec.range);
+      this.#spawnFauna(spec.call, when + .01, a.x, a.z, gain);
+    }
+  }
+
+  #spawnFauna(callId, when, x, z, gainScale = 1) {
     const meta = FAUNA_CALLS[callId]; if (!meta) return;
     this._logEvent('fauna', callId, when, x, z);
     if (!this.ctx || !this.state.attached) return;
-    const rng = this._rng, gain = meta.gain, pan = { x, z };
+    const rng = this._rng, gain = meta.gain * gainScale, pan = { x, z };
     const jitter = (a, b) => a + rng.next() * (b - a);
     switch (callId) {
       case 'gull': {
@@ -746,6 +823,32 @@ export class AmbienceEngine {
         }
         break;
       }
+      case 'jackalYip':
+        for (let i = 0; i < 3; i++) this.#tone({ when, at: i * .16, type: 'sawtooth', f0: 880 - i * 90, f1: 520 - i * 60, dur: .11, peak: gain, filter: 'bandpass', q: 1.6, pan });
+        break;
+      case 'jackalGrowl':
+      case 'dogGrowl':
+        this.#tone({ when, type: 'sawtooth', f0: 92, f1: 68, dur: .85, attack: .06, peak: gain, filter: 'lowpass', q: 1.1, trem: { f: 11, d: .45 }, pan });
+        this.#noiseHit({ when, dur: .8, peak: gain * .35, f0: 300, type: 'bandpass', q: 2, pan });
+        break;
+      case 'dogBark':
+        for (let i = 0; i < 2; i++) {
+          this.#tone({ when, at: i * .24, type: 'square', f0: 210, f1: 120, dur: .13, peak: gain, filter: 'bandpass', q: 1.2, pan });
+          this.#noiseHit({ when, at: i * .24, dur: .1, peak: gain * .55, f0: 900, type: 'bandpass', q: 1.2, pan });
+        }
+        break;
+      case 'crocHiss':
+        this.#noiseHit({ when, dur: 1.1, attack: .12, peak: gain, f0: 2400, type: 'highpass', q: .7, pan });
+        break;
+      case 'flyBuzz':
+        this.#tone({ when, type: 'sawtooth', f0: 190, f1: 150, dur: .7, peak: gain, filter: 'bandpass', q: 2, trem: { f: 23, d: .4 }, pan });
+        break;
+      case 'mosquitoWhine':
+        this.#tone({ when, type: 'sine', f0: 640, f1: 590, dur: .8, peak: gain, pan });
+        break;
+      case 'crabClick':
+        for (let i = 0; i < 4; i++) this.#noiseHit({ when, at: i * .07, dur: .03, peak: gain, f0: 3200, type: 'highpass', q: 1, pan });
+        break;
       default: break;
     }
   }
@@ -857,6 +960,7 @@ export class AmbienceEngine {
     const now = when;
     const pl = this._lastPos ?? { x: 0, z: 0 };
     this.#tryFauna(dt, pl.x, pl.z, now);
+    this.#tickAnimals(this._animals ?? [], pl.x, pl.z, now);
     this.#tryUrban(dt, pl.x, pl.z, now);
     // micro-eventos contínuos por camada (cristas/goteja/crepitar/chirps)
     const p = this.profile;

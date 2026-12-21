@@ -3447,6 +3447,14 @@ export class Game3D {
         rainExposure: this.scene?.userData?.ambientHazards?.rainExposure ?? 0, // spawn dentro da safe zone: sem som até provar exposição
         yaw: this.input?.yaw ?? 0,
         districts: this.scene?.userData?.layout?.districts,
+        // audio ancorado no animal real + estado (gameplay e bandas)
+        animals: [
+          ...(this.sim?.gameAnimals ?? []),
+          ...(this.scene?.userData?.fauna?.brains ?? []).map((b) => ({
+            species: b.species, x: b.x, z: b.z, state: b.state,
+            alert: b.alert, panic: b.panic, alive: b.alive !== false,
+          })),
+        ],
       });
     }
     // Fase 16 (P1) — marcos de mundo: deriva dos fragmentos, fumaça, fendas
