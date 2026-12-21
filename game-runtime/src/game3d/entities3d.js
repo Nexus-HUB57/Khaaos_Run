@@ -1092,7 +1092,7 @@ export function createWeaponModel(id, skin = null, opts = {}) {
   // metal usinado × polímero fosco × aço claro nos detalhes de desgaste.
   const gun = M('#2b3138', { rough: .34, metal: .85 });
   sharedMicroDetail(gun, 'metal', 71);
-  const gun2 = M('#1a1d21', { rough: .78, metal: .18, extra: { emissive: '#0e141d', emissiveIntensity: .22 } });
+  const gun2 = M('#1d2126', { rough: .78, metal: .18, extra: { emissive: '#0e141d', emissiveIntensity: .34 } }); // base legível Task 65
   sharedMicroDetail(gun2, 'plastic', 73);
   const steel = M('#6a727d', { rough: .3, metal: .9 });
   const accent = new THREE.MeshStandardMaterial({ color: '#c8ff3d', emissive: '#c8ff3d', emissiveIntensity: .9, roughness: .4 });
