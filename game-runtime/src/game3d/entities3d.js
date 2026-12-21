@@ -30,7 +30,7 @@ import { validateEquippedEntityBudget } from './hero3d.js';
 // (bug latente do main: createLootMesh explodia no 1º gear/caixa no navegador)
 import { buildGearMesh, createDeathBox, createSupplyDrop } from './gear3d.js';
 import { createArmMotionState, stepArmMotion } from './arm-motion3d.js';
-import { climbPose, climbLandPose } from './gait.js'; // vault/mantle humanizado (pose pura compartilhada)
+import { climbPose, climbLandPose, armSwingForGait } from './gait.js'; // vault/mantle humanizado (pose pura compartilhada)
 
 // F41 — mapas de micro-detalle COMPARTILHADOS por preset (normal/roughness são
 // reutilizáveis entre materiais e atores: o material modula pelo scalar próprio).
@@ -766,7 +766,10 @@ export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pi
   // arma abaixo). Braço ESQUERDO apoia: cotovelo erguido, antebraço orientado
   // à arma, e a LUVA desliza até o ponto de apoio (IK fake — clamp .35 m).
   // A solda punho↔grip é EXATA por construção (position = luva − R·grip).
-  const armStep = Math.cos(PH) * .045 * speedNorm;
+  // Balanço REAL dos braços (Lucas 2026-12-21): era cos(PH)*.045 —
+  // praticamente invisível e fora de fase. Agora armSwingForGait trava
+  // ombros/cotovelos na fase da passada, em contrafase com as pernas.
+  const armSwing = armSwingForGait({ phase: PH, speedNorm, ads, sprintK: sprintK ?? 0, crouch, prone });
   // Task 59 (sessão 56) — SPRINT ABAIXA A ARMA (low-ready): constante de tempo
   // própria no main3d (`sprintK` explícito); ADS/crouch/knocked força tiro.
   const sprintRaw = (sprintK != null)
@@ -775,10 +778,10 @@ export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pi
   const sk = (!ads && !crouch && !knocked) ? sprintRaw : 0;
   const adsK = ads ? 1 : 0;
   const lerp = (a, b, k) => a + (b - a) * k;
-  const aR = lerp(ARM_POSE.aBase, ARM_POSE.aAds, adsK) + pitch - sk * .38 - armStep + breathe * .022;
-  const bR = lerp(ARM_POSE.bBase, ARM_POSE.bAds, adsK) + armStep * .5 + breathe * .012;
-  const aL = lerp(ARM_POSE.aLBase, ARM_POSE.aLAds, adsK) + pitch * .9 - sk * .3 + armStep * .5 + breathe * .022;
-  const bL = lerp(ARM_POSE.bLBase, ARM_POSE.bLAds, adsK) + armStep * .5 + breathe * .012;
+  const aR = lerp(ARM_POSE.aBase, ARM_POSE.aAds, adsK) + pitch - sk * .38 + armSwing.shoulderR + breathe * .022;
+  const bR = lerp(ARM_POSE.bBase, ARM_POSE.bAds, adsK) + armSwing.elbowR + breathe * .012;
+  const aL = lerp(ARM_POSE.aLBase, ARM_POSE.aLAds, adsK) + pitch * .9 - sk * .3 + armSwing.shoulderL + breathe * .022;
+  const bL = lerp(ARM_POSE.bLBase, ARM_POSE.bLAds, adsK) + armSwing.elbowL + breathe * .012;
   // F41 — ergonomia de tiro: os OMBROS contra-rolam o tronco (mãos niveladas
   // no plano do horizonte) e, em ADS, micro-balço de respiração em 2 eixos
   // (x e z, frequências dessintonizadas — sem loop) que o hip fire NÃO herda.
