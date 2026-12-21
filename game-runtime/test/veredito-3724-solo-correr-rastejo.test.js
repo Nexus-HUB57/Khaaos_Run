@@ -33,9 +33,11 @@ test('correr volta aos essenciais e a Packbag fica', () => {
   assert.match(actions, /data-key="sprint"/, 'botão CORRER sempre visível');
   assert.match(actions, /CORRER/, 'rótulo CORRER legível');
   assert.match(actions, /id="packbagBtn"/, 'Packbag mantida (aprovada)');
-  for (const key of ['ads', 'jump', 'fire', 'interact']) {
+  for (const key of ['ads', 'jump', 'fire']) { // Recolher saiu do cluster (Lucas 2026-12-21): aviso contextual
     assert.match(actions, new RegExp(`data-key="${key}"`), `essencial ${key} mantido`);
   }
+  assert.doesNotMatch(actions, /data-key="interact"/, 'sem botão Recolher no cluster');
+  assert.match(html, /id="interactPrompt"/, 'aviso contextual de recolher mantido');
   const main = read('../src/game3d/main3d.js');
   assert.match(main, /touch\.sprint/, 'input touch.sprint ligado na sim');
 });
