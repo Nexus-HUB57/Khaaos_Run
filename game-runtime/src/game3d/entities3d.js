@@ -1139,13 +1139,13 @@ export function createWeaponModel(id, skin = null, opts = {}) {
   // trilho picatinny: base + dentes
   const rail = (z0, len, y) => {
     add(.045, .014, len, gun, 0, y, z0 - len / 2);
-    const teeth = Math.max(3, Math.round(len / .11));
+    const teeth = Math.max(2, Math.round(len / .16));
     for (let i = 0; i < teeth; i++) add(.052, .016, .018, gun2, 0, y + .012, z0 - .03 - i * (len - .05) / Math.max(1, teeth - 1));
   };
   // quebra-chamas: cilindro com fendas (anéis)
   const muzzleBrake = (z, r = .026) => {
     cylZ(r, .07, steel, 0, .015, z, 8);
-    for (let i = 0; i < 2; i++) cylZ(r + .004, .008, gun, 0, .015, z + .018 - i * .03, 8);
+    cylZ(r + .004, .01, gun, 0, .015, z, 8);
   };
   const muzzle = new THREE.Object3D();
   let muzzleZ = -.55;
@@ -1176,7 +1176,7 @@ export function createWeaponModel(id, skin = null, opts = {}) {
       muzzleBrake(-.52, .024);
       const hg = cylZ(.048, .24, furniture, 0, .005, -.28, 8);   // handguard octogonal
       hg.scale.y = 1;
-      for (let i = 0; i < 3; i++) cylZ(.052, .012, gun2, 0, .005, -.2 - i * .08, 8);
+      cylZ(.052, .012, gun2, 0, .005, -.28, 8);
       gripTrigger(.06);
       mag(0, -.08, -.06, .1, .22);
       cylZ(.012, .2, steel, -.03, .01, .24, 6);                  // hastes da coronha
@@ -1192,7 +1192,6 @@ export function createWeaponModel(id, skin = null, opts = {}) {
       add(.068, .075, .44, gun, 0, .03, -.08);                   // upper receiver
       add(.062, .07, .34, gun2, 0, -.035, -.02);                 // lower receiver
       add(.012, .04, .11, steel, .036, .035, -.1);               // janela de ejeção
-      cylX(.012, .08, steel, 0, -.01, .1, 6);                    // pino traseiro
       const selector = cylX(.014, .02, steel, -.042, -.03, .06, 6); selector.rotation.y = .5;
       // carry handle com ABERTURA (dois montantes + barra + alça)
       add(.045, .05, .04, gun, 0, .09, -.24);
@@ -1200,14 +1199,13 @@ export function createWeaponModel(id, skin = null, opts = {}) {
       add(.04, .025, .34, gun, 0, .125, -.11);
       rail(.04, .3, .14);
       const hg = cylZ(.052, .34, furniture, 0, .015, -.42, 8);   // handguard octogonal
-      for (let i = 0; i < 2; i++) cylZ(.057, .014, gun2, 0, .015, -.34 - i * .16, 8); // anéis
+      cylZ(.057, .014, gun2, 0, .015, -.42, 8); // anel central do handguard
       cylZ(.017, .16, steel, 0, .015, -.66, 8);                  // cano exposto
       muzzleBrake(-.76);
       gripTrigger(.1);
       mag(0, -.07, -.06, .16, .21);
       cylZ(.026, .18, gun2, 0, .02, .24, 8);                     // tubo da coronha
       const stock = add(.055, .11, .2, furniture, 0, -.015, .38); stock.rotation.x = .06;
-      add(.06, .15, .03, gun2, 0, -.03, .485);                   // soleira
       sights(-.58, -.58, .1); // torre frontal; alça vive no carry handle
       muzzleZ = -.8;
       addSockets(g, { muzzle: [0, .015, -.82], optic: [0, .16, -.11], mag: [0, -.075, -.06], grip: [0, -.06, -.42] });
@@ -1222,7 +1220,7 @@ export function createWeaponModel(id, skin = null, opts = {}) {
       add(.012, .035, .09, steel, .037, .01, -.02);              // janela de ejeção
       cylZ(.02, .34, gun2, 0, .085, -.32, 8);                    // gas tube
       const hg = cylZ(.045, .26, woodM, 0, .005, -.4, 8);        // handguard madeira
-      for (let i = 0; i < 3; i++) cylZ(.049, .012, woodDarkM, 0, .005, -.31 - i * .09, 8);
+      cylZ(.049, .012, woodDarkM, 0, .005, -.4, 8);
       cylZ(.016, .18, steel, 0, .015, -.62, 8);                  // cano
       const barrel = cylZ(.028, .06, gun, 0, .015, -.55, 8);     // bloco de gás
       barrel.name = 'barrel';

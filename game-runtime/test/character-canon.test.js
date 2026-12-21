@@ -167,9 +167,9 @@ test('entidade completa corpo + gear máximo + M4 com anexos/skin/mítico fica s
   assert.equal(measured.accepted, true, JSON.stringify(measured.errors));
   assert.equal(measured.limit, 8000);
   // 2026-12-21 (veredito "arminha de brinquedo" + mochila blocada): M4
-  // esculpida 144→568 tris e webbing da mochila +24; pior cenário 7964,
+  // esculpida 144→~470 tris e webbing da mochila +24; pior cenário ~7870,
   // ainda sob o teto de 8000 sem re-pin do limite.
-  assert.equal(measured.metrics.triangleCount, 7964, 'corresponde ao pior cenário medido no audit');
+  assert.equal(measured.metrics.triangleCount, 7852, 'corresponde ao pior cenário medido no audit');
   assert.equal(group.userData.equippedBudget.metrics.triangleCount, measured.metrics.triangleCount, 'attachWeapon registra o orçamento atualizado');
 });
 
