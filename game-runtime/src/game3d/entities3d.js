@@ -815,7 +815,7 @@ export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pi
     right: { shoulder: { x: aR + adsXr, y: 0, z: -roll * .35 + adsZr }, elbow: { x: bR, y: 0, z: 0 } },
     left: { shoulder: { x: aL + adsXl, y: 0, z: -roll * .35 + adsZl }, elbow: { x: bL, y: ARM_POSE.yL, z: 0 } },
   }, dt, adsFromSprint
-    ? { rightShoulder: 50, leftShoulder: 42, rightElbow: 38, leftElbow: 34 }
+    ? { rightShoulder: 220, leftShoulder: 184, rightElbow: 168, leftElbow: 152 } // ADS vindo do sprint firma rápido (balanço real 2026-12-21)
     : undefined);
   armMotion.smoothing = sk > 0;
   parts.armR.shoulder.rotation.set(armState.right.shoulder.x, armState.right.shoulder.y, armState.right.shoulder.z);
