@@ -48,7 +48,6 @@ test('arsenal esculpido: nenhuma arma é só caixas pretas', () => {
 test('mochila com webbing e bedroll horizontal (sem poste laranja)', () => {
   const { group } = ent.createOperative({ vest: '#F97316', secondary: '#F97316' });
   assert.ok(group.getObjectByName('pack_webbing_l'));
-  assert.ok(group.getObjectByName('pack_compression_strap'));
   const bedroll = group.getObjectByName('pack_bedroll');
   assert.ok(Math.abs(Math.abs(bedroll.rotation.z) - Math.PI / 2) < .01, 'bedroll horizontal');
 });

@@ -521,9 +521,6 @@ export function createOperative({ skin = SKIN_TONES[0], vest = VEST_COLORS[0], s
     web.name = sx < 0 ? 'pack_webbing_l' : 'pack_webbing_r';
     web.userData.basePack = true; torso.add(web);
   }
-  const compStrap = box(.37, .04, .02, gearM, 0, .1, .315);
-  compStrap.name = 'pack_compression_strap'; compStrap.userData.basePack = true;
-  torso.add(compStrap);
   // costelas laterais do colete (Fase 51: abraçam o painel estreito)
   torso.add(box(.03, .3, .22, vestDarkM, -.215, .06, 0));
   torso.add(box(.03, .3, .22, vestDarkM, .215, .06, 0));
