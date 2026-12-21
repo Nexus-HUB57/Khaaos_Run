@@ -27,7 +27,9 @@ void main() {
   vColor = aColor;
   vShape = aShape;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  gl_PointSize = aSize * (140.0 / max(1.0, -mv.z));
+  // clamp: gota perto da camera nao vira risco gigante na tela
+  // (veredito Lucas 2026-12-21: riscos pretos diagonais fora do padrao)
+  gl_PointSize = clamp(aSize * (140.0 / max(1.0, -mv.z)), 1.0, 22.0);
   gl_Position = projectionMatrix * mv;
 }`;
 
@@ -46,10 +48,10 @@ void main() {
   } else if (vShape > 0.5) {
     // gota de chuva (pedido do Lucas: gota, não risco): cabeça redonda
     // embaixo, cauda afunilando p/ cima, brilho deslocado
-    float head = length(vec2(d.x, (d.y - 0.14) * 1.25));
-    float tailW = mix(0.16, 0.015, clamp((0.14 - d.y) / 0.64, 0.0, 1.0));
-    float tail = (d.y < 0.14 && abs(d.x) < tailW) ? smoothstep(tailW, 0.0, abs(d.x)) * 0.75 : 0.0;
-    falloff = max(smoothstep(0.34, 0.1, head), tail);
+    float head = length(vec2(d.x, (d.y - 0.1) * 1.18));
+    float tailW = mix(0.13, 0.02, clamp((0.1 - d.y) / 0.42, 0.0, 1.0));
+    float tail = (d.y < 0.1 && abs(d.x) < tailW) ? smoothstep(tailW, 0.0, abs(d.x)) * 0.45 : 0.0;
+    falloff = max(smoothstep(0.36, 0.12, head), tail);
     float glint = smoothstep(0.14, 0.0, length(d - vec2(-0.09, 0.2)));
     falloff = max(falloff, glint * 0.9);
   } else {

@@ -117,7 +117,7 @@ test('migração: animal fora do ring viaja p/ dentro sem teleporte (LOD far)', 
 });
 
 test('gameplay: contagens até o bind visual no Low e spawn espalhado', () => {
-  const expected = { CIGKV: 11, Barburhen: 13, Priadus: 5, Ckesalth: 9, Arukheea: 6 };
+  const expected = { CIGKV: 15, Barburhen: 20, Priadus: 9, Ckesalth: 12, Arukheea: 8 }; // 2026-12-21: = visual Low
   for (const w of WORLDS) {
     const layout = buildWorldLayout('555', w);
     const fauna = createFaunaState({ seed: '555', scenarioId: w, world: layout });
@@ -135,7 +135,7 @@ test('gameplay: contagens até o bind visual no Low e spawn espalhado', () => {
     const bySpecies = {};
     for (const a of fauna.animals) bySpecies[a.species] = (bySpecies[a.species] ?? 0) + 1;
     for (const [species, n] of Object.entries(bySpecies)) {
-      const bindable = items.filter((i) => i.kind === species && !i.showcase && !i.band).length;
+      const bindable = items.filter((i) => i.kind === species && !i.band).length; // vitrine atingivel desde 2026-12-21
       assert.ok(n <= bindable, `${w} ${species}: gameplay ${n} > bindável ${bindable}`);
     }
   }

@@ -372,10 +372,10 @@ export class SurvivalFX {
             const factor = Math.min(1, Math.max(.15, beyond / 18));
             return {
               x, y: 16 + this.rng.next() * 12, z,
-              vx: 2 + this.rng.next() * 1.4, vy: -17 - this.rng.next() * 7, vz: .5 + this.rng.next(),
-              size: .34 + this.rng.next() * .22, growth: 0, life: 1.1,
-              drag: 0, gravity: 2, alpha: .62 * (.35 + .65 * factor), shape: 1,
-              color: [.55, .9, .34], endColor: [.24, .52, .2],
+              vx: .7 + this.rng.next() * .7, vy: -15 - this.rng.next() * 5, vz: .2 + this.rng.next() * .5,
+              size: .2 + this.rng.next() * .13, growth: 0, life: 1.15,
+              drag: 0, gravity: 2, alpha: .5 * (.35 + .65 * factor), shape: 1,
+              color: [.66, .96, .4], endColor: [.45, .82, .3],
             };
           },
         },

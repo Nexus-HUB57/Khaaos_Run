@@ -160,7 +160,8 @@ test('Arukheea fauna: bind caça↔visual fechado no Low (sem caça invisível)'
   fauna.bindGameAnimals(gameAnimals);
   assert.equal(fauna.meshById.size, 4, 'toda a caça da sim tem corpo visual no Low');
   for (const mesh of fauna.meshById.values()) {
-    assert.equal(mesh.userData.showcase ?? false, false, 'vitrine nunca vira caça da sim');
+    // 2026-12-21 (Lucas): vitrine terrestre E caca atingivel — bind amarra vitrine primeiro
+    assert.ok(mesh.userData.gameId != null, 'mesh amarrado a animal de gameplay');
   }
 });
 

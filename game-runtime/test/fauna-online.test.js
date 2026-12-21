@@ -38,7 +38,7 @@ test('fauna online: spawn idêntico sim↔sala nos 5 mundos (mesma seed)', () =>
   const expected = {
     // 2026-12-19 fauna no ring: contagens até o bind visual no Low +
     // chacal/cão de gameplay (antes 9/6/3/7/4, agrupados em 2 spots)
-    CIGKV: 11, Barburhen: 13, Priadus: 5, Ckesalth: 9, Arukheea: 6,
+    CIGKV: 15, Barburhen: 20, Priadus: 9, Ckesalth: 12, Arukheea: 8, // 2026-12-21: = visual Low, todo terrestre atingivel
   };
   for (const [id, count] of Object.entries(expected)) {
     const sim = new KhaaosSim3D({ seed: 'PARIDADE-7', botCount: 0, scenarioId: id });
@@ -81,7 +81,8 @@ test('fauna SSOT: determinística por seed (mesmos passos ⇒ mesma trajetória)
   assert.ok(a.types.includes('faunaSignal'), 'dedo-duro denunciou no caminho');
   // snapshot é JSON puro e enxuto (banda: ≤12 animais arredondados)
   const bytes = JSON.stringify(a.snap).length;
-  assert.ok(bytes < 2200, `snapshot de fauna enxuto: ${bytes} bytes`);
+  assert.ok(bytes < 3400, // 15 animais (antes 11) + wounded/maxLife p/ audio ancorado
+     `snapshot de fauna enxuto: ${bytes} bytes`);
   assert.deepEqual(JSON.parse(JSON.stringify(a.snap)), a.snap);
 });
 

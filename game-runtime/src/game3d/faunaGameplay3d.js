@@ -94,27 +94,31 @@ export function spawnGameAnimals({ seed, scenarioId, world } = {}) {
   // setor distante — n=0..12 cobre as 13 estações sem repetir.
   const stationFor = (nIdx) => {
     const idx = (nIdx * 5) % 13;
+    // 2026-12-21: ate 20 animais/mundo — segundo ciclo desloca a estacao
+    // (nenhum par nasce agrupado a <8 m)
+    const cycle = Math.floor(nIdx / 13);
     let bx, bz;
     if (idx < STATIONS.length) {
       const [alongRaw, lateral] = STATIONS[idx];
       const along = alongRaw < 0
         ? Math.max(40, spawnDist + alongRaw)
         : Math.min(alongRaw, spawnDist - 35);
-      bx = spawn.x + ux * along + vx * lateral;
-      bz = spawn.z + uz * along + vz * lateral;
+      bx = spawn.x + ux * (along + cycle * 26) + vx * (lateral + cycle * 30);
+      bz = spawn.z + uz * (along + cycle * 26) + vz * (lateral + cycle * 30);
     } else {
       const [deg, r] = SECTORS[(idx - STATIONS.length) % SECTORS.length];
       const a = Math.atan2(spawn.z, spawn.x) + deg * Math.PI / 180;
-      bx = Math.cos(a) * r; bz = Math.sin(a) * r;
+      bx = Math.cos(a) * (r + cycle * 34); bz = Math.sin(a) * (r + cycle * 34);
     }
     // jitter determinístico + desvio de collider (lateral/along): animal
     // não nasce dentro de estrutura nem na praça central (r < 50)
     const jx = (faunaRng.next() - 0.5) * 10;
     const jz = (faunaRng.next() - 0.5) * 10;
-    for (const [da, dl] of [[0, 0], [0, 9], [0, -9], [10, 0], [-10, 0], [0, 18], [0, -18], [18, 12], [-18, -12]]) {
+    for (const [da, dl] of [[0, 0], [0, 9], [0, -9], [10, 0], [-10, 0], [0, 18], [0, -18], [18, 12], [-18, -12], [24, -20], [-24, 20], [0, 30], [30, 0]]) {
       const x = bx + jx + ux * da + vx * dl;
       const z = bz + jz + uz * da + vz * dl;
       if (Math.hypot(x, z) < 50) continue;
+      if (animals.some((a) => Math.hypot(a.x - x, a.z - z) < 9)) continue;
       if (freeAt(x, z)) return { x, z };
     }
     return { x: bx + jx, z: bz + jz };
@@ -122,12 +126,17 @@ export function spawnGameAnimals({ seed, scenarioId, world } = {}) {
   // Contagens até o limite do bind caça↔visual no Low (density .75,
   // vitrine não bindável) — veredito Lucas 2026-12-19 "quase não vi
   // animais no ring": eram 3–9 animais de gameplay por mundo, agrupados.
+  // ATINGIVEL (Lucas 2026-12-21): contagem = total visual no Low
+  // (density .75) — todo animal terrestre que o jogador ve no celular
+  // e de gameplay, sofre dano e pode ser afugentado; vitrine incluida
+  // (bind amarra vitrine primeiro). Antes sobravam 3-5 fakes visuais
+  // por mundo: atirar neles nao fazia nada.
   const COUNTS = {
-    CIGKV: { rat: 7, locust: 4 },
-    Barburhen: { rat: 8, jackal: 3, dog: 2 },
-    Priadus: { croc: 3, jackal: 2 },
-    Ckesalth: { scorpion: 5, locust: 4 },
-    Arukheea: { crab: 6 },
+    CIGKV: { rat: 10, locust: 5 },
+    Barburhen: { rat: 12, jackal: 5, dog: 3 },
+    Priadus: { croc: 5, jackal: 4 },
+    Ckesalth: { scorpion: 7, locust: 5 },
+    Arukheea: { crab: 8 },
   };
   for (const species of speciesList) {
     const def = ANIMAL_MEAT[species];
@@ -146,8 +155,12 @@ export function spawnGameAnimals({ seed, scenarioId, world } = {}) {
       animals.push({
         id, species, x, y: 0, z,
         life: def.hp, maxLife: def.hp, alive: true,
-        r: species === 'croc' ? 0.9 : species === 'locust' ? 0.6
-          : (species === 'jackal' || species === 'dog') ? 0.55 : 0.35,
+        // raio/altura do hit pelo tamanho REAL reconstruido (2026-12-21)
+        r: species === 'croc' ? 0.95 : species === 'locust' ? 0.6
+          : species === 'dog' ? 0.62 : species === 'jackal' ? 0.55
+          : species === 'rat' ? 0.34 : species === 'crab' ? 0.3 : 0.22,
+        hitY: species === 'dog' ? 0.45 : species === 'jackal' ? 0.38
+          : species === 'croc' ? 0.25 : species === 'rat' ? 0.12 : 0.1,
         brain,
         // swarm visual: membros restantes (locust)
         swarmMembers: species === 'locust' ? 8 : 1,
@@ -342,12 +355,27 @@ export function damageGameAnimal(state, animal, dmg, owner = null, groundY = nul
   const events = [];
   if (!animal?.alive) return { events, meat: null };
   animal.life -= dmg;
-  // ferido espanta (presa foge, predador vira p/ o agressor) e o bairro
-  // inteiro ouve: estímulo de ferimento na posição do animal.
+  animal.wounded = animal.life > 0 && animal.life < (animal.maxLife ?? animal.life);
+  // FERIDO = AFUGENTAVEL (Lucas 2026-12-21), instinto por especie:
+  // presa/dedo-duro foge na hora; predador levemente ferido fica mais
+  // perigoso (cerca o agressor), gravemente ferido (<40%) recua e foge
+  // — da p/ afugentar sem precisar matar, sem massacre facil.
   queueFaunaStimulus(state, { kind: 'wound', x: animal.x, z: animal.z, radius: 30, strength: 1 });
   if (animal.brain && animal.life > 0) {
-    animal.brain.panic = 1;
-    if (owner) { animal.brain.panicX = owner.x; animal.brain.panicZ = owner.z; }
+    const frac = animal.life / (animal.maxLife || animal.life);
+    const predator = !!animal.brain.profile?.predator;
+    if (predator && frac >= .4) {
+      animal.brain.alert = 1;
+      animal.brain.panic = Math.max(animal.brain.panic, .35);
+      if (owner) { animal.brain.panicX = owner.x; animal.brain.panicZ = owner.z; }
+    } else {
+      animal.brain.panic = 1;
+      animal.brain.alert = 1;
+      if (owner) { animal.brain.panicX = owner.x; animal.brain.panicZ = owner.z; }
+      if (animal.brain.profile?.states?.includes('flee')) {
+        animal.brain.state = 'flee'; animal.brain.stateT = 0;
+      }
+    }
   }
   events.push({
     type: 'animalHit', id: animal.id, species: animal.species,
@@ -389,11 +417,11 @@ export function rayAnimalHit(animals, ox, oy, oz, dx, dy, dz, len) {
   let hit = null, hitT = Infinity;
   for (const ga of animals ?? []) {
     if (!ga.alive) continue;
-    const hx = ga.x - ox, hy = (ga.y + 0.3) - oy, hz = ga.z - oz;
+    const hx = ga.x - ox, hy = (ga.y + (ga.hitY ?? 0.3)) - oy, hz = ga.z - oz;
     const proj = hx * dx + hy * dy + hz * dz;
     if (proj < 0 || proj > len) continue;
     const cx = ox + dx * proj, cy = oy + dy * proj, cz = oz + dz * proj;
-    const dist = Math.hypot(ga.x - cx, (ga.y + 0.3) - cy, ga.z - cz);
+    const dist = Math.hypot(ga.x - cx, (ga.y + (ga.hitY ?? 0.3)) - cy, ga.z - cz);
     if (dist <= (ga.r ?? 0.4) && proj < hitT) {
       hitT = proj;
       hit = ga;
@@ -420,6 +448,8 @@ export function faunaSnapshot(state) {
     alert: r2(ga.alert ?? ga.brain?.alert ?? 0),
     speed: r2(ga.brain?.speed ?? 0),
     life: Math.max(0, Math.round(ga.life)),
+    maxLife: Math.round(ga.maxLife ?? ga.life),
+    wounded: !!ga.wounded,
     alive: !!ga.alive,
     swarmMembers: ga.swarmMembers ?? 1,
   }));
