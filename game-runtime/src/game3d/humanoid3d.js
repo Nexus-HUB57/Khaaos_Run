@@ -693,19 +693,19 @@ function poseProne(entry, phase, sn, pitch = 0, k = 1) {
   // a ~0,14 m, tronco enterrado no terreno e só fragmentos acima do solo.
   // Drop curto de assentamento: quadril deitado a ~0,29 m, como o
   // procedural (hipY 0,30 em entities3d).
-  if (hips?.position) hips.position.add(addRootVec(entry, 'hips', 0, -.1 * k, 0));
+  if (hips?.position) hips.position.add(addRootVec(entry, 'hips', 0, -.03 * k, 0)); // assentamento curto: corpo acima do solo
   applySetRot(entry, 'spine2', (.35 + pitch * .4) * k, crawl * .05 * k, 0);
   applySetRot(entry, 'head', (.75 + pitch * .5) * k, 0, 0);
   // Braços (veredito Lucas 2026-12-21 "rastejamento fantasma"): delta em
   // espaço do corpo soma com a raiz -1.22 — 1.05 punha o úmero apontando
   // p/ baixo no mundo, enterrado; sobrava a mochila. 1.85 = úmero
   // frente-baixo no mundo, antebraço horizontal à frente na arma.
-  applySetRot(entry, 'rightarm', (1.85 + pitch) * k, 0, -.12 * k);
-  applySetRot(entry, 'leftarm', (1.8 + pitch - crawl * .18) * k, 0, .12 * k);
+  applySetRot(entry, 'rightarm', (1.85 + pitch) * k, 0, -.34 * k); // cotovelo aberto: silhueta lê
+  applySetRot(entry, 'leftarm', (1.8 + pitch - crawl * .18) * k, 0, .34 * k);
   applySetRot(entry, 'rightforearm', .78 * k, 0, 0);
   applySetRot(entry, 'leftforearm', (.84 + crawl * .15) * k, 0, 0);
-  applySetRot(entry, 'rightupleg', (-.1 - crawl * .25) * k, 0, .06 * k);
-  applySetRot(entry, 'leftupleg', (-.1 + crawl * .25) * k, 0, -.06 * k);
+  applySetRot(entry, 'rightupleg', (-.1 - crawl * .25) * k, 0, -.2 * k); // pernas espalhadas
+  applySetRot(entry, 'leftupleg', (-.1 + crawl * .25) * k, 0, .2 * k);
   applySetRot(entry, 'rightleg', (-.2 - Math.max(0, -crawl) * .45) * k, 0, 0);
   applySetRot(entry, 'leftleg', (-.2 - Math.max(0, crawl) * .45) * k, 0, 0);
 }
