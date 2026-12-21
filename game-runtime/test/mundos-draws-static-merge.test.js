@@ -60,9 +60,9 @@ const BASELINE = {
     high: { draws: 1756, tris: 155111, savedMin: 530 },
   },
   Arukheea: {
-    low: { draws: 1612, tris: 135561, savedMin: 430 },
-    medium: { draws: 1727, tris: 179079, savedMin: 450 },
-    high: { draws: 1775, tris: 205123, savedMin: 460 },
+    low: { draws: 1612, tris: 136057, savedMin: 430 },
+    medium: { draws: 1727, tris: 179637, savedMin: 450 },
+    high: { draws: 1775, tris: 205743, savedMin: 460 },
   },
 };
 

@@ -1459,16 +1459,16 @@ function buildCrab(rng) {
   const shell = '#c45c3a', dark = '#8a3a22', pale = '#e0a878';
   const parts = [
     fp(sph(.17, 6, 4), shell, { y: .085, sx: 1.25, sy: .5, sz: .95, uv: 3 }),
-    fp(sph(.145, 7, 4), dark, { y: .11, z: -.02, sx: 1.15, sy: .42, sz: .85, uv: 3 }),
+    fp(sph(.145, 8, 5), dark, { y: .11, z: -.02, sx: 1.15, sy: .42, sz: .85, uv: 3 }),
     fp(sph(.1, 7, 4), pale, { y: .05, z: .05, sx: 1.1, sy: .4, sz: .8, uv: 3 }),
   ];
   for (const sd of [-1, 1]) {
     parts.push(
       fp(cylF(.012, .016, .09, 6), dark, { x: sd * .05, y: .16, z: .13, rx: -.3 }),
-      fp(sph(.026), '#171310', { x: sd * .055, y: .21, z: .155 }),
+      fp(sph(.026, 7, 5), '#171310', { x: sd * .055, y: .21, z: .155 }),
       // braço + pinça (palma + dedo fixo/móvel)
       fp(cylF(.03, .04, .17, 7), shell, { x: sd * .2, y: .07, z: .1, rz: sd * 1.05, ry: sd * -.35, uv: 3 }),
-      fp(sph(.075, 6, 4), dark, { x: sd * .3, y: .075, z: .17, sx: .72, sy: .68, sz: 1.3, uv: 3 }),
+      fp(sph(.075, 7, 5), dark, { x: sd * .3, y: .075, z: .17, sx: .72, sy: .68, sz: 1.3, uv: 3 }),
       fp(coneF(.028, .13, 6), pale, { x: sd * .315, y: .07, z: .3, rx: -Math.PI / 2, ry: sd * .14 }),
       fp(coneF(.024, .115, 6), shell, { x: sd * .275, y: .085, z: .29, rx: -Math.PI / 2, ry: -sd * .32 }),
     );
