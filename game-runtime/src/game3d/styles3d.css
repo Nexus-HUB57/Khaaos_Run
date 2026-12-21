@@ -193,8 +193,9 @@ body[data-aura-season='primavera'] #crosshair.mythic::before { opacity: .34; }
 /* ---------- minimapa ---------- */
 .map-corner { position: fixed; top: var(--hud-top); right: var(--hud-gutter); z-index: 18; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
 .minimap-frame {
-  position: relative; border: 1px solid var(--panel-border); border-radius: 4px;
-  background: var(--panel); padding: 4px; box-shadow: 0 4px 22px rgba(0,0,0,.5);
+  /* Lucas 2026-12-21: só o desenho redondo, sem moldura quadrada */
+  position: relative; border: none; border-radius: 50%;
+  background: transparent; padding: 0; box-shadow: 0 4px 22px rgba(0,0,0,.5);
 }
 /* F39 — moldura respira com a ESTAÇÃO (hud3d acende .seasonal + --mm-edge
    a cada draw): borda tingida e halo da temporada. Semâforos do canvas
@@ -205,7 +206,7 @@ body[data-aura-season='primavera'] #crosshair.mythic::before { opacity: .34; }
   box-shadow: 0 4px 22px rgba(0,0,0,.5), 0 0 12px color-mix(in srgb, var(--mm-edge, #c8b46a) 28%, transparent);
   transition: border-color .4s, box-shadow .4s;
 }
-.minimap-frame canvas { display: block; border-radius: 2px; }
+.minimap-frame canvas { display: block; border-radius: 50%; }
 .compass {
   position: absolute; top: 8px; left: 10px; color: var(--gold);
   font-family: var(--font-mono); font-size: 11px;
@@ -559,7 +560,7 @@ body.locked .controls-hint { opacity: .55; }
 .tbtn {
   width: 58px; height: 58px; border-radius: 50%;
   background: rgba(11,8,20,.55); border: 1px solid var(--panel-border);
-  color: var(--text); font-family: var(--font-mono);
+  color: rgba(255,255,255,.75); font-family: var(--font-mono); /* Lucas 2026-12-21: branco 75% */
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
   pointer-events: auto; /* Task 67 — botões seguem capturando toque */
   touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none;
@@ -762,7 +763,7 @@ body.locked .controls-hint { opacity: .55; }
   .weapon-panel { background: rgba(16,12,26,.55); }
   .tbtn { background: rgba(11,8,20,.38); }
   .tbtn.fire { background: rgba(255,107,44,.22); }
-  .minimap-frame { background: rgba(16,12,26,.55); }
+  .minimap-frame { background: transparent; }
   .ammo-row b { font-size: 26px; }
 }
 
@@ -784,8 +785,8 @@ body.locked .controls-hint { opacity: .55; }
   .seed-box, .operator-chip { display: none; }
   .audio-toggle { height: 24px; padding: 0 8px; font-size: 9px; }
   .feed-panel, .mission-panel, .now-playing, .classic-link { display: none; }
-  .map-corner { top: 46px; left: 8px; right: auto; align-items: flex-start; gap: 5px; }
-  .minimap-frame { background: rgba(16,12,26,.55); padding: 3px; }
+  .map-corner { top: 46px; right: 8px; left: auto; align-items: flex-end; gap: 5px; } /* mapa à direita (Lucas 2026-12-21) */
+  .minimap-frame { background: transparent; padding: 0; }
   .minimap-frame canvas { width: 72px; height: 72px; }
   #killfeed { max-height: 56px; }
   .kill-entry { font-size: 9px; padding: 2px 7px; max-width: 210px; }
@@ -1225,7 +1226,7 @@ body.spectating-remote #hitmarker { display: none !important; }
   .alive-chip b { font-size: 12px; }
   /* configurações fora da tela de jogo: só o ♪ (mixer) no canto;
      mapa tático abre tocando no mapa mínimo (hud3d) */
-  #gfxBtn, #mapBtn, #viewBtn { display: none; }
+  #gfxBtn, #mapBtn { display: none; } /* viewBtn fica: 1ª pessoa no celular (Lucas 2026-12-21) */
   #audioBtn {
     position: absolute; right: 8px; top: 4px; height: 24px; width: 30px;
     padding: 0; font-size: 12px; background: rgba(16,12,26,.45);
@@ -1233,8 +1234,8 @@ body.spectating-remote #hitmarker { display: none !important; }
   }
   .feed-panel, .mission-panel, .classic-link { display: none; }
   .minimap-frame {
-    background: rgba(16,12,26,.42); border-color: rgba(122,90,158,.22);
-    padding: 2px; box-shadow: none; cursor: pointer;
+    background: transparent; border: none;
+    padding: 0; box-shadow: none; cursor: pointer;
   }
   #killfeed { max-height: 38px; }
   .kill-entry { font-size: 8.5px; padding: 2px 6px; background: rgba(11,8,20,.5); }
@@ -1269,7 +1270,7 @@ body.spectating-remote #hitmarker { display: none !important; }
   #joyBase { background: rgba(11,8,20,.26); border-color: rgba(200,255,61,.22); }
 }
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  .map-corner { top: 38px; left: 6px; }
+  .map-corner { top: 38px; right: 6px; left: auto; } /* mapa redondo à direita, ícones ao entorno */
   .minimap-frame canvas { width: 72px; height: 72px; }
   #joyBase { left: 12px; bottom: 12px; width: 84px; height: 84px; }
   #joyKnob { width: 36px; height: 36px; }
@@ -1397,14 +1398,30 @@ body.spectating #compassStrip, body.spectating-remote #compassStrip { display: n
 .touch-actions {
   grid-template-areas:
     "packbag posture ads"
-    "interact jump fire";
+    "sprint jump fire";
 }
 #packbagBtn { grid-area: packbag; }
 #postureBtn { grid-area: posture; }
 .touch-actions [data-key='ads'] { grid-area: ads; }
-.touch-actions [data-key='interact'] { grid-area: interact; }
+.touch-actions [data-key='sprint'] { grid-area: sprint; }
 .touch-actions [data-key='jump'] { grid-area: jump; }
 .touch-actions [data-key='fire'] { grid-area: fire; }
+/* Primeira pessoa ao entorno do mapa redondo (Lucas 2026-12-21): botão
+   redondo branco 75% à esquerda do mapa, lado direito da tela; estado
+   legível (olho 1ª / personagem 3ª + rótulo). */
+#viewBtn {
+  position: fixed; z-index: 25; right: 214px; top: var(--hud-top);
+  width: 46px; height: 46px;
+}
+#viewBtn small { display: block; font-size: 6px; }
+.tbtn .ticon.chevrons { font-weight: 800; letter-spacing: -2px; }
+.tbtn .jump-chevrons { font-size: 11px; font-weight: 800; line-height: .8; letter-spacing: 1px; }
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #viewBtn { right: calc(84px + var(--safe-r)); top: 38px; width: 40px; height: 40px; }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  #viewBtn { right: calc(102px + var(--safe-r)); top: 40px; width: 46px; height: 46px; }
+}
 
 /* Packbag com teto e rolagem: nunca estoura a altura, nem com a
    lanterna do #605 entrando na linha do Armorypack */
@@ -1441,7 +1458,7 @@ body.locked .classic-link { display: none; }
   /* respiro real entre cluster e painel da arma (~60px): 66 → 76px;
      cluster (102px) + 76 = 178 ≤ 360-44, segue abaixo da topbar */
   .touch-actions { bottom: calc(76px + var(--safe-b)); }
-  .map-corner { left: calc(6px + var(--safe-l)); right: auto; }
+  .map-corner { right: calc(6px + var(--safe-r)); left: auto; }
   .vitals { left: calc(106px + var(--safe-l)); }
   .weapon-panel { right: calc(6px + var(--safe-r)); }
   .packbag-panel { width: 188px; }
