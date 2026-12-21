@@ -41,26 +41,28 @@ if (typeof globalThis.document === 'undefined') {
 // realocada, dressing/props não nascem dentro de casca/porta e a
 // circulação garante o loot — baseline pré-fusão remedido na mesma seed
 // (draws/tris iguais ou menores nos 4 mundos); tetos Fase 11 intactos.
+// Remedido 2026-12-21: fauna reconstruida em tubo (veredito Lucas),
+// dentro dos tetos Fase 11 sem re-pin.
 const BASELINE = {
   CIGKV: {
-    low: { draws: 1799, tris: 170119, savedMin: 90 },
-    medium: { draws: 1867, tris: 201905, savedMin: 90 },
-    high: { draws: 1901, tris: 218099, savedMin: 90 },
+    low: { draws: 1799, tris: 172439, savedMin: 90 },
+    medium: { draws: 1867, tris: 204689, savedMin: 90 },
+    high: { draws: 1901, tris: 221115, savedMin: 90 },
   },
   Priadus: {
-    low: { draws: 1617, tris: 255951, savedMin: 300 },
-    medium: { draws: 1754, tris: 342172, savedMin: 320 },
-    high: { draws: 1826, tris: 407401, savedMin: 330 },
+    low: { draws: 1617, tris: 256407, savedMin: 300 },
+    medium: { draws: 1754, tris: 342772, savedMin: 320 },
+    high: { draws: 1826, tris: 408073, savedMin: 330 },
   },
   Ckesalth: {
-    low: { draws: 1632, tris: 116211, savedMin: 500 },
-    medium: { draws: 1714, tris: 142851, savedMin: 520 },
-    high: { draws: 1756, tris: 155579, savedMin: 530 },
+    low: { draws: 1632, tris: 116019, savedMin: 500 },
+    medium: { draws: 1714, tris: 142563, savedMin: 520 },
+    high: { draws: 1756, tris: 155291, savedMin: 530 },
   },
   Arukheea: {
-    low: { draws: 1612, tris: 135211, savedMin: 430 },
-    medium: { draws: 1727, tris: 178589, savedMin: 450 },
-    high: { draws: 1775, tris: 204691, savedMin: 460 },
+    low: { draws: 1612, tris: 135561, savedMin: 430 },
+    medium: { draws: 1727, tris: 179079, savedMin: 450 },
+    high: { draws: 1775, tris: 205123, savedMin: 460 },
   },
 };
 
