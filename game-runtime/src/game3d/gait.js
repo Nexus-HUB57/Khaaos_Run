@@ -199,8 +199,8 @@ export function armSwingForGait({ phase = 0, speedNorm = 0, ads = false, sprintK
   const sn = Math.max(0, Math.min(1.25, Number.isFinite(speedNorm) ? speedNorm : 0));
   if (sn <= .02 || prone) return { shoulderR: 0, shoulderL: 0, elbowR: 0, elbowL: 0 };
   const sk = Math.max(0, Math.min(1, sprintK || 0));
-  let amp = .16 * sn + .14 * sk * sn;          // sprint: até ~.34 rad de ombro
-  if (ads) amp *= .3;                          // mirando: arma firme
+  let amp = .11 * sn + .12 * sk * sn;          // sprint: até ~.29 rad de ombro
+  if (ads) amp *= .12;                          // mirando: arma firme
   if (crouch) amp *= .55;                      // agachado: balanço curto
   const s = Math.sin(ph);
   return {
