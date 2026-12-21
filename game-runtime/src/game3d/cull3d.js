@@ -123,3 +123,16 @@ export function cameraBlockDistance({ hits = [], len = 0 } = {}) {
   if (!blocked || !(blocked.distance < len)) return len;
   return Math.max(MIN_M, blocked.distance - 0.3);
 }
+
+// ---------- câmera TPS deitado (veredito Lucas 2026-12-21) ----------
+// "Rastejamento fantasma: só fica a mochila": a câmera TPS deitado ficava
+// na altura do corpo (olho 0,6 m, 4,4 m atrás, olhar horizontal) — o corpo
+// deitado, alinhado ao eixo da câmera, lia como pilha foreshortened e a
+// mochila tapava tronco/cabeça/braços. Deitado, a câmera SOBE e recua um
+// pouco: o comprimento inteiro do corpo lê na tela. lookLift parcial
+// mantém a mira perto do eixo (pitch visual pequeno, sem quebrar o ADS).
+export function tpsProneCamera({ prone = false, ads = false } = {}) {
+  if (!prone) return { dist: ads ? 2.2 : 4.4, lift: 0, lookLift: 0 };
+  if (ads) return { dist: 3.1, lift: .42, lookLift: .2 };
+  return { dist: 5.3, lift: .88, lookLift: .42 };
+}

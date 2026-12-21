@@ -394,12 +394,29 @@ export function createRingWall(scenarioId = 'CIGKV') {
           float body = 0.0;   // padrão do hazard corrente
           float crest = 0.0;  // brilho de borda (espuma/onda/varredura)
           if (mode == 1) {
-            // CHUVA ÁCIDA: veios verdes caindo rápido em colunas esparsas
-            float col = floor(vUv.x * 220.0);
+            // CHUVA ÁCIDA: veios FINOS caindo (veredito Lucas 2026-12-21:
+            // "quadrados verdes" — colunas de 220 com step + bandas fract
+            // desenhavam retângulos sólidos no céu perto da borda).
+            // Veio em METROS de arco (raio real via modelMatrix): largura
+            // ~0,35 m com perfil suave, cabeça/cauda macias, sem aresta dura.
+            float ringR = length(vec3(modelMatrix[0][0], modelMatrix[1][0], modelMatrix[2][0]));
+            float arc = vUv.x * 6.28318 * max(ringR, 1.0);
+            float colW = .35;
+            float col = floor(arc / colW);
             float sp = hash(vec2(col, 7.0));
-            float streak = smoothstep(.35, .95, fract(vUv.y * 2.2 - time * fall - sp));
-            body = streak * step(.45, sp) * .5;
-            body += smoothstep(.75, 1., fract(vUv.y * 5.0 - time * fall * 1.7 + sp * 3.)) * .18;
+            float inCol = fract(arc / colW);
+            float vein = smoothstep(.0, .38, inCol) * smoothstep(1.0, .62, inCol);
+            float fallPos = fract(vUv.y * 9.0 - time * fall * .55 - sp * 7.0);
+            float streak = smoothstep(.0, .22, fallPos) * smoothstep(.78, .38, fallPos);
+            float alive = smoothstep(.38, .62, sp);
+            body = vein * streak * alive * .34;
+            float col2 = floor(arc / .13);
+            float sp2 = hash(vec2(col2, 19.0));
+            float inCol2 = fract(arc / .13);
+            float vein2 = smoothstep(.0, .4, inCol2) * smoothstep(1.0, .6, inCol2);
+            float fall2 = fract(vUv.y * 15.0 - time * fall * .9 - sp2 * 11.0);
+            body += vein2 * smoothstep(.0, .18, fall2) * smoothstep(.62, .3, fall2)
+              * smoothstep(.55, .8, sp2) * .16;
           } else if (mode == 2) {
             // NÉVOA DE ESPOROS: manchas orgânicas à deriva (duas camadas dessintonizadas)
             float m1 = sin(vUv.x * 18.0 + time * fall * 2.0) * sin(vUv.y * 9.0 - time * .5);
@@ -413,7 +430,7 @@ export function createRingWall(scenarioId = 'CIGKV') {
           } else if (mode == 4) {
             // TSUNAMI: bandas d'água subindo + crista branca na borda superior
             float w = fract(vUv.y * bands * .35 + time * fall * .25 + sin(vUv.x * 14.0 + time * .8) * .06);
-            body = smoothstep(.25, .9, w) * .55;
+            body = smoothstep(.08, .92, 1.0 - abs(w * 2.0 - 1.0)) * .55; // banda macia, sem aresta do fract
             crest = smoothstep(.02, .0, abs(vUv.y - (.86 + sin(vUv.x * 24.0 + time * 1.6) * .015))) * (0.6 + .4 * sin(vUv.x * 40.0 - time * 3.0));
           } else {
             // PULSO KHAAOS: campo de energia com varredura vertical e grade sutil
