@@ -199,11 +199,19 @@ test('sim: dedo-duro emite faunaSignal e tiro vira estímulo', () => {
   sim.player.x = rat.x + 5;
   sim.player.z = rat.z;
   sim.player.trainOnboard = false;
-  for (let i = 0; i < 60; i++) sim.step({}, 1 / 30);
+  // invariante (destemido, Lucas 2026-12-20): denunciou E reagiu —
+  // jogador parado/quieto a 5 m: o rato encara/espreita (investigate)
+  // em vez de fugir ao avistar; fuga sob pressão é travada em
+  // fauna-selvagem.test.js. O que não pode é não reagir.
+  let reacted = false;
+  for (let i = 0; i < 60; i++) {
+    sim.step({}, 1 / 30);
+    if (rat.state === 'flee' || rat.state === 'investigate') reacted = true;
+  }
   const events = sim.consumeEvents();
   assert.ok(events.some((e) => e.type === 'faunaSignal' && e.species === 'rat'),
     'rato denunciou o jogador na sim');
-  assert.equal(rat.state, 'flee');
+  assert.ok(reacted, 'rato reagiu ao jogador próximo (encarou ou fugiu)');
   // tiro perto de outro rato espanta via estímulo (emit intercepta shot)
   const rat2 = sim.gameAnimals.filter((a) => a.species === 'rat')[1];
   const before = rat2.brain.panic;
