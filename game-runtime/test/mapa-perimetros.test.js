@@ -76,8 +76,12 @@ test('desenho: jogador fixo no centro, perímetros e chips de borda', () => {
   assert.match(hud, /jogador FIXO no centro/);
 });
 
-test('mapa segue redondo sem moldura quadrada no lado direito', () => {
+test('mapa segue redondo sem moldura quadrada, centro do anel à direita', () => {
   assert.match(css, /\.minimap-frame canvas \{ display: block; border-radius: 50%; \}/);
-  assert.match(css, /\.map-corner \{ top: 38px; right: 6px; left: auto; \}/, 'paisagem à direita');
-  assert.match(css, /\.map-corner \{ top: 40px; right: 8px; \}/, 'retrato à direita');
+  // tela circular (Lucas 2026-12-21 19:44): no toque o mapa sai do
+  // topo e vira o centro do arranjo circular do lado direito
+  assert.match(css, /\.touch-actions, \.map-corner \{[^}]*width: var\(--ring-size\)/s,
+    'mapa e anel na mesma caixa à direita');
+  assert.match(css, /\.minimap-frame \{[^}]*left: 50%; top: 50%; transform: translate\(-50%, -50%\)/s,
+    'mapa centrado no anel');
 });
