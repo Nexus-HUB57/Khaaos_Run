@@ -75,12 +75,12 @@ test('bússola: gramática pura do rumo (yaw 0 = norte, direita = leste)', async
 test('hierarquia do polegar: tiro no canto, mira sobre o tiro, Packbag longe', () => {
   const areas = declIn(css.slice(css.lastIndexOf('HUD ORGANIZADO') >= 0 ? 0 : 0), '.touch-actions', 'grid-template-areas')
     ?? css.match(/grid-template-areas:\s*"([^"]+)"\s*"([^"]+)"/)?.slice(1).join(' / ');
-  assert.match(css, /grid-template-areas:\s*"packbag posture ads"\s*"interact jump fire"/,
+  assert.match(css, /grid-template-areas:\s*"packbag posture ads"\s*"sprint jump fire"/,
     'áreas nomeadas: packbag longe, ads sobre fire, fire no canto inferior-direito');
   for (const [sel, area] of [
     ['#packbagBtn', 'packbag'], ['#postureBtn', 'posture'],
   ]) assert.equal(declIn(css, sel, 'grid-area'), area, `${sel} → ${area}`);
-  for (const key of ['ads', 'interact', 'jump', 'fire']) {
+  for (const key of ['ads', 'sprint', 'jump', 'fire']) {
     assert.match(css, new RegExp(`\\[data-key='${key}'\\] \\{ grid-area: ${key}; \\}`), `${key} na sua área`);
   }
   void areas;
@@ -94,8 +94,8 @@ test('paisagem 800×360: zonas sem colisão e respiro cluster×arma', () => {
   const zones = {
     topbar: { x: 0, y: 0, w: W, h: 36 },
     compass: { x: W / 2 - 150, y: 38, w: 300, h: 18 },
-    minimap: { x: 6, y: 38, w: 78, h: 78 },
-    killfeed: { x: 6, y: 121, w: 210, h: 56 },
+    minimap: { x: W - 6 - 72, y: 38, w: 72, h: 72 },
+    killfeed: { x: W - 6 - 210, y: 116, w: 210, h: 38 },
     joystick: { x: 12, y: H - 12 - 84, w: 84, h: 84 },
     vitals: { x: 106, y: H - 6 - 52, w: 154, h: 52 },
     weapon: { x: W - 6 - 132, y: H - 6 - 60, w: 132, h: 60 },
