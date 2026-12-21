@@ -861,13 +861,13 @@ export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pi
     parts.torso.rotation.x = mixP(parts.torso.rotation.x, -1.18);
     parts.torso.rotation.y = mixP(parts.torso.rotation.y, crawl * .07);
     parts.torso.rotation.z = mixP(parts.torso.rotation.z, crawl * .05);
-    parts.torso.position.y = mixP(parts.torso.position.y, .36);
+    parts.torso.position.y = mixP(parts.torso.position.y, .40);
     parts.torso.position.x = mixP(parts.torso.position.x, 0);
     // CORPO INTEIRO deita (veredito "cadê ele"): pelve desce e gira com o
     // tronco, coxas estendem para trás (+Z) rente ao chão e canelas trailing
     // com joelho que empurra em contrafase ao cotovelo. Antes só o tronco
     // girava: quadril a .84 m e pernas-pilar em pé atrás da caixa preta.
-    const hipY = .84 + (.3 - .84) * pk;
+    const hipY = .84 + (.39 - .84) * pk; // .30 enterrava as botas (bbox -0,31 m)
     parts.legL.hip.position.y = hipY;
     parts.legR.hip.position.y = hipY;
     parts.legL.hip.position.z = .16 * pk;
@@ -878,18 +878,23 @@ export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pi
       parts.pelvis.rotation.x = -1.05 * pk;
       parts.pelvis.rotation.z = crawl * .06 * pk;
     }
-    parts.legL.hip.rotation.x = mixP(parts.legL.hip.rotation.x, -1.32 + crawl * .22);
-    parts.legR.hip.rotation.x = mixP(parts.legR.hip.rotation.x, -1.32 - crawl * .22);
-    parts.legL.knee.rotation.x = mixP(parts.legL.knee.rotation.x, .2 + Math.max(0, crawl) * .5);
-    parts.legR.knee.rotation.x = mixP(parts.legR.knee.rotation.x, .2 + Math.max(0, -crawl) * .5);
-    if (parts.legL.foot) { parts.legL.foot.rotation.x = mixP(parts.legL.foot.rotation.x, .5); parts.legR.foot.rotation.x = mixP(parts.legR.foot.rotation.x, .5); }
+    parts.legL.hip.rotation.x = mixP(parts.legL.hip.rotation.x, -1.32 + crawl * .1);
+    parts.legR.hip.rotation.x = mixP(parts.legR.hip.rotation.x, -1.32 - crawl * .1);
+    parts.legL.knee.rotation.x = mixP(parts.legL.knee.rotation.x, .38 + Math.max(0, crawl) * .45);
+    parts.legR.knee.rotation.x = mixP(parts.legR.knee.rotation.x, .38 + Math.max(0, -crawl) * .45);
+    if (parts.legL.foot) { parts.legL.foot.rotation.x = mixP(parts.legL.foot.rotation.x, .6); parts.legR.foot.rotation.x = mixP(parts.legR.foot.rotation.x, .6); } // ponta p/ trás, sola p/ cima
     // sombra de contato acompanha o corpo alongado (não disco sob o tronco)
     if (parts.shadow) parts.shadow.scale.set(1, 1 + .9 * pk, 1);
-    // cotovelos no chão, antebraços à frente segurando a arma na mira
-    parts.armR.shoulder.rotation.x = mixP(parts.armR.shoulder.rotation.x, 1.05 + pitch);
-    parts.armL.shoulder.rotation.x = mixP(parts.armL.shoulder.rotation.x, 1.0 + pitch - crawl * .18);
-    parts.armR.elbow.rotation.x = mixP(parts.armR.elbow.rotation.x, .55);
-    parts.armL.elbow.rotation.x = mixP(parts.armL.elbow.rotation.x, .6 + crawl * .15);
+    // Cotovelos apoiados, antebraços à frente na arma (veredito Lucas
+    // 2026-12-21 "rastejamento fantasma: só fica a mochila"): o alvo antigo
+    // (ombro 1.05 sobre tronco -1.18 = braço apontando p/ BAIXO no mundo)
+    // enterrava braços/mãos sob o terreno — sobrava a mochila órfã.
+    // Ombro 1.78 = úmero p/ frente-baixo no mundo; cotovelo .78 = antebraço
+    // horizontal à frente, mãos acima do solo segurando a arma.
+    parts.armR.shoulder.rotation.x = mixP(parts.armR.shoulder.rotation.x, 1.78 + pitch);
+    parts.armL.shoulder.rotation.x = mixP(parts.armL.shoulder.rotation.x, 1.72 + pitch - crawl * .18);
+    parts.armR.elbow.rotation.x = mixP(parts.armR.elbow.rotation.x, .78);
+    parts.armL.elbow.rotation.x = mixP(parts.armL.elbow.rotation.x, .84 + crawl * .15);
   }
   // ---- Task 62 — MONTAGEM DA ARMA NO PUNHO (solda exata por frame) ----
   // mount = filho do cotovelo direito. quaternion local resolve R_arm⁻¹·R_desej:

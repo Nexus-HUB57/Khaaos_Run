@@ -28,6 +28,7 @@
 
 import * as THREE from 'three';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { propagateNoCull } from './cull3d.js'; // corpo é gameplay: nunca cullado
 import { avatarById, loadAvatarGlb, normalizeAvatarScale, fitAvatarToGround } from './avatars3d.js';
 import { ewma, climbPose, climbLandPose } from './gait.js';
 
@@ -555,6 +556,10 @@ export async function createHumanoidBody({ avatarId } = {}) {
   clone.traverse((n) => {
     if (n.isMesh || n.isSkinnedMesh) {
       n.castShadow = true; n.receiveShadow = true;
+      // SkinnedMesh: a bounding sphere é a do bind pose e NÃO segue os
+      // bones — deitado/perto da câmera o frustum culling apagava o corpo
+      // inteiro e sobrava o gear (mochila órfã, veredito 2026-12-21).
+      if (n.isSkinnedMesh) n.frustumCulled = false;
       n.material = Array.isArray(n.material) ? n.material.map(polishMaterial) : polishMaterial(n.material);
     }
     if (n.isObject3D) n.userData.avatarAsset = avatarId; // exclusão das rotinas de ocultação
@@ -634,6 +639,10 @@ export function attachHumanoidToOperative(op, body) {
     if (o.isMesh || o.isSkinnedMesh) o.visible = false; // só a MALHA dorme (pivôs face etc. ok)
   });
   op.group.add(body.root);
+  // Corpo GLB entra DEPOIS do propagateNoCull do grupo (load assíncrono):
+  // sem re-isentar, o passe de cull tratava o avatar como prop.
+  propagateNoCull(body.root);
+  body.root.traverse((o) => { if (o.isSkinnedMesh) o.frustumCulled = false; });
   body.host = op;
   body.weaponRig = wr ?? null;
   return body;
@@ -687,10 +696,14 @@ function poseProne(entry, phase, sn, pitch = 0, k = 1) {
   if (hips?.position) hips.position.add(addRootVec(entry, 'hips', 0, -.1 * k, 0));
   applySetRot(entry, 'spine2', (.35 + pitch * .4) * k, crawl * .05 * k, 0);
   applySetRot(entry, 'head', (.75 + pitch * .5) * k, 0, 0);
-  applySetRot(entry, 'rightarm', (1.05 + pitch) * k, 0, -.12 * k);
-  applySetRot(entry, 'leftarm', (1.0 + pitch - crawl * .18) * k, 0, .12 * k);
-  applySetRot(entry, 'rightforearm', .55 * k, 0, 0);
-  applySetRot(entry, 'leftforearm', (.6 + crawl * .15) * k, 0, 0);
+  // Braços (veredito Lucas 2026-12-21 "rastejamento fantasma"): delta em
+  // espaço do corpo soma com a raiz -1.22 — 1.05 punha o úmero apontando
+  // p/ baixo no mundo, enterrado; sobrava a mochila. 1.85 = úmero
+  // frente-baixo no mundo, antebraço horizontal à frente na arma.
+  applySetRot(entry, 'rightarm', (1.85 + pitch) * k, 0, -.12 * k);
+  applySetRot(entry, 'leftarm', (1.8 + pitch - crawl * .18) * k, 0, .12 * k);
+  applySetRot(entry, 'rightforearm', .78 * k, 0, 0);
+  applySetRot(entry, 'leftforearm', (.84 + crawl * .15) * k, 0, 0);
   applySetRot(entry, 'rightupleg', (-.1 - crawl * .25) * k, 0, .06 * k);
   applySetRot(entry, 'leftupleg', (-.1 + crawl * .25) * k, 0, -.06 * k);
   applySetRot(entry, 'rightleg', (-.2 - Math.max(0, -crawl) * .45) * k, 0, 0);
@@ -1054,7 +1067,7 @@ export function syncHumanoidGear(body, opParts) {
     // Task 65 — visibilidade da SUBÁRVORE inteira: o attach pode ter dormido
     // as malhas filhas (gear pré-existente ao attach) — religar tudo.
     group.traverse((o) => { o.visible = true; });
-    group.traverse((o) => { o.userData.humanoidGear = true; }); // exclusão de ocultação
+    group.traverse((o) => { o.userData.humanoidGear = true; o.userData.noCull = true; }); // exclusão de ocultação + cull
     group.userData.gearKind = kind;
     moved++;
   }

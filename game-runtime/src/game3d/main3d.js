@@ -14,7 +14,7 @@ import { createOperative, createFirstPersonRig, createWeaponModel, animateOperat
 import { resolveViewMode, VIEW_STORAGE_KEY } from './viewmode.js';
 import { newGait, advanceGait, bodyYawStep } from './gait.js'; // Fase 42 — passada travada em distância
 import { botPan } from './footsteps3d.js'; // Task 69 — pan espacial dos passos dos bots
-import { CULL, cullRadiusFor, cullEffectiveDist, propagateNoCull, cullDecide, cameraBlockDistance } from './cull3d.js'; // Task 70/71 — culling por distância (bounding sphere)
+import { CULL, cullRadiusFor, cullEffectiveDist, propagateNoCull, cullDecide, cameraBlockDistance, tpsProneCamera } from './cull3d.js'; // Task 70/71 — culling por distância (bounding sphere)
 import { applyOperativeGear } from './gear3d.js'; // Fase 28 — equipamento vira silhueta
 import { AVATAR_GLB_LIBRARY, avatarById, loadAvatarGlb, normalizeAvatarScale, fitAvatarToGround } from './avatars3d.js'; // Fase 56 — avatares GLB (rigs reais Tripo)
 import { resolveGameplayAvatar, LEGACY_BODY_IDS, createHumanoidBody, attachHumanoidToOperative, animateHumanoid, syncHumanoidGear, updateHumanoidWeaponPose, headYawClamp, strideCadenceScale } from './humanoid3d.js'; // Fase 57 + Task 64/68 — corpo real, gear, pose de arma e micro-look
@@ -1061,6 +1061,7 @@ export class Game3D {
     this.humanoidPlayerSex = look.sex;
     dressHumanoid(body, look, { tier: this.quality });
     syncHumanoidGear(body, this.playerOp.parts); // Task 64 — capacete/colete/mochila nos bones reais
+    propagateNoCull(this.playerOp.group); // cosméticos/gear novos também isentos
     this.humanoidPlayer = body;
   }
 
@@ -1080,6 +1081,7 @@ export class Game3D {
     dressHumanoid(body, look, { tier: this.quality });
     entry.humanoidSex = look.sex;
     syncHumanoidGear(body, entry.op.detailParts ?? entry.op.parts); // Task 64 — gear nos bones do remoto
+    propagateNoCull(entry.op.detailGroup); // corpo/cosméticos/gear isentos do cull
     entry.humanoid = body;
   }
 
@@ -2563,7 +2565,14 @@ export class Game3D {
     // pullback 4.4→5.0 + zoom-out 62→68 liam como a câmera "fugindo" do
     // avatar a cada arrancada — a sensação de velocidade agora vem do
     // low-ready (Task 59) e do FOV de slide, não de recorte de câmera.
-    const targetDist = p.ads ? 2.2 : 4.4;
+    // Deitado: câmera sobe/recua (tpsProneCamera) — na altura do corpo só
+    // a mochila lia ("rastejamento fantasma", veredito Lucas 2026-12-21).
+    const proneCam = tpsProneCamera({ prone: !!p.prone, ads: !!p.ads });
+    rig.proneCamK = (rig.proneCamK ?? 0)
+      + ((p.prone ? 1 : 0) - (rig.proneCamK ?? 0)) * Math.min(1, dt * 7);
+    const proneLift = proneCam.lift * rig.proneCamK;
+    const proneLookLift = proneCam.lookLift * rig.proneCamK;
+    const targetDist = proneCam.dist;
     rig.curDist += (targetDist - rig.curDist) * Math.min(1, dt * 8);
     // altura do olhar: agachado ~1.15m / deslizando ~0.92m (Fase 5 + movimento avançado)
     const eyeH = p.prone ? 0.6 : p.sliding ? 0.92 : (p.crouching ? 1.15 : 1.62);
@@ -2578,7 +2587,7 @@ export class Game3D {
     const shoulder = eye.clone().addScaledVector(new THREE.Vector3(rx, 0, rz), rig.shoulder * (p.ads ? .45 : 1));
     // origem recuada
     const camPos = shoulder.clone().addScaledVector(new THREE.Vector3(fx, fy, fz), -rig.curDist);
-    camPos.y = Math.max(.4, camPos.y);
+    camPos.y = Math.max(.4, camPos.y + proneLift);
     // colisão simples da câmera: raycast do olho para a câmera
     const dir = camPos.clone().sub(eye);
     const len = dir.length(); dir.normalize();
@@ -2593,6 +2602,7 @@ export class Game3D {
     const finalPos = eye.clone().addScaledVector(dir, cameraBlockDistance({ hits, len }));
     this.camera.position.lerp(finalPos, Math.min(1, dt * 14));
     const lookTarget = shoulder.clone().addScaledVector(new THREE.Vector3(fx, fy, fz), 30);
+    lookTarget.y += proneLookLift; // pitch visual parcial: corpo lê, mira não quebra
     // recuo visual do disparo (decai exponencialmente; não altera a mira real)
     this.camKick *= Math.exp(-dt * 9);
     lookTarget.y += this.camKick * 26;
