@@ -69,6 +69,55 @@ export function minimapViewM(worldM) {
   return worldM > 0 ? Math.min(worldM, MINIMAP_VIEW_M) : MINIMAP_VIEW_M;
 }
 
+// Mapa/perímetros (veredito G100 2026-12-21, Lucas: "o mapa não
+// centraliza ... ele precisa mostrar melhor os perímetros"): o jogador
+// já era o centro matemático, mas o canvas interno (196 px) exibido a
+// 72/88 px no celular encolhia seta e traços a <5 px visíveis. Toda
+// espessura/marcador passa a ser compensado pela razão canvas/tela —
+// decisão PURA, testável headless.
+export function minimapUnit(size, cssSize) {
+  return size > 0 && cssSize > 0 ? size / cssSize : 1;
+}
+
+// Perímetro circular (zona segura atual/alvo, resgate): a borda está na
+// janela do radar? Se não, direção do ponto de borda mais próximo e
+// distância até ele — dentro da zona aponta para fora (rumo à borda),
+// fora aponta para o centro (rumo à segurança).
+export function minimapCircleIndicator(player, center, radius, viewM) {
+  const dx = player.x - center.x, dz = player.z - center.z;
+  const d = Math.hypot(dx, dz);
+  const inside = d <= radius;
+  const distanceM = Math.abs(radius - d);
+  let dirX = 0, dirZ = -1; // no centro exato: norte
+  if (d > 0.001) {
+    const s = inside ? 1 / d : -1 / d;
+    dirX = dx * s; dirZ = dz * s;
+  }
+  return { visible: distanceM <= viewM / 2, inside, distanceM, dirX, dirZ };
+}
+
+// Perímetro quadrado do mundo/arena (half = size/2 do layout): mesma
+// gramática — borda mais próxima, direção e distância.
+export function minimapSquareIndicator(player, half, viewM) {
+  const nx = Math.max(-half, Math.min(half, player.x));
+  const nz = Math.max(-half, Math.min(half, player.z));
+  const inside = Math.abs(player.x) <= half && Math.abs(player.z) <= half;
+  let dirX, dirZ, distanceM;
+  if (inside) {
+    const edges = [
+      { d: half - player.x, x: 1, z: 0 }, { d: player.x + half, x: -1, z: 0 },
+      { d: half - player.z, x: 0, z: 1 }, { d: player.z + half, x: 0, z: -1 },
+    ].sort((a, b) => a.d - b.d)[0];
+    distanceM = edges.d; dirX = edges.x; dirZ = edges.z;
+  } else {
+    const dx = nx - player.x, dz = nz - player.z;
+    distanceM = Math.hypot(dx, dz);
+    dirX = distanceM > 0 ? dx / distanceM : 0;
+    dirZ = distanceM > 0 ? dz / distanceM : -1;
+  }
+  return { visible: distanceM <= viewM / 2, inside, distanceM, dirX, dirZ };
+}
+
 // HUD organizado (Lucas 2026-12-18 noite): bússola do topo-centro.
 // Convenção do jogo: yaw 0 = -z = norte; girar p/ a direita (leste)
 // diminui o yaw — o rumo em graus (sentido horário a partir do norte)
@@ -857,15 +906,47 @@ export class HUD {
     ctx.restore();
   }
 
+  // Chip de borda do radar (Lucas 2026-12-21): perímetro fora da janela
+  // não some — cola na borda do mapa redondo na direção da borda mais
+  // próxima, com distância em metros. Não bloqueia leitura: pílula
+  // pequena na cor do perímetro, texto compensado p/ a tela do celular.
+  #drawPerimeterChip(ctx, size, unit, ind, label, color) {
+    const maxR = size / 2 - 13 * unit;
+    const x = ind.dirX * maxR, y = ind.dirZ * maxR;
+    const text = `${label} ${Math.round(ind.distanceM)}m`;
+    ctx.save();
+    ctx.font = `700 ${8.5 * unit}px system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = (ctx.measureText?.(text)?.width ?? text.length * 5 * unit) + 8 * unit, h = 13 * unit;
+    const cx = Math.max(-size / 2 + w / 2 + 2, Math.min(size / 2 - w / 2 - 2, x));
+    const cy = Math.max(-size / 2 + h / 2 + 2, Math.min(size / 2 - h / 2 - 2, y));
+    ctx.fillStyle = 'rgba(10,10,16,.78)';
+    ctx.strokeStyle = color; ctx.lineWidth = 1.2 * unit;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(cx - w / 2, cy - h / 2, w, h, h / 2);
+    else ctx.rect(cx - w / 2, cy - h / 2, w, h);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.fillText(text, cx, cy + 0.5 * unit);
+    ctx.restore();
+  }
+
   #drawMinimap() {
     const ctx = this.mmCtx, size = this.minimap.width;
     const s = this.sim, p = s.player;
+    // Compensação canvas→tela: no G100 o canvas de 196 px aparece a
+    // 72 px (paisagem) / 88 px (retrato); sem isto seta e perímetros
+    // somem (veredito 2026-12-21). unit = px internos por px de tela.
+    const unit = minimapUnit(size, this.minimap.clientWidth);
     ctx.clearRect(0, 0, size, size);
     ctx.save();
     ctx.translate(size / 2, size / 2);
+    // mapa REDONDO por construção: recorte circular do radar
+    ctx.beginPath(); ctx.arc(0, 0, size / 2 - unit, 0, 7); ctx.clip();
     // Radar centrado no jogador (janela ≤480 m — ver minimapViewM):
     // o mundo desliza sob a seta fixa no centro, como no FreeFire.
-    const worldM = (this.sim.world?.size ?? 400) + 20;
+    const worldSize = this.sim.world?.size ?? 400;
+    const worldM = worldSize + 20;
     const viewM = minimapViewM(worldM);
     const scale = size / viewM;
     // F39 — TINT SAZONAL POR ESTAÇÃO: o radar obedece ao CALENDÁRIO (mesma
@@ -881,15 +962,16 @@ export class HUD {
     // fundo
     ctx.fillStyle = 'rgba(10,10,16,.72)';
     ctx.fillRect(-size / 2, -size / 2, size, size);
-    // grid do MUNDO (50 m) deslizando com a janela — cor da ESTAÇÃO
-    ctx.strokeStyle = tint.grid; ctx.lineWidth = 1;
-    const gridFrom = Math.floor((p.x - viewM / 2) / 50) * 50;
-    for (let g = gridFrom; g <= p.x + viewM / 2; g += 50) {
+    // grade do MUNDO (100 m — 50 m competia com os perímetros na tela
+    // pequena) deslizando com a janela, cor da ESTAÇÃO
+    ctx.strokeStyle = tint.grid; ctx.lineWidth = unit;
+    const gridFrom = Math.floor((p.x - viewM / 2) / 100) * 100;
+    for (let g = gridFrom; g <= p.x + viewM / 2; g += 100) {
       const x = (g - p.x) * scale;
       ctx.beginPath(); ctx.moveTo(x, -size / 2); ctx.lineTo(x, size / 2); ctx.stroke();
     }
-    const gridFromZ = Math.floor((p.z - viewM / 2) / 50) * 50;
-    for (let g = gridFromZ; g <= p.z + viewM / 2; g += 50) {
+    const gridFromZ = Math.floor((p.z - viewM / 2) / 100) * 100;
+    for (let g = gridFromZ; g <= p.z + viewM / 2; g += 100) {
       const y = (g - p.z) * scale;
       ctx.beginPath(); ctx.moveTo(-size / 2, y); ctx.lineTo(size / 2, y); ctx.stroke();
     }
@@ -897,62 +979,107 @@ export class HUD {
     // alpha ≤ .12: leitura tática preservada, temporada presente)
     ctx.fillStyle = tint.overlay;
     ctx.fillRect(-size / 2, -size / 2, size, size);
-    // anel de alcance do radar (borda da janela de 480 m)
-    ctx.strokeStyle = 'rgba(200,255,61,.28)'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.arc(0, 0, size / 2 - 1, 0, 7); ctx.stroke();
-    // daqui em diante, coordenadas do mundo com o jogador no centro
+    // ---- camada do mundo (jogador no centro) ----
+    ctx.save();
     ctx.translate(-p.x * scale, -p.z * scale);
-    // anel alvo (tracejado) + atual
-    ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = 'rgba(255,107,44,.75)';
-    ctx.beginPath(); ctx.arc(s.ring.x * scale, s.ring.z * scale, s.ring.target * scale, 0, 7); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.strokeStyle = 'rgba(200,255,61,.9)'; ctx.lineWidth = 2;
+    // FORA da zona segura sombreado (Lucas 2026-12-21): o perímetro se
+    // reconhece de relance — tudo fora do anel atual ganha véu quente.
+    ctx.beginPath();
+    ctx.rect(p.x * scale - size, p.z * scale - size, size * 2, size * 2);
+    ctx.arc(s.ring.x * scale, s.ring.z * scale, s.ring.radius * scale, 0, 7);
+    ctx.fillStyle = 'rgba(255,80,40,.20)';
+    ctx.fill('evenodd');
+    // perímetro do MUNDO/arena (quadrado do layout) — traço visível
+    const half = worldSize / 2;
+    ctx.strokeStyle = 'rgba(232,227,213,.85)'; ctx.lineWidth = 2 * unit;
+    ctx.strokeRect(-half * scale, -half * scale, worldSize * scale, worldSize * scale);
+    // anel alvo (tracejado) + atual — traços compensados p/ a tela
+    if (Math.abs(s.ring.target - s.ring.radius) > 1) {
+      ctx.setLineDash([5 * unit, 4 * unit]);
+      ctx.strokeStyle = 'rgba(255,107,44,.9)'; ctx.lineWidth = 2 * unit;
+      ctx.beginPath(); ctx.arc(s.ring.x * scale, s.ring.z * scale, s.ring.target * scale, 0, 7); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.strokeStyle = '#c8ff3d'; ctx.lineWidth = 2.5 * unit;
     ctx.beginPath(); ctx.arc(s.ring.x * scale, s.ring.z * scale, s.ring.radius * scale, 0, 7); ctx.stroke();
     // área de extração marcada com KR (Lucas 2026-12-18): círculo final
     // tracejado + pátio; fora da janela do radar, o KR cola na borda na
     // direção do pátio — sempre legível no celular.
-    {
-      const zone = this.extractionZone();
-      ctx.setLineDash([3, 5]);
-      ctx.strokeStyle = zone.color; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(zone.x * scale, zone.z * scale, zone.finalRadius * scale, 0, 7); ctx.stroke();
-      ctx.setLineDash([]);
-      let kx = zone.x * scale, ky = zone.z * scale;
-      const cx = p.x * scale, cy = p.z * scale, maxR = size / 2 - 14;
-      const dx = kx - cx, dy = ky - cy, d = Math.hypot(dx, dy);
-      if (d > maxR) { kx = cx + dx / d * maxR; ky = cy + dy / d * maxR; }
-      this.#drawKrMarker(ctx, kx, ky, zone.padRadius * scale, zone.color);
-    }
+    const zone = this.extractionZone();
+    ctx.setLineDash([4 * unit, 4 * unit]);
+    ctx.strokeStyle = zone.color; ctx.lineWidth = 1.8 * unit;
+    ctx.beginPath(); ctx.arc(zone.x * scale, zone.z * scale, zone.finalRadius * scale, 0, 7); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = zone.color; ctx.lineWidth = 1.8 * unit;
+    ctx.beginPath(); ctx.arc(zone.x * scale, zone.z * scale, Math.max(zone.padRadius * scale, 6 * unit), 0, 7); ctx.stroke();
     // terminais
     for (const t of s.terminals) {
       const abilityState = p.abilityState;
       const scanned = abilityState?.effect === 'terminalScan' && abilityState.activeTicks > 0 && abilityState.targetTerminalId === t.id;
       ctx.fillStyle = scanned ? '#ffb52e' : (t.active ? '#39ff88' : 'rgba(90,90,90,.5)');
-      if (scanned) { ctx.beginPath(); ctx.arc(t.x * scale, t.z * scale, 7, 0, Math.PI * 2); ctx.strokeStyle = '#ffb52e'; ctx.stroke(); }
-      ctx.fillRect(t.x * scale - 2.5, t.z * scale - 2.5, 5, 5);
+      if (scanned) { ctx.beginPath(); ctx.arc(t.x * scale, t.z * scale, 6 * unit, 0, Math.PI * 2); ctx.strokeStyle = '#ffb52e'; ctx.lineWidth = 1.5 * unit; ctx.stroke(); }
+      const ts = 4 * unit;
+      ctx.fillRect(t.x * scale - ts / 2, t.z * scale - ts / 2, ts, ts);
     }
     // contatos de reconhecimento somente enquanto a marca determinística está ativa
     // (offline: revealedTicks; online: flag revealed do snapshot — Fase 8)
     ctx.fillStyle = '#ffb52e';
     for (const bot of s.bots) if (bot.alive && (bot.revealedTicks > 0 || bot.revealed)) {
-      ctx.beginPath(); ctx.arc(bot.x * scale, bot.z * scale, 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bot.x * scale, bot.z * scale, 3 * unit, 0, Math.PI * 2); ctx.fill();
     }
     // loot — só o da janela do radar (o resto é a poeira do "fantasma")
     ctx.fillStyle = 'rgba(66,217,222,.85)';
     for (const i of s.loot) {
       if (!i.active || Math.abs(i.x - p.x) > viewM / 2 || Math.abs(i.z - p.z) > viewM / 2) continue;
-      ctx.fillRect(i.x * scale - 1.5, i.z * scale - 1.5, 3, 3);
+      const ls = 2.5 * unit;
+      ctx.fillRect(i.x * scale - ls / 2, i.z * scale - ls / 2, ls, ls);
     }
-    // jogador (seta com rotação do yaw) — Task 62: aponta a direção de mira
+    ctx.restore();
+    // ---- camada fixa do radar (centro = jogador) ----
+    // KR do resgate: no lugar real se couber, senão colado na borda
+    {
+      let kx = (zone.x - p.x) * scale, ky = (zone.z - p.z) * scale;
+      const maxR = size / 2 - 14 * unit;
+      const d = Math.hypot(kx, ky);
+      const clamped = d > maxR;
+      if (clamped) { kx = kx / d * maxR; ky = ky / d * maxR; }
+      this.#drawKrMarker(ctx, kx, ky, Math.max(zone.padRadius * scale, 9 * unit), zone.color);
+      if (clamped) {
+        const ind = { dirX: kx / maxR, dirZ: ky / maxR, distanceM: Math.hypot(zone.x - p.x, zone.z - p.z) };
+        // chip deslocado p/ dentro, sem cobrir o emblema
+        ind.dirX *= 0.72; ind.dirZ *= 0.72;
+        this.#drawPerimeterChip(ctx, size, unit, ind, 'KR', zone.color);
+      }
+    }
+    // chips de perímetro fora da janela: direção + distância (Lucas
+    // 2026-12-21) — zona segura, alvo (se difere) e mundo
+    const zoneInd = minimapCircleIndicator(p, s.ring, s.ring.radius, viewM);
+    if (!zoneInd.visible) this.#drawPerimeterChip(ctx, size, unit, zoneInd, 'ZONA', '#c8ff3d');
+    if (Math.abs(s.ring.target - s.ring.radius) > 1) {
+      const targetInd = minimapCircleIndicator(p, s.ring, s.ring.target, viewM);
+      if (!targetInd.visible) this.#drawPerimeterChip(ctx, size, unit, targetInd, 'ALVO', '#ff6b2c');
+    }
+    const worldInd = minimapSquareIndicator(p, half, viewM);
+    if (!worldInd.visible) this.#drawPerimeterChip(ctx, size, unit, worldInd, 'MUNDO', '#e8e3d5');
+    // anel de alcance do radar (borda da janela)
+    ctx.strokeStyle = 'rgba(200,255,61,.35)'; ctx.lineWidth = unit;
+    ctx.beginPath(); ctx.arc(0, 0, size / 2 - unit, 0, 7); ctx.stroke();
+    // jogador FIXO no centro (0,0) — seta grande com halo e contorno,
+    // legível a 72 px; aponta a direção de mira (Task 62)
     ctx.save();
-    ctx.translate(p.x * scale, p.z * scale);
+    ctx.beginPath(); ctx.arc(0, 0, 10 * unit, 0, 7);
+    ctx.fillStyle = 'rgba(10,10,16,.45)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,210,138,.55)'; ctx.lineWidth = unit; ctx.stroke();
     ctx.rotate(-p.yaw);
     ctx.fillStyle = '#ffd28a';
+    ctx.strokeStyle = 'rgba(10,10,16,.9)'; ctx.lineWidth = 1.4 * unit;
     ctx.beginPath();
-    ctx.moveTo(0, -6); ctx.lineTo(4.5, 5); ctx.lineTo(0, 2.5); ctx.lineTo(-4.5, 5);
-    ctx.closePath(); ctx.fill();
+    ctx.moveTo(0, -8 * unit); ctx.lineTo(5.5 * unit, 6 * unit);
+    ctx.lineTo(0, 3 * unit); ctx.lineTo(-5.5 * unit, 6 * unit);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.restore();
+    ctx.beginPath(); ctx.arc(0, 0, 1.8 * unit, 0, 7);
+    ctx.fillStyle = '#fff'; ctx.fill();
     ctx.restore();
   }
 
