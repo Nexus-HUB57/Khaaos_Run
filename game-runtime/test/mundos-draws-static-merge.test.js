@@ -41,28 +41,31 @@ if (typeof globalThis.document === 'undefined') {
 // realocada, dressing/props não nascem dentro de casca/porta e a
 // circulação garante o loot — baseline pré-fusão remedido na mesma seed
 // (draws/tris iguais ou menores nos 4 mundos); tetos Fase 11 intactos.
+// Remedido 2026-12-21 (CIGKV sem Roblox + arsenal esculpido): arbusto
+// redondo 400→180 tris derruba CIGKV/Ckesalth/Arukheea; Priadus sobe
+// (arbusto detail0 100→120 + arma esculpida), tetos Fase 11 intactos.
 // Remedido 2026-12-21: fauna reconstruida em tubo (veredito Lucas),
 // dentro dos tetos Fase 11 sem re-pin.
 const BASELINE = {
   CIGKV: {
-    low: { draws: 1799, tris: 171149, savedMin: 90 },
-    medium: { draws: 1867, tris: 203171, savedMin: 90 },
-    high: { draws: 1901, tris: 219453, savedMin: 90 },
+    low: { draws: 1799, tris: 166749, savedMin: 90 },
+    medium: { draws: 1867, tris: 196571, savedMin: 90 },
+    high: { draws: 1901, tris: 210653, savedMin: 90 },
   },
   Priadus: {
-    low: { draws: 1617, tris: 256407, savedMin: 300 },
-    medium: { draws: 1754, tris: 342772, savedMin: 320 },
-    high: { draws: 1826, tris: 408073, savedMin: 330 },
+    low: { draws: 1617, tris: 258307, savedMin: 300 },
+    medium: { draws: 1754, tris: 345632, savedMin: 320 },
+    high: { draws: 1826, tris: 411873, savedMin: 330 },
   },
   Ckesalth: {
-    low: { draws: 1632, tris: 115869, savedMin: 500 },
-    medium: { draws: 1714, tris: 142413, savedMin: 520 },
-    high: { draws: 1756, tris: 155111, savedMin: 530 },
+    low: { draws: 1632, tris: 111469, savedMin: 500 },
+    medium: { draws: 1714, tris: 135813, savedMin: 520 },
+    high: { draws: 1756, tris: 146311, savedMin: 530 },
   },
   Arukheea: {
-    low: { draws: 1612, tris: 136377, savedMin: 430 },
-    medium: { draws: 1727, tris: 179997, savedMin: 450 },
-    high: { draws: 1775, tris: 206143, savedMin: 460 },
+    low: { draws: 1612, tris: 131977, savedMin: 430 },
+    medium: { draws: 1727, tris: 173397, savedMin: 450 },
+    high: { draws: 1775, tris: 197343, savedMin: 460 },
   },
 };
 
