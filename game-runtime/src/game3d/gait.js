@@ -56,7 +56,7 @@ export function speedNormFromMps(mps) {
 
 // estado inicial da passada de um ator (px/pz nulos → primeira amostra só
 // ancora a referência, sem gerar deslocamento fantasma)
-export const newGait = () => ({ phase: 0, speed: 0, px: null, pz: null, events: [] });
+export const newGait = () => ({ phase: 0, speed: 0, px: null, pz: null, events: [], moveYaw: null });
 
 /**
  * Avança a passada pelo DESLOCAMENTO REAL do avatar (frame a frame).
@@ -74,13 +74,21 @@ export function advanceGait(state, { x = 0, z = 0, dt = 1 / 60, teleportMps = TE
     return state;
   }
   const dtn = Math.max(1e-3, dt);
-  const dist = Math.hypot(x - state.px, z - state.pz);
+  const dx = x - state.px, dz = z - state.pz;
+  const dist = Math.hypot(dx, dz);
   const v = dist / dtn;
   state.px = x; state.pz = z;
   if (v > teleportMps) {                     // teleporte/respawn: fase intacta
+    state.moveYaw = null;
     state.events = EMPTY_GAIT_EVENTS;
     return state;
   }
+  // Direção REAL do deslocamento na convenção do modelo (olha −Z local:
+  // frente = (−sin yaw, −cos yaw) → yaw = atan2(−dx, −dz)). É o que o
+  // corpo encara correndo sem mirar (Lucas 2026-12-21: strafe andava de
+  // lado porque o corpo só encarava a mira). Deslocamento ínfimo não
+  // redefine direção — ruído de interpolação não gira o avatar.
+  if (dist > 1e-4) state.moveYaw = Math.atan2(-dx, -dz);
   const prev = state.phase;
   const snInst = speedNormFromMps(v);
   // Escala anatômica compartilha o relógio entre animação, heel strikes e áudio.
@@ -160,6 +168,47 @@ export function angleLerp(a, b, t) {
   if (d > Math.PI) d -= TAU;
   if (d < -Math.PI) d += TAU;
   return a + d * Math.min(1, Math.max(0, t));
+}
+
+// ---------- corpo × movimento + balanço dos braços (Lucas, 2026-12-21) ----------
+// Veredito G100 BUILD c66b500: "quando corre para o lado, o avatar anda
+// de lado e não vira na direção correta" + "balanço dos braços mais real
+// e sincronizado". Causa: rotation.y = yaw da mira sempre, e armSwing
+// ~0 armado. Gramática de combate (visual apenas — sim/mira intactas):
+//   · sem mirar/atirar e em movimento: corpo vira p/ a direção real do
+//     deslocamento (moveYaw da passada), passada coerente com o rumo;
+//   · mirando (ADS) ou atirando: corpo segue a mira e o strafe vira
+//     passada lateral/diagonal de verdade;
+//   · parado: corpo na mira, nunca gira sozinho.
+// Giro com constante de tempo própria (independente de FPS), arco curto.
+export function bodyYawStep(prevYaw, { aimYaw = 0, moveYaw = null, speedNorm = 0, aiming = false, dt = 1 / 60 } = {}) {
+  const prev = Number.isFinite(prevYaw) ? prevYaw : aimYaw;
+  const moving = speedNorm > .12 && Number.isFinite(moveYaw);
+  const target = (!aiming && moving) ? moveYaw : aimYaw;
+  return angleLerp(prev, target, 1 - Math.exp(-10 * Math.max(1e-3, dt)));
+}
+
+// Balanço REAL dos braços travado na fase da passada: ombros em
+// contrafase com a pelve/pernas (braço direito avança quando a perna
+// esquerda avança — swing das pernas é sin(PH) em entities3d), cotovelos
+// com atraso natural (fase deslocada). Amplitude cresce com a velocidade
+// e com o sprint (arma baixa libera o balanço), encolhe mirando (ADS
+// firma a arma) e zera parado — sem balanço fantasma no idle.
+export function armSwingForGait({ phase = 0, speedNorm = 0, ads = false, sprintK = 0, crouch = false, prone = false } = {}) {
+  const ph = Number.isFinite(phase) ? phase : 0;
+  const sn = Math.max(0, Math.min(1.25, Number.isFinite(speedNorm) ? speedNorm : 0));
+  if (sn <= .02 || prone) return { shoulderR: 0, shoulderL: 0, elbowR: 0, elbowL: 0 };
+  const sk = Math.max(0, Math.min(1, sprintK || 0));
+  let amp = .11 * sn + .12 * sk * sn;          // sprint: até ~.29 rad de ombro
+  if (ads) amp *= .12;                          // mirando: arma firme
+  if (crouch) amp *= .55;                      // agachado: balanço curto
+  const s = Math.sin(ph);
+  return {
+    shoulderR: -amp * s,                       // contrafase c/ perna direita
+    shoulderL: amp * s * .82,                  // suporte apoia a arma: balança menos
+    elbowR: amp * .45 * Math.sin(ph - .55),    // cotovelo atrasa o ombro
+    elbowL: amp * .38 * Math.sin(ph + Math.PI - .55),
+  };
 }
 
 // ---------- vault + mantle: pose humanizada (Lucas, 2026-12-14) ----------

@@ -56,8 +56,8 @@ test('paisagem touch: layout próprio, cluster de comandos cabe em 360px', () =>
   const big = num(declIn(land, '.tbtn.big', 'height'));
   const clusterH = colPx + big + fire + gap * 2;
   assert.ok(bottom + clusterH <= 360 - 44, `cluster (${bottom}+${clusterH}) abaixo da topbar em 360px`);
-  // minimapa sai do lado dos comandos (vai p/ esquerda, padrão FreeFire)
-  assert.equal(declIn(land, '.map-corner', 'right'), 'auto');
+  // mapa redondo à direita c/ ícones ao entorno (Lucas 2026-12-21)
+  assert.equal(declIn(land, '.map-corner', 'left'), 'auto');
   assert.ok(num(declIn(land, '.minimap-frame canvas', 'width')) <= 96, 'minimapa compacto');
   // duplicações somem: chips do painel da arma e faixas laterais
   assert.match(land, /\.weapon-panel \.throwables-row, \.weapon-panel \.ability-chip \{ display: none; \}/);

@@ -200,7 +200,7 @@ export const HUMAN_GAIT = Object.freeze({
   hipsLiftAmp: .022,     // m  — elevação no meio-de-apoio (nunca desce do bind)
   hipsLiftRun: .014,     // m  — extra no regime de corrida (voo)
   counterGain: 1.4,      // ombros contra-rodam ~1.4× a pelve
-  armSwingAmp: .10,      // rad — reforço do balanço de braços (SÓ desarmado)
+  armSwingAmp: .22,      // rad — balanço real dos braços (Lucas 2026-12-21; armado balança reduzido, nunca zero)
   runLeanAmp: .10,       // rad — inclinação de cruzeiro do tronco na corrida
   runLeanFrom: .75,      // speedNorm onde a postura de corrida começa
   runHeadComp: .06,      // rad — cabeça compensa (olhar permanece nível)
@@ -229,8 +229,8 @@ export function humanGaitPose({ phase = 0, sn = 0, t = 0, locomotion = 0, armed 
   const runK = smoothstep(HUMAN_GAIT.runLeanFrom, 1.25, S);      // acelera/freia sem quina
   const runGate = Math.min(1, loc / .5);                              // postura só em locomoção real
   const liftAmp = HUMAN_GAIT.hipsLiftAmp + HUMAN_GAIT.hipsLiftRun * runK;
-  const elbowFlexL = armed ? 0 : (HUMAN_GAIT.elbowFlexAmp + HUMAN_GAIT.elbowFlexWave * (.5 + .5 * Math.sin(ph + .6))) * loc;
-  const elbowFlexR = armed ? 0 : (HUMAN_GAIT.elbowFlexAmp + HUMAN_GAIT.elbowFlexWave * (.5 + .5 * Math.sin(ph - .6))) * loc;
+  const elbowFlexL = (armed ? .45 : 1) * (HUMAN_GAIT.elbowFlexAmp + HUMAN_GAIT.elbowFlexWave * (.5 + .5 * Math.sin(ph + .6))) * loc;
+  const elbowFlexR = (armed ? .45 : 1) * (HUMAN_GAIT.elbowFlexAmp + HUMAN_GAIT.elbowFlexWave * (.5 + .5 * Math.sin(ph - .6))) * loc;
   // máxima no meio-de-apoio (fase 0/π), zero nos contatos de calcanhar (π/2, 3π/2):
   // o corpo SOBE sobre o apoio e nunca afunda abaixo do bind (pés nunca enterram).
   const hipsLift = liftAmp * (0.5 + 0.5 * Math.cos(2 * ph)) * loc;
@@ -242,14 +242,15 @@ export function humanGaitPose({ phase = 0, sn = 0, t = 0, locomotion = 0, armed 
     spineYaw: (-hipsYaw * HUMAN_GAIT.counterGain) || 0,     // ombros em oposição à pelve
     runLean: (HUMAN_GAIT.runLeanAmp * runK * runGate) || 0,
     runHeadComp: (-HUMAN_GAIT.runHeadComp * runK * runGate) || 0,
-    // balanço reforçado em oposição às pernas (braço esquerdo ↔ perna direita);
-    // desarmado apenas — com arma, weldWeaponToHand/poseWeaponReady comandam.
-    armSwingL: armed ? 0 : (-HUMAN_GAIT.armSwingAmp * Math.sin(ph) * loc) || 0,
-    armSwingR: armed ? 0 : (HUMAN_GAIT.armSwingAmp * Math.sin(ph) * loc) || 0,
+    // balanço real em oposição às pernas (braço esquerdo ↔ perna direita),
+    // travado na fase da passada. Armado balança reduzido (a arma acompanha
+    // a mão soldada) — zero armado lia como robô (Lucas 2026-12-21).
+    armSwingL: ((armed ? .5 : 1) * -HUMAN_GAIT.armSwingAmp * Math.sin(ph) * loc) || 0,
+    armSwingR: ((armed ? .5 : 1) * HUMAN_GAIT.armSwingAmp * Math.sin(ph) * loc) || 0,
     elbowFlexL: elbowFlexL || 0,
     elbowFlexR: elbowFlexR || 0,
-    wristLagL: armed ? 0 : (-HUMAN_GAIT.wristLagAmp * Math.sin(ph - .2) * loc) || 0,
-    wristLagR: armed ? 0 : (HUMAN_GAIT.wristLagAmp * Math.sin(ph + .2) * loc) || 0,
+    wristLagL: (armed ? .45 : 1) * (-HUMAN_GAIT.wristLagAmp * Math.sin(ph - .2) * loc) || 0,
+    wristLagR: (armed ? .45 : 1) * (HUMAN_GAIT.wristLagAmp * Math.sin(ph + .2) * loc) || 0,
     idleSway: ((1 - loc) * HUMAN_GAIT.idleSwayAmp * Math.sin(T * .55 + idleOffset)) || 0,
     idleHips: ((1 - loc) * HUMAN_GAIT.idleHipsAmp * Math.sin(T * .4 + idleOffset * 1.37)) || 0,
   };

@@ -70,9 +70,11 @@ test('fauna CIGKV: vida também no vale e nos setores, sem inventar espécie', (
 test('HUD Packbag: essenciais na tela, resto no pop-up por categoria', () => {
   const html = read('../index.html');
   const actions = html.slice(html.indexOf('class="touch-actions"'), html.indexOf('</div>', html.indexOf('class="touch-actions"')));
-  for (const key of ['ads', 'jump', 'fire', 'interact', 'sprint']) {
+  for (const key of ['ads', 'jump', 'fire', 'sprint']) { // sem Recolher (Lucas 2026-12-21)
     assert.match(actions, new RegExp(`data-key="${key}"`), `essencial ${key} sempre visível`);
   }
+  assert.doesNotMatch(actions, /data-key="interact"/, 'Recolher fora do cluster (Lucas 2026-12-21)');
+  assert.match(html, /id="interactPrompt"/, 'aviso contextual de tocar na tela é o pegar');
   assert.match(actions, /id="postureBtn"/, 'postura sempre visível');
   assert.match(actions, /id="packbagBtn"/, 'botão Packbag sempre visível');
   for (const key of ['eat', 'drink', 'reload', 'ability', 'medkit', 'throw', 'gloo']) {

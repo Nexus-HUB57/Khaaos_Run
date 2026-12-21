@@ -78,13 +78,12 @@ test('T68 · gates: parado (locomotion 0) zera TODOS os termos de marcha e mant�
   assert.ok(Math.abs(p.idleSway) > 0, `idleSway vivo (${p.idleSway.toFixed(4)})`);
   assert.ok(Math.abs(p.idleSway) <= HUMAN_GAIT.idleSwayAmp + EPS, 'sway dentro do teto');
 });
-test('T68 · arma soldada → braços pertencem ao grip (swing zero em qualquer fase)', () => {
+test('T68 · arma soldada → balanço reduzido sincronizado (Lucas 2026-12-21, nunca zero)', () => {
   for (const ph of [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2]) {
     const p = humanGaitPose({ phase: ph, sn: .6, t: 0, locomotion: 1, armed: true });
-    assert.equal(p.armSwingL, 0, `armSwingL fase ${ph}`);
-    assert.equal(p.armSwingR, 0, `armSwingR fase ${ph}`);
-    assert.equal(p.elbowFlexL, 0, `elbowFlexL fase ${ph}`);
-    assert.equal(p.wristLagR, 0, `wristLagR fase ${ph}`);
+    const u = humanGaitPose({ phase: ph, sn: .6, t: 0, locomotion: 1, armed: false });
+    assert.ok(Math.abs(p.armSwingL) <= Math.abs(u.armSwingL) + EPS, `armado ≤ desarmado fase ${ph}`);
+    assert.ok(Math.abs(p.elbowFlexL) <= Math.abs(u.elbowFlexL) + EPS, `cotovelo armado reduzido fase ${ph}`);
   }
   const pu = humanGaitPose({ phase: Math.PI / 2, sn: .6, t: 0, locomotion: 1, armed: false });
   assert.ok(Math.abs(pu.armSwingL) > 0, 'desarmado balança');
@@ -280,9 +279,9 @@ test('T68 · integração: agachado a camada pula (poseCrouch comanda o quadril)
   assert.equal(yawOf(e.bones.hips), 0, 'sem yaw de camada humana agachado');
   assert.ok(e.bones.hips.position.y < 0, 'crouch desce o quadril (contrato próprio)');
 });
-test('T68 · integração: arma soldada não recebe swing nos braços', () => {
+test('T68 · integração: arma soldada recebe swing reduzido nos braços', () => {
   const e = fakeAnimatedEntry();
   const q0 = e.bones.leftarm.quaternion.clone();
   animateHumanoid(e, { t: 0, speedNorm: .6, phase: .9, armed: true, dt: 1 / 60 });
-  assert.ok(q0.angleTo(e.bones.leftarm.quaternion) < 1e-12, 'braço esquerdo intocado pelo swing');
+  assert.ok(q0.angleTo(e.bones.leftarm.quaternion) > 1e-4, 'braço esquerdo balança armado (Lucas 2026-12-21)');
 });

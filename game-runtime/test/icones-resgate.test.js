@@ -27,9 +27,9 @@ test('botões touch: família SVG única, sem emoji infantilizado (fogo mantido)
   assert.match(touch, /data-key="fire"[^>]*><span class="ticon">🔥<\/span>/);
   // Cada botão (essenciais + Packbag) carrega um ícone SVG próprio.
   const botoes = [...touch.matchAll(/<button class="tbtn[^"]*"[^>]*>(.*?)<\/button>/g)];
-  assert.ok(botoes.length >= 15, `botões encontrados: ${botoes.length}`);
+  assert.ok(botoes.length >= 14, `botões encontrados: ${botoes.length}`); // 15 − Recolher (Lucas 2026-12-21)
   for (const [, inner] of botoes) {
-    if (inner.includes('🔥')) continue;
+    if (inner.includes('🔥') || inner.includes('&gt;&gt;&gt;')) continue; // fogo aprovado + >>> do Lucas (2026-12-21)
     assert.match(inner, /<svg class="kr-icon"/, `botão sem ícone SVG: ${inner.slice(0, 80)}`);
   }
   // Postura: 3 silhuetas próprias (em pé/agachado/deitado), trocadas pelo HUD.

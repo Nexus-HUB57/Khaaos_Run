@@ -171,7 +171,7 @@ test('movimento secundário: roll de passada, transferência de peso e micro-olh
   assert.ok(glance.size > 40, `micro-olhar varre no idle (${glance.size} ângulos)`);
 });
 
-test('braços sob regime de arma: oscilação micro na corrida (sem swing macro)', () => {
+test('braços sob regime de arma: balanço real sincronizado sem abandonar a arma (Lucas 2026-12-21)', () => {
   const { parts } = createOperative({ variant: 'onith' });
   const aim = .10; // Task 62 — regime de tiro: ombro direito à frente (aBase)
   let min = Infinity, max = -Infinity;
@@ -180,7 +180,7 @@ test('braços sob regime de arma: oscilação micro na corrida (sem swing macro)
     const x = parts.armR.shoulder.rotation.x;
     min = Math.min(min, x); max = Math.max(max, x);
   }
-  assert.ok(max - min < .16, `braço oscila ${(max - min).toFixed(3)} rad por passada (< .16 — segura a arma)`);
+  assert.ok(max - min > .12 && max - min < .30, `braço oscila ${(max - min).toFixed(3)} rad por passada (real, sem largar a arma)`);
   assert.ok(Math.abs(max - aim) < .32 && Math.abs(min - aim) < .32, 'braço nunca abandona a pose de tiro');
 });
 
