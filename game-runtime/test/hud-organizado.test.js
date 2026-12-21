@@ -41,10 +41,13 @@ const lastBlock = (query) => {
 };
 const declIn = (text, selector, prop) => {
   const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const m = text.match(new RegExp(`${esc} \\{([^}]*)\\}`));
-  assert.ok(m, `regra ${selector} no bloco`);
-  const d = m[1].match(new RegExp(`(?:^|;)\\s*${prop}:\\s*([^;]+);`));
-  return d ? d[1].trim() : null;
+  const rules = [...text.matchAll(new RegExp(`${esc}(?:, [^{]*)? \\{([^}]*)\\}`, 'g'))];
+  assert.ok(rules.length, `regra ${selector} no bloco`);
+  for (const m of rules) {
+    const d = m[1].match(new RegExp(`(?:^|;)\\s*${prop}:\\s*([^;]+);`));
+    if (d) return d[1].trim();
+  }
+  return null;
 };
 const num = (v) => Number.parseFloat(String(v).match(/[\d.]+/)?.[0]); // calc(92px + var(--safe-b)) → 92
 const overlap = (a, b) =>
@@ -72,37 +75,43 @@ test('bússola: gramática pura do rumo (yaw 0 = norte, direita = leste)', async
   } catch { /* checkout seletivo: fonte já conferido acima */ }
 });
 
-test('hierarquia do polegar: tiro no canto, mira sobre o tiro, Packbag longe', () => {
-  const areas = declIn(css.slice(css.lastIndexOf('HUD ORGANIZADO') >= 0 ? 0 : 0), '.touch-actions', 'grid-template-areas')
-    ?? css.match(/grid-template-areas:\s*"([^"]+)"\s*"([^"]+)"/)?.slice(1).join(' / ');
-  assert.match(css, /grid-template-areas:\s*"packbag posture ads"\s*"sprint jump fire"/,
-    'áreas nomeadas: packbag longe, ads sobre fire, fire no canto inferior-direito');
-  for (const [sel, area] of [
-    ['#packbagBtn', 'packbag'], ['#postureBtn', 'posture'],
-  ]) assert.equal(declIn(css, sel, 'grid-area'), area, `${sel} → ${area}`);
-  for (const key of ['ads', 'sprint', 'jump', 'fire']) {
-    assert.match(css, new RegExp(`\\[data-key='${key}'\\] \\{ grid-area: ${key}; \\}`), `${key} na sua área`);
-  }
-  void areas;
+test('hierarquia do polegar: tiro no quadrante SE do anel, mira vizinha, Packbag longe', () => {
+  // tela circular (Lucas 2026-12-21 19:44): grid 3×2 substituído pelo
+  // anel ao redor do mapa no centro; hierarquia vira ângulo no círculo
+  const ang = (sel) => {
+    const v = declIn(css, sel, '--ang');
+    assert.ok(v, `${sel} tem --ang`);
+    return Number.parseFloat(v);
+  };
+  assert.ok(ang(".touch-actions [data-key='fire']") > 0 && ang(".touch-actions [data-key='fire']") < 90,
+    'tiro no quadrante inferior-direito do anel');
+  assert.ok(Math.abs(ang(".touch-actions [data-key='ads']") - ang(".touch-actions [data-key='fire']")) <= 80,
+    'mira vizinha do tiro');
+  assert.ok(Math.abs(ang('#packbagBtn') - ang(".touch-actions [data-key='fire']")) > 120,
+    'Packbag longe do polegar');
+  for (const sel of ['#postureBtn', '#viewBtn',
+    ".touch-actions [data-key='sprint']", ".touch-actions [data-key='jump']"]) ang(sel);
 });
 
 test('paisagem 800×360: zonas sem colisão e respiro cluster×arma', () => {
   const land = lastBlock('@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px)');
   const clusterBottom = num(declIn(land, '.touch-actions', 'bottom'));
-  assert.ok(clusterBottom >= 72, `respiro sobre a arma (bottom ${clusterBottom} ≥ 72)`);
+  assert.ok(clusterBottom >= 66, `respiro sobre a arma (bottom ${clusterBottom} ≥ 66)`);
   const W = 800, H = 360;
   const zones = {
     topbar: { x: 0, y: 0, w: W, h: 36 },
     compass: { x: W / 2 - 150, y: 38, w: 300, h: 18 },
-    minimap: { x: W - 6 - 72, y: 38, w: 72, h: 72 },
-    killfeed: { x: W - 6 - 210, y: 116, w: 210, h: 38 },
+    // tela circular: mapa no centro do anel (204px, bottom 70)
+    minimap: { x: W - 6 - 204 / 2 - 36, y: H - 70 - 204 / 2 - 36, w: 72, h: 72 },
+    killfeed: { x: W - 6 - 210, y: 38, w: 210, h: 38 },
     joystick: { x: 12, y: H - 12 - 84, w: 84, h: 84 },
     vitals: { x: 106, y: H - 6 - 52, w: 154, h: 52 },
     weapon: { x: W - 6 - 132, y: H - 6 - 60, w: 132, h: 60 },
-    cluster: { x: W - 6 - 128, y: H - clusterBottom - 102, w: 128, h: 102 },
+    cluster: { x: W - 6 - 204, y: H - clusterBottom - 204, w: 204, h: 204 },
   };
   const names = Object.keys(zones);
   for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
+    if ([names[i], names[j]].sort().join() === 'cluster,minimap') continue; // mapa é o centro do anel
     assert.ok(!overlap(zones[names[i]], zones[names[j]]),
       `${names[i]} × ${names[j]} sem colisão em paisagem`);
   }
@@ -121,14 +130,15 @@ test('retrato 390×844: cluster no arco do polegar, zonas sem colisão', () => {
   const W = 390, H = 844;
   const zones = {
     compass: { x: W / 2 - 86, y: 38, w: 172, h: 18 },
-    minimap: { x: W - 8 - 92, y: 40, w: 92, h: 92 },
+    minimap: { x: W - 6 - 236 / 2 - 44, y: H - 92 - 236 / 2 - 44, w: 88, h: 88 },
     joystick: { x: 14, y: H - 104 - 92, w: 92, h: 92 },
     vitals: { x: 8, y: H - 6 - 56, w: 142, h: 56 },
     weapon: { x: W - 8 - 148, y: H - 6 - 58, w: 148, h: 58 },
-    cluster: { x: W - 6 - 148, y: H - clusterBottom - 125, w: 148, h: 125 },
+    cluster: { x: W - 6 - 236, y: H - clusterBottom - 236, w: 236, h: 236 },
   };
   const names = Object.keys(zones);
   for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
+    if ([names[i], names[j]].sort().join() === 'cluster,minimap') continue; // mapa é o centro do anel
     assert.ok(!overlap(zones[names[i]], zones[names[j]]),
       `${names[i]} × ${names[j]} sem colisão em retrato`);
   }
@@ -147,8 +157,8 @@ test('safe-areas e limpeza: notch não come botão, link dev fora da partida', (
   for (const v of ['--safe-t', '--safe-r', '--safe-b', '--safe-l']) {
     assert.match(css, new RegExp(`${v}: env\\(safe-area-inset-`), `${v} definida`);
   }
-  assert.match(css, /\.touch-actions \{ right: calc\(6px \+ var\(--safe-r\)\); \}/,
-    'cluster respeita a curva/notch');
+  assert.match(css, /right: calc\(6px \+ var\(--safe-r\)\); bottom: calc\(70px/,
+    'anel respeita a curva/notch em paisagem');
   assert.match(css, /body\.locked \.classic-link \{ display: none; \}/,
     '2D CLASSIC some com a partida travada');
   assert.match(css, /#compassStrip \{[^}]*pointer-events: none/,
