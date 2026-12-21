@@ -12,7 +12,7 @@ import { buildScene, createRingWall, applyGltfProps, applyNightness, tickVegetat
 import { nightnessFor } from './skyPhase.js';
 import { createOperative, createFirstPersonRig, createWeaponModel, animateOperative, attachWeapon, createLootMesh, createParachute, createFragMesh, createGlooMesh, poseFirstPersonHands, SKIN_TONES, VEST_COLORS_FALLBACK } from './entities3d.js';
 import { resolveViewMode, VIEW_STORAGE_KEY } from './viewmode.js';
-import { newGait, advanceGait } from './gait.js'; // Fase 42 — passada travada em distância
+import { newGait, advanceGait, bodyYawStep } from './gait.js'; // Fase 42 — passada travada em distância
 import { botPan } from './footsteps3d.js'; // Task 69 — pan espacial dos passos dos bots
 import { CULL, cullRadiusFor, cullEffectiveDist, propagateNoCull, cullDecide, cameraBlockDistance } from './cull3d.js'; // Task 70/71 — culling por distância (bounding sphere)
 import { applyOperativeGear } from './gear3d.js'; // Fase 28 — equipamento vira silhueta
@@ -197,6 +197,7 @@ export class Game3D {
     this.hud.onWeaponTap = () => this.tapWeaponPanel();
     this.hud.onFlashlightTap = () => this.toggleFlashlight(); // lanterna do Packbag
     this.hud.setPostureUI(this.postureButton.posture);
+    this.hud.setViewUI?.(this.viewMode); // botão 1ª pessoa legível desde o boot
     // Música por mundo (KTD — "Kháirus the Dragon"): volume persistido
     // (KR_AUDIO_MUSIC) + "tocando agora" no HUD. Autoplay: o navegador só
     // permite áudio após gesto do usuário. O primeiro clique OU tecla aquece
@@ -936,6 +937,7 @@ export class Game3D {
     if (this.playerOp?.group) this.playerOp.group.visible = mode !== 'fps';
     if (this.firstPersonRig) this.firstPersonRig.visible = mode === 'fps';
     if (mode === 'tps') { this.camRig.curDist = 4.4; this.camRig.curEye = 1.62; } // re-enquadra
+    this.hud?.setViewUI?.(mode);
     this.hud?.viewToast?.(mode === 'fps' ? 'CÂMERA // PRIMEIRA PESSOA' : 'CÂMERA // AVATAR À FRENTE (3ª PESSOA)');
   }
 
@@ -2023,7 +2025,11 @@ export class Game3D {
     const p = s.player;
     const pg = this.playerOp.group;
     pg.position.set(p.x, p.y, p.z);
-    pg.rotation.y = p.yaw; // Task 62 — modelo olha −Z local = direção de mira (fim do avatar de costas)
+    // Corpo × movimento (Lucas 2026-12-21): sem mirar/atirar o corpo vira
+    // p/ a direção real do deslocamento (strafe não anda mais de lado);
+    // mirando/atirando segue a mira c/ passada lateral. rotation.y é
+    // fechado após advanceGait (moveYaw) — aqui só a mira provisória.
+    pg.rotation.y = this._bodyYaw ?? p.yaw;
     if (!p.alive) {
       // Fase 12 — morte DIRECIONAL: torque oposto ao tiro, quique amortecido e assentamento
       let dfx = this.deathFX.get('player');
@@ -2058,6 +2064,11 @@ export class Game3D {
     // físico do áudio de passos.
     this._gait ??= newGait();
     advanceGait(this._gait, { x: p.x, z: p.z, dt, cadenceScale: strideCadenceScale(this.humanoidPlayerSex) });
+    this._bodyYaw = bodyYawStep(this._bodyYaw ?? p.yaw, {
+      aimYaw: p.yaw, moveYaw: this._gait.moveYaw, speedNorm: this._gait.speed,
+      aiming: !!(p.ads || this.input?.fire || this.hud?.touchState?.fire || p.knocked || !p.alive), dt,
+    });
+    pg.rotation.y = this._bodyYaw;
     if (p.alive && !p.dropPhase && !p.knocked && this.audio) {
       // Task 69 — o strike REAL manda no estéreo (L π/2 → esquerda, R 3π/2 →
       // direita) e o sprint muda o caráter da voz (mais grave/presente/longa).
@@ -2157,7 +2168,7 @@ export class Game3D {
       let headYaw = 0;
       if (this._camDir) {
         const camYaw = Math.atan2(-this._camDir.x, -this._camDir.z); // convenção −Z local (Task 62)
-        let rel = camYaw - p.yaw;
+        let rel = camYaw - (this._bodyYaw ?? p.yaw); // cabeça segue a câmera mesmo c/ corpo virado p/ o movimento
         rel = ((rel + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
         headYaw = headYawClamp(rel);
       }
@@ -2272,7 +2283,7 @@ export class Game3D {
       g.visible = true;
       g.rotation.x = 0; g.rotation.z = 0;
       g.position.set(b.x, b.y, b.z);
-      g.rotation.y = b.yaw; // Task 62 — mesma convenção do jogador (modelo olha −Z local)
+      g.rotation.y = entry.bodyYaw ?? b.yaw; // corpo × movimento (Lucas 2026-12-21), fechado após o gait
       // Fase 7 — caído rasteja (pose própria); de pé anima normal
       // Fase 9 — sombra some com altitude da queda
       // Fase 10 — anima o conjunto de parts do NÍVEL ATIVO do LOD + flinch de dano
@@ -2288,6 +2299,11 @@ export class Game3D {
       if (parts && !entry.frozen) {
         entry.gait ??= newGait();
         advanceGait(entry.gait, { x: b.x, z: b.z, dt, cadenceScale: strideCadenceScale(entry.humanoidSex) });
+        entry.bodyYaw = bodyYawStep(entry.bodyYaw ?? b.yaw, {
+          aimYaw: b.yaw, moveYaw: entry.gait.moveYaw, speedNorm: entry.gait.speed,
+          aiming: !!(b.ads || b.knocked), dt,
+        });
+        g.rotation.y = entry.bodyYaw;
         const gsn = entry.gait.speed;
         // Task 59 — low-ready dos remotos: só oficiais sprintam (hook); estado
         // por ator com a mesma constante de tempo do jogador.
