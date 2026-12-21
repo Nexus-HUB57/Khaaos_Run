@@ -39,11 +39,11 @@ test('deitado é corpo inteiro no chão: cabeça à frente, pés atrás, nada em
   const { op, wp } = settled({ prone: true });
   const head = wp(op.parts.head), hip = wp(op.parts.legL.hip);
   const knee = wp(op.parts.legL.knee), foot = wp(op.parts.legL.foot);
-  assert.ok(hip.y < .4, `quadril deitado baixo (y=${hip.y.toFixed(2)}, antes .84)`);
-  assert.ok(knee.y < .3 && foot.y < .2, 'pernas rentes ao chão, não pilares');
+  assert.ok(hip.y < .45, `quadril deitado baixo sem enterrar (y=${hip.y.toFixed(2)}, antes .84)`);
+  assert.ok(knee.y < .38 && foot.y < .28, 'pernas rentes ao chão sem enterrar, não pilares');
   assert.ok(head.z < -.3 && foot.z > .6, 'corpo em linha: cabeça −Z, pés +Z');
   assert.ok(head.y > foot.y, 'cabeça erguida sobre os cotovelos');
-  assert.ok(op.parts.pelvis.position.y < .4, 'pelve acompanha o corpo');
+  assert.ok(op.parts.pelvis.position.y < .45, 'pelve acompanha o corpo');
 });
 
 test('agachado desce o quadril e mantém o pé no chão', () => {
