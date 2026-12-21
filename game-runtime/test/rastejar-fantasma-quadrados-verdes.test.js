@@ -89,8 +89,8 @@ test('corpo GLB anexado: isento de cull e sem frustum culling do bind pose', () 
 });
 
 test('câmera TPS deitado sobe e recua; em pé/agachado e ADS intactos', () => {
-  assert.deepEqual(tpsProneCamera({ prone: false, ads: false }), { dist: 4.4, lift: 0, lookLift: 0 });
-  assert.deepEqual(tpsProneCamera({ prone: false, ads: true }), { dist: 2.2, lift: 0, lookLift: 0 });
+  assert.deepEqual(tpsProneCamera({ prone: false, ads: false }), { dist: 4.4, lift: 0, lookLift: 0, shoulder: 1 });
+  assert.deepEqual(tpsProneCamera({ prone: false, ads: true }), { dist: 2.2, lift: 0, lookLift: 0, shoulder: 1 });
   const prone = tpsProneCamera({ prone: true, ads: false });
   assert.ok(prone.lift >= .7 && prone.dist > 4.4, `deitado lift=${prone.lift} dist=${prone.dist}`);
   assert.ok(prone.lookLift > 0 && prone.lookLift < prone.lift, 'pitch visual parcial, mira não quebra');
