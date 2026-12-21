@@ -42,10 +42,13 @@ if (typeof globalThis.document === 'undefined') {
 // Atualizado 2026-12-20 (acesso quatro mundos): mesmas guardas de
 // placement/circulação valem p/ Barburhen — baseline remedido na mesma
 // seed (pós-fusão Low 2380 draws, teto intacto).
+// Atualizado 2026-12-21 (fauna reconstruida em tubo, veredito Lucas):
+// tris sobem pela escultura dos animais, dentro dos tetos Fase 11 sem
+// re-pin (Low 246158 < 258000; medium 283263 < 285000).
 const BASELINE = {
-  low: { draws: 2954, tris: 242288 },
-  medium: { draws: 3048, tris: 278775 },
-  high: { draws: 3109, tris: 313071 },
+  low: { draws: 2954, tris: 246158 },
+  medium: { draws: 3048, tris: 283263 },
+  high: { draws: 3109, tris: 318095 },
 };
 
 for (const tier of ['low', 'medium', 'high']) {
