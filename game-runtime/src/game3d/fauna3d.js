@@ -98,7 +98,7 @@ function segmentHitsBox(x0, z0, x1, z1, c) {
 // e contexto — nunca de tamanho. Aprendizado: reconhecimento por escala
 // exagerada destrói o realismo que ele devia provar.
 export const FAUNA_REAL_SIZE = Object.freeze({
-  rat: .45,        // comprimento com cauda
+  rat: .58,        // corpo+cauda (rato grande de cidade fantasma)        // comprimento com cauda
   jackal: 1.1,     // comprimento com cauda (ombro ~.46)
   dog: 1.4,        // pastor-alemão, comprimento com cauda (ombro ~.64)
   seagull: 1.3,    // envergadura
