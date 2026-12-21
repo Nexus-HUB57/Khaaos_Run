@@ -864,7 +864,7 @@ function legF({ thigh = .09, len = .62, color, dark, hind = false, claws = true 
       [-len * .58, -bend, thigh * .42, thigh * .55],
       [-len * .86, -bend * .55, thigh * .34, thigh * .42],
       [-len * .97, -bend * .4, thigh * .36, thigh * .4],
-    ], 6), color, { rx: -Math.PI / 2 }),
+    ], 5), color, { rx: -Math.PI / 2 }),
   ];
   // pata alongada + 3 dedos com garra
   parts.push(fp(sph(thigh * .52, 5, 4), dark,
@@ -1283,7 +1283,7 @@ function buildCanid({ fur, saddle, belly, dark, scale, muzzle, ear, eye, teeth =
     fp(tubeF([
       [-.6, .88, .12, .1], [-.4, .92, .155, .12], [-.1, .91, .135, .115],
       [.2, .92, .145, .125], [.45, .95, .13, .11], [.6, .98, .085, .085],
-    ], 7), saddle),
+    ], 6), saddle),
     // ventre claro recolhido
     fp(tubeF([
       [-.45, .66, .13, .1], [-.1, .63, .145, .11], [.25, .64, .15, .12], [.5, .72, .11, .1],
@@ -1314,7 +1314,7 @@ function buildCanid({ fur, saddle, belly, dark, scale, muzzle, ear, eye, teeth =
       [.14 + muzzle * .8, -.085, .038, .032],
     ], 6), belly),
     // nariz
-    fp(sph(.045, 7, 5), '#14100d', { y: -.005, z: .155 + muzzle, sx: .95, sy: .8, sz: .8 }),
+    fp(sph(.045, 6, 4), '#14100d', { y: -.005, z: .155 + muzzle, sx: .95, sy: .8, sz: .8 }),
     // sobrancelhas claras (leitura de predador a distancia)
       ];
   for (const sd of [-1, 1]) {
@@ -1323,7 +1323,7 @@ function buildCanid({ fur, saddle, belly, dark, scale, muzzle, ear, eye, teeth =
       fp(coneF(.062, ear, 7), saddle, { x: sd * .082, y: .16 + ear * .32, z: -.045, rz: sd * .13, sx: .72 }),
       fp(coneF(.04, ear * .72, 6), '#c98a7d', { x: sd * .082, y: .15 + ear * .3, z: -.018, rz: sd * .13, sx: .6 }),
       // olho ambar + pupila + brilho (o olhar que assombra)
-      fp(sph(.03, 7, 5), eye, { x: sd * .082, y: .055, z: .105 }),
+      fp(sph(.03, 6, 4), eye, { x: sd * .082, y: .055, z: .105 }),
       fp(sph(.016, 6, 4), '#0d0906', { x: sd * .088, y: .058, z: .128, sx: .55, sy: 1.1, sz: .55 }),
     );
     if (teeth) {

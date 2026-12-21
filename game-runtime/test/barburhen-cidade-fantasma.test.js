@@ -158,7 +158,7 @@ test('fauna animada: meshes fundidas/instanciadas e movimento por espécie', () 
 test('chuva ácida: gotas locais com respingo ao redor do spawn', () => {
   const { scene } = buildScene(SEED, 'Barburhen', null, 'low');
   const hz = scene.userData.ambientHazards;
-  assert.deepEqual(hz.plan.emitters.map((e) => e.kind), ['rain', 'rainSplash']);
+  assert.deepEqual(hz.plan.emitters.map((e) => e.kind), ['rain', 'rainSplash', 'acidMist']); // nevoa corrosiva 2026-12-21
   // chuva só na área de risco: jogador fora da Safe Zone p/ este teste
   scene.userData.ringState = { x: 0, z: 0, radius: 380 };
   scene.userData.playerFocus = { x: spawn.x * 1.35, z: spawn.z * 1.35 };
