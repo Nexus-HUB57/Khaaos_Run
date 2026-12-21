@@ -1394,25 +1394,21 @@ body.spectating-remote #hitmarker { display: none !important; }
 }
 body.spectating #compassStrip, body.spectating-remote #compassStrip { display: none; }
 
-/* hierarquia do polegar direito: áreas nomeadas, mesma família visual */
-.touch-actions {
-  grid-template-areas:
-    "packbag posture ads"
-    "sprint jump fire";
-}
-#packbagBtn { grid-area: packbag; }
-#postureBtn { grid-area: posture; }
-.touch-actions [data-key='ads'] { grid-area: ads; }
-.touch-actions [data-key='sprint'] { grid-area: sprint; }
-.touch-actions [data-key='jump'] { grid-area: jump; }
-.touch-actions [data-key='fire'] { grid-area: fire; }
-/* Primeira pessoa ao entorno do mapa redondo (Lucas 2026-12-21): botão
-   redondo branco 75% à esquerda do mapa, lado direito da tela; estado
-   legível (olho 1ª / personagem 3ª + rótulo). */
-#viewBtn {
-  position: fixed; z-index: 25; right: 214px; top: var(--hud-top);
-  width: 46px; height: 46px;
-}
+/* hierarquia do polegar direito: ângulo de cada essencial no anel
+   circular ao redor do mapa (tela circular, Lucas 2026-12-21 19:44;
+   substitui o grid 3×2 — tiro no quadrante inferior-direito, mira
+   vizinha, Packbag/vista longe do polegar). O bloco TELA CIRCULAR
+   no fim do arquivo posiciona; aqui só o ângulo de cada botão. */
+#packbagBtn { --ang: 242deg; }
+#postureBtn { --ang: 192deg; }
+#viewBtn { --ang: 292deg; }
+.touch-actions [data-key='ads'] { --ang: -35deg; }
+.touch-actions [data-key='sprint'] { --ang: 142deg; }
+.touch-actions [data-key='jump'] { --ang: 92deg; }
+.touch-actions [data-key='fire'] { --ang: 40deg; }
+/* Primeira pessoa no anel ao redor do mapa (Lucas 2026-12-21):
+   estado legível (olho 1ª / personagem 3ª + rótulo). */
+#viewBtn { width: 46px; height: 46px; }
 #viewBtn small { display: block; font-size: 6px; }
 .tbtn .ticon.chevrons { font-weight: 800; letter-spacing: -2px; }
 .tbtn .jump-chevrons { font-size: 11px; font-weight: 800; line-height: .8; letter-spacing: 1px; }
@@ -1499,3 +1495,59 @@ body.locked .classic-link { display: none; }
 .qg-card small { color: var(--muted); }
 .oath-text { width: min(620px, 100%); margin: 0; padding: 18px; border-left: 3px solid #42d9de; background: rgba(66,217,222,.07); line-height: 1.65; text-align: left; }
 @media (max-height: 500px) { .platform-screen { justify-content: flex-start; } .platform-logo { width: 108px; } }
+
+/* ---------- TELA CIRCULAR (Lucas, 2026-12-21 19:44 BRT) ----------
+   Foto de referência dele: "no lugar do tiro no meio eu quero o mapa
+   ali e os botões em harmonia ao redor num formato circular".
+   Princípio absorvido, desenho próprio do KR: no toque, o mapa
+   redondo sai do topo e vira o CENTRO do arranjo circular do lado
+   direito; os 7 essenciais (tiro fogo, mira alvo, pulo, correr,
+   postura, Packbag, 1ª/3ª pessoa) vivem em anel ao redor dele,
+   brancos 75%, cada um no seu --ang. Mapa e anel compartilham a
+   MESMA caixa (centro = centro, por construção); o killfeed volta
+   para o topo-direito. Desktop (pointer fino) não muda: mapa no
+   topo, sem cluster touch. Container não captura toque (Task 67):
+   só botões e o mapa capturam; o resto passa p/ o lookPad. */
+@media (pointer: coarse) {
+  .touch-actions, .map-corner {
+    --ring-size: 248px; --ring-r: 94px;
+    width: var(--ring-size); height: var(--ring-size);
+    right: calc(10px + var(--safe-r)); bottom: calc(104px + var(--safe-b));
+    top: auto; left: auto;
+  }
+  .touch-actions { display: block; }
+  .touch-actions .tbtn {
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%) rotate(var(--ang)) translate(var(--ring-r)) rotate(calc(-1 * var(--ang)));
+  }
+  .touch-actions .tbtn.pressed, .touch-actions .tbtn:active {
+    transform: translate(-50%, -50%) rotate(var(--ang)) translate(var(--ring-r)) rotate(calc(-1 * var(--ang))) scale(1.12);
+  }
+  .tbtn.fire { grid-column: auto; }
+  .map-corner { position: fixed; z-index: 19; display: block; pointer-events: none; }
+  .minimap-frame {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    pointer-events: auto;
+  }
+  .minimap-frame canvas { width: 96px; height: 96px; }
+  #killfeed {
+    position: fixed; top: calc(38px + var(--safe-t)); right: calc(6px + var(--safe-r));
+    max-width: min(280px, 44vw);
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .touch-actions, .map-corner {
+    --ring-size: 204px; --ring-r: 74px;
+    right: calc(6px + var(--safe-r)); bottom: calc(70px + var(--safe-b));
+  }
+  .minimap-frame canvas { width: 72px; height: 72px; }
+  #viewBtn { width: 40px; height: 40px; }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .touch-actions, .map-corner {
+    --ring-size: 236px; --ring-r: 88px;
+    right: calc(6px + var(--safe-r)); bottom: calc(92px + var(--safe-b));
+  }
+  .minimap-frame canvas { width: 88px; height: 88px; }
+  #viewBtn { width: 46px; height: 46px; }
+}
