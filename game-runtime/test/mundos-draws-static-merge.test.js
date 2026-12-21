@@ -45,9 +45,9 @@ if (typeof globalThis.document === 'undefined') {
 // dentro dos tetos Fase 11 sem re-pin.
 const BASELINE = {
   CIGKV: {
-    low: { draws: 1799, tris: 172439, savedMin: 90 },
-    medium: { draws: 1867, tris: 204689, savedMin: 90 },
-    high: { draws: 1901, tris: 221115, savedMin: 90 },
+    low: { draws: 1799, tris: 171149, savedMin: 90 },
+    medium: { draws: 1867, tris: 203171, savedMin: 90 },
+    high: { draws: 1901, tris: 219453, savedMin: 90 },
   },
   Priadus: {
     low: { draws: 1617, tris: 256407, savedMin: 300 },
@@ -55,9 +55,9 @@ const BASELINE = {
     high: { draws: 1826, tris: 408073, savedMin: 330 },
   },
   Ckesalth: {
-    low: { draws: 1632, tris: 116019, savedMin: 500 },
-    medium: { draws: 1714, tris: 142563, savedMin: 520 },
-    high: { draws: 1756, tris: 155291, savedMin: 530 },
+    low: { draws: 1632, tris: 115869, savedMin: 500 },
+    medium: { draws: 1714, tris: 142413, savedMin: 520 },
+    high: { draws: 1756, tris: 155111, savedMin: 530 },
   },
   Arukheea: {
     low: { draws: 1612, tris: 135561, savedMin: 430 },

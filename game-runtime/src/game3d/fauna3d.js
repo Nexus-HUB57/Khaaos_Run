@@ -897,16 +897,14 @@ function buildRat(rng) {
       [-.06, .01, .055, .06], [0, .025, .075, .08], [.07, .01, .06, .062],
       [.14, -.01, .038, .042], [.2, -.025, .018, .022],
     ], 6), fur),
-    fp(sph(.02, 6, 4), pink, { y: -.02, z: .205, sx: .9, sy: .75, sz: .8 }),
+    fp(sph(.02, 5, 4), pink, { y: -.02, z: .205, sx: .9, sy: .75, sz: .8 }),
   ];
   for (const sd of [-1, 1]) {
     hp.push(
-      fp(coneF(.038, .075, 6), fur, { x: sd * .058, y: .085, z: -.02, rz: sd * .25, sx: .45 }),
-      fp(coneF(.026, .055, 5), pink, { x: sd * .06, y: .08, z: -.005, rz: sd * .25, sx: .35 }),
-      fp(sph(.021, 6, 4), '#c46a1b', { x: sd * .052, y: .04, z: .055 }),
-      fp(sph(.006, 5, 4), '#fff6e0', { x: sd * .055, y: .052, z: .072 }),
+      fp(coneF(.038, .075, 5), fur, { x: sd * .058, y: .085, z: -.02, rz: sd * .25, sx: .45 }),
+      fp(sph(.021, 5, 4), '#c46a1b', { x: sd * .052, y: .04, z: .055 }),
     );
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 2; i++) {
       hp.push(fp(new THREE.PlaneGeometry(.16, .004), '#d8cbb2',
         { x: sd * .1, y: -.015 + i * .014, z: .17, ry: sd * (.5 + i * .22), rz: sd * -.08 }));
     }
@@ -933,7 +931,7 @@ function buildRat(rng) {
   }
   const tail = new THREE.Group();
   tail.add(fMesh([
-    fp(tubeF([[0, 0, .02, .02], [-.16, -.015, .015, .015], [-.3, -.03, .009, .009], [-.4, -.035, .004, .004]], 5), pink),
+    fp(tubeF([[0, 0, .02, .02], [-.16, -.015, .015, .015], [-.3, -.03, .009, .009], [-.4, -.035, .004, .004]], 4), pink),
   ], FAUNA_SHELL_MAT));
   tail.position.set(0, .12, -.28);
   g.add(tail);
@@ -1040,7 +1038,7 @@ function buildMosquitoSwarm(rng) {
 // dobradas sobre o dorso e fêmur traseiro enorme — salto em arco legível.
 function locustGeometry() {
   return mergeFaunaParts([
-    fp(coneF(.055, .34, 6), '#8a7a3e', { rx: -Math.PI / 2, z: -.03, sx: .85, sy: 1 }),
+    fp(coneF(.055, .34, 5), '#8a7a3e', { rx: -Math.PI / 2, z: -.03, sx: .85, sy: 1 }),
     fp(coneF(.064, .13, 5), '#6e6234', { y: .025, z: .16, rx: -Math.PI / 2 }),
     fp(coneF(.028, .05, 4), '#2e2a16', { x: -.045, y: .055, z: .19 }),
     fp(coneF(.028, .05, 4), '#2e2a16', { x: .045, y: .055, z: .19 }),
@@ -1049,8 +1047,8 @@ function locustGeometry() {
     fp(flatF(.085, .34), '#c9bd8a', { x: -.035, y: .055, z: -.06, ry: .08 }),
     fp(flatF(.085, .34), '#bfb27e', { x: .035, y: .055, z: -.06, ry: -.08 }),
     // fêmur traseiro (a assinatura do gafanhoto) + tíbia fina
-    fp(coneF(.045, .3, 5), '#7a6c36', { x: -.095, y: .015, z: -.04, rx: Math.PI / 2 - .35, rz: .25 }),
-    fp(coneF(.045, .3, 5), '#7a6c36', { x: .095, y: .015, z: -.04, rx: Math.PI / 2 - .35, rz: -.25 }),
+    fp(coneF(.045, .3, 4), '#7a6c36', { x: -.095, y: .015, z: -.04, rx: Math.PI / 2 - .35, rz: .25 }),
+    fp(coneF(.045, .3, 4), '#7a6c36', { x: .095, y: .015, z: -.04, rx: Math.PI / 2 - .35, rz: -.25 }),
     fp(new THREE.PlaneGeometry(.012, .012), '#5d5228', { x: -.13, y: -.07, z: -.16, rx: .5 }),
     fp(new THREE.PlaneGeometry(.012, .012), '#5d5228', { x: .13, y: -.07, z: -.16, rx: .5 }),
     fp(new THREE.PlaneGeometry(.01, .16), '#5d5228', { x: -.06, y: -.08, z: .12, rz: .45 }),

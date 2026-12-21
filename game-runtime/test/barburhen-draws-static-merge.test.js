@@ -44,11 +44,11 @@ if (typeof globalThis.document === 'undefined') {
 // seed (pós-fusão Low 2380 draws, teto intacto).
 // Atualizado 2026-12-21 (fauna reconstruida em tubo, veredito Lucas):
 // tris sobem pela escultura dos animais, dentro dos tetos Fase 11 sem
-// re-pin (Low 246158 < 258000; medium 283263 < 285000).
+// re-pin (Low 244730 < 258000; medium 281577 < 285000).
 const BASELINE = {
-  low: { draws: 2954, tris: 246158 },
-  medium: { draws: 3048, tris: 283263 },
-  high: { draws: 3109, tris: 318095 },
+  low: { draws: 2954, tris: 244730 },
+  medium: { draws: 3048, tris: 281577 },
+  high: { draws: 3109, tris: 316181 },
 };
 
 for (const tier of ['low', 'medium', 'high']) {
