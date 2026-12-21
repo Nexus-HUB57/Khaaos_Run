@@ -132,7 +132,10 @@ export function cameraBlockDistance({ hits = [], len = 0 } = {}) {
 // pouco: o comprimento inteiro do corpo lê na tela. lookLift parcial
 // mantém a mira perto do eixo (pitch visual pequeno, sem quebrar o ADS).
 export function tpsProneCamera({ prone = false, ads = false } = {}) {
-  if (!prone) return { dist: ads ? 2.2 : 4.4, lift: 0, lookLift: 0 };
-  if (ads) return { dist: 3.1, lift: .42, lookLift: .2 };
-  return { dist: 5.3, lift: .88, lookLift: .42 };
+  if (!prone) return { dist: ads ? 2.2 : 4.4, lift: 0, lookLift: 0, shoulder: 1 };
+  // shoulder: fração do offset lateral (.75 m) — deitado o corpo centra
+  // no quadro (retrato estreito jogava o avatar p/ a esquerda e só a
+  // mochila laranja lia: veredito Lucas 2026-12-21 18:54).
+  if (ads) return { dist: 3.0, lift: .52, lookLift: .24, shoulder: .22 };
+  return { dist: 5.0, lift: 1.05, lookLift: .5, shoulder: .32 };
 }
