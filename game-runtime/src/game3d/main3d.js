@@ -10,7 +10,7 @@ import { KhaaosSim3D, WEAPONS3D, DEFAULT_INPUT, WORLD, GLOO, DBNO, DOOR, WINDOW,
 import { doorMaterialOf } from './interiorsPlan.js'; // Fase 26 — material (metal/wood) p/ áudio por kind da estrutura
 import { buildScene, createRingWall, applyGltfProps, applyNightness, tickVegetationWind, sunOffsetFor, shadowAnchorFor, applyShadowFrustum } from './world3d.js';
 import { nightnessFor } from './skyPhase.js';
-import { createOperative, createFirstPersonRig, createWeaponModel, animateOperative, attachWeapon, createLootMesh, createParachute, createFragMesh, createGlooMesh, poseFirstPersonHands, SKIN_TONES, VEST_COLORS_FALLBACK } from './entities3d.js';
+import { createOperative, createFirstPersonRig, createWeaponModel, animateOperative, attachWeapon, createLootMesh, createParachute, createFragMesh, createGlooMesh, poseFirstPersonHands, fitFirstPersonWeapon, SKIN_TONES, VEST_COLORS_FALLBACK } from './entities3d.js';
 import { resolveViewMode, VIEW_STORAGE_KEY } from './viewmode.js';
 import { newGait, advanceGait, bodyYawStep } from './gait.js'; // Fase 42 — passada travada em distância
 import { botPan } from './footsteps3d.js'; // Task 69 — pan espacial dos passos dos bots
@@ -786,8 +786,9 @@ export class Game3D {
       // .17,-.19,-.80): a pistola escura muito perto da câmera lia como um
       // "bloco preto gigante" no canto inferior direito. Ajuste de sensação,
       // a validar ao vivo — o modelo em si é pequeno (0.07×0.12×0.3 m).
-      this.firstPersonWeapon.group.position.set(.17, -.19, -.8);
-      this.firstPersonWeapon.group.rotation.set(-.07, .1, 0);
+      // Solda mão↔grip/apoio (veredito 2026-12-21 "primeira pessoa do
+      // além"): posição deriva do grip na mão, nunca constante solta.
+      fitFirstPersonWeapon(this.firstPersonRig, this.firstPersonWeapon.group, this.sim.player.weapon);
     }
     this.camKick = 0; // recuo visual do disparo (só câmera, não afeta a mira)
     this.initPost();
@@ -2144,8 +2145,7 @@ export class Game3D {
         this.firstPersonWeapon = createWeaponModel(p.weapon, pSkin, { attachments: p.weaponAttachments ?? [], attachmentRarities: p.attachmentRarities ?? [], mythicStage: pStage, mythicColor: pSkinDef?.aura });
         this.firstPersonRig.add(this.firstPersonWeapon.group);
         // Fase 2.1 (item 7) — mesmo afastamento do viewmodel do init (ver acima).
-        this.firstPersonWeapon.group.position.set(.17, -.19, -.8);
-        this.firstPersonWeapon.group.rotation.set(-.07, .1, 0);
+        fitFirstPersonWeapon(this.firstPersonRig, this.firstPersonWeapon.group, p.weapon);
       }
     }
     // Fase 57 — corpo humano REAL do herói (3ª pessoa): locomoção fase-travada
@@ -2526,22 +2526,11 @@ export class Game3D {
       const sprintRaw = (!p.ads && !this.input.fire) ? (this._sk ?? 0) : 0;
       this.fpsSprintK = (this.fpsSprintK ?? 0) + (sprintRaw - (this.fpsSprintK ?? 0)) * Math.min(1, dt * 10);
       const skF = this.fpsSprintK;
-      const arms = this.firstPersonRig.userData.arms;
-      if (arms) {
-        const bL = arms.armL.userData.base, bR = arms.armR.userData.base;
-        arms.armL.rotation.x = bL.x + skF * .3;
-        arms.armR.rotation.x = bR.x + skF * .34;
-        arms.armR.rotation.y = bR.y - skF * .18;
-        arms.armL.rotation.y = bL.y + skF * .1;
-      }
-      if (this.firstPersonWeapon) {
-        const wg = this.firstPersonWeapon.group;
-        const wb = (wg.userData.sprintBase ??= { rx: wg.rotation.x, py: wg.position.y, pz: wg.position.z });
-        wg.rotation.x = wb.rx - skF * .42;
-        wg.rotation.y = skF * .26;
-        wg.position.y = wb.py - skF * .07;
-        wg.position.z = wb.pz + skF * .05;
-      }
+      // Low-ready no RIG inteiro: braços/arma separados quebravam a solda
+      // mão↔grip; girar/descer o conjunto mantém mãos na arma.
+      this.firstPersonRig.rotation.x += -skF * .18;
+      this.firstPersonRig.position.y += -skF * .045;
+      this.firstPersonRig.position.x += skF * .03;
       const hf = this.hitFX.get('player');
       if (hf) {
         const env = (hf.age < .06 ? hf.age / .06 : Math.exp(-(hf.age - .06) / .17)) * hf.power;
@@ -2584,7 +2573,8 @@ export class Game3D {
     const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
     const eye = new THREE.Vector3(p.x, p.y + rig.curEye, p.z);
     const lookAt = eye.clone().addScaledVector(new THREE.Vector3(fx, fy, fz), 40);
-    const shoulder = eye.clone().addScaledVector(new THREE.Vector3(rx, 0, rz), rig.shoulder * (p.ads ? .45 : 1));
+    const shoulderK = 1 + ((proneCam.shoulder ?? 1) - 1) * rig.proneCamK;
+    const shoulder = eye.clone().addScaledVector(new THREE.Vector3(rx, 0, rz), rig.shoulder * shoulderK * (p.ads ? .45 : 1));
     // origem recuada
     const camPos = shoulder.clone().addScaledVector(new THREE.Vector3(fx, fy, fz), -rig.curDist);
     camPos.y = Math.max(.4, camPos.y + proneLift);
