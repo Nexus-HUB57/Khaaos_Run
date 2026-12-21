@@ -861,13 +861,13 @@ export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pi
     parts.torso.rotation.x = mixP(parts.torso.rotation.x, -1.18);
     parts.torso.rotation.y = mixP(parts.torso.rotation.y, crawl * .07);
     parts.torso.rotation.z = mixP(parts.torso.rotation.z, crawl * .05);
-    parts.torso.position.y = mixP(parts.torso.position.y, .40);
+    parts.torso.position.y = mixP(parts.torso.position.y, .45);
     parts.torso.position.x = mixP(parts.torso.position.x, 0);
     // CORPO INTEIRO deita (veredito "cadê ele"): pelve desce e gira com o
     // tronco, coxas estendem para trás (+Z) rente ao chão e canelas trailing
     // com joelho que empurra em contrafase ao cotovelo. Antes só o tronco
     // girava: quadril a .84 m e pernas-pilar em pé atrás da caixa preta.
-    const hipY = .84 + (.39 - .84) * pk; // .30 enterrava as botas (bbox -0,31 m)
+    const hipY = .84 + (.42 - .84) * pk; // corpo acima do solo, sem enterrar
     parts.legL.hip.position.y = hipY;
     parts.legR.hip.position.y = hipY;
     parts.legL.hip.position.z = .16 * pk;
@@ -880,9 +880,9 @@ export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pi
     }
     parts.legL.hip.rotation.x = mixP(parts.legL.hip.rotation.x, -1.32 + crawl * .1);
     parts.legR.hip.rotation.x = mixP(parts.legR.hip.rotation.x, -1.32 - crawl * .1);
-    parts.legL.knee.rotation.x = mixP(parts.legL.knee.rotation.x, .38 + Math.max(0, crawl) * .45);
-    parts.legR.knee.rotation.x = mixP(parts.legR.knee.rotation.x, .38 + Math.max(0, -crawl) * .45);
-    if (parts.legL.foot) { parts.legL.foot.rotation.x = mixP(parts.legL.foot.rotation.x, .6); parts.legR.foot.rotation.x = mixP(parts.legR.foot.rotation.x, .6); } // ponta p/ trás, sola p/ cima
+    parts.legL.knee.rotation.x = mixP(parts.legL.knee.rotation.x, .1 + Math.max(0, crawl) * .42);
+    parts.legR.knee.rotation.x = mixP(parts.legR.knee.rotation.x, .1 + Math.max(0, -crawl) * .42);
+    if (parts.legL.foot) { parts.legL.foot.rotation.x = mixP(parts.legL.foot.rotation.x, .35); parts.legR.foot.rotation.x = mixP(parts.legR.foot.rotation.x, .35); } // ponta p/ trás, sola p/ cima
     // sombra de contato acompanha o corpo alongado (não disco sob o tronco)
     if (parts.shadow) parts.shadow.scale.set(1, 1 + .9 * pk, 1);
     // Cotovelos apoiados, antebraços à frente na arma (veredito Lucas
@@ -893,6 +893,12 @@ export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pi
     // horizontal à frente, mãos acima do solo segurando a arma.
     parts.armR.shoulder.rotation.x = mixP(parts.armR.shoulder.rotation.x, 1.78 + pitch);
     parts.armL.shoulder.rotation.x = mixP(parts.armL.shoulder.rotation.x, 1.72 + pitch - crawl * .18);
+    // cotovelos abertos + pernas espalhadas: silhueta de corpo deitado lê
+    // de trás/cima, não pilha alinhada ao eixo com a mochila tapando tudo
+    parts.armR.shoulder.rotation.z = mixP(parts.armR.shoulder.rotation.z, -.38);
+    parts.armL.shoulder.rotation.z = mixP(parts.armL.shoulder.rotation.z, .38);
+    parts.legR.hip.rotation.z = mixP(parts.legR.hip.rotation.z, -.24);
+    parts.legL.hip.rotation.z = mixP(parts.legL.hip.rotation.z, .24);
     parts.armR.elbow.rotation.x = mixP(parts.armR.elbow.rotation.x, .78);
     parts.armL.elbow.rotation.x = mixP(parts.armL.elbow.rotation.x, .84 + crawl * .15);
   }
@@ -1417,6 +1423,25 @@ export function poseFirstPersonHands(rig, { curl = .8, trigger = 0, breathe = 0 
   pose(hands.armR, curl, true);                                       // gatilho
 }
 
+// Alvos das mãos em espaço da câmera (veredito Lucas 2026-12-21 "primeira
+// pessoa do além"): antes os braços nasciam em (±.20,-.26,-.40) girados
+// p/ baixo e as mãos paravam em (±.30,-.77,-.22), enquanto a arma flutuava
+// em (.17,-.19,-.80) — mãos 58 cm abaixo/atrás do grip, fora do quadro, e
+// o peitoral lia como massas amarelas. Agora cada braço é MIRADO: ombro →
+// cotovelo → mão soldada no grip (direita) e no apoio (esquerda) da arma.
+export const FIRST_PERSON_HAND_R = Object.freeze([.11, -.235, -.52]);
+
+function fpSegment(r, mat, from, to) {
+  const dir = to.clone().sub(from);
+  const len = Math.max(.05, dir.length());
+  const m = new THREE.Mesh(fgeo(r, 1), mat);
+  m.position.copy(from).add(to).multiplyScalar(.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  m.scale.set(1, len / (1 + r * 2) + .18, 1); // cápsula unitária esticada no eixo
+  m.castShadow = true;
+  return m;
+}
+
 export function createFirstPersonRig({ skin = SKIN_TONES[0], vest = VEST_COLORS[0], secondary = null } = {}) {
   const rig = new THREE.Group();
   const skinM = M(skin, { rough: .62 });
@@ -1426,38 +1451,79 @@ export function createFirstPersonRig({ skin = SKIN_TONES[0], vest = VEST_COLORS[
   const secM = M(secondary ?? '#2c2f33', { rough: .88 });
   const makeArm = (side) => {
     const arm = new THREE.Group();
-    arm.position.set(side * .2, -.26, -.4);
-    arm.rotation.set(-.4, side * .14, side * .2);
-    arm.userData.base = { x: -.4, y: side * .14, z: side * .2 }; // Task 59 — base absoluta p/ pose de sprint (sem drift)
-    // Task 59 — braço ORGÂNICO (fim do braço de CAIXA em 1ª pessoa): ombro
-    // esférico + bíceps/antebraço em cápsula com cotovelo — a MESMA gramática
-    // anatômica do operativo em 3ª pessoa; a mão articulada continua presa no
-    // MESMO pivô (local y -.545) para não deslocar o grip da arma.
-    const shoulder = ball(.075, camoM, 0, -.02, 0, 7, 5);
-    const upper = fpcap(.062, .16, camoM, 0, -.15, 0);
-    const elbow = ball(.06, camoM, 0, -.3, 0, 7, 5);
-    const forearm = fpcap(.055, .18, camoM, 0, -.4, 0);
-    const cuff = fpcap(.058, .04, secM, 0, -.5, 0);
-    upper.userData.tintable = true;      // manga tintable (contrato do recolor)
-    elbow.userData.tintable = true;
+    arm.userData.base = { x: 0, y: 0, z: 0 }; // sprint move o RIG inteiro (solda intacta)
+    arm.userData.side = side;
     const hand = buildArticulatedHand({ side, skinM, gloveM });
-    arm.add(shoulder, upper, elbow, forearm, cuff, hand.group);
-    rig.add(arm);
+    hand.group.position.set(...(side > 0 ? FIRST_PERSON_HAND_R : [.13, -.23, -.68]));
+    hand.group.rotation.set(-.4, side * .18, side * -.22);
+    arm.add(hand.group);
     arm.userData.hand = hand;
+    arm.userData.segments = [];
+    rig.add(arm);
     return arm;
   };
   const armL = makeArm(-1);
   const armR = makeArm(1);
-  // Task 59 — peitoral do colete ARREDONDADO (plate carrier elíptico)
-  const chest = fpcap(.2, .1, vestM, 0, -.54, -.22);
-  chest.rotation.x = -.24;
-  chest.scale.set(1.05, 1, .5);
+  // Peitoral só como borda inferior do quadro (antes: cápsula r=.20 em
+  // y=-.54 no centro inferior = "massas amarelas" do veredito).
+  const chest = fpcap(.17, .08, vestM, 0, -.74, -.2);
+  chest.rotation.x = -.3;
+  chest.scale.set(1.15, .8, .45);
   chest.userData.tintable = true;
-  const chestPouch = box(.14, .1, .05, M('#26282d', { rough: .8 }), 0, -.5, -.31);
+  chest.userData.fpChest = true;
+  const chestPouch = box(.13, .08, .04, M('#26282d', { rough: .8 }), 0, -.7, -.27);
+  chestPouch.userData.fpChest = true;
   rig.add(chest, chestPouch);
   rig.userData.arms = { armL, armR };
   rig.userData.hands = { armL: armL.userData.hand, armR: armR.userData.hand };
+  rig.userData.fpMats = { camoM, secM };
+  fitFirstPersonWeapon(rig, null, 'g19'); // braços mirados mesmo sem arma
   return rig;
+}
+
+// Solda arma+mãos: posição da arma deriva do grip na mão direita; a mão
+// esquerda vai ao ponto de apoio (clamp de alcance p/ cano longo) e os
+// segmentos ombro→cotovelo→mão são remontados mirados nos alvos.
+export function fitFirstPersonWeapon(rig, weaponGroup = null, weaponId = 'g19') {
+  if (!rig?.userData?.arms) return null;
+  const handR = new THREE.Vector3(...FIRST_PERSON_HAND_R);
+  const rot = new THREE.Euler(-.04, .06, 0);
+  const grip = GRIP_LOCAL[weaponId] ?? GRIP_LOCAL.default;
+  const support = SUPPORT_LOCAL[weaponId] ?? SUPPORT_LOCAL.default;
+  let handL;
+  if (weaponGroup) {
+    weaponGroup.rotation.copy(rot);
+    weaponGroup.position.copy(handR).sub(grip.clone().applyEuler(rot));
+    handL = weaponGroup.position.clone().add(support.clone().applyEuler(rot));
+    handL.z = Math.max(-.96, handL.z); // alcance do braço (barrett/sucata)
+    handL.y = Math.min(-.17, handL.y);
+  } else {
+    handL = new THREE.Vector3(.13, -.23, -.68);
+  }
+  const { camoM, secM } = rig.userData.fpMats ?? {};
+  for (const [key, side, target] of [['armR', 1, handR], ['armL', -1, handL]]) {
+    const arm = rig.userData.arms[key];
+    const hand = arm.userData.hand;
+    hand.group.position.copy(target);
+    hand.group.rotation.set(-.4, side * .18, side * -.22);
+    for (const seg of arm.userData.segments ?? []) arm.remove(seg);
+    arm.userData.segments = [];
+    if (!camoM) continue;
+    const shoulder = new THREE.Vector3(side * .36, -.36, -.04);
+    const elbow = shoulder.clone().lerp(target, .48);
+    elbow.x += side * .07; elbow.y -= .13; // cotovelo baixo/fora, anatomia de tiro
+    const upper = fpSegment(.06, camoM, shoulder, elbow);
+    const forearm = fpSegment(.052, camoM, elbow, target.clone().add(new THREE.Vector3(0, .01, .05)));
+    const cuff = fpSegment(.056, secM, target.clone().add(new THREE.Vector3(0, .012, .09)),
+      target.clone().add(new THREE.Vector3(0, .01, .045)));
+    const elbowBall = ball(.058, camoM, elbow.x, elbow.y, elbow.z, 7, 5);
+    upper.userData.tintable = true;
+    elbowBall.userData.tintable = true;
+    forearm.userData.tintable = true;
+    arm.add(upper, forearm, cuff, elbowBall);
+    arm.userData.segments = [upper, forearm, cuff, elbowBall];
+  }
+  return { handR, handL };
 }
 
 // ---------- loot no chão (Fase 6: pad hexagonal de raridade) ----------
