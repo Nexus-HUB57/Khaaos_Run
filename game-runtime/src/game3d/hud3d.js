@@ -1033,6 +1033,20 @@ export class HUD {
 
   // Botão único de postura reflete a postura REAL (stand/crouch/prone):
   // ícone + nome mudam na hora — sem tutorial, o botão ensina o estado.
+  // Botão de primeira pessoa (Lucas 2026-12-21): estado legível no
+  // próprio botão ao entorno do mapa — olho = 1ª, personagem = 3ª.
+  setViewUI(mode) {
+    const btn = $('#viewBtn');
+    if (!btn) return;
+    btn.dataset.view = mode;
+    btn.setAttribute?.('aria-pressed', mode === 'fps' ? 'true' : 'false');
+    document.querySelectorAll('[data-view-icon]').forEach((el) => {
+      el.hidden = el.dataset.viewIcon !== mode;
+    });
+    const label = $('#viewLabel');
+    if (label) label.textContent = mode === 'fps' ? '1ª PESSOA' : '3ª PESSOA';
+  }
+
   setPostureUI(posture) {
     const btn = $('#postureBtn');
     if (!btn || btn.dataset.posture === posture) return;
