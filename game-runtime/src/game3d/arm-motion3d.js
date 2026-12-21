@@ -25,7 +25,7 @@ function spring(joint, axis, target, dt, omega, limit = 3) {
   const w = Math.max(1, finite(omega, 18));
   // Integração semi-implícita de mola criticamente amortecida. O erro converge
   // sem snap, e o substep evita instabilidade quando o frame sofre hitch.
-  const steps = Math.max(1, Math.ceil(h / (1 / 60)));
+  const steps = Math.max(1, Math.ceil(h / (1 / 60)), Math.ceil(h * w * 2)); // substep ∝ omega: mola dura não explode
   const step = h / steps;
   for (let i = 0; i < steps; i++) {
     const a = (target - joint[axis]) * w * w - joint.v[axis] * 2 * w;
