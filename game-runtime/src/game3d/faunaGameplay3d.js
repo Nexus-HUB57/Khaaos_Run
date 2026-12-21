@@ -55,12 +55,70 @@ export function createFaunaState({ seed, scenarioId, world } = {}) {
  */
 export function spawnGameAnimals({ seed, scenarioId, world } = {}) {
   const speciesList = huntSpeciesForScenario(scenarioId);
-  const spots = world?.botSpawns?.length
-    ? world.botSpawns
-    : (world?.lootSpots ?? []).map((s) => ({ x: s.x, z: s.z }));
   const faunaRng = new SeededRng(`${seed}:fauna`);
   const animals = [];
   let n = 0;
+  // ENCONTRO NA TELA (veredito Lucas 2026-12-20 20:50: "Fauna ausente",
+  // depois de #622/#620/#616/#627): a causa medida NÃO era contagem nem
+  // presença no anel — era ONDE o animal de gameplay nascia. O spawn era
+  // o anel de botSpawns (134–322 m do centro, metade no setor oposto ao
+  // desembarque): 200–650 m do jogador, vários FORA do anel inicial de
+  // 380 m. E o bind caça↔visual amarra TODOS os meshes não-vitrine
+  // nesses animais — o plano visual que punha 60% da fauna no corredor
+  // desembarque→centro era anulado pelo sync teleportando o mesh p/ o
+  // botSpawn. Sobrava só a vitrine (rato/inseto pequeno) no primeiro
+  // quadro e minutos 2–4 com ZERO animal reconhecível na tela retrato
+  // (sonda seed 555/CIGKV-3D-01, rota spawn→centro a 5 m/s).
+  // Correção: estações de encontro determinísticas — corredor
+  // desembarque→centro (encontro nos primeiros minutos, espécie a
+  // espécie: presa cedo, predador no meio/caminho do centro), miolo do
+  // anel (ring final) e setores laterais (exploração/online). Mesma
+  // SSOT sim↔sala: mesmo layout ⇒ mesmo spawn nos dois lados.
+  const spawn = world?.playerSpawn ?? { x: 0, z: 335 };
+  const spawnDist = Math.hypot(spawn.x, spawn.z) || 335;
+  const ux = -spawn.x / spawnDist, uz = -spawn.z / spawnDist; // rumo ao centro
+  const vx = -uz, vz = ux;                                    // lateral
+  const colliders = world?.placementColliders ?? world?.colliders ?? [];
+  const freeAt = (x, z) => !colliders.some((c) =>
+    x > c.minX - 2 && x < c.maxX + 2 && z > c.minZ - 2 && z < c.maxZ + 2);
+  // [along m a partir do desembarque, lateral m] — além do corredor, o
+  // along vira fração do caminho (miolo) e os últimos são setores.
+  const STATIONS = [
+    [48, -9], [78, 12], [115, -16], [155, 18], [195, -20],
+    [-70, 24], [-45, -28], // along negativo = metros ANTES do centro
+    [95, -26], [175, 8], [-95, -14],
+  ];
+  const SECTORS = [[70, 130], [-70, 150], [140, 110], [-140, 95]];
+  // permutação por stride: mesmo mundo com poucas espécies (Priadus 5)
+  // ganha corredor + miolo, e predador (último na lista) não cai só em
+  // setor distante — n=0..12 cobre as 13 estações sem repetir.
+  const stationFor = (nIdx) => {
+    const idx = (nIdx * 5) % 13;
+    let bx, bz;
+    if (idx < STATIONS.length) {
+      const [alongRaw, lateral] = STATIONS[idx];
+      const along = alongRaw < 0
+        ? Math.max(40, spawnDist + alongRaw)
+        : Math.min(alongRaw, spawnDist - 35);
+      bx = spawn.x + ux * along + vx * lateral;
+      bz = spawn.z + uz * along + vz * lateral;
+    } else {
+      const [deg, r] = SECTORS[(idx - STATIONS.length) % SECTORS.length];
+      const a = Math.atan2(spawn.z, spawn.x) + deg * Math.PI / 180;
+      bx = Math.cos(a) * r; bz = Math.sin(a) * r;
+    }
+    // jitter determinístico + desvio de collider (lateral/along): animal
+    // não nasce dentro de estrutura nem na praça central (r < 50)
+    const jx = (faunaRng.next() - 0.5) * 10;
+    const jz = (faunaRng.next() - 0.5) * 10;
+    for (const [da, dl] of [[0, 0], [0, 9], [0, -9], [10, 0], [-10, 0], [0, 18], [0, -18], [18, 12], [-18, -12]]) {
+      const x = bx + jx + ux * da + vx * dl;
+      const z = bz + jz + uz * da + vz * dl;
+      if (Math.hypot(x, z) < 50) continue;
+      if (freeAt(x, z)) return { x, z };
+    }
+    return { x: bx + jx, z: bz + jz };
+  };
   // Contagens até o limite do bind caça↔visual no Low (density .75,
   // vitrine não bindável) — veredito Lucas 2026-12-19 "quase não vi
   // animais no ring": eram 3–9 animais de gameplay por mundo, agrupados.
@@ -77,13 +135,7 @@ export function spawnGameAnimals({ seed, scenarioId, world } = {}) {
     if (!def || !profile?.huntable) continue;
     const count = COUNTS[scenarioId]?.[species] ?? 4;
     for (let i = 0; i < count; i++) {
-      // stride 7 (coprimo com 16 botSpawns): espalha pelos 16 pontos em
-      // vez de agrupar em 2 (fórmula antiga (n*5+i*3) caía sempre nos
-      // mesmos spots leste/oeste ~130 m do centro)
-      const spot = spots[(n * 7 + 3) % Math.max(1, spots.length)] ?? { x: 0, z: 0 };
-      const jx = (faunaRng.next() - 0.5) * 14;
-      const jz = (faunaRng.next() - 0.5) * 14;
-      const x = spot.x + jx, z = spot.z + jz;
+      const { x, z } = stationFor(n);
       const id = `game-${species}-${n}`;
       const brain = createBrain(species, {
         id, x, z, homeX: x, homeZ: z,
@@ -257,7 +309,7 @@ export function stepFauna(state, dt, {
     if ((ga._telegraphCd ?? 0) > 0) ga._telegraphCd -= dt;
     // predador: mordida por contato (biteDamage, canídeos de Barburhen) ou
     // micro-dano contínuo legado (predatorDamage×dt, jacaré) + fear
-    if (ga.brain.predatorContact && target && ga.brain.profile.predator) {
+    if (ga.brain.predatorContact && target && (ga.brain.profile.predator || ga.brain.profile.defensive)) {
       const dmg = ga.brain.profile.biteDamage
         ?? (ga.brain.profile.predatorDamage ?? 0) * dt;
       if (dmg > 0) {
