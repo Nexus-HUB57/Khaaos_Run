@@ -275,11 +275,18 @@
         <form id="registerForm" class="platform-form">
           <label>Nome de guerra<input id="regName" maxlength="32" autocomplete="name" required /></label>
           <label>E-mail<input id="regEmail" type="email" maxlength="80" autocomplete="email" required /></label>
-          <label>Senha<input id="regPassword" type="password" maxlength="72" autocomplete="new-password" required /></label>
+          <label>Senha<span class="password-field"><input id="regPassword" type="password" maxlength="72" autocomplete="new-password" required /><button class="password-eye" type="button" data-password-toggle="regPassword" aria-pressed="false" aria-label="Mostrar senha" title="Mostrar senha"><svg class="password-eye-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button></span></label>
           <label class="platform-check"><input id="regConsent" type="checkbox" /> Aceito os termos e a privacidade. Minha conta fica neste aparelho até o servidor de identidade entrar.</label>
           <button class="primary-btn" type="submit">CADASTRAR E ENTRAR NO QG</button>
           <button id="registerToLogin" class="ghost-btn" type="button">JÁ TENHO CONTA</button>
           <button class="ghost-btn" type="button" disabled title="Provedor de identidade é decisão da Fase 0">GOOGLE — EM BREVE</button>
+          <div id="registerExisting" class="existing-account hidden">
+            <p id="registerExistingText"></p>
+            <div class="existing-account-actions">
+              <button id="registerExistingLogin" class="ghost-btn" type="button">ENTRAR COM ELA</button>
+              <button id="registerExistingDelete" class="ghost-btn danger-ghost" type="button">APAGAR / TROCAR DE CONTA</button>
+            </div>
+          </div>
           <small id="registerStatus" class="platform-status" aria-live="polite"></small>
         </form>
       </section>
@@ -288,9 +295,15 @@
         <h2>ENTRAR</h2>
         <form id="loginForm" class="platform-form">
           <label>E-mail<input id="loginEmail" type="email" maxlength="80" autocomplete="email" required /></label>
-          <label>Senha<input id="loginPassword" type="password" maxlength="72" autocomplete="current-password" required /></label>
+          <label>Senha<span class="password-field"><input id="loginPassword" type="password" maxlength="72" autocomplete="current-password" required /><button class="password-eye" type="button" data-password-toggle="loginPassword" aria-pressed="false" aria-label="Mostrar senha" title="Mostrar senha"><svg class="password-eye-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button></span></label>
           <button class="primary-btn" type="submit">ENTRAR NO QG</button>
           <button id="loginToRegister" class="ghost-btn" type="button">FAZER CADASTRO</button>
+          <div id="loginExisting" class="existing-account hidden">
+            <p id="loginExistingText"></p>
+            <div class="existing-account-actions">
+              <button id="loginExistingDelete" class="ghost-btn danger-ghost" type="button">APAGAR / TROCAR DE CONTA</button>
+            </div>
+          </div>
           <small id="loginStatus" class="platform-status" aria-live="polite"></small>
         </form>
       </section>
@@ -384,7 +397,7 @@
             <label for="loginUser">CONEXÃO // QG-WAR'I (LOGIN)</label>
             <div class="private-actions">
               <input id="loginUser" maxlength="24" placeholder="OPERATIVO" autocomplete="username" />
-              <input id="loginPass" type="password" maxlength="64" placeholder="SENHA" autocomplete="current-password" />
+              <span class="password-field password-field-modal"><input id="loginPass" type="password" maxlength="64" placeholder="SENHA" autocomplete="current-password" /><button class="password-eye" type="button" data-password-toggle="loginPass" aria-pressed="false" aria-label="Mostrar senha" title="Mostrar senha"><svg class="password-eye-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button></span>
               <button id="loginBtn" class="ghost-btn" type="button">ENTRAR</button>
             </div>
             <small class="login-hint">Autentica na plataforma e sincroniza o operativo no ring online.</small>
