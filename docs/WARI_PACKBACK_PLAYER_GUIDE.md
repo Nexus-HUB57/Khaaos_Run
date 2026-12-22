@@ -94,6 +94,7 @@ Veja a [tabela completa de fabricação e obtenção de materiais](ARMORER_CRAFT
 - **Não consigo alterar o loadout:** ele está congelado durante o countdown ou a partida. A alteração ficará para a próxima batalha.
 - **A cura está desativada:** confira se você está vivo, se a conexão está sincronizada e se ainda falta saúde. Com a saúde cheia, a cura comum não pode ser acionada.
 - **A mochila não aparece como ação:** capacidade é um bônus passivo, não um consumível. Consulte o efeito no loadout/carga.
+- **Caiu a conexão:** você tem 60 segundos para reconectar e retomar a sala com a PackBack intacta. Passado esse prazo, no lobby sua vaga é liberada e, durante a partida, seu operativo é eliminado por abandono.
 - **Ação fica em confirmação:** aguarde a resposta do servidor antes de tentar outro item. Se o problema persistir, verifique a conexão com a sala.
 - **Falha ao abrir o Arsenal:** use **TENTAR NOVAMENTE** na tela do War’I para refazer a sincronização.
 
