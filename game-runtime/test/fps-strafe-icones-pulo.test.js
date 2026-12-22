@@ -60,15 +60,15 @@ test('HUD: botão de primeira pessoa tocável no celular, estado legível', () =
     'viewBtn não some no toque');
 });
 
-test('HUD: ícones do Lucas — mochila, >>>, agachado c/ arma, fogo, alvo, pulo ^^^, sem Recolher', () => {
+test('HUD: ícones do Lucas — mochila, corrida, agachado c/ arma, fogo, alvo, salto, sem Recolher', () => {
   const cluster = html.slice(html.indexOf('touch-actions'), html.indexOf('packbagPanel'));
   assert.match(cluster, /id="packbagBtn"/, 'Packbag mochila');
-  assert.match(cluster, /data-key="sprint"[^>]*>.*&gt;&gt;&gt;|data-key="sprint"[^>]*>.*>>>/s, 'Correr >>>');
+  assert.match(cluster, /data-key="sprint"[^>]*>.*data-icon="run"/s, 'Correr personagem em corrida (redesenho 19:44)');
   assert.match(cluster, /id="postureBtn"/, 'Agachar/Rastejar');
   assert.match(cluster, /data-posture-icon="crouch"[^>]*>.*<path/s, 'personagem agachado');
   assert.match(cluster, /data-key="fire"[^>]*>.*🔥/s, 'Tiro fogo mantido');
   assert.match(cluster, /data-key="ads"/, 'Mira alvo');
-  assert.match(cluster, /data-key="jump"[^>]*>.*\^\^\^/s, 'Pulo personagem ^^^');
+  assert.match(cluster, /data-key="jump"[^>]*>.*data-icon="jump"/s, 'Pulo personagem em salto (redesenho 19:44)');
   assert.doesNotMatch(cluster, /data-key="interact"/, 'sem botão Recolher no cluster');
   assert.match(html, /id="interactPrompt"/, 'aviso contextual de tocar na tela fica');
 });
@@ -79,7 +79,9 @@ test('HUD: mapa redondo sem moldura quadrada à direita; ícones brancos 75%', (
   assert.doesNotMatch(css, /\.map-corner \{ top: 38px; left: 6px; \}/, 'mapa não vai p/ esquerda em paisagem');
   assert.doesNotMatch(css, /\.map-corner \{ left: calc\(6px/, 'mapa fica à direita também c/ safe-area');
   assert.match(css, /\.tbtn \{[^}]*color: rgba\(255,255,255,\.75\)/s, 'ícones brancos 75%');
-  assert.match(css, /grid-template-areas:\s*"packbag posture ads"\s*"sprint jump fire"/,
-    'grid nomeia todas as áreas (correr incluído, sem recolher)');
-  assert.match(css, /#viewBtn \{[^}]*position: fixed/s, 'vista ao entorno do mapa, lado direito');
+  // tela circular (19:44): anel ao redor do mapa no centro, sem grid
+  assert.match(css, /\.touch-actions, \.map-corner \{[^}]*width: var\(--ring-size\)/s,
+    'mapa no centro do anel, lado direito');
+  assert.match(html.slice(html.indexOf('touch-actions'), html.indexOf('packbagPanel')),
+    /id="viewBtn"/, 'vista no anel ao redor do mapa');
 });
