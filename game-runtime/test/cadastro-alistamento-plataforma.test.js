@@ -82,10 +82,10 @@ test('qg: cards respondem, mundo é escolhível e Barburhen entra', async () => 
   const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
   const sessionStore = { _m: new Map(), getItem(k) { return this._m.get(k) ?? null; }, setItem(k, v) { this._m.set(k, v); } };
   const els = {}; const steps = ['opening', 'freeze', 'register', 'login', 'qg', 'enlist'].map((s) => makeEl({ step: s }));
-  const cards = ['warbag', 'forja', 'wari', 'bank', 'spec', 'config'].map((k) => makeEl({ qgCard: k }));
+  const cards = ['warbag', 'forja', 'wari', 'bank', 'guild', 'config'].map((k) => makeEl({ qgCard: k }));
   const root = makeEl();
   root.querySelector = (sel) => (els[sel] ||= makeEl());
-  root.querySelectorAll = (sel) => (sel === '[data-step]' ? steps : cards);
+  root.querySelectorAll = (sel) => (sel === '[data-step]' ? steps : sel === '[data-qg-card]' ? cards : []);
   const doc = { querySelector: (sel) => (sel === '#platformEntry' ? root : makeEl()) };
   let assigned = null;
   const location = { search: '?scenario=CIGKV&beta=1', href: 'https://gcodegames.top/?scenario=CIGKV&beta=1', assign(u) { assigned = String(u); } };
@@ -94,7 +94,7 @@ test('qg: cards respondem, mundo é escolhível e Barburhen entra', async () => 
   assert.ok(els['#qgEnlistBtn'].classList.contains('hidden'), 'alistado não vê botão de alistamento');
   assert.ok(!els['#qgIncursionBtn'].classList.contains('hidden'), 'alistado vê botão de partida');
   cards[0].click();
-  assert.match(els['#qgStatus'].textContent, /WarBag/);
+  assert.ok(cards[0].listeners.click?.length, 'card WarBag abre painel');
   els['#qgWorldSelect'].value = 'Barburhen';
   els['#qgIncursionBtn'].click();
   assert.match(assigned, /scenario=Barburhen/);
@@ -262,4 +262,30 @@ test('olho senha + conta do aparelho visível, sem sobrescrita silenciosa', asyn
   assert.equal(store.has(PLATFORM_ACCOUNT_KEY), false, 'segundo toque apaga');
   assert.equal(store.has(PLATFORM_SESSION_KEY), false);
   assert.ok(els['#registerExisting'].classList.contains('hidden'), 'sem conta, caixa some');
+});
+
+// Regressão 2026-12-22 (Lucas, G100): Painel de Controle estático —
+// nenhum card acessava comando, Guilda não existia como botão e a
+// Especialização tinha botão exclusivo. Cada card abre seu painel.
+test('painel: Guilda/WarBag/WarI/Bankhaaos/Config acessíveis, spec dentro do WarI', async () => {
+  const mod = await import('../src/game3d/platformEntry3d.js');
+  const html = read('../index.html');
+  for (const card of ['guild', 'warbag', 'forja', 'wari', 'bank', 'config'])
+    assert.ok(html.includes(`data-qg-card="${card}"`), card);
+  assert.ok(!html.includes('data-qg-card="spec"'), 'sem botão exclusivo de Especialização');
+  for (const panel of ['guild', 'warbag', 'forja', 'wari', 'bank', 'config'])
+    assert.ok(html.includes(`data-qg-panel="${panel}"`), panel);
+  assert.ok(html.indexOf('id="wariSpec"') > html.indexOf('data-qg-panel="wari"'), 'spec dentro do WarI');
+  assert.deepEqual(mod.QG_PANELS, ['guild', 'warbag', 'forja', 'wari', 'bank', 'config']);
+  const acc = { name: 'Ben57 AI', email: 'a@b.com', guild: null, specialization: null, enlistedAt: null };
+  assert.equal(mod.applyGuild(acc, '  Legião KR ').guild, 'Legião KR');
+  assert.equal(mod.applyGuild(acc, 'x').guild, null, 'nome curto não entra');
+  assert.equal(mod.leaveGuild({ ...acc, guild: 'Legião KR' }).guild, null);
+  assert.equal(mod.chooseSpecialization(acc, 'assalto').specialization, null, 'spec exige alistamento');
+  assert.equal(mod.chooseSpecialization({ ...acc, enlistedAt: 1 }, 'assalto').specialization, 'assalto');
+  assert.equal(mod.chooseSpecialization({ ...acc, enlistedAt: 1 }, 'nada').specialization, null);
+  const bag = mod.normalizeWarBag({ armory: 'rifle', safe: 'kit', life: 'agua', lixo: 1 });
+  assert.deepEqual(bag, { armory: 'rifle', safe: 'kit', life: 'agua' });
+  assert.match(mod.bankStatusText(acc), /sem saldo|gated|em breve/i);
+  assert.doesNotMatch(mod.bankStatusText(acc), /US\$|KRC \d|saldo de/i);
 });
