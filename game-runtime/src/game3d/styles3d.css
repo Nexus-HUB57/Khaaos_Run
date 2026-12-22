@@ -1551,3 +1551,19 @@ body.locked .classic-link { display: none; }
   .minimap-frame canvas { width: 88px; height: 88px; }
   #viewBtn { width: 46px; height: 46px; }
 }
+
+/* Olho mostrar/ocultar senha + conta do aparelho (Lucas, 2026-12-22):
+   "tem como deixarmos o Mostrar Senha na Senha?" e fim do beco
+   "Já tem conta neste aparelho" sem ver qual conta é. */
+.password-field { position: relative; display: flex; width: 100%; }
+.password-field input { flex: 1 1 auto; min-width: 0; padding-right: 56px !important; }
+.password-eye { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); min-width: 48px; min-height: 48px; display: grid; place-items: center; background: transparent; border: 0; color: #b9f4ff; cursor: pointer; padding: 0; }
+.password-eye-icon { width: 26px; height: 26px; pointer-events: none; }
+.password-eye[aria-pressed="true"] { color: #ffd28a; }
+.password-field-modal { width: auto; }
+.password-field-modal input { width: 132px; }
+.existing-account { border: 1px solid rgba(66,217,222,.45); background: rgba(66,217,222,.07); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.existing-account p { margin: 0; line-height: 1.5; font-size: 13px; letter-spacing: .02em; text-transform: none; }
+.existing-account-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.existing-account-actions .ghost-btn { min-height: 48px; flex: 1 1 140px; }
+.danger-ghost { border-color: rgba(232,106,122,.6) !important; color: #ffb3bd !important; }
