@@ -133,6 +133,20 @@ export function consumePassedMark(raw, scenario, now = Date.now()) {
   } catch { return false; }
 }
 
+// Olho mostrar/ocultar (Lucas, 2026-12-22): nasce oculto, alterna
+// type password/text e volta a ocultar ao trocar de tela/enviar.
+export function setPasswordVisible(input, button, visible) {
+  if (!input || !button) return;
+  input.type = visible ? 'text' : 'password';
+  button.setAttribute?.('aria-pressed', visible ? 'true' : 'false');
+  button.setAttribute?.('aria-label', visible ? 'Ocultar senha' : 'Mostrar senha');
+  button.setAttribute?.('title', visible ? 'Ocultar senha' : 'Mostrar senha');
+}
+export function existingAccountText(account) {
+  if (!account) return '';
+  return `Conta neste aparelho: ${account.name} (${account.email}). Entre com ela ou apague/troque de conta com confirmação — cadastrar por cima não sobrescreve nada.`;
+}
+
 function readJson(storage, key) {
   try { return JSON.parse(storage.getItem(key) || 'null'); } catch { return null; }
 }
@@ -166,12 +180,65 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   let openingTimer = null;
 
   const show = (step) => {
+    hideAllPasswords();
+    resetDeleteArms();
     for (const el of steps) el.classList.toggle('hidden', el.dataset.step !== step);
     root.dataset.step = step;
     if (step === 'freeze') renderFreeze();
     if (step === 'qg') renderQg();
+    if (step === 'register' || step === 'login') renderExistingAccount();
   };
   const status = (sel, text) => { const el = $(sel); if (el) el.textContent = text; };
+
+  // Olho nos três campos (cadastro, login e modal de inserção, que
+  // mora fora do platformEntry — por isso a busca é no documento).
+  const passwordToggles = [...(doc.querySelectorAll?.('[data-password-toggle]') || [])]
+    .map((button) => ({ button, input: doc.querySelector(`#${button.dataset.passwordToggle}`) }))
+    .filter(({ input }) => input);
+  function hideAllPasswords() {
+    for (const { button, input } of passwordToggles) setPasswordVisible(input, button, false);
+  }
+  for (const { button, input } of passwordToggles) {
+    button.addEventListener('click', () => setPasswordVisible(input, button, input.type !== 'text'));
+  }
+
+  // Conta do aparelho visível + apagar/trocar com confirmação em dois
+  // toques (fim do beco: antes apagar só existia dentro do QG).
+  const deleteArms = new Map();
+  function resetDeleteArms() {
+    for (const [btn, label] of deleteArms) btn.textContent = label;
+    deleteArms.clear();
+  }
+  function renderExistingAccount() {
+    for (const prefix of ['register', 'login']) {
+      const box = $(`#${prefix}Existing`);
+      if (!box) continue;
+      box.classList.toggle('hidden', !account);
+      const text = $(`#${prefix}ExistingText`);
+      if (text) text.textContent = existingAccountText(account);
+    }
+    if (account && $('#loginEmail') && !$('#loginEmail').value) $('#loginEmail').value = account.email;
+  }
+  function deleteAccountHere(statusSel) {
+    storage.removeItem(PLATFORM_ACCOUNT_KEY);
+    storage.removeItem(PLATFORM_SESSION_KEY);
+    account = null; session = null;
+    resetDeleteArms(); renderExistingAccount(); renderFreeze();
+    status(statusSel, 'Conta apagada deste aparelho. Agora você pode cadastrar outra.');
+  }
+  function armOrDelete(btn, statusSel) {
+    if (!account) return;
+    if (!deleteArms.has(btn)) {
+      deleteArms.set(btn, btn.textContent);
+      btn.textContent = 'CONFIRMAR: APAGAR CONTA DESTE APARELHO';
+      status(statusSel, `Apagar ${account.name} (${account.email}) deste aparelho apaga nome, XP e alistamento locais. Toque de novo para confirmar.`);
+      return;
+    }
+    deleteAccountHere(statusSel);
+  }
+  $('#registerExistingLogin')?.addEventListener('click', () => show('login'));
+  $('#registerExistingDelete')?.addEventListener('click', () => armOrDelete($('#registerExistingDelete'), '#registerStatus'));
+  $('#loginExistingDelete')?.addEventListener('click', () => armOrDelete($('#loginExistingDelete'), '#loginStatus'));
 
   function renderQg() {
     if (!account) return;
@@ -220,14 +287,18 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   // 3) Cadastro local-first.
   $('#registerForm').addEventListener('submit', async (event) => {
     event.preventDefault();
+    hideAllPasswords();
     const input = {
       name: $('#regName').value, email: $('#regEmail').value,
       password: $('#regPassword').value, consent: $('#regConsent').checked,
     };
     const errors = validateRegistration(input);
     if (errors.length) { status('#registerStatus', errors[0]); return; }
-    if (account && account.email !== input.email.trim().toLowerCase()) {
-      status('#registerStatus', 'Já existe uma conta neste aparelho. Entre com ela ou apague-a no QG.');
+    if (account) {
+      // Nem outro e-mail nem o mesmo: cadastrar por cima NUNCA
+      // sobrescreve nome/XP/alistamento em silêncio (2026-12-22).
+      renderExistingAccount();
+      status('#registerStatus', `A conta de ${account.name} (${account.email}) já existe neste aparelho. Entre com ela ou apague/troque de conta acima.`);
       return;
     }
     try {
@@ -247,11 +318,15 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   // Login local (mesma conta do aparelho).
   $('#loginForm').addEventListener('submit', async (event) => {
     event.preventDefault();
+    hideAllPasswords();
     const input = { email: $('#loginEmail').value, password: $('#loginPassword').value };
     const errors = validateLogin(input);
     if (errors.length) { status('#loginStatus', errors[0]); return; }
     if (!account || account.email !== input.email.trim().toLowerCase()) {
-      status('#loginStatus', 'Conta não encontrada neste aparelho. Faça seu cadastro.');
+      renderExistingAccount();
+      status('#loginStatus', account
+        ? `Conta não encontrada neste aparelho. A conta daqui é ${account.name} (${account.email}) — entre com ela ou apague/troque acima.`
+        : 'Conta não encontrada neste aparelho. Faça seu cadastro.');
       return;
     }
     const hash = await hashPassword(input.password, account.salt).catch(() => '');
@@ -266,9 +341,10 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     storage.removeItem(PLATFORM_SESSION_KEY); session = null; show('freeze');
   });
   $('#qgDeleteBtn').addEventListener('click', () => {
-    storage.removeItem(PLATFORM_ACCOUNT_KEY);
-    storage.removeItem(PLATFORM_SESSION_KEY);
-    account = null; session = null; show('freeze');
+    const btn = $('#qgDeleteBtn');
+    if (!deleteArms.has(btn)) { armOrDelete(btn, '#qgStatus'); return; }
+    deleteAccountHere('#qgStatus');
+    show('freeze');
   });
   $('#qgEnlistBtn').addEventListener('click', () => show('enlist'));
 
