@@ -36,6 +36,7 @@ import { PositionHistory, lagCompensatedHit } from "./LagCompensation";
 import { NodeWsGateway } from "./NodeWsGateway";
 import { deriveCombatLoadout, getLootWeight, hasValidDurability } from "./loadout";
 import { planPackBackAction } from "./packback-actions";
+import { DISCONNECT_GRACE_MS, isAbandoned } from "./abandonment";
 import { getWarIUseKind, type WarIActionItem } from "@shared/war-i";
 import { applyMatchRankings, type MatchParticipant } from "./RankingService";
 import { computeMatchPayouts, settleMatchPayouts } from "./EconomyPayoutSettlement";
@@ -191,6 +192,8 @@ export const INVITE_TTL_MS = 60 * 60_000; // convite vive 1 h
 export const INVITE_ROOM_PENDING_LIMIT = 64; // pendentes por sala
 export const INVITE_HOST_WINDOW_MS = 10 * 60_000; // janela móvel por host
 export const INVITE_HOST_WINDOW_LIMIT = 30; // emissões por janela
+/** War'I: graça de reconexão antes do abandono definitivo (abandonment.ts). */
+export { DISCONNECT_GRACE_MS };
 /** Mensagem uniforme de rejeição de join privado — sem oráculo de existência
  *  (M1: "join privado sem convite retorna 403/404" — mesma resposta sempre). */
 const INVITE_JOIN_REJECTION = {
@@ -309,6 +312,7 @@ export class RoomManager {
   private ciePresenceRenewedAt = new Map<string, number>();
   /** M1: janela móvel de emissões de convite por host (quota anti-spam). */
   private inviteIssueLog = new Map<string, number[]>();
+  private abandonmentSweepHandle: NodeJS.Timeout | null = null;
   private readonly storage: RoomStorage;
 
   /**
@@ -385,6 +389,20 @@ export class RoomManager {
       [...this.rooms.values()].filter((room) => room.status === "IN_PROGRESS").length);
     metrics.gaugeSampler("khaaos_ws_relay_tunnels_active", {}, () => this.gateway.originSessionCount());
     metrics.gaugeSampler("khaaos_ws_relay_sessions_hosted", {}, () => this.gateway.hostSessionCount());
+
+    // War'I — reaper de abandono: varre salas a cada 5 s e aplica a
+    // política de abandonment.ts (graça de reconexão de 60 s). unref para
+    // nunca segurar o processo (testes instanciam managers efêmeros).
+    this.abandonmentSweepHandle = setInterval(() => {
+      try {
+        this.reapDisconnectedPlayers();
+      } catch (error) {
+        console.warn("[RoomManager] varredura de abandono falhou", {
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }, 5_000);
+    this.abandonmentSweepHandle.unref?.();
   }
 
   /** M3 — drena a autoridade de uma sala cercada: notifica os jogadores e
@@ -621,6 +639,10 @@ export class RoomManager {
   }
 
   stop() {
+    if (this.abandonmentSweepHandle) {
+      clearInterval(this.abandonmentSweepHandle);
+      this.abandonmentSweepHandle = null;
+    }
     this.matchmaking.stop();
     void this.gateway.stop().catch(() => undefined);
   }
@@ -1061,6 +1083,50 @@ export class RoomManager {
       player.lastSeenAt = Date.now();
     }
     this.broadcastRoomState(room);
+  }
+
+  /**
+   * War'I — aplica a política de abandono (abandonment.ts): desconectado
+   * além da graça de reconexão sai do lobby/countdown (vaga/host liberados
+   * via leaveRoom) e, na partida, é eliminado por ABANDONO, saindo da
+   * conta de vivos para a vitória não travar. Campanha é isenta: a
+   * inscrição é irrevogável e o cutoff de avaliação encerra o ring.
+   * Público para a varredura periódica e para testes com relógio injetado.
+   */
+  reapDisconnectedPlayers(now: number = Date.now()): number {
+    let reaped = 0;
+    for (const room of [...this.rooms.values()]) {
+      if (room.campaign || room.status === "FINISHED") continue;
+      let eliminatedInMatch = false;
+      for (const player of [...room.players.values()]) {
+        if (!isAbandoned(player, now)) continue;
+        if (room.status === "IN_PROGRESS") {
+          if (player.status !== "VIVO") continue;
+          player.status = "ELIMINADO";
+          player.health = 0;
+          this.storage
+            .eliminatePlayer(player.userId, "ABANDONO", player.displayName)
+            .catch(console.error);
+          this.broadcast(room, {
+            type: "player_eliminated",
+            userId: player.userId,
+            cause: "ABANDONO",
+          });
+          eliminatedInMatch = true;
+          reaped += 1;
+        } else {
+          // LOBBY/COUNTDOWN: saída completa (host transfere, countdown
+          // cancela se cair abaixo do mínimo, sala vazia é destruída).
+          this.leaveRoom(player.userId);
+          reaped += 1;
+        }
+      }
+      if (eliminatedInMatch && this.rooms.get(room.id) === room) {
+        this.broadcastRoomState(room);
+        this.checkVictory(room);
+      }
+    }
+    return reaped;
   }
 
   // ─── Match Start ─────────────────────────────────────────────────────────

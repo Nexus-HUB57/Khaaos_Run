@@ -53,7 +53,10 @@ jobs:
   verify:
     name: Verify app before image delivery
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # verify:all roda app oficial + runtime em paralelo; só o Game Runtime
+    # levou 18m34 no CI de 2026-12-22 (PR #644) e o job estourou os 20m
+    # sem nenhum vermelho de teste. Orçamento sobe, gate nenhum baixa.
+    timeout-minutes: 40
     # coverage:official (test:official + test:eos-flow) e test:postgres exigem
     # PostgreSQL REAL; game-runtime needs Redis para os testes de runtime.
     services:

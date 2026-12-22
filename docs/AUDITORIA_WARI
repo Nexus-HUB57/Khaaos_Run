@@ -212,3 +212,13 @@ O AOI estava implementado em `pushInterest()`, porém o método não era chamado
 ### Veredito atualizado
 
 War'I/PackBack estão sincronizados como vertical slice web autoritativo com cobertura de contrato forte e os principais fixes históricos incorporados. Depois do patch de AOI, não há evidência de vazamento espacial no payload de partida dentro do processo local. O sistema ainda não deve ser classificado como multiplayer distribuído pronto para produção até que claim persistente de loot, reconstrução de carga, reaper de abandono, paridade runtime e smoke multi-réplica sejam concluídos.
+
+---
+
+## Atualização — geral War'I 2026-12-22
+
+Revisão na main `7eff78c5` (pós #642), a pedido do Lucas ("dá uma geral no War'I end to end"). Estado conferido no código, não na memória:
+
+- Confirmado resolvido desde a revisão de 2026-10-30: salas privadas com convite vinculado e listagem filtrada, AOI no broadcast de partida, durabilidade com `durability >= amount`, uso fora de partida transacional (`useItemAndHealAtomic`), rota canônica `/wari` com alias `/inventory` e guia do jogador.
+- **Corrigido nesta geral — reaper de abandono** (pendência "lastSeenAt sem reaper"): desconexão abre graça de reconexão de 60 s (`resume` restaura socket/PackBack); vencida a graça, lobby/countdown libera vaga e transfere host, e na partida o operativo é eliminado por `ABANDONO`, saindo da conta de vivos/vitória. Salas de campanha isentas (inscrição irrevogável; cutoff encerra o ring). Política pura em `server/game/abandonment.ts`, varredura de 5 s no `RoomManager`, testes em `tests/official/wari-abandonment.test.ts`.
+- Pendências reais que continuam (sem maquiagem): claim durável/atômico do loot procedural por matchId/roomId; reconstrução de `carriedWeight`/capacidade após restart/failover; paridade War'I web × game-runtime 3D; slots semânticos e revisão otimista de loadout (regra de design do Lucas/Ben1 — capacidade/peso atuais não foram alterados por decisão unilateral); smoke multi-réplica com PostgreSQL/Redis reais e Playwright visual como gates externos.
