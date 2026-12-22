@@ -180,3 +180,86 @@ test('freeze sempre: continuar como nome, trocar conta, marca de uso único', as
   const d = build('CIGKV');
   assert.ok(d.bound, 'reload com marca antiga mostra a plataforma');
 });
+
+// Regressão 2026-12-22 (G100 do Lucas): tentou cadastrar outra conta e
+// bateu em "Já tem conta neste aparelho" sem ver qual conta é nem ter
+// caminho fora do QG; pediu "Mostrar Senha". E cadastrar de novo com o
+// mesmo e-mail sobrescrevia nome/XP/alistamento em silêncio.
+test('olho senha + conta do aparelho visível, sem sobrescrita silenciosa', async () => {
+  const { bindPlatformEntry, PLATFORM_ACCOUNT_KEY, PLATFORM_SESSION_KEY } =
+    await import('../src/game3d/platformEntry3d.js');
+  const html = read('../index.html');
+  for (const id of ['regPassword', 'loginPassword', 'loginPass']) {
+    assert.match(html, new RegExp(`data-password-toggle="${id}"`), `olho em ${id}`);
+    assert.match(html, new RegExp(`id="${id}" type="password"`), `${id} nasce oculto`);
+  }
+  assert.equal((html.match(/aria-label="Mostrar senha"/g) || []).length, 3);
+  assert.equal((html.match(/aria-pressed="false"/g) || []).length >= 3, true);
+  for (const id of ['registerExisting', 'loginExisting', 'registerExistingDelete', 'loginExistingDelete'])
+    assert.ok(html.includes(`id="${id}"`), id);
+  const css = read('../src/game3d/styles3d.css');
+  assert.match(css, /\.password-eye \{[^}]*min-width: 48px;[^}]*min-height: 48px;/, 'alvo de toque do olho');
+
+  const makeEl = (dataset = {}) => {
+    const el = { dataset, textContent: '', value: '', checked: false, type: 'password', listeners: {}, attrs: {},
+      classList: { _s: new Set(), add(c) { this._s.add(c); }, remove(c) { this._s.delete(c); },
+        toggle(c, on) { on ? this._s.add(c) : this._s.delete(c); }, contains(c) { return this._s.has(c); } },
+      setAttribute(k, v) { this.attrs[k] = v; },
+      addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
+      click() { for (const fn of this.listeners.click || []) fn({ preventDefault() {} }); },
+      submit() { for (const fn of this.listeners.submit || []) fn({ preventDefault() {} }); } };
+    return el;
+  };
+  const account = { name: 'Lucas Thomaz', email: 'a@b.com', salt: '00', passwordHash: 'ff', rank: 'ZHEERS', xp: 42, guild: null, enlistedAt: 1 };
+  const store = new Map([[PLATFORM_ACCOUNT_KEY, JSON.stringify(account)], [PLATFORM_SESSION_KEY, '{"email":"a@b.com"}']]);
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+  const sessionStore = { _m: new Map(), getItem(k) { return this._m.get(k) ?? null; }, setItem(k, v) { this._m.set(k, v); }, removeItem(k) { this._m.delete(k); } };
+  const els = {}; const steps = ['opening', 'freeze', 'register', 'login', 'qg', 'enlist'].map((s) => makeEl({ step: s }));
+  const eyes = ['regPassword', 'loginPassword', 'loginPass'].map((id) => makeEl({ passwordToggle: id }));
+  const root = makeEl();
+  root.querySelector = (sel) => (els[sel] ||= makeEl());
+  root.querySelectorAll = (sel) => (sel === '[data-step]' ? steps : []);
+  const doc = { querySelector: (sel) => (sel === '#platformEntry' ? root : (els[sel] ||= makeEl())),
+    querySelectorAll: (sel) => (sel === '[data-password-toggle]' ? eyes : []) };
+  const location = { search: '?scenario=CIGKV', href: 'https://gcodegames.top/?scenario=CIGKV', assign() {} };
+  const bound = bindPlatformEntry({ doc, storage, sessionStorage: sessionStore, location, setTimeoutFn: () => 1, clearTimeoutFn: () => {} });
+
+  for (const id of ['#regName','#regEmail','#regPassword','#regConsent','#loginEmail','#loginPassword']) doc.querySelector(id);
+  // Olho alterna e re-oculta ao trocar de tela.
+  eyes[0].click();
+  assert.equal(els['#regPassword'].type, 'text');
+  assert.equal(eyes[0].attrs['aria-pressed'], 'true');
+  assert.equal(eyes[0].attrs['aria-label'], 'Ocultar senha');
+  bound.show('login');
+  assert.equal(els['#regPassword'].type, 'password', 'trocar de tela re-oculta');
+  assert.equal(eyes[0].attrs['aria-pressed'], 'false');
+
+  // Conta existente visível nas duas telas, com nome e e-mail.
+  bound.show('register');
+  assert.ok(!els['#registerExisting'].classList.contains('hidden'));
+  assert.match(els['#registerExistingText'].textContent, /Lucas Thomaz \(a@b\.com\)/);
+  bound.show('login');
+  assert.ok(!els['#loginExisting'].classList.contains('hidden'));
+  assert.match(els['#loginExistingText'].textContent, /Lucas Thomaz \(a@b\.com\)/);
+  assert.equal(els['#loginEmail'].value, 'a@b.com', 'login nasce com o e-mail da conta do aparelho');
+
+  // Cadastro com MESMO e-mail não sobrescreve; com outro também não.
+  bound.show('register');
+  els['#regName'].value = 'Outro'; els['#regEmail'].value = 'a@b.com';
+  els['#regPassword'].value = 'senha-nova-123'; els['#regConsent'].checked = true;
+  await els['#registerForm'].submit();
+  assert.equal(JSON.parse(store.get(PLATFORM_ACCOUNT_KEY)).xp, 42, 'mesmo e-mail não zera a conta');
+  assert.match(els['#registerStatus'].textContent, /já existe neste aparelho/i);
+  els['#regEmail'].value = 'outra@b.com';
+  await els['#registerForm'].submit();
+  assert.equal(JSON.parse(store.get(PLATFORM_ACCOUNT_KEY)).email, 'a@b.com', 'outro e-mail não troca a conta');
+
+  // Apagar/trocar exige confirmação explícita em dois toques.
+  els['#registerExistingDelete'].click();
+  assert.ok(store.has(PLATFORM_ACCOUNT_KEY), 'primeiro toque só arma a confirmação');
+  assert.match(els['#registerExistingDelete'].textContent, /CONFIRMAR/);
+  els['#registerExistingDelete'].click();
+  assert.equal(store.has(PLATFORM_ACCOUNT_KEY), false, 'segundo toque apaga');
+  assert.equal(store.has(PLATFORM_SESSION_KEY), false);
+  assert.ok(els['#registerExisting'].classList.contains('hidden'), 'sem conta, caixa some');
+});
