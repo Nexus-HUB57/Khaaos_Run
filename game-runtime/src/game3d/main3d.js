@@ -60,6 +60,7 @@ import { SeededRng } from '../shared/rng.js'; // Fase 18 — rng determinístico
 import { refreshPojStrip, refreshPatenteChip } from './pojstrip.js'; // Fase 9 (fix) — painel POJ também no modo local
 import { createDragFireGuard } from './dragFireGuard.js';
 import { dronePose, EXTRACTION, extractionZoneFor } from './extraction3d.js';
+import { buildExtractionDrone } from './extractionDrone3d.js'; // drone militar de guincho (Lucas 2026-12-22)
 import { krFlagMaterial } from './krLogoFlag3d.js'; // bandeira KR oficial (#575) no pátio de extração // extração por drones: pose pura do canal // arrasto-disparo — arrastar p/ olhar não vira rajada (desktop)
 import { createPostureButton, postureInput, weaponSlotForTap, interactPromptText, POSTURE_LABEL } from './touchControls3d.js'; // comandos mobile estilo FreeFire
 import { populateBootSelectors, bindBootEntry, showBootError, setBootStatus } from './boot3d.js'; // boot vivo: seletores/botões antes do mundo (2026-12-15)
@@ -1959,62 +1960,91 @@ export class Game3D {
     // todo frame ANTES do render = tela preta com HUD vivo no G100.)
     const active = !!ext?.active;
     const beamMesh = this.extractionPad.getObjectByName('extractionBeam');
-    if (beamMesh) beamMesh.material.opacity = active ? 0.22 : 0.06;
+    // Marcador de leitura à distância, NÃO cone de abdução (Lucas
+    // 2026-12-22): feixe fino e fraco; quem retira é o guincho do drone.
+    if (beamMesh) beamMesh.material.opacity = active ? 0.07 : 0.03;
+    if (beamMesh) beamMesh.scale.set(0.45, 1, 0.45);
     const discMesh = this.extractionPad.getObjectByName('extractionDisc');
     if (discMesh) discMesh.material.opacity = active ? 0.24 : 0.08;
     const flagMesh = this.extractionPad.getObjectByName('extractionFlag');
     if (flagMesh) flagMesh.rotation.y = Math.sin(performance.now() / 700) * 0.18;
     if (!active) {
-      for (const [, g] of this.extractionDrones) this.scene.remove(g);
+      for (const [, d] of this.extractionDrones) this.scene.remove(d.group ?? d);
       this.extractionDrones.clear();
+      this.audio?.droneRotor?.({ on: false });
       return;
     }
     const actors = [this.sim.player, ...(this.sim.bots ?? [])];
     const seen = new Set();
+    const tNow = performance.now() / 1000;
+    const dtFrame = Math.min(0.05, Math.max(0.001, tNow - (this._droneT ?? tNow)));
+    this._droneT = tNow;
+    let nearest = null; // drone mais próximo do ouvinte p/ o som de rotor
     for (const a of actors) {
       if (!a || !(a.extractT > 0) || a.extractedOut) continue;
       seen.add(a.id);
-      let drone = this.extractionDrones.get(a.id);
-      if (!drone) {
-        drone = new THREE.Group();
-        const body = new THREE.Mesh(
-          new THREE.BoxGeometry(1.5, 0.35, 1.5),
-          new THREE.MeshStandardMaterial({ color: '#2b2f36', roughness: 0.6, metalness: 0.4 }),
-        );
-        drone.add(body);
-        for (const [rx, rz] of [[-0.95, -0.95], [0.95, -0.95], [-0.95, 0.95], [0.95, 0.95]]) {
-          const rotor = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.42, 0.42, 0.05, 12),
-            new THREE.MeshBasicMaterial({ color: zone.color, transparent: true, opacity: 0.55 }),
-          );
-          rotor.position.set(rx, 0.22, rz);
-          drone.add(rotor);
-        }
-        const cable = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.03, 0.03, 1, 5),
-          new THREE.MeshBasicMaterial({ color: '#e8e3d5' }),
-        );
-        cable.name = 'cable';
-        drone.add(cable);
-        propagateNoCull(drone);
-        this.scene.add(drone);
-        this.extractionDrones.set(a.id, drone);
+      let entry = this.extractionDrones.get(a.id);
+      if (!entry) {
+        entry = buildExtractionDrone(THREE, {
+          accent: '#e86a17', // laranja SAR — não a cor neon do mundo
+          low: this.quality === 'low',
+        });
+        propagateNoCull(entry.group);
+        this.scene.add(entry.group);
+        this.extractionDrones.set(a.id, entry);
       }
       const pose = dronePose((a.extractT ?? 0) / EXTRACTION.channelSeconds);
-      drone.position.set(a.x, (a.y ?? 0) + pose.droneY, a.z);
-      drone.rotation.y += 0.04;
-      const cable = drone.getObjectByName('cable');
-      if (cable) {
-        cable.scale.y = Math.max(0.1, pose.cable);
-        cable.position.y = -pose.cable / 2;
-      }
-      // operativo sobe com o drone na segunda metade do canal
+      const drone = entry.group;
+      // Paira sobre o operativo com correção de posição (balanço pequeno),
+      // nariz na direção dele e inclinação de frenagem/correção — NUNCA
+      // girando no próprio eixo como disco voador (veredito 2026-12-22).
+      drone.position.set(a.x + pose.swayX * 0.35, (a.y ?? 0) + pose.droneY, a.z + pose.swayZ * 0.35);
+      drone.rotation.set(pose.tiltX, (a.yaw ?? 0) + Math.PI, pose.tiltZ);
+      entry.update(pose, tNow, dtFrame);
+      // Operativo: pendurado na cinta com balanço atrasado e peso; braços
+      // erguidos segurando a cinta, pernas soltas balançando.
       const op = a.id === 'player' || a === this.sim.player ? this.playerOp : this.botOps.get(a.id)?.op;
-      if (op?.group && pose.actorLift > 0) op.group.position.y = (a.y ?? 0) + pose.actorLift;
+      if (op?.group && pose.harnessK > 0) {
+        op.group.position.y = (a.y ?? 0) + pose.actorLift;
+        op.group.position.x = a.x + pose.actorSwayX;
+        op.group.position.z = a.z + pose.actorSwayZ;
+        op.group.rotation.z = pose.actorSwayX * 0.16;
+        op.group.rotation.x = -pose.actorSwayZ * 0.12;
+        const parts = op.parts;
+        if (parts?.armL && parts?.armR) {
+          const grip = pose.gripK;
+          parts.armL.shoulder.rotation.z = 0.25 + grip * 2.35;
+          parts.armR.shoulder.rotation.z = -0.25 - grip * 2.35;
+          parts.armL.shoulder.rotation.x *= 1 - grip;
+          parts.armR.shoulder.rotation.x *= 1 - grip;
+          parts.armL.elbow.rotation.x = -0.35 * grip;
+          parts.armR.elbow.rotation.x = -0.35 * grip;
+        }
+        if (parts?.legL && parts?.legR && pose.actorLift > 0.2) {
+          const dangle = Math.sin(tNow * 2.1 + (a.id?.length ?? 0)) * 0.16;
+          parts.legL.hip.rotation.x = 0.22 + dangle;
+          parts.legR.hip.rotation.x = 0.1 - dangle;
+          parts.legL.knee.rotation.x = -0.3;
+          parts.legR.knee.rotation.x = -0.18;
+        }
+      }
+      const cam = this.camera?.position;
+      const dist = cam ? Math.hypot(drone.position.x - cam.x, drone.position.y - cam.y, drone.position.z - cam.z) : 0;
+      if (!nearest || dist < nearest.dist) {
+        // pan pela projeção no eixo direito do ouvinte (yaw do jogador)
+        const yaw = this.sim.player?.yaw ?? 0;
+        const dx = drone.position.x - (this.sim.player?.x ?? 0);
+        const dz = drone.position.z - (this.sim.player?.z ?? 0);
+        const pan = Math.max(-1, Math.min(1, (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(8, dist)));
+        nearest = { dist, pan, load: pose.rotor };
+      }
     }
-    for (const [id, g] of this.extractionDrones) {
-      if (!seen.has(id)) { this.scene.remove(g); this.extractionDrones.delete(id); }
+    for (const [id, d] of this.extractionDrones) {
+      if (!seen.has(id)) { this.scene.remove(d.group ?? d); this.extractionDrones.delete(id); }
     }
+    // Som de rotor ancorado no drone real mais próximo (distância/pan/carga).
+    if (nearest) this.audio?.droneRotor?.({ on: true, distance: nearest.dist, pan: nearest.pan, load: nearest.load });
+    else this.audio?.droneRotor?.({ on: false });
   }
 
   syncEntities(dt) {
