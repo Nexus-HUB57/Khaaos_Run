@@ -189,18 +189,100 @@ export function stepExtraction(state, actors, dt) {
 }
 
 /**
- * Pose pura do drone durante o canal (progresso 0..1): desce de 18 m ao
- * operativo (0–45%), engata e sobe com ele (45–100%, operativo levanta até
- * 10 m no fim do canal — a retirada é visível, não um sumiço).
+ * Drone de extração MILITAR (veredito do Lucas 2026-12-22: "parece que os
+ * jogadores são abduzidos"). Causa da leitura alienígena, medida no #587:
+ * caixa de 1,5 m + 4 discos brilhantes na cor do mundo, drone GIRANDO no
+ * próprio eixo (rotation.y += 0,04/frame), feixe de luz cônico no pátio e
+ * operativo levitando rígido a 0,8 m do drone, sem som. Extração militar
+ * de verdade (guincho de resgate) é o oposto: aeronave pesada PAIRA alto,
+ * o cabo desce até o operativo, ele se prende na cinta e sobe PENDURADO
+ * metros abaixo, balançando com peso, sob downwash e barulho de rotor.
+ *
+ * Pose pura do canal (progresso 0..1), determinística (zero Math.random —
+ * offline e online leem o mesmo extractT do snapshot e veem o mesmo):
+ * - descend (0–35%): drone desce de 18 m e paira a ~8 m, inclinado na
+ *   frenagem, cabo recolhido no guincho;
+ * - hook (35–55%): pairando, o guincho SOLTA o cabo — o gancho desce até
+ *   o peito do operativo (1,55 m), a cinta aparece e ele segura nela;
+ * - lift (55–100%): cabo TAUTO de ~5,6 m, operativo sobe pendurado até
+ *   10 m com balanço de pêndulo e atraso de peso; drone sobe junto,
+ *   mantendo a distância — nunca colado na cabeça dele.
+ * Regras intactas: janela 150 s, canal 4 s, pátio 16 m.
  */
+export const EXTRACTION_DRONE = Object.freeze({
+  hoverY: 7.2,        // altura de pairagem sobre o operativo (m)
+  cableTaut: 5.65,    // cabo esticado guincho→cinta (m)
+  harnessY: 1.55,     // ponto de engate no peito do operativo (m)
+  actorLiftMax: 10,   // operativo retirado a 10 m no fim do canal
+  rotorAudibleM: 95,  // alcance do som de rotor ancorado
+});
+
 export function dronePose(progress) {
   const p = Math.max(0, Math.min(1, progress ?? 0));
   const smooth = (k) => k * k * (3 - 2 * k);
-  if (p < 0.45) {
-    const k = smooth(p / 0.45);
-    return { phase: 'descend', droneY: 18 + (2.6 - 18) * k, actorLift: 0, cable: 18 + (2.6 - 18) * k - 1.8 };
+  const D = EXTRACTION_DRONE;
+  // Balanço de pêndulo determinístico: cresce quando o peso sai do chão.
+  const swayAmp = p < 0.55 ? 0.12 : 0.12 + 0.55 * smooth((p - 0.55) / 0.45);
+  const swayX = Math.sin(p * 19.0) * swayAmp;
+  const swayZ = Math.cos(p * 15.3) * swayAmp * 0.7;
+  if (p < 0.35) {
+    const k = smooth(p / 0.35);
+    const droneY = 18 + (8 - 18) * k;
+    return {
+      phase: 'descend', droneY, actorLift: 0,
+      cable: 0.7, hookY: droneY - 0.7, cableTautK: 0,
+      harnessK: 0, gripK: 0,
+      swayX, swayZ, actorSwayX: 0, actorSwayZ: 0,
+      tiltX: 0.16 * Math.sin(k * Math.PI), tiltZ: swayX * 0.05,
+      rotor: 0.75 + 0.25 * k, downwash: k * k,
+    };
   }
-  const k = smooth((p - 0.45) / 0.55);
-  const lift = 10 * k;
-  return { phase: 'lift', droneY: 2.6 + lift, actorLift: lift, cable: 0.8 };
+  if (p < 0.55) {
+    const k = smooth((p - 0.35) / 0.2);
+    const droneY = 8 + (D.hoverY - 8) * k;
+    const cable = 0.7 + (D.cableTaut - 0.7) * k;
+    return {
+      phase: 'hook', droneY, actorLift: 0,
+      cable, hookY: droneY - cable, cableTautK: k,
+      harnessK: k, gripK: smooth(Math.max(0, (k - 0.55) / 0.45)),
+      swayX, swayZ, actorSwayX: 0, actorSwayZ: 0,
+      tiltX: 0.03 * Math.sin(p * 22), tiltZ: swayX * 0.06,
+      rotor: 1, downwash: 1,
+    };
+  }
+  const k = smooth((p - 0.55) / 0.45);
+  // Peso: sai do chão devagar (cabo tensiona), depois acelera a subida.
+  const lift = D.actorLiftMax * (k * k * (3 - 2 * k));
+  const droneY = D.hoverY + lift;
+  return {
+    phase: 'lift', droneY, actorLift: lift,
+    cable: D.cableTaut, hookY: droneY - D.cableTaut, cableTautK: 1,
+    harnessK: 1, gripK: 1,
+    swayX, swayZ,
+    // operativo atrasa o pêndulo do drone (massa pendurada, não levitação)
+    actorSwayX: Math.sin(p * 19.0 - 0.9) * swayAmp * 1.15,
+    actorSwayZ: Math.cos(p * 15.3 - 0.9) * swayAmp * 0.8,
+    tiltX: 0.05 * Math.sin(p * 17), tiltZ: swayX * 0.07,
+    rotor: 1 + 0.18 * Math.sin(k * Math.PI), // motor força sob carga
+    downwash: Math.max(0.15, 1 - lift / 12),
+  };
+}
+
+/**
+ * Perfil puro do som de rotor ancorado no drone: ganho cai com a distância
+ * (silêncio real além do alcance), frequência de batida das pás e corpo
+ * grave sobem com a carga (lift). O GameAudio só sintetiza este perfil.
+ */
+export function droneRotorProfile(distance = 0, load = 1) {
+  const d = Math.max(0, Number(distance) || 0);
+  const audible = EXTRACTION_DRONE.rotorAudibleM;
+  if (d >= audible) return { gain: 0, chopHz: 0, bodyHz: 0, audible: false };
+  const att = Math.pow(1 - d / audible, 1.5);
+  const L = Math.max(0.5, Math.min(1.3, Number(load) || 1));
+  return {
+    gain: Math.min(0.85, 0.8 * att * L),
+    chopHz: 26 * L,          // batida das 4 pás (Hz)
+    bodyHz: 82 * L,          // corpo grave do motor
+    audible: true,
+  };
 }

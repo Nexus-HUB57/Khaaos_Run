@@ -9,6 +9,7 @@ import { stepVoice } from './footsteps3d.js'; // Task 69 — foley de passos (vo
 import { AmbienceEngine } from './ambience3d.js';
 import { MusicEngine } from './worldMusic.js'; // Música por mundo (KTD)
 import { audibleRangeFor } from './combat3d.js'; // Combate: alcance audível por arma (SSOT)
+import { droneRotorProfile } from './extraction3d.js'; // rotor do drone de extração (perfil puro)
 
 // Timbre procedural por arma (síntese própria, zero arquivo externo):
 // dur/freq/peak do corpo de ruído + crack inicial próprio por arma.
@@ -1020,6 +1021,62 @@ export class GameAudio {
     g.gain.exponentialRampToValueAtTime(.0001, t + .85);
     src.connect(hp); hp.connect(g); g.connect(this.#bus('sfx'));
     src.start(t);
+  }
+
+  /**
+   * Rotor do drone de extração ancorado na posição real (Lucas 2026-12-22):
+   * loop contínuo enquanto há drone em canal — ruído de pá com batida
+   * (chop) + corpo grave do motor, ganho/pan pela distância e direção do
+   * drone mais próximo, carga (lift) força o motor. Perfil puro em
+   * extraction3d.droneRotorProfile; aqui só a síntese. Headless-safe:
+   * estado registrado mesmo sem AudioContext.
+   */
+  droneRotor({ on = true, distance = 0, pan = 0, load = 1 } = {}) {
+    const profile = on ? droneRotorProfile(distance, load) : { gain: 0, chopHz: 0, bodyHz: 0, audible: false };
+    this.droneRotorState = on && profile.audible
+      ? { distance, pan, load, ...profile }
+      : null;
+    if (!this.droneRotorState) {
+      if (this.droneRotorNodes) {
+        const n = this.droneRotorNodes;
+        this.droneRotorNodes = null;
+        try {
+          n.g.gain.exponentialRampToValueAtTime(.0001, this.ctx.currentTime + .5);
+          setTimeout(() => { try { n.src.stop(); n.lfo.stop(); n.body.stop(); } catch { /* já parado */ } }, 600);
+        } catch { /* teardown best-effort */ }
+      }
+      return this.droneRotorState;
+    }
+    if (!this.ctx || !this.enabled) return this.droneRotorState;
+    if (!this.droneRotorNodes) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.#noiseBuffer(1.7); src.loop = true;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 640; bp.Q.value = .55;
+      const chop = this.ctx.createGain(); chop.gain.value = .65;
+      const lfo = this.ctx.createOscillator(); lfo.type = 'sine';
+      lfo.frequency.value = profile.chopHz;
+      const lfoG = this.ctx.createGain(); lfoG.gain.value = .35;
+      lfo.connect(lfoG); lfoG.connect(chop.gain);
+      const body = this.ctx.createOscillator(); body.type = 'triangle';
+      body.frequency.value = profile.bodyHz;
+      const bodyG = this.ctx.createGain(); bodyG.gain.value = .5;
+      const g = this.ctx.createGain(); g.gain.value = .0001;
+      const pn = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+      src.connect(bp); bp.connect(chop); chop.connect(g);
+      body.connect(bodyG); bodyG.connect(g);
+      if (pn) { g.connect(pn); pn.connect(this.#bus('world')); } else g.connect(this.#bus('world'));
+      src.start(); lfo.start(); body.start();
+      this.droneRotorNodes = { src, lfo, body, g, pn, bp };
+    }
+    const n = this.droneRotorNodes;
+    const t = this.ctx.currentTime;
+    n.g.gain.setTargetAtTime(Math.max(.0001, profile.gain * .5), t, .12);
+    n.lfo.frequency.setTargetAtTime(profile.chopHz, t, .15);
+    n.body.frequency.setTargetAtTime(profile.bodyHz, t, .15);
+    n.bp.frequency.setTargetAtTime(520 + 260 * Math.min(1.3, load), t, .15);
+    if (n.pn) n.pn.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), t, .1);
+    return this.droneRotorState;
   }
 
   /** Rumble contínuo do trem em alta velocidade (ruído grave + LFO de trilho). */
