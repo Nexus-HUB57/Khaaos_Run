@@ -41,14 +41,39 @@ export function qgWorldFor(params, store, selected) {
   try { saved = store?.getItem?.(QG_WORLD_KEY); } catch { saved = null; }
   return normalizeQgWorld(saved || params.get('scenario'));
 }
-const QG_CARD_MESSAGES = Object.freeze({
-  warbag: 'WarBag: seu inventário abre dentro da partida, no Packbag.',
-  forja: 'Forja do Armeiro: em breve. Nada é cobrado nem prometido aqui.',
-  wari: "War'I: inteligência de guerra acompanha você no HUD da partida.",
-  bank: 'Bankhaaos: em breve, sem saldo e sem cobrança nesta fase.',
-  spec: 'Especialização: liberada após o alistamento EP555.',
-  config: 'Configurações: áudio e vídeo ficam no menu dentro do jogo.',
-});
+// Painel de Controle acessível (Lucas, 2026-12-22): nenhum card é
+// estático — cada um abre seu painel. Guilda é card próprio; a
+// Especialização mora dentro do War'I (conquistada/escolhida ali),
+// sem botão exclusivo. Tudo local-first neste aparelho, honesto:
+// sem fingir servidor, guilda online ou saldo que não existe.
+export const QG_PANELS = Object.freeze(['guild', 'warbag', 'forja', 'wari', 'bank', 'config']);
+export const WARBAG_KEY = 'KR_WARBAG_V1';
+export const QG_SETTINGS_KEY = 'KR_QG_SETTINGS_V1';
+export const SPECIALIZATIONS = Object.freeze(['assalto', 'reconhecimento', 'suporte', 'precisao']);
+export function applyGuild(account, name) {
+  const guild = String(name ?? '').trim().slice(0, 40);
+  if (!account || guild.length < 3) return account;
+  return { ...account, guild };
+}
+export function leaveGuild(account) {
+  if (!account) return account;
+  return { ...account, guild: null };
+}
+export function chooseSpecialization(account, spec) {
+  if (!account || !account.enlistedAt || !SPECIALIZATIONS.includes(spec)) return account;
+  return { ...account, specialization: spec };
+}
+export function normalizeWarBag(raw) {
+  const pick = (v, allowed) => (allowed.includes(v) ? v : allowed[0]);
+  return {
+    armory: pick(raw?.armory, ['pistola', 'rifle', 'escopeta']),
+    safe: pick(raw?.safe, ['kit', 'bandagem', 'adrenalina']),
+    life: pick(raw?.life, ['agua', 'racao', 'energetico']),
+  };
+}
+export function bankStatusText(account) {
+  return `Bankhaaos de ${account?.name || 'Zheers'}: conta local neste aparelho, fase gated — sem cobrança e sem promessa até compliance.`;
+}
 
 export const OATH_TEXT = [
   'Eu me alisto como Zheers da Guerra do Khaaos.',
@@ -247,6 +272,9 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     $('#qgRank').textContent = account.enlistedAt ? 'ZHEERS · EP555' : 'RECRUTA · ALISTAMENTO PENDENTE';
     $('#qgXp').textContent = String(account.xp ?? 0);
     $('#qgGuild').textContent = account.guild || 'SEM GUILDA';
+    if ($('#guildCurrent')) $('#guildCurrent').textContent = account.guild ? `Guilda atual: ${account.guild}` : 'Sem guilda neste aparelho.';
+    if ($('#wariSpecCurrent')) $('#wariSpecCurrent').textContent = account.specialization ? `Especialização: ${account.specialization}` : (account.enlistedAt ? 'Especialização: escolha abaixo.' : 'Especialização: conquistada após o alistamento EP555.');
+    if ($('#bankStatus')) $('#bankStatus').textContent = bankStatusText(account);
     $('#qgEnlistBtn').classList.toggle('hidden', Boolean(account.enlistedAt));
     $('#qgIncursionBtn').classList.toggle('hidden', !account.enlistedAt);
     const world = qgWorldFor(params, storage, $('#qgWorldSelect')?.value);
@@ -358,11 +386,54 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   });
   $('#enlistBack').addEventListener('click', () => show('qg'));
 
-  // 6) Cards do QG respondem ao toque (nunca botão morto): cada um
-  // diz honestamente onde a função mora ou que ainda é "em breve".
+  // 6) Cards do QG abrem painéis reais (Lucas, 2026-12-22): Guilda,
+  // WarBag, War'I (com Especialização dentro), Bankhaaos gated,
+  // Configurações e Forja em construção. Nenhum botão morto.
+  const panels = [...root.querySelectorAll('[data-qg-panel]')];
+  const openPanel = (name) => {
+    for (const el of panels) el.classList.toggle('hidden', el.dataset.qgPanel !== name);
+    if (name) status('#qgStatus', '');
+  };
   for (const card of root.querySelectorAll('[data-qg-card]')) {
-    card.addEventListener('click', () => status('#qgStatus', QG_CARD_MESSAGES[card.dataset.qgCard] || ''));
+    card.addEventListener('click', () => openPanel(card.dataset.qgCard));
   }
+  for (const btn of root.querySelectorAll('[data-qg-back]')) {
+    btn.addEventListener('click', () => openPanel(null));
+  }
+  const saveAccount = () => storage.setItem(PLATFORM_ACCOUNT_KEY, JSON.stringify(account));
+  $('#guildJoinBtn')?.addEventListener('click', () => {
+    const before = account?.guild;
+    account = applyGuild(account, $('#guildName')?.value);
+    if (account?.guild && account.guild !== before) { saveAccount(); renderQg(); status('#guildStatus', `Você entrou/criou a guilda ${account.guild} neste aparelho.`); }
+    else status('#guildStatus', 'Informe um nome de guilda com pelo menos 3 letras.');
+  });
+  $('#guildLeaveBtn')?.addEventListener('click', () => {
+    account = leaveGuild(account); saveAccount(); renderQg();
+    status('#guildStatus', 'Você saiu da guilda neste aparelho.');
+  });
+  const savedBag = normalizeWarBag(readJson(storage, WARBAG_KEY));
+  if ($('#warbagArmory')) $('#warbagArmory').value = savedBag.armory;
+  if ($('#warbagSafe')) $('#warbagSafe').value = savedBag.safe;
+  if ($('#warbagLife')) $('#warbagLife').value = savedBag.life;
+  $('#warbagSaveBtn')?.addEventListener('click', () => {
+    const bag = normalizeWarBag({ armory: $('#warbagArmory')?.value, safe: $('#warbagSafe')?.value, life: $('#warbagLife')?.value });
+    storage.setItem(WARBAG_KEY, JSON.stringify(bag));
+    status('#warbagStatus', `WarBag pronta para o ring: ${bag.armory} · ${bag.safe} · ${bag.life}.`);
+  });
+  $('#wariSpecBtn')?.addEventListener('click', () => {
+    const before = account?.specialization;
+    account = chooseSpecialization(account, $('#wariSpec')?.value);
+    if (account?.specialization && account.specialization !== before) { saveAccount(); renderQg(); status('#wariStatus', `Especialização escolhida: ${account.specialization}.`); }
+    else status('#wariStatus', account?.enlistedAt ? 'Escolha uma especialização válida.' : 'Especialização é conquistada após o alistamento EP555.');
+  });
+  const savedSettings = readJson(storage, QG_SETTINGS_KEY) || {};
+  if ($('#configAudio')) $('#configAudio').checked = savedSettings.audio !== false;
+  if ($('#configQuality')) $('#configQuality').value = savedSettings.quality || 'low';
+  $('#configSaveBtn')?.addEventListener('click', () => {
+    const settings = { audio: Boolean($('#configAudio')?.checked), quality: $('#configQuality')?.value || 'low' };
+    storage.setItem(QG_SETTINGS_KEY, JSON.stringify(settings));
+    status('#configStatus', `Configurações salvas neste aparelho: áudio ${settings.audio ? 'ligado' : 'desligado'}, qualidade ${settings.quality}.`);
+  });
   $('#qgWorldSelect')?.addEventListener('change', () => {
     try { storage.setItem(QG_WORLD_KEY, normalizeQgWorld($('#qgWorldSelect')?.value)); } catch { /* segue */ }
     renderQg();
