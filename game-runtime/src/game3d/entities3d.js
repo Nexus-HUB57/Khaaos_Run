@@ -505,6 +505,7 @@ export function createOperative({ skin = SKIN_TONES[0], vest = VEST_COLORS[0], s
   packLid.name = 'pack_top_flap'; packLid.userData.basePack = true;
   torso.add(packLid);
   const bedroll = cyl(.07, .07, .34, secM, 0, .27, .24, 6);
+  bedroll.rotation.z = Math.PI / 2; // horizontal sobre a tampa (era poste vertical)
   bedroll.name = 'pack_bedroll';
   bedroll.userData.basePack = true;
   torso.add(bedroll);
@@ -513,6 +514,13 @@ export function createOperative({ skin = SKIN_TONES[0], vest = VEST_COLORS[0], s
   const packFront = box(.24, .16, .055, gearM, 0, -.065, .325);
   packFront.name = 'pack_front_pouch'; packFront.userData.basePack = true;
   torso.add(packFront);
+  // webbing + compressão + zíper (2026-12-21): tecido com estrutura, não
+  // bloco laranja chapado — alças verticais, faixa horizontal, fivelas.
+  for (const sx of [-1, 1]) {
+    const web = box(.045, .4, .02, vestDarkM, sx * .11, .02, .315);
+    web.name = sx < 0 ? 'pack_webbing_l' : 'pack_webbing_r';
+    web.userData.basePack = true; torso.add(web);
+  }
   // costelas laterais do colete (Fase 51: abraçam o painel estreito)
   torso.add(box(.03, .3, .22, vestDarkM, -.215, .06, 0));
   torso.add(box(.03, .3, .22, vestDarkM, .215, .06, 0));
@@ -1079,16 +1087,20 @@ function addSockets(g, table = {}) {
 
 export function createWeaponModel(id, skin = null, opts = {}) {
   const g = new THREE.Group();
-  const gun = M('#23262b', { rough: .38, metal: .8 });
-  // Task 65 (P0) — LEGIBILIDADE DO ARSENAL: o material das peças escuras era
-  // #15171a (quase-preto) e "sumia" contra colete escuro em contraluz (dívida
-  // do Task 64). Peças sobem para #1d2126 + emissivo frio sutil (rim-light
-  // fake) — a arma continua aço escuro, mas LÊ em qualquer luz.
-  const gun2 = M('#1d2126', { rough: .5, metal: .72, extra: { emissive: '#0e141d', emissiveIntensity: .34 } });
+  // 2026-12-21 (veredito "arminha de brinquedo"): o arsenal era 100% caixas
+  // pretas (M4 = 12 boxes, 144 tris). Reconstruído com escultura real:
+  // receptor em dois andares, cano cilíndrico, handguard octogonal com
+  // trilhos, carregador curvo segmentado, coronha com tubo e soleira,
+  // miras com abertura, gatilho/guarda, seletor e pinos. Materiais:
+  // metal usinado × polímero fosco × aço claro nos detalhes de desgaste.
+  const gun = M('#2b3138', { rough: .34, metal: .85 });
+  sharedMicroDetail(gun, 'metal', 71);
+  const gun2 = M('#1d2126', { rough: .78, metal: .18, extra: { emissive: '#0e141d', emissiveIntensity: .34 } }); // base legível Task 65
+  sharedMicroDetail(gun2, 'plastic', 73);
+  const steel = M('#6a727d', { rough: .3, metal: .9 });
   const accent = new THREE.MeshStandardMaterial({ color: '#c8ff3d', emissive: '#c8ff3d', emissiveIntensity: .9, roughness: .4 });
   const rar = skin ? RARITIES[skin] : null;
   const skinColor = rar?.color ?? null;
-  // furniture: pintura tática — tinge com a cor da raridade quando skin presente
   const furniture = skinColor
     ? new THREE.MeshStandardMaterial({ color: skinColor, roughness: .5, metalness: .25, emissive: skinColor, emissiveIntensity: .16 })
     : camoMaterial(2, { repeat: 1 });
@@ -1096,187 +1108,245 @@ export function createWeaponModel(id, skin = null, opts = {}) {
     ? new THREE.MeshStandardMaterial({ color: skinColor, emissive: skinColor, emissiveIntensity: .95, roughness: .35 })
     : null;
   const add = (w, h, d, mat, x, y, z) => { const m = box(w, h, d, mat, x, y, z); g.add(m); return m; };
-  const sights = (zFront, zRear, y = .09) => { // massa de mira padrão
-    add(.012, .05, .02, gun2, 0, y, zFront);
-    add(.05, .04, .02, gun2, 0, y, zRear);
+  const cylZ = (r, len, mat, x, y, z, seg = 8, r2 = null) => {
+    const m = cyl(r2 ?? r, r, len, mat, x, y, z, seg); m.rotation.x = Math.PI / 2; g.add(m); return m;
   };
-  const mag = (x, y, z, tilt = .12) => { const m = add(.055, .2, .09, gun2, x, y, z); m.rotation.x = tilt; return m; };
+  const cylY = (r, len, mat, x, y, z, seg = 8) => { const m = cyl(r, r, len, mat, x, y, z, seg); g.add(m); return m; };
+  const cylX = (r, len, mat, x, y, z, seg = 8) => {
+    const m = cyl(r, r, len, mat, x, y, z, seg); m.rotation.z = Math.PI / 2; g.add(m); return m;
+  };
+  // mira de ferro com abertura real: poste fino + asas laterais / alça em U
+  const sights = (zFront, zRear, y = .09) => {
+    if (zRear === zFront) { add(.01, .055, .014, steel, 0, y, zFront); add(.012, .04, .03, gun, -.028, y - .008, zFront); add(.012, .04, .03, gun, .028, y - .008, zFront); return; }
+    add(.01, .055, .014, steel, 0, y, zFront);
+    add(.012, .04, .03, gun, -.028, y - .008, zFront);
+    add(.012, .04, .03, gun, .028, y - .008, zFront);
+    add(.014, .045, .02, gun, -.026, y - .004, zRear);
+    add(.014, .045, .02, gun, .026, y - .004, zRear);
+    add(.066, .012, .02, gun, 0, y - .026, zRear);
+  };
+  // carregador curvo: 3 segmentos angulados + nervuras + base
+  const mag = (x, y, z, tilt = .16, len = .2) => {
+    const grp = new THREE.Group(); grp.position.set(x, y, z); grp.rotation.x = tilt;
+    const segH = len / 3;
+    for (let i = 0; i < 3; i++) {
+      const m = box(.05, segH + .012, .082 - i * .006, gun2, 0, -segH * (i + .5), -i * i * .008);
+      m.rotation.x = i * .14; grp.add(m);
+    }
+    const base = box(.058, .022, .09, gun, 0, -len - .008, -.032); base.rotation.x = .3; grp.add(base);
+    g.add(grp); return grp;
+  };
+  // punho inclinado com guarda-mato e gatilho
+  const gripTrigger = (z, mat = gun2) => {
+    const grip = add(.048, .15, .07, mat, 0, -.12, z); grip.rotation.x = .34;
+    add(.014, .012, .11, gun, 0, -.085, z - .1);            // guarda-mato inferior
+    const trig = add(.012, .045, .014, steel, 0, -.07, z - .07); trig.rotation.x = .3;
+  };
+  // trilho picatinny: base + dentes
+  const rail = (z0, len, y) => {
+    add(.045, .014, len, gun, 0, y, z0 - len / 2);
+    const teeth = Math.max(2, Math.round(len / .16));
+    for (let i = 0; i < teeth; i++) add(.052, .016, .018, gun2, 0, y + .012, z0 - .03 - i * (len - .05) / Math.max(1, teeth - 1));
+  };
+  // quebra-chamas: cilindro com fendas (anéis)
+  const muzzleBrake = (z, r = .026) => {
+    cylZ(r, .07, steel, 0, .015, z, 8);
+    cylZ(r + .004, .01, gun, 0, .015, z, 8);
+  };
   const muzzle = new THREE.Object3D();
   let muzzleZ = -.55;
 
   switch (id) {
-    case 'g19': // pistola — Fase 31: sockets muzzle/optic/mag
-      add(.07, .12, .3, gun, 0, 0, -.1);
-      add(.06, .16, .09, gun2, 0, -.1, .04);
-      add(.02, .03, .2, gun2, .04, .062, -.12); // serrilhas do slide
-      add(.02, .03, .2, gun2, -.04, .062, -.12);
-      add(.05, .05, .05, gun2, 0, -.16, .04);   // base do carregador
-      sights(-.24, .03, .075);
-      muzzleZ = -.28;
-      addSockets(g, {
-        muzzle: [0, .015, -.3],
-        optic: [0, .085, -.05],
-        mag: [0, -.13, .04],
-      });
-      break;
-    case 'mp5': // submetrahadora — Fase 31: 4 sockets
-      add(.08, .11, .5, gun, 0, 0, -.12);
-      add(.05, .2, .07, gun2, 0, -.13, -.02);
-      add(.06, .09, .2, gun2, 0, -.02, .28);
-      add(.04, .12, .04, gun2, 0, .0, .34);     // coronha de arame
-      add(.05, .1, .1, furniture, 0, -.06, -.26); // foregrip
-      mag(0, -.12, -.02, .05);
-      sights(-.34, .06);
-      muzzleZ = -.4;
-      addSockets(g, {
-        muzzle: [0, .015, -.44],
-        optic: [0, .085, -.12],
-        mag: [0, -.055, -.02],
-        grip: [0, -.055, -.26],
-      });
-      break;
-    case 'm4': // fuzil — Fase 31: 4 sockets
-      add(.075, .1, .72, gun, 0, 0, -.18);
-      add(.05, .16, .08, gun2, 0, -.12, .06);
-      add(.055, .07, .3, gun2, 0, .085, -.2);   // carry handle
-      add(.07, .12, .16, gun2, 0, -.01, .3);
-      add(.06, .1, .22, furniture, 0, -.005, -.3); // handguard
-      for (let i = 0; i < 3; i++) add(.065, .115, .015, gun2, 0, -.005, -.24 + i * .07); // slots do trilho
-      mag(0, -.13, .06, .16);                   // carregador curvo
-      add(.06, .08, .2, furniture, 0, -.02, .42); // coronha
-      sights(-.5, .0);
-      muzzleZ = -.56;
-      addSockets(g, {
-        muzzle: [0, .015, -.6],
-        optic: [0, .135, -.18],                 // sobre o carry handle
-        mag: [0, -.075, .06],
-        grip: [0, -.06, -.3],
-      });
-      break;
-    case 'ar47': { // Fase 28 — AR-47 (7.62) com 4 SOCKETS reais p/ anexos
-      const woodM = M('#6e4a2a', { rough: .62, metal: .08 }); // madeira envelhecida
-      const woodDarkM = M('#54371e', { rough: .66, metal: .06 });
-      // receiver + tampa do gas system (silhueta AK imediata)
-      add(.075, .11, .5, gun, 0, 0, -.05);
-      add(.035, .05, .34, gun2, 0, .075, -.16);       // gas tube sobre o cano
-      add(.06, .09, .26, woodM, 0, -.005, -.38);      // handguard de madeira
-      add(.05, .1, .08, woodDarkM, 0, -.02, -.5);     // escavilho frontal
-      // coronha oca de madeira (esqueleto AK)
-      add(.05, .09, .1, woodM, 0, -.01, .24);
-      add(.05, .16, .06, woodM, 0, -.04, .36);
-      add(.045, .04, .16, woodM, 0, -.08, .3);
-      // pistol grip inclinado
-      const grip = add(.05, .12, .07, woodDarkM, 0, -.11, .12); grip.rotation.x = .38;
-      // mira de ferro em torre (frontal alta — silhueta AK-47)
-      add(.012, .07, .02, gun2, 0, .1, -.52);
-      add(.045, .05, .03, gun2, 0, .095, .14);
-      const barrel = add(.03, .03, .16, gun2, 0, .015, -.6); // cano exposto
-      barrel.name = 'barrel';
-      muzzleZ = -.68;
-      // ---- 4 SOCKETS (Fase 28): âncoras reais p/ anexos; nomes estáveis ----
-      const sockets = {
-        muzzle: { pos: [0, .015, -.74] },             // boca: corta-chamas/silenciador
-        optic: { pos: [0, .11, -.05] },               // trilho lateral: red dot/4x
-        mag: { pos: [0, -.1, -.02] },                 // poço do carregador
-        grip: { pos: [0, -.075, -.3] },               // under-barrel: foregrip/lanterna
-      };
-      g.userData.sockets = {};
-      for (const [name, { pos }] of Object.entries(sockets)) {
-        const s = new THREE.Group();
-        s.name = `socket_${name}`;
-        s.position.set(...pos);
-        g.add(s);
-        g.userData.sockets[name] = s;
+    case 'g19': { // pistola: slide com serrilhas, cano, armação, gatilho
+      add(.062, .075, .3, gun, 0, .035, -.1);                    // slide
+      add(.058, .05, .26, gun2, 0, -.02, -.08);                  // armação
+      cylZ(.016, .04, steel, 0, .04, -.265, 8);                  // boca do cano
+      for (let i = 0; i < 4; i++) {                              // serrilhas traseiras
+        add(.066, .05, .01, gun2, 0, .035, .015 - i * .022);
       }
+      const grip = add(.055, .17, .085, gun2, 0, -.12, .045); grip.rotation.x = .18;
+      add(.06, .03, .09, gun, 0, -.2, .06);                      // base do carregador
+      add(.012, .01, .09, gun, 0, -.055, -.06);                  // guarda-mato
+      add(.012, .04, .012, gun, 0, -.04, -.1);
+      const trig = add(.01, .04, .012, steel, 0, -.045, -.03); trig.rotation.x = .3;
+      cylX(.011, .07, steel, 0, .005, -.02, 6);                  // pino/desmontagem
+      sights(-.23, .035, .085);
+      muzzleZ = -.28;
+      addSockets(g, { muzzle: [0, .015, -.3], optic: [0, .085, -.05], mag: [0, -.13, .04] });
       break;
     }
-    case 'barrett': // sniper .338 — Fase 31: sockets muzzle/mag/grip (luneta de série)
-      add(.09, .12, 1.05, gun, 0, 0, -.28);
-      add(.06, .18, .09, gun2, 0, -.13, .12);
-      add(.07, .09, .34, gun2, 0, .1, -.3);     // luneta
-      add(.09, .14, .3, furniture, 0, -.02, .38);
-      const lens = add(.055, .055, .02, new THREE.MeshStandardMaterial({ color: '#0a1a2a', emissive: '#3b82f6', emissiveIntensity: .8, roughness: .2 }), 0, .1, -.475);
+    case 'mp5': { // SMG: tubo superior cilíndrico, coronha retrátil de hastes
+      cylZ(.042, .52, gun, 0, .02, -.12, 12);                    // tubo do receptor
+      add(.07, .09, .3, gun2, 0, -.045, -.02);                   // caixa do gatilho
+      cylZ(.02, .14, steel, 0, .02, -.44, 8);                    // cano
+      muzzleBrake(-.52, .024);
+      const hg = cylZ(.048, .24, furniture, 0, .005, -.28, 8);   // handguard octogonal
+      hg.scale.y = 1;
+      cylZ(.052, .012, gun2, 0, .005, -.28, 8);
+      gripTrigger(.06);
+      mag(0, -.08, -.06, .1, .22);
+      cylZ(.012, .2, steel, -.03, .01, .24, 6);                  // hastes da coronha
+      cylZ(.012, .2, steel, .03, .01, .24, 6);
+      add(.075, .13, .035, gun2, 0, -.01, .35);                  // soleira
+      cylY(.03, .05, gun, 0, .085, -.3, 8);                      // torre da mira frontal
+      sights(-.3, .08, .1);
+      muzzleZ = -.56;
+      addSockets(g, { muzzle: [0, .015, -.58], optic: [0, .085, -.12], mag: [0, -.055, -.02], grip: [0, -.055, -.26] });
+      break;
+    }
+    case 'm4': { // fuzil: upper/lower, carry handle vazado, handguard trilho
+      add(.068, .075, .44, gun, 0, .03, -.08);                   // upper receiver
+      add(.062, .07, .34, gun2, 0, -.035, -.02);                 // lower receiver
+      add(.012, .04, .11, steel, .036, .035, -.1);               // janela de ejeção
+      const selector = cylX(.014, .02, steel, -.042, -.03, .06, 6); selector.rotation.y = .5;
+      // carry handle com ABERTURA (dois montantes + barra + alça)
+      add(.045, .05, .04, gun, 0, .09, -.24);
+      add(.045, .05, .04, gun, 0, .09, .02);
+      add(.04, .025, .34, gun, 0, .125, -.11);
+      rail(.04, .3, .14);
+      const hg = cylZ(.052, .34, furniture, 0, .015, -.42, 8);   // handguard octogonal
+      cylZ(.057, .014, gun2, 0, .015, -.42, 8); // anel central do handguard
+      cylZ(.017, .16, steel, 0, .015, -.66, 8);                  // cano exposto
+      muzzleBrake(-.76);
+      gripTrigger(.1);
+      mag(0, -.07, -.06, .16, .21);
+      cylZ(.026, .18, gun2, 0, .02, .24, 8);                     // tubo da coronha
+      const stock = add(.055, .11, .2, furniture, 0, -.015, .38); stock.rotation.x = .06;
+      sights(-.58, -.58, .1); // torre frontal; alça vive no carry handle
+      muzzleZ = -.8;
+      addSockets(g, { muzzle: [0, .015, -.82], optic: [0, .16, -.11], mag: [0, -.075, -.06], grip: [0, -.06, -.42] });
+      break;
+    }
+    case 'ar47': { // AR-47: madeira, gas tube, carregador banana, coronha oca
+      const woodM = M('#6e4a2a', { rough: .62, metal: .08 });
+      sharedMicroDetail(woodM, 'fabric', 79);
+      const woodDarkM = M('#54371e', { rough: .66, metal: .06 });
+      add(.07, .1, .46, gun, 0, 0, -.02);                        // receiver estampado
+      add(.062, .035, .42, gun2, 0, .062, -.04);                 // tampa superior
+      add(.012, .035, .09, steel, .037, .01, -.02);              // janela de ejeção
+      cylZ(.02, .34, gun2, 0, .085, -.32, 8);                    // gas tube
+      const hg = cylZ(.045, .26, woodM, 0, .005, -.4, 8);        // handguard madeira
+      cylZ(.049, .012, woodDarkM, 0, .005, -.4, 8);
+      cylZ(.016, .18, steel, 0, .015, -.62, 8);                  // cano
+      const barrel = cylZ(.028, .06, gun, 0, .015, -.55, 8);     // bloco de gás
+      barrel.name = 'barrel';
+      muzzleBrake(-.72, .024);
+      gripTrigger(.14, woodDarkM);
+      mag(0, -.05, -.04, .34, .26);                              // banana 7.62
+      add(.05, .09, .12, woodM, 0, -.01, .26);                   // coronha oca
+      add(.05, .17, .055, woodM, 0, -.045, .4);
+      add(.045, .04, .18, woodM, 0, -.09, .33);
+      add(.055, .19, .025, woodDarkM, 0, -.045, .435);           // soleira
+      sights(-.56, .16, .105);
+      muzzleZ = -.76;
+      addSockets(g, { muzzle: [0, .015, -.78], optic: [0, .11, -.05], mag: [0, -.1, -.04], grip: [0, -.075, -.4] });
+      break;
+    }
+    case 'barrett': { // sniper: cano pesado, freio, luneta com anéis, bipé
+      add(.085, .11, .62, gun, 0, 0, -.05);
+      add(.07, .08, .4, gun2, 0, -.06, .05);
+      cylZ(.026, .55, steel, 0, .015, -.62, 10);                 // cano pesado
+      add(.1, .055, .12, gun, 0, .015, -.92);                    // freio de boca
+      for (let i = 0; i < 3; i++) add(.11, .02, .018, gun2, 0, .015, -.88 - i * .035);
+      cylZ(.038, .3, gun2, 0, .13, -.18, 12);                    // luneta (tubo)
+      cylZ(.048, .07, gun, 0, .13, -.35, 12);                    // objetiva
+      cylZ(.044, .06, gun, 0, .13, -.02, 12);                    // ocular
+      const lens = cylZ(.04, .012, new THREE.MeshStandardMaterial({ color: '#0a1a2a', emissive: '#3b82f6', emissiveIntensity: .8, roughness: .2 }), 0, .13, -.39, 12);
       lens.name = 'scopeLens';
-      add(.1, .04, .1, gun2, 0, .002, -.82);    // muzzle brake
-      add(.02, .16, .02, gun2, -.06, -.1, -.5);  // bipé
-      add(.02, .16, .02, gun2, .06, -.1, -.5);
-      sights(-.44, .12, .135);
+      cylY(.02, .045, gun, 0, .185, -.18, 8);                    // torre de elevação
+      cylX(.02, .045, gun, .055, .13, -.18, 8);                  // torre lateral
+      add(.03, .05, .04, gun, 0, .075, -.28);                    // anéis/montantes
+      add(.03, .05, .04, gun, 0, .075, -.08);
+      gripTrigger(.18);
+      mag(0, -.09, .02, .1, .18);
+      const stock = add(.075, .13, .34, furniture, 0, -.02, .42); stock.rotation.x = .05;
+      add(.08, .17, .035, gun2, 0, -.04, .6);                    // soleira
+      const bipodL = cylY(.011, .24, steel, -.07, -.16, -.55, 6); bipodL.rotation.z = .42;
+      const bipodR = cylY(.011, .24, steel, .07, -.16, -.55, 6); bipodR.rotation.z = -.42;
+      muzzleZ = -.99;
+      addSockets(g, { muzzle: [0, .015, -1.0], mag: [0, -.1, .02], grip: [0, -.09, -.44] });
+      break;
+    }
+    case 'pulse': { // rifle de energia: carcaça afilada + célula emissiva
+      add(.09, .11, .62, gun2, 0, 0, -.12);
+      const nose = cylZ(.045, .22, gun, 0, .01, -.52, 8, .028);  // focinho cônico
+      const cell = cylZ(.026, .44, accent, 0, .085, -.2, 8);     // célula de energia
+      cell.name = 'pulseCell';
+      for (let i = 0; i < 4; i++) cylZ(.034, .014, gun, 0, .085, -.36 + i * .11, 8);
+      add(.015, .05, .34, accent, .048, -.01, -.28);
+      add(.015, .05, .34, accent, -.048, -.01, -.28);
+      gripTrigger(.12);
+      mag(0, -.06, -.02, .08, .16);
+      const stock = add(.07, .1, .24, furniture, 0, -.01, .3); stock.rotation.x = .05;
+      sights(-.6, .12, .11);
+      muzzleZ = -.64;
+      break;
+    }
+    case 'sucata': { // lança de sucata: tubo, lâmina, fita, pregos
+      cylZ(.028, .78, furniture, 0, 0, -.22, 8);                 // tubo
+      const blade = add(.015, .2, .3, steel, 0, .03, -.72); blade.rotation.x = .12;
+      add(.05, .09, .14, M('#6e5433', { rough: .9 }), 0, -.05, -.08); // fita/punho
+      for (let i = 0; i < 3; i++) cylZ(.032, .02, gun2, 0, 0, -.02 - i * .05, 8);
+      cylY(.008, .12, steel, .04, .07, -.34, 5);
+      cylY(.008, .12, steel, -.04, .07, -.4, 5);
       muzzleZ = -.88;
-      addSockets(g, {
-        muzzle: [0, .002, -.86],
-        mag: [0, -.1, .14],
-        grip: [0, -.09, -.44],
-      });
-      break;
-    case 'pulse': { // rifle de energia
-      add(.1, .12, .8, gun2, 0, 0, -.2);
-      add(.06, .15, .1, gun2, 0, -.12, .08);
-      const cell = add(.05, .05, .5, accent, 0, .09, -.22);
-      cell.material = accent;
-      add(.02, .06, .3, accent, .052, .0, -.3);  // vents laterais
-      add(.02, .06, .3, accent, -.052, .0, -.3);
-      add(.08, .08, .1, gun, 0, .09, -.5);       // bloco de foco
-      sights(-.56, .1, .11);
-      muzzleZ = -.62;
       break;
     }
-    case 'sucata': // lança de sucata
-      add(.06, .06, .8, furniture, 0, 0, -.25);
-      add(.14, .18, .05, gun2, 0, .02, -.62);
-      add(.05, .09, .12, M('#6e5433', { rough: .9 }), 0, -.06, -.1); // fita/punho
-      add(.03, .03, .2, gun2, .05, .06, -.3);    // pregos
-      add(.03, .03, .2, gun2, -.05, .06, -.34);
-      muzzleZ = -.66;
-      break;
-    case 'shotgun': { // F36 — Breach SG-12 (sem sockets): receiver massivo,
-      // cano grosso, TUBO de munição sob o cano e foregrip de BOMBA deslizante
-      const woodM = M('#4a3626', { rough: .68, metal: .1 });  // madeira escura
-      add(.09, .13, .42, gun, 0, 0, .02);        // receiver
-      add(.055, .055, .5, gun2, 0, .02, -.44);   // cano grosso
-      add(.045, .045, .46, gun2, 0, -.05, -.4);  // tubo do carregador
-      const pump = add(.075, .07, .16, woodM, 0, -.05, -.4); // foregrip da bomba
+    case 'shotgun': { // SG-12: cano + tubo, bomba de madeira nervurada
+      const woodM = M('#4a3626', { rough: .68, metal: .1 });
+      sharedMicroDetail(woodM, 'fabric', 83);
+      add(.085, .125, .4, gun, 0, 0, .04);
+      add(.012, .04, .1, steel, .044, .02, .02);                 // janela de ejeção
+      cylZ(.027, .52, gun2, 0, .03, -.42, 10);                   // cano
+      cylZ(.032, .05, steel, 0, .03, -.68, 10);                  // choke
+      cylZ(.022, .48, steel, 0, -.045, -.4, 8);                  // tubo do carregador
+      const pump = cylZ(.042, .19, woodM, 0, -.045, -.42, 8);    // bomba
       pump.name = 'pumpForegrip';
-      add(.06, .12, .09, woodM, 0, -.03, .26);   // coronha
-      add(.06, .14, .05, woodM, 0, -.06, .34);   // soleira
-      const grip = add(.05, .11, .07, woodM, 0, -.1, .1); grip.rotation.x = .42;
-      add(.014, .03, .014, gun2, 0, .055, -.66); // bead sight (bola de mira)
-      muzzleZ = -.7;
+      for (let i = 0; i < 4; i++) cylZ(.046, .012, gun2, 0, -.045, -.35 - i * .045, 8);
+      gripTrigger(.16, woodM);
+      const stock = add(.06, .12, .26, woodM, 0, -.03, .36); stock.rotation.x = .1;
+      add(.065, .16, .03, gun2, 0, -.06, .5);
+      const bead = ball(.012, steel, 0, .07, -.68, 6, 5); g.add(bead);
+      muzzleZ = -.72;
       break;
     }
-    case 'lmg': { // F36 — Skeetw MG-6 (sem sockets): cano longo pesado, caixa
-      // de munição lateral, bipé dobrado sob o cano e alça de transporte
-      add(.095, .14, .62, gun, 0, 0, -.08);      // receiver longo
-      add(.045, .045, .55, gun2, 0, .025, -.6);  // cano pesado
-      add(.075, .075, .1, gun2, 0, .025, -.84);  // flash hider largo
-      add(.1, .12, .14, gun2, .07, -.02, .02);   // caixa de munição (lado direito)
-      add(.06, .09, .22, gun2, 0, .11, -.05);    // alça de transporte
-      add(.07, .12, .12, furniture, 0, -.01, .32); // coronha robusta
-      const bipodL = add(.02, .14, .02, gun2, -.05, -.1, -.62); bipodL.rotation.z = .5;
-      const bipodR = add(.02, .14, .02, gun2, .05, -.1, -.62); bipodR.rotation.z = -.5;
-      const grip2 = add(.05, .11, .07, gun2, 0, -.11, .12); grip2.rotation.x = .38;
-      sights(-.66, .1, .13);
+    case 'lmg': { // MG-6: cano pesado, caixa lateral, alça, bipé
+      add(.09, .135, .6, gun, 0, 0, -.05);
+      add(.075, .08, .44, gun2, 0, -.07, .02);
+      cylZ(.024, .5, steel, 0, .025, -.58, 10);
+      muzzleBrake(-.86, .03);
+      const hg = cylZ(.05, .3, furniture, 0, .01, -.36, 8);
+      for (let i = 0; i < 3; i++) cylZ(.055, .014, gun2, 0, .01, -.26 - i * .1, 8);
+      add(.11, .14, .16, gun2, .085, -.05, .04);                 // caixa de munição
+      add(.115, .03, .17, gun, .085, .035, .04);                 // tampa da caixa
+      add(.04, .07, .05, gun, 0, .1, -.16);                      // alça de transporte
+      add(.04, .07, .05, gun, 0, .1, .06);
+      add(.035, .03, .28, gun2, 0, .145, -.05);
+      gripTrigger(.16);
+      const stock = add(.07, .12, .26, furniture, 0, -.02, .38); stock.rotation.x = .05;
+      add(.075, .16, .03, gun2, 0, -.04, .52);
+      const bipodL = cylY(.01, .2, steel, -.06, -.14, -.6, 6); bipodL.rotation.z = .45;
+      const bipodR = cylY(.01, .2, steel, .06, -.14, -.6, 6); bipodR.rotation.z = -.45;
+      sights(-.7, .14, .12);
       muzzleZ = -.9;
       break;
     }
     default:
       add(.07, .11, .4, gun, 0, 0, -.12);
-      sights(-.28, .05);
+      cylZ(.018, .18, steel, 0, .015, -.4, 8);
+      sights(-.46, .05);
+      muzzleZ = -.5;
   }
   muzzle.position.set(0, .02, muzzleZ);
   g.add(muzzle);
-  // Fase 7 — gema de raridade no receiver (identificação rápida do skin)
   if (skinGlow) {
     const gem = add(.03, .024, .06, skinGlow, .045, .055, -.08);
     gem.name = 'rarityGem';
   }
-  // Fase 30/31 — anexos nos sockets (no-op em armas sem âncoras: sucata/pulse).
-  // Fase 32 — raridades por anexo (gasto→dourado) acompanham a instalação.
   if (Array.isArray(opts.attachments) && opts.attachments.length) {
     applyAttachments(g, opts.attachments, opts.attachmentRarities ?? null);
     g.userData.attachmentIds = [...opts.attachments];
   }
-  // Fase 30/32 — overlay evolutivo da skin MÍTICA (0 = sem overlay): cor da
-  // aura e encaixe (fit) vêm da skin PRÓPRIA da arma (catálogo MYTHIC_SKINS).
   const mythicStage = Math.max(0, Math.min(4, opts.mythicStage | 0));
   if (mythicStage >= 1) {
     const mDef = mythicSkinFor(id);
