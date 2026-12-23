@@ -127,9 +127,12 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("considerando o XP do candidato");
   await expect(page.locator(".qg-guild-trenches [disabled]")).toHaveCount(3);
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Chat da Guilda");
+  await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Mural de Guerra");
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Exclusivo para Membros");
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Guildas Aliadas Permitidas");
   await expect(page.locator(".qg-guild-chat [disabled]")).toHaveCount(2);
+  await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Mural de Guerra");
+  await expect(page.locator(".qg-guild-mural [disabled]")).toHaveCount(1);
   const bannerOk = await page.evaluate(() => { const img = document.querySelector<HTMLImageElement>(".qg-guild-banner"); return !!img && img.complete && img.naturalWidth > 100; });
   expect(bannerOk).toBe(true);
   await page.fill("#guildName", "Legião KR");
@@ -162,6 +165,7 @@ test("QG-War'I oficial retrato G100: comando completo sem estourar a tela", asyn
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Hierarquia da Guilda");
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Trincheiras da Guilda");
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Chat da Guilda");
+  await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Mural de Guerra");
   const guildOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(guildOverflow).toBeLessThanOrEqual(1);
   await page.screenshot({ path: "test-results/qg-guildas-retrato-g100.png", fullPage: true });
