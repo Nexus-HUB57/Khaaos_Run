@@ -1,0 +1,27 @@
+// Página das Guildas (Lucas 2026-12-23, após aprovar evolução do War'I):
+// semântica oficial do PDF — até 100, sem fogo amigo, ranking = soma
+// Accur/XP, perfil/especialidade; local-first honesto, sem ranking inventado.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync, statSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { applyGuild, leaveGuild, GUILD_PROFILES } from '../src/game3d/platformEntry3d.js';
+const here = dirname(fileURLToPath(import.meta.url));
+const html = readFileSync(resolve(here, '../index.html'), 'utf8');
+const guild = html.slice(html.indexOf('data-qg-panel="guild"'), html.indexOf('data-qg-panel="dados"'));
+test('guildas: página oficial, estados separados, ranking honesto', () => {
+  for (const m of ['Guildas — Comunidades de Aquartelados','Fundar Guilda','Entrar em Guilda','Ranking de Guildas','sem fogo amigo','soma exclusiva do Accur/XP','dois primeiros ciclos','guild-banner.webp','FUNDAR GUILDA','ENTRAR NA GUILDA','nenhuma guilda, membro ou posição fabricados']) assert.ok(guild.includes(m), m);
+  assert.ok(!guild.includes('CRIAR / ENTRAR'), 'criar e entrar separados');
+  const asset = resolve(here, '../public/assets/qg-wari/guild-banner.webp');
+  assert.ok(existsSync(asset) && statSync(asset).size > 10000, 'estandarte real versionado');
+});
+test('guildas: perfil gravado, sair limpa, nome curto recusado', () => {
+  const a = { name: 'Lucas', guild: null };
+  const g = applyGuild(a, 'Legião KR', 'precisao');
+  assert.equal(g.guild, 'Legião KR'); assert.equal(g.guildProfile, 'precisao');
+  assert.equal(applyGuild(a, 'ab'), a);
+  assert.equal(applyGuild(a, 'Legião KR', 'inventado').guildProfile, null);
+  assert.deepEqual(GUILD_PROFILES, ['assalto','reconhecimento','suporte','precisao','mista']);
+  const out = leaveGuild(g); assert.equal(out.guild, null); assert.equal(out.guildProfile, null);
+});

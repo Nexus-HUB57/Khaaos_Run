@@ -1619,159 +1619,20 @@ body.locked .classic-link { display: none; }
 .qg-hardskill { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; border-top: 1px solid #6b4a2f; padding-top: 10px; }
 .qg-hardskill p { flex: 1 1 220px; margin: 0; }
 .qg-packback-summary { border: 1px solid #d9a45b; background: rgba(217,164,91,.1); padding: 10px; font-weight: 700; }
-/* BanKhaaos FORJADO (Lucas, 2026-12-23 04:23 -03: "visual longe da
-   referência forjada"). Antes: bordas planas de 1px e um disco cônico
-   de 84px — sem peso. Agora: porta circular pesada (aro, 12 rivets,
-   dobradiças, volante de 8 raios, cubo), ferro/pedra rachada procedural
-   própria (gradientes, nenhum asset externo), moldura ornamentada com
-   rivets nos cantos, luz de fogo na base, moeda KRC com o emblema
-   oficial em anel dourado. Só CSS: zero imagem nova, leve no G100. */
-.qg-bank-panel { position: relative; isolation: isolate; overflow: hidden;
-  border: 3px solid #8a6238; outline: 1px solid #1c1108; outline-offset: 3px;
-  padding: clamp(16px, 4vw, 26px); gap: 14px;
-  background:
-    radial-gradient(90% 46% at 50% 108%, rgba(255,92,26,.34), rgba(255,92,26,0) 62%),
-    radial-gradient(38% 30% at 12% 8%, rgba(217,164,91,.16), rgba(217,164,91,0) 70%),
-    radial-gradient(30% 24% at 88% 18%, rgba(146,64,24,.20), rgba(146,64,24,0) 70%),
-    linear-gradient(112deg, transparent 0 46%, rgba(0,0,0,.5) 46.2% 46.6%, transparent 46.8%),
-    linear-gradient(64deg, transparent 0 71%, rgba(0,0,0,.45) 71.2% 71.5%, transparent 71.7%),
-    linear-gradient(158deg, transparent 0 23%, rgba(0,0,0,.4) 23.2% 23.5%, transparent 23.7%),
-    repeating-linear-gradient(0deg, rgba(255,220,170,.025) 0 2px, transparent 2px 5px),
-    repeating-linear-gradient(90deg, rgba(0,0,0,.16) 0 2px, transparent 2px 7px),
-    linear-gradient(180deg, #2e1f13 0%, #1a120b 52%, #0d0805 100%);
-  box-shadow: inset 0 2px 0 rgba(255,214,150,.28), inset 0 -18px 34px rgba(0,0,0,.72),
-    inset 14px 0 28px rgba(0,0,0,.5), inset -14px 0 28px rgba(0,0,0,.5),
-    0 22px 44px rgba(0,0,0,.65); }
-.qg-bank-panel::before { content: ""; position: absolute; inset: 7px; z-index: -1;
-  border: 1px solid rgba(217,164,91,.42);
-  box-shadow: inset 0 0 0 1px rgba(0,0,0,.8), inset 0 0 26px rgba(0,0,0,.55);
-  pointer-events: none; }
-.qg-bank-panel::after { content: ""; position: absolute; inset: 0; z-index: 3;
-  pointer-events: none;
-  background:
-    radial-gradient(circle 5px at 16px 16px, #f0c98a 0 2px, #8a6238 3px, #241408 5px, transparent 6px),
-    radial-gradient(circle 5px at calc(100% - 16px) 16px, #f0c98a 0 2px, #8a6238 3px, #241408 5px, transparent 6px),
-    radial-gradient(circle 5px at 16px calc(100% - 16px), #f0c98a 0 2px, #8a6238 3px, #241408 5px, transparent 6px),
-    radial-gradient(circle 5px at calc(100% - 16px) calc(100% - 16px), #f0c98a 0 2px, #8a6238 3px, #241408 5px, transparent 6px); }
-.qg-bank-hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center; gap: clamp(14px, 4vw, 28px); }
-.qg-vault-door { --door: clamp(150px, 34vw, 196px); position: relative; flex: 0 0 auto;
-  width: var(--door); height: var(--door); border-radius: 50%;
-  border: 10px solid #4a3018;
-  background:
-    radial-gradient(circle at 34% 28%, rgba(255,220,170,.30), rgba(255,220,170,0) 42%),
-    radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 52%, rgba(0,0,0,.55) 88%),
-    repeating-radial-gradient(circle at 50% 50%, #5a3c1e 0 10px, #3a2612 10px 20px, #2a1a0c 20px 30px),
-    radial-gradient(circle, #4a3018, #1c1108);
-  box-shadow: 0 0 0 3px #8a6238, 0 0 0 6px #1c1108, 0 18px 34px rgba(0,0,0,.8),
-    inset 0 6px 14px rgba(255,214,150,.28), inset 0 -16px 26px rgba(0,0,0,.78),
-    inset 12px 0 22px rgba(0,0,0,.5), inset -12px 0 22px rgba(0,0,0,.5); }
-.qg-vault-ring { position: absolute; inset: 13%; border-radius: 50%;
-  border: 7px solid #6b4423;
-  box-shadow: inset 0 3px 7px rgba(255,220,170,.4), inset 0 -7px 12px rgba(0,0,0,.75),
-    0 3px 8px rgba(0,0,0,.65); }
-.qg-vault-spoke { position: absolute; left: 50%; top: 50%; width: 74%; height: 11px;
-  border-radius: 6px; transform: translate(-50%, -50%) rotate(var(--a));
-  background: linear-gradient(180deg, #a97c46 0%, #6b4423 46%, #2e1c0d 100%);
-  box-shadow: 0 3px 6px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,230,190,.65); }
-.qg-vault-hub { position: absolute; left: 50%; top: 50%; width: 30%; height: 30%;
-  transform: translate(-50%, -50%); border-radius: 50%; border: 5px solid #8a6238;
-  background: radial-gradient(circle at 36% 30%, #c99a5b, #6b4423 58%, #241408 100%);
-  box-shadow: 0 6px 14px rgba(0,0,0,.75), inset 0 3px 7px rgba(255,235,200,.55),
-    inset 0 -8px 14px rgba(0,0,0,.7); }
-.qg-vault-rivet { position: absolute; left: 50%; top: 50%; width: 13px; height: 13px;
-  border-radius: 50%;
-  transform: translate(-50%, -50%) rotate(var(--a)) translateY(calc(var(--door) / -2 + 24px));
-  background: radial-gradient(circle at 35% 30%, #ffe3ae, #a97c46 52%, #33200f 100%);
-  box-shadow: 0 2px 4px rgba(0,0,0,.8), inset 0 -2px 3px rgba(0,0,0,.65); }
-.qg-vault-hinge { position: absolute; left: -24px; width: 34px; height: 26px; z-index: 1;
-  border: 2px solid #8a6238; border-radius: 5px;
-  background: linear-gradient(180deg, #6b4423, #2e1c0d);
-  box-shadow: 0 5px 10px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,230,190,.5); }
-.qg-vault-hinge-top { top: 17%; }
-.qg-vault-hinge-bottom { bottom: 17%; }
-.qg-bank-title { min-width: 0; }
-.qg-bank-kicker { margin: 0 0 2px; font-size: 11px; font-weight: 800;
-  letter-spacing: 3px; color: #d9a45b; text-shadow: 0 1px 0 #000; }
-.qg-bank-panel .qg-bank-title h3 { margin: 0; font-size: clamp(30px, 7vw, 46px);
-  line-height: 1.02; letter-spacing: 1px; color: #ffe9c4;
-  text-shadow: 0 2px 0 #3a220c, 0 4px 14px rgba(0,0,0,.85), 0 0 26px rgba(255,140,40,.28); }
-.qg-bank-title #bankStatus { margin: 6px 0 0; color: #e8cf9f; line-height: 1.45; }
-.qg-bank-total { margin: 10px 0 0; font-size: clamp(26px, 6.4vw, 40px); font-weight: 900;
-  letter-spacing: 1px; color: #ffd28a;
-  background: linear-gradient(180deg, #fff3d6 0%, #ffd28a 44%, #c07f2e 78%, #ffe3ae 100%);
-  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 3px 5px rgba(0,0,0,.85)); }
-.qg-bank-coin-wrap { margin: 0; text-align: center; }
-.qg-bank-coin { width: clamp(84px, 20vw, 118px); height: clamp(84px, 20vw, 118px);
-  object-fit: cover; border-radius: 50%; border: 5px solid #d9a45b; outline: 2px solid #4a3018;
-  box-shadow: 0 0 0 3px rgba(217,164,91,.35), 0 14px 28px rgba(0,0,0,.8),
-    0 0 34px rgba(255,120,32,.5), inset 0 0 22px rgba(0,0,0,.45); }
-.qg-bank-coin-wrap figcaption { margin-top: 6px; font-weight: 900; letter-spacing: 5px;
-  color: #ffd28a; text-shadow: 0 2px 0 #000, 0 0 16px rgba(255,140,40,.45); }
-.qg-bank-state { margin: 0; padding: 12px 14px; line-height: 1.55; color: #f3e2c7;
-  border: 1px solid rgba(217,164,91,.5); border-left: 5px solid #d9a45b;
-  background: linear-gradient(180deg, rgba(58,38,18,.72), rgba(12,7,4,.82));
-  box-shadow: inset 0 2px 8px rgba(0,0,0,.65); }
-.qg-bank-section { display: flex; align-items: center; gap: 12px; margin: 4px 0 0;
-  font-size: 15px; letter-spacing: 2px; text-transform: uppercase; color: #ffd28a;
-  text-shadow: 0 2px 0 #000; }
-.qg-bank-section::before, .qg-bank-section::after { content: ""; height: 3px; flex: 1;
-  background: linear-gradient(90deg, transparent, #8a6238 30%, #d9a45b 50%, #8a6238 70%, transparent);
-  box-shadow: 0 1px 0 rgba(0,0,0,.85); }
-.qg-bank-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
-.qg-bank-cell { position: relative; padding: 16px 14px 14px; display: flex;
-  flex-direction: column; gap: 7px; border: 2px solid #7a5636;
-  background:
-    radial-gradient(circle 4px at 11px 11px, #f0c98a 0 1.5px, #6b4423 3px, transparent 4px),
-    radial-gradient(circle 4px at calc(100% - 11px) 11px, #f0c98a 0 1.5px, #6b4423 3px, transparent 4px),
-    linear-gradient(180deg, rgba(74,48,24,.88), rgba(16,10,6,.94));
-  box-shadow: inset 0 2px 0 rgba(255,214,150,.22), inset 0 -12px 20px rgba(0,0,0,.65),
-    0 10px 20px rgba(0,0,0,.55); }
-.qg-bank-cell strong { color: #e8cf9f; letter-spacing: 1px; text-transform: uppercase;
-  font-size: 13px; text-shadow: 0 1px 0 #000; }
-.qg-bank-balance { font-size: clamp(22px, 5.6vw, 28px); font-weight: 900; color: #fff3d6;
-  text-shadow: 0 2px 0 #3a220c, 0 0 18px rgba(255,160,60,.3); }
-.qg-bank-statement { display: flex; flex-direction: column; gap: 8px; max-height: 260px;
-  overflow-y: auto; padding-right: 2px; }
-.qg-bank-tx { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px;
-  border: 1px solid #7a5636; border-left: 5px solid #8a6238;
-  background: linear-gradient(180deg, rgba(48,31,16,.8), rgba(10,6,4,.9));
-  box-shadow: inset 0 1px 0 rgba(255,214,150,.16), 0 6px 12px rgba(0,0,0,.45); }
-.qg-bank-tx strong { color: #ffd28a; white-space: nowrap; text-shadow: 0 1px 0 #000; }
-.qg-bank-transfer { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.qg-bank-panel label { color: #e8cf9f; font-size: 13px; letter-spacing: 1px; }
-.qg-bank-panel input, .qg-bank-panel select { min-height: 52px; padding: 10px 12px;
-  color: #fff3d6; border: 2px solid #7a5636; border-radius: 3px;
-  background: linear-gradient(180deg, #0d0805, #21150d);
-  box-shadow: inset 0 4px 10px rgba(0,0,0,.85), 0 1px 0 rgba(255,214,150,.18); }
-.qg-bank-panel input:focus, .qg-bank-panel select:focus { outline: 2px solid #d9a45b;
-  outline-offset: 1px; }
-.qg-bank-actions .primary-btn, .qg-bank-actions .ghost-btn { min-height: 54px;
-  letter-spacing: 1px; }
-.qg-bank-actions .primary-btn { color: #1c1108; border: 2px solid #ffe3ae;
-  background: linear-gradient(180deg, #ffe3ae, #d9a45b 52%, #9a6527);
-  box-shadow: 0 8px 18px rgba(0,0,0,.6), inset 0 1px 0 #fff8e6; }
-.qg-bank-actions .ghost-btn { color: #f3e2c7; border: 2px solid #7a5636;
-  background: linear-gradient(180deg, #3a2718, #170f09);
-  box-shadow: 0 8px 18px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,214,150,.3); }
-.qg-bank-actions button:active { transform: translateY(2px); }
-@media (max-width: 640px) {
-  .qg-bank-hero { grid-template-columns: 1fr; justify-items: center; text-align: center; }
-  .qg-bank-title { text-align: center; }
-  .qg-vault-door { --door: min(58vw, 196px); }
-  .qg-bank-transfer { grid-template-columns: 1fr; }
-  .qg-bank-grid { grid-template-columns: 1fr; }
-}
-@media (orientation: landscape) and (max-height: 500px) {
-  .qg-vault-door { --door: 138px; }
-  .qg-bank-coin { width: 76px; height: 76px; }
-  .qg-bank-panel .qg-bank-title h3 { font-size: 30px; }
-  .qg-bank-total { font-size: 26px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .qg-bank-actions button:active { transform: none; }
-}
+.qg-bank-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.qg-bank-hero { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.qg-bank-coin { width: 76px; height: 76px; object-fit: cover; border-radius: 50%; border: 3px solid #d9a45b; box-shadow: 0 0 18px rgba(217,164,91,.45); }
+.qg-bank-hero .qg-vault-wheel { margin-left: auto; }
+.qg-bank-total { margin: 4px 0 0; font-size: clamp(22px, 6vw, 34px); font-weight: 900; color: #ffd28a; letter-spacing: 1px; }
+.qg-bank-balance { font-size: 22px; font-weight: 900; color: #fff3d6; }
+.qg-bank-statement { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+.qg-bank-tx { display: flex; justify-content: space-between; gap: 12px; border: 1px solid #7a5636; background: rgba(0,0,0,.35); padding: 10px 12px; }
+.qg-bank-tx strong { color: #ffd28a; white-space: nowrap; }
+.qg-bank-cell { border: 1px solid #7a5636; background: rgba(0,0,0,.35); padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.qg-bank-cell strong { color: #ffd28a; }
+.qg-vault { align-items: center; justify-content: center; min-height: 110px; background: radial-gradient(circle at 50% 50%, #4a3018, #170f09 70%); }
+.qg-vault-wheel { width: 84px; height: 84px; border-radius: 50%; border: 8px solid #8a6238;
+  background: repeating-conic-gradient(#8a6238 0 12deg, #241812 12deg 45deg); box-shadow: inset 0 0 0 10px #170f09, 0 0 18px rgba(0,0,0,.6); }
 .qg-world-list { display: flex; flex-direction: column; gap: 8px; }
 .qg-world-btn { min-height: 52px; text-align: left; font: inherit; color: #f3e2c7; cursor: pointer;
   border: 1px solid #7a5636; background: linear-gradient(180deg, #3a2718, #21150d); padding: 10px 12px; }
@@ -1912,4 +1773,19 @@ body.locked .classic-link { display: none; }
   .qg-soldier-brand { font-size: 12px; letter-spacing: 1px; white-space: nowrap; }
   .qg-soldier-sub { font-size: 9px; letter-spacing: 1px; white-space: nowrap; }
   .qg-soldier-img { width: 52px; height: 72px; }
+}
+
+/* Página das Guildas (Lucas 2026-12-23): mesmo palco oficial do War'I */
+.qg-guild-hero { display: grid; grid-template-columns: 150px minmax(0,1fr); gap: 14px; align-items: center; }
+.qg-guild-banner { width: 150px; height: 150px; object-fit: cover; border: 2px solid #6b4a2f; outline: 1px solid #2c1d12; box-shadow: 0 0 18px rgba(0,0,0,.6); }
+.qg-guild-meta { color: #e8cf9f; }
+.qg-guild-seal { display: inline-block; border: 1px solid #8a6a3b; color: #ffd28a; padding: 4px 8px; font-size: 12px; }
+.qg-guild-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
+.qg-guild-card { border: 2px solid #6b4a2f; outline: 1px solid #2c1d12; background: linear-gradient(180deg, rgba(46,32,20,.92), rgba(18,12,8,.94)); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.qg-guild-card h4 { margin: 0; color: #ffd28a; letter-spacing: 1px; }
+.qg-guild-empty { border: 1px dashed #8a6a3b; padding: 10px; color: #c9a876; }
+@media (max-width: 900px) {
+  .qg-guild-hero { grid-template-columns: 96px minmax(0,1fr); }
+  .qg-guild-banner { width: 96px; height: 96px; }
+  .qg-guild-grid { grid-template-columns: minmax(0,1fr); }
 }

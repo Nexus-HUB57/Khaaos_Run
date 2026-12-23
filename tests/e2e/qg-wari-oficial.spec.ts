@@ -108,14 +108,24 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   await domClick(page, '[data-qg-card="bank"]');
   await expect(page.locator('[data-qg-panel="bank"]')).toContainText("BanKhaaos");
   await expect(page.locator('[data-qg-panel="bank"]')).toContainText("KRC");
-  // BanKhaaos forjado (Lucas 2026-12-23 04:23): porta pesada visível
-  await expect(page.locator(".qg-vault-door")).toBeVisible();
-  await expect(page.locator(".qg-vault-rivet")).toHaveCount(12);
-  await expect(page.locator(".qg-bank-coin")).toBeVisible();
-  await page.screenshot({ path: "test-results/bankhaaos-forjado-paisagem.png", fullPage: true });
-  // Guilda pela barra inferior oficial
+  // Página das Guildas pela barra inferior oficial: estandarte real,
+  // fundar com perfil, ranking honesto sem número inventado, sair 2 toques
   await domClick(page, ".qg-guild-pos");
-  await expect(page.locator('[data-qg-panel="guild"]')).toContainText("até 100 membros");
+  await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Comunidades de Aquartelados");
+  await expect(page.locator('[data-qg-panel="guild"]')).toContainText("100 membros");
+  await expect(page.locator('[data-qg-panel="guild"]')).toContainText("nenhuma guilda, membro ou posição fabricados");
+  const bannerOk = await page.evaluate(() => { const img = document.querySelector<HTMLImageElement>(".qg-guild-banner"); return !!img && img.complete && img.naturalWidth > 100; });
+  expect(bannerOk).toBe(true);
+  await page.fill("#guildName", "Legião KR");
+  await page.selectOption("#guildProfile", "precisao");
+  await domClick(page, "#guildCreateBtn");
+  await expect(page.locator("#guildCurrent")).toContainText("Legião KR");
+  await expect(page.locator("#guildCurrent")).toContainText("precisao");
+  await page.screenshot({ path: "test-results/qg-guildas-paisagem.png", fullPage: true });
+  await domClick(page, "#guildLeaveBtn");
+  await expect(page.locator("#guildStatus")).toContainText("confirma");
+  await domClick(page, "#guildLeaveBtn");
+  await expect(page.locator("#guildCurrent")).toContainText("Sem guilda");
   // volta ao Arsenal e screenshot do arranjo oficial (paisagem)
   await domClick(page, '[data-qg-card="wari"]');
   await expect(page.locator('[data-qg-panel="wari"]')).toBeVisible();
@@ -130,12 +140,12 @@ test("QG-War'I oficial retrato G100: comando completo sem estourar a tela", asyn
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   await page.screenshot({ path: "test-results/qg-wari-oficial-retrato-g100.png", fullPage: true });
-  // BanKhaaos forjado no retrato G100: porta cabe sem estourar a tela
-  await domClick(page, '[data-qg-card="bank"]');
-  await expect(page.locator(".qg-vault-door")).toBeVisible();
-  const bankOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(bankOverflow).toBeLessThanOrEqual(1);
-  await page.screenshot({ path: "test-results/bankhaaos-forjado-retrato-g100.png", fullPage: true });
+  // Página das Guildas no retrato: cartões empilham desenhados, sem overflow
+  await domClick(page, ".qg-guild-pos");
+  await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Fundar Guilda");
+  const guildOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(guildOverflow).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: "test-results/qg-guildas-retrato-g100.png", fullPage: true });
 });
 
 test("mochila fantasma: deitado sustentado o corpo GLB não afunda", async ({ page }) => {
