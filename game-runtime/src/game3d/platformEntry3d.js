@@ -56,15 +56,15 @@ export const QG_PANELS = Object.freeze(['dados', 'calendario', 'mapa', 'wari', '
 // arsenal local é o kit de instrução; slots de pilhagem/forja nascem
 // vazios e honestos, sem item inventado como conquistado.
 export const WARI_ARSENAL = Object.freeze([
-  { id: 'pistola', pack: 'armory', name: 'Pistola 9MM', type: 'TYPE: Sidearm · Armorypack', desc: 'Arma de instrução do Zheers. Vai para a PackBack pelo Armorypack.', icon: '⌖' },
-  { id: 'rifle', pack: 'armory', name: 'Rifle de Assalto', type: 'TYPE: Rifle · Armorypack', desc: 'Fuzil de incursão do Arsenal. Dano e alcance de ring, sem promessa de loja.', icon: '➶' },
-  { id: 'escopeta', pack: 'armory', name: 'Escopeta de Trincheira', type: 'TYPE: Shotgun · Armorypack', desc: 'Curta distância, impacto de trincheira. Armorypack da PackBack.', icon: '✦' },
-  { id: 'kit', pack: 'safe', name: 'Kit Médico', type: 'TYPE: Cura · Safepack', desc: 'Restaura a Vitallity (VL) entre investidas — ela não renova sozinha.', icon: '✚' },
-  { id: 'bandagem', pack: 'safe', name: 'Bandagem de Campo', type: 'TYPE: Cura · Safepack', desc: 'Estanca e devolve fôlego no ring. Safepack da PackBack.', icon: '✚' },
-  { id: 'adrenalina', pack: 'safe', name: 'Adrenalina', type: 'TYPE: Estímulo · Safepack', desc: 'Pulso acelerado para sair do cerco. Safepack da PackBack.', icon: '⚡' },
-  { id: 'agua', pack: 'life', name: 'Água', type: 'TYPE: Mantimento · Lifepack', desc: 'Sobrevivência básica do Zheers. Lifepack da PackBack.', icon: '◍' },
-  { id: 'racao', pack: 'life', name: 'Ração de Campanha', type: 'TYPE: Mantimento · Lifepack', desc: 'Energia de marcha longa. Lifepack da PackBack.', icon: '▣' },
-  { id: 'energetico', pack: 'life', name: 'Energético', type: 'TYPE: Mantimento · Lifepack', desc: 'Fôlego extra para o Pulso final. Lifepack da PackBack.', icon: '⚡' },
+  { id: 'pistola', pack: 'armory', name: 'Pistola 9MM', type: 'TYPE: Sidearm · Armorypack', desc: 'Arma de instrução do Zheers. Vai para a PackBack pelo Armorypack.', icon: '⌖', img: 'assets/qg-wari/item-pistola.webp', attrs: [['DANO','Médio'],['ALCANCE','Curto'],['CADÊNCIA','Rápida'],['PACK','Armorypack']] },
+  { id: 'rifle', pack: 'armory', name: 'Rifle de Assalto', type: 'TYPE: Rifle · Armorypack', desc: 'Fuzil de incursão do Arsenal. Dano e alcance de ring, sem promessa de loja.', icon: '➶', img: 'assets/qg-wari/item-rifle.webp', attrs: [['DANO','Alto'],['ALCANCE','Longo'],['CADÊNCIA','Automática'],['PACK','Armorypack']] },
+  { id: 'escopeta', pack: 'armory', name: 'Escopeta de Trincheira', type: 'TYPE: Shotgun · Armorypack', desc: 'Curta distância, impacto de trincheira. Armorypack da PackBack.', icon: '✦', img: 'assets/qg-wari/item-escopeta.webp', attrs: [['DANO','Devastador'],['ALCANCE','Muito curto'],['CADÊNCIA','Lenta'],['PACK','Armorypack']] },
+  { id: 'kit', pack: 'safe', name: 'Kit Médico', type: 'TYPE: Cura · Safepack', desc: 'Restaura a Vitallity (VL) entre investidas — ela não renova sozinha.', icon: '✚', img: 'assets/qg-wari/item-kit.webp', attrs: [['EFEITO','Restaura VL'],['USO','Entre investidas'],['PACK','Safepack']] },
+  { id: 'bandagem', pack: 'safe', name: 'Bandagem de Campo', type: 'TYPE: Cura · Safepack', desc: 'Estanca e devolve fôlego no ring. Safepack da PackBack.', icon: '✚', img: 'assets/qg-wari/item-bandagem.webp', attrs: [['EFEITO','Estanca e recupera'],['USO','Rápido no ring'],['PACK','Safepack']] },
+  { id: 'adrenalina', pack: 'safe', name: 'Adrenalina', type: 'TYPE: Estímulo · Safepack', desc: 'Pulso acelerado para sair do cerco. Safepack da PackBack.', icon: '⚡', img: 'assets/qg-wari/item-adrenalina.webp', attrs: [['EFEITO','Pulso e fôlego'],['USO','Saída do cerco'],['PACK','Safepack']] },
+  { id: 'agua', pack: 'life', name: 'Água', type: 'TYPE: Mantimento · Lifepack', desc: 'Sobrevivência básica do Zheers. Lifepack da PackBack.', icon: '◍', img: 'assets/qg-wari/item-agua.webp', attrs: [['EFEITO','Sobrevivência'],['USO','Marcha longa'],['PACK','Lifepack']] },
+  { id: 'racao', pack: 'life', name: 'Ração de Campanha', type: 'TYPE: Mantimento · Lifepack', desc: 'Energia de marcha longa. Lifepack da PackBack.', icon: '▣', img: 'assets/qg-wari/item-racao.webp', attrs: [['EFEITO','Energia de campanha'],['USO','Marcha longa'],['PACK','Lifepack']] },
+  { id: 'energetico', pack: 'life', name: 'Energético', type: 'TYPE: Mantimento · Lifepack', desc: 'Fôlego extra para o Pulso final. Lifepack da PackBack.', icon: '⚡', img: 'assets/qg-wari/item-energetico.webp', attrs: [['EFEITO','Fôlego extra'],['USO','Pulso final'],['PACK','Lifepack']] },
 ]);
 export const WARI_LOCKED_SLOTS = Object.freeze([
   { id: 'pilhagem', name: 'Pilhagem de Batalha', desc: 'Slot do Arsenal abastecido por pilhagens no ring. Vazio nesta fase — nada aqui finge conquista.' },
@@ -360,7 +360,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
 
   function renderQg() {
     if (!account) return;
-    $('#qgAvatar').textContent = account.name.slice(0, 2).toUpperCase();
+    const qgAvatar = $('#qgAvatar'); if (qgAvatar) qgAvatar.alt = `Avatar Zheers de ${account.name}`;
     $('#qgName').textContent = account.name;
     if ($('#qgMenuName')) $('#qgMenuName').textContent = account.name;
     $('#qgRank').textContent = account.enlistedAt ? 'ZHEERS · EP555' : 'RECRUTA · ALISTAMENTO PENDENTE';
@@ -614,7 +614,16 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       btn.dataset.itemId = item.id;
       btn.setAttribute?.('role', 'option');
       btn.setAttribute?.('aria-selected', item.id === selectedItemId ? 'true' : 'false');
-      btn.textContent = `${item.icon} ${item.name}`;
+      if (item.img && doc.createElement) {
+        const img = doc.createElement('img');
+        img.src = item.img; img.alt = ''; img.loading = 'lazy'; img.className = 'qg-arsenal-img';
+        btn.appendChild?.(img);
+        const label = doc.createElement('span');
+        label.textContent = item.name; label.className = 'qg-arsenal-label';
+        btn.appendChild?.(label);
+      } else {
+        btn.textContent = `${item.icon} ${item.name}`;
+      }
       btn.addEventListener('click', () => { selectedItemId = item.id; renderArsenal(); });
       grid.appendChild?.(btn);
     }
@@ -623,6 +632,21 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       if ($('#wariItemName')) $('#wariItemName').textContent = item.name;
       if ($('#wariItemType')) $('#wariItemType').textContent = item.type || 'TYPE: Slot do Arsenal';
       if ($('#wariItemDesc')) $('#wariItemDesc').textContent = item.desc;
+      const detailImg = $('#wariItemImg');
+      if (detailImg) {
+        if (item.img) { detailImg.src = item.img; detailImg.alt = item.name; detailImg.classList?.remove('hidden'); }
+        else detailImg.classList?.add('hidden');
+      }
+      const attrsEl = $('#wariItemAttrs');
+      if (attrsEl) {
+        attrsEl.textContent = '';
+        for (const [k, v] of (item.attrs || [['ORIGEM', 'Pilhagem / Forja'], ['ESTADO', 'Slot vazio nesta fase']])) {
+          const li = doc.createElement('li');
+          const b = doc.createElement('b'); b.textContent = k;
+          const span = doc.createElement('span'); span.textContent = v;
+          li.appendChild?.(b); li.appendChild?.(span); attrsEl.appendChild?.(li);
+        }
+      }
       const send = $('#wariToPackBtn');
       if (send) {
         send.disabled = !item.pack;
