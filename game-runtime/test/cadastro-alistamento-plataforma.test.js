@@ -286,6 +286,6 @@ test('painel: Guilda/WarBag/WarI/Bankhaaos/Config acessíveis, spec dentro do Wa
   assert.equal(mod.chooseSpecialization({ ...acc, enlistedAt: 1 }, 'nada').specialization, null);
   const bag = mod.normalizeWarBag({ armory: 'rifle', safe: 'kit', life: 'agua', lixo: 1 });
   assert.deepEqual(bag, { armory: 'rifle', safe: 'kit', life: 'agua' });
-  assert.match(mod.bankStatusText(acc), /sem saldo|gated|em breve/i);
-  assert.doesNotMatch(mod.bankStatusText(acc), /US\$|KRC \d|saldo de/i);
+  assert.match(mod.bankStatusText(acc), /moeda exclusiva/);
+  assert.doesNotMatch(mod.bankStatusText(acc), /US\$|gated|em breve/i);
 });

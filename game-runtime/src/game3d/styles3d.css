@@ -1620,6 +1620,14 @@ body.locked .classic-link { display: none; }
 .qg-hardskill p { flex: 1 1 220px; margin: 0; }
 .qg-packback-summary { border: 1px solid #d9a45b; background: rgba(217,164,91,.1); padding: 10px; font-weight: 700; }
 .qg-bank-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.qg-bank-hero { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.qg-bank-coin { width: 76px; height: 76px; object-fit: cover; border-radius: 50%; border: 3px solid #d9a45b; box-shadow: 0 0 18px rgba(217,164,91,.45); }
+.qg-bank-hero .qg-vault-wheel { margin-left: auto; }
+.qg-bank-total { margin: 4px 0 0; font-size: clamp(22px, 6vw, 34px); font-weight: 900; color: #ffd28a; letter-spacing: 1px; }
+.qg-bank-balance { font-size: 22px; font-weight: 900; color: #fff3d6; }
+.qg-bank-statement { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+.qg-bank-tx { display: flex; justify-content: space-between; gap: 12px; border: 1px solid #7a5636; background: rgba(0,0,0,.35); padding: 10px 12px; }
+.qg-bank-tx strong { color: #ffd28a; white-space: nowrap; }
 .qg-bank-cell { border: 1px solid #7a5636; background: rgba(0,0,0,.35); padding: 12px; display: flex; flex-direction: column; gap: 6px; }
 .qg-bank-cell strong { color: #ffd28a; }
 .qg-vault { align-items: center; justify-content: center; min-height: 110px; background: radial-gradient(circle at 50% 50%, #4a3018, #170f09 70%); }
