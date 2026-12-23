@@ -99,6 +99,11 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   await domClick(page, '[data-qg-card="bank"]');
   await expect(page.locator('[data-qg-panel="bank"]')).toContainText("BanKhaaos");
   await expect(page.locator('[data-qg-panel="bank"]')).toContainText("KRC");
+  // BanKhaaos forjado (Lucas 2026-12-23 04:23): porta pesada visível
+  await expect(page.locator(".qg-vault-door")).toBeVisible();
+  await expect(page.locator(".qg-vault-rivet")).toHaveCount(12);
+  await expect(page.locator(".qg-bank-coin")).toBeVisible();
+  await page.screenshot({ path: "test-results/bankhaaos-forjado-paisagem.png", fullPage: true });
   // Guilda pela barra inferior oficial
   await domClick(page, ".qg-guild-pos");
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("até 100 membros");
@@ -116,6 +121,12 @@ test("QG-War'I oficial retrato G100: comando completo sem estourar a tela", asyn
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   await page.screenshot({ path: "test-results/qg-wari-oficial-retrato-g100.png", fullPage: true });
+  // BanKhaaos forjado no retrato G100: porta cabe sem estourar a tela
+  await domClick(page, '[data-qg-card="bank"]');
+  await expect(page.locator(".qg-vault-door")).toBeVisible();
+  const bankOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(bankOverflow).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: "test-results/bankhaaos-forjado-retrato-g100.png", fullPage: true });
 });
 
 test("mochila fantasma: deitado sustentado o corpo GLB não afunda", async ({ page }) => {
