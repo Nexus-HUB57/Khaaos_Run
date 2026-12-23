@@ -33,6 +33,12 @@ test('guildas: hierarquia oficial e economia gated honesta', () => {
 });
 test('guildas: Trincheiras abertas/fechadas e critério XP gated', () => {
   for (const m of ['Trincheiras da Guilda','Trincheiras Abertas','aceitando novos membros','Trincheiras Fechadas','não está aceitando novos membros','Critérios de Aceite','considerando o XP do candidato','ABRIR TRINCHEIRAS — GATED','FECHAR TRINCHEIRAS — GATED','XP mínimo de aceite','Nenhuma guilda é aberta, fechada ou aceita nesta tela']) assert.ok(guild.includes(m), m);
-  const trenches = guild.slice(guild.indexOf('qg-guild-trenches'), guild.indexOf('qg-guild-economy'));
+  const trenches = guild.slice(guild.indexOf('qg-guild-trenches'), guild.indexOf('qg-guild-chat'));
   assert.equal((trenches.match(/disabled aria-disabled="true"/g) || []).length, 3, 'abrir/fechar/critério XP gated desabilitados');
+});
+
+test('guildas: Chat exclusivo membros, aliadas permitidas, gated', () => {
+  for (const m of ['Chat da Guilda','Exclusivo para Membros','exclusivo para membros da guilda','Guildas Aliadas Permitidas','Guildas aliadas são permitidas no chat','ENVIAR — GATED','Nenhuma mensagem é enviada ou recebida nesta tela']) assert.ok(guild.includes(m), m);
+  const chat = guild.slice(guild.indexOf('qg-guild-chat'), guild.indexOf('qg-guild-economy'));
+  assert.equal((chat.match(/disabled aria-disabled="true"/g) || []).length, 2, 'campo e enviar do chat gated desabilitados');
 });
