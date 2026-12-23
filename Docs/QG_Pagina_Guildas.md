@@ -83,3 +83,10 @@ guildas aliadas permitidas. Cânone em
 visual gated: Chat da Guilda exclusivo para membros, aliadas
 permitidas, campo e botão desabilitados aguardando o servidor de
 guildas — nenhuma mensagem enviada, recebida ou fingida nesta tela.
+
+## Atualização — Mural de Guerra (Lucas 2026-12-23)
+Lucas aprovou o Mural de Guerra das Guildas. Cânone em
+`Docs/Guildas_Hierarquia_Economia.md`. Entra na página como seção
+visual gated: Mural de Guerra aprovado, aguardando servidor e
+definição de conteúdo/publicação, botão desabilitado — nenhum aviso
+publicado ou fingido nesta tela.
