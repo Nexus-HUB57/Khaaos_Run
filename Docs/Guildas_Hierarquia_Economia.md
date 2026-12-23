@@ -1,6 +1,8 @@
-# Guildas — Hierarquia, Loja, Baús, Taxa e Suborno do Armeiro
+# Guildas — Hierarquia, Trincheiras, Loja, Baús, Taxa e Suborno
 
 Design de Lucas em 2026-12-23 09:12 BRT, registrado em inteiro teor.
+Complemento de Lucas em 2026-12-23 09:23 BRT: Trincheiras abertas ou
+fechadas, com critérios de aceite considerando o XP.
 Este documento é o cânone do desenho. Ele **não** afirma que backend de
 guildas, tesouraria, loja, baús ou KRC estejam funcionando: a página
 atual das Guildas é local-first neste aparelho, sem servidor de guildas,
@@ -42,6 +44,10 @@ Nota de registro: a mensagem termina em "entregues no Bau", sem fecho.
 Grafias como "Arneiro" foram preservadas no verbatim; na leitura
 normalizada abaixo usa-se "Armeiro".
 
+## Complemento integral de Lucas — Trincheiras (2026-12-23 09:23 BRT)
+
+> As Guildas poderão abrir ou fechar as "Trincheiras" ... abrir quando estiver aceitando novos membros e fechar quando não. Elas também poderão especificar os critérios de aceite, considerando o XP.
+
 ## Leitura normalizada do cânone
 
 ### Hierarquia (limite da guilda: 100 membros, PDF War'I)
@@ -69,6 +75,15 @@ Total estrutural: 1 + 5 + 10 = 16 postos nomeados/ordenados e até
   automaticamente; são nomeados pelo Alto Líder.
 - **Coordenação de Guerra:** ocupada pelos membros de maior XP, ainda
   que inativos; só perdem o posto manualmente.
+
+### Trincheiras — recrutamento aberto ou fechado
+
+- Cada guilda poderá **abrir as Trincheiras** quando estiver aceitando
+  novos membros e **fechar as Trincheiras** quando não estiver.
+- A guilda poderá especificar os **critérios de aceite** dos novos
+  membros, considerando o **XP** do candidato.
+- Trincheiras fechadas significam recrutamento fechado; abertas, a
+  guilda está aceitando novos membros dentro dos critérios definidos.
 
 ### Pontuação e Loja da Guilda
 
@@ -129,6 +144,11 @@ autoriza cobrança, saldo ou promessa.
 - Cartões de regras: sucessão em mais de 3 dias de inatividade,
   pontuação pela soma do XP Acumulado, baús diários por faixa de
   membros com expiração de 24h e abertura só pelo líder.
+- Seção visual das **Trincheiras** como desenho gated: estado
+  aguardando servidor, explicação de abertas (aceitando novos
+  membros) × fechadas (recrutamento fechado) e critério de aceite
+  por XP — sem abrir/fechar de verdade, sem critério salvo e sem
+  candidato aceito ou recusado nesta tela.
 - Loja, taxa, Cofre, baús à venda (500/1000/2000 KRC) e Suborno do
   Armeiro como estrutura **gated e desabilitada**, com os valores
   canônicos exibidos como desenho planejado, nunca como cobrança,
@@ -139,6 +159,9 @@ autoriza cobrança, saldo ou promessa.
 - Identidade de conta no servidor e filiação única por jogador.
 - Entidade guilda com membros, postos, nomeações do Alto Líder e
   trilha de auditoria; permissões por posto.
+- Estado das Trincheiras (abertas/fechadas) no servidor, critérios de
+  aceite por XP definidos pela guilda e validação do XP real do
+  candidato antes de qualquer entrada.
 - Atividade real (último acesso) para inatividade de mais de 3 dias,
   evento de morte/abandono/troca e sucessão transacional pelo Gestor.
 - XP Acumulado por membro no servidor, ordenação da Coordenação,
@@ -189,6 +212,10 @@ autoriza cobrança, saldo ou promessa.
 9. Suborno do Armeiro: custo em KRC, a guilda alvo sabe que foi
    sabotada, há defesa/contrajogo (Espiões/Analista detectam?), limite
    de frequência e tamanho do efeito inferior/superior?
+10. Trincheiras: quem pode abrir/fechar e definir critérios (Alto
+    Líder, Alto Comando?), o critério de XP é mínimo, faixa ou
+    Accur/XP acumulado total/da temporada, e candidato abaixo do
+    critério é recusado automaticamente ou pode pedir exceção?
 
 ## Ordem sugerida
 
