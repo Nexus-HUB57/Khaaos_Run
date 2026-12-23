@@ -46,3 +46,21 @@ página não inventa membro, número, posição, saldo ou cobrança.
 - E2E: `tests/e2e/qg-wari-oficial.spec.ts` (abrir pela barra inferior,
   estandarte carregado, fundar com perfil, screenshot, sair em 2 toques).
 - Veredito final: Lucas no G100 após merge + deploy + BUILD novo no F3.
+
+## Atualização — hierarquia e economia gated (Lucas 2026-12-23 09:14 BRT)
+Lucas pediu incluir as especificações de 09:12 no próximo PR de
+atualização da Guilda. Entra como frente visual honesta, empilhada
+sobre a página das Guildas:
+- Quadro **Hierarquia da Guilda**: Alto Líder (sucessão pelo Gestor),
+  Alto Comando nomeado (Gestor, Estrategista, Executor, Analista,
+  Head Hunter), Coordenação de Guerra de 10 por maior XP (3 Espiões,
+  3 Armeiros, 4 Especialistas) e Cabeças de Prego até 84 — todas as
+  vagas declaradas aguardando servidor/nomeação, sem nome inventado.
+- Cartões **Loja da Guilda**, **Baús Diários do Armeiro** (faixas
+  mais de 10/20/30, 24h, só o líder abre), **Taxa, Cofre e Baús de
+  Guilda** (500/1000/2000 KRC como desenho canônico) e **Suborno do
+  Armeiro** — botões desabilitados, gated até servidor + compliance.
+  Nenhuma cobrança, saldo, compra ou backend fingido.
+- Guardas: unit `qg-guildas` (hierarquia, valores, 4 botões gated) e
+  e2e `qg-wari-oficial` (8 postos no quadro, economia gated, retrato
+  sem overflow).
