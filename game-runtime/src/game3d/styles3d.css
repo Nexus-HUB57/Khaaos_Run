@@ -1778,6 +1778,7 @@ body.locked .classic-link { display: none; }
 /* Página das Guildas (Lucas 2026-12-23): mesmo palco oficial do War'I */
 .qg-guild-hero { display: grid; grid-template-columns: 150px minmax(0,1fr); gap: 14px; align-items: center; }
 .qg-guild-banner { width: 150px; height: 150px; object-fit: cover; border: 2px solid #6b4a2f; outline: 1px solid #2c1d12; box-shadow: 0 0 18px rgba(0,0,0,.6); }
+.qg-guild-hero h3 { overflow-wrap: anywhere; }
 .qg-guild-meta { color: #e8cf9f; }
 .qg-guild-seal { display: inline-block; border: 1px solid #8a6a3b; color: #ffd28a; padding: 4px 8px; font-size: 12px; }
 .qg-guild-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
@@ -1796,8 +1797,8 @@ body.locked .classic-link { display: none; }
 .qg-guild-economy .qg-guild-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
 .qg-guild-economy button[disabled] { opacity: .55; cursor: not-allowed; }
 @media (max-width: 900px) {
-  .qg-guild-hero { grid-template-columns: 96px minmax(0,1fr); }
-  .qg-guild-banner { width: 96px; height: 96px; }
+  .qg-guild-hero { grid-template-columns: minmax(0,1fr); }
+  .qg-guild-banner { width: 100%; height: 120px; }
   .qg-guild-grid { grid-template-columns: minmax(0,1fr); }
   .qg-guild-ladder, .qg-guild-economy .qg-guild-grid { grid-template-columns: minmax(0,1fr); }
 }
