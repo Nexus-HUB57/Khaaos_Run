@@ -41,12 +41,48 @@ export function qgWorldFor(params, store, selected) {
   try { saved = store?.getItem?.(QG_WORLD_KEY); } catch { saved = null; }
   return normalizeQgWorld(saved || params.get('scenario'));
 }
-// Painel de Controle acessível (Lucas, 2026-12-22): nenhum card é
-// estático — cada um abre seu painel. Guilda é card próprio; a
-// Especialização mora dentro do War'I (conquistada/escolhida ali),
-// sem botão exclusivo. Tudo local-first neste aparelho, honesto:
-// sem fingir servidor, guilda online ou saldo que não existe.
-export const QG_PANELS = Object.freeze(['guild', 'warbag', 'forja', 'wari', 'bank', 'config']);
+// QG-War'I OFICIAL (Lucas, 2026-12-23 — PDF War'I + print oficial;
+// substitui o Painel genérico reprovado da #645): Painel de Controle =
+// dados da conta/configurações + War'I (Inventário de Guerra/Arsenal,
+// que abastece a PackBack Tática) + BanKhaaos gated. A Especialização
+// Bélica (Hard Skill) mora no War'I, sem botão exclusivo. Tudo
+// local-first neste aparelho, honesto: sem fingir servidor, guilda
+// online ou valor financeiro que não existe.
+export const QG_PANELS = Object.freeze(['dados', 'calendario', 'mapa', 'wari', 'warbag', 'rank', 'bank', 'guild', 'config', 'forja']);
+// Arsenal do War'I: itens que abastecem a PackBack Tática, por pack.
+// Origem oficial: Pilhagem / Forja do Armeiro / Tomadas — nesta fase o
+// arsenal local é o kit de instrução; slots de pilhagem/forja nascem
+// vazios e honestos, sem item inventado como conquistado.
+export const WARI_ARSENAL = Object.freeze([
+  { id: 'pistola', pack: 'armory', name: 'Pistola 9MM', type: 'TYPE: Sidearm · Armorypack', desc: 'Arma de instrução do Zheers. Vai para a PackBack pelo Armorypack.', icon: '⌖' },
+  { id: 'rifle', pack: 'armory', name: 'Rifle de Assalto', type: 'TYPE: Rifle · Armorypack', desc: 'Fuzil de incursão do Arsenal. Dano e alcance de ring, sem promessa de loja.', icon: '➶' },
+  { id: 'escopeta', pack: 'armory', name: 'Escopeta de Trincheira', type: 'TYPE: Shotgun · Armorypack', desc: 'Curta distância, impacto de trincheira. Armorypack da PackBack.', icon: '✦' },
+  { id: 'kit', pack: 'safe', name: 'Kit Médico', type: 'TYPE: Cura · Safepack', desc: 'Restaura a Vitallity (VL) entre investidas — ela não renova sozinha.', icon: '✚' },
+  { id: 'bandagem', pack: 'safe', name: 'Bandagem de Campo', type: 'TYPE: Cura · Safepack', desc: 'Estanca e devolve fôlego no ring. Safepack da PackBack.', icon: '✚' },
+  { id: 'adrenalina', pack: 'safe', name: 'Adrenalina', type: 'TYPE: Estímulo · Safepack', desc: 'Pulso acelerado para sair do cerco. Safepack da PackBack.', icon: '⚡' },
+  { id: 'agua', pack: 'life', name: 'Água', type: 'TYPE: Mantimento · Lifepack', desc: 'Sobrevivência básica do Zheers. Lifepack da PackBack.', icon: '◍' },
+  { id: 'racao', pack: 'life', name: 'Ração de Campanha', type: 'TYPE: Mantimento · Lifepack', desc: 'Energia de marcha longa. Lifepack da PackBack.', icon: '▣' },
+  { id: 'energetico', pack: 'life', name: 'Energético', type: 'TYPE: Mantimento · Lifepack', desc: 'Fôlego extra para o Pulso final. Lifepack da PackBack.', icon: '⚡' },
+]);
+export const WARI_LOCKED_SLOTS = Object.freeze([
+  { id: 'pilhagem', name: 'Pilhagem de Batalha', desc: 'Slot do Arsenal abastecido por pilhagens no ring. Vazio nesta fase — nada aqui finge conquista.' },
+  { id: 'forja', name: 'Forja do Armeiro', desc: 'Slot do Arsenal abastecido pela Forja (loja oficial), em construção. Sem cobrança, sem promessa.' },
+]);
+export function arsenalItem(id) {
+  return WARI_ARSENAL.find((i) => i.id === id) || WARI_LOCKED_SLOTS.find((i) => i.id === id) || null;
+}
+// Enviar item do Arsenal para a PackBack Tática: troca o slot do pack
+// correspondente, preservando os demais. Item travado não entra.
+export function packbackWithItem(bag, itemId) {
+  const item = arsenalItem(itemId);
+  const current = normalizeWarBag(bag);
+  if (!item || !item.pack) return current;
+  return normalizeWarBag({ ...current, [item.pack]: item.id });
+}
+export function packbackSummary(bag) {
+  const b = normalizeWarBag(bag);
+  return ['armory', 'safe', 'life'].map((pack) => arsenalItem(b[pack])?.name || b[pack]).join(' · ');
+}
 export const WARBAG_KEY = 'KR_WARBAG_V1';
 export const QG_SETTINGS_KEY = 'KR_QG_SETTINGS_V1';
 export const SPECIALIZATIONS = Object.freeze(['assalto', 'reconhecimento', 'suporte', 'precisao']);
@@ -269,11 +305,20 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     if (!account) return;
     $('#qgAvatar').textContent = account.name.slice(0, 2).toUpperCase();
     $('#qgName').textContent = account.name;
+    if ($('#qgMenuName')) $('#qgMenuName').textContent = account.name;
     $('#qgRank').textContent = account.enlistedAt ? 'ZHEERS · EP555' : 'RECRUTA · ALISTAMENTO PENDENTE';
     $('#qgXp').textContent = String(account.xp ?? 0);
-    $('#qgGuild').textContent = account.guild || 'SEM GUILDA';
+    $('#qgGuild').textContent = account.guild || 'Sem Guilda';
+    if ($('#qgHardSkill')) $('#qgHardSkill').textContent = account.specialization || '—';
+    if ($('#qgAccountData')) $('#qgAccountData').textContent = `${account.name} · ${account.email} · ${account.enlistedAt ? 'Zheers alistado (EP555)' : 'Recruta, alistamento pendente'} · Accur/XP ${account.xp ?? 0}`;
+    if ($('#qgRankText')) $('#qgRankText').textContent = `Accur/XP ${account.xp ?? 0} neste aparelho. Posição no Rank XP e ranking de guilda entram com o servidor — nenhum número é inventado aqui.`;
+    const accur = Math.max(0, Math.min(1000, Number(account.xp) || 0));
+    if ($('#qgAccurText')) $('#qgAccurText').textContent = `${accur} / 1000`;
+    if ($('#qgAccurBar')?.style) $('#qgAccurBar').style.width = `${Math.max(2, accur / 10)}%`;
+    if ($('#qgVlBar')?.style) $('#qgVlBar').style.width = '100%';
+    if ($('#qgVdBar')?.style) $('#qgVdBar').style.width = '60%';
     if ($('#guildCurrent')) $('#guildCurrent').textContent = account.guild ? `Guilda atual: ${account.guild}` : 'Sem guilda neste aparelho.';
-    if ($('#wariSpecCurrent')) $('#wariSpecCurrent').textContent = account.specialization ? `Especialização: ${account.specialization}` : (account.enlistedAt ? 'Especialização: escolha abaixo.' : 'Especialização: conquistada após o alistamento EP555.');
+    if ($('#wariSpecCurrent')) $('#wariSpecCurrent').textContent = account.specialization ? `Hard Skill / Especialização Bélica: ${account.specialization}` : (account.enlistedAt ? 'Hard Skill / Especialização Bélica: escolha abaixo.' : 'Hard Skill / Especialização Bélica: conquistada após o alistamento EP555.');
     if ($('#bankStatus')) $('#bankStatus').textContent = bankStatusText(account);
     $('#qgEnlistBtn').classList.toggle('hidden', Boolean(account.enlistedAt));
     $('#qgIncursionBtn').classList.toggle('hidden', !account.enlistedAt);
@@ -386,13 +431,17 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   });
   $('#enlistBack').addEventListener('click', () => show('qg'));
 
-  // 6) Cards do QG abrem painéis reais (Lucas, 2026-12-22): Guilda,
-  // WarBag, War'I (com Especialização dentro), Bankhaaos gated,
-  // Configurações e Forja em construção. Nenhum botão morto.
+  // 6) Menu do QG-War'I oficial (Lucas, 2026-12-23): cada item abre seu
+  // painel real; o Arsenal do War'I é a tela principal (voltar = arsenal).
+  // Nenhum botão morto, nenhum painel genérico.
   const panels = [...root.querySelectorAll('[data-qg-panel]')];
   const openPanel = (name) => {
-    for (const el of panels) el.classList.toggle('hidden', el.dataset.qgPanel !== name);
-    if (name) status('#qgStatus', '');
+    const target = name || 'wari';
+    for (const el of panels) el.classList.toggle('hidden', el.dataset.qgPanel !== target);
+    for (const card of root.querySelectorAll('[data-qg-card]')) {
+      card.classList?.toggle?.('active', card.dataset.qgCard === target);
+    }
+    status('#qgStatus', '');
   };
   for (const card of root.querySelectorAll('[data-qg-card]')) {
     card.addEventListener('click', () => openPanel(card.dataset.qgCard));
@@ -400,6 +449,71 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   for (const btn of root.querySelectorAll('[data-qg-back]')) {
     btn.addEventListener('click', () => openPanel(null));
   }
+  for (const btn of root.querySelectorAll('[data-qg-world]')) {
+    btn.addEventListener('click', () => {
+      const world = normalizeQgWorld(btn.dataset.qgWorld);
+      if ($('#qgWorldSelect')) $('#qgWorldSelect').value = world;
+      try { storage.setItem(QG_WORLD_KEY, world); } catch { /* segue */ }
+      renderQg();
+      status('#qgStatus', `Mundo da incursão: ${world}.`);
+    });
+  }
+  // Arsenal do War'I → PackBack Tática: grade de itens com detalhe;
+  // tocar num item mostra a descrição, enviar grava o slot do pack.
+  let packback = normalizeWarBag(readJson(storage, WARBAG_KEY));
+  let selectedItemId = packback.armory;
+  const renderPackback = () => {
+    if ($('#warbagArmory')) $('#warbagArmory').value = packback.armory;
+    if ($('#warbagSafe')) $('#warbagSafe').value = packback.safe;
+    if ($('#warbagLife')) $('#warbagLife').value = packback.life;
+    if ($('#packbackSummary')) $('#packbackSummary').textContent = `PackBack Tática: ${packbackSummary(packback)}`;
+  };
+  const renderArsenal = () => {
+    const grid = $('#wariGrid');
+    if (!grid || !doc.createElement) return;
+    grid.textContent = '';
+    const cells = [
+      ...WARI_ARSENAL.map((item) => ({ ...item, locked: false })),
+      ...WARI_LOCKED_SLOTS.map((item) => ({ ...item, pack: null, icon: '🔒', locked: true })),
+    ];
+    for (const item of cells) {
+      const btn = doc.createElement('button');
+      btn.type = 'button';
+      btn.className = 'qg-arsenal-cell'
+        + (item.locked ? ' locked' : '')
+        + (item.id === selectedItemId ? ' selected' : '')
+        + (!item.locked && packback[item.pack] === item.id ? ' in-pack' : '');
+      btn.dataset.itemId = item.id;
+      btn.setAttribute?.('role', 'option');
+      btn.setAttribute?.('aria-selected', item.id === selectedItemId ? 'true' : 'false');
+      btn.textContent = `${item.icon} ${item.name}`;
+      btn.addEventListener('click', () => { selectedItemId = item.id; renderArsenal(); });
+      grid.appendChild?.(btn);
+    }
+    const item = arsenalItem(selectedItemId);
+    if (item) {
+      if ($('#wariItemName')) $('#wariItemName').textContent = item.name;
+      if ($('#wariItemType')) $('#wariItemType').textContent = item.type || 'TYPE: Slot do Arsenal';
+      if ($('#wariItemDesc')) $('#wariItemDesc').textContent = item.desc;
+      const send = $('#wariToPackBtn');
+      if (send) {
+        send.disabled = !item.pack;
+        send.textContent = item.pack
+          ? (packback[item.pack] === item.id ? 'JÁ ESTÁ NA PACKBACK TÁTICA' : 'ENVIAR PARA A PACKBACK TÁTICA')
+          : 'SLOT AINDA VAZIO — PILHAGEM / FORJA';
+      }
+    }
+    renderPackback();
+  };
+  $('#wariToPackBtn')?.addEventListener('click', () => {
+    const item = arsenalItem(selectedItemId);
+    if (!item?.pack) { status('#wariStatus', 'Este slot do Arsenal ainda está vazio: pilhagem e Forja abastecem depois.'); return; }
+    packback = packbackWithItem(packback, selectedItemId);
+    storage.setItem(WARBAG_KEY, JSON.stringify(packback));
+    renderArsenal();
+    status('#wariStatus', `${item.name} na PackBack Tática. PackBack: ${packbackSummary(packback)}.`);
+  });
+  renderArsenal();
   const saveAccount = () => storage.setItem(PLATFORM_ACCOUNT_KEY, JSON.stringify(account));
   $('#guildJoinBtn')?.addEventListener('click', () => {
     const before = account?.guild;
@@ -411,14 +525,11 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     account = leaveGuild(account); saveAccount(); renderQg();
     status('#guildStatus', 'Você saiu da guilda neste aparelho.');
   });
-  const savedBag = normalizeWarBag(readJson(storage, WARBAG_KEY));
-  if ($('#warbagArmory')) $('#warbagArmory').value = savedBag.armory;
-  if ($('#warbagSafe')) $('#warbagSafe').value = savedBag.safe;
-  if ($('#warbagLife')) $('#warbagLife').value = savedBag.life;
   $('#warbagSaveBtn')?.addEventListener('click', () => {
-    const bag = normalizeWarBag({ armory: $('#warbagArmory')?.value, safe: $('#warbagSafe')?.value, life: $('#warbagLife')?.value });
-    storage.setItem(WARBAG_KEY, JSON.stringify(bag));
-    status('#warbagStatus', `WarBag pronta para o ring: ${bag.armory} · ${bag.safe} · ${bag.life}.`);
+    packback = normalizeWarBag({ armory: $('#warbagArmory')?.value, safe: $('#warbagSafe')?.value, life: $('#warbagLife')?.value });
+    storage.setItem(WARBAG_KEY, JSON.stringify(packback));
+    renderArsenal();
+    status('#warbagStatus', `PackBack Tática pronta para o ring: ${packbackSummary(packback)}.`);
   });
   $('#wariSpecBtn')?.addEventListener('click', () => {
     const before = account?.specialization;
