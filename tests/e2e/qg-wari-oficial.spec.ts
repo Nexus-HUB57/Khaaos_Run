@@ -92,7 +92,7 @@ test("QG-War'I oficial retrato G100: comando completo sem estourar a tela", asyn
 });
 
 test("mochila fantasma: deitado sustentado o corpo GLB não afunda", async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   await page.setViewportSize({ width: 915, height: 412 });
   await enterQg(page);
   await page.getByRole("button", { name: /ENTRAR EM PARTIDA/ }).click();
@@ -109,6 +109,12 @@ test("mochila fantasma: deitado sustentado o corpo GLB não afunda", async ({ pa
     hips.getWorldPosition(v);
     return { localY: hips.position.y, worldY: v.y, playerY: kr.sim.player.y, prone: !!kr.sim.player.prone };
   });
+  // a bordo do Zu a postura é ignorada por desenho (input stand) — esperar
+  // desembarcar e pousar antes de deitar, como o jogador no G100.
+  await page.waitForFunction(() => {
+    const p = (window as any).__kr?.sim?.player;
+    return !!p?.alive && !p.trainOnboard && !p.dropPhase;
+  }, null, { timeout: 180_000 });
   await page.evaluate(() => {
     const kr = (window as any).__kr;
     kr.tapPosture?.(); // agacha
