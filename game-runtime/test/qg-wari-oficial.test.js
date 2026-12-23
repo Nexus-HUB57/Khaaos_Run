@@ -11,7 +11,7 @@
 // cofre KRC real do ledger do servidor, nenhum menu morto.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -112,4 +112,26 @@ test('qg oficial: guilda até 100 e vitallity honesta no texto oficial', () => {
   assert.match(qg, /não se atacam/);
   assert.match(qg, /Vitallity não renova sozinha/);
   assert.match(qg, /local neste aparelho/);
+});
+
+test('qg arte oficial: assets reais, soldado/avatar/itens, sem manequim CSS', () => {
+  // Veredito Lucas 2026-12-23 04:02: semântica certa, arte longe.
+  for (const marker of ['zheers-soldier.webp', 'zheers-avatar.webp', 'qg-insignia',
+    'wariItemImg', 'wariItemAttrs', 'qg-menu-icon', 'qg-status-bank']) {
+    assert.ok(qg.includes(marker), marker);
+  }
+  assert.ok(!qg.includes('qg-soldier-figure'), 'manequim CSS morreu');
+  assert.ok(!css.includes('.qg-soldier-head { position') || css.includes('.qg-soldier-img'), 'soldado é imagem real');
+  for (const item of WARI_ARSENAL) {
+    assert.ok(item.img?.startsWith('assets/qg-wari/item-'), item.id);
+    assert.ok(Array.isArray(item.attrs) && item.attrs.length >= 3, `attrs ${item.id}`);
+    const f = resolve(here, '../public', item.img);
+    assert.ok(existsSync(f) && statSync(f).size > 2000, `asset ${item.id}`);
+  }
+  for (const asset of ['zheers-soldier.webp', 'zheers-avatar.webp', 'qg-background.webp']) {
+    const f = resolve(here, '../public/assets/qg-wari', asset);
+    assert.ok(existsSync(f) && statSync(f).size > 5000, asset);
+  }
+  assert.ok(css.includes("url('/assets/qg-wari/qg-background.webp')"), 'textura real de fundo');
+  assert.ok(css.includes('.qg-arsenal-img') && css.includes('.qg-item-img'), 'grade e detalhe visuais');
 });
