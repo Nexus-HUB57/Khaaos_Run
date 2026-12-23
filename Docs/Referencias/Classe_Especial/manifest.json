@@ -1,0 +1,136 @@
+{
+  "schema": "khaaos-run/classe-especial-referencias-oficiais/v1",
+  "status": "canonico",
+  "aprovadoPor": "Lucas",
+  "dataAprovacao": "2026-12-23",
+  "fonte": {
+    "arquivoRecebido": "Khaaos_Run_-_MKT_5_l138.docx",
+    "bytes": 16376183,
+    "sha256": "744bc672a650411352b15bc8dadcd69a07d2e7c7ebde2021ffc41b99e18a75ad",
+    "metodoExtracao": "PNGs copiados byte a byte de word/media/ dentro do DOCX, sem recompressão, redimensionamento ou edição."
+  },
+  "personagensClasseEspecial": [
+    "Marechal Henricks Hunterheads III",
+    "Embaixadora Uryan Horks",
+    "King Krapulla"
+  ],
+  "imagens": [
+    {
+      "titulo": "Marechal Henricks Hunterheads III",
+      "categoria": "personagem-classe-especial",
+      "status": "canonica-aparencia",
+      "arquivoRepo": "Docs/Referencias/Classe_Especial/marechal-henricks-hunterheads-iii-oficial.png",
+      "arquivoInternoDocx": "word/media/image2.png",
+      "formato": "PNG",
+      "largura": 896,
+      "altura": 1152,
+      "bytes": 1885352,
+      "sha256": "85139ff94b044a794d826a6992e4ec0b9e783f50b076d6857254550c7e778f90",
+      "notaProveniencia": "Imagem imediatamente anterior à legenda “Marechal Henricks Hunterheads III” no DOCX."
+    },
+    {
+      "titulo": "Embaixadora Uryan Horks",
+      "categoria": "personagem-classe-especial",
+      "status": "canonica-aparencia",
+      "arquivoRepo": "Docs/Referencias/Classe_Especial/embaixadora-uryan-horks-oficial.png",
+      "arquivoInternoDocx": "word/media/image7.png",
+      "formato": "PNG",
+      "largura": 1024,
+      "altura": 1024,
+      "bytes": 1900220,
+      "sha256": "e5643c82b11fadcd65437701a62564fb603c3b4966f610cd87ac09c176405fdd",
+      "notaProveniencia": "Imagem imediatamente anterior à legenda “Uryan Horks” no DOCX."
+    },
+    {
+      "titulo": "King Krapulla — anteriormente como analista de crédito",
+      "categoria": "personagem-classe-especial",
+      "status": "canonica-origem",
+      "arquivoRepo": "Docs/Referencias/Classe_Especial/king-krapulla-analista-de-credito-oficial.png",
+      "arquivoInternoDocx": "word/media/image8.png",
+      "formato": "PNG",
+      "largura": 1024,
+      "altura": 1024,
+      "bytes": 1826532,
+      "sha256": "e6b2233abcafb5ff1199c2c573b38e77bb02576a13837f6c8a9f3130a7d59126",
+      "notaProveniencia": "Imagem no mesmo parágrafo da legenda “King Krapulla anteriormente como analista de crédito”."
+    },
+    {
+      "titulo": "King Krapulla — atualmente, o Bilionário Descentralizador do Submundo Digital do Khaaos",
+      "categoria": "personagem-classe-especial",
+      "status": "canonica-aparencia-atual",
+      "arquivoRepo": "Docs/Referencias/Classe_Especial/king-krapulla-atual-oficial.png",
+      "arquivoInternoDocx": "word/media/image6.png",
+      "formato": "PNG",
+      "largura": 1024,
+      "altura": 1024,
+      "bytes": 1761424,
+      "sha256": "7f61ada58ca1a10d05be0a6eff331b62a68e5da450c97d573e228bd417a98340",
+      "notaProveniencia": "Imagem no mesmo parágrafo da legenda do King Krapulla atual."
+    },
+    {
+      "titulo": "Logo Khaaos Run — Battle Million",
+      "categoria": "imagem-fonte-mkt5",
+      "status": "fonte-preservada",
+      "arquivoRepo": "Docs/Referencias/MKT_5/logo-khaaos-run-battle-million.png",
+      "arquivoInternoDocx": "word/media/image1.png",
+      "formato": "PNG",
+      "largura": 1024,
+      "altura": 1024,
+      "bytes": 1695970,
+      "sha256": "197f9e40281a215804c420b9fad60859cc97ea6f210359653ed615e8a1d3ec83",
+      "notaProveniencia": "Primeira imagem do DOCX; não é referência de aparência dos personagens."
+    },
+    {
+      "titulo": "Jogador no PC",
+      "categoria": "imagem-fonte-mkt5",
+      "status": "fonte-preservada",
+      "arquivoRepo": "Docs/Referencias/MKT_5/jogador-pc-khaaos-run.png",
+      "arquivoInternoDocx": "word/media/image5.png",
+      "formato": "PNG",
+      "largura": 1024,
+      "altura": 1024,
+      "bytes": 1494145,
+      "sha256": "5f2882344fa33f8e7c7916240becce2d6840170858947a2fda37312657259e5b",
+      "notaProveniencia": "Imagem-fonte do DOCX; não é referência de aparência dos personagens."
+    },
+    {
+      "titulo": "Patentes Zheers, Onith, Skeetw e Huran",
+      "categoria": "imagem-fonte-mkt5",
+      "status": "fonte-preservada",
+      "arquivoRepo": "Docs/Referencias/MKT_5/patentes-zheers-onith-skeetw-huran.png",
+      "arquivoInternoDocx": "word/media/image4.png",
+      "formato": "PNG",
+      "largura": 1024,
+      "altura": 1024,
+      "bytes": 1629735,
+      "sha256": "2fb6f1dd86055c1a8c27ac6571c8ded7b92adcc51630d4921aaebb082b336651",
+      "notaProveniencia": "Imagem-fonte do DOCX; textos internos não substituem a terminologia canônica."
+    },
+    {
+      "titulo": "Patentes Ven’Ex, Khael, Malakor e OverLord",
+      "categoria": "imagem-fonte-mkt5",
+      "status": "fonte-preservada",
+      "arquivoRepo": "Docs/Referencias/MKT_5/patentes-venex-khael-malakor-overlord.png",
+      "arquivoInternoDocx": "word/media/image3.png",
+      "formato": "PNG",
+      "largura": 1024,
+      "altura": 1024,
+      "bytes": 1792813,
+      "sha256": "4b4eafa57ec144786fc55a546443bfb30ea4bf506355964a6c7551c0809e86d7",
+      "notaProveniencia": "Imagem-fonte do DOCX; textos internos não substituem a terminologia canônica."
+    },
+    {
+      "titulo": "Especializações e insígnias",
+      "categoria": "imagem-fonte-mkt5",
+      "status": "fonte-preservada",
+      "arquivoRepo": "Docs/Referencias/MKT_5/especializacoes-insignias.png",
+      "arquivoInternoDocx": "word/media/image9.png",
+      "formato": "PNG",
+      "largura": 1024,
+      "altura": 1024,
+      "bytes": 1980771,
+      "sha256": "9d7940d955546f923b1c6a1e548ccef2af0137b8b17bebcb7c8b80cf71f9592b",
+      "notaProveniencia": "Imagem-fonte do DOCX; textos internos não substituem a terminologia canônica."
+    }
+  ]
+}
