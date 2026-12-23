@@ -114,6 +114,13 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Comunidades de Aquartelados");
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("100 membros");
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("nenhuma guilda, membro ou posição fabricados");
+  // Hierarquia oficial + economia gated: quadro completo, nada transacionável
+  await expect(page.locator(".qg-guild-rank")).toHaveCount(8);
+  await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Alto Líder");
+  await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Cabeças de Prego — até 84");
+  await expect(page.locator('[data-qg-panel="guild"]')).toContainText("500 KRC");
+  await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Suborno do Armeiro");
+  await expect(page.locator(".qg-guild-economy button[disabled]")).toHaveCount(4);
   const bannerOk = await page.evaluate(() => { const img = document.querySelector<HTMLImageElement>(".qg-guild-banner"); return !!img && img.complete && img.naturalWidth > 100; });
   expect(bannerOk).toBe(true);
   await page.fill("#guildName", "Legião KR");
@@ -143,6 +150,7 @@ test("QG-War'I oficial retrato G100: comando completo sem estourar a tela", asyn
   // Página das Guildas no retrato: cartões empilham desenhados, sem overflow
   await domClick(page, ".qg-guild-pos");
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Fundar Guilda");
+  await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Hierarquia da Guilda");
   const guildOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(guildOverflow).toBeLessThanOrEqual(1);
   await page.screenshot({ path: "test-results/qg-guildas-retrato-g100.png", fullPage: true });
