@@ -12,6 +12,20 @@ palco oficial do QG-War'I.
 - Ranking da guilda = soma exclusiva do Accur/XP dos membros.
 - Guildas tendem a se formar por perfil/especialidade (ex.: Snipers).
 
+## Hierarquia e economia (design de Lucas, 2026-12-23 09:12 BRT)
+Cânone completo em `Docs/Guildas_Hierarquia_Economia.md`, em inteiro
+teor: Alto Líder com sucessão pelo Gestor (morte, abandono/troca ou
+inatividade de mais de 3 dias); Alto Comando nomeado (Gestor,
+Estrategista, Executor, Analista, Head Hunter); Coordenação de Guerra
+de 10 por maior XP (3 Espiões, 3 Armeiros, 4 Especialistas); Cabeças
+de Prego até o limite da guilda; Loja da Guilda exclusiva com preços
+especiais conforme a soma do XP Acumulado; baús diários do Armeiro por
+faixa de membros com expiração de 24h e abertura só pelo líder; taxa
+de filiação e Cofre da Guilda; Baús de Guilda a 500/1000/2000 KRC com
+distribuição por posição; Suborno do Armeiro contra guilda adversária
+ou a favor da própria. Nada disso está implementado como backend ou
+economia real nesta página: segue gated, sem cobrança nem saldo.
+
 ## Entrega
 - Página no painel `guild` do QG: estandarte de guerra renderizado
   (`game-runtime/public/assets/qg-wari/guild-banner.webp`), cabeçalho com
@@ -23,8 +37,9 @@ palco oficial do QG-War'I.
 ## Honestidade (sem alucinações)
 Não há servidor de guildas nesta fase: membros reais, soma de Accur/XP,
 ranking e sem-fogo-amigo no ring entram com o backend de guildas
-(frente própria). A página declara isso e não inventa membro, número
-ou posição.
+(frente própria). Hierarquia, loja, baús, taxa, Cofre e Suborno do
+Armeiro são cânone registrado e gated até backend + compliance; a
+página não inventa membro, número, posição, saldo ou cobrança.
 
 ## Prova
 - Unit: `game-runtime/test/qg-guildas.test.js`.
