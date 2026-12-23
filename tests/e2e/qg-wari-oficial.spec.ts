@@ -171,6 +171,55 @@ test("QG-War'I oficial retrato G100: comando completo sem estourar a tela", asyn
   await page.screenshot({ path: "test-results/qg-guildas-retrato-g100.png", fullPage: true });
 });
 
+// Veredito Lucas 2026-12-23 18:35 BRT (G100, retrato): "Botões
+// estáticos ... sem acesso a Guilda". O painel abria, mas acima, fora
+// do campo de visão — para o dedo, nada mudava. O domClick sintético
+// das provas anteriores não pegava isso. Esta guarda usa TOQUE REAL
+// (touchscreen.tap com hit-test no centro do botão) na barra inferior
+// em retrato 360×800 e exige o painel da Guilda DENTRO da tela.
+test("QG retrato G100: toque real na barra Guilda traz o painel para a tela", async ({ browser }) => {
+  test.setTimeout(300_000);
+  const context = await browser.newContext({
+    viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true,
+  });
+  const page = await context.newPage();
+  try {
+    await enterQg(page);
+    const btn = page.locator(".qg-guild-pos");
+    await btn.scrollIntoViewIfNeeded();
+    const box = await btn.boundingBox();
+    expect(box).not.toBeNull();
+    const cx = box!.x + box!.width / 2;
+    const cy = box!.y + box!.height / 2;
+    // hit-test real: o dedo no centro do botão acerta o botão (clip-path
+    // e sobreposições incluídos), não um elemento por cima dele.
+    const hit = await page.evaluate(([x, y]) => {
+      const el = document.elementFromPoint(x, y);
+      return el?.closest("button")?.className || el?.className || "";
+    }, [cx, cy]);
+    expect(hit).toContain("qg-guild-pos");
+    await page.touchscreen.tap(cx, cy);
+    // o painel abre E entra no campo de visão (topo dentro da tela)
+    await page.waitForFunction(() => {
+      const panel = document.querySelector<HTMLElement>('[data-qg-panel="guild"]');
+      if (!panel || panel.classList.contains("hidden")) return false;
+      const r = panel.getBoundingClientRect();
+      return r.top >= -2 && r.top < window.innerHeight / 2 && r.bottom > 0;
+    }, null, { timeout: 30_000, polling: 250 });
+    const hero = await page.evaluate(() => {
+      const h = document.querySelector<HTMLElement>(".qg-guild-hero h3");
+      const r = h?.getBoundingClientRect();
+      return { text: h?.textContent || "", top: r?.top ?? -9999, bottom: r?.bottom ?? -9999, vh: window.innerHeight };
+    });
+    expect(hero.text).toContain("Guildas");
+    expect(hero.top).toBeGreaterThanOrEqual(-2);
+    expect(hero.bottom).toBeLessThanOrEqual(hero.vh);
+    await page.screenshot({ path: "test-results/qg-guildas-toque-real-retrato.png" });
+  } finally {
+    await context.close();
+  }
+});
+
 test("mochila fantasma: deitado sustentado o corpo GLB não afunda", async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 915, height: 412 });
