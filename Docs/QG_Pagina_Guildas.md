@@ -75,3 +75,11 @@ Entra na página como seção visual gated: Trincheiras Abertas
 fechado) e Critérios de Aceite por XP, com controles desabilitados
 aguardando o servidor de guildas — nenhum estado real, critério
 salvo, candidato aceito ou recusado nesta tela.
+
+## Atualização — Chat da Guilda (Lucas 2026-12-23 09:24 BRT)
+Lucas especificou: chat das Guildas exclusivo para membros, com
+guildas aliadas permitidas. Cânone em
+`Docs/Guildas_Hierarquia_Economia.md`. Entra na página como seção
+visual gated: Chat da Guilda exclusivo para membros, aliadas
+permitidas, campo e botão desabilitados aguardando o servidor de
+guildas — nenhuma mensagem enviada, recebida ou fingida nesta tela.
