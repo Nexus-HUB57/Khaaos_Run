@@ -387,24 +387,47 @@
               <div class="modal-actions"><button id="warbagSaveBtn" class="primary-btn" type="button">SALVAR PACKBACK</button><button class="ghost-btn" type="button" data-qg-back>VOLTAR AO ARSENAL</button></div>
               <small id="warbagStatus" class="platform-status" aria-live="polite"></small>
             </div>
-            <div class="qg-panel hidden" data-qg-panel="bank">
+            <div class="qg-panel qg-bank-panel hidden" data-qg-panel="bank">
+              <!-- BanKhaaos forjado (Lucas, 2026-12-23 04:23 -03: "visual
+                   longe da referência forjada"): porta circular pesada com
+                   aro, rivets, dobradiças e volante de raios; ferro/pedra
+                   procedural própria, luz de fogo, moeda KRC com o emblema
+                   oficial. Referência é bússola, não molde. Função intacta:
+                   saldos reais de /api/bank, estado honesto sem sessão. -->
               <div class="qg-bank-hero">
-                <img class="qg-bank-coin" src="assets/brand/kr-emblem-official.jpg" alt="Moeda KRC — emblema oficial do Khaaos Run" />
-                <div>
+                <div class="qg-vault-door" aria-hidden="true">
+                  <span class="qg-vault-hinge qg-vault-hinge-top"></span>
+                  <span class="qg-vault-hinge qg-vault-hinge-bottom"></span>
+                  <span class="qg-vault-rivet" style="--a:0deg"></span><span class="qg-vault-rivet" style="--a:30deg"></span><span class="qg-vault-rivet" style="--a:60deg"></span><span class="qg-vault-rivet" style="--a:90deg"></span><span class="qg-vault-rivet" style="--a:120deg"></span><span class="qg-vault-rivet" style="--a:150deg"></span><span class="qg-vault-rivet" style="--a:180deg"></span><span class="qg-vault-rivet" style="--a:210deg"></span><span class="qg-vault-rivet" style="--a:240deg"></span><span class="qg-vault-rivet" style="--a:270deg"></span><span class="qg-vault-rivet" style="--a:300deg"></span><span class="qg-vault-rivet" style="--a:330deg"></span>
+                  <span class="qg-vault-ring"></span>
+                  <span class="qg-vault-spoke" style="--a:0deg"></span>
+                  <span class="qg-vault-spoke" style="--a:45deg"></span>
+                  <span class="qg-vault-spoke" style="--a:90deg"></span>
+                  <span class="qg-vault-spoke" style="--a:135deg"></span>
+                  <span class="qg-vault-hub"></span>
+                </div>
+                <div class="qg-bank-title">
+                  <p class="qg-bank-kicker">COFRE OFICIAL · MOEDA EXCLUSIVA</p>
                   <h3>BanKhaaos</h3>
                   <p id="bankStatus">Cofre da KRC, moeda exclusiva do Khaaos Run.</p>
                   <p class="qg-bank-total" id="bankTotal">—</p>
                 </div>
-                <span class="qg-vault-wheel" aria-hidden="true"></span>
+                <figure class="qg-bank-coin-wrap">
+                  <img class="qg-bank-coin" src="assets/brand/kr-emblem-official.jpg" alt="Moeda KRC — emblema oficial do Khaaos Run" />
+                  <figcaption>KRC</figcaption>
+                </figure>
               </div>
-              <p id="bankState" aria-live="polite">Toque em BanKhaaos para abrir o cofre.</p>
+              <p id="bankState" class="qg-bank-state" aria-live="polite">Toque em BanKhaaos para abrir o cofre.</p>
+              <h4 class="qg-bank-section">Os três cofres</h4>
               <div class="qg-bank-grid" id="bankVaults"></div>
-              <h4>Extrato do cofre</h4>
+              <h4 class="qg-bank-section">Extrato do cofre</h4>
               <div class="qg-bank-statement" id="bankTransactions"></div>
-              <h4>Transferir da Conta Principal</h4>
-              <label>Valor em KRC<input id="bankTransferAmount" type="text" inputmode="decimal" placeholder="Ex.: 25,00" /></label>
-              <label>Destino<select id="bankTransferDest"><option value="bonus">Conta Bônus</option><option value="fbm">FBM — Fundo Battle Million</option></select></label>
-              <div class="modal-actions"><button id="bankTransferBtn" class="primary-btn" type="button">TRANSFERIR</button><button id="bankRetryBtn" class="ghost-btn" type="button">ATUALIZAR COFRE</button><button class="ghost-btn" type="button" data-qg-back>VOLTAR AO ARSENAL</button></div>
+              <h4 class="qg-bank-section">Transferir da Conta Principal</h4>
+              <div class="qg-bank-transfer">
+                <label>Valor em KRC<input id="bankTransferAmount" type="text" inputmode="decimal" placeholder="Ex.: 25,00" /></label>
+                <label>Destino<select id="bankTransferDest"><option value="bonus">Conta Bônus</option><option value="fbm">FBM — Fundo Battle Million</option></select></label>
+              </div>
+              <div class="modal-actions qg-bank-actions"><button id="bankTransferBtn" class="primary-btn" type="button">TRANSFERIR</button><button id="bankRetryBtn" class="ghost-btn" type="button">ATUALIZAR COFRE</button><button class="ghost-btn" type="button" data-qg-back>VOLTAR AO ARSENAL</button></div>
               <small id="bankTransferStatus" class="platform-status" aria-live="polite"></small>
             </div>
             <div class="qg-panel hidden" data-qg-panel="guild">
