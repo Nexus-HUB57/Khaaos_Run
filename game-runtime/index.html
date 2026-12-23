@@ -315,9 +315,20 @@
              Skill/Especialização Bélica, Accur/XP, Vitallity/HP (VL/VD),
              Guildas até 100 membros. BanKhaaos: cofre real da KRC,
              saldos/extrato do ledger do servidor, sem promessa externa. -->
+        <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="qg-i-id" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2.2"/><path d="M5.5 17c.6-1.8 5.4-1.8 6 0M14 9h5M14 13h5"/></symbol>
+<symbol id="qg-i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 14h3M14 14h3"/></symbol>
+<symbol id="qg-i-map" viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2ZM9 4v14M15 6v14"/></symbol>
+<symbol id="qg-i-cross" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/><circle cx="12" cy="12" r="1.6"/></symbol>
+<symbol id="qg-i-pack" viewBox="0 0 24 24"><path d="M7 8a5 5 0 0 1 10 0v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2M9 13h6v5H9z"/></symbol>
+<symbol id="qg-i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0V4ZM7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v4M8 21h8M10 18h4v3h-4z"/></symbol>
+<symbol id="qg-i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></symbol>
+<symbol id="qg-i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M19.1 4.9l-2.2 2.2M7.1 16.9l-2.2 2.2"/></symbol>
+<symbol id="qg-i-hammer" viewBox="0 0 24 24"><path d="M14 4l6 6M11 7l6 6-3 3-6-6zM11 10 4 17l3 3 7-7"/></symbol>
+</defs></svg>
         <header class="qg-topbar">
           <div class="qg-identity">
-            <div id="qgAvatar" class="qg-avatar">KR</div>
+            <img id="qgAvatar" class="qg-avatar" src="assets/qg-wari/zheers-avatar.webp" alt="Avatar Zheers" /><img class="qg-insignia" src="assets/brand/kr-emblem-official.jpg" alt="Insígnia / Posto de Comando KR" />
             <div class="qg-identity-text">
               <strong>Zheers</strong><small>Posição de Comando</small>
               <small id="qgRank">RECRUTA</small>
@@ -333,15 +344,15 @@
         <div class="qg-layout">
           <nav class="qg-menu" aria-label="QG-War'I">
             <p class="qg-menu-name" id="qgMenuName">Zheers</p>
-            <button class="qg-menu-btn" type="button" data-qg-card="dados">Dados da Conta</button>
-            <button class="qg-menu-btn" type="button" data-qg-card="calendario">Calendário de Batalha</button>
-            <button class="qg-menu-btn" type="button" data-qg-card="mapa">Mapa do Mundo</button>
-            <button class="qg-menu-btn" type="button" data-qg-card="wari">War'I — Inventário de Guerra</button>
-            <button class="qg-menu-btn" type="button" data-qg-card="warbag">PackBack Tática</button>
-            <button class="qg-menu-btn" type="button" data-qg-card="rank">Posição no Rank XP</button>
-            <button class="qg-menu-btn" type="button" data-qg-card="bank">BanKhaaos</button>
-            <button class="qg-menu-btn" type="button" data-qg-card="config">Configurações</button>
-            <button class="qg-menu-btn" type="button" data-qg-card="forja">Forja do Armeiro (Loja)</button>
+            <button class="qg-menu-btn" type="button" data-qg-card="dados"><svg class="qg-menu-icon" aria-hidden="true"><use href="#qg-i-id"/></svg><span>Dados da Conta</span></button>
+            <button class="qg-menu-btn" type="button" data-qg-card="calendario"><svg class="qg-menu-icon" aria-hidden="true"><use href="#qg-i-cal"/></svg><span>Calendário de Batalha</span></button>
+            <button class="qg-menu-btn" type="button" data-qg-card="mapa"><svg class="qg-menu-icon" aria-hidden="true"><use href="#qg-i-map"/></svg><span>Mapa do Mundo</span></button>
+            <button class="qg-menu-btn" type="button" data-qg-card="wari"><svg class="qg-menu-icon" aria-hidden="true"><use href="#qg-i-cross"/></svg><span>War'I — Inventário de Guerra</span></button>
+            <button class="qg-menu-btn" type="button" data-qg-card="warbag"><svg class="qg-menu-icon" aria-hidden="true"><use href="#qg-i-pack"/></svg><span>PackBack Tática</span></button>
+            <button class="qg-menu-btn" type="button" data-qg-card="rank"><svg class="qg-menu-icon" aria-hidden="true"><use href="#qg-i-trophy"/></svg><span>Posição no Rank XP</span></button>
+            <button class="qg-menu-btn" type="button" data-qg-card="bank"><svg class="qg-menu-icon" aria-hidden="true"><use href="#qg-i-coin"/></svg><span>BanKhaaos</span></button>
+            <button class="qg-menu-btn" type="button" data-qg-card="config"><svg class="qg-menu-icon" aria-hidden="true"><use href="#qg-i-gear"/></svg><span>Configurações</span></button>
+            <button class="qg-menu-btn" type="button" data-qg-card="forja"><svg class="qg-menu-icon" aria-hidden="true"><use href="#qg-i-hammer"/></svg><span>Forja do Armeiro (Loja)</span></button>
           </nav>
           <div class="qg-center">
             <div class="qg-panel qg-arsenal-panel" data-qg-panel="wari">
@@ -353,9 +364,9 @@
                 <div id="wariGrid" class="qg-arsenal-grid" role="listbox" aria-label="Arsenal do War'I"></div>
                 <aside class="qg-item-detail" aria-live="polite">
                   <h4>Item Description</h4>
-                  <p class="qg-item-name" id="wariItemName">—</p>
+                  <img id="wariItemImg" class="qg-item-img" src="assets/qg-wari/item-pistola.webp" alt="Pistola 9MM" /><p class="qg-item-name" id="wariItemName">—</p>
                   <p id="wariItemType">—</p>
-                  <p id="wariItemDesc">Selecione um item do Arsenal.</p>
+                  <p id="wariItemDesc">Selecione um item do Arsenal.</p><ul id="wariItemAttrs" class="qg-item-attrs"></ul>
                   <button id="wariToPackBtn" class="primary-btn" type="button">ENVIAR PARA A PACKBACK TÁTICA</button>
                   <small id="wariStatus" class="platform-status" aria-live="polite"></small>
                 </aside>
@@ -453,14 +464,14 @@
               <div class="qg-bar-row"><span>Vitallity / Health Points HP</span><b id="qgVitallityText">VL 100 · VD 60</b></div>
               <div class="qg-bar qg-bar-hp"><i id="qgVlBar"></i></div>
               <div class="qg-bar qg-bar-vd"><i id="qgVdBar"></i></div>
-              <small>Vitallity não renova sozinha: restaure com itens de cura do Safepack a cada investida.</small>
+              <small>Vitallity não renova sozinha: restaure com itens de cura do Safepack a cada investida.</small><button class="qg-status-bank" type="button" data-qg-card="bank">BanKhaaos · Cofre KRC — abrir</button>
             </div>
           </div>
           <aside class="qg-soldier" aria-hidden="true">
             <img class="qg-soldier-emblem" src="assets/brand/kr-emblem-official.jpg" alt="" />
             <p class="qg-soldier-brand">KHAAOS RUN</p>
             <p class="qg-soldier-sub">BATTLE MILLION</p>
-            <div class="qg-soldier-figure"><span class="qg-soldier-head"></span><span class="qg-soldier-body"></span><span class="qg-soldier-rifle"></span><span class="qg-soldier-legs"></span></div>
+            <img class="qg-soldier-img" src="assets/qg-wari/zheers-soldier.webp" alt="Zheers de corpo inteiro com rifle de assalto" />
           </aside>
         </div>
         <div class="qg-bottombar">
