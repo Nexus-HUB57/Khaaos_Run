@@ -502,6 +502,12 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       card.classList?.toggle?.('active', card.dataset.qgCard === target);
     }
     status('#qgStatus', '');
+    // Lucas 2026-12-23 18:35 BRT (G100, retrato): "Botões estáticos ...
+    // sem acesso a Guilda". O painel abria acima, fora do campo de
+    // visão — para o dedo, nada mudava na tela. Abrir painel rola até
+    // ele: o toque tem resposta visível em qualquer orientação.
+    const panel = panels.find((el) => el.dataset.qgPanel === target);
+    panel?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     if (target === 'bank') void refreshBankhaaos();
   };
   // Bankhaaos real: abrir o card lê o cofre no servidor e desenha
