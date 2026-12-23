@@ -45,9 +45,9 @@ test('entrada: abertura 7s pulável, neon, QG, EP555 e ponte CIGKV no shell leve
   assert.equal(OPENING_MS, 7000);
   const html = read('../index.html');
   for (const marker of ['platformEntry', 'PULAR ABERTURA', 'FAÇA SEU CADASTRO — OU GAME OVER',
-    'CRIE SUA CONTA', 'QG // PAINEL DE CONTROLE', 'ALISTAMENTO EP555', 'ENTRAR EM PARTIDA',
+    'CRIE SUA CONTA', 'KHAOS RUN - QG', 'ALISTAMENTO EP555', 'ENTRAR EM PARTIDA',
     'Bankhaaos', 'GOOGLE — EM BREVE']) assert.ok(html.includes(marker), marker);
-  assert.doesNotMatch(html.slice(html.indexOf('platformEntry'), html.indexOf('modal ZU')), /US\$1|saldo|KRC/);
+  assert.doesNotMatch(html.slice(html.indexOf('platformEntry'), html.indexOf('modal ZU')), /US\$|saldo de|\d+ KRC|1,000,000|1\.000\.000/);
   const bootstrap = read('../src/game3d/bootstrap.js');
   assert.ok(bootstrap.indexOf('bindPlatformEntry()') < bootstrap.indexOf("import('./main3d.js')"));
   const chunks = JSON.parse(read('../vite.game-chunks.json'));
@@ -66,7 +66,7 @@ test('qg: cards respondem, mundo é escolhível e Barburhen entra', async () => 
   const html = read('../index.html');
   assert.match(html, /id="qgWorldSelect"/);
   for (const w of ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']) assert.ok(html.includes(`value="${w}"`), w);
-  assert.equal((html.match(/<button class="qg-card"/g) || []).length, 6);
+  assert.ok((html.match(/data-qg-card=/g) || []).length >= 9, 'menu oficial do QG-WarI');
   const css = read('../src/game3d/styles3d.css');
   assert.match(css, /\.platform-entry \.hidden \{ display: none !important; \}/);
 
@@ -276,7 +276,7 @@ test('painel: Guilda/WarBag/WarI/Bankhaaos/Config acessíveis, spec dentro do Wa
   for (const panel of ['guild', 'warbag', 'forja', 'wari', 'bank', 'config'])
     assert.ok(html.includes(`data-qg-panel="${panel}"`), panel);
   assert.ok(html.indexOf('id="wariSpec"') > html.indexOf('data-qg-panel="wari"'), 'spec dentro do WarI');
-  assert.deepEqual(mod.QG_PANELS, ['guild', 'warbag', 'forja', 'wari', 'bank', 'config']);
+  assert.deepEqual(mod.QG_PANELS, ['dados', 'calendario', 'mapa', 'wari', 'warbag', 'rank', 'bank', 'guild', 'config', 'forja']);
   const acc = { name: 'Ben57 AI', email: 'a@b.com', guild: null, specialization: null, enlistedAt: null };
   assert.equal(mod.applyGuild(acc, '  Legião KR ').guild, 'Legião KR');
   assert.equal(mod.applyGuild(acc, 'x').guild, null, 'nome curto não entra');

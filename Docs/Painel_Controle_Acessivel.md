@@ -1,4 +1,9 @@
-# Painel de Controle acessível (Lucas, 2026-12-22)
+# Painel de Controle acessível (Lucas, 2026-12-22) — SUPERADO
+
+> Reprovado por Lucas no G100 em 2026-12-23 ("amador e diferente do
+> War'I oficial ... tudo genérico"). Substituído pelo QG-War'I
+> oficial: ver `Docs/QG_WarI_Oficial_Mochila_Fantasma.md`. Este
+> documento fica como registro da etapa, não como especificação vigente.
 
 ## Veredito
 No G100, os cards do QG eram estáticos: nenhum acessava comando,

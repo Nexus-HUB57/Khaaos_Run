@@ -307,27 +307,157 @@
           <small id="loginStatus" class="platform-status" aria-live="polite"></small>
         </form>
       </section>
-      <section data-step="qg" class="platform-screen qg-screen hidden">
-        <span class="eyebrow">QG // PAINEL DE CONTROLE</span>
-        <div class="qg-summary">
-          <div id="qgAvatar" class="qg-avatar">KR</div>
-          <div><h2 id="qgName">—</h2><p id="qgRank">RECRUTA</p>
-          <small>XP <b id="qgXp">0</b> · <span id="qgGuild">SEM GUILDA</span></small></div>
+      <section data-step="qg" class="platform-screen qg-screen qg-official hidden">
+        <!-- QG-War'I OFICIAL (Lucas, 2026-12-23; PDF War'I + print oficial):
+             Painel de Controle = conta/config + War'I Inventário de Guerra
+             (Arsenal que abastece a PackBack Tática) + BanKhaaos gated.
+             Terminologia oficial: Avatar, Insígnia/Posto de Comando, Hard
+             Skill/Especialização Bélica, Accur/XP, Vitallity/HP (VL/VD),
+             Guildas até 100 membros. BanKhaaos: estrutura oficial, valores
+             gated — sem cobrança e sem promessa até compliance. -->
+        <header class="qg-topbar">
+          <div class="qg-identity">
+            <div id="qgAvatar" class="qg-avatar">KR</div>
+            <div class="qg-identity-text">
+              <strong>Zheers</strong><small>Posição de Comando</small>
+              <small id="qgRank">RECRUTA</small>
+            </div>
+          </div>
+          <h2 class="qg-title">KHAOS RUN - QG</h2>
+          <div class="qg-topmeta">
+            <small>Especialização / Hard Skill</small>
+            <strong id="qgHardSkill">—</strong>
+            <small><span id="qgName">—</span> · Accur/XP <b id="qgXp">0</b></small>
+          </div>
+        </header>
+        <div class="qg-layout">
+          <nav class="qg-menu" aria-label="QG-War'I">
+            <p class="qg-menu-name" id="qgMenuName">Zheers</p>
+            <button class="qg-menu-btn" type="button" data-qg-card="dados">Dados da Conta</button>
+            <button class="qg-menu-btn" type="button" data-qg-card="calendario">Calendário de Batalha</button>
+            <button class="qg-menu-btn" type="button" data-qg-card="mapa">Mapa do Mundo</button>
+            <button class="qg-menu-btn" type="button" data-qg-card="wari">War'I — Inventário de Guerra</button>
+            <button class="qg-menu-btn" type="button" data-qg-card="warbag">PackBack Tática</button>
+            <button class="qg-menu-btn" type="button" data-qg-card="rank">Posição no Rank XP</button>
+            <button class="qg-menu-btn" type="button" data-qg-card="bank">BanKhaaos</button>
+            <button class="qg-menu-btn" type="button" data-qg-card="config">Configurações</button>
+            <button class="qg-menu-btn" type="button" data-qg-card="forja">Forja do Armeiro (Loja)</button>
+          </nav>
+          <div class="qg-center">
+            <div class="qg-panel qg-arsenal-panel" data-qg-panel="wari">
+              <div class="qg-arsenal-head">
+                <h3>Inventário War'I — Arsenal</h3>
+                <small>Pilhagem / Forja do Armeiro / Tomadas abastecem a PackBack Tática</small>
+              </div>
+              <div class="qg-arsenal-body">
+                <div id="wariGrid" class="qg-arsenal-grid" role="listbox" aria-label="Arsenal do War'I"></div>
+                <aside class="qg-item-detail" aria-live="polite">
+                  <h4>Item Description</h4>
+                  <p class="qg-item-name" id="wariItemName">—</p>
+                  <p id="wariItemType">—</p>
+                  <p id="wariItemDesc">Selecione um item do Arsenal.</p>
+                  <button id="wariToPackBtn" class="primary-btn" type="button">ENVIAR PARA A PACKBACK TÁTICA</button>
+                  <small id="wariStatus" class="platform-status" aria-live="polite"></small>
+                </aside>
+              </div>
+              <div class="qg-hardskill">
+                <p id="wariSpecCurrent">Hard Skill / Especialização Bélica: conquistada após o alistamento EP555.</p>
+                <label>Hard Skill<select id="wariSpec"><option value="assalto">Assalto</option><option value="reconhecimento">Reconhecimento</option><option value="suporte">Suporte</option><option value="precisao">Precisão</option></select></label>
+                <button id="wariSpecBtn" class="ghost-btn" type="button">ESCOLHER ESPECIALIZAÇÃO</button>
+              </div>
+            </div>
+            <div class="qg-panel hidden" data-qg-panel="warbag">
+              <h3>PackBack Tática — o que vai para o ring</h3>
+              <p>Itens selecionados do Arsenal do War'I para levar à batalha. Armorypack, Safepack e Lifepack. Nesta fase a PackBack fica salva neste aparelho; ligar ao loadout do ring é a próxima frente, sem promessa escondida.</p>
+              <div id="packbackSummary" class="qg-packback-summary"></div>
+              <label>Armorypack<select id="warbagArmory"><option value="pistola">Pistola 9MM</option><option value="rifle">Rifle de Assalto</option><option value="escopeta">Escopeta de Trincheira</option></select></label>
+              <label>Safepack<select id="warbagSafe"><option value="kit">Kit Médico</option><option value="bandagem">Bandagem de Campo</option><option value="adrenalina">Adrenalina</option></select></label>
+              <label>Lifepack<select id="warbagLife"><option value="agua">Água</option><option value="racao">Ração de Campanha</option><option value="energetico">Energético</option></select></label>
+              <div class="modal-actions"><button id="warbagSaveBtn" class="primary-btn" type="button">SALVAR PACKBACK</button><button class="ghost-btn" type="button" data-qg-back>VOLTAR AO ARSENAL</button></div>
+              <small id="warbagStatus" class="platform-status" aria-live="polite"></small>
+            </div>
+            <div class="qg-panel hidden" data-qg-panel="bank">
+              <h3>BanKhaaos — Principal Account</h3>
+              <p id="bankStatus">Situação financeira: fase gated, sem cobrança.</p>
+              <div class="qg-bank-grid">
+                <div class="qg-bank-cell"><strong>Principal Account / FBM</strong><small>Fundo Battle Million — gated até compliance. Sem valores exibidos, sem cobrança, sem promessa.</small></div>
+                <div class="qg-bank-cell"><strong>Wallet KRC</strong><small>Carteira da moeda de troca da plataforma — gated. Nenhuma conversão é oferecida nesta fase.</small></div>
+                <div class="qg-bank-cell"><strong>Account KR</strong><small>Fundo de Armamentos: Weapons Account e Bônus Account — gated, protegido de pilhagem quando existir.</small></div>
+                <div class="qg-bank-cell qg-vault" aria-hidden="true"><span class="qg-vault-wheel"></span></div>
+              </div>
+              <button class="ghost-btn" type="button" data-qg-back>VOLTAR AO ARSENAL</button>
+            </div>
+            <div class="qg-panel hidden" data-qg-panel="guild">
+              <h3>Guilda</h3>
+              <p>Guildas são comunidades de aquartelados, até 100 membros. Membros da mesma guilda não se atacam; o Accur/XP somado posiciona a guilda no ranking.</p>
+              <p id="guildCurrent">Sem guilda neste aparelho.</p>
+              <label>Nome da guilda<input id="guildName" type="text" maxlength="40" placeholder="Ex.: Legião KR" /></label>
+              <div class="modal-actions"><button id="guildJoinBtn" class="primary-btn" type="button">CRIAR / ENTRAR</button><button id="guildLeaveBtn" class="ghost-btn" type="button">SAIR DA GUILDA</button><button class="ghost-btn" type="button" data-qg-back>VOLTAR AO ARSENAL</button></div>
+              <small id="guildStatus" class="platform-status" aria-live="polite"></small>
+            </div>
+            <div class="qg-panel hidden" data-qg-panel="dados">
+              <h3>Dados da Conta</h3>
+              <p id="qgAccountData">—</p>
+              <p>Conta local neste aparelho (local-first) até o servidor de identidade entrar. Nada aqui finge sincronização.</p>
+              <div class="modal-actions"><button id="qgLogoutBtn" class="ghost-btn" type="button">SAIR</button><button id="qgDeleteBtn" class="ghost-btn danger-ghost" type="button">APAGAR CONTA DESTE APARELHO</button><button class="ghost-btn" type="button" data-qg-back>VOLTAR AO ARSENAL</button></div>
+            </div>
+            <div class="qg-panel hidden" data-qg-panel="calendario">
+              <h3>Calendário de Batalha</h3>
+              <p id="qgCalendarText">Ciclo de guerra ainda não aberto nesta fase. O alistamento EP555 e o treino nos cinco mundos estão liberados pelo QG.</p>
+              <button class="ghost-btn" type="button" data-qg-back>VOLTAR AO ARSENAL</button>
+            </div>
+            <div class="qg-panel hidden" data-qg-panel="mapa">
+              <h3>Mapa do Mundo</h3>
+              <p>Cinco mundos, um ring. CIGKV é o start oficial; nesta fase todos são experimentáveis pelo QG.</p>
+              <div class="qg-world-list">
+                <button class="qg-world-btn" type="button" data-qg-world="CIGKV">CIGKV — Campo de Instrução</button>
+                <button class="qg-world-btn" type="button" data-qg-world="Barburhen">Barburhen — O Mundo da Destruição</button>
+                <button class="qg-world-btn" type="button" data-qg-world="Priadus">Priadus — A Floresta da Escuridão</button>
+                <button class="qg-world-btn" type="button" data-qg-world="Ckesalth">Ckesalth — O Deserto das Almas Esquecidas</button>
+                <button class="qg-world-btn" type="button" data-qg-world="Arukheea">Arukheea — A Ilha dos Gritos Calados</button>
+              </div>
+              <button class="ghost-btn" type="button" data-qg-back>VOLTAR AO ARSENAL</button>
+            </div>
+            <div class="qg-panel hidden" data-qg-panel="rank">
+              <h3>Posição no Rank XP</h3>
+              <p id="qgRankText">Accur/XP local neste aparelho. Ranking de guilda e de guerra entra com o servidor.</p>
+              <button class="ghost-btn" type="button" data-qg-back>VOLTAR AO ARSENAL</button>
+            </div>
+            <div class="qg-panel hidden" data-qg-panel="forja">
+              <h3>Forja do Armeiro (Loja)</h3>
+              <p>Em construção. É da Forja e das pilhagens que o Arsenal do War'I será abastecido. Nada é cobrado nem prometido aqui.</p>
+              <button class="ghost-btn" type="button" data-qg-back>VOLTAR AO ARSENAL</button>
+            </div>
+            <div class="qg-panel hidden" data-qg-panel="config">
+              <h3>Configurações</h3>
+              <p>Preferências salvas neste aparelho nesta fase.</p>
+              <label class="platform-check"><input id="configAudio" type="checkbox" checked /> Áudio ligado</label>
+              <label>Qualidade<select id="configQuality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+              <div class="modal-actions"><button id="configSaveBtn" class="primary-btn" type="button">SALVAR CONFIGURAÇÕES</button><button class="ghost-btn" type="button" data-qg-back>VOLTAR AO ARSENAL</button></div>
+              <small id="configStatus" class="platform-status" aria-live="polite"></small>
+            </div>
+            <div class="qg-status-block">
+              <h3>Zheers</h3>
+              <p>Ponto de Partida - Khaos Run</p>
+              <div class="qg-bar-row"><span>Accur / Experience Points XP</span><b id="qgAccurText">0 / 1000</b></div>
+              <div class="qg-bar"><i id="qgAccurBar"></i></div>
+              <div class="qg-bar-row"><span>Vitallity / Health Points HP</span><b id="qgVitallityText">VL 100 · VD 60</b></div>
+              <div class="qg-bar qg-bar-hp"><i id="qgVlBar"></i></div>
+              <div class="qg-bar qg-bar-vd"><i id="qgVdBar"></i></div>
+              <small>Vitallity não renova sozinha: restaure com itens de cura do Safepack a cada investida.</small>
+            </div>
+          </div>
+          <aside class="qg-soldier" aria-hidden="true">
+            <img class="qg-soldier-emblem" src="assets/brand/kr-emblem-official.jpg" alt="" />
+            <p class="qg-soldier-brand">KHAAOS RUN</p>
+            <p class="qg-soldier-sub">BATTLE MILLION</p>
+            <div class="qg-soldier-figure"><span class="qg-soldier-head"></span><span class="qg-soldier-body"></span><span class="qg-soldier-rifle"></span><span class="qg-soldier-legs"></span></div>
+          </aside>
         </div>
-        <div class="qg-grid">
-          <button class="qg-card" type="button" data-qg-card="warbag"><strong>WarBag</strong><small>Inventário da incursão</small></button>
-          <button class="qg-card" type="button" data-qg-card="forja"><strong>Forja do Armeiro</strong><small>Oficina do jogador — em breve</small></button>
-          <button class="qg-card" type="button" data-qg-card="wari"><strong>War'I</strong><small>Inteligência de guerra</small></button>
-          <button class="qg-card" type="button" data-qg-card="bank"><strong>Bankhaaos</strong><small>Em breve</small></button>
-          <button class="qg-card" type="button" data-qg-card="guild"><strong>Guilda</strong><small>Criar, entrar ou sair</small></button>
-          <button class="qg-card" type="button" data-qg-card="config"><strong>Configurações</strong><small>Áudio e vídeo no jogo</small></button>
+        <div class="qg-bottombar">
+          <button class="qg-guild-btn" type="button" data-qg-card="guild">Guilda</button>
+          <button class="qg-guild-pos" type="button" data-qg-card="guild">Posição na Guilda: <span id="qgGuild">Sem Guilda</span> &gt;&gt;</button>
         </div>
-        <div class="qg-panel hidden" data-qg-panel="guild"><h3>Guilda</h3><p id="guildCurrent">Sem guilda neste aparelho.</p><label>Nome da guilda<input id="guildName" type="text" maxlength="40" placeholder="Ex.: Legião KR" /></label><div class="modal-actions"><button id="guildJoinBtn" class="primary-btn" type="button">CRIAR / ENTRAR</button><button id="guildLeaveBtn" class="ghost-btn" type="button">SAIR DA GUILDA</button><button class="ghost-btn" type="button" data-qg-back>VOLTAR</button></div><small id="guildStatus" class="platform-status" aria-live="polite"></small></div>
-        <div class="qg-panel hidden" data-qg-panel="warbag"><h3>WarBag — o que vai para o ring</h3><label>Armorypack<select id="warbagArmory"><option value="pistola">Pistola</option><option value="rifle">Rifle</option><option value="escopeta">Escopeta</option></select></label><label>Safepack<select id="warbagSafe"><option value="kit">Kit médico</option><option value="bandagem">Bandagem</option><option value="adrenalina">Adrenalina</option></select></label><label>Lifepack<select id="warbagLife"><option value="agua">Água</option><option value="racao">Ração</option><option value="energetico">Energético</option></select></label><div class="modal-actions"><button id="warbagSaveBtn" class="primary-btn" type="button">SALVAR WARBAG</button><button class="ghost-btn" type="button" data-qg-back>VOLTAR</button></div><small id="warbagStatus" class="platform-status" aria-live="polite"></small></div>
-        <div class="qg-panel hidden" data-qg-panel="forja"><h3>Forja do Armeiro</h3><p>Em construção. Nada é cobrado nem prometido aqui.</p><button class="ghost-btn" type="button" data-qg-back>VOLTAR</button></div>
-        <div class="qg-panel hidden" data-qg-panel="wari"><h3>War'I — inteligência e especialização</h3><p id="wariSpecCurrent">Especialização: conquistada após o alistamento EP555.</p><label>Especialização<select id="wariSpec"><option value="assalto">Assalto</option><option value="reconhecimento">Reconhecimento</option><option value="suporte">Suporte</option><option value="precisao">Precisão</option></select></label><div class="modal-actions"><button id="wariSpecBtn" class="primary-btn" type="button">ESCOLHER ESPECIALIZAÇÃO</button><button class="ghost-btn" type="button" data-qg-back>VOLTAR</button></div><small id="wariStatus" class="platform-status" aria-live="polite"></small></div>
-        <div class="qg-panel hidden" data-qg-panel="bank"><h3>Bankhaaos</h3><p id="bankStatus">Situação financeira: fase gated, sem cobrança.</p><button class="ghost-btn" type="button" data-qg-back>VOLTAR</button></div>
-        <div class="qg-panel hidden" data-qg-panel="config"><h3>Configurações</h3><label class="platform-check"><input id="configAudio" type="checkbox" checked /> Áudio ligado</label><label>Qualidade<select id="configQuality"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label><div class="modal-actions"><button id="configSaveBtn" class="primary-btn" type="button">SALVAR CONFIGURAÇÕES</button><button class="ghost-btn" type="button" data-qg-back>VOLTAR</button></div><small id="configStatus" class="platform-status" aria-live="polite"></small></div>
         <label class="qg-world">MUNDO DA INCURSÃO
           <select id="qgWorldSelect">
             <option value="CIGKV">CIGKV — Campo de Instrução</option>
@@ -338,11 +468,9 @@
           </select>
         </label>
         <small id="qgStatus" class="platform-status" aria-live="polite"></small>
-        <div class="modal-actions">
+        <div class="modal-actions qg-actions">
           <button id="qgEnlistBtn" class="primary-btn" type="button">ALISTAMENTO EP555</button>
           <button id="qgIncursionBtn" class="primary-btn hidden" type="button">ENTRAR EM PARTIDA — CIGKV</button>
-          <button id="qgLogoutBtn" class="ghost-btn" type="button">SAIR</button>
-          <button id="qgDeleteBtn" class="ghost-btn" type="button">APAGAR CONTA DESTE APARELHO</button>
         </div>
       </section>
       <section data-step="enlist" class="platform-screen hidden">
