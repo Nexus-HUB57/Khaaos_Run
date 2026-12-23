@@ -85,6 +85,15 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   const cells = page.locator(".qg-arsenal-cell");
   await expect(cells).toHaveCount(11);
   await expect(page.locator("#wariItemName")).toHaveText("Pistola 9MM");
+  // arte oficial: 9 itens renderizados + detalhe com imagem/atributos + soldado real
+  await expect(page.locator(".qg-arsenal-img")).toHaveCount(9);
+  await expect(page.locator("#wariItemImg")).toBeVisible();
+  await expect(page.locator("#wariItemAttrs li")).toHaveCount(4);
+  const soldierOk = await page.evaluate(() => {
+    const img = document.querySelector<HTMLImageElement>(".qg-soldier-img");
+    return !!img && img.complete && img.naturalWidth > 100;
+  });
+  expect(soldierOk).toBe(true);
   // selecionar rifle e enviar para a PackBack Tática
   await domClick(page, '[data-item-id="rifle"]');
   await expect(page.locator("#wariItemName")).toHaveText("Rifle de Assalto");

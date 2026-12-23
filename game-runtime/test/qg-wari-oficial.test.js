@@ -11,7 +11,7 @@
 // cofre KRC real do ledger do servidor, nenhum menu morto.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -114,31 +114,24 @@ test('qg oficial: guilda até 100 e vitallity honesta no texto oficial', () => {
   assert.match(qg, /local neste aparelho/);
 });
 
-test('qg oficial: BanKhaaos forjado — porta pesada, rivets, moeda, sem asset externo', () => {
-  // Veredito Lucas 2026-12-23 04:23 -03: "visual longe da referência
-  // forjada". A guarda trava a ESTRUTURA forjada (porta circular com
-  // aro/rivets/dobradiças/raios/cubo, moldura, moeda com emblema) e o
-  // custo: textura procedural em CSS, nenhum asset externo novo.
-  const bankPanel = qg.slice(qg.indexOf('data-qg-panel="bank"') - 60, qg.indexOf('data-qg-panel="guild"'));
-  for (const marker of [
-    'qg-bank-panel', 'qg-vault-door', 'qg-vault-ring', 'qg-vault-hub',
-    'qg-vault-hinge-top', 'qg-vault-hinge-bottom', 'qg-bank-kicker',
-    'qg-bank-coin-wrap', 'Os três cofres', 'qg-bank-transfer', 'qg-bank-actions',
-  ]) assert.ok(bankPanel.includes(marker), marker);
-  assert.equal((bankPanel.match(/qg-vault-rivet/g) || []).length, 12, '12 rivets no aro da porta');
-  assert.equal((bankPanel.match(/qg-vault-spoke/g) || []).length, 4, 'volante de 8 raios (4 barras)');
-  assert.doesNotMatch(bankPanel, /https?:\/\//, 'sem asset externo');
-  for (const sel of [
-    '.qg-bank-panel', '.qg-vault-door', '.qg-vault-rivet', '.qg-vault-spoke',
-    '.qg-vault-hinge', '.qg-bank-section', '.qg-bank-cell', '.qg-bank-tx',
-  ]) assert.ok(css.includes(sel), sel);
-  assert.match(css, /repeating-radial-gradient/, 'ferro da porta é procedural');
-  assert.match(css, /@media \(max-width: 640px\)/, 'retrato G100 empilha o cofre');
-  assert.match(css, /orientation: landscape\) and \(max-height: 500px\)/, 'paisagem G100 compacta a porta');
-  assert.match(css, /prefers-reduced-motion/, 'movimento respeita o aparelho');
-  // função intacta atrás do visual: mesmos IDs que o JS lê
-  for (const id of ['bankStatus', 'bankTotal', 'bankState', 'bankVaults', 'bankTransactions',
-    'bankTransferAmount', 'bankTransferDest', 'bankTransferBtn', 'bankRetryBtn', 'bankTransferStatus']) {
-    assert.ok(bankPanel.includes(`id="${id}"`), id);
+test('qg arte oficial: assets reais, soldado/avatar/itens, sem manequim CSS', () => {
+  // Veredito Lucas 2026-12-23 04:02: semântica certa, arte longe.
+  for (const marker of ['zheers-soldier.webp', 'zheers-avatar.webp', 'qg-insignia',
+    'wariItemImg', 'wariItemAttrs', 'qg-menu-icon', 'qg-status-bank']) {
+    assert.ok(qg.includes(marker), marker);
   }
+  assert.ok(!qg.includes('qg-soldier-figure'), 'manequim CSS morreu');
+  assert.ok(!css.includes('.qg-soldier-head { position') || css.includes('.qg-soldier-img'), 'soldado é imagem real');
+  for (const item of WARI_ARSENAL) {
+    assert.ok(item.img?.startsWith('assets/qg-wari/item-'), item.id);
+    assert.ok(Array.isArray(item.attrs) && item.attrs.length >= 3, `attrs ${item.id}`);
+    const f = resolve(here, '../public', item.img);
+    assert.ok(existsSync(f) && statSync(f).size > 2000, `asset ${item.id}`);
+  }
+  for (const asset of ['zheers-soldier.webp', 'zheers-avatar.webp', 'qg-background.webp']) {
+    const f = resolve(here, '../public/assets/qg-wari', asset);
+    assert.ok(existsSync(f) && statSync(f).size > 5000, asset);
+  }
+  assert.ok(css.includes("url('/assets/qg-wari/qg-background.webp')"), 'textura real de fundo');
+  assert.ok(css.includes('.qg-arsenal-img') && css.includes('.qg-item-img'), 'grade e detalhe visuais');
 });

@@ -1819,3 +1819,97 @@ body.locked .classic-link { display: none; }
   .qg-identity, .qg-topmeta { justify-content: center; align-items: center; text-align: center; }
   .qg-arsenal-body { grid-template-columns: 1fr; }
 }
+
+/* QG-War'I ARTE OFICIAL (Lucas, 2026-12-23 04:02: "ainda longe do
+   oficial"). Contrato visual: palco de proporção fixa sobre textura
+   real rachada/brasa, molduras de metal ornamentado com rebites e
+   conduíte ciano, soldado/avatar/itens renderizados (assets/qg-wari),
+   Item Description com imagem + atributos, retrato desenhado (trilho
+   de menu + cena), nunca empilhamento genérico. */
+.qg-official { min-height: 100dvh; box-sizing: border-box; overflow-y: auto;
+  background: linear-gradient(180deg, rgba(7,5,5,.55), rgba(7,5,5,.88)), url('/assets/qg-wari/qg-background.webp') center/cover fixed, #070505; }
+.qg-official .qg-topbar, .qg-official .qg-menu, .qg-official .qg-panel,
+.qg-official .qg-status-block, .qg-official .qg-soldier {
+  position: relative; border: 2px solid #8a6238;
+  box-shadow: inset 0 0 0 1px #1c1108, inset 0 1px 0 rgba(255,210,138,.35), 0 10px 30px rgba(0,0,0,.65);
+  background: linear-gradient(180deg, rgba(43,29,19,.94), rgba(18,12,8,.96)); }
+.qg-official .qg-topbar::after, .qg-official .qg-panel::after, .qg-official .qg-menu::after {
+  content: ""; position: absolute; inset: 4px; pointer-events: none;
+  border: 1px solid rgba(217,164,91,.28);
+  background:
+    radial-gradient(circle 3px at 8px 8px, #d9a45b 98%, transparent),
+    radial-gradient(circle 3px at calc(100% - 8px) 8px, #d9a45b 98%, transparent),
+    radial-gradient(circle 3px at 8px calc(100% - 8px), #d9a45b 98%, transparent),
+    radial-gradient(circle 3px at calc(100% - 8px) calc(100% - 8px), #d9a45b 98%, transparent); }
+.qg-official .qg-avatar { width: 64px; height: 64px; object-fit: cover; object-position: top;
+  border: 2px solid #d9a45b; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.qg-insignia { width: 44px; height: 44px; object-fit: cover; border-radius: 50%;
+  border: 2px solid #8a6238; box-shadow: 0 0 14px rgba(217,164,91,.5); margin-left: -18px; margin-top: 26px; }
+.qg-layout { grid-template-columns: 228px minmax(0,1fr) 248px; align-items: stretch; }
+.qg-menu-btn { display: flex; align-items: center; gap: 10px; position: relative; }
+.qg-menu-icon { width: 22px; height: 22px; flex: 0 0 22px; fill: none; stroke: #d9a45b; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.qg-menu-btn.active .qg-menu-icon, .qg-menu-btn:active .qg-menu-icon { stroke: #67e8f9; }
+.qg-arsenal-grid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.qg-arsenal-cell { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px 8px;
+  background: radial-gradient(90% 80% at 50% 22%, #2c1c10, #0d0805 78%); }
+.qg-arsenal-img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block;
+  border: 1px solid rgba(217,164,91,.35); background: #000; }
+.qg-arsenal-label { font-size: 11px; font-weight: 700; letter-spacing: .3px; text-align: center; }
+.qg-arsenal-cell.in-pack::after { content: "PACKBACK"; font-size: 9px; letter-spacing: 1px; }
+.qg-item-img { width: 100%; aspect-ratio: 16/10; object-fit: cover; display: block; background: #000;
+  border: 1px solid #7a5636; box-shadow: 0 0 22px rgba(217,70,239,.35); }
+.qg-item-attrs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.qg-item-attrs li { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed rgba(217,164,91,.3); padding: 3px 0; }
+.qg-item-attrs b { color: #d9a45b; letter-spacing: 1px; font-size: 11px; }
+.qg-soldier { display: flex; flex-direction: column; align-items: center; overflow: hidden; padding: 12px 8px 0; }
+.qg-soldier-img { width: 100%; flex: 1 1 auto; min-height: 340px; object-fit: cover; object-position: top center; display: block;
+  -webkit-mask-image: linear-gradient(180deg, #000 88%, transparent); mask-image: linear-gradient(180deg, #000 88%, transparent); }
+.qg-status-bank { min-height: 48px; font: inherit; font-weight: 800; letter-spacing: .5px; color: #ffd28a; cursor: pointer;
+  border: 1px solid #8a6238; background: linear-gradient(180deg, #33200f, #170f09); margin-top: 6px; }
+.qg-status-bank:active { border-color: #67e8f9; color: #fff; }
+@media (max-width: 900px) {
+  /* Retrato desenhado: trilho de comando à esquerda, cena à direita,
+     soldado como faixa hero no topo da cena — composição, não pilha. */
+  .qg-official { padding: 8px; gap: 8px; }
+  .qg-topbar { grid-template-columns: auto 1fr auto; text-align: left; padding: 6px 10px; }
+  .qg-identity, .qg-topmeta { justify-content: flex-start; align-items: flex-start; text-align: left; }
+  .qg-topmeta { align-items: flex-end; text-align: right; }
+  .qg-title { font-size: clamp(15px, 5.4vw, 22px); letter-spacing: 1px; }
+  .qg-official .qg-avatar { width: 44px; height: 44px; }
+  .qg-insignia { width: 30px; height: 30px; margin-left: -12px; margin-top: 18px; }
+  .qg-identity-text small:last-child { display: none; }
+  .qg-layout { grid-template-columns: 86px minmax(0,1fr); gap: 8px; }
+  .qg-menu { flex-direction: column; flex-wrap: nowrap; padding: 6px; gap: 5px; }
+  .qg-menu-name { font-size: 11px; text-align: center; }
+  .qg-menu-btn { flex: none; flex-direction: column; gap: 3px; min-height: 52px; padding: 6px 2px;
+    font-size: 9.5px; line-height: 1.15; text-align: center; justify-content: center; }
+  .qg-menu-icon { width: 20px; height: 20px; flex-basis: 20px; }
+  .qg-soldier { grid-column: 2; order: -1; flex-direction: row; align-items: center; gap: 10px; padding: 6px 10px; text-align: left; }
+  .qg-soldier-emblem { width: 44px; height: 44px; }
+  .qg-soldier-brand { margin: 0; font-size: 14px; }
+  .qg-soldier-sub { margin: 2px 0 0; font-size: 11px; }
+  .qg-soldier-img { width: 64px; height: 84px; min-height: 0; flex: none; margin-left: auto; object-position: top; }
+  .qg-center { grid-column: 2; }
+  .qg-arsenal-body { grid-template-columns: 1fr; }
+  .qg-arsenal-label { font-size: 9.5px; }
+  .qg-bottombar { grid-template-columns: 1fr 1.4fr; }
+}
+@media (max-width: 900px) {
+  .qg-topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+  .qg-identity { flex: 1 1 auto; min-width: 0; }
+  .qg-title { order: 3; flex: 1 1 100%; text-align: center; }
+  .qg-topmeta { flex: 0 1 auto; font-size: 11px; }
+  .qg-topmeta small:first-child { display: none; }
+  .qg-layout { grid-template-areas: "menu soldier" "menu center"; align-items: start; }
+  .qg-menu { grid-area: menu; position: sticky; top: 8px; }
+  .qg-soldier { grid-area: soldier; }
+  .qg-center { grid-area: center; min-width: 0; }
+  .qg-menu-btn span { display: block; overflow-wrap: anywhere; }
+}
+@media (max-width: 900px) {
+  .qg-soldier { gap: 6px; padding: 6px 8px; }
+  .qg-soldier-emblem { width: 36px; height: 36px; flex: none; }
+  .qg-soldier-brand { font-size: 12px; letter-spacing: 1px; white-space: nowrap; }
+  .qg-soldier-sub { font-size: 9px; letter-spacing: 1px; white-space: nowrap; }
+  .qg-soldier-img { width: 52px; height: 72px; }
+}
