@@ -57,6 +57,7 @@ function createSession(input: {
     customer_details: { address: { country: input.customerCountry ?? "BR" } } as Stripe.Checkout.Session.CustomerDetails,
     metadata: { orderId: input.orderId, productId: input.productId },
     mode: "payment",
+    payment_intent: `pi_${input.sessionId}`,
     payment_status: input.paymentStatus ?? "paid",
     status: input.status ?? "complete",
   } as Stripe.Checkout.Session;
@@ -116,7 +117,10 @@ async function insertOrder(input: {
 
 async function cleanMutableRows(userIds: string[], eventIds: string[], orderIds: string[]) {
   if (eventIds.length) await pool.query("DELETE FROM payment_webhook_events WHERE event_id = ANY($1::text[])", [eventIds]);
-  if (orderIds.length) await pool.query("DELETE FROM payment_orders WHERE id = ANY($1::uuid[])", [orderIds]);
+  if (orderIds.length) {
+    await pool.query("DELETE FROM payment_adjustments WHERE order_id = ANY($1::uuid[])", [orderIds]);
+    await pool.query("DELETE FROM payment_orders WHERE id = ANY($1::uuid[])", [orderIds]);
+  }
   if (userIds.length) {
     await pool.query("DELETE FROM transactions WHERE user_id = ANY($1::text[])", [userIds]);
     await pool.query("DELETE FROM bank_accounts WHERE user_id = ANY($1::text[])", [userIds]);
@@ -176,6 +180,9 @@ test("Stripe PostgreSQL: checkout idempotente, fulfillment atômico e state mach
       webhooks: {},
     } as unknown as Stripe;
     const config = {
+      mode: "test" as const,
+      testMode: true,
+      compliance: null,
       secretKey: "sk_test_unit_only_not_a_credential",
       webhookSecret: "whsec_unit_only_not_a_credential",
       publicOrigin: "https://khaaos.example",
@@ -254,6 +261,29 @@ test("Stripe PostgreSQL: checkout idempotente, fulfillment atômico e state mach
       [successOrderId],
     );
     assert.equal(fulfilledOrder.rows[0]?.status, "fulfilled");
+
+    const refundEvent = {
+      id: `evt_${randomUUID().replaceAll("-", "")}`,
+      object: "event", api_version: "2025-12-15.clover",
+      created: Math.floor(Date.now() / 1000), livemode: false,
+      pending_webhooks: 1, request: null, type: "charge.refunded",
+      data: { object: {
+        id: `ch_${randomUUID().replaceAll("-", "")}`, object: "charge",
+        amount: 2500, amount_refunded: 2500, currency: "brl", livemode: false,
+        metadata: { orderId: successOrderId, productId: successProductId },
+        payment_intent: `pi_${successSessionId}`, refunded: true,
+      } },
+    } as unknown as Stripe.Event;
+    eventIds.push(refundEvent.id);
+    assert.equal(await service.processEvent(refundEvent, hashEvent(refundEvent)), "processed");
+    const refundedWallet = await pool.query<{ weapons_balance: string }>(
+      "SELECT weapons_balance::text FROM bank_accounts WHERE user_id = $1", [successUserId]);
+    assert.equal(refundedWallet.rows[0]?.weapons_balance, "0.00");
+    const refundedOrder = await pool.query<{ status: string; reversed: string }>(
+      "SELECT status, reversed_krc_minor_units::text AS reversed FROM payment_orders WHERE id = $1",
+      [successOrderId]);
+    assert.equal(refundedOrder.rows[0]?.status, "refunded");
+    assert.equal(refundedOrder.rows[0]?.reversed, "12345");
 
     const duplicateEvent = concurrentEvents[0];
     assert.equal(await service.processEvent(duplicateEvent, hashEvent(duplicateEvent)), "duplicate");

@@ -22,7 +22,8 @@ import { economyService } from "./game/economyService";
 import { isValidIdempotencyKey } from "./game/economyMoney";
 import { canUseItemOutsideMatch } from "@shared/war-i";
 import Stripe from "stripe";
-import { getStripeTestConfig, parseKrcPackCatalog } from "./payments/stripeConfig";
+import { getStripeCheckoutConfig, parseKrcPackCatalog } from "./payments/stripeConfig";
+import { KRC_PURCHASE_DISCLOSURES, KRC_PURCHASE_TERMS_VERSION } from "@shared/krcPurchase";
 import { sha256Payload, stripePaymentService } from "./payments/stripePaymentService";
 import {
   emptyMutationInput,
@@ -185,7 +186,7 @@ export function registerApiRoutes(app: Express, options: { recoverPendingCouncil
   // the browser session or the /api CSRF middleware. Signature verification
   // uses the untouched bytes captured by express.json({ verify }).
   app.post("/webhooks/stripe", async (req, res) => {
-    const config = getStripeTestConfig();
+    const config = getStripeCheckoutConfig();
     if (!config) return res.status(503).json({ message: "Webhook de pagamentos não configurado" });
     const rawBody = req.rawBody;
     const signature = req.get("stripe-signature");
@@ -208,10 +209,10 @@ export function registerApiRoutes(app: Express, options: { recoverPendingCouncil
       // fulfillment dedicado, que deduplica na mesma payment_webhook_events.
       // Sem o gateway ligado (default), eventos de taxa não existem —
       // qualquer evento cai no processador de pacotes como antes.
-      if (enrollmentFeePaymentService && isEnrollmentFeeEvent(event)) {
+      if (config.mode === "test" && enrollmentFeePaymentService && isEnrollmentFeeEvent(event)) {
         await enrollmentFeePaymentService.processEvent(event, sha256Payload(rawBody));
       } else {
-        await stripePaymentService.processEvent(event, sha256Payload(rawBody));
+        await stripePaymentService.processEvent(event, sha256Payload(rawBody), config);
       }
       return res.status(200).json({ received: true });
     } catch (error: any) {
@@ -235,14 +236,36 @@ export function registerApiRoutes(app: Express, options: { recoverPendingCouncil
     return res.status(500).json({ message: "Internal server error" });
   };
 
-  app.get("/api/payments/stripe/catalog", requireAuth, (_req, res) => {
+  app.get("/api/payments/stripe/catalog", requireAuth, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    const config = getStripeTestConfig();
-    if (!config) return res.json({ enabled: false, testMode: true, currency: "BRL", paymentMethodTypes: [], packs: [] });
+    const config = getStripeCheckoutConfig();
+    const base = {
+      mode: config?.mode ?? "test",
+      testMode: config?.testMode ?? true,
+      currency: "BRL",
+      termsVersion: KRC_PURCHASE_TERMS_VERSION,
+      disclosures: [...KRC_PURCHASE_DISCLOSURES],
+      seller: config?.compliance ? {
+        legalName: config.compliance.sellerLegalName,
+        taxId: config.compliance.sellerTaxId,
+        supportEmail: config.compliance.supportEmail,
+      } : null,
+      limits: config?.compliance ? {
+        dailyBrlMinor: String(config.compliance.dailyLimitBrlMinor),
+        monthlyBrlMinor: String(config.compliance.monthlyLimitBrlMinor),
+      } : null,
+    };
+    if (!config) {
+      return res.json({ ...base, enabled: false, paymentMethodTypes: [], packs: [],
+        eligibility: { eligible: false, reasons: ["CHECKOUT_NOT_CONFIGURED"] } });
+    }
     try {
       const packs = parseKrcPackCatalog(process.env.STRIPE_KRC_PACKS_JSON);
-      if (packs.length === 0) return res.json({ enabled: false, testMode: true, currency: "BRL", paymentMethodTypes: [], packs: [] });
-      return res.json({ enabled: true, testMode: true, currency: "BRL", paymentMethodTypes: config.paymentMethodTypes, packs });
+      const eligibility = await stripePaymentService.getPurchaseEligibility(getUserId(req), config);
+      if (packs.length === 0) {
+        return res.json({ ...base, enabled: false, paymentMethodTypes: [], packs: [], eligibility });
+      }
+      return res.json({ ...base, enabled: true, paymentMethodTypes: config.paymentMethodTypes, packs, eligibility });
     } catch {
       console.error("Stripe package catalog configuration is invalid");
       return res.status(503).json({ message: "Catálogo de pagamentos indisponível" });
@@ -250,27 +273,41 @@ export function registerApiRoutes(app: Express, options: { recoverPendingCouncil
   });
 
   app.post("/api/payments/stripe/checkout", requireAuth, async (req, res) => {
-    const config = getStripeTestConfig();
-    if (!config) return res.status(503).json({ message: "Checkout de teste não configurado" });
+    const config = getStripeCheckoutConfig();
+    if (!config) return res.status(503).json({ message: "Checkout de KRC não configurado. Nenhum pagamento foi iniciado." });
     const parsed = z.object({
       productId: z.string().min(1).max(64).regex(/^[a-z0-9][a-z0-9_-]*$/),
+      termsVersion: z.literal(KRC_PURCHASE_TERMS_VERSION),
+      acknowledgedInternalOnly: z.literal(true),
     }).strict().safeParse(req.body ?? {});
-    if (!parsed.success) return res.status(400).json({ message: "Pacote inválido" });
+    if (!parsed.success) {
+      return res.status(400).json({ message: "Aceite os termos vigentes e confirme que KRC é saldo interno sem saque." });
+    }
     const key = readIdempotencyKey(req, res);
     if (!key) return;
-
     let packs;
-    try {
-      packs = parseKrcPackCatalog(process.env.STRIPE_KRC_PACKS_JSON);
-    } catch {
-      return res.status(503).json({ message: "Catálogo de pagamentos indisponível" });
-    }
+    try { packs = parseKrcPackCatalog(process.env.STRIPE_KRC_PACKS_JSON); }
+    catch { return res.status(503).json({ message: "Catálogo de pagamentos indisponível" }); }
     const pack = packs.find((candidate) => candidate.id === parsed.data.productId);
     if (!pack) return res.status(404).json({ message: "Pacote não encontrado" });
-
     try {
       const stripe = new Stripe(config.secretKey, { maxNetworkRetries: 2 });
-      const result = await stripePaymentService.createCheckout(getUserId(req), key, pack, stripe, config);
+      const result = await stripePaymentService.createCheckout(getUserId(req), key, pack, stripe, config, {
+        termsVersion: parsed.data.termsVersion,
+        acknowledgedInternalOnly: parsed.data.acknowledgedInternalOnly,
+      });
+      if (result.kind === "compliance_required") {
+        return res.status(403).json({
+          code: "KRC_COMPLIANCE_REQUIRED", reasons: result.reasons,
+          message: "Compra real exige maioridade e identidade verificadas, termos aceitos e conta sem bloqueio. Nenhum pagamento foi iniciado.",
+        });
+      }
+      if (result.kind === "limit_exceeded") {
+        return res.status(403).json({
+          code: result.limit,
+          message: "Limite de compra de KRC atingido para o período. Nenhum pagamento foi iniciado.",
+        });
+      }
       if (result.kind === "idempotency_conflict") {
         return res.status(409).json({ message: "Esta chave já foi usada para outro pacote" });
       }
@@ -280,7 +317,7 @@ export function registerApiRoutes(app: Express, options: { recoverPendingCouncil
       return res.status(200).json({ orderId: result.orderId, checkoutUrl: result.checkoutUrl });
     } catch (error: any) {
       console.error("Stripe Checkout session creation failed", { name: error?.name, code: error?.code, type: error?.type });
-      return res.status(502).json({ message: "Não foi possível iniciar o checkout de teste" });
+      return res.status(502).json({ message: "Não foi possível iniciar o checkout de KRC" });
     }
   });
 
@@ -294,6 +331,8 @@ export function registerApiRoutes(app: Express, options: { recoverPendingCouncil
         currency: "BRL",
         priceBrlMinor: String(order.priceBrlMinor),
         krcMinorUnits: String(order.krcMinorUnits),
+        refundedBrlMinor: String(order.refundedBrlMinor),
+        reversedKrcMinorUnits: String(order.reversedKrcMinorUnits),
         createdAt: order.createdAt.toISOString(),
         paidAt: order.paidAt?.toISOString() ?? null,
         fulfilledAt: order.fulfilledAt?.toISOString() ?? null,

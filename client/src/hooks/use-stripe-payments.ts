@@ -12,7 +12,10 @@ export type PaymentOrder = {
   priceBrlMinor: string;
   krcMinorUnits: string;
   currency: "BRL";
-  status: "created" | "pending" | "fulfilled" | "failed" | "expired" | "rejected";
+  status: "created" | "pending" | "fulfilled" | "failed" | "expired" | "rejected" | "partially_refunded" | "refunded" | "disputed";
+  livemode: boolean;
+  refundedBrlMinor: string;
+  reversedKrcMinorUnits: string;
   createdAt: string;
   paidAt: string | null;
   fulfilledAt: string | null;
@@ -41,8 +44,12 @@ export function useStripeKrcCatalog() {
 
 export function useCreateStripeCheckout() {
   return useMutation({
-    mutationFn: async (productId: string) => {
-      const input = api.payments.stripeCheckout.input.parse({ productId });
+    mutationFn: async (inputValue: { productId: string; termsVersion: string }) => {
+      const input = api.payments.stripeCheckout.input.parse({
+        productId: inputValue.productId,
+        termsVersion: inputValue.termsVersion,
+        acknowledgedInternalOnly: true,
+      });
       const response = await idempotentFetch(api.payments.stripeCheckout.path, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

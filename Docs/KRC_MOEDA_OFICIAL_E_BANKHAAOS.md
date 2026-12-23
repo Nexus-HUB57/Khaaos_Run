@@ -12,7 +12,7 @@ exclusiva do jogo; o Bankhaaos é a casa dela.
   units inteiros (`shared/krc.ts` + `shared/money.ts`), nunca float.
 - **Natureza:** saldo interno de jogo. Não é criptomoeda, não tem cotação
   externa, não é conversível nem resgatável, não promete dinheiro real.
-  Economia real segue travada até compliance/KYC/AML.
+  Compra com saldo real só abre com compliance/KYC/AML e as travas de Docs/KRC_SALDO_REAL_COMPLIANCE.md; desligada por padrão.
 - **Definição canônica em código:** `shared/krc.ts` (`KRC_COIN`,
   `KRC_ACCOUNTS`, `KRC_SOURCES`, `KRC_SINKS`, `KRC_RULES`) — cliente e
   servidor consomem a mesma definição; `shared/money.ts` deriva a escala dela.
@@ -34,7 +34,7 @@ de cofre, em operação double-entry balanceada.
 liquidada pelo servidor; salário diário e progressão; bônus de
 alistamento/evento; empréstimo do Bankhaaos (cria recebível, não emissão
 livre); pacote interno confirmado server-side, somente com checkout
-habilitado (hoje sandbox, desligado por padrão).
+habilitado (sandbox ou live com compliance; desligado por padrão).
 
 **Sumidouros:** arsenal, forja e reparos; taxas e serviços internos;
 pagamento de empréstimo (principal + juros).
@@ -52,7 +52,7 @@ pagamento de empréstimo (principal + juros).
 - Saldo nunca fica negativo (check no banco + débito condicional);
   débito sem fundo é recusado sem escrita parcial.
 - Sem saque, sem conversão, sem transferência para fora do jogo.
-  `POST /api/bank/deposit` segue 503 até pagamentos serem configurados.
+  `POST /api/bank/deposit` segue 503: não há depósito livre; compra é pacote fixo via provedor, com webhook assinado.
 
 ## O Bankhaaos (a casa)
 
@@ -61,5 +61,5 @@ KR), moeda KRC em destaque, total no cofre, os três cofres com saldo real
 da API, extrato com tipo/descrição/valor/operação do ledger, transferência
 entre cofres e empréstimos com preview canônico (`computeLoanTerms`, a
 mesma função da cobrança). Responsivo: no celular os cofres e o extrato
-empilham em cartões tocáveis. Pacotes Stripe, quando existirem, ficam abaixo
-do cofre, rotulados sandbox — nunca acima da moeda nem como promessa.
+empilham em cartões tocáveis. Pacotes Stripe ficam abaixo do cofre, rotulados por modo
+(teste ou compra real) — nunca acima da moeda nem como promessa.

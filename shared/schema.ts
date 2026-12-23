@@ -269,7 +269,7 @@ export const economyLedgerEntries = pgTable("economy_ledger_entries", {
   positiveLineNumber: check("economy_ledger_line_number_positive", sql`${table.lineNumber} > 0`),
   validSide: check("economy_ledger_side_valid", sql`${table.side} IN ('DEBIT', 'CREDIT')`),
   positiveAmount: check("economy_ledger_amount_positive", sql`${table.amountKrc} > 0`),
-  validAccount: check("economy_ledger_account_valid", sql`${table.accountCode} IN ('wallet.weapons', 'wallet.bonus', 'wallet.fbm', 'external.deposit', 'system.loan_receivable', 'system.loan_interest_income', 'system.item_sales', 'system.item_repairs', 'system.salary_expense', 'system.2pc_escrow', 'equity.opening_balance')`),
+  validAccount: check("economy_ledger_account_valid", sql`${table.accountCode} IN ('wallet.weapons', 'wallet.bonus', 'wallet.fbm', 'external.deposit', 'system.loan_receivable', 'system.loan_interest_income', 'system.item_sales', 'system.item_repairs', 'system.salary_expense', 'system.2pc_escrow', 'system.payment_receivable', 'equity.opening_balance')`),
 }));
 
 // ─── Economy 2PC (Two-Phase Commit) ─────────────────────────────────────────
@@ -329,7 +329,11 @@ export const paymentOrders = pgTable("payment_orders", {
   idempotencyKey: text("idempotency_key").notNull(),
   requestHash: text("request_hash").notNull(),
   stripeSessionId: text("stripe_session_id"),
+  stripePaymentIntentId: text("stripe_payment_intent_id"),
   checkoutUrl: text("checkout_url"),
+  livemode: boolean("livemode").notNull().default(false),
+  refundedBrlMinor: numeric("refunded_brl_minor", { precision: 12, scale: 0 }).notNull().default("0"),
+  reversedKrcMinorUnits: numeric("reversed_krc_minor_units", { precision: 20, scale: 0 }).notNull().default("0"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
   paidAt: timestamp("paid_at"),
@@ -337,10 +341,11 @@ export const paymentOrders = pgTable("payment_orders", {
 }, (table) => ({
   userIdempotencyUnique: uniqueIndex("payment_orders_user_idempotency_unique").on(table.userId, table.idempotencyKey),
   stripeSessionUnique: uniqueIndex("payment_orders_stripe_session_unique").on(table.stripeSessionId),
+  stripePaymentIntentUnique: uniqueIndex("payment_orders_stripe_payment_intent_unique").on(table.stripePaymentIntentId),
   userCreatedIndex: index("payment_orders_user_created_idx").on(table.userId, table.createdAt),
   providerValid: check("payment_orders_provider_valid", sql`${table.provider} = 'stripe'`),
   currencyBrl: check("payment_orders_currency_brl", sql`${table.currency} = 'brl'`),
-  statusValid: check("payment_orders_status_valid", sql`${table.status} IN ('created', 'pending', 'fulfilled', 'failed', 'expired', 'rejected')`),
+  statusValid: check("payment_orders_status_valid", sql`${table.status} IN ('created', 'pending', 'fulfilled', 'failed', 'expired', 'rejected', 'partially_refunded', 'refunded', 'disputed')`),
   pricePositive: check("payment_orders_price_positive", sql`${table.priceBrlMinor} >= 50`),
   krcPositive: check("payment_orders_krc_positive", sql`${table.krcMinorUnits} > 0`),
   requestHashSha256: check("payment_orders_request_hash_sha256", sql`length(${table.requestHash}) = 64`),
@@ -363,6 +368,46 @@ export const paymentWebhookEvents = pgTable("payment_webhook_events", {
   providerValid: check("payment_webhook_events_provider_valid", sql`${table.provider} = 'stripe'`),
   statusValid: check("payment_webhook_events_status_valid", sql`${table.status} IN ('received', 'processed', 'ignored', 'rejected')`),
   payloadHashSha256: check("payment_webhook_events_payload_hash_sha256", sql`length(${table.payloadHash}) = 64`),
+}));
+
+export const paymentComplianceProfiles = pgTable("payment_compliance_profiles", {
+  userId: text("user_id").primaryKey(),
+  countryCode: text("country_code"),
+  ageVerifiedAt: timestamp("age_verified_at"),
+  identityStatus: text("identity_status").notNull().default("unverified"),
+  identityProvider: text("identity_provider"),
+  identityReferenceHash: text("identity_reference_hash"),
+  amlRiskLevel: text("aml_risk_level").notNull().default("medium"),
+  termsVersion: text("terms_version"),
+  termsAcceptedAt: timestamp("terms_accepted_at"),
+  purchaseBlockedUntil: timestamp("purchase_blocked_until"),
+  blockReasonCode: text("block_reason_code"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (table) => ({
+  countryValid: check("payment_compliance_country_valid", sql`${table.countryCode} IS NULL OR ${table.countryCode} ~ '^[A-Z]{2}$'`),
+  identityStatusValid: check("payment_compliance_identity_status_valid", sql`${table.identityStatus} IN ('unverified', 'pending', 'verified', 'rejected', 'blocked')`),
+  identityHashValid: check("payment_compliance_identity_hash_valid", sql`${table.identityReferenceHash} IS NULL OR length(${table.identityReferenceHash}) = 64`),
+  amlRiskValid: check("payment_compliance_aml_risk_valid", sql`${table.amlRiskLevel} IN ('low', 'medium', 'high', 'blocked')`),
+}));
+
+export const paymentAdjustments = pgTable("payment_adjustments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  orderId: uuid("order_id").notNull(),
+  providerEventId: text("provider_event_id").notNull(),
+  kind: text("kind").notNull(),
+  amountBrlMinor: numeric("amount_brl_minor", { precision: 12, scale: 0 }).notNull().default("0"),
+  krcMinorUnits: numeric("krc_minor_units", { precision: 20, scale: 0 }).notNull().default("0"),
+  receivableKrcMinorUnits: numeric("receivable_krc_minor_units", { precision: 20, scale: 0 }).notNull().default("0"),
+  status: text("status").notNull(),
+  operationId: uuid("operation_id"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => ({
+  providerEventUnique: uniqueIndex("payment_adjustments_provider_event_unique").on(table.providerEventId),
+  orderIndex: index("payment_adjustments_order_idx").on(table.orderId, table.createdAt),
+  kindValid: check("payment_adjustments_kind_valid", sql`${table.kind} IN ('refund', 'dispute_created', 'dispute_won', 'dispute_lost')`),
+  statusValid: check("payment_adjustments_status_valid", sql`${table.status} IN ('applied', 'manual_review', 'ignored')`),
+  amountsNonnegative: check("payment_adjustments_amounts_nonnegative", sql`${table.amountBrlMinor} >= 0 AND ${table.krcMinorUnits} >= 0 AND ${table.receivableKrcMinorUnits} >= 0`),
 }));
 
 export const loans = pgTable("loans", {
