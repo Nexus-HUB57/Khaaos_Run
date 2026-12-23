@@ -849,6 +849,19 @@ export function animateHumanoid(entry, {
     idle.setEffectiveWeight(entry.w.idle);
   }
   entry.mixer.update(special ? 0 : dtMixer);
+  // MOCHILA FANTASMA (veredito Lucas 2026-12-23): nos estados special os
+  // pesos do mixer são ZERO e mixer.update(0) não desfaz mutações externas
+  // entre frames (PropertyMixer recaptura o valor corrente como "original").
+  // As poses especiais somam delta de posição do quadril assumindo reset do
+  // mixer (poseProne -.03, poseKnocked +.10, poseClimb -hipDrop) — sem este
+  // reset ABSOLUTO o delta ACUMULAVA por frame: deitado o corpo GLB afundava
+  // ~1,8 m/s a 60 fps levando mochila/gear/arma junto, até sumir sob o
+  // terreno (a #640 só reduziu o delta, nunca a acumulação). Resetar o
+  // quadril para o rest capturado ANTES da pose especial torna cada delta
+  // um offset absoluto por frame — jogador, bots, prone/knocked/climb.
+  if (special && entry.bones?.hips?.position && entry.rest?.hips?.p) {
+    entry.bones.hips.position.copy(entry.rest.hips.p);
+  }
   entry.root.rotation.x = 0;               // limpa pose do frame anterior
   entry.root.rotation.z = 0;
   // ---- Task 64 — extras humanos: ABSORÇÃO de aterrissagem + LEAN de curva ----
