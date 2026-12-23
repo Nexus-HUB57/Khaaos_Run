@@ -39,6 +39,12 @@ test('guildas: Trincheiras abertas/fechadas e critério XP gated', () => {
 
 test('guildas: Chat exclusivo membros, aliadas permitidas, gated', () => {
   for (const m of ['Chat da Guilda','Exclusivo para Membros','exclusivo para membros da guilda','Guildas Aliadas Permitidas','Guildas aliadas são permitidas no chat','ENVIAR — GATED','Nenhuma mensagem é enviada ou recebida nesta tela']) assert.ok(guild.includes(m), m);
-  const chat = guild.slice(guild.indexOf('qg-guild-chat'), guild.indexOf('qg-guild-economy'));
+  const chat = guild.slice(guild.indexOf('qg-guild-chat'), guild.indexOf('qg-guild-mural'));
   assert.equal((chat.match(/disabled aria-disabled="true"/g) || []).length, 2, 'campo e enviar do chat gated desabilitados');
+});
+
+test('guildas: Mural de Guerra aprovado gated', () => {
+  for (const m of ['Mural de Guerra','Mural aprovado','MURAL GATED','Nenhum aviso é publicado nesta tela']) assert.ok(guild.includes(m), m);
+  const mural = guild.slice(guild.indexOf('qg-guild-mural'), guild.indexOf('qg-guild-economy'));
+  assert.equal((mural.match(/disabled aria-disabled="true"/g) || []).length, 1, 'mural gated desabilitado');
 });
