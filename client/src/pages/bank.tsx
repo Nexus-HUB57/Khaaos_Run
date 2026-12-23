@@ -8,66 +8,70 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowRightLeft, Wallet, Award, Coins, AlertTriangle, TrendingUp, CreditCard, Loader2, ShieldCheck, RefreshCw } from "lucide-react";
+import { Wallet, Award, AlertTriangle, TrendingUp, CreditCard, Loader2, ShieldCheck, RefreshCw } from "lucide-react";
 import { format } from "date-fns";
-import { calculateLoanInterestMinorUnits, fromMinorUnits, toMinorUnits } from "@shared/money";
+import { computeLoanTerms } from "@shared/money";
+import { KRC_ACCOUNTS, KRC_COIN, formatKrcAmount, formatKrcMinorUnits, sumKrcAmounts } from "@shared/krc";
+import "./bank.css";
 import { cn } from "@/lib/utils";
 import { useCreateStripeCheckout, useStripeKrcCatalog, useStripePaymentOrder, type PaymentOrder } from "@/hooks/use-stripe-payments";
 
 export default function Bank() {
-  const { data: bank } = useBank();
-  const { data: transactions } = useTransactions();
+  const bankQuery = useBank();
+  const { data: bank } = bankQuery;
+  const transactionsQuery = useTransactions();
+  const { data: transactions } = transactionsQuery;
   const { data: loans } = useLoans();
   const returnParams = new URLSearchParams(window.location.search);
   const paymentReturn = returnParams.get("payment");
   const paymentOrderId = returnParams.get("orderId");
   const paymentOrderQuery = useStripePaymentOrder(paymentOrderId, paymentReturn === "success");
 
+  const balances = [bank?.weaponsBalance, bank?.bonusBalance, bank?.fbmBalance];
+  const totalKrc = bank ? sumKrcAmounts(balances) : null;
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-border pb-6">
-        <div>
-          <h1 className="text-3xl font-display font-bold text-foreground">BANKHAAOS</h1>
-          <p className="text-muted-foreground font-mono text-xs tracking-widest mt-1">
-            ECONOMIA DE JOGO // KRC INTERNO // ID: {bank?.userId}
-          </p>
+    <div className="bankhaaos space-y-6">
+      <section className="bk-vault" aria-label="Bankhaaos, casa da KRC">
+        <div className="bk-rivets" aria-hidden="true" />
+        <div className="bk-hero">
+          <div className="bk-coin" aria-hidden="true"><img src={KRC_COIN.emblemAsset} alt="" /></div>
+          <div>
+            <h1 className="bk-title">Bankhaaos</h1>
+            <p className="bk-sub">{KRC_COIN.name} · moeda exclusiva do Khaaos Run</p>
+            {bankQuery.isLoading ? (
+              <p className="bk-total" role="status">Abrindo o cofre…</p>
+            ) : bankQuery.isError || !bank ? (
+              <div className="bk-state" role="alert">
+                <p>Não foi possível ler seu saldo no servidor. Nenhum valor é exibido sem confirmação.</p>
+                <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => void bankQuery.refetch()}>TENTAR DE NOVO</Button>
+              </div>
+            ) : (
+              <>
+                <p className="bk-total">{totalKrc ?? "—"} <small>KRC NO COFRE</small></p>
+                <p className="bk-note">
+                  1 KRC = 100 centi-KRC. Saldo interno de jogo, autoritativo no servidor e
+                  registrado no ledger do Bankhaaos — sem cotação externa, sem saque e sem
+                  promessa de dinheiro real.
+                </p>
+              </>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-2 border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[10px] font-mono tracking-widest text-amber-300">
-          <ShieldCheck className="w-4 h-4" /> STRIPE TEST MODE — SEM COBRANÇA REAL
-        </div>
-      </div>
+        {bank && (
+          <div className="bk-accounts">
+            {KRC_ACCOUNTS.map((account, index) => (
+              <article className="bk-account" key={account.id}>
+                <h3>{account.name}</h3>
+                <p className="bk-balance">{formatKrcAmount(balances[index]) ?? "—"} <small>KRC</small></p>
+                <p className="bk-role">{account.role}</p>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
 
       <PaymentReturnNotice payment={paymentReturn} orderQuery={paymentOrderQuery} />
-      <KrcPackStore />
-
-      {/* Account Balances */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <BalanceCard
-          title="WEAPONS ACCOUNT"
-          subtitle="Saldo interno de gameplay"
-          balance={bank?.weaponsBalance}
-          icon={Wallet}
-          iconColor="text-primary"
-          glowColor="hsla(25,95%,55%,0.15)"
-        />
-        <BalanceCard
-          title="BÔNUS ACCOUNT"
-          subtitle="Bônus interno de gameplay"
-          balance={bank?.bonusBalance}
-          icon={Award}
-          iconColor="text-accent"
-          glowColor="hsla(45,90%,55%,0.15)"
-          variant="gold"
-        />
-        <BalanceCard
-          title="FBM — FUNDO BÉLICO"
-          subtitle="Fundo bélico interno"
-          balance={bank?.fbmBalance}
-          icon={Coins}
-          iconColor="text-purple-400"
-          glowColor="hsla(270,60%,55%,0.12)"
-        />
-      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Operations Panel */}
@@ -87,35 +91,31 @@ export default function Bank() {
             </TabsContent>
           </Tabs>
 
-          <CyberCard title="HISTÓRICO DE TRANSAÇÕES" subtitle="ÚLTIMAS 50 OPERAÇÕES">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="text-[11px] text-muted-foreground uppercase bg-black/30 font-mono tracking-widest">
-                  <tr>
-                    <th className="px-4 py-3">TIPO</th>
-                    <th className="px-4 py-3">VALOR</th>
-                    <th className="px-4 py-3">DATA</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/30">
-                  {transactions?.length === 0 ? (
-                    <tr>
-                      <td colSpan={3} className="px-4 py-10 text-center text-muted-foreground font-mono text-xs tracking-widest">NENHUMA OPERAÇÃO REGISTRADA</td>
-                    </tr>
-                  ) : (
-                    transactions?.map((tx) => (
-                      <tr key={tx.id} className="hover:bg-white/3 transition-colors">
-                        <td className="px-4 py-3 font-mono text-xs text-primary tracking-widest">{tx.type}</td>
-                        <td className="px-4 py-3 font-display font-bold text-foreground">{tx.amountKrc} <span className="text-xs text-muted-foreground font-mono">KRC</span></td>
-                        <td className="px-4 py-3 text-muted-foreground text-xs font-mono tracking-widest">
-                          {tx.timestamp && format(new Date(tx.timestamp), 'dd/MM/yyyy HH:mm')}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+          <CyberCard title="EXTRATO DO COFRE" subtitle="ÚLTIMAS 50 MOVIMENTAÇÕES REGISTRADAS">
+            {transactionsQuery.isLoading ? (
+              <p className="bk-state" role="status">Lendo o ledger…</p>
+            ) : transactionsQuery.isError ? (
+              <div className="bk-state" role="alert">
+                <p>Extrato indisponível agora. Seu saldo não foi alterado por esta leitura.</p>
+                <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => void transactionsQuery.refetch()}>TENTAR DE NOVO</Button>
+              </div>
+            ) : !transactions?.length ? (
+              <p className="bk-state">Nenhuma movimentação registrada ainda. Quando a KRC entrar ou sair, ela aparece aqui com a operação do ledger.</p>
+            ) : (
+              <div className="bk-statement">
+                {transactions.map((tx) => (
+                  <article className="bk-tx" key={tx.id}>
+                    <div>
+                      <p className="bk-tx-type">{tx.type}</p>
+                      {tx.description && <p className="bk-tx-desc">{tx.description}</p>}
+                    </div>
+                    <p className="bk-tx-amount">{formatKrcAmount(tx.amountKrc) ?? "—"} KRC</p>
+                    <p className="bk-tx-meta">{tx.operationId ? `op ${tx.operationId.slice(0, 8)}` : "sem operação"}</p>
+                    <p className="bk-tx-meta">{tx.timestamp ? format(new Date(tx.timestamp), "dd/MM/yyyy HH:mm") : ""}</p>
+                  </article>
+                ))}
+              </div>
+            )}
           </CyberCard>
         </div>
 
@@ -127,7 +127,7 @@ export default function Bank() {
                 <p className="font-bold text-foreground">MOEDA VIRTUAL DO JOGO:</p>
                 <p>KRC serve apenas para recursos e progressão dentro do Khaaos Run. Não representa USD, não é resgatável e não tem cotação externa.</p>
                 <p>Pacotes opcionais usam checkout hospedado do Stripe em sandbox. O KRC só é creditado após confirmação server-side; não há saque nem valor externo.</p>
-                <p>Saldos do FBM são protegidos das pilhagens em batalha.</p>
+                <p>O FBM é o registro interno do Fundo Battle Million: protegido das pilhagens em batalha, sem valor ou prêmio externo.</p>
               </div>
             </div>
           </CyberCard>
@@ -135,9 +135,9 @@ export default function Bank() {
           <CyberCard title="RESUMO CONTA KR" subtitle="ACCOUNT KR STATUS">
             <div className="space-y-3">
               {[
-                { label: "Weapons", sublabel: "Saldo interno", icon: Wallet, color: "text-primary" },
-                { label: "Bônus", sublabel: "Recompensas internas", icon: Award, color: "text-accent" },
-                { label: "FBM", sublabel: "Fundo Bélico", icon: TrendingUp, color: "text-purple-400" },
+                { label: "Conta Principal", sublabel: "Operação e arsenal", icon: Wallet, color: "text-primary" },
+                { label: "Conta Bônus", sublabel: "Recompensas internas", icon: Award, color: "text-accent" },
+                { label: "FBM", sublabel: "Fundo Battle Million — registro interno", icon: TrendingUp, color: "text-purple-400" },
               ].map(a => (
                 <div key={a.label} className="flex items-center gap-3 p-2.5 border border-border/30 bg-black/20">
                   <a.icon className={cn("w-4 h-4 shrink-0", a.color)} />
@@ -151,29 +151,8 @@ export default function Bank() {
           </CyberCard>
         </div>
       </div>
+      <KrcPackStore />
     </div>
-  );
-}
-
-function BalanceCard({ title, subtitle, balance, icon: Icon, iconColor, glowColor, variant = "default" }: any) {
-  return (
-    <CyberCard variant={variant} className="relative overflow-hidden">
-      <div className="absolute top-0 right-0 w-32 h-32 opacity-5 -translate-y-4 translate-x-4">
-        <Icon className="w-full h-full" />
-      </div>
-      <div className="relative z-10">
-        <div className="flex items-center gap-2 mb-3">
-          <Icon className={cn("w-5 h-5", iconColor)} />
-          <h3 className="font-display font-bold tracking-widest text-sm text-foreground">{title}</h3>
-        </div>
-        <div className="text-3xl font-display font-bold text-foreground mb-1"
-          style={{ textShadow: `0 0 15px ${glowColor}` }}
-        >
-          {balance || "0"} <span className="text-sm text-muted-foreground font-mono font-normal">KRC</span>
-        </div>
-        <p className="text-[10px] font-mono text-muted-foreground uppercase tracking-widest">{subtitle}</p>
-      </div>
-    </CyberCard>
   );
 }
 
@@ -281,10 +260,7 @@ function formatBrlMinor(value: number): string {
 }
 
 function formatKrcMinor(value: number): string {
-  const minor = BigInt(value);
-  const whole = minor / 100n;
-  const cents = String(minor % 100n).padStart(2, "0");
-  return `${whole.toLocaleString("pt-BR")},${cents}`;
+  return formatKrcMinorUnits(BigInt(value));
 }
 
 function TransferPanel() {
@@ -311,7 +287,7 @@ function TransferPanel() {
             <Label className="font-mono text-xs tracking-widest text-muted-foreground">VALOR (KRC)</Label>
             <Input
               type="number"
-              placeholder="0"
+              placeholder="0,00" inputMode="decimal" min="0.01" step="0.01"
               className="bg-black/50 border-border/40 font-mono rounded-none"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
@@ -325,15 +301,15 @@ function TransferPanel() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="bg-card border-border rounded-none">
-                <SelectItem value="bonus">BÔNUS ACCOUNT</SelectItem>
-                <SelectItem value="fbm">FBM — FUNDO BÉLICO</SelectItem>
+                <SelectItem value="bonus">CONTA BÔNUS</SelectItem>
+                <SelectItem value="fbm">FBM — FUNDO BATTLE MILLION</SelectItem>
               </SelectContent>
             </Select>
           </div>
         </div>
         <Button
           onClick={handleTransfer}
-          disabled={isPending || !amount}
+          disabled={isPending || !amount || !(Number(amount) > 0)}
           className="w-full font-display tracking-widest font-bold text-xs border-0"
           style={{ background: "linear-gradient(135deg, hsl(25 95% 55%), hsl(15 90% 45%))", color: "hsl(260 25% 5%)" }}
           data-testid="button-execute-transfer"
@@ -369,9 +345,9 @@ function LoansPanel({ loans }: { loans: any[] }) {
     });
   };
 
-  let interest = "0.00";
+  let loanPreview: ReturnType<typeof computeLoanTerms> | null = null;
   try {
-    if (amount && days) interest = fromMinorUnits(calculateLoanInterestMinorUnits(amount, Number.parseInt(days, 10)));
+    if (amount && days) loanPreview = computeLoanTerms(amount, Number.parseInt(days, 10));
   } catch { /* Incomplete input while editing. */ }
 
   return (
@@ -411,10 +387,12 @@ function LoansPanel({ loans }: { loans: any[] }) {
             {isRequesting ? "CALCULANDO..." : "SOLICITAR"}
           </Button>
         </div>
-        {amount && (
+        {loanPreview && (
           <div className="mt-4 p-3 border border-amber-500/20 bg-amber-500/5 text-xs font-mono tracking-widest text-muted-foreground">
             <AlertTriangle className="w-3.5 h-3.5 text-amber-500 inline mr-2" />
-            JUROS ESTIMADOS: <span className="text-amber-400 font-bold">{interest} KRC</span> para {days} dia(s)
+            VOCÊ RECEBE <span className="text-amber-400 font-bold">{formatKrcAmount(loanPreview.principal)} KRC</span> ·
+            DEVOLVE <span className="text-amber-400 font-bold">{formatKrcAmount(loanPreview.totalDue)} KRC</span> em {days} dia(s)
+            (juros de {formatKrcAmount(loanPreview.interest)} KRC)
           </div>
         )}
       </CyberCard>
