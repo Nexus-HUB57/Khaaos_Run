@@ -437,6 +437,99 @@
                   <button id="guildLeaveBtn" class="ghost-btn danger-ghost" type="button">SAIR DA GUILDA</button>
                 </section>
               </div>
+              <section class="qg-guild-hierarchy" aria-label="Hierarquia da Guilda">
+                <h4>Hierarquia da Guilda</h4>
+                <p class="qg-guild-seal">Quadro oficial — vagas aguardando servidor e nomeação. Nenhum nome, membro ou XP inventados.</p>
+                <ol class="qg-guild-ladder">
+                  <li class="qg-guild-rank qg-guild-rank-top"><strong>1º · Alto Líder</strong><span>Posto principal, não automático. Sucessão pelo Gestor se morrer, abandonar/trocar de guilda ou ficar inativo por mais de 3 dias.</span><em>Vaga — aguardando servidor</em></li>
+                  <li class="qg-guild-rank"><strong>2º · Gestor</strong><span>Alto Comando · nomeado pelo Alto Líder · 1º na sucessão</span><em>Vaga — aguardando nomeação</em></li>
+                  <li class="qg-guild-rank"><strong>3º · Estrategista</strong><span>Alto Comando · nomeado pelo Alto Líder</span><em>Vaga — aguardando nomeação</em></li>
+                  <li class="qg-guild-rank"><strong>4º · Executor</strong><span>Alto Comando · nomeado pelo Alto Líder</span><em>Vaga — aguardando nomeação</em></li>
+                  <li class="qg-guild-rank"><strong>5º · Analista</strong><span>Alto Comando · nomeado pelo Alto Líder</span><em>Vaga — aguardando nomeação</em></li>
+                  <li class="qg-guild-rank"><strong>6º · Head Hunter</strong><span>Alto Comando · nomeado pelo Alto Líder</span><em>Vaga — aguardando nomeação</em></li>
+                  <li class="qg-guild-rank"><strong>7º · Coordenação de Guerra — 10 postos</strong><span>3 Espiões · 3 Armeiros · 4 Especialistas, mesma hierarquia, ocupados pelos membros de maior XP; mesmo inativos, só perdem o posto manualmente.</span><em>10 vagas — aguardando servidor</em></li>
+                  <li class="qg-guild-rank"><strong>Cabeças de Prego — até 84</strong><span>Demais integrantes, até o limite de 100 membros da guilda.</span><em>Aguardando membros reais</em></li>
+                </ol>
+              </section>
+              <section class="qg-guild-trenches" aria-label="Trincheiras da Guilda">
+                <h4>Trincheiras da Guilda</h4>
+                <p class="qg-guild-seal">Recrutamento gated — aguardando servidor de guildas. Nenhuma guilda é aberta, fechada ou aceita nesta tela.</p>
+                <div class="qg-guild-grid">
+                  <section class="qg-guild-card">
+                    <h4>Trincheiras Abertas</h4>
+                    <p>A guilda está aceitando novos membros.</p>
+                    <button class="ghost-btn" type="button" disabled aria-disabled="true">ABRIR TRINCHEIRAS — GATED</button>
+                  </section>
+                  <section class="qg-guild-card">
+                    <h4>Trincheiras Fechadas</h4>
+                    <p>A guilda não está aceitando novos membros; recrutamento fechado.</p>
+                    <button class="ghost-btn" type="button" disabled aria-disabled="true">FECHAR TRINCHEIRAS — GATED</button>
+                  </section>
+                  <section class="qg-guild-card">
+                    <h4>Critérios de Aceite</h4>
+                    <p>A guilda poderá especificar os critérios de aceite dos novos membros, considerando o XP do candidato.</p>
+                    <label>XP mínimo de aceite<input type="text" inputmode="numeric" placeholder="Aguardando servidor" disabled aria-disabled="true" /></label>
+                  </section>
+                </div>
+              </section>
+              <section class="qg-guild-chat" aria-label="Chat da Guilda">
+                <h4>Chat da Guilda</h4>
+                <p class="qg-guild-seal">Chat gated — aguardando servidor de guildas. Nenhuma mensagem é enviada ou recebida nesta tela.</p>
+                <div class="qg-guild-grid">
+                  <section class="qg-guild-card">
+                    <h4>Exclusivo para Membros</h4>
+                    <p>O chat da guilda é exclusivo para membros da guilda.</p>
+                  </section>
+                  <section class="qg-guild-card">
+                    <h4>Guildas Aliadas Permitidas</h4>
+                    <p>Guildas aliadas são permitidas no chat; quem não é membro nem aliada permitida não participa.</p>
+                  </section>
+                  <section class="qg-guild-card">
+                    <h4>Canal da Guilda</h4>
+                    <label>Mensagem<input type="text" placeholder="Aguardando servidor de guildas" disabled aria-disabled="true" /></label>
+                    <button class="ghost-btn" type="button" disabled aria-disabled="true">ENVIAR — GATED</button>
+                  </section>
+                </div>
+              </section>
+              <section class="qg-guild-mural" aria-label="Mural de Guerra da Guilda">
+                <h4>Mural de Guerra</h4>
+                <p class="qg-guild-seal">Mural aprovado — aguardando servidor de guildas e definição de conteúdo e publicação. Nenhum aviso é publicado nesta tela.</p>
+                <div class="qg-guild-grid">
+                  <section class="qg-guild-card">
+                    <h4>Quadro da Guilda</h4>
+                    <p>O Mural de Guerra da guilda entra com o servidor; conteúdo e quem publica serão definidos por Lucas.</p>
+                    <button class="ghost-btn" type="button" disabled aria-disabled="true">MURAL GATED</button>
+                  </section>
+                </div>
+              </section>
+              <section class="qg-guild-economy" aria-label="Loja, baús e Cofre da Guilda">
+                <h4>Loja, Baús e Cofre da Guilda</h4>
+                <p class="qg-guild-seal">Desenho canônico gated — aguarda servidor de guildas e compliance. Nenhuma cobrança, saldo ou compra nesta tela.</p>
+                <div class="qg-guild-grid">
+                  <section class="qg-guild-card">
+                    <h4>Loja da Guilda</h4>
+                    <p>Exclusiva para membros: produtos, acessórios e equipamentos com preços especiais conforme a pontuação — soma do XP Acumulado dos membros na Guerra do Khaaos.</p>
+                    <button class="ghost-btn" type="button" disabled aria-disabled="true">LOJA GATED</button>
+                  </section>
+                  <section class="qg-guild-card">
+                    <h4>Baús Diários do Armeiro</h4>
+                    <p>Mais de 10 membros: Baú do Armeiro Iniciante (nível 1), munições. Mais de 20: Baú do Armeiro Justo (nível 2), munições e acessórios para a Forja do Armeiro. Mais de 30: Baú do Armeiro Especialista (nível 3), munições, acessórios e Kits de Suporte a Vida.</p>
+                    <p>Abrir em até 24 horas ou expira — só o Líder da Guilda pode abrir.</p>
+                    <button class="ghost-btn" type="button" disabled aria-disabled="true">BAÚ GATED</button>
+                  </section>
+                  <section class="qg-guild-card">
+                    <h4>Taxa, Cofre e Baús de Guilda</h4>
+                    <p>A guilda poderá cobrar taxa de filiação para o Cofre e comprar baús diários, distribuídos por posição — os melhores produtos para os cargos mais altos.</p>
+                    <p>Baú do Khaaos (nível 1): 500 KRC · Baú de Guerra (nível 2): 1000 KRC · Baú do Marechal (nível 3): 2000 KRC — valores canônicos de desenho, não cobrança.</p>
+                    <button class="ghost-btn" type="button" disabled aria-disabled="true">COFRE GATED</button>
+                  </section>
+                  <section class="qg-guild-card">
+                    <h4>Suborno do Armeiro</h4>
+                    <p>O Cofre poderá pagar a Forja do Armeiro para entregar produtos inferiores a uma guilda adversária, ou produtos superiores à própria guilda, entregues no baú.</p>
+                    <button class="ghost-btn" type="button" disabled aria-disabled="true">SUBORNO GATED</button>
+                  </section>
+                </div>
+              </section>
               <div class="modal-actions"><button class="ghost-btn" type="button" data-qg-back>VOLTAR AO ARSENAL</button></div>
               <small id="guildStatus" class="platform-status" aria-live="polite"></small>
             </div>

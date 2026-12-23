@@ -1,6 +1,10 @@
-# Guildas — Hierarquia, Loja, Baús, Taxa e Suborno do Armeiro
+# Guildas — Hierarquia, Trincheiras, Chat, Mural de Guerra, Loja, Baús, Taxa e Suborno
 
 Design de Lucas em 2026-12-23 09:12 BRT, registrado em inteiro teor.
+Complementos de Lucas em 2026-12-23 09:23 BRT: Trincheiras abertas ou
+fechadas, com critérios de aceite considerando o XP; e chat exclusivo
+para membros, com guildas aliadas permitidas; e Mural de Guerra
+aprovado por Lucas.
 Este documento é o cânone do desenho. Ele **não** afirma que backend de
 guildas, tesouraria, loja, baús ou KRC estejam funcionando: a página
 atual das Guildas é local-first neste aparelho, sem servidor de guildas,
@@ -42,6 +46,17 @@ Nota de registro: a mensagem termina em "entregues no Bau", sem fecho.
 Grafias como "Arneiro" foram preservadas no verbatim; na leitura
 normalizada abaixo usa-se "Armeiro".
 
+## Complemento integral de Lucas — Trincheiras (2026-12-23 09:23 BRT)
+
+> As Guildas poderão abrir ou fechar as "Trincheiras" ... abrir quando estiver aceitando novos membros e fechar quando não. Elas também poderão especificar os critérios de aceite, considerando o XP.
+
+## Complemento de Lucas — Chat da Guilda (2026-12-23 09:24 BRT)
+
+> Guildas chat exclusivo membros/aliadas permitidas.
+
+Nota de registro: especificação recebida de forma resumida; a leitura
+normalizada abaixo não inventa regras além dela.
+
 ## Leitura normalizada do cânone
 
 ### Hierarquia (limite da guilda: 100 membros, PDF War'I)
@@ -69,6 +84,29 @@ Total estrutural: 1 + 5 + 10 = 16 postos nomeados/ordenados e até
   automaticamente; são nomeados pelo Alto Líder.
 - **Coordenação de Guerra:** ocupada pelos membros de maior XP, ainda
   que inativos; só perdem o posto manualmente.
+
+### Trincheiras — recrutamento aberto ou fechado
+
+- Cada guilda poderá **abrir as Trincheiras** quando estiver aceitando
+  novos membros e **fechar as Trincheiras** quando não estiver.
+- A guilda poderá especificar os **critérios de aceite** dos novos
+  membros, considerando o **XP** do candidato.
+- Trincheiras fechadas significam recrutamento fechado; abertas, a
+  guilda está aceitando novos membros dentro dos critérios definidos.
+
+### Chat da Guilda — exclusivo para membros, aliadas permitidas
+
+- As guildas terão **chat exclusivo para membros**.
+- **Guildas aliadas são permitidas** no chat.
+- Quem não é membro nem de guilda aliada permitida não participa.
+
+### Mural de Guerra
+
+- As guildas terão um **Mural de Guerra**, aprovado por Lucas em
+  2026-12-23.
+- O conteúdo, quem publica e quem lê o mural ainda não foram
+  especificados; nada é inventado neste cânone além da existência
+  aprovada do mural.
 
 ### Pontuação e Loja da Guilda
 
@@ -129,6 +167,17 @@ autoriza cobrança, saldo ou promessa.
 - Cartões de regras: sucessão em mais de 3 dias de inatividade,
   pontuação pela soma do XP Acumulado, baús diários por faixa de
   membros com expiração de 24h e abertura só pelo líder.
+- Seção visual do **Mural de Guerra** como desenho gated: mural
+  aprovado, aguardando servidor e definição de conteúdo/publicação —
+  nenhum aviso publicado ou fingido nesta tela.
+- Seção visual do **Chat da Guilda** como desenho gated: exclusivo
+  para membros, guildas aliadas permitidas, entrada desabilitada —
+  sem mensagem enviada, recebida ou fingida nesta tela.
+- Seção visual das **Trincheiras** como desenho gated: estado
+  aguardando servidor, explicação de abertas (aceitando novos
+  membros) × fechadas (recrutamento fechado) e critério de aceite
+  por XP — sem abrir/fechar de verdade, sem critério salvo e sem
+  candidato aceito ou recusado nesta tela.
 - Loja, taxa, Cofre, baús à venda (500/1000/2000 KRC) e Suborno do
   Armeiro como estrutura **gated e desabilitada**, com os valores
   canônicos exibidos como desenho planejado, nunca como cobrança,
@@ -139,6 +188,14 @@ autoriza cobrança, saldo ou promessa.
 - Identidade de conta no servidor e filiação única por jogador.
 - Entidade guilda com membros, postos, nomeações do Alto Líder e
   trilha de auditoria; permissões por posto.
+- Mural de Guerra no servidor: publicação, leitura, permissões por
+  posto e histórico, conforme definição de Lucas.
+- Chat no servidor com filiação real: só membros entram, guildas
+  aliadas permitidas conforme aliança registrada, moderação e
+  histórico — nada disso existe na página local-first.
+- Estado das Trincheiras (abertas/fechadas) no servidor, critérios de
+  aceite por XP definidos pela guilda e validação do XP real do
+  candidato antes de qualquer entrada.
 - Atividade real (último acesso) para inatividade de mais de 3 dias,
   evento de morte/abandono/troca e sucessão transacional pelo Gestor.
 - XP Acumulado por membro no servidor, ordenação da Coordenação,
@@ -189,13 +246,25 @@ autoriza cobrança, saldo ou promessa.
 9. Suborno do Armeiro: custo em KRC, a guilda alvo sabe que foi
    sabotada, há defesa/contrajogo (Espiões/Analista detectam?), limite
    de frequência e tamanho do efeito inferior/superior?
+10. Mural de Guerra: o que é publicado (ordens, avisos, resultados?),
+    quem publica (Alto Líder/Alto Comando?), quem lê (membros,
+    aliadas?) e por quanto tempo fica exposto?
+11. Chat da Guilda: aliança é acordo mútuo registrado entre guildas?
+    Aliadas leem e escrevem ou só leem? Quem modera, e o chat vale no
+    QG, no ring ou nos dois?
+12. Trincheiras: quem pode abrir/fechar e definir critérios (Alto
+    Líder, Alto Comando?), o critério de XP é mínimo, faixa ou
+    Accur/XP acumulado total/da temporada, e candidato abaixo do
+    critério é recusado automaticamente ou pode pedir exceção?
 
 ## Ordem sugerida
 
 1. Merge da #654 (axios) e depois da #655 (página das Guildas), com
    recheque entre merges; este cânone viaja na #655.
 2. Frente visual local honesta: quadro de hierarquia + cartões gated
-   de loja/baús/taxa/suborno, sem transação nenhuma.
+   de loja/baús/taxa/suborno, sem transação nenhuma — preparada no PR
+   de atualização das Guildas empilhado sobre a #655 (pedido de Lucas
+   em 2026-12-23 09:14 BRT), ainda sem merge nesta data.
 3. Backend de guildas: filiação, postos, sucessão, XP, ranking e sem
    fogo amigo no ring.
 4. Economia gated após compliance: Cofre, taxa, loja, baús e suborno

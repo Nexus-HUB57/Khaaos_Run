@@ -46,3 +46,47 @@ página não inventa membro, número, posição, saldo ou cobrança.
 - E2E: `tests/e2e/qg-wari-oficial.spec.ts` (abrir pela barra inferior,
   estandarte carregado, fundar com perfil, screenshot, sair em 2 toques).
 - Veredito final: Lucas no G100 após merge + deploy + BUILD novo no F3.
+
+## Atualização — hierarquia e economia gated (Lucas 2026-12-23 09:14 BRT)
+Lucas pediu incluir as especificações de 09:12 no próximo PR de
+atualização da Guilda. Entra como frente visual honesta, empilhada
+sobre a página das Guildas:
+- Quadro **Hierarquia da Guilda**: Alto Líder (sucessão pelo Gestor),
+  Alto Comando nomeado (Gestor, Estrategista, Executor, Analista,
+  Head Hunter), Coordenação de Guerra de 10 por maior XP (3 Espiões,
+  3 Armeiros, 4 Especialistas) e Cabeças de Prego até 84 — todas as
+  vagas declaradas aguardando servidor/nomeação, sem nome inventado.
+- Cartões **Loja da Guilda**, **Baús Diários do Armeiro** (faixas
+  mais de 10/20/30, 24h, só o líder abre), **Taxa, Cofre e Baús de
+  Guilda** (500/1000/2000 KRC como desenho canônico) e **Suborno do
+  Armeiro** — botões desabilitados, gated até servidor + compliance.
+  Nenhuma cobrança, saldo, compra ou backend fingido.
+- Guardas: unit `qg-guildas` (hierarquia, valores, 4 botões gated) e
+  e2e `qg-wari-oficial` (8 postos no quadro, economia gated, retrato
+  sem overflow).
+
+## Atualização — Trincheiras (Lucas 2026-12-23 09:23 BRT)
+Lucas especificou: as Guildas poderão abrir ou fechar as
+"Trincheiras" — abrir quando estiverem aceitando novos membros e
+fechar quando não — e poderão especificar os critérios de aceite,
+considerando o XP. Cânone em `Docs/Guildas_Hierarquia_Economia.md`.
+Entra na página como seção visual gated: Trincheiras Abertas
+(aceitando novos membros), Trincheiras Fechadas (recrutamento
+fechado) e Critérios de Aceite por XP, com controles desabilitados
+aguardando o servidor de guildas — nenhum estado real, critério
+salvo, candidato aceito ou recusado nesta tela.
+
+## Atualização — Chat da Guilda (Lucas 2026-12-23 09:24 BRT)
+Lucas especificou: chat das Guildas exclusivo para membros, com
+guildas aliadas permitidas. Cânone em
+`Docs/Guildas_Hierarquia_Economia.md`. Entra na página como seção
+visual gated: Chat da Guilda exclusivo para membros, aliadas
+permitidas, campo e botão desabilitados aguardando o servidor de
+guildas — nenhuma mensagem enviada, recebida ou fingida nesta tela.
+
+## Atualização — Mural de Guerra (Lucas 2026-12-23)
+Lucas aprovou o Mural de Guerra das Guildas. Cânone em
+`Docs/Guildas_Hierarquia_Economia.md`. Entra na página como seção
+visual gated: Mural de Guerra aprovado, aguardando servidor e
+definição de conteúdo/publicação, botão desabilitado — nenhum aviso
+publicado ou fingido nesta tela.
