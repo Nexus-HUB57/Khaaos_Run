@@ -64,3 +64,14 @@ sobre a página das Guildas:
 - Guardas: unit `qg-guildas` (hierarquia, valores, 4 botões gated) e
   e2e `qg-wari-oficial` (8 postos no quadro, economia gated, retrato
   sem overflow).
+
+## Atualização — Trincheiras (Lucas 2026-12-23 09:23 BRT)
+Lucas especificou: as Guildas poderão abrir ou fechar as
+"Trincheiras" — abrir quando estiverem aceitando novos membros e
+fechar quando não — e poderão especificar os critérios de aceite,
+considerando o XP. Cânone em `Docs/Guildas_Hierarquia_Economia.md`.
+Entra na página como seção visual gated: Trincheiras Abertas
+(aceitando novos membros), Trincheiras Fechadas (recrutamento
+fechado) e Critérios de Aceite por XP, com controles desabilitados
+aguardando o servidor de guildas — nenhum estado real, critério
+salvo, candidato aceito ou recusado nesta tela.
