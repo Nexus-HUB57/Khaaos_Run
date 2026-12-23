@@ -43,6 +43,15 @@ test('guildas: Chat exclusivo membros, aliadas permitidas, gated', () => {
   assert.equal((chat.match(/disabled aria-disabled="true"/g) || []).length, 2, 'campo e enviar do chat gated desabilitados');
 });
 
+test('guildas: abrir painel rola até ele (botão estático no retrato)', () => {
+  // Lucas 2026-12-23 18:35 BRT: toque na barra Guilda abria o painel
+  // fora do campo de visão no retrato — botão "estático" para o dedo.
+  const src = readFileSync(resolve(here, '../src/game3d/platformEntry3d.js'), 'utf8');
+  const openPanel = src.slice(src.indexOf('const openPanel'), src.indexOf('let bankLoading'));
+  assert.ok(openPanel.includes('scrollIntoView'), 'openPanel rola até o painel aberto');
+  assert.ok(openPanel.includes("block: 'start'"), 'topo do painel na tela');
+});
+
 test('guildas: Mural de Guerra aprovado gated', () => {
   for (const m of ['Mural de Guerra','Mural aprovado','MURAL GATED','Nenhum aviso é publicado nesta tela']) assert.ok(guild.includes(m), m);
   const mural = guild.slice(guild.indexOf('qg-guild-mural'), guild.indexOf('qg-guild-economy'));
