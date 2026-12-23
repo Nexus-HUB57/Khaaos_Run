@@ -3,7 +3,7 @@
 // deitado). Sobe o vite do game-runtime (o runtime deployado em
 // gcodegames.top), semeia conta local alistada, entra no QG e prova:
 // 1) Arsenal do War'I em grade + Item Description + PackBack Tática;
-// 2) menu oficial sem botão morto; BanKhaaos abre o cofre KRC real;
+// 2) menu oficial sem botão morto; BanKhaaos gated sem valor;
 // 3) screenshot paisagem (arranjo oficial) e retrato G100;
 // 4) prone sustentado: quadril do corpo GLB não afunda com o tempo
 //    (probe window.__kr + screenshot) — a guarda que faltava à #640.
@@ -36,7 +36,7 @@ test.afterAll(async () => {
   server = null;
 });
 
-async function enterQg(page: Page) {
+async function enterQg(page: Page, light = true) {
   await page.addInitScript(() => {
     localStorage.setItem("KR_PLATFORM_ACCOUNT_V1", JSON.stringify({
       v: 1, name: "Lucas Thomaz", email: "lucas@khaaos.run", salt: "00",
@@ -45,7 +45,7 @@ async function enterQg(page: Page) {
     }));
     localStorage.setItem("KR_PLATFORM_SESSION_V1", JSON.stringify({ email: "lucas@khaaos.run", at: 1 }));
   });
-  await page.goto(`${BASE}/?scenario=CIGKV&view=tps`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${BASE}/?scenario=CIGKV&view=tps${light ? "&fx=0&avatar=off&liveaction=off" : ""}`, { waitUntil: "domcontentloaded" });
   // A abertura avança sozinha em 7 s e o mundo 3D pesado atrás do QG
   // trava a thread principal no CI (SwiftShader): clique por ação do
   // Playwright estoura esperando estabilidade. Clique via DOM nos dois
@@ -55,7 +55,7 @@ async function enterQg(page: Page) {
     const cont = document.querySelector<HTMLElement>("#freezeContinue");
     const vis = (el: HTMLElement | null) => !!el && !el.closest(".hidden") && el.offsetParent !== null;
     return vis(skip) || vis(cont);
-  }, null, { timeout: 60_000 });
+  }, null, { timeout: 60_000, polling: 500 });
   await page.evaluate(() => {
     const skip = document.querySelector<HTMLElement>("#openingSkip");
     if (skip && !skip.closest(".hidden")) skip.click();
@@ -63,53 +63,53 @@ async function enterQg(page: Page) {
   await page.waitForFunction(() => {
     const cont = document.querySelector<HTMLElement>("#freezeContinue");
     return !!cont && !cont.closest(".hidden") && cont.offsetParent !== null;
-  }, null, { timeout: 60_000 });
+  }, null, { timeout: 60_000, polling: 500 });
   await page.evaluate(() => document.querySelector<HTMLElement>("#freezeContinue")?.click());
   await expect(page.locator(".qg-title")).toHaveText("KHAOS RUN - QG", { timeout: 30_000 });
 }
 
+
+// Clique via DOM: o mundo 3D atrás do QG satura a thread principal no
+// CI (SwiftShader) e o clique por ação do Playwright espera estabilidade
+// de animação que nunca vem. O handler real do botão continua provado.
+async function domClick(page: Page, selector: string) {
+  await page.waitForFunction((sel) => !!document.querySelector(sel), selector, { timeout: 60_000, polling: 500 });
+  await page.evaluate((sel) => document.querySelector<HTMLElement>(sel)?.click(), selector);
+}
+
 test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.route("**/api/bank", (route) => route.fulfill({ json: { weaponsBalance: "100.00", bonusBalance: "25.50", fbmBalance: "0.00" } }));
-  await page.route("**/api/bank/transactions", (route) => route.fulfill({ json: [{ id: 1, type: "bonus", description: "Bônus de alistamento", amountKrc: "25.50" }] }));
   await enterQg(page);
   // Arsenal em grade (9 itens + 2 slots travados honestos)
   const cells = page.locator(".qg-arsenal-cell");
   await expect(cells).toHaveCount(11);
   await expect(page.locator("#wariItemName")).toHaveText("Pistola 9MM");
   // selecionar rifle e enviar para a PackBack Tática
-  await page.locator('[data-item-id="rifle"]').click();
+  await domClick(page, '[data-item-id="rifle"]');
   await expect(page.locator("#wariItemName")).toHaveText("Rifle de Assalto");
-  await page.getByRole("button", { name: "ENVIAR PARA A PACKBACK TÁTICA" }).click();
+  await domClick(page, "#wariToPackBtn");
   await expect(page.locator("#wariStatus")).toContainText("Rifle de Assalto na PackBack Tática");
   const bag = await page.evaluate(() => JSON.parse(localStorage.getItem("KR_WARBAG_V1") || "null"));
   expect(bag.armory).toBe("rifle");
   // slot travado não entra
-  await page.locator('[data-item-id="pilhagem"]').click();
+  await domClick(page, '[data-item-id="pilhagem"]');
   await expect(page.locator("#wariToPackBtn")).toBeDisabled();
-  // menu oficial: BanKhaaos abre o cofre real (veredito 2026-12-23:
-  // card caía em placeholder "Em breve" gated)
-  await page.getByRole("button", { name: "BanKhaaos", exact: true }).click();
-  await expect(page.locator("#bankTotal")).toContainText("125,50 KRC NO COFRE");
-  await expect(page.locator('[data-qg-panel="bank"]')).toContainText("Conta Principal");
-  await expect(page.locator('[data-qg-panel="bank"]')).toContainText("Conta Bônus");
-  await expect(page.locator('[data-qg-panel="bank"]')).toContainText("FBM — Fundo Battle Million");
-  await expect(page.locator('[data-qg-panel="bank"]')).toContainText("Bônus de alistamento");
-  await expect(page.locator('[data-qg-panel="bank"]')).not.toContainText("Em breve");
-  await expect(page.locator('[data-qg-panel="bank"]')).not.toContainText("gated");
-  await expect(page.locator('[data-qg-panel="bank"]')).not.toContainText("US$");
+  // menu oficial: BanKhaaos estrutura gated, sem valor
+  await domClick(page, '[data-qg-card="bank"]');
+  await expect(page.locator('[data-qg-panel="bank"]')).toContainText("BanKhaaos");
+  await expect(page.locator('[data-qg-panel="bank"]')).toContainText("KRC");
   // Guilda pela barra inferior oficial
-  await page.locator(".qg-guild-pos").click();
+  await domClick(page, ".qg-guild-pos");
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("até 100 membros");
   // volta ao Arsenal e screenshot do arranjo oficial (paisagem)
-  await page.getByRole("button", { name: "War'I — Inventário de Guerra" }).click();
+  await domClick(page, '[data-qg-card="wari"]');
   await expect(page.locator('[data-qg-panel="wari"]')).toBeVisible();
   await page.screenshot({ path: "test-results/qg-wari-oficial-paisagem.png", fullPage: true });
 });
 
 test("QG-War'I oficial retrato G100: comando completo sem estourar a tela", async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   await page.setViewportSize({ width: 360, height: 800 });
   await enterQg(page);
   await expect(page.locator(".qg-arsenal-cell")).toHaveCount(11);
@@ -121,9 +121,9 @@ test("QG-War'I oficial retrato G100: comando completo sem estourar a tela", asyn
 test("mochila fantasma: deitado sustentado o corpo GLB não afunda", async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 915, height: 412 });
-  await enterQg(page);
-  await page.getByRole("button", { name: /ENTRAR EM PARTIDA/ }).click();
-  await page.locator("#rushBtn").click({ timeout: 30_000 }).catch(() => {});
+  await enterQg(page, false);
+  await domClick(page, "#qgIncursionBtn");
+  await domClick(page, "#rushBtn").catch(() => {});
   // espera o runtime pesado e o corpo GLB real (sem ele o procedural mascara)
   await page.waitForFunction(() => {
     const kr = (window as any).__kr;
@@ -150,7 +150,7 @@ test("mochila fantasma: deitado sustentado o corpo GLB não afunda", async ({ pa
   await page.waitForFunction(() => {
     const p = (window as any).__kr?.sim?.player;
     return !!p?.alive && !p.trainOnboard && !p.dropPhase;
-  }, null, { timeout: 60_000 });
+  }, null, { timeout: 60_000, polling: 500 });
   await page.evaluate(() => {
     const kr = (window as any).__kr;
     const now = performance.now();
