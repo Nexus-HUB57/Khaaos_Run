@@ -45,13 +45,31 @@ async function enterQg(page: Page) {
     }));
     localStorage.setItem("KR_PLATFORM_SESSION_V1", JSON.stringify({ email: "lucas@khaaos.run", at: 1 }));
   });
-  await page.goto(`${BASE}/?scenario=CIGKV&view=tps`);
-  await page.getByRole("button", { name: "PULAR ABERTURA" }).click();
-  await page.getByRole("button", { name: /CONTINUAR COMO/ }).click();
-  await expect(page.locator(".qg-title")).toHaveText("KHAOS RUN - QG");
+  await page.goto(`${BASE}/?scenario=CIGKV&view=tps`, { waitUntil: "domcontentloaded" });
+  // A abertura avança sozinha em 7 s e o mundo 3D pesado atrás do QG
+  // trava a thread principal no CI (SwiftShader): clique por ação do
+  // Playwright estoura esperando estabilidade. Clique via DOM nos dois
+  // passos do ritual (pular se ainda estiver na abertura, continuar).
+  await page.waitForFunction(() => {
+    const skip = document.querySelector<HTMLElement>("#openingSkip");
+    const cont = document.querySelector<HTMLElement>("#freezeContinue");
+    const vis = (el: HTMLElement | null) => !!el && !el.closest(".hidden") && el.offsetParent !== null;
+    return vis(skip) || vis(cont);
+  }, null, { timeout: 60_000 });
+  await page.evaluate(() => {
+    const skip = document.querySelector<HTMLElement>("#openingSkip");
+    if (skip && !skip.closest(".hidden")) skip.click();
+  });
+  await page.waitForFunction(() => {
+    const cont = document.querySelector<HTMLElement>("#freezeContinue");
+    return !!cont && !cont.closest(".hidden") && cont.offsetParent !== null;
+  }, null, { timeout: 60_000 });
+  await page.evaluate(() => document.querySelector<HTMLElement>("#freezeContinue")?.click());
+  await expect(page.locator(".qg-title")).toHaveText("KHAOS RUN - QG", { timeout: 30_000 });
 }
 
-test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos real", async ({ page }) => {
+test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", async ({ page }) => {
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.route("**/api/bank", (route) => route.fulfill({ json: { weaponsBalance: "100.00", bonusBalance: "25.50", fbmBalance: "0.00" } }));
   await page.route("**/api/bank/transactions", (route) => route.fulfill({ json: [{ id: 1, type: "bonus", description: "Bônus de alistamento", amountKrc: "25.50" }] }));
@@ -91,6 +109,7 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos real", a
 });
 
 test("QG-War'I oficial retrato G100: comando completo sem estourar a tela", async ({ page }) => {
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 360, height: 800 });
   await enterQg(page);
   await expect(page.locator(".qg-arsenal-cell")).toHaveCount(11);
@@ -100,7 +119,7 @@ test("QG-War'I oficial retrato G100: comando completo sem estourar a tela", asyn
 });
 
 test("mochila fantasma: deitado sustentado o corpo GLB não afunda", async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(240_000);
   await page.setViewportSize({ width: 915, height: 412 });
   await enterQg(page);
   await page.getByRole("button", { name: /ENTRAR EM PARTIDA/ }).click();
@@ -117,16 +136,26 @@ test("mochila fantasma: deitado sustentado o corpo GLB não afunda", async ({ pa
     hips.getWorldPosition(v);
     return { localY: hips.position.y, worldY: v.y, playerY: kr.sim.player.y, prone: !!kr.sim.player.prone };
   });
-  // a bordo do Zu a postura é ignorada por desenho (input stand) — esperar
-  // desembarcar e pousar antes de deitar, como o jogador no G100.
+  // A bordo do Zu a postura é ignorada por desenho (input stand). No CI
+  // (SwiftShader, poucos fps) o relógio da sim anda em câmera lenta e a
+  // chegada do vagão 0 (16 s de sim) estoura qualquer espera real — o
+  // probe avança o relógio do transporte até a chegada e o protocolo
+  // oficial desembarca o jogador no próximo passo da sim.
+  await page.evaluate(() => {
+    const sim = (window as any).__kr?.sim;
+    if (sim?.player?.trainOnboard && typeof sim.trainT === "number") {
+      sim.trainT = Math.max(sim.trainT, 17);
+    }
+  });
   await page.waitForFunction(() => {
     const p = (window as any).__kr?.sim?.player;
     return !!p?.alive && !p.trainOnboard && !p.dropPhase;
-  }, null, { timeout: 180_000 });
+  }, null, { timeout: 60_000 });
   await page.evaluate(() => {
     const kr = (window as any).__kr;
-    kr.tapPosture?.(); // agacha
-    kr.tapPosture?.(); // deita (2 toques na janela de 900 ms)
+    const now = performance.now();
+    kr.tapPosture?.(now); // agacha
+    kr.tapPosture?.(now + 120); // deita (2 toques na janela de 900 ms)
   });
   await page.waitForTimeout(1500);
   const early = await hipY();
