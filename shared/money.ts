@@ -1,5 +1,7 @@
-const MONEY_SCALE = 2n;
-const MONEY_BASE = 10n ** MONEY_SCALE;
+import { KRC_MINOR_PER_UNIT, KRC_MINOR_SCALE } from "./krc";
+
+const MONEY_SCALE = BigInt(KRC_MINOR_SCALE);
+const MONEY_BASE = KRC_MINOR_PER_UNIT;
 
 /** Parse a JSON number or decimal string without binary floating-point arithmetic. */
 export function toMinorUnits(value: number | string): bigint {
