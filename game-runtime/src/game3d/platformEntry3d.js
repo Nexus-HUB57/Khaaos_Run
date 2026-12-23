@@ -11,8 +11,10 @@
 // provedor Google (decisão Fase 0) não existem. Nada aqui finge
 // sincronização, verificação de e-mail ou recuperação remota. A senha
 // nunca é gravada em texto puro: só sal + PBKDF2-SHA256 (WebCrypto).
-// Pagamento/KRC/Bankhaaos seguem [GATED]: vitrine "em breve", sem
-// saldo, sem código de cobrança, sem promessa.
+// Bankhaaos/KRC (Lucas, 2026-12-23): o card do QG abre o cofre real
+// aqui dentro — saldos e extrato vêm do ledger do servidor
+// (/api/bank), nunca de valor inventado no aparelho. Sem sessão do
+// servidor, o cofre diz isso ao jogador e não mostra número algum.
 //
 // Sem imports: mora no chunk leve game-bootstrap e é ligado pelo
 // bootstrap.js ANTES de baixar o runtime pesado (régua do boot vivo).
@@ -44,7 +46,7 @@ export function qgWorldFor(params, store, selected) {
 // QG-War'I OFICIAL (Lucas, 2026-12-23 — PDF War'I + print oficial;
 // substitui o Painel genérico reprovado da #645): Painel de Controle =
 // dados da conta/configurações + War'I (Inventário de Guerra/Arsenal,
-// que abastece a PackBack Tática) + BanKhaaos gated. A Especialização
+// que abastece a PackBack Tática) + BanKhaaos (cofre KRC real). A Especialização
 // Bélica (Hard Skill) mora no War'I, sem botão exclusivo. Tudo
 // local-first neste aparelho, honesto: sem fingir servidor, guilda
 // online ou valor financeiro que não existe.
@@ -108,7 +110,62 @@ export function normalizeWarBag(raw) {
   };
 }
 export function bankStatusText(account) {
-  return `Bankhaaos de ${account?.name || 'Zheers'}: conta local neste aparelho, fase gated — sem cobrança e sem promessa até compliance.`;
+  return `Bankhaaos de ${account?.name || 'Zheers'} — cofre da KRC, moeda exclusiva do Khaaos Run.`;
+}
+// Cofre real no QG (veredito Lucas 2026-12-23 01:33: card abria só
+// placeholder "Em breve"). A página React /bank não mora no root
+// estático de gcodegames.top (game-runtime/dist), então o Bankhaaos
+// vive neste painel e lê a mesma API autoritativa do servidor.
+export const BANK_API = Object.freeze({
+  account: '/api/bank',
+  transactions: '/api/bank/transactions',
+  transfer: '/api/bank/transfer',
+});
+export const KRC_VAULTS = Object.freeze([
+  Object.freeze({ id: 'weapons', field: 'weaponsBalance', name: 'Conta Principal', role: 'Saldo de operação: arsenal, forja, reparos e empréstimos.' }),
+  Object.freeze({ id: 'bonus', field: 'bonusBalance', name: 'Conta Bônus', role: 'Recompensas internas de progressão e eventos.' }),
+  Object.freeze({ id: 'fbm', field: 'fbmBalance', name: 'FBM — Fundo Battle Million', role: 'Registro interno protegido do fundo, sem prêmio externo.' }),
+]);
+// Espelho exato de shared/krc.ts (chunk leve sem imports): minor units
+// inteiros, nunca float; inválido -> null, nunca zero inventado.
+export function formatKrcAmount(value) {
+  if (value === null || value === undefined) return null;
+  const m = /^([+-]?)(\d+)(?:\.(\d{1,2}))?$/.exec(String(value).trim());
+  if (!m) return null;
+  const minor = BigInt(m[2]) * 100n + BigInt((m[3] ?? '').padEnd(2, '0') || '0');
+  const abs = minor < 0n ? -minor : minor;
+  const whole = String(abs / 100n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${m[1] === '-' && minor !== 0n ? '-' : ''}${whole},${String(abs % 100n).padStart(2, '0')}`;
+}
+export function bankView(account) {
+  if (!account || typeof account !== 'object') return null;
+  const vaults = KRC_VAULTS.map((v) => ({ ...v, balance: formatKrcAmount(account[v.field]) }));
+  if (vaults.some((v) => v.balance === null)) return null;
+  let total = 0n;
+  for (const v of KRC_VAULTS) {
+    const m = /^([+-]?)(\d+)(?:\.(\d{1,2}))?$/.exec(String(account[v.field]).trim());
+    total += (m[1] === '-' ? -1n : 1n) * (BigInt(m[2]) * 100n + BigInt((m[3] ?? '').padEnd(2, '0') || '0'));
+  }
+  const abs = total < 0n ? -total : total;
+  const whole = String(abs / 100n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return { vaults, total: `${total < 0n ? '-' : ''}${whole},${String(abs % 100n).padStart(2, '0')}` };
+}
+// Estado do cofre a partir da resposta do servidor: ready com saldos
+// reais, auth sem sessão, error honesto. Nenhum estado inventa saldo.
+export async function loadBankhaaos(fetchFn = globalThis.fetch) {
+  let res;
+  try { res = await fetchFn(BANK_API.account, { credentials: 'include' }); }
+  catch { return { kind: 'error' }; }
+  if (res.status === 401 || res.status === 403) return { kind: 'auth' };
+  if (!res.ok) return { kind: 'error' };
+  const view = bankView(await res.json().catch(() => null));
+  if (!view) return { kind: 'error' };
+  let transactions = null;
+  try {
+    const txRes = await fetchFn(BANK_API.transactions, { credentials: 'include' });
+    if (txRes.ok) { const data = await txRes.json().catch(() => null); if (Array.isArray(data)) transactions = data; }
+  } catch { transactions = null; }
+  return { kind: 'ready', ...view, transactions };
 }
 
 export const OATH_TEXT = [
@@ -212,7 +269,7 @@ function readJson(storage, key) {
   try { return JSON.parse(storage.getItem(key) || 'null'); } catch { return null; }
 }
 
-export function bindPlatformEntry({ doc = document, storage = localStorage, sessionStorage: sessionStore = globalThis.sessionStorage, location = globalThis.location, setTimeoutFn = setTimeout, clearTimeoutFn = clearTimeout } = {}) {
+export function bindPlatformEntry({ doc = document, storage = localStorage, sessionStorage: sessionStore = globalThis.sessionStorage, location = globalThis.location, setTimeoutFn = setTimeout, clearTimeoutFn = clearTimeout, fetchFn = globalThis.fetch } = {}) {
   const root = doc.querySelector('#platformEntry');
   if (!root || root.dataset.bound) return null;
   root.dataset.bound = '1';
@@ -442,7 +499,78 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       card.classList?.toggle?.('active', card.dataset.qgCard === target);
     }
     status('#qgStatus', '');
+    if (target === 'bank') void refreshBankhaaos();
   };
+  // Bankhaaos real: abrir o card lê o cofre no servidor e desenha
+  // total, três cofres e extrato; sem sessão/erro, estado honesto
+  // com tentar de novo — nunca placeholder, nunca saldo inventado.
+  let bankLoading = false;
+  async function refreshBankhaaos() {
+    if (bankLoading || !$('#bankVaults')) return;
+    bankLoading = true;
+    status('#bankState', 'Abrindo o cofre…');
+    const state = await loadBankhaaos(fetchFn);
+    bankLoading = false;
+    const vaultsEl = $('#bankVaults');
+    const txEl = $('#bankTransactions');
+    if (state.kind !== 'ready') {
+      if ($('#bankTotal')) $('#bankTotal').textContent = '—';
+      if (vaultsEl) vaultsEl.textContent = '';
+      if (txEl) txEl.textContent = '';
+      status('#bankState', state.kind === 'auth'
+        ? 'Entre com sua conta do servidor para abrir o cofre. Seu saldo KRC fica registrado no Bankhaaos — nenhum valor é mostrado sem confirmação do servidor.'
+        : 'Não foi possível ler seu saldo no servidor agora. Nenhum valor é exibido sem confirmação — toque em tentar de novo.');
+      return;
+    }
+    if ($('#bankTotal')) $('#bankTotal').textContent = `${state.total} KRC NO COFRE`;
+    status('#bankState', '1 KRC = 100 centi-KRC. Moeda interna do jogo, registrada no ledger do Bankhaaos — sem saque e sem promessa de dinheiro real.');
+    if (vaultsEl && doc.createElement) {
+      vaultsEl.textContent = '';
+      for (const vault of state.vaults) {
+        const cell = doc.createElement('div');
+        cell.className = 'qg-bank-cell';
+        const title = doc.createElement('strong'); title.textContent = vault.name;
+        const balance = doc.createElement('span'); balance.className = 'qg-bank-balance'; balance.textContent = `${vault.balance} KRC`;
+        const role = doc.createElement('small'); role.textContent = vault.role;
+        cell.appendChild?.(title); cell.appendChild?.(balance); cell.appendChild?.(role);
+        vaultsEl.appendChild?.(cell);
+      }
+    }
+    if (txEl && doc.createElement) {
+      txEl.textContent = '';
+      if (state.transactions === null) {
+        const p = doc.createElement('p'); p.textContent = 'Extrato indisponível agora. Seu saldo não foi alterado por esta leitura.'; txEl.appendChild?.(p);
+      } else if (!state.transactions.length) {
+        const p = doc.createElement('p'); p.textContent = 'Nenhuma movimentação registrada ainda. Quando a KRC entrar ou sair, ela aparece aqui.'; txEl.appendChild?.(p);
+      } else {
+        for (const tx of state.transactions.slice(0, 50)) {
+          const row = doc.createElement('div'); row.className = 'qg-bank-tx';
+          const label = doc.createElement('span'); label.textContent = tx.description || tx.type || 'Movimentação';
+          const amount = doc.createElement('strong'); amount.textContent = `${formatKrcAmount(tx.amountKrc) ?? '—'} KRC`;
+          row.appendChild?.(label); row.appendChild?.(amount);
+          txEl.appendChild?.(row);
+        }
+      }
+    }
+  }
+  $('#bankRetryBtn')?.addEventListener('click', () => void refreshBankhaaos());
+  $('#bankTransferBtn')?.addEventListener('click', async () => {
+    const amount = String($('#bankTransferAmount')?.value || '').trim().replace(',', '.');
+    const destination = $('#bankTransferDest')?.value;
+    if (!/^\d+(\.\d{1,2})?$/.test(amount) || Number(amount) <= 0) { status('#bankTransferStatus', 'Informe um valor em KRC maior que zero.'); return; }
+    try {
+      const res = await fetchFn(BANK_API.transfer, {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': globalThis.crypto?.randomUUID?.() || `qg-${Date.now()}` },
+        body: JSON.stringify({ amountKrc: amount, destination }),
+      });
+      if (res.status === 402) { status('#bankTransferStatus', 'Saldo insuficiente na Conta Principal para esta transferência.'); return; }
+      if (res.status === 401 || res.status === 403) { status('#bankTransferStatus', 'Entre com sua conta do servidor para transferir.'); return; }
+      if (!res.ok) { status('#bankTransferStatus', 'Transferência não confirmada pelo servidor. Nada foi debitado sem confirmação.'); return; }
+      status('#bankTransferStatus', 'Transferência registrada no Bankhaaos.');
+      await refreshBankhaaos();
+    } catch { status('#bankTransferStatus', 'Transferência não confirmada pelo servidor. Nada foi debitado sem confirmação.'); }
+  });
   for (const card of root.querySelectorAll('[data-qg-card]')) {
     card.addEventListener('click', () => openPanel(card.dataset.qgCard));
   }

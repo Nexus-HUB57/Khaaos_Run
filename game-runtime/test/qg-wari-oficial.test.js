@@ -8,7 +8,7 @@
 // Description, soldado/BATTLE MILLION, bloco Zheers, Guilda embaixo).
 // Esta guarda trava a SEMÂNTICA oficial: War'I é Arsenal (não select de
 // especialização), PackBack é o selecionado do Arsenal, BanKhaaos é
-// estrutura gated sem valor/promessa, nenhum menu morto.
+// cofre KRC real do ledger do servidor, nenhum menu morto.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -16,7 +16,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   QG_PANELS, WARI_ARSENAL, WARI_LOCKED_SLOTS, arsenalItem,
-  packbackWithItem, packbackSummary, normalizeWarBag, bankStatusText,
+  packbackWithItem, packbackSummary, normalizeWarBag, bankStatusText, bankView, formatKrcAmount, loadBankhaaos, BANK_API,
 } from '../src/game3d/platformEntry3d.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -72,13 +72,39 @@ test('qg oficial: Arsenal abastece a PackBack por pack, slot travado não entra'
   assert.match(packbackSummary(withRifle), /Rifle de Assalto/);
 });
 
-test('qg oficial: BanKhaaos estrutura oficial gated, sem valor nem promessa', () => {
-  for (const marker of ['Principal Account / FBM', 'Wallet KRC', 'Account KR', 'Weapons Account', 'Bônus Account']) {
-    assert.ok(qg.includes(marker), marker);
+test('qg oficial: BanKhaaos abre o cofre KRC real, sem placeholder', async () => {
+  // Veredito Lucas 2026-12-23 01:33: card caía em "Em breve" gated.
+  const bankPanel = qg.slice(qg.indexOf('data-qg-panel="bank"'), qg.indexOf('data-qg-panel="guild"'));
+  for (const marker of ['BanKhaaos', 'bankTotal', 'bankVaults', 'bankTransactions', 'Extrato do cofre', 'TRANSFERIR', 'kr-emblem-official']) {
+    assert.ok(bankPanel.includes(marker), marker);
   }
-  assert.doesNotMatch(qg, /US\$|1,000,000|1\.000\.000|saldo de|\d+ KRC/);
-  assert.match(bankStatusText({ name: 'Lucas' }), /gated/);
-  assert.doesNotMatch(bankStatusText({ name: 'Lucas' }), /US\$|saldo de|\d+ KRC/);
+  assert.doesNotMatch(bankPanel, /Em breve|gated|fase gated|Ben57 AI|US\$|1,000,000/);
+  assert.doesNotMatch(bankStatusText({ name: 'Lucas' }), /gated|em breve|US\$/i);
+  assert.match(bankStatusText({ name: 'Lucas' }), /moeda exclusiva/);
+  // saldos reais formatados exatos, total somado em minor units
+  assert.equal(formatKrcAmount('1234.56'), '1.234,56');
+  assert.equal(formatKrcAmount('lixo'), null);
+  const view = bankView({ weaponsBalance: '100.00', bonusBalance: '25.50', fbmBalance: '0.00' });
+  assert.equal(view.total, '125,50');
+  assert.deepEqual(view.vaults.map((v) => v.name), ['Conta Principal', 'Conta Bônus', 'FBM — Fundo Battle Million']);
+  assert.equal(bankView({ weaponsBalance: 'x', bonusBalance: '0', fbmBalance: '0' }), null, 'saldo inválido não vira zero fake');
+  // rota tocável: abrir o card lê /api/bank + extrato com sessão
+  const calls = [];
+  const fetchFn = async (url, opts) => {
+    calls.push([url, opts?.credentials]);
+    if (url === BANK_API.account) return { ok: true, status: 200, json: async () => ({ weaponsBalance: '100.00', bonusBalance: '25.50', fbmBalance: '0.00' }) };
+    return { ok: true, status: 200, json: async () => [{ id: 1, type: 'bonus', description: 'Bônus de alistamento', amountKrc: '25.50' }] };
+  };
+  const ready = await loadBankhaaos(fetchFn);
+  assert.equal(ready.kind, 'ready');
+  assert.equal(ready.total, '125,50');
+  assert.equal(ready.transactions.length, 1);
+  assert.deepEqual(calls, [[BANK_API.account, 'include'], [BANK_API.transactions, 'include']]);
+  // sem sessão do servidor: estado honesto, nenhum saldo inventado
+  const auth = await loadBankhaaos(async () => ({ ok: false, status: 401, json: async () => ({}) }));
+  assert.deepEqual(auth, { kind: 'auth' });
+  const err = await loadBankhaaos(async () => { throw new Error('rede'); });
+  assert.deepEqual(err, { kind: 'error' });
 });
 
 test('qg oficial: guilda até 100 e vitallity honesta no texto oficial', () => {
