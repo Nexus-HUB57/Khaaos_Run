@@ -47,7 +47,22 @@ test('entrada: abertura 7s pulável, neon, QG, EP555 e ponte CIGKV no shell leve
   for (const marker of ['platformEntry', 'PULAR ABERTURA', 'FAÇA SEU CADASTRO — OU GAME OVER',
     'CRIE SUA CONTA', 'KHAOS RUN - QG', 'ALISTAMENTO EP555', 'ENTRAR EM PARTIDA',
     'Bankhaaos', 'GOOGLE — EM BREVE']) assert.ok(html.includes(marker), marker);
-  assert.doesNotMatch(html.slice(html.indexOf('platformEntry'), html.indexOf('modal ZU')), /US\$|saldo de|\d+ KRC|1,000,000|1\.000\.000/);
+  // Guarda anti-saldo/prêmio inventado no shell. Exceção estreita e
+  // confinada: os preços canônicos gated dos Baús de Guilda (spec do
+  // Lucas 2026-12-23, #656), rotulados "não cobrança" dentro da seção
+  // de economia gated — desenho, nunca saldo nem cobrança. Qualquer
+  // outro "\d+ KRC" no shell continua proibido.
+  const shell = html.slice(html.indexOf('platformEntry'), html.indexOf('modal ZU'));
+  const economy = shell.slice(shell.indexOf('qg-guild-economy'));
+  for (const price of ['500 KRC', '1000 KRC', '2000 KRC']) {
+    assert.equal(shell.split(price).length - 1, 1, `${price} uma vez só no shell`);
+    assert.ok(economy.includes(price), `${price} confinado à economia gated`);
+  }
+  assert.ok(economy.includes('valores canônicos de desenho, não cobrança'));
+  assert.doesNotMatch(
+    shell.replace('500 KRC', '').replace('1000 KRC', '').replace('2000 KRC', ''),
+    /US\$|saldo de|\d+ KRC|1,000,000|1\.000\.000/,
+  );
   const bootstrap = read('../src/game3d/bootstrap.js');
   assert.ok(bootstrap.indexOf('bindPlatformEntry()') < bootstrap.indexOf("import('./main3d.js')"));
   const chunks = JSON.parse(read('../vite.game-chunks.json'));
