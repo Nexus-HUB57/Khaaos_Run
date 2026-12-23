@@ -255,7 +255,7 @@
     <!-- Cadastro, QG e Alistamento EP555 (Lucas 2026-12-19): abertura
          pulável sem live action nesta execução, congela neon, cadastro
          local-first, QG em camadas, juramento e ponte ao CIGKV.
-         Pagamento/KRC/Bankhaaos [GATED]: só vitrine "em breve". -->
+         Bankhaaos/KRC: card abre o cofre real (ledger do servidor). -->
     <div id="platformEntry" class="platform-entry" data-step="opening">
       <section data-step="opening" class="platform-screen opening-screen">
         <img class="platform-logo" src="assets/brand/kr-emblem-official.jpg" alt="Emblema oficial do Khaaos Run" />
@@ -310,11 +310,11 @@
       <section data-step="qg" class="platform-screen qg-screen qg-official hidden">
         <!-- QG-War'I OFICIAL (Lucas, 2026-12-23; PDF War'I + print oficial):
              Painel de Controle = conta/config + War'I Inventário de Guerra
-             (Arsenal que abastece a PackBack Tática) + BanKhaaos gated.
+             (Arsenal que abastece a PackBack Tática) + BanKhaaos (cofre KRC real).
              Terminologia oficial: Avatar, Insígnia/Posto de Comando, Hard
              Skill/Especialização Bélica, Accur/XP, Vitallity/HP (VL/VD),
-             Guildas até 100 membros. BanKhaaos: estrutura oficial, valores
-             gated — sem cobrança e sem promessa até compliance. -->
+             Guildas até 100 membros. BanKhaaos: cofre real da KRC,
+             saldos/extrato do ledger do servidor, sem promessa externa. -->
         <header class="qg-topbar">
           <div class="qg-identity">
             <div id="qgAvatar" class="qg-avatar">KR</div>
@@ -377,15 +377,24 @@
               <small id="warbagStatus" class="platform-status" aria-live="polite"></small>
             </div>
             <div class="qg-panel hidden" data-qg-panel="bank">
-              <h3>BanKhaaos — Principal Account</h3>
-              <p id="bankStatus">Situação financeira: fase gated, sem cobrança.</p>
-              <div class="qg-bank-grid">
-                <div class="qg-bank-cell"><strong>Principal Account / FBM</strong><small>Fundo Battle Million — gated até compliance. Sem valores exibidos, sem cobrança, sem promessa.</small></div>
-                <div class="qg-bank-cell"><strong>Wallet KRC</strong><small>Carteira da moeda de troca da plataforma — gated. Nenhuma conversão é oferecida nesta fase.</small></div>
-                <div class="qg-bank-cell"><strong>Account KR</strong><small>Fundo de Armamentos: Weapons Account e Bônus Account — gated, protegido de pilhagem quando existir.</small></div>
-                <div class="qg-bank-cell qg-vault" aria-hidden="true"><span class="qg-vault-wheel"></span></div>
+              <div class="qg-bank-hero">
+                <img class="qg-bank-coin" src="assets/brand/kr-emblem-official.jpg" alt="Moeda KRC — emblema oficial do Khaaos Run" />
+                <div>
+                  <h3>BanKhaaos</h3>
+                  <p id="bankStatus">Cofre da KRC, moeda exclusiva do Khaaos Run.</p>
+                  <p class="qg-bank-total" id="bankTotal">—</p>
+                </div>
+                <span class="qg-vault-wheel" aria-hidden="true"></span>
               </div>
-              <button class="ghost-btn" type="button" data-qg-back>VOLTAR AO ARSENAL</button>
+              <p id="bankState" aria-live="polite">Toque em BanKhaaos para abrir o cofre.</p>
+              <div class="qg-bank-grid" id="bankVaults"></div>
+              <h4>Extrato do cofre</h4>
+              <div class="qg-bank-statement" id="bankTransactions"></div>
+              <h4>Transferir da Conta Principal</h4>
+              <label>Valor em KRC<input id="bankTransferAmount" type="text" inputmode="decimal" placeholder="Ex.: 25,00" /></label>
+              <label>Destino<select id="bankTransferDest"><option value="bonus">Conta Bônus</option><option value="fbm">FBM — Fundo Battle Million</option></select></label>
+              <div class="modal-actions"><button id="bankTransferBtn" class="primary-btn" type="button">TRANSFERIR</button><button id="bankRetryBtn" class="ghost-btn" type="button">ATUALIZAR COFRE</button><button class="ghost-btn" type="button" data-qg-back>VOLTAR AO ARSENAL</button></div>
+              <small id="bankTransferStatus" class="platform-status" aria-live="polite"></small>
             </div>
             <div class="qg-panel hidden" data-qg-panel="guild">
               <h3>Guilda</h3>

@@ -3,7 +3,7 @@
 // deitado). Sobe o vite do game-runtime (o runtime deployado em
 // gcodegames.top), semeia conta local alistada, entra no QG e prova:
 // 1) Arsenal do War'I em grade + Item Description + PackBack Tática;
-// 2) menu oficial sem botão morto; BanKhaaos gated sem valor;
+// 2) menu oficial sem botão morto; BanKhaaos abre o cofre KRC real;
 // 3) screenshot paisagem (arranjo oficial) e retrato G100;
 // 4) prone sustentado: quadril do corpo GLB não afunda com o tempo
 //    (probe window.__kr + screenshot) — a guarda que faltava à #640.
@@ -71,6 +71,8 @@ async function enterQg(page: Page) {
 test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1280, height: 720 });
+  await page.route("**/api/bank", (route) => route.fulfill({ json: { weaponsBalance: "100.00", bonusBalance: "25.50", fbmBalance: "0.00" } }));
+  await page.route("**/api/bank/transactions", (route) => route.fulfill({ json: [{ id: 1, type: "bonus", description: "Bônus de alistamento", amountKrc: "25.50" }] }));
   await enterQg(page);
   // Arsenal em grade (9 itens + 2 slots travados honestos)
   const cells = page.locator(".qg-arsenal-cell");
@@ -86,10 +88,16 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   // slot travado não entra
   await page.locator('[data-item-id="pilhagem"]').click();
   await expect(page.locator("#wariToPackBtn")).toBeDisabled();
-  // menu oficial: BanKhaaos estrutura gated, sem valor
+  // menu oficial: BanKhaaos abre o cofre real (veredito 2026-12-23:
+  // card caía em placeholder "Em breve" gated)
   await page.getByRole("button", { name: "BanKhaaos", exact: true }).click();
-  await expect(page.locator('[data-qg-panel="bank"]')).toContainText("Principal Account / FBM");
-  await expect(page.locator('[data-qg-panel="bank"]')).toContainText("Wallet KRC");
+  await expect(page.locator("#bankTotal")).toContainText("125,50 KRC NO COFRE");
+  await expect(page.locator('[data-qg-panel="bank"]')).toContainText("Conta Principal");
+  await expect(page.locator('[data-qg-panel="bank"]')).toContainText("Conta Bônus");
+  await expect(page.locator('[data-qg-panel="bank"]')).toContainText("FBM — Fundo Battle Million");
+  await expect(page.locator('[data-qg-panel="bank"]')).toContainText("Bônus de alistamento");
+  await expect(page.locator('[data-qg-panel="bank"]')).not.toContainText("Em breve");
+  await expect(page.locator('[data-qg-panel="bank"]')).not.toContainText("gated");
   await expect(page.locator('[data-qg-panel="bank"]')).not.toContainText("US$");
   // Guilda pela barra inferior oficial
   await page.locator(".qg-guild-pos").click();

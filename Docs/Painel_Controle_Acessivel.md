@@ -15,8 +15,12 @@ Guilda não existia como botão e Especialização tinha botão exclusivo.
   salvo em `KR_WARBAG_V1`.
 - War'I: configurações do jogador com a Especialização dentro dele,
   conquistada após alistamento EP555 e escolhida ali; sem botão exclusivo.
-- Bankhaaos: situação financeira gated e honesta, sem cobrança nem
-  promessa até compliance (gate US$1/KRC/Bankhaaos segue valendo).
+- Bankhaaos: card abre o cofre KRC real no QG (total, Conta
+  Principal, Conta Bônus, FBM, extrato e transferência entre cofres),
+  lendo o ledger do servidor em `/api/bank`. Sem sessão do servidor,
+  estado honesto sem saldo inventado. Moeda interna do jogo, sem
+  saque nem promessa de dinheiro real (veredito Lucas 2026-12-23:
+  placeholder "Em breve" reprovado).
 - Configurações: áudio/qualidade salvos em `KR_QG_SETTINGS_V1`.
 - Forja do Armeiro: em construção, como aprovado.
 - Cada painel tem voltar ao QG; nenhum card morto.
@@ -32,4 +36,4 @@ verde depois) + lote afetado + build de produção no CI da PR.
 ## Roteiro G100
 Após merge + deploy + BUILD novo no F3: abrir cada card, criar guilda,
 salvar WarBag, escolher especialização no War'I (alistado), ver
-Bankhaaos gated, salvar configurações, voltar de cada painel.
+Bankhaaos real, salvar configurações, voltar de cada painel.
