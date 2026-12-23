@@ -45,13 +45,31 @@ async function enterQg(page: Page) {
     }));
     localStorage.setItem("KR_PLATFORM_SESSION_V1", JSON.stringify({ email: "lucas@khaaos.run", at: 1 }));
   });
-  await page.goto(`${BASE}/?scenario=CIGKV&view=tps`);
-  await page.getByRole("button", { name: "PULAR ABERTURA" }).click();
-  await page.getByRole("button", { name: /CONTINUAR COMO/ }).click();
-  await expect(page.locator(".qg-title")).toHaveText("KHAOS RUN - QG");
+  await page.goto(`${BASE}/?scenario=CIGKV&view=tps`, { waitUntil: "domcontentloaded" });
+  // A abertura avança sozinha em 7 s e o mundo 3D pesado atrás do QG
+  // trava a thread principal no CI (SwiftShader): clique por ação do
+  // Playwright estoura esperando estabilidade. Clique via DOM nos dois
+  // passos do ritual (pular se ainda estiver na abertura, continuar).
+  await page.waitForFunction(() => {
+    const skip = document.querySelector<HTMLElement>("#openingSkip");
+    const cont = document.querySelector<HTMLElement>("#freezeContinue");
+    const vis = (el: HTMLElement | null) => !!el && !el.closest(".hidden") && el.offsetParent !== null;
+    return vis(skip) || vis(cont);
+  }, null, { timeout: 60_000 });
+  await page.evaluate(() => {
+    const skip = document.querySelector<HTMLElement>("#openingSkip");
+    if (skip && !skip.closest(".hidden")) skip.click();
+  });
+  await page.waitForFunction(() => {
+    const cont = document.querySelector<HTMLElement>("#freezeContinue");
+    return !!cont && !cont.closest(".hidden") && cont.offsetParent !== null;
+  }, null, { timeout: 60_000 });
+  await page.evaluate(() => document.querySelector<HTMLElement>("#freezeContinue")?.click());
+  await expect(page.locator(".qg-title")).toHaveText("KHAOS RUN - QG", { timeout: 30_000 });
 }
 
 test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", async ({ page }) => {
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await enterQg(page);
   // Arsenal em grade (9 itens + 2 slots travados honestos)
@@ -83,6 +101,7 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
 });
 
 test("QG-War'I oficial retrato G100: comando completo sem estourar a tela", async ({ page }) => {
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 360, height: 800 });
   await enterQg(page);
   await expect(page.locator(".qg-arsenal-cell")).toHaveCount(11);
