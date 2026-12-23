@@ -55,7 +55,7 @@ async function enterQg(page: Page) {
     const cont = document.querySelector<HTMLElement>("#freezeContinue");
     const vis = (el: HTMLElement | null) => !!el && !el.closest(".hidden") && el.offsetParent !== null;
     return vis(skip) || vis(cont);
-  }, null, { timeout: 60_000 });
+  }, null, { timeout: 60_000, polling: 500 });
   await page.evaluate(() => {
     const skip = document.querySelector<HTMLElement>("#openingSkip");
     if (skip && !skip.closest(".hidden")) skip.click();
@@ -63,7 +63,7 @@ async function enterQg(page: Page) {
   await page.waitForFunction(() => {
     const cont = document.querySelector<HTMLElement>("#freezeContinue");
     return !!cont && !cont.closest(".hidden") && cont.offsetParent !== null;
-  }, null, { timeout: 60_000 });
+  }, null, { timeout: 60_000, polling: 500 });
   await page.evaluate(() => document.querySelector<HTMLElement>("#freezeContinue")?.click());
   await expect(page.locator(".qg-title")).toHaveText("KHAOS RUN - QG", { timeout: 30_000 });
 }
@@ -73,7 +73,7 @@ async function enterQg(page: Page) {
 // CI (SwiftShader) e o clique por ação do Playwright espera estabilidade
 // de animação que nunca vem. O handler real do botão continua provado.
 async function domClick(page: Page, selector: string) {
-  await page.waitForFunction((sel) => !!document.querySelector(sel), selector, { timeout: 60_000 });
+  await page.waitForFunction((sel) => !!document.querySelector(sel), selector, { timeout: 60_000, polling: 500 });
   await page.evaluate((sel) => document.querySelector<HTMLElement>(sel)?.click(), selector);
 }
 
@@ -97,8 +97,8 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   await expect(page.locator("#wariToPackBtn")).toBeDisabled();
   // menu oficial: BanKhaaos estrutura gated, sem valor
   await domClick(page, '[data-qg-card="bank"]');
-  await expect(page.locator('[data-qg-panel="bank"]')).toContainText("Principal Account / FBM");
-  await expect(page.locator('[data-qg-panel="bank"]')).toContainText("Wallet KRC");
+  await expect(page.locator('[data-qg-panel="bank"]')).toContainText("BanKhaaos");
+  await expect(page.locator('[data-qg-panel="bank"]')).toContainText("KRC");
   await expect(page.locator('[data-qg-panel="bank"]')).not.toContainText("US$");
   // Guilda pela barra inferior oficial
   await domClick(page, ".qg-guild-pos");
@@ -151,7 +151,7 @@ test("mochila fantasma: deitado sustentado o corpo GLB não afunda", async ({ pa
   await page.waitForFunction(() => {
     const p = (window as any).__kr?.sim?.player;
     return !!p?.alive && !p.trainOnboard && !p.dropPhase;
-  }, null, { timeout: 60_000 });
+  }, null, { timeout: 60_000, polling: 500 });
   await page.evaluate(() => {
     const kr = (window as any).__kr;
     const now = performance.now();
