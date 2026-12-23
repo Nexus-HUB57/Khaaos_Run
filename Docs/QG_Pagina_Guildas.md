@@ -90,3 +90,17 @@ Lucas aprovou o Mural de Guerra das Guildas. Cânone em
 visual gated: Mural de Guerra aprovado, aguardando servidor e
 definição de conteúdo/publicação, botão desabilitado — nenhum aviso
 publicado ou fingido nesta tela.
+
+## Correção — acesso à Guilda no retrato (Lucas 2026-12-23 18:35 BRT)
+Lucas julgou no G100, retrato: "Botões estáticos ... sem acesso a
+Guilda". Causa demonstrada: `openPanel` só alternava `hidden` — o
+painel da Guilda abria acima, fora do campo de visão, e para o dedo
+nada mudava na tela. A prova anterior clicava via DOM sintético
+(`domClick`), que não enxerga posição de rolagem nem hit-test.
+Correção: abrir qualquer painel do QG rola até ele
+(`scrollIntoView`, topo do painel na tela), em retrato e paisagem.
+Guarda nova no e2e `qg-wari-oficial`: toque real
+(`touchscreen.tap` com hit-test no centro do botão) na barra
+inferior em retrato 360×800, exigindo o painel da Guilda dentro da
+tela — vermelha antes, verde depois. Veredito final continua sendo
+o dedo do Lucas no G100 com BUILD novo confirmado no F3.
