@@ -113,3 +113,32 @@ test('qg oficial: guilda até 100 e vitallity honesta no texto oficial', () => {
   assert.match(qg, /Vitallity não renova sozinha/);
   assert.match(qg, /local neste aparelho/);
 });
+
+test('qg oficial: BanKhaaos forjado — porta pesada, rivets, moeda, sem asset externo', () => {
+  // Veredito Lucas 2026-12-23 04:23 -03: "visual longe da referência
+  // forjada". A guarda trava a ESTRUTURA forjada (porta circular com
+  // aro/rivets/dobradiças/raios/cubo, moldura, moeda com emblema) e o
+  // custo: textura procedural em CSS, nenhum asset externo novo.
+  const bankPanel = qg.slice(qg.indexOf('data-qg-panel="bank"') - 60, qg.indexOf('data-qg-panel="guild"'));
+  for (const marker of [
+    'qg-bank-panel', 'qg-vault-door', 'qg-vault-ring', 'qg-vault-hub',
+    'qg-vault-hinge-top', 'qg-vault-hinge-bottom', 'qg-bank-kicker',
+    'qg-bank-coin-wrap', 'Os três cofres', 'qg-bank-transfer', 'qg-bank-actions',
+  ]) assert.ok(bankPanel.includes(marker), marker);
+  assert.equal((bankPanel.match(/qg-vault-rivet/g) || []).length, 12, '12 rivets no aro da porta');
+  assert.equal((bankPanel.match(/qg-vault-spoke/g) || []).length, 4, 'volante de 8 raios (4 barras)');
+  assert.doesNotMatch(bankPanel, /https?:\/\//, 'sem asset externo');
+  for (const sel of [
+    '.qg-bank-panel', '.qg-vault-door', '.qg-vault-rivet', '.qg-vault-spoke',
+    '.qg-vault-hinge', '.qg-bank-section', '.qg-bank-cell', '.qg-bank-tx',
+  ]) assert.ok(css.includes(sel), sel);
+  assert.match(css, /repeating-radial-gradient/, 'ferro da porta é procedural');
+  assert.match(css, /@media \(max-width: 640px\)/, 'retrato G100 empilha o cofre');
+  assert.match(css, /orientation: landscape\) and \(max-height: 500px\)/, 'paisagem G100 compacta a porta');
+  assert.match(css, /prefers-reduced-motion/, 'movimento respeita o aparelho');
+  // função intacta atrás do visual: mesmos IDs que o JS lê
+  for (const id of ['bankStatus', 'bankTotal', 'bankState', 'bankVaults', 'bankTransactions',
+    'bankTransferAmount', 'bankTransferDest', 'bankTransferBtn', 'bankRetryBtn', 'bankTransferStatus']) {
+    assert.ok(bankPanel.includes(`id="${id}"`), id);
+  }
+});
