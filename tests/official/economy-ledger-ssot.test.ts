@@ -54,7 +54,7 @@ test("AtomicLedger.ts deprecado no runtime TS", async () => {
 test("webhook roteia eventos da taxa antes do processador de pacotes KRC", async () => {
   const routes = await read("server/routes.ts");
   const interceptIndex = routes.indexOf("isEnrollmentFeeEvent(event)");
-  const processEventIndex = routes.indexOf("stripePaymentService.processEvent(event, sha256Payload(rawBody))");
+  const processEventIndex = routes.indexOf("stripePaymentService.processEvent(event, sha256Payload(rawBody), config)");
   assert.ok(interceptIndex > 0, "routes.ts deve referenciar o intercept de eventos da taxa");
   assert.ok(processEventIndex > 0, "routes.ts deve manter o processador de pacotes");
   assert.ok(interceptIndex < processEventIndex, "intercept da taxa deve vir ANTES do processador de pacotes");

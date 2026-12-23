@@ -120,6 +120,13 @@
       "when": 1794351392446,
       "tag": "0016_campaign_ring_tiebreak",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1794351392447,
+      "tag": "0017_krc_real_money_compliance",
+      "breakpoints": true
     }
   ]
 }

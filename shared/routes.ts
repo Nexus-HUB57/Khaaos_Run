@@ -114,12 +114,17 @@ export const api = {
       responses: {
         200: z.object({
           enabled: z.boolean(),
-          testMode: z.literal(true),
+          mode: z.enum(['test', 'live']),
+          testMode: z.boolean(),
           currency: z.literal('BRL'),
           paymentMethodTypes: z.array(z.enum(['card', 'pix'])),
+          termsVersion: z.string(),
+          disclosures: z.array(z.string()),
+          seller: z.object({ legalName: z.string(), taxId: z.string(), supportEmail: z.string() }).strict().nullable(),
+          limits: z.object({ dailyBrlMinor: z.string(), monthlyBrlMinor: z.string() }).strict().nullable(),
+          eligibility: z.object({ eligible: z.boolean(), reasons: z.array(z.string()) }).strict(),
           packs: z.array(z.object({
-            id: z.string(),
-            name: z.string(),
+            id: z.string(), name: z.string(),
             priceBrlMinor: z.number().int().safe(),
             krcMinorUnits: z.number().int().safe(),
           }).strict()),
@@ -130,10 +135,15 @@ export const api = {
     stripeCheckout: {
       method: 'POST' as const,
       path: '/api/payments/stripe/checkout',
-      input: z.object({ productId: z.string().min(1).max(64) }).strict(),
+      input: z.object({
+        productId: z.string().min(1).max(64),
+        termsVersion: z.string().min(1).max(64),
+        acknowledgedInternalOnly: z.literal(true),
+      }).strict(),
       responses: {
         200: z.object({ orderId: z.string().uuid(), checkoutUrl: z.string().url() }).strict(),
         400: errorSchemas.validation,
+        403: z.object({ message: z.string(), code: z.string(), reasons: z.array(z.string()).optional() }),
         404: errorSchemas.notFound,
         409: errorSchemas.internal,
         503: errorSchemas.internal,
@@ -145,13 +155,11 @@ export const api = {
       path: '/api/payments/stripe/orders/:id',
       responses: {
         200: z.object({
-          id: z.string().uuid(),
-          productId: z.string(),
-          productName: z.string(),
-          priceBrlMinor: z.string(),
-          krcMinorUnits: z.string(),
+          id: z.string().uuid(), productId: z.string(), productName: z.string(),
+          priceBrlMinor: z.string(), krcMinorUnits: z.string(),
           currency: z.literal('BRL'),
-          status: z.enum(['created', 'pending', 'fulfilled', 'failed', 'expired', 'rejected']),
+          status: z.enum(['created', 'pending', 'fulfilled', 'failed', 'expired', 'rejected', 'partially_refunded', 'refunded', 'disputed']),
+          livemode: z.boolean(), refundedBrlMinor: z.string(), reversedKrcMinorUnits: z.string(),
           createdAt: z.string().datetime(),
           paidAt: z.string().datetime().nullable(),
           fulfilledAt: z.string().datetime().nullable(),
@@ -160,7 +168,6 @@ export const api = {
       },
     },
   },
-
   // === LOANS ===
   loans: {
     list: {

@@ -12,6 +12,7 @@ import { Wallet, Award, AlertTriangle, TrendingUp, CreditCard, Loader2, ShieldCh
 import { format } from "date-fns";
 import { computeLoanTerms } from "@shared/money";
 import { KRC_ACCOUNTS, KRC_COIN, formatKrcAmount, formatKrcMinorUnits, sumKrcAmounts } from "@shared/krc";
+import { KRC_PURCHASE_ACKNOWLEDGEMENT } from "@shared/krcPurchase";
 import "./bank.css";
 import { cn } from "@/lib/utils";
 import { useCreateStripeCheckout, useStripeKrcCatalog, useStripePaymentOrder, type PaymentOrder } from "@/hooks/use-stripe-payments";
@@ -126,7 +127,7 @@ export default function Bank() {
               <div className="text-[11px] text-muted-foreground p-3 border border-dashed border-border/30 font-mono leading-relaxed tracking-wide space-y-2">
                 <p className="font-bold text-foreground">MOEDA VIRTUAL DO JOGO:</p>
                 <p>KRC serve apenas para recursos e progressão dentro do Khaaos Run. Não representa USD, não é resgatável e não tem cotação externa.</p>
-                <p>Pacotes opcionais usam checkout hospedado do Stripe em sandbox. O KRC só é creditado após confirmação server-side; não há saque nem valor externo.</p>
+                <p>Pacotes opcionais usam checkout hospedado do Stripe (Pix ou cartão, conforme disponibilidade). O KRC só é creditado após confirmação server-side; não há saque, conversão de volta nem prêmio externo.</p>
                 <p>O FBM é o registro interno do Fundo Battle Million: protegido das pilhagens em batalha, sem valor ou prêmio externo.</p>
               </div>
             </div>
@@ -159,19 +160,26 @@ export default function Bank() {
 function KrcPackStore() {
   const { data: catalog, isLoading, isError } = useStripeKrcCatalog();
   const checkout = useCreateStripeCheckout();
+  const [accepted, setAccepted] = useState(false);
+  const live = catalog?.mode === "live";
 
   const beginCheckout = (productId: string) => {
-    checkout.mutate(productId, {
+    if (!catalog || !accepted) return;
+    checkout.mutate({ productId, termsVersion: catalog.termsVersion }, {
       onSuccess: ({ checkoutUrl }) => window.location.assign(checkoutUrl),
     });
   };
 
   return (
-    <CyberCard title="PACOTES FIXOS DE KRC" subtitle="STRIPE CHECKOUT // AMBIENTE DE TESTE" variant="gold">
+    <CyberCard title="PACOTES FIXOS DE KRC" subtitle={live ? "STRIPE CHECKOUT // SALDO REAL → KRC INTERNO" : "STRIPE CHECKOUT // AMBIENTE DE TESTE"} variant="gold">
       <div className="space-y-4">
         <div className="flex items-start gap-3 border border-primary/20 bg-primary/5 p-3 text-[11px] font-mono leading-relaxed text-muted-foreground" role="note">
           <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-          <p><strong className="text-foreground">Sandbox Stripe:</strong> use somente dados de teste. Nenhuma cobrança real ocorre nesta versão. O saldo só muda após confirmação assinada do provedor.</p>
+          {live ? (
+            <p><strong className="text-foreground">Compra real:</strong> o valor em reais compra KRC interno do jogo. Sem saque, sem conversão de volta e sem prêmio externo. O saldo só muda após confirmação assinada do provedor.</p>
+          ) : (
+            <p><strong className="text-foreground">Sandbox Stripe:</strong> use somente dados de teste. Nenhuma cobrança real ocorre neste ambiente. O saldo só muda após confirmação assinada do provedor.</p>
+          )}
         </div>
 
         {isLoading ? (
@@ -182,9 +190,29 @@ function KrcPackStore() {
           <p className="p-4 text-xs font-mono text-muted-foreground" role="status">Não foi possível carregar o catálogo. Nenhum pagamento foi iniciado.</p>
         ) : !catalog?.enabled || catalog.packs.length === 0 ? (
           <p className="border border-dashed border-border/40 p-5 text-xs font-mono leading-relaxed text-muted-foreground" role="status">
-            Checkout de teste desativado ou catálogo ainda não configurado. Nenhum pacote está à venda e nenhum pagamento será solicitado.
+            Checkout desativado ou catálogo ainda não configurado. Nenhum pacote está à venda e nenhum pagamento será solicitado.
           </p>
         ) : (
+          <>
+          <div className="space-y-2 border border-border/40 bg-black/20 p-3 text-[11px] font-mono leading-relaxed text-muted-foreground">
+            {catalog.disclosures.map((disclosure) => <p key={disclosure}>• {disclosure}</p>)}
+            {catalog.seller && (
+              <p>Vendedor: {catalog.seller.legalName} · {catalog.seller.taxId} · suporte {catalog.seller.supportEmail}</p>
+            )}
+            {catalog.limits && (
+              <p>Limites: {formatBrlMinor(Number(catalog.limits.dailyBrlMinor))}/24h · {formatBrlMinor(Number(catalog.limits.monthlyBrlMinor))}/30 dias.</p>
+            )}
+            {live && !catalog.eligibility.eligible && (
+              <p role="alert" className="text-amber-200">
+                Verificação pendente para compra real ({catalog.eligibility.reasons.join(", ")}). Conclua maioridade/identidade antes de pagar; nenhum pagamento será iniciado.
+              </p>
+            )}
+            <label className="flex items-start gap-2 pt-1 text-foreground">
+              <input type="checkbox" checked={accepted}
+                onChange={(event) => setAccepted(event.target.checked)} className="mt-0.5" />
+              <span>{KRC_PURCHASE_ACKNOWLEDGEMENT} Termos {catalog.termsVersion}.</span>
+            </label>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
             {catalog.packs.map((pack) => (
               <div key={pack.id} className="flex flex-col justify-between gap-4 border border-border/50 bg-black/30 p-4" data-testid={`krc-pack-${pack.id}`}>
@@ -196,7 +224,7 @@ function KrcPackStore() {
                 <Button
                   type="button"
                   onClick={() => beginCheckout(pack.id)}
-                  disabled={checkout.isPending}
+                  disabled={checkout.isPending || !accepted || (live && !catalog.eligibility.eligible)}
                   className="w-full font-display tracking-widest font-bold text-xs"
                   data-testid={`button-buy-${pack.id}`}
                 >
@@ -205,6 +233,7 @@ function KrcPackStore() {
               </div>
             ))}
           </div>
+          </>
         )}
 
         {checkout.error && <p className="text-xs font-mono text-destructive" role="alert">{checkout.error.message}</p>}
@@ -232,11 +261,14 @@ function PaymentReturnNotice({
   if (order?.status === "fulfilled") {
     return <div className="flex items-start gap-3 border border-emerald-500/30 bg-emerald-500/5 p-4 text-sm font-mono text-emerald-200" role="status" aria-live="polite">
       <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0" />
-      <p>Pagamento de teste confirmado. {formatKrcMinor(Number(order.krcMinorUnits))} KRC foram creditados na conta Weapons.</p>
+      <p>Pagamento confirmado. {formatKrcMinor(Number(order.krcMinorUnits))} KRC foram creditados na conta Weapons.</p>
     </div>;
   }
   if (order?.status === "rejected") {
     return <div className="border border-destructive/30 bg-destructive/5 p-4 text-sm font-mono text-muted-foreground" role="status" aria-live="polite">O pedido foi colocado em análise e nenhum KRC foi creditado. Não repita a compra; contate o suporte antes de tentar novamente.</div>;
+  }
+  if (order?.status === "refunded" || order?.status === "partially_refunded" || order?.status === "disputed") {
+    return <div className="border border-amber-500/30 bg-amber-500/5 p-4 text-sm font-mono text-amber-100" role="status" aria-live="polite">Estorno/disputa registrado: o KRC correspondente foi revertido no ledger. Se já tiver sido gasto, a diferença fica como recebível e novas compras podem ficar bloqueadas.</div>;
   }
   if (order?.status === "failed" || order?.status === "expired") {
     return <div className="border border-destructive/30 bg-destructive/5 p-4 text-sm font-mono text-muted-foreground" role="status" aria-live="polite">Pagamento não concluído ou expirado. Nenhum KRC foi creditado.</div>;
@@ -245,7 +277,7 @@ function PaymentReturnNotice({
   return <div className="flex flex-col gap-3 border border-amber-500/30 bg-amber-500/5 p-4 text-sm font-mono text-amber-100" role="status" aria-live="polite">
     <div className="flex items-start gap-3">
       {orderQuery.isFetching ? <Loader2 className="mt-0.5 h-5 w-5 shrink-0 animate-spin" /> : <RefreshCw className="mt-0.5 h-5 w-5 shrink-0" />}
-      <p>{orderQuery.isError ? "Não foi possível consultar o pedido agora." : order?.status === "pending" ? "Aguardando confirmação do provedor. Pix pode levar alguns instantes; não repita a compra. O saldo só é atualizado após webhook verificado." : "Consultando o estado do pedido de teste…"}</p>
+      <p>{orderQuery.isError ? "Não foi possível consultar o pedido agora." : order?.status === "pending" ? "Aguardando confirmação do provedor. Pix pode levar alguns instantes; não repita a compra. O saldo só é atualizado após webhook verificado." : "Consultando o estado do pedido…"}</p>
     </div>
     <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => void orderQuery.refetch()} disabled={orderQuery.isFetching}>
       ATUALIZAR STATUS
