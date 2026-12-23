@@ -269,7 +269,7 @@ export const economyLedgerEntries = pgTable("economy_ledger_entries", {
   positiveLineNumber: check("economy_ledger_line_number_positive", sql`${table.lineNumber} > 0`),
   validSide: check("economy_ledger_side_valid", sql`${table.side} IN ('DEBIT', 'CREDIT')`),
   positiveAmount: check("economy_ledger_amount_positive", sql`${table.amountKrc} > 0`),
-  validAccount: check("economy_ledger_account_valid", sql`${table.accountCode} IN ('wallet.weapons', 'wallet.bonus', 'wallet.fbm', 'external.deposit', 'system.loan_receivable', 'system.loan_interest_income', 'system.item_sales', 'system.item_repairs', 'system.salary_expense', 'system.2pc_escrow', 'system.payment_receivable', 'equity.opening_balance')`),
+  validAccount: check("economy_ledger_account_valid", sql`${table.accountCode} IN ('wallet.weapons', 'wallet.bonus', 'wallet.fbm', 'external.deposit', 'system.loan_receivable', 'system.loan_interest_income', 'system.item_sales', 'system.item_repairs', 'system.armorer_fees', 'system.salary_expense', 'system.2pc_escrow', 'system.payment_receivable', 'equity.opening_balance', 'treasury.match_rewards', 'payout.in_transit')`),
 }));
 
 // ─── Economy 2PC (Two-Phase Commit) ─────────────────────────────────────────

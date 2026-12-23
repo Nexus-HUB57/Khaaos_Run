@@ -105,6 +105,10 @@ test("rotulagem honesta e migration sem ligar cobrança sozinha", () => {
   assert.match(migration, /payment_compliance_profiles/);
   assert.match(migration, /payment_adjustments/);
   assert.match(migration, /system\.payment_receivable/);
+  // União completa do ledger (0010 + payment_receivable): nenhuma conta some.
+  for (const account of ["treasury.match_rewards", "payout.in_transit", "system.armorer_fees", "system.2pc_escrow"]) {
+    assert.match(migration, new RegExp(account.replace(".", "\\.")));
+  }
   assert.match(migration, /NÃO liga/);
   const service = readFileSync(
     new URL("../../server/payments/stripePaymentService.ts", import.meta.url), "utf8");
