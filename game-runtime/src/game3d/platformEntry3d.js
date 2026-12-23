@@ -88,14 +88,15 @@ export function packbackSummary(bag) {
 export const WARBAG_KEY = 'KR_WARBAG_V1';
 export const QG_SETTINGS_KEY = 'KR_QG_SETTINGS_V1';
 export const SPECIALIZATIONS = Object.freeze(['assalto', 'reconhecimento', 'suporte', 'precisao']);
-export function applyGuild(account, name) {
+export const GUILD_PROFILES = Object.freeze(['assalto', 'reconhecimento', 'suporte', 'precisao', 'mista']);
+export function applyGuild(account, name, profile = null) {
   const guild = String(name ?? '').trim().slice(0, 40);
   if (!account || guild.length < 3) return account;
-  return { ...account, guild };
+  return { ...account, guild, guildProfile: GUILD_PROFILES.includes(profile) ? profile : (account.guildProfile || null) };
 }
 export function leaveGuild(account) {
   if (!account) return account;
-  return { ...account, guild: null };
+  return { ...account, guild: null, guildProfile: null };
 }
 export function chooseSpecialization(account, spec) {
   if (!account || !account.enlistedAt || !SPECIALIZATIONS.includes(spec)) return account;
@@ -218,6 +219,7 @@ export function createAccountRecord({ name, email, salt, passwordHash, now = Dat
     rank: 'RECRUTA',
     xp: 0,
     guild: null,
+    guildProfile: null,
     specialization: null,
     enlistedAt: null,
     createdAt: now,
@@ -374,7 +376,8 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     if ($('#qgAccurBar')?.style) $('#qgAccurBar').style.width = `${Math.max(2, accur / 10)}%`;
     if ($('#qgVlBar')?.style) $('#qgVlBar').style.width = '100%';
     if ($('#qgVdBar')?.style) $('#qgVdBar').style.width = '60%';
-    if ($('#guildCurrent')) $('#guildCurrent').textContent = account.guild ? `Guilda atual: ${account.guild}` : 'Sem guilda neste aparelho.';
+    if ($('#guildCurrent')) $('#guildCurrent').textContent = account.guild ? `Guilda atual: ${account.guild}${account.guildProfile ? ` · perfil ${account.guildProfile}` : ''} · Posição na Guilda: membro (local)` : 'Sem guilda neste aparelho.';
+    if ($('#guildMeta')) $('#guildMeta').textContent = account.guild ? `Membros: você neste aparelho (capacidade oficial 100) · Accur/XP seu ${account.xp ?? 0} · soma da guilda entra com o servidor.` : 'Até 100 membros · sem fogo amigo interno · ranking pela soma do Accur/XP dos membros.';
     if ($('#wariSpecCurrent')) $('#wariSpecCurrent').textContent = account.specialization ? `Hard Skill / Especialização Bélica: ${account.specialization}` : (account.enlistedAt ? 'Hard Skill / Especialização Bélica: escolha abaixo.' : 'Hard Skill / Especialização Bélica: conquistada após o alistamento EP555.');
     if ($('#bankStatus')) $('#bankStatus').textContent = bankStatusText(account);
     $('#qgEnlistBtn').classList.toggle('hidden', Boolean(account.enlistedAt));
@@ -667,13 +670,19 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   });
   renderArsenal();
   const saveAccount = () => storage.setItem(PLATFORM_ACCOUNT_KEY, JSON.stringify(account));
-  $('#guildJoinBtn')?.addEventListener('click', () => {
+  const guildAct = (name, profile, verb) => {
     const before = account?.guild;
-    account = applyGuild(account, $('#guildName')?.value);
-    if (account?.guild && account.guild !== before) { saveAccount(); renderQg(); status('#guildStatus', `Você entrou/criou a guilda ${account.guild} neste aparelho.`); }
-    else status('#guildStatus', 'Informe um nome de guilda com pelo menos 3 letras.');
-  });
+    account = applyGuild(account, name, profile);
+    if (account?.guild && account.guild !== before) { saveAccount(); renderQg(); status('#guildStatus', `Você ${verb} a guilda ${account.guild} neste aparelho.`); }
+    else status('#guildStatus', account?.guild ? `Você já está na guilda ${account.guild}. Saia antes de trocar.` : 'Informe um nome de guilda com pelo menos 3 letras.');
+  };
+  $('#guildCreateBtn')?.addEventListener('click', () => guildAct($('#guildName')?.value, $('#guildProfile')?.value, 'fundou'));
+  $('#guildJoinBtn')?.addEventListener('click', () => guildAct($('#guildJoinName')?.value, null, 'entrou na'));
+  let guildLeaveArmed = false;
   $('#guildLeaveBtn')?.addEventListener('click', () => {
+    if (!account?.guild) { status('#guildStatus', 'Você não está em nenhuma guilda neste aparelho.'); return; }
+    if (!guildLeaveArmed) { guildLeaveArmed = true; status('#guildStatus', `Toque de novo para confirmar a saída da guilda ${account.guild}.`); return; }
+    guildLeaveArmed = false;
     account = leaveGuild(account); saveAccount(); renderQg();
     status('#guildStatus', 'Você saiu da guilda neste aparelho.');
   });
