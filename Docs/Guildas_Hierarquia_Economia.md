@@ -195,7 +195,9 @@ autoriza cobrança, saldo ou promessa.
 1. Merge da #654 (axios) e depois da #655 (página das Guildas), com
    recheque entre merges; este cânone viaja na #655.
 2. Frente visual local honesta: quadro de hierarquia + cartões gated
-   de loja/baús/taxa/suborno, sem transação nenhuma.
+   de loja/baús/taxa/suborno, sem transação nenhuma — preparada no PR
+   de atualização das Guildas empilhado sobre a #655 (pedido de Lucas
+   em 2026-12-23 09:14 BRT), ainda sem merge nesta data.
 3. Backend de guildas: filiação, postos, sucessão, XP, ranking e sem
    fogo amigo no ring.
 4. Economia gated após compliance: Cofre, taxa, loja, baús e suborno
