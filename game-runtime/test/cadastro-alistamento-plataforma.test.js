@@ -299,8 +299,10 @@ test('painel: Guilda/WarBag/WarI/Bankhaaos/Config acessíveis, spec dentro do Wa
   assert.equal(mod.chooseSpecialization(acc, 'assalto').specialization, null, 'spec exige alistamento');
   assert.equal(mod.chooseSpecialization({ ...acc, enlistedAt: 1 }, 'assalto').specialization, 'assalto');
   assert.equal(mod.chooseSpecialization({ ...acc, enlistedAt: 1 }, 'nada').specialization, null);
+  // PackBack grade de espaços (Lucas 2026-12-24): formato antigo
+  // um-por-segmento migra sem perder a seleção; lixo cai fora.
   const bag = mod.normalizeWarBag({ armory: 'rifle', safe: 'kit', life: 'agua', lixo: 1 });
-  assert.deepEqual(bag, { armory: 'rifle', safe: 'kit', life: 'agua' });
+  assert.deepEqual(bag, { items: [{ id: 'rifle', qty: 1 }, { id: 'kit', qty: 1 }, { id: 'agua', qty: 1 }] });
   assert.match(mod.bankStatusText(acc), /moeda exclusiva/);
   assert.doesNotMatch(mod.bankStatusText(acc), /US\$|gated|em breve/i);
 });
