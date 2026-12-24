@@ -212,6 +212,30 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   await page.screenshot({ path: "test-results/qg-wari-oficial-paisagem.png", fullPage: true });
 });
 
+test("Mapa dos Mundos G100: tocar num mundo mostra o mapa ilustrado dele", async ({ page }) => {
+  // Lucas 2026-12-24 19:56 -03: painel era só lista de texto estática.
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await enterQg(page);
+  await domClick(page, '[data-qg-card="mapa"]');
+  await expect(page.locator('[data-qg-panel="mapa"]')).toBeVisible();
+  await expect(page.locator("#worldMapArt svg")).toBeVisible();
+  await expect(page.locator("#worldMapTitle")).toContainText("CIGKV");
+  await domClick(page, '[data-qg-world="Arukheea"]');
+  await expect(page.locator("#worldMapTitle")).toContainText("Arukheea");
+  await expect(page.locator("#worldMapArt")).toContainText("Cemitério de Baleias");
+  await expect(page.locator(".qg-map-poi-chip")).toHaveCount(6);
+  await expect(page.locator('[data-qg-world="Arukheea"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#worldMapStatus")).toContainText("Mapa de Arukheea aberto");
+  const box = await page.locator("#worldMapFigure").boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.width).toBeLessThanOrEqual(360);
+  await page.screenshot({ path: "test-results/qg-mapa-arukheea-g100.png", fullPage: true });
+  await domClick(page, '[data-qg-world="Priadus"]');
+  await expect(page.locator("#worldMapTitle")).toContainText("Priadus");
+  await expect(page.locator("#worldMapArt")).toContainText("Templo-Pirâmide");
+});
+
 test("QG-War'I oficial retrato G100: comando completo sem estourar a tela", async ({ page }) => {
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 360, height: 800 });

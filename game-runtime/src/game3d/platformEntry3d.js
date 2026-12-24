@@ -52,6 +52,164 @@ export function qgWorldFor(params, store, selected) {
 // local-first neste aparelho, honesto: sem fingir servidor, guilda
 // online ou valor financeiro que não existe.
 export const QG_PANELS = Object.freeze(['dados', 'calendario', 'mapa', 'wari', 'warbag', 'rank', 'bank', 'guild', 'config', 'forja']);
+// Mapa dos Mundos ilustrado (Lucas, 2026-12-24 19:56 -03): o painel
+// era só lista de texto e tocar num mundo não mostrava mapa algum.
+// Cada mundo ganha carta ilustrada própria (SVG procedural, identidade
+// KR, sem copiar arte de terceiros e sem baixar asset: leve no G100),
+// com terreno, água, caminhos, vegetação/estruturas e pontos de
+// interesse demarcados e numerados. Referência é bússola, não molde.
+export const WORLD_MAPS = Object.freeze({
+  CIGKV: {
+    title: 'CIGKV — Campo de Instrução', seed: 1101,
+    desc: 'Start oficial da Guerra: trem do Zu, trincheiras de instrução e o pátio de extração marcado no mapa.',
+    water: ['#7fb6c9', '#3d7ea6'], land: ['#b7c48a', '#7d9a5c'], sand: '#e6d7a8', accent: '#c2410c',
+    landPath: 'M120 150 C210 70 380 55 520 90 C660 125 720 220 690 340 C660 460 540 520 400 505 C260 490 130 450 95 345 C70 265 80 205 120 150 Z',
+    river: 'M95 345 C220 320 300 380 420 350 C540 320 620 360 690 340',
+    roads: ['M150 430 C300 360 430 300 610 180', 'M250 120 C330 230 430 330 560 440'],
+    zones: [
+      { type: 'pine', n: 34, x: 250, y: 170, rx: 130, ry: 60 },
+      { type: 'tree', n: 26, x: 560, y: 400, rx: 110, ry: 55 },
+      { type: 'building', n: 12, x: 430, y: 270, rx: 120, ry: 60 },
+      { type: 'mountain', n: 7, x: 620, y: 150, rx: 70, ry: 40 },
+    ],
+    pois: [
+      { x: 180, y: 420, label: 'Trincheira Sul' }, { x: 400, y: 285, label: 'Campo de Instrução' },
+      { x: 610, y: 180, label: 'Estação do Zu' }, { x: 520, y: 430, label: 'Pátio de Extração' },
+      { x: 270, y: 150, label: 'Bosque de Treino' }, { x: 640, y: 320, label: 'Torre de Vigia' },
+    ],
+  },
+  Barburhen: {
+    title: 'Barburhen — O Mundo da Destruição', seed: 2202,
+    desc: 'Cidade fantasma sob chuva: estação, pátio de contêineres, fábrica e ruas tomadas pela fauna faminta.',
+    water: ['#5b7d8c', '#2e4a5a'], land: ['#9aa08b', '#5f6a58'], sand: '#b8b09a', accent: '#b91c1c',
+    landPath: 'M90 210 C140 100 320 60 480 85 C640 110 725 200 700 330 C675 455 545 515 390 500 C235 485 105 430 80 330 C68 280 72 250 90 210 Z',
+    river: 'M80 330 C230 300 360 360 520 330 C610 315 660 325 700 330',
+    roads: ['M120 440 C280 350 470 260 660 150', 'M200 130 C300 250 430 360 600 450', 'M120 260 C320 240 520 250 690 240'],
+    zones: [
+      { type: 'ruin', n: 30, x: 400, y: 250, rx: 210, ry: 110 },
+      { type: 'building', n: 16, x: 300, y: 380, rx: 130, ry: 55 },
+      { type: 'tree', n: 18, x: 600, y: 420, rx: 90, ry: 45 },
+      { type: 'rock', n: 12, x: 180, y: 150, rx: 90, ry: 45 },
+    ],
+    pois: [
+      { x: 170, y: 430, label: 'Estação do Trem' }, { x: 400, y: 240, label: 'Cidade Fantasma' },
+      { x: 600, y: 160, label: 'Pátio de Contêineres' }, { x: 540, y: 420, label: 'Fábrica Morta' },
+      { x: 250, y: 140, label: 'Cemitério de Carros' }, { x: 660, y: 320, label: 'Ponte Quebrada' },
+    ],
+  },
+  Priadus: {
+    title: 'Priadus — A Floresta da Escuridão', seed: 3303,
+    desc: 'Selva fechada e templo-pirâmide de pedra: rio escuro, aldeia ribeirinha e trilhas que somem na mata.',
+    water: ['#4f8f7b', '#1f5c4d'], land: ['#6fae5e', '#2f6b3a'], sand: '#d9c98f', accent: '#7c2d12',
+    landPath: 'M150 120 C260 55 470 60 590 120 C700 175 730 300 660 410 C590 510 430 530 300 490 C175 452 85 380 95 265 C102 195 112 152 150 120 Z',
+    river: 'M95 300 C240 260 330 340 470 300 C580 270 640 320 700 300',
+    roads: ['M180 450 C300 360 420 280 580 170', 'M260 130 C340 240 450 350 590 440'],
+    zones: [
+      { type: 'tree', n: 54, x: 400, y: 270, rx: 240, ry: 150 },
+      { type: 'pine', n: 30, x: 220, y: 180, rx: 110, ry: 70 },
+      { type: 'rock', n: 10, x: 620, y: 420, rx: 70, ry: 40 },
+    ],
+    pois: [
+      { x: 420, y: 230, label: 'Templo-Pirâmide' }, { x: 200, y: 430, label: 'Aldeia Ribeirinha' },
+      { x: 600, y: 170, label: 'Estação do Zu' }, { x: 300, y: 360, label: 'Rio Escuro' },
+      { x: 560, y: 430, label: 'Clareira dos Ossos' }, { x: 190, y: 170, label: 'Mata Fechada' },
+    ],
+  },
+  Ckesalth: {
+    title: 'Ckesalth — O Deserto das Almas Esquecidas', seed: 4404,
+    desc: 'Deserto de mesas e resort abandonado: comboio de guerra, dunas e o oásis que não salva ninguém.',
+    water: ['#8ec9d8', '#4a90a4'], land: ['#ecd29a', '#d9a45b'], sand: '#f4e3b2', accent: '#9a3412',
+    landPath: 'M110 180 C190 85 400 60 545 100 C675 136 725 240 685 365 C645 475 500 520 365 500 C230 480 110 425 88 320 C76 262 82 222 110 180 Z',
+    river: '',
+    roads: ['M110 450 C300 380 480 300 670 190', 'M240 120 C330 240 450 360 600 450'],
+    zones: [
+      { type: 'dune', n: 36, x: 400, y: 300, rx: 240, ry: 140 },
+      { type: 'cactus', n: 22, x: 250, y: 400, rx: 130, ry: 60 },
+      { type: 'mountain', n: 9, x: 600, y: 160, rx: 90, ry: 50 },
+      { type: 'building', n: 10, x: 430, y: 250, rx: 100, ry: 50 },
+    ],
+    pois: [
+      { x: 430, y: 240, label: 'Resort Abandonado' }, { x: 620, y: 170, label: 'Mesas de Pedra' },
+      { x: 180, y: 430, label: 'Rota do Comboio' }, { x: 560, y: 420, label: 'Oásis Seco' },
+      { x: 260, y: 160, label: 'Cemitério de Dunas' }, { x: 650, y: 330, label: 'Posto de Vigia' },
+    ],
+  },
+  Arukheea: {
+    title: 'Arukheea — A Ilha dos Gritos Calados', seed: 5505,
+    desc: 'Praia de céu azul e areia clara cercada pelo tsunami: prisão, marina, farol e o cemitério de baleias.',
+    water: ['#57b6d9', '#1d6f9f'], land: ['#a8d08a', '#5e9a52'], sand: '#f2e2ac', accent: '#0e7490',
+    landPath: 'M170 130 C290 65 500 70 610 140 C705 200 720 320 640 425 C560 520 390 535 275 485 C165 437 90 360 105 255 C115 195 132 158 170 130 Z',
+    river: 'M105 320 C250 290 360 350 510 315 C590 297 650 315 705 300',
+    roads: ['M190 450 C320 370 460 290 610 190', 'M300 130 C370 240 470 350 590 440'],
+    zones: [
+      { type: 'palm', n: 28, x: 400, y: 380, rx: 220, ry: 85 },
+      { type: 'tree', n: 26, x: 330, y: 190, rx: 150, ry: 70 },
+      { type: 'building', n: 12, x: 520, y: 250, rx: 110, ry: 60 },
+      { type: 'rock', n: 10, x: 180, y: 300, rx: 70, ry: 60 },
+    ],
+    pois: [
+      { x: 520, y: 230, label: 'Prisão da Ilha' }, { x: 640, y: 360, label: 'Marina e Farol' },
+      { x: 210, y: 430, label: 'Cemitério de Baleias' }, { x: 400, y: 440, label: 'Praia das Palmeiras' },
+      { x: 300, y: 170, label: 'Fábrica do Porto' }, { x: 610, y: 160, label: 'Pátio de Extração' },
+    ],
+  },
+});
+function mapRng(seed) {
+  let a = seed >>> 0;
+  return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function mapGlyph(type, x, y, s, rnd) {
+  const f = (n) => n.toFixed(1);
+  if (type === 'pine') return `<path d="M${f(x)} ${f(y - 16 * s)} L${f(x + 8 * s)} ${f(y)} L${f(x + 3 * s)} ${f(y)} L${f(x + 3 * s)} ${f(y + 6 * s)} L${f(x - 3 * s)} ${f(y + 6 * s)} L${f(x - 3 * s)} ${f(y)} L${f(x - 8 * s)} ${f(y)} Z" fill="#2e5d33" stroke="#1d3d22" stroke-width="1"/>`;
+  if (type === 'palm') {
+    let fronds = '';
+    for (let i = 0; i < 5; i += 1) { const a = (Math.PI * i) / 2.5 + rnd() * 0.4; fronds += `<path d="M${f(x + 4 * s)} ${f(y - 18 * s)} Q${f(x + 4 * s + Math.cos(a) * 15 * s)} ${f(y - 18 * s + Math.sin(a) * 7 * s - 6 * s)} ${f(x + 4 * s + Math.cos(a) * 20 * s)} ${f(y - 18 * s + Math.sin(a) * 10 * s + 4 * s)}" fill="none" stroke="#2f7d3a" stroke-width="${f(2.4 * s)}" stroke-linecap="round"/>`; }
+    return `<path d="M${f(x)} ${f(y + 8 * s)} Q${f(x + 2 * s)} ${f(y - 6 * s)} ${f(x + 4 * s)} ${f(y - 18 * s)}" fill="none" stroke="#8a6238" stroke-width="${f(3 * s)}" stroke-linecap="round"/>${fronds}<circle cx="${f(x + 2 * s)}" cy="${f(y - 16 * s)}" r="${f(2.4 * s)}" fill="#6b4a2f"/>`;
+  }
+  if (type === 'mountain') return `<path d="M${f(x - 20 * s)} ${f(y + 10 * s)} L${f(x)} ${f(y - 20 * s)} L${f(x + 20 * s)} ${f(y + 10 * s)} Z" fill="#8d8578" stroke="#5f594e" stroke-width="1.2"/><path d="M${f(x - 7 * s)} ${f(y - 9 * s)} L${f(x)} ${f(y - 20 * s)} L${f(x + 7 * s)} ${f(y - 9 * s)} L${f(x + 2 * s)} ${f(y - 6 * s)} L${f(x - 2 * s)} ${f(y - 10 * s)} Z" fill="#f4f1e8"/>`;
+  if (type === 'building') return `<rect x="${f(x - 9 * s)}" y="${f(y - 6 * s)}" width="${f(18 * s)}" height="${f(13 * s)}" fill="#cbb59a" stroke="#7a5636"/><path d="M${f(x - 11 * s)} ${f(y - 6 * s)} L${f(x)} ${f(y - 15 * s)} L${f(x + 11 * s)} ${f(y - 6 * s)} Z" fill="#9a4a2f" stroke="#6e3320"/>`;
+  if (type === 'ruin') return `<path d="M${f(x - 10 * s)} ${f(y + 8 * s)} L${f(x - 10 * s)} ${f(y - 12 * s)} L${f(x - 2 * s)} ${f(y - 7 * s)} L${f(x + 3 * s)} ${f(y - 14 * s)} L${f(x + 10 * s)} ${f(y - 4 * s)} L${f(x + 10 * s)} ${f(y + 8 * s)} Z" fill="#7d7a72" stroke="#4c4a44"/><rect x="${f(x - 3 * s)}" y="${f(y - 2 * s)}" width="${f(6 * s)}" height="${f(8 * s)}" fill="#33312c"/>`;
+  if (type === 'dune') return `<path d="M${f(x - 22 * s)} ${f(y + 6 * s)} Q${f(x)} ${f(y - 14 * s)} ${f(x + 22 * s)} ${f(y + 6 * s)}" fill="none" stroke="#c98f3d" stroke-width="${f(2.6 * s)}" stroke-linecap="round"/><path d="M${f(x - 14 * s)} ${f(y + 2 * s)} Q${f(x + 2 * s)} ${f(y - 8 * s)} ${f(x + 16 * s)} ${f(y + 3 * s)}" fill="none" stroke="#e0aa54" stroke-width="${f(1.8 * s)}" stroke-linecap="round"/>`;
+  if (type === 'cactus') return `<path d="M${f(x)} ${f(y + 10 * s)} L${f(x)} ${f(y - 14 * s)} M${f(x)} ${f(y - 4 * s)} L${f(x - 8 * s)} ${f(y - 4 * s)} L${f(x - 8 * s)} ${f(y - 10 * s)} M${f(x)} ${f(y)} L${f(x + 8 * s)} ${f(y)} L${f(x + 8 * s)} ${f(y - 7 * s)}" fill="none" stroke="#3e7d44" stroke-width="${f(4 * s)}" stroke-linecap="round"/>`;
+  if (type === 'rock') return `<path d="M${f(x - 12 * s)} ${f(y + 7 * s)} L${f(x - 6 * s)} ${f(y - 6 * s)} L${f(x + 4 * s)} ${f(y - 10 * s)} L${f(x + 12 * s)} ${f(y + 2 * s)} L${f(x + 8 * s)} ${f(y + 7 * s)} Z" fill="#96907f" stroke="#655f52"/>`;
+  return `<circle cx="${f(x)}" cy="${f(y - 8 * s)}" r="${f(11 * s)}" fill="#3f7d3a" stroke="#28512a"/><circle cx="${f(x - 8 * s)}" cy="${f(y - 2 * s)}" r="${f(8 * s)}" fill="#4c8a42"/><circle cx="${f(x + 8 * s)}" cy="${f(y - 2 * s)}" r="${f(8 * s)}" fill="#35703a"/><rect x="${f(x - 2 * s)}" y="${f(y)}" width="${f(4 * s)}" height="${f(9 * s)}" fill="#6b4a2f"/>`;
+}
+export function worldMapSvg(world) {
+  const map = WORLD_MAPS[normalizeQgWorld(world)];
+  const id = normalizeQgWorld(world).toLowerCase();
+  const rnd = mapRng(map.seed);
+  let waves = '';
+  for (let i = 0; i < 46; i += 1) {
+    const x = 24 + rnd() * 752; const y = 24 + rnd() * 512; const w = 16 + rnd() * 26;
+    waves += `<path d="M${x.toFixed(0)} ${y.toFixed(0)} q${(w / 4).toFixed(0)} -6 ${(w / 2).toFixed(0)} 0 q${(w / 4).toFixed(0)} 6 ${(w / 2).toFixed(0)} 0" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="2" stroke-linecap="round"/>`;
+  }
+  let features = '';
+  for (const zone of map.zones) {
+    for (let i = 0; i < zone.n; i += 1) {
+      const a = rnd() * Math.PI * 2; const r = Math.sqrt(rnd());
+      const x = zone.x + Math.cos(a) * zone.rx * r; const y = zone.y + Math.sin(a) * zone.ry * r;
+      features += mapGlyph(zone.type, x, y, 0.75 + rnd() * 0.7, rnd);
+    }
+  }
+  const roads = map.roads.map((d) => `<path d="${d}" fill="none" stroke="rgba(90,64,36,.55)" stroke-width="9" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#f3e2c7" stroke-width="4.5" stroke-dasharray="12 8" stroke-linecap="round"/>`).join('');
+  const river = map.river ? `<path d="${map.river}" fill="none" stroke="#2e7ea6" stroke-width="13" stroke-linecap="round" opacity=".75"/><path d="${map.river}" fill="none" stroke="#9fd4e8" stroke-width="5" stroke-linecap="round" opacity=".8"/>` : '';
+  const pois = map.pois.map((poi, i) => {
+    const anchor = poi.x > 620 ? 'end' : 'start'; const lx = poi.x > 620 ? poi.x - 20 : poi.x + 20;
+    return `<g class="qg-map-poi"><circle cx="${poi.x}" cy="${poi.y}" r="15" fill="${map.accent}" stroke="#fff7e6" stroke-width="3"/><text x="${poi.x}" y="${poi.y + 5}" text-anchor="middle" font-size="15" font-weight="900" fill="#fff7e6">${i + 1}</text><text x="${lx}" y="${poi.y + 5}" text-anchor="${anchor}" font-size="19" font-weight="800" fill="#2c1d12" stroke="rgba(255,247,230,.9)" stroke-width="4" paint-order="stroke">${poi.label}</text></g>`;
+  }).join('');
+  return `<svg class="qg-world-map-svg" viewBox="0 0 800 560" role="img" aria-label="Mapa ilustrado de ${map.title}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="wm-water-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${map.water[0]}"/><stop offset="1" stop-color="${map.water[1]}"/></linearGradient><linearGradient id="wm-land-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${map.land[0]}"/><stop offset="1" stop-color="${map.land[1]}"/></linearGradient><clipPath id="wm-emblem-${id}"><circle cx="742" cy="500" r="34"/></clipPath></defs>`
+    + `<rect width="800" height="560" fill="url(#wm-water-${id})"/>${waves}`
+    + `<path d="${map.landPath}" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="26"/>`
+    + `<path d="${map.landPath}" fill="${map.sand}" stroke="#a98a52" stroke-width="3"/>`
+    + `<path d="${map.landPath}" transform="translate(400 280) scale(.93) translate(-400 -280)" fill="url(#wm-land-${id})" stroke="rgba(70,90,50,.45)" stroke-width="2"/>`
+    + `<path d="${map.landPath}" transform="translate(400 280) scale(.8) translate(-400 -280)" fill="none" stroke="rgba(255,247,230,.35)" stroke-width="2" stroke-dasharray="4 7"/>`
+    + `${river}${roads}${features}${pois}`
+    + `<g><rect x="22" y="20" rx="10" width="${Math.min(470, 26 + map.title.length * 13)}" height="52" fill="rgba(28,17,8,.88)" stroke="#d9a45b" stroke-width="2"/><text x="40" y="54" font-size="25" font-weight="900" fill="#ffd28a">${map.title}</text></g>`
+    + `<g transform="translate(736 66)"><circle r="34" fill="rgba(28,17,8,.85)" stroke="#d9a45b" stroke-width="2"/><path d="M0 -27 L8 6 L0 0 L-8 6 Z" fill="#ffd28a"/><path d="M0 27 L8 -6 L0 0 L-8 -6 Z" fill="#8a6238"/><text y="-40" text-anchor="middle" font-size="17" font-weight="900" fill="#fff7e6">N</text></g>`
+    + `<image href="assets/brand/kr-emblem-official.jpg" x="708" y="466" width="68" height="68" clip-path="url(#wm-emblem-${id})"/><circle cx="742" cy="500" r="34" fill="none" stroke="#d9a45b" stroke-width="3"/>`
+    + `<g font-size="14" font-weight="800" fill="#fff7e6"><rect x="26" y="516" width="70" height="8" fill="#fff7e6"/><rect x="96" y="516" width="70" height="8" fill="#2c1d12"/><text x="26" y="508">0</text><text x="150" y="508">500 m</text></g></svg>`;
+}
+export function worldMapPois(world) { return WORLD_MAPS[normalizeQgWorld(world)].pois; }
 // Arsenal do War'I: itens que abastecem a PackBack Tática, por pack.
 // Origem oficial: Pilhagem / Forja do Armeiro / Tomadas — nesta fase o
 // arsenal local é o kit de instrução; slots de pilhagem/forja nascem
@@ -759,6 +917,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     panel?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     if (target === 'bank') void refreshBankhaaos();
     if (target === 'guild') void refreshGuilds();
+    if (target === 'mapa') renderWorldMap(qgWorldFor(params, storage, $('#qgWorldSelect')?.value));
   };
   // Bankhaaos real: abrir o card lê o cofre no servidor e desenha
   // total, três cofres e extrato; sem sessão/erro, estado honesto
@@ -836,15 +995,45 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   for (const btn of root.querySelectorAll('[data-qg-back]')) {
     btn.addEventListener('click', () => openPanel(null));
   }
+  // Mapa dos Mundos (Lucas, 2026-12-24): tocar num mundo mostra o
+  // mapa ilustrado dele na hora, dentro do painel e no campo de visão
+  // — nunca só troca um seletor abaixo da dobra em silêncio.
+  function renderWorldMap(world) {
+    const name = normalizeQgWorld(world);
+    const map = WORLD_MAPS[name];
+    const art = $('#worldMapArt');
+    if (art) art.innerHTML = worldMapSvg(name);
+    if ($('#worldMapTitle')) $('#worldMapTitle').textContent = map.title;
+    if ($('#worldMapDesc')) $('#worldMapDesc').textContent = map.desc;
+    const legend = $('#worldMapPois');
+    if (legend && doc.createElement) {
+      legend.textContent = '';
+      map.pois.forEach((poi, i) => {
+        const chip = doc.createElement('span');
+        chip.className = 'qg-map-poi-chip';
+        chip.textContent = `${i + 1} · ${poi.label}`;
+        legend.appendChild?.(chip);
+      });
+    }
+    for (const btn of root.querySelectorAll('[data-qg-world]')) {
+      const active = normalizeQgWorld(btn.dataset.qgWorld) === name;
+      btn.classList?.toggle?.('active', active);
+      btn.setAttribute?.('aria-pressed', active ? 'true' : 'false');
+    }
+    status('#worldMapStatus', `Mapa de ${name} aberto. Mundo da incursão: ${name}.`);
+  }
   for (const btn of root.querySelectorAll('[data-qg-world]')) {
     btn.addEventListener('click', () => {
       const world = normalizeQgWorld(btn.dataset.qgWorld);
       if ($('#qgWorldSelect')) $('#qgWorldSelect').value = world;
       try { storage.setItem(QG_WORLD_KEY, world); } catch { /* segue */ }
       renderQg();
+      renderWorldMap(world);
+      $('#worldMapFigure')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
       status('#qgStatus', `Mundo da incursão: ${world}.`);
     });
   }
+  renderWorldMap(qgWorldFor(params, storage, $('#qgWorldSelect')?.value));
   // Arsenal do War'I → PackBack Tática: grade de itens com detalhe;
   // tocar num item mostra a descrição, enviar grava o slot do pack.
   let packback = normalizeWarBag(readJson(storage, WARBAG_KEY));
