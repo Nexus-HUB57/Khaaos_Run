@@ -135,10 +135,10 @@ export class AuthService {
   issueForUser(user, ttlSeconds = 3600) {
     const key = this.activeKey;
     const token = signToken(
-      { sub: user.id, username: user.username, role: user.role, region: user.region },
+      { sub: user.id, username: user.username, name: user.name || null, email: user.email || null, role: user.role, region: user.region },
       key.secret, ttlSeconds, key.kid,
     );
-    return { token, user: { id: user.id, username: user.username, role: user.role, region: user.region } };
+    return { token, user: { id: user.id, username: user.username, name: user.name || null, email: user.email || null, role: user.role, region: user.region } };
   }
 
   // Provisiona/atualiza usuário de provedor externo (SSO) por username estável.

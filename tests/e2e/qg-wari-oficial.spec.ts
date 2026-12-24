@@ -37,6 +37,36 @@ test.afterAll(async () => {
 });
 
 async function enterQg(page: Page, light = true) {
+  // Servidor de guildas simulado na borda HTTP (o backend real é provado
+  // no e2e HTTP de game-runtime/test/guildas-servidor.test.js): a UI
+  // sincronizada exige sessão do servidor para fundar/sair; sem mock, o
+  // clique honesto só pede novo login e o fluxo não é exercitado.
+  let guild: Record<string, unknown> | null = null;
+  const guildView = (name: string, profile: string) => ({
+    id: "g1", name, profile, memberCount: 1, capacity: 100, score: 0,
+    trenches: { open: true, minXp: 0, allies: [] },
+    leader: { userId: "u1", name: "Lucas Thomaz", role: "alto-lider", roleLabel: "Alto Líder", xp: 0 },
+    command: { gestor: null, estrategista: null, executor: null, analista: null, "head-hunter": null },
+    coordination: { espioes: [], armeiros: [], especialistas: [] },
+    members: [{ userId: "u1", name: "Lucas Thomaz", role: "alto-lider", roleLabel: "Alto Líder", xp: 0 }],
+    myRole: "alto-lider",
+  });
+  await page.route("**/guilds**", async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const json = (body: unknown) => route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
+    if (path === "/guilds/me" && req.method() === "GET") return json({ guild, user: { id: "u1", xp: 0 } });
+    if (path === "/guilds" && req.method() === "GET") return json({ guilds: guild ? [{ ...(guild as object), leaderName: "Lucas Thomaz" }] : [] });
+    if (path === "/guilds" && req.method() === "POST") {
+      const body = req.postDataJSON() as { name: string; profile: string };
+      guild = guildView(body.name, body.profile);
+      return json({ guild });
+    }
+    if (path === "/guilds/me/leave") { guild = null; return json({ guild: null }); }
+    if (path === "/guilds/me/chat") return json({ messages: [] });
+    if (path === "/guilds/me/mural") return json({ posts: [] });
+    return json({ guild });
+  });
   await page.addInitScript(() => {
     localStorage.setItem("KR_PLATFORM_ACCOUNT_V1", JSON.stringify({
       v: 1, name: "Lucas Thomaz", email: "lucas@khaaos.run", salt: "00",
@@ -44,6 +74,7 @@ async function enterQg(page: Page, light = true) {
       specialization: null, enlistedAt: 1, createdAt: 1,
     }));
     localStorage.setItem("KR_PLATFORM_SESSION_V1", JSON.stringify({ email: "lucas@khaaos.run", at: 1 }));
+    localStorage.setItem("KR_SERVER_SESSION_V1", JSON.stringify({ token: "e2e-token", userId: "u1", email: "lucas@khaaos.run", at: 1 }));
   });
   await page.goto(`${BASE}/?scenario=CIGKV&view=tps${light ? "&fx=0&avatar=off&liveaction=off" : ""}`, { waitUntil: "domcontentloaded" });
   // A abertura avança sozinha em 7 s e o mundo 3D pesado atrás do QG
@@ -123,7 +154,7 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   await domClick(page, ".qg-guild-pos");
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Comunidades de Aquartelados");
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("100 membros");
-  await expect(page.locator('[data-qg-panel="guild"]')).toContainText("nenhuma guilda, membro ou posição fabricados");
+  await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Sincronizado com o servidor");
   // Hierarquia oficial + economia gated: quadro completo, nada transacionável
   await expect(page.locator(".qg-guild-rank")).toHaveCount(8);
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Alto Líder");
@@ -135,14 +166,19 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Trincheiras Fechadas");
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Critérios de Aceite");
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("considerando o XP do candidato");
-  await expect(page.locator(".qg-guild-trenches [disabled]")).toHaveCount(3);
+  // Backend sincronizado (#664): trincheiras/chat/mural vivos no servidor;
+  // só a economia KRC segue gated (4 botões desabilitados acima).
+  await expect(page.locator(".qg-guild-trenches [disabled]")).toHaveCount(0);
+  await expect(page.locator("#guildTrenchesOpenBtn")).toBeEnabled();
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Chat da Guilda");
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Mural de Guerra");
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Exclusivo para Membros");
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Guildas Aliadas Permitidas");
-  await expect(page.locator(".qg-guild-chat [disabled]")).toHaveCount(2);
+  await expect(page.locator(".qg-guild-chat [disabled]")).toHaveCount(0);
+  await expect(page.locator("#guildChatSendBtn")).toBeEnabled();
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Mural de Guerra");
-  await expect(page.locator(".qg-guild-mural [disabled]")).toHaveCount(1);
+  await expect(page.locator(".qg-guild-mural [disabled]")).toHaveCount(0);
+  await expect(page.locator("#guildMuralBtn")).toBeEnabled();
   const bannerOk = await page.evaluate(() => { const img = document.querySelector<HTMLImageElement>(".qg-guild-banner"); return !!img && img.complete && img.naturalWidth > 100; });
   expect(bannerOk).toBe(true);
   await page.fill("#guildName", "Legião KR");
@@ -155,10 +191,13 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   // Lucas 2026-12-24: fundador = posto mais alto; em guilda,
   // Fundar/Entrar somem da tela (paisagem e retrato usam o mesmo render)
   await expect(page.locator("#guildCurrent")).toContainText("Alto Líder — posto mais alto (fundador)");
-  await expect(page.locator("#guildTopOccupant")).toContainText("Alto Líder neste aparelho (fundador)");
+  await expect(page.locator("#guildTopOccupant")).toContainText("Lucas Thomaz — Alto Líder (servidor)");
   await expect(page.locator("#guildCreateCard")).toBeHidden();
   await expect(page.locator("#guildJoinCard")).toBeHidden();
   await expect(page.locator("#guildLeaveBtn")).toBeVisible();
+  // espera o refresh pós-fundação fechar (ranking do servidor) antes de
+  // sair: sem isso o refresh em voo ressuscita a guilda após a saída.
+  await expect(page.locator("#guildRanking")).toContainText("Legião KR");
   await page.screenshot({ path: "test-results/qg-guildas-paisagem.png", fullPage: true });
   await domClick(page, "#guildLeaveBtn");
   await expect(page.locator("#guildStatus")).toContainText("confirma");

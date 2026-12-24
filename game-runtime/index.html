@@ -415,7 +415,7 @@
                   <h3>Guildas — Comunidades de Aquartelados</h3>
                   <p id="guildCurrent">Sem guilda neste aparelho.</p>
                   <p class="qg-guild-meta" id="guildMeta">Até 100 membros · sem fogo amigo interno — membros da mesma guilda não se atacam · ranking pela soma do Accur/XP dos membros.</p>
-                  <span class="qg-guild-seal">Local neste aparelho — membros reais e ranking entram com o servidor de guildas. Nenhum número é inventado aqui.</span>
+                  <span class="qg-guild-seal" id="guildSyncState">Sincronizando com o servidor de guildas… nenhum número é inventado aqui.</span>
                 </div>
               </div>
               <div class="qg-guild-grid">
@@ -435,48 +435,57 @@
                 <section class="qg-guild-card qg-guild-ranking">
                   <h4>Ranking de Guildas</h4>
                   <p>Posição pela soma exclusiva do Accur/XP dos membros.</p>
-                  <p class="qg-guild-empty">Ranking ainda sem servidor — nenhuma guilda, membro ou posição fabricados nesta tela.</p>
+                  <div id="guildRanking" class="qg-guild-empty">Ranking do servidor carregando — nenhuma guilda, membro ou posição fabricados nesta tela.</div>
                   <button id="guildLeaveBtn" class="ghost-btn danger-ghost" type="button">SAIR DA GUILDA</button>
                 </section>
               </div>
               <section class="qg-guild-hierarchy" aria-label="Hierarquia da Guilda">
                 <h4>Hierarquia da Guilda</h4>
-                <p class="qg-guild-seal">Quadro oficial — vagas aguardando servidor e nomeação. Nenhum nome, membro ou XP inventados.</p>
+                <p class="qg-guild-seal" id="guildHierarchyState">Quadro oficial sincronizado — vagas aguardando nomeação. Nenhum nome, membro ou XP inventados.</p>
                 <ol class="qg-guild-ladder">
-                  <li class="qg-guild-rank qg-guild-rank-top"><strong>1º · Alto Líder</strong><span>Posto mais alto, ocupado automaticamente pelo fundador da guilda. Sucessão pelo Gestor se morrer, abandonar/trocar de guilda ou ficar inativo por mais de 3 dias.</span><em id="guildTopOccupant">Aguardando servidor de guildas</em></li>
-                  <li class="qg-guild-rank"><strong>2º · Gestor</strong><span>Alto Comando · nomeado pelo Alto Líder · 1º na sucessão</span><em>Vaga — aguardando nomeação</em></li>
-                  <li class="qg-guild-rank"><strong>3º · Estrategista</strong><span>Alto Comando · nomeado pelo Alto Líder</span><em>Vaga — aguardando nomeação</em></li>
-                  <li class="qg-guild-rank"><strong>4º · Executor</strong><span>Alto Comando · nomeado pelo Alto Líder</span><em>Vaga — aguardando nomeação</em></li>
-                  <li class="qg-guild-rank"><strong>5º · Analista</strong><span>Alto Comando · nomeado pelo Alto Líder</span><em>Vaga — aguardando nomeação</em></li>
-                  <li class="qg-guild-rank"><strong>6º · Head Hunter</strong><span>Alto Comando · nomeado pelo Alto Líder</span><em>Vaga — aguardando nomeação</em></li>
-                  <li class="qg-guild-rank"><strong>7º · Coordenação de Guerra — 10 postos</strong><span>3 Espiões · 3 Armeiros · 4 Especialistas, mesma hierarquia, ocupados pelos membros de maior XP; mesmo inativos, só perdem o posto manualmente.</span><em>10 vagas — aguardando servidor</em></li>
-                  <li class="qg-guild-rank"><strong>Cabeças de Prego — até 84</strong><span>Demais integrantes, até o limite de 100 membros da guilda.</span><em>Aguardando membros reais</em></li>
+                  <li class="qg-guild-rank qg-guild-rank-top"><strong>1º · Alto Líder</strong><span>Posto mais alto, ocupado automaticamente pelo fundador da guilda. Sucessão pelo Gestor se morrer, abandonar/trocar de guilda ou ficar inativo por mais de 3 dias.</span><em id="guildTopOccupant">Vaga — aguardando nomeação</em></li>
+                  <li class="qg-guild-rank"><strong>2º · Gestor</strong><span>Alto Comando · nomeado pelo Alto Líder · 1º na sucessão</span><em data-guild-role="gestor">Vaga — aguardando nomeação</em></li>
+                  <li class="qg-guild-rank"><strong>3º · Estrategista</strong><span>Alto Comando · nomeado pelo Alto Líder</span><em data-guild-role="estrategista">Vaga — aguardando nomeação</em></li>
+                  <li class="qg-guild-rank"><strong>4º · Executor</strong><span>Alto Comando · nomeado pelo Alto Líder</span><em data-guild-role="executor">Vaga — aguardando nomeação</em></li>
+                  <li class="qg-guild-rank"><strong>5º · Analista</strong><span>Alto Comando · nomeado pelo Alto Líder</span><em data-guild-role="analista">Vaga — aguardando nomeação</em></li>
+                  <li class="qg-guild-rank"><strong>6º · Head Hunter</strong><span>Alto Comando · nomeado pelo Alto Líder</span><em data-guild-role="head-hunter">Vaga — aguardando nomeação</em></li>
+                  <li class="qg-guild-rank"><strong>7º · Coordenação de Guerra — 10 postos</strong><span>3 Espiões · 3 Armeiros · 4 Especialistas, mesma hierarquia, ocupados pelos membros de maior XP; mesmo inativos, só perdem o posto manualmente.</span><em id="guildCoordination">10 vagas — computadas por XP real do servidor</em></li>
+                  <li class="qg-guild-rank"><strong>Cabeças de Prego — até 84</strong><span>Demais integrantes, até o limite de 100 membros da guilda.</span><em id="guildMembers">Aguardando membros reais</em></li>
                 </ol>
+                <div class="qg-guild-grid" id="guildAppointCard">
+                  <section class="qg-guild-card">
+                    <h4>Nomear Alto Comando</h4>
+                    <p>Só o Alto Líder nomeia Gestor, Estrategista, Executor, Analista e Head Hunter.</p>
+                    <label>Membro<select id="guildAppointMember"></select></label>
+                    <label>Posto<select id="guildAppointRole"><option value="gestor">2º · Gestor</option><option value="estrategista">3º · Estrategista</option><option value="executor">4º · Executor</option><option value="analista">5º · Analista</option><option value="head-hunter">6º · Head Hunter</option><option value="membro">Cabeça de Prego</option></select></label>
+                    <button id="guildAppointBtn" class="primary-btn" type="button">NOMEAR</button>
+                  </section>
+                </div>
               </section>
               <section class="qg-guild-trenches" aria-label="Trincheiras da Guilda">
                 <h4>Trincheiras da Guilda</h4>
-                <p class="qg-guild-seal">Recrutamento gated — aguardando servidor de guildas. Nenhuma guilda é aberta, fechada ou aceita nesta tela.</p>
+                <p class="qg-guild-seal" id="guildTrenchesState">Recrutamento sincronizado com o servidor de guildas.</p>
                 <div class="qg-guild-grid">
                   <section class="qg-guild-card">
                     <h4>Trincheiras Abertas</h4>
                     <p>A guilda está aceitando novos membros.</p>
-                    <button class="ghost-btn" type="button" disabled aria-disabled="true">ABRIR TRINCHEIRAS — GATED</button>
+                    <button class="ghost-btn" id="guildTrenchesOpenBtn" type="button">ABRIR TRINCHEIRAS</button>
                   </section>
                   <section class="qg-guild-card">
                     <h4>Trincheiras Fechadas</h4>
                     <p>A guilda não está aceitando novos membros; recrutamento fechado.</p>
-                    <button class="ghost-btn" type="button" disabled aria-disabled="true">FECHAR TRINCHEIRAS — GATED</button>
+                    <button class="ghost-btn" id="guildTrenchesCloseBtn" type="button">FECHAR TRINCHEIRAS</button>
                   </section>
                   <section class="qg-guild-card">
                     <h4>Critérios de Aceite</h4>
                     <p>A guilda poderá especificar os critérios de aceite dos novos membros, considerando o XP do candidato.</p>
-                    <label>XP mínimo de aceite<input type="text" inputmode="numeric" placeholder="Aguardando servidor" disabled aria-disabled="true" /></label>
+                    <label>XP mínimo de aceite<input id="guildTrenchesMinXp" type="text" inputmode="numeric" placeholder="0" /></label><button class="ghost-btn" id="guildTrenchesSaveBtn" type="button">SALVAR CRITÉRIO XP</button>
                   </section>
                 </div>
               </section>
               <section class="qg-guild-chat" aria-label="Chat da Guilda">
                 <h4>Chat da Guilda</h4>
-                <p class="qg-guild-seal">Chat gated — aguardando servidor de guildas. Nenhuma mensagem é enviada ou recebida nesta tela.</p>
+                <p class="qg-guild-seal">Chat sincronizado — exclusivo para membros e guildas aliadas permitidas.</p>
                 <div class="qg-guild-grid">
                   <section class="qg-guild-card">
                     <h4>Exclusivo para Membros</h4>
@@ -488,19 +497,24 @@
                   </section>
                   <section class="qg-guild-card">
                     <h4>Canal da Guilda</h4>
-                    <label>Mensagem<input type="text" placeholder="Aguardando servidor de guildas" disabled aria-disabled="true" /></label>
-                    <button class="ghost-btn" type="button" disabled aria-disabled="true">ENVIAR — GATED</button>
+                    <div id="guildChatList" class="qg-guild-empty">Sem mensagens ainda.</div>
+                    <label>Mensagem<input id="guildChatInput" type="text" maxlength="500" placeholder="Mensagem para a guilda" /></label>
+                    <button class="ghost-btn" id="guildChatSendBtn" type="button">ENVIAR</button>
+                    <label>Guilda aliada permitida<input id="guildAllyName" type="text" maxlength="40" placeholder="Nome exato da guilda aliada" /></label>
+                    <button class="ghost-btn" id="guildAllyBtn" type="button">PERMITIR ALIADA NO CHAT</button>
                   </section>
                 </div>
               </section>
               <section class="qg-guild-mural" aria-label="Mural de Guerra da Guilda">
                 <h4>Mural de Guerra</h4>
-                <p class="qg-guild-seal">Mural aprovado — aguardando servidor de guildas e definição de conteúdo e publicação. Nenhum aviso é publicado nesta tela.</p>
+                <p class="qg-guild-seal">Mural de Guerra sincronizado — Alto Líder e Alto Comando publicam, membros leem.</p>
                 <div class="qg-guild-grid">
                   <section class="qg-guild-card">
                     <h4>Quadro da Guilda</h4>
-                    <p>O Mural de Guerra da guilda entra com o servidor; conteúdo e quem publica serão definidos por Lucas.</p>
-                    <button class="ghost-btn" type="button" disabled aria-disabled="true">MURAL GATED</button>
+                    <div id="guildMuralList" class="qg-guild-empty">Nenhum aviso publicado ainda.</div>
+                    <label>Título<input id="guildMuralTitle" type="text" maxlength="80" placeholder="Aviso de guerra" /></label>
+                    <label>Aviso<input id="guildMuralInput" type="text" maxlength="1000" placeholder="Ordem para a guilda" /></label>
+                    <button class="ghost-btn" id="guildMuralBtn" type="button">PUBLICAR NO MURAL</button>
                   </section>
                 </div>
               </section>

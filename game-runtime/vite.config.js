@@ -69,6 +69,7 @@ export default defineConfig({
       // e o servidor autoritativo escuta IPv4 — evita ECONNREFUSED intermitente.
       '/ws': { target: 'ws://127.0.0.1:8787', ws: true },
       '/auth': { target: 'http://127.0.0.1:8787' },
+      '/guilds': { target: 'http://127.0.0.1:8787' }, // Guildas sincronizadas (Lucas, 2026-12-24)
       '/healthz': { target: 'http://127.0.0.1:8787' },
       '/readyz': { target: 'http://127.0.0.1:8787' },
       '/health/live': { target: 'http://127.0.0.1:8787' },
