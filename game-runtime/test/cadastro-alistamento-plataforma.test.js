@@ -38,7 +38,13 @@ test('cadastro: senha só como PBKDF2 com sal, nunca texto puro', async () => {
   assert.notEqual(hash, await hashPassword('senha-secreta', 'ffeeddccbbaa99887766554433221100'));
   const src = read('../src/game3d/platformEntry3d.js');
   assert.match(src, /PBKDF2/);
-  assert.doesNotMatch(src, /password:\s*input\.password|senha:\s*input/);
+  // Servidor sincronizado (2026-12-24): a senha só viaja no payload de
+  // /auth/register|login (TLS) dentro de syncServerAccount — nunca é
+  // gravada, logada ou enviada a rota de guilda.
+  const sync = src.slice(src.indexOf('async function syncServerAccount'), src.indexOf('function renderServerGuild'));
+  assert.match(sync, /\/auth\/register/); assert.match(sync, /\/auth\/login/);
+  assert.doesNotMatch(src.replace(sync, '').replace(/syncServerAccount\(\{[^}]*\}, '(?:login|register)'\)/g, ''), /password:\s*input\.password|senha:\s*input/);
+  assert.doesNotMatch(src, /localStorage\.setItem\([^)]*password|console\.[a-z]+\([^)]*password/);
 });
 
 test('entrada: abertura 7s pulável, neon, QG, EP555 e ponte CIGKV no shell leve', () => {
