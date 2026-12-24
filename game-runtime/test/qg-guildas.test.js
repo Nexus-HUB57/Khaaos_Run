@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyGuild, foundGuild, joinGuild, leaveGuild, expelFromGuild, guildCommandsVisible, guildRoleLabel, GUILD_PROFILES, GUILD_TOP_ROLE } from '../src/game3d/platformEntry3d.js';
+import { applyGuild, foundGuild, joinGuild, leaveGuild, expelFromGuild, guildCommandsVisible, guildRoleLabel, migrateLegacyGuild, GUILD_PROFILES, GUILD_TOP_ROLE } from '../src/game3d/platformEntry3d.js';
 const here = dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(resolve(here, '../index.html'), 'utf8');
 const guild = html.slice(html.indexOf('data-qg-panel="guild"'), html.indexOf('data-qg-panel="dados"'));
@@ -100,4 +100,33 @@ test('guildas: cliente sincroniza com servidor, economia segue gated', () => {
   assert.ok(!guild.includes('Aguardando servidor de guildas'), 'sem aguardando servidor como destino');
   const economy = guild.slice(guild.indexOf('qg-guild-economy'));
   assert.equal((economy.match(/disabled aria-disabled="true"/g) || []).length, 4, 'economia KRC segue gated');
+});
+
+test('guildas: migração legada posiciona fundador como Alto Líder', async () => {
+  // Lucas G100 2026-12-24: criou a guilda antes do cânone, gravada
+  // como "membro" sem perfil, Alto Líder vago. Guilda inexistente no
+  // servidor = fundada agora por ele, posto mais alto automático.
+  const calls = [];
+  const fetchFn = async (url, opts) => {
+    calls.push(`${opts.method} ${url}`);
+    if (url.endsWith('/guilds/join')) return { ok: false, status: 404, json: async () => ({ error: 'guild_not_found' }) };
+    return { ok: true, status: 200, json: async () => ({ guild: { name: 'Esquadrão Comandos BR', myRole: 'alto-lider' } }) };
+  };
+  const legacy = { guild: 'Esquadrão Comandos BR', guildRole: 'membro', guildProfile: null };
+  const guild = await migrateLegacyGuild(fetchFn, '', 'tok', legacy);
+  assert.equal(guild.myRole, 'alto-lider');
+  assert.deepEqual(calls, ['POST /guilds/join', 'POST /guilds']);
+  // guilda já existente no servidor: entra como membro, sem fundar por cima
+  const joinFetch = async () => ({ ok: true, status: 200, json: async () => ({ guild: { name: 'Legião KR', myRole: 'membro' } }) });
+  assert.equal((await migrateLegacyGuild(joinFetch, '', 'tok', { guild: 'Legião KR', guildRole: 'membro', guildProfile: null })).myRole, 'membro');
+  // fundador já marcado funde direto
+  const founderFetch = async (url) => { assert.ok(url.endsWith('/guilds')); return { ok: true, status: 200, json: async () => ({ guild: { myRole: 'alto-lider' } }) }; };
+  assert.equal((await migrateLegacyGuild(founderFetch, '', 'tok', { guild: 'X KR', guildRole: 'alto-lider', guildProfile: 'assalto' })).myRole, 'alto-lider');
+});
+test('guildas: sessão nasce sem sair/entrar — cartão de sincronização', () => {
+  for (const m of ['guildSyncCard','guildSyncPassword','guildSyncBtn','SINCRONIZAR GUILDA','Confirme sua senha uma única vez']) assert.ok(guild.includes(m), m);
+  const src = readFileSync(resolve(here, '../src/game3d/platformEntry3d.js'), 'utf8');
+  assert.ok(src.includes('hash !== account.passwordHash'), 'senha conferida no hash local antes de viajar');
+  assert.ok(!src.includes('saia e entre de novo para sincronizar as Guildas'), 'sem exigir sair/entrar manual');
+  assert.ok(src.includes('Servidor de guildas indisponível agora'), 'indisponibilidade nomeada');
 });
