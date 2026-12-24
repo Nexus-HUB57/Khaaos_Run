@@ -262,6 +262,15 @@ function sharedMaterials(scenarioId = null, q = {}) {
 }
 
 // ---------- item builders (cada um retorna um Group com pivô no chão) ----------
+// funde partes do mesmo material num mesh só (draws não explodem)
+function bakeGeo(geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
+  const m = new THREE.Matrix4().compose(
+    new THREE.Vector3(x, y, z),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)),
+    new THREE.Vector3(sx, sy, sz));
+  geo.applyMatrix4(m); return geo;
+}
+
 const BUILDERS = {
   tent(m, variant) {
     // C1 (escala humana): barraca militar 3,2×4,2 m, cumeeira a 2,4 m —
@@ -1040,42 +1049,38 @@ const BUILDERS = {
   palmtree(m) {
     // Palmeira de praia (Lucas 2026-12-24): tronco curvo anelado e coroa
     // de frondes arqueadas em 2 trechos — mesma gramática do campo
-    // (vegetation3d palm), nunca plano solto.
-    const g = new THREE.Group();
+    // (vegetation3d palm), nunca plano solto. Fundida: 2 draws.
+    const trunkParts = [], frondParts = [];
     let px = 0;
     for (let i = 0; i < 5; i++) {
       const t = i / 5;
-      const seg = new THREE.Mesh(
-        new THREE.CylinderGeometry(.085 - t * .025, .11 - t * .025, .62, 6), m.palmTrunk);
       px += t * .09;
-      seg.position.set(px, .3 + i * .56, 0);
-      seg.rotation.z = -.14 - t * .12;
-      seg.castShadow = true;
-      g.add(seg);
+      trunkParts.push(bakeGeo(
+        new THREE.CylinderGeometry(.085 - t * .025, .11 - t * .025, .62, 6),
+        px, .3 + i * .56, 0, 0, 0, -.14 - t * .12));
     }
     const topX = px + .12, topY = 3.05;
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + (i % 3) * .22;
       const dirX = Math.cos(a), dirZ = Math.sin(a);
       const lift = .55 + (i % 3) * .14;
-      const base = new THREE.Mesh(new THREE.ConeGeometry(.13, .85, 4, 1), m.palmFrond);
-      base.position.set(topX + dirX * .34, topY + Math.sin(lift) * .34, dirZ * .34);
-      base.rotation.set(-dirZ * (Math.PI / 2 - lift), 0, dirX * (Math.PI / 2 - lift));
-      base.scale.z = .35;
-      base.castShadow = true;
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(.08, .8, 4, 1), m.palmFrond);
+      frondParts.push(bakeGeo(new THREE.ConeGeometry(.13, .85, 4, 1),
+        topX + dirX * .34, topY + Math.sin(lift) * .34, dirZ * .34,
+        -dirZ * (Math.PI / 2 - lift), 0, dirX * (Math.PI / 2 - lift), 1, 1, .35));
       const droop = .65 + (i % 2) * .3;
-      tip.position.set(topX + dirX * .78, topY + .42 - Math.sin(droop) * .3, dirZ * .78);
-      tip.rotation.set(-dirZ * (Math.PI / 2 + droop), 0, dirX * (Math.PI / 2 + droop));
-      tip.scale.z = .32;
-      tip.castShadow = true;
-      g.add(base, tip);
+      frondParts.push(bakeGeo(new THREE.ConeGeometry(.08, .8, 4, 1),
+        topX + dirX * .78, topY + .42 - Math.sin(droop) * .3, dirZ * .78,
+        -dirZ * (Math.PI / 2 + droop), 0, dirX * (Math.PI / 2 + droop), 1, 1, .32));
     }
     for (let i = 0; i < 3; i++) {
-      const nut = new THREE.Mesh(new THREE.IcosahedronGeometry(.09, 0), m.palmTrunk);
-      nut.position.set(topX + Math.cos(i * 2.1) * .16, topY - .18, Math.sin(i * 2.1) * .16);
-      g.add(nut);
+      trunkParts.push(bakeGeo(new THREE.IcosahedronGeometry(.09, 0),
+        topX + Math.cos(i * 2.1) * .16, topY - .18, Math.sin(i * 2.1) * .16));
     }
+    const g = new THREE.Group();
+    const trunk = new THREE.Mesh(mergeGeoms(trunkParts), m.palmTrunk);
+    const crown = new THREE.Mesh(mergeGeoms(frondParts), m.palmFrond);
+    trunk.castShadow = crown.castShadow = true;
+    g.add(trunk, crown);
     return g;
   },
   prisonwall(m, variant = 0) {
@@ -1117,7 +1122,7 @@ const BUILDERS = {
     // segmentada em vértebras afilando, costelas em trechos cônicos com
     // alturas/inclinações irregulares, uma quebrada caída na areia,
     // crânio com mandíbula e ossos espalhados meio enterrados.
-    const g = new THREE.Group();
+    const boneParts = [];
     const ribSeg = (radius, tube, arc, sink) => {
       const parts = [];
       const SEGS = 5;
@@ -1133,9 +1138,7 @@ const BUILDERS = {
         seg.translate((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, 0);
         parts.push(seg);
       }
-      const rib = new THREE.Mesh(mergeGeoms(parts), m.bone); // 1 draw por costela
-      rib.castShadow = true;
-      return rib;
+      return mergeGeoms(parts);
     };
     const ribs = [
       { x: -1.15, r: .95, arc: .96, tilt: .1, sink: .12 },
@@ -1145,39 +1148,31 @@ const BUILDERS = {
       { x: 1.12, r: .6, arc: .62, tilt: .3, sink: .3 },    // resto afundando na areia
     ];
     for (const cfg of ribs) {
-      const rib = ribSeg(cfg.r, .075, cfg.arc, cfg.sink);
-      rib.position.set(cfg.x, .42, 0);
-      rib.rotation.y = Math.PI / 2;
-      rib.rotation.x = cfg.tilt;
-      g.add(rib);
+      boneParts.push(bakeGeo(ribSeg(cfg.r, .075, cfg.arc, cfg.sink),
+        cfg.x, .42, 0, cfg.tilt, Math.PI / 2, 0));
     }
     // vértebras: discos afilando ao longo da espinha curva
     for (let i = 0; i < 7; i++) {
       const t = i / 6;
-      const vert = new THREE.Mesh(
-        new THREE.CylinderGeometry(.13 - t * .06, .15 - t * .06, .16, 6), m.bone);
-      vert.rotation.z = Math.PI / 2;
-      vert.position.set(-1.35 + i * .42, .34 + Math.sin(t * Math.PI) * .14, (i % 2 ? .05 : -.05));
-      vert.castShadow = true;
-      g.add(vert);
+      boneParts.push(bakeGeo(
+        new THREE.CylinderGeometry(.13 - t * .06, .15 - t * .06, .16, 6),
+        -1.35 + i * .42, .34 + Math.sin(t * Math.PI) * .14, (i % 2 ? .05 : -.05),
+        0, 0, Math.PI / 2));
     }
     // crânio alongado + mandíbula caída ao lado
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(.34, 7, 5), m.bone);
-    skull.scale.set(1.5, .72, .9); skull.position.set(-1.85, .22, .25); skull.rotation.y = .4;
-    skull.castShadow = true;
-    const jaw = new THREE.Mesh(new THREE.BoxGeometry(.85, .09, .16), m.bone);
-    jaw.position.set(-1.7, .06, .72); jaw.rotation.y = .9; jaw.rotation.z = .06;
+    boneParts.push(bakeGeo(new THREE.SphereGeometry(.34, 7, 5),
+      -1.85, .22, .25, 0, .4, 0, 1.5, .72, .9));
+    boneParts.push(bakeGeo(new THREE.BoxGeometry(.85, .09, .16),
+      -1.7, .06, .72, 0, .9, .06));
     // costela caída na areia + ossos espalhados meio enterrados
-    const fallen = ribSeg(.7, .06, .8, 0);
-    fallen.position.set(.9, .1, .85); fallen.rotation.set(Math.PI / 2.25, .5, 0);
-    g.add(skull, jaw, fallen);
+    boneParts.push(bakeGeo(ribSeg(.7, .06, .8, 0), .9, .1, .85, Math.PI / 2.25, .5, 0));
     for (const [bx, bz, rot] of [[-.4, .95, .7], [.35, -0.85, 2.1], [1.5, -.4, 1.2]]) {
-      const boneBit = new THREE.Mesh(new THREE.CylinderGeometry(.045, .06, .55, 5), m.bone);
-      boneBit.rotation.set(Math.PI / 2, 0, rot);
-      boneBit.position.set(bx, .05, bz);
-      g.add(boneBit);
+      boneParts.push(bakeGeo(new THREE.CylinderGeometry(.045, .06, .55, 5),
+        bx, .05, bz, Math.PI / 2, 0, rot));
     }
-    return g;
+    const carcass = new THREE.Mesh(mergeGeoms(boneParts), m.bone); // 1 draw
+    carcass.castShadow = true;
+    return carcass;
   },
   shipwreck(m, variant = 0) {
     const g = new THREE.Group();
