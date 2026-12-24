@@ -1,6 +1,6 @@
-# Khaaos Run — pacote de nove instrumentais KTD (um aprovado, oito candidatos)
+# Khaaos Run — pacote de nove instrumentais KTD (cinco sincronizados, quatro candidatos)
 
-**Status editorial:** oito dos nove candidatos seguem aguardando revisão. Lucas Thomaz aprovou **Roots in the Dark** em 2026-12-14 como **Single 2** da sequência oficial de Priadus. Os instrumentais foram produzidos como composições originais inspiradas pela essência de KTD — perseverança, legado, boom-bap/old school, swing humano, bateria seca e baixo encorpado — sem intenção de reproduzir composições existentes.
+**Status editorial:** Lucas Thomaz aprovou **Roots in the Dark** em 2026-12-14 como **Single 2** da sequência oficial de Priadus. Em 2026-12-24, com o veredito "apenas Priadus está correto" e "Todos os áudios estão prontos só precisam ser sincronizados", os 4 instrumentais de mundo (Pressure Forged, Fireline Oath, Golden Dust and Steel, Voices Through Stone) foram sincronizados como faixa de abertura dos seus mundos, seguidos do Single 2. Os outros quatro (site, War’I/Bankhaaos, Zu candidato, marketing) seguem aguardando revisão. Os instrumentais foram produzidos como composições originais inspiradas pela essência de KTD — perseverança, legado, boom-bap/old school, swing humano, bateria seca e baixo encorpado — sem intenção de reproduzir composições existentes.
 
 ## Faixas
 
@@ -20,6 +20,6 @@ Todos os arquivos foram verificados como MP3 estéreo, 44,1 kHz, com duração a
 
 ## Situação de integração
 
-O pacote de nove candidatos é independente dos demais masters KTD. A playlist aprovada de Priadus substitui apenas a seleção ativa desse mundo: Single 1 `Violet Trace` (Prova 2) → Single 2 `Roots in the Dark` → Single 3 `Violet Trace` (Prova 1). Os outros oito instrumentais continuam no diretório público como candidatos e não foram promovidos aos slots do jogo. A implementação e os testes da sequência estão descritos em `Docs/Priadus_Official_Singles_Sequence_2026-12-14.md`; a branch de integração ainda depende de revisão/merge da PR.
+O pacote de nove candidatos é independente dos demais masters KTD. A playlist aprovada de Priadus substitui apenas a seleção ativa desse mundo: Single 1 `Violet Trace` (Prova 2) → Single 2 `Roots in the Dark` → Single 3 `Violet Trace` (Prova 1). Os 4 instrumentais de mundo foram promovidos à abertura dos slots em 2026-12-24; os demais continuam no diretório público como candidatos. A implementação e os testes da sequência estão descritos em `Docs/Priadus_Official_Singles_Sequence_2026-12-14.md`; a branch de integração ainda depende de revisão/merge da PR.
 
-Os outros oito candidatos permanecem pendentes de aprovação. A playlist de Priadus requer audição humana das transições e validação de reprodução no navegador/runtime antes de mesclar. Não sobrescrever masters aprovados nem presumir autorização para distribuição fora do jogo.
+Os outros quatro candidatos permanecem pendentes de aprovação. A playlist de Priadus requer audição humana das transições e validação de reprodução no navegador/runtime antes de mesclar. Não sobrescrever masters aprovados nem presumir autorização para distribuição fora do jogo.

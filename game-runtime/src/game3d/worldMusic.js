@@ -1,12 +1,19 @@
 // Khaaos Run — música por mundo (KTD — "Kháirus the Dragon").
 // Trilha do jogo: um slot por mundo, cada mundo com sua sequência de singles
-// (Priadus: três singles; CIGKV, Barburhen, Ckesalth e Arukheea: 1º single
-// oficial → 2º faixa sincronizada) + lobby, trem do Zu, ring final e
+// (Priadus: três singles; CIGKV, Barburhen, Ckesalth e Arukheea: faixa de
+// abertura do mundo → Single 2 sincronizado) + lobby, trem do Zu, ring final e
 // vitória — mapa-base aprovado em 2026-12-09; sequência de Priadus aprovada
 // em 2026-12-14; playlists oficiais por mundo aprovadas em 2026-12-16
 // (branch feat/playlist-oficial-por-mundo-v2, portadas em 2026-12-18 após o
 // veredito do Lucas: "a única que está correta é Priadus, as outras estão
-// com o Single 2 como único").
+// com o Single 2 como único"). Em 2026-12-24 o Lucas repetiu o veredito
+// ("apenas Priadus está correto") e completou: "Todos os áudios estão
+// prontos só precisam ser sincronizados". Auditoria desse dia: os 4 arquivos
+// Single 1 demo v1 nunca pousaram no repo (main, branches de playlist e
+// workspace conferidos), mas o instrumental de cada mundo já estava no repo
+// sem sincronização (pacote de nove candidatos, 2026-12-14). Sincronização:
+// esse instrumental abre a sequência dos 4 mundos e o Single 2 segue; quando
+// o demo v1 oficial pousar, ele assume a abertura no lugar do instrumental.
 // As faixas são arquivos LOCAIS do Lucas (subidos no Spotify como /local/...),
 // não faixas do catálogo — os .mp3 devem ser colocados em
 // public/assets/music/ (ver Docs/Musica_Por_Mundo_KTD.md e
@@ -38,10 +45,13 @@ export function musicDuckForSlot(slot) {
 }
 
 // Tabela canônica slot → faixa/playlist: 9 slots e 15 arquivos MP3 ativos
-// em public/assets/music/. Ordem por mundo (decisão do Lucas, 2026-12-16):
-// 1º single oficial (arquivo demo v1 enviado por ele), 2º faixa já
-// sincronizada ao jogo; Priadus tem o 3º single. Novos singles futuros
-// entram como níveis seguintes (ver manifestos *-official-single-sequence.json).
+// em public/assets/music/ — TODOS presentes no repo (guarda em teste:
+// requiredMusicFiles() ⊆ arquivos reais; playlist apontando p/ arquivo
+// ausente foi a causa do "Single 2 como único"). Ordem por mundo: abertura
+// sincronizada em 2026-12-24 (instrumental do mundo) → Single 2; Priadus
+// intacto com os 3 singles. O Single 1 demo v1 oficial (2026-12-16) segue
+// registrado nos manifestos *-official-single-sequence.json aguardando o
+// arquivo pousar — ao pousar, substitui a abertura.
 // Faixa da playlist que falhar ao carregar (arquivo ausente) é pulada para a
 // próxima — o slot só fica 'unavailable' se TODAS falharem.
 export const WORLD_MUSIC_SLOTS = Object.freeze({
@@ -49,16 +59,16 @@ export const WORLD_MUSIC_SLOTS = Object.freeze({
     file: 'lobby-six-names-rebuilt-soul.mp3', title: 'Six Names, Rebuilt Soul', label: 'LOBBY',
   }),
   CIGKV: Object.freeze({
-    file: 'cigkv-built-for-the-pressure-demo-v1.mp3', title: 'Built for the Pressure — Single 1', label: 'CIGKV',
+    file: 'cigkv-pressure-forged.mp3', title: 'Pressure Forged', label: 'CIGKV',
     tracks: Object.freeze([
-      Object.freeze({ file: 'cigkv-built-for-the-pressure-demo-v1.mp3', title: 'Built for the Pressure — Single 1' }),
+      Object.freeze({ file: 'cigkv-pressure-forged.mp3', title: 'Pressure Forged' }),
       Object.freeze({ file: 'cigkv-pressure-speaks.mp3', title: 'Pressure Speaks — Single 2' }),
     ]),
   }),
   Barburhen: Object.freeze({
-    file: 'barburhen-legacy-in-the-ruins-demo-v1.mp3', title: 'Legacy in the Ruins — Single 1', label: 'BARBURHEN',
+    file: 'barburhen-fireline-oath.mp3', title: 'Fireline Oath', label: 'BARBURHEN',
     tracks: Object.freeze([
-      Object.freeze({ file: 'barburhen-legacy-in-the-ruins-demo-v1.mp3', title: 'Legacy in the Ruins — Single 1' }),
+      Object.freeze({ file: 'barburhen-fireline-oath.mp3', title: 'Fireline Oath' }),
       Object.freeze({ file: 'barburhen-fire-in-the-flood.mp3', title: 'Fire in the Flood — Single 2' }),
     ]),
   }),
@@ -71,16 +81,16 @@ export const WORLD_MUSIC_SLOTS = Object.freeze({
     ]),
   }),
   Ckesalth: Object.freeze({
-    file: 'ckesalth-buried-not-broken-demo-v1.mp3', title: 'Buried Not Broken — Single 1', label: 'CKESALTH',
+    file: 'ckesalth-golden-dust-and-steel.mp3', title: 'Golden Dust and Steel', label: 'CKESALTH',
     tracks: Object.freeze([
-      Object.freeze({ file: 'ckesalth-buried-not-broken-demo-v1.mp3', title: 'Buried Not Broken — Single 1' }),
+      Object.freeze({ file: 'ckesalth-golden-dust-and-steel.mp3', title: 'Golden Dust and Steel' }),
       Object.freeze({ file: 'ckesalth-golden-scars.mp3', title: 'Golden Scars — Single 2' }),
     ]),
   }),
   Arukheea: Object.freeze({
-    file: 'arukheea-only-one-left-standing-demo-v1.mp3', title: 'Only One Left Standing — Single 1', label: 'ARUKHEEA',
+    file: 'arukheea-voices-through-stone.mp3', title: 'Voices Through Stone', label: 'ARUKHEEA',
     tracks: Object.freeze([
-      Object.freeze({ file: 'arukheea-only-one-left-standing-demo-v1.mp3', title: 'Only One Left Standing — Single 1' }),
+      Object.freeze({ file: 'arukheea-voices-through-stone.mp3', title: 'Voices Through Stone' }),
       Object.freeze({ file: 'arukheea-no-more-quiet-cries.mp3', title: 'No More Quiet Cries — Single 2' }),
     ]),
   }),
