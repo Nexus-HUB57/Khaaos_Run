@@ -89,14 +89,40 @@ export const WARBAG_KEY = 'KR_WARBAG_V1';
 export const QG_SETTINGS_KEY = 'KR_QG_SETTINGS_V1';
 export const SPECIALIZATIONS = Object.freeze(['assalto', 'reconhecimento', 'suporte', 'precisao']);
 export const GUILD_PROFILES = Object.freeze(['assalto', 'reconhecimento', 'suporte', 'precisao', 'mista']);
-export function applyGuild(account, name, profile = null) {
+// Lucas 2026-12-24 09:37 BRT: quem cria a guilda ocupa automaticamente
+// o posto mais alto (Alto Líder, 1º da hierarquia); estando em uma
+// guilda, Fundar/Entrar não aparecem — só voltam ao sair ou ser expulso.
+export const GUILD_TOP_ROLE = 'alto-lider';
+export const GUILD_MEMBER_ROLE = 'membro';
+export function guildRoleLabel(account) {
+  if (!account?.guild) return 'Sem Guilda';
+  return account.guildRole === GUILD_TOP_ROLE ? 'Alto Líder — posto mais alto (fundador)' : 'membro';
+}
+export function guildCommandsVisible(account) {
+  return !account?.guild;
+}
+function withGuild(account, name, profile, role) {
   const guild = String(name ?? '').trim().slice(0, 40);
-  if (!account || guild.length < 3) return account;
-  return { ...account, guild, guildProfile: GUILD_PROFILES.includes(profile) ? profile : (account.guildProfile || null) };
+  if (!account || account.guild || guild.length < 3) return account;
+  return { ...account, guild, guildRole: role, guildProfile: GUILD_PROFILES.includes(profile) ? profile : null };
+}
+export function foundGuild(account, name, profile = null) {
+  return withGuild(account, name, profile, GUILD_TOP_ROLE);
+}
+export function joinGuild(account, name) {
+  return withGuild(account, name, null, GUILD_MEMBER_ROLE);
+}
+export function applyGuild(account, name, profile = null) {
+  return withGuild(account, name, profile, GUILD_MEMBER_ROLE);
 }
 export function leaveGuild(account) {
   if (!account) return account;
-  return { ...account, guild: null, guildProfile: null };
+  return { ...account, guild: null, guildProfile: null, guildRole: null };
+}
+// Expulsão (servidor de guildas, frente futura) tem o mesmo efeito de
+// estado que sair: sem guilda, Fundar/Entrar voltam a aparecer.
+export function expelFromGuild(account) {
+  return leaveGuild(account);
 }
 export function chooseSpecialization(account, spec) {
   if (!account || !account.enlistedAt || !SPECIALIZATIONS.includes(spec)) return account;
@@ -220,6 +246,7 @@ export function createAccountRecord({ name, email, salt, passwordHash, now = Dat
     xp: 0,
     guild: null,
     guildProfile: null,
+    guildRole: null,
     specialization: null,
     enlistedAt: null,
     createdAt: now,
@@ -367,7 +394,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     if ($('#qgMenuName')) $('#qgMenuName').textContent = account.name;
     $('#qgRank').textContent = account.enlistedAt ? 'ZHEERS · EP555' : 'RECRUTA · ALISTAMENTO PENDENTE';
     $('#qgXp').textContent = String(account.xp ?? 0);
-    $('#qgGuild').textContent = account.guild || 'Sem Guilda';
+    $('#qgGuild').textContent = account.guild ? `${account.guild} · ${guildRoleLabel(account)}` : 'Sem Guilda';
     if ($('#qgHardSkill')) $('#qgHardSkill').textContent = account.specialization || '—';
     if ($('#qgAccountData')) $('#qgAccountData').textContent = `${account.name} · ${account.email} · ${account.enlistedAt ? 'Zheers alistado (EP555)' : 'Recruta, alistamento pendente'} · Accur/XP ${account.xp ?? 0}`;
     if ($('#qgRankText')) $('#qgRankText').textContent = `Accur/XP ${account.xp ?? 0} neste aparelho. Posição no Rank XP e ranking de guilda entram com o servidor — nenhum número é inventado aqui.`;
@@ -376,7 +403,12 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     if ($('#qgAccurBar')?.style) $('#qgAccurBar').style.width = `${Math.max(2, accur / 10)}%`;
     if ($('#qgVlBar')?.style) $('#qgVlBar').style.width = '100%';
     if ($('#qgVdBar')?.style) $('#qgVdBar').style.width = '60%';
-    if ($('#guildCurrent')) $('#guildCurrent').textContent = account.guild ? `Guilda atual: ${account.guild}${account.guildProfile ? ` · perfil ${account.guildProfile}` : ''} · Posição na Guilda: membro (local)` : 'Sem guilda neste aparelho.';
+    if ($('#guildCurrent')) $('#guildCurrent').textContent = account.guild ? `Guilda atual: ${account.guild}${account.guildProfile ? ` · perfil ${account.guildProfile}` : ''} · Posição na Guilda: ${guildRoleLabel(account)} (local)` : 'Sem guilda neste aparelho.';
+    const guildCmds = guildCommandsVisible(account);
+    $('#guildCreateCard')?.classList.toggle('hidden', !guildCmds);
+    $('#guildJoinCard')?.classList.toggle('hidden', !guildCmds);
+    $('#guildLeaveBtn')?.classList.toggle('hidden', guildCmds);
+    if ($('#guildTopOccupant')) $('#guildTopOccupant').textContent = account.guildRole === GUILD_TOP_ROLE ? `Você — ${account.name}, Alto Líder neste aparelho (fundador)` : 'Aguardando servidor de guildas';
     if ($('#guildMeta')) $('#guildMeta').textContent = account.guild ? `Membros: você neste aparelho (capacidade oficial 100) · Accur/XP seu ${account.xp ?? 0} · soma da guilda entra com o servidor.` : 'Até 100 membros · sem fogo amigo interno · ranking pela soma do Accur/XP dos membros.';
     if ($('#wariSpecCurrent')) $('#wariSpecCurrent').textContent = account.specialization ? `Hard Skill / Especialização Bélica: ${account.specialization}` : (account.enlistedAt ? 'Hard Skill / Especialização Bélica: escolha abaixo.' : 'Hard Skill / Especialização Bélica: conquistada após o alistamento EP555.');
     if ($('#bankStatus')) $('#bankStatus').textContent = bankStatusText(account);
@@ -676,21 +708,26 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   });
   renderArsenal();
   const saveAccount = () => storage.setItem(PLATFORM_ACCOUNT_KEY, JSON.stringify(account));
-  const guildAct = (name, profile, verb) => {
-    const before = account?.guild;
-    account = applyGuild(account, name, profile);
-    if (account?.guild && account.guild !== before) { saveAccount(); renderQg(); status('#guildStatus', `Você ${verb} a guilda ${account.guild} neste aparelho.`); }
-    else status('#guildStatus', account?.guild ? `Você já está na guilda ${account.guild}. Saia antes de trocar.` : 'Informe um nome de guilda com pelo menos 3 letras.');
+  const guildAct = (kind) => {
+    if (account?.guild) { status('#guildStatus', `Você já está na guilda ${account.guild} como ${guildRoleLabel(account)}. Saia antes de fundar ou entrar em outra.`); return; }
+    account = kind === 'found'
+      ? foundGuild(account, $('#guildName')?.value, $('#guildProfile')?.value)
+      : joinGuild(account, $('#guildJoinName')?.value);
+    if (!account?.guild) { status('#guildStatus', 'Informe um nome de guilda com pelo menos 3 letras.'); return; }
+    saveAccount(); renderQg();
+    status('#guildStatus', kind === 'found'
+      ? `Você fundou a guilda ${account.guild} e ocupa o posto mais alto: Alto Líder.`
+      : `Você entrou na guilda ${account.guild} como membro neste aparelho.`);
   };
-  $('#guildCreateBtn')?.addEventListener('click', () => guildAct($('#guildName')?.value, $('#guildProfile')?.value, 'fundou'));
-  $('#guildJoinBtn')?.addEventListener('click', () => guildAct($('#guildJoinName')?.value, null, 'entrou na'));
+  $('#guildCreateBtn')?.addEventListener('click', () => guildAct('found'));
+  $('#guildJoinBtn')?.addEventListener('click', () => guildAct('join'));
   let guildLeaveArmed = false;
   $('#guildLeaveBtn')?.addEventListener('click', () => {
     if (!account?.guild) { status('#guildStatus', 'Você não está em nenhuma guilda neste aparelho.'); return; }
     if (!guildLeaveArmed) { guildLeaveArmed = true; status('#guildStatus', `Toque de novo para confirmar a saída da guilda ${account.guild}.`); return; }
     guildLeaveArmed = false;
     account = leaveGuild(account); saveAccount(); renderQg();
-    status('#guildStatus', 'Você saiu da guilda neste aparelho.');
+    status('#guildStatus', 'Você saiu da guilda neste aparelho. Fundar Guilda e Entrar em Guilda voltaram.');
   });
   $('#warbagSaveBtn')?.addEventListener('click', () => {
     packback = normalizeWarBag({ armory: $('#warbagArmory')?.value, safe: $('#warbagSafe')?.value, life: $('#warbagLife')?.value });

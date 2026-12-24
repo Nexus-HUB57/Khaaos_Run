@@ -104,3 +104,24 @@ Guarda nova no e2e `qg-wari-oficial`: toque real
 inferior em retrato 360×800, exigindo o painel da Guilda dentro da
 tela — vermelha antes, verde depois. Veredito final continua sendo
 o dedo do Lucas no G100 com BUILD novo confirmado no F3.
+
+## Correção — fundador no posto mais alto, comandos só fora de guilda (Lucas 2026-12-24 09:37 BRT)
+Lucas julgou no G100, com screenshots: "Quando eu crio uma Guilda
+automaticamente eu ocupo o posto mais alto ... ao estar em uma Guilda
+não deve aparecer a opção 'Fundar Guilda' ou 'Entrar em Guilda' ...
+apenas se eu sou expulso ou saio da Guilda volto a acessar estes
+comandos". Causa: fundar e entrar usavam a mesma função sem posto
+gravado, a tela exibia sempre "membro (local)" e os cartões
+Fundar/Entrar ficavam sempre visíveis — inclusive era possível trocar
+de guilda direto, sem sair. Correção: fundar grava
+`guildRole: 'alto-lider'` e a tela mostra "Alto Líder — posto mais
+alto (fundador)", inclusive no quadro da hierarquia; entrar grava
+`guildRole: 'membro'`; estando em guilda os cartões Fundar/Entrar
+somem e fundar/entrar não trocam a guilda; sair (2 toques) ou ser
+expulso limpa guilda/perfil/posto e os comandos voltam. Guilda legada
+sem posto gravado não ganha posto inventado: segue "membro" e os
+comandos somem até sair. Expulsão real depende do servidor de
+guildas; o estado local já trata sair/expulso igual. Guardas: unit
+`qg-guildas` (fundador/membro/sair/expulso/legado) e e2e
+`qg-wari-oficial` (cartões visíveis → fundar → somem com Alto Líder →
+sair → voltam). Veredito final: Lucas no G100 após merge + deploy.

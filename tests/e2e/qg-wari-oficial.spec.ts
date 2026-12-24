@@ -137,14 +137,26 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   expect(bannerOk).toBe(true);
   await page.fill("#guildName", "Legião KR");
   await page.selectOption("#guildProfile", "precisao");
+  await expect(page.locator("#guildCreateCard")).toBeVisible();
+  await expect(page.locator("#guildJoinCard")).toBeVisible();
   await domClick(page, "#guildCreateBtn");
   await expect(page.locator("#guildCurrent")).toContainText("Legião KR");
   await expect(page.locator("#guildCurrent")).toContainText("precisao");
+  // Lucas 2026-12-24: fundador = posto mais alto; em guilda,
+  // Fundar/Entrar somem da tela (paisagem e retrato usam o mesmo render)
+  await expect(page.locator("#guildCurrent")).toContainText("Alto Líder — posto mais alto (fundador)");
+  await expect(page.locator("#guildTopOccupant")).toContainText("Alto Líder neste aparelho (fundador)");
+  await expect(page.locator("#guildCreateCard")).toBeHidden();
+  await expect(page.locator("#guildJoinCard")).toBeHidden();
+  await expect(page.locator("#guildLeaveBtn")).toBeVisible();
   await page.screenshot({ path: "test-results/qg-guildas-paisagem.png", fullPage: true });
   await domClick(page, "#guildLeaveBtn");
   await expect(page.locator("#guildStatus")).toContainText("confirma");
   await domClick(page, "#guildLeaveBtn");
   await expect(page.locator("#guildCurrent")).toContainText("Sem guilda");
+  // saiu: Fundar/Entrar voltam
+  await expect(page.locator("#guildCreateCard")).toBeVisible();
+  await expect(page.locator("#guildJoinCard")).toBeVisible();
   // volta ao Arsenal e screenshot do arranjo oficial (paisagem)
   await domClick(page, '[data-qg-card="wari"]');
   await expect(page.locator('[data-qg-panel="wari"]')).toBeVisible();
