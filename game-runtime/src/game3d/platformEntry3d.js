@@ -73,17 +73,70 @@ export const WARI_LOCKED_SLOTS = Object.freeze([
 export function arsenalItem(id) {
   return WARI_ARSENAL.find((i) => i.id === id) || WARI_LOCKED_SLOTS.find((i) => i.id === id) || null;
 }
-// Enviar item do Arsenal para a PackBack Tática: troca o slot do pack
-// correspondente, preservando os demais. Item travado não entra.
-export function packbackWithItem(bag, itemId) {
+// PackBack/Warbag (Lucas, 2026-12-24 12:50 -03): não é uma seleção por
+// segmento. É uma grade de espaços — o jogador leva quantas armas,
+// acessórios e itens quiser até encher os espaços, e cada item distinto
+// ocupa UM espaço independente da quantidade (20 bandagens = 1 espaço;
+// escopeta + fuzil + pistola = 3 espaços). Regramento dos espaços
+// (Lucas, 2026-12-24 12:51 -03: rever a regra, Packbag é item inicial
+// do jogador): a PackBack inicial tem 5 espaços — "mochila leve
+// PackBack de 5 slots" (shared/character-studio.ts), regra citada em
+// docs/AUDITORIA_WARI como documentada e ainda não implementada.
+// Divergências nomeadas, não misturadas: servidor usa capacidade/peso
+// 50→150 pontos (server/game/loadout.ts) e a Mochila Tática da Forja
+// soma +20 de capacidade — outra régua, frente do servidor. A faca
+// nível 1 é item inicial, vai no
+// coldre e não ocupa espaço da PackBack.
+export const PACKBACK_SPACES = 5;
+export const HOLSTER_KNIFE = Object.freeze({
+  id: 'faca-nivel-1', name: 'Faca Nível 1',
+  type: 'TYPE: Item inicial · Coldre',
+  desc: 'Item inicial do Zheers, carregada no coldre. Não ocupa espaço da PackBack.',
+});
+export function packbackSpacesUsed(bag) {
+  return normalizeWarBag(bag).items.length;
+}
+export function packbackHasItem(bag, itemId) {
+  return normalizeWarBag(bag).items.some((entry) => entry.id === itemId);
+}
+// Enviar item do Arsenal para a PackBack: item novo ocupa 1 espaço;
+// item já presente só soma quantidade no mesmo espaço (stack).
+// Grade cheia recusa item novo sem expulsar nada. Travado não entra.
+export function packbackWithItem(bag, itemId, qty = 1) {
   const item = arsenalItem(itemId);
   const current = normalizeWarBag(bag);
   if (!item || !item.pack) return current;
-  return normalizeWarBag({ ...current, [item.pack]: item.id });
+  const amount = Math.max(1, Math.min(99, Math.floor(Number(qty) || 1)));
+  const existing = current.items.find((entry) => entry.id === item.id);
+  if (existing) {
+    return normalizeWarBag({ items: current.items.map((entry) => (
+      entry.id === item.id ? { id: entry.id, qty: Math.min(99, entry.qty + amount) } : entry
+    )) });
+  }
+  if (current.items.length >= PACKBACK_SPACES) return current;
+  return normalizeWarBag({ items: [...current.items, { id: item.id, qty: amount }] });
+}
+export function packbackWithoutItem(bag, itemId) {
+  const current = normalizeWarBag(bag);
+  return normalizeWarBag({ items: current.items.filter((entry) => entry.id !== itemId) });
+}
+export function packbackWithQty(bag, itemId, qty) {
+  const current = normalizeWarBag(bag);
+  const amount = Math.floor(Number(qty) || 0);
+  if (amount <= 0) return packbackWithoutItem(current, itemId);
+  return normalizeWarBag({ items: current.items.map((entry) => (
+    entry.id === itemId ? { id: entry.id, qty: Math.min(99, amount) } : entry
+  )) });
 }
 export function packbackSummary(bag) {
   const b = normalizeWarBag(bag);
-  return ['armory', 'safe', 'life'].map((pack) => arsenalItem(b[pack])?.name || b[pack]).join(' · ');
+  const parts = b.items.map((entry) => {
+    const name = arsenalItem(entry.id)?.name || entry.id;
+    return entry.qty > 1 ? `${name} ×${entry.qty}` : name;
+  });
+  return `${b.items.length}/${PACKBACK_SPACES} espaços`
+    + (parts.length ? `: ${parts.join(' · ')}` : ' — PackBack vazia')
+    + ` · ${HOLSTER_KNIFE.name} no coldre (sem espaço)`;
 }
 export const WARBAG_KEY = 'KR_WARBAG_V1';
 export const QG_SETTINGS_KEY = 'KR_QG_SETTINGS_V1';
@@ -128,13 +181,24 @@ export function chooseSpecialization(account, spec) {
   if (!account || !account.enlistedAt || !SPECIALIZATIONS.includes(spec)) return account;
   return { ...account, specialization: spec };
 }
+// Formato atual: { items: [{ id, qty }] } — 1 espaço por item distinto.
+// Migra o formato antigo de um item por segmento ({armory,safe,life})
+// sem perder a seleção salva no aparelho. Desconhecido/travado cai fora,
+// duplicado soma no mesmo espaço, grade corta em PACKBACK_SPACES.
 export function normalizeWarBag(raw) {
-  const pick = (v, allowed) => (allowed.includes(v) ? v : allowed[0]);
-  return {
-    armory: pick(raw?.armory, ['pistola', 'rifle', 'escopeta']),
-    safe: pick(raw?.safe, ['kit', 'bandagem', 'adrenalina']),
-    life: pick(raw?.life, ['agua', 'racao', 'energetico']),
-  };
+  const entries = Array.isArray(raw?.items)
+    ? raw.items
+    : [raw?.armory, raw?.safe, raw?.life].filter(Boolean).map((id) => ({ id, qty: 1 }));
+  const byId = new Map();
+  for (const entry of entries) {
+    const item = arsenalItem(entry?.id);
+    if (!item || !item.pack) continue;
+    const qty = Math.max(1, Math.min(99, Math.floor(Number(entry?.qty) || 1)));
+    const prev = byId.get(item.id);
+    if (prev) prev.qty = Math.min(99, prev.qty + qty);
+    else if (byId.size < PACKBACK_SPACES) byId.set(item.id, { id: item.id, qty });
+  }
+  return { items: [...byId.values()] };
 }
 export function bankStatusText(account) {
   return `Bankhaaos de ${account?.name || 'Zheers'} — cofre da KRC, moeda exclusiva do Khaaos Run.`;
@@ -630,12 +694,68 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   // Arsenal do War'I → PackBack Tática: grade de itens com detalhe;
   // tocar num item mostra a descrição, enviar grava o slot do pack.
   let packback = normalizeWarBag(readJson(storage, WARBAG_KEY));
-  let selectedItemId = packback.armory;
+  let selectedItemId = packback.items[0]?.id || 'pistola';
+  const savePackback = () => storage.setItem(WARBAG_KEY, JSON.stringify(packback));
   const renderPackback = () => {
-    if ($('#warbagArmory')) $('#warbagArmory').value = packback.armory;
-    if ($('#warbagSafe')) $('#warbagSafe').value = packback.safe;
-    if ($('#warbagLife')) $('#warbagLife').value = packback.life;
     if ($('#packbackSummary')) $('#packbackSummary').textContent = `PackBack Tática: ${packbackSummary(packback)}`;
+    const grid = $('#packbackGrid');
+    if (!grid || !doc.createElement) return;
+    grid.textContent = '';
+    // Grade de espaços: item distinto = 1 espaço, quantidade empilha.
+    for (let slot = 0; slot < PACKBACK_SPACES; slot += 1) {
+      const entry = packback.items[slot];
+      const cell = doc.createElement('div');
+      cell.className = 'qg-packback-slot' + (entry ? ' filled' : ' empty');
+      if (!entry) { cell.textContent = 'Espaço livre'; grid.appendChild?.(cell); continue; }
+      const item = arsenalItem(entry.id);
+      const label = doc.createElement('span');
+      label.className = 'qg-packback-slot-name';
+      label.textContent = entry.qty > 1 ? `${item.name} ×${entry.qty}` : item.name;
+      cell.appendChild?.(label);
+      const controls = doc.createElement('span');
+      controls.className = 'qg-packback-qty';
+      for (const [delta, glyph, aria] of [[-1, '−', 'Diminuir quantidade'], [1, '+', 'Aumentar quantidade']]) {
+        const btn = doc.createElement('button');
+        btn.type = 'button'; btn.textContent = glyph;
+        btn.setAttribute?.('aria-label', `${aria} de ${item.name}`);
+        btn.addEventListener('click', () => {
+          packback = packbackWithQty(packback, entry.id, entry.qty + delta);
+          savePackback(); renderArsenal();
+        });
+        controls.appendChild?.(btn);
+      }
+      const remove = doc.createElement('button');
+      remove.type = 'button'; remove.textContent = 'RETIRAR';
+      remove.setAttribute?.('aria-label', `Retirar ${item.name} da PackBack`);
+      remove.addEventListener('click', () => {
+        packback = packbackWithoutItem(packback, entry.id);
+        savePackback(); renderArsenal();
+        status('#warbagStatus', `${item.name} retirado. PackBack: ${packbackSummary(packback)}.`);
+      });
+      controls.appendChild?.(remove);
+      cell.appendChild?.(controls);
+      grid.appendChild?.(cell);
+    }
+    // Itens do Arsenal fora da grade: toque adiciona (1 espaço).
+    const picker = $('#packbackPicker');
+    if (picker) {
+      picker.textContent = '';
+      for (const item of WARI_ARSENAL) {
+        if (packbackHasItem(packback, item.id)) continue;
+        const btn = doc.createElement('button');
+        btn.type = 'button'; btn.className = 'qg-packback-add';
+        btn.textContent = `+ ${item.name}`;
+        btn.addEventListener('click', () => {
+          const before = packbackSpacesUsed(packback);
+          packback = packbackWithItem(packback, item.id);
+          savePackback(); renderArsenal();
+          status('#warbagStatus', packbackSpacesUsed(packback) > before
+            ? `${item.name} na PackBack. ${packbackSummary(packback)}.`
+            : `PackBack cheia: ${PACKBACK_SPACES} espaços ocupados. Retire um item antes.`);
+        });
+        picker.appendChild?.(btn);
+      }
+    }
   };
   const renderArsenal = () => {
     const grid = $('#wariGrid');
@@ -651,7 +771,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       btn.className = 'qg-arsenal-cell'
         + (item.locked ? ' locked' : '')
         + (item.id === selectedItemId ? ' selected' : '')
-        + (!item.locked && packback[item.pack] === item.id ? ' in-pack' : '');
+        + (!item.locked && packbackHasItem(packback, item.id) ? ' in-pack' : '');
       btn.dataset.itemId = item.id;
       btn.setAttribute?.('role', 'option');
       btn.setAttribute?.('aria-selected', item.id === selectedItemId ? 'true' : 'false');
@@ -692,7 +812,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       if (send) {
         send.disabled = !item.pack;
         send.textContent = item.pack
-          ? (packback[item.pack] === item.id ? 'JÁ ESTÁ NA PACKBACK TÁTICA' : 'ENVIAR PARA A PACKBACK TÁTICA')
+          ? (packbackHasItem(packback, item.id) ? 'NA PACKBACK — RETIRAR' : 'ENVIAR PARA A PACKBACK TÁTICA')
           : 'SLOT AINDA VAZIO — PILHAGEM / FORJA';
       }
     }
@@ -701,10 +821,18 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   $('#wariToPackBtn')?.addEventListener('click', () => {
     const item = arsenalItem(selectedItemId);
     if (!item?.pack) { status('#wariStatus', 'Este slot do Arsenal ainda está vazio: pilhagem e Forja abastecem depois.'); return; }
+    if (packbackHasItem(packback, selectedItemId)) {
+      packback = packbackWithoutItem(packback, selectedItemId);
+      savePackback(); renderArsenal();
+      status('#wariStatus', `${item.name} retirado da PackBack Tática. PackBack: ${packbackSummary(packback)}.`);
+      return;
+    }
+    const before = packbackSpacesUsed(packback);
     packback = packbackWithItem(packback, selectedItemId);
-    storage.setItem(WARBAG_KEY, JSON.stringify(packback));
-    renderArsenal();
-    status('#wariStatus', `${item.name} na PackBack Tática. PackBack: ${packbackSummary(packback)}.`);
+    savePackback(); renderArsenal();
+    status('#wariStatus', packbackSpacesUsed(packback) > before
+      ? `${item.name} na PackBack Tática. PackBack: ${packbackSummary(packback)}.`
+      : `PackBack cheia: ${PACKBACK_SPACES} espaços ocupados. Retire um item antes.`);
   });
   renderArsenal();
   const saveAccount = () => storage.setItem(PLATFORM_ACCOUNT_KEY, JSON.stringify(account));
@@ -730,8 +858,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     status('#guildStatus', 'Você saiu da guilda neste aparelho. Fundar Guilda e Entrar em Guilda voltaram.');
   });
   $('#warbagSaveBtn')?.addEventListener('click', () => {
-    packback = normalizeWarBag({ armory: $('#warbagArmory')?.value, safe: $('#warbagSafe')?.value, life: $('#warbagLife')?.value });
-    storage.setItem(WARBAG_KEY, JSON.stringify(packback));
+    savePackback();
     renderArsenal();
     status('#warbagStatus', `PackBack Tática pronta para o ring: ${packbackSummary(packback)}.`);
   });

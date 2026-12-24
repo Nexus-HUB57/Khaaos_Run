@@ -379,11 +379,12 @@
             </div>
             <div class="qg-panel hidden" data-qg-panel="warbag">
               <h3>PackBack Tática — o que vai para o ring</h3>
-              <p>Itens selecionados do Arsenal do War'I para levar à batalha. Armorypack, Safepack e Lifepack. Nesta fase a PackBack fica salva neste aparelho; ligar ao loadout do ring é a próxima frente, sem promessa escondida.</p>
+              <p>A PackBack é item inicial do jogador, com 5 espaços. Leve quantas armas, acessórios e itens quiser até encher os espaços: cada item distinto ocupa 1 espaço, independente da quantidade — 20 bandagens ocupam 1 espaço, escopeta + fuzil + pistola ocupam 3. Nesta fase a PackBack fica salva neste aparelho; ligar ao loadout do ring é a próxima frente, sem promessa escondida.</p>
+              <div class="qg-packback-holster"><strong>Faca Nível 1</strong><span>Item inicial, carregada no coldre — não ocupa espaço da PackBack.</span></div>
               <div id="packbackSummary" class="qg-packback-summary"></div>
-              <label>Armorypack<select id="warbagArmory"><option value="pistola">Pistola 9MM</option><option value="rifle">Rifle de Assalto</option><option value="escopeta">Escopeta de Trincheira</option></select></label>
-              <label>Safepack<select id="warbagSafe"><option value="kit">Kit Médico</option><option value="bandagem">Bandagem de Campo</option><option value="adrenalina">Adrenalina</option></select></label>
-              <label>Lifepack<select id="warbagLife"><option value="agua">Água</option><option value="racao">Ração de Campanha</option><option value="energetico">Energético</option></select></label>
+              <div id="packbackGrid" class="qg-packback-grid" aria-label="Espaços da PackBack"></div>
+              <h4>Adicionar do Arsenal</h4>
+              <div id="packbackPicker" class="qg-packback-picker"></div>
               <div class="modal-actions"><button id="warbagSaveBtn" class="primary-btn" type="button">SALVAR PACKBACK</button><button class="ghost-btn" type="button" data-qg-back>VOLTAR AO ARSENAL</button></div>
               <small id="warbagStatus" class="platform-status" aria-live="polite"></small>
             </div>
