@@ -24,6 +24,7 @@ import { createDependencyHealth, summarize } from './health.js';
 import { regionLoads, recommend, SCALE_DEFAULTS } from './autoscale.js';
 import { createObservability, traceHttpHandler, formatTraceparent } from './obs.js';
 import { createPojService, PojError } from './poj.js';
+import { GuildService, GuildError } from './guilds.js';
 import { collectUe58Status, setRepoSecrets, createRunnerRegistrationToken, triggerInfraSmoke } from './ue58unblock.js'; // Fase 39 — desbloqueio UE5.8/EAC pelo /admin
 // Fase 14 — pipeline de espectador no game node (/ws/spectator + métricas /admin)
 import { SpectatorPipeline } from './spectator.js';
@@ -68,6 +69,7 @@ export function createAuthoritativeServer({
   readyGate,
   obs,
   poj,
+  guilds,
   distributed, // M3 — camada distribuída injetável (testes/staging)
   eos, // M4 — ponte EOS nativa injetável (testes: config de teste explícita)
   ue58, // Fase 39 — desbloqueio UE5.8/EAC injetável (testes: fetchImpl/repo/token stubs)
@@ -148,6 +150,10 @@ export function createAuthoritativeServer({
   // Fase 12 — recebe a economia REAL: vereditos da Corte Marcial movem KRC no
   // ledger (prêmio/multa idempotentes por caso).
   const pojService = poj || createPojService({ economy: economyService });
+  // Guildas sincronizadas (Lucas, 2026-12-24): fonte da verdade no
+  // servidor — conta, membros, hierarquia, ranking XP, trincheiras,
+  // chat e mural. Economia KRC da guilda segue gated (compliance).
+  const guildService = guilds || new GuildService();
   // Fase 14 — transmissão de espectadores no próprio game node: o cliente 3D
   // conecta em same-origin /ws/spectator (dev proxy /ws → :8787; produção é o
   // CMD da imagem). Sem plateia, custo zero — timers só existem por sala ocupada.
@@ -185,6 +191,15 @@ export function createAuthoritativeServer({
       }
     } catch (error) {
       observability.recordLog({ level: 'warn', event: 'poj.match_report_failed', fields: { matchId, error: String(error?.message || error) } });
+    }
+    // Guildas: XP real da partida entra no perfil do servidor
+    // (idempotente por matchId+user) e alimenta o ranking da guilda.
+    // Cliente nunca envia XP; falha aqui nunca derruba a partida.
+    for (const r of results ?? []) {
+      const userId = actorById.get(r.id)?.sub;
+      if (userId && Number(r.xp) > 0) {
+        void guildService.grantXp(userId, r.xp, `match:${matchId}:${userId}`).catch(() => {});
+      }
     }
   };
   // Saúde real das dependências: sondas com latência medida (SELECT 1 / PING)
@@ -369,6 +384,20 @@ export function createAuthoritativeServer({
     const trace = req.trace || null;
     const traceHeader = trace ? { traceparent: formatTraceparent({ traceId: trace.traceId, spanId: trace.spanId, sampled: trace.sampled }) } : null;
     try {
+      // CORS restrito à plataforma (client estático em outra origem):
+      // só origens nomeadas; token vai em Authorization, sem cookie.
+      const corsOrigins = new Set(String(process.env.KR_CORS_ORIGINS || 'https://gcodegames.top,https://www.gcodegames.top').split(',').map((o) => o.trim()).filter(Boolean));
+      const origin = req.headers.origin;
+      const corsHeaders = origin && corsOrigins.has(origin)
+        ? { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS', vary: 'Origin' }
+        : {};
+      const sendJson = (status, payload) => {
+        res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...corsHeaders, ...(traceHeader || {}) });
+        res.end(JSON.stringify(payload));
+      };
+      if (req.method === 'OPTIONS' && (url.pathname.startsWith('/guilds') || url.pathname.startsWith('/auth/'))) {
+        res.writeHead(204, corsHeaders); res.end(); return;
+      }
       if (req.method === 'GET' && (url.pathname === '/healthz' || url.pathname === '/health/live')) {
         const roomList = [...rooms.values()];
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...(traceHeader || {}) });
@@ -459,12 +488,32 @@ export function createAuthoritativeServer({
         res.end(`${lines.join('\n')}\n`);
         return;
       }
+      if (req.method === 'POST' && url.pathname === '/auth/register') {
+        const ip = req.socket.remoteAddress || 'unknown';
+        const allowed = await allowOrOpen(limiter, `register:${ip}`);
+        if (!allowed.allowed) { sendJson(429, { error: 'rate_limited' }); return; }
+        const body = await jsonBody(req);
+        try {
+          const user = await guildService.register(body);
+          const session = identity.issueForUser(user);
+          audit.record({ actor: user.username, action: 'auth.register', outcome: 'allow' });
+          sendJson(201, session);
+        } catch (error) {
+          const code = error instanceof GuildError ? error.code : 'register_failed';
+          audit.record({ actor: body.email || 'unknown', action: 'auth.register', outcome: 'deny', detail: { code } });
+          sendJson(error instanceof GuildError ? error.status : 400, { error: code });
+        }
+        return;
+      }
       if (req.method === 'POST' && url.pathname === '/auth/login') {
         const ip = req.socket.remoteAddress || 'unknown';
         const allowed = await allowOrOpen(limiter, `login:${ip}`);
         if (!allowed.allowed) { res.writeHead(429); res.end(JSON.stringify({ error: 'rate_limited' })); return; }
         const body = await jsonBody(req);
-        const logged = identity.login(body.username, body.password);
+        const logged = identity.login(body.username, body.password)
+          || await guildService.login(body.email || body.username, body.password)
+            .then((user) => (user ? identity.issueForUser(user) : null))
+            .catch(() => null);
         if (!logged) {
           metrics.authFailures++;
           audit.record({ actor: body.username || 'unknown', action: 'auth.login', outcome: 'deny', detail: { via: 'password' } });
@@ -540,6 +589,38 @@ export function createAuthoritativeServer({
           metrics.authFailures++;
           res.writeHead(502, { 'content-type': 'application/json' });
           res.end(JSON.stringify({ error: 'oidc_exchange_failed', detail: error?.message }));
+        }
+        return;
+      }
+      // ─── Guildas sincronizadas ─────────────────────────────────────────
+      // Toda rota exige token; ator vem SEMPRE do token, nunca do corpo.
+      if (url.pathname === '/guilds' || url.pathname.startsWith('/guilds/')) {
+        const actor = identityFor(req);
+        if (!actor || actor.sub === 'legacy') { sendJson(401, { error: 'unauthorized' }); return; }
+        try {
+          const body = req.method === 'POST' ? await jsonBody(req) : {};
+          let out = null;
+          if (req.method === 'GET' && url.pathname === '/guilds/me') out = await guildService.me(actor);
+          else if (req.method === 'GET' && url.pathname === '/guilds') out = await guildService.list(actor);
+          else if (req.method === 'POST' && url.pathname === '/guilds') out = await guildService.found(actor, body);
+          else if (req.method === 'POST' && url.pathname === '/guilds/join') out = await guildService.join(actor, body);
+          else if (req.method === 'POST' && /^\/guilds\/[^/]+\/join$/.test(url.pathname)) out = await guildService.join(actor, { ...body, guildId: decodeURIComponent(url.pathname.split('/')[2]) });
+          else if (req.method === 'POST' && url.pathname === '/guilds/me/leave') out = await guildService.leave(actor);
+          else if (req.method === 'POST' && url.pathname === '/guilds/me/expel') out = await guildService.expel(actor, body);
+          else if (req.method === 'POST' && url.pathname === '/guilds/me/appoint') out = await guildService.appoint(actor, body);
+          else if (req.method === 'POST' && url.pathname === '/guilds/me/trenches') out = await guildService.trenches(actor, body);
+          else if (req.method === 'POST' && url.pathname === '/guilds/me/allies') out = await guildService.ally(actor, body);
+          else if (req.method === 'GET' && url.pathname === '/guilds/me/chat') out = await guildService.chatList(actor, { guildId: url.searchParams.get('guildId') || undefined, limit: url.searchParams.get('limit') });
+          else if (req.method === 'POST' && url.pathname === '/guilds/me/chat') out = await guildService.chatPost(actor, body);
+          else if (req.method === 'GET' && url.pathname === '/guilds/me/mural') out = await guildService.muralList(actor);
+          else if (req.method === 'POST' && url.pathname === '/guilds/me/mural') out = await guildService.muralPost(actor, body);
+          if (!out) { sendJson(404, { error: 'not_found' }); return; }
+          if (req.method === 'POST') audit.record({ actor: actor.username, action: `guilds${url.pathname.replace('/guilds', '') || '.found'}`, outcome: 'allow' });
+          sendJson(req.method === 'POST' && url.pathname === '/guilds' ? 201 : 200, out);
+        } catch (error) {
+          const code = error instanceof GuildError ? error.code : 'guild_error';
+          audit.record({ actor: actor.username, action: 'guilds', resource: url.pathname, outcome: 'deny', detail: { code } });
+          sendJson(error instanceof GuildError ? error.status : 400, { error: code });
         }
         return;
       }
@@ -1313,6 +1394,7 @@ export function createAuthoritativeServer({
     eos: eosBridge, // M4 — ponte EOS nativa exposta p/ testes/operação
     spectator: spectatorPipeline, // Fase 14 — pipeline da transmissão exposto p/ testes/operação
     economy: economyService,
+    guilds: guildService,
     tls: tlsConfig, oidc: oidcClient, audit, health: healthMonitor,
     obs: observability,
     close: async () => {
@@ -1324,6 +1406,7 @@ export function createAuthoritativeServer({
       spectatorPipeline.destroy(); // Fase 14 — encerra timers/clients da transmissão
       for (const client of clients.values()) client.ws.close();
       await new Promise((resolve) => server.close(resolve));
+      await guildService.close?.().catch(() => {});
       await durable.close?.();
       await selectedRateStore.close?.();
       await observability.exporter?.close?.();
