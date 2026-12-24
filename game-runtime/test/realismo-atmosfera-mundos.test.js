@@ -60,17 +60,18 @@ test('cânone: dia claro sem estrela, porto encoberto sem halo laranja, deserto 
   // Errata P1 opção A: CIGKV é DIA CLARO — estrela de dia é defeito.
   assert.equal(atmosphereProfile('CIGKV').starVisibility, 0, 'CIGKV sem estrelas de dia');
   assert.equal(atmosphereProfile('Ckesalth').starVisibility, 0, 'Ckesalth meio-dia sem estrelas');
-  assert.equal(atmosphereProfile('Arukheea').starVisibility, 0, 'Arukheea encoberto sem estrelas');
+  assert.equal(atmosphereProfile('Arukheea').starVisibility, 0, 'Arukheea praia de dia sem estrelas');
   // Priadus é o entardecer fechado: único com estrela vespertina.
   assert.ok(atmosphereProfile('Priadus').starVisibility > 0, 'Priadus mantém estrela do entardecer');
-  // Errata p.38: Arukheea é porto cinza — o halo mais apagado do jogo.
-  const halos = WORLDS.map((id) => atmosphereProfile(id).sunHaloStrength);
-  assert.equal(Math.min(...halos), atmosphereProfile('Arukheea').sunHaloStrength, 'Arukheea: halo mínimo');
+  // Lucas 2026-12-24: Arukheea é praia de céu azul — halo de sol de dia,
+  // não mais o apagado do porto cinza.
+  assert.ok(atmosphereProfile('Arukheea').sunHaloStrength > atmosphereProfile('Barburhen').sunHaloStrength,
+    'Arukheea praia: halo de sol acima do nublado de Barburhen');
   // Ckesalth meio-dia: o calor tremeluzindo é a assinatura — halo máximo.
-  assert.equal(Math.max(...halos), atmosphereProfile('Ckesalth').sunHaloStrength, 'Ckesalth: halo máximo');
-  // Nuvem de poeira do deserto é a mais fina; a do porto, a mais fechada.
-  assert.ok(atmosphereProfile('Ckesalth').cloudOpacity < atmosphereProfile('Arukheea').cloudOpacity,
-    'poeira fina < nuvem fechada do porto');
+  assert.equal(Math.max(...WORLDS.map((id) => atmosphereProfile(id).sunHaloStrength)), atmosphereProfile('Ckesalth').sunHaloStrength, 'Ckesalth: halo máximo');
+  // Nuvem branca fina de praia, mais leve que a névoa fechada de Priadus.
+  assert.ok(atmosphereProfile('Arukheea').cloudOpacity < atmosphereProfile('Priadus').cloudOpacity,
+    'nuvem de praia < névoa de Priadus');
 });
 
 test('névoa por mundo com piso de visibilidade (nunca tela preta)', () => {
@@ -80,7 +81,7 @@ test('névoa por mundo com piso de visibilidade (nunca tela preta)', () => {
   // legível); o perfil-base de esporos segue mais denso que a poeira.
   assert.ok(Math.abs(fogDensityFor('Priadus') - 0.0052 / Math.sqrt(5)) < 1e-9, 'Fase 12.2: Priadus 0,0052/√5 (realismo: profundidade)');
   assert.ok(atmosphereProfile('Priadus').fogDensity > atmosphereProfile('Ckesalth').fogDensity, 'perfil esporos > poeira');
-  assert.ok(fogDensityFor('Arukheea') > fogDensityFor('Ckesalth'), 'névoa marinha > poeira');
+  assert.ok(fogDensityFor('Arukheea') < fogDensityFor('Priadus'), 'névoa marinha leve de praia < selva fechada');
   for (const id of WORLDS) {
     // A 100 m (regra dos marcos visíveis) nenhum mundo pode fechar a vista.
     assert.ok(fogFactor(fogDensityFor(id), 100) < 0.2, `${id}: marco a 100 m legível`);

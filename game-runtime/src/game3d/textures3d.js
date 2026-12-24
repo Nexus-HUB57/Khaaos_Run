@@ -1305,7 +1305,7 @@ export const GROUND_BIOMES = Object.freeze({
   // brasa — identidade antiga que contradizia o groundTint pinado
   // '#cdbb9d' (areia de refinaria), o meio-dia branco e a mesa clara.
   Ckesalth:  Object.freeze({ rough: .97, strength: 1.35, label: 'areia de refinaria · ondulação · crosta rachada' }),
-  Arukheea:  Object.freeze({ rough: .82, strength: 1.7,  label: 'rocha costeira escura · ferrugem' }),
+  Arukheea:  Object.freeze({ rough: .95, strength: 1.15, label: 'areia clara de praia · maré' }),
 });
 export function groundBiomeParams(id) { return GROUND_BIOMES[id] ?? GROUND_BIOMES.CIGKV; }
 
@@ -1539,48 +1539,49 @@ function desertSandGroundCanvas(targetCtx = null, wrapPass = false) {
   return c;
 }
 
-// rocha costeira escura molhada com ferrugem de porto (W4 Arukheea)
-// Cânone: Ilha dos Gritos Calados — pedra escura da prisão (#5A5A58, mesma
-// assinatura do dressing P1.5), porto cinza encoberto, ferrugem e mar frio
-// (errata visual p. 38 foto 2 / p. 43). Substitui a areia branca pré-cânone.
-function coastalRockGroundCanvas(targetCtx = null, wrapPass = false) {
+// areia clara de praia (W4 Arukheea — Lucas 2026-12-24: "estamos falando
+// de uma praia ... areia clara"; supersede a rocha costeira escura do
+// porto cinza). Grão fino claro, ondulação de maré, conchas e manchas
+// levemente molhadas — nunca pedra escura.
+function beachSandGroundCanvas(targetCtx = null, wrapPass = false) {
   const [c, x] = targetCtx ? [null, targetCtx] : canvas(512);
-  if (!wrapPass) { x.fillStyle = '#4c4f4c'; x.fillRect(0, 0, 512, 512); } // pedra escura molhada
-  for (let i = 0; i < 2300; i++) {
+  if (!wrapPass) { x.fillStyle = '#e3d3a8'; x.fillRect(0, 0, 512, 512); } // areia clara
+  for (let i = 0; i < 2600; i++) {
     const r = random();
-    x.fillStyle = r < .45 ? `rgba(${90 + random() * 22},${90 + random() * 20},${84 + random() * 18},${.14 + random() * .24})`
-      : r < .78 ? `rgba(${56 + random() * 18},${60 + random() * 18},${58 + random() * 16},${.18 + random() * .26})`
-        : r < .92 ? `rgba(${74 + random() * 20},${92 + random() * 20},${78 + random() * 18},${.1 + random() * .18})`
-          : `rgba(${128 + random() * 36},${74 + random() * 26},${40 + random() * 18},${.12 + random() * .2})`;
-    x.beginPath(); x.arc(random() * 512, random() * 512, 3 + random() * 18, 0, 7); x.fill();
+    x.fillStyle = r < .45 ? `rgba(${238 + random() * 14},${222 + random() * 14},${178 + random() * 20},${.14 + random() * .24})`
+      : r < .78 ? `rgba(${205 + random() * 24},${186 + random() * 22},${138 + random() * 22},${.14 + random() * .24})`
+        : r < .93 ? `rgba(${176 + random() * 26},${156 + random() * 24},${108 + random() * 22},${.1 + random() * .18})`
+          : `rgba(${250 + random() * 5},${246 + random() * 6},${232 + random() * 14},${.2 + random() * .3})`; // concha/coral claro
+    x.beginPath(); x.arc(random() * 512, random() * 512, 2 + random() * 14, 0, 7); x.fill();
   }
-  x.strokeStyle = 'rgba(26,28,27,.55)'; x.lineWidth = 1.8;
-  for (let i = 0; i < 20; i++) {
+  // ondulação de maré: linhas suaves de areia compactada
+  x.lineWidth = 2.2;
+  for (let i = 0; i < 16; i++) {
+    const y0 = random() * 512, amp = 4 + random() * 9, ph = random() * 7;
+    x.strokeStyle = `rgba(188,164,116,${.12 + random() * .16})`;
     x.beginPath();
-    const cx = random() * 512, cy = random() * 512;
-    const n = 4 + (random() * 3 | 0);
-    for (let s2 = 0; s2 <= n; s2++) {
-      const a = (s2 / n) * Math.PI * 2;
-      const rr = 18 + random() * 30;
-      const fx = cx + Math.cos(a) * rr, fy = cy + Math.sin(a) * rr;
-      s2 === 0 ? x.moveTo(fx, fy) : x.lineTo(fx, fy);
+    for (let px = 0; px <= 512; px += 32) {
+      const py = y0 + Math.sin(px * .02 + ph) * amp;
+      px === 0 ? x.moveTo(px, py) : x.lineTo(px, py);
     }
     x.stroke();
   }
-  for (let i = 0; i < 420; i++) {
-    x.fillStyle = `rgba(${196 + random() * 30},${200 + random() * 28},${192 + random() * 26},${.1 + random() * .2})`;
-    x.fillRect(random() * 512, random() * 512, 1 + random() * 2.6, 1 + random() * 2.6);
+  // grão fino
+  for (let i = 0; i < 900; i++) {
+    x.fillStyle = `rgba(${150 + random() * 80},${130 + random() * 70},${84 + random() * 50},${.12 + random() * .22})`;
+    x.fillRect(random() * 512, random() * 512, 1 + random() * 2.2, 1 + random() * 2.2);
   }
-  for (let i = 0; i < 8; i++) {
-    const px = random() * 512, py = random() * 512, pr = 10 + random() * 24;
+  // manchas levemente molhadas (maré), claras — nunca poça escura de porto
+  for (let i = 0; i < 7; i++) {
+    const px = random() * 512, py = random() * 512, pr = 14 + random() * 30;
     const g = x.createRadialGradient(px, py, 2, px, py, pr);
-    g.addColorStop(0, 'rgba(22,30,34,.8)');
-    g.addColorStop(.75, 'rgba(36,48,52,.45)');
-    g.addColorStop(1, 'rgba(44,58,60,0)');
+    g.addColorStop(0, 'rgba(196,172,122,.34)');
+    g.addColorStop(.75, 'rgba(206,184,134,.16)');
+    g.addColorStop(1, 'rgba(214,194,146,0)');
     x.fillStyle = g;
     x.beginPath(); x.arc(px, py, pr, 0, 7); x.fill();
   }
-  if (!targetCtx) noise(x, 512, 0.08);
+  if (!targetCtx) noise(x, 512, 0.05);
   return c;
 }
 
@@ -1589,7 +1590,7 @@ const BIOME_CANVASES = {
   Barburhen: crackedMudMossGroundCanvas,
   Priadus: mossGroundCanvas,
   Ckesalth: desertSandGroundCanvas,
-  Arukheea: coastalRockGroundCanvas,
+  Arukheea: beachSandGroundCanvas,
 };
 const GROUND_NOISE = { Barburhen: .09, Priadus: .08, Ckesalth: .07, Arukheea: .08 };
 function biomeGroundCanvas(biome) {

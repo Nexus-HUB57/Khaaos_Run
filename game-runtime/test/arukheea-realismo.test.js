@@ -126,7 +126,7 @@ test('Arukheea realismo: preset-scaled (Low leve, High detalha) e sólido invari
     'contagens da vitrine iguais nos tiers');
 });
 
-test('Arukheea realismo: terreno rocha costeira escura preservado (#554)', () => {
+test('Arukheea praia: terreno de areia clara texturizado (Lucas 2026-12-24)', () => {
   const { scene } = buildScene(SEED, 'Arukheea', null, 'low');
   let terrain = null;
   scene.traverse((o) => { if (!terrain && o.isMesh && /terrain|ground|chao|chão/i.test(o.name || '')) terrain = o; });

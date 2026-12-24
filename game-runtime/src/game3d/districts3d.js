@@ -199,7 +199,7 @@ function sharedMaterials(scenarioId = null, q = {}) {
     burnt: ST('#26221e', { rough: .95, flat: true }),          // madeira/metal carbonizados
     ash: ST('#4a4642', { rough: .98, flat: true }),            // cinza de Barburhen
     bone: ckesalth || arukheea
-      ? (() => { const m = ST(ckesalth ? '#d8cbb0' : '#d8d0bc', { rough: .88, flat: true }); m.bumpMap = surfaceGrainTexture(11); m.bumpScale = .3; return m; })()
+      ? (() => { const m = ST(ckesalth ? '#d8cbb0' : '#c9bda2', { rough: .92, flat: true }); m.bumpMap = surfaceGrainTexture(11); m.bumpScale = .45; return m; })()
       : ST('#d8d0bc', { rough: .85, flat: true }),           // marfim de osso (W3/W4: branqueado, com grão)
     oil: new THREE.MeshStandardMaterial({
       color: '#0c0e10', roughness: .16, metalness: .45,        // óleo negro espelhado
@@ -1038,17 +1038,43 @@ const BUILDERS = {
   // W4 ARUKHEEA — A Ilha dos Gritos Calados: palmeira, muralha da prisão,
   // farol, caixas torácicas de baleia e casco de naufrágio
   palmtree(m) {
+    // Palmeira de praia (Lucas 2026-12-24): tronco curvo anelado e coroa
+    // de frondes arqueadas em 2 trechos — mesma gramática do campo
+    // (vegetation3d palm), nunca plano solto.
     const g = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.07, .12, 2.8, 6), m.palmTrunk);
-    trunk.position.y = 1.4; trunk.rotation.z = .12; trunk.castShadow = true;
-    g.add(trunk);
+    let px = 0;
     for (let i = 0; i < 5; i++) {
-      const frond = new THREE.Mesh(new THREE.PlaneGeometry(1.3, .3), m.palmFrond);
-      const a = (i / 5) * Math.PI * 2;
-      frond.position.set(Math.cos(a) * .55, 2.75, Math.sin(a) * .55);
-      frond.rotation.set(-.55 - Math.sin(a) * .2, -a + Math.PI / 2, Math.cos(a) * .4);
-      frond.castShadow = true;
-      g.add(frond);
+      const t = i / 5;
+      const seg = new THREE.Mesh(
+        new THREE.CylinderGeometry(.085 - t * .025, .11 - t * .025, .62, 6), m.palmTrunk);
+      px += t * .09;
+      seg.position.set(px, .3 + i * .56, 0);
+      seg.rotation.z = -.14 - t * .12;
+      seg.castShadow = true;
+      g.add(seg);
+    }
+    const topX = px + .12, topY = 3.05;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + (i % 3) * .22;
+      const dirX = Math.cos(a), dirZ = Math.sin(a);
+      const lift = .55 + (i % 3) * .14;
+      const base = new THREE.Mesh(new THREE.ConeGeometry(.13, .85, 4, 1), m.palmFrond);
+      base.position.set(topX + dirX * .34, topY + Math.sin(lift) * .34, dirZ * .34);
+      base.rotation.set(-dirZ * (Math.PI / 2 - lift), 0, dirX * (Math.PI / 2 - lift));
+      base.scale.z = .35;
+      base.castShadow = true;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(.08, .8, 4, 1), m.palmFrond);
+      const droop = .65 + (i % 2) * .3;
+      tip.position.set(topX + dirX * .78, topY + .42 - Math.sin(droop) * .3, dirZ * .78);
+      tip.rotation.set(-dirZ * (Math.PI / 2 + droop), 0, dirX * (Math.PI / 2 + droop));
+      tip.scale.z = .32;
+      tip.castShadow = true;
+      g.add(base, tip);
+    }
+    for (let i = 0; i < 3; i++) {
+      const nut = new THREE.Mesh(new THREE.IcosahedronGeometry(.09, 0), m.palmTrunk);
+      nut.position.set(topX + Math.cos(i * 2.1) * .16, topY - .18, Math.sin(i * 2.1) * .16);
+      g.add(nut);
     }
     return g;
   },
@@ -1086,17 +1112,71 @@ const BUILDERS = {
     return g;
   },
   whaleribs(m) {
+    // Cemitério de baleia (Lucas 2026-12-24: "do Roblox ... reprovado"):
+    // nada de arcos torus perfeitos brancos. Carcaça de praia: espinha
+    // segmentada em vértebras afilando, costelas em trechos cônicos com
+    // alturas/inclinações irregulares, uma quebrada caída na areia,
+    // crânio com mandíbula e ossos espalhados meio enterrados.
     const g = new THREE.Group();
-    for (let i = 0; i < 4; i++) {
-      const rib = new THREE.Mesh(new THREE.TorusGeometry(.9 - i * .1, .06, 4, 8, Math.PI), m.bone); // W4 tris: era (5,12)=120 tris/costela
-      rib.position.set(-.9 + i * .6, .5, 0);
-      rib.rotation.y = Math.PI / 2;
+    const ribSeg = (radius, tube, arc, sink) => {
+      const parts = [];
+      const SEGS = 5;
+      for (let i = 0; i < SEGS; i++) {
+        const t0 = i / SEGS, t1 = (i + 1) / SEGS;
+        const a0 = Math.PI * (1 - t0 * arc), a1 = Math.PI * (1 - t1 * arc);
+        const p0 = [Math.cos(a0) * radius, Math.sin(a0) * radius - sink, 0];
+        const p1 = [Math.cos(a1) * radius, Math.sin(a1) * radius - sink, 0];
+        const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) * 1.12;
+        const taper = 1 - Math.abs(t0 - .5) * .9; // grosso no meio, fino nas pontas
+        const seg = new THREE.CylinderGeometry(tube * taper * .82, tube * taper, len, 5);
+        seg.rotateZ(Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) - Math.PI / 2);
+        seg.translate((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, 0);
+        parts.push(seg);
+      }
+      const rib = new THREE.Mesh(mergeGeoms(parts), m.bone); // 1 draw por costela
       rib.castShadow = true;
+      return rib;
+    };
+    const ribs = [
+      { x: -1.15, r: .95, arc: .96, tilt: .1, sink: .12 },
+      { x: -.55, r: 1.05, arc: 1, tilt: -.06, sink: .08 },
+      { x: .05, r: 1.0, arc: .9, tilt: .16, sink: .16 },
+      { x: .62, r: .82, arc: .78, tilt: -.22, sink: .22 }, // quebrada, mais baixa
+      { x: 1.12, r: .6, arc: .62, tilt: .3, sink: .3 },    // resto afundando na areia
+    ];
+    for (const cfg of ribs) {
+      const rib = ribSeg(cfg.r, .075, cfg.arc, cfg.sink);
+      rib.position.set(cfg.x, .42, 0);
+      rib.rotation.y = Math.PI / 2;
+      rib.rotation.x = cfg.tilt;
       g.add(rib);
     }
-    const spine = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 2.6, 6), m.bone);
-    spine.rotation.z = Math.PI / 2; spine.position.y = .55;
-    g.add(spine);
+    // vértebras: discos afilando ao longo da espinha curva
+    for (let i = 0; i < 7; i++) {
+      const t = i / 6;
+      const vert = new THREE.Mesh(
+        new THREE.CylinderGeometry(.13 - t * .06, .15 - t * .06, .16, 6), m.bone);
+      vert.rotation.z = Math.PI / 2;
+      vert.position.set(-1.35 + i * .42, .34 + Math.sin(t * Math.PI) * .14, (i % 2 ? .05 : -.05));
+      vert.castShadow = true;
+      g.add(vert);
+    }
+    // crânio alongado + mandíbula caída ao lado
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(.34, 7, 5), m.bone);
+    skull.scale.set(1.5, .72, .9); skull.position.set(-1.85, .22, .25); skull.rotation.y = .4;
+    skull.castShadow = true;
+    const jaw = new THREE.Mesh(new THREE.BoxGeometry(.85, .09, .16), m.bone);
+    jaw.position.set(-1.7, .06, .72); jaw.rotation.y = .9; jaw.rotation.z = .06;
+    // costela caída na areia + ossos espalhados meio enterrados
+    const fallen = ribSeg(.7, .06, .8, 0);
+    fallen.position.set(.9, .1, .85); fallen.rotation.set(Math.PI / 2.25, .5, 0);
+    g.add(skull, jaw, fallen);
+    for (const [bx, bz, rot] of [[-.4, .95, .7], [.35, -0.85, 2.1], [1.5, -.4, 1.2]]) {
+      const boneBit = new THREE.Mesh(new THREE.CylinderGeometry(.045, .06, .55, 5), m.bone);
+      boneBit.rotation.set(Math.PI / 2, 0, rot);
+      boneBit.position.set(bx, .05, bz);
+      g.add(boneBit);
+    }
     return g;
   },
   shipwreck(m, variant = 0) {

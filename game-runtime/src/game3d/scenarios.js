@@ -194,17 +194,15 @@ export const SCENARIOS = Object.freeze({
     // Fase 12.4: centro do fecho escala com o mundo (95,-95) → (212,-212),
     // centro do distrito da Prisão ampliado.
     ringFinal: Object.freeze({ x: 212, z: -212, name: 'Prisão do Sol da Noite' }),
-    groundTint: '#b5c2bb',
-    // Fase 5 (P1.5 + errata p. 38, item 6): o clima de referência é o PORTO
-    // CINZA ENCOBERTO da foto 2 da p. 38 (navio enferrujado, guindaste, cais
-    // em ruínas, cidade na névoa) — não a costa clara da foto 1 e não o pôr
-    // do sol quente que o runtime usava (céu azul-escuro + faixa de pôr-do-sol
-    // + luz âmbar #ffd9a0, que lia "areia bege" ao vivo). Céu cinza-azulado
-    // encoberto, névoa cinza-azulada; o azul-marinho #0E2A3A da P1.5 segue
-    // como cor do MAR (anel oceânico), não do céu.
-    fogColor: '#5f6e78',
+    groundTint: '#e0d0a4', // praia de areia clara (Lucas 2026-12-24)
+    // Lucas 2026-12-24 (veredito G100, supersede o porto cinza da Fase 5):
+    // "estamos falando de uma praia ... quero céu azul ... areia clara".
+    // Praia tropical de dia: céu azul, névoa marinha clara, sol alto; a
+    // prisão/fábrica seguem sombrias como LUGARES, não como clima da ilha.
+    fogColor: '#bcd9e8',
     treeDensity: 2.5, // T71 — identidade da vegetação (ARUKHEEA)
-    sky: { top: '#5d6b78', mid: '#828f9a', horizon: '#b9c2c7' },
+    sky: { top: '#2e6fb8', mid: '#6fb1dd', horizon: '#cfe8f2' },
+    sunDir: { x: -0.35, y: 0.8, z: -0.45 }, // sol alto de praia
   }),
 });
 

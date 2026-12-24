@@ -48,15 +48,15 @@ test('GROUND_BIOMES: 5 mundos congelados com física de solo própria', () => {
   // assinaturas físicas: barro rachado/musgo é fosco e áspero (identidade
   // 2026-12-13 — a neve da F49 saiu do cânone W1); areia cede; basalto áspero
   assert.ok(GROUND_BIOMES.Barburhen.rough > GROUND_BIOMES.CIGKV.rough, 'barro/musgo mais fosco que savana');
-  assert.ok(GROUND_BIOMES.Arukheea.rough < GROUND_BIOMES.Barburhen.rough, 'rocha costeira molhada menos rugosa que barro rachado');
+  assert.ok(GROUND_BIOMES.Arukheea.rough >= GROUND_BIOMES.Ckesalth.rough - .05, 'areia clara de praia fosca como areia');
   // guarda anti-pré-cânone: nenhum rótulo volta às identidades antigas
   // (neve em Barburhen, basalto em Ckesalth, areia branca em Arukheea).
   for (const id of WORLDS) {
     assert.doesNotMatch(GROUND_BIOMES[id].label, /neve|basalto|areia branca/i, `${id}: rótulo sem identidade pré-cânone`);
   }
-  assert.match(GROUND_BIOMES.Arukheea.label, /rocha costeira/, 'Arukheea: rocha costeira do cânone');
+  assert.match(GROUND_BIOMES.Arukheea.label, /areia clara de praia/, 'Arukheea: praia do Lucas 2026-12-24');
   assert.match(GROUND_BIOMES.Barburhen.label, /barro rachado · musgo/, 'rótulo canônico W1 (sem neve)');
-  assert.ok(GROUND_BIOMES.Arukheea.strength > GROUND_BIOMES.Ckesalth.strength, 'rocha fraturada com relevo mais forte que areia de refinaria');
+  assert.ok(GROUND_BIOMES.Arukheea.strength < GROUND_BIOMES.Ckesalth.strength, 'areia de praia com relevo mais suave que refinaria');
 });
 
 test('groundBiomeParams: mundo desconhecido cai na savana sem explodir', () => {

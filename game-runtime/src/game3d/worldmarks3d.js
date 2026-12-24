@@ -4054,7 +4054,7 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   const rust = pick(saltMetalFam, 0, '#6B2E1A', { rough: .72, metal: .34 });
   const rustAlt = pick(saltMetalFam, 1, '#7a3a20', { rough: .74, metal: .3 });
   const barrelRust = pick(saltMetalFam, 2, '#8a3c26', { rough: .68, metal: .32 });
-  const bone = (() => { const m = M('#d8d0bc', { rough: .85, flat: true }); m.bumpMap = surfaceGrainTexture(17); m.bumpScale = .3; return m; })();
+  const bone = (() => { const m = M('#c9bda2', { rough: .92, flat: true }); m.bumpMap = surfaceGrainTexture(17); m.bumpScale = .45; return m; })(); // osso gasto de praia, nao branco liso (Lucas 2026-12-24)
   const strawChar = (() => { const m = pick(thatchFam, 1, '#3a322a', { rough: .97 }); m.side = THREE.DoubleSide; return m; })();
   const thatch = (() => { const m = pick(thatchFam, 0, '#8a7444'); m.side = THREE.DoubleSide; return m; })();
   const woodDark = pick(woodFam, 0, '#3a2f22');
@@ -4321,6 +4321,43 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
     factory.add(barrel);
     counts.vitrineBarrels++;
   }
+  // Costela de baleia de verdade (Lucas 2026-12-24: "Cemitério de baleia
+  // do Roblox ... reprovado"): trechos cônicos afilando ao longo do arco,
+  // arco incompleto/irregular — nunca torus perfeito branco.
+  const whaleRib = (radius, tube, arc = 1, sink = .1) => {
+    const parts = [];
+    const SEGS = 5;
+    for (let i = 0; i < SEGS; i++) {
+      const t0 = i / SEGS, t1 = (i + 1) / SEGS;
+      const a0 = Math.PI * (1 - t0 * arc), a1 = Math.PI * (1 - t1 * arc);
+      const p0 = [Math.cos(a0) * radius, Math.sin(a0) * radius - sink];
+      const p1 = [Math.cos(a1) * radius, Math.sin(a1) * radius - sink];
+      const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) * 1.12;
+      const taper = 1 - Math.abs(t0 - .5) * .9;
+      const seg = new THREE.CylinderGeometry(tube * taper * .82, tube * taper, len, 5);
+      seg.rotateZ(Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) - Math.PI / 2);
+      seg.translate((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, 0);
+      parts.push(seg);
+    }
+    const rib = new THREE.Mesh(mergeGeometries(parts), bone); // 1 draw por costela
+    rib.castShadow = true;
+    return rib;
+  };
+  const whaleSpine = (len, r) => {
+    const parts = [];
+    const n = 7;
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1);
+      const vert = new THREE.CylinderGeometry(r * (1 - t * .45), r * 1.15 * (1 - t * .45), len / n * .82, 6);
+      vert.rotateZ(Math.PI / 2);
+      vert.translate(-len / 2 + (i + .5) * (len / n), Math.sin(t * Math.PI) * .12, (i % 2 ? .04 : -.04));
+      parts.push(vert);
+    }
+    const spine = new THREE.Mesh(mergeGeometries(parts), bone);
+    spine.castShadow = true;
+    return spine;
+  };
+
   // --- FÁBRICA COMO LUGAR (Gráficos W4): telhado corrugado, janelas
   // quebradas, tubulação shed↔tanque, pórtico do porto com gancho,
   // arco de costela de baleia na entrada e poça de óleo negro. ---
@@ -4349,8 +4386,8 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   const hook = new THREE.Mesh(new THREE.TorusGeometry(.18, .04, 3, 7), rust);
   hook.position.set(-4.6, 3.3, 1.8); hook.name = vname('factory-gantry-hook');
   factory.add(gantryBeam, chain, hook);
-  const ribArch = new THREE.Mesh(new THREE.TorusGeometry(1.6, .09, 3, 9, Math.PI), bone);
-  ribArch.position.set(0, 0, 2.6); ribArch.name = vname('factory-ribarch');
+  const ribArch = whaleRib(1.6, .11, .94, .18);
+  ribArch.position.set(0, .1, 2.6); ribArch.rotation.x = .08; ribArch.name = vname('factory-ribarch');
   const oilPuddle = new THREE.Mesh(new THREE.CircleGeometry(1.8, 10), oilDark);
   oilPuddle.rotation.x = -Math.PI / 2; oilPuddle.position.set(3.4, .03, 3.2); oilPuddle.name = vname('factory-oilpuddle');
   factory.add(ribArch, oilPuddle);
@@ -4370,15 +4407,22 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   cemetery.position.set(cemeteryPos.x, 0, cemeteryPos.z);
   cemetery.rotation.y = faceSpawn(cemeteryPos.x, cemeteryPos.z);
   cemetery.scale.setScalar(2.4);
-  for (let i = 0; i < 4; i++) {
-    const rib = new THREE.Mesh(new THREE.TorusGeometry(.9 - i * .1, .06, 4, 8, Math.PI), bone); // W4 tris: toro enxuto
-    rib.position.set(-.9 + i * .6, .5, 0);
+  const ribCfgs = [
+    { x: -.9, r: .92, arc: .96, tilt: .1, sink: .12 },
+    { x: -.3, r: 1.02, arc: 1, tilt: -.06, sink: .08 },
+    { x: .3, r: .96, arc: .88, tilt: .18, sink: .18 },
+    { x: .9, r: .74, arc: .7, tilt: -.28, sink: .26 }, // quebrada, afundando
+  ];
+  for (const cfg of ribCfgs) {
+    const rib = whaleRib(cfg.r, .075, cfg.arc, cfg.sink);
+    rib.position.set(cfg.x, .42, 0);
     rib.rotation.y = Math.PI / 2;
+    rib.rotation.x = cfg.tilt;
     rib.name = vname('cemetery-rib');
     cemetery.add(rib);
   }
-  const spine = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 2.6, 6), bone);
-  spine.rotation.z = Math.PI / 2; spine.position.y = .55; spine.name = vname('cemetery-spine');
+  const spine = whaleSpine(2.6, .13);
+  spine.position.y = .42; spine.name = vname('cemetery-spine');
   cemetery.add(spine);
   const crossA = new THREE.Mesh(new THREE.BoxGeometry(.9, .12, .12), bone);
   crossA.position.set(1.7, .3, .8); crossA.rotation.y = .5; crossA.name = vname('cemetery-bones');
@@ -4387,21 +4431,27 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   cemetery.add(crossA, crossB);
   // --- CEMITÉRIO DENSO (Gráficos W4): segunda carcaça menor, fileira de
   // vértebras, crânio de baleia e mastro-cruz dos pescadores perdidos. ---
-  for (let i = 0; i < 3; i++) {
-    const rib2 = new THREE.Mesh(new THREE.TorusGeometry(.58 - i * .07, .045, 3, 8, Math.PI), bone);
-    rib2.position.set(2.3 + i * .42, .34, -1.2);
+  const rib2Cfgs = [
+    { x: 2.3, r: .58, arc: .95, tilt: .12, sink: .1 },
+    { x: 2.72, r: .52, arc: .85, tilt: -.15, sink: .16 },
+    { x: 3.14, r: .42, arc: .66, tilt: .32, sink: .24 },
+  ];
+  for (const cfg of rib2Cfgs) {
+    const rib2 = whaleRib(cfg.r, .055, cfg.arc, cfg.sink);
+    rib2.position.set(cfg.x, .3, -1.2);
     rib2.rotation.y = Math.PI / 2;
+    rib2.rotation.x = cfg.tilt;
     rib2.name = vname('cemetery-rib2');
     cemetery.add(rib2);
   }
-  const spine2 = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, 1.7, 6), bone);
-  spine2.rotation.z = Math.PI / 2; spine2.position.set(2.72, .38, -1.2); spine2.name = vname('cemetery-spine2');
+  const spine2 = whaleSpine(1.7, .1);
+  spine2.position.set(2.72, .3, -1.2); spine2.name = vname('cemetery-spine2');
   cemetery.add(spine2);
   inst(new THREE.BoxGeometry(.22, .18, .22), bone,
     [0, 1, 2, 3, 4, 5].map((i) => ({ p: [-1.8 + i * .5, .12, 1.4], r: [0, i * .7, 0] })),
     vname('cemetery-vertebrae'), cemetery);
   const skull = new THREE.Mesh(new THREE.SphereGeometry(.32, 7, 5), bone);
-  skull.scale.set(1, .8, 1.25); skull.position.set(-2.2, .26, 1.1); skull.name = vname('cemetery-skull');
+  skull.scale.set(1.5, .72, .9); skull.position.set(-2.2, .22, 1.1); skull.rotation.y = .4; skull.name = vname('cemetery-skull');
   const jaw = new THREE.Mesh(new THREE.BoxGeometry(.4, .12, .5), bone);
   jaw.position.set(-2.2, .07, 1.45); jaw.rotation.y = .3; jaw.name = vname('cemetery-jaw');
   cemetery.add(skull, jaw);
@@ -4492,15 +4542,16 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   fgRibs.position.set(fgRibsPos.x, 0, fgRibsPos.z);
   fgRibs.rotation.y = faceSpawn(fgRibsPos.x, fgRibsPos.z) + .5;
   fgRibs.scale.setScalar(1.7);
-  for (let i = 0; i < 4; i++) {
-    const rib = new THREE.Mesh(new THREE.TorusGeometry(.9 - i * .1, .06, 3, 8, Math.PI), bone);
-    rib.position.set(-.9 + i * .6, .5, 0);
+  for (const cfg of ribCfgs) {
+    const rib = whaleRib(cfg.r, .075, cfg.arc, cfg.sink);
+    rib.position.set(cfg.x, .42, 0);
     rib.rotation.y = Math.PI / 2;
+    rib.rotation.x = cfg.tilt;
     rib.name = vname('cemetery-foreground-rib');
     fgRibs.add(rib);
   }
-  const fgSpine = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, 2.6, 6), bone);
-  fgSpine.rotation.z = Math.PI / 2; fgSpine.position.y = .55; fgSpine.name = vname('cemetery-foreground-spine');
+  const fgSpine = whaleSpine(2.6, .13);
+  fgSpine.position.y = .42; fgSpine.name = vname('cemetery-foreground-spine');
   const fgSkull = new THREE.Mesh(new THREE.SphereGeometry(.3, 7, 5), bone);
   fgSkull.scale.set(1, .8, 1.25); fgSkull.position.set(1.85, .24, .3); fgSkull.name = vname('cemetery-foreground-skull');
   fgRibs.add(fgSpine, fgSkull);

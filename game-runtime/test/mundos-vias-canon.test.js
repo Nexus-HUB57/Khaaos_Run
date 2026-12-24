@@ -106,7 +106,7 @@ test('F58 — praça central: asfalto só nos urbanos; natureza usa o solo do bi
     assert.equal(m.userData.surfaceTag, 'biome-ground',
       `${id}: praça é clareira do bioma (F49) — sem mancha de asfalto`);
     // textura de solo F49: roughness do bioma (não do asfalto)
-    const biomeRough = { Priadus: .97, Ckesalth: .97, Arukheea: .82 }[id]; // 12.3 areia de refinaria; Arukheea rocha costeira molhada
+    const biomeRough = { Priadus: .97, Ckesalth: .97, Arukheea: .95 }[id]; // areia de refinaria; Arukheea areia clara de praia
     assert.equal(m.roughness, biomeRough, `${id}: roughness do solo do bioma`);
   }
 });

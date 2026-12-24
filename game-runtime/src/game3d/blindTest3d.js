@@ -50,7 +50,7 @@ export const BLIND_TEST_WORLDS = Object.freeze({
       'arukheea-vitrine-factory-windows', 'arukheea-vitrine-cemetery-vertebrae',
       'arukheea-sea-ring',
     ]),
-    identity: 'porto cinza encoberto, prisão costeira, cemitério das baleias, mar',
+    identity: 'praia de céu azul e areia clara, palmeiras, prisão costeira, cemitério das baleias, tsunami',
   }),
 });
 
