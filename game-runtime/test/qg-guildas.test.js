@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyGuild, leaveGuild, GUILD_PROFILES } from '../src/game3d/platformEntry3d.js';
+import { applyGuild, foundGuild, joinGuild, leaveGuild, expelFromGuild, guildCommandsVisible, guildRoleLabel, GUILD_PROFILES, GUILD_TOP_ROLE } from '../src/game3d/platformEntry3d.js';
 const here = dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(resolve(here, '../index.html'), 'utf8');
 const guild = html.slice(html.indexOf('data-qg-panel="guild"'), html.indexOf('data-qg-panel="dados"'));
@@ -56,4 +56,40 @@ test('guildas: Mural de Guerra aprovado gated', () => {
   for (const m of ['Mural de Guerra','Mural aprovado','MURAL GATED','Nenhum aviso é publicado nesta tela']) assert.ok(guild.includes(m), m);
   const mural = guild.slice(guild.indexOf('qg-guild-mural'), guild.indexOf('qg-guild-economy'));
   assert.equal((mural.match(/disabled aria-disabled="true"/g) || []).length, 1, 'mural gated desabilitado');
+});
+
+test('guildas: fundador ocupa o posto mais alto; em guilda Fundar/Entrar somem', () => {
+  // Lucas 2026-12-24 09:37 BRT (screenshots G100): criar guilda =
+  // posto mais alto automático; estando em guilda, Fundar/Entrar não
+  // aparecem; só voltam ao sair ou ser expulso.
+  const a = { name: 'Lucas', guild: null, guildRole: null };
+  assert.equal(guildCommandsVisible(a), true, 'sem guilda: comandos visíveis');
+  const founder = foundGuild(a, 'Esquadrão Comandos BR', 'assalto');
+  assert.equal(founder.guildRole, GUILD_TOP_ROLE);
+  assert.match(guildRoleLabel(founder), /Alto Líder — posto mais alto \(fundador\)/);
+  assert.equal(guildCommandsVisible(founder), false, 'em guilda: Fundar/Entrar somem');
+  // sem troca direta: fundar/entrar estando em guilda não muda nada
+  assert.equal(foundGuild(founder, 'Outra Guilda'), founder);
+  assert.equal(joinGuild(founder, 'Outra Guilda'), founder);
+  // sair traz os comandos de volta e limpa o posto
+  const out = leaveGuild(founder);
+  assert.equal(out.guild, null); assert.equal(out.guildRole, null);
+  assert.equal(guildCommandsVisible(out), true, 'saiu: comandos voltam');
+  // ser expulso idem
+  const member = joinGuild(a, 'Legião KR');
+  assert.equal(member.guildRole, 'membro');
+  assert.equal(guildCommandsVisible(member), false);
+  const expelled = expelFromGuild(member);
+  assert.equal(expelled.guild, null); assert.equal(expelled.guildRole, null);
+  assert.equal(guildCommandsVisible(expelled), true, 'expulso: comandos voltam');
+  // guilda legada sem posto gravado: comandos somem, posto não inventado
+  const legacy = { name: 'Lucas', guild: 'Esquadrão Comandos BR' };
+  assert.equal(guildCommandsVisible(legacy), false);
+  assert.equal(guildRoleLabel(legacy), 'membro');
+  // tela: cartões com id alternável e fundador nomeado no quadro
+  for (const m of ['id="guildCreateCard"', 'id="guildJoinCard"', 'id="guildTopOccupant"', 'ocupa automaticamente o posto mais alto: Alto Líder']) assert.ok(guild.includes(m), m);
+  assert.ok(!guild.includes('Posto principal, não automático'), 'decisão de Lucas substitui o não-automático');
+  const src = readFileSync(resolve(here, '../src/game3d/platformEntry3d.js'), 'utf8');
+  assert.ok(src.includes("$('#guildCreateCard')?.classList.toggle('hidden', !guildCmds)"), 'Fundar some em guilda');
+  assert.ok(src.includes("$('#guildJoinCard')?.classList.toggle('hidden', !guildCmds)"), 'Entrar some em guilda');
 });

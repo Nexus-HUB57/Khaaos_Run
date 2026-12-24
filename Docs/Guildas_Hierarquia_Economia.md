@@ -63,7 +63,7 @@ normalizada abaixo não inventa regras além dela.
 
 | Posto | Vagas | Posição no comando | Preenchimento |
 |---|---:|---:|---|
-| Alto Líder | 1 | 1º | Posto principal; não automático |
+| Alto Líder | 1 | 1º | Posto mais alto; ocupado automaticamente pelo fundador (Lucas 2026-12-24) |
 | Gestor | 1 | 2º | Nomeado pelo Alto Líder |
 | Estrategista | 1 | 3º | Nomeado pelo Alto Líder |
 | Executor | 1 | 4º | Nomeado pelo Alto Líder |
@@ -80,8 +80,9 @@ Total estrutural: 1 + 5 + 10 = 16 postos nomeados/ordenados e até
 - **Sucessão do Alto Líder:** o 1º do Alto Comando (Gestor) sucede se o
   Alto Líder morrer, abandonar/trocar de guilda ou ficar inativo por
   mais de 3 dias.
-- **Alto Comando e posto principal:** não são preenchidos
-  automaticamente; são nomeados pelo Alto Líder.
+- **Alto Comando:** nomeado pelo Alto Líder. O posto principal
+  (Alto Líder) é ocupado automaticamente pelo fundador da guilda
+  (decisão de Lucas em 2026-12-24, que resolve a pergunta 1 abaixo).
 - **Coordenação de Guerra:** ocupada pelos membros de maior XP, ainda
   que inativos; só perdem o posto manualmente.
 
@@ -217,9 +218,10 @@ autoriza cobrança, saldo ou promessa.
 
 ## Decisões pendentes de Lucas
 
-1. Quem nasce Alto Líder: o fundador da guilda assume automaticamente
-   ou há nomeação/eleição? O texto diz que o posto principal não é
-   automático e é nomeado pelo Alto Líder — quem nomeia o primeiro?
+1. RESOLVIDA por Lucas em 2026-12-24: quem cria a guilda ocupa
+   automaticamente o posto mais alto (Alto Líder). Estando em uma
+   guilda, Fundar/Entrar não aparecem; só voltam ao sair ou ser
+   expulso.
 2. Sucessão: se o Gestor também estiver morto/inativo/sem guilda,
    sucede o Estrategista e assim por diante? O sucessor nomeia um novo
    Gestor e o antigo Alto Líder vira Cabeça de Prego, sai ou morre

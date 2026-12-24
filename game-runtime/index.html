@@ -418,13 +418,14 @@
                 </div>
               </div>
               <div class="qg-guild-grid">
-                <section class="qg-guild-card">
+                <section class="qg-guild-card" id="guildCreateCard">
                   <h4>Fundar Guilda</h4>
+                  <p>Quem funda a guilda ocupa automaticamente o posto mais alto: Alto Líder.</p>
                   <label>Nome da guilda<input id="guildName" type="text" maxlength="40" placeholder="Ex.: Legião KR" /></label>
                   <label>Perfil / especialidade predominante<select id="guildProfile"><option value="assalto">Assalto</option><option value="reconhecimento">Reconhecimento</option><option value="suporte">Suporte</option><option value="precisao">Precisão / Snipers</option><option value="mista">Mista</option></select></label>
                   <button id="guildCreateBtn" class="primary-btn" type="button">FUNDAR GUILDA</button>
                 </section>
-                <section class="qg-guild-card">
+                <section class="qg-guild-card" id="guildJoinCard">
                   <h4>Entrar em Guilda</h4>
                   <p>Ingresso opcional nos dois primeiros ciclos. Guildas tendem a se formar por perfil e especialidade — escolha a que combina com a sua Hard Skill.</p>
                   <label>Nome da guilda existente<input id="guildJoinName" type="text" maxlength="40" placeholder="Nome exato da guilda" /></label>
@@ -441,7 +442,7 @@
                 <h4>Hierarquia da Guilda</h4>
                 <p class="qg-guild-seal">Quadro oficial — vagas aguardando servidor e nomeação. Nenhum nome, membro ou XP inventados.</p>
                 <ol class="qg-guild-ladder">
-                  <li class="qg-guild-rank qg-guild-rank-top"><strong>1º · Alto Líder</strong><span>Posto principal, não automático. Sucessão pelo Gestor se morrer, abandonar/trocar de guilda ou ficar inativo por mais de 3 dias.</span><em>Vaga — aguardando servidor</em></li>
+                  <li class="qg-guild-rank qg-guild-rank-top"><strong>1º · Alto Líder</strong><span>Posto mais alto, ocupado automaticamente pelo fundador da guilda. Sucessão pelo Gestor se morrer, abandonar/trocar de guilda ou ficar inativo por mais de 3 dias.</span><em id="guildTopOccupant">Aguardando servidor de guildas</em></li>
                   <li class="qg-guild-rank"><strong>2º · Gestor</strong><span>Alto Comando · nomeado pelo Alto Líder · 1º na sucessão</span><em>Vaga — aguardando nomeação</em></li>
                   <li class="qg-guild-rank"><strong>3º · Estrategista</strong><span>Alto Comando · nomeado pelo Alto Líder</span><em>Vaga — aguardando nomeação</em></li>
                   <li class="qg-guild-rank"><strong>4º · Executor</strong><span>Alto Comando · nomeado pelo Alto Líder</span><em>Vaga — aguardando nomeação</em></li>
