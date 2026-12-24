@@ -100,7 +100,17 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   await domClick(page, "#wariToPackBtn");
   await expect(page.locator("#wariStatus")).toContainText("Rifle de Assalto na PackBack Tática");
   const bag = await page.evaluate(() => JSON.parse(localStorage.getItem("KR_WARBAG_V1") || "null"));
-  expect(bag.armory).toBe("rifle");
+  expect(bag.items.map((entry: { id: string }) => entry.id)).toContain("rifle");
+  // PackBack grade de 5 espaços: escopeta + pistola somam, sem trocar
+  await domClick(page, '[data-item-id="escopeta"]');
+  await domClick(page, "#wariToPackBtn");
+  await domClick(page, '[data-item-id="pistola"]');
+  await domClick(page, "#wariToPackBtn");
+  await domClick(page, '[data-qg-card="warbag"]');
+  await expect(page.locator("#packbackSummary")).toContainText("3/5 espaços");
+  await expect(page.locator("#packbackSummary")).toContainText("Faca Nível 1 no coldre");
+  await expect(page.locator(".qg-packback-slot")).toHaveCount(5);
+  await expect(page.locator(".qg-packback-slot.filled")).toHaveCount(3);
   // slot travado não entra
   await domClick(page, '[data-item-id="pilhagem"]');
   await expect(page.locator("#wariToPackBtn")).toBeDisabled();

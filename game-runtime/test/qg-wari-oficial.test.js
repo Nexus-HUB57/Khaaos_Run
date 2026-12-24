@@ -16,7 +16,8 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   QG_PANELS, WARI_ARSENAL, WARI_LOCKED_SLOTS, arsenalItem,
-  packbackWithItem, packbackSummary, normalizeWarBag, bankStatusText, bankView, formatKrcAmount, loadBankhaaos, BANK_API,
+  packbackWithItem, packbackWithoutItem, packbackWithQty, packbackHasItem, packbackSpacesUsed,
+  PACKBACK_SPACES, HOLSTER_KNIFE, packbackSummary, normalizeWarBag, bankStatusText, bankView, formatKrcAmount, loadBankhaaos, BANK_API,
 } from '../src/game3d/platformEntry3d.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -55,7 +56,12 @@ test('qg oficial: layout e terminologia do PDF/print, sem cards genéricos', () 
   assert.match(css, /@media \(max-width: 900px\)/);
 });
 
-test('qg oficial: Arsenal abastece a PackBack por pack, slot travado não entra', () => {
+test('qg oficial: PackBack é grade de 5 espaços, stack por item, faca no coldre', () => {
+  // Lucas 2026-12-24 12:50/12:51 -03: não é uma seleção por segmento;
+  // Packbag item inicial com regramento de espaços (5 slots,
+  // shared/character-studio.ts; docs/AUDITORIA_WARI), cada item
+  // distinto ocupa 1 espaço independente da quantidade, faca nível 1
+  // inicial no coldre sem ocupar espaço.
   assert.equal(WARI_ARSENAL.length, 9);
   assert.deepEqual([...new Set(WARI_ARSENAL.map((i) => i.pack))].sort(), ['armory', 'life', 'safe']);
   for (const item of WARI_ARSENAL) {
@@ -63,13 +69,45 @@ test('qg oficial: Arsenal abastece a PackBack por pack, slot travado não entra'
     assert.equal(arsenalItem(item.id), item);
   }
   assert.equal(WARI_LOCKED_SLOTS.length, 2, 'pilhagem + forja, vazios e honestos');
-  const bag = normalizeWarBag(null);
-  const withRifle = packbackWithItem(bag, 'rifle');
-  assert.equal(withRifle.armory, 'rifle');
-  assert.equal(withRifle.safe, bag.safe, 'outros packs preservados');
-  assert.equal(packbackWithItem(withRifle, 'pilhagem').armory, 'rifle', 'slot travado não entra na PackBack');
-  assert.equal(packbackWithItem(withRifle, 'nada').armory, 'rifle');
-  assert.match(packbackSummary(withRifle), /Rifle de Assalto/);
+  assert.equal(PACKBACK_SPACES, 5, 'regramento: PackBack inicial de 5 espaços');
+  assert.equal(HOLSTER_KNIFE.name, 'Faca Nível 1');
+  // armas múltiplas: escopeta + fuzil + pistola = 3 espaços
+  let bag = normalizeWarBag(null);
+  assert.equal(packbackSpacesUsed(bag), 0);
+  bag = packbackWithItem(packbackWithItem(packbackWithItem(bag, 'escopeta'), 'rifle'), 'pistola');
+  assert.equal(packbackSpacesUsed(bag), 3);
+  assert.ok(packbackHasItem(bag, 'escopeta') && packbackHasItem(bag, 'rifle') && packbackHasItem(bag, 'pistola'));
+  // stack: 20 bandagens = 1 espaço só
+  bag = packbackWithItem(bag, 'bandagem', 20);
+  assert.equal(packbackSpacesUsed(bag), 4);
+  assert.equal(bag.items.find((e) => e.id === 'bandagem').qty, 20);
+  bag = packbackWithQty(bag, 'bandagem', 21);
+  assert.equal(packbackSpacesUsed(bag), 4, 'quantidade não consome espaço');
+  // enche os 5 e recusa o sexto sem expulsar nada
+  bag = packbackWithItem(bag, 'racao');
+  assert.equal(packbackSpacesUsed(bag), 5);
+  const full = packbackWithItem(bag, 'agua');
+  assert.equal(packbackSpacesUsed(full), 5);
+  assert.ok(!packbackHasItem(full, 'agua'), 'grade cheia recusa item novo');
+  // retirar libera espaço; travado/desconhecido não entra
+  bag = packbackWithoutItem(bag, 'racao');
+  assert.equal(packbackSpacesUsed(bag), 4);
+  assert.equal(packbackSpacesUsed(packbackWithItem(bag, 'pilhagem')), 4);
+  assert.equal(packbackSpacesUsed(packbackWithItem(bag, 'nada')), 4);
+  // migração do formato antigo um-por-segmento, sem perder seleção
+  const legacy = normalizeWarBag({ armory: 'rifle', safe: 'bandagem', life: 'racao' });
+  assert.deepEqual(legacy.items.map((e) => e.id), ['rifle', 'bandagem', 'racao']);
+  // resumo nomeia espaços, stack e faca no coldre sem espaço
+  assert.match(packbackSummary(bag), /4\/5 espaços/);
+  assert.match(packbackSummary(bag), /Bandagem de Campo ×21/);
+  assert.match(packbackSummary(bag), /Faca Nível 1 no coldre \(sem espaço\)/);
+  // tela: grade + coldre, sem os selects um-por-segmento
+  const panel = qg.slice(qg.indexOf('data-qg-panel="warbag"'), qg.indexOf('data-qg-panel="bank"'));
+  for (const marker of ['packbackGrid', 'packbackPicker', 'Faca Nível 1', '5 espaços', '20 bandagens ocupam 1 espaço']) {
+    assert.ok(panel.includes(marker), marker);
+  }
+  assert.ok(!panel.includes('warbagArmory') && !panel.includes('<select'), 'select por segmento morreu');
+  assert.ok(css.includes('.qg-packback-grid') && css.includes('.qg-packback-slot'));
 });
 
 test('qg oficial: BanKhaaos abre o cofre KRC real, sem placeholder', async () => {

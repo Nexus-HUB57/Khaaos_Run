@@ -58,3 +58,23 @@ attrs, sem manequim) e `tests/e2e/qg-wari-oficial.spec.ts`
   (dano/alcance relativos), não balanceamento final do ring.
 - Veredito final é o reteste de Lucas no G100 após merge + deploy +
   BUILD novo no F3. Presença no DOM não conta como fidelidade.
+
+## PackBack — grade de espaços (Lucas, 2026-12-24)
+
+Veredito no G100: a PackBack/Warbag não é uma seleção por segmento
+(Armorypack/Safepack/Lifepack). É uma grade de espaços: o jogador leva
+quantas armas, acessórios e itens quiser até encher os espaços, e cada
+item distinto ocupa **1 espaço independente da quantidade** (20
+bandagens = 1 espaço; escopeta + fuzil + pistola = 3 espaços).
+
+Regramento dos espaços: a Packbag é **item inicial do jogador** com
+**5 espaços** — "mochila leve PackBack de 5 slots"
+(`shared/character-studio.ts`), regra citada em `docs/AUDITORIA_WARI`
+como documentada e ainda não implementada; esta frente implementa.
+Divergências nomeadas, não misturadas: o servidor usa capacidade/peso
+50→150 pontos (`server/game/loadout.ts`) e a Mochila Tática da Forja
+soma +20 de capacidade — outra régua, frente do servidor.
+
+A **faca nível 1** é item inicial, carregada no **coldre**, sem ocupar
+espaço da PackBack. Formato salvo migra do antigo um-por-segmento sem
+perder a seleção do aparelho.

@@ -1619,6 +1619,25 @@ body.locked .classic-link { display: none; }
 .qg-hardskill { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; border-top: 1px solid #6b4a2f; padding-top: 10px; }
 .qg-hardskill p { flex: 1 1 220px; margin: 0; }
 .qg-packback-summary { border: 1px solid #d9a45b; background: rgba(217,164,91,.1); padding: 10px; font-weight: 700; }
+/* PackBack grade de espaços (Lucas, 2026-12-24): 5 espaços do item
+   inicial, stack por item, faca nível 1 no coldre sem espaço. */
+.qg-packback-holster { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline;
+  border: 1px solid #7a5636; background: linear-gradient(180deg, #2c1c10, #170f09); padding: 10px 12px; }
+.qg-packback-holster strong { color: #ffd28a; letter-spacing: 1px; }
+.qg-packback-holster span { color: #c9a876; }
+.qg-packback-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+.qg-packback-slot { min-height: 76px; display: flex; flex-direction: column; gap: 8px; justify-content: center;
+  border: 1px solid #7a5636; background: radial-gradient(90% 90% at 50% 30%, #33200f, #170f09);
+  padding: 10px; color: #f3e2c7; box-sizing: border-box; }
+.qg-packback-slot.empty { border-style: dashed; color: #8a7355; align-items: center; }
+.qg-packback-slot.filled { border-color: #d9a45b; }
+.qg-packback-slot-name { font-weight: 800; color: #fff3d6; }
+.qg-packback-qty { display: flex; gap: 6px; flex-wrap: wrap; }
+.qg-packback-qty button, .qg-packback-add { min-height: 44px; min-width: 44px; font: inherit; font-size: 13px;
+  color: #f3e2c7; cursor: pointer; border: 1px solid #7a5636;
+  background: linear-gradient(180deg, #3a2718, #21150d); padding: 6px 10px; }
+.qg-packback-qty button:active, .qg-packback-add:active { border-color: #d9a45b; color: #fff3d6; }
+.qg-packback-picker { display: flex; flex-wrap: wrap; gap: 8px; }
 .qg-bank-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
 .qg-bank-hero { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .qg-bank-coin { width: 76px; height: 76px; object-fit: cover; border-radius: 50%; border: 3px solid #d9a45b; box-shadow: 0 0 18px rgba(217,164,91,.45); }
