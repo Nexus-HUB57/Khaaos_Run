@@ -329,3 +329,61 @@ test("mochila fantasma: deitado sustentado o corpo GLB não afunda", async ({ pa
   expect(late.worldY).toBeGreaterThan(late.playerY - 0.35);
   await page.screenshot({ path: "test-results/mochila-fantasma-prone.png" });
 });
+
+test("Guildas legado G100: sessão nasce no cartão e fundador vira Alto Líder", async ({ page }) => {
+  // Lucas 2026-12-24: conta já logada sem token + guilda criada antes
+  // do cânone gravada como "membro" = Alto Líder vago. Confirmar a
+  // senha uma vez cria a sessão, migra e posiciona o fundador no topo.
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  let guild: Record<string, unknown> | null = null;
+  const view = { id: "g1", name: "Esquadrão Comandos BR", profile: null, memberCount: 1, capacity: 100, score: 0,
+    trenches: { open: true, minXp: 0, allies: [] },
+    leader: { userId: "u1", name: "Lucas Thomaz", role: "alto-lider", roleLabel: "Alto Líder", xp: 0 },
+    command: { gestor: null, estrategista: null, executor: null, analista: null, "head-hunter": null },
+    coordination: { espioes: [], armeiros: [], especialistas: [] },
+    members: [{ userId: "u1", name: "Lucas Thomaz", role: "alto-lider", roleLabel: "Alto Líder", xp: 0 }],
+    myRole: "alto-lider" };
+  await page.route("**/auth/**", async (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ token: "e2e-token", user: { id: "u1" } }) }));
+  await page.route("**/guilds**", async (route) => {
+    const req = route.request(); const path = new URL(req.url()).pathname;
+    const json = (body: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    if (path === "/guilds/me" && req.method() === "GET") return json({ guild, user: { id: "u1", xp: 0 } });
+    if (path === "/guilds/join") return json({ error: "guild_not_found" }, 404);
+    if (path === "/guilds" && req.method() === "POST") { guild = view; return json({ guild }); }
+    if (path === "/guilds" && req.method() === "GET") return json({ guilds: guild ? [{ ...view, leaderName: "Lucas Thomaz" }] : [] });
+    if (path === "/guilds/me/chat") return json({ messages: [] });
+    if (path === "/guilds/me/mural") return json({ posts: [] });
+    return json({ guild });
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem("KR_PLATFORM_ACCOUNT_V1", JSON.stringify({
+      v: 1, name: "Lucas Thomaz", email: "lucas@khaaos.run",
+      salt: "00112233445566778899aabbccddeeff",
+      passwordHash: "aa65a1a13e079396b4893dabed76ee7e627ba95ca79601e1dcaf20339d5e0263",
+      rank: "ZHEERS", xp: 0, guild: "Esquadrão Comandos BR", guildProfile: null, guildRole: "membro",
+      specialization: null, enlistedAt: 1, createdAt: 1,
+    }));
+    localStorage.setItem("KR_PLATFORM_SESSION_V1", JSON.stringify({ email: "lucas@khaaos.run", at: 1 }));
+    localStorage.removeItem("KR_SERVER_SESSION_V1");
+  });
+  await page.goto(`${BASE}/?scenario=CIGKV&view=tps&fx=0&avatar=off&liveaction=off`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => {
+    const skip = document.querySelector<HTMLElement>("#openingSkip");
+    const cont = document.querySelector<HTMLElement>("#freezeContinue");
+    const vis = (el: HTMLElement | null) => !!el && !el.closest(".hidden") && el.offsetParent !== null;
+    return vis(skip) || vis(cont);
+  }, null, { timeout: 60_000, polling: 500 });
+  await page.evaluate(() => { const s = document.querySelector<HTMLElement>("#openingSkip"); if (s && !s.closest(".hidden")) s.click(); });
+  await page.waitForFunction(() => { const c = document.querySelector<HTMLElement>("#freezeContinue"); return !!c && !c.closest(".hidden") && c.offsetParent !== null; }, null, { timeout: 60_000, polling: 500 });
+  await page.evaluate(() => document.querySelector<HTMLElement>("#freezeContinue")?.click());
+  await expect(page.locator(".qg-title")).toHaveText("KHAOS RUN - QG", { timeout: 30_000 });
+  await domClick(page, ".qg-guild-pos");
+  await expect(page.locator("#guildSyncCard")).toBeVisible();
+  await expect(page.locator("#guildTopOccupant")).toContainText("Aguardando sincronização");
+  await page.fill("#guildSyncPassword", "senha123");
+  await domClick(page, "#guildSyncBtn");
+  await expect(page.locator("#guildTopOccupant")).toContainText("Lucas Thomaz — Alto Líder (servidor)", { timeout: 30_000 });
+  await expect(page.locator("#guildCurrent")).toContainText("Alto Líder — posto mais alto (fundador)");
+  await expect(page.locator("#guildSyncCard")).toBeHidden();
+});
