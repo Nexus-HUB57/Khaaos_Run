@@ -207,6 +207,24 @@ export function accountFromServerGuild(account, guild) {
   if (!guild) return { ...account, guild: null, guildProfile: null, guildRole: null, guildId: null };
   return { ...account, guild: guild.name, guildProfile: guild.profile, guildRole: guild.myRole, guildId: guild.id };
 }
+// Migração da guilda local legada (Lucas G100 2026-12-24): guilda
+// criada antes do cânone do fundador pode estar gravada como "membro"
+// e sem perfil. Quem fundou tem que cair no posto mais alto: se a
+// guilda ainda não existe no servidor, ela é fundada agora por quem a
+// carrega neste aparelho (Alto Líder automático); se já existe, entra
+// como membro. Conflito nomeado, nunca sobrescreve guilda alheia.
+export async function migrateLegacyGuild(fetchFn, base, token, account) {
+  if (!account?.guild) return null;
+  if (account.guildRole === GUILD_TOP_ROLE || account.guildProfile) {
+    return (await guildApi(fetchFn, base, token, 'POST', '/guilds', { name: account.guild, profile: account.guildProfile })).guild;
+  }
+  try {
+    return (await guildApi(fetchFn, base, token, 'POST', '/guilds/join', { name: account.guild })).guild;
+  } catch (error) {
+    if (error?.code !== 'guild_not_found') throw error;
+    return (await guildApi(fetchFn, base, token, 'POST', '/guilds', { name: account.guild, profile: account.guildProfile })).guild;
+  }
+}
 export const GUILD_ERROR_TEXT = Object.freeze({
   guild_name_taken: 'Esse nome de guilda já existe no servidor.',
   guild_not_found: 'Guilda não encontrada no servidor.',
@@ -521,7 +539,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     $('#guildCreateCard')?.classList.toggle('hidden', !guildCmds);
     $('#guildJoinCard')?.classList.toggle('hidden', !guildCmds);
     $('#guildLeaveBtn')?.classList.toggle('hidden', guildCmds);
-    if ($('#guildTopOccupant')) $('#guildTopOccupant').textContent = serverGuild?.leader ? `${serverGuild.leader.name} — Alto Líder (servidor)` : (account.guildRole === GUILD_TOP_ROLE ? `Você — ${account.name}, Alto Líder (fundador)` : 'Vaga — aguardando nomeação');
+    if ($('#guildTopOccupant')) $('#guildTopOccupant').textContent = serverGuild?.leader ? `${serverGuild.leader.name} — Alto Líder (servidor)` : (account.guildRole === GUILD_TOP_ROLE ? `Você — ${account.name}, Alto Líder (fundador)` : (account.guild ? 'Aguardando sincronização com o servidor — fundador ocupa este posto' : 'Vaga — aguardando nomeação'));
     if ($('#guildMeta')) $('#guildMeta').textContent = serverGuild ? `Membros reais: ${serverGuild.memberCount}/100 · pontuação da guilda ${serverGuild.score} Accur/XP (soma do servidor) · sem fogo amigo interno.` : 'Até 100 membros · sem fogo amigo interno · ranking pela soma do Accur/XP dos membros.';
     if ($('#wariSpecCurrent')) $('#wariSpecCurrent').textContent = account.specialization ? `Hard Skill / Especialização Bélica: ${account.specialization}` : (account.enlistedAt ? 'Hard Skill / Especialização Bélica: escolha abaixo.' : 'Hard Skill / Especialização Bélica: conquistada após o alistamento EP555.');
     if ($('#bankStatus')) $('#bankStatus').textContent = bankStatusText(account);
@@ -548,10 +566,11 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     }
   }
   function renderServerGuild() {
+    $('#guildSyncCard')?.classList.toggle('hidden', Boolean(serverSession?.token));
     const state = $('#guildSyncState');
     if (state) state.textContent = serverGuild
       ? `Sincronizado com o servidor — ${serverGuild.memberCount} membro(s) real(is), pontuação ${serverGuild.score} Accur/XP.`
-      : (serverSession ? 'Sincronizado com o servidor — você ainda não está em uma guilda.' : 'Sem sessão do servidor: saia e entre de novo para sincronizar as Guildas. Nada é inventado aqui.');
+      : (serverSession ? 'Sincronizado com o servidor — você ainda não está em uma guilda.' : 'Sem sessão do servidor: confirme sua senha abaixo para sincronizar as Guildas. Nada é inventado aqui.');
     for (const el of root.querySelectorAll('[data-guild-role]')) {
       const occupant = serverGuild?.command?.[el.dataset.guildRole];
       el.textContent = occupant ? `${occupant.name} — ${occupant.xp} Accur/XP (servidor)` : 'Vaga — aguardando nomeação';
@@ -587,10 +606,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       // neste aparelho = fundar/entrar de verdade; conflito é nomeado.
       if (!me.guild && account.guild) {
         try {
-          const migrated = account.guildRole === GUILD_TOP_ROLE
-            ? await guildApi(fetchFn, apiBase, serverSession.token, 'POST', '/guilds', { name: account.guild, profile: account.guildProfile })
-            : await guildApi(fetchFn, apiBase, serverSession.token, 'POST', '/guilds/join', { name: account.guild });
-          me = { ...me, guild: migrated.guild };
+          me = { ...me, guild: await migrateLegacyGuild(fetchFn, apiBase, serverSession.token, account) };
           status('#guildStatus', `Guilda ${account.guild} sincronizada no servidor.`);
         } catch (error) {
           status('#guildStatus', `Sua guilda local ainda não sincronizou: ${guildErrorText(error)}`);
@@ -973,8 +989,27 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       : `PackBack cheia: ${PACKBACK_SPACES} espaços ocupados. Retire um item antes.`);
   });
   renderArsenal();
+  // Conta local já logada sem token (Lucas G100 2026-12-24): a sessão
+  // do servidor nasce aqui, confirmando a senha uma única vez — sem
+  // sair e entrar de novo. Senha conferida contra o hash local antes
+  // de viajar; servidor fora = mensagem honesta, nada fingido.
+  $('#guildSyncBtn')?.addEventListener('click', async () => {
+    if (!account) return;
+    const password = $('#guildSyncPassword')?.value || '';
+    if (!password) { status('#guildStatus', 'Digite sua senha para sincronizar com o servidor.'); return; }
+    const hash = await hashPassword(password, account.salt).catch(() => '');
+    if (hash !== account.passwordHash) { status('#guildStatus', 'Senha incorreta para esta conta do aparelho.'); return; }
+    const input = { name: account.name, email: account.email, password };
+    let ok = await syncServerAccount(input, 'login');
+    if (!ok) ok = await syncServerAccount(input, 'register');
+    if ($('#guildSyncPassword')) $('#guildSyncPassword').value = '';
+    if (!ok) { status('#guildStatus', 'Servidor de guildas indisponível agora. Sua guilda local está guardada e sincroniza quando o servidor responder.'); renderServerGuild(); return; }
+    status('#guildStatus', 'Sessão do servidor criada. Sincronizando sua guilda…');
+    renderServerGuild();
+    await refreshGuilds();
+  });
   const guildAct = async (kind) => {
-    if (!serverSession?.token) { status('#guildStatus', 'Entre de novo na sua conta para sincronizar com o servidor de guildas.'); return; }
+    if (!serverSession?.token) { status('#guildStatus', 'Confirme sua senha no cartão de sincronização para conectar ao servidor de guildas.'); return; }
     if (serverGuild) { status('#guildStatus', `Você já está na guilda ${serverGuild.name}. Saia antes de fundar ou entrar em outra.`); return; }
     try {
       const out = kind === 'found'
@@ -1005,7 +1040,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     } catch (error) { status('#guildStatus', guildErrorText(error)); }
   });
   const guildPost = async (route, body, okText) => {
-    if (!serverSession?.token) { status('#guildStatus', 'Entre de novo na sua conta para sincronizar com o servidor de guildas.'); return null; }
+    if (!serverSession?.token) { status('#guildStatus', 'Confirme sua senha no cartão de sincronização para conectar ao servidor de guildas.'); return null; }
     try {
       const out = await guildApi(fetchFn, apiBase, serverSession.token, 'POST', route, body);
       if (out.guild) { serverGuild = out.guild; account = accountFromServerGuild(account, serverGuild); saveAccount(); renderQg(); renderServerGuild(); }
