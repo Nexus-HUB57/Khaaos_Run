@@ -46,13 +46,29 @@ if (typeof globalThis.document === 'undefined') {
 // ---------------------------------------------------------------- 1 ----
 test('F31 · arquétipos de árvore mapeiam os 4 mundos + CIGKV (Barburhen ghostwood)', () => {
   assert.deepEqual(Object.keys(TREE_ARCHETYPES).sort(),
-    ['astral', 'dry', 'ghostwood', 'jungle', 'pine', 'temperate']);
+    ['dry', 'ghostwood', 'jungle', 'palm', 'pine', 'temperate']);
   assert.equal(treeArchetypeFor('CIGKV'), 'temperate');
   assert.equal(treeArchetypeFor('Barburhen'), 'ghostwood', 'cidade fantasma: morta/musgo, não pinheiro frio');
   assert.equal(treeArchetypeFor('Priadus'), 'jungle');
   assert.equal(treeArchetypeFor('Ckesalth'), 'dry');
-  assert.equal(treeArchetypeFor('Arukheea'), 'astral');
+  assert.equal(treeArchetypeFor('Arukheea'), 'palm', 'ilha pirata: palmeira canônica, não copa-blob');
   assert.equal(treeArchetypeFor('mundo-desconhecido'), 'temperate', 'fallback seguro');
+});
+
+test('Arukheea palmeira (Lucas 2026-12-24): coroa de frondes, sem copa-blob, tris abaixo da antiga astral', () => {
+  for (const [detail, teto] of [[1, 576], [0, 248]]) {
+    const { trunk, canopy, height } = buildTreeGeometries({ archetype: 'palm', seed: 7, detail });
+    const tris = (g) => g.attributes.position.count / 3;
+    assert.ok(tris(trunk) + tris(canopy) < teto,
+      `detail ${detail}: ${tris(trunk) + tris(canopy)} tris < ${teto} da copa-blob antiga (budget sem re-pin)`);
+    canopy.computeBoundingBox();
+    const b = canopy.boundingBox;
+    const width = b.max.x - b.min.x, bandH = b.max.y - b.min.y;
+    assert.ok(width > 3.2, `coroa larga de frondes (${width.toFixed(2)} m)`);
+    assert.ok(bandH < width * .45, `coroa é faixa de frondes, não bola (${bandH.toFixed(2)} × ${width.toFixed(2)} m)`);
+    assert.ok(b.min.y > 4.8, `frondes só no topo do tronco (minY ${b.min.y.toFixed(2)})`);
+    assert.ok(height > 6, `porte de palmeira adulta (${height.toFixed(2)} m)`);
+  }
 });
 
 test('F31 · árvore: tronco+raízes+galhos fundidos em 1 geometria; dossel orgânico', () => {

@@ -16,6 +16,45 @@ import { drawKrOfficialEmblem } from './krEmblemOfficial.js'; // emblema oficial
 const ATTACH_SHORTS = { mira4x: '4X', silenciador: 'SIL', magestendida: 'MAG', gripvertical: 'GRP' };
 
 const $ = (sel) => document.querySelector(sel);
+// Packbag em partida SINCRONIZADA com o QG (veredito Lucas 2026-12-24
+// 14:21 -03: "Packbag sem os itens que selecionei no QG ... sistema não
+// sincronizados"). Causa: o pop-up era só botões de ação estáticos e
+// nunca lia a seleção salva no QG (KR_WARBAG_V1, #663: grade de 5
+// espaços, stack por item, faca nível 1 no coldre). Agora cada abertura
+// relê o aparelho e mostra exatamente o que foi selecionado — item
+// desconhecido/travado não entra, nada é inventado. Mapa id→nome espelha
+// WARI_ARSENAL (platformEntry3d, chunk bootstrap — importar daqui criaria
+// ciclo de chunk); teste de deriva pina os dois lados.
+export const PACKBAG_QG_KEY = 'KR_WARBAG_V1';
+export const PACKBAG_QG_SPACES = 5;
+export const PACKBAG_QG_ITEMS = Object.freeze({
+  pistola: 'Pistola 9MM', rifle: 'Rifle de Assalto', escopeta: 'Escopeta de Trincheira',
+  kit: 'Kit Médico', bandagem: 'Bandagem de Campo', adrenalina: 'Adrenalina',
+  agua: 'Água', racao: 'Ração de Campanha', energetico: 'Energético',
+});
+export function packbagQgSelection(raw) {
+  const entries = Array.isArray(raw?.items)
+    ? raw.items
+    : [raw?.armory, raw?.safe, raw?.life].filter(Boolean).map((id) => ({ id, qty: 1 }));
+  const byId = new Map();
+  for (const entry of entries) {
+    const name = PACKBAG_QG_ITEMS[entry?.id];
+    if (!name) continue;
+    const qty = Math.max(1, Math.min(99, Math.floor(Number(entry?.qty) || 1)));
+    const prev = byId.get(entry.id);
+    if (prev) prev.qty = Math.min(99, prev.qty + qty);
+    else if (byId.size < PACKBAG_QG_SPACES) byId.set(entry.id, { id: entry.id, name, qty });
+  }
+  return [...byId.values()];
+}
+export function packbagQgLines(raw) {
+  const items = packbagQgSelection(raw);
+  const lines = items.map((i) => (i.qty > 1 ? `${i.name} ×${i.qty}` : i.name));
+  for (let slot = items.length; slot < PACKBAG_QG_SPACES; slot += 1) lines.push('Espaço livre');
+  lines.push('Faca Nível 1 — no coldre (sem espaço)');
+  return { used: items.length, spaces: PACKBAG_QG_SPACES, lines };
+}
+
 
 // Reteste 09-12 — texto do status do escudo de pouso (função pura, testável
 // headless): o escudo existe no portal (15 s desde o start) e no trem
@@ -1130,10 +1169,26 @@ export class HUD {
   }
 
   // Packbag pop-up: abre/fecha o painel lateral e reflete no botão.
+  // Relê a seleção do QG no aparelho e pinta os 5 espaços + coldre.
+  renderPackbagQg() {
+    const box = $('#packbagQgItems');
+    if (!box) return null;
+    let raw = null;
+    try { raw = JSON.parse(globalThis.localStorage?.getItem(PACKBAG_QG_KEY) || 'null'); } catch { raw = null; }
+    const view = packbagQgLines(raw);
+    box.innerHTML = view.lines.map((line, i) => (
+      `<div class="packbag-qg-item${i >= view.used && i < view.spaces ? ' empty' : ''}${i === view.spaces ? ' holster' : ''}">${line}</div>`
+    )).join('');
+    const count = $('#packbagQgCount');
+    if (count) count.textContent = `${view.used}/${view.spaces} espaços`;
+    return view;
+  }
+
   togglePackbag(force) {
     const el = $('#packbagPanel');
     if (!el) return false;
     this.packbagOpen = typeof force === 'boolean' ? force : !this.packbagOpen;
+    if (this.packbagOpen) this.renderPackbagQg(); // sincroniza a cada abertura
     el.classList.toggle('hidden', !this.packbagOpen);
     $('#packbagBtn')?.setAttribute?.('aria-expanded', String(this.packbagOpen));
     return this.packbagOpen;

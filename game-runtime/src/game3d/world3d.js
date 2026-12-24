@@ -1107,7 +1107,7 @@ const GRASS_TINTS = {
   Barburhen: ['#8aa864', '#7a9a52'],                               // Fase 3 (P1.2) — capim de musgo (era "capim gélido")
   Priadus: ['#4d6e42', '#3e5e38'],                                 // PRIADUS REALISMO: capim de selva fundo (pastel lia Roblox)
   Ckesalth: ['#a8894a', '#96783c'],                                // CKESALTH REALISMO: capim seco dourado FUNDO (pálido sumia na areia clara)
-  Arukheea: ['#9aa4b8', '#8a94ac'],                                // capim de cinza astral
+  Arukheea: ['#7d9a5c', '#6b8a4e'],                                // capim costeiro da ilha das palmeiras (Lucas 2026-12-24)
 };
 
 // ---------- Fase 31 — natureza: árvores/arquétipo, arbustos, pedras, nuvens ----

@@ -7,7 +7,7 @@
 //     galhos primários (com sub-galhos) e dossel em blobs deformados por
 //     ruído determinístico. 5 arquétipos = identidade W1-W4:
 //       temperate (CIGKV) · ghostwood (Barburhen) · jungle (Priadus)
-//       dry/acácia (Ckesalth) · astral (Arukheea);
+//       dry/acácia (Ckesalth) · palmeira (Arukheea);
 //   • MERGE REAL DE GEOMETRIA — tronco+raízes+galhos viram UMA BufferGeometry
 //     e o dossel outra: 2 draw calls instanciadas para a floresta inteira;
 //   • VENTO POR SHADER — sway no vertex shader (onBeforeCompile) com fase por
@@ -255,15 +255,111 @@ export const TREE_ARCHETYPES = Object.freeze({
   // guarda-sol. CKESALTH REALISMO: porte adulto (antes 2,8 m lia arbusto
   // de jardim no deserto); copa esparsa e seca, sombra é o marco.
   dry: Object.freeze({ trunkH: 3.4, rBase: .34, rTop: .15, branches: 4, blobs: 4, blobR: 1.75, squash: .4, spreadY: [2.7, 4.1], lean: .16, droop: .06, wide: 1.62 }),
-  // Arukheea — astral: esguia e alta, dossel estreito flutuando no topo
-  astral: Object.freeze({ trunkH: 5.0, rBase: .22, rTop: .08, branches: 3, blobs: 4, blobR: 1.2, squash: .9, spreadY: [3.6, 5.8], lean: .05, droop: 0, wide: .85 }),
+  // Arukheea — palmeira canônica (worldFaunaFlora: flora 'palmtree';
+  // veredito Lucas 2026-12-24: "deveria ter palmeiras e não árvores do
+  // Roblox"): tronco curvo anelado, coroa de frondes arqueadas e cocos —
+  // nunca copa-blob. Geometria própria em buildPalmGeometries.
+  palm: Object.freeze({ trunkH: 5.6, rBase: .24, rTop: .13, branches: 0, blobs: 0, blobR: 1.9, squash: .32, spreadY: [5.2, 6.1], lean: .34, droop: .8, wide: 1.9 }),
 });
 
 export function treeArchetypeFor(scenarioId = 'CIGKV') {
   return {
     CIGKV: 'temperate', Barburhen: 'ghostwood', Priadus: 'jungle',
-    Ckesalth: 'dry', Arukheea: 'astral',
+    Ckesalth: 'dry', Arukheea: 'palm',
   }[scenarioId] ?? 'temperate';
+}
+
+
+// Palmeira de Arukheea (PURO, determinístico): tronco curvo em segmentos
+// com raio alternado (anéis de palmeira), coroa de frondes em 2 trechos
+// arqueados (base sobe, ponta cai) achatadas como lâmina, cocos no coração
+// da coroa. Mesmos 2 draws instanciados e MENOS tris que a antiga copa-blob
+// 'astral' (576 detail 1 / 248 detail 0) — budget sem re-pin. Spots e
+// colliders do naturePlan intactos: só a silhueta muda.
+export function buildPalmGeometries({ seed = 1, detail = 1 } = {}) {
+  const A = TREE_ARCHETYPES.palm;
+  const rng = vegRng(seed);
+  const barkParts = [];
+  const SEG = detail === 0 ? 4 : 6;
+  const radial = detail === 0 ? 5 : 6;
+  let px = 0, pz = 0, topX = 0, topZ = 0;
+  for (let i = 0; i < SEG; i++) {
+    const t0 = i / SEG, t1 = (i + 1) / SEG;
+    const h = (A.trunkH / SEG) * 1.08;
+    const ring = i % 2 === 0 ? 1.07 : .94; // anéis do tronco
+    const r0 = THREE.MathUtils.lerp(A.rBase, A.rTop, t0) * ring;
+    const r1 = THREE.MathUtils.lerp(A.rBase, A.rTop, t1) / ring;
+    const seg = new THREE.CylinderGeometry(r1, r0, h, radial);
+    const drift = A.lean * t0 * t0;
+    xform(seg, { x: px + drift * .55, y: A.trunkH * t0 + h / 2, z: pz, rz: -drift * .42 });
+    px += drift * .55; pz += drift * .2;
+    topX = px; topZ = pz;
+    barkParts.push(seg);
+  }
+  if (detail !== 0) {
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + rng() * .8;
+      const len = .5 + rng() * .3;
+      const root = new THREE.ConeGeometry(A.rBase * .55, len, 5);
+      xform(root, {
+        x: Math.cos(a) * len * .45, y: len * .22, z: Math.sin(a) * len * .45,
+        rz: Math.cos(a) * 1.25, rx: -Math.sin(a) * 1.25,
+      });
+      barkParts.push(root);
+    }
+  }
+  const crownY = A.trunkH + .12;
+  const canopyParts = [];
+  // coração da coroa
+  const heart = new THREE.IcosahedronGeometry(.3, 0);
+  deformOrganic(heart, { amp: .14, seed: seed + 3 });
+  xform(heart, { x: topX, y: crownY, z: topZ, sy: .8 });
+  canopyParts.push(heart);
+  // cocos sob a coroa (só detail 1)
+  if (detail !== 0) {
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + rng();
+      const nut = new THREE.IcosahedronGeometry(.14, 0);
+      xform(nut, { x: topX + Math.cos(a) * .26, y: crownY - .3, z: topZ + Math.sin(a) * .26, sy: 1.15 });
+      canopyParts.push(nut);
+    }
+  }
+  // frondes: cone achatado em 2 trechos — base arqueada pra cima, ponta
+  // caindo; largura de lâmina (sz fino) lê palmeira de qualquer ângulo.
+  const fronds = detail === 0 ? 7 : 10;
+  for (let f = 0; f < fronds; f++) {
+    const a = (f / fronds) * Math.PI * 2 + rng() * .55;
+    const len = 1.9 + rng() * .7;
+    const lift = .5 + rng() * .35;          // ângulo da base (rad acima do horizonte)
+    const baseLen = len * .55, tipLen = len * .55;
+    const dirX = Math.cos(a), dirZ = Math.sin(a);
+    const base = new THREE.ConeGeometry(.21, baseLen, 4, 1);
+    // cone aponta +Y: gira p/ apontar p/ fora e pra cima, achata a lâmina
+    xform(base, {
+      x: topX + dirX * Math.cos(lift) * baseLen * .5,
+      y: crownY + Math.sin(lift) * baseLen * .5,
+      z: topZ + dirZ * Math.cos(lift) * baseLen * .5,
+      rz: dirX * (Math.PI / 2 - lift), rx: -dirZ * (Math.PI / 2 - lift),
+      sz: .32,
+    });
+    canopyParts.push(base);
+    const jointX = topX + dirX * Math.cos(lift) * baseLen;
+    const jointY = crownY + Math.sin(lift) * baseLen;
+    const jointZ = topZ + dirZ * Math.cos(lift) * baseLen;
+    const droop = .55 + rng() * .5;         // ponta cai abaixo do horizonte
+    const tip = new THREE.ConeGeometry(.13, tipLen, 4, 1);
+    xform(tip, {
+      x: jointX + dirX * Math.cos(droop) * tipLen * .5,
+      y: jointY - Math.sin(droop) * tipLen * .5,
+      z: jointZ + dirZ * Math.cos(droop) * tipLen * .5,
+      rz: dirX * (Math.PI / 2 + droop), rx: -dirZ * (Math.PI / 2 + droop),
+      sz: .3,
+    });
+    canopyParts.push(tip);
+  }
+  const trunk = addSurfaceMottle(mergeGeoms(barkParts), seed, 'bark');
+  const canopy = addSurfaceMottle(mergeGeoms(canopyParts), seed + 101, 'foliage');
+  return { trunk, canopy, height: crownY + .9 };
 }
 
 // Geometrias da árvore (PURO, determinístico por seed):
@@ -275,6 +371,7 @@ export function treeArchetypeFor(scenarioId = 'CIGKV') {
 // ~1/4 dos tris, p/ densificar a arena 5× sem estourar o teto do Low
 // (identidade não se apaga p/ FPS; resolve-se com técnica).
 export function buildTreeGeometries({ archetype = 'temperate', seed = 1, detail = 1 } = {}) {
+  if (archetype === 'palm') return buildPalmGeometries({ seed, detail });
   const A = TREE_ARCHETYPES[archetype] ?? TREE_ARCHETYPES.temperate;
   const rng = vegRng(seed);
   const barkParts = [];

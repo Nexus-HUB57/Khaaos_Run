@@ -98,3 +98,32 @@ test('HUD Packbag: essenciais na tela, resto no pop-up por categoria', () => {
   assert.match(css, /\.packbag-panel\.hidden|\.packbag-panel\[hidden\]/,
     'pop-up escondido quando fechado');
 });
+
+test('Packbag em partida sincronizada com o QG (Lucas 2026-12-24): seleção aparece no ring', async () => {
+  const hud = await import('../src/game3d/hud3d.js');
+  const view = hud.packbagQgLines({ items: [
+    { id: 'escopeta', qty: 1 }, { id: 'rifle', qty: 1 }, { id: 'pistola', qty: 1 },
+    { id: 'bandagem', qty: 20 }, { id: 'racao', qty: 2 }, { id: 'kit', qty: 1 },
+  ] });
+  assert.equal(view.used, 5, 'grade cheia corta em 5 espaços');
+  assert.deepEqual(view.lines.slice(0, 5), [
+    'Escopeta de Trincheira', 'Rifle de Assalto', 'Pistola 9MM',
+    'Bandagem de Campo ×20', 'Ração de Campanha ×2',
+  ], 'item do QG aparece no ring, stack num espaço só');
+  assert.match(view.lines[5], /Faca Nível 1.*coldre/, 'faca no coldre, sem espaço');
+  const legacy = hud.packbagQgLines({ armory: 'rifle', safe: 'bandagem', life: 'racao' });
+  assert.equal(legacy.used, 3, 'formato antigo migra sem perder a seleção');
+  assert.equal(hud.packbagQgLines(null).used, 0, 'sem seleção: espaços livres, nada inventado');
+  assert.equal(hud.packbagQgLines({ items: [{ id: 'pilhagem', qty: 1 }] }).used, 0,
+    'slot travado/desconhecido não entra');
+  // anti-deriva: ids/nomes do HUD = WARI_ARSENAL do QG
+  const qg = read('../src/game3d/platformEntry3d.js');
+  for (const [id, name] of Object.entries(hud.PACKBAG_QG_ITEMS)) {
+    assert.match(qg, new RegExp(`id: '${id}'[^}]*name: '${name}'`), `${id} confere com o Arsenal do QG`);
+  }
+  const html = read('../index.html');
+  assert.match(html, /id="packbagQgItems"/, 'seção Do QG no pop-up');
+  const hudSrc = read('../src/game3d/hud3d.js');
+  assert.match(hudSrc, /renderPackbagQg\(\)[^\n]*sincroniza|if \(this\.packbagOpen\) this\.renderPackbagQg\(\)/,
+    'relê a seleção a cada abertura');
+});
