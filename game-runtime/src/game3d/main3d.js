@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { KhaaosSim3D, WEAPONS3D, DEFAULT_INPUT, WORLD, GLOO, DBNO, DOOR, WINDOW, ZEX_CHANNEL_SECONDS, EXTRACT_XP, doorHpFor, windowPaneOnSegment } from './sim3d.js';
 import { doorMaterialOf } from './interiorsPlan.js'; // Fase 26 — material (metal/wood) p/ áudio por kind da estrutura
-import { buildScene, createRingWall, applyGltfProps, applyNightness, tickVegetationWind, sunOffsetFor, shadowAnchorFor, applyShadowFrustum } from './world3d.js';
+import { buildScene, createRingWall, tsunamiSurge, applyGltfProps, applyNightness, tickVegetationWind, sunOffsetFor, shadowAnchorFor, applyShadowFrustum } from './world3d.js';
 import { nightnessFor } from './skyPhase.js';
 import { createOperative, createFirstPersonRig, createWeaponModel, animateOperative, attachWeapon, createLootMesh, createParachute, createFragMesh, createGlooMesh, poseFirstPersonHands, fitFirstPersonWeapon, SKIN_TONES, VEST_COLORS_FALLBACK } from './entities3d.js';
 import { resolveViewMode, VIEW_STORAGE_KEY } from './viewmode.js';
@@ -2422,11 +2422,14 @@ export class Game3D {
         if (exposure <= 0 && this.audio?.survivalLayers?.acid) this.audio.survival('acid', false);
       }
     }
-    this.ringWall.position.set(r.x, 23, r.z);
-    this.ringWall.scale.set(r.radius, 1, r.radius);
+    // Tsunami de Arukheea: onda cresce ao fechar (Lucas 2026-12-24)
+    const surge = tsunamiSurge(this.scenario?.id, r.radius);
+    this.ringWall.position.set(r.x, 23 * surge.heightScale, r.z);
+    this.ringWall.scale.set(r.radius, surge.heightScale, r.radius);
     const t = performance.now() / 1000;
     for (const u of this.ringWall.userData.uniforms) {
       u.time.value = t;
+      if (u.surge) u.surge.value = surge.progress;
       // FIX "mundo vermelho": parede acompanha o fog REAL da cena (applyNightness
       // muda cor do fog por pulso — sem isto a parede ignorava a névoa a 800 m).
       if (this.scene.fog) {

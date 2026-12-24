@@ -199,15 +199,16 @@ test('Fase 5 · proibições: SEM painéis solares, SEM horta, SEM eólica — e
   }
 });
 
-test('Fase 5 · clima: porto cinza encoberto (foto 2 da p. 38), não pôr do sol quente — CIGKV dia claro intacto', () => {
+test('Arukheea praia (Lucas 2026-12-24): céu azul e areia clara, supersede o porto cinza — CIGKV intacto', () => {
   const a = SCENARIOS.ARUKHEEA;
-  assert.equal(a.fogColor, '#5f6e78', 'névoa cinza-azulada, não azul-marinho escuro #243648');
-  assert.deepEqual({ ...a.sky }, { top: '#5d6b78', mid: '#828f9a', horizon: '#b9c2c7' }, 'céu cinza encoberto');
+  assert.equal(a.fogColor, '#bcd9e8', 'névoa marinha clara de praia');
+  assert.deepEqual({ ...a.sky }, { top: '#2e6fb8', mid: '#6fb1dd', horizon: '#cfe8f2' }, 'céu azul de praia');
+  assert.equal(a.groundTint, '#e0d0a4', 'areia clara');
   const lp = lightingProfile('Arukheea');
-  assert.equal(lp.sunColor, '#d5dce0', 'sol frio de dia nublado, não âmbar #ffd9a0');
-  assert.ok(lp.sunIntensity < 2.2, `sol difuso (${lp.sunIntensity}, era 2.55)`);
-  assert.equal(lp.hemiSky, '#9aa7b0', 'hemisfério cinza, não bege #d8b894');
-  assert.ok(lp.exposure < 1.25, `exposição contida (${lp.exposure}, era 1.3, a maior do jogo)`);
+  assert.equal(lp.sunColor, '#fff3e0', 'sol alto de praia');
+  assert.ok(lp.sunIntensity > 2.2, `sol de praia dominante (${lp.sunIntensity})`);
+  assert.equal(lp.hemiSky, '#8fc3e8', 'hemisfério de céu azul');
+  assert.ok(lp.exposure > 1.18, `exposição de dia de praia (${lp.exposure})`);
   // o dia claro do CIGKV (decisão travada do Lucas, opção A) não foi tocado
   const cigkv = lightingProfile('CIGKV');
   assert.equal(cigkv.sunColor, '#ffb066', 'CIGKV fim de tarde dourado (Lucas 2026-12-16)');

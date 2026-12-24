@@ -132,8 +132,8 @@ test('Ckesalth: chão de areia de refinaria modelado, tint pinado intacto', () =
   // #554: Arukheea deixou a areia branca (strength .9) e virou rocha
   // costeira fraturada (1.7) — relevo dela agora supera o da areia de
   // refinaria; o pin antigo contradizia o f49 atualizado no mesmo PR.
-  assert.ok(GROUND_BIOMES.Arukheea.strength > GROUND_BIOMES.Ckesalth.strength,
-    'rocha costeira fraturada com relevo mais forte que areia de refinaria');
+  assert.ok(GROUND_BIOMES.Arukheea.strength < GROUND_BIOMES.Ckesalth.strength,
+    'areia clara de praia (Lucas 2026-12-24) com relevo mais suave que areia de refinaria');
   const { scene } = buildScene('CIGKV-3D-01', 'Ckesalth', null, 'low');
   const terrain = scene.getObjectByName('terrain');
   assert.equal(terrain.material.userData.groundDetail, 'ckesalth-micro');

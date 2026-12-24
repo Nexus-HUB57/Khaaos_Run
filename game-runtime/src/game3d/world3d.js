@@ -10,7 +10,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SeededRng } from '../shared/rng.js';
 import { getWorldLayout } from './sim3d.js';
 import { resolveScenario } from './scenarios.js';
-import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo (névoa, sombras)
+import { linearScaleFor, arenaRingStartFor, arenaRingFloorFor } from './safeZone.js'; // Fase 12 — escala do mundo (névoa, sombras)
 import { roadSegments, propPlacements, facadeDetails, trafficPlacements, naturalDressingPlacements, hasCanonicalRoads } from './detail3d.js';
 import { buildTrafficVehicles } from './vehicles3d.js';
 import { buildWorldMarks } from './worldmarks3d.js';
@@ -135,12 +135,12 @@ export const LIGHTING_PROFILES = Object.freeze({
     exposure: 1.28, envIntensity: .5,
     shadowBias: -0.00022, shadowNormalBias: .02,
   }),
-  Arukheea: Object.freeze({ // Fase 5 (P1.5 + errata p. 38): PORTO CINZA ENCOBERTO — luz fria e difusa de dia nublado, sem sol quente; o pôr do sol de deserto anterior (#ffd9a0, hemi #d8b894, exposição 1.3, a mais alta do jogo) lia "areia bege + faixa de pôr-do-sol" ao vivo e contradizia a foto 2 da p. 38
-    sunColor: '#d5dce0', sunIntensity: 1.9,
-    hemiSky: '#9aa7b0', hemiGround: '#565b60', hemiIntensity: 1.05,
-    fillColor: '#8fa3b0', fillIntensity: .55,
-    backColor: '#7a8894', backIntensity: .45,
-    exposure: 1.18, envIntensity: .45,
+  Arukheea: Object.freeze({ // Lucas 2026-12-24: PRAIA de céu azul e areia clara (supersede o porto cinza da Fase 5) — sol alto branco-azulado, hemisfério de céu azul, rebatida de areia clara
+    sunColor: '#fff3e0', sunIntensity: 2.6,
+    hemiSky: '#8fc3e8', hemiGround: '#d8c49a', hemiIntensity: 1.15,
+    fillColor: '#a8c8e0', fillIntensity: .55,
+    backColor: '#e8d8b0', backIntensity: .5,
+    exposure: 1.22, envIntensity: .5,
     shadowBias: -0.00022, shadowNormalBias: .02,
   }),
 });
@@ -178,7 +178,7 @@ export function shadowContrastRatio(lp) {
 //             cobre ~11%, nunca a tela preta do fog antigo;
 //   Ckesalth  meio-dia deserto: halo âmbar quente forte (o calor é a
 //             assinatura), nuvem fina de poeira, névoa de poeira 0,0029;
-//   Arukheea  porto cinza encoberto (errata p.38): halo quase apagado,
+//   Arukheea  praia de céu azul (Lucas 2026-12-24): halo de sol de dia,
 //             nuvem cinza fechada e opaca, névoa marinha 0,0031 — sem o
 //             pôr-do-sol laranja que contradizia a referência.
 export const ATMOSPHERE_PROFILES = Object.freeze({
@@ -208,10 +208,10 @@ export const ATMOSPHERE_PROFILES = Object.freeze({
     sunDiscColor: '#fff0d0', sunDiscStrength: 3.2,
     cloudColor: '#e8c9a0', cloudOpacity: .55, starVisibility: 0,
   }),
-  Arukheea: Object.freeze({
-    fogDensity: 0.0031, sunHaloColor: '#b9c2c7', sunHaloStrength: .22,
-    sunDiscColor: '#e6ecee', sunDiscStrength: .7,
-    cloudColor: '#aeb8bd', cloudOpacity: .95, starVisibility: 0,
+  Arukheea: Object.freeze({ // praia azul (Lucas 2026-12-24): halo de sol de dia, nuvem branca fina, névoa marinha leve
+    fogDensity: 0.0022, sunHaloColor: '#ffe9c4', sunHaloStrength: .9,
+    sunDiscColor: '#fff6e0', sunDiscStrength: 2.6,
+    cloudColor: '#ffffff', cloudOpacity: .5, starVisibility: 0,
   }),
   // Desconhecidos: baseline histórica do shader (halo laranja de crepúsculo).
   default: Object.freeze({
@@ -340,6 +340,25 @@ export function ringWallTheme(scenarioId) {
   return RING_WALL_THEMES[scenarioId] ?? RING_WALL_THEMES.CIGKV;
 }
 
+// Safe Zone cercada pelo Tsunami (Lucas 2026-12-24: "a Safe Zone cercada
+// pelo Tsunami ... com ondas cada vez mais próximas ... cada vez
+// maiores"): a parede-onda de Arukheea CRESCE conforme o anel fecha —
+// altura, densidade e espuma sobem com o progresso raio inicial→piso.
+// Outros mundos: escala 1 (parede como sempre). Puro/testável.
+export function tsunamiSurge(scenarioId, radius) {
+  if (scenarioId !== 'Arukheea') return Object.freeze({ progress: 0, heightScale: 1, densityScale: 1, foamScale: 1 });
+  const start = arenaRingStartFor('Arukheea');
+  const floor = arenaRingFloorFor('Arukheea');
+  const progress = Math.max(0, Math.min(1, (start - (Number(radius) || start)) / Math.max(1, start - floor)));
+  const eased = progress * progress * (3 - 2 * progress);
+  return Object.freeze({
+    progress,
+    heightScale: 1 + eased * 1.35,   // onda final ~2,35× a inicial
+    densityScale: 1 + eased * .8,    // água mais densa/opaca ao fechar
+    foamScale: 1 + eased * 1.6,      // crista de espuma cada vez maior
+  });
+}
+
 // Fase 61 — paleta/estilo por mundo (metadado de leitura; o shader roda no
 // tema canônico do Task 64). Mantido para compatibilidade de consumo.
 export const RING_WALL_STYLES = Object.freeze({
@@ -371,6 +390,7 @@ export function createRingWall(scenarioId = 'CIGKV') {
         bands: { value: theme.bands },
         mode: { value: { energy: 0, rain: 1, fog: 2, smoke: 3, wave: 4 }[theme.mode] ?? 0 },
         density: { value: theme.density * (colorKey === 'glow' ? .55 : 1) },
+        surge: { value: 0 },
         opacity: { value: opacity },
         fogColor: { value: new THREE.Color('#57382f') }, fogDensity: { value: 0.0035 },
       },
@@ -383,7 +403,7 @@ export function createRingWall(scenarioId = 'CIGKV') {
       fragmentShader: `
         uniform float time; uniform float fall; uniform float bands; uniform int mode;
         uniform vec3 colorA; uniform vec3 colorB; uniform vec3 glow;
-        uniform float density; uniform float opacity;
+        uniform float density; uniform float opacity; uniform float surge;
         uniform vec3 fogColor; uniform float fogDensity;
         varying vec2 vUv; varying vec3 vPos; varying float vDepth;
         float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -428,10 +448,15 @@ export function createRingWall(scenarioId = 'CIGKV') {
             float s2 = smoothstep(.3, .9, .5 + .5 * sin(vUv.x * 9.0 + time * fall + sin(vUv.y * 5.0) * 1.1));
             body = max(s1, s2) * .75;
           } else if (mode == 4) {
-            // TSUNAMI: bandas d'água subindo + crista branca na borda superior
-            float w = fract(vUv.y * bands * .35 + time * fall * .25 + sin(vUv.x * 14.0 + time * .8) * .06);
-            body = smoothstep(.08, .92, 1.0 - abs(w * 2.0 - 1.0)) * .55; // banda macia, sem aresta do fract
-            crest = smoothstep(.02, .0, abs(vUv.y - (.86 + sin(vUv.x * 24.0 + time * 1.6) * .015))) * (0.6 + .4 * sin(vUv.x * 40.0 - time * 3.0));
+            // TSUNAMI (Lucas 2026-12-24): ondas cada vez mais próximas e
+            // maiores ao fechar — surge (0→1) aperta as bandas, sobe a
+            // crista de espuma e engrossa o corpo d'água.
+            float waveFreq = bands * (.35 + surge * .55);
+            float w = fract(vUv.y * waveFreq + time * fall * (.25 + surge * .45) + sin(vUv.x * 14.0 + time * .8) * .06);
+            body = smoothstep(.08, .92, 1.0 - abs(w * 2.0 - 1.0)) * (.55 + surge * .4);
+            float crestY = .86 + surge * .1 + sin(vUv.x * 24.0 + time * (1.6 + surge)) * (.015 + surge * .03);
+            crest = smoothstep(.03 + surge * .05, .0, abs(vUv.y - crestY)) * (0.6 + .4 * sin(vUv.x * 40.0 - time * 3.0)) * (1.0 + surge * 1.6);
+            crest += smoothstep(.02, .0, abs(vUv.y - (crestY - .18 - surge * .08))) * surge * .7; // segunda crista ao fechar
           } else {
             // PULSO KHAAOS: campo de energia com varredura vertical e grade sutil
             float scan = smoothstep(.04, .0, abs(fract(vUv.y * 2.0 - time * fall) - .5) - .02);

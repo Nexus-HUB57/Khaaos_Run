@@ -61,7 +61,7 @@ test('perfis distintos entre mundos — fim da régua quente única', () => {
   // luz fria e difusa, MENOS exposta que o dia claro do CIGKV.
   assert.ok(lightingProfile('Priadus').exposure < lightingProfile('CIGKV').exposure, 'Priadus (noite) < CIGKV (fim de tarde)');
   assert.ok(lightingProfile('Ckesalth').exposure > lightingProfile('CIGKV').exposure, 'Ckesalth (deserto) > CIGKV (fim de tarde)');
-  assert.ok(lightingProfile('Arukheea').exposure < lightingProfile('CIGKV').exposure, 'Arukheea (porto cinza) < CIGKV (fim de tarde)');
+  assert.ok(lightingProfile('Arukheea').exposure > lightingProfile('Priadus').exposure, 'Arukheea (praia azul) > Priadus (selva fechada)');
 });
 
 test('cenário desconhecido cai na baseline violeta sem explodir', () => {

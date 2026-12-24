@@ -122,8 +122,8 @@ test('Gráficos W4 · prisão como lugar: alas de celas, portão, escadaria, esp
   assert.equal(byName(scene, 'arukheea-vitrine-prison-searchlight-beam').length, 2, 'feixes dos holofotes');
   assert.equal(byName(scene, 'arukheea-vitrine-prison-floodlamp').length, 2, 'refletores do keep');
   // decisão de luz: perfil GLOBAL intacto (porto cinza da Fase 5)
-  assert.equal(lightingProfile('Arukheea').sunColor, '#d5dce0', 'sol global segue o porto cinza');
-  assert.equal(SCENARIOS.ARUKHEEA.fogColor, '#5f6e78', 'névoa global intacta');
+  assert.equal(lightingProfile('Arukheea').sunColor, '#fff3e0', 'sol global de praia (Lucas 2026-12-24)');
+  assert.equal(SCENARIOS.ARUKHEEA.fogColor, '#bcd9e8', 'névoa marinha clara');
 });
 
 test('Gráficos W4 · fábrica e cemitério como lugares + primeiro plano do spawn', () => {
@@ -254,4 +254,24 @@ test('Gráficos W4 · animadores: holofotes varrem, faíscas do primeiro plano v
       p = p.parent;
     }
   });
+});
+
+test('Arukheea praia + tsunami (Lucas 2026-12-24): céu azul, areia clara, onda cresce ao fechar, cemitério sem torus', async () => {
+  const { tsunamiSurge } = await import('../src/game3d/world3d.js');
+  const start = tsunamiSurge('Arukheea', 380);
+  const mid = tsunamiSurge('Arukheea', 200);
+  const floor = tsunamiSurge('Arukheea', 94);
+  assert.equal(start.heightScale, 1, 'onda inicial na altura base');
+  assert.ok(mid.heightScale > start.heightScale && floor.heightScale > mid.heightScale,
+    `onda cada vez maior (${start.heightScale} → ${mid.heightScale.toFixed(2)} → ${floor.heightScale.toFixed(2)})`);
+  assert.ok(floor.foamScale > mid.foamScale && floor.densityScale > 1, 'espuma e densidade sobem ao fechar');
+  assert.equal(tsunamiSurge('CIGKV', 94).heightScale, 1, 'outros mundos sem surge');
+  const { scene } = buildScene(555, 'Arukheea', null, 'high');
+  let torusRibs = 0;
+  scene.traverse((o) => {
+    if (/cemetery-(rib|foreground-rib)/.test(o.name || '') && o.geometry?.type === 'TorusGeometry') torusRibs++;
+  });
+  assert.equal(torusRibs, 0, 'nenhuma costela é torus perfeito');
+  const rib = scene.getObjectByName('arukheea-vitrine-cemetery-rib');
+  assert.ok(rib && rib.geometry.attributes.position.count > 100, 'costela em trechos cônicos fundidos');
 });

@@ -46,6 +46,11 @@ if (typeof globalThis.document === 'undefined') {
 // (arbusto detail0 100→120 + arma esculpida), tetos Fase 11 intactos.
 // Remedido 2026-12-21: fauna reconstruida em tubo (veredito Lucas),
 // dentro dos tetos Fase 11 sem re-pin.
+// Remedido 2026-12-24 (veredito Lucas: palmeiras, praia céu azul/areia
+// clara, cemitério de baleia sem torus): baseline pré-fusão de Arukheea
+// cai (palmeira/carcaça fundidas na origem, menos tris que a copa-blob);
+// draws finais 1172/1262/1302 ≤ 1173/1263/1303 anteriores e tris abaixo
+// do baseline antigo — tetos Fase 11 intactos, sem re-pin pra cima.
 const BASELINE = {
   CIGKV: {
     low: { draws: 1799, tris: 166749, savedMin: 90 },
@@ -63,9 +68,9 @@ const BASELINE = {
     high: { draws: 1756, tris: 146311, savedMin: 530 },
   },
   Arukheea: {
-    low: { draws: 1612, tris: 131977, savedMin: 430 },
-    medium: { draws: 1727, tris: 173397, savedMin: 450 },
-    high: { draws: 1775, tris: 197343, savedMin: 460 },
+    low: { draws: 1520, tris: 127257, savedMin: 320 },
+    medium: { draws: 1635, tris: 162597, savedMin: 340 },
+    high: { draws: 1683, tris: 181679, savedMin: 350 },
   },
 };
 
