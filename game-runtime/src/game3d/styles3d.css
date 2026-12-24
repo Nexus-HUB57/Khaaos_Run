@@ -1320,6 +1320,15 @@ body.spectating-remote #hitmarker { display: none !important; }
   margin: 8px 0 4px;
 }
 .packbag-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.packbag-panel { max-height: 92vh; overflow-y: auto; }
+.packbag-qg-items { display: grid; gap: 3px; margin: 2px 0 4px; }
+.packbag-qg-item {
+  font-size: 10px; letter-spacing: .4px; padding: 4px 7px;
+  border: 1px solid rgba(255,210,138,.35); border-radius: 6px;
+  background: rgba(255,210,138,.08); color: var(--text);
+}
+.packbag-qg-item.empty { opacity: .45; border-style: dashed; background: none; }
+.packbag-qg-item.holster { border-color: rgba(122,90,158,.55); background: rgba(122,90,158,.14); }
 .packbag-row .tbtn { width: 52px; height: 52px; }
 .packbag-row .tbtn small { display: block; font-size: 6.5px; }
 /* Lanterna acesa: o botão brilha quente — estado legível de relance. */

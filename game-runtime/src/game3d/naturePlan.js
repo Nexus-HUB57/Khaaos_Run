@@ -20,7 +20,7 @@ export const CANOPY_PALETTES = {
   Barburhen: [0x3e7a34, 0x355e2f, 0x4a7a3a, 0x5d7a44],
   Priadus: [0x2f5d43, 0x275043, 0x3a6b52, 0x4a6b3f],
   Ckesalth: [0x7a6f3c, 0x8a7444, 0x6b6034, 0x6e5636],
-  Arukheea: [0x5f6f8a, 0x54647f, 0x6b7f9a, 0x7a6f9a],
+  Arukheea: [0x3f7a4a, 0x356b42, 0x4a8552, 0x5d8a4a], // palmeira costeira (Lucas 2026-12-24): verde de fronde, não cinza-astral
 };
 export function scenarioCanopyTint(scenario, rng) {
   const palette = CANOPY_PALETTES[scenario?.id] ?? CANOPY_PALETTES.CIGKV;
