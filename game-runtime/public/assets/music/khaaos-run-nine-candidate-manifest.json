@@ -2,7 +2,7 @@
   "package": "Khaaos Run — nine original KTD-inspired instrumental candidates",
   "version": "candidate-1",
   "status": "partially_approved",
-  "status_summary": "Roots in the Dark was approved by Lucas Thomaz as Priadus Single 2. The four world instrumentals (Pressure Forged, Fireline Oath, Golden Dust and Steel, Voices Through Stone) were synchronized as world openings on 2026-12-24 (#660) pending Lucas's ear verdict on the G100 and landing of the four Single 1 demo v1 files; synchronized opening is not an approved official single. The remaining candidates (site, War'I/Bankhaaos, Zu candidate, marketing) remain unapproved and outside the slots.",
+  "status_summary": "Roots in the Dark was approved by Lucas Thomaz as Priadus Single 2. On 2026-12-25 Lucas approved panel/Zu singles from this package: Single 2 Ledger of Fire for Bankhaaos and Guildas, Single 6 Fireline Oath as the Zu entry audio for every Ring (replacing the train slot; it left the Barburhen opening), and Single 9 Voices Through Stone as the official QG panel single (it left the Arukheea opening). Barburhen and Arukheea open directly on their Single 2 until the Single 1 demo v1 files land (7/11 official singles). Pressure Forged and Golden Dust and Steel remain synchronized world openings pending Lucas's ear verdict; the remaining candidates (site, Zu candidate, marketing) remain unapproved and outside the slots.",
   "tracks": [
     {
       "filename": "gcodegames-top-run-the-world.mp3",
@@ -90,8 +90,8 @@
     {
       "filename": "wari-bankhaaos-ledger-of-fire.mp3",
       "title": "Ledger of Fire",
-      "intended_use": "War’I + Bankhaaos",
-      "status": "candidate_not_approved",
+      "intended_use": "Bankhaaos + Guildas (painéis)",
+      "status": "approved_panel_single",
       "format": "MP3",
       "duration_seconds": 89.522,
       "sample_rate_hz": 44100,
@@ -168,7 +168,9 @@
           ],
           "interpretation": "medium; F# minor leads globally and across the analyzed sections."
         }
-      }
+      },
+      "approval_date": "2026-12-25",
+      "approval_scope": "Khaaos Run runtime panel/Zu slots per Lucas designation 2026-12-25; not standalone external distribution authorization."
     },
     {
       "filename": "zu-the-last-train-out.mp3",
@@ -422,8 +424,8 @@
     {
       "filename": "barburhen-fireline-oath.mp3",
       "title": "Fireline Oath",
-      "intended_use": "Mundo Barburhen",
-      "status": "synchronized_world_opening",
+      "intended_use": "Zu — entrada dos Rings (trem e comboio)",
+      "status": "approved_zu_entry_single",
       "format": "MP3",
       "duration_seconds": 92.787,
       "sample_rate_hz": 44100,
@@ -500,7 +502,9 @@
           ],
           "interpretation": "low; E major and its relative C# minor are nearly tied, with section changes."
         }
-      }
+      },
+      "approval_date": "2026-12-25",
+      "approval_scope": "Khaaos Run runtime panel/Zu slots per Lucas designation 2026-12-25; not standalone external distribution authorization."
     },
     {
       "filename": "priadus-roots-in-the-dark.mp3",
@@ -674,8 +678,8 @@
     {
       "filename": "arukheea-voices-through-stone.mp3",
       "title": "Voices Through Stone",
-      "intended_use": "Mundo Arukheea",
-      "status": "synchronized_world_opening",
+      "intended_use": "QG — painel oficial",
+      "status": "approved_qg_panel_single",
       "format": "MP3",
       "duration_seconds": 92.709,
       "sample_rate_hz": 44100,
@@ -752,7 +756,9 @@
           ],
           "interpretation": "medium; F minor leads globally, while the outro favors C minor."
         }
-      }
+      },
+      "approval_date": "2026-12-25",
+      "approval_scope": "Khaaos Run runtime panel/Zu slots per Lucas designation 2026-12-25; not standalone external distribution authorization."
     }
   ],
   "asset_type": "instrumental_game_music_candidate",
