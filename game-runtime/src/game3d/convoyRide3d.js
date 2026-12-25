@@ -470,7 +470,7 @@ export class ConvoyRide {
       const deckMat = mat(0x4a4238, { metal: .35, rough: .8 });
       const steelMat = mat(0x6b3a26, { metal: .65, rough: .55 });
       const cableMat = mat(0x22262d, { metal: .7, rough: .45 });
-      const L = stripLen + 90;
+      const L = stripLen + 230; // cobre cauda da coluna (88 m atrás do líder) e partida
       const deck = new THREE.Mesh(new THREE.BoxGeometry(L, .55, 7.2), deckMat);
       deck.position.y = -.3; deck.receiveShadow = true; bridge.add(deck);
       for (const side of [-1, 1]) {
