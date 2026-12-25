@@ -570,14 +570,23 @@
             </div>
             <div class="qg-panel hidden" data-qg-panel="mapa">
               <h3>Mapa do Mundo</h3>
-              <p>Cinco mundos, um ring. CIGKV é o start oficial; nesta fase todos são experimentáveis pelo QG.</p>
-              <div class="qg-world-list">
+              <p>Cinco mundos, um ring. Toque num mundo para abrir o mapa ilustrado dele, com os pontos demarcados. CIGKV é o start oficial; nesta fase todos são experimentáveis pelo QG.</p>
+              <div class="qg-world-list" role="group" aria-label="Escolher mundo para ver o mapa">
                 <button class="qg-world-btn" type="button" data-qg-world="CIGKV">CIGKV — Campo de Instrução</button>
                 <button class="qg-world-btn" type="button" data-qg-world="Barburhen">Barburhen — O Mundo da Destruição</button>
                 <button class="qg-world-btn" type="button" data-qg-world="Priadus">Priadus — A Floresta da Escuridão</button>
                 <button class="qg-world-btn" type="button" data-qg-world="Ckesalth">Ckesalth — O Deserto das Almas Esquecidas</button>
                 <button class="qg-world-btn" type="button" data-qg-world="Arukheea">Arukheea — A Ilha dos Gritos Calados</button>
               </div>
+              <figure class="qg-world-map" id="worldMapFigure">
+                <div class="qg-world-map-art" id="worldMapArt" aria-live="polite"></div>
+                <figcaption>
+                  <strong id="worldMapTitle">Mapa do mundo</strong>
+                  <span id="worldMapDesc"></span>
+                </figcaption>
+              </figure>
+              <div class="qg-map-pois" id="worldMapPois" aria-label="Pontos demarcados do mapa"></div>
+              <small id="worldMapStatus" class="platform-status" aria-live="polite"></small>
               <button class="ghost-btn" type="button" data-qg-back>VOLTAR AO ARSENAL</button>
             </div>
             <div class="qg-panel hidden" data-qg-panel="rank">
