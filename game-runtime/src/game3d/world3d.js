@@ -333,7 +333,7 @@ export const RING_WALL_THEMES = Object.freeze({
   Barburhen: Object.freeze({ mode: 'rain', a: '#79c93c', b: '#1e3c10', glow: '#b6ff5e', fall: 2.2, bands: 9, density: .6 }),
   Priadus: Object.freeze({ mode: 'fog', a: '#5a7a20', b: '#141f0c', glow: '#87b04a', fall: .12, bands: 2, density: .72 }),
   Ckesalth: Object.freeze({ mode: 'smoke', a: '#4a443a', b: '#100d09', glow: '#8a7a58', fall: -.55, bands: 4, density: .8 }),
-  Arukheea: Object.freeze({ mode: 'wave', a: '#2a7d8c', b: '#07222c', glow: '#9fe8f2', fall: .9, bands: 5, density: .65 }),
+  Arukheea: Object.freeze({ mode: 'wave', a: '#2f93a8', b: '#06222e', glow: '#c8f6ff', fall: .9, bands: 5, density: .95 }), // E2E: tsunami denso/inegável
 });
 
 export function ringWallTheme(scenarioId) {
@@ -353,9 +353,9 @@ export function tsunamiSurge(scenarioId, radius) {
   const eased = progress * progress * (3 - 2 * progress);
   return Object.freeze({
     progress,
-    heightScale: 1 + eased * 1.35,   // onda final ~2,35× a inicial
-    densityScale: 1 + eased * .8,    // água mais densa/opaca ao fechar
-    foamScale: 1 + eased * 1.6,      // crista de espuma cada vez maior
+    heightScale: 1 + eased * 1.9,    // onda final ~2,9× a inicial (E2E: parede de água, não véu)
+    densityScale: 1 + eased * 1.1,   // água mais densa/opaca ao fechar
+    foamScale: 1 + eased * 2.2,      // crista de espuma cada vez maior
   });
 }
 
@@ -366,7 +366,7 @@ export const RING_WALL_STYLES = Object.freeze({
   Barburhen: Object.freeze({ color: '#8aff3d', color2: '#3f6212', opacity: .8, grid: .25, streak: 1, crest: 0, bands: .2, flow: 1.15 }),
   Priadus: Object.freeze({ color: '#4d7c2a', color2: '#1a2e12', opacity: .85, grid: 0, streak: 0, crest: 0, bands: .5, flow: .1 }),
   Ckesalth: Object.freeze({ color: '#4a4238', color2: '#b45309', opacity: .9, grid: 0, streak: 0, crest: 0, bands: .62, flow: .14 }),
-  Arukheea: Object.freeze({ color: '#2a9d9f', color2: '#a5f3fc', opacity: .75, grid: 0, streak: 0, crest: 1, bands: .28, flow: .3 }),
+  Arukheea: Object.freeze({ color: '#2a9d9f', color2: '#a5f3fc', opacity: .95, grid: 0, streak: 0, crest: 1, bands: .28, flow: .3 }), // E2E: opacidade de parede d'água
 });
 export function ringWallStyle(scenarioId) {
   const key = String(scenarioId ?? 'CIGKV');
@@ -395,9 +395,21 @@ export function createRingWall(scenarioId = 'CIGKV') {
         fogColor: { value: new THREE.Color('#57382f') }, fogDensity: { value: 0.0035 },
       },
       vertexShader: `
+        uniform float time; uniform int mode; uniform float surge;
         varying vec2 vUv; varying vec3 vPos; varying float vDepth;
         void main() { vUv = uv; vPos = position;
-          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+          vec3 p = position;
+          if (mode == 4) {
+            // TSUNAMI: a crista avança p/ dentro (raio local 1 = anel) e
+            // ondula ao longo do perímetro — silhueta de onda quebrando,
+            // nunca cilindro liso. Amplitude em fração do raio do anel.
+            float crestBand = smoothstep(.5, 1.0, uv.y);
+            float swell = .5 + .5 * sin(uv.x * 150.8 + time * 2.1 + sin(uv.x * 37.7 - time * .9) * 1.6);
+            float push = crestBand * (.004 + swell * .01) * (1.0 + surge * 1.6);
+            p.xz *= 1.0 - push;
+            p.y += crestBand * swell * (1.2 + surge * 2.4); // crista sobe irregular
+          }
+          vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
           vDepth = -mvPosition.z;
           gl_Position = projectionMatrix * mvPosition; }`,
       fragmentShader: `
@@ -419,7 +431,7 @@ export function createRingWall(scenarioId = 'CIGKV') {
             // desenhavam retângulos sólidos no céu perto da borda).
             // Veio em METROS de arco (raio real via modelMatrix): largura
             // ~0,35 m com perfil suave, cabeça/cauda macias, sem aresta dura.
-            float ringR = length(vec3(modelMatrix[0][0], modelMatrix[1][0], modelMatrix[2][0]));
+            float ringR = 400.0; // modelMatrix não existe no fragment (quebrava o shader inteiro = parede invisível)
             float arc = vUv.x * 6.28318 * max(ringR, 1.0);
             float colW = .35;
             float col = floor(arc / colW);
@@ -453,10 +465,20 @@ export function createRingWall(scenarioId = 'CIGKV') {
             // crista de espuma e engrossa o corpo d'água.
             float waveFreq = bands * (.35 + surge * .55);
             float w = fract(vUv.y * waveFreq + time * fall * (.25 + surge * .45) + sin(vUv.x * 14.0 + time * .8) * .06);
-            body = smoothstep(.08, .92, 1.0 - abs(w * 2.0 - 1.0)) * (.55 + surge * .4);
-            float crestY = .86 + surge * .1 + sin(vUv.x * 24.0 + time * (1.6 + surge)) * (.015 + surge * .03);
-            crest = smoothstep(.03 + surge * .05, .0, abs(vUv.y - crestY)) * (0.6 + .4 * sin(vUv.x * 40.0 - time * 3.0)) * (1.0 + surge * 1.6);
-            crest += smoothstep(.02, .0, abs(vUv.y - (crestY - .18 - surge * .08))) * surge * .7; // segunda crista ao fechar
+            // E2E (Lucas: tsunami VISÍVEL fechando a Safe Zone): corpo de
+            // água SÓLIDO na metade baixa — parede, não véu translúcido —
+            // com bandas de correnteza subindo por cima.
+            float column = 1.0 - smoothstep(.42 + surge * .3, .97, vUv.y);
+            body = max(column * (.82 + surge * .18),
+                       smoothstep(.08, .92, 1.0 - abs(w * 2.0 - 1.0)) * (.6 + surge * .4));
+            // espuma escorrendo pela face da onda (estrias verticais vivas)
+            float foamRun = smoothstep(.55, .95, .5 + .5 * sin(vUv.x * 260.0 + sin(vUv.y * 22.0 - time * 2.6) * 2.2))
+              * smoothstep(.15, .75, vUv.y) * (.25 + surge * .45);
+            crest += foamRun;
+            float crestY = .82 + surge * .12 + sin(vUv.x * 24.0 + time * (1.6 + surge)) * (.02 + surge * .035);
+            crest += smoothstep(.055 + surge * .06, .0, abs(vUv.y - crestY)) * (0.75 + .25 * sin(vUv.x * 40.0 - time * 3.0)) * (1.25 + surge * 2.0);
+            crest += smoothstep(.035, .0, abs(vUv.y - (crestY - .16 - surge * .08))) * (.35 + surge * .8); // segunda crista
+            crest += smoothstep(.025, .0, abs(vUv.y - (crestY - .34 - surge * .1))) * surge * .55; // terceira ao fechar
           } else {
             // PULSO KHAAOS: campo de energia com varredura vertical e grade sutil
             float scan = smoothstep(.04, .0, abs(fract(vUv.y * 2.0 - time * fall) - .5) - .02);
@@ -464,7 +486,14 @@ export function createRingWall(scenarioId = 'CIGKV') {
             body = scan * .5 + grid * .12;
           }
           float a = (0.16 + body * density * 1.25) * edge * opacity + crest * .8 * edge;
+          if (mode == 4) {
+            // parede d'água inegável: piso de alpha alto em toda a coluna,
+            // crista praticamente opaca de espuma branca-azulada
+            a = max(a, (.62 + surge * .3) * edge * opacity);
+            a = clamp(a + crest * .55 * edge, 0.0, 1.0);
+          }
           float fogFactor = 1.0 - exp(-fogDensity * fogDensity * vDepth * vDepth);
+          if (mode == 4) fogFactor *= .45; // tsunami se anuncia de longe (sem o véu vermelho do fix F61)
           vec3 col = mix(mix(colorB, colorA, body), fogColor, clamp(fogFactor, 0.0, 1.0));
           col += glow * crest * (1.0 - fogFactor);
           gl_FragColor = vec4(col, a * (1.0 - clamp(fogFactor, 0.0, 1.0)));
@@ -472,8 +501,9 @@ export function createRingWall(scenarioId = 'CIGKV') {
     });
     return new THREE.Mesh(geo, mat);
   };
-  const inner = mk(1, .7, 'inner');
-  const outer = mk(1.004, .3, 'glow');
+  const wave = theme.mode === 'wave';
+  const inner = mk(1, wave ? .96 : .7, 'inner'); // E2E: tsunami quase opaco
+  const outer = mk(1.004, wave ? .55 : .3, 'glow');
   group.add(inner, outer);
   group.userData.uniforms = [inner.material.uniforms, outer.material.uniforms];
   group.userData.ringWallTheme = theme;
