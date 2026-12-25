@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyGuild, foundGuild, joinGuild, leaveGuild, expelFromGuild, guildCommandsVisible, guildRoleLabel, migrateLegacyGuild, GUILD_PROFILES, GUILD_TOP_ROLE } from '../src/game3d/platformEntry3d.js';
+import { applyGuild, foundGuild, joinGuild, leaveGuild, expelFromGuild, guildCommandsVisible, guildRoleLabel, migrateLegacyGuild, ensureDeviceKey, GUILD_PROFILES, GUILD_TOP_ROLE } from '../src/game3d/platformEntry3d.js';
 const here = dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(resolve(here, '../index.html'), 'utf8');
 const guild = html.slice(html.indexOf('data-qg-panel="guild"'), html.indexOf('data-qg-panel="dados"'));
@@ -123,10 +123,22 @@ test('guildas: migração legada posiciona fundador como Alto Líder', async () 
   const founderFetch = async (url) => { assert.ok(url.endsWith('/guilds')); return { ok: true, status: 200, json: async () => ({ guild: { myRole: 'alto-lider' } }) }; };
   assert.equal((await migrateLegacyGuild(founderFetch, '', 'tok', { guild: 'X KR', guildRole: 'alto-lider', guildProfile: 'assalto' })).myRole, 'alto-lider');
 });
-test('guildas: sessão nasce sem sair/entrar — cartão de sincronização', () => {
-  for (const m of ['guildSyncCard','guildSyncPassword','guildSyncBtn','SINCRONIZAR GUILDA','Confirme sua senha uma única vez']) assert.ok(guild.includes(m), m);
+test('guildas: Confirmar sem senha — já logado, chave do aparelho', () => {
+  // Lucas 2026-12-25 01:48 BRT: "Guildas pedindo senha? Trocar por
+  // botão Confirmar pois o jogador já está logado" + botão estático.
+  for (const m of ['guildSyncCard','guildSyncBtn','>CONFIRMAR<','guildSyncStatus','sem senha de novo']) assert.ok(guild.includes(m), m);
+  assert.ok(!guild.includes('guildSyncPassword'), 'sem campo de senha nas Guildas');
+  assert.ok(!guild.includes('Senha da sua conta'), 'sem pedir senha nas Guildas');
   const src = readFileSync(resolve(here, '../src/game3d/platformEntry3d.js'), 'utf8');
-  assert.ok(src.includes('hash !== account.passwordHash'), 'senha conferida no hash local antes de viajar');
-  assert.ok(!src.includes('saia e entre de novo para sincronizar as Guildas'), 'sem exigir sair/entrar manual');
+  assert.ok(src.includes("'/auth/device-confirm'"), 'Confirmar chama o endpoint da chave do aparelho');
+  assert.ok(src.includes('SINCRONIZANDO…'), 'toque responde na hora, botão não fica estático');
+  assert.ok(src.includes("status('#guildSyncStatus'"), 'estado dentro do cartão, visível no toque');
+  assert.ok(!src.includes('confirme sua senha'), 'nenhum pedido de senha no fluxo de Guildas');
   assert.ok(src.includes('Servidor de guildas indisponível agora'), 'indisponibilidade nomeada');
+  // chave do aparelho: nasce uma vez, persiste na conta, nunca regenera
+  const a = { name: 'Lucas', email: 'lucas@kr.gg' };
+  const first = ensureDeviceKey(a);
+  assert.equal(first.created, true); assert.ok(first.deviceKey.length >= 32);
+  const again = ensureDeviceKey(first.account);
+  assert.equal(again.created, false); assert.equal(again.deviceKey, first.deviceKey);
 });
