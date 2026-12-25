@@ -78,3 +78,25 @@ posto ou XP inventado; economia KRC segue gated até compliance.
   sucessão por inatividade >3 dias.
 - `game-runtime/test/qg-guildas.test.js`: contrato da tela
   sincronizada, economia gated preservada.
+
+## Confirmar sem senha (Lucas, 2026-12-25)
+
+Veredito G100 01:48: cartão pedindo senha, botão estático, sem
+sincronizar. Correção: botão **Confirmar**, jogador já logado não
+digita senha de novo.
+
+- Chave do aparelho: segredo aleatório de 32 bytes gerado no cliente,
+  guardado na conta local; servidor guarda só o hash (scrypt).
+- `POST /auth/device-confirm`: conta nova nasce vinculada ao aparelho;
+  conta vinculada só abre com a mesma chave; conta com senha e sem
+  vínculo **não** abre por confirmação (409 `device_not_linked`) —
+  vínculo nasce no cadastro/login com senha (sessão autenticada chama
+  o mesmo endpoint com token) e daí o Confirmar basta.
+- Toque responde na hora: botão trava com "SINCRONIZANDO…", estado
+  dentro do cartão; servidor fora é nomeado no cartão, nunca fingido.
+- Guilda local legada migra no Confirmar: inexistente no servidor é
+  fundada por quem confirma, que ocupa o posto mais alto (Alto Líder)
+  e a hierarquia passa a refletir o fundador vindo do servidor.
+- Ativação: merge + deploy do client + deploy do runtime na VPS
+  (`vps-staging-deploy`); sem o runtime novo, o endpoint não existe
+  em produção e a tela diz servidor indisponível.

@@ -417,7 +417,9 @@ test("Guildas legado G100: sessão nasce no cartão e fundador vira Alto Líder"
   await domClick(page, ".qg-guild-pos");
   await expect(page.locator("#guildSyncCard")).toBeVisible();
   await expect(page.locator("#guildTopOccupant")).toContainText("Aguardando sincronização");
-  await page.fill("#guildSyncPassword", "senha123");
+  // Lucas 2026-12-25: sem senha — botão Confirmar, já logado.
+  await expect(page.locator("#guildSyncPassword")).toHaveCount(0);
+  await expect(page.locator("#guildSyncBtn")).toHaveText("CONFIRMAR");
   await domClick(page, "#guildSyncBtn");
   await expect(page.locator("#guildTopOccupant")).toContainText("Lucas Thomaz — Alto Líder (servidor)", { timeout: 30_000 });
   await expect(page.locator("#guildCurrent")).toContainText("Alto Líder — posto mais alto (fundador)");

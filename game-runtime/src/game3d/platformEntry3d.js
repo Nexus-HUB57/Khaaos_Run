@@ -484,7 +484,8 @@ export const GUILD_ERROR_TEXT = Object.freeze({
   command_only: 'Só Alto Líder e Alto Comando publicam no Mural.',
   chat_members_only: 'Chat exclusivo para membros e guildas aliadas permitidas.',
   email_taken: 'Este e-mail já tem conta no servidor. Entre com sua senha.',
-  unauthorized: 'Sessão do servidor expirada. Saia e entre de novo para sincronizar.',
+  unauthorized: 'Sessão do servidor expirada. Toque em Confirmar para sincronizar de novo.',
+  device_not_linked: 'Esta conta já existe no servidor sem vínculo com este aparelho. Entre uma vez pelo login do QG e o Confirmar passa a bastar — nada foi alterado.',
 });
 export function chooseSpecialization(account, spec) {
   if (!account || !account.enlistedAt || !SPECIALIZATIONS.includes(spec)) return account;
@@ -608,6 +609,23 @@ export function newSalt(random = globalThis.crypto) {
   return toHex(bytes.buffer);
 }
 
+// Chave do aparelho (Lucas, 2026-12-25): segredo aleatório gerado
+// neste aparelho e guardado na conta local; o servidor guarda só o
+// hash. É ela que o botão Confirmar apresenta — jogador já logado
+// não digita senha de novo para sincronizar as Guildas.
+export function newDeviceKey(random = globalThis.crypto) {
+  const bytes = new Uint8Array(32);
+  random.getRandomValues(bytes);
+  return toHex(bytes.buffer);
+}
+export function ensureDeviceKey(account, random = globalThis.crypto) {
+  if (!account) return { account, deviceKey: null, created: false };
+  if (typeof account.deviceKey === 'string' && account.deviceKey.length >= 32) {
+    return { account, deviceKey: account.deviceKey, created: false };
+  }
+  const deviceKey = newDeviceKey(random);
+  return { account: { ...account, deviceKey }, deviceKey, created: true };
+}
 export function createAccountRecord({ name, email, salt, passwordHash, now = Date.now() }) {
   return {
     v: 1,
@@ -854,6 +872,15 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
         : await guildApi(fetchFn, apiBase, null, 'POST', '/auth/login', { email: input.email, password: input.password });
       serverSession = { token: data.token, userId: data.user.id, email: input.email.trim().toLowerCase(), at: Date.now() };
       storage.setItem(SERVER_SESSION_KEY, JSON.stringify(serverSession));
+      // Vínculo do aparelho nesta sessão autenticada: daqui em diante
+      // o botão Confirmar sincroniza sem pedir senha (Lucas, 2026-12-25).
+      try {
+        const ensured = ensureDeviceKey(account);
+        if (ensured.deviceKey) {
+          account = ensured.account; saveAccount();
+          await guildApi(fetchFn, apiBase, serverSession.token, 'POST', '/auth/device-confirm', { deviceKey: ensured.deviceKey });
+        }
+      } catch { /* vínculo tenta de novo no próximo login/Confirmar */ }
       return true;
     } catch (error) {
       if (mode === 'register' && error?.code === 'email_taken') return syncServerAccount(input, 'login');
@@ -865,7 +892,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     const state = $('#guildSyncState');
     if (state) state.textContent = serverGuild
       ? `Sincronizado com o servidor — ${serverGuild.memberCount} membro(s) real(is), pontuação ${serverGuild.score} Accur/XP.`
-      : (serverSession ? 'Sincronizado com o servidor — você ainda não está em uma guilda.' : 'Sem sessão do servidor: confirme sua senha abaixo para sincronizar as Guildas. Nada é inventado aqui.');
+      : (serverSession ? 'Sincronizado com o servidor — você ainda não está em uma guilda.' : 'Sem sessão do servidor: toque em Confirmar abaixo para sincronizar as Guildas — você já está logado. Nada é inventado aqui.');
     for (const el of root.querySelectorAll('[data-guild-role]')) {
       const occupant = serverGuild?.command?.[el.dataset.guildRole];
       el.textContent = occupant ? `${occupant.name} — ${occupant.xp} Accur/XP (servidor)` : 'Vaga — aguardando nomeação';
@@ -1323,27 +1350,47 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       : `PackBack cheia: ${PACKBACK_SPACES} espaços ocupados. Retire um item antes.`);
   });
   renderArsenal();
-  // Conta local já logada sem token (Lucas G100 2026-12-24): a sessão
-  // do servidor nasce aqui, confirmando a senha uma única vez — sem
-  // sair e entrar de novo. Senha conferida contra o hash local antes
-  // de viajar; servidor fora = mensagem honesta, nada fingido.
+  // Confirmar (Lucas, 2026-12-25): já logado neste aparelho, sem
+  // senha de novo e sem botão estático — toque responde na hora
+  // (botão trava, texto muda, estado dentro do cartão) e a sessão do
+  // servidor nasce da chave do aparelho. Servidor fora ou conta sem
+  // vínculo = mensagem honesta no cartão, nada fingido.
+  let guildConfirming = false;
   $('#guildSyncBtn')?.addEventListener('click', async () => {
-    if (!account) return;
-    const password = $('#guildSyncPassword')?.value || '';
-    if (!password) { status('#guildStatus', 'Digite sua senha para sincronizar com o servidor.'); return; }
-    const hash = await hashPassword(password, account.salt).catch(() => '');
-    if (hash !== account.passwordHash) { status('#guildStatus', 'Senha incorreta para esta conta do aparelho.'); return; }
-    const input = { name: account.name, email: account.email, password };
-    let ok = await syncServerAccount(input, 'login');
-    if (!ok) ok = await syncServerAccount(input, 'register');
-    if ($('#guildSyncPassword')) $('#guildSyncPassword').value = '';
-    if (!ok) { status('#guildStatus', 'Servidor de guildas indisponível agora. Sua guilda local está guardada e sincroniza quando o servidor responder.'); renderServerGuild(); return; }
-    status('#guildStatus', 'Sessão do servidor criada. Sincronizando sua guilda…');
-    renderServerGuild();
-    await refreshGuilds();
+    if (!account || guildConfirming) return;
+    guildConfirming = true;
+    const btn = $('#guildSyncBtn');
+    const label = btn?.textContent;
+    if (btn) { btn.disabled = true; btn.textContent = 'SINCRONIZANDO…'; }
+    status('#guildSyncStatus', 'Confirmando sua sessão e sincronizando a guilda com o servidor…');
+    try {
+      const ensured = ensureDeviceKey(account);
+      account = ensured.account; saveAccount();
+      const data = await guildApi(fetchFn, apiBase, null, 'POST', '/auth/device-confirm', {
+        name: account.name, email: account.email, deviceKey: ensured.deviceKey,
+      });
+      serverSession = { token: data.token, userId: data.user.id, email: account.email, at: Date.now() };
+      storage.setItem(SERVER_SESSION_KEY, JSON.stringify(serverSession));
+      status('#guildSyncStatus', 'Confirmado. Sincronizando sua guilda…');
+      renderServerGuild();
+      await refreshGuilds();
+      if (serverGuild) {
+        status('#guildStatus', `Guilda ${serverGuild.name} sincronizada — sua posição: ${guildRoleLabel(account)}.`);
+      }
+    } catch (error) {
+      const text = error?.code === 'device_not_linked'
+        ? GUILD_ERROR_TEXT.device_not_linked
+        : 'Servidor de guildas indisponível agora. Sua guilda local está guardada; toque em Confirmar de novo quando o servidor responder.';
+      status('#guildSyncStatus', text);
+      status('#guildStatus', text);
+      renderServerGuild();
+    } finally {
+      guildConfirming = false;
+      if (btn) { btn.disabled = false; btn.textContent = label || 'CONFIRMAR'; }
+    }
   });
   const guildAct = async (kind) => {
-    if (!serverSession?.token) { status('#guildStatus', 'Confirme sua senha no cartão de sincronização para conectar ao servidor de guildas.'); return; }
+    if (!serverSession?.token) { status('#guildStatus', 'Toque em Confirmar no cartão de sincronização para conectar ao servidor de guildas.'); return; }
     if (serverGuild) { status('#guildStatus', `Você já está na guilda ${serverGuild.name}. Saia antes de fundar ou entrar em outra.`); return; }
     try {
       const out = kind === 'found'
@@ -1374,7 +1421,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     } catch (error) { status('#guildStatus', guildErrorText(error)); }
   });
   const guildPost = async (route, body, okText) => {
-    if (!serverSession?.token) { status('#guildStatus', 'Confirme sua senha no cartão de sincronização para conectar ao servidor de guildas.'); return null; }
+    if (!serverSession?.token) { status('#guildStatus', 'Toque em Confirmar no cartão de sincronização para conectar ao servidor de guildas.'); return null; }
     try {
       const out = await guildApi(fetchFn, apiBase, serverSession.token, 'POST', route, body);
       if (out.guild) { serverGuild = out.guild; account = accountFromServerGuild(account, serverGuild); saveAccount(); renderQg(); renderServerGuild(); }
