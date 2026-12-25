@@ -40,16 +40,20 @@ export const DEFAULT_MUSIC_VOLUME = 0.7;
 // Lobby e vitória mantêm o volume cheio (celebração/menu). O slider do
 // jogador continua mandando: o duck é multiplicador, não teto novo.
 export const MATCH_MUSIC_DUCK = 0.45;
+export const PANEL_MUSIC_SLOTS = Object.freeze(['qg', 'bankhaaos', 'guildas']);
 export function musicDuckForSlot(slot) {
-  return (slot === 'lobby' || slot === 'victory' || !slot) ? 1 : MATCH_MUSIC_DUCK;
+  return (slot === 'lobby' || slot === 'victory' || PANEL_MUSIC_SLOTS.includes(slot) || !slot)
+    ? 1 : MATCH_MUSIC_DUCK;
 }
 
-// Tabela canônica slot → faixa/playlist: 9 slots e 15 arquivos MP3 ativos
+// Tabela canônica slot → faixa/playlist: 12 slots e 16 arquivos MP3 ativos
+// (Ledger of Fire serve Bankhaaos e Guildas — slots distintos, arquivo só)
 // em public/assets/music/ — TODOS presentes no repo (guarda em teste:
 // requiredMusicFiles() ⊆ arquivos reais; playlist apontando p/ arquivo
 // ausente foi a causa do "Single 2 como único"). Ordem por mundo: abertura
 // sincronizada em 2026-12-24 (instrumental do mundo) → Single 2; Priadus
-// intacto com os 3 singles. O Single 1 demo v1 oficial (2026-12-16) segue
+// intacto com os 3 singles. Barburhen/Arukheea: abertura saiu p/ Zu/QG em
+// 2026-12-25 — Single 2 direto até o demo v1 pousar. O Single 1 demo v1 oficial (2026-12-16) segue
 // registrado nos manifestos *-official-single-sequence.json aguardando o
 // arquivo pousar — ao pousar, substitui a abertura.
 // Faixa da playlist que falhar ao carregar (arquivo ausente) é pulada para a
@@ -57,6 +61,15 @@ export function musicDuckForSlot(slot) {
 export const WORLD_MUSIC_SLOTS = Object.freeze({
   lobby: Object.freeze({
     file: 'lobby-six-names-rebuilt-soul.mp3', title: 'Six Names, Rebuilt Soul', label: 'LOBBY',
+  }),
+  qg: Object.freeze({
+    file: 'arukheea-voices-through-stone.mp3', title: 'Voices Through Stone', label: 'QG',
+  }),
+  bankhaaos: Object.freeze({
+    file: 'wari-bankhaaos-ledger-of-fire.mp3', title: 'Ledger of Fire', label: 'BANKHAAOS',
+  }),
+  guildas: Object.freeze({
+    file: 'wari-bankhaaos-ledger-of-fire.mp3', title: 'Ledger of Fire', label: 'GUILDAS',
   }),
   CIGKV: Object.freeze({
     file: 'cigkv-pressure-forged.mp3', title: 'Pressure Forged', label: 'CIGKV',
@@ -66,9 +79,8 @@ export const WORLD_MUSIC_SLOTS = Object.freeze({
     ]),
   }),
   Barburhen: Object.freeze({
-    file: 'barburhen-fireline-oath.mp3', title: 'Fireline Oath', label: 'BARBURHEN',
+    file: 'barburhen-fire-in-the-flood.mp3', title: 'Fire in the Flood — Single 2', label: 'BARBURHEN',
     tracks: Object.freeze([
-      Object.freeze({ file: 'barburhen-fireline-oath.mp3', title: 'Fireline Oath' }),
       Object.freeze({ file: 'barburhen-fire-in-the-flood.mp3', title: 'Fire in the Flood — Single 2' }),
     ]),
   }),
@@ -88,14 +100,13 @@ export const WORLD_MUSIC_SLOTS = Object.freeze({
     ]),
   }),
   Arukheea: Object.freeze({
-    file: 'arukheea-voices-through-stone.mp3', title: 'Voices Through Stone', label: 'ARUKHEEA',
+    file: 'arukheea-no-more-quiet-cries.mp3', title: 'No More Quiet Cries — Single 2', label: 'ARUKHEEA',
     tracks: Object.freeze([
-      Object.freeze({ file: 'arukheea-voices-through-stone.mp3', title: 'Voices Through Stone' }),
       Object.freeze({ file: 'arukheea-no-more-quiet-cries.mp3', title: 'No More Quiet Cries — Single 2' }),
     ]),
   }),
   train: Object.freeze({
-    file: 'train-no-one-saved-me-a-seat.mp3', title: 'No One Saved Me a Seat', label: 'TREM DO ZU',
+    file: 'barburhen-fireline-oath.mp3', title: 'Fireline Oath', label: 'ZU',
   }),
   final: Object.freeze({
     file: 'final-the-dragon-remembers.mp3', title: 'The Dragon Remembers', label: 'RING FINAL',
@@ -132,8 +143,8 @@ export function musicUrl(track) {
 
 /** Lista dos arquivos ativos do runtime (ordem dos slots e das playlists). */
 export function requiredMusicFiles() {
-  return Object.values(WORLD_MUSIC_SLOTS).flatMap((entry) =>
-    (entry.tracks ?? [entry]).map((track) => `${MUSIC_BASE_URL}${track.file}`));
+  return [...new Set(Object.values(WORLD_MUSIC_SLOTS).flatMap((entry) =>
+    (entry.tracks ?? [entry]).map((track) => `${MUSIC_BASE_URL}${track.file}`)))];
 }
 
 const fallbackStorage = () => (typeof localStorage !== 'undefined' ? localStorage : memoryStorage());
@@ -225,6 +236,18 @@ export class MusicEngine {
     const playlist = musicPlaylistFor(slot);
     if (!playlist[0]) return this.snapshot();
     if (slot === this.slot && (this.status === 'playing' || this.status === 'loading')) return this.snapshot();
+    // Mesmo arquivo em slot distinto (Ledger of Fire: Bankhaaos ↔ Guildas):
+    // troca só o rótulo do slot, sem reiniciar a faixa ao trocar de aba.
+    if (playlist.length === 1 && this.track?.file === playlist[0].file
+      && (this.status === 'playing' || this.status === 'loading')) {
+      this.slot = slot;
+      this.playlist = playlist;
+      this.trackIndex = 0;
+      this.track = playlist[0];
+      this.#applyVolume();
+      this.#notify();
+      return this.snapshot();
+    }
     this.slot = slot;
     this.playlist = playlist;
     // Começa na primeira faixa que ainda não falhou nesta sessão (arquivo

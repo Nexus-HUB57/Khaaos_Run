@@ -58,10 +58,10 @@ function engine() {
 // correto" + "Todos os áudios estão prontos só precisam ser sincronizados".
 const WORLD_SEQUENCE = {
   CIGKV: ['assets/music/cigkv-pressure-forged.mp3', 'assets/music/cigkv-pressure-speaks.mp3'],
-  Barburhen: ['assets/music/barburhen-fireline-oath.mp3', 'assets/music/barburhen-fire-in-the-flood.mp3'],
+  Barburhen: ['assets/music/barburhen-fire-in-the-flood.mp3'], // Fireline virou Zu (2026-12-25)
   Priadus: ['assets/music/priadus-single-01-violet-trace.mp3', 'assets/music/priadus-roots-in-the-dark.mp3', 'assets/music/priadus-single-03-violet-trace.mp3'],
   Ckesalth: ['assets/music/ckesalth-golden-dust-and-steel.mp3', 'assets/music/ckesalth-golden-scars.mp3'],
-  Arukheea: ['assets/music/arukheea-voices-through-stone.mp3', 'assets/music/arukheea-no-more-quiet-cries.mp3'],
+  Arukheea: ['assets/music/arukheea-no-more-quiet-cries.mp3'], // Voices virou QG (2026-12-25)
 };
 
 test('sequência completa por mundo: lobby → trem do Zu → mundo → ring final → vitória', () => {
@@ -83,7 +83,7 @@ test('sequência completa por mundo: lobby → trem do Zu → mundo → ring fin
 
     const expected = [
       ['lobby', 'assets/music/lobby-six-names-rebuilt-soul.mp3'],
-      ['train', 'assets/music/train-no-one-saved-me-a-seat.mp3'],
+      ['train', 'assets/music/barburhen-fireline-oath.mp3'],
       // Singles do mundo na ordem + reinício no Single 1.
       ...[...WORLD_SEQUENCE[world], WORLD_SEQUENCE[world][0]].map((src) => [world, src]),
       ['final', 'assets/music/final-the-dragon-remembers.mp3'],
@@ -109,7 +109,7 @@ test('primeiro gesto depois do startMatch não sequestra a faixa da partida pro 
   assert.equal(createFirstGestureAudioUnlock(audioA)(), true);
   assert.equal(audioA.music.snapshot().slot, 'train', 'trem retoma, lobby não sequestra');
   assert.equal(audioA.music.snapshot().status, 'playing');
-  assert.equal(playersA.at(-1).src, 'assets/music/train-no-one-saved-me-a-seat.mp3');
+  assert.equal(playersA.at(-1).src, 'assets/music/barburhen-fireline-oath.mp3');
 
   // Caso B: Espaço/Enter como primeiro gesto — o handler de input (registrado
   // antes) já rodou startMatch e a faixa do mundo está tocando; o desbloqueio
@@ -125,7 +125,7 @@ test('primeiro gesto depois do startMatch não sequestra a faixa da partida pro 
   audioB.playMusic(musicSlotForWorld('Arukheea'));
   assert.equal(createFirstGestureAudioUnlock(audioB)(), true);
   assert.equal(audioB.music.snapshot().slot, 'Arukheea', 'mundo segue, lobby não sequestra');
-  assert.equal(playersB.at(-1).src, 'assets/music/arukheea-voices-through-stone.mp3');
+  assert.equal(playersB.at(-1).src, 'assets/music/arukheea-no-more-quiet-cries.mp3');
 
   // Caso C: nenhum slot ainda (lobby de verdade) — o lobby assume, como antes.
   const audioC = new GameAudio();

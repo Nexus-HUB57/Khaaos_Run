@@ -28,7 +28,10 @@ import {
   MUSIC_VOLUME_KEY,
   DEFAULT_MUSIC_VOLUME,
   MusicEngine,
+  PANEL_MUSIC_SLOTS,
+  musicDuckForSlot,
 } from '../src/game3d/worldMusic.js';
+import { musicSlotForQgPanel, QG_PANEL_MUSIC_EVENT } from '../src/game3d/platformEntry3d.js';
 
 // ---------- FakePlayer (HTMLAudioElement mínimo p/ os testes) ----------
 class FakePlayer {
@@ -78,17 +81,20 @@ const engine = (opts = {}) => {
 
 // ---------- Tabela canônica (o contrato com o Lucas) ----------
 
-test('tabela canônica: 9 slots, sequência de singles nos 5 mundos e arquivos em assets/music/', () => {
-  assert.equal(Object.keys(WORLD_MUSIC_SLOTS).length, 9);
+test('tabela canônica: 12 slots, sequência de singles nos 5 mundos e arquivos em assets/music/', () => {
+  assert.equal(Object.keys(WORLD_MUSIC_SLOTS).length, 12);
   assert.deepEqual(WORLD_MUSIC_WORLDS, ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']);
   const expected = {
     lobby: ['lobby-six-names-rebuilt-soul.mp3', 'Six Names, Rebuilt Soul'],
+    qg: ['arukheea-voices-through-stone.mp3', 'Voices Through Stone'],
+    bankhaaos: ['wari-bankhaaos-ledger-of-fire.mp3', 'Ledger of Fire'],
+    guildas: ['wari-bankhaaos-ledger-of-fire.mp3', 'Ledger of Fire'],
     CIGKV: ['cigkv-pressure-forged.mp3', 'Pressure Forged'],
-    Barburhen: ['barburhen-fireline-oath.mp3', 'Fireline Oath'],
+    Barburhen: ['barburhen-fire-in-the-flood.mp3', 'Fire in the Flood — Single 2'],
     Priadus: ['priadus-single-01-violet-trace.mp3', 'Violet Trace — Single 1'],
     Ckesalth: ['ckesalth-golden-dust-and-steel.mp3', 'Golden Dust and Steel'],
-    Arukheea: ['arukheea-voices-through-stone.mp3', 'Voices Through Stone'],
-    train: ['train-no-one-saved-me-a-seat.mp3', 'No One Saved Me a Seat'],
+    Arukheea: ['arukheea-no-more-quiet-cries.mp3', 'No More Quiet Cries — Single 2'],
+    train: ['barburhen-fireline-oath.mp3', 'Fireline Oath'],
     final: ['final-the-dragon-remembers.mp3', 'The Dragon Remembers'],
     victory: ['victory-you-came-back-when-i-won.mp3', 'You Came Back When I Won'],
   };
@@ -101,37 +107,35 @@ test('tabela canônica: 9 slots, sequência de singles nos 5 mundos e arquivos e
     ['priadus-roots-in-the-dark.mp3', 'Roots in the Dark — Single 2'],
     ['priadus-single-03-violet-trace.mp3', 'Violet Trace — Single 3'],
   ]);
-  // Sequência completa de cada mundo (Lucas, 2026-12-24: "Todos os áudios
-  // estão prontos só precisam ser sincronizados"): abertura sincronizada
-  // (instrumental do mundo já no repo) → Single 2 (Priadus intacto, 3
-  // singles). Nenhum mundo pode voltar a ter o Single 2 como faixa única.
+  // Sequência de cada mundo: abertura sincronizada → Single 2 (Priadus
+  // intacto, 3 singles). Exceção decidida por Lucas em 2026-12-25:
+  // Fireline/Voices saíram das aberturas de Barburhen/Arukheea p/ Zu/QG —
+  // esses dois abrem direto no Single 2 até o demo v1 pousar.
   const worldSequences = {
     CIGKV: [['cigkv-pressure-forged.mp3', 'Pressure Forged'],
             ['cigkv-pressure-speaks.mp3', 'Pressure Speaks — Single 2']],
-    Barburhen: [['barburhen-fireline-oath.mp3', 'Fireline Oath'],
-                ['barburhen-fire-in-the-flood.mp3', 'Fire in the Flood — Single 2']],
+    Barburhen: [['barburhen-fire-in-the-flood.mp3', 'Fire in the Flood — Single 2']],
     Ckesalth: [['ckesalth-golden-dust-and-steel.mp3', 'Golden Dust and Steel'],
                ['ckesalth-golden-scars.mp3', 'Golden Scars — Single 2']],
-    Arukheea: [['arukheea-voices-through-stone.mp3', 'Voices Through Stone'],
-               ['arukheea-no-more-quiet-cries.mp3', 'No More Quiet Cries — Single 2']],
+    Arukheea: [['arukheea-no-more-quiet-cries.mp3', 'No More Quiet Cries — Single 2']],
   };
   for (const [world, seq] of Object.entries(worldSequences)) {
     assert.deepEqual(musicPlaylistFor(world).map(({ file, title }) => [file, title]), seq, world);
   }
   assert.deepEqual(requiredMusicFiles(), [
     'lobby-six-names-rebuilt-soul.mp3',
+    'arukheea-voices-through-stone.mp3',
+    'wari-bankhaaos-ledger-of-fire.mp3',
     'cigkv-pressure-forged.mp3',
     'cigkv-pressure-speaks.mp3',
-    'barburhen-fireline-oath.mp3',
     'barburhen-fire-in-the-flood.mp3',
     'priadus-single-01-violet-trace.mp3',
     'priadus-roots-in-the-dark.mp3',
     'priadus-single-03-violet-trace.mp3',
     'ckesalth-golden-dust-and-steel.mp3',
     'ckesalth-golden-scars.mp3',
-    'arukheea-voices-through-stone.mp3',
     'arukheea-no-more-quiet-cries.mp3',
-    'train-no-one-saved-me-a-seat.mp3',
+    'barburhen-fireline-oath.mp3',
     'final-the-dragon-remembers.mp3',
     'victory-you-came-back-when-i-won.mp3',
   ].map((f) => `${MUSIC_BASE_URL}${f}`));
@@ -219,11 +223,12 @@ test('motor: unlock retoma o slot pendente; tocando mostra "♪ <título> — KT
   assert.equal(players.length, 0);
   e.unlock();
   assert.equal(players.length, 1, 'player criado no unlock');
-  assert.equal(players[0].src, 'assets/music/barburhen-fireline-oath.mp3');
-  assert.equal(players[0].loop, false, 'sequência do mundo avança por ended, não por loop individual');
+  assert.equal(players[0].src, 'assets/music/barburhen-fire-in-the-flood.mp3',
+    'Barburhen abre direto no Single 2 (Fireline virou Zu em 2026-12-25)');
+  assert.equal(players[0].loop, true, 'faixa única restante repete em loop');
   assert.equal(e.snapshot().status, 'playing');
-  assert.equal(e.nowPlayingLabel, '♪ Fireline Oath — KTD');
-  assert.ok(labels.includes('♪ Fireline Oath — KTD'));
+  assert.equal(e.nowPlayingLabel, '♪ Fire in the Flood — Single 2 — KTD');
+  assert.ok(labels.includes('♪ Fire in the Flood — Single 2 — KTD'));
   await Promise.resolve();
   assert.equal(e.snapshot().status, 'playing', 'play() resolvido não muda o estado');
 });
@@ -301,10 +306,10 @@ test('manifestos oficiais dos 4 mundos: Single 2 sincronizado, demo v1 aguardand
     const manifest = JSON.parse(readFileSync(
       new URL(`${world.toLowerCase()}-official-single-sequence.json`, musicDirectory), 'utf8'));
     assert.equal(manifest.world, world);
-    // Single 2 do manifesto é a 2ª faixa da playlist; a abertura é o
-    // instrumental sincronizado em 2026-12-24 enquanto o demo v1 (tier 1
-    // do manifesto) não pousa no repo.
-    assert.equal(manifest.tracks[1].filename, musicPlaylistFor(world)[1].file,
+    // Single 2 do manifesto está na playlist (2ª faixa; em Barburhen/
+    // Arukheea é a abertura direta desde 2026-12-25, quando Fireline/
+    // Voices saíram p/ Zu/QG) enquanto o demo v1 não pousa no repo.
+    assert.ok(musicPlaylistFor(world).some(({ file }) => file === manifest.tracks[1].filename),
       `${world}: Single 2 do manifesto sincronizado na playlist`);
     assert.notEqual(manifest.tracks[0].filename, musicPlaylistFor(world)[0].file,
       `${world}: abertura atual não finge ser o demo v1 ausente`);
@@ -378,10 +383,18 @@ test('guarda KTD: playlist, hashes e pendências explícitas (7/11)', () => {
     assert.notEqual(statusByFile.get(file), 'candidate_not_approved',
       `${file}: playlist ativa não aponta candidato não aprovado`);
   }
-  for (const world of ['CIGKV', 'Barburhen', 'Ckesalth', 'Arukheea']) {
+  for (const world of ['CIGKV', 'Ckesalth']) {
     assert.equal(statusByFile.get(musicPlaylistFor(world)[0].file), 'synchronized_world_opening',
       `${world}: abertura sincronizada declarada, sem fingir single oficial`);
   }
+  // Singles aprovados #526 (Lucas, 2026-12-25): status e slot exclusivos.
+  assert.equal(statusByFile.get('wari-bankhaaos-ledger-of-fire.mp3'), 'approved_panel_single');
+  assert.equal(statusByFile.get('barburhen-fireline-oath.mp3'), 'approved_zu_entry_single');
+  assert.equal(statusByFile.get('arukheea-voices-through-stone.mp3'), 'approved_qg_panel_single');
+  assert.ok(!musicPlaylistFor('Barburhen').some(({ file }) => file === 'barburhen-fireline-oath.mp3'),
+    'Fireline saiu da abertura de Barburhen');
+  assert.ok(!musicPlaylistFor('Arukheea').some(({ file }) => file === 'arukheea-voices-through-stone.mp3'),
+    'Voices saiu da abertura de Arukheea');
 });
 
 // ---------- Motor: volume, mudo, GERAL, stop ----------
@@ -441,6 +454,8 @@ test('fiação: main3d troca a faixa no lobby, trem, salto, chegada, pulso final
     "playMusic('victory')", // vitória
     'stopMusic()', // derrota
     'loadMusicVolume()',
+    'kr:qg-panel-music', // troca de painel do QG anuncia a música (2026-12-25)
+    '__krQgMusicSlot', // slot pendente do painel antes do main carregar
     'saveMusicVolume(',
     'data-music="volume"',
     'musicMuteBtn',
@@ -485,14 +500,14 @@ test('motor: a bordo toca a faixa do trem; na chegada do comboio assume a do mun
   e.unlock();
   e.play('train');
   assert.equal(e.snapshot().slot, 'train');
-  assert.equal(e.nowPlayingLabel, '♪ No One Saved Me a Seat — KTD');
+  assert.equal(e.nowPlayingLabel, '♪ Fireline Oath — KTD', 'Zu toca Fireline em toda entrada (2026-12-25)');
   // A chegada do comboio chama playMusic(musicSlotForWorld('Arukheea')):
   // o motor troca p/ o slot do mundo sem reiniciar nada fora dele.
   e.play(musicSlotForWorld('Arukheea'));
   assert.equal(e.snapshot().slot, 'Arukheea');
   assert.equal(e.snapshot().status, 'playing');
-  assert.equal(players.at(-1).src, 'assets/music/arukheea-voices-through-stone.mp3');
-  assert.equal(e.nowPlayingLabel, '♪ Voices Through Stone — KTD');
+  assert.equal(players.at(-1).src, 'assets/music/arukheea-no-more-quiet-cries.mp3');
+  assert.equal(e.nowPlayingLabel, '♪ No More Quiet Cries — Single 2 — KTD');
 });
 
 test('fiação: HUD tem "tocando agora", index tem o slider/mudo e o CSS tem o estilo', () => {
@@ -507,4 +522,35 @@ test('fiação: HUD tem "tocando agora", index tem o slider/mudo e o CSS tem o e
   assert.ok(css.includes('.now-playing:empty'), 'styles3d.css: esconde quando vazio');
   const doc = readFileSync(new URL('../../Docs/Musica_Por_Mundo_KTD.md', import.meta.url), 'utf8');
   for (const f of requiredMusicFiles()) assert.ok(doc.includes(f.split('/').pop()), `doc lista o arquivo: ${f}`);
+});
+
+test('painéis #526: QG=Voices, Bankhaaos/Guildas=Ledger sem reinício, precedência e volume cheio', () => {
+  assert.deepEqual(PANEL_MUSIC_SLOTS, ['qg', 'bankhaaos', 'guildas']);
+  assert.equal(musicSlotForQgPanel('bank'), 'bankhaaos');
+  assert.equal(musicSlotForQgPanel('guild'), 'guildas');
+  for (const panel of ['dados', 'wari', 'warbag', 'mapa', 'config', null, undefined]) {
+    assert.equal(musicSlotForQgPanel(panel), 'qg', `painel ${panel} cai no QG geral`);
+  }
+  assert.equal(QG_PANEL_MUSIC_EVENT, 'kr:qg-panel-music');
+  for (const slot of PANEL_MUSIC_SLOTS) assert.equal(musicDuckForSlot(slot), 1, `${slot}: volume cheio`);
+  assert.equal(musicDuckForSlot('train'), 0.45, 'Zu em partida recua (duck)');
+
+  const { e, players } = engine();
+  e.unlock();
+  e.play(musicSlotForQgPanel('wari'));
+  assert.equal(players.at(-1).src, 'assets/music/arukheea-voices-through-stone.mp3');
+  assert.equal(e.nowPlayingLabel, '♪ Voices Through Stone — KTD');
+  e.play(musicSlotForQgPanel('bank'));
+  assert.equal(players.at(-1).src, 'assets/music/wari-bankhaaos-ledger-of-fire.mp3');
+  const bankPlayer = players.at(-1);
+  e.play(musicSlotForQgPanel('guild'));
+  assert.equal(e.snapshot().slot, 'guildas');
+  assert.equal(players.at(-1), bankPlayer, 'Bankhaaos ↔ Guildas: mesmo arquivo, sem reiniciar');
+  assert.equal(bankPlayer.playCalls, 1);
+  e.play(musicSlotForQgPanel('dados'));
+  assert.equal(e.snapshot().slot, 'qg', 'voltar ao QG retoma Voices');
+  assert.equal(players.at(-1).src, 'assets/music/arukheea-voices-through-stone.mp3');
+  const platform = readFileSync(new URL('../src/game3d/platformEntry3d.js', import.meta.url), 'utf8');
+  assert.ok(platform.includes('announcePanelMusic(target)'), 'openPanel anuncia a música do painel');
+  assert.ok(platform.includes('__krQgMusicSlot'), 'slot pendente p/ o main que ainda carrega');
 });
