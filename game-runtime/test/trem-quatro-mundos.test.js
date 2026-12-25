@@ -39,8 +39,8 @@ test('trem-4-mundos: sim offline entra de trem em Barburhen e Priadus (protocolo
     const sim = new KhaaosSim3D({ seed: `TREM-4W-${scenarioId}`, botCount: 2, scenarioId });
     sim.start('belt');
     const ingress = sim.events.find((event) => event.type === 'zuIngress');
-    assert.equal(sim.entryProtocol, 'zu_train_v1', `${scenarioId}: protocolo do trem`);
-    assert.equal(ingress.protocol, 'ZU_TRAIN_V1', `${scenarioId}: evento do trem`);
+    assert.equal(sim.entryProtocol, 'ZU_VEHICLE_ENTRY_V1', `${scenarioId}: protocolo do trem`);
+    assert.equal(ingress.protocol, 'ZU_VEHICLE_ENTRY_V1', `${scenarioId}: evento do trem`);
     assert.equal(ingress.mode, 'train', `${scenarioId}: modo trem (portal aposentado)`);
     assert.equal(ingress.durationMs, 3400, `${scenarioId}: duração do embarque`);
     assert.equal(sim.trainT, 0, `${scenarioId}: viagem a bordo desde o start`);
@@ -83,7 +83,7 @@ test('trem-4-mundos: sala online entra de trem em Barburhen e Priadus', () => {
     const room = new MatchRoom3D({ id: `trem-4w-${scenarioId}`, seed: 'TREM-4W-ROOM', region: 'sa-east', capacity: 16, botFill: 1, airdrop: false, scenarioId });
     room.addPlayer('p1', 'JOGADOR-1');
     assert.ok(room.start('p1', 'belt'), `${scenarioId}: start da sala`);
-    assert.equal(room.entryProtocol, 'zu_train_v1', `${scenarioId}: protocolo do trem na sala`);
+    assert.equal(room.entryProtocol, 'ZU_VEHICLE_ENTRY_V1', `${scenarioId}: protocolo do trem na sala`);
     assert.ok(room.trainStartedAtEpoch !== null, `${scenarioId}: relógio do trem ligado`);
     assert.ok(room.combatLockedUntil > Date.now(), `${scenarioId}: combate travado até a chegada + 15 s`);
     assert.equal(room.spawnProtectUntil, 0, `${scenarioId}: proteção de spawn só liga no desbloqueio (não no start)`);
@@ -166,8 +166,8 @@ test('trem-4-mundos: Ckesalth e Arukheea ficam no comboio (zu_convoy_v1, #472)',
     const sim = new KhaaosSim3D({ seed: `TREM-4W-CONVOY-${scenarioId}`, botCount: 0, scenarioId });
     sim.start('belt');
     const ingress = sim.events.find((event) => event.type === 'zuIngress');
-    assert.equal(sim.entryProtocol, 'zu_convoy_v1', `${scenarioId}: protocolo do comboio (não do trem)`);
-    assert.equal(ingress.protocol, 'ZU_CONVOY_V1', `${scenarioId}: evento do comboio`);
+    assert.equal(sim.entryProtocol, 'ZU_VEHICLE_ENTRY_V1', `${scenarioId}: protocolo do comboio (não do trem)`);
+    assert.equal(ingress.protocol, 'ZU_VEHICLE_ENTRY_V1', `${scenarioId}: evento do comboio`);
     assert.equal(ingress.mode, 'convoy', `${scenarioId}: modo comboio`);
     assert.equal(ingress.trucks, 5, `${scenarioId}: 5 caminhões`);
     assert.equal(ingress.truckCapacity, 20, `${scenarioId}: 20 lugares por caminhão`);

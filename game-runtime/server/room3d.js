@@ -630,6 +630,7 @@ export class MatchRoom3D {
       }
       this.#emitAll('zuIngress', {
         protocol: this.zuIngress.eventProtocol,
+        vehicle: this.zuIngress.vehicle,
         entryProtocol: this.entryProtocol,
         mode: this.zuIngress.mode,
         startedAt: this.zuIngress.startedAt,
