@@ -5,7 +5,45 @@
 > Plataforma Battle Royale multi-mundo com possibilidade futura de recompensa de referência de até **US$ 1.000.000**, condicionada a regras e aprovações próprias; não é oferta, promessa ou garantia atual.
 > O jogador se alista voluntariamente, assume o posto de **Zheers** e atravessa uma sequência de *Rings* (mundos) que funcionam como filtros psicológicos, táticos e econômicos progressivos.
 
-> **Nível Devs Ph.D — snapshot 2026-12-04 (main `779c5f4`):** 420+ PRs mesclados no GitHub · 54 workflows · suíte do runtime 3D com **1.482 testes (1.469 pass / 0 fail / 13 skip de infra)** · trem do Zu como trem de passageiros REAL (F67→F72: anatomia de passageiros sentados, POV interior, armamentos com loot real) · plataforma gcodegames.top espelha o main automaticamente com verificação de hash e rollback. Build/cook real UE5.8 ainda depende de runner licenciado.
+## Estado real medido (2026-12-25)
+
+> **Snapshot 2026-12-25:** cinco mundos jogáveis ao vivo em [gcodegames.top](https://gcodegames.top) (CIGKV, Barburhen, Priadus, Ckesalth, Arukheea) · QG/War'I com PackBack Tática de 5 espaços consumida pelo loadout da partida (pistola slot 1, rifle/escopeta slot 2, Faca Nível 1 do coldre slot 3, segunda arma longa slot 4; seleção por toque sincroniza HUD/munição) · Guildas com backend sincronizado versionado (fundador = Alto Líder) · trilha KTD por mundo · Apache de guerra forjado na Forge3D aguardando veredito no G100 antes de atravessar ao jogo. **Mergeado não é deployado, e deployado não é aprovado**: o veredito final é o reteste de Lucas no moto g(100), mundo a mundo.
+
+### Linhas de código (medição 2026-12-25)
+
+Contagem real via API do GitHub (tree recursivo + leitura de cada blob de texto, linhas físicas arquivo a arquivo; PRs abertas fora), nas mains `a057e9c` (Khaaos_Run) e `e55ed59` (Forge):
+
+| Repositório | Código (sem testes) | Testes | Código + testes |
+|---|---:|---:|---:|
+| Khaaos_Run | 322.237 linhas / 1.279 arquivos | 87.206 / 485 | **409.443** |
+| Forge (KR_In-Gamers-3D) | 18.365 / 95 | 4.609 / 31 | **22.974** |
+| **Total** | **340.602** | **91.815** | **432.417 linhas** |
+
+Sem linhas em branco: 386.124 (301.955 só de código). Documentação à parte: 47.863 linhas neste repo e 3.204 na Forge. Config/dados (JSON/YAML/CSV/lockfiles) **não** contam como código — são 353.900 linhas aqui, em grande parte dado gerado (relatórios, CSVs de cenários, colliders). Por linguagem (código+testes, dois repos): JavaScript 166.438 · C++/headers 139.087 · TypeScript/TSX 69.396 · Python 25.012 · Shell 13.348 · Rust 6.801 · HTML 6.082 · demais 6.363. A contagem muda a cada merge; este é o número medido na data acima, não uma promessa permanente.
+
+### Protocolo de Desenvolvimento Oficial
+
+1. **End to end levado a sério**: pedido → código → teste → CI verde no head → merge de Lucas → deploy → BUILD novo → reteste no G100. Nenhuma etapa anterior substitui a seguinte.
+2. **Nunca qualidade inferior à aceitável**: nada amador, genérico ou "Roblox" chega ao G100 como pronto; referência oficial de Lucas manda sobre invenção.
+3. **Sem alucinações**: só real, executável, funcional e responsivo; asset/vídeo/feature só existe com arquivo pousado e provado (hash/medição), nunca por narrativa.
+4. **Inteiro teor no repo**: specs, decisões, assets, áudios e aprendizado registrados aqui, não só em chat.
+5. **Lei da melhora constante**: hoje melhor que ontem, amanhã melhor que hoje; falha repetida é proibida — cada correção ganha guarda/teste.
+6. **Papéis**: Lucas decide, mergeia e julga no G100; Ben57 AI orquestra e é dono da frente Forge3D; Ben2/Ben3 executam frentes paralelas sem duplicar. Agentes nunca mergeiam.
+7. **Camadas separadas**: main ≠ deploy ≠ BUILD ao vivo ≠ veredito de Lucas. Status sempre conferido ao vivo no turno.
+
+### Pendências honestas (2026-12-25)
+
+- **Arukheea reprovada no G100**: ossadas de baleia ainda longe das referências (precisa muitas, reais, de vários tamanhos), palmeiras artificiais, caminhões do Zu flutuando sobre o mar, faltam navios naufragados na areia perto da fábrica e tsunami fechando a Safe Zone. Correção mapeada, execução pendente.
+- **Mapas dos 5 mundos reprovados**: padrão genérico igual para todos e landmarks fora da localização; refazer fiéis ao layout real de cada mundo, no padrão das referências.
+- **Apache**: forjado e medido na Forge (LOD0 3.454 tris), ainda **não** está no jogo — aguarda giro/veredito F1 de Lucas no G100; o helicóptero atual segue reprovado.
+- **Zu live-action de Arukheea**: roteiro/spec travados no cânone, **vídeo ainda não existe** (`video_present: false` na Forge).
+- **Guildas**: backend mergeado, mas o runtime da VPS ainda não foi deployado (`/guilds` responde 404 no runtime antigo); ativação exige deploy manual na VPS + reteste de Lucas como Alto Líder.
+- **BanKhaaos/KRC**: caminho de código pronto atrás de flags desligadas; cobrança real só após compliance (Stripe/Pix, CNPJ, KYC, termos/fiscal/LGPD, SKUs/limites, migration). Nenhum saldo, taxa ou prêmio é prometido hoje.
+- **KTD**: faltam 4 MP3 Single 1 demo v1 oficiais (CIGKV, Barburhen, Ckesalth, Arukheea); playlist usa instrumentais do repo até os arquivos chegarem — sem substitutos inventados.
+- **UE5.8**: código versionado; build/cook real ainda depende de runner licenciado — a identidade se prova primeiro no runtime web ao vivo.
+- **Vereditos G100 pendentes**: War'I como oficial, prone/crawl com corpo+mochila, primeira pessoa, HUD circular/mapa, Packbag final, playlist de ouvido, preview F1 da Forge.
+
+As seções abaixo preservam o histórico e o desenho do projeto; onde um snapshot antigo divergir desta seção, vale o estado medido acima.
 
 ---
 
@@ -86,16 +124,9 @@
 
 ---
 
-### Contagem atual do código do jogo
+### Contagem de código
 
-Contagem calculada em 8 de dezembro de 2026 com `find` por extensão e `wc -l`, sem `node_modules`, `dist` ou outros artefatos gerados:
-
-- `Unreal/**`: **136.848 linhas** em C/C++ e headers;
-- `game-runtime/src` + `game-runtime/server`: **41.540 linhas** de runtime JavaScript;
-- total de código de produção do jogo: **178.388 linhas**;
-- testes do runtime, mantidos separadamente: **30.617 linhas**.
-
-O total de produção reúne o núcleo UE5 e o runtime web executável. A contagem pode mudar quando arquivos-fonte forem adicionados ou removidos.
+Ver **Linhas de código (medição 2026-12-25)** no topo: 409.443 linhas de código+testes neste repo e 432.417 somando a Forge. A contagem antiga de 8 de dezembro (178.388 linhas de produção) ficou superada e foi substituída pela medição datada acima.
 
 ## Vertical Slice de Personagens CIGKV
 
