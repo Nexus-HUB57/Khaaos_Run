@@ -93,8 +93,9 @@ export function postureInput(posture) {
 // Tocar no painel da arma alterna o slot (1↔2). Sem segunda arma, o
 // toque não faz nada (null) — o HUD sinaliza "sem arma secundária".
 export function weaponSlotForTap(activeSlot, slots = {}) {
-  const other = activeSlot === 2 ? 1 : 2;
-  return slots[other] ? other : null;
+  const order = [1, 2, 3, 4].filter((slot) => slots[slot]);
+  if (order.length < 2) return null;
+  return order[(order.indexOf(activeSlot) + 1) % order.length];
 }
 
 // Texto do botão contextual de coleta/interação. No toque o prompt É o
