@@ -154,3 +154,17 @@ test('Packbag equipa arma e faca do coldre por toque (Lucas 2026-12-25)', async 
   let meshes = 0; knife.group.traverse((o) => { if (o.isMesh) meshes += 1; });
   assert.ok(meshes >= 4, 'faca tem modelo visível na mão');
 });
+
+test('Loadout QG consumido ao nascer: rifle slot2 faca slot3 pistola slot1', async () => {
+  const { KhaaosSim3D } = await import('../src/game3d/sim3d.js');
+  const sim = new KhaaosSim3D({ seed: 'loadout-qg', botCount: 1 });
+  sim.applyPackbagLoadout([{id:'rifle',qty:1},{id:'pistola',qty:1},{id:'bandagem',qty:20},{id:'kit',qty:1},{id:'adrenalina',qty:1}]);
+  assert.deepEqual(sim.player.slots, {1:'g19',2:'m4',3:'faca'});
+  assert.equal(sim.player.inventory.bandage, 20);
+  assert.ok(sim.player.inventory.ammo['5.56'] >= 60);
+  assert.equal(sim.switchSlot(2), true); assert.equal(sim.player.weapon,'m4'); assert.equal(sim.player.ammoMag,30);
+  assert.equal(sim.switchSlot(3), true); assert.equal(sim.player.weapon,'faca');
+  assert.equal(sim.switchSlot(1), true); assert.equal(sim.player.weapon,'g19');
+  const main = read('../src/game3d/main3d.js');
+  assert.match(main, /applyPackbagLoadout\(packbagQgLoadout/);
+});
