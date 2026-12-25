@@ -167,4 +167,11 @@ test('Loadout QG consumido ao nascer: rifle slot2 faca slot3 pistola slot1', asy
   assert.equal(sim.switchSlot(1), true); assert.equal(sim.player.weapon,'g19');
   const main = read('../src/game3d/main3d.js');
   assert.match(main, /applyPackbagLoadout\(packbagQgLoadout/);
+  // PackBack montada no QG depois do boot: startMatch relê a seleção
+  // salva (causa do war-i-ui-e2e vermelho na #673) e reaplicar o mesmo
+  // loadout não duplica consumíveis.
+  assert.match(main, /startMatch\(entry\) \{[\s\S]{0,300}applyPackbagLoadoutFromStorage\(\)/);
+  sim.applyPackbagLoadout([{id:'rifle',qty:1},{id:'pistola',qty:1},{id:'bandagem',qty:20},{id:'kit',qty:1},{id:'adrenalina',qty:1}]);
+  assert.deepEqual(sim.player.slots, {1:'g19',2:'m4',3:'faca'});
+  assert.equal(sim.player.inventory.bandage, 20, 'reaplicar não duplica bandagem');
 });
