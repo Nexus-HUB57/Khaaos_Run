@@ -23,7 +23,15 @@ const failed = new Set();
 let loaderPromise = null;
 
 // Props gerados pelo Forge3D (asset .glb ao lado do .gltf legado).
-const GLB_MODELS = new Set(['barrel', 'tank', 'hummer']);
+// Ossadas de Arukheea (Forge PR #69, Lucas 2026-12-25: "ossadas reais,
+// muitas, vários tamanhos"): 5 variantes forjadas atravessam ao jogo com
+// nome curto ossada-* — sem .gltf legado, o fallback é o procedural do
+// dressing (whaleribs/bones), nunca um substituto inventado.
+export const OSSADA_MODELS = Object.freeze([
+  'ossada-toracica', 'ossada-cranio', 'ossada-coluna',
+  'ossada-escapula', 'ossada-soltos',
+]);
+const GLB_MODELS = new Set(['barrel', 'tank', 'hummer', ...OSSADA_MODELS]);
 
 function modelUrls(name) {
   const base = `${baseUrl()}assets/models/${name}`;
