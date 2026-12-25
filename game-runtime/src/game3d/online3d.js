@@ -115,6 +115,7 @@ export class Sim3DView {
   }
 
   switchSlot(slot) { this.onSwitchSlot?.(slot); }
+  equipWeapon(weaponId) { this.onEquipWeapon?.(weaponId); return true; }
 }
 
 // ---------- jogo online ----------
@@ -124,6 +125,7 @@ export class OnlineGame3D extends Game3D {
     this.view = new Sim3DView(scenarioId);
     this.view.myId = net.myId;
     this.view.onSwitchSlot = (slot) => { this.pendingSlot = slot; };
+    this.view.onEquipWeapon = (weaponId) => { this.pendingEquip = weaponId; };
     this.sim = this.view;
     this.hud.sim = this.view;
     // Fase 13 — replay da ata da Corte na UI do eliminado: o hook dispara a
