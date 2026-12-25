@@ -411,3 +411,54 @@ test("Guildas legado G100: sessão nasce no cartão e fundador vira Alto Líder"
   await expect(page.locator("#guildCurrent")).toContainText("Alto Líder — posto mais alto (fundador)");
   await expect(page.locator("#guildSyncCard")).toBeHidden();
 });
+
+// Veredito Lucas 2026-12-25 (G100): "Packbag não permite mudar ou
+// selecionar outra arma" + "faca não encontrada". Toque REAL no retrato:
+// abrir Packbag, tocar no rifle (HUD vira M4 com pente), reabrir e tocar
+// na faca do coldre (HUD vira Faca Nível 1, munição ∞).
+test("Packbag G100: toque real equipa rifle e faca do coldre", async ({ browser }) => {
+  test.setTimeout(300_000);
+  const context = await browser.newContext({
+    viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true,
+  });
+  const page = await context.newPage();
+  try {
+    await enterQg(page);
+    await page.evaluate(() => localStorage.setItem("KR_WARBAG_V1", JSON.stringify({
+      items: [{ id: "rifle", qty: 1 }, { id: "pistola", qty: 1 }, { id: "bandagem", qty: 20 }],
+    })));
+    await domClick(page, "#qgIncursionBtn");
+    await domClick(page, "#rushBtn").catch(() => {});
+    await page.waitForFunction(() => !!(window as any).__kr?.sim?.player, null, { timeout: 120_000, polling: 500 });
+    const tapReal = async (selector: string) => {
+      const el = page.locator(selector);
+      await el.scrollIntoViewIfNeeded().catch(() => {});
+      const box = await el.boundingBox();
+      expect(box).not.toBeNull();
+      const cx = box!.x + box!.width / 2, cy = box!.y + box!.height / 2;
+      const hit = await page.evaluate(([x, y]) => {
+        const node = document.elementFromPoint(x, y);
+        return node?.closest("[data-packbag-weapon],#packbagBtn")?.id
+          || node?.closest("[data-packbag-weapon]")?.getAttribute("data-packbag-weapon") || "";
+      }, [cx, cy]);
+      expect(hit).not.toBe("");
+      await page.touchscreen.tap(cx, cy);
+    };
+    await tapReal("#packbagBtn");
+    await expect(page.locator('[data-packbag-weapon="m4"]')).toContainText("Rifle de Assalto");
+    await expect(page.locator('[data-packbag-weapon="faca"]')).toContainText("Faca Nível 1");
+    await tapReal('[data-packbag-weapon="m4"]');
+    await page.waitForFunction(() => (window as any).__kr.sim.player.weapon === "m4", null, { timeout: 30_000, polling: 250 });
+    await expect(page.locator("#weaponName")).toContainText("M4");
+    await expect(page.locator("#ammoMag")).toHaveText("30");
+    await tapReal("#packbagBtn");
+    await expect(page.locator('[data-packbag-weapon="m4"]')).toContainText("EQUIPADA");
+    await tapReal('[data-packbag-weapon="faca"]');
+    await page.waitForFunction(() => (window as any).__kr.sim.player.weapon === "faca", null, { timeout: 30_000, polling: 250 });
+    await expect(page.locator("#weaponName")).toContainText("Faca Nível 1");
+    await expect(page.locator("#ammoMag")).toHaveText("∞");
+    await page.screenshot({ path: "test-results/packbag-arma-faca-g100.png" });
+  } finally {
+    await context.close();
+  }
+});
