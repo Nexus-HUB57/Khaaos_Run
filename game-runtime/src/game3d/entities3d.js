@@ -1292,6 +1292,16 @@ export function createWeaponModel(id, skin = null, opts = {}) {
       muzzleZ = -.88;
       break;
     }
+    case 'faca': { // faca nível 1 do coldre: lâmina, guarda, cabo e pomo
+      const blade = add(.012, .055, .24, steel, 0, .01, -.2); blade.rotation.x = .04;
+      const tip = add(.01, .035, .07, steel, 0, .002, -.35); tip.rotation.x = .28;
+      add(.07, .018, .025, gun, 0, 0, -.075); // guarda
+      const handle = cylZ(.021, .13, M('#4a3421', { rough: .85 }), 0, 0, 0, 8);
+      handle.name = 'facaHandle';
+      cylZ(.026, .018, steel, 0, 0, .072, 8); // pomo
+      muzzleZ = -.39;
+      break;
+    }
     case 'shotgun': { // SG-12: cano + tubo, bomba de madeira nervurada
       const woodM = M('#4a3626', { rough: .68, metal: .1 });
       sharedMicroDetail(woodM, 'fabric', 83);
