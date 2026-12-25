@@ -127,3 +127,30 @@ test('Packbag em partida sincronizada com o QG (Lucas 2026-12-24): seleção apa
   assert.match(hudSrc, /renderPackbagQg\(\)[^\n]*sincroniza|if \(this\.packbagOpen\) this\.renderPackbagQg\(\)/,
     'relê a seleção a cada abertura');
 });
+
+test('Packbag equipa arma e faca do coldre por toque (Lucas 2026-12-25)', async () => {
+  const hud = await import('../src/game3d/hud3d.js');
+  assert.deepEqual({ ...hud.PACKBAG_QG_WEAPONS },
+    { pistola: 'g19', rifle: 'm4', escopeta: 'shotgun', faca: 'faca' });
+  const hudSrc = read('../src/game3d/hud3d.js');
+  assert.match(hudSrc, /data-packbag-weapon/, 'arma da Packbag é botão tocável, não div morta');
+  assert.match(hudSrc, /onPackbagWeaponTap/, 'toque chama equipar');
+  const { KhaaosSim3D, WEAPONS3D } = await import('../src/game3d/sim3d.js');
+  assert.equal(WEAPONS3D.faca.name, 'Faca Nível 1');
+  assert.equal(WEAPONS3D.faca.category, 'melee');
+  const sim = new KhaaosSim3D({ seed: 'packbag-arma', botCount: 1 });
+  assert.equal(sim.player.weapon, 'g19');
+  assert.equal(sim.equipWeapon('m4'), true, 'rifle da Packbag equipa');
+  assert.equal(sim.player.weapon, 'm4');
+  assert.equal(sim.player.ammoMag, WEAPONS3D.m4.magazine, 'pente cheio sincroniza');
+  assert.ok(sim.player.inventory.ammo['5.56'] > 0, 'reserva do QG acompanha');
+  assert.equal(sim.equipWeapon('faca'), true, 'faca do coldre equipa');
+  assert.equal(sim.player.weapon, 'faca');
+  assert.equal(sim.equipWeapon('g19'), true, 'volta para a pistola');
+  assert.equal(sim.player.weapon, 'g19');
+  assert.equal(sim.equipWeapon('inexistente'), false, 'arma desconhecida não equipa');
+  const { createWeaponModel } = await import('../src/game3d/entities3d.js');
+  const knife = createWeaponModel('faca');
+  let meshes = 0; knife.group.traverse((o) => { if (o.isMesh) meshes += 1; });
+  assert.ok(meshes >= 4, 'faca tem modelo visível na mão');
+});
