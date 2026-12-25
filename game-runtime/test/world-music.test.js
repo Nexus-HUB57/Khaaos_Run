@@ -11,6 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { GameAudio } from '../src/game3d/audio3d.js';
 import { memoryStorage } from '../src/game3d/audiomix.js';
 import {
@@ -316,6 +317,70 @@ test('manifestos oficiais dos 4 mundos: Single 2 sincronizado, demo v1 aguardand
     assert.ok(existsSync(new URL(musicPlaylistFor(world)[0].file, musicDirectory)), `${world} abertura existe`);
     assert.ok(existsSync(new URL(manifest.tracks[1].filename, musicDirectory)), `${world} Single 2 existe`);
     assert.match(manifest.tracks[0].sha256, /^[0-9a-f]{64}$/, `${world} Single 1 com hash registrado`);
+  }
+});
+
+// Guarda KTD anti-retrabalho (2026-12-25): singles oficiais 7/11.
+// Playlist íntegra não é single oficial no repo: os 4 Single 1 demo v1
+// seguem ausentes, registrados abaixo com hash/tamanho do manifesto.
+// Ausente sem registro explícito = CI vermelho; pousar um demo v1 obriga
+// atualizar esta lista e a contagem na mesma PR (sem deriva silenciosa).
+const PENDING_OFFICIAL_SINGLES = [
+  { world: 'CIGKV', filename: 'cigkv-built-for-the-pressure-demo-v1.mp3', size_bytes: 3995726, sha256: '4d13958abb5c019602ba03488bb25fa5d4ad066f77fcab1f512fb921740636b1' },
+  { world: 'Barburhen', filename: 'barburhen-legacy-in-the-ruins-demo-v1.mp3', size_bytes: 4196974, sha256: '7649c4423e347cffe508cc0e79eba6c129c3787f18f8fd285d016bf357ebcd5c' },
+  { world: 'Ckesalth', filename: 'ckesalth-buried-not-broken-demo-v1.mp3', size_bytes: 2988862, sha256: '85012e85f529b5a76c2b4284636c515111c52d873fcfae99081fec99d4eb9ea2' },
+  { world: 'Arukheea', filename: 'arukheea-only-one-left-standing-demo-v1.mp3', size_bytes: 3082903, sha256: 'dc1cf255f2b780abadd92bfc2478bdf29d959487001d319535ea78d6c0b15bdb' },
+];
+
+test('guarda KTD: playlist, hashes e pendências explícitas (7/11)', () => {
+  const musicDirectory = new URL('../public/assets/music/', import.meta.url);
+  const readJson = (name) => JSON.parse(readFileSync(new URL(name, musicDirectory), 'utf8'));
+
+  // Toda faixa oficial dos 5 manifestos: presente confere tamanho e
+  // SHA-256 byte a byte; ausente só passa registrada como pendente,
+  // com hash/tamanho idênticos aos do manifesto oficial.
+  const pendingByFile = new Map(PENDING_OFFICIAL_SINGLES.map((p) => [p.filename, p]));
+  let official = 0; let landed = 0; let pending = 0;
+  for (const world of WORLD_MUSIC_WORLDS) {
+    const manifest = readJson(`${world.toLowerCase()}-official-single-sequence.json`);
+    for (const track of manifest.tracks) {
+      official += 1;
+      const url = new URL(track.filename, musicDirectory);
+      if (existsSync(url)) {
+        landed += 1;
+        const bytes = readFileSync(url);
+        assert.equal(bytes.length, track.size_bytes, `${track.filename}: tamanho byte a byte`);
+        assert.equal(createHash('sha256').update(bytes).digest('hex'), track.sha256,
+          `${track.filename}: SHA-256 byte a byte`);
+        assert.ok(!pendingByFile.has(track.filename),
+          `${track.filename}: pousou — remover de PENDING_OFFICIAL_SINGLES na mesma PR`);
+      } else {
+        pending += 1;
+        const reg = pendingByFile.get(track.filename);
+        assert.ok(reg, `${track.filename}: oficial ausente sem registro explícito de pendência`);
+        assert.equal(reg.world, world, `${track.filename}: mundo da pendência`);
+        assert.equal(reg.size_bytes, track.size_bytes, `${track.filename}: tamanho registrado`);
+        assert.equal(reg.sha256, track.sha256, `${track.filename}: hash registrado`);
+      }
+    }
+  }
+  // Contagem travada: 11 oficiais, 7 pousados, 4 pendentes.
+  assert.deepEqual([official, landed, pending], [11, 7, 4],
+    'singles oficiais 7/11 — atualizar contagem e lista ao pousar um demo v1');
+  assert.equal(PENDING_OFFICIAL_SINGLES.length, pending, 'sem pendência fantasma na lista');
+
+  // Nenhum arquivo da playlist ativa pode constar candidato não aprovado:
+  // abertura sincronizada tem status próprio (synchronized_world_opening).
+  const candidates = readJson('khaaos-run-nine-candidate-manifest.json');
+  const statusByFile = new Map(candidates.tracks.map((t) => [t.filename, t.status]));
+  for (const f of requiredMusicFiles()) {
+    const file = f.split('/').pop();
+    assert.notEqual(statusByFile.get(file), 'candidate_not_approved',
+      `${file}: playlist ativa não aponta candidato não aprovado`);
+  }
+  for (const world of ['CIGKV', 'Barburhen', 'Ckesalth', 'Arukheea']) {
+    assert.equal(statusByFile.get(musicPlaylistFor(world)[0].file), 'synchronized_world_opening',
+      `${world}: abertura sincronizada declarada, sem fingir single oficial`);
   }
 });
 
