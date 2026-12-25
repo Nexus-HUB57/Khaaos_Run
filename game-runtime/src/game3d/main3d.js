@@ -28,7 +28,8 @@ import { loadAudioMix, saveAudioMix } from './audiomix.js'; // Fase 19 — mixag
 import { loadMusicVolume, saveMusicVolume, musicSlotForWorld, DEFAULT_MUSIC_VOLUME } from './worldMusic.js'; // Música por mundo (KTD)
 import { FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, DRS_MIN, DRS_MAX, postFxPlanFor, splitFrameDt } from './perf3d.js'; // Fase 35 — DRS + auto-tier
 import { loadGfxSettings, saveGfxSettings, effectiveBaseTier } from './gfxsettings.js'; // Fase 35 — settings KR_GFX_*
-import { HUD, shieldStatusText, shieldExpiredStatusText, PACKBAG_QG_KEY, packbagQgLoadout } from './hud3d.js';
+import { HUD, shieldStatusText, shieldExpiredStatusText } from './hud3d.js';
+import { PACKBAG_QG_KEY, packbagQgLoadout } from './hud3d.js'; // PackBack QG → loadout
 import { createPostFX } from './postfx3d.js';
 import { resolveQuality, qualityTier } from './quality3d.js';
 import { setTextureAnisotropy } from './textures3d.js'; // anisotropia por tier (orçamento low-end)
