@@ -213,6 +213,18 @@ export class Game3D {
     const unlockAudio = createFirstGestureAudioUnlock(this.audio);
     document.addEventListener('pointerdown', unlockAudio, { once: true });
     document.addEventListener('keydown', unlockAudio, { once: true });
+    // Música dos painéis (Lucas, 2026-12-25, #526): QG = Voices Through
+    // Stone; Bankhaaos/Guildas = Ledger of Fire (precedência do painel
+    // específico). O platformEntry (chunk leve) anuncia a troca por evento
+    // e guarda o slot pendente; aqui o motor toca — nunca sequestrando a
+    // partida já iniciada. Sem gesto ainda, o slot fica pendente e o
+    // primeiro gesto retoma ele (não o lobby).
+    const playPanelMusic = (slot) => {
+      if (this.sim?.started) return;
+      if (slot === 'qg' || slot === 'bankhaaos' || slot === 'guildas') this.audio.playMusic(slot);
+    };
+    window.addEventListener('kr:qg-panel-music', (ev) => playPanelMusic(ev?.detail?.slot));
+    if (window.__krQgMusicSlot) playPanelMusic(window.__krQgMusicSlot);
     // Task 61 — look/aim touch: o pad direito entrega Δpixels; aqui vira yaw/pitch
     // com a MESMA convenção, sensibilidade e clamp do mousemove (initInput) —
     // incluindo a razão de ADS (~0.52×) e a sensibilidade do painel KR_GFX.
