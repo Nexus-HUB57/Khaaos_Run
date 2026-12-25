@@ -23,3 +23,30 @@ Detalhes de seleção/runtime: [`../../../../Docs/Musica_Por_Mundo_KTD.md`](../.
 ## Outros instrumentais candidatos KTD (2026-12-14)
 
 O pacote histórico de nove instrumentais está catalogado em [`../../../../Docs/Musica_KTD_Khaaos_Run_9_Candidatos.md`](../../../../Docs/Musica_KTD_Khaaos_Run_9_Candidatos.md). `Roots in the Dark` é o Single 2 de Priadus e os 4 instrumentais de mundo foram sincronizados como abertura em 2026-12-24; os demais (site, War’I/Bankhaaos, Zu candidato, marketing) seguem fora dos slots.
+
+## Estado dos singles oficiais: 7/11 (2026-12-25)
+
+A playlist ativa está íntegra (15/15 arquivos presentes, hashes conferidos),
+mas os singles oficiais **não estão 100% sincronizados**: 7 de 11 pousados.
+Priadus é o único mundo com a sequência oficial completa (3/3). Nos outros
+quatro mundos o Single 2 está pousado e a abertura atual é o instrumental
+sincronizado em 2026-12-24 (#660, status `synchronized_world_opening` no
+manifesto de candidatos — sincronizado não é single oficial aprovado, e o
+veredito de ouvido do Lucas no G100 segue pendente). Faltam os quatro
+Single 1 demo v1, sem substituto inventado:
+
+| Mundo | Arquivo pendente | Bytes | SHA-256 |
+|---|---|---|---|
+| CIGKV | `cigkv-built-for-the-pressure-demo-v1.mp3` | 3995726 | `4d13958abb5c019602ba03488bb25fa5d4ad066f77fcab1f512fb921740636b1` |
+| Barburhen | `barburhen-legacy-in-the-ruins-demo-v1.mp3` | 4196974 | `7649c4423e347cffe508cc0e79eba6c129c3787f18f8fd285d016bf357ebcd5c` |
+| Ckesalth | `ckesalth-buried-not-broken-demo-v1.mp3` | 2988862 | `85012e85f529b5a76c2b4284636c515111c52d873fcfae99081fec99d4eb9ea2` |
+| Arukheea | `arukheea-only-one-left-standing-demo-v1.mp3` | 3082903 | `dc1cf255f2b780abadd92bfc2478bdf29d959487001d319535ea78d6c0b15bdb` |
+
+Procedimento mecânico ao reenviar cada demo v1 (sem reauditoria manual):
+conferir o SHA-256 contra a tabela acima → pousar o arquivo neste diretório
+(`public/assets/music/`) → trocar uma linha da abertura do mundo em
+`worldMusic.js` → remover a entrada de `PENDING_OFFICIAL_SINGLES` e atualizar
+a contagem 11/7/4 em `game-runtime/test/world-music.test.js` (a guarda KTD
+obriga, na mesma PR) → CI verde → merge do Lucas → veredito de ouvido no
+G100. A guarda confere tamanho e SHA-256 byte a byte de todo oficial pousado
+e reprova oficial ausente sem registro explícito de pendência.
