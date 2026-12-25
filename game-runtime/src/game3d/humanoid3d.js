@@ -860,7 +860,10 @@ export function animateHumanoid(entry, {
   // quadril para o rest capturado ANTES da pose especial torna cada delta
   // um offset absoluto por frame — jogador, bots, prone/knocked/climb.
   const proneTransition = prone || (entry.extras?.proneK ?? 0) > .02;
-  if ((special || proneTransition) && entry.bones?.hips?.position && entry.rest?.hips?.p) {
+  // Mixer não reescreve quadril constante andando/correndo: delta pós-mixer
+  // acumularia também em crouch/gait/land. Reset absoluto fora do idle parado.
+  const hipDeltaFrame = special || proneTransition || crouch || sn >= .3;
+  if (hipDeltaFrame && entry.bones?.hips?.position && entry.rest?.hips?.p) {
     entry.bones.hips.position.copy(entry.rest.hips.p);
   }
   entry.root.rotation.x = 0;               // limpa pose do frame anterior
