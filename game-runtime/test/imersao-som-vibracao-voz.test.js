@@ -18,6 +18,7 @@ test('música: duck de partida −6,9 dB (×0,45); lobby/vitória cheios', () =>
     assert.equal(musicDuckForSlot(slot), 0.45, slot);
   }
   assert.equal(musicDuckForSlot('lobby'), 1);
+  for (const slot of ['qg', 'bankhaaos', 'guildas']) assert.equal(musicDuckForSlot(slot), 1, slot);
   assert.equal(musicDuckForSlot('victory'), 1);
   assert.equal(musicDuckForSlot(null), 1);
 });
