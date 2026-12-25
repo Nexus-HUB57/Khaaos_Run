@@ -1508,6 +1508,7 @@ export class KhaaosSim3D {
       }
       this.emit('zuIngress', {
         protocol: this.zuIngress.eventProtocol,
+        vehicle: this.zuIngress.vehicle,
         entryProtocol: this.entryProtocol,
         mode: this.zuIngress.mode,
         startedAt: this.zuIngress.startedAt,

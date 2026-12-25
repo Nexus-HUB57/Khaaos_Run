@@ -165,7 +165,7 @@ test('SSOT: desembarque — 100 slots sem sobreposição, bots +35 m, jogador no
 test('SSOT: anúncio do comboio — vocabulário trucks, sem "vagão"', () => {
   const a = zuConvoyAnnouncement(0);
   assert.equal(a.mode, 'convoy');
-  assert.equal(a.protocol, 'zu_convoy_v1'); // anúncio: minúsculo (o EVENTO zuIngress usa 'ZU_CONVOY_V1')
+  assert.equal(a.protocol, 'zu_convoy_v1'); // anúncio interno do veículo; o evento zuIngress usa o contrato público canônico
   assert.equal(a.trucks, 5);
   assert.equal(a.truckCapacity, 20);
   assert.equal(a.truckGapMs, 5000);
@@ -179,7 +179,7 @@ test('SSOT: anúncio do comboio — vocabulário trucks, sem "vagão"', () => {
 test('sim: Ckesalth embarca a bordo — jogador no caminhão 0, lugar 0, relógio ativo', () => {
   const sim = new KhaaosSim3D({ seed: 'ZU-CONVOY-A', botCount: 99, scenarioId: 'Ckesalth' });
   sim.start('belt');
-  assert.equal(sim.entryProtocol, 'zu_convoy_v1');
+  assert.equal(sim.entryProtocol, 'ZU_VEHICLE_ENTRY_V1');
   assert.equal(sim.trainT, 0);
   assert.equal(sim.player.trainOnboard, true);
   assert.equal(sim.player.wagon, 0);
@@ -255,7 +255,7 @@ test('room: paridade sim↔sala — mesma rota, mesma alocação, mesmo salto, m
   const room = new MatchRoom3D({ id: 'zu-convoy-parity', seed, capacity: 5, botFill: 3, scenarioId: 'Ckesalth' });
   room.addPlayer('human');
   assert.equal(room.start('human', 'belt'), true);
-  assert.equal(room.entryProtocol, 'zu_convoy_v1');
+  assert.equal(room.entryProtocol, 'ZU_VEHICLE_ENTRY_V1');
   assert.deepEqual(room.trainRoutePts, sim.trainRoutePts, 'mesma rota, mesma seed');
   const roomActors = [...room.humans.values(), ...room.bots];
   const simActors = [sim.player, ...sim.bots];
