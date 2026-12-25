@@ -997,6 +997,7 @@ export class MatchRoom3D {
       if (input.interact) this.#interact(a); else a.interactLatch = false; // Fase 25 — soltou E: rearma
       if (input.throw) this.#throwFrag(a);
       if (input.gloo) this.#deployGloo(a);
+      if (input.equip) this.#equipWeapon(a, input.equip);
       if (input.slot && a.slots[input.slot] && input.slot !== a.activeSlot) this.#switchSlot(a, input.slot);
       // Task 53 — protocolo ZU: nenhum ATAQUE antes do desbloqueio (paridade 1:1)
       if (this.#combatLocked()) { /* sem ataque durante o grace */ }
@@ -1258,6 +1259,20 @@ export class MatchRoom3D {
       if (!h.alive) continue;
       if (dist2d(h.x, h.z, g.x, g.z) < 130) this.#emitTo(h.id, 'explosion', { x: g.x, y: g.y, z: g.z, owner: g.owner });
     }
+  }
+  // Packbag online: só armas do QG + faca do coldre (whitelist) equipam.
+  #equipWeapon(a, weaponId) {
+    if (!['g19', 'm4', 'shotgun', 'faca'].includes(weaponId) || a.weapon === weaponId) return false;
+    const w = WEAPONS3D[weaponId];
+    a.packbagGranted ??= {};
+    if (w.ammo !== 'none' && !a.packbagGranted[weaponId] && !(a.inventory.ammo[w.ammo] > 0)) {
+      a.inventory.ammo[w.ammo] = w.magazine * 2;
+      a.packbagGranted[weaponId] = true;
+    }
+    let slot = [1, 2].find((s) => a.slots[s] === weaponId);
+    if (!slot) { slot = a.activeSlot === 2 ? 1 : 2; a.slots[slot] = weaponId; }
+    this.#switchSlot(a, slot);
+    return true;
   }
   #switchSlot(a, slot) {
     const old = WEAPONS3D[a.weapon];
