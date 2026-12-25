@@ -131,3 +131,18 @@ test('mochila fantasma: levantar depois de deitado restaura o quadril', () => {
   const { yEnd } = runFrames(e, 120, { prone: false, speedNorm: 0 });
   assert.ok(Math.abs(yEnd - HIP_Y) < 0.05, `em pé de novo hips≈${HIP_Y} (y=${yEnd.toFixed(3)})`);
 });
+
+test('mochila fantasma: 5 ciclos deitar/rastejar/levantar sem deriva (transição inclusa)', () => {
+  for (const fps of [30, 60, 120]) {
+    const e = realEntry();
+    for (let cycle = 0; cycle < 5; cycle++) {
+      runFrames(e, fps * 2, { prone: true, speedNorm: 0.5 }, fps);
+      e.root.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(e.root);
+      assert.ok(box.min.y >= -0.35, `ciclo ${cycle} ${fps}fps min.y=${box.min.y.toFixed(3)}`);
+      assert.ok(box.max.y > 0.15, `ciclo ${cycle} ${fps}fps topo legível=${box.max.y.toFixed(3)}`);
+      const { yEnd } = runFrames(e, fps, { prone: false, speedNorm: 0 }, fps);
+      assert.ok(Math.abs(yEnd - HIP_Y) < 0.06, `ciclo ${cycle} ${fps}fps levantou hips=${yEnd.toFixed(3)}`);
+    }
+  }
+});

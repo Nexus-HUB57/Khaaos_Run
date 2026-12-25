@@ -37,6 +37,7 @@ import {
   camoMaterial, surfaceGrainTexture, oilPoolMaterial,
 } from './textures3d.js';
 import { krFlagMaterial, krBannerMaterial } from './krLogoFlag3d.js'; // Frente A — logo oficial KR nas bandeiras do CIGKV
+import { loadGltfModel, loadGltfLods, cloneModel, OSSADA_MODELS } from './assets3d.js'; // E2E Arukheea: ossadas forjadas (Forge #69) atravessam ao cemitério
 
 // Placements puros vivem em districtsPlan.js (SSOT sim/sala/visual).
 
@@ -56,7 +57,7 @@ const SHADOW_SIZE = {
   roots: 1.8, fallenlog: 2.6, sporesac: 1.0, totem: 1.2,
   palmstump: 1.0, oiltank: 2.0, pipeline: 3.0, bones: 1.8, resortwall: 2.6,
   rail: 3.4,   // F42 — trilho da estação ferroviária (W1)
-  palmtree: 1.8, prisonwall: 2.8, lighthouse: 2.2, whaleribs: 3.0, shipwreck: 3.2,
+  palmtree: 2.4, prisonwall: 2.8, lighthouse: 2.2, whaleribs: 5.5, shipwreck: 4.4, // E2E: carcaça/navio em escala real
   // F43 — detalhes fiéis ao README por mundo
   skeleton: 3.6, collapse: 2.8, carnplant: 1.2, snaptrap: 1.2,
   // F48 — W4 chalés/barris + CIGKV parque canônico
@@ -991,19 +992,19 @@ const BUILDERS = {
   },
   bones(m) {
     const g = new THREE.Group();
-    const rib = new THREE.Mesh(new THREE.TorusGeometry(.34, .045, 3, 8, Math.PI), m.bone); // W4 tris: toro enxuto (densidade 92 sem estourar o teto Low)
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(.34, .045, 2, 7, Math.PI), m.bone); // W4 tris: toro enxuto (densidade 92 sem estourar o teto Low)
     rib.position.y = .18; rib.rotation.y = .4; rib.castShadow = true;
     const skull = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .26), m.bone);
     skull.position.set(.65, .11, .2); skull.rotation.y = .8; skull.castShadow = true;
-    const femur = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .8, 5), m.bone);
+    const femur = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .8, 4, 1, true), m.bone);
     femur.rotation.z = Math.PI / 2; femur.rotation.y = -.6; femur.position.set(-.4, .06, -.25);
     g.add(rib, skull, femur);
     // segunda costela menor + fileira de vértebras semi-enterradas
-    const rib2 = new THREE.Mesh(new THREE.TorusGeometry(.26, .038, 3, 8, Math.PI), m.bone);
+    const rib2 = new THREE.Mesh(new THREE.TorusGeometry(.26, .038, 2, 7, Math.PI), m.bone);
     rib2.position.set(.3, .14, -.18); rib2.rotation.y = .9; rib2.castShadow = true;
     g.add(rib2);
     for (let i = 0; i < 4; i++) {
-      const vert = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .09, 6), m.bone);
+      const vert = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .09, 5, 1, true), m.bone);
       vert.position.set(-.15 + i * .17, .045, .42 - i * .05);
       vert.rotation.set(.4, i * .7, .2);
       g.add(vert);
@@ -1047,38 +1048,73 @@ const BUILDERS = {
   // W4 ARUKHEEA — A Ilha dos Gritos Calados: palmeira, muralha da prisão,
   // farol, caixas torácicas de baleia e casco de naufrágio
   palmtree(m) {
-    // Palmeira de praia (Lucas 2026-12-24): tronco curvo anelado e coroa
-    // de frondes arqueadas em 2 trechos — mesma gramática do campo
-    // (vegetation3d palm), nunca plano solto. Fundida: 2 draws.
-    const trunkParts = [], frondParts = [];
+    // Palmeira de praia (Lucas 2026-12-25: "palmeiras artificiais/Roblox —
+    // quer mais e realistas"; cones quadrados REPROVADOS): coroa de frondes
+    // pinadas de verdade — ráquis arqueada com folíolos triangulares em V
+    // dos dois lados, afilando e caindo na ponta, em 2 camadas + lanças
+    // centrais. Sopa de triângulos fundida: 1 draw de coroa (DoubleSide).
+    const trunkParts = [];
     let px = 0;
     for (let i = 0; i < 5; i++) {
       const t = i / 5;
-      px += t * .09;
+      px += t * .075;
+      // anéis do tronco: raio oscila (nó/entre-nó), afila p/ o topo
+      const r = .115 - t * .04 + (i % 2 ? .012 : 0);
       trunkParts.push(bakeGeo(
-        new THREE.CylinderGeometry(.085 - t * .025, .11 - t * .025, .62, 6),
-        px, .3 + i * .56, 0, 0, 0, -.14 - t * .12));
+        new THREE.CylinderGeometry(r * .92, r, .66, 5, 1, true),
+        px, .3 + i * .6, 0, 0, 0, -.13 - t * .13));
     }
-    const topX = px + .12, topY = 3.05;
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + (i % 3) * .22;
+    const topX = px + .14, topY = 3.18;
+    const pos = [], uv = [];
+    const tri = (a, b, c, u) => { pos.push(...a, ...b, ...c); uv.push(u, 0, u, 1, u + .1, .5); };
+    const frond = (a, len, lift, droop) => {
       const dirX = Math.cos(a), dirZ = Math.sin(a);
-      const lift = .55 + (i % 3) * .14;
-      frondParts.push(bakeGeo(new THREE.ConeGeometry(.13, .85, 4, 1),
-        topX + dirX * .34, topY + Math.sin(lift) * .34, dirZ * .34,
-        -dirZ * (Math.PI / 2 - lift), 0, dirX * (Math.PI / 2 - lift), 1, 1, .35));
-      const droop = .65 + (i % 2) * .3;
-      frondParts.push(bakeGeo(new THREE.ConeGeometry(.08, .8, 4, 1),
-        topX + dirX * .78, topY + .42 - Math.sin(droop) * .3, dirZ * .78,
-        -dirZ * (Math.PI / 2 + droop), 0, dirX * (Math.PI / 2 + droop), 1, 1, .32));
-    }
-    for (let i = 0; i < 3; i++) {
-      trunkParts.push(bakeGeo(new THREE.IcosahedronGeometry(.09, 0),
-        topX + Math.cos(i * 2.1) * .16, topY - .18, Math.sin(i * 2.1) * .16));
+      const sideX = -dirZ, sideZ = dirX;
+      const N = 7;
+      let prev = null;
+      for (let i = 0; i <= N; i++) {
+        const t = i / N;
+        const cx = topX + dirX * t * len;
+        const cz = dirZ * t * len;
+        const cy = topY + Math.sin(t * Math.PI * .58) * lift - t * t * droop;
+        // ráquis: faixa fina afilando ao longo da curva
+        const w = .022 * (1 - t * .7);
+        const l = [cx - sideX * w, cy, cz - sideZ * w];
+        const r = [cx + sideX * w, cy, cz + sideZ * w];
+        if (prev) { tri(prev[0], prev[1], l, t); tri(prev[1], r, l, t); }
+        prev = [l, r];
+        if (i < 2 || i === N) continue; // folíolos do terço externo (coração é ráquis)
+        // folíolos: pares em V, longos no meio, curtos e caídos na ponta
+        const leafLen = .5 * Math.sin(Math.PI * (.18 + t * .72)) * (len / 1.7);
+        for (const sgn of [-1, 1]) {
+          const ang = a + sgn * (1.05 - t * .25); // abre em V, fecha na ponta
+          const tip = [
+            cx + Math.cos(ang) * leafLen,
+            cy + .1 - t * .34 - leafLen * .28, // folíolo nasce p/ cima e pende
+            cz + Math.sin(ang) * leafLen,
+          ];
+          const bw = .03 * (1 - t * .5);
+          tri([cx - dirX * bw, cy, cz - dirZ * bw],
+              [cx + dirX * bw, cy, cz + dirZ * bw], tip, t);
+        }
+      }
+    };
+    for (let i = 0; i < 5; i++) frond((i / 5) * Math.PI * 2 + (i % 3) * .3, 1.9, .62, .55);
+    for (let i = 0; i < 2; i++) frond((i / 2) * Math.PI * 2 + .45, 1.6, .34, .85); // camada baixa, mais caída
+    for (let i = 0; i < 2; i++) frond(i * 2.6 + .8, .95, .85, .1); // lanças jovens eretas
+    const crownGeo = new THREE.BufferGeometry();
+    crownGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    crownGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    crownGeo.computeVertexNormals();
+    for (let i = 0; i < 4; i++) { // cocos junto ao coração da coroa
+      trunkParts.push(bakeGeo(new THREE.OctahedronGeometry(.095, 0),
+        topX + Math.cos(i * 1.7) * .15, topY - .16 - (i % 2) * .07, Math.sin(i * 1.7) * .15));
     }
     const g = new THREE.Group();
+    g.name = 'palmtree';
     const trunk = new THREE.Mesh(mergeGeoms(trunkParts), m.palmTrunk);
-    const crown = new THREE.Mesh(mergeGeoms(frondParts), m.palmFrond);
+    const crown = new THREE.Mesh(crownGeo, m.palmFrond);
+    crown.name = 'palmtree-frond-leaflets';
     trunk.castShadow = crown.castShadow = true;
     g.add(trunk, crown);
     return g;
@@ -1125,7 +1161,7 @@ const BUILDERS = {
     const boneParts = [];
     const ribSeg = (radius, tube, arc, sink) => {
       const parts = [];
-      const SEGS = 5;
+      const SEGS = 4;
       for (let i = 0; i < SEGS; i++) {
         const t0 = i / SEGS, t1 = (i + 1) / SEGS;
         const a0 = Math.PI * (1 - t0 * arc), a1 = Math.PI * (1 - t1 * arc);
@@ -1133,7 +1169,7 @@ const BUILDERS = {
         const p1 = [Math.cos(a1) * radius, Math.sin(a1) * radius - sink, 0];
         const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) * 1.12;
         const taper = 1 - Math.abs(t0 - .5) * .9; // grosso no meio, fino nas pontas
-        const seg = new THREE.CylinderGeometry(tube * taper * .82, tube * taper, len, 5);
+        const seg = new THREE.CylinderGeometry(tube * taper * .82, tube * taper, len, 4, 1, true);
         seg.rotateZ(Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) - Math.PI / 2);
         seg.translate((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, 0);
         parts.push(seg);
@@ -1155,19 +1191,19 @@ const BUILDERS = {
     for (let i = 0; i < 7; i++) {
       const t = i / 6;
       boneParts.push(bakeGeo(
-        new THREE.CylinderGeometry(.13 - t * .06, .15 - t * .06, .16, 6),
+        new THREE.CylinderGeometry(.13 - t * .06, .15 - t * .06, .16, 5, 1, true),
         -1.35 + i * .42, .34 + Math.sin(t * Math.PI) * .14, (i % 2 ? .05 : -.05),
         0, 0, Math.PI / 2));
     }
     // crânio alongado + mandíbula caída ao lado
-    boneParts.push(bakeGeo(new THREE.SphereGeometry(.34, 7, 5),
+    boneParts.push(bakeGeo(new THREE.SphereGeometry(.34, 6, 4),
       -1.85, .22, .25, 0, .4, 0, 1.5, .72, .9));
     boneParts.push(bakeGeo(new THREE.BoxGeometry(.85, .09, .16),
       -1.7, .06, .72, 0, .9, .06));
     // costela caída na areia + ossos espalhados meio enterrados
     boneParts.push(bakeGeo(ribSeg(.7, .06, .8, 0), .9, .1, .85, Math.PI / 2.25, .5, 0));
     for (const [bx, bz, rot] of [[-.4, .95, .7], [.35, -0.85, 2.1], [1.5, -.4, 1.2]]) {
-      boneParts.push(bakeGeo(new THREE.CylinderGeometry(.045, .06, .55, 5),
+      boneParts.push(bakeGeo(new THREE.CylinderGeometry(.045, .06, .55, 4, 1, true),
         bx, .05, bz, Math.PI / 2, 0, rot));
     }
     const carcass = new THREE.Mesh(mergeGeoms(boneParts), m.bone); // 1 draw
@@ -1175,21 +1211,53 @@ const BUILDERS = {
     return carcass;
   },
   shipwreck(m, variant = 0) {
+    // Navio naufragado NA AREIA (Lucas 2026-12-25: "navios naufragados na
+    // areia perto da fábrica" — nunca flutuando): casco adernado com a
+    // quilha enterrada, berma de areia acumulada contra o casco, costelas
+    // expostas onde o tabuado apodreceu, mastro quebrado e tábuas caídas.
     const g = new THREE.Group();
-    // casco encharcado: variante de madeira por naufrágio (marina fantasma)
+    g.name = 'shipwreck';
     const hullMat = m.arSaltMetal && variant % 2
       ? weatheredTint(m.arSaltMetal[variant % m.arSaltMetal.length], '#5a4632', { rough: .8, metal: .15 })
       : m.woodDark;
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.8, .8, 1.1), hullMat);
-    hull.position.y = .3; hull.rotation.z = -.22; hull.castShadow = hull.receiveShadow = true;
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(.05, .07, 2.0, 6), m.wood);
-    mast.position.set(.5, 1.2, 0); mast.rotation.z = .5; mast.castShadow = true;
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(2.4, .08, .08), m.wood);
-    rail.position.set(-.2, .95, .5); rail.rotation.z = -.22;
-    g.add(hull, mast, rail);
+    const list = (variant % 2 ? 1 : -1) * (.14 + (variant % 3) * .05); // adernado p/ um bordo
+    const hull = new THREE.Mesh(frustumPrism({ wB: 1.05, wT: 1.5, lB: 3.1, lT: 3.7, h: .95 }), hullMat);
+    hull.position.y = -.34; hull.rotation.z = list; // quilha enterrada na areia
+    hull.castShadow = hull.receiveShadow = true;
+    const bow = new THREE.Mesh(frustumPrism({ wB: .2, wT: .9, lB: 1.1, lT: .7, h: .8 }), hullMat);
+    bow.position.set(0, -.28, 2.15); bow.rotation.set(-.12, 0, list); bow.castShadow = true;
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(1.34, .09, 2.5), m.wood);
+    deck.position.set(list * -1.2, .62, -.3); deck.rotation.z = list; deck.castShadow = true;
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.0, .62, .9), m.wood);
+    cabin.position.set(list * -2.2, .92, -1.35); cabin.rotation.z = list * 1.4; cabin.castShadow = true;
+    g.add(hull, bow, deck, cabin);
+    // costelas expostas no bordo apodrecido
+    for (let i = 0; i < 4; i++) {
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(.52 - i * .05, .045, 2, 6, Math.PI * .85), m.woodDark);
+      rib.position.set(.62, .18, .9 - i * .55);
+      rib.rotation.set(0, Math.PI / 2, list + .5);
+      rib.castShadow = true;
+      g.add(rib);
+    }
+    // mastro quebrado + verga caída sobre o convés
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(.045, .07, 2.1, 6), m.wood);
+    mast.position.set(0, 1.45, .55); mast.rotation.z = list + .34; mast.castShadow = true;
+    const yard = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1.5, 5), m.woodDark);
+    yard.position.set(.55, .78, .2); yard.rotation.set(.4, .3, Math.PI / 2.3);
+    g.add(mast, yard);
+    // tábuas soltas na areia ao redor
+    for (const [bx, bz, rot] of [[1.15, 1.3, .7], [-1.2, .4, 2.2], [.9, -1.7, 1.4]]) {
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(.24, .05, 1.15), m.wood);
+      plank.position.set(bx, .04, bz); plank.rotation.y = rot; plank.receiveShadow = true;
+      g.add(plank);
+    }
+    // berma de areia: o vento acumula contra o casco encalhado
+    const berm = new THREE.Mesh(new THREE.SphereGeometry(1.9, 8, 4), m.dune);
+    berm.scale.set(1, .16, 1.35); berm.position.y = -.06; berm.receiveShadow = true;
+    berm.name = 'shipwreck-sand-berm';
+    g.add(berm);
     return g;
   },
-
   // F43 — W1 BARBURHEN (README): "construções inacabadas... desabamentos"
   skeleton(m) {
     // esqueleto de concreto: 4 pilares + 2 lajes crua + vergalhão exposto no topo
@@ -2182,6 +2250,69 @@ function patioRingMaterial() {
  * @param {{ contactShadows?: (entries: Array) => void,
  *          bandContactShadows?: (entries: Array) => void }} hooks — reusa a infra da Fase 7 (F40: + bandas)
  */
+// ---------- E2E Arukheea: ossadas forjadas atravessam ao cemitério ----------
+// Lucas 2026-12-25 reprovou o cemitério procedural ("ossadas reais, muitas,
+// vários tamanhos"); as 5 variantes da Forge (#69) entram como GLB
+// ossada-* sobre os placements whaleribs/bones do distrito 2. O procedural
+// é o FALLBACK: nasce visível, só some quando o GLB pousa; se o fetch
+// falhar, nada muda (zero regressão, mesmo contrato do applyGltfProps).
+const OSSADA_CYCLE = Object.freeze({
+  // caixa torácica é a carcaça-assinatura; coluna/escápula variam o campo
+  whaleribs: Object.freeze(['ossada-toracica', 'ossada-toracica', 'ossada-coluna', 'ossada-toracica', 'ossada-escapula']),
+  bones: Object.freeze(['ossada-soltos', 'ossada-cranio', 'ossada-escapula', 'ossada-coluna', 'ossada-soltos']),
+});
+export function ossadaModelFor(type, index) {
+  const cycle = OSSADA_CYCLE[type];
+  if (!cycle) return null;
+  return cycle[Math.abs(Math.floor(index) || 0) % cycle.length];
+}
+// comprimento-alvo (m) antes da escala do placement: torácica forjada tem
+// 14,5 m — normaliza p/ carcaça de praia legível; placement .65–1,85 dá
+// o "vários tamanhos" (4,4–12,6 m). Ossos soltos menores, com variação
+// determinística por índice (bones não tem faixa de escala própria larga).
+export function ossadaTargetLength(type, index) {
+  if (type === 'whaleribs') return 6.8;
+  const k = ((Math.abs(Math.floor(index) || 0) * 37) % 10) / 10; // 0–.9 determinístico
+  return 2.6 + k * 2.2; // 2,6–4,6 m
+}
+export function applyOssadaGlbs(slots) {
+  if (!Array.isArray(slots) || !slots.length) return Promise.resolve(0);
+  let applied = 0;
+  const jobs = slots.map((slot) => {
+    const { type, index } = slot.userData.ossada ?? {};
+    const name = ossadaModelFor(type, index);
+    if (!name || !OSSADA_MODELS.includes(name)) return Promise.resolve();
+    // LOD da cadeia forjada (mesmo fetch do clone): carcaça-assinatura em
+    // LOD1, osso solto em LOD2 — 32 ossadas em LOD0 custariam ~57k tris
+    // no G100; a cadeia corta isso pela metade sem perder a silhueta.
+    const lodPick = type === 'whaleribs' ? 1 : 2;
+    return loadGltfLods(name).then(async (lods) => {
+      let clone = null;
+      const lod = lods?.[Math.min(lodPick, lods.length - 1)];
+      if (lod?.geometry && lod?.material) {
+        clone = new THREE.Mesh(lod.geometry, lod.material);
+      } else {
+        clone = cloneModel(await loadGltfModel(name));
+      }
+      if (!clone) return; // sem GLB: fallback procedural permanece
+      const box = new THREE.Box3().setFromObject(clone);
+      const size = box.getSize(new THREE.Vector3());
+      const len = Math.max(size.x, size.z) || 1;
+      const k = ossadaTargetLength(type, index) / len;
+      clone.scale.setScalar(k);
+      const center = box.getCenter(new THREE.Vector3());
+      clone.position.set(-center.x * k, -box.min.y * k - .05, -center.z * k); // centrada, meio enterrada
+      clone.name = 'arukheea-ossada-glb';
+      clone.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      for (const child of [...slot.children]) child.visible = false; // procedural sai só com GLB pousado
+      slot.add(clone);
+      slot.userData.ossada.applied = name;
+      applied++;
+    }).catch(() => { /* fallback fica */ });
+  });
+  return Promise.all(jobs).then(() => applied);
+}
+
 export function buildDistrictDressing(scene, layout, scenario, q, { contactShadows, bandContactShadows } = {}) {
   // idempotência: mesma cena não acumula 2× (padrão worldmarks)
   if (scene.userData.districtDressing) return scene.userData.districtDressing;
@@ -2426,6 +2557,7 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
   // (3 variantes × materiais do builder) — a massa nova não vira draw por
   // item nas poses do Parque; cull de nuvem sobre o setor.
   const parkInstanced = { ancienttree: [], boulder: [] };
+  const ossadaSlots = []; // E2E Arukheea: placements whaleribs/bones aguardando GLB
   for (const item of placements.items) {
     const build = BUILDERS[item.type];
     if (!build) continue;
@@ -2435,7 +2567,18 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
       if (size) shadows.push({ x: item.x, z: item.z, rot: item.rot, size });
       continue;
     }
-    const g = build(m, item.a ?? Math.floor(variantRng.next() * 3));
+    let g = build(m, item.a ?? Math.floor(variantRng.next() * 3));
+    if (scenario.id === 'Arukheea' && (item.type === 'whaleribs' || item.type === 'bones')) {
+      // slot da ossada forjada: holder noMerge p/ a fusão estática não
+      // absorver o fallback antes do GLB pousar (applyOssadaGlbs troca).
+      const holder = new THREE.Group();
+      holder.name = 'arukheea-ossada-slot';
+      holder.userData.noMerge = true;
+      holder.userData.ossada = { type: item.type, index: ossadaSlots.length, applied: null };
+      holder.add(g);
+      ossadaSlots.push(holder);
+      g = holder;
+    }
     g.position.set(item.x, 0, item.z);
     g.rotation.y = item.rot;
     g.scale.setScalar(item.s);
@@ -2649,7 +2792,13 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
     }
   }
 
+  // E2E Arukheea: dispara a travessia das ossadas forjadas (async; o
+  // procedural segura a cena até cada GLB pousar — ou para sempre, se
+  // o asset faltar). Registry expõe os slots p/ guarda/inspeção.
+  if (ossadaSlots.length) applyOssadaGlbs(ossadaSlots);
+  scene.userData.ossadaSlots = ossadaSlots;
   const registry = {
+    ossadaSlots,
     id: scenario.id,
     counts: placements.counts,
     animators,
