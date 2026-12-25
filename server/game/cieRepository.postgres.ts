@@ -8,10 +8,14 @@ import {
   cieOutbox,
   cieParticipants,
   campaignPlayers,
+  campaignIntakes,
+  campaignRings,
   type CieEvent,
 } from "@shared/schema";
 import {
   CIE_RULES_PROTOTYPE,
+  areRegularCampaignRingsResolved,
+  cieSurvivorCampaignDay,
   decideCieRoster,
   resolveCieReturn,
   type CieReturnDecision,
@@ -165,8 +169,10 @@ export class CiePostgresRepository {
       updatedAt: now,
     }).where(and(
       eq(cieCampaignPlayers.playerId, playerId),
-      inArray(cieCampaignPlayers.state, ["SURVIVOR", "ELIMINATED"]),
-      lte(cieCampaignPlayers.currentDay, CIE_RULES_PROTOTYPE.campaignReturnThroughDay),
+      or(
+        and(eq(cieCampaignPlayers.state, "SURVIVOR"), lte(cieCampaignPlayers.currentDay, CIE_RULES_PROTOTYPE.campaignReturnThroughDay + 1)),
+        and(eq(cieCampaignPlayers.state, "ELIMINATED"), lte(cieCampaignPlayers.currentDay, CIE_RULES_PROTOTYPE.campaignReturnThroughDay)),
+      ),
       exists(activeCampaign),
     )).returning({ campaignId: cieCampaignPlayers.campaignId });
     return updated.length;
@@ -176,8 +182,36 @@ export class CiePostgresRepository {
   async setRegularRingsResolved(campaignId: string, campaignDay: number, resolved: boolean): Promise<void> {
     const id = nonEmpty(campaignId, "CIE_CAMPAIGN_ID_REQUIRED");
     if (!Number.isInteger(campaignDay) || campaignDay < 1 || campaignDay > 6) throw new RangeError("INVALID_CIE_CAMPAIGN_DAY");
-    await this.database.update(cieEvents).set({ regularRingsResolved: resolved, updatedAt: new Date() })
-      .where(and(eq(cieEvents.campaignId, id), eq(cieEvents.campaignDay, campaignDay), eq(cieEvents.status, "ARMED")));
+    const now = new Date();
+    await this.database.transaction(async (tx) => {
+      const [event] = await tx.select({ id: cieEvents.id }).from(cieEvents).where(and(
+        eq(cieEvents.campaignId, id), eq(cieEvents.campaignDay, campaignDay), eq(cieEvents.status, "ARMED"),
+      )).for("update").limit(1);
+      if (!event) return;
+
+      let allResolved = false;
+      if (resolved) {
+        const [intakeCounts] = await tx.select({
+          total: count(),
+          unresolved: sql<number>`count(*) FILTER (WHERE ${campaignIntakes.status} IN ('OPEN', 'WAITING_FOR_POOL'))`,
+        }).from(campaignIntakes).where(and(
+          eq(campaignIntakes.campaignId, id), eq(campaignIntakes.campaignDay, campaignDay),
+        ));
+        const [ringCounts] = await tx.select({
+          total: count(),
+          unresolved: sql<number>`count(*) FILTER (WHERE ${campaignRings.status} IN ('PREPARING', 'READY', 'IN_PROGRESS'))`,
+        }).from(campaignRings).where(and(
+          eq(campaignRings.campaignId, id), eq(campaignRings.campaignDay, campaignDay),
+        ));
+        allResolved = areRegularCampaignRingsResolved({
+          intakeCount: Number(intakeCounts?.total ?? 0),
+          pendingIntakeCount: Number(intakeCounts?.unresolved ?? 0),
+          ringCount: Number(ringCounts?.total ?? 0),
+          activeRingCount: Number(ringCounts?.unresolved ?? 0),
+        });
+      }
+      await tx.update(cieEvents).set({ regularRingsResolved: allResolved, updatedAt: now }).where(eq(cieEvents.id, event.id));
+    });
   }
 
   /** Caller supplies only authenticated identity; role/state/presence are read from PostgreSQL. */
@@ -197,7 +231,7 @@ export class CiePostgresRepository {
       if (!campaignPlayer || !campaignPlayer.presenceExpiresAt || campaignPlayer.presenceExpiresAt <= now) throw new Error("CIE_PLAYER_NOT_ONLINE");
 
       let role: CieRole;
-      if (campaignPlayer.state === "SURVIVOR" && campaignPlayer.currentDay === event.campaignDay) role = "SURVIVOR";
+      if (campaignPlayer.state === "SURVIVOR" && campaignPlayer.currentDay === cieSurvivorCampaignDay(event.campaignDay)) role = "SURVIVOR";
       else if (campaignPlayer.state === "ELIMINATED" && campaignPlayer.currentDay <= event.campaignDay && !campaignPlayer.returnUsed) role = "ELIMINATED";
       else throw new Error("CIE_PLAYER_NOT_ELIGIBLE");
 
@@ -251,14 +285,34 @@ export class CiePostgresRepository {
       return "EXPIRED";
     }
 
+    const [intakeCounts] = await tx.select({
+      total: count(),
+      unresolved: sql<number>`count(*) FILTER (WHERE ${campaignIntakes.status} IN ('OPEN', 'WAITING_FOR_POOL'))`,
+    }).from(campaignIntakes).where(and(
+      eq(campaignIntakes.campaignId, event.campaignId), eq(campaignIntakes.campaignDay, event.campaignDay),
+    ));
+    const [ringCounts] = await tx.select({
+      total: count(),
+      unresolved: sql<number>`count(*) FILTER (WHERE ${campaignRings.status} IN ('PREPARING', 'READY', 'IN_PROGRESS'))`,
+    }).from(campaignRings).where(and(
+      eq(campaignRings.campaignId, event.campaignId), eq(campaignRings.campaignDay, event.campaignDay),
+    ));
+    const allRegularRingsResolved = event.regularRingsResolved && areRegularCampaignRingsResolved({
+      intakeCount: Number(intakeCounts?.total ?? 0),
+      pendingIntakeCount: Number(intakeCounts?.unresolved ?? 0),
+      ringCount: Number(ringCounts?.total ?? 0),
+      activeRingCount: Number(ringCounts?.unresolved ?? 0),
+    });
+
     const activeSurvivors = await tx.select({ total: count() }).from(cieCampaignPlayers).where(and(
       eq(cieCampaignPlayers.campaignId, event.campaignId),
-      eq(cieCampaignPlayers.currentDay, event.campaignDay),
+      eq(cieCampaignPlayers.currentDay, cieSurvivorCampaignDay(event.campaignDay)),
       eq(cieCampaignPlayers.state, "SURVIVOR"),
       gt(cieCampaignPlayers.presenceExpiresAt, now),
     ));
     const onlineEliminated = await tx.select({ total: count() }).from(cieCampaignPlayers).where(and(
       eq(cieCampaignPlayers.campaignId, event.campaignId),
+      lte(cieCampaignPlayers.currentDay, event.campaignDay),
       eq(cieCampaignPlayers.state, "ELIMINATED"),
       eq(cieCampaignPlayers.returnUsed, false),
       gt(cieCampaignPlayers.presenceExpiresAt, now),
@@ -266,7 +320,7 @@ export class CiePostgresRepository {
     const hasQuorum = Number(activeSurvivors[0]?.total ?? 0) >= CIE_RULES_PROTOTYPE.survivorSlots
       && Number(onlineEliminated[0]?.total ?? 0) >= 1;
 
-    if (event.regularRingsResolved && hasQuorum) {
+    if (allRegularRingsResolved && hasQuorum) {
       const closesAt = new Date(now.getTime() + CIE_RULES_PROTOTYPE.registrationSeconds * 1000);
       await tx.update(cieEvents).set({ status: "REGISTRATION", openedAt: now, registrationClosesAt: closesAt, updatedAt: now })
         .where(and(eq(cieEvents.id, event.id), eq(cieEvents.status, "ARMED")));
@@ -280,7 +334,7 @@ export class CiePostgresRepository {
     }
 
     if (now >= event.retryUntilAt) {
-      await tx.update(cieEvents).set({ status: "EXPIRED", failureReason: event.regularRingsResolved ? "ONLINE_QUORUM_NOT_MET" : "REGULAR_RINGS_NOT_RESOLVED", updatedAt: now })
+      await tx.update(cieEvents).set({ status: "EXPIRED", failureReason: allRegularRingsResolved ? "ONLINE_QUORUM_NOT_MET" : "REGULAR_RINGS_NOT_RESOLVED", updatedAt: now })
         .where(eq(cieEvents.id, event.id));
       return "EXPIRED";
     }
@@ -305,7 +359,7 @@ export class CiePostgresRepository {
     )).where(eq(cieParticipants.eventId, event.id));
 
     const current = rows.filter((row: any) => row.presenceExpiresAt && row.presenceExpiresAt > now
-      && ((row.role === "SURVIVOR" && row.state === "SURVIVOR" && row.currentDay === event.campaignDay)
+      && ((row.role === "SURVIVOR" && row.state === "SURVIVOR" && row.currentDay === cieSurvivorCampaignDay(event.campaignDay))
         || (row.role === "ELIMINATED" && row.state === "ELIMINATED" && !row.returnUsed && row.currentDay <= event.campaignDay)));
     const seed = randomBytes(32).toString("hex");
     const decision = decideCieRoster({
