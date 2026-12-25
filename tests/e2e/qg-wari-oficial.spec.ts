@@ -196,7 +196,7 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   await expect(page.locator("[data-banner-id]")).toHaveCount(17);
   await expect(page.locator("#guildBannerName")).toContainText("Estandarte do Fundador");
   await domClick(page, '[data-banner-id="tsunami-arukheea"]');
-  await expect(page.locator("#guildBannerName")).toContainText("Tsunami de Arukheea");
+  await expect(page.locator("#guildBannerName")).toContainText("Muralha do Tsunami");
   await expect(page.locator('[data-banner-id="tsunami-arukheea"]')).toHaveClass(/active/);
   await expect(page.locator("#guildBannerHero svg")).toHaveCount(1);
   await expect(page.locator("#guildCurrent")).toContainText("precisao");
