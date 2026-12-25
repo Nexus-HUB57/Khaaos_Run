@@ -859,7 +859,8 @@ export function animateHumanoid(entry, {
   // terreno (a #640 só reduziu o delta, nunca a acumulação). Resetar o
   // quadril para o rest capturado ANTES da pose especial torna cada delta
   // um offset absoluto por frame — jogador, bots, prone/knocked/climb.
-  if (special && entry.bones?.hips?.position && entry.rest?.hips?.p) {
+  const proneTransition = prone || (entry.extras?.proneK ?? 0) > .02;
+  if ((special || proneTransition) && entry.bones?.hips?.position && entry.rest?.hips?.p) {
     entry.bones.hips.position.copy(entry.rest.hips.p);
   }
   entry.root.rotation.x = 0;               // limpa pose do frame anterior
@@ -1234,7 +1235,9 @@ export function updateHumanoidWeaponPose(entry, weaponRig, options = {}) {
   // o mixer acabou de animar bones neste frame, então não se pode ler o cache
   // mundial do frame anterior.
   entry.root?.updateMatrixWorld?.(true);
-  poseWeaponReady(entry, options);
+  // Mochila fantasma: deitado, poseProne comanda braços/arma à frente;
+  // alvo em pé (ty~1.18) torcia o corpo e escondia tronco/cabeça.
+  if (!options.prone && (entry.extras?.proneK ?? 0) <= .02) poseWeaponReady(entry, options);
   entry.root?.updateMatrixWorld?.(true);
   poseLeftHandSupport(entry, weaponRig);
   entry.root?.updateMatrixWorld?.(true);
