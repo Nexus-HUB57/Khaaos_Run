@@ -127,3 +127,40 @@ test('guildas servidor: sucessão por inatividade maior que 3 dias', async () =>
   assert.equal(me.guild.myRole, 'alto-lider', 'Gestor sucede líder inativo');
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('guildas servidor: Confirmar sem senha vincula aparelho e fundador é Alto Líder', async (t) => {
+  // Lucas 2026-12-25: já logado no aparelho, botão Confirmar — sem
+  // senha. Conta local legada (guilda "membro" sem perfil) confirma,
+  // migra e cai no posto mais alto.
+  const { base } = await boot(t);
+  const deviceKey = 'a'.repeat(64);
+  const confirm = await call(base, 'POST', '/auth/device-confirm', { body: { name: 'Lucas', email: 'lucas@kr.gg', deviceKey } });
+  assert.equal(confirm.status, 200); assert.ok(confirm.data.token);
+  const token = confirm.data.token;
+  // mesma chave confirma de novo (sessão nova, mesma conta)
+  const again = await call(base, 'POST', '/auth/device-confirm', { body: { name: 'Lucas', email: 'lucas@kr.gg', deviceKey } });
+  assert.equal(again.status, 200); assert.equal(again.data.user.id, confirm.data.user.id);
+  // chave errada não abre a conta vinculada
+  const wrongKey = await call(base, 'POST', '/auth/device-confirm', { body: { name: 'Lucas', email: 'lucas@kr.gg', deviceKey: 'b'.repeat(64) } });
+  assert.equal(wrongKey.status, 409); assert.equal(wrongKey.data.error, 'device_not_linked');
+  // migração da guilda legada: inexistente no servidor = fundada por ele
+  const join = await call(base, 'POST', '/guilds/join', { token, body: { name: 'Esquadrão Comandos BR' } });
+  assert.equal(join.status, 404);
+  const found = await call(base, 'POST', '/guilds', { token, body: { name: 'Esquadrão Comandos BR', profile: null } });
+  assert.equal(found.status, 201);
+  assert.equal(found.data.guild.myRole, 'alto-lider', 'fundador ocupa o posto mais alto');
+  assert.equal(found.data.guild.leader.name, 'Lucas');
+  const me = await call(base, 'GET', '/guilds/me', { token });
+  assert.equal(me.data.guild.myRole, 'alto-lider');
+  // conta com senha e sem vínculo: Confirmar NÃO abre (sem bypass);
+  // vínculo nasce na sessão autenticada e aí o Confirmar basta.
+  const reg = await call(base, 'POST', '/auth/register', { body: { name: 'Ben', email: 'ben@kr.gg', password: 'senha-forte-9' } });
+  assert.equal(reg.status, 201);
+  const benKey = 'c'.repeat(64);
+  const unlinked = await call(base, 'POST', '/auth/device-confirm', { body: { name: 'Ben', email: 'ben@kr.gg', deviceKey: benKey } });
+  assert.equal(unlinked.status, 409); assert.equal(unlinked.data.error, 'device_not_linked');
+  const bind = await call(base, 'POST', '/auth/device-confirm', { token: reg.data.token, body: { deviceKey: benKey } });
+  assert.equal(bind.status, 200);
+  const benConfirm = await call(base, 'POST', '/auth/device-confirm', { body: { name: 'Ben', email: 'ben@kr.gg', deviceKey: benKey } });
+  assert.equal(benConfirm.status, 200); assert.equal(benConfirm.data.user.id, reg.data.user.id);
+});

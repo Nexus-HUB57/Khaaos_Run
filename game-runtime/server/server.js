@@ -524,6 +524,30 @@ export function createAuthoritativeServer({
         res.end(JSON.stringify(logged));
         return;
       }
+      if (req.method === 'POST' && url.pathname === '/auth/device-confirm') {
+        // Confirmar (Lucas, 2026-12-25): já logado no aparelho, sem
+        // pedir senha de novo. Com token válido, vincula a chave do
+        // aparelho à conta; sem token, só abre conta nova ou já
+        // vinculada a esta chave — nunca conta com senha sem vínculo.
+        const ip = req.socket.remoteAddress || 'unknown';
+        const allowed = await allowOrOpen(limiter, `device-confirm:${ip}`);
+        if (!allowed.allowed) { sendJson(429, { error: 'rate_limited' }); return; }
+        const body = await jsonBody(req);
+        try {
+          const actor = identityFor(req);
+          const user = actor && actor.sub !== 'legacy'
+            ? await guildService.bindDevice(actor, body.deviceKey)
+            : await guildService.deviceConfirm(body);
+          const session = identity.issueForUser(user);
+          audit.record({ actor: user.username, action: 'auth.device-confirm', outcome: 'allow' });
+          sendJson(200, session);
+        } catch (error) {
+          const code = error instanceof GuildError ? error.code : 'device_confirm_failed';
+          audit.record({ actor: body.email || 'unknown', action: 'auth.device-confirm', outcome: 'deny', detail: { code } });
+          sendJson(error instanceof GuildError ? error.status : 400, { error: code });
+        }
+        return;
+      }
       if (req.method === 'POST' && url.pathname === '/auth/logout') {
         const token = bearer(req);
         if (!token) { res.writeHead(401, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: 'unauthorized' })); return; }

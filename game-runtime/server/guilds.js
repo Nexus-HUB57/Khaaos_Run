@@ -180,6 +180,52 @@ export class GuildService {
     });
   }
 
+  // Confirmar sem senha (Lucas, 2026-12-25): jogador já logado neste
+  // aparelho confirma com a chave do aparelho (segredo aleatório de
+  // 32 bytes gerado no cliente, guardado só como hash aqui). Conta
+  // nova nasce vinculada a este aparelho; conta já vinculada só abre
+  // com a mesma chave; conta com senha e sem vínculo NÃO é aberta por
+  // confirmação — vínculo nasce no login/cadastro com senha, e daí em
+  // diante o Confirmar basta. Nada de senha pedida na tela de Guildas.
+  async deviceConfirm({ name, email, deviceKey } = {}) {
+    return this.#run((state) => {
+      const at = this.now();
+      const cleanName = clean(name, 60);
+      const cleanEmail = String(email ?? '').trim().toLowerCase();
+      if (cleanName.length < 2) fail('invalid_name');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) fail('invalid_email');
+      if (String(deviceKey ?? '').length < 32) fail('invalid_device_key');
+      let user = Object.values(state.users).find((u) => u.email === cleanEmail);
+      if (!user) {
+        user = {
+          id: `player-${crypto.randomUUID()}`, name: cleanName, email: cleanEmail,
+          passwordHash: null, deviceKeyHash: hashPassword(deviceKey),
+          xp: 0, createdAt: at, lastActiveAt: at,
+        };
+        state.users[user.id] = user;
+      } else if (user.deviceKeyHash) {
+        if (!verifyPassword(deviceKey, user.deviceKeyHash)) fail('device_not_linked', 409);
+      } else if (!user.passwordHash) {
+        user.deviceKeyHash = hashPassword(deviceKey);
+      } else {
+        fail('device_not_linked', 409);
+      }
+      user.lastActiveAt = at;
+      return { id: user.id, username: user.email, name: user.name, email: user.email, role: 'player', region: 'sa-east' };
+    });
+  }
+
+  // Vínculo da chave do aparelho a partir de sessão já autenticada
+  // (cadastro/login com senha): depois disso, Confirmar basta.
+  async bindDevice(actor, deviceKey) {
+    return this.#run((state) => {
+      if (String(deviceKey ?? '').length < 32) fail('invalid_device_key');
+      const user = this.#touch(state, actor, this.now());
+      user.deviceKeyHash = hashPassword(deviceKey);
+      return { id: user.id, username: user.email || actor.username, name: user.name, email: user.email, role: 'player', region: 'sa-east' };
+    });
+  }
+
   async login(email, password) {
     return this.#run((state) => {
       const cleanEmail = String(email ?? '').trim().toLowerCase();
