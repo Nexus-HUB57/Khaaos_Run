@@ -62,7 +62,7 @@ const angleAxis = (p) => {
 
 // ---------- 1. densidade 30 → 92, escalada por preset ----------
 
-test('Gráficos W4 · dressing 92 colocados (low 88 / medium 91 / high 92; sólido invariante p/ colisão), só tipos do kit de Arukheea', () => {
+test('Gráficos W4 · dressing 135 colocados (low 128 / medium 133 / high 135; sólido invariante p/ colisão), só tipos do kit de Arukheea', () => {
   const KIT_TYPES = new Set(['palmtree', 'burnthut', 'strawhut', 'prisonwall', 'prisonkeep',
     'heli', 'lighthouse', 'barbwire', 'whaleribs', 'bones', 'whalefactory', 'shipwreck', 'oilbarrel']);
   for (const seed of [555, 1234, 77, 4242]) {
@@ -75,16 +75,16 @@ test('Gráficos W4 · dressing 92 colocados (low 88 / medium 91 / high 92; sóli
         assert.ok(KIT_TYPES.has(item.type), `seed ${seed}: tipo ${item.type} já era do kit de Arukheea`);
       }
     }
-    assert.deepEqual(totals, { low: 88, medium: 91, high: 92 }, // colisão: sólido existe em todo tier; só não-sólido escala
+    assert.deepEqual(totals, { low: 128, medium: 133, high: 135 }, // E2E 2026-12-25: cemitério/palmeiras/navios adensados; colisão: sólido existe em todo tier; só não-sólido escala
       `seed ${seed}: densidade escalada por preset (nunca flat)`);
   }
   // identidade canônica explícita em high (seed 555): perímetro da prisão,
   // cemitério denso, fábrica duplicada, marina de naufrágios
   const d = districtDressing(getWorldLayout(555, 'Arukheea'), resolveScenario('Arukheea'), { density: 1 });
   assert.deepEqual(d.counts, {
-    palmtree: 19, burnthut: 9, strawhut: 8, prisonwall: 12, prisonkeep: 2,
-    heli: 1, lighthouse: 1, barbwire: 6, whaleribs: 4, bones: 12,
-    whalefactory: 2, oilbarrel: 9, shipwreck: 7,
+    palmtree: 40, burnthut: 9, strawhut: 8, prisonwall: 12, prisonkeep: 2,
+    heli: 1, lighthouse: 1, barbwire: 6, whaleribs: 10, bones: 22,
+    whalefactory: 2, oilbarrel: 9, shipwreck: 13,
   });
   // teto de emissores do dressing (12): toda cerca em curto e toda
   // chaminé da fábrica mantém o emitter real mesmo em high
@@ -212,18 +212,18 @@ test('Gráficos W4 · vitrine idêntica low/high e cena Low dentro do teto de Ba
   assert.deepEqual(low.userData.worldMarks.counts, high.userData.worldMarks.counts,
     'contagens da vitrine iguais nos tiers');
   // teto embarcado: Barburhen low = 2.217 meshes / 147.228 tris (seed 555).
-  // Arukheea low medido: 1.922 meshes / 149.222 tris — meshes 13% abaixo
-  // do teto; tris +1,4% (a vegetação astral pré-existente, treeDensity
-  // 2,5, já consumia a margem antes desta frente; dressing+vitrine novos
-  // são mais leves que o dressing de Barburhen). Pin com folga de 3%.
+  // E2E 2026-12-25 (cemitério 32 ossadas, 40 palmeiras de folíolos, 13
+  // navios): Arukheea low medido 1.430 meshes / 150.913 tris — dentro do
+  // teto +3% porque o fallback procedural enxugou (GLB forjado é o visual
+  // final das ossadas). Pin com folga de 3%.
   const cost = sceneCost(low);
   assert.ok(cost.meshes <= 2217, `low meshes ${cost.meshes} ≤ 2217 (teto Barburhen low)`);
   assert.ok(cost.tris <= 147228 * 1.03, `low tris ${cost.tris} ≤ teto +3% (${Math.round(147228 * 1.03)})`);
   // dressing escala: low coloca menos que high, vitrine não
   const dLow = Object.values(low.userData.districtDressing.counts).reduce((a, b) => a + b, 0);
   const dHigh = Object.values(high.userData.districtDressing.counts).reduce((a, b) => a + b, 0);
-  assert.equal(dLow, 88, 'dressing low 88 (sólidos invariantes p/ colisão)');
-  assert.equal(dHigh, 92, 'dressing high 92');
+  assert.equal(dLow, 128, 'dressing low 128 (sólidos invariantes p/ colisão)');
+  assert.equal(dHigh, 135, 'dressing high 135');
 });
 
 test('Gráficos W4 · animadores: holofotes varrem, faíscas do primeiro plano vivem, estado finito', () => {
