@@ -52,6 +52,7 @@ export function packbagQgSelection(raw) {
   }
   return [...byId.values()];
 }
+export function packbagQgLoadout(raw) { return packbagQgSelection(raw); }
 export function packbagQgLines(raw) {
   const items = packbagQgSelection(raw);
   const lines = items.map((i) => (i.qty > 1 ? `${i.name} ×${i.qty}` : i.name));
