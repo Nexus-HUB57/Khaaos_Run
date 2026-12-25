@@ -52,6 +52,17 @@ export function qgWorldFor(params, store, selected) {
 // local-first neste aparelho, honesto: sem fingir servidor, guilda
 // online ou valor financeiro que não existe.
 export const QG_PANELS = Object.freeze(['dados', 'calendario', 'mapa', 'wari', 'warbag', 'rank', 'bank', 'guild', 'config', 'forja']);
+// Música dos painéis (Lucas, 2026-12-25, singles aprovados do pacote #526):
+// QG geral = Voices Through Stone (Single 9); Bankhaaos e Guildas = Ledger
+// of Fire (Single 2). Precedência: painel específico > QG geral. Este módulo
+// mora no chunk leve sem imports — só anuncia a troca; quem toca é o
+// MusicEngine no main3d (evento + slot pendente p/ quando ele carregar).
+export const QG_PANEL_MUSIC_EVENT = 'kr:qg-panel-music';
+export function musicSlotForQgPanel(panel) {
+  if (panel === 'bank') return 'bankhaaos';
+  if (panel === 'guild') return 'guildas';
+  return 'qg';
+}
 // Mapa dos Mundos ilustrado (Lucas, 2026-12-24 19:56 -03): o painel
 // era só lista de texto e tocar num mundo não mostrava mapa algum.
 // Cada mundo ganha carta ilustrada própria (SVG procedural, identidade
@@ -721,13 +732,22 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   const apiBase = guildApiBase(location);
   let openingTimer = null;
 
+  let currentPanel = 'wari';
+  const announcePanelMusic = (panel) => {
+    const slot = musicSlotForQgPanel(panel);
+    try { globalThis.__krQgMusicSlot = slot; } catch { /* best-effort */ }
+    try {
+      const view = doc.defaultView || globalThis;
+      view.dispatchEvent?.(new view.CustomEvent(QG_PANEL_MUSIC_EVENT, { detail: { panel, slot } }));
+    } catch { /* música nunca quebra o painel */ }
+  };
   const show = (step) => {
     hideAllPasswords();
     resetDeleteArms();
     for (const el of steps) el.classList.toggle('hidden', el.dataset.step !== step);
     root.dataset.step = step;
     if (step === 'freeze') renderFreeze();
-    if (step === 'qg') renderQg();
+    if (step === 'qg') { renderQg(); announcePanelMusic(currentPanel); }
     if (step === 'register' || step === 'login') renderExistingAccount();
   };
   const status = (sel, text) => { const el = $(sel); if (el) el.textContent = text; };
@@ -1076,6 +1096,8 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   const panels = [...root.querySelectorAll('[data-qg-panel]')];
   const openPanel = (name) => {
     const target = name || 'wari';
+    currentPanel = target;
+    announcePanelMusic(target);
     for (const el of panels) el.classList.toggle('hidden', el.dataset.qgPanel !== target);
     for (const card of root.querySelectorAll('[data-qg-card]')) {
       card.classList?.toggle?.('active', card.dataset.qgCard === target);
