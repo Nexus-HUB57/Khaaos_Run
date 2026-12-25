@@ -172,12 +172,18 @@ const KITS = {
     // Emissores: barbwire 6 + whalefactory 2 = 8 ≤ teto de 12 do dressing —
     // toda cerca em curto e toda chaminé mantém o emitter real de faíscas/
     // fumaça mesmo em high.
-    0: { palmtree: 11, burnthut: 5, strawhut: 3 },                             // Bosque dos Perdidos (chalés de palha queimados entre palmeiras)
+    // ARUKHEEA E2E (Lucas 2026-12-25, reprovado no G100: "ossadas reais,
+    // muitas, vários tamanhos", palmeiras "mais e realistas", "navios
+    // naufragados na areia perto da fábrica"): cemitério adensa de verdade
+    // (whaleribs 4→10 + bones 12→22, escala .65–1,85), palmeiras 19→40 nos
+    // 4 distritos e naufrágios também no distrito 2, encalhados na areia
+    // ao lado da fábrica (shipwreck 7→13). Só tipos já do kit W4.
+    0: { palmtree: 16, burnthut: 5, strawhut: 3 },                             // Bosque dos Perdidos (chalés de palha queimados entre palmeiras)
     // F66 — DOCX de referência: prisão ameaçadora — "mais arames farpados,
     // cercas em curto circuito e faíscas" (barbwire com ponta de energia).
-    1: { prisonwall: 12, prisonkeep: 2, heli: 1, lighthouse: 1, strawhut: 3, barbwire: 6 },  // Prisão do Sol da Noite + fuga (muros em sequência = perímetro, não muros soltos)
-    2: { whaleribs: 4, bones: 12, whalefactory: 2, strawhut: 2, oilbarrel: 3 }, // Fábrica / Cemitério das Baleias
-    3: { shipwreck: 7, palmtree: 8, burnthut: 4, oilbarrel: 6 },               // Marina Fantasma (naufrágios + barris em chamas)
+    1: { prisonwall: 12, prisonkeep: 2, heli: 1, lighthouse: 1, strawhut: 3, barbwire: 6, palmtree: 5 },  // Prisão do Sol da Noite + fuga (muros em sequência = perímetro, não muros soltos)
+    2: { whaleribs: 10, bones: 22, whalefactory: 2, strawhut: 2, oilbarrel: 3, shipwreck: 5, palmtree: 6 }, // Fábrica / Cemitério das Baleias + navios na areia
+    3: { shipwreck: 8, palmtree: 13, burnthut: 4, oilbarrel: 6 },               // Marina Fantasma (naufrágios + barris em chamas)
     4: {},
   },
 };
@@ -461,8 +467,8 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
         minecart: { sMin: 1, sMax: 1, size: 2.2, gap: 8 },
         // Fase 31 — grandes marcos da diretiva W1-W4
         prisonwall: { sMin: 1, sMax: 1.1, size: 2.8, gap: 9 },
-        shipwreck: { sMin: 1, sMax: 1.15, size: 2.8, gap: 9 },
-        whaleribs: { sMin: 1, sMax: 1.1, size: 2.6, gap: 8 },
+        shipwreck: { sMin: .9, sMax: 1.6, size: 3.4, gap: 11 }, // E2E: navios de vários portes encalhados
+        whaleribs: { sMin: .65, sMax: 1.85, size: 3.4, gap: 10 }, // E2E: ossadas de muitos tamanhos (filhote→adulto)
         resortwall: { sMin: 1, sMax: 1.1, size: 2.4, gap: 8 },
         oiltank: { sMin: 1, sMax: 1.1, size: 2.0, gap: 7 },
         lighthouse: { sMin: 1, sMax: 1, size: 2.0, gap: 12 },
@@ -471,7 +477,7 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
         pipeline: { sMin: 1, sMax: 1, size: 2.6, gap: 8 },
         rail: { sMin: 1, sMax: 1, size: 3.2, gap: 9 },   // F42 — trilho da estação W1
         deadtree: { sMin: .95, sMax: 1.25, size: 1.6, gap: 5 },
-        palmtree: { sMin: 1.05, sMax: 1.4, size: 1.6, gap: 5.5 },
+        palmtree: { sMin: 1.0, sMax: 1.65, size: 1.6, gap: 5 }, // E2E: palmeiras mais altas/variadas
         // F43 — detalhes fiéis ao README (grandes marcos × micro props)
         skeleton: { sMin: 1, sMax: 1.1, size: 2.8, gap: 10 },   // construção inacabada W1
         collapse: { sMin: .95, sMax: 1.15, size: 2.2, gap: 8 }, // desabamento W1
