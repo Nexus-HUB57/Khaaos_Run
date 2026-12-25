@@ -55,7 +55,7 @@ test('mapa dos mundos: cinco cartas ilustradas distintas, POIs demarcados, leves
   assert.ok(worldMapSvg('Arukheea').includes('Cemitério de Baleias'));
   assert.ok(worldMapSvg('Priadus').includes('Templo-Pirâmide'));
   assert.ok(worldMapSvg('Ckesalth').includes('Resort Abandonado'));
-  assert.ok(worldMapSvg('Barburhen').includes('Cidade Fantasma'));
+  assert.ok(worldMapSvg('Barburhen').includes('Área Urbana e Comercial'));
   assert.ok(worldMapSvg('CIGKV').includes('Trincheira Sul'));
 });
 
@@ -79,5 +79,27 @@ test('mapa dos mundos: diorama com landmark herói por POI (reprovação 2026-12
   assert.equal(coasts.size, 5, 'cada mundo tem sua costa, sem oval repetida');
   assert.ok(worldMapSvg('Priadus').includes('data-art="temple"'), 'templo-pirâmide herói');
   assert.ok(worldMapSvg('Arukheea').includes('data-art="whale"'), 'cemitério de baleias herói');
-  assert.ok(worldMapSvg('Ckesalth').includes('data-art="mesas"'), 'mesas de pedra herói');
+  assert.ok(worldMapSvg('Ckesalth').includes('data-art="tents"'), 'vila sombria herói');
+});
+
+test('mapa dos mundos: fiel ao mundo — perímetro angular, setores e textura próprios', () => {
+  // Lucas 2026-12-25: "mapas fiéis aos mundos, nada redondo, cada
+  // mundo perímetro/terreno/textura próprios". Layout real: mundo
+  // quadrado, distritos em quadrantes + Terminal ZEX central
+  // (layout3d/scenarios), setores canônicos por mundo.
+  const textures = new Set();
+  for (const world of QG_WORLDS) {
+    const svg = worldMapSvg(world);
+    const map = WORLD_MAPS[world];
+    textures.add(map.texture);
+    assert.ok(!map.landPath.includes('C'), `${world} perímetro angular, nada redondo`);
+    assert.equal(map.sectors.length, 5, `${world} cinco setores canônicos`);
+    for (const sec of map.sectors) assert.ok(svg.includes(sec.name), `${world} setor ${sec.name}`);
+    assert.ok(svg.includes('FECHO DO ANEL'), `${world} fecho do anel demarcado`);
+    assert.ok(svg.includes('data-art="zex"'), `${world} Terminal ZEX central`);
+  }
+  assert.equal(textures.size, 5, 'textura própria por mundo');
+  assert.ok(worldMapSvg('CIGKV').includes('PÁTIO DE ARMAMENTO'));
+  assert.ok(worldMapSvg('Arukheea').includes('PRISÃO DO SOL DA NOITE'));
+  assert.ok(worldMapSvg('Ckesalth').includes('REFINARIA DE PETRÓLEO'));
 });

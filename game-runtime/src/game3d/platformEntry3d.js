@@ -81,8 +81,8 @@ export const WORLD_MAPS = Object.freeze({
     title: 'CIGKV — Campo de Instrução', seed: 1101, mood: 'day',
     desc: 'Start oficial da Guerra: trem do Zu, trincheiras de instrução e o pátio de extração marcado no mapa.',
     sky: ['#bfe3f2', '#eaf6ef'], far: '#8fb8a4', water: ['#7fc4d8', '#3d84a8'],
-    land: ['#a9c46e', '#6f9a4c'], cliff: '#8a6b42', sand: '#e8d9a8', accent: '#c2410c',
-    landPath: 'M898 378 C907 408 931 446 914 472 C898 499 844 524 800 539 C757 553 695 540 655 559 C614 577 602 635 560 648 C518 661 453 643 404 635 C355 626 313 611 267 598 C222 584 163 576 129 554 C95 532 71 498 64 469 C56 439 79 407 84 378 C90 349 82 320 96 295 C111 269 148 251 173 224 C197 197 204 148 243 133 C283 119 358 132 409 136 C459 139 498 151 546 154 C594 158 648 148 695 156 C741 165 796 183 824 206 C852 229 850 266 862 295 C874 324 889 348 898 378 Z',
+    land: ['#a9c46e', '#6f9a4c'], cliff: '#8a6b42', sand: '#e8d9a8', texture: 'mud', wall: 'compound', final: [480, 360], sectors: [{ name: 'PÁTIO DE ARMAMENTO', x: 285, y: 215 }, { name: 'PROVING GROUNDS', x: 675, y: 215 }, { name: 'PARQUE ABANDONADO', x: 285, y: 505 }, { name: 'URBANO DENSO', x: 675, y: 505 }, { name: 'TERMINAL ZEX', x: 480, y: 360 }], accent: '#c2410c',
+    landPath: 'M120 150 L840 150 L880 210 L880 520 L820 585 L150 585 L85 520 L85 215 Z',
     patches: [
       { d: 'M190 250 C300 200 470 196 560 250 C500 320 330 340 230 310 C180 295 165 272 190 250 Z', fill: '#c2d488' },
       { d: 'M560 380 C660 350 770 390 760 460 C700 520 580 520 540 465 C520 430 525 395 560 380 Z', fill: '#93b95e' },
@@ -90,7 +90,7 @@ export const WORLD_MAPS = Object.freeze({
     ],
     river: 'M60 478 C180 430 250 500 370 462 C490 424 560 500 690 460 C790 430 850 462 918 430',
     bridge: { x: 430, y: 448, a: -8 },
-    roads: ['M215 500 C270 470 300 430 370 405 C450 376 500 350 575 318 C660 282 720 252 790 224', 'M310 205 C330 270 390 320 455 375 C530 438 590 472 650 500', 'M455 375 C500 425 565 468 650 500'],
+    roads: ['M150 375 C320 360 640 360 820 375', 'M480 175 C470 300 470 450 480 565', 'M285 255 C360 310 420 340 480 375 C560 410 620 450 675 495', 'M675 255 C600 310 540 340 480 375 C400 410 340 450 285 495'],
     rail: 'M790 224 C845 275 858 340 830 420',
     zones: [
       { type: 'pine', n: 42, x: 285, y: 225, rx: 150, ry: 62 },
@@ -100,20 +100,20 @@ export const WORLD_MAPS = Object.freeze({
       { type: 'rock', n: 10, x: 180, y: 330, rx: 60, ry: 70 },
     ],
     pois: [
-      { x: 215, y: 500, label: 'Trincheira Sul', art: 'trench', side: 'r' },
-      { x: 480, y: 345, label: 'Campo de Instrução', art: 'training', side: 'r' },
-      { x: 742, y: 224, label: 'Estação do Zu', art: 'station', side: 'l' },
-      { x: 650, y: 500, label: 'Pátio de Extração', art: 'extraction', side: 'l' },
-      { x: 315, y: 222, label: 'Bosque de Treino', art: 'forestGate', side: 'r' },
-      { x: 800, y: 392, label: 'Torre de Vigia', art: 'watchtower', side: 'l' },
+      { x: 285, y: 255, label: 'Pátio de Armamento', art: 'training', side: 'r' },
+      { x: 675, y: 255, label: 'Proving Grounds', art: 'watchtower', side: 'l' },
+      { x: 285, y: 495, label: 'Parque Abandonado', art: 'forestGate', side: 'r' },
+      { x: 675, y: 495, label: 'Urbano Denso', art: 'village', side: 'l' },
+      { x: 480, y: 375, label: 'Terminal ZEX', art: 'zex', side: 'r' },
+      { x: 480, y: 545, label: 'Trincheira Sul', art: 'trench', side: 'r' },
     ],
   },
   Barburhen: {
     title: 'Barburhen — O Mundo da Destruição', seed: 2202, mood: 'storm',
     desc: 'Cidade fantasma sob chuva: estação, pátio de contêineres, fábrica e ruas tomadas pela fauna faminta.',
     sky: ['#5d6d7a', '#93a3a8'], far: '#46545e', water: ['#4d6a76', '#263c46'],
-    land: ['#8b927c', '#565f4e'], cliff: '#5d5648', sand: '#a49a80', accent: '#b91c1c',
-    landPath: 'M874 378 C880 408 928 447 913 472 C898 498 824 512 785 531 C747 550 721 573 682 587 C642 601 597 606 550 615 C503 625 448 647 401 644 C355 641 311 612 270 596 C228 579 181 565 151 543 C122 520 106 490 93 462 C81 435 76 406 76 378 C76 350 77 320 93 294 C109 268 147 250 171 223 C196 196 202 146 242 132 C282 118 360 133 410 140 C459 148 490 176 540 176 C590 176 667 132 711 139 C755 146 773 192 802 217 C830 242 868 264 880 291 C892 318 869 348 874 378 Z',
+    land: ['#8b927c', '#565f4e'], cliff: '#5d5648', sand: '#a49a80', texture: 'cracked', wall: 'fence', final: [285, 495], sectors: [{ name: 'ÁREA URBANA', x: 285, y: 215 }, { name: 'ZONA DE EXTRAÇÃO', x: 675, y: 215 }, { name: 'PARQUE ABANDONADO', x: 285, y: 505 }, { name: 'SETOR INDUSTRIAL', x: 675, y: 505 }, { name: 'TERMINAL ZEX', x: 480, y: 360 }], accent: '#b91c1c',
+    landPath: 'M95 190 L520 140 L865 175 L900 330 L845 470 L870 560 L430 600 L120 575 L70 430 L105 320 Z',
     patches: [
       { d: 'M210 250 C360 200 620 205 720 270 C660 360 420 385 285 345 C205 322 165 282 210 250 Z', fill: '#6e7466' },
       { d: 'M150 430 C280 395 430 420 450 480 C390 545 220 545 165 495 C140 470 132 445 150 430 Z', fill: '#7c7a68' },
@@ -121,7 +121,7 @@ export const WORLD_MAPS = Object.freeze({
     ],
     river: 'M52 500 C190 458 300 528 450 492 C600 456 700 522 830 482 C870 470 895 478 918 466',
     bridge: { x: 520, y: 478, a: -6 },
-    roads: ['M215 515 C290 480 330 440 410 405 C500 366 560 338 650 300 C720 270 760 255 790 238', 'M290 210 C330 285 410 345 490 405 C560 458 610 480 650 495', 'M110 355 C260 330 420 352 580 338 C700 328 790 330 860 318'],
+    roads: ['M150 375 C320 360 640 360 820 375', 'M480 175 C470 300 470 450 480 565', 'M285 255 C360 310 420 340 480 375 C560 410 620 450 675 495', 'M675 255 C600 310 540 340 480 375 C400 410 340 450 285 495'],
     rail: 'M215 515 C145 445 128 355 165 268',
     zones: [
       { type: 'ruin', n: 26, x: 470, y: 285, rx: 240, ry: 95 },
@@ -131,20 +131,20 @@ export const WORLD_MAPS = Object.freeze({
       { type: 'grass', n: 24, x: 420, y: 360, rx: 280, ry: 110 },
     ],
     pois: [
-      { x: 215, y: 515, label: 'Estação do Trem', art: 'station', side: 'r' },
-      { x: 480, y: 325, label: 'Cidade Fantasma', art: 'ruinedCity', side: 'r' },
-      { x: 735, y: 262, label: 'Pátio de Contêineres', art: 'containers', side: 'l' },
-      { x: 650, y: 495, label: 'Fábrica Morta', art: 'factory', side: 'l' },
-      { x: 300, y: 228, label: 'Cemitério de Carros', art: 'carCemetery', side: 'r' },
-      { x: 800, y: 370, label: 'Ponte Quebrada', art: 'brokenBridge', side: 'l' },
+      { x: 285, y: 265, label: 'Área Urbana e Comercial', art: 'ruinedCity', side: 'r' },
+      { x: 675, y: 255, label: 'Estação — Extração', art: 'station', side: 'l' },
+      { x: 285, y: 495, label: 'Parque Abandonado', art: 'park', side: 'r' },
+      { x: 675, y: 495, label: 'Setor Industrial', art: 'factory', side: 'l' },
+      { x: 480, y: 375, label: 'Terminal ZEX', art: 'zex', side: 'r' },
+      { x: 675, y: 375, label: 'Pátio de Contêineres', art: 'containers', side: 'l' },
     ],
   },
   Priadus: {
     title: 'Priadus — A Floresta da Escuridão', seed: 3303, mood: 'jungle',
     desc: 'Selva fechada e templo-pirâmide de pedra: rio escuro, aldeia ribeirinha e trilhas que somem na mata.',
     sky: ['#9fd0b8', '#e2f0d8'], far: '#4d7d5c', water: ['#3f9a7d', '#175c48'],
-    land: ['#5da24e', '#2c6634'], cliff: '#6b5433', sand: '#dcc98e', accent: '#92400e',
-    landPath: 'M888 378 C882 407 873 433 860 461 C847 488 841 523 811 544 C780 564 722 571 679 583 C635 596 596 614 551 620 C506 626 458 621 409 620 C359 618 296 624 256 610 C216 596 202 558 167 535 C133 512 55 498 50 471 C45 445 130 408 135 378 C141 348 79 319 83 292 C87 265 126 239 157 216 C187 193 224 173 264 155 C305 137 353 107 400 107 C447 107 495 148 546 155 C596 161 659 138 703 148 C746 158 775 191 807 214 C838 238 879 261 892 288 C906 316 893 349 888 378 Z',
+    land: ['#5da24e', '#2c6634'], cliff: '#6b5433', sand: '#dcc98e', texture: 'canopy', wall: 'none', final: [675, 495], sectors: [{ name: 'ÁREA PANTANOSA', x: 285, y: 215 }, { name: 'BOSQUE', x: 675, y: 215 }, { name: 'ÁREA DE CAÇA', x: 285, y: 505 }, { name: 'TEMPLO ANTIGO', x: 675, y: 505 }, { name: 'TERMINAL ZEX', x: 480, y: 360 }], accent: '#92400e',
+    landPath: 'M180 135 L620 120 L845 210 L880 400 L790 560 L420 600 L150 555 L80 400 L105 240 Z',
     patches: [
       { d: 'M230 260 C360 205 600 210 690 285 C620 375 400 400 290 355 C215 325 185 292 230 260 Z', fill: '#478a42' },
       { d: 'M180 450 C300 415 450 440 465 500 C400 560 240 558 190 510 C165 486 160 462 180 450 Z', fill: '#6fae52' },
@@ -152,7 +152,7 @@ export const WORLD_MAPS = Object.freeze({
     ],
     river: 'M96 505 C230 455 320 535 465 495 C610 455 710 528 845 478 C880 466 900 472 920 460',
     bridge: { x: 490, y: 482, a: -10 },
-    roads: ['M240 525 C310 485 350 445 420 408 C500 366 560 330 640 290 C700 260 725 245 745 228', 'M320 205 C355 280 430 345 510 405 C585 462 645 492 685 515', 'M480 355 C500 420 530 475 560 512'],
+    roads: ['M150 375 C320 360 640 360 820 375', 'M480 175 C470 300 470 450 480 565', 'M285 255 C360 310 420 340 480 375 C560 410 620 450 675 495', 'M675 255 C600 310 540 340 480 375 C400 410 340 450 285 495'],
     rail: 'M790 228 C850 285 862 360 835 445',
     zones: [
       { type: 'tree', n: 70, x: 470, y: 310, rx: 300, ry: 150 },
@@ -162,20 +162,20 @@ export const WORLD_MAPS = Object.freeze({
       { type: 'grass', n: 30, x: 480, y: 380, rx: 280, ry: 130 },
     ],
     pois: [
-      { x: 480, y: 355, label: 'Templo-Pirâmide', art: 'temple', side: 'r' },
-      { x: 240, y: 525, label: 'Aldeia Ribeirinha', art: 'village', side: 'r' },
-      { x: 730, y: 228, label: 'Estação do Zu', art: 'station', side: 'l' },
-      { x: 560, y: 512, label: 'Rio Escuro', side: 'r', art: 'riverBoat', side: 'l' },
-      { x: 705, y: 515, label: 'Clareira dos Ossos', art: 'boneClearing', side: 'l', dy: 30 },
-      { x: 320, y: 228, label: 'Mata Fechada', art: 'jungleGate', side: 'r' },
+      { x: 285, y: 255, label: 'Área Pantanosa', art: 'swamp', side: 'r' },
+      { x: 675, y: 255, label: 'Bosque', art: 'jungleGate', side: 'l' },
+      { x: 285, y: 495, label: 'Área de Caça', art: 'boneClearing', side: 'r' },
+      { x: 675, y: 495, label: 'Templo-Pirâmide Antigo', art: 'temple', side: 'l' },
+      { x: 480, y: 375, label: 'Terminal ZEX', art: 'zex', side: 'r' },
+      { x: 480, y: 530, label: 'Rio Escuro', art: 'riverBoat', side: 'r' },
     ],
   },
   Ckesalth: {
     title: 'Ckesalth — O Deserto das Almas Esquecidas', seed: 4404, mood: 'desert',
     desc: 'Deserto de mesas e resort abandonado: comboio de guerra, dunas e o oásis que não salva ninguém.',
     sky: ['#f7d9a0', '#fdeecb'], far: '#c98d54', water: ['#e8bd7d', '#d29a4e'],
-    land: ['#efcf92', '#dda95c'], cliff: '#a8743c', sand: '#f6e3ae', accent: '#9a3412',
-    landPath: 'M906 378 C904 407 890 435 878 464 C865 494 869 539 831 554 C793 569 697 543 650 554 C604 565 593 607 552 622 C511 636 453 643 402 642 C352 641 289 634 249 616 C210 599 193 562 164 536 C135 511 89 492 77 466 C65 439 91 407 91 378 C91 349 65 317 78 291 C90 264 133 242 165 220 C197 198 230 179 270 160 C309 141 354 105 400 106 C445 108 495 158 542 168 C589 179 635 163 681 170 C727 177 783 189 818 208 C853 228 877 260 891 289 C906 317 908 349 906 378 Z',
+    land: ['#efcf92', '#dda95c'], cliff: '#a8743c', sand: '#f6e3ae', texture: 'dune', wall: 'none', final: [675, 255], sectors: [{ name: 'RESORT ABANDONADO', x: 285, y: 215 }, { name: 'VILAREJO DOS BEDUÍNOS', x: 675, y: 215 }, { name: 'REFINARIA DE PETRÓLEO', x: 285, y: 505 }, { name: 'AREIA MOVEDIÇA', x: 675, y: 505 }, { name: 'TERMINAL ZEX', x: 480, y: 360 }], accent: '#9a3412',
+    landPath: 'M140 165 L700 135 L885 250 L860 470 L760 585 L260 600 L95 500 L80 300 Z',
     patches: [
       { d: 'M210 270 C360 215 620 220 715 290 C645 380 420 405 295 360 C215 332 170 300 210 270 Z', fill: '#e6bd76' },
       { d: 'M170 450 C300 415 450 440 465 500 C400 562 235 560 185 510 C160 486 152 462 170 450 Z', fill: '#f0d49a' },
@@ -183,7 +183,7 @@ export const WORLD_MAPS = Object.freeze({
     ],
     river: '',
     bridge: null,
-    roads: ['M230 530 C320 490 370 450 450 410 C540 365 620 320 700 282 C745 260 770 250 785 240', 'M330 210 C370 290 450 355 535 415 C605 465 655 498 690 520', 'M520 355 C545 425 595 485 655 520'],
+    roads: ['M150 375 C320 360 640 360 820 375', 'M480 175 C470 300 470 450 480 565', 'M285 255 C360 310 420 340 480 375 C560 410 620 450 675 495', 'M675 255 C600 310 540 340 480 375 C400 410 340 450 285 495'],
     rail: '',
     zones: [
       { type: 'dune', n: 40, x: 480, y: 360, rx: 300, ry: 160 },
@@ -193,20 +193,20 @@ export const WORLD_MAPS = Object.freeze({
       { type: 'grass', n: 22, x: 460, y: 300, rx: 270, ry: 120 },
     ],
     pois: [
-      { x: 485, y: 345, label: 'Resort Abandonado', art: 'resort', side: 'r' },
-      { x: 740, y: 245, label: 'Mesas de Pedra', art: 'mesas', side: 'l' },
-      { x: 230, y: 530, label: 'Rota do Comboio', art: 'convoy', side: 'r' },
-      { x: 655, y: 520, label: 'Oásis Seco', art: 'dryOasis', side: 'l' },
-      { x: 330, y: 210, label: 'Cemitério de Dunas', art: 'duneCemetery', side: 'r' },
-      { x: 800, y: 390, label: 'Posto de Vigia', art: 'watchPost', side: 'l' },
+      { x: 285, y: 265, label: 'Resort Abandonado', art: 'resort', side: 'r' },
+      { x: 675, y: 255, label: 'Vila Sombria', art: 'tents', side: 'l' },
+      { x: 285, y: 495, label: 'Refinaria de Petróleo', art: 'factory', side: 'r' },
+      { x: 675, y: 495, label: 'Areia Movediça', art: 'dryOasis', side: 'l' },
+      { x: 480, y: 375, label: 'Terminal ZEX', art: 'zex', side: 'r' },
+      { x: 480, y: 545, label: 'Rota do Comboio', art: 'convoy', side: 'r' },
     ],
   },
   Arukheea: {
     title: 'Arukheea — A Ilha dos Gritos Calados', seed: 5505, mood: 'sea',
     desc: 'Praia de céu azul e areia clara cercada pelo tsunami: prisão, marina, farol e o cemitério de baleias.',
     sky: ['#8fd0f2', '#e3f4fb'], far: '#5b9db8', water: ['#4db3dd', '#1668a0'],
-    land: ['#93c96a', '#4f9448'], cliff: '#9a7a4a', sand: '#f6e7b4', accent: '#0e7490',
-    landPath: 'M906 378 C901 406 866 430 851 459 C836 487 850 530 817 547 C785 564 700 548 656 560 C612 572 593 606 551 619 C509 632 453 640 403 639 C353 639 295 629 252 614 C209 598 172 571 145 546 C118 521 96 491 90 463 C85 435 113 406 112 378 C112 350 83 321 87 293 C91 264 107 229 138 207 C168 185 226 175 270 161 C314 147 358 121 404 121 C450 121 496 155 544 161 C592 167 648 150 692 159 C736 168 777 192 808 214 C840 236 865 263 881 291 C898 318 911 350 906 378 Z',
+    land: ['#93c96a', '#4f9448'], cliff: '#9a7a4a', sand: '#f6e7b4', texture: 'sand', wall: 'none', final: [675, 255], sectors: [{ name: 'BOSQUE DOS PERDIDOS', x: 285, y: 215 }, { name: 'PRISÃO DO SOL DA NOITE', x: 675, y: 215 }, { name: 'FÁBRICA / CEMITÉRIO', x: 285, y: 505 }, { name: 'MARINA FANTASMA', x: 675, y: 505 }, { name: 'TERMINAL ZEX', x: 480, y: 360 }], accent: '#0e7490',
+    landPath: 'M230 140 L660 125 L855 230 L835 420 L720 560 L380 595 L175 520 L120 360 L160 225 Z',
     patches: [
       { d: 'M260 270 C400 218 620 225 700 295 C630 382 425 405 320 360 C250 330 220 298 260 270 Z', fill: '#7ab856' },
       { d: 'M190 460 C315 425 460 450 475 508 C410 568 250 565 200 515 C175 490 172 472 190 460 Z', fill: '#a9d47e' },
@@ -214,7 +214,7 @@ export const WORLD_MAPS = Object.freeze({
     ],
     river: 'M150 490 C280 445 370 518 515 482 C650 448 750 505 875 462',
     bridge: { x: 530, y: 472, a: -8 },
-    roads: ['M275 535 C345 495 390 455 465 418 C550 376 630 330 705 292 C750 270 780 255 795 245', 'M360 215 C400 295 480 360 560 420 C630 472 675 505 700 525', 'M545 362 C570 432 620 492 675 525'],
+    roads: ['M150 375 C320 360 640 360 820 375', 'M480 175 C470 300 470 450 480 565', 'M285 255 C360 310 420 340 480 375 C560 410 620 450 675 495', 'M675 255 C600 310 540 340 480 375 C400 410 340 450 285 495'],
     rail: '',
     zones: [
       { type: 'palm', n: 44, x: 490, y: 470, rx: 280, ry: 85 },
@@ -224,12 +224,12 @@ export const WORLD_MAPS = Object.freeze({
       { type: 'rock', n: 12, x: 210, y: 350, rx: 70, ry: 80 },
     ],
     pois: [
-      { x: 600, y: 325, label: 'Prisão da Ilha', art: 'prison', side: 'r' },
-      { x: 760, y: 455, label: 'Marina e Farol', art: 'marina', side: 'l' },
-      { x: 300, y: 532, label: 'Cemitério de Baleias', art: 'whale', side: 'r', dy: -58 },
-      { x: 500, y: 538, label: 'Praia das Palmeiras', art: 'palmBeach', side: 'r' },
-      { x: 360, y: 215, label: 'Fábrica do Porto', art: 'portFactory', side: 'r' },
-      { x: 725, y: 262, label: 'Pátio de Extração', art: 'extraction', side: 'l', dy: -66 },
+      { x: 285, y: 255, label: 'Bosque dos Perdidos', art: 'jungleGate', side: 'r' },
+      { x: 675, y: 265, label: 'Prisão do Sol da Noite', art: 'prison', side: 'l' },
+      { x: 300, y: 510, label: 'Cemitério de Baleias', art: 'whale', side: 'r' },
+      { x: 675, y: 495, label: 'Marina Fantasma', art: 'marina', side: 'l' },
+      { x: 480, y: 375, label: 'Terminal ZEX', art: 'zex', side: 'r' },
+      { x: 480, y: 545, label: 'Praia das Palmeiras', art: 'palmBeach', side: 'r' },
     ],
   },
 });
@@ -261,7 +261,7 @@ function mapSymbols(id) {
 }
 // Landmarks herói: cada POI é uma ilustração própria, não um ícone.
 function mapLandmark(art, x, y, accent) {
-  const sc = { whale: .92, marina: .95, extraction: .95, station: 1.02, convoy: .95 }[art] || 1.18;
+  const sc = { whale: .92, marina: .95, extraction: .95, station: 1.02, convoy: .95, zex: .82 }[art] || 1.18;
   const T = (body) => `<g class="qg-map-landmark" data-art="${art}" transform="translate(${x} ${y}) scale(${sc})">${body}</g>`;
   const sh = '<ellipse cx="4" cy="6" rx="58" ry="13" fill="rgba(25,35,20,.3)"/>';
   const flag = (fx, fy, c) => `<path d="M${fx} ${fy} L${fx} ${fy - 52}" stroke="#4a3421" stroke-width="4" stroke-linecap="round"/><path d="M${fx} ${fy - 52} L${fx + 34} ${fy - 44} L${fx} ${fy - 34} Z" fill="${c}"/><circle cx="${fx + 11}" cy="${fy - 43}" r="5" fill="none" stroke="#ffd28a" stroke-width="2.4"/>`;
@@ -290,6 +290,10 @@ function mapLandmark(art, x, y, accent) {
     case 'marina': return T(`<ellipse cx="0" cy="18" rx="84" ry="15" fill="rgba(15,70,110,.35)"/><g><path d="M-84 10 L30 10 L30 20 L-84 20 Z" fill="#8a6238"/><g stroke="#6b4a2f" stroke-width="3">${[-70,-46,-22,2].map((px)=>`<path d="M${px} 10 L${px} 20"/>`).join('')}</g><g>${[[-56,0],[0,-4]].map(([bx,by])=>`<g transform="translate(${bx} ${by})"><path d="M-26 8 L26 8 L16 20 L-16 20 Z" fill="#b3543a"/><path d="M0 8 L0 -38" stroke="#5d4128" stroke-width="3.6"/><path d="M0 -38 L20 -8 L0 -8 Z" fill="#f4ead2"/><path d="M0 -32 L-16 -8 L0 -8 Z" fill="#e8dcc2"/></g>`).join('')}</g><g><path d="M52 14 L60 -72 L76 -72 L84 14 Z" fill="#f4f1e8"/><path d="M56 -34 L80 -34 L82 -14 L54 -14 Z" fill="#c2410c"/><path d="M59 -58 L77 -58 L78 -46 L58 -46 Z" fill="#c2410c"/><rect x="58" y="-86" width="20" height="15" fill="#37424a"/><circle cx="68" cy="-78" r="5" fill="#ffd28a"/><path d="M52 -86 L68 -100 L84 -86 Z" fill="#7c3f28"/><path d="M58 -78 L-30 -52 L-30 -34 Z" fill="rgba(255,210,138,.4)"/></g></g>`);
     case 'whale': return T(`${sh}<g fill="none" stroke="#e8e0c8" stroke-linecap="round"><path d="M-72 10 Q-66 -52 -26 -62" stroke-width="9"/><path d="M-42 12 Q-38 -62 4 -70" stroke-width="9"/><path d="M-10 12 Q-6 -58 34 -64" stroke-width="8"/><path d="M22 12 Q28 -46 62 -50" stroke-width="7"/></g><path d="M-80 14 L70 14" stroke="#d8cdb0" stroke-width="10" stroke-linecap="round"/><g fill="#efe6cc">${[-56,-28,0,28,52].map((vx)=>`<rect x="${vx}" y="6" width="13" height="15" rx="4"/>`).join('')}</g><g><path d="M62 -2 Q96 -18 112 2 Q92 18 62 12 Z" fill="#efe6cc"/><circle cx="80" cy="-2" r="7" fill="#4c4238"/><path d="M66 12 Q92 26 110 12" fill="none" stroke="#d8cdb0" stroke-width="6"/><g stroke="#c9bda2" stroke-width="2.6">${[78,88,98].map((tx)=>`<path d="M${tx} 8 L${tx} 18"/>`).join('')}</g></g>`);
     case 'palmBeach': return T(`${sh}<path d="M-86 16 Q0 -8 88 14 L88 26 L-86 26 Z" fill="#f6e7b4"/><g>${[[-52,0,1.1],[6,-8,1.25],[58,2,1]].map(([px,py,s])=>`<g transform="translate(${px} ${py}) scale(${s})"><path d="M0 12 Q4 -16 12 -36" fill="none" stroke="#8a6238" stroke-width="6" stroke-linecap="round"/><g fill="none" stroke="#2f7d3a" stroke-width="5" stroke-linecap="round"><path d="M12 -36 Q-10 -50 -28 -40"/><path d="M12 -36 Q2 -56 -12 -56"/><path d="M12 -36 Q20 -57 36 -57"/><path d="M12 -36 Q34 -47 44 -34"/></g><circle cx="8" cy="-32" r="4" fill="#6b4a2f"/><circle cx="16" cy="-31" r="3.6" fill="#7d5836"/></g>`).join('')}</g><g><rect x="-24" y="8" width="30" height="18" fill="#8a6238"/><path d="M-24 8 L6 26 M6 8 L-24 26" stroke="#6b4a2f" stroke-width="2.6"/><rect x="16" y="12" width="24" height="15" fill="#a87c4c"/></g>${flag(80, 14, accent)}`);
+    case 'zex': return T(`${sh}<ellipse cx="0" cy="10" rx="62" ry="18" fill="rgba(240,244,246,.35)"/><ellipse cx="0" cy="10" rx="62" ry="18" fill="none" stroke="#7fd4e8" stroke-width="3" stroke-dasharray="9 7"/><path d="M-14 8 L-8 -78 L8 -78 L14 8 Z" fill="#37424a"/><path d="M8 -78 L20 -66 L20 8 L14 8 Z" fill="#2c353d"/><rect x="-9" y="-66" width="18" height="34" fill="#12303e"/><rect x="-9" y="-66" width="18" height="34" fill="none" stroke="#7fd4e8" stroke-width="2.6"/><path d="M0 -60 L0 -38 M-6 -52 L6 -52" stroke="#aee9f7" stroke-width="3"/><path d="M0 -78 L0 -96" stroke="#7fd4e8" stroke-width="3.4"/><circle cx="0" cy="-100" r="6" fill="#aee9f7"/><g stroke="#7fd4e8" stroke-width="2.6" opacity=".8"><path d="M-44 -30 L-16 -44 M44 -30 L16 -44"/></g>`);
+    case 'park': return T(`${sh}<g><path d="M-34 6 L-30 -34 M34 6 L30 -34 M0 6 L0 -40" stroke="#7d6a4a" stroke-width="5"/><path d="M-46 -34 L0 -62 L46 -34 L34 -26 L-34 -26 Z" fill="#6e5a44"/><circle cx="0" cy="-66" r="6" fill="#a87c4c"/><rect x="-30" y="-6" width="60" height="8" fill="#8a7a5c"/></g><g stroke="#4c4238" stroke-width="4.4" fill="none" stroke-linecap="round"><path d="M-62 8 L-58 -26 M-58 -16 L-74 -28 M-58 -22 L-44 -34"/><path d="M62 8 L58 -30 M58 -18 L74 -30 M58 -24 L44 -36"/></g><ellipse cx="0" cy="16" rx="52" ry="11" fill="rgba(90,110,90,.5)"/>`);
+    case 'swamp': return T(`<ellipse cx="0" cy="10" rx="76" ry="20" fill="#2e6b5c"/><ellipse cx="-18" cy="6" rx="34" ry="10" fill="#3f8a72"/><g stroke="#4c8a42" stroke-width="3.4" stroke-linecap="round">${[-56,-38,-20,24,42,58].map((rx)=>`<path d="M${rx} 12 Q${rx-3} -14 ${rx-8} -28 M${rx+6} 12 Q${rx+8} -10 ${rx+14} -22"/>`).join('')}</g><g fill="#57a34e"><ellipse cx="-30" cy="8" rx="13" ry="5"/><ellipse cx="30" cy="12" rx="15" ry="5"/><ellipse cx="2" cy="2" rx="11" ry="4.4"/></g><circle cx="-30" cy="4" r="4" fill="#e8a2c0"/><path d="M-70 20 L70 20" stroke="#7d5836" stroke-width="6" stroke-linecap="round"/>`);
+    case 'tents': return T(`${sh}<g>${[[-46,4,1],[6,-12,1.15],[52,6,.95]].map(([tx,ty,ts])=>`<g transform="translate(${tx} ${ty}) scale(${ts})"><path d="M-34 8 L0 -34 L34 8 Z" fill="#c9a86a"/><path d="M0 -34 L34 8 L12 8 Z" fill="#a98a52"/><path d="M-9 8 L0 -14 L9 8 Z" fill="#3d2c1c"/><path d="M-34 8 L34 8" stroke="#8a6b3c" stroke-width="3.4"/></g>`).join('')}</g>${flag(74, 4, accent)}`);
     default: return T(`${sh}<circle cx="0" cy="-30" r="26" fill="${accent}"/>`);
   }
 }
@@ -330,12 +334,29 @@ export function worldMapSvg(world) {
   }
   // Terreno elevado: falésia extrudada com estratos, praia, manchas de
   // bioma e curvas de nível — volume de diorama, não oval plana.
+  const texMark = {
+    mud: '<path d="M2 8 q8 -6 16 0" fill="none" stroke="rgba(90,64,36,.4)" stroke-width="2.6"/><circle cx="22" cy="16" r="2.6" fill="rgba(90,64,36,.4)"/>',
+    cracked: '<path d="M0 14 L12 6 L20 14 L30 4 M12 6 L14 18" fill="none" stroke="rgba(50,44,36,.45)" stroke-width="2"/>',
+    canopy: '<circle cx="8" cy="9" r="5" fill="rgba(30,80,40,.35)"/><circle cx="22" cy="16" r="4" fill="rgba(90,160,80,.35)"/>',
+    dune: '<path d="M0 14 q15 -10 30 0" fill="none" stroke="rgba(180,120,55,.5)" stroke-width="2.6"/>',
+    sand: '<circle cx="7" cy="8" r="2" fill="rgba(170,140,80,.55)"/><circle cx="20" cy="16" r="1.7" fill="rgba(170,140,80,.55)"/><path d="M12 20 q6 -4 12 0" stroke="rgba(170,140,80,.5)" fill="none" stroke-width="2"/>',
+  }[map.texture];
+  const sectorZones = map.sectors.slice(0, 4).map((sec, i) => {
+    const zx = i % 2 === 0 ? 105 : 480; const zy = i < 2 ? 140 : 375;
+    return `<rect x="${zx}" y="${zy}" width="375" height="235" fill="${i % 2 ? 'rgba(255,250,230,.10)' : 'rgba(30,40,25,.10)'}"/>`;
+  }).join('');
+  const sectorNames = map.sectors.map((sec, i) => { const ny = i === 4 ? 292 : sec.y < 300 ? 160 : 580; return `<text x="${sec.x}" y="${ny}" text-anchor="middle" font-size="15" font-weight="900" letter-spacing="2.4" fill="rgba(46,32,18,.82)">${sec.name}</text>`; }).join('');
+  const perimeter = map.wall === 'compound'
+    ? `<path d="${map.landPath}" fill="none" stroke="#6e5a44" stroke-width="13"/><path d="${map.landPath}" fill="none" stroke="#a87c4c" stroke-width="5" stroke-dasharray="18 7"/>`
+    : `<path d="${map.landPath}" fill="none" stroke="rgba(28,17,8,.65)" stroke-width="4" stroke-dasharray="14 8"/>`;
+  const ring = `<circle cx="480" cy="375" r="215" fill="none" stroke="rgba(255,120,60,.85)" stroke-width="3.4" stroke-dasharray="12 9"/><circle cx="${map.final[0]}" cy="${map.final[1]}" r="46" fill="none" stroke="#ffd28a" stroke-width="3.4"/><text x="${map.final[0]}" y="${map.final[1] + 68}" text-anchor="middle" font-size="13.5" font-weight="900" fill="#ffd28a" stroke="rgba(28,17,8,.8)" stroke-width="3.4" paint-order="stroke">FECHO DO ANEL</text>`;
   const terrain = `<path d="${map.landPath}" transform="translate(0 34)" fill="${map.cliff}"/>`
     + `<path d="${map.landPath}" transform="translate(0 34)" fill="none" stroke="rgba(60,42,22,.55)" stroke-width="3"/>`
     + `<path d="${map.landPath}" transform="translate(0 18)" fill="none" stroke="rgba(255,240,210,.35)" stroke-width="7"/>`
     + `<path d="${map.landPath}" fill="${map.sand}" stroke="rgba(120,90,45,.6)" stroke-width="3"/>`
     + `<path d="${map.landPath}" transform="translate(480 360) scale(.975) translate(-480 -360)" fill="url(#wm-land-${id})"/>`
-    + map.patches.map((p) => `<path d="${p.d}" fill="${p.fill}" opacity=".92"/>`).join('')
+    + map.patches.map((p) => `<path d="${p.d}" fill="${p.fill}" opacity=".55"/>`).join('')
+    + `<clipPath id="wm-texclip-${id}"><path d="${map.landPath}"/></clipPath><g clip-path="url(#wm-texclip-${id})"><rect x="60" y="110" width="840" height="510" fill="url(#wm-tex-${id})"/>${sectorZones}</g>`
     + `<clipPath id="wm-landclip-${id}"><path d="${map.landPath}"/></clipPath><g clip-path="url(#wm-landclip-${id})">${Array.from({ length: 40 }, () => { const x = 60 + rnd() * 840; const y = 130 + rnd() * 480; return `<path d="M${mf(x)} ${mf(y)} q6 -5 13 0" fill="none" stroke="rgba(70,90,45,.18)" stroke-width="2.2" stroke-linecap="round"/>`; }).join('')}</g>`
     + `<path d="${map.landPath}" transform="translate(480 360) scale(.82) translate(-480 -360)" fill="none" stroke="rgba(255,250,230,.4)" stroke-width="2.4" stroke-dasharray="3 8"/>`
     + `<path d="${map.landPath}" transform="translate(480 360) scale(.66) translate(-480 -360)" fill="none" stroke="rgba(60,80,40,.28)" stroke-width="2.2" stroke-dasharray="3 9"/>`;
@@ -375,7 +396,7 @@ export function worldMapSvg(world) {
     const w = Math.round(poi.label.length * 8.6 + 22);
     let lx = poi.side === 'l' ? poi.x - w - 24 : poi.x + 24;
     lx = Math.max(10, Math.min(950 - w, lx));
-    const ly = Math.max(84, Math.min(586, poi.y - 14 + (poi.dy || 0)));
+    const ly = Math.max(84, Math.min(586, poi.y - 14 + (poi.dy ?? [-48, 38, 36, -48, 0, 0][i] ?? 0)));
     return `<g class="qg-map-poi"><circle cx="${poi.x}" cy="${poi.y + 16}" r="21" fill="none" stroke="${map.accent}" stroke-width="3" opacity=".65"/><circle cx="${poi.x}" cy="${poi.y + 16}" r="15" fill="${map.accent}" stroke="#fff7e6" stroke-width="3.4"/><text x="${poi.x}" y="${poi.y + 21.5}" text-anchor="middle" font-size="16" font-weight="900" fill="#fff7e6">${i + 1}</text>`
       + `<rect x="${lx}" y="${ly}" width="${w}" height="29" rx="8" fill="rgba(28,17,8,.9)" stroke="#d9a45b" stroke-width="2"/><text x="${lx + w / 2}" y="${ly + 20}" text-anchor="middle" font-size="16.5" font-weight="800" fill="#ffe9c4">${poi.label}</text></g>`;
   }).join('');
@@ -384,8 +405,9 @@ export function worldMapSvg(world) {
     + `<linearGradient id="wm-sky-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${map.sky[0]}"/><stop offset="1" stop-color="${map.sky[1]}"/></linearGradient>`
     + `<linearGradient id="wm-water-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${map.water[0]}"/><stop offset="1" stop-color="${map.water[1]}"/></linearGradient>`
     + `<linearGradient id="wm-land-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${map.land[0]}"/><stop offset="1" stop-color="${map.land[1]}"/></linearGradient>`
+    + `<pattern id="wm-tex-${id}" width="32" height="26" patternUnits="userSpaceOnUse">${texMark}</pattern>`
     + `<clipPath id="wm-emblem-${id}"><circle cx="892" cy="566" r="38"/></clipPath>${mapSymbols(id)}</defs>`
-    + `${backdrop}${terrain}${river}${roads}${rail}${bridge}${scene}${foreground}${pois}`
+    + `${backdrop}${terrain}${river}${roads}${rail}${bridge}${scene}${ring}${perimeter}${sectorNames}${foreground}${pois}`
     + `<rect x="5" y="5" width="950" height="630" rx="18" fill="none" stroke="#d9a45b" stroke-width="4"/><rect x="15" y="15" width="930" height="610" rx="13" fill="none" stroke="rgba(28,17,8,.55)" stroke-width="2.4"/>`
     + `<g><rect x="24" y="22" rx="12" width="${mf(titleW)}" height="58" fill="rgba(28,17,8,.92)" stroke="#d9a45b" stroke-width="2.6"/><rect x="32" y="30" rx="8" width="${mf(titleW - 16)}" height="42" fill="none" stroke="rgba(217,164,91,.5)" stroke-width="1.6"/><text x="48" y="60" font-size="27" font-weight="900" fill="#ffd28a">${map.title}</text></g>`
     + `<g transform="translate(886 74)"><circle r="37" fill="rgba(28,17,8,.9)" stroke="#d9a45b" stroke-width="2.6"/><path d="M0 -29 L9 7 L0 0 L-9 7 Z" fill="#ffd28a"/><path d="M0 29 L9 -7 L0 0 L-9 -7 Z" fill="#8a6238"/><path d="M-29 0 L7 -9 L0 0 L7 9 Z" fill="#a87c4c"/><path d="M29 0 L-7 -9 L0 0 L-7 9 Z" fill="#6e5230"/><text y="-44" text-anchor="middle" font-size="18" font-weight="900" fill="#fff7e6" stroke="rgba(28,17,8,.8)" stroke-width="3" paint-order="stroke">N</text></g>`
