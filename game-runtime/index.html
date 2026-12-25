@@ -412,14 +412,20 @@
             </div>
             <div class="qg-panel qg-guild-page hidden" data-qg-panel="guild">
               <div class="qg-guild-hero">
-                <img class="qg-guild-banner" src="assets/qg-wari/guild-banner.webp" alt="Estandarte de guerra da Guilda" />
+                <div class="qg-guild-banner-hero" id="guildBannerHero"><img class="qg-guild-banner" src="assets/qg-wari/guild-banner.webp" alt="Estandarte de guerra da Guilda" /></div>
                 <div>
                   <h3>Guildas — Comunidades de Aquartelados</h3>
+                  <p class="qg-guild-banner-name" id="guildBannerName">Bandeiras das Guildas: 17 estandartes oficiais. A primeira é o Estandarte do Fundador; o Alto Líder escolhe a da guilda.</p>
                   <p id="guildCurrent">Sem guilda neste aparelho.</p>
                   <p class="qg-guild-meta" id="guildMeta">Até 100 membros · sem fogo amigo interno — membros da mesma guilda não se atacam · ranking pela soma do Accur/XP dos membros.</p>
                   <span class="qg-guild-seal" id="guildSyncState">Sincronizando com o servidor de guildas… nenhum número é inventado aqui.</span>
                 </div>
               </div>
+              <section class="qg-guild-card qg-guild-banners hidden" id="guildBannerCard" aria-label="Bandeiras das Guildas">
+                <h4>Bandeiras das Guildas — 17 estandartes</h4>
+                <p id="guildBannerHint">Só o Alto Líder escolhe a bandeira da guilda.</p>
+                <div class="qg-guild-banner-grid" id="guildBannerGrid"></div>
+              </section>
               <section class="qg-guild-card hidden" id="guildSyncCard">
                 <h4>Sincronizar com o servidor</h4>
                 <p>Sua conta já está logada neste aparelho. Confirme sua senha uma única vez para criar a sessão do servidor e sincronizar sua guilda — quem fundou ocupa automaticamente o posto mais alto: Alto Líder.</p>

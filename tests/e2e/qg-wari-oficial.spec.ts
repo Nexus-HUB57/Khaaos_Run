@@ -43,7 +43,7 @@ async function enterQg(page: Page, light = true) {
   // clique honesto só pede novo login e o fluxo não é exercitado.
   let guild: Record<string, unknown> | null = null;
   const guildView = (name: string, profile: string) => ({
-    id: "g1", name, profile, memberCount: 1, capacity: 100, score: 0,
+    id: "g1", name, profile, banner: "estandarte-fundador", memberCount: 1, capacity: 100, score: 0,
     trenches: { open: true, minXp: 0, allies: [] },
     leader: { userId: "u1", name: "Lucas Thomaz", role: "alto-lider", roleLabel: "Alto Líder", xp: 0 },
     command: { gestor: null, estrategista: null, executor: null, analista: null, "head-hunter": null },
@@ -60,6 +60,11 @@ async function enterQg(page: Page, light = true) {
     if (path === "/guilds" && req.method() === "POST") {
       const body = req.postDataJSON() as { name: string; profile: string };
       guild = guildView(body.name, body.profile);
+      return json({ guild });
+    }
+    if (path === "/guilds/me/banner") {
+      const body = req.postDataJSON() as { banner: string };
+      if (guild) guild = { ...guild, banner: body.banner };
       return json({ guild });
     }
     if (path === "/guilds/me/leave") { guild = null; return json({ guild: null }); }
@@ -187,6 +192,13 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   await expect(page.locator("#guildJoinCard")).toBeVisible();
   await domClick(page, "#guildCreateBtn");
   await expect(page.locator("#guildCurrent")).toContainText("Legião KR");
+  // Bandeiras (Lucas, 2026-12-25): 17 estandartes, Alto Líder escolhe.
+  await expect(page.locator("[data-banner-id]")).toHaveCount(17);
+  await expect(page.locator("#guildBannerName")).toContainText("Estandarte do Fundador");
+  await domClick(page, '[data-banner-id="tsunami-arukheea"]');
+  await expect(page.locator("#guildBannerName")).toContainText("Tsunami de Arukheea");
+  await expect(page.locator('[data-banner-id="tsunami-arukheea"]')).toHaveClass(/active/);
+  await expect(page.locator("#guildBannerHero svg")).toHaveCount(1);
   await expect(page.locator("#guildCurrent")).toContainText("precisao");
   // Lucas 2026-12-24: fundador = posto mais alto; em guilda,
   // Fundar/Entrar somem da tela (paisagem e retrato usam o mesmo render)
