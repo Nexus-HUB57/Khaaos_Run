@@ -1274,6 +1274,40 @@ function groundCanvas() {
       x.beginPath(); x.arc(mx + ox - mr * .22, my + oy - mr * .24, mr * .34, 0, 7); x.fill();
     });
   }
+  // CIGKV — camada macro de uso militar: faixas de solo compactado, sulcos
+  // suaves de veículos de instrução e marcas de passagem. São largas e de
+  // baixo contraste para não virar uma grade artificial nem competir com os
+  // marcos do campo; o normalMap derivado da textura dá profundidade sutil.
+  for (let lane = 0; lane < 7; lane++) {
+    const y = 34 + lane * 72 + (random() - .5) * 18;
+    const drift = (random() - .5) * 26;
+    const g = x.createLinearGradient(0, y - 15, 0, y + 15);
+    g.addColorStop(0, 'rgba(66,52,34,0)');
+    g.addColorStop(.5, 'rgba(72,56,35,.16)');
+    g.addColorStop(1, 'rgba(66,52,34,0)');
+    x.fillStyle = g;
+    x.beginPath();
+    x.moveTo(-8, y - 13);
+    x.quadraticCurveTo(128, y + drift - 9, 256, y - 5);
+    x.quadraticCurveTo(384, y - drift + 8, 520, y + 11);
+    x.lineTo(520, y + 28); x.quadraticCurveTo(384, y + 12, 256, y + 11);
+    x.quadraticCurveTo(128, y + drift + 8, -8, y + 13); x.closePath(); x.fill();
+    for (const offset of [-7, 7]) {
+      x.strokeStyle = 'rgba(52,42,29,.16)'; x.lineWidth = 2.2;
+      x.beginPath(); x.moveTo(-8, y + offset);
+      x.quadraticCurveTo(128, y + drift + offset - 5, 256, y + offset);
+      x.quadraticCurveTo(384, y - drift + offset + 5, 520, y + offset + 5);
+      x.stroke();
+    }
+  }
+  // Pegadas e escoriações curtas quebram a faixa sem introduzir decal mesh.
+  for (let i = 0; i < 110; i++) {
+    const px = random() * 512, py = random() * 512;
+    x.strokeStyle = `rgba(54,43,29,${.12 + random() * .12})`;
+    x.lineWidth = .7 + random() * .8;
+    x.beginPath(); x.moveTo(px, py);
+    x.lineTo(px + 3 + random() * 9, py + (random() - .5) * 3); x.stroke();
+  }
   noise(x, 512, 0.055);
   return c;
 }
@@ -1298,7 +1332,7 @@ export function groundTexture(repeat = 28, biome = null) { return tex(biomeGroun
 // (zero triângulos, maior ganho visual da frente).
 export const GROUND_BIOMES = Object.freeze({
   // A1: strength (normal) 1.5→.8 — relevo forte lia pegada/ondulação de água
-  CIGKV:     Object.freeze({ rough: .95, strength: .8,  label: 'grama seca · terra · trilhas úmidas' }),
+  CIGKV:     Object.freeze({ rough: .95, strength: .8,  label: 'grama seca · terra · trilhas úmidas · solo compactado' }),
   Barburhen: Object.freeze({ rough: .96, strength: 1.6,  label: 'barro rachado · musgo' }),
   Priadus:   Object.freeze({ rough: .97, strength: 1.7,  label: 'musgo · pântano' }),
   // CKESALTH REALISMO (12.3): o canvas era basalto quase-preto com fenda de
@@ -1676,6 +1710,7 @@ export function groundMaterial(repeat = 28, tint = null, biome = null) {
     mat.bumpMap = mat.map;
     mat.bumpScale = biome === 'Barburhen' ? .55 : biome === 'Ckesalth' ? .5 : biome === 'Priadus' ? .45 : biome === 'Arukheea' ? .55 : .16; // A1: bump .42 carimbava "pegada" no tile
     mat.userData.groundDetail = `${biome.toLowerCase()}-micro`;
+    if (biome === 'CIGKV') mat.userData.groundProfile = 'training-field-compacted-lanes';
   }
   // B2 — anti-repetição macro do tile (56× em 984 m) + A1 — chão por
   // setor (tint/gramática/roughness por distrito e perímetro, transição
