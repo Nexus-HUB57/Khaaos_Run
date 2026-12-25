@@ -3263,11 +3263,20 @@ export class KhaaosSim3D {
     const map = { pistola: 'g19', rifle: 'm4', escopeta: 'shotgun' };
     const inv = { kit: 'medkit', bandagem: 'bandage', adrenalina: 'adrenaline', agua: 'water', racao: 'food', energetico: 'energy' };
     a.slots = { 1: 'g19', 3: 'faca' }; a.packbagGranted = {};
+    // Idempotente: reler a PackBack no startMatch (montada no QG depois
+    // do boot) não duplica consumíveis — desfaz a concessão anterior.
+    for (const [key, qty] of Object.entries(a.packbagConsumables ?? {})) {
+      a.inventory[key] = Math.max(0, (a.inventory[key] || 0) - qty);
+    }
+    a.packbagConsumables = {};
     let longSlot = 2;
     for (const entry of Array.isArray(items) ? items.slice(0, 5) : []) {
       const qty = Math.max(1, Math.min(99, Math.floor(Number(entry?.qty) || 1)));
       if (map[entry?.id] && entry.id !== 'pistola') { a.slots[longSlot] = map[entry.id]; longSlot = 4; }
-      if (inv[entry?.id]) a.inventory[inv[entry.id]] = (a.inventory[inv[entry.id]] || 0) + qty;
+      if (inv[entry?.id]) {
+        a.inventory[inv[entry.id]] = (a.inventory[inv[entry.id]] || 0) + qty;
+        a.packbagConsumables[inv[entry.id]] = (a.packbagConsumables[inv[entry.id]] || 0) + qty;
+      }
       const wid = map[entry?.id]; const w = wid && WEAPONS3D[wid];
       if (w && w.ammo !== 'none' && !a.packbagGranted[wid]) { a.inventory.ammo[w.ammo] = Math.max(a.inventory.ammo[w.ammo] || 0, w.magazine * 2); a.packbagGranted[wid] = true; }
     }
