@@ -114,7 +114,7 @@ export class Game3D {
     this.perfHudThrottle = new RateLimiter(500); // telemetria HUD 2 Hz
     this.basePixelRatio = 1;
     this.sim = new KhaaosSim3D({ seed, botCount: 12, scenarioId: this.scenario.id, spectate: true, squad: this.squadMode, officers: this.officersMode });
-    try { this.sim.applyPackbagLoadout(packbagQgLoadout(JSON.parse(localStorage.getItem(PACKBAG_QG_KEY) || 'null'))); } catch { this.sim.applyPackbagLoadout([]); }
+    this.applyPackbagLoadoutFromStorage();
     this.audio = new GameAudio();
     this.haptics = createHaptics({ enabled: loadHapticsEnabled() }); // KR_HAPTICS, ligado por padrão
     this.marshalVoice = createMarshalVoice(); // "GO GO GO... RUN" 1× por partida
@@ -1201,9 +1201,18 @@ export class Game3D {
     return this.liveActionEntry;
   }
 
+  // PackBack do QG é montada DEPOIS do boot (jogador no QG): reler a
+  // seleção salva ao entrar na partida, não só no construtor — senão o
+  // rifle salvo nunca entra nos slots (war-i-ui-e2e #673, Lucas G100).
+  // applyPackbagLoadout é idempotente (consumíveis não duplicam).
+  applyPackbagLoadoutFromStorage() {
+    try { this.sim.applyPackbagLoadout(packbagQgLoadout(JSON.parse(localStorage.getItem(PACKBAG_QG_KEY) || 'null'))); } catch { this.sim.applyPackbagLoadout([]); }
+  }
+
   startMatch(entry) {
     this.marshalVoice.reset();
     this.audio.init(); this.audio.resume();
+    this.applyPackbagLoadoutFromStorage();
     this.sim.start(entry);
     this.#removeAvatarShowcase(); // Fase 56 — vitrine de rigs sai quando a partida começa
     this.damageNumbers?.clear(); // Fase 27 — partida nova, tela limpa
