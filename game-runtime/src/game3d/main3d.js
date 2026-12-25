@@ -196,6 +196,7 @@ export class Game3D {
     // do teclado — C e 1/2 chamam os mesmos métodos).
     this.hud.onPostureTap = () => this.tapPosture();
     this.hud.onWeaponTap = () => this.tapWeaponPanel();
+    this.hud.onPackbagWeaponTap = (weaponId) => this.equipPackbagWeapon(weaponId);
     this.hud.onFlashlightTap = () => this.toggleFlashlight(); // lanterna do Packbag
     this.hud.setPostureUI(this.postureButton.posture);
     this.hud.setViewUI?.(this.viewMode); // botão 1ª pessoa legível desde o boot
@@ -912,6 +913,16 @@ export class Game3D {
     this.hud?.feed('LANTERNA', on ? 'Feixe aceso — perímetro triangular à frente (L apaga).' : 'Feixe apagado.', '');
     this.audio?.ui?.();
     return on;
+  }
+
+  // Toque numa arma da Packbag (incl. faca do coldre): equipa na sim
+  // (online agenda p/ a sala autoritativa) e o HUD lê a arma nova.
+  equipPackbagWeapon(weaponId) {
+    const ok = this.sim.equipWeapon?.(weaponId);
+    if (!ok) { this.hud?.feed('ARMA', 'Não foi possível equipar agora', ''); return false; }
+    this.hud?.feed('ARMA', `${weaponId === 'faca' ? 'Faca Nível 1' : 'Arma da Packbag'} equipada`, '');
+    this.audio?.ui?.();
+    return true;
   }
 
   tapWeaponPanel() {
@@ -2733,6 +2744,7 @@ export class Game3D {
       gloo: !trainStunned && !onboard && (this.input.gloo || !!touch.gloo),
       ability: !trainStunned && !onboard && (this.abilityPending || abilityTouchPressed), // Fase 8 — online autoritativa
       slot: this.pendingSlot ?? 0,
+      equip: this.pendingEquip ?? null,
     };
     // consome one-shots
     this.input.reload = false; this.input.interact = false; this.input.medkit = false;
@@ -2740,6 +2752,7 @@ export class Game3D {
     this.input.throw = false; this.input.gloo = false;
     this.abilityPending = false;
     this.pendingSlot = 0;
+    this.pendingEquip = null;
     return input;
   }
 

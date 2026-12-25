@@ -32,6 +32,11 @@ export const PACKBAG_QG_ITEMS = Object.freeze({
   kit: 'Kit Médico', bandagem: 'Bandagem de Campo', adrenalina: 'Adrenalina',
   agua: 'Água', racao: 'Ração de Campanha', energetico: 'Energético',
 });
+// Armas equipáveis da Packbag: item do QG → arma da sim; faca do coldre
+// sempre presente (Lucas 2026-12-25: "faca não encontrada").
+export const PACKBAG_QG_WEAPONS = Object.freeze({
+  pistola: 'g19', rifle: 'm4', escopeta: 'shotgun', faca: 'faca',
+});
 export function packbagQgSelection(raw) {
   const entries = Array.isArray(raw?.items)
     ? raw.items
@@ -253,6 +258,15 @@ export class HUD {
     });
     document.querySelectorAll('#packbagPanel [data-key]').forEach(btn => {
       btn.addEventListener('pointerup', () => this.togglePackbag(false));
+    });
+    // Arma da Packbag é BOTÃO: toque equipa (delegação — a lista é
+    // repintada a cada abertura). Sem isto eram divs mortas no G100.
+    $('#packbagQgItems')?.addEventListener('pointerdown', (e) => {
+      const btn = e.target?.closest?.('[data-packbag-weapon]');
+      if (!btn) return;
+      e.preventDefault?.(); buzz();
+      if (this.onPackbagWeaponTap?.(btn.dataset.packbagWeapon)) this.togglePackbag(false);
+      else this.renderPackbagQg();
     });
     // Lanterna do Packbag (Lucas 2026-12-18 noite): toggle, não hold —
     // sem data-key (não entra no bindHold nem fecha como item de uso
@@ -651,8 +665,9 @@ export class HUD {
       iconEl.dataset.cat = w?.category ?? 'sidearm';
       iconEl.style.setProperty('--wi', rar?.color ?? '#e8e3d5');
     }
-    $('#ammoMag').textContent = p.weapon === 'sucata' ? '∞' : String(p.ammoMag ?? 0);
-    $('#ammoReserve').textContent = p.weapon === 'sucata' ? '' : `/ ${p.inventory.ammo[w?.ammo] ?? 0}`;
+    const melee = w?.category === 'melee';
+    $('#ammoMag').textContent = melee ? '∞' : String(p.ammoMag ?? 0);
+    $('#ammoReserve').textContent = melee ? '' : `/ ${p.inventory.ammo[w?.ammo] ?? 0}`;
     // Fase 30/32 — faixa de anexos com CHIP de raridade (gasto→dourado) +
     // estágio da skin mítica da ARMA (catálogo MYTHIC_SKINS)
     const strip = $('#attachStrip');
@@ -1176,9 +1191,22 @@ export class HUD {
     let raw = null;
     try { raw = JSON.parse(globalThis.localStorage?.getItem(PACKBAG_QG_KEY) || 'null'); } catch { raw = null; }
     const view = packbagQgLines(raw);
-    box.innerHTML = view.lines.map((line, i) => (
-      `<div class="packbag-qg-item${i >= view.used && i < view.spaces ? ' empty' : ''}${i === view.spaces ? ' holster' : ''}">${line}</div>`
-    )).join('');
+    const items = packbagQgSelection(raw);
+    const equipped = this.sim?.player?.weapon;
+    const weaponBtn = (itemId, label, extra = '') => {
+      const weaponId = PACKBAG_QG_WEAPONS[itemId];
+      const on = equipped === weaponId;
+      return `<button type="button" class="packbag-qg-item weapon${extra}${on ? ' equipped' : ''}" data-packbag-weapon="${weaponId}" data-packbag-item="${itemId}" aria-pressed="${on}" aria-label="${on ? 'Equipada' : 'Equipar'} ${label}">${label} <span class="packbag-qg-state">${on ? 'EQUIPADA' : 'TOQUE P/ EQUIPAR'}</span></button>`;
+    };
+    const rows = [];
+    for (let i = 0; i < view.spaces; i += 1) {
+      const item = items[i];
+      if (!item) { rows.push('<div class="packbag-qg-item empty">Espaço livre</div>'); continue; }
+      const label = item.qty > 1 ? `${item.name} ×${item.qty}` : item.name;
+      rows.push(PACKBAG_QG_WEAPONS[item.id] ? weaponBtn(item.id, label) : `<div class="packbag-qg-item">${label}</div>`);
+    }
+    rows.push(weaponBtn('faca', 'Faca Nível 1 — no coldre (sem espaço)', ' holster'));
+    box.innerHTML = rows.join('');
     const count = $('#packbagQgCount');
     if (count) count.textContent = `${view.used}/${view.spaces} espaços`;
     return view;

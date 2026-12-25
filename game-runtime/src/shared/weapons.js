@@ -36,6 +36,9 @@ export function weaponSockets(id) {
 
 export const WEAPONS = {
   sucata: { id: 'sucata', name: 'Lança de Sucata', category: 'melee', rarity: 'COMUM', damage: 24, fireRate: 1.1, range: 48, projectileSpeed: 0, magazine: 1, ammo: 'none', weight: 30 },
+  // Faca nível 1 do coldre (Lucas 2026-12-24/25): item inicial do Zheers,
+  // fora dos 5 espaços da PackBack, selecionável/equipável na Packbag.
+  faca: { id: 'faca', name: 'Faca Nível 1', category: 'melee', rarity: 'COMUM', damage: 20, fireRate: 1.6, range: 48, projectileSpeed: 0, magazine: 1, ammo: 'none', weight: 5 },
   g19: { id: 'g19', name: 'Pistola 9MM', category: 'sidearm', rarity: 'COMUM', damage: 22, fireRate: 4.8, range: 300, projectileSpeed: 570, magazine: 15, ammo: '9MM', weight: 28, sockets: ['muzzle', 'optic', 'mag'] },
   m4: { id: 'm4', name: 'Fuzil de Assalto M4', category: 'rifle', rarity: 'INCOMUM', damage: 31, fireRate: 8, range: 410, projectileSpeed: 690, magazine: 30, ammo: '5.56', weight: 18, sockets: ['muzzle', 'optic', 'mag', 'grip'] },
   ar47: { id: 'ar47', name: 'Fuzil de Assalto AR-47', category: 'rifle', rarity: 'RARO', damage: 36, fireRate: 6.6, range: 395, projectileSpeed: 660, magazine: 40, ammo: '7.62', weight: 12, sockets: ['muzzle', 'optic', 'mag', 'grip'] },

@@ -3251,6 +3251,24 @@ export class KhaaosSim3D {
       this.emit('loot', { item: 'Gloo Wall', kind: 'gloo' });
     }
   }
+  // Packbag (Lucas 2026-12-25): tocar numa arma da PackBack/faca do
+  // coldre EQUIPA de verdade — entra no slot livre/inativo e vira a arma
+  // ativa (HUD/munição leem player.weapon/ammoMag, sincronizam sozinhos).
+  // Arma do QG sem reserva ganha 2 carregadores uma vez por partida.
+  equipWeapon(weaponId) {
+    const a = this.player;
+    const w = WEAPONS3D[weaponId];
+    if (!w || !a?.alive) return false;
+    if (a.weapon === weaponId) return true;
+    a.packbagGranted ??= {};
+    if (w.ammo !== 'none' && !a.packbagGranted[weaponId] && !(a.inventory.ammo[w.ammo] > 0)) {
+      a.inventory.ammo[w.ammo] = w.magazine * 2;
+      a.packbagGranted[weaponId] = true;
+    }
+    let slot = [1, 2].find((s) => a.slots[s] === weaponId);
+    if (!slot) { slot = a.activeSlot === 2 ? 1 : 2; a.slots[slot] = weaponId; }
+    return this.switchSlot(slot);
+  }
   switchSlot(slot) {
     const a = this.player;
     if (!a.slots[slot]) return false;

@@ -1329,6 +1329,9 @@ body.spectating-remote #hitmarker { display: none !important; }
 }
 .packbag-qg-item.empty { opacity: .45; border-style: dashed; background: none; }
 .packbag-qg-item.holster { border-color: rgba(122,90,158,.55); background: rgba(122,90,158,.14); }
+button.packbag-qg-item.weapon { width: 100%; text-align: left; font: inherit; cursor: pointer; min-height: 34px; touch-action: manipulation; }
+button.packbag-qg-item.weapon.equipped { border-color: rgba(200,255,61,.85); background: rgba(200,255,61,.16); }
+.packbag-qg-state { float: right; font-size: 8px; letter-spacing: 1px; opacity: .85; }
 .packbag-row .tbtn { width: 52px; height: 52px; }
 .packbag-row .tbtn small { display: block; font-size: 6.5px; }
 /* Lanterna acesa: o botão brilha quente — estado legível de relance. */

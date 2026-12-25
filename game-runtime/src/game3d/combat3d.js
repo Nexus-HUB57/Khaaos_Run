@@ -99,6 +99,10 @@ export const COMBAT_ENVELOPES = Object.freeze({
     combatClass: 'melee', range: 2.4, falloffStart: 0, falloffEnd: 2.4, minDamage: 1,
     audibleRange: 14, silencedAudibleRange: 14,
   }),
+  faca: Object.freeze({
+    combatClass: 'melee', range: 2.2, falloffStart: 0, falloffEnd: 2.2, minDamage: 1,
+    audibleRange: 10, silencedAudibleRange: 10,
+  }),
 });
 
 export function combatEnvelopeFor(weaponId) {
