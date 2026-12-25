@@ -444,6 +444,7 @@ test("Packbag G100: toque real equipa rifle e faca do coldre", async ({ browser 
     await domClick(page, "#qgIncursionBtn");
     await domClick(page, "#rushBtn").catch(() => {});
     await page.waitForFunction(() => !!(window as any).__kr?.sim?.player, null, { timeout: 120_000, polling: 500 });
+    await page.waitForFunction(() => { const sl=(window as any).__kr.sim.player.slots; return sl[1]==="g19" && sl[2]==="m4" && sl[3]==="faca"; }, null, { timeout: 30_000, polling: 250 });
     const tapReal = async (selector: string) => {
       const el = page.locator(selector);
       await el.scrollIntoViewIfNeeded().catch(() => {});
@@ -471,6 +472,10 @@ test("Packbag G100: toque real equipa rifle e faca do coldre", async ({ browser 
     await page.waitForFunction(() => (window as any).__kr.sim.player.weapon === "faca", null, { timeout: 30_000, polling: 250 });
     await expect(page.locator("#weaponName")).toContainText("Faca Nível 1");
     await expect(page.locator("#ammoMag")).toHaveText("∞");
+    await tapReal("#packbagBtn");
+    await tapReal('[data-packbag-weapon="g19"]');
+    await page.waitForFunction(() => (window as any).__kr.sim.player.weapon === "g19", null, { timeout: 30_000, polling: 250 });
+    await expect(page.locator("#weaponName")).toContainText("Pistola");
     await page.screenshot({ path: "test-results/packbag-arma-faca-g100.png" });
   } finally {
     await context.close();
