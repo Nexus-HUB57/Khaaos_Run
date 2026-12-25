@@ -130,14 +130,19 @@ sair → voltam). Veredito final: Lucas no G100 após merge + deploy.
 
 A primeira bandeira, o **Estandarte do Fundador** (`guild-banner.webp`,
 estandarte forjado com fuzis cruzados e louros), é o padrão oficial.
-Outras **16 bandeiras** no mesmo padrão — pedra rachada, tecido com
-dobras, louros dourados, rebites e franja — com brasão próprio de cada
-uma (Lobo de Barburhen, Falcão de Priadus, Tsunami de Arukheea,
-Palmeira de Guerra, Templo de Pedra, Escorpião de Ckesalth, Trem de
-Ferro, Comboio do Deserto, Drone de Resgate, Faca do Coldre, Escudo
-Gloo, Chama do Ring, Caveira de Baleia, Jacaré do Pântano, Rato
-Dedo-Duro e Marechal de Ferro), arte procedural própria em SVG, sem
-asset externo, leve no G100.
+Outras **16 bandeiras de guerra** no mesmo padrão (Lucas, 2026-12-25
+01:54 BRT, após reprovar a primeira entrega: "quero bandeiras de
+guerra, não foguinho, ossinho de baleia") — tecido rasgado sobre
+pedra rachada, louros dourados, armas cruzadas forjadas (fuzis,
+lâminas, lanças, machados ou facas) e medalhão central com brasão
+metálico de cada legião (Legião do Lobo, Falcões de Assalto,
+Muralha do Tsunami, Fuzis da Praia, Sentinelas do Templo,
+Escorpiões do Deserto, Blindados do Zu, Comboio de Guerra,
+Esquadrão Resgate Aéreo, Lâminas do Coldre, Muralha Gloo,
+Artilharia do Ring, Legião dos Caídos, Feras do Pântano, Olhos da
+Ruína e Marechal de Guerra), arte procedural própria em SVG em
+camadas, sem asset externo. IDs do catálogo inalterados: escolha
+salva de qualquer guilda continua válida.
 
 Regra: **o Alto Líder escolhe uma entre as 17** bandeiras da guilda.
 A escolha é salva no servidor de guildas (`POST /guilds/me/banner`,

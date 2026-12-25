@@ -27,16 +27,18 @@ test('bandeiras: 17 oficiais, primeira é o Estandarte do Fundador', () => {
   assert.equal(guildBannerById('inventada').id, 'estandarte-fundador', 'inválida cai na primeira, nunca inventa');
 });
 
-test('bandeiras: 16 novas forjadas, distintas, ricas e leves', () => {
+test('bandeiras de guerra: 16 novas no padrão da primeira, distintas e leves', () => {
   const svgs = GUILD_BANNERS.slice(1).map((b) => guildBannerSvg(b));
   assert.equal(new Set(svgs).size, 16, 'nenhuma bandeira repetida');
   for (const [i, svg] of svgs.entries()) {
     const b = GUILD_BANNERS[i + 1];
     assert.ok(svg.startsWith('<svg'), b.id);
     assert.ok(svg.includes(b.name), b.id);
-    assert.ok((svg.match(/<path/g) || []).length >= 18, `${b.id}: brasão/detalhe rico`);
+    assert.ok((svg.match(/<path/g) || []).length >= 60, `${b.id}: camadas forjadas`);
+    assert.ok(b.arms && svg.includes('<circle cx="320" cy="196" r="72"'), `${b.id}: armas cruzadas + medalhão`);
+    assert.ok(!/Chama|Caveira|Palmeira|Rato/.test(b.name), `${b.id}: bandeira de guerra, sem foguinho/ossinho`);
     assert.ok(svg.includes('ellipse'), `${b.id}: louros`);
-    assert.ok(svg.length < 11000, `${b.id}: leve no G100 (${svg.length} bytes)`);
+    assert.ok(svg.length < 21000, `${b.id}: leve no G100 (${svg.length} bytes)`);
     assert.ok(!/(href|src)=/.test(svg), `${b.id}: sem asset externo`);
     assert.equal(guildBannerSvg(b), svg, `${b.id}: determinística`);
   }
