@@ -29,6 +29,7 @@ import { loadMusicVolume, saveMusicVolume, musicSlotForWorld, DEFAULT_MUSIC_VOLU
 import { FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, DRS_MIN, DRS_MAX, postFxPlanFor, splitFrameDt } from './perf3d.js'; // Fase 35 — DRS + auto-tier
 import { loadGfxSettings, saveGfxSettings, effectiveBaseTier } from './gfxsettings.js'; // Fase 35 — settings KR_GFX_*
 import { HUD, shieldStatusText, shieldExpiredStatusText } from './hud3d.js';
+import { PACKBAG_QG_KEY, packbagQgLoadout } from './hud3d.js'; // PackBack QG → loadout
 import { createPostFX } from './postfx3d.js';
 import { resolveQuality, qualityTier } from './quality3d.js';
 import { setTextureAnisotropy } from './textures3d.js'; // anisotropia por tier (orçamento low-end)
@@ -114,6 +115,7 @@ export class Game3D {
     this.perfHudThrottle = new RateLimiter(500); // telemetria HUD 2 Hz
     this.basePixelRatio = 1;
     this.sim = new KhaaosSim3D({ seed, botCount: 12, scenarioId: this.scenario.id, spectate: true, squad: this.squadMode, officers: this.officersMode });
+    this.applyPackbagLoadoutFromStorage();
     this.audio = new GameAudio();
     this.haptics = createHaptics({ enabled: loadHapticsEnabled() }); // KR_HAPTICS, ligado por padrão
     this.marshalVoice = createMarshalVoice(); // "GO GO GO... RUN" 1× por partida
@@ -885,6 +887,8 @@ export class Game3D {
       // troca de slot: offline aplica na sim; online agenda no próximo input
       if (k === '1') this.sim.switchSlot(1);
       if (k === '2') this.sim.switchSlot(2);
+      if (k === '3') this.sim.switchSlot(3);
+      if (k === '4') this.sim.switchSlot(4);
       if (k === 'escape') { if (this.pointerLocked) document.exitPointerLock(); this.hud?.closeMap(); } // F40 — Esc fecha o mapa
     });
     document.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
@@ -1198,9 +1202,18 @@ export class Game3D {
     return this.liveActionEntry;
   }
 
+  // PackBack do QG é montada DEPOIS do boot (jogador no QG): reler a
+  // seleção salva ao entrar na partida, não só no construtor — senão o
+  // rifle salvo nunca entra nos slots (war-i-ui-e2e #673, Lucas G100).
+  // applyPackbagLoadout é idempotente (consumíveis não duplicam).
+  applyPackbagLoadoutFromStorage() {
+    try { this.sim.applyPackbagLoadout(packbagQgLoadout(JSON.parse(localStorage.getItem(PACKBAG_QG_KEY) || 'null'))); } catch { this.sim.applyPackbagLoadout([]); }
+  }
+
   startMatch(entry) {
     this.marshalVoice.reset();
     this.audio.init(); this.audio.resume();
+    this.applyPackbagLoadoutFromStorage();
     this.sim.start(entry);
     this.#removeAvatarShowcase(); // Fase 56 — vitrine de rigs sai quando a partida começa
     this.damageNumbers?.clear(); // Fase 27 — partida nova, tela limpa

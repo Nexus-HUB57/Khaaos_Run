@@ -1242,7 +1242,7 @@ export class KhaaosSim3D {
       weaponAttachments: [], attachmentRarities: [], attachmentBag: [], attachmentBagRarities: [],
       mythicKills: 0, mythicStage: 0, attachStats: attachmentStats([]),
       inventory: { metal: 0, wood: 0, components: 0, medkit: 1, food: 2, water: 2, fuel: 0, frag: 1, gloo: 1, ammo: { '9MM': 45 } },
-      slots: { 1: 'g19' }, activeSlot: 1, extracted: 0, zexChannel: null, interactLatch: false, alive: true, onGround: true, moving: false, sprinting: false, ads: false,
+      slots: { 1: 'g19', 3: 'faca' }, activeSlot: 1, extracted: 0, zexChannel: null, interactLatch: false, alive: true, onGround: true, moving: false, sprinting: false, ads: false,
       stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0,      dropPhase: null, dropTarget: null,
       // Vitalidade — fome + sede (parity UKhaaosVitalityComponent)
       hunger: HUNGER.MAX, hungerTier: 'ok', eatCd: 0,
@@ -3255,6 +3255,34 @@ export class KhaaosSim3D {
   // coldre EQUIPA de verdade — entra no slot livre/inativo e vira a arma
   // ativa (HUD/munição leem player.weapon/ammoMag, sincronizam sozinhos).
   // Arma do QG sem reserva ganha 2 carregadores uma vez por partida.
+  // Loadout do QG consumido na partida (Lucas fulltime 2026-12-25):
+  // PackBack salva vira slots reais ao nascer — pistola 1, arma longa 2,
+  // faca do coldre 3, segunda arma longa 4. Consumíveis somam inventário.
+  applyPackbagLoadout(items = []) {
+    const a = this.player; if (!a) return false;
+    const map = { pistola: 'g19', rifle: 'm4', escopeta: 'shotgun' };
+    const inv = { kit: 'medkit', bandagem: 'bandage', adrenalina: 'adrenaline', agua: 'water', racao: 'food', energetico: 'energy' };
+    a.slots = { 1: 'g19', 3: 'faca' }; a.packbagGranted = {};
+    // Idempotente: reler a PackBack no startMatch (montada no QG depois
+    // do boot) não duplica consumíveis — desfaz a concessão anterior.
+    for (const [key, qty] of Object.entries(a.packbagConsumables ?? {})) {
+      a.inventory[key] = Math.max(0, (a.inventory[key] || 0) - qty);
+    }
+    a.packbagConsumables = {};
+    let longSlot = 2;
+    for (const entry of Array.isArray(items) ? items.slice(0, 5) : []) {
+      const qty = Math.max(1, Math.min(99, Math.floor(Number(entry?.qty) || 1)));
+      if (map[entry?.id] && entry.id !== 'pistola') { a.slots[longSlot] = map[entry.id]; longSlot = 4; }
+      if (inv[entry?.id]) {
+        a.inventory[inv[entry.id]] = (a.inventory[inv[entry.id]] || 0) + qty;
+        a.packbagConsumables[inv[entry.id]] = (a.packbagConsumables[inv[entry.id]] || 0) + qty;
+      }
+      const wid = map[entry?.id]; const w = wid && WEAPONS3D[wid];
+      if (w && w.ammo !== 'none' && !a.packbagGranted[wid]) { a.inventory.ammo[w.ammo] = Math.max(a.inventory.ammo[w.ammo] || 0, w.magazine * 2); a.packbagGranted[wid] = true; }
+    }
+    a.activeSlot = 1; a.weapon = 'g19'; a.ammoMag = WEAPONS3D.g19.magazine;
+    return { ...a.slots };
+  }
   equipWeapon(weaponId) {
     const a = this.player;
     const w = WEAPONS3D[weaponId];
@@ -3265,8 +3293,10 @@ export class KhaaosSim3D {
       a.inventory.ammo[w.ammo] = w.magazine * 2;
       a.packbagGranted[weaponId] = true;
     }
-    let slot = [1, 2].find((s) => a.slots[s] === weaponId);
-    if (!slot) { slot = a.activeSlot === 2 ? 1 : 2; a.slots[slot] = weaponId; }
+    let slot = [1, 2, 3, 4].find((s) => a.slots[s] === weaponId);
+    if (!slot) slot = [2, 4, 1].find((s) => !a.slots[s]);
+    if (!slot) { slot = a.activeSlot === 1 ? 2 : 1; }
+    a.slots[slot] = weaponId;
     return this.switchSlot(slot);
   }
   switchSlot(slot) {
