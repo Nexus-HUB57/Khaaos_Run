@@ -92,6 +92,7 @@ test('CIGKV: chão modelado, grama no desembarque e praça sem vazar p/ ruas', (
   const { scene } = buildScene(555, 'CIGKV', null, 'low');
   const terrain = scene.getObjectByName('terrain');
   assert.equal(terrain.material.userData.groundDetail, 'cigkv-micro');
+  assert.equal(terrain.material.userData.groundProfile, 'training-field-compacted-lanes');
   assert.ok(terrain.material.roughnessMap && terrain.material.bumpMap,
     'chão com roughness+bump (micro-relevo)');
   const spawn = SCENARIOS.CIGKV.playerSpawn;
