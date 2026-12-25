@@ -1819,6 +1819,16 @@ body.locked .classic-link { display: none; }
 /* Página das Guildas (Lucas 2026-12-23): mesmo palco oficial do War'I */
 .qg-guild-hero { display: grid; grid-template-columns: 150px minmax(0,1fr); gap: 14px; align-items: center; }
 .qg-guild-banner { width: 150px; height: 150px; object-fit: cover; border: 2px solid #6b4a2f; outline: 1px solid #2c1d12; box-shadow: 0 0 18px rgba(0,0,0,.6); }
+.qg-guild-banner-hero { width: 190px; aspect-ratio: 8/5; border: 2px solid #6b4a2f; outline: 1px solid #2c1d12; box-shadow: 0 0 18px rgba(0,0,0,.6); overflow: hidden; background: #171310; }
+.qg-guild-banner-hero svg, .qg-guild-banner-hero img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.qg-guild-banner-name { color: #ffd28a; font-weight: 700; }
+.qg-guild-banners { margin: 12px 0; }
+.qg-guild-banner-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+.qg-guild-banner-option { min-height: 44px; padding: 6px; display: flex; flex-direction: column; gap: 6px; align-items: stretch; background: linear-gradient(180deg, rgba(46,32,20,.92), rgba(18,12,8,.94)); border: 2px solid #6b4a2f; outline: 1px solid #2c1d12; color: #f3e2c7; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.qg-guild-banner-option svg, .qg-guild-banner-option img { width: 100%; aspect-ratio: 8/5; display: block; object-fit: cover; }
+.qg-guild-banner-option.active { border-color: #ffd28a; box-shadow: 0 0 0 2px rgba(255,210,138,.45), inset 0 0 24px rgba(201,151,63,.25); }
+.qg-guild-banner-option:disabled { cursor: default; opacity: .82; }
+.qg-guild-banner-option:focus-visible { outline: 3px solid #ffd28a; outline-offset: 2px; }
 .qg-guild-hero h3 { overflow-wrap: anywhere; }
 .qg-guild-meta { color: #e8cf9f; }
 .qg-guild-seal { display: inline-block; border: 1px solid #8a6a3b; color: #ffd28a; padding: 4px 8px; font-size: 12px; }
@@ -1840,6 +1850,8 @@ body.locked .classic-link { display: none; }
 @media (max-width: 900px) {
   .qg-guild-hero { grid-template-columns: minmax(0,1fr); }
   .qg-guild-banner { width: 100%; height: 120px; }
+  .qg-guild-banner-hero { width: 100%; }
+  .qg-guild-banner-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .qg-guild-grid { grid-template-columns: minmax(0,1fr); }
   .qg-guild-ladder, .qg-guild-economy .qg-guild-grid { grid-template-columns: minmax(0,1fr); }
 }

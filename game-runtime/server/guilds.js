@@ -15,6 +15,10 @@ const { Pool } = pg;
 
 export const GUILD_PROFILES = Object.freeze(['assalto', 'reconhecimento', 'suporte', 'precisao', 'mista']);
 export const GUILD_CAPACITY = 100;
+// Bandeiras oficiais (Lucas, 2026-12-25): 17 estandartes, a primeira
+// é o Estandarte do Fundador; só o Alto Líder escolhe a da guilda.
+export const GUILD_BANNER_IDS = Object.freeze(['estandarte-fundador','lobo-barburhen','falcao-priadus','tsunami-arukheea','palmeira-guerra','templo-pedra','escorpiao-ckesalth','trem-ferro','comboio-deserto','drone-resgate','faca-coldre','escudo-gloo','chama-ring','caveira-baleia','jacare-pantano','rato-dedo-duro','marechal-ferro']);
+export const DEFAULT_GUILD_BANNER = GUILD_BANNER_IDS[0];
 export const COMMAND_ROLES = Object.freeze(['gestor', 'estrategista', 'executor', 'analista', 'head-hunter']);
 export const ROLE_LABELS = Object.freeze({
   'alto-lider': 'Alto Líder', gestor: 'Gestor', estrategista: 'Estrategista',
@@ -217,7 +221,7 @@ export class GuildService {
     };
     const mine = viewerId ? members.find((m) => m.userId === viewerId) || null : null;
     return {
-      id: guild.id, name: guild.name, profile: guild.profile, createdAt: guild.createdAt,
+      id: guild.id, name: guild.name, profile: guild.profile, banner: GUILD_BANNER_IDS.includes(guild.banner) ? guild.banner : DEFAULT_GUILD_BANNER, createdAt: guild.createdAt,
       memberCount: members.length, capacity: GUILD_CAPACITY, score,
       trenches: { ...guild.trenches }, allies: [...(guild.allies || [])],
       leader: members.find((m) => m.role === 'alto-lider') || null,
@@ -247,7 +251,7 @@ export class GuildService {
         .map((g) => {
           const pub = this.#publicGuild(state, g, user.id);
           return {
-            id: pub.id, name: pub.name, profile: pub.profile, memberCount: pub.memberCount,
+            id: pub.id, name: pub.name, profile: pub.profile, banner: pub.banner, memberCount: pub.memberCount,
             capacity: pub.capacity, score: pub.score, trenches: pub.trenches,
             leaderName: pub.leader?.name || null, myRole: pub.myRole,
           };
@@ -257,7 +261,7 @@ export class GuildService {
     });
   }
 
-  async found(actor, { name, profile } = {}) {
+  async found(actor, { name, profile, banner } = {}) {
     return this.#run((state) => {
       const at = this.now();
       this.#succession(state, at);
@@ -269,6 +273,7 @@ export class GuildService {
       const guild = {
         id: `guild-${crypto.randomUUID()}`, name: guildName,
         profile: GUILD_PROFILES.includes(profile) ? profile : 'mista',
+        banner: GUILD_BANNER_IDS.includes(banner) ? banner : DEFAULT_GUILD_BANNER,
         createdAt: at, createdBy: user.id, leaderSince: at,
         trenches: { open: true, minXp: 0 }, allies: [], chat: [], mural: [],
         members: [{ userId: user.id, name: user.name, role: 'alto-lider', joinedAt: at, lastActiveAt: at }],
@@ -350,6 +355,19 @@ export class GuildService {
         if (current && current !== target) current.role = 'membro';
       }
       target.role = role;
+      return { guild: this.#publicGuild(state, guild, user.id) };
+    });
+  }
+
+  async setBanner(actor, { banner } = {}) {
+    return this.#run((state) => {
+      const at = this.now();
+      this.#succession(state, at);
+      const user = this.#touch(state, actor, at);
+      const guild = this.#guildOf(state, user.id);
+      if (!guild || this.#member(guild, user.id)?.role !== 'alto-lider') fail('leader_only', 403);
+      if (!GUILD_BANNER_IDS.includes(banner)) fail('invalid_banner');
+      guild.banner = banner;
       return { guild: this.#publicGuild(state, guild, user.id) };
     });
   }

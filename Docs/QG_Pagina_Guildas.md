@@ -125,3 +125,23 @@ guildas; o estado local já trata sair/expulso igual. Guardas: unit
 `qg-guildas` (fundador/membro/sair/expulso/legado) e e2e
 `qg-wari-oficial` (cartões visíveis → fundar → somem com Alto Líder →
 sair → voltam). Veredito final: Lucas no G100 após merge + deploy.
+
+## Bandeiras das Guildas — 17 estandartes (Lucas, 2026-12-25 01:22 BRT)
+
+A primeira bandeira, o **Estandarte do Fundador** (`guild-banner.webp`,
+estandarte forjado com fuzis cruzados e louros), é o padrão oficial.
+Outras **16 bandeiras** no mesmo padrão — pedra rachada, tecido com
+dobras, louros dourados, rebites e franja — com brasão próprio de cada
+uma (Lobo de Barburhen, Falcão de Priadus, Tsunami de Arukheea,
+Palmeira de Guerra, Templo de Pedra, Escorpião de Ckesalth, Trem de
+Ferro, Comboio do Deserto, Drone de Resgate, Faca do Coldre, Escudo
+Gloo, Chama do Ring, Caveira de Baleia, Jacaré do Pântano, Rato
+Dedo-Duro e Marechal de Ferro), arte procedural própria em SVG, sem
+asset externo, leve no G100.
+
+Regra: **o Alto Líder escolhe uma entre as 17** bandeiras da guilda.
+A escolha é salva no servidor de guildas (`POST /guilds/me/banner`,
+guarda `leader_only` + catálogo fechado `invalid_banner`), exibida no
+hero da página, no ranking e para todos os membros; sem sessão do
+servidor, a escolha fica neste aparelho como pendente e sincroniza no
+próximo login. Guilda nova nasce com o Estandarte do Fundador.

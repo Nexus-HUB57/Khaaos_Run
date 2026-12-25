@@ -608,6 +608,7 @@ export function createAuthoritativeServer({
           else if (req.method === 'POST' && url.pathname === '/guilds/me/leave') out = await guildService.leave(actor);
           else if (req.method === 'POST' && url.pathname === '/guilds/me/expel') out = await guildService.expel(actor, body);
           else if (req.method === 'POST' && url.pathname === '/guilds/me/appoint') out = await guildService.appoint(actor, body);
+          else if (req.method === 'POST' && url.pathname === '/guilds/me/banner') out = await guildService.setBanner(actor, body);
           else if (req.method === 'POST' && url.pathname === '/guilds/me/trenches') out = await guildService.trenches(actor, body);
           else if (req.method === 'POST' && url.pathname === '/guilds/me/allies') out = await guildService.ally(actor, body);
           else if (req.method === 'GET' && url.pathname === '/guilds/me/chat') out = await guildService.chatList(actor, { guildId: url.searchParams.get('guildId') || undefined, limit: url.searchParams.get('limit') });

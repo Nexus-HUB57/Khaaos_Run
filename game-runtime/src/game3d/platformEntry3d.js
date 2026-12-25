@@ -313,6 +313,75 @@ export function guildRoleLabel(account) {
 export function guildCommandsVisible(account) {
   return !account?.guild;
 }
+// Bandeiras das Guildas (Lucas, 2026-12-25 01:22 BRT): a primeira
+// bandeira (estandarte forjado, guild-banner.webp) é o padrão oficial;
+// outras 16 no mesmo padrão e o Alto Líder escolhe uma entre as 17.
+// Arte própria procedural (SVG), sem asset externo: pedra rachada,
+// tecido com dobras, louros dourados, rebites, franja e brasão único
+// por bandeira — leve no G100 e nítida em qualquer tamanho.
+export const GUILD_BANNERS = Object.freeze([
+  { id: 'estandarte-fundador', name: 'Estandarte do Fundador', motto: 'A primeira bandeira', cloth: '#6e1420', cloth2: '#3d0a12', accent: '#d8a94e', sigil: 'fundador' },
+  { id: 'lobo-barburhen', name: 'Lobo de Barburhen', motto: 'Cidade fantasma, matilha viva', cloth: '#3a1114', cloth2: '#180708', accent: '#cfd6dd', sigil: 'lobo' },
+  { id: 'falcao-priadus', name: 'Falcão de Priadus', motto: 'Olhos sobre a floresta escura', cloth: '#12351f', cloth2: '#081c10', accent: '#d8a94e', sigil: 'falcao' },
+  { id: 'tsunami-arukheea', name: 'Tsunami de Arukheea', motto: 'A onda cerca, nós ficamos', cloth: '#0d3552', cloth2: '#062033', accent: '#7fd4e8', sigil: 'onda' },
+  { id: 'palmeira-guerra', name: 'Palmeira de Guerra', motto: 'Praia tomada, sombra nossa', cloth: '#0d3a4a', cloth2: '#06222c', accent: '#7fb069', sigil: 'palmeira' },
+  { id: 'templo-pedra', name: 'Templo de Pedra', motto: 'Degrau a degrau até o topo', cloth: '#4a3a22', cloth2: '#2a1f10', accent: '#e0b45c', sigil: 'templo' },
+  { id: 'escorpiao-ckesalth', name: 'Escorpião de Ckesalth', motto: 'O deserto pica de volta', cloth: '#6b4a16', cloth2: '#3d2a0a', accent: '#f0c75e', sigil: 'escorpiao' },
+  { id: 'trem-ferro', name: 'Trem de Ferro', motto: 'Ninguém para o Zu', cloth: '#2e2a33', cloth2: '#17141c', accent: '#e07b39', sigil: 'trem' },
+  { id: 'comboio-deserto', name: 'Comboio do Deserto', motto: 'Rota aberta na marra', cloth: '#54401e', cloth2: '#2e2210', accent: '#d8a94e', sigil: 'comboio' },
+  { id: 'drone-resgate', name: 'Drone de Resgate', motto: 'O céu desce e busca', cloth: '#1d2b3a', cloth2: '#0d1620', accent: '#e07b39', sigil: 'drone' },
+  { id: 'faca-coldre', name: 'Faca do Coldre', motto: 'Nível 1, honra máxima', cloth: '#3a1220', cloth2: '#1e0810', accent: '#e8e3d5', sigil: 'faca' },
+  { id: 'escudo-gloo', name: 'Escudo Gloo', motto: 'Parede onde não havia', cloth: '#123a4a', cloth2: '#081e28', accent: '#9fe8f2', sigil: 'escudo' },
+  { id: 'chama-ring', name: 'Chama do Ring', motto: 'O anel fecha, a chama fica', cloth: '#5c1a08', cloth2: '#300d04', accent: '#ffb03a', sigil: 'chama' },
+  { id: 'caveira-baleia', name: 'Caveira de Baleia', motto: 'O cemitério guarda os nossos', cloth: '#26343a', cloth2: '#121c20', accent: '#e5d9b8', sigil: 'baleia' },
+  { id: 'jacare-pantano', name: 'Jacaré do Pântano', motto: 'Parado, esperando, faminto', cloth: '#1e3a1a', cloth2: '#0e1e0c', accent: '#c9d66b', sigil: 'jacare' },
+  { id: 'rato-dedo-duro', name: 'Rato Dedo-Duro', motto: 'Ele viu. Ele contou.', cloth: '#33241a', cloth2: '#1a110a', accent: '#d8a94e', sigil: 'rato' },
+  { id: 'marechal-ferro', name: 'Marechal de Ferro', motto: 'GO! GO! GO! RUN!', cloth: '#26221c', cloth2: '#131008', accent: '#d8a94e', sigil: 'marechal' },
+]);
+export const GUILD_BANNER_IDS = Object.freeze(GUILD_BANNERS.map((b) => b.id));
+export const guildBannerById = (id) => GUILD_BANNERS.find((b) => b.id === id) || GUILD_BANNERS[0];
+// Só o Alto Líder escolhe a bandeira; membro e quem está sem guilda
+// não trocam nada (o servidor repete a mesma guarda).
+export function chooseGuildBanner(account, bannerId) {
+  if (!account?.guild || account.guildRole !== GUILD_TOP_ROLE || !GUILD_BANNER_IDS.includes(bannerId)) return account;
+  return { ...account, guildBanner: bannerId };
+}
+const SIGILS = {
+  lobo: (a, c) => `<path d="M320 78 L356 128 L402 112 L386 168 L414 196 L366 214 L348 268 L320 232 L292 268 L274 214 L226 196 L254 168 L238 112 L284 128 Z" fill="${a}"/><path d="M320 118 L346 156 L330 208 L320 190 L310 208 L294 156 Z" fill="${c}"/><circle cx="298" cy="164" r="7" fill="#ffb03a"/><circle cx="342" cy="164" r="7" fill="#ffb03a"/><path d="M306 222 L320 238 L334 222 L328 248 L320 240 L312 248 Z" fill="#e8e3d5"/>`,
+  falcao: (a, c) => `<path d="M320 96 C300 130 252 128 206 96 C232 150 268 172 306 176 L320 250 L334 176 C372 172 408 150 434 96 C388 128 340 130 320 96Z" fill="${a}"/><path d="M320 120 C306 146 276 150 248 138 C268 164 292 176 312 178 L320 222 L328 178 C348 176 372 164 392 138 C364 150 334 146 320 120Z" fill="${c}"/><circle cx="320" cy="112" r="16" fill="${a}"/><path d="M308 122 L320 140 L332 122 L320 128Z" fill="#ffb03a"/><path d="M292 252 L320 236 L348 252 L338 274 L320 262 L302 274Z" fill="${a}"/>`,
+  onda: (a, c) => `<path d="M214 250 C214 160 286 92 366 92 C430 92 452 140 436 178 C424 208 386 214 368 190 C354 172 366 146 388 146 C374 122 330 118 300 146 C262 182 262 232 286 258 L214 258Z" fill="${a}"/><path d="M238 258 C252 196 300 140 362 132 C332 158 314 196 322 236 C300 214 268 226 262 258Z" fill="${c}" opacity=".75"/><path d="M206 282 Q244 262 282 282 T358 282 T434 282" stroke="${a}" stroke-width="12" fill="none" stroke-linecap="round"/><circle cx="404" cy="104" r="7" fill="${a}"/><circle cx="432" cy="132" r="5" fill="${a}"/><circle cx="378" cy="84" r="5" fill="${a}"/>`,
+  palmeira: (a, c) => `<path d="M306 276 C312 214 316 168 320 128 L334 128 C332 176 334 224 344 276Z" fill="#7a5230"/><path d="M312 210 Q326 202 340 210 M310 238 Q326 230 342 238" stroke="#54371c" stroke-width="6" fill="none"/><path d="M327 126 C286 88 238 84 202 106 C244 104 282 120 310 146 C292 100 306 70 327 52 C348 70 362 100 344 146 C372 120 410 104 452 106 C416 84 368 88 327 126Z" fill="${a}"/><circle cx="306" cy="142" r="13" fill="#8a5a2b"/><circle cx="336" cy="146" r="13" fill="#a06a33"/><path d="M232 282 Q320 260 408 282 L408 296 Q320 276 232 296Z" fill="${c}"/>`,
+  templo: (a, c) => `<path d="M320 72 L368 132 L272 132Z" fill="${a}"/><rect x="302" y="52" width="36" height="34" fill="${a}"/><path d="M258 150 L382 150 L398 190 L242 190Z" fill="${a}" opacity=".88"/><path d="M240 206 L400 206 L418 250 L222 250Z" fill="${a}" opacity=".72"/><path d="M222 264 L418 264 L434 296 L206 296Z" fill="${a}" opacity=".55"/><path d="M306 296 L320 150 L334 296Z" fill="${c}"/><path d="M262 168 H378 M248 226 H392 M232 278 H408" stroke="${c}" stroke-width="5" opacity=".6"/><circle cx="320" cy="66" r="8" fill="#ffb03a"/>`,
+  escorpiao: (a, c) => `<ellipse cx="320" cy="216" rx="42" ry="58" fill="${a}"/><path d="M320 162 C356 120 420 118 438 78 L458 108 C430 158 376 176 338 178Z" fill="${a}"/><path d="M438 78 L470 62 L452 104Z" fill="#ffb03a"/><path d="M288 176 C246 150 214 158 196 124 L228 108 C240 138 262 148 292 150Z M352 176 C394 150 426 158 444 124 L412 108 C400 138 378 148 348 150Z" fill="${a}"/><path d="M284 216 L226 244 M286 246 L238 282 M356 216 L414 244 M354 246 L402 282" stroke="${a}" stroke-width="13" stroke-linecap="round"/><path d="M292 196 H348 M290 226 H350 M296 254 H344" stroke="${c}" stroke-width="6"/>`,
+  trem: (a, c) => `<rect x="252" y="110" width="136" height="118" rx="14" fill="${a}"/><rect x="272" y="130" width="96" height="44" rx="8" fill="${c}"/><circle cx="320" cy="204" r="17" fill="#ffe9a8"/><rect x="300" y="76" width="40" height="38" fill="${a}"/><path d="M236 252 L404 252 L440 292 L200 292Z" fill="${a}" opacity=".8"/><circle cx="282" cy="252" r="16" fill="#17141c"/><circle cx="358" cy="252" r="16" fill="#17141c"/><path d="M252 292 L220 322 M388 292 L420 322 M240 322 H400" stroke="${a}" stroke-width="9" stroke-linecap="round"/><path d="M286 66 C276 48 292 40 284 24 M330 66 C320 48 336 40 328 24" stroke="#cfd6dd" stroke-width="9" fill="none" stroke-linecap="round" opacity=".8"/>`,
+  comboio: (a, c) => `<path d="M196 236 L196 168 L300 168 L300 236Z" fill="${a}"/><path d="M300 236 L300 190 L352 190 L392 222 L392 236Z" fill="${a}" opacity=".85"/><rect x="206" y="180" width="84" height="34" fill="${c}" opacity=".55"/><path d="M316 202 H348 L372 222 H316Z" fill="${c}"/><circle cx="238" cy="248" r="20" fill="#17141c"/><circle cx="238" cy="248" r="8" fill="${a}"/><circle cx="348" cy="248" r="20" fill="#17141c"/><circle cx="348" cy="248" r="8" fill="${a}"/><path d="M196 150 L448 150 M448 150 L430 132 M448 150 L430 168" stroke="${a}" stroke-width="8" stroke-linecap="round"/><path d="M210 292 H430" stroke="${a}" stroke-width="8" stroke-dasharray="26 16" stroke-linecap="round"/>`,
+  drone: (a, c) => `<rect x="272" y="158" width="96" height="52" rx="20" fill="${a}"/><circle cx="320" cy="184" r="15" fill="${c}"/><circle cx="320" cy="184" r="7" fill="#9fe8f2"/><path d="M272 168 L222 132 M368 168 L418 132 M272 200 L232 232 M368 200 L408 232" stroke="${a}" stroke-width="12" stroke-linecap="round"/><ellipse cx="214" cy="126" rx="52" ry="10" fill="${a}" opacity=".85"/><ellipse cx="426" cy="126" rx="52" ry="10" fill="${a}" opacity=".85"/><ellipse cx="226" cy="240" rx="40" ry="8" fill="${a}" opacity=".6"/><ellipse cx="414" cy="240" rx="40" ry="8" fill="${a}" opacity=".6"/><path d="M320 210 L320 262" stroke="#e8e3d5" stroke-width="6"/><path d="M296 262 H344 L336 292 H304Z" fill="#e07b39"/><circle cx="272" cy="158" r="6" fill="#ff4d4d"/><circle cx="368" cy="158" r="6" fill="#7dff8a"/>`,
+  faca: (a, c) => `<path d="M356 62 C386 118 380 186 338 232 L306 204 C336 164 344 112 336 74Z" fill="${a}"/><path d="M340 84 C352 132 344 178 318 212" stroke="#9aa4ae" stroke-width="6" fill="none"/><rect x="282" y="222" width="52" height="18" rx="6" transform="rotate(42 308 231)" fill="#d8a94e"/><rect x="238" y="246" width="66" height="26" rx="10" transform="rotate(42 271 259)" fill="#4a2e1a"/><path d="M252 252 L282 282 M268 240 L298 270" stroke="#2a1a0e" stroke-width="6"/><circle cx="232" cy="292" r="12" fill="none" stroke="#d8a94e" stroke-width="7"/><path d="M386 92 L412 70 M398 126 L430 112" stroke="${a}" stroke-width="7" stroke-linecap="round" opacity=".8"/>`,
+  escudo: (a, c) => `<path d="M320 66 L424 104 V196 C424 252 378 288 320 312 C262 288 216 252 216 196 V104Z" fill="${a}"/><path d="M320 92 L396 120 V194 C396 238 362 266 320 284 C278 266 244 238 244 194 V120Z" fill="${c}"/><path d="M320 92 V284 M244 150 H396" stroke="${a}" stroke-width="10"/><path d="M282 196 L310 224 L366 158" stroke="#eaffff" stroke-width="17" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="320" cy="66" r="10" fill="#eaffff"/>`,
+  chama: (a, c) => `<path d="M320 52 C348 112 414 146 414 220 C414 274 372 308 320 308 C268 308 226 274 226 220 C226 176 258 150 276 112 C284 140 298 152 310 158 C302 118 306 84 320 52Z" fill="${a}"/><path d="M320 140 C340 176 372 194 372 232 C372 264 350 284 320 284 C290 284 268 264 268 232 C268 204 292 184 304 158 C310 176 318 184 326 188 C320 170 318 154 320 140Z" fill="#ff7a26"/><path d="M320 214 C334 234 348 244 348 262 C348 278 336 288 320 288 C304 288 292 278 292 262 C292 244 308 232 320 214Z" fill="#ffe9a8"/><circle cx="252" cy="120" r="6" fill="${a}"/><circle cx="392" cy="104" r="5" fill="${a}"/><circle cx="410" cy="168" r="4" fill="${a}"/>`,
+  baleia: (a, c) => `<path d="M196 268 C220 176 282 118 356 118 L356 142 C296 142 248 192 228 268Z M252 268 C268 196 312 150 372 146 L372 170 C326 176 292 214 280 268Z M308 268 C316 214 344 180 388 172 L392 196 C360 204 340 232 334 268Z" fill="${a}"/><path d="M188 268 H452" stroke="${a}" stroke-width="14" stroke-linecap="round"/><path d="M404 150 C440 150 462 176 462 206 C462 236 438 254 404 254 L392 202Z" fill="${a}"/><circle cx="430" cy="196" r="10" fill="${c}"/><path d="M404 254 L404 282 M428 250 L428 278" stroke="${a}" stroke-width="9"/><path d="M214 292 Q320 274 426 292" stroke="${a}" stroke-width="7" fill="none" opacity=".6"/>`,
+  jacare: (a, c) => `<path d="M178 238 C240 196 330 186 420 206 L470 226 L420 246 C330 268 240 262 178 238Z" fill="${a}"/><path d="M420 206 L486 218 L470 240 L420 246Z" fill="${a}"/><path d="M448 240 L456 256 L464 240 M424 246 L432 260 L440 246" fill="#e8e3d5"/><circle cx="404" cy="198" r="13" fill="${a}"/><circle cx="404" cy="198" r="6" fill="#101408"/><path d="M196 232 C160 220 140 196 146 168 C168 196 196 204 224 204Z" fill="${a}" opacity=".85"/><path d="M240 208 L262 182 L284 206 L306 180 L328 204 L350 182 L368 206" stroke="${a}" stroke-width="12" fill="none" stroke-linejoin="round"/><path d="M258 258 L244 288 M372 256 L386 288" stroke="${a}" stroke-width="14" stroke-linecap="round"/><path d="M196 300 Q320 282 444 300" stroke="${c}" stroke-width="8" fill="none"/>`,
+  rato: (a, c) => `<ellipse cx="316" cy="226" rx="86" ry="58" fill="${a}"/><circle cx="248" cy="176" r="34" fill="${a}"/><circle cx="248" cy="176" r="18" fill="#c98a7a"/><path d="M376 196 L452 226 L376 256 C392 236 392 216 376 196Z" fill="${a}"/><circle cx="428" cy="224" r="7" fill="#2a1a0e"/><circle cx="386" cy="208" r="8" fill="#101408"/><path d="M238 252 C190 286 150 282 128 246" stroke="#c98a7a" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M420 240 L462 252 M418 228 L464 226" stroke="#e8e3d5" stroke-width="4"/><path d="M282 282 L276 304 M352 282 L358 304" stroke="${a}" stroke-width="13" stroke-linecap="round"/><path d="M386 150 L386 104 M386 104 L420 118 L386 134" stroke="#ffb03a" stroke-width="8" fill="#ffb03a"/>`,
+  marechal: (a, c) => `<path d="M238 210 C238 130 276 84 320 84 C364 84 402 130 402 210 L424 210 L424 238 L216 238 L216 210Z" fill="${a}"/><path d="M320 84 V238" stroke="${c}" stroke-width="10"/><path d="M252 150 H388" stroke="${c}" stroke-width="8" opacity=".7"/><path d="M320 118 L334 152 L370 154 L342 176 L352 210 L320 190 L288 210 L298 176 L270 154 L306 152Z" fill="#ffb03a"/><path d="M252 262 L320 238 L388 262 L372 296 L320 276 L268 296Z" fill="${a}"/><circle cx="238" cy="210" r="9" fill="#ffb03a"/><circle cx="402" cy="210" r="9" fill="#ffb03a"/>`,
+};
+export function guildBannerSvg(banner) {
+  const b = typeof banner === 'string' ? guildBannerById(banner) : (banner || GUILD_BANNERS[0]);
+  const seed = [...b.id].reduce((s, ch) => s + ch.charCodeAt(0), 0);
+  const cracks = Array.from({ length: 9 }, (_, i) => {
+    const x = (seed * (i + 7) * 37) % 640; const y = (seed * (i + 3) * 53) % 400;
+    return `<path d="M${x} ${y} l${18 + (i % 4) * 9} ${26 + (i % 3) * 12} l-${12 + (i % 5) * 6} ${30 + (i % 4) * 8}" stroke="#000" stroke-width="2" fill="none" opacity=".45"/>`;
+  }).join('');
+  const embers = Array.from({ length: 14 }, (_, i) => `<circle cx="${(seed * (i + 11) * 29) % 640}" cy="${(seed * (i + 5) * 41) % 400}" r="${2 + (i % 3)}" fill="#ff9a3a" opacity=".55"/>`).join('');
+  const laurel = (side) => Array.from({ length: 7 }, (_, i) => {
+    const x = side < 0 ? 150 - i * 4 : 490 + i * 4; const y = 292 - i * 34;
+    return `<ellipse cx="${x}" cy="${y}" rx="13" ry="26" transform="rotate(${side * (38 - i * 4)} ${x} ${y})" fill="#c9973f" opacity="${0.65 + i * 0.05}"/>`;
+  }).join('');
+  const folds = [210, 262, 320, 378, 430].map((x, i) => `<path d="M${x} 44 C${x - 14} 140 ${x + 12} 240 ${x - 6} 338" stroke="${i % 2 ? '#000' : '#fff'}" stroke-width="17" fill="none" opacity="${i % 2 ? 0.16 : 0.07}"/>`).join('');
+  const fringe = Array.from({ length: 13 }, (_, i) => `<path d="M${186 + i * 22} 340 l6 26 l6 -26Z" fill="#c9973f"/>`).join('');
+  const sigil = (SIGILS[b.sigil] || SIGILS.chama)(b.accent, b.cloth2);
+  const stones = Array.from({ length: 5 }, (_, r) => `<path d="M0 ${64 + r * 72} H640" stroke="#000" stroke-width="3" opacity=".5"/>` + Array.from({ length: 4 }, (_, c) => `<path d="M${(c * 160 + (r % 2) * 80 + seed % 40)} ${r * 72} V${64 + r * 72}" stroke="#000" stroke-width="3" opacity=".45"/>`).join('')).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="Bandeira ${b.name}"><defs><linearGradient id="cloth-${b.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${b.cloth}"/><stop offset="1" stop-color="${b.cloth2}"/></linearGradient><linearGradient id="sigil-${b.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${b.accent}"/><stop offset="1" stop-color="${b.accent}" stop-opacity=".55"/></linearGradient><radialGradient id="glow-${b.id}" cx=".5" cy=".42" r=".65"><stop offset="0" stop-color="#ffb03a" stop-opacity=".34"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><rect width="640" height="400" fill="#241c15"/><rect width="640" height="400" fill="url(#glow-${b.id})"/>${stones}${cracks}<rect x="14" y="14" width="612" height="372" fill="none" stroke="#6b4a2f" stroke-width="5"/><rect x="26" y="26" width="588" height="348" fill="none" stroke="#c9973f" stroke-width="2" opacity=".7"/>${laurel(-1)}${laurel(1)}<path d="M178 52 H478 V350 L320 304 L178 350Z" fill="#000" opacity=".55"/><path d="M170 40 H470 V338 L320 292 L170 338Z" fill="url(#cloth-${b.id})" stroke="#c9973f" stroke-width="5"/>${folds}<path d="M186 56 H454 V318 L320 276 L186 318Z" fill="none" stroke="#c9973f" stroke-width="2" stroke-dasharray="7 5" opacity=".85"/><g transform="translate(5 7)" opacity=".45">${sigil}</g><g fill="url(#sigil-${b.id})" stroke="#2a1a0e" stroke-width="2">${sigil}</g>${fringe}<circle cx="170" cy="40" r="9" fill="#c9973f"/><circle cx="470" cy="40" r="9" fill="#c9973f"/><circle cx="170" cy="338" r="7" fill="#c9973f"/><circle cx="470" cy="338" r="7" fill="#c9973f"/>${embers}</svg>`;
+}
 function withGuild(account, name, profile, role) {
   const guild = String(name ?? '').trim().slice(0, 40);
   if (!account || account.guild || guild.length < 3) return account;
@@ -329,7 +398,7 @@ export function applyGuild(account, name, profile = null) {
 }
 export function leaveGuild(account) {
   if (!account) return account;
-  return { ...account, guild: null, guildProfile: null, guildRole: null };
+  return { ...account, guild: null, guildProfile: null, guildRole: null, guildBanner: null, guildBannerPending: null };
 }
 // Expulsão (servidor de guildas, frente futura) tem o mesmo efeito de
 // estado que sair: sem guilda, Fundar/Entrar voltam a aparecer.
@@ -362,8 +431,8 @@ export async function guildApi(fetchFn, base, token, method, route, body) {
 }
 export function accountFromServerGuild(account, guild) {
   if (!account) return account;
-  if (!guild) return { ...account, guild: null, guildProfile: null, guildRole: null, guildId: null };
-  return { ...account, guild: guild.name, guildProfile: guild.profile, guildRole: guild.myRole, guildId: guild.id };
+  if (!guild) return { ...account, guild: null, guildProfile: null, guildRole: null, guildId: null, guildBanner: null, guildBannerPending: null };
+  return { ...account, guild: guild.name, guildProfile: guild.profile, guildRole: guild.myRole, guildId: guild.id, guildBanner: guildBannerById(guild.banner).id };
 }
 // Migração da guilda local legada (Lucas G100 2026-12-24): guilda
 // criada antes do cânone do fundador pode estar gravada como "membro"
@@ -391,6 +460,7 @@ export const GUILD_ERROR_TEXT = Object.freeze({
   xp_below_minimum: 'Seu Accur/XP do servidor ainda não alcança o mínimo desta guilda.',
   guild_full: 'Guilda lotada: limite oficial de 100 membros.',
   leader_only: 'Só o Alto Líder pode fazer isso.',
+  invalid_banner: 'Bandeira inválida: escolha uma das 17 bandeiras oficiais.',
   command_only: 'Só Alto Líder e Alto Comando publicam no Mural.',
   chat_members_only: 'Chat exclusivo para membros e guildas aliadas permitidas.',
   email_taken: 'Este e-mail já tem conta no servidor. Entre com sua senha.',
@@ -676,6 +746,52 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   $('#registerExistingDelete')?.addEventListener('click', () => armOrDelete($('#registerExistingDelete'), '#registerStatus'));
   $('#loginExistingDelete')?.addEventListener('click', () => armOrDelete($('#loginExistingDelete'), '#loginStatus'));
 
+
+  // Bandeira da guilda (Lucas, 2026-12-25): hero mostra a bandeira
+  // escolhida; a grade das 17 só abre para o Alto Líder escolher.
+  let guildBannerGridBuilt = false;
+  function renderGuildBanner() {
+    const hero = $('#guildBannerHero');
+    const chosen = guildBannerById(serverGuild?.banner || account?.guildBanner);
+    if (hero) {
+      hero.innerHTML = chosen.sigil === 'fundador'
+        ? '<img class="qg-guild-banner" src="assets/qg-wari/guild-banner.webp" alt="Estandarte de guerra da Guilda" />'
+        : guildBannerSvg(chosen);
+    }
+    if ($('#guildBannerName')) $('#guildBannerName').textContent = account?.guild
+      ? `Bandeira da guilda: ${chosen.name} — ${chosen.motto}`
+      : `Bandeiras das Guildas: 17 estandartes oficiais. A primeira é o ${GUILD_BANNERS[0].name}; o Alto Líder escolhe a da guilda.`;
+    const isLeader = account?.guildRole === GUILD_TOP_ROLE || serverGuild?.myRole === GUILD_TOP_ROLE;
+    const card = $('#guildBannerCard');
+    card?.classList.toggle('hidden', !account?.guild);
+    if ($('#guildBannerHint')) $('#guildBannerHint').textContent = isLeader
+      ? 'Você é o Alto Líder: toque numa das 17 bandeiras para hastear na sua guilda.'
+      : 'Só o Alto Líder escolhe a bandeira da guilda.';
+    const grid = $('#guildBannerGrid');
+    if (!grid || !account?.guild) return;
+    if (!guildBannerGridBuilt && doc.createElement) {
+      guildBannerGridBuilt = true;
+      grid.textContent = '';
+      for (const banner of GUILD_BANNERS) {
+        const btn = doc.createElement('button');
+        btn.type = 'button'; btn.className = 'qg-guild-banner-option';
+        btn.dataset.bannerId = banner.id;
+        btn.setAttribute?.('aria-label', `Bandeira ${banner.name}`);
+        btn.innerHTML = banner.sigil === 'fundador'
+          ? '<img src="assets/qg-wari/guild-banner.webp" alt="" />'
+          : guildBannerSvg(banner);
+        const label = doc.createElement('span'); label.textContent = banner.name;
+        btn.appendChild?.(label);
+        grid.appendChild?.(btn);
+      }
+    }
+    for (const btn of root.querySelectorAll('[data-banner-id]')) {
+      const active = btn.dataset.bannerId === chosen.id;
+      btn.classList?.toggle?.('active', active);
+      btn.disabled = !isLeader;
+      btn.setAttribute?.('aria-pressed', active ? 'true' : 'false');
+    }
+  }
   function renderQg() {
     if (!account) return;
     const qgAvatar = $('#qgAvatar'); if (qgAvatar) qgAvatar.alt = `Avatar Zheers de ${account.name}`;
@@ -699,6 +815,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     $('#guildLeaveBtn')?.classList.toggle('hidden', guildCmds);
     if ($('#guildTopOccupant')) $('#guildTopOccupant').textContent = serverGuild?.leader ? `${serverGuild.leader.name} — Alto Líder (servidor)` : (account.guildRole === GUILD_TOP_ROLE ? `Você — ${account.name}, Alto Líder (fundador)` : (account.guild ? 'Aguardando sincronização com o servidor — fundador ocupa este posto' : 'Vaga — aguardando nomeação'));
     if ($('#guildMeta')) $('#guildMeta').textContent = serverGuild ? `Membros reais: ${serverGuild.memberCount}/100 · pontuação da guilda ${serverGuild.score} Accur/XP (soma do servidor) · sem fogo amigo interno.` : 'Até 100 membros · sem fogo amigo interno · ranking pela soma do Accur/XP dos membros.';
+    renderGuildBanner();
     if ($('#wariSpecCurrent')) $('#wariSpecCurrent').textContent = account.specialization ? `Hard Skill / Especialização Bélica: ${account.specialization}` : (account.enlistedAt ? 'Hard Skill / Especialização Bélica: escolha abaixo.' : 'Hard Skill / Especialização Bélica: conquistada após o alistamento EP555.');
     if ($('#bankStatus')) $('#bankStatus').textContent = bankStatusText(account);
     $('#qgEnlistBtn').classList.toggle('hidden', Boolean(account.enlistedAt));
@@ -771,12 +888,20 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
         }
       }
       serverGuild = me.guild;
-      account = { ...accountFromServerGuild(account, serverGuild), xp: me.user?.xp ?? account.xp };
+      if (serverGuild && account.guildBannerPending && serverGuild.myRole === GUILD_TOP_ROLE
+        && guildBannerById(serverGuild.banner).id !== account.guildBannerPending) {
+        try {
+          const out = await guildApi(fetchFn, apiBase, serverSession.token, 'POST', '/guilds/me/banner', { banner: account.guildBannerPending });
+          serverGuild = out.guild;
+        } catch { /* escolha local segue pendente, nomeada na tela */ }
+      }
+      const pendingBanner = serverGuild && guildBannerById(serverGuild.banner).id === account.guildBannerPending ? null : account.guildBannerPending;
+      account = { ...accountFromServerGuild(account, serverGuild), xp: me.user?.xp ?? account.xp, guildBannerPending: pendingBanner || null };
       saveAccount(); renderQg(); renderServerGuild();
       const ranking = await guildApi(fetchFn, apiBase, serverSession.token, 'GET', '/guilds');
       const rankingEl = $('#guildRanking');
       if (rankingEl) rankingEl.textContent = ranking.guilds.length
-        ? ranking.guilds.map((g, i) => `${i + 1}º ${g.name} — ${g.score} Accur/XP · ${g.memberCount}/100 membros · Alto Líder ${g.leaderName || '—'}`).join('\n')
+        ? ranking.guilds.map((g, i) => `${i + 1}º ${g.name} — bandeira ${guildBannerById(g.banner).name} · ${g.score} Accur/XP · ${g.memberCount}/100 membros · Alto Líder ${g.leaderName || '—'}`).join('\n')
         : 'Nenhuma guilda no servidor ainda. Funde a primeira.';
       if (serverGuild) {
         const chat = await guildApi(fetchFn, apiBase, serverSession.token, 'GET', '/guilds/me/chat');
@@ -1238,6 +1363,21 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       return out;
     } catch (error) { status('#guildStatus', guildErrorText(error)); return null; }
   };
+  $('#guildBannerGrid')?.addEventListener('click', async (event) => {
+    const btn = event.target?.closest?.('[data-banner-id]');
+    if (!btn || btn.disabled) return;
+    const banner = guildBannerById(btn.dataset.bannerId);
+    const next = chooseGuildBanner(account, banner.id);
+    if (next === account) { status('#guildStatus', 'Só o Alto Líder escolhe a bandeira da guilda.'); return; }
+    account = { ...next, guildBannerPending: banner.id };
+    saveAccount(); renderQg();
+    if (!serverSession?.token) {
+      status('#guildStatus', `Bandeira ${banner.name} hasteada neste aparelho. Sincroniza com o servidor no próximo login.`);
+      return;
+    }
+    const out = await guildPost('/guilds/me/banner', { banner: banner.id }, `Bandeira ${banner.name} hasteada e salva no servidor.`);
+    if (out?.guild) { account = { ...account, guildBannerPending: null }; saveAccount(); renderQg(); }
+  });
   $('#guildAppointBtn')?.addEventListener('click', () => void guildPost('/guilds/me/appoint', { userId: $('#guildAppointMember')?.value, role: $('#guildAppointRole')?.value }, 'Nomeação registrada no servidor.'));
   $('#guildTrenchesOpenBtn')?.addEventListener('click', () => void guildPost('/guilds/me/trenches', { open: true }, 'Trincheiras abertas no servidor.'));
   $('#guildTrenchesCloseBtn')?.addEventListener('click', () => void guildPost('/guilds/me/trenches', { open: false }, 'Trincheiras fechadas no servidor.'));
