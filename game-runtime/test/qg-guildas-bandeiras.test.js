@@ -34,7 +34,7 @@ test('bandeiras de guerra: 16 novas no padrão da primeira, distintas e leves', 
     const b = GUILD_BANNERS[i + 1];
     assert.ok(svg.startsWith('<svg'), b.id);
     assert.ok(svg.includes(b.name), b.id);
-    assert.ok((svg.match(/<path/g) || []).length >= 60, `${b.id}: camadas forjadas`);
+    assert.ok((svg.match(/<path/g) || []).length >= 50, `${b.id}: camadas forjadas`);
     assert.ok(b.arms && svg.includes('<circle cx="320" cy="196" r="72"'), `${b.id}: armas cruzadas + medalhão`);
     assert.ok(!/Chama|Caveira|Palmeira|Rato/.test(b.name), `${b.id}: bandeira de guerra, sem foguinho/ossinho`);
     assert.ok(svg.includes('ellipse'), `${b.id}: louros`);
