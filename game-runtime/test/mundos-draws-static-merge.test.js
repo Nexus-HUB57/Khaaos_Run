@@ -80,10 +80,15 @@ const BASELINE = {
     medium: { draws: 1644, tris: 134733, savedMin: 460 },
     high: { draws: 1679, tris: 145123, savedMin: 460 },
   },
+  // Remedido 2026-12-26 (coroa de palmeira densa, veredito Lucas "coroa
+  // rala"): 9→16 frondes com folíolos maiores e ráquis em faixa única
+  // somam +2.240 tris em cada tier (40 palmeiras × 56), dentro do teto
+  // Low de Barburhen+3%; censo intacto — mesmos placements/draws/
+  // colisores, só a coroa engorda dentro do mesmo draw.
   Arukheea: {
-    low: { draws: 1533, tris: 136177, savedMin: 280 },
-    medium: { draws: 1635, tris: 171473, savedMin: 280 },
-    high: { draws: 1679, tris: 190587, savedMin: 280 },
+    low: { draws: 1533, tris: 138417, savedMin: 280 },
+    medium: { draws: 1635, tris: 173713, savedMin: 280 },
+    high: { draws: 1679, tris: 192827, savedMin: 280 },
   },
 };
 
