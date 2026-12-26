@@ -125,6 +125,11 @@ test("PostgreSQL: CIE persiste agenda, compõe 90/até10 e aplica retorno uma ú
     assert.equal(rosterCounts.ELIMINATED, 1); // unused eliminated seats remain vacant
 
     assert.equal(await repository.beginEvent(eventId, `${campaignId}-room`), true);
+    assert.equal(await repository.beginEvent(eventId, `${campaignId}-room`), true, "replay da mesma sala é idempotente");
+    await assert.rejects(
+      repository.beginEvent(eventId, `${campaignId}-other-room`),
+      /CIE_EVENT_ROOM_IDEMPOTENCY_CONFLICT/,
+    );
     const selected = await pool.query<{ player_id: string; role: string }>(
       "SELECT player_id, role FROM cie_participants WHERE event_id = $1 AND selected = true ORDER BY role, player_id",
       [eventId],
@@ -158,6 +163,73 @@ test("PostgreSQL: CIE persiste agenda, compõe 90/até10 e aplica retorno uma ú
       [campaignId, survivorIds[0]],
     );
     assert.deepEqual(eliminatedRegular.rows[0], { status: "ELIMINATED", current_day: 1, attempts_used_today: 1 });
+  } finally {
+    await pool.query("DELETE FROM cie_campaigns WHERE campaign_id = $1", [campaignId]);
+  }
+});
+
+
+test("PostgreSQL: CIE outbox claims concorrentes, retry/ack e dead-letter", async () => {
+  const campaignId = `cie-outbox-test-${randomUUID()}`;
+  try {
+    await repository.createCampaign({ campaignId, startsAt: new Date(Date.now() - 36 * 60 * 60 * 1000) });
+    const [event] = (await pool.query<{ id: string }>(
+      "SELECT id FROM cie_events WHERE campaign_id = $1 AND campaign_day = 1", [campaignId],
+    )).rows;
+    assert.ok(event?.id);
+    const { CieOutboxWorker } = await import("../../server/game/cieOutboxWorker.ts");
+    const concurrentKey = `${campaignId}:concurrent`;
+    await pool.query(`
+      INSERT INTO cie_outbox (event_id, dedupe_key, player_id, event_type, payload)
+      VALUES ($1, $2, $3, 'CIE_RESULT', $4::jsonb)
+    `, [event.id, concurrentKey, `${campaignId}-player`, JSON.stringify({ campaignDay: 1, placement: 1, aliveAtEnd: true, outcome: "SURVIVOR_REMAINS_ACTIVE" })]);
+
+    let concurrentCalls = 0;
+    const concurrentHandler = async () => { concurrentCalls += 1; };
+    const firstWorker = new CieOutboxWorker(pool, { CIE_RESULT: concurrentHandler }, { batchSize: 1 });
+    const secondWorker = new CieOutboxWorker(pool, { CIE_RESULT: concurrentHandler }, { batchSize: 1 });
+    const claims = await Promise.all([firstWorker.pollOnce(), secondWorker.pollOnce()]);
+    assert.equal(claims.reduce((total, result) => total + result.claimed, 0), 1);
+    assert.equal(claims.reduce((total, result) => total + result.delivered, 0), 1);
+    assert.equal(concurrentCalls, 1);
+    let persisted = await pool.query<{ status: string; attempts: number; claim_token: string | null }>(
+      "SELECT status, attempts, claim_token FROM cie_outbox WHERE dedupe_key = $1", [concurrentKey],
+    );
+    assert.deepEqual(persisted.rows[0], { status: "DELIVERED", attempts: 1, claim_token: null });
+
+    const retryKey = `${campaignId}:retry`;
+    await pool.query(`
+      INSERT INTO cie_outbox (event_id, dedupe_key, player_id, event_type, payload)
+      VALUES ($1, $2, $3, 'CIE_RESULT', $4::jsonb)
+    `, [event.id, retryKey, `${campaignId}-player`, JSON.stringify({ campaignDay: 1, placement: 2, aliveAtEnd: false, outcome: "SURVIVOR_ELIMINATED_IN_CIE" })]);
+    let handlerCalls = 0;
+    const retryWorker = new CieOutboxWorker(pool, { CIE_RESULT: async () => {
+      handlerCalls += 1;
+      if (handlerCalls === 1) throw new Error("temporary downstream outage");
+    } }, { batchSize: 1, retryBaseMs: 0, retryMaxMs: 0, maxAttempts: 3 });
+    const retry = await retryWorker.pollOnce();
+    assert.equal(retry.retried, 1);
+    persisted = await pool.query<{ status: string; attempts: number; claim_token: string | null }>(
+      "SELECT status, attempts, claim_token FROM cie_outbox WHERE dedupe_key = $1", [retryKey],
+    );
+    assert.deepEqual(persisted.rows[0], { status: "PENDING", attempts: 1, claim_token: null });
+    const ack = await retryWorker.pollOnce(new Date(Date.now() + 1_000));
+    assert.equal(ack.delivered, 1);
+    assert.equal(handlerCalls, 2);
+
+    const deadKey = `${campaignId}:dead`;
+    await pool.query(`
+      INSERT INTO cie_outbox (event_id, dedupe_key, event_type, payload)
+      VALUES ($1, $2, 'CIE_UNKNOWN_TEST', '{}'::jsonb)
+    `, [event.id, deadKey]);
+    const dead = await new CieOutboxWorker(pool, {}, { batchSize: 1 }).pollOnce();
+    assert.equal(dead.dead, 1);
+    const deadRow = await pool.query<{ status: string; last_error: string | null; claim_token: string | null }>(
+      "SELECT status, last_error, claim_token FROM cie_outbox WHERE dedupe_key = $1", [deadKey],
+    );
+    assert.equal(deadRow.rows[0]?.status, "DEAD");
+    assert.match(deadRow.rows[0]?.last_error ?? "", /No CIE outbox handler/);
+    assert.equal(deadRow.rows[0]?.claim_token, null);
   } finally {
     await pool.query("DELETE FROM cie_campaigns WHERE campaign_id = $1", [campaignId]);
   }
