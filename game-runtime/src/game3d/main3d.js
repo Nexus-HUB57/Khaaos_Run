@@ -60,8 +60,10 @@ import { TACTICAL_HOTKEY } from './tacticalmap3d.js'; // Fase 40 — hotkey do m
 import { SeededRng } from '../shared/rng.js'; // Fase 18 — rng determinístico do FX de combate
 import { refreshPojStrip, refreshPatenteChip } from './pojstrip.js'; // Fase 9 (fix) — painel POJ também no modo local
 import { createDragFireGuard } from './dragFireGuard.js';
-import { dronePose, EXTRACTION, extractionZoneFor } from './extraction3d.js';
+import { dronePose, apachePose, EXTRACTION, extractionZoneFor } from './extraction3d.js';
 import { buildExtractionDrone } from './extractionDrone3d.js'; // drone militar de guincho (Lucas 2026-12-22)
+import { buildExtractionApache, APACHE_VISUAL } from './extractionApache3d.js'; // Apache de resgate de Arukheea (Lucas 2026-12-26)
+import { loadGltfModel, cloneModel, APACHE_MODEL, APACHE_TARGET_LENGTH } from './assets3d.js'; // GLB forjado do Apache (Forge #32)
 import { krFlagMaterial } from './krLogoFlag3d.js'; // bandeira KR oficial (#575) no pátio de extração // extração por drones: pose pura do canal // arrasto-disparo — arrastar p/ olhar não vira rajada (desktop)
 import { createPostureButton, postureInput, weaponSlotForTap, interactPromptText, POSTURE_LABEL } from './touchControls3d.js'; // comandos mobile estilo FreeFire
 import { populateBootSelectors, bindBootEntry, showBootError, setBootStatus } from './boot3d.js'; // boot vivo: seletores/botões antes do mundo (2026-12-15)
@@ -161,7 +163,7 @@ export class Game3D {
     this.wallMeshes = new Map();      // id → mesh
     this.wallPositions = new Map();   // Fase 21 — id → última posição conhecida (decal de glooDown)
     this.parachutes = new Map();      // actorId → { chute, group }
-    this.extractionDrones = new Map(); // actorId → grupo do drone de extração
+    this.extractionDrones = new Map(); // actorId → veículo de extração (drone ou Apache, por zone.vehicle)
     this.extractionPad = null;         // visual do pátio (disco + feixe) da fase
     this.doorBrokenFx = new Set();    // Fase 25 — portas já com FX de quebra tocado
     this.shake = 0;                   // tremor de câmera (explosões)
@@ -1944,10 +1946,11 @@ export class Game3D {
     }
   }
 
-  // Extração por drones (Lucas 2026-12-18): pátio no último círculo da
-  // Safe Zone (disco + anel + feixe de luz na cor do mundo) e um drone
-  // leve por operativo em canal — desce, engata e sobe com ele (dronePose
-  // pura). Poucos meshes, sem textura: Low leve.
+  // Extração (Lucas 2026-12-18; Apache em Arukheea 2026-12-26): pátio no
+  // último círculo da Safe Zone (disco + anel + feixe de luz na cor do
+  // mundo) e um veículo por operativo em canal — drone nos outros mundos,
+  // Apache forjado em Arukheea (zone.vehicle, SSOT em extraction3d) —
+  // desce, engata no guincho e sobe com ele (pose pura por veículo).
   syncExtraction() {
     const ext = this.sim.extraction;
     // A bandeira KR é marco permanente do pátio (Lucas: "quero uma bandeira
@@ -2010,40 +2013,91 @@ export class Game3D {
       this.audio?.droneRotor?.({ on: false });
       return;
     }
+    // Veículo lido da zona (SSOT): Arukheea = Apache, demais = drone.
+    // Em Arukheea o canal NUNCA instancia drone; nos outros mundos o
+    // Apache nunca aparece. Regra/canal idênticos nos dois veículos.
+    const vehicle = zone.vehicle ?? extractionZoneFor(this.scenario).vehicle;
+    if (vehicle === 'apache' && !this._apacheGlbPromise) {
+      // Pré-carrega o GLB quando a fase abre (janela de 150 s cobre o
+      // pouso); o canal nunca espera asset — fallback procedural entra
+      // na hora e o clone substitui quando pousar. Falha = fallback fica.
+      this._apacheGlbPromise = loadGltfModel(APACHE_MODEL).then((model) => {
+        this._apacheGlbModel = model ?? null;
+        if (model) {
+          for (const e of this.extractionDrones.values()) {
+            if (e.vehicle === 'apache') e.applyGlbModel(cloneModel(model), APACHE_TARGET_LENGTH);
+          }
+        }
+        return model;
+      }).catch(() => null);
+    }
     const actors = [this.sim.player, ...(this.sim.bots ?? [])];
+    const channeling = actors.filter((a) => a && a.extractT > 0 && !a.extractedOut);
+    // Teto de Apaches visíveis simultâneos (G100): os mais próximos do
+    // jogador mostram a aeronave; além do teto, cabo/cinta/downwash
+    // seguem e o canal não muda. Drone não tem teto (leve).
+    let visibleIds = null;
+    if (vehicle === 'apache') {
+      const cap = this.quality === 'low' ? APACHE_VISUAL.maxVisibleLow : APACHE_VISUAL.maxVisible;
+      const px = this.sim.player?.x ?? 0, pz = this.sim.player?.z ?? 0;
+      visibleIds = new Set([...channeling]
+        .sort((m, n) => Math.hypot(m.x - px, m.z - pz) - Math.hypot(n.x - px, n.z - pz))
+        .slice(0, cap).map((a) => a.id));
+    }
     const seen = new Set();
     const tNow = performance.now() / 1000;
     const dtFrame = Math.min(0.05, Math.max(0.001, tNow - (this._droneT ?? tNow)));
     this._droneT = tNow;
-    let nearest = null; // drone mais próximo do ouvinte p/ o som de rotor
-    for (const a of actors) {
-      if (!a || !(a.extractT > 0) || a.extractedOut) continue;
+    let nearest = null; // veículo mais próximo do ouvinte p/ o som de rotor
+    for (const a of channeling) {
       seen.add(a.id);
       let entry = this.extractionDrones.get(a.id);
+      if (entry && entry.vehicle !== vehicle) {
+        this.scene.remove(entry.group);
+        this.extractionDrones.delete(a.id);
+        entry = null;
+      }
       if (!entry) {
-        entry = buildExtractionDrone(THREE, {
-          accent: '#e86a17', // laranja SAR — não a cor neon do mundo
-          low: this.quality === 'low',
-        });
+        entry = vehicle === 'apache'
+          ? buildExtractionApache(THREE, { low: this.quality === 'low' })
+          : buildExtractionDrone(THREE, {
+            accent: '#e86a17', // laranja SAR — não a cor neon do mundo
+            low: this.quality === 'low',
+          });
+        entry.vehicle = vehicle;
+        if (vehicle === 'apache' && this._apacheGlbModel) {
+          entry.applyGlbModel(cloneModel(this._apacheGlbModel), APACHE_TARGET_LENGTH);
+        }
         propagateNoCull(entry.group);
         this.scene.add(entry.group);
         this.extractionDrones.set(a.id, entry);
       }
-      const pose = dronePose((a.extractT ?? 0) / EXTRACTION.channelSeconds);
+      if (vehicle === 'apache') entry.setAircraftVisible(visibleIds.has(a.id));
+      const progress = (a.extractT ?? 0) / EXTRACTION.channelSeconds;
+      const pose = vehicle === 'apache' ? apachePose(progress) : dronePose(progress);
       const drone = entry.group;
       // Paira sobre o operativo com correção de posição (balanço pequeno),
       // nariz na direção dele e inclinação de frenagem/correção — NUNCA
       // girando no próprio eixo como disco voador (veredito 2026-12-22).
-      drone.position.set(a.x + pose.swayX * 0.35, (a.y ?? 0) + pose.droneY, a.z + pose.swayZ * 0.35);
-      drone.rotation.set(pose.tiltX, (a.yaw ?? 0) + Math.PI, pose.tiltZ);
-      entry.update(pose, tNow, dtFrame);
+      // Apache (frente +Z): na saída acelera pra frente subindo (forward);
+      // drone (nariz -Z): yaw+PI. Sem colisor em voo nos dois casos.
+      const yaw = a.yaw ?? 0;
+      const fwd = pose.forward ?? 0;
+      drone.position.set(
+        a.x + pose.swayX * 0.35 + Math.sin(yaw) * fwd,
+        (a.y ?? 0) + (pose.vehicleY ?? pose.droneY),
+        a.z + pose.swayZ * 0.35 + Math.cos(yaw) * fwd,
+      );
+      drone.rotation.set(pose.tiltX, vehicle === 'apache' ? yaw : yaw + Math.PI, pose.tiltZ);
+      entry.update(fwd ? { ...pose, hookBack: fwd * 0.08 } : pose, tNow, dtFrame);
       // Operativo: pendurado na cinta com balanço atrasado e peso; braços
       // erguidos segurando a cinta, pernas soltas balançando.
       const op = a.id === 'player' || a === this.sim.player ? this.playerOp : this.botOps.get(a.id)?.op;
       if (op?.group && pose.harnessK > 0) {
         op.group.position.y = (a.y ?? 0) + pose.actorLift;
-        op.group.position.x = a.x + pose.actorSwayX;
-        op.group.position.z = a.z + pose.actorSwayZ;
+        // na saída do Apache o operativo vai junto, atrasando 8% (pêndulo)
+        op.group.position.x = a.x + pose.actorSwayX + Math.sin(yaw) * fwd * 0.92;
+        op.group.position.z = a.z + pose.actorSwayZ + Math.cos(yaw) * fwd * 0.92;
         op.group.rotation.z = pose.actorSwayX * 0.16;
         op.group.rotation.x = -pose.actorSwayZ * 0.12;
         const parts = op.parts;
@@ -2068,18 +2122,19 @@ export class Game3D {
       const dist = cam ? Math.hypot(drone.position.x - cam.x, drone.position.y - cam.y, drone.position.z - cam.z) : 0;
       if (!nearest || dist < nearest.dist) {
         // pan pela projeção no eixo direito do ouvinte (yaw do jogador)
-        const yaw = this.sim.player?.yaw ?? 0;
+        const pyaw = this.sim.player?.yaw ?? 0;
         const dx = drone.position.x - (this.sim.player?.x ?? 0);
         const dz = drone.position.z - (this.sim.player?.z ?? 0);
-        const pan = Math.max(-1, Math.min(1, (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(8, dist)));
+        const pan = Math.max(-1, Math.min(1, (dx * Math.cos(pyaw) - dz * Math.sin(pyaw)) / Math.max(8, dist)));
         nearest = { dist, pan, load: pose.rotor };
       }
     }
     for (const [id, d] of this.extractionDrones) {
       if (!seen.has(id)) { this.scene.remove(d.group ?? d); this.extractionDrones.delete(id); }
     }
-    // Som de rotor ancorado no drone real mais próximo (distância/pan/carga).
-    if (nearest) this.audio?.droneRotor?.({ on: true, distance: nearest.dist, pan: nearest.pan, load: nearest.load });
+    // Som de rotor ancorado no veículo real mais próximo (distância/pan/
+    // carga/veículo — Apache pesado e longe, drone leve e perto).
+    if (nearest) this.audio?.droneRotor?.({ on: true, distance: nearest.dist, pan: nearest.pan, load: nearest.load, vehicle });
     else this.audio?.droneRotor?.({ on: false });
   }
 
