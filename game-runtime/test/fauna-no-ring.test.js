@@ -75,8 +75,8 @@ test('fauna no ring: presença mínima dentro do anel por fase/mundo (Low)', () 
         targets: [{ id: 'p', x: px, z: pz, noise: 1, posture: 'stand', concealment: 0 }],
       });
       // meio de cada fase (60 s após a transição): migração já assentou
-      const phaseT = (t * (sched.at(-1).endAt / total)) % (sched[0].seconds);
-      if (ph.index >= 2 && phaseT >= sched[0].seconds / 2 && !checks.has(ph.index)) {
+      const elapsed = t * (sched.at(-1).endAt / total);
+      if (ph.index >= 2 && elapsed >= sched[ph.index].startAt + sched[ph.index].seconds / 2 && !checks.has(ph.index)) {
         checks.set(ph.index, {
           visual: brains.filter((b) => Math.hypot(b.x - ring.x, b.z - ring.z) <= ring.radius).length,
           visualTotal: brains.length,
