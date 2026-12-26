@@ -433,7 +433,7 @@ test("Guildas legado G100: sessão nasce no cartão e fundador vira Alto Líder"
   await expect(page.locator(".qg-title")).toHaveText("KHAOS RUN - QG", { timeout: 30_000 });
   await domClick(page, ".qg-guild-pos");
   await expect(page.locator("#guildSyncCard")).toBeVisible();
-  await expect(page.locator("#guildTopOccupant")).toContainText("Aguardando sincronização");
+  await expect(page.locator("#guildTopOccupant")).toContainText("Sem sessão do servidor — confirme para sincronizar");
   // Lucas 2026-12-25: sem senha — botão Confirmar, já logado.
   await expect(page.locator("#guildSyncPassword")).toHaveCount(0);
   await expect(page.locator("#guildSyncBtn")).toHaveText("CONFIRMAR");

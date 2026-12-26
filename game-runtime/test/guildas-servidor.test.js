@@ -128,6 +128,73 @@ test('guildas servidor: sucessão por inatividade maior que 3 dias', async () =>
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+test('guildas servidor: repara líder ausente apenas pelo createdBy inequívoco', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kr-guild-repair-'));
+  const file = path.join(dir, 'g.json');
+  const now = 1_000_000_000;
+  const state = {
+    v: 1,
+    users: {
+      founder: { id: 'founder', name: 'Fundador', email: 'fundador@kr.gg', xp: 0, lastActiveAt: 10 },
+      gestor: { id: 'gestor', name: 'Gestor', email: 'gestor@kr.gg', xp: 0, lastActiveAt: now },
+      outsider: { id: 'outsider', name: 'Leitor', email: 'leitor@kr.gg', xp: 0, lastActiveAt: now },
+    },
+    xpKeys: {},
+    guilds: {
+      legacy: {
+        id: 'legacy', name: 'Legada', profile: 'mista', banner: 'estandarte-fundador',
+        createdAt: 1, createdBy: 'founder', leaderSince: 7,
+        trenches: { open: true, minXp: 0 }, allies: [], chat: [], mural: [],
+        members: [
+          { userId: 'founder', name: 'Fundador', role: 'membro', joinedAt: 1, lastActiveAt: 10 },
+          { userId: 'gestor', name: 'Gestor', role: 'gestor', joinedAt: 2, lastActiveAt: now },
+        ],
+      },
+      noFounder: {
+        id: 'noFounder', name: 'Sem Criador', profile: 'mista', banner: 'estandarte-fundador',
+        createdAt: 1, createdBy: 'someone-else', leaderSince: 1,
+        trenches: { open: true, minXp: 0 }, allies: [], chat: [], mural: [],
+        members: [{ userId: 'gestor', name: 'Gestor', role: 'membro', joinedAt: 1, lastActiveAt: now }],
+      },
+      multipleLeaders: {
+        id: 'multipleLeaders', name: 'Dupla', profile: 'mista', banner: 'estandarte-fundador',
+        createdAt: 1, createdBy: 'founder', leaderSince: 1,
+        trenches: { open: true, minXp: 0 }, allies: [], chat: [], mural: [],
+        members: [
+          { userId: 'founder', name: 'Fundador', role: 'alto-lider', joinedAt: 1, lastActiveAt: now },
+          { userId: 'gestor', name: 'Gestor', role: 'alto-lider', joinedAt: 2, lastActiveAt: now },
+        ],
+      },
+      validLeader: {
+        id: 'validLeader', name: 'Líder Atual', profile: 'mista', banner: 'estandarte-fundador',
+        createdAt: 1, createdBy: 'founder', leaderSince: 9, succession: { reason: 'manual', at: 8 },
+        trenches: { open: true, minXp: 0 }, allies: [], chat: [], mural: [],
+        members: [
+          { userId: 'founder', name: 'Fundador', role: 'membro', joinedAt: 1, lastActiveAt: now },
+          { userId: 'gestor', name: 'Gestor', role: 'alto-lider', joinedAt: 2, lastActiveAt: now },
+        ],
+      },
+    },
+  };
+  fs.writeFileSync(file, JSON.stringify(state));
+  const svc = new GuildService({ store: new JsonGuildStore(file), now: () => now });
+  const me = await svc.me({ sub: 'founder', username: 'fundador@kr.gg', name: 'Fundador' });
+  assert.equal(me.guild.myRole, 'alto-lider');
+  assert.equal(me.guild.leader.name, 'Fundador');
+  const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.equal(saved.guilds.legacy.members[0].role, 'alto-lider');
+  assert.equal(saved.guilds.legacy.leaderSince, 7, 'não inventa data de nomeação');
+  assert.equal(saved.guilds.legacy.succession, undefined, 'reparo não é sucessão');
+  assert.equal(saved.guilds.noFounder.members[0].role, 'membro', 'não escolhe sucessor sem criador presente');
+  assert.deepEqual(saved.guilds.multipleLeaders.members.map((m) => m.role), ['alto-lider', 'alto-lider']);
+  assert.equal(saved.guilds.validLeader.members[0].role, 'membro', 'não restaura fundador sobre líder válido');
+  assert.equal(saved.guilds.validLeader.members[1].role, 'alto-lider');
+  assert.deepEqual(saved.guilds.validLeader.succession, { reason: 'manual', at: 8 });
+  const repairedAgain = await svc.me({ sub: 'founder', username: 'fundador@kr.gg', name: 'Fundador' });
+  assert.equal(repairedAgain.guild.leader.name, 'Fundador', 'reparo é idempotente');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 test('guildas servidor: Confirmar sem senha vincula aparelho e fundador é Alto Líder', async (t) => {
   // Lucas 2026-12-25: já logado no aparelho, botão Confirmar — sem
   // senha. Conta local legada (guilda "membro" sem perfil) confirma,
