@@ -10,6 +10,33 @@ A suíte `tests/integration/` usa o `DatabaseStorage` real e o pool Drizzle/`pg`
 - O pool é fechado ao fim do processo. O banco local deste Compose usa `tmpfs`, sem volume nomeado, e deve ser descartado após o teste.
 - Não copie a URL/credenciais de teste para staging ou produção.
 
+## Suítes oficiais que criam banco por suíte
+
+Além da suíte de integração acima, `npm test` e `npm run coverage:official` executam testes oficiais que derivam bancos com sufixo `_test` a partir de `TEST_DATABASE_URL`. A role da URL precisa ter o atributo PostgreSQL `CREATEDB`; uma role local comum sem esse atributo falha ao criar a primeira base isolada. O helper valida a permissão antes e informa como corrigi-la. Conceda-a somente a uma role de teste descartável, nunca à role de produção.
+
+Em um PostgreSQL local recém-instalado, como administrador do cluster, crie ou ajuste a role e a base de teste:
+
+```bash
+sudo -u postgres psql -v ON_ERROR_STOP=1 <<'SQL'
+DO $do$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'test') THEN
+    CREATE ROLE test LOGIN PASSWORD 'test_pw' CREATEDB;
+  ELSE
+    ALTER ROLE test WITH LOGIN PASSWORD 'test_pw' CREATEDB;
+  END IF;
+END
+$do$;
+SQL
+sudo -u postgres psql -v ON_ERROR_STOP=1 -tc "SELECT 1 FROM pg_database WHERE datname = 'khaaos_test'" | grep -q 1 || sudo -u postgres createdb --owner=test khaaos_test
+export TEST_DATABASE_URL='postgresql://test:test_pw@127.0.0.1:5432/khaaos_test'
+export DATABASE_URL="$TEST_DATABASE_URL"
+npm run db:migrate
+npm test
+```
+
+Se a role ou a base já existirem, os comandos são idempotentes quanto à existência; a senha fornecida é aplicada à role `test`. Remova a base e role quando não forem mais necessárias, após confirmar que pertencem a este ambiente de testes.
+
 ## Executar localmente com Docker Compose
 
 Na raiz do repositório:
