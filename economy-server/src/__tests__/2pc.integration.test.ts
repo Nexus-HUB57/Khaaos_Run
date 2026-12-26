@@ -3,12 +3,37 @@
 // Integration test — valida o protocolo 2PC completo (prepare → commit / abort)
 // ==============================================================================
 
+import { randomInt, randomUUID } from "node:crypto";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
-import { sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { app } from "../index.js";
 import { db } from "../db/index.js";
 import { KHAADOS_SCHEMA_DDL } from "../db/ddl.js";
+import { krcBalances, krcLedger, twoPcTransactions } from "../db/schema.js";
+
+async function createPreparedTransaction() {
+  const playerId = randomInt(1, 2_147_000_000);
+  const transactionId = randomUUID();
+  await db.insert(krcBalances).values({ playerId, balanceKrc: 1_000, lockedKrc: 0 });
+
+  const prepared = await request(app)
+    .post("/api/economy/2pc/prepare")
+    .send({
+      transactionId,
+      idempotencyKey: `atomicity-${randomUUID()}`,
+      amountKrc: 100,
+      playerId,
+    });
+  expect(prepared.status).toBe(200);
+  return { playerId, transactionId };
+}
+
+async function deleteTransactionFixture(playerId: number, transactionId: string) {
+  await db.delete(krcLedger).where(eq(krcLedger.transactionId, transactionId));
+  await db.delete(twoPcTransactions).where(eq(twoPcTransactions.transactionId, transactionId));
+  await db.delete(krcBalances).where(eq(krcBalances.playerId, playerId));
+}
 
 describe("2PC Protocol — Integration Tests", () => {
   const playerId = 9001;
@@ -61,6 +86,64 @@ describe("2PC Protocol — Integration Tests", () => {
 
       expect(res.status).toBe(404);
       expect(res.body.code).toBe("NOT_FOUND");
+    });
+
+    it("faz rollback de status e saldo se o insert do ledger falhar", async () => {
+      const { playerId, transactionId } = await createPreparedTransaction();
+      const testConstraint = "krc_ledger_commit_atomicity_test_unique";
+
+      try {
+        // Uma falha determinística depois das primeiras escritas deve reverter
+        // status e saldo junto com o restante da fase commit.
+        await db.execute(sql.raw(
+          `ALTER TABLE krc_ledger ADD CONSTRAINT ${testConstraint} UNIQUE (transaction_id, type)`,
+        ));
+        await db.insert(krcLedger).values({
+          transactionId,
+          playerId,
+          amountKrc: -100,
+          type: "commit",
+        });
+
+        const response = await request(app)
+          .post("/api/economy/2pc/commit")
+          .send({ transactionId, playerId });
+        expect(response.status).toBe(500);
+
+        const [transaction] = await db.select().from(twoPcTransactions)
+          .where(eq(twoPcTransactions.transactionId, transactionId));
+        const [balance] = await db.select().from(krcBalances)
+          .where(eq(krcBalances.playerId, playerId));
+        expect(transaction?.status).toBe("prepared");
+        expect(balance).toMatchObject({ balanceKrc: 1_000, lockedKrc: 100 });
+      } finally {
+        await db.execute(sql.raw(`ALTER TABLE krc_ledger DROP CONSTRAINT IF EXISTS ${testConstraint}`));
+        await deleteTransactionFixture(playerId, transactionId);
+      }
+    });
+
+    it("serializa commits concorrentes e registra apenas um débito", async () => {
+      const { playerId, transactionId } = await createPreparedTransaction();
+
+      try {
+        const commit = () => request(app)
+          .post("/api/economy/2pc/commit")
+          .send({ transactionId, playerId });
+        const responses = await Promise.all([commit(), commit()]);
+        expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
+
+        const [balance] = await db.select().from(krcBalances)
+          .where(eq(krcBalances.playerId, playerId));
+        const ledgerRows = await db.select().from(krcLedger)
+          .where(and(eq(krcLedger.transactionId, transactionId), eq(krcLedger.type, "commit")));
+        const [transaction] = await db.select().from(twoPcTransactions)
+          .where(eq(twoPcTransactions.transactionId, transactionId));
+        expect(balance).toMatchObject({ balanceKrc: 900, lockedKrc: 0 });
+        expect(ledgerRows).toHaveLength(1);
+        expect(transaction?.status).toBe("committed");
+      } finally {
+        await deleteTransactionFixture(playerId, transactionId);
+      }
     });
   });
 
