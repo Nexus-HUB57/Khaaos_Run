@@ -111,7 +111,9 @@ test('Barburhen draws · fusão ganhou os outros mundos (2026-12-19)', () => {
   // mundos estendeu a fusão aos cinco, cada um medido — contrato completo
   // em mundos-draws-static-merge.test.js.
   const { scene } = buildScene(555, 'Ckesalth', null, 'low');
-  assert.ok(scene.userData.staticMerge?.saved >= 500,
+  // 2026-12-25 (Validate 9 testes): bones funde na origem, então a fusão
+  // por célula corta menos (486 medido) e o total final cai (1090 draws).
+  assert.ok(scene.userData.staticMerge?.saved >= 460,
     'Ckesalth funde estático com corte medido');
 });
 
