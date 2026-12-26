@@ -11,7 +11,9 @@
       "derived_file": "docs/assets/world-references/cigkv-officer-village.png",
       "description": "vila abandonada de casas, rua de terra enlameada, poças, fachadas baixas e vegetação espontânea",
       "status": "referência visual fornecida pelo usuário; não asset final de produção",
-      "derivation": "recorte determinístico da área visual central da captura; arquivo original preservado no DOCX"
+      "derivation": "recorte determinístico da área visual central da captura; arquivo original preservado no DOCX",
+      "license": "não registrada (não inferir licença ou titularidade além do fornecimento pelo usuário)",
+      "production_status": "referência visual; não asset final; uso de produção sujeito à confirmação de direitos"
     },
     {
       "id": "cigkv-rainy-settlement",
@@ -21,7 +23,9 @@
       "derived_file": "docs/assets/world-references/cigkv-rainy-settlement.png",
       "description": "assentamento em terreno inclinado, estrada de lama, telhados baixos e vegetação periférica",
       "status": "referência visual fornecida pelo usuário; não asset final de produção",
-      "derivation": "recorte determinístico da área visual central da captura; arquivo original preservado no DOCX"
+      "derivation": "recorte determinístico da área visual central da captura; arquivo original preservado no DOCX",
+      "license": "não registrada (não inferir licença ou titularidade além do fornecimento pelo usuário)",
+      "production_status": "referência visual; não asset final; uso de produção sujeito à confirmação de direitos"
     },
     {
       "id": "barburhen-overgrown-ruins",
@@ -31,7 +35,9 @@
       "derived_file": "docs/assets/world-references/barburhen-overgrown-ruins.png",
       "description": "ruínas urbanas tomadas por vegetação, concreto envelhecido e copa contínua",
       "status": "referência visual fornecida pelo usuário; não asset final de produção",
-      "derivation": "recorte determinístico da área visual central da captura; arquivo original preservado no DOCX"
+      "derivation": "recorte determinístico da área visual central da captura; arquivo original preservado no DOCX",
+      "license": "não registrada (não inferir licença ou titularidade além do fornecimento pelo usuário)",
+      "production_status": "referência visual; não asset final; uso de produção sujeito à confirmação de direitos"
     },
     {
       "id": "priadus-ancient-ruins",
@@ -41,7 +47,9 @@
       "derived_file": "docs/assets/world-references/priadus-ancient-ruins.png",
       "description": "ruína antiga coberta por musgo, raízes e vegetação úmida",
       "status": "referência visual fornecida pelo usuário; não asset final de produção",
-      "derivation": "recorte determinístico da área visual central da captura; arquivo original preservado no DOCX"
+      "derivation": "recorte determinístico da área visual central da captura; arquivo original preservado no DOCX",
+      "license": "não registrada (não inferir licença ou titularidade além do fornecimento pelo usuário)",
+      "production_status": "referência visual; não asset final; uso de produção sujeito à confirmação de direitos"
     },
     {
       "id": "ckesalth-desert-settlement",
@@ -51,7 +59,9 @@
       "derived_file": "docs/assets/world-references/ckesalth-desert-settlement.png",
       "description": "assentamento árido compacto em vale desértico, sem mar no horizonte",
       "status": "referência visual fornecida pelo usuário; não asset final de produção",
-      "derivation": "recorte determinístico da área visual central da captura; arquivo original preservado no DOCX"
+      "derivation": "recorte determinístico da área visual central da captura; arquivo original preservado no DOCX",
+      "license": "não registrada (não inferir licença ou titularidade além do fornecimento pelo usuário)",
+      "production_status": "referência visual; não asset final; uso de produção sujeito à confirmação de direitos"
     },
     {
       "id": "arukheea-fortified-prison",
@@ -61,7 +71,9 @@
       "derived_file": "docs/assets/world-references/arukheea-fortified-prison.png",
       "description": "prisão monumental fortificada em pedra, torres e perímetro controlado",
       "status": "referência visual fornecida pelo usuário; não asset final de produção",
-      "derivation": "recorte determinístico da área visual central da captura; arquivo original preservado no DOCX"
+      "derivation": "recorte determinístico da área visual central da captura; arquivo original preservado no DOCX",
+      "license": "não registrada (não inferir licença ou titularidade além do fornecimento pelo usuário)",
+      "production_status": "referência visual; não asset final; uso de produção sujeito à confirmação de direitos"
     },
     {
       "id": "arukheea-coastal-fauna",
@@ -71,7 +83,321 @@
       "derived_file": "docs/assets/world-references/arukheea-coastal-fauna.png",
       "description": "gaivota costeira em voo, referência de escala e silhueta para fauna do litoral",
       "status": "referência visual fornecida pelo usuário; não asset final de produção",
-      "derivation": "recorte determinístico da área visual central da captura; arquivo original preservado no DOCX"
+      "derivation": "recorte determinístico da área visual central da captura; arquivo original preservado no DOCX",
+      "license": "não registrada (não inferir licença ou titularidade além do fornecimento pelo usuário)",
+      "production_status": "referência visual; não asset final; uso de produção sujeito à confirmação de direitos"
     }
-  ]
+  ],
+  "rights_and_status": {
+    "license": "não registrada; não presumir autorização de redistribuição/produção",
+    "provenance": "extraídas de KhaaosVille—Ref.Mundos.docx fornecido pelo usuário; arquivos derivados são recortes, não assets finais",
+    "production_status": "referência visual; aprovação/licença de produção pendente"
+  },
+  "pbr_assets": [
+    {
+      "file": "game-runtime/public/assets/textures/priadus/pitcher-leaf-albedo.jpg",
+      "surface": "pitcher-leaf",
+      "map_role": "base color",
+      "source": "tracked asset already present in repository at base afc413d2; original creator/source not documented",
+      "license": "não registrada",
+      "production_status": "runtime Three.js asset; Unreal import/cook not verified",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "format": "JPEG",
+      "channels": "RGB",
+      "sha256": "7d292ed2696e554bf85dfd6421812065ab6be46c002c972e57b40f553a0e11e6",
+      "orientation": "pitcher UV orientation; no runtime rotation",
+      "value_range": {
+        "R": [
+          24,
+          204
+        ],
+        "G": [
+          11,
+          191
+        ],
+        "B": [
+          0,
+          198
+        ]
+      }
+    },
+    {
+      "file": "game-runtime/public/assets/textures/priadus/pitcher-leaf-normal.png",
+      "surface": "pitcher-leaf",
+      "map_role": "tangent-space normal",
+      "source": "tracked asset already present in repository at base afc413d2; original creator/source not documented",
+      "license": "não registrada",
+      "production_status": "runtime Three.js asset; Unreal import/cook not verified",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "format": "PNG",
+      "channels": "RGB",
+      "sha256": "0d2eaed0f5e88a505dbc346189a72508591b58609f134a3ddc7af7b9eec5cf68",
+      "orientation": "pitcher UV orientation; no runtime rotation",
+      "value_range": {
+        "R": [
+          35,
+          226
+        ],
+        "G": [
+          32,
+          238
+        ],
+        "B": [
+          190,
+          255
+        ]
+      }
+    },
+    {
+      "file": "game-runtime/public/assets/textures/priadus/pitcher-leaf-roughness.png",
+      "surface": "pitcher-leaf",
+      "map_role": "roughness data",
+      "source": "tracked asset already present in repository at base afc413d2; original creator/source not documented",
+      "license": "não registrada",
+      "production_status": "runtime Three.js asset; Unreal import/cook not verified",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "format": "PNG",
+      "channels": "RGB",
+      "sha256": "889faf6ad9e0eccac76ee7edf0f6d892013c22f7b1541b7f4e6e89524ee22a1a",
+      "orientation": "pitcher UV orientation; no runtime rotation",
+      "value_range": {
+        "R": [
+          195,
+          222
+        ],
+        "G": [
+          195,
+          222
+        ],
+        "B": [
+          195,
+          222
+        ]
+      }
+    },
+    {
+      "file": "game-runtime/public/assets/textures/priadus/crocodile-scales-albedo.jpg",
+      "surface": "crocodile-scales",
+      "map_role": "base color",
+      "source": "tracked asset already present in repository at base afc413d2; original creator/source not documented",
+      "license": "não registrada",
+      "production_status": "runtime Three.js asset; Unreal import/cook not verified",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "format": "JPEG",
+      "channels": "RGB",
+      "sha256": "dc0ff916283368e8d20c56fe5ecb04692f7b188ccdd4444156da27ab0708fa4f",
+      "orientation": "crocodile-scales: texture rotated 90° at runtime so dorsal scale rows align with mesh V; pitcher-leaf: no runtime rotation",
+      "value_range": {
+        "R": [
+          11,
+          186
+        ],
+        "G": [
+          9,
+          173
+        ],
+        "B": [
+          0,
+          156
+        ]
+      }
+    },
+    {
+      "file": "game-runtime/public/assets/textures/priadus/crocodile-scales-normal.png",
+      "surface": "crocodile-scales",
+      "map_role": "tangent-space normal",
+      "source": "tracked asset already present in repository at base afc413d2; original creator/source not documented",
+      "license": "não registrada",
+      "production_status": "runtime Three.js asset; Unreal import/cook not verified",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "format": "PNG",
+      "channels": "RGB",
+      "sha256": "a41252579c489579eddc9de2960fadba0234332b4b6b38ca5e13c53ddeabb3aa",
+      "orientation": "crocodile-scales: texture rotated 90° at runtime so dorsal scale rows align with mesh V; pitcher-leaf: no runtime rotation",
+      "value_range": {
+        "R": [
+          21,
+          237
+        ],
+        "G": [
+          20,
+          237
+        ],
+        "B": [
+          190,
+          255
+        ]
+      }
+    },
+    {
+      "file": "game-runtime/public/assets/textures/priadus/crocodile-scales-roughness.png",
+      "surface": "crocodile-scales",
+      "map_role": "roughness data",
+      "source": "tracked asset already present in repository at base afc413d2; original creator/source not documented",
+      "license": "não registrada",
+      "production_status": "runtime Three.js asset; Unreal import/cook not verified",
+      "dimensions_px": [
+        512,
+        512
+      ],
+      "format": "PNG",
+      "channels": "RGB",
+      "sha256": "0e11f6efc00bf3d11d41a14e95d561654cacf3866d14402ec48d8c309c25efe4",
+      "orientation": "crocodile-scales: texture rotated 90° at runtime so dorsal scale rows align with mesh V; pitcher-leaf: no runtime rotation",
+      "value_range": {
+        "R": [
+          229,
+          249
+        ],
+        "G": [
+          229,
+          249
+        ],
+        "B": [
+          229,
+          249
+        ]
+      }
+    }
+  ],
+  "procedural_materials": {
+    "schema": "priadus-procedural-materials.v1",
+    "provenance": {
+      "source_files": [
+        "game-runtime/src/game3d/materials3d.js",
+        "game-runtime/src/game3d/priadusSwamp3d.js"
+      ],
+      "method": "mapas canvas procedurais, determinísticos, partilhados/cacheados por preset e gerados em runtime; dimensões 96×96",
+      "license": "derivado do código versionado do projeto; licença específica de produção não registrada neste manifesto",
+      "production_status": "integrado e validável no runtime Three.js; não é asset UE cozido; import/cook Unreal não verificado"
+    },
+    "integration_contract": {
+      "maps": [
+        "normalMap",
+        "roughnessMap"
+      ],
+      "roughness_map": "ligado ao MeshStandardMaterial.roughnessMap para os três perfis; o valor roughness do material continua a multiplicar o canal G do mapa no shading Three.js",
+      "shared_color_texture": "surfaceGrainTexture(priadus-swamp) nas famílias seca e molhada; cores por instância continuam por vertexColors",
+      "invariants": {
+        "placements": "preservados",
+        "counts": "preservadas por PRIADUS_SWAMP_COUNTS",
+        "colliders": "não alterados",
+        "instanced_meshes": "11 — um por família; água e esporos mantêm materiais separados"
+      }
+    },
+    "profiles": [
+      {
+        "id": "swamp-dry",
+        "category": "seca",
+        "preset_parameters": {
+          "repeat": 2.2,
+          "roughBase_nominal": 0.92,
+          "roughVar": 0.055,
+          "normalStrength": 0.18,
+          "cell": 14
+        },
+        "material_parameters": {
+          "roughness": 0.95,
+          "metalness": 0.02,
+          "flatShading": true,
+          "vertexColors": true
+        },
+        "maps": {
+          "normalMap": "swamp-dry procedural 96×96",
+          "roughnessMap": "swamp-dry procedural 96×96"
+        },
+        "families": [
+          "mossPad",
+          "fernTuft",
+          "mangroveSapling",
+          "skeletonCorpse",
+          "templeStone",
+          "walkwayPlank"
+        ],
+        "seed": "0x51a7",
+        "production_status": "ativo no runtime Three.js"
+      },
+      {
+        "id": "swamp-wet",
+        "category": "úmida / solo encharcado",
+        "preset_parameters": {
+          "repeat": 2.0,
+          "roughBase_nominal": 0.68,
+          "roughVar": 0.09,
+          "normalStrength": 0.12,
+          "cell": 16
+        },
+        "material_parameters": {
+          "roughness": 0.78,
+          "metalness": 0.02,
+          "flatShading": true,
+          "vertexColors": true
+        },
+        "maps": {
+          "normalMap": "swamp-wet procedural 96×96",
+          "roughnessMap": "swamp-wet procedural 96×96"
+        },
+        "families": [
+          "mudMound",
+          "rootCluster",
+          "fallenLog"
+        ],
+        "seed": "0x51a8",
+        "production_status": "ativo no runtime Three.js"
+      },
+      {
+        "id": "swamp-wet-water",
+        "category": "aquática / poças",
+        "preset_parameters": "reutiliza os mapas normal e roughness de swamp-wet",
+        "material_parameters": {
+          "roughness": 0.2,
+          "metalness": 0.08,
+          "transparent": true,
+          "opacity": 0.94,
+          "flatShading": true,
+          "vertexColors": true
+        },
+        "maps": {
+          "normalMap": "swamp-wet procedural 96×96",
+          "roughnessMap": "swamp-wet procedural 96×96",
+          "baseColor": "vertex colors da geometria escura; sem textura de albedo separada"
+        },
+        "families": [
+          "swampPuddle"
+        ],
+        "production_status": "ativo no runtime Three.js; material distinto, não adiciona InstancedMesh"
+      },
+      {
+        "id": "swamp-spore-emissive",
+        "category": "esporo/emissivo, fora dos perfis solo seco/molhado",
+        "material_parameters": {
+          "roughness": 0.55,
+          "metalness": 0.02,
+          "emissive": "#4a2a5c",
+          "emissiveIntensity": 0.55,
+          "flatShading": true,
+          "vertexColors": true
+        },
+        "families": [
+          "sporeSacCluster"
+        ],
+        "production_status": "ativo no runtime Three.js; família e material separados"
+      }
+    ]
+  }
 }
