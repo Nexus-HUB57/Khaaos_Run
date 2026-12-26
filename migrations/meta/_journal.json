@@ -127,6 +127,13 @@
       "when": 1794351392447,
       "tag": "0017_krc_real_money_compliance",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798292401333,
+      "tag": "0018_cie_outbox_worker_leases",
+      "breakpoints": true
     }
   ]
 }
