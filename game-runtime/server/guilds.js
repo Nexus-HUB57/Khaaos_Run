@@ -126,7 +126,25 @@ export class GuildService {
   // volta depois do prazo encontra a sucessão já feita.
   #succession(state, at) {
     for (const guild of Object.values(state.guilds)) {
-      const leader = guild.members.find((m) => m.role === 'alto-lider');
+      const leaders = guild.members.filter((m) => m.role === 'alto-lider');
+      // Repara apenas o caso inequívoco: não existe Alto Líder e o
+      // createdBy ainda identifica exatamente um membro desta guilda.
+      // Nunca desfaz uma liderança válida nem inventa sucessor quando
+      // os dados de autoria/membros são ambíguos.
+      if (leaders.length === 0) {
+        const founders = guild.members.filter((m) => m.userId === guild.createdBy);
+        if (founders.length !== 1) continue;
+        const founder = founders[0];
+        founder.role = 'alto-lider';
+        if (!Number.isFinite(guild.leaderSince)) guild.leaderSince = at;
+        // A sucessão por inatividade é avaliada em uma próxima operação;
+        // uma leitura que acabou de reparar não deve desfazer o reparo.
+        continue;
+      }
+      // Mais de um Alto Líder é uma anomalia distinta e exige reparo
+      // explícito; escolher/rebaixar alguém automaticamente seria inseguro.
+      if (leaders.length !== 1) continue;
+      const leader = leaders[0];
       if (!leader || at - leader.lastActiveAt <= INACTIVITY_MS || guild.members.length < 2) continue;
       const heir = COMMAND_ROLES.map((r) => guild.members.find((m) => m.role === r)).find(Boolean)
         || [...guild.members].filter((m) => m !== leader).sort((a, b) => a.joinedAt - b.joinedAt)[0];
