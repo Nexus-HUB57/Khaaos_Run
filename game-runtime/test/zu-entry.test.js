@@ -48,8 +48,8 @@ test('ZU entry: Barburhen e Priadus entram de trem (decisão 09-12 — portal ap
 
 // Comboio — Ckesalth e Arukheea deixam o portal: o esquadrão chega em 5
 // caminhões de guerra (zu_convoy_v1), com o mesmo relógio do trem.
-test('ZU entry: Ckesalth e Arukheea entram de comboio (zu_convoy_v1)', () => {
-  for (const scenarioId of ['Ckesalth', 'Arukheea']) {
+test('ZU entry: Ckesalth entra de comboio (zu_convoy_v1)', () => {
+  for (const scenarioId of ['Ckesalth']) {
     const sim = new KhaaosSim3D({ seed: 'ZU-ENTRY-CONVOY', botCount: 0, scenarioId });
     sim.start('belt');
     const ingress = sim.events.find((event) => event.type === 'zuIngress');
@@ -63,6 +63,19 @@ test('ZU entry: Ckesalth e Arukheea entram de comboio (zu_convoy_v1)', () => {
     assert.notEqual(sim.trainT, null, `${scenarioId}: relógio do transporte ativo`);
     assert.equal(sim.player.trainOnboard, true, `${scenarioId}: jogador a bordo`);
   }
+});
+
+test('ZU entry: Arukheea entra de desembarque naval (zu_landing_v1, 2026-12-26)', () => {
+  const sim = new KhaaosSim3D({ seed: 'ZU-ENTRY-LANDING', botCount: 0, scenarioId: 'Arukheea' });
+  sim.start('belt');
+  const ingress = sim.events.find((event) => event.type === 'zuIngress');
+  assert.equal(ingress.mode, 'landing');
+  assert.equal(ingress.vehicle, 'landing-craft');
+  assert.equal(ingress.craft, 10);
+  assert.equal(ingress.craftCapacity, 10);
+  assert.equal(ingress.lastCraftStopMs, 35800);
+  assert.equal(sim.player.trainOnboard, true, 'jogador a bordo da lancha');
+  assert.equal(sim.player.wagon, 0, 'jogador na lancha 0');
 });
 
 test('ZU entry online: Ckesalth emite relógio autoritativo do comboio', () => {

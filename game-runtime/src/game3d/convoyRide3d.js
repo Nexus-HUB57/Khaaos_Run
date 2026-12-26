@@ -1,5 +1,5 @@
 // Khaaos Run — COMBOIO DE CAMINHÕES DE GUERRA DO ZU: viagem a bordo
-// (visual + câmera) — Ckesalth e Arukheea.
+// (visual + câmera) — Ckesalth (Arukheea é desembarque naval desde 2026-12-26).
 //
 // Protocolo canônico de entrada dos Rings (SSOT src/shared/zuConvoy.js):
 //   EMBARQUE → EM ROTA (muretas fechadas) → MURETA ABERTA (salto opcional
@@ -60,11 +60,6 @@ import { zuEventStateAt } from '../shared/zuInterior.js';
 // 88 m cai nas colinas — o grupo acompanha o terreno (elevação + pitch),
 // senão os caminhões traseiros afundam (até 6 m no seed do reteste 10-12).
 import { terrainHeightAt } from './terrain3d.js';
-// Cota do deck da Ponte do Zu (Arukheea): o mar vive em y=0,30 (anel de
-// worldmarks) — deck em y≈0 nascia submerso no cruzamento (foto Lucas
-// 2026-12-26). Topo do deck a 0,42 m: acima da lâmina + ondulação, e o
-// comboio inteiro sobe junto (rodas sobre o deck, nunca flutuando).
-export const ZU_BRIDGE_DECK_TOP_Y = 0.42;
 
 const FLOOR_Y = ZU_CONVOY.BED_FLOOR_Y; // 1,35 — piso da carroceria
 const EYE_Y = 1.5;                     // altura do olhar dentro da carroceria
@@ -457,73 +452,13 @@ export class ConvoyRide {
       new THREE.BoxGeometry(stripLen, 0.02, 3.2),
       mat(this.dressing.dirt, { metal: 0, rough: 1 }),
     );
-    strip.position.set((this.route.x0 + this.route.x1) / 2, this.worldId === 'Arukheea' ? ZU_BRIDGE_DECK_TOP_Y + 0.01 : 0.02, (this.route.z0 + this.route.z1) / 2);
+    strip.position.set((this.route.x0 + this.route.x1) / 2, 0.02, (this.route.z0 + this.route.z1) / 2);
     strip.rotation.y = this.routeFrame.heading;
     strip.userData.noCamBlock = true;
     this._dirtStrip = strip;
     this.scene.add(strip);
-
-    // PONTE DO ZU — ARUKHEEA (cânone Lucas 2026-12-25): caminhões chegam
-    // à ilha POR PONTE assentada sob a rota inteira, nunca flutuando no
-    // mar. Deck/pilares/grades/torres/cabos em poucos draws; trecho
-    // central articulado despenca no evento acidente/bomba do ring
-    // (colisão/incêndio seguem encenados no comboio). Live action até a
-    // ilha é especificação separada — nenhum vídeo é inventado aqui.
-    if (this.worldId === 'Arukheea') {
-      const bridge = new THREE.Group();
-      bridge.name = 'zu-arukheea-bridge';
-      const deckMat = mat(0x4a4238, { metal: .35, rough: .8 });
-      const steelMat = mat(0x6b3a26, { metal: .65, rough: .55 });
-      const cableMat = mat(0x22262d, { metal: .7, rough: .45 });
-      const L = stripLen + 230; // cobre cauda da coluna (88 m atrás do líder) e partida
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(L, .55, 7.2), deckMat);
-      deck.position.y = -.3; deck.receiveShadow = true; bridge.add(deck);
-      for (const side of [-1, 1]) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(L, .18, .18), steelMat);
-        rail.position.set(0, .95, side * 3.45); bridge.add(rail);
-        const curb = new THREE.Mesh(new THREE.BoxGeometry(L, .5, .35), deckMat);
-        curb.position.set(0, .22, side * 3.45); bridge.add(curb);
-      }
-      for (let x = -L / 2 + 12; x < L / 2; x += 24) {
-        for (const side of [-1, 1]) {
-          const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.5, 14, 8), deckMat);
-          pillar.position.set(x, -7.4, side * 2.6); bridge.add(pillar);
-          const post = new THREE.Mesh(new THREE.BoxGeometry(.16, 1.1, .16), steelMat);
-          post.position.set(x, .55, side * 3.45); bridge.add(post);
-        }
-        const beam = new THREE.Mesh(new THREE.BoxGeometry(1.2, .8, 7.2), steelMat);
-        beam.position.set(x, -.95, 0); bridge.add(beam);
-      }
-      for (const tx of [-L / 4, L / 4]) {
-        for (const side of [-1, 1]) {
-          const tower = new THREE.Mesh(new THREE.BoxGeometry(.7, 15, .7), steelMat);
-          tower.position.set(tx, 7.2, side * 3.45); tower.castShadow = true; bridge.add(tower);
-        }
-        const cross = new THREE.Mesh(new THREE.BoxGeometry(.5, .5, 7.6), steelMat);
-        cross.position.set(tx, 13.8, 0); bridge.add(cross);
-        for (let i = -4; i <= 4; i++) {
-          if (!i) continue;
-          const cable = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, Math.hypot(i * 13, 13), 4), cableMat);
-          cable.position.set(tx + i * 6.5, 7.4, 3.45);
-          cable.rotation.z = Math.atan2(i * 13, 13);
-          bridge.add(cable);
-          const cable2 = cable.clone(); cable2.position.z = -3.45; bridge.add(cable2);
-        }
-      }
-      // trecho que despenca (atrás da coluna, evento acidente/bomba)
-      const drop = new THREE.Group(); drop.name = 'zu-bridge-drop-span';
-      const dropDeck = new THREE.Mesh(new THREE.BoxGeometry(22, .5, 7.2), steelMat);
-      dropDeck.position.set(-11, -.28, 0); drop.add(dropDeck);
-      drop.position.set(-stripLen / 2 + 28, 0, 0);
-      bridge.add(drop); this._bridgeDrop = drop;
-      bridge.position.set((this.route.x0 + this.route.x1) / 2, ZU_BRIDGE_DECK_TOP_Y + 0.02, (this.route.z0 + this.route.z1) / 2); // deck local topo -0,02 → cota 0,42
-      bridge.rotation.y = this.routeFrame.heading;
-      bridge.traverse((o) => { o.userData.noCamBlock = true; });
-      bridge.userData = { noCamBlock: true, zuBridge: true, deckTopY: ZU_BRIDGE_DECK_TOP_Y, routeLen: stripLen };
-      this._bridge = bridge;
-      this.scene.add(bridge);
-    }
-
+    // Ponte do Zu aposentada (Lucas 2026-12-26): Arukheea chega de
+    // desembarque naval (landingRide3d.js); comboio é só Ckesalth.
     g.traverse((o) => { o.userData.noCamBlock = true; });
     this._wheelIM = bucket.wheel; this._hubIM = bucket.hub;
     this._torsoIM = bucket.torso; this._headIM = bucket.head; this._helmetIM = bucket.helmet;
@@ -553,7 +488,7 @@ export class ConvoyRide {
     const hT = terrainHeightAt(pose.x - ux * 88, pose.z - uz * 88, this.worldId);
     this._terrainLift = hL;
     this._terrainPitch = -Math.atan2(hT - hL, 88);
-    this.group.position.set(pose.x, hL + (this.worldId === 'Arukheea' ? ZU_BRIDGE_DECK_TOP_Y : 0) + (this.bounceY ?? 0), pose.z); // Arukheea: rodas sobre o deck da ponte
+    this.group.position.set(pose.x, hL + (this.bounceY ?? 0), pose.z);
     this._qYaw.setFromAxisAngle(this._AXIS_Y, this.routeFrame.heading);
     this._qPitch.setFromAxisAngle(this._AXIS_Z, this._terrainPitch);
     this.group.quaternion.copy(this._qYaw).multiply(this._qPitch);
@@ -775,12 +710,6 @@ export class ConvoyRide {
     }
     // — TREMOR: acidente (solavanco na pista) sacode mais que o trem
     this.eventShake = state === 'active' ? ev.shake : (state === 'warn' ? 0.15 : 0);
-    if (this._bridgeDrop) {
-      const collapse = (ev.kind === 'acidente' || ev.kind === 'bomba')
-        ? (state === 'active' ? activeK : state === 'done' ? 1 : 0) : 0;
-      this._bridgeDrop.rotation.z = -collapse * .62;
-      this._bridgeDrop.position.y = -collapse * 5.5;
-    }
   }
 
   // Estado atual do evento do ring ('idle'|'warn'|'active'|'done') — o HUD
@@ -940,7 +869,6 @@ export class ConvoyRide {
       this._dirtStrip.material?.dispose?.();
       this._dirtStrip = null;
     }
-    if (this._bridge) { this.scene.remove(this._bridge); this._bridge.traverse((o)=>{o.geometry?.dispose?.(); o.material?.dispose?.();}); this._bridge=null; }
     this.group.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
       if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());

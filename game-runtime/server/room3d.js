@@ -53,7 +53,8 @@ import { TRAIN_INTRO_DURATION_MS } from '../src/shared/clock.js';
 // Task 53 — protocolo OFICIAL de entrada ZU: trem, portas, grace de 15 s e
 // trava de combate — SSOT compartilhada entre sim offline e autoridade online.
 import { ZU_TRAIN, COMBAT_UNLOCK_MS, LAST_WAGON_STOP_MS, zuTrainPhase, doorWindowOpen, wagonOfIndex, wagonSeatOfIndex, wagonStopMs, wagonJumpWindowOpen, trainRoute, safeJumpPose, platformSlotPose, combatUnlockEpoch, seedHashOf, faceCenterYaw, ZU_ACCIDENTS } from '../src/shared/zuTrain.js';
-import { ZU_CONVOY, LAST_TRUCK_STOP_MS, truckOfIndex, truckSeatOfIndex, truckStopMs, truckJumpWindowOpen, convoyDoorWindowOpen, safeConvoyJumpPose, convoySlotPose, convoyEventOf, ZU_CONVOY_ACCIDENTS } from '../src/shared/zuConvoy.js'; // Comboio de caminhões de guerra do Zu (Ckesalth/Arukheea) — mesmo protocolo do trem, outro veículo
+import { ZU_CONVOY, LAST_TRUCK_STOP_MS, truckOfIndex, truckSeatOfIndex, truckStopMs, truckJumpWindowOpen, convoyDoorWindowOpen, safeConvoyJumpPose, convoySlotPose, convoyEventOf, ZU_CONVOY_ACCIDENTS } from '../src/shared/zuConvoy.js'; // Comboio de caminhões (Ckesalth) — mesmo protocolo do trem, outro veículo
+import { ZU_LANDING, LAST_CRAFT_STOP_MS, craftOfIndex, craftSeatOfIndex, craftStopMs, craftJumpWindowOpen, landingDoorWindowOpen, safeLandingJumpPose, landingSlotPose, ZU_LANDING_ACCIDENTS } from '../src/shared/zuLanding.js'; // Desembarque naval (Arukheea) — 10 lanchas × 10
 import { ZU_ARMORY, armoryLootInstances, armoryActivate } from '../src/shared/zuArmory.js';
 import { zuCounterplayFor, zuCounterplayWindowOpen, zuEventDamageFor } from '../src/shared/zuInterior.js'; // evento/counterplay legados consumidos pelo cliente
 // Compatibilidade de replay: o orquestrador encapsula o mesmo stream de drawZuEvent(this.seed)
@@ -632,6 +633,21 @@ export class MatchRoom3D {
         this.zuOccurrencePlan = createZuOccurrencePlan({ seed: this.seed, worldId: this.scenario.id, vehicle: 'truck', arrivalAtMs: ZU_CONVOY.ARRIVAL_MS });
         this.zuEvent = eventForZuOccurrence(this.zuOccurrencePlan);
         this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
+      } else if (this.zuIngress.mode === 'landing') {
+        // Desembarque naval (Arukheea): 10 lanchas × 10, duas ondas,
+        // encalhe em leque, rampa de proa. `wagon` = lancha (0..9).
+        this.trainStartedAtEpoch = Date.now();
+        this.combatLockedUntil = combatUnlockEpoch(this.trainStartedAtEpoch);
+        this.trainRoutePts = trainRoute(this.world.playerSpawn, seedHashOf(this.seed));
+        let zuIdx = 0;
+        for (const h of this.humans.values()) { h.wagon = craftOfIndex(zuIdx); h.zuSeat = craftSeatOfIndex(zuIdx); h.zuShieldT = 0; zuIdx++; }
+        for (const b of this.bots) { b.wagon = craftOfIndex(zuIdx); b.zuSeat = craftSeatOfIndex(zuIdx); b.zuShieldT = 0; zuIdx++; }
+        this.lastWagonArrived = -1;
+        for (const h of this.humans.values()) { h.trainOnboard = true; h.zuBelt = false; h.zuGasMask = false; }
+        for (const b of this.bots) b.trainOnboard = true;
+        this.zuOccurrencePlan = createZuOccurrencePlan({ seed: this.seed, worldId: this.scenario.id, vehicle: 'landing-craft', arrivalAtMs: ZU_LANDING.ARRIVAL_MS });
+        this.zuEvent = eventForZuOccurrence(this.zuOccurrencePlan);
+        this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
       }
       this.#emitAll('zuIngress', {
         protocol: this.zuIngress.eventProtocol,
@@ -669,13 +685,22 @@ export class MatchRoom3D {
           // Evento sorteado deste ring (textos do comboio)
           zuEvent: this.zuEvent,
         } : {}),
+        ...(this.zuIngress.mode === 'landing' ? {
+          doorOpenAtMs: ZU_LANDING.DOOR_OPEN_MS,
+          arrivalAtMs: ZU_LANDING.ARRIVAL_MS,
+          graceS: ZU_LANDING.GRACE_S,
+          combatLockedUntil: this.combatLockedUntil,
+          craft: ZU_LANDING.CRAFT, craftCapacity: ZU_LANDING.CRAFT_CAPACITY,
+          waves: ZU_LANDING.WAVES, lastCraftStopMs: LAST_CRAFT_STOP_MS,
+          zuEvent: this.zuEvent,
+        } : {}),
       });
     }
     // Fase 12 — anúncio AUTORITATIVO do trem do ZU: startedAt é o relógio do
     // SERVIDOR; cada cliente reconstrói o mesmo frame da cinemática via offset
     // de relógio (ping/pong). Vai no matchStart e no snapshot (reconexão/late
     // join decidem tocar ou pular pelo elapsed).
-    this.trainAnnounce = { startedAt: Date.now(), durationMs: TRAIN_INTRO_DURATION_MS, mode: this.zuIngress.mode, ...(this.combatLockedUntil ? { doorOpenAtMs: ZU_TRAIN.DOOR_OPEN_MS, arrivalAtMs: ZU_TRAIN.ARRIVAL_MS, graceS: ZU_TRAIN.GRACE_S, combatLockedUntil: this.combatLockedUntil, wagons: ZU_TRAIN.WAGONS, wagonCapacity: ZU_TRAIN.WAGON_CAPACITY, wagonGapMs: ZU_TRAIN.WAGON_GAP_MS, lastWagonStopMs: LAST_WAGON_STOP_MS, ...(this.zuIngress.mode === 'convoy' ? { trucks: ZU_CONVOY.TRUCKS, truckCapacity: ZU_CONVOY.TRUCK_CAPACITY, truckGapMs: ZU_CONVOY.TRUCK_GAP_MS, lastTruckStopMs: LAST_TRUCK_STOP_MS } : {}) } : {}) };
+    this.trainAnnounce = { startedAt: Date.now(), durationMs: TRAIN_INTRO_DURATION_MS, mode: this.zuIngress.mode, ...(this.combatLockedUntil ? { doorOpenAtMs: ZU_TRAIN.DOOR_OPEN_MS, arrivalAtMs: ZU_TRAIN.ARRIVAL_MS, graceS: ZU_TRAIN.GRACE_S, combatLockedUntil: this.combatLockedUntil, wagons: ZU_TRAIN.WAGONS, wagonCapacity: ZU_TRAIN.WAGON_CAPACITY, wagonGapMs: ZU_TRAIN.WAGON_GAP_MS, lastWagonStopMs: LAST_WAGON_STOP_MS, ...(this.zuIngress.mode === 'convoy' ? { trucks: ZU_CONVOY.TRUCKS, truckCapacity: ZU_CONVOY.TRUCK_CAPACITY, truckGapMs: ZU_CONVOY.TRUCK_GAP_MS, lastTruckStopMs: LAST_TRUCK_STOP_MS } : {}), ...(this.zuIngress.mode === 'landing' ? { craft: ZU_LANDING.CRAFT, craftCapacity: ZU_LANDING.CRAFT_CAPACITY, waves: ZU_LANDING.WAVES, lastCraftStopMs: LAST_CRAFT_STOP_MS } : {}) } : {}) };
     for (const [pid, a] of this.humans) this.#emitTo(pid, 'matchStart', { seed: this.seed, entry, entryProtocol: this.entryProtocol, bots: this.bots.length, train: this.trainAnnounce });
     this.#emitAll('pulse', { pulse: 0, target: this.ring.target });
     this.lastActivity = Date.now();
@@ -2498,6 +2523,7 @@ export class MatchRoom3D {
   #stepTrainProtocol(dt = 1 / 20) {
     const elapsedMs = this.#trainElapsedMs();
     const convoy = this.zuIngress.mode === 'convoy';
+    const landing = this.zuIngress.mode === 'landing';
     // Evento aleatório do Zu por ring (convoyEventOf — mesmo sorteio do
     // trem, textos do comboio): aviso 1,2 s antes, disparo no atMs, dano
     // LEVE (≤10 VL) só a quem está A BORDO; quem saltou antes escapa.
@@ -2527,21 +2553,21 @@ export class MatchRoom3D {
         }
       }
     }
-    const windowOpen = convoy ? convoyDoorWindowOpen(elapsedMs) : doorWindowOpen(elapsedMs);
+    const windowOpen = landing ? landingDoorWindowOpen(elapsedMs) : convoy ? convoyDoorWindowOpen(elapsedMs) : doorWindowOpen(elapsedMs);
     if (windowOpen) {
       for (let i = 0; i < this.bots.length; i++) {
         const b = this.bots[i];
         if (!b.alive || !b.trainOnboard || (i % 3) !== 0) continue;
         const jumpAt = ZU_TRAIN.DOOR_OPEN_MS + ((i * 431) % 2400);
-        const ownWindowOpen = convoy ? truckJumpWindowOpen(elapsedMs, b.wagon ?? 0) : wagonJumpWindowOpen(elapsedMs, b.wagon ?? 0);
+        const ownWindowOpen = landing ? craftJumpWindowOpen(elapsedMs, b.wagon ?? 0) : convoy ? truckJumpWindowOpen(elapsedMs, b.wagon ?? 0) : wagonJumpWindowOpen(elapsedMs, b.wagon ?? 0);
         if (elapsedMs >= jumpAt && ownWindowOpen) this.#applyDoorJump(b, elapsedMs);
       }
     }
     // Task 68 — vagões/caminhões chegam a cada 5 s: quem estiver a bordo do
     // veículo w é OBRIGADO a desembarcar (slots determinísticos) e recebe o
     // escudo de pouso (15 s). trainArrived = ÚLTIMO veículo (compat Task 53).
-    const vehicleCount = convoy ? ZU_CONVOY.TRUCKS : ZU_TRAIN.WAGONS;
-    const vehicleStopMs = (w) => (convoy ? truckStopMs(w) : wagonStopMs(w));
+    const vehicleCount = landing ? ZU_LANDING.CRAFT : convoy ? ZU_CONVOY.TRUCKS : ZU_TRAIN.WAGONS;
+    const vehicleStopMs = (w) => (landing ? craftStopMs(w) : convoy ? truckStopMs(w) : wagonStopMs(w));
     while (this.lastWagonArrived + 1 < vehicleCount && elapsedMs >= vehicleStopMs(this.lastWagonArrived + 1)) {
       const w = ++this.lastWagonArrived;
       let disembarked = 0;
@@ -2549,11 +2575,14 @@ export class MatchRoom3D {
         if (!a.alive || !a.trainOnboard || (a.wagon ?? 0) !== w) continue;
         // Reteste 09-12 — paridade com a sim: os bots desembarcam com folga
         // de 35 m ao longo da rota; o humano fica no slot canônico.
-        const slot = convoy
-          ? convoySlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0,
+        const slot = landing
+          ? landingSlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0,
             a.isBot ? ZU_TRAIN.PLATFORM_BOT_CLEARANCE_M : 0)
-          : platformSlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0,
-            a.isBot ? ZU_TRAIN.PLATFORM_BOT_CLEARANCE_M : 0);
+          : convoy
+            ? convoySlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0,
+              a.isBot ? ZU_TRAIN.PLATFORM_BOT_CLEARANCE_M : 0)
+            : platformSlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0,
+              a.isBot ? ZU_TRAIN.PLATFORM_BOT_CLEARANCE_M : 0);
         a.x = slot.x; a.z = slot.z; a.y = slot.y; a.yaw = slot.yaw;
         a.vy = 0; a.onGround = true; a.dropPhase = null;
         a.trainOnboard = false;
@@ -2599,16 +2628,22 @@ export class MatchRoom3D {
   #applyDoorJump(actor, elapsedMs) {
     if (!actor.alive || !actor.trainOnboard || !this.trainRoutePts) return false;
     const convoy = this.zuIngress.mode === 'convoy';
-    if (convoy) {
+    const landing = this.zuIngress.mode === 'landing';
+    if (landing) {
+      if (!landingDoorWindowOpen(elapsedMs)) return false;
+      if (!craftJumpWindowOpen(elapsedMs, actor.wagon ?? 0)) return false;
+    } else if (convoy) {
       if (!convoyDoorWindowOpen(elapsedMs)) return false;
       if (!truckJumpWindowOpen(elapsedMs, actor.wagon ?? 0)) return false; // caminhão parou → desembarque obrigatório
     } else {
       if (!doorWindowOpen(elapsedMs)) return false;
       if (!wagonJumpWindowOpen(elapsedMs, actor.wagon ?? 0)) return false; // vagão parou → desembarque obrigatório
     }
-    const pose = convoy
-      ? safeConvoyJumpPose(elapsedMs, this.trainRoutePts, actor.wagon ?? 0, this.jumpSafeRadius)
-      : safeJumpPose(elapsedMs, this.trainRoutePts, actor.wagon ?? 0, this.jumpSafeRadius); // Fase 12.2: paridade com a sim (era default 155 m)
+    const pose = landing
+      ? safeLandingJumpPose(elapsedMs, this.trainRoutePts, actor.wagon ?? 0, this.jumpSafeRadius)
+      : convoy
+        ? safeConvoyJumpPose(elapsedMs, this.trainRoutePts, actor.wagon ?? 0, this.jumpSafeRadius)
+        : safeJumpPose(elapsedMs, this.trainRoutePts, actor.wagon ?? 0, this.jumpSafeRadius); // Fase 12.2: paridade com a sim (era default 155 m)
     actor.x = pose.x; actor.z = pose.z; actor.y = pose.y; actor.yaw = pose.yaw;
     actor.vy = 0; actor.onGround = false; actor.dropPhase = 'chute';
     actor.trainOnboard = false;
@@ -2616,7 +2651,7 @@ export class MatchRoom3D {
     // Reteste 09-12 — paridade com a sim: rearma a proteção de spawn do
     // HUMANO no salto de porta (o desbloqueio global já passou).
     if (!actor.isBot) this.spawnProtectUntil = Date.now() + SPAWN_PROTECTION.seconds * 1000;
-    const prevented = convoy ? ZU_CONVOY_ACCIDENTS : ZU_ACCIDENTS;
+    const prevented = landing ? ZU_LANDING_ACCIDENTS : convoy ? ZU_CONVOY_ACCIDENTS : ZU_ACCIDENTS;
     this.#emitAll('doorJump', { id: actor.id, x: pose.x, z: pose.z, y: pose.y, wagon: actor.wagon ?? 0, early: true, shieldS: ZU_TRAIN.GRACE_S, prevented });
     this.#emitAll('zuEarlyJump', { id: actor.id, wagon: actor.wagon ?? 0, shieldS: ZU_TRAIN.GRACE_S, prevented });
     return true;
@@ -2700,7 +2735,7 @@ export class MatchRoom3D {
         startedAt: this.trainStartedAtEpoch,
         mode: this.zuIngress.mode,
         phase: zuTrainPhase(this.#trainElapsedMs()),
-        doorOpen: this.zuIngress.mode === 'convoy' ? convoyDoorWindowOpen(this.#trainElapsedMs()) : doorWindowOpen(this.#trainElapsedMs()),
+        doorOpen: this.zuIngress.mode === 'landing' ? landingDoorWindowOpen(this.#trainElapsedMs()) : this.zuIngress.mode === 'convoy' ? convoyDoorWindowOpen(this.#trainElapsedMs()) : doorWindowOpen(this.#trainElapsedMs()),
         arrived: this.trainArrived,
         combatLockedUntil: this.combatLockedUntil,
         combatLocked: this.#combatLocked(),
@@ -2717,6 +2752,10 @@ export class MatchRoom3D {
         ...(this.zuIngress.mode === 'convoy' ? {
           trucks: ZU_CONVOY.TRUCKS, truckCapacity: ZU_CONVOY.TRUCK_CAPACITY,
           truckGapMs: ZU_CONVOY.TRUCK_GAP_MS, lastTruckStopMs: LAST_TRUCK_STOP_MS,
+        } : {}),
+        ...(this.zuIngress.mode === 'landing' ? {
+          craft: ZU_LANDING.CRAFT, craftCapacity: ZU_LANDING.CRAFT_CAPACITY,
+          waves: ZU_LANDING.WAVES, lastCraftStopMs: LAST_CRAFT_STOP_MS,
         } : {}),
         zuEvent: this.zuEvent ?? null,
         zuOccurrencePlan: this.zuOccurrencePlan ?? null,

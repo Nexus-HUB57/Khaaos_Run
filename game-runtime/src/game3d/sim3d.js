@@ -30,6 +30,7 @@ import { ZU_TRAIN, COMBAT_UNLOCK_MS, LAST_WAGON_STOP_MS, zuTrainPhase, doorWindo
 import { zuCounterplayFor, zuCounterplayWindowOpen, zuEventDamageFor } from '../shared/zuInterior.js'; // Fase 9a — compatibilidade visual/counterplay
 import { createZuOccurrencePlan, eventForZuOccurrence, transitionZuOccurrence } from '../shared/zuOccurrenceOrchestrator.js';
 import { ZU_CONVOY, LAST_TRUCK_STOP_MS, truckOfIndex, truckSeatOfIndex, truckStopMs, truckJumpWindowOpen, convoyDoorWindowOpen, safeConvoyJumpPose, convoySlotPose, convoyEventOf, ZU_CONVOY_ACCIDENTS } from '../shared/zuConvoy.js'; // Comboio de caminhões de guerra do Zu (Ckesalth/Arukheea) — mesmo protocolo do trem, outro veículo
+import { ZU_LANDING, LAST_CRAFT_STOP_MS, craftOfIndex, craftSeatOfIndex, craftStopMs, craftJumpWindowOpen, landingDoorWindowOpen, safeLandingJumpPose, landingSlotPose, ZU_LANDING_ACCIDENTS } from '../shared/zuLanding.js'; // Desembarque naval do Zu (Arukheea) — 10 lanchas × 10, rampa de proa
 import { ZU_ARMORY, armoryLootInstances, armoryActivate } from '../shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL na chegada
 import { scheduleFor, phaseStateAt, centerDrift, linearScaleFor, arenaRingStartFor } from './safeZone.js';
 import { createExtractionState, extractionTrigger, stepExtraction, inField } from './extraction3d.js'; // Extração por drones (Lucas 2026-12-18) // Fase 61 — zona segura no cânon de cada mundo; Fase 12 — escala do mundo
@@ -1508,6 +1509,28 @@ export class KhaaosSim3D {
         this.zuOccurrencePlan = createZuOccurrencePlan({ seed: this.seed, worldId: this.scenario.id, vehicle: 'truck', arrivalAtMs: ZU_CONVOY.ARRIVAL_MS });
         this.zuEvent = eventForZuOccurrence(this.zuOccurrencePlan);
         this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
+      } else if (this.zuIngress.mode === 'landing') {
+        // Desembarque naval (Arukheea): mesmo relógio/evento, frota de
+        // 10 lanchas × 10 em pé de frente pra rampa, duas ondas, encalhe
+        // em leque. `wagon` = índice da lancha (0..9).
+        this.trainT = 0;
+        this.trainRoutePts = trainRoute(this.world.playerSpawn, this.seedHash);
+        this.player.trainOnboard = true;
+        for (const b of this.bots) b.trainOnboard = true;
+        this.combatLockedUntil = COMBAT_UNLOCK_MS / 1000;
+        this.player.wagon = craftOfIndex(0);
+        this.player.zuSeat = craftSeatOfIndex(0);
+        this.player.zuShieldT = 0;
+        this.player.zuBelt = false; this.player.zuGasMask = false;
+        for (let i = 0; i < this.bots.length; i++) {
+          this.bots[i].wagon = craftOfIndex(i + 1);
+          this.bots[i].zuSeat = craftSeatOfIndex(i + 1);
+          this.bots[i].zuShieldT = 0;
+        }
+        this.lastWagonArrived = -1;
+        this.zuOccurrencePlan = createZuOccurrencePlan({ seed: this.seed, worldId: this.scenario.id, vehicle: 'landing-craft', arrivalAtMs: ZU_LANDING.ARRIVAL_MS });
+        this.zuEvent = eventForZuOccurrence(this.zuOccurrencePlan);
+        this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
       }
       this.emit('zuIngress', {
         protocol: this.zuIngress.eventProtocol,
@@ -1544,6 +1567,16 @@ export class KhaaosSim3D {
           truckGapMs: ZU_CONVOY.TRUCK_GAP_MS,
           lastTruckStopMs: LAST_TRUCK_STOP_MS,
           // Fase 9a — evento sorteado deste ring (textos do comboio)
+          zuEvent: this.zuEvent,
+        } : {}),
+        // Desembarque naval — contrato das lanchas (10×10, 2 ondas)
+        ...(this.zuIngress.mode === 'landing' ? {
+          doorOpenAtMs: ZU_LANDING.DOOR_OPEN_MS,
+          arrivalAtMs: ZU_LANDING.ARRIVAL_MS,
+          graceS: ZU_LANDING.GRACE_S,
+          combatLockedAfterS: COMBAT_UNLOCK_MS / 1000,
+          craft: ZU_LANDING.CRAFT, craftCapacity: ZU_LANDING.CRAFT_CAPACITY,
+          waves: ZU_LANDING.WAVES, lastCraftStopMs: LAST_CRAFT_STOP_MS,
           zuEvent: this.zuEvent,
         } : {}),
       });
@@ -3415,17 +3448,23 @@ export class KhaaosSim3D {
     const p = this.player;
     if (!this.started || this.over || !p.alive || !p.trainOnboard) return false;
     const convoy = this.zuIngress.mode === 'convoy';
+    const landing = this.zuIngress.mode === 'landing';
     if (this.trainT === null) return false;
-    if (convoy) {
+    if (landing) {
+      if (!landingDoorWindowOpen(this.trainT * 1000)) return false;
+      if (!craftJumpWindowOpen(this.trainT * 1000, p.wagon ?? 0)) return false; // encalhou → desembarque pela rampa
+    } else if (convoy) {
       if (!convoyDoorWindowOpen(this.trainT * 1000)) return false;
       if (!truckJumpWindowOpen(this.trainT * 1000, p.wagon ?? 0)) return false; // caminhão parou → desembarque obrigatório
     } else {
       if (!doorWindowOpen(this.trainT * 1000)) return false;
       if (!wagonJumpWindowOpen(this.trainT * 1000, p.wagon ?? 0)) return false; // vagão parou → desembarque obrigatório
     }
-    const pose = convoy
-      ? safeConvoyJumpPose(this.trainT * 1000, this.trainRoutePts, p.wagon ?? 0, this.jumpSafeRadius)
-      : safeJumpPose(this.trainT * 1000, this.trainRoutePts, p.wagon ?? 0, this.jumpSafeRadius);
+    const pose = landing
+      ? safeLandingJumpPose(this.trainT * 1000, this.trainRoutePts, p.wagon ?? 0, this.jumpSafeRadius)
+      : convoy
+        ? safeConvoyJumpPose(this.trainT * 1000, this.trainRoutePts, p.wagon ?? 0, this.jumpSafeRadius)
+        : safeJumpPose(this.trainT * 1000, this.trainRoutePts, p.wagon ?? 0, this.jumpSafeRadius);
     p.x = pose.x; p.z = pose.z; p.y = pose.y; p.yaw = pose.yaw; p.pitch = 0;
     p.vy = 0; p.onGround = false; p.dropPhase = 'chute'; // pouso canônico da Fase 4
     p.trainOnboard = false;
@@ -3433,7 +3472,7 @@ export class KhaaosSim3D {
     // Reteste 09-12 — quem salta de porta depois do desbloqueio (31 s) já
     // não ganha a proteção global: rearma aqui, como no desembarque.
     this.spawnProtectT = SPAWN_PROTECTION.seconds;
-    const prevented = convoy ? ZU_CONVOY_ACCIDENTS : ZU_ACCIDENTS;
+    const prevented = landing ? ZU_LANDING_ACCIDENTS : convoy ? ZU_CONVOY_ACCIDENTS : ZU_ACCIDENTS;
     this.emit('doorJump', { x: p.x, z: p.z, y: p.y, wagon: p.wagon ?? 0, early: true, shieldS: ZU_TRAIN.GRACE_S, prevented });
     this.emit('zuEarlyJump', { id: p.id, wagon: p.wagon ?? 0, shieldS: ZU_TRAIN.GRACE_S, prevented });
     return true;
@@ -3457,9 +3496,10 @@ export class KhaaosSim3D {
     // pose, grade, escalonagem, recibo) — a autoridade offline e a online
     // chegam ao MESMO desembarque sem trocar mensagem.
     const convoy = this.zuIngress.mode === 'convoy';
-    const vehicleCount = convoy ? ZU_CONVOY.TRUCKS : ZU_TRAIN.WAGONS;
-    const vehicleStopMs = (w) => (convoy ? truckStopMs(w) : wagonStopMs(w));
-    const prevented = convoy ? ZU_CONVOY_ACCIDENTS : ZU_ACCIDENTS;
+    const landing = this.zuIngress.mode === 'landing';
+    const vehicleCount = landing ? ZU_LANDING.CRAFT : convoy ? ZU_CONVOY.TRUCKS : ZU_TRAIN.WAGONS;
+    const vehicleStopMs = (w) => (landing ? craftStopMs(w) : convoy ? truckStopMs(w) : wagonStopMs(w));
+    const prevented = landing ? ZU_LANDING_ACCIDENTS : convoy ? ZU_CONVOY_ACCIDENTS : ZU_ACCIDENTS;
     // Fase 9a — EVENTO ALEATÓRIO DO ZU (sorteio por ring, seed determinística):
     // aviso 1,2 s antes, disparo no atMs, dano LEVE (≤10 VL no total) só a
     // quem está A BORDO; quem saltou antes escapa (counterplay). Nunca mata
@@ -3493,17 +3533,19 @@ export class KhaaosSim3D {
         }
       }
     }
-    const windowOpen = convoy ? convoyDoorWindowOpen(elapsedMs) : doorWindowOpen(elapsedMs);
+    const windowOpen = landing ? landingDoorWindowOpen(elapsedMs) : convoy ? convoyDoorWindowOpen(elapsedMs) : doorWindowOpen(elapsedMs);
     if (windowOpen) {
       for (let i = 0; i < this.bots.length; i++) {
         const b = this.bots[i];
         if (!b.alive || !b.trainOnboard || (i % 3) !== 0) continue;
         const jumpAt = ZU_TRAIN.DOOR_OPEN_MS + ((i * 431) % 2400);
-        const ownWindowOpen = convoy ? truckJumpWindowOpen(elapsedMs, b.wagon ?? 0) : wagonJumpWindowOpen(elapsedMs, b.wagon ?? 0);
+        const ownWindowOpen = landing ? craftJumpWindowOpen(elapsedMs, b.wagon ?? 0) : convoy ? truckJumpWindowOpen(elapsedMs, b.wagon ?? 0) : wagonJumpWindowOpen(elapsedMs, b.wagon ?? 0);
         if (elapsedMs >= jumpAt && ownWindowOpen) {
-          const pose = convoy
-            ? safeConvoyJumpPose(elapsedMs, this.trainRoutePts, b.wagon ?? 0, this.jumpSafeRadius)
-            : safeJumpPose(elapsedMs, this.trainRoutePts, b.wagon ?? 0, this.jumpSafeRadius);
+          const pose = landing
+            ? safeLandingJumpPose(elapsedMs, this.trainRoutePts, b.wagon ?? 0, this.jumpSafeRadius)
+            : convoy
+              ? safeConvoyJumpPose(elapsedMs, this.trainRoutePts, b.wagon ?? 0, this.jumpSafeRadius)
+              : safeJumpPose(elapsedMs, this.trainRoutePts, b.wagon ?? 0, this.jumpSafeRadius);
           b.x = pose.x; b.z = pose.z; b.y = pose.y; b.yaw = pose.yaw;
           b.vy = 0; b.onGround = false; b.dropPhase = 'chute';
           b.trainOnboard = false;
@@ -3524,11 +3566,14 @@ export class KhaaosSim3D {
         // rota (PLATFORM_BOT_CLEARANCE_M); o jogador fica no slot canônico.
         // Antes, o bot mais próximo pousava a 1,8–3 m do jogador e o nocaute
         // chegava em 39–46 s ao vivo, muitas vezes sem atirador visível.
-        const slot = convoy
-          ? convoySlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0,
+        const slot = landing
+          ? landingSlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0,
             a.id === 'player' ? 0 : ZU_TRAIN.PLATFORM_BOT_CLEARANCE_M)
-          : platformSlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0,
-            a.id === 'player' ? 0 : ZU_TRAIN.PLATFORM_BOT_CLEARANCE_M);
+          : convoy
+            ? convoySlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0,
+              a.id === 'player' ? 0 : ZU_TRAIN.PLATFORM_BOT_CLEARANCE_M)
+            : platformSlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0,
+              a.id === 'player' ? 0 : ZU_TRAIN.PLATFORM_BOT_CLEARANCE_M);
         a.x = slot.x; a.z = slot.z; a.y = slot.y; a.yaw = slot.yaw;
         a.vy = 0; a.onGround = true; a.dropPhase = null;
         a.trainOnboard = false;
@@ -3576,7 +3621,7 @@ export class KhaaosSim3D {
         mode: this.zuIngress.mode,
         phase: zuTrainPhase(this.trainT * 1000), elapsedS: this.trainT,
         playerOnboard: !!this.player.trainOnboard,
-        doorOpen: this.zuIngress.mode === 'convoy' ? convoyDoorWindowOpen(this.trainT * 1000) : doorWindowOpen(this.trainT * 1000),
+        doorOpen: this.zuIngress.mode === 'landing' ? landingDoorWindowOpen(this.trainT * 1000) : this.zuIngress.mode === 'convoy' ? convoyDoorWindowOpen(this.trainT * 1000) : doorWindowOpen(this.trainT * 1000),
         arrived: this.trainArrived, combatLockedRemainingS: Math.max(0, this.combatLockedUntil - this.trainT),
         // Task 68 — vagões (10×10, chegada a cada 5 s) + escudo de pouso do jogador
         wagons: ZU_TRAIN.WAGONS, wagonCapacity: ZU_TRAIN.WAGON_CAPACITY, wagonGapMs: ZU_TRAIN.WAGON_GAP_MS,
@@ -3585,6 +3630,10 @@ export class KhaaosSim3D {
         ...(this.zuIngress.mode === 'convoy' ? {
           trucks: ZU_CONVOY.TRUCKS, truckCapacity: ZU_CONVOY.TRUCK_CAPACITY,
           truckGapMs: ZU_CONVOY.TRUCK_GAP_MS, lastTruckStopMs: LAST_TRUCK_STOP_MS,
+        } : {}),
+        ...(this.zuIngress.mode === 'landing' ? {
+          craft: ZU_LANDING.CRAFT, craftCapacity: ZU_LANDING.CRAFT_CAPACITY,
+          waves: ZU_LANDING.WAVES, lastCraftStopMs: LAST_CRAFT_STOP_MS,
         } : {}),
         shieldS: Math.round((this.player.zuShieldT ?? 0) * 10) / 10,
         // Fase 9a — evento sorteado deste ring (autoridade online lê daqui)

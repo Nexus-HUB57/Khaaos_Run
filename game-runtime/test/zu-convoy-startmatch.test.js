@@ -52,7 +52,7 @@ test('offline: startTrainRide continua retornando cedo no modo convoy (trem e co
   const src = read('src/game3d/main3d.js');
   const defAt = at(src, 'startTrainRide(startAt = 0)', 'main3d.startTrainRide');
   const convoyRideDefAt = at(src, 'startConvoyRide(startAt = 0)', 'main3d.startConvoyRide');
-  const guardAt = at(src, "if (this.sim.zuIngress?.mode === 'convoy') return; // comboio tem a sua própria apresentação",
+  const guardAt = at(src, "if (this.sim.zuIngress?.mode === 'convoy' || this.sim.zuIngress?.mode === 'landing') return;",
     'guarda do modo convoy');
   assert.ok(defAt < guardAt && guardAt < convoyRideDefAt,
     'a guarda do modo convoy está dentro do startTrainRide');
@@ -64,11 +64,11 @@ test('online: syncTrainWithServer despacha o comboio (já correto — pinado)', 
     'online: modo convoy → startConvoyRide');
 });
 
-test('Arukheea: a viagem do comboio constrói os 5 caminhões e põe a câmera na carroceria', () => {
-  const route = trainRoute(SCENARIOS.ARUKHEEA.playerSpawn, seedHashOf('ARUKHEEA-3D-01'));
+test('Ckesalth: a viagem do comboio constrói os 5 caminhões e põe a câmera na carroceria (Arukheea é desembarque naval)', () => {
+  const route = trainRoute(SCENARIOS.CKESALTH.playerSpawn, seedHashOf('ARUKHEEA-3D-01'));
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(68, 1.6, 0.1, 2000);
-  const ride = new ConvoyRide({ scene, route, startAt: 0, worldId: 'Arukheea', operativeCount: 20 });
+  const ride = new ConvoyRide({ scene, route, startAt: 0, worldId: 'Ckesalth', operativeCount: 20 });
   try {
     assert.ok(scene.children.includes(ride.group), 'grupo do comboio na cena');
     assert.equal(ride.collectors.cab.count, 5, '5 cabines');

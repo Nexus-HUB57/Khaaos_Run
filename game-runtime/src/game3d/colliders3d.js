@@ -75,8 +75,8 @@ function slotFrameFor(layout, scenario) {
   const dx = route.x1 - route.x0, dz = route.z1 - route.z0;
   const len = Math.hypot(dx, dz) || 1;
   const ru = { x: dx / len, z: dz / len };
-  const halfAlong = mode === 'convoy' ? 17.7 : 8.7;
-  const halfLat = mode === 'convoy' ? 5.4 : 11.4;
+  const halfAlong = mode === 'convoy' ? 17.7 : mode === 'landing' ? 12 : 8.7;
+  const halfLat = mode === 'convoy' ? 5.4 : mode === 'landing' ? 76 : 11.4;
   const rects = [0, 35].map((off) => obbCorners(
     spawn.x + ru.x * off, spawn.z + ru.z * off, ru.x, ru.z, halfAlong, halfLat));
   return { spawn, mode, route, ru, rects };

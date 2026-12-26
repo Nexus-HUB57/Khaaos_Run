@@ -45,6 +45,8 @@ import { TrainIntro } from './trainIntro.js';
 import { TrainRide } from './trainRide3d.js';
 // Comboio de caminhões de guerra do Zu (Ckesalth/Arukheea): viagem na carroceria aberta
 import { ConvoyRide } from './convoyRide3d.js';
+import { LandingRide } from './landingRide3d.js';
+import { ZU_LANDING, LANDING_RADIO, LANDING_NAME, landingDoorWindowOpen } from '../shared/zuLanding.js';
 import { ZU_CONVOY, convoyRadioFor, convoyNameFor, convoyDoorWindowOpen } from '../shared/zuConvoy.js';
 import { zuCounterplayFor, zuCounterplayWindowOpen } from '../shared/zuInterior.js'; // counterplay do Zu por evento (cinto/máscara/salto)
 // F69 — ESTAÇÃO CANÔNICA DO ZU na chegada (cenário dirigido pelo pipeline de IA)
@@ -1255,7 +1257,11 @@ export class Game3D {
     // follow-up de HUD, não desta fase.
     // Comboio — o rádio do Zu no embarque é o do comboio (spec §6), com o
     // toast do modo.
-    if (this.sim.zuIngress?.mode === 'convoy') {
+    if (this.sim.zuIngress?.mode === 'landing') {
+      this.hud.feed('ZU', LANDING_RADIO, '');
+      this.hud.viewToast('DESEMBARQUE NAVAL — EM PÉ, FRENTE PRA RAMPA · ESCUDO 15s');
+      this.hud.feed('ZU', `Transporte: ${LANDING_NAME}.`, '');
+    } else if (this.sim.zuIngress?.mode === 'convoy') {
       this.hud.feed('ZU', convoyRadioFor(this.scenario?.id), '');
       this.hud.viewToast('MODO COMBOIO — NA CARROCERIA · ESCUDO 15s');
       this.hud.feed('ZU', `Transporte: ${convoyNameFor(this.scenario?.id)} — ${resolveTrainTheme(this.scenario?.id).portal.label}.`, '');
@@ -1274,7 +1280,8 @@ export class Game3D {
     // spawn durante o transporte e chegada "de paraquedas"). O caminho
     // ONLINE já despachava (online3d.syncTrainWithServer); a viagem é SÓ
     // apresentação — regras na SSOT/autoridade.
-    if (this.sim.zuIngress?.mode === 'convoy') this.startConvoyRide();
+    if (this.sim.zuIngress?.mode === 'landing') this.startLandingRide();
+    else if (this.sim.zuIngress?.mode === 'convoy') this.startConvoyRide();
     else this.startTrainRide();
     // Música por mundo (KTD): a bordo do transporte (trem ou comboio) toca
     // a faixa do trem; no portal, a do mundo.
@@ -1304,7 +1311,7 @@ export class Game3D {
   // Task 53 — TREM OFICIAL DO ZU: câmera a bordo do vagão (protocolo completo:
   // embarque → rota → portas → chegada). Só apresentação — regras na SSOT/autoridade.
   startTrainRide(startAt = 0) {
-    if (this.sim.zuIngress?.mode === 'convoy') return; // comboio tem a sua própria apresentação
+    if (this.sim.zuIngress?.mode === 'convoy' || this.sim.zuIngress?.mode === 'landing') return; // comboio/frota têm apresentação própria
     if (this.sim.trainT === null && !this.online) return; // entrada sem trem (portal)
     try {
       const spawn = this.sim.world?.playerSpawn
@@ -1374,23 +1381,56 @@ export class Game3D {
     } catch { /* visual best-effort — o protocolo segue autoritativo */ }
   }
 
+  // Desembarque naval (Arukheea): câmera de primeira pessoa em pé na
+  // lancha 0 entre os 9, frota de 10 lanchas encalhando em leque.
+  // Ocupa o slot convoyRide (mesma interface de ride) + alias landingRide.
+  startLandingRide(startAt = 0) {
+    const mode = this.online ? (this._zuTrainView?.mode ?? this.sim.zuIngress?.mode) : this.sim.zuIngress?.mode;
+    if (mode !== 'landing' && this.sim.zuIngress?.mode !== 'landing') return;
+    if (this.sim.trainT === null && !this.online) return;
+    try {
+      const spawn = this.sim.world?.playerSpawn
+        ?? getWorldLayoutForTrain(this.seed, this.scenario?.id ?? 'Arukheea').playerSpawn;
+      const route = this.sim.trainRoutePts ?? trainRoute(spawn, seedHashOf(this.seed));
+      this.landingRide = new LandingRide({
+        scene: this.scene,
+        route,
+        startAt,
+        worldId: this.scenario?.id ?? 'Arukheea',
+        theme: resolveTrainTheme(this.scenario?.id ?? 'Arukheea'),
+        audio: this.audio,
+        operativeCount: this.online ? ZU_LANDING.CRAFT_CAPACITY : (1 + (this.sim?.bots?.length ?? 0)),
+        zuEvent: this.online ? (this._zuTrainView?.zuEvent ?? null) : (this.sim?.zuEvent ?? null),
+        jumpSafeRadius: this.sim?.jumpSafeRadius ?? 365,
+        ringFinal: this.scenario?.ringFinal ?? null,
+        onDone: (reason) => this.#endConvoyRide(reason),
+        onPhase: (phase) => this.#onTrainPhase(phase),
+      });
+      this.convoyRide = this.landingRide;
+    } catch { /* visual best-effort — o protocolo segue autoritativo */ }
+  }
+
   // Modo de entrada do transporte: 'train' (CIGKV), 'convoy' (Ckesalth/
   // Arukheea) ou 'portal' (Barburhen/Priadus). Online, a vista autoritativa
   // da sala vence (o snapshot carrega o modo); offline, a sim local.
   #isConvoyMode() {
     return (this._zuTrainView?.mode ?? this.sim?.zuIngress?.mode) === 'convoy';
   }
+  #isLandingMode() {
+    return (this._zuTrainView?.mode ?? this.sim?.zuIngress?.mode) === 'landing';
+  }
 
   // Task 53/68 — fases do protocolo no HUD/rádio ZU (a bordo).
   #onTrainPhase(phase) {
     const convoy = this.sim.zuIngress?.mode === 'convoy';
-    if (phase === 'embarque') this.hud.feed('ZU', convoy ? 'EMBARQUE — todos os operativos na carroceria. Muretas fechadas. X = POV interior do seu lugar.' : 'EMBARQUE — todos os operativos a bordo. Portas fechando. X = POV interior do seu lugar.', 'warn');
+    const landing = this.sim.zuIngress?.mode === 'landing';
+    if (phase === 'embarque') this.hud.feed('ZU', landing ? 'EMBARQUE — em pé na lancha, de frente pra rampa. Borda fechada. X alterna primeira pessoa/cinema.' : convoy ? 'EMBARQUE — todos os operativos na carroceria. Muretas fechadas. X = POV interior do seu lugar.' : 'EMBARQUE — todos os operativos a bordo. Portas fechando. X = POV interior do seu lugar.', 'warn');
     else if (phase === 'em_rota') {
-      this.hud.setMatchStatus(convoy ? 'COMBOIO EM ROTA // MURETAS FECHADAS' : 'TREM EM ROTA // PORTAS FECHADAS');
-      this.hud.feed('ZU', convoy ? 'Em rota ao ponto de desembarque — ataques liberados apenas 15 s APÓS a chegada.' : 'Em rota à estação do mundo — ataques liberados apenas 15 s APÓS a chegada.', 'warn');
+      this.hud.setMatchStatus(landing ? 'FROTA EM ROTA // BORDA FECHADA' : convoy ? 'COMBOIO EM ROTA // MURETAS FECHADAS' : 'TREM EM ROTA // PORTAS FECHADAS');
+      this.hud.feed('ZU', landing ? 'Frota rumo à praia, ondas gigantes atrás — ataques liberados apenas 15 s APÓS o encalhe.' : convoy ? 'Em rota ao ponto de desembarque — ataques liberados apenas 15 s APÓS a chegada.' : 'Em rota à estação do mundo — ataques liberados apenas 15 s APÓS a chegada.', 'warn');
     } else if (phase === 'portas') {
-      this.hud.setMatchStatus(convoy ? 'MURETA ABERTA // ESPAÇO = SALTO DA CARROCERIA' : 'PORTAS ABERTAS // ESPAÇO = SALTO CONTROLADO');
-      this.hud.feed('ZU', convoy ? 'MURETA ABERTA — ESPAÇO salta da carroceria ANTES do caminhão parar: SALTO CONTROLADO com prevenção de acidentes (capotamento, colisão, atropelamento, queda) + escudo de 15 s.' : 'PORTAS ABERTAS — ESPAÇO salta ANTES do vagão parar: SALTO CONTROLADO com prevenção de acidentes (batida, descarrilamento, incêndio, colisão) + escudo de 15 s.', 'warn');
+      this.hud.setMatchStatus(landing ? 'BORDA LIVRE // ESPAÇO = SALTO PRA ÁGUA RASA' : convoy ? 'MURETA ABERTA // ESPAÇO = SALTO DA CARROCERIA' : 'PORTAS ABERTAS // ESPAÇO = SALTO CONTROLADO');
+      this.hud.feed('ZU', landing ? 'BORDA LIVRE — ESPAÇO salta da lancha ANTES do encalhe: água rasa, vadeio até a areia, sem dano + escudo de 15 s. Quem ficar desembarca pela rampa: Go Go Go... Run.' : convoy ? 'MURETA ABERTA — ESPAÇO salta da carroceria ANTES do caminhão parar: SALTO CONTROLADO com prevenção de acidentes (capotamento, colisão, atropelamento, queda) + escudo de 15 s.' : 'PORTAS ABERTAS — ESPAÇO salta ANTES do vagão parar: SALTO CONTROLADO com prevenção de acidentes (batida, descarrilamento, incêndio, colisão) + escudo de 15 s.', 'warn');
     }
   }
 
@@ -1402,6 +1442,7 @@ export class Game3D {
     if (!p?.trainOnboard || this.ended) return;
     if (this.online) { this.net?.sendDoorJump?.(); return; }
     const convoy = this.sim.zuIngress?.mode === 'convoy';
+    const landing = this.sim.zuIngress?.mode === 'landing';
     if (this.sim.doorJump?.()) {
       // BUG 2 — ao pousar do salto controlado o olhar vira PARA O CENTRO:
       // a pose yaw da sim é sobrescrita por input.yaw no próximo step e o
@@ -1413,9 +1454,9 @@ export class Game3D {
       this._landingYawApplied = true;
       this.audio?.wind?.(true, 0.2);
       this.#marshalGo(); // saltou: ordem do Marechal no desembarque
-      this.hud.feed('ZU', convoy ? 'SALTO CONTROLADO — antes da parada do caminhão. Acidentes prevenidos: capotamento, colisão, atropelamento, queda. Escudo de pouso: 15 s.' : 'SALTO CONTROLADO — antes da parada do vagão. Acidentes prevenidos: batida, descarrilamento, incêndio, colisão. Escudo de pouso: 15 s.', 'warn');
+      this.hud.feed('ZU', landing ? 'SALTO PRA ÁGUA RASA — vadeie até a areia. Acidentes prevenidos: afogamento, colisão, atropelamento, queda. Escudo de pouso: 15 s.' : convoy ? 'SALTO CONTROLADO — antes da parada do caminhão. Acidentes prevenidos: capotamento, colisão, atropelamento, queda. Escudo de pouso: 15 s.' : 'SALTO CONTROLADO — antes da parada do vagão. Acidentes prevenidos: batida, descarrilamento, incêndio, colisão. Escudo de pouso: 15 s.', 'warn');
     } else {
-      this.hud.feed('ZU', convoy ? 'MURETA TRANCADA — o intertravamento impede salto com o comboio em rota fechada (prevenção de acidentes).' : 'PORTAS TRANCADAS — o intertravamento impede salto com o trem em rota fechada (prevenção de acidentes).', 'bad');
+      this.hud.feed('ZU', landing ? 'BORDA FECHADA — salto só com a borda livre, antes do encalhe.' : convoy ? 'MURETA TRANCADA — o intertravamento impede salto com o comboio em rota fechada (prevenção de acidentes).' : 'PORTAS TRANCADAS — o intertravamento impede salto com o trem em rota fechada (prevenção de acidentes).', 'bad');
     }
   }
 
@@ -1439,7 +1480,7 @@ export class Game3D {
   #endConvoyRide(reason) {
     if (!this.convoyRide) return;
     if (reason === 'arrived') {
-      this.hud.feed('ZU', 'COMBOIO PARADO — aguarde a parada do SEU caminhão (chegada a cada 5 s) para o desembarque em solo aberto.', 'warn');
+      this.hud.feed('ZU', this.sim.zuIngress?.mode === 'landing' ? 'RAMPA BAIXADA — Go Go Go... Run! Desembarque na areia, escudo de 15 s.' : 'COMBOIO PARADO — aguarde a parada do SEU caminhão (chegada a cada 5 s) para o desembarque em solo aberto.', 'warn');
       // Música por mundo (KTD): comboio parou — a faixa do mundo assume
       // (mesma regra da chegada do trem em #endTrainRide; sem isto, quem
       // vai até o fim da viagem no comboio fica com a faixa do trem em
@@ -1481,7 +1522,7 @@ export class Game3D {
         || (cp.action === 'mask' && (this.sim.player?.zuGasMask || this._zuTrainView?.zuGasMask));
       if (!done && cp.action !== 'jump' && zuCounterplayWindowOpen(ev, cp.action, elapsedMs)) show = cp;
       else if (cp.action === 'jump' && elapsedMs >= ev.warnAtMs
-        && (this.#isConvoyMode() ? convoyDoorWindowOpen(elapsedMs) : doorWindowOpen(elapsedMs))) show = cp;
+        && (this.#isLandingMode() ? landingDoorWindowOpen(elapsedMs) : this.#isConvoyMode() ? convoyDoorWindowOpen(elapsedMs) : doorWindowOpen(elapsedMs))) show = cp;
     }
     if (!show) { this.zuCounterplayPrompt?.remove?.(); this.zuCounterplayPrompt = null; this._zuPromptAction = null; return; }
     if (!this.zuCounterplayPrompt) {
@@ -1508,6 +1549,7 @@ export class Game3D {
     // Comboio: o HUD fala a língua do veículo — CAMINHÃO n/5 + ESCUDO
     // COMBOIO (o trem fala VAGÃO n/10 + ESCUDO ZU; o portal, sem veículo).
     const convoy = this.online ? (this._zuTrainView?.mode === 'convoy') : (this.sim.zuIngress?.mode === 'convoy');
+    const landing = this.online ? (this._zuTrainView?.mode === 'landing') : (this.sim.zuIngress?.mode === 'landing');
     // Reteste 09-12 — o escudo do portal NUNCA aparecia no HUD: o ramo do
     // escudo vivia abaixo do gate `if (!info) return`, e `info` só existe
     // quando há trem (trainT não-nulo). No portal o escudo mecânico existe
@@ -1526,9 +1568,11 @@ export class Game3D {
       const pl = this.sim.player;
       outside = Math.hypot(pl.x - this.sim.ring.x, pl.z - this.sim.ring.z) > this.sim.ring.radius;
     }
-    const shieldTxt = convoy
-      ? shieldStatusText({ shieldS, wagonOf, outside, wagons: ZU_CONVOY.TRUCKS, vehicleWord: 'CAMINHÃO', shieldWord: 'ESCUDO COMBOIO' })
-      : shieldStatusText({ shieldS, wagonOf, outside, wagons: ZU_TRAIN.WAGONS });
+    const shieldTxt = landing
+      ? shieldStatusText({ shieldS, wagonOf, outside, wagons: ZU_LANDING.CRAFT, vehicleWord: 'LANCHA', shieldWord: 'ESCUDO DESEMBARQUE' })
+      : convoy
+        ? shieldStatusText({ shieldS, wagonOf, outside, wagons: ZU_CONVOY.TRUCKS, vehicleWord: 'CAMINHÃO', shieldWord: 'ESCUDO COMBOIO' })
+        : shieldStatusText({ shieldS, wagonOf, outside, wagons: ZU_TRAIN.WAGONS });
     if (shieldTxt) { this._shieldShown = true; this.hud.setMatchStatus(shieldTxt); return; }
     const info = this.online
       ? this._zuTrainView ?? null
@@ -1552,7 +1596,7 @@ export class Game3D {
       return;
     }
     const wagonTag = wagonOf !== null && wagonOf !== undefined
-      ? (convoy ? `CAMINHÃO ${Number(wagonOf) + 1}/${ZU_CONVOY.TRUCKS}` : `VAGÃO ${Number(wagonOf) + 1}/${ZU_TRAIN.WAGONS}`)
+      ? (landing ? `LANCHA ${Number(wagonOf) + 1}/${ZU_LANDING.CRAFT}` : convoy ? `CAMINHÃO ${Number(wagonOf) + 1}/${ZU_CONVOY.TRUCKS}` : `VAGÃO ${Number(wagonOf) + 1}/${ZU_TRAIN.WAGONS}`)
       : null;
     // Fase 9a — EVENTO DO ZU ativo a bordo tem prioridade no status (o aviso
     // fica legível durante o incidente, sem ser sobrescrito a cada frame).
@@ -2555,6 +2599,7 @@ export class Game3D {
       this.convoyRide.departStep(dt);
       if (this.convoyRide.gone()) {
         this.convoyRide.dispose();
+        if (this.landingRide === this.convoyRide) this.landingRide = null;
         this.convoyRide = null;
       }
     }

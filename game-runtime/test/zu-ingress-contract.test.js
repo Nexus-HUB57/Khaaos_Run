@@ -11,19 +11,19 @@ import { readFileSync } from 'node:fs';
 import { SCENARIOS, resolveScenario } from '../src/game3d/scenarios.js';
 import { KhaaosSim3D } from '../src/game3d/sim3d.js';
 
-const MODE_PROTOCOL = { train: 'ZU_VEHICLE_ENTRY_V1', convoy: 'ZU_VEHICLE_ENTRY_V1' };
-const MODE_EVENT = { train: 'ZU_VEHICLE_ENTRY_V1', convoy: 'ZU_VEHICLE_ENTRY_V1' };
-const MODE_VEHICLE = { train: 'train', convoy: 'truck' };
+const MODE_PROTOCOL = { train: 'ZU_VEHICLE_ENTRY_V1', convoy: 'ZU_VEHICLE_ENTRY_V1', landing: 'ZU_VEHICLE_ENTRY_V1' };
+const MODE_EVENT = { train: 'ZU_VEHICLE_ENTRY_V1', convoy: 'ZU_VEHICLE_ENTRY_V1', landing: 'ZU_VEHICLE_ENTRY_V1' };
+const MODE_VEHICLE = { train: 'train', convoy: 'truck', landing: 'landing-craft' };
 const WORLDS = ['CIGKV', 'BARBURHEN', 'PRIADUS', 'CKESALTH', 'ARUKHEEA'];
 
-test('zuIngress: 5 mundos com contrato congelado e coerente (trem/comboio)', () => {
+test('zuIngress: 5 mundos com contrato congelado e coerente (trem/comboio/desembarque naval)', () => {
   assert.deepEqual(Object.keys(SCENARIOS).sort(), [...WORLDS].sort());
   for (const key of WORLDS) {
     const scenario = SCENARIOS[key];
     assert.ok(scenario.zuIngress, `${key}: zuIngress ausente`);
     assert.ok(Object.isFrozen(scenario.zuIngress), `${key}: zuIngress deve ser congelado`);
     const { mode, protocol, eventProtocol, vehicle, durationMs } = scenario.zuIngress;
-    assert.ok(mode === 'train' || mode === 'convoy', `${key}: modo inválido (${mode})`);
+    assert.ok(mode === 'train' || mode === 'convoy' || mode === 'landing', `${key}: modo inválido (${mode})`);
     assert.equal(protocol, MODE_PROTOCOL[mode], `${key}: protocolo ≠ contrato canônico`);
     assert.equal(eventProtocol, MODE_EVENT[mode], `${key}: evento ≠ contrato canônico`);
     assert.equal(vehicle, MODE_VEHICLE[mode], `${key}: veículo ≠ modo`);
@@ -33,7 +33,7 @@ test('zuIngress: 5 mundos com contrato congelado e coerente (trem/comboio)', () 
   assert.equal(SCENARIOS.BARBURHEN.zuIngress.mode, 'train');
   assert.equal(SCENARIOS.PRIADUS.zuIngress.mode, 'train');
   assert.equal(SCENARIOS.CKESALTH.zuIngress.mode, 'convoy');
-  assert.equal(SCENARIOS.ARUKHEEA.zuIngress.mode, 'convoy');
+  assert.equal(SCENARIOS.ARUKHEEA.zuIngress.mode, 'landing'); // desembarque naval (Lucas 2026-12-26)
 });
 
 test('resolveScenario: todo caminho devolve um mundo com ingresso válido', () => {
@@ -48,7 +48,7 @@ test('resolveScenario: todo caminho devolve um mundo com ingresso válido', () =
     const scenario = resolveScenario(alias);
     assert.ok(scenario && scenario.zuIngress, `alias "${alias}" sem ingresso`);
     const { mode, protocol, eventProtocol, vehicle, durationMs } = scenario.zuIngress;
-    assert.ok(mode === 'train' || mode === 'convoy', `alias "${alias}": modo inválido (${mode})`);
+    assert.ok(mode === 'train' || mode === 'convoy' || mode === 'landing', `alias "${alias}": modo inválido (${mode})`);
     assert.equal(protocol, MODE_PROTOCOL[mode], `alias "${alias}": protocolo ≠ contrato canônico`);
     assert.equal(eventProtocol, MODE_EVENT[mode], `alias "${alias}": evento ≠ contrato canônico`);
     assert.equal(vehicle, MODE_VEHICLE[mode], `alias "${alias}": veículo ≠ modo`);

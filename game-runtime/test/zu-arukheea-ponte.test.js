@@ -1,24 +1,29 @@
+// Ponte do Zu aposentada (Lucas 2026-12-26): Arukheea chega de
+// desembarque naval — nenhuma ponte/caminhão é instanciado; Ckesalth
+// segue com comboio em estrada de terra, sem ponte.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 const { ConvoyRide } = await import('../src/game3d/convoyRide3d.js');
-test('Zu Arukheea: ponte assentada sob a rota, Ckesalth sem ponte', () => {
-  const route = { x0: -150, z0: 0, x1: 0, z1: 0 };
+const { LandingRide } = await import('../src/game3d/landingRide3d.js');
+const { resolveScenario } = await import('../src/game3d/scenarios.js');
+
+test('Zu Arukheea: sem ponte nem caminhão — frota de desembarque', () => {
+  assert.equal(resolveScenario('Arukheea').zuIngress.mode, 'landing');
+  const route = { x0: -374, z0: -134, x1: -224, z1: -134 };
   const scene = new THREE.Scene();
-  const ride = new ConvoyRide({ scene, route, worldId: 'Arukheea' });
-  const bridge = scene.children.find((o) => o.name === 'zu-arukheea-bridge');
-  assert.ok(bridge, 'ponte existe');
-  // Cota (Lucas 2026-12-26, foto G100): o mar de Arukheea vive em y=0,30
-  // (worldmarks sea ring) — deck em y≈0 nascia SUBMERSO onde a ponte cruza
-  // o mar. Deck tem que ficar acima da lâmina e as rodas sobre ele.
-  assert.ok(bridge.userData.deckTopY > 0.35, `deck acima do mar (topo y=${bridge.userData.deckTopY} > 0,35)`);
-  assert.ok(Math.abs(ride.group.position.y - bridge.userData.deckTopY) < 0.05,
-    `rodas sobre o deck (grupo y=${ride.group.position.y} ≈ topo ${bridge.userData.deckTopY})`);
-  assert.ok(bridge.userData.routeLen >= 150, 'ponte cobre a rota');
-  assert.ok(bridge.children.length > 40, 'deck/pilares/grades/torres/cabos');
+  const ride = new LandingRide({ scene, route, operativeCount: 100 });
+  const names = [];
+  scene.traverse((o) => names.push(o.name));
+  assert.ok(!names.some((n) => /bridge|ponte|truck|caminh/i.test(n)),
+    `sem ponte/caminhão: ${names.filter(Boolean).join(',')}`);
+  assert.ok(names.includes('landing-hull') && names.includes('landing-ramp'));
   ride.dispose();
+
   const scene2 = new THREE.Scene();
-  const ride2 = new ConvoyRide({ scene: scene2, route, worldId: 'Ckesalth' });
-  assert.equal(scene2.children.find((o) => o.name === 'zu-arukheea-bridge'), undefined);
-  ride2.dispose();
+  const convoy = new ConvoyRide({ scene: scene2, route, worldId: 'Ckesalth' });
+  const names2 = [];
+  scene2.traverse((o) => names2.push(o.name));
+  assert.ok(!names2.some((n) => /bridge|ponte/i.test(n)), 'Ckesalth sem ponte');
+  convoy.dispose();
 });
