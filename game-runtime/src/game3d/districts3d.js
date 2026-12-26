@@ -37,7 +37,7 @@ import {
   camoMaterial, surfaceGrainTexture, oilPoolMaterial,
 } from './textures3d.js';
 import { krFlagMaterial, krBannerMaterial } from './krLogoFlag3d.js'; // Frente A — logo oficial KR nas bandeiras do CIGKV
-import { loadGltfModel, loadGltfLods, cloneModel, OSSADA_MODELS } from './assets3d.js'; // E2E Arukheea: ossadas forjadas (Forge #69) atravessam ao cemitério
+import { loadGltfModel, loadGltfLods, cloneModel, OSSADA_MODELS, applyForgedApache } from './assets3d.js'; // E2E Arukheea: ossadas (Forge #69) + Apache (Forge #32) atravessam
 
 // Placements puros vivem em districtsPlan.js (SSOT sim/sala/visual).
 
@@ -1052,7 +1052,9 @@ const BUILDERS = {
   // W4 ARUKHEEA — A Ilha dos Gritos Calados: palmeira, muralha da prisão,
   // farol, caixas torácicas de baleia e casco de naufrágio
   palmtree(m) {
-    // Palmeira de praia (Lucas 2026-12-25: "palmeiras artificiais/Roblox —
+    // Palmeira de praia (Lucas 2026-12-25/26: "palmeiras artificiais/Roblox";
+    // coroa rala reprovada de novo — 9 frondes viram 16 em 3 camadas,
+    // folíolos maiores; teto de tris Low financiado na própria coroa):
     // quer mais e realistas"; cones quadrados REPROVADOS): coroa de frondes
     // pinadas de verdade — ráquis arqueada com folíolos triangulares em V
     // dos dois lados, afilando e caindo na ponta, em 2 camadas + lanças
@@ -1085,11 +1087,11 @@ const BUILDERS = {
         const w = .022 * (1 - t * .7);
         const l = [cx - sideX * w, cy, cz - sideZ * w];
         const r = [cx + sideX * w, cy, cz + sideZ * w];
-        if (prev) { tri(prev[0], prev[1], l, t); tri(prev[1], r, l, t); }
+        if (prev) tri(prev[0], prev[1], l, t); // ráquis em faixa única: metade dos tris, mesma leitura
         prev = [l, r];
-        if (i < 2 || i === N) continue; // folíolos do terço externo (coração é ráquis)
+        if (i < 2 || i === N) continue; // folíolos do terço externo, grandes (coroa cheia sem estourar tris)
         // folíolos: pares em V, longos no meio, curtos e caídos na ponta
-        const leafLen = .5 * Math.sin(Math.PI * (.18 + t * .72)) * (len / 1.7);
+        const leafLen = .66 * Math.sin(Math.PI * (.18 + t * .72)) * (len / 1.7);
         for (const sgn of [-1, 1]) {
           const ang = a + sgn * (1.05 - t * .25); // abre em V, fecha na ponta
           const tip = [
@@ -1097,15 +1099,17 @@ const BUILDERS = {
             cy + .1 - t * .34 - leafLen * .28, // folíolo nasce p/ cima e pende
             cz + Math.sin(ang) * leafLen,
           ];
-          const bw = .03 * (1 - t * .5);
+          const bw = .055 * (1 - t * .5);
           tri([cx - dirX * bw, cy, cz - dirZ * bw],
               [cx + dirX * bw, cy, cz + dirZ * bw], tip, t);
         }
       }
     };
-    for (let i = 0; i < 5; i++) frond((i / 5) * Math.PI * 2 + (i % 3) * .3, 1.9, .62, .55);
-    for (let i = 0; i < 2; i++) frond((i / 2) * Math.PI * 2 + .45, 1.6, .34, .85); // camada baixa, mais caída
-    for (let i = 0; i < 2; i++) frond(i * 2.6 + .8, .95, .85, .1); // lanças jovens eretas
+    // 16 frondes (quase 2× a coroa rala reprovada, folíolos maiores) em 3 camadas desencontradas —
+    // ângulos áureos p/ nenhuma fronde repetir o azimute da vizinha.
+    for (let i = 0; i < 8; i++) frond(i * 2.39996, 1.95 - (i % 3) * .12, .62, .55);
+    for (let i = 0; i < 5; i++) frond(i * 2.39996 + .45, 1.6, .34, .85); // camada baixa, mais caída
+    for (let i = 0; i < 3; i++) frond(i * 1.7 + .8, .95, .85, .1); // lanças jovens eretas
     const crownGeo = new THREE.BufferGeometry();
     crownGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     crownGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
@@ -2568,6 +2572,7 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
   // item nas poses do Parque; cull de nuvem sobre o setor.
   const parkInstanced = { ancienttree: [], boulder: [] };
   const ossadaSlots = []; // E2E Arukheea: placements whaleribs/bones aguardando GLB
+  const apacheSlots = []; // Apache forjado: placement heli aguardando GLB
   for (const item of placements.items) {
     const build = BUILDERS[item.type];
     if (!build) continue;
@@ -2587,6 +2592,19 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
       holder.userData.ossada = { type: item.type, index: ossadaSlots.length, applied: null };
       holder.add(g);
       ossadaSlots.push(holder);
+      g = holder;
+    }
+    if (scenario.id === 'Arukheea' && item.type === 'heli') {
+      // slot do Apache forjado (Forge #32, Lucas 2026-12-26): mesmo
+      // contrato das ossadas — holder noMerge, bolha procedural visível
+      // como fallback até o GLB pousar (applyForgedApache troca).
+      const holder = new THREE.Group();
+      holder.name = 'arukheea-apache-slot';
+      holder.userData.noMerge = true;
+      holder.userData.apacheApplied = null;
+      holder.userData.rotor = g.userData.rotor; // fallback gira até o GLB pousar
+      holder.add(g);
+      apacheSlots.push(holder);
       g = holder;
     }
     g.position.set(item.x, 0, item.z);
@@ -2807,8 +2825,11 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
   // o asset faltar). Registry expõe os slots p/ guarda/inspeção.
   if (ossadaSlots.length) applyOssadaGlbs(ossadaSlots);
   scene.userData.ossadaSlots = ossadaSlots;
+  for (const slot of apacheSlots) applyForgedApache(slot);
+  scene.userData.apacheSlots = apacheSlots;
   const registry = {
     ossadaSlots,
+    apacheSlots,
     id: scenario.id,
     counts: placements.counts,
     animators,
