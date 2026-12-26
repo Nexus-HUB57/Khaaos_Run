@@ -28,6 +28,7 @@ import { propPlacements, trafficPlacements, naturalDressingPlacements } from './
 import { localPointToWorld, SHELL_KINDS } from './interiorsPlan.js';
 import { linearScaleFor } from './safeZone.js'; // Fases 12.2/12.3 — heróis de Priadus/Ckesalth escalam em par com worldmarks3d
 import { trainRoute, seedHashOf } from '../shared/zuTrain.js';
+import { CRAFT_BEACH_LATERAL_M } from '../shared/zuLanding.js';
 
 const SQRT1_2 = Math.SQRT1_2;
 const isAxisAligned = (rot) => {
@@ -75,6 +76,24 @@ function slotFrameFor(layout, scenario) {
   const dx = route.x1 - route.x0, dz = route.z1 - route.z0;
   const len = Math.hypot(dx, dz) || 1;
   const ru = { x: dx / len, z: dz / len };
+  if (mode === 'landing') {
+    // Desembarque naval: um retângulo pequeno por lancha (grade 2×5 em
+    // frente à rampa + folga dos bots +35 m) — proteger o leque inteiro
+    // com um retângulo só realocava estruturas demais e mudava a cena.
+    const rv = { x: -ru.z, z: ru.x };
+    const rects = [];
+    for (const lat of CRAFT_BEACH_LATERAL_M) {
+      const arcBack = 6 + Math.abs(lat) * 0.18;
+      for (const off of [0, 35]) {
+        const along = -arcBack + 10.2 + off;
+        rects.push(obbCorners(
+          spawn.x + ru.x * along + rv.x * lat,
+          spawn.z + ru.z * along + rv.z * lat,
+          ru.x, ru.z, 3.2, 5.2));
+      }
+    }
+    return { spawn, mode, route, ru, rects };
+  }
   const halfAlong = mode === 'convoy' ? 17.7 : 8.7;
   const halfLat = mode === 'convoy' ? 5.4 : 11.4;
   const rects = [0, 35].map((off) => obbCorners(

@@ -1,6 +1,10 @@
 # Zu Arukheea — ponte e live action (cânone Lucas 2026-12-25)
 
-Status: `spec_only` para o vídeo. Nenhum vídeo live-action existe ou é
+Status: SUPERSEDIDO em 2026-12-26 pelo desembarque naval
+(`Docs/ZU_ARUKHEEA_DESEMBARQUE_NAVAL.md`) — caminhões e ponte
+aposentados em Arukheea por decisão de Lucas. Histórico abaixo.
+
+Status original: `spec_only` para o vídeo. Nenhum vídeo live-action existe ou é
 declarado pronto neste documento.
 
 ## Cânone

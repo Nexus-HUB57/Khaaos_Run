@@ -91,10 +91,14 @@ const BASELINE = {
   // 4 anéis, 2 cocos, micro-segmentos do fallback ossada. Seed padrão
   // Low 144.887 ≤ 145.000; coroa 762 vértices (>750); censo intacto —
   // mesmos placements/draws/colisores.
+  // Remedido 2026-12-26 (desembarque naval): a proteção da grade vira
+  // retângulos por lancha (leque 10×10) e realoca 1–2 estruturas p/
+  // células fundíveis — baseline pré-fusão −2/−1/−1 draws, tris e
+  // identidade intactos, tetos Fase 11 sem re-pin.
   Arukheea: {
-    low: { draws: 1533, tris: 136117, savedMin: 280 },
-    medium: { draws: 1635, tris: 171333, savedMin: 280 },
-    high: { draws: 1679, tris: 190415, savedMin: 280 },
+    low: { draws: 1531, tris: 136117, savedMin: 280 },
+    medium: { draws: 1634, tris: 171333, savedMin: 280 },
+    high: { draws: 1678, tris: 190415, savedMin: 280 },
   },
 };
 

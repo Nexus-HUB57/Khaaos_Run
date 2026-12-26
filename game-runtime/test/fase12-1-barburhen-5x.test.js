@@ -150,9 +150,8 @@ test('Fase 12.1 trem: rota do novo spawn, salto seguro 365 m, portal em nenhum m
   for (const id of ['CIGKV', 'Barburhen', 'Priadus']) {
     assert.equal(resolveScenario(id).zuIngress.mode, 'train', `${id}: trem`);
   }
-  for (const id of ['Ckesalth', 'Arukheea']) {
-    assert.equal(resolveScenario(id).zuIngress.mode, 'convoy', `${id}: comboio`);
-  }
+  assert.equal(resolveScenario('Ckesalth').zuIngress.mode, 'convoy', 'Ckesalth: comboio');
+  assert.equal(resolveScenario('Arukheea').zuIngress.mode, 'landing', 'Arukheea: desembarque naval');
   for (let i = 0; i < 10; i++) {
     const sim = new KhaaosSim3D({ seed: `f121-${i}`, botCount: 0, scenarioId: 'Barburhen' });
     assert.equal(sim.jumpSafeRadius, 365, 'raio seguro = anel 380 − 15');

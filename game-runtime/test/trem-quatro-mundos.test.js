@@ -161,8 +161,8 @@ test('trem-4-mundos: desembarque dos 100 lugares fica no envelope da estação',
 // o transporte deles é o comboio de 5 caminhões (zu_convoy_v1). Este pin
 // trava a divisão final: trem em Barburhen/Priadus, comboio em
 // Ckesalth/Arukheea, trem no CIGKV.
-test('trem-4-mundos: Ckesalth e Arukheea ficam no comboio (zu_convoy_v1, #472)', () => {
-  for (const scenarioId of ['Ckesalth', 'Arukheea']) {
+test('trem-4-mundos: Ckesalth no comboio, Arukheea no desembarque naval (2026-12-26)', () => {
+  for (const scenarioId of ['Ckesalth']) {
     const sim = new KhaaosSim3D({ seed: `TREM-4W-CONVOY-${scenarioId}`, botCount: 0, scenarioId });
     sim.start('belt');
     const ingress = sim.events.find((event) => event.type === 'zuIngress');
@@ -172,4 +172,10 @@ test('trem-4-mundos: Ckesalth e Arukheea ficam no comboio (zu_convoy_v1, #472)',
     assert.equal(ingress.trucks, 5, `${scenarioId}: 5 caminhões`);
     assert.equal(ingress.truckCapacity, 20, `${scenarioId}: 20 lugares por caminhão`);
   }
+  const sim = new KhaaosSim3D({ seed: 'TREM-4W-LANDING-Arukheea', botCount: 0, scenarioId: 'Arukheea' });
+  sim.start('belt');
+  const ingress = sim.events.find((event) => event.type === 'zuIngress');
+  assert.equal(ingress.mode, 'landing', 'Arukheea: modo desembarque naval');
+  assert.equal(ingress.craft, 10, 'Arukheea: 10 lanchas');
+  assert.equal(ingress.craftCapacity, 10, 'Arukheea: 10 lugares por lancha');
 });
