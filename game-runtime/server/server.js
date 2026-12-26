@@ -1351,13 +1351,26 @@ export function createAuthoritativeServer({
     // M4 — drain do buffer de setup (ordem de chegada preservada) + handler definitivo.
     for (const raw of earlyMessages.splice(0)) messageHandler(raw);
     ws.on('message', messageHandler);
+    let wsSpanFinished = false;
     ws.on('close', () => {
+      // Um transporte antigo não pode cancelar nem remover a sessão que já retomou o mesmo ID.
+      if (clients.get(client.id) !== client || client.ws !== ws) {
+        observability.recordLog({ level: 'info', event: 'ws.stale_disconnect_ignored', trace: wsCtx, fields: { username: client.identity.username, roomId: client.roomId, liveConnections: clients.size } });
+        if (!wsSpanFinished) {
+          wsSpanFinished = true;
+          wsSpan.finish('ok', { 'ws.durationMs': Date.now() - wsSpan.startedAt, 'ws.messages': metrics.messages, 'ws.staleClose': true });
+        }
+        return;
+      }
       const room = client.roomId ? rooms.get(client.roomId) : null;
       room?.cancelZexChannelForDisconnect?.(client.id);
       void durable.setSession(client.resumeToken, { id: client.id, userId: user.sub, roomId: client.roomId, expiresAt: Date.now() + 15000 }).catch?.(() => {});
       clients.delete(client.id);
       observability.recordLog({ level: 'info', event: 'ws.disconnect', trace: wsCtx, fields: { username: client.identity.username, roomId: client.roomId, liveConnections: clients.size } });
-      wsSpan.finish('ok', { 'ws.durationMs': Date.now() - wsSpan.startedAt, 'ws.messages': metrics.messages });
+      if (!wsSpanFinished) {
+        wsSpanFinished = true;
+        wsSpan.finish('ok', { 'ws.durationMs': Date.now() - wsSpan.startedAt, 'ws.messages': metrics.messages });
+      }
     });
   };
   wss.on('connection', (ws, req) => { void handleConnection(ws, req).catch(() => ws.close(1011, 'server-error')); });
