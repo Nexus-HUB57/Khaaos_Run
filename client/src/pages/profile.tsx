@@ -17,6 +17,7 @@ import {
 import {
   DEFAULT_OPERATIVE_AVATAR_ID,
   getOperativeAvatarOption,
+  isOperativeAvatarId,
   OPERATIVE_AVATAR_OPTIONS,
 } from "@shared/operative-avatar-catalog";
 
@@ -41,7 +42,11 @@ export default function Profile() {
   const rankIdx = EP555_RANKS.findIndex(({ id }) => id === progression.rank);
   const currentRank = EP555_RANKS[rankIdx];
   const activeSpecialization = EP555_SPECIALIZATIONS.find(({ id }) => id === stats.specializationId);
-  const selectedOperativeId = stats.selectedOperativeId ?? DEFAULT_OPERATIVE_AVATAR_ID;
+  const savedSelectedOperativeId = stats.selectedOperativeId;
+  const hasLegacyOperativeSelection = Boolean(savedSelectedOperativeId && !isOperativeAvatarId(savedSelectedOperativeId));
+  const selectedOperativeId = isOperativeAvatarId(savedSelectedOperativeId)
+    ? savedSelectedOperativeId
+    : DEFAULT_OPERATIVE_AVATAR_ID;
   const selectedAvatar = getOperativeAvatarOption(selectedOperativeId);
 
   const handleSelectSpecialization = (specializationId: string) => {
@@ -142,10 +147,16 @@ export default function Profile() {
 
       <CyberCard title="OPERATIVO & AVATAR" subtitle="SELEÇÃO PERSISTENTE · IDENTIDADE SINCRONIZADA COM O LOBBY">
         <p className="mb-4 text-xs font-mono leading-relaxed text-muted-foreground">
-          Escolha entre os 16 militares canônicos, Talon e o Lote 4 de não-militares (8 milicianos e
-          8 membros de gangues urbanas — 33 identidades). O servidor grava apenas um ID do catálogo e
-          resolve a arte local; a imagem de perfil do provedor de login continua independente.
+          Escolha entre 32 identidades: 16 militares (8M/8F) e 16 não-militares (8 milicianos + 8
+          membros de gangues, também 8M/8F). TALON permanece como asset legado, fora do seletor; as
+          três insígnias OCE do runtime são funções especiais, não avatares adicionais.
+          O servidor grava apenas um ID do catálogo; a imagem do provedor de login continua independente.
         </p>
+        {hasLegacyOperativeSelection && (
+          <p role="status" className="mb-4 border border-amber-500/30 bg-amber-950/20 p-3 text-xs font-mono leading-relaxed text-amber-200">
+            A seleção salva ({savedSelectedOperativeId}) não pertence ao roster jogável atual. Exibimos {selectedAvatar.codename} como fallback; selecione um avatar para atualizar sua preferência.
+          </p>
+        )}
         <p className="mb-4 text-[10px] font-mono text-muted-foreground">
           A identidade fica travada durante countdown/partida para não mudar no meio do combate.
         </p>
@@ -163,7 +174,7 @@ export default function Profile() {
                 type="button"
                 data-testid={`select-operative-avatar-${operative.id}`}
                 aria-pressed={isSelected}
-                disabled={isSelected || isSelectingOperative}
+                disabled={(isSelected && !hasLegacyOperativeSelection) || isSelectingOperative}
                 onClick={() => handleSelectOperative(operative.id)}
                 className={`flex min-w-0 items-center gap-2 border p-2 text-left transition-colors ${
                   isSelected

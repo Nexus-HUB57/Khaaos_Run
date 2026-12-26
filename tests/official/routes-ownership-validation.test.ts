@@ -389,17 +389,23 @@ test("especialização exige os requisitos EP555 e grava apenas no perfil da ses
   assert.deepEqual(updates, [{ userId: "player-1", specializationId: "INFANTARIA" }]);
 });
 
-test("seleção de operativo aceita apenas catálogo confiável e grava somente no perfil da sessão", async () => {
+test("seleção de operativo aceita apenas o roster jogável e grava somente no perfil da sessão", async () => {
   const updates: { userId: string; selectedOperativeId?: string }[] = [];
   stubStorage("updatePlayerStats", async (userId: string, values: { selectedOperativeId?: string }) => {
     updates.push({ userId, ...values });
     return { userId, selectedOperativeId: values.selectedOperativeId };
   });
 
-  const selected = await request("POST", "/api/player/operative", "player-1", {
+  const legacy = await request("POST", "/api/player/operative", "player-1", {
     operativeId: "OP_MALE_TALON",
   });
+  assert.equal(legacy.status, 400, "TALON legado não pode ser selecionado novamente");
+  assert.deepEqual(updates, [], "seleção legada inválida não deve gravar no perfil");
+
+  const selected = await request("POST", "/api/player/operative", "player-1", {
+    operativeId: "OP_MALE_VANGUARD",
+  });
   assert.equal(selected.status, 200);
-  assert.deepEqual(await selected.json(), { selectedOperativeId: "OP_MALE_TALON" });
-  assert.deepEqual(updates, [{ userId: "player-1", selectedOperativeId: "OP_MALE_TALON" }]);
+  assert.deepEqual(await selected.json(), { selectedOperativeId: "OP_MALE_VANGUARD" });
+  assert.deepEqual(updates, [{ userId: "player-1", selectedOperativeId: "OP_MALE_VANGUARD" }]);
 });

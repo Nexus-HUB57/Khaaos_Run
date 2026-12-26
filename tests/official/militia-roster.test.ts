@@ -11,6 +11,7 @@ import {
 } from "../../shared/character-studio";
 import {
   OPERATIVE_AVATAR_OPTIONS,
+  SUPPLEMENTAL_OPERATIVE_AVATAR_OPTIONS,
   DEFAULT_OPERATIVE_AVATAR_ID,
   getOperativeAvatarOption,
   getOperativeAvatarRuntime,
@@ -137,12 +138,12 @@ test("Lote 4: identidade completa válida (rank/spec/mundo, biomaecânica, rig p
   }
 });
 
-test("Lote 4: catálogo selecionável com 33 identidades e branch de facção correto", () => {
-  assert.equal(OPERATIVE_AVATAR_OPTIONS.length, 33, "33 opções (16 militares + TALON + 16 lote 4)");
+test("Roster jogável: 32 identidades (16 militares + 16 Lote 4), TALON legado e branches corretos", () => {
+  assert.equal(OPERATIVE_AVATAR_OPTIONS.length, 32, "32 opções selecionáveis (16 militares + 16 lote 4)");
   assert.equal(
     OPERATIVE_AVATAR_OPTIONS.filter((o) => o.branch === "MILITAR").length,
-    17,
-    "17 militares no catálogo (16 canônicos + TALON)",
+    16,
+    "16 militares canônicos no catálogo jogável",
   );
   assert.equal(
     OPERATIVE_AVATAR_OPTIONS.filter((o) => o.branch === "MILICIA_URBANA").length,
@@ -157,8 +158,14 @@ test("Lote 4: catálogo selecionável com 33 identidades e branch de facção co
   assert.equal(
     OPERATIVE_AVATAR_OPTIONS.filter((o) => o.canonical).length,
     32,
-    "32 canônicos (TALON segue suplementar)",
+    "todos os 32 IDs selecionáveis são canônicos",
   );
+  assert.equal(SUPPLEMENTAL_OPERATIVE_AVATAR_OPTIONS.length, 1, "um registro de asset suplementar legado");
+  assert.equal(SUPPLEMENTAL_OPERATIVE_AVATAR_OPTIONS[0].id, "OP_MALE_TALON");
+  assert.equal(SUPPLEMENTAL_OPERATIVE_AVATAR_OPTIONS[0].canonical, false);
+  assert.ok(!isOperativeAvatarId("OP_MALE_TALON"), "TALON não pode ser gravado como nova seleção");
+  assert.equal(getOperativeAvatarOption("OP_MALE_TALON").id, DEFAULT_OPERATIVE_AVATAR_ID,
+    "seleção legada desconhecida resolve para o default jogável");
 
   // todos os 16 novos são selecionáveis com o caminho de arte correto
   for (const op of MILITIA) {

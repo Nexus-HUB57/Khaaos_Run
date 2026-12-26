@@ -241,9 +241,9 @@ test("RoomManager: join em sala de OUTRO nó abre túnel e entrega welcome/room_
     const memberIds = roomState.room.players.map((p: any) => p.userId);
     assert.ok(memberIds.includes("u-host") && memberIds.includes("u-relay"));
     const relayMemberAtJoin = roomState.room.players.find((p: any) => p.userId === "u-relay");
-    assert.equal(relayMemberAtJoin.selectedOperativeId, "OP_MALE_TALON");
+    assert.equal(relayMemberAtJoin.selectedOperativeId, "OP_MALE_VANGUARD", "save TALON legado usa fallback jogável no snapshot");
     const matchmakingHost = roomState.room.players.find((p: any) => p.userId === "u-host");
-    assert.equal(matchmakingHost.selectedOperativeId, "OP_MALE_TALON");
+    assert.equal(matchmakingHost.selectedOperativeId, "OP_MALE_VANGUARD", "host legado também usa fallback jogável");
 
     managerHost.updateSelectedOperative("u-relay", "OP_FEMALE_VALKYRIE");
     await new Promise((resolve) => setImmediate(resolve));
