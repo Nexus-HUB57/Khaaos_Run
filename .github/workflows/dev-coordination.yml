@@ -10,8 +10,8 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
-  pull-requests: write
+  pull-requests: read
+  issues: write
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -22,41 +22,35 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Get PR changed files
-        id: changed
-        uses: tj-actions/changed-files@v45
-        with:
-          separator: '|'
-
       - name: Check for overlapping branches
         uses: actions/github-script@v7
         with:
           script: |
-            const prFiles = '${{ steps.changed.outputs.all_changed_files }}'.split('|');
             const owner = context.repo.owner;
             const repo = context.repo.repo;
+            const currentFiles = await github.paginate(github.rest.pulls.listFiles, {
+              owner,
+              repo,
+              pull_number: context.issue.number,
+              per_page: 100
+            });
+            const currentPaths = new Set(currentFiles.map(file => file.filename));
 
-            // Get all open PRs
-            const prs = await github.rest.pulls.list({
-              owner, repo, state: 'open', per_page: 50
+            // Get every open PR and every changed file, including all API pages.
+            const prs = await github.paginate(github.rest.pulls.list, {
+              owner, repo, state: 'open', per_page: 100
             });
 
             const overlaps = [];
-            for (const pr of prs.data) {
+            for (const pr of prs) {
               if (pr.number === context.issue.number) continue;
 
-              // Get files for each PR
-              const prFilesList = await github.rest.pulls.listFiles({
-                owner, repo, pull_number: pr.number
+              const theirFiles = await github.paginate(github.rest.pulls.listFiles, {
+                owner, repo, pull_number: pr.number, per_page: 100
               });
-
-              const theirFiles = prFilesList.data.map(f => f.filename);
-              const overlap = prFiles.filter(f => theirFiles.includes(f));
+              const overlap = theirFiles
+                .map(file => file.filename)
+                .filter(filename => currentPaths.has(filename));
 
               if (overlap.length > 0) {
                 overlaps.push({
@@ -73,8 +67,8 @@ jobs:
               msg += 'This PR modifies files that other Devs are also working on:\n\n';
               for (const o of overlaps) {
                 msg += `- **PR #${o.pr}** (${o.branch}) by @${o.author}:\n`;
-                for (const f of o.files) {
-                  msg += `  - \`${f}\`\n`;
+                for (const file of o.files) {
+                  msg += `  - \`${file}\`\n`;
                 }
               }
               msg += '\n**Coordinate with the Devs above before merging.**\n';

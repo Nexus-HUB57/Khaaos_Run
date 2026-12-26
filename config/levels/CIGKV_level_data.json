@@ -5,6 +5,11 @@
   "map_size": { "x": 2048, "y": 2048, "z": 256 },
   "coordinate_system": "UE5_LEFT_HANDED_Z_UP",
   "unit": "cm",
+  "coordinate_origin": { "x": 0, "y": 0, "z": 0 },
+  "world_bounds": {
+    "min": { "x": 0, "y": 0, "z": 0 },
+    "max": { "x": 2048, "y": 2048, "z": 256 }
+  },
 
   "sectors": [
     {

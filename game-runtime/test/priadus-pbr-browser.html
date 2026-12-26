@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><body>running<script type="module">
+import { buildMicroDetailMaps } from '../src/game3d/materials3d.js';
+(async () => {
+ try {
+  let generatedMaps=0, assetMaps=0;
+  for (const preset of ['fur','feather','amphibian','swamp-dry','swamp-wet']) {
+   const maps=buildMicroDetailMaps(preset, 9127, 128);
+   for (const key of ['normalMap','roughnessMap']) {
+    const c=maps[key]?.image, ctx=c?.getContext('2d');
+    if (!c || !ctx || c.width!==128 || c.height!==128) throw new Error(`${preset}/${key}: missing/incorrect canvas`);
+    const d=ctx.getImageData(0,0,128,128).data;
+    if (Math.min(...d.filter((_,i)=>i%4!==3))===Math.max(...d.filter((_,i)=>i%4!==3))) throw new Error(`${preset}/${key}: flat map`);
+    generatedMaps++;
+   }
+  }
+  for(const name of ['pitcher-leaf-normal.png','pitcher-leaf-roughness.png','crocodile-scales-normal.png','crocodile-scales-roughness.png']) {
+   const image=new Image(); image.src=`/assets/textures/priadus/${name}`; await image.decode();
+   if(image.width!==512||image.height!==512) throw new Error(`${name}: dimensions`);
+   const c=document.createElement('canvas'); c.width=c.height=512; const x=c.getContext('2d'); x.drawImage(image,0,0);
+   const d=x.getImageData(0,0,512,512).data;
+   if(name.includes('normal') && !(d[2]>150 && d[0]!==128)) throw new Error(`${name}: channel/orientation range`);
+   if(name.includes('roughness') && !(Math.min(d[0],d[1],d[2])>100 && Math.max(d[0],d[1],d[2])-Math.min(d[0],d[1],d[2])<2)) throw new Error(`${name}: grayscale roughness channels/range`);
+   assetMaps++;
+  }
+  document.body.textContent='PASS';
+  await fetch('/__pbr_result',{method:'POST',body:JSON.stringify({ok:true,generatedMaps,assetMaps})});
+ } catch(e) {
+  document.body.textContent='FAIL '+e.message;
+  await fetch('/__pbr_result',{method:'POST',body:JSON.stringify({ok:false,error:e.stack||e.message})});
+ }
+})();
+</script>

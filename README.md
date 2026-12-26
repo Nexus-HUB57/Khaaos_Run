@@ -68,6 +68,7 @@ As seções abaixo preservam o histórico e o desenho do projeto; onde um snapsh
 - [Protocolo CIGKV — Campo de Treinamento](#protocolo-cigkv--campo-de-treinamento)
 - [Mundos Oficiais (W1–W4)](#mundos-oficiais-w1w4)
 - [Protocolos de Ingresso (Zu)](#protocolos-de-ingresso-zu)
+- [Orquestrador de Ocorrências Zu (V1)](#orquestrador-de-ocorrências-zu-v1)
 - [Modelo Econômico e Persistência](#modelo-econômico-e-persistência)
 - [Figuras de alistamento](#figuras-de-alistamento)
 - [Classe Especial](#classe-especial)
@@ -733,6 +734,18 @@ Em todos os casos, a decisão ocorre durante a cinemática do veículo Zu, sem l
 ### Contrato de execução
 
 O runtime offline (`KhaaosSim3D`) e o servidor online (`MatchRoom3D`) usam `zu_vehicle_entry_v1` por padrão. O evento `zuIngress` carrega `protocol: "ZU_VEHICLE_ENTRY_V1"`, `vehicle`, `startedAt` e `durationMs: 2200`; no runtime atual, o trem do Zu é o veículo sincronizado e o ator é entregue no spawn autoritativo após a cinemática. A opção `airdrop: true` foi preservada apenas para fixtures legados explícitos e não participa do caminho normal de partida. No UE5, a máquina de estados usa `Lobby → ZuIngress → Looting`, e o `GameMode` não instancia mais o sistema de deploy/parachute do jogador.
+
+---
+
+## Orquestrador de Ocorrências Zu (V1)
+
+O ingresso canônico agora possui uma camada autoritativa adicional, sem alterar `ZU_VEHICLE_ENTRY_V1`: `ZU_OCCURRENCE_ORCHESTRATOR_V1`. A política determinística escolhe, por `seed + nonce + ringIndex`, uma ocorrência ponderada entre **acidente, explosão, incêndio, colisão e gás**, com vieses explícitos por mundo e veículo. “IA” aqui significa uma política reproduzível, não um modelo generativo nem uma decisão tomada pelo cliente.
+
+O plano usa um stream próprio (`<seed>:zu-orchestrator:<nonce>:<ring>:<world>:<vehicle>`) para a escolha nova, mas preserva o stream histórico `drawZuEvent(seed, ringIndex)` para `zuEvent`, mantendo instante, dano, counterplay, FX e replays legados. `explosao` é apresentado ao cliente como `bomba`; `colisao` usa a encenação legada de `acidente`. O cliente visual continua consumindo `zuEvent` e não precisa conhecer o catálogo novo.
+
+`MatchRoom3D` é a autoridade online e `KhaaosSim3D` é a autoridade offline. Ambos criam um único plano, avançam sua máquina `planned → warned → active → resolved` (ou `cancelled`) e expõem `zuOccurrencePlan` no snapshot. O destino é sorteado semanticamente para `ring-arrival`, mas a ocorrência é executada durante a aproximação/viagem no relógio atual; não existe uma segunda máquina pós-chegada. Reconnect valida protocolo, identidade, tipo, horários e estado em modo fail-closed, preservando o estado serializado sem novo sorteio incompatível.
+
+Detalhes formais de pesos, seed/nonce, compatibilidade, autoridade, idempotência, limites da política e matriz de testes estão em [`docs/ZU_OCCURRENCE_ORCHESTRATOR_V1.md`](docs/ZU_OCCURRENCE_ORCHESTRATOR_V1.md). A suíte direcionada legada/orquestrador passou com **48/48 testes**; a matriz E2E adicional de sincronização offline/online passou com **27/27**, cobrindo os cinco mundos, trem/comboio, snapshots e estado `active` sob o mesmo instante lógico.
 
 ---
 

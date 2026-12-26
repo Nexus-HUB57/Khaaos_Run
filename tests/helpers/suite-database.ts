@@ -33,6 +33,16 @@ export async function useSuiteDatabase(urlBase: string, suiteName: string): Prom
   const admin = new Client({ connectionString: base.toString() });
   await admin.connect();
   try {
+    const permissions = await admin.query<{ rolcreatedb: boolean; rolsuper: boolean }>(
+      "SELECT rolcreatedb, rolsuper FROM pg_roles WHERE rolname = current_user",
+    );
+    const role = permissions.rows[0];
+    if (!role || (!role.rolcreatedb && !role.rolsuper)) {
+      throw new Error(
+        `A role PostgreSQL de TEST_DATABASE_URL precisa de CREATEDB para isolar a suíte ${suiteName}; `
+        + "conceda com ALTER ROLE <role_de_teste> CREATEDB (somente no PostgreSQL descartável).",
+      );
+    }
     const exists = await admin.query("SELECT 1 FROM pg_database WHERE datname = $1", [suiteDb]);
     if (exists.rowCount === 0) {
       // Identificadores não são interpoláveis — nome é derivado de whitelist.
