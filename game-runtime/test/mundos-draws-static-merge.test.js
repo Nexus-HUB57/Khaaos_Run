@@ -51,6 +51,19 @@ if (typeof globalThis.document === 'undefined') {
 // cai (palmeira/carcaça fundidas na origem, menos tris que a copa-blob);
 // draws finais 1172/1262/1302 ≤ 1173/1263/1303 anteriores e tris abaixo
 // do baseline antigo — tetos Fase 11 intactos, sem re-pin pra cima.
+// Remedido 2026-12-25 (Validate 9 testes, autorização Lucas checkout
+// dd8912f): a densidade E2E de Arukheea (#681 — palmeiras 19→40, ossadas
+// whaleribs 4→10/bones 12→22, navios 7→13) estourou draws (1359 > 1280
+// low). Correção na causa, sem subir orçamento: shipwreck e bones fundem
+// por material NA ORIGEM (mesma geometria/tris; bones era 8 draws/item
+// barrado pelo holder noMerge da ossada forjada). Draws finais Arukheea
+// 1226/1327/1370 ≤ tetos 1280/1410/1470; saved da fusão por célula cai
+// porque parte da fusão migrou p/ a origem (savedMin remedido com margem).
+// Ckesalth: tris caem 864/1080/1188 porque o builder bones compartilhado
+// teve segmentos reduzidos na #681 (torus 3×8→2×7, cilindros abertos) —
+// identidade confirmada por censo: mesmas peças/posições, draws e
+// colisores idênticos antes/depois (1095/1165/1199, 1268) em afc413d→
+// dd8912f; só o baseline de tris é remedido, sem apagar marco nenhum.
 const BASELINE = {
   CIGKV: {
     low: { draws: 1799, tris: 166749, savedMin: 90 },
@@ -63,14 +76,14 @@ const BASELINE = {
     high: { draws: 1826, tris: 411873, savedMin: 330 },
   },
   Ckesalth: {
-    low: { draws: 1632, tris: 111469, savedMin: 500 },
-    medium: { draws: 1714, tris: 135813, savedMin: 520 },
-    high: { draws: 1756, tris: 146311, savedMin: 530 },
+    low: { draws: 1576, tris: 110605, savedMin: 460 },
+    medium: { draws: 1644, tris: 134733, savedMin: 460 },
+    high: { draws: 1679, tris: 145123, savedMin: 460 },
   },
   Arukheea: {
-    low: { draws: 1520, tris: 127257, savedMin: 320 },
-    medium: { draws: 1635, tris: 162597, savedMin: 340 },
-    high: { draws: 1683, tris: 181679, savedMin: 350 },
+    low: { draws: 1533, tris: 136177, savedMin: 280 },
+    medium: { draws: 1635, tris: 171473, savedMin: 280 },
+    high: { draws: 1679, tris: 190587, savedMin: 280 },
   },
 };
 
