@@ -415,17 +415,11 @@
                 <div class="qg-guild-banner-hero" id="guildBannerHero"><img class="qg-guild-banner" src="assets/qg-wari/guild-banner.webp" alt="Estandarte de guerra da Guilda" /></div>
                 <div>
                   <h3>Guildas — Comunidades de Aquartelados</h3>
-                  <p class="qg-guild-banner-name" id="guildBannerName">Bandeiras das Guildas: 17 estandartes oficiais. A primeira é o Estandarte do Fundador; o Alto Líder escolhe a da guilda.</p>
                   <p id="guildCurrent">Sem guilda neste aparelho.</p>
                   <p class="qg-guild-meta" id="guildMeta">Até 100 membros · sem fogo amigo interno — membros da mesma guilda não se atacam · ranking pela soma do Accur/XP dos membros.</p>
                   <span class="qg-guild-seal" id="guildSyncState">Sincronizando com o servidor de guildas… nenhum número é inventado aqui.</span>
                 </div>
               </div>
-              <section class="qg-guild-card qg-guild-banners hidden" id="guildBannerCard" aria-label="Bandeiras das Guildas">
-                <h4>Bandeiras das Guildas — 17 estandartes</h4>
-                <p id="guildBannerHint">Só o Alto Líder escolhe a bandeira da guilda.</p>
-                <div class="qg-guild-banner-grid" id="guildBannerGrid"></div>
-              </section>
               <section class="qg-guild-card hidden" id="guildSyncCard">
                 <h4>Sincronizar com o servidor</h4>
                 <p>Você já está logado neste aparelho — sem senha de novo. Toque em Confirmar para sincronizar sua guilda com o servidor: quem fundou ocupa automaticamente o posto mais alto, Alto Líder.</p>
@@ -438,7 +432,10 @@
                   <p>Quem funda a guilda ocupa automaticamente o posto mais alto: Alto Líder.</p>
                   <label>Nome da guilda<input id="guildName" type="text" maxlength="40" placeholder="Ex.: Legião KR" /></label>
                   <label>Perfil / especialidade predominante<select id="guildProfile"><option value="assalto">Assalto</option><option value="reconhecimento">Reconhecimento</option><option value="suporte">Suporte</option><option value="precisao">Precisão / Snipers</option><option value="mista">Mista</option></select></label>
-                  <button id="guildCreateBtn" class="primary-btn" type="button">FUNDAR GUILDA</button>
+                  <p id="guildBannerHint">Escolha a bandeira da guilda — uma única vez, na criação.</p>
+                  <div class="qg-guild-banner-grid" id="guildBannerGrid" aria-label="Bandeiras das Guildas — 17 estandartes"></div>
+                  <label class="qg-guild-immutable"><input id="guildImmutableConfirm" type="checkbox" /> Nome e bandeira são imutáveis após a fundação.</label>
+                  <button id="guildCreateBtn" class="primary-btn" type="button" disabled>FUNDAR GUILDA</button>
                 </section>
                 <section class="qg-guild-card" id="guildJoinCard">
                   <h4>Entrar em Guilda</h4>
@@ -532,32 +529,17 @@
                   </section>
                 </div>
               </section>
-              <section class="qg-guild-economy" aria-label="Loja, baús e Cofre da Guilda">
-                <h4>Loja, Baús e Cofre da Guilda</h4>
-                <p class="qg-guild-seal">Desenho canônico gated — aguarda servidor de guildas e compliance. Nenhuma cobrança, saldo ou compra nesta tela.</p>
-                <div class="qg-guild-grid">
-                  <section class="qg-guild-card">
-                    <h4>Loja da Guilda</h4>
-                    <p>Exclusiva para membros: produtos, acessórios e equipamentos com preços especiais conforme a pontuação — soma do XP Acumulado dos membros na Guerra do Khaaos.</p>
-                    <button class="ghost-btn" type="button" disabled aria-disabled="true">LOJA GATED</button>
-                  </section>
-                  <section class="qg-guild-card">
-                    <h4>Baús Diários do Armeiro</h4>
-                    <p>Mais de 10 membros: Baú do Armeiro Iniciante (nível 1), munições. Mais de 20: Baú do Armeiro Justo (nível 2), munições e acessórios para a Forja do Armeiro. Mais de 30: Baú do Armeiro Especialista (nível 3), munições, acessórios e Kits de Suporte a Vida.</p>
-                    <p>Abrir em até 24 horas ou expira — só o Líder da Guilda pode abrir.</p>
-                    <button class="ghost-btn" type="button" disabled aria-disabled="true">BAÚ GATED</button>
-                  </section>
-                  <section class="qg-guild-card">
-                    <h4>Taxa, Cofre e Baús de Guilda</h4>
-                    <p>A guilda poderá cobrar taxa de filiação para o Cofre e comprar baús diários, distribuídos por posição — os melhores produtos para os cargos mais altos.</p>
-                    <p>Baú do Khaaos (nível 1): 500 KRC · Baú de Guerra (nível 2): 1000 KRC · Baú do Marechal (nível 3): 2000 KRC — valores canônicos de desenho, não cobrança.</p>
-                    <button class="ghost-btn" type="button" disabled aria-disabled="true">COFRE GATED</button>
-                  </section>
-                  <section class="qg-guild-card">
-                    <h4>Suborno do Armeiro</h4>
-                    <p>O Cofre poderá pagar a Forja do Armeiro para entregar produtos inferiores a uma guilda adversária, ou produtos superiores à própria guilda, entregues no baú.</p>
-                    <button class="ghost-btn" type="button" disabled aria-disabled="true">SUBORNO GATED</button>
-                  </section>
+              <button id="guildContributionBtn" class="primary-btn" type="button" aria-expanded="false">Contribuição da Guilda</button>
+              <section class="qg-guild-economy hidden" id="guildStore" aria-label="Contribuição da Guilda — Loja Virtual">
+                <h4>Contribuição da Guilda</h4>
+                <p class="qg-guild-seal">Loja Virtual gated — nenhuma cobrança, saldo ou compra nesta tela.</p>
+                <div class="qg-guild-store-grid">
+                  <article class="qg-guild-store-item"><img src="assets/qg-wari/item-kit.webp" alt="Baú do Khaaos" loading="lazy" /><strong>Baú do Khaaos</strong><span>Nível 1 · 500 KRC</span><button class="ghost-btn" type="button" disabled aria-disabled="true">COMPRAR — GATED</button></article>
+                  <article class="qg-guild-store-item"><img src="assets/qg-wari/item-energetico.webp" alt="Baú de Guerra" loading="lazy" /><strong>Baú de Guerra</strong><span>Nível 2 · 1000 KRC</span><button class="ghost-btn" type="button" disabled aria-disabled="true">COMPRAR — GATED</button></article>
+                  <article class="qg-guild-store-item"><img src="assets/qg-wari/item-adrenalina.webp" alt="Baú do Marechal" loading="lazy" /><strong>Baú do Marechal</strong><span>Nível 3 · 2000 KRC</span><button class="ghost-btn" type="button" disabled aria-disabled="true">COMPRAR — GATED</button></article>
+                  <article class="qg-guild-store-item"><img src="assets/qg-wari/item-racao.webp" alt="Taxa e Cofre da Guilda" loading="lazy" /><strong>Taxa e Cofre</strong><span>Contribuição da Guilda</span><button class="ghost-btn" type="button" disabled aria-disabled="true">COFRE GATED</button></article>
+                  <article class="qg-guild-store-item"><img src="assets/qg-wari/item-bandagem.webp" alt="Suborno do Armeiro" loading="lazy" /><strong>Suborno do Armeiro</strong><span>Forja do Armeiro</span><button class="ghost-btn" type="button" disabled aria-disabled="true">SUBORNO GATED</button></article>
+                  <article class="qg-guild-store-item"><img src="assets/qg-wari/item-agua.webp" alt="Baús Diários do Armeiro" loading="lazy" /><strong>Baús Diários do Armeiro</strong><span>Níveis 1 · 2 · 3</span><button class="ghost-btn" type="button" disabled aria-disabled="true">BAÚ GATED</button></article>
                 </div>
               </section>
               <div class="modal-actions"><button class="ghost-btn" type="button" data-qg-back>VOLTAR AO ARSENAL</button></div>

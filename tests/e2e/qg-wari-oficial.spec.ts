@@ -42,8 +42,8 @@ async function enterQg(page: Page, light = true) {
   // sincronizada exige sessão do servidor para fundar/sair; sem mock, o
   // clique honesto só pede novo login e o fluxo não é exercitado.
   let guild: Record<string, unknown> | null = null;
-  const guildView = (name: string, profile: string) => ({
-    id: "g1", name, profile, banner: "estandarte-fundador", memberCount: 1, capacity: 100, score: 0,
+  const guildView = (name: string, profile: string, banner = "estandarte-fundador") => ({
+    id: "g1", name, profile, banner, memberCount: 1, capacity: 100, score: 0,
     trenches: { open: true, minXp: 0, allies: [] },
     leader: { userId: "u1", name: "Lucas Thomaz", role: "alto-lider", roleLabel: "Alto Líder", xp: 0 },
     command: { gestor: null, estrategista: null, executor: null, analista: null, "head-hunter": null },
@@ -58,8 +58,8 @@ async function enterQg(page: Page, light = true) {
     if (path === "/guilds/me" && req.method() === "GET") return json({ guild, user: { id: "u1", xp: 0 } });
     if (path === "/guilds" && req.method() === "GET") return json({ guilds: guild ? [{ ...(guild as object), leaderName: "Lucas Thomaz" }] : [] });
     if (path === "/guilds" && req.method() === "POST") {
-      const body = req.postDataJSON() as { name: string; profile: string };
-      guild = guildView(body.name, body.profile);
+      const body = req.postDataJSON() as { name: string; profile: string; banner?: string };
+      guild = guildView(body.name, body.profile, body.banner);
       return json({ guild });
     }
     if (path === "/guilds/me/banner") {
@@ -166,13 +166,16 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Cabeças de Prego — até 84");
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("500 KRC");
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Suborno do Armeiro");
-  await expect(page.locator(".qg-guild-economy button[disabled]")).toHaveCount(4);
+  await expect(page.locator("#guildStore")).toBeHidden();
+  await domClick(page, "#guildContributionBtn");
+  await expect(page.locator("#guildStore")).toBeVisible();
+  await expect(page.locator(".qg-guild-economy button[disabled]")).toHaveCount(6);
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Trincheiras Abertas");
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Trincheiras Fechadas");
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Critérios de Aceite");
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("considerando o XP do candidato");
   // Backend sincronizado (#664): trincheiras/chat/mural vivos no servidor;
-  // só a economia KRC segue gated (4 botões desabilitados acima).
+  // só a economia KRC segue gated (6 botões desabilitados acima).
   await expect(page.locator(".qg-guild-trenches [disabled]")).toHaveCount(0);
   await expect(page.locator("#guildTrenchesOpenBtn")).toBeEnabled();
   await expect(page.locator('[data-qg-panel="guild"]')).toContainText("Chat da Guilda");
@@ -190,14 +193,22 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   await page.selectOption("#guildProfile", "precisao");
   await expect(page.locator("#guildCreateCard")).toBeVisible();
   await expect(page.locator("#guildJoinCard")).toBeVisible();
+  // Cânone (Lucas, 2026-12-26): bandeira se escolhe uma única vez, na
+  // criação, junto do nome; nome e bandeira imutáveis depois. Sem
+  // bandeira + confirmação, FUNDAR fica desabilitado.
+  await expect(page.locator("[data-banner-id]")).toHaveCount(17);
+  await expect(page.locator("#guildCreateBtn")).toBeDisabled();
+  await domClick(page, '[data-banner-id="tsunami-arukheea"]');
+  await expect(page.locator('[data-banner-id="tsunami-arukheea"]')).toHaveClass(/active/);
+  await expect(page.locator("#guildCreateBtn")).toBeDisabled();
+  await page.check("#guildImmutableConfirm");
+  await expect(page.locator("#guildCreateBtn")).toBeEnabled();
   await domClick(page, "#guildCreateBtn");
   await expect(page.locator("#guildCurrent")).toContainText("Legião KR");
-  // Bandeiras (Lucas, 2026-12-25): 17 estandartes, Alto Líder escolhe.
-  await expect(page.locator("[data-banner-id]")).toHaveCount(17);
-  await expect(page.locator("#guildBannerName")).toContainText("Estandarte do Fundador");
-  await domClick(page, '[data-banner-id="tsunami-arukheea"]');
-  await expect(page.locator("#guildBannerName")).toContainText("Rifle e Pistola");
-  await expect(page.locator('[data-banner-id="tsunami-arukheea"]')).toHaveClass(/active/);
+  // Imutável: em guilda não há opção de Estandartes nem descrição
+  // textual da bandeira — só o brasão no hero.
+  await expect(page.locator("#guildBannerName")).toHaveCount(0);
+  await expect(page.locator("#guildBannerGrid")).toBeHidden();
   // Bandeiras fotográficas (#688): o hero é o <img> WebP real da
   // bandeira escolhida, não mais o SVG vetorial reprovado — mesmo
   // invariante (escolhida renderizada no hero), nova representação,

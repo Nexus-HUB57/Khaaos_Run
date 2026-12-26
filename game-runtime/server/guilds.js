@@ -15,8 +15,9 @@ const { Pool } = pg;
 
 export const GUILD_PROFILES = Object.freeze(['assalto', 'reconhecimento', 'suporte', 'precisao', 'mista']);
 export const GUILD_CAPACITY = 100;
-// Bandeiras oficiais (Lucas, 2026-12-25): 17 estandartes, a primeira
-// é o Estandarte do Fundador; só o Alto Líder escolhe a da guilda.
+// Bandeiras oficiais (Lucas, 2026-12-25/26): 17 estandartes; a escolha
+// acontece UMA ÚNICA VEZ, na criação, junto do nome — nome e bandeira
+// são imutáveis depois (cânone Lucas, 2026-12-26).
 export const GUILD_BANNER_IDS = Object.freeze(['estandarte-fundador','lobo-barburhen','falcao-priadus','tsunami-arukheea','palmeira-guerra','templo-pedra','escorpiao-ckesalth','trem-ferro','comboio-deserto','drone-resgate','faca-coldre','escudo-gloo','chama-ring','caveira-baleia','jacare-pantano','rato-dedo-duro','marechal-ferro']);
 export const DEFAULT_GUILD_BANNER = GUILD_BANNER_IDS[0];
 export const COMMAND_ROLES = Object.freeze(['gestor', 'estrategista', 'executor', 'analista', 'head-hunter']);
@@ -272,6 +273,7 @@ export class GuildService {
   #publicGuild(state, guild, viewerId = null) {
     const members = guild.members.map((m) => ({
       userId: m.userId, name: m.name, role: m.role, roleLabel: ROLE_LABELS[m.role] || m.role,
+      avatar: this.#userById(state, m.userId)?.avatar || 'assets/qg-wari/zheers-avatar.webp',
       xp: this.#userById(state, m.userId)?.xp ?? 0, joinedAt: m.joinedAt, lastActiveAt: m.lastActiveAt,
     })).sort((a, b) => (b.xp - a.xp) || (a.joinedAt - b.joinedAt));
     const score = members.reduce((sum, m) => sum + m.xp, 0);
@@ -334,10 +336,11 @@ export class GuildService {
       const guildName = clean(name, 40);
       if (guildName.length < 3) fail('invalid_guild_name');
       if (Object.values(state.guilds).some((g) => nameKey(g.name) === nameKey(guildName))) fail('guild_name_taken', 409);
+      if (!GUILD_BANNER_IDS.includes(banner)) fail('invalid_banner');
       const guild = {
         id: `guild-${crypto.randomUUID()}`, name: guildName,
         profile: GUILD_PROFILES.includes(profile) ? profile : 'mista',
-        banner: GUILD_BANNER_IDS.includes(banner) ? banner : DEFAULT_GUILD_BANNER,
+        banner,
         createdAt: at, createdBy: user.id, leaderSince: at,
         trenches: { open: true, minXp: 0 }, allies: [], chat: [], mural: [],
         members: [{ userId: user.id, name: user.name, role: 'alto-lider', joinedAt: at, lastActiveAt: at }],
@@ -423,16 +426,16 @@ export class GuildService {
     });
   }
 
-  async setBanner(actor, { banner } = {}) {
+  // Cânone Lucas (2026-12-26): nome e bandeira imutáveis após a
+  // fundação. A rota antiga responde erro nomeado e nunca troca —
+  // sucessão de Alto Líder também não reabre a escolha.
+  async setBanner(actor) {
     return this.#run((state) => {
       const at = this.now();
       this.#succession(state, at);
       const user = this.#touch(state, actor, at);
-      const guild = this.#guildOf(state, user.id);
-      if (!guild || this.#member(guild, user.id)?.role !== 'alto-lider') fail('leader_only', 403);
-      if (!GUILD_BANNER_IDS.includes(banner)) fail('invalid_banner');
-      guild.banner = banner;
-      return { guild: this.#publicGuild(state, guild, user.id) };
+      if (!this.#guildOf(state, user.id)) fail('not_in_guild', 409);
+      fail('guild_identity_immutable', 409);
     });
   }
 

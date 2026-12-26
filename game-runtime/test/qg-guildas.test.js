@@ -26,9 +26,10 @@ test('guildas: perfil gravado, sair limpa, nome curto recusado', () => {
   const out = leaveGuild(g); assert.equal(out.guild, null); assert.equal(out.guildProfile, null);
 });
 test('guildas: hierarquia oficial e economia gated honesta', () => {
-  for (const m of ['Hierarquia da Guilda','Alto Líder','mais de 3 dias','Gestor','Estrategista','Executor','Analista','Head Hunter','Coordenação de Guerra — 10 postos','3 Espiões · 3 Armeiros · 4 Especialistas','maior XP','só perdem o posto manualmente','Cabeças de Prego — até 84','Loja da Guilda','XP Acumulado','Baú do Armeiro Iniciante (nível 1)','Baú do Armeiro Justo (nível 2)','Baú do Armeiro Especialista (nível 3)','24 horas','só o Líder da Guilda pode abrir','taxa de filiação','500 KRC','1000 KRC','2000 KRC','Suborno do Armeiro','Nenhuma cobrança, saldo ou compra']) assert.ok(guild.includes(m), m);
+  for (const m of ['Hierarquia da Guilda','Alto Líder','mais de 3 dias','Gestor','Estrategista','Executor','Analista','Head Hunter','Coordenação de Guerra — 10 postos','3 Espiões · 3 Armeiros · 4 Especialistas','maior XP','só perdem o posto manualmente','Cabeças de Prego — até 84','Contribuição da Guilda','Baú do Khaaos','Baú de Guerra','Baú do Marechal','500 KRC','1000 KRC','2000 KRC','Suborno do Armeiro','nenhuma cobrança, saldo ou compra']) assert.ok(guild.includes(m), m);
+  for (const m of ['A guilda poderá cobrar','O Cofre poderá pagar','Longo e curto alcance']) assert.ok(!guild.includes(m), `descrição removida: ${m}`);
   const economy = guild.slice(guild.indexOf('qg-guild-economy'));
-  assert.equal((economy.match(/disabled aria-disabled="true"/g) || []).length, 4, 'loja/baú/cofre/suborno gated desabilitados');
+  assert.equal((economy.match(/disabled aria-disabled="true"/g) || []).length, 6, 'vitrine gated desabilitada');
   assert.ok(guild.includes('Nenhum nome, membro ou XP inventados'));
 });
 test('guildas: Trincheiras abertas/fechadas e critério XP sincronizados', () => {
@@ -54,7 +55,7 @@ test('guildas: abrir painel rola até ele (botão estático no retrato)', () => 
 
 test('guildas: Mural de Guerra sincronizado', () => {
   for (const m of ['Mural de Guerra','Mural de Guerra sincronizado','PUBLICAR NO MURAL','guildMuralList']) assert.ok(guild.includes(m), m);
-  const mural = guild.slice(guild.indexOf('qg-guild-mural'), guild.indexOf('qg-guild-economy'));
+  const mural = guild.slice(guild.indexOf('qg-guild-mural'), guild.indexOf('guildContributionBtn'));
   assert.equal((mural.match(/disabled aria-disabled="true"/g) || []).length, 0, 'mural vivo no servidor');
 });
 
@@ -64,7 +65,9 @@ test('guildas: fundador ocupa o posto mais alto; em guilda Fundar/Entrar somem',
   // aparecem; só voltam ao sair ou ser expulso.
   const a = { name: 'Lucas', guild: null, guildRole: null };
   assert.equal(guildCommandsVisible(a), true, 'sem guilda: comandos visíveis');
-  const founder = foundGuild(a, 'Esquadrão Comandos BR', 'assalto');
+  assert.equal(foundGuild(a, 'Esquadrão Comandos BR', 'assalto'), a, 'fundar sem bandeira bloqueia');
+  const founder = foundGuild(a, 'Esquadrão Comandos BR', 'assalto', 'tsunami-arukheea');
+  assert.equal(founder.guildBanner, 'tsunami-arukheea');
   assert.equal(founder.guildRole, GUILD_TOP_ROLE);
   assert.match(guildRoleLabel(founder), /Alto Líder — posto mais alto \(fundador\)/);
   assert.equal(guildCommandsVisible(founder), false, 'em guilda: Fundar/Entrar somem');
@@ -114,7 +117,7 @@ test('guildas: cliente sincroniza com servidor, economia segue gated', () => {
   for (const m of ['guildApiBase','/auth/register','/guilds/me','/guilds/me/appoint','/guilds/me/chat','/guilds/me/mural','SERVER_SESSION_KEY','Migração honesta da guilda local']) assert.ok(src.includes(m), m);
   assert.ok(!guild.includes('Aguardando servidor de guildas'), 'sem aguardando servidor como destino');
   const economy = guild.slice(guild.indexOf('qg-guild-economy'));
-  assert.equal((economy.match(/disabled aria-disabled="true"/g) || []).length, 4, 'economia KRC segue gated');
+  assert.equal((economy.match(/disabled aria-disabled="true"/g) || []).length, 6, 'economia KRC segue gated');
 });
 
 test('guildas: migração legada tenta entrar primeiro e só funda se ausente', async () => {
@@ -132,7 +135,7 @@ test('guildas: migração legada tenta entrar primeiro e só funda se ausente', 
   const guild = await migrateLegacyGuild(fetchFn, '', 'tok', legacy);
   assert.equal(guild.myRole, 'alto-lider');
   assert.deepEqual(calls.map((c) => c.route), ['/guilds/join', '/guilds']);
-  assert.deepEqual(calls[1].body, { name: 'Esquadrão Comandos BR', profile: 'assalto' });
+  assert.deepEqual(calls[1].body, { name: 'Esquadrão Comandos BR', profile: 'assalto', banner: 'estandarte-fundador' });
   // Guilda existente: mesmo perfil/papel local não tenta fundar por cima.
   const existingCalls = [];
   const existingFetch = async (url) => {

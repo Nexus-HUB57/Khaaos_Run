@@ -56,7 +56,7 @@ test('guildas servidor: cadastro, fundar, entrar, nomear, chat, mural, sucessão
   // sem token, nada de guilda
   assert.equal((await call(base, 'GET', '/guilds/me')).status, 401);
 
-  const found = await call(base, 'POST', '/guilds', { token: lt, body: { name: 'Legião KR', profile: 'precisao' }, origin: 'https://gcodegames.top' });
+  const found = await call(base, 'POST', '/guilds', { token: lt, body: { name: 'Legião KR', profile: 'precisao', banner: 'estandarte-fundador' }, origin: 'https://gcodegames.top' });
   assert.equal(found.status, 201);
   assert.equal(found.headers.get('access-control-allow-origin'), 'https://gcodegames.top');
   assert.equal(found.data.guild.myRole, 'alto-lider');
@@ -119,7 +119,7 @@ test('guildas servidor: sucessão por inatividade maior que 3 dias', async () =>
   const b = await svc.register({ name: 'Beto', email: 'b@kr.gg', password: 'senha-forte-2' });
   const actorA = { sub: a.id, username: a.email, name: 'Ana' };
   const actorB = { sub: b.id, username: b.email, name: 'Beto' };
-  await svc.found(actorA, { name: 'Guilda Teste', profile: 'mista' });
+  await svc.found(actorA, { name: 'Guilda Teste', profile: 'mista', banner: 'estandarte-fundador' });
   await svc.join(actorB, { name: 'Guilda Teste' });
   await svc.appoint(actorA, { userId: b.id, role: 'gestor' });
   now += 3 * 24 * 60 * 60 * 1000 + 1;
@@ -213,7 +213,7 @@ test('guildas servidor: Confirmar sem senha vincula aparelho e fundador é Alto 
   // migração da guilda legada: inexistente no servidor = fundada por ele
   const join = await call(base, 'POST', '/guilds/join', { token, body: { name: 'Esquadrão Comandos BR' } });
   assert.equal(join.status, 404);
-  const found = await call(base, 'POST', '/guilds', { token, body: { name: 'Esquadrão Comandos BR', profile: null } });
+  const found = await call(base, 'POST', '/guilds', { token, body: { name: 'Esquadrão Comandos BR', profile: null, banner: 'tsunami-arukheea' } });
   assert.equal(found.status, 201);
   assert.equal(found.data.guild.myRole, 'alto-lider', 'fundador ocupa o posto mais alto');
   assert.equal(found.data.guild.leader.name, 'Lucas');
