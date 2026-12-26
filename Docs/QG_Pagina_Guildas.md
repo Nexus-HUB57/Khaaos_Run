@@ -130,12 +130,18 @@ sair → voltam). Veredito final: Lucas no G100 após merge + deploy.
 
 A primeira bandeira, o **Estandarte do Fundador** (`guild-banner.webp`,
 estandarte forjado com fuzis cruzados e louros), é o padrão oficial.
-Outras **16 bandeiras de guerra** no mesmo padrão (Lucas, 2026-12-25
-01:54 BRT, após reprovar a primeira entrega: "quero bandeiras de
-guerra, não foguinho, ossinho de baleia") — tecido rasgado sobre
-pedra rachada, louros dourados, armas cruzadas forjadas (fuzis,
-lâminas, lanças, machados ou facas) e medalhão central com brasão
-metálico de cada legião (Legião do Lobo, Falcões de Assalto,
+Outras **16 bandeiras de guerra** refeitas como bandeira de verdade
+(Lucas, 2026-12-25 21:38 BRT, após reprovar as anteriores: "não são
+bandeiras, são desenhos com o mesmo fundo; siga a referência
+aprovada") — estandarte vertical na anatomia da primeira: mastro de
+ferro com lança ornamental, travessão com correntes, tecido
+pendurado e rasgado com caudas, armas cruzadas bordadas em ouro
+dentro de louros, estrela acima e losango abaixo. Cada legião tem
+corte de tecido (gonfalão, rabo de andorinha, três caudas,
+retangular rasgado), campo heráldico (pala, banda, asna, chefe,
+aspa, ondas, trilho, cantão, pilha, bordadura, quartéis, cruz,
+losango, imperial) e ambiente próprios — nenhuma combinação
+repetida, sem medalhão-ícone e sem o mesmo fundo. Legiões: (Legião do Lobo, Falcões de Assalto,
 Muralha do Tsunami, Fuzis da Praia, Sentinelas do Templo,
 Escorpiões do Deserto, Blindados do Zu, Comboio de Guerra,
 Esquadrão Resgate Aéreo, Lâminas do Coldre, Muralha Gloo,
