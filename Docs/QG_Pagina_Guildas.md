@@ -154,3 +154,9 @@ guarda `leader_only` + catálogo fechado `invalid_banner`), exibida no
 hero da página, no ranking e para todos os membros; sem sessão do
 servidor, a escolha fica neste aparelho como pendente e sincroniza no
 próximo login. Guilda nova nasce com o Estandarte do Fundador.
+
+## Cânone 2026-12-26 (Lucas)
+- Bandeira da Guilda se escolhe uma única vez, na criação, junto do nome; nome e bandeira imutáveis depois. Painel de quem já tem guilda não exibe opção de Estandartes nem descrição textual da bandeira — só o brasão.
+- Membro aparece com nome na respectiva posição e imagem do avatar do perfil em toda a hierarquia.
+- Sessão financeira atrás do botão "Contribuição da Guilda", como Loja Virtual gated: vitrine de baús com imagem, nome e preço canônico (500/1000/2000 KRC), taxa/Cofre/Suborno no mesmo padrão, sem descrições textuais. Compra real desligada até compliance KRC.
+- Sincronização com o servidor automática após a primeira confirmação do aparelho, sem pular o freeze de login e sem salvar senha.

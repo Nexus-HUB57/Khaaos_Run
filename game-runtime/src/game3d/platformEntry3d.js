@@ -515,6 +515,19 @@ export function guildRoleLabel(account) {
   if (!account?.guild) return 'Sem Guilda';
   return account.guildRole === GUILD_TOP_ROLE ? 'Alto Líder — posto mais alto (fundador)' : 'membro';
 }
+export function guildTopOccupantText({ account, serverSession, serverGuild, syncing = false, syncComplete = false, syncError = false } = {}) {
+  if (serverGuild) {
+    const leaderName = typeof serverGuild.leader?.name === 'string' ? serverGuild.leader.name.trim() : '';
+    return leaderName
+      ? `${leaderName} — Alto Líder (servidor)`
+      : 'Integridade pendente — guilda sincronizada sem Alto Líder. Tente atualizar; a hierarquia não foi alterada.';
+  }
+  if (!serverSession?.token) return account?.guild ? 'Sem sessão do servidor — confirme para sincronizar.' : 'Sem sessão do servidor.';
+  if (syncing) return 'Consultando o Alto Líder no servidor…';
+  if (syncError) return 'Não foi possível confirmar o Alto Líder. Tente atualizar o servidor.';
+  if (syncComplete) return account?.guild ? 'Guilda local ainda não confirmada no servidor.' : 'Sem guilda no servidor — vaga não aplicável.';
+  return 'Sessão ativa — aguardando primeira consulta ao servidor.';
+}
 export function guildCommandsVisible(account) {
   return !account?.guild;
 }
@@ -546,23 +559,30 @@ export const GUILD_BANNERS = Object.freeze([
 ]);
 export const GUILD_BANNER_IDS = Object.freeze(GUILD_BANNERS.map((b) => b.id));
 export const guildBannerById = (id) => GUILD_BANNERS.find((b) => b.id === id) || GUILD_BANNERS[0];
-// Só o Alto Líder escolhe a bandeira; membro e quem está sem guilda
-// não trocam nada (o servidor repete a mesma guarda).
+// Cânone Lucas (2026-12-26): bandeira se escolhe UMA ÚNICA VEZ, na
+// criação, junto do nome; nome e bandeira imutáveis depois. Antes de
+// fundar, a escolha é rascunho; com guilda, ninguém troca nada — o
+// servidor repete a trava (guild_identity_immutable).
 export function chooseGuildBanner(account, bannerId) {
-  if (!account?.guild || account.guildRole !== GUILD_TOP_ROLE || !GUILD_BANNER_IDS.includes(bannerId)) return account;
-  return { ...account, guildBanner: bannerId };
+  if (!account || account.guild || !GUILD_BANNER_IDS.includes(bannerId)) return account;
+  return { ...account, guildBannerDraft: bannerId };
+}
+export const GUILD_MEMBER_AVATAR = 'assets/qg-wari/zheers-avatar.webp';
+export function guildMemberAvatar(member) {
+  return member?.avatar || GUILD_MEMBER_AVATAR;
 }
 export function guildBannerImage(banner) {
   const b = typeof banner === 'string' ? guildBannerById(banner) : (banner || GUILD_BANNERS[0]);
   return b.image || GUILD_BANNERS[0].image;
 }
-function withGuild(account, name, profile, role) {
+function withGuild(account, name, profile, role, banner = null) {
   const guild = String(name ?? '').trim().slice(0, 40);
   if (!account || account.guild || guild.length < 3) return account;
-  return { ...account, guild, guildRole: role, guildProfile: GUILD_PROFILES.includes(profile) ? profile : null };
+  return { ...account, guild, guildRole: role, guildProfile: GUILD_PROFILES.includes(profile) ? profile : null, guildBanner: banner, guildBannerDraft: null };
 }
-export function foundGuild(account, name, profile = null) {
-  return withGuild(account, name, profile, GUILD_TOP_ROLE);
+export function foundGuild(account, name, profile = null, banner = null) {
+  if (!GUILD_BANNER_IDS.includes(banner)) return account;
+  return withGuild(account, name, profile, GUILD_TOP_ROLE, banner);
 }
 export function joinGuild(account, name) {
   return withGuild(account, name, null, GUILD_MEMBER_ROLE);
@@ -572,7 +592,7 @@ export function applyGuild(account, name, profile = null) {
 }
 export function leaveGuild(account) {
   if (!account) return account;
-  return { ...account, guild: null, guildProfile: null, guildRole: null, guildBanner: null, guildBannerPending: null };
+  return { ...account, guild: null, guildProfile: null, guildRole: null, guildBanner: null, guildBannerDraft: null, guildBannerPending: null };
 }
 // Expulsão (servidor de guildas, frente futura) tem o mesmo efeito de
 // estado que sair: sem guilda, Fundar/Entrar voltam a aparecer.
@@ -605,8 +625,8 @@ export async function guildApi(fetchFn, base, token, method, route, body) {
 }
 export function accountFromServerGuild(account, guild) {
   if (!account) return account;
-  if (!guild) return { ...account, guild: null, guildProfile: null, guildRole: null, guildId: null, guildBanner: null, guildBannerPending: null };
-  return { ...account, guild: guild.name, guildProfile: guild.profile, guildRole: guild.myRole, guildId: guild.id, guildBanner: guildBannerById(guild.banner).id };
+  if (!guild) return { ...account, guild: null, guildProfile: null, guildRole: null, guildId: null, guildBanner: null, guildBannerDraft: null, guildBannerPending: null };
+  return { ...account, guild: guild.name, guildProfile: guild.profile, guildRole: guild.myRole, guildId: guild.id, guildBanner: guildBannerById(guild.banner).id, guildBannerDraft: null, guildBannerPending: null };
 }
 // Migração da guilda local legada (Lucas G100 2026-12-24): guilda
 // criada antes do cânone do fundador pode estar gravada como "membro"
@@ -616,14 +636,30 @@ export function accountFromServerGuild(account, guild) {
 // como membro. Conflito nomeado, nunca sobrescreve guilda alheia.
 export async function migrateLegacyGuild(fetchFn, base, token, account) {
   if (!account?.guild) return null;
-  if (account.guildRole === GUILD_TOP_ROLE || account.guildProfile) {
-    return (await guildApi(fetchFn, base, token, 'POST', '/guilds', { name: account.guild, profile: account.guildProfile })).guild;
-  }
+  const join = async () => {
+    const out = await guildApi(fetchFn, base, token, 'POST', '/guilds/join', { name: account.guild });
+    if (!out?.guild) throw Object.assign(new Error('guild_error'), { code: 'guild_error' });
+    return out.guild;
+  };
   try {
-    return (await guildApi(fetchFn, base, token, 'POST', '/guilds/join', { name: account.guild })).guild;
+    return await join();
   } catch (error) {
     if (error?.code !== 'guild_not_found') throw error;
-    return (await guildApi(fetchFn, base, token, 'POST', '/guilds', { name: account.guild, profile: account.guildProfile })).guild;
+    let created;
+    try {
+      created = await guildApi(fetchFn, base, token, 'POST', '/guilds', {
+        name: account.guild,
+        profile: GUILD_PROFILES.includes(account.guildProfile) ? account.guildProfile : null,
+        // Legado anterior ao cânone da bandeira única: migra com a
+        // bandeira gravada neste aparelho ou o Estandarte do Fundador.
+        banner: GUILD_BANNER_IDS.includes(account.guildBanner) ? account.guildBanner : GUILD_BANNERS[0].id,
+      });
+    } catch (createError) {
+      if (createError?.code !== 'guild_name_taken') throw createError;
+      return join(); // colisão concorrente: só entra se o servidor autorizar
+    }
+    if (!created?.guild) throw Object.assign(new Error('guild_error'), { code: 'guild_error' });
+    return created.guild;
   }
 }
 export const GUILD_ERROR_TEXT = Object.freeze({
@@ -634,7 +670,8 @@ export const GUILD_ERROR_TEXT = Object.freeze({
   xp_below_minimum: 'Seu Accur/XP do servidor ainda não alcança o mínimo desta guilda.',
   guild_full: 'Guilda lotada: limite oficial de 100 membros.',
   leader_only: 'Só o Alto Líder pode fazer isso.',
-  invalid_banner: 'Bandeira inválida: escolha uma das 17 bandeiras oficiais.',
+  invalid_banner: 'Escolha a bandeira da guilda: uma das 17 oficiais, uma única vez na criação.',
+  guild_identity_immutable: 'Nome e bandeira da guilda são imutáveis após a fundação.',
   command_only: 'Só Alto Líder e Alto Comando publicam no Mural.',
   chat_members_only: 'Chat exclusivo para membros e guildas aliadas permitidas.',
   email_taken: 'Este e-mail já tem conta no servidor. Entre com sua senha.',
@@ -872,6 +909,8 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   let serverSession = readJson(storage, SERVER_SESSION_KEY);
   let serverGuild = null;
   let guildSyncing = false;
+  let guildSyncComplete = false;
+  let guildSyncError = null;
   const apiBase = guildApiBase(location);
   let openingTimer = null;
 
@@ -948,46 +987,49 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   $('#loginExistingDelete')?.addEventListener('click', () => armOrDelete($('#loginExistingDelete'), '#loginStatus'));
 
 
-  // Bandeira da guilda (Lucas, 2026-12-25): hero mostra a bandeira
-  // escolhida; a grade das 17 só abre para o Alto Líder escolher.
+  // Bandeira da guilda (cânone Lucas, 2026-12-26): escolha uma única
+  // vez na criação; painel de quem tem guilda só exibe o brasão, sem
+  // grade de Estandartes e sem descrição textual da bandeira.
   let guildBannerGridBuilt = false;
+  const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const memberHtml = (m, suffix = '') => m
+    ? `<span class="qg-guild-member"><img class="qg-guild-member-avatar" src="${escHtml(guildMemberAvatar(m))}" alt="Avatar de ${escHtml(m.name)}" loading="lazy" onerror="this.src='${GUILD_MEMBER_AVATAR}'" /><span>${escHtml(m.name)}${suffix}</span></span>`
+    : '';
+  function guildCreateReady() {
+    return !account?.guild && String($('#guildName')?.value || '').trim().length >= 3
+      && GUILD_BANNER_IDS.includes(account?.guildBannerDraft) && Boolean($('#guildImmutableConfirm')?.checked);
+  }
   function renderGuildBanner() {
     const hero = $('#guildBannerHero');
-    const chosen = guildBannerById(serverGuild?.banner || account?.guildBanner);
+    const chosen = guildBannerById(serverGuild?.banner || account?.guildBanner || account?.guildBannerDraft);
     if (hero) {
-      hero.innerHTML = `<img class="qg-guild-banner" src="${guildBannerImage(chosen)}" alt="Estandarte de guerra da Guilda: ${chosen.name}" decoding="async" />`;
+      hero.innerHTML = `<img class="qg-guild-banner" src="${guildBannerImage(chosen)}" alt="Estandarte de guerra da Guilda" decoding="async" />`;
     }
-    if ($('#guildBannerName')) $('#guildBannerName').textContent = account?.guild
-      ? `Bandeira da guilda: ${chosen.name} — ${chosen.motto}`
-      : `Bandeiras das Guildas: 17 estandartes oficiais. A primeira é o ${GUILD_BANNERS[0].name}; o Alto Líder escolhe a da guilda.`;
-    const isLeader = account?.guildRole === GUILD_TOP_ROLE || serverGuild?.myRole === GUILD_TOP_ROLE;
-    const card = $('#guildBannerCard');
-    card?.classList.toggle('hidden', !account?.guild);
-    if ($('#guildBannerHint')) $('#guildBannerHint').textContent = isLeader
-      ? 'Você é o Alto Líder: toque numa das 17 bandeiras para hastear na sua guilda.'
-      : 'Só o Alto Líder escolhe a bandeira da guilda.';
     const grid = $('#guildBannerGrid');
-    if (!grid || !account?.guild) return;
-    if (!guildBannerGridBuilt && doc.createElement) {
-      guildBannerGridBuilt = true;
-      grid.textContent = '';
-      for (const banner of GUILD_BANNERS) {
-        const btn = doc.createElement('button');
-        btn.type = 'button'; btn.className = 'qg-guild-banner-option';
-        btn.dataset.bannerId = banner.id;
-        btn.setAttribute?.('aria-label', `Bandeira ${banner.name}`);
-        btn.innerHTML = `<img src="${guildBannerImage(banner)}" alt="" loading="lazy" decoding="async" />`;
-        const label = doc.createElement('span'); label.textContent = banner.name;
-        btn.appendChild?.(label);
-        grid.appendChild?.(btn);
+    if (grid && !account?.guild) {
+      if (!guildBannerGridBuilt && doc.createElement) {
+        guildBannerGridBuilt = true;
+        grid.textContent = '';
+        for (const banner of GUILD_BANNERS) {
+          const btn = doc.createElement('button');
+          btn.type = 'button'; btn.className = 'qg-guild-banner-option';
+          btn.dataset.bannerId = banner.id;
+          btn.setAttribute?.('aria-label', `Bandeira ${banner.name}`);
+          btn.innerHTML = `<img src="${guildBannerImage(banner)}" alt="" loading="lazy" decoding="async" />`;
+          const label = doc.createElement('span'); label.textContent = banner.name;
+          btn.appendChild?.(label);
+          grid.appendChild?.(btn);
+        }
+      }
+      for (const btn of root.querySelectorAll('[data-banner-id]')) {
+        const active = btn.dataset.bannerId === account?.guildBannerDraft;
+        btn.classList?.toggle?.('active', active);
+        btn.disabled = false;
+        btn.setAttribute?.('aria-pressed', active ? 'true' : 'false');
       }
     }
-    for (const btn of root.querySelectorAll('[data-banner-id]')) {
-      const active = btn.dataset.bannerId === chosen.id;
-      btn.classList?.toggle?.('active', active);
-      btn.disabled = !isLeader;
-      btn.setAttribute?.('aria-pressed', active ? 'true' : 'false');
-    }
+    const createBtn = $('#guildCreateBtn');
+    if (createBtn) createBtn.disabled = !guildCreateReady();
   }
   function renderQg() {
     if (!account) return;
@@ -1005,12 +1047,21 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     if ($('#qgAccurBar')?.style) $('#qgAccurBar').style.width = `${Math.max(2, accur / 10)}%`;
     if ($('#qgVlBar')?.style) $('#qgVlBar').style.width = '100%';
     if ($('#qgVdBar')?.style) $('#qgVdBar').style.width = '60%';
-    if ($('#guildCurrent')) $('#guildCurrent').textContent = account.guild ? `Guilda atual: ${account.guild}${account.guildProfile ? ` · perfil ${account.guildProfile}` : ''} · Posição na Guilda: ${guildRoleLabel(account)}${serverGuild ? ' (servidor)' : ''}` : 'Sem guilda.';
+    if ($('#guildCurrent')) $('#guildCurrent').textContent = account.guild ? `Guilda atual: ${account.guild}${account.guildProfile ? ` · perfil ${account.guildProfile}` : ''} · Posição na Guilda: ${serverGuild ? `${guildRoleLabel(account)} (servidor)` : 'aguardando confirmação do servidor'}` : 'Sem guilda.';
     const guildCmds = guildCommandsVisible(account);
     $('#guildCreateCard')?.classList.toggle('hidden', !guildCmds);
     $('#guildJoinCard')?.classList.toggle('hidden', !guildCmds);
     $('#guildLeaveBtn')?.classList.toggle('hidden', guildCmds);
-    if ($('#guildTopOccupant')) $('#guildTopOccupant').textContent = serverGuild?.leader ? `${serverGuild.leader.name} — Alto Líder (servidor)` : (account.guildRole === GUILD_TOP_ROLE ? `Você — ${account.name}, Alto Líder (fundador)` : (account.guild ? 'Aguardando sincronização com o servidor — fundador ocupa este posto' : 'Vaga — aguardando nomeação'));
+    if ($('#guildTopOccupant')) {
+      // Avatar do Alto Líder (cânone 698) quando o servidor confirma;
+      // sem líder confirmado, o estado honesto de sync (689) — nunca
+      // inventa ocupante.
+      if (serverGuild?.leader) $('#guildTopOccupant').innerHTML = memberHtml(serverGuild.leader, ' — Alto Líder (servidor)');
+      else $('#guildTopOccupant').textContent = guildTopOccupantText({
+        account, serverSession, serverGuild, syncing: guildSyncing,
+        syncComplete: guildSyncComplete, syncError: Boolean(guildSyncError),
+      });
+    }
     if ($('#guildMeta')) $('#guildMeta').textContent = serverGuild ? `Membros reais: ${serverGuild.memberCount}/100 · pontuação da guilda ${serverGuild.score} Accur/XP (soma do servidor) · sem fogo amigo interno.` : 'Até 100 membros · sem fogo amigo interno · ranking pela soma do Accur/XP dos membros.';
     renderGuildBanner();
     if ($('#wariSpecCurrent')) $('#wariSpecCurrent').textContent = account.specialization ? `Hard Skill / Especialização Bélica: ${account.specialization}` : (account.enlistedAt ? 'Hard Skill / Especialização Bélica: escolha abaixo.' : 'Hard Skill / Especialização Bélica: conquistada após o alistamento EP555.');
@@ -1038,6 +1089,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
         if (ensured.deviceKey) {
           account = ensured.account; saveAccount();
           await guildApi(fetchFn, apiBase, serverSession.token, 'POST', '/auth/device-confirm', { deviceKey: ensured.deviceKey });
+          account = { ...account, guildSyncConfirmed: true }; saveAccount();
         }
       } catch { /* vínculo tenta de novo no próximo login/Confirmar */ }
       return true;
@@ -1049,22 +1101,34 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   function renderServerGuild() {
     $('#guildSyncCard')?.classList.toggle('hidden', Boolean(serverSession?.token));
     const state = $('#guildSyncState');
-    if (state) state.textContent = serverGuild
-      ? `Sincronizado com o servidor — ${serverGuild.memberCount} membro(s) real(is), pontuação ${serverGuild.score} Accur/XP.`
-      : (serverSession ? 'Sincronizado com o servidor — você ainda não está em uma guilda.' : 'Sem sessão do servidor: toque em Confirmar abaixo para sincronizar as Guildas — você já está logado. Nada é inventado aqui.');
+    if (state) {
+      if (serverGuild) state.textContent = `Sincronizado com o servidor — ${serverGuild.memberCount} membro(s) real(is), pontuação ${serverGuild.score} Accur/XP.`;
+      else if (guildSyncing) state.textContent = 'Consultando o servidor de guildas…';
+      else if (guildSyncError) state.textContent = 'Não foi possível confirmar a guilda no servidor. Tente novamente.';
+      else if (!serverSession?.token) state.textContent = 'Sem sessão do servidor: toque em Confirmar abaixo para sincronizar as Guildas — você já está logado. Nada é inventado aqui.';
+      else if (guildSyncComplete) state.textContent = account?.guild
+        ? 'A guilda local ainda não foi confirmada no servidor.'
+        : 'Sincronizado com o servidor — você ainda não está em uma guilda.';
+      else state.textContent = 'Sessão ativa — aguardando consulta ao servidor de guildas.';
+    }
+    const retry = $('#guildRetrySyncBtn');
+    if (retry) {
+      retry.classList.toggle('hidden', !serverSession?.token);
+      retry.disabled = guildSyncing;
+    }
     for (const el of root.querySelectorAll('[data-guild-role]')) {
       const occupant = serverGuild?.command?.[el.dataset.guildRole];
-      el.textContent = occupant ? `${occupant.name} — ${occupant.xp} Accur/XP (servidor)` : 'Vaga — aguardando nomeação';
+      el.innerHTML = occupant ? memberHtml(occupant, ` — ${occupant.xp} Accur/XP (servidor)`) : 'Vaga — aguardando nomeação';
     }
     const coord = $('#guildCoordination');
     if (coord) {
       const c = serverGuild?.coordination;
-      const names = (list) => (list?.length ? list.map((m) => m.name).join(', ') : 'vagas');
-      coord.textContent = c ? `Espioes: ${names(c.espioes)} · Armeiros: ${names(c.armeiros)} · Especialistas: ${names(c.especialistas)} (computado por XP real)` : '10 vagas — computadas por XP real do servidor';
+      const names = (list) => (list?.length ? list.map((m) => memberHtml(m)).join(' ') : 'vagas');
+      coord.innerHTML = c ? `Espioes: ${names(c.espioes)} · Armeiros: ${names(c.armeiros)} · Especialistas: ${names(c.especialistas)} (computado por XP real)` : '10 vagas — computadas por XP real do servidor';
     }
     const membersEl = $('#guildMembers');
-    if (membersEl) membersEl.textContent = serverGuild?.members?.length
-      ? serverGuild.members.map((m) => `${m.name} (${m.roleLabel}, ${m.xp} XP)`).join(' · ')
+    if (membersEl) membersEl.innerHTML = serverGuild?.members?.length
+      ? serverGuild.members.map((m) => memberHtml(m, ` (${escHtml(m.roleLabel)}, ${m.xp} XP)`)).join(' ')
       : 'Aguardando membros reais';
     const appointSel = $('#guildAppointMember');
     if (appointSel && doc.createElement) {
@@ -1079,30 +1143,51 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   }
   async function refreshGuilds() {
     if (guildSyncing || !account) return;
-    if (!serverSession?.token) { renderServerGuild(); return; }
+    if (!serverSession?.token) {
+      guildSyncComplete = false; guildSyncError = null;
+      // Sync automático após a primeira confirmação (Lucas,
+      // 2026-12-26): aparelho já confirmado sincroniza sozinho, sem
+      // segundo CONFIRMAR e sem pular o freeze de login. Conta nunca
+      // confirmada segue no fluxo manual — nada silencioso.
+      if (account.guildSyncConfirmed && account.deviceKey) {
+        try {
+          const data = await guildApi(fetchFn, apiBase, null, 'POST', '/auth/device-confirm', {
+            name: account.name, email: account.email, deviceKey: account.deviceKey,
+          });
+          serverSession = { token: data.token, userId: data.user.id, email: account.email, at: Date.now() };
+          storage.setItem(SERVER_SESSION_KEY, JSON.stringify(serverSession));
+        } catch { renderQg(); renderServerGuild(); return; }
+      } else { renderQg(); renderServerGuild(); return; }
+    }
     guildSyncing = true;
+    guildSyncComplete = false;
+    guildSyncError = null;
+    renderQg(); renderServerGuild();
     try {
       let me = await guildApi(fetchFn, apiBase, serverSession.token, 'GET', '/guilds/me');
+      guildSyncComplete = true;
+      let migrationFailed = false;
       // Migração honesta da guilda local legada: servidor vazio + guilda
       // neste aparelho = fundar/entrar de verdade; conflito é nomeado.
       if (!me.guild && account.guild) {
         try {
           me = { ...me, guild: await migrateLegacyGuild(fetchFn, apiBase, serverSession.token, account) };
+          guildSyncError = null;
           status('#guildStatus', `Guilda ${account.guild} sincronizada no servidor.`);
         } catch (error) {
+          migrationFailed = true;
+          guildSyncError = error;
           status('#guildStatus', `Sua guilda local ainda não sincronizou: ${guildErrorText(error)}`);
         }
       }
       serverGuild = me.guild;
-      if (serverGuild && account.guildBannerPending && serverGuild.myRole === GUILD_TOP_ROLE
-        && guildBannerById(serverGuild.banner).id !== account.guildBannerPending) {
-        try {
-          const out = await guildApi(fetchFn, apiBase, serverSession.token, 'POST', '/guilds/me/banner', { banner: account.guildBannerPending });
-          serverGuild = out.guild;
-        } catch { /* escolha local segue pendente, nomeada na tela */ }
-      }
-      const pendingBanner = serverGuild && guildBannerById(serverGuild.banner).id === account.guildBannerPending ? null : account.guildBannerPending;
-      account = { ...accountFromServerGuild(account, serverGuild), xp: me.user?.xp ?? account.xp, guildBannerPending: pendingBanner || null };
+      // Pendência antiga de troca é descartada, nunca aplicada:
+      // nome e bandeira são imutáveis (cânone Lucas, 2026-12-26).
+      // Migração que falhou preserva a guilda local (689).
+      account = {
+        ...(serverGuild ? accountFromServerGuild(account, serverGuild) : (migrationFailed ? account : accountFromServerGuild(account, null))),
+        xp: me.user?.xp ?? account.xp, guildBannerPending: null,
+      };
       saveAccount(); renderQg(); renderServerGuild();
       const ranking = await guildApi(fetchFn, apiBase, serverSession.token, 'GET', '/guilds');
       const rankingEl = $('#guildRanking');
@@ -1116,10 +1201,13 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
         if ($('#guildMuralList')) $('#guildMuralList').textContent = mural.posts.length ? mural.posts.map((m) => `${m.title} — ${m.text} (${m.name})`).join('\n') : 'Nenhum aviso publicado ainda.';
       }
     } catch (error) {
-      if (error?.status === 401) { serverSession = null; storage.removeItem(SERVER_SESSION_KEY); }
+      guildSyncError = error;
+      if (error?.status === 401) {
+        serverSession = null; serverGuild = null; guildSyncComplete = false;
+        storage.removeItem(SERVER_SESSION_KEY);
+      } else if (!guildSyncComplete) serverGuild = null;
       status('#guildStatus', guildErrorText(error));
-      renderServerGuild();
-    } finally { guildSyncing = false; }
+    } finally { guildSyncing = false; renderQg(); renderServerGuild(); }
   }
   function renderFreeze() {
     const hasSession = Boolean(account && session);
@@ -1209,6 +1297,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   $('#qgLogoutBtn').addEventListener('click', () => {
     storage.removeItem(PLATFORM_SESSION_KEY); session = null;
     storage.removeItem(SERVER_SESSION_KEY); serverSession = null; serverGuild = null;
+    if (account) { account = { ...account, guildSyncConfirmed: false }; saveAccount(); }
     show('freeze');
   });
   $('#qgDeleteBtn').addEventListener('click', () => {
@@ -1517,6 +1606,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   // servidor nasce da chave do aparelho. Servidor fora ou conta sem
   // vínculo = mensagem honesta no cartão, nada fingido.
   let guildConfirming = false;
+  $('#guildRetrySyncBtn')?.addEventListener('click', () => void refreshGuilds());
   $('#guildSyncBtn')?.addEventListener('click', async () => {
     if (!account || guildConfirming) return;
     guildConfirming = true;
@@ -1532,6 +1622,8 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       });
       serverSession = { token: data.token, userId: data.user.id, email: account.email, at: Date.now() };
       storage.setItem(SERVER_SESSION_KEY, JSON.stringify(serverSession));
+      account = { ...account, guildSyncConfirmed: true }; saveAccount();
+      guildSyncComplete = false; guildSyncError = null;
       status('#guildSyncStatus', 'Confirmado. Sincronizando sua guilda…');
       renderServerGuild();
       await refreshGuilds();
@@ -1539,12 +1631,13 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
         status('#guildStatus', `Guilda ${serverGuild.name} sincronizada — sua posição: ${guildRoleLabel(account)}.`);
       }
     } catch (error) {
+      guildSyncError = error;
       const text = error?.code === 'device_not_linked'
         ? GUILD_ERROR_TEXT.device_not_linked
         : 'Servidor de guildas indisponível agora. Sua guilda local está guardada; toque em Confirmar de novo quando o servidor responder.';
       status('#guildSyncStatus', text);
       status('#guildStatus', text);
-      renderServerGuild();
+      renderQg(); renderServerGuild();
     } finally {
       guildConfirming = false;
       if (btn) { btn.disabled = false; btn.textContent = label || 'CONFIRMAR'; }
@@ -1553,9 +1646,10 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   const guildAct = async (kind) => {
     if (!serverSession?.token) { status('#guildStatus', 'Toque em Confirmar no cartão de sincronização para conectar ao servidor de guildas.'); return; }
     if (serverGuild) { status('#guildStatus', `Você já está na guilda ${serverGuild.name}. Saia antes de fundar ou entrar em outra.`); return; }
+    if (kind === 'found' && !guildCreateReady()) { status('#guildStatus', 'Escolha nome e bandeira e confirme: nome e bandeira são imutáveis após a fundação.'); return; }
     try {
       const out = kind === 'found'
-        ? await guildApi(fetchFn, apiBase, serverSession.token, 'POST', '/guilds', { name: $('#guildName')?.value, profile: $('#guildProfile')?.value })
+        ? await guildApi(fetchFn, apiBase, serverSession.token, 'POST', '/guilds', { name: $('#guildName')?.value, profile: $('#guildProfile')?.value, banner: account.guildBannerDraft })
         : await guildApi(fetchFn, apiBase, serverSession.token, 'POST', '/guilds/join', { name: $('#guildJoinName')?.value });
       serverGuild = out.guild;
       account = accountFromServerGuild(account, serverGuild);
@@ -1591,20 +1685,22 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       return out;
     } catch (error) { status('#guildStatus', guildErrorText(error)); return null; }
   };
-  $('#guildBannerGrid')?.addEventListener('click', async (event) => {
+  $('#guildBannerGrid')?.addEventListener('click', (event) => {
     const btn = event.target?.closest?.('[data-banner-id]');
     if (!btn || btn.disabled) return;
     const banner = guildBannerById(btn.dataset.bannerId);
     const next = chooseGuildBanner(account, banner.id);
-    if (next === account) { status('#guildStatus', 'Só o Alto Líder escolhe a bandeira da guilda.'); return; }
-    account = { ...next, guildBannerPending: banner.id };
-    saveAccount(); renderQg();
-    if (!serverSession?.token) {
-      status('#guildStatus', `Bandeira ${banner.name} hasteada neste aparelho. Sincroniza com o servidor no próximo login.`);
-      return;
-    }
-    const out = await guildPost('/guilds/me/banner', { banner: banner.id }, `Bandeira ${banner.name} hasteada e salva no servidor.`);
-    if (out?.guild) { account = { ...account, guildBannerPending: null }; saveAccount(); renderQg(); }
+    if (next === account) { status('#guildStatus', 'Nome e bandeira da guilda são imutáveis após a fundação.'); return; }
+    account = next; saveAccount(); renderQg();
+    status('#guildStatus', `Bandeira ${banner.name} escolhida para a fundação — uma única vez, imutável depois.`);
+  });
+  $('#guildName')?.addEventListener('input', () => renderGuildBanner());
+  $('#guildImmutableConfirm')?.addEventListener('change', () => renderGuildBanner());
+  $('#guildContributionBtn')?.addEventListener('click', () => {
+    const store = $('#guildStore');
+    const open = store?.classList.toggle('hidden') === false;
+    $('#guildContributionBtn')?.setAttribute?.('aria-expanded', open ? 'true' : 'false');
+    if (open) store?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   });
   $('#guildAppointBtn')?.addEventListener('click', () => void guildPost('/guilds/me/appoint', { userId: $('#guildAppointMember')?.value, role: $('#guildAppointRole')?.value }, 'Nomeação registrada no servidor.'));
   $('#guildTrenchesOpenBtn')?.addEventListener('click', () => void guildPost('/guilds/me/trenches', { open: true }, 'Trincheiras abertas no servidor.'));
