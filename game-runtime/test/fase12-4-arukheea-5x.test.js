@@ -53,7 +53,7 @@ test('Fase 12.4 anel: schedule projeta o cânon W4 sobre [94, 380], tempos/dps i
   const sched = scheduleFor('Arukheea');
   // frações canônicas 2250/1500/900/450/70 sobre [94,380]
   assert.deepEqual(sched.map((p) => Math.round(p.radius)), [380, 285, 208, 151, 103]);
-  assert.deepEqual(sched.map((p) => p.seconds), [120, 120, 120, 120, 120], '5 fases de 120 s intactas');
+  assert.deepEqual(sched.map((p) => p.seconds), [105, 95, 85, 75, 60], 'curva do ring de 7 min');
   assert.deepEqual(sched.map((p) => p.dps), [2.5, 5, 10, 18, 40], 'dps canônico W4 intacto');
   assert.equal(sched[4].name, 'Prisão do Sol da Noite');
 });
