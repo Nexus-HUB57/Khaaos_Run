@@ -122,8 +122,8 @@ test("studio: matemática do roster — 32 operativos, 16M/16F, facções 16/8/8
   );
   const counts = factionCounts();
   assert.deepEqual(counts, { MILITAR: 16, MILICIA_URBANA: 8, GANGUE_URBANA: 8 });
-  // IDs exibidos no estúdio são os mesmos da whitelist de seleção (catálogo 33
-  // = 32 arquétipos + TALON suplementar), então todo card clicável é selecionável.
+  // Os 32 IDs exibidos no estúdio são selecionáveis; TALON fica só no lookup
+  // visual legado, fora do catálogo de cards/whitelist.
   for (const op of ALL_KHAAOS_OPERATIVE_ARCHETYPES) {
     const bundle = buildOperativePromptBundle({
       archetypeId: op.id,

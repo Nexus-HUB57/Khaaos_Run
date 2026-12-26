@@ -56,6 +56,7 @@ const SCEN = { CIGKV: { id: 'CIGKV', label: 'CIGKV — Campo', shortLabel: 'CIGK
   Ckesalth: { id: 'Ckesalth', label: 'Ckesalth', shortLabel: 'Ckesalth', mapLabel: 'Deserto' },
   Arukheea: { id: 'Arukheea', label: 'Arukheea', shortLabel: 'Arukheea', mapLabel: 'Ilha' } };
 const OPS = [{ id: 'khael', codename: 'KHAEL VANCE', rank: 'FUZILEIRO' },
+  { id: 'talon', codename: 'TALON', rank: 'ZHEERS', selectable: false },
   { id: 'oce1', codename: 'OFICIAL', rank: 'OCE', officerWeapon: 'ar47' }];
 
 test('boot morto: seletores nascem vivos — 5 mundos, operativos e rótulo com contagem', () => {
@@ -67,7 +68,9 @@ test('boot morto: seletores nascem vivos — 5 mundos, operativos e rótulo com 
   const ops = doc.els.get('#operativeSelect');
   assert.equal(ops.children.length, 2);
   assert.match(ops.children[1].textContent, /★/);
-  assert.match(doc.els.get('label[for="operativeSelect"]').textContent, /2 DISPONÍVEIS/);
+  assert.match(ops.children[1].textContent, /INSÍGNIA OCE/);
+  assert.ok(!ops.children.some((option) => option.value === 'talon'), 'TALON legado não aparece no seletor');
+  assert.match(doc.els.get('label[for="operativeSelect"]').textContent, /1 AVATAR · 1 INSÍGNIA OCE/);
   assert.doesNotMatch(doc.els.get('label[for="operativeSelect"]').textContent, /CARREGANDO/);
 });
 

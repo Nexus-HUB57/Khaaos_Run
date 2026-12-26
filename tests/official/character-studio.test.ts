@@ -117,20 +117,23 @@ test("Character Studio: 17 Arquivos SVG de Avatares gerados e sincronizados (Con
     fs.readFileSync(publicCatalogPath, "utf8"),
     "Content and client avatar catalogs must remain byte-identical",
   );
-  // Fase 26 — 16 canônicos + TALON (Hacker & Urban Runner) = 17 no catálogo;
-  // 9 masculinos (Talon entra como M-09) e 8 femininos.
-  // Lote 4 — +16 não-militares (8 milicianos MIL-01..08 + 8 gangues GNG-01..08) = 33;
-  // 17 masculinos e 16 femininos.
-  assert.equal(catalog.length, 33, "Catalog must list 33 operatives (17 militares + 16 Lote 4)");
+  // O manifest preserva 33 assets: 32 jogáveis (16 militares + 16 Lote 4)
+  // e TALON como registro legado, explicitamente não selecionável.
+  assert.equal(catalog.length, 33, "Asset catalog retains 32 playable operatives plus TALON legacy");
+  const selectableCatalog = catalog.filter((item: any) => item.selectable !== false);
+  const legacyCatalog = catalog.filter((item: any) => item.selectable === false);
+  assert.equal(selectableCatalog.length, 32, "exactly 32 selectable avatars");
+  assert.equal(legacyCatalog.length, 1, "one retained legacy asset");
+  assert.equal(legacyCatalog[0].id, "OP_MALE_TALON");
 
-  const males = catalog.filter((c: any) => c.gender === "MASCULINO");
-  const females = catalog.filter((c: any) => c.gender === "FEMININO");
-  assert.equal(males.length, 17, "17 masculine avatars in catalog (incl. Talon M-09)");
-  assert.equal(females.length, 16, "16 feminine avatars in catalog");
+  const males = selectableCatalog.filter((c: any) => c.gender === "MASCULINO");
+  const females = selectableCatalog.filter((c: any) => c.gender === "FEMININO");
+  assert.equal(males.length, 16, "16 selectable masculine avatars");
+  assert.equal(females.length, 16, "16 selectable feminine avatars");
   assert.deepEqual(
     OPERATIVE_AVATAR_OPTIONS.map((item) => item.id).sort(),
-    catalog.map((item: any) => item.id).sort(),
-    "The server/client selectable IDs must exactly match the asset catalog",
+    selectableCatalog.map((item: any) => item.id).sort(),
+    "The server/client selectable IDs must match exactly the 32 playable asset records",
   );
 
   for (const item of catalog) {
@@ -148,6 +151,10 @@ test("Character Studio: 17 Arquivos SVG de Avatares gerados e sincronizados (Con
     const publicSvg = fs.readFileSync(publicSvgPath);
     assert.ok(fs.readFileSync(contentSvgPath).equals(publicSvg), `${item.id} SVG copies must be byte-identical`);
     const option = OPERATIVE_AVATAR_OPTIONS.find((candidate) => candidate.id === item.id);
+    if (item.selectable === false) {
+      assert.equal(option, undefined, `${item.id} is retained only as a legacy asset`);
+      continue;
+    }
     assert.ok(option, `Selectable avatar option exists for ${item.id}`);
     assert.equal(option.avatarPath, item.svgPathPublic, `Selectable option path matches ${item.id}`);
   }

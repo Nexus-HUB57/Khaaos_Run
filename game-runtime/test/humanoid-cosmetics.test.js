@@ -1,6 +1,6 @@
-// Fase 60 — IDENTIDADE HUMANA DOS 33 AVATARES: contrato do humanoidCosmetics3d.
-// Determinístico, headless-safe (THREE puro + bones fake): a tabela dos 33
-// looks é 1:1 com o catálogo canônico; cosméticos anexam aos bones do corpo
+// Fase 60 — IDENTIDADE HUMANA: 32 AVATARES JOGÁVEIS + TALON LEGADO.
+// Determinístico, headless-safe (THREE puro + bones fake): 33 looks ficam
+// em lookup 1:1 com o catálogo visual; cosméticos anexam aos bones do corpo
 // real; pool por sexo; looks genéricos para ids desconhecidos; camada humana
 // de movimento (lean/yaw/cadência) do humanoid3d.
 import { test } from 'node:test';
@@ -26,6 +26,7 @@ if (typeof globalThis.document === 'undefined') {
 
 const {
   IDENTITY_LOOKS,
+  ALL_IDENTITY_IDS,
   IDENTITY_IDS,
   IDENTITY_COUNT,
   resolveIdentityLook,
@@ -62,15 +63,20 @@ function fakeBones() {
   return { bones, root };
 }
 
-test('F60 · tabela tem EXATAMENTE 33 identidades com todas as facções', () => {
-  assert.equal(IDENTITY_COUNT, 33);
-  assert.equal(IDENTITY_LOOKS.length, 33);
-  assert.equal(new Set(IDENTITY_IDS).size, 33, 'ids únicos');
+test('F60 · 32 identidades jogáveis; tabela retém TALON como lookup legado', () => {
+  assert.equal(IDENTITY_COUNT, 32);
+  assert.equal(IDENTITY_IDS.length, 32);
+  assert.equal(new Set(IDENTITY_IDS).size, 32, 'IDs jogáveis únicos');
+  assert.equal(IDENTITY_LOOKS.length, 33, '33 looks conservados para compatibilidade visual');
+  assert.equal(ALL_IDENTITY_IDS.length, 33);
+  assert.ok(!IDENTITY_IDS.includes('OP_MALE_TALON'), 'TALON fora do conjunto jogável');
+  assert.ok(ALL_IDENTITY_IDS.includes('OP_MALE_TALON'), 'lookup mantém o asset TALON legado');
   const factions = new Set(IDENTITY_LOOKS.map((l) => l.faction));
   assert.ok(factions.has('MILITAR'), 'facção militar canônica');
   assert.ok(factions.has('MILICIA_URBANA'), 'Lote 4 milícia');
   assert.ok(factions.has('GANGUE_URBANA'), 'Lote 4 gangue');
-  assert.equal(IDENTITY_LOOKS.filter((l) => l.faction === 'MILITAR').length, 17, '16 canônicos + TALON');
+  assert.equal(IDENTITY_LOOKS.filter((l) => l.faction === 'MILITAR').length, 17, '16 jogáveis + TALON legado no lookup');
+  assert.equal(IDENTITY_LOOKS.filter((l) => l.faction === 'MILITAR' && l.id !== 'OP_MALE_TALON').length, 16);
   assert.equal(IDENTITY_LOOKS.filter((l) => l.faction === 'MILICIA_URBANA').length, 8);
   assert.equal(IDENTITY_LOOKS.filter((l) => l.faction === 'GANGUE_URBANA').length, 8);
 });
@@ -117,10 +123,11 @@ test('F60 · resolveIdentityLook desconhecido NUNCA falha (look genérico)', () 
   assert.equal(resolveIdentityLook(null).generic, true);
 });
 
-test('F60 · identityForBot distribui o ROSTER 33 de forma determinística', () => {
+test('F60 · identityForBot distribui apenas o ROSTER jogável 32 de forma determinística', () => {
   const picks = new Set();
-  for (let i = 0; i < 33; i++) picks.add(identityForBot(`bot-${String(i + 1).padStart(2, '0')}`));
-  assert.ok(picks.size >= 20, `cobertura do roster alta (${picks.size}/33)`);
+  for (let i = 0; i < 32; i++) picks.add(identityForBot(`bot-${String(i + 1).padStart(2, '0')}`));
+  assert.ok(picks.size >= 20, `cobertura do roster alta (${picks.size}/32)`);
+  assert.ok([...picks].every((id) => IDENTITY_IDS.includes(id)), 'bots usam apenas IDs jogáveis');
   assert.ok(IDENTITY_IDS.includes(identityForBot('bot-01')));
   assert.equal(identityForBot('bot-01'), identityForBot('bot-01'), 'estável por seed');
 });

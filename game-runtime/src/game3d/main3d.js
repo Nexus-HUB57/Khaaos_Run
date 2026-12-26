@@ -18,7 +18,7 @@ import { CULL, cullRadiusFor, cullEffectiveDist, propagateNoCull, cullDecide, ca
 import { applyOperativeGear } from './gear3d.js'; // Fase 28 — equipamento vira silhueta
 import { AVATAR_GLB_LIBRARY, avatarById, loadAvatarGlb, normalizeAvatarScale, fitAvatarToGround } from './avatars3d.js'; // Fase 56 — avatares GLB (rigs reais Tripo)
 import { resolveGameplayAvatar, LEGACY_BODY_IDS, createHumanoidBody, attachHumanoidToOperative, animateHumanoid, syncHumanoidGear, updateHumanoidWeaponPose, headYawClamp, strideCadenceScale } from './humanoid3d.js'; // Fase 57 + Task 64/68 — corpo real, gear, pose de arma e micro-look
-import { resolveIdentityLook, poolBodyForIdentity, identityForBot, dressHumanoid, applyHumanoidCosmeticTier } from './humanoidCosmetics3d.js'; // Fase 60 — identidade humana dos 33 avatares
+import { resolveIdentityLook, poolBodyForIdentity, identityForBot, dressHumanoid, applyHumanoidCosmeticTier } from './humanoidCosmetics3d.js'; // 32 identidades jogáveis + lookup legado
 import { tickMythicWeapons, unregisterMythic, MYTHIC_SKIN, MYTHIC_SKINS, mythicSkinFor } from './attachments3d.js'; // Fase 30/32 — anexos + míticas por arma
 import { createCharacterLOD, buildOperativeProxy, buildOperativeSilhouette, createFrustumGate } from './lod3d.js';
 import { deathFall } from './entities3d.js';
@@ -69,6 +69,9 @@ import { createHaptics, createMarshalVoice, loadHapticsEnabled } from './immersi
 import { createFlashlight, FLASHLIGHT_HOTKEY } from './flashlight3d.js'; // lanterna do Packbag: feixe triangular (Lucas 2026-12-18)
 import { showLiveActionEntry } from './liveActionEntry3d.js'; // entrada live action por mundo (Lucas 2026-12-19): cena padrão sem o jogador, bonecos do Zu fora da vitrine
 
+const PLAYABLE_OPERATIVE_CATALOG = Object.freeze(operativeCatalog.filter((operative) => operative.selectable !== false));
+const BOOT_OPERATIVE_OPTIONS = Object.freeze([...PLAYABLE_OPERATIVE_CATALOG, ...officerCatalogEntries()]);
+
 const SIM_DT = 1 / 30;
 const VEST_COLORS = VEST_COLORS_FALLBACK;
 
@@ -81,8 +84,8 @@ export class Game3D {
     // Boot vivo: se o jogador trocou o operativo enquanto o mundo
     // carregava (seletor já populado pelo bootstrap), a escolha vale.
     const bootOperativeId = document.querySelector('#operativeSelect')?.value;
-    this.selectedOperative = [...operativeCatalog, ...officerCatalogEntries()]
-      .find((operative) => operative.id === bootOperativeId) ?? operativeCatalog[0];
+    this.selectedOperative = BOOT_OPERATIVE_OPTIONS
+      .find((operative) => operative.id === bootOperativeId) ?? PLAYABLE_OPERATIVE_CATALOG[0];
     // Fase 7 — modo squad (DBNO/revive) via ?squad=1; LOD mobile via ?q=low|medium|high
     // Fase 10 — prévia offline dos Oficiais de Classe Especial via ?officers=1
     const urlParams = new URLSearchParams(location.search);
@@ -655,7 +658,7 @@ export class Game3D {
     // online, onde o construtor roda sem o bootstrap local.
     populateBootSelectors({
       scenarios: SCENARIOS,
-      operatives: [...operativeCatalog, ...officerCatalogEntries()],
+      operatives: BOOT_OPERATIVE_OPTIONS,
       scenarioId: this.scenario.id,
       selectedOperativeId: this.selectedOperative.id,
       onScenarioChange: (value) => {
@@ -664,7 +667,7 @@ export class Game3D {
         location.assign(url);
       },
     });
-    this.#selectableOperatives = [...operativeCatalog, ...officerCatalogEntries()];
+    this.#selectableOperatives = BOOT_OPERATIVE_OPTIONS;
     const selectionStatus = document.querySelector('#contentSelectionStatus');
     if (selectionStatus) selectionStatus.textContent = 'Aplicado no modo local. A habilidade individual é acionada com Q; o modo online ainda não a sincroniza.';
     // Fase 56 — vitrine de avatares GLB no menu (rigs reais, animação ao vivo)
@@ -723,7 +726,7 @@ export class Game3D {
   // (jogáveis — online o servidor valida contra o plano do POJ; a insígnia é
   // única por partida). Opções montadas pelo boot vivo (boot3d.js), ★ dourada.
   #findSelectable(id) {
-    return (this.#selectableOperatives ?? [...operativeCatalog, ...officerCatalogEntries()]).find((o) => o.id === id) ?? null;
+    return (this.#selectableOperatives ?? BOOT_OPERATIVE_OPTIONS).find((o) => o.id === id) ?? null;
   }
 
   renderOperativeCard(operative) {
@@ -1069,8 +1072,8 @@ export class Game3D {
     // explícita; ?avatar=legacy|off|0|none → corpo procedural antigo (escape
     // hatch); QUALQUER falha de load/rig → procedural assume (doutrina hero3d).
     // Fase 60 — o corpo agora é CORRETO POR SEXO DA IDENTIDADE (SK_Gwen →
-    // rigs femininos) e recebe a VESTIMENTA/ACESSÓRIOS do catálogo dos 33
-    // (headgear, colete, mochila, ombreiras e faixa de facção nos bones).
+    // rigs femininos) e recebe VESTIMENTA/ACESSÓRIOS dos 33 looks do catálogo
+    // (32 jogáveis + TALON legado; headgear, colete, mochila e facção nos bones).
     this.humanoidPlayer = null;
     if (this.humanoidDisabled) { this.#setProceduralBodyVisible(true); return; }
     const g = this.playerOp?.group;
@@ -1100,8 +1103,8 @@ export class Game3D {
   async #attachHumanoidForBot(entry, seed) {
     if (this.humanoidDisabled || !entry?.op?.detailGroup || entry.humanoid !== undefined) return;
     entry.humanoid = null; // reserva: evita attach duplo durante o load
-    // Fase 60 — bots vestem o ROSTER CANÔNICO (33 identidades): corpo por sexo
-    // da identidade + uniforme/acessórios do catálogo; determinístico por seed.
+    // Fase 60 — bots vestem o ROSTER JOGÁVEL (32 identidades): corpo por sexo
+    // da identidade + uniforme/acessórios; TALON segue só como lookup legado.
     const identityId = identityForBot(seed);
     const look = resolveIdentityLook(identityId);
     const body = await createHumanoidBody({ avatarId: poolBodyForIdentity(identityId) });
@@ -3622,9 +3625,9 @@ const spectateRoom = query.get('spectate'); // Fase 13/14 — espectador remoto 
 const scenarioId = resolveScenario(query.get('scenario') || 'CIGKV').id;
 populateBootSelectors({
   scenarios: SCENARIOS,
-  operatives: [...operativeCatalog, ...officerCatalogEntries()],
+  operatives: BOOT_OPERATIVE_OPTIONS,
   scenarioId,
-  selectedOperativeId: operativeCatalog[0].id,
+  selectedOperativeId: PLAYABLE_OPERATIVE_CATALOG[0].id,
   onScenarioChange: (value) => {
     const url = new URL(location.href);
     url.searchParams.set('scenario', value);

@@ -1,4 +1,4 @@
-// Khaaos Run — Fase 60: IDENTIDADE VISUAL HUMANA DOS 33 AVATARES EM JOGO.
+// Khaaos Run — Fase 60: IDENTIDADE VISUAL DOS 32 AVATARES JOGÁVEIS.
 // ==============================================================================
 // Problema: o corpo GLB realista (Fase 57) chegou padronizado — TODOS os atores
 // usavam o mesmo rig "nu" sem uniforme, sem acessório de cabeça, sem colete,
@@ -7,8 +7,8 @@
 // TALON do catálogo de avatares) define PALETA, HEADGEAR e Wardrobe por
 // identidade, mas nada disso aparecia no corpo humano em partida.
 //
-// Solução end-to-end: tabela IDENTIDADE_LOOKS (33 entradas, 1:1 com o catálogo)
-// + buildHumanoidCosmetics(): malhas low-poly SOLDADAS AOS BONES do rig real
+// Solução: tabela IDENTIDADE_LOOKS (32 selecionáveis + TALON legado) +
+// buildHumanoidCosmetics(): malhas low-poly SOLDADAS AOS BONES do rig real
 // (headgear no head, colete/placa e mochila no spine2, ombreiras nos
 // shoulders, faixa de facção emissiva no peito). O corpo continua animando pelo
 // mixer (os cosméticos são filhos dos bones — seguem a animação).
@@ -25,8 +25,8 @@ import { AVATAR_TARGET_HEIGHT } from './avatars3d.js';
 import { placeOnBone, HUMANOID_COSMETIC_TIER_HIDDEN } from './humanoid3d.js'; // Task 65 — ancoragem em espaço do CORPO
 
 // ------------------------------------------------------------- tabela ----
-// 1:1 com shared/character-studio.ts (extraído verbatim do catálogo) + TALON
-// (operative-avatar-catalog.ts). `palette` = accentColors do catálogo;
+// 1:1 com shared/character-studio.ts (32 selecionáveis) + lookup legado de TALON.
+// `palette` = accentColors do catálogo;
 // `headgear` = variant visual normalizada da descrição canônica;
 // `vest` nível 0-4 (gear3d GEAR_NAMES), `pack` mochila, `pauldrons` ombreiras.
 export const IDENTITY_LOOKS = Object.freeze([
@@ -69,12 +69,13 @@ export const IDENTITY_LOOKS = Object.freeze([
   Object.freeze({ id: 'OP_MALE_TALON', codename: 'TALON', sex: 'M', faction: 'MILITAR', palette: Object.freeze({ primary: '#F97316', secondary: '#7C3AED', trim: '#EAB308' }), headgear: 'band', vest: 1, pack: false, pauldrons: false }),
 ]);
 
-export const IDENTITY_IDS = Object.freeze(IDENTITY_LOOKS.map((l) => l.id));
+export const ALL_IDENTITY_IDS = Object.freeze(IDENTITY_LOOKS.map((l) => l.id));
+export const IDENTITY_IDS = Object.freeze(IDENTITY_LOOKS.filter((l) => l.id !== 'OP_MALE_TALON').map((l) => l.id));
 const LOOK_BY_ID = new Map(IDENTITY_LOOKS.map((l) => [l.id, l]));
-export const IDENTITY_COUNT = IDENTITY_LOOKS.length; // 33 — contrato do catálogo
+export const IDENTITY_COUNT = IDENTITY_IDS.length; // 32 — roster selecionável (TALON fica no lookup legado)
 
 // hash determinístico com AVALANCHE (FNV-1a + finalizador murmur): seeds
-// sequenciais (bot-01…bot-99) espalham uniformemente pelo roster 33 —
+// sequenciais (bot-01…bot-99) espalham uniformemente pelo roster 32 —
 // puro, sem Math.random, estável entre sessões.
 export function identityHash(key) {
   const s = String(key ?? 'khaaos');
@@ -128,7 +129,7 @@ export function poolBodyForIdentity(id) {
   return pool[identityHash(id) % pool.length];
 }
 
-/** Id do roster (33) para um seed de bot — a arena inteira vira o catálogo. */
+/** Id do roster jogável (32) para um seed de bot; TALON legado não entra no pool. */
 export function identityForBot(seed) {
   return IDENTITY_IDS[identityHash(seed) % IDENTITY_IDS.length];
 }
