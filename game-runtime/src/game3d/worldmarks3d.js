@@ -61,6 +61,7 @@ import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo
 import { CIGKV_OFFICER_VILLAGE_PLAN, cigkvVillagePoint } from './officerVillagePlan.js'; // F5 — rua da vila dos oficiais (plano puro, mesmo pack)
 import { buildCigkvTrenches } from './trenches3d.js'; // Frente B — trincheiras do CIGKV (builder próprio, mesmo pack)
 import { krBannerMaterial, krFlagMaterial } from './krLogoFlag3d.js'; // Frente A — logo oficial KR no estandarte da vitrine
+import { applyForgedApache } from './assets3d.js'; // Apache forjado (Forge #32) substitui a bolha do heliporto
 import { CIGKV_TRAINING_GROUND_PLAN, trainingTargets } from './trainingGroundPlan.js'; // Frente C — campo de treinamento do Proving Grounds (plano puro, mesmo pack)
 
 const RING_MIN = 205, RING_MAX = 340;
@@ -4139,6 +4140,17 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   heli.name = vname('heli');
   heli.position.set(6.6, 5.45, 0);
   heli.rotation.y = .3;
+  // Slot do Apache forjado (Forge #32; Lucas 2026-12-26 reprovou a bolha
+  // no G100 e autorizou a travessia): fallback procedural visível dentro
+  // do slot noMerge até o GLB pousar; sem GLB, nada muda.
+  const heliSlot = new THREE.Group();
+  heliSlot.name = 'arukheea-apache-slot';
+  heliSlot.userData.noMerge = true;
+  heliSlot.userData.apacheApplied = null;
+  const heliFallback = new THREE.Group();
+  heliFallback.name = vname('heli-fallback');
+  heliSlot.add(heliFallback);
+  heli.add(heliSlot);
   const heliSteel = pick(saltMetalFam, 3, '#4c4f55', { rough: .52, metal: .5 });
   const heliBody = new THREE.Mesh(new THREE.SphereGeometry(.5, 8, 6), heliSteel);
   heliBody.scale.set(1, .75, 1.7); heliBody.position.y = .62;
@@ -4148,14 +4160,15 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   heliFin.position.set(0, .9, -1.78);
   const heliRotor = new THREE.Mesh(new THREE.BoxGeometry(2.6, .03, .18), heliSteel);
   heliRotor.position.y = 1.22; heliRotor.name = vname('heli-rotor');
-  heli.add(heliBody, heliTail, heliFin, heliRotor);
+  heliFallback.add(heliBody, heliTail, heliFin, heliRotor);
   for (const sz of [-.35, .35]) {
     const skid = new THREE.Mesh(new THREE.BoxGeometry(.9, .06, .06), heliSteel);
     skid.position.set(0, .12, sz);
-    heli.add(skid);
+    heliFallback.add(skid);
   }
-  heli.scale.setScalar(1.8);
+  heliFallback.scale.setScalar(1.8); // escala histórica só do fallback; o GLB normaliza no slot
   prison.add(heli);
+  applyForgedApache(heliSlot);
   counts.vitrineHeli++;
   // torres de vigia de pedra no platô
   for (const tz of [-3.2, 3.2]) {
@@ -4635,7 +4648,7 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
     animators: [
       seaSurge(sea, hazard),                  // Fase 26 — tsunami: o mar SOBE
       sharkPatrol(sharks),                     // F43 — tubarões no mar
-      rotorSpin(heliRotor),                    // Fase 5 — rotor do helicóptero
+      rotorSpin(heliRotor, heliSlot),          // Fase 5 — rotor do fallback (morre quando o Apache pousa)
       barrelFlameFlicker(barrelFlame),         // Fase 5 — barril em chamas
       (dt, t) => chimneySmoke.update(dt, t),   // Fase 5 — chaminé fumegando
       (dt, t) => barbwireSparks.update(dt, t), // Fase 5 — cerca em curto
@@ -4712,8 +4725,10 @@ function seaSurge(sea, hazard) {
 }
 
 // Fase 5 — rotor do helicóptero de fuga gira (vitrine da prisão).
-function rotorSpin(rotor) {
-  return (dt) => { rotor.rotation.y += dt * 9; };
+function rotorSpin(rotor, slot = null) {
+  // Apache pousado = aeronave estacionada (rotor do GLB é malha fundida):
+  // o giro era do fallback procedural e para junto com ele.
+  return (dt) => { if (!slot?.userData.apacheApplied) rotor.rotation.y += dt * 9; };
 }
 
 // Fase 5 — chama do barril de óleo tremula (emissiva + escala).

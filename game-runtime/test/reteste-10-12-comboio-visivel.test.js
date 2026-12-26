@@ -118,19 +118,22 @@ for (const worldId of ['Arukheea', 'Ckesalth']) {
     try {
       for (const tSec of [0, 2, 5, 8, 12, 15]) {
         stepTo(ride, tSec);
-        // o LÍDER senta EXATO no chão (a âncora visual da coluna)
+        // o LÍDER senta EXATO no chão (a âncora visual da coluna); em
+        // Arukheea o "chão" é o deck da Ponte do Zu a 0,42 m (cota acima
+        // do mar y=0,30 — Lucas 2026-12-26), rodas sobre o deck.
+        const deckLift = worldId === 'Arukheea' ? 0.42 : 0;
         const lead = truckGroundClearance(ride, scene, worldId, 0);
-        assert.ok(Math.abs(lead) < 0.05, `${worldId} t=${tSec}s líder a ${lead.toFixed(2)} m do chão (deveria ser 0)`);
+        assert.ok(Math.abs(lead - deckLift) < 0.05, `${worldId} t=${tSec}s líder a ${lead.toFixed(2)} m do chão (deveria ser ${deckLift})`);
         // a cauda segue a rampa: no início da viagem uma duna no meio da
         // coluna ainda a cobre em parte (resíduo medido: −2,47 m em
         // Arukheea, −1,61 m em Ckesalth no seed do reteste); a partir de
         // k ≥ 0,5 (t=8 s) a coluna está na zona plana e o resíduo some.
         const tail = truckGroundClearance(ride, scene, worldId, 4);
-        const bound = tSec >= 8 ? -0.5 : -2.6;
+        const bound = (tSec >= 8 ? -0.5 : -2.6) + (worldId === 'Arukheea' ? 0.42 : 0);
         assert.ok(tail >= bound, `${worldId} t=${tSec}s cauda a ${tail.toFixed(2)} m do chão (limite ${bound} m)`);
         for (let t = 1; t < 4; t++) {
           const c = truckGroundClearance(ride, scene, worldId, t);
-          assert.ok(c >= -2.6, `${worldId} t=${tSec}s caminhão ${t} a ${c.toFixed(2)} m do chão`);
+          assert.ok(c >= -2.6 + (worldId === 'Arukheea' ? 0.42 : 0), `${worldId} t=${tSec}s caminhão ${t} a ${c.toFixed(2)} m do chão`);
         }
       }
       // o contrato da SSOT sobrevive ao lift: x/z do grupo = pose pura
@@ -154,7 +157,7 @@ test('visível: o grupo nasce na pose P0, sobre o terreno (sem frame na origem)'
     assert.ok(Math.abs(ride.group.position.x - route.x0) < 1e-9 && Math.abs(ride.group.position.z - route.z0) < 1e-9,
       `grupo nasce em P0 (${route.x0},${route.z0}), não na origem`);
     const terr = terrainHeightAt(route.x0, route.z0, 'Arukheea');
-    assert.ok(Math.abs(ride.group.position.y - terr) < 1e-9, 'grupo nasce sobre o terreno');
+    assert.ok(Math.abs(ride.group.position.y - terr - 0.42) < 1e-9, 'grupo nasce sobre o deck da ponte (terreno + cota 0,42)');
     const cam = new THREE.PerspectiveCamera(62, 16 / 9, 0.1, 1200);
     ride.cameraPose(cam);
     cam.updateMatrixWorld(true);

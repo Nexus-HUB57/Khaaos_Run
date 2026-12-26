@@ -91,7 +91,7 @@ test('E2E · palmeira de folíolos (zero cone) e navio encalhado com berma na f�
   scene.traverse((o) => {
     if (o.name === 'palmtree-frond-leaflets') {
       crowns++;
-      assert.ok(o.geometry.attributes.position.count > 200, 'coroa de folíolos densa');
+      assert.ok(o.geometry.attributes.position.count > 750, `coroa densa de verdade (${o.geometry.attributes.position.count} vértices; Lucas 2026-12-26: coroa rala)`);
     }
     if (o.name === 'shipwreck-sand-berm') berms++;
     let p = o;

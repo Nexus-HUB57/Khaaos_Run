@@ -60,6 +60,11 @@ import { zuEventStateAt } from '../shared/zuInterior.js';
 // 88 m cai nas colinas — o grupo acompanha o terreno (elevação + pitch),
 // senão os caminhões traseiros afundam (até 6 m no seed do reteste 10-12).
 import { terrainHeightAt } from './terrain3d.js';
+// Cota do deck da Ponte do Zu (Arukheea): o mar vive em y=0,30 (anel de
+// worldmarks) — deck em y≈0 nascia submerso no cruzamento (foto Lucas
+// 2026-12-26). Topo do deck a 0,42 m: acima da lâmina + ondulação, e o
+// comboio inteiro sobe junto (rodas sobre o deck, nunca flutuando).
+export const ZU_BRIDGE_DECK_TOP_Y = 0.42;
 
 const FLOOR_Y = ZU_CONVOY.BED_FLOOR_Y; // 1,35 — piso da carroceria
 const EYE_Y = 1.5;                     // altura do olhar dentro da carroceria
@@ -452,7 +457,7 @@ export class ConvoyRide {
       new THREE.BoxGeometry(stripLen, 0.02, 3.2),
       mat(this.dressing.dirt, { metal: 0, rough: 1 }),
     );
-    strip.position.set((this.route.x0 + this.route.x1) / 2, 0.02, (this.route.z0 + this.route.z1) / 2);
+    strip.position.set((this.route.x0 + this.route.x1) / 2, this.worldId === 'Arukheea' ? ZU_BRIDGE_DECK_TOP_Y + 0.01 : 0.02, (this.route.z0 + this.route.z1) / 2);
     strip.rotation.y = this.routeFrame.heading;
     strip.userData.noCamBlock = true;
     this._dirtStrip = strip;
@@ -511,10 +516,10 @@ export class ConvoyRide {
       dropDeck.position.set(-11, -.28, 0); drop.add(dropDeck);
       drop.position.set(-stripLen / 2 + 28, 0, 0);
       bridge.add(drop); this._bridgeDrop = drop;
-      bridge.position.set((this.route.x0 + this.route.x1) / 2, 0, (this.route.z0 + this.route.z1) / 2);
+      bridge.position.set((this.route.x0 + this.route.x1) / 2, ZU_BRIDGE_DECK_TOP_Y + 0.02, (this.route.z0 + this.route.z1) / 2); // deck local topo -0,02 → cota 0,42
       bridge.rotation.y = this.routeFrame.heading;
       bridge.traverse((o) => { o.userData.noCamBlock = true; });
-      bridge.userData = { noCamBlock: true, zuBridge: true, deckTopY: -0.02, routeLen: stripLen };
+      bridge.userData = { noCamBlock: true, zuBridge: true, deckTopY: ZU_BRIDGE_DECK_TOP_Y, routeLen: stripLen };
       this._bridge = bridge;
       this.scene.add(bridge);
     }
@@ -548,7 +553,7 @@ export class ConvoyRide {
     const hT = terrainHeightAt(pose.x - ux * 88, pose.z - uz * 88, this.worldId);
     this._terrainLift = hL;
     this._terrainPitch = -Math.atan2(hT - hL, 88);
-    this.group.position.set(pose.x, hL + (this.bounceY ?? 0), pose.z);
+    this.group.position.set(pose.x, hL + (this.worldId === 'Arukheea' ? ZU_BRIDGE_DECK_TOP_Y : 0) + (this.bounceY ?? 0), pose.z); // Arukheea: rodas sobre o deck da ponte
     this._qYaw.setFromAxisAngle(this._AXIS_Y, this.routeFrame.heading);
     this._qPitch.setFromAxisAngle(this._AXIS_Z, this._terrainPitch);
     this.group.quaternion.copy(this._qYaw).multiply(this._qPitch);

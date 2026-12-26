@@ -37,7 +37,7 @@ import {
   camoMaterial, surfaceGrainTexture, oilPoolMaterial,
 } from './textures3d.js';
 import { krFlagMaterial, krBannerMaterial } from './krLogoFlag3d.js'; // Frente A — logo oficial KR nas bandeiras do CIGKV
-import { loadGltfModel, loadGltfLods, cloneModel, OSSADA_MODELS } from './assets3d.js'; // E2E Arukheea: ossadas forjadas (Forge #69) atravessam ao cemitério
+import { loadGltfModel, loadGltfLods, cloneModel, OSSADA_MODELS, applyForgedApache } from './assets3d.js'; // E2E Arukheea: ossadas (Forge #69) + Apache (Forge #32) atravessam
 
 // Placements puros vivem em districtsPlan.js (SSOT sim/sala/visual).
 
@@ -992,7 +992,7 @@ const BUILDERS = {
   },
   bones(m) {
     const g = new THREE.Group();
-    const rib = new THREE.Mesh(new THREE.TorusGeometry(.34, .045, 2, 7, Math.PI), m.bone); // W4 tris: toro enxuto (densidade 92 sem estourar o teto Low)
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(.34, .045, 2, 6, Math.PI), m.bone); // W4 tris: toro enxuto (densidade 92 sem estourar o teto Low)
     rib.position.y = .18; rib.rotation.y = .4; rib.castShadow = true;
     const skull = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .26), m.bone);
     skull.position.set(.65, .11, .2); skull.rotation.y = .8; skull.castShadow = true;
@@ -1000,11 +1000,11 @@ const BUILDERS = {
     femur.rotation.z = Math.PI / 2; femur.rotation.y = -.6; femur.position.set(-.4, .06, -.25);
     g.add(rib, skull, femur);
     // segunda costela menor + fileira de vértebras semi-enterradas
-    const rib2 = new THREE.Mesh(new THREE.TorusGeometry(.26, .038, 2, 7, Math.PI), m.bone);
+    const rib2 = new THREE.Mesh(new THREE.TorusGeometry(.26, .038, 2, 6, Math.PI), m.bone);
     rib2.position.set(.3, .14, -.18); rib2.rotation.y = .9; rib2.castShadow = true;
     g.add(rib2);
     for (let i = 0; i < 4; i++) {
-      const vert = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .09, 5, 1, true), m.bone);
+      const vert = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .09, 4, 1, true), m.bone);
       vert.position.set(-.15 + i * .17, .045, .42 - i * .05);
       vert.rotation.set(.4, i * .7, .2);
       g.add(vert);
@@ -1052,29 +1052,34 @@ const BUILDERS = {
   // W4 ARUKHEEA — A Ilha dos Gritos Calados: palmeira, muralha da prisão,
   // farol, caixas torácicas de baleia e casco de naufrágio
   palmtree(m) {
-    // Palmeira de praia (Lucas 2026-12-25: "palmeiras artificiais/Roblox —
+    // Palmeira de praia (Lucas 2026-12-25/26: "palmeiras artificiais/Roblox";
+    // coroa rala reprovada de novo — 9 frondes viram 16 em 3 camadas,
+    // folíolos maiores; teto Low 145k financiado sem tocar fronde/
+    // folíolo: lanças em 5 segmentos, tronco 4 anéis, 2 cocos e
+    // micro-segmentos do fallback ossada — seed padrão 147.187→<145k):
     // quer mais e realistas"; cones quadrados REPROVADOS): coroa de frondes
     // pinadas de verdade — ráquis arqueada com folíolos triangulares em V
     // dos dois lados, afilando e caindo na ponta, em 2 camadas + lanças
     // centrais. Sopa de triângulos fundida: 1 draw de coroa (DoubleSide).
     const trunkParts = [];
     let px = 0;
-    for (let i = 0; i < 5; i++) {
-      const t = i / 5;
-      px += t * .075;
+    // 4 anéis altos (eram 5): mesma altura/curva/topo, −10 tris/palmeira
+    // financiando a coroa densa dentro do teto Low (Fase 12.4, 145k).
+    for (let i = 0; i < 4; i++) {
+      const t = i / 4;
+      px += t * .1;
       // anéis do tronco: raio oscila (nó/entre-nó), afila p/ o topo
       const r = .115 - t * .04 + (i % 2 ? .012 : 0);
       trunkParts.push(bakeGeo(
-        new THREE.CylinderGeometry(r * .92, r, .66, 5, 1, true),
-        px, .3 + i * .6, 0, 0, 0, -.13 - t * .13));
+        new THREE.CylinderGeometry(r * .92, r, .82, 5, 1, true),
+        px, .36 + i * .74, 0, 0, 0, -.13 - t * .13));
     }
     const topX = px + .14, topY = 3.18;
     const pos = [], uv = [];
     const tri = (a, b, c, u) => { pos.push(...a, ...b, ...c); uv.push(u, 0, u, 1, u + .1, .5); };
-    const frond = (a, len, lift, droop) => {
+    const frond = (a, len, lift, droop, N = 7) => {
       const dirX = Math.cos(a), dirZ = Math.sin(a);
       const sideX = -dirZ, sideZ = dirX;
-      const N = 7;
       let prev = null;
       for (let i = 0; i <= N; i++) {
         const t = i / N;
@@ -1085,11 +1090,11 @@ const BUILDERS = {
         const w = .022 * (1 - t * .7);
         const l = [cx - sideX * w, cy, cz - sideZ * w];
         const r = [cx + sideX * w, cy, cz + sideZ * w];
-        if (prev) { tri(prev[0], prev[1], l, t); tri(prev[1], r, l, t); }
+        if (prev) tri(prev[0], prev[1], l, t); // ráquis em faixa única: metade dos tris, mesma leitura
         prev = [l, r];
-        if (i < 2 || i === N) continue; // folíolos do terço externo (coração é ráquis)
+        if (i < 2 || i === N) continue; // folíolos do terço externo, grandes (coroa cheia sem estourar tris)
         // folíolos: pares em V, longos no meio, curtos e caídos na ponta
-        const leafLen = .5 * Math.sin(Math.PI * (.18 + t * .72)) * (len / 1.7);
+        const leafLen = .66 * Math.sin(Math.PI * (.18 + t * .72)) * (len / 1.7);
         for (const sgn of [-1, 1]) {
           const ang = a + sgn * (1.05 - t * .25); // abre em V, fecha na ponta
           const tip = [
@@ -1097,22 +1102,26 @@ const BUILDERS = {
             cy + .1 - t * .34 - leafLen * .28, // folíolo nasce p/ cima e pende
             cz + Math.sin(ang) * leafLen,
           ];
-          const bw = .03 * (1 - t * .5);
+          const bw = .055 * (1 - t * .5);
           tri([cx - dirX * bw, cy, cz - dirZ * bw],
               [cx + dirX * bw, cy, cz + dirZ * bw], tip, t);
         }
       }
     };
-    for (let i = 0; i < 5; i++) frond((i / 5) * Math.PI * 2 + (i % 3) * .3, 1.9, .62, .55);
-    for (let i = 0; i < 2; i++) frond((i / 2) * Math.PI * 2 + .45, 1.6, .34, .85); // camada baixa, mais caída
-    for (let i = 0; i < 2; i++) frond(i * 2.6 + .8, .95, .85, .1); // lanças jovens eretas
+    // 16 frondes (quase 2× a coroa rala reprovada, folíolos maiores) em 3 camadas desencontradas —
+    // ângulos áureos p/ nenhuma fronde repetir o azimute da vizinha.
+    for (let i = 0; i < 8; i++) frond(i * 2.39996, 1.95 - (i % 3) * .12, .62, .55);
+    for (let i = 0; i < 5; i++) frond(i * 2.39996 + .45, 1.6, .34, .85); // camada baixa, mais caída
+    // Lanças jovens curtas em 5 segmentos (curva curta, mesma leitura):
+    // −18 tris/palmeira p/ o teto Low; coroa segue 762 vértices (>750).
+    for (let i = 0; i < 3; i++) frond(i * 1.7 + .8, .95, .85, .1, 5); // lanças jovens eretas
     const crownGeo = new THREE.BufferGeometry();
     crownGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     crownGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     crownGeo.computeVertexNormals();
-    for (let i = 0; i < 4; i++) { // cocos junto ao coração da coroa
+    for (let i = 0; i < 2; i++) { // cocos junto ao coração da coroa (2 bastam; −16 tris/palmeira p/ o teto Low)
       trunkParts.push(bakeGeo(new THREE.OctahedronGeometry(.095, 0),
-        topX + Math.cos(i * 1.7) * .15, topY - .16 - (i % 2) * .07, Math.sin(i * 1.7) * .15));
+        topX + Math.cos(i * 2.6 + .4) * .15, topY - .16 - (i % 2) * .07, Math.sin(i * 2.6 + .4) * .15));
     }
     const g = new THREE.Group();
     g.name = 'palmtree';
@@ -1195,12 +1204,12 @@ const BUILDERS = {
     for (let i = 0; i < 7; i++) {
       const t = i / 6;
       boneParts.push(bakeGeo(
-        new THREE.CylinderGeometry(.13 - t * .06, .15 - t * .06, .16, 5, 1, true),
+        new THREE.CylinderGeometry(.13 - t * .06, .15 - t * .06, .16, 4, 1, true),
         -1.35 + i * .42, .34 + Math.sin(t * Math.PI) * .14, (i % 2 ? .05 : -.05),
         0, 0, Math.PI / 2));
     }
     // crânio alongado + mandíbula caída ao lado
-    boneParts.push(bakeGeo(new THREE.SphereGeometry(.34, 6, 4),
+    boneParts.push(bakeGeo(new THREE.SphereGeometry(.34, 5, 3),
       -1.85, .22, .25, 0, .4, 0, 1.5, .72, .9));
     boneParts.push(bakeGeo(new THREE.BoxGeometry(.85, .09, .16),
       -1.7, .06, .72, 0, .9, .06));
@@ -2568,6 +2577,7 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
   // item nas poses do Parque; cull de nuvem sobre o setor.
   const parkInstanced = { ancienttree: [], boulder: [] };
   const ossadaSlots = []; // E2E Arukheea: placements whaleribs/bones aguardando GLB
+  const apacheSlots = []; // Apache forjado: placement heli aguardando GLB
   for (const item of placements.items) {
     const build = BUILDERS[item.type];
     if (!build) continue;
@@ -2587,6 +2597,19 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
       holder.userData.ossada = { type: item.type, index: ossadaSlots.length, applied: null };
       holder.add(g);
       ossadaSlots.push(holder);
+      g = holder;
+    }
+    if (scenario.id === 'Arukheea' && item.type === 'heli') {
+      // slot do Apache forjado (Forge #32, Lucas 2026-12-26): mesmo
+      // contrato das ossadas — holder noMerge, bolha procedural visível
+      // como fallback até o GLB pousar (applyForgedApache troca).
+      const holder = new THREE.Group();
+      holder.name = 'arukheea-apache-slot';
+      holder.userData.noMerge = true;
+      holder.userData.apacheApplied = null;
+      holder.userData.rotor = g.userData.rotor; // fallback gira até o GLB pousar
+      holder.add(g);
+      apacheSlots.push(holder);
       g = holder;
     }
     g.position.set(item.x, 0, item.z);
@@ -2807,8 +2830,11 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
   // o asset faltar). Registry expõe os slots p/ guarda/inspeção.
   if (ossadaSlots.length) applyOssadaGlbs(ossadaSlots);
   scene.userData.ossadaSlots = ossadaSlots;
+  for (const slot of apacheSlots) applyForgedApache(slot);
+  scene.userData.apacheSlots = apacheSlots;
   const registry = {
     ossadaSlots,
+    apacheSlots,
     id: scenario.id,
     counts: placements.counts,
     animators,
