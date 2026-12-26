@@ -53,7 +53,7 @@ test('Fase 12.3 SSOT: Ckesalth 5× área; anel 380, colapso 94; Arukheea 5× (12
 test('Fase 12.3 anel: schedule projeta o cânon W3 sobre [94, 380], tempos/dps intactos', () => {
   const sched = scheduleFor('Ckesalth');
   assert.deepEqual(sched.map((p) => Math.round(p.radius)), [380, 287, 208, 151, 103]);
-  assert.deepEqual(sched.map((p) => p.seconds), [120, 120, 120, 120, 120], '5 fases de 120 s intactas');
+  assert.deepEqual(sched.map((p) => p.seconds), [105, 95, 85, 75, 60], 'curva do ring de 7 min');
   assert.deepEqual(sched.map((p) => p.dps), [2, 4, 8, 15, 30], 'dps canônico W3 intacto');
   assert.equal(sched[4].name, 'Vila Sombria Suffocada');
 });
