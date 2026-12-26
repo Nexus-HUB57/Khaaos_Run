@@ -185,11 +185,17 @@ describe("2PC plano de linhas do ledger", () => {
 describe("2PC resolve2PCActor", () => {
   const SAVED_SECRET = process.env.ECONOMY_2PC_NODE_SECRET;
 
-  function fakeReq(overrides: { headers?: Record<string, string>; body?: unknown; user?: unknown } = {}) {
+  function fakeReq(overrides: {
+    headers?: Record<string, string>;
+    body?: unknown;
+    user?: unknown;
+    authenticated?: boolean;
+  } = {}) {
     return {
       get: (name: string) => (overrides.headers ?? {})[name.toLowerCase()] ?? undefined,
       body: overrides.body ?? {},
       user: overrides.user,
+      isAuthenticated: () => overrides.authenticated ?? false,
     } as never;
   }
 
@@ -259,6 +265,7 @@ describe("2PC resolve2PCActor", () => {
     const actor = resolve2PCActor(fakeReq({
       body: ue5PrepareBody({ playerId: 42 }),
       user: { claims: { sub: "sessao-web-777" } },
+      authenticated: true,
     }));
     assert.deepEqual(actor, { actorId: "sessao-web-777", trusted: true });
     process.env.ECONOMY_2PC_NODE_SECRET = SAVED_SECRET;
@@ -269,7 +276,17 @@ describe("2PC resolve2PCActor", () => {
     const actor = resolve2PCActor(fakeReq({
       body: ue5PrepareBody({ playerId: 42 }),
       user: { claims: { sub: "sessao-web-777" } },
+      authenticated: true,
     }));
     assert.deepEqual(actor, { actorId: "sessao-web-777", trusted: true });
+  });
+
+  it("não confia em claims de sessão quando Passport não marca req como autenticado", () => {
+    delete process.env.ECONOMY_2PC_NODE_SECRET;
+    const actor = resolve2PCActor(fakeReq({
+      body: ue5PrepareBody({ playerId: 42 }),
+      user: { claims: { sub: "sessao-web-forjada" } },
+    }));
+    assert.deepEqual(actor, { actorId: "ue5-player-42", trusted: false });
   });
 });
