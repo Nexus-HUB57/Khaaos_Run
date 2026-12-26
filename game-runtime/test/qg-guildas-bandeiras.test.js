@@ -30,14 +30,25 @@ test('bandeiras: 17 oficiais, primeira é o Estandarte do Fundador', () => {
 test('bandeiras de guerra: 16 novas no padrão da primeira, distintas e leves', () => {
   const svgs = GUILD_BANNERS.slice(1).map((b) => guildBannerSvg(b));
   assert.equal(new Set(svgs).size, 16, 'nenhuma bandeira repetida');
+  assert.deepEqual(GUILD_BANNERS.slice(1).map((b) => b.charge), ['rifles','pistolas','rifle-pistola','facas','espadas','faca-espada','caveira-humana','caveira-cachorro','caveira-touro','granada','aviao','tanque','municao','navio','pirata','arco-iris'], 'catálogo do Lucas 22:55: 3 armas de fogo, 3 lâminas, 3 caveiras e 7 cargas');
+  assert.equal(new Set(GUILD_BANNERS.slice(1).map((b) => `${b.cut}|${b.field}|${b.scene}|${b.charge}`)).size, 16, 'nenhuma combinação corte/campo/ambiente/carga repetida');
   for (const [i, svg] of svgs.entries()) {
     const b = GUILD_BANNERS[i + 1];
     assert.ok(svg.startsWith('<svg'), b.id);
     assert.ok(svg.includes(b.name), b.id);
     assert.ok((svg.match(/<path/g) || []).length >= 50, `${b.id}: camadas forjadas`);
-    assert.ok(b.arms && svg.includes('<circle cx="320" cy="196" r="72"'), `${b.id}: armas cruzadas + medalhão`);
-    assert.ok(!/Chama|Caveira|Palmeira|Rato/.test(b.name), `${b.id}: bandeira de guerra, sem foguinho/ossinho`);
-    assert.ok(svg.includes('ellipse'), `${b.id}: louros`);
+    // Anatomia da primeira bandeira: estandarte vertical com mastro,
+    // lança, travessão, tecido pendurado e armas bordadas — bandeira
+    // de verdade, não desenho em cartão com medalhão-ícone.
+    assert.ok(svg.includes('viewBox="0 0 480 640"'), `${b.id}: estandarte vertical`);
+    for (const part of ['pole', 'finial', 'crossbar', 'cloth', 'charge']) {
+      assert.ok(svg.includes(`data-flag="${part}"`), `${b.id}: parte ${part}`);
+    }
+    assert.ok(!svg.includes('r="72"'), `${b.id}: sem medalhão-ícone`);
+    assert.ok(svg.includes(`data-flag-cut="${b.cut}"`) && svg.includes(`data-flag-field="${b.field}"`) && svg.includes(`data-flag-scene="${b.scene}"`), `${b.id}: corte/campo/ambiente próprios`);
+    assert.ok(svg.includes(`data-flag-charge="${b.charge}"`) && svg.includes('scale(.9)'), `${b.id}: carga central dominante harmonizada, sem arminha jogada`);
+    assert.ok(!svg.includes('data-flag="arms"'), `${b.id}: sem arminhas da frente reprovadas`);
+    assert.ok((svg.match(/<circle/g) || []).length >= 20, `${b.id}: correntes e brasas`);
     assert.ok(svg.length < 21000, `${b.id}: leve no G100 (${svg.length} bytes)`);
     assert.ok(!/(href|src)=/.test(svg), `${b.id}: sem asset externo`);
     assert.equal(guildBannerSvg(b), svg, `${b.id}: determinística`);
