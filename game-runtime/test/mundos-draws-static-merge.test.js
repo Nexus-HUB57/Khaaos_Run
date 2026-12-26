@@ -82,13 +82,16 @@ const BASELINE = {
   },
   // Remedido 2026-12-26 (coroa de palmeira densa, veredito Lucas "coroa
   // rala"): 9→16 frondes com folíolos maiores e ráquis em faixa única
-  // somam +2.240 tris em cada tier (40 palmeiras × 56), dentro do teto
-  // Low de Barburhen+3%; censo intacto — mesmos placements/draws/
-  // colisores, só a coroa engorda dentro do mesmo draw.
+  // somavam +2.240 tris/tier e estouravam o teto Low da Fase 12.4 no
+  // seed padrão (147.187 > 145.000 — o seed 555 escondia). Financiado
+  // sem tocar fronde/folíolo nem teto: lanças em 5 segmentos, tronco
+  // 4 anéis, 2 cocos, micro-segmentos do fallback ossada. Seed padrão
+  // Low 144.887 ≤ 145.000; coroa 762 vértices (>750); censo intacto —
+  // mesmos placements/draws/colisores.
   Arukheea: {
-    low: { draws: 1533, tris: 138417, savedMin: 280 },
-    medium: { draws: 1635, tris: 173713, savedMin: 280 },
-    high: { draws: 1679, tris: 192827, savedMin: 280 },
+    low: { draws: 1533, tris: 136117, savedMin: 280 },
+    medium: { draws: 1635, tris: 171333, savedMin: 280 },
+    high: { draws: 1679, tris: 190415, savedMin: 280 },
   },
 };
 
