@@ -6,11 +6,11 @@ name: Dev Coordination
 
 on:
   pull_request:
-    types: [opened, ready_for_review]
+    types: [opened, ready_for_review, synchronize, reopened]
     branches: [main]
 
 permissions:
-  pull-requests: read
+  pull-requests: write
   issues: write
 
 jobs:
@@ -63,7 +63,8 @@ jobs:
             }
 
             if (overlaps.length > 0) {
-              let msg = '## ⚠️ Overlapping Changes Detected\n\n';
+              const marker = '<!-- dev-coordination-overlaps -->';
+              let msg = marker + '\n## ⚠️ Overlapping Changes Detected\n\n';
               msg += 'This PR modifies files that other Devs are also working on:\n\n';
               for (const o of overlaps) {
                 msg += `- **PR #${o.pr}** (${o.branch}) by @${o.author}:\n`;
@@ -73,11 +74,23 @@ jobs:
               }
               msg += '\n**Coordinate with the Devs above before merging.**\n';
 
-              await github.rest.issues.createComment({
-                owner, repo,
-                issue_number: context.issue.number,
-                body: msg
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner, repo, issue_number: context.issue.number, per_page: 100
               });
+              const previous = comments.find(comment =>
+                comment.user?.type === 'Bot' && comment.body?.includes(marker)
+              );
+              if (previous) {
+                await github.rest.issues.updateComment({
+                  owner, repo, comment_id: previous.id, body: msg
+                });
+              } else {
+                await github.rest.issues.createComment({
+                  owner, repo,
+                  issue_number: context.issue.number,
+                  body: msg
+                });
+              }
             } else {
               console.log('✅ No overlapping changes detected');
             }
