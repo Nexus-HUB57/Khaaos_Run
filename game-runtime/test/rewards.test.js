@@ -76,7 +76,7 @@ test('rewards: fim de partida real da MatchRoom3D dispara callback único e conc
   const p1 = room.humans.get('p1');
   p1.x = 0; p1.z = 0; // pátio Nexus (CIGKV)
   for (const b of room.bots) b.alive = false;
-  room.time = 0;
+  room.zoneElapsed = 10_800; room.time = 0;
   room.tick(DT);
   assert.equal(room.state, 'IN_PROGRESS', 'relógio zero abre extração');
   for (let i = 0; i < 120 && room.state === 'IN_PROGRESS'; i++) room.tick(DT);
