@@ -1821,7 +1821,6 @@ body.locked .classic-link { display: none; }
 .qg-guild-banner { width: 150px; height: 150px; object-fit: cover; border: 2px solid #6b4a2f; outline: 1px solid #2c1d12; box-shadow: 0 0 18px rgba(0,0,0,.6); }
 .qg-guild-banner-hero { width: 190px; aspect-ratio: 8/5; border: 2px solid #6b4a2f; outline: 1px solid #2c1d12; box-shadow: 0 0 18px rgba(0,0,0,.6); overflow: hidden; background: #171310; }
 .qg-guild-banner-hero svg, .qg-guild-banner-hero img { width: 100%; height: 100%; display: block; object-fit: cover; }
-.qg-guild-banner-name { color: #ffd28a; font-weight: 700; }
 .qg-guild-banners { margin: 12px 0; }
 .qg-guild-banner-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
 .qg-guild-banner-option { min-height: 44px; padding: 6px; display: flex; flex-direction: column; gap: 6px; align-items: stretch; background: linear-gradient(180deg, rgba(46,32,20,.92), rgba(18,12,8,.94)); border: 2px solid #6b4a2f; outline: 1px solid #2c1d12; color: #f3e2c7; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
@@ -1855,3 +1854,16 @@ body.locked .classic-link { display: none; }
   .qg-guild-grid { grid-template-columns: minmax(0,1fr); }
   .qg-guild-ladder, .qg-guild-economy .qg-guild-grid { grid-template-columns: minmax(0,1fr); }
 }
+
+.qg-guild-member { display: inline-flex; align-items: center; gap: 6px; margin: 2px 4px 2px 0; }
+.qg-guild-member-avatar { width: 28px; height: 28px; min-width: 28px; border-radius: 50%; object-fit: cover; border: 1px solid #c9973f; }
+.qg-guild-immutable { display: flex; gap: 8px; align-items: flex-start; min-height: 44px; }
+.qg-guild-store-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+.qg-guild-store-item { border: 2px solid #6b4a2f; outline: 1px solid #2c1d12; background: linear-gradient(180deg, rgba(46,32,20,.92), rgba(18,12,8,.94)); padding: 10px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; text-align: center; }
+.qg-guild-store-item img { width: 100%; aspect-ratio: 1; object-fit: cover; }
+.qg-guild-store-item strong { color: #ffd28a; }
+.qg-guild-store-item button { min-height: 44px; }
+@media (max-width: 640px) { .qg-guild-store-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+.qg-guild-store-item button { width: 100%; box-sizing: border-box; padding: 8px 4px; font-size: 12px; letter-spacing: .5px; white-space: normal; }
+.qg-guild-store-grid { box-sizing: border-box; }
+.qg-guild-store-item .ghost-btn { min-width: 0; flex: none; }
