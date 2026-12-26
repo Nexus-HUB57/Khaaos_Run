@@ -442,7 +442,7 @@ export function deriveSolidColliders(layout, scenario) {
       case 'strawhut': return [C(0, 0, 1.08, 2.5)];
       case 'prisonwall': return [R(0, 0, 2.6, 0.34, 2.15)];
       case 'prisonkeep': return [C(0, 0, 1.18, 4.0)];
-      case 'heli': return [R(0, -0.35, 1.15, 3.3, 1.12), R(0, 0, 2.6, 0.2, 1.3, 0, 1.16)];
+      case 'heli': return [R(0, 0, 2.2, 7.6, 2.1), R(0, 0, 7.0, 0.2, 2.25, 0, 2.0)]; // Apache forjado 8,4 m (Forge #32): fuselagem + disco do rotor
       case 'lighthouse': return [C(0, 0, 0.6, 4.25)];
       case 'barbwire': return [R(0, 0, 2.25, 0.18, 1.15)];
       case 'whaleribs': return [R(0, 0, 2.6, 0.45, 1.0)];
@@ -1083,7 +1083,7 @@ export function deriveSolidColliders(layout, scenario) {
       floorCircleIn('hero', 'prisonPlateau', pf, 0, 0, 9.9, 5.22);
       circleIn('hero', 'prisonKeep', pf, 0, 0, 4.35, 5.2, 16.4);
       floorCircleIn('hero', 'heliPad', pf, 6.6, 0, 3.25, 5.34);
-      rectIn('hero', 'prisonHeli', pf, 6.6, 0, 2.0, 5.9, 5.34, 7.35);
+      rectIn('hero', 'prisonHeli', pf, 6.6, 0, 2.4, 8.0, 5.34, 7.6); // Apache forjado 8,4 m no heliporto (Forge #32)
       for (const lz of [-3.2, 3.2]) circleIn('hero', 'watchtower', pf, -6.8, lz, 1.32, 5.2, 11.3);
       rectIn('hero', 'gateWall', pf, -8.5, 11, 9, 0.64, 0, 2.45, -0.45);
       rectIn('hero', 'gateWall', pf, 8.5, 11, 9, 0.64, 0, 2.45, 0.45);
