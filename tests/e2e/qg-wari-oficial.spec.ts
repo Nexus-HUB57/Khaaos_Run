@@ -198,7 +198,13 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   await domClick(page, '[data-banner-id="tsunami-arukheea"]');
   await expect(page.locator("#guildBannerName")).toContainText("Rifle e Pistola");
   await expect(page.locator('[data-banner-id="tsunami-arukheea"]')).toHaveClass(/active/);
-  await expect(page.locator("#guildBannerHero svg")).toHaveCount(1);
+  // Bandeiras fotográficas (#688): o hero é o <img> WebP real da
+  // bandeira escolhida, não mais o SVG vetorial reprovado — mesmo
+  // invariante (escolhida renderizada no hero), nova representação,
+  // provado carregado de verdade (naturalWidth), não só presente.
+  await expect(page.locator("#guildBannerHero img.qg-guild-banner")).toHaveCount(1);
+  await expect(page.locator("#guildBannerHero img.qg-guild-banner")).toHaveAttribute("src", /guild-banner-tsunami-arukheea\.webp$/);
+  await expect.poll(async () => page.evaluate(() => { const img = document.querySelector<HTMLImageElement>("#guildBannerHero img.qg-guild-banner"); return !!img && img.complete && img.naturalWidth > 100; }), { timeout: 30_000 }).toBe(true);
   await expect(page.locator("#guildCurrent")).toContainText("precisao");
   // Lucas 2026-12-24: fundador = posto mais alto; em guilda,
   // Fundar/Entrar somem da tela (paisagem e retrato usam o mesmo render)
