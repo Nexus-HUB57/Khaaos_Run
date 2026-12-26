@@ -216,7 +216,7 @@ export function resolveScenario(value = 'CIGKV') {
 }
 
 export function matchDurationSecondsFor(value = 'CIGKV') {
-  return resolveScenario(value).matchDurationSeconds ?? 600;
+  return resolveScenario(value).matchDurationSeconds ?? 420; // W1–W4: ring de 7 min (Lucas 2026-12-26)
 }
 
 export function matchCapacityFor(value = 'CIGKV') {
