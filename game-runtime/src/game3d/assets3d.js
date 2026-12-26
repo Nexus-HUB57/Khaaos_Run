@@ -31,7 +31,17 @@ export const OSSADA_MODELS = Object.freeze([
   'ossada-toracica', 'ossada-cranio', 'ossada-coluna',
   'ossada-escapula', 'ossada-soltos',
 ]);
-const GLB_MODELS = new Set(['barrel', 'tank', 'hummer', ...OSSADA_MODELS]);
+// Apache de guerra de Arukheea (Forge PR #32; Lucas 2026-12-26 autorizou
+// a travessia após reprovar o helicóptero-bolha no G100): GLB hero
+// 411.740 B / LOD0 3.454 tris, bbox 14,07 × 4,35 × 16,56 m, frente +Z,
+// pivô nas rodas (y=0). Nome curto apache — sem .gltf legado, o fallback
+// é o helicóptero procedural dos dois slots de Arukheea.
+export const APACHE_MODEL = 'apache';
+// Comprimento total normalizado no slot (m): rotor Ø~7,1 m e altura
+// ~2,2 m — aeronave de guerra legível ao lado do jogador e cabendo no
+// heliporto da Prisão do Sol da Noite sem engolir o keep.
+export const APACHE_TARGET_LENGTH = 8.4;
+const GLB_MODELS = new Set(['barrel', 'tank', 'hummer', ...OSSADA_MODELS, APACHE_MODEL]);
 
 function modelUrls(name) {
   const base = `${baseUrl()}assets/models/${name}`;
@@ -155,6 +165,33 @@ export function loadGltfLods(name) {
 // Clona um modelo carregado (Group) para instanciar em cena.
 export function cloneModel(group) {
   return group ? group.clone(true) : null;
+}
+
+// Travessia do Apache forjado a um slot de Arukheea (vitrine da prisão ou
+// dressing do distrito): o helicóptero procedural nasce visível como
+// fallback e só some quando o GLB pousa; se o fetch falhar, nada muda
+// (mesmo contrato do applyOssadaGlbs). O rotor do GLB é malha única
+// fundida (sem node girável) — aeronave pousada, motor desligado; o giro
+// do rotor procedural morre junto com o fallback. Resolve 1 se aplicou.
+export function applyForgedApache(slot) {
+  if (!slot || slot.userData.apacheApplied) return Promise.resolve(0);
+  return loadGltfModel(APACHE_MODEL).then((model) => {
+    const clone = cloneModel(model);
+    if (!clone) return 0; // sem GLB: fallback procedural permanece
+    const box = new THREE.Box3().setFromObject(clone);
+    const size = box.getSize(new THREE.Vector3());
+    const len = Math.max(size.x, size.z) || 1;
+    const k = APACHE_TARGET_LENGTH / len;
+    clone.scale.setScalar(k);
+    const center = box.getCenter(new THREE.Vector3());
+    clone.position.set(-center.x * k, -box.min.y * k, -center.z * k); // centrado, rodas no chão do slot
+    clone.name = 'arukheea-apache-glb';
+    clone.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    for (const child of [...slot.children]) child.visible = false; // bolha sai só com o Apache pousado
+    slot.add(clone);
+    slot.userData.apacheApplied = APACHE_MODEL;
+    return 1;
+  }).catch(() => 0);
 }
 
 export function resetGltfCache() {
