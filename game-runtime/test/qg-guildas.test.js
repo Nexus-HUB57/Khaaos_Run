@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, statSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyGuild, foundGuild, joinGuild, leaveGuild, expelFromGuild, guildCommandsVisible, guildRoleLabel, migrateLegacyGuild, ensureDeviceKey, GUILD_PROFILES, GUILD_TOP_ROLE } from '../src/game3d/platformEntry3d.js';
+import { applyGuild, foundGuild, joinGuild, leaveGuild, expelFromGuild, guildCommandsVisible, guildRoleLabel, guildTopOccupantText, migrateLegacyGuild, ensureDeviceKey, GUILD_PROFILES, GUILD_TOP_ROLE } from '../src/game3d/platformEntry3d.js';
 const here = dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(resolve(here, '../index.html'), 'utf8');
 const guild = html.slice(html.indexOf('data-qg-panel="guild"'), html.indexOf('data-qg-panel="dados"'));
@@ -26,9 +26,10 @@ test('guildas: perfil gravado, sair limpa, nome curto recusado', () => {
   const out = leaveGuild(g); assert.equal(out.guild, null); assert.equal(out.guildProfile, null);
 });
 test('guildas: hierarquia oficial e economia gated honesta', () => {
-  for (const m of ['Hierarquia da Guilda','Alto Líder','mais de 3 dias','Gestor','Estrategista','Executor','Analista','Head Hunter','Coordenação de Guerra — 10 postos','3 Espiões · 3 Armeiros · 4 Especialistas','maior XP','só perdem o posto manualmente','Cabeças de Prego — até 84','Loja da Guilda','XP Acumulado','Baú do Armeiro Iniciante (nível 1)','Baú do Armeiro Justo (nível 2)','Baú do Armeiro Especialista (nível 3)','24 horas','só o Líder da Guilda pode abrir','taxa de filiação','500 KRC','1000 KRC','2000 KRC','Suborno do Armeiro','Nenhuma cobrança, saldo ou compra']) assert.ok(guild.includes(m), m);
+  for (const m of ['Hierarquia da Guilda','Alto Líder','mais de 3 dias','Gestor','Estrategista','Executor','Analista','Head Hunter','Coordenação de Guerra — 10 postos','3 Espiões · 3 Armeiros · 4 Especialistas','maior XP','só perdem o posto manualmente','Cabeças de Prego — até 84','Contribuição da Guilda','Baú do Khaaos','Baú de Guerra','Baú do Marechal','500 KRC','1000 KRC','2000 KRC','Suborno do Armeiro','nenhuma cobrança, saldo ou compra']) assert.ok(guild.includes(m), m);
+  for (const m of ['A guilda poderá cobrar','O Cofre poderá pagar','Longo e curto alcance']) assert.ok(!guild.includes(m), `descrição removida: ${m}`);
   const economy = guild.slice(guild.indexOf('qg-guild-economy'));
-  assert.equal((economy.match(/disabled aria-disabled="true"/g) || []).length, 4, 'loja/baú/cofre/suborno gated desabilitados');
+  assert.equal((economy.match(/disabled aria-disabled="true"/g) || []).length, 6, 'vitrine gated desabilitada');
   assert.ok(guild.includes('Nenhum nome, membro ou XP inventados'));
 });
 test('guildas: Trincheiras abertas/fechadas e critério XP sincronizados', () => {
@@ -54,7 +55,7 @@ test('guildas: abrir painel rola até ele (botão estático no retrato)', () => 
 
 test('guildas: Mural de Guerra sincronizado', () => {
   for (const m of ['Mural de Guerra','Mural de Guerra sincronizado','PUBLICAR NO MURAL','guildMuralList']) assert.ok(guild.includes(m), m);
-  const mural = guild.slice(guild.indexOf('qg-guild-mural'), guild.indexOf('qg-guild-economy'));
+  const mural = guild.slice(guild.indexOf('qg-guild-mural'), guild.indexOf('guildContributionBtn'));
   assert.equal((mural.match(/disabled aria-disabled="true"/g) || []).length, 0, 'mural vivo no servidor');
 });
 
@@ -64,7 +65,9 @@ test('guildas: fundador ocupa o posto mais alto; em guilda Fundar/Entrar somem',
   // aparecem; só voltam ao sair ou ser expulso.
   const a = { name: 'Lucas', guild: null, guildRole: null };
   assert.equal(guildCommandsVisible(a), true, 'sem guilda: comandos visíveis');
-  const founder = foundGuild(a, 'Esquadrão Comandos BR', 'assalto');
+  assert.equal(foundGuild(a, 'Esquadrão Comandos BR', 'assalto'), a, 'fundar sem bandeira bloqueia');
+  const founder = foundGuild(a, 'Esquadrão Comandos BR', 'assalto', 'tsunami-arukheea');
+  assert.equal(founder.guildBanner, 'tsunami-arukheea');
   assert.equal(founder.guildRole, GUILD_TOP_ROLE);
   assert.match(guildRoleLabel(founder), /Alto Líder — posto mais alto \(fundador\)/);
   assert.equal(guildCommandsVisible(founder), false, 'em guilda: Fundar/Entrar somem');
@@ -94,34 +97,71 @@ test('guildas: fundador ocupa o posto mais alto; em guilda Fundar/Entrar somem',
   assert.ok(src.includes("$('#guildJoinCard')?.classList.toggle('hidden', !guildCmds)"), 'Entrar some em guilda');
 });
 
+test('guildas: ocupante do Alto Líder distingue falta de sessão, sync e integridade', () => {
+  const localFounder = { name: 'Lucas', guild: 'Legião KR', guildRole: GUILD_TOP_ROLE };
+  assert.match(guildTopOccupantText({ account: localFounder }), /Sem sessão do servidor/);
+  assert.doesNotMatch(guildTopOccupantText({ account: localFounder }), /Lucas|fundador ocupa/);
+  assert.match(guildTopOccupantText({ account: localFounder, serverSession: { token: 'tok' }, syncing: true }), /Consultando/);
+  assert.equal(guildTopOccupantText({ account: localFounder, serverSession: { token: 'tok' }, serverGuild: { leader: { name: 'Lucas' } } }), 'Lucas — Alto Líder (servidor)');
+  const noLeader = guildTopOccupantText({ account: localFounder, serverSession: { token: 'tok' }, serverGuild: { leader: null } });
+  assert.match(noLeader, /Integridade pendente/);
+  assert.doesNotMatch(noLeader, /Aguardando sincronização|Lucas/);
+  assert.match(guildTopOccupantText({ account: localFounder, serverSession: { token: 'tok' }, syncError: true }), /Não foi possível confirmar/);
+  assert.match(guildTopOccupantText({ account: { name: 'Lucas' }, serverSession: { token: 'tok' }, syncComplete: true }), /vaga não aplicável/);
+  assert.ok(guild.includes('id="guildRetrySyncBtn"') && guild.includes('aria-live="polite"'), 'retry acessível na hierarquia');
+  assert.ok(guild.includes('Quadro de hierarquia aguardando confirmação do servidor'), 'HTML inicial não declara sync inexistente');
+});
+
 test('guildas: cliente sincroniza com servidor, economia segue gated', () => {
   const src = readFileSync(resolve(here, '../src/game3d/platformEntry3d.js'), 'utf8');
   for (const m of ['guildApiBase','/auth/register','/guilds/me','/guilds/me/appoint','/guilds/me/chat','/guilds/me/mural','SERVER_SESSION_KEY','Migração honesta da guilda local']) assert.ok(src.includes(m), m);
   assert.ok(!guild.includes('Aguardando servidor de guildas'), 'sem aguardando servidor como destino');
   const economy = guild.slice(guild.indexOf('qg-guild-economy'));
-  assert.equal((economy.match(/disabled aria-disabled="true"/g) || []).length, 4, 'economia KRC segue gated');
+  assert.equal((economy.match(/disabled aria-disabled="true"/g) || []).length, 6, 'economia KRC segue gated');
 });
 
-test('guildas: migração legada posiciona fundador como Alto Líder', async () => {
+test('guildas: migração legada tenta entrar primeiro e só funda se ausente', async () => {
   // Lucas G100 2026-12-24: criou a guilda antes do cânone, gravada
   // como "membro" sem perfil, Alto Líder vago. Guilda inexistente no
   // servidor = fundada agora por ele, posto mais alto automático.
+  const response = (status, payload) => ({ ok: status >= 200 && status < 300, status, json: async () => payload });
   const calls = [];
   const fetchFn = async (url, opts) => {
-    calls.push(`${opts.method} ${url}`);
-    if (url.endsWith('/guilds/join')) return { ok: false, status: 404, json: async () => ({ error: 'guild_not_found' }) };
-    return { ok: true, status: 200, json: async () => ({ guild: { name: 'Esquadrão Comandos BR', myRole: 'alto-lider' } }) };
+    calls.push({ route: url, body: opts.body ? JSON.parse(opts.body) : null });
+    if (url.endsWith('/guilds/join')) return response(404, { error: 'guild_not_found' });
+    return response(201, { guild: { name: 'Esquadrão Comandos BR', myRole: 'alto-lider' } });
   };
-  const legacy = { guild: 'Esquadrão Comandos BR', guildRole: 'membro', guildProfile: null };
+  const legacy = { guild: 'Esquadrão Comandos BR', guildRole: 'membro', guildProfile: 'assalto' };
   const guild = await migrateLegacyGuild(fetchFn, '', 'tok', legacy);
   assert.equal(guild.myRole, 'alto-lider');
-  assert.deepEqual(calls, ['POST /guilds/join', 'POST /guilds']);
-  // guilda já existente no servidor: entra como membro, sem fundar por cima
-  const joinFetch = async () => ({ ok: true, status: 200, json: async () => ({ guild: { name: 'Legião KR', myRole: 'membro' } }) });
-  assert.equal((await migrateLegacyGuild(joinFetch, '', 'tok', { guild: 'Legião KR', guildRole: 'membro', guildProfile: null })).myRole, 'membro');
-  // fundador já marcado funde direto
-  const founderFetch = async (url) => { assert.ok(url.endsWith('/guilds')); return { ok: true, status: 200, json: async () => ({ guild: { myRole: 'alto-lider' } }) }; };
-  assert.equal((await migrateLegacyGuild(founderFetch, '', 'tok', { guild: 'X KR', guildRole: 'alto-lider', guildProfile: 'assalto' })).myRole, 'alto-lider');
+  assert.deepEqual(calls.map((c) => c.route), ['/guilds/join', '/guilds']);
+  assert.deepEqual(calls[1].body, { name: 'Esquadrão Comandos BR', profile: 'assalto', banner: 'estandarte-fundador' });
+  // Guilda existente: mesmo perfil/papel local não tenta fundar por cima.
+  const existingCalls = [];
+  const existingFetch = async (url) => {
+    existingCalls.push(url);
+    return response(200, { guild: { name: 'Legião KR', myRole: 'membro', profile: 'mista' } });
+  };
+  assert.equal((await migrateLegacyGuild(existingFetch, '', 'tok', { guild: 'Legião KR', guildRole: 'alto-lider', guildProfile: 'assalto' })).myRole, 'membro');
+  assert.deepEqual(existingCalls, ['/guilds/join']);
+  // Corrida: criação colide e a segunda tentativa só entra se autorizada.
+  const raceCalls = [];
+  const raceFetch = async (url) => {
+    raceCalls.push(url);
+    if (url.endsWith('/guilds/join') && raceCalls.length === 1) return response(404, { error: 'guild_not_found' });
+    if (url.endsWith('/guilds')) return response(409, { error: 'guild_name_taken' });
+    return response(200, { guild: { name: 'Legião KR', myRole: 'membro' } });
+  };
+  assert.equal((await migrateLegacyGuild(raceFetch, '', 'tok', legacy)).myRole, 'membro');
+  assert.deepEqual(raceCalls, ['/guilds/join', '/guilds', '/guilds/join']);
+  // Erro de entrada diferente de não encontrada nunca vira fundação.
+  const refusalCalls = [];
+  const refusalFetch = async (url) => {
+    refusalCalls.push(url);
+    return response(409, { error: 'trenches_closed' });
+  };
+  await assert.rejects(migrateLegacyGuild(refusalFetch, '', 'tok', legacy), { code: 'trenches_closed' });
+  assert.deepEqual(refusalCalls, ['/guilds/join']);
 });
 test('guildas: Confirmar sem senha — já logado, chave do aparelho', () => {
   // Lucas 2026-12-25 01:48 BRT: "Guildas pedindo senha? Trocar por
