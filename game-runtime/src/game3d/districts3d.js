@@ -1009,7 +1009,11 @@ const BUILDERS = {
       vert.rotation.set(.4, i * .7, .2);
       g.add(vert);
     }
-    return g;
+    // Validate 9 testes (2026-12-25): 8 peças do mesmo material por item —
+    // em Arukheea o holder noMerge da ossada forjada barrava a fusão por
+    // célula e cada osso custava 8 draws. Funde na origem: 1 draw, mesma
+    // geometria/tris (fallback procedural intacto até o GLB pousar).
+    return mergeStaticByMaterial(g);
   },
   resortwall(m, variant) {
     const g = new THREE.Group();
@@ -1255,6 +1259,12 @@ const BUILDERS = {
     const berm = new THREE.Mesh(new THREE.SphereGeometry(1.9, 8, 4), m.dune);
     berm.scale.set(1, .16, 1.35); berm.position.y = -.06; berm.receiveShadow = true;
     berm.name = 'shipwreck-sand-berm';
+    // Validate 9 testes (2026-12-25): 13 naufrágios × 14 peças estouraram o
+    // orçamento de draws de Arukheea (1359 > 1280 low) porque as peças não
+    // entravam na fusão por célula. Funde na origem por material (mesma
+    // geometria/tris, ~3 draws por navio); a berma nomeada fica fora p/
+    // a guarda de identidade seguir contando encalhe na areia.
+    mergeStaticByMaterial(g);
     g.add(berm);
     return g;
   },

@@ -17,6 +17,19 @@ const [{ registerApiRoutes }, { distributedState }] = await Promise.all([
 
 const app = express();
 app.use(express.json());
+app.use((req, _res, next) => {
+  const mode = req.get("x-test-session");
+  if (!mode) return next();
+
+  const requestWithSession = req as any;
+  const now = Math.floor(Date.now() / 1000);
+  requestWithSession.user = {
+    claims: { sub: mode === "revoked" ? "revoked-web-user" : "valid-web-user" },
+    expires_at: mode === "expired" ? now - 1 : now + 120,
+  };
+  requestWithSession.isAuthenticated = () => mode !== "claims-only";
+  return next();
+});
 registerApiRoutes(app);
 
 after(() => {
@@ -55,6 +68,40 @@ test("guard global de rate limit cobre as rotas 2PC", async () => {
     assert.equal(response.headers["retry-after"], "2");
   } finally {
     state.rateLimit = originalRateLimit;
+  }
+});
+
+test("sessão 2PC passa pelo guard canônico de validade, expiração e revogação", async () => {
+  const state = distributedState as any;
+  const originalIsUserRevoked = state.isUserRevoked;
+  state.isUserRevoked = async (userId: string) => userId === "revoked-web-user";
+
+  try {
+    const claimsOnly = await request(app)
+      .post("/api/economy/2pc/prepare")
+      .set("x-test-session", "claims-only")
+      .send({});
+    assert.equal(claimsOnly.status, 401, "claims sem req.isAuthenticated não são sessão válida");
+
+    const expired = await request(app)
+      .post("/api/economy/2pc/prepare")
+      .set("x-test-session", "expired")
+      .send({});
+    assert.equal(expired.status, 401, "sessão expirada sem refresh deve ser recusada");
+
+    const revoked = await request(app)
+      .post("/api/economy/2pc/prepare")
+      .set("x-test-session", "revoked")
+      .send({});
+    assert.equal(revoked.status, 401, "usuário revogado deve ser recusado");
+
+    const valid = await request(app)
+      .post("/api/economy/2pc/prepare")
+      .set("x-test-session", "valid")
+      .send({});
+    assert.equal(valid.status, 400, "sessão válida alcança o parser do payload, não o 401 de auth");
+  } finally {
+    state.isUserRevoked = originalIsUserRevoked;
   }
 });
 

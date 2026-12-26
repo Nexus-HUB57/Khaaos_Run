@@ -4,12 +4,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GUILD_BANNERS, GUILD_BANNER_IDS, guildBannerById, guildBannerSvg, chooseGuildBanner, accountFromServerGuild } from '../src/game3d/platformEntry3d.js';
+import { GUILD_BANNERS, GUILD_BANNER_IDS, guildBannerById, guildBannerImage, chooseGuildBanner, accountFromServerGuild } from '../src/game3d/platformEntry3d.js';
 import { GuildService, JsonGuildStore, GUILD_BANNER_IDS as SERVER_BANNER_IDS } from '../server/guilds.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -27,21 +28,27 @@ test('bandeiras: 17 oficiais, primeira é o Estandarte do Fundador', () => {
   assert.equal(guildBannerById('inventada').id, 'estandarte-fundador', 'inválida cai na primeira, nunca inventa');
 });
 
-test('bandeiras de guerra: 16 novas no padrão da primeira, distintas e leves', () => {
-  const svgs = GUILD_BANNERS.slice(1).map((b) => guildBannerSvg(b));
-  assert.equal(new Set(svgs).size, 16, 'nenhuma bandeira repetida');
-  for (const [i, svg] of svgs.entries()) {
-    const b = GUILD_BANNERS[i + 1];
-    assert.ok(svg.startsWith('<svg'), b.id);
-    assert.ok(svg.includes(b.name), b.id);
-    assert.ok((svg.match(/<path/g) || []).length >= 50, `${b.id}: camadas forjadas`);
-    assert.ok(b.arms && svg.includes('<circle cx="320" cy="196" r="72"'), `${b.id}: armas cruzadas + medalhão`);
-    assert.ok(!/Chama|Caveira|Palmeira|Rato/.test(b.name), `${b.id}: bandeira de guerra, sem foguinho/ossinho`);
-    assert.ok(svg.includes('ellipse'), `${b.id}: louros`);
-    assert.ok(svg.length < 21000, `${b.id}: leve no G100 (${svg.length} bytes)`);
-    assert.ok(!/(href|src)=/.test(svg), `${b.id}: sem asset externo`);
-    assert.equal(guildBannerSvg(b), svg, `${b.id}: determinística`);
+test('bandeiras fotográficas: 16 cargas do Lucas, assets reais e leves', () => {
+  assert.deepEqual(GUILD_BANNERS.slice(1).map((b) => b.charge), ['rifles','pistolas','rifle-pistola','facas','espadas','faca-espada','caveira-humana','caveira-cachorro','caveira-touro','granada','aviao','tanque','municao','navio','pirata','arco-iris'], 'catálogo do Lucas 22:55: 3 armas de fogo, 3 lâminas, 3 caveiras e 7 cargas');
+  const hashes = new Set();
+  let total = 0;
+  for (const b of GUILD_BANNERS) {
+    const img = guildBannerImage(b);
+    assert.equal(img, b.image, b.id);
+    assert.ok(img.startsWith('assets/qg-wari/guild-banner'), `${b.id}: asset fotográfico oficial`);
+    const file = resolve(here, '../public', img.replace('assets/', 'assets/'));
+    const buf = readFileSync(file);
+    assert.equal(buf.subarray(0, 4).toString(), 'RIFF', `${b.id}: WebP real`);
+    assert.equal(buf.subarray(8, 12).toString(), 'WEBP', `${b.id}: WebP real`);
+    assert.ok(buf.length < 60000, `${b.id}: leve no G100 (${buf.length} bytes)`);
+    hashes.add(crypto.createHash('sha256').update(buf).digest('hex'));
+    total += buf.length;
   }
+  assert.equal(hashes.size, 17, 'nenhuma bandeira repetida');
+  assert.ok(total < 560000, `17 bandeiras leves no total (${total} bytes)`);
+  const src = readFileSync(resolve(here, '../src/game3d/platformEntry3d.js'), 'utf8');
+  assert.ok(!src.includes('guildBannerSvg'), 'vetor reprovado removido, sem desenho infantil');
+  assert.ok(src.includes('loading="lazy"'), 'grade carrega leve no G100');
 });
 
 test('bandeiras: só Alto Líder escolhe; exibição sincronizada', () => {

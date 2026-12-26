@@ -130,19 +130,23 @@ sair → voltam). Veredito final: Lucas no G100 após merge + deploy.
 
 A primeira bandeira, o **Estandarte do Fundador** (`guild-banner.webp`,
 estandarte forjado com fuzis cruzados e louros), é o padrão oficial.
-Outras **16 bandeiras de guerra** no mesmo padrão (Lucas, 2026-12-25
-01:54 BRT, após reprovar a primeira entrega: "quero bandeiras de
-guerra, não foguinho, ossinho de baleia") — tecido rasgado sobre
-pedra rachada, louros dourados, armas cruzadas forjadas (fuzis,
-lâminas, lanças, machados ou facas) e medalhão central com brasão
-metálico de cada legião (Legião do Lobo, Falcões de Assalto,
-Muralha do Tsunami, Fuzis da Praia, Sentinelas do Templo,
-Escorpiões do Deserto, Blindados do Zu, Comboio de Guerra,
-Esquadrão Resgate Aéreo, Lâminas do Coldre, Muralha Gloo,
-Artilharia do Ring, Legião dos Caídos, Feras do Pântano, Olhos da
-Ruína e Marechal de Guerra), arte procedural própria em SVG em
-camadas, sem asset externo. IDs do catálogo inalterados: escolha
-salva de qualquer guilda continua válida.
+Outras **16 bandeiras de guerra** no fundo aprovado (Lucas,
+2026-12-25 22:55 BRT: fundo aprovado, "arminhas" da frente
+reprovadas; nada de desenho jogado, objetos harmonizados como na
+bandeira um) — estandarte vertical na anatomia da primeira: mastro
+de ferro com lança ornamental, travessão com correntes, tecido
+pendurado e rasgado com caudas, carga central dominante bordada em
+ouro e aço dentro dos louros, estrela acima e losango abaixo. Cada
+legião tem corte de tecido, campo heráldico e ambiente próprios —
+nenhuma combinação repetida, sem medalhão-ícone e sem o mesmo
+fundo. Cargas na ordem do Lucas: Fuzis Cruzados, Pistolas
+Cruzadas, Rifle e Pistola, Facas Cruzadas, Espadas Cruzadas, Faca
+e Espada, Caveira Humana, Caveira de Cachorro, Caveira de Touro,
+Granada, Avião de Guerra, Tanque de Guerra, Munição, Navio de
+Guerra, Pirata e Arco-Íris de Guerra (com raio, a surpresa), arte
+procedural própria em SVG em camadas, sem asset externo. IDs do
+catálogo inalterados: escolha salva de qualquer guilda continua
+válida.
 
 Regra: **o Alto Líder escolhe uma entre as 17** bandeiras da guilda.
 A escolha é salva no servidor de guildas (`POST /guilds/me/banner`,
