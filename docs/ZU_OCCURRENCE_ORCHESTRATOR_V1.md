@@ -84,10 +84,10 @@ A autoridade online é `MatchRoom3D`; a autoridade offline é `KhaaosSim3D`. O c
 
 ## Cobertura
 
-A guarda principal está em `game-runtime/test/zu-occurrence-orchestrator.test.js`: determinismo, catálogo, pesos, destino, serialização, transições e reconnect/fail-closed. A compatibilidade é protegida por `fase9a-zu-interior.test.js`, `zu-gas-mascara-cinto.test.js`, `zu-convoy-event.test.js`, `zu-entry.test.js` e `zu-ingress-contract.test.js`.
+A guarda principal está em `game-runtime/test/zu-occurrence-orchestrator.test.js`: determinismo, catálogo, pesos, destino, serialização, transições e reconnect/fail-closed. A integração ponta a ponta está em `game-runtime/test/zu-occurrence-orchestrator-e2e.test.js`: instancia `KhaaosSim3D` e `MatchRoom3D` para CIGKV, Barburhen, Priadus, Ckesalth e Arukheea, compara o plano/evento nos snapshots e força o mesmo instante lógico para validar `active`. A compatibilidade é protegida por `fase9a-zu-interior.test.js`, `zu-gas-mascara-cinto.test.js`, `zu-convoy-event.test.js`, `zu-entry.test.js` e `zu-ingress-contract.test.js`.
 
-Validação direcionada executada em 2026-12-25:
+Validação direcionada executada em 2026-12-26:
 
 ```text
-48 aprovados · 0 falhas
+27 aprovados · 0 falhas (E2E + orquestrador + ingresso + comboio)
 ```

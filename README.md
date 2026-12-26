@@ -745,7 +745,7 @@ O plano usa um stream próprio (`<seed>:zu-orchestrator:<nonce>:<ring>:<world>:<
 
 `MatchRoom3D` é a autoridade online e `KhaaosSim3D` é a autoridade offline. Ambos criam um único plano, avançam sua máquina `planned → warned → active → resolved` (ou `cancelled`) e expõem `zuOccurrencePlan` no snapshot. O destino é sorteado semanticamente para `ring-arrival`, mas a ocorrência é executada durante a aproximação/viagem no relógio atual; não existe uma segunda máquina pós-chegada. Reconnect valida protocolo, identidade, tipo, horários e estado em modo fail-closed, preservando o estado serializado sem novo sorteio incompatível.
 
-Detalhes formais de pesos, seed/nonce, compatibilidade, autoridade, idempotência, limites da política e matriz de testes estão em [`docs/ZU_OCCURRENCE_ORCHESTRATOR_V1.md`](docs/ZU_OCCURRENCE_ORCHESTRATOR_V1.md). A suíte direcionada Zu validada em 2026-12-25 passou com **48/48 testes**.
+Detalhes formais de pesos, seed/nonce, compatibilidade, autoridade, idempotência, limites da política e matriz de testes estão em [`docs/ZU_OCCURRENCE_ORCHESTRATOR_V1.md`](docs/ZU_OCCURRENCE_ORCHESTRATOR_V1.md). A suíte direcionada legada/orquestrador passou com **48/48 testes**; a matriz E2E adicional de sincronização offline/online passou com **27/27**, cobrindo os cinco mundos, trem/comboio, snapshots e estado `active` sob o mesmo instante lógico.
 
 ---
 

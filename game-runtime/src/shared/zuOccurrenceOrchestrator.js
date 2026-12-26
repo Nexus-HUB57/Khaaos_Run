@@ -6,6 +6,7 @@
 // plano. `legacyEvent` preserva o contrato visual/counterplay já existente.
 import { SeededRng } from './rng.js';
 import { drawZuEvent } from './zuInterior.js';
+import { convoyEventOf } from './zuConvoy.js';
 
 export const ZU_OCCURRENCE_PROTOCOL_V1 = 'ZU_OCCURRENCE_ORCHESTRATOR_V1';
 export const ZU_OCCURRENCE_STATES = Object.freeze(['planned', 'warned', 'active', 'resolved', 'cancelled']);
@@ -57,7 +58,9 @@ export function createZuOccurrencePlan({ seed, nonce = 0, worldId = 'CIGKV', veh
   const weights = occurrenceWeights(worldId, normalizedVehicle);
   const rng = new SeededRng(`${normalizedSeed}:zu-orchestrator:${normalizedNonce}:${normalizedRing}:${worldId}:${normalizedVehicle}`);
   const kind = weightedPick(rng, weights);
-  const legacy = drawZuEvent(normalizedSeed, normalizedRing);
+  const legacy = normalizedVehicle === 'truck'
+    ? convoyEventOf(normalizedSeed, normalizedRing)
+    : drawZuEvent(normalizedSeed, normalizedRing);
   const legacyKind = legacy.kind;
   // O evento legado continua sendo bit a bit o mesmo; a ocorrência nova é a
   // camada de política/telemetria e não pode invalidar replays já gravados.
