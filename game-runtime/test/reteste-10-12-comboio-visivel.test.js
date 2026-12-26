@@ -67,7 +67,7 @@ const dispose = (ride) => { ride?.dispose(); };
 
 // ---------- 1. a câmera cinema vê os 5 caminhões (causa 1) ----------
 
-for (const worldId of ['Ckesalth']) // Arukheea é desembarque naval desde 2026-12-26 {
+for (const worldId of ['Ckesalth']) { // Arukheea é desembarque naval desde 2026-12-26
   test(`visível: câmera cinema em rota vê os 5 caminhões em ${worldId} (seed do reteste)`, () => {
     const { scene, ride } = makeRide(worldId);
     try {
@@ -112,7 +112,7 @@ for (const worldId of ['Ckesalth']) // Arukheea é desembarque naval desde 2026-
 
 // ---------- 2. a coluna acompanha o relevo (causa 2) ----------
 
-for (const worldId of ['Ckesalth']) // Arukheea é desembarque naval desde 2026-12-26 {
+for (const worldId of ['Ckesalth']) { // Arukheea é desembarque naval desde 2026-12-26
   test(`visível: nenhum caminhão afunda no terreno em ${worldId} (seed do reteste)`, () => {
     const { scene, ride } = makeRide(worldId);
     try {
@@ -194,7 +194,7 @@ test('visível: POV interior (X) fica dentro da carroceria, acima do piso', () =
 // ---------- 5. varredura de seeds: coluna visível em qualquer ângulo ----------
 
 test('visível: varredura de 24 ângulos de rota — coluna em quadro e sem afundar', () => {
-  for (const worldId of ['Ckesalth']) // Arukheea é desembarque naval desde 2026-12-26 {
+  for (const worldId of ['Ckesalth']) { // Arukheea é desembarque naval desde 2026-12-26
     for (let angle = 0; angle < 360; angle += 30) {
       const { scene, ride } = makeRide(worldId, angle);
       try {
