@@ -38,6 +38,18 @@ test("PostgreSQL: CIE persiste agenda, compõe 90/até10 e aplica retorno uma ú
     assert.equal(eventResult.rows.length, 1);
     const eventId = eventResult.rows[0]!.id;
     const triggerAt = new Date(eventResult.rows[0]!.scheduled_trigger_at);
+    const [closedIntakeId, pendingIntakeId] = [randomUUID(), randomUUID()];
+    await pool.query(`
+      INSERT INTO campaign_intakes
+        (intake_id, campaign_id, campaign_day, opened_at, closes_at, status, next_check_at, closed_at)
+      VALUES
+        ($1, $3, 1, $4, $5, 'CLOSED', $6, $6),
+        ($2, $3, 1, $4, $5, 'OPEN', $5, NULL)
+    `, [closedIntakeId, pendingIntakeId, campaignId, campaignStart, new Date(campaignStart.getTime() + 180_000), new Date()]);
+    await pool.query(`
+      INSERT INTO campaign_rings (intake_id, campaign_id, campaign_day, status)
+      VALUES ($1, $3, 1, 'CANCELLED'), ($2, $3, 1, 'PREPARING')
+    `, [closedIntakeId, pendingIntakeId, campaignId]);
 
     const survivorIds = Array.from({ length: 90 }, (_, index) => `${campaignId}-survivor-${index}`);
     const eliminatedId = `${campaignId}-eliminated`;
@@ -46,7 +58,7 @@ test("PostgreSQL: CIE persiste agenda, compõe 90/até10 e aplica retorno uma ú
         campaignId,
         playerId,
         state: playerId === eliminatedId ? "ELIMINATED" : "SURVIVOR",
-        currentDay: 1,
+        currentDay: playerId === eliminatedId ? 1 : 2,
       });
       await pool.query(`
         INSERT INTO campaign_players (campaign_id, player_id, status, current_day, attempts_used_today)
@@ -63,6 +75,22 @@ test("PostgreSQL: CIE persiste agenda, compõe 90/até10 e aplica retorno uma ú
     // Gate closed: the event waits, not opens, until the regular Ring coordinator confirms resolution.
     assert.deepEqual(await repository.processDueEvents(triggerAt), { opened: 0, locked: 0, expired: 0 });
     await repository.setRegularRingsResolved(campaignId, 1, true);
+    let gateState = await pool.query<{ regular_rings_resolved: boolean }>(
+      "SELECT regular_rings_resolved FROM cie_events WHERE id = $1", [eventId],
+    );
+    assert.equal(gateState.rows[0]?.regular_rings_resolved, false, "open intake and PREPARING Ring must hold the CIE gate");
+    await pool.query("UPDATE campaign_intakes SET status = 'CANCELLED' WHERE intake_id = $1", [pendingIntakeId]);
+    await repository.setRegularRingsResolved(campaignId, 1, true);
+    gateState = await pool.query<{ regular_rings_resolved: boolean }>(
+      "SELECT regular_rings_resolved FROM cie_events WHERE id = $1", [eventId],
+    );
+    assert.equal(gateState.rows[0]?.regular_rings_resolved, false, "a PREPARING Ring must hold the CIE gate after intake closure");
+    await pool.query("UPDATE campaign_rings SET status = 'CANCELLED' WHERE intake_id = $1", [pendingIntakeId]);
+    await repository.setRegularRingsResolved(campaignId, 1, true);
+    gateState = await pool.query<{ regular_rings_resolved: boolean }>(
+      "SELECT regular_rings_resolved FROM cie_events WHERE id = $1", [eventId],
+    );
+    assert.equal(gateState.rows[0]?.regular_rings_resolved, true);
     const openAt = new Date(triggerAt.getTime() + 30_000);
     const concurrentSchedulerPolls = await Promise.all([
       repository.processDueEvents(openAt),
