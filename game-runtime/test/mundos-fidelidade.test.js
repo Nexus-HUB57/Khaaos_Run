@@ -82,9 +82,9 @@ test('F42 — o centro do anel deriva em passos determinísticos até o setor ca
   sim.start('belt');
   disembarcarSim(sim); // Task 53 — protocolo do trem cumprido antes do teste
   assert.equal(sim.ring.x, 0); assert.equal(sim.ring.z, 0);
-  // Fase 61 — W4 preserva 5 fases de 120 s; deriva k = fase/4
-  for (let i = 1; i <= 4; i++) {
-    sim.zoneElapsed = i * 120;
+  // Ring de 7 min: fronteiras 105/200/285/360; deriva k = fase/4
+  for (const [i, startAt] of [[1,105],[2,200],[3,285],[4,360]]) {
+    sim.zoneElapsed = startAt;
     sim.step(DEFAULT_INPUT, TICK);
     assert.ok(Math.abs(sim.ring.x - 212 * (i / 4)) < 1e-9, `fase ${i}: x=${sim.ring.x}`);
     assert.ok(Math.abs(sim.ring.z - -212 * (i / 4)) < 1e-9, `fase ${i}: z=${sim.ring.z}`);
