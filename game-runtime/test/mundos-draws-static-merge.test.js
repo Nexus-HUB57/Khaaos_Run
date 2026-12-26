@@ -75,20 +75,26 @@ const BASELINE = {
     medium: { draws: 1754, tris: 345632, savedMin: 320 },
     high: { draws: 1826, tris: 411873, savedMin: 330 },
   },
+  // Remedido 2026-12-26: builder bones é compartilhado com Arukheea —
+  // os micro-segmentos do fallback ossada (financiamento do teto Low
+  // da coroa, abaixo) também enxugam Ckesalth (−128/−160/−176 tris).
   Ckesalth: {
-    low: { draws: 1576, tris: 110605, savedMin: 460 },
-    medium: { draws: 1644, tris: 134733, savedMin: 460 },
-    high: { draws: 1679, tris: 145123, savedMin: 460 },
+    low: { draws: 1576, tris: 110477, savedMin: 460 },
+    medium: { draws: 1644, tris: 134573, savedMin: 460 },
+    high: { draws: 1679, tris: 144947, savedMin: 460 },
   },
   // Remedido 2026-12-26 (coroa de palmeira densa, veredito Lucas "coroa
   // rala"): 9→16 frondes com folíolos maiores e ráquis em faixa única
-  // somam +2.240 tris em cada tier (40 palmeiras × 56), dentro do teto
-  // Low de Barburhen+3%; censo intacto — mesmos placements/draws/
-  // colisores, só a coroa engorda dentro do mesmo draw.
+  // somavam +2.240 tris/tier e estouravam o teto Low da Fase 12.4 no
+  // seed padrão (147.187 > 145.000 — o seed 555 escondia). Financiado
+  // sem tocar fronde/folíolo nem teto: lanças em 5 segmentos, tronco
+  // 4 anéis, 2 cocos, micro-segmentos do fallback ossada. Seed padrão
+  // Low 144.887 ≤ 145.000; coroa 762 vértices (>750); censo intacto —
+  // mesmos placements/draws/colisores.
   Arukheea: {
-    low: { draws: 1533, tris: 138417, savedMin: 280 },
-    medium: { draws: 1635, tris: 173713, savedMin: 280 },
-    high: { draws: 1679, tris: 192827, savedMin: 280 },
+    low: { draws: 1533, tris: 136117, savedMin: 280 },
+    medium: { draws: 1635, tris: 171333, savedMin: 280 },
+    high: { draws: 1679, tris: 190415, savedMin: 280 },
   },
 };
 
