@@ -1385,11 +1385,15 @@ export class HUD {
     // em main3d.js) aparece quando conhecido; sem assassino, o texto segue
     // o fallback anterior.
     const killer = stats?.killer && !win ? ` Você foi eliminado por ${stats.killer}.` : '';
-    $('#endTitle').textContent = win ? (stats?.extracted ? 'EXTRAÍDO PELO DRONE' : 'VOCÊ SOBREVIVEU AO RING')
+    // Veículo do resgate lido da zona (Lucas 2026-12-26): Arukheea é
+    // Apache, os demais mundos seguem drone — texto acompanha a SSOT.
+    const apacheRescue = stats?.zone?.vehicle === 'apache';
+    $('#endTitle').textContent = win
+      ? (stats?.extracted ? (apacheRescue ? 'EXTRAÍDO PELO APACHE' : 'EXTRAÍDO PELO DRONE') : 'VOCÊ SOBREVIVEU AO RING')
       : stats?.reason === 'extraction_failed' ? 'FICOU PARA TRÁS' : 'VOCÊ FOI ELIMINADO';
     $('#endTitle').classList.toggle('win', win);
     $('#endText').textContent = win
-      ? `Seed ${this.seed} concluída.${stats?.extracted ? ` O drone te retirou de ${stats.zone?.name ?? 'área de extração'}.` : ''} ${stats.kills} abates, ${stats.xp} XP e ${stats.krc} KRC garantidos. O Marechal aguarda seu retorno ao QG.`
+      ? `Seed ${this.seed} concluída.${stats?.extracted ? ` ${apacheRescue ? 'O Apache te retirou' : 'O drone te retirou'} de ${stats.zone?.name ?? 'área de extração'}.` : ''} ${stats.kills} abates, ${stats.xp} XP e ${stats.krc} KRC garantidos. O Marechal aguarda seu retorno ao QG.`
       : `A mensagem de misericórdia aguarda no QG-War'I.${killer} ${stats.kills} abates antes da queda.${placement}${winner} O replay desta tentativa fica disponível no console.`;
   }
   hideEnd() { $('#endModal').classList.add('hidden'); }

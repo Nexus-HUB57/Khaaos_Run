@@ -36,26 +36,30 @@ export const EXTRACTION = Object.freeze({
 
 // Identidade da área por mundo — o pátio mora no setor canônico do fecho
 // (ringFinal); o CIGKV fecha no centro (Nexus), sem ringFinal no cenário.
+// Veículo do resgate por mundo (Lucas 2026-12-26): Arukheea aposenta o
+// drone e o Apache forjado faz a retirada final; os outros 4 mundos
+// seguem com drone. A REGRA não muda — só o veículo visual/sonoro, e a
+// decisão mora AQUI (cliente lê zone.vehicle, sem segunda cópia).
 const WORLD_EXTRACTION = Object.freeze({
   CIGKV: Object.freeze({
     name: 'Pátio Nexus', sector: 'Nexus of Khaaos', padKind: 'plataforma-nexus',
-    color: '#42d9e2', center: Object.freeze({ x: 0, z: 0 }),
+    color: '#42d9e2', center: Object.freeze({ x: 0, z: 0 }), vehicle: 'drone',
   }),
   Barburhen: Object.freeze({
     name: 'Clareira de Extração', sector: 'Parque Abandonado', padKind: 'clareira-parque',
-    color: '#c8ff3d',
+    color: '#c8ff3d', vehicle: 'drone',
   }),
   Priadus: Object.freeze({
     name: 'Pátio do Templo', sector: 'Templo Antigo', padKind: 'patio-templo',
-    color: '#b48cff',
+    color: '#b48cff', vehicle: 'drone',
   }),
   Ckesalth: Object.freeze({
     name: 'Pátio da Vila', sector: 'Vila Sombria', padKind: 'patio-vila',
-    color: '#ffb52e',
+    color: '#ffb52e', vehicle: 'drone',
   }),
   Arukheea: Object.freeze({
     name: 'Pátio da Prisão', sector: 'Prisão do Sol da Noite', padKind: 'patio-prisao',
-    color: '#8fd8ff',
+    color: '#8fd8ff', vehicle: 'apache',
   }),
 });
 
@@ -73,6 +77,7 @@ export function extractionZoneFor(scenario) {
     name: identity.name,
     sector: scenario?.ringFinal?.name ?? identity.sector,
     padKind: identity.padKind,
+    vehicle: identity.vehicle ?? 'drone',
     color: identity.color,
     x: fin.x, z: fin.z,
     finalRadius: Math.round(arenaRadiusFor(id, PHASE_COUNT - 1) * 10) / 10,
@@ -285,4 +290,105 @@ export function droneRotorProfile(distance = 0, load = 1) {
     bodyHz: 82 * L,          // corpo grave do motor
     audible: true,
   };
+}
+
+/**
+ * Apache de resgate de Arukheea (Lucas 2026-12-26) — pose pura do canal,
+ * adaptada, não copiada do drone: aeronave pesada não paira a 7 m sobre a
+ * cabeça. Aproxima de 26 m inclinada de frente (nariz baixo na frenagem),
+ * paira a 13 m, o guincho lateral solta o cabo até a cinta no peito, o
+ * operativo sobe pendurado com pêndulo maior e downwash mais forte, e no
+ * fim do canal o Apache acelera PRA FRENTE e sobe com ele (forward) —
+ * leitura de extração militar, não de elevador. Determinística (zero
+ * Math.random): offline e online leem o mesmo extractT e veem o mesmo.
+ * Regras intactas: janela 150 s, canal 4 s, pátio 16 m, um Apache por
+ * operativo em canal, canais simultâneos mantidos. O Apache não é alvo
+ * nem arma e não tem colisor em voo — impedir o rival segue sendo atirar
+ * no rival.
+ */
+export const EXTRACTION_APACHE = Object.freeze({
+  approachY: 26,      // altura de aproximação (m)
+  hoverY: 13,         // pairagem sobre o operativo (m) — drone: 7,2
+  cableTaut: 11.45,   // cabo esticado guincho→cinta (hoverY − harnessY)
+  harnessY: 1.55,     // ponto de engate no peito do operativo (m)
+  actorLiftMax: 12,   // operativo retirado a 12 m no fim do canal
+  forwardMax: 14,     // avanço na saída (m) — acelera pra frente subindo
+  rotorAudibleM: 160, // aeronave pesada se ouve de longe (aviso tático)
+});
+
+export function apachePose(progress) {
+  const p = Math.max(0, Math.min(1, progress ?? 0));
+  const smooth = (k) => k * k * (3 - 2 * k);
+  const A = EXTRACTION_APACHE;
+  // Pêndulo maior que o do drone: massa pendurada sob aeronave pesada.
+  const swayAmp = p < 0.55 ? 0.18 : 0.18 + 0.85 * smooth((p - 0.55) / 0.45);
+  const swayX = Math.sin(p * 15.0) * swayAmp;
+  const swayZ = Math.cos(p * 12.1) * swayAmp * 0.7;
+  const base = { vehicle: 'apache', swayX, swayZ, forward: 0 };
+  if (p < 0.35) {
+    const k = smooth(p / 0.35);
+    const vehicleY = A.approachY + (A.hoverY + 1.5 - A.approachY) * k;
+    return {
+      ...base, phase: 'descend', vehicleY, droneY: vehicleY, actorLift: 0,
+      cable: 0.9, hookY: vehicleY - 0.9, cableTautK: 0,
+      harnessK: 0, gripK: 0, actorSwayX: 0, actorSwayZ: 0,
+      // nariz baixo na frenagem da aproximação (frente +Z: tiltX+ baixa o nariz)
+      tiltX: 0.22 * Math.sin(k * Math.PI), tiltZ: swayX * 0.04,
+      rotor: 0.8 + 0.2 * k, downwash: 1.25 * k * k,
+    };
+  }
+  if (p < 0.55) {
+    const k = smooth((p - 0.35) / 0.2);
+    const vehicleY = A.hoverY + 1.5 * (1 - k);
+    const cable = 0.9 + (A.cableTaut - 0.9) * k;
+    return {
+      ...base, phase: 'hook', vehicleY, droneY: vehicleY, actorLift: 0,
+      cable, hookY: vehicleY - cable, cableTautK: k,
+      harnessK: k, gripK: smooth(Math.max(0, (k - 0.55) / 0.45)),
+      actorSwayX: 0, actorSwayZ: 0,
+      tiltX: 0.04 * Math.sin(p * 18), tiltZ: swayX * 0.05,
+      rotor: 1, downwash: 1.25,
+    };
+  }
+  const k = smooth((p - 0.55) / 0.45);
+  const lift = A.actorLiftMax * (k * k * (3 - 2 * k));
+  const vehicleY = A.hoverY + lift;
+  return {
+    ...base, phase: 'lift', vehicleY, droneY: vehicleY, actorLift: lift,
+    cable: A.cableTaut, hookY: vehicleY - A.cableTaut, cableTautK: 1,
+    harnessK: 1, gripK: 1,
+    actorSwayX: Math.sin(p * 15.0 - 0.9) * swayAmp * 1.15,
+    actorSwayZ: Math.cos(p * 12.1 - 0.9) * swayAmp * 0.8,
+    // saída: acelera pra frente (forward cresce com k²) com o nariz baixo
+    forward: A.forwardMax * k * k,
+    tiltX: 0.2 * k + 0.04 * Math.sin(p * 14), tiltZ: swayX * 0.06,
+    rotor: 1 + 0.22 * Math.sin(k * Math.PI), // motor força sob carga
+    downwash: Math.max(0.2, 1.25 - lift / 11),
+  };
+}
+
+/**
+ * Perfil puro do som do Apache: batida mais grave e lenta que o drone e
+ * alcance maior — aeronave pesada denuncia a extração de longe, coerente
+ * com o combate valendo na fase. Silêncio real além do alcance.
+ */
+export function apacheRotorProfile(distance = 0, load = 1) {
+  const d = Math.max(0, Number(distance) || 0);
+  const audible = EXTRACTION_APACHE.rotorAudibleM;
+  if (d >= audible) return { gain: 0, chopHz: 0, bodyHz: 0, audible: false };
+  const att = Math.pow(1 - d / audible, 1.2);
+  const L = Math.max(0.5, Math.min(1.3, Number(load) || 1));
+  return {
+    gain: Math.min(0.95, 0.92 * att * L),
+    chopHz: 13.5 * L,        // batida lenta das pás do rotor principal
+    bodyHz: 48 * L,          // corpo grave de turbina/aeronave pesada
+    audible: true,
+  };
+}
+
+/** Perfil de rotor pelo veículo da zona (default drone — outros mundos). */
+export function rotorProfileFor(vehicle, distance = 0, load = 1) {
+  return vehicle === 'apache'
+    ? apacheRotorProfile(distance, load)
+    : droneRotorProfile(distance, load);
 }
