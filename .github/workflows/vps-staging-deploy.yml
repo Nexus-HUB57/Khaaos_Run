@@ -66,31 +66,74 @@ jobs:
           ssh-keyscan -p 22022 143.95.213.237 >> ~/.ssh/known_hosts 2>/dev/null
 
       - name: Empacotar e enviar (server + client + scripts)
+        id: upload
         working-directory: game-runtime
+        env:
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
           set -euo pipefail
-          tar czf /tmp/kr-runtime.tgz \
+          run_tag="${RUN_ID}-${RUN_ATTEMPT}"
+          runtime_archive="/tmp/kr-runtime-${run_tag}.tgz"
+          dist_archive="/tmp/kr-dist-${run_tag}.tgz"
+          test -d dist
+          tar czf "$runtime_archive" \
             --exclude=node_modules --exclude=.data --exclude=coverage \
             --exclude=artifacts --exclude='*.cab' --exclude='*.dll' \
             --exclude='*.exe' --exclude='*.msi' .
-          tar czf /tmp/kr-dist.tgz -C dist .
-          scp -P 22022 -i ~/.ssh/khaaos_vps /tmp/kr-runtime.tgz \
-            root@143.95.213.237:/opt/khaaos-staging/uploads/kr-runtime.tgz
-          scp -P 22022 -i ~/.ssh/khaaos_vps /tmp/kr-dist.tgz root@143.95.213.237:/tmp/kr-dist.tgz
+          tar czf "$dist_archive" -C dist .
+          tar -tzf "$runtime_archive" >/dev/null
+          tar -tzf "$dist_archive" >/dev/null
+          runtime_sha256=$(sha256sum "$runtime_archive" | awk '{print $1}')
+          dist_sha256=$(sha256sum "$dist_archive" | awk '{print $1}')
+          echo "runtime_sha256=$runtime_sha256" >> "$GITHUB_OUTPUT"
+          echo "dist_sha256=$dist_sha256" >> "$GITHUB_OUTPUT"
+          scp -P 22022 -i ~/.ssh/khaaos_vps \
+            "$runtime_archive" "$dist_archive" \
+            root@143.95.213.237:/opt/khaaos-staging/uploads/
 
       - name: Publicar, reiniciar e validar health
-        if: ${{ always() }}
+        if: ${{ success() }}
         env:
           RESTART: ${{ inputs.restart }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          RUNTIME_SHA256: ${{ steps.upload.outputs.runtime_sha256 }}
+          DIST_SHA256: ${{ steps.upload.outputs.dist_sha256 }}
         run: |
           set -euo pipefail
-          ssh -p 22022 -i ~/.ssh/khaaos_vps root@143.95.213.237 bash -s <<'REMOTE'
+          ssh -p 22022 -i ~/.ssh/khaaos_vps root@143.95.213.237 \
+            env RUN_ID="$RUN_ID" RUN_ATTEMPT="$RUN_ATTEMPT" \
+              RUNTIME_SHA256="$RUNTIME_SHA256" DIST_SHA256="$DIST_SHA256" bash -s <<'REMOTE'
           set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ && "$RUN_ATTEMPT" =~ ^[0-9]+$ ]]
+          [[ "$RUNTIME_SHA256" =~ ^[a-f0-9]{64}$ && "$DIST_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          upload_dir=/opt/khaaos-staging/uploads
+          runtime_archive="$upload_dir/kr-runtime-${RUN_ID}-${RUN_ATTEMPT}.tgz"
+          dist_archive="$upload_dir/kr-dist-${RUN_ID}-${RUN_ATTEMPT}.tgz"
+          validate_archive() {
+            local archive="$1"
+            local members=()
+            [[ -s "$archive" ]]
+            tar -tzf "$archive" >/dev/null
+            mapfile -t members < <(tar -tzf "$archive")
+            ((${#members[@]} > 0))
+            for member in "${members[@]}"; do
+              [[ "$member" != /* && "$member" != ".." && "/$member/" != *"/../"* ]]
+            done
+          }
+          printf '%s  %s\n' "$RUNTIME_SHA256" "$runtime_archive" | sha256sum --check --status
+          printf '%s  %s\n' "$DIST_SHA256" "$dist_archive" | sha256sum --check --status
+          validate_archive "$runtime_archive"
+          validate_archive "$dist_archive"
+
+          # Keep the current in-place host layout: no isolated release/symlink
+          # contract is documented, so promote only after both archives validate.
           cd /opt/khaaos-staging/app
-          tar xzf /opt/khaaos-staging/uploads/kr-runtime.tgz
+          tar xzf "$runtime_archive"
           npm ci --include=dev --no-audit --no-fund >/dev/null 2>&1
           rm -rf dist && mkdir -p dist
-          tar xzf /tmp/kr-dist.tgz -C dist
+          tar xzf "$dist_archive" -C dist
           chown -R khaaos:khaaos /opt/khaaos-staging
           chmod 600 /opt/khaaos-staging/app/.env
           if [[ "${RESTART:-true}" == "true" ]]; then
@@ -98,7 +141,7 @@ jobs:
             sleep 3
           fi
           systemctl is-active khaaos-staging
-          rm -f /tmp/kr-dist.tgz
+          rm -f "$runtime_archive" "$dist_archive"
           REMOTE
           for i in $(seq 1 20); do
             code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 \
