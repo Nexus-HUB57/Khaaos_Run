@@ -353,7 +353,7 @@ export function droneRotorProfile(distance = 0, load = 1) {
  * fim do canal o Apache acelera PRA FRENTE e sobe com ele (forward) —
  * leitura de extração militar, não de elevador. Determinística (zero
  * Math.random): offline e online leem o mesmo extractT e veem o mesmo.
- * Regras intactas: janela 150 s, canal 4 s, pátio 16 m, um Apache por
+ * Regras reconciliadas: janela 120 s, canal 4 s, pátio 16 m, um Apache por
  * operativo em canal, canais simultâneos mantidos. O Apache não é alvo
  * nem arma e não tem colisor em voo — impedir o rival segue sendo atirar
  * no rival.
