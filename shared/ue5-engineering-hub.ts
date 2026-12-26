@@ -106,7 +106,7 @@ export const KHAAOS_NIAGARA_SYSTEMS: NiagaraSystemDescriptor[] = [
     lifetimeSeconds: 4.0,
     colorHex: "#f59e0b",
     significanceRank: 0,
-    description: "Parede perimetral da Água da Morte (ABarburhenRingController: 250m → 40m em 600s, −5%/s fora do anel).",
+    description: "Parede perimetral da Água da Morte (ABarburhenRingController: 250m → 40m em 420s, −5%/s fora do anel).",
   },
   {
     id: "NS_ToxicSporeFog_Priadus",
@@ -259,7 +259,7 @@ export const KHAAOS_WORLD_3D_BUNDLES: Record<WorldId, World3DAssetBundle> = {
     maxPlayers: 100,
     ringStartRadiusMeters: 250,
     ringEndRadiusMeters: 40,
-    ringCloseSeconds: 600,
+    ringCloseSeconds: 420,
     hazardFormulaSummary: "Chuva Ácida: −1% MaxVitality / 10s (0.001 × 10) + 2 Fear | Água da Morte: −5%/s fora do anel",
     sectors: [
       { id: "UrbanCommercial", name: "Área Urbana & Comercial", fraction: "2/8", centerMeters: [-550, -420, 22], extentMeters: [420, 380, 75] },
@@ -283,7 +283,7 @@ export const KHAAOS_WORLD_3D_BUNDLES: Record<WorldId, World3DAssetBundle> = {
     maxPlayers: 100,
     ringStartRadiusMeters: 1400,
     ringEndRadiusMeters: 50,
-    ringCloseSeconds: 600,
+    ringCloseSeconds: 420,
     hazardFormulaSummary: "Emboscada Verde: Esporos Tóxicos (−1.6% MaxVitality / 8s) + Drenagem de Sanidade na Neblina",
     sectors: [
       { id: "SwampBasin", name: "Área Pantanosa", fraction: "2/8", centerMeters: [-480, -360, 4], extentMeters: [420, 380, 22] },
@@ -307,7 +307,7 @@ export const KHAAOS_WORLD_3D_BUNDLES: Record<WorldId, World3DAssetBundle> = {
     maxPlayers: 100,
     ringStartRadiusMeters: 1600,
     ringEndRadiusMeters: 45,
-    ringCloseSeconds: 600,
+    ringCloseSeconds: 420,
     hazardFormulaSummary: "Assassino Silencioso: Fumaça de Petróleo (−1.5% MaxVitality / 6s) + Asfixia de Altitude",
     sectors: [
       { id: "AbandonedResort", name: "Resort Abandonado", fraction: "3/8", centerMeters: [-520, -400, 18], extentMeters: [460, 420, 50] },
@@ -331,7 +331,7 @@ export const KHAAOS_WORLD_3D_BUNDLES: Record<WorldId, World3DAssetBundle> = {
     maxPlayers: 100,
     ringStartRadiusMeters: 1250,
     ringEndRadiusMeters: 35,
-    ringCloseSeconds: 600,
+    ringCloseSeconds: 420,
     hazardFormulaSummary: "Muralha de Tsunami: Pressão Hidráulica (−1.75% MaxVitality / 5s) → Heliporto da Prisão do Sol da Noite",
     sectors: [
       { id: "ForestOfTheLost", name: "Bosque dos Perdidos", fraction: "4/8", centerMeters: [-440, -320, 14], extentMeters: [520, 480, 48] },

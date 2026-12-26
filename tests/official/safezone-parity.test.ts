@@ -9,7 +9,7 @@
  *
  * Anatomia:
  *   1. Nomes/dps/raios canônicos do safeZone.js == safeZonePhases do worlds.ts
- *   2. CIGKV = 10.800 s; W1–W4 = 600 s
+ *   2. CIGKV = 10.800 s; W1–W4 = ring de 420 s
  *   3. Fração canônica do raio monotônica decrescente (a zona DIMINUI)
  *   4. Projecção de arena preserva a fração oficial (floor_mundo + f×(start_mundo−floor_mundo))
  *      — a janela é POR MUNDO desde a Fase 12 ([42, 170] na escala 1×; [94, 380] no CIGKV 5×)
@@ -47,12 +47,12 @@ test("F61 · safeZone.js é 1:1 com shared/worlds.ts safeZonePhases", () => {
       assert.equal(runtime[i].name, canon[i].phaseName, `${id} fase ${i}: nome canônico`);
       assert.equal(runtime[i].radiusMeters, canon[i].radiusMeters, `${id} fase ${i}: raio oficial`);
       assert.equal(runtime[i].dps, canon[i].damagePerSecond, `${id} fase ${i}: dps oficial`);
-      assert.equal(canon[i].durationSeconds, phaseSecondsFor(id), `${id} fase ${i}: duração oficial`);
+      assert.equal(canon[i].durationSeconds, scheduleFor(id)[i].seconds, `${id} fase ${i}: duração oficial`);
     }
   }
 });
 
-test("F61 · CIGKV soma 10.800 s e W1–W4 somam 600 s", () => {
+test("F61 · CIGKV soma 10.800 s e W1–W4 somam 420 s", () => {
   assert.equal(PHASE_COUNT * PHASE_SECONDS, TOTAL_SECONDS);
   for (const id of WORLD_IDS) {
     const sum = KHAAOS_WORLDS[id].safeZonePhases.reduce((acc, p) => acc + p.durationSeconds, 0);
@@ -109,14 +109,14 @@ test("F61 · scheduleFor devolve o schedule completo com janelas contíguas", ()
     assert.equal(sched[0].radiusFrom, arenaRingStartFor(id));
     for (let i = 1; i < sched.length; i++) {
       assert.ok(Math.abs(sched[i].radiusFrom - sched[i - 1].radius) < 1e-9, `${id} fase ${i}: contínua`);
-      assert.equal(sched[i].startAt, i * phaseSecondsFor(id));
+      assert.equal(sched[i].startAt, sched[i - 1].endAt);
     }
   }
 });
 
 test("F61 · phaseStateAt: encolhimento contínuo (smoothstep) e colapso estável", () => {
   const sched = scheduleFor("Arukheea"); // tromba d'água 3 → 900 m canônico
-  const half = phaseStateAt(sched, PHASE_SECONDS * 2 + PHASE_SECONDS / 2);
+  const half = phaseStateAt(sched, sched[2].startAt + sched[2].seconds / 2);
   assert.equal(half?.index, 2);
   assert.equal(half?.name, "Tromba d'água 3");
   assert.ok(half!.radius < half!.radiusFrom! && half!.radius > half!.radiusTo!, "raio interpolado entre bordas da fase");

@@ -79,7 +79,7 @@ test('zone canon: centro do anel deriva em passos de fase ao setor canônico (ri
   room.tick(DT);
   assert.equal(room.ring.pulse, 1, 'fase 0 = pulso 1');
   assert.ok(room.ring.x === 0, `fase 0: centro no início (achado ${room.ring.x})`);
-  room.zoneElapsed = 121; // cruza para fase 1 (¼ do caminho)
+  room.zoneElapsed = 106; // cruza para fase 1 (¼ do caminho)
   room.tick(DT);
   assert.equal(room.ring.pulse, 2);
   assert.ok(Math.abs(room.ring.x - (-224 * .25)) < 1e-9 && Math.abs(room.ring.z - 212 * .25) < 1e-9,
@@ -111,7 +111,7 @@ test('zone canon: snapshot expõe phaseName/dps e o ringState do espectador traz
   assert.equal(snap.ring.dps, 2.5, 'dps oficial da fase 0');
   const spec = room.spectatorSnapshot?.() ?? {};
   if (spec.ringState) {
-    assert.ok(spec.ringState.nextPhaseIn > 0 && spec.ringState.nextPhaseIn <= 120, 'nextPhaseIn dentro da fase canônica W4 de 120 s');
+    assert.ok(spec.ringState.nextPhaseIn > 0 && spec.ringState.nextPhaseIn <= 105, 'nextPhaseIn dentro da fase inicial W4 de 105 s (ritmo aplicado)');
     assert.equal(spec.ringState.phaseName, 'Maré Baixa 1');
   }
 });
@@ -126,8 +126,9 @@ test('zone canon: paridade contínua com phaseStateAt (raio do servidor = matem�
   // caía em e − DT e, na borda da fase 1 (t=120.1), o raio errava 6e-5.
   // Desembarcado, o tick soma dt (combate liberado) e a compensação e − DT
   // amostra exatamente e (o estado da zona é aplicado 1:1 com phaseStateAt).
-  for (const e of [0, 30, 119.9, 120.1, 240, 360.5, 480.9, 599, 700]) {
-    room.zoneElapsed = Math.max(0, e - DT); // o tick soma dt (combate liberado) — compensa p/ amostrar exatamente e
+  for (const e of [0, 30, 104.9, 105.1, 200, 285.5, 360.9, 419, 500]) {
+    // 3 vivos em Priadus = ritmo 1.85; compensa o avanço do tick.
+    room.zoneElapsed = Math.max(0, e - DT * 1.85);
     room.tick(DT);
     const expected = phaseStateAt(schedule, e);
     assert.ok(Math.abs(room.ring.radius - expected.radius) < 1e-6, `t=${e}: raio servidor = safeZone (${room.ring.radius.toFixed(6)} vs ${expected.radius.toFixed(6)})`);

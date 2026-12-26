@@ -22,9 +22,10 @@ const {
   normalizeWorldId,
 } = await import('../src/game3d/safeZone.js');
 
-test('F61 · CIGKV usa 5 fases × 2160 s; W1–W4 preservam 5 × 120 s', () => {
+test('F61 · CIGKV usa 5 fases × 2160 s; W1–W4 ring de 7 min em curva', () => {
   assert.equal(Object.keys(CANON_PHASES).length, 5);
   assert.equal(PHASE_COUNT * PHASE_SECONDS, TOTAL_SECONDS);
+  assert.equal(TOTAL_SECONDS, 420);
   for (const phases of Object.values(CANON_PHASES)) {
     assert.equal(phases.length, 5);
     for (const p of phases) {
@@ -36,8 +37,8 @@ test('F61 · CIGKV usa 5 fases × 2160 s; W1–W4 preservam 5 × 120 s', () => {
   assert.equal(phaseSecondsFor('CIGKV'), 2160);
   assert.equal(totalSecondsFor('CIGKV'), 10800);
   for (const id of ['Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']) {
-    assert.equal(phaseSecondsFor(id), 120);
-    assert.equal(totalSecondsFor(id), 600);
+    assert.equal(phaseSecondsFor(id), 84);
+    assert.equal(totalSecondsFor(id), 420);
   }
 });
 
@@ -66,15 +67,15 @@ test('F61 · arenaRadiusFor projeta fração sobre [floor, start] DO MUNDO (Fase
   assert.equal(arenaRingStartFor('Arukheea'), 380, 'Arukheea anel 380 (12.4)');
 });
 
-test('F61 · scheduleFor: janelas contíguas 0/120/240/360/480 e contínuas', () => {
+test('F61 · scheduleFor: janelas contíguas da curva e contínuas', () => {
   for (const id of Object.keys(CANON_PHASES)) {
     const sched = scheduleFor(id);
     assert.equal(sched.length, 5);
     assert.equal(sched[0].radiusFrom, arenaRingStartFor(id));
     for (let i = 1; i < 5; i++) {
       assert.ok(Math.abs(sched[i].radiusFrom - sched[i - 1].radius) < 1e-9);
-      assert.equal(sched[i].startAt, i * phaseSecondsFor(id));
-      assert.equal(sched[i].endAt, (i + 1) * phaseSecondsFor(id));
+      assert.equal(sched[i].startAt, sched[i - 1].endAt);
+      assert.equal(sched[i].endAt, sched[i].startAt + sched[i].seconds);
     }
   }
 });
@@ -193,7 +194,7 @@ test('F61 SIM · centro deriva ao setor canônico nas fases finais', () => {
   const sim = simPronto('f61-drift', 'Barburhen');
   const dt = 1 / 30;
   // avança direto para a fase final (480 s)
-  sim.zoneElapsed = 479;
+  sim.zoneElapsed = 359;
   for (let i = 0; i < 3 * 30; i++) sim.step({ ...DEFAULT_INPUT }, dt);
   // fase 4 → k = 1 → centro = ringFinal
   assert.ok(Math.abs(sim.ring.x - sim.scenario.ringFinal.x) < 1e-6, `x=${sim.ring.x}`);

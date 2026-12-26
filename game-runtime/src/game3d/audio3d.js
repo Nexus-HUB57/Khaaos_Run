@@ -1156,6 +1156,31 @@ export class GameAudio {
     }
   }
 
+  /** Sirene da contagem final do resgate (últimos 10 s; nós próprios). */
+  rescueSiren(on = true) {
+    this.rescueSirenOn = !!on;
+    if (on) {
+      if (this.rescueSirenNodes || !this.ctx || !this.enabled) return;
+      const o = this.ctx.createOscillator();
+      o.type = 'triangle'; o.frequency.value = 740;
+      const lfo = this.ctx.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = .65;
+      const lfoG = this.ctx.createGain(); lfoG.gain.value = 180;
+      lfo.connect(lfoG); lfoG.connect(o.frequency);
+      const g = this.ctx.createGain(); g.gain.value = .0001;
+      g.gain.exponentialRampToValueAtTime(.035, this.ctx.currentTime + .25);
+      o.connect(g); g.connect(this.#bus('ui'));
+      o.start(); lfo.start();
+      this.rescueSirenNodes = { o, lfo, g };
+    } else if (this.rescueSirenNodes) {
+      const { o, lfo, g } = this.rescueSirenNodes;
+      this.rescueSirenNodes = null;
+      try {
+        g.gain.exponentialRampToValueAtTime(.0001, this.ctx.currentTime + .3);
+        setTimeout(() => { try { o.stop(); lfo.stop(); } catch { /* já parado */ } }, 400);
+      } catch { /* teardown best-effort */ }
+    }
+  }
+
   /** Tinnitus pós-explosão: seno agudo decrescente (dano auditivo temporário). */
   tinnitus(duration = 2.5) {
     this.lastTinnitus = { duration, at: Date.now() };

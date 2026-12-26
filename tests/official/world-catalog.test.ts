@@ -33,8 +33,8 @@ test("cada Mundo possui ameaça, POI e terminal ZEX para o Atlas e runtime", () 
   }
 });
 
-test("CIGKV tem 50 vagas e 3 h; W1–W4 mantêm 100 operadores e 10 minutos", () => {
-  assert.equal(WORLD_MATCH_DURATION_SECONDS, 600);
+test("CIGKV tem 50 vagas e 3 h; W1–W4 mantêm 100 operadores e ring de 7 minutos", () => {
+  assert.equal(WORLD_MATCH_DURATION_SECONDS, 420);
   const cigkv = KHAAOS_WORLDS.CIGKV;
   assert.equal(cigkv.matchCapacity, 50);
   assert.equal(cigkv.targetDurationMinutes, 180);
@@ -44,11 +44,11 @@ test("CIGKV tem 50 vagas e 3 h; W1–W4 mantêm 100 operadores e 10 minutos", ()
     const world = KHAAOS_WORLDS[worldId];
     assert.equal(world.matchCapacity, 100);
     assert.match(world.recommendedPlayers, /^100 Operadores/);
-    assert.equal(world.targetDurationMinutes, 10);
+    assert.equal(world.targetDurationMinutes, 7);
     assert.equal(
       world.safeZonePhases.reduce((total, phase) => total + phase.durationSeconds, 0),
       WORLD_MATCH_DURATION_SECONDS,
-      `${worldId}: fases do Ring devem somar 600 segundos`,
+      `${worldId}: fases do Ring devem somar 420 segundos`,
     );
   }
 });

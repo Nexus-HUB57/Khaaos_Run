@@ -9,7 +9,7 @@ const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 export class GameSimulation {
   constructor({ seed = 'CIGKV-DEFAULT', botCount = 12, tickRate = 20 } = {}) {
-    this.seed = String(seed); this.rng = new SeededRng(this.seed); this.tickRate = tickRate; this.tick = 0; this.time = 600; this.events = []; this.replay = [];
+    this.seed = String(seed); this.rng = new SeededRng(this.seed); this.tickRate = tickRate; this.tick = 0; this.time = 420; this.events = []; this.replay = [];
     this.ring = { x: MAP.ring.x, y: MAP.ring.y, radius: MAP.ring.radius, target: 480, pulse: 1 };
     this.player = this.spawnPlayer(); this.bots = Array.from({ length: botCount }, (_, i) => this.spawnBot(i)); this.bullets = []; this.loot = this.spawnLoot(); this.terminals = [{x:910,y:330,active:true},{x:175,y:300,active:true},{x:600,y:330,active:true}];
   }
@@ -24,7 +24,7 @@ export class GameSimulation {
     const input={...DEFAULT_INPUT,...rawInput}; this.record(input); if(this.time<=0 || this.player.life<=0) return this.snapshot();
     this.tick++; this.time=Math.max(0,this.time-dt); const p=this.player; p.cooldown=Math.max(0,p.cooldown-dt);
     const len=Math.hypot(input.dx,input.dy)||1; p.x=clamp(p.x+(input.dx/len)*p.speed*dt,18,MAP.width-18); p.y=clamp(p.y+(input.dy/len)*p.speed*dt,18,MAP.height-18);
-    if(this.time<480) this.ring.radius=Math.max(this.ring.target,this.ring.radius-dt*.42); const pulse=Math.floor((600-this.time)/40)+1; if(pulse!==this.ring.pulse){this.ring.pulse=pulse;this.ring.target=Math.max(110,430-pulse*38);this.emit('pulse',{pulse,target:this.ring.target});}
+    if(this.time<315) this.ring.radius=Math.max(this.ring.target,this.ring.radius-dt*.42); const pulse=Math.floor((420-this.time)/84)+1; if(pulse!==this.ring.pulse){this.ring.pulse=pulse;this.ring.target=Math.max(110,430-pulse*38);this.emit('pulse',{pulse,target:this.ring.target});}
     if(distance(p,this.ring)>this.ring.radius){p.life-=dt*3.5;this.emit('ringDamage',{amount:dt*3.5});}
     if(input.fire) this.fire('player', input.aimX, input.aimY);
     this.updateBots(dt); this.updateBullets(dt); if(input.interact) this.interact();

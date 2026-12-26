@@ -12,8 +12,8 @@ import { matchCapacityFor, matchDurationSecondsFor, resolveScenario } from '../s
 // Task 65 — zona no CÂNON de cada mundo (Fase 61): duração derivada do cenário, raio
 // projetado da fração oficial e DPS OFICIAL por fase — paridade 1:1 com a
 // sim offline (sim3d) e com o SSOT shared/worlds.ts (safeZone.js).
-import { scheduleFor, phaseStateAt, centerDrift, arenaRingStartFor, isOutsideSafeZone, linearScaleFor } from '../src/game3d/safeZone.js';
-import { createExtractionState, extractionTrigger, stepExtraction, inField } from '../src/game3d/extraction3d.js'; // Extração por drones (Lucas 2026-12-18) — mesma SSOT da sim
+import { scheduleFor, phaseStateAt, centerDrift, arenaRingStartFor, isOutsideSafeZone, linearScaleFor, advanceRingElapsed, ringPaceForAlive } from '../src/game3d/safeZone.js';
+import { createExtractionState, extractionTrigger, stepExtraction, inField, extractionOutcomeFor } from '../src/game3d/extraction3d.js'; // Extração por drones (Lucas 2026-12-18) — mesma SSOT da sim
 // Fauna de gameplay AUTORITATIVA (dedo-duro/predador/presa): mesma SSOT pura
 // da sim offline — a sala spawna pela seed, roda os cérebros por função,
 // roteia denúncia/telegrafia/dano e replica no snapshot (cliente interpola).
@@ -763,7 +763,6 @@ export class MatchRoom3D {
     this.tickCount++;
     // Task 53 — relógio de PARTIDA e pulso do Ring só correm com o combate
     // liberado (chegada + 15 s): a rota/grace não consomem tempo de jogo.
-    if (!this.#combatLocked() && !this.extraction) this.time = Math.max(0, this.time - dt);
     if (this.trainStartedAtEpoch) this.#stepTrainProtocol(dt);
     // Task 68 — decaimento do ESCUDO DE POUSO ZU (15 s para adentrar a zona)
     for (const a of this.#actors()) if ((a.zuShieldT ?? 0) > 0) a.zuShieldT = Math.max(0, a.zuShieldT - dt);
@@ -772,7 +771,12 @@ export class MatchRoom3D {
     // nome, raio projetado da fração oficial e DPS OFICIAL; encolhimento
     // CONTÍNUO por smoothstep dentro da fase e centro derivando ao setor
     // canônico ringFinal — paridade 1:1 com a sim offline (sim3d.step) ---
-    if (!this.#combatLocked() && !this.extraction) this.zoneElapsed += dt;
+    if (!this.#combatLocked() && !this.extraction) {
+      const aliveInField = this.#actors().filter((a) => a.alive && !a.extractedOut).length;
+      this.ring.pace = ringPaceForAlive(this.scenario.id, aliveInField);
+      this.zoneElapsed = advanceRingElapsed(this.scenario.id, this.zoneElapsed, dt, aliveInField);
+      this.time = Math.max(0, matchDurationSecondsFor(this.scenario.id) - this.zoneElapsed);
+    }
     const zone = phaseStateAt(this.zone, this.zoneElapsed);
     if (zone) {
       if (zone.index !== this.ring.pulse - 1) {
@@ -891,11 +895,15 @@ export class MatchRoom3D {
     if (this.humans.size === 0 || extractionDone || inFieldAll.length === 0) {
       for (const actor of this.#actors()) if (actor.zexChannel) this.#cancelZexChannel(actor, 'match_end');
       this.state = ROOM_STATES.FINISHED;
-      // Vitória é de quem o drone retirou — sobrevivente em campo não vence.
-      const extracted = this.#actors().filter((a) => a.extractedOut).sort((a, b) => b.kills - a.kills);
-      const winner = extracted[0] ?? null;
+      // Primeiros mundos: resgatado a tempo vence. Arukheea: só os
+      // melhores sobreviventes entre os resgatados vencem.
+      const outcome = extractionOutcomeFor(this.scenario.id, this.#actors(), this.extraction?.extractedIds);
+      const byId = new Map(this.#actors().map((a) => [a.id, a]));
+      const extracted = outcome.survivorIds.map((id) => byId.get(id)).filter(Boolean);
+      const winners = outcome.winnerIds.map((id) => byId.get(id)).filter(Boolean);
+      const winner = winners[0] ?? null;
       for (const a of this.humans.values()) {
-        if (a.extractedOut) this.#emitTo(a.id, 'victory', { kills: a.kills, xp: a.xp, krc: a.krc, extracted: true, zone: this.extraction?.zone ?? null });
+        if (outcome.winnerIds.includes(a.id)) this.#emitTo(a.id, 'victory', { kills: a.kills, xp: a.xp, krc: a.krc, extracted: true, survived: true, outcomeMode: outcome.mode, zone: this.extraction?.zone ?? null });
       }
       const reason = this.humans.size === 0 ? 'empty'
         : this.extraction ? this.extraction.reason : 'no_survivors';
@@ -906,14 +914,16 @@ export class MatchRoom3D {
           failed: [...this.extraction.failedIds],
           zone: this.extraction.zone,
         } : null,
+        outcomeMode: outcome.mode,
         winner: winner?.name ?? null,
+        winners: winners.map((a) => a.name),
       });
       if (!this.matchRewarded && this.onMatchEnd) {
         this.matchRewarded = true;
         try {
           const results = [...this.humans.values()].map((a) => ({
             id: a.id, name: a.name, kills: a.kills, krc: a.krc, xp: a.xp,
-            survived: !!a.extractedOut, winner: winner?.id === a.id,
+            survived: !!a.extractedOut, winner: outcome.winnerIds.includes(a.id),
           }));
           this.onMatchEnd({
             matchId: this.matchId ?? `${this.id}#0`,
@@ -1086,7 +1096,7 @@ export class MatchRoom3D {
       // + raio-alvo dela (paridade 1:1 com sim3d).
       const zNow = phaseStateAt(this.zone, this.zoneElapsed);
       const next = this.zone[Math.min(this.zone.length - 1, (zNow?.index ?? 0) + 1)];
-      details.nextPulseSeconds = next ? Math.max(0, next.startAt - this.zoneElapsed) : 0;
+      details.nextPulseSeconds = next ? Math.max(0, next.startAt - this.zoneElapsed) / ringPaceForAlive(this.scenario.id, this.#actors().filter((o) => o.alive && !o.extractedOut).length) : 0;
       details.targetRadius = zNow ? (this.ring.radius > (next?.radius ?? 42) ? (next?.radius ?? this.ring.radius) : this.ring.radius) : this.ring.radius;
     } else if (ability.effect === 'terminalScan') {
       const terminal = this.terminals.filter((item) => item.active)
@@ -2761,8 +2771,8 @@ export class MatchRoom3D {
         isShrinking: this.ring.radius > this.ring.target,
         // Fase 61/Task 65 — segundos até a PRÓXIMA FASE canônica do mundo
         nextPhaseIn: Math.round(Math.max(0,
-          (this.zone[Math.min(this.zone.length - 1, (phaseStateAt(this.zone, this.zoneElapsed)?.index ?? 0) + 1)]?.startAt ?? 0)
-          - this.zoneElapsed)),
+          ((this.zone[Math.min(this.zone.length - 1, (phaseStateAt(this.zone, this.zoneElapsed)?.index ?? 0) + 1)]?.startAt ?? 0)
+          - this.zoneElapsed) / (this.ring.pace ?? 1))),
       },
       // Fase 25 — estado das FOLHAS na TRANSMISSÃO (id/open/destroyed/hp;
       // a posição é estática — o cliente busca o vão no layout pela seed)
