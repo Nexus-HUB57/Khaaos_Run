@@ -55,7 +55,10 @@ import { TRAIN_INTRO_DURATION_MS } from '../src/shared/clock.js';
 import { ZU_TRAIN, COMBAT_UNLOCK_MS, LAST_WAGON_STOP_MS, zuTrainPhase, doorWindowOpen, wagonOfIndex, wagonSeatOfIndex, wagonStopMs, wagonJumpWindowOpen, trainRoute, safeJumpPose, platformSlotPose, combatUnlockEpoch, seedHashOf, faceCenterYaw, ZU_ACCIDENTS } from '../src/shared/zuTrain.js';
 import { ZU_CONVOY, LAST_TRUCK_STOP_MS, truckOfIndex, truckSeatOfIndex, truckStopMs, truckJumpWindowOpen, convoyDoorWindowOpen, safeConvoyJumpPose, convoySlotPose, convoyEventOf, ZU_CONVOY_ACCIDENTS } from '../src/shared/zuConvoy.js'; // Comboio de caminhões de guerra do Zu (Ckesalth/Arukheea) — mesmo protocolo do trem, outro veículo
 import { ZU_ARMORY, armoryLootInstances, armoryActivate } from '../src/shared/zuArmory.js';
-import { drawZuEvent, zuCounterplayFor, zuCounterplayWindowOpen, zuEventDamageFor } from '../src/shared/zuInterior.js'; // evento do Zu + counterplay (cinto/máscara) — mesma SSOT da sim // F68 — vagão de armamentos com LOOT REAL na chegada
+import { zuCounterplayFor, zuCounterplayWindowOpen, zuEventDamageFor } from '../src/shared/zuInterior.js'; // evento/counterplay legados consumidos pelo cliente
+// Compatibilidade de replay: o orquestrador encapsula o mesmo stream de drawZuEvent(this.seed)
+// antes de publicar occurrenceKind; a sala permanece autoridade única do plano.
+import { createZuOccurrencePlan, eventForZuOccurrence, transitionZuOccurrence } from '../src/shared/zuOccurrenceOrchestrator.js';
 // Combate (paridade): gear por nível + anexos na sala — mesmas tabelas da sim.
 import { GEAR_LIMITS, GEAR_NAMES, GEAR_ARMOR_BONUS, gearFromArmor } from '../src/game3d/gear3d.js';
 import { attachmentStats, ATTACHMENTS, attachmentRarityFor, mythicSkinFor, mythicStageFromKills, MYTHIC_STAGE_NAMES } from '../src/game3d/attachments3d.js';
@@ -198,7 +201,7 @@ export class MatchRoom3D {
     this.jumpSafeRadius = arenaRingStartFor(this.scenario?.id ?? 'CIGKV') - 15;
     // Evento do ring online nos DOIS modos (2026-12-20: trem fecha o gap
     // que só o comboio tinha — mesmo sorteio da sim offline).
-    this.zuEvent = null; this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
+    this.zuEvent = null; this.zuOccurrencePlan = null; this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
     // F68 — vagão de armamentos com LOOT REAL: instâncias dormentes + trava
     // idempotente do despertar NA CHEGADA (#stepTrainProtocol → armoryActivate).
     this.zuArmoryLoot = null; this.zuArmoryOpen = false;
@@ -605,7 +608,8 @@ export class MatchRoom3D {
         this.lastWagonArrived = -1;
         for (const h of this.humans.values()) { h.trainOnboard = true; h.zuBelt = false; h.zuGasMask = false; }
         for (const b of this.bots) b.trainOnboard = true;
-        this.zuEvent = drawZuEvent(this.seed);
+        this.zuOccurrencePlan = createZuOccurrencePlan({ seed: this.seed, worldId: this.scenario.id, vehicle: 'train', arrivalAtMs: ZU_TRAIN.ARRIVAL_MS });
+        this.zuEvent = eventForZuOccurrence(this.zuOccurrencePlan);
         this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
       } else if (this.zuIngress.mode === 'convoy') {
         // Comboio de caminhões de guerra (Ckesalth/Arukheea): o MESMO
@@ -625,7 +629,8 @@ export class MatchRoom3D {
         for (const h of this.humans.values()) { h.trainOnboard = true; h.zuBelt = false; h.zuGasMask = false; }
         for (const b of this.bots) b.trainOnboard = true;
         // Evento do ring com os TEXTOS do comboio (mesmo sorteio do trem).
-        this.zuEvent = convoyEventOf(this.seed);
+        this.zuOccurrencePlan = createZuOccurrencePlan({ seed: this.seed, worldId: this.scenario.id, vehicle: 'truck', arrivalAtMs: ZU_CONVOY.ARRIVAL_MS });
+        this.zuEvent = eventForZuOccurrence(this.zuOccurrencePlan);
         this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
       }
       this.#emitAll('zuIngress', {
@@ -2500,6 +2505,7 @@ export class MatchRoom3D {
     // caminhão. Idempotente; dano ambiental (kind 'zu-event', sem autor).
     if (this.zuEvent) {
       const ev = this.zuEvent;
+      if (this.zuOccurrencePlan) this.zuOccurrencePlan = transitionZuOccurrence(this.zuOccurrencePlan, elapsedMs);
       if (!this.zuEventWarned && elapsedMs >= ev.warnAtMs) {
         this.zuEventWarned = true;
         this.#emitAll('zuEventWarn', { kind: ev.kind, label: ev.label, atMs: ev.atMs, text: ev.warnText });
@@ -2713,6 +2719,7 @@ export class MatchRoom3D {
           truckGapMs: ZU_CONVOY.TRUCK_GAP_MS, lastTruckStopMs: LAST_TRUCK_STOP_MS,
         } : {}),
         zuEvent: this.zuEvent ?? null,
+        zuOccurrencePlan: this.zuOccurrencePlan ?? null,
         zuBelt: !!self?.zuBelt, zuGasMask: !!self?.zuGasMask,
         shieldS: Math.round((self?.zuShieldT ?? 0) * 10) / 10,
       },
