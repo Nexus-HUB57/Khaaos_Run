@@ -51,35 +51,40 @@ test('bandeiras fotográficas: 16 cargas do Lucas, assets reais e leves', () => 
   assert.ok(src.includes('loading="lazy"'), 'grade carrega leve no G100');
 });
 
-test('bandeiras: só Alto Líder escolhe; exibição sincronizada', () => {
+test('bandeiras: escolha uma única vez na criação, imutável depois (cânone 2026-12-26)', () => {
+  const semGuilda = { name: 'Lucas', guild: null, guildRole: null };
+  assert.equal(chooseGuildBanner(semGuilda, 'tsunami-arukheea').guildBannerDraft, 'tsunami-arukheea', 'rascunho antes de fundar');
   const leader = { name: 'Lucas', guild: 'Legião KR', guildRole: 'alto-lider' };
-  assert.equal(chooseGuildBanner(leader, 'tsunami-arukheea').guildBanner, 'tsunami-arukheea');
+  assert.equal(chooseGuildBanner(leader, 'tsunami-arukheea'), leader, 'com guilda ninguém troca, nem Alto Líder');
   assert.equal(chooseGuildBanner({ ...leader, guildRole: 'membro' }, 'tsunami-arukheea').guildBanner, undefined);
-  assert.equal(chooseGuildBanner({ name: 'X', guild: null, guildRole: null }, 'tsunami-arukheea').guildBanner, undefined);
-  assert.equal(chooseGuildBanner(leader, 'inventada'), leader);
+  assert.equal(chooseGuildBanner(semGuilda, 'inventada'), semGuilda);
   const synced = accountFromServerGuild(leader, { name: 'Legião KR', profile: 'assalto', myRole: 'alto-lider', id: 'g1', banner: 'lobo-barburhen' });
   assert.equal(synced.guildBanner, 'lobo-barburhen', 'bandeira do servidor chega à tela');
-  for (const m of ['guildBannerHero', 'guildBannerName', 'guildBannerCard', 'guildBannerGrid', '17 estandartes', 'Só o Alto Líder escolhe a bandeira']) {
+  for (const m of ['guildBannerHero', 'guildBannerGrid', 'guildImmutableConfirm', 'uma única vez, na criação', 'Nome e bandeira são imutáveis']) {
     assert.ok(html.includes(m), m);
+  }
+  for (const m of ['guildBannerName', 'guildBannerCard', 'Só o Alto Líder escolhe a bandeira', 'Bandeira da guilda:']) {
+    assert.ok(!html.includes(m), `fora do painel: ${m}`);
   }
 });
 
-test('bandeiras servidor: fundar nasce na primeira, Alto Líder troca e salva', async (t) => {
+test('bandeiras servidor: fundar exige bandeira, troca responde imutável e preserva', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kr-banners-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const svc = new GuildService({ store: new JsonGuildStore(path.join(dir, 'guilds.json')) });
   const lucas = await svc.register({ name: 'Lucas', email: 'lucas@kr.gg', password: 'senha-forte-1' });
   const ben = await svc.register({ name: 'Ben', email: 'ben@kr.gg', password: 'senha-forte-2' });
   const actor = (u) => ({ sub: u.id, username: u.email });
-  const founded = await svc.found(actor(lucas), { name: 'Legião KR', profile: 'assalto' });
-  assert.equal(founded.guild.banner, 'estandarte-fundador');
+  await assert.rejects(() => svc.found(actor(lucas), { name: 'Legião KR', profile: 'assalto' }), /invalid_banner/, 'fundar sem bandeira bloqueia');
+  const founded = await svc.found(actor(lucas), { name: 'Legião KR', profile: 'assalto', banner: 'tsunami-arukheea' });
+  assert.equal(founded.guild.banner, 'tsunami-arukheea');
+  assert.ok(founded.guild.leader.avatar.endsWith('zheers-avatar.webp'), 'avatar do membro exposto');
   await svc.join(actor(ben), { name: 'Legião KR' });
-  await assert.rejects(() => svc.setBanner(actor(ben), { banner: 'lobo-barburhen' }), /leader_only/);
-  await assert.rejects(() => svc.setBanner(actor(lucas), { banner: 'inventada' }), /invalid_banner/);
-  const changed = await svc.setBanner(actor(lucas), { banner: 'tsunami-arukheea' });
-  assert.equal(changed.guild.banner, 'tsunami-arukheea');
+  await assert.rejects(() => svc.setBanner(actor(ben), { banner: 'lobo-barburhen' }), /guild_identity_immutable/);
+  await assert.rejects(() => svc.setBanner(actor(lucas), { banner: 'lobo-barburhen' }), /guild_identity_immutable/);
   const me = await svc.me(actor(ben));
-  assert.equal(me.guild.banner, 'tsunami-arukheea', 'membro vê a bandeira escolhida');
+  assert.equal(me.guild.banner, 'tsunami-arukheea', 'bandeira intacta após tentativas');
+  assert.ok(me.guild.members.every((m) => m.avatar), 'todo membro com avatar');
   const list = await svc.list(actor(ben));
   assert.equal(list.guilds[0].banner, 'tsunami-arukheea', 'ranking carrega a bandeira');
   const reopened = new GuildService({ store: new JsonGuildStore(path.join(dir, 'guilds.json')) });
