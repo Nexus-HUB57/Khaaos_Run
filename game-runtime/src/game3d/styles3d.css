@@ -592,6 +592,22 @@ body.locked .controls-hint { opacity: .55; }
   letter-spacing: 1px; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.8);
 }
 @keyframes rescueAlertIn { from { opacity: 0; transform: translate(-50%, -10px); } }
+/* Contagem final do resgate (Lucas 2026-12-26): tela vermelha a 25% a cada
+   3 s nos últimos 30 s. Um único overlay fixo, só opacity animada, sem
+   capturar toque e sem layout — custo desprezível no Low/G100. */
+.rescue-countdown-flash {
+  position: fixed; inset: 0; z-index: 59; pointer-events: none;
+  background: rgb(255, 24, 24); opacity: 0;
+}
+.rescue-countdown-flash.active { animation: rescueCountdownFlash 3s ease-in-out infinite; }
+@keyframes rescueCountdownFlash {
+  0%, 18%, 100% { opacity: 0; }
+  7%, 11% { opacity: .25; }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Acessibilidade: sem piscar — tintura estática leve + texto/contagem. */
+  .rescue-countdown-flash.active { animation: none; opacity: .12; }
+}
 .tbtn small { font-size: 7.5px; letter-spacing: .6px; color: var(--muted); pointer-events: none; }
 .tbtn.big { width: 66px; height: 66px; justify-self: center; border-color: rgba(200,255,61,.5); }
 .tbtn.big .ticon { font-size: 26px; }
