@@ -31,8 +31,8 @@ import { zuCounterplayFor, zuCounterplayWindowOpen, zuEventDamageFor } from '../
 import { createZuOccurrencePlan, eventForZuOccurrence, transitionZuOccurrence } from '../shared/zuOccurrenceOrchestrator.js';
 import { ZU_CONVOY, LAST_TRUCK_STOP_MS, truckOfIndex, truckSeatOfIndex, truckStopMs, truckJumpWindowOpen, convoyDoorWindowOpen, safeConvoyJumpPose, convoySlotPose, convoyEventOf, ZU_CONVOY_ACCIDENTS } from '../shared/zuConvoy.js'; // Comboio de caminhões de guerra do Zu (Ckesalth/Arukheea) — mesmo protocolo do trem, outro veículo
 import { ZU_ARMORY, armoryLootInstances, armoryActivate } from '../shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL na chegada
-import { scheduleFor, phaseStateAt, centerDrift, linearScaleFor, arenaRingStartFor } from './safeZone.js';
-import { createExtractionState, extractionTrigger, stepExtraction, inField } from './extraction3d.js'; // Extração por drones (Lucas 2026-12-18) // Fase 61 — zona segura no cânon de cada mundo; Fase 12 — escala do mundo
+import { scheduleFor, phaseStateAt, centerDrift, linearScaleFor, arenaRingStartFor, advanceRingElapsed, ringPaceForAlive } from './safeZone.js';
+import { createExtractionState, extractionTrigger, stepExtraction, inField, extractionOutcomeFor } from './extraction3d.js'; // Extração por drones (Lucas 2026-12-18) // Fase 61 — zona segura no cânon de cada mundo; Fase 12 — escala do mundo
 import { attachmentsForDrop } from '../shared/weapons.js';
 import { tickHunger, eatFood, pickupFood, hungerEffects, HUNGER, SAFE_PACK } from './hunger3d.js';
 import { tickThirst, drinkWater, pickupWater, thirstEffects, THIRST } from './thirst3d.js';
@@ -55,7 +55,7 @@ export { COMBAT_ENVELOPES, ZONE_MULT, VEST_REDUCTION, HEADSHOT_MULT, vestReducti
 
 export const WORLD = { size: 400, ring: { x: 0, z: 0, radius: 170 }, gravity: -22, jumpVel: 7.4 }; // Fase 12 — defaults da escala 1×; por mundo: layout.size (clamp) e arenaRingStartFor (anel inicial)
 export const PLAYER_R = 0.45, PLAYER_H = 1.8, HEAD_Y = 1.5, LIMBS_Y = 0.75; // zonas: cabeça >1,5 · corpo 0,75–1,5 · membros <0,75
-export const MATCH_TIME = 600, PULSE_INTERVAL = 45;
+export const MATCH_TIME = 420, PULSE_INTERVAL = 45;
 // MATCH_TIME permanece como default legado de W1–W4; sim3d e salas resolvem
 // explicitamente a duração do cenário. PULSE_INTERVAL é legado sem uso.
 export const BOT_SIGHT_3D = 85; // alcance de visão da IA (m) — sim offline (igual ao da sala online)
@@ -1642,7 +1642,8 @@ export class KhaaosSim3D {
       // Fase 61 — leitura no cânon: segundos até a PRÓXIMA FASE oficial + raio-alvo dela
       const zNow = phaseStateAt(this.zone, this.zoneElapsed);
       const next = this.zone[Math.min(this.zone.length - 1, (zNow?.index ?? 0) + 1)];
-      const nextIn = next ? Math.max(0, next.startAt - this.zoneElapsed) : 0;
+      const aliveNow = [this.player, ...this.bots].filter((a) => a.alive && !a.extractedOut).length;
+      const nextIn = next ? Math.max(0, next.startAt - this.zoneElapsed) / ringPaceForAlive(this.scenario.id, aliveNow) : 0;
       details.nextPulseSeconds = nextIn;
       details.targetRadius = zNow ? (this.ring.radius > (next?.radius ?? 42) ? (next?.radius ?? this.ring.radius) : this.ring.radius) : this.ring.radius;
     } else if (ability.effect === 'terminalScan') {
@@ -1677,7 +1678,6 @@ export class KhaaosSim3D {
     // Task 53 — relógio de PARTIDA e pulso do Ring só correm com o combate
     // liberado: rota/portas/grace não consomem tempo de jogo (o Ring começa a
     // contar APÓS o desbloqueio — protocolo oficial do ZU).
-    if (!this.#combatLocked() && !this.extraction) this.time = Math.max(0, this.time - dt);
     if (this.trainT !== null) { this.trainT += dt; this.#stepTrainProtocol(dt); }
     this.#stepZuShields(dt); // Task 68 — decaimento do escudo de pouso (15 s)
     // Reteste 08-12 — decaimento da proteção de spawn (30 s após o desbloqueio)
@@ -1691,7 +1691,10 @@ export class KhaaosSim3D {
     // Como o relógio da partida, o schedule só corre com o COMBATE LIBERADO
     // (Task 53 — rota/portas/grace não consomem zona nem pulso do Ring) ---
     if (!this.#combatLocked() && !this.extraction) {
-      this.zoneElapsed += dt;
+      const aliveInField = [this.player, ...this.bots].filter((a) => a.alive && !a.extractedOut).length;
+      this.ring.pace = ringPaceForAlive(this.scenario.id, aliveInField);
+      this.zoneElapsed = advanceRingElapsed(this.scenario.id, this.zoneElapsed, dt, aliveInField);
+      this.time = Math.max(0, this.matchDurationSeconds - this.zoneElapsed);
       const zone = phaseStateAt(this.zone, this.zoneElapsed);
       if (zone) {
         if (zone.index !== this.ring.pulse - 1) {
@@ -1790,8 +1793,9 @@ export class KhaaosSim3D {
     this.#stepThrowables(dt);
     // --- fim de partida → EXTRAÇÃO POR DRONES (Lucas 2026-12-18) ---
     // Relógio zerado OU último sobrevivente NÃO encerram o Rings: abre a
-    // fase de extração no último espaço da Safe Zone do mundo. Só vence
-    // quem o drone retira; quem não extrai na janela fica para trás.
+    // fase de extração no último espaço da Safe Zone do mundo. Primeiros
+    // mundos: resgatado a tempo vence. Arukheea: só os melhores
+    // sobreviventes entre os resgatados vencem (ver extraction3d).
     const aliveAfter = [p, ...this.bots].filter(a => a.alive).length;
     const inFieldAfter = [p, ...this.bots].filter(inField).length;
     if (!this.extraction && !this.over && !this.#combatLocked() && (p.alive || this.spectate)) {
@@ -1807,19 +1811,29 @@ export class KhaaosSim3D {
     }
     if (this.extraction?.active) {
       for (const ev of stepExtraction(this.extraction, [p, ...this.bots], dt)) this.emit(ev.type, ev);
-      if (p.extractedOut && !this.over) {
+      const outcome = extractionOutcomeFor(this.scenario.id, [p, ...this.bots], this.extraction.extractedIds);
+      const playerWon = outcome.winnerIds.includes(p.id);
+      if (p.extractedOut && playerWon && this.extraction.outcomeMode !== 'best_survivors' && !this.over) {
         this.over = true;
-        this.emit('victory', { kills: p.kills, xp: p.xp, krc: p.krc, extracted: true, zone: this.extraction.zone });
+        this.emit('victory', { kills: p.kills, xp: p.xp, krc: p.krc, extracted: true, survived: true, outcomeMode: outcome.mode, zone: this.extraction.zone });
       } else if (this.extraction.resolved && !this.over && (this.spectate || p.alive)) {
         this.over = true;
-        const extracted = [p, ...this.bots].filter((a) => a.extractedOut)
-          .sort((a, b) => b.kills - a.kills);
+        const byId = new Map([p, ...this.bots].map((a) => [a.id, a]));
+        const winners = outcome.winnerIds.map((id) => byId.get(id)).filter(Boolean);
+        if (playerWon) {
+          this.emit('victory', { kills: p.kills, xp: p.xp, krc: p.krc, extracted: true, survived: true, outcomeMode: outcome.mode, zone: this.extraction.zone });
+        }
         this.emit('matchEnd', {
           reason: p.alive && !p.extractedOut ? 'extraction_failed' : 'extraction_complete',
           trigger: this.extraction.reason,
-          winner: extracted[0]?.name ?? null,
-          extracted: extracted.map((a) => a.name),
-          placement: p.alive ? extracted.length + 1 : (this.placement ?? aliveAfter + 1),
+          outcomeMode: outcome.mode,
+          survived: !!p.extractedOut,
+          winner: winners[0]?.name ?? null,
+          winners: winners.map((a) => a.name),
+          extracted: outcome.survivorIds.map((id) => byId.get(id)?.name).filter(Boolean),
+          placement: playerWon ? outcome.winnerIds.indexOf(p.id) + 1
+            : p.extractedOut ? outcome.winnerIds.length + 1
+              : p.alive ? outcome.survivorIds.length + 1 : (this.placement ?? aliveAfter + 1),
           kills: p.kills, xp: p.xp, krc: p.krc,
         });
       }
