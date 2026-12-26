@@ -27,7 +27,15 @@ UnrealEditor-Cmd.exe KhaaosRun.uproject -run=pythonscript -script=scripts/ue5/va
 ```
 
 O validador gera `Saved/NaturalLocomotionAnimGraphValidation_report.json` e
-falha se os AnimBPs, BlendSpaces ou propriedades esperadas não existirem.
+falha se os AnimBPs, BlendSpaces ou propriedades esperadas não existirem. Ele
+percorre os seis registros do manifesto em uma única execução. Quando o build
+do UE5.8 expõe `BlueprintEditorLibrary.get_all_graphs/get_all_nodes`, também
+inspeciona os nós `BlendSpace Player`, o asset selecionado e os pinos X/Y. Se
+a API de grafos não estiver exposta, o relatório registra
+`graph_requires_manual_confirmation` em vez de declarar um wiring inexistente.
+
+O script não cria, move ou reescreve nós. Isso evita corromper AnimBPs binários
+quando a API Python do Editor variar entre builds.
 
 ## Aplicação no AnimGraph
 
