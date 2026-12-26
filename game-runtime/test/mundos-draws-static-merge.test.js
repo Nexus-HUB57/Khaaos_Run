@@ -75,10 +75,13 @@ const BASELINE = {
     medium: { draws: 1754, tris: 345632, savedMin: 320 },
     high: { draws: 1826, tris: 411873, savedMin: 330 },
   },
+  // Remedido 2026-12-26: builder bones é compartilhado com Arukheea —
+  // os micro-segmentos do fallback ossada (financiamento do teto Low
+  // da coroa, abaixo) também enxugam Ckesalth (−128/−160/−176 tris).
   Ckesalth: {
-    low: { draws: 1576, tris: 110605, savedMin: 460 },
-    medium: { draws: 1644, tris: 134733, savedMin: 460 },
-    high: { draws: 1679, tris: 145123, savedMin: 460 },
+    low: { draws: 1576, tris: 110477, savedMin: 460 },
+    medium: { draws: 1644, tris: 134573, savedMin: 460 },
+    high: { draws: 1679, tris: 144947, savedMin: 460 },
   },
   // Remedido 2026-12-26 (coroa de palmeira densa, veredito Lucas "coroa
   // rala"): 9→16 frondes com folíolos maiores e ráquis em faixa única
