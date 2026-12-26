@@ -16,7 +16,7 @@ Os 12 slots musicais usam 16 arquivos `.mp3` (Ledger of Fire serve Bankhaaos e G
 | Ring final | `final-the-dragon-remembers.mp3` | The Dragon Remembers |
 | Vitória | `victory-you-came-back-when-i-won.mp3` | You Came Back When I Won |
 
-Formato: MP3 estéreo, 44,1 kHz. As faixas de slots simples repetem em loop. Nos mundos, o player reproduz a sequência em ordem e recomeça da abertura enquanto o slot estiver ativo. As passagens completas duram de 4:00,300 (Ckesalth) a 7:30,638 (Priadus), abaixo do limite de 10 minutos informado para o Ring.
+Formato: MP3 estéreo, 44,1 kHz. As faixas de slots simples repetem em loop. Nos mundos, o player reproduz a sequência em ordem e recomeça da abertura enquanto o slot estiver ativo. As passagens completas duram de 4:00,300 (Ckesalth) a 7:30,638 (Priadus), dentro dos 9 minutos de ring de 7 min + resgate de 2 min (Priadus atravessa o fecho do ring).
 
 Se uma faixa da sequência estiver ausente ou falhar ao carregar, o motor pula para a próxima (sem silêncio e sem retentativa na sessão); o slot só fica `unavailable` se todas as faixas falharem, e o jogo segue normalmente. **Pendente:** pousar os quatro arquivos Single 1 demo v1 — hashes, tamanhos e durações registrados nos manifestos `*-official-single-sequence.json` deste diretório; ao pousarem, cada um assume a abertura do seu mundo (troca de uma linha na tabela de `worldMusic.js`). As faixas legadas `priadus-the-dragon-sleeps.mp3` e `train-no-one-saved-me-a-seat.mp3` (Zu até 2026-12-25) são preservadas, mas não fazem parte da playlist ativa.
 
