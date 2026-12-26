@@ -107,8 +107,8 @@ export class MatchRoom {
     if (this.state !== ROOM_STATES.IN_PROGRESS) return;
     this.sim.tick++;
     this.sim.time = Math.max(0, this.sim.time - dt);
-    if (this.sim.time < 480) this.sim.ring.radius = Math.max(this.sim.ring.target, this.sim.ring.radius - dt * 0.42);
-    const pulse = Math.floor((600 - this.sim.time) / 40) + 1;
+    if (this.sim.time < 315) this.sim.ring.radius = Math.max(this.sim.ring.target, this.sim.ring.radius - dt * 0.42);
+    const pulse = Math.floor((420 - this.sim.time) / 84) + 1;
     if (pulse !== this.sim.ring.pulse) {
       this.sim.ring.pulse = pulse;
       this.sim.ring.target = Math.max(110, 430 - pulse * 38);
