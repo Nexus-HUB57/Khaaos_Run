@@ -27,7 +27,8 @@ import { GEAR_LIMITS, GEAR_NAMES, GEAR_ARMOR_BONUS, gearFromArmor, deathBoxConte
 // Fase 30/31/32 — anexos generalizados, skins míticas por arma e raridade dos anexos
 import { attachmentStats, mythicStageFromKills, MYTHIC_STAGE_NAMES, ATTACHMENTS, mythicSkinFor, attachmentRarityFor } from './attachments3d.js';
 import { ZU_TRAIN, COMBAT_UNLOCK_MS, LAST_WAGON_STOP_MS, zuTrainPhase, doorWindowOpen, wagonOfIndex, wagonSeatOfIndex, wagonStopMs, wagonJumpWindowOpen, trainRoute, safeJumpPose, platformSlotPose, seedHashOf, faceCenterYaw, ZU_ACCIDENTS } from '../shared/zuTrain.js'; // Task 53/68 — protocolo oficial de entrada ZU (vagões + salto controlado + escudo)
-import { drawZuEvent, zuCounterplayFor, zuCounterplayWindowOpen, zuEventDamageFor } from '../shared/zuInterior.js'; // Fase 9a — evento aleatório do Zu por ring (sorteio determinístico da seed)
+import { zuCounterplayFor, zuCounterplayWindowOpen, zuEventDamageFor } from '../shared/zuInterior.js'; // Fase 9a — compatibilidade visual/counterplay
+import { createZuOccurrencePlan, eventForZuOccurrence, transitionZuOccurrence } from '../shared/zuOccurrenceOrchestrator.js';
 import { ZU_CONVOY, LAST_TRUCK_STOP_MS, truckOfIndex, truckSeatOfIndex, truckStopMs, truckJumpWindowOpen, convoyDoorWindowOpen, safeConvoyJumpPose, convoySlotPose, convoyEventOf, ZU_CONVOY_ACCIDENTS } from '../shared/zuConvoy.js'; // Comboio de caminhões de guerra do Zu (Ckesalth/Arukheea) — mesmo protocolo do trem, outro veículo
 import { ZU_ARMORY, armoryLootInstances, armoryActivate } from '../shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL na chegada
 import { scheduleFor, phaseStateAt, centerDrift, linearScaleFor, arenaRingStartFor } from './safeZone.js';
@@ -1148,7 +1149,7 @@ export class KhaaosSim3D {
     // Fase 9a — EVENTO ALEATÓRIO DO ZU por ring: sorteado no start() a partir
     // da seed (drawZuEvent — determinístico); warn/fired idempotentes; dotT =
     // segundos restantes do DoT do incêndio (só a bordo).
-    this.zuEvent = null; this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
+    this.zuEvent = null; this.zuOccurrencePlan = null; this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
     this.combatLockedUntil = 0; this.combatUnlockedAnnounced = false;
     this.spawnProtectT = 0; // Reteste 08-12 — janela de proteção de spawn (s de jogo desde o desbloqueio)
     this.airdrop = !!airdrop; // Compatibilidade explícita; ingresso aéreo legado desativado por padrão.
@@ -1476,7 +1477,8 @@ export class KhaaosSim3D {
         this.lastWagonArrived = -1;
         // Fase 9a — sorteio do EVENTO DO ZU deste ring (seed determinística —
         // cliente e autoridade chegam ao MESMO evento sem trocar mensagem).
-        this.zuEvent = drawZuEvent(this.seed);
+        this.zuOccurrencePlan = createZuOccurrencePlan({ seed: this.seed, worldId: this.scenario.id, vehicle: 'train', arrivalAtMs: ZU_TRAIN.ARRIVAL_MS });
+        this.zuEvent = eventForZuOccurrence(this.zuOccurrencePlan);
         this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
       } else if (this.zuIngress.mode === 'convoy') {
         // Comboio de caminhões de guerra (Ckesalth/Arukheea): o MESMO
@@ -1503,7 +1505,8 @@ export class KhaaosSim3D {
         this.lastWagonArrived = -1;
         // Fase 9a — evento do ring com os TEXTOS do comboio (mesmo sorteio
         // determinístico do trem — convoyEventOf só troca a encenação).
-        this.zuEvent = convoyEventOf(this.seed);
+        this.zuOccurrencePlan = createZuOccurrencePlan({ seed: this.seed, worldId: this.scenario.id, vehicle: 'truck', arrivalAtMs: ZU_CONVOY.ARRIVAL_MS });
+        this.zuEvent = eventForZuOccurrence(this.zuOccurrencePlan);
         this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
       }
       this.emit('zuIngress', {
@@ -3463,6 +3466,7 @@ export class KhaaosSim3D {
     // sozinho (100 VL de partida), nunca trava portas/salto/desembarque/
     // combate — o jogador joga normalmente depois do evento. Idempotente.
     const ev = this.zuEvent;
+    if (this.zuOccurrencePlan) this.zuOccurrencePlan = transitionZuOccurrence(this.zuOccurrencePlan, elapsedMs);
     if (ev) {
       if (!this.zuEventWarned && elapsedMs >= ev.warnAtMs) {
         this.zuEventWarned = true;
@@ -3585,6 +3589,7 @@ export class KhaaosSim3D {
         shieldS: Math.round((this.player.zuShieldT ?? 0) * 10) / 10,
         // Fase 9a — evento sorteado deste ring (autoridade online lê daqui)
         zuEvent: this.zuEvent ?? null,
+        zuOccurrencePlan: this.zuOccurrencePlan ?? null,
       } : null,
       survival: { type: this.scenario.survival?.type ?? null, active: this.quantumActive || this.tsunamiActive || this.sporeActive || this.smokeActive, remaining: this.quantumRemaining || this.tsunamiRemaining || this.sporeRemaining || this.smokeRemaining, anchors: this.world.quantumAnchors ?? [] },
       ring: { ...this.ring }, extraction: this.extraction ? structuredClone(this.extraction) : null, player: structuredClone(this.player),
