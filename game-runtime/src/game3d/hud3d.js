@@ -9,7 +9,7 @@ import { RateLimiter } from './perf3d.js'; // Fase 35 — throttle do minimapa (
 import { hudAuraFor, shiftAuraHex, weaponIconVars, crosshairVars, killfeedVars, damageVars, seasonIndexFor, minimapTintFor } from './aura3d.js'; // F36-39 — aura sazonal do HUD + ícone + mira + killfeed/dano + minimapa
 import { tacticalProject, tacticalScale, tacticalMarkers, tacticalWorldFor } from './tacticalmap3d.js'; // F40 — mapa tático em tela cheia; Fase 12 — janela por mundo
 import { POSTURE_LABEL } from './touchControls3d.js';
-import { extractionZoneFor, rescueAlertAt } from './extraction3d.js'; // área de extração marcada com KR (Lucas 2026-12-18)
+import { extractionZoneFor, rescueAlertAt, rescueCountdownWarningAt } from './extraction3d.js'; // área de extração marcada com KR (Lucas 2026-12-18)
 import { resolveScenario } from './scenarios.js'; // comandos mobile: rótulo do botão único de postura
 import { drawKrOfficialEmblem } from './krEmblemOfficial.js'; // emblema oficial (nunca texto KR)
 
@@ -1169,8 +1169,18 @@ export class HUD {
   // online anunciam igual, uma vez por partida, sem bloquear toque.
   #updateRescueAlert(ext) {
     const el = $('#rescueAlert');
+    const warning = rescueCountdownWarningAt(ext?.remaining);
+    const flash = $('#rescueCountdownFlash');
+    if (flash) flash.classList.toggle('active', warning.flash);
+    if (this._rescueSirenOn !== warning.siren) {
+      this._rescueSirenOn = warning.siren;
+      this.audio?.rescueSiren?.(warning.siren);
+    }
     if (!el) return;
-    const alert = ext ? rescueAlertAt((ext.total ?? 150) - ext.remaining) : null;
+    const countdownAlert = warning.flash
+      ? { id: warning.siren ? 'rescue-final-10' : 'rescue-final-30', text: warning.siren ? 'Resgate fecha em 10 segundos' : 'Resgate fecha em 30 segundos' }
+      : null;
+    const alert = countdownAlert ?? (ext ? rescueAlertAt((ext.total ?? 120) - ext.remaining) : null);
     if (!alert) {
       if (!el.classList.contains('hidden')) el.classList.add('hidden');
       this._rescueAlertId = null;
