@@ -15,9 +15,10 @@
 // Regras:
 // - Gatilho: relógio da partida zerado OU resta 1 sobrevivente em campo.
 //   A partida NÃO encerra: abre a fase de EXTRAÇÃO.
-// - Janela justa: 150 s. A 5,2 m/s (velocidade base) são 780 m de travessia
-//   — cobre o pior caso (sobrevivente único longe do círculo final) sem
-//   virar espera; quem já está no círculo final só precisa do canal.
+// - Janela de resgate: 120 s (Lucas, 2026-12-26: ring de 7 min fecha e
+//   abre a contagem de 2 min). Vale em TODOS os mundos — sobrevivência/
+//   resgate não é exclusivo dos primeiros; em Arukheea o fluxo reverte
+//   para o Pátio da Prisão (Apache do resgate é frente separada #704).
 // - Chegada: dentro do pátio (raio 16 m no centro do círculo final) o
 //   drone desce e retira o operativo num canal de 4 s parado no pátio
 //   (sair do pátio decai o progresso, não zera de uma vez). Caído (DBNO)
@@ -28,7 +29,7 @@
 import { arenaRadiusFor, PHASE_COUNT } from './safeZone.js';
 
 export const EXTRACTION = Object.freeze({
-  windowSeconds: 150,   // janela da fase (travessia + canal, ver acima)
+  windowSeconds: 120,   // janela da fase (travessia + canal, ver acima)
   channelSeconds: 4,    // drone desce, engata e sobe com o operativo
   padRadius: 16,        // pátio de extração no centro do círculo final (m)
   decayPerSecond: 0.5,  // progresso do canal decai fora do pátio (×dt)
@@ -99,6 +100,7 @@ export function createExtractionState(scenario, reason) {
     remaining: EXTRACTION.windowSeconds,
     total: EXTRACTION.windowSeconds,
     channelSeconds: EXTRACTION.channelSeconds,
+    outcomeMode: extractionOutcomeModeFor(scenario?.id),
     extractedIds: [],
     failedIds: [],
   };
@@ -112,6 +114,25 @@ export function createExtractionState(scenario, reason) {
 // 5 s). Decisão PURA sobre o tempo decorrido da fase: HUD offline e
 // online leem o mesmo estado de extração (total − remaining), nenhuma
 // segunda cópia da regra no cliente.
+export const RESCUE_COUNTDOWN = Object.freeze({
+  flashFromSeconds: 30,
+  sirenFromSeconds: 10,
+  flashOpacity: 0.25,
+  flashPeriodSeconds: 3,
+});
+
+/** Alerta puro da contagem final do resgate (HUD offline/online). */
+export function rescueCountdownWarningAt(remainingSeconds) {
+  const remaining = Number.isFinite(remainingSeconds) ? remainingSeconds : Infinity;
+  const active = remaining > 0 && remaining <= RESCUE_COUNTDOWN.flashFromSeconds;
+  return Object.freeze({
+    flash: active,
+    siren: remaining > 0 && remaining <= RESCUE_COUNTDOWN.sirenFromSeconds,
+    opacity: RESCUE_COUNTDOWN.flashOpacity,
+    periodSeconds: RESCUE_COUNTDOWN.flashPeriodSeconds,
+  });
+}
+
 export const RESCUE_ALERT = Object.freeze({
   firstText: 'Vá até o Ponto de Resgate',
   secondText: 'O Ponto de Resgate está marcado com KR no Mapa',
@@ -131,6 +152,37 @@ export function rescueAlertAt(elapsedSeconds) {
     return { id: 'map', text: RESCUE_ALERT.secondText };
   }
   return null;
+}
+
+export const ARUKHEEA_WINNER_LIMIT = 4; // um esquadrão: os melhores sobreviventes
+
+/**
+ * Cânone de vitória (Lucas, 2026-12-26, corrigindo a leitura invertida):
+ * - primeiros mundos: basta sobreviver e ser resgatado a tempo;
+ * - Arukheea: sobreviver/resgatar NÃO basta — vencem só os melhores
+ *   sobreviventes entre os resgatados. Os demais sobrevivem sem vitória.
+ */
+export function extractionOutcomeModeFor(worldId) {
+  return worldId === 'Arukheea' ? 'best_survivors' : 'survive';
+}
+
+export function extractionOutcomeFor(worldId, actors = [], extractedIds = null) {
+  const extracted = (actors ?? []).filter((a) => a?.extractedOut);
+  const survivorIds = extracted.map((a) => a.id);
+  const mode = extractionOutcomeModeFor(worldId);
+  if (mode === 'survive') return Object.freeze({ mode, survivorIds, winnerIds: [...survivorIds] });
+  const order = new Map((extractedIds ?? survivorIds).map((id, i) => [id, i]));
+  const ranked = [...extracted].sort((a, b) =>
+    (b.kills ?? 0) - (a.kills ?? 0)
+    || (b.xp ?? 0) - (a.xp ?? 0)
+    || ((b.life ?? 0) + (b.armor ?? 0)) - ((a.life ?? 0) + (a.armor ?? 0))
+    || (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)
+    || String(a.id).localeCompare(String(b.id)));
+  return Object.freeze({
+    mode,
+    survivorIds,
+    winnerIds: ranked.slice(0, ARUKHEEA_WINNER_LIMIT).map((a) => a.id),
+  });
 }
 
 /** Sobrevivente ainda em campo: vivo e não retirado pelo drone. */
@@ -207,7 +259,7 @@ export function stepExtraction(state, actors, dt) {
  * - lift (55–100%): cabo TAUTO de ~5,6 m, operativo sobe pendurado até
  *   10 m com balanço de pêndulo e atraso de peso; drone sobe junto,
  *   mantendo a distância — nunca colado na cabeça dele.
- * Regras intactas: janela 150 s, canal 4 s, pátio 16 m.
+ * Regras: janela de resgate 120 s, canal 4 s, pátio 16 m.
  */
 export const EXTRACTION_DRONE = Object.freeze({
   hoverY: 7.2,        // altura de pairagem sobre o operativo (m)
