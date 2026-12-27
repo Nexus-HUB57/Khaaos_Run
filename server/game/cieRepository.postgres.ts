@@ -402,9 +402,20 @@ export class CiePostgresRepository {
     const id = nonEmpty(eventId, "CIE_EVENT_ID_REQUIRED");
     const room = nonEmpty(roomId, "CIE_ROOM_ID_REQUIRED");
     if (room.length > 128) throw new RangeError("CIE_ROOM_ID_TOO_LONG");
-    const updated = await this.database.update(cieEvents).set({ status: "IN_PROGRESS", roomId: room, updatedAt: new Date() })
-      .where(and(eq(cieEvents.id, id), eq(cieEvents.status, "LOCKED"))).returning({ id: cieEvents.id });
-    return updated.length === 1;
+    return this.database.transaction(async (tx) => {
+      const [event] = await tx.select({ status: cieEvents.status, roomId: cieEvents.roomId })
+        .from(cieEvents).where(eq(cieEvents.id, id)).for("update").limit(1);
+      if (!event) throw new Error("CIE_EVENT_NOT_FOUND");
+      if (event.status === "IN_PROGRESS") {
+        if (event.roomId !== room) throw new Error("CIE_EVENT_ROOM_IDEMPOTENCY_CONFLICT");
+        return true;
+      }
+      if (event.status !== "LOCKED" || (event.roomId !== null && event.roomId !== room)) return false;
+      const [updated] = await tx.update(cieEvents).set({ status: "IN_PROGRESS", roomId: room, updatedAt: new Date() })
+        .where(and(eq(cieEvents.id, id), eq(cieEvents.status, "LOCKED"))).returning({ id: cieEvents.id });
+      if (!updated) throw new Error("CIE_EVENT_START_UPDATE_CONFLICT");
+      return true;
+    });
   }
 
   /** Atomically persist CIE results, active-survivor risk, and one-time return claims. */
