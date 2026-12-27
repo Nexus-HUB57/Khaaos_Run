@@ -24,7 +24,7 @@ import { createHash } from "node:crypto";
  */
 
 export const WAR_PROTOCOL = Object.freeze({
-  version: "1.0.0",
+  version: "1.1.0",
   state: "gated_test_only",
   eligibleTarget: 1_000_000,
   warStartDelayHours: 72,
@@ -198,7 +198,9 @@ export type WarMilestoneType =
   | "MANUAL_DO_ZHEERS"
   | "BARBURHEN_MANUSCRIPT"
   | "WAITLIST_OPENS"
-  | "WAR_STARTS";
+  | "WAR_STARTS"
+  | "CKESALTH_WAITLIST_OPENS"
+  | "CKESALTH_STARTS";
 
 export interface WarMilestone {
   type: WarMilestoneType;
@@ -374,4 +376,138 @@ export function evaluateDeserterReturn(input: {
     return { chargeAllowed: false, reason: "LIVE_COMPLIANCE_DISABLED", ...fees };
   }
   return { chargeAllowed: true, reason: "OK", ...fees };
+}
+
+/**
+ * Fluxo de Ckesalth — cânone de Lucas (2026-12-27), inteiro teor em
+ * `Docs/guerra/Fluxo_Ckesalth_v1.md`. Spec pura gated: nenhum cronograma ao
+ * vivo, lista em produção, vídeo/áudio do King/Embaixadora, baú ou Card A
+ * nasce daqui. O fluxo de Arukheea segue pendente de Lucas.
+ */
+export const CKESALTH_FLOW = Object.freeze({
+  state: "gated_spec_only",
+  canonDate: "2026-12-27",
+  startsAfterPriadusLastRingMinutes: 30,
+  scheduleScreenFlashSeconds: 2,
+  kingMessageEveryMinutes: 3,
+  kingLiveActionReady: false,
+  waitlistOpensMinutesBeforeStart: 4,
+  waitlistIncursions: 3,
+  waitlistCapacity: 300,
+  ringCapacity: 100,
+  tourRingOrdinal: 4,
+  tourHost: "EMBAIXADORA",
+  tourSparedBy: "MARECHAL",
+  tourBattle: false,
+  exclusiveChestLevel: 5,
+  chestQualifiesLevel: 5,
+  chestUsableNextIncursion: true,
+  cardAQualifiesForArukheea: true,
+  cardAMinimumCkesalthRings: 1,
+  productionEnabled: false,
+});
+
+export interface CkesalthSchedule {
+  seasonId: string;
+  protocolVersion: string;
+  priadusLastRingEndsAt: string;
+  startsAt: string;
+  waitlistOpensAt: string;
+  milestones: WarMilestone[];
+}
+
+/** Cronograma de Ckesalth: início 30 min após o último Ring de Priadus;
+ * Lista de Espera das 3 primeiras incursões abre faltando 4 min. */
+export function createCkesalthSchedule(input: {
+  seasonId: string;
+  priadusLastRingEndsAt: string;
+}): CkesalthSchedule {
+  const priadusEndMs = parseTime(input.priadusLastRingEndsAt, "INVALID_PRIADUS_END_TIME");
+  const startsMs = priadusEndMs + CKESALTH_FLOW.startsAfterPriadusLastRingMinutes * 60 * 1000;
+  const waitlistMs = startsMs - CKESALTH_FLOW.waitlistOpensMinutesBeforeStart * 60 * 1000;
+  const at = (ms: number) => new Date(ms).toISOString();
+  return {
+    seasonId: input.seasonId,
+    protocolVersion: WAR_PROTOCOL.version,
+    priadusLastRingEndsAt: at(priadusEndMs),
+    startsAt: at(startsMs),
+    waitlistOpensAt: at(waitlistMs),
+    milestones: [
+      {
+        type: "CKESALTH_WAITLIST_OPENS",
+        scheduledAt: at(waitlistMs),
+        idempotencyKey: `${input.seasonId}:CKESALTH_WAITLIST_OPENS`,
+      },
+      {
+        type: "CKESALTH_STARTS",
+        scheduledAt: at(startsMs),
+        idempotencyKey: `${input.seasonId}:CKESALTH_STARTS`,
+      },
+    ],
+  };
+}
+
+export interface CkesalthAssignment {
+  accountId: string;
+  ringOrdinal: number;
+  kind: "WAITLIST_BATTLE" | "MIO_BATTLE" | "TOUR";
+  exclusiveChestLevel: number | null;
+  qualifiesLevel: number | null;
+  cardA: boolean;
+  qualifiedForArukheea: boolean;
+}
+
+/**
+ * Atribuição por ordem de chegada (servidor é a autoridade da ordem):
+ * 300 primeiros = Lista de Espera dos Rings 1–3; demais = MIO 100/Ring.
+ * O 4º Ring é tour sem batalha: Baú Exclusivo nível 5, qualificação nível 5
+ * e Card A com vaga em Arukheea. Conta duplicada ocupa uma vaga só.
+ */
+export function assignCkesalthRings(
+  registrationsInArrivalOrder: readonly string[],
+): CkesalthAssignment[] {
+  const seen = new Set<string>();
+  const assignments: CkesalthAssignment[] = [];
+  for (const accountId of registrationsInArrivalOrder) {
+    if (seen.has(accountId)) continue;
+    seen.add(accountId);
+    const seat = assignments.length;
+    const ringOrdinal = Math.floor(seat / CKESALTH_FLOW.ringCapacity) + 1;
+    const isTour = ringOrdinal === CKESALTH_FLOW.tourRingOrdinal;
+    assignments.push({
+      accountId,
+      ringOrdinal,
+      kind: isTour ? "TOUR" : seat < CKESALTH_FLOW.waitlistCapacity ? "WAITLIST_BATTLE" : "MIO_BATTLE",
+      exclusiveChestLevel: isTour ? CKESALTH_FLOW.exclusiveChestLevel : null,
+      qualifiesLevel: isTour ? CKESALTH_FLOW.chestQualifiesLevel : null,
+      cardA: isTour,
+      qualifiedForArukheea: isTour,
+    });
+  }
+  return assignments;
+}
+
+/**
+ * Avanço Ckesalth → Arukheea: mínimo de 3 Rings reais, OU Card A do tour do
+ * 4º Ring, que qualifica mesmo com apenas 1 Ring (exceção expressa de
+ * Lucas). Sem um dos dois, não avança; deserção segue `evaluateWorldObligation`.
+ */
+export function evaluateCkesalthAdvancement(input: {
+  realParticipations: number;
+  hasCardA?: boolean;
+}): {
+  qualifiedForArukheea: boolean;
+  reason: "MINIMUM_3_RINGS" | "CARD_A" | "NOT_QUALIFIED";
+} {
+  const done =
+    Number.isSafeInteger(input.realParticipations) && input.realParticipations > 0
+      ? input.realParticipations
+      : 0;
+  if (done >= WAR_PROTOCOL.worldMinimums.Ckesalth) {
+    return { qualifiedForArukheea: true, reason: "MINIMUM_3_RINGS" };
+  }
+  if (input.hasCardA === true && done >= CKESALTH_FLOW.cardAMinimumCkesalthRings) {
+    return { qualifiedForArukheea: true, reason: "CARD_A" };
+  }
+  return { qualifiedForArukheea: false, reason: "NOT_QUALIFIED" };
 }
