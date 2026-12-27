@@ -181,6 +181,9 @@ test('server 3D: MP-ZEX-08 cancela canal na desconexão e preserva resume', asyn
 
     const room = app.rooms.get(foundA.roomId);
     assert.ok(room?.is3d);
+    const authenticatedSubA = app.clients.get(foundA.id)?.identity?.sub;
+    assert.ok(authenticatedSubA, 'o servidor deve derivar um sub da sessão autenticada');
+    assert.equal(room.authenticatedUserIds.get(foundA.id), authenticatedSubA);
     a.ws.send(JSON.stringify({ type: 'start', entry: 'belt' }));
     await waitFor(() => a.state.snapshots.find((snapshot) => snapshot.state === 'IN_PROGRESS'));
     const actorA = room.humans.get(foundA.id), actorB = room.humans.get(foundB.id);
@@ -206,6 +209,7 @@ test('server 3D: MP-ZEX-08 cancela canal na desconexão e preserva resume', asyn
     a.ws.terminate();
     await waitFor(() => a.state.closed !== null);
     await waitFor(() => actorA.zexChannel === null && terminal.channelerId === null, 1000);
+    assert.equal(room.authenticatedUserIds.get(foundA.id), authenticatedSubA, 'disconnect remove o transporte, não o vínculo do roster');
     assert.equal(terminal.active, true, 'desconectar não consome o terminal');
     assert.equal(actorA.extracted, 0);
     assert.equal(actorA.xp, xpBefore, 'desconectar não concede XP');
@@ -221,6 +225,7 @@ test('server 3D: MP-ZEX-08 cancela canal na desconexão e preserva resume', asyn
     await new Promise((resolve, reject) => { resumed.ws.once('open', resolve); resumed.ws.once('error', reject); });
     const resumedMessage = await waitFor(() => resumed.state.messages.find((m) => m.type === 'resumed'));
     assert.equal(resumedMessage.id, foundA.id);
+    assert.equal(room.authenticatedUserIds.get(foundA.id), authenticatedSubA, 'resume preserva o mesmo vínculo autenticado');
     assert.equal(resumedMessage.roomId, foundA.roomId);
     assert.equal(resumedMessage.snapshot.player.zexChannel, null);
     assert.equal(resumedMessage.snapshot.terminals.find((t) => t.id === terminal.id).channeling, true);
