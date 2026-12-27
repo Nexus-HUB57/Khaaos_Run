@@ -200,7 +200,7 @@ function sharedMaterials(scenarioId = null, q = {}) {
     burnt: ST('#26221e', { rough: .95, flat: true }),          // madeira/metal carbonizados
     ash: ST('#4a4642', { rough: .98, flat: true }),            // cinza de Barburhen
     bone: ckesalth || arukheea
-      ? (() => { const m = ST(ckesalth ? '#d8cbb0' : '#c9bda2', { rough: .92, flat: true }); m.bumpMap = surfaceGrainTexture(11); m.bumpScale = .45; return m; })()
+      ? (() => { const m = ST(ckesalth ? '#d8cbb0' : '#b3a284', { rough: 1, flat: true }); m.bumpMap = surfaceGrainTexture(11); m.bumpScale = .85; return m; })() // Lucas 2026-12-26: osso branqueado liso lia Roblox — tom envelhecido + grão forte
       : ST('#d8d0bc', { rough: .85, flat: true }),           // marfim de osso (W3/W4: branqueado, com grão)
     oil: new THREE.MeshStandardMaterial({
       color: '#0c0e10', roughness: .16, metalness: .45,        // óleo negro espelhado
@@ -992,19 +992,20 @@ const BUILDERS = {
   },
   bones(m) {
     const g = new THREE.Group();
-    const rib = new THREE.Mesh(new THREE.TorusGeometry(.34, .045, 2, 6, Math.PI), m.bone); // W4 tris: toro enxuto (densidade 92 sem estourar o teto Low)
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(.34, .045, 5, 12, Math.PI), m.bone); // fallback legível enquanto GLB carrega (Lucas: Roblox)
     rib.position.y = .18; rib.rotation.y = .4; rib.castShadow = true;
-    const skull = new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .26), m.bone);
+    const skull = new THREE.Mesh(new THREE.SphereGeometry(.17, 7, 5), m.bone);
+    skull.scale.set(1.35, .78, .9);
     skull.position.set(.65, .11, .2); skull.rotation.y = .8; skull.castShadow = true;
-    const femur = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .8, 4, 1, true), m.bone);
+    const femur = new THREE.Mesh(new THREE.CylinderGeometry(.05, .065, .8, 7, 1, true), m.bone);
     femur.rotation.z = Math.PI / 2; femur.rotation.y = -.6; femur.position.set(-.4, .06, -.25);
     g.add(rib, skull, femur);
     // segunda costela menor + fileira de vértebras semi-enterradas
-    const rib2 = new THREE.Mesh(new THREE.TorusGeometry(.26, .038, 2, 6, Math.PI), m.bone);
+    const rib2 = new THREE.Mesh(new THREE.TorusGeometry(.26, .038, 5, 11, Math.PI), m.bone);
     rib2.position.set(.3, .14, -.18); rib2.rotation.y = .9; rib2.castShadow = true;
     g.add(rib2);
     for (let i = 0; i < 4; i++) {
-      const vert = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .09, 4, 1, true), m.bone);
+      const vert = new THREE.Mesh(new THREE.CylinderGeometry(.07, .085, .09, 7, 1, true), m.bone);
       vert.position.set(-.15 + i * .17, .045, .42 - i * .05);
       vert.rotation.set(.4, i * .7, .2);
       g.add(vert);
@@ -1174,7 +1175,7 @@ const BUILDERS = {
     const boneParts = [];
     const ribSeg = (radius, tube, arc, sink) => {
       const parts = [];
-      const SEGS = 4;
+      const SEGS = 7; // curva legível no fallback (Lucas 2026-12-26: Roblox)
       for (let i = 0; i < SEGS; i++) {
         const t0 = i / SEGS, t1 = (i + 1) / SEGS;
         const a0 = Math.PI * (1 - t0 * arc), a1 = Math.PI * (1 - t1 * arc);
@@ -1182,7 +1183,7 @@ const BUILDERS = {
         const p1 = [Math.cos(a1) * radius, Math.sin(a1) * radius - sink, 0];
         const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) * 1.12;
         const taper = 1 - Math.abs(t0 - .5) * .9; // grosso no meio, fino nas pontas
-        const seg = new THREE.CylinderGeometry(tube * taper * .82, tube * taper, len, 4, 1, true);
+        const seg = new THREE.CylinderGeometry(tube * taper * .82, tube * taper, len, 7, 1, true);
         seg.rotateZ(Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) - Math.PI / 2);
         seg.translate((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, 0);
         parts.push(seg);
@@ -2301,10 +2302,11 @@ export function applyOssadaGlbs(slots) {
     const { type, index } = slot.userData.ossada ?? {};
     const name = ossadaModelFor(type, index);
     if (!name || !OSSADA_MODELS.includes(name)) return Promise.resolve();
-    // LOD da cadeia forjada (mesmo fetch do clone): carcaça-assinatura em
-    // LOD1, osso solto em LOD2 — 32 ossadas em LOD0 custariam ~57k tris
-    // no G100; a cadeia corta isso pela metade sem perder a silhueta.
-    const lodPick = type === 'whaleribs' ? 1 : 2;
+    // LOD da cadeia forjada (mesmo fetch do clone): Lucas 2026-12-26
+    // reprovou a leitura (\"tipo Roblox\") — carcaça-assinatura em LOD0 e
+    // osso solto em LOD1. Custo medido na guarda de orçamento; preload
+    // no initWorld tira o fallback da frente do jogador.
+    const lodPick = type === 'whaleribs' ? 0 : 1;
     return loadGltfLods(name).then(async (lods) => {
       let clone = null;
       const lod = lods?.[Math.min(lodPick, lods.length - 1)];
@@ -2595,6 +2597,10 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
       holder.name = 'arukheea-ossada-slot';
       holder.userData.noMerge = true;
       holder.userData.ossada = { type: item.type, index: ossadaSlots.length, applied: null };
+      // fallback na MESMA escala-alvo do GLB: sem isso o procedural
+      // nascia miniatura (bones ~1,3 m vs alvo 2,6–4,6 m) e lia brinquedo
+      // durante o carregamento lento no G100.
+      g.scale.setScalar(item.type === 'whaleribs' ? 1.7 : 2.4);
       holder.add(g);
       ossadaSlots.push(holder);
       g = holder;
