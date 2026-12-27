@@ -18,8 +18,7 @@ on:
         type: boolean
 
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 env:
   REGISTRY: ghcr.io
@@ -35,74 +34,155 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
 
       - name: Determine version
         id: version
+        env:
+          RELEASE_INPUT_VERSION: ${{ github.event.inputs.version }}
+          RELEASE_REF: ${{ github.ref }}
+          RELEASE_REF_NAME: ${{ github.ref_name }}
         run: |
-          if [ -n "${{ github.event.inputs.version }}" ]; then
-            VERSION="${{ github.event.inputs.version }}"
-          elif [[ "${{ github.ref }}" == refs/tags/v* ]]; then
-            VERSION="${{ github.ref_name }}"
+          VERSION_RE='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+
+          if [[ -n "$RELEASE_INPUT_VERSION" ]]; then
+            VERSION="$RELEASE_INPUT_VERSION"
+            if [[ ! "$VERSION" =~ $VERSION_RE ]]; then
+              echo "Invalid dispatch version; expected strict SemVer (for example 0.5.0 or 0.5.0-rc.1)." >&2
+              exit 1
+            fi
+          elif [[ "$RELEASE_REF" == refs/tags/* ]]; then
+            if [[ "$RELEASE_REF_NAME" != v* ]]; then
+              echo "Release tags must start with v." >&2
+              exit 1
+            fi
+            VERSION="${RELEASE_REF_NAME#v}"
+            if [[ ! "$VERSION" =~ $VERSION_RE ]]; then
+              echo "Invalid release tag version; expected v-prefixed strict SemVer." >&2
+              exit 1
+            fi
           else
-            # Auto-increment patch from package.json
-            CURRENT=$(jq -r '.version' package.json 2>/dev/null || echo "0.0.0")
+            # Auto-increment patch from package.json after validating its numeric core.
+            CURRENT="$(jq -r '.version | split("-")[0] | split("+")[0]' package.json 2>/dev/null || echo "0.0.0")"
+            if [[ ! "$CURRENT" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+              CURRENT="0.0.0"
+            fi
             IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT"
             PATCH=$((PATCH + 1))
             VERSION="${MAJOR}.${MINOR}.${PATCH}"
           fi
 
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "📌 Release version: $VERSION"
+          printf 'version=%s\n' "$VERSION" >> "$GITHUB_OUTPUT"
+          printf 'Release version: %s\n' "$VERSION"
 
       - name: Generate changelog
         id: changelog
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          # Get commits since last tag
-          LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+          LAST_TAG="$(git describe --tags --abbrev=0 2>/dev/null || echo "")"
 
-          if [ -n "$LAST_TAG" ]; then
+          if [[ -n "$LAST_TAG" ]]; then
             RANGE="$LAST_TAG..HEAD"
           else
             RANGE="HEAD~20..HEAD"
           fi
 
           echo "Generating changelog for $RANGE"
-
-          # Categorize commits
-          FEAT=$(git log "$RANGE" --oneline --grep="feat" 2>/dev/null || true)
-          FIX=$(git log "$RANGE" --oneline --grep="fix" 2>/dev/null || true)
-          REFACTOR=$(git log "$RANGE" --oneline --grep="refactor" 2>/dev/null || true)
-          OTHER=$(git log "$RANGE" --oneline --invert-grep --grep="feat" --invert-grep --grep="fix" --invert-grep --grep="refactor" "$RANGE" 2>/dev/null || true)
+          FEAT="$(git log "$RANGE" --oneline --grep="feat" 2>/dev/null || true)"
+          FIX="$(git log "$RANGE" --oneline --grep="fix" 2>/dev/null || true)"
+          REFACTOR="$(git log "$RANGE" --oneline --grep="refactor" 2>/dev/null || true)"
+          OTHER="$(git log "$RANGE" --oneline --invert-grep --grep="feat" --invert-grep --grep="fix" --invert-grep --grep="refactor" "$RANGE" 2>/dev/null || true)"
 
           {
             echo "content<<CHANGELOG_EOF"
-            echo "## Khaaos Run v${{ steps.version.outputs.version }}"
+            printf '## Khaaos Run v%s\n' "$RELEASE_VERSION"
             echo ""
             echo "### 🚀 Features"
-            if [ -n "$FEAT" ]; then echo "$FEAT"; else echo "- None"; fi
+            if [[ -n "$FEAT" ]]; then echo "$FEAT"; else echo "- None"; fi
             echo ""
             echo "### 🐛 Bug Fixes"
-            if [ -n "$FIX" ]; then echo "$FIX"; else echo "- None"; fi
+            if [[ -n "$FIX" ]]; then echo "$FIX"; else echo "- None"; fi
             echo ""
             echo "### 🔧 Refactoring"
-            if [ -n "$REFACTOR" ]; then echo "$REFACTOR"; else echo "- None"; fi
+            if [[ -n "$REFACTOR" ]]; then echo "$REFACTOR"; else echo "- None"; fi
             echo ""
             echo "### 📋 Other"
-            if [ -n "$OTHER" ]; then echo "$OTHER" | head -10; else echo "- None"; fi
+            if [[ -n "$OTHER" ]]; then echo "$OTHER" | head -10; else echo "- None"; fi
             echo ""
             echo "---"
-            echo "**Full Changelog**: https://github.com/${{ github.repository }}/compare/${RANGE}"
+            printf '**Full Changelog**: https://github.com/%s/compare/%s\n' "$GITHUB_REPOSITORY" "$RANGE"
             echo "CHANGELOG_EOF"
-          } >> $GITHUB_OUTPUT
+          } >> "$GITHUB_OUTPUT"
 
-  # ─── Job 2: Build All Artifacts ───────────────────────────────
+  # ─── Job 2: Quality Gates (all against the triggering commit) ──
+  verify:
+    name: Typecheck, Test & Build
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: khaaos_test
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test_pw
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://test:test_pw@localhost:5432/khaaos_test
+      TEST_DATABASE_URL: postgresql://test:test_pw@localhost:5432/khaaos_test
+      NODE_ENV: test
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run check
+
+      - name: Apply versioned database migrations
+        run: npm run db:migrate
+
+      - name: Run official tests and coverage gate
+        run: |
+          npm run guard:tests
+          npm run coverage:official
+          npm run coverage:gate
+
+      - name: Build
+        run: npm run build
+
+  # ─── Job 3: Build All Artifacts ───────────────────────────────
   build:
     name: Build Release Artifacts
     runs-on: ubuntu-latest
-    needs: prepare
+    needs: [prepare, verify]
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
 
       - uses: actions/setup-node@v7
         with:
@@ -127,8 +207,9 @@ jobs:
           cp render.yaml release/ 2>/dev/null || true
 
       - name: Create release archive
-        run: |
-          tar -czf khaaos-run-${{ needs.prepare.outputs.version }}.tar.gz release/
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+        run: tar -czf "khaaos-run-${RELEASE_VERSION}.tar.gz" release/
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -136,13 +217,18 @@ jobs:
           name: release-${{ needs.prepare.outputs.version }}
           path: khaaos-run-${{ needs.prepare.outputs.version }}.tar.gz
 
-  # ─── Job 3: Docker Images ─────────────────────────────────────
+  # ─── Job 4: Docker Images ─────────────────────────────────────
   docker:
     name: Build & Push Docker Images
     runs-on: ubuntu-latest
-    needs: prepare
+    permissions:
+      contents: read
+      packages: write
+    needs: [prepare, verify]
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -166,13 +252,17 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # ─── Job 4: Create GitHub Release ─────────────────────────────
+  # ─── Job 5: Create GitHub Release ─────────────────────────────
   release:
     name: Create GitHub Release
     runs-on: ubuntu-latest
-    needs: [prepare, build, docker]
+    permissions:
+      contents: write
+    needs: [prepare, verify, build, docker]
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
 
       - name: Download release artifact
         uses: actions/download-artifact@v4
@@ -186,20 +276,24 @@ jobs:
           name: Khaaos Run v${{ needs.prepare.outputs.version }}
           body: ${{ needs.prepare.outputs.changelog }}
           draft: false
-          prerelease: ${{ github.event.inputs.prerelease || true }}
+          prerelease: ${{ github.event.inputs.prerelease == 'true' }}
           files: |
             khaaos-run-${{ needs.prepare.outputs.version }}.tar.gz
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Notify
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+          RELEASE_PRERELEASE: ${{ github.event.inputs.prerelease == 'true' }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
-          curl -s -X POST "${{ secrets.DISCORD_WEBHOOK }}" \
+          payload="$(jq -n \
+            --arg version "$RELEASE_VERSION" \
+            --arg prerelease "$RELEASE_PRERELEASE" \
+            --arg repository "$GITHUB_REPOSITORY" \
+            '{embeds:[{title:("📦 Release v" + $version),description:("Khaaos Run v" + $version + " released\\nPre-release: " + $prerelease + "\\n[Download](https://github.com/" + $repository + "/releases/tag/v" + $version + ")"),color:5763719}]}')"
+          curl -s -X POST "$DISCORD_WEBHOOK" \
             -H "Content-Type: application/json" \
-            -d "{
-              \"embeds\": [{
-                \"title\": \"📦 Release v${{ needs.prepare.outputs.version }}\",
-                \"description\": \"Khaaos Run v${{ needs.prepare.outputs.version }} released\\nPre-release: ${{ github.event.inputs.prerelease || true }}\\n[Download](https://github.com/${{ github.repository }}/releases/tag/v${{ needs.prepare.outputs.version }})\",
-                \"color\": 5763719
-              }]
-            }" || true
+            --data "$payload" || true

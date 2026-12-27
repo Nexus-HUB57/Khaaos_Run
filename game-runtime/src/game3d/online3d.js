@@ -400,7 +400,8 @@ export class OnlineGame3D extends Game3D {
       this.audio.playMusic(musicSlotForWorld(this.scenario?.id));
       return;
     }
-    if (train.mode === 'convoy') this.startConvoyRide(Math.max(0, elapsed) / 1000);
+    if (train.mode === 'landing') this.startLandingRide(Math.max(0, elapsed) / 1000);
+    else if (train.mode === 'convoy') this.startConvoyRide(Math.max(0, elapsed) / 1000);
     else this.startTrainRide(Math.max(0, elapsed) / 1000);
     // Música por mundo (KTD): a bordo do transporte online toca a faixa do
     // trem, mesma sequência do offline (startMatch); a chegada/salto troca

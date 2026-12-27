@@ -20,7 +20,7 @@ A trilha do jogo usa arquivos locais; não transmite músicas do Spotify.
 | Ring final (pulso 5/5) | The Dragon Remembers | `final` |
 | Vitória | You Came Back When I Won | `victory` |
 
-Durações das sequências completas (manifestos oficiais): CIGKV 5:29,665 · Barburhen 5:42,595 · Priadus 7:30,638 · Ckesalth 4:00,300 · Arukheea 4:55,314 — todas dentro do limite de 10 minutos do Ring.
+Durações das sequências completas (manifestos oficiais): CIGKV 5:29,665 · Barburhen 5:42,595 · Priadus 7:30,638 · Ckesalth 4:00,300 · Arukheea 4:55,314 — todas dentro dos 9 minutos de ring de 7 min + resgate de 2 min.
 
 ## Arquivos ativos no runtime
 

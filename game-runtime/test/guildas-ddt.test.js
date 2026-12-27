@@ -1,0 +1,23 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { GuildService, JsonGuildStore } from '../server/guilds.js';
+test('DDT: decreto desertor/traidor, reentrada bloqueada, revogação, dinheiro gated', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kr-ddt-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const svc = new GuildService({ store: new JsonGuildStore(path.join(dir, 'g.json')) });
+  const leader = { sub: 'u1', name: 'Lider' }; const member = { sub: 'u2', name: 'Membro' };
+  const { guild } = await svc.found(leader, { name: 'Legiao DDT', banner: 'estandarte-fundador' });
+  await svc.join(member, { guildId: guild.id });
+  await assert.rejects(() => svc.decree(member, { userId: 'u1', type: 'traidor' }), /leader_only/);
+  await assert.rejects(() => svc.decree(leader, { userId: 'u2', type: 'traidor', krc: 100 }), /ddt_money_gated/);
+  await assert.rejects(() => svc.decree(leader, { userId: 'u2', type: 'outro' }), /invalid_ddt_type/);
+  const out = await svc.decree(leader, { userId: 'u2', type: 'desertor', reason: 'abandonou o ring' });
+  assert.equal(out.decree.active, true); assert.equal(out.decree.economia.cobranca, false);
+  assert.equal(out.guild.memberCount, 1);
+  await assert.rejects(() => svc.join(member, { guildId: guild.id }), /ddt_active/);
+  const rev = await svc.revokeDecree(leader, { decreeId: out.decree.id });
+  assert.equal(rev.decree.active, false);
+  const back = await svc.join(member, { guildId: guild.id });
+  assert.equal(back.guild.memberCount, 2);
+});

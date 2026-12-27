@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { priadusSwampPlacements } from './priadusSwampPlan.js';
 export { priadusSwampPlacements, PRIADUS_SWAMP_COUNTS, SOLID_SWAMP_TYPES } from './priadusSwampPlan.js';
 import { surfaceGrainTexture } from './textures3d.js';
+import { buildMicroDetailMaps } from './materials3d.js';
 
 // Fusão com cor por vértice (mesmo padrão da cidade fantasma).
 function mergeColored(parts) {
@@ -157,13 +158,24 @@ export function buildPriadusSwamp(scene, layout, scenario, q = {}) {
   const placements = priadusSwampPlacements(layout, { density });
   const group = new THREE.Group();
   group.name = 'priadus-swamp';
-  const material = new THREE.MeshStandardMaterial({
-    map: surfaceGrainTexture('priadus-swamp'), vertexColors: true,
-    roughness: .95, metalness: .02, flatShading: true,
+  const grain = surfaceGrainTexture('priadus-swamp');
+  const dryMaps = buildMicroDetailMaps('swamp-dry', 0x51a7, 96);
+  const wetMaps = buildMicroDetailMaps('swamp-wet', 0x51a8, 96);
+  const dryMaterial = new THREE.MeshStandardMaterial({
+    map: grain, vertexColors: true, roughness: .95, metalness: .02, flatShading: true,
+    roughnessMap: dryMaps.roughnessMap, normalMap: dryMaps.normalMap,
+    userData: { pbrPreset: 'swamp-dry', pbrStatus: 'procedural-runtime' },
+  });
+  const wetMaterial = new THREE.MeshStandardMaterial({
+    map: grain, vertexColors: true, roughness: .78, metalness: .02, flatShading: true,
+    roughnessMap: wetMaps.roughnessMap, normalMap: wetMaps.normalMap,
+    userData: { pbrPreset: 'swamp-wet', pbrStatus: 'procedural-runtime' },
   });
   const puddleMaterial = new THREE.MeshStandardMaterial({
-    vertexColors: true, roughness: .16, metalness: .12, flatShading: true,
+    vertexColors: true, roughness: .2, metalness: .08, flatShading: true,
+    normalMap: wetMaps.normalMap, roughnessMap: wetMaps.roughnessMap,
     transparent: true, opacity: .94,
+    userData: { pbrPreset: 'swamp-wet-water', pbrStatus: 'procedural-runtime' },
   });
   const sporeMaterial = new THREE.MeshStandardMaterial({
     map: surfaceGrainTexture('priadus-swamp'), vertexColors: true,
@@ -180,7 +192,8 @@ export function buildPriadusSwamp(scene, layout, scenario, q = {}) {
   for (const [kind, list] of byKind) {
     const geo = familyGeometry(kind);
     const mat = kind === 'swampPuddle' ? puddleMaterial
-      : kind === 'sporeSacCluster' ? sporeMaterial : material;
+      : kind === 'sporeSacCluster' ? sporeMaterial
+        : ['mudMound', 'rootCluster', 'fallenLog'].includes(kind) ? wetMaterial : dryMaterial;
     const im = new THREE.InstancedMesh(geo, mat, list.length);
     im.name = `priadus-swamp-${kind}`;
     list.forEach((item, i) => {

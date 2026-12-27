@@ -75,15 +75,41 @@ const BASELINE = {
     medium: { draws: 1754, tris: 345632, savedMin: 320 },
     high: { draws: 1826, tris: 411873, savedMin: 330 },
   },
+  // Remedido 2026-12-26: builder bones é compartilhado com Arukheea —
+  // os micro-segmentos do fallback ossada (financiamento do teto Low
+  // da coroa, abaixo) também enxugam Ckesalth (−128/−160/−176 tris).
   Ckesalth: {
-    low: { draws: 1576, tris: 110605, savedMin: 460 },
-    medium: { draws: 1644, tris: 134733, savedMin: 460 },
-    high: { draws: 1679, tris: 145123, savedMin: 460 },
+    low: { draws: 1576, tris: 110477, savedMin: 460 },
+    medium: { draws: 1644, tris: 134573, savedMin: 460 },
+    high: { draws: 1679, tris: 144947, savedMin: 460 },
   },
+  // Remedido 2026-12-26 (coroa de palmeira densa, veredito Lucas "coroa
+  // rala"): 9→16 frondes com folíolos maiores e ráquis em faixa única
+  // somavam +2.240 tris/tier e estouravam o teto Low da Fase 12.4 no
+  // seed padrão (147.187 > 145.000 — o seed 555 escondia). Financiado
+  // sem tocar fronde/folíolo nem teto: lanças em 5 segmentos, tronco
+  // 4 anéis, 2 cocos, micro-segmentos do fallback ossada. Seed padrão
+  // Low 144.887 ≤ 145.000; coroa 762 vértices (>750); censo intacto —
+  // mesmos placements/draws/colisores.
+  // Remedido 2026-12-26 (desembarque naval): a proteção da grade vira
+  // retângulos por lancha (leque 10×10) e realoca 1–2 estruturas p/
+  // células fundíveis — baseline pré-fusão −2/−1/−1 draws, tris e
+  // identidade intactos, tetos Fase 11 sem re-pin.
+  // Remedido 2026-12-26 (veredito G100, #710): +12 contêineres
+  // espalhados (empilhados na fábrica/marina), navio em escala de
+  // navio (1,9–2,9×) com vitrine no corredor do spawn e corredor de
+  // acesso clearR deslocam placements — baseline pré-fusão remedido
+  // na mesma seed. Financiamento sem subir teto Fase 11: fallback
+  // ossada denso só em high (low/medium micro-segmentos, GLB forjado
+  // com preload é o visual), contêiner/navio/palmeira lean em
+  // low/medium, contêiner fundido na origem e axis-aligned. Tris
+  // low/medium quase os da main (+48/+88), high +10.808 dentro do
+  // teto 207k; draws finais 1249/1352/1394 ≤ 1280/1410/1470;
+  // colisores 1420 ≤ 1450 (segmentos 3,4 m nos corpos longos).
   Arukheea: {
-    low: { draws: 1533, tris: 136177, savedMin: 280 },
-    medium: { draws: 1635, tris: 171473, savedMin: 280 },
-    high: { draws: 1679, tris: 190587, savedMin: 280 },
+    low: { draws: 1564, tris: 136165, savedMin: 280 },
+    medium: { draws: 1668, tris: 171421, savedMin: 280 },
+    high: { draws: 1708, tris: 201223, savedMin: 280 },
   },
 };
 
