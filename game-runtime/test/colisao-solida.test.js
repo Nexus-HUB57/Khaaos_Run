@@ -15,6 +15,7 @@ import { ghostTownPlacements, SOLID_GHOST_TYPES } from '../src/game3d/ghostTownP
 import { propPlacements, trafficPlacements, naturalDressingPlacements, SOLID_PROP_TYPES, SOLID_NATURAL_TYPES } from '../src/game3d/detail3d.js';
 import { trainRoute, seedHashOf, platformSlotPose } from '../src/shared/zuTrain.js';
 import { convoySlotPose } from '../src/shared/zuConvoy.js';
+import { landingSlotPose } from '../src/shared/zuLanding.js';
 
 const WORLDS = ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea'];
 const actor = (x, z, over = {}) => ({
@@ -142,12 +143,15 @@ test('desembarque e spawn livres nos 5 mundos (grades completas)', () => {
       assert.equal(insideSolid(layout, layout.playerSpawn.x, layout.playerSpawn.z), false, `${id}/${seed}: playerSpawn livre`);
       for (const p of layout.botSpawns) assert.equal(insideSolid(layout, p.x, p.z), false, `${id}/${seed}: botSpawn livre`);
       for (const p of layout.spawnPoints ?? []) assert.equal(insideSolid(layout, p.x, p.z), false, `${id}/${seed}: spawnPoint ${p.id} livre`);
-      const convoy = ['Ckesalth', 'Arukheea'].includes(id);
+      const convoy = id === 'Ckesalth';
+      const landing = id === 'Arukheea';
       const wagons = convoy ? 5 : 10, seats = convoy ? 20 : 10;
       for (let w = 0; w < wagons; w++) for (let s = 0; s < seats; s++) {
-        const pose = convoy
-          ? convoySlotPose(route, w, s, w === 0 && s === 0 ? 0 : 35)
-          : platformSlotPose(route, w, s, w === 0 && s === 0 ? 0 : 35);
+        const pose = landing
+          ? landingSlotPose(route, w, s, w === 0 && s === 0 ? 0 : 35)
+          : convoy
+            ? convoySlotPose(route, w, s, w === 0 && s === 0 ? 0 : 35)
+            : platformSlotPose(route, w, s, w === 0 && s === 0 ? 0 : 35);
         assert.equal(insideSolid(layout, pose.x, pose.z), false, `${id}/${seed}: slot ${w}/${s} livre`);
       }
     }
