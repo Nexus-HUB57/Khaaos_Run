@@ -20,6 +20,6 @@
     "liveChargeEnabled": false,
     "prizePromiseEnabled": false,
     "protocol": "PROTOCOLO_GUERRA_KR",
-    "protocolVersion": "1.0.0",
+    "protocolVersion": "1.1.0",
     "state": "gated_test_only"
 }
