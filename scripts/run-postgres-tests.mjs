@@ -36,8 +36,7 @@ const testFiles = readdirSync(integrationDir)
 // migração em paralelo pode aplicar o mesmo DDL simultaneamente e falhar com
 // constraints duplicadas; a ordem por arquivo preserva isolamento previsível.
 const result = spawnSync(process.execPath, ["--import", "tsx", "--test", "--test-concurrency=1", ...testFiles], {
-  encoding: "utf8",
-  maxBuffer: 64 * 1024 * 1024,
+  stdio: "inherit",
   env: {
     ...process.env,
     TEST_DATABASE_URL: testDatabaseUrl,
@@ -50,17 +49,4 @@ if (result.error) {
   process.exit(1);
 }
 
-if (result.stdout) process.stdout.write(result.stdout);
-if (result.stderr) process.stderr.write(result.stderr);
-if ((result.status ?? 1) !== 0) {
-  // Diagnóstico temporário #696: expõe o trecho da falha como annotation,
-  // pois o log do job não é acessível pela API do conector.
-  const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
-  const lines = output.split("\n");
-  const failIdx = lines.map((line, i) => (/^not ok|^\s*not ok/.test(line) ? i : -1)).filter((i) => i >= 0);
-  const context = failIdx.slice(0, 2).flatMap((i) => lines.slice(Math.max(0, i - 3), i + 45));
-  const excerpt = [...context, "---TAIL---", ...lines.slice(-12)].join("\n").slice(0, 3500);
-  const encoded = excerpt.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
-  console.log(`::error title=postgres-suite-failure-696::${encoded}`);
-}
 process.exit(result.status ?? 1);

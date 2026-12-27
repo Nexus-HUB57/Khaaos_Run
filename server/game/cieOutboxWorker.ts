@@ -202,11 +202,16 @@ export class CieOutboxWorker {
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
+      // GREATEST(caller now, DB now): available_at/locked_until são gravados
+      // pelo relógio do PostgreSQL (microssegundos); o Date do JS trunca para
+      // milissegundos e um poll imediato após o insert enxergaria a linha como
+      // ainda indisponível. O relógio do banco é a fonte de verdade da fila;
+      // um `now` futuro explícito (simulação/teste) continua valendo.
       const candidate = await client.query<OutboxRow>(`
         SELECT id, dedupe_key, event_id, player_id, event_type, payload, attempts, claim_token
         FROM cie_outbox
-        WHERE (status = 'PENDING' AND available_at <= $1)
-           OR (status = 'PROCESSING' AND locked_until <= $1)
+        WHERE (status = 'PENDING' AND available_at <= GREATEST($1::timestamptz, now()))
+           OR (status = 'PROCESSING' AND locked_until <= GREATEST($1::timestamptz, now()))
         ORDER BY available_at, created_at, id
         LIMIT 1
         FOR UPDATE SKIP LOCKED
