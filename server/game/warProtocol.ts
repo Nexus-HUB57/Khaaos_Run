@@ -24,7 +24,7 @@ import { createHash } from "node:crypto";
  */
 
 export const WAR_PROTOCOL = Object.freeze({
-  version: "1.1.0",
+  version: "1.2.0",
   state: "gated_test_only",
   eligibleTarget: 1_000_000,
   warStartDelayHours: 72,
@@ -200,7 +200,9 @@ export type WarMilestoneType =
   | "WAITLIST_OPENS"
   | "WAR_STARTS"
   | "CKESALTH_WAITLIST_OPENS"
-  | "CKESALTH_STARTS";
+  | "CKESALTH_STARTS"
+  | "ARUKHEEA_WAITLIST_OPENS"
+  | "ARUKHEEA_STARTS";
 
 export interface WarMilestone {
   type: WarMilestoneType;
@@ -382,7 +384,7 @@ export function evaluateDeserterReturn(input: {
  * Fluxo de Ckesalth — cânone de Lucas (2026-12-27), inteiro teor em
  * `Docs/guerra/Fluxo_Ckesalth_v1.md`. Spec pura gated: nenhum cronograma ao
  * vivo, lista em produção, vídeo/áudio do King/Embaixadora, baú ou Card A
- * nasce daqui. O fluxo de Arukheea segue pendente de Lucas.
+ * nasce daqui.
  */
 export const CKESALTH_FLOW = Object.freeze({
   state: "gated_spec_only",
@@ -540,4 +542,170 @@ export function evaluateCkesalthAdvancement(input: {
     cardAChoice: choice,
     cardAUsed: false,
   };
+}
+
+/**
+ * Fluxo de Arukheea — cânone de Lucas (2026-12-27), inteiro teor em
+ * `Docs/guerra/Fluxo_Arukheea_v1.md`. Spec pura gated: nenhum cronograma ao
+ * vivo, lista em produção, vídeo/áudio do Marechal, guildas desfeitas em
+ * produção, baú ou Card do Marechal nasce daqui.
+ *
+ * Reconciliação pendente de Lucas: este fluxo declara as guildas desfeitas
+ * já na abertura de Arukheea (cada um por si, sem aliados, sem proteção de
+ * fogo amigo); o DDT registrado antes dissolve alianças na entrada e
+ * encerra a proteção no dia 5/7. Qual marco governa a produção é decisão
+ * de Lucas — esta spec registra o cânone novo sem alterar o DDT.
+ */
+export const ARUKHEEA_FLOW = Object.freeze({
+  state: "gated_spec_only",
+  canonDate: "2026-12-27",
+  startsAfterCkesalthLastRingMinutes: 30,
+  scheduleScreenFlashSeconds: 2,
+  marechalMessageEveryMinutes: 3,
+  marechalLiveActionReady: false,
+  guildsDissolvedAtOpening: true,
+  alliesAllowed: false,
+  friendlyFireProtection: false,
+  soloOnly: true,
+  singleSurvivor: true,
+  waitlistOpensMinutesBeforeStart: 3,
+  waitlistIncursions: 7,
+  waitlistCapacity: 700,
+  ringCapacity: 100,
+  tourRingOrdinal: 7,
+  tourHost: "MARECHAL",
+  tourSparedBy: "MARECHAL",
+  tourBattle: false,
+  exclusiveChestLevel: 7,
+  chestQualifiesLevel: 7,
+  chestUsableNextIncursion: true,
+  marechalCardAdditionalRings: 2,
+  marechalCardIsOnlyExceptionToOfficialArukheeaRule: true,
+  marechalCardQualifiesForFinalRingAfterSurviving: true,
+  productionEnabled: false,
+});
+
+export interface ArukheeaSchedule {
+  seasonId: string;
+  protocolVersion: string;
+  ckesalthLastRingEndsAt: string;
+  startsAt: string;
+  waitlistOpensAt: string;
+  milestones: WarMilestone[];
+}
+
+/** Cronograma de Arukheea: início 30 min após o último Ring de Ckesalth;
+ * Lista de Espera das 7 primeiras incursões abre faltando 3 min. */
+export function createArukheeaSchedule(input: {
+  seasonId: string;
+  ckesalthLastRingEndsAt: string;
+}): ArukheeaSchedule {
+  const ckesalthEndMs = parseTime(input.ckesalthLastRingEndsAt, "INVALID_CKESALTH_END_TIME");
+  const startsMs = ckesalthEndMs + ARUKHEEA_FLOW.startsAfterCkesalthLastRingMinutes * 60 * 1000;
+  const waitlistMs = startsMs - ARUKHEEA_FLOW.waitlistOpensMinutesBeforeStart * 60 * 1000;
+  const at = (ms: number) => new Date(ms).toISOString();
+  return {
+    seasonId: input.seasonId,
+    protocolVersion: WAR_PROTOCOL.version,
+    ckesalthLastRingEndsAt: at(ckesalthEndMs),
+    startsAt: at(startsMs),
+    waitlistOpensAt: at(waitlistMs),
+    milestones: [
+      {
+        type: "ARUKHEEA_WAITLIST_OPENS",
+        scheduledAt: at(waitlistMs),
+        idempotencyKey: `${input.seasonId}:ARUKHEEA_WAITLIST_OPENS`,
+      },
+      {
+        type: "ARUKHEEA_STARTS",
+        scheduledAt: at(startsMs),
+        idempotencyKey: `${input.seasonId}:ARUKHEEA_STARTS`,
+      },
+    ],
+  };
+}
+
+export interface ArukheeaAssignment {
+  accountId: string;
+  ringOrdinal: number;
+  kind: "WAITLIST_BATTLE" | "MIO_BATTLE" | "TOUR";
+  guildsDissolved: boolean;
+  soloOnly: boolean;
+  exclusiveChestLevel: number | null;
+  qualifiesLevel: number | null;
+  marechalCard: boolean;
+  marechalCardAdditionalRings: number;
+}
+
+/**
+ * Atribuição por ordem de chegada (servidor é a autoridade da ordem):
+ * 700 primeiros = Lista de Espera das 7 primeiras incursões; demais = MIO
+ * 100/Ring. A 7ª incursão é tour sem batalha conduzido pelo Marechal: Baú
+ * Exclusivo nível 7, qualificação nível 7 e Card do Marechal. Guildas
+ * desfeitas valem para todos: cada um por si. Conta duplicada ocupa uma
+ * vaga só.
+ */
+export function assignArukheeaRings(
+  registrationsInArrivalOrder: readonly string[],
+): ArukheeaAssignment[] {
+  const seen = new Set<string>();
+  const assignments: ArukheeaAssignment[] = [];
+  for (const accountId of registrationsInArrivalOrder) {
+    if (seen.has(accountId)) continue;
+    seen.add(accountId);
+    const seat = assignments.length;
+    const ringOrdinal = Math.floor(seat / ARUKHEEA_FLOW.ringCapacity) + 1;
+    const isTour = ringOrdinal === ARUKHEEA_FLOW.tourRingOrdinal;
+    assignments.push({
+      accountId,
+      ringOrdinal,
+      kind: isTour ? "TOUR" : seat < ARUKHEEA_FLOW.waitlistCapacity ? "WAITLIST_BATTLE" : "MIO_BATTLE",
+      guildsDissolved: ARUKHEEA_FLOW.guildsDissolvedAtOpening,
+      soloOnly: ARUKHEEA_FLOW.soloOnly,
+      exclusiveChestLevel: isTour ? ARUKHEEA_FLOW.exclusiveChestLevel : null,
+      qualifiesLevel: isTour ? ARUKHEEA_FLOW.chestQualifiesLevel : null,
+      marechalCard: isTour,
+      marechalCardAdditionalRings: isTour ? ARUKHEEA_FLOW.marechalCardAdditionalRings : 0,
+    });
+  }
+  return assignments;
+}
+
+/**
+ * Classificação ao último Ring de Arukheea: mínimo geral de 5 Rings reais,
+ * OU Card do Marechal com sobrevivência aos apenas outros 2 Rings que o
+ * Card qualifica — sobrevivendo aos dois, classificação automática ao
+ * último Ring, onde haverá apenas um sobrevivente. O Card do Marechal é
+ * a ÚNICA exceção à regra oficial de Arukheea (cânone de Lucas,
+ * 2026-12-27): nenhuma outra exceção qualifica ao último Ring. A
+ * qualificação normal ao último Ring além do mínimo segue decisão de Lucas.
+ */
+export function evaluateArukheeaFinalQualification(input: {
+  realParticipations: number;
+  hasMarechalCard?: boolean;
+  survivedAdditionalRings?: number;
+}): {
+  qualifiedForFinalRing: boolean;
+  reason: "MINIMUM_5_RINGS" | "MARECHAL_CARD" | "NOT_QUALIFIED";
+  marechalCardUsed: boolean;
+} {
+  const done =
+    Number.isSafeInteger(input.realParticipations) && input.realParticipations > 0
+      ? input.realParticipations
+      : 0;
+  const survived =
+    Number.isSafeInteger(input.survivedAdditionalRings) &&
+    (input.survivedAdditionalRings as number) > 0
+      ? (input.survivedAdditionalRings as number)
+      : 0;
+  if (done >= WAR_PROTOCOL.worldMinimums.Arukheea) {
+    return { qualifiedForFinalRing: true, reason: "MINIMUM_5_RINGS", marechalCardUsed: false };
+  }
+  if (
+    input.hasMarechalCard === true &&
+    survived >= ARUKHEEA_FLOW.marechalCardAdditionalRings
+  ) {
+    return { qualifiedForFinalRing: true, reason: "MARECHAL_CARD", marechalCardUsed: true };
+  }
+  return { qualifiedForFinalRing: false, reason: "NOT_QUALIFIED", marechalCardUsed: false };
 }
