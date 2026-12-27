@@ -19,10 +19,11 @@ import { flatFor } from '../src/game3d/terrain3d.js';
 import { tacticalWorldFor } from '../src/game3d/tacticalmap3d.js';
 import { deriveSolidColliders } from '../src/game3d/colliders3d.js';
 import { ConvoyRide } from '../src/game3d/convoyRide3d.js';
+import { LandingRide } from '../src/game3d/landingRide3d.js';
 import {
   planTrainRoute, tallFootprints, seedHashOf, faceCenterYaw, trainRoute,
 } from '../src/shared/zuTrain.js';
-import { ZU_CONVOY, convoySlotPose, truckOfIndex, truckSeatOfIndex } from '../src/shared/zuConvoy.js';
+import { ZU_LANDING, landingSlotPose, craftOfIndex, craftSeatOfIndex } from '../src/shared/zuLanding.js';
 
 const SQRT5 = Math.sqrt(5);
 const SEED = 'CIGKV-3D-01'; // seed padrão do cliente (main3d)
@@ -71,17 +72,17 @@ test('Fase 12.4 layout: arena 894, distritos ×√5, spawn/ringFinal canônicos'
   assert.equal(flatFor('Arukheea'), 441, 'flat 197 → 441 m');
   assert.equal(tacticalWorldFor('Arukheea'), 939, 'janela tática 420 → 939 m');
   // transporte e Pulso intocados: comboio (sem portal), tsunami igual
-  assert.equal(SCENARIOS.ARUKHEEA.zuIngress.mode, 'convoy', 'Arukheea segue no comboio');
+  assert.equal(SCENARIOS.ARUKHEEA.zuIngress.mode, 'landing', 'Arukheea no desembarque naval (2026-12-26)');
   assert.equal(SCENARIOS.ARUKHEEA.survival.type, 'TSUNAMI_WAVE');
   assert.equal(SCENARIOS.ARUKHEEA.survival.intervalSeconds, 180, 'Pulso: intervalo intacto');
   assert.equal(SCENARIOS.ARUKHEEA.survival.durationSeconds, 40, 'Pulso: duração intacta');
   assert.equal(SCENARIOS.ARUKHEEA.survival.damagePerSecond, 6, 'Pulso: dps intacto');
 });
 
-test('Fase 12.4 yaw do comboio: slot olha p/ o CENTRO nos 100 slots (regressão #549)', () => {
+test('Fase 12.4 yaw do desembarque: slot olha p/ o CENTRO nos 100 slots (regressão #549)', () => {
   const route = trainRoute(SPAWN, seedHashOf(SEED));
   for (let i = 0; i < 100; i++) {
-    const slot = convoySlotPose(route, truckOfIndex(i), truckSeatOfIndex(i), i === 0 ? 0 : 35);
+    const slot = landingSlotPose(route, craftOfIndex(i), craftSeatOfIndex(i), i === 0 ? 0 : 35);
     assert.ok(Math.abs(slot.yaw - faceCenterYaw(slot.x, slot.z)) < 1e-12,
       `slot ${i}: yaw = faceCenterYaw`);
     const fx = -Math.sin(slot.yaw), fz = -Math.cos(slot.yaw);
@@ -89,8 +90,8 @@ test('Fase 12.4 yaw do comboio: slot olha p/ o CENTRO nos 100 slots (regressão 
     const dot = fx * (-slot.x / r) + fz * (-slot.z / r);
     assert.ok(dot > 0.999, `slot ${i}: frente p/ o centro (dot ${dot.toFixed(3)})`);
   }
-  assert.equal(ZU_CONVOY.TRUCKS, 5, '5 caminhões');
-  assert.equal(ZU_CONVOY.TRUCK_CAPACITY, 20, '20 por caçamba');
+  assert.equal(ZU_LANDING.CRAFT, 10, '10 lanchas');
+  assert.equal(ZU_LANDING.CRAFT_CAPACITY, 10, '10 por lancha');
 });
 
 test('Fase 12.4 slots livres: desembarque completo sem colisão (3 seeds)', () => {
@@ -108,8 +109,8 @@ test('Fase 12.4 slots livres: desembarque completo sem colisão (3 seeds)', () =
       assert.equal(insideSolid(layout, p.x, p.z), false, `${seed}: botSpawn livre`);
     }
     let blocked = 0;
-    for (let w = 0; w < 5; w++) for (let s = 0; s < 20; s++) {
-      const pose = convoySlotPose(route, w, s, w === 0 && s === 0 ? 0 : 35);
+    for (let w = 0; w < 10; w++) for (let s = 0; s < 10; s++) {
+      const pose = landingSlotPose(route, w, s, w === 0 && s === 0 ? 0 : 35);
       if (insideSolid(layout, pose.x, pose.z)) blocked++;
     }
     assert.equal(blocked, 0, `${seed}: 0/100 slots bloqueados`);
@@ -119,7 +120,7 @@ test('Fase 12.4 slots livres: desembarque completo sem colisão (3 seeds)', () =
 test('Fase 12.4 primeiro quadro: prisão do slot real + TPS, retrato/paisagem, sem oclusão', () => {
   const layout = getWorldLayout(SEED, 'Arukheea');
   const route = planTrainRoute(SPAWN, seedHashOf(SEED), tallFootprints(layout.baseColliders));
-  const slot = convoySlotPose(route, 0, 0, 0); // slot real do jogador
+  const slot = landingSlotPose(route, 0, 0, 0); // slot real do jogador (rampa da lancha 0)
   const yaw = faceCenterYaw(slot.x, slot.z);
   const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
   const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -134,8 +135,8 @@ test('Fase 12.4 primeiro quadro: prisão do slot real + TPS, retrato/paisagem, s
   };
 
   const { scene } = buildScene(SEED, 'Arukheea', null, 'low');
-  // comboio em dwell entra no raycast (oclusão real do primeiro quadro)
-  const ride = new ConvoyRide({
+  // frota em dwell entra no raycast (oclusão real do primeiro quadro)
+  const ride = new LandingRide({
     scene, route, startAt: 16.9, worldId: 'Arukheea', operativeCount: 100, jumpSafeRadius: 365,
   });
   ride.departStep(0);

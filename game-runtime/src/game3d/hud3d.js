@@ -846,7 +846,8 @@ export class HUD {
       const isTrainHop = p.dropPhase === 'chute' && this._dropStartAlt <= 10;
       const scale = isTrainHop ? 6 : 140;
       const isConvoy = this.sim?.zuIngress?.mode === 'convoy';
-      const phase = isTrainHop ? (isConvoy ? 'SALTO DO COMBOIO' : 'SALTO DO TREM')
+      const isLanding = this.sim?.zuIngress?.mode === 'landing';
+      const phase = isTrainHop ? (isLanding ? 'SALTO PRA ÁGUA RASA' : isConvoy ? 'SALTO DO COMBOIO' : 'SALTO DO TREM')
         : p.dropPhase === 'sky' ? 'QUEDA LIVRE' : 'PARAQUEDAS';
       const alt = Math.max(0, Math.round(p.y));
       $('#altValue').textContent = String(alt).padStart(3, '0');

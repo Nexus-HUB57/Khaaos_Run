@@ -34,10 +34,12 @@ import { SCENARIOS } from '../src/game3d/scenarios.js';
 import { ZuStation } from '../src/game3d/station3d.js';
 import { TrainRide } from '../src/game3d/trainRide3d.js';
 import { ConvoyRide } from '../src/game3d/convoyRide3d.js';
+import { LandingRide } from '../src/game3d/landingRide3d.js';
 import {
   faceCenterYaw, planTrainRoute, platformSlotPose, seedHashOf, tallFootprints,
 } from '../src/shared/zuTrain.js';
 import { convoySlotPose } from '../src/shared/zuConvoy.js';
+import { landingSlotPose } from '../src/shared/zuLanding.js';
 import {
   BLIND_TEST_WORLDS, BLIND_TEST_PASS_SCORE, minPaletteDistance, scoreBlindFrame,
 } from '../src/game3d/blindTest3d.js';
@@ -67,7 +69,9 @@ function measureWorld(id) {
     scenario.playerSpawn, seedHashOf(SEED), tallFootprints(layout.baseColliders),
   );
   const convoy = scenario.zuIngress.mode === 'convoy';
-  const slot = convoy ? convoySlotPose(route, 0, 0, 0) : platformSlotPose(route, 0, 0, 0);
+  const landing = scenario.zuIngress.mode === 'landing';
+  const slot = landing ? landingSlotPose(route, 0, 0, 0)
+    : convoy ? convoySlotPose(route, 0, 0, 0) : platformSlotPose(route, 0, 0, 0);
   const yaw = faceCenterYaw(slot.x, slot.z);
   const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
   const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -82,7 +86,13 @@ function measureWorld(id) {
   // tem noCamBlock p/ eles) — cenário que bloqueia conta.
   const dwellMeshes = new Set();
   const collect = (group) => group?.traverse((o) => { if (o.isMesh) dwellMeshes.add(o); });
-  if (convoy) {
+  if (landing) {
+    const ride = new LandingRide({
+      scene, route, startAt: 16.9, worldId: id, operativeCount: 100, jumpSafeRadius: 365,
+    });
+    ride.departStep(0);
+    collect(ride.group);
+  } else if (convoy) {
     const ride = new ConvoyRide({
       scene, route, startAt: 16.9, worldId: id, operativeCount: 100, jumpSafeRadius: 365,
     });

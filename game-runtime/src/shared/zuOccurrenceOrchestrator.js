@@ -7,6 +7,7 @@
 import { SeededRng } from './rng.js';
 import { drawZuEvent } from './zuInterior.js';
 import { convoyEventOf } from './zuConvoy.js';
+import { landingEventOf } from './zuLanding.js';
 
 export const ZU_OCCURRENCE_PROTOCOL_V1 = 'ZU_OCCURRENCE_ORCHESTRATOR_V1';
 export const ZU_OCCURRENCE_STATES = Object.freeze(['planned', 'warned', 'active', 'resolved', 'cancelled']);
@@ -23,6 +24,7 @@ const WORLD_BIASES = Object.freeze({
 const VEHICLE_BIASES = Object.freeze({
   train: { acidente: 1, explosao: 1.1, incendio: 1.1, colisao: 1, gas: 1 },
   truck: { acidente: 1.15, explosao: .95, incendio: .95, colisao: 1.25, gas: .9 },
+  'landing-craft': { acidente: 1.2, explosao: 1.05, incendio: .9, colisao: 1.2, gas: .85 },
 });
 
 const clampInt = (n, min, max) => Math.max(min, Math.min(max, Math.floor(Number(n) || 0)));
@@ -47,20 +49,22 @@ function weightedPick(rng, weights) {
 }
 
 function destinationFor(worldId, vehicle) {
-  return Object.freeze({ world: String(worldId || 'CIGKV'), vehicle: vehicle === 'truck' ? 'truck' : 'train', zone: 'ring-arrival' });
+  return Object.freeze({ world: String(worldId || 'CIGKV'), vehicle: vehicle === 'truck' || vehicle === 'landing-craft' ? vehicle : 'train', zone: 'ring-arrival' });
 }
 
 export function createZuOccurrencePlan({ seed, nonce = 0, worldId = 'CIGKV', vehicle = 'train', ringIndex = 0, arrivalAtMs = 16000 } = {}) {
   const normalizedSeed = String(seed ?? 'CIGKV-DEFAULT');
   const normalizedNonce = clampInt(nonce, 0, 0x7fffffff);
   const normalizedRing = clampInt(ringIndex, 0, 0x7fffffff);
-  const normalizedVehicle = vehicle === 'truck' ? 'truck' : 'train';
+  const normalizedVehicle = vehicle === 'truck' || vehicle === 'landing-craft' ? vehicle : 'train';
   const weights = occurrenceWeights(worldId, normalizedVehicle);
   const rng = new SeededRng(`${normalizedSeed}:zu-orchestrator:${normalizedNonce}:${normalizedRing}:${worldId}:${normalizedVehicle}`);
   const kind = weightedPick(rng, weights);
   const legacy = normalizedVehicle === 'truck'
     ? convoyEventOf(normalizedSeed, normalizedRing)
-    : drawZuEvent(normalizedSeed, normalizedRing);
+    : normalizedVehicle === 'landing-craft'
+      ? landingEventOf(normalizedSeed, normalizedRing)
+      : drawZuEvent(normalizedSeed, normalizedRing);
   const legacyKind = legacy.kind;
   // O evento legado continua sendo bit a bit o mesmo; a ocorrência nova é a
   // camada de política/telemetria e não pode invalidar replays já gravados.

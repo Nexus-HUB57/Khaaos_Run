@@ -67,7 +67,7 @@ const dispose = (ride) => { ride?.dispose(); };
 
 // ---------- 1. a câmera cinema vê os 5 caminhões (causa 1) ----------
 
-for (const worldId of ['Arukheea', 'Ckesalth']) {
+for (const worldId of ['Ckesalth']) { // Arukheea é desembarque naval desde 2026-12-26
   test(`visível: câmera cinema em rota vê os 5 caminhões em ${worldId} (seed do reteste)`, () => {
     const { scene, ride } = makeRide(worldId);
     try {
@@ -112,7 +112,7 @@ for (const worldId of ['Arukheea', 'Ckesalth']) {
 
 // ---------- 2. a coluna acompanha o relevo (causa 2) ----------
 
-for (const worldId of ['Arukheea', 'Ckesalth']) {
+for (const worldId of ['Ckesalth']) { // Arukheea é desembarque naval desde 2026-12-26
   test(`visível: nenhum caminhão afunda no terreno em ${worldId} (seed do reteste)`, () => {
     const { scene, ride } = makeRide(worldId);
     try {
@@ -121,7 +121,7 @@ for (const worldId of ['Arukheea', 'Ckesalth']) {
         // o LÍDER senta EXATO no chão (a âncora visual da coluna); em
         // Arukheea o "chão" é o deck da Ponte do Zu a 0,42 m (cota acima
         // do mar y=0,30 — Lucas 2026-12-26), rodas sobre o deck.
-        const deckLift = worldId === 'Arukheea' ? 0.42 : 0;
+        const deckLift = 0;
         const lead = truckGroundClearance(ride, scene, worldId, 0);
         assert.ok(Math.abs(lead - deckLift) < 0.05, `${worldId} t=${tSec}s líder a ${lead.toFixed(2)} m do chão (deveria ser ${deckLift})`);
         // a cauda segue a rampa: no início da viagem uma duna no meio da
@@ -129,11 +129,11 @@ for (const worldId of ['Arukheea', 'Ckesalth']) {
         // Arukheea, −1,61 m em Ckesalth no seed do reteste); a partir de
         // k ≥ 0,5 (t=8 s) a coluna está na zona plana e o resíduo some.
         const tail = truckGroundClearance(ride, scene, worldId, 4);
-        const bound = (tSec >= 8 ? -0.5 : -2.6) + (worldId === 'Arukheea' ? 0.42 : 0);
+        const bound = (tSec >= 8 ? -0.5 : -2.6);
         assert.ok(tail >= bound, `${worldId} t=${tSec}s cauda a ${tail.toFixed(2)} m do chão (limite ${bound} m)`);
         for (let t = 1; t < 4; t++) {
           const c = truckGroundClearance(ride, scene, worldId, t);
-          assert.ok(c >= -2.6 + (worldId === 'Arukheea' ? 0.42 : 0), `${worldId} t=${tSec}s caminhão ${t} a ${c.toFixed(2)} m do chão`);
+          assert.ok(c >= -2.6, `${worldId} t=${tSec}s caminhão ${t} a ${c.toFixed(2)} m do chão`);
         }
       }
       // o contrato da SSOT sobrevive ao lift: x/z do grupo = pose pura
@@ -150,14 +150,14 @@ for (const worldId of ['Arukheea', 'Ckesalth']) {
 // ---------- 3. quadro 0 já correto (sem grupo na origem) ----------
 
 test('visível: o grupo nasce na pose P0, sobre o terreno (sem frame na origem)', () => {
-  const { scene, ride, route } = makeRide('Arukheea');
+  const { scene, ride, route } = makeRide('Ckesalth');
   try {
     // SEM nenhum update(): antes do fix o grupo nascia em (0,0,0) e só ia
     // para o P0 no primeiro update — um frame com o comboio no lugar errado.
     assert.ok(Math.abs(ride.group.position.x - route.x0) < 1e-9 && Math.abs(ride.group.position.z - route.z0) < 1e-9,
       `grupo nasce em P0 (${route.x0},${route.z0}), não na origem`);
-    const terr = terrainHeightAt(route.x0, route.z0, 'Arukheea');
-    assert.ok(Math.abs(ride.group.position.y - terr - 0.42) < 1e-9, 'grupo nasce sobre o deck da ponte (terreno + cota 0,42)');
+    const terr = terrainHeightAt(route.x0, route.z0, 'Ckesalth');
+    assert.ok(Math.abs(ride.group.position.y - terr) < 1e-9, 'grupo nasce sobre o terreno');
     const cam = new THREE.PerspectiveCamera(62, 16 / 9, 0.1, 1200);
     ride.cameraPose(cam);
     cam.updateMatrixWorld(true);
@@ -194,7 +194,7 @@ test('visível: POV interior (X) fica dentro da carroceria, acima do piso', () =
 // ---------- 5. varredura de seeds: coluna visível em qualquer ângulo ----------
 
 test('visível: varredura de 24 ângulos de rota — coluna em quadro e sem afundar', () => {
-  for (const worldId of ['Arukheea', 'Ckesalth']) {
+  for (const worldId of ['Ckesalth']) { // Arukheea é desembarque naval desde 2026-12-26
     for (let angle = 0; angle < 360; angle += 30) {
       const { scene, ride } = makeRide(worldId, angle);
       try {

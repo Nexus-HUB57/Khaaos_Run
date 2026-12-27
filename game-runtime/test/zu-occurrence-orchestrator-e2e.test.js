@@ -10,7 +10,7 @@ const WORLDS = [
   ['Barburhen', 'train'],
   ['Priadus', 'train'],
   ['Ckesalth', 'truck'],
-  ['Arukheea', 'truck'],
+  ['Arukheea', 'landing-craft'],
 ];
 const pickPlan = (snapshot, online) => online
   ? snapshot.zuTrain?.zuOccurrencePlan
@@ -57,6 +57,10 @@ test('E2E Zu: simulação offline e sala online publicam o mesmo plano e evento 
     assert.equal(offline.destination.vehicle, vehicle);
     assert.deepEqual(sim.snapshot().train.zuEvent, room.snapshot('human').zuTrain.zuEvent, `${world}: zuEvent divergente`);
 
+    if (vehicle === 'landing-craft') {
+      assert.match(offline.event.text, /lancha|frota|borda/i, `${world}: encenação naval não publicada`);
+      assert.doesNotMatch(offline.event.text, /caminhão|carroceria|vagão/i, `${world}: vocabulário aposentado vazou`);
+    }
     if (vehicle === 'truck') {
       assert.match(offline.event.text, /comboio|carroceria|caminhão/i, `${world}: encenação de comboio não publicada`);
       assert.doesNotMatch(offline.event.text, /vagão|porta/i, `${world}: vocabulário ferroviário vazou no comboio`);

@@ -9,7 +9,8 @@
 // é da chegada para frente (Docs/Entrada_Live_Action_CIGKV.md).
 //
 // O que NÃO muda: o evento do Zu por ring e o transporte de cada mundo
-// (trem CIGKV/Barburhen/Priadus; comboio Ckesalth/Arukheea). A cena é
+// (trem CIGKV/Barburhen/Priadus; comboio Ckesalth; desembarque naval
+// Arukheea — spec em Docs/ZU_ARUKHEEA_DESEMBARQUE_NAVAL.md, spec_only). A cena é
 // ritual de chegada por cima da apresentação do transporte; a mecânica
 // do ring começa no desembarque e nunca é bloqueada pela cena.
 //
@@ -44,7 +45,7 @@ export const LIVE_ACTION_SCENES = {
   Barburhen: { worldId: 'Barburhen', enabled: false, title: 'BARBURHEN', subtitle: 'The ghost town is listening.', videoSrc: 'assets/video/barburhen-entry-live-action.mp4', posterSrc: 'assets/video/barburhen-entry-poster.jpg', videoApproved: false, voiceSrc: 'assets/voices/marshal-official-en.mp3', durationMs: 9000, skipAfterMs: 2000 },
   Priadus: { worldId: 'Priadus', enabled: false, title: 'PRIADUS', subtitle: 'The forest remembers every name.', videoSrc: 'assets/video/priadus-entry-live-action.mp4', posterSrc: 'assets/video/priadus-entry-poster.jpg', videoApproved: false, voiceSrc: 'assets/voices/ambassador-uryan-horks-official-en.mp3', durationMs: 9000, skipAfterMs: 2000 },
   Ckesalth: { worldId: 'Ckesalth', enabled: false, title: 'CKESALTH', subtitle: 'The desert keeps what it takes.', videoSrc: 'assets/video/ckesalth-entry-live-action.mp4', posterSrc: 'assets/video/ckesalth-entry-poster.jpg', videoApproved: false, voiceSrc: 'assets/voices/marshal-official-en.mp3', durationMs: 9000, skipAfterMs: 2000 },
-  Arukheea: { worldId: 'Arukheea', enabled: false, title: 'ARUKHEEA', subtitle: 'No one leaves the island unheard.', videoSrc: 'assets/video/arukheea-entry-live-action.mp4', posterSrc: 'assets/video/arukheea-entry-poster.jpg', videoApproved: false, voiceSrc: 'assets/voices/king-krapulla-official-en.mp3', durationMs: 9000, skipAfterMs: 2000 },
+  Arukheea: { worldId: 'Arukheea', enabled: false, title: 'ARUKHEEA', subtitle: 'No one leaves the island unheard.', videoSrc: 'assets/video/arukheea-entry-live-action.mp4', posterSrc: 'assets/video/arukheea-entry-poster.jpg', videoApproved: false, voiceSrc: 'assets/voices/king-krapulla-official-en.mp3', durationMs: 13000, skipAfterMs: 2000, specOnly: true, specDoc: 'Docs/ZU_ARUKHEEA_DESEMBARQUE_NAVAL.md' },
 };
 
 export function liveActionSceneFor(scenarioId) {
