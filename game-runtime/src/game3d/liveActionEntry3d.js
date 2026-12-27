@@ -10,7 +10,7 @@
 //
 // O que NÃO muda: o evento do Zu por ring e o transporte de cada mundo
 // (trem CIGKV/Barburhen/Priadus; comboio Ckesalth; desembarque naval
-// Arukheea — spec em Docs/ZU_ARUKHEEA_DESEMBARQUE_NAVAL.md, spec_only). A cena é
+// Arukheea — master aprovado integrado). A cena é
 // ritual de chegada por cima da apresentação do transporte; a mecânica
 // do ring começa no desembarque e nunca é bloqueada pela cena.
 //
@@ -45,15 +45,18 @@ export const LIVE_ACTION_SCENES = {
   Barburhen: { worldId: 'Barburhen', enabled: false, title: 'BARBURHEN', subtitle: 'The ghost town is listening.', videoSrc: 'assets/video/barburhen-entry-live-action.mp4', posterSrc: 'assets/video/barburhen-entry-poster.jpg', videoApproved: false, voiceSrc: 'assets/voices/marshal-official-en.mp3', durationMs: 9000, skipAfterMs: 2000 },
   Priadus: { worldId: 'Priadus', enabled: false, title: 'PRIADUS', subtitle: 'The forest remembers every name.', videoSrc: 'assets/video/priadus-entry-live-action.mp4', posterSrc: 'assets/video/priadus-entry-poster.jpg', videoApproved: false, voiceSrc: 'assets/voices/ambassador-uryan-horks-official-en.mp3', durationMs: 9000, skipAfterMs: 2000 },
   Ckesalth: { worldId: 'Ckesalth', enabled: false, title: 'CKESALTH', subtitle: 'The desert keeps what it takes.', videoSrc: 'assets/video/ckesalth-entry-live-action.mp4', posterSrc: 'assets/video/ckesalth-entry-poster.jpg', videoApproved: false, voiceSrc: 'assets/voices/marshal-official-en.mp3', durationMs: 9000, skipAfterMs: 2000 },
-  // Arukheea 15 s (Lucas 2026-12-26): pipeline Rota D pronto abaixo,
-  // mas asset segue spec_only — enabled/videoApproved só viram com o
-  // master aprovado por Lucas e codificado pelo script oficial.
+  // Arukheea 15 s: master aprovado por Lucas em 2026-12-27
+  // ("Extraordinário", paisagem favorita pelo close do Apache;
+  // retrato v2 corrigido). Renditions codificadas sem upscale do
+  // master 1248x704/720x1280, com dispensa nomeada do portão Full
+  // HD só neste mundo. Veredito final no G100 após deploy.
   Arukheea: {
-    worldId: 'Arukheea', enabled: false, title: 'ARUKHEEA', subtitle: 'No one leaves the island unheard.',
+    worldId: 'Arukheea', enabled: true, title: 'ARUKHEEA', subtitle: 'No one leaves the island unheard.',
     videoSrc: 'assets/video/arukheea-entry-live-action.mp4',
     posterSrc: 'assets/video/arukheea-entry-poster.jpg',
-    videoApproved: false, voiceSrc: 'assets/voices/king-krapulla-official-en.mp3',
-    durationMs: 15000, skipAfterMs: 2000, specOnly: true,
+    videoApproved: true, voiceSrc: 'assets/voices/king-krapulla-official-en.mp3',
+    durationMs: 15000, skipAfterMs: 2000, specOnly: false,
+    masterWaiver: 'arukheea-approved-master-1248x704-no-upscale',
     specDoc: 'Docs/ZU_ARUKHEEA_DESEMBARQUE_NAVAL.md',
     audioInVideo: true,
     captionsSrc: 'assets/video/arukheea-entry-captions.pt-BR.vtt',
