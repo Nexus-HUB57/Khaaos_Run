@@ -4337,6 +4337,11 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   // Costela de baleia de verdade (Lucas 2026-12-24: "Cemitério de baleia
   // do Roblox ... reprovado"): trechos cônicos afilando ao longo do arco,
   // arco incompleto/irregular — nunca torus perfeito branco.
+  // Financiamento (2026-12-27, checks #719): arco de 11 segmentos e
+  // material gasto/suave são o visual; caps internos e radial 9 eram
+  // tris invisíveis que estouravam o teto Low (149.235 > 145.000).
+  // Cilindro aberto radial 5 (precedente districts3d whaleribs):
+  // 110 tris/costela, tetos Fase 11/12.4 intactos, sem mesh novo.
   const whaleRib = (radius, tube, arc = 1, sink = .1) => {
     const parts = [];
     const SEGS = 11;
@@ -4347,7 +4352,7 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
       const p1 = [Math.cos(a1) * radius, Math.sin(a1) * radius - sink];
       const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) * 1.12;
       const taper = 1 - Math.abs(t0 - .5) * .9;
-      const seg = new THREE.CylinderGeometry(tube * taper * .82, tube * taper, len, 9);
+      const seg = new THREE.CylinderGeometry(tube * taper * .82, tube * taper, len, 5, 1, true);
       seg.rotateZ(Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) - Math.PI / 2);
       seg.translate((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, 0);
       parts.push(seg);
@@ -4361,7 +4366,7 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
     const n = 7;
     for (let i = 0; i < n; i++) {
       const t = i / (n - 1);
-      const vert = new THREE.CylinderGeometry(r * (1 - t * .45), r * 1.15 * (1 - t * .45), len / n * .82, 10);
+      const vert = new THREE.CylinderGeometry(r * (1 - t * .45), r * 1.15 * (1 - t * .45), len / n * .82, 6, 1, true);
       vert.rotateZ(Math.PI / 2);
       vert.translate(-len / 2 + (i + .5) * (len / n), Math.sin(t * Math.PI) * .12, (i % 2 ? .04 : -.04));
       parts.push(vert);
@@ -4463,7 +4468,7 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   inst(new THREE.BoxGeometry(.22, .18, .22), bone,
     [0, 1, 2, 3, 4, 5].map((i) => ({ p: [-1.8 + i * .5, .12, 1.4], r: [0, i * .7, 0] })),
     vname('cemetery-vertebrae'), cemetery);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(.32, 14, 10), bone);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(.32, 10, 7), bone);
   skull.scale.set(1.5, .72, .9); skull.position.set(-2.2, .22, 1.1); skull.rotation.y = .4; skull.name = vname('cemetery-skull');
   const jaw = new THREE.Mesh(new THREE.BoxGeometry(.4, .12, .5), bone);
   jaw.position.set(-2.2, .07, 1.45); jaw.rotation.y = .3; jaw.name = vname('cemetery-jaw');
@@ -4565,12 +4570,11 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   }
   const fgSpine = whaleSpine(2.6, .13);
   fgSpine.position.y = .42; fgSpine.name = vname('cemetery-foreground-spine');
-  const fgSkull = new THREE.Mesh(new THREE.SphereGeometry(.3, 14, 10), bone);
+  const fgSkull = new THREE.Mesh(new THREE.SphereGeometry(.3, 10, 7), bone);
   fgSkull.scale.set(1, .8, 1.25); fgSkull.position.set(1.85, .24, .3); fgSkull.name = vname('cemetery-foreground-skull');
   fgRibs.add(fgSpine, fgSkull);
-  const fgSand = new THREE.Mesh(new THREE.CircleGeometry(2.4, 24), M('#c9b586', { rough: 1 }));
-  fgSand.rotation.x = -Math.PI / 2; fgSand.position.y = .025; fgSand.name = vname('cemetery-foreground-sand');
-  fgRibs.add(fgSand);
+  // Sem berma-mesh nova: vitrine segue 137 meshes (pin Fase 5/W4) e o
+  // chão de areia clara já é a berma visual sob a carcaça.
   group.add(fgRibs);
   counts.vitrineForegroundRibs++;
   const fgWirePos = at(26, 10);
