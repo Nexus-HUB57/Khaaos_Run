@@ -12,7 +12,7 @@ import {
   landingSlotPose, occupiedCraftSeats, landingEventOf, landingEyeLocal,
   PLAYER_CRAFT_CAST, RIVAL_CRAFT_CAST, LANDING_CATALOG,
   LANDING_CAST_REMAINING, LANDING_LIVE_ACTION_SPEC, APACHE_FLYBY,
-  apacheFlybyPoseAt, zuLandingAnnouncement,
+  apacheFlybyPoseAt, zuLandingAnnouncement, ringCountdownSAt,
 } from '../src/shared/zuLanding.js';
 import { drawZuEvent } from '../src/shared/zuInterior.js';
 import { resolveScenario } from '../src/game3d/scenarios.js';
@@ -56,6 +56,11 @@ test('landing: duas ondas — primeira encalha 16 s, última 35,8 s, relógio in
   assert.equal(landingDoorWindowOpen(8000), true);
   assert.equal(craftJumpWindowOpen(15999, 0), true);
   assert.equal(craftJumpWindowOpen(16000, 0), false, 'encalhou → rampa');
+  // Lucas: proa abre → 15 s pro Ring; protocolo sem ataque em todos os mundos
+  assert.equal(ZU_LANDING.RING_COUNTDOWN_S, 15);
+  assert.equal(ringCountdownSAt(15999), null);
+  assert.equal(ringCountdownSAt(16000), 15);
+  assert.equal(ringCountdownSAt(31000), 0);
 });
 
 test('landing: pose pura encalha no leque, lancha 0 no setor de spawn', () => {
@@ -140,10 +145,15 @@ test('landing: spec live action spec_only com beats de Lucas na ordem', () => {
   assert.equal(spec.enabled, false);
   assert.equal(spec.videoApproved, false);
   assert.equal(spec.audioApproved, false);
+  assert.equal(spec.durationMs, 15000, 'live action de 15 s (Lucas 2026-12-26)');
   assert.deepEqual(spec.beats.map((b) => b.id), [
     'alto-mar-ondas', 'provocacao', 'terror', 'kamikaze-recife',
-    'encalhe-zu', 'rampa-comando', 'rasante-apache',
+    'encalhe-zu', 'rampa-comando', 'rasante-apache', 'algo-errado',
   ]);
+  assert.match(spec.beats.at(-1).text, /algo errado/i);
+  assert.match(spec.beats.at(-1).text, /câmera treme/);
+  assert.match(spec.cutMatch, /persistentes/);
+  assert.match(spec.cutMatch, /15 s/);
   const all = spec.beats.map((b) => b.text).join(' ');
   assert.match(all, /ondas gigantes/);
   assert.match(all, /terror/);

@@ -43,7 +43,7 @@ const SIGNATURES = {
   Barburhen: ['stall', 'billboard', 'machinery', 'moss', 'crackasphalt', 'silo', 'container', 'burntcar', 'deadtree'], // identidade 2026-12-13: neve fora do cânone
   Priadus: ['waterpool', 'mudpatch', 'mangrove', 'hut', 'walkway', 'templestep', 'statue', 'brazier', 'labdome', 'snaptrap'], // PRIADUS REALISMO: coral neon fora da selva
   Ckesalth: ['tent', 'campfire', 'dune', 'banner', 'minecart', 'lavapatch', 'refinetower', 'fallenpalm'],
-  Arukheea: ['strawhut', 'oilbarrel', 'burnthut', 'prisonkeep', 'heli', 'whalefactory'],
+  Arukheea: ['strawhut', 'oilbarrel', 'burnthut', 'prisonkeep', 'heli', 'whalefactory', 'shipwreck', 'container'], // Lucas 2026-12-26: contêineres espalhados pela ilha
 };
 
 // tipos EXCLUSIVOS por cenário (leitura de identidade inconfundível)
@@ -51,7 +51,7 @@ const EXCLUSIVE = {
   Priadus: ['waterpool', 'mangrove', 'templestep', 'labdome', 'snaptrap'],
   Ckesalth: ['lavapatch', 'dune', 'refinetower', 'minecart', 'fallenpalm'],
   Arukheea: ['strawhut', 'oilbarrel', 'burnthut', 'prisonkeep', 'heli', 'whalefactory'],
-  Barburhen: ['stall', 'billboard', 'moss', 'silo', 'container', 'crackasphalt'],
+  Barburhen: ['stall', 'billboard', 'moss', 'silo', 'crackasphalt'], // container também é de Arukheea (2026-12-26)
   // F48/T74 — riacho/árvore antiga/rocha/holo/pátio são o Cânon do CIGKV
   CIGKV: ['tirerow', 'bleacher', 'ancienttree', 'boulder', 'stream', 'patioring', 'holowall'],
 };

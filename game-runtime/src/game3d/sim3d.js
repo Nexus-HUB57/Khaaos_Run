@@ -1418,6 +1418,7 @@ export class KhaaosSim3D {
   }
 
   #damageGameAnimal(animal, dmg, ownerId) {
+    if (ownerId && this.#combatLocked()) return; // protocolo 15 s: sem ataque
     const owner = ownerId === 'player' ? this.player
       : this.bots.find((b) => b.id === ownerId) ?? null;
     const { events, meat } = damageGameAnimal(
@@ -2034,6 +2035,7 @@ export class KhaaosSim3D {
   
   // ---------- arremessáveis táticos (Fase 4) ----------
   #throwFrag(a) {
+    if (this.#combatLocked()) return; // protocolo 15 s: sem arremesso
     if ((a.inventory.frag ?? 0) <= 0 || a.reloadT > 0) return;
     a.inventory.frag--;
     const g = throwFragProjectile(a, this.nextThrowableId++);
@@ -2519,6 +2521,7 @@ export class KhaaosSim3D {
     const len = Math.hypot(dx, dy, dz) || 1; return { dx: dx / len, dy: dy / len, dz: dz / len };
   }
   #meleeSwing(a, w) {
+    if (this.#combatLocked()) return false; // protocolo 15 s: sem corpo-a-corpo
     if (a.cooldown > 0) return false;
     a.cooldown = 1 / w.fireRate;
     const reach = 2.4;
@@ -3163,6 +3166,7 @@ export class KhaaosSim3D {
     return true;
   }
   #damageDoor(d, dmg, ownerId) {
+    if (ownerId && this.#combatLocked()) return; // protocolo 15 s
     if (d.destroyed) return;
     d.hp -= dmg;
     if (d.hp <= 0) {
@@ -3174,6 +3178,7 @@ export class KhaaosSim3D {
   // Fase 26 — destruição do painel de vidro (caminho canônico: flipa
   // destroyed, emite windowDown e re-sincroniza o mundo físico)
   #damageWindow(w, dmg, ownerId) {
+    if (ownerId && this.#combatLocked()) return; // protocolo 15 s
     if (w.destroyed) return;
     w.hp -= dmg;
     if (w.hp <= 0) {

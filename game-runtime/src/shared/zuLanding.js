@@ -53,7 +53,18 @@ export const ZU_LANDING = Object.freeze({
   ARRIVAL_MS: ZU_TRAIN.ARRIVAL_MS,       // 16000 — encalhe da LANCHA 0
   GRACE_S: ZU_TRAIN.GRACE_S,             // 15 — escudo de pouso
   COMBAT_UNLOCK_MS,                      // 31000
+  // Lucas 2026-12-26: a frente do barco abre e inicia a contagem de
+  // 15 s para o início do Ring (encalhe/rampa 16 s → Ring 31 s).
+  RING_COUNTDOWN_S: 15,
 });
+
+// Contagem do Ring a partir da abertura da proa da lancha do jogador:
+// 15 s no encalhe, 0 no início do Ring/combate. null antes da proa abrir.
+export function ringCountdownSAt(elapsedMs) {
+  const t = Number(elapsedMs);
+  if (!Number.isFinite(t) || t < ZU_LANDING.ARRIVAL_MS) return null;
+  return Math.max(0, ZU_LANDING.RING_COUNTDOWN_S - (t - ZU_LANDING.ARRIVAL_MS) / 1000);
+}
 
 // Encalhe da ÚLTIMA lancha: 16000 + 11000 + 4×2200 = 35800 (o último
 // caminhão parava aos 36000 — mesmo relógio de chegada, combate intacto).
@@ -446,7 +457,7 @@ export const LANDING_LIVE_ACTION_SPEC = Object.freeze({
   enabled: false,
   videoApproved: false,
   audioApproved: false,
-  durationMs: 13000,
+  durationMs: 15000, // Lucas 2026-12-26: live action de 15 s
   skipAfterMs: 2000,
   pointOfView: 'primeira pessoa do jogador — observador, mas presente e integrante: mãos/antebraços na borda e na arma, cabeça chacoalhando com as ondas, gotas de água salgada na lente como no rosto; nenhum rosto/corpo do protagonista visível',
   command: 'Go Go Go... Run',
@@ -458,10 +469,11 @@ export const LANDING_LIVE_ACTION_SPEC = Object.freeze({
     Object.freeze({ id: 'kamikaze-recife', fromMs: 7000, toMs: 9000, text: 'Terceiro barco mais veloz passa entre os dois e a poucos metros da praia colide com um recife: proa sobe, casco rasga, tripulação de Zheers recrutas genéricos (sem nome, sem rosto reconhecível) é jogada ao mar e o barco explode; gritos cortam, silêncio do choque. Sem gore: silhuetas, fogo, fumaça, câmera não demora nos corpos. Beat fixo cinematográfico: sem dano ao jogador, sem substituir o evento do Zu, sem alterar a alocação 10×10.' }),
     Object.freeze({ id: 'encalhe-zu', fromMs: 9000, toMs: 11000, text: 'Encalhe na areia com solavanco seco, seguido de um dos acidentes previstos para o Zu sorteado por ring (banco de areia/rampa emperrada, incêndio no motor, mina na proa ou vapor de combustível), counterplay nos mesmos números.' }),
     Object.freeze({ id: 'rampa-comando', fromMs: 11000, toMs: 12000, text: 'Rampa de proa baixa batendo na areia molhada, luz da praia inundando o quadro, Zheers desembarcam correndo ouvindo "Go Go Go... Run"; câmera avança com eles pela rampa.' }),
-    Object.freeze({ id: 'rasante-apache', fromMs: 12000, toMs: 13000, text: 'Apache passa em rasante baixo e lateral sobre a praia e segue rumo ao Ponto de Resgate (Pátio da Prisão); câmera em primeira pessoa correndo inclina um instante e corta pro jogo com o Apache pequeno no céu na mesma direção — foreshadow do resgate final, sem marcador nem texto.' }),
+    Object.freeze({ id: 'rasante-apache', fromMs: 12000, toMs: 13000, text: 'Apache passa em rasante baixo e lateral sobre a praia e segue rumo ao Ponto de Resgate (Pátio da Prisão); câmera em primeira pessoa correndo inclina um instante — foreshadow do resgate final, sem marcador nem texto.' }),
+    Object.freeze({ id: 'algo-errado', fromMs: 13000, toMs: 15000, text: 'Algo errado: o som corta, a câmera treme na areia entre as lanchas encalhadas, Zheers param e olham em volta — o vídeo termina no tremor e o jogo começa na praia com o evento aleatório do Zu já sorteado por ring e os jogadores desembarcados; a frente do barco abre e inicia a contagem de 15 s para o início do Ring.' }),
   ]),
   classificationNote: 'leitura, não selo oficial: morte implícita em explosão + armas + terror de guerra tende a faixa alta (ClassInd 16/18, ESRB M, PEGI 16/18 prováveis); decisão de faixa é de Lucas antes da produção; variante vetável com barco vazio/sem explosão nomeada no desenho',
-  cutMatch: 'vídeo termina na câmera correndo na areia com o Apache se afastando e o jogo abre em primeira pessoa no mesmo ponto/ângulo da praia, comando ecoando',
+  cutMatch: 'match cut no tremor: vídeo de 15 s termina com algo errado e câmera tremendo na praia; jogo abre em primeira pessoa no mesmo ponto/ângulo, lanchas encalhadas persistentes na cena (nunca evaporam nem recuam), jogadores na praia, evento aleatório do Zu sincronizado e contagem de 15 s da abertura da proa até o início do Ring no HUD',
 });
 
 // ---------- anúncio ----------
