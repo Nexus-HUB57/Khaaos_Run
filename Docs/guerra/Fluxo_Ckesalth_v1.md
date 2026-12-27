@@ -37,4 +37,8 @@ As demais inscrições seguirão o protocolo oficial de inscrição por ordem de
   para Arukheea: qualifica automaticamente mesmo com apenas 1 Ring em
   Ckesalth, exceção expressa à regra do mínimo de 3 Rings para avanço.
   Sem Card A, vale a regra geral: 3 Rings reais em Ckesalth.
+- **Card A é opcional**: o jogador pode não usar o passaporte e insistir
+  nas incursões até cumprir os 3 Rings reais — escolha dele, registrada.
+  O Card A em si não concede XP, glória nem benefício de guilda; é
+  passaporte de avanço, não recompensa de progressão.
 - O fluxo de Arukheea segue pendente de Lucas; nada aqui o antecipa.
