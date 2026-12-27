@@ -4,7 +4,7 @@
 (async () => {
  try {
   // Import dinâmico dentro do try: falha de carga do módulo reporta o erro
-  // nomeado em vez de virar timeout cego de 20 s no teste.
+  // nomeado em vez de virar timeout cego no teste.
   const { buildMicroDetailMaps } = await import('../src/game3d/materials3d.js');
   let generatedMaps=0, assetMaps=0;
   for (const preset of ['fur','feather','amphibian','swamp-dry','swamp-wet']) {
