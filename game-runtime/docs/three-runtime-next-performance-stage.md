@@ -122,3 +122,13 @@ Esta primeira fatia foi implementada no runtime:
 - o build Vite foi concluído com 522 módulos transformados.
 
 A suíte completa foi executada novamente após preservar o contrato textual do LOD de barris. O resultado final da execução deve ser usado como gate antes do commit. Não há medição GPU/UE5.8 neste ambiente.
+
+## Análise de runtime real e segunda fatia
+
+Com `?scenario=CIGKV&q=low&perf=1`, o `FramePhaseMonitor` foi habilitado no navegador Sandbox e confirmou a execução real do loop. Em duas coletas, o FPS observado ficou aproximadamente entre 55,5 e 59,3. O snapshot estrutural observado foi: `lod-culling` em ~0,102 ms de média; `simulation` em ~0,001–0,003 ms; `sync` em ~0,55–0,64 ms; `audio-ambience` em ~0,05–0,09 ms; `world-animation` em ~0,178–0,205 ms; `actors-fx` em ~15,17 ms; `hud-audio` em ~0,004–0,005 ms; e `render` em ~0,033–0,039 ms. O renderer reportou 642 geometrias, 177 texturas, 1 draw call e 1 triângulo no estado observado. Esses dados são diagnóstico do browser e não representam um benchmark de GPU.
+
+A decomposição temporária de `actors-fx` mediu `updateCamera` em ~15,29 ms de média por chamada, enquanto `survivalFX`, efeitos, decals, números de dano e queda ficaram individualmente abaixo de ~0,006 ms em média. Uma sonda nos métodos de raycast confirmou a causa: em aproximadamente quatro segundos houve 960.323 chamadas de `raycast` sobre 5.552 nós, totalizando ~2,87 s de CPU medida; um `SkinnedMesh` chegou a 24,5 ms em uma chamada. `lookAt` e `updateProjectionMatrix` somaram aproximadamente 3 ms e 1 ms, respectivamente, na mesma janela.
+
+Como correção de baixo risco, `main3d.js` agora mantém um cache renovado fora do caminho crítico com os meshes que não possuem `userData.noCamBlock`, passa essa lista ao `Raycaster` sem recursão e mantém a filtragem existente de visibilidade, `noCamBlock`, distância mínima e `cameraBlockDistance`. O cache é reconstruído quando a quantidade de raízes muda ou, no máximo, a cada 1 s, para acompanhar adições dinâmicas sem cadenciar a colisão da câmera. TPS e espectador usam a mesma rotina; input, simulação, colisão autoritativa, gameplay e identidade visual não foram alterados.
+
+Após o hot reload da alteração, o navegador Sandbox perdeu o contexto WebGL e passou a reportar `Error creating WebGL context`. Isso impede uma nova coleta comparável pós-otimização neste ambiente; o fato é uma limitação de ambiente, não uma conclusão de regressão do runtime. A confirmação pós-alteração fica restrita a `node --check`, testes automatizados e build local até haver navegador/runner autorizado com WebGL. Não há validação nativa UE5.8/GPU nesta etapa.

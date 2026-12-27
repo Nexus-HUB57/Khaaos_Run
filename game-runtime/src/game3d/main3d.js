@@ -1791,6 +1791,29 @@ export class Game3D {
     this.#endMatch(false, { kills: p.kills, xp: p.xp, krc: p.krc, placement: this.placement, killer: this.killer });
   }
 
+  // Cache dos meshes que podem bloquear a câmera. O raycast anterior recebia
+  // scene.children com recursão e atravessava também avatares, FX, HUD 3D e
+  // milhares de nós marcados como noCamBlock; isso tornava a colisão da câmera
+  // o hotspot dominante do loop. A lista é renovada fora do caminho crítico e
+  // conserva exatamente a regra existente de visibilidade/noCamBlock.
+  _cameraBlockerMeshes() {
+    const now = performance.now();
+    const sceneChildren = this.scene?.children;
+    if (!sceneChildren) return [];
+    if (!this._cameraBlockers
+      || this._cameraBlockerChildren !== sceneChildren.length
+      || now - (this._cameraBlockerBuildAt ?? 0) >= 1000) {
+      const blockers = [];
+      this.scene.traverse((object) => {
+        if ((object.isMesh || object.isInstancedMesh) && !object.userData?.noCamBlock) blockers.push(object);
+      });
+      this._cameraBlockers = blockers;
+      this._cameraBlockerChildren = sceneChildren.length;
+      this._cameraBlockerBuildAt = now;
+    }
+    return this._cameraBlockers;
+  }
+
   // câmera de espectador: por trás do operativo acompanhado, com colisão simples
   updateSpectateCamera(dt) {
     const t = this.spectateTarget;
@@ -1805,7 +1828,7 @@ export class Game3D {
     dir.normalize();
     const ray = new THREE.Raycaster(eye, dir, 0, len);
     ray.camera = this.camera;
-    const hits = ray.intersectObjects(this.scene.children, true)
+    const hits = ray.intersectObjects(this._cameraBlockerMeshes(), false)
       .filter((h) => h.object.isMesh && h.object.visible && !h.object.userData.noCamBlock && h.distance > .2);
     // Fase 2.3 — recuo pela regra pura (cull3d.cameraBlockDistance): hits
     // colados ao olho são ignorados e o mínimo é 1,2 m (antes 0,6 m grudava
@@ -2765,7 +2788,7 @@ export class Game3D {
     const len = dir.length(); dir.normalize();
     const ray = new THREE.Raycaster(eye, dir, 0, len);
     ray.camera = this.camera; // exigido p/ sprites (evita spam de erro no console)
-    const hits = ray.intersectObjects(this.scene.children, true)
+    const hits = ray.intersectObjects(this._cameraBlockerMeshes(), false)
       .filter(h => h.object.isMesh && h.object.visible && !h.object.userData.noCamBlock && h.distance > .2);
     // Fase 2.3 — recuo pela regra pura (cull3d.cameraBlockDistance): hits
     // colados ao olho (poste/arma a <0,9 m) são ignorados e o mínimo é 1,2 m
@@ -3577,6 +3600,7 @@ export class Game3D {
     });
     this.updatePerf(dt, perfDt); // Fase 35 — DRS + auto-tier + telemetria (laço fechado de performance)
 
+    this.framePhases.start('simulation');
     // passo fixo da simulação
     if (!this.zuOpen && !this.ended) {
       this.accumulator += dt;
@@ -3588,11 +3612,14 @@ export class Game3D {
       }
       this.handleEvents();
     }
+    this.framePhases.end('simulation');
+    this.framePhases.start('sync');
     this.updateTrainHud(); // Task 53 — fases do trem + countdown do grace no HUD
     this.syncLoot();
     this.syncDoors(); // Fase 25/26 — folhas de porta + vidro seguem o estado autoritativo
     this.syncEntities(dt);
     this.applyGearVisuals(); // Fase 28 — espelha gear da sim na silhueta (com cachê)
+    this.framePhases.end('sync');
     tickMythicWeapons(this.animT); // Fase 30 — pulso emissivo das armas míticas
     tickVegetationWind(this.scene, this.animT); // Fase 31 — vento nas copas/grama
     this.framePhases.measure('lod-culling', () => {
@@ -3610,12 +3637,13 @@ export class Game3D {
         if (dressingShadows?.length) for (const f of dressingShadows) f.update(this.camera.position.x, this.camera.position.z);
       }
     });
+    this.framePhases.start('world-animation');
     this.updateRing();
     this.updateSkyPhase(dt); // Fase 8 — céu dinâmico por pulso do Ring
     // Task 67 — ambiência viva. O áudio não é autoritativo e roda a 10 Hz;
     // o payload de animais é reutilizado para evitar arrays temporários/frame.
     if (this.audio?.ambienceTick && this.frameCadence.ready('ambience', 100)) {
-      this.framePhases.measure('hud-audio', () => {
+      this.framePhases.measure('audio-ambience', () => {
         const pl = this.sim?.player;
         const cam = this.camera?.position;
         const animals = this._ambienceAnimals;
@@ -3659,6 +3687,8 @@ export class Game3D {
     if (shaftsAnim) for (const fn of shaftsAnim) fn(dt, this.animT);
     const interiorsAnim = this.scene.userData.interiors?.animators;
     if (interiorsAnim) for (const fn of interiorsAnim) fn(dt, this.animT);
+    this.framePhases.end('world-animation');
+    this.framePhases.start('actors-fx');
     // Fase 17 — FX das sobrevivências (nível do mar/lava, domos, drizzle)
     this.survivalFX?.update(dt, this.animT);
     this.updateCamera(dt);
@@ -3682,6 +3712,7 @@ export class Game3D {
     // Fase 27 — números de dano: re-projeta âncoras, sobe e some (determinístico)
     this.damageNumbers?.update(dt, { camera: this.camera, width: innerWidth, height: innerHeight });
     this.updateDropFX(dt);
+    this.framePhases.end('actors-fx');
     // beacon pulse
     const bl = .5 + Math.sin(performance.now() / 300) * .5;
     for (const b of this.scene.userData.beacons ?? []) b.material.color.setRGB(.9 + bl * .1, .1, .18);
@@ -3707,11 +3738,13 @@ export class Game3D {
       if (sd.h <= 0) { sd.mesh.position.y = 0; sd.done = true; }
     }
     if (this.supplyDropDescent) this.supplyDropDescent = this.supplyDropDescent.filter((s) => !s.done);
+    this.framePhases.start('hud-audio');
     // HUD
     if (!this.zuOpen) {
       this.hud.update(dt, this.input);
       this.updateInteractionPrompt();
     }
+    this.framePhases.end('hud-audio');
     this.framePhases.measure('render', () => {
       if (this.post) this.post.render(dt);
       else this.renderer.render(this.scene, this.camera);
