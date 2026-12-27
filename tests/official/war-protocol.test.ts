@@ -4,12 +4,16 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
+  ARUKHEEA_FLOW,
   CKESALTH_FLOW,
   WAR_CONTENT_MANIFEST,
   WAR_PROTOCOL,
+  assignArukheeaRings,
   assignCkesalthRings,
   countEligibleEnlistments,
+  createArukheeaSchedule,
   createCkesalthSchedule,
+  evaluateArukheeaFinalQualification,
   evaluateCkesalthAdvancement,
   createWarSchedule,
   dueWarMilestones,
@@ -340,7 +344,7 @@ test("ckesalth: avanço a Arukheea por 3 Rings ou Card A com 1 Ring", () => {
   );
 });
 
-test("ckesalth: documento do fluxo em inteiro teor, gated, Arukheea pendente", () => {
+test("ckesalth: documento do fluxo em inteiro teor, gated", () => {
   const flow = readFileSync(new URL("Docs/guerra/Fluxo_Ckesalth_v1.md", root), "utf8");
   assert.match(flow, /30 minutos após o último Ring de Priadus/);
   assert.match(flow, /NÃO PERCAM A INCURSÃO/);
@@ -355,5 +359,128 @@ test("ckesalth: documento do fluxo em inteiro teor, gated, Arukheea pendente", (
   assert.match(flow, /vídeo\/áudio do King ou da Embaixadora pronto/);
   const doc = readFileSync(new URL("Docs/Protocolo_Guerra_KR.md", root), "utf8");
   assert.match(doc, /Fluxo_Ckesalth_v1\.md/);
-  assert.match(doc, /Arukheea.*pendente de Lucas/s);
+  assert.match(doc, /Fluxo_Arukheea_v1\.md/);
+});
+
+test("arukheea: fluxo gated/spec-only, guildas desfeitas, sem produção nem live action pronto", () => {
+  assert.equal(ARUKHEEA_FLOW.state, "gated_spec_only");
+  assert.equal(ARUKHEEA_FLOW.productionEnabled, false);
+  assert.equal(ARUKHEEA_FLOW.marechalLiveActionReady, false);
+  assert.equal(ARUKHEEA_FLOW.startsAfterCkesalthLastRingMinutes, 30);
+  assert.equal(ARUKHEEA_FLOW.scheduleScreenFlashSeconds, 2);
+  assert.equal(ARUKHEEA_FLOW.marechalMessageEveryMinutes, 3);
+  assert.equal(ARUKHEEA_FLOW.guildsDissolvedAtOpening, true);
+  assert.equal(ARUKHEEA_FLOW.alliesAllowed, false);
+  assert.equal(ARUKHEEA_FLOW.friendlyFireProtection, false);
+  assert.equal(ARUKHEEA_FLOW.soloOnly, true);
+  assert.equal(ARUKHEEA_FLOW.singleSurvivor, true);
+  assert.equal(ARUKHEEA_FLOW.waitlistOpensMinutesBeforeStart, 3);
+  assert.equal(ARUKHEEA_FLOW.waitlistCapacity, 700);
+  assert.equal(ARUKHEEA_FLOW.ringCapacity, 100);
+  assert.equal(ARUKHEEA_FLOW.tourRingOrdinal, 7);
+  assert.equal(ARUKHEEA_FLOW.tourHost, "MARECHAL");
+  assert.equal(ARUKHEEA_FLOW.tourBattle, false);
+  assert.equal(ARUKHEEA_FLOW.exclusiveChestLevel, 7);
+  assert.equal(ARUKHEEA_FLOW.marechalCardAdditionalRings, 2);
+  assert.equal(ARUKHEEA_FLOW.marechalCardIsOnlyExceptionToOfficialArukheeaRule, true);
+  assert.equal(WAR_PROTOCOL.liveChargeEnabled, false);
+  assert.equal(WAR_PROTOCOL.prizePromiseEnabled, false);
+});
+
+test("arukheea: cronograma 30 min após Ckesalth, lista abre faltando 3 min", () => {
+  const schedule = createArukheeaSchedule({
+    seasonId: "war-1",
+    ckesalthLastRingEndsAt: "2027-01-17T20:00:00.000Z",
+  });
+  assert.equal(schedule.startsAt, "2027-01-17T20:30:00.000Z");
+  assert.equal(schedule.waitlistOpensAt, "2027-01-17T20:27:00.000Z");
+  assert.deepEqual(
+    schedule.milestones.map((m) => [m.type, m.idempotencyKey]),
+    [
+      ["ARUKHEEA_WAITLIST_OPENS", "war-1:ARUKHEEA_WAITLIST_OPENS"],
+      ["ARUKHEEA_STARTS", "war-1:ARUKHEEA_STARTS"],
+    ],
+  );
+  assert.throws(
+    () => createArukheeaSchedule({ seasonId: "war-1", ckesalthLastRingEndsAt: "x" }),
+    /INVALID_CKESALTH_END_TIME/,
+  );
+});
+
+test("arukheea: 600 de batalha na lista, 7ª incursão tour com Baú nível 7 e Card do Marechal", () => {
+  const ids = Array.from({ length: 750 }, (_, i) => `acc-${i}`);
+  const assigned = assignArukheeaRings([...ids, "acc-0"]);
+  assert.equal(assigned.length, 750);
+  assert.equal(assigned.filter((a) => a.kind === "WAITLIST_BATTLE").length, 600);
+  assert.deepEqual(
+    [0, 99, 100, 599, 600, 699, 700].map((i) => assigned[i].ringOrdinal),
+    [1, 1, 2, 6, 7, 7, 8],
+  );
+  const tour = assigned.filter((a) => a.kind === "TOUR");
+  assert.equal(tour.length, 100);
+  assert.ok(tour.every((a) => a.ringOrdinal === 7 && a.marechalCard));
+  assert.ok(tour.every((a) => a.exclusiveChestLevel === 7 && a.qualifiesLevel === 7));
+  assert.ok(tour.every((a) => a.marechalCardAdditionalRings === 2));
+  const mio = assigned.filter((a) => a.kind === "MIO_BATTLE");
+  assert.equal(mio.length, 50);
+  assert.ok(mio.every((a) => a.ringOrdinal === 8 && !a.marechalCard));
+  assert.ok(assigned.every((a) => a.guildsDissolved && a.soloOnly));
+  assert.ok(assigned.slice(0, 600).every((a) => !a.marechalCard && a.exclusiveChestLevel === null));
+});
+
+test("arukheea: último Ring por 5 Rings ou Card do Marechal sobrevivendo a 2", () => {
+  assert.deepEqual(evaluateArukheeaFinalQualification({ realParticipations: 5 }), {
+    qualifiedForFinalRing: true,
+    reason: "MINIMUM_5_RINGS",
+    marechalCardUsed: false,
+  });
+  assert.deepEqual(
+    evaluateArukheeaFinalQualification({
+      realParticipations: 1,
+      hasMarechalCard: true,
+      survivedAdditionalRings: 2,
+    }),
+    { qualifiedForFinalRing: true, reason: "MARECHAL_CARD", marechalCardUsed: true },
+  );
+  assert.equal(
+    evaluateArukheeaFinalQualification({
+      realParticipations: 1,
+      hasMarechalCard: true,
+      survivedAdditionalRings: 1,
+    }).qualifiedForFinalRing,
+    false,
+  );
+  assert.equal(
+    evaluateArukheeaFinalQualification({ realParticipations: 4 }).qualifiedForFinalRing,
+    false,
+  );
+  assert.equal(
+    evaluateArukheeaFinalQualification({
+      realParticipations: 0,
+      survivedAdditionalRings: 2,
+    }).qualifiedForFinalRing,
+    false,
+  );
+});
+
+test("arukheea: documento do fluxo em inteiro teor, gated, reconciliação DDT nomeada", () => {
+  const flow = readFileSync(new URL("Docs/guerra/Fluxo_Arukheea_v1.md", root), "utf8");
+  assert.match(flow, /30 minutos após o último Ring de Ckesalth/);
+  assert.match(flow, /VENCI PORQUE FUI O MAIS PREPARADO PARA VENCER O CAOS/);
+  assert.match(flow, /declaro que as Guildas sejam desfeitas/);
+  assert.match(flow, /VOCÊ ESTÁ SOZINHO/);
+  assert.match(flow, /Declaro aberto a lista de Espera das 7 primeiras incursões em Arukhea/);
+  assert.match(flow, /700 primeiras inscrições/);
+  assert.match(flow, /Baú Exclusivo de Arukheea Nível 7/);
+  assert.match(flow, /Card do Marechal/);
+  assert.match(flow, /apenas outros 2 Rings/);
+  assert.match(flow, /única exceção à regra\s+oficial de Arukheea/);
+  assert.match(flow, /apenas um sobrevivente/);
+  assert.match(flow, /gated\/spec-only/);
+  assert.match(flow, /vídeo\/áudio do Marechal pronto/);
+  assert.match(flow, /Reconciliação pendente de Lucas/);
+  const doc = readFileSync(new URL("Docs/Protocolo_Guerra_KR.md", root), "utf8");
+  assert.match(doc, /Fluxo_Arukheea_v1\.md/);
+  assert.match(doc, /Guildas desfeitas/);
+  assert.match(doc, /quatro fluxos de mundo/);
 });
