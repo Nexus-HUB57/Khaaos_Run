@@ -150,65 +150,80 @@ twoPcRouter.post("/commit", async (req: Request, res: Response) => {
     const body = CommitSchema.parse(req.body);
     const { transactionId, playerId } = body;
 
-    // Buscar transação
-    const txRows = await db.select()
-      .from(twoPcTransactions)
-      .where(eq(twoPcTransactions.transactionId, transactionId))
-      .limit(1);
+    const result = await db.transaction(async (txDb) => {
+      // Lock the transaction first so concurrent retries serialize. Every
+      // mutation below, including the ledger insert, commits or rolls back as
+      // one unit.
+      const txRows = await txDb.select()
+        .from(twoPcTransactions)
+        .where(eq(twoPcTransactions.transactionId, transactionId))
+        .limit(1)
+        .for("update");
 
-    if (txRows.length === 0) {
-      return res.status(404).json({ code: "NOT_FOUND", message: "Transação não encontrada" });
-    }
+      if (txRows.length === 0) return { kind: "not_found" as const };
+      const tx = txRows[0]!;
+      if (tx.status !== "prepared") {
+        return { kind: "invalid_status" as const, status: tx.status };
+      }
+      if (tx.playerId !== playerId) return { kind: "forbidden" as const };
 
-    const tx = txRows[0]!;
+      const balanceRows = await txDb.select()
+        .from(krcBalances)
+        .where(eq(krcBalances.playerId, playerId))
+        .limit(1)
+        .for("update");
+      if (balanceRows.length === 0) return { kind: "balance_not_found" as const };
 
-    // Verificar status — deve estar em "prepared"
-    if (tx.status !== "prepared") {
-      return res.status(409).json({
-        code: "INVALID_STATUS",
-        message: `Transação em status ${tx.status}, esperado "prepared"`,
-      });
-    }
+      const balance = balanceRows[0]!;
+      const amount = tx.amountKrc;
+      if (balance.lockedKrc < amount) return { kind: "lock_inconsistent" as const };
+      if (balance.balanceKrc < amount) return { kind: "balance_inconsistent" as const };
 
-    // Verificar playerId (segurança)
-    if (tx.playerId !== playerId) {
-      return res.status(403).json({ code: "FORBIDDEN", message: "playerId não corresponde ao da transação" });
-    }
-
-    // ── COMMIT: Finalizar débito ────────────────────────────────────────────
-    const amount = tx.amountKrc;
-
-    // 1. Atualizar transação para committed
-    await db.update(twoPcTransactions)
-      .set({ phase: "commit", status: "committed", updatedAt: new Date() })
-      .where(eq(twoPcTransactions.transactionId, transactionId));
-
-    // 2. Debitar saldo e liberar lock (atomicamente)
-    const balanceRow = await db.select()
-      .from(krcBalances)
-      .where(eq(krcBalances.playerId, playerId))
-      .limit(1);
-
-    if (balanceRow.length > 0) {
-      const balance = balanceRow[0]!;
-      await db.update(krcBalances)
+      await txDb.update(krcBalances)
         .set({
-          balanceKrc: balance.balanceKrc - amount,  // Debitar
-          lockedKrc: Math.max(0, balance.lockedKrc - amount),  // Liberar lock
+          balanceKrc: balance.balanceKrc - amount,
+          lockedKrc: balance.lockedKrc - amount,
           updatedAt: new Date(),
         })
         .where(eq(krcBalances.playerId, playerId));
-    }
 
-    // 3. Registrar no ledger
-    await db.insert(krcLedger).values({
-      transactionId,
-      playerId,
-      amountKrc: -amount,
-      type: "commit",
+      await txDb.insert(krcLedger).values({
+        transactionId,
+        playerId,
+        amountKrc: -amount,
+        type: "commit",
+      });
+
+      await txDb.update(twoPcTransactions)
+        .set({ phase: "commit", status: "committed", updatedAt: new Date() })
+        .where(and(
+          eq(twoPcTransactions.transactionId, transactionId),
+          eq(twoPcTransactions.status, "prepared"),
+        ));
+
+      return { kind: "committed" as const, amountKrc: amount };
     });
 
-    return res.json({ committed: true, transactionId, amountKrc: amount });
+    if (result.kind === "not_found") {
+      return res.status(404).json({ code: "NOT_FOUND", message: "Transação não encontrada" });
+    }
+    if (result.kind === "invalid_status") {
+      return res.status(409).json({
+        code: "INVALID_STATUS",
+        message: `Transação em status ${result.status}, esperado "prepared"`,
+      });
+    }
+    if (result.kind === "forbidden") {
+      return res.status(403).json({ code: "FORBIDDEN", message: "playerId não corresponde ao da transação" });
+    }
+    if (result.kind === "balance_not_found") {
+      return res.status(409).json({ code: "BALANCE_NOT_FOUND", message: "Saldo do jogador não encontrado" });
+    }
+    if (result.kind === "lock_inconsistent" || result.kind === "balance_inconsistent") {
+      return res.status(409).json({ code: "BALANCE_INCONSISTENT", message: "Saldo/lock não corresponde ao escrow preparado" });
+    }
+
+    return res.json({ committed: true, transactionId, amountKrc: result.amountKrc });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return res.status(400).json({ code: "VALIDATION_ERROR", errors: error.issues });

@@ -291,7 +291,7 @@ test('room: paridade sim↔sala — mesma rota, mesma alocação, mesmo salto, m
 });
 
 test('room: desembarque escalonado do comboio no snapshot', () => {
-  const room = new MatchRoom3D({ id: 'zu-convoy-room2', seed: 'ZU-CONVOY-E', capacity: 4, botFill: 3, scenarioId: 'Arukheea' });
+  const room = new MatchRoom3D({ id: 'zu-convoy-room2', seed: 'ZU-CONVOY-E', capacity: 4, botFill: 3, scenarioId: 'Ckesalth' }); // Arukheea virou desembarque naval (2026-12-26); comboio = Ckesalth
   room.addPlayer('human');
   room.start('human', 'belt');
   const realNow = Date.now;

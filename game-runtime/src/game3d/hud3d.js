@@ -9,7 +9,7 @@ import { RateLimiter } from './perf3d.js'; // Fase 35 — throttle do minimapa (
 import { hudAuraFor, shiftAuraHex, weaponIconVars, crosshairVars, killfeedVars, damageVars, seasonIndexFor, minimapTintFor } from './aura3d.js'; // F36-39 — aura sazonal do HUD + ícone + mira + killfeed/dano + minimapa
 import { tacticalProject, tacticalScale, tacticalMarkers, tacticalWorldFor } from './tacticalmap3d.js'; // F40 — mapa tático em tela cheia; Fase 12 — janela por mundo
 import { POSTURE_LABEL } from './touchControls3d.js';
-import { extractionZoneFor, rescueAlertAt } from './extraction3d.js'; // área de extração marcada com KR (Lucas 2026-12-18)
+import { extractionZoneFor, rescueAlertAt, rescueCountdownWarningAt } from './extraction3d.js'; // área de extração marcada com KR (Lucas 2026-12-18)
 import { resolveScenario } from './scenarios.js'; // comandos mobile: rótulo do botão único de postura
 import { drawKrOfficialEmblem } from './krEmblemOfficial.js'; // emblema oficial (nunca texto KR)
 
@@ -846,7 +846,8 @@ export class HUD {
       const isTrainHop = p.dropPhase === 'chute' && this._dropStartAlt <= 10;
       const scale = isTrainHop ? 6 : 140;
       const isConvoy = this.sim?.zuIngress?.mode === 'convoy';
-      const phase = isTrainHop ? (isConvoy ? 'SALTO DO COMBOIO' : 'SALTO DO TREM')
+      const isLanding = this.sim?.zuIngress?.mode === 'landing';
+      const phase = isTrainHop ? (isLanding ? 'SALTO PRA ÁGUA RASA' : isConvoy ? 'SALTO DO COMBOIO' : 'SALTO DO TREM')
         : p.dropPhase === 'sky' ? 'QUEDA LIVRE' : 'PARAQUEDAS';
       const alt = Math.max(0, Math.round(p.y));
       $('#altValue').textContent = String(alt).padStart(3, '0');
@@ -1169,8 +1170,18 @@ export class HUD {
   // online anunciam igual, uma vez por partida, sem bloquear toque.
   #updateRescueAlert(ext) {
     const el = $('#rescueAlert');
+    const warning = rescueCountdownWarningAt(ext?.remaining);
+    const flash = $('#rescueCountdownFlash');
+    if (flash) flash.classList.toggle('active', warning.flash);
+    if (this._rescueSirenOn !== warning.siren) {
+      this._rescueSirenOn = warning.siren;
+      this.audio?.rescueSiren?.(warning.siren);
+    }
     if (!el) return;
-    const alert = ext ? rescueAlertAt((ext.total ?? 150) - ext.remaining) : null;
+    const countdownAlert = warning.flash
+      ? { id: warning.siren ? 'rescue-final-10' : 'rescue-final-30', text: warning.siren ? 'Resgate fecha em 10 segundos' : 'Resgate fecha em 30 segundos' }
+      : null;
+    const alert = countdownAlert ?? (ext ? rescueAlertAt((ext.total ?? 120) - ext.remaining) : null);
     if (!alert) {
       if (!el.classList.contains('hidden')) el.classList.add('hidden');
       this._rescueAlertId = null;
@@ -1385,11 +1396,15 @@ export class HUD {
     // em main3d.js) aparece quando conhecido; sem assassino, o texto segue
     // o fallback anterior.
     const killer = stats?.killer && !win ? ` Você foi eliminado por ${stats.killer}.` : '';
-    $('#endTitle').textContent = win ? (stats?.extracted ? 'EXTRAÍDO PELO DRONE' : 'VOCÊ SOBREVIVEU AO RING')
+    // Veículo do resgate lido da zona (Lucas 2026-12-26): Arukheea é
+    // Apache, os demais mundos seguem drone — texto acompanha a SSOT.
+    const apacheRescue = stats?.zone?.vehicle === 'apache';
+    $('#endTitle').textContent = win
+      ? (stats?.extracted ? (apacheRescue ? 'EXTRAÍDO PELO APACHE' : 'EXTRAÍDO PELO DRONE') : 'VOCÊ SOBREVIVEU AO RING')
       : stats?.reason === 'extraction_failed' ? 'FICOU PARA TRÁS' : 'VOCÊ FOI ELIMINADO';
     $('#endTitle').classList.toggle('win', win);
     $('#endText').textContent = win
-      ? `Seed ${this.seed} concluída.${stats?.extracted ? ` O drone te retirou de ${stats.zone?.name ?? 'área de extração'}.` : ''} ${stats.kills} abates, ${stats.xp} XP e ${stats.krc} KRC garantidos. O Marechal aguarda seu retorno ao QG.`
+      ? `Seed ${this.seed} concluída.${stats?.extracted ? ` ${apacheRescue ? 'O Apache te retirou' : 'O drone te retirou'} de ${stats.zone?.name ?? 'área de extração'}.` : ''} ${stats.kills} abates, ${stats.xp} XP e ${stats.krc} KRC garantidos. O Marechal aguarda seu retorno ao QG.`
       : `A mensagem de misericórdia aguarda no QG-War'I.${killer} ${stats.kills} abates antes da queda.${placement}${winner} O replay desta tentativa fica disponível no console.`;
   }
   hideEnd() { $('#endModal').classList.add('hidden'); }

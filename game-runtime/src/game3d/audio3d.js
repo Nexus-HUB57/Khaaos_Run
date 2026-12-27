@@ -9,7 +9,7 @@ import { stepVoice } from './footsteps3d.js'; // Task 69 — foley de passos (vo
 import { AmbienceEngine } from './ambience3d.js';
 import { MusicEngine } from './worldMusic.js'; // Música por mundo (KTD)
 import { audibleRangeFor } from './combat3d.js'; // Combate: alcance audível por arma (SSOT)
-import { droneRotorProfile } from './extraction3d.js'; // rotor do drone de extração (perfil puro)
+import { rotorProfileFor } from './extraction3d.js'; // rotor do resgate por veículo (perfil puro)
 
 // Timbre procedural por arma (síntese própria, zero arquivo externo):
 // dur/freq/peak do corpo de ruído + crack inicial próprio por arma.
@@ -1024,17 +1024,19 @@ export class GameAudio {
   }
 
   /**
-   * Rotor do drone de extração ancorado na posição real (Lucas 2026-12-22):
-   * loop contínuo enquanto há drone em canal — ruído de pá com batida
-   * (chop) + corpo grave do motor, ganho/pan pela distância e direção do
-   * drone mais próximo, carga (lift) força o motor. Perfil puro em
-   * extraction3d.droneRotorProfile; aqui só a síntese. Headless-safe:
-   * estado registrado mesmo sem AudioContext.
+   * Rotor do veículo de extração ancorado na posição real (Lucas
+   * 2026-12-22 drone; 2026-12-26 Apache em Arukheea): loop contínuo
+   * enquanto há veículo em canal — ruído de pá com batida (chop) + corpo
+   * grave do motor, ganho/pan pela distância e direção do veículo mais
+   * próximo, carga (lift) força o motor. Perfil puro por veículo em
+   * extraction3d.rotorProfileFor (Apache: batida grave/lenta, alcance
+   * maior); aqui só a síntese. Headless-safe: estado registrado mesmo
+   * sem AudioContext.
    */
-  droneRotor({ on = true, distance = 0, pan = 0, load = 1 } = {}) {
-    const profile = on ? droneRotorProfile(distance, load) : { gain: 0, chopHz: 0, bodyHz: 0, audible: false };
+  droneRotor({ on = true, distance = 0, pan = 0, load = 1, vehicle = 'drone' } = {}) {
+    const profile = on ? rotorProfileFor(vehicle, distance, load) : { gain: 0, chopHz: 0, bodyHz: 0, audible: false };
     this.droneRotorState = on && profile.audible
-      ? { distance, pan, load, ...profile }
+      ? { distance, pan, load, vehicle, ...profile }
       : null;
     if (!this.droneRotorState) {
       if (this.droneRotorNodes) {
@@ -1074,7 +1076,9 @@ export class GameAudio {
     n.g.gain.setTargetAtTime(Math.max(.0001, profile.gain * .5), t, .12);
     n.lfo.frequency.setTargetAtTime(profile.chopHz, t, .15);
     n.body.frequency.setTargetAtTime(profile.bodyHz, t, .15);
-    n.bp.frequency.setTargetAtTime(520 + 260 * Math.min(1.3, load), t, .15);
+    // Apache: banda mais grave (aeronave pesada); drone: banda histórica.
+    n.bp.frequency.setTargetAtTime(
+      (vehicle === 'apache' ? 300 : 520) + (vehicle === 'apache' ? 150 : 260) * Math.min(1.3, load), t, .15);
     if (n.pn) n.pn.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), t, .1);
     return this.droneRotorState;
   }
@@ -1152,6 +1156,31 @@ export class GameAudio {
       try {
         g.gain.exponentialRampToValueAtTime(.0001, this.ctx.currentTime + .6);
         setTimeout(() => { try { o.stop(); lfo.stop(); } catch { /* já parado */ } }, 700);
+      } catch { /* teardown best-effort */ }
+    }
+  }
+
+  /** Sirene da contagem final do resgate (últimos 10 s; nós próprios). */
+  rescueSiren(on = true) {
+    this.rescueSirenOn = !!on;
+    if (on) {
+      if (this.rescueSirenNodes || !this.ctx || !this.enabled) return;
+      const o = this.ctx.createOscillator();
+      o.type = 'triangle'; o.frequency.value = 740;
+      const lfo = this.ctx.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = .65;
+      const lfoG = this.ctx.createGain(); lfoG.gain.value = 180;
+      lfo.connect(lfoG); lfoG.connect(o.frequency);
+      const g = this.ctx.createGain(); g.gain.value = .0001;
+      g.gain.exponentialRampToValueAtTime(.035, this.ctx.currentTime + .25);
+      o.connect(g); g.connect(this.#bus('ui'));
+      o.start(); lfo.start();
+      this.rescueSirenNodes = { o, lfo, g };
+    } else if (this.rescueSirenNodes) {
+      const { o, lfo, g } = this.rescueSirenNodes;
+      this.rescueSirenNodes = null;
+      try {
+        g.gain.exponentialRampToValueAtTime(.0001, this.ctx.currentTime + .3);
+        setTimeout(() => { try { o.stop(); lfo.stop(); } catch { /* já parado */ } }, 400);
       } catch { /* teardown best-effort */ }
     }
   }

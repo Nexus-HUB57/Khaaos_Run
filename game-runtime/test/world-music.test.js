@@ -163,7 +163,7 @@ test('playlist Priadus: Single 1 → Single 2 → Single 3 → reinicia Single 1
   assert.equal(e.nowPlayingLabel, '♪ Violet Trace — Single 1 — KTD');
 });
 
-test('manifesto Priadus corresponde à playlist, os três MP3s existem e cabem no Ring de 10 minutos', () => {
+test('manifesto Priadus corresponde à playlist, os três MP3s existem e cabem no ring de 7 min + resgate de 2 min', () => {
   const musicDirectory = new URL('../public/assets/music/', import.meta.url);
   const manifest = JSON.parse(readFileSync(new URL('../public/assets/music/priadus-official-single-sequence.json', import.meta.url), 'utf8'));
   const playlist = musicPlaylistFor('Priadus');

@@ -117,6 +117,9 @@ jobs:
       - name: Install game runtime dependencies
         run: npm ci --prefix game-runtime --no-audit --no-fund
 
+      - name: Permitir bancos isolados para as suítes oficiais
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'ALTER ROLE test CREATEDB'
+
       - name: Apply versioned database migrations
         run: npm run db:migrate
 

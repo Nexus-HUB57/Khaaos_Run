@@ -172,10 +172,11 @@ export const SCENARIOS = Object.freeze({
     label: 'Arukheea — A Ilha dos Gritos Calados',
     shortLabel: 'ARUKHEEA / W4',
     mapLabel: 'Ilha dos Gritos Calados', // F42 — README: "Ilha dos Gritos Calados" (antes: 'Ilha GriCa')
-    // Comboio de caminhões de guerra do Zu (zu_convoy_v1): Arukheea deixa
-    // de ser mundo de portal — mesmo transporte de Ckesalth (5 caminhões,
-    // 20 por carroceria aberta), com o tema do porto.
-    zuIngress: Object.freeze({ protocol: 'ZU_VEHICLE_ENTRY_V1', eventProtocol: 'ZU_VEHICLE_ENTRY_V1', vehicle: 'truck', mode: 'convoy', durationMs: 3400 }),
+    // Desembarque naval do Zu (zu_landing_v1, Lucas 2026-12-26): Arukheea
+    // aposenta caminhões e ponte — frota de 10 lanchas × 10 Zheers
+    // encalhando na praia em leque, rampa de proa baixando. Ckesalth
+    // mantém o comboio intacto.
+    zuIngress: Object.freeze({ protocol: 'ZU_VEHICLE_ENTRY_V1', eventProtocol: 'ZU_VEHICLE_ENTRY_V1', vehicle: 'landing-craft', mode: 'landing', durationMs: 3400 }),
     sectorNames: ['Bosque dos Perdidos', 'Prisão do Sol da Noite', 'Fábrica / Cemitério das Baleias', 'Marina Fantasma', 'Terminal ZEX'],
     // Fase 12.4 — Arukheea 5× em área (raio ×√5): spawn (-100,-60) →
     // (-224,-134), mesma fração do anel inicial (116,6 m de 170 → 260,8 m
@@ -216,7 +217,7 @@ export function resolveScenario(value = 'CIGKV') {
 }
 
 export function matchDurationSecondsFor(value = 'CIGKV') {
-  return resolveScenario(value).matchDurationSeconds ?? 600;
+  return resolveScenario(value).matchDurationSeconds ?? 420; // W1–W4: ring de 7 min (Lucas 2026-12-26)
 }
 
 export function matchCapacityFor(value = 'CIGKV') {

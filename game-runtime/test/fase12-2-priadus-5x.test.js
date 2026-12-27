@@ -57,7 +57,7 @@ test('Fase 12.2 SSOT: Priadus 5× área; anel 380, colapso 94; Arukheea 5× (12.
 test('Fase 12.2 anel: schedule projeta o cânon W2 sobre [94, 380], tempos intactos', () => {
   const sched = scheduleFor('Priadus');
   assert.deepEqual(sched.map((p) => Math.round(p.radius)), [380, 290, 217, 156, 104]);
-  assert.deepEqual(sched.map((p) => p.seconds), [120, 120, 120, 120, 120], '5 fases de 120 s intactas');
+  assert.deepEqual(sched.map((p) => p.seconds), [105, 95, 85, 75, 60], 'curva do ring de 7 min');
 });
 
 test('Fase 12.2 layout: arena 894, distritos ×√5, spawn/ringFinal canônicos', () => {

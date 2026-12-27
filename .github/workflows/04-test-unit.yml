@@ -47,6 +47,8 @@ jobs:
       - run: npm ci
       - name: Guarda anti-reversão de suítes (zero vitest/aliases, arquivos canônicos)
         run: npm run guard:tests
+      - name: Permitir bancos isolados para as suítes oficiais
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'ALTER ROLE test CREATEDB'
       - run: npm run db:migrate
       - run: npm run check
       - run: npm run test:official

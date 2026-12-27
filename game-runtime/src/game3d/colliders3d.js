@@ -28,6 +28,7 @@ import { propPlacements, trafficPlacements, naturalDressingPlacements } from './
 import { localPointToWorld, SHELL_KINDS } from './interiorsPlan.js';
 import { linearScaleFor } from './safeZone.js'; // Fases 12.2/12.3 — heróis de Priadus/Ckesalth escalam em par com worldmarks3d
 import { trainRoute, seedHashOf } from '../shared/zuTrain.js';
+import { CRAFT_BEACH_LATERAL_M } from '../shared/zuLanding.js';
 
 const SQRT1_2 = Math.SQRT1_2;
 const isAxisAligned = (rot) => {
@@ -75,6 +76,24 @@ function slotFrameFor(layout, scenario) {
   const dx = route.x1 - route.x0, dz = route.z1 - route.z0;
   const len = Math.hypot(dx, dz) || 1;
   const ru = { x: dx / len, z: dz / len };
+  if (mode === 'landing') {
+    // Desembarque naval: um retângulo pequeno por lancha (grade 2×5 em
+    // frente à rampa + folga dos bots +35 m) — proteger o leque inteiro
+    // com um retângulo só realocava estruturas demais e mudava a cena.
+    const rv = { x: -ru.z, z: ru.x };
+    const rects = [];
+    for (const lat of CRAFT_BEACH_LATERAL_M) {
+      const arcBack = 6 + Math.abs(lat) * 0.18;
+      for (const off of [0, 35]) {
+        const along = -arcBack + 10.2 + off;
+        rects.push(obbCorners(
+          spawn.x + ru.x * along + rv.x * lat,
+          spawn.z + ru.z * along + rv.z * lat,
+          ru.x, ru.z, 3.2, 5.2));
+      }
+    }
+    return { spawn, mode, route, ru, rects };
+  }
   const halfAlong = mode === 'convoy' ? 17.7 : 8.7;
   const halfLat = mode === 'convoy' ? 5.4 : 11.4;
   const rects = [0, 35].map((off) => obbCorners(
@@ -442,13 +461,13 @@ export function deriveSolidColliders(layout, scenario) {
       case 'strawhut': return [C(0, 0, 1.08, 2.5)];
       case 'prisonwall': return [R(0, 0, 2.6, 0.34, 2.15)];
       case 'prisonkeep': return [C(0, 0, 1.18, 4.0)];
-      case 'heli': return [R(0, -0.35, 1.15, 3.3, 1.12), R(0, 0, 2.6, 0.2, 1.3, 0, 1.16)];
+      case 'heli': return [R(0, 0, 2.2, 7.6, 2.1), R(0, 0, 7.0, 0.2, 2.25, 0, 2.0)]; // Apache forjado 8,4 m (Forge #32): fuselagem + disco do rotor
       case 'lighthouse': return [C(0, 0, 0.6, 4.25)];
       case 'barbwire': return [R(0, 0, 2.25, 0.18, 1.15)];
       case 'whaleribs': return [R(0, 0, 2.6, 0.45, 1.0)];
       case 'whalefactory': return [R(0, 0, 3.0, 1.65, 1.9), C(-1.8, 0.9, 0.44, 1.3)];
       case 'oilbarrel': return a === 2 ? [R(0, 0, 1.0, 0.68, 0.68)] : [C(0, 0, 0.35, 0.9)];
-      case 'shipwreck': return [R(0, 0, 2.85, 1.15, 1.05), C(0.4, 0, 0.12, 3.2)];
+      case 'shipwreck': return [R(0, 0, 1.5, 4.6, 1.05), C(0, 0.55, 0.12, 3.2)]; // casco visual 1,5×4,6 (antes transposto/curto)
       case 'campfire': return [C(0, 0, 0.66, 0.36)];
       case 'rail': return [F(0, 0, 3.2, 1.7, 0.22)];
       case 'rubble': return [C(0, 0, 0.72, 0.52)];
@@ -456,10 +475,10 @@ export function deriveSolidColliders(layout, scenario) {
       default: return [C(0, 0, 0.5, 1.0)]; // sólido sem tabela: nunca fantasma silencioso
     }
   };
-  const applyOps = (source, kind, x, z, rot, ops) => {
+  const applyOps = (source, kind, x, z, rot, ops, opts) => {
     const f = { x, z, rot };
     for (const op of ops) {
-      if (op[0] === 'R') rectIn(source, kind, f, op[1], op[2], op[3], op[4], op[6], op[7], op[5]);
+      if (op[0] === 'R') rectIn(source, kind, f, op[1], op[2], op[3], op[4], op[6], op[7], op[5], opts);
       else if (op[0] === 'C') circleIn(source, kind, f, op[1], op[2], op[3], op[4], op[5]);
       else if (op[0] === 'F') floorIn(source, kind, f, op[1], op[2], op[3], op[4], op[6], op[5]);
       else if (op[0] === 'FC') floorCircleIn(source, kind, f, op[1], op[2], op[3], op[4]);
@@ -467,7 +486,16 @@ export function deriveSolidColliders(layout, scenario) {
   };
   for (const it of districtDressing(layout, scenario, { density: 1 }).items) {
     if (!SOLID_DRESSING_TYPES.has(it.type)) continue;
-    applyOps('dressing', it.type, it.x, it.z, it.rot ?? 0, dressingOps(it));
+    // Arukheea (navio escala de navio + 12 contêineres, Lucas
+    // 2026-12-26): decomposição em segmentos de 3,4 m p/ os corpos
+    // longos da ilha — mesma pegada/altura, menos AABBs varridos por
+    // tick (orçamento de colisores sem remover sólido nenhum).
+    // Contêiner já nasce axis-aligned (1 caixa); navio/muro da prisão
+    // são os que financiam. Outros mundos: 2,4 m histórico.
+    const opts = scenario.id === 'Arukheea'
+      && ['shipwreck', 'prisonwall', 'whaleribs', 'whalefactory', 'heli'].includes(it.type)
+      ? { maxSeg: 3.4 } : undefined;
+    applyOps('dressing', it.type, it.x, it.z, it.rot ?? 0, dressingOps(it), opts);
   }
 
   // ---------- 2. props / tráfego / dressing natural ----------
@@ -490,7 +518,10 @@ export function deriveSolidColliders(layout, scenario) {
   for (const p of naturalDressingPlacements(layout, { seed: `${scenario.id}:ground`, density: 1 })) {
     const s = p.scale ?? 1;
     if (p.type === 'stone') addCircle('natural', p.type, p.x, p.z, 0.64 * s, 0, 0.78 * s);
-    else if (p.type === 'fallenLog') addRect('natural', p.type, p.x, p.z, 2.4 * s, 0.52 * s, p.rot ?? 0, 0, 0.5 * s);
+    // Arukheea: tronco caído em 1 AABB (segmento 2,9 m) financia os
+    // corpos longos novos no orçamento de colisores; mesma pegada.
+    else if (p.type === 'fallenLog') addRect('natural', p.type, p.x, p.z, 2.4 * s, 0.52 * s, p.rot ?? 0, 0, 0.5 * s,
+      scenario.id === 'Arukheea' ? { maxSeg: 2.9 } : undefined);
     else if (p.type === 'stump') addCircle('natural', p.type, p.x, p.z, 0.38 * s, 0, 0.62 * s);
   }
 
@@ -1083,7 +1114,7 @@ export function deriveSolidColliders(layout, scenario) {
       floorCircleIn('hero', 'prisonPlateau', pf, 0, 0, 9.9, 5.22);
       circleIn('hero', 'prisonKeep', pf, 0, 0, 4.35, 5.2, 16.4);
       floorCircleIn('hero', 'heliPad', pf, 6.6, 0, 3.25, 5.34);
-      rectIn('hero', 'prisonHeli', pf, 6.6, 0, 2.0, 5.9, 5.34, 7.35);
+      rectIn('hero', 'prisonHeli', pf, 6.6, 0, 2.4, 8.0, 5.34, 7.6); // Apache forjado 8,4 m no heliporto (Forge #32)
       for (const lz of [-3.2, 3.2]) circleIn('hero', 'watchtower', pf, -6.8, lz, 1.32, 5.2, 11.3);
       rectIn('hero', 'gateWall', pf, -8.5, 11, 9, 0.64, 0, 2.45, -0.45);
       rectIn('hero', 'gateWall', pf, 8.5, 11, 9, 0.64, 0, 2.45, 0.45);

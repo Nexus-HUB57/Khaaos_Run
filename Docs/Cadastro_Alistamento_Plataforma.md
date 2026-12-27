@@ -17,8 +17,9 @@ gated**.
   pede login). A marca de passagem do QG é de uso único e curta — vale
   só no retorno imediato da troca de mundo, nunca num reload qualquer.
 - **Cadastro simples:** nome de guerra, e-mail, senha e consentimento.
-  Login com a mesma conta. Google aparece como "em breve" — provedor de
-  identidade é decisão da Fase 0, não se finge integração.
+  Login com a mesma conta. Google ainda aparece como "em breve" na interface:
+  Lucas aprovou Google OIDC + e-mail/senha, mas a integração remota ainda não foi
+  configurada nem conectada à interface.
 - **QG em camadas:** resumo (avatar, nome, posto, XP, guilda) e cartões
   WarBag, Forja do Armeiro, War'I, Bankhaaos (só vitrine "em breve", sem
   saldo), especialização e configurações. Sair e apagar a conta do aparelho.
@@ -30,13 +31,15 @@ gated**.
 
 ## Honestidade de fase
 
-A conta é **local-first neste aparelho** enquanto o backend de identidade no
-VPS (Fase 2 de `Docs/Diretrizes_Cadastro_Acesso_Plataforma.md`) não existe:
-sem sincronização entre aparelhos, sem verificação de e-mail e sem recuperação
-remota de senha. A senha nunca é gravada em texto puro — só sal aleatório +
-PBKDF2-SHA256 (100 mil iterações, WebCrypto). Pagamento, taxa, KRC e saldo
-Bankhaaos seguem **[GATED]** até compliance: zero código de cobrança e zero
-promessa.
+A conta continua **local-first neste aparelho** enquanto o serviço remoto de
+identidade da Fase 2 não for configurado, implantado e integrado à interface.
+Há código-fonte para um serviço Node.js isolado em `services/platform-auth/`,
+mas ele ainda não está implantado, não tem Google/SMTP/PostgreSQL provisionados
+e não autentica a interface do jogo. Até isso ocorrer, não há sincronização
+entre aparelhos, verificação remota de e-mail nem recuperação remota de senha.
+A senha local nunca é gravada em texto puro — só sal aleatório + PBKDF2-SHA256
+(100 mil iterações, WebCrypto). Pagamento, taxa, KRC e saldo Bankhaaos seguem
+**[GATED]** até compliance: zero código de cobrança e zero promessa.
 
 ## Arquitetura
 
@@ -49,5 +52,8 @@ diagnóstico. Guarda: `game-runtime/test/cadastro-alistamento-plataforma.test.js
 
 Reteste de Lucas no G100 com BUILD confirmado no F3: abertura pulável →
 cadastro → QG → juramento → CIGKV, em retrato e paisagem, sem botão morto.
-Decisões que seguem de Lucas: texto final do juramento, provedor Google,
-backend de identidade no VPS e a entrada live action em frente própria.
+Decisões/gates ainda pendentes: aprovação do texto final do Juramento; configurar
+e implantar o serviço de identidade isolado no VPS; credenciais/callback Google,
+SMTP, banco, TLS, backups e integração da interface. Google OIDC + e-mail/senha
+e piso de produto 18+ global já foram aprovados; a entrada live action segue em
+frente própria.

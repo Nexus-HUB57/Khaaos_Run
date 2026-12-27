@@ -21,8 +21,9 @@
 //   commit  → { committed: boolean, ... }  (HTTP 2xx = sucesso)
 //   abort   → { aborted: boolean, ... }    (HTTP 2xx = sucesso)
 
-import type { Express, Request } from "express";
+import type { Express, Request, RequestHandler } from "express";
 import { z } from "zod";
+import { isAuthenticated } from "../replit_integrations/auth/replitAuth";
 import {
   ECONOMY_2PC_DEFAULT_TTL_SECONDS,
   ECONOMY_2PC_MAX_TTL_SECONDS,
@@ -71,7 +72,10 @@ export interface TwoPCActor {
 export function resolve2PCActor(req: Request): TwoPCActor | { error: { status: number; body: Record<string, unknown> } } {
   const body = (req.body ?? {}) as Record<string, unknown>;
   const nodeSecret = process.env[NODE_SECRET_ENV];
-  const sessionClaims = (req.user as { claims?: { sub?: unknown } } | undefined)?.claims;
+  const sessionIsAuthenticated = typeof req.isAuthenticated === "function" && req.isAuthenticated();
+  const sessionClaims = sessionIsAuthenticated
+    ? (req.user as { claims?: { sub?: unknown } } | undefined)?.claims
+    : undefined;
   const playerId = typeof body.playerId === "number" && Number.isSafeInteger(body.playerId)
     ? Math.max(0, Math.floor(body.playerId))
     : 0;
@@ -118,6 +122,19 @@ export function resolve2PCActor(req: Request): TwoPCActor | { error: { status: n
   return { actorId: syntheticActorId, trusted: false };
 }
 
+const authenticate2PCSessionWhenPresent: RequestHandler = (req, res, next) => {
+  const nodeSecret = process.env[NODE_SECRET_ENV];
+  if (nodeSecret && req.get("x-2pc-node-secret") === nodeSecret) return next();
+
+  const hasSession = Boolean(req.user)
+    || (typeof req.isAuthenticated === "function" && req.isAuthenticated());
+  if (!hasSession) return next();
+
+  // Claims alone are not an authentication proof. Reuse the canonical session
+  // guard for expiry, revocation, and refresh before resolving the actor.
+  return isAuthenticated(req, res, next);
+};
+
 function parseBody(req: Request, res: any, schema: z.ZodTypeAny): Record<string, unknown> | null {
   const parsed = schema.safeParse(req.body ?? {});
   if (!parsed.success) {
@@ -147,7 +164,7 @@ function sendFinancialError(res: any, err: unknown): void {
 export function registerEconomy2PCRoutes(app: Express): void {
   const service = economy2pcService;
 
-  app.post("/api/economy/2pc/prepare", async (req: Request, res: any) => {
+  app.post("/api/economy/2pc/prepare", authenticate2PCSessionWhenPresent, async (req: Request, res: any) => {
     try {
       const actor = resolve2PCActor(req);
       if ("error" in actor) return res.status(actor.error.status).json(actor.error.body);
@@ -160,7 +177,7 @@ export function registerEconomy2PCRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/economy/2pc/commit", async (req: Request, res: any) => {
+  app.post("/api/economy/2pc/commit", authenticate2PCSessionWhenPresent, async (req: Request, res: any) => {
     try {
       const actor = resolve2PCActor(req);
       if ("error" in actor) return res.status(actor.error.status).json(actor.error.body);
@@ -173,7 +190,7 @@ export function registerEconomy2PCRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/economy/2pc/abort", async (req: Request, res: any) => {
+  app.post("/api/economy/2pc/abort", authenticate2PCSessionWhenPresent, async (req: Request, res: any) => {
     try {
       const actor = resolve2PCActor(req);
       if ("error" in actor) return res.status(actor.error.status).json(actor.error.body);
@@ -186,7 +203,7 @@ export function registerEconomy2PCRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/economy/2pc/transactions/:id", async (req: Request, res: any) => {
+  app.get("/api/economy/2pc/transactions/:id", authenticate2PCSessionWhenPresent, async (req: Request, res: any) => {
     try {
       const actor = resolve2PCActor(req);
       if ("error" in actor) return res.status(actor.error.status).json(actor.error.body);
@@ -197,7 +214,7 @@ export function registerEconomy2PCRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/economy/2pc/health", async (_req: Request, res: any) => {
+  app.get("/api/economy/2pc/health", authenticate2PCSessionWhenPresent, async (_req: Request, res: any) => {
     try {
       const actor = resolve2PCActor(_req);
       if ("error" in actor) return res.status(actor.error.status).json(actor.error.body);

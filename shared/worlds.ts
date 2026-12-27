@@ -275,7 +275,7 @@ export const KHAAOS_WORLDS: Record<WorldId, WorldDefinition> = {
     sizeMeters: 3000,
     recommendedPlayers: "100 Operadores (especificação canônica do Descentralizador)",
     matchCapacity: 100,
-    targetDurationMinutes: 10,
+    targetDurationMinutes: 7,
     krcMultiplier: 1.0,
     xpMultiplier: 1.25,
     accentColor: "#f59e0b",
@@ -286,11 +286,11 @@ export const KHAAOS_WORLDS: Record<WorldId, WorldDefinition> = {
       description: "Requer 1 extração ou conclusão validada no CIGKV."
     },
     safeZonePhases: [
-      { phaseIndex: 0, phaseName: "Anel Industrial 1", durationSeconds: 120, radiusMeters: 1500, damagePerSecond: 1.0, center: { x: 0, y: 0, z: 100 } },
-      { phaseIndex: 1, phaseName: "Anel Industrial 2", durationSeconds: 120, radiusMeters: 1000, damagePerSecond: 2.0, center: { x: 0, y: 0, z: 100 } },
-      { phaseIndex: 2, phaseName: "Anel Ácido 3", durationSeconds: 120, radiusMeters: 600, damagePerSecond: 5.0, center: { x: 0, y: 0, z: 100 } },
-      { phaseIndex: 3, phaseName: "Anel Térmico 4", durationSeconds: 120, radiusMeters: 300, damagePerSecond: 10.0, center: { x: 0, y: 0, z: 100 } },
-      { phaseIndex: 4, phaseName: "Colapso da Refinaria", durationSeconds: 120, radiusMeters: 50, damagePerSecond: 20.0, center: { x: 0, y: 0, z: 100 } },
+      { phaseIndex: 0, phaseName: "Anel Industrial 1", durationSeconds: 105, radiusMeters: 1500, damagePerSecond: 1.0, center: { x: 0, y: 0, z: 100 } },
+      { phaseIndex: 1, phaseName: "Anel Industrial 2", durationSeconds: 95, radiusMeters: 1000, damagePerSecond: 2.0, center: { x: 0, y: 0, z: 100 } },
+      { phaseIndex: 2, phaseName: "Anel Ácido 3", durationSeconds: 85, radiusMeters: 600, damagePerSecond: 5.0, center: { x: 0, y: 0, z: 100 } },
+      { phaseIndex: 3, phaseName: "Anel Térmico 4", durationSeconds: 75, radiusMeters: 300, damagePerSecond: 10.0, center: { x: 0, y: 0, z: 100 } },
+      { phaseIndex: 4, phaseName: "Colapso da Refinaria", durationSeconds: 60, radiusMeters: 50, damagePerSecond: 20.0, center: { x: 0, y: 0, z: 100 } },
     ],
     pois: [
       {
@@ -388,7 +388,7 @@ export const KHAAOS_WORLDS: Record<WorldId, WorldDefinition> = {
     sizeMeters: 3500,
     recommendedPlayers: "100 Operadores (especificação canônica do Descentralizador)",
     matchCapacity: 100,
-    targetDurationMinutes: 10,
+    targetDurationMinutes: 7,
     krcMultiplier: 1.5,
     xpMultiplier: 1.5,
     accentColor: "#06b6d4",
@@ -399,11 +399,11 @@ export const KHAAOS_WORLDS: Record<WorldId, WorldDefinition> = {
       description: "Requer 5 extrações bem-sucedidas em Barburhen."
     },
     safeZonePhases: [
-      { phaseIndex: 0, phaseName: "Neblina Crescente 1", durationSeconds: 120, radiusMeters: 1750, damagePerSecond: 1.5, center: { x: 0, y: 0, z: 100 } },
-      { phaseIndex: 1, phaseName: "Neblina Crescente 2", durationSeconds: 120, radiusMeters: 1200, damagePerSecond: 3.0, center: { x: 0, y: 0, z: 100 } },
-      { phaseIndex: 2, phaseName: "Esporos Densos 3", durationSeconds: 120, radiusMeters: 750, damagePerSecond: 6.0, center: { x: 0, y: 0, z: 100 } },
-      { phaseIndex: 3, phaseName: "Floresta Sufocante 4", durationSeconds: 120, radiusMeters: 380, damagePerSecond: 12.0, center: { x: 0, y: 0, z: 100 } },
-      { phaseIndex: 4, phaseName: "Coração do Templo", durationSeconds: 120, radiusMeters: 60, damagePerSecond: 25.0, center: { x: 0, y: 0, z: 100 } },
+      { phaseIndex: 0, phaseName: "Neblina Crescente 1", durationSeconds: 105, radiusMeters: 1750, damagePerSecond: 1.5, center: { x: 0, y: 0, z: 100 } },
+      { phaseIndex: 1, phaseName: "Neblina Crescente 2", durationSeconds: 95, radiusMeters: 1200, damagePerSecond: 3.0, center: { x: 0, y: 0, z: 100 } },
+      { phaseIndex: 2, phaseName: "Esporos Densos 3", durationSeconds: 85, radiusMeters: 750, damagePerSecond: 6.0, center: { x: 0, y: 0, z: 100 } },
+      { phaseIndex: 3, phaseName: "Floresta Sufocante 4", durationSeconds: 75, radiusMeters: 380, damagePerSecond: 12.0, center: { x: 0, y: 0, z: 100 } },
+      { phaseIndex: 4, phaseName: "Coração do Templo", durationSeconds: 60, radiusMeters: 60, damagePerSecond: 25.0, center: { x: 0, y: 0, z: 100 } },
     ],
     pois: [
       {
@@ -492,7 +492,7 @@ export const KHAAOS_WORLDS: Record<WorldId, WorldDefinition> = {
     sizeMeters: 4000,
     recommendedPlayers: "100 Operadores (especificação canônica do Descentralizador)",
     matchCapacity: 100,
-    targetDurationMinutes: 10,
+    targetDurationMinutes: 7,
     krcMultiplier: 2.25,
     xpMultiplier: 2.0,
     accentColor: "#ef4444",
@@ -503,11 +503,11 @@ export const KHAAOS_WORLDS: Record<WorldId, WorldDefinition> = {
       description: "Requer 10 extrações bem-sucedidas em Priadus."
     },
     safeZonePhases: [
-      { phaseIndex: 0, phaseName: "Duna Exterior 1", durationSeconds: 120, radiusMeters: 2000, damagePerSecond: 2.0, center: { x: 0, y: 0, z: 200 } },
-      { phaseIndex: 1, phaseName: "Duna Exterior 2", durationSeconds: 120, radiusMeters: 1350, damagePerSecond: 4.0, center: { x: 0, y: 0, z: 200 } },
-      { phaseIndex: 2, phaseName: "Areia Movediça 3", durationSeconds: 120, radiusMeters: 800, damagePerSecond: 8.0, center: { x: 0, y: 0, z: 200 } },
-      { phaseIndex: 3, phaseName: "Refinaria em Chamas 4", durationSeconds: 120, radiusMeters: 400, damagePerSecond: 15.0, center: { x: 0, y: 0, z: 200 } },
-      { phaseIndex: 4, phaseName: "Vila Sombria Suffocada", durationSeconds: 120, radiusMeters: 65, damagePerSecond: 30.0, center: { x: 0, y: 0, z: 200 } },
+      { phaseIndex: 0, phaseName: "Duna Exterior 1", durationSeconds: 105, radiusMeters: 2000, damagePerSecond: 2.0, center: { x: 0, y: 0, z: 200 } },
+      { phaseIndex: 1, phaseName: "Duna Exterior 2", durationSeconds: 95, radiusMeters: 1350, damagePerSecond: 4.0, center: { x: 0, y: 0, z: 200 } },
+      { phaseIndex: 2, phaseName: "Areia Movediça 3", durationSeconds: 85, radiusMeters: 800, damagePerSecond: 8.0, center: { x: 0, y: 0, z: 200 } },
+      { phaseIndex: 3, phaseName: "Refinaria em Chamas 4", durationSeconds: 75, radiusMeters: 400, damagePerSecond: 15.0, center: { x: 0, y: 0, z: 200 } },
+      { phaseIndex: 4, phaseName: "Vila Sombria Suffocada", durationSeconds: 60, radiusMeters: 65, damagePerSecond: 30.0, center: { x: 0, y: 0, z: 200 } },
     ],
     pois: [
       {
@@ -596,7 +596,7 @@ export const KHAAOS_WORLDS: Record<WorldId, WorldDefinition> = {
     sizeMeters: 4500,
     recommendedPlayers: "100 Operadores Elite (especificação canônica do Descentralizador)",
     matchCapacity: 100,
-    targetDurationMinutes: 10,
+    targetDurationMinutes: 7,
     krcMultiplier: 3.5,
     xpMultiplier: 3.0,
     accentColor: "#a855f7",
@@ -607,11 +607,11 @@ export const KHAAOS_WORLDS: Record<WorldId, WorldDefinition> = {
       description: "Requer 15 extrações bem-sucedidas em Ckesalth."
     },
     safeZonePhases: [
-      { phaseIndex: 0, phaseName: "Maré Baixa 1", durationSeconds: 120, radiusMeters: 2250, damagePerSecond: 2.5, center: { x: 0, y: 0, z: 300 } },
-      { phaseIndex: 1, phaseName: "Maré Baixa 2", durationSeconds: 120, radiusMeters: 1500, damagePerSecond: 5.0, center: { x: 0, y: 0, z: 300 } },
-      { phaseIndex: 2, phaseName: "Tromba d'água 3", durationSeconds: 120, radiusMeters: 900, damagePerSecond: 10.0, center: { x: 0, y: 0, z: 300 } },
-      { phaseIndex: 3, phaseName: "Tsunami Iminente 4", durationSeconds: 120, radiusMeters: 450, damagePerSecond: 18.0, center: { x: 0, y: 0, z: 300 } },
-      { phaseIndex: 4, phaseName: "Prisão do Sol da Noite", durationSeconds: 120, radiusMeters: 70, damagePerSecond: 40.0, center: { x: 0, y: 0, z: 300 } },
+      { phaseIndex: 0, phaseName: "Maré Baixa 1", durationSeconds: 105, radiusMeters: 2250, damagePerSecond: 2.5, center: { x: 0, y: 0, z: 300 } },
+      { phaseIndex: 1, phaseName: "Maré Baixa 2", durationSeconds: 95, radiusMeters: 1500, damagePerSecond: 5.0, center: { x: 0, y: 0, z: 300 } },
+      { phaseIndex: 2, phaseName: "Tromba d'água 3", durationSeconds: 85, radiusMeters: 900, damagePerSecond: 10.0, center: { x: 0, y: 0, z: 300 } },
+      { phaseIndex: 3, phaseName: "Tsunami Iminente 4", durationSeconds: 75, radiusMeters: 450, damagePerSecond: 18.0, center: { x: 0, y: 0, z: 300 } },
+      { phaseIndex: 4, phaseName: "Prisão do Sol da Noite", durationSeconds: 60, radiusMeters: 70, damagePerSecond: 40.0, center: { x: 0, y: 0, z: 300 } },
     ],
     pois: [
       {
@@ -774,7 +774,7 @@ export interface WorldRingDimensions {
 
 export const WORLD_RING_CAPACITY_OPERATORS = 100;
 /** Duração-padrão de W1–W4; o CIGKV usa 180 min conforme seu contrato próprio. */
-export const WORLD_MATCH_DURATION_SECONDS = 10 * 60;
+export const WORLD_MATCH_DURATION_SECONDS = 7 * 60; // ring W1–W4; resgate +120 s
 
 export const WORLD_RING_DIMENSIONS: Readonly<
   Record<WorldId, WorldRingDimensions>

@@ -1,0 +1,10 @@
+{
+  "name": "@khaaos/platform-auth",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Serviço isolado de identidade da plataforma Khaaos Run",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node src/server.js", "test": "node --test", "migrate": "node src/migrate.js" },
+  "dependencies": { "pg": "^8.13.1" }
+}
