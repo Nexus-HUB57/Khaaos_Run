@@ -15,7 +15,7 @@ import { AuditLog } from './audit.js';
 import { can } from './rbac.js';
 import { createEosBridge, eosConfigFromEnv } from './eos.js';
 import { Economy, Ledger, PostgresEconomyStore, complianceReport, EconomyError } from './economy.js';
-import { grantMatchRewards } from './rewards.js';
+import { grantMatchRewardsWithRetry } from './rewards.js';
 import { DistributedRateLimiter, RedisRateStore, SharedMemoryRateStore } from './rateLimit.js';
 import { chooseRegion, chooseRoom, normalizeRegion, normalizeMode, makeInviteCode, normalizeInviteCode, findRoomByCode } from './matchmaking.js';
 // M3 — multiplayer distribuído: ownership/fencing de salas entre réplicas + relay de eventos.
@@ -174,7 +174,7 @@ export function createAuthoritativeServer({
     }
     const actorById = new Map();
     for (const c of clients.values()) actorById.set(c.id, c.identity);
-    void grantMatchRewards({
+    void grantMatchRewardsWithRetry({
       economy: economyService, matchId, results, actorById,
       audit, observability, metrics,
     }).catch((error) => {

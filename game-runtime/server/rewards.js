@@ -56,9 +56,8 @@ export function computeMatchRewards(results, { cap = REWARD_RULES.MAX_PER_MATCH 
 }
 
 // ─── Concessão idempotente ───────────────────────────────────────────────────
-// Guarda em memória das últimas 1000 partidas recompensadas (chamada repetida
-// devolve o resumo em cache com replay:true, sem conceder de novo — o store
-// ainda deduplica por idempotencyKey como segunda barreira).
+// Guarda em memória das últimas 1000 partidas concluídas. Resumos parciais são
+// retentáveis; o store deduplica cada jogador pela idempotencyKey.
 const recentMatches = new Map(); // matchId -> summary
 const RECENT_MATCH_LIMIT = 1000;
 
@@ -74,8 +73,9 @@ export async function grantMatchRewards({
   if (!economy || typeof economy.grant !== 'function' || !matchId) {
     return { ...base, skipped: Array.isArray(results) ? results.length : 0 };
   }
-  if (recentMatches.has(matchId)) {
-    return { ...recentMatches.get(matchId), replay: true };
+  const cached = recentMatches.get(matchId);
+  if (cached && cached.failed === 0) {
+    return { ...cached, replay: true };
   }
   if (!rewardsEnabled()) {
     const summary = { ...base, disabled: true, skipped: Array.isArray(results) ? results.length : 0 };
@@ -124,7 +124,7 @@ export async function grantMatchRewards({
   recentMatches.set(matchId, summary);
   while (recentMatches.size > RECENT_MATCH_LIMIT) recentMatches.delete(recentMatches.keys().next().value);
 
-  if (summary.granted > 0 && metrics && typeof metrics === 'object') {
+  if (summary.failed === 0 && summary.granted > 0 && metrics && typeof metrics === 'object') {
     metrics.economyMatchRewards = (metrics.economyMatchRewards ?? 0) + summary.granted;
   }
   observability?.recordLog?.({
@@ -135,5 +135,27 @@ export async function grantMatchRewards({
     actor: 'system', action: 'economy.match_rewards', resource: matchId, outcome: 'allow',
     detail: { granted: summary.granted, skipped: summary.skipped, failed: summary.failed, total: summary.total, entries: summary.entries },
   });
+  return summary;
+}
+
+// O callback de fim de partida dispara uma única vez. Este wrapper retenta
+// falhas transitórias no mesmo processo; settlements persistentes após restart
+// ainda exigem uma outbox durável fora do escopo desta mitigação.
+export async function grantMatchRewardsWithRetry(options = {}, {
+  retryDelaysMs = [250, 1_000, 5_000],
+  wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+} = {}) {
+  let summary;
+  for (let attempt = 0; attempt <= retryDelaysMs.length; attempt++) {
+    if (attempt > 0) {
+      options.observability?.recordLog?.({
+        level: 'warn', event: 'economy.match_rewards_retry',
+        fields: { matchId: options.matchId, attempt: attempt + 1, failed: summary.failed },
+      });
+      await wait(Math.max(0, Number(retryDelaysMs[attempt - 1]) || 0));
+    }
+    summary = await grantMatchRewards(options);
+    if (summary.failed === 0) return summary;
+  }
   return summary;
 }
