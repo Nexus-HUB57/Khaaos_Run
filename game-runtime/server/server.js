@@ -160,8 +160,9 @@ export function createAuthoritativeServer({
   const spectatorPipeline = new SpectatorPipeline();
 
   // ---------- Recompensas KRC no fim da partida ----------
-  // room3d dispara uma única vez por partida; aqui resolvemos client-id →
-  // userId (sub do token) e concedemos via ledger idempotente. Falhas são
+  // room3d dispara uma única vez por partida; a sala congela o sub verificado
+  // no roster para o settlement sobreviver a disconnect sem depender de clients.
+  // Falhas são
   // contidas: recompensa nunca derruba o servidor nem o tick.
   const handleMatchEnd = ({ matchId, results }) => {
     // M3 — fim de partida: publica o ciclo de vida no relay (outras réplicas
@@ -174,8 +175,12 @@ export function createAuthoritativeServer({
     }
     const actorById = new Map();
     for (const c of clients.values()) actorById.set(c.id, c.identity);
+    const settledResults = (results ?? []).map((result) => ({
+      ...result,
+      userId: actorById.get(result.id)?.sub ?? result.userId ?? null,
+    }));
     void grantMatchRewards({
-      economy: economyService, matchId, results, actorById,
+      economy: economyService, matchId, results: settledResults, actorById,
       audit, observability, metrics,
     }).catch((error) => {
       observability.recordLog({ level: 'warn', event: 'economy.match_rewards_failed', fields: { matchId, error: String(error?.message || error) } });
@@ -183,7 +188,7 @@ export function createAuthoritativeServer({
     // Fase 10 — ponte partida → POJ: presença/queda/carreira automáticas no fim
     // de cada incursão 3D. Falha é contida — o POJ nunca derruba a recompensa.
     try {
-      const pojResults = (results ?? []).map((r) => ({ ...r, userId: actorById.get(r.id)?.sub ?? null }));
+      const pojResults = settledResults;
       const pojSummary = pojService.reportMatchResult({ matchId, results: pojResults });
       if (pojSummary.reported) {
         audit.record({ actor: 'system', action: 'poj.match_report', resource: matchId, outcome: 'allow', detail: { incursionId: pojSummary.incursionId, attended: pojSummary.attended, eliminated: pojSummary.eliminated, skipped: pojSummary.skipped } });
@@ -195,8 +200,8 @@ export function createAuthoritativeServer({
     // Guildas: XP real da partida entra no perfil do servidor
     // (idempotente por matchId+user) e alimenta o ranking da guilda.
     // Cliente nunca envia XP; falha aqui nunca derruba a partida.
-    for (const r of results ?? []) {
-      const userId = actorById.get(r.id)?.sub;
+    for (const r of settledResults) {
+      const userId = r.userId;
       if (userId && Number(r.xp) > 0) {
         void guildService.grantXp(userId, r.xp, `match:${matchId}:${userId}`).catch(() => {});
       }
@@ -265,7 +270,7 @@ export function createAuthoritativeServer({
       send(client.ws, { type: 'redirect', roomId: room.id, reason: g.reason });
       return false;
     }
-    room.addPlayer(client.id, client.identity.username);
+    room.addPlayer(client.id, client.identity.username, null, client.identity.sub);
     client.roomId = room.id;
     return true;
   };

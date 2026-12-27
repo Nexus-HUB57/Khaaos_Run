@@ -127,9 +127,8 @@ export class MatchRoom3D {
     this.seed = String(seed);
     this.region = region;
     // Recompensas KRC: callback único por partida com { matchId, reason,
-    // winnerId, winnerName, results } (results = SOMENTE humanos, com id de
-    // conexão — o servidor resolve userId). Falha no callback NUNCA propaga
-    // para o tick da sala.
+    // winnerId, winnerName, results } (somente humanos). O sub autenticado é
+    // mantido fora do actor/snapshot e congelado no resultado interno.
     this.onMatchEnd = typeof onMatchEnd === 'function' ? onMatchEnd : null;
     // Fase 10 — plano dos Oficiais de Classe Especial: função injetada pelo
     // servidor (() => pojService.officerPlan()) consultada no INÍCIO da partida;
@@ -173,6 +172,7 @@ export class MatchRoom3D {
     this.ring.phaseName = this.zone[0]?.name ?? null;
     this.ring.dps = this.zone[0]?.dps ?? 1;
     this.humans = new Map();   // id (client-id) -> actor
+    this.authenticatedUserIds = new Map(); // id -> sub verificado pelo servidor; nunca serializado em snapshots
     this.players = this.humans; // alias de compatibilidade com o matchmaking/reconexão 2D
     this.bots = [];
     this.bullets = [];
@@ -358,7 +358,7 @@ export class MatchRoom3D {
     const spot = lootSpots[(idx * 5) % lootSpots.length];
     a.dropTarget = { x: spot.x, z: spot.z };
   }
-  addPlayer(id, name = 'OPERATIVO', operativeId = null) {
+  addPlayer(id, name = 'OPERATIVO', operativeId = null, authenticatedUserId = null) {
     if (this.state !== ROOM_STATES.LOBBY || this.humans.size >= this.capacity) return null;
     const actor = this.#baseActor(id, String(name).slice(0, 24));
     // Fase 8 — identidade: operativo validado contra o catálogo (fallback VANGUARD)
@@ -388,6 +388,11 @@ export class MatchRoom3D {
     // Fase 7 — esquadrão humano pela ordem de entrada (grupos de 4, estilo FreeFire)
     if (this.squad) actor.squad = `sq-${Math.floor(this.humans.size / 4) + 1}`;
     this.humans.set(id, actor);
+    if (typeof authenticatedUserId === 'string' && authenticatedUserId) {
+      this.authenticatedUserIds.set(id, authenticatedUserId);
+    } else {
+      this.authenticatedUserIds.delete(id);
+    }
     this.lastActivity = Date.now();
     return actor;
   }
@@ -486,6 +491,7 @@ export class MatchRoom3D {
     const actor = this.humans.get(id);
     if (actor?.zexChannel) this.#cancelZexChannel(actor, 'disconnect');
     this.humans.delete(id);
+    this.authenticatedUserIds.delete(id);
     this.events.delete(id);
     if (actor && this.state === ROOM_STATES.IN_PROGRESS) {
       this.#emitAll('killfeed', { killer: 'CONEXÃO', victim: patenteTag(actor), head: false });
@@ -947,7 +953,8 @@ export class MatchRoom3D {
         this.matchRewarded = true;
         try {
           const results = [...this.humans.values()].map((a) => ({
-            id: a.id, name: a.name, kills: a.kills, krc: a.krc, xp: a.xp,
+            id: a.id, userId: this.authenticatedUserIds.get(a.id) ?? null,
+            name: a.name, kills: a.kills, krc: a.krc, xp: a.xp,
             survived: !!a.extractedOut, winner: outcome.winnerIds.includes(a.id),
           }));
           this.onMatchEnd({
