@@ -194,6 +194,14 @@ export function applyForgedApache(slot) {
   }).catch(() => 0);
 }
 
+// Preload das ossadas de Arukheea: dispara os 5 fetches/parse no
+// initWorld, antes do buildScene — quando o dressing monta os slots, o
+// cache compartilhado já está quente e o fallback procedural não fica
+// minutos em cena no G100 (Lucas 2026-12-26: \"ossadas tipo Roblox\").
+export function preloadOssadaGlbs() {
+  return Promise.all(OSSADA_MODELS.map((name) => loadGltfLods(name))).then(() => true).catch(() => false);
+}
+
 export function resetGltfCache() {
   cache.clear();
   entryCache.clear();

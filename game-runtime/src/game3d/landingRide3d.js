@@ -61,6 +61,14 @@ function hullGeometries() {
     box(1.4, gun * 0.92, 0.18, L / 2 - 0.55, deckY + gun / 2, W / 2 - 0.42, 0, 0.5),  // bochecha proa +Z
     box(1.4, gun * 0.92, 0.18, L / 2 - 0.55, deckY + gun / 2, -(W / 2 - 0.42), 0, -0.5), // bochecha proa −Z
     box(0.9, 0.55, 0.7, -L / 2 + 1.0, deckY + 0.28, 0),            // motor na popa
+    // Referências LCVP/Higgins de Lucas (2026-12-26): caixa do motor
+    // central na popa, cuba do timoneiro e nervuras externas do casco.
+    box(2.0, 0.72, 1.35, -L / 2 + 2.15, deckY + 0.36, 0),
+    box(0.95, 0.5, 0.95, -L / 2 + 1.15, deckY + 0.72, W / 2 - 0.72),
+    ...[-3.6, -2.4, -1.2, 0, 1.2, 2.4, 3.6].flatMap((x) => [
+      box(0.1, gun * 0.92, 0.07, x, deckY + gun / 2, W / 2 + 0.015),
+      box(0.1, gun * 0.92, 0.07, x, deckY + gun / 2, -(W / 2 + 0.015)),
+    ]),
   ]);
   const deck = mergeGeometries([
     box(L - 0.5, 0.1, W - 0.4, -0.15, deckY, 0),                   // convés
@@ -69,6 +77,12 @@ function hullGeometries() {
     box(0.7, 0.9, 0.6, -L / 2 + 1.9, deckY + 0.45, W / 2 - 0.75),  // posto do timoneiro
     box(2.2, 0.34, 0.5, -1.2, deckY + 0.17, W / 2 - 0.55),         // banco/caixa lateral
     box(2.2, 0.34, 0.5, -1.2, deckY + 0.17, -(W / 2 - 0.55)),
+    // Convés nervurado do Higgins (referência superior de Lucas):
+    // ripas transversais antiderrapantes no poço das tropas.
+    ...Array.from({ length: 17 }, (_, i) => box(0.12, 0.045, W - 0.85, -2.6 + i * 0.42, deckY + 0.075, 0)),
+    // anteparas internas baixas ao longo das bordas do poço
+    box(L - 3.4, 0.42, 0.08, 0.55, deckY + 0.28, W / 2 - 0.34),
+    box(L - 3.4, 0.42, 0.08, 0.55, deckY + 0.28, -(W / 2 - 0.34)),
   ]);
   const stripe = mergeGeometries([
     box(L - 1.2, 0.22, 0.06, -0.3, deckY + gun * 0.62, W / 2 + 0.02),
@@ -84,6 +98,9 @@ function hullGeometries() {
     box(0.2, 0.16, W - 0.85, 0.02, ZU_LANDING.RAMP_LEN_M - 0.1, 0), // lábio da rampa
     box(0.06, ZU_LANDING.RAMP_LEN_M * 0.8, 0.18, -0.1, ZU_LANDING.RAMP_LEN_M / 2, (W - 0.85) / 2 - 0.2),
     box(0.06, ZU_LANDING.RAMP_LEN_M * 0.8, 0.18, -0.1, ZU_LANDING.RAMP_LEN_M / 2, -((W - 0.85) / 2 - 0.2)),
+    // nervuras horizontais da rampa (referência LCVP): leitura de placa
+    // blindada articulada, não parede lisa
+    ...[0.45, 0.95, 1.45, 2.05, 2.45].map((y) => box(0.05, 0.09, W - 0.95, -0.11, y, 0)),
   ]);
   return { hull, deck, stripe, ramp };
 }
@@ -415,26 +432,22 @@ export class LandingRide {
 
   eventState() { return zuEventStateAt(this.zuEvent, this._fxMs); }
 
-  // Partida pós-handover: a frota NÃO evaporiza — encalhes restantes
-  // completam, rampas fecham e as lanchas recuam ao mar (praia limpa pro
-  // combate, recomendação do desenho). dispose só quando gone().
+  // Persistência pós-handover (Lucas 2026-12-26): as lanchas ficam
+  // encalhadas na praia como cenário do Ring — não recuam, não evaporam.
+  // departStep só completa os encalhes restantes e congela a frota.
   departStep(dt) {
-    if (this._departT == null) {
-      if (this.elapsedMs < LAST_CRAFT_STOP_MS + 2500) {
-        this.elapsedMs += dt * 1000; this._fxMs = this.elapsedMs;
-        this.#placeFleet(0);
-        return;
-      }
-      this._departT = 0;
+    if (this._settled) return;
+    if (this.elapsedMs < LAST_CRAFT_STOP_MS + 2500) {
+      this.elapsedMs += dt * 1000; this._fxMs = this.elapsedMs;
+      this.#placeFleet(0);
+      return;
     }
-    this._departT += dt * 1000;
-    this._fxMs += dt * 1000;
-    const recede = Math.min(220, (this._departT / 1000) ** 2 * 2.2);
-    this.#placeFleet(recede);
+    this._settled = true;
+    this.#placeFleet(0);
   }
 
   gone() {
-    return this._departT != null && this._departT >= 10000;
+    return false; // frota persistente encalhada; dispose só no fim da partida
   }
 
   setCameraMode(m) {
