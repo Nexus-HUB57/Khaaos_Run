@@ -1135,7 +1135,7 @@ function buildMountains(scene, scenario) {
   // F66 — W3 Ckesalth (DOCX de referência: "sem as montanhas e o mar ao fundo,
   // APENAS deserto e palmeiras caídas"): o horizonte do deserto é duna+céu,
   // sem cordilheira de fundo (os outros mundos mantêm a marca de skyline).
-  if (scenario.id === 'Ckesalth') return;
+  if (scenario.id === 'Ckesalth' || scenario.id === 'Arukheea') return; // ilha-prisão: horizonte é mar, sem cordilheira preta
   const tint = '#' + new THREE.Color(scenario.sky.horizon).multiplyScalar(.5).getHexString();
   // Onda 1/A1 — cordilheira DENTRO da névoa (era fog:false): a 560 m o
   // FogExp2 cobre ~60% no CIGKV dourado e dissolve a silhueta na

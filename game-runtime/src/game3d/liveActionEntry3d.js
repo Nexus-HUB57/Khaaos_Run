@@ -193,6 +193,7 @@ export function showLiveActionEntry({
   cachesLike = globalThis.caches ?? null,
   fetchFn = globalThis.fetch ?? null,
   urlLike = globalThis.URL ?? null,
+  onDone = null,
 } = {}) {
   if (!shouldShowLiveAction({ scenarioId, search: location?.search ?? '' })) return null;
   const scene = liveActionSceneFor(scenarioId);
@@ -363,6 +364,7 @@ export function showLiveActionEntry({
       }).catch(() => {});
     }
     root.remove?.();
+    try { onDone?.(); } catch { /* handover best-effort */ }
     try {
       const next = readSeen(storage);
       next[scene.worldId] = (Number(next[scene.worldId] ?? 0) || 0) + 1;

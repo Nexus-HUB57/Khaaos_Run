@@ -46,7 +46,7 @@ import { TrainRide } from './trainRide3d.js';
 // Comboio de caminhões de guerra do Zu (Ckesalth/Arukheea): viagem na carroceria aberta
 import { ConvoyRide } from './convoyRide3d.js';
 import { LandingRide } from './landingRide3d.js';
-import { ZU_LANDING, LANDING_RADIO, LANDING_NAME, landingDoorWindowOpen } from '../shared/zuLanding.js';
+import { ZU_LANDING, LANDING_RADIO, LANDING_NAME, landingDoorWindowOpen, landingRoute } from '../shared/zuLanding.js';
 import { ZU_CONVOY, convoyRadioFor, convoyNameFor, convoyDoorWindowOpen } from '../shared/zuConvoy.js';
 import { zuCounterplayFor, zuCounterplayWindowOpen } from '../shared/zuInterior.js'; // counterplay do Zu por evento (cinto/máscara/salto)
 // F69 — ESTAÇÃO CANÔNICA DO ZU na chegada (cenário dirigido pelo pipeline de IA)
@@ -1218,7 +1218,7 @@ export class Game3D {
   // (spawn) até o desembarque. Sim/autoridade/evento intactos por baixo.
   // Offline (startMatch) e online (matchStart autoritativo) chamam aqui.
   showLiveActionCover() {
-    try { this.liveActionEntry = showLiveActionEntry({ scenarioId: this.scenario?.id }); } catch { this.liveActionEntry = null; }
+    try { this.liveActionEntry = showLiveActionEntry({ scenarioId: this.scenario?.id, onDone: () => { this._liveActionCover = false; } }); } catch { this.liveActionEntry = null; }
     this._liveActionCover = !!this.liveActionEntry;
     this._zuCounterplayDone = null;
     return this.liveActionEntry;
@@ -1399,7 +1399,7 @@ export class Game3D {
     try {
       const spawn = this.sim.world?.playerSpawn
         ?? getWorldLayoutForTrain(this.seed, this.scenario?.id ?? 'Arukheea').playerSpawn;
-      const route = this.sim.trainRoutePts ?? trainRoute(spawn, seedHashOf(this.seed));
+      const route = this.sim.trainRoutePts ?? landingRoute(spawn);
       this.landingRide = new LandingRide({
         scene: this.scene,
         route,
@@ -1415,7 +1415,7 @@ export class Game3D {
         onPhase: (phase) => this.#onTrainPhase(phase),
       });
       this.convoyRide = this.landingRide;
-    } catch { /* visual best-effort — o protocolo segue autoritativo */ }
+    } catch (err) { console.error('[Arukheea] LandingRide falhou', err); this.hud?.viewToast?.('DESEMBARQUE NAVAL — câmera da frota indisponível'); }
   }
 
   // Modo de entrada do transporte: 'train' (CIGKV), 'convoy' (Ckesalth/
@@ -1982,7 +1982,7 @@ export class Game3D {
       if (!actor || !op) continue;
       seen.add(id);
       let pc = this.parachutes.get(id);
-      const wantChute = actor.dropPhase === 'chute';
+      const wantChute = actor.dropPhase === 'chute' && !this.#isLandingMode(); // Arukheea: salto de borda/vadeio, nunca paraquedas
       if (wantChute && !pc) {
         const chute = createParachute(id === 'player' ? '#c8622e' : VEST_COLORS[(id.length * 7) % VEST_COLORS.length]);
         op.group.add(chute);

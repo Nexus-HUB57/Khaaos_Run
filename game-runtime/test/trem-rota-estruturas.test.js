@@ -26,6 +26,7 @@ import {
   TRAIN_TALL_YMAX_M, TRAIN_ROUTE_MARGIN_M, TRAIN_ROUTE_STEP_DEG, TRAIN_ROUTE_HALF_TRIES,
   trainRoute, planTrainRoute, tallFootprints, segmentHitsFootprint, routeHitsTall, safeJumpPose, seedHashOf,
 } from '../src/shared/zuTrain.js';
+import { landingRoute } from '../src/shared/zuLanding.js';
 import { SCENARIOS } from '../src/game3d/scenarios.js';
 
 // Mesma matemática da SSOT usada como ORÁCULO independente (reimplementada
@@ -251,12 +252,23 @@ test('F73: comboio/desembarque — sim e sala em Ckesalth (convoy) e Arukheea (l
       { x0: sim.trainRoutePts.x0, z0: sim.trainRoutePts.z0, x1: sim.trainRoutePts.x1, z1: sim.trainRoutePts.z1 },
       { x0: room.trainRoutePts.x0, z0: room.trainRoutePts.z0, x1: room.trainRoutePts.x1, z1: room.trainRoutePts.z1 },
     );
-    // e é EXATAMENTE o que o planejador produz a partir do layout compartilhado
-    const esperado = planTrainRoute(sim.world.playerSpawn, seedHashOf(seed), tallFootprints(sim.world.baseColliders));
+    // e é EXATAMENTE o que o planejador produz a partir do layout compartilhado.
+    // Arukheea (2026-12-27): desembarque naval não usa ângulo de seed — a
+    // frota nasce no mar (radial para fora do centro) e encalha no spawn;
+    // rota por seed podia nascer dentro da ilha e esconder os barcos.
+    const esperado = scenarioId === 'Arukheea'
+      ? landingRoute(sim.world.playerSpawn)
+      : planTrainRoute(sim.world.playerSpawn, seedHashOf(seed), tallFootprints(sim.world.baseColliders));
     assert.deepEqual(
       { x0: sim.trainRoutePts.x0, z0: sim.trainRoutePts.z0, x1: sim.trainRoutePts.x1, z1: sim.trainRoutePts.z1 },
       { x0: esperado.x0, z0: esperado.z0, x1: esperado.x1, z1: esperado.z1 },
     );
+    if (scenarioId === 'Arukheea') {
+      assert.ok(Math.hypot(esperado.x0, esperado.z0) > Math.hypot(esperado.x1, esperado.z1),
+        'frota nasce no mar, fora do raio do spawn');
+      assert.equal(routeHitsTall(esperado, tallFootprints(sim.world.baseColliders)), false,
+        'rota naval não cruza estrutura alta');
+    }
   }
 });
 
