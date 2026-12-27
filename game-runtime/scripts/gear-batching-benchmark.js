@@ -125,7 +125,7 @@ function makeLight(scene) {
 }
 
 function makeScene(batchStatic, canvas) {
-  if (OPERATIVE_IDS.length !== 33) throw new Error(`Esperadas 33 identidades CANON; recebido ${OPERATIVE_IDS.length}`);
+  if (OPERATIVE_IDS.length !== 33) throw new Error(`Esperadas 33 aparências de catálogo (32 jogáveis + TALON legado); recebido ${OPERATIVE_IDS.length}`);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#71808a');
   makeLight(scene);
@@ -325,7 +325,7 @@ function rendererRender(ctx) {
 async function run() {
   const state = document.querySelector('#state');
   try {
-    if (OPERATIVE_IDS.length !== 33) throw new Error(`Catálogo CANON não tem 33 entradas: ${OPERATIVE_IDS.length}`);
+    if (OPERATIVE_IDS.length !== 33) throw new Error(`Catálogo visual não tem 33 entradas (32 jogáveis + TALON legado): ${OPERATIVE_IDS.length}`);
     state.textContent = `Renderizando baseline e otimizado (${SAMPLE_COUNT} amostras por configuração)…`;
     console.info('GEAR_AB_STAGE', 'A start');
     const baseline = await measureVariant('A — baseline (malhas individuais)', false);
@@ -340,7 +340,7 @@ async function run() {
       / baseline.render.geometryPayload.geometryAttributeAndIndexBytes;
     const report = {
       schemaVersion: 1,
-      title: 'A/B WebGL de batching estático de gear — 33 operativos',
+      title: 'A/B WebGL de batching estático de gear — 32 jogáveis + TALON legado (33 aparências)',
       capturedAt: new Date().toISOString(),
       method: {
         source: 'Factories reais createOperative(CANON), buildGearMesh e applyOperativeGear do runtime.',
@@ -350,7 +350,7 @@ async function run() {
         render: 'Three.WebGLRenderer no navegador Chromium; passes de cor e sombra medidos separadamente via renderer.info.render.calls. Cada sombra usa o directional light PCFSoftShadowMap e castShadow=true.',
         timing: 'CPU é tempo síncrono de submissão do render() após 3 frames de warm-up. GPU é EXT_disjoint_timer_query_webgl2 se fornecido pelo navegador; null significa indisponível, sem estimativa substituta.',
         memory: 'renderer.info.memory.geometries/textures são objetos GPU rastreados por contexto. geometryAttributeAndIndexBytes soma typed arrays/index de geometria única alcançável no grafo (payload de asset; não é leitura de VRAM pelo driver).',
-        limits: 'Cena estática de laboratório, 33 operativos simultaneamente visíveis e sem terreno/props do mapa ou pós-FX; não representa FPS de uma partida completa.',
+        limits: 'Cena estática de laboratório, 33 aparências simultaneamente visíveis (32 operativos jogáveis + TALON legado), sem terreno/props do mapa ou pós-FX; não representa FPS de uma partida completa.',
         samplesPerVariant: SAMPLE_COUNT,
       },
       comparison: {

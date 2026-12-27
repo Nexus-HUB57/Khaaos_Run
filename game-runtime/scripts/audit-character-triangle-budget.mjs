@@ -335,7 +335,7 @@ Gerado em ${report.generatedAt}. O audit mede malhas dos factories reais Three.j
 
 ## Escopo e método
 
-- 33 identidades CANON; a contagem-base inclui corpo, cabeça/rosto, acessórios identitários e sombra de contato de createOperative().
+- 33 aparências do catálogo visual (32 avatares jogáveis + TALON legado); a contagem-base inclui corpo, cabeça/rosto, acessórios identitários e sombra de contato de createOperative().
 - 5.280 combinações reais de corpo/gear (capacete-base ligado/desligado × níveis de colete, capacete dinâmico e mochila), aplicadas por applyOperativeGear(). A métrica runtime usa só meshes e materiais visíveis; storedTriangles também preserva geometria ocultada por substituição.
 - 9.120 estados reais de arma entre as nove do catálogo, incluindo subconjuntos compatíveis de anexos, cinco tiers de raridade, skins e estágios míticos 0–4.
 - A verificação equipada testa **${equippedRows.length.toLocaleString('en-US')} casos**: cada um dos 5.280 estados de corpo/gear combinado com o estado de maior contagem medido para cada uma das nove armas. É uma envoltória conservadora da pior configuração por arma; não materializa os 48 milhões de pares redundantes com todos os estados de skin/raridade.
