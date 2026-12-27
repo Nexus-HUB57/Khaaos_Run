@@ -236,11 +236,11 @@ test('F73: sim e sala com a MESMA seed produzem a MESMA trainRoutePts (modo trem
   );
 });
 
-test('F73: comboio (#472) — sim e sala em Ckesalth/Arukheea (mode convoy) produzem a MESMA rota planejada', () => {
+test('F73: comboio/desembarque — sim e sala em Ckesalth (convoy) e Arukheea (landing) produzem a MESMA rota planejada', () => {
   for (const scenarioId of ['Ckesalth', 'Arukheea']) {
     const seed = `F73-PARIDADE-CONVOY-${scenarioId}`;
     const sim = new KhaaosSim3D({ seed, botCount: 4, scenarioId });
-    assert.equal(sim.zuIngress.mode, 'convoy'); // decisão #472: estes mundos são comboio
+    assert.equal(sim.zuIngress.mode, scenarioId === 'Arukheea' ? 'landing' : 'convoy');
     sim.start('belt'); // dispara o zuIngress convoy (rota planejada)
     assert.notEqual(sim.trainRoutePts, null);
     const room = new MatchRoom3D({ id: `f73-paridade-${scenarioId}`, seed, capacity: 6, botFill: 4, scenarioId });

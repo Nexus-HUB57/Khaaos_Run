@@ -15,8 +15,9 @@ const { Pool } = pg;
 
 export const GUILD_PROFILES = Object.freeze(['assalto', 'reconhecimento', 'suporte', 'precisao', 'mista']);
 export const GUILD_CAPACITY = 100;
-// Bandeiras oficiais (Lucas, 2026-12-25): 17 estandartes, a primeira
-// é o Estandarte do Fundador; só o Alto Líder escolhe a da guilda.
+// Bandeiras oficiais (Lucas, 2026-12-25/26): 17 estandartes; a escolha
+// acontece UMA ÚNICA VEZ, na criação, junto do nome — nome e bandeira
+// são imutáveis depois (cânone Lucas, 2026-12-26).
 export const GUILD_BANNER_IDS = Object.freeze(['estandarte-fundador','lobo-barburhen','falcao-priadus','tsunami-arukheea','palmeira-guerra','templo-pedra','escorpiao-ckesalth','trem-ferro','comboio-deserto','drone-resgate','faca-coldre','escudo-gloo','chama-ring','caveira-baleia','jacare-pantano','rato-dedo-duro','marechal-ferro']);
 export const DEFAULT_GUILD_BANNER = GUILD_BANNER_IDS[0];
 export const COMMAND_ROLES = Object.freeze(['gestor', 'estrategista', 'executor', 'analista', 'head-hunter']);
@@ -24,6 +25,7 @@ export const ROLE_LABELS = Object.freeze({
   'alto-lider': 'Alto Líder', gestor: 'Gestor', estrategista: 'Estrategista',
   executor: 'Executor', analista: 'Analista', 'head-hunter': 'Head Hunter', membro: 'Cabeça de Prego',
 });
+export const DDT_TYPES = Object.freeze(['desertor','traidor']);
 const INACTIVITY_MS = 3 * 24 * 60 * 60 * 1000;
 
 export class GuildError extends Error {
@@ -126,7 +128,25 @@ export class GuildService {
   // volta depois do prazo encontra a sucessão já feita.
   #succession(state, at) {
     for (const guild of Object.values(state.guilds)) {
-      const leader = guild.members.find((m) => m.role === 'alto-lider');
+      const leaders = guild.members.filter((m) => m.role === 'alto-lider');
+      // Repara apenas o caso inequívoco: não existe Alto Líder e o
+      // createdBy ainda identifica exatamente um membro desta guilda.
+      // Nunca desfaz uma liderança válida nem inventa sucessor quando
+      // os dados de autoria/membros são ambíguos.
+      if (leaders.length === 0) {
+        const founders = guild.members.filter((m) => m.userId === guild.createdBy);
+        if (founders.length !== 1) continue;
+        const founder = founders[0];
+        founder.role = 'alto-lider';
+        if (!Number.isFinite(guild.leaderSince)) guild.leaderSince = at;
+        // A sucessão por inatividade é avaliada em uma próxima operação;
+        // uma leitura que acabou de reparar não deve desfazer o reparo.
+        continue;
+      }
+      // Mais de um Alto Líder é uma anomalia distinta e exige reparo
+      // explícito; escolher/rebaixar alguém automaticamente seria inseguro.
+      if (leaders.length !== 1) continue;
+      const leader = leaders[0];
       if (!leader || at - leader.lastActiveAt <= INACTIVITY_MS || guild.members.length < 2) continue;
       const heir = COMMAND_ROLES.map((r) => guild.members.find((m) => m.role === r)).find(Boolean)
         || [...guild.members].filter((m) => m !== leader).sort((a, b) => a.joinedAt - b.joinedAt)[0];
@@ -254,6 +274,7 @@ export class GuildService {
   #publicGuild(state, guild, viewerId = null) {
     const members = guild.members.map((m) => ({
       userId: m.userId, name: m.name, role: m.role, roleLabel: ROLE_LABELS[m.role] || m.role,
+      avatar: this.#userById(state, m.userId)?.avatar || 'assets/qg-wari/zheers-avatar.webp',
       xp: this.#userById(state, m.userId)?.xp ?? 0, joinedAt: m.joinedAt, lastActiveAt: m.lastActiveAt,
     })).sort((a, b) => (b.xp - a.xp) || (a.joinedAt - b.joinedAt));
     const score = members.reduce((sum, m) => sum + m.xp, 0);
@@ -269,7 +290,7 @@ export class GuildService {
     return {
       id: guild.id, name: guild.name, profile: guild.profile, banner: GUILD_BANNER_IDS.includes(guild.banner) ? guild.banner : DEFAULT_GUILD_BANNER, createdAt: guild.createdAt,
       memberCount: members.length, capacity: GUILD_CAPACITY, score,
-      trenches: { ...guild.trenches }, allies: [...(guild.allies || [])],
+      trenches: { ...guild.trenches }, decrees: [...(guild.decrees||[])], allies: [...(guild.allies || [])],
       leader: members.find((m) => m.role === 'alto-lider') || null,
       command, coordination, members, myRole: mine?.role || null,
     };
@@ -316,12 +337,13 @@ export class GuildService {
       const guildName = clean(name, 40);
       if (guildName.length < 3) fail('invalid_guild_name');
       if (Object.values(state.guilds).some((g) => nameKey(g.name) === nameKey(guildName))) fail('guild_name_taken', 409);
+      if (!GUILD_BANNER_IDS.includes(banner)) fail('invalid_banner');
       const guild = {
         id: `guild-${crypto.randomUUID()}`, name: guildName,
         profile: GUILD_PROFILES.includes(profile) ? profile : 'mista',
-        banner: GUILD_BANNER_IDS.includes(banner) ? banner : DEFAULT_GUILD_BANNER,
+        banner,
         createdAt: at, createdBy: user.id, leaderSince: at,
-        trenches: { open: true, minXp: 0 }, allies: [], chat: [], mural: [],
+        trenches: { open: true, minXp: 0 }, allies: [], chat: [], mural: [], decrees: [],
         members: [{ userId: user.id, name: user.name, role: 'alto-lider', joinedAt: at, lastActiveAt: at }],
       };
       state.guilds[guild.id] = guild;
@@ -338,6 +360,7 @@ export class GuildService {
       const guild = state.guilds[guildId]
         || Object.values(state.guilds).find((g) => nameKey(g.name) === nameKey(name));
       if (!guild) fail('guild_not_found', 404);
+      if ((guild.decrees||[]).some(d=>d.active && d.userId===user.id)) fail('ddt_active', 403);
       if (!guild.trenches.open) fail('trenches_closed', 409);
       if ((user.xp || 0) < (guild.trenches.minXp || 0)) fail('xp_below_minimum', 403);
       if (guild.members.length >= GUILD_CAPACITY) fail('guild_full', 409);
@@ -386,6 +409,41 @@ export class GuildService {
     });
   }
 
+
+  // DDT — Decreto Desertor/Traidor (Guildas): Alto Líder decreta,
+  // membro sai e fica impedido de reentrar nesta guilda enquanto o
+  // decreto estiver ativo; revogação só do Alto Líder. Dinheiro
+  // GATED: nenhuma multa/recompensa/KRC é cobrada, debitada ou
+  // prometida — campo monetário no pedido é recusado nomeado.
+  async decree(actor, { userId, type, reason, ...rest } = {}) {
+    return this.#run((state) => {
+      const at = this.now(); this.#succession(state, at);
+      const user = this.#touch(state, actor, at);
+      const guild = this.#guildOf(state, user.id);
+      if (!guild || this.#member(guild, user.id)?.role !== 'alto-lider') fail('leader_only', 403);
+      if (['amount','krc','fine','multa','reward','recompensa','price'].some(k=>k in rest)) fail('ddt_money_gated', 403);
+      if (!DDT_TYPES.includes(type)) fail('invalid_ddt_type');
+      const target = this.#member(guild, userId);
+      if (!target || userId === user.id) fail('member_not_found', 404);
+      const decree = { id: crypto.randomUUID(), userId, name: target.name, type, reason: clean(reason,200), by: user.id, at, active: true, economia: { gated: true, cobranca: false } };
+      guild.decrees = [...(guild.decrees||[]), decree].slice(-100);
+      this.#leave(state, guild, userId, at);
+      return { decree, guild: state.guilds[guild.id] ? this.#publicGuild(state, guild, user.id) : null };
+    });
+  }
+  async revokeDecree(actor, { decreeId } = {}) {
+    return this.#run((state) => {
+      const at = this.now(); this.#succession(state, at);
+      const user = this.#touch(state, actor, at);
+      const guild = this.#guildOf(state, user.id);
+      if (!guild || this.#member(guild, user.id)?.role !== 'alto-lider') fail('leader_only', 403);
+      const decree = (guild.decrees||[]).find(d=>d.id===decreeId && d.active);
+      if (!decree) fail('decree_not_found', 404);
+      decree.active = false; decree.revokedAt = at; decree.revokedBy = user.id;
+      return { decree, guild: this.#publicGuild(state, guild, user.id) };
+    });
+  }
+
   async appoint(actor, { userId, role } = {}) {
     return this.#run((state) => {
       const at = this.now();
@@ -405,16 +463,16 @@ export class GuildService {
     });
   }
 
-  async setBanner(actor, { banner } = {}) {
+  // Cânone Lucas (2026-12-26): nome e bandeira imutáveis após a
+  // fundação. A rota antiga responde erro nomeado e nunca troca —
+  // sucessão de Alto Líder também não reabre a escolha.
+  async setBanner(actor) {
     return this.#run((state) => {
       const at = this.now();
       this.#succession(state, at);
       const user = this.#touch(state, actor, at);
-      const guild = this.#guildOf(state, user.id);
-      if (!guild || this.#member(guild, user.id)?.role !== 'alto-lider') fail('leader_only', 403);
-      if (!GUILD_BANNER_IDS.includes(banner)) fail('invalid_banner');
-      guild.banner = banner;
-      return { guild: this.#publicGuild(state, guild, user.id) };
+      if (!this.#guildOf(state, user.id)) fail('not_in_guild', 409);
+      fail('guild_identity_immutable', 409);
     });
   }
 

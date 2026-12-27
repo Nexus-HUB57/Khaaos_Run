@@ -212,7 +212,10 @@ test('BUG 1 — updateTrainHud: ramo !info resolve o pós-escudo no portal; fase
 });
 
 test('BUG 1 — updateTrainHud: fluxo do trem intacto (grace/combate/evento/onTrainPhase)', () => {
-  assert.match(mainSrc, /GRACE ZU \/\/ COMBATE EM \$\{s\}s/, 'ramo grace do trem preservado');
+  // Lucas 2026-12-26: protocolo 15 s em todos os mundos renomeia o
+  // ramo grace (era "GRACE ZU // COMBATE EM ${s}s") — contagem do
+  // Ring preservada, sem ataque nem ser atacado.
+  assert.match(mainSrc, /PROTOCOLO 15S SEM ATAQUE \/\/ RING EM \$\{s\}s/, 'ramo grace do trem preservado (protocolo 15 s)');
   assert.match(mainSrc, /info\.phase === 'combate' && !this\._combatStatusSet/, 'ramo combate do trem preservado');
   assert.match(mainSrc, /AGUARDANDO DESEMBARQUE \/\/ /, 'ramo a bordo preservado');
   assert.match(mainSrc, /#onTrainPhase\(phase\)/, 'fases embarque/em_rota/portas seguem por #onTrainPhase');

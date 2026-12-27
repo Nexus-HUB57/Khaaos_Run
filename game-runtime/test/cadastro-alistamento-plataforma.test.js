@@ -64,7 +64,7 @@ test('entrada: abertura 7s pulável, neon, QG, EP555 e ponte CIGKV no shell leve
     assert.equal(shell.split(price).length - 1, 1, `${price} uma vez só no shell`);
     assert.ok(economy.includes(price), `${price} confinado à economia gated`);
   }
-  assert.ok(economy.includes('valores canônicos de desenho, não cobrança'));
+  assert.ok(economy.includes('Loja Virtual gated — nenhuma cobrança, saldo ou compra nesta tela'));
   assert.doesNotMatch(
     shell.replace('500 KRC', '').replace('1000 KRC', '').replace('2000 KRC', ''),
     /US\$|saldo de|\d+ KRC|1,000,000|1\.000\.000/,

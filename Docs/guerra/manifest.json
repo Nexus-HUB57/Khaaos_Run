@@ -1,0 +1,25 @@
+{
+    "contents": [
+        {
+            "deliverAt": "WAR_START_MINUS_48H",
+            "id": "MANUAL_DO_ZHEERS",
+            "language": "pt-BR",
+            "path": "Docs/guerra/Manual_do_Zheers_v1.md",
+            "sha256": "3d0832b4ad75a1d528c391c07f58e281c02cc6e9dcba45f3839921f7c8e0a089",
+            "version": "1.0.0"
+        },
+        {
+            "deliverAt": "WAR_START_MINUS_24H",
+            "id": "BARBURHEN_MANUSCRIPT",
+            "language": "pt-BR",
+            "path": "Docs/guerra/Manuscrito_Barburhen_v1.md",
+            "sha256": "4dafed6461410df15d63927360da1dba6f5a60009c6d870cc341eae004d21c06",
+            "version": "1.0.0"
+        }
+    ],
+    "liveChargeEnabled": false,
+    "prizePromiseEnabled": false,
+    "protocol": "PROTOCOLO_GUERRA_KR",
+    "protocolVersion": "1.0.0",
+    "state": "gated_test_only"
+}

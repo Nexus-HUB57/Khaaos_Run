@@ -275,13 +275,13 @@ test('F6 — Barburhen e Priadus entram de trem (decisão 09-12) E o tema existe
 
 // Comboio — Ckesalth e Arukheea entram de caminhão (zu_convoy_v1), não de
 // portal e não de trem: o tema do transporte existe (o comboio deriva dele).
-test('F6 — Ckesalth e Arukheea entram de comboio (zu_convoy_v1) E o tema existe', () => {
+test('F6 — Ckesalth entra de comboio, Arukheea de desembarque naval, E o tema existe', () => {
   for (const id of ['Ckesalth', 'Arukheea']) {
     const sim = new KhaaosSim3D({ seed: 'ZU-F6-CONVOY', botCount: 0, scenarioId: id });
     sim.start('belt');
     const ingress = sim.events.find((event) => event.type === 'zuIngress');
     assert.equal(sim.entryProtocol, 'ZU_VEHICLE_ENTRY_V1', `${id}: modo comboio`);
-    assert.equal(ingress.mode, 'convoy', `${id}: evento comboio`);
+    assert.equal(ingress.mode, id === 'Arukheea' ? 'landing' : 'convoy', `${id}: evento do transporte`);
     assert.notEqual(sim.trainT, null, `${id}: relógio do transporte ativo`);
     // a identidade do transporte existe: o comboio veste o tema do mundo
     const t = resolveTrainTheme(id);

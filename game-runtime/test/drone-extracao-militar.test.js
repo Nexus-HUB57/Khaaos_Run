@@ -2,7 +2,7 @@
 // "parece que os jogadores são abduzidos"). Trava o que separa guincho de
 // resgate de abdução: drone paira alto, cabo desce, cinta abraça, operativo
 // sobe pendurado metros abaixo com balanço, rotor audível ancorado — e as
-// regras (janela 150 s, canal 4 s) intactas.
+// regras (janela de resgate 120 s, canal 4 s) intactas.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -40,7 +40,7 @@ test('drone: pose é guincho — paira, solta cabo, engata e sobe pendurado', ()
   assert.ok(lift.downwash < hook.downwash, 'downwash forte na pairagem, fraco alto');
   assert.ok(hook.downwash >= 0.99);
   // regras intactas
-  assert.equal(EXTRACTION.windowSeconds, 150);
+  assert.equal(EXTRACTION.windowSeconds, 120);
   assert.equal(EXTRACTION.channelSeconds, 4);
   assert.equal(EXTRACTION.padRadius, 16);
 });

@@ -631,6 +631,8 @@ export function createAuthoritativeServer({
           else if (req.method === 'POST' && /^\/guilds\/[^/]+\/join$/.test(url.pathname)) out = await guildService.join(actor, { ...body, guildId: decodeURIComponent(url.pathname.split('/')[2]) });
           else if (req.method === 'POST' && url.pathname === '/guilds/me/leave') out = await guildService.leave(actor);
           else if (req.method === 'POST' && url.pathname === '/guilds/me/expel') out = await guildService.expel(actor, body);
+          else if (req.method === 'POST' && url.pathname === '/guilds/me/decree') out = await guildService.decree(actor, body);
+          else if (req.method === 'POST' && url.pathname === '/guilds/me/decree/revoke') out = await guildService.revokeDecree(actor, body);
           else if (req.method === 'POST' && url.pathname === '/guilds/me/appoint') out = await guildService.appoint(actor, body);
           else if (req.method === 'POST' && url.pathname === '/guilds/me/banner') out = await guildService.setBanner(actor, body);
           else if (req.method === 'POST' && url.pathname === '/guilds/me/trenches') out = await guildService.trenches(actor, body);

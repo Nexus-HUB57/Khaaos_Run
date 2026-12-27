@@ -1,0 +1,238 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import {
+  WAR_CONTENT_MANIFEST,
+  WAR_PROTOCOL,
+  countEligibleEnlistments,
+  createWarSchedule,
+  dueWarMilestones,
+  evaluateDeserterReturn,
+  evaluateEnlistmentEntitlement,
+  evaluateLiveMonetization,
+  evaluateWorldObligation,
+  milestoneReached,
+  verifyWarContent,
+} from "../../server/game/warProtocol.ts";
+
+const root = new URL("../../", import.meta.url);
+
+test("guerra: cânone novo supersede POJ 500k/24h e campanha 1 tentativa/dia sem apagar histórico", () => {
+  assert.equal(WAR_PROTOCOL.eligibleTarget, 1_000_000);
+  assert.equal(WAR_PROTOCOL.warStartDelayHours, 72);
+  assert.equal(WAR_PROTOCOL.cigkvAccess, "AFTER_CONFIRMED_ENLISTMENT_PAYMENT");
+  assert.deepEqual(WAR_PROTOCOL.supersededForOfficialWar, [
+    "POJ_CIGKV_AT_500K",
+    "POJ_WAR_24H_AFTER_1M",
+    "CAMPAIGN_ONE_RANKED_ATTEMPT_PER_DAY",
+  ]);
+  assert.equal(WAR_PROTOCOL.historicalRulesPreserved, true);
+  assert.equal(WAR_PROTOCOL.liveChargeEnabled, false);
+  assert.equal(WAR_PROTOCOL.prizePromiseEnabled, false);
+});
+
+test("guerra: CIGKV só após pagamento confirmado test-only; redirect/pendente/revertido não libera", () => {
+  const base = {
+    accountId: "acc-1",
+    seasonId: "war-1",
+    purpose: "ENLISTMENT_FEE" as const,
+    providerEventId: "evt-1",
+    mode: "test" as const,
+  };
+  assert.deepEqual(
+    evaluateEnlistmentEntitlement({ ...base, status: "pending" }),
+    { cigkvAccess: false, scope: null, eligibleForCounter: false, reason: "PAYMENT_NOT_CONFIRMED" },
+  );
+  assert.equal(evaluateEnlistmentEntitlement({ ...base, status: "reversed" }).cigkvAccess, false);
+  assert.equal(evaluateEnlistmentEntitlement({ ...base, status: "refunded" }).cigkvAccess, false);
+  assert.deepEqual(
+    evaluateEnlistmentEntitlement({ ...base, status: "confirmed" }),
+    { cigkvAccess: true, scope: "test", eligibleForCounter: false, reason: "TEST_PAYMENT_CONFIRMED" },
+  );
+  // Cobrança live com compliance desligado é recusada, mesmo "confirmada".
+  assert.deepEqual(
+    evaluateEnlistmentEntitlement({ ...base, mode: "live", status: "confirmed" }),
+    { cigkvAccess: false, scope: null, eligibleForCounter: false, reason: "LIVE_COMPLIANCE_DISABLED" },
+  );
+});
+
+test("guerra: contador elegível deduplica conta/temporada e exclui test/revertido/duplicado", () => {
+  const rec = (accountId: string, over: Record<string, unknown> = {}) => ({
+    accountId,
+    seasonId: "war-1",
+    purpose: "ENLISTMENT_FEE" as const,
+    providerEventId: `evt-${accountId}`,
+    mode: "live" as const,
+    status: "confirmed" as const,
+    ...over,
+  });
+  const compliance = {
+    legalApproved: true,
+    termsPublished: true,
+    paymentProviderLive: true,
+    prizeFundedSegregated: true,
+    kycAmlReady: true,
+  };
+  const records = [
+    rec("a"),
+    rec("a", { providerEventId: "evt-a-replay" }),
+    rec("b"),
+    rec("c", { mode: "test" }),
+    rec("d", { status: "reversed" }),
+    rec("e", { seasonId: "war-2" }),
+    rec("f", { purpose: "DESERTER_MERCY_FEE" }),
+  ];
+  assert.equal(countEligibleEnlistments(records, { seasonId: "war-1", compliance }), 2);
+  // Sem compliance live, nada conta para o marco real.
+  assert.equal(countEligibleEnlistments(records, { seasonId: "war-1" }), 0);
+  assert.equal(milestoneReached(999_999), false);
+  assert.equal(milestoneReached(1_000_000), true);
+});
+
+test("guerra: cronograma +72h idempotente com marcos 48/24/60min", () => {
+  const milestoneAt = "2027-01-01T00:00:00.000Z";
+  const first = createWarSchedule({ seasonId: "war-1", milestoneReachedAt: milestoneAt });
+  assert.equal(first.created, true);
+  assert.equal(first.schedule.startsAt, "2027-01-04T00:00:00.000Z");
+  assert.deepEqual(
+    first.schedule.milestones.map((m) => [m.type, m.scheduledAt]),
+    [
+      ["MANUAL_DO_ZHEERS", "2027-01-02T00:00:00.000Z"],
+      ["BARBURHEN_MANUSCRIPT", "2027-01-03T00:00:00.000Z"],
+      ["WAITLIST_OPENS", "2027-01-03T23:00:00.000Z"],
+      ["WAR_STARTS", "2027-01-04T00:00:00.000Z"],
+    ],
+  );
+  // Retry/reinício com relógio posterior não desloca o cronograma publicado.
+  const retry = createWarSchedule({
+    seasonId: "war-1",
+    milestoneReachedAt: "2027-01-02T12:00:00.000Z",
+    existingSchedule: first.schedule,
+  });
+  assert.equal(retry.created, false);
+  assert.deepEqual(retry.schedule, first.schedule);
+  assert.throws(
+    () => createWarSchedule({ seasonId: "war-2", milestoneReachedAt: "not-a-date" }),
+    /INVALID_MILESTONE_TIME/,
+  );
+
+  const due = dueWarMilestones(first.schedule, "2027-01-03T00:00:00.000Z", new Set());
+  assert.deepEqual(due.map((m) => m.type), ["MANUAL_DO_ZHEERS", "BARBURHEN_MANUSCRIPT"]);
+  const afterFire = dueWarMilestones(
+    first.schedule,
+    "2027-01-03T00:00:00.000Z",
+    new Set(due.map((m) => m.idempotencyKey)),
+  );
+  assert.deepEqual(afterFire, []);
+});
+
+test("guerra: Manual e manuscrito versionados com hash conferível no repo", () => {
+  assert.equal(WAR_CONTENT_MANIFEST.length, 2);
+  for (const entry of WAR_CONTENT_MANIFEST) {
+    const content = readFileSync(new URL(entry.path, root), "utf8");
+    assert.equal(createHash("sha256").update(content).digest("hex"), entry.sha256, entry.path);
+    assert.equal(verifyWarContent(entry.id, content), true);
+    assert.equal(verifyWarContent(entry.id, `${content}\nadulterado`), false);
+    assert.ok(entry.version.length > 0);
+    assert.equal(entry.language, "pt-BR");
+  }
+  const manual = readFileSync(new URL("Docs/guerra/Manual_do_Zheers_v1.md", root), "utf8");
+  for (const section of ["Hierarquia de combate", "Arsenal", "Especializações", "Mundos", "Dicas de combate"]) {
+    assert.match(manual, new RegExp(section));
+  }
+  const manuscript = readFileSync(new URL("Docs/guerra/Manuscrito_Barburhen_v1.md", root), "utf8");
+  assert.match(manuscript, /sem armas de fogo utilizáveis/i);
+  assert.match(manuscript, /2 kits médicos/);
+  assert.match(manuscript, /faca no coldre/i);
+});
+
+test("guerra: obrigações 1/2/3/5 e deserção só sem cumprimento, sem excuse e sem eliminação", () => {
+  assert.deepEqual(WAR_PROTOCOL.worldMinimums, {
+    Barburhen: 1,
+    Priadus: 2,
+    Ckesalth: 3,
+    Arukheea: 5,
+  });
+  const pending = evaluateWorldObligation({ world: "Priadus", realParticipations: 1, deadlinePassed: false });
+  assert.deepEqual(pending, { world: "Priadus", minimum: 2, remaining: 1, status: "PENDING" });
+  assert.equal(
+    evaluateWorldObligation({ world: "Priadus", realParticipations: 2, deadlinePassed: true }).status,
+    "FULFILLED",
+  );
+  assert.equal(
+    evaluateWorldObligation({ world: "Arukheea", realParticipations: 4, deadlinePassed: true }).status,
+    "DESERTER",
+  );
+  assert.equal(
+    evaluateWorldObligation({
+      world: "Arukheea",
+      realParticipations: 0,
+      deadlinePassed: true,
+      platformExcused: true,
+    }).status,
+    "EXCUSED",
+  );
+  assert.equal(
+    evaluateWorldObligation({
+      world: "Ckesalth",
+      realParticipations: 0,
+      deadlinePassed: true,
+      eliminated: true,
+    }).status,
+    "ELIMINATED",
+  );
+});
+
+test("guerra: retorno do desertor US$1+US$5 gated, só próxima Guerra e após 4 semanas", () => {
+  const input = {
+    desertedSeasonId: "war-1",
+    targetSeasonId: "war-2",
+    desertedAt: "2027-02-01T00:00:00.000Z",
+    targetStartsAt: "2027-03-05T00:00:00.000Z",
+  };
+  const gated = evaluateDeserterReturn(input);
+  assert.equal(gated.chargeAllowed, false);
+  assert.equal(gated.reason, "LIVE_COMPLIANCE_DISABLED");
+  assert.equal(gated.totalUsdCents, 600);
+  assert.equal(evaluateDeserterReturn({ ...input, targetSeasonId: "war-1" }).reason, "SAME_SEASON");
+  assert.equal(
+    evaluateDeserterReturn({ ...input, targetStartsAt: "2027-02-20T00:00:00.000Z" }).reason,
+    "NEXT_WAR_TOO_SOON",
+  );
+});
+
+test("guerra: nenhuma cobrança ou promessa de prêmio live com compliance desligado", () => {
+  for (const kind of ["ENLISTMENT_FEE", "DESERTER_RETURN", "PRIZE_PROMISE"] as const) {
+    const decision = evaluateLiveMonetization({ kind });
+    assert.equal(decision.allowed, false, kind);
+    assert.ok(decision.missing.length > 0, kind);
+  }
+  const allReady = {
+    legalApproved: true,
+    termsPublished: true,
+    paymentProviderLive: true,
+    prizeFundedSegregated: true,
+    kycAmlReady: true,
+  };
+  assert.equal(evaluateLiveMonetization({ kind: "PRIZE_PROMISE", compliance: allReady }).allowed, true);
+  assert.equal(
+    evaluateLiveMonetization({
+      kind: "PRIZE_PROMISE",
+      compliance: { ...allReady, prizeFundedSegregated: false },
+    }).allowed,
+    false,
+  );
+});
+
+test("guerra: documento canônico registra supersessão, gates e pendências sem promessa", () => {
+  const doc = readFileSync(new URL("Docs/Protocolo_Guerra_KR.md", root), "utf8");
+  assert.match(doc, /supersede/i);
+  assert.match(doc, /500\.000/);
+  assert.match(doc, /1 tentativa ranqueada por dia/);
+  assert.match(doc, /72 horas/);
+  assert.match(doc, /nenhuma cobrança real/i);
+  assert.match(doc, /não é promessa de prêmio/i);
+  assert.match(doc, /vídeo\/áudio.*não.*pront/i);
+});

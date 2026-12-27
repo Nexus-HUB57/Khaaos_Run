@@ -83,6 +83,9 @@ jobs:
       - name: Guarda anti-reversão de suítes (zero vitest/aliases, arquivos canônicos)
         run: npm run guard:tests
 
+      - name: Permitir bancos isolados para as suítes oficiais
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'ALTER ROLE test CREATEDB'
+
       - name: Apply versioned database migrations
         run: npm run db:migrate
 
@@ -179,6 +182,38 @@ jobs:
           name: coverage-game-runtime
           path: game-runtime/coverage/**
           if-no-files-found: warn
+
+  # ─── Job 3b: Platform Auth Tests (serviço isolado de identidade) ──
+  # Testes com stores/queries injetáveis: sem Postgres/Google/SMTP reais,
+  # sem deploy. Ligado ao PR Validation Gate para não regredir em silêncio.
+  test-platform-auth:
+    name: Platform Auth Tests
+    runs-on: ubuntu-latest
+    needs: lint
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: "npm"
+          cache-dependency-path: services/platform-auth/package-lock.json
+
+      - name: Install platform-auth deps
+        working-directory: services/platform-auth
+        run: npm ci
+
+      - name: Syntax check platform-auth sources
+        working-directory: services/platform-auth
+        run: |
+          node --check src/auth.js
+          node --check src/server.js
+          node --check src/migrate.js
+
+      - name: Platform auth tests
+        working-directory: services/platform-auth
+        run: npm test
 
   # ─── Job 4: Operative Synergy Dashboard Tests ──────────────────
   test-dashboard:
@@ -495,13 +530,13 @@ jobs:
   pr-validation-gate:
     name: PR Validation Gate
     if: ${{ always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feat/'))) }}
-    needs: [lint, test-unit, test-game, build-server, docker-build, ue5-validate, ue5-logic, economy-check, security]
+    needs: [lint, test-unit, test-game, test-platform-auth, build-server, docker-build, ue5-validate, ue5-logic, economy-check, security]
     runs-on: ubuntu-latest
     permissions: {}
     steps:
       - name: Require every validation job to succeed
         env:
-          RESULTS: ${{ needs.lint.result }},${{ needs.test-unit.result }},${{ needs.test-game.result }},${{ needs.build-server.result }},${{ needs.docker-build.result }},${{ needs.ue5-validate.result }},${{ needs.ue5-logic.result }},${{ needs.economy-check.result }},${{ needs.security.result }}
+          RESULTS: ${{ needs.lint.result }},${{ needs.test-unit.result }},${{ needs.test-game.result }},${{ needs.test-platform-auth.result }},${{ needs.build-server.result }},${{ needs.docker-build.result }},${{ needs.ue5-validate.result }},${{ needs.ue5-logic.result }},${{ needs.economy-check.result }},${{ needs.security.result }}
         run: |
           set -euo pipefail
           IFS=',' read -r -a results <<< "$RESULTS"
@@ -517,7 +552,7 @@ jobs:
     name: Notify on CI failure
     if: ${{ always() && contains(needs.*.result, 'failure') }}
     needs:
-      [lint, test-unit, test-game, build-server, docker-build, docker-publish, ue5-validate, ue5-logic, economy-check, security, pr-validation-gate]
+      [lint, test-unit, test-game, test-platform-auth, build-server, docker-build, docker-publish, ue5-validate, ue5-logic, economy-check, security, pr-validation-gate]
     runs-on: ubuntu-latest
     permissions: {}
     steps:
