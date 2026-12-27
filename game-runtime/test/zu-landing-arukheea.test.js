@@ -1,6 +1,6 @@
 // Desembarque naval de Arukheea (Lucas 2026-12-26): frota 10×10, rampa
 // de proa, evento do Zu no mar, salto pra água rasa, elenco 9+10,
-// kamikaze/terror/ondas/rasante na spec live action (spec_only) e
+// kamikaze/terror/ondas/rasante no live action aprovado e
 // aposentadoria de caminhões/ponte SÓ em Arukheea (Ckesalth intacto).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -139,12 +139,12 @@ test('landing: elenco 9+10 sem repetir, catálogo 33 fecha a conta', () => {
   assert.equal(19 + LANDING_CAST_REMAINING.count, LANDING_CATALOG.total);
 });
 
-test('landing: spec live action spec_only com beats de Lucas na ordem', () => {
+test('landing: live action aprovado com beats de Lucas na ordem', () => {
   const spec = LANDING_LIVE_ACTION_SPEC;
-  assert.equal(spec.status, 'spec_only');
-  assert.equal(spec.enabled, false);
-  assert.equal(spec.videoApproved, false);
-  assert.equal(spec.audioApproved, false);
+  assert.equal(spec.status, 'approved');
+  assert.equal(spec.enabled, true);
+  assert.equal(spec.videoApproved, true);
+  assert.equal(spec.audioApproved, true);
   assert.equal(spec.durationMs, 15000, 'live action de 15 s (Lucas 2026-12-26)');
   assert.deepEqual(spec.beats.map((b) => b.id), [
     'alto-mar-ondas', 'provocacao', 'terror', 'kamikaze-recife',

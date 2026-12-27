@@ -6,8 +6,9 @@
 // e transporte por mundo não mudam; a cena nunca bloqueia a partida.
 //
 // Contrato guardado aqui:
-//  1. Manifesto das 5 cenas existe; só o CIGKV está habilitado nesta
-//     frente (os outros mundos nascem um a um, sem placeholder amador).
+//  1. Manifesto das 5 cenas existe; CIGKV e Arukheea (filme 15 s
+//     aprovado por Lucas em 2026-12-27) estão habilitados; os demais
+//     mundos nascem um a um, sem placeholder amador.
 //  2. Vídeo do CIGKV aprovado por Lucas (2026-12-19) pousa no repo com
 //     poster e teto de tamanho G100; mundo sem asset aprovado NÃO
 //     carrega vídeo — fallback é cartão + Voz do Caos, nunca boneco.
@@ -53,14 +54,18 @@ function fakeStorage(initial = {}) {
   return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, v), map };
 }
 
-test('live action: manifesto dos 5 mundos, só CIGKV habilitado', () => {
+test('live action: manifesto dos 5 mundos, CIGKV e Arukheea habilitados', () => {
   assert.deepEqual(Object.keys(LIVE_ACTION_SCENES), ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']);
   assert.equal(liveActionSceneFor('CIGKV').enabled, true);
-  for (const world of ['Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']) {
+  assert.equal(liveActionSceneFor('Arukheea').enabled, true);
+  assert.equal(liveActionSceneFor('Arukheea').videoApproved, true);
+  for (const world of ['Barburhen', 'Priadus', 'Ckesalth']) {
     assert.equal(liveActionSceneFor(world).enabled, false, world);
     assert.equal(shouldShowLiveAction({ scenarioId: world }), false, world);
   }
   assert.equal(shouldShowLiveAction({ scenarioId: 'CIGKV' }), true);
+  assert.equal(shouldShowLiveAction({ scenarioId: 'Arukheea' }), true);
+  assert.equal(shouldShowLiveAction({ scenarioId: 'Arukheea', search: '?liveaction=off' }), false);
   assert.equal(shouldShowLiveAction({ scenarioId: 'CIGKV', search: '?liveaction=off' }), false);
   assert.equal(shouldShowLiveAction({ scenarioId: 'Narnia' }), false);
 });
