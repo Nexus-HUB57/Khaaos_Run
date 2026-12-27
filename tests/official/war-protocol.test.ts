@@ -254,6 +254,7 @@ test("ckesalth: fluxo gated/spec-only, sem produção nem live action pronto", (
   assert.equal(CKESALTH_FLOW.tourRingOrdinal, 4);
   assert.equal(CKESALTH_FLOW.tourBattle, false);
   assert.equal(CKESALTH_FLOW.exclusiveChestLevel, 5);
+  assert.equal(CKESALTH_FLOW.cardAIsArukheeaPassport, true);
   assert.equal(WAR_PROTOCOL.liveChargeEnabled, false);
   assert.equal(WAR_PROTOCOL.prizePromiseEnabled, false);
 });
@@ -323,6 +324,8 @@ test("ckesalth: documento do fluxo em inteiro teor, gated, Arukheea pendente", (
   assert.match(flow, /Declaro aberto a lista de Espera das 3 primeiras incursões em Ckesalth/);
   assert.match(flow, /Baú Exclusivo de Ckesalth Nível 5/);
   assert.match(flow, /Card A/);
+  assert.match(flow, /passaporte\s+para Arukheea/);
+  assert.match(flow, /exceção expressa à regra do mínimo de 3/);
   assert.match(flow, /gated\/spec-only/);
   assert.match(flow, /vídeo\/áudio do King ou da Embaixadora pronto/);
   const doc = readFileSync(new URL("Docs/Protocolo_Guerra_KR.md", root), "utf8");
