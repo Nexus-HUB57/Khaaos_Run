@@ -8,7 +8,7 @@
 // chuva ácida, anel "Água da Morte", pouco concreto/asfalto, musgo/grama.
 //
 // O que NÃO muda: velocidade do jogador, tempos do Pulso/anel (5 fases de
-// 120 s = 10 min), transporte (trem, desde a PR #473 — portal em nenhum
+// curva de 7 min), transporte (trem, desde a PR #473 — portal em nenhum
 // mundo) e os demais mundos (Priadus/Ckesalth/Arukheea seguem 1×).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -60,9 +60,9 @@ test('Fase 12.1 SSOT: Barburhen 5× área; anel 380, colapso 94; Arukheea 5× (1
 test('Fase 12.1 anel: schedule projeta o cânon sobre [94, 380] e os tempos NÃO mudam', () => {
   const sched = scheduleFor('Barburhen');
   assert.deepEqual(sched.map((p) => Math.round(p.radius)), [380, 285, 208, 151, 104]);
-  assert.deepEqual(sched.map((p) => p.seconds), [120, 120, 120, 120, 120], '5 fases de 120 s (10 min) intactas');
+  assert.deepEqual(sched.map((p) => p.seconds), [105, 95, 85, 75, 60], 'curva do ring de 7 min');
   assert.deepEqual(sched.map((p) => p.dps), [1, 2, 5, 10, 20], 'dps canônico intacto');
-  assert.equal(sched[4].endAt, 600);
+  assert.equal(sched[4].endAt, 420);
 });
 
 test('Fase 12.1 layout: arena 894, distritos escalados, spawn e ringFinal no Parque', () => {

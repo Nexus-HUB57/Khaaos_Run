@@ -8,7 +8,7 @@ como o pátio já é.
 ## Regra intacta
 
 Nada muda na regra de extração (`extraction3d.js`): gatilho (relógio
-zerado OU 1 sobrevivente), janela de 150 s, pátio de raio 16 m no
+zerado OU 1 sobrevivente), janela de 120 s, pátio de raio 16 m no
 círculo final (Arukheea: Pátio da Prisão), canal de 4 s parado no pátio,
 decay fora dele, DBNO não extrai, só vence quem é retirado, combate vale
 durante a fase. Só o veículo visual/sonoro muda; snapshot online/offline
@@ -23,7 +23,7 @@ idêntico.
 - **Um Apache por operativo em canal**, canais simultâneos mantidos (não
   vira fila, não é nerf). Mesmo `apache.glb`/loader dos slots
   estacionados, clone do modelo já carregado, pré-carregado quando a
-  fase abre (a janela de 150 s cobre o pouso do GLB).
+  fase abre (a janela de 120 s cobre o pouso do GLB).
 - **Pose própria** (`apachePose`, pura/determinística): aproxima de
   26 m inclinado de frente, paira a 13 m, guincho lateral solta o cabo
   até a cinta no peito, operativo sobe pendurado com pêndulo maior e
