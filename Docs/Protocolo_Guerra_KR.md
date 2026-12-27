@@ -1,6 +1,6 @@
 # Protocolo de Guerra KR — Regras da Guerra do Khaaos
 
-- **Versão:** 1.0.0 · **Data:** 2026-12-26 · **Autoridade do cânone:** Lucas Thomaz
+- **Versão:** 1.1.0 · **Data:** 2026-12-27 · **Autoridade do cânone:** Lucas Thomaz
 - **Estado:** gated/test-only. Nenhuma cobrança real está ativa, nenhum
   prêmio está prometido e nenhum vídeo/áudio está pronto por este documento.
 - **Código:** `server/game/warProtocol.ts` (módulo puro servidor) ·
@@ -71,6 +71,26 @@ módulo puro testado, sem tocar os arquivos centrais das frentes em fila
 Lista de Espera/MIO, gate de armas de Barburhen, loot selado e tour de
 Priadus são fatias seguintes com prova própria; esta PR não os declara
 implementados.
+
+### Ckesalth (fluxo de Lucas, 2026-12-27 — inteiro teor em `Docs/guerra/Fluxo_Ckesalth_v1.md`)
+
+- Começa **30 minutos após o último Ring de Priadus**; tela do cronograma
+  pisca em tons avermelhados a cada **2 segundos**, com mensagem em live
+  action do King a cada **3 minutos** (roteiro no documento do fluxo;
+  **vídeo/áudio não prontos**).
+- Faltando **4 minutos**, o King declara aberta a Lista de Espera das
+  **3 primeiras incursões**; as **300 primeiras inscrições** fecham a lista
+  e a mensagem inicial volta em loop até o cronômetro zerar.
+- Demais inscrições por ordem de chegada, **100 por Ring** (MIO).
+- **4º Ring**: sem batalha, jogadores poupados pelo Marechal, tour
+  tecnológico conduzido pela Embaixadora, **Baú Exclusivo de Ckesalth
+  Nível 5**, qualificação automática ao Nível 5 já utilizável na próxima
+  incursão e **Card A** — qualificado automaticamente para Arukheea mesmo
+  com apenas 1 Ring em Ckesalth (exceção expressa ao mínimo de 3).
+- Spec pura gated (`CKESALTH_FLOW`, `createCkesalthSchedule`,
+  `assignCkesalthRings`, `evaluateCkesalthAdvancement`): nenhum cronograma
+  ao vivo, lista em produção, baú ou Card A emitido por este registro.
+- O fluxo de **Arukheea** segue pendente de Lucas.
 
 ## 5. Participação mínima, deserção e retorno
 
