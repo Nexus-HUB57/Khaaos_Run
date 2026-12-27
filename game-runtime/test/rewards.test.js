@@ -6,7 +6,7 @@
 // identidade (client-id → userId), desligamento por env e trilha de auditoria.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeMatchRewards, grantMatchRewards, rewardsEnabled, REWARD_RULES, resetRewardsCacheForTests } from '../server/rewards.js';
+import { computeMatchRewards, grantMatchRewards, grantMatchRewardsWithRetry, rewardsEnabled, REWARD_RULES, resetRewardsCacheForTests } from '../server/rewards.js';
 import { Economy, Ledger } from '../server/economy.js';
 import { AuditLog } from '../server/audit.js';
 import { MatchRoom3D } from '../server/room3d.js';
@@ -159,4 +159,51 @@ test('rewards: falha de grant é contida (failed) e não derruba o resumo', asyn
   assert.equal(summary.failed, 1);
   assert.equal(summary.granted, 0);
   assert.ok(logs.some((l) => l.event === 'economy.match_reward_failed'));
+});
+
+test('rewards: retenta falha transitória sem duplicar grants já aplicados nem violar teto diário', async () => {
+  resetRewardsCacheForTests();
+  const ledger = new Ledger();
+  const backingEconomy = new Economy({ store: ledger, dailyGrantCap: 500 });
+  const attempts = new Map();
+  const observabilityEvents = [];
+  let failUser2Once = true;
+  const economy = {
+    grant: async (request) => {
+      attempts.set(request.userId, (attempts.get(request.userId) ?? 0) + 1);
+      if (request.userId === 'user-2' && failUser2Once) {
+        failUser2Once = false;
+        throw new Error('temporary store outage');
+      }
+      return backingEconomy.grant(request);
+    },
+  };
+  const metrics = {};
+  const options = {
+    economy, matchId: 'ring3d-transient#1', metrics,
+    results: [
+      { id: 'p1', userId: 'user-1', kills: 2, krc: 250, survived: true, winner: true },
+      { id: 'p2', userId: 'user-2', kills: 0, krc: 0, survived: false, winner: false },
+    ],
+    observability: { recordLog: (event) => observabilityEvents.push(event) },
+  };
+
+  const summary = await grantMatchRewardsWithRetry(options, {
+    retryDelaysMs: [0], wait: async () => {},
+  });
+
+  assert.equal(summary.failed, 0);
+  assert.equal(summary.granted, 2);
+  assert.equal(attempts.get('user-1'), 2, 'o primeiro grant é reavaliado no retry');
+  assert.equal(attempts.get('user-2'), 2, 'o grant transitório é tentado novamente');
+  assert.equal(ledger.entries.length, 2, 'chaves idempotentes impedem ledger duplicado');
+  assert.equal((await backingEconomy.balance('user-1')).amount, 500, 'grant repetido recupera a entrada antes do cap cheio');
+  assert.equal((await backingEconomy.balance('user-2')).amount, 75);
+  assert.equal(metrics.economyMatchRewards, 2, 'métrica só contabiliza a conclusão');
+  assert.ok(observabilityEvents.some((event) => event.event === 'economy.match_rewards_retry'));
+
+  const replay = await grantMatchRewardsWithRetry(options, { retryDelaysMs: [0], wait: async () => {} });
+  assert.equal(replay.replay, true);
+  assert.equal(ledger.entries.length, 2);
+  assert.equal(metrics.economyMatchRewards, 2);
 });
