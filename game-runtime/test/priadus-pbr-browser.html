@@ -1,7 +1,11 @@
-<!doctype html><meta charset="utf-8"><body>running<script type="module">
-import { buildMicroDetailMaps } from '../src/game3d/materials3d.js';
+<!doctype html><meta charset="utf-8"><body>running
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<script type="module">
 (async () => {
  try {
+  // Import dinâmico dentro do try: falha de carga do módulo reporta o erro
+  // nomeado em vez de virar timeout cego de 20 s no teste.
+  const { buildMicroDetailMaps } = await import('../src/game3d/materials3d.js');
   let generatedMaps=0, assetMaps=0;
   for (const preset of ['fur','feather','amphibian','swamp-dry','swamp-wet']) {
    const maps=buildMicroDetailMaps(preset, 9127, 128);
@@ -9,7 +13,11 @@ import { buildMicroDetailMaps } from '../src/game3d/materials3d.js';
     const c=maps[key]?.image, ctx=c?.getContext('2d');
     if (!c || !ctx || c.width!==128 || c.height!==128) throw new Error(`${preset}/${key}: missing/incorrect canvas`);
     const d=ctx.getImageData(0,0,128,128).data;
-    if (Math.min(...d.filter((_,i)=>i%4!==3))===Math.max(...d.filter((_,i)=>i%4!==3))) throw new Error(`${preset}/${key}: flat map`);
+    // Min/max dos canais RGB em laço único (mesma guarda "flat map", sem
+    // spread/filter de ~49 mil elementos por mapa).
+    let min=255, max=0;
+    for (let i=0;i<d.length;i++) { if (i%4===3) continue; if (d[i]<min) min=d[i]; if (d[i]>max) max=d[i]; }
+    if (min===max) throw new Error(`${preset}/${key}: flat map`);
     generatedMaps++;
    }
   }
