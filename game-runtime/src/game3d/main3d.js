@@ -1622,8 +1622,10 @@ export class Game3D {
     }
     if (info.phase === 'grace') {
       const s = Math.ceil(info.combatLockedRemainingS ?? 0);
-      // Veredito 2026-12-14: em solo o vagão sai do status (só a bordo).
-      this.hud.setMatchStatus(`GRACE ZU // COMBATE EM ${s}s${info.playerOnboard && wagonTag ? ' // ' + wagonTag : ''}`);
+      // Lucas 2026-12-26: protocolo 15 s em TODOS os mundos — não ataca
+      // nem é atacado; proa/porta abre → contagem pro início do Ring.
+      if (landing) this.hud.setMatchStatus(`PROA ABERTA // PROTOCOLO 15S SEM ATAQUE // RING EM ${s}s`);
+      else this.hud.setMatchStatus(`PROTOCOLO 15S SEM ATAQUE // RING EM ${s}s`);
     } else if (info.phase === 'combate' && !this._combatStatusSet) {
       this._combatStatusSet = true;
       this.hud.setMatchStatus('COMBATE LIVRE // RING');
