@@ -404,6 +404,10 @@ export const CKESALTH_FLOW = Object.freeze({
   chestUsableNextIncursion: true,
   cardAQualifiesForArukheea: true,
   cardAIsArukheeaPassport: true,
+  cardAOptional: true,
+  cardAGrantsXp: false,
+  cardAGrantsGlory: false,
+  cardAGrantsGuildBenefit: false,
   cardAMinimumCkesalthRings: 1,
   productionEnabled: false,
 });
@@ -494,22 +498,46 @@ export function assignCkesalthRings(
  * 4º Ring — passaporte para Arukheea, que qualifica mesmo com apenas
  * 1 Ring (exceção expressa de Lucas à regra dos 3). Sem um dos dois, não avança; deserção segue `evaluateWorldObligation`.
  */
+export type CardAChoice = "USE_PASSPORT" | "DECLINE_AND_INSIST_INCURSIONS";
+
 export function evaluateCkesalthAdvancement(input: {
   realParticipations: number;
   hasCardA?: boolean;
+  /** Card A é opcional: recusar o passaporte e insistir nas incursões é
+   * escolha registrada do jogador; nesse caminho só os 3 Rings reais
+   * qualificam. O Card A em si não concede XP, glória nem benefício de
+   * guilda — é passaporte, não recompensa de progressão. */
+  cardAChoice?: CardAChoice;
 }): {
   qualifiedForArukheea: boolean;
   reason: "MINIMUM_3_RINGS" | "CARD_A" | "NOT_QUALIFIED";
+  cardAChoice: CardAChoice | null;
+  cardAUsed: boolean;
 } {
   const done =
     Number.isSafeInteger(input.realParticipations) && input.realParticipations > 0
       ? input.realParticipations
       : 0;
+  const choice = input.hasCardA === true ? (input.cardAChoice ?? "USE_PASSPORT") : null;
   if (done >= WAR_PROTOCOL.worldMinimums.Ckesalth) {
-    return { qualifiedForArukheea: true, reason: "MINIMUM_3_RINGS" };
+    return {
+      qualifiedForArukheea: true,
+      reason: "MINIMUM_3_RINGS",
+      cardAChoice: choice,
+      cardAUsed: false,
+    };
   }
-  if (input.hasCardA === true && done >= CKESALTH_FLOW.cardAMinimumCkesalthRings) {
-    return { qualifiedForArukheea: true, reason: "CARD_A" };
+  if (
+    input.hasCardA === true &&
+    choice === "USE_PASSPORT" &&
+    done >= CKESALTH_FLOW.cardAMinimumCkesalthRings
+  ) {
+    return { qualifiedForArukheea: true, reason: "CARD_A", cardAChoice: choice, cardAUsed: true };
   }
-  return { qualifiedForArukheea: false, reason: "NOT_QUALIFIED" };
+  return {
+    qualifiedForArukheea: false,
+    reason: "NOT_QUALIFIED",
+    cardAChoice: choice,
+    cardAUsed: false,
+  };
 }
