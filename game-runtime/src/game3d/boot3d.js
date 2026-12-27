@@ -55,17 +55,25 @@ export function populateBootSelectors({ doc = document, scenarios, operatives, s
 
   const select = doc.querySelector('#operativeSelect');
   if (select) {
-    select.replaceChildren(...operatives.map((operative) => {
+    const visibleOperatives = operatives.filter((operative) => operative.selectable !== false);
+    select.replaceChildren(...visibleOperatives.map((operative) => {
       const option = doc.createElement('option');
       option.value = operative.id;
-      option.textContent = operative.officerWeapon ? `★ ${operative.codename} — ${operative.rank}` : `${operative.codename} — ${operative.rank}`;
+      option.textContent = operative.officerWeapon
+        ? `★ ${operative.codename} — ${operative.rank} · INSÍGNIA OCE`
+        : `${operative.codename} — ${operative.rank}`;
       if (operative.officerWeapon) option.dataset.officer = '1';
       return option;
     }));
     if (selectedOperativeId) select.value = selectedOperativeId;
     const operativeLabel = doc.querySelector('label[for="operativeSelect"]');
-    if (operativeLabel && operatives.length) {
-      operativeLabel.textContent = `OPERATIVO CANÔNICO · ${operatives.length} ${operatives.length === 1 ? 'DISPONÍVEL' : 'DISPONÍVEIS'}`;
+    const avatarCount = visibleOperatives.filter((operative) => !operative.officerWeapon).length;
+    const officerCount = visibleOperatives.filter((operative) => Boolean(operative.officerWeapon)).length;
+    if (operativeLabel && (avatarCount || officerCount)) {
+      const parts = [];
+      if (avatarCount) parts.push(`${avatarCount} ${avatarCount === 1 ? 'AVATAR' : 'AVATARES'}`);
+      if (officerCount) parts.push(`${officerCount} ${officerCount === 1 ? 'INSÍGNIA OCE' : 'INSÍGNIAS OCE'}`);
+      operativeLabel.textContent = `OPERATIVO · ${parts.join(' · ')}`;
     }
   }
 }

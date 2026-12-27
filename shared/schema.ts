@@ -791,11 +791,17 @@ export const cieOutbox = pgTable("cie_outbox", {
   attempts: integer("attempts").notNull().default(0),
   availableAt: timestamp("available_at", { withTimezone: true }).notNull().defaultNow(),
   deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+  claimToken: uuid("claim_token"),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  lastError: varchar("last_error", { length: 512 }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => ({
   pendingIdx: index("cie_outbox_pending_idx").on(table.status, table.availableAt),
-  statusCheck: check("cie_outbox_status_check", sql`${table.status} IN ('PENDING', 'DELIVERED', 'DEAD')`),
+  statusCheck: check("cie_outbox_status_check", sql`${table.status} IN ('PENDING', 'PROCESSING', 'DELIVERED', 'DEAD')`),
   attemptsCheck: check("cie_outbox_attempts_check", sql`${table.attempts} >= 0`),
+  claimLeaseCheck: check("cie_outbox_claim_lease_check", sql`(${table.status} = 'PROCESSING' AND ${table.claimToken} IS NOT NULL AND ${table.lockedUntil} IS NOT NULL) OR (${table.status} <> 'PROCESSING' AND ${table.claimToken} IS NULL AND ${table.lockedUntil} IS NULL)`),
+  deliveredAtCheck: check("cie_outbox_delivered_at_check", sql`(${table.status} = 'DELIVERED' AND ${table.deliveredAt} IS NOT NULL) OR (${table.status} <> 'DELIVERED' AND ${table.deliveredAt} IS NULL)`),
+  lastErrorBounded: check("cie_outbox_last_error_bounded_check", sql`${table.lastError} IS NULL OR length(${table.lastError}) <= 512`),
 }));
 
 export type CieCampaign = typeof cieCampaigns.$inferSelect;

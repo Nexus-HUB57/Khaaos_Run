@@ -6,11 +6,22 @@ import { resolveScenario } from '../src/game3d/scenarios.js';
 import { disembarcarSim, disembarcarSala } from './helpers/zuProtocolo.js'; // Task 53 — fixture do protocolo do trem
 
 test('o seletor usa os operativos canônicos com dados visuais completos', () => {
-  // Fase 26 — 16 canônicos + TALON (Agilidade e Informação) = 17 selecionáveis
-  // Lote 4 — +16 não-militares (milícias e gangues urbanas) = 33 selecionáveis
-  const roster = JSON.parse(readFileSync(new URL('../../Content/Avatars/avatar_catalog.json', import.meta.url), 'utf8'));
-  assert.equal(roster.length, 33);
-  assert.equal(new Set(roster.map((operative) => operative.id)).size, 33);
+  // 32 avatares jogáveis (16 militares + 16 não-militares); TALON permanece
+  // no catálogo de assets para compatibilidade, mas não pode entrar no seletor.
+  const allAssets = JSON.parse(readFileSync(new URL('../../Content/Avatars/avatar_catalog.json', import.meta.url), 'utf8'));
+  const roster = allAssets.filter((operative) => operative.selectable !== false);
+  const legacy = allAssets.filter((operative) => operative.selectable === false);
+  assert.equal(roster.length, 32);
+  assert.equal(new Set(roster.map((operative) => operative.id)).size, 32);
+  assert.equal(legacy.length, 1);
+  assert.equal(legacy[0].id, 'OP_MALE_TALON');
+  assert.equal(roster.filter((operative) => operative.faction === 'MILITAR').length, 16);
+  const nonMilitary = roster.filter((operative) => operative.faction !== 'MILITAR');
+  assert.equal(nonMilitary.length, 16);
+  for (const group of [roster.filter((operative) => operative.faction === 'MILITAR'), nonMilitary]) {
+    assert.equal(group.filter((operative) => operative.gender === 'MASCULINO').length, 8);
+    assert.equal(group.filter((operative) => operative.gender === 'FEMININO').length, 8);
+  }
   for (const operative of roster) {
     assert.ok(operative.codename && operative.specialization && operative.defaultWorld);
     assert.ok(operative.colors?.skinTone && operative.colors?.primary && operative.colors?.secondary);

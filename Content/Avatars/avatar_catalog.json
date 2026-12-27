@@ -371,7 +371,8 @@
       "hair": "#1e40af"
     },
     "lore": "Praticante de parkour e hacker de subúrbio que descobriu os segredos de monitoramento das arenas. Usa agilidade e traquitanas cibernéticas para virar o jogo a favor do squad.",
-    "faction": "MILITAR"
+    "faction": "MILITAR",
+    "selectable": false
   },
   {
     "id": "OP_MIL_MALE_VULTO",

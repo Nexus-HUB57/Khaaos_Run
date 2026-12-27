@@ -11,7 +11,7 @@ Transformar a base de lore e regras do repositório em uma primeira experiência
 - `src/game3d/sim3d.js`: simulação determinística de combate, Ring, loot, progressão curta, snapshot e replay.
 - `src/game3d/layout3d.js` e `src/game3d/scenarios.js`: layout procedural determinístico, setores, spawn e regras por cenário.
 - `src/game3d/world3d.js` e `src/game3d/styles3d.css`: apresentação do mundo e identidade visual da interface.
-- `Content/Avatars/avatar_catalog.json`: catálogo canônico compartilhado dos 16 operativos; o runtime usa paletas para renderizar a seleção e o modelo jogável.
+- `Content/Avatars/avatar_catalog.json`: 32 avatares selecionáveis (16 militares + 16 não militares, 8M/8F em cada grupo) e TALON preservado como asset legado `selectable:false`; o runtime não o oferece como jogador/bot.
 - `src/game3d/operativeAbilities.js`: catálogo declarativo, com uma habilidade ativa balanceável por operativo; `sim3d.js` resolve efeitos e timers por ticks determinísticos.
 - Documentos legados (`Mundos`, DOCX e INI/redistribuíveis): preservados como fonte de lore e contexto histórico.
 
@@ -40,12 +40,12 @@ Ações diretas e reversíveis: WASD, mouse, E para interação e F para oficina
 - CIGKV permanece o cenário padrão e preserva o spawn de treino original.
 - Barburhen tem uma primeira arena local de escala protótipo, com setores Urbano, Estação Fria, Parque Ferrífero e Usina Industrial, além do Terminal ZEX. A composição inclui landmarks de edifícios e estação, paleta fria, spawn próprio e loot associado ao setor.
 - O Ring causa 1,5× de dano e abates concedem 1,5× de KRC no protótipo de Barburhen. A seleção de cenário fica no modal inicial; o cenário escolhido também é gravado em snapshots e replays.
-- Os 16 operativos canônicos estão selecionáveis. A escolha aparece no HUD e aplica tons de pele e colete ao modelo 3D.
-- Os 16 operativos têm habilidades ativas distintas no modo local: dash limitado a 8 m; mitigação de dano direto; reconhecimento de bots no minimapa; cura limitada; leitura/previsão informativa do pulso; precisão; aumento de velocidade; camuflagem contra detecção de bots; blindagem temporária; resistência ao Ring; scan do terminal ZEX mais próximo; e interrupção de bots sem dano. Cooldowns, efeitos temporizados e inputs ficam registrados no replay determinístico.
+- Os 32 avatares jogáveis estão selecionáveis. A escolha aparece no HUD e aplica tons de pele e colete ao modelo 3D; as três insígnias OCE permanecem como funções especiais separadas, não como avatares adicionais.
+- Cada avatar jogável tem uma entrada de habilidade ativa para o modo local: dash limitado a 8 m; mitigação de dano direto; reconhecimento de bots no minimapa; cura limitada; leitura/previsão informativa do pulso; precisão; aumento de velocidade; camuflagem contra detecção de bots; blindagem temporária; resistência ao Ring; scan do terminal ZEX mais próximo; e interrupção de bots sem dano. Cooldowns, efeitos temporizados e inputs ficam registrados no replay determinístico. TALON mantém lookup legado, fora da seleção nova.
 - A HUD mostra habilidade e cooldown; Q ativa a habilidade e H usa kit médico. No touch há botão dedicado para habilidade. O online mantém as habilidades indisponíveis, sem enviar o novo campo ao servidor nem simular autoridade que ainda não existe.
 - A escala de Barburhen continua sendo uma arena demonstrativa de 400 m, não o mundo final de 12 km/100 jogadores. Priadus, Ckesalth e Arukheea agora possuem previews locais selecionáveis, com setores, identidade ambiental, spawn e multiplicador próprios; continuam sendo previews da arena procedural, não mapas finais de produção.
 - Habilidades ainda precisam de protocolo autoritativo, sincronização/anti-cheat e balanceamento multiplayer; estações completas, efeitos de inverno/blizzard e replicação/matchmaking multi-world também seguem pendentes.
 
 ## Próxima evolução
 
-Expandir as interações próprias dos setores de cada preview, começando por Barburhen; então definir contrato e resolução autoritativa das habilidades no servidor/UE5, estabelecer métricas de balanceamento e sincronizar estados, cooldowns e eventos com anti-cheat. A base local single-player não substitui persistência de loadout nem suporte multiplayer escalável.
+Expandir as interações próprias dos setores de cada preview, começando por Barburhen; então definir contrato e resolução autoritativa das habilidades no servidor/UE5, estabelecer métricas de balanceamento e sincronizar estados, cooldowns e eventos com anti-cheat. A PackBack do QG já grava na chave local `KR_WARBAG_V1`, relida em `startMatch` e aplicada à simulação local. Isso não comprova persistência autenticada do jogador nem loadout autoritativo/sincronizado no servidor multiplayer; esses gates seguem pendentes.

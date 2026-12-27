@@ -67,9 +67,10 @@ test('rewards: fim de partida real da MatchRoom3D dispara callback único e conc
     id: 'ring3d-test', seed: 'REWARD-TEST', region: 'sa-east', capacity: 4, botFill: 1, airdrop: false,
     onMatchEnd: (payload) => ended.push(payload),
   });
-  room.addPlayer('p1', 'JOGADOR-1');
+  room.addPlayer('p1', 'JOGADOR-1', null, 'user-abc');
   assert.ok(room.start('p1', 'belt'));
   disembarcarSala(room, 'p1'); // Task 53 — protocolo do trem cumprido antes do teste
+  room.cancelZexChannelForDisconnect('p1'); // identidade segue no roster após queda de transporte
   assert.ok(room.matchId.startsWith('ring3d-test#'), `matchId derivado da sala: ${room.matchId}`);
   // Relógio zero abre a EXTRAÇÃO (Lucas 2026-12-18): humano no pátio é
   // retirado pelo drone (survived=true) e aí sim a partida encerra.
@@ -88,16 +89,18 @@ test('rewards: fim de partida real da MatchRoom3D dispara callback único e conc
   assert.equal(payload.results.length, 1, 'apenas humanos nos resultados (bots fora)');
   const human = payload.results[0];
   assert.equal(human.id, 'p1');
+  assert.equal(human.userId, 'user-abc', 'resultado congela o sub autenticado após disconnect');
+  assert.equal(room.humans.get('p1')?.userId, undefined, 'o sub não é anexado ao ator serializável');
   assert.equal(human.survived, true);
   assert.equal(human.krc, 250);
   assert.equal(typeof human.winner, 'boolean');
   // Ticks extra não re-disparam o callback (guard matchRewarded).
   room.tick(DT); room.tick(DT);
   assert.equal(ended.length, 1);
-  // Concessão como o servidor faz: client-id → userId via actorById.
+  // O cliente não está mais no mapa de conexões; o resultado interno leva o
+  // userId verificado e continua resolvendo o grant sem actorById.
   const summary = await grantMatchRewards({
     economy, matchId: payload.matchId, results: payload.results,
-    actorById: new Map([['p1', { sub: 'user-abc' }]]),
   });
   assert.equal(summary.granted, 1);
   const expected = 250 + REWARD_RULES.PLACEMENT_BONUS[0] + (human.winner ? REWARD_RULES.WINNER_BONUS : 0);
