@@ -201,6 +201,8 @@ test('server 3D: MP-ZEX-08 cancela canal na desconexão e preserva resume', asyn
     a.ws.send(JSON.stringify({ type: 'input', input: blank3D(1, { interact: true }) }));
     await waitFor(() => actorA.zexChannel);
     assert.equal(terminal.channelerId, foundA.id);
+    const oldServerClient = app.clients.get(foundA.id);
+    assert.ok(oldServerClient?.ws, 'a conexão original deve estar registrada no runtime');
     a.ws.terminate();
     await waitFor(() => a.state.closed !== null);
     await waitFor(() => actorA.zexChannel === null && terminal.channelerId === null, 1000);
@@ -213,7 +215,7 @@ test('server 3D: MP-ZEX-08 cancela canal na desconexão e preserva resume', asyn
     await waitFor(() => actorB.zexChannel);
     assert.equal(terminal.channelerId, foundB.id, 'o outro jogador consegue reservar após a queda');
 
-    await new Promise((resolve) => setTimeout(resolve, 100)); // aguarda a gravação do token de resume no store local
+    await waitFor(() => app.store.getSession(foundA.resumeToken)); // sincroniza pela persistência real do token
     const resumed = connect(port, tokenA, '3d', foundA.resumeToken);
     sockets.push(resumed);
     await new Promise((resolve, reject) => { resumed.ws.once('open', resolve); resumed.ws.once('error', reject); });
@@ -223,6 +225,21 @@ test('server 3D: MP-ZEX-08 cancela canal na desconexão e preserva resume', asyn
     assert.equal(resumedMessage.snapshot.player.zexChannel, null);
     assert.equal(resumedMessage.snapshot.terminals.find((t) => t.id === terminal.id).channeling, true);
     assert.ok(resumedMessage.snapshot.events.some((event) => event.type === 'extractCancelled' && event.reason === 'disconnect'));
+
+    const resumedServerClient = app.clients.get(foundA.id);
+    assert.ok(resumedServerClient?.ws, 'o jogador retomado deve estar registrado');
+    assert.notEqual(resumedServerClient, oldServerClient, 'resume deve criar uma nova instância de client');
+    b.ws.terminate();
+    await waitFor(() => actorB.zexChannel === null && terminal.channelerId === null);
+    resumed.ws.send(JSON.stringify({ type: 'input', input: blank3D(1, { interact: true }) }));
+    await waitFor(() => actorA.zexChannel);
+    assert.equal(terminal.channelerId, foundA.id, 'o jogador retomado consegue iniciar uma nova canalização');
+
+    // Reproduz deterministicamente um close antigo entregue depois do resume.
+    oldServerClient.ws.emit('close', 1000, Buffer.from('late-close'));
+    assert.equal(app.clients.get(foundA.id), resumedServerClient, 'close antigo não remove a conexão retomada');
+    assert.ok(actorA.zexChannel, 'close antigo não cancela a nova canalização');
+    assert.equal(terminal.channelerId, foundA.id);
   } finally {
     for (const client of sockets) if (client.ws.readyState === WebSocket.OPEN) client.ws.close();
     await app.close();
