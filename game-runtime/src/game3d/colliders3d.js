@@ -467,7 +467,7 @@ export function deriveSolidColliders(layout, scenario) {
       case 'whaleribs': return [R(0, 0, 2.6, 0.45, 1.0)];
       case 'whalefactory': return [R(0, 0, 3.0, 1.65, 1.9), C(-1.8, 0.9, 0.44, 1.3)];
       case 'oilbarrel': return a === 2 ? [R(0, 0, 1.0, 0.68, 0.68)] : [C(0, 0, 0.35, 0.9)];
-      case 'shipwreck': return [R(0, 0, 2.85, 1.15, 1.05), C(0.4, 0, 0.12, 3.2)];
+      case 'shipwreck': return [R(0, 0, 1.5, 4.6, 1.05), C(0, 0.55, 0.12, 3.2)]; // casco visual 1,5×4,6 (antes transposto/curto)
       case 'campfire': return [C(0, 0, 0.66, 0.36)];
       case 'rail': return [F(0, 0, 3.2, 1.7, 0.22)];
       case 'rubble': return [C(0, 0, 0.72, 0.52)];
@@ -475,10 +475,10 @@ export function deriveSolidColliders(layout, scenario) {
       default: return [C(0, 0, 0.5, 1.0)]; // sólido sem tabela: nunca fantasma silencioso
     }
   };
-  const applyOps = (source, kind, x, z, rot, ops) => {
+  const applyOps = (source, kind, x, z, rot, ops, opts) => {
     const f = { x, z, rot };
     for (const op of ops) {
-      if (op[0] === 'R') rectIn(source, kind, f, op[1], op[2], op[3], op[4], op[6], op[7], op[5]);
+      if (op[0] === 'R') rectIn(source, kind, f, op[1], op[2], op[3], op[4], op[6], op[7], op[5], opts);
       else if (op[0] === 'C') circleIn(source, kind, f, op[1], op[2], op[3], op[4], op[5]);
       else if (op[0] === 'F') floorIn(source, kind, f, op[1], op[2], op[3], op[4], op[6], op[5]);
       else if (op[0] === 'FC') floorCircleIn(source, kind, f, op[1], op[2], op[3], op[4]);
@@ -486,7 +486,16 @@ export function deriveSolidColliders(layout, scenario) {
   };
   for (const it of districtDressing(layout, scenario, { density: 1 }).items) {
     if (!SOLID_DRESSING_TYPES.has(it.type)) continue;
-    applyOps('dressing', it.type, it.x, it.z, it.rot ?? 0, dressingOps(it));
+    // Arukheea (navio escala de navio + 12 contêineres, Lucas
+    // 2026-12-26): decomposição em segmentos de 3,4 m p/ os corpos
+    // longos da ilha — mesma pegada/altura, menos AABBs varridos por
+    // tick (orçamento de colisores sem remover sólido nenhum).
+    // Contêiner já nasce axis-aligned (1 caixa); navio/muro da prisão
+    // são os que financiam. Outros mundos: 2,4 m histórico.
+    const opts = scenario.id === 'Arukheea'
+      && ['shipwreck', 'prisonwall', 'whaleribs', 'whalefactory', 'heli'].includes(it.type)
+      ? { maxSeg: 3.4 } : undefined;
+    applyOps('dressing', it.type, it.x, it.z, it.rot ?? 0, dressingOps(it), opts);
   }
 
   // ---------- 2. props / tráfego / dressing natural ----------
@@ -509,7 +518,10 @@ export function deriveSolidColliders(layout, scenario) {
   for (const p of naturalDressingPlacements(layout, { seed: `${scenario.id}:ground`, density: 1 })) {
     const s = p.scale ?? 1;
     if (p.type === 'stone') addCircle('natural', p.type, p.x, p.z, 0.64 * s, 0, 0.78 * s);
-    else if (p.type === 'fallenLog') addRect('natural', p.type, p.x, p.z, 2.4 * s, 0.52 * s, p.rot ?? 0, 0, 0.5 * s);
+    // Arukheea: tronco caído em 1 AABB (segmento 2,9 m) financia os
+    // corpos longos novos no orçamento de colisores; mesma pegada.
+    else if (p.type === 'fallenLog') addRect('natural', p.type, p.x, p.z, 2.4 * s, 0.52 * s, p.rot ?? 0, 0, 0.5 * s,
+      scenario.id === 'Arukheea' ? { maxSeg: 2.9 } : undefined);
     else if (p.type === 'stump') addCircle('natural', p.type, p.x, p.z, 0.38 * s, 0, 0.62 * s);
   }
 
