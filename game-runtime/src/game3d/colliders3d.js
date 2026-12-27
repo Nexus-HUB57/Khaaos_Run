@@ -467,7 +467,7 @@ export function deriveSolidColliders(layout, scenario) {
       case 'whaleribs': return [R(0, 0, 2.6, 0.45, 1.0)];
       case 'whalefactory': return [R(0, 0, 3.0, 1.65, 1.9), C(-1.8, 0.9, 0.44, 1.3)];
       case 'oilbarrel': return a === 2 ? [R(0, 0, 1.0, 0.68, 0.68)] : [C(0, 0, 0.35, 0.9)];
-      case 'shipwreck': return [R(0, 0, 2.85, 1.15, 1.05), C(0.4, 0, 0.12, 3.2)];
+      case 'shipwreck': return [R(0, 0, 1.5, 4.6, 1.05), C(0, 0.55, 0.12, 3.2)]; // casco visual 1,5×4,6 (antes transposto/curto)
       case 'campfire': return [C(0, 0, 0.66, 0.36)];
       case 'rail': return [F(0, 0, 3.2, 1.7, 0.22)];
       case 'rubble': return [C(0, 0, 0.72, 0.52)];
