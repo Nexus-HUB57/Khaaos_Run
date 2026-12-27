@@ -22,6 +22,16 @@
 export const PLATFORM_ACCOUNT_KEY = 'KR_PLATFORM_ACCOUNT_V1';
 export const PLATFORM_SESSION_KEY = 'KR_PLATFORM_SESSION_V1';
 export const OPENING_MS = 7000;
+// A abertura não depende de mídia remota: em movimento reduzido ou
+// conexão econômica, mantém o pôster/primeiro quadro estático.
+export function openingPrefersPoster(view = globalThis) {
+  try {
+    if (view?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return true;
+  } catch { /* preferência indisponível: avalia a rede abaixo */ }
+  const connection = view?.navigator?.connection;
+  const type = String(connection?.effectiveType || '').toLowerCase();
+  return Boolean(connection?.saveData) || type === 'slow-2g' || type === '2g';
+}
 export const PLATFORM_PASSED_KEY = 'KR_PLATFORM_PASSED_V1';
 export const SERVER_SESSION_KEY = 'KR_SERVER_SESSION_V1';
 export const QG_WORLDS = Object.freeze(['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']);
@@ -884,6 +894,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   const root = doc.querySelector('#platformEntry');
   if (!root || root.dataset.bound) return null;
   root.dataset.bound = '1';
+  root.dataset.openingMotion = openingPrefersPoster(doc.defaultView || globalThis) ? 'static' : 'animated';
   const params = new URLSearchParams(location.search || '');
   if (params.get('platform') === 'off') { root.classList.add('hidden'); return null; }
   // Retorno imediato da troca de mundo pelo QG não cai no freeze de
