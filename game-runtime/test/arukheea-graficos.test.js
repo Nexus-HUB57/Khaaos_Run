@@ -62,9 +62,9 @@ const angleAxis = (p) => {
 
 // ---------- 1. densidade 30 → 92, escalada por preset ----------
 
-test('Gráficos W4 · dressing 135 colocados (low 128 / medium 133 / high 135; sólido invariante p/ colisão), só tipos do kit de Arukheea', () => {
+test('Gráficos W4 · dressing 147 colocados (low 140 / medium 145 / high 147; sólido invariante p/ colisão), só tipos do kit de Arukheea', () => {
   const KIT_TYPES = new Set(['palmtree', 'burnthut', 'strawhut', 'prisonwall', 'prisonkeep',
-    'heli', 'lighthouse', 'barbwire', 'whaleribs', 'bones', 'whalefactory', 'shipwreck', 'oilbarrel']);
+    'heli', 'lighthouse', 'barbwire', 'whaleribs', 'bones', 'whalefactory', 'shipwreck', 'oilbarrel', 'container']);
   for (const seed of [555, 1234, 77, 4242]) {
     const layout = getWorldLayout(seed, 'Arukheea');
     const totals = {};
@@ -75,7 +75,7 @@ test('Gráficos W4 · dressing 135 colocados (low 128 / medium 133 / high 135; s
         assert.ok(KIT_TYPES.has(item.type), `seed ${seed}: tipo ${item.type} já era do kit de Arukheea`);
       }
     }
-    assert.deepEqual(totals, { low: 128, medium: 133, high: 135 }, // E2E 2026-12-25: cemitério/palmeiras/navios adensados; colisão: sólido existe em todo tier; só não-sólido escala
+    assert.deepEqual(totals, { low: 140, medium: 145, high: 147 }, // +12 contêineres sólidos (Lucas 2026-12-26); sólido existe em todo tier; só não-sólido escala
       `seed ${seed}: densidade escalada por preset (nunca flat)`);
   }
   // identidade canônica explícita em high (seed 555): perímetro da prisão,
@@ -84,7 +84,7 @@ test('Gráficos W4 · dressing 135 colocados (low 128 / medium 133 / high 135; s
   assert.deepEqual(d.counts, {
     palmtree: 40, burnthut: 9, strawhut: 8, prisonwall: 12, prisonkeep: 2,
     heli: 1, lighthouse: 1, barbwire: 6, whaleribs: 10, bones: 22,
-    whalefactory: 2, oilbarrel: 9, shipwreck: 13,
+    whalefactory: 2, oilbarrel: 9, shipwreck: 13, container: 12,
   });
   // teto de emissores do dressing (12): toda cerca em curto e toda
   // chaminé da fábrica mantém o emitter real mesmo em high
