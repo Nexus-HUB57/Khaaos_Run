@@ -106,10 +106,16 @@ const BASELINE = {
   // low/medium quase os da main (+48/+88), high +10.808 dentro do
   // teto 207k; draws finais 1249/1352/1394 ≤ 1280/1410/1470;
   // colisores 1420 ≤ 1450 (segmentos 3,4 m nos corpos longos).
+  // Remedido 2026-12-27 (#719, veredito G100): cordilheira de fundo fora
+  // de Arukheea (ilha-prisão, horizonte é mar; −4 draws/−8 tris) e ossos
+  // da vitrine com arco de 11 segmentos financiados sem subir teto —
+  // cilindro aberto radial 5/6 e crânio 10×7 no lugar de caps/radial
+  // 9/10/esfera 14×10 (tris invisíveis), sem mesh novo (vitrine 137).
+  // Baseline pré-fusão cai nos 3 tiers; tetos Fase 11 intactos.
   Arukheea: {
-    low: { draws: 1564, tris: 136165, savedMin: 280 },
-    medium: { draws: 1668, tris: 171421, savedMin: 280 },
-    high: { draws: 1708, tris: 201223, savedMin: 280 },
+    low: { draws: 1560, tris: 136153, savedMin: 280 },
+    medium: { draws: 1664, tris: 171409, savedMin: 280 },
+    high: { draws: 1704, tris: 201211, savedMin: 280 },
   },
 };
 

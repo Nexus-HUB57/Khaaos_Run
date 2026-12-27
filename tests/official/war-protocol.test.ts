@@ -4,9 +4,13 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
+  CKESALTH_FLOW,
   WAR_CONTENT_MANIFEST,
   WAR_PROTOCOL,
+  assignCkesalthRings,
   countEligibleEnlistments,
+  createCkesalthSchedule,
+  evaluateCkesalthAdvancement,
   createWarSchedule,
   dueWarMilestones,
   evaluateDeserterReturn,
@@ -235,4 +239,121 @@ test("guerra: documento canônico registra supersessão, gates e pendências sem
   assert.match(doc, /nenhuma cobrança real/i);
   assert.match(doc, /não é promessa de prêmio/i);
   assert.match(doc, /vídeo\/áudio.*não.*pront/i);
+});
+
+test("ckesalth: fluxo gated/spec-only, sem produção nem live action pronto", () => {
+  assert.equal(CKESALTH_FLOW.state, "gated_spec_only");
+  assert.equal(CKESALTH_FLOW.productionEnabled, false);
+  assert.equal(CKESALTH_FLOW.kingLiveActionReady, false);
+  assert.equal(CKESALTH_FLOW.startsAfterPriadusLastRingMinutes, 30);
+  assert.equal(CKESALTH_FLOW.scheduleScreenFlashSeconds, 2);
+  assert.equal(CKESALTH_FLOW.kingMessageEveryMinutes, 3);
+  assert.equal(CKESALTH_FLOW.waitlistOpensMinutesBeforeStart, 4);
+  assert.equal(CKESALTH_FLOW.waitlistCapacity, 300);
+  assert.equal(CKESALTH_FLOW.ringCapacity, 100);
+  assert.equal(CKESALTH_FLOW.tourRingOrdinal, 4);
+  assert.equal(CKESALTH_FLOW.tourBattle, false);
+  assert.equal(CKESALTH_FLOW.exclusiveChestLevel, 5);
+  assert.equal(CKESALTH_FLOW.cardAIsArukheeaPassport, true);
+  assert.equal(WAR_PROTOCOL.liveChargeEnabled, false);
+  assert.equal(WAR_PROTOCOL.prizePromiseEnabled, false);
+});
+
+test("ckesalth: cronograma 30 min após Priadus, lista abre faltando 4 min", () => {
+  const schedule = createCkesalthSchedule({
+    seasonId: "war-1",
+    priadusLastRingEndsAt: "2027-01-10T20:00:00.000Z",
+  });
+  assert.equal(schedule.startsAt, "2027-01-10T20:30:00.000Z");
+  assert.equal(schedule.waitlistOpensAt, "2027-01-10T20:26:00.000Z");
+  assert.deepEqual(
+    schedule.milestones.map((m) => [m.type, m.idempotencyKey]),
+    [
+      ["CKESALTH_WAITLIST_OPENS", "war-1:CKESALTH_WAITLIST_OPENS"],
+      ["CKESALTH_STARTS", "war-1:CKESALTH_STARTS"],
+    ],
+  );
+  assert.throws(
+    () => createCkesalthSchedule({ seasonId: "war-1", priadusLastRingEndsAt: "x" }),
+    /INVALID_PRIADUS_END_TIME/,
+  );
+});
+
+test("ckesalth: 300 da lista nos Rings 1-3, 4º Ring tour com Baú nível 5 e Card A", () => {
+  const ids = Array.from({ length: 450 }, (_, i) => `acc-${i}`);
+  const assigned = assignCkesalthRings([...ids, "acc-0"]);
+  assert.equal(assigned.length, 450);
+  assert.equal(assigned.filter((a) => a.kind === "WAITLIST_BATTLE").length, 300);
+  assert.deepEqual(
+    [0, 99, 100, 299].map((i) => assigned[i].ringOrdinal),
+    [1, 1, 2, 3],
+  );
+  const tour = assigned.filter((a) => a.kind === "TOUR");
+  assert.equal(tour.length, 100);
+  assert.ok(tour.every((a) => a.ringOrdinal === 4 && a.cardA && a.qualifiedForArukheea));
+  assert.ok(tour.every((a) => a.exclusiveChestLevel === 5 && a.qualifiesLevel === 5));
+  const mio = assigned.filter((a) => a.kind === "MIO_BATTLE");
+  assert.equal(mio.length, 50);
+  assert.ok(mio.every((a) => a.ringOrdinal === 5 && !a.cardA));
+  assert.ok(assigned.slice(0, 300).every((a) => !a.cardA && a.exclusiveChestLevel === null));
+});
+
+test("ckesalth: avanço a Arukheea por 3 Rings ou Card A com 1 Ring", () => {
+  assert.deepEqual(evaluateCkesalthAdvancement({ realParticipations: 3 }), {
+    qualifiedForArukheea: true,
+    reason: "MINIMUM_3_RINGS",
+    cardAChoice: null,
+    cardAUsed: false,
+  });
+  assert.deepEqual(evaluateCkesalthAdvancement({ realParticipations: 1, hasCardA: true }), {
+    qualifiedForArukheea: true,
+    reason: "CARD_A",
+    cardAChoice: "USE_PASSPORT",
+    cardAUsed: true,
+  });
+  // Card A opcional: recusar o passaporte e insistir nas incursões não
+  // qualifica com 1 Ring; a escolha fica registrada e nada é consumido.
+  assert.deepEqual(
+    evaluateCkesalthAdvancement({
+      realParticipations: 1,
+      hasCardA: true,
+      cardAChoice: "DECLINE_AND_INSIST_INCURSIONS",
+    }),
+    {
+      qualifiedForArukheea: false,
+      reason: "NOT_QUALIFIED",
+      cardAChoice: "DECLINE_AND_INSIST_INCURSIONS",
+      cardAUsed: false,
+    },
+  );
+  assert.equal(CKESALTH_FLOW.cardAOptional, true);
+  assert.equal(CKESALTH_FLOW.cardAGrantsXp, false);
+  assert.equal(CKESALTH_FLOW.cardAGrantsGlory, false);
+  assert.equal(CKESALTH_FLOW.cardAGrantsGuildBenefit, false);
+  assert.equal(
+    evaluateCkesalthAdvancement({ realParticipations: 2 }).qualifiedForArukheea,
+    false,
+  );
+  assert.equal(
+    evaluateCkesalthAdvancement({ realParticipations: 0, hasCardA: true }).qualifiedForArukheea,
+    false,
+  );
+});
+
+test("ckesalth: documento do fluxo em inteiro teor, gated, Arukheea pendente", () => {
+  const flow = readFileSync(new URL("Docs/guerra/Fluxo_Ckesalth_v1.md", root), "utf8");
+  assert.match(flow, /30 minutos após o último Ring de Priadus/);
+  assert.match(flow, /NÃO PERCAM A INCURSÃO/);
+  assert.match(flow, /Declaro aberto a lista de Espera das 3 primeiras incursões em Ckesalth/);
+  assert.match(flow, /Baú Exclusivo de Ckesalth Nível 5/);
+  assert.match(flow, /Card A/);
+  assert.match(flow, /passaporte\s+para Arukheea/);
+  assert.match(flow, /exceção expressa à regra do mínimo de 3/);
+  assert.match(flow, /Card A é opcional/);
+  assert.match(flow, /não concede XP, glória nem benefício de guilda/);
+  assert.match(flow, /gated\/spec-only/);
+  assert.match(flow, /vídeo\/áudio do King ou da Embaixadora pronto/);
+  const doc = readFileSync(new URL("Docs/Protocolo_Guerra_KR.md", root), "utf8");
+  assert.match(doc, /Fluxo_Ckesalth_v1\.md/);
+  assert.match(doc, /Arukheea.*pendente de Lucas/s);
 });

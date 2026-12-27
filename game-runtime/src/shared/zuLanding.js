@@ -124,7 +124,13 @@ export function craftJumpWindowOpen(elapsedMs, craft) {
 
 // ---------- rota, leque de encalhe e pose pura ----------
 
-export const landingRoute = trainRoute;
+export function landingRoute(spawn) {
+  const x = Number(spawn?.x) || 0, z = Number(spawn?.z) || 0;
+  const len = Math.hypot(x, z) || 1;
+  // Frota nasce no mar (para fora do centro) e encalha na praia do spawn;
+  // rota por ângulo de seed podia vir de dentro da ilha e esconder os barcos.
+  return { x0: x + (x / len) * 150, z0: z + (z / len) * 150, x1: x, z1: z };
+}
 
 // Desvio lateral do encalhe da lancha c em relação ao spawn (P1): leque
 // em arco, lancha do jogador (0) no setor de spawn, vizinhas alternando
