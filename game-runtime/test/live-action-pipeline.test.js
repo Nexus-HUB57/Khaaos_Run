@@ -15,7 +15,7 @@ import {
   selectLiveActionRendition, showLiveActionEntry,
 } from '../src/game3d/liveActionEntry3d.js';
 import {
-  AUDIO_PROFILE, ENCODE_PROFILES, buildEncodePlan, validateCaptions,
+  AUDIO_PROFILE, ENCODE_PROFILES, buildEncodePlan, validateCaptions, validateMasterQuality,
 } from '../scripts/encode-live-action.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -144,6 +144,23 @@ test('pipeline: plano de codificação G100 (retrato/paisagem/fraca, faststart)'
   });
   assert.match(stems.outputs[0].args.join(' '), /sidechaincompress/);
   assert.equal(AUDIO_PROFILE.bitrateK, 96);
+
+  assert.match(plan.outputs[0].args.join(' '), /-tune film/);
+  assert.doesNotMatch(plan.outputs[0].args.join(' '), /hqdn3d|unsharp|denoise/,
+    'nenhum filtro que plastifique o realismo');
+
+  // Portão de realismo: master fraco é recusado, não maquiado.
+  const probe = (width, height, fps = '30/1', audio = true) => ({
+    streams: [
+      { codec_type: 'video', width, height, avg_frame_rate: fps },
+      ...(audio ? [{ codec_type: 'audio' }] : []),
+    ],
+  });
+  assert.deepEqual(validateMasterQuality(probe(1920, 1080)), []);
+  assert.deepEqual(validateMasterQuality(probe(1080, 1920)), []);
+  assert.ok(validateMasterQuality(probe(960, 540)).length > 0, '960x540 nasce borrado no retrato');
+  assert.ok(validateMasterQuality(probe(1920, 1080, '12/1')).length > 0);
+  assert.ok(validateMasterQuality(probe(1920, 1080, '30/1', false)).length > 0, 'sem áudio não é a cena');
 
   const bad = validateCaptions('WEBVTT\n\n00:00:14.000 --> 00:00:16.000\ntarde\n', 15);
   assert.ok(bad.errors.length > 0, 'cue além da cena é recusada');

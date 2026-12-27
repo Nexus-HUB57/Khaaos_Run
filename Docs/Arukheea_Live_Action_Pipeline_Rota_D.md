@@ -24,8 +24,10 @@ codificação falha alto sem master).
 cd game-runtime
 node scripts/encode-live-action.mjs <master> \
   --out public/assets/video \
-  --captions public/assets/video/arukheea-entry-captions.pt-BR.vtt
+  --captions public/assets/video/arukheea-entry-captions.pt-BR.vtt \
+  --lucas-approved
 # mix por stems (opcional): --ambience amb.wav --command cmd.wav --music mus.wav
+# --dry-run confere o plano sem codificar e sem exigir aprovação
 ```
 
 | Rendition | Quadro | Uso | Teto vídeo |
@@ -44,6 +46,26 @@ node scripts/encode-live-action.mjs <master> \
 - Poster `arukheea-entry-poster.jpg` (960×540) extraído a 1,0 s.
 - Validações do script: master existe, duração 15 s ±0,5 s, legenda
   WebVTT com cues dentro da cena. Fora disso, erro nomeado e saída 1.
+
+### Portão de realismo — 100%, sem Roblox (Lucas 2026-12-27)
+
+- **Master mínimo:** 1920×1080 (paisagem) ou 1080×1920 (retrato),
+  ≥24 fps, com áudio. Abaixo disso o script recusa: retrato e
+  paisagem nascem sem upscale, sem imagem borrada/plástica no G100.
+- **Nenhum filtro de embelezamento:** sem denoise, sharpen ou
+  suavização na codificação — só scale lanczos, crop central e
+  `-tune film` do x264. Textura de pele, água, spray, areia e metal
+  do master atravessam intactos.
+- **Aprovação humana antes de produzir:** codificação de produção
+  exige `--lucas-approved`, o atestado de que Lucas viu o master e
+  aprovou o realismo. O script não julga estética e nenhum asset
+  procedural/in-engine é aceito como substituto do live action.
+- **Checklist do veredito no G100** (antes de virar as flags):
+  Higgins/LCVP reconhecível sem legenda; rostos, mãos e armas sem
+  leitura de boneco/brinquedo; mar, spray e tsunami com textura
+  real; lanchas encalhadas e praia casando com o corte pro jogo;
+  câmera tremendo no "algo errado"; nada de desenho, cor chapada ou
+  superfície lisa de plástico em retrato nem em paisagem.
 - Orçamento: ~2 MB na rendition maior em cena ruidosa; a leve fica
   abaixo de 1 MB. Download só da rendition escolhida.
 

@@ -8,9 +8,14 @@
 //   moov na frente (+faststart) pra tocar progressivo em rede fraca.
 //
 // Honestidade: sem master não há vídeo. Este script FALHA ALTO se a
-// fonte não existir ou não tiver a duração da cena — nunca fabrica
-// placeholder nem declara asset aprovado. Aprovação é de Lucas;
-// `enabled/videoApproved` no manifesto só viram depois do veredito.
+// fonte não existir, não tiver a duração da cena ou não passar no
+// portão de realismo — nunca fabrica placeholder nem declara asset
+// aprovado. Realismo 100%, sem Roblox (Lucas 2026-12-27): master
+// mínimo Full HD, sem upscale, sem filtro que plastifique a imagem,
+// e codificação de produção só com --lucas-approved (atestado de
+// que Lucas viu e aprovou o master; o script não julga estética).
+// `enabled/videoApproved` no manifesto só viram depois do veredito
+// no moto g100 sobre as renditions codificadas.
 //
 // Uso:
 //   node scripts/encode-live-action.mjs <master.mp4|mov> \
@@ -30,6 +35,42 @@ export const ENCODE_PROFILES = Object.freeze({
   low: Object.freeze({ width: 640, height: 360, maxrateK: 450, crf: 24, suffix: '-low' }),
 });
 
+// Portão de realismo do master: resolução que alimenta retrato e
+// paisagem sem upscale (crop retrato de master paisagem exige
+// altura >= 960; master retrato exige largura >= 540 e altura
+// >= 960), fps de cinema/jogo e áudio presente. Abaixo disso a
+// imagem nasce borrada/plástica no G100 — recusada, não maquiada.
+export const MASTER_QUALITY = Object.freeze({
+  minLandscape: Object.freeze({ width: 1920, height: 1080 }),
+  minPortrait: Object.freeze({ width: 1080, height: 1920 }),
+  minFps: 24,
+});
+
+export function validateMasterQuality(probe) {
+  const errors = [];
+  const video = probe?.streams?.find((stream) => stream.codec_type === 'video');
+  const audio = probe?.streams?.find((stream) => stream.codec_type === 'audio');
+  if (!video) errors.push('master sem stream de vídeo');
+  if (!audio) errors.push('master sem stream de áudio (mix é parte da cena)');
+  if (video) {
+    const { width = 0, height = 0 } = video;
+    const landscape = width >= MASTER_QUALITY.minLandscape.width
+      && height >= MASTER_QUALITY.minLandscape.height;
+    const portrait = width >= MASTER_QUALITY.minPortrait.width
+      && height >= MASTER_QUALITY.minPortrait.height;
+    if (!landscape && !portrait) {
+      errors.push(`master ${width}x${height} abaixo do mínimo de realismo `
+        + '(1920x1080 paisagem ou 1080x1920 retrato) — sem upscale');
+    }
+    const [num, den] = String(video.avg_frame_rate ?? '0/1').split('/').map(Number);
+    const fps = den ? num / den : 0;
+    if (fps && fps < MASTER_QUALITY.minFps) {
+      errors.push(`master a ${fps.toFixed(1)} fps abaixo de ${MASTER_QUALITY.minFps} fps`);
+    }
+  }
+  return errors;
+}
+
 export const AUDIO_PROFILE = Object.freeze({
   codec: 'aac', bitrateK: 96, channels: 2, sampleRate: 48000,
   loudnorm: 'loudnorm=I=-16:TP=-1.5:LRA=11',
@@ -40,8 +81,10 @@ export const AUDIO_PROFILE = Object.freeze({
 
 function videoFilter(profile) {
   // Crop central seguro: rampa/praia vivem no eixo do olhar; o
-  // retrato corta as laterais, nunca o centro. Sem upscale além do
-  // master: scale com force_divisible_by mantém macroblocos pares.
+  // retrato corta as laterais, nunca o centro. NENHUM denoise,
+  // sharpen ou filtro de embelezamento: textura de pele, água,
+  // spray e metal do master atravessam intactos (realismo 100%,
+  // sem plástico/Roblox). Só scale lanczos + crop + fps.
   return [
     `scale=${profile.width}:${profile.height}:force_original_aspect_ratio=increase:flags=lanczos`,
     `crop=${profile.width}:${profile.height}`,
@@ -79,7 +122,7 @@ export function buildEncodePlan({ master, outDir, world = 'arukheea', stems = nu
     args.push(
       '-vf', videoFilter(output.profile),
       '-c:v', 'libx264', '-profile:v', 'high', '-level', '4.0',
-      '-preset', 'slow', '-crf', String(output.profile.crf),
+      '-preset', 'slow', '-tune', 'film', '-crf', String(output.profile.crf),
       '-maxrate', `${output.profile.maxrateK}k`,
       '-bufsize', `${output.profile.maxrateK * 2}k`,
       '-g', '60', '-keyint_min', '30',
@@ -118,12 +161,11 @@ export function validateCaptions(vttText, durationS) {
   return { cues, errors };
 }
 
-function probeDurationS(file) {
+function probeMaster(file) {
   const out = execFileSync('ffprobe', [
-    '-v', 'error', '-show_entries', 'format=duration',
-    '-of', 'default=noprint_wrappers=1:nokey=1', file,
+    '-v', 'error', '-show_streams', '-show_format', '-of', 'json', file,
   ], { encoding: 'utf8' });
-  return Number(out.trim());
+  return JSON.parse(out);
 }
 
 function parseArgs(argv) {
@@ -139,6 +181,7 @@ function parseArgs(argv) {
     else if (arg === '--command') (opts.stems ??= {}).command = argv[++i];
     else if (arg === '--music') (opts.stems ??= {}).music = argv[++i];
     else if (arg === '--dry-run') opts.dryRun = true;
+    else if (arg === '--lucas-approved') opts.lucasApproved = true;
     else positional.push(arg);
   }
   opts.master = positional[0];
@@ -157,9 +200,19 @@ export function main(argv = process.argv.slice(2)) {
   for (const stem of Object.values(opts.stems ?? {})) {
     if (!existsSync(stem)) throw new Error(`stem não existe: ${stem}`);
   }
-  const durationS = probeDurationS(opts.master);
+  const probe = probeMaster(opts.master);
+  const durationS = Number(probe.format?.duration);
   if (!Number.isFinite(durationS) || Math.abs(durationS - opts.durationS) > 0.5) {
     throw new Error(`duração do master ${durationS}s fora da cena de ${opts.durationS}s (±0,5s)`);
+  }
+  const qualityErrors = validateMasterQuality(probe);
+  if (qualityErrors.length) {
+    throw new Error(`master recusado no portão de realismo: ${qualityErrors.join('; ')}`);
+  }
+  if (!opts.dryRun && !opts.lucasApproved) {
+    throw new Error('codificação de produção exige --lucas-approved '
+      + '(Lucas viu e aprovou o master: realismo 100%, sem Roblox); '
+      + 'use --dry-run pra só conferir o plano');
   }
   if (opts.captions) {
     const { cues, errors } = validateCaptions(readFileSync(opts.captions, 'utf8'), opts.durationS);
