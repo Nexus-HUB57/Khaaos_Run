@@ -33,7 +33,8 @@ As demais inscrições seguirão o protocolo oficial de inscrição por ordem de
 - **4º Ring**: sem batalha — jogadores poupados pelo Marechal, tour
   tecnológico conduzido pela Embaixadora, Baú Exclusivo de Ckesalth
   **Nível 5** (munições, acessórios e armas), qualificação automática ao
-  Nível 5 utilizável já na próxima incursão e **Card A**, que qualifica
-  automaticamente para Arukheea mesmo com apenas 1 Ring em Ckesalth —
-  exceção expressa ao mínimo de 3 Rings para avanço.
+  Nível 5 utilizável já na próxima incursão e **Card A** — o passaporte
+  para Arukheea: qualifica automaticamente mesmo com apenas 1 Ring em
+  Ckesalth, exceção expressa à regra do mínimo de 3 Rings para avanço.
+  Sem Card A, vale a regra geral: 3 Rings reais em Ckesalth.
 - O fluxo de Arukheea segue pendente de Lucas; nada aqui o antecipa.
