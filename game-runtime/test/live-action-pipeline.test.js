@@ -2,11 +2,12 @@
 //
 // Escopo: codificação retrato/paisagem/fraca, legendas, mix, cache,
 // rede fraca e reprodução/skip no player. NÃO toca cena, protocolo
-// 15 s nem fila — e não declara asset: Arukheea segue spec_only
-// (enabled/videoApproved false) até o master aprovado por Lucas.
+// 15 s nem fila. Master aprovado por Lucas em 2026-12-27
+// ("Extraordinário") integrado sem upscale, com dispensa nomeada
+// do portão Full HD só em Arukheea.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -46,9 +47,7 @@ function fakeStorage(initial = {}) {
   const map = new Map(Object.entries(initial));
   return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, v), map };
 }
-// Cena aprovada sintética SÓ pro teste do player — o manifesto real
-// continua spec_only (guardado no primeiro teste).
-const approvedArukheea = { ...arukheea, enabled: true, videoApproved: true };
+const approvedArukheea = arukheea;
 function showApproved(overrides = {}) {
   const timers = [];
   const handle = showLiveActionEntry({
@@ -68,10 +67,16 @@ function showApproved(overrides = {}) {
   return { handle, timers };
 }
 
-test('pipeline: Arukheea 15s spec_only, renditions e legenda declaradas', () => {
+test('pipeline: Arukheea 15s aprovada, renditions reais e legenda', () => {
   assert.equal(arukheea.durationMs, 15000);
-  assert.equal(arukheea.enabled, false, 'sem asset aprovado não habilita');
-  assert.equal(arukheea.videoApproved, false);
+  assert.equal(arukheea.enabled, true, 'master aprovado por Lucas habilita');
+  assert.equal(arukheea.videoApproved, true);
+  assert.equal(arukheea.specOnly, false);
+  assert.match(arukheea.masterWaiver, /no-upscale/);
+  for (const src of [...Object.values(arukheea.renditions), arukheea.posterSrc]) {
+    const file = resolve(here, '../public', src);
+    assert.ok(existsSync(file) && statSync(file).size > 10000, `asset real no repo: ${src}`);
+  }
   assert.match(arukheea.renditions.landscape, /arukheea-entry-live-action\.mp4$/);
   assert.match(arukheea.renditions.portrait, /-portrait\.mp4$/);
   assert.match(arukheea.renditions.low, /-low\.mp4$/);
@@ -159,6 +164,17 @@ test('pipeline: plano de codificação G100 (retrato/paisagem/fraca, faststart)'
   assert.deepEqual(validateMasterQuality(probe(1920, 1080)), []);
   assert.deepEqual(validateMasterQuality(probe(1080, 1920)), []);
   assert.ok(validateMasterQuality(probe(960, 540)).length > 0, '960x540 nasce borrado no retrato');
+  // Dispensa nomeada: master aprovado de Arukheea passa sem upscale;
+  // sem dispensa ou em outro mundo, o portão Full HD segue recusando.
+  assert.deepEqual(validateMasterQuality(probe(1248, 704, '24/1'),
+    { world: 'arukheea', approvedMasterWaiver: true }), []);
+  assert.deepEqual(validateMasterQuality(probe(720, 1280, '24/1'),
+    { world: 'arukheea', approvedMasterWaiver: true }), []);
+  assert.ok(validateMasterQuality(probe(1248, 704, '24/1')).length > 0);
+  assert.ok(validateMasterQuality(probe(1248, 704, '24/1'),
+    { world: 'barburhen', approvedMasterWaiver: true }).length > 0);
+  assert.ok(validateMasterQuality(probe(960, 540, '24/1'),
+    { world: 'arukheea', approvedMasterWaiver: true }).length > 0);
   assert.ok(validateMasterQuality(probe(1920, 1080, '12/1')).length > 0);
   assert.ok(validateMasterQuality(probe(1920, 1080, '30/1', false)).length > 0, 'sem áudio não é a cena');
 
@@ -167,11 +183,11 @@ test('pipeline: plano de codificação G100 (retrato/paisagem/fraca, faststart)'
 });
 
 test('player: retrato escolhe rendition retrato, track pt-BR e legenda viva', () => {
-  // Arukheea real segue spec_only (player não abre); o caminho do
-  // player é exercitado na cena aprovada do CIGKV com as renditions
-  // da Rota D injetadas e restauradas — mesmo código que Arukheea
-  // usa quando Lucas aprovar o asset.
-  assert.equal(showApproved().handle, null, 'Arukheea spec_only não abre player');
+  // Arukheea aprovada abre o player de verdade.
+  const arukheeaHandle = showApproved().handle;
+  assert.ok(arukheeaHandle, 'Arukheea aprovada abre player');
+  assert.equal(arukheeaHandle.root.dataset.mode, 'video');
+  arukheeaHandle.close();
   const cigkv = liveActionSceneFor('CIGKV');
   const saved = { renditions: cigkv.renditions, captionsSrc: cigkv.captionsSrc };
   cigkv.renditions = arukheea.renditions;

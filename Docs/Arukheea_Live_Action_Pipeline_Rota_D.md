@@ -7,14 +7,17 @@ Cena, beats, protocolo 15 s e fila **não mudam** (cânone em
 `Docs/ZU_ARUKHEEA_LCVP_REFERENCIAS_FORGE_F1.md`; SSOT da cena em
 `game-runtime/src/shared/zuLanding.js`).
 
-## Honestidade de fase
+## Master aprovado e integrado (2026-12-27)
 
-Nenhum vídeo/áudio de Arukheea existe ou está aprovado. O manifesto
-segue `enabled: false` / `videoApproved: false` / `specOnly: true` e o
-player não abre pra Arukheea. O pipeline fica pronto e testado pra
-quando o master pousar: codifica, Lucas julga no G100, e só então as
-flags viram — nenhum placeholder é fabricado no caminho (o script de
-codificação falha alto sem master).
+Lucas aprovou o filme de 15 s ("Extraordinário"; paisagem favorita
+pelo close final do Apache, retrato v2 corrigido pro mesmo close) e
+autorizou integrar sem upscale. Master paisagem 1248×704 e retrato
+720×1280, 24 fps, abaixo do portão Full HD: dispensa nomeada
+`--approved-master-waiver`, restrita a Arukheea e exigindo
+`--lucas-approved`; demais mundos seguem sob o portão. Renditions
+reais no repo, manifesto `enabled: true` / `videoApproved: true` /
+`specOnly: false`. Veredito final é o reteste no G100 após
+merge/deploy — aprovado em revisão não é aprovado ao vivo.
 
 ## Codificação (master aprovado → renditions)
 
@@ -22,10 +25,11 @@ codificação falha alto sem master).
 
 ```sh
 cd game-runtime
-node scripts/encode-live-action.mjs <master> \
+node scripts/encode-live-action.mjs <master-paisagem> \
+  --portrait-master <master-retrato-v2> \
   --out public/assets/video \
   --captions public/assets/video/arukheea-entry-captions.pt-BR.vtt \
-  --lucas-approved
+  --lucas-approved --approved-master-waiver
 # mix por stems (opcional): --ambience amb.wav --command cmd.wav --music mus.wav
 # --dry-run confere o plano sem codificar e sem exigir aprovação
 ```
@@ -33,7 +37,7 @@ node scripts/encode-live-action.mjs <master> \
 | Rendition | Quadro | Uso | Teto vídeo |
 |---|---|---|---|
 | `arukheea-entry-live-action.mp4` | 960×540 | paisagem | 900 kbps |
-| `arukheea-entry-live-action-portrait.mp4` | 540×960 | retrato (crop central seguro) | 850 kbps |
+| `arukheea-entry-live-action-portrait.mp4` | 540×960 | retrato aprovado v2 (downscale, sem crop do paisagem) | 850 kbps |
 | `arukheea-entry-live-action-low.mp4` | 640×360 | rede fraca / save-data | 450 kbps |
 
 - H.264 High@4.0, 30 fps, GOP 60, `+faststart` (moov na frente:
@@ -109,7 +113,8 @@ Voz do Caos, nunca trava a cena.
 ## Prova
 
 - `game-runtime/test/live-action-pipeline.test.js` (8 testes):
-  manifesto spec_only 15 s, seleção por rede/orientação, legendas e
+  manifesto aprovado 15 s com assets reais, dispensa restrita a
+  Arukheea com controles negativos, seleção por rede/orientação, legendas e
   mix por beat, plano de codificação, player retrato com track,
   rede fraca com stall→voz, skip toque/teclado, cache hit/gravação/
   purga.
@@ -117,9 +122,10 @@ Voz do Caos, nunca trava a cena.
   (não é asset, não entra no repo): 3 renditions 15,0 s H.264/AAC,
   moov antes do mdat, poster e legenda validados.
 
-## O que falta (decisão/asset de Lucas)
+## O que falta
 
-1. Master live action de 15 s aprovado (produção fora desta frente).
-2. Rodar o script, conferir as renditions e o veredito no moto g100
-   em retrato e paisagem, com e sem rede fraca.
-3. Só então `enabled: true` / `videoApproved: true` no manifesto.
+1. Merge de Lucas, deploy/BUILD novo confirmado.
+2. Reteste no moto g100 em retrato e paisagem, com e sem rede
+   fraca: filme inteiro, close do Apache, corte pro jogo, Zu
+   sincronizado, proa abrindo os 15 s protegidos, sem paraquedas.
+3. Master nativo Full HD é melhoria futura, não trava o start.
