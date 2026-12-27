@@ -80,12 +80,12 @@ sem o orquestrador conferir contratos e orçamento.
 ## 4. Fases e gates de aceite
 
 ### Fase 0 — Decisões de Lucas (antes de codar a entrada)
-- Treinamento aberto sem cobrança enquanto [GATED], ou lista de espera fechada?
-- Texto exato do Juramento do Alistamento Zheers (Ben57 AI propõe, Lucas aprova).
-- Provedor de identidade: Google OIDC + e-mail/senha próprios, ou serviço gerenciado?
-- Idade mínima e países atendidos no lançamento.
-- As 5 decisões do pacote de insígnias/especializações/Classe Especial.
-- Forja do Armeiro: o que o jogador faz nela e o que é só vitrine enquanto KRC estiver [GATED].
+- **Confirmado por Lucas:** treinamento aberto, sem cobrança enquanto KRC/compliance estiver [GATED].
+- **Confirmado por Lucas:** Google OIDC + e-mail/senha próprios.
+- **Confirmado por Lucas:** plataforma global e piso de produto 18+ global; elegibilidade por jurisdição continua sujeita à revisão legal antes do lançamento.
+- **Confirmado por Lucas:** Forja do Armeiro como vitrine/showroom, com categorias de produtos, armas e acessórios e apresentação de nome, potencial, valor e requisitos; sem transações enquanto KRC estiver [GATED]. Não inventar catálogo, preços ou requisitos ainda sem fonte canônica.
+- **Juramento:** autorizada a preparação da proposta; o texto final ainda depende de aprovação de Lucas.
+- **Pendente:** as decisões de classificação do pacote de insígnias/especializações/Classe Especial; não inferir nomes ou associações a partir de imagens sem classificação aprovada.
 
 ### Fase 1 — Abertura + congela neon (Frentes A+B)
 Vídeo de 7 s ou sequência de cenas do próprio jogo com tratamento live action, decidido pelo
@@ -93,11 +93,14 @@ custo no G100; pôster KR de reserva; botão "pular" desde o primeiro frame; tel
 marca d'água KR e neon azulado "FAÇA SEU CADASTRO — OU GAME OVER".
 **Gate:** Lucas assiste no G100; abertura não atrasa o acesso; funciona sem som e em rede fraca.
 
+**Estado em 2026-12-27:** a prova visual da Fase 1 A+B foi aberta na PR #711 e aguarda o reteste de Lucas no G100; merge não realizado.
+
 ### Fase 2 — Cadastro e login (Frente C)
 Nome, e-mail, senha (hash forte no servidor) e login com Google; verificação de e-mail;
 recuperação de senha; sessão com cookie seguro; termos + privacidade + exclusão de conta.
 Banco e segredos no VPS, isolados do jogo ao vivo (processo próprio, limites, TLS, backup
 antes de migração).
+**Estado do código em 2026-12-27:** serviço isolado preparado em `services/platform-auth/`, ainda sem integração de UI, configuração Google/SMTP/PostgreSQL, deploy ou integração com o game-service. O gate desta fase continua aberto.
 **Gate:** Lucas cria conta real no G100, sai, entra de novo, recupera a senha. Nenhum segredo
 em chat/repo/PR.
 
@@ -132,9 +135,9 @@ pública de prêmio/KRC**.
 - **Onde mora:** app completo no VPS HostGator, isolado do game-runtime que serve o jogo ao
   vivo — mesma arquitetura do plano do Console do Marechal. O jogo nunca compete por CPU
   com cadastro/QG.
-- **Identidade:** Google OIDC para "login com Google"; e-mail/senha com hash forte e sessão
-  segura no servidor. O OIDC antigo (Replit), nunca validado fora do domínio dele, não é
-  base para a entrada dos jogadores.
+- **Identidade (provedores aprovados por Lucas):** Google OIDC para "login com Google" e
+  e-mail/senha com hash forte e sessão segura no servidor. O OIDC antigo (Replit), nunca
+  validado fora do domínio dele, não é base para a entrada dos jogadores.
 - **Estado mínimo do jogador:** conta → perfil (nome, avatar) → alistamento (Zheers ou não)
   → posto/XP/Morth → especialização → guilda. Bankhaaos/KRC não entram no esquema até o gate.
 - **Abertura:** arquivo leve, cache agressivo, pôster instantâneo; se o vídeo não carregar,
