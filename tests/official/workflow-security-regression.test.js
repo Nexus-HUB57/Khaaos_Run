@@ -75,7 +75,13 @@ test('nomes de arquivo da coordenação vêm da API paginada, nunca de código i
   assert.doesNotMatch(coordination, /\$\{\{\s*steps\.changed\.outputs\.all_changed_files\s*\}\}/);
   assert.match(coordination, /const currentPaths = new Set\(currentFiles\.map\(file => file\.filename\)\)/);
   assert.match(coordination, /issues:\s*write/);
-  assert.match(coordination, /pull-requests:\s*read/);
+  // Comentar/atualizar o aviso na PR exige pull-requests: write; sem isso o
+  // job falha com "Resource not accessible by integration" ao detectar overlap.
+  assert.match(coordination, /pull-requests:\s*write/);
+  assert.doesNotMatch(coordination, /contents:\s*write/);
+  assert.doesNotMatch(coordination, /github\.rest\.(?:repos\.merge|pulls\.merge)/);
+  assert.match(coordination, /synchronize/);
+  assert.match(coordination, /dev-coordination-overlaps/);
 });
 
 test('automação obsoleta do PR 48 não tem gatilho de push, escrita ou endpoint de merge', () => {

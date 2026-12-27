@@ -89,7 +89,7 @@ test('extração sim: relógio zera abre a fase (não encerra) e o drone retira 
   const zone = extractionZoneFor(s.scenario);
   s.player.x = zone.x; s.player.z = zone.z;
   for (const b of s.bots) { b.x = zone.x + 60; b.z = zone.z; }
-  s.time = 0.01;
+  s.zoneElapsed = s.matchDurationSeconds - 0.01; s.time = 0.01;
   const events = stepN(s, 2);
   assert.ok(events.some((e) => e.type === 'extractionOpen' && e.reason === 'time'), 'extração abre no relógio zero');
   assert.equal(s.over, false, 'partida NÃO encerra no relógio zero');
@@ -122,7 +122,7 @@ test('extração sim: bots buscam o pátio e são retirados', () => {
   s.bots[0].x = zone.x + 40; s.bots[0].z = zone.z + 10;
   s.bots[1].x = zone.x - 40; s.bots[1].z = zone.z - 10;
   for (const b of s.bots) { b.y = 0; b.dropPhase = null; }
-  s.time = 0.01;
+  s.zoneElapsed = s.matchDurationSeconds - 0.01; s.time = 0.01;
   stepN(s, 2);
   assert.ok(s.extraction?.active);
   const d0 = Math.hypot(s.bots[0].x - zone.x, s.bots[0].z - zone.z);
@@ -148,7 +148,7 @@ test('extração room: online abre, retira humano e recompensa só quem extraiu'
   p1.x = zone.x; p1.z = zone.z;
   p2.x = zone.x + 300; p2.z = zone.z;
   for (const b of room.bots) b.alive = false;
-  room.time = 0.01;
+  room.zoneElapsed = 10_799.99; room.time = 0.01;
   room.tick(DT);
   assert.equal(room.state, 'IN_PROGRESS', 'relógio zero não encerra a sala');
   assert.ok(room.extraction?.active, 'extração aberta online');

@@ -1,6 +1,6 @@
 // Khaaos Run — APACHE NO RESGATE FINAL DE ARUKHEEA (Lucas 2026-12-26):
 // aposenta os drones SÓ em Arukheea; os outros 4 mundos seguem com drone.
-// Regra de extração intacta (gatilho/janela 150 s/pátio 16 m/canal 4 s/
+// Regra de extração intacta (gatilho/janela 120 s (rings 7 min + resgate 2 min)/pátio 16 m/canal 4 s/
 // decay/DBNO/só vence quem sai) — só o veículo visual/sonoro muda.
 // Um Apache por operativo em canal, guincho lateral + cinta + subida
 // pendurado, rotor legível (blur + pás girando sobre o rotor fundido do
@@ -31,7 +31,7 @@ test('apache resgate: zona expõe veículo por mundo (Arukheea apache, demais dr
 });
 
 test('apache resgate: regra intacta — janela/canal/pátio e canal de 4 s', () => {
-  assert.equal(EXTRACTION.windowSeconds, 150);
+  assert.equal(EXTRACTION.windowSeconds, 120);
   assert.equal(EXTRACTION.channelSeconds, 4);
   assert.equal(EXTRACTION.padRadius, 16);
   assert.equal(EXTRACTION.decayPerSecond, 0.5);
