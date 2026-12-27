@@ -122,8 +122,10 @@ test('E2E · veredito Lucas 2026-12-26: navio e contêiner na vitrine, ossada se
   assert.equal(d.counts.container, 12, '12 contêineres espalhados pelos 4 distritos');
   assert.ok(d.items.filter((i) => i.type === 'shipwreck').every((i) => i.s >= 1.9),
     'todo navio em escala de navio (≥1,9×), não barquinho');
-  assert.ok(d.items.filter((i) => i.type === 'container').every((i) => i.a === 0 || i.a === 1),
+  assert.ok(d.items.filter((i) => i.type === 'container').every((i) => i.a >= 0 && i.a <= 5),
     'variante do contêiner pinada no placement (collider do empilhado)');
+  assert.equal(d.items.filter((i) => i.type === 'container' && i.a % 2 === 1).length, 7,
+    '7 contêineres empilhados (fábrica 3 + marina 4), cores RAL variadas');
   const { scene } = buildScene(555, 'Arukheea', null, 'low');
   for (const slot of scene.userData.ossadaSlots) {
     const fallback = slot.children[0];

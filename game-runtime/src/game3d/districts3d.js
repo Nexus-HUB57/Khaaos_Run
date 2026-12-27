@@ -200,7 +200,7 @@ function sharedMaterials(scenarioId = null, q = {}) {
     burnt: ST('#26221e', { rough: .95, flat: true }),          // madeira/metal carbonizados
     ash: ST('#4a4642', { rough: .98, flat: true }),            // cinza de Barburhen
     bone: ckesalth || arukheea
-      ? (() => { const m = ST(ckesalth ? '#d8cbb0' : '#b3a284', { rough: 1, flat: true }); m.bumpMap = surfaceGrainTexture(11); m.bumpScale = .85; return m; })() // Lucas 2026-12-26: osso branqueado liso lia Roblox — tom envelhecido + grão forte
+      ? (() => { const m = ST(ckesalth ? '#d8cbb0' : '#b3a284', { rough: ckesalth ? .92 : 1, flat: true }); m.bumpMap = surfaceGrainTexture(11); m.bumpScale = ckesalth ? .45 : .85; return m; })() // Lucas 2026-12-26: osso branqueado liso lia Roblox em Arukheea — tom envelhecido + grão forte (Ckesalth intacto)
       : ST('#d8d0bc', { rough: .85, flat: true }),           // marfim de osso (W3/W4: branqueado, com grão)
     oil: new THREE.MeshStandardMaterial({
       color: '#0c0e10', roughness: .16, metalness: .45,        // óleo negro espelhado
@@ -255,6 +255,11 @@ function sharedMaterials(scenarioId = null, q = {}) {
     ckStucco: stuccoFam, ckBedouin: bedouinFam, ckHeat: heatFam, ckSandstone: sandstoneFam,
     // variantes por construção (null fora de Arukheea)
     arSaltStone: saltStoneFam, arSaltMetal: saltMetalFam, arWetRock: wetRockFam, arThatch: thatchFam,
+    // LOD do fallback/contêiner/navio de Arukheea em low/medium: o
+    // visual final da ossada é o GLB forjado (preload no initWorld +
+    // LOD0/1) e o teto Low de 145k tris é lei — fallback denso só em
+    // high, onde o orçamento comporta. Identidade/contagens iguais.
+    arLean: arukheea && (q.dressingFactor ?? 1) < 1,
     // CIGKV REALISMO: famílias p/ a casa dos oficiais do dressing reusar
     // o pastel canônico com variante por construção (null fora do CIGKV)
     officerPainted: paintedFam,
@@ -418,16 +423,19 @@ const BUILDERS = {
     const box = new THREE.Mesh(new THREE.BoxGeometry(6, 2.5, 2.4), ST(ral, { rough: .92 }));
     box.position.y = 1.25; box.castShadow = box.receiveShadow = true;
     g.add(box);
-    // nervuras verticais (chapa ondulada)
-    for (let i = -2; i <= 2; i++) {
+    // nervuras verticais (chapa ondulada); lean Arukheea low/medium:
+    // 3 nervuras + sem solda do chão financiam os 12 contêineres no
+    // teto Low sem encolher a caixa nem apagar a leitura ondulada.
+    const ribs = m.arLean ? [-1, 0, 1] : [-2, -1, 0, 1, 2];
+    for (const i of ribs) {
       const rib = new THREE.Mesh(new THREE.BoxGeometry(.06, 2.4, 2.42), m.rust);
-      rib.position.set(i * 1.18, 1.25, 0);
+      rib.position.set(i * (m.arLean ? 1.9 : 1.18), 1.25, 0);
       g.add(rib);
     }
     // soldas ferrugentas nas bordas
     const seam = new THREE.Mesh(new THREE.BoxGeometry(6.02, .12, 2.42), m.rust);
     seam.position.y = 2.42; g.add(seam);
-    const seam2 = seam.clone(); seam2.position.y = .12; g.add(seam2);
+    if (!m.arLean) { const seam2 = seam.clone(); seam2.position.y = .12; g.add(seam2); }
     // pilha: variant ímpar recebe segundo contêiner (leve giro, tinta diferente)
     if (variant % 2 === 1) {
       const top = box.clone();
@@ -436,7 +444,10 @@ const BUILDERS = {
       g.add(top);
     }
     g.name = 'container';
-    return g;
+    // Arukheea: funde por material na origem (nervuras/soldas rust =
+    // 1 draw) — 12 contêineres novos sem explodir draws; Barburhen
+    // mantém o builder histórico bit a bit (baseline dele intacto).
+    return m.arSaltStone ? mergeStaticByMaterial(g) : g;
   },
   stall(m, variant) {
     const g = new THREE.Group();
@@ -992,20 +1003,29 @@ const BUILDERS = {
   },
   bones(m) {
     const g = new THREE.Group();
-    const rib = new THREE.Mesh(new THREE.TorusGeometry(.34, .045, 5, 12, Math.PI), m.bone); // fallback legível enquanto GLB carrega (Lucas: Roblox)
+    // Builder compartilhado com Ckesalth: fora de Arukheea a geometria
+    // é a histórica bit a bit (baseline de tris do W3 intacto). Em
+    // Arukheea o fallback ganha crânio esférico afilado (caixa lia
+    // Roblox) e, em high, segmentos densos; em low/medium (arLean)
+    // volta aos micro-segmentos — quem aparece é o GLB forjado com
+    // preload, na escala-alvo, com material envelhecido.
+    const ar = !!m.arSaltStone, lean = !!m.arLean;
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(.34, .045, ar && !lean ? 5 : 2, ar && !lean ? 12 : 6, Math.PI), m.bone);
     rib.position.y = .18; rib.rotation.y = .4; rib.castShadow = true;
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(.17, 7, 5), m.bone);
-    skull.scale.set(1.35, .78, .9);
+    const skull = ar
+      ? new THREE.Mesh(new THREE.SphereGeometry(.17, lean ? 5 : 7, lean ? 3 : 5), m.bone)
+      : new THREE.Mesh(new THREE.BoxGeometry(.3, .22, .26), m.bone);
+    if (ar) skull.scale.set(1.35, .78, .9);
     skull.position.set(.65, .11, .2); skull.rotation.y = .8; skull.castShadow = true;
-    const femur = new THREE.Mesh(new THREE.CylinderGeometry(.05, .065, .8, 7, 1, true), m.bone);
+    const femur = new THREE.Mesh(new THREE.CylinderGeometry(.05, ar ? .065 : .05, .8, ar && !lean ? 7 : 4, 1, true), m.bone);
     femur.rotation.z = Math.PI / 2; femur.rotation.y = -.6; femur.position.set(-.4, .06, -.25);
     g.add(rib, skull, femur);
     // segunda costela menor + fileira de vértebras semi-enterradas
-    const rib2 = new THREE.Mesh(new THREE.TorusGeometry(.26, .038, 5, 11, Math.PI), m.bone);
+    const rib2 = new THREE.Mesh(new THREE.TorusGeometry(.26, .038, ar && !lean ? 5 : 2, ar && !lean ? 11 : 6, Math.PI), m.bone);
     rib2.position.set(.3, .14, -.18); rib2.rotation.y = .9; rib2.castShadow = true;
     g.add(rib2);
     for (let i = 0; i < 4; i++) {
-      const vert = new THREE.Mesh(new THREE.CylinderGeometry(.07, .085, .09, 7, 1, true), m.bone);
+      const vert = new THREE.Mesh(new THREE.CylinderGeometry(.07, ar ? .085 : .07, .09, ar && !lean ? 7 : 4, 1, true), m.bone);
       vert.position.set(-.15 + i * .17, .045, .42 - i * .05);
       vert.rotation.set(.4, i * .7, .2);
       g.add(vert);
@@ -1072,7 +1092,8 @@ const BUILDERS = {
       // anéis do tronco: raio oscila (nó/entre-nó), afila p/ o topo
       const r = .115 - t * .04 + (i % 2 ? .012 : 0);
       trunkParts.push(bakeGeo(
-        new THREE.CylinderGeometry(r * .92, r, .82, 5, 1, true),
+        // lean low/medium: tronco 4 lados (coroa intacta, 762 vértices)
+        new THREE.CylinderGeometry(r * .92, r, .82, m.arLean ? 4 : 5, 1, true),
         px, .36 + i * .74, 0, 0, 0, -.13 - t * .13));
     }
     const topX = px + .14, topY = 3.18;
@@ -1175,7 +1196,9 @@ const BUILDERS = {
     const boneParts = [];
     const ribSeg = (radius, tube, arc, sink) => {
       const parts = [];
-      const SEGS = 7; // curva legível no fallback (Lucas 2026-12-26: Roblox)
+      // high: curva densa; low/medium (arLean): micro-segmentos que
+      // financiam contêineres/navio no teto — GLB LOD0 é o visual.
+      const SEGS = m.arLean ? 4 : 7;
       for (let i = 0; i < SEGS; i++) {
         const t0 = i / SEGS, t1 = (i + 1) / SEGS;
         const a0 = Math.PI * (1 - t0 * arc), a1 = Math.PI * (1 - t1 * arc);
@@ -1183,7 +1206,7 @@ const BUILDERS = {
         const p1 = [Math.cos(a1) * radius, Math.sin(a1) * radius - sink, 0];
         const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) * 1.12;
         const taper = 1 - Math.abs(t0 - .5) * .9; // grosso no meio, fino nas pontas
-        const seg = new THREE.CylinderGeometry(tube * taper * .82, tube * taper, len, 7, 1, true);
+        const seg = new THREE.CylinderGeometry(tube * taper * .82, tube * taper, len, m.arLean ? 4 : 7, 1, true);
         seg.rotateZ(Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) - Math.PI / 2);
         seg.translate((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, 0);
         parts.push(seg);
@@ -1247,7 +1270,7 @@ const BUILDERS = {
     g.add(hull, bow, deck, cabin);
     // costelas expostas no bordo apodrecido
     for (let i = 0; i < 4; i++) {
-      const rib = new THREE.Mesh(new THREE.TorusGeometry(.52 - i * .05, .045, 2, 6, Math.PI * .85), m.woodDark);
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(.52 - i * .05, .045, 2, m.arLean ? 5 : 6, Math.PI * .85), m.woodDark);
       rib.position.set(.62, .18, .9 - i * .55);
       rib.rotation.set(0, Math.PI / 2, list + .5);
       rib.castShadow = true;
@@ -1266,7 +1289,7 @@ const BUILDERS = {
       g.add(plank);
     }
     // berma de areia: o vento acumula contra o casco encalhado
-    const berm = new THREE.Mesh(new THREE.SphereGeometry(1.9, 8, 4), m.dune);
+    const berm = new THREE.Mesh(new THREE.SphereGeometry(1.9, m.arLean ? 7 : 8, m.arLean ? 3 : 4), m.dune);
     berm.scale.set(1, .16, 1.35); berm.position.y = -.06; berm.receiveShadow = true;
     berm.name = 'shipwreck-sand-berm';
     // Validate 9 testes (2026-12-25): 13 naufrágios × 14 peças estouraram o
@@ -1457,7 +1480,7 @@ const BUILDERS = {
     body.position.y = .44; body.castShadow = true;
     // aros reforçando (identidade industrial)
     for (const y of [.22, .66]) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(.33, .025, 3, 8), m.rust); // W4 tris: era (5,12)=120 tris/aro
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(.33, .025, 3, m.arLean ? 7 : 8), m.rust); // W4 tris: era (5,12)=120 tris/aro; lean financia contêineres
       ring.position.y = y; ring.rotation.x = Math.PI / 2;
       g.add(ring);
     }

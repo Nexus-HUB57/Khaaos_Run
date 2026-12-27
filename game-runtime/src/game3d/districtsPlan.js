@@ -262,7 +262,16 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
   };
 
   // tenta posicionar `n` unidades de `type` no anel do distrito
-  const scatter = (district, type, n, { rMin = 14, rMax = null, sMin = 1, sMax = 1, tries = 26, gap = 3, size = 1, variant = null } = {}) => {
+  // clearR: distância mínima do CENTRO a qualquer caixa de avoid
+  // (estrutura/casca/porta) — item longo (navio 11 m, contêiner 6 m)
+  // não sela o corredor de acesso com a ponta (Arukheea seed 7:
+  // navio escala 2,87 tapava a frente do pavilion#16).
+  const clearOfAvoid = (x, z, clearR) => !clearR || avoid.every((c) => {
+    const dx = Math.max(c.minX - x, 0, x - c.maxX);
+    const dz = Math.max(c.minZ - z, 0, z - c.maxZ);
+    return Math.hypot(dx, dz) >= clearR;
+  });
+  const scatter = (district, type, n, { rMin = 14, rMax = null, sMin = 1, sMax = 1, tries = 26, gap = 3, size = 1, variant = null, scales = null, variantCycle = null, snapRot = 0, clearR = 0 } = {}) => {
     // Fase 12.1 — o scatter acompanha o raio do distrito (68–72 m na escala
     // 1×; 145–154 m no 5×): o teto fixo de 70 m concentrava o dressing no
     // centro do distrito ampliado e deixava o anel externo vazio.
@@ -274,10 +283,19 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
       const x = district.cx + Math.cos(a) * r;
       const z = district.cz + Math.sin(a) * r;
       if (!accept(x, z, size)) continue;
+      if (!clearOfAvoid(x, z, clearR)) continue;
       if (items.some((p) => p.type === type && Math.hypot(p.x - x, p.z - z) < gap)) continue;
       if (patches.some((p) => Math.hypot(p.x - x, p.z - z) < 2.2)) continue;
-      const s = sMin + rng.next() * (sMax - sMin);
-      pushItem(type, x, z, rng.next() * Math.PI * 2, s, variant === null ? undefined : (variant(rng)));
+      // rng consumido na mesma ordem de sempre (s, rot, variant) mesmo
+      // quando scales/variantCycle/snapRot pinam o valor final — o
+      // restante do scatter não muda de sequência por causa do pino.
+      const sDraw = sMin + rng.next() * (sMax - sMin);
+      const s = scales ? scales[placed % scales.length] : sDraw;
+      const rotDraw = rng.next() * Math.PI * 2;
+      const rot = snapRot ? Math.round(rotDraw / snapRot) * snapRot : rotDraw;
+      const aVal = variantCycle ? variantCycle[placed % variantCycle.length]
+        : variant === null ? undefined : variant(rng);
+      pushItem(type, x, z, rot, s, aVal);
       placed++;
     }
     return placed;
@@ -439,13 +457,19 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
       const x = spawn.x + axis.x * (along + da) + perp.x * (side + ds);
       const z = spawn.z + axis.z * (along + da) + perp.z * (side + ds);
       if (!accept(x, z, size, true)) continue;
-      pushItem(type, x, z, Math.atan2(axis.x, axis.z) + (hero ? .5 : -.35), hero ? 2.45 : 1.05, hero ? 1 : 0);
+      if (!clearOfAvoid(x, z, hero ? 11.5 : 8)) continue;
+      const rot = Math.atan2(axis.x, axis.z) + (hero ? .5 : -.35);
+      // contêiner alinhado à grade (pátio): collider axis-aligned de
+      // 1 caixa em vez de grade de AABBs — financia o orçamento de
+      // colisores sem encolher a caixa de 6 m.
+      pushItem(type, x, z, hero ? rot : Math.round(rot / (Math.PI / 2)) * (Math.PI / 2),
+        hero ? 2.45 : 1.05, hero ? 1 : 0);
       placed = 1; break;
     }
     if (placed < n) {
       placed += scatter(district, type, n - placed, hero
-        ? { sMin: 1.9, sMax: 2.9, size: 6.2, gap: 17 }
-        : { sMin: .95, sMax: 1.15, size: 3.4, gap: 12, variant: () => 0 });
+        ? { sMin: 1.9, sMax: 2.9, size: 6.2, gap: 17, clearR: 11.5 }
+        : { sMin: .95, sMax: 1.15, size: 3.4, gap: 12, variantCycle: [2, 0], snapRot: Math.PI / 2, clearR: 8 });
     }
     return placed;
   };
@@ -504,9 +528,20 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
         minecart: { sMin: 1, sMax: 1, size: 2.2, gap: 8 },
         // Fase 31 — grandes marcos da diretiva W1-W4
         prisonwall: { sMin: 1, sMax: 1.1, size: 2.8, gap: 9 },
-        shipwreck: { sMin: 1.9, sMax: 2.9, size: 6.2, gap: 17 }, // Lucas 2026-12-26: casco-base ~3,7 m lia barquinho/invisível no G100 — escala de navio encalhado (7–11 m)
-        container: { sMin: .95, sMax: 1.15, size: 3.4, gap: 12, variant: () => (scenario.id === 'Arukheea' && Number(idx) >= 2 ? 1 : 0) }, // caixa 6 m: spec própria + variante pinada (collider do empilhado)
-        whaleribs: { sMin: .65, sMax: 1.85, size: 3.4, gap: 10 }, // E2E: ossadas de muitos tamanhos (filhote→adulto)
+        // Specs de navio/contêiner SÓ de Arukheea: a spec global de
+        // contêiner pinava variant=0 em Barburhen (sem pilha, cor única
+        // e variantRng deslocado — draws baseline off 3–5). Fora de
+        // Arukheea cai no default histórico, bit a bit.
+        shipwreck: scenario.id === 'Arukheea'
+          ? { sMin: 1.9, sMax: 2.9, size: 6.2, gap: 17, clearR: 11.5 } // Lucas 2026-12-26: casco-base ~3,7 m lia barquinho/invisível no G100 — escala de navio encalhado (7–11 m); clearR = meia-diagonal + corredor de acesso
+          : undefined,
+        container: scenario.id === 'Arukheea'
+          ? { sMin: .95, sMax: 1.15, size: 3.4, gap: 12, snapRot: Math.PI / 2, clearR: 8, variantCycle: Number(idx) >= 2 ? [1, 3, 5] : [0, 2] } // caixa 6 m alinhada à grade (collider 1 caixa); distritos 2/3 empilhados (variant ímpar), cores RAL variadas
+          : undefined,
+        // Escalas pinadas em ciclo: a faixa sorteada .65–1,85 fechou
+        // 1,02–1,79 na seed 555 (razão <2×, "vários tamanhos" reprovado
+        // pela guarda) — ciclo garante filhote→adulto em toda seed.
+        whaleribs: { sMin: .65, sMax: 1.85, size: 3.4, gap: 10, scales: [.68, .85, 1, 1.15, 1.3, 1.45, 1.6, 1.75, 1.85, .78] },
         resortwall: { sMin: 1, sMax: 1.1, size: 2.4, gap: 8 },
         oiltank: { sMin: 1, sMax: 1.1, size: 2.0, gap: 7 },
         lighthouse: { sMin: 1, sMax: 1, size: 2.0, gap: 12 },

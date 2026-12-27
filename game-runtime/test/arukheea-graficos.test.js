@@ -212,18 +212,18 @@ test('Gráficos W4 · vitrine idêntica low/high e cena Low dentro do teto de Ba
   assert.deepEqual(low.userData.worldMarks.counts, high.userData.worldMarks.counts,
     'contagens da vitrine iguais nos tiers');
   // teto embarcado: Barburhen low = 2.217 meshes / 147.228 tris (seed 555).
-  // E2E 2026-12-25 (cemitério 32 ossadas, 40 palmeiras de folíolos, 13
-  // navios): Arukheea low medido 1.430 meshes / 150.913 tris — dentro do
-  // teto +3% porque o fallback procedural enxugou (GLB forjado é o visual
-  // final das ossadas). Pin com folga de 3%.
+  // Veredito G100 2026-12-26 (+12 contêineres, navio em escala):
+  // Arukheea low medido 1.320 meshes / 146.105 tris — dentro do teto
+  // +3% porque o fallback ossada lean em low/medium financia os
+  // contêineres (GLB forjado com preload é o visual final). Pin 3%.
   const cost = sceneCost(low);
   assert.ok(cost.meshes <= 2217, `low meshes ${cost.meshes} ≤ 2217 (teto Barburhen low)`);
   assert.ok(cost.tris <= 147228 * 1.03, `low tris ${cost.tris} ≤ teto +3% (${Math.round(147228 * 1.03)})`);
   // dressing escala: low coloca menos que high, vitrine não
   const dLow = Object.values(low.userData.districtDressing.counts).reduce((a, b) => a + b, 0);
   const dHigh = Object.values(high.userData.districtDressing.counts).reduce((a, b) => a + b, 0);
-  assert.equal(dLow, 128, 'dressing low 128 (sólidos invariantes p/ colisão)');
-  assert.equal(dHigh, 135, 'dressing high 135');
+  assert.equal(dLow, 140, 'dressing low 140 (sólidos invariantes p/ colisão)');
+  assert.equal(dHigh, 147, 'dressing high 147');
 });
 
 test('Gráficos W4 · animadores: holofotes varrem, faíscas do primeiro plano vivem, estado finito', () => {

@@ -95,10 +95,21 @@ const BASELINE = {
   // retângulos por lancha (leque 10×10) e realoca 1–2 estruturas p/
   // células fundíveis — baseline pré-fusão −2/−1/−1 draws, tris e
   // identidade intactos, tetos Fase 11 sem re-pin.
+  // Remedido 2026-12-26 (veredito G100, #710): +12 contêineres
+  // espalhados (empilhados na fábrica/marina), navio em escala de
+  // navio (1,9–2,9×) com vitrine no corredor do spawn e corredor de
+  // acesso clearR deslocam placements — baseline pré-fusão remedido
+  // na mesma seed. Financiamento sem subir teto Fase 11: fallback
+  // ossada denso só em high (low/medium micro-segmentos, GLB forjado
+  // com preload é o visual), contêiner/navio/palmeira lean em
+  // low/medium, contêiner fundido na origem e axis-aligned. Tris
+  // low/medium quase os da main (+48/+88), high +10.808 dentro do
+  // teto 207k; draws finais 1249/1352/1394 ≤ 1280/1410/1470;
+  // colisores 1420 ≤ 1450 (segmentos 3,4 m nos corpos longos).
   Arukheea: {
-    low: { draws: 1531, tris: 136117, savedMin: 280 },
-    medium: { draws: 1634, tris: 171333, savedMin: 280 },
-    high: { draws: 1678, tris: 190415, savedMin: 280 },
+    low: { draws: 1564, tris: 136165, savedMin: 280 },
+    medium: { draws: 1668, tris: 171421, savedMin: 280 },
+    high: { draws: 1708, tris: 201223, savedMin: 280 },
   },
 };
 
