@@ -45,8 +45,98 @@ export const LIVE_ACTION_SCENES = {
   Barburhen: { worldId: 'Barburhen', enabled: false, title: 'BARBURHEN', subtitle: 'The ghost town is listening.', videoSrc: 'assets/video/barburhen-entry-live-action.mp4', posterSrc: 'assets/video/barburhen-entry-poster.jpg', videoApproved: false, voiceSrc: 'assets/voices/marshal-official-en.mp3', durationMs: 9000, skipAfterMs: 2000 },
   Priadus: { worldId: 'Priadus', enabled: false, title: 'PRIADUS', subtitle: 'The forest remembers every name.', videoSrc: 'assets/video/priadus-entry-live-action.mp4', posterSrc: 'assets/video/priadus-entry-poster.jpg', videoApproved: false, voiceSrc: 'assets/voices/ambassador-uryan-horks-official-en.mp3', durationMs: 9000, skipAfterMs: 2000 },
   Ckesalth: { worldId: 'Ckesalth', enabled: false, title: 'CKESALTH', subtitle: 'The desert keeps what it takes.', videoSrc: 'assets/video/ckesalth-entry-live-action.mp4', posterSrc: 'assets/video/ckesalth-entry-poster.jpg', videoApproved: false, voiceSrc: 'assets/voices/marshal-official-en.mp3', durationMs: 9000, skipAfterMs: 2000 },
-  Arukheea: { worldId: 'Arukheea', enabled: false, title: 'ARUKHEEA', subtitle: 'No one leaves the island unheard.', videoSrc: 'assets/video/arukheea-entry-live-action.mp4', posterSrc: 'assets/video/arukheea-entry-poster.jpg', videoApproved: false, voiceSrc: 'assets/voices/king-krapulla-official-en.mp3', durationMs: 13000, skipAfterMs: 2000, specOnly: true, specDoc: 'Docs/ZU_ARUKHEEA_DESEMBARQUE_NAVAL.md' },
+  // Arukheea 15 s (Lucas 2026-12-26): pipeline Rota D pronto abaixo,
+  // mas asset segue spec_only — enabled/videoApproved só viram com o
+  // master aprovado por Lucas e codificado pelo script oficial.
+  Arukheea: {
+    worldId: 'Arukheea', enabled: false, title: 'ARUKHEEA', subtitle: 'No one leaves the island unheard.',
+    videoSrc: 'assets/video/arukheea-entry-live-action.mp4',
+    posterSrc: 'assets/video/arukheea-entry-poster.jpg',
+    videoApproved: false, voiceSrc: 'assets/voices/king-krapulla-official-en.mp3',
+    durationMs: 15000, skipAfterMs: 2000, specOnly: true,
+    specDoc: 'Docs/ZU_ARUKHEEA_DESEMBARQUE_NAVAL.md',
+    audioInVideo: true,
+    captionsSrc: 'assets/video/arukheea-entry-captions.pt-BR.vtt',
+    renditions: {
+      landscape: 'assets/video/arukheea-entry-live-action.mp4',
+      portrait: 'assets/video/arukheea-entry-live-action-portrait.mp4',
+      low: 'assets/video/arukheea-entry-live-action-low.mp4',
+    },
+  },
 };
+
+// ---------- pipeline Rota D (vídeo/áudio, sem tocar cena/protocolo) ----------
+// Codificação (scripts/encode-live-action.mjs): paisagem 960×540,
+// retrato 540×960 (crop central seguro: rampa/praia no eixo), fraca
+// 640×360; H.264 High@4.0, teto de bitrate G100, AAC 96k, loudnorm
+// -16 LUFS/TP -1,5, moov na frente (+faststart) pra rede fraca.
+export const LIVE_ACTION_PIPELINE = Object.freeze({
+  cacheName: 'kr-live-action-v1',
+  stallMs: Object.freeze({ fraca: 3500, media: 5000, boa: 6000 }),
+  // Mix pensado pro alto-falante do G100: comando inteligível sobre o
+  // coro (duck), grave da onda sem estourar, corte de som no
+  // "algo errado" (13–15 s) preservado — nenhum fade inventado.
+  mix: Object.freeze({
+    master: 0.9, command: 1.0,
+    ambience: 0.55, ambienceDucked: 0.18,
+    music: 0.35, musicDucked: 0.12,
+    wave: 0.5, wrongSilenceAmbience: 0.05,
+    commandWindowMs: Object.freeze([10800, 12200]),
+    wrongWindowMs: Object.freeze([13000, 15000]),
+  }),
+  // Legendas pt-BR alinhadas aos beats canônicos (zuLanding.js);
+  // o arquivo .vtt servido carrega as mesmas cues.
+  captions: Object.freeze({
+    Arukheea: Object.freeze([
+      Object.freeze({ fromMs: 3000, toMs: 5000, text: '[gritos de guerra entre os barcos]' }),
+      Object.freeze({ fromMs: 7000, toMs: 9000, text: '[colisão no recife — explosão]' }),
+      Object.freeze({ fromMs: 11000, toMs: 12500, text: 'Go! Go! Go... Run!' }),
+      Object.freeze({ fromMs: 13000, toMs: 15000, text: '[o som corta — algo errado]' }),
+    ]),
+  }),
+});
+
+export function liveActionNetworkTier(connection = {}) {
+  const type = String(connection?.effectiveType ?? '').toLowerCase();
+  const downlink = Number(connection?.downlink);
+  if (connection?.saveData || type === 'slow-2g' || type === '2g'
+    || (Number.isFinite(downlink) && downlink > 0 && downlink < 0.8)) return 'fraca';
+  if (type === '3g' || (Number.isFinite(downlink) && downlink > 0 && downlink < 2.5)) return 'media';
+  return 'boa';
+}
+
+// Rede fraca manda na rendition (640×360 progressivo); senão a
+// orientação manda (retrato não sofre crop do cover em paisagem).
+export function selectLiveActionRendition(scene, { width = 0, height = 0, connection = {} } = {}) {
+  const tier = liveActionNetworkTier(connection);
+  const renditions = scene?.renditions ?? {};
+  if (tier === 'fraca' && renditions.low) return { id: 'low', src: renditions.low, tier };
+  if (height > width && renditions.portrait) return { id: 'portrait', src: renditions.portrait, tier };
+  return { id: 'landscape', src: renditions.landscape ?? scene?.videoSrc ?? null, tier };
+}
+
+export function liveActionCaptionAt(scene, atMs) {
+  const cues = LIVE_ACTION_PIPELINE.captions[scene?.worldId] ?? [];
+  return cues.find((cue) => atMs >= cue.fromMs && atMs < cue.toMs) ?? null;
+}
+
+export function liveActionMixGainsAt(scene, atMs) {
+  const mix = LIVE_ACTION_PIPELINE.mix;
+  const inWindow = ([from, to]) => atMs >= from && atMs < to;
+  const ducked = scene?.worldId === 'Arukheea' && inWindow(mix.commandWindowMs);
+  const wrong = scene?.worldId === 'Arukheea' && inWindow(mix.wrongWindowMs);
+  return {
+    master: mix.master,
+    command: ducked ? mix.command : 0,
+    ambience: wrong ? mix.wrongSilenceAmbience : (ducked ? mix.ambienceDucked : mix.ambience),
+    music: wrong ? 0 : (ducked ? mix.musicDucked : mix.music),
+    wave: wrong ? 0 : mix.wave,
+  };
+}
+
+export function liveActionCacheKey(renditionSrc) {
+  return `${LIVE_ACTION_PIPELINE.cacheName}:${renditionSrc}`;
+}
 
 export function liveActionSceneFor(scenarioId) {
   return LIVE_ACTION_SCENES[scenarioId] ?? null;
@@ -82,6 +172,9 @@ const STYLE = `
 .kr-live-action p{position:relative;margin:0;font-size:clamp(15px,4vw,22px);color:#bfe9ff;text-shadow:0 1px 0 #000}
 .kr-live-action .kr-la-skip{position:relative;margin-top:10px;min-height:48px;padding:10px 22px;border:1px solid rgba(140,220,255,.7);border-radius:999px;background:rgba(4,18,30,.72);color:#eaf6ff;font-size:16px}
 .kr-live-action .kr-la-skip[hidden]{display:none}
+.kr-live-action .kr-la-caption{position:relative;margin:0;max-width:min(92vw,720px);padding:6px 14px;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font-size:clamp(16px,4.4vw,24px);font-weight:600;text-shadow:0 1px 0 #000}
+.kr-live-action .kr-la-caption[hidden]{display:none}
+@media (orientation:portrait){.kr-live-action{padding:16px}.kr-live-action .kr-la-bars{height:6vh}}
 `;
 
 export function showLiveActionEntry({
@@ -92,6 +185,11 @@ export function showLiveActionEntry({
   setTimeoutFn = setTimeout,
   clearTimeoutFn = clearTimeout,
   AudioCtor = globalThis.Audio,
+  viewport = null,
+  connection = globalThis.navigator?.connection ?? {},
+  cachesLike = globalThis.caches ?? null,
+  fetchFn = globalThis.fetch ?? null,
+  urlLike = globalThis.URL ?? null,
 } = {}) {
   if (!shouldShowLiveAction({ scenarioId, search: location?.search ?? '' })) return null;
   const scene = liveActionSceneFor(scenarioId);
@@ -111,17 +209,101 @@ export function showLiveActionEntry({
   root.dataset.world = scene.worldId;
   root.dataset.mode = scene.videoApproved ? 'video' : 'fallback-voice';
 
+  const view = viewport ?? {
+    width: doc.defaultView?.innerWidth ?? globalThis.innerWidth ?? 0,
+    height: doc.defaultView?.innerHeight ?? globalThis.innerHeight ?? 0,
+  };
+  const rendition = selectLiveActionRendition(scene, { ...view, connection });
+  root.dataset.rendition = rendition.id;
+  root.dataset.network = rendition.tier;
+
+  let video = null;
+  let voice = null;
+  let stallTimer = null;
+  let downgraded = false;
+  const playVoice = () => {
+    if (voice || !AudioCtor || !scene.voiceSrc) return;
+    try {
+      voice = new AudioCtor(scene.voiceSrc);
+      voice.volume = 0.85;
+      voice.play?.()?.catch?.(() => {});
+    } catch { voice = null; }
+  };
+  const fallbackVoice = () => {
+    root.dataset.mode = 'fallback-voice';
+    if (video) video.hidden = true;
+    playVoice();
+  };
+
   if (scene.videoApproved) {
-    const video = doc.createElement('video');
-    video.src = scene.videoSrc;
+    video = doc.createElement('video');
+    video.src = rendition.src;
     video.poster = scene.posterSrc;
     video.autoplay = true;
-    video.muted = true;
+    // Áudio mixado no vídeo (Arukheea): tenta com som — o startMatch
+    // nasce de gesto do jogador. Recusa do navegador cai pra mudo +
+    // Voz do Caos, nunca trava a cena.
+    video.muted = !scene.audioInVideo;
+    video.volume = LIVE_ACTION_PIPELINE.mix.master;
     video.playsInline = true;
-    video.preload = 'auto';
+    video.preload = rendition.tier === 'fraca' ? 'metadata' : 'auto';
     video.setAttribute?.('playsinline', '');
+    if (scene.captionsSrc) {
+      const track = doc.createElement('track');
+      track.kind = 'captions';
+      track.srclang = 'pt-BR';
+      track.label = 'Português';
+      track.src = scene.captionsSrc;
+      track.default = true;
+      video.appendChild?.(track);
+    }
     root.appendChild(video);
-    video.play?.()?.catch?.(() => { root.dataset.mode = 'fallback-voice'; });
+
+    const armStall = () => {
+      if (stallTimer) clearTimeoutFn(stallTimer);
+      stallTimer = setTimeoutFn(() => {
+        // Rede fraca: um downgrade pra rendition leve; persistindo,
+        // cartão + voz. A cena nunca segura o ring esperando buffer.
+        if (!downgraded && scene.renditions?.low && rendition.id !== 'low') {
+          downgraded = true;
+          root.dataset.rendition = 'low';
+          video.src = scene.renditions.low;
+          video.load?.();
+          video.play?.()?.catch?.(() => fallbackVoice());
+          armStall();
+        } else fallbackVoice();
+      }, LIVE_ACTION_PIPELINE.stallMs[rendition.tier]);
+    };
+    video.addEventListener?.('canplay', () => { if (stallTimer) clearTimeoutFn(stallTimer); });
+    video.addEventListener?.('error', fallbackVoice);
+    armStall();
+
+    // Cache versionado: hit troca a fonte antes do buffer mandar;
+    // miss só grava em rede boa, depois da cena — nunca compete com
+    // o stream em rede fraca nem bloqueia a entrada.
+    if (cachesLike?.open && rendition.src) {
+      cachesLike.open(LIVE_ACTION_PIPELINE.cacheName).then(async (cache) => {
+        const hit = await cache.match?.(liveActionCacheKey(rendition.src));
+        if (hit && urlLike?.createObjectURL) {
+          root.dataset.cache = 'hit';
+          video.src = urlLike.createObjectURL(await hit.blob());
+        } else root.dataset.cache = 'miss';
+      }).catch(() => { root.dataset.cache = 'indisponivel'; });
+    }
+
+    const playResult = video.play?.();
+    if (playResult?.catch) {
+      playResult.catch(() => {
+        if (scene.audioInVideo && !video.muted) {
+          video.muted = true;
+          playVoice();
+          video.play?.()?.catch?.(() => fallbackVoice());
+        } else fallbackVoice();
+      });
+    }
+    if (!scene.audioInVideo) playVoice();
+  } else {
+    playVoice();
   }
 
   for (const pos of ['top', 'bottom']) {
@@ -135,6 +317,17 @@ export function showLiveActionEntry({
   const subtitle = doc.createElement('p');
   subtitle.textContent = scene.subtitle;
   root.appendChild(subtitle);
+  const caption = doc.createElement('p');
+  caption.className = 'kr-la-caption';
+  caption.hidden = true;
+  root.appendChild(caption);
+  if (video) {
+    video.addEventListener?.('timeupdate', () => {
+      const cue = liveActionCaptionAt(scene, (video.currentTime ?? 0) * 1000);
+      caption.textContent = cue?.text ?? '';
+      caption.hidden = !cue;
+    });
+  }
   const skip = doc.createElement('button');
   skip.type = 'button';
   skip.className = 'kr-la-skip';
@@ -142,18 +335,6 @@ export function showLiveActionEntry({
   skip.hidden = true;
   root.appendChild(skip);
   doc.body.appendChild(root);
-
-  // Voz do Caos (inglês oficial) por cima do cartão/cena. O startMatch
-  // nasce de um gesto do jogador, então o play é permitido; qualquer
-  // recusa do navegador é silenciosa — a cena nunca trava o boot.
-  let voice = null;
-  try {
-    if (AudioCtor && scene.voiceSrc) {
-      voice = new AudioCtor(scene.voiceSrc);
-      voice.volume = 0.85;
-      voice.play?.()?.catch?.(() => {});
-    }
-  } catch { voice = null; }
 
   let closed = false;
   let endTimer = null;
@@ -163,7 +344,21 @@ export function showLiveActionEntry({
     closed = true;
     if (endTimer) clearTimeoutFn(endTimer);
     if (skipTimer) clearTimeoutFn(skipTimer);
+    if (stallTimer) clearTimeoutFn(stallTimer);
     try { voice?.pause?.(); } catch { /* best-effort */ }
+    try { video?.pause?.(); } catch { /* best-effort */ }
+    if (scene.videoApproved && rendition.tier === 'boa' && cachesLike?.open && fetchFn && rendition.src) {
+      // Grava pra próxima entrada ser instantânea; purga versões
+      // antigas do cache. Best-effort total, fora do caminho do ring.
+      cachesLike.open(LIVE_ACTION_PIPELINE.cacheName).then(async (cache) => {
+        const response = await fetchFn(rendition.src);
+        if (response?.ok) await cache.put?.(liveActionCacheKey(rendition.src), response);
+        const names = await cachesLike.keys?.() ?? [];
+        await Promise.all(names
+          .filter((name) => name.startsWith('kr-live-action-') && name !== LIVE_ACTION_PIPELINE.cacheName)
+          .map((name) => cachesLike.delete?.(name)));
+      }).catch(() => {});
+    }
     root.remove?.();
     try {
       const next = readSeen(storage);
@@ -178,7 +373,10 @@ export function showLiveActionEntry({
   }
   skip.addEventListener?.('click', close);
   root.addEventListener?.('click', () => { if (!skip.hidden) close(); });
+  root.addEventListener?.('keydown', (event) => {
+    if (!skip.hidden && ['Escape', 'Enter', ' '].includes(event?.key)) close();
+  });
   endTimer = setTimeoutFn(close, scene.durationMs);
 
-  return { scene, seenCount, close, root };
+  return { scene, seenCount, close, root, rendition };
 }
