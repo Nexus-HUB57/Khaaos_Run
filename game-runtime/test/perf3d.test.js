@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, postFxPlanFor,
+  FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, FramePhaseMonitor, CadenceScheduler, postFxPlanFor,
   splitFrameDt, SIM_DT_CAP_S, PERF_DT_CAP_S,
   DRS_MIN, DRS_MAX, BUDGET_MS,
 } from '../src/game3d/perf3d.js';
@@ -222,6 +222,43 @@ test('[perf] RateLimiter: intervalo mínimo respeitado (~30 passes/s a 33 ms)', 
   let passed = 0;
   for (let t = 0; t <= 1000; t += 1) if (rl.ready(t)) passed++;
   assert.ok(passed >= 29 && passed <= 32, `passed=${passed} (esperado ~31)`);
+});
+
+test('[perf] FramePhaseMonitor desligado não chama o relógio nem altera o retorno', () => {
+  let reads = 0;
+  const monitor = new FramePhaseMonitor({ enabled: false, clock: () => { reads++; return 10; } });
+  const value = monitor.measure('render', () => 42);
+  assert.equal(value, 42);
+  assert.equal(reads, 0);
+  assert.deepEqual(monitor.snapshot(), {});
+});
+
+test('[perf] FramePhaseMonitor calcula média, último valor e p95 por fase', () => {
+  let now = 0;
+  const monitor = new FramePhaseMonitor({ enabled: true, clock: () => now, historySize: 4 });
+  for (const elapsed of [1, 2, 3, 4, 5]) {
+    monitor.start('sync');
+    now += elapsed;
+    monitor.end('sync');
+  }
+  const sync = monitor.snapshot().sync;
+  assert.equal(sync.samples, 4);
+  assert.equal(sync.lastMs, 5);
+  assert.equal(sync.p95Ms, 5);
+  assert.equal(sync.averageMs, 3.5);
+});
+
+test('[perf] CadenceScheduler libera a primeira chamada e respeita o intervalo', () => {
+  let now = 100;
+  const scheduler = new CadenceScheduler({ clock: () => now });
+  assert.equal(scheduler.ready('grass', 33), true);
+  assert.equal(scheduler.ready('grass', 33), false);
+  now += 32;
+  assert.equal(scheduler.ready('grass', 33), false);
+  now += 1;
+  assert.equal(scheduler.ready('grass', 33), true);
+  scheduler.reset('grass');
+  assert.equal(scheduler.ready('grass', 33), true);
 });
 
 // ---------- plano de pós-FX (achado G2) ----------

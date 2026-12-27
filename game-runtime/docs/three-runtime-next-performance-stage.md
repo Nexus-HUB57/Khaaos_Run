@@ -106,3 +106,19 @@ Quando houver renderer real, o diagnóstico deve aceitar um snapshot de `rendere
 - Trocar Three.js ou reescrever o renderer.
 - Declarar FPS de GPU a partir de `collect3dMetrics()`.
 - Alterar contratos de gameplay ou APIs de criação de cena.
+
+## Implementação desta etapa
+
+Esta primeira fatia foi implementada no runtime:
+
+- `FramePhaseMonitor` mede média, p95, último valor e número de amostras por fase. O caminho padrão fica desligado e não chama o relógio.
+- `CadenceScheduler` libera a primeira execução e controla intervalos determinísticos por chave.
+- `main3d.loop()` aceita `?perf=1` para habilitar o diagnóstico. O snapshot fica disponível em `window.__kr.framePhases.snapshot()`.
+- grama, barris e sombras em bandas passaram a atualizar a 30 Hz;
+- a ambiência passou a atualizar a 10 Hz e reutiliza o array de animais;
+- a simulação fixa, input, sincronização de entidades, atores próximos e combate não foram desacelerados;
+- `collect3dMetrics()` ganhou breakdown opcional por categoria e grupos de material, mantendo o formato padrão e os tetos existentes;
+- testes direcionados passaram em 33 casos após a integração;
+- o build Vite foi concluído com 522 módulos transformados.
+
+A suíte completa foi executada novamente após preservar o contrato textual do LOD de barris. O resultado final da execução deve ser usado como gate antes do commit. Não há medição GPU/UE5.8 neste ambiente.

@@ -26,7 +26,7 @@ import { Effects } from './effects3d.js';
 import { GameAudio, createFirstGestureAudioUnlock } from './audio3d.js';
 import { loadAudioMix, saveAudioMix } from './audiomix.js'; // Fase 19 — mixagem KR_AUDIO_*
 import { loadMusicVolume, saveMusicVolume, musicSlotForWorld, DEFAULT_MUSIC_VOLUME } from './worldMusic.js'; // Música por mundo (KTD)
-import { FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, DRS_MIN, DRS_MAX, postFxPlanFor, splitFrameDt } from './perf3d.js'; // Fase 35 — DRS + auto-tier
+import { FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, FramePhaseMonitor, CadenceScheduler, DRS_MIN, DRS_MAX, postFxPlanFor, splitFrameDt } from './perf3d.js'; // Fase 35 + etapa runtime — DRS, telemetria e cadência
 import { loadGfxSettings, saveGfxSettings, effectiveBaseTier } from './gfxsettings.js'; // Fase 35 — settings KR_GFX_*
 import { HUD, shieldStatusText, shieldExpiredStatusText } from './hud3d.js';
 import { PACKBAG_QG_KEY, packbagQgLoadout } from './hud3d.js'; // PackBack QG → loadout
@@ -120,6 +120,11 @@ export class Game3D {
     this.tierState = { overloadHold: 0, recoverHold: 0, lastChangeAgo: Infinity };
     this.applyThrottle = new RateLimiter(150);   // aplicações de escala ≥150 ms
     this.perfHudThrottle = new RateLimiter(500); // telemetria HUD 2 Hz
+    // Etapa runtime: instrumentação desligada por padrão (?perf=1 habilita) e
+    // scheduler apenas para trabalho visual não autoritativo.
+    this.framePhases = new FramePhaseMonitor({ enabled: urlParams.get('perf') === '1' });
+    this.frameCadence = new CadenceScheduler();
+    this._ambienceAnimals = [];
     this.basePixelRatio = 1;
     this.sim = new KhaaosSim3D({ seed, botCount: 12, scenarioId: this.scenario.id, spectate: true, squad: this.squadMode, officers: this.officersMode });
     this.applyPackbagLoadoutFromStorage();
@@ -3564,10 +3569,12 @@ export class Game3D {
     const { simDt, perfDt } = splitFrameDt(this.clock.getDelta());
     const dt = simDt;
     this.animT += dt;
-    // Task 70 — passe de culling por distância (4 Hz): o perfil mostrou 89% dos
-    // meshes além de 80 m mantendo submit a cada frame (cena draw-call bound).
-    this._cullT = (this._cullT ?? 0) + dt * 1000; // ms — CULL.passMs é em ms
-    if (this._cullT >= CULL.passMs) { this._cullT = 0; this.#cullPass(); }
+    this.framePhases.measure('lod-culling', () => {
+      // Task 70 — passe de culling por distância (4 Hz): o perfil mostrou 89% dos
+      // meshes além de 80 m mantendo submit a cada frame (cena draw-call bound).
+      this._cullT = (this._cullT ?? 0) + dt * 1000; // ms — CULL.passMs é em ms
+      if (this._cullT >= CULL.passMs) { this._cullT = 0; this.#cullPass(); }
+    });
     this.updatePerf(dt, perfDt); // Fase 35 — DRS + auto-tier + telemetria (laço fechado de performance)
 
     // passo fixo da simulação
@@ -3588,52 +3595,44 @@ export class Game3D {
     this.applyGearVisuals(); // Fase 28 — espelha gear da sim na silhueta (com cachê)
     tickMythicWeapons(this.animT); // Fase 30 — pulso emissivo das armas míticas
     tickVegetationWind(this.scene, this.animT); // Fase 31 — vento nas copas/grama
-    // Fase 32 — LOD de distância da grama: chunks full/sparse/hidden pela
-    // posição da CÂMERA (1 teste por chunk — custo O(chunks) por frame)
-    if (this.scene.userData.grassLOD && this.camera?.position) {
-      this.scene.userData.grassLOD.update(this.camera.position.x, this.camera.position.z);
-    }
-    // Forge3D barril — LOD por distância do campo instanciado (≤4 draws;
-    // rebucket só quando alguma banda muda, câmera parada = zero upload)
-    if (this.scene.userData.barrelLOD && this.camera?.position) {
-      this.scene.userData.barrelLOD.update(this.camera.position.x, this.camera.position.z);
-    }
-    // Fase 39 — sombras de contato do SCRUB de Barburhen em BANDAS DE
-    // DISTÂNCIA: alpha por instância pela distância da câmera (cheio perto,
-    // raleia suave e morre antes do fog — mesmo vocabulário de bandas do
-    // capim). Custo O(scrub) por frame, zero quando o mundo não tem scrub.
-    if (this.scene.userData.scrubBandShadows && this.camera?.position) {
-      this.scene.userData.scrubBandShadows.update(this.camera.position.x, this.camera.position.z);
-    }
-    // Fase 40 — sombras em banda dos PROPS DOS DISTRITOS (dressing F22):
-    // mesmo alpha por instância, campo por cenário (lista — um handle por
-    // build). Custo O(dressing), zero quando a banda está vazia.
-    const dressingShadows = this.scene.userData.dressingBandShadows;
-    if (dressingShadows?.length && this.camera?.position) {
-      for (const f of dressingShadows) f.update(this.camera.position.x, this.camera.position.z);
-    }
+    this.framePhases.measure('lod-culling', () => {
+      // Fase 32 — LOD de distância da grama: chunks full/sparse/hidden pela
+      // posição da CÂMERA. A cadência de 30 Hz limita scans O(chunks) sem
+      // alterar a simulação nem a visibilidade de atores próximos.
+      if (this.frameCadence.ready('distance-lod', 33) && this.camera?.position) {
+        if (this.scene.userData.grassLOD) this.scene.userData.grassLOD.update(this.camera.position.x, this.camera.position.z);
+        // Forge3D barril — LOD por distância do campo instanciado (≤4 draws).
+        if (this.scene.userData.barrelLOD) this.scene.userData.barrelLOD.update(this.camera.position.x, this.camera.position.z);
+        // Fase 39 — sombras de contato do SCRUB de Barburhen em bandas.
+        if (this.scene.userData.scrubBandShadows) this.scene.userData.scrubBandShadows.update(this.camera.position.x, this.camera.position.z);
+        // Fase 40 — sombras em banda dos props dos distritos.
+        const dressingShadows = this.scene.userData.dressingBandShadows;
+        if (dressingShadows?.length) for (const f of dressingShadows) f.update(this.camera.position.x, this.camera.position.z);
+      }
+    });
     this.updateRing();
     this.updateSkyPhase(dt); // Fase 8 — céu dinâmico por pulso do Ring
-    // Task 67 — ambiência viva: listener 3D (posição do operativo + câmera),
-    // proximidade dos distritos (eco urbano, destroços, gritos) e agenda de
-    // fauna/mar/fogo. Custo O(distritos) por frame; no-op em headless.
-    if (this.audio?.ambienceTick) {
-      const pl = this.sim?.player;
-      const cam = this.camera?.position;
-      this.audio.ambienceTick(dt, {
-        x: pl?.x ?? cam?.x ?? 0,
-        z: pl?.z ?? cam?.z ?? 0,
-        rainExposure: this.scene?.userData?.ambientHazards?.rainExposure ?? 0, // spawn dentro da safe zone: sem som até provar exposição
-        yaw: this.input?.yaw ?? 0,
-        districts: this.scene?.userData?.layout?.districts,
-        // audio ancorado no animal real + estado (gameplay e bandas)
-        animals: [
-          ...(this.sim?.gameAnimals ?? []),
-          ...(this.scene?.userData?.fauna?.brains ?? []).map((b) => ({
-            species: b.species, x: b.x, z: b.z, state: b.state,
-            alert: b.alert, panic: b.panic, alive: b.alive !== false,
-          })),
-        ],
+    // Task 67 — ambiência viva. O áudio não é autoritativo e roda a 10 Hz;
+    // o payload de animais é reutilizado para evitar arrays temporários/frame.
+    if (this.audio?.ambienceTick && this.frameCadence.ready('ambience', 100)) {
+      this.framePhases.measure('hud-audio', () => {
+        const pl = this.sim?.player;
+        const cam = this.camera?.position;
+        const animals = this._ambienceAnimals;
+        animals.length = 0;
+        for (const animal of this.sim?.gameAnimals ?? []) animals.push(animal);
+        for (const b of this.scene?.userData?.fauna?.brains ?? []) animals.push({
+          species: b.species, x: b.x, z: b.z, state: b.state,
+          alert: b.alert, panic: b.panic, alive: b.alive !== false,
+        });
+        this.audio.ambienceTick(dt, {
+          x: pl?.x ?? cam?.x ?? 0,
+          z: pl?.z ?? cam?.z ?? 0,
+          rainExposure: this.scene?.userData?.ambientHazards?.rainExposure ?? 0,
+          yaw: this.input?.yaw ?? 0,
+          districts: this.scene?.userData?.layout?.districts,
+          animals,
+        });
       });
     }
     // Fase 16 (P1) — marcos de mundo: deriva dos fragmentos, fumaça, fendas
@@ -3713,8 +3712,10 @@ export class Game3D {
       this.hud.update(dt, this.input);
       this.updateInteractionPrompt();
     }
-    if (this.post) this.post.render(dt);
-    else this.renderer.render(this.scene, this.camera);
+    this.framePhases.measure('render', () => {
+      if (this.post) this.post.render(dt);
+      else this.renderer.render(this.scene, this.camera);
+    });
   }
 }
 

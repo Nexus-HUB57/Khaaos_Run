@@ -171,6 +171,75 @@ export class RateLimiter {
   }
 }
 
+/** Medição opcional por fase do frame. Com enabled=false, start/end são no-op
+ * e não chamam o relógio: o caminho padrão não paga o custo de instrumentação. */
+export class FramePhaseMonitor {
+  constructor({ enabled = false, clock = () => performance.now(), historySize = 120 } = {}) {
+    this.enabled = !!enabled;
+    this.clock = clock;
+    this.historySize = Math.max(1, historySize | 0);
+    this.samples = new Map();
+    this.active = new Map();
+  }
+  start(name) {
+    if (!this.enabled) return;
+    this.active.set(name, this.clock());
+  }
+  end(name) {
+    if (!this.enabled) return;
+    const started = this.active.get(name);
+    if (started == null) return;
+    this.active.delete(name);
+    const elapsed = Math.max(0, this.clock() - started);
+    const values = this.samples.get(name) ?? [];
+    values.push(elapsed);
+    if (values.length > this.historySize) values.shift();
+    this.samples.set(name, values);
+  }
+  measure(name, fn) {
+    if (!this.enabled) return fn();
+    this.start(name);
+    try { return fn(); } finally { this.end(name); }
+  }
+  snapshot() {
+    const out = {};
+    for (const [name, values] of this.samples) {
+      if (!values.length) continue;
+      const sorted = [...values].sort((a, b) => a - b);
+      const at = (q) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(sorted.length * q) - 1))];
+      out[name] = {
+        samples: values.length,
+        totalMs: values.reduce((sum, value) => sum + value, 0),
+        averageMs: values.reduce((sum, value) => sum + value, 0) / values.length,
+        p95Ms: at(.95),
+        lastMs: values[values.length - 1],
+      };
+    }
+    return out;
+  }
+  reset() { this.samples.clear(); this.active.clear(); }
+}
+
+/** Scheduler de cadência para trabalho visual não autoritativo. A primeira
+ * chamada sempre passa; chamadas seguintes passam após o intervalo definido. */
+export class CadenceScheduler {
+  constructor({ clock = () => performance.now() } = {}) {
+    this.clock = clock;
+    this.last = new Map();
+  }
+  ready(key, intervalMs, now = this.clock()) {
+    const interval = Math.max(0, Number(intervalMs) || 0);
+    const previous = this.last.get(key);
+    if (previous != null && now - previous < interval) return false;
+    this.last.set(key, now);
+    return true;
+  }
+  reset(key) {
+    if (key == null) this.last.clear();
+    else this.last.delete(key);
+  }
+}
+
 /** Plano de pós-FX por tier — única fonte de verdade usada pelo createPostFX.
  * Corrige o achado G2 da revisão: o main3d passava quality:'high' HARDCODED,
  * fazendo o tier MEDIUM pagar SSR completo (custo de GPU alto demais p/ o
