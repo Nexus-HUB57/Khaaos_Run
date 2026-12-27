@@ -57,8 +57,9 @@ if ((result.status ?? 1) !== 0) {
   // pois o log do job não é acessível pela API do conector.
   const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
   const lines = output.split("\n");
-  const interesting = lines.filter((line) => /✖|failing tests|AssertionError|assert|Error:|error:/.test(line));
-  const excerpt = [...interesting.slice(0, 25), "---TAIL---", ...lines.slice(-25)].join("\n").slice(0, 3500);
+  const failIdx = lines.map((line, i) => (/^not ok|^\s*not ok/.test(line) ? i : -1)).filter((i) => i >= 0);
+  const context = failIdx.slice(0, 2).flatMap((i) => lines.slice(Math.max(0, i - 3), i + 45));
+  const excerpt = [...context, "---TAIL---", ...lines.slice(-12)].join("\n").slice(0, 3500);
   const encoded = excerpt.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
   console.log(`::error title=postgres-suite-failure-696::${encoded}`);
 }
