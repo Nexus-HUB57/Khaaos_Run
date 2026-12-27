@@ -49,3 +49,14 @@ timoneiro, nervuras externas do casco e nervuras da rampa.
 - Critério F1: Lucas reconhece Higgins/LCVP sem legenda, rampa lê
   articulada, poço lê tropas em pé, escala ao lado do avatar 1,8 m
   sem efeito brinquedo.
+
+## Protocolo 15 s — todos os mundos (Lucas 2026-12-26)
+
+Live action de 15 s termina com algo errado e câmera tremendo; match
+cut pro jogo na praia, lanchas encalhadas persistentes, evento do Zu
+aleatório sincronizado. A frente do barco abre e inicia a contagem de
+15 s para o início do Ring. Nos 15 s o jogador não ataca nem é atacado
+— trem, comboio e desembarque, todos os mundos: tiro, corpo-a-corpo,
+arremesso, dano a operativos/animais/portas/vidros bloqueados na sim;
+HUD mostra a contagem e "PROTOCOLO 15S SEM ATAQUE". Dano ambiental do
+Zu/mundo segue canônico.
