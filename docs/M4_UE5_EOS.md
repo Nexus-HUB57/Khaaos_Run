@@ -34,7 +34,11 @@ Job `eos-contract` do mesmo workflow + dois scripts:
   (`client_credentials`; `--full` valida também o `deployment_id`, contrato de
   sessões/matchmaking). Contratos: **`EOS_LIVE_SMOKE_OK`** /
   **`EOS_LIVE_SMOKE_SKIPPED`** (sem secrets a CI fica verde — espelha o
-  contrato UE1040 do EAC; `--strict` para go-live).
+  contrato UE1040 do EAC; `--strict` para go-live). No EAC, inicialização do
+  SDK ou o log legado `EAC Status: Active` não atestam cliente: o smoke estrito
+  exige ainda `EAC Client Attestation: Verified`, emitido após validação real
+  pelo SDK oficial. Esse marcador ainda não é produzido neste checkout; logo,
+  o gate permanece NO-GO.
 
 | Secret | Papel |
 |---|---|

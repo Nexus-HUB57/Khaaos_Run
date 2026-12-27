@@ -53,9 +53,9 @@ O workflow também depende de acesso ao repositório privado da Epic Games e de 
 
 A camada `KhaaosEAC` possui detecção condicional de SDK, definição `KHAAOS_EAC_SDK=0/1`, caminhos de bibliotecas para Linux e Windows e integração de inicialização do cliente e servidor quando o SDK está presente. O preflight confirmou o contrato estrutural e registrou o aviso `UE1040` porque os binários oficiais não estão disponíveis.
 
-A implementação C++ inicializa `eac_server::start` e `eac_client::start` somente no bloco compilado com `KHAAOS_EAC_SDK=1`. Entretanto, `RegisterClient`, `UnregisterClient`, `ValidateSession`, `StartAntiCheat` e `RegisterMessageHandler` ainda contêm caminhos locais e comentários de integração em vez de chamadas reais completas do SDK. `ValidateSession` depende de `bIsValidated` e da contagem local de violações. Portanto, a integração EAC não pode ser declarada operacional.
+A implementação C++ inicializa `eac_server::start` e `eac_client::start` somente no bloco compilado com `KHAAOS_EAC_SDK=1`. Entretanto, `RegisterClient`, `UnregisterClient`, `ValidateSession`, `StartAntiCheat` e `RegisterMessageHandler` ainda contêm caminhos locais e comentários de integração em vez de chamadas reais completas do SDK. `ValidateSession` depende de `bIsValidated` e da contagem local de violações. Portanto, a integração EAC não pode ser declarada operacional. O log agora identifica somente `EAC SDK: Initialized` e marca a atestação do cliente como não verificada.
 
-O critério de saída exige pacote oficial válido, build UE com `KHAAOS_EAC_SDK=1`, inicialização real, registro de cliente, validação de sessão, callback de violação, kick, shutdown e logs `EAC Status: Active`. Nenhum desses eventos foi observado nesta sandbox.
+O critério de saída exige pacote oficial válido, build UE com `KHAAOS_EAC_SDK=1`, inicialização real, registro de cliente, validação de sessão, callback de violação, kick, shutdown e evidência de atestação emitida somente após validação real. A linha antiga `EAC Status: Active` comprova no máximo inicialização e não passa mais no smoke estrito. O smoke exige `EAC SDK: Initialized` junto de `EAC Client Attestation: Verified`; a integração atual não emite o segundo marcador, então o resultado correto continua NO-GO até integrar o SDK/API oficial.
 
 ## Plano de desempenho low-end
 
