@@ -65,7 +65,7 @@ import { createDragFireGuard } from './dragFireGuard.js';
 import { dronePose, apachePose, EXTRACTION, extractionZoneFor } from './extraction3d.js';
 import { buildExtractionDrone } from './extractionDrone3d.js'; // drone militar de guincho (Lucas 2026-12-22)
 import { buildExtractionApache, APACHE_VISUAL } from './extractionApache3d.js'; // Apache de resgate de Arukheea (Lucas 2026-12-26)
-import { loadGltfModel, cloneModel, APACHE_MODEL, APACHE_TARGET_LENGTH } from './assets3d.js'; // GLB forjado do Apache (Forge #32)
+import { loadGltfModel, cloneModel, APACHE_MODEL, APACHE_TARGET_LENGTH, preloadOssadaGlbs } from './assets3d.js'; // GLB forjado do Apache (Forge #32) + preload ossadas EVA
 import { krFlagMaterial } from './krLogoFlag3d.js'; // bandeira KR oficial (#575) no pátio de extração // extração por drones: pose pura do canal // arrasto-disparo — arrastar p/ olhar não vira rajada (desktop)
 import { createPostureButton, postureInput, weaponSlotForTap, interactPromptText, POSTURE_LABEL } from './touchControls3d.js'; // comandos mobile estilo FreeFire
 import { populateBootSelectors, bindBootEntry, showBootError, setBootStatus } from './boot3d.js'; // boot vivo: seletores/botões antes do mundo (2026-12-15)
@@ -568,6 +568,9 @@ export class Game3D {
   }
 
   initWorld() {
+    // Ossadas EVA: preload antes do buildScene p/ o GLB pousar junto do
+    // dressing, sem fallback procedural prolongado no G100.
+    if (this.scenario.id === 'Arukheea') preloadOssadaGlbs();
     const { scene, sun } = buildScene(this.seed, this.scenario.id, this.renderer, this.quality); // cenário + envmap PBR (renderer)
     // T71 — o CHÃO é gameplay: nunca culled (esfera gigante já protege; tag cinta-e-cintas)
     scene.traverse((o) => { if (o.isMesh && o.name === 'terrain') propagateNoCull(o); });
