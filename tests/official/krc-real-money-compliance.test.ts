@@ -116,3 +116,30 @@ test("rotulagem honesta e migration sem ligar cobrança sozinha", () => {
   assert.match(service, /charge\.dispute\.created/);
   assert.match(service, /pg_advisory_xact_lock/);
 });
+
+test("whitelist do ledger permanece idêntica entre schema e migration final", () => {
+  const schema = readFileSync(
+    new URL("../../shared/schema.ts", import.meta.url), "utf8");
+  const migration = readFileSync(
+    new URL("../../migrations/0017_krc_real_money_compliance.sql", import.meta.url), "utf8");
+  const schemaCheck = schema.match(
+    /validAccount:\s*check\("economy_ledger_account_valid",\s*sql`[^`]*IN\s*\(([^)]*)\)`\)/s,
+  );
+  const migrationCheck = migration.match(
+    /ADD CONSTRAINT economy_ledger_account_valid\s+CHECK\s*\(\s*account_code\s+IN\s*\(([^)]*)\)\s*\)/s,
+  );
+  assert.ok(schemaCheck, "schema.ts deve declarar a constraint economy_ledger_account_valid");
+  assert.ok(migrationCheck, "migration 0017 deve substituir a constraint economy_ledger_account_valid");
+
+  const extractCodes = (list: string, source: string) => {
+    const codes = [...list.matchAll(/'([^']+)'/g)].map((match) => match[1]);
+    assert.ok(codes.length > 0, `${source}: whitelist não pode estar vazia`);
+    assert.equal(new Set(codes).size, codes.length, `${source}: códigos duplicados na whitelist`);
+    return codes.sort();
+  };
+
+  assert.deepEqual(
+    extractCodes(schemaCheck[1], "shared/schema.ts"),
+    extractCodes(migrationCheck[1], "migration 0017"),
+  );
+});
