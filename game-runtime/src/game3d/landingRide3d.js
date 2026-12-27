@@ -432,26 +432,22 @@ export class LandingRide {
 
   eventState() { return zuEventStateAt(this.zuEvent, this._fxMs); }
 
-  // Partida pós-handover: a frota NÃO evaporiza — encalhes restantes
-  // completam, rampas fecham e as lanchas recuam ao mar (praia limpa pro
-  // combate, recomendação do desenho). dispose só quando gone().
+  // Persistência pós-handover (Lucas 2026-12-26): as lanchas ficam
+  // encalhadas na praia como cenário do Ring — não recuam, não evaporam.
+  // departStep só completa os encalhes restantes e congela a frota.
   departStep(dt) {
-    if (this._departT == null) {
-      if (this.elapsedMs < LAST_CRAFT_STOP_MS + 2500) {
-        this.elapsedMs += dt * 1000; this._fxMs = this.elapsedMs;
-        this.#placeFleet(0);
-        return;
-      }
-      this._departT = 0;
+    if (this._settled) return;
+    if (this.elapsedMs < LAST_CRAFT_STOP_MS + 2500) {
+      this.elapsedMs += dt * 1000; this._fxMs = this.elapsedMs;
+      this.#placeFleet(0);
+      return;
     }
-    this._departT += dt * 1000;
-    this._fxMs += dt * 1000;
-    const recede = Math.min(220, (this._departT / 1000) ** 2 * 2.2);
-    this.#placeFleet(recede);
+    this._settled = true;
+    this.#placeFleet(0);
   }
 
   gone() {
-    return this._departT != null && this._departT >= 10000;
+    return false; // frota persistente encalhada; dispose só no fim da partida
   }
 
   setCameraMode(m) {
