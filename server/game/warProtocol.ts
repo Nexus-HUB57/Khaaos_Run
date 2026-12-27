@@ -403,6 +403,7 @@ export const CKESALTH_FLOW = Object.freeze({
   chestQualifiesLevel: 5,
   chestUsableNextIncursion: true,
   cardAQualifiesForArukheea: true,
+  cardAIsArukheeaPassport: true,
   cardAMinimumCkesalthRings: 1,
   productionEnabled: false,
 });
@@ -461,7 +462,8 @@ export interface CkesalthAssignment {
  * Atribuição por ordem de chegada (servidor é a autoridade da ordem):
  * 300 primeiros = Lista de Espera dos Rings 1–3; demais = MIO 100/Ring.
  * O 4º Ring é tour sem batalha: Baú Exclusivo nível 5, qualificação nível 5
- * e Card A com vaga em Arukheea. Conta duplicada ocupa uma vaga só.
+ * e Card A — passaporte para Arukheea, exceção expressa ao mínimo de
+ * 3 Rings. Conta duplicada ocupa uma vaga só.
  */
 export function assignCkesalthRings(
   registrationsInArrivalOrder: readonly string[],
@@ -489,8 +491,8 @@ export function assignCkesalthRings(
 
 /**
  * Avanço Ckesalth → Arukheea: mínimo de 3 Rings reais, OU Card A do tour do
- * 4º Ring, que qualifica mesmo com apenas 1 Ring (exceção expressa de
- * Lucas). Sem um dos dois, não avança; deserção segue `evaluateWorldObligation`.
+ * 4º Ring — passaporte para Arukheea, que qualifica mesmo com apenas
+ * 1 Ring (exceção expressa de Lucas à regra dos 3). Sem um dos dois, não avança; deserção segue `evaluateWorldObligation`.
  */
 export function evaluateCkesalthAdvancement(input: {
   realParticipations: number;
