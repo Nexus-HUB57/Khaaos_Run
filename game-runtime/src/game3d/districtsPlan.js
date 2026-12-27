@@ -178,12 +178,12 @@ const KITS = {
     // (whaleribs 4→10 + bones 12→22, escala .65–1,85), palmeiras 19→40 nos
     // 4 distritos e naufrágios também no distrito 2, encalhados na areia
     // ao lado da fábrica (shipwreck 7→13). Só tipos já do kit W4.
-    0: { palmtree: 16, burnthut: 5, strawhut: 3 },                             // Bosque dos Perdidos (chalés de palha queimados entre palmeiras)
+    0: { palmtree: 16, burnthut: 5, strawhut: 3, container: 2 },               // Bosque dos Perdidos (chalés de palha queimados entre palmeiras; contêineres de carga encalhados — Lucas 2026-12-26)
     // F66 — DOCX de referência: prisão ameaçadora — "mais arames farpados,
     // cercas em curto circuito e faíscas" (barbwire com ponta de energia).
-    1: { prisonwall: 12, prisonkeep: 2, heli: 1, lighthouse: 1, strawhut: 3, barbwire: 6, palmtree: 5 },  // Prisão do Sol da Noite + fuga (muros em sequência = perímetro, não muros soltos)
-    2: { whaleribs: 10, bones: 22, whalefactory: 2, strawhut: 2, oilbarrel: 3, shipwreck: 5, palmtree: 6 }, // Fábrica / Cemitério das Baleias + navios na areia
-    3: { shipwreck: 8, palmtree: 13, burnthut: 4, oilbarrel: 6 },               // Marina Fantasma (naufrágios + barris em chamas)
+    1: { prisonwall: 12, prisonkeep: 2, heli: 1, lighthouse: 1, strawhut: 3, barbwire: 6, palmtree: 5, container: 3 },  // Prisão do Sol da Noite + fuga (muros em sequência = perímetro, não muros soltos)
+    2: { whaleribs: 10, bones: 22, whalefactory: 2, strawhut: 2, oilbarrel: 3, shipwreck: 5, palmtree: 6, container: 3 }, // Fábrica / Cemitério das Baleias + navios na areia + contêineres da fábrica
+    3: { shipwreck: 8, palmtree: 13, burnthut: 4, oilbarrel: 6, container: 4 }, // Marina Fantasma (naufrágios + barris em chamas + pátio de contêineres)
     4: {},
   },
 };
@@ -420,6 +420,36 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
     return placed;
   };
 
+  // Lucas 2026-12-26 (veredito G100): navios existiam só nos distritos
+  // 2/3, a 250 m+ do spawn e fora do cull de 110 m — invisíveis no
+  // percurso. Um navio-herói e um contêiner dirigidos no corredor
+  // spawn→centro (dentro do cull, fora da mira central), mesmas
+  // garantias do scatter; slot inválido desliza e, no limite, o scatter
+  // completa a contagem sólida.
+  const placeArukheeaShowcase = (district, type, n) => {
+    const spawn = layout.playerSpawn ?? { x: -224, z: -134 };
+    const len = Math.hypot(spawn.x, spawn.z) || 1;
+    const axis = { x: -spawn.x / len, z: -spawn.z / len };
+    const perp = { x: -axis.z, z: axis.x };
+    const hero = type === 'shipwreck';
+    const along = hero ? 58 : 52, side = hero ? -20 : 20;
+    const size = hero ? 6.2 : 3.4;
+    let placed = 0;
+    for (const [da, ds] of [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6], [12, 4], [-12, -4]]) {
+      const x = spawn.x + axis.x * (along + da) + perp.x * (side + ds);
+      const z = spawn.z + axis.z * (along + da) + perp.z * (side + ds);
+      if (!accept(x, z, size, true)) continue;
+      pushItem(type, x, z, Math.atan2(axis.x, axis.z) + (hero ? .5 : -.35), hero ? 2.45 : 1.05, hero ? 1 : 0);
+      placed = 1; break;
+    }
+    if (placed < n) {
+      placed += scatter(district, type, n - placed, hero
+        ? { sMin: 1.9, sMax: 2.9, size: 6.2, gap: 17 }
+        : { sMin: .95, sMax: 1.15, size: 3.4, gap: 12, variant: () => 0 });
+    }
+    return placed;
+  };
+
   const kit = KITS[scenario.id] ?? {};
   for (const [idx, recipe] of Object.entries(kit)) {
     const district = layout.districts[Number(idx)];
@@ -431,6 +461,13 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
       if (scenario.id === 'CIGKV' && Number(idx) === 3
         && (type === 'officerhouse' || type === 'officerfence' || type === 'mudlane')) {
         placeOfficerVillage(district, type, n);
+        continue;
+      }
+      // Arukheea: navio-herói (distrito 2) e contêiner (distrito 0)
+      // dirigidos à vitrine do spawn; resto do kit no scatter histórico.
+      if (scenario.id === 'Arukheea'
+        && ((Number(idx) === 2 && type === 'shipwreck') || (Number(idx) === 0 && type === 'container'))) {
+        placeArukheeaShowcase(district, type, n);
         continue;
       }
       // A3: Parque do CIGKV dirigido (bosques/riacho/rochas); demais intactos
@@ -467,7 +504,8 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
         minecart: { sMin: 1, sMax: 1, size: 2.2, gap: 8 },
         // Fase 31 — grandes marcos da diretiva W1-W4
         prisonwall: { sMin: 1, sMax: 1.1, size: 2.8, gap: 9 },
-        shipwreck: { sMin: .9, sMax: 1.6, size: 3.4, gap: 11 }, // E2E: navios de vários portes encalhados
+        shipwreck: { sMin: 1.9, sMax: 2.9, size: 6.2, gap: 17 }, // Lucas 2026-12-26: casco-base ~3,7 m lia barquinho/invisível no G100 — escala de navio encalhado (7–11 m)
+        container: { sMin: .95, sMax: 1.15, size: 3.4, gap: 12, variant: () => (scenario.id === 'Arukheea' && Number(idx) >= 2 ? 1 : 0) }, // caixa 6 m: spec própria + variante pinada (collider do empilhado)
         whaleribs: { sMin: .65, sMax: 1.85, size: 3.4, gap: 10 }, // E2E: ossadas de muitos tamanhos (filhote→adulto)
         resortwall: { sMin: 1, sMax: 1.1, size: 2.4, gap: 8 },
         oiltank: { sMin: 1, sMax: 1.1, size: 2.0, gap: 7 },
