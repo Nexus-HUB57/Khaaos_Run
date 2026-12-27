@@ -1,0 +1,103 @@
+# Arukheea — pipeline vídeo/áudio live action 15 s (Rota D)
+
+Escopo desta frente: **só o pipeline** — codificação retrato/paisagem,
+legendas, mix, reprodução/skip, cache e rede fraca no moto g100.
+Cena, beats, protocolo 15 s e fila **não mudam** (cânone em
+`Docs/ZU_ARUKHEEA_DESEMBARQUE_NAVAL.md` e
+`Docs/ZU_ARUKHEEA_LCVP_REFERENCIAS_FORGE_F1.md`; SSOT da cena em
+`game-runtime/src/shared/zuLanding.js`).
+
+## Honestidade de fase
+
+Nenhum vídeo/áudio de Arukheea existe ou está aprovado. O manifesto
+segue `enabled: false` / `videoApproved: false` / `specOnly: true` e o
+player não abre pra Arukheea. O pipeline fica pronto e testado pra
+quando o master pousar: codifica, Lucas julga no G100, e só então as
+flags viram — nenhum placeholder é fabricado no caminho (o script de
+codificação falha alto sem master).
+
+## Codificação (master aprovado → renditions)
+
+`game-runtime/scripts/encode-live-action.mjs`:
+
+```sh
+cd game-runtime
+node scripts/encode-live-action.mjs <master> \
+  --out public/assets/video \
+  --captions public/assets/video/arukheea-entry-captions.pt-BR.vtt
+# mix por stems (opcional): --ambience amb.wav --command cmd.wav --music mus.wav
+```
+
+| Rendition | Quadro | Uso | Teto vídeo |
+|---|---|---|---|
+| `arukheea-entry-live-action.mp4` | 960×540 | paisagem | 900 kbps |
+| `arukheea-entry-live-action-portrait.mp4` | 540×960 | retrato (crop central seguro) | 850 kbps |
+| `arukheea-entry-live-action-low.mp4` | 640×360 | rede fraca / save-data | 450 kbps |
+
+- H.264 High@4.0, 30 fps, GOP 60, `+faststart` (moov na frente:
+  toca progressivo sem baixar o arquivo inteiro).
+- Áudio AAC 96 kbps estéreo 48 kHz, loudnorm **-16 LUFS / TP -1,5**
+  (alto-falante do G100). Com stems, o comando duck a ambiência e a
+  música via sidechain (threshold 0,02, ratio 8, attack 20 ms,
+  release 350 ms); o corte de som do "algo errado" (13–15 s) é do
+  master — nenhum fade é inventado na codificação.
+- Poster `arukheea-entry-poster.jpg` (960×540) extraído a 1,0 s.
+- Validações do script: master existe, duração 15 s ±0,5 s, legenda
+  WebVTT com cues dentro da cena. Fora disso, erro nomeado e saída 1.
+- Orçamento: ~2 MB na rendition maior em cena ruidosa; a leve fica
+  abaixo de 1 MB. Download só da rendition escolhida.
+
+## Legendas
+
+`arukheea-entry-captions.pt-BR.vtt` — cues alinhadas aos beats
+canônicos: gritos de guerra (3–5 s), colisão no recife (7–9 s),
+"Go! Go! Go... Run!" (11–12,5 s) e o corte do algo errado
+(13–15 s). O player monta `<track kind="captions" srclang="pt-BR">`
+e também renderiza a cue ativa em faixa própria (acessibilidade sem
+depender do render nativo de track no WebView).
+
+## Mix declarado (player)
+
+`LIVE_ACTION_PIPELINE.mix` em `liveActionEntry3d.js`: master 0,9;
+comando 1,0 com ambiência duckada 0,55→0,18 e música 0,35→0,12 na
+janela do comando (10,8–12,2 s); no algo errado (13–15 s) música e
+onda cortam e a ambiência cai a 0,05. Áudio mixado vai **dentro do
+vídeo** (`audioInVideo`): o player tenta tocar com som (o
+`startMatch` nasce de gesto); recusa do navegador cai pra mudo +
+Voz do Caos, nunca trava a cena.
+
+## Reprodução, skip, cache e rede fraca (player)
+
+- **Seleção:** rede fraca (`saveData`, `slow-2g`/`2g` ou downlink
+  < 0,8 Mbps) vence a orientação e usa a rendition `low` com
+  `preload="metadata"`; senão a orientação manda (retrato/paisagem).
+- **Stall:** sem `canplay` em 3,5 s (fraca) / 5 s (média) / 6 s
+  (boa), um downgrade único pra `low`; persistindo, cartão
+  cinematográfico + voz. Erro de mídia cai no mesmo fallback. A cena
+  nunca segura o ring esperando buffer.
+- **Skip:** primeira entrada assiste inteira; repetições pulam após
+  2 s por toque no botão (≥48 px), toque na cena ou teclado
+  (Esc/Enter/espaço) — regra existente, sem mudança.
+- **Cache:** Cache Storage versionado `kr-live-action-v1`. Hit troca
+  a fonte pra blob antes do buffer mandar; a gravação só acontece
+  depois da cena e **só em rede boa**, pra nunca competir com o
+  stream em rede fraca. Versões antigas do cache são purgadas.
+  Tudo best-effort: cache indisponível não bloqueia a entrada.
+
+## Prova
+
+- `game-runtime/test/live-action-pipeline.test.js` (8 testes):
+  manifesto spec_only 15 s, seleção por rede/orientação, legendas e
+  mix por beat, plano de codificação, player retrato com track,
+  rede fraca com stall→voz, skip toque/teclado, cache hit/gravação/
+  purga.
+- Codificação exercitada de verdade com master sintético de teste
+  (não é asset, não entra no repo): 3 renditions 15,0 s H.264/AAC,
+  moov antes do mdat, poster e legenda validados.
+
+## O que falta (decisão/asset de Lucas)
+
+1. Master live action de 15 s aprovado (produção fora desta frente).
+2. Rodar o script, conferir as renditions e o veredito no moto g100
+   em retrato e paisagem, com e sem rede fraca.
+3. Só então `enabled: true` / `videoApproved: true` no manifesto.
