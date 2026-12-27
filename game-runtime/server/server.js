@@ -15,7 +15,7 @@ import { AuditLog } from './audit.js';
 import { can } from './rbac.js';
 import { createEosBridge, eosConfigFromEnv } from './eos.js';
 import { Economy, Ledger, PostgresEconomyStore, complianceReport, EconomyError } from './economy.js';
-import { grantMatchRewards } from './rewards.js';
+import { grantMatchRewardsWithRetry } from './rewards.js';
 import { DistributedRateLimiter, RedisRateStore, SharedMemoryRateStore } from './rateLimit.js';
 import { chooseRegion, chooseRoom, normalizeRegion, normalizeMode, makeInviteCode, normalizeInviteCode, findRoomByCode } from './matchmaking.js';
 // M3 — multiplayer distribuído: ownership/fencing de salas entre réplicas + relay de eventos.
@@ -160,8 +160,9 @@ export function createAuthoritativeServer({
   const spectatorPipeline = new SpectatorPipeline();
 
   // ---------- Recompensas KRC no fim da partida ----------
-  // room3d dispara uma única vez por partida; aqui resolvemos client-id →
-  // userId (sub do token) e concedemos via ledger idempotente. Falhas são
+  // room3d dispara uma única vez por partida; a sala congela o sub verificado
+  // no roster para o settlement sobreviver a disconnect sem depender de clients.
+  // Falhas são
   // contidas: recompensa nunca derruba o servidor nem o tick.
   const handleMatchEnd = ({ matchId, results }) => {
     // M3 — fim de partida: publica o ciclo de vida no relay (outras réplicas
@@ -174,7 +175,7 @@ export function createAuthoritativeServer({
     }
     const actorById = new Map();
     for (const c of clients.values()) actorById.set(c.id, c.identity);
-    void grantMatchRewards({
+    void grantMatchRewardsWithRetry({
       economy: economyService, matchId, results, actorById,
       audit, observability, metrics,
     }).catch((error) => {
@@ -183,7 +184,7 @@ export function createAuthoritativeServer({
     // Fase 10 — ponte partida → POJ: presença/queda/carreira automáticas no fim
     // de cada incursão 3D. Falha é contida — o POJ nunca derruba a recompensa.
     try {
-      const pojResults = (results ?? []).map((r) => ({ ...r, userId: actorById.get(r.id)?.sub ?? null }));
+      const pojResults = settledResults;
       const pojSummary = pojService.reportMatchResult({ matchId, results: pojResults });
       if (pojSummary.reported) {
         audit.record({ actor: 'system', action: 'poj.match_report', resource: matchId, outcome: 'allow', detail: { incursionId: pojSummary.incursionId, attended: pojSummary.attended, eliminated: pojSummary.eliminated, skipped: pojSummary.skipped } });
@@ -195,8 +196,8 @@ export function createAuthoritativeServer({
     // Guildas: XP real da partida entra no perfil do servidor
     // (idempotente por matchId+user) e alimenta o ranking da guilda.
     // Cliente nunca envia XP; falha aqui nunca derruba a partida.
-    for (const r of results ?? []) {
-      const userId = actorById.get(r.id)?.sub;
+    for (const r of settledResults) {
+      const userId = r.userId;
       if (userId && Number(r.xp) > 0) {
         void guildService.grantXp(userId, r.xp, `match:${matchId}:${userId}`).catch(() => {});
       }
@@ -265,7 +266,7 @@ export function createAuthoritativeServer({
       send(client.ws, { type: 'redirect', roomId: room.id, reason: g.reason });
       return false;
     }
-    room.addPlayer(client.id, client.identity.username);
+    room.addPlayer(client.id, client.identity.username, null, client.identity.sub);
     client.roomId = room.id;
     return true;
   };
@@ -1353,13 +1354,26 @@ export function createAuthoritativeServer({
     // M4 — drain do buffer de setup (ordem de chegada preservada) + handler definitivo.
     for (const raw of earlyMessages.splice(0)) messageHandler(raw);
     ws.on('message', messageHandler);
+    let wsSpanFinished = false;
     ws.on('close', () => {
+      // Um transporte antigo não pode cancelar nem remover a sessão que já retomou o mesmo ID.
+      if (clients.get(client.id) !== client || client.ws !== ws) {
+        observability.recordLog({ level: 'info', event: 'ws.stale_disconnect_ignored', trace: wsCtx, fields: { username: client.identity.username, roomId: client.roomId, liveConnections: clients.size } });
+        if (!wsSpanFinished) {
+          wsSpanFinished = true;
+          wsSpan.finish('ok', { 'ws.durationMs': Date.now() - wsSpan.startedAt, 'ws.messages': metrics.messages, 'ws.staleClose': true });
+        }
+        return;
+      }
       const room = client.roomId ? rooms.get(client.roomId) : null;
       room?.cancelZexChannelForDisconnect?.(client.id);
       void durable.setSession(client.resumeToken, { id: client.id, userId: user.sub, roomId: client.roomId, expiresAt: Date.now() + 15000 }).catch?.(() => {});
       clients.delete(client.id);
       observability.recordLog({ level: 'info', event: 'ws.disconnect', trace: wsCtx, fields: { username: client.identity.username, roomId: client.roomId, liveConnections: clients.size } });
-      wsSpan.finish('ok', { 'ws.durationMs': Date.now() - wsSpan.startedAt, 'ws.messages': metrics.messages });
+      if (!wsSpanFinished) {
+        wsSpanFinished = true;
+        wsSpan.finish('ok', { 'ws.durationMs': Date.now() - wsSpan.startedAt, 'ws.messages': metrics.messages });
+      }
     });
   };
   wss.on('connection', (ws, req) => { void handleConnection(ws, req).catch(() => ws.close(1011, 'server-error')); });

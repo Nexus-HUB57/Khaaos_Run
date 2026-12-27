@@ -16,7 +16,7 @@
 // pose pura da frota, ângulo da rampa por elapsed, grade de desembarque
 // na areia em frente a cada lancha, salto pra água rasa com vadeio
 // (nunca preso, nunca dano), textos do evento reencenados no mar,
-// elenco 9+10 da cena live action (spec_only) e o rasante do Apache
+// elenco 9+10 da cena live action aprovada e o rasante do Apache
 // como beat cinematográfico determinístico e não interativo.
 //
 // Tudo aqui é FUNÇÃO PURA de (elapsedMs, rota) — determinístico entre
@@ -450,13 +450,13 @@ export function apacheFlybyPoseAt(elapsedMs, route, destination = { x: 212, z: -
   };
 }
 
-// ---------- live action (spec_only — nenhum vídeo/áudio existe) ----------
+// ---------- live action (master aprovado por Lucas 2026-12-27) ----------
 
 export const LANDING_LIVE_ACTION_SPEC = Object.freeze({
-  status: 'spec_only',
-  enabled: false,
-  videoApproved: false,
-  audioApproved: false,
+  status: 'approved',
+  enabled: true,
+  videoApproved: true,
+  audioApproved: true,
   durationMs: 15000, // Lucas 2026-12-26: live action de 15 s
   skipAfterMs: 2000,
   pointOfView: 'primeira pessoa do jogador — observador, mas presente e integrante: mãos/antebraços na borda e na arma, cabeça chacoalhando com as ondas, gotas de água salgada na lente como no rosto; nenhum rosto/corpo do protagonista visível',

@@ -46,7 +46,17 @@ export const MASTER_QUALITY = Object.freeze({
   minFps: 24,
 });
 
-export function validateMasterQuality(probe) {
+// Exceção nomeada de Lucas (2026-12-27): master de Arukheea
+// aprovado como "Extraordinário" a 1248x704/720x1280 entra sem
+// upscale, dispensando só o mínimo Full HD e só neste mundo.
+// Demais mundos e masters menores seguem recusados.
+export const APPROVED_MASTER_WAIVER = Object.freeze({
+  world: 'arukheea',
+  minLandscape: Object.freeze({ width: 1248, height: 704 }),
+  minPortrait: Object.freeze({ width: 720, height: 1280 }),
+});
+
+export function validateMasterQuality(probe, { world = 'arukheea', approvedMasterWaiver = false } = {}) {
   const errors = [];
   const video = probe?.streams?.find((stream) => stream.codec_type === 'video');
   const audio = probe?.streams?.find((stream) => stream.codec_type === 'audio');
@@ -54,10 +64,12 @@ export function validateMasterQuality(probe) {
   if (!audio) errors.push('master sem stream de áudio (mix é parte da cena)');
   if (video) {
     const { width = 0, height = 0 } = video;
-    const landscape = width >= MASTER_QUALITY.minLandscape.width
-      && height >= MASTER_QUALITY.minLandscape.height;
-    const portrait = width >= MASTER_QUALITY.minPortrait.width
-      && height >= MASTER_QUALITY.minPortrait.height;
+    const gate = approvedMasterWaiver && world === APPROVED_MASTER_WAIVER.world
+      ? APPROVED_MASTER_WAIVER : MASTER_QUALITY;
+    const landscape = width >= gate.minLandscape.width
+      && height >= gate.minLandscape.height;
+    const portrait = width >= gate.minPortrait.width
+      && height >= gate.minPortrait.height;
     if (!landscape && !portrait) {
       errors.push(`master ${width}x${height} abaixo do mínimo de realismo `
         + '(1920x1080 paisagem ou 1080x1920 retrato) — sem upscale');
@@ -94,15 +106,18 @@ function videoFilter(profile) {
   ].join(',');
 }
 
-export function buildEncodePlan({ master, outDir, world = 'arukheea', stems = null } = {}) {
+export function buildEncodePlan({ master, portraitMaster = null, outDir, world = 'arukheea', stems = null } = {}) {
   const outputs = Object.entries(ENCODE_PROFILES).map(([id, profile]) => ({
     id,
+    // Retrato aprovado próprio (close do Apache até o fim) vence o
+    // crop do paisagem; sem ele, crop central seguro do master.
+    source: id === 'portrait' && portraitMaster ? portraitMaster : master,
     file: join(outDir, `${world}-entry-live-action${profile.suffix}.mp4`),
     profile,
   }));
   const poster = join(outDir, `${world}-entry-poster.jpg`);
   const argsFor = (output) => {
-    const args = ['-y', '-i', master];
+    const args = ['-y', '-i', output.source];
     if (stems) args.push('-i', stems.ambience, '-i', stems.command, '-i', stems.music);
     args.push('-map', '0:v:0');
     if (stems) {
@@ -182,6 +197,8 @@ function parseArgs(argv) {
     else if (arg === '--music') (opts.stems ??= {}).music = argv[++i];
     else if (arg === '--dry-run') opts.dryRun = true;
     else if (arg === '--lucas-approved') opts.lucasApproved = true;
+    else if (arg === '--approved-master-waiver') opts.approvedMasterWaiver = true;
+    else if (arg === '--portrait-master') opts.portraitMaster = argv[++i];
     else positional.push(arg);
   }
   opts.master = positional[0];
@@ -200,14 +217,27 @@ export function main(argv = process.argv.slice(2)) {
   for (const stem of Object.values(opts.stems ?? {})) {
     if (!existsSync(stem)) throw new Error(`stem não existe: ${stem}`);
   }
+  if (opts.approvedMasterWaiver && opts.world !== APPROVED_MASTER_WAIVER.world) {
+    throw new Error('dispensa do portão Full HD é só do master aprovado de Arukheea');
+  }
+  if (opts.portraitMaster && !existsSync(opts.portraitMaster)) {
+    throw new Error(`master retrato não existe: ${opts.portraitMaster}`);
+  }
   const probe = probeMaster(opts.master);
   const durationS = Number(probe.format?.duration);
   if (!Number.isFinite(durationS) || Math.abs(durationS - opts.durationS) > 0.5) {
     throw new Error(`duração do master ${durationS}s fora da cena de ${opts.durationS}s (±0,5s)`);
   }
-  const qualityErrors = validateMasterQuality(probe);
+  const qualityErrors = [
+    ...validateMasterQuality(probe, opts),
+    ...(opts.portraitMaster
+      ? validateMasterQuality(probeMaster(opts.portraitMaster), opts) : []),
+  ];
   if (qualityErrors.length) {
     throw new Error(`master recusado no portão de realismo: ${qualityErrors.join('; ')}`);
+  }
+  if (opts.approvedMasterWaiver && !opts.dryRun && !opts.lucasApproved) {
+    throw new Error('dispensa do portão exige --lucas-approved');
   }
   if (!opts.dryRun && !opts.lucasApproved) {
     throw new Error('codificação de produção exige --lucas-approved '
