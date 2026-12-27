@@ -67,7 +67,11 @@ test('Forge3D barril: orçamento G100 (tris, material, textura, LOD)', () => {
 
 test('Forge3D barril: loader tenta o .glb forjado antes do .gltf legado', () => {
   const src = readFileSync(loaderPath, 'utf8');
-  assert.match(src, /GLB_MODELS = new Set\(\['barrel', 'tank', 'hummer'\]\)/, 'barrel registrado como asset Forge3D');
+  // Inclusão, não texto exato (Validate 9 testes, 2026-12-25): o set cresce
+  // com assets forjados novos (ossadas EVA da Forge #69) sem quebrar o
+  // contrato do barril — o que importa é 'barrel' estar registrado.
+  const glbSet = src.match(/GLB_MODELS = new Set\(\[([^\]]*)\]\)/)?.[1] ?? '';
+  assert.ok(glbSet.includes("'barrel'"), 'barrel registrado como asset Forge3D');
   const glbIdx = src.indexOf('`${base}.glb`');
   const gltfIdx = src.indexOf('`${base}.gltf`');
   assert.ok(glbIdx > -1 && gltfIdx > glbIdx, '.glb primeiro, .gltf legado de fallback');

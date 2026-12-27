@@ -32,13 +32,24 @@ function canvas(size = 256) {
   c.width = c.height = size;
   return [c, c.getContext('2d')];
 }
-function noise(ctx, size, amount = 0.12, alpha = 0.5) {
+function noise(ctx, size, amount = 0.12, alpha = 0.5, tileable = false) {
   const img = ctx.getImageData(0, 0, size, size), d = img.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const n = (random() - 0.5) * amount * 255;
-    d[i] = Math.max(0, Math.min(255, d[i] + n));
-    d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n));
-    d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n));
+  const firstRow = tileable ? new Float64Array(size) : null;
+  const firstColumn = tileable ? new Float64Array(size) : null;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = (y * size + x) * 4;
+      let n = (random() - 0.5) * amount * 255;
+      if (tileable) {
+        if (y === 0 && x < size - 1) firstRow[x] = n;
+        if (x === 0 && y < size - 1) firstColumn[y] = n;
+        if (x === size - 1) n = firstColumn[y === size - 1 ? 0 : y];
+        if (y === size - 1) n = firstRow[x === size - 1 ? 0 : x];
+      }
+      d[i] = Math.max(0, Math.min(255, d[i] + n));
+      d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n));
+      d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n));
+    }
   }
   ctx.putImageData(img, 0, 0);
 }
@@ -1175,14 +1186,37 @@ function groundCanvas() {
   // CIGKV VIVO (veredito G100 2026-12-18 noite): "as marcas no solo não
   // podem aparecer" — as primitivas eram cortadas na borda do tile e a
   // emenda repetia como grade em perspectiva. Agora toda primitiva perto
-  // da borda é replicada nas bordas opostas (wrapDraw tileável): o tile
-  // fecha sem emenda em qualquer distância.
+  // da borda é copiada só na faixa que cruza a borda (wrapDraw); as faixas
+  // longas são curvas periódicas e o ruído pareia os pixels de borda. O tile
+  // fecha sem emenda em qualquer distância, inclusive nos cantos.
   const [c, x] = canvas(512);
-  const wrapDraw = (cx, cy, r, draw) => {
-    const oxs = cx - r < 0 ? [0, 512] : cx + r > 512 ? [0, -512] : [0];
-    const oys = cy - r < 0 ? [0, 512] : cy + r > 512 ? [0, -512] : [0];
-    for (const ox of oxs) for (const oy of oys) draw(ox, oy);
+  const wrapCopies = (min, max) => {
+    const copies = [{ offset: 0, start: 0, end: 512 }];
+    if (min < 0) copies.push({ offset: 512, start: Math.max(0, 512 + min), end: 512 });
+    if (max > 512) copies.push({ offset: -512, start: 0, end: Math.min(512, max - 512) });
+    return copies;
   };
+  const wrapDrawBounds = (minX, minY, maxX, maxY, draw) => {
+    const xs = wrapCopies(minX, maxX), ys = wrapCopies(minY, maxY);
+    for (const xc of xs) for (const yc of ys) {
+      const ox = xc.offset, oy = yc.offset;
+      if (!ox && !oy) { draw(0, 0); continue; }
+      const width = xc.end - xc.start, height = yc.end - yc.start;
+      if (width <= 0 || height <= 0) continue;
+      if (typeof x.save !== 'function' || typeof x.beginPath !== 'function'
+          || typeof x.rect !== 'function' || typeof x.clip !== 'function'
+          || typeof x.restore !== 'function') {
+        draw(ox, oy); // fallback apenas para stubs antigos; Canvas 2D oferece a API completa
+        continue;
+      }
+      // Copia só a parte que cruzou a borda; evita redesenhar a área central.
+      x.save(); x.beginPath(); x.rect(xc.start, yc.start, width, height); x.clip();
+      draw(ox, oy);
+      x.restore();
+    }
+  };
+  const wrapDraw = (cx, cy, r, draw) =>
+    wrapDrawBounds(cx - r, cy - r, cx + r, cy + r, draw);
   x.fillStyle = '#6d5f45'; x.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 1500; i++) {
     const r = random();
@@ -1281,22 +1315,26 @@ function groundCanvas() {
   for (let lane = 0; lane < 7; lane++) {
     const y = 34 + lane * 72 + (random() - .5) * 18;
     const drift = (random() - .5) * 26;
-    const g = x.createLinearGradient(0, y - 15, 0, y + 15);
+    const halfWidth = 15;
+    const g = x.createLinearGradient(0, y - halfWidth, 0, y + halfWidth);
     g.addColorStop(0, 'rgba(66,52,34,0)');
     g.addColorStop(.5, 'rgba(72,56,35,.16)');
     g.addColorStop(1, 'rgba(66,52,34,0)');
     x.fillStyle = g;
     x.beginPath();
-    x.moveTo(-8, y - 13);
-    x.quadraticCurveTo(128, y + drift - 9, 256, y - 5);
-    x.quadraticCurveTo(384, y - drift + 8, 520, y + 11);
-    x.lineTo(520, y + 28); x.quadraticCurveTo(384, y + 12, 256, y + 11);
-    x.quadraticCurveTo(128, y + drift + 8, -8, y + 13); x.closePath(); x.fill();
+    // Curva periódica: posição e tangente coincidem em x=0 e x=512.
+    x.moveTo(0, y - halfWidth);
+    x.quadraticCurveTo(128, y + drift - halfWidth, 256, y - halfWidth);
+    x.quadraticCurveTo(384, y - drift - halfWidth, 512, y - halfWidth);
+    x.lineTo(512, y + halfWidth);
+    x.quadraticCurveTo(384, y - drift + halfWidth, 256, y + halfWidth);
+    x.quadraticCurveTo(128, y + drift + halfWidth, 0, y + halfWidth);
+    x.closePath(); x.fill();
     for (const offset of [-7, 7]) {
       x.strokeStyle = 'rgba(52,42,29,.16)'; x.lineWidth = 2.2;
-      x.beginPath(); x.moveTo(-8, y + offset);
-      x.quadraticCurveTo(128, y + drift + offset - 5, 256, y + offset);
-      x.quadraticCurveTo(384, y - drift + offset + 5, 520, y + offset + 5);
+      x.beginPath(); x.moveTo(0, y + offset);
+      x.quadraticCurveTo(128, y + drift + offset, 256, y + offset);
+      x.quadraticCurveTo(384, y - drift + offset, 512, y + offset);
       x.stroke();
     }
   }
@@ -1305,10 +1343,15 @@ function groundCanvas() {
     const px = random() * 512, py = random() * 512;
     x.strokeStyle = `rgba(54,43,29,${.12 + random() * .12})`;
     x.lineWidth = .7 + random() * .8;
-    x.beginPath(); x.moveTo(px, py);
-    x.lineTo(px + 3 + random() * 9, py + (random() - .5) * 3); x.stroke();
+    const dx = 3 + random() * 9, dy = (random() - .5) * 3;
+    const pad = x.lineWidth / 2 + 1;
+    wrapDrawBounds(px - pad, py + Math.min(0, dy) - pad,
+      px + dx + pad, py + Math.max(0, dy) + pad, (ox, oy) => {
+        x.beginPath(); x.moveTo(px + ox, py + oy);
+        x.lineTo(px + dx + ox, py + dy + oy); x.stroke();
+      });
   }
-  noise(x, 512, 0.055);
+  noise(x, 512, 0.055, 0.5, true);
   return c;
 }
 export function groundTexture(repeat = 28, biome = null) { return tex(biomeGroundCanvas(biome), { repeat }); }

@@ -157,21 +157,22 @@ class CIGKVMapCoordinateValidationTest(unittest.TestCase):
         self.assertEqual(report["coordinate_copy_parity"], "MATCH")
         self.assertTrue(report["safe_to_load_into_unreal"])
 
-    def test_repository_json_copies_match_but_are_blocked_without_coordinate_contract(self):
+    def test_repository_json_copies_match_and_are_safe_with_coordinate_contract(self):
         report = validator.build_report(list(validator.DEFAULT_INPUTS))
         self.assertEqual(report["coordinate_copy_parity"], "MATCH")
-        self.assertFalse(report["safe_to_load_into_unreal"])
+        self.assertTrue(report["safe_to_load_into_unreal"])
         for file_report in report["files"]:
             self.assertEqual(file_report["counts"]["spawn_points"], 50)
             self.assertEqual(file_report["counts"]["zex_zones"], 15)
-            self.assertIn("missing_coordinate_origin", self.codes(file_report))
-            self.assertIn("missing_world_bounds", self.codes(file_report))
+            self.assertEqual(file_report["errors"], [])
+            self.assertTrue(file_report["coordinate_contract_complete"])
 
-    def test_current_repository_coordinates_pass_bounds_only_in_explicit_legacy_mode(self):
+    def test_current_repository_coordinates_remain_safe_in_explicit_legacy_mode(self):
         report = validator.build_report(list(validator.DEFAULT_INPUTS), allow_legacy_contract=True)
         for file_report in report["files"]:
             self.assertEqual(file_report["errors"], [])
-            self.assertFalse(file_report["safe_to_load_into_unreal"])
+            self.assertEqual(file_report["warnings"], [])
+            self.assertTrue(file_report["safe_to_load_into_unreal"])
 
 
 if __name__ == "__main__":

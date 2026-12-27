@@ -65,7 +65,7 @@ test('segundo gesto não sequestra a música: SALTAR (clique) -> trem -> WASD (t
   // Segundo gesto de OUTRO tipo (primeira tecla, WASD na partida): no-op.
   assert.equal(unlockAudio(), false, 'segundo gesto é no-op pelo guard compartilhado');
   assert.equal(audio.music.snapshot().slot, 'train', 'trem NÃO é sequestrado de volta pro lobby');
-  assert.equal(audio.music.nowPlayingLabel, '♪ No One Saved Me a Seat — KTD');
+  assert.equal(audio.music.nowPlayingLabel, '♪ Fireline Oath — KTD');
   assert.deepEqual(calls.init, [{ ambience: false }], 'init uma única vez, aquecendo sem ambiência');
   assert.equal(calls.resume, 1, 'resume uma única vez');
 });

@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "contract": "KhaaosNaturalLocomotion.AnimGraph",
+  "engine": "Unreal Engine 5.8",
+  "status": "host_editor_required",
+  "blendSpace": {
+    "assetName": "BS_NaturalLocomotion",
+    "axis0": "SmoothedSpeed",
+    "axis1": "SmoothedDirection",
+    "speedRange": [0.0, 1000.0],
+    "directionRange": [-180.0, 180.0],
+    "directionWrap": true
+  },
+  "animInstanceProperties": {
+    "speed": "SmoothedSpeed",
+    "direction": "SmoothedDirection"
+  },
+  "species": [
+    {
+      "id": "Huran",
+      "animBlueprint": "/Game/Characters/Huran/Anim/ABP_Huran_Aquatic.ABP_Huran_Aquatic",
+      "blendSpace": "/Game/Characters/Huran/Animations/BS_NaturalLocomotion.BS_NaturalLocomotion"
+    },
+    {
+      "id": "Khael",
+      "animBlueprint": "/Game/Characters/Khael/Anim/ABP_Khael_Arcane.ABP_Khael_Arcane",
+      "blendSpace": "/Game/Characters/Khael/Animations/BS_NaturalLocomotion.BS_NaturalLocomotion"
+    },
+    {
+      "id": "Venex",
+      "animBlueprint": "/Game/Characters/Venex/Anim/ABP_Venex_Tech.ABP_Venex_Tech",
+      "blendSpace": "/Game/Characters/Venex/Animations/BS_NaturalLocomotion.BS_NaturalLocomotion"
+    },
+    {
+      "id": "Onith",
+      "animBlueprint": "/Game/Characters/Onith/Anim/ABP_Onith_Brute.ABP_Onith_Brute",
+      "blendSpace": "/Game/Characters/Onith/Animations/BS_NaturalLocomotion.BS_NaturalLocomotion"
+    },
+    {
+      "id": "Zheers",
+      "animBlueprint": "/Game/Characters/Zheers/Anim/ABP_Zheers_Tribal.ABP_Zheers_Tribal",
+      "blendSpace": "/Game/Characters/Zheers/Animations/BS_NaturalLocomotion.BS_NaturalLocomotion"
+    },
+    {
+      "id": "Skeetw",
+      "animBlueprint": "/Game/Characters/Skeetw/Anim/ABP_Skeetw_Avian.ABP_Skeetw_Avian",
+      "blendSpace": "/Game/Characters/Skeetw/Animations/BS_NaturalLocomotion.BS_NaturalLocomotion"
+    }
+  ],
+  "manualEditorStep": {
+    "node": "BlendSpace Player",
+    "replaceRawInputs": ["Speed", "Direction"],
+    "connect": {
+      "X": "SmoothedSpeed",
+      "Y": "SmoothedDirection"
+    },
+    "compileAndSave": true,
+    "pieRequired": true
+  }
+}

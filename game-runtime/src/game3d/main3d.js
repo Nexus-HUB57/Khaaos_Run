@@ -18,7 +18,7 @@ import { CULL, cullRadiusFor, cullEffectiveDist, propagateNoCull, cullDecide, ca
 import { applyOperativeGear } from './gear3d.js'; // Fase 28 — equipamento vira silhueta
 import { AVATAR_GLB_LIBRARY, avatarById, loadAvatarGlb, normalizeAvatarScale, fitAvatarToGround } from './avatars3d.js'; // Fase 56 — avatares GLB (rigs reais Tripo)
 import { resolveGameplayAvatar, LEGACY_BODY_IDS, createHumanoidBody, attachHumanoidToOperative, animateHumanoid, syncHumanoidGear, updateHumanoidWeaponPose, headYawClamp, strideCadenceScale } from './humanoid3d.js'; // Fase 57 + Task 64/68 — corpo real, gear, pose de arma e micro-look
-import { resolveIdentityLook, poolBodyForIdentity, identityForBot, dressHumanoid, applyHumanoidCosmeticTier } from './humanoidCosmetics3d.js'; // Fase 60 — identidade humana dos 33 avatares
+import { resolveIdentityLook, poolBodyForIdentity, identityForBot, dressHumanoid, applyHumanoidCosmeticTier } from './humanoidCosmetics3d.js'; // 32 identidades jogáveis + lookup legado
 import { tickMythicWeapons, unregisterMythic, MYTHIC_SKIN, MYTHIC_SKINS, mythicSkinFor } from './attachments3d.js'; // Fase 30/32 — anexos + míticas por arma
 import { createCharacterLOD, buildOperativeProxy, buildOperativeSilhouette, createFrustumGate } from './lod3d.js';
 import { deathFall } from './entities3d.js';
@@ -45,6 +45,8 @@ import { TrainIntro } from './trainIntro.js';
 import { TrainRide } from './trainRide3d.js';
 // Comboio de caminhões de guerra do Zu (Ckesalth/Arukheea): viagem na carroceria aberta
 import { ConvoyRide } from './convoyRide3d.js';
+import { LandingRide } from './landingRide3d.js';
+import { ZU_LANDING, LANDING_RADIO, LANDING_NAME, landingDoorWindowOpen } from '../shared/zuLanding.js';
 import { ZU_CONVOY, convoyRadioFor, convoyNameFor, convoyDoorWindowOpen } from '../shared/zuConvoy.js';
 import { zuCounterplayFor, zuCounterplayWindowOpen } from '../shared/zuInterior.js'; // counterplay do Zu por evento (cinto/máscara/salto)
 // F69 — ESTAÇÃO CANÔNICA DO ZU na chegada (cenário dirigido pelo pipeline de IA)
@@ -60,14 +62,19 @@ import { TACTICAL_HOTKEY } from './tacticalmap3d.js'; // Fase 40 — hotkey do m
 import { SeededRng } from '../shared/rng.js'; // Fase 18 — rng determinístico do FX de combate
 import { refreshPojStrip, refreshPatenteChip } from './pojstrip.js'; // Fase 9 (fix) — painel POJ também no modo local
 import { createDragFireGuard } from './dragFireGuard.js';
-import { dronePose, EXTRACTION, extractionZoneFor } from './extraction3d.js';
+import { dronePose, apachePose, EXTRACTION, extractionZoneFor } from './extraction3d.js';
 import { buildExtractionDrone } from './extractionDrone3d.js'; // drone militar de guincho (Lucas 2026-12-22)
+import { buildExtractionApache, APACHE_VISUAL } from './extractionApache3d.js'; // Apache de resgate de Arukheea (Lucas 2026-12-26)
+import { loadGltfModel, cloneModel, APACHE_MODEL, APACHE_TARGET_LENGTH, preloadOssadaGlbs } from './assets3d.js'; // GLB forjado do Apache (Forge #32) + preload ossadas EVA
 import { krFlagMaterial } from './krLogoFlag3d.js'; // bandeira KR oficial (#575) no pátio de extração // extração por drones: pose pura do canal // arrasto-disparo — arrastar p/ olhar não vira rajada (desktop)
 import { createPostureButton, postureInput, weaponSlotForTap, interactPromptText, POSTURE_LABEL } from './touchControls3d.js'; // comandos mobile estilo FreeFire
 import { populateBootSelectors, bindBootEntry, showBootError, setBootStatus } from './boot3d.js'; // boot vivo: seletores/botões antes do mundo (2026-12-15)
 import { createHaptics, createMarshalVoice, loadHapticsEnabled } from './immersion3d.js'; // imersão: vibração tiro/dano + voz do Marechal no desembarque
 import { createFlashlight, FLASHLIGHT_HOTKEY } from './flashlight3d.js'; // lanterna do Packbag: feixe triangular (Lucas 2026-12-18)
 import { showLiveActionEntry } from './liveActionEntry3d.js'; // entrada live action por mundo (Lucas 2026-12-19): cena padrão sem o jogador, bonecos do Zu fora da vitrine
+
+const PLAYABLE_OPERATIVE_CATALOG = Object.freeze(operativeCatalog.filter((operative) => operative.selectable !== false));
+const BOOT_OPERATIVE_OPTIONS = Object.freeze([...PLAYABLE_OPERATIVE_CATALOG, ...officerCatalogEntries()]);
 
 const SIM_DT = 1 / 30;
 const VEST_COLORS = VEST_COLORS_FALLBACK;
@@ -81,8 +88,8 @@ export class Game3D {
     // Boot vivo: se o jogador trocou o operativo enquanto o mundo
     // carregava (seletor já populado pelo bootstrap), a escolha vale.
     const bootOperativeId = document.querySelector('#operativeSelect')?.value;
-    this.selectedOperative = [...operativeCatalog, ...officerCatalogEntries()]
-      .find((operative) => operative.id === bootOperativeId) ?? operativeCatalog[0];
+    this.selectedOperative = BOOT_OPERATIVE_OPTIONS
+      .find((operative) => operative.id === bootOperativeId) ?? PLAYABLE_OPERATIVE_CATALOG[0];
     // Fase 7 — modo squad (DBNO/revive) via ?squad=1; LOD mobile via ?q=low|medium|high
     // Fase 10 — prévia offline dos Oficiais de Classe Especial via ?officers=1
     const urlParams = new URLSearchParams(location.search);
@@ -161,7 +168,7 @@ export class Game3D {
     this.wallMeshes = new Map();      // id → mesh
     this.wallPositions = new Map();   // Fase 21 — id → última posição conhecida (decal de glooDown)
     this.parachutes = new Map();      // actorId → { chute, group }
-    this.extractionDrones = new Map(); // actorId → grupo do drone de extração
+    this.extractionDrones = new Map(); // actorId → veículo de extração (drone ou Apache, por zone.vehicle)
     this.extractionPad = null;         // visual do pátio (disco + feixe) da fase
     this.doorBrokenFx = new Set();    // Fase 25 — portas já com FX de quebra tocado
     this.shake = 0;                   // tremor de câmera (explosões)
@@ -213,6 +220,18 @@ export class Game3D {
     const unlockAudio = createFirstGestureAudioUnlock(this.audio);
     document.addEventListener('pointerdown', unlockAudio, { once: true });
     document.addEventListener('keydown', unlockAudio, { once: true });
+    // Música dos painéis (Lucas, 2026-12-25, #526): QG = Voices Through
+    // Stone; Bankhaaos/Guildas = Ledger of Fire (precedência do painel
+    // específico). O platformEntry (chunk leve) anuncia a troca por evento
+    // e guarda o slot pendente; aqui o motor toca — nunca sequestrando a
+    // partida já iniciada. Sem gesto ainda, o slot fica pendente e o
+    // primeiro gesto retoma ele (não o lobby).
+    const playPanelMusic = (slot) => {
+      if (this.sim?.started) return;
+      if (slot === 'qg' || slot === 'bankhaaos' || slot === 'guildas') this.audio.playMusic(slot);
+    };
+    window.addEventListener('kr:qg-panel-music', (ev) => playPanelMusic(ev?.detail?.slot));
+    if (window.__krQgMusicSlot) playPanelMusic(window.__krQgMusicSlot);
     // Task 61 — look/aim touch: o pad direito entrega Δpixels; aqui vira yaw/pitch
     // com a MESMA convenção, sensibilidade e clamp do mousemove (initInput) —
     // incluindo a razão de ADS (~0.52×) e a sensibilidade do painel KR_GFX.
@@ -552,6 +571,9 @@ export class Game3D {
   }
 
   initWorld() {
+    // Ossadas EVA: preload antes do buildScene p/ o GLB pousar junto do
+    // dressing, sem fallback procedural prolongado no G100.
+    if (this.scenario.id === 'Arukheea') preloadOssadaGlbs();
     const { scene, sun } = buildScene(this.seed, this.scenario.id, this.renderer, this.quality); // cenário + envmap PBR (renderer)
     // T71 — o CHÃO é gameplay: nunca culled (esfera gigante já protege; tag cinta-e-cintas)
     scene.traverse((o) => { if (o.isMesh && o.name === 'terrain') propagateNoCull(o); });
@@ -643,7 +665,7 @@ export class Game3D {
     // online, onde o construtor roda sem o bootstrap local.
     populateBootSelectors({
       scenarios: SCENARIOS,
-      operatives: [...operativeCatalog, ...officerCatalogEntries()],
+      operatives: BOOT_OPERATIVE_OPTIONS,
       scenarioId: this.scenario.id,
       selectedOperativeId: this.selectedOperative.id,
       onScenarioChange: (value) => {
@@ -652,7 +674,7 @@ export class Game3D {
         location.assign(url);
       },
     });
-    this.#selectableOperatives = [...operativeCatalog, ...officerCatalogEntries()];
+    this.#selectableOperatives = BOOT_OPERATIVE_OPTIONS;
     const selectionStatus = document.querySelector('#contentSelectionStatus');
     if (selectionStatus) selectionStatus.textContent = 'Aplicado no modo local. A habilidade individual é acionada com Q; o modo online ainda não a sincroniza.';
     // Fase 56 — vitrine de avatares GLB no menu (rigs reais, animação ao vivo)
@@ -711,7 +733,7 @@ export class Game3D {
   // (jogáveis — online o servidor valida contra o plano do POJ; a insígnia é
   // única por partida). Opções montadas pelo boot vivo (boot3d.js), ★ dourada.
   #findSelectable(id) {
-    return (this.#selectableOperatives ?? [...operativeCatalog, ...officerCatalogEntries()]).find((o) => o.id === id) ?? null;
+    return (this.#selectableOperatives ?? BOOT_OPERATIVE_OPTIONS).find((o) => o.id === id) ?? null;
   }
 
   renderOperativeCard(operative) {
@@ -1057,8 +1079,8 @@ export class Game3D {
     // explícita; ?avatar=legacy|off|0|none → corpo procedural antigo (escape
     // hatch); QUALQUER falha de load/rig → procedural assume (doutrina hero3d).
     // Fase 60 — o corpo agora é CORRETO POR SEXO DA IDENTIDADE (SK_Gwen →
-    // rigs femininos) e recebe a VESTIMENTA/ACESSÓRIOS do catálogo dos 33
-    // (headgear, colete, mochila, ombreiras e faixa de facção nos bones).
+    // rigs femininos) e recebe VESTIMENTA/ACESSÓRIOS dos 33 looks do catálogo
+    // (32 jogáveis + TALON legado; headgear, colete, mochila e facção nos bones).
     this.humanoidPlayer = null;
     if (this.humanoidDisabled) { this.#setProceduralBodyVisible(true); return; }
     const g = this.playerOp?.group;
@@ -1088,8 +1110,8 @@ export class Game3D {
   async #attachHumanoidForBot(entry, seed) {
     if (this.humanoidDisabled || !entry?.op?.detailGroup || entry.humanoid !== undefined) return;
     entry.humanoid = null; // reserva: evita attach duplo durante o load
-    // Fase 60 — bots vestem o ROSTER CANÔNICO (33 identidades): corpo por sexo
-    // da identidade + uniforme/acessórios do catálogo; determinístico por seed.
+    // Fase 60 — bots vestem o ROSTER JOGÁVEL (32 identidades): corpo por sexo
+    // da identidade + uniforme/acessórios; TALON segue só como lookup legado.
     const identityId = identityForBot(seed);
     const look = resolveIdentityLook(identityId);
     const body = await createHumanoidBody({ avatarId: poolBodyForIdentity(identityId) });
@@ -1243,7 +1265,11 @@ export class Game3D {
     // follow-up de HUD, não desta fase.
     // Comboio — o rádio do Zu no embarque é o do comboio (spec §6), com o
     // toast do modo.
-    if (this.sim.zuIngress?.mode === 'convoy') {
+    if (this.sim.zuIngress?.mode === 'landing') {
+      this.hud.feed('ZU', LANDING_RADIO, '');
+      this.hud.viewToast('DESEMBARQUE NAVAL — EM PÉ, FRENTE PRA RAMPA · ESCUDO 15s');
+      this.hud.feed('ZU', `Transporte: ${LANDING_NAME}.`, '');
+    } else if (this.sim.zuIngress?.mode === 'convoy') {
       this.hud.feed('ZU', convoyRadioFor(this.scenario?.id), '');
       this.hud.viewToast('MODO COMBOIO — NA CARROCERIA · ESCUDO 15s');
       this.hud.feed('ZU', `Transporte: ${convoyNameFor(this.scenario?.id)} — ${resolveTrainTheme(this.scenario?.id).portal.label}.`, '');
@@ -1262,7 +1288,8 @@ export class Game3D {
     // spawn durante o transporte e chegada "de paraquedas"). O caminho
     // ONLINE já despachava (online3d.syncTrainWithServer); a viagem é SÓ
     // apresentação — regras na SSOT/autoridade.
-    if (this.sim.zuIngress?.mode === 'convoy') this.startConvoyRide();
+    if (this.sim.zuIngress?.mode === 'landing') this.startLandingRide();
+    else if (this.sim.zuIngress?.mode === 'convoy') this.startConvoyRide();
     else this.startTrainRide();
     // Música por mundo (KTD): a bordo do transporte (trem ou comboio) toca
     // a faixa do trem; no portal, a do mundo.
@@ -1292,7 +1319,7 @@ export class Game3D {
   // Task 53 — TREM OFICIAL DO ZU: câmera a bordo do vagão (protocolo completo:
   // embarque → rota → portas → chegada). Só apresentação — regras na SSOT/autoridade.
   startTrainRide(startAt = 0) {
-    if (this.sim.zuIngress?.mode === 'convoy') return; // comboio tem a sua própria apresentação
+    if (this.sim.zuIngress?.mode === 'convoy' || this.sim.zuIngress?.mode === 'landing') return; // comboio/frota têm apresentação própria
     if (this.sim.trainT === null && !this.online) return; // entrada sem trem (portal)
     try {
       const spawn = this.sim.world?.playerSpawn
@@ -1362,23 +1389,56 @@ export class Game3D {
     } catch { /* visual best-effort — o protocolo segue autoritativo */ }
   }
 
+  // Desembarque naval (Arukheea): câmera de primeira pessoa em pé na
+  // lancha 0 entre os 9, frota de 10 lanchas encalhando em leque.
+  // Ocupa o slot convoyRide (mesma interface de ride) + alias landingRide.
+  startLandingRide(startAt = 0) {
+    const mode = this.online ? (this._zuTrainView?.mode ?? this.sim.zuIngress?.mode) : this.sim.zuIngress?.mode;
+    if (mode !== 'landing' && this.sim.zuIngress?.mode !== 'landing') return;
+    if (this.sim.trainT === null && !this.online) return;
+    try {
+      const spawn = this.sim.world?.playerSpawn
+        ?? getWorldLayoutForTrain(this.seed, this.scenario?.id ?? 'Arukheea').playerSpawn;
+      const route = this.sim.trainRoutePts ?? trainRoute(spawn, seedHashOf(this.seed));
+      this.landingRide = new LandingRide({
+        scene: this.scene,
+        route,
+        startAt,
+        worldId: this.scenario?.id ?? 'Arukheea',
+        theme: resolveTrainTheme(this.scenario?.id ?? 'Arukheea'),
+        audio: this.audio,
+        operativeCount: this.online ? ZU_LANDING.CRAFT_CAPACITY : (1 + (this.sim?.bots?.length ?? 0)),
+        zuEvent: this.online ? (this._zuTrainView?.zuEvent ?? null) : (this.sim?.zuEvent ?? null),
+        jumpSafeRadius: this.sim?.jumpSafeRadius ?? 365,
+        ringFinal: this.scenario?.ringFinal ?? null,
+        onDone: (reason) => this.#endConvoyRide(reason),
+        onPhase: (phase) => this.#onTrainPhase(phase),
+      });
+      this.convoyRide = this.landingRide;
+    } catch { /* visual best-effort — o protocolo segue autoritativo */ }
+  }
+
   // Modo de entrada do transporte: 'train' (CIGKV), 'convoy' (Ckesalth/
   // Arukheea) ou 'portal' (Barburhen/Priadus). Online, a vista autoritativa
   // da sala vence (o snapshot carrega o modo); offline, a sim local.
   #isConvoyMode() {
     return (this._zuTrainView?.mode ?? this.sim?.zuIngress?.mode) === 'convoy';
   }
+  #isLandingMode() {
+    return (this._zuTrainView?.mode ?? this.sim?.zuIngress?.mode) === 'landing';
+  }
 
   // Task 53/68 — fases do protocolo no HUD/rádio ZU (a bordo).
   #onTrainPhase(phase) {
     const convoy = this.sim.zuIngress?.mode === 'convoy';
-    if (phase === 'embarque') this.hud.feed('ZU', convoy ? 'EMBARQUE — todos os operativos na carroceria. Muretas fechadas. X = POV interior do seu lugar.' : 'EMBARQUE — todos os operativos a bordo. Portas fechando. X = POV interior do seu lugar.', 'warn');
+    const landing = this.sim.zuIngress?.mode === 'landing';
+    if (phase === 'embarque') this.hud.feed('ZU', landing ? 'EMBARQUE — em pé na lancha, de frente pra rampa. Borda fechada. X alterna primeira pessoa/cinema.' : convoy ? 'EMBARQUE — todos os operativos na carroceria. Muretas fechadas. X = POV interior do seu lugar.' : 'EMBARQUE — todos os operativos a bordo. Portas fechando. X = POV interior do seu lugar.', 'warn');
     else if (phase === 'em_rota') {
-      this.hud.setMatchStatus(convoy ? 'COMBOIO EM ROTA // MURETAS FECHADAS' : 'TREM EM ROTA // PORTAS FECHADAS');
-      this.hud.feed('ZU', convoy ? 'Em rota ao ponto de desembarque — ataques liberados apenas 15 s APÓS a chegada.' : 'Em rota à estação do mundo — ataques liberados apenas 15 s APÓS a chegada.', 'warn');
+      this.hud.setMatchStatus(landing ? 'FROTA EM ROTA // BORDA FECHADA' : convoy ? 'COMBOIO EM ROTA // MURETAS FECHADAS' : 'TREM EM ROTA // PORTAS FECHADAS');
+      this.hud.feed('ZU', landing ? 'Frota rumo à praia, ondas gigantes atrás — ataques liberados apenas 15 s APÓS o encalhe.' : convoy ? 'Em rota ao ponto de desembarque — ataques liberados apenas 15 s APÓS a chegada.' : 'Em rota à estação do mundo — ataques liberados apenas 15 s APÓS a chegada.', 'warn');
     } else if (phase === 'portas') {
-      this.hud.setMatchStatus(convoy ? 'MURETA ABERTA // ESPAÇO = SALTO DA CARROCERIA' : 'PORTAS ABERTAS // ESPAÇO = SALTO CONTROLADO');
-      this.hud.feed('ZU', convoy ? 'MURETA ABERTA — ESPAÇO salta da carroceria ANTES do caminhão parar: SALTO CONTROLADO com prevenção de acidentes (capotamento, colisão, atropelamento, queda) + escudo de 15 s.' : 'PORTAS ABERTAS — ESPAÇO salta ANTES do vagão parar: SALTO CONTROLADO com prevenção de acidentes (batida, descarrilamento, incêndio, colisão) + escudo de 15 s.', 'warn');
+      this.hud.setMatchStatus(landing ? 'BORDA LIVRE // ESPAÇO = SALTO PRA ÁGUA RASA' : convoy ? 'MURETA ABERTA // ESPAÇO = SALTO DA CARROCERIA' : 'PORTAS ABERTAS // ESPAÇO = SALTO CONTROLADO');
+      this.hud.feed('ZU', landing ? 'BORDA LIVRE — ESPAÇO salta da lancha ANTES do encalhe: água rasa, vadeio até a areia, sem dano + escudo de 15 s. Quem ficar desembarca pela rampa: Go Go Go... Run.' : convoy ? 'MURETA ABERTA — ESPAÇO salta da carroceria ANTES do caminhão parar: SALTO CONTROLADO com prevenção de acidentes (capotamento, colisão, atropelamento, queda) + escudo de 15 s.' : 'PORTAS ABERTAS — ESPAÇO salta ANTES do vagão parar: SALTO CONTROLADO com prevenção de acidentes (batida, descarrilamento, incêndio, colisão) + escudo de 15 s.', 'warn');
     }
   }
 
@@ -1390,6 +1450,7 @@ export class Game3D {
     if (!p?.trainOnboard || this.ended) return;
     if (this.online) { this.net?.sendDoorJump?.(); return; }
     const convoy = this.sim.zuIngress?.mode === 'convoy';
+    const landing = this.sim.zuIngress?.mode === 'landing';
     if (this.sim.doorJump?.()) {
       // BUG 2 — ao pousar do salto controlado o olhar vira PARA O CENTRO:
       // a pose yaw da sim é sobrescrita por input.yaw no próximo step e o
@@ -1401,9 +1462,9 @@ export class Game3D {
       this._landingYawApplied = true;
       this.audio?.wind?.(true, 0.2);
       this.#marshalGo(); // saltou: ordem do Marechal no desembarque
-      this.hud.feed('ZU', convoy ? 'SALTO CONTROLADO — antes da parada do caminhão. Acidentes prevenidos: capotamento, colisão, atropelamento, queda. Escudo de pouso: 15 s.' : 'SALTO CONTROLADO — antes da parada do vagão. Acidentes prevenidos: batida, descarrilamento, incêndio, colisão. Escudo de pouso: 15 s.', 'warn');
+      this.hud.feed('ZU', landing ? 'SALTO PRA ÁGUA RASA — vadeie até a areia. Acidentes prevenidos: afogamento, colisão, atropelamento, queda. Escudo de pouso: 15 s.' : convoy ? 'SALTO CONTROLADO — antes da parada do caminhão. Acidentes prevenidos: capotamento, colisão, atropelamento, queda. Escudo de pouso: 15 s.' : 'SALTO CONTROLADO — antes da parada do vagão. Acidentes prevenidos: batida, descarrilamento, incêndio, colisão. Escudo de pouso: 15 s.', 'warn');
     } else {
-      this.hud.feed('ZU', convoy ? 'MURETA TRANCADA — o intertravamento impede salto com o comboio em rota fechada (prevenção de acidentes).' : 'PORTAS TRANCADAS — o intertravamento impede salto com o trem em rota fechada (prevenção de acidentes).', 'bad');
+      this.hud.feed('ZU', landing ? 'BORDA FECHADA — salto só com a borda livre, antes do encalhe.' : convoy ? 'MURETA TRANCADA — o intertravamento impede salto com o comboio em rota fechada (prevenção de acidentes).' : 'PORTAS TRANCADAS — o intertravamento impede salto com o trem em rota fechada (prevenção de acidentes).', 'bad');
     }
   }
 
@@ -1427,7 +1488,7 @@ export class Game3D {
   #endConvoyRide(reason) {
     if (!this.convoyRide) return;
     if (reason === 'arrived') {
-      this.hud.feed('ZU', 'COMBOIO PARADO — aguarde a parada do SEU caminhão (chegada a cada 5 s) para o desembarque em solo aberto.', 'warn');
+      this.hud.feed('ZU', this.sim.zuIngress?.mode === 'landing' ? 'RAMPA BAIXADA — Go Go Go... Run! Desembarque na areia, escudo de 15 s.' : 'COMBOIO PARADO — aguarde a parada do SEU caminhão (chegada a cada 5 s) para o desembarque em solo aberto.', 'warn');
       // Música por mundo (KTD): comboio parou — a faixa do mundo assume
       // (mesma regra da chegada do trem em #endTrainRide; sem isto, quem
       // vai até o fim da viagem no comboio fica com a faixa do trem em
@@ -1469,7 +1530,7 @@ export class Game3D {
         || (cp.action === 'mask' && (this.sim.player?.zuGasMask || this._zuTrainView?.zuGasMask));
       if (!done && cp.action !== 'jump' && zuCounterplayWindowOpen(ev, cp.action, elapsedMs)) show = cp;
       else if (cp.action === 'jump' && elapsedMs >= ev.warnAtMs
-        && (this.#isConvoyMode() ? convoyDoorWindowOpen(elapsedMs) : doorWindowOpen(elapsedMs))) show = cp;
+        && (this.#isLandingMode() ? landingDoorWindowOpen(elapsedMs) : this.#isConvoyMode() ? convoyDoorWindowOpen(elapsedMs) : doorWindowOpen(elapsedMs))) show = cp;
     }
     if (!show) { this.zuCounterplayPrompt?.remove?.(); this.zuCounterplayPrompt = null; this._zuPromptAction = null; return; }
     if (!this.zuCounterplayPrompt) {
@@ -1496,6 +1557,7 @@ export class Game3D {
     // Comboio: o HUD fala a língua do veículo — CAMINHÃO n/5 + ESCUDO
     // COMBOIO (o trem fala VAGÃO n/10 + ESCUDO ZU; o portal, sem veículo).
     const convoy = this.online ? (this._zuTrainView?.mode === 'convoy') : (this.sim.zuIngress?.mode === 'convoy');
+    const landing = this.online ? (this._zuTrainView?.mode === 'landing') : (this.sim.zuIngress?.mode === 'landing');
     // Reteste 09-12 — o escudo do portal NUNCA aparecia no HUD: o ramo do
     // escudo vivia abaixo do gate `if (!info) return`, e `info` só existe
     // quando há trem (trainT não-nulo). No portal o escudo mecânico existe
@@ -1514,9 +1576,11 @@ export class Game3D {
       const pl = this.sim.player;
       outside = Math.hypot(pl.x - this.sim.ring.x, pl.z - this.sim.ring.z) > this.sim.ring.radius;
     }
-    const shieldTxt = convoy
-      ? shieldStatusText({ shieldS, wagonOf, outside, wagons: ZU_CONVOY.TRUCKS, vehicleWord: 'CAMINHÃO', shieldWord: 'ESCUDO COMBOIO' })
-      : shieldStatusText({ shieldS, wagonOf, outside, wagons: ZU_TRAIN.WAGONS });
+    const shieldTxt = landing
+      ? shieldStatusText({ shieldS, wagonOf, outside, wagons: ZU_LANDING.CRAFT, vehicleWord: 'LANCHA', shieldWord: 'ESCUDO DESEMBARQUE' })
+      : convoy
+        ? shieldStatusText({ shieldS, wagonOf, outside, wagons: ZU_CONVOY.TRUCKS, vehicleWord: 'CAMINHÃO', shieldWord: 'ESCUDO COMBOIO' })
+        : shieldStatusText({ shieldS, wagonOf, outside, wagons: ZU_TRAIN.WAGONS });
     if (shieldTxt) { this._shieldShown = true; this.hud.setMatchStatus(shieldTxt); return; }
     const info = this.online
       ? this._zuTrainView ?? null
@@ -1540,7 +1604,7 @@ export class Game3D {
       return;
     }
     const wagonTag = wagonOf !== null && wagonOf !== undefined
-      ? (convoy ? `CAMINHÃO ${Number(wagonOf) + 1}/${ZU_CONVOY.TRUCKS}` : `VAGÃO ${Number(wagonOf) + 1}/${ZU_TRAIN.WAGONS}`)
+      ? (landing ? `LANCHA ${Number(wagonOf) + 1}/${ZU_LANDING.CRAFT}` : convoy ? `CAMINHÃO ${Number(wagonOf) + 1}/${ZU_CONVOY.TRUCKS}` : `VAGÃO ${Number(wagonOf) + 1}/${ZU_TRAIN.WAGONS}`)
       : null;
     // Fase 9a — EVENTO DO ZU ativo a bordo tem prioridade no status (o aviso
     // fica legível durante o incidente, sem ser sobrescrito a cada frame).
@@ -1561,8 +1625,10 @@ export class Game3D {
     }
     if (info.phase === 'grace') {
       const s = Math.ceil(info.combatLockedRemainingS ?? 0);
-      // Veredito 2026-12-14: em solo o vagão sai do status (só a bordo).
-      this.hud.setMatchStatus(`GRACE ZU // COMBATE EM ${s}s${info.playerOnboard && wagonTag ? ' // ' + wagonTag : ''}`);
+      // Lucas 2026-12-26: protocolo 15 s em TODOS os mundos — não ataca
+      // nem é atacado; proa/porta abre → contagem pro início do Ring.
+      if (landing) this.hud.setMatchStatus(`PROA ABERTA // PROTOCOLO 15S SEM ATAQUE // RING EM ${s}s`);
+      else this.hud.setMatchStatus(`PROTOCOLO 15S SEM ATAQUE // RING EM ${s}s`);
     } else if (info.phase === 'combate' && !this._combatStatusSet) {
       this._combatStatusSet = true;
       this.hud.setMatchStatus('COMBATE LIVRE // RING');
@@ -1932,10 +1998,11 @@ export class Game3D {
     }
   }
 
-  // Extração por drones (Lucas 2026-12-18): pátio no último círculo da
-  // Safe Zone (disco + anel + feixe de luz na cor do mundo) e um drone
-  // leve por operativo em canal — desce, engata e sobe com ele (dronePose
-  // pura). Poucos meshes, sem textura: Low leve.
+  // Extração (Lucas 2026-12-18; Apache em Arukheea 2026-12-26): pátio no
+  // último círculo da Safe Zone (disco + anel + feixe de luz na cor do
+  // mundo) e um veículo por operativo em canal — drone nos outros mundos,
+  // Apache forjado em Arukheea (zone.vehicle, SSOT em extraction3d) —
+  // desce, engata no guincho e sobe com ele (pose pura por veículo).
   syncExtraction() {
     const ext = this.sim.extraction;
     // A bandeira KR é marco permanente do pátio (Lucas: "quero uma bandeira
@@ -1998,40 +2065,91 @@ export class Game3D {
       this.audio?.droneRotor?.({ on: false });
       return;
     }
+    // Veículo lido da zona (SSOT): Arukheea = Apache, demais = drone.
+    // Em Arukheea o canal NUNCA instancia drone; nos outros mundos o
+    // Apache nunca aparece. Regra/canal idênticos nos dois veículos.
+    const vehicle = zone.vehicle ?? extractionZoneFor(this.scenario).vehicle;
+    if (vehicle === 'apache' && !this._apacheGlbPromise) {
+      // Pré-carrega o GLB quando a fase abre (janela de 150 s cobre o
+      // pouso); o canal nunca espera asset — fallback procedural entra
+      // na hora e o clone substitui quando pousar. Falha = fallback fica.
+      this._apacheGlbPromise = loadGltfModel(APACHE_MODEL).then((model) => {
+        this._apacheGlbModel = model ?? null;
+        if (model) {
+          for (const e of this.extractionDrones.values()) {
+            if (e.vehicle === 'apache') e.applyGlbModel(cloneModel(model), APACHE_TARGET_LENGTH);
+          }
+        }
+        return model;
+      }).catch(() => null);
+    }
     const actors = [this.sim.player, ...(this.sim.bots ?? [])];
+    const channeling = actors.filter((a) => a && a.extractT > 0 && !a.extractedOut);
+    // Teto de Apaches visíveis simultâneos (G100): os mais próximos do
+    // jogador mostram a aeronave; além do teto, cabo/cinta/downwash
+    // seguem e o canal não muda. Drone não tem teto (leve).
+    let visibleIds = null;
+    if (vehicle === 'apache') {
+      const cap = this.quality === 'low' ? APACHE_VISUAL.maxVisibleLow : APACHE_VISUAL.maxVisible;
+      const px = this.sim.player?.x ?? 0, pz = this.sim.player?.z ?? 0;
+      visibleIds = new Set([...channeling]
+        .sort((m, n) => Math.hypot(m.x - px, m.z - pz) - Math.hypot(n.x - px, n.z - pz))
+        .slice(0, cap).map((a) => a.id));
+    }
     const seen = new Set();
     const tNow = performance.now() / 1000;
     const dtFrame = Math.min(0.05, Math.max(0.001, tNow - (this._droneT ?? tNow)));
     this._droneT = tNow;
-    let nearest = null; // drone mais próximo do ouvinte p/ o som de rotor
-    for (const a of actors) {
-      if (!a || !(a.extractT > 0) || a.extractedOut) continue;
+    let nearest = null; // veículo mais próximo do ouvinte p/ o som de rotor
+    for (const a of channeling) {
       seen.add(a.id);
       let entry = this.extractionDrones.get(a.id);
+      if (entry && entry.vehicle !== vehicle) {
+        this.scene.remove(entry.group);
+        this.extractionDrones.delete(a.id);
+        entry = null;
+      }
       if (!entry) {
-        entry = buildExtractionDrone(THREE, {
-          accent: '#e86a17', // laranja SAR — não a cor neon do mundo
-          low: this.quality === 'low',
-        });
+        entry = vehicle === 'apache'
+          ? buildExtractionApache(THREE, { low: this.quality === 'low' })
+          : buildExtractionDrone(THREE, {
+            accent: '#e86a17', // laranja SAR — não a cor neon do mundo
+            low: this.quality === 'low',
+          });
+        entry.vehicle = vehicle;
+        if (vehicle === 'apache' && this._apacheGlbModel) {
+          entry.applyGlbModel(cloneModel(this._apacheGlbModel), APACHE_TARGET_LENGTH);
+        }
         propagateNoCull(entry.group);
         this.scene.add(entry.group);
         this.extractionDrones.set(a.id, entry);
       }
-      const pose = dronePose((a.extractT ?? 0) / EXTRACTION.channelSeconds);
+      if (vehicle === 'apache') entry.setAircraftVisible(visibleIds.has(a.id));
+      const progress = (a.extractT ?? 0) / EXTRACTION.channelSeconds;
+      const pose = vehicle === 'apache' ? apachePose(progress) : dronePose(progress);
       const drone = entry.group;
       // Paira sobre o operativo com correção de posição (balanço pequeno),
       // nariz na direção dele e inclinação de frenagem/correção — NUNCA
       // girando no próprio eixo como disco voador (veredito 2026-12-22).
-      drone.position.set(a.x + pose.swayX * 0.35, (a.y ?? 0) + pose.droneY, a.z + pose.swayZ * 0.35);
-      drone.rotation.set(pose.tiltX, (a.yaw ?? 0) + Math.PI, pose.tiltZ);
-      entry.update(pose, tNow, dtFrame);
+      // Apache (frente +Z): na saída acelera pra frente subindo (forward);
+      // drone (nariz -Z): yaw+PI. Sem colisor em voo nos dois casos.
+      const yaw = a.yaw ?? 0;
+      const fwd = pose.forward ?? 0;
+      drone.position.set(
+        a.x + pose.swayX * 0.35 + Math.sin(yaw) * fwd,
+        (a.y ?? 0) + (pose.vehicleY ?? pose.droneY),
+        a.z + pose.swayZ * 0.35 + Math.cos(yaw) * fwd,
+      );
+      drone.rotation.set(pose.tiltX, vehicle === 'apache' ? yaw : yaw + Math.PI, pose.tiltZ);
+      entry.update(fwd ? { ...pose, hookBack: fwd * 0.08 } : pose, tNow, dtFrame);
       // Operativo: pendurado na cinta com balanço atrasado e peso; braços
       // erguidos segurando a cinta, pernas soltas balançando.
       const op = a.id === 'player' || a === this.sim.player ? this.playerOp : this.botOps.get(a.id)?.op;
       if (op?.group && pose.harnessK > 0) {
         op.group.position.y = (a.y ?? 0) + pose.actorLift;
-        op.group.position.x = a.x + pose.actorSwayX;
-        op.group.position.z = a.z + pose.actorSwayZ;
+        // na saída do Apache o operativo vai junto, atrasando 8% (pêndulo)
+        op.group.position.x = a.x + pose.actorSwayX + Math.sin(yaw) * fwd * 0.92;
+        op.group.position.z = a.z + pose.actorSwayZ + Math.cos(yaw) * fwd * 0.92;
         op.group.rotation.z = pose.actorSwayX * 0.16;
         op.group.rotation.x = -pose.actorSwayZ * 0.12;
         const parts = op.parts;
@@ -2056,18 +2174,19 @@ export class Game3D {
       const dist = cam ? Math.hypot(drone.position.x - cam.x, drone.position.y - cam.y, drone.position.z - cam.z) : 0;
       if (!nearest || dist < nearest.dist) {
         // pan pela projeção no eixo direito do ouvinte (yaw do jogador)
-        const yaw = this.sim.player?.yaw ?? 0;
+        const pyaw = this.sim.player?.yaw ?? 0;
         const dx = drone.position.x - (this.sim.player?.x ?? 0);
         const dz = drone.position.z - (this.sim.player?.z ?? 0);
-        const pan = Math.max(-1, Math.min(1, (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(8, dist)));
+        const pan = Math.max(-1, Math.min(1, (dx * Math.cos(pyaw) - dz * Math.sin(pyaw)) / Math.max(8, dist)));
         nearest = { dist, pan, load: pose.rotor };
       }
     }
     for (const [id, d] of this.extractionDrones) {
       if (!seen.has(id)) { this.scene.remove(d.group ?? d); this.extractionDrones.delete(id); }
     }
-    // Som de rotor ancorado no drone real mais próximo (distância/pan/carga).
-    if (nearest) this.audio?.droneRotor?.({ on: true, distance: nearest.dist, pan: nearest.pan, load: nearest.load });
+    // Som de rotor ancorado no veículo real mais próximo (distância/pan/
+    // carga/veículo — Apache pesado e longe, drone leve e perto).
+    if (nearest) this.audio?.droneRotor?.({ on: true, distance: nearest.dist, pan: nearest.pan, load: nearest.load, vehicle });
     else this.audio?.droneRotor?.({ on: false });
   }
 
@@ -2543,6 +2662,7 @@ export class Game3D {
       this.convoyRide.departStep(dt);
       if (this.convoyRide.gone()) {
         this.convoyRide.dispose();
+        if (this.landingRide === this.convoyRide) this.landingRide = null;
         this.convoyRide = null;
       }
     }
@@ -3610,9 +3730,9 @@ const spectateRoom = query.get('spectate'); // Fase 13/14 — espectador remoto 
 const scenarioId = resolveScenario(query.get('scenario') || 'CIGKV').id;
 populateBootSelectors({
   scenarios: SCENARIOS,
-  operatives: [...operativeCatalog, ...officerCatalogEntries()],
+  operatives: BOOT_OPERATIVE_OPTIONS,
   scenarioId,
-  selectedOperativeId: operativeCatalog[0].id,
+  selectedOperativeId: PLAYABLE_OPERATIVE_CATALOG[0].id,
   onScenarioChange: (value) => {
     const url = new URL(location.href);
     url.searchParams.set('scenario', value);

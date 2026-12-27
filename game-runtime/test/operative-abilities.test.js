@@ -5,7 +5,9 @@ import { KhaaosSim3D, DEFAULT_INPUT } from '../src/game3d/sim3d.js';
 import { OPERATIVE_ABILITIES, getOperativeAbility } from '../src/game3d/operativeAbilities.js';
 import { disembarcarSim } from './helpers/zuProtocolo.js'; // Task 53 — fixture do protocolo do trem
 
-const roster = JSON.parse(readFileSync(new URL('../../Content/Avatars/avatar_catalog.json', import.meta.url), 'utf8'));
+const allCatalogAssets = JSON.parse(readFileSync(new URL('../../Content/Avatars/avatar_catalog.json', import.meta.url), 'utf8'));
+const roster = allCatalogAssets.filter((operative) => operative.selectable !== false);
+const legacyAssets = allCatalogAssets.filter((operative) => operative.selectable === false);
 const createSim = (options = {}) => new KhaaosSim3D({ airdrop: false, ...options });
 const activate = (sim, operativeId) => {
   sim.player.operativeId = operativeId;
@@ -16,17 +18,16 @@ const activate = (sim, operativeId) => {
   return sim.consumeEvents().find((event) => event.type === 'ability');
 };
 
-test('existe uma habilidade definida e identificável para cada operativo do catálogo', () => {
-  // Fase 26 — catálogo com 17 operativos: os 16 canônicos + TALON (Hacker &
-  // Urban Runner). As 3 insígnias OCE estendem a tabela além do catálogo.
-  // Lote 4 — +16 não-militares (milícias MIL-01..08 + gangues GNG-01..08) = 33;
-  // habilidades irregulares reaproveitam os mesmos efeitos autoritativos.
-  assert.equal(roster.length, 33);
+test('habilidades cobrem os 32 avatares jogáveis; TALON permanece apenas no lookup legado', () => {
+  assert.equal(roster.length, 32);
+  assert.equal(allCatalogAssets.length, 33, 'asset catalog preserva o registro legado');
+  assert.deepEqual(legacyAssets.map((operative) => operative.id), ['OP_MALE_TALON']);
   const oceIds = ['OCE_01', 'OCE_02', 'OCE_03'];
   const abilityIds = Object.keys(OPERATIVE_ABILITIES);
   for (const id of oceIds) assert.ok(abilityIds.includes(id), `${id} presente na tabela de habilidades`);
-  assert.deepEqual(abilityIds.filter((id) => !oceIds.includes(id)).sort(), roster.map((operative) => operative.id).sort());
-  for (const operative of [...roster, ...oceIds.map((id) => ({ id }))]) {
+  assert.deepEqual(abilityIds.filter((id) => !oceIds.includes(id)).sort(), allCatalogAssets.map((operative) => operative.id).sort(),
+    'o mapa ainda reconhece todos os assets, inclusive TALON, para compatibilidade');
+  for (const operative of [...roster, ...legacyAssets, ...oceIds.map((id) => ({ id }))]) {
     const ability = getOperativeAbility(operative.id);
     assert.equal(ability.operativeId, operative.id);
     assert.ok(ability.name && ability.description);
@@ -35,7 +36,7 @@ test('existe uma habilidade definida e identificável para cada operativo do cat
   }
 });
 
-test('cada um dos 33 operativos do catálogo ativa sua habilidade correspondente no simulador', () => {
+test('cada um dos 32 avatares jogáveis ativa sua habilidade correspondente no simulador', () => {
   for (const operative of roster) {
     const sim = createSim({ seed: `ABILITY-${operative.id}`, botCount: 0 });
     sim.player.life = 50;

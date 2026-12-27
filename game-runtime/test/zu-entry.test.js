@@ -8,10 +8,10 @@ test('ZU entry: CIGKV starts grounded and emits synchronized train ingress', () 
   const sim = new KhaaosSim3D({ seed: 'ZU-ENTRY-1', botCount: 2 });
   sim.start('belt');
   const ingress = sim.events.find((event) => event.type === 'zuIngress');
-  assert.equal(sim.entryProtocol, 'zu_train_v1');
+  assert.equal(sim.entryProtocol, 'ZU_VEHICLE_ENTRY_V1');
   assert.equal(sim.player.dropPhase, null);
   assert.equal(sim.player.onGround, true);
-  assert.equal(ingress.protocol, 'ZU_TRAIN_V1');
+  assert.equal(ingress.protocol, 'ZU_VEHICLE_ENTRY_V1');
   assert.equal(ingress.mode, 'train');
   assert.equal(ingress.durationMs, 3400);
 });
@@ -20,11 +20,11 @@ test('ZU entry online: CIGKV emits authoritative train clock and no airborne act
   const room = new MatchRoom3D({ id: 'zu-entry-room', seed: 'ZU-ENTRY-2', capacity: 2, botFill: 1 });
   room.addPlayer('human');
   assert.equal(room.start('human', 'belt'), true);
-  assert.equal(room.entryProtocol, 'zu_train_v1');
+  assert.equal(room.entryProtocol, 'ZU_VEHICLE_ENTRY_V1');
   const actors = [...room.humans.values(), ...room.bots];
   assert.ok(actors.every((actor) => actor.dropPhase === null && actor.onGround));
   const ingress = room.drainEvents('human').find((event) => event.type === 'zuIngress');
-  assert.equal(ingress.protocol, 'ZU_TRAIN_V1');
+  assert.equal(ingress.protocol, 'ZU_VEHICLE_ENTRY_V1');
   assert.equal(ingress.mode, 'train');
 });
 
@@ -38,8 +38,8 @@ test('ZU entry: Barburhen e Priadus entram de trem (decisão 09-12 — portal ap
     const sim = new KhaaosSim3D({ seed: 'ZU-ENTRY-4W', botCount: 0, scenarioId });
     sim.start('belt');
     const ingress = sim.events.find((event) => event.type === 'zuIngress');
-    assert.equal(sim.entryProtocol, 'zu_train_v1', `${scenarioId}: protocolo do trem`);
-    assert.equal(ingress.protocol, 'ZU_TRAIN_V1', `${scenarioId}: evento do trem`);
+    assert.equal(sim.entryProtocol, 'ZU_VEHICLE_ENTRY_V1', `${scenarioId}: protocolo do trem`);
+    assert.equal(ingress.protocol, 'ZU_VEHICLE_ENTRY_V1', `${scenarioId}: evento do trem`);
     assert.equal(ingress.mode, 'train', `${scenarioId}: modo trem`);
     assert.equal(ingress.durationMs, 3400, `${scenarioId}: duração do embarque`);
     assert.equal(sim.trainT, 0, `${scenarioId}: viagem a bordo desde o start`);
@@ -48,13 +48,13 @@ test('ZU entry: Barburhen e Priadus entram de trem (decisão 09-12 — portal ap
 
 // Comboio — Ckesalth e Arukheea deixam o portal: o esquadrão chega em 5
 // caminhões de guerra (zu_convoy_v1), com o mesmo relógio do trem.
-test('ZU entry: Ckesalth e Arukheea entram de comboio (zu_convoy_v1)', () => {
-  for (const scenarioId of ['Ckesalth', 'Arukheea']) {
+test('ZU entry: Ckesalth entra de comboio (zu_convoy_v1)', () => {
+  for (const scenarioId of ['Ckesalth']) {
     const sim = new KhaaosSim3D({ seed: 'ZU-ENTRY-CONVOY', botCount: 0, scenarioId });
     sim.start('belt');
     const ingress = sim.events.find((event) => event.type === 'zuIngress');
-    assert.equal(sim.entryProtocol, 'zu_convoy_v1', `${scenarioId}: protocolo do comboio`);
-    assert.equal(ingress.protocol, 'ZU_CONVOY_V1', `${scenarioId}: evento do comboio`);
+    assert.equal(sim.entryProtocol, 'ZU_VEHICLE_ENTRY_V1', `${scenarioId}: protocolo do comboio`);
+    assert.equal(ingress.protocol, 'ZU_VEHICLE_ENTRY_V1', `${scenarioId}: evento do comboio`);
     assert.equal(ingress.mode, 'convoy', `${scenarioId}: modo comboio`);
     assert.equal(ingress.durationMs, 3400, `${scenarioId}: embarque de 3,4 s`);
     assert.equal(ingress.trucks, 5, `${scenarioId}: 5 caminhões`);
@@ -65,13 +65,26 @@ test('ZU entry: Ckesalth e Arukheea entram de comboio (zu_convoy_v1)', () => {
   }
 });
 
+test('ZU entry: Arukheea entra de desembarque naval (zu_landing_v1, 2026-12-26)', () => {
+  const sim = new KhaaosSim3D({ seed: 'ZU-ENTRY-LANDING', botCount: 0, scenarioId: 'Arukheea' });
+  sim.start('belt');
+  const ingress = sim.events.find((event) => event.type === 'zuIngress');
+  assert.equal(ingress.mode, 'landing');
+  assert.equal(ingress.vehicle, 'landing-craft');
+  assert.equal(ingress.craft, 10);
+  assert.equal(ingress.craftCapacity, 10);
+  assert.equal(ingress.lastCraftStopMs, 35800);
+  assert.equal(sim.player.trainOnboard, true, 'jogador a bordo da lancha');
+  assert.equal(sim.player.wagon, 0, 'jogador na lancha 0');
+});
+
 test('ZU entry online: Ckesalth emite relógio autoritativo do comboio', () => {
   const room = new MatchRoom3D({ id: 'zu-entry-convoy-room', seed: 'ZU-ENTRY-CONVOY-2', capacity: 2, botFill: 1, scenarioId: 'Ckesalth' });
   room.addPlayer('human');
   assert.equal(room.start('human', 'belt'), true);
-  assert.equal(room.entryProtocol, 'zu_convoy_v1');
+  assert.equal(room.entryProtocol, 'ZU_VEHICLE_ENTRY_V1');
   const ingress = room.drainEvents('human').find((event) => event.type === 'zuIngress');
-  assert.equal(ingress.protocol, 'ZU_CONVOY_V1');
+  assert.equal(ingress.protocol, 'ZU_VEHICLE_ENTRY_V1');
   assert.equal(ingress.mode, 'convoy');
   assert.equal(ingress.trucks, 5);
   assert.equal(room.trainAnnounce.mode, 'convoy');

@@ -223,15 +223,20 @@ async function openApp(page: Page, path: string, inMatch: boolean) {
 
 test("perfil salva avatar do catálogo e exibe o mesmo ID selecionado", async ({ page }) => {
   const { operativeRequests } = await openApp(page, "/profile", false);
-  const talon = page.getByTestId("select-operative-avatar-OP_MALE_TALON");
 
-  await expect(talon).toBeVisible();
-  await expect(talon).toHaveAttribute("aria-pressed", "false");
-  await talon.click();
+  // Cap de 32 avatares jogáveis: TALON é asset legado (selectable: false)
+  // e não pode voltar ao seletor do perfil.
+  await expect(page.locator('[data-testid^="select-operative-avatar-"]')).toHaveCount(32);
+  await expect(page.getByTestId("select-operative-avatar-OP_MALE_TALON")).toHaveCount(0);
 
-  await expect(talon).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("img", { name: "Avatar de TALON" })).toHaveAttribute("src", "/avatars/male/op_male_talon.svg");
-  expect(operativeRequests).toEqual(["OP_MALE_TALON"]);
+  const breacher = page.getByTestId("select-operative-avatar-OP_MALE_BREACHER");
+  await expect(breacher).toBeVisible();
+  await expect(breacher).toHaveAttribute("aria-pressed", "false");
+  await breacher.click();
+
+  await expect(breacher).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("img", { name: "Avatar de DRAXEN KORR" })).toHaveAttribute("src", "/avatars/male/op_male_breacher.svg");
+  expect(operativeRequests).toEqual(["OP_MALE_BREACHER"]);
 });
 
 test("lobby carrega retrato realista do operativo e mantém texto de identidade", async ({ page }) => {

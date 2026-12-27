@@ -99,7 +99,7 @@ test('HUD Packbag: essenciais na tela, resto no pop-up por categoria', () => {
     'pop-up escondido quando fechado');
 });
 
-test('Packbag em partida sincronizada com o QG (Lucas 2026-12-24): seleção aparece no ring', async () => {
+test('Packbag local do QG relida pelo HUD da partida (Lucas 2026-12-24): seleção aparece no ring', async () => {
   const hud = await import('../src/game3d/hud3d.js');
   const view = hud.packbagQgLines({ items: [
     { id: 'escopeta', qty: 1 }, { id: 'rifle', qty: 1 }, { id: 'pistola', qty: 1 },
@@ -118,6 +118,8 @@ test('Packbag em partida sincronizada com o QG (Lucas 2026-12-24): seleção apa
     'slot travado/desconhecido não entra');
   // anti-deriva: ids/nomes do HUD = WARI_ARSENAL do QG
   const qg = read('../src/game3d/platformEntry3d.js');
+  assert.equal(hud.PACKBAG_QG_KEY, 'KR_WARBAG_V1', 'HUD lê a chave local gravada pelo QG');
+  assert.match(qg, /const WARBAG_KEY = 'KR_WARBAG_V1'/, 'QG grava na mesma chave local');
   for (const [id, name] of Object.entries(hud.PACKBAG_QG_ITEMS)) {
     assert.match(qg, new RegExp(`id: '${id}'[^}]*name: '${name}'`), `${id} confere com o Arsenal do QG`);
   }
@@ -166,6 +168,9 @@ test('Loadout QG consumido ao nascer: rifle slot2 faca slot3 pistola slot1', asy
   assert.equal(sim.switchSlot(3), true); assert.equal(sim.player.weapon,'faca');
   assert.equal(sim.switchSlot(1), true); assert.equal(sim.player.weapon,'g19');
   const main = read('../src/game3d/main3d.js');
+  assert.match(main, /localStorage\.getItem\(PACKBAG_QG_KEY\)/, 'runtime relê a chave local compartilhada');
+  assert.match(main, /startMatch\(entry\) \{[\s\S]{0,300}applyPackbagLoadoutFromStorage\(\)/,
+    'entrada na partida reaplica o loadout local selecionado no QG');
   assert.match(main, /applyPackbagLoadout\(packbagQgLoadout/);
   // PackBack montada no QG depois do boot: startMatch relê a seleção
   // salva (causa do war-i-ui-e2e vermelho na #673) e reaplicar o mesmo

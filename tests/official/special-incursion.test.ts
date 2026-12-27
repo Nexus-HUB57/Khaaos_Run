@@ -2,12 +2,28 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   CIE_RULES_PROTOTYPE,
+  areRegularCampaignRingsResolved,
+  cieSurvivorCampaignDay,
   decideCieRoster,
   evaluateCieTrigger,
   resolveCieReturn,
 } from "../../server/game/specialIncursion.ts";
 
 const NOW = Date.UTC(2026, 10, 1, 12, 0, 0);
+
+test("sobreviventes classificados no Ring d estão no dia d+1 para a CIE", () => {
+  assert.equal(cieSurvivorCampaignDay(1), 2);
+  assert.equal(cieSurvivorCampaignDay(6), 7);
+  assert.throws(() => cieSurvivorCampaignDay(7), /CIE_SURVIVOR_DAY_OUT_OF_RANGE/);
+});
+
+test("gate CIE aguarda intakes e Rings existentes e só abre após todos encerrarem", () => {
+  assert.equal(areRegularCampaignRingsResolved({ intakeCount: 0, pendingIntakeCount: 0, ringCount: 0, activeRingCount: 0 }), false);
+  assert.equal(areRegularCampaignRingsResolved({ intakeCount: 2, pendingIntakeCount: 1, ringCount: 1, activeRingCount: 0 }), false);
+  assert.equal(areRegularCampaignRingsResolved({ intakeCount: 2, pendingIntakeCount: 0, ringCount: 2, activeRingCount: 1 }), false);
+  assert.equal(areRegularCampaignRingsResolved({ intakeCount: 2, pendingIntakeCount: 0, ringCount: 2, activeRingCount: 0 }), true);
+  assert.throws(() => areRegularCampaignRingsResolved({ intakeCount: 1, pendingIntakeCount: 2, ringCount: 1, activeRingCount: 0 }), /INVALID_REGULAR_CAMPAIGN_GATE_COUNTS/);
+});
 
 function trigger(overrides: Partial<Parameters<typeof evaluateCieTrigger>[0]> = {}) {
   return evaluateCieTrigger({

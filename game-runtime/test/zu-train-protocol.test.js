@@ -81,7 +81,7 @@ test('SSOT: pose reutilizável mantém paridade sem alocação por frame', () =>
 test('sim: protocolo do trem embarca TODOS a bordo, no chão, com combate travado', () => {
   const sim = new KhaaosSim3D({ seed: 'ZU-T53-A', botCount: 6 });
   sim.start('belt');
-  assert.equal(sim.entryProtocol, 'zu_train_v1');
+  assert.equal(sim.entryProtocol, 'ZU_VEHICLE_ENTRY_V1');
   assert.equal(sim.player.trainOnboard, true);
   assert.equal(sim.player.dropPhase, null);
   assert.ok(sim.bots.every((b) => b.trainOnboard && b.onGround));

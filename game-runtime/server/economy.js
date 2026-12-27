@@ -78,6 +78,10 @@ export class Ledger {
     this.nextId = 1;
   }
 
+  async getEntryByIdempotencyKey(idempotencyKey) {
+    return idempotencyKey ? this.byIdempotencyKey.get(idempotencyKey) ?? null : null;
+  }
+
   async appendEntry({ type, debitAccount, creditAccount, amount, reason = null, idempotencyKey = null, meta = null, at = Date.now() }) {
     if (!Number.isInteger(amount) || amount <= 0) throw new EconomyError('invalid_amount');
     if (!debitAccount || !creditAccount || typeof debitAccount !== 'string' || typeof creditAccount !== 'string') throw new EconomyError('invalid_account');
@@ -143,6 +147,19 @@ export class PostgresEconomyStore {
   async ready() {
     await this.pool.query('SELECT 1');
     return true;
+  }
+
+  async getEntryByIdempotencyKey(idempotencyKey) {
+    if (!idempotencyKey) return null;
+    const result = await this.pool.query(
+      `SELECT id, (EXTRACT(EPOCH FROM at) * 1000)::bigint AS at, entry_type AS "type",
+              debit_account AS "debitAccount", credit_account AS "creditAccount",
+              amount, reason, idempotency_key AS "idempotencyKey", meta
+       FROM economy_entries WHERE idempotency_key = $1 LIMIT 1`,
+      [idempotencyKey],
+    );
+    const row = result.rows[0];
+    return row ? { ...row, id: Number(row.id), at: Number(row.at), amount: Number(row.amount) } : null;
   }
 
   async appendEntry(entry) {
@@ -243,13 +260,20 @@ export class Economy {
     if (!userId) throw new EconomyError('invalid_user');
     if (!Number.isInteger(amount) || amount <= 0) throw new EconomyError('invalid_amount');
     const account = accountFor(userId);
+    const key = idempotencyKey || null;
+    // A retry after an ambiguous success must recover the original entry before
+    // applying the daily cap; otherwise the cap can reject an already-paid grant.
+    if (key && typeof this.store.getEntryByIdempotencyKey === 'function') {
+      const existing = await this.store.getEntryByIdempotencyKey(key);
+      if (existing) return existing;
+    }
     if (this.dailyGrantCap > 0) {
       const grantedToday = await this.store.dailyGrantTotal(account, startOfDayUtc());
       if (grantedToday + amount > this.dailyGrantCap) throw new EconomyError('economy_cap_exceeded');
     }
     return this.store.appendEntry({
       type: 'grant', debitAccount: TREASURY_REWARDS, creditAccount: account,
-      amount, reason: reason || 'reward', idempotencyKey: idempotencyKey || null, meta: { userId: String(userId), by },
+      amount, reason: reason || 'reward', idempotencyKey: key, meta: { userId: String(userId), by },
     });
   }
 

@@ -75,7 +75,12 @@ test('Forge3D tanque/Hummer: orçamento G100 (tris, material, textura, LOD, piv�
     assert.ok(width >= asset.width[0] && width <= asset.width[1], `${asset.name}: largura real ${width.toFixed(2)} m`);
   }
   const loader = readFileSync(join(here, '..', 'src', 'game3d', 'assets3d.js'), 'utf8');
-  assert.match(loader, /GLB_MODELS = new Set\(\['barrel', 'tank', 'hummer'\]\)/, 'tank/hummer registrados no loader');
+  // Inclusão, não texto exato (Validate 9 testes, 2026-12-25): o set cresce
+  // com assets forjados novos (ossadas EVA da Forge #69) sem quebrar o
+  // contrato — o que importa é tank/hummer estarem registrados.
+  const glbSet = loader.match(/GLB_MODELS = new Set\(\[([^\]]*)\]\)/)?.[1] ?? '';
+  assert.ok(glbSet.includes("'tank'") && glbSet.includes("'hummer'"),
+    'tank/hummer registrados no loader');
   const world = readFileSync(join(here, '..', 'src', 'game3d', 'world3d.js'), 'utf8');
   assert.match(world, /'barrel', 'crate', 'cone', 'barrierprop', 'tank', 'hummer'/, 'tipos GLTF na cena');
 });

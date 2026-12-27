@@ -54,6 +54,7 @@
 //               Apodrecendo" no lago da Área Pantanosa) + corpos no dressing.
 import * as THREE from 'three';
 import { priadusPbrMaterial } from './textures3d.js';
+import { buildMicroDetailMaps } from './materials3d.js';
 import { SeededRng } from '../shared/rng.js';
 import { terrainHeightAt } from './terrain3d.js';
 import { createBrain, createFaunaContext } from './faunaAI3d.js';
@@ -733,20 +734,31 @@ function faunaDetailTexture(kind) {
   t.anisotropy = 4;
   return t;
 }
+function faunaMaterialDetail(preset, seed, map) {
+  const micro = buildMicroDetailMaps(preset, seed, 96);
+  return { map, roughnessMap: micro.roughnessMap, normalMap: micro.normalMap,
+    normalScale: new THREE.Vector2(.12, .12), userData: { microPreset: preset, microDetail: 'subtle-shared' } };
+}
 const _furTex = faunaDetailTexture('fur');
 const FAUNA_MAT = new THREE.MeshStandardMaterial({
-  vertexColors: true, roughness: .96, metalness: .0, map: _furTex,
-  bumpMap: _furTex, bumpScale: .6,
+  vertexColors: true, roughness: .96, metalness: .0, ...faunaMaterialDetail('fur', 0xfa11, _furTex),
+  bumpMap: _furTex, bumpScale: .25,
 });
 const FAUNA_WING_MAT = new THREE.MeshStandardMaterial({
-  vertexColors: true, roughness: .82, metalness: .0,
-  side: THREE.DoubleSide, map: faunaDetailTexture('feather'),
+  vertexColors: true, roughness: .82, metalness: .0, ...faunaMaterialDetail('feather', 0xfea7, faunaDetailTexture('feather')),
+  side: THREE.DoubleSide,
 });
-const _scaleTex = faunaDetailTexture('scale');
+const _shellMicro = buildMicroDetailMaps('amphibian', 0x5e11, 96);
 const FAUNA_SHELL_MAT = new THREE.MeshStandardMaterial({
-  vertexColors: true, roughness: .58, metalness: .04, map: _scaleTex,
-  bumpMap: _scaleTex, bumpScale: .8,
+  vertexColors: true, roughness: .74, metalness: .0,
+  normalMap: _shellMicro.normalMap, roughnessMap: _shellMicro.roughnessMap,
+  normalScale: new THREE.Vector2(.14, .14),
+  userData: { microPreset: 'amphibian', microDetail: 'subtle-shared' },
 });
+// O mapa de escamas dedicado nunca é aplicado aos materiais compartilhados.
+const CROCODILE_PBR_MAT = priadusPbrMaterial('crocodile-scales');
+CROCODILE_PBR_MAT.vertexColors = true;
+CROCODILE_PBR_MAT.userData.exclusiveSpecies = 'croc';
 
 function mergeFaunaParts(parts) {
   let vCount = 0;
@@ -1100,7 +1112,7 @@ function buildCroc() {
       fp(sph(.06, 7, 5), dark, { x: sx * .4, y: .03, z: sz + .08, sx: .9, sy: .4, sz: 1.6 }),
     );
   }
-  g.add(fMesh(parts, FAUNA_SHELL_MAT));
+  g.add(fMesh(parts, CROCODILE_PBR_MAT));
   const tailParts = [];
   let z = -.58;
   for (let i = 0; i < 3; i++) {
@@ -1108,7 +1120,7 @@ function buildCroc() {
     const seg = fMesh([
       fp(tubeF([[.06, 0, r0, r0 * .82], [-.14, -.01, r0 * .82, r0 * .68], [-.3, -.02, r0 * .6, r0 * .5]], 9), hide),
       fp(coneF(.04, .1, 5), dark, { y: r0 * .85, z: -.12, rx: -.3 }),
-    ], FAUNA_SHELL_MAT);
+    ], CROCODILE_PBR_MAT);
     seg.position.set(0, .15, z);
     g.add(seg); tailParts.push(seg); z -= .3;
   }

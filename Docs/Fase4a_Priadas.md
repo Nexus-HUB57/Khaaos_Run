@@ -6,6 +6,10 @@
 > removido do runtime (PR #524) e o ingresso é pino por
 > `test/zu-ingress-contract.test.js`. O texto abaixo permanece como registro
 > histórico da época, sem valor de comportamento atual.
+> **Contagens ativas (main `afc413d2`, 2026-12-25):** 7 jacarés, 5 mosquitos,
+> 2 bandas de 3 abutres e 5 chacais (`game-runtime/src/game3d/fauna3d.js`,
+> `FAUNA_PLAN.Priadus`). Os números antigos abaixo permanecem apenas como
+> registro histórico da versão documentada; não descrevem o runtime atual.
 
 
 **Base:** `main` = `feaa82de` (merge da PR #448, auditoria Fase 2.2).
@@ -30,9 +34,9 @@ névoa verde-esporo confirmada. A auditoria Fase 2.2 (§3,
 | Névoa alucinógena verde-esporo | PARCIAL — névoa existe em 4 camadas, mas o "alucinógeno" era só rótulo: grep `distort/warp/halluc` em `postfx3d.js`/`survivalfx3d.js` = zero | `scenarios.js:91` (`fogColor '#42584a'`), `survivalfx3d.js` |
 | Pântano | PARCIAL — só patches e nomes (`mudpatch`, `waterpool`, setor "Área Pantanosa"); sem água parada extensa na arena | `districts3d.js`, `scenarios.js` |
 | Flora carnívora | EXISTE, mas só como dressing pequeno por rng (`carnplant`, `snaptrap`) + `CARNIVORE_PLAN` (pitcher ×7, snapTrap ×5) | `districts3d.js:92-93`, `vegetation3d.js:916-919` |
-| Jacarés (hero) | EXISTE — `croc: { count: 4 }`, `buildCroc()`, cérebro em `faunaAI3d.js` | `fauna3d.js:89,314` |
-| Abutres (fundo) | EXISTE — 1 banda, 3 aves, órbita 15 m, altura 22 m | `fauna3d.js:92` |
-| Chacais | EXISTE — `jackal: { count: 2 }` | `fauna3d.js:93` |
+| Jacarés (hero) | EXISTE — `croc: { count: 4 }` (contagem histórica; runtime atual: 7), `buildCroc()`, cérebro em `faunaAI3d.js` | `fauna3d.js:89,314` |
+| Abutres (fundo) | EXISTE — 1 banda, 3 aves, órbita 15 m, altura 22 m (contagem histórica; runtime atual: 2 bandas × 3) | `fauna3d.js:92` |
+| Chacais | EXISTE — `jackal: { count: 2 }` (contagem histórica; runtime atual: 5) | `fauna3d.js:93` |
 | Corpos em decomposição | EXISTE — `rotcorpse` d0/d1/d2 | `districts3d.js:1723` |
 | Esqueletos na folhagem | **AUSENTE** — armadilha de nomenclatura: o `skeleton: 1` do kit é **esqueleto de concreto** (4 pilares + 2 lajes + vergalhão); o builder ósseo `bones()` não está no kit de Priadus | `districts3d.js:1135` |
 | Templo Antigo (Angkor, foto de BAIXO) | PARCIAL — existe templo em pedra, mas **genérico, sem nada de Angkor**: `templestep` + altar, 2 estátuas, 2 braseiros; zigurate de 3 corpos (16 m) no horizonte, por rng, fora da arena | `districts3d.js` (kit d3), `worldmarks3d.js:342` |
@@ -113,7 +117,7 @@ corais, mangues) está intacto.
 | **Matadouro** `priadus-matadouro` | (-100, 45), borda sul da Área de Caça | Galpão aberto (4 postes + telhado inclinado), 3 ganchos com correntes, 2 mesas de corte, mancha escura, pilha de ossos |
 | **Flora carnívora herói** | (-110, -110) e (88, 118) | 3 plantas-bulbo em escala ~2,5× o dressing (caule + bulbo + dentes), 2 armadilhas de mandíbula (mandíbulas + isca violeta + folhas), 2 sacos de esporo violeta |
 | **Esqueletos na folhagem** | (-118, -112) e (112, 118) | 2 esqueletos inteiros deitados (crânio + espinha + costelas + membros), meio-enterrados — ósseos de verdade, não o `skeleton` de concreto do kit |
-| **Fauna como prop visual** | no lago e no templo | Jacaré estático no lago + abutre pousado no templo. A fauna com IA (4 jacarés, 2 chacais, 3 abutres — `fauna3d.js`) continua como está; nada de novo em gameplay |
+| **Fauna como prop visual** | no lago e no templo | Jacaré estático no lago + abutre pousado no templo. A fauna com IA (histórico: 4 jacarés, 2 chacais, 3 abutres; atual: 7 jacarés, 5 chacais, 2 bandas × 3 abutres e 5 mosquitos — `fauna3d.js`) continua como está; nada de novo em gameplay |
 
 Novo animador **`sporePulse`**: os sacos de esporo violeta pulsam sempre e
 incandescem com o boost do `SPORE_FOG` (o `SurvivalFX` já empurra kind

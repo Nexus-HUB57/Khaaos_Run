@@ -1,5 +1,5 @@
 // Khaaos Run — Fase 50: KIT DE CONSTRUÇÃO CANÔNICA DE PERSONAGENS (referência CoD).
-// O cânone vive no catálogo (Content/Avatars/avatar_catalog.json: 33 operativos,
+// O catálogo preserva 33 registros visuais: 32 selecionáveis + TALON legado
 // 25+ etnias documentadas) — mas o rig antigo era idêntico p/ todos: só trocava
 // cor. Este kit EXPRESSA o cânone em geometria: crânio ESCULPIDO por etnia
 // (arco superciliar, zigomático, taper mandibular, mento, achatamento facial),

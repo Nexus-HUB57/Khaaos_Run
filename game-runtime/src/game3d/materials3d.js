@@ -31,6 +31,11 @@ export const MICRO_PRESETS = Object.freeze({
   concrete: Object.freeze({ repeat: 2.0, roughBase: .92, roughVar: .08, normalStrength: .7, cell: 12, weave: false }),
   plastic: Object.freeze({ repeat: 1.6, roughBase: .6, roughVar: .06, normalStrength: .15, cell: 20, weave: false }),
   skin: Object.freeze({ repeat: 2.2, roughBase: .55, roughVar: .1, normalStrength: .22, cell: 24, weave: false }),
+  fur: Object.freeze({ repeat: 3.0, roughBase: .94, roughVar: .045, normalStrength: .11, cell: 30, weave: false }),
+  feather: Object.freeze({ repeat: 2.6, roughBase: .86, roughVar: .055, normalStrength: .13, cell: 18, weave: false }),
+  amphibian: Object.freeze({ repeat: 2.4, roughBase: .72, roughVar: .07, normalStrength: .16, cell: 22, weave: false }),
+  'swamp-dry': Object.freeze({ repeat: 2.2, roughBase: .92, roughVar: .055, normalStrength: .18, cell: 14, weave: false }),
+  'swamp-wet': Object.freeze({ repeat: 2.0, roughBase: .68, roughVar: .09, normalStrength: .12, cell: 16, weave: false }),
 });
 
 export function microDetailParams(preset = 'fabric', seed = 1) {

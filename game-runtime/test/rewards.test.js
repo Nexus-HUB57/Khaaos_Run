@@ -6,7 +6,7 @@
 // identidade (client-id → userId), desligamento por env e trilha de auditoria.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeMatchRewards, grantMatchRewards, rewardsEnabled, REWARD_RULES, resetRewardsCacheForTests } from '../server/rewards.js';
+import { computeMatchRewards, grantMatchRewards, grantMatchRewardsWithRetry, rewardsEnabled, REWARD_RULES, resetRewardsCacheForTests } from '../server/rewards.js';
 import { Economy, Ledger } from '../server/economy.js';
 import { AuditLog } from '../server/audit.js';
 import { MatchRoom3D } from '../server/room3d.js';
@@ -67,16 +67,17 @@ test('rewards: fim de partida real da MatchRoom3D dispara callback único e conc
     id: 'ring3d-test', seed: 'REWARD-TEST', region: 'sa-east', capacity: 4, botFill: 1, airdrop: false,
     onMatchEnd: (payload) => ended.push(payload),
   });
-  room.addPlayer('p1', 'JOGADOR-1');
+  room.addPlayer('p1', 'JOGADOR-1', null, 'user-abc');
   assert.ok(room.start('p1', 'belt'));
   disembarcarSala(room, 'p1'); // Task 53 — protocolo do trem cumprido antes do teste
+  room.cancelZexChannelForDisconnect('p1'); // identidade segue no roster após queda de transporte
   assert.ok(room.matchId.startsWith('ring3d-test#'), `matchId derivado da sala: ${room.matchId}`);
   // Relógio zero abre a EXTRAÇÃO (Lucas 2026-12-18): humano no pátio é
   // retirado pelo drone (survived=true) e aí sim a partida encerra.
   const p1 = room.humans.get('p1');
   p1.x = 0; p1.z = 0; // pátio Nexus (CIGKV)
   for (const b of room.bots) b.alive = false;
-  room.time = 0;
+  room.zoneElapsed = 10_800; room.time = 0;
   room.tick(DT);
   assert.equal(room.state, 'IN_PROGRESS', 'relógio zero abre extração');
   for (let i = 0; i < 120 && room.state === 'IN_PROGRESS'; i++) room.tick(DT);
@@ -88,16 +89,18 @@ test('rewards: fim de partida real da MatchRoom3D dispara callback único e conc
   assert.equal(payload.results.length, 1, 'apenas humanos nos resultados (bots fora)');
   const human = payload.results[0];
   assert.equal(human.id, 'p1');
+  assert.equal(human.userId, 'user-abc', 'resultado congela o sub autenticado após disconnect');
+  assert.equal(room.humans.get('p1')?.userId, undefined, 'o sub não é anexado ao ator serializável');
   assert.equal(human.survived, true);
   assert.equal(human.krc, 250);
   assert.equal(typeof human.winner, 'boolean');
   // Ticks extra não re-disparam o callback (guard matchRewarded).
   room.tick(DT); room.tick(DT);
   assert.equal(ended.length, 1);
-  // Concessão como o servidor faz: client-id → userId via actorById.
+  // O cliente não está mais no mapa de conexões; o resultado interno leva o
+  // userId verificado e continua resolvendo o grant sem actorById.
   const summary = await grantMatchRewards({
     economy, matchId: payload.matchId, results: payload.results,
-    actorById: new Map([['p1', { sub: 'user-abc' }]]),
   });
   assert.equal(summary.granted, 1);
   const expected = 250 + REWARD_RULES.PLACEMENT_BONUS[0] + (human.winner ? REWARD_RULES.WINNER_BONUS : 0);
@@ -156,4 +159,51 @@ test('rewards: falha de grant é contida (failed) e não derruba o resumo', asyn
   assert.equal(summary.failed, 1);
   assert.equal(summary.granted, 0);
   assert.ok(logs.some((l) => l.event === 'economy.match_reward_failed'));
+});
+
+test('rewards: retenta falha transitória sem duplicar grants já aplicados nem violar teto diário', async () => {
+  resetRewardsCacheForTests();
+  const ledger = new Ledger();
+  const backingEconomy = new Economy({ store: ledger, dailyGrantCap: 500 });
+  const attempts = new Map();
+  const observabilityEvents = [];
+  let failUser2Once = true;
+  const economy = {
+    grant: async (request) => {
+      attempts.set(request.userId, (attempts.get(request.userId) ?? 0) + 1);
+      if (request.userId === 'user-2' && failUser2Once) {
+        failUser2Once = false;
+        throw new Error('temporary store outage');
+      }
+      return backingEconomy.grant(request);
+    },
+  };
+  const metrics = {};
+  const options = {
+    economy, matchId: 'ring3d-transient#1', metrics,
+    results: [
+      { id: 'p1', userId: 'user-1', kills: 2, krc: 250, survived: true, winner: true },
+      { id: 'p2', userId: 'user-2', kills: 0, krc: 0, survived: false, winner: false },
+    ],
+    observability: { recordLog: (event) => observabilityEvents.push(event) },
+  };
+
+  const summary = await grantMatchRewardsWithRetry(options, {
+    retryDelaysMs: [0], wait: async () => {},
+  });
+
+  assert.equal(summary.failed, 0);
+  assert.equal(summary.granted, 2);
+  assert.equal(attempts.get('user-1'), 2, 'o primeiro grant é reavaliado no retry');
+  assert.equal(attempts.get('user-2'), 2, 'o grant transitório é tentado novamente');
+  assert.equal(ledger.entries.length, 2, 'chaves idempotentes impedem ledger duplicado');
+  assert.equal((await backingEconomy.balance('user-1')).amount, 500, 'grant repetido recupera a entrada antes do cap cheio');
+  assert.equal((await backingEconomy.balance('user-2')).amount, 75);
+  assert.equal(metrics.economyMatchRewards, 2, 'métrica só contabiliza a conclusão');
+  assert.ok(observabilityEvents.some((event) => event.event === 'economy.match_rewards_retry'));
+
+  const replay = await grantMatchRewardsWithRetry(options, { retryDelaysMs: [0], wait: async () => {} });
+  assert.equal(replay.replay, true);
+  assert.equal(ledger.entries.length, 2);
+  assert.equal(metrics.economyMatchRewards, 2);
 });

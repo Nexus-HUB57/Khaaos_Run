@@ -18,7 +18,7 @@ export const SCENARIOS = Object.freeze({
     mapLabel: 'Khaaos Ville', // F42 — README: "Khaaos Ville" (antes: typo 'Khaoos Ville')
     // Ingresso canônico do campo: o esquadrão chega no trem do ZU, no solo.
     // O airdrop permanece somente como fixture legado explícito.
-    zuIngress: Object.freeze({ protocol: 'zu_train_v1', eventProtocol: 'ZU_TRAIN_V1', mode: 'train', durationMs: 3400 }),
+    zuIngress: Object.freeze({ protocol: 'ZU_VEHICLE_ENTRY_V1', eventProtocol: 'ZU_VEHICLE_ENTRY_V1', vehicle: 'train', mode: 'train', durationMs: 3400 }),
     sectorNames: ['Pátio de Armamento', 'Proving Grounds', 'Parque Abandonado', 'Urbano Denso', 'Terminal ZEX'],
     // Fase 12 — escala 5× área: 150 × √5 ≈ 335 (mesma fração do anel: 335/380 = 0,88 ≈ 150/170).
     playerSpawn: { x: 0, z: 335 },
@@ -64,7 +64,7 @@ export const SCENARIOS = Object.freeze({
     // modo portal sai. Barburhen embarca no Zu como o CIGKV (mesmo
     // protocolo, tema industrial da #454). Ckesalth/Arukheea ficam no
     // comboio de guerra (zu_convoy_v1, #472, já na main).
-    zuIngress: Object.freeze({ protocol: 'zu_train_v1', eventProtocol: 'ZU_TRAIN_V1', mode: 'train', durationMs: 3400 }),
+    zuIngress: Object.freeze({ protocol: 'ZU_VEHICLE_ENTRY_V1', eventProtocol: 'ZU_VEHICLE_ENTRY_V1', vehicle: 'train', mode: 'train', durationMs: 3400 }),
     sectorNames: ['Área Urbana e Comercial', 'Setor Industrial', 'Parque Abandonado', 'Zona de Extração', 'Terminal ZEX'],
     // Fase 12.1 — Barburhen 5× em área (raio ×√5): spawn (80,125) → (179,280),
     // mesma fração do anel inicial (148 m de 170 → 332 m de 380). A geometria
@@ -96,7 +96,7 @@ export const SCENARIOS = Object.freeze({
     mapLabel: 'Selva Hostil de Priadus',
     // Decisão do Lucas (2026-12-09): trem nos mundos sem transporte.
     // Priadus embarca no Zu (tema de vegetação da #454).
-    zuIngress: Object.freeze({ protocol: 'zu_train_v1', eventProtocol: 'ZU_TRAIN_V1', mode: 'train', durationMs: 3400 }),
+    zuIngress: Object.freeze({ protocol: 'ZU_VEHICLE_ENTRY_V1', eventProtocol: 'ZU_VEHICLE_ENTRY_V1', vehicle: 'train', mode: 'train', durationMs: 3400 }),
     sectorNames: ['Área Pantanosa', 'Bosque', 'Área de Caça', 'Templo Antigo', 'Terminal ZEX'],
     // Fase 12.2 — Priadus 5× em área (raio ×√5): spawn (-80,125) → (-179,280),
     // mesma fração do anel inicial (148 m de 170 → 332 m de 380), padrão 12.1.
@@ -138,7 +138,7 @@ export const SCENARIOS = Object.freeze({
     // deixa de ser mundo de portal — o esquadrão chega em 5 caminhões 6×6
     // em coluna, 20 operativos por carroceria aberta. (Barburhen/Priadus
     // embarcam no trem — ver acima — nesta PR.)
-    zuIngress: Object.freeze({ protocol: 'zu_convoy_v1', eventProtocol: 'ZU_CONVOY_V1', mode: 'convoy', durationMs: 3400 }),
+    zuIngress: Object.freeze({ protocol: 'ZU_VEHICLE_ENTRY_V1', eventProtocol: 'ZU_VEHICLE_ENTRY_V1', vehicle: 'truck', mode: 'convoy', durationMs: 3400 }),
     sectorNames: ['Resort Abandonado', 'Vilarejo dos Beduínos', 'Refinaria de Petróleo', 'Areia Movediça', 'Terminal ZEX'],
     // Fase 12.3 — Ckesalth 5× em área (raio ×√5): spawn (125,-80) → (280,-179),
     // mesma fração do anel inicial (148 m de 170 → 332 m de 380), padrão 12.1/12.2.
@@ -172,10 +172,11 @@ export const SCENARIOS = Object.freeze({
     label: 'Arukheea — A Ilha dos Gritos Calados',
     shortLabel: 'ARUKHEEA / W4',
     mapLabel: 'Ilha dos Gritos Calados', // F42 — README: "Ilha dos Gritos Calados" (antes: 'Ilha GriCa')
-    // Comboio de caminhões de guerra do Zu (zu_convoy_v1): Arukheea deixa
-    // de ser mundo de portal — mesmo transporte de Ckesalth (5 caminhões,
-    // 20 por carroceria aberta), com o tema do porto.
-    zuIngress: Object.freeze({ protocol: 'zu_convoy_v1', eventProtocol: 'ZU_CONVOY_V1', mode: 'convoy', durationMs: 3400 }),
+    // Desembarque naval do Zu (zu_landing_v1, Lucas 2026-12-26): Arukheea
+    // aposenta caminhões e ponte — frota de 10 lanchas × 10 Zheers
+    // encalhando na praia em leque, rampa de proa baixando. Ckesalth
+    // mantém o comboio intacto.
+    zuIngress: Object.freeze({ protocol: 'ZU_VEHICLE_ENTRY_V1', eventProtocol: 'ZU_VEHICLE_ENTRY_V1', vehicle: 'landing-craft', mode: 'landing', durationMs: 3400 }),
     sectorNames: ['Bosque dos Perdidos', 'Prisão do Sol da Noite', 'Fábrica / Cemitério das Baleias', 'Marina Fantasma', 'Terminal ZEX'],
     // Fase 12.4 — Arukheea 5× em área (raio ×√5): spawn (-100,-60) →
     // (-224,-134), mesma fração do anel inicial (116,6 m de 170 → 260,8 m
@@ -216,7 +217,7 @@ export function resolveScenario(value = 'CIGKV') {
 }
 
 export function matchDurationSecondsFor(value = 'CIGKV') {
-  return resolveScenario(value).matchDurationSeconds ?? 600;
+  return resolveScenario(value).matchDurationSeconds ?? 420; // W1–W4: ring de 7 min (Lucas 2026-12-26)
 }
 
 export function matchCapacityFor(value = 'CIGKV') {

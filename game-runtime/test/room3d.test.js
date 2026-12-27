@@ -28,7 +28,7 @@ test('room3d: capacidade de partida CIGKV é 50; W1–W4 mantêm 100', () => {
   assert.equal(cigkv.capacity, 50);
   assert.equal(cigkv.time, 10_800);
   assert.equal(w4.capacity, 100);
-  assert.equal(w4.time, 600);
+  assert.equal(w4.time, 420);
 });
 
 function makeRoom({ humans = 3, botFill = 0, seed = 'TESTE-3D' } = {}) {
@@ -395,7 +395,7 @@ test('room3d: MP-ZEX-07 fim de partida cancela todos os canais sem XP nem reserv
   room.tick(DT);
   assert.ok(p1.zexChannel);
 
-  room.time = 0.05; // relógio zera com canalização em curso → abre a extração
+  room.zoneElapsed = 10_799.95; room.time = 0.05; // relógio zera → abre a extração
   room.tick(DT);
   assert.equal(room.state, 'IN_PROGRESS', 'extração aberta, sala não encerra no relógio');
   assert.ok(room.extraction?.active);
@@ -476,7 +476,7 @@ test('room3d: relógio zero abre extração; vitória só de quem o drone retira
   disembarcarSala(room, 'p1'); // Task 53 — protocolo do trem cumprido antes do teste
   for (const h of room.humans.values()) { h.x = 0; h.z = 0; } // pátio Nexus
   for (const b of room.bots) b.alive = false;
-  room.time = 0.02;
+  room.zoneElapsed = 10_799.98; room.time = 0.02;
   room.tick(DT);
   assert.equal(room.state, 'IN_PROGRESS', 'não encerra no relógio zero');
   for (let i = 0; i < 120 && room.state === 'IN_PROGRESS'; i++) room.tick(DT);

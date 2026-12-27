@@ -1,6 +1,6 @@
 // Fase 50 — KIT DE CONSTRUÇÃO CANÔNICA de personagens (referência CoD).
 // Valida em node puro (sem WebGL): resolução de etnia canônica por operativo
-// (catálogo 33 ids), crânio ESCULPIDO distinto por família étnica, olhos 3D
+// (catálogo de 32 jogáveis + TALON legado), crânio ESCULPIDO por família étnica, olhos 3D
 // (esclera/íris/pupila/pálpebra), sobrancelhas/lábios/nariz como geometria,
 // proporção ~8 cabeças, orçamento de tris com cabelo/barba, drop-in da API
 // de parts e determinismo por variant.
@@ -47,8 +47,10 @@ function meshStats(group) {
 import * as heads3dUrl from '../src/game3d/heads3d.js';
 const heads3dInternals = { sclera: null, eyeFor: null };
 
-test('cânone: 33 operativos do catálogo mapeiam para famílias étnicas válidas', () => {
-  assert.equal(Object.keys(CANON).length, 33, 'todos os operativos do catálogo');
+test('cânone: 32 avatares jogáveis + TALON legado mapeiam para famílias étnicas válidas', () => {
+  assert.equal(Object.keys(CANON).length, 33, 'todos os IDs de assets, incluindo o legacy');
+  assert.equal(Object.keys(CANON).filter((id) => id !== 'OP_MALE_TALON').length, 32, '32 identidades jogáveis');
+  assert.ok(Object.hasOwn(CANON, 'OP_MALE_TALON'), 'lookup étnico do asset legado permanece');
   for (const [id, [preset]] of Object.entries(CANON)) {
     assert.ok(ETHNIC_SCULPT[preset], `${id}: preset ${preset} existe`);
     assert.ok(/OP_(MALE|FEMALE|MIL_|GNG_)/.test(id), `${id}: namespace coerente`);

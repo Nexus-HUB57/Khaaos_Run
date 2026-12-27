@@ -172,10 +172,13 @@ jobs:
             --duration-seconds 60 --players-per-world 60 \
             --output Build/Staging/ue58-all-worlds-stress.json \
             --markdown Build/Staging/UE58_LIVE_ACTION_FPS_REPORT.md
+      - name: Archive cooked package preserving file modes
+        run: tar czf Build/ue58-staging.tar.gz -C Build/Staging .
       - uses: actions/upload-artifact@v4
         with:
           name: ue58-cooked-${{ github.sha }}
-          path: Build/Staging
+          path: Build/ue58-staging.tar.gz
+          if-no-files-found: error
           retention-days: 30
 
   graphics_soak:
@@ -203,7 +206,11 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: ue58-cooked-${{ github.sha }}
-          path: Build/Staging
+          path: Build/ue58-cooked-artifact
+      - name: Extract cooked package preserving file modes
+        run: |
+          mkdir -p Build/Staging
+          tar xzf Build/ue58-cooked-artifact/ue58-staging.tar.gz -C Build/Staging
       - name: Verify GPU/UE5.8/replay contract
         run: |
           test -x "$UE5_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd"
@@ -246,13 +253,25 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: ue58-cooked-${{ github.sha }}
-          path: Build/Staging
-      - name: Create reproducible release archive
+          path: Build/ue58-cooked-artifact
+      - name: Extract cooked package preserving file modes
+        if: needs.ue-build.result == 'success'
         run: |
+          mkdir -p Build/Staging
+          tar xzf Build/ue58-cooked-artifact/ue58-staging.tar.gz -C Build/Staging
+      - name: Create reproducible release archive
+        env:
+          REQUIRE_BINARY: ${{ inputs.publish == true || inputs.deploy == true }}
+        run: |
+          binary_args=()
+          if [[ "$REQUIRE_BINARY" == "true" ]]; then
+            binary_args+=(--require-binary)
+          fi
           python3 scripts/build/package_ue58_release.py \
             --staging Build/Staging \
             --output artifacts/release/khaaos-run-ue58-${{ github.sha }}.tar.gz \
-            --report artifacts/release/khaaos-run-ue58-${{ github.sha }}.report.json
+            --report artifacts/release/khaaos-run-ue58-${{ github.sha }}.report.json \
+            "${binary_args[@]}"
       - uses: actions/upload-artifact@v4
         with:
           name: khaaos-run-ue58-release-${{ github.sha }}
@@ -264,7 +283,7 @@ jobs:
   publish:
     name: Publish GitHub Release
     needs: package
-    if: inputs.publish == true
+    if: ${{ success() && inputs.publish == true }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -289,7 +308,7 @@ jobs:
   deploy:
     name: Deploy final package
     needs: [package, publish]
-    if: inputs.deploy == true && inputs.publish == true
+    if: ${{ success() && inputs.deploy == true && inputs.publish == true }}
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment || 'staging' }}
     permissions:

@@ -6,7 +6,7 @@ export interface OperativeAvatarOption {
   fullName: string;
   gender: OperativeGender;
   rank: string;
-  /** Canonical UE character asset; supplemental avatars may be SVG-only. */
+  /** Canonical UE character asset; supplemental legacy avatars may be SVG-only. */
   ueAssetId: string | null;
   /** ADR-ESQUELETO-RIG-POR-SEXO runtime skeleton. */
   skeleton: "SK_Manny" | "SK_Gwen";
@@ -46,9 +46,9 @@ function realisticAvatarPath(id: string, branch: OperativeFaction): string | und
 }
 
 /**
- * The 16 canonical military operatives, TALON (already-shipped supplemental
- * avatar/runtime operative) and the Lote 4 militia/urban-gang batch — 33
- * selectable identities. Paths are local static assets, never user URLs.
+ * The 16 canonical military operatives plus the 16 non-military Lote 4
+ * operatives — exactly 32 selectable identities (8M/8F in each group).
+ * TALON remains in a separate legacy asset list and is not a new selection.
  */
 export const OPERATIVE_AVATAR_OPTIONS: readonly OperativeAvatarOption[] = [
   ...KHAAOS_OPERATIVE_ARCHETYPES.map((operative) => ({
@@ -63,18 +63,6 @@ export const OPERATIVE_AVATAR_OPTIONS: readonly OperativeAvatarOption[] = [
     canonical: true,
     branch: "MILITAR" as const,
   })),
-  {
-    id: "OP_MALE_TALON",
-    codename: "TALON",
-    fullName: "Talon · Corredor Urbano M-09",
-    gender: "MASCULINO",
-    rank: "ZHEERS",
-    ueAssetId: null,
-    skeleton: "SK_Manny",
-    avatarPath: avatarPath("OP_MALE_TALON", "MASCULINO"),
-    canonical: false,
-    branch: "MILITAR" as const,
-  },
   ...KHAAOS_MILITIA_ARCHETYPES.map((operative) => ({
     id: operative.id,
     codename: operative.codename,
@@ -88,6 +76,25 @@ export const OPERATIVE_AVATAR_OPTIONS: readonly OperativeAvatarOption[] = [
     canonical: true,
     branch: operative.faction ?? ("MILITAR" as const),
   })),
+];
+
+/**
+ * Shipped supplemental asset retained for old saves and visual lookup only.
+ * It is deliberately excluded from OPERATIVE_AVATAR_OPTIONS and API writes.
+ */
+export const SUPPLEMENTAL_OPERATIVE_AVATAR_OPTIONS: readonly OperativeAvatarOption[] = [
+  {
+    id: "OP_MALE_TALON",
+    codename: "TALON",
+    fullName: "Talon · Corredor Urbano M-09",
+    gender: "MASCULINO",
+    rank: "ZHEERS",
+    ueAssetId: null,
+    skeleton: "SK_Manny",
+    avatarPath: avatarPath("OP_MALE_TALON", "MASCULINO"),
+    canonical: false,
+    branch: "MILITAR",
+  },
 ];
 
 export const DEFAULT_OPERATIVE_AVATAR_ID = "OP_MALE_VANGUARD";

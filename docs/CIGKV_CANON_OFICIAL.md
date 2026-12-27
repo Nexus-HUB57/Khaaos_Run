@@ -1,7 +1,7 @@
 # CIGKV — Cânone oficial de Khaaos Ville
 
 **Documento:** especificação canônica de mundo e runtime  
-**Versão:** 1.0.0  
+**Versão:** 1.0.1
 **Estado:** referência oficial para design, arte, simulação, runtime 3D e UE5.8  
 **Data:** 17 de dezembro de 2026  
 **Escopo:** CIGKV — Campo de Instrução de Guerra Khaaos Ville, Vila Militar  
@@ -133,6 +133,22 @@ Os terminais ZEX aparecem preferencialmente nas bordas de rotas importantes, pr�
 A evidência de runtime abaixo é mantida separada das pranchas conceituais. Ela comprova uma captura do cenário implementado, não uma intenção artística.
 
 ![Evidência de runtime do parque CIGKV](assets/cigkv/cigkv-runtime-evidence-park.png)
+
+### 4.4 Torres de referência e Quartel
+
+As torres e o quartel funcionam como marcos verticais e de orientação dentro do enclave. As pranchas abaixo complementam a leitura dos setores sem alterar as proporções autoritativas de 1/8, 3/8 e 4/8. A Torre 3 deve comunicar vigilância próxima e controle de acesso. A Torre 5 deve dominar o horizonte do parque e funcionar como referência de navegação. O Quartel deve comunicar ocupação militar prolongada, circulação interna e desgaste estrutural controlado.
+
+![Torre 3 do CIGKV](assets/cigkv/cigkv-torre-3.png)
+
+*Prancha conceitual melhorada da Torre 3. A escada, a plataforma de observação, os sacos de areia e a infraestrutura de comunicação são elementos de linguagem visual; a posição final vem do catálogo de layout.*
+
+![Torre 5 do CIGKV](assets/cigkv/cigkv-torre-5.png)
+
+*Prancha conceitual melhorada da Torre 5. A torre deve ser legível a longa distância e manter relação visual com o Parque Abandonado.*
+
+![Quartel do CIGKV](assets/cigkv/cigkv-quartel.png)
+
+*Prancha conceitual melhorada do Quartel. Pátio, passarelas cobertas, blocos de alojamento e manutenção aparente definem a leitura do conjunto.*
 
 ## 5. Contratos espaciais
 
@@ -390,3 +406,5 @@ Alterações neste documento devem:
 6. registrar a nova versão sem sobrescrever o histórico anterior.
 
 **Versão 1.0.0 — decisão inicial:** consolida o RTF de referência, o guia de mapa, a fidelidade F42/F66, as regras de runtime e as novas pranchas conceituais do CIGKV.
+
+**Versão 1.0.1 — referências complementares:** adiciona as pranchas conceituais melhoradas da Torre 3, da Torre 5 e do Quartel, sem alterar o layout autoritativo ou os contratos de runtime.
