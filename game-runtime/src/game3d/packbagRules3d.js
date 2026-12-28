@@ -41,6 +41,23 @@ export function packbagDefenseColor(level = 1) {
   const lv = Math.max(1, Math.floor(Number(level) || 1));
   return PACKBAG_DEFENSE_COLORS[Math.min(lv, PACKBAG_DEFENSE_COLORS.length - 1)];
 }
+// Hex canônico de cada cor acima (Lucas 2026-12-28, foto G100 "equipamentos
+// laranjas" com VD nível 3): até o nível 4 só tons sóbrios e escuros —
+// nenhum laranja/vibrante antes do nível 5, quando a cor vibrante vira
+// sinal de poder. Nos níveis "camuflado" o hex é o tom-base da peça.
+// Índice 0 = sem equipamento (null), espelhando PACKBAG_DEFENSE_COLORS.
+export const PACKBAG_DEFENSE_COLOR_HEX = Object.freeze([
+  null, '#1d1e20', '#16283f', '#3d4a2f', '#4a4d4f',
+  '#d61f26', '#c2182f', '#7f1218',
+  '#ff7a00', '#e85d04', '#8c3a00',
+]);
+export function packbagDefenseColorHex(level = 1) {
+  const lv = Math.max(1, Math.floor(Number(level) || 1));
+  return PACKBAG_DEFENSE_COLOR_HEX[Math.min(lv, PACKBAG_DEFENSE_COLOR_HEX.length - 1)];
+}
+// Mina terrestre da Packbag (Lucas 2026-12-28): armar leva 1,2 s, dispara
+// num raio de 2,2 m e cada jogador mantém no máximo 3 minas armadas.
+export const PACKBAG_MINE = Object.freeze({ armSeconds: 0.8, triggerRadius: 2.2, maxArmed: 3, forward: 1.2 });
 export const PACKBAG_MEDICINE = Object.freeze({
   // Três kits iniciais no total: um de cada.
   kit: Object.freeze({ inventoryKey: 'medkit', start: 1, healFraction: 1 }),
