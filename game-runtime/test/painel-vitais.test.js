@@ -45,15 +45,17 @@ test('painel: defesa mostra montante atual/maximo na escala do montante', () => 
   assert.match(hud, /p\.hunger/);
 });
 
-test('painel: fundo preto opaco, sede/fome lado a lado, espacos menores (Lucas 17:17)', () => {
+test('painel: fundo preto mais claro, sede/fome lado a lado, espacos menores (Lucas 17:17/19:45)', () => {
   // Sede e fome dentro do par lado a lado, nessa ordem.
   assert.match(index, /class="vitals-pair">[\s\S]*vitality-row thirst[\s\S]*vitality-row hunger[\s\S]*<\/div>\s*<\/div>/);
   assert.match(styles, /\.vitals-pair \{ display: flex; gap: 6px; \}/);
   assert.match(styles, /\.vitals-pair \.vitality-row \{ flex: 1; min-width: 0; gap: 4px; \}/);
-  // Fundo preto bem opaco na base e nos overrides touch (nada de .42/.55).
-  assert.match(styles, /background: rgba\(6,5,12,\.90\)/);
-  assert.doesNotMatch(styles, /\.vitals \{[^}]*rgba\(16,12,26,\.(42|55)\)/);
-  assert.doesNotMatch(styles, /\.vitals \{[^}]*background: rgba\(16,12,26,\.55\)/);
+  // Fundo preto mais claro/translucido (Lucas 19:45 vendo a prova opaca):
+  // base .62, overrides touch .60, compacto .58; o opaco .86/.88/.90 nao volta.
+  assert.match(styles, /background: rgba\(30,28,42,\.62\)/);
+  assert.match(styles, /\.vitals \{ background: rgba\(30,28,42,\.60\);/);
+  assert.match(styles, /background: rgba\(30,28,42,\.58\); border-color: rgba\(122,90,158,\.22\)/);
+  assert.doesNotMatch(styles, /rgba\(6,5,12,\.(86|88|90)\)/);
   // Aspa perdida nao volta: regra da barra de defesa valida.
   assert.doesNotMatch(styles, /"\.vitality-row\.defense/);
   assert.match(styles, /^\.vitality-row\.defense \.bar i/m);
