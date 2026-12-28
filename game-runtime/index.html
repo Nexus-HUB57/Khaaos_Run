@@ -240,19 +240,27 @@
     <a class="classic-link" href="/classic.html" title="Versão tática 2D">2D CLASSIC</a>
 
     <!-- Cadastro, QG e Alistamento EP555 (Lucas 2026-12-19): abertura
-         live action pulável (7 s), congela neon, cadastro
+         da plataforma pulável (12 s), congela neon, cadastro
          local-first, QG em camadas, juramento e ponte ao CIGKV.
          Bankhaaos/KRC: card abre o cofre real (ledger do servidor). -->
     <div id="platformEntry" class="platform-entry" data-step="opening">
       <section data-step="opening" class="platform-screen opening-screen">
-        <!-- Abertura digna do KR (Lucas, 2026-12-27): live action aprovado
-             de Arukheea em tela cheia, mudo, pulável desde o primeiro
-             quadro. Movimento reduzido/economia de dados: só o pôster. -->
-        <video id="openingVideo" class="opening-video" muted loop playsinline preload="metadata" poster="assets/video/arukheea-entry-poster.jpg" aria-hidden="true" tabindex="-1">
-          <source src="assets/video/arukheea-entry-live-action-portrait.mp4" media="(orientation: portrait)" type="video/mp4" />
-          <source src="assets/video/arukheea-entry-live-action.mp4" type="video/mp4" />
-        </video>
+        <!-- Abertura da PLATAFORMA (Lucas, 2026-12-28): Marechal convida
+             para o Ring e abre o alistamento dos Zheers; ao fundo
+             Embaixadora e King conversam, King aperta o botão e surge
+             "U$1M de Recompensa" piscando três vezes em luz amarelada;
+             Marechal puxa o fio, Embaixadora avisa "E agora?!", ele
+             grita "PAGAMOS AO SOBREVIVENTE DA GUERRA DO KHAAOS" e a
+             tela fica preta: "Chamada Encerrada". Filme de mundo é entrada
+             daquele mundo, NÃO a abertura da plataforma.
+             Roteiro inteiro: Docs/Abertura_Plataforma_Marechal_v1.md -->
+        <img class="opening-keyframe" src="assets/video/abertura-plataforma-marechal.webp" alt="" aria-hidden="true" loading="eager" decoding="async" fetchpriority="high" />
         <div class="opening-scrim" aria-hidden="true"></div>
+        <p class="opening-beat opening-beat--convite" aria-hidden="true">O alistamento para os Zheers está aberto.</p>
+        <p class="opening-beat opening-beat--recompensa" aria-hidden="true">⚠ U$1M de Recompensa ⚠</p>
+        <p class="opening-beat opening-beat--agora" aria-hidden="true">E agora?!</p>
+        <p class="opening-beat opening-beat--grito" aria-hidden="true">PAGAMOS AO SOBREVIVENTE DA GUERRA DO KHAAOS</p>
+        <div class="opening-blackout" aria-hidden="true"><span>Chamada Encerrada</span></div>
         <img class="platform-logo opening-logo" src="assets/brand/kr-emblem-official.jpg" alt="Emblema oficial do Khaaos Run" loading="eager" decoding="async" fetchpriority="high" />
         <h1 class="opening-title">KHAAOS RUN</h1>
         <p class="opening-tagline">Cinco mundos. Um ring. Um nome permanece.</p>
