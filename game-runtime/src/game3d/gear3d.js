@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { validateEquippedEntityBudget } from './hero3d.js';
+import { packbagDefenseColorHex } from './packbagRules3d.js';
 
 // ---------------------------------------------------------------- const ----
 export const GEAR_LIMITS = Object.freeze({ vest: 4, helmet: 3, pack: 3 });
@@ -153,14 +154,24 @@ function batchStaticGearMeshes(group, kind, level) {
 // Retorna um THREE.Group "flutuando na origem" pronto para ser anexado ao
 // anchor correto do operativo (torso p/ vest+pack, head p/ helmet).
 // Próteses visuais por nível — cada nível ADICIONA peças (monotônico):
+// vestColor (cor primária do operativo) segue aceito por compatibilidade
+// com quem chama, mas NÃO pinta mais o equipamento: a cor da peça de defesa
+// é canônica por nível (Lucas 2026-12-28 — sóbria até o 4, vibrante só do 5
+// em diante; operativo de paleta laranja não veste gear laranja no nível 3).
+// A identidade do operativo continua na roupa/trim dele e no accent pequeno.
 export function buildGearMesh(kind, level, { vestColor = '#3a3f47', accent = '#c8ff3d', batchStatic = true } = {}) {
+  void vestColor;
   const g = new THREE.Group();
   g.name = `gear_${kind}_lv${level}`;
   const lvl = Math.max(0, Math.min(GEAR_LIMITS[kind] ?? 0, level | 0));
   if (lvl <= 0) return g;
-  const plateM = gearMaterial('plate', `gear.plate.${vestColor}`, () => M(vestColor, { rough: .62, metal: .25 }));
+  // Cor pelo nível de defesa pedido (a silhueta satura no GEAR_LIMITS, mas
+  // um nível 5+ continua vibrante como sinal de poder). Materiais memoizados
+  // pela cor resultante — no máximo um por nível, compartilhado por todos.
+  const defenseHex = packbagDefenseColorHex(level);
+  const plateM = gearMaterial('plate', `gear.plate.${defenseHex}`, () => M(defenseHex, { rough: .62, metal: .25 }));
   const darkM = gearMaterial('dark', 'gear.dark', () => M('#15171b', { rough: .88 }));
-  const fabM = gearMaterial('fabric', 'gear.fabric', () => M('#23262c', { rough: .94, metal: .04 }));
+  const fabM = gearMaterial('fabric', `gear.fabric.${defenseHex}`, () => M(defenseHex, { rough: .94, metal: .04 }));
   const metalM = gearMaterial('metal', 'gear.metal', () => M('#565b63', { rough: .38, metal: .75 }));
   const glowM = gearMaterial('glow', `gear.glow.${accent}`, () => new THREE.MeshStandardMaterial({
     color: accent, emissive: accent, emissiveIntensity: .8, roughness: .5,
@@ -287,6 +298,8 @@ export function applyOperativeGear(parts, gear = {}, { batchStatic = true } = {}
       torso.traverse((o) => { if (o.userData?.basePack) o.visible = !replace; });
     }
     if (level <= 0) { out[kind] = null; continue; }
+    // vestColor vai só como contexto do operativo; quem pinta a peça é o
+    // nível de defesa (packbagDefenseColorHex), não a paleta do operativo.
     const mesh = buildGearMesh(kind, level, { vestColor: parts.userData?.vestColor, batchStatic });
     mesh.name = tags[kind];
     if (kind === 'helmet') mesh.position.set(0, .01, 0);
