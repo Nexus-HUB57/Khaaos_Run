@@ -410,6 +410,10 @@ export function createOperative({ skin = SKIN_TONES[0], vest = VEST_COLORS[0], s
   // ---- materiais (por instância p/ identidade de equipe; pele memoizada Fase 9) ----
   const skinM = skinMaterial(skin);
   const vestM = M(vest, { rough: .78, metal: .18 });
+  // Equipamento base é sóbrio (Lucas 2026-12-28): colete/mochila/capacete
+  // não vestem a cor vibrante do operativo; identidade fica na roupa/trim.
+  const equipmentM = M('#23262b', { rough: .86, metal: .12 });
+  const equipmentDarkM = M('#17191d', { rough: .9 });
   // Fase 26 — micro-detalle de tecido no colete (anti-plástico): normalMap +
   // roughnessMap procedurais determinísticos pela cor do colete (memo-friendly).
   applyMicroDetail(vestM, { preset: 'fabric', seed: hashIdx(vest, 9999) + 11 });
@@ -480,31 +484,31 @@ export function createOperative({ skin = SKIN_TONES[0], vest = VEST_COLORS[0], s
   // Fase 51 — plate carrier ESCULPIDO: o colete encolhe p/ o painel do peitoral
   // (não mais laje cobrindo o V-taper) — o cone torácico (.54 no peito → .45 na
   // cintura) volta a ler na silhueta; pouches/radio/ribas abraçam o painel novo
-  const vestMesh = softBox(.4, .36, .28, vestM, .045, 0, .05, .01);
+  const vestMesh = softBox(.4, .36, .28, equipmentM, .045, 0, .05, .01);
   torso.add(vestMesh);
   // pouches frontais de carregador (3) + porta-radio
-  for (let i = -1; i <= 1; i++) torso.add(box(.12, .15, .07, vestDarkM, i * .125, -.04, -.15));
+  for (let i = -1; i <= 1; i++) torso.add(box(.12, .15, .07, equipmentDarkM, i * .125, -.04, -.15));
   torso.add(box(.09, .13, .05, gearM, -.145, .12, -.135)); // radio
   torso.add(cyl(.008, .008, .16, metalM, -.145, .22, -.125, 4)); // antena do radio
   // zipper + fivela central
   torso.add(box(.03, .4, .02, gearM2, 0, .06, -.145));
   // Fase 51 — alças do carrier sobre os ombros (frontal↔costas lêem como colete
   // VESTIDO, não caixa flutuante); pago com o bedroll 8→6 e o bico da bota 8x6→7x5
-  const strapF = box(.07, .05, .3, vestDarkM, -.13, .28, -.02);
-  const strapB = box(.07, .05, .3, vestDarkM, .13, .28, -.02);
+  const strapF = box(.07, .05, .3, equipmentDarkM, -.13, .28, -.02);
+  const strapB = box(.07, .05, .3, equipmentDarkM, .13, .28, -.02);
   strapF.userData.basePack = strapB.userData.basePack = true;
   torso.add(strapF, strapB);
   // mochila tática: volume arredondado, bolso frontal e bolsos laterais
   // encaixados no mesmo envelope do torso (BASE — F28 substitui por Nv1-3).
   // mochila em tecido secundário (não caixa preta): de costas/deitado ela é
   // a maior superfície do avatar — gear quase-preto lia como torso-robô.
-  const pack = softBox(.36, .42, .17, secM, .035, 0, .02, .22);
+  const pack = softBox(.36, .42, .17, equipmentM, .035, 0, .02, .22);
   pack.name = 'pack_body'; pack.userData.basePack = true;
   torso.add(pack);
-  const packLid = box(.31, .07, .18, vestDarkM, 0, .22, .22);
+  const packLid = box(.31, .07, .18, equipmentDarkM, 0, .22, .22);
   packLid.name = 'pack_top_flap'; packLid.userData.basePack = true;
   torso.add(packLid);
-  const bedroll = cyl(.07, .07, .34, secM, 0, .27, .24, 6);
+  const bedroll = cyl(.07, .07, .34, equipmentDarkM, 0, .27, .24, 6);
   bedroll.rotation.z = Math.PI / 2; // horizontal sobre a tampa (era poste vertical)
   bedroll.name = 'pack_bedroll';
   bedroll.userData.basePack = true;
@@ -517,13 +521,13 @@ export function createOperative({ skin = SKIN_TONES[0], vest = VEST_COLORS[0], s
   // webbing + compressão + zíper (2026-12-21): tecido com estrutura, não
   // bloco laranja chapado — alças verticais, faixa horizontal, fivelas.
   for (const sx of [-1, 1]) {
-    const web = box(.045, .4, .02, vestDarkM, sx * .11, .02, .315);
+    const web = box(.045, .4, .02, equipmentDarkM, sx * .11, .02, .315);
     web.name = sx < 0 ? 'pack_webbing_l' : 'pack_webbing_r';
     web.userData.basePack = true; torso.add(web);
   }
   // costelas laterais do colete (Fase 51: abraçam o painel estreito)
-  torso.add(box(.03, .3, .22, vestDarkM, -.215, .06, 0));
-  torso.add(box(.03, .3, .22, vestDarkM, .215, .06, 0));
+  torso.add(box(.03, .3, .22, equipmentDarkM, -.215, .06, 0));
+  torso.add(box(.03, .3, .22, equipmentDarkM, .215, .06, 0));
   g.add(torso);
 
   // ---- CABEÇA (grupo — pitch de mira) — Fase 50: KIT CANÔNICO ----
@@ -533,7 +537,7 @@ export function createOperative({ skin = SKIN_TONES[0], vest = VEST_COLORS[0], s
   // pivôs e API: parts.head/rig facial intactos p/ câmera/animação/impacto.
   const head = new THREE.Group();
   head.position.set(0, .46, 0); // mundo ~1.68
-  const canonHead = buildCanonicalHead({ variant, skin, eye, hair, helmet, trim, skinM, hairM, gearM, gearM2, metalM, vestM });
+  const canonHead = buildCanonicalHead({ variant, skin, eye, hair, helmet, trim, skinM, hairM, gearM, gearM2, metalM, vestM: equipmentM });
   head.add(canonHead.head);
   const faceRig = canonHead.rig;
   head.userData.canon = canonHead.canon;
@@ -596,7 +600,7 @@ export function createOperative({ skin = SKIN_TONES[0], vest = VEST_COLORS[0], s
 
   // Fase 7 — acessórios únicos por operativo (determinísticos via variant)
   // F49 — hairM entra p/ o rabo de cabelo com física de mola (FEMALE)
-  const acc = buildAccessories(head, torso, g, { variant, vest, sec, skin, trim, vestM, secM, gearM, gearM2, metalM, trimM, hairM });
+  const acc = buildAccessories(head, torso, g, { variant, vest, sec, skin, trim, vestM: equipmentM, secM: equipmentDarkM, gearM, gearM2, metalM, trimM, hairM });
 
   // Fase 2.1 (item 7) — o corpo do próprio operativo NÃO bloqueia a câmera:
   // o raycast da TPS parte do olho e, ao olhar para cima, a câmera descia
@@ -625,7 +629,7 @@ export function createOperative({ skin = SKIN_TONES[0], vest = VEST_COLORS[0], s
 // Fase 12: `death` = { angle, power, age, seed } — agonia direcional aditiva
 // (membros abrem pelo envelope do fall); rosto reage via rig de blendshapes
 // (dor no impacto, morte, careta no DBNO, piscar automático dessincronizado).
-export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pitch = 0, dead = false, ads = false, crouch = false, prone = false, knocked = false, air = 0, hit = null, death = null, sprintK = null, dt = 1 / 60, climb = null, climbLandT = 0 } = {}) {
+export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pitch = 0, dead = false, ads = false, crouch = false, prone = false, knocked = false, air = 0, hit = null, death = null, sprintK = null, dt = 1 / 60, climb = null, climbLandT = 0, meleeSwing = null } = {}) {
   let hitEnv = 0;                                            // acopla rosto à dor
   // Fase 26 — Talon: física de mola SIMPLES das tiras da jaqueta (determinística:
   // fase semeada no userData; amplitude cresce com velocidade e no ar).
@@ -909,6 +913,20 @@ export function animateOperative(parts, { t = 0, speedNorm = 0, phase = null, pi
     parts.legL.hip.rotation.z = mixP(parts.legL.hip.rotation.z, .24);
     parts.armR.elbow.rotation.x = mixP(parts.armR.elbow.rotation.x, .78);
     parts.armL.elbow.rotation.x = mixP(parts.armL.elbow.rotation.x, .84 + crawl * .15);
+  }
+  // Golpe corpo-a-corpo visível (faca/Kravmaga): arco do braço direito +
+  // torção do tronco na fase 0..1; sem isto o swing era só som/kick e no
+  // G100 lia como "não desferem golpes". A arma segue o punho (mount abaixo).
+  if (meleeSwing != null && !dead && !knocked) {
+    const ph = Math.max(0, Math.min(1, meleeSwing));
+    const arc = Math.sin(ph * Math.PI);
+    const sweep = Math.sin((ph - .18) * Math.PI * 1.35);
+    parts.armR.shoulder.rotation.x += -.55 * arc + .35 * sweep;
+    parts.armR.shoulder.rotation.y += -.85 * sweep;
+    parts.armR.shoulder.rotation.z += -.45 * arc;
+    parts.armR.elbow.rotation.x += -.65 * arc;
+    parts.armL.shoulder.rotation.y += .35 * sweep;
+    parts.torso.rotation.y += -.38 * sweep;
   }
   // ---- Task 62 — MONTAGEM DA ARMA NO PUNHO (solda exata por frame) ----
   // mount = filho do cotovelo direito. quaternion local resolve R_arm⁻¹·R_desej:
@@ -1537,7 +1555,8 @@ export function createFirstPersonRig({ skin = SKIN_TONES[0], vest = VEST_COLORS[
   const rig = new THREE.Group();
   const skinM = M(skin, { rough: .62 });
   const camoM = new THREE.MeshStandardMaterial({ color: '#3d4a2a', roughness: .92 }); // instância própria
-  const vestM = M(vest, { rough: .78, metal: .18 });
+  void vest; // peitoral/equipamento sóbrio, não a cor vibrante do operativo
+  const vestM = M('#23262b', { rough: .82, metal: .12 });
   const gloveM = M('#1b1d20', { rough: .85 });
   const secM = M(secondary ?? '#2c2f33', { rough: .88 });
   const makeArm = (side) => {
