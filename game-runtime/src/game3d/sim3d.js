@@ -30,7 +30,7 @@ import { ZU_TRAIN, COMBAT_UNLOCK_MS, LAST_WAGON_STOP_MS, zuTrainPhase, doorWindo
 import { zuCounterplayFor, zuCounterplayWindowOpen, zuEventDamageFor } from '../shared/zuInterior.js'; // Fase 9a — compatibilidade visual/counterplay
 import { createZuOccurrencePlan, eventForZuOccurrence, transitionZuOccurrence } from '../shared/zuOccurrenceOrchestrator.js';
 import { ZU_CONVOY, LAST_TRUCK_STOP_MS, truckOfIndex, truckSeatOfIndex, truckStopMs, truckJumpWindowOpen, convoyDoorWindowOpen, safeConvoyJumpPose, convoySlotPose, convoyEventOf, ZU_CONVOY_ACCIDENTS } from '../shared/zuConvoy.js'; // Comboio de caminhões de guerra do Zu (Ckesalth/Arukheea) — mesmo protocolo do trem, outro veículo
-import { ZU_LANDING, LAST_CRAFT_STOP_MS, craftOfIndex, craftSeatOfIndex, craftStopMs, craftJumpWindowOpen, landingDoorWindowOpen, safeLandingJumpPose, landingSlotPose, ZU_LANDING_ACCIDENTS } from '../shared/zuLanding.js'; // Desembarque naval do Zu (Arukheea) — 10 lanchas × 10, rampa de proa
+import { ZU_LANDING, landingRoute, LAST_CRAFT_STOP_MS, craftOfIndex, craftSeatOfIndex, craftStopMs, craftJumpWindowOpen, landingDoorWindowOpen, safeLandingJumpPose, landingSlotPose, ZU_LANDING_ACCIDENTS } from '../shared/zuLanding.js'; // Desembarque naval do Zu (Arukheea) — 10 lanchas × 10, rampa de proa
 import { ZU_ARMORY, armoryLootInstances, armoryActivate } from '../shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL na chegada
 import { scheduleFor, phaseStateAt, centerDrift, linearScaleFor, arenaRingStartFor, advanceRingElapsed, ringPaceForAlive } from './safeZone.js';
 import { createExtractionState, extractionTrigger, stepExtraction, inField, extractionOutcomeFor } from './extraction3d.js'; // Extração por drones (Lucas 2026-12-18) // Fase 61 — zona segura no cânon de cada mundo; Fase 12 — escala do mundo
@@ -1515,7 +1515,7 @@ export class KhaaosSim3D {
         // 10 lanchas × 10 em pé de frente pra rampa, duas ondas, encalhe
         // em leque. `wagon` = índice da lancha (0..9).
         this.trainT = 0;
-        this.trainRoutePts = trainRoute(this.world.playerSpawn, this.seedHash);
+        this.trainRoutePts = landingRoute(this.world.playerSpawn);
         this.player.trainOnboard = true;
         for (const b of this.bots) b.trainOnboard = true;
         this.combatLockedUntil = COMBAT_UNLOCK_MS / 1000;

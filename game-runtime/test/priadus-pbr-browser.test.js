@@ -16,8 +16,17 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 // dentro do teto de 20 s — timeout cego na PR #711 (Validate, attempt 1:
 // "Chromium não reportou resultado em 20s", único fail em 2502 testes).
 // Aqui o browser carrega só arquivos reais: a página, materials3d.js, o build
-// real do three (via import map) e os 4 PNGs de Priadus. Mesmo teto de 20 s,
-// mesmas asserções (10 mapas gerados, 4 mapas de asset).
+// real do three (via import map) e os 4 PNGs de Priadus.
+// O teto subiu para 90 s na PR #717: mesmo com o servidor estático, o teste
+// voltou a estourar os 20 s como único fail (2498 pass / 1 fail em 2512) no
+// "Verify app before image delivery", onde o verify:all roda 13 checks em
+// paralelo e o node --test roda os arquivos em paralelo — cold start do
+// Chromium + rasterização disputando CPU com builds e coverage. Local, sem
+// contenção, o reporte leva ~3–11 s (primeira execução fria no topo da
+// faixa). O orçamento maior não afrouxa asserção nenhuma (10 mapas gerados,
+// 4 mapas de asset, ok=true): página quebrada reporta erro nomeado em
+// segundos; o teto só separa "hang real" de "runner saturado".
+const REPORT_BUDGET_MS = 90_000;
 const ROUTES = new Map([
   ['/test/priadus-pbr-browser.html', ['test/priadus-pbr-browser.html', 'text/html; charset=utf-8']],
   ['/src/game3d/materials3d.js', ['src/game3d/materials3d.js', 'text/javascript; charset=utf-8']],
@@ -65,14 +74,14 @@ test('Priadus micro-PBR carrega e rasteriza no Chromium real', { skip: !chromium
     });
     const timeout = new Promise((_, reject) => {
       timer = setTimeout(
-        () => reject(new Error(`Chromium não reportou resultado em 20s${stderr ? `\nstderr:\n${stderr}` : ''}`)), 20000);
+        () => reject(new Error(`Chromium não reportou resultado em ${REPORT_BUDGET_MS / 1000}s${stderr ? `\nstderr:\n${stderr}` : ''}`)), REPORT_BUDGET_MS);
     });
     const result = await Promise.race([report, browserExit, timeout]);
     assert.equal(result.ok, true, result.error);
     assert.equal(result.generatedMaps, 10);
     assert.equal(result.assetMaps, 4);
   } finally {
-    // Sem clearTimeout o processo do arquivo segurava 20 s após o PASS,
+    // Sem clearTimeout o processo do arquivo segurava o orçamento após o PASS,
     // prolongando a janela de contenção da suíte paralela.
     clearTimeout(timer);
     browser?.kill('SIGKILL');

@@ -54,7 +54,7 @@ import { TRAIN_INTRO_DURATION_MS } from '../src/shared/clock.js';
 // trava de combate — SSOT compartilhada entre sim offline e autoridade online.
 import { ZU_TRAIN, COMBAT_UNLOCK_MS, LAST_WAGON_STOP_MS, zuTrainPhase, doorWindowOpen, wagonOfIndex, wagonSeatOfIndex, wagonStopMs, wagonJumpWindowOpen, trainRoute, safeJumpPose, platformSlotPose, combatUnlockEpoch, seedHashOf, faceCenterYaw, ZU_ACCIDENTS } from '../src/shared/zuTrain.js';
 import { ZU_CONVOY, LAST_TRUCK_STOP_MS, truckOfIndex, truckSeatOfIndex, truckStopMs, truckJumpWindowOpen, convoyDoorWindowOpen, safeConvoyJumpPose, convoySlotPose, convoyEventOf, ZU_CONVOY_ACCIDENTS } from '../src/shared/zuConvoy.js'; // Comboio de caminhões (Ckesalth) — mesmo protocolo do trem, outro veículo
-import { ZU_LANDING, LAST_CRAFT_STOP_MS, craftOfIndex, craftSeatOfIndex, craftStopMs, craftJumpWindowOpen, landingDoorWindowOpen, safeLandingJumpPose, landingSlotPose, ZU_LANDING_ACCIDENTS } from '../src/shared/zuLanding.js'; // Desembarque naval (Arukheea) — 10 lanchas × 10
+import { ZU_LANDING, landingRoute, LAST_CRAFT_STOP_MS, craftOfIndex, craftSeatOfIndex, craftStopMs, craftJumpWindowOpen, landingDoorWindowOpen, safeLandingJumpPose, landingSlotPose, ZU_LANDING_ACCIDENTS } from '../src/shared/zuLanding.js'; // Desembarque naval (Arukheea) — 10 lanchas × 10
 import { ZU_ARMORY, armoryLootInstances, armoryActivate } from '../src/shared/zuArmory.js';
 import { zuCounterplayFor, zuCounterplayWindowOpen, zuEventDamageFor } from '../src/shared/zuInterior.js'; // evento/counterplay legados consumidos pelo cliente
 // Compatibilidade de replay: o orquestrador encapsula o mesmo stream de drawZuEvent(this.seed)
@@ -644,7 +644,7 @@ export class MatchRoom3D {
         // encalhe em leque, rampa de proa. `wagon` = lancha (0..9).
         this.trainStartedAtEpoch = Date.now();
         this.combatLockedUntil = combatUnlockEpoch(this.trainStartedAtEpoch);
-        this.trainRoutePts = trainRoute(this.world.playerSpawn, seedHashOf(this.seed));
+        this.trainRoutePts = landingRoute(this.world.playerSpawn);
         let zuIdx = 0;
         for (const h of this.humans.values()) { h.wagon = craftOfIndex(zuIdx); h.zuSeat = craftSeatOfIndex(zuIdx); h.zuShieldT = 0; zuIdx++; }
         for (const b of this.bots) { b.wagon = craftOfIndex(zuIdx); b.zuSeat = craftSeatOfIndex(zuIdx); b.zuShieldT = 0; zuIdx++; }

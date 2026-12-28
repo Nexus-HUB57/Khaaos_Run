@@ -56,7 +56,7 @@ export function speedNormFromMps(mps) {
 
 // estado inicial da passada de um ator (px/pz nulos → primeira amostra só
 // ancora a referência, sem gerar deslocamento fantasma)
-export const newGait = () => ({ phase: 0, speed: 0, px: null, pz: null, events: [], moveYaw: null });
+export const newGait = () => ({ phase: 0, speed: 0, px: null, pz: null, events: [], moveYaw: null, pendingDt: 0 });
 
 /**
  * Avança a passada pelo DESLOCAMENTO REAL do avatar (frame a frame).
@@ -73,9 +73,23 @@ export function advanceGait(state, { x = 0, z = 0, dt = 1 / 60, teleportMps = TE
     state.events = EMPTY_GAIT_EVENTS;
     return state;
   }
-  const dtn = Math.max(1e-3, dt);
+  const frameDt = Math.max(1e-3, dt);
   const dx = x - state.px, dz = z - state.pz;
   const dist = Math.hypot(dx, dz);
+  // Simulação a 30 Hz + render a 60+ fps quantiza a posição: frames sem
+  // deslocamento acumulam tempo e o salto seguinte divide pelo intervalo
+  // real. Sem isto sprint virava falso teleporte e a fase congelava.
+  if (dist <= 1e-6) {
+    state.pendingDt = (state.pendingDt || 0) + frameDt;
+    if (state.pendingDt > .25) {
+      state.speed = ewma(state.speed, 0, 1 - Math.exp(-12 * frameDt));
+      state.pendingDt = .25;
+    }
+    state.events = EMPTY_GAIT_EVENTS;
+    return state;
+  }
+  const dtn = frameDt + (state.pendingDt || 0);
+  state.pendingDt = 0;
   const v = dist / dtn;
   state.px = x; state.pz = z;
   if (v > teleportMps) {                     // teleporte/respawn: fase intacta

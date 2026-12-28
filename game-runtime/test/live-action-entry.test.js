@@ -130,7 +130,7 @@ test('live action: primeira entrada inteira, repetida pula após 2s e conta vist
 
 test('live action: chunk leve registrado, ligado no startMatch, spec em inteiro teor', () => {
   assert.equal(chunks['liveActionEntry3d.js'], 'game-bootstrap');
-  assert.match(main3d, /showLiveActionEntry\(\{ scenarioId: this\.scenario\?\.id \}\)/);
+  assert.match(main3d, /showLiveActionEntry\(\{ scenarioId: this\.scenario\?\.id, onDone:/);
   assert.match(doc, /sem o jogador/i);
   assert.match(doc, /CIGKV \(cartão de visita\)/);
   assert.match(doc, /videoApproved/);

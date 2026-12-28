@@ -26,8 +26,8 @@ DEFINE_LOG_CATEGORY_STATIC(LogKhaaosEAC, Log, All);
 //
 // Sem SDK (KHAAOS_EAC_SDK=0) nada deste bloco existe — o build nunca quebra.
 // Contrato do preflight: UE1040 avisa quando faltam binários; o pipeline
-// headless (scripts/build/setup_eac_sdk.sh + ue5-headless-compile.yml) é
-// quem injeta o SDK real e exige "EAC Status: Active" no log do servidor.
+// headless (scripts/build/setup_eac_sdk.sh + ue5-headless-compile.yml) injeta
+// o SDK real. Inicialização sozinha não prova registro/atestação do cliente.
 #if KHAAOS_EAC_SDK
 #include "anticheat/sdk.h"
 
@@ -248,11 +248,10 @@ bool UKhaaosEACIntegration::InitializeEAC(const FString& ProductId, const FStrin
         EACStartTime = FPlatformTime::Seconds();
         SetEACStatus(EKhaaosEACStatus::Running);
 
-        // Linha canônica exigida pelo pipeline headless/observabilidade:
-        // "EAC Status: Active" confirma SDK REAL inicializado (stub loga
-        // "EAC Status: Running (stub)" e NUNCA Active).
+        // Este log prova apenas que start() do SDK retornou sucesso. Não o
+        // confundir com registro/validação de cliente ou aceite de go-live.
 #if KHAAOS_EAC_SDK
-        UE_LOG(LogKhaaosEAC, Log, TEXT("EAC Status: Active (SDK real, server=%s)"),
+        UE_LOG(LogKhaaosEAC, Log, TEXT("EAC SDK: Initialized (client attestation NOT VERIFIED, server=%s)"),
                 bIsDedicatedServer ? TEXT("true") : TEXT("false"));
 #else
         UE_LOG(LogKhaaosEAC, Log, TEXT("EAC Status: Running (stub — SDK binários ausentes)"));

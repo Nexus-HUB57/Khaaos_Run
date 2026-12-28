@@ -131,10 +131,12 @@ export function locomotionWeights(speedNorm) {
 // Fase (rad, cresce sem limite) → tempo do clip (s): (phase % 2π)/2π · duração.
 // Um ciclo de passada = 2π de fase (2 passos) — o clip anda EXATAMENTE junto
 // do deslocamento real (gait.js), com wrap estável.
-export function phaseLockedTime(phase, duration) {
+export const LOCOMOTION_CYCLES_PER_CLIP = 2;
+export function phaseLockedTime(phase, duration, cyclesPerClip = LOCOMOTION_CYCLES_PER_CLIP) {
   if (!Number.isFinite(duration) || duration <= 1e-6) return 0;
   const p = Number.isFinite(phase) ? Math.max(0, phase) : 0;
-  return ((p % (2 * Math.PI)) / (2 * Math.PI)) * duration;
+  const cycles = Math.max(1, Number(cyclesPerClip) || 1);
+  return (((p / cycles) % (2 * Math.PI)) / (2 * Math.PI)) * duration;
 }
 
 // Fase 60 — REALISMO DE MOVIMENTO HUMANO (funções PURAS + integração):
