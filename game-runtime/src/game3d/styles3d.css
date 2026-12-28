@@ -283,14 +283,15 @@ body[data-aura-season='primavera'] #crosshair.mythic::before { opacity: .34; }
 /* ---------- vitais ---------- */
 .vitals {
   position: fixed; left: var(--hud-gutter); bottom: var(--hud-gutter); z-index: 18;
-  display: flex; flex-direction: column; gap: 6px; width: min(320px, calc(100vw - 28px));
-  /* P1.5 — fundo de painel (padrão do menu): rótulos legíveis sobre céu/cena */
-  background: var(--panel); border: 1px solid var(--panel-border);
-  border-radius: 4px; padding: 9px 11px;
+  display: flex; flex-direction: column; gap: 4px; width: min(320px, calc(100vw - 28px));
+  /* Fundo preto bem opaco (Lucas 2026-12-28 17:17): referências legíveis
+     sobre qualquer cena; espaços menores entre as linhas. */
+  background: rgba(6,5,12,.90); border: 1px solid var(--panel-border);
+  border-radius: 4px; padding: 7px 9px;
 }
 .stat-strip { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 10px; color: var(--muted); font-family: var(--font-mono); margin-bottom: 2px; }
 .stat-strip b { color: var(--gold); font-size: 12px; }
-.vitality-row { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); }
+.vitality-row { display: flex; align-items: center; gap: 5px; font-family: var(--font-mono); }
 /* Rótulo por extenso (Vitalidade/Defesa/Sede/Fome) sem cortar contra a barra */
 .vitality-row span { font-size: 10.5px; color: var(--muted); width: 68px; flex: none; white-space: nowrap; }
 .vitality-row .bar {
@@ -304,12 +305,18 @@ body[data-aura-season='primavera'] #crosshair.mythic::before { opacity: .34; }
 }
 .vitality-row .bar i.low { background: linear-gradient(90deg, #b8202e, var(--red)); animation: lowhp 1s infinite; }
 @keyframes lowhp { 50% { filter: brightness(1.4); } }
-".vitality-row.defense .bar i { background: linear-gradient(90deg, #2e8ea0, var(--cyan)); }
+.vitality-row.defense .bar i { background: linear-gradient(90deg, #2e8ea0, var(--cyan)); }
 .vitality-row.thirst .bar i { background: linear-gradient(90deg, #1d6fb8, #4fc3ff); }
 .vitality-row.hunger .bar i { background: linear-gradient(90deg, #b86a1d, #ffb84f); }
 .vitality-row.low span, .vitality-row.low b { color: #ffb84f; }
 .vitality-row.critical span, .vitality-row.critical b { color: var(--red); }
 .vitality-row b { font-size: 13px; width: 52px; flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+/* Sede e fome lado a lado (Lucas 2026-12-28 17:17), espaços menores:
+   cada uma ocupa metade do painel, rótulo/número compactos. */
+.vitals-pair { display: flex; gap: 6px; }
+.vitals-pair .vitality-row { flex: 1; min-width: 0; gap: 4px; }
+.vitals-pair .vitality-row span { width: auto; }
+.vitals-pair .vitality-row b { width: auto; min-width: 26px; }
 
 /* ---------- arma ---------- */
 .weapon-panel {
@@ -779,7 +786,7 @@ body.locked .controls-hint { opacity: .55; }
   .classic-link { display: none; }
   /* Veredito G100 2026-12-17: comandos ok, visão reduzida — painéis e
      botões translúcidos (o mundo aparece através), toque intacto. */
-  .vitals { background: rgba(16,12,26,.55); width: min(152px, 40vw); }
+  .vitals { background: rgba(6,5,12,.88); width: min(152px, 40vw); }
   .weapon-panel { background: rgba(16,12,26,.55); }
   .tbtn { background: rgba(11,8,20,.38); }
   .tbtn.fire { background: rgba(255,107,44,.22); }
@@ -812,7 +819,7 @@ body.locked .controls-hint { opacity: .55; }
   .kill-entry { font-size: 9px; padding: 2px 7px; max-width: 210px; }
   #joyBase { left: 14px; bottom: 14px; width: 92px; height: 92px; }
   #joyKnob { width: 40px; height: 40px; }
-  .vitals { left: 118px; bottom: 8px; width: 216px; padding: 6px 9px; gap: 4px; background: rgba(16,12,26,.55); }
+  .vitals { left: 118px; bottom: 8px; width: 216px; padding: 6px 9px; gap: 3px; background: rgba(6,5,12,.88); }
   .stat-strip { display: none; }
   .vitality-row .bar { height: 8px; }
   .vitality-row span { font-size: 9px; width: 58px; }
@@ -1263,9 +1270,10 @@ body.spectating-remote #hitmarker { display: none !important; }
      vitalidade, defesa, sede e fome — sede/fome não somem mais quando
      estão cheias; baixo/crítico só muda a cor do rótulo e do número. */
   .vitals {
-    background: rgba(16,12,26,.42); border-color: rgba(122,90,158,.22);
-    padding: 5px 8px; gap: 3px;
+    background: rgba(6,5,12,.86); border-color: rgba(122,90,158,.22);
+    padding: 5px 7px; gap: 2px;
   }
+  .vitals-pair { gap: 5px; }
   .stat-strip { display: none; }
   .vitality-row .bar { height: 7px; }
   .vitality-row span { font-size: 8.5px; width: 54px; }
@@ -1375,7 +1383,7 @@ button.packbag-qg-item.defense-on { border-color: rgba(64,156,255,.98); box-shad
   .classic-link { display: none; }
   /* Veredito G100 2026-12-17: comandos ok, visão reduzida — painéis e
      botões translúcidos (o mundo aparece através), toque intacto. */
-  .vitals { background: rgba(16,12,26,.55); width: min(152px, 40vw); }
+  .vitals { background: rgba(6,5,12,.88); width: min(152px, 40vw); }
   .weapon-panel { background: rgba(16,12,26,.55); }
   .tbtn { background: rgba(11,8,20,.38); }
   .tbtn.fire { background: rgba(255,107,44,.22); }
@@ -1408,7 +1416,7 @@ button.packbag-qg-item.defense-on { border-color: rgba(64,156,255,.98); box-shad
   .kill-entry { font-size: 9px; padding: 2px 7px; max-width: 210px; }
   #joyBase { left: 14px; bottom: 14px; width: 92px; height: 92px; }
   #joyKnob { width: 40px; height: 40px; }
-  .vitals { left: 118px; bottom: 8px; width: 216px; padding: 6px 9px; gap: 4px; background: rgba(16,12,26,.55); }
+  .vitals { left: 118px; bottom: 8px; width: 216px; padding: 6px 9px; gap: 3px; background: rgba(6,5,12,.88); }
   .stat-strip { display: none; }
   .vitality-row .bar { height: 8px; }
   .vitality-row span { font-size: 9px; width: 58px; }
@@ -1859,9 +1867,10 @@ body.spectating-remote #hitmarker { display: none !important; }
      vitalidade, defesa, sede e fome — sede/fome não somem mais quando
      estão cheias; baixo/crítico só muda a cor do rótulo e do número. */
   .vitals {
-    background: rgba(16,12,26,.42); border-color: rgba(122,90,158,.22);
-    padding: 5px 8px; gap: 3px;
+    background: rgba(6,5,12,.86); border-color: rgba(122,90,158,.22);
+    padding: 5px 7px; gap: 2px;
   }
+  .vitals-pair { gap: 5px; }
   .stat-strip { display: none; }
   .vitality-row .bar { height: 7px; }
   .vitality-row span { font-size: 8.5px; width: 54px; }
