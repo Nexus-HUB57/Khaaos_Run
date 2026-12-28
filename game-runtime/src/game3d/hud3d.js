@@ -12,7 +12,7 @@ import { POSTURE_LABEL } from './touchControls3d.js';
 import { extractionZoneFor, rescueAlertAt, rescueCountdownWarningAt } from './extraction3d.js'; // área de extração marcada com KR (Lucas 2026-12-18)
 import { resolveScenario } from './scenarios.js'; // comandos mobile: rótulo do botão único de postura
 import { drawKrOfficialEmblem } from './krEmblemOfficial.js'; // emblema oficial (nunca texto KR)
-import { PACKBAG_SPACE_ITEMS, packbagOccupiesSpace } from './packbagRules3d.js';
+import { PACKBAG_SPACE_ITEMS, packbagOccupiesSpace, packbagIsDefense } from './packbagRules3d.js';
 
 const ATTACH_SHORTS = { mira4x: '4X', silenciador: 'SIL', magestendida: 'MAG', gripvertical: 'GRP' };
 
@@ -55,6 +55,7 @@ export const PACKBAG_QG_IMAGES = Object.freeze({
   muro: 'assets/qg-wari/item-muro.webp', gloo: 'assets/qg-wari/item-muro.webp', 'mascara-gas': 'assets/qg-wari/item-mascara-gas.webp',
   municoes: 'assets/qg-wari/item-carregador.webp',
   colete: 'assets/qg-wari/item-colete.webp', capacete: 'assets/qg-wari/item-capacete.webp',
+  luva: 'assets/qg-wari/item-luva.webp', joelheira: 'assets/qg-wari/item-joelheira.webp', coturno: 'assets/qg-wari/item-coturno.webp',
 });
 export const PACKBAG_HOLSTER = Object.freeze([
   Object.freeze({ id: 'agua', name: 'Água', note: 'Coldre · infinita' }),
@@ -71,6 +72,9 @@ export const PACKBAG_HOLSTER = Object.freeze([
   Object.freeze({ id: 'municoes', name: 'Munições', note: 'Coldre · número total' }),
   Object.freeze({ id: 'colete', name: 'Colete', note: 'Coldre · nível 1 protege 25%' }),
   Object.freeze({ id: 'capacete', name: 'Capacete', note: 'Coldre · nível 1 protege 25%' }),
+  Object.freeze({ id: 'luva', name: 'Luva Tática', note: 'Defesa · equipa junto' }),
+  Object.freeze({ id: 'joelheira', name: 'Joelheira', note: 'Defesa · equipa junto' }),
+  Object.freeze({ id: 'coturno', name: 'Coturno', note: 'Defesa · equipa junto' }),
 ]);
 export const PACKBAG_INNATE = PACKBAG_HOLSTER;
 export function packbagQgSelection(raw) {
@@ -305,7 +309,8 @@ export class HUD {
       const ok = btn.dataset.packbagWeapon
         ? this.onPackbagWeaponTap?.(btn.dataset.packbagWeapon)
         : this.onPackbagItemTap?.(btn.dataset.packbagUse);
-      if (ok) this.togglePackbag(false);
+      if (ok && btn.dataset.packbagUse && ['colete','capacete','luva','joelheira','coturno','mascara-gas'].includes(btn.dataset.packbagUse)) this.renderPackbagQg();
+      else if (ok) this.togglePackbag(false);
       else this.renderPackbagQg();
     });
     // Lanterna do Packbag (Lucas 2026-12-18 noite): toggle, não hold —
@@ -1284,6 +1289,7 @@ export class HUD {
         municoes: ammoTotal,
         colete: player?.gear?.vest ?? 1,
         capacete: player?.gear?.helmet ?? 1,
+        luva: 1, joelheira: 1, coturno: 1,
       };
       coldre.innerHTML = PACKBAG_HOLSTER.map((item) => {
         if (PACKBAG_QG_WEAPONS[item.id]) return weaponBtn(item.id, item.name, 1, ' innate');
@@ -1297,9 +1303,12 @@ export class HUD {
           // número total limitado sobre a figura, sem escrita nem ícone.
           return `<button type="button" class="packbag-qg-item use innate" data-packbag-use="reload" data-packbag-item="municoes" aria-label="Recarregar — munições: ${holsterQty.municoes}">${figure('municoes')}${qtyBadge(holsterQty.municoes, true)}</button>`;
         }
-        if (item.id === 'colete' || item.id === 'capacete') {
-          const label = `${item.name} nível ${holsterQty[item.id]}`;
-          return `<div class="packbag-qg-item innate" data-packbag-item="${item.id}" role="img" aria-label="${label}">${figure(item.id)}${qtyBadge(holsterQty[item.id], true)}</div>`;
+        if (packbagIsDefense(item.id)) {
+          // Defesa: TODAS equipáveis ao mesmo tempo, borda AZUL quando
+          // equipada (arma é uma por vez, borda amarela) — Lucas 2026-12-28.
+          const on = !!(player?.defenseEquipped?.[item.id] ?? (item.id === 'colete' || item.id === 'capacete'));
+          const label = `${on ? 'Retirar' : 'Equipar'} ${item.name} nível ${holsterQty[item.id]}`;
+          return `<button type="button" class="packbag-qg-item use innate defense${on ? ' defense-on' : ''}" data-packbag-use="${item.id}" data-packbag-item="${item.id}" aria-pressed="${on}" aria-label="${label}">${figure(item.id)}${qtyBadge(holsterQty[item.id], true)}</button>`;
         }
         const useId = item.id === 'muro' ? 'gloo' : item.id;
         return useBtn({ ...item, id: useId }, holsterQty[item.id] ?? 1, ' innate', ['kit','bandagem','adrenalina','muro'].includes(item.id))
