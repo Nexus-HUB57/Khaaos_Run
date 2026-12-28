@@ -35,7 +35,7 @@ import {
   SPAWN_PROTECTION, // Reteste 08-12 — proteção de spawn (mesma janela offline)
   windowPaneOnSegment, // Fase 31 — vão de vidro consciente (mira no vão + standoff)
   BOT_SURVIVAL, // Fase 32 — economia de sobrevivência dos bots (mesmos números)
-  BOT_SIGHT_3D, bulletDamage, applyVest, applyGearProtection, audibleRangeFor, HEADSHOT_MULT, // Combate: mesma SSOT da sim offline
+  BOT_SIGHT_3D, bulletDamage, applyVest, applyGearProtection, soakDefense, audibleRangeFor, HEADSHOT_MULT, // Combate: mesma SSOT da sim offline
   ZEX_CHANNEL_SECONDS, ZEX_CHANNEL_CANCEL_DISTANCE, EXTRACT_XP as SIM_EXTRACT_XP,
 } from '../src/game3d/sim3d.js';
 // Fase 8 — habilidades autoritativas por operativo (mesma tabela da sim offline)
@@ -63,7 +63,7 @@ import { createZuOccurrencePlan, eventForZuOccurrence, transitionZuOccurrence } 
 // Combate (paridade): gear por nível + anexos na sala — mesmas tabelas da sim.
 import { GEAR_LIMITS, GEAR_NAMES, GEAR_ARMOR_BONUS, gearFromArmor } from '../src/game3d/gear3d.js';
 import { attachmentStats, ATTACHMENTS, attachmentRarityFor, mythicSkinFor, mythicStageFromKills, MYTHIC_STAGE_NAMES } from '../src/game3d/attachments3d.js';
-import { PACKBAG_STARTING_AMMO, PACKBAG_ENERGETICO_RECOVERY, packbagMedicineHeal } from '../src/game3d/packbagRules3d.js';
+import { PACKBAG_STARTING_AMMO, PACKBAG_ENERGETICO_RECOVERY, packbagMedicineHeal, packbagIsDefense, packbagDefensePoints } from '../src/game3d/packbagRules3d.js';
 // Fase 11 — insígnias OCE jogáveis + patente no nametag (hierarquia canônica do POJ)
 const OFFICER_IDS = SPECIAL_CLASS_OFFICERS.map((o) => o.id);
 
@@ -333,6 +333,7 @@ export class MatchRoom3D {
       // Combate (paridade): colete L1 de spawn (armor 35 = durabilidade VD),
       // gear/anexos replicados no snapshot como na sim offline.
       gear: { vest: 1, helmet: 1, pack: 0 }, // Lucas: nível 1 protege 25% cada um
+      defenseEquipped: { colete: true, capacete: true }, defenseMax: 50,
       weaponAttachments: [], attachmentRarities: [], attachmentBag: [], attachmentBagRarities: [],
       mythicKills: 0, mythicStage: 0, attachStats: attachmentStats([]),
       inventory: { metal: 0, wood: 0, components: 0, medkit: 1, bandage: 1, adrenaline: 1, energy: 0, mine: 0, food: 2, water: 2, fuel: 0, frag: 1, gloo: 1, ammo: { ...PACKBAG_STARTING_AMMO } }, gasMaskEquipped: false,
@@ -1315,6 +1316,17 @@ export class MatchRoom3D {
   }
   #usePackbagItem(a, itemId) {
     if (!a.alive) return false;
+    if (packbagIsDefense(itemId)) {
+      a.defenseEquipped ??= { colete: true, capacete: true };
+      const level = itemId === 'colete' ? (a.gear?.vest ?? 1) : itemId === 'capacete' ? (a.gear?.helmet ?? 1) : 1;
+      const points = packbagDefensePoints(itemId, level);
+      const on = !a.defenseEquipped[itemId];
+      a.defenseEquipped[itemId] = on;
+      a.defenseMax = Math.max(0, (a.defenseMax ?? 50) + (on ? points : -points));
+      a.armor = Math.max(0, Math.min(a.defenseMax, (a.armor ?? 0) + (on ? points : -points)));
+      if (!a.isBot) this.#emitTo(a.id, 'packbagUse', { item: itemId, equipped: on, defense: a.armor, defenseMax: a.defenseMax });
+      return true;
+    }
     if (itemId === 'mascara-gas') {
       a.gasMaskEquipped = !a.gasMaskEquipped; a.zuGasMask = a.gasMaskEquipped;
       if (!a.isBot) this.#emitTo(a.id, 'packbagUse', { item: itemId, equipped: a.gasMaskEquipped });
@@ -2197,8 +2209,9 @@ export class MatchRoom3D {
     // desgasta a durabilidade VD (armor); a proteção é o nível do gear.
     if (kind === 'body' || kind === 'headshot' || kind === 'melee' || kind === 'explosion') {
       const v = applyGearProtection(dmg, actor.gear ?? {}, kind === 'headshot' ? 'head' : 'body');
-      actor.armor = Math.max(0, (actor.armor ?? 0) - v.absorbed);
-      dmg = v.dmg;
+      const soak = kind === 'headshot' ? { dmg: v.dmg, defenseLeft: actor.armor ?? 0 } : soakDefense(v.dmg, actor.armor ?? 0); // defesa antes da vitalidade; headshot fura o pool
+      actor.armor = soak.defenseLeft;
+      dmg = soak.dmg;
     }
     actor.life -= dmg;
     if (ownerId) actor.lastHitBy = ownerId;
@@ -2877,6 +2890,7 @@ export class MatchRoom3D {
       inventory: { ammo: { ...a.inventory.ammo }, medkit: a.inventory.medkit, bandage: a.inventory.bandage ?? 0, adrenaline: a.inventory.adrenaline ?? 0, energy: a.inventory.energy ?? 0, mine: a.inventory.mine ?? 0, food: a.inventory.food ?? 0, water: a.inventory.water ?? 0, frag: a.inventory.frag ?? 0, gloo: a.inventory.gloo ?? 0 }, gasMaskEquipped: !!a.gasMaskEquipped,
       // Combate (paridade): gear/anexos do próprio jogador p/ HUD/silhueta/ADS
       gear: { ...(a.gear ?? { vest: 0, helmet: 0, pack: 0 }) },
+      defenseEquipped: { ...(a.defenseEquipped ?? {}) }, defenseMax: a.defenseMax ?? 50,
       weaponAttachments: [...(a.weaponAttachments ?? [])],
       attachmentRarities: [...(a.attachmentRarities ?? [])],
       attachmentBag: [...(a.attachmentBag ?? [])],
