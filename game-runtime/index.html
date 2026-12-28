@@ -240,20 +240,23 @@
     <a class="classic-link" href="/classic.html" title="Versão tática 2D">2D CLASSIC</a>
 
     <!-- Cadastro, QG e Alistamento EP555 (Lucas 2026-12-19): abertura
-         pulável sem live action nesta execução, congela neon, cadastro
+         live action pulável (7 s), congela neon, cadastro
          local-first, QG em camadas, juramento e ponte ao CIGKV.
          Bankhaaos/KRC: card abre o cofre real (ledger do servidor). -->
     <div id="platformEntry" class="platform-entry" data-step="opening">
       <section data-step="opening" class="platform-screen opening-screen">
-        <div class="opening-visual" aria-hidden="true">
-          <i class="opening-scene opening-scene--pulse"></i>
-          <i class="opening-scene opening-scene--qg"></i>
-          <i class="opening-scene opening-scene--training"></i>
-        </div>
-        <img class="platform-logo" src="assets/brand/kr-emblem-official.jpg" alt="Emblema oficial do Khaaos Run" loading="eager" decoding="async" fetchpriority="high" />
-        <h1>KHAAOS RUN</h1>
-        <p>Cinco mundos. Um ring. Um nome permanece.</p>
-        <button id="openingSkip" class="ghost-btn" type="button">PULAR ABERTURA</button>
+        <!-- Abertura digna do KR (Lucas, 2026-12-27): live action aprovado
+             de Arukheea em tela cheia, mudo, pulável desde o primeiro
+             quadro. Movimento reduzido/economia de dados: só o pôster. -->
+        <video id="openingVideo" class="opening-video" muted loop playsinline preload="metadata" poster="assets/video/arukheea-entry-poster.jpg" aria-hidden="true" tabindex="-1">
+          <source src="assets/video/arukheea-entry-live-action-portrait.mp4" media="(orientation: portrait)" type="video/mp4" />
+          <source src="assets/video/arukheea-entry-live-action.mp4" type="video/mp4" />
+        </video>
+        <div class="opening-scrim" aria-hidden="true"></div>
+        <img class="platform-logo opening-logo" src="assets/brand/kr-emblem-official.jpg" alt="Emblema oficial do Khaaos Run" loading="eager" decoding="async" fetchpriority="high" />
+        <h1 class="opening-title">KHAAOS RUN</h1>
+        <p class="opening-tagline">Cinco mundos. Um ring. Um nome permanece.</p>
+        <button id="openingSkip" class="ghost-btn opening-skip" type="button">PULAR ABERTURA</button>
       </section>
       <section data-step="freeze" class="platform-screen freeze-screen hidden">
         <img class="platform-watermark" src="assets/brand/kr-emblem-official.jpg" alt="" aria-hidden="true" />

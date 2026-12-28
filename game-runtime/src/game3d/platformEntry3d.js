@@ -1259,7 +1259,12 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
 
   // 1) Abertura pulável (7 s) → congela sempre (freeze é o ritual).
   show('opening');
-  const afterOpening = () => { clearTimeoutFn(openingTimer); show(nextStep(account, session)); };
+  const afterOpening = () => { clearTimeoutFn(openingTimer); $('#openingVideo')?.pause?.(); show(nextStep(account, session)); };
+  const openingVideo = $('#openingVideo');
+  if (openingVideo && root.dataset.openingMotion !== 'static') {
+    openingVideo.muted = true;
+    openingVideo.play?.()?.catch?.(() => { /* pôster segura o quadro */ });
+  }
   openingTimer = setTimeoutFn(afterOpening, OPENING_MS);
   $('#openingSkip').addEventListener('click', afterOpening);
 
