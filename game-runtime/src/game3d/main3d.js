@@ -165,6 +165,7 @@ export class Game3D {
     this.cameraSway = 0;
     // Fase 4 — visual state dos arremessáveis/queda
     this.grenadeMeshes = new Map();   // id → mesh
+    this.mineMeshes = new Map();      // id → mesh (mina da Packbag no chão)
     this.wallMeshes = new Map();      // id → mesh
     this.wallPositions = new Map();   // Fase 21 — id → última posição conhecida (decal de glooDown)
     this.parachutes = new Map();      // actorId → { chute, group }
@@ -961,8 +962,18 @@ export class Game3D {
   usePackbagItem(itemId) {
     if (itemId === 'reload') { this.input.reload = true; this.hud?.feed('PACKBAG', 'Recarregando', 'good'); return true; }
     const ok = this.sim.usePackbagItem?.(itemId);
-    const names = { kit: 'Kit de Primeiros Socorros', bandagem: 'Bandagem de Campo', adrenalina: 'Adrenalina', agua: 'Água', racao: 'Ração de Campanha', energetico: 'Energético', 'mascara-gas': 'Máscara de Gás', granada: 'Granada', gloo: 'Muro de Proteção', colete: 'Colete', capacete: 'Capacete', luva: 'Luva Tática', joelheira: 'Joelheira', coturno: 'Coturno' };
-    this.hud?.feed('PACKBAG', ok ? `${names[itemId] || 'Item'} usado` : `${names[itemId] || 'Item'} sem uso agora`, ok ? 'good' : '');
+    const names = { kit: 'Kit de Primeiros Socorros', bandagem: 'Bandagem de Campo', adrenalina: 'Adrenalina', agua: 'Cantil (Água)', racao: 'Ração de Campanha', energetico: 'Energético', 'mascara-gas': 'Máscara de Gás', granada: 'Granada', mina: 'Mina Terrestre', gloo: 'Muro de Proteção', colete: 'Colete', capacete: 'Capacete', luva: 'Luva Tática', joelheira: 'Joelheira', coturno: 'Coturno' };
+    const name = names[itemId] || 'Item';
+    if (ok && (itemId === 'agua' || itemId === 'racao')) {
+      // Selecionável (Lucas 2026-12-28): feedback de seleção mesmo cheio.
+      const p = this.sim.player ?? {};
+      const full = itemId === 'agua' ? (p.thirst ?? 100) >= 100 : (p.hunger ?? 100) >= 100;
+      this.hud?.feed('PACKBAG', `${name} selecionado${full ? ' — já cheio' : ''}`, 'good');
+    } else if (ok && itemId === 'mina') {
+      this.hud?.feed('PACKBAG', `${name} armada no chão à frente`, 'good');
+    } else {
+      this.hud?.feed('PACKBAG', ok ? `${name} usado` : `${name} sem uso agora`, ok ? 'good' : '');
+    }
     if (ok) this.audio?.ui?.();
     return !!ok;
   }
@@ -1974,6 +1985,25 @@ export class Game3D {
     }
     for (const [id, mesh] of this.grenadeMeshes) {
       if (!activeG.has(id)) { this.scene.remove(mesh); this.grenadeMeshes.delete(id); }
+    }
+    // Mina terrestre plantada: corpo da frag achatado no chão + LED
+    // piscando quando armada (mesh simples reusando createFragMesh).
+    const mines = this.sim.mines ?? [];
+    const activeM = new Set();
+    for (const m of mines) {
+      activeM.add(m.id);
+      let mesh = this.mineMeshes.get(m.id);
+      if (!mesh) {
+        mesh = createFragMesh();
+        mesh.scale.set(2.4, 0.55, 2.4); // disco achatado de mina, não granada
+        this.scene.add(mesh); propagateNoCull(mesh); this.mineMeshes.set(m.id, mesh);
+      }
+      mesh.position.set(m.x, (m.y ?? 0) + 0.05, m.z);
+      const led = mesh.userData.led;
+      if (led) led.visible = !!m.armed && Math.sin(performance.now() / 240) > 0;
+    }
+    for (const [id, mesh] of this.mineMeshes) {
+      if (!activeM.has(id)) { this.scene.remove(mesh); this.mineMeshes.delete(id); }
     }
     for (const w of walls) {
       if (!w.active) { continue; }
@@ -3384,7 +3414,23 @@ export class Game3D {
           if (e.owner === 'player') this.audio.fragThrow();
           else this.audio.fragThrow();
           break;
+        case 'packbagUse': {
+          // Online: a sala confirma seleção/uso do cantil/ração (offline o
+          // feedback já saiu no toque, em usePackbagItem — sem duplicar).
+          if (this.sim.online && e.selected && (e.item === 'agua' || e.item === 'racao')) {
+            const name = e.item === 'agua' ? 'Cantil (Água)' : 'Ração de Campanha';
+            this.hud.feed('PACKBAG', `${name} selecionado${e.full ? ' — já cheio' : e.restored ? ` (+${Math.round(e.restored)})` : ''}`, 'good');
+            this.hud.renderPackbagQg?.();
+          }
+          break;
+        }
+        case 'minePlaced':
+          if (this.sim.online && e.owner === 'player') {
+            this.hud.feed('PACKBAG', `Mina Terrestre armada no chão à frente — restam ${e.left ?? 0}`, 'good');
+          }
+          break;
         case 'explosion': {
+          if (e.kind === 'mina' && e.owner === 'player') this.hud.feed('PACKBAG', 'Sua Mina Terrestre detonou!', 'warn');
           const dist = Math.hypot(e.x - p.x, e.z - p.z);
           this.effects.explosion(new THREE.Vector3(e.x, e.y, e.z));
           this.audio.explosion(dist);
