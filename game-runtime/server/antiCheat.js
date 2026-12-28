@@ -29,7 +29,7 @@ export function validateInput3D(previous, next, dt = 1/20) {
   }
   if(next.slot!==undefined && ![0,1,2,3,4,5].includes(next.slot)) violations.push('field_type');
   if(next.equip!==undefined && next.equip!==null && !['g19','m4','shotgun','faca','kravmaga'].includes(next.equip)) violations.push('field_type');
-  if(next.useItem!==undefined && next.useItem!==null && !['kit','bandagem','adrenalina','agua','racao','energetico'].includes(next.useItem)) violations.push('field_type');
+  if(next.useItem!==undefined && next.useItem!==null && !['kit','bandagem','adrenalina','agua','racao','energetico','granada','gloo','mina','mascara-gas'].includes(next.useItem)) violations.push('field_type');
   // rtt (Fase 3): se presente, deve ser numérico finito — o servidor faz o clamp
   if(next.rtt!==undefined && !Number.isFinite(next.rtt)) violations.push('field_type');
   if(Number.isFinite(next.clientDt)&&Math.abs(next.clientDt-dt)>MAX_INPUT_GAP) violations.push('client_timing');

@@ -956,7 +956,7 @@ export class Game3D {
 
   usePackbagItem(itemId) {
     const ok = this.sim.usePackbagItem?.(itemId);
-    const names = { kit: 'Kit Médico', bandagem: 'Bandagem de Campo', adrenalina: 'Adrenalina', agua: 'Água', racao: 'Ração de Campanha', energetico: 'Energético' };
+    const names = { kit: 'Kit de Primeiros Socorros', bandagem: 'Bandagem de Campo', adrenalina: 'Adrenalina', agua: 'Água', racao: 'Ração de Campanha', energetico: 'Energético', 'mascara-gas': 'Máscara de Gás', granada: 'Granada', gloo: 'Muro de Proteção' };
     this.hud?.feed('PACKBAG', ok ? `${names[itemId] || 'Item'} usado` : `${names[itemId] || 'Item'} sem uso agora`, ok ? 'good' : '');
     if (ok) this.audio?.ui?.();
     return !!ok;
@@ -1239,14 +1239,31 @@ export class Game3D {
   // seleção salva ao entrar na partida, não só no construtor — senão o
   // rifle salvo nunca entra nos slots (war-i-ui-e2e #673, Lucas G100).
   // applyPackbagLoadout é idempotente (consumíveis não duplicam).
-  applyPackbagLoadoutFromStorage() {
-    try { this.sim.applyPackbagLoadout(packbagQgLoadout(JSON.parse(localStorage.getItem(PACKBAG_QG_KEY) || 'null'))); } catch { this.sim.applyPackbagLoadout([]); }
+  applyPackbagLoadoutFromStorage(countRing = false) {
+    // Colete/capacete atualizam a cada Ring e não se perdem (Lucas
+    // 2026-12-27): contador local do aparelho; online a sala segue
+    // autoritativa no nível inicial até existir progressão no servidor.
+    let ringNumber = 1;
+    try {
+      const saved = JSON.parse(localStorage.getItem('KR_PACKBAG_GEAR_V1') || 'null');
+      ringNumber = Math.max(1, Math.floor(Number(saved?.ring) || 1));
+      if (countRing) {
+        ringNumber += saved?.ring ? 1 : 0;
+        localStorage.setItem('KR_PACKBAG_GEAR_V1', JSON.stringify({ ring: ringNumber }));
+      }
+    } catch { /* storage privado: Ring 1, nível 1 */ }
+    try {
+      this.sim.applyPackbagLoadout(
+        packbagQgLoadout(JSON.parse(localStorage.getItem(PACKBAG_QG_KEY) || 'null')),
+        { ringNumber },
+      );
+    } catch { this.sim.applyPackbagLoadout([], { ringNumber }); }
   }
 
   startMatch(entry) {
     this.marshalVoice.reset();
     this.audio.init(); this.audio.resume();
-    this.applyPackbagLoadoutFromStorage();
+    this.applyPackbagLoadoutFromStorage(true);
     this.sim.start(entry);
     this.#removeAvatarShowcase(); // Fase 56 — vitrine de rigs sai quando a partida começa
     this.damageNumbers?.clear(); // Fase 27 — partida nova, tela limpa

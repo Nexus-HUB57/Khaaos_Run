@@ -10,7 +10,8 @@
 //
 // DESIGN APROVADO:
 //   vitalidade 100 · headshot ×2,5 · corpo ×1 · membros ×0,7
-//   colete L1 −25% / L2 −40% / L3 −55% SÓ no corpo (cabeça sem proteção)
+//   colete L1 −25% / L2 −40% / L3 −55% no corpo; capacete mesma tabela
+//   na cabeça (Lucas 2026-12-27: nível 1 protege 25% cada um)
 //   pistola 9MM máx. 30 m (cheio ~12 m, ~40% aos 30 m, zero além)
 //   espingarda 12 até 40 m em leque (brutal ≤10 m, supressão aos 40 m)
 //   fuzil até 100 m com mira de precisão (cheio ~60 m, queda suave)
@@ -30,10 +31,26 @@ export const HEADSHOT_MULT = ZONE_MULT.head;
 // nenhum nível acima do aprovado sem decisão nova do Lucas.
 export const VEST_REDUCTION = Object.freeze([0, 0.25, 0.40, 0.55, 0.55]);
 
+export const HELMET_REDUCTION = VEST_REDUCTION;
 export function vestReductionFor(level = 0, zone = 'body') {
-  if (zone !== 'body') return 0; // cabeça e membros: colete não protege
+  if (zone !== 'body') return 0; // colete protege o corpo
   const lv = Math.max(0, Math.min(VEST_REDUCTION.length - 1, Math.floor(level) || 0));
   return VEST_REDUCTION[lv];
+}
+export function helmetReductionFor(level = 0, zone = 'head') {
+  if (zone !== 'head') return 0; // capacete protege a cabeça
+  const lv = Math.max(0, Math.min(HELMET_REDUCTION.length - 1, Math.floor(level) || 0));
+  return HELMET_REDUCTION[lv];
+}
+export function gearReductionFor(gear = {}, zone = 'body') {
+  return zone === 'head'
+    ? helmetReductionFor(gear.helmet ?? 0, zone)
+    : vestReductionFor(gear.vest ?? 0, zone);
+}
+export function applyGearProtection(dmg, gear = {}, zone = 'body') {
+  const reduction = gearReductionFor(gear, zone);
+  const absorbed = dmg * reduction;
+  return { dmg: dmg - absorbed, absorbed, reduction };
 }
 
 // Aplica a redução do colete a um dano já zonado. Retorna { dmg, absorbed } —
@@ -136,7 +153,7 @@ export function falloffFactorFor(envelope, distance) {
 // `weapon` é a entrada WEAPONS3D (damage/range/ballistic/audibleRange já
 // derivados do envelope) — sim offline e sala online chamam ESTA função via
 // bulletDamage (sim3d.js), sem segunda fonte de números.
-// opts: baseDamage (escala de bot já aplicada no spawn), vestLevel da vítima.
+// opts: baseDamage (escala de bot já aplicada no spawn), vest/helmetLevel da vítima.
 export function bulletDamageFor(weapon, distance, zone = 'body', opts = {}) {
   if (!weapon) {
     // Projétil sintético/ambiental sem arma do catálogo, mas com dano
@@ -146,7 +163,7 @@ export function bulletDamageFor(weapon, distance, zone = 'body', opts = {}) {
     // e teto duro acima; sem baseDamage, dano zero.
     if (opts.baseDamage == null) return 0;
     const zoned = opts.baseDamage * (ZONE_MULT[zone] ?? 1);
-    return applyVest(zoned, opts.vestLevel ?? 0, zone).dmg;
+    return applyGearProtection(zoned, { vest: opts.vestLevel ?? 0, helmet: opts.helmetLevel ?? 0 }, zone).dmg;
   }
   const envelope = {
     range: weapon.range,
@@ -156,5 +173,5 @@ export function bulletDamageFor(weapon, distance, zone = 'body', opts = {}) {
   };
   const base = opts.baseDamage ?? weapon.damage ?? 0;
   const zoned = base * falloffFactorFor(envelope, distance) * (ZONE_MULT[zone] ?? 1);
-  return applyVest(zoned, opts.vestLevel ?? 0, zone).dmg;
+  return applyGearProtection(zoned, { vest: opts.vestLevel ?? 0, helmet: opts.helmetLevel ?? 0 }, zone).dmg;
 }

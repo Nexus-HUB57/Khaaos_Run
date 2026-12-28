@@ -433,12 +433,8 @@ export const WARI_ARSENAL = Object.freeze([
   { id: 'pistola', pack: 'armory', name: 'Pistola 9MM', type: 'TYPE: Sidearm · Armorypack', desc: 'Arma de instrução do Zheers. Vai para a PackBack pelo Armorypack.', icon: '⌖', img: 'assets/qg-wari/item-pistola.webp', attrs: [['DANO','Médio'],['ALCANCE','Curto'],['CADÊNCIA','Rápida'],['PACK','Armorypack']] },
   { id: 'rifle', pack: 'armory', name: 'Rifle de Assalto', type: 'TYPE: Rifle · Armorypack', desc: 'Fuzil de incursão do Arsenal. Dano e alcance de ring, sem promessa de loja.', icon: '➶', img: 'assets/qg-wari/item-rifle.webp', attrs: [['DANO','Alto'],['ALCANCE','Longo'],['CADÊNCIA','Automática'],['PACK','Armorypack']] },
   { id: 'escopeta', pack: 'armory', name: 'Escopeta de Trincheira', type: 'TYPE: Shotgun · Armorypack', desc: 'Curta distância, impacto de trincheira. Armorypack da PackBack.', icon: '✦', img: 'assets/qg-wari/item-escopeta.webp', attrs: [['DANO','Devastador'],['ALCANCE','Muito curto'],['CADÊNCIA','Lenta'],['PACK','Armorypack']] },
-  { id: 'kit', pack: 'safe', name: 'Kit Médico', type: 'TYPE: Cura · Safepack', desc: 'Restaura a Vitallity (VL) entre investidas — ela não renova sozinha.', icon: '✚', img: 'assets/qg-wari/item-kit.webp', attrs: [['EFEITO','Restaura VL'],['USO','Entre investidas'],['PACK','Safepack']] },
-  { id: 'bandagem', pack: 'safe', name: 'Bandagem de Campo', type: 'TYPE: Cura · Safepack', desc: 'Estanca e devolve fôlego no ring. Safepack da PackBack.', icon: '✚', img: 'assets/qg-wari/item-bandagem.webp', attrs: [['EFEITO','Estanca e recupera'],['USO','Rápido no ring'],['PACK','Safepack']] },
-  { id: 'adrenalina', pack: 'safe', name: 'Adrenalina', type: 'TYPE: Estímulo · Safepack', desc: 'Pulso acelerado para sair do cerco. Safepack da PackBack.', icon: '⚡', img: 'assets/qg-wari/item-adrenalina.webp', attrs: [['EFEITO','Pulso e fôlego'],['USO','Saída do cerco'],['PACK','Safepack']] },
-  { id: 'agua', pack: 'life', name: 'Água', type: 'TYPE: Mantimento · Lifepack', desc: 'Sobrevivência básica do Zheers. Lifepack da PackBack.', icon: '◍', img: 'assets/qg-wari/item-agua.webp', attrs: [['EFEITO','Sobrevivência'],['USO','Marcha longa'],['PACK','Lifepack']] },
-  { id: 'racao', pack: 'life', name: 'Ração de Campanha', type: 'TYPE: Mantimento · Lifepack', desc: 'Energia de marcha longa. Lifepack da PackBack.', icon: '▣', img: 'assets/qg-wari/item-racao.webp', attrs: [['EFEITO','Energia de campanha'],['USO','Marcha longa'],['PACK','Lifepack']] },
-  { id: 'energetico', pack: 'life', name: 'Energético', type: 'TYPE: Mantimento · Lifepack', desc: 'Fôlego extra para o Pulso final. Lifepack da PackBack.', icon: '⚡', img: 'assets/qg-wari/item-energetico.webp', attrs: [['EFEITO','Fôlego extra'],['USO','Pulso final'],['PACK','Lifepack']] },
+  { id: 'granada', pack: 'armory', name: 'Granada', type: 'TYPE: Arremessável · Armorypack', desc: 'Granada de fragmentação. Ocupa um espaço da PackBack.', icon: '✦', img: 'assets/qg-wari/item-granada.webp', attrs: [['EFEITO','Explosão em área'],['PACK','Armorypack'],['ESPAÇO','1 espaço']] },
+  { id: 'mina', pack: 'armory', name: 'Mina Terrestre', type: 'TYPE: Armadilha · Armorypack', desc: 'Mina terrestre armadilha. Ocupa um espaço da PackBack.', icon: '✦', img: 'assets/qg-wari/item-mina.webp', attrs: [['EFEITO','Armadilha'],['PACK','Armorypack'],['ESPAÇO','1 espaço']] },
 ]);
 export const WARI_LOCKED_SLOTS = Object.freeze([
   { id: 'pilhagem', name: 'Pilhagem de Batalha', desc: 'Slot do Arsenal abastecido por pilhagens no ring. Vazio nesta fase — nada aqui finge conquista.' },
@@ -447,11 +443,10 @@ export const WARI_LOCKED_SLOTS = Object.freeze([
 export function arsenalItem(id) {
   return WARI_ARSENAL.find((i) => i.id === id) || WARI_INNATE.find((i) => i.id === id) || WARI_LOCKED_SLOTS.find((i) => i.id === id) || null;
 }
-// PackBack/Warbag (Lucas, 2026-12-24 12:50 -03): não é uma seleção por
-// segmento. É uma grade de espaços — o jogador leva quantas armas,
-// acessórios e itens quiser até encher os espaços, e cada item distinto
-// ocupa UM espaço independente da quantidade (20 bandagens = 1 espaço;
-// escopeta + fuzil + pistola = 3 espaços). Regramento dos espaços
+// PackBack/Warbag (Lucas, 2026-12-27 resumo): os espaços limitados são
+// normalmente armamentos e explosivos. Cada item distinto ocupa UM
+// espaço independente da quantidade. Constantes, kits/medicamentos e
+// munições ficam no segmento inferior, sem ocupar espaço. Regramento
 // (Lucas, 2026-12-24 12:51 -03: rever a regra, Packbag é item inicial
 // do jogador): a PackBack inicial tem 5 espaços — "mochila leve
 // PackBack de 5 slots" (shared/character-studio.ts), regra citada em
@@ -474,7 +469,24 @@ export const INNATE_KRAVMAGA = Object.freeze({
   desc: 'Habilidade nata do Zheers. Sempre disponível na Packbag, sem ocupar espaço: toque na figura para assumir a guarda e atacar com o botão de fogo.',
   attrs: [['DANO','Corpo-a-corpo'],['ORIGEM','Habilidade nata'],['ESPAÇO','Nenhum']],
 });
-export const WARI_INNATE = Object.freeze([HOLSTER_KNIFE, INNATE_KRAVMAGA]);
+// Lucas 2026-12-27: segundo segmento da Packbag — coldre, sem espaço.
+export const WARI_HOLSTER = Object.freeze([
+  Object.freeze({ id: 'agua', name: 'Água', img: 'assets/qg-wari/item-agua.webp', type: 'TYPE: Coldre · Infinita', desc: 'Água constante: não acaba e não ocupa espaço.', attrs: [['ORIGEM','Coldre'],['ESPAÇO','Nenhum'],['ESTOQUE','Infinito']] }),
+  Object.freeze({ id: 'racao', name: 'Ração de Campanha', img: 'assets/qg-wari/item-racao.webp', type: 'TYPE: Coldre · Infinita', desc: 'Alimento constante: não acaba e não ocupa espaço.', attrs: [['ORIGEM','Coldre'],['ESPAÇO','Nenhum'],['ESTOQUE','Infinito']] }),
+  HOLSTER_KNIFE,
+  INNATE_KRAVMAGA,
+  Object.freeze({ id: 'lanterna', name: 'Lanterna', img: 'assets/qg-wari/item-lanterna.webp', type: 'TYPE: Coldre · Constante', desc: 'Lanterna constante, sempre disponível e sem ocupar espaço; equipar é decisão do jogador.', attrs: [['ORIGEM','Coldre'],['ESPAÇO','Nenhum']] }),
+  Object.freeze({ id: 'mascara-gas', name: 'Máscara de Gás', img: 'assets/qg-wari/item-mascara-gas.webp', type: 'TYPE: Coldre · Constante', desc: 'Máscara de gás constante, sempre disponível e sem ocupar espaço; equipar é decisão do jogador.', attrs: [['ORIGEM','Coldre'],['ESPAÇO','Nenhum'],['EFEITO','Protege do gás']] }),
+  Object.freeze({ id: 'muro', name: 'Muro de Proteção', img: 'assets/qg-wari/item-muro.webp', type: 'TYPE: Coldre · 1 por Ring', desc: 'Muro de sacos de areia: 1 por Ring, sem ocupar espaço.', attrs: [['ORIGEM','Coldre'],['ESPAÇO','Nenhum'],['USO','1 por Ring']] }),
+  Object.freeze({ id: 'kit', name: 'Kit de Primeiros Socorros', img: 'assets/qg-wari/item-kit.webp', type: 'TYPE: Constante · Medicamento', desc: 'Um dos 3 kits iniciais. Recupera 100% da Vitallity; número limitado, sem ocupar espaço.', attrs: [['RECUPERA','100%'],['INICIAL','1'],['ESPAÇO','Nenhum']] }),
+  Object.freeze({ id: 'bandagem', name: 'Bandagem de Campo', img: 'assets/qg-wari/item-bandagem.webp', type: 'TYPE: Constante · Medicamento', desc: 'Um dos 3 kits iniciais. Recupera 50% da Vitallity; número limitado, sem ocupar espaço.', attrs: [['RECUPERA','50%'],['INICIAL','1'],['ESPAÇO','Nenhum']] }),
+  Object.freeze({ id: 'adrenalina', name: 'Adrenalina', img: 'assets/qg-wari/item-adrenalina.webp', type: 'TYPE: Constante · Medicamento', desc: 'Um dos 3 kits iniciais. Recupera 25% da Vitallity; número limitado, sem ocupar espaço.', attrs: [['RECUPERA','25%'],['INICIAL','1'],['ESPAÇO','Nenhum']] }),
+  Object.freeze({ id: 'energetico', name: 'Energético', img: 'assets/qg-wari/item-energetico.webp', type: 'TYPE: Constante · Como água', desc: 'Energético constante como água: não acaba, recupera 200 de fôlego e não ocupa espaço.', attrs: [['RECUPERA','200'],['ESTOQUE','Infinito'],['ESPAÇO','Nenhum']] }),
+  Object.freeze({ id: 'municoes', name: 'Munições', img: 'assets/qg-wari/item-carregador.webp', type: 'TYPE: Coldre · Número limitado', desc: 'Número total de munições; começa com 100 de cada arma nível 1.', attrs: [['ORIGEM','Coldre'],['ESPAÇO','Nenhum'],['INICIAL','100 por arma nível 1']] }),
+  Object.freeze({ id: 'colete', name: 'Colete', img: 'assets/qg-wari/item-colete.webp', type: 'TYPE: Coldre · Constante', desc: 'Colete nível 1 protege 25% no corpo e atualiza a cada Ring, sem se perder e sem ocupar espaço.', attrs: [['NÍVEL INICIAL','1'],['PROTEÇÃO','25% corpo'],['ESPAÇO','Nenhum']] }),
+  Object.freeze({ id: 'capacete', name: 'Capacete', img: 'assets/qg-wari/item-capacete.webp', type: 'TYPE: Coldre · Constante', desc: 'Capacete nível 1 protege 25% na cabeça e atualiza a cada Ring, sem se perder e sem ocupar espaço.', attrs: [['NÍVEL INICIAL','1'],['PROTEÇÃO','25% cabeça'],['ESPAÇO','Nenhum']] }),
+]);
+export const WARI_INNATE = WARI_HOLSTER;
 export function packbackSpacesUsed(bag) {
   return normalizeWarBag(bag).items.length;
 }
@@ -518,7 +530,7 @@ export function packbackSummary(bag) {
   });
   return `${b.items.length}/${PACKBACK_SPACES} espaços`
     + (parts.length ? `: ${parts.join(' · ')}` : ' — PackBack vazia')
-    + ` · ${HOLSTER_KNIFE.name} no coldre (sem espaço) · ${INNATE_KRAVMAGA.name} (habilidade nata)`;
+    + ` · coldre sem espaço: ${WARI_HOLSTER.map((i) => i.name).join(' · ')}`;
 }
 export const WARBAG_KEY = 'KR_WARBAG_V1';
 export const QG_SETTINGS_KEY = 'KR_QG_SETTINGS_V1';

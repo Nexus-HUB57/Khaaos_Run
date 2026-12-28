@@ -456,7 +456,7 @@ test("Packbag G100: figuras equipam rifle, faca, Kravmaga e usam bandagem", asyn
   try {
     await enterQg(page);
     await page.evaluate(() => localStorage.setItem("KR_WARBAG_V1", JSON.stringify({
-      items: [{ id: "rifle", qty: 1 }, { id: "pistola", qty: 1 }, { id: "bandagem", qty: 20 }],
+      items: [{ id: "rifle", qty: 1 }, { id: "pistola", qty: 1 }, { id: "granada", qty: 2 }, { id: "mina", qty: 1 }],
     })));
     await domClick(page, "#qgIncursionBtn");
     await domClick(page, "#rushBtn").catch(() => {});
@@ -478,13 +478,13 @@ test("Packbag G100: figuras equipam rifle, faca, Kravmaga e usam bandagem", asyn
       await page.touchscreen.tap(cx, cy);
     };
     await tapReal("#packbagBtn");
-    await expect(page.locator(".packbag-qg-img")).toHaveCount(5);
+    await expect(page.locator(".packbag-qg-img")).toHaveCount(18); // 4 espaços + 14 constantes, só figuras
     await page.waitForFunction(() => [...document.querySelectorAll(".packbag-qg-img")].every((img: any) => img.complete && img.naturalWidth > 0));
     const panelBox = await page.locator("#packbagPanel").boundingBox();
     expect(panelBox).not.toBeNull();
     expect(panelBox!.x).toBeGreaterThanOrEqual(0);
     expect(panelBox!.x + panelBox!.width).toBeLessThanOrEqual(360);
-    await page.screenshot({ path: "test-results/packbag-figuras-g100.png" });
+    await page.screenshot({ path: "test-results/packbag-resumo-retrato-g100.png" });
     await page.setViewportSize({ width: 800, height: 360 });
     await page.waitForTimeout(250);
     for (const sel of ['[data-packbag-weapon="faca"]', '[data-packbag-weapon="kravmaga"]']) {
@@ -493,16 +493,17 @@ test("Packbag G100: figuras equipam rifle, faca, Kravmaga e usam bandagem", asyn
       expect(box!.y).toBeGreaterThanOrEqual(0);
       expect(box!.y + box!.height).toBeLessThanOrEqual(360);
     }
-    await page.screenshot({ path: "test-results/packbag-figuras-paisagem-g100.png" });
+    await page.screenshot({ path: "test-results/packbag-resumo-paisagem-g100.png" });
     await page.setViewportSize({ width: 360, height: 800 });
-    await expect(page.locator('[data-packbag-weapon="m4"]')).toContainText("Rifle de Assalto");
-    await expect(page.locator('[data-packbag-weapon="faca"]')).toContainText("Faca Nível 1");
+    await expect(page.locator('[data-packbag-weapon="m4"]')).toHaveAttribute("aria-label", /Rifle de Assalto/);
+    await expect(page.locator('[data-packbag-weapon="faca"]')).toHaveAttribute("aria-label", /Faca Nível 1/);
+    await expect(page.locator('[data-packbag-use="mascara-gas"]')).toHaveCount(1);
     await tapReal('[data-packbag-weapon="m4"]');
     await page.waitForFunction(() => (window as any).__kr.sim.player.weapon === "m4", null, { timeout: 30_000, polling: 250 });
     await expect(page.locator("#weaponName")).toContainText("M4");
     await expect(page.locator("#ammoMag")).toHaveText("30");
     await tapReal("#packbagBtn");
-    await expect(page.locator('[data-packbag-weapon="m4"]')).toContainText("EQUIPADA");
+    await expect(page.locator('[data-packbag-weapon="m4"]')).toHaveClass(/equipped/);
     await tapReal('[data-packbag-weapon="faca"]');
     await page.waitForFunction(() => (window as any).__kr.sim.player.weapon === "faca", null, { timeout: 30_000, polling: 250 });
     await expect(page.locator("#weaponName")).toContainText("Faca Nível 1");
@@ -514,7 +515,17 @@ test("Packbag G100: figuras equipam rifle, faca, Kravmaga e usam bandagem", asyn
     await page.evaluate(() => { const p = (window as any).__kr.sim.player; p.life = 70; });
     await tapReal("#packbagBtn");
     await tapReal('[data-packbag-use="bandagem"]');
-    await page.waitForFunction(() => (window as any).__kr.sim.player.life === 85, null, { timeout: 30_000, polling: 250 });
+    await page.waitForFunction(() => (window as any).__kr.sim.player.life === 100, null, { timeout: 30_000, polling: 250 }); // bandagem +50%
+    await page.evaluate(() => { const p = (window as any).__kr.sim.player; p.life = 40; p.stamina = 0; });
+    await tapReal("#packbagBtn");
+    await tapReal('[data-packbag-use="adrenalina"]');
+    await page.waitForFunction(() => (window as any).__kr.sim.player.life === 65, null, { timeout: 30_000, polling: 250 }); // adrenalina +25%
+    await tapReal("#packbagBtn");
+    await tapReal('[data-packbag-use="energetico"]');
+    await page.waitForFunction(() => (window as any).__kr.sim.player.stamina === 100, null, { timeout: 30_000, polling: 250 }); // energético recupera 200
+    await tapReal("#packbagBtn");
+    await tapReal('[data-packbag-use="mascara-gas"]');
+    await page.waitForFunction(() => (window as any).__kr.sim.player.gasMaskEquipped === true, null, { timeout: 30_000, polling: 250 });
     await tapReal("#packbagBtn");
     await tapReal('[data-packbag-weapon="g19"]');
     await page.waitForFunction(() => (window as any).__kr.sim.player.weapon === "g19", null, { timeout: 30_000, polling: 250 });

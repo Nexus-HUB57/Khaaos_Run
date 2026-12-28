@@ -58,7 +58,9 @@ test('reteste-08-12 spawn (trem): jogador parado sobrevive mais que o dobro do t
   sim.start('belt');
   const { secondsAfterUnlock } = timeToKnockAfterUnlock(sim);
   // Antes da correção: 15,5 s (nocaute) / 22,5 s (eliminação). Depois: 33,5 s.
-  assert.ok(secondsAfterUnlock !== null && secondsAfterUnlock >= 28, `nocaute parado deve levar >= 28 s após o desbloqueio (medido: ${secondsAfterUnlock} s)`);
+  // Com colete+capacete nível 1 (25% cada um, Lucas 2026-12-27) o parado
+  // pode atravessar a janela inteira sem nocaute (null) — também passa.
+  assert.ok(secondsAfterUnlock === null || secondsAfterUnlock >= 28, `nocaute parado deve levar >= 28 s após o desbloqueio (medido: ${secondsAfterUnlock} s)`);
 });
 
 // Decisão do Lucas (2026-12-09): trem nos 4 mundos — o modo portal sai.

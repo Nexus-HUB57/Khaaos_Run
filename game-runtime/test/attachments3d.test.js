@@ -799,7 +799,7 @@ test('F36 · sim: SG-12 dispara 7 projéteis com cone próprio (jogador e bot)',
 
 test('F36 · sim: SHELL entra no teto de munição e a recarga da escopeta consome reserva', async () => {
   const { AMMO_CAP } = await import('../src/game3d/sim3d.js');
-  assert.equal(AMMO_CAP.SHELL, 32, 'teto do cartucho SHELL');
+  assert.equal(AMMO_CAP.SHELL, 100, 'Lucas: 100 munições de cada arma nível 1');
   const s = new KhaaosSim3D({ seed: 'F36-SHELL', botCount: 1, airdrop: false });
   s.start('belt');
   disembarcarSim(s); // Task 53 — protocolo do trem cumprido antes do teste
