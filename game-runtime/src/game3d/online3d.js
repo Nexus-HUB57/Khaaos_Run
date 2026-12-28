@@ -55,7 +55,7 @@ export class Sim3DView {
       id: 'player', name: 'OPERATIVO', x: 0, y: 0, z: 150, yaw: 0, pitch: 0,
       life: 100, armor: 35, xp: 0, krc: 250, kills: 0, extracted: 0,
       weapon: 'g19', ammoMag: 15, reloadT: 0, activeSlot: 1,
-      gear: { vest: 1, helmet: 1, pack: 0 },
+      gear: { vest: 1, helmet: 1, pack: 0 }, defenseEquipped: { colete: true, capacete: true }, defenseMax: 50,
       weaponAttachments: [], attachmentRarities: [], attachmentBag: [], attachmentBagRarities: [],
       mythicStage: 0, attachStats: { magBonus: 0, spreadMul: 1, adsZoom: 1, rangeMul: 1, silenced: false },
       inventory: { ammo: { '9MM': 100, '5.56': 100, SHELL: 100 }, medkit: 1, bandage: 1, adrenaline: 1, energy: 0, mine: 0, food: 2, water: 2, frag: 1, gloo: 1 }, gasMaskEquipped: false,
