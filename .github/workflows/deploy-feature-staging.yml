@@ -133,15 +133,19 @@ jobs:
         run: |
           set -euo pipefail
           service_url="${RENDER_SERVICE_URL%/}"
-          for attempt in $(seq 1 40); do
-            # Diagnóstico obrigatório: registrar HTTP e commit OBSERVADO a
-            # cada tentativa. Antes o corpo/status eram descartados e toda
-            # falha era indistinguível (serviço morto x commit velho x 404
-            # de serviço reaproveitado) — centenas de runs vermelhas sem
-            # evidência. healthz.json é público (status+commit), sem segredo.
-            # O gate NÃO muda: só passa com status ok + commit exato.
-            rm -f /tmp/render-healthz.json
+          # Reserve 12 minutes for polling inside this 15-minute job; each request
+          # is capped at 5 seconds and sleeps are clipped to the remaining budget.
+          deadline=$(( $(date +%s) + 720 ))
+          attempt=0
+          backoff=2
+          last_429_notice=0
+          while (( $(date +%s) < deadline )); do
+            attempt=$((attempt + 1))
+            remaining=$((deadline - $(date +%s)))
+            (( remaining > 5 )) || break
+            rm -f /tmp/render-healthz.json /tmp/render-healthz.headers
             http_code=$(curl --silent --show-error --max-time 5 \
+              --dump-header /tmp/render-healthz.headers \
               --output /tmp/render-healthz.json --write-out '%{http_code}' \
               "$service_url/healthz.json" 2>/dev/null || true)
             http_code="${http_code:-000}"
@@ -152,8 +156,30 @@ jobs:
               echo "Render Staging is healthy on tested commit $EXPECTED_COMMIT (attempt $attempt)"
               exit 0
             fi
-            echo "Waiting for Render commit $EXPECTED_COMMIT (attempt $attempt/40) — observed HTTP $http_code commit ${observed_commit:-<none>}"
-            sleep 10
+            delay=10
+            if [[ "$http_code" == "429" ]]; then
+              retry_after=$(awk 'tolower($1) == "retry-after:" {sub(/\r$/, ""); sub(/^[^:]*:[[:space:]]*/, ""); value=$0} END{print value}' /tmp/render-healthz.headers 2>/dev/null || true)
+              retry_seconds=0
+              if [[ "$retry_after" =~ ^[0-9]+$ ]]; then
+                retry_seconds=$retry_after
+              elif [[ -n "$retry_after" ]]; then
+                retry_epoch=$(date -d "$retry_after" +%s 2>/dev/null || true)
+                if [[ "$retry_epoch" =~ ^[0-9]+$ ]]; then retry_seconds=$((retry_epoch - $(date +%s))); fi
+              fi
+              (( retry_seconds > 0 )) && delay=$retry_seconds || delay=$backoff
+              (( delay > 300 )) && delay=300
+              if (( last_429_notice == 0 || $(date +%s) - last_429_notice >= 60 )); then
+                echo "Render rate-limited health polling (HTTP 429); honoring Retry-After/backoff for ${delay}s"
+                last_429_notice=$(date +%s)
+              fi
+              (( backoff < 60 )) && backoff=$((backoff * 2))
+            else
+              echo "Waiting for Render commit $EXPECTED_COMMIT (attempt $attempt) — observed HTTP $http_code commit ${observed_commit:-<none>}"
+            fi
+            remaining=$((deadline - $(date +%s)))
+            (( remaining > 0 )) || break
+            (( delay > remaining )) && delay=$remaining
+            sleep "$delay"
           done
-          echo "::error::Render Staging did not become healthy on the tested commit within 10 minutes"
+          echo "::error::Render Staging did not become healthy on the tested commit within the 12-minute polling budget"
           exit 1

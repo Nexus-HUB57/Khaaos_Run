@@ -128,3 +128,30 @@ test("produção sem segredo/sessão rejeita prepare e health 2PC", async () => 
     else process.env.ECONOMY_2PC_NODE_SECRET = previousTestNodeSecret;
   }
 });
+
+test("segredo de nó 2PC incorreto é recusado e o segredo correto passa pela autenticação", async () => {
+  const previousTestNodeEnv = process.env.NODE_ENV;
+  const previousTestNodeSecret = process.env.ECONOMY_2PC_NODE_SECRET;
+  const nodeSecret = "test-only-node-credential-0123456789";
+  process.env.NODE_ENV = "production";
+  process.env.ECONOMY_2PC_NODE_SECRET = nodeSecret;
+
+  try {
+    const rejected = await request(app)
+      .post("/api/economy/2pc/prepare")
+      .set("x-2pc-node-secret", `${nodeSecret}-wrong`)
+      .send({});
+    assert.equal(rejected.status, 401);
+
+    const authenticated = await request(app)
+      .post("/api/economy/2pc/prepare")
+      .set("x-2pc-node-secret", nodeSecret)
+      .send({});
+    assert.equal(authenticated.status, 400); // passou autenticação; payload vazio não passa Zod
+  } finally {
+    if (previousTestNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousTestNodeEnv;
+    if (previousTestNodeSecret === undefined) delete process.env.ECONOMY_2PC_NODE_SECRET;
+    else process.env.ECONOMY_2PC_NODE_SECRET = previousTestNodeSecret;
+  }
+});

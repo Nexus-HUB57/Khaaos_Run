@@ -11,7 +11,7 @@ sudo UE5_INSTALL_DIR=/opt/UnrealEngine \
   bash scripts/build/provision_ue58_gpu_runner.sh --check
 
 # provisionar pacotes e validar host
-sudo UE5_INSTALL_DIR=/opt/UnrealEngine \
+sudo UE5_INSTALL_DIR=/opt/UnrealEngine ANDROID_SDK_ROOT=/opt/android-sdk \
   GPU_REQUIRED=1 PROVISION_PACKAGES=1 \
   bash scripts/build/provision_ue58_gpu_runner.sh --install
 
@@ -21,7 +21,16 @@ sudo RUNNER_REGISTRATION_TOKEN='TOKEN_EFEMERO' \
   bash scripts/build/provision_ue58_gpu_runner.sh --register
 ```
 
-O host precisa de x86_64, UE5.8 em `UE5_INSTALL_DIR`, Blender 4.x, preferencialmente 32 GB RAM e 150 GB livres, além de `nvidia-smi`. O script usa os labels `self-hosted,linux,x64,ue5.8,ue5,gpu` e cria `.env` com `UE5_ROOT` e `CIGKV_GPU_RUNNER=1`. Tokens não são impressos nem persistidos pelo repositório.
+O host precisa de x86_64, UE5.8 em `UE5_INSTALL_DIR`, Blender 4.x, preferencialmente 32 GB RAM e 150 GB livres, além de `nvidia-smi`. `--install` instala compiladores Linux, JDK 21 e bibliotecas Vulkan. Por padrão, o runner também exige SDK Android API 35, Build Tools 35.0.1 e NDK r27c; o instalador não aceita licenças sem opt-in explícito:
+
+```bash
+# Leia/revise os termos Android antes de autorizar esta instalação não interativa.
+sudo UE5_INSTALL_DIR=/opt/UnrealEngine ANDROID_SDK_ROOT=/opt/android-sdk \
+  ACCEPT_ANDROID_SDK_LICENSES=1 GPU_REQUIRED=1 PROVISION_PACKAGES=1 \
+  bash scripts/build/provision_ue58_gpu_runner.sh --install
+```
+
+Sem `ACCEPT_ANDROID_SDK_LICENSES=1`, o script avisa e o preflight falha se Android for obrigatório. `ANDROID_REQUIRED=0` só deve ser usado para hosts que não executarão o gate Android_ASTC. O registro do runner grava no `.env` os caminhos de SDK/NDK e `JAVA_HOME`; o workflow verifica tudo antes do build/cook. O script usa os labels `self-hosted,linux,x64,ue5.8,ue5,gpu` e cria `.env` com `UE5_ROOT` e `CIGKV_GPU_RUNNER=1`. Tokens não são impressos nem persistidos pelo repositório.
 
 ### Registro e tags obrigatórias do pipeline gráfico
 

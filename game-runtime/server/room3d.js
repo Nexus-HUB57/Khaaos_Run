@@ -776,7 +776,9 @@ export class MatchRoom3D {
     if (!actor || actor.transportDead || !actor.alive || this.state !== ROOM_STATES.IN_PROGRESS) return;
     // rtt (reportado pelo cliente no input) alimenta a lag compensation
     if (Number.isFinite(input?.rtt)) actor.rtt = clamp(input.rtt, 0, 600);
-    actor.lastInput = input;
+    // Equip é comando one-shot; o fallback de tick reutiliza lastInput quando
+    // não há pacote novo, portanto não deve replayar a solicitação após o ack.
+    actor.lastInput = input?.equip ? { ...input, equip: null } : input;
     if (Number.isFinite(input?.seq)) {
       actor.lastSeq = input.seq;
       // fila em ordem de seq: ignora replays/duplicados, limita rajadas
@@ -1310,7 +1312,12 @@ export class MatchRoom3D {
   }
   // Packbag online: só armas do QG + faca do coldre (whitelist) equipam.
   #equipWeapon(a, weaponId) {
-    if (!['g19', 'm4', 'shotgun', 'faca'].includes(weaponId) || a.weapon === weaponId) return false;
+    if (!['g19', 'm4', 'shotgun', 'faca'].includes(weaponId)) {
+      this.#emitTo(a.id, 'equipRejected', { weapon: weaponId ?? null, reason: 'not_allowed' });
+      return false;
+    }
+    // Retry com novo seq da arma já equipada é idempotente, sem recontabilizar munição.
+    if (a.weapon === weaponId) return true;
     const w = WEAPONS3D[weaponId];
     a.packbagGranted ??= {};
     if (w.ammo !== 'none' && !a.packbagGranted[weaponId] && !(a.inventory.ammo[w.ammo] > 0)) {
