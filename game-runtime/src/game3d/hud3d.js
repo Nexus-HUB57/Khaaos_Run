@@ -654,7 +654,7 @@ export class HUD {
     $('#armorBar').style.width = `${Math.min(100, armorTotal)}%`;
     $('#armorValue').textContent = `${Math.round(armorTotal)}`;
     // Combate: nível do colete junto ao VD (L1 −25% / L2 −40% / L3 −55% corpo)
-    const vestLv = Math.max(0, Math.min(4, p.gear?.vest ?? 0));
+    const vestLv = Math.max(0, Math.min(4, p.defenseLevels ? (p.defenseLevels.colete ?? 0) : (p.gear?.vest ?? 0))); // nível ESCOLHIDO, um por tipo
     const vestEl = $('#vestLabel');
     if (vestEl) vestEl.textContent = vestLv > 0 ? `VD·L${Math.min(3, vestLv)}` : 'VD';
     const vestTitle = vestLv > 0
@@ -1298,9 +1298,14 @@ export class HUD {
         adrenalina: player?.inventory?.adrenaline ?? 1,
         energetico: player?.inventory?.energy ?? 0,
         municoes: ammoTotal,
-        colete: player?.gear?.vest ?? 1,
-        capacete: player?.gear?.helmet ?? 1,
-        luva: 1, joelheira: 1, coturno: 1,
+        // Selo = nível ESCOLHIDO de cada tipo (um por tipo, não
+        // acumulativo); x0 = retirado. Sem escolha registrada, o nível
+        // máximo possuído (colete/capacete nascem equipados).
+        colete: player?.defenseLevels ? (player.defenseLevels.colete ?? 0) : (player?.gear?.vest ?? 1),
+        capacete: player?.defenseLevels ? (player.defenseLevels.capacete ?? 0) : (player?.gear?.helmet ?? 1),
+        luva: player?.defenseLevels ? (player.defenseLevels.luva ?? 0) : 0,
+        joelheira: player?.defenseLevels ? (player.defenseLevels.joelheira ?? 0) : 0,
+        coturno: player?.defenseLevels ? (player.defenseLevels.coturno ?? 0) : 0,
       };
       coldre.innerHTML = PACKBAG_HOLSTER.map((item) => {
         if (PACKBAG_QG_WEAPONS[item.id]) return weaponBtn(item.id, item.name, 1, ' innate');
@@ -1324,9 +1329,12 @@ export class HUD {
         if (packbagIsDefense(item.id)) {
           // Defesa: TODAS equipáveis ao mesmo tempo, borda AZUL quando
           // equipada (arma é uma por vez, borda amarela) — Lucas 2026-12-28.
-          const on = !!(player?.defenseEquipped?.[item.id] ?? (item.id === 'colete' || item.id === 'capacete'));
-          const label = `${on ? 'Retirar' : 'Equipar'} ${item.name} nível ${holsterQty[item.id]}`;
-          return `<button type="button" class="packbag-qg-item use innate defense${on ? ' defense-on' : ''}" data-packbag-use="${item.id}" data-packbag-item="${item.id}" aria-pressed="${on}" aria-label="${label}">${figure(item.id)}${qtyBadge(holsterQty[item.id], true)}</button>`;
+          const chosen = holsterQty[item.id];
+          const on = chosen > 0;
+          const label = on
+            ? `${item.name} nível ${chosen} equipado — tocar escolhe outro nível ou retira (um por tipo)`
+            : `Equipar ${item.name} (um nível por tipo)`;
+          return `<button type="button" class="packbag-qg-item use innate defense${on ? ' defense-on' : ''}" data-packbag-use="${item.id}" data-packbag-item="${item.id}" data-defense-level="${chosen}" aria-pressed="${on}" aria-label="${label}">${figure(item.id)}${qtyBadge(chosen, true)}</button>`;
         }
         const useId = item.id === 'muro' ? 'gloo' : item.id;
         return useBtn({ ...item, id: useId }, holsterQty[item.id] ?? 1, ' innate', ['kit','bandagem','adrenalina','muro'].includes(item.id))
