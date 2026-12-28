@@ -83,7 +83,7 @@ async function enterQg(page: Page, light = true) {
     localStorage.setItem("KR_SERVER_SESSION_V1", JSON.stringify({ token: "e2e-token", userId: "u1", email: "lucas@khaaos.run", at: 1 }));
   });
   await page.goto(`${BASE}/?scenario=CIGKV&view=tps${light ? "&fx=0&avatar=off&liveaction=off&q=low" : ""}`, { waitUntil: "domcontentloaded" });
-  // A abertura avança sozinha em 7 s e o mundo 3D pesado atrás do QG
+  // A abertura avança sozinha em 12 s e o mundo 3D pesado atrás do QG
   // trava a thread principal no CI (SwiftShader): clique por ação do
   // Playwright estoura esperando estabilidade. Clique via DOM nos dois
   // passos do ritual (pular se ainda estiver na abertura, continuar).
@@ -101,7 +101,16 @@ async function enterQg(page: Page, light = true) {
     const cont = document.querySelector<HTMLElement>("#freezeContinue");
     return !!cont && !cont.closest(".hidden") && cont.offsetParent !== null;
   }, null, { timeout: 60_000, polling: 500 });
+  // Gate 18+ da retomada (#735): sem confirmar, CONTINUAR não abre o QG
+  // e o status nomeia o motivo; confirmando, o mesmo botão entra.
   await page.evaluate(() => document.querySelector<HTMLElement>("#freezeContinue")?.click());
+  await expect(page.locator("#freezeStatus")).toContainText("18 anos ou mais");
+  await expect(page.locator(".qg-title")).toBeHidden();
+  await page.evaluate(() => {
+    const age = document.querySelector<HTMLInputElement>("#freezeAgeConfirmed");
+    if (age && !age.checked) age.click();
+    document.querySelector<HTMLElement>("#freezeContinue")?.click();
+  });
   await expect(page.locator(".qg-title")).toHaveText("KHAOS RUN - QG", { timeout: 30_000 });
 }
 
@@ -442,7 +451,12 @@ test("Guildas legado G100: sessão nasce no cartão e fundador vira Alto Líder"
   }, null, { timeout: 60_000, polling: 500 });
   await page.evaluate(() => { const s = document.querySelector<HTMLElement>("#openingSkip"); if (s && !s.closest(".hidden")) s.click(); });
   await page.waitForFunction(() => { const c = document.querySelector<HTMLElement>("#freezeContinue"); return !!c && !c.closest(".hidden") && c.offsetParent !== null; }, null, { timeout: 60_000, polling: 500 });
-  await page.evaluate(() => document.querySelector<HTMLElement>("#freezeContinue")?.click());
+  // Mesmo gate 18+ da retomada (#735): confirma antes de continuar.
+  await page.evaluate(() => {
+    const age = document.querySelector<HTMLInputElement>("#freezeAgeConfirmed");
+    if (age && !age.checked) age.click();
+    document.querySelector<HTMLElement>("#freezeContinue")?.click();
+  });
   await expect(page.locator(".qg-title")).toHaveText("KHAOS RUN - QG", { timeout: 30_000 });
   await domClick(page, ".qg-guild-pos");
   await expect(page.locator("#guildSyncCard")).toBeVisible();
