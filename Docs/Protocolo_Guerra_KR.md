@@ -1,6 +1,6 @@
 # Protocolo de Guerra KR — Regras da Guerra do Khaaos
 
-- **Versão:** 1.1.0 · **Data:** 2026-12-27 · **Autoridade do cânone:** Lucas Thomaz
+- **Versão:** 1.2.0 · **Data:** 2026-12-27 · **Autoridade do cânone:** Lucas Thomaz
 - **Estado:** gated/test-only. Nenhuma cobrança real está ativa, nenhum
   prêmio está prometido e nenhum vídeo/áudio está pronto por este documento.
 - **Código:** `server/game/warProtocol.ts` (módulo puro servidor) ·
@@ -94,7 +94,41 @@ implementados.
 - Spec pura gated (`CKESALTH_FLOW`, `createCkesalthSchedule`,
   `assignCkesalthRings`, `evaluateCkesalthAdvancement`): nenhum cronograma
   ao vivo, lista em produção, baú ou Card A emitido por este registro.
-- O fluxo de **Arukheea** segue pendente de Lucas.
+
+### Arukheea (fluxo de Lucas, 2026-12-27 — inteiro teor em `Docs/guerra/Fluxo_Arukheea_v1.md`)
+
+- Começa **30 minutos após o último Ring de Ckesalth**; tela do cronograma
+  pisca em tons avermelhados a cada **2 segundos**, com mensagem em live
+  action do Marechal a cada **3 minutos** (roteiro no documento do fluxo;
+  **vídeo/áudio não prontos**).
+- Na fala, o Marechal declara as **Guildas desfeitas**: cada um por si,
+  sem aliados e sem proteção de fogo amigo — **VOCÊ ESTÁ SOZINHO** — e
+  haverá apenas um sobrevivente. **Decisão de Lucas (2026-12-27):
+  "Marechal dissolve na abertura governa"** — o marco que governa a
+  produção é a abertura de Arukheea, acima do marco anterior do DDT de
+  encerrar a proteção de fogo amigo no dia 5/7. Este registro gated não
+  altera sozinho o DDT em produção; o ajuste de implementação é fatia
+  seguinte, com prova própria.
+- Faltando **3 minutos**, o Marechal declara aberta a Lista de Espera das
+  **7 primeiras incursões**; as **700 primeiras inscrições** fecham a
+  lista e a mensagem inicial volta em loop até o cronômetro zerar.
+- Demais inscrições por ordem de chegada, **100 por Ring** (MIO).
+- **7ª Incursão**: sem batalha, os 100 jogadores poupados pelo Marechal,
+  tour tecnológico conduzido pelo próprio Marechal, **Baú Exclusivo de
+  Arukheea Nível 7**, qualificação automática ao Nível 7 já utilizável na
+  próxima incursão e **Card do Marechal** — qualifica para apenas outros
+  **2 Rings de Arukheea** e, sobrevivendo aos dois, classificação
+  automática ao **último Ring**. O Card do Marechal é a **única exceção
+  à regra oficial de Arukheea** (Lucas, 2026-12-27). Sem Card do
+  Marechal, vale o mínimo
+  geral de 5 Rings; a qualificação normal ao último Ring além do mínimo
+  segue decisão de Lucas.
+- Spec pura gated (`ARUKHEEA_FLOW`, `createArukheeaSchedule`,
+  `assignArukheeaRings`, `evaluateArukheeaFinalQualification`): nenhum
+  cronograma ao vivo, lista em produção, guildas desfeitas em produção,
+  baú ou Card do Marechal emitido por este registro.
+- Com isso, os quatro fluxos de mundo — Barburhen, Priadus, Ckesalth e
+  Arukheea — estão registrados em inteiro teor, todos gated/spec-only.
 
 ## 5. Participação mínima, deserção e retorno
 
@@ -135,5 +169,5 @@ Guildas abrem no marco ou ao fim das 72 h; prazo/reembolso se 1.000.000
 nunca chegar; no-show conta ou pune; tour de Priadus conta para o mínimo
 de 2; baú nível 3 integral ou selado; prisão como estado/tela/espaço;
 desertor perde itens/XP/guilda ou só a disputa; idade/países/idiomas da
-primeira Guerra; capacidade real de Rings paralelos para 1.000.000 de
+primeira Guerra; qualificação normal ao último Ring além do mínimo de 5; capacidade real de Rings paralelos para 1.000.000 de
 jogadores (10.000 Rings de 100 por rodada completa) antes de prometer data.
