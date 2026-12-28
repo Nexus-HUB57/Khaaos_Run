@@ -206,6 +206,7 @@ export class Game3D {
     this.hud.onPostureTap = () => this.tapPosture();
     this.hud.onWeaponTap = () => this.tapWeaponPanel();
     this.hud.onPackbagWeaponTap = (weaponId) => this.equipPackbagWeapon(weaponId);
+    this.hud.onPackbagItemTap = (itemId) => this.usePackbagItem(itemId);
     this.hud.onFlashlightTap = () => this.toggleFlashlight(); // lanterna do Packbag
     this.hud.setPostureUI(this.postureButton.posture);
     this.hud.setViewUI?.(this.viewMode); // botão 1ª pessoa legível desde o boot
@@ -911,6 +912,7 @@ export class Game3D {
       if (k === '2') this.sim.switchSlot(2);
       if (k === '3') this.sim.switchSlot(3);
       if (k === '4') this.sim.switchSlot(4);
+      if (k === '5') this.sim.switchSlot(5);
       if (k === 'escape') { if (this.pointerLocked) document.exitPointerLock(); this.hud?.closeMap(); } // F40 — Esc fecha o mapa
     });
     document.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
@@ -946,9 +948,18 @@ export class Game3D {
   equipPackbagWeapon(weaponId) {
     const ok = this.sim.equipWeapon?.(weaponId);
     if (!ok) { this.hud?.feed('ARMA', 'Não foi possível equipar agora', ''); return false; }
-    this.hud?.feed('ARMA', `${weaponId === 'faca' ? 'Faca Nível 1' : 'Arma da Packbag'} equipada`, '');
+    const names = { faca: 'Faca Nível 1', kravmaga: 'Kravmaga — habilidade nata', g19: 'Pistola 9MM', m4: 'Rifle de Assalto', shotgun: 'Escopeta de Trincheira' };
+    this.hud?.feed('ARMA', `${names[weaponId] || 'Arma da Packbag'} equipada`, '');
     this.audio?.ui?.();
     return true;
+  }
+
+  usePackbagItem(itemId) {
+    const ok = this.sim.usePackbagItem?.(itemId);
+    const names = { kit: 'Kit Médico', bandagem: 'Bandagem de Campo', adrenalina: 'Adrenalina', agua: 'Água', racao: 'Ração de Campanha', energetico: 'Energético' };
+    this.hud?.feed('PACKBAG', ok ? `${names[itemId] || 'Item'} usado` : `${names[itemId] || 'Item'} sem uso agora`, ok ? 'good' : '');
+    if (ok) this.audio?.ui?.();
+    return !!ok;
   }
 
   tapWeaponPanel() {
@@ -2878,6 +2889,7 @@ export class Game3D {
       ability: !trainStunned && !onboard && (this.abilityPending || abilityTouchPressed), // Fase 8 — online autoritativa
       slot: this.pendingSlot ?? 0,
       equip: this.pendingEquip ?? null,
+      useItem: this.pendingUseItem ?? null,
     };
     // consome one-shots
     this.input.reload = false; this.input.interact = false; this.input.medkit = false;
@@ -2886,6 +2898,7 @@ export class Game3D {
     this.abilityPending = false;
     this.pendingSlot = 0;
     this.pendingEquip = null;
+    this.pendingUseItem = null;
     return input;
   }
 

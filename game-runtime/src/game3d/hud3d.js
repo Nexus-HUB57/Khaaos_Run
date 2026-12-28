@@ -35,8 +35,22 @@ export const PACKBAG_QG_ITEMS = Object.freeze({
 // Armas equipáveis da Packbag: item do QG → arma da sim; faca do coldre
 // sempre presente (Lucas 2026-12-25: "faca não encontrada").
 export const PACKBAG_QG_WEAPONS = Object.freeze({
-  pistola: 'g19', rifle: 'm4', escopeta: 'shotgun', faca: 'faca',
+  pistola: 'g19', rifle: 'm4', escopeta: 'shotgun', faca: 'faca', kravmaga: 'kravmaga',
 });
+// Mesma figura escolhida na War'I (Lucas 2026-12-27): Packbag não é lista
+// de nomes — cada produto é reconhecido pela imagem oficial do Arsenal.
+export const PACKBAG_QG_IMAGES = Object.freeze({
+  pistola: 'assets/qg-wari/item-pistola.webp', rifle: 'assets/qg-wari/item-rifle.webp',
+  escopeta: 'assets/qg-wari/item-escopeta.webp', kit: 'assets/qg-wari/item-kit.webp',
+  bandagem: 'assets/qg-wari/item-bandagem.webp', adrenalina: 'assets/qg-wari/item-adrenalina.webp',
+  agua: 'assets/qg-wari/item-agua.webp', racao: 'assets/qg-wari/item-racao.webp',
+  energetico: 'assets/qg-wari/item-energetico.webp', faca: 'assets/qg-wari/item-faca.webp',
+  kravmaga: 'assets/qg-wari/item-kravmaga.webp',
+});
+export const PACKBAG_INNATE = Object.freeze([
+  Object.freeze({ id: 'faca', name: 'Faca Nível 1', note: 'Coldre · sem espaço' }),
+  Object.freeze({ id: 'kravmaga', name: 'Kravmaga', note: 'Habilidade nata' }),
+]);
 export function packbagQgSelection(raw) {
   const entries = Array.isArray(raw?.items)
     ? raw.items
@@ -57,7 +71,7 @@ export function packbagQgLines(raw) {
   const items = packbagQgSelection(raw);
   const lines = items.map((i) => (i.qty > 1 ? `${i.name} ×${i.qty}` : i.name));
   for (let slot = items.length; slot < PACKBAG_QG_SPACES; slot += 1) lines.push('Espaço livre');
-  lines.push('Faca Nível 1 — no coldre (sem espaço)');
+  lines.push('Faca Nível 1 — no coldre (sem espaço)', 'Kravmaga — habilidade nata');
   return { used: items.length, spaces: PACKBAG_QG_SPACES, lines };
 }
 
@@ -263,10 +277,13 @@ export class HUD {
     // Arma da Packbag é BOTÃO: toque equipa (delegação — a lista é
     // repintada a cada abertura). Sem isto eram divs mortas no G100.
     $('#packbagQgItems')?.addEventListener('pointerdown', (e) => {
-      const btn = e.target?.closest?.('[data-packbag-weapon]');
+      const btn = e.target?.closest?.('[data-packbag-weapon],[data-packbag-use]');
       if (!btn) return;
       e.preventDefault?.(); buzz();
-      if (this.onPackbagWeaponTap?.(btn.dataset.packbagWeapon)) this.togglePackbag(false);
+      const ok = btn.dataset.packbagWeapon
+        ? this.onPackbagWeaponTap?.(btn.dataset.packbagWeapon)
+        : this.onPackbagItemTap?.(btn.dataset.packbagUse);
+      if (ok) this.togglePackbag(false);
       else this.renderPackbagQg();
     });
     // Lanterna do Packbag (Lucas 2026-12-18 noite): toggle, não hold —
@@ -1205,19 +1222,21 @@ export class HUD {
     const view = packbagQgLines(raw);
     const items = packbagQgSelection(raw);
     const equipped = this.sim?.player?.weapon;
-    const weaponBtn = (itemId, label, extra = '') => {
+    const figure = (itemId, name) => `<img class="packbag-qg-img" src="${PACKBAG_QG_IMAGES[itemId]}" alt="${name}" loading="eager" decoding="async">`;
+    const weaponBtn = (itemId, name, note, qty = 1, extra = '') => {
       const weaponId = PACKBAG_QG_WEAPONS[itemId];
       const on = equipped === weaponId;
-      return `<button type="button" class="packbag-qg-item weapon${extra}${on ? ' equipped' : ''}" data-packbag-weapon="${weaponId}" data-packbag-item="${itemId}" aria-pressed="${on}" aria-label="${on ? 'Equipada' : 'Equipar'} ${label}">${label} <span class="packbag-qg-state">${on ? 'EQUIPADA' : 'TOQUE P/ EQUIPAR'}</span></button>`;
+      return `<button type="button" class="packbag-qg-item weapon${extra}${on ? ' equipped' : ''}" data-packbag-weapon="${weaponId}" data-packbag-item="${itemId}" aria-pressed="${on}" aria-label="${on ? 'Equipada' : 'Equipar'} ${name}">${figure(itemId, name)}<span class="packbag-qg-copy"><strong>${name}${qty > 1 ? ` <b>×${qty}</b>` : ''}</strong><small>${note}</small></span><span class="packbag-qg-state">${on ? 'EQUIPADA' : 'EQUIPAR'}</span></button>`;
     };
-    const rows = [];
+    const useBtn = (item) => `<button type="button" class="packbag-qg-item use" data-packbag-use="${item.id}" data-packbag-item="${item.id}" aria-label="Usar ${item.name}">${figure(item.id, item.name)}<span class="packbag-qg-copy"><strong>${item.name}${item.qty > 1 ? ` <b>×${item.qty}</b>` : ''}</strong><small>Toque para usar</small></span><span class="packbag-qg-state">USAR</span></button>`;
+    const rows = PACKBAG_INNATE.map((item) => weaponBtn(item.id, item.name, item.note, 1, ' innate'));
     for (let i = 0; i < view.spaces; i += 1) {
       const item = items[i];
-      if (!item) { rows.push('<div class="packbag-qg-item empty">Espaço livre</div>'); continue; }
-      const label = item.qty > 1 ? `${item.name} ×${item.qty}` : item.name;
-      rows.push(PACKBAG_QG_WEAPONS[item.id] ? weaponBtn(item.id, label) : `<div class="packbag-qg-item">${label}</div>`);
+      if (!item) { rows.push('<div class="packbag-qg-item empty"><span class="packbag-qg-empty-mark" aria-hidden="true">＋</span><span class="packbag-qg-copy"><strong>Espaço livre</strong><small>Escolha na War\'I</small></span></div>'); continue; }
+      rows.push(PACKBAG_QG_WEAPONS[item.id]
+        ? weaponBtn(item.id, item.name, 'Arma da PackBack', item.qty)
+        : useBtn(item));
     }
-    rows.push(weaponBtn('faca', 'Faca Nível 1 — no coldre (sem espaço)', ' holster'));
     box.innerHTML = rows.join('');
     const count = $('#packbagQgCount');
     if (count) count.textContent = `${view.used}/${view.spaces} espaços`;

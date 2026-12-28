@@ -103,6 +103,10 @@ export const COMBAT_ENVELOPES = Object.freeze({
     combatClass: 'melee', range: 2.2, falloffStart: 0, falloffEnd: 2.2, minDamage: 1,
     audibleRange: 10, silencedAudibleRange: 10,
   }),
+  kravmaga: Object.freeze({
+    combatClass: 'melee', range: 1.9, falloffStart: 0, falloffEnd: 1.9, minDamage: 1,
+    audibleRange: 8, silencedAudibleRange: 8,
+  }),
 });
 
 export function combatEnvelopeFor(weaponId) {

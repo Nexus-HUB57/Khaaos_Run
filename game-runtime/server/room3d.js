@@ -335,7 +335,7 @@ export class MatchRoom3D {
       weaponAttachments: [], attachmentRarities: [], attachmentBag: [], attachmentBagRarities: [],
       mythicKills: 0, mythicStage: 0, attachStats: attachmentStats([]),
       inventory: { metal: 0, wood: 0, components: 0, medkit: 1, food: 2, water: 2, fuel: 0, frag: 1, gloo: 1, ammo: { '9MM': 45 } },
-      slots: { 1: 'g19' }, activeSlot: 1,
+      slots: { 1: 'g19', 3: 'faca', 5: 'kravmaga' }, activeSlot: 1,
       alive: true, onGround: true, moving: false, sprinting: false, ads: false,
       stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0,      dropPhase: null, dropTarget: null, landed: false,
       knocked: false, knockT: 0, reviveProgress: 0, downedCount: 0, lastReviveTick: -1, squad: null,
@@ -1046,6 +1046,9 @@ export class MatchRoom3D {
       if (input.throw) this.#throwFrag(a);
       if (input.gloo) this.#deployGloo(a);
       if (input.equip) this.#equipWeapon(a, input.equip);
+      if (input.useItem) this.#usePackbagItem(a, input.useItem);
+      if (input.eat) this.#usePackbagItem(a, 'racao');
+      if (input.drink) this.#usePackbagItem(a, 'agua');
       if (input.slot && a.slots[input.slot] && input.slot !== a.activeSlot) this.#switchSlot(a, input.slot);
       // Task 53 — protocolo ZU: nenhum ATAQUE antes do desbloqueio (paridade 1:1)
       if (this.#combatLocked()) { /* sem ataque durante o grace */ }
@@ -1308,17 +1311,37 @@ export class MatchRoom3D {
       if (dist2d(h.x, h.z, g.x, g.z) < 130) this.#emitTo(h.id, 'explosion', { x: g.x, y: g.y, z: g.z, owner: g.owner });
     }
   }
-  // Packbag online: só armas do QG + faca do coldre (whitelist) equipam.
+  #usePackbagItem(a, itemId) {
+    if (!a.alive) return false;
+    if (itemId === 'kit') { const before=a.inventory.medkit; this.#useMedkit(a); return a.inventory.medkit < before; }
+    if (itemId === 'bandagem') {
+      if ((a.inventory.bandage ?? 0) <= 0 || a.life >= 100) return false;
+      a.inventory.bandage--; a.life = Math.min(100, a.life + 15);
+    } else if (itemId === 'adrenalina' || itemId === 'energetico') {
+      const key = itemId === 'adrenalina' ? 'adrenaline' : 'energy';
+      if ((a.inventory[key] ?? 0) <= 0 || (a.stamina ?? 100) >= 100) return false;
+      a.inventory[key]--; a.stamina = Math.min(100, (a.stamina ?? 0) + (itemId === 'adrenalina' ? 55 : 35));
+    } else if (itemId === 'racao') {
+      if ((a.inventory.food ?? 0) <= 0 || (Number.isFinite(a.hunger) && a.hunger >= 100)) return false;
+      a.inventory.food--; a.hunger = Math.min(100, (a.hunger ?? 100) + 35);
+    } else if (itemId === 'agua') {
+      if ((a.inventory.water ?? 0) <= 0 || (Number.isFinite(a.thirst) && a.thirst >= 100)) return false;
+      a.inventory.water--; a.thirst = Math.min(100, (a.thirst ?? 100) + 35);
+    } else return false;
+    if (!a.isBot) this.#emitTo(a.id, 'packbagUse', { item: itemId, life: a.life, stamina: a.stamina });
+    return true;
+  }
+  // Packbag online: armas do QG + faca do coldre + Kravmaga nata (whitelist).
   #equipWeapon(a, weaponId) {
-    if (!['g19', 'm4', 'shotgun', 'faca'].includes(weaponId) || a.weapon === weaponId) return false;
+    if (!['g19', 'm4', 'shotgun', 'faca', 'kravmaga'].includes(weaponId) || a.weapon === weaponId) return false;
     const w = WEAPONS3D[weaponId];
     a.packbagGranted ??= {};
     if (w.ammo !== 'none' && !a.packbagGranted[weaponId] && !(a.inventory.ammo[w.ammo] > 0)) {
       a.inventory.ammo[w.ammo] = w.magazine * 2;
       a.packbagGranted[weaponId] = true;
     }
-    let slot = [1, 2].find((s) => a.slots[s] === weaponId);
-    if (!slot) { slot = a.activeSlot === 2 ? 1 : 2; a.slots[slot] = weaponId; }
+    let slot = [1, 2, 3, 4, 5].find((s) => a.slots[s] === weaponId);
+    if (!slot) { slot = [2, 4].find((s) => !a.slots[s]) ?? (a.activeSlot === 2 ? 1 : 2); a.slots[slot] = weaponId; }
     this.#switchSlot(a, slot);
     return true;
   }
@@ -1787,7 +1810,7 @@ export class MatchRoom3D {
   #meleeSwing(a, w) {
     if (a.cooldown > 0) return false;
     a.cooldown = 1 / w.fireRate;
-    const reach = 2.4;
+    const reach = w.range || 2.4;
     let hitFlesh = false;
     for (const other of this.#actors()) {
       if (other === a || !other.alive) continue;

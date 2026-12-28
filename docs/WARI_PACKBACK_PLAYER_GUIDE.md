@@ -69,6 +69,15 @@ Cada uso confirmado consome **10 pontos de durabilidade** — tanto a cura fora 
 
 Se a sala estiver em andamento e nenhum item equipado tiver uma ação ativa compatível, o painel informa que não há consumíveis ou utilidades ativas carregadas.
 
+## Packbag da partida 3D — figura, faca e Kravmaga
+
+Veredito de Lucas em 2026-12-27: produto escolhido por figura na War'I aparece pela **mesma figura** na Packbag da partida; nome escrito sozinho não identifica o item. A Packbag abre em grade de figuras tocáveis, com nome e estado como apoio:
+
+- **Faca Nível 1** fica no coldre, sem ocupar espaço, sempre visível no topo da Packbag; tocar na figura equipa a faca.
+- **Kravmaga** é habilidade nata corpo-a-corpo, sem ocupar espaço, sempre visível ao lado da faca; tocar na figura assume a guarda e o botão de fogo ataca com os punhos.
+- Armas da PackBack equipam ao tocar na figura; consumíveis (kit, bandagem, adrenalina, água, ração e energético) são usados ao tocar na figura, consumindo estoque real e sem fingir uso quando não há estoque ou efeito aplicável.
+- Em paisagem no celular, faca e Kravmaga nascem no topo da grade para não ficarem escondidas abaixo da rolagem.
+
 ## Receitas e taxas da Forja
 
 O catálogo atual contém oito produtos. A raridade/poder afeta a escassez dos componentes e o custo do serviço; todos os itens fabricados começam com durabilidade `100/100`.

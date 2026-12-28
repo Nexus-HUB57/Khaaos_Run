@@ -1244,7 +1244,7 @@ export class KhaaosSim3D {
       weaponAttachments: [], attachmentRarities: [], attachmentBag: [], attachmentBagRarities: [],
       mythicKills: 0, mythicStage: 0, attachStats: attachmentStats([]),
       inventory: { metal: 0, wood: 0, components: 0, medkit: 1, food: 2, water: 2, fuel: 0, frag: 1, gloo: 1, ammo: { '9MM': 45 } },
-      slots: { 1: 'g19', 3: 'faca' }, activeSlot: 1, extracted: 0, zexChannel: null, interactLatch: false, alive: true, onGround: true, moving: false, sprinting: false, ads: false,
+      slots: { 1: 'g19', 3: 'faca', 5: 'kravmaga' }, activeSlot: 1, extracted: 0, zexChannel: null, interactLatch: false, alive: true, onGround: true, moving: false, sprinting: false, ads: false,
       stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0,      dropPhase: null, dropTarget: null,
       // Vitalidade — fome + sede (parity UKhaaosVitalityComponent)
       hunger: HUNGER.MAX, hungerTier: 'ok', eatCd: 0,
@@ -2524,7 +2524,7 @@ export class KhaaosSim3D {
     if (this.#combatLocked()) return false; // protocolo 15 s: sem corpo-a-corpo
     if (a.cooldown > 0) return false;
     a.cooldown = 1 / w.fireRate;
-    const reach = 2.4;
+    const reach = w.range || 2.4;
     let hitFlesh = false;
     for (const b of this.bots) {
       if (!b.alive) continue;
@@ -3318,7 +3318,7 @@ export class KhaaosSim3D {
     const a = this.player; if (!a) return false;
     const map = { pistola: 'g19', rifle: 'm4', escopeta: 'shotgun' };
     const inv = { kit: 'medkit', bandagem: 'bandage', adrenalina: 'adrenaline', agua: 'water', racao: 'food', energetico: 'energy' };
-    a.slots = { 1: 'g19', 3: 'faca' }; a.packbagGranted = {};
+    a.slots = { 1: 'g19', 3: 'faca', 5: 'kravmaga' }; a.packbagGranted = {};
     // Idempotente: reler a PackBack no startMatch (montada no QG depois
     // do boot) não duplica consumíveis — desfaz a concessão anterior.
     for (const [key, qty] of Object.entries(a.packbagConsumables ?? {})) {
@@ -3349,7 +3349,7 @@ export class KhaaosSim3D {
       a.inventory.ammo[w.ammo] = w.magazine * 2;
       a.packbagGranted[weaponId] = true;
     }
-    let slot = [1, 2, 3, 4].find((s) => a.slots[s] === weaponId);
+    let slot = [1, 2, 3, 4, 5].find((s) => a.slots[s] === weaponId);
     if (!slot) slot = [2, 4, 1].find((s) => !a.slots[s]);
     if (!slot) { slot = a.activeSlot === 1 ? 2 : 1; }
     a.slots[slot] = weaponId;
@@ -3384,6 +3384,33 @@ export class KhaaosSim3D {
     a.reloadT = 0;
     this.emit('weaponSwitch', { weapon: a.weapon });
     return true;
+  }
+
+  // Toque num consumível da Packbag usa o item de verdade (Lucas
+  // 2026-12-27): figura sem ação é enfeite. Retorna false sem consumir
+  // quando não há estoque ou o efeito não se aplica agora.
+  usePackbagItem(itemId) {
+    const a = this.player;
+    if (!a?.alive) return false;
+    const before = { ...a.inventory };
+    if (itemId === 'kit') this.#useMedkit(a);
+    else if (itemId === 'racao') this.#useFood(a);
+    else if (itemId === 'agua') this.#useWater(a);
+    else if (itemId === 'bandagem') {
+      if ((a.inventory.bandage ?? 0) <= 0 || a.life >= 100) return false;
+      a.inventory.bandage--; a.life = Math.min(100, a.life + 15);
+      this.emit('packbagUse', { item: itemId, life: a.life, left: a.inventory.bandage });
+      return true;
+    } else if (itemId === 'adrenalina' || itemId === 'energetico') {
+      const key = itemId === 'adrenalina' ? 'adrenaline' : 'energy';
+      if ((a.inventory[key] ?? 0) <= 0 || (a.stamina ?? 100) >= 100) return false;
+      a.inventory[key]--; a.stamina = Math.min(100, (a.stamina ?? 0) + (itemId === 'adrenalina' ? 55 : 35));
+      this.emit('packbagUse', { item: itemId, stamina: a.stamina, left: a.inventory[key] });
+      return true;
+    } else return false;
+    const used = Object.keys(before).some((k) => typeof before[k] === 'number' && a.inventory[k] < before[k]);
+    if (used) this.emit('packbagUse', { item: itemId, life: a.life });
+    return used;
   }
 
   // ---------- Fase 30/31 — anexos: helpers de estado ----------

@@ -117,12 +117,12 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await enterQg(page);
-  // Arsenal em grade (9 itens + 2 slots travados honestos)
+  // Arsenal em grade (9 itens + faca/Kravmaga natas + 2 slots travados honestos)
   const cells = page.locator(".qg-arsenal-cell");
-  await expect(cells).toHaveCount(11);
+  await expect(cells).toHaveCount(13);
   await expect(page.locator("#wariItemName")).toHaveText("Pistola 9MM");
-  // arte oficial: 9 itens renderizados + detalhe com imagem/atributos + soldado real
-  await expect(page.locator(".qg-arsenal-img")).toHaveCount(9);
+  // arte oficial: 11 itens renderizados + detalhe com imagem/atributos + soldado real
+  await expect(page.locator(".qg-arsenal-img")).toHaveCount(11);
   await expect(page.locator("#wariItemImg")).toBeVisible();
   await expect(page.locator("#wariItemAttrs li")).toHaveCount(4);
   const soldierOk = await page.evaluate(() => {
@@ -447,8 +447,8 @@ test("Guildas legado G100: sessão nasce no cartão e fundador vira Alto Líder"
 // selecionar outra arma" + "faca não encontrada". Toque REAL no retrato:
 // abrir Packbag, tocar no rifle (HUD vira M4 com pente), reabrir e tocar
 // na faca do coldre (HUD vira Faca Nível 1, munição ∞).
-test("Packbag G100: toque real equipa rifle e faca do coldre", async ({ browser }) => {
-  test.setTimeout(300_000);
+test("Packbag G100: figuras equipam rifle, faca, Kravmaga e usam bandagem", async ({ browser }) => {
+  test.setTimeout(420_000);
   const context = await browser.newContext({
     viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true,
   });
@@ -470,13 +470,31 @@ test("Packbag G100: toque real equipa rifle e faca do coldre", async ({ browser 
       const cx = box!.x + box!.width / 2, cy = box!.y + box!.height / 2;
       const hit = await page.evaluate(([x, y]) => {
         const node = document.elementFromPoint(x, y);
-        return node?.closest("[data-packbag-weapon],#packbagBtn")?.id
-          || node?.closest("[data-packbag-weapon]")?.getAttribute("data-packbag-weapon") || "";
+        return node?.closest("[data-packbag-weapon],[data-packbag-use],#packbagBtn")?.id
+          || node?.closest("[data-packbag-weapon]")?.getAttribute("data-packbag-weapon")
+          || node?.closest("[data-packbag-use]")?.getAttribute("data-packbag-use") || "";
       }, [cx, cy]);
       expect(hit).not.toBe("");
       await page.touchscreen.tap(cx, cy);
     };
     await tapReal("#packbagBtn");
+    await expect(page.locator(".packbag-qg-img")).toHaveCount(5);
+    await page.waitForFunction(() => [...document.querySelectorAll(".packbag-qg-img")].every((img: any) => img.complete && img.naturalWidth > 0));
+    const panelBox = await page.locator("#packbagPanel").boundingBox();
+    expect(panelBox).not.toBeNull();
+    expect(panelBox!.x).toBeGreaterThanOrEqual(0);
+    expect(panelBox!.x + panelBox!.width).toBeLessThanOrEqual(360);
+    await page.screenshot({ path: "test-results/packbag-figuras-g100.png" });
+    await page.setViewportSize({ width: 800, height: 360 });
+    await page.waitForTimeout(250);
+    for (const sel of ['[data-packbag-weapon="faca"]', '[data-packbag-weapon="kravmaga"]']) {
+      const box = await page.locator(sel).boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.y).toBeGreaterThanOrEqual(0);
+      expect(box!.y + box!.height).toBeLessThanOrEqual(360);
+    }
+    await page.screenshot({ path: "test-results/packbag-figuras-paisagem-g100.png" });
+    await page.setViewportSize({ width: 360, height: 800 });
     await expect(page.locator('[data-packbag-weapon="m4"]')).toContainText("Rifle de Assalto");
     await expect(page.locator('[data-packbag-weapon="faca"]')).toContainText("Faca Nível 1");
     await tapReal('[data-packbag-weapon="m4"]');
@@ -489,6 +507,14 @@ test("Packbag G100: toque real equipa rifle e faca do coldre", async ({ browser 
     await page.waitForFunction(() => (window as any).__kr.sim.player.weapon === "faca", null, { timeout: 30_000, polling: 250 });
     await expect(page.locator("#weaponName")).toContainText("Faca Nível 1");
     await expect(page.locator("#ammoMag")).toHaveText("∞");
+    await tapReal("#packbagBtn");
+    await tapReal('[data-packbag-weapon="kravmaga"]');
+    await page.waitForFunction(() => (window as any).__kr.sim.player.weapon === "kravmaga", null, { timeout: 30_000, polling: 250 });
+    await expect(page.locator("#weaponName")).toContainText("Kravmaga");
+    await page.evaluate(() => { const p = (window as any).__kr.sim.player; p.life = 70; });
+    await tapReal("#packbagBtn");
+    await tapReal('[data-packbag-use="bandagem"]');
+    await page.waitForFunction(() => (window as any).__kr.sim.player.life === 85, null, { timeout: 30_000, polling: 250 });
     await tapReal("#packbagBtn");
     await tapReal('[data-packbag-weapon="g19"]');
     await page.waitForFunction(() => (window as any).__kr.sim.player.weapon === "g19", null, { timeout: 30_000, polling: 250 });

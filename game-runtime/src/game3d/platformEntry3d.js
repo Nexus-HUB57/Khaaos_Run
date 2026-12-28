@@ -445,7 +445,7 @@ export const WARI_LOCKED_SLOTS = Object.freeze([
   { id: 'forja', name: 'Forja do Armeiro', desc: 'Slot do Arsenal abastecido pela Forja (loja oficial), em construção. Sem cobrança, sem promessa.' },
 ]);
 export function arsenalItem(id) {
-  return WARI_ARSENAL.find((i) => i.id === id) || WARI_LOCKED_SLOTS.find((i) => i.id === id) || null;
+  return WARI_ARSENAL.find((i) => i.id === id) || WARI_INNATE.find((i) => i.id === id) || WARI_LOCKED_SLOTS.find((i) => i.id === id) || null;
 }
 // PackBack/Warbag (Lucas, 2026-12-24 12:50 -03): não é uma seleção por
 // segmento. É uma grade de espaços — o jogador leva quantas armas,
@@ -463,10 +463,18 @@ export function arsenalItem(id) {
 // coldre e não ocupa espaço da PackBack.
 export const PACKBACK_SPACES = 5;
 export const HOLSTER_KNIFE = Object.freeze({
-  id: 'faca-nivel-1', name: 'Faca Nível 1',
+  id: 'faca-nivel-1', name: 'Faca Nível 1', img: 'assets/qg-wari/item-faca.webp',
   type: 'TYPE: Item inicial · Coldre',
-  desc: 'Item inicial do Zheers, carregada no coldre. Não ocupa espaço da PackBack.',
+  desc: 'Item inicial do Zheers, carregada no coldre. Não ocupa espaço da PackBack. Na partida, toque na figura da Packbag para equipar.',
+  attrs: [['DANO','Corpo-a-corpo'],['ORIGEM','Coldre'],['ESPAÇO','Nenhum']],
 });
+export const INNATE_KRAVMAGA = Object.freeze({
+  id: 'kravmaga', name: 'Kravmaga', img: 'assets/qg-wari/item-kravmaga.webp',
+  type: 'TYPE: Habilidade nata · Corpo-a-corpo',
+  desc: 'Habilidade nata do Zheers. Sempre disponível na Packbag, sem ocupar espaço: toque na figura para assumir a guarda e atacar com o botão de fogo.',
+  attrs: [['DANO','Corpo-a-corpo'],['ORIGEM','Habilidade nata'],['ESPAÇO','Nenhum']],
+});
+export const WARI_INNATE = Object.freeze([HOLSTER_KNIFE, INNATE_KRAVMAGA]);
 export function packbackSpacesUsed(bag) {
   return normalizeWarBag(bag).items.length;
 }
@@ -510,7 +518,7 @@ export function packbackSummary(bag) {
   });
   return `${b.items.length}/${PACKBACK_SPACES} espaços`
     + (parts.length ? `: ${parts.join(' · ')}` : ' — PackBack vazia')
-    + ` · ${HOLSTER_KNIFE.name} no coldre (sem espaço)`;
+    + ` · ${HOLSTER_KNIFE.name} no coldre (sem espaço) · ${INNATE_KRAVMAGA.name} (habilidade nata)`;
 }
 export const WARBAG_KEY = 'KR_WARBAG_V1';
 export const QG_SETTINGS_KEY = 'KR_QG_SETTINGS_V1';
@@ -1484,6 +1492,11 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       cell.className = 'qg-packback-slot' + (entry ? ' filled' : ' empty');
       if (!entry) { cell.textContent = 'Espaço livre'; grid.appendChild?.(cell); continue; }
       const item = arsenalItem(entry.id);
+      if (item?.img) {
+        const img = doc.createElement('img');
+        img.src = item.img; img.alt = item.name; img.loading = 'lazy'; img.className = 'qg-packback-slot-img';
+        cell.appendChild?.(img);
+      }
       const label = doc.createElement('span');
       label.className = 'qg-packback-slot-name';
       label.textContent = entry.qty > 1 ? `${item.name} ×${entry.qty}` : item.name;
@@ -1520,7 +1533,14 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
         if (packbackHasItem(packback, item.id)) continue;
         const btn = doc.createElement('button');
         btn.type = 'button'; btn.className = 'qg-packback-add';
-        btn.textContent = `+ ${item.name}`;
+        if (item.img) {
+          const img = doc.createElement('img');
+          img.src = item.img; img.alt = ''; img.loading = 'lazy'; img.className = 'qg-packback-add-img';
+          btn.appendChild?.(img);
+        }
+        const label = doc.createElement('span');
+        label.textContent = `+ ${item.name}`;
+        btn.appendChild?.(label);
         btn.addEventListener('click', () => {
           const before = packbackSpacesUsed(packback);
           packback = packbackWithItem(packback, item.id);
@@ -1539,6 +1559,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     grid.textContent = '';
     const cells = [
       ...WARI_ARSENAL.map((item) => ({ ...item, locked: false })),
+      ...WARI_INNATE.map((item) => ({ ...item, pack: null, innate: true, locked: false })),
       ...WARI_LOCKED_SLOTS.map((item) => ({ ...item, pack: null, icon: '🔒', locked: true })),
     ];
     for (const item of cells) {
@@ -1589,14 +1610,21 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
         send.disabled = !item.pack;
         send.textContent = item.pack
           ? (packbackHasItem(packback, item.id) ? 'NA PACKBACK — RETIRAR' : 'ENVIAR PARA A PACKBACK TÁTICA')
-          : 'SLOT AINDA VAZIO — PILHAGEM / FORJA';
+          : (WARI_INNATE.some((innate) => innate.id === item.id)
+            ? 'SEMPRE COM VOCÊ — TOQUE NA PACKBAG'
+            : 'SLOT AINDA VAZIO — PILHAGEM / FORJA');
       }
     }
     renderPackback();
   };
   $('#wariToPackBtn')?.addEventListener('click', () => {
     const item = arsenalItem(selectedItemId);
-    if (!item?.pack) { status('#wariStatus', 'Este slot do Arsenal ainda está vazio: pilhagem e Forja abastecem depois.'); return; }
+    if (!item?.pack) {
+      status('#wariStatus', WARI_INNATE.some((innate) => innate.id === item?.id)
+        ? `${item.name} já vai com você, sem espaço. Na partida, toque na figura dela na Packbag.`
+        : 'Este slot do Arsenal ainda está vazio: pilhagem e Forja abastecem depois.');
+      return;
+    }
     if (packbackHasItem(packback, selectedItemId)) {
       packback = packbackWithoutItem(packback, selectedItemId);
       savePackback(); renderArsenal();
