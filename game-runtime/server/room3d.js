@@ -64,6 +64,10 @@ import { createZuOccurrencePlan, eventForZuOccurrence, transitionZuOccurrence } 
 import { GEAR_LIMITS, GEAR_NAMES, GEAR_ARMOR_BONUS, gearFromArmor } from '../src/game3d/gear3d.js';
 import { attachmentStats, ATTACHMENTS, attachmentRarityFor, mythicSkinFor, mythicStageFromKills, MYTHIC_STAGE_NAMES } from '../src/game3d/attachments3d.js';
 import { PACKBAG_STARTING_AMMO, PACKBAG_ENERGETICO_RECOVERY, packbagMedicineHeal, packbagIsDefense, packbagDefensePoints, packbagDefenseNormalize, packbagDefenseChoose, packbagDefenseNextLevel, packbagDefenseOwnedMax, packbagDefenseTotal, packbagDefenseEffectiveGear } from '../src/game3d/packbagRules3d.js';
+// Protocolo Sede/Fome por mundo (Lucas 2026-12-28): mesma SSOT da sim offline.
+import { tickHunger, eatFood } from '../src/game3d/hunger3d.js';
+import { tickThirst, drinkWater } from '../src/game3d/thirst3d.js';
+import { vitalsDrainPerSecond, vitalsStabilized, hungerRecoveryMul } from '../src/game3d/vitalsProtocol3d.js';
 // Fase 11 — insígnias OCE jogáveis + patente no nametag (hierarquia canônica do POJ)
 const OFFICER_IDS = SPECIAL_CLASS_OFFICERS.map((o) => o.id);
 
@@ -874,6 +878,31 @@ export class MatchRoom3D {
     }
     for (const bot of this.bots) if (bot.alive && !bot.extractedOut) this.#stepBot(bot, dt);
 
+    // Protocolo Sede/Fome por mundo (Lucas 2026-12-28): UMA vez por tick
+    // (nunca dentro do #stepActor, que roda até 3 inputs/tick e
+    // multiplicaria a taxa). Taxa exata de 25 pontos a cada X minutos do
+    // mundo (CIGKV não gasta); cantil/ração selecionados estabilizam o
+    // vital. Só humanos vivos em campo, fora do grace — paridade offline.
+    if (!this.#combatLocked()) {
+      for (const a of this.humans.values()) {
+        if (!a.alive || a.extractedOut || a.trainOnboard) continue;
+        if ((a.eatCd ?? 0) > 0) a.eatCd = Math.max(0, a.eatCd - dt);
+        if ((a.drinkCd ?? 0) > 0) a.drinkCd = Math.max(0, a.drinkCd - dt);
+        const hr = tickHunger(a, dt, {
+          alive: a.alive,
+          drainPerSecond: vitalsDrainPerSecond(this.scenario?.id, 'hunger'),
+          stabilized: vitalsStabilized(a.packbagSelected, 'hunger'),
+        });
+        const tr = tickThirst(a, dt, {
+          alive: a.alive,
+          drainPerSecond: vitalsDrainPerSecond(this.scenario?.id, 'thirst'),
+          stabilized: vitalsStabilized(a.packbagSelected, 'thirst'),
+        });
+        const vDmg = (hr.vitalityDamage || 0) + (tr.vitalityDamage || 0);
+        if (vDmg > 0) this.#damage(a, vDmg, null, hr.vitalityDamage >= tr.vitalityDamage ? 'hunger' : 'thirst');
+      }
+    }
+
     // --- fauna de gameplay autoritativa (SSOT faunaGameplay3d, paridade sim) ---
     // Só com combate liberado (mesmo gate da sim): a bordo do trem/comboio
     // ninguém é denunciado nem mordido.
@@ -1396,20 +1425,24 @@ export class MatchRoom3D {
       const key = itemId === 'agua' ? 'thirst' : 'hunger';
       const cur = Number.isFinite(a[key]) ? a[key] : 100;
       const full = cur >= 100;
+      // Mesma restauração da sim offline (eatFood/drinkWater, coldre
+      // infinito): +28 fome / +32 sede com cooldown — sem +35 divergente.
       let restored = 0;
-      if (!full) { a[key] = Math.min(100, cur + 35); restored = a[key] - cur; }
-      else a[key] = cur;
+      if (!full) {
+        const r = itemId === 'agua' ? drinkWater(a, { infinite: true }) : eatFood(a, { infinite: true });
+        restored = r.ok ? r.restored : 0;
+      }
       if (!a.isBot) this.#emitTo(a.id, 'packbagUse', { item: itemId, selected: true, full, restored, hunger: a.hunger, thirst: a.thirst, life: a.life, stamina: a.stamina });
       return true;
     }
     if (itemId === 'kit') { const before=a.inventory.medkit; this.#useMedkit(a); return a.inventory.medkit < before; }
     if (itemId === 'bandagem') {
       if ((a.inventory.bandage ?? 0) <= 0 || a.life >= 100) return false;
-      a.inventory.bandage--; a.life = Math.min(100, a.life + packbagMedicineHeal('bandagem', 100)); // 50%
+      a.inventory.bandage--; a.life = Math.min(100, a.life + Math.round(packbagMedicineHeal('bandagem', 100) * hungerRecoveryMul(a.hunger))); // 50% (25% se fome <= 50%)
     } else if (itemId === 'adrenalina') {
       // Kit de medicamentos: recupera 25% da Vitallity, número limitado.
       if ((a.inventory.adrenaline ?? 0) <= 0 || a.life >= 100) return false;
-      a.inventory.adrenaline--; a.life = Math.min(100, a.life + packbagMedicineHeal('adrenalina', 100));
+      a.inventory.adrenaline--; a.life = Math.min(100, a.life + Math.round(packbagMedicineHeal('adrenalina', 100) * hungerRecoveryMul(a.hunger))); // 25% (metade se fome <= 50%)
     } else if (itemId === 'energetico') {
       // Como água: constante/infinito, recupera 200 de fôlego até o teto.
       if ((a.stamina ?? 100) >= 100) return false;
@@ -2382,7 +2415,7 @@ export class MatchRoom3D {
         by: a.name ?? a.id, target: target.id, targetName: target.name ?? target.id,
         life: target.life, isSelf: target === a, item: 'medkit',
       });
-    } else target.life = Math.min(100, target.life + packbagMedicineHeal('kit', 100)); // Primeiros Socorros: 100%
+    } else target.life = Math.min(100, target.life + Math.round(packbagMedicineHeal('kit', 100) * hungerRecoveryMul(target.hunger))); // Primeiros Socorros: 100% (50% se fome <= 50%)
     if (!a.isBot) this.#emitTo(a.id, 'medkit', { life: a.life, targetId: target.id, targetLife: target.life, isSelf: target === a });
   }
   // Fase 25 — interação CONTEXTUAL (estilo Free Fire): loot/terminal/porta —
