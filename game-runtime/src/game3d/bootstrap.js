@@ -20,8 +20,16 @@ console.info('[Khaaos] runtime 3D async:start');
 // vivo no shell leve — 5 mundos no seletor, troca de teatro e botões
 // de entrada ligados ANTES de baixar o runtime pesado. Clique durante
 // o download enfileira em window.__krQueuedEntry e o main3d aplica ao
-// ficar pronto (window.__krReady); falha de import cai no fallback
+// o ficar pronto (window.__krReady); falha de import cai no fallback
 // visível abaixo — nunca modal morto em silêncio.
+const platformAuthEnv = import.meta.env || {};
+window.__KR_PLATFORM_AUTH_CONFIG__ = {
+  baseUrl: platformAuthEnv.VITE_AUTH_BASE_URL || '',
+  termsVersion: platformAuthEnv.VITE_AUTH_TERMS_VERSION || '',
+  privacyVersion: platformAuthEnv.VITE_AUTH_PRIVACY_VERSION || '',
+  termsUrl: platformAuthEnv.VITE_AUTH_TERMS_URL || '',
+  privacyUrl: platformAuthEnv.VITE_AUTH_PRIVACY_URL || '',
+};
 bindPlatformEntry();
 const bootScenario = new URLSearchParams(location.search).get('scenario') || 'cigkv';
 populateBootSelectors({

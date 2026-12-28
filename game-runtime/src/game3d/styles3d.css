@@ -2076,6 +2076,19 @@ body.locked .classic-link { display: none; }
 .platform-check { flex-direction: row !important; align-items: flex-start; gap: 10px !important; line-height: 1.45; }
 .platform-check input { width: 22px; height: 22px; flex: 0 0 auto; }
 .platform-status { min-height: 18px; color: #ffd28a; }
+.platform-auth-mode { color: #b9f4ff; font: 10px/1.5 var(--font-mono); letter-spacing: .04em; }
+.platform-legal-links { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 10px 12px; border: 1px solid rgba(66,217,222,.28); background: rgba(66,217,222,.05); font: 10px/1.45 var(--font-mono); }
+.platform-legal-links.hidden { display: none; }
+.platform-legal-links a { color: #b9f4ff; text-decoration: underline; text-underline-offset: 3px; min-height: 24px; }
+.platform-legal-links small { color: var(--muted); text-align: right; }
+.platform-auth-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.platform-auth-actions .ghost-btn { min-width: 0; min-height: 48px; padding: 10px 8px; font-size: 11px; }
+.platform-form button:disabled { opacity: .55; cursor: not-allowed; transform: none; box-shadow: none; }
+.platform-auth-session { position: relative; z-index: 1; width: min(480px, 100%); padding: 18px; border: 1px solid rgba(66,217,222,.65); background: rgba(7,16,22,.92); box-shadow: 0 0 28px rgba(66,217,222,.16); text-align: left; }
+.platform-auth-session.hidden { display: none; }
+.platform-auth-session strong { color: #b9f4ff; font: 700 12px var(--font-mono); letter-spacing: .18em; }
+.platform-auth-session p { margin: 8px 0; font: 14px/1.5 var(--font-mono); overflow-wrap: anywhere; }
+.platform-auth-session small { display: block; margin-bottom: 12px; color: var(--muted); font: 10px/1.5 var(--font-mono); }
 .qg-summary { display: flex; align-items: center; gap: 16px; text-align: left; }
 .qg-avatar { width: 76px; height: 76px; display: grid; place-items: center; border: 1px solid #42d9de; color: #b9f4ff; font-size: 28px; font-weight: 900; }
 .qg-grid { width: min(680px, 100%); display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }

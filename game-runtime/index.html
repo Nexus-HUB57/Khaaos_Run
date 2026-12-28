@@ -268,7 +268,15 @@
       </section>
       <section data-step="freeze" class="platform-screen freeze-screen hidden">
         <img class="platform-watermark" src="assets/brand/kr-emblem-official.jpg" alt="" aria-hidden="true" />
+        <div id="platformAuthSession" class="platform-auth-session hidden" aria-live="polite">
+          <strong>IDENTIDADE REMOTA</strong>
+          <p id="platformAuthSessionText"></p>
+          <small>Esta sessão não está vinculada ao perfil local, ao QG nem às Guildas. Essa integração continua pendente.</small>
+          <button id="platformAuthLogout" class="ghost-btn" type="button">SAIR DA IDENTIDADE REMOTA</button>
+        </div>
+        <label class="platform-check freeze-age-check"><input id="freezeAgeConfirmed" type="checkbox" /> Confirmo que tenho 18 anos ou mais para continuar.</label>
         <button id="freezeContinue" class="freeze-cta hidden" type="button">CONTINUAR</button>
+        <small id="freezeStatus" class="platform-status" aria-live="polite"></small>
         <button id="freezeCta" class="freeze-cta" type="button">FAÇA SEU CADASTRO — OU GAME OVER</button>
         <button id="freezeLogin" class="ghost-btn" type="button">JÁ TENHO CONTA NESTE APARELHO</button>
       </section>
@@ -279,10 +287,16 @@
           <label>Nome de guerra<input id="regName" maxlength="32" autocomplete="name" required /></label>
           <label>E-mail<input id="regEmail" type="email" maxlength="80" autocomplete="email" required /></label>
           <label>Senha<span class="password-field"><input id="regPassword" type="password" maxlength="72" autocomplete="new-password" required /><button class="password-eye" type="button" data-password-toggle="regPassword" aria-pressed="false" aria-label="Mostrar senha" title="Mostrar senha"><svg class="password-eye-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button></span></label>
-          <label class="platform-check"><input id="regConsent" type="checkbox" /> Aceito os termos e a privacidade. Minha conta fica neste aparelho até o servidor de identidade entrar.</label>
-          <button class="primary-btn" type="submit">CADASTRAR E ENTRAR NO QG</button>
+          <label class="platform-check"><input id="regAgeConfirmed" type="checkbox" /> Confirmo que tenho 18 anos ou mais. A plataforma não solicita data de nascimento.</label>
+          <label class="platform-check"><input id="regConsent" type="checkbox" /> <span id="regConsentText">Aceito os termos e a privacidade. Minha conta fica neste aparelho enquanto o serviço remoto não está configurado.</span></label>
+          <div id="registerLegalLinks" class="platform-legal-links hidden">
+            <a id="regTermsLink" target="_blank" rel="noopener noreferrer">Termos de Uso</a><small id="regTermsVersion"></small>
+            <a id="regPrivacyLink" target="_blank" rel="noopener noreferrer">Política de Privacidade</a><small id="regPrivacyVersion"></small>
+          </div>
+          <small id="registerAuthMode" class="platform-auth-mode" aria-live="polite"></small>
+          <button id="registerSubmit" class="primary-btn" type="submit">CADASTRAR E ENTRAR NO QG</button>
           <button id="registerToLogin" class="ghost-btn" type="button">JÁ TENHO CONTA</button>
-          <button class="ghost-btn" type="button" disabled title="Provedor de identidade é decisão da Fase 0">GOOGLE — EM BREVE</button>
+          <button id="registerGoogle" class="ghost-btn" type="button" disabled>GOOGLE — CONFIGURAÇÃO PENDENTE</button>
           <div id="registerExisting" class="existing-account hidden">
             <p id="registerExistingText"></p>
             <div class="existing-account-actions">
@@ -299,8 +313,20 @@
         <form id="loginForm" class="platform-form">
           <label>E-mail<input id="loginEmail" type="email" maxlength="80" autocomplete="email" required /></label>
           <label>Senha<span class="password-field"><input id="loginPassword" type="password" maxlength="72" autocomplete="current-password" required /><button class="password-eye" type="button" data-password-toggle="loginPassword" aria-pressed="false" aria-label="Mostrar senha" title="Mostrar senha"><svg class="password-eye-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button></span></label>
-          <button class="primary-btn" type="submit">ENTRAR NO QG</button>
+          <label class="platform-check"><input id="loginAgeConfirmed" type="checkbox" /> Confirmo que tenho 18 anos ou mais para entrar na plataforma.</label>
+          <label class="platform-check"><input id="loginConsent" type="checkbox" /> <span id="loginConsentText">Para entrar com Google, aceito os termos e a privacidade.</span></label>
+          <div id="loginLegalLinks" class="platform-legal-links hidden">
+            <a id="loginTermsLink" target="_blank" rel="noopener noreferrer">Termos de Uso</a><small id="loginTermsVersion"></small>
+            <a id="loginPrivacyLink" target="_blank" rel="noopener noreferrer">Política de Privacidade</a><small id="loginPrivacyVersion"></small>
+          </div>
+          <small id="loginAuthMode" class="platform-auth-mode" aria-live="polite"></small>
+          <button id="loginSubmit" class="primary-btn" type="submit">ENTRAR NO QG</button>
           <button id="loginToRegister" class="ghost-btn" type="button">FAZER CADASTRO</button>
+          <div class="platform-auth-actions">
+            <button id="loginResendVerification" class="ghost-btn" type="button">REENVIAR VERIFICAÇÃO</button>
+            <button id="loginRecoverPassword" class="ghost-btn" type="button">ESQUECI MINHA SENHA</button>
+          </div>
+          <button id="loginGoogle" class="ghost-btn" type="button" disabled>GOOGLE — CONFIGURAÇÃO PENDENTE</button>
           <div id="loginExisting" class="existing-account hidden">
             <p id="loginExistingText"></p>
             <div class="existing-account-actions">
