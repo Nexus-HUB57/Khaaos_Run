@@ -946,11 +946,15 @@ export class Game3D {
   // Toque numa arma da Packbag (incl. faca do coldre): equipa na sim
   // (online agenda p/ a sala autoritativa) e o HUD lê a arma nova.
   equipPackbagWeapon(weaponId) {
+    const online = !!this.sim.online;
     const ok = this.sim.equipWeapon?.(weaponId);
     if (!ok) { this.hud?.feed('ARMA', 'Não foi possível equipar agora', ''); return false; }
-    const names = { faca: 'Faca Nível 1', kravmaga: 'Kravmaga — habilidade nata', g19: 'Pistola 9MM', m4: 'Rifle de Assalto', shotgun: 'Escopeta de Trincheira' };
-    this.hud?.feed('ARMA', `${names[weaponId] || 'Arma da Packbag'} equipada`, '');
-    this.audio?.ui?.();
+    // Online: equipWeapon só agenda input.equip. A sala confirma pelo evento.
+    if (!online) {
+      const names = { faca: 'Faca Nível 1', kravmaga: 'Kravmaga — habilidade nata', g19: 'Pistola 9MM', m4: 'Rifle de Assalto', shotgun: 'Escopeta de Trincheira' };
+      this.hud?.feed('ARMA', `${names[weaponId] || 'Arma da Packbag'} equipada`, '');
+      this.audio?.ui?.();
+    }
     return true;
   }
 
@@ -3215,7 +3219,14 @@ export class Game3D {
         }
         case 'reload': this.audio.reload(); break;
         case 'reloaded': break;
-        case 'weaponSwitch': break;
+        case 'weaponSwitch':
+          const names = { faca: 'Faca Nível 1', kravmaga: 'Kravmaga — habilidade nata', g19: 'Pistola 9MM', m4: 'Rifle de Assalto', shotgun: 'Escopeta de Trincheira' };
+          this.hud?.feed('ARMA', `${names[e.weapon] || 'Arma'} equipada`, 'good');
+          this.audio?.ui?.();
+          break;
+        case 'equipRejected':
+          this.hud?.feed('ARMA', 'A sala recusou essa arma do loadout.', 'bad');
+          break;
         case 'medkit': this.hud.feed('OFICINA', 'Kit médico aplicado. +30 VL.', 'good'); break;
         case 'eat': this.hud.feed('VITALIDADE', `Alimento consumido. Fome ${Math.round(e.hunger)} · ${e.food} restante(s).`, 'good'); break;
         case 'drink': this.hud.feed('VITALIDADE', `Água bebida. Sede ${Math.round(e.thirst)} · ${e.water} restante(s).`, 'good'); break;

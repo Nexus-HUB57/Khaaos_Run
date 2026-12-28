@@ -41,5 +41,11 @@ As demais inscrições seguirão o protocolo oficial de inscrição por ordem de
   nas incursões até cumprir os 3 Rings reais — escolha dele, registrada.
   O Card A em si não concede XP, glória nem benefício de guilda; é
   passaporte de avanço, não recompensa de progressão.
+- **Referência visual oficial do Card A** (aprovada por Lucas em
+  2026-12-27, junto ao Card do Marechal):
+  `Docs/guerra/Cards_Excecao_Referencia_Oficial_v1.md` e
+  `Docs/Referencias/Guerra/Cards_Excecao_CardA_CardMarechal_v1.webp` —
+  referência gated/spec-only, nenhum Card emitido ou no jogo por este
+  registro.
 - O fluxo de Arukheea foi entregue por Lucas em 2026-12-27 e registrado
   em `Docs/guerra/Fluxo_Arukheea_v1.md` (gated/spec-only).

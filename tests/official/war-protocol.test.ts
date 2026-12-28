@@ -485,3 +485,25 @@ test("arukheea: documento do fluxo em inteiro teor, gated, Marechal dissolve na 
   assert.match(doc, /Guildas desfeitas/);
   assert.match(doc, /quatro fluxos de mundo/);
 });
+
+test("cards: referência oficial dos Cards de exceção, gated, Arukheea e Marechal preservados", () => {
+  const cards = readFileSync(
+    new URL("Docs/guerra/Cards_Excecao_Referencia_Oficial_v1.md", root),
+    "utf8",
+  );
+  assert.match(cards, /Card A/);
+  assert.match(cards, /Card do Marechal/);
+  assert.match(cards, /única exceção à Regra Oficial de Arukheea/);
+  assert.match(cards, /gated\/spec-only/);
+  assert.match(cards, /5eca6abd14e4747bfa668285c81edbb08ee6a1d1e7cc0631f975cd73dd395f88/);
+  assert.match(cards, /Fluxo_Arukheea_v1\.md/);
+  assert.match(cards, /Marechal dissolve na abertura governa/);
+  assert.doesNotMatch(cards, /ainda\s+não na main/);
+  const doc = readFileSync(new URL("Docs/Protocolo_Guerra_KR.md", root), "utf8");
+  assert.match(doc, /Cards_Excecao_Referencia_Oficial_v1\.md/);
+  assert.match(doc, /Fluxo_Arukheea_v1\.md/);
+  assert.match(doc, /Marechal dissolve na abertura governa/);
+  const ckesalth = readFileSync(new URL("Docs/guerra/Fluxo_Ckesalth_v1.md", root), "utf8");
+  assert.match(ckesalth, /Cards_Excecao_Referencia_Oficial_v1\.md/);
+  assert.match(ckesalth, /Fluxo_Arukheea_v1\.md/);
+});

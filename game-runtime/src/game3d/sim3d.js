@@ -1860,14 +1860,19 @@ export class KhaaosSim3D {
         if (playerWon) {
           this.emit('victory', { kills: p.kills, xp: p.xp, krc: p.krc, extracted: true, survived: true, outcomeMode: outcome.mode, zone: this.extraction.zone });
         }
+        const extractedNames = outcome.survivorIds.map((id) => byId.get(id)?.name).filter(Boolean);
         this.emit('matchEnd', {
-          reason: p.alive && !p.extractedOut ? 'extraction_failed' : 'extraction_complete',
+          // Ninguém resgatado e jogador morto: não é "extração completa"
+          // sem vencedor — é no_survivors (defesa antes da vitalidade,
+          // Lucas 2026-12-28, alongou o TTK e o último pode cair no Ring).
+          reason: extractedNames.length === 0 && !p.alive ? 'no_survivors'
+            : p.alive && !p.extractedOut ? 'extraction_failed' : 'extraction_complete',
           trigger: this.extraction.reason,
           outcomeMode: outcome.mode,
           survived: !!p.extractedOut,
           winner: winners[0]?.name ?? null,
           winners: winners.map((a) => a.name),
-          extracted: outcome.survivorIds.map((id) => byId.get(id)?.name).filter(Boolean),
+          extracted: extractedNames,
           placement: playerWon ? outcome.winnerIds.indexOf(p.id) + 1
             : p.extractedOut ? outcome.winnerIds.length + 1
               : p.alive ? outcome.survivorIds.length + 1 : (this.placement ?? aliveAfter + 1),
@@ -2956,6 +2961,7 @@ export class KhaaosSim3D {
     this.#dropDeathBox(a); // Fase 28 — espólios na posição da morte
     if (a.id === 'player') {
       const placement = [this.player, ...this.bots].filter((x) => x.alive).length + 1;
+      this.placement = placement; // matchEnd (spectate) preserva a posição da eliminação
       this.emit('eliminated', { kills: a.kills, by: a.lastHitBy ?? null, placement });
     } else {
       const killerId = ownerId ?? a.lastHitBy ?? null;

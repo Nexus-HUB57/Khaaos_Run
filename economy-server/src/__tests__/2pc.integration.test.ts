@@ -19,6 +19,8 @@ async function createPreparedTransaction() {
 
   const prepared = await request(app)
     .post("/api/economy/2pc/prepare")
+    .set("x-2pc-node-secret", process.env.ECONOMY_2PC_NODE_SECRET!)
+    .set("x-2pc-node-secret", process.env.ECONOMY_2PC_NODE_SECRET!)
     .send({
       transactionId,
       idempotencyKey: `atomicity-${randomUUID()}`,
@@ -36,6 +38,7 @@ async function deleteTransactionFixture(playerId: number, transactionId: string)
 }
 
 describe("2PC Protocol — Integration Tests", () => {
+  beforeAll(() => { process.env.ECONOMY_2PC_NODE_SECRET = "integration-test-2pc-secret"; });
   const playerId = 9001;
   let transactionId: string;
 
@@ -54,6 +57,7 @@ describe("2PC Protocol — Integration Tests", () => {
     it("deve rejeitar request sem campos obrigatórios", async () => {
       const res = await request(app)
         .post("/api/economy/2pc/prepare")
+        .set("x-2pc-node-secret", process.env.ECONOMY_2PC_NODE_SECRET!)
         .send({});
 
       expect(res.status).toBe(400);
@@ -64,6 +68,7 @@ describe("2PC Protocol — Integration Tests", () => {
     it("deve rejeitar amountKrc negativo", async () => {
       const res = await request(app)
         .post("/api/economy/2pc/prepare")
+        .set("x-2pc-node-secret", process.env.ECONOMY_2PC_NODE_SECRET!)
         .send({
           transactionId: "00000000-0000-0000-0000-000000000099",
           idempotencyKey: "test-negative-amount",
@@ -79,6 +84,7 @@ describe("2PC Protocol — Integration Tests", () => {
     it("deve retornar 404 para transação inexistente", async () => {
       const res = await request(app)
         .post("/api/economy/2pc/commit")
+        .set("x-2pc-node-secret", process.env.ECONOMY_2PC_NODE_SECRET!)
         .send({
           transactionId: "00000000-0000-0000-0000-999999999999",
           playerId: 9999,
@@ -107,6 +113,7 @@ describe("2PC Protocol — Integration Tests", () => {
 
         const response = await request(app)
           .post("/api/economy/2pc/commit")
+          .set("x-2pc-node-secret", process.env.ECONOMY_2PC_NODE_SECRET!)
           .send({ transactionId, playerId });
         expect(response.status).toBe(500);
 
@@ -128,9 +135,11 @@ describe("2PC Protocol — Integration Tests", () => {
       try {
         const commit = () => request(app)
           .post("/api/economy/2pc/commit")
+          .set("x-2pc-node-secret", process.env.ECONOMY_2PC_NODE_SECRET!)
           .send({ transactionId, playerId });
         const responses = await Promise.all([commit(), commit()]);
-        expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
+        expect(responses.map((response) => response.status)).toEqual([200, 200]);
+        expect(responses.filter((response) => response.body.duplicate === true)).toHaveLength(1);
 
         const [balance] = await db.select().from(krcBalances)
           .where(eq(krcBalances.playerId, playerId));
@@ -151,6 +160,7 @@ describe("2PC Protocol — Integration Tests", () => {
     it("deve retornar 404 para transação inexistente", async () => {
       const res = await request(app)
         .post("/api/economy/2pc/abort")
+        .set("x-2pc-node-secret", process.env.ECONOMY_2PC_NODE_SECRET!)
         .send({
           transactionId: "00000000-0000-0000-0000-999999999998",
           playerId: 9999,
