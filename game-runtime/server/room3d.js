@@ -63,7 +63,7 @@ import { createZuOccurrencePlan, eventForZuOccurrence, transitionZuOccurrence } 
 // Combate (paridade): gear por nível + anexos na sala — mesmas tabelas da sim.
 import { GEAR_LIMITS, GEAR_NAMES, GEAR_ARMOR_BONUS, gearFromArmor } from '../src/game3d/gear3d.js';
 import { attachmentStats, ATTACHMENTS, attachmentRarityFor, mythicSkinFor, mythicStageFromKills, MYTHIC_STAGE_NAMES } from '../src/game3d/attachments3d.js';
-import { PACKBAG_STARTING_AMMO, PACKBAG_ENERGETICO_RECOVERY, packbagMedicineHeal, packbagIsDefense, packbagDefensePoints } from '../src/game3d/packbagRules3d.js';
+import { PACKBAG_STARTING_AMMO, PACKBAG_ENERGETICO_RECOVERY, packbagMedicineHeal, packbagIsDefense, packbagDefensePoints, packbagDefenseNormalize, packbagDefenseChoose, packbagDefenseNextLevel, packbagDefenseOwnedMax, packbagDefenseTotal, packbagDefenseEffectiveGear } from '../src/game3d/packbagRules3d.js';
 // Fase 11 — insígnias OCE jogáveis + patente no nametag (hierarquia canônica do POJ)
 const OFFICER_IDS = SPECIAL_CLASS_OFFICERS.map((o) => o.id);
 
@@ -1364,14 +1364,19 @@ export class MatchRoom3D {
   #usePackbagItem(a, itemId) {
     if (!a.alive) return false;
     if (packbagIsDefense(itemId)) {
-      a.defenseEquipped ??= { colete: true, capacete: true };
-      const level = itemId === 'colete' ? (a.gear?.vest ?? 1) : itemId === 'capacete' ? (a.gear?.helmet ?? 1) : 1;
-      const points = packbagDefensePoints(itemId, level);
-      const on = !a.defenseEquipped[itemId];
-      a.defenseEquipped[itemId] = on;
-      a.defenseMax = Math.max(0, (a.defenseMax ?? 50) + (on ? points : -points));
-      a.armor = Math.max(0, Math.min(a.defenseMax, (a.armor ?? 0) + (on ? points : -points)));
-      if (!a.isBot) this.#emitTo(a.id, 'packbagUse', { item: itemId, equipped: on, defense: a.armor, defenseMax: a.defenseMax });
+      // Um por tipo, não acumulativo (paridade offline): toque escolhe o
+      // próximo nível possuído, substituindo o anterior do mesmo tipo.
+      a.defenseLevels = packbagDefenseNormalize(
+        a.defenseLevels ?? a.defenseEquipped ?? { colete: true, capacete: true }, a.gear);
+      const next = packbagDefenseNextLevel(
+        a.defenseLevels[itemId], packbagDefenseOwnedMax(itemId, a.gear));
+      const oldMax = a.defenseMax ?? packbagDefenseTotal(a.defenseLevels, a.gear);
+      a.defenseLevels = packbagDefenseChoose(a.defenseLevels, itemId, next, a.gear);
+      a.defenseEquipped = Object.fromEntries(
+        Object.entries(a.defenseLevels).map(([id, lv]) => [id, !!lv]));
+      a.defenseMax = packbagDefenseTotal(a.defenseLevels, a.gear);
+      a.armor = Math.max(0, Math.min(a.defenseMax, (a.armor ?? 0) + (a.defenseMax - oldMax)));
+      if (!a.isBot) this.#emitTo(a.id, 'packbagUse', { item: itemId, equipped: !!next, level: next, defense: a.armor, defenseMax: a.defenseMax });
       return true;
     }
     if (itemId === 'mascara-gas') {
@@ -2270,7 +2275,7 @@ export class MatchRoom3D {
     // mantos ambientais furam o colete (paridade 1:1 com a sim). O absorvido
     // desgasta a durabilidade VD (armor); a proteção é o nível do gear.
     if (kind === 'body' || kind === 'headshot' || kind === 'melee' || kind === 'explosion') {
-      const v = applyGearProtection(dmg, actor.gear ?? {}, kind === 'headshot' ? 'head' : 'body');
+      const v = applyGearProtection(dmg, packbagDefenseEffectiveGear(actor.gear ?? {}, actor.defenseLevels ?? null), kind === 'headshot' ? 'head' : 'body');
       const soak = kind === 'headshot' ? { dmg: v.dmg, defenseLeft: actor.armor ?? 0 } : soakDefense(v.dmg, actor.armor ?? 0); // defesa antes da vitalidade; headshot fura o pool
       actor.armor = soak.defenseLeft;
       dmg = soak.dmg;
@@ -2954,7 +2959,7 @@ export class MatchRoom3D {
       inventory: { ammo: { ...a.inventory.ammo }, medkit: a.inventory.medkit, bandage: a.inventory.bandage ?? 0, adrenaline: a.inventory.adrenaline ?? 0, energy: a.inventory.energy ?? 0, mine: a.inventory.mine ?? 0, food: a.inventory.food ?? 0, water: a.inventory.water ?? 0, frag: a.inventory.frag ?? 0, gloo: a.inventory.gloo ?? 0 }, gasMaskEquipped: !!a.gasMaskEquipped,
       // Combate (paridade): gear/anexos do próprio jogador p/ HUD/silhueta/ADS
       gear: { ...(a.gear ?? { vest: 0, helmet: 0, pack: 0 }) },
-      defenseEquipped: { ...(a.defenseEquipped ?? {}) }, defenseMax: a.defenseMax ?? 50,
+      defenseEquipped: { ...(a.defenseEquipped ?? {}) }, defenseLevels: { ...(a.defenseLevels ?? {}) }, defenseMax: a.defenseMax ?? 50,
       weaponAttachments: [...(a.weaponAttachments ?? [])],
       attachmentRarities: [...(a.attachmentRarities ?? [])],
       attachmentBag: [...(a.attachmentBag ?? [])],
