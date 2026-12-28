@@ -591,17 +591,17 @@ body.locked .controls-hint { opacity: .55; }
 /* Avisos do Ponto de Resgate (Lucas 2026-12-20 noite): pop-up central
    que anuncia a retirada sem bloquear toque, mira ou movimento. */
 .rescue-alert {
-  position: fixed; left: 50%; top: 21%; transform: translateX(-50%);
-  z-index: 60; pointer-events: none; max-width: min(92vw, 560px);
-  padding: 14px 22px; text-align: center;
-  background: rgba(11,8,20,.82); border: 1px solid var(--acid);
-  border-radius: 6px; box-shadow: 0 0 24px rgba(200,255,61,.35);
+  position: fixed; left: 50%; top: 15%; transform: translateX(-50%);
+  z-index: 60; pointer-events: none; max-width: min(72vw, 340px);
+  padding: 7px 12px; text-align: center;
+  background: rgba(11,8,20,.78); border: 1px solid var(--acid);
+  border-radius: 6px; box-shadow: 0 0 14px rgba(200,255,61,.28);
   animation: rescueAlertIn .25s ease-out;
 }
 .rescue-alert.hidden { display: none; }
 .rescue-alert strong {
-  font-family: var(--font-ui); font-size: clamp(17px, 4.6vw, 26px);
-  letter-spacing: 1px; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.8);
+  font-family: var(--font-ui); font-size: clamp(13px, 3.4vw, 17px);
+  letter-spacing: .4px; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.8);
 }
 @keyframes rescueAlertIn { from { opacity: 0; transform: translate(-50%, -10px); } }
 /* Contagem final do resgate (Lucas 2026-12-26): tela vermelha a 25% a cada
@@ -1359,7 +1359,8 @@ body.spectating-remote #hitmarker { display: none !important; }
 .packbag-qg-item.empty { opacity: .45; border-style: dashed; background: rgba(10,8,18,.45); }
 .packbag-qg-item.innate { border-color: rgba(167,139,250,.85); }
 button.packbag-qg-item { width: 100%; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-button.packbag-qg-item:active { transform: scale(.985); border-color: #ffd28a; }
+button.packbag-qg-item { transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease; }
+button.packbag-qg-item:active, button.packbag-qg-item.pressed { transform: scale(.94); border-color: #ffd28a; box-shadow: 0 0 0 2px rgba(255,210,138,.75), 0 0 18px rgba(255,210,138,.45); }
 button.packbag-qg-item.equipped { border-color: rgba(255,213,79,.98); box-shadow: inset 0 0 0 2px rgba(255,213,79,.65); }
 button.packbag-qg-item.defense-on { border-color: rgba(64,156,255,.98); box-shadow: inset 0 0 0 2px rgba(64,156,255,.65); }
 .packbag-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
