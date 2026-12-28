@@ -1935,6 +1935,9 @@ export class MatchRoom3D {
   #meleeSwing(a, w) {
     if (a.cooldown > 0) return false;
     a.cooldown = 1 / w.fireRate;
+    // Paridade offline: o golpe existe e se vê/ouve mesmo sem alvo.
+    // Sem este evento, faca/Kravmaga online liam como "não acionam".
+    if (!a.isBot) this.#emitTo(a.id, 'meleeSwing', { owner: a.id, weapon: a.weapon, x: a.x, y: (a.y ?? 0) + 1.4, z: a.z });
     const reach = w.range || 2.4;
     let hitFlesh = false;
     for (const other of this.#actors()) {
