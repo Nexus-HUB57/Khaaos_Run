@@ -64,13 +64,13 @@ test('direção do sol é a canônica do mundo (não o sol baixo único)', () =>
       const len = Math.hypot(o.x, o.y, o.z), dLen = Math.hypot(dir.x, dir.y, dir.z);
       const dot = (o.x * dir.x + o.y * dir.y + o.z * dir.z) / (len * dLen);
       assert.ok(dot > 0.999, `${id}: offset alinhado ao sunDir canônico (dot ${dot.toFixed(4)})`);
-      // CIGKV: sol BAIXO de fim de tarde dourado (Lucas 2026-12-16, y=114).
-      // Priadus A1 (2026-12-28): 2º mundo de sol BAIXO — dossel rasante de
-      // ~16° (canônico Fase 4a "sol frio e baixo", y=84), feixes atravessando
-      // a copa; os demais mundos com sunDir mantêm o sol alto canônico.
-      if (id === 'CIGKV') assert.equal(o.y, 114, 'CIGKV fim de tarde (0,38×300)');
-      else if (id === 'Priadus') assert.ok(Math.abs(o.y - 84) < 1e-6, `Priadus dossel rasante (0,28×300, y=${o.y})`);
-      else assert.ok(o.y > 180, `${id}: sol alto preservado (y=${o.y})`);
+      // Altura canônica exata por mundo (sunDir.y × 300): CIGKV fim de tarde
+      // dourado (Lucas 2026-12-16) e Priadus sol baixo de dossel ~16° WNW
+      // (A1, 2026-12-28) são BAIXOS por cânone; Barburhen/Ckesalth/Arukheea
+      // mantêm o sol alto. Pin exato — não afrouxa pra faixa genérica.
+      const canonicalY = { CIGKV: 114, Barburhen: 195, Priadus: 84, Ckesalth: 255, Arukheea: 240 };
+      assert.ok(Math.abs(o.y - canonicalY[id]) < 1e-9,
+        `${id}: altura canônica do sol (y=${o.y}, esperado ${canonicalY[id]})`);
     } else {
       assert.deepEqual(o, { x: -160, y: 60, z: -240 }, `${id}: posição histórica sem sunDir`);
     }
