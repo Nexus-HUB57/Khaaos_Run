@@ -117,12 +117,13 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await enterQg(page);
-  // Arsenal em grade (9 itens + faca/Kravmaga natas + 2 slots travados honestos)
+  // Arsenal em grade (Lucas 2026-12-27): 5 armamentos/explosivos que
+  // ocupam espaço + 14 constantes do coldre + 2 slots travados honestos
   const cells = page.locator(".qg-arsenal-cell");
-  await expect(cells).toHaveCount(13);
+  await expect(cells).toHaveCount(21);
   await expect(page.locator("#wariItemName")).toHaveText("Pistola 9MM");
-  // arte oficial: 11 itens renderizados + detalhe com imagem/atributos + soldado real
-  await expect(page.locator(".qg-arsenal-img")).toHaveCount(11);
+  // arte oficial: 19 itens renderizados + detalhe com imagem/atributos + soldado real
+  await expect(page.locator(".qg-arsenal-img")).toHaveCount(19);
   await expect(page.locator("#wariItemImg")).toBeVisible();
   await expect(page.locator("#wariItemAttrs li")).toHaveCount(4);
   const soldierOk = await page.evaluate(() => {
@@ -269,7 +270,7 @@ test("QG-War'I oficial retrato G100: comando completo sem estourar a tela", asyn
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 360, height: 800 });
   await enterQg(page);
-  await expect(page.locator(".qg-arsenal-cell")).toHaveCount(11);
+  await expect(page.locator(".qg-arsenal-cell")).toHaveCount(21);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   await page.screenshot({ path: "test-results/qg-wari-oficial-retrato-g100.png", fullPage: true });
@@ -463,8 +464,12 @@ test("Packbag G100: figuras equipam rifle, faca, Kravmaga e usam bandagem", asyn
     await page.waitForFunction(() => !!(window as any).__kr?.sim?.player, null, { timeout: 120_000, polling: 500 });
     await page.waitForFunction(() => { const sl=(window as any).__kr.sim.player.slots; return sl[1]==="g19" && sl[2]==="m4" && sl[3]==="faca"; }, null, { timeout: 30_000, polling: 250 });
     const tapReal = async (selector: string) => {
+      console.log(`packbag tap ${selector}`);
       const el = page.locator(selector);
-      await el.scrollIntoViewIfNeeded().catch(() => {});
+      // Painel rola por dentro: centralizar no contêiner antes do toque
+      // real, senão figura do coldre fica fora da área tocável.
+      await el.evaluate((node: any) => node.scrollIntoView({ block: "center", inline: "center" })).catch(() => {});
+      await page.waitForTimeout(120);
       const box = await el.boundingBox();
       expect(box).not.toBeNull();
       const cx = box!.x + box!.width / 2, cy = box!.y + box!.height / 2;
