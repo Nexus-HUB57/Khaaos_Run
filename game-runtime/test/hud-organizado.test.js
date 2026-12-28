@@ -149,8 +149,10 @@ test('Packbag com teto e rolagem: slot da lanterna (#605) cabe em 360px', () => 
     'teto de altura do pop-up');
   assert.match(css, /\.packbag-panel \{[^}]*overflow-y: auto/,
     'rolagem interna em vez de estourar a tela');
-  assert.match(css, /\.packbag-row \{[^}]*flex-wrap: wrap/,
-    'linha do Armorypack quebra: botão lanterna entra sem espremer');
+  // Lucas 2026-12-27: Packbag em grade de figuras (5 colunas que
+  // cabem em 360px); lanterna constante no coldre, sem espremer.
+  assert.match(css, /\.packbag-qg-items \{[^}]*display: grid[^}]*repeat\(5,/,
+    'grade de figuras da Packbag cabe em 360px');
 });
 
 test('safe-areas e limpeza: notch não come botão, link dev fora da partida', () => {

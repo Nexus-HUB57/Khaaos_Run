@@ -69,6 +69,15 @@ Cada uso confirmado consome **10 pontos de durabilidade** — tanto a cura fora 
 
 Se a sala estiver em andamento e nenhum item equipado tiver uma ação ativa compatível, o painel informa que não há consumíveis ou utilidades ativas carregadas.
 
+## Packbag da partida 3D — figura, faca e Kravmaga
+
+Veredito de Lucas em 2026-12-27: produto escolhido por figura na War'I aparece pela **mesma figura** na Packbag da partida; nome escrito sozinho não identifica o item. A Packbag abre em grade de figuras tocáveis, com nome e estado como apoio:
+
+- **Faca Nível 1** fica no coldre, sem ocupar espaço, sempre visível no topo da Packbag; tocar na figura equipa a faca.
+- **Kravmaga** é habilidade nata corpo-a-corpo, sem ocupar espaço, sempre visível ao lado da faca; tocar na figura assume a guarda e o botão de fogo ataca com os punhos.
+- Armas da PackBack equipam ao tocar na figura; kits/medicamentos são usados ao tocar na figura, consumindo número limitado e sem fingir uso quando não há estoque ou efeito aplicável. Água, ração e energético são constantes como água; energético recupera 200 de fôlego até o teto da barra.
+- Em paisagem no celular, faca e Kravmaga nascem no topo da grade para não ficarem escondidas abaixo da rolagem.
+
 ## Receitas e taxas da Forja
 
 O catálogo atual contém oito produtos. A raridade/poder afeta a escassez dos componentes e o custo do serviço; todos os itens fabricados começam com durabilidade `100/100`.
@@ -105,3 +114,31 @@ Veja a [tabela completa de fabricação e obtenção de materiais](ARMORER_CRAFT
 - Cálculo do loadout: `server/game/loadout.ts`
 - Validação e efeitos das ações: `server/game/packback-actions.ts` e `server/game/RoomManager.ts`
 - Testes de interface: `tests/e2e/war-i-ui.spec.ts`
+
+
+## Packbag em partida: dois segmentos, só figuras (Lucas, 2026-12-27)
+
+Na partida, a Packbag inteira é só figuras dos itens, sem escrita e sem
+ícones; o nome vive só no rótulo acessível. Ela é dividida em dois
+segmentos:
+
+- **Em cima — espaços limitados:** normalmente armamentos e explosivos
+  que vão para os Rings (pistola, rifle, escopeta, granada, mina
+  terrestre armadilha). Cada item distinto ocupa 1 dos 5 espaços,
+  quantidade empilha no mesmo espaço e explosivos mostram o número.
+- **Embaixo — constantes/coldre, sem ocupar lugar:** equipamentos sempre
+  disponíveis, e o jogador decide equipar ou não para a batalha:
+  água e alimentos infinitos; faca constante; Kravmaga nato; lanterna
+  constante; **máscara de gás** constante; muro de proteção de sacos de
+  areia (1 por Ring); kits/medicamentos e munições com número limitado;
+  colete e capacete.
+- **3 kits de medicamentos iniciais:** 1 Kit de Primeiros Socorros
+  (recupera **100%**), 1 bandagem (recupera **50%**) e 1 **adrenalina**
+  (kit de medicamentos, recupera **25%**). Cada um mostra seu número.
+- **Energético como água:** constante/infinito, não ocupa espaço e
+  recupera **200** de fôlego até o teto da barra.
+- **Munições:** número total limitado, começando com **100 de cada arma
+  nível 1**.
+- **Colete e capacete:** começam **nível 1**, protegendo **25% cada um**
+  (colete no corpo, capacete na cabeça), e **atualizam a cada Ring** —
+  não se perdem, se atualizam.
