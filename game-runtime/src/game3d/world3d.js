@@ -109,23 +109,38 @@ export const LIGHTING_PROFILES = Object.freeze({
     exposure: 1.08, envIntensity: .45,
     shadowBias: -0.00022, shadowNormalBias: .022,
   }),
-  Priadus: Object.freeze({ // entardecer fechado — sol frio e baixo, sombras azuladas
-    // Fase 4a — PISO DE LUZ EM 1ª PESSOA: o hemiGround quase preto ('#2c3138')
-    // com hemiIntensity 1.05 e exposição 1.12 (a menor de todos os mundos)
-    // deixavam o chão/sombra sem rebatida nenhuma — em 1ª pessoa o quadro
-    // lia como tela preta no reteste ao vivo. O mundo continua o mais escuro
-    // (exposição 1.16 < CIGKV 1.26, F41) e o sol continua frio e baixo, mas
-    // agora há rebatida de musgo no chão e fill mais presente. Sol e céu
-    // (scenarios.js) intactos em caráter; só o piso subiu.
-    // PRIADUS REALISMO: luz azul-noite sobre verde pastel lia Roblox.
-    // Luz difusa de dossel fechado — sol pálido filtrado, céu cinza-
-    // esverdeado da névoa, rebatida de musgo escuro.
-    sunColor: '#d9e4c8', sunIntensity: 2.0,
-    hemiSky: '#8b9a8a', hemiGround: '#3e4a38', hemiIntensity: 1.25,
-    fillColor: '#5a6e5e', fillIntensity: 0.7,
-    backColor: '#8a7a5e', backIntensity: 0.45,
-    exposure: 1.16, envIntensity: .42,
-    shadowBias: -0.00022, shadowNormalBias: .02,
+  Priadus: Object.freeze({ // dossel fechado com contraste medido — sol frio e baixo, feixes rasantes
+    // Fase 4a — PISO DE LUZ EM 1ª PESSOA preservado: hemiGround '#3e4a38'
+    // (rebatida de musgo, NUNCA '#2c3138' quase preto) e exposição 1.16
+    // (o mundo continua o mais escuro: 1.16 < CIGKV 1.22 < Ckesalth 1.28).
+    // PRIADUS REALISMO: luz difusa de dossel fechado — sol pálido filtrado,
+    // céu cinza-esverdeado da névoa, rebatida de musgo escuro.
+    //
+    // Missão Priadus A1 (2026-12-28, referência de qualidade CIGKV Onda 1/A1):
+    // a auditoria mediu a razão iluminado/sombra de TODOS os mundos e Priadus
+    // era o mais CHAPADO do jogo — sol 2,0 contra ambiente 2,82 (hemi 1,25 +
+    // fill 0,7 + back 0,45 + IBL 0,42) ≈ 1,71:1, pior que o 1,91:1 que o
+    // próprio CIGKV tinha antes do rebalanceamento (Onda 1/A1). O quadro lia
+    // "selva escura pintada de cinza": sem separação luz/sombra, sem feixe,
+    // sem direção — a mesma cobrança do Lucas que motivou a A1 do CIGKV.
+    // Rebalanceamento CUSTO ZERO (nenhuma luz nova, nenhum passe): o sol de
+    // dossel sobe 2,0→3,4 (feixes rasantes de 16° atravessam a copa — sunDir
+    // canônico em scenarios.js, o 4º mundo com direção própria) e o ambiente
+    // cai 2,82→2,03 (hemi 1,25→0,85, fill 0,7→0,45, back 0,45→0,35, IBL
+    // 0,42→0,38) → razão (3,4+2,03)/2,03 ≈ 2,67:1 (shadowContrastRatio,
+    // pinado em test/priadus-luz-dossel.test.js). Um dossel é mais suave que
+    // o fim de tarde aberto do CIGKV (3,31:1) e muito acima do chapado.
+    // Piso de legibilidade em contraluz: ambiente 2,03 × exposição 1,16 =
+    // 2,36 > piso do CIGKV A1 (1,60×1,22=1,95) — a sombra nunca vira preto
+    // (lição Fase 4a preservada bit a bit).
+    // normalBias .02→.024: sol rasante gera acne no chão em ângulo de
+    // pastoreio (mesma receita da A1; ~6 mm não descola sombra de prop).
+    sunColor: '#d9e4c8', sunIntensity: 3.4,
+    hemiSky: '#8b9a8a', hemiGround: '#3e4a38', hemiIntensity: 0.85,
+    fillColor: '#5a6e5e', fillIntensity: 0.45,
+    backColor: '#8a7a5e', backIntensity: 0.35,
+    exposure: 1.16, envIntensity: .38,
+    shadowBias: -0.00022, shadowNormalBias: .024,
   }),
   Ckesalth: Object.freeze({ // meio-dia no deserto — sol alto e BRANCO (P1.4, Fase 4b: era '#ffb27a' laranja de sol baixo; o laranja-chama segue como LUZ do fogo, não do sol), quente nas sombras
     sunColor: '#ffe0b8', sunIntensity: 2.45,
@@ -200,7 +215,10 @@ export const ATMOSPHERE_PROFILES = Object.freeze({
   }),
   Priadus: Object.freeze({
     fogDensity: 0.0052, sunHaloColor: '#8fa3cc', sunHaloStrength: .5, // PRIADUS REALISMO: névoa com profundidade no 5×
-    sunDiscColor: '#dfe8ff', sunDiscStrength: 1.6,
+    // Priadus A1: disco sobe 1,6→2,0 — coerente com o sol de dossel 3,4
+    // (o disco pálido atravessa a copa junto com os feixes; segue longe do
+    // âmbar máximo de Ckesalth 3,2 e do dourado do CIGKV 3,4).
+    sunDiscColor: '#dfe8ff', sunDiscStrength: 2.0,
     cloudColor: '#5d6f63', cloudOpacity: .92, starVisibility: .35,
   }),
   Ckesalth: Object.freeze({
