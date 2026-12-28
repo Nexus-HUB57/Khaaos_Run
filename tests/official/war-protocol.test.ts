@@ -340,7 +340,7 @@ test("ckesalth: avanço a Arukheea por 3 Rings ou Card A com 1 Ring", () => {
   );
 });
 
-test("ckesalth: documento do fluxo em inteiro teor, gated, Arukheea pendente", () => {
+test("ckesalth: documento do fluxo em inteiro teor, gated, Cards oficiais, Arukheea entregue fora da main", () => {
   const flow = readFileSync(new URL("Docs/guerra/Fluxo_Ckesalth_v1.md", root), "utf8");
   assert.match(flow, /30 minutos após o último Ring de Priadus/);
   assert.match(flow, /NÃO PERCAM A INCURSÃO/);
@@ -353,7 +353,18 @@ test("ckesalth: documento do fluxo em inteiro teor, gated, Arukheea pendente", (
   assert.match(flow, /não concede XP, glória nem benefício de guilda/);
   assert.match(flow, /gated\/spec-only/);
   assert.match(flow, /vídeo\/áudio do King ou da Embaixadora pronto/);
+  assert.match(flow, /Cards_Excecao_Referencia_Oficial_v1\.md/);
+  const cards = readFileSync(
+    new URL("Docs/guerra/Cards_Excecao_Referencia_Oficial_v1.md", root),
+    "utf8",
+  );
+  assert.match(cards, /Card A/);
+  assert.match(cards, /Card do Marechal/);
+  assert.match(cards, /única exceção à Regra Oficial de Arukheea/);
+  assert.match(cards, /gated\/spec-only/);
+  assert.match(cards, /5eca6abd14e4747bfa668285c81edbb08ee6a1d1e7cc0631f975cd73dd395f88/);
   const doc = readFileSync(new URL("Docs/Protocolo_Guerra_KR.md", root), "utf8");
   assert.match(doc, /Fluxo_Ckesalth_v1\.md/);
-  assert.match(doc, /Arukheea.*pendente de Lucas/s);
+  assert.match(doc, /Cards_Excecao_Referencia_Oficial_v1\.md/);
+  assert.match(doc, /Arukheea.*entregue por Lucas.*ainda\s+não na main/s);
 });
