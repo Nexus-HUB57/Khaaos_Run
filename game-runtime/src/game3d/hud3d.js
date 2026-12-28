@@ -9,7 +9,7 @@ import { RateLimiter } from './perf3d.js'; // Fase 35 — throttle do minimapa (
 import { hudAuraFor, shiftAuraHex, weaponIconVars, crosshairVars, killfeedVars, damageVars, seasonIndexFor, minimapTintFor } from './aura3d.js'; // F36-39 — aura sazonal do HUD + ícone + mira + killfeed/dano + minimapa
 import { tacticalProject, tacticalScale, tacticalMarkers, tacticalWorldFor } from './tacticalmap3d.js'; // F40 — mapa tático em tela cheia; Fase 12 — janela por mundo
 import { POSTURE_LABEL } from './touchControls3d.js';
-import { extractionZoneFor, rescueAlertAt, rescueCountdownWarningAt } from './extraction3d.js'; // área de extração marcada com KR (Lucas 2026-12-18)
+import { extractionZoneFor, rescueAlertAt, rescueCountdownAlertAt, rescueCountdownWarningAt } from './extraction3d.js'; // área de extração marcada com KR (Lucas 2026-12-18)
 import { resolveScenario } from './scenarios.js'; // comandos mobile: rótulo do botão único de postura
 import { drawKrOfficialEmblem } from './krEmblemOfficial.js'; // emblema oficial (nunca texto KR)
 import { PACKBAG_SPACE_ITEMS, packbagOccupiesSpace, packbagIsDefense } from './packbagRules3d.js';
@@ -306,6 +306,10 @@ export class HUD {
       const btn = e.target?.closest?.('[data-packbag-weapon],[data-packbag-use]');
       if (!btn) return;
       e.preventDefault?.(); buzz();
+      // Feedback imediato no dedo (Lucas 2026-12-28: "Packbag estática"):
+      // a figura acende/escala no toque, antes de qualquer repintura/fecho.
+      btn.classList?.add('pressed');
+      globalThis.setTimeout?.(() => btn.classList?.remove('pressed'), 190);
       const ok = btn.dataset.packbagWeapon
         ? this.onPackbagWeaponTap?.(btn.dataset.packbagWeapon)
         : this.onPackbagItemTap?.(btn.dataset.packbagUse);
@@ -846,8 +850,15 @@ export class HUD {
     // sem munição alguma (pente e reserva zerados).
     const reloading = p.reloadT > 0;
     const reserveAmmo = p.inventory?.ammo?.[w?.ammo] ?? 0;
-    const magEmpty = (p.ammoMag ?? 0) <= 0;
-    $('#reloadHint').classList.toggle('visible', reloading || magEmpty);
+    const meleeWeapon = w?.category === 'melee' || w?.ammo === 'none';
+    const magEmpty = !meleeWeapon && (p.ammoMag ?? 0) <= 0;
+    // Faca/Kravmaga não têm munição nem recarga (foto G100: "SEM MUNIÇÃO"
+    // com a faca equipada) e o botão de ação nomeia o golpe.
+    const fireBtn = document.querySelector('.tbtn[data-key="fire"]');
+    const fireLabel = fireBtn?.querySelector('small');
+    if (fireLabel) fireLabel.textContent = meleeWeapon ? 'GOLPEAR' : 'ATIRAR';
+    fireBtn?.setAttribute?.('aria-label', meleeWeapon ? 'Golpear' : 'Atirar');
+    $('#reloadHint').classList.toggle('visible', !meleeWeapon && (reloading || magEmpty));
     $('#reloadHint').textContent = reloading ? 'RECARREGANDO…' : (reserveAmmo > 0 ? 'RECARREGAR — [R]' : 'SEM MUNIÇÃO — [R]');
     // topo
     // M3 — AOI: com fan-out por área de interesse o array bots NÃO contém todos
@@ -1234,9 +1245,8 @@ export class HUD {
       this.audio?.rescueSiren?.(warning.siren);
     }
     if (!el) return;
-    const countdownAlert = warning.flash
-      ? { id: warning.siren ? 'rescue-final-10' : 'rescue-final-30', text: warning.siren ? 'Resgate fecha em 10 segundos' : 'Resgate fecha em 30 segundos' }
-      : null;
+    // Texto só cruza a tela por 3 s (30 s/10 s); pulso/sirene continuam.
+    const countdownAlert = rescueCountdownAlertAt(ext?.remaining);
     const alert = countdownAlert ?? (ext ? rescueAlertAt((ext.total ?? 120) - ext.remaining) : null);
     if (!alert) {
       if (!el.classList.contains('hidden')) el.classList.add('hidden');
