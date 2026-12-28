@@ -42,6 +42,7 @@ export class Sim3DView {
     this.terminals = [];
     this.grenades = [];  // Fase 4 — granadas autoritativas (snapshots)
     this.walls = [];     // Fase 4 — Gloo Walls ativas (snapshots)
+    this.mines = [];     // Minas da Packbag plantadas (snapshots da sala)
     this.doors = [];     // Fase 25 — estado das folhas de porta (snapshots)
     this.windows = [];   // Fase 26 — estado do vidro das janelas (snapshots)
     this.gameAnimals = []; // Fauna de gameplay autoritativa (snapshots) — bind/sync do main3d
@@ -62,6 +63,7 @@ export class Sim3DView {
       slots: { 1: 'g19', 3: 'faca', 5: 'kravmaga' },
       alive: true, onGround: true, moving: false, sprinting: false, ads: false,
       stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0,
+      hunger: 100, thirst: 100, packbagSelected: null,
       dropPhase: null,
     };
   }
@@ -78,11 +80,18 @@ export class Sim3DView {
     this.squad = !!(s.player?.squad || (s.others ?? []).some((o) => o.squad)); // Fase 7
     if (s.ring) this.ring = { ...s.ring };
     this.extraction = s.extraction ?? null;
-    if (s.player) this.player = s.player;
+    if (s.player) {
+      const prevSelected = this.player?.packbagSelected ?? null;
+      this.player = s.player;
+      // Cantil/ração selecionados: estado autoritativo da sala no self
+      // (snapshot antigo sem o campo preserva a seleção local otimista).
+      this.player.packbagSelected = s.player.packbagSelected ?? prevSelected;
+    }
     if (s.others) this.bots = s.others;
     if (s.loot) this.loot = s.loot;
     if (s.terminals) this.terminals = s.terminals;
     if (s.grenades) this.grenades = s.grenades;
+    if (s.mines) this.mines = s.mines;
     if (s.walls) {
       this.walls = s.walls.map((w) => ({ ...w, active: true }));
       // Fase 4 — o preditor local respeita as paredes ativas (mesmo mundo físico)
@@ -102,6 +111,9 @@ export class Sim3DView {
       // Fase 28 — número de dano corpo-a-corpo: mesmas localizações do 'hit'
       // (owner/victim viram 'player' quando são a conexão local).
       case 'melee': this.pendingEvents.push({ ...evt, victim: own(evt.victim), owner: own(evt.owner) }); break;
+      // Mina plantada/explosão: dono local vira 'player' (feed/mesh do main)
+      case 'minePlaced': this.pendingEvents.push({ ...evt, owner: own(evt.owner) }); break;
+      case 'explosion': this.pendingEvents.push({ ...evt, owner: own(evt.owner) }); break;
       // Fauna: dedo-duro — denunciado sou eu ou um rival próximo (intel)
       case 'faunaSignal': this.pendingEvents.push({ ...evt, denouncedSelf: evt.denouncedSelf ?? (evt.targetId === myId) }); break;
       default: this.pendingEvents.push({ ...evt });
@@ -116,7 +128,13 @@ export class Sim3DView {
 
   switchSlot(slot) { this.onSwitchSlot?.(slot); }
   equipWeapon(weaponId) { this.onEquipWeapon?.(weaponId); return true; }
-  usePackbagItem(itemId) { this.onUsePackbagItem?.(itemId); return true; }
+  usePackbagItem(itemId) {
+    // Cantil/ração: seleção otimista no player local p/ a borda aparecer
+    // no toque; a sala confirma (ou corrige) no próximo snapshot do self.
+    if (itemId === 'agua' || itemId === 'racao') this.player.packbagSelected = itemId;
+    this.onUsePackbagItem?.(itemId);
+    return true;
+  }
 }
 
 // ---------- jogo online ----------
