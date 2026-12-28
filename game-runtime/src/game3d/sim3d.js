@@ -45,7 +45,7 @@ import {
   actorFaunaProfile, faunaDangers, faunaAttractors,
 } from './faunaGameplay3d.js';
 import { floraCoverSpots, floraCoverIndex } from './naturePlan.js'; // flora funcional: cobertura do prefixo Low
-import { PACKBAG_MEDICINE, PACKBAG_STARTING_AMMO, PACKBAG_ENERGETICO_RECOVERY, packbagGearLevelForRing, packbagMedicineHeal, packbagOccupiesSpace, packbagIsDefense, packbagDefensePoints, PACKBAG_MINE } from './packbagRules3d.js';
+import { PACKBAG_MEDICINE, PACKBAG_STARTING_AMMO, PACKBAG_ENERGETICO_RECOVERY, packbagGearLevelForRing, packbagMedicineHeal, packbagOccupiesSpace, packbagIsDefense, packbagDefensePoints, packbagDefenseNormalize, packbagDefenseChoose, packbagDefenseNextLevel, packbagDefenseOwnedMax, packbagDefenseTotal, packbagDefenseEffectiveGear, PACKBAG_MINE } from './packbagRules3d.js';
 // Sistema de combate (design aprovado): envelopes por arma, zonas ×2,5/×1/×0,7
 // e colete % só no corpo — SSOT pura em combat3d.js, consumida aqui (offline),
 // pela sala online (room3d.js) e pelo áudio (audibleRange).
@@ -2981,7 +2981,7 @@ export class KhaaosSim3D {
     // membros, ring e mantos ambientais (ácido/tsunami/esporos/fumaça/Zu)
     // furam o colete — valores ambientais exatos pinados em teste seguem.
     if (kind === 'body' || kind === 'headshot' || kind === 'melee' || kind === 'explosion') {
-      const v = applyGearProtection(dmg, p.gear ?? {}, kind === 'headshot' ? 'head' : 'body');
+      const v = applyGearProtection(dmg, packbagDefenseEffectiveGear(p.gear ?? {}, p.defenseLevels ?? null), kind === 'headshot' ? 'head' : 'body');
       const soak = kind === 'headshot' ? { dmg: v.dmg, defenseLeft: p.armor ?? 0 } : soakDefense(v.dmg, p.armor ?? 0); // defesa antes da vitalidade (Lucas 2026-12-28); headshot fura o pool
       p.armor = soak.defenseLeft;
       dmg = soak.dmg;
@@ -3416,9 +3416,14 @@ export class KhaaosSim3D {
     a.packbagRingNumber = Math.max(1, Math.floor(Number(ringNumber) || 1));
     a.gear.vest = packbagGearLevelForRing(a.packbagRingNumber, 'vest', a.gear.vest);
     a.gear.helmet = packbagGearLevelForRing(a.packbagRingNumber, 'helmet', a.gear.helmet);
-    a.defenseEquipped ??= { colete: true, capacete: true };
-    a.defenseMax = Object.keys(a.defenseEquipped).filter((id) => a.defenseEquipped[id])
-      .reduce((sum, id) => sum + packbagDefensePoints(id, id === 'colete' ? a.gear.vest : id === 'capacete' ? a.gear.helmet : 1), 0);
+    // Um nível por tipo, não acumulativo (Lucas 2026-12-28): a escolha
+    // existente é preservada (presa ao possuído); sem escolha, colete e
+    // capacete equipam no nível máximo possuído.
+    a.defenseLevels = packbagDefenseNormalize(
+      a.defenseLevels ?? a.defenseEquipped ?? { colete: true, capacete: true }, a.gear);
+    a.defenseEquipped = Object.fromEntries(
+      Object.entries(a.defenseLevels).map(([id, lv]) => [id, !!lv]));
+    a.defenseMax = packbagDefenseTotal(a.defenseLevels, a.gear);
     a.armor = Math.max(a.armor ?? 0, Math.min(a.defenseMax, 35));
     a.gasMaskEquipped = !!a.gasMaskEquipped;
     a.activeSlot = 1; a.weapon = 'g19'; a.ammoMag = WEAPONS3D.g19.magazine;
@@ -3481,14 +3486,19 @@ export class KhaaosSim3D {
     if (packbagIsDefense(itemId)) {
       // Defesa equipa TODAS ao mesmo tempo (Lucas 2026-12-28): toque
       // equipa/retira a peça; equipar soma defesa (VD), retirar subtrai.
-      a.defenseEquipped ??= { colete: true, capacete: true };
-      const level = itemId === 'colete' ? (a.gear?.vest ?? 1) : itemId === 'capacete' ? (a.gear?.helmet ?? 1) : 1;
-      const points = packbagDefensePoints(itemId, level);
-      const on = !a.defenseEquipped[itemId];
-      a.defenseEquipped[itemId] = on;
-      a.defenseMax = Math.max(0, (a.defenseMax ?? 50) + (on ? points : -points));
-      a.armor = Math.max(0, Math.min(a.defenseMax, (a.armor ?? 0) + (on ? points : -points)));
-      this.emit('packbagUse', { item: itemId, equipped: on, defense: a.armor, defenseMax: a.defenseMax });
+      // Um por tipo, não acumulativo: o toque escolhe o próximo nível
+      // possuído (máx -> ... -> 1 -> retirado), substituindo o anterior.
+      a.defenseLevels = packbagDefenseNormalize(
+        a.defenseLevels ?? a.defenseEquipped ?? { colete: true, capacete: true }, a.gear);
+      const next = packbagDefenseNextLevel(
+        a.defenseLevels[itemId], packbagDefenseOwnedMax(itemId, a.gear));
+      const oldMax = a.defenseMax ?? packbagDefenseTotal(a.defenseLevels, a.gear);
+      a.defenseLevels = packbagDefenseChoose(a.defenseLevels, itemId, next, a.gear);
+      a.defenseEquipped = Object.fromEntries(
+        Object.entries(a.defenseLevels).map(([id, lv]) => [id, !!lv]));
+      a.defenseMax = packbagDefenseTotal(a.defenseLevels, a.gear);
+      a.armor = Math.max(0, Math.min(a.defenseMax, (a.armor ?? 0) + (a.defenseMax - oldMax)));
+      this.emit('packbagUse', { item: itemId, equipped: !!next, level: next, defense: a.armor, defenseMax: a.defenseMax });
       return true;
     }
     if (itemId === 'mascara-gas') {
