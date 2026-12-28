@@ -955,6 +955,7 @@ export class Game3D {
   }
 
   usePackbagItem(itemId) {
+    if (itemId === 'reload') { this.input.reload = true; this.hud?.feed('PACKBAG', 'Recarregando', 'good'); return true; }
     const ok = this.sim.usePackbagItem?.(itemId);
     const names = { kit: 'Kit de Primeiros Socorros', bandagem: 'Bandagem de Campo', adrenalina: 'Adrenalina', agua: 'Água', racao: 'Ração de Campanha', energetico: 'Energético', 'mascara-gas': 'Máscara de Gás', granada: 'Granada', gloo: 'Muro de Proteção' };
     this.hud?.feed('PACKBAG', ok ? `${names[itemId] || 'Item'} usado` : `${names[itemId] || 'Item'} sem uso agora`, ok ? 'good' : '');

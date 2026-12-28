@@ -1292,9 +1292,13 @@ export class HUD {
           const on = !!(player?.gasMaskEquipped || player?.zuGasMask);
           return `<button type="button" class="packbag-qg-item use innate${on ? ' equipped' : ''}" data-packbag-use="mascara-gas" data-packbag-item="mascara-gas" aria-pressed="${on}" aria-label="${on ? 'Retirar' : 'Equipar'} Máscara de Gás">${figure('mascara-gas')}</button>`;
         }
-        if (item.id === 'municoes' || item.id === 'colete' || item.id === 'capacete') {
-          const label = item.id === 'municoes' ? `${item.name}: ${holsterQty[item.id]}`
-            : `${item.name} nível ${holsterQty[item.id]}`;
+        if (item.id === 'municoes') {
+          // Figura das munições É o recarregar por toque (equivalente do R):
+          // número total limitado sobre a figura, sem escrita nem ícone.
+          return `<button type="button" class="packbag-qg-item use innate" data-packbag-use="reload" data-packbag-item="municoes" aria-label="Recarregar — munições: ${holsterQty.municoes}">${figure('municoes')}${qtyBadge(holsterQty.municoes, true)}</button>`;
+        }
+        if (item.id === 'colete' || item.id === 'capacete') {
+          const label = `${item.name} nível ${holsterQty[item.id]}`;
           return `<div class="packbag-qg-item innate" data-packbag-item="${item.id}" role="img" aria-label="${label}">${figure(item.id)}${qtyBadge(holsterQty[item.id], true)}</div>`;
         }
         const useId = item.id === 'muro' ? 'gloo' : item.id;
