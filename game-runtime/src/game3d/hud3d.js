@@ -52,7 +52,7 @@ export const PACKBAG_QG_IMAGES = Object.freeze({
   mina: 'assets/qg-wari/item-mina.webp', agua: 'assets/qg-wari/item-agua.webp',
   racao: 'assets/qg-wari/item-racao.webp', faca: 'assets/qg-wari/item-faca.webp',
   kravmaga: 'assets/qg-wari/item-kravmaga.webp', lanterna: 'assets/qg-wari/item-lanterna.webp',
-  muro: 'assets/qg-wari/item-muro.webp', 'mascara-gas': 'assets/qg-wari/item-mascara-gas.webp',
+  muro: 'assets/qg-wari/item-muro.webp', gloo: 'assets/qg-wari/item-muro.webp', 'mascara-gas': 'assets/qg-wari/item-mascara-gas.webp',
   municoes: 'assets/qg-wari/item-carregador.webp',
   colete: 'assets/qg-wari/item-colete.webp', capacete: 'assets/qg-wari/item-capacete.webp',
 });

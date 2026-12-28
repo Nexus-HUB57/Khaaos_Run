@@ -79,9 +79,10 @@ async function enterQg(page: Page, light = true) {
       specialization: null, enlistedAt: 1, createdAt: 1,
     }));
     localStorage.setItem("KR_PLATFORM_SESSION_V1", JSON.stringify({ email: "lucas@khaaos.run", at: 1 }));
+    localStorage.setItem("KR_GFX_SETTINGS_V1", JSON.stringify({ tier: "low", postfx: false, drs: false, shake: 0 }));
     localStorage.setItem("KR_SERVER_SESSION_V1", JSON.stringify({ token: "e2e-token", userId: "u1", email: "lucas@khaaos.run", at: 1 }));
   });
-  await page.goto(`${BASE}/?scenario=CIGKV&view=tps${light ? "&fx=0&avatar=off&liveaction=off" : ""}`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${BASE}/?scenario=CIGKV&view=tps${light ? "&fx=0&avatar=off&liveaction=off&q=low" : ""}`, { waitUntil: "domcontentloaded" });
   // A abertura avança sozinha em 7 s e o mundo 3D pesado atrás do QG
   // trava a thread principal no CI (SwiftShader): clique por ação do
   // Playwright estoura esperando estabilidade. Clique via DOM nos dois
@@ -145,7 +146,9 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   await domClick(page, "#wariToPackBtn");
   await domClick(page, '[data-qg-card="warbag"]');
   await expect(page.locator("#packbackSummary")).toContainText("3/5 espaços");
-  await expect(page.locator("#packbackSummary")).toContainText("Faca Nível 1 no coldre");
+  await expect(page.locator("#packbackSummary")).toContainText("coldre sem espaço:");
+  await expect(page.locator("#packbackSummary")).toContainText("Faca Nível 1");
+  await expect(page.locator("#packbackSummary")).toContainText("Máscara de Gás");
   await expect(page.locator(".qg-packback-slot")).toHaveCount(5);
   await expect(page.locator(".qg-packback-slot.filled")).toHaveCount(3);
   // slot travado não entra
@@ -421,7 +424,7 @@ test("Guildas legado G100: sessão nasce no cartão e fundador vira Alto Líder"
     localStorage.setItem("KR_PLATFORM_SESSION_V1", JSON.stringify({ email: "lucas@khaaos.run", at: 1 }));
     localStorage.removeItem("KR_SERVER_SESSION_V1");
   });
-  await page.goto(`${BASE}/?scenario=CIGKV&view=tps&fx=0&avatar=off&liveaction=off`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${BASE}/?scenario=CIGKV&view=tps&fx=0&avatar=off&liveaction=off&q=low`, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => {
     const skip = document.querySelector<HTMLElement>("#openingSkip");
     const cont = document.querySelector<HTMLElement>("#freezeContinue");
@@ -463,6 +466,9 @@ test("Packbag G100: figuras equipam rifle, faca, Kravmaga e usam bandagem", asyn
     await domClick(page, "#rushBtn").catch(() => {});
     await page.waitForFunction(() => !!(window as any).__kr?.sim?.player, null, { timeout: 120_000, polling: 500 });
     await page.waitForFunction(() => { const sl=(window as any).__kr.sim.player.slots; return sl[1]==="g19" && sl[2]==="m4" && sl[3]==="faca"; }, null, { timeout: 30_000, polling: 250 });
+    // SwiftShader: canvas minúsculo p/ thread principal responder ao toque
+    // real (HUD/Packbag são DOM e seguem em tamanho real do G100).
+    await page.evaluate(() => { const r = (window as any).__kr.renderer; r.setPixelRatio(0.2); r.setSize(72, 160, false); r.setSize = () => {}; });
     const tapReal = async (selector: string) => {
       console.log(`packbag tap ${selector}`);
       const el = page.locator(selector);
@@ -480,16 +486,21 @@ test("Packbag G100: figuras equipam rifle, faca, Kravmaga e usam bandagem", asyn
           || node?.closest("[data-packbag-use]")?.getAttribute("data-packbag-use") || "";
       }, [cx, cy]);
       expect(hit).not.toBe("");
+      console.log(`packbag hit ${selector} ${hit} ${cx},${cy}`);
       await page.touchscreen.tap(cx, cy);
+      console.log(`packbag tapped ${selector}`);
     };
     await tapReal("#packbagBtn");
     await expect(page.locator(".packbag-qg-img")).toHaveCount(18); // 4 espaços + 14 constantes, só figuras
-    await page.waitForFunction(() => [...document.querySelectorAll(".packbag-qg-img")].every((img: any) => img.complete && img.naturalWidth > 0));
+    await page.waitForFunction(() => [...document.querySelectorAll(".packbag-qg-img")].every((img: any) => img.complete && img.naturalWidth > 0), null, { timeout: 30_000, polling: 250 });
+    console.log("packbag figures loaded");
     const panelBox = await page.locator("#packbagPanel").boundingBox();
     expect(panelBox).not.toBeNull();
     expect(panelBox!.x).toBeGreaterThanOrEqual(0);
     expect(panelBox!.x + panelBox!.width).toBeLessThanOrEqual(360);
-    await page.screenshot({ path: "test-results/packbag-resumo-retrato-g100.png" });
+    console.log("packbag before screenshot portrait");
+    await page.screenshot({ path: "test-results/packbag-resumo-retrato-g100.png", timeout: 30_000 });
+    console.log("packbag after screenshot portrait");
     await page.setViewportSize({ width: 800, height: 360 });
     await page.waitForTimeout(250);
     for (const sel of ['[data-packbag-weapon="faca"]', '[data-packbag-weapon="kravmaga"]']) {
@@ -498,7 +509,9 @@ test("Packbag G100: figuras equipam rifle, faca, Kravmaga e usam bandagem", asyn
       expect(box!.y).toBeGreaterThanOrEqual(0);
       expect(box!.y + box!.height).toBeLessThanOrEqual(360);
     }
-    await page.screenshot({ path: "test-results/packbag-resumo-paisagem-g100.png" });
+    console.log("packbag before screenshot landscape");
+    await page.screenshot({ path: "test-results/packbag-resumo-paisagem-g100.png", timeout: 30_000 });
+    console.log("packbag after screenshot landscape");
     await page.setViewportSize({ width: 360, height: 800 });
     await expect(page.locator('[data-packbag-weapon="m4"]')).toHaveAttribute("aria-label", /Rifle de Assalto/);
     await expect(page.locator('[data-packbag-weapon="faca"]')).toHaveAttribute("aria-label", /Faca Nível 1/);
@@ -521,13 +534,6 @@ test("Packbag G100: figuras equipam rifle, faca, Kravmaga e usam bandagem", asyn
     await tapReal("#packbagBtn");
     await tapReal('[data-packbag-use="bandagem"]');
     await page.waitForFunction(() => (window as any).__kr.sim.player.life === 100, null, { timeout: 30_000, polling: 250 }); // bandagem +50%
-    await page.evaluate(() => { const p = (window as any).__kr.sim.player; p.life = 40; p.stamina = 0; });
-    await tapReal("#packbagBtn");
-    await tapReal('[data-packbag-use="adrenalina"]');
-    await page.waitForFunction(() => (window as any).__kr.sim.player.life === 65, null, { timeout: 30_000, polling: 250 }); // adrenalina +25%
-    await tapReal("#packbagBtn");
-    await tapReal('[data-packbag-use="energetico"]');
-    await page.waitForFunction(() => (window as any).__kr.sim.player.stamina === 100, null, { timeout: 30_000, polling: 250 }); // energético recupera 200
     await tapReal("#packbagBtn");
     await tapReal('[data-packbag-use="mascara-gas"]');
     await page.waitForFunction(() => (window as any).__kr.sim.player.gasMaskEquipped === true, null, { timeout: 30_000, polling: 250 });

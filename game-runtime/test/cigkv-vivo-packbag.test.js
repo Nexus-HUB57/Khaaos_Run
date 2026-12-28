@@ -164,6 +164,8 @@ test('Packbag equipa arma e faca do coldre por toque (Lucas 2026-12-25)', async 
   for (const [id, img] of Object.entries(hud.PACKBAG_QG_IMAGES)) {
     assert.match(img, /assets\/qg-wari\/item-[a-z-]+\.webp$/, `${id} usa figura oficial`);
   }
+  for (const item of hud.PACKBAG_HOLSTER) assert.ok(hud.PACKBAG_QG_IMAGES[item.id], `${item.id} tem figura no coldre`);
+  assert.equal(hud.PACKBAG_QG_IMAGES.gloo, hud.PACKBAG_QG_IMAGES.muro, 'muro de sacos de areia usa a figura do muro');
   const hudFigureSrc = read('../src/game3d/hud3d.js');
   assert.match(hudFigureSrc, /packbag-qg-img/, 'produto é figura, não só nome escrito');
   assert.match(hudFigureSrc, /data-packbag-use/, 'consumível é botão de uso');
