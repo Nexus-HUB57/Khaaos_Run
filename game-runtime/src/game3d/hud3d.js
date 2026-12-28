@@ -651,20 +651,29 @@ export class HUD {
     $('#lifeBar').style.width = `${Math.max(0, p.life)}%`;
     $('#lifeValue').textContent = `${Math.max(0, Math.round(p.life))}`;
     const armorTotal = Math.max(0, p.armor + (p.temporaryArmor || 0));
-    $('#armorBar').style.width = `${Math.min(100, armorTotal)}%`;
-    $('#armorValue').textContent = `${Math.round(armorTotal)}`;
-    // Combate: nível do colete junto ao VD (L1 −25% / L2 −40% / L3 −55% corpo)
+    // Defesa é o MONTANTE somado das peças equipadas (um nível por tipo,
+    // soma entre tipos — Lucas 2026-12-28): a barra lê na escala do
+    // montante máximo equipado, não numa escala fixa de 100, e o número
+    // mostra atual/máximo para a soma ficar legível no painel.
+    const defenseMax = Math.max(0, Number.isFinite(p.defenseMax) ? p.defenseMax : 0);
+    const armorScale = Math.max(1, defenseMax + (p.temporaryArmor || 0), armorTotal);
+    $('#armorBar').style.width = `${Math.min(100, (armorTotal / armorScale) * 100)}%`;
+    $('#armorValue').textContent = defenseMax > 0
+      ? `${Math.round(armorTotal)}/${Math.round(defenseMax + (p.temporaryArmor || 0))}`
+      : `${Math.round(armorTotal)}`;
+    // Combate: nível do colete no título (L1 −25% / L2 −40% / L3 −55% corpo);
+    // o rótulo do painel é a referência por extenso: Defesa.
     const vestLv = Math.max(0, Math.min(4, p.defenseLevels ? (p.defenseLevels.colete ?? 0) : (p.gear?.vest ?? 0))); // nível ESCOLHIDO, um por tipo
     const vestEl = $('#vestLabel');
-    if (vestEl) vestEl.textContent = vestLv > 0 ? `VD·L${Math.min(3, vestLv)}` : 'VD';
+    if (vestEl) vestEl.textContent = 'Defesa';
     const vestTitle = vestLv > 0
-      ? `Colete L${Math.min(3, vestLv)}: −${[0, 25, 40, 55][Math.min(3, vestLv)]}% dano no corpo (cabeça sem proteção)`
-      : 'Sem colete';
+      ? `Defesa ${Math.round(armorTotal)}/${Math.round(defenseMax)} · Colete L${Math.min(3, vestLv)}: −${[0, 25, 40, 55][Math.min(3, vestLv)]}% dano no corpo (cabeça sem proteção)`
+      : `Defesa ${Math.round(armorTotal)}/${Math.round(defenseMax)} · Sem colete`;
     $('#armorValue').title = p.temporaryArmor > 0
-      ? `${vestTitle} · ${Math.round(p.armor)} VD + ${Math.round(p.temporaryArmor)} temporária`
+      ? `${vestTitle} · ${Math.round(p.armor)} de defesa + ${Math.round(p.temporaryArmor)} temporária`
       : vestTitle;
     $('#lifeBar').classList.toggle('low', p.life < 30);
-    // Fome (FM) — vitalidade
+    // Fome — referência sempre visível no painel (Lucas 2026-12-28)
     const hungerEl = $('#hungerBar');
     if (hungerEl) {
       const h = Number.isFinite(p.hunger) ? p.hunger : 100;
@@ -681,7 +690,7 @@ export class HUD {
         row.classList.toggle('critical', h < 25);
       }
     }
-    // Sede (SD)
+    // Sede — referência sempre visível no painel (Lucas 2026-12-28)
     const thirstEl = $('#thirstBar');
     if (thirstEl) {
       const th = Number.isFinite(p.thirst) ? p.thirst : 100;
