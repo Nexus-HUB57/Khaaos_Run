@@ -94,9 +94,13 @@ test('redução de dano, resistência ao Ring e blindagem temporária têm escop
     disembarcarSim(sim); // Task 53
     if (operativeId === 'OP_MALE_BREACHER') sim.step({ ...DEFAULT_INPUT, ability: true });
     const p = sim.player;
+    const armorBefore = p.armor ?? 0;
     sim.bullets.push({ id: 999, x: p.x, y: 1, z: p.z - 2, vx: 0, vy: 0, vz: 120, owner: 'test', damage: 20, life: 1, weapon: 'test' });
     sim.step(DEFAULT_INPUT);
-    return 100 - sim.player.life;
+    // Lucas 2026-12-28: defesa é atingida ANTES da vitalidade — o escopo
+    // da habilidade se mede no dano TOTAL (defesa drenada + vida perdida),
+    // senão o pool de defesa mascara a redução (vida intacta nos dois).
+    return (100 - sim.player.life) + (armorBefore - (sim.player.armor ?? 0));
   });
   assert.ok(directPair[0] < directPair[1]);
 

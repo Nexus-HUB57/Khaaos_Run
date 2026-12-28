@@ -45,15 +45,15 @@ import {
   actorFaunaProfile, faunaDangers, faunaAttractors,
 } from './faunaGameplay3d.js';
 import { floraCoverSpots, floraCoverIndex } from './naturePlan.js'; // flora funcional: cobertura do prefixo Low
-import { PACKBAG_MEDICINE, PACKBAG_STARTING_AMMO, PACKBAG_ENERGETICO_RECOVERY, packbagGearLevelForRing, packbagMedicineHeal, packbagOccupiesSpace } from './packbagRules3d.js';
+import { PACKBAG_MEDICINE, PACKBAG_STARTING_AMMO, PACKBAG_ENERGETICO_RECOVERY, packbagGearLevelForRing, packbagMedicineHeal, packbagOccupiesSpace, packbagIsDefense, packbagDefensePoints } from './packbagRules3d.js';
 // Sistema de combate (design aprovado): envelopes por arma, zonas ×2,5/×1/×0,7
 // e colete % só no corpo — SSOT pura em combat3d.js, consumida aqui (offline),
 // pela sala online (room3d.js) e pelo áudio (audibleRange).
 import {
   COMBAT_ENVELOPES, ZONE_MULT, VEST_REDUCTION, HEADSHOT_MULT,
-  vestReductionFor, helmetReductionFor, applyVest, applyGearProtection, bulletDamageFor, audibleRangeFor,
+  vestReductionFor, helmetReductionFor, applyVest, applyGearProtection, soakDefense, bulletDamageFor, audibleRangeFor,
 } from './combat3d.js';
-export { COMBAT_ENVELOPES, ZONE_MULT, VEST_REDUCTION, HEADSHOT_MULT, vestReductionFor, helmetReductionFor, applyVest, applyGearProtection, audibleRangeFor };
+export { COMBAT_ENVELOPES, ZONE_MULT, VEST_REDUCTION, HEADSHOT_MULT, vestReductionFor, helmetReductionFor, applyVest, applyGearProtection, soakDefense, audibleRangeFor };
 
 export const WORLD = { size: 400, ring: { x: 0, z: 0, radius: 170 }, gravity: -22, jumpVel: 7.4 }; // Fase 12 — defaults da escala 1×; por mundo: layout.size (clamp) e arenaRingStartFor (anel inicial)
 export const PLAYER_R = 0.45, PLAYER_H = 1.8, HEAD_Y = 1.5, LIMBS_Y = 0.75; // zonas: cabeça >1,5 · corpo 0,75–1,5 · membros <0,75
@@ -1235,6 +1235,7 @@ export class KhaaosSim3D {
       // Combate: nasce de colete L1 (−25% corpo) — os 35 de armor são a
       // durabilidade VD do colete (feedback/reparo), não pool de soak.
       gear: { vest: 1, helmet: 1, pack: 0 }, // Lucas: colete/capacete nível 1, 25% cada um
+      defenseEquipped: { colete: true, capacete: true }, defenseMax: 50, // defesa antes da vitalidade (Lucas 2026-12-28)
       knocked: false, knockT: 0, reviveProgress: 0, downedCount: 0, lastReviveTick: -1, squad: null,
       operativeId: 'OP_MALE_VANGUARD',
       temporaryArmor: 0,
@@ -1859,14 +1860,19 @@ export class KhaaosSim3D {
         if (playerWon) {
           this.emit('victory', { kills: p.kills, xp: p.xp, krc: p.krc, extracted: true, survived: true, outcomeMode: outcome.mode, zone: this.extraction.zone });
         }
+        const extractedNames = outcome.survivorIds.map((id) => byId.get(id)?.name).filter(Boolean);
         this.emit('matchEnd', {
-          reason: p.alive && !p.extractedOut ? 'extraction_failed' : 'extraction_complete',
+          // Ninguém resgatado e jogador morto: não é "extração completa"
+          // sem vencedor — é no_survivors (defesa antes da vitalidade,
+          // Lucas 2026-12-28, alongou o TTK e o último pode cair no Ring).
+          reason: extractedNames.length === 0 && !p.alive ? 'no_survivors'
+            : p.alive && !p.extractedOut ? 'extraction_failed' : 'extraction_complete',
           trigger: this.extraction.reason,
           outcomeMode: outcome.mode,
           survived: !!p.extractedOut,
           winner: winners[0]?.name ?? null,
           winners: winners.map((a) => a.name),
-          extracted: outcome.survivorIds.map((id) => byId.get(id)?.name).filter(Boolean),
+          extracted: extractedNames,
           placement: playerWon ? outcome.winnerIds.indexOf(p.id) + 1
             : p.extractedOut ? outcome.winnerIds.length + 1
               : p.alive ? outcome.survivorIds.length + 1 : (this.placement ?? aliveAfter + 1),
@@ -2526,6 +2532,7 @@ export class KhaaosSim3D {
     if (this.#combatLocked()) return false; // protocolo 15 s: sem corpo-a-corpo
     if (a.cooldown > 0) return false;
     a.cooldown = 1 / w.fireRate;
+    this.emit('meleeSwing', { owner: a.id, weapon: a.weapon, x: a.x, y: (a.y ?? 0) + 1.4, z: a.z });
     const reach = w.range || 2.4;
     let hitFlesh = false;
     for (const b of this.bots) {
@@ -2851,8 +2858,9 @@ export class KhaaosSim3D {
     // a durabilidade VD (armor) como feedback; proteção é o nível.
     if (kind === 'body' || kind === 'flesh' || kind === 'headshot' || kind === 'melee' || kind === 'explosion') {
       const v = applyGearProtection(dmg, bot.gear ?? {}, head ? 'head' : 'body');
-      bot.armor = Math.max(0, (bot.armor ?? 0) - v.absorbed);
-      dmg = v.dmg;
+      const soak = head ? { dmg: v.dmg, defenseLeft: bot.armor ?? 0 } : soakDefense(v.dmg, bot.armor ?? 0); // defesa antes da vitalidade; headshot fura o pool
+      bot.armor = soak.defenseLeft;
+      dmg = soak.dmg;
     }
     bot.life -= dmg;
     if (ownerId) bot.lastHitBy = ownerId;
@@ -2920,8 +2928,9 @@ export class KhaaosSim3D {
     // furam o colete — valores ambientais exatos pinados em teste seguem.
     if (kind === 'body' || kind === 'headshot' || kind === 'melee' || kind === 'explosion') {
       const v = applyGearProtection(dmg, p.gear ?? {}, kind === 'headshot' ? 'head' : 'body');
-      p.armor = Math.max(0, (p.armor ?? 0) - v.absorbed);
-      dmg = v.dmg;
+      const soak = kind === 'headshot' ? { dmg: v.dmg, defenseLeft: p.armor ?? 0 } : soakDefense(v.dmg, p.armor ?? 0); // defesa antes da vitalidade (Lucas 2026-12-28); headshot fura o pool
+      p.armor = soak.defenseLeft;
+      dmg = soak.dmg;
     }
     // Reteste 09-12 — o assassino só era ancorado no golpe do nocaute
     // (knockActor): quem feria o jogador sem nocautear e depois o ring ou o
@@ -2952,6 +2961,7 @@ export class KhaaosSim3D {
     this.#dropDeathBox(a); // Fase 28 — espólios na posição da morte
     if (a.id === 'player') {
       const placement = [this.player, ...this.bots].filter((x) => x.alive).length + 1;
+      this.placement = placement; // matchEnd (spectate) preserva a posição da eliminação
       this.emit('eliminated', { kills: a.kills, by: a.lastHitBy ?? null, placement });
     } else {
       const killerId = ownerId ?? a.lastHitBy ?? null;
@@ -3352,6 +3362,10 @@ export class KhaaosSim3D {
     a.packbagRingNumber = Math.max(1, Math.floor(Number(ringNumber) || 1));
     a.gear.vest = packbagGearLevelForRing(a.packbagRingNumber, 'vest', a.gear.vest);
     a.gear.helmet = packbagGearLevelForRing(a.packbagRingNumber, 'helmet', a.gear.helmet);
+    a.defenseEquipped ??= { colete: true, capacete: true };
+    a.defenseMax = Object.keys(a.defenseEquipped).filter((id) => a.defenseEquipped[id])
+      .reduce((sum, id) => sum + packbagDefensePoints(id, id === 'colete' ? a.gear.vest : id === 'capacete' ? a.gear.helmet : 1), 0);
+    a.armor = Math.max(a.armor ?? 0, Math.min(a.defenseMax, 35));
     a.gasMaskEquipped = !!a.gasMaskEquipped;
     a.activeSlot = 1; a.weapon = 'g19'; a.ammoMag = WEAPONS3D.g19.magazine;
     return { ...a.slots };
@@ -3410,6 +3424,19 @@ export class KhaaosSim3D {
     const a = this.player;
     if (!a?.alive) return false;
     const before = { ...a.inventory };
+    if (packbagIsDefense(itemId)) {
+      // Defesa equipa TODAS ao mesmo tempo (Lucas 2026-12-28): toque
+      // equipa/retira a peça; equipar soma defesa (VD), retirar subtrai.
+      a.defenseEquipped ??= { colete: true, capacete: true };
+      const level = itemId === 'colete' ? (a.gear?.vest ?? 1) : itemId === 'capacete' ? (a.gear?.helmet ?? 1) : 1;
+      const points = packbagDefensePoints(itemId, level);
+      const on = !a.defenseEquipped[itemId];
+      a.defenseEquipped[itemId] = on;
+      a.defenseMax = Math.max(0, (a.defenseMax ?? 50) + (on ? points : -points));
+      a.armor = Math.max(0, Math.min(a.defenseMax, (a.armor ?? 0) + (on ? points : -points)));
+      this.emit('packbagUse', { item: itemId, equipped: on, defense: a.armor, defenseMax: a.defenseMax });
+      return true;
+    }
     if (itemId === 'mascara-gas') {
       a.gasMaskEquipped = !a.gasMaskEquipped; a.zuGasMask = a.gasMaskEquipped;
       this.emit('packbagUse', { item: itemId, equipped: a.gasMaskEquipped });

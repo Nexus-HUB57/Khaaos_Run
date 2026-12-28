@@ -240,20 +240,31 @@
     <a class="classic-link" href="/classic.html" title="Versão tática 2D">2D CLASSIC</a>
 
     <!-- Cadastro, QG e Alistamento EP555 (Lucas 2026-12-19): abertura
-         pulável sem live action nesta execução, congela neon, cadastro
+         da plataforma pulável (12 s), congela neon, cadastro
          local-first, QG em camadas, juramento e ponte ao CIGKV.
          Bankhaaos/KRC: card abre o cofre real (ledger do servidor). -->
     <div id="platformEntry" class="platform-entry" data-step="opening">
       <section data-step="opening" class="platform-screen opening-screen">
-        <div class="opening-visual" aria-hidden="true">
-          <i class="opening-scene opening-scene--pulse"></i>
-          <i class="opening-scene opening-scene--qg"></i>
-          <i class="opening-scene opening-scene--training"></i>
-        </div>
-        <img class="platform-logo" src="assets/brand/kr-emblem-official.jpg" alt="Emblema oficial do Khaaos Run" loading="eager" decoding="async" fetchpriority="high" />
-        <h1>KHAAOS RUN</h1>
-        <p>Cinco mundos. Um ring. Um nome permanece.</p>
-        <button id="openingSkip" class="ghost-btn" type="button">PULAR ABERTURA</button>
+        <!-- Abertura da PLATAFORMA (Lucas, 2026-12-28): Marechal convida
+             para o Ring e abre o alistamento dos Zheers; ao fundo
+             Embaixadora e King conversam, King aperta o botão e surge
+             "U$1M de Recompensa" piscando três vezes em luz amarelada;
+             Marechal puxa o fio, Embaixadora avisa "E agora?!", ele
+             grita "PAGAMOS AO SOBREVIVENTE DA GUERRA DO KHAAOS" e a
+             tela fica preta: "Chamada Encerrada". Filme de mundo é entrada
+             daquele mundo, NÃO a abertura da plataforma.
+             Roteiro inteiro: Docs/Abertura_Plataforma_Marechal_v1.md -->
+        <img class="opening-keyframe" src="assets/video/abertura-plataforma-marechal.webp" alt="" aria-hidden="true" loading="eager" decoding="async" fetchpriority="high" />
+        <div class="opening-scrim" aria-hidden="true"></div>
+        <p class="opening-beat opening-beat--convite" aria-hidden="true">O alistamento para os Zheers está aberto.</p>
+        <p class="opening-beat opening-beat--recompensa" aria-hidden="true">⚠ U$1M de Recompensa ⚠</p>
+        <p class="opening-beat opening-beat--agora" aria-hidden="true">E agora?!</p>
+        <p class="opening-beat opening-beat--grito" aria-hidden="true">PAGAMOS AO SOBREVIVENTE DA GUERRA DO KHAAOS</p>
+        <div class="opening-blackout" aria-hidden="true"><span>Chamada Encerrada</span></div>
+        <img class="platform-logo opening-logo" src="assets/brand/kr-emblem-official.jpg" alt="Emblema oficial do Khaaos Run" loading="eager" decoding="async" fetchpriority="high" />
+        <h1 class="opening-title">KHAAOS RUN</h1>
+        <p class="opening-tagline">Cinco mundos. Um ring. Um nome permanece.</p>
+        <button id="openingSkip" class="ghost-btn opening-skip" type="button">PULAR ABERTURA</button>
       </section>
       <section data-step="freeze" class="platform-screen freeze-screen hidden">
         <img class="platform-watermark" src="assets/brand/kr-emblem-official.jpg" alt="" aria-hidden="true" />
@@ -524,12 +535,12 @@
                 <h4>Contribuição da Guilda</h4>
                 <p class="qg-guild-seal">Loja Virtual gated — nenhuma cobrança, saldo ou compra nesta tela.</p>
                 <div class="qg-guild-store-grid">
-                  <article class="qg-guild-store-item"><img src="assets/qg-wari/item-kit.webp" alt="Baú do Khaaos" loading="lazy" /><strong>Baú do Khaaos</strong><span>Nível 1 · 500 KRC</span><button class="ghost-btn" type="button" disabled aria-disabled="true">COMPRAR — GATED</button></article>
-                  <article class="qg-guild-store-item"><img src="assets/qg-wari/item-energetico.webp" alt="Baú de Guerra" loading="lazy" /><strong>Baú de Guerra</strong><span>Nível 2 · 1000 KRC</span><button class="ghost-btn" type="button" disabled aria-disabled="true">COMPRAR — GATED</button></article>
-                  <article class="qg-guild-store-item"><img src="assets/qg-wari/item-adrenalina.webp" alt="Baú do Marechal" loading="lazy" /><strong>Baú do Marechal</strong><span>Nível 3 · 2000 KRC</span><button class="ghost-btn" type="button" disabled aria-disabled="true">COMPRAR — GATED</button></article>
+                  <article class="qg-guild-store-item"><img src="assets/qg-wari/item-bau-khaaos.webp" alt="Baú do Khaaos" loading="lazy" /><strong>Baú do Khaaos</strong><span>Nível 1 · 500 KRC</span><button class="ghost-btn" type="button" disabled aria-disabled="true">COMPRAR — GATED</button></article>
+                  <article class="qg-guild-store-item"><img src="assets/qg-wari/item-bau-guerra.webp" alt="Baú de Guerra" loading="lazy" /><strong>Baú de Guerra</strong><span>Nível 2 · 1000 KRC</span><button class="ghost-btn" type="button" disabled aria-disabled="true">COMPRAR — GATED</button></article>
+                  <article class="qg-guild-store-item"><img src="assets/qg-wari/item-bau-marechal.webp" alt="Baú do Marechal" loading="lazy" /><strong>Baú do Marechal</strong><span>Nível 3 · 2000 KRC</span><button class="ghost-btn" type="button" disabled aria-disabled="true">COMPRAR — GATED</button></article>
                   <article class="qg-guild-store-item"><img src="assets/qg-wari/item-racao.webp" alt="Taxa e Cofre da Guilda" loading="lazy" /><strong>Taxa e Cofre</strong><span>Contribuição da Guilda</span><button class="ghost-btn" type="button" disabled aria-disabled="true">COFRE GATED</button></article>
                   <article class="qg-guild-store-item"><img src="assets/qg-wari/item-bandagem.webp" alt="Suborno do Armeiro" loading="lazy" /><strong>Suborno do Armeiro</strong><span>Forja do Armeiro</span><button class="ghost-btn" type="button" disabled aria-disabled="true">SUBORNO GATED</button></article>
-                  <article class="qg-guild-store-item"><img src="assets/qg-wari/item-agua.webp" alt="Baús Diários do Armeiro" loading="lazy" /><strong>Baús Diários do Armeiro</strong><span>Níveis 1 · 2 · 3</span><button class="ghost-btn" type="button" disabled aria-disabled="true">BAÚ GATED</button></article>
+                  <article class="qg-guild-store-item"><img src="assets/qg-wari/item-bau-armeiro.webp" alt="Baús Diários do Armeiro" loading="lazy" /><strong>Baús Diários do Armeiro</strong><span>Níveis 1 · 2 · 3</span><button class="ghost-btn" type="button" disabled aria-disabled="true">BAÚ GATED</button></article>
                 </div>
               </section>
               <div class="modal-actions"><button class="ghost-btn" type="button" data-qg-back>VOLTAR AO ARSENAL</button></div>
