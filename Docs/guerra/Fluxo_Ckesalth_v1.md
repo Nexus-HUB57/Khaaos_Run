@@ -41,4 +41,5 @@ As demais inscrições seguirão o protocolo oficial de inscrição por ordem de
   nas incursões até cumprir os 3 Rings reais — escolha dele, registrada.
   O Card A em si não concede XP, glória nem benefício de guilda; é
   passaporte de avanço, não recompensa de progressão.
-- O fluxo de Arukheea segue pendente de Lucas; nada aqui o antecipa.
+- O fluxo de Arukheea foi entregue por Lucas em 2026-12-27 e registrado
+  em `Docs/guerra/Fluxo_Arukheea_v1.md` (gated/spec-only).
