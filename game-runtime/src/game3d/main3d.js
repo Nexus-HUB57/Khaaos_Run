@@ -957,7 +957,7 @@ export class Game3D {
   usePackbagItem(itemId) {
     if (itemId === 'reload') { this.input.reload = true; this.hud?.feed('PACKBAG', 'Recarregando', 'good'); return true; }
     const ok = this.sim.usePackbagItem?.(itemId);
-    const names = { kit: 'Kit de Primeiros Socorros', bandagem: 'Bandagem de Campo', adrenalina: 'Adrenalina', agua: 'Água', racao: 'Ração de Campanha', energetico: 'Energético', 'mascara-gas': 'Máscara de Gás', granada: 'Granada', gloo: 'Muro de Proteção' };
+    const names = { kit: 'Kit de Primeiros Socorros', bandagem: 'Bandagem de Campo', adrenalina: 'Adrenalina', agua: 'Água', racao: 'Ração de Campanha', energetico: 'Energético', 'mascara-gas': 'Máscara de Gás', granada: 'Granada', gloo: 'Muro de Proteção', colete: 'Colete', capacete: 'Capacete', luva: 'Luva Tática', joelheira: 'Joelheira', coturno: 'Coturno' };
     this.hud?.feed('PACKBAG', ok ? `${names[itemId] || 'Item'} usado` : `${names[itemId] || 'Item'} sem uso agora`, ok ? 'good' : '');
     if (ok) this.audio?.ui?.();
     return !!ok;
@@ -2975,6 +2975,12 @@ export class Game3D {
           this.effects.impact(new THREE.Vector3(e.x, e.y, e.z), e.kind);
           // Fase 5 — orifício persistente em superfícies sólidas (porta entra na Fase 25)
           if (e.kind === 'wall' || e.kind === 'gloo' || e.kind === 'door') this.effects.bulletHole(new THREE.Vector3(e.x, e.y, e.z));
+          break;
+        }
+        case 'meleeSwing': {
+          // Faca/Kravmaga: o golpe existe e se ouve mesmo no vazio
+          // (Lucas 2026-12-28: "não funcionam" — sem feedback, não lê).
+          if (e.owner === 'player') { this.audio?.fragThrow?.(); this.camKick = Math.min(1, (this.camKick ?? 0) + 0.35); }
           break;
         }
         case 'melee': {
