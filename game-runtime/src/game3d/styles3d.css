@@ -284,9 +284,10 @@ body[data-aura-season='primavera'] #crosshair.mythic::before { opacity: .34; }
 .vitals {
   position: fixed; left: var(--hud-gutter); bottom: var(--hud-gutter); z-index: 18;
   display: flex; flex-direction: column; gap: 4px; width: min(320px, calc(100vw - 28px));
-  /* Fundo preto bem opaco (Lucas 2026-12-28 17:17): referências legíveis
-     sobre qualquer cena; espaços menores entre as linhas. */
-  background: rgba(6,5,12,.90); border: 1px solid var(--panel-border);
+  /* Fundo preto mais claro/translúcido (Lucas 2026-12-28 19:45, vendo a
+     prova do fundo opaco de 17:17): o mundo aparece através do painel,
+     referências seguem legíveis; espaços menores entre as linhas. */
+  background: rgba(30,28,42,.62); border: 1px solid var(--panel-border);
   border-radius: 4px; padding: 7px 9px;
 }
 .stat-strip { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 10px; color: var(--muted); font-family: var(--font-mono); margin-bottom: 2px; }
@@ -786,7 +787,7 @@ body.locked .controls-hint { opacity: .55; }
   .classic-link { display: none; }
   /* Veredito G100 2026-12-17: comandos ok, visão reduzida — painéis e
      botões translúcidos (o mundo aparece através), toque intacto. */
-  .vitals { background: rgba(6,5,12,.88); width: min(152px, 40vw); }
+  .vitals { background: rgba(30,28,42,.60); width: min(152px, 40vw); }
   .weapon-panel { background: rgba(16,12,26,.55); }
   .tbtn { background: rgba(11,8,20,.38); }
   .tbtn.fire { background: rgba(255,107,44,.22); }
@@ -819,7 +820,7 @@ body.locked .controls-hint { opacity: .55; }
   .kill-entry { font-size: 9px; padding: 2px 7px; max-width: 210px; }
   #joyBase { left: 14px; bottom: 14px; width: 92px; height: 92px; }
   #joyKnob { width: 40px; height: 40px; }
-  .vitals { left: 118px; bottom: 8px; width: 216px; padding: 6px 9px; gap: 3px; background: rgba(6,5,12,.88); }
+  .vitals { left: 118px; bottom: 8px; width: 216px; padding: 6px 9px; gap: 3px; background: rgba(30,28,42,.60); }
   .stat-strip { display: none; }
   .vitality-row .bar { height: 8px; }
   .vitality-row span { font-size: 9px; width: 58px; }
@@ -1270,7 +1271,7 @@ body.spectating-remote #hitmarker { display: none !important; }
      vitalidade, defesa, sede e fome — sede/fome não somem mais quando
      estão cheias; baixo/crítico só muda a cor do rótulo e do número. */
   .vitals {
-    background: rgba(6,5,12,.86); border-color: rgba(122,90,158,.22);
+    background: rgba(30,28,42,.58); border-color: rgba(122,90,158,.22);
     padding: 5px 7px; gap: 2px;
   }
   .vitals-pair { gap: 5px; }
@@ -1383,7 +1384,7 @@ button.packbag-qg-item.defense-on { border-color: rgba(64,156,255,.98); box-shad
   .classic-link { display: none; }
   /* Veredito G100 2026-12-17: comandos ok, visão reduzida — painéis e
      botões translúcidos (o mundo aparece através), toque intacto. */
-  .vitals { background: rgba(6,5,12,.88); width: min(152px, 40vw); }
+  .vitals { background: rgba(30,28,42,.60); width: min(152px, 40vw); }
   .weapon-panel { background: rgba(16,12,26,.55); }
   .tbtn { background: rgba(11,8,20,.38); }
   .tbtn.fire { background: rgba(255,107,44,.22); }
@@ -1416,7 +1417,7 @@ button.packbag-qg-item.defense-on { border-color: rgba(64,156,255,.98); box-shad
   .kill-entry { font-size: 9px; padding: 2px 7px; max-width: 210px; }
   #joyBase { left: 14px; bottom: 14px; width: 92px; height: 92px; }
   #joyKnob { width: 40px; height: 40px; }
-  .vitals { left: 118px; bottom: 8px; width: 216px; padding: 6px 9px; gap: 3px; background: rgba(6,5,12,.88); }
+  .vitals { left: 118px; bottom: 8px; width: 216px; padding: 6px 9px; gap: 3px; background: rgba(30,28,42,.60); }
   .stat-strip { display: none; }
   .vitality-row .bar { height: 8px; }
   .vitality-row span { font-size: 9px; width: 58px; }
@@ -1867,7 +1868,7 @@ body.spectating-remote #hitmarker { display: none !important; }
      vitalidade, defesa, sede e fome — sede/fome não somem mais quando
      estão cheias; baixo/crítico só muda a cor do rótulo e do número. */
   .vitals {
-    background: rgba(6,5,12,.86); border-color: rgba(122,90,158,.22);
+    background: rgba(30,28,42,.58); border-color: rgba(122,90,158,.22);
     padding: 5px 7px; gap: 2px;
   }
   .vitals-pair { gap: 5px; }
