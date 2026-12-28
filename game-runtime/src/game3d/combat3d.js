@@ -52,6 +52,14 @@ export function applyGearProtection(dmg, gear = {}, zone = 'body') {
   const absorbed = dmg * reduction;
   return { dmg: dmg - absorbed, absorbed, reduction };
 }
+// Lucas 2026-12-28: a defesa (VD, soma das peças equipadas) é atingida
+// ANTES da vitalidade — o dano drena a defesa e só o excedente fere.
+// Retorna { dmg: excedente p/ vida, absorbed: drenado da defesa }.
+export function soakDefense(dmg, defense = 0) {
+  const pool = Math.max(0, Number(defense) || 0);
+  const absorbed = Math.min(pool, Math.max(0, Number(dmg) || 0));
+  return { dmg: Math.max(0, dmg - absorbed), absorbed, defenseLeft: pool - absorbed };
+}
 
 // Aplica a redução do colete a um dano já zonado. Retorna { dmg, absorbed } —
 // `absorbed` desgasta a durabilidade VD (campo armor) como feedback; a

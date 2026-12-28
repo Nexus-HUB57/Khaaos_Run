@@ -142,3 +142,24 @@ segmentos:
 - **Colete e capacete:** começam **nível 1**, protegendo **25% cada um**
   (colete no corpo, capacete na cabeça), e **atualizam a cada Ring** —
   não se perdem, se atualizam.
+
+## Defesa equipável e baús genuínos (Lucas, 2026-12-28)
+
+Veredito G100: Packbag nível Devs PhD. Correções do mesmo veredito:
+
+- **Arma é uma opção por vez** (borda **amarela** na figura equipada).
+- **Equipamentos de defesa equipam todos ao mesmo tempo** (borda **azul**
+  em cada peça equipada): colete, capacete, luva tática, joelheira e
+  coturno. Toque equipa/retira cada peça sem fechar a Packbag.
+- **Cada peça soma defesa (VD)** — colete/capacete +25 por nível,
+  luva/joelheira/coturno +10 — e **o dano atinge a defesa antes da
+  vitalidade**: só o excedente fere. Vale offline e na sala online.
+- **Cores por nível:** preta (1), azul marinho (2), camuflado verde (3),
+  camuflado cinza (4); **do nível 5 em diante, cores vibrantes** como
+  sinal de poder — vermelho/camuflado vermelho vibrante/vermelho escuro,
+  laranja/camuflado laranja vibrante/laranja escuro.
+- **Faca e Kravmaga** golpeiam com feedback audível e de câmera mesmo
+  sem alvo; no alvo, dano corpo-a-corpo como antes.
+- **Loja da Guilda:** Baú do Khaaos, Baú de Guerra, Baú do Marechal e
+  Baús Diários do Armeiro têm **figuras de baús genuínos** (não figuras
+  de kit/energético/adrenalina/água). Compra segue gated.

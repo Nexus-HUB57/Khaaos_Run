@@ -129,7 +129,16 @@ test('fase5 sim: com spectate a partida continua após a eliminação e termina 
   assert.equal(s.over, true, 'matchEnd chega com o desfecho do ring');
   assert.ok(matchEnd, 'evento matchEnd emitido');
   assert.ok(['extraction_complete', 'extraction_failed', 'no_survivors'].includes(matchEnd.reason), `desfecho via extração (${matchEnd.reason})`);
-  assert.ok(matchEnd.winner, `matchEnd traz o vencedor (${matchEnd.winner})`);
+  // Defesa antes da vitalidade (Lucas 2026-12-28) alongou o TTK bot-vs-bot:
+  // o último sobrevivente pode cair no Ring durante a extração e ninguém
+  // ser resgatado — aí o desfecho honesto é no_survivors, sem vencedor e
+  // sem resgatados. Com resgate, o vencedor é obrigatório.
+  if (matchEnd.reason === 'no_survivors') {
+    assert.equal(matchEnd.winner, null, 'sem resgate, sem vencedor inventado');
+    assert.deepEqual(matchEnd.extracted, [], 'sem resgate, extracted vazio');
+  } else {
+    assert.ok(matchEnd.winner, `matchEnd traz o vencedor (${matchEnd.winner})`);
+  }
   assert.ok(matchEnd.placement >= 2, `matchEnd preserva a posição do jogador (#${matchEnd.placement})`);
 });
 

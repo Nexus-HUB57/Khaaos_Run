@@ -109,7 +109,7 @@ test('Packbag local do QG relida pelo HUD da partida (Lucas 2026-12-24): seleç�
   assert.deepEqual(view.lines.slice(0, 3), [
     'Escopeta de Trincheira', 'Rifle de Assalto', 'Pistola 9MM',
   ], 'armamento do QG aparece no ring');
-  assert.deepEqual(view.holster, ['agua','racao','faca','kravmaga','lanterna','mascara-gas','muro','kit','bandagem','adrenalina','energetico','municoes','colete','capacete'],
+  assert.deepEqual(view.holster, ['agua','racao','faca','kravmaga','lanterna','mascara-gas','muro','kit','bandagem','adrenalina','energetico','municoes','colete','capacete','luva','joelheira','coturno'],
     'coldre completo sem ocupar espaço');
   const legacy = hud.packbagQgLines({ armory: 'rifle', safe: 'bandagem', life: 'racao' });
   assert.equal(legacy.used, 1, 'formato antigo migra; bandagem/ração constantes');

@@ -21,7 +21,7 @@
 
 export const PLATFORM_ACCOUNT_KEY = 'KR_PLATFORM_ACCOUNT_V1';
 export const PLATFORM_SESSION_KEY = 'KR_PLATFORM_SESSION_V1';
-export const OPENING_MS = 7000;
+export const OPENING_MS = 12000;
 // A abertura não depende de mídia remota: em movimento reduzido ou
 // conexão econômica, mantém o pôster/primeiro quadro estático.
 export function openingPrefersPoster(view = globalThis) {
@@ -483,8 +483,11 @@ export const WARI_HOLSTER = Object.freeze([
   Object.freeze({ id: 'adrenalina', name: 'Adrenalina', img: 'assets/qg-wari/item-adrenalina.webp', type: 'TYPE: Constante · Medicamento', desc: 'Um dos 3 kits iniciais. Recupera 25% da Vitallity; número limitado, sem ocupar espaço.', attrs: [['RECUPERA','25%'],['INICIAL','1'],['ESPAÇO','Nenhum']] }),
   Object.freeze({ id: 'energetico', name: 'Energético', img: 'assets/qg-wari/item-energetico.webp', type: 'TYPE: Constante · Como água', desc: 'Energético constante como água: não acaba, recupera 200 de fôlego e não ocupa espaço.', attrs: [['RECUPERA','200'],['ESTOQUE','Infinito'],['ESPAÇO','Nenhum']] }),
   Object.freeze({ id: 'municoes', name: 'Munições', img: 'assets/qg-wari/item-carregador.webp', type: 'TYPE: Coldre · Número limitado', desc: 'Número total de munições; começa com 100 de cada arma nível 1.', attrs: [['ORIGEM','Coldre'],['ESPAÇO','Nenhum'],['INICIAL','100 por arma nível 1']] }),
-  Object.freeze({ id: 'colete', name: 'Colete', img: 'assets/qg-wari/item-colete.webp', type: 'TYPE: Coldre · Constante', desc: 'Colete nível 1 protege 25% no corpo e atualiza a cada Ring, sem se perder e sem ocupar espaço.', attrs: [['NÍVEL INICIAL','1'],['PROTEÇÃO','25% corpo'],['ESPAÇO','Nenhum']] }),
-  Object.freeze({ id: 'capacete', name: 'Capacete', img: 'assets/qg-wari/item-capacete.webp', type: 'TYPE: Coldre · Constante', desc: 'Capacete nível 1 protege 25% na cabeça e atualiza a cada Ring, sem se perder e sem ocupar espaço.', attrs: [['NÍVEL INICIAL','1'],['PROTEÇÃO','25% cabeça'],['ESPAÇO','Nenhum']] }),
+  Object.freeze({ id: 'colete', name: 'Colete', img: 'assets/qg-wari/item-colete.webp', type: 'TYPE: Coldre · Constante', desc: 'Defesa equipável junto com as demais peças (borda azul). Nível 1 soma 25 de defesa, atingida antes da vitalidade; atualiza a cada Ring, sem se perder e sem ocupar espaço. Cores: preta, azul marinho, camuflado verde, camuflado cinza; do nível 5, vibrantes.', attrs: [['NÍVEL INICIAL','1'],['DEFESA','+25'],['ESPAÇO','Nenhum']] }),
+  Object.freeze({ id: 'luva', name: 'Luva Tática', img: 'assets/qg-wari/item-luva.webp', type: 'TYPE: Defesa · Constante', desc: 'Defesa equipável junto com colete, capacete, joelheira e coturno (borda azul): soma 10 de defesa, atingida antes da vitalidade. Cor preta no nível 1; vibrante do nível 5.', attrs: [['DEFESA','+10'],['ESPAÇO','Nenhum']] }),
+  Object.freeze({ id: 'joelheira', name: 'Joelheira', img: 'assets/qg-wari/item-joelheira.webp', type: 'TYPE: Defesa · Constante', desc: 'Defesa equipável junto com as demais peças (borda azul): soma 10 de defesa, atingida antes da vitalidade. Cor preta no nível 1; vibrante do nível 5.', attrs: [['DEFESA','+10'],['ESPAÇO','Nenhum']] }),
+  Object.freeze({ id: 'coturno', name: 'Coturno', img: 'assets/qg-wari/item-coturno.webp', type: 'TYPE: Defesa · Constante', desc: 'Defesa equipável junto com as demais peças (borda azul): soma 10 de defesa, atingida antes da vitalidade. Cor preta no nível 1; vibrante do nível 5.', attrs: [['DEFESA','+10'],['ESPAÇO','Nenhum']] }),
+  Object.freeze({ id: 'capacete', name: 'Capacete', img: 'assets/qg-wari/item-capacete.webp', type: 'TYPE: Coldre · Constante', desc: 'Defesa equipável junto com as demais peças (borda azul). Nível 1 soma 25 de defesa, atingida antes da vitalidade; atualiza a cada Ring, sem se perder e sem ocupar espaço. Cores: preta, azul marinho, camuflado verde, camuflado cinza; do nível 5, vibrantes.', attrs: [['NÍVEL INICIAL','1'],['DEFESA','+25'],['ESPAÇO','Nenhum']] }),
 ]);
 export const WARI_INNATE = WARI_HOLSTER;
 export function packbackSpacesUsed(bag) {
@@ -1254,7 +1257,11 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
 
   const saveSession = () => storage.setItem(PLATFORM_SESSION_KEY, JSON.stringify({ email: account.email, at: Date.now() }));
 
-  // 1) Abertura pulável (7 s) → congela sempre (freeze é o ritual).
+  // 1) Abertura da plataforma pulável (12 s, Marechal/Embaixadora/King,
+  // Lucas 2026-12-28) → congela sempre (freeze é o ritual). Os beats
+  // são CSS sobre o quadro-chave; movimento reduzido/economia de dados
+  // mantém o quadro estático sem piscar. Filme de mundo mora na
+  // entrada daquele mundo, não aqui.
   show('opening');
   const afterOpening = () => { clearTimeoutFn(openingTimer); show(nextStep(account, session)); };
   openingTimer = setTimeoutFn(afterOpening, OPENING_MS);

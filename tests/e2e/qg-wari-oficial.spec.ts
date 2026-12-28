@@ -126,12 +126,13 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   await enterQg(page);
   await shrinkCanvas(page);
   // Arsenal em grade (Lucas 2026-12-27): 5 armamentos/explosivos que
-  // ocupam espaço + 14 constantes do coldre + 2 slots travados honestos
+  // ocupam espaço + 17 constantes do coldre (14 + luva/joelheira/coturno,
+  // defesa múltipla Lucas 2026-12-28) + 2 slots travados honestos
   const cells = page.locator(".qg-arsenal-cell");
-  await expect(cells).toHaveCount(21);
+  await expect(cells).toHaveCount(24);
   await expect(page.locator("#wariItemName")).toHaveText("Pistola 9MM");
-  // arte oficial: 19 itens renderizados + detalhe com imagem/atributos + soldado real
-  await expect(page.locator(".qg-arsenal-img")).toHaveCount(19);
+  // arte oficial: 22 itens renderizados + detalhe com imagem/atributos + soldado real
+  await expect(page.locator(".qg-arsenal-img")).toHaveCount(22);
   await expect(page.locator("#wariItemImg")).toBeVisible();
   await expect(page.locator("#wariItemAttrs li")).toHaveCount(4);
   const soldierOk = await page.evaluate(() => {
@@ -281,7 +282,7 @@ test("QG-War'I oficial retrato G100: comando completo sem estourar a tela", asyn
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 360, height: 800 });
   await enterQg(page);
-  await expect(page.locator(".qg-arsenal-cell")).toHaveCount(21);
+  await expect(page.locator(".qg-arsenal-cell")).toHaveCount(24); // 5 + 17 constantes + 2 travados
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   await page.screenshot({ path: "test-results/qg-wari-oficial-retrato-g100.png", fullPage: true });
@@ -497,7 +498,15 @@ test("Packbag G100: figuras equipam rifle, faca, Kravmaga e usam bandagem", asyn
       console.log(`packbag tapped ${selector}`);
     };
     await tapReal("#packbagBtn");
-    await expect(page.locator(".packbag-qg-img")).toHaveCount(18); // 4 espaços + 14 constantes, só figuras
+    await expect(page.locator(".packbag-qg-img")).toHaveCount(21); // 4 espaços + 17 constantes, só figuras
+    // Defesa múltipla borda azul (Lucas 2026-12-28): 5 peças equipáveis
+    // ao mesmo tempo; colete+capacete nascem equipados, luva soma sem
+    // desequipar os demais (arma é uma por vez, amarela).
+    await expect(page.locator(".packbag-qg-item.defense")).toHaveCount(5);
+    await expect(page.locator(".packbag-qg-item.defense-on")).toHaveCount(2);
+    await tapReal('[data-packbag-use="luva"]');
+    await page.waitForFunction(() => { const d = (window as any).__kr.sim.player.defenseEquipped; return d?.luva === true && d?.colete === true && d?.capacete === true; }, null, { timeout: 30_000, polling: 250 });
+    await expect(page.locator(".packbag-qg-item.defense-on")).toHaveCount(3);
     await page.waitForFunction(() => [...document.querySelectorAll(".packbag-qg-img")].every((img: any) => img.complete && img.naturalWidth > 0), null, { timeout: 30_000, polling: 250 });
     console.log("packbag figures loaded");
     const panelBox = await page.locator("#packbagPanel").boundingBox();
@@ -543,7 +552,10 @@ test("Packbag G100: figuras equipam rifle, faca, Kravmaga e usam bandagem", asyn
     await tapReal("#packbagBtn");
     await tapReal('[data-packbag-use="mascara-gas"]');
     await page.waitForFunction(() => (window as any).__kr.sim.player.gasMaskEquipped === true, null, { timeout: 30_000, polling: 250 });
-    await tapReal("#packbagBtn");
+    // Toggle de defesa/máscara mantém o painel aberto (equipar várias
+    // peças e ver a borda azul, Lucas 2026-12-28): g19 toca direto,
+    // sem reabrir pelo #packbagBtn (que fecharia o painel).
+    await expect(page.locator("#packbagPanel")).toBeVisible();
     await tapReal('[data-packbag-weapon="g19"]');
     await page.waitForFunction(() => (window as any).__kr.sim.player.weapon === "g19", null, { timeout: 30_000, polling: 250 });
     await expect(page.locator("#weaponName")).toContainText("Pistola");
