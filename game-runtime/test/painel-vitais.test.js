@@ -1,0 +1,46 @@
+// Lucas 2026-12-28: "o painel de jogo deve ter as referencias ...
+// vitalidade, defesa, sede e fome". Causa do defeito no G100: no toque,
+// sede/fome so apareciam quando baixas (.hunger:not(.low) display:none)
+// e os rotulos eram siglas (VL/VD/FM/SD). Agora as quatro referencias
+// ficam sempre visiveis, por extenso, nessa ordem, e a defesa le o
+// montante somado das pecas (atual/maximo) na escala do montante.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+const index = read('../index.html');
+const styles = read('../src/game3d/styles3d.css');
+const hud = read('../src/game3d/hud3d.js');
+
+test('painel: vitalidade, defesa, sede e fome por extenso, nessa ordem', () => {
+  const rows = [...index.matchAll(/class="vitality-row ([a-z]+)"[^>]*><span[^>]*>([^<]+)<\/span>/g)]
+    .map((m) => [m[1], m[2]]);
+  assert.deepEqual(rows, [
+    ['vitality', 'Vitalidade'],
+    ['defense', 'Defesa'],
+    ['thirst', 'Sede'],
+    ['hunger', 'Fome'],
+  ]);
+  for (const id of ['lifeBar', 'lifeValue', 'armorBar', 'armorValue', 'thirstBar', 'thirstValue', 'hungerBar', 'hungerValue']) {
+    assert.match(index, new RegExp(`id="${id}"`), id);
+  }
+});
+
+test('painel: sede/fome nunca somem no toque (sem display:none condicional)', () => {
+  assert.doesNotMatch(styles, /\.vitality-row\.(hunger|thirst):not\(\.low\)\s*\{\s*display:\s*none/);
+  assert.match(styles, /\.vitality-row\.thirst \.bar i/);
+  assert.match(styles, /\.vitality-row\.hunger \.bar i/);
+  assert.match(styles, /\.vitality-row\.low span/);
+  assert.match(styles, /\.vitality-row\.critical span/);
+});
+
+test('painel: defesa mostra montante atual/maximo na escala do montante', () => {
+  assert.match(hud, /p\.defenseMax/);
+  assert.match(hud, /armorTotal \/ armorScale/);
+  assert.match(hud, /vestEl\.textContent = 'Defesa'/);
+  assert.doesNotMatch(hud, /VD·L/);
+  // Sede e fome seguem ligadas ao estado real do jogador.
+  assert.match(hud, /p\.thirst/);
+  assert.match(hud, /p\.hunger/);
+});
