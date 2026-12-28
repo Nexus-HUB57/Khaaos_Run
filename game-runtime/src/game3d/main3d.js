@@ -947,6 +947,14 @@ export class Game3D {
   // Toque numa arma da Packbag (incl. faca do coldre): equipa na sim
   // (online agenda p/ a sala autoritativa) e o HUD lê a arma nova.
   equipPackbagWeapon(weaponId) {
+    // Tocar de novo na faca/Kravmaga já equipada DESFERE o golpe
+    // (Lucas 2026-12-28): re-equipar sem ação lia como Packbag estática.
+    if ((weaponId === 'faca' || weaponId === 'kravmaga') && this.sim.player?.weapon === weaponId) {
+      this.meleeTapPending = true;
+      if (this.sim.online) this.pendingEquip = weaponId; // sala confirma equip+fire no mesmo input
+      this.hud?.feed('GOLPE', weaponId === 'faca' ? 'Faca — golpe!' : 'Kravmaga — golpe!', 'good');
+      return true;
+    }
     const online = !!this.sim.online;
     const ok = this.sim.equipWeapon?.(weaponId);
     if (!ok) { this.hud?.feed('ARMA', 'Não foi possível equipar agora', ''); return false; }
@@ -1908,11 +1916,18 @@ export class Game3D {
       if (!a?.gear) continue;
       const parts = a.id === 'player' ? this.playerOp?.parts : this.botOps.get(a.id)?.op?.parts;
       if (!parts) continue;
-      const sig = `${a.gear.vest | 0}.${a.gear.helmet | 0}.${a.gear.pack | 0}`;
+      // Visual segue o nível ESCOLHIDO na Packbag (um por tipo), não só o
+      // máximo possuído — trocar colete/capacete muda a peça no corpo.
+      const visualGear = {
+        vest: a.defenseLevels?.colete ?? a.gear.vest,
+        helmet: a.defenseLevels?.capacete ?? a.gear.helmet,
+        pack: a.gear.pack,
+      };
+      const sig = `${visualGear.vest | 0}.${visualGear.helmet | 0}.${visualGear.pack | 0}`;
       const cache = parts.userData?.gearSig;
       if (cache === sig) continue;
       parts.userData.gearSig = sig;
-      applyOperativeGear(parts, a.gear);
+      applyOperativeGear(parts, visualGear);
       // Task 64 — pickup/troca de nível DURANTE a partida: o gear renasce nos
       // anchors procedurais; o corpo GLB (se presente) re-adota na hora.
       if (a.id === 'player') { if (this.humanoidPlayer) syncHumanoidGear(this.humanoidPlayer, parts); }
@@ -2337,7 +2352,10 @@ export class Game3D {
     this._dip.wasGround = groundedNow;
     this._dip.fallV = groundedNow ? 0 : (p.vy ?? 0);
     this._dip.v *= Math.exp(-dt * 6.5);
+    this.meleeSwingT = Math.max(0, (this.meleeSwingT ?? 0) - dt);
+    const meleeSwingPhase = this.meleeSwingT > 0 ? 1 - this.meleeSwingT / 0.3 : null;
     const pFx = animateOperative(this.playerOp.parts, {
+      meleeSwing: meleeSwingPhase,
       t: this.animT, phase: this._gait.phase, speedNorm: this._gait.speed,
       pitch: p.pitch, dead: !p.alive, ads: p.ads, crouch: !!p.crouching, prone: !!p.prone,
       knocked: !!p.knocked, // Fase 7 — pose de rastejo DBNO (só quando vivo)
@@ -2421,7 +2439,7 @@ export class Game3D {
         dt, // Task 65 — dt REAL do frame (idle respira na velocidade renderizada)
       });
       if (this.playerWeapon && p.alive && !p.knocked && !airborne) {
-        updateHumanoidWeaponPose(this.humanoidPlayer, this.playerWeapon, { speedNorm: hsn, ads: p.ads, dt });
+        updateHumanoidWeaponPose(this.humanoidPlayer, this.playerWeapon, { speedNorm: hsn, ads: p.ads, dt, melee: p.weapon === 'faca' || p.weapon === 'kravmaga', meleeSwing: meleeSwingPhase });
       }
     }
     // bots
@@ -2780,6 +2798,14 @@ export class Game3D {
         this.firstPersonRig.rotation.z = 0;
         this.firstPersonRig.position.z = 0;
       }
+      // Varredura do golpe em 1ª pessoa: rig cruza e volta (0,3 s).
+      const swingPh = (this.meleeSwingT ?? 0) > 0 ? 1 - this.meleeSwingT / 0.3 : null;
+      if (swingPh != null) {
+        const sweep = Math.sin((swingPh - .18) * Math.PI * 1.35);
+        this.firstPersonRig.rotation.z += -.55 * sweep;
+        this.firstPersonRig.rotation.x += -.28 * Math.sin(swingPh * Math.PI);
+        this.firstPersonRig.position.x += -.08 * sweep;
+      }
       this.camKick *= Math.exp(-dt * 9);
       this.camera.rotation.z += this.camKick * .18;
       const zoom = p.attachStats?.adsZoom ?? 1;   // Fase 30 — Mira 4x aproxima
@@ -2926,7 +2952,7 @@ export class Game3D {
       sprint: !trainStunned && !onboard && (k.has('shift') || !!touch.sprint
         || (this.hud.joy?.active && Math.hypot(this.hud.joy.dx, this.hud.joy.dy) > .92)),
       jump: !trainStunned && !onboard && (k.has(' ') || !!touch.jump),
-      fire: !trainStunned && !onboard && (this.input.fire || !!touch.fire),
+      fire: !trainStunned && !onboard && (this.input.fire || !!touch.fire || !!this.meleeTapPending),
       ads: this.input.ads || !!touch.ads,
       // Postura do botão único (toque/C): agachado ou deitado-rastejando.
       // A bordo/queda a sim ignora prone; o botão continua honesto no HUD.
@@ -2951,6 +2977,7 @@ export class Game3D {
     this.pendingSlot = 0;
     this.pendingEquip = null;
     this.pendingUseItem = null;
+    this.meleeTapPending = false;
     return input;
   }
 
@@ -3012,9 +3039,15 @@ export class Game3D {
           break;
         }
         case 'meleeSwing': {
-          // Faca/Kravmaga: o golpe existe e se ouve mesmo no vazio
-          // (Lucas 2026-12-28: "não funcionam" — sem feedback, não lê).
-          if (e.owner === 'player') { this.audio?.fragThrow?.(); this.camKick = Math.min(1, (this.camKick ?? 0) + 0.35); }
+          // Faca/Kravmaga: golpe visível (arco do braço/arma) + som +
+          // háptico, mesmo no vazio — sem feedback, não lê no G100.
+          if (e.owner === 'player') {
+            this.meleeSwingT = 0.3;
+            this.meleeSwingWeapon = e.weapon;
+            this.audio?.fragThrow?.();
+            this.haptics?.shot?.();
+            this.camKick = Math.min(1, (this.camKick ?? 0) + 0.18);
+          }
           break;
         }
         case 'melee': {
