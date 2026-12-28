@@ -38,9 +38,9 @@ ou guardar pela glória, pelos XPs e pelos últimos momentos junto à guilda.
   qualifica para apenas outros 2 Rings de Arukheea; sobrevivendo aos
   dois, classificação automática ao último Ring, do qual sairá apenas um
   sobrevivente. Sem o Card, vale o mínimo geral de 5 Rings em Arukheea.
-  O fluxo de Arukheea em inteiro teor foi registrado na PR #722; na data
-  deste registro ela foi mergeada na branch empilhada da #721, **ainda
-  não na main** — este documento não declara o fluxo na main.
+  O fluxo de Arukheea em inteiro teor está na main
+  (`Docs/guerra/Fluxo_Arukheea_v1.md`, via PR #725), com a decisão de
+  Lucas (2026-12-27): **"Marechal dissolve na abertura governa"**.
 
 ## O que este registro não faz
 

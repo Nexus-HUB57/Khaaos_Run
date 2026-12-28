@@ -48,5 +48,4 @@ As demais inscrições seguirão o protocolo oficial de inscrição por ordem de
   referência gated/spec-only, nenhum Card emitido ou no jogo por este
   registro.
 - O fluxo de Arukheea foi entregue por Lucas em 2026-12-27 e registrado
-  na PR #722 (mergeada na branch empilhada da #721, ainda não na main
-  na data deste registro); nada aqui o antecipa.
+  em `Docs/guerra/Fluxo_Arukheea_v1.md` (gated/spec-only).

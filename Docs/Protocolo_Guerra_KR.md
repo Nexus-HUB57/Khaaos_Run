@@ -94,13 +94,45 @@ implementados.
 - Spec pura gated (`CKESALTH_FLOW`, `createCkesalthSchedule`,
   `assignCkesalthRings`, `evaluateCkesalthAdvancement`): nenhum cronograma
   ao vivo, lista em produção, baú ou Card A emitido por este registro.
+
+### Arukheea (fluxo de Lucas, 2026-12-27 — inteiro teor em `Docs/guerra/Fluxo_Arukheea_v1.md`)
+
+- Começa **30 minutos após o último Ring de Ckesalth**; tela do cronograma
+  pisca em tons avermelhados a cada **2 segundos**, com mensagem em live
+  action do Marechal a cada **3 minutos** (roteiro no documento do fluxo;
+  **vídeo/áudio não prontos**).
+- Na fala, o Marechal declara as **Guildas desfeitas**: cada um por si,
+  sem aliados e sem proteção de fogo amigo — **VOCÊ ESTÁ SOZINHO** — e
+  haverá apenas um sobrevivente. **Decisão de Lucas (2026-12-27):
+  "Marechal dissolve na abertura governa"** — o marco que governa a
+  produção é a abertura de Arukheea, acima do marco anterior do DDT de
+  encerrar a proteção de fogo amigo no dia 5/7. Este registro gated não
+  altera sozinho o DDT em produção; o ajuste de implementação é fatia
+  seguinte, com prova própria.
+- Faltando **3 minutos**, o Marechal declara aberta a Lista de Espera das
+  **7 primeiras incursões**; as **700 primeiras inscrições** fecham a
+  lista e a mensagem inicial volta em loop até o cronômetro zerar.
+- Demais inscrições por ordem de chegada, **100 por Ring** (MIO).
+- **7ª Incursão**: sem batalha, os 100 jogadores poupados pelo Marechal,
+  tour tecnológico conduzido pelo próprio Marechal, **Baú Exclusivo de
+  Arukheea Nível 7**, qualificação automática ao Nível 7 já utilizável na
+  próxima incursão e **Card do Marechal** — qualifica para apenas outros
+  **2 Rings de Arukheea** e, sobrevivendo aos dois, classificação
+  automática ao **último Ring**. O Card do Marechal é a **única exceção
+  à regra oficial de Arukheea** (Lucas, 2026-12-27). Sem Card do
+  Marechal, vale o mínimo
+  geral de 5 Rings; a qualificação normal ao último Ring além do mínimo
+  segue decisão de Lucas.
+- Spec pura gated (`ARUKHEEA_FLOW`, `createArukheeaSchedule`,
+  `assignArukheeaRings`, `evaluateArukheeaFinalQualification`): nenhum
+  cronograma ao vivo, lista em produção, guildas desfeitas em produção,
+  baú ou Card do Marechal emitido por este registro.
+- Com isso, os quatro fluxos de mundo — Barburhen, Priadus, Ckesalth e
+  Arukheea — estão registrados em inteiro teor, todos gated/spec-only.
 - **Referência visual oficial dos Cards de exceção** (Card A e Card do
   Marechal, aprovada por Lucas em 2026-12-27):
   `Docs/guerra/Cards_Excecao_Referencia_Oficial_v1.md` — gated/spec-only,
   nenhum Card emitido ou no jogo por este registro.
-- O fluxo de **Arukheea** foi entregue por Lucas em 2026-12-27 e
-  registrado na PR #722 (mergeada na branch empilhada da #721, ainda
-  não na main na data deste registro).
 
 ## 5. Participação mínima, deserção e retorno
 

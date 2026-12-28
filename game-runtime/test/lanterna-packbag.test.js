@@ -77,9 +77,14 @@ test('toggle + update: feixe segue o olhar do jogador', () => {
 test('botão lanterna vive no Packbag, com estado claro e tecla L', () => {
   const html = read('../index.html');
   const pack = html.slice(html.indexOf('id="packbagPanel"'));
-  assert.match(pack, /id="flashlightBtn"/, 'botão dentro do Packbag');
-  assert.match(pack, /aria-pressed="false"/, 'nasce desligada no HTML');
-  assert.doesNotMatch(pack.slice(pack.indexOf('flashlightBtn') - 80, pack.indexOf('flashlightBtn') + 80),
+  assert.match(pack, /id="packbagColdreItems"/, 'coldre dentro do Packbag');
+  // Lucas 2026-12-27: lanterna constante em figura no coldre,
+  // renderizada pelo HUD (sem escrita nem ícone), estado acessível.
+  const hudSrc = read('../src/game3d/hud3d.js');
+  assert.match(hudSrc, /id="flashlightBtn" data-packbag-item="lanterna" aria-pressed=/,
+    'botão lanterna em figura dentro do Packbag');
+  assert.match(hudSrc, /figure\('lanterna'\)/, 'figura real da lanterna');
+  assert.doesNotMatch(hudSrc.slice(hudSrc.indexOf('flashlightBtn') - 120, hudSrc.indexOf('flashlightBtn') + 160),
     /data-key=/, 'toggle não é hold (sem data-key)');
   const actions = html.slice(html.indexOf('class="touch-actions"'),
     html.indexOf('</div>', html.indexOf('class="touch-actions"')));
