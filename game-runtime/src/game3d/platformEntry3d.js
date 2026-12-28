@@ -1034,7 +1034,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     const hero = $('#guildBannerHero');
     const chosen = guildBannerById(serverGuild?.banner || account?.guildBanner || account?.guildBannerDraft);
     if (hero) {
-      hero.innerHTML = `<img class="qg-guild-banner" src="${guildBannerImage(chosen)}" alt="Estandarte de guerra da Guilda" decoding="async" />`;
+      hero.innerHTML = `<img class="qg-guild-banner" src="${guildBannerImage(chosen)}" alt="Estandarte de guerra da Guilda" loading="eager" fetchpriority="high" decoding="async" />`;
     }
     const grid = $('#guildBannerGrid');
     if (grid && !account?.guild) {

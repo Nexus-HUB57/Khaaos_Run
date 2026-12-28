@@ -106,6 +106,12 @@ async function enterQg(page: Page, light = true) {
 }
 
 
+async function shrinkCanvas(page: Page) {
+  // SwiftShader: canvas minúsculo p/ thread principal responder (DOM em
+  // tamanho real). Sem isto o QG/Packbag estoura o teto no CI.
+  await page.evaluate(() => { const r = (window as any).__kr?.renderer; if (r) { r.setPixelRatio(0.2); r.setSize(72, 160, false); r.setSize = () => {}; } }).catch(() => {});
+}
+
 // Clique via DOM: o mundo 3D atrás do QG satura a thread principal no
 // CI (SwiftShader) e o clique por ação do Playwright espera estabilidade
 // de animação que nunca vem. O handler real do botão continua provado.
@@ -118,6 +124,7 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await enterQg(page);
+  await shrinkCanvas(page);
   // Arsenal em grade (Lucas 2026-12-27): 5 armamentos/explosivos que
   // ocupam espaço + 14 constantes do coldre + 2 slots travados honestos
   const cells = page.locator(".qg-arsenal-cell");
@@ -219,6 +226,7 @@ test("QG-War'I oficial: Arsenal abastece PackBack, menu vivo, BanKhaaos gated", 
   // provado carregado de verdade (naturalWidth), não só presente.
   await expect(page.locator("#guildBannerHero img.qg-guild-banner")).toHaveCount(1);
   await expect(page.locator("#guildBannerHero img.qg-guild-banner")).toHaveAttribute("src", /guild-banner-tsunami-arukheea\.webp$/);
+  await page.locator("#guildBannerHero").scrollIntoViewIfNeeded().catch(() => {});
   await expect.poll(async () => page.evaluate(() => { const img = document.querySelector<HTMLImageElement>("#guildBannerHero img.qg-guild-banner"); return !!img && img.complete && img.naturalWidth > 100; }), { timeout: 30_000 }).toBe(true);
   await expect(page.locator("#guildCurrent")).toContainText("precisao");
   // Lucas 2026-12-24: fundador = posto mais alto; em guilda,
@@ -466,9 +474,7 @@ test("Packbag G100: figuras equipam rifle, faca, Kravmaga e usam bandagem", asyn
     await domClick(page, "#rushBtn").catch(() => {});
     await page.waitForFunction(() => !!(window as any).__kr?.sim?.player, null, { timeout: 120_000, polling: 500 });
     await page.waitForFunction(() => { const sl=(window as any).__kr.sim.player.slots; return sl[1]==="g19" && sl[2]==="m4" && sl[3]==="faca"; }, null, { timeout: 30_000, polling: 250 });
-    // SwiftShader: canvas minúsculo p/ thread principal responder ao toque
-    // real (HUD/Packbag são DOM e seguem em tamanho real do G100).
-    await page.evaluate(() => { const r = (window as any).__kr.renderer; r.setPixelRatio(0.2); r.setSize(72, 160, false); r.setSize = () => {}; });
+    await shrinkCanvas(page);
     const tapReal = async (selector: string) => {
       console.log(`packbag tap ${selector}`);
       const el = page.locator(selector);
