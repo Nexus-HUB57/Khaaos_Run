@@ -37,6 +37,7 @@ import { createExtractionState, extractionTrigger, stepExtraction, inField, extr
 import { attachmentsForDrop } from '../shared/weapons.js';
 import { tickHunger, eatFood, pickupFood, hungerEffects, HUNGER, SAFE_PACK } from './hunger3d.js';
 import { tickThirst, drinkWater, pickupWater, thirstEffects, THIRST } from './thirst3d.js';
+import { vitalsDrainPerSecond, vitalsStabilized, thirstBlocksSprint, hungerRecoveryMul } from './vitalsProtocol3d.js'; // Protocolo Sede/Fome por mundo (Lucas 2026-12-28)
 // Fauna de gameplay (dedo-duro/predador/presa): SSOT pura compartilhada com
 // a sala online (room3d) — spawn/cérebro/estímulos/caça idênticos nos dois.
 import {
@@ -715,7 +716,8 @@ export function stepActorMovement(a, input, dt, world) {
     }
   }
   const hasMove = Math.abs(input.dx) + Math.abs(input.dy) > 0.01;
-  const sprintIntent = !!(input.sprint && !input.ads && hasMove);
+  // Protocolo Lucas 2026-12-28: sede em 50% ou abaixo impede correr.
+  const sprintIntent = !!(input.sprint && !input.ads && hasMove) && !thirstBlocksSprint(a.thirst);
   const stamH = Number.isFinite(a.hunger) ? hungerEffects(a.hunger).staminaRegenMul : 1;
   const stamT = Number.isFinite(a.thirst) ? thirstEffects(a.thirst).staminaRegenMul : 1;
   const stamRegenMul = Math.min(stamH, stamT);
@@ -1940,14 +1942,19 @@ export class KhaaosSim3D {
     if (isPlayer && a.alive && !this.#combatLocked()) {
       if ((a.eatCd ?? 0) > 0) a.eatCd = Math.max(0, a.eatCd - dt);
       if ((a.drinkCd ?? 0) > 0) a.drinkCd = Math.max(0, a.drinkCd - dt);
-      const ringR = this.ring?.radius ?? 170;
-      const ringPressure = Math.max(0, Math.min(1, 1 - ringR / 170));
-      const arid = this.scenario?.id === 'Ckesalth';
+      // Protocolo Sede/Fome por mundo (Lucas 2026-12-28): taxa exata de
+      // 25 pontos a cada X minutos do mundo (CIGKV não gasta); cantil/
+      // ração selecionados na Packbag estabilizam o vital correspondente.
+      const worldId = this.scenario?.id;
       const hr = tickHunger(a, dt, {
-        sprinting: a.sprinting, sliding: a.sliding, ringPressure, alive: a.alive,
+        alive: a.alive,
+        drainPerSecond: vitalsDrainPerSecond(worldId, 'hunger'),
+        stabilized: vitalsStabilized(a.packbagSelected, 'hunger'),
       });
       const tr = tickThirst(a, dt, {
-        sprinting: a.sprinting, sliding: a.sliding, ringPressure, arid, alive: a.alive,
+        alive: a.alive,
+        drainPerSecond: vitalsDrainPerSecond(worldId, 'thirst'),
+        stabilized: vitalsStabilized(a.packbagSelected, 'thirst'),
       });
       const vDmg = (hr.vitalityDamage || 0) + (tr.vitalityDamage || 0);
       if (vDmg > 0) this.#hurtPlayer(vDmg, null, hr.vitalityDamage >= tr.vitalityDamage ? 'hunger' : 'thirst');
@@ -3106,7 +3113,7 @@ export class KhaaosSim3D {
         by: a.name ?? a.id, target: target.id, targetName: target.name ?? target.id,
         life: target.life, isSelf: target === a, item: 'medkit',
       });
-    } else target.life = Math.min(100, target.life + packbagMedicineHeal('kit', 100)); // Primeiros Socorros: 100%
+    } else target.life = Math.min(100, target.life + Math.round(packbagMedicineHeal('kit', 100) * hungerRecoveryMul(target.hunger))); // Primeiros Socorros: 100% (50% se fome <= 50%)
     this.emit('medkit', { life: a.life, targetId: target.id, targetLife: target.life, isSelf: target === a });
   }
   /** Consome 1 ration / carne do inventário (input.eat). */
@@ -3531,13 +3538,13 @@ export class KhaaosSim3D {
     if (itemId === 'kit') this.#useMedkit(a);
     else if (itemId === 'bandagem') {
       if ((a.inventory.bandage ?? 0) <= 0 || a.life >= 100) return false;
-      a.inventory.bandage--; a.life = Math.min(100, a.life + packbagMedicineHeal('bandagem', 100)); // 50%
+      a.inventory.bandage--; a.life = Math.min(100, a.life + Math.round(packbagMedicineHeal('bandagem', 100) * hungerRecoveryMul(a.hunger))); // 50% (25% se fome <= 50%)
       this.emit('packbagUse', { item: itemId, life: a.life, left: a.inventory.bandage });
       return true;
     } else if (itemId === 'adrenalina') {
       // Kit de medicamentos: recupera 25% da Vitallity, número limitado.
       if ((a.inventory.adrenaline ?? 0) <= 0 || a.life >= 100) return false;
-      a.inventory.adrenaline--; a.life = Math.min(100, a.life + packbagMedicineHeal('adrenalina', 100));
+      a.inventory.adrenaline--; a.life = Math.min(100, a.life + Math.round(packbagMedicineHeal('adrenalina', 100) * hungerRecoveryMul(a.hunger))); // 25% (metade se fome <= 50%)
       this.emit('packbagUse', { item: itemId, life: a.life, left: a.inventory.adrenaline });
       return true;
     } else if (itemId === 'energetico') {
