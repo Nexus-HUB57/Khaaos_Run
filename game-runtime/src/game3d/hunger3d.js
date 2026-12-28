@@ -117,7 +117,7 @@ export function tickHunger(actor, dt, opts = {}) {
 export function eatFood(actor, opts = {}) {
   if (!actor?.inventory) return { ok: false, restored: 0, hunger: actor?.hunger ?? 0, reason: 'no-inventory' };
   const food = actor.inventory.food ?? 0;
-  if (food < 1) return { ok: false, restored: 0, hunger: actor.hunger ?? HUNGER.MAX, reason: 'no-food' };
+  if (food < 1 && !opts.infinite) return { ok: false, restored: 0, hunger: actor.hunger ?? HUNGER.MAX, reason: 'no-food' };
 
   const cd = actor.eatCd ?? 0;
   if (cd > 0 && !opts.ignoreCooldown) {
@@ -129,7 +129,7 @@ export function eatFood(actor, opts = {}) {
     return { ok: false, restored: 0, hunger: before, reason: 'full' };
   }
 
-  actor.inventory.food = food - 1;
+  if (!opts.infinite) actor.inventory.food = food - 1; // coldre: alimento infinito (Lucas 2026-12-27)
   const restore = opts.restore ?? HUNGER.FOOD_RESTORE;
   actor.hunger = Math.min(HUNGER.MAX, before + restore);
   actor.hungerTier = hungerTier(actor.hunger);

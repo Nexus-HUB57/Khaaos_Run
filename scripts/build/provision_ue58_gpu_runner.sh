@@ -7,6 +7,10 @@ REPO_URL="${REPO_URL:-https://github.com/Nexus-HUB57/Khaaos_Run}"
 UE5_INSTALL_DIR="${UE5_INSTALL_DIR:-/opt/UnrealEngine}"
 RUNNER_DIR="${RUNNER_DIR:-/opt/actions-runner}"
 RUNNER_LABELS="${RUNNER_LABELS:-self-hosted,linux,x64,ue5.8,ue5,gpu}"
+ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-/opt/android-sdk}"
+ANDROID_REQUIRED="${ANDROID_REQUIRED:-1}"
+ACCEPT_ANDROID_SDK_LICENSES="${ACCEPT_ANDROID_SDK_LICENSES:-0}"
+ANDROID_NDK_VERSION="27.2.12479018"
 BLENDER_BIN="${BLENDER_BIN:-blender}"
 GPU_REQUIRED="${GPU_REQUIRED:-1}"
 INSTALL_NVIDIA_DRIVER="${INSTALL_NVIDIA_DRIVER:-0}"
@@ -25,6 +29,9 @@ Variáveis importantes:
   UE5_INSTALL_DIR=/opt/UnrealEngine
   RUNNER_DIR=/opt/actions-runner
   RUNNER_REGISTRATION_TOKEN=<token efêmero do GitHub>
+  ANDROID_SDK_ROOT=/opt/android-sdk
+  ACCEPT_ANDROID_SDK_LICENSES=1  # somente após revisar/aceitar os termos do Android
+  ANDROID_REQUIRED=0             # perfil sem cook Android (não serve ao release mobile)
   GPU_REQUIRED=1|0
   INSTALL_NVIDIA_DRIVER=1   # Ubuntu; pode exigir reboot, não é padrão
   PROVISION_PACKAGES=1|0
@@ -64,6 +71,15 @@ check_host() {
   [[ -x "${UE5_INSTALL_DIR}/Engine/Binaries/Linux/UnrealEditor-Cmd" ]] || die "UnrealEditor-Cmd ausente em ${UE5_INSTALL_DIR}"
   [[ -f "${UE5_INSTALL_DIR}/Engine/Build/Build.version" ]] || die "Build.version ausente"
   grep -q '"MajorVersion": 5' "${UE5_INSTALL_DIR}/Engine/Build/Build.version" || die "engine não parece UE5"
+  grep -q '"MinorVersion": 8' "${UE5_INSTALL_DIR}/Engine/Build/Build.version" || die "engine não é UE5.8"
+  command -v clang++ >/dev/null 2>&1 || die "clang++ ausente; execute --install para provisionar dependências de compilação"
+  command -v javac >/dev/null 2>&1 || die "JDK 21/javac ausente; execute --install"
+  [[ "$(javac -version 2>&1 | awk '{print $2}' | cut -d. -f1)" == "21" ]] || die "JDK 21 é obrigatório para Android_ASTC"
+  if [[ "$ANDROID_REQUIRED" == "1" ]]; then
+    ANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" ANDROID_HOME="$ANDROID_SDK_ROOT" \
+      ANDROID_NDK_ROOT="$ANDROID_SDK_ROOT/ndk/$ANDROID_NDK_VERSION" \
+      bash "$(dirname "$0")/setup_android_ue58.sh" --check || die "toolchain Android incompleta; veja scripts/build/setup_android_ue58.sh"
+  fi
   command -v "$BLENDER_BIN" >/dev/null 2>&1 || die "Blender 4.x ausente: BLENDER_BIN=$BLENDER_BIN"
   "$BLENDER_BIN" --version | grep -qE 'Blender (4\.|4)' || die "Blender 4.x requerido"
 }
@@ -71,13 +87,21 @@ check_host() {
 install_packages() {
   [[ "$PROVISION_PACKAGES" == "1" ]] || return 0
   command -v apt-get >/dev/null 2>&1 || die "apt-get requerido para provisionamento automático"
-  log "Instalando dependências mínimas do host"
+  log "Instalando dependências Linux para UE5.8, GPU e JDK 21"
   apt-get update -qq
-  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ca-certificates curl git git-lfs jq numactl python3 python3-pip xz-utils >/dev/null
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+    build-essential clang lld ca-certificates curl git git-lfs jq numactl \
+    python3 python3-pip xz-utils unzip openjdk-21-jdk libvulkan1 vulkan-tools blender >/dev/null
   git lfs install || true
+  if [[ "$ANDROID_REQUIRED" == "1" && "$ACCEPT_ANDROID_SDK_LICENSES" == "1" ]]; then
+    ANDROID_SDK_ROOT="$ANDROID_SDK_ROOT" bash "$(dirname "$0")/setup_android_ue58.sh" --install --accept-licenses
+  elif [[ "$ANDROID_REQUIRED" == "1" ]]; then
+    warn "Android SDK/NDK é obrigatório para o gate Android_ASTC; revise os termos Android e repita com ACCEPT_ANDROID_SDK_LICENSES=1 para autorizar a aceitação pelo sdkmanager"
+  fi
 }
 
 register_runner() {
+  check_host
   [[ -n "${RUNNER_REGISTRATION_TOKEN:-}" ]] || die "RUNNER_REGISTRATION_TOKEN ausente; forneça token efêmero sem gravá-lo no repositório"
   [[ -d "$RUNNER_DIR" ]] || mkdir -p "$RUNNER_DIR"
   if [[ ! -x "$RUNNER_DIR/config.sh" ]]; then
@@ -93,6 +117,13 @@ register_runner() {
   (cd "$RUNNER_DIR" && ./config.sh --url "$REPO_URL" --token "$RUNNER_REGISTRATION_TOKEN" --name "${RUNNER_NAME:-ue58-gpu-$(hostname -s)}" --labels "$RUNNER_LABELS" --work "${RUNNER_WORKDIR:-_work}" --unattended --replace)
   printf 'UE5_ROOT=%s\n' "$UE5_INSTALL_DIR" > "$RUNNER_DIR/.env"
   printf 'CIGKV_GPU_RUNNER=1\n' >> "$RUNNER_DIR/.env"
+  if [[ "$ANDROID_REQUIRED" == "1" ]]; then
+    local java_home
+    java_home="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")"
+    printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\nANDROID_NDK_ROOT=%s/ndk/%s\nNDKROOT=%s/ndk/%s\nJAVA_HOME=%s\n' \
+      "$ANDROID_SDK_ROOT" "$ANDROID_SDK_ROOT" "$ANDROID_SDK_ROOT" "$ANDROID_NDK_VERSION" \
+      "$ANDROID_SDK_ROOT" "$ANDROID_NDK_VERSION" "$java_home" >> "$RUNNER_DIR/.env"
+  fi
   if [[ "$INSTALL_SERVICE" == "1" && "$(id -u)" == "0" ]]; then
     (cd "$RUNNER_DIR" && ./svc.sh install "${RUN_AS_USER:-$(logname 2>/dev/null || echo root)}" && ./svc.sh start)
   else

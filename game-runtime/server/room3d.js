@@ -35,7 +35,7 @@ import {
   SPAWN_PROTECTION, // Reteste 08-12 — proteção de spawn (mesma janela offline)
   windowPaneOnSegment, // Fase 31 — vão de vidro consciente (mira no vão + standoff)
   BOT_SURVIVAL, // Fase 32 — economia de sobrevivência dos bots (mesmos números)
-  BOT_SIGHT_3D, bulletDamage, applyVest, audibleRangeFor, HEADSHOT_MULT, // Combate: mesma SSOT da sim offline
+  BOT_SIGHT_3D, bulletDamage, applyVest, applyGearProtection, audibleRangeFor, HEADSHOT_MULT, // Combate: mesma SSOT da sim offline
   ZEX_CHANNEL_SECONDS, ZEX_CHANNEL_CANCEL_DISTANCE, EXTRACT_XP as SIM_EXTRACT_XP,
 } from '../src/game3d/sim3d.js';
 // Fase 8 — habilidades autoritativas por operativo (mesma tabela da sim offline)
@@ -63,6 +63,7 @@ import { createZuOccurrencePlan, eventForZuOccurrence, transitionZuOccurrence } 
 // Combate (paridade): gear por nível + anexos na sala — mesmas tabelas da sim.
 import { GEAR_LIMITS, GEAR_NAMES, GEAR_ARMOR_BONUS, gearFromArmor } from '../src/game3d/gear3d.js';
 import { attachmentStats, ATTACHMENTS, attachmentRarityFor, mythicSkinFor, mythicStageFromKills, MYTHIC_STAGE_NAMES } from '../src/game3d/attachments3d.js';
+import { PACKBAG_STARTING_AMMO, PACKBAG_ENERGETICO_RECOVERY, packbagMedicineHeal } from '../src/game3d/packbagRules3d.js';
 // Fase 11 — insígnias OCE jogáveis + patente no nametag (hierarquia canônica do POJ)
 const OFFICER_IDS = SPECIAL_CLASS_OFFICERS.map((o) => o.id);
 
@@ -331,11 +332,11 @@ export class MatchRoom3D {
       ammoMag: WEAPONS3D.g19.magazine,
       // Combate (paridade): colete L1 de spawn (armor 35 = durabilidade VD),
       // gear/anexos replicados no snapshot como na sim offline.
-      gear: { vest: 1, helmet: 0, pack: 0 },
+      gear: { vest: 1, helmet: 1, pack: 0 }, // Lucas: nível 1 protege 25% cada um
       weaponAttachments: [], attachmentRarities: [], attachmentBag: [], attachmentBagRarities: [],
       mythicKills: 0, mythicStage: 0, attachStats: attachmentStats([]),
-      inventory: { metal: 0, wood: 0, components: 0, medkit: 1, food: 2, water: 2, fuel: 0, frag: 1, gloo: 1, ammo: { '9MM': 45 } },
-      slots: { 1: 'g19' }, activeSlot: 1,
+      inventory: { metal: 0, wood: 0, components: 0, medkit: 1, bandage: 1, adrenaline: 1, energy: 0, mine: 0, food: 2, water: 2, fuel: 0, frag: 1, gloo: 1, ammo: { ...PACKBAG_STARTING_AMMO } }, gasMaskEquipped: false,
+      slots: { 1: 'g19', 3: 'faca', 5: 'kravmaga' }, activeSlot: 1,
       alive: true, onGround: true, moving: false, sprinting: false, ads: false,
       stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0,      dropPhase: null, dropTarget: null, landed: false,
       knocked: false, knockT: 0, reviveProgress: 0, downedCount: 0, lastReviveTick: -1, squad: null,
@@ -553,8 +554,9 @@ export class MatchRoom3D {
     if (!actor || this.state !== ROOM_STATES.LOBBY) return false;
     if (!['belt', 'rush'].includes(entry)) return false;
     actor.armor = entry === 'belt' ? 60 : 18;
-    actor.gear = actor.gear ?? { vest: 0, helmet: 0, pack: 0 };
+    actor.gear = actor.gear ?? { vest: 1, helmet: 1, pack: 0 };
     actor.gear.vest = Math.max(actor.gear.vest ?? 0, entry === 'belt' ? 2 : 1); // kit de entrada (paridade offline)
+    actor.gear.helmet = Math.max(actor.gear.helmet ?? 0, 1);
     actor.speed = entry === 'belt' ? 5.2 : 6.1;
     this.state = ROOM_STATES.IN_PROGRESS;
     this.started = true;
@@ -776,7 +778,9 @@ export class MatchRoom3D {
     if (!actor || actor.transportDead || !actor.alive || this.state !== ROOM_STATES.IN_PROGRESS) return;
     // rtt (reportado pelo cliente no input) alimenta a lag compensation
     if (Number.isFinite(input?.rtt)) actor.rtt = clamp(input.rtt, 0, 600);
-    actor.lastInput = input;
+    // Equip é comando one-shot; o fallback de tick reutiliza lastInput quando
+    // não há pacote novo, portanto não deve replayar a solicitação após o ack.
+    actor.lastInput = input?.equip ? { ...input, equip: null } : input;
     if (Number.isFinite(input?.seq)) {
       actor.lastSeq = input.seq;
       // fila em ordem de seq: ignora replays/duplicados, limita rajadas
@@ -1046,6 +1050,9 @@ export class MatchRoom3D {
       if (input.throw) this.#throwFrag(a);
       if (input.gloo) this.#deployGloo(a);
       if (input.equip) this.#equipWeapon(a, input.equip);
+      if (input.useItem) this.#usePackbagItem(a, input.useItem);
+      if (input.eat) this.#usePackbagItem(a, 'racao');
+      if (input.drink) this.#usePackbagItem(a, 'agua');
       if (input.slot && a.slots[input.slot] && input.slot !== a.activeSlot) this.#switchSlot(a, input.slot);
       // Task 53 — protocolo ZU: nenhum ATAQUE antes do desbloqueio (paridade 1:1)
       if (this.#combatLocked()) { /* sem ataque durante o grace */ }
@@ -1308,17 +1315,53 @@ export class MatchRoom3D {
       if (dist2d(h.x, h.z, g.x, g.z) < 130) this.#emitTo(h.id, 'explosion', { x: g.x, y: g.y, z: g.z, owner: g.owner });
     }
   }
-  // Packbag online: só armas do QG + faca do coldre (whitelist) equipam.
+  #usePackbagItem(a, itemId) {
+    if (!a.alive) return false;
+    if (itemId === 'mascara-gas') {
+      a.gasMaskEquipped = !a.gasMaskEquipped; a.zuGasMask = a.gasMaskEquipped;
+      if (!a.isBot) this.#emitTo(a.id, 'packbagUse', { item: itemId, equipped: a.gasMaskEquipped });
+      return true;
+    }
+    if (itemId === 'granada') { const before=a.inventory.frag ?? 0; this.#throwFrag(a); return (a.inventory.frag ?? 0) < before; }
+    if (itemId === 'gloo') { const before=a.inventory.gloo ?? 0; this.#deployGloo(a); return (a.inventory.gloo ?? 0) < before; }
+    if (itemId === 'kit') { const before=a.inventory.medkit; this.#useMedkit(a); return a.inventory.medkit < before; }
+    if (itemId === 'bandagem') {
+      if ((a.inventory.bandage ?? 0) <= 0 || a.life >= 100) return false;
+      a.inventory.bandage--; a.life = Math.min(100, a.life + packbagMedicineHeal('bandagem', 100)); // 50%
+    } else if (itemId === 'adrenalina') {
+      // Kit de medicamentos: recupera 25% da Vitallity, número limitado.
+      if ((a.inventory.adrenaline ?? 0) <= 0 || a.life >= 100) return false;
+      a.inventory.adrenaline--; a.life = Math.min(100, a.life + packbagMedicineHeal('adrenalina', 100));
+    } else if (itemId === 'energetico') {
+      // Como água: constante/infinito, recupera 200 de fôlego até o teto.
+      if ((a.stamina ?? 100) >= 100) return false;
+      a.stamina = Math.min(100, (a.stamina ?? 0) + PACKBAG_ENERGETICO_RECOVERY);
+    } else if (itemId === 'racao') { // coldre infinito (Lucas 2026-12-27)
+      if (Number.isFinite(a.hunger) && a.hunger >= 100) return false;
+      a.hunger = Math.min(100, (a.hunger ?? 100) + 35);
+    } else if (itemId === 'agua') { // coldre infinito (Lucas 2026-12-27)
+      if (Number.isFinite(a.thirst) && a.thirst >= 100) return false;
+      a.thirst = Math.min(100, (a.thirst ?? 100) + 35);
+    } else return false;
+    if (!a.isBot) this.#emitTo(a.id, 'packbagUse', { item: itemId, life: a.life, stamina: a.stamina });
+    return true;
+  }
+  // Packbag online: armas do QG + faca do coldre + Kravmaga nata (whitelist).
   #equipWeapon(a, weaponId) {
-    if (!['g19', 'm4', 'shotgun', 'faca'].includes(weaponId) || a.weapon === weaponId) return false;
+    if (!['g19', 'm4', 'shotgun', 'faca', 'kravmaga'].includes(weaponId)) {
+      this.#emitTo(a.id, 'equipRejected', { weapon: weaponId ?? null, reason: 'not_allowed' });
+      return false;
+    }
+    // Retry com novo seq da arma já equipada é idempotente, sem recontabilizar munição.
+    if (a.weapon === weaponId) return true;
     const w = WEAPONS3D[weaponId];
     a.packbagGranted ??= {};
     if (w.ammo !== 'none' && !a.packbagGranted[weaponId] && !(a.inventory.ammo[w.ammo] > 0)) {
-      a.inventory.ammo[w.ammo] = w.magazine * 2;
+      a.inventory.ammo[w.ammo] = Math.max(a.inventory.ammo[w.ammo] || 0, 100); // 100 por arma nível 1
       a.packbagGranted[weaponId] = true;
     }
-    let slot = [1, 2].find((s) => a.slots[s] === weaponId);
-    if (!slot) { slot = a.activeSlot === 2 ? 1 : 2; a.slots[slot] = weaponId; }
+    let slot = [1, 2, 3, 4, 5].find((s) => a.slots[s] === weaponId);
+    if (!slot) { slot = [2, 4].find((s) => !a.slots[s]) ?? (a.activeSlot === 2 ? 1 : 2); a.slots[slot] = weaponId; }
     this.#switchSlot(a, slot);
     return true;
   }
@@ -1787,7 +1830,7 @@ export class MatchRoom3D {
   #meleeSwing(a, w) {
     if (a.cooldown > 0) return false;
     a.cooldown = 1 / w.fireRate;
-    const reach = 2.4;
+    const reach = w.range || 2.4;
     let hitFlesh = false;
     for (const other of this.#actors()) {
       if (other === a || !other.alive) continue;
@@ -2159,8 +2202,8 @@ export class MatchRoom3D {
     // sem proteção, capacete não reduz headshot nesta frente). Ring e
     // mantos ambientais furam o colete (paridade 1:1 com a sim). O absorvido
     // desgasta a durabilidade VD (armor); a proteção é o nível do gear.
-    if (kind === 'body' || kind === 'melee' || kind === 'explosion') {
-      const v = applyVest(dmg, actor.gear?.vest ?? 0, 'body');
+    if (kind === 'body' || kind === 'headshot' || kind === 'melee' || kind === 'explosion') {
+      const v = applyGearProtection(dmg, actor.gear ?? {}, kind === 'headshot' ? 'head' : 'body');
       actor.armor = Math.max(0, (actor.armor ?? 0) - v.absorbed);
       dmg = v.dmg;
     }
@@ -2266,7 +2309,7 @@ export class MatchRoom3D {
         by: a.name ?? a.id, target: target.id, targetName: target.name ?? target.id,
         life: target.life, isSelf: target === a, item: 'medkit',
       });
-    } else target.life = Math.min(100, target.life + 30);
+    } else target.life = Math.min(100, target.life + packbagMedicineHeal('kit', 100)); // Primeiros Socorros: 100%
     if (!a.isBot) this.#emitTo(a.id, 'medkit', { life: a.life, targetId: target.id, targetLife: target.life, isSelf: target === a });
   }
   // Fase 25 — interação CONTEXTUAL (estilo Free Fire): loot/terminal/porta —
@@ -2838,7 +2881,7 @@ export class MatchRoom3D {
       id: a.id, name: a.name, x: a.x, y: a.y, z: a.z, vy: a.vy, yaw: a.yaw, pitch: a.pitch,
       life: a.life, armor: a.armor, xp: a.xp, krc: a.krc, kills: a.kills, extracted: a.extracted,
       speed: a.speed, weapon: a.weapon, weaponSkin: a.weaponSkin ?? null, ammoMag: a.ammoMag, reloadT: a.reloadT, activeSlot: a.activeSlot,
-      inventory: { ammo: { ...a.inventory.ammo }, medkit: a.inventory.medkit, food: a.inventory.food ?? 0, water: a.inventory.water ?? 0, frag: a.inventory.frag ?? 0, gloo: a.inventory.gloo ?? 0 },
+      inventory: { ammo: { ...a.inventory.ammo }, medkit: a.inventory.medkit, bandage: a.inventory.bandage ?? 0, adrenaline: a.inventory.adrenaline ?? 0, energy: a.inventory.energy ?? 0, mine: a.inventory.mine ?? 0, food: a.inventory.food ?? 0, water: a.inventory.water ?? 0, frag: a.inventory.frag ?? 0, gloo: a.inventory.gloo ?? 0 }, gasMaskEquipped: !!a.gasMaskEquipped,
       // Combate (paridade): gear/anexos do próprio jogador p/ HUD/silhueta/ADS
       gear: { ...(a.gear ?? { vest: 0, helmet: 0, pack: 0 }) },
       weaponAttachments: [...(a.weaponAttachments ?? [])],

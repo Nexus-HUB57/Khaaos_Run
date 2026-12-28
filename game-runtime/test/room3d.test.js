@@ -38,6 +38,33 @@ function makeRoom({ humans = 3, botFill = 0, seed = 'TESTE-3D' } = {}) {
   return room;
 }
 
+test('room3d loadout: request autoritativo, whitelist, replay idempotente e estado replicado', () => {
+  const room = makeRoom({ humans: 1 });
+  assert.ok(room.start('p1', 'belt'));
+  disembarcarSala(room, 'p1');
+  assert.equal(room.snapshot('p1').player.weapon, 'g19');
+
+  room.input('p1', blankInput({ seq: 1, equip: 'm4' }));
+  room.tick(DT);
+  const accepted = room.snapshot('p1');
+  assert.equal(accepted.player.weapon, 'm4');
+  assert.ok(accepted.events.some((e) => e.type === 'weaponSwitch' && e.weapon === 'm4'));
+
+  // Reenvio do mesmo seq é descartado; novo seq para arma atual não duplica mutações.
+  room.input('p1', blankInput({ seq: 1, equip: 'shotgun' }));
+  room.tick(DT);
+  assert.equal(room.snapshot('p1').player.weapon, 'm4');
+  room.input('p1', blankInput({ seq: 2, equip: 'm4' }));
+  room.tick(DT);
+  assert.equal(room.snapshot('p1').player.weapon, 'm4');
+
+  room.input('p1', blankInput({ seq: 3, equip: 'ar47' }));
+  room.tick(DT);
+  const rejected = room.snapshot('p1');
+  assert.equal(rejected.player.weapon, 'm4');
+  assert.ok(rejected.events.some((e) => e.type === 'equipRejected' && e.weapon === 'ar47' && e.reason === 'not_allowed'));
+});
+
 test('room3d: lobby → start preenche bots, aplica entrada e emite matchStart', () => {
   const room = makeRoom({ humans: 2, botFill: 14 });
   const before = room.snapshot('p1');
@@ -422,7 +449,7 @@ test('room3d: recarga conserva munição de reserva', () => {
     room.tick(DT);
   }
   assert.equal(p.ammoMag, WEAPONS3D.g19.magazine);
-  assert.equal(p.inventory.ammo['9MM'], 45 - WEAPONS3D.g19.magazine);
+  assert.equal(p.inventory.ammo['9MM'], 100 - WEAPONS3D.g19.magazine); // Lucas: 100 por arma nível 1
 });
 
 test('room3d: bots se movem, engajam e atiram em humanos', () => {

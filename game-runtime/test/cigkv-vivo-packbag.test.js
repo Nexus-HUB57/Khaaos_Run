@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildScene } from '../src/game3d/world3d.js';
-import { getWorldLayout } from '../src/game3d/sim3d.js';
+import { getWorldLayout, KhaaosSim3D, helmetReductionFor, applyGearProtection } from '../src/game3d/sim3d.js';
 import { faunaPlacements } from '../src/game3d/fauna3d.js';
 
 const grad = { addColorStop() {} };
@@ -81,13 +81,13 @@ test('HUD Packbag: essenciais na tela, resto no pop-up por categoria', () => {
     assert.doesNotMatch(actions, new RegExp(`data-key="${key}"`),
       `${key} fora da tela de combate (vive na Packbag)`);
   }
-  const pack = html.slice(html.indexOf('id="packbagPanel"'));
-  for (const cat of ['Armorypack', 'Safepack', 'Lifepack']) {
-    assert.match(pack, new RegExp(cat), `categoria ${cat} na Packbag`);
-  }
-  for (const key of ['reload', 'throw', 'gloo', 'ability', 'medkit', 'eat', 'drink']) {
-    assert.match(pack, new RegExp(`data-key="${key}"`), `${key} acessível na Packbag`);
-  }
+  const pack = html.slice(html.indexOf('id="packbagPanel"'), html.indexOf('classic-link'));
+  // Lucas 2026-12-27: parte de baixo também tudo em figuras, sem
+  // escrita e sem ícones — nome só no aria-label.
+  assert.doesNotMatch(pack, /packbag-cat|Armorypack|Safepack|Lifepack|RECAR\.|GRANADA|GLOO|HABIL\.|>KIT<|COMER|BEBER|kr-icon|<small/, 'sem escrita nem ícone na Packbag');
+  assert.match(pack, /id="packbagQgItems"[^>]*packbag-segment-top/, 'segmento de cima: ocupam espaço');
+  assert.match(pack, /id="packbagColdreItems"[^>]*packbag-segment-coldre/, 'segmento de baixo: coldre');
+  assert.match(pack, /packbag-segment-divider/, 'divisor entre segmentos');
   assert.match(html, /id="packbagPanel"[^>]*hidden|class="packbag-panel hidden"/,
     'Packbag nasce fechada (pop-up só quando acionado)');
   const hud = read('../src/game3d/hud3d.js');
@@ -105,14 +105,14 @@ test('Packbag local do QG relida pelo HUD da partida (Lucas 2026-12-24): seleç�
     { id: 'escopeta', qty: 1 }, { id: 'rifle', qty: 1 }, { id: 'pistola', qty: 1 },
     { id: 'bandagem', qty: 20 }, { id: 'racao', qty: 2 }, { id: 'kit', qty: 1 },
   ] });
-  assert.equal(view.used, 5, 'grade cheia corta em 5 espaços');
-  assert.deepEqual(view.lines.slice(0, 5), [
+  assert.equal(view.used, 3, 'só armamentos ocupam; medicamentos/ração constantes');
+  assert.deepEqual(view.lines.slice(0, 3), [
     'Escopeta de Trincheira', 'Rifle de Assalto', 'Pistola 9MM',
-    'Bandagem de Campo ×20', 'Ração de Campanha ×2',
-  ], 'item do QG aparece no ring, stack num espaço só');
-  assert.match(view.lines[5], /Faca Nível 1.*coldre/, 'faca no coldre, sem espaço');
+  ], 'armamento do QG aparece no ring');
+  assert.deepEqual(view.holster, ['agua','racao','faca','kravmaga','lanterna','mascara-gas','muro','kit','bandagem','adrenalina','energetico','municoes','colete','capacete'],
+    'coldre completo sem ocupar espaço');
   const legacy = hud.packbagQgLines({ armory: 'rifle', safe: 'bandagem', life: 'racao' });
-  assert.equal(legacy.used, 3, 'formato antigo migra sem perder a seleção');
+  assert.equal(legacy.used, 1, 'formato antigo migra; bandagem/ração constantes');
   assert.equal(hud.packbagQgLines(null).used, 0, 'sem seleção: espaços livres, nada inventado');
   assert.equal(hud.packbagQgLines({ items: [{ id: 'pilhagem', qty: 1 }] }).used, 0,
     'slot travado/desconhecido não entra');
@@ -133,7 +133,7 @@ test('Packbag local do QG relida pelo HUD da partida (Lucas 2026-12-24): seleç�
 test('Packbag equipa arma e faca do coldre por toque (Lucas 2026-12-25)', async () => {
   const hud = await import('../src/game3d/hud3d.js');
   assert.deepEqual({ ...hud.PACKBAG_QG_WEAPONS },
-    { pistola: 'g19', rifle: 'm4', escopeta: 'shotgun', faca: 'faca' });
+    { pistola: 'g19', rifle: 'm4', escopeta: 'shotgun', faca: 'faca', kravmaga: 'kravmaga' });
   const hudSrc = read('../src/game3d/hud3d.js');
   assert.match(hudSrc, /data-packbag-weapon/, 'arma da Packbag é botão tocável, não div morta');
   assert.match(hudSrc, /onPackbagWeaponTap/, 'toque chama equipar');
@@ -148,6 +148,8 @@ test('Packbag equipa arma e faca do coldre por toque (Lucas 2026-12-25)', async 
   assert.ok(sim.player.inventory.ammo['5.56'] > 0, 'reserva do QG acompanha');
   assert.equal(sim.equipWeapon('faca'), true, 'faca do coldre equipa');
   assert.equal(sim.player.weapon, 'faca');
+  assert.equal(sim.equipWeapon('kravmaga'), true, 'Kravmaga nata equipa');
+  assert.equal(sim.player.weapon, 'kravmaga');
   assert.equal(sim.equipWeapon('g19'), true, 'volta para a pistola');
   assert.equal(sim.player.weapon, 'g19');
   assert.equal(sim.equipWeapon('inexistente'), false, 'arma desconhecida não equipa');
@@ -155,28 +157,101 @@ test('Packbag equipa arma e faca do coldre por toque (Lucas 2026-12-25)', async 
   const knife = createWeaponModel('faca');
   let meshes = 0; knife.group.traverse((o) => { if (o.isMesh) meshes += 1; });
   assert.ok(meshes >= 4, 'faca tem modelo visível na mão');
+  const krav = createWeaponModel('kravmaga');
+  let kravMeshes = 0; krav.group.traverse((o) => { if (o.isMesh) kravMeshes += 1; });
+  assert.ok(kravMeshes >= 6, 'Kravmaga tem punhos/bandagens visíveis na mão');
+  // Figura da War'I na Packbag + consumível tocável de verdade.
+  for (const [id, img] of Object.entries(hud.PACKBAG_QG_IMAGES)) {
+    assert.match(img, /assets\/qg-wari\/item-[a-z-]+\.webp$/, `${id} usa figura oficial`);
+  }
+  for (const item of hud.PACKBAG_HOLSTER) assert.ok(hud.PACKBAG_QG_IMAGES[item.id], `${item.id} tem figura no coldre`);
+  assert.equal(hud.PACKBAG_QG_IMAGES.gloo, hud.PACKBAG_QG_IMAGES.muro, 'muro de sacos de areia usa a figura do muro');
+  const hudFigureSrc = read('../src/game3d/hud3d.js');
+  assert.match(hudFigureSrc, /packbag-qg-img/, 'produto é figura, não só nome escrito');
+  assert.match(hudFigureSrc, /data-packbag-use/, 'consumível é botão de uso');
+  sim.player.life = 70; sim.player.inventory.bandage = 2;
+  assert.equal(sim.usePackbagItem('bandagem'), true, 'bandagem usa por toque');
+  assert.equal(sim.player.life, 100); assert.equal(sim.player.inventory.bandage, 1); // bandagem +50%
+  sim.player.life = 40; sim.player.inventory.adrenaline = 1;
+  assert.equal(sim.usePackbagItem('adrenalina'), true);
+  assert.equal(sim.player.life, 65); // adrenalina kit medicamento +25%
+  assert.equal(sim.usePackbagItem('adrenalina'), false, 'sem estoque não finge uso');
+  // Granada/mina ocupam espaço; muro/água/ração são coldre.
+  assert.equal(hud.packbagQgSelection({ items: [{ id: 'granada', qty: 3 }, { id: 'mina', qty: 2 }, { id: 'gloo', qty: 2 }, { id: 'agua', qty: 9 }] }).length, 2);
+  sim.player.inventory.frag = 1;
+  assert.equal(sim.usePackbagItem('granada'), true, 'granada arremessa por toque');
+  assert.equal(sim.player.inventory.frag, 0);
+  sim.player.inventory.gloo = 1;
+  assert.equal(sim.usePackbagItem('gloo'), true, 'muro de sacos levanta por toque, 1 por Ring');
+  assert.equal(sim.player.inventory.gloo, 0);
+  sim.player.inventory.food = 0; sim.player.inventory.water = 0;
+  sim.player.hunger = 40; sim.player.thirst = 40; sim.player.eatCd = 0; sim.player.drinkCd = 0;
+  assert.equal(sim.usePackbagItem('racao'), true); assert.ok(sim.player.hunger > 40);
+  assert.equal(sim.usePackbagItem('agua'), true); assert.ok(sim.player.thirst > 40);
+  assert.equal(sim.player.inventory.food, 0); assert.equal(sim.player.inventory.water, 0);
 });
 
 test('Loadout QG consumido ao nascer: rifle slot2 faca slot3 pistola slot1', async () => {
   const { KhaaosSim3D } = await import('../src/game3d/sim3d.js');
   const sim = new KhaaosSim3D({ seed: 'loadout-qg', botCount: 1 });
   sim.applyPackbagLoadout([{id:'rifle',qty:1},{id:'pistola',qty:1},{id:'bandagem',qty:20},{id:'kit',qty:1},{id:'adrenalina',qty:1}]);
-  assert.deepEqual(sim.player.slots, {1:'g19',2:'m4',3:'faca'});
-  assert.equal(sim.player.inventory.bandage, 20);
-  assert.ok(sim.player.inventory.ammo['5.56'] >= 60);
+  assert.deepEqual(sim.player.slots, {1:'g19',2:'m4',3:'faca',5:'kravmaga'});
+  assert.equal(sim.player.inventory.bandage, 1); // constante: 1 dos 3 kits iniciais
+  assert.ok(sim.player.inventory.ammo['5.56'] >= 100);
   assert.equal(sim.switchSlot(2), true); assert.equal(sim.player.weapon,'m4'); assert.equal(sim.player.ammoMag,30);
   assert.equal(sim.switchSlot(3), true); assert.equal(sim.player.weapon,'faca');
   assert.equal(sim.switchSlot(1), true); assert.equal(sim.player.weapon,'g19');
   const main = read('../src/game3d/main3d.js');
   assert.match(main, /localStorage\.getItem\(PACKBAG_QG_KEY\)/, 'runtime relê a chave local compartilhada');
-  assert.match(main, /startMatch\(entry\) \{[\s\S]{0,300}applyPackbagLoadoutFromStorage\(\)/,
+  assert.match(main, /startMatch\(entry\) \{[\s\S]{0,300}applyPackbagLoadoutFromStorage\(true\)/,
     'entrada na partida reaplica o loadout local selecionado no QG');
-  assert.match(main, /applyPackbagLoadout\(packbagQgLoadout/);
+  assert.match(main, /applyPackbagLoadout\(\s*packbagQgLoadout/);
   // PackBack montada no QG depois do boot: startMatch relê a seleção
   // salva (causa do war-i-ui-e2e vermelho na #673) e reaplicar o mesmo
   // loadout não duplica consumíveis.
-  assert.match(main, /startMatch\(entry\) \{[\s\S]{0,300}applyPackbagLoadoutFromStorage\(\)/);
+  assert.match(main, /startMatch\(entry\) \{[\s\S]{0,300}applyPackbagLoadoutFromStorage\(true\)/);
   sim.applyPackbagLoadout([{id:'rifle',qty:1},{id:'pistola',qty:1},{id:'bandagem',qty:20},{id:'kit',qty:1},{id:'adrenalina',qty:1}]);
-  assert.deepEqual(sim.player.slots, {1:'g19',2:'m4',3:'faca'});
-  assert.equal(sim.player.inventory.bandage, 20, 'reaplicar não duplica bandagem');
+  assert.deepEqual(sim.player.slots, {1:'g19',2:'m4',3:'faca',5:'kravmaga'});
+  assert.equal(sim.player.inventory.bandage, 1, 'reaplicar não duplica bandagem');
+});
+
+test('Lucas resumo: constantes, 3 kits, 100 munições, gear 25% atualiza por Ring', () => {
+  const sim = new KhaaosSim3D({ seed: 57, botCount: 0, scenarioId: 'CIGKV' });
+  sim.applyPackbagLoadout([
+    { id: 'pistola', qty: 1 }, { id: 'granada', qty: 2 },
+    { id: 'kit', qty: 9 }, { id: 'bandagem', qty: 40 }, // legado: não duplica nem ocupa
+  ], { ringNumber: 1 });
+  const p = sim.player;
+  assert.equal(p.inventory.medkit, 1);
+  assert.equal(p.inventory.bandage, 1);
+  assert.equal(p.inventory.adrenaline, 1);
+  assert.equal(p.inventory.ammo['9MM'], 100);
+  assert.equal(p.inventory.ammo['5.56'], 100);
+  assert.equal(p.inventory.ammo.SHELL, 100);
+  assert.equal(p.gear.vest, 1);
+  assert.equal(p.gear.helmet, 1);
+  assert.equal(sim.usePackbagItem('mascara-gas'), true);
+  assert.equal(p.gasMaskEquipped, true);
+  p.life = 10; assert.equal(sim.usePackbagItem('adrenalina'), true);
+  assert.equal(p.life, 35); // adrenalina kit medicamento: +25%
+  p.life = 10; assert.equal(sim.usePackbagItem('bandagem'), true);
+  assert.equal(p.life, 60); // +50%
+  p.life = 10; p.inventory.medkit = 1;
+  // Kit de Primeiros Socorros cura 100% (via useItem do kit).
+  assert.equal(sim.usePackbagItem('kit'), true);
+  assert.equal(p.life, 100);
+  p.stamina = 0; assert.equal(sim.usePackbagItem('energetico'), true);
+  assert.equal(p.stamina, 100); // recupera 200 até o teto, como água/infinito
+  p.stamina = 0; assert.equal(sim.usePackbagItem('energetico'), true);
+  sim.applyPackbagLoadout([], { ringNumber: 2 });
+  assert.equal(p.gear.vest, 2); // atualiza a cada Ring, não se perde
+  assert.equal(p.gear.helmet, 2);
+  assert.equal(p.gasMaskEquipped, true);
+});
+
+test('capacete e colete nível 1 protegem 25% cada um na sua zona', () => {
+  assert.equal(helmetReductionFor(1), 0.25);
+  assert.equal(applyGearProtection(100, { vest: 1, helmet: 1 }, 'body').dmg, 75);
+  assert.equal(applyGearProtection(100, { vest: 1, helmet: 1 }, 'head').dmg, 75);
+  assert.equal(applyGearProtection(100, { vest: 1, helmet: 1 }, 'limb').dmg, 100);
 });

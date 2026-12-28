@@ -16,7 +16,7 @@ test('Fase 1: movimento reduzido e economia de dados mantêm o quadro estático'
   assert.equal(openingPrefersPoster({ matchMedia: () => ({ matches: false }), navigator: { connection: { effectiveType: '4g' } } }), false);
 });
 
-test('Fase 1: live action aprovado em tela cheia mantém pôster, skip, skip, marca oficial e freeze canônico', () => {
+test('Fase 1: live action aprovado em tela cheia mantém pôster, skip, marca oficial e freeze canônico', () => {
   const html = read('../index.html');
   const opening = html.match(/<section data-step="opening"[\s\S]*?<\/section>/)?.[0];
   const freeze = html.match(/<section data-step="freeze"[\s\S]*?<\/section>/)?.[0];
@@ -35,8 +35,9 @@ test('Fase 1: live action aprovado em tela cheia mantém pôster, skip, skip, ma
 
   const css = read('../src/game3d/styles3d.css');
   assert.match(css, /\.opening-video \{[^}]*object-fit: cover;/);
-  assert.match(css, /data-opening-motion="static" \.opening-video \{ display: none; \}/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.opening-video \{ display: none; \}/);
+  assert.match(css, /\.platform-entry\[data-opening-motion="static"\] \.opening-video \{ display: none; \}/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\n  \.opening-video \{ display: none; \}\n\}/);
+  assert.match(css, /\.opening-skip \{[^}]*flex: none;/, 'PULAR não estica na coluna (ghost-btn é flex:1)');
   assert.doesNotMatch(css, /kr-opening-(pulse|qg|training)/, 'cenas CSS reprovadas removidas');
 
   const runtime = read('../src/game3d/platformEntry3d.js');

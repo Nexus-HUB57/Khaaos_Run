@@ -1,0 +1,48 @@
+// Khaaos Run — regra canônica da Packbag (Lucas, 2026-12-27, resumo).
+//
+// Os 5 espaços limitados são para armamentos e explosivos que vão aos
+// Rings. Equipamentos constantes vivem no coldre/segmento inferior, sem
+// ocupar espaço, sempre disponíveis; o jogador decide equipar/usar.
+// Kits/medicamentos e munições são limitados e mostram número. Água e
+// alimento são infinitos. Colete/capacete começam nível 1 (25% cada um
+// na sua zona) e atualizam a cada Ring, sem se perder.
+export const PACKBAG_SPACES = 5;
+export const PACKBAG_SPACE_ITEMS = Object.freeze([
+  'pistola', 'rifle', 'escopeta', 'granada', 'mina',
+]);
+export const PACKBAG_CONSTANT_ITEMS = Object.freeze([
+  'agua', 'racao', 'faca', 'kravmaga', 'lanterna', 'mascara-gas', 'muro',
+  'kit', 'bandagem', 'adrenalina', 'energetico', 'municoes', 'colete', 'capacete',
+]);
+export const PACKBAG_MEDICINE = Object.freeze({
+  // Três kits iniciais no total: um de cada.
+  kit: Object.freeze({ inventoryKey: 'medkit', start: 1, healFraction: 1 }),
+  bandagem: Object.freeze({ inventoryKey: 'bandage', start: 1, healFraction: 0.5 }),
+  adrenalina: Object.freeze({ inventoryKey: 'adrenaline', start: 1, healFraction: 0.25 }),
+});
+export const PACKBAG_STARTING_AMMO = Object.freeze({
+  '9MM': 100, '5.56': 100, SHELL: 100,
+});
+export const PACKBAG_ENERGETICO_RECOVERY = 200; // como água: constante/infinito, recupera 200 de fôlego (teto da barra)
+export const PACKBAG_GEAR_LIMITS = Object.freeze({ vest: 4, helmet: 3 });
+export const PACKBAG_GEAR_START_LEVEL = 1;
+export const PACKBAG_GEAR_LEVEL1_PROTECTION = 0.25;
+
+export function packbagOccupiesSpace(itemId) {
+  return PACKBAG_SPACE_ITEMS.includes(itemId);
+}
+export function packbagIsConstant(itemId) {
+  return PACKBAG_CONSTANT_ITEMS.includes(itemId);
+}
+// Ring 1 = nível 1; cada Ring seguinte atualiza +1 até o teto do gear.
+// Nunca rebaixa um nível já conquistado (loot/progressão anterior).
+export function packbagGearLevelForRing(ringNumber = 1, kind = 'vest', currentLevel = 0) {
+  const limit = PACKBAG_GEAR_LIMITS[kind] ?? 1;
+  const ring = Math.max(1, Math.floor(Number(ringNumber) || 1));
+  const current = Math.max(0, Math.floor(Number(currentLevel) || 0));
+  return Math.min(limit, Math.max(PACKBAG_GEAR_START_LEVEL, ring, current));
+}
+export function packbagMedicineHeal(itemId, maxLife = 100) {
+  const med = PACKBAG_MEDICINE[itemId];
+  return med ? Math.round(Math.max(0, Number(maxLife) || 0) * med.healFraction) : 0;
+}

@@ -80,14 +80,14 @@ export function tickThirst(actor, dt, opts = {}) {
 export function drinkWater(actor, opts = {}) {
   if (!actor?.inventory) return { ok: false, restored: 0, thirst: actor?.thirst ?? 0, reason: 'no-inventory' };
   const water = actor.inventory.water ?? 0;
-  if (water < 1) return { ok: false, restored: 0, thirst: actor.thirst ?? THIRST.MAX, reason: 'no-water' };
+  if (water < 1 && !opts.infinite) return { ok: false, restored: 0, thirst: actor.thirst ?? THIRST.MAX, reason: 'no-water' };
   if ((actor.drinkCd ?? 0) > 0 && !opts.ignoreCooldown) {
     return { ok: false, restored: 0, thirst: actor.thirst ?? THIRST.MAX, reason: 'cooldown' };
   }
   const before = Number.isFinite(actor.thirst) ? actor.thirst : THIRST.MAX;
   if (before >= THIRST.MAX - 0.5) return { ok: false, restored: 0, thirst: before, reason: 'full' };
 
-  actor.inventory.water = water - 1;
+  if (!opts.infinite) actor.inventory.water = water - 1; // coldre: água infinita (Lucas 2026-12-27)
   const restore = opts.restore ?? THIRST.WATER_RESTORE;
   actor.thirst = Math.min(THIRST.MAX, before + restore);
   actor.thirstTier = thirstTier(actor.thirst);

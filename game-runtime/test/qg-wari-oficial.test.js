@@ -62,8 +62,8 @@ test('qg oficial: PackBack é grade de 5 espaços, stack por item, faca no coldr
   // shared/character-studio.ts; docs/AUDITORIA_WARI), cada item
   // distinto ocupa 1 espaço independente da quantidade, faca nível 1
   // inicial no coldre sem ocupar espaço.
-  assert.equal(WARI_ARSENAL.length, 9);
-  assert.deepEqual([...new Set(WARI_ARSENAL.map((i) => i.pack))].sort(), ['armory', 'life', 'safe']);
+  assert.equal(WARI_ARSENAL.length, 5, 'só armamentos/explosivos ocupam espaço; constantes fora do Arsenal');
+  assert.deepEqual([...new Set(WARI_ARSENAL.map((i) => i.pack))].sort(), ['armory']); // espaços = armamentos/explosivos
   for (const item of WARI_ARSENAL) {
     assert.ok(item.name && item.type && item.desc, item.id);
     assert.equal(arsenalItem(item.id), item);
@@ -77,33 +77,37 @@ test('qg oficial: PackBack é grade de 5 espaços, stack por item, faca no coldr
   bag = packbackWithItem(packbackWithItem(packbackWithItem(bag, 'escopeta'), 'rifle'), 'pistola');
   assert.equal(packbackSpacesUsed(bag), 3);
   assert.ok(packbackHasItem(bag, 'escopeta') && packbackHasItem(bag, 'rifle') && packbackHasItem(bag, 'pistola'));
-  // stack: 20 bandagens = 1 espaço só
+  // Lucas resumo: medicamentos constantes não entram na grade.
   bag = packbackWithItem(bag, 'bandagem', 20);
+  assert.equal(packbackSpacesUsed(bag), 3);
+  assert.equal(packbackHasItem(bag, 'bandagem'), false);
+  // stack de explosivo: quantidade empilha no mesmo espaço
+  bag = packbackWithItem(bag, 'granada', 20);
   assert.equal(packbackSpacesUsed(bag), 4);
-  assert.equal(bag.items.find((e) => e.id === 'bandagem').qty, 20);
-  bag = packbackWithQty(bag, 'bandagem', 21);
+  bag = packbackWithQty(bag, 'granada', 21);
   assert.equal(packbackSpacesUsed(bag), 4, 'quantidade não consome espaço');
-  // enche os 5 e recusa o sexto sem expulsar nada
-  bag = packbackWithItem(bag, 'racao');
+  bag = packbackWithItem(bag, 'mina');
   assert.equal(packbackSpacesUsed(bag), 5);
-  const full = packbackWithItem(bag, 'agua');
-  assert.equal(packbackSpacesUsed(full), 5);
-  assert.ok(!packbackHasItem(full, 'agua'), 'grade cheia recusa item novo');
+  // coldre nunca ocupa: água/ração/muro/máscara não entram na grade
+  assert.equal(packbackSpacesUsed(packbackWithItem(bag, 'agua')), 5);
+  assert.equal(packbackSpacesUsed(packbackWithItem(bag, 'muro')), 5);
+  assert.equal(packbackSpacesUsed(packbackWithItem(bag, 'mascara-gas')), 5);
   // retirar libera espaço; travado/desconhecido não entra
-  bag = packbackWithoutItem(bag, 'racao');
+  bag = packbackWithoutItem(bag, 'mina');
   assert.equal(packbackSpacesUsed(bag), 4);
   assert.equal(packbackSpacesUsed(packbackWithItem(bag, 'pilhagem')), 4);
   assert.equal(packbackSpacesUsed(packbackWithItem(bag, 'nada')), 4);
-  // migração do formato antigo um-por-segmento, sem perder seleção
+  // migração do formato antigo: medicamento legado sai dos espaços
   const legacy = normalizeWarBag({ armory: 'rifle', safe: 'bandagem', life: 'racao' });
-  assert.deepEqual(legacy.items.map((e) => e.id), ['rifle', 'bandagem', 'racao']);
-  // resumo nomeia espaços, stack e faca no coldre sem espaço
+  assert.deepEqual(legacy.items.map((e) => e.id), ['rifle'], 'bandagem/ração legadas migram pras constantes, sem espaço');
+  // resumo nomeia espaços, stack e constantes sem espaço
   assert.match(packbackSummary(bag), /4\/5 espaços/);
-  assert.match(packbackSummary(bag), /Bandagem de Campo ×21/);
-  assert.match(packbackSummary(bag), /Faca Nível 1 no coldre \(sem espaço\)/);
+  assert.match(packbackSummary(bag), /Granada ×21/);
+  assert.match(packbackSummary(bag), /coldre sem espaço: Água · Ração de Campanha · Faca Nível 1/);
+  assert.match(packbackSummary(bag), /Máscara de Gás/);
   // tela: grade + coldre, sem os selects um-por-segmento
   const panel = qg.slice(qg.indexOf('data-qg-panel="warbag"'), qg.indexOf('data-qg-panel="bank"'));
-  for (const marker of ['packbackGrid', 'packbackPicker', 'Faca Nível 1', '5 espaços', '20 bandagens ocupam 1 espaço']) {
+  for (const marker of ['packbackGrid', 'packbackPicker', 'Faca Nível 1', '5 espaços', 'armamentos e explosivos']) {
     assert.ok(panel.includes(marker), marker);
   }
   assert.ok(!panel.includes('warbagArmory') && !panel.includes('<select'), 'select por segmento morreu');
