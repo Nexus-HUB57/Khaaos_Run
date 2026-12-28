@@ -13,7 +13,34 @@ export const PACKBAG_SPACE_ITEMS = Object.freeze([
 export const PACKBAG_CONSTANT_ITEMS = Object.freeze([
   'agua', 'racao', 'faca', 'kravmaga', 'lanterna', 'mascara-gas', 'muro',
   'kit', 'bandagem', 'adrenalina', 'energetico', 'municoes', 'colete', 'capacete',
+  'luva', 'joelheira', 'coturno',
 ]);
+// Lucas 2026-12-28: equipamentos de defesa equipam TODOS ao mesmo tempo
+// (borda azul na Packbag; arma é uma por vez, borda amarela). Cada peça
+// equipada soma defesa (VD) e o dano atinge a defesa ANTES da vitalidade.
+export const PACKBAG_DEFENSE_ITEMS = Object.freeze({
+  colete: Object.freeze({ pointsPerLevel: 25 }),
+  capacete: Object.freeze({ pointsPerLevel: 25 }),
+  luva: Object.freeze({ pointsPerLevel: 10 }),
+  joelheira: Object.freeze({ pointsPerLevel: 10 }),
+  coturno: Object.freeze({ pointsPerLevel: 10 }),
+});
+export function packbagIsDefense(itemId) { return itemId in PACKBAG_DEFENSE_ITEMS; }
+export function packbagDefensePoints(itemId, level = 1) {
+  const def = PACKBAG_DEFENSE_ITEMS[itemId];
+  return def ? def.pointsPerLevel * Math.max(1, Math.floor(Number(level) || 1)) : 0;
+}
+// Cores por nível (Lucas 2026-12-28): até o 4, cores sóbrias; do nível 5
+// em diante, cores vibrantes como sinal de poder.
+export const PACKBAG_DEFENSE_COLORS = Object.freeze([
+  null, 'preta', 'azul marinho', 'camuflado verde', 'camuflado cinza',
+  'vermelho vibrante', 'camuflado vermelho vibrante', 'vermelho escuro',
+  'laranja vibrante', 'camuflado laranja vibrante', 'laranja escuro',
+]);
+export function packbagDefenseColor(level = 1) {
+  const lv = Math.max(1, Math.floor(Number(level) || 1));
+  return PACKBAG_DEFENSE_COLORS[Math.min(lv, PACKBAG_DEFENSE_COLORS.length - 1)];
+}
 export const PACKBAG_MEDICINE = Object.freeze({
   // Três kits iniciais no total: um de cada.
   kit: Object.freeze({ inventoryKey: 'medkit', start: 1, healFraction: 1 }),
