@@ -1302,6 +1302,17 @@ export function createWeaponModel(id, skin = null, opts = {}) {
       muzzleZ = -.39;
       break;
     }
+    case 'kravmaga': { // habilidade nata: punhos com bandagem tática, sem arma
+      const wrap = M('#171a20', { rough: .92 });
+      const skin = M('#8a5a3b', { rough: .72 });
+      for (const [x,y,z] of [[0,0,-.08],[-.11,-.035,-.2]]) {
+        const fist = ball(.052, skin, x, y, z, 10, 8); fist.scale.set(1,.88,1.18); g.add(fist);
+        for (let i=0;i<3;i++) { const band=cylZ(.055,.018,wrap,x,y,z+.035-i*.035,10); band.scale.y=.9; }
+        const wrist=cylZ(.04,.11,wrap,x,y,z+.1,10); wrist.name='kravmagaWrap';
+      }
+      muzzleZ = -.28;
+      break;
+    }
     case 'shotgun': { // SG-12: cano + tubo, bomba de madeira nervurada
       const woodM = M('#4a3626', { rough: .68, metal: .1 });
       sharedMicroDetail(woodM, 'fabric', 83);

@@ -449,7 +449,7 @@ test('room3d: recarga conserva munição de reserva', () => {
     room.tick(DT);
   }
   assert.equal(p.ammoMag, WEAPONS3D.g19.magazine);
-  assert.equal(p.inventory.ammo['9MM'], 45 - WEAPONS3D.g19.magazine);
+  assert.equal(p.inventory.ammo['9MM'], 100 - WEAPONS3D.g19.magazine); // Lucas: 100 por arma nível 1
 });
 
 test('room3d: bots se movem, engajam e atiram em humanos', () => {

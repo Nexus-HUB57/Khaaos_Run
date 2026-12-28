@@ -129,6 +129,10 @@ implementados.
   baú ou Card do Marechal emitido por este registro.
 - Com isso, os quatro fluxos de mundo — Barburhen, Priadus, Ckesalth e
   Arukheea — estão registrados em inteiro teor, todos gated/spec-only.
+- **Referência visual oficial dos Cards de exceção** (Card A e Card do
+  Marechal, aprovada por Lucas em 2026-12-27):
+  `Docs/guerra/Cards_Excecao_Referencia_Oficial_v1.md` — gated/spec-only,
+  nenhum Card emitido ou no jogo por este registro.
 
 ## 5. Participação mínima, deserção e retorno
 

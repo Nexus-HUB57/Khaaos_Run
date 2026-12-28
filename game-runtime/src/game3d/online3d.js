@@ -55,11 +55,11 @@ export class Sim3DView {
       id: 'player', name: 'OPERATIVO', x: 0, y: 0, z: 150, yaw: 0, pitch: 0,
       life: 100, armor: 35, xp: 0, krc: 250, kills: 0, extracted: 0,
       weapon: 'g19', ammoMag: 15, reloadT: 0, activeSlot: 1,
-      gear: { vest: 1, helmet: 0, pack: 0 },
+      gear: { vest: 1, helmet: 1, pack: 0 },
       weaponAttachments: [], attachmentRarities: [], attachmentBag: [], attachmentBagRarities: [],
       mythicStage: 0, attachStats: { magBonus: 0, spreadMul: 1, adsZoom: 1, rangeMul: 1, silenced: false },
-      inventory: { ammo: { '9MM': 45 }, medkit: 1, food: 2, water: 2, frag: 1, gloo: 1 },
-      slots: { 1: 'g19' },
+      inventory: { ammo: { '9MM': 100, '5.56': 100, SHELL: 100 }, medkit: 1, bandage: 1, adrenaline: 1, energy: 0, mine: 0, food: 2, water: 2, frag: 1, gloo: 1 }, gasMaskEquipped: false,
+      slots: { 1: 'g19', 3: 'faca', 5: 'kravmaga' },
       alive: true, onGround: true, moving: false, sprinting: false, ads: false,
       stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0,
       dropPhase: null,
@@ -116,6 +116,7 @@ export class Sim3DView {
 
   switchSlot(slot) { this.onSwitchSlot?.(slot); }
   equipWeapon(weaponId) { this.onEquipWeapon?.(weaponId); return true; }
+  usePackbagItem(itemId) { this.onUsePackbagItem?.(itemId); return true; }
 }
 
 // ---------- jogo online ----------
@@ -126,6 +127,7 @@ export class OnlineGame3D extends Game3D {
     this.view.myId = net.myId;
     this.view.onSwitchSlot = (slot) => { this.pendingSlot = slot; };
     this.view.onEquipWeapon = (weaponId) => { this.pendingEquip = weaponId; };
+    this.view.onUsePackbagItem = (itemId) => { this.pendingUseItem = itemId; };
     this.sim = this.view;
     this.hud.sim = this.view;
     // Fase 13 — replay da ata da Corte na UI do eliminado: o hook dispara a
