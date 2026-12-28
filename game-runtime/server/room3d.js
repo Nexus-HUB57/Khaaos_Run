@@ -29,7 +29,7 @@ import {
   FRAG, GLOO, DROP_START_Y, DBNO, BOT_COMBAT, DOOR, WINDOW,
   doorHpFor, doorMeleeMultFor,
   getWorldLayout, groundHeightAt, circlePushAabb, rayAabb, rayCharacter, stepActorMovement, botSteerTarget, botWantsClimb,
-  throwFragProjectile, stepFragProjectile, explosionDamage, glooCollider, glooDeployPlacement,
+  throwFragProjectile, stepFragProjectile, explosionDamage, glooCollider, glooDeployPlacement, PACKBAG_MINE,
   knockActor, reviveTargetFor, stepRevive, assignSquads, botAimError, botDamageScale,
   botCanEngage, botTargetModifiers, // Fase 9 — paraquedistas intocáveis (mesma tabela offline)
   SPAWN_PROTECTION, // Reteste 08-12 — proteção de spawn (mesma janela offline)
@@ -179,6 +179,7 @@ export class MatchRoom3D {
     this.bullets = [];
     this.grenades = [];        // Fase 4: granadas FRAG em voo
     this.walls = [];           // Fase 4: Gloo Walls ativas
+    this.mines = [];           // Mina terrestre da Packbag plantada (autoritativa)
     this.nextBulletId = 1;
     this.nextThrowableId = 1;
     this.loot = [];
@@ -337,6 +338,7 @@ export class MatchRoom3D {
       weaponAttachments: [], attachmentRarities: [], attachmentBag: [], attachmentBagRarities: [],
       mythicKills: 0, mythicStage: 0, attachStats: attachmentStats([]),
       inventory: { metal: 0, wood: 0, components: 0, medkit: 1, bandage: 1, adrenaline: 1, energy: 0, mine: 0, food: 2, water: 2, fuel: 0, frag: 1, gloo: 1, ammo: { ...PACKBAG_STARTING_AMMO } }, gasMaskEquipped: false,
+      hunger: 100, thirst: 100, packbagSelected: null, // cantil/ração selecionáveis (Lucas 2026-12-28)
       slots: { 1: 'g19', 3: 'faca', 5: 'kravmaga' }, activeSlot: 1,
       alive: true, onGround: true, moving: false, sprinting: false, ads: false,
       stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0,      dropPhase: null, dropTarget: null, landed: false,
@@ -1197,7 +1199,50 @@ export class MatchRoom3D {
       this.#emitTo(h.id, 'gloo', { owner: a.id, id: wall.id, x: wall.x, z: wall.z, rot: wall.rot, isBot: a.isBot });
     }
   }
+  // Mina terrestre autoritativa (Lucas 2026-12-28, paridade sim offline):
+  // toque planta no chão à frente e consome inventory.mine; protocolo 15 s
+  // trava plantar e detonar; sem estoque/teto atingido = false honesto.
+  #placeMine(a) {
+    if (this.#combatLocked()) return false; // protocolo 15 s: sem ataque
+    if ((a.inventory.mine ?? 0) <= 0) return false;
+    const own = this.mines.filter((m) => m.owner === a.id).length;
+    if (own >= PACKBAG_MINE.maxArmed) return false;
+    const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw);
+    const x = a.x + fx * PACKBAG_MINE.forward, z = a.z + fz * PACKBAG_MINE.forward;
+    const gy = groundHeightAt(this.world, x, z);
+    const y = Math.abs(gy - (a.y ?? 0)) <= 1.5 ? gy : (a.y ?? 0);
+    a.inventory.mine--;
+    const mine = { id: this.nextThrowableId++, x, y, z, owner: a.id, armT: PACKBAG_MINE.armSeconds, armed: false };
+    this.mines.push(mine);
+    if (!a.isBot) this.#emitTo(a.id, 'minePlaced', { id: mine.id, x, y, z, owner: a.id, left: a.inventory.mine, armedCount: own + 1 });
+    return true;
+  }
+  // Gatilho: armada + ator não-dono (fora do esquadrão do dono) no raio
+  // detona pelo #detonate da granada — defesa antes da vitalidade (#damage).
+  #stepMines(dt) {
+    if (!this.mines.length) return;
+    const actors = this.#actors();
+    for (const m of this.mines) {
+      if (!m.armed) {
+        m.armT = Math.max(0, (m.armT ?? 0) - dt);
+        if (m.armT <= 0) m.armed = true;
+        continue;
+      }
+      if (this.#combatLocked()) continue; // protocolo 15 s: sem detonação
+      const owner = actors.find((a) => a.id === m.owner);
+      const foe = actors.some((a) => a.alive && !a.extractedOut && !a.trainOnboard
+        && a.id !== m.owner
+        && !(owner?.squad && a.squad === owner.squad)
+        && Math.abs((a.y ?? 0) - m.y) <= 2
+        && dist2d(a.x, a.z, m.x, m.z) <= PACKBAG_MINE.triggerRadius);
+      if (!foe) continue;
+      m.dead = true;
+      this.#detonate({ x: m.x, y: m.y + 0.15, z: m.z, owner: m.owner, kind: 'mina' });
+    }
+    this.mines = this.mines.filter((m) => !m.dead);
+  }
   #stepThrowables(dt) {
+    this.#stepMines(dt);
     for (const g of this.grenades) {
       stepFragProjectile(g, dt, this.physicsWorld.colliders);
       if (g.fuse <= 0) { g.dead = true; this.#detonate(g); }
@@ -1313,7 +1358,7 @@ export class MatchRoom3D {
     // explosão é evento global próximo (flash/áudio/shake)
     for (const h of this.humans.values()) {
       if (!h.alive) continue;
-      if (dist2d(h.x, h.z, g.x, g.z) < 130) this.#emitTo(h.id, 'explosion', { x: g.x, y: g.y, z: g.z, owner: g.owner });
+      if (dist2d(h.x, h.z, g.x, g.z) < 130) this.#emitTo(h.id, 'explosion', { x: g.x, y: g.y, z: g.z, owner: g.owner, kind: g.kind ?? 'frag' });
     }
   }
   #usePackbagItem(a, itemId) {
@@ -1336,6 +1381,22 @@ export class MatchRoom3D {
     }
     if (itemId === 'granada') { const before=a.inventory.frag ?? 0; this.#throwFrag(a); return (a.inventory.frag ?? 0) < before; }
     if (itemId === 'gloo') { const before=a.inventory.gloo ?? 0; this.#deployGloo(a); return (a.inventory.gloo ?? 0) < before; }
+    if (itemId === 'mina') return this.#placeMine(a);
+    if (itemId === 'agua' || itemId === 'racao') {
+      // Cantil/ração SELECIONÁVEIS (Lucas 2026-12-28, paridade sim offline):
+      // seleciona de verdade e restaura abaixo do teto; cheio, continua
+      // selecionado com feedback (selected/full) — nunca toque morto.
+      // Infinitos no coldre: nada é consumido.
+      a.packbagSelected = itemId;
+      const key = itemId === 'agua' ? 'thirst' : 'hunger';
+      const cur = Number.isFinite(a[key]) ? a[key] : 100;
+      const full = cur >= 100;
+      let restored = 0;
+      if (!full) { a[key] = Math.min(100, cur + 35); restored = a[key] - cur; }
+      else a[key] = cur;
+      if (!a.isBot) this.#emitTo(a.id, 'packbagUse', { item: itemId, selected: true, full, restored, hunger: a.hunger, thirst: a.thirst, life: a.life, stamina: a.stamina });
+      return true;
+    }
     if (itemId === 'kit') { const before=a.inventory.medkit; this.#useMedkit(a); return a.inventory.medkit < before; }
     if (itemId === 'bandagem') {
       if ((a.inventory.bandage ?? 0) <= 0 || a.life >= 100) return false;
@@ -1348,12 +1409,6 @@ export class MatchRoom3D {
       // Como água: constante/infinito, recupera 200 de fôlego até o teto.
       if ((a.stamina ?? 100) >= 100) return false;
       a.stamina = Math.min(100, (a.stamina ?? 0) + PACKBAG_ENERGETICO_RECOVERY);
-    } else if (itemId === 'racao') { // coldre infinito (Lucas 2026-12-27)
-      if (Number.isFinite(a.hunger) && a.hunger >= 100) return false;
-      a.hunger = Math.min(100, (a.hunger ?? 100) + 35);
-    } else if (itemId === 'agua') { // coldre infinito (Lucas 2026-12-27)
-      if (Number.isFinite(a.thirst) && a.thirst >= 100) return false;
-      a.thirst = Math.min(100, (a.thirst ?? 100) + 35);
     } else return false;
     if (!a.isBot) this.#emitTo(a.id, 'packbagUse', { item: itemId, life: a.life, stamina: a.stamina });
     return true;
@@ -2773,6 +2828,8 @@ export class MatchRoom3D {
       bullets: aoi.bullets.map((b) => ({ id: b.id, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, owner: b.owner, weapon: b.weapon })),
       grenades: aoi.grenades.map((g) => ({ id: g.id, x: g.x, y: g.y, z: g.z, vx: g.vx, vy: g.vy, vz: g.vz, owner: g.owner })),
       walls: this.walls.filter((w) => w.active).map((w) => ({ id: w.id, x: w.x, z: w.z, rot: w.rot, hp: Math.round(w.hp), owner: w.owner })),
+      // Minas plantadas (mesh no cliente + estado na Packbag do dono)
+      mines: this.mines.map((m) => ({ id: m.id, x: m.x, y: m.y, z: m.z, owner: m.owner, armed: !!m.armed })),
       // Fase 25 — estado das folhas de porta (global: visual balança em todo cliente)
       doors: this.doors.map((d) => ({ id: d.id, open: d.open, destroyed: d.destroyed, hp: Math.round(d.hp) })),
       // Fase 26 — estado do VIDRO (global: visual estilhaça em todo cliente)
@@ -2905,6 +2962,7 @@ export class MatchRoom3D {
       mythicKills: a.mythicKills ?? 0, mythicStage: a.mythicStage ?? 0,
       attachStats: a.attachStats ?? attachmentStats([]),
       slots: { ...a.slots }, alive: a.alive, onGround: a.onGround,
+      hunger: a.hunger ?? 100, thirst: a.thirst ?? 100, packbagSelected: a.packbagSelected ?? null,
       moving: a.moving, sprinting: a.sprinting, ads: a.ads, stamina: a.stamina,
       crouching: a.crouching, prone: !!a.prone, sliding: a.sliding, slideT: a.slideT,      dropPhase: a.dropPhase ?? null,
       climb: a.climb ? { kind: a.climb.kind, phase: a.climbPhase ?? 0 } : null, climbLandT: a.climbLandT ?? 0,
