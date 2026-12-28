@@ -1,6 +1,6 @@
 # Protocolo de Guerra KR — Regras da Guerra do Khaaos
 
-- **Versão:** 1.1.0 · **Data:** 2026-12-27 · **Autoridade do cânone:** Lucas Thomaz
+- **Versão:** 1.2.0 · **Data:** 2026-12-27 · **Autoridade do cânone:** Lucas Thomaz
 - **Estado:** gated/test-only. Nenhuma cobrança real está ativa, nenhum
   prêmio está prometido e nenhum vídeo/áudio está pronto por este documento.
 - **Código:** `server/game/warProtocol.ts` (módulo puro servidor) ·
@@ -141,5 +141,5 @@ Guildas abrem no marco ou ao fim das 72 h; prazo/reembolso se 1.000.000
 nunca chegar; no-show conta ou pune; tour de Priadus conta para o mínimo
 de 2; baú nível 3 integral ou selado; prisão como estado/tela/espaço;
 desertor perde itens/XP/guilda ou só a disputa; idade/países/idiomas da
-primeira Guerra; capacidade real de Rings paralelos para 1.000.000 de
+primeira Guerra; qualificação normal ao último Ring além do mínimo de 5; capacidade real de Rings paralelos para 1.000.000 de
 jogadores (10.000 Rings de 100 por rodada completa) antes de prometer data.
