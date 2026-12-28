@@ -32,6 +32,37 @@ sudo UE5_INSTALL_DIR=/opt/UnrealEngine ANDROID_SDK_ROOT=/opt/android-sdk \
 
 Sem `ACCEPT_ANDROID_SDK_LICENSES=1`, o script avisa e o preflight falha se Android for obrigatório. `ANDROID_REQUIRED=0` só deve ser usado para hosts que não executarão o gate Android_ASTC. O registro do runner grava no `.env` os caminhos de SDK/NDK e `JAVA_HOME`; o workflow verifica tudo antes do build/cook. O script usa os labels `self-hosted,linux,x64,ue5.8,ue5,gpu` e cria `.env` com `UE5_ROOT` e `CIGKV_GPU_RUNNER=1`. Tokens não são impressos nem persistidos pelo repositório.
 
+### Aceitar licenças Android no host de CI
+
+A licença do Android SDK é um contrato entre Google e a pessoa ou organização que usa o SDK. Antes da instalação, um representante com autoridade para vincular a organização deve revisar [os termos oficiais do Android SDK](https://developer.android.com/studio/terms) e autorizar seu uso. A documentação do Google explica o aceite headless pelo [`sdkmanager --licenses`](https://developer.android.com/tools/sdkmanager#accept_licenses). O instalador abaixo executa essa etapa somente quando `ACCEPT_ANDROID_SDK_LICENSES=1` foi informado explicitamente.
+
+O aceite deve ocorrer uma vez no host Linux x86_64 persistente e autorizado que executará os jobs Android. Não configure esse opt-in como secret/variable geral do repositório nem o exponha a jobs de pull request. O script de provisionamento lê a variável apenas durante `--install`; ela não é gravada no `.env` do runner. A aceitação fica registrada pelo próprio SDK Manager no SDK instalado.
+
+Após a autorização responsável, um administrador do host executa:
+
+```bash
+sudo env \
+  ACCEPT_ANDROID_SDK_LICENSES=1 \
+  ANDROID_REQUIRED=1 \
+  ANDROID_SDK_ROOT=/opt/android-sdk \
+  UE5_INSTALL_DIR=/opt/UnrealEngine \
+  PROVISION_PACKAGES=1 \
+  bash scripts/build/provision_ue58_gpu_runner.sh --install
+```
+
+Esse comando instala as ferramentas e aceita os termos apresentados pelo `sdkmanager`. O script então instala API 35, Build Tools 35.0.1 e NDK r27c. Se os termos ou requisitos mudarem, interrompa o provisionamento, revise novamente a licença e só repita após nova autorização.
+
+Antes do registro, valide o host com:
+
+```bash
+sudo ANDROID_SDK_ROOT=/opt/android-sdk \
+  ANDROID_REQUIRED=1 \
+  UE5_INSTALL_DIR=/opt/UnrealEngine \
+  bash scripts/build/provision_ue58_gpu_runner.sh --check
+```
+
+O resultado esperado inclui `ANDROID_TOOLCHAIN_OK` e passa também pelas verificações de UE5.8, JDK 21, GPU e Blender. Depois, registre o runner com token efêmero conforme o procedimento acima. Confirme no GitHub que o runner aparece online com os labels `self-hosted,linux,x64,ue5.8,ue5,gpu`; o gate Android_ASTC só pode executar nesse runner após essa validação. O preflight `--check` não aceita licenças nem instala pacotes.
+
 ### Registro e tags obrigatórias do pipeline gráfico
 
 Depois do `--check`/`--install`, o registro exige um token efêmero de Actions ou um PAT administrativo somente no host. O comando completo é:
