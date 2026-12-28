@@ -855,7 +855,7 @@ export class HUD {
     // Faca/Kravmaga não têm munição nem recarga (foto G100: "SEM MUNIÇÃO"
     // com a faca equipada) e o botão de ação nomeia o golpe.
     const fireBtn = document.querySelector('.tbtn[data-key="fire"]');
-    const fireLabel = fireBtn?.querySelector('small');
+    const fireLabel = fireBtn?.querySelector?.('small');
     if (fireLabel) fireLabel.textContent = meleeWeapon ? 'GOLPEAR' : 'ATIRAR';
     fireBtn?.setAttribute?.('aria-label', meleeWeapon ? 'Golpear' : 'Atirar');
     $('#reloadHint').classList.toggle('visible', !meleeWeapon && (reloading || magEmpty));

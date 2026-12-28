@@ -313,7 +313,7 @@ test('HUD3D renders normal, mythical, downed and recovery-countdown states', () 
   hud.update(.1, {});
 
   assert.equal(doc.get('lifeValue').textContent, '24');
-  assert.equal(doc.get('armorValue').textContent, '42');
+  assert.equal(doc.get('armorValue').textContent, '42/62'); // montante atual/máximo (30+12 temp / 50+12, Lucas 2026-12-28)
   assert.match(doc.get('armorValue').title, /temporária/);
   assert.equal(doc.get('weaponName').textContent, 'Fuzil de Assalto M4');
   assert.equal(doc.get('ammoMag').textContent, '20');
@@ -378,7 +378,7 @@ test('HUD3D renders normal, mythical, downed and recovery-countdown states', () 
   assert.equal(hud.auraCombat, null);
   assert.equal(doc.body.dataset.aura, undefined);
   assert.equal(doc.get('altPhase').textContent, 'PARAQUEDAS');
-  assert.equal(doc.get('reloadHint').classList.contains('visible'), true);
+  assert.equal(doc.get('reloadHint').classList.contains('visible'), false); // sucata é melee: sem munição/recarga (Lucas 2026-12-28)
   assert.equal(doc.get('ammoMag').textContent, '∞');
   assert.equal(doc.get('ammoReserve').textContent, '');
   assert.equal(doc.get('aliveValue').textContent, String(sim.bots.filter((bot) => bot.alive).length).padStart(2, '0'));
