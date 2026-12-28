@@ -309,7 +309,9 @@ export class HUD {
       const ok = btn.dataset.packbagWeapon
         ? this.onPackbagWeaponTap?.(btn.dataset.packbagWeapon)
         : this.onPackbagItemTap?.(btn.dataset.packbagUse);
-      if (ok && btn.dataset.packbagUse && ['colete','capacete','luva','joelheira','coturno','mascara-gas'].includes(btn.dataset.packbagUse)) this.renderPackbagQg();
+      // Defesa/máscara/cantil/ração: toque muda ESTADO — repinta e mantém
+      // aberto p/ a borda de selecionado aparecer na hora (Lucas 2026-12-28).
+      if (ok && btn.dataset.packbagUse && ['colete','capacete','luva','joelheira','coturno','mascara-gas','agua','racao'].includes(btn.dataset.packbagUse)) this.renderPackbagQg();
       else if (ok) this.togglePackbag(false);
       else this.renderPackbagQg();
     });
@@ -1264,15 +1266,24 @@ export class HUD {
       const on = equipped === weaponId;
       return `<button type="button" class="packbag-qg-item weapon${extra}${on ? ' equipped' : ''}" data-packbag-weapon="${weaponId}" data-packbag-item="${itemId}" aria-pressed="${on}" aria-label="${on ? 'Equipada' : 'Equipar'} ${name}">${figure(itemId)}${qty > 1 ? qtyBadge(qty) : ''}</button>`;
     };
-    const useBtn = (item, qty = item.qty, extra = '', alwaysBadge = false) => `<button type="button" class="packbag-qg-item use${extra}" data-packbag-use="${item.id}" data-packbag-item="${item.id}" aria-label="Usar ${item.name}">${figure(item.id)}${alwaysBadge || qty > 1 ? qtyBadge(qty, alwaysBadge) : ''}</button>`;
+    const useBtn = (item, qty = item.qty, extra = '', alwaysBadge = false, pressed = null, label = null) => `<button type="button" class="packbag-qg-item use${extra}${pressed ? ' equipped' : ''}" data-packbag-use="${item.id}" data-packbag-item="${item.id}"${pressed === null ? '' : ` aria-pressed="${!!pressed}"`} aria-label="${label ?? `Usar ${item.name}`}">${figure(item.id)}${alwaysBadge || qty > 1 ? qtyBadge(qty, alwaysBadge) : ''}</button>`;
     const rows = [];
     for (let i = 0; i < view.spaces; i += 1) {
       const item = items[i];
       if (!item) { rows.push('<div class="packbag-qg-item empty" aria-hidden="true"></div>'); continue; }
       if (PACKBAG_QG_WEAPONS[item.id]) rows.push(weaponBtn(item.id, item.name, item.qty));
-      else {
-        const actualQty = item.id === 'granada' ? (player?.inventory?.frag ?? item.qty)
-          : item.id === 'mina' ? (player?.inventory?.mine ?? item.qty) : item.qty;
+      else if (item.id === 'mina') {
+        // Mina: número restante + estado quando há mina do jogador no chão
+        // (armando/armada) — figura estática era o defeito (Lucas 2026-12-28).
+        const actualQty = player?.inventory?.mine ?? item.qty;
+        const own = (this.sim?.mines ?? []).filter((m) => m.owner === player?.id);
+        const armed = own.filter((m) => m.armed).length;
+        const label = own.length
+          ? `Mina Terrestre — ${armed} armada(s) no chão${own.length > armed ? `, ${own.length - armed} armando` : ''}; restam ${actualQty}. Tocar planta outra`
+          : `Plantar Mina Terrestre — restam ${actualQty}`;
+        rows.push(useBtn(item, actualQty, '', true, own.length > 0, label));
+      } else {
+        const actualQty = item.id === 'granada' ? (player?.inventory?.frag ?? item.qty) : item.qty;
         rows.push(useBtn(item, actualQty, '', true)); // explosivo mostra número limitado
       }
     }
@@ -1294,6 +1305,13 @@ export class HUD {
       coldre.innerHTML = PACKBAG_HOLSTER.map((item) => {
         if (PACKBAG_QG_WEAPONS[item.id]) return weaponBtn(item.id, item.name, 1, ' innate');
         if (item.id === 'lanterna') return `<button type="button" class="packbag-qg-item use innate flashlight-btn${this.flashlightOn ? ' on' : ''}" id="flashlightBtn" data-packbag-item="lanterna" aria-pressed="${!!this.flashlightOn}" aria-label="Lanterna">${figure('lanterna')}</button>`;
+        if (item.id === 'agua' || item.id === 'racao') {
+          // Cantil/ração selecionáveis (Lucas 2026-12-28): borda amarela
+          // (classe equipped já estilizada) + aria-pressed no selecionado.
+          const on = player?.packbagSelected === item.id;
+          const label = on ? `${item.name} selecionado` : `Selecionar ${item.name}`;
+          return useBtn(item, 1, ' innate', false, on, label);
+        }
         if (item.id === 'mascara-gas') {
           const on = !!(player?.gasMaskEquipped || player?.zuGasMask);
           return `<button type="button" class="packbag-qg-item use innate${on ? ' equipped' : ''}" data-packbag-use="mascara-gas" data-packbag-item="mascara-gas" aria-pressed="${on}" aria-label="${on ? 'Retirar' : 'Equipar'} Máscara de Gás">${figure('mascara-gas')}</button>`;
