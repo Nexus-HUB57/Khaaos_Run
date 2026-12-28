@@ -25,13 +25,18 @@ test('botões touch: família SVG única, sem emoji infantilizado (fogo mantido)
   }
   // Tiro aprovado pelo Lucas fica exatamente como estava.
   assert.match(touch, /data-key="fire"[^>]*><span class="ticon">🔥<\/span>/);
-  // Cada botão (essenciais + Packbag) carrega um ícone SVG próprio.
+  // Botões do anel carregam ícone SVG próprio. A Packbag saiu do
+  // HTML estático: Lucas 2026-12-27 mandou tudo em figuras, sem
+  // escrita e sem ícones — figuras renderizadas pelo HUD.
   const botoes = [...touch.matchAll(/<button class="tbtn[^"]*"[^>]*>(.*?)<\/button>/g)];
-  assert.ok(botoes.length >= 15, `botões encontrados: ${botoes.length}`); // 7 do anel (vista entrou 19:44) + Packbag
+  assert.ok(botoes.length >= 7, `botões encontrados: ${botoes.length}`); // anel de combate
   for (const [, inner] of botoes) {
     if (inner.includes('🔥')) continue; // só o fogo aprovado fica emoji
     assert.match(inner, /<svg class="kr-icon"/, `botão sem ícone SVG: ${inner.slice(0, 80)}`);
   }
+  assert.match(hud, /packbag-qg-img/, 'Packbag em figuras reais');
+  assert.doesNotMatch(hud.slice(hud.indexOf('renderPackbagQg')), /kr-icon|🔦/,
+    'Packbag sem ícone nem emoji, só figura');
   // Postura: 3 silhuetas próprias (em pé/agachado/deitado), trocadas pelo HUD.
   for (const posture of ['stand', 'crouch', 'prone']) {
     assert.match(html, new RegExp(`data-posture-icon="${posture}"`));

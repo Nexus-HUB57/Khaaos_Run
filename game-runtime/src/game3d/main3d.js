@@ -211,6 +211,7 @@ export class Game3D {
     this.hud.onPostureTap = () => this.tapPosture();
     this.hud.onWeaponTap = () => this.tapWeaponPanel();
     this.hud.onPackbagWeaponTap = (weaponId) => this.equipPackbagWeapon(weaponId);
+    this.hud.onPackbagItemTap = (itemId) => this.usePackbagItem(itemId);
     this.hud.onFlashlightTap = () => this.toggleFlashlight(); // lanterna do Packbag
     this.hud.setPostureUI(this.postureButton.posture);
     this.hud.setViewUI?.(this.viewMode); // botão 1ª pessoa legível desde o boot
@@ -916,6 +917,7 @@ export class Game3D {
       if (k === '2') this.sim.switchSlot(2);
       if (k === '3') this.sim.switchSlot(3);
       if (k === '4') this.sim.switchSlot(4);
+      if (k === '5') this.sim.switchSlot(5);
       if (k === 'escape') { if (this.pointerLocked) document.exitPointerLock(); this.hud?.closeMap(); } // F40 — Esc fecha o mapa
     });
     document.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
@@ -949,11 +951,25 @@ export class Game3D {
   // Toque numa arma da Packbag (incl. faca do coldre): equipa na sim
   // (online agenda p/ a sala autoritativa) e o HUD lê a arma nova.
   equipPackbagWeapon(weaponId) {
+    const online = !!this.sim.online;
     const ok = this.sim.equipWeapon?.(weaponId);
     if (!ok) { this.hud?.feed('ARMA', 'Não foi possível equipar agora', ''); return false; }
-    this.hud?.feed('ARMA', `${weaponId === 'faca' ? 'Faca Nível 1' : 'Arma da Packbag'} equipada`, '');
-    this.audio?.ui?.();
+    // Online: equipWeapon só agenda input.equip. A sala confirma pelo evento.
+    if (!online) {
+      const names = { faca: 'Faca Nível 1', kravmaga: 'Kravmaga — habilidade nata', g19: 'Pistola 9MM', m4: 'Rifle de Assalto', shotgun: 'Escopeta de Trincheira' };
+      this.hud?.feed('ARMA', `${names[weaponId] || 'Arma da Packbag'} equipada`, '');
+      this.audio?.ui?.();
+    }
     return true;
+  }
+
+  usePackbagItem(itemId) {
+    if (itemId === 'reload') { this.input.reload = true; this.hud?.feed('PACKBAG', 'Recarregando', 'good'); return true; }
+    const ok = this.sim.usePackbagItem?.(itemId);
+    const names = { kit: 'Kit de Primeiros Socorros', bandagem: 'Bandagem de Campo', adrenalina: 'Adrenalina', agua: 'Água', racao: 'Ração de Campanha', energetico: 'Energético', 'mascara-gas': 'Máscara de Gás', granada: 'Granada', gloo: 'Muro de Proteção' };
+    this.hud?.feed('PACKBAG', ok ? `${names[itemId] || 'Item'} usado` : `${names[itemId] || 'Item'} sem uso agora`, ok ? 'good' : '');
+    if (ok) this.audio?.ui?.();
+    return !!ok;
   }
 
   tapWeaponPanel() {
@@ -1233,14 +1249,31 @@ export class Game3D {
   // seleção salva ao entrar na partida, não só no construtor — senão o
   // rifle salvo nunca entra nos slots (war-i-ui-e2e #673, Lucas G100).
   // applyPackbagLoadout é idempotente (consumíveis não duplicam).
-  applyPackbagLoadoutFromStorage() {
-    try { this.sim.applyPackbagLoadout(packbagQgLoadout(JSON.parse(localStorage.getItem(PACKBAG_QG_KEY) || 'null'))); } catch { this.sim.applyPackbagLoadout([]); }
+  applyPackbagLoadoutFromStorage(countRing = false) {
+    // Colete/capacete atualizam a cada Ring e não se perdem (Lucas
+    // 2026-12-27): contador local do aparelho; online a sala segue
+    // autoritativa no nível inicial até existir progressão no servidor.
+    let ringNumber = 1;
+    try {
+      const saved = JSON.parse(localStorage.getItem('KR_PACKBAG_GEAR_V1') || 'null');
+      ringNumber = Math.max(1, Math.floor(Number(saved?.ring) || 1));
+      if (countRing) {
+        ringNumber += saved?.ring ? 1 : 0;
+        localStorage.setItem('KR_PACKBAG_GEAR_V1', JSON.stringify({ ring: ringNumber }));
+      }
+    } catch { /* storage privado: Ring 1, nível 1 */ }
+    try {
+      this.sim.applyPackbagLoadout(
+        packbagQgLoadout(JSON.parse(localStorage.getItem(PACKBAG_QG_KEY) || 'null')),
+        { ringNumber },
+      );
+    } catch { this.sim.applyPackbagLoadout([], { ringNumber }); }
   }
 
   startMatch(entry) {
     this.marshalVoice.reset();
     this.audio.init(); this.audio.resume();
-    this.applyPackbagLoadoutFromStorage();
+    this.applyPackbagLoadoutFromStorage(true);
     this.sim.start(entry);
     this.#removeAvatarShowcase(); // Fase 56 — vitrine de rigs sai quando a partida começa
     this.damageNumbers?.clear(); // Fase 27 — partida nova, tela limpa
@@ -2906,6 +2939,7 @@ export class Game3D {
       ability: !trainStunned && !onboard && (this.abilityPending || abilityTouchPressed), // Fase 8 — online autoritativa
       slot: this.pendingSlot ?? 0,
       equip: this.pendingEquip ?? null,
+      useItem: this.pendingUseItem ?? null,
     };
     // consome one-shots
     this.input.reload = false; this.input.interact = false; this.input.medkit = false;
@@ -2914,6 +2948,7 @@ export class Game3D {
     this.abilityPending = false;
     this.pendingSlot = 0;
     this.pendingEquip = null;
+    this.pendingUseItem = null;
     return input;
   }
 
@@ -3206,7 +3241,14 @@ export class Game3D {
         }
         case 'reload': this.audio.reload(); break;
         case 'reloaded': break;
-        case 'weaponSwitch': break;
+        case 'weaponSwitch':
+          const names = { faca: 'Faca Nível 1', kravmaga: 'Kravmaga — habilidade nata', g19: 'Pistola 9MM', m4: 'Rifle de Assalto', shotgun: 'Escopeta de Trincheira' };
+          this.hud?.feed('ARMA', `${names[e.weapon] || 'Arma'} equipada`, 'good');
+          this.audio?.ui?.();
+          break;
+        case 'equipRejected':
+          this.hud?.feed('ARMA', 'A sala recusou essa arma do loadout.', 'bad');
+          break;
         case 'medkit': this.hud.feed('OFICINA', 'Kit médico aplicado. +30 VL.', 'good'); break;
         case 'eat': this.hud.feed('VITALIDADE', `Alimento consumido. Fome ${Math.round(e.hunger)} · ${e.food} restante(s).`, 'good'); break;
         case 'drink': this.hud.feed('VITALIDADE', `Água bebida. Sede ${Math.round(e.thirst)} · ${e.water} restante(s).`, 'good'); break;

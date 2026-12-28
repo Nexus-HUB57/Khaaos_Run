@@ -1,0 +1,58 @@
+# Android mobile contracts: static and deterministic checks only; no UE cook or device test.
+name: Android mobile contracts (engine-less)
+
+on:
+  pull_request:
+    paths:
+      - 'Unreal/KhaaosRun/**'
+      - 'tests/mobile/**'
+      - 'scripts/build/mobile-*'
+      - 'scripts/build/audit_mobile_environment_assets.py'
+      - '.github/workflows/android-mobile-engine-less.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'Unreal/KhaaosRun/**'
+      - 'tests/mobile/**'
+      - 'scripts/build/mobile-*'
+      - 'scripts/build/audit_mobile_environment_assets.py'
+      - '.github/workflows/android-mobile-engine-less.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: android-mobile-engine-less-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  android-mobile-contracts:
+    name: Mobile config and deterministic network contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+      - name: Verify mobile rendering, touch and Android/iOS configuration
+        run: node scripts/build/mobile-render-touch-selftest.mjs
+      - name: Verify mobile foliage profile contract
+        run: node scripts/build/mobile-foliage-profile-selftest.mjs
+      - name: Run deterministic mobile fire/network chaos test
+        run: bash scripts/build/mobile-netcode-chaos-selftest.sh
+      - name: Test mobile environment asset auditor
+        run: python3 scripts/build/audit_mobile_environment_assets.py --self-test
+      - name: Report source-asset gate without claiming a cook
+        run: |
+          python3 scripts/build/audit_mobile_environment_assets.py --output "$RUNNER_TEMP/mobile-environment-audit.json"
+          python3 - "$RUNNER_TEMP/mobile-environment-audit.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+          report = json.loads(Path(sys.argv[1]).read_text())
+          missing = ', '.join(report['missing_source_categories']) or 'none'
+          print(f"Asset audit: {report['overall_status']}; native Unreal assets={report['native_unreal_asset_count']}; missing source categories={missing}")
+          print(f"Cook performed={report['cook_performed']}; device FPS measured={report['device_fps_measured']}")
+          if report['overall_status'].startswith('BLOCKED'):
+              print('::warning::Source assets/maps are missing; this hosted workflow is not an Android cook, APK, emulator, or FPS gate.')
+          PY

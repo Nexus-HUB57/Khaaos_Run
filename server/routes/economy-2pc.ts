@@ -22,6 +22,7 @@
 //   abort   → { aborted: boolean, ... }    (HTTP 2xx = sucesso)
 
 import type { Express, Request, RequestHandler } from "express";
+import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { isAuthenticated } from "../replit_integrations/auth/replitAuth";
 import {
@@ -33,6 +34,13 @@ import {
 } from "../game/economy2pcService";
 
 const NODE_SECRET_ENV = "ECONOMY_2PC_NODE_SECRET";
+
+function matchesNodeSecret(provided: string | undefined, expected: string | undefined): boolean {
+  if (!provided || !expected) return false;
+  const suppliedBytes = Buffer.from(provided);
+  const expectedBytes = Buffer.from(expected);
+  return suppliedBytes.length === expectedBytes.length && timingSafeEqual(suppliedBytes, expectedBytes);
+}
 
 export const prepareSchema = z.object({
   // Contrato UE5 (KhaaosEconomyBridge2PC.cpp): transactionId, idempotencyKey,
@@ -81,9 +89,9 @@ export function resolve2PCActor(req: Request): TwoPCActor | { error: { status: n
     : 0;
   const syntheticActorId = `ue5-player-${playerId}`;
 
+  const nodeAuthenticated = matchesNodeSecret(req.get("x-2pc-node-secret"), nodeSecret);
   if (nodeSecret) {
-    const provided = req.get("x-2pc-node-secret");
-    if (provided !== nodeSecret && typeof sessionClaims?.sub !== "string") {
+    if (!nodeAuthenticated && typeof sessionClaims?.sub !== "string") {
       return {
         error: {
           status: 401,
@@ -94,7 +102,7 @@ export function resolve2PCActor(req: Request): TwoPCActor | { error: { status: n
   }
 
   // 1) Nó confiável pode atuar em nome de um userId textual.
-  if (nodeSecret && req.get("x-2pc-node-secret") === nodeSecret) {
+  if (nodeAuthenticated) {
     if (typeof body.userId === "string" && body.userId.trim()) {
       return { actorId: body.userId.trim().slice(0, 128), trusted: true };
     }
@@ -124,7 +132,7 @@ export function resolve2PCActor(req: Request): TwoPCActor | { error: { status: n
 
 const authenticate2PCSessionWhenPresent: RequestHandler = (req, res, next) => {
   const nodeSecret = process.env[NODE_SECRET_ENV];
-  if (nodeSecret && req.get("x-2pc-node-secret") === nodeSecret) return next();
+  if (matchesNodeSecret(req.get("x-2pc-node-secret"), nodeSecret)) return next();
 
   const hasSession = Boolean(req.user)
     || (typeof req.isAuthenticated === "function" && req.isAuthenticated());

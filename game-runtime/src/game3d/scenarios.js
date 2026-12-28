@@ -111,6 +111,14 @@ export const SCENARIOS = Object.freeze({
     // Fase 12.2: centro do fecho escala com o mundo (100,95) → (224,212),
     // centro do distrito Templo Antigo ampliado (Docs/Fase12_Escala_5x.md §6.3).
     ringFinal: Object.freeze({ x: 224, z: 212, name: 'Templo Antigo' }),
+    // Priadus A1 (2026-12-28, referência de qualidade CIGKV Onda 1/A1): o mundo
+    // era o ÚNICO dos 5 sem sunDir — o sol caía no padrão histórico (-.55, .18,
+    // -.82, ~11°) sem direção canônica própria. Sol frio e BAIXO de dossel
+    // (canônico Fase 4a): ~16° de WNW — feixes rasantes atravessam a copa e
+    // riscam o pântano com sombras longas de mangue/templo. Distinto do fim de
+    // tarde dourado do CIGKV (22°) — a assinatura de luz de cada mundo fica
+    // única no teste cego (Fase 10 do roadmap).
+    sunDir: { x: -0.78, y: 0.28, z: -0.55 },
     groundTint: '#46543e', // PRIADUS REALISMO: musgo fundo de selva (pastel #86a58e lia Roblox no IBL/minimapa)
     // Fase 2 (P1) — neblina visível: o fog azul-marinho quase preto
     // (#2a2f45) deixava Priadus ilegível — em 1ª pessoa a tela ficava
@@ -171,7 +179,7 @@ export const SCENARIOS = Object.freeze({
     id: 'Arukheea',
     label: 'Arukheea — A Ilha dos Gritos Calados',
     shortLabel: 'ARUKHEEA / W4',
-    mapLabel: 'Ilha dos Gritos Calados', // F42 — README: "Ilha dos Gritos Calados" (antes: 'Ilha GriCa')
+    mapLabel: 'Ilha dos Gritos Calados', // F42 — README: "Ilha dos Gritos Calados" (antes: typo 'Ilha GriCa')
     // Desembarque naval do Zu (zu_landing_v1, Lucas 2026-12-26): Arukheea
     // aposenta caminhões e ponte — frota de 10 lanchas × 10 Zheers
     // encalhando na praia em leque, rampa de proa baixando. Ckesalth

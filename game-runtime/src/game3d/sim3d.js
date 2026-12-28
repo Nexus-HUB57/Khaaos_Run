@@ -45,14 +45,15 @@ import {
   actorFaunaProfile, faunaDangers, faunaAttractors,
 } from './faunaGameplay3d.js';
 import { floraCoverSpots, floraCoverIndex } from './naturePlan.js'; // flora funcional: cobertura do prefixo Low
+import { PACKBAG_MEDICINE, PACKBAG_STARTING_AMMO, PACKBAG_ENERGETICO_RECOVERY, packbagGearLevelForRing, packbagMedicineHeal, packbagOccupiesSpace } from './packbagRules3d.js';
 // Sistema de combate (design aprovado): envelopes por arma, zonas ×2,5/×1/×0,7
 // e colete % só no corpo — SSOT pura em combat3d.js, consumida aqui (offline),
 // pela sala online (room3d.js) e pelo áudio (audibleRange).
 import {
   COMBAT_ENVELOPES, ZONE_MULT, VEST_REDUCTION, HEADSHOT_MULT,
-  vestReductionFor, applyVest, bulletDamageFor, audibleRangeFor,
+  vestReductionFor, helmetReductionFor, applyVest, applyGearProtection, bulletDamageFor, audibleRangeFor,
 } from './combat3d.js';
-export { COMBAT_ENVELOPES, ZONE_MULT, VEST_REDUCTION, HEADSHOT_MULT, vestReductionFor, applyVest, audibleRangeFor };
+export { COMBAT_ENVELOPES, ZONE_MULT, VEST_REDUCTION, HEADSHOT_MULT, vestReductionFor, helmetReductionFor, applyVest, applyGearProtection, audibleRangeFor };
 
 export const WORLD = { size: 400, ring: { x: 0, z: 0, radius: 170 }, gravity: -22, jumpVel: 7.4 }; // Fase 12 — defaults da escala 1×; por mundo: layout.size (clamp) e arenaRingStartFor (anel inicial)
 export const PLAYER_R = 0.45, PLAYER_H = 1.8, HEAD_Y = 1.5, LIMBS_Y = 0.75; // zonas: cabeça >1,5 · corpo 0,75–1,5 · membros <0,75
@@ -182,7 +183,7 @@ for (const [id, w] of Object.entries(WEAPONS)) {
 export function bulletDamage(weaponId, distance, zone = 'body', opts = {}) {
   return bulletDamageFor(WEAPONS3D[weaponId], distance, zone, opts);
 }
-export const AMMO_CAP = { '9MM': 120, '5.56': 150, '7.62': 120, '.338': 25, CELL: 60, SHELL: 32 }; // F28: 7.62 (AR-47) · F36: SHELL (SG-12)
+export const AMMO_CAP = { '9MM': 120, '5.56': 150, '7.62': 120, '.338': 25, CELL: 60, SHELL: 100 }; // F28: 7.62 (AR-47) · F36: SHELL (SG-12)
 
 // Rastejar voluntário (deitado): fração da velocidade base. Abaixo do
 // agachado (0.58) e do rastejo DBNO (0.42 é nocaute; aqui o corpo está
@@ -1233,7 +1234,7 @@ export class KhaaosSim3D {
       life: 100, armor: 35, xp: 0, krc: 250, kills: 0, speed: 5.2, weapon: 'g19', weaponSkin: null,
       // Combate: nasce de colete L1 (−25% corpo) — os 35 de armor são a
       // durabilidade VD do colete (feedback/reparo), não pool de soak.
-      gear: { vest: 1, helmet: 0, pack: 0 }, // Fase 28 — níveis visíveis de capacete/colete/mochila
+      gear: { vest: 1, helmet: 1, pack: 0 }, // Lucas: colete/capacete nível 1, 25% cada um
       knocked: false, knockT: 0, reviveProgress: 0, downedCount: 0, lastReviveTick: -1, squad: null,
       operativeId: 'OP_MALE_VANGUARD',
       temporaryArmor: 0,
@@ -1243,8 +1244,8 @@ export class KhaaosSim3D {
       // Fase 32 — raridade por anexo (gasto→dourado) viaja em paralelo
       weaponAttachments: [], attachmentRarities: [], attachmentBag: [], attachmentBagRarities: [],
       mythicKills: 0, mythicStage: 0, attachStats: attachmentStats([]),
-      inventory: { metal: 0, wood: 0, components: 0, medkit: 1, food: 2, water: 2, fuel: 0, frag: 1, gloo: 1, ammo: { '9MM': 45 } },
-      slots: { 1: 'g19', 3: 'faca' }, activeSlot: 1, extracted: 0, zexChannel: null, interactLatch: false, alive: true, onGround: true, moving: false, sprinting: false, ads: false,
+      inventory: { metal: 0, wood: 0, components: 0, medkit: 1, bandage: 1, adrenaline: 1, energy: 0, mine: 0, food: 2, water: 2, fuel: 0, frag: 1, gloo: 1, ammo: { ...PACKBAG_STARTING_AMMO } }, gasMaskEquipped: false,
+      slots: { 1: 'g19', 3: 'faca', 5: 'kravmaga' }, activeSlot: 1, extracted: 0, zexChannel: null, interactLatch: false, alive: true, onGround: true, moving: false, sprinting: false, ads: false,
       stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0,      dropPhase: null, dropTarget: null,
       // Vitalidade — fome + sede (parity UKhaaosVitalityComponent)
       hunger: HUNGER.MAX, hungerTier: 'ok', eatCd: 0,
@@ -1438,8 +1439,9 @@ export class KhaaosSim3D {
     p.armor = entry === 'belt' ? 60 : 18;
     // Combate: kit de entrada = colete (belt L2 −40% corpo / rush L1 −25%);
     // nunca rebaixa um colete já equipado (insígnia OCE nasce L2).
-    p.gear = p.gear ?? { vest: 0, helmet: 0, pack: 0 };
+    p.gear = p.gear ?? { vest: 1, helmet: 1, pack: 0 };
     p.gear.vest = Math.max(p.gear.vest ?? 0, entry === 'belt' ? 2 : 1);
+    p.gear.helmet = Math.max(p.gear.helmet ?? 0, 1); // nível 1 protege 25% na cabeça
     p.speed = entry === 'belt' ? 5.2 : 6.1;
     // Zu de entrada: os operativos já estão no spawn autoritativo de solo.
     // O relógio compartilhado serve apenas para a apresentação do portal.
@@ -2524,7 +2526,7 @@ export class KhaaosSim3D {
     if (this.#combatLocked()) return false; // protocolo 15 s: sem corpo-a-corpo
     if (a.cooldown > 0) return false;
     a.cooldown = 1 / w.fireRate;
-    const reach = 2.4;
+    const reach = w.range || 2.4;
     let hitFlesh = false;
     for (const b of this.bots) {
       if (!b.alive) continue;
@@ -2847,8 +2849,8 @@ export class KhaaosSim3D {
     // membros sem proteção; capacete não reduz headshot nesta frente —
     // pendência registrada). Ambiental fura o colete. O absorvido desgasta
     // a durabilidade VD (armor) como feedback; proteção é o nível.
-    if (kind === 'body' || kind === 'flesh' || kind === 'melee' || kind === 'explosion') {
-      const v = applyVest(dmg, bot.gear?.vest ?? 0, head ? 'head' : 'body');
+    if (kind === 'body' || kind === 'flesh' || kind === 'headshot' || kind === 'melee' || kind === 'explosion') {
+      const v = applyGearProtection(dmg, bot.gear ?? {}, head ? 'head' : 'body');
       bot.armor = Math.max(0, (bot.armor ?? 0) - v.absorbed);
       dmg = v.dmg;
     }
@@ -2916,8 +2918,8 @@ export class KhaaosSim3D {
     // Combate: colete % só no corpo (bala no corpo/melee/explosão); cabeça,
     // membros, ring e mantos ambientais (ácido/tsunami/esporos/fumaça/Zu)
     // furam o colete — valores ambientais exatos pinados em teste seguem.
-    if (kind === 'body' || kind === 'melee' || kind === 'explosion') {
-      const v = applyVest(dmg, p.gear?.vest ?? 0, 'body');
+    if (kind === 'body' || kind === 'headshot' || kind === 'melee' || kind === 'explosion') {
+      const v = applyGearProtection(dmg, p.gear ?? {}, kind === 'headshot' ? 'head' : 'body');
       p.armor = Math.max(0, (p.armor ?? 0) - v.absorbed);
       dmg = v.dmg;
     }
@@ -3040,18 +3042,18 @@ export class KhaaosSim3D {
         by: a.name ?? a.id, target: target.id, targetName: target.name ?? target.id,
         life: target.life, isSelf: target === a, item: 'medkit',
       });
-    } else target.life = Math.min(100, target.life + 30);
+    } else target.life = Math.min(100, target.life + packbagMedicineHeal('kit', 100)); // Primeiros Socorros: 100%
     this.emit('medkit', { life: a.life, targetId: target.id, targetLife: target.life, isSelf: target === a });
   }
   /** Consome 1 ration / carne do inventário (input.eat). */
   #useFood(a) {
-    const result = eatFood(a);
+    const result = eatFood(a, { infinite: a.id === 'player' });
     if (!result.ok) return;
     this.emit('eat', { hunger: result.hunger, restored: result.restored, food: a.inventory.food ?? 0 });
   }
   /** Consome 1 cantil / água de Safe Pack (input.drink). */
   #useWater(a) {
-    const result = drinkWater(a);
+    const result = drinkWater(a, { infinite: a.id === 'player' });
     if (!result.ok) return;
     this.emit('drink', { thirst: result.thirst, restored: result.restored, water: a.inventory.water ?? 0 });
   }
@@ -3314,28 +3316,43 @@ export class KhaaosSim3D {
   // Loadout do QG consumido na partida (Lucas fulltime 2026-12-25):
   // PackBack salva vira slots reais ao nascer — pistola 1, arma longa 2,
   // faca do coldre 3, segunda arma longa 4. Consumíveis somam inventário.
-  applyPackbagLoadout(items = []) {
+  applyPackbagLoadout(items = [], opts = {}) {
     const a = this.player; if (!a) return false;
     const map = { pistola: 'g19', rifle: 'm4', escopeta: 'shotgun' };
-    const inv = { kit: 'medkit', bandagem: 'bandage', adrenalina: 'adrenaline', agua: 'water', racao: 'food', energetico: 'energy' };
-    a.slots = { 1: 'g19', 3: 'faca' }; a.packbagGranted = {};
-    // Idempotente: reler a PackBack no startMatch (montada no QG depois
-    // do boot) não duplica consumíveis — desfaz a concessão anterior.
+    const inv = { granada: 'frag', mina: 'mine' }; // só explosivos dos espaços
+    a.slots = { 1: 'g19', 3: 'faca', 5: 'kravmaga' }; a.packbagGranted = {};
     for (const [key, qty] of Object.entries(a.packbagConsumables ?? {})) {
       a.inventory[key] = Math.max(0, (a.inventory[key] || 0) - qty);
     }
     a.packbagConsumables = {};
     let longSlot = 2;
-    for (const entry of Array.isArray(items) ? items.slice(0, 5) : []) {
+    for (const entry of Array.isArray(items) ? items : []) {
+      if (!packbagOccupiesSpace(entry?.id)) continue; // constante não ocupa nem duplica
       const qty = Math.max(1, Math.min(99, Math.floor(Number(entry?.qty) || 1)));
-      if (map[entry?.id] && entry.id !== 'pistola') { a.slots[longSlot] = map[entry.id]; longSlot = 4; }
-      if (inv[entry?.id]) {
+      if (map[entry.id] && entry.id !== 'pistola') { a.slots[longSlot] = map[entry.id]; longSlot = 4; }
+      if (inv[entry.id]) {
         a.inventory[inv[entry.id]] = (a.inventory[inv[entry.id]] || 0) + qty;
         a.packbagConsumables[inv[entry.id]] = (a.packbagConsumables[inv[entry.id]] || 0) + qty;
       }
-      const wid = map[entry?.id]; const w = wid && WEAPONS3D[wid];
-      if (w && w.ammo !== 'none' && !a.packbagGranted[wid]) { a.inventory.ammo[w.ammo] = Math.max(a.inventory.ammo[w.ammo] || 0, w.magazine * 2); a.packbagGranted[wid] = true; }
+      const wid = map[entry.id]; const w = wid && WEAPONS3D[wid];
+      if (w && w.ammo !== 'none') a.packbagGranted[wid] = true;
     }
+    // Constantes (Lucas 2026-12-27): 3 kits de medicamentos iniciais
+    // (Primeiros Socorros 100%, bandagem 50%, adrenalina 25%), energético
+    // como água (infinito, recupera 200), muro 1/Ring, 100 munições de
+    // cada arma nível 1, máscara sempre no coldre e colete/capacete
+    // atualizando a cada Ring sem se perder.
+    for (const med of Object.values(PACKBAG_MEDICINE)) a.inventory[med.inventoryKey] = med.start;
+    a.inventory.gloo = 1;
+    for (const [ammoId, qty] of Object.entries(PACKBAG_STARTING_AMMO)) {
+      a.inventory.ammo[ammoId] = Math.max(a.inventory.ammo[ammoId] || 0, qty);
+    }
+    a.gear = a.gear ?? { vest: 1, helmet: 1, pack: 0 };
+    const ringNumber = opts.ringNumber ?? a.packbagRingNumber ?? 1;
+    a.packbagRingNumber = Math.max(1, Math.floor(Number(ringNumber) || 1));
+    a.gear.vest = packbagGearLevelForRing(a.packbagRingNumber, 'vest', a.gear.vest);
+    a.gear.helmet = packbagGearLevelForRing(a.packbagRingNumber, 'helmet', a.gear.helmet);
+    a.gasMaskEquipped = !!a.gasMaskEquipped;
     a.activeSlot = 1; a.weapon = 'g19'; a.ammoMag = WEAPONS3D.g19.magazine;
     return { ...a.slots };
   }
@@ -3346,10 +3363,10 @@ export class KhaaosSim3D {
     if (a.weapon === weaponId) return true;
     a.packbagGranted ??= {};
     if (w.ammo !== 'none' && !a.packbagGranted[weaponId] && !(a.inventory.ammo[w.ammo] > 0)) {
-      a.inventory.ammo[w.ammo] = w.magazine * 2;
+      a.inventory.ammo[w.ammo] = Math.max(a.inventory.ammo[w.ammo] || 0, 100); // 100 por arma nível 1
       a.packbagGranted[weaponId] = true;
     }
-    let slot = [1, 2, 3, 4].find((s) => a.slots[s] === weaponId);
+    let slot = [1, 2, 3, 4, 5].find((s) => a.slots[s] === weaponId);
     if (!slot) slot = [2, 4, 1].find((s) => !a.slots[s]);
     if (!slot) { slot = a.activeSlot === 1 ? 2 : 1; }
     a.slots[slot] = weaponId;
@@ -3384,6 +3401,46 @@ export class KhaaosSim3D {
     a.reloadT = 0;
     this.emit('weaponSwitch', { weapon: a.weapon });
     return true;
+  }
+
+  // Toque num consumível da Packbag usa o item de verdade (Lucas
+  // 2026-12-27): figura sem ação é enfeite. Retorna false sem consumir
+  // quando não há estoque ou o efeito não se aplica agora.
+  usePackbagItem(itemId) {
+    const a = this.player;
+    if (!a?.alive) return false;
+    const before = { ...a.inventory };
+    if (itemId === 'mascara-gas') {
+      a.gasMaskEquipped = !a.gasMaskEquipped; a.zuGasMask = a.gasMaskEquipped;
+      this.emit('packbagUse', { item: itemId, equipped: a.gasMaskEquipped });
+      return true;
+    }
+    if (itemId === 'granada') { const beforeFrag = a.inventory.frag ?? 0; this.#throwFrag(a); return (a.inventory.frag ?? 0) < beforeFrag; }
+    if (itemId === 'gloo') { const beforeGloo = a.inventory.gloo ?? 0; this.#deployGloo(a); return (a.inventory.gloo ?? 0) < beforeGloo; }
+    if (itemId === 'kit') this.#useMedkit(a);
+    else if (itemId === 'racao') { const h = a.hunger; this.#useFood(a); return a.hunger > h; }
+    else if (itemId === 'agua') { const t = a.thirst; this.#useWater(a); return a.thirst > t; }
+    else if (itemId === 'bandagem') {
+      if ((a.inventory.bandage ?? 0) <= 0 || a.life >= 100) return false;
+      a.inventory.bandage--; a.life = Math.min(100, a.life + packbagMedicineHeal('bandagem', 100)); // 50%
+      this.emit('packbagUse', { item: itemId, life: a.life, left: a.inventory.bandage });
+      return true;
+    } else if (itemId === 'adrenalina') {
+      // Kit de medicamentos: recupera 25% da Vitallity, número limitado.
+      if ((a.inventory.adrenaline ?? 0) <= 0 || a.life >= 100) return false;
+      a.inventory.adrenaline--; a.life = Math.min(100, a.life + packbagMedicineHeal('adrenalina', 100));
+      this.emit('packbagUse', { item: itemId, life: a.life, left: a.inventory.adrenaline });
+      return true;
+    } else if (itemId === 'energetico') {
+      // Como água: constante/infinito, recupera 200 de fôlego até o teto.
+      if ((a.stamina ?? 100) >= 100) return false;
+      a.stamina = Math.min(100, (a.stamina ?? 0) + PACKBAG_ENERGETICO_RECOVERY);
+      this.emit('packbagUse', { item: itemId, stamina: a.stamina, recovered: PACKBAG_ENERGETICO_RECOVERY });
+      return true;
+    } else return false;
+    const used = Object.keys(before).some((k) => typeof before[k] === 'number' && a.inventory[k] < before[k]);
+    if (used) this.emit('packbagUse', { item: itemId, life: a.life });
+    return used;
   }
 
   // ---------- Fase 30/31 — anexos: helpers de estado ----------
