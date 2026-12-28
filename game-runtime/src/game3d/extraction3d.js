@@ -138,6 +138,33 @@ export function rescueCountdownWarningAt(remainingSeconds) {
   });
 }
 
+export const RESCUE_COUNTDOWN_ALERT = Object.freeze({
+  seconds: 3,
+  at30Text: 'Resgate fecha em 30 segundos',
+  at10Text: 'Resgate fecha em 10 segundos',
+});
+
+/**
+ * Pop-up textual da contagem final: pequeno e temporário (Lucas
+ * 2026-12-28, foto G100). Aparece só nos 3 s após cruzar 30 s e 10 s;
+ * o pulso vermelho e a sirene seguem pela janela inteira em
+ * rescueCountdownWarningAt. Informação constante fica no relógio do topo.
+ */
+export function rescueCountdownAlertAt(remainingSeconds) {
+  const remaining = Number(remainingSeconds);
+  if (!Number.isFinite(remaining) || remaining <= 0) return null;
+  const span = RESCUE_COUNTDOWN_ALERT.seconds;
+  if (remaining <= RESCUE_COUNTDOWN.sirenFromSeconds
+    && remaining > RESCUE_COUNTDOWN.sirenFromSeconds - span) {
+    return { id: 'rescue-final-10', text: RESCUE_COUNTDOWN_ALERT.at10Text };
+  }
+  if (remaining <= RESCUE_COUNTDOWN.flashFromSeconds
+    && remaining > RESCUE_COUNTDOWN.flashFromSeconds - span) {
+    return { id: 'rescue-final-30', text: RESCUE_COUNTDOWN_ALERT.at30Text };
+  }
+  return null;
+}
+
 export const RESCUE_ALERT = Object.freeze({
   firstText: 'Vá até o Ponto de Resgate',
   secondText: 'O Ponto de Resgate está marcado com KR no Mapa',
