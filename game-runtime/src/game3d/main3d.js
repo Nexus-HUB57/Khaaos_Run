@@ -30,6 +30,7 @@ import { FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, Fr
 import { loadGfxSettings, saveGfxSettings, effectiveBaseTier } from './gfxsettings.js'; // Fase 35 — settings KR_GFX_*
 import { HUD, shieldStatusText, shieldExpiredStatusText } from './hud3d.js';
 import { PACKBAG_QG_KEY, packbagQgLoadout } from './hud3d.js'; // PackBack QG → loadout
+import { LOOT_PERSIST_KEY, lootPersistFromPlayer } from './packbagRules3d.js'; // pilhagem até o GAME OVER (Lucas 2026-12-29)
 import { createPostFX } from './postfx3d.js';
 import { resolveQuality, qualityTier } from './quality3d.js';
 import { setTextureAnisotropy } from './textures3d.js'; // anisotropia por tier (orçamento low-end)
@@ -1284,9 +1285,27 @@ export class Game3D {
     try {
       this.sim.applyPackbagLoadout(
         packbagQgLoadout(JSON.parse(localStorage.getItem(PACKBAG_QG_KEY) || 'null')),
-        { ringNumber },
+        // Pilhagem persistente: o que foi pilhado volta por cima do QG
+        // até o GAME OVER apagar (Lucas, 2026-12-29).
+        { ringNumber, loot: JSON.parse(localStorage.getItem(LOOT_PERSIST_KEY) || 'null') },
       );
     } catch { this.sim.applyPackbagLoadout([], { ringNumber }); }
+  }
+
+  // Grava o estado pilhado no aparelho a cada coleta/uso: voltar ao
+  // War'I (ou fechar e reabrir) nunca reseta a pilhagem. Online a sala
+  // é a autoridade — o estado local não sobrescreve o servidor.
+  persistLootState() {
+    if (this.sim?.online) return false;
+    const state = lootPersistFromPlayer(this.sim?.player);
+    if (!state) return false;
+    try { localStorage.setItem(LOOT_PERSIST_KEY, JSON.stringify(state)); return true; }
+    catch { return false; }
+  }
+
+  // GAME OVER (morte/ficou para trás): só aqui a pilhagem se perde.
+  clearLootStateGameOver() {
+    try { localStorage.removeItem(LOOT_PERSIST_KEY); } catch { /* storage privado */ }
   }
 
   startMatch(entry) {
@@ -3262,6 +3281,7 @@ export class Game3D {
           }
           break;
         case 'loot':
+          this.persistLootState(); // pilhou = continua seu até o GAME OVER
           this.audio.pickup();
           // Fase 30 — anexo avulso tem leitura própria (peça técnica)
           if (e.kind === 'attachment') {
@@ -3271,6 +3291,7 @@ export class Game3D {
           }
           break;
         case 'gear': {
+          this.persistLootState();
           // Fase 28 — equipamento vira SILHUETA: aplica o nível novo no
           // operativo (jogador ou bot dono do evento via nome do gear).
           this.hud.feed('EQUIPAR', `${e.name ?? 'Equipamento'} equipado.`, 'good');
@@ -3476,6 +3497,7 @@ export class Game3D {
           else this.audio.fragThrow();
           break;
         case 'packbagUse': {
+          this.persistLootState(); // consumo/escolha também persiste
           // Online: a sala confirma seleção/uso do cantil/ração (offline o
           // feedback já saiu no toque, em usePackbagItem — sem duplicar).
           if (this.sim.online && e.selected && (e.item === 'agua' || e.item === 'racao')) {
@@ -3566,9 +3588,16 @@ export class Game3D {
         case 'actorExtracted':
           this.hud.feed('EXTRAÇÃO', `${e.name} foi retirado pelo drone.`, 'good');
           break;
-        case 'victory': this.#endMatch(true, e); break;
-        case 'matchEnd': this.#endMatch(false, { kills: p.kills, xp: p.xp, krc: p.krc, ...e, killer: this.killer ?? e.killer ?? null }); break;
-        case 'eliminated': this.enterSpectate(e); break;
+        case 'victory': this.persistLootState(); this.#endMatch(true, e); break;
+        case 'matchEnd': {
+          // Resgatado mantém a pilhagem; morto ou ficou para trás é
+          // GAME OVER e a pilhagem se perde (Lucas, 2026-12-29).
+          if (e.survived || p.extractedOut) this.persistLootState();
+          else this.clearLootStateGameOver();
+          this.#endMatch(false, { kills: p.kills, xp: p.xp, krc: p.krc, ...e, killer: this.killer ?? e.killer ?? null });
+          break;
+        }
+        case 'eliminated': this.clearLootStateGameOver(); this.enterSpectate(e); break;
       }
     }
   }
