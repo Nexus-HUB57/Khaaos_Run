@@ -8,7 +8,6 @@
 import * as THREE from 'three';
 import { KhaaosSim3D, WEAPONS3D, DEFAULT_INPUT, WORLD, GLOO, DBNO, DOOR, WINDOW, ZEX_CHANNEL_SECONDS, EXTRACT_XP, doorHpFor, windowPaneOnSegment } from './sim3d.js';
 import { doorMaterialOf } from './interiorsPlan.js'; // Fase 26 — material (metal/wood) p/ áudio por kind da estrutura
-import { buildScene, createRingWall, tsunamiSurge, applyGltfProps, applyNightness, tickVegetationWind, sunOffsetFor, shadowAnchorFor, applyShadowFrustum } from './world3d.js';
 import { nightnessFor } from './skyPhase.js';
 import { createOperative, createFirstPersonRig, createWeaponModel, animateOperative, attachWeapon, createLootMesh, createParachute, createFragMesh, createGlooMesh, poseFirstPersonHands, fitFirstPersonWeapon, SKIN_TONES, VEST_COLORS_FALLBACK } from './entities3d.js';
 import { resolveViewMode, VIEW_STORAGE_KEY } from './viewmode.js';
@@ -33,7 +32,6 @@ import { PACKBAG_QG_KEY, packbagQgLoadout } from './hud3d.js'; // PackBack QG �
 import { LOOT_PERSIST_KEY, lootPersistFromPlayer } from './packbagRules3d.js'; // pilhagem até o GAME OVER (Lucas 2026-12-29)
 import { createPostFX } from './postfx3d.js';
 import { resolveQuality, qualityTier } from './quality3d.js';
-import { setTextureAnisotropy } from './textures3d.js'; // anisotropia por tier (orçamento low-end)
 import operativeCatalog from '../../../Content/Avatars/avatar_catalog.json';
 import { officerCatalogEntries } from './officers.js';
 import { SCENARIOS, resolveScenario } from './scenarios.js';
@@ -80,10 +78,30 @@ const BOOT_OPERATIVE_OPTIONS = Object.freeze([...PLAYABLE_OPERATIVE_CATALOG, ...
 const SIM_DT = 1 / 30;
 const VEST_COLORS = VEST_COLORS_FALLBACK;
 
+// O grafo grande de renderização do mundo só é solicitado depois que o shell
+// leve já pintou e o cenário inicial foi resolvido. O import compartilhado
+// é memoizado; falha limpa o cache para permitir tentativa após recarga/retry.
+let worldRuntimePromise = null;
+export function loadWorldRuntime(scenarioId = 'CIGKV') {
+  const selectedWorld = resolveScenario(scenarioId).id;
+  if (!worldRuntimePromise) {
+    worldRuntimePromise = import('./world3d.js').then((runtime) => {
+      console.info('[Khaaos] recursos do mundo carregados', { scenarioId: selectedWorld });
+      return runtime;
+    }).catch((error) => {
+      worldRuntimePromise = null;
+      throw error;
+    });
+  }
+  return worldRuntimePromise;
+}
+
 export class Game3D {
   #selectableOperatives = null; // Fase 11 — catálogo + insígnias OCE (memo)
 
-  constructor(seed, { net = null, scenarioId = 'CIGKV' } = {}) {
+  constructor(seed, { net = null, scenarioId = 'CIGKV', worldRuntime = null } = {}) {
+    if (!worldRuntime) throw new Error('O runtime de mundo deve ser carregado antes de criar Game3D.');
+    this.worldRuntime = worldRuntime;
     this.seed = seed;
     this.scenario = resolveScenario(scenarioId);
     // Boot vivo: se o jogador trocou o operativo enquanto o mundo
@@ -446,7 +464,7 @@ export class Game3D {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     // Anisotropia do tier, limitada ao teto real da GPU — definida ANTES de
     // initWorld construir as texturas procedurais da cena.
-    setTextureAnisotropy(Math.min(
+    this.worldRuntime.setTextureAnisotropy(Math.min(
       qualityTier(this.quality).anisotropy ?? 8,
       this.renderer.capabilities.getMaxAnisotropy(),
     ));
@@ -526,7 +544,7 @@ export class Game3D {
     this.quality = tier;
     // Cap de anisotropia acompanha o tier (vale p/ texturas criadas daqui
     // em diante; as da cena atual não são refeitas numa troca adaptativa).
-    setTextureAnisotropy(Math.min(
+    this.worldRuntime.setTextureAnisotropy(Math.min(
       qualityTier(tier).anisotropy ?? 8,
       this.renderer.capabilities.getMaxAnisotropy(),
     ));
@@ -538,7 +556,7 @@ export class Game3D {
         if (this.sun.shadow.map) { this.sun.shadow.map.dispose(); this.sun.shadow.map = null; }
       }
       // raio/texel do volume acompanham o tier (não só a resolução do mapa)
-      applyShadowFrustum(this.sun, tier);
+      this.worldRuntime.applyShadowFrustum(this.sun, tier);
     }
     // Fase 11 — a poda cosmética por tier acompanha a troca adaptativa nos
     // corpos já vestidos (sem isto, cair p/ Low não podava nada e voltar
@@ -582,8 +600,8 @@ export class Game3D {
   // bordas de sombra) e offset canônico do mundo.
   followSun(x, z) {
     if (!this.sun) return;
-    const a = shadowAnchorFor(x, z, this.quality);
-    const o = this.sunOffset ?? sunOffsetFor(this.scenario.id);
+    const a = this.worldRuntime.shadowAnchorFor(x, z, this.quality);
+    const o = this.sunOffset ?? this.worldRuntime.sunOffsetFor(this.scenario.id);
     this.sun.position.set(a.x + o.x, o.y, a.z + o.z);
     this.sun.target.position.set(a.x, 0, a.z);
   }
@@ -592,7 +610,7 @@ export class Game3D {
     // Ossadas EVA: preload antes do buildScene p/ o GLB pousar junto do
     // dressing, sem fallback procedural prolongado no G100.
     if (this.scenario.id === 'Arukheea') preloadOssadaGlbs();
-    const { scene, sun } = buildScene(this.seed, this.scenario.id, this.renderer, this.quality); // cenário + envmap PBR (renderer)
+    const { scene, sun } = this.worldRuntime.buildScene(this.seed, this.scenario.id, this.renderer, this.quality); // cenário + envmap PBR (renderer)
     // T71 — o CHÃO é gameplay: nunca culled (esfera gigante já protege; tag cinta-e-cintas)
     scene.traverse((o) => { if (o.isMesh && o.name === 'terrain') propagateNoCull(o); });
     this.scene = scene;
@@ -604,7 +622,7 @@ export class Game3D {
     if (Number.isFinite(lpExposure) && lpExposure > 0) this.renderer.toneMappingExposure = lpExposure;
     // Task 64 — a parede do anel MATERIALIZA o hazard canônico do cenário
     // (energia CIGKV, chuva ácida W1, esporos W2, fumaça W3, tsunami W4).
-    this.ringWall = createRingWall(this.scenario.id);
+    this.ringWall = this.worldRuntime.createRingWall(this.scenario.id);
     scene.add(this.ringWall);
     propagateNoCull(this.ringWall); // Task 70 — fronteira do arena nunca some
     this.effects = new Effects(scene, {
@@ -615,7 +633,7 @@ export class Game3D {
     });
     // fonte da luz segue o jogador (sombras estáveis) preservando a
     // direção CANÔNICA do cenário (sunOffsetFor) — nunca o sol baixo único
-    this.sunOffset = sunOffsetFor(this.scenario.id);
+    this.sunOffset = this.worldRuntime.sunOffsetFor(this.scenario.id);
     this.sun.target = new THREE.Object3D();
     scene.add(this.sun.target);
     // Fase 27 — números de dano flutuantes (assinatura Free Fire): pool de DOM
@@ -623,7 +641,7 @@ export class Game3D {
     this.damageNumbers = new DamageNumbers3D({ container: typeof document !== 'undefined' ? document.querySelector('#damageNumbers') : null });
     // Fase 7 — props ganham modelos GLTF REAIS quando os assets carregam
     // (fallback procedural permanece se o fetch falhar)
-    applyGltfProps(scene);
+    this.worldRuntime.applyGltfProps(scene);
     // Fase 17 — FX das sobrevivências do mundo (tsunami/lava/gravidade/ácido):
     // consome os eventos da sim/servidor e materializa a regra de dano por altura.
     // Fase 26 — FX dos marcos × mundos: o SurvivalFX abastece os MARCOS com o
@@ -2727,7 +2745,7 @@ export class Game3D {
       }
     }
     // Tsunami de Arukheea: onda cresce ao fechar (Lucas 2026-12-24)
-    const surge = tsunamiSurge(this.scenario?.id, r.radius);
+    const surge = this.worldRuntime.tsunamiSurge(this.scenario?.id, r.radius);
     this.ringWall.position.set(r.x, 23 * surge.heightScale, r.z);
     this.ringWall.scale.set(r.radius, surge.heightScale, r.radius);
     const t = performance.now() / 1000;
@@ -2779,7 +2797,7 @@ export class Game3D {
     const target = nightnessFor(this.sim.ring?.pulse ?? 0);
     this.nightT = this.nightT ?? 0;
     this.nightT += (target - this.nightT) * Math.min(1, dt * 0.25); // ~12s de transição
-    applyNightness(this.scene, this.nightT);
+    this.worldRuntime.applyNightness(this.scene, this.nightT);
   }
 
   updateCamera(dt) {
@@ -3818,7 +3836,7 @@ export class Game3D {
     this.applyGearVisuals(); // Fase 28 — espelha gear da sim na silhueta (com cachê)
     this.framePhases.end('sync');
     tickMythicWeapons(this.animT); // Fase 30 — pulso emissivo das armas míticas
-    tickVegetationWind(this.scene, this.animT); // Fase 31 — vento nas copas/grama
+    this.worldRuntime.tickVegetationWind(this.scene, this.animT); // Fase 31 — vento nas copas/grama
     this.framePhases.measure('lod-culling', () => {
       // Fase 32 — LOD de distância da grama: chunks full/sparse/hidden pela
       // posição da CÂMERA. A cadência de 30 Hz limita scans O(chunks) sem
@@ -3986,13 +4004,17 @@ if (query.has('spectate')) {
 } else {
   let queuedEntry = window.__krQueuedEntry ?? null; // clique no shell leve
   const unbindBootEntry = bindBootEntry({ onQueued: (entry) => { queuedEntry = entry; }, isReady: () => Boolean(window.__krReady) });
-  // Um frame p/ o modal vivo pintar antes da construção síncrona pesada.
-  requestAnimationFrame(() => {
+  // Um frame p/ o modal vivo pintar antes do download/compilação dos recursos
+  // do cenário. A entrada continua enfileirada até o mundo estar pronto.
+  requestAnimationFrame(async () => {
     try {
-      const game = new Game3D(seed, { scenarioId });
+      setBootStatus({ text: `Carregando recursos de ${scenarioId}…` });
+      const worldRuntime = await loadWorldRuntime(scenarioId);
+      const game = new Game3D(seed, { scenarioId, worldRuntime });
       window.KhaaosReplay3D = { export: () => game.sim.exportReplay(), game };
       unbindBootEntry(); // HUD assume os botões — sem duplicar startMatch
       window.__krReady = true;
+      window.dispatchEvent(new Event('kr:runtime-ready'));
       if (queuedEntry) game.startMatch(queuedEntry);
     } catch (error) {
       unbindBootEntry();

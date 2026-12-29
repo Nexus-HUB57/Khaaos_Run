@@ -125,3 +125,14 @@ test('boot morto: boot3d.js no shell leve e BOOT_SCENARIOS espelha o cânone', (
   assert.ok(iPopulate >= 0 && iPopulate < iImport, 'shell leve popula seletores antes de baixar o runtime');
   assert.ok(iBind >= 0 && iBind < iImport, 'shell leve liga botões antes de baixar o runtime');
 });
+
+test('performance: Three/runtime aguardam LCP+idle, mas a intenção de entrada antecipa a carga', () => {
+  const bootstrap = readFileSync(resolve(here, '../src/game3d/bootstrap.js'), 'utf8');
+  assert.match(bootstrap, /state:\s*'scheduled'/, 'runtime não começa eager no módulo do shell');
+  assert.match(bootstrap, /largest-contentful-paint/, 'LCP observado antes da carga pesada');
+  assert.match(bootstrap, /requestIdleCallback/, 'runtime começa durante idle após a pintura');
+  assert.match(bootstrap, /startRuntimeLoad\('entry'\)/, 'toque em entrar antecipa o import sem perder a fila');
+  assert.match(bootstrap, /shellInteractiveAt[\s\S]*timeToInteractiveMs/, 'TTI do shell fica mensurável');
+  assert.match(bootstrap, /gameReadyAt[\s\S]*gameReadyDurationMs/, 'prontidão do jogo é separada da interatividade do shell');
+  assert.match(main3d, /kr:runtime-ready/, 'o boot publica a prontidão da cena 3D');
+});
