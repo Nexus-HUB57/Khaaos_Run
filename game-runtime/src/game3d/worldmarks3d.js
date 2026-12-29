@@ -62,6 +62,7 @@ import { CIGKV_OFFICER_VILLAGE_PLAN, cigkvVillagePoint } from './officerVillageP
 import { buildCigkvTrenches } from './trenches3d.js'; // Frente B — trincheiras do CIGKV (builder próprio, mesmo pack)
 import { krBannerMaterial, krFlagMaterial } from './krLogoFlag3d.js'; // Frente A — logo oficial KR no estandarte da vitrine
 import { applyForgedApache } from './assets3d.js'; // Apache forjado (Forge #32) substitui a bolha do heliporto
+import { createFlame } from './flame3d.js'; // chama procedural — cone emissivo liso lia Roblox (Lucas 2026-12-29)
 import { CIGKV_TRAINING_GROUND_PLAN, trainingTargets } from './trainingGroundPlan.js'; // Frente C — campo de treinamento do Proving Grounds (plano puro, mesmo pack)
 
 const RING_MIN = 205, RING_MAX = 340;
@@ -2816,9 +2817,6 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
     });
     const faceSpawn = (x, z) => Math.atan2(spawn.x - x, spawn.z - z);
     const vname = (n) => `priadus-vitrine-${n}`;
-    const fireMat = new THREE.MeshStandardMaterial({
-      color: '#ffb347', emissive: '#ff8c1e', emissiveIntensity: 1.6, roughness: .5,
-    });
 
     // --- POI: TEMPLO ANTIGO visitável (along 60, lateral +15 → ~61,8 m do
     // spawn, 14° do eixo do olhar inicial). Lugar composto da gramática do
@@ -2907,16 +2905,18 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
       counts.vitrineStatues++;
     }
     // 2 braseiros acesos na entrada (chama cintila no animator abaixo)
-    for (const sx of [-3.2, 3.2]) {
+    for (const [bi, sx] of [-3.2, 3.2].entries()) {
       const brazier = new THREE.Group();
       brazier.name = vname('templo-braseiro');
       const post = new THREE.Mesh(new THREE.CylinderGeometry(.14, .2, 1.1, 6), templeStone);
       post.position.y = .55;
       const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.55, .34, .4, 10), M('#3a342c', { rough: .95 }));
       bowl.position.y = 1.3;
-      const flame = new THREE.Mesh(new THREE.ConeGeometry(.3, .8, 7), fireMat.clone());
+      const flame = createFlame({
+        radius: .3, height: .8, name: vname('templo-braseiro-chama'),
+        phase: bi * 2.4, emissive: '#ff8c1e', color: '#ffb347', intensity: 1.6,
+      });
       flame.position.y = 1.85;
-      flame.name = vname('templo-braseiro-chama');
       brazier.add(post, bowl, flame);
       brazier.position.set(sx, 0, 10.4);
       poi.add(brazier);
@@ -3159,6 +3159,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
       const k = 1 + Math.sin(t * 9 + i * 2.4) * .14 + Math.sin(t * 23 + i) * .06;
       f.scale.set(1 / Math.sqrt(k), k, 1 / Math.sqrt(k));
       f.material.emissiveIntensity = 1.45 + Math.sin(t * 11 + i * 1.7) * .3;
+      f.userData.flame.update(t);
     }
   };
 
@@ -3239,9 +3240,11 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   const boneMat = M('#e8ddc0', { rough: .9 });
   const sandDark = M('#a8875a', { rough: 1 });
   const stoneMat = M('#8a8578', { rough: .95 });
-  const heroFireMat = new THREE.MeshStandardMaterial({ color: '#ff8c1a', emissive: '#ff6a00', emissiveIntensity: 1.5, roughness: .4 });
-  const lagoonFlameMat = new THREE.MeshStandardMaterial({ color: '#ff8c1a', emissive: '#ff6a00', emissiveIntensity: 1.5, roughness: .4 });
-  const lagoonFlameMats = [lagoonFlameMat];
+  // Chamas procedurais (flame3d): material próprio por chama; o flicker da
+  // lagoa escreve emissiveIntensity em TODOS os materiais coletados aqui
+  // (antes era 1 material compartilhado — mesmo efeito, sem acoplamento).
+  const lagoonFlameMats = [];
+  const heroFlames = []; // fogueira do vilarejo + flare: só uTime/flicker
   // rng PRÓPRIO dos heróis (seed fixa — os heróis são canônicos e não
   // variam por seed de partida); o rng compartilhado segue intocado.
   const hrng = new SeededRng('ckesalth:heroes');
@@ -3346,9 +3349,12 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   const fireLog = new THREE.Mesh(new THREE.BoxGeometry(1, .14, .14), palmTrunk);
   fireLog.position.set(0, .2, 0);
   fireLog.rotation.y = .5;
-  const villageFlame = new THREE.Mesh(new THREE.ConeGeometry(.35, 1, 6), heroFireMat);
+  const villageFlame = createFlame({
+    radius: .35, height: 1, name: 'ckesalth-village-fire', phase: .7,
+    emissive: '#ff6a00', color: '#ff8c1a', intensity: 1.5,
+  });
   villageFlame.position.set(0, .8, 0);
-  villageFlame.name = 'ckesalth-village-fire';
+  heroFlames.push(villageFlame);
   village.add(fireRing, fireLog, villageFlame);
   const bannerPole = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, 3, 6), steel);
   bannerPole.position.set(-4, 1.5, 4);
@@ -3405,9 +3411,12 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   const flareStack = new THREE.Mesh(new THREE.CylinderGeometry(.4, .7, 12, 8), steel);
   flareStack.position.set(10, 6, 6);
   flareStack.name = 'ckesalth-refinery-flare-stack';
-  const flareFlame = new THREE.Mesh(new THREE.ConeGeometry(.8, 3, 8), heroFireMat);
+  const flareFlame = createFlame({
+    radius: .8, height: 3, name: 'ckesalth-refinery-flare-flame', phase: 2.1,
+    emissive: '#ff6a00', color: '#ff8c1a', intensity: 1.5,
+  });
   flareFlame.position.set(10, 13.5, 6);
-  flareFlame.name = 'ckesalth-refinery-flare-flame';
+  heroFlames.push(flareFlame);
   refinery.add(flareStack, flareFlame);
   const tank = (x, z) => {
     const g = new THREE.Group();
@@ -3454,12 +3463,15 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   // denunciam, e com 3,2 m elas subtendiam 0,8° (um ponto laranja). Com 5 m
   // a lagoa lê como "óleo em chamas" da aproximação, sem tocar no disco,
   // nas posições ou no flicker (o animador escala a chama por cima).
-  for (const [fx, fy, fz] of [[-3, 2.5, 1], [2.5, 2.3, -2], [.5, 2.6, 3.5]]) {
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(1.4, 5, 8), lagoonFlameMat);
+  for (const [fi, [fx, fy, fz]] of [[-3, 2.5, 1], [2.5, 2.3, -2], [.5, 2.6, 3.5]].entries()) {
+    const flame = createFlame({
+      radius: 1.4, height: 5, name: 'ckesalth-oil-lagoon-flame', phase: fi * 2.4,
+      emissive: '#ff6a00', color: '#ff8c1a', intensity: 1.5,
+    });
     flame.position.set(fx, fy, fz);
-    flame.name = 'ckesalth-oil-lagoon-flame';
     lagoon.add(flame);
     lagoonFlames.push(flame);
+    lagoonFlameMats.push(flame.material);
   }
   heroes.add(lagoon);
   counts.oilLagoon++;
@@ -3634,11 +3646,14 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
     band.name = 'ckesalth-vitrine-chimney-band';
     vitrine.add(band);
   }
-  const chimneyFlame = new THREE.Mesh(new THREE.ConeGeometry(.95, 3.4, 8), lagoonFlameMat);
+  const chimneyFlame = createFlame({
+    radius: .95, height: 3.4, name: 'ckesalth-vitrine-chimney-flame', phase: 4.2,
+    emissive: '#ff6a00', color: '#ff8c1a', intensity: 1.5,
+  });
   chimneyFlame.position.set(7.5, 20.6, -5);
-  chimneyFlame.name = 'ckesalth-vitrine-chimney-flame';
   vitrine.add(chimneyFlame);
   lagoonFlames.push(chimneyFlame); // ingle com a fumaça tóxica, como a tocha/lagoa
+  lagoonFlameMats.push(chimneyFlame.material);
   counts.vitrineChimney++;
   // 3 tanques de óleo com banda, tampa, respiro e escada
   const vitrineTank = (x, z, r, h) => {
@@ -3724,12 +3739,15 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   vRim.rotation.x = Math.PI / 2;
   vRim.position.y = .3;
   vitrineLagoon.add(vDisc, vRim);
-  for (const [fx, fz, fh] of [[-1.6, .6, 3.4], [1.4, -1, 2.8], [.2, 1.8, 3.8]]) {
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(1.05, fh, 8), lagoonFlameMat);
+  for (const [fi, [fx, fz, fh]] of [[-1.6, .6, 3.4], [1.4, -1, 2.8], [.2, 1.8, 3.8]].entries()) {
+    const flame = createFlame({
+      radius: 1.05, height: fh, name: 'ckesalth-vitrine-oil-lagoon-flame', phase: 1.3 + fi * 2.4,
+      emissive: '#ff6a00', color: '#ff8c1a', intensity: 1.5,
+    });
     flame.position.set(fx, .5 + fh / 2, fz);
-    flame.name = 'ckesalth-vitrine-oil-lagoon-flame';
     vitrineLagoon.add(flame);
     lagoonFlames.push(flame);
+    lagoonFlameMats.push(flame.material);
   }
   vitrine.add(vitrineLagoon);
   counts.vitrineOilLagoon++;
@@ -3885,10 +3903,10 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   const stackH = 17;
   const stack = new THREE.Mesh(new THREE.CylinderGeometry(.5, .8, stackH, 8), steel);
   stack.position.set(fs.x, stackH / 2, fs.z);
-  const flame = new THREE.Mesh(
-    new THREE.ConeGeometry(.9, 3.4, 8),
-    new THREE.MeshStandardMaterial({ color: '#ffb347', emissive: '#ff7a1a', emissiveIntensity: 1.6, roughness: .4 }),
-  );
+  const flame = createFlame({
+    radius: .9, height: 3.4, phase: 5.1,
+    emissive: '#ff7a1a', color: '#ffb347', intensity: 1.6,
+  });
   flame.position.set(fs.x, stackH + 1.6, fs.z);
   group.add(stack, flame);
   flameMats.push(flame.material);
@@ -3954,6 +3972,7 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
       flameFlicker(flameMats, flame, hazard, flareEmitters),
       ...flareEmitters.map((e) => (dt, t) => e.update(dt, t)),
       lagoonFlameFlicker(lagoonFlameMats, lagoonFlames, hazard), // Fase 4b — a lagoa ingle com a fumaça tóxica, como a tocha
+      (dt, t) => { for (const f of heroFlames) f.userData.flame.update(t); }, // fogueira/flare: línguas vivas
       pumpjackRock(pjBeam),                                      // Fase 4b — o pumpjack balança (gangorra determinística)
       pumpjackRock(vpBeam),                                      // Fase B — pumpjack da vitrine/POI balança igual
       ...lagoonEmitters.map((e) => (dt, t) => e.update(dt, t)),
@@ -3972,6 +3991,7 @@ function lagoonFlameFlicker(mats, flames, hazard) {
     for (const m of mats) m.emissiveIntensity = k;
     for (let i = 0; i < flames.length; i++) {
       flames[i].scale.y = .9 + Math.sin(t * 8.7 + i * 2.1) * .15 + boost * 1.5;
+      flames[i].userData.flame.update(t);
     }
   };
 }
@@ -3994,6 +4014,7 @@ function flameFlicker(mats, flame, hazard, flareEmitters = []) {
     const k = (1.3 + Math.sin(t * 11) * .28 + Math.sin(t * 23.7) * .12) * (1 + boost * 2.2);
     for (const m of mats) m.emissiveIntensity = k;
     flame.scale.y = .9 + Math.sin(t * 9.3) * .16 + boost * 2;
+    flame.userData.flame.update(t);
     for (let i = 0; i < flareEmitters.length; i++) {
       flareEmitters[i].rate = (i === 0 ? 4 : 1.6) * (1 + boost * (i === 0 ? 3 : 2));
     }
@@ -4059,7 +4080,6 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   const strawChar = (() => { const m = pick(thatchFam, 1, '#3a322a', { rough: .97 }); m.side = THREE.DoubleSide; return m; })();
   const thatch = (() => { const m = pick(thatchFam, 0, '#8a7444'); m.side = THREE.DoubleSide; return m; })();
   const woodDark = pick(woodFam, 0, '#3a2f22');
-  const fireMat = new THREE.MeshStandardMaterial({ color: '#ffb347', emissive: '#ff8c1e', emissiveIntensity: 1.6, roughness: .5 });
   const padMat = pick(saltStoneFam, 3, '#2e3236', { rough: .88 }); // heliporto: concreto salgado
   const darkInset = M('#1e2124', { rough: .95 }); // vão escuro de cela/janela
   const lampMat = new THREE.MeshStandardMaterial({ color: '#ffe9b0', emissive: '#ffd98a', emissiveIntensity: 2.2, roughness: .4 }); // Sol da Noite: holofote sempre aceso
@@ -4317,8 +4337,11 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   const tank = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 2.2, 10), rust);
   tank.rotation.z = Math.PI / 2; tank.position.set(-4.6, .9, 1.8); tank.name = vname('factory-tank');
   factory.add(shed, shedRoof, chimney, tank);
-  const barrelFlame = new THREE.Mesh(new THREE.ConeGeometry(.14, .42, 6), fireMat.clone());
-  barrelFlame.position.y = 1.08; barrelFlame.name = vname('barrel-flame');
+  const barrelFlame = createFlame({
+    radius: .14, height: .42, name: vname('barrel-flame'), phase: 3.3,
+    emissive: '#ff8c1e', color: '#ffb347', intensity: 1.6,
+  });
+  barrelFlame.position.y = 1.08;
   for (const [bx, bz, burning] of [[4.8, 1.5, true], [5.6, .2, false], [4.9, -1.2, false]]) {
     const barrel = new THREE.Group();
     barrel.name = vname('barrel');
@@ -4482,6 +4505,7 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   counts.vitrineCemetery++;
 
   // --- CHALÉS DE PALHA EM RUÍNAS (meio queimado + colapsado) ---
+  const hutEmbers = []; // brasas do chalé colapsado (shader avança no animator)
   const hut = (pos, collapsed) => {
     const g = new THREE.Group();
     g.name = vname('hut');
@@ -4500,9 +4524,13 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
     if (collapsed) {
       const fallen = new THREE.Mesh(frustumPrism({ wB: 1.9, wT: .3, lB: 1.7, lT: .3, h: .7 }), strawChar);
       fallen.position.set(.5, .3, .2); fallen.rotation.z = 1.2;
-      const ember = new THREE.Mesh(new THREE.ConeGeometry(.18, .3, 6), fireMat.clone());
+      const ember = createFlame({
+        radius: .18, height: .3, phase: 1.9,
+        emissive: '#ff8c1e', color: '#ffb347', intensity: 1.6,
+      });
       ember.position.set(-.3, .18, -.15);
       g.add(fallen, ember);
+      hutEmbers.push(ember);
     } else {
       const roof = new THREE.Mesh(new THREE.ConeGeometry(1.35, .9, 8), strawChar);
       roof.position.y = 2.02; roof.rotation.z = .12;
@@ -4657,6 +4685,7 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
       sharkPatrol(sharks),                     // F43 — tubarões no mar
       rotorSpin(heliRotor, heliSlot),          // Fase 5 — rotor do fallback (morre quando o Apache pousa)
       barrelFlameFlicker(barrelFlame),         // Fase 5 — barril em chamas
+      (dt, t) => { for (const e of hutEmbers) e.userData.flame.update(t); }, // brasa do chalé
       (dt, t) => chimneySmoke.update(dt, t),   // Fase 5 — chaminé fumegando
       (dt, t) => barbwireSparks.update(dt, t), // Fase 5 — cerca em curto
       (dt, t) => fgSparks.update(dt, t),       // Gráficos W4 — faíscas no primeiro plano
@@ -4744,6 +4773,7 @@ function barrelFlameFlicker(flame) {
   return (dt, t) => {
     mat.emissiveIntensity = 1.6 * (.85 + Math.sin(t * 11) * .2 + Math.sin(t * 23.7) * .1);
     flame.scale.y = 1 + Math.sin(t * 9.3) * .15;
+    flame.userData.flame.update(t);
   };
 }
 
