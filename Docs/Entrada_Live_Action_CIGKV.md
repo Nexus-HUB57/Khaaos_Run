@@ -66,3 +66,26 @@ refazer 1 vídeo de 10 s mostrando os Zheers chegando ao CIGKV e, às
 08:03 BRT, refinou: acidente do Zu + Zheers desembarcando/saltando, no
 mesmo padrão gráfico aprovado. O asset refeito substituiu o anterior no
 mesmo caminho (960×540, 10,0 s, ~1,3 MB, sem áudio) com poster novo.
+
+## Correção pós-live-action (Lucas, G100 2026-12-29)
+
+Veredito de Lucas com foto do CIGKV em retrato: "CIGKV bugado" e "Depois
+do Live Action ... apareceu a entrada Roblox ainda". Causa provada:
+timelines desencontradas — o filme dura 10 s e o trem só chega aos 16 s
+(`ZU_TRAIN.ARRIVAL_MS`); o fim do overlay derrubava a cobertura e a
+câmera voltava ao interior com passageiros procedurais pelos 6 s
+restantes (pulando o filme após 2 s, eram 14 s de vitrine).
+
+Correção: `_liveActionShown` é o latch anti-resíduo da partida — o fim
+do overlay (`_liveActionCover`) não o derruba; só o desembarque limpa
+os dois. Com live action na partida, a câmera do trem pós-filme é a
+chegada vista de fora (`exterior`: três quartos pela frente, lado da
+porta, locomotiva e vagão 0 no quadro, retrato e paisagem), nunca o
+interior. Sem filme aprovado (Barburhen/Priadus), a vitrine a bordo
+segue como estava até a cena deles pousar. Protocolo intacto: evento do
+Zu, janela de salto, portas e os 15 s protegidos após a chegada não
+mudam; o prompt de counterplay continua acima de tudo. Guarda:
+`game-runtime/test/cigkv-trem-pos-live-action.test.js` (inclui controle
+negativo: cinema a bordo colado à porta × exterior longe do interior).
+Veredito final é o reteste de Lucas no G100 após merge + deploy + BUILD
+novo: filme → chegada de fora → desembarque, sem interior Roblox.
