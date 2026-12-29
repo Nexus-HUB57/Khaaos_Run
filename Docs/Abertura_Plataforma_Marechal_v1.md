@@ -92,7 +92,7 @@ estéreo 48 kHz, −19,74 LUFS, pico −1,79 dBTP, 15,000 s):
   (Lucas, 2026-12-29: a opção de ligar som deve ser retirada); o
   primeiro toque em qualquer ponto da abertura reinicia o filme do
   zero com som no aparelho e rearma o relógio de 15 s, para nenhuma
-  fala se perder. **PULAR ABERTURA** é só texto pequeno no canto
+  fala se perder. **PULAR ABERTURA** é só texto ainda menor (9 px, Lucas 2026-12-29) no canto
   inferior direito, sem fundo, desde o primeiro quadro; movimento
   reduzido/economia de dados mantém o pôster.
 - Limite honesto: as falas novas são síntese em inglês na direção de
