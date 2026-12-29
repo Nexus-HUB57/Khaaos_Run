@@ -124,3 +124,19 @@ abertura está na tela (`__krOpeningActive`) o primeiro gesto só
 desbloqueia o áudio e o lobby entra no `kr:opening-ended`, nunca junto
 do filme. Veredito final: reteste de Lucas no G100, retrato e paisagem,
 girando o aparelho durante a abertura, com BUILD novo confirmado.
+
+## Tela inteira sem preto nas laterais (Lucas, 2026-12-29)
+
+Vendo a prova paisagem, Lucas: "sem esse espaço preto nas laterais...
+para ocupar a tela inteira". O preto era o `contain` em viewport
+ultrawide (barra do navegador): quadro inteiro, mas faixas pretas dos
+lados. `cover` no filme principal ocuparia a tela cortando o topo
+("U$1M de Recompensa") e as legendas de baixo — inaceitável.
+
+Correção: atrás do quadro inteiro centrado entra o mesmo filme como
+backdrop desfocado em `cover` (mudo, sincronizado em play/pause/
+reinício/giro, com correção de deriva), preenchendo a tela inteira nas
+duas orientações sem faixa preta e sem cortar rosto nem legenda.
+Movimento reduzido/economia de dados: pôster do backdrop desfocado
+preenche, filme principal parado no pôster. Veredito final: G100 de
+Lucas após merge + deploy + BUILD novo, retrato e paisagem.
