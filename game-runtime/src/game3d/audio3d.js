@@ -85,7 +85,7 @@ export function createFirstGestureAudioUnlock(audio) {
       const slotAntes = audio.music.slot;
       audio.music.unlock();
       // Abertura na tela (Lucas, 2026-12-29: "com musica junto"): o toque
-      // em ATIVAR SOM/PULAR é o primeiro gesto, mas o lobby não entra por
+      // na abertura/PULAR é o primeiro gesto, mas o lobby não entra por
       // cima do filme. O desbloqueio fica feito; o main3d libera o lobby
       // no kr:opening-ended. Slot de partida/QG pendente segue intocado.
       const openingActive = (() => { try { return globalThis.__krOpeningActive === true; } catch { return false; } })();
