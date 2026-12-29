@@ -146,3 +146,92 @@ export function packbagMedicineHeal(itemId, maxLife = 100) {
   const med = PACKBAG_MEDICINE[itemId];
   return med ? Math.round(Math.max(0, Number(maxLife) || 0) * med.healFraction) : 0;
 }
+
+// Pilhagem persistente (Lucas, 2026-12-29): "fiz uma pilhagem, os itens
+// apareceram na Packbag em jogo... mas agora no War'I resetou. Porém,
+// tudo que eu pilhar deve continuar comigo até o GAME OVER."
+// Causa: o loot vivia só na sim da partida; o War'I lia apenas a seleção
+// do QG (KR_WARBAG_V1) e a partida seguinte remontava o loadout do zero.
+// Agora o estado pilhado (slots de arma, inventário, munição, gear,
+// anexos) é gravado no aparelho a cada coleta e restaurado por cima do
+// loadout do QG na partida seguinte — e exibido no War'I (slot Pilhagem).
+// Só o GAME OVER (morte do jogador) apaga: sobreviver/resgate mantém.
+export const LOOT_PERSIST_KEY = 'KR_PILHAGEM_PERSISTENTE_V1';
+const LOOT_INVENTORY_KEYS = Object.freeze([
+  'metal', 'wood', 'components', 'medkit', 'bandage', 'adrenaline',
+  'energy', 'mine', 'food', 'water', 'fuel', 'frag', 'gloo',
+]);
+const LOOT_AMMO_KEYS = Object.freeze(['9MM', '5.56', '7.62', '.338', 'CELL', 'SHELL']);
+const lootQty = (value, cap = 999) => Math.max(0, Math.min(cap, Math.floor(Number(value) || 0)));
+const lootStringList = (value, cap = 8) => (Array.isArray(value)
+  ? value.filter((entry) => typeof entry === 'string' && entry).slice(0, cap) : []);
+// Normaliza o estado salvo: desconhecido/malformado cai fora, número é
+// preso a faixa sã; sem estado válido retorna null (nada inventado).
+export function normalizeLootPersist(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const slots = {};
+  for (const slot of [1, 2, 3, 4, 5]) {
+    const weaponId = raw.slots?.[slot] ?? raw.slots?.[String(slot)];
+    if (typeof weaponId === 'string' && weaponId) slots[slot] = weaponId;
+  }
+  if (!Object.keys(slots).length) return null;
+  const inventory = {};
+  for (const key of LOOT_INVENTORY_KEYS) {
+    if (raw.inventory && key in raw.inventory) inventory[key] = lootQty(raw.inventory[key]);
+  }
+  const ammo = {};
+  for (const key of LOOT_AMMO_KEYS) {
+    if (raw.inventory?.ammo && key in raw.inventory.ammo) ammo[key] = lootQty(raw.inventory.ammo[key]);
+  }
+  inventory.ammo = ammo;
+  const gear = {};
+  for (const key of ['vest', 'helmet', 'pack']) gear[key] = lootQty(raw.gear?.[key], 9);
+  const defenseLevels = {};
+  for (const id of PACKBAG_DEFENSE_TYPES) {
+    const lv = Math.floor(Number(raw.defenseLevels?.[id]) || 0);
+    defenseLevels[id] = lv >= 1 ? lv : null;
+  }
+  const activeSlot = [1, 2, 3, 4, 5].includes(raw.activeSlot) && slots[raw.activeSlot]
+    ? raw.activeSlot : 1;
+  return {
+    version: 1,
+    slots,
+    activeSlot,
+    ammoMag: lootQty(raw.ammoMag, 200),
+    weaponSkin: typeof raw.weaponSkin === 'string' ? raw.weaponSkin : null,
+    weaponAttachments: lootStringList(raw.weaponAttachments, 4),
+    attachmentRarities: lootStringList(raw.attachmentRarities, 4),
+    attachmentBag: lootStringList(raw.attachmentBag, 4),
+    attachmentBagRarities: lootStringList(raw.attachmentBagRarities, 4),
+    mythicKills: lootQty(raw.mythicKills),
+    mythicStage: lootQty(raw.mythicStage, 9),
+    inventory,
+    gear,
+    defenseLevels,
+    armor: lootQty(raw.armor, 999),
+    gasMaskEquipped: !!raw.gasMaskEquipped,
+  };
+}
+// Fotografia absoluta do que o jogador carrega (pilhado + restante):
+// restaurar valores absolutos nunca duplica consumível do QG. Jogador
+// morto não gera estado — GAME OVER apaga, não grava espólio próprio.
+export function lootPersistFromPlayer(player) {
+  if (!player || player.alive === false) return null;
+  return normalizeLootPersist({
+    slots: player.slots,
+    activeSlot: player.activeSlot,
+    ammoMag: player.ammoMag,
+    weaponSkin: player.weaponSkin,
+    weaponAttachments: player.weaponAttachments,
+    attachmentRarities: player.attachmentRarities,
+    attachmentBag: player.attachmentBag,
+    attachmentBagRarities: player.attachmentBagRarities,
+    mythicKills: player.mythicKills,
+    mythicStage: player.mythicStage,
+    inventory: player.inventory,
+    gear: player.gear,
+    defenseLevels: player.defenseLevels,
+    armor: player.armor,
+    gasMaskEquipped: player.gasMaskEquipped,
+  });
+}
