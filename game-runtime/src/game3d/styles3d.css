@@ -283,16 +283,18 @@ body[data-aura-season='primavera'] #crosshair.mythic::before { opacity: .34; }
 /* ---------- vitais ---------- */
 .vitals {
   position: fixed; left: var(--hud-gutter); bottom: var(--hud-gutter); z-index: 18;
-  display: flex; flex-direction: column; gap: 6px; width: min(320px, calc(100vw - 28px));
-  /* P1.5 — fundo de painel (padrão do menu): rótulos legíveis sobre céu/cena */
-  background: var(--panel); border: 1px solid var(--panel-border);
-  border-radius: 4px; padding: 9px 11px;
+  display: flex; flex-direction: column; gap: 4px; width: min(320px, calc(100vw - 28px));
+  /* Fundo preto mais claro/translúcido (Lucas 2026-12-28 19:45, vendo a
+     prova do fundo opaco de 17:17): o mundo aparece através do painel,
+     referências seguem legíveis; espaços menores entre as linhas. */
+  background: rgba(30,28,42,.62); border: 1px solid var(--panel-border);
+  border-radius: 4px; padding: 7px 9px;
 }
 .stat-strip { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 10px; color: var(--muted); font-family: var(--font-mono); margin-bottom: 2px; }
 .stat-strip b { color: var(--gold); font-size: 12px; }
-.vitality-row { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); }
-/* P1.5 — rótulo com largura p/ "VD·L1" sem cortar contra a barra */
-.vitality-row span { font-size: 11px; color: var(--muted); width: 36px; flex: none; white-space: nowrap; }
+.vitality-row { display: flex; align-items: center; gap: 5px; font-family: var(--font-mono); }
+/* Rótulo por extenso (Vitalidade/Defesa/Sede/Fome) sem cortar contra a barra */
+.vitality-row span { font-size: 10.5px; color: var(--muted); width: 68px; flex: none; white-space: nowrap; }
 .vitality-row .bar {
   flex: 1; min-width: 0; height: 13px; background: rgba(20,16,32,.85);
   border: 1px solid var(--panel-border); border-radius: 3px; overflow: hidden;
@@ -305,7 +307,17 @@ body[data-aura-season='primavera'] #crosshair.mythic::before { opacity: .34; }
 .vitality-row .bar i.low { background: linear-gradient(90deg, #b8202e, var(--red)); animation: lowhp 1s infinite; }
 @keyframes lowhp { 50% { filter: brightness(1.4); } }
 .vitality-row.defense .bar i { background: linear-gradient(90deg, #2e8ea0, var(--cyan)); }
-.vitality-row b { font-size: 13px; width: 38px; flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.vitality-row.thirst .bar i { background: linear-gradient(90deg, #1d6fb8, #4fc3ff); }
+.vitality-row.hunger .bar i { background: linear-gradient(90deg, #b86a1d, #ffb84f); }
+.vitality-row.low span, .vitality-row.low b { color: #ffb84f; }
+.vitality-row.critical span, .vitality-row.critical b { color: var(--red); }
+.vitality-row b { font-size: 13px; width: 52px; flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+/* Sede e fome lado a lado (Lucas 2026-12-28 17:17), espaços menores:
+   cada uma ocupa metade do painel, rótulo/número compactos. */
+.vitals-pair { display: flex; gap: 6px; }
+.vitals-pair .vitality-row { flex: 1; min-width: 0; gap: 4px; }
+.vitals-pair .vitality-row span { width: auto; }
+.vitals-pair .vitality-row b { width: auto; min-width: 26px; }
 
 /* ---------- arma ---------- */
 .weapon-panel {
@@ -579,17 +591,17 @@ body.locked .controls-hint { opacity: .55; }
 /* Avisos do Ponto de Resgate (Lucas 2026-12-20 noite): pop-up central
    que anuncia a retirada sem bloquear toque, mira ou movimento. */
 .rescue-alert {
-  position: fixed; left: 50%; top: 21%; transform: translateX(-50%);
-  z-index: 60; pointer-events: none; max-width: min(92vw, 560px);
-  padding: 14px 22px; text-align: center;
-  background: rgba(11,8,20,.82); border: 1px solid var(--acid);
-  border-radius: 6px; box-shadow: 0 0 24px rgba(200,255,61,.35);
+  position: fixed; left: 50%; top: 15%; transform: translateX(-50%);
+  z-index: 60; pointer-events: none; max-width: min(72vw, 340px);
+  padding: 7px 12px; text-align: center;
+  background: rgba(11,8,20,.78); border: 1px solid var(--acid);
+  border-radius: 6px; box-shadow: 0 0 14px rgba(200,255,61,.28);
   animation: rescueAlertIn .25s ease-out;
 }
 .rescue-alert.hidden { display: none; }
 .rescue-alert strong {
-  font-family: var(--font-ui); font-size: clamp(17px, 4.6vw, 26px);
-  letter-spacing: 1px; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.8);
+  font-family: var(--font-ui); font-size: clamp(13px, 3.4vw, 17px);
+  letter-spacing: .4px; color: #fff; text-shadow: 0 2px 8px rgba(0,0,0,.8);
 }
 @keyframes rescueAlertIn { from { opacity: 0; transform: translate(-50%, -10px); } }
 /* Contagem final do resgate (Lucas 2026-12-26): tela vermelha a 25% a cada
@@ -775,7 +787,7 @@ body.locked .controls-hint { opacity: .55; }
   .classic-link { display: none; }
   /* Veredito G100 2026-12-17: comandos ok, visão reduzida — painéis e
      botões translúcidos (o mundo aparece através), toque intacto. */
-  .vitals { background: rgba(16,12,26,.55); width: min(152px, 40vw); }
+  .vitals { background: rgba(30,28,42,.60); width: min(152px, 40vw); }
   .weapon-panel { background: rgba(16,12,26,.55); }
   .tbtn { background: rgba(11,8,20,.38); }
   .tbtn.fire { background: rgba(255,107,44,.22); }
@@ -808,11 +820,11 @@ body.locked .controls-hint { opacity: .55; }
   .kill-entry { font-size: 9px; padding: 2px 7px; max-width: 210px; }
   #joyBase { left: 14px; bottom: 14px; width: 92px; height: 92px; }
   #joyKnob { width: 40px; height: 40px; }
-  .vitals { left: 118px; bottom: 8px; width: 196px; padding: 6px 9px; gap: 4px; background: rgba(16,12,26,.55); }
+  .vitals { left: 118px; bottom: 8px; width: 216px; padding: 6px 9px; gap: 3px; background: rgba(30,28,42,.60); }
   .stat-strip { display: none; }
   .vitality-row .bar { height: 8px; }
-  .vitality-row span { font-size: 9px; width: 30px; }
-  .vitality-row b { font-size: 11px; width: 30px; }
+  .vitality-row span { font-size: 9px; width: 58px; }
+  .vitality-row b { font-size: 10.5px; width: 50px; }
   .perf-readout { left: 118px; bottom: 76px; }
   .weapon-panel { right: 8px; bottom: 8px; max-width: 170px; padding: 5px 9px; background: rgba(16,12,26,.55); }
   .weapon-panel .throwables-row, .weapon-panel .ability-chip { display: none; }
@@ -1255,17 +1267,18 @@ body.spectating-remote #hitmarker { display: none !important; }
   }
   #killfeed { max-height: 38px; }
   .kill-entry { font-size: 8.5px; padding: 2px 6px; background: rgba(11,8,20,.5); }
-  /* vida + colete sempre; fome/sede só quando importam (classe .low
-     do hud3d: FM<45, SD<40) — contexto, não mobília */
+  /* As quatro referências sempre no painel (Lucas 2026-12-28):
+     vitalidade, defesa, sede e fome — sede/fome não somem mais quando
+     estão cheias; baixo/crítico só muda a cor do rótulo e do número. */
   .vitals {
-    background: rgba(16,12,26,.42); border-color: rgba(122,90,158,.22);
-    padding: 5px 8px; gap: 3px;
+    background: rgba(30,28,42,.58); border-color: rgba(122,90,158,.22);
+    padding: 5px 7px; gap: 2px;
   }
+  .vitals-pair { gap: 5px; }
   .stat-strip { display: none; }
-  .vitality-row.hunger:not(.low), .vitality-row.thirst:not(.low) { display: none; }
   .vitality-row .bar { height: 7px; }
-  .vitality-row span { font-size: 8.5px; width: 28px; }
-  .vitality-row b { font-size: 10.5px; width: 28px; }
+  .vitality-row span { font-size: 8.5px; width: 54px; }
+  .vitality-row b { font-size: 10px; width: 48px; }
   /* arma = munição + nome; ícone/anexos/mítico/dica fora do combate */
   .weapon-panel {
     background: rgba(16,12,26,.42); border-color: rgba(122,90,158,.22);
@@ -1290,7 +1303,7 @@ body.spectating-remote #hitmarker { display: none !important; }
   .minimap-frame canvas { width: 72px; height: 72px; }
   #joyBase { left: 12px; bottom: 12px; width: 84px; height: 84px; }
   #joyKnob { width: 36px; height: 36px; }
-  .vitals { left: 106px; bottom: 6px; width: 154px; }
+  .vitals { left: 106px; bottom: 6px; width: 186px; }
   .weapon-panel { right: 6px; bottom: 6px; max-width: 132px; }
   .perf-readout { left: 106px; bottom: 58px; }
 }
@@ -1298,7 +1311,7 @@ body.spectating-remote #hitmarker { display: none !important; }
   .map-corner { top: 40px; right: 8px; }
   .minimap-frame canvas { width: 88px; height: 88px; }
   #joyBase { left: 14px; bottom: 104px; width: 92px; height: 92px; }
-  .vitals { left: 8px; bottom: 8px; width: min(142px, 38vw); }
+  .vitals { left: 8px; bottom: 8px; width: min(172px, 44vw); }
   .weapon-panel { right: 8px; bottom: 8px; max-width: 38vw; }
   .touch-actions { right: 6px; bottom: 118px; grid-template-columns: repeat(3, 46px); gap: 5px; }
   .tbtn { width: 46px; height: 46px; }
@@ -1346,7 +1359,8 @@ body.spectating-remote #hitmarker { display: none !important; }
 .packbag-qg-item.empty { opacity: .45; border-style: dashed; background: rgba(10,8,18,.45); }
 .packbag-qg-item.innate { border-color: rgba(167,139,250,.85); }
 button.packbag-qg-item { width: 100%; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-button.packbag-qg-item:active { transform: scale(.985); border-color: #ffd28a; }
+button.packbag-qg-item { transition: transform .12s ease, border-color .12s ease, box-shadow .12s ease; }
+button.packbag-qg-item:active, button.packbag-qg-item.pressed { transform: scale(.94); border-color: #ffd28a; box-shadow: 0 0 0 2px rgba(255,210,138,.75), 0 0 18px rgba(255,210,138,.45); }
 button.packbag-qg-item.equipped { border-color: rgba(255,213,79,.98); box-shadow: inset 0 0 0 2px rgba(255,213,79,.65); }
 button.packbag-qg-item.defense-on { border-color: rgba(64,156,255,.98); box-shadow: inset 0 0 0 2px rgba(64,156,255,.65); }
 .packbag-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
@@ -1371,7 +1385,7 @@ button.packbag-qg-item.defense-on { border-color: rgba(64,156,255,.98); box-shad
   .classic-link { display: none; }
   /* Veredito G100 2026-12-17: comandos ok, visão reduzida — painéis e
      botões translúcidos (o mundo aparece através), toque intacto. */
-  .vitals { background: rgba(16,12,26,.55); width: min(152px, 40vw); }
+  .vitals { background: rgba(30,28,42,.60); width: min(152px, 40vw); }
   .weapon-panel { background: rgba(16,12,26,.55); }
   .tbtn { background: rgba(11,8,20,.38); }
   .tbtn.fire { background: rgba(255,107,44,.22); }
@@ -1404,11 +1418,11 @@ button.packbag-qg-item.defense-on { border-color: rgba(64,156,255,.98); box-shad
   .kill-entry { font-size: 9px; padding: 2px 7px; max-width: 210px; }
   #joyBase { left: 14px; bottom: 14px; width: 92px; height: 92px; }
   #joyKnob { width: 40px; height: 40px; }
-  .vitals { left: 118px; bottom: 8px; width: 196px; padding: 6px 9px; gap: 4px; background: rgba(16,12,26,.55); }
+  .vitals { left: 118px; bottom: 8px; width: 216px; padding: 6px 9px; gap: 3px; background: rgba(30,28,42,.60); }
   .stat-strip { display: none; }
   .vitality-row .bar { height: 8px; }
-  .vitality-row span { font-size: 9px; width: 30px; }
-  .vitality-row b { font-size: 11px; width: 30px; }
+  .vitality-row span { font-size: 9px; width: 58px; }
+  .vitality-row b { font-size: 10.5px; width: 50px; }
   .perf-readout { left: 118px; bottom: 76px; }
   .weapon-panel { right: 8px; bottom: 8px; max-width: 170px; padding: 5px 9px; background: rgba(16,12,26,.55); }
   .weapon-panel .throwables-row, .weapon-panel .ability-chip { display: none; }
@@ -1851,17 +1865,18 @@ body.spectating-remote #hitmarker { display: none !important; }
   }
   #killfeed { max-height: 38px; }
   .kill-entry { font-size: 8.5px; padding: 2px 6px; background: rgba(11,8,20,.5); }
-  /* vida + colete sempre; fome/sede só quando importam (classe .low
-     do hud3d: FM<45, SD<40) — contexto, não mobília */
+  /* As quatro referências sempre no painel (Lucas 2026-12-28):
+     vitalidade, defesa, sede e fome — sede/fome não somem mais quando
+     estão cheias; baixo/crítico só muda a cor do rótulo e do número. */
   .vitals {
-    background: rgba(16,12,26,.42); border-color: rgba(122,90,158,.22);
-    padding: 5px 8px; gap: 3px;
+    background: rgba(30,28,42,.58); border-color: rgba(122,90,158,.22);
+    padding: 5px 7px; gap: 2px;
   }
+  .vitals-pair { gap: 5px; }
   .stat-strip { display: none; }
-  .vitality-row.hunger:not(.low), .vitality-row.thirst:not(.low) { display: none; }
   .vitality-row .bar { height: 7px; }
-  .vitality-row span { font-size: 8.5px; width: 28px; }
-  .vitality-row b { font-size: 10.5px; width: 28px; }
+  .vitality-row span { font-size: 8.5px; width: 54px; }
+  .vitality-row b { font-size: 10px; width: 48px; }
   /* arma = munição + nome; ícone/anexos/mítico/dica fora do combate */
   .weapon-panel {
     background: rgba(16,12,26,.42); border-color: rgba(122,90,158,.22);
@@ -1886,7 +1901,7 @@ body.spectating-remote #hitmarker { display: none !important; }
   .minimap-frame canvas { width: 72px; height: 72px; }
   #joyBase { left: 12px; bottom: 12px; width: 84px; height: 84px; }
   #joyKnob { width: 36px; height: 36px; }
-  .vitals { left: 106px; bottom: 6px; width: 154px; }
+  .vitals { left: 106px; bottom: 6px; width: 186px; }
   .weapon-panel { right: 6px; bottom: 6px; max-width: 132px; }
   .perf-readout { left: 106px; bottom: 58px; }
 }
@@ -1894,7 +1909,7 @@ body.spectating-remote #hitmarker { display: none !important; }
   .map-corner { top: 40px; right: 8px; }
   .minimap-frame canvas { width: 88px; height: 88px; }
   #joyBase { left: 14px; bottom: 104px; width: 92px; height: 92px; }
-  .vitals { left: 8px; bottom: 8px; width: min(142px, 38vw); }
+  .vitals { left: 8px; bottom: 8px; width: min(172px, 44vw); }
   .weapon-panel { right: 8px; bottom: 8px; max-width: 38vw; }
   .touch-actions { right: 6px; bottom: 118px; grid-template-columns: repeat(3, 46px); gap: 5px; }
   .tbtn { width: 46px; height: 46px; }
@@ -2038,32 +2053,14 @@ body.locked .classic-link { display: none; }
 .platform-entry { position: fixed; inset: 0; z-index: 80; background: #05070d; color: var(--text); overflow-y: auto; }
 .platform-entry.hidden, .platform-screen.hidden, .platform-entry .hidden { display: none !important; }
 .platform-screen { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px 18px; text-align: center; }
-.opening-screen { position: relative; isolation: isolate; overflow: hidden; background: #05070d; justify-content: flex-end; padding-bottom: max(28px, env(safe-area-inset-bottom)); }
-.opening-keyframe { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 38% center; pointer-events: none; animation: opening-push 12s ease-out both; }
-@keyframes opening-push { from { transform: scale(1.06); } to { transform: scale(1); } }
-.opening-scrim { position: absolute; z-index: 1; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,.42) 0%, transparent 32%, transparent 52%, rgba(0,0,0,.78) 100%); }
-.opening-screen > :not(.opening-keyframe):not(.opening-scrim):not(.opening-beat):not(.opening-blackout) { position: relative; z-index: 2; }
-.opening-beat { position: absolute; z-index: 3; left: 50%; transform: translateX(-50%); width: min(92vw, 860px); margin: 0; opacity: 0; pointer-events: none; font: 800 clamp(20px, 5.4vw, 44px)/1.15 var(--font-mono); letter-spacing: 1px; text-shadow: 0 3px 22px rgba(0,0,0,.92); }
-.opening-beat--convite { top: 12%; animation: opening-beat 3.6s ease both; }
-.opening-beat--recompensa { top: 34%; color: #ffd23f; border: 2px solid rgba(255,210,63,.85); background: rgba(58,38,0,.62); padding: 14px 18px; box-shadow: 0 0 44px rgba(255,190,30,.55); animation: opening-flash .9s steps(1, end) 3.6s 3 both; }
-.opening-beat--agora { top: 16%; animation: opening-beat 1.6s ease 6.6s both; }
-.opening-beat--grito { top: 38%; animation: opening-beat 2.1s ease 8.2s both; }
-@keyframes opening-beat { 0% { opacity: 0; } 14% { opacity: 1; } 82% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes opening-flash { 0%, 100% { opacity: 0; } 18%, 72% { opacity: 1; } }
-.opening-blackout { position: absolute; z-index: 4; inset: 0; display: grid; place-items: center; background: #000; opacity: 0; pointer-events: none; animation: opening-blackout 1.9s ease 10.2s both; }
-.opening-blackout span { font: 700 clamp(22px, 6vw, 46px) var(--font-mono); letter-spacing: 4px; color: #e8edf5; }
-@keyframes opening-blackout { 0% { opacity: 0; } 22% { opacity: 1; } 100% { opacity: 1; } }
-.opening-skip { z-index: 5; }
-.opening-logo { width: clamp(96px, 26vw, 168px); }
-.opening-title { text-shadow: 0 4px 28px rgba(0,0,0,.85); }
-.opening-tagline { margin: 0; font-size: clamp(15px, 4.2vw, 21px); text-shadow: 0 2px 14px rgba(0,0,0,.9); }
-.opening-skip { flex: none; min-height: 48px; padding: 12px 26px; border-radius: 999px; background: rgba(5,7,13,.55); backdrop-filter: blur(6px); letter-spacing: 2px; }
-.platform-entry[data-opening-motion="static"] .opening-keyframe { animation: none; }
-.platform-entry[data-opening-motion="static"] .opening-beat,
-.platform-entry[data-opening-motion="static"] .opening-blackout { display: none; }
+.opening-screen { position: relative; isolation: isolate; overflow: hidden; background: #000; justify-content: flex-end; align-items: flex-end; padding-bottom: max(28px, env(safe-area-inset-bottom)); padding-right: max(20px, env(safe-area-inset-right)); }
+.opening-film { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; pointer-events: none; background: #000; }
+.opening-skip { position: relative; z-index: 5; flex: none; min-height: 48px; padding: 12px 26px; border-radius: 999px; background: rgba(5,7,13,.55); backdrop-filter: blur(6px); letter-spacing: 2px; }
+.opening-sound { position: relative; z-index: 5; flex: none; min-height: 48px; margin-right: 12px; padding: 12px 22px; border-radius: 999px; background: rgba(66,217,222,.22); backdrop-filter: blur(6px); letter-spacing: 2px; }
+.opening-sound[hidden] { display: none; }
+.platform-entry[data-opening-motion="static"] .opening-film { }
 @media (prefers-reduced-motion: reduce) {
-  .opening-keyframe { animation: none; }
-  .opening-beat, .opening-blackout { display: none; }
+  .opening-film { }
 }
 .platform-screen h1 { font-size: clamp(34px, 9vw, 72px); letter-spacing: 4px; margin: 0; }
 .platform-screen h2 { font-size: clamp(24px, 6vw, 38px); letter-spacing: 2px; margin: 0; }
@@ -2076,6 +2073,19 @@ body.locked .classic-link { display: none; }
 .platform-check { flex-direction: row !important; align-items: flex-start; gap: 10px !important; line-height: 1.45; }
 .platform-check input { width: 22px; height: 22px; flex: 0 0 auto; }
 .platform-status { min-height: 18px; color: #ffd28a; }
+.platform-auth-mode { color: #b9f4ff; font: 10px/1.5 var(--font-mono); letter-spacing: .04em; }
+.platform-legal-links { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 10px 12px; border: 1px solid rgba(66,217,222,.28); background: rgba(66,217,222,.05); font: 10px/1.45 var(--font-mono); }
+.platform-legal-links.hidden { display: none; }
+.platform-legal-links a { color: #b9f4ff; text-decoration: underline; text-underline-offset: 3px; min-height: 24px; }
+.platform-legal-links small { color: var(--muted); text-align: right; }
+.platform-auth-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.platform-auth-actions .ghost-btn { min-width: 0; min-height: 48px; padding: 10px 8px; font-size: 11px; }
+.platform-form button:disabled { opacity: .55; cursor: not-allowed; transform: none; box-shadow: none; }
+.platform-auth-session { position: relative; z-index: 1; width: min(480px, 100%); padding: 18px; border: 1px solid rgba(66,217,222,.65); background: rgba(7,16,22,.92); box-shadow: 0 0 28px rgba(66,217,222,.16); text-align: left; }
+.platform-auth-session.hidden { display: none; }
+.platform-auth-session strong { color: #b9f4ff; font: 700 12px var(--font-mono); letter-spacing: .18em; }
+.platform-auth-session p { margin: 8px 0; font: 14px/1.5 var(--font-mono); overflow-wrap: anywhere; }
+.platform-auth-session small { display: block; margin-bottom: 12px; color: var(--muted); font: 10px/1.5 var(--font-mono); }
 .qg-summary { display: flex; align-items: center; gap: 16px; text-align: left; }
 .qg-avatar { width: 76px; height: 76px; display: grid; place-items: center; border: 1px solid #42d9de; color: #b9f4ff; font-size: 28px; font-weight: 900; }
 .qg-grid { width: min(680px, 100%); display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }

@@ -22,30 +22,37 @@ test('Abertura da plataforma: Marechal/Embaixadora/King, U$1M pisca três vezes 
   const freeze = html.match(/<section data-step="freeze"[\s\S]*?<\/section>/)?.[0];
   assert.ok(opening, 'seção de abertura existe');
   assert.ok(freeze, 'seção freeze existe');
-  assert.equal(OPENING_MS, 12000);
-  assert.match(opening, /class="opening-keyframe" src="assets\/video\/abertura-plataforma-marechal\.webp"/);
+  assert.equal(OPENING_MS, 15000);
+  assert.match(opening, /<video id="openingFilm" class="opening-film" playsinline preload="auto" poster="assets\/video\/abertura-plataforma-marechal\.webp"/, 'filme live action contínuo com som, não imagem estática muda (Lucas 2026-12-29)');
+  assert.doesNotMatch(opening, /<video id="openingFilm"[^>]*\bmuted\b/, 'filme não nasce mudo: trilha em inglês toca (Lucas 2026-12-29)');
+  assert.match(opening, /id="openingSound"[^>]*hidden[^>]*>ATIVAR SOM</, 'bloqueio de autoplay de áudio tem toque de resgate visível');
+  assert.match(opening, /abertura-plataforma-filme-retrato\.mp4" type="video\/mp4" media="\(orientation: portrait\)"/);
+  assert.match(opening, /abertura-plataforma-filme-paisagem\.mp4/);
+  assert.doesNotMatch(opening, /opening-beat|opening-keyframe|opening-blackout/, 'frases soltas sobre imagem reprovadas não voltam');
   assert.doesNotMatch(opening, /arukheea/i, 'filme de Arukheea é entrada do mundo, não abertura da plataforma (Lucas 2026-12-28)');
-  assert.match(opening, /O alistamento para os Zheers está aberto\./);
-  assert.match(opening, /U\$1M de Recompensa/);
-  assert.match(opening, /E agora\?!/);
-  assert.match(opening, /PAGAMOS AO SOBREVIVENTE DA GUERRA DO KHAAOS/);
-  assert.match(opening, /Chamada Encerrada/);
+  // Beats vivem dentro do filme (convite, U$1M piscando 3x, E agora?!,
+  // Temos palavra... PAGAMOS..., Chamada Encerrada) — não no DOM.
   assert.doesNotMatch(opening, /opening-scene--/, 'storyboard CSS reprovado por Lucas não volta');
-  assert.match(opening, /src="assets\/brand\/kr-emblem-official\.jpg"[^>]*loading="eager"[^>]*fetchpriority="high"/);
   assert.match(opening, /id="openingSkip"[^>]*>PULAR ABERTURA</);
-  assert.doesNotMatch(opening, /<audio\b|\bautoplay\b/i, 'sem som automático; vídeo mudo é ligado pelo runtime');
+  assert.doesNotMatch(opening, /<audio\b|\bautoplay\b/i, 'som mora dentro do filme; runtime liga com resgate por toque');
   assert.match(freeze, /FAÇA SEU CADASTRO — OU GAME OVER/);
   assert.match(freeze, /assets\/brand\/kr-emblem-official\.jpg/);
 
   const css = read('../src/game3d/styles3d.css');
-  assert.match(css, /\.opening-keyframe \{[^}]*object-fit: cover;/);
-  assert.match(css, /\.opening-beat--recompensa \{[^}]*animation: opening-flash \.9s steps\(1, end\) 3\.6s 3 both;/, 'U$1M pisca exatamente três vezes');
-  assert.match(css, /\.platform-entry\[data-opening-motion="static"\] \.opening-beat,/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.opening-beat, \.opening-blackout \{ display: none; \}/);
+  assert.match(css, /\.opening-film \{[^}]*object-fit: cover;/);
+  assert.doesNotMatch(css, /opening-beat|opening-blackout|opening-keyframe/, 'beats CSS sobre imagem removidos');
   assert.match(css, /\.opening-skip \{[^}]*flex: none;/, 'PULAR não estica na coluna (ghost-btn é flex:1)');
+  assert.match(css, /\.opening-sound \{[^}]*min-height: 48px;/, 'ATIVAR SOM em tamanho de polegar');
+  assert.match(css, /\.opening-sound\[hidden\] \{ display: none; \}/, 'ATIVAR SOM só aparece se o autoplay com som for bloqueado');
   assert.doesNotMatch(css, /kr-opening-(pulse|qg|training)/, 'cenas CSS reprovadas removidas');
 
   const runtime = read('../src/game3d/platformEntry3d.js');
   assert.match(runtime, /root\.dataset\.openingMotion = openingPrefersPoster\(doc\.defaultView \|\| globalThis\)/);
   assert.match(runtime, /\$\('#openingSkip'\)\.addEventListener\('click', afterOpening\)/);
+  assert.match(runtime, /openingFilm\.muted = false;/, 'runtime tenta tocar o filme com som em inglês');
+  assert.match(runtime, /openingFilm\.muted = true;/, 'se o aparelho bloquear, segue mudo só até o toque');
+  assert.match(runtime, /openingSound\.hidden = false;/, 'bloqueio de autoplay mostra ATIVAR SOM');
+  assert.match(runtime, /openingFilm\.currentTime = 0;/, 'ATIVAR SOM reinicia o filme para não perder fala');
+  assert.match(runtime, /armOpeningTimer\(\);/, 'relógio da abertura rearma ao reiniciar com som');
+  assert.match(runtime, /openingMotion === 'static'/, 'movimento reduzido mantém pôster');
 });

@@ -26,7 +26,7 @@ import { Effects } from './effects3d.js';
 import { GameAudio, createFirstGestureAudioUnlock } from './audio3d.js';
 import { loadAudioMix, saveAudioMix } from './audiomix.js'; // Fase 19 — mixagem KR_AUDIO_*
 import { loadMusicVolume, saveMusicVolume, musicSlotForWorld, DEFAULT_MUSIC_VOLUME } from './worldMusic.js'; // Música por mundo (KTD)
-import { FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, DRS_MIN, DRS_MAX, postFxPlanFor, splitFrameDt } from './perf3d.js'; // Fase 35 — DRS + auto-tier
+import { FrametimeMonitor, drsDecision, tierDecision, budgetFor, RateLimiter, FramePhaseMonitor, CadenceScheduler, DRS_MIN, DRS_MAX, postFxPlanFor, splitFrameDt } from './perf3d.js'; // Fase 35 + etapa runtime — DRS, telemetria e cadência
 import { loadGfxSettings, saveGfxSettings, effectiveBaseTier } from './gfxsettings.js'; // Fase 35 — settings KR_GFX_*
 import { HUD, shieldStatusText, shieldExpiredStatusText } from './hud3d.js';
 import { PACKBAG_QG_KEY, packbagQgLoadout } from './hud3d.js'; // PackBack QG → loadout
@@ -120,6 +120,11 @@ export class Game3D {
     this.tierState = { overloadHold: 0, recoverHold: 0, lastChangeAgo: Infinity };
     this.applyThrottle = new RateLimiter(150);   // aplicações de escala ≥150 ms
     this.perfHudThrottle = new RateLimiter(500); // telemetria HUD 2 Hz
+    // Etapa runtime: instrumentação desligada por padrão (?perf=1 habilita) e
+    // scheduler apenas para trabalho visual não autoritativo.
+    this.framePhases = new FramePhaseMonitor({ enabled: urlParams.get('perf') === '1' });
+    this.frameCadence = new CadenceScheduler();
+    this._ambienceAnimals = [];
     this.basePixelRatio = 1;
     this.sim = new KhaaosSim3D({ seed, botCount: 12, scenarioId: this.scenario.id, spectate: true, squad: this.squadMode, officers: this.officersMode });
     this.applyPackbagLoadoutFromStorage();
@@ -165,6 +170,7 @@ export class Game3D {
     this.cameraSway = 0;
     // Fase 4 — visual state dos arremessáveis/queda
     this.grenadeMeshes = new Map();   // id → mesh
+    this.mineMeshes = new Map();      // id → mesh (mina da Packbag no chão)
     this.wallMeshes = new Map();      // id → mesh
     this.wallPositions = new Map();   // Fase 21 — id → última posição conhecida (decal de glooDown)
     this.parachutes = new Map();      // actorId → { chute, group }
@@ -946,6 +952,14 @@ export class Game3D {
   // Toque numa arma da Packbag (incl. faca do coldre): equipa na sim
   // (online agenda p/ a sala autoritativa) e o HUD lê a arma nova.
   equipPackbagWeapon(weaponId) {
+    // Tocar de novo na faca/Kravmaga já equipada DESFERE o golpe
+    // (Lucas 2026-12-28): re-equipar sem ação lia como Packbag estática.
+    if ((weaponId === 'faca' || weaponId === 'kravmaga') && this.sim.player?.weapon === weaponId) {
+      this.meleeTapPending = true;
+      if (this.sim.online) this.pendingEquip = weaponId; // sala confirma equip+fire no mesmo input
+      this.hud?.feed('GOLPE', weaponId === 'faca' ? 'Faca — golpe!' : 'Kravmaga — golpe!', 'good');
+      return true;
+    }
     const online = !!this.sim.online;
     const ok = this.sim.equipWeapon?.(weaponId);
     if (!ok) { this.hud?.feed('ARMA', 'Não foi possível equipar agora', ''); return false; }
@@ -961,8 +975,18 @@ export class Game3D {
   usePackbagItem(itemId) {
     if (itemId === 'reload') { this.input.reload = true; this.hud?.feed('PACKBAG', 'Recarregando', 'good'); return true; }
     const ok = this.sim.usePackbagItem?.(itemId);
-    const names = { kit: 'Kit de Primeiros Socorros', bandagem: 'Bandagem de Campo', adrenalina: 'Adrenalina', agua: 'Água', racao: 'Ração de Campanha', energetico: 'Energético', 'mascara-gas': 'Máscara de Gás', granada: 'Granada', gloo: 'Muro de Proteção', colete: 'Colete', capacete: 'Capacete', luva: 'Luva Tática', joelheira: 'Joelheira', coturno: 'Coturno' };
-    this.hud?.feed('PACKBAG', ok ? `${names[itemId] || 'Item'} usado` : `${names[itemId] || 'Item'} sem uso agora`, ok ? 'good' : '');
+    const names = { kit: 'Kit de Primeiros Socorros', bandagem: 'Bandagem de Campo', adrenalina: 'Adrenalina', agua: 'Cantil (Água)', racao: 'Ração de Campanha', energetico: 'Energético', 'mascara-gas': 'Máscara de Gás', granada: 'Granada', mina: 'Mina Terrestre', gloo: 'Muro de Proteção', colete: 'Colete', capacete: 'Capacete', luva: 'Luva Tática', joelheira: 'Joelheira', coturno: 'Coturno' };
+    const name = names[itemId] || 'Item';
+    if (ok && (itemId === 'agua' || itemId === 'racao')) {
+      // Selecionável (Lucas 2026-12-28): feedback de seleção mesmo cheio.
+      const p = this.sim.player ?? {};
+      const full = itemId === 'agua' ? (p.thirst ?? 100) >= 100 : (p.hunger ?? 100) >= 100;
+      this.hud?.feed('PACKBAG', `${name} selecionado${full ? ' — já cheio' : ''}`, 'good');
+    } else if (ok && itemId === 'mina') {
+      this.hud?.feed('PACKBAG', `${name} armada no chão à frente`, 'good');
+    } else {
+      this.hud?.feed('PACKBAG', ok ? `${name} usado` : `${name} sem uso agora`, ok ? 'good' : '');
+    }
     if (ok) this.audio?.ui?.();
     return !!ok;
   }
@@ -1819,6 +1843,29 @@ export class Game3D {
     this.#endMatch(false, { kills: p.kills, xp: p.xp, krc: p.krc, placement: this.placement, killer: this.killer });
   }
 
+  // Cache dos meshes que podem bloquear a câmera. O raycast anterior recebia
+  // scene.children com recursão e atravessava também avatares, FX, HUD 3D e
+  // milhares de nós marcados como noCamBlock; isso tornava a colisão da câmera
+  // o hotspot dominante do loop. A lista é renovada fora do caminho crítico e
+  // conserva exatamente a regra existente de visibilidade/noCamBlock.
+  _cameraBlockerMeshes() {
+    const now = performance.now();
+    const sceneChildren = this.scene?.children;
+    if (!sceneChildren) return [];
+    if (!this._cameraBlockers
+      || this._cameraBlockerChildren !== sceneChildren.length
+      || now - (this._cameraBlockerBuildAt ?? 0) >= 1000) {
+      const blockers = [];
+      this.scene.traverse((object) => {
+        if ((object.isMesh || object.isInstancedMesh) && !object.userData?.noCamBlock) blockers.push(object);
+      });
+      this._cameraBlockers = blockers;
+      this._cameraBlockerChildren = sceneChildren.length;
+      this._cameraBlockerBuildAt = now;
+    }
+    return this._cameraBlockers;
+  }
+
   // câmera de espectador: por trás do operativo acompanhado, com colisão simples
   updateSpectateCamera(dt) {
     const t = this.spectateTarget;
@@ -1833,7 +1880,7 @@ export class Game3D {
     dir.normalize();
     const ray = new THREE.Raycaster(eye, dir, 0, len);
     ray.camera = this.camera;
-    const hits = ray.intersectObjects(this.scene.children, true)
+    const hits = ray.intersectObjects(this._cameraBlockerMeshes(), false)
       .filter((h) => h.object.isMesh && h.object.visible && !h.object.userData.noCamBlock && h.distance > .2);
     // Fase 2.3 — recuo pela regra pura (cull3d.cameraBlockDistance): hits
     // colados ao olho são ignorados e o mínimo é 1,2 m (antes 0,6 m grudava
@@ -1897,11 +1944,18 @@ export class Game3D {
       if (!a?.gear) continue;
       const parts = a.id === 'player' ? this.playerOp?.parts : this.botOps.get(a.id)?.op?.parts;
       if (!parts) continue;
-      const sig = `${a.gear.vest | 0}.${a.gear.helmet | 0}.${a.gear.pack | 0}`;
+      // Visual segue o nível ESCOLHIDO na Packbag (um por tipo), não só o
+      // máximo possuído — trocar colete/capacete muda a peça no corpo.
+      const visualGear = {
+        vest: a.defenseLevels?.colete ?? a.gear.vest,
+        helmet: a.defenseLevels?.capacete ?? a.gear.helmet,
+        pack: a.gear.pack,
+      };
+      const sig = `${visualGear.vest | 0}.${visualGear.helmet | 0}.${visualGear.pack | 0}`;
       const cache = parts.userData?.gearSig;
       if (cache === sig) continue;
       parts.userData.gearSig = sig;
-      applyOperativeGear(parts, a.gear);
+      applyOperativeGear(parts, visualGear);
       // Task 64 — pickup/troca de nível DURANTE a partida: o gear renasce nos
       // anchors procedurais; o corpo GLB (se presente) re-adota na hora.
       if (a.id === 'player') { if (this.humanoidPlayer) syncHumanoidGear(this.humanoidPlayer, parts); }
@@ -1974,6 +2028,25 @@ export class Game3D {
     }
     for (const [id, mesh] of this.grenadeMeshes) {
       if (!activeG.has(id)) { this.scene.remove(mesh); this.grenadeMeshes.delete(id); }
+    }
+    // Mina terrestre plantada: corpo da frag achatado no chão + LED
+    // piscando quando armada (mesh simples reusando createFragMesh).
+    const mines = this.sim.mines ?? [];
+    const activeM = new Set();
+    for (const m of mines) {
+      activeM.add(m.id);
+      let mesh = this.mineMeshes.get(m.id);
+      if (!mesh) {
+        mesh = createFragMesh();
+        mesh.scale.set(2.4, 0.55, 2.4); // disco achatado de mina, não granada
+        this.scene.add(mesh); propagateNoCull(mesh); this.mineMeshes.set(m.id, mesh);
+      }
+      mesh.position.set(m.x, (m.y ?? 0) + 0.05, m.z);
+      const led = mesh.userData.led;
+      if (led) led.visible = !!m.armed && Math.sin(performance.now() / 240) > 0;
+    }
+    for (const [id, mesh] of this.mineMeshes) {
+      if (!activeM.has(id)) { this.scene.remove(mesh); this.mineMeshes.delete(id); }
     }
     for (const w of walls) {
       if (!w.active) { continue; }
@@ -2307,7 +2380,10 @@ export class Game3D {
     this._dip.wasGround = groundedNow;
     this._dip.fallV = groundedNow ? 0 : (p.vy ?? 0);
     this._dip.v *= Math.exp(-dt * 6.5);
+    this.meleeSwingT = Math.max(0, (this.meleeSwingT ?? 0) - dt);
+    const meleeSwingPhase = this.meleeSwingT > 0 ? 1 - this.meleeSwingT / 0.3 : null;
     const pFx = animateOperative(this.playerOp.parts, {
+      meleeSwing: meleeSwingPhase,
       t: this.animT, phase: this._gait.phase, speedNorm: this._gait.speed,
       pitch: p.pitch, dead: !p.alive, ads: p.ads, crouch: !!p.crouching, prone: !!p.prone,
       knocked: !!p.knocked, // Fase 7 — pose de rastejo DBNO (só quando vivo)
@@ -2391,7 +2467,7 @@ export class Game3D {
         dt, // Task 65 — dt REAL do frame (idle respira na velocidade renderizada)
       });
       if (this.playerWeapon && p.alive && !p.knocked && !airborne) {
-        updateHumanoidWeaponPose(this.humanoidPlayer, this.playerWeapon, { speedNorm: hsn, ads: p.ads, dt });
+        updateHumanoidWeaponPose(this.humanoidPlayer, this.playerWeapon, { speedNorm: hsn, ads: p.ads, dt, melee: p.weapon === 'faca' || p.weapon === 'kravmaga', meleeSwing: meleeSwingPhase });
       }
     }
     // bots
@@ -2750,6 +2826,14 @@ export class Game3D {
         this.firstPersonRig.rotation.z = 0;
         this.firstPersonRig.position.z = 0;
       }
+      // Varredura do golpe em 1ª pessoa: rig cruza e volta (0,3 s).
+      const swingPh = (this.meleeSwingT ?? 0) > 0 ? 1 - this.meleeSwingT / 0.3 : null;
+      if (swingPh != null) {
+        const sweep = Math.sin((swingPh - .18) * Math.PI * 1.35);
+        this.firstPersonRig.rotation.z += -.55 * sweep;
+        this.firstPersonRig.rotation.x += -.28 * Math.sin(swingPh * Math.PI);
+        this.firstPersonRig.position.x += -.08 * sweep;
+      }
       this.camKick *= Math.exp(-dt * 9);
       this.camera.rotation.z += this.camKick * .18;
       const zoom = p.attachStats?.adsZoom ?? 1;   // Fase 30 — Mira 4x aproxima
@@ -2793,7 +2877,7 @@ export class Game3D {
     const len = dir.length(); dir.normalize();
     const ray = new THREE.Raycaster(eye, dir, 0, len);
     ray.camera = this.camera; // exigido p/ sprites (evita spam de erro no console)
-    const hits = ray.intersectObjects(this.scene.children, true)
+    const hits = ray.intersectObjects(this._cameraBlockerMeshes(), false)
       .filter(h => h.object.isMesh && h.object.visible && !h.object.userData.noCamBlock && h.distance > .2);
     // Fase 2.3 — recuo pela regra pura (cull3d.cameraBlockDistance): hits
     // colados ao olho (poste/arma a <0,9 m) são ignorados e o mínimo é 1,2 m
@@ -2896,7 +2980,7 @@ export class Game3D {
       sprint: !trainStunned && !onboard && (k.has('shift') || !!touch.sprint
         || (this.hud.joy?.active && Math.hypot(this.hud.joy.dx, this.hud.joy.dy) > .92)),
       jump: !trainStunned && !onboard && (k.has(' ') || !!touch.jump),
-      fire: !trainStunned && !onboard && (this.input.fire || !!touch.fire),
+      fire: !trainStunned && !onboard && (this.input.fire || !!touch.fire || !!this.meleeTapPending),
       ads: this.input.ads || !!touch.ads,
       // Postura do botão único (toque/C): agachado ou deitado-rastejando.
       // A bordo/queda a sim ignora prone; o botão continua honesto no HUD.
@@ -2921,6 +3005,7 @@ export class Game3D {
     this.pendingSlot = 0;
     this.pendingEquip = null;
     this.pendingUseItem = null;
+    this.meleeTapPending = false;
     return input;
   }
 
@@ -2982,9 +3067,15 @@ export class Game3D {
           break;
         }
         case 'meleeSwing': {
-          // Faca/Kravmaga: o golpe existe e se ouve mesmo no vazio
-          // (Lucas 2026-12-28: "não funcionam" — sem feedback, não lê).
-          if (e.owner === 'player') { this.audio?.fragThrow?.(); this.camKick = Math.min(1, (this.camKick ?? 0) + 0.35); }
+          // Faca/Kravmaga: golpe visível (arco do braço/arma) + som +
+          // háptico, mesmo no vazio — sem feedback, não lê no G100.
+          if (e.owner === 'player') {
+            this.meleeSwingT = 0.3;
+            this.meleeSwingWeapon = e.weapon;
+            this.audio?.fragThrow?.();
+            this.haptics?.shot?.();
+            this.camKick = Math.min(1, (this.camKick ?? 0) + 0.18);
+          }
           break;
         }
         case 'melee': {
@@ -3384,7 +3475,23 @@ export class Game3D {
           if (e.owner === 'player') this.audio.fragThrow();
           else this.audio.fragThrow();
           break;
+        case 'packbagUse': {
+          // Online: a sala confirma seleção/uso do cantil/ração (offline o
+          // feedback já saiu no toque, em usePackbagItem — sem duplicar).
+          if (this.sim.online && e.selected && (e.item === 'agua' || e.item === 'racao')) {
+            const name = e.item === 'agua' ? 'Cantil (Água)' : 'Ração de Campanha';
+            this.hud.feed('PACKBAG', `${name} selecionado${e.full ? ' — já cheio' : e.restored ? ` (+${Math.round(e.restored)})` : ''}`, 'good');
+            this.hud.renderPackbagQg?.();
+          }
+          break;
+        }
+        case 'minePlaced':
+          if (this.sim.online && e.owner === 'player') {
+            this.hud.feed('PACKBAG', `Mina Terrestre armada no chão à frente — restam ${e.left ?? 0}`, 'good');
+          }
+          break;
         case 'explosion': {
+          if (e.kind === 'mina' && e.owner === 'player') this.hud.feed('PACKBAG', 'Sua Mina Terrestre detonou!', 'warn');
           const dist = Math.hypot(e.x - p.x, e.z - p.z);
           this.effects.explosion(new THREE.Vector3(e.x, e.y, e.z));
           this.audio.explosion(dist);
@@ -3612,12 +3719,15 @@ export class Game3D {
     const { simDt, perfDt } = splitFrameDt(this.clock.getDelta());
     const dt = simDt;
     this.animT += dt;
-    // Task 70 — passe de culling por distância (4 Hz): o perfil mostrou 89% dos
-    // meshes além de 80 m mantendo submit a cada frame (cena draw-call bound).
-    this._cullT = (this._cullT ?? 0) + dt * 1000; // ms — CULL.passMs é em ms
-    if (this._cullT >= CULL.passMs) { this._cullT = 0; this.#cullPass(); }
+    this.framePhases.measure('lod-culling', () => {
+      // Task 70 — passe de culling por distância (4 Hz): o perfil mostrou 89% dos
+      // meshes além de 80 m mantendo submit a cada frame (cena draw-call bound).
+      this._cullT = (this._cullT ?? 0) + dt * 1000; // ms — CULL.passMs é em ms
+      if (this._cullT >= CULL.passMs) { this._cullT = 0; this.#cullPass(); }
+    });
     this.updatePerf(dt, perfDt); // Fase 35 — DRS + auto-tier + telemetria (laço fechado de performance)
 
+    this.framePhases.start('simulation');
     // passo fixo da simulação
     if (!this.zuOpen && !this.ended) {
       this.accumulator += dt;
@@ -3629,59 +3739,55 @@ export class Game3D {
       }
       this.handleEvents();
     }
+    this.framePhases.end('simulation');
+    this.framePhases.start('sync');
     this.updateTrainHud(); // Task 53 — fases do trem + countdown do grace no HUD
     this.syncLoot();
     this.syncDoors(); // Fase 25/26 — folhas de porta + vidro seguem o estado autoritativo
     this.syncEntities(dt);
     this.applyGearVisuals(); // Fase 28 — espelha gear da sim na silhueta (com cachê)
+    this.framePhases.end('sync');
     tickMythicWeapons(this.animT); // Fase 30 — pulso emissivo das armas míticas
     tickVegetationWind(this.scene, this.animT); // Fase 31 — vento nas copas/grama
-    // Fase 32 — LOD de distância da grama: chunks full/sparse/hidden pela
-    // posição da CÂMERA (1 teste por chunk — custo O(chunks) por frame)
-    if (this.scene.userData.grassLOD && this.camera?.position) {
-      this.scene.userData.grassLOD.update(this.camera.position.x, this.camera.position.z);
-    }
-    // Forge3D barril — LOD por distância do campo instanciado (≤4 draws;
-    // rebucket só quando alguma banda muda, câmera parada = zero upload)
-    if (this.scene.userData.barrelLOD && this.camera?.position) {
-      this.scene.userData.barrelLOD.update(this.camera.position.x, this.camera.position.z);
-    }
-    // Fase 39 — sombras de contato do SCRUB de Barburhen em BANDAS DE
-    // DISTÂNCIA: alpha por instância pela distância da câmera (cheio perto,
-    // raleia suave e morre antes do fog — mesmo vocabulário de bandas do
-    // capim). Custo O(scrub) por frame, zero quando o mundo não tem scrub.
-    if (this.scene.userData.scrubBandShadows && this.camera?.position) {
-      this.scene.userData.scrubBandShadows.update(this.camera.position.x, this.camera.position.z);
-    }
-    // Fase 40 — sombras em banda dos PROPS DOS DISTRITOS (dressing F22):
-    // mesmo alpha por instância, campo por cenário (lista — um handle por
-    // build). Custo O(dressing), zero quando a banda está vazia.
-    const dressingShadows = this.scene.userData.dressingBandShadows;
-    if (dressingShadows?.length && this.camera?.position) {
-      for (const f of dressingShadows) f.update(this.camera.position.x, this.camera.position.z);
-    }
+    this.framePhases.measure('lod-culling', () => {
+      // Fase 32 — LOD de distância da grama: chunks full/sparse/hidden pela
+      // posição da CÂMERA. A cadência de 30 Hz limita scans O(chunks) sem
+      // alterar a simulação nem a visibilidade de atores próximos.
+      if (this.frameCadence.ready('distance-lod', 33) && this.camera?.position) {
+        if (this.scene.userData.grassLOD) this.scene.userData.grassLOD.update(this.camera.position.x, this.camera.position.z);
+        // Forge3D barril — LOD por distância do campo instanciado (≤4 draws).
+        if (this.scene.userData.barrelLOD) this.scene.userData.barrelLOD.update(this.camera.position.x, this.camera.position.z);
+        // Fase 39 — sombras de contato do SCRUB de Barburhen em bandas.
+        if (this.scene.userData.scrubBandShadows) this.scene.userData.scrubBandShadows.update(this.camera.position.x, this.camera.position.z);
+        // Fase 40 — sombras em banda dos props dos distritos.
+        const dressingShadows = this.scene.userData.dressingBandShadows;
+        if (dressingShadows?.length) for (const f of dressingShadows) f.update(this.camera.position.x, this.camera.position.z);
+      }
+    });
+    this.framePhases.start('world-animation');
     this.updateRing();
     this.updateSkyPhase(dt); // Fase 8 — céu dinâmico por pulso do Ring
-    // Task 67 — ambiência viva: listener 3D (posição do operativo + câmera),
-    // proximidade dos distritos (eco urbano, destroços, gritos) e agenda de
-    // fauna/mar/fogo. Custo O(distritos) por frame; no-op em headless.
-    if (this.audio?.ambienceTick) {
-      const pl = this.sim?.player;
-      const cam = this.camera?.position;
-      this.audio.ambienceTick(dt, {
-        x: pl?.x ?? cam?.x ?? 0,
-        z: pl?.z ?? cam?.z ?? 0,
-        rainExposure: this.scene?.userData?.ambientHazards?.rainExposure ?? 0, // spawn dentro da safe zone: sem som até provar exposição
-        yaw: this.input?.yaw ?? 0,
-        districts: this.scene?.userData?.layout?.districts,
-        // audio ancorado no animal real + estado (gameplay e bandas)
-        animals: [
-          ...(this.sim?.gameAnimals ?? []),
-          ...(this.scene?.userData?.fauna?.brains ?? []).map((b) => ({
-            species: b.species, x: b.x, z: b.z, state: b.state,
-            alert: b.alert, panic: b.panic, alive: b.alive !== false,
-          })),
-        ],
+    // Task 67 — ambiência viva. O áudio não é autoritativo e roda a 10 Hz;
+    // o payload de animais é reutilizado para evitar arrays temporários/frame.
+    if (this.audio?.ambienceTick && this.frameCadence.ready('ambience', 100)) {
+      this.framePhases.measure('audio-ambience', () => {
+        const pl = this.sim?.player;
+        const cam = this.camera?.position;
+        const animals = this._ambienceAnimals;
+        animals.length = 0;
+        for (const animal of this.sim?.gameAnimals ?? []) animals.push(animal);
+        for (const b of this.scene?.userData?.fauna?.brains ?? []) animals.push({
+          species: b.species, x: b.x, z: b.z, state: b.state,
+          alert: b.alert, panic: b.panic, alive: b.alive !== false,
+        });
+        this.audio.ambienceTick(dt, {
+          x: pl?.x ?? cam?.x ?? 0,
+          z: pl?.z ?? cam?.z ?? 0,
+          rainExposure: this.scene?.userData?.ambientHazards?.rainExposure ?? 0,
+          yaw: this.input?.yaw ?? 0,
+          districts: this.scene?.userData?.layout?.districts,
+          animals,
+        });
       });
     }
     // Fase 16 (P1) — marcos de mundo: deriva dos fragmentos, fumaça, fendas
@@ -3708,6 +3814,8 @@ export class Game3D {
     if (shaftsAnim) for (const fn of shaftsAnim) fn(dt, this.animT);
     const interiorsAnim = this.scene.userData.interiors?.animators;
     if (interiorsAnim) for (const fn of interiorsAnim) fn(dt, this.animT);
+    this.framePhases.end('world-animation');
+    this.framePhases.start('actors-fx');
     // Fase 17 — FX das sobrevivências (nível do mar/lava, domos, drizzle)
     this.survivalFX?.update(dt, this.animT);
     this.updateCamera(dt);
@@ -3731,6 +3839,7 @@ export class Game3D {
     // Fase 27 — números de dano: re-projeta âncoras, sobe e some (determinístico)
     this.damageNumbers?.update(dt, { camera: this.camera, width: innerWidth, height: innerHeight });
     this.updateDropFX(dt);
+    this.framePhases.end('actors-fx');
     // beacon pulse
     const bl = .5 + Math.sin(performance.now() / 300) * .5;
     for (const b of this.scene.userData.beacons ?? []) b.material.color.setRGB(.9 + bl * .1, .1, .18);
@@ -3756,13 +3865,17 @@ export class Game3D {
       if (sd.h <= 0) { sd.mesh.position.y = 0; sd.done = true; }
     }
     if (this.supplyDropDescent) this.supplyDropDescent = this.supplyDropDescent.filter((s) => !s.done);
+    this.framePhases.start('hud-audio');
     // HUD
     if (!this.zuOpen) {
       this.hud.update(dt, this.input);
       this.updateInteractionPrompt();
     }
-    if (this.post) this.post.render(dt);
-    else this.renderer.render(this.scene, this.camera);
+    this.framePhases.end('hud-audio');
+    this.framePhases.measure('render', () => {
+      if (this.post) this.post.render(dt);
+      else this.renderer.render(this.scene, this.camera);
+    });
   }
 }
 

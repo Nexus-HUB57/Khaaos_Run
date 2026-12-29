@@ -37,6 +37,7 @@ import { createExtractionState, extractionTrigger, stepExtraction, inField, extr
 import { attachmentsForDrop } from '../shared/weapons.js';
 import { tickHunger, eatFood, pickupFood, hungerEffects, HUNGER, SAFE_PACK } from './hunger3d.js';
 import { tickThirst, drinkWater, pickupWater, thirstEffects, THIRST } from './thirst3d.js';
+import { vitalsDrainPerSecond, vitalsStabilized, thirstBlocksSprint, hungerRecoveryMul } from './vitalsProtocol3d.js'; // Protocolo Sede/Fome por mundo (Lucas 2026-12-28)
 // Fauna de gameplay (dedo-duro/predador/presa): SSOT pura compartilhada com
 // a sala online (room3d) — spawn/cérebro/estímulos/caça idênticos nos dois.
 import {
@@ -45,7 +46,7 @@ import {
   actorFaunaProfile, faunaDangers, faunaAttractors,
 } from './faunaGameplay3d.js';
 import { floraCoverSpots, floraCoverIndex } from './naturePlan.js'; // flora funcional: cobertura do prefixo Low
-import { PACKBAG_MEDICINE, PACKBAG_STARTING_AMMO, PACKBAG_ENERGETICO_RECOVERY, packbagGearLevelForRing, packbagMedicineHeal, packbagOccupiesSpace, packbagIsDefense, packbagDefensePoints } from './packbagRules3d.js';
+import { PACKBAG_MEDICINE, PACKBAG_STARTING_AMMO, PACKBAG_ENERGETICO_RECOVERY, packbagGearLevelForRing, packbagMedicineHeal, packbagOccupiesSpace, packbagIsDefense, packbagDefensePoints, packbagDefenseNormalize, packbagDefenseChoose, packbagDefenseNextLevel, packbagDefenseOwnedMax, packbagDefenseTotal, packbagDefenseEffectiveGear, PACKBAG_MINE } from './packbagRules3d.js';
 // Sistema de combate (design aprovado): envelopes por arma, zonas ×2,5/×1/×0,7
 // e colete % só no corpo — SSOT pura em combat3d.js, consumida aqui (offline),
 // pela sala online (room3d.js) e pelo áudio (audibleRange).
@@ -113,6 +114,11 @@ export const GLOO = {
   forward: 2.2,         // distância à frente do jogador
   cap: 2,               // máximo carregado
 };
+// Mina terrestre da Packbag (Lucas 2026-12-28: "mina estático" — ocupava
+// espaço e não fazia nada). Ocupa espaço, número limitado (inventory.mine);
+// toque arma no chão à frente, arma em armSeconds e detona por proximidade
+// de inimigo pelo MESMO caminho de explosão da granada (#detonate).
+export { PACKBAG_MINE }; // SSOT em packbagRules3d.js
 
 // Fase 32 — ECONOMIA DE SOBREVIVÊNCIA dos bots: MESMOS números em sim offline,
 // MatchRoom3D e testes. Bots eram 'ocos': a F25 fazia a patrulha mirar pontos
@@ -710,7 +716,8 @@ export function stepActorMovement(a, input, dt, world) {
     }
   }
   const hasMove = Math.abs(input.dx) + Math.abs(input.dy) > 0.01;
-  const sprintIntent = !!(input.sprint && !input.ads && hasMove);
+  // Protocolo Lucas 2026-12-28: sede em 50% ou abaixo impede correr.
+  const sprintIntent = !!(input.sprint && !input.ads && hasMove) && !thirstBlocksSprint(a.thirst);
   const stamH = Number.isFinite(a.hunger) ? hungerEffects(a.hunger).staminaRegenMul : 1;
   const stamT = Number.isFinite(a.thirst) ? thirstEffects(a.thirst).staminaRegenMul : 1;
   const stamRegenMul = Math.min(stamH, stamT);
@@ -1182,7 +1189,7 @@ export class KhaaosSim3D {
       this.officerMeta = { deploySeconds: 5 * 60, elapsed: 0 };
     }
     this.bullets = []; this.nextBulletId = 1;
-    this.grenades = []; this.walls = []; this.nextThrowableId = 1; // Fase 4
+    this.grenades = []; this.walls = []; this.mines = []; this.nextThrowableId = 1; // Fase 4 + mina Packbag
     // Fase 25 — folhas de porta (estado autoritativo): todas FECHADAS e íntegras
     this.doors = (this.world.doors ?? []).map((d) => ({ ...d, open: false, destroyed: false, hp: doorHpFor(d.kind), cooldown: 0 }));
     // Fase 26 — painéis de vidro (estado autoritativo): todos ÍNTEGROS
@@ -1247,6 +1254,7 @@ export class KhaaosSim3D {
       mythicKills: 0, mythicStage: 0, attachStats: attachmentStats([]),
       inventory: { metal: 0, wood: 0, components: 0, medkit: 1, bandage: 1, adrenaline: 1, energy: 0, mine: 0, food: 2, water: 2, fuel: 0, frag: 1, gloo: 1, ammo: { ...PACKBAG_STARTING_AMMO } }, gasMaskEquipped: false,
       slots: { 1: 'g19', 3: 'faca', 5: 'kravmaga' }, activeSlot: 1, extracted: 0, zexChannel: null, interactLatch: false, alive: true, onGround: true, moving: false, sprinting: false, ads: false,
+      packbagSelected: null, // cantil/ração selecionados na Packbag ('agua'|'racao'|null)
       stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0,      dropPhase: null, dropTarget: null,
       // Vitalidade — fome + sede (parity UKhaaosVitalityComponent)
       hunger: HUNGER.MAX, hungerTier: 'ok', eatCd: 0,
@@ -1934,14 +1942,19 @@ export class KhaaosSim3D {
     if (isPlayer && a.alive && !this.#combatLocked()) {
       if ((a.eatCd ?? 0) > 0) a.eatCd = Math.max(0, a.eatCd - dt);
       if ((a.drinkCd ?? 0) > 0) a.drinkCd = Math.max(0, a.drinkCd - dt);
-      const ringR = this.ring?.radius ?? 170;
-      const ringPressure = Math.max(0, Math.min(1, 1 - ringR / 170));
-      const arid = this.scenario?.id === 'Ckesalth';
+      // Protocolo Sede/Fome por mundo (Lucas 2026-12-28): taxa exata de
+      // 25 pontos a cada X minutos do mundo (CIGKV não gasta); cantil/
+      // ração selecionados na Packbag estabilizam o vital correspondente.
+      const worldId = this.scenario?.id;
       const hr = tickHunger(a, dt, {
-        sprinting: a.sprinting, sliding: a.sliding, ringPressure, alive: a.alive,
+        alive: a.alive,
+        drainPerSecond: vitalsDrainPerSecond(worldId, 'hunger'),
+        stabilized: vitalsStabilized(a.packbagSelected, 'hunger'),
       });
       const tr = tickThirst(a, dt, {
-        sprinting: a.sprinting, sliding: a.sliding, ringPressure, arid, alive: a.alive,
+        alive: a.alive,
+        drainPerSecond: vitalsDrainPerSecond(worldId, 'thirst'),
+        stabilized: vitalsStabilized(a.packbagSelected, 'thirst'),
       });
       const vDmg = (hr.vitalityDamage || 0) + (tr.vitalityDamage || 0);
       if (vDmg > 0) this.#hurtPlayer(vDmg, null, hr.vitalityDamage >= tr.vitalityDamage ? 'hunger' : 'thirst');
@@ -1972,8 +1985,8 @@ export class KhaaosSim3D {
       if (!airborne) {
         if (input.reload) this.#tryReload(a);
         if (input.medkit) this.#useMedkit(a);
-        if (input.eat) this.#useFood(a);
-        if (input.drink) this.#useWater(a);
+        if (input.eat) { a.packbagSelected = 'racao'; this.#useFood(a); }
+        if (input.drink) { a.packbagSelected = 'agua'; this.#useWater(a); }
         if (input.interact) this.#interact(a); else a.interactLatch = false; // Fase 25 — soltou E: rearma
         if (input.throw) this.#throwFrag(a);
         if (input.gloo) this.#deployGloo(a);
@@ -2067,7 +2080,55 @@ export class KhaaosSim3D {
     this.syncPhysicsWorld();
     this.emit('gloo', { owner: a.id, id: wall.id, x: wall.x, z: wall.z, rot: wall.rot });
   }
+  // Mina terrestre (Lucas 2026-12-28): toque planta no chão à frente e
+  // consome inventory.mine. Respeita o protocolo 15 s como a granada
+  // (#throwFrag): sem plantar durante o grace. Sem estoque ou com o teto
+  // de minas plantadas atingido retorna false honesto, sem consumir.
+  #placeMine(a) {
+    if (this.#combatLocked()) return false; // protocolo 15 s: sem ataque
+    if ((a.inventory.mine ?? 0) <= 0) return false;
+    const own = this.mines.filter((m) => m.owner === a.id).length;
+    if (own >= PACKBAG_MINE.maxArmed) return false;
+    const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw);
+    const x = a.x + fx * PACKBAG_MINE.forward, z = a.z + fz * PACKBAG_MINE.forward;
+    const gy = groundHeightAt(this.world, x, z);
+    // assenta no relevo; em piso/estrutura (diferença grande) fica nos pés
+    const y = Math.abs(gy - (a.y ?? 0)) <= 1.5 ? gy : (a.y ?? 0);
+    a.inventory.mine--;
+    const mine = { id: this.nextThrowableId++, x, y, z, owner: a.id, armT: PACKBAG_MINE.armSeconds, armed: false };
+    this.mines.push(mine);
+    this.emit('minePlaced', { id: mine.id, x, y, z, owner: a.id, left: a.inventory.mine, armedCount: own + 1 });
+    return true;
+  }
+  // Gatilho da mina: armada + inimigo (não-dono, fora do próprio esquadrão)
+  // dentro do raio e em altura compatível detona pelo #detonate da granada
+  // — dano defesa-antes-da-vitalidade pelo funil existente. O dono pisar
+  // não dispara; a explosão em si fere quem estiver no raio, como a frag.
+  #stepMines(dt) {
+    if (!this.mines.length) return;
+    const actors = [this.player, ...this.bots];
+    const ownerOf = (id) => actors.find((a) => a.id === id);
+    for (const m of this.mines) {
+      if (!m.armed) {
+        m.armT = Math.max(0, (m.armT ?? 0) - dt);
+        if (m.armT <= 0) m.armed = true;
+        continue; // só dispara a partir do próximo passo, já armada
+      }
+      if (this.#combatLocked()) continue; // protocolo 15 s: sem detonação
+      const owner = ownerOf(m.owner);
+      const foe = actors.some((a) => a.alive && !a.extractedOut && !a.trainOnboard
+        && a.id !== m.owner
+        && !(owner?.squad && a.squad === owner.squad)
+        && Math.abs((a.y ?? 0) - m.y) <= 2
+        && dist2d(a.x, a.z, m.x, m.z) <= PACKBAG_MINE.triggerRadius);
+      if (!foe) continue;
+      m.dead = true;
+      this.#detonate({ x: m.x, y: m.y + 0.15, z: m.z, owner: m.owner, kind: 'mina' });
+    }
+    this.mines = this.mines.filter((m) => !m.dead);
+  }
   #stepThrowables(dt) {
+    this.#stepMines(dt);
     // granadas: física + detonação
     for (const g of this.grenades) {
       stepFragProjectile(g, dt, this.physicsWorld.colliders, this.physicsWorld);
@@ -2143,7 +2204,7 @@ export class KhaaosSim3D {
       const dd = Math.hypot(g.x - cx, g.y - cy, g.z - cz);
       if (dd <= FRAG.radius) this.#damageWindow(pane, FRAG.damage * (1 - dd / FRAG.radius) * 2, g.owner);
     }
-    this.emit('explosion', { x: g.x, y: g.y, z: g.z, owner: g.owner });
+    this.emit('explosion', { x: g.x, y: g.y, z: g.z, owner: g.owner, kind: g.kind ?? 'frag' });
   }
 
   #stepBot(b, dt) {
@@ -2927,7 +2988,7 @@ export class KhaaosSim3D {
     // membros, ring e mantos ambientais (ácido/tsunami/esporos/fumaça/Zu)
     // furam o colete — valores ambientais exatos pinados em teste seguem.
     if (kind === 'body' || kind === 'headshot' || kind === 'melee' || kind === 'explosion') {
-      const v = applyGearProtection(dmg, p.gear ?? {}, kind === 'headshot' ? 'head' : 'body');
+      const v = applyGearProtection(dmg, packbagDefenseEffectiveGear(p.gear ?? {}, p.defenseLevels ?? null), kind === 'headshot' ? 'head' : 'body');
       const soak = kind === 'headshot' ? { dmg: v.dmg, defenseLeft: p.armor ?? 0 } : soakDefense(v.dmg, p.armor ?? 0); // defesa antes da vitalidade (Lucas 2026-12-28); headshot fura o pool
       p.armor = soak.defenseLeft;
       dmg = soak.dmg;
@@ -3052,7 +3113,7 @@ export class KhaaosSim3D {
         by: a.name ?? a.id, target: target.id, targetName: target.name ?? target.id,
         life: target.life, isSelf: target === a, item: 'medkit',
       });
-    } else target.life = Math.min(100, target.life + packbagMedicineHeal('kit', 100)); // Primeiros Socorros: 100%
+    } else target.life = Math.min(100, target.life + Math.round(packbagMedicineHeal('kit', 100) * hungerRecoveryMul(target.hunger))); // Primeiros Socorros: 100% (50% se fome <= 50%)
     this.emit('medkit', { life: a.life, targetId: target.id, targetLife: target.life, isSelf: target === a });
   }
   /** Consome 1 ration / carne do inventário (input.eat). */
@@ -3362,9 +3423,14 @@ export class KhaaosSim3D {
     a.packbagRingNumber = Math.max(1, Math.floor(Number(ringNumber) || 1));
     a.gear.vest = packbagGearLevelForRing(a.packbagRingNumber, 'vest', a.gear.vest);
     a.gear.helmet = packbagGearLevelForRing(a.packbagRingNumber, 'helmet', a.gear.helmet);
-    a.defenseEquipped ??= { colete: true, capacete: true };
-    a.defenseMax = Object.keys(a.defenseEquipped).filter((id) => a.defenseEquipped[id])
-      .reduce((sum, id) => sum + packbagDefensePoints(id, id === 'colete' ? a.gear.vest : id === 'capacete' ? a.gear.helmet : 1), 0);
+    // Um nível por tipo, não acumulativo (Lucas 2026-12-28): a escolha
+    // existente é preservada (presa ao possuído); sem escolha, colete e
+    // capacete equipam no nível máximo possuído.
+    a.defenseLevels = packbagDefenseNormalize(
+      a.defenseLevels ?? a.defenseEquipped ?? { colete: true, capacete: true }, a.gear);
+    a.defenseEquipped = Object.fromEntries(
+      Object.entries(a.defenseLevels).map(([id, lv]) => [id, !!lv]));
+    a.defenseMax = packbagDefenseTotal(a.defenseLevels, a.gear);
     a.armor = Math.max(a.armor ?? 0, Math.min(a.defenseMax, 35));
     a.gasMaskEquipped = !!a.gasMaskEquipped;
     a.activeSlot = 1; a.weapon = 'g19'; a.ammoMag = WEAPONS3D.g19.magazine;
@@ -3427,14 +3493,19 @@ export class KhaaosSim3D {
     if (packbagIsDefense(itemId)) {
       // Defesa equipa TODAS ao mesmo tempo (Lucas 2026-12-28): toque
       // equipa/retira a peça; equipar soma defesa (VD), retirar subtrai.
-      a.defenseEquipped ??= { colete: true, capacete: true };
-      const level = itemId === 'colete' ? (a.gear?.vest ?? 1) : itemId === 'capacete' ? (a.gear?.helmet ?? 1) : 1;
-      const points = packbagDefensePoints(itemId, level);
-      const on = !a.defenseEquipped[itemId];
-      a.defenseEquipped[itemId] = on;
-      a.defenseMax = Math.max(0, (a.defenseMax ?? 50) + (on ? points : -points));
-      a.armor = Math.max(0, Math.min(a.defenseMax, (a.armor ?? 0) + (on ? points : -points)));
-      this.emit('packbagUse', { item: itemId, equipped: on, defense: a.armor, defenseMax: a.defenseMax });
+      // Um por tipo, não acumulativo: o toque escolhe o próximo nível
+      // possuído (máx -> ... -> 1 -> retirado), substituindo o anterior.
+      a.defenseLevels = packbagDefenseNormalize(
+        a.defenseLevels ?? a.defenseEquipped ?? { colete: true, capacete: true }, a.gear);
+      const next = packbagDefenseNextLevel(
+        a.defenseLevels[itemId], packbagDefenseOwnedMax(itemId, a.gear));
+      const oldMax = a.defenseMax ?? packbagDefenseTotal(a.defenseLevels, a.gear);
+      a.defenseLevels = packbagDefenseChoose(a.defenseLevels, itemId, next, a.gear);
+      a.defenseEquipped = Object.fromEntries(
+        Object.entries(a.defenseLevels).map(([id, lv]) => [id, !!lv]));
+      a.defenseMax = packbagDefenseTotal(a.defenseLevels, a.gear);
+      a.armor = Math.max(0, Math.min(a.defenseMax, (a.armor ?? 0) + (a.defenseMax - oldMax)));
+      this.emit('packbagUse', { item: itemId, equipped: !!next, level: next, defense: a.armor, defenseMax: a.defenseMax });
       return true;
     }
     if (itemId === 'mascara-gas') {
@@ -3444,18 +3515,36 @@ export class KhaaosSim3D {
     }
     if (itemId === 'granada') { const beforeFrag = a.inventory.frag ?? 0; this.#throwFrag(a); return (a.inventory.frag ?? 0) < beforeFrag; }
     if (itemId === 'gloo') { const beforeGloo = a.inventory.gloo ?? 0; this.#deployGloo(a); return (a.inventory.gloo ?? 0) < beforeGloo; }
+    if (itemId === 'mina') return this.#placeMine(a);
+    if (itemId === 'agua' || itemId === 'racao') {
+      // Cantil/ração SELECIONÁVEIS (Lucas 2026-12-28: "estáticos e não
+      // selecionados"): o toque seleciona de verdade (borda no HUD) e usa
+      // — restaura sede/fome abaixo do teto; cheio, continua selecionado
+      // com feedback (selected/full) em vez de toque morto. Infinitos no
+      // coldre: nada é consumido do inventário.
+      a.packbagSelected = itemId;
+      const isWater = itemId === 'agua';
+      const cur = isWater ? a.thirst : a.hunger;
+      const max = isWater ? THIRST.MAX : HUNGER.MAX;
+      const full = !(cur < max);
+      let restored = 0;
+      if (!full) {
+        if (isWater) this.#useWater(a); else this.#useFood(a);
+        restored = Math.max(0, (isWater ? a.thirst : a.hunger) - cur);
+      }
+      this.emit('packbagUse', { item: itemId, selected: true, full, restored, hunger: a.hunger, thirst: a.thirst });
+      return true;
+    }
     if (itemId === 'kit') this.#useMedkit(a);
-    else if (itemId === 'racao') { const h = a.hunger; this.#useFood(a); return a.hunger > h; }
-    else if (itemId === 'agua') { const t = a.thirst; this.#useWater(a); return a.thirst > t; }
     else if (itemId === 'bandagem') {
       if ((a.inventory.bandage ?? 0) <= 0 || a.life >= 100) return false;
-      a.inventory.bandage--; a.life = Math.min(100, a.life + packbagMedicineHeal('bandagem', 100)); // 50%
+      a.inventory.bandage--; a.life = Math.min(100, a.life + Math.round(packbagMedicineHeal('bandagem', 100) * hungerRecoveryMul(a.hunger))); // 50% (25% se fome <= 50%)
       this.emit('packbagUse', { item: itemId, life: a.life, left: a.inventory.bandage });
       return true;
     } else if (itemId === 'adrenalina') {
       // Kit de medicamentos: recupera 25% da Vitallity, número limitado.
       if ((a.inventory.adrenaline ?? 0) <= 0 || a.life >= 100) return false;
-      a.inventory.adrenaline--; a.life = Math.min(100, a.life + packbagMedicineHeal('adrenalina', 100));
+      a.inventory.adrenaline--; a.life = Math.min(100, a.life + Math.round(packbagMedicineHeal('adrenalina', 100) * hungerRecoveryMul(a.hunger))); // 25% (metade se fome <= 50%)
       this.emit('packbagUse', { item: itemId, life: a.life, left: a.inventory.adrenaline });
       return true;
     } else if (itemId === 'energetico') {
@@ -3748,6 +3837,7 @@ export class KhaaosSim3D {
       bots: this.bots.map(b => { const { ai, ...rest } = b; return rest; }),
       bullets: this.bullets.map(b => ({ ...b })), loot: this.loot.map(i => ({ ...i })),
       grenades: this.grenades.map(g => ({ ...g })), walls: this.walls.map(w => ({ ...w })),
+      mines: this.mines.map(m => ({ id: m.id, x: m.x, y: m.y, z: m.z, owner: m.owner, armT: m.armT, armed: !!m.armed })),
       // Fase 25 — estado das folhas de porta (aberta/fechada/destruída + hp)
       doors: this.doors.map(d => ({ id: d.id, open: d.open, destroyed: d.destroyed, hp: Math.round(d.hp) })),
       // Fase 26 — estado do vidro (hp + quebrado) p/ HUD e visual
@@ -3768,6 +3858,9 @@ export class KhaaosSim3D {
     this.loot = (s.loot ?? this.loot).map(i => ({ ...i }));
     this.grenades = (s.grenades ?? this.grenades).map(g => ({ ...g }));
     this.walls = (s.walls ?? this.walls).map(w => ({ ...w }));
+    this.mines = (s.mines ?? this.mines ?? []).map(m => ({ ...m, armed: !!m.armed, armT: m.armT ?? 0 }));
+    // ids restaurados não colidem com o próximo arremessável/mina
+    for (const m of this.mines) if (m.id >= this.nextThrowableId) this.nextThrowableId = m.id + 1;
     // Fase 25 — estado das folhas de porta (idempotente p/ snapshots antigos)
     if (s.doors) {
       for (const sd of s.doors) {

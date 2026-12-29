@@ -21,7 +21,7 @@
 
 export const PLATFORM_ACCOUNT_KEY = 'KR_PLATFORM_ACCOUNT_V1';
 export const PLATFORM_SESSION_KEY = 'KR_PLATFORM_SESSION_V1';
-export const OPENING_MS = 12000;
+export const OPENING_MS = 15000;
 // A abertura não depende de mídia remota: em movimento reduzido ou
 // conexão econômica, mantém o pôster/primeiro quadro estático.
 export function openingPrefersPoster(view = globalThis) {
@@ -800,20 +800,80 @@ export const OATH_TEXT = [
   'Se eu cair, que meu nome fique. Se eu voltar, que seja com honra.',
 ].join(' ');
 
-export function validateRegistration({ name, email, password, consent }) {
+export function validateRegistration({ name, email, password, consent, ageConfirmed, minPasswordLength = 8 }) {
   const errors = [];
   if (!String(name ?? '').trim() || String(name).trim().length < 2) errors.push('Informe seu nome de guerra (mínimo 2 letras).');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email ?? '').trim())) errors.push('Informe um e-mail válido.');
-  if (String(password ?? '').length < 8) errors.push('A senha precisa de pelo menos 8 caracteres.');
+  const minimum = Number.isInteger(minPasswordLength) && minPasswordLength >= 8 ? minPasswordLength : 8;
+  if (String(password ?? '').length < minimum) errors.push(`A senha precisa de pelo menos ${minimum} caracteres.`);
+  if (ageConfirmed !== true) errors.push('Confirme que tem 18 anos ou mais para continuar.');
   if (!consent) errors.push('Aceite os termos e a privacidade para continuar.');
   return errors;
 }
 
-export function validateLogin({ email, password }) {
+export function validateLogin({ email, password, ageConfirmed }) {
   const errors = [];
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email ?? '').trim())) errors.push('Informe um e-mail válido.');
   if (!String(password ?? '')) errors.push('Informe sua senha.');
+  if (ageConfirmed !== true) errors.push('Confirme que tem 18 anos ou mais para continuar.');
   return errors;
+}
+
+const isSecureBrowserUrl = (value) => {
+  try {
+    const url = new URL(String(value));
+    return (url.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
+      && !url.username && !url.password;
+  } catch { return false; }
+};
+
+export function resolvePlatformAuthConfig(raw = {}) {
+  const baseUrl = String(raw.baseUrl ?? '').trim();
+  if (!baseUrl) return { mode: 'local', baseUrl: '' };
+  let parsed;
+  try { parsed = new URL(baseUrl); } catch { return { mode: 'misconfigured', baseUrl: '', reason: 'URL inválida.' }; }
+  const localHost = ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname);
+  if (!isSecureBrowserUrl(baseUrl) || (!localHost && parsed.protocol !== 'https:') || parsed.search || parsed.hash || parsed.pathname !== '/') {
+    return { mode: 'misconfigured', baseUrl: '', reason: 'A URL deve ser HTTPS e apontar para a raiz do serviço.' };
+  }
+  const termsVersion = String(raw.termsVersion ?? '').trim();
+  const privacyVersion = String(raw.privacyVersion ?? '').trim();
+  const termsUrl = String(raw.termsUrl ?? '').trim();
+  const privacyUrl = String(raw.privacyUrl ?? '').trim();
+  if (!termsVersion || !privacyVersion || termsVersion.length > 120 || privacyVersion.length > 120
+      || !isSecureBrowserUrl(termsUrl) || !isSecureBrowserUrl(privacyUrl)) {
+    return { mode: 'misconfigured', baseUrl: parsed.origin, reason: 'Faltam versões atuais e links oficiais de Termos/Privacidade.' };
+  }
+  return { mode: 'remote', baseUrl: parsed.origin, termsVersion, privacyVersion, termsUrl, privacyUrl };
+}
+
+export async function platformAuthRequest(fetchFn, config, path, { method = 'GET', body } = {}) {
+  if (config?.mode !== 'remote') throw Object.assign(new Error('auth_not_configured'), { code: 'auth_not_configured' });
+  const headers = { accept: 'application/json' };
+  const options = { method, credentials: 'include', cache: 'no-store', headers };
+  if (body !== undefined) {
+    headers['content-type'] = 'application/json';
+    headers['x-csrf-token'] = 'same-origin';
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetchFn(new URL(path, `${config.baseUrl}/`).toString(), options);
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw Object.assign(new Error(data?.error || 'request_failed'), {
+    code: data?.error || 'request_failed', status: response.status,
+  });
+  return { status: response.status, data };
+}
+
+export function platformAuthErrorText(error) {
+  if (error?.status === 401) return 'Credenciais inválidas ou e-mail ainda não verificado. Você pode solicitar novamente o e-mail de verificação.';
+  if (error?.status === 403) return 'O serviço recusou a origem ou a proteção CSRF. Verifique a configuração do ambiente.';
+  if (error?.code === 'registration_closed') return 'Cadastro remoto indisponível: versões atuais de Termos e Privacidade não estão publicadas no serviço.';
+  if (error?.code === 'mail_unavailable') return 'Cadastro remoto indisponível: o envio de e-mail não está configurado.';
+  if (error?.code === 'invalid_password') return 'A senha remota precisa ter de 12 a 72 caracteres.';
+  if (error?.code === 'age_confirmation_required') return 'Confirme que tem 18 anos ou mais para continuar.';
+  if (error?.code === 'current_acceptance_required') return 'A aceitação atual de Termos/Privacidade não foi confirmada. Atualize e leia as versões publicadas.';
+  if (error?.code === 'oidc_unavailable') return 'Google OIDC ainda não está configurado no serviço.';
+  return 'Serviço de identidade indisponível. Nada foi salvo como conta remota.';
 }
 
 const toHex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -913,7 +973,7 @@ function readJson(storage, key) {
   try { return JSON.parse(storage.getItem(key) || 'null'); } catch { return null; }
 }
 
-export function bindPlatformEntry({ doc = document, storage = localStorage, sessionStorage: sessionStore = globalThis.sessionStorage, location = globalThis.location, setTimeoutFn = setTimeout, clearTimeoutFn = clearTimeout, fetchFn = globalThis.fetch } = {}) {
+export function bindPlatformEntry({ doc = document, storage = localStorage, sessionStorage: sessionStore = globalThis.sessionStorage, location = globalThis.location, setTimeoutFn = setTimeout, clearTimeoutFn = clearTimeout, fetchFn = globalThis.fetch, authConfig = globalThis.__KR_PLATFORM_AUTH_CONFIG__ || {} } = {}) {
   const root = doc.querySelector('#platformEntry');
   if (!root || root.dataset.bound) return null;
   root.dataset.bound = '1';
@@ -946,6 +1006,9 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   let guildSyncComplete = false;
   let guildSyncError = null;
   const apiBase = guildApiBase(location);
+  const platformAuth = resolvePlatformAuthConfig(authConfig);
+  let remoteAuthUser = null;
+  let localLoginRequested = false;
   let openingTimer = null;
 
   let currentPanel = 'wari';
@@ -968,6 +1031,74 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   };
   const status = (sel, text) => { const el = $(sel); if (el) el.textContent = text; };
   const saveAccount = () => storage.setItem(PLATFORM_ACCOUNT_KEY, JSON.stringify(account));
+
+  function renderPlatformAuthConfig() {
+    const message = platformAuth.mode === 'local'
+      ? 'Modo local-first: esta tela não usa o serviço platform-auth nem confirma uma conta remota.'
+      : platformAuth.mode === 'misconfigured'
+        ? `Autenticação remota bloqueada: ${platformAuth.reason} Nenhuma credencial será enviada.`
+        : `Configuração de cliente presente (${platformAuth.termsVersion} / ${platformAuth.privacyVersion}); isso não comprova deploy nem disponibilidade do serviço.`;
+    status('#registerAuthMode', message);
+    status('#loginAuthMode', message);
+    const remote = platformAuth.mode === 'remote';
+    const localOnly = platformAuth.mode === 'local';
+    const regConsentText = $('#regConsentText');
+    if (regConsentText) regConsentText.textContent = remote
+      ? 'Li e aceito as versões de Termos e Privacidade exibidas abaixo para solicitar cadastro remoto.'
+      : 'Aceito os termos e a privacidade. Minha conta fica neste aparelho enquanto o serviço remoto não está configurado.';
+    const loginConsentText = $('#loginConsentText');
+    if (loginConsentText) loginConsentText.textContent = remote
+      ? 'Para entrar com Google, li e aceito as versões de Termos e Privacidade exibidas abaixo.'
+      : 'Para entrar com Google, aceito os termos e a privacidade.';
+    for (const [prefix, termsId, privacyId] of [
+      ['register', '#regTermsLink', '#regPrivacyLink'],
+      ['login', '#loginTermsLink', '#loginPrivacyLink'],
+    ]) {
+      const block = $(`#${prefix}LegalLinks`);
+      block?.classList.toggle('hidden', !remote);
+      if (remote) {
+        const terms = $(termsId); const privacy = $(privacyId);
+        if (terms) { terms.href = platformAuth.termsUrl; terms.textContent = 'Termos de Uso'; }
+        if (privacy) { privacy.href = platformAuth.privacyUrl; privacy.textContent = 'Política de Privacidade'; }
+        status(`#${prefix === 'register' ? 'regTermsVersion' : 'loginTermsVersion'}`, `Versão ${platformAuth.termsVersion}`);
+        status(`#${prefix === 'register' ? 'regPrivacyVersion' : 'loginPrivacyVersion'}`, `Versão ${platformAuth.privacyVersion}`);
+      }
+    }
+    const regSubmit = $('#registerSubmit'); const loginSubmit = $('#loginSubmit');
+    if (regSubmit) { regSubmit.disabled = platformAuth.mode === 'misconfigured'; regSubmit.textContent = remote ? 'SOLICITAR CADASTRO REMOTO' : 'CADASTRAR E ENTRAR NO QG'; }
+    if (loginSubmit) { loginSubmit.disabled = platformAuth.mode === 'misconfigured'; loginSubmit.textContent = remote ? 'ENTRAR COM E-MAIL E SENHA' : 'ENTRAR NO QG'; }
+    for (const id of ['#registerGoogle', '#loginGoogle']) {
+      const button = $(id);
+      if (!button) continue;
+      button.disabled = !remote;
+      button.textContent = remote ? 'CONTINUAR COM GOOGLE' : 'GOOGLE — CONFIGURAÇÃO PENDENTE';
+      button.title = remote ? 'Inicia Google OIDC no serviço configurado.' : 'O Google OIDC só é ativado com URL, versões e links legais publicados no build.';
+    }
+    for (const id of ['#loginResendVerification', '#loginRecoverPassword']) {
+      const button = $(id);
+      if (button) button.disabled = !remote;
+    }
+    return localOnly || remote;
+  }
+
+  function renderRemoteAuthSession() {
+    const box = $('#platformAuthSession');
+    box?.classList.toggle('hidden', !remoteAuthUser);
+    if (remoteAuthUser) status('#platformAuthSessionText', `Sessão de identidade ativa: ${remoteAuthUser.name || 'jogador'} (${remoteAuthUser.email}). Perfil de jogo ainda não vinculado.`);
+  }
+
+  async function refreshRemoteAuthSession() {
+    if (platformAuth.mode !== 'remote') return;
+    try {
+      const result = await platformAuthRequest(fetchFn, platformAuth, '/v1/session');
+      remoteAuthUser = result.data?.user || null;
+    } catch (error) {
+      if (error?.status !== 401) status('#loginAuthMode', platformAuthErrorText(error));
+      remoteAuthUser = null;
+    }
+    renderRemoteAuthSession();
+    if (root.dataset.step === 'freeze') renderFreeze();
+  }
 
   // Olho nos três campos (cadastro, login e modal de inserção, que
   // mora fora do platformEntry — por isso a busca é no documento).
@@ -1016,7 +1147,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     }
     deleteAccountHere(statusSel);
   }
-  $('#registerExistingLogin')?.addEventListener('click', () => show('login'));
+  $('#registerExistingLogin')?.addEventListener('click', () => { localLoginRequested = true; show('login'); });
   $('#registerExistingDelete')?.addEventListener('click', () => armOrDelete($('#registerExistingDelete'), '#registerStatus'));
   $('#loginExistingDelete')?.addEventListener('click', () => armOrDelete($('#loginExistingDelete'), '#loginStatus'));
 
@@ -1245,36 +1376,135 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   }
   function renderFreeze() {
     const hasSession = Boolean(account && session);
+    const hasRemoteSession = Boolean(remoteAuthUser);
     const cont = $('#freezeContinue');
     if (cont) {
       cont.classList.toggle('hidden', !hasSession);
       if (hasSession) cont.textContent = `CONTINUAR COMO ${account.name.toUpperCase()}`;
     }
-    $('#freezeCta')?.classList.toggle('hidden', hasSession);
+    $('#freezeCta')?.classList.toggle('hidden', Boolean(account || hasRemoteSession));
     const loginBtn = $('#freezeLogin');
-    if (loginBtn) loginBtn.textContent = hasSession ? 'TROCAR DE CONTA' : 'JÁ TENHO CONTA NESTE APARELHO';
+    if (loginBtn) {
+      loginBtn.classList.toggle('hidden', hasRemoteSession && !account);
+      loginBtn.textContent = account ? (hasSession ? 'TROCAR DE CONTA' : 'ENTRAR COM CONTA DESTE APARELHO') : 'JÁ TENHO CONTA NESTE APARELHO';
+    }
+    renderRemoteAuthSession();
   }
 
   const saveSession = () => storage.setItem(PLATFORM_SESSION_KEY, JSON.stringify({ email: account.email, at: Date.now() }));
 
-  // 1) Abertura da plataforma pulável (12 s, Marechal/Embaixadora/King,
-  // Lucas 2026-12-28) → congela sempre (freeze é o ritual). Os beats
-  // são CSS sobre o quadro-chave; movimento reduzido/economia de dados
-  // mantém o quadro estático sem piscar. Filme de mundo mora na
-  // entrada daquele mundo, não aqui.
+  // 1) Abertura da plataforma pulável (15 s, filme live action contínuo
+  // Marechal/Embaixadora/King, Lucas 2026-12-29 — imagem estática com
+  // frases reprovada) → congela sempre (freeze é o ritual). Movimento
+  // reduzido/economia de dados mantém o pôster sem tocar o filme.
+  // Trilha em inglês no filme; ATIVAR SOM cobre bloqueio de autoplay.
+  // Filme de mundo mora na entrada daquele mundo, não aqui.
   show('opening');
-  const afterOpening = () => { clearTimeoutFn(openingTimer); show(nextStep(account, session)); };
-  openingTimer = setTimeoutFn(afterOpening, OPENING_MS);
+  const openingFilm = $('#openingFilm');
+  const openingSound = $('#openingSound');
+  const afterOpening = () => {
+    clearTimeoutFn(openingTimer);
+    try { openingFilm?.pause(); } catch { /* já parado */ }
+    if (openingSound) openingSound.hidden = true;
+    show(nextStep(account, session));
+  };
+  const armOpeningTimer = () => {
+    clearTimeoutFn(openingTimer);
+    openingTimer = setTimeoutFn(afterOpening, OPENING_MS);
+  };
+  // Som em inglês dentro do filme (Lucas, 2026-12-29). O runtime tenta
+  // tocar com som; se o aparelho bloquear áudio automático sem toque,
+  // o filme segue mudo só até o jogador tocar ATIVAR SOM — aí reinicia
+  // do zero com som e o relógio da abertura rearma, sem perder fala.
+  const playOpeningWithSound = () => {
+    if (!openingFilm) return Promise.resolve(false);
+    openingFilm.muted = false;
+    openingFilm.volume = 1;
+    try {
+      return Promise.resolve(openingFilm.play()).then(() => true).catch(() => false);
+    } catch { return Promise.resolve(false); }
+  };
+  if (openingFilm) {
+    if (root.dataset.openingMotion === 'static') {
+      try { openingFilm.pause(); } catch { /* pôster fica */ }
+    } else {
+      playOpeningWithSound().then((played) => {
+        if (played || root.dataset.step !== 'opening') return;
+        openingFilm.muted = true;
+        try { openingFilm.play()?.catch?.(() => {}); } catch { /* pôster fica, skip segue */ }
+        if (openingSound) openingSound.hidden = false;
+      });
+    }
+  }
+  openingSound?.addEventListener('click', () => {
+    if (!openingFilm) return;
+    try { openingFilm.currentTime = 0; } catch { /* segue do ponto atual */ }
+    playOpeningWithSound().then((played) => {
+      if (!played) return;
+      openingSound.hidden = true;
+      armOpeningTimer();
+    });
+  });
+  armOpeningTimer();
   $('#openingSkip').addEventListener('click', afterOpening);
 
   // 2) Congela neon → cadastro.
   $('#freezeCta').addEventListener('click', () => show('register'));
-  $('#freezeContinue')?.addEventListener('click', () => { if (account && session) show('qg'); });
+  $('#freezeContinue')?.addEventListener('click', () => {
+    if (!$('#freezeAgeConfirmed')?.checked) { status('#freezeStatus', 'Confirme que tem 18 anos ou mais para entrar no jogo.'); return; }
+    status('#freezeStatus', '');
+    if (account && session) show('qg');
+  });
   $('#freezeLogin').addEventListener('click', () => {
-    // Trocar de conta: encerra a sessão salva e pede login de novo.
+    // Escolha explícita permite recuperar uma conta local mesmo com auth remoto configurado.
+    localLoginRequested = Boolean(account);
     if (account && session) { storage.removeItem(PLATFORM_SESSION_KEY); session = null; }
     show('login');
   });
+
+  $('#platformAuthLogout')?.addEventListener('click', async () => {
+    try {
+      await platformAuthRequest(fetchFn, platformAuth, '/v1/logout', { method: 'POST', body: {} });
+      remoteAuthUser = null;
+      renderFreeze();
+    } catch (error) {
+      status('#platformAuthSessionText', platformAuthErrorText(error));
+    }
+  });
+
+  async function startGoogleAuth(prefix) {
+    const statusId = prefix === 'register' ? '#registerStatus' : '#loginStatus';
+    if (platformAuth.mode !== 'remote') { status(statusId, 'Google OIDC não está configurado.'); return; }
+    const ageId = prefix === 'register' ? '#regAgeConfirmed' : '#loginAgeConfirmed';
+    const consentId = prefix === 'register' ? '#regConsent' : '#loginConsent';
+    if (!$(ageId)?.checked) { status(statusId, 'Confirme que tem 18 anos ou mais para continuar com Google.'); return; }
+    if (!$(consentId)?.checked) { status(statusId, 'Leia e aceite as versões atuais de Termos e Privacidade antes de continuar com Google.'); return; }
+    try {
+      const { data } = await platformAuthRequest(fetchFn, platformAuth, '/v1/oidc/google/start', {
+        method: 'POST', body: { ageConfirmed: true, termsVersion: platformAuth.termsVersion, privacyVersion: platformAuth.privacyVersion },
+      });
+      const authUrl = new URL(data?.authorizationUrl || '');
+      if (authUrl.protocol !== 'https:' || authUrl.hostname !== 'accounts.google.com') throw new Error('invalid_google_redirect');
+      location.assign(authUrl.toString());
+    } catch (error) { status(statusId, platformAuthErrorText(error)); }
+  }
+
+  async function sendLoginEmailAction(route, successText) {
+    const email = String($('#loginEmail')?.value || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { status('#loginStatus', 'Informe um e-mail válido primeiro.'); return; }
+    try {
+      await platformAuthRequest(fetchFn, platformAuth, route, { method: 'POST', body: { email } });
+      status('#loginStatus', successText);
+    } catch (error) { status('#loginStatus', platformAuthErrorText(error)); }
+  }
+  $('#registerGoogle')?.addEventListener('click', () => void startGoogleAuth('register'));
+  $('#loginGoogle')?.addEventListener('click', () => void startGoogleAuth('login'));
+  $('#loginResendVerification')?.addEventListener('click', () => void sendLoginEmailAction(
+    '/v1/email/verification/request', 'Solicitação recebida. Se houver uma conta não verificada e o envio estiver ativo, as instruções serão enviadas ao e-mail informado.',
+  ));
+  $('#loginRecoverPassword')?.addEventListener('click', () => void sendLoginEmailAction(
+    '/v1/password/recovery', 'Solicitação recebida. Se a conta puder ser recuperada e o envio estiver ativo, as instruções serão enviadas ao e-mail informado.',
+  ));
 
   // 3) Cadastro local-first.
   $('#registerForm').addEventListener('submit', async (event) => {
@@ -1283,9 +1513,22 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     const input = {
       name: $('#regName').value, email: $('#regEmail').value,
       password: $('#regPassword').value, consent: $('#regConsent').checked,
+      ageConfirmed: $('#regAgeConfirmed')?.checked === true,
     };
-    const errors = validateRegistration(input);
+    const errors = validateRegistration({ ...input, minPasswordLength: platformAuth.mode === 'remote' ? 12 : 8 });
     if (errors.length) { status('#registerStatus', errors[0]); return; }
+    if (platformAuth.mode === 'misconfigured') { status('#registerStatus', `Autenticação remota bloqueada: ${platformAuth.reason} Nenhuma credencial foi enviada.`); return; }
+    if (platformAuth.mode === 'remote') {
+      try {
+        await platformAuthRequest(fetchFn, platformAuth, '/v1/register', { method: 'POST', body: {
+          name: input.name.trim(), email: input.email.trim().toLowerCase(), password: input.password,
+          ageConfirmed: true, termsVersion: platformAuth.termsVersion, privacyVersion: platformAuth.privacyVersion,
+        } });
+        status('#registerStatus', 'Solicitação recebida. Se a conta puder ser criada, o serviço enviará instruções de verificação. Nenhum perfil local ou de Guilda foi vinculado.');
+      } catch (error) { status('#registerStatus', platformAuthErrorText(error)); }
+      $('#regPassword').value = '';
+      return;
+    }
     if (account) {
       // Nem outro e-mail nem o mesmo: cadastrar por cima NUNCA
       // sobrescreve nome/XP/alistamento em silêncio (2026-12-22).
@@ -1306,15 +1549,31 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       status('#registerStatus', 'Não foi possível proteger sua senha neste navegador. Tente de novo.');
     }
   });
-  $('#registerToLogin').addEventListener('click', () => show('login'));
+  $('#registerToLogin').addEventListener('click', () => { localLoginRequested = false; show('login'); });
 
   // Login local (mesma conta do aparelho).
   $('#loginForm').addEventListener('submit', async (event) => {
     event.preventDefault();
     hideAllPasswords();
+    const ageConfirmed = $('#loginAgeConfirmed')?.checked === true;
     const input = { email: $('#loginEmail').value, password: $('#loginPassword').value };
-    const errors = validateLogin(input);
+    const errors = validateLogin({ ...input, ageConfirmed });
     if (errors.length) { status('#loginStatus', errors[0]); return; }
+    if (platformAuth.mode === 'misconfigured' && !localLoginRequested) { status('#loginStatus', `Autenticação remota bloqueada: ${platformAuth.reason} Nenhuma credencial foi enviada.`); return; }
+    if (platformAuth.mode === 'remote' && !localLoginRequested) {
+      try {
+        const { data } = await platformAuthRequest(fetchFn, platformAuth, '/v1/login', { method: 'POST', body: input });
+        remoteAuthUser = data?.user || { email: input.email.trim().toLowerCase(), name: 'Jogador' };
+        $('#loginPassword').value = '';
+        renderRemoteAuthSession();
+        show('freeze');
+      } catch (error) {
+        status('#loginStatus', platformAuthErrorText(error));
+        $('#loginPassword').value = '';
+      }
+      return;
+    }
+    localLoginRequested = false;
     if (!account || account.email !== input.email.trim().toLowerCase()) {
       renderExistingAccount();
       status('#loginStatus', account
@@ -1329,7 +1588,9 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       .then(async (ok) => { if (!ok) await syncServerAccount({ name: account.name, email: input.email, password: input.password }, 'register'); });
     show('qg');
   });
-  $('#loginToRegister').addEventListener('click', () => show('register'));
+  $('#loginToRegister').addEventListener('click', () => { localLoginRequested = false; show('register'); });
+  renderPlatformAuthConfig();
+  void refreshRemoteAuthSession();
 
   // 4) QG em camadas + sair/apagar (LGPD local).
   $('#qgLogoutBtn').addEventListener('click', () => {

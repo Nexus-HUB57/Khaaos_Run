@@ -112,13 +112,16 @@ test('P1.5 contraste: botões da topbar, controles e painéis com fundo opaco', 
   assert.equal(decl(hint, 'background'), 'var(--panel)');
   assert.equal(decl(hint, 'color'), 'var(--text)');
   assert.match(css, /body\.locked \.controls-hint \{ opacity: \.55; \}/, 'controles legíveis mesmo travado');
-  for (const sel of ['.vitals', '.weapon-panel', '.now-playing']) {
+  for (const sel of ['.weapon-panel', '.now-playing']) {
     assert.equal(decl(rule(sel), 'background'), 'var(--panel)', `${sel} com fundo de painel`);
   }
+  // Lucas 2026-12-28: vitais com fundo preto mais claro/translúcido
+  // (o mundo aparece através), referências por extenso legíveis.
+  assert.equal(decl(rule('.vitals'), 'background'), 'rgba(30,28,42,.62)', '.vitals translúcido claro');
 });
 
-test('P1.5 vitais: rótulo VD·L1 cabe e stats quebram sem cortar', () => {
-  assert.equal(decl(rule('.vitality-row span'), 'width'), '36px');
+test('P1.5 vitais: rótulo por extenso cabe e stats quebram sem cortar', () => {
+  assert.equal(decl(rule('.vitality-row span'), 'width'), '68px'); // Vitalidade/Defesa/Sede/Fome (Lucas 2026-12-28)
   assert.match(rule('.stat-strip'), /flex-wrap: wrap/);
   // 1366: seed/operativo saem para a topbar não estourar
   assert.match(css, /@media \(max-width: 1400px\) \{\s*\.seed-box, \.operator-chip \{ display: none; \}/);
