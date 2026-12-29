@@ -1397,15 +1397,55 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   // Marechal/Embaixadora/King, Lucas 2026-12-29 — imagem estática com
   // frases reprovada) → congela sempre (freeze é o ritual). Movimento
   // reduzido/economia de dados mantém o pôster sem tocar o filme.
+  // Trilha em inglês no filme; ATIVAR SOM cobre bloqueio de autoplay.
   // Filme de mundo mora na entrada daquele mundo, não aqui.
   show('opening');
   const openingFilm = $('#openingFilm');
+  const openingSound = $('#openingSound');
+  const afterOpening = () => {
+    clearTimeoutFn(openingTimer);
+    try { openingFilm?.pause(); } catch { /* já parado */ }
+    if (openingSound) openingSound.hidden = true;
+    show(nextStep(account, session));
+  };
+  const armOpeningTimer = () => {
+    clearTimeoutFn(openingTimer);
+    openingTimer = setTimeoutFn(afterOpening, OPENING_MS);
+  };
+  // Som em inglês dentro do filme (Lucas, 2026-12-29). O runtime tenta
+  // tocar com som; se o aparelho bloquear áudio automático sem toque,
+  // o filme segue mudo só até o jogador tocar ATIVAR SOM — aí reinicia
+  // do zero com som e o relógio da abertura rearma, sem perder fala.
+  const playOpeningWithSound = () => {
+    if (!openingFilm) return Promise.resolve(false);
+    openingFilm.muted = false;
+    openingFilm.volume = 1;
+    try {
+      return Promise.resolve(openingFilm.play()).then(() => true).catch(() => false);
+    } catch { return Promise.resolve(false); }
+  };
   if (openingFilm) {
-    if (root.dataset.openingMotion === 'static') { try { openingFilm.pause(); } catch { /* pôster fica */ } }
-    else { try { openingFilm.play()?.catch?.(() => {}); } catch { /* pôster fica, skip segue */ } }
+    if (root.dataset.openingMotion === 'static') {
+      try { openingFilm.pause(); } catch { /* pôster fica */ }
+    } else {
+      playOpeningWithSound().then((played) => {
+        if (played || root.dataset.step !== 'opening') return;
+        openingFilm.muted = true;
+        try { openingFilm.play()?.catch?.(() => {}); } catch { /* pôster fica, skip segue */ }
+        if (openingSound) openingSound.hidden = false;
+      });
+    }
   }
-  const afterOpening = () => { clearTimeoutFn(openingTimer); try { openingFilm?.pause(); } catch { /* já parado */ } show(nextStep(account, session)); };
-  openingTimer = setTimeoutFn(afterOpening, OPENING_MS);
+  openingSound?.addEventListener('click', () => {
+    if (!openingFilm) return;
+    try { openingFilm.currentTime = 0; } catch { /* segue do ponto atual */ }
+    playOpeningWithSound().then((played) => {
+      if (!played) return;
+      openingSound.hidden = true;
+      armOpeningTimer();
+    });
+  });
+  armOpeningTimer();
   $('#openingSkip').addEventListener('click', afterOpening);
 
   // 2) Congela neon → cadastro.
