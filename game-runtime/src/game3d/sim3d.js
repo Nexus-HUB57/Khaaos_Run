@@ -37,7 +37,7 @@ import { createExtractionState, extractionTrigger, stepExtraction, inField, extr
 import { attachmentsForDrop } from '../shared/weapons.js';
 import { tickHunger, eatFood, pickupFood, hungerEffects, HUNGER, SAFE_PACK } from './hunger3d.js';
 import { tickThirst, drinkWater, pickupWater, thirstEffects, THIRST } from './thirst3d.js';
-import { vitalsDrainPerSecond, vitalsStabilized, thirstBlocksSprint, hungerRecoveryMul } from './vitalsProtocol3d.js'; // Protocolo Sede/Fome por mundo (Lucas 2026-12-28)
+import { vitalsDrainPerSecond, vitalsStabilized, thirstBlocksSprint, hungerRecoveryMul, packbagVitalsSelect } from './vitalsProtocol3d.js'; // Protocolo Sede/Fome por mundo (Lucas 2026-12-28)
 // Fauna de gameplay (dedo-duro/predador/presa): SSOT pura compartilhada com
 // a sala online (room3d) — spawn/cérebro/estímulos/caça idênticos nos dois.
 import {
@@ -1254,7 +1254,7 @@ export class KhaaosSim3D {
       mythicKills: 0, mythicStage: 0, attachStats: attachmentStats([]),
       inventory: { metal: 0, wood: 0, components: 0, medkit: 1, bandage: 1, adrenaline: 1, energy: 0, mine: 0, food: 2, water: 2, fuel: 0, frag: 1, gloo: 1, ammo: { ...PACKBAG_STARTING_AMMO } }, gasMaskEquipped: false,
       slots: { 1: 'g19', 3: 'faca', 5: 'kravmaga' }, activeSlot: 1, extracted: 0, zexChannel: null, interactLatch: false, alive: true, onGround: true, moving: false, sprinting: false, ads: false,
-      packbagSelected: null, // cantil/ração selecionados na Packbag ('agua'|'racao'|null)
+      packbagSelected: [], // cantil+ração selecionados juntos na Packbag (Lucas 2026-12-29)
       stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0,      dropPhase: null, dropTarget: null,
       // Vitalidade — fome + sede (parity UKhaaosVitalityComponent)
       hunger: HUNGER.MAX, hungerTier: 'ok', eatCd: 0,
@@ -1985,8 +1985,8 @@ export class KhaaosSim3D {
       if (!airborne) {
         if (input.reload) this.#tryReload(a);
         if (input.medkit) this.#useMedkit(a);
-        if (input.eat) { a.packbagSelected = 'racao'; this.#useFood(a); }
-        if (input.drink) { a.packbagSelected = 'agua'; this.#useWater(a); }
+        if (input.eat) { a.packbagSelected = packbagVitalsSelect(a.packbagSelected, 'racao'); this.#useFood(a); }
+        if (input.drink) { a.packbagSelected = packbagVitalsSelect(a.packbagSelected, 'agua'); this.#useWater(a); }
         if (input.interact) this.#interact(a); else a.interactLatch = false; // Fase 25 — soltou E: rearma
         if (input.throw) this.#throwFrag(a);
         if (input.gloo) this.#deployGloo(a);
@@ -3522,7 +3522,7 @@ export class KhaaosSim3D {
       // — restaura sede/fome abaixo do teto; cheio, continua selecionado
       // com feedback (selected/full) em vez de toque morto. Infinitos no
       // coldre: nada é consumido do inventário.
-      a.packbagSelected = itemId;
+      a.packbagSelected = packbagVitalsSelect(a.packbagSelected, itemId);
       const isWater = itemId === 'agua';
       const cur = isWater ? a.thirst : a.hunger;
       const max = isWater ? THIRST.MAX : HUNGER.MAX;
