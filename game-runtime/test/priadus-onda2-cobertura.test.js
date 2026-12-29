@@ -170,7 +170,8 @@ test('Orçamento da frente: família nova ≤4 draws, low pinnado, nada saiu do 
   assert.equal(drawCount(scene.userData.silhouetteKit), 2, 'kit fundido em 2 draws');
   // low pinnado exato (determinístico, seed escala-cigkv): 450 antes + 3
   assert.equal(draws, 453, `draws do dressing low: ${draws} (450 antes + família de 3)`);
-  assert.equal(tris, 13580, `tris do dressing low: ${tris} (11210 antes + cobertura/kit)`);
+  assert.equal(tris, 13548, // 2026-12-29 chama shader braseiros: -32 tris
+     `tris do dressing low: ${tris} (11210 antes + cobertura/kit)`);
   // nada saiu do cenário para ganhar FPS (regra dura do roadmap)
   const pts = [...reg.placements.items, ...reg.placements.patches];
   assert.ok(pts.length >= 83, `itens do dressing intactos: ${pts.length} ≥ 83`);
