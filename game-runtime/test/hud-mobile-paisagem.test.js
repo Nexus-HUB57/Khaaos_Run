@@ -68,7 +68,7 @@ test('paisagem touch: layout próprio, cluster de comandos cabe em 360px', () =>
 
 test('retrato touch: painéis e botões translúcidos liberam a visão', () => {
   const port = block('@media (pointer: coarse) and (orientation: portrait)');
-  assert.match(port, /\.vitals \{ background: rgba\(16,12,26,\.5\d?\);/);
+  assert.match(port, /\.vitals \{ background: rgba\(30,28,42,\.60\);/); // fundo preto mais claro/translúcido (Lucas 2026-12-28)
   assert.match(port, /\.weapon-panel \{ background: rgba\(16,12,26,\.5\d?\); \}/);
   assert.match(port, /\.tbtn \{ background: rgba\(11,8,20,\.3\d?\); \}/);
   // toque não encolhe abaixo do usável e mapa mínimo pinado segue 88

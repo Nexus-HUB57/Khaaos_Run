@@ -55,24 +55,28 @@ export function hungerTier(hunger) {
  */
 export function hungerEffects(hunger) {
   const tier = hungerTier(hunger);
+  // Protocolo Lucas 2026-12-28: fome em 50% ou abaixo reduz a condição de
+  // recuperação — regen de fôlego pela metade e kits a 50% do potencial
+  // (healMul consumido pela sim/sala ao aplicar medicamento).
+  const healMul = Number.isFinite(hunger) && hunger <= 50 ? 0.5 : 1;
   switch (tier) {
     case 'starve':
       return {
         tier, speedMul: HUNGER.STARVE_SPEED, staminaRegenMul: 0.35,
-        vitalityDps: HUNGER.STARVE_DPS, label: 'INANIÇÃO',
+        vitalityDps: HUNGER.STARVE_DPS, label: 'INANIÇÃO', healMul,
       };
     case 'weak':
       return {
         tier, speedMul: HUNGER.WEAK_SPEED, staminaRegenMul: 0.5,
-        vitalityDps: HUNGER.WEAK_DPS, label: 'FRAQUEZA',
+        vitalityDps: HUNGER.WEAK_DPS, label: 'FRAQUEZA', healMul,
       };
     case 'warn':
       return {
         tier, speedMul: 1, staminaRegenMul: HUNGER.WARN_STAMINA_REGEN,
-        vitalityDps: 0, label: 'FOME',
+        vitalityDps: 0, label: 'FOME', healMul,
       };
     default:
-      return { tier: 'ok', speedMul: 1, staminaRegenMul: 1, vitalityDps: 0, label: '' };
+      return { tier: 'ok', speedMul: 1, staminaRegenMul: healMul < 1 ? 0.5 : 1, vitalityDps: 0, label: healMul < 1 ? 'FOME' : '', healMul };
   }
 }
 
@@ -89,12 +93,20 @@ export function tickHunger(actor, dt, opts = {}) {
   }
   if (!Number.isFinite(actor.hunger)) actor.hunger = HUNGER.MAX;
 
-  let rate = HUNGER.DRAIN_IDLE;
-  if (opts.sprinting || opts.sliding || actor.sprinting || actor.sliding) {
-    rate *= HUNGER.DRAIN_SPRINT_MUL;
+  // Protocolo por mundo (Lucas 2026-12-28): taxa exata de 25 pontos a cada
+  // X minutos, sem multiplicador por cima; ração selecionada estabiliza
+  // (dreno zero). Sem taxa do protocolo, vale o dreno legado.
+  let rate;
+  if (opts.stabilized) rate = 0;
+  else if (Number.isFinite(opts.drainPerSecond)) rate = Math.max(0, opts.drainPerSecond);
+  else {
+    rate = HUNGER.DRAIN_IDLE;
+    if (opts.sprinting || opts.sliding || actor.sprinting || actor.sliding) {
+      rate *= HUNGER.DRAIN_SPRINT_MUL;
+    }
+    const pressure = Math.max(0, Math.min(1, opts.ringPressure ?? 0));
+    if (pressure > 0) rate *= 1 + (HUNGER.DRAIN_RING_MUL - 1) * pressure;
   }
-  const pressure = Math.max(0, Math.min(1, opts.ringPressure ?? 0));
-  if (pressure > 0) rate *= 1 + (HUNGER.DRAIN_RING_MUL - 1) * pressure;
 
   const before = actor.hunger;
   actor.hunger = Math.max(0, actor.hunger - rate * Math.max(0, dt));

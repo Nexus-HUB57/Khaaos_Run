@@ -29,7 +29,7 @@ import {
   FRAG, GLOO, DROP_START_Y, DBNO, BOT_COMBAT, DOOR, WINDOW,
   doorHpFor, doorMeleeMultFor,
   getWorldLayout, groundHeightAt, circlePushAabb, rayAabb, rayCharacter, stepActorMovement, botSteerTarget, botWantsClimb,
-  throwFragProjectile, stepFragProjectile, explosionDamage, glooCollider, glooDeployPlacement,
+  throwFragProjectile, stepFragProjectile, explosionDamage, glooCollider, glooDeployPlacement, PACKBAG_MINE,
   knockActor, reviveTargetFor, stepRevive, assignSquads, botAimError, botDamageScale,
   botCanEngage, botTargetModifiers, // Fase 9 — paraquedistas intocáveis (mesma tabela offline)
   SPAWN_PROTECTION, // Reteste 08-12 — proteção de spawn (mesma janela offline)
@@ -63,7 +63,11 @@ import { createZuOccurrencePlan, eventForZuOccurrence, transitionZuOccurrence } 
 // Combate (paridade): gear por nível + anexos na sala — mesmas tabelas da sim.
 import { GEAR_LIMITS, GEAR_NAMES, GEAR_ARMOR_BONUS, gearFromArmor } from '../src/game3d/gear3d.js';
 import { attachmentStats, ATTACHMENTS, attachmentRarityFor, mythicSkinFor, mythicStageFromKills, MYTHIC_STAGE_NAMES } from '../src/game3d/attachments3d.js';
-import { PACKBAG_STARTING_AMMO, PACKBAG_ENERGETICO_RECOVERY, packbagMedicineHeal, packbagIsDefense, packbagDefensePoints } from '../src/game3d/packbagRules3d.js';
+import { PACKBAG_STARTING_AMMO, PACKBAG_ENERGETICO_RECOVERY, packbagMedicineHeal, packbagIsDefense, packbagDefensePoints, packbagDefenseNormalize, packbagDefenseChoose, packbagDefenseNextLevel, packbagDefenseOwnedMax, packbagDefenseTotal, packbagDefenseEffectiveGear } from '../src/game3d/packbagRules3d.js';
+// Protocolo Sede/Fome por mundo (Lucas 2026-12-28): mesma SSOT da sim offline.
+import { tickHunger, eatFood } from '../src/game3d/hunger3d.js';
+import { tickThirst, drinkWater } from '../src/game3d/thirst3d.js';
+import { vitalsDrainPerSecond, vitalsStabilized, hungerRecoveryMul } from '../src/game3d/vitalsProtocol3d.js';
 // Fase 11 — insígnias OCE jogáveis + patente no nametag (hierarquia canônica do POJ)
 const OFFICER_IDS = SPECIAL_CLASS_OFFICERS.map((o) => o.id);
 
@@ -179,6 +183,7 @@ export class MatchRoom3D {
     this.bullets = [];
     this.grenades = [];        // Fase 4: granadas FRAG em voo
     this.walls = [];           // Fase 4: Gloo Walls ativas
+    this.mines = [];           // Mina terrestre da Packbag plantada (autoritativa)
     this.nextBulletId = 1;
     this.nextThrowableId = 1;
     this.loot = [];
@@ -337,6 +342,7 @@ export class MatchRoom3D {
       weaponAttachments: [], attachmentRarities: [], attachmentBag: [], attachmentBagRarities: [],
       mythicKills: 0, mythicStage: 0, attachStats: attachmentStats([]),
       inventory: { metal: 0, wood: 0, components: 0, medkit: 1, bandage: 1, adrenaline: 1, energy: 0, mine: 0, food: 2, water: 2, fuel: 0, frag: 1, gloo: 1, ammo: { ...PACKBAG_STARTING_AMMO } }, gasMaskEquipped: false,
+      hunger: 100, thirst: 100, packbagSelected: null, // cantil/ração selecionáveis (Lucas 2026-12-28)
       slots: { 1: 'g19', 3: 'faca', 5: 'kravmaga' }, activeSlot: 1,
       alive: true, onGround: true, moving: false, sprinting: false, ads: false,
       stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0,      dropPhase: null, dropTarget: null, landed: false,
@@ -872,6 +878,31 @@ export class MatchRoom3D {
     }
     for (const bot of this.bots) if (bot.alive && !bot.extractedOut) this.#stepBot(bot, dt);
 
+    // Protocolo Sede/Fome por mundo (Lucas 2026-12-28): UMA vez por tick
+    // (nunca dentro do #stepActor, que roda até 3 inputs/tick e
+    // multiplicaria a taxa). Taxa exata de 25 pontos a cada X minutos do
+    // mundo (CIGKV não gasta); cantil/ração selecionados estabilizam o
+    // vital. Só humanos vivos em campo, fora do grace — paridade offline.
+    if (!this.#combatLocked()) {
+      for (const a of this.humans.values()) {
+        if (!a.alive || a.extractedOut || a.trainOnboard) continue;
+        if ((a.eatCd ?? 0) > 0) a.eatCd = Math.max(0, a.eatCd - dt);
+        if ((a.drinkCd ?? 0) > 0) a.drinkCd = Math.max(0, a.drinkCd - dt);
+        const hr = tickHunger(a, dt, {
+          alive: a.alive,
+          drainPerSecond: vitalsDrainPerSecond(this.scenario?.id, 'hunger'),
+          stabilized: vitalsStabilized(a.packbagSelected, 'hunger'),
+        });
+        const tr = tickThirst(a, dt, {
+          alive: a.alive,
+          drainPerSecond: vitalsDrainPerSecond(this.scenario?.id, 'thirst'),
+          stabilized: vitalsStabilized(a.packbagSelected, 'thirst'),
+        });
+        const vDmg = (hr.vitalityDamage || 0) + (tr.vitalityDamage || 0);
+        if (vDmg > 0) this.#damage(a, vDmg, null, hr.vitalityDamage >= tr.vitalityDamage ? 'hunger' : 'thirst');
+      }
+    }
+
     // --- fauna de gameplay autoritativa (SSOT faunaGameplay3d, paridade sim) ---
     // Só com combate liberado (mesmo gate da sim): a bordo do trem/comboio
     // ninguém é denunciado nem mordido.
@@ -1197,7 +1228,50 @@ export class MatchRoom3D {
       this.#emitTo(h.id, 'gloo', { owner: a.id, id: wall.id, x: wall.x, z: wall.z, rot: wall.rot, isBot: a.isBot });
     }
   }
+  // Mina terrestre autoritativa (Lucas 2026-12-28, paridade sim offline):
+  // toque planta no chão à frente e consome inventory.mine; protocolo 15 s
+  // trava plantar e detonar; sem estoque/teto atingido = false honesto.
+  #placeMine(a) {
+    if (this.#combatLocked()) return false; // protocolo 15 s: sem ataque
+    if ((a.inventory.mine ?? 0) <= 0) return false;
+    const own = this.mines.filter((m) => m.owner === a.id).length;
+    if (own >= PACKBAG_MINE.maxArmed) return false;
+    const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw);
+    const x = a.x + fx * PACKBAG_MINE.forward, z = a.z + fz * PACKBAG_MINE.forward;
+    const gy = groundHeightAt(this.world, x, z);
+    const y = Math.abs(gy - (a.y ?? 0)) <= 1.5 ? gy : (a.y ?? 0);
+    a.inventory.mine--;
+    const mine = { id: this.nextThrowableId++, x, y, z, owner: a.id, armT: PACKBAG_MINE.armSeconds, armed: false };
+    this.mines.push(mine);
+    if (!a.isBot) this.#emitTo(a.id, 'minePlaced', { id: mine.id, x, y, z, owner: a.id, left: a.inventory.mine, armedCount: own + 1 });
+    return true;
+  }
+  // Gatilho: armada + ator não-dono (fora do esquadrão do dono) no raio
+  // detona pelo #detonate da granada — defesa antes da vitalidade (#damage).
+  #stepMines(dt) {
+    if (!this.mines.length) return;
+    const actors = this.#actors();
+    for (const m of this.mines) {
+      if (!m.armed) {
+        m.armT = Math.max(0, (m.armT ?? 0) - dt);
+        if (m.armT <= 0) m.armed = true;
+        continue;
+      }
+      if (this.#combatLocked()) continue; // protocolo 15 s: sem detonação
+      const owner = actors.find((a) => a.id === m.owner);
+      const foe = actors.some((a) => a.alive && !a.extractedOut && !a.trainOnboard
+        && a.id !== m.owner
+        && !(owner?.squad && a.squad === owner.squad)
+        && Math.abs((a.y ?? 0) - m.y) <= 2
+        && dist2d(a.x, a.z, m.x, m.z) <= PACKBAG_MINE.triggerRadius);
+      if (!foe) continue;
+      m.dead = true;
+      this.#detonate({ x: m.x, y: m.y + 0.15, z: m.z, owner: m.owner, kind: 'mina' });
+    }
+    this.mines = this.mines.filter((m) => !m.dead);
+  }
   #stepThrowables(dt) {
+    this.#stepMines(dt);
     for (const g of this.grenades) {
       stepFragProjectile(g, dt, this.physicsWorld.colliders);
       if (g.fuse <= 0) { g.dead = true; this.#detonate(g); }
@@ -1313,20 +1387,25 @@ export class MatchRoom3D {
     // explosão é evento global próximo (flash/áudio/shake)
     for (const h of this.humans.values()) {
       if (!h.alive) continue;
-      if (dist2d(h.x, h.z, g.x, g.z) < 130) this.#emitTo(h.id, 'explosion', { x: g.x, y: g.y, z: g.z, owner: g.owner });
+      if (dist2d(h.x, h.z, g.x, g.z) < 130) this.#emitTo(h.id, 'explosion', { x: g.x, y: g.y, z: g.z, owner: g.owner, kind: g.kind ?? 'frag' });
     }
   }
   #usePackbagItem(a, itemId) {
     if (!a.alive) return false;
     if (packbagIsDefense(itemId)) {
-      a.defenseEquipped ??= { colete: true, capacete: true };
-      const level = itemId === 'colete' ? (a.gear?.vest ?? 1) : itemId === 'capacete' ? (a.gear?.helmet ?? 1) : 1;
-      const points = packbagDefensePoints(itemId, level);
-      const on = !a.defenseEquipped[itemId];
-      a.defenseEquipped[itemId] = on;
-      a.defenseMax = Math.max(0, (a.defenseMax ?? 50) + (on ? points : -points));
-      a.armor = Math.max(0, Math.min(a.defenseMax, (a.armor ?? 0) + (on ? points : -points)));
-      if (!a.isBot) this.#emitTo(a.id, 'packbagUse', { item: itemId, equipped: on, defense: a.armor, defenseMax: a.defenseMax });
+      // Um por tipo, não acumulativo (paridade offline): toque escolhe o
+      // próximo nível possuído, substituindo o anterior do mesmo tipo.
+      a.defenseLevels = packbagDefenseNormalize(
+        a.defenseLevels ?? a.defenseEquipped ?? { colete: true, capacete: true }, a.gear);
+      const next = packbagDefenseNextLevel(
+        a.defenseLevels[itemId], packbagDefenseOwnedMax(itemId, a.gear));
+      const oldMax = a.defenseMax ?? packbagDefenseTotal(a.defenseLevels, a.gear);
+      a.defenseLevels = packbagDefenseChoose(a.defenseLevels, itemId, next, a.gear);
+      a.defenseEquipped = Object.fromEntries(
+        Object.entries(a.defenseLevels).map(([id, lv]) => [id, !!lv]));
+      a.defenseMax = packbagDefenseTotal(a.defenseLevels, a.gear);
+      a.armor = Math.max(0, Math.min(a.defenseMax, (a.armor ?? 0) + (a.defenseMax - oldMax)));
+      if (!a.isBot) this.#emitTo(a.id, 'packbagUse', { item: itemId, equipped: !!next, level: next, defense: a.armor, defenseMax: a.defenseMax });
       return true;
     }
     if (itemId === 'mascara-gas') {
@@ -1336,24 +1415,38 @@ export class MatchRoom3D {
     }
     if (itemId === 'granada') { const before=a.inventory.frag ?? 0; this.#throwFrag(a); return (a.inventory.frag ?? 0) < before; }
     if (itemId === 'gloo') { const before=a.inventory.gloo ?? 0; this.#deployGloo(a); return (a.inventory.gloo ?? 0) < before; }
+    if (itemId === 'mina') return this.#placeMine(a);
+    if (itemId === 'agua' || itemId === 'racao') {
+      // Cantil/ração SELECIONÁVEIS (Lucas 2026-12-28, paridade sim offline):
+      // seleciona de verdade e restaura abaixo do teto; cheio, continua
+      // selecionado com feedback (selected/full) — nunca toque morto.
+      // Infinitos no coldre: nada é consumido.
+      a.packbagSelected = itemId;
+      const key = itemId === 'agua' ? 'thirst' : 'hunger';
+      const cur = Number.isFinite(a[key]) ? a[key] : 100;
+      const full = cur >= 100;
+      // Mesma restauração da sim offline (eatFood/drinkWater, coldre
+      // infinito): +28 fome / +32 sede com cooldown — sem +35 divergente.
+      let restored = 0;
+      if (!full) {
+        const r = itemId === 'agua' ? drinkWater(a, { infinite: true }) : eatFood(a, { infinite: true });
+        restored = r.ok ? r.restored : 0;
+      }
+      if (!a.isBot) this.#emitTo(a.id, 'packbagUse', { item: itemId, selected: true, full, restored, hunger: a.hunger, thirst: a.thirst, life: a.life, stamina: a.stamina });
+      return true;
+    }
     if (itemId === 'kit') { const before=a.inventory.medkit; this.#useMedkit(a); return a.inventory.medkit < before; }
     if (itemId === 'bandagem') {
       if ((a.inventory.bandage ?? 0) <= 0 || a.life >= 100) return false;
-      a.inventory.bandage--; a.life = Math.min(100, a.life + packbagMedicineHeal('bandagem', 100)); // 50%
+      a.inventory.bandage--; a.life = Math.min(100, a.life + Math.round(packbagMedicineHeal('bandagem', 100) * hungerRecoveryMul(a.hunger))); // 50% (25% se fome <= 50%)
     } else if (itemId === 'adrenalina') {
       // Kit de medicamentos: recupera 25% da Vitallity, número limitado.
       if ((a.inventory.adrenaline ?? 0) <= 0 || a.life >= 100) return false;
-      a.inventory.adrenaline--; a.life = Math.min(100, a.life + packbagMedicineHeal('adrenalina', 100));
+      a.inventory.adrenaline--; a.life = Math.min(100, a.life + Math.round(packbagMedicineHeal('adrenalina', 100) * hungerRecoveryMul(a.hunger))); // 25% (metade se fome <= 50%)
     } else if (itemId === 'energetico') {
       // Como água: constante/infinito, recupera 200 de fôlego até o teto.
       if ((a.stamina ?? 100) >= 100) return false;
       a.stamina = Math.min(100, (a.stamina ?? 0) + PACKBAG_ENERGETICO_RECOVERY);
-    } else if (itemId === 'racao') { // coldre infinito (Lucas 2026-12-27)
-      if (Number.isFinite(a.hunger) && a.hunger >= 100) return false;
-      a.hunger = Math.min(100, (a.hunger ?? 100) + 35);
-    } else if (itemId === 'agua') { // coldre infinito (Lucas 2026-12-27)
-      if (Number.isFinite(a.thirst) && a.thirst >= 100) return false;
-      a.thirst = Math.min(100, (a.thirst ?? 100) + 35);
     } else return false;
     if (!a.isBot) this.#emitTo(a.id, 'packbagUse', { item: itemId, life: a.life, stamina: a.stamina });
     return true;
@@ -1842,6 +1935,9 @@ export class MatchRoom3D {
   #meleeSwing(a, w) {
     if (a.cooldown > 0) return false;
     a.cooldown = 1 / w.fireRate;
+    // Paridade offline: o golpe existe e se vê/ouve mesmo sem alvo.
+    // Sem este evento, faca/Kravmaga online liam como "não acionam".
+    if (!a.isBot) this.#emitTo(a.id, 'meleeSwing', { owner: a.id, weapon: a.weapon, x: a.x, y: (a.y ?? 0) + 1.4, z: a.z });
     const reach = w.range || 2.4;
     let hitFlesh = false;
     for (const other of this.#actors()) {
@@ -2215,7 +2311,7 @@ export class MatchRoom3D {
     // mantos ambientais furam o colete (paridade 1:1 com a sim). O absorvido
     // desgasta a durabilidade VD (armor); a proteção é o nível do gear.
     if (kind === 'body' || kind === 'headshot' || kind === 'melee' || kind === 'explosion') {
-      const v = applyGearProtection(dmg, actor.gear ?? {}, kind === 'headshot' ? 'head' : 'body');
+      const v = applyGearProtection(dmg, packbagDefenseEffectiveGear(actor.gear ?? {}, actor.defenseLevels ?? null), kind === 'headshot' ? 'head' : 'body');
       const soak = kind === 'headshot' ? { dmg: v.dmg, defenseLeft: actor.armor ?? 0 } : soakDefense(v.dmg, actor.armor ?? 0); // defesa antes da vitalidade; headshot fura o pool
       actor.armor = soak.defenseLeft;
       dmg = soak.dmg;
@@ -2322,7 +2418,7 @@ export class MatchRoom3D {
         by: a.name ?? a.id, target: target.id, targetName: target.name ?? target.id,
         life: target.life, isSelf: target === a, item: 'medkit',
       });
-    } else target.life = Math.min(100, target.life + packbagMedicineHeal('kit', 100)); // Primeiros Socorros: 100%
+    } else target.life = Math.min(100, target.life + Math.round(packbagMedicineHeal('kit', 100) * hungerRecoveryMul(target.hunger))); // Primeiros Socorros: 100% (50% se fome <= 50%)
     if (!a.isBot) this.#emitTo(a.id, 'medkit', { life: a.life, targetId: target.id, targetLife: target.life, isSelf: target === a });
   }
   // Fase 25 — interação CONTEXTUAL (estilo Free Fire): loot/terminal/porta —
@@ -2773,6 +2869,8 @@ export class MatchRoom3D {
       bullets: aoi.bullets.map((b) => ({ id: b.id, x: b.x, y: b.y, z: b.z, vx: b.vx, vy: b.vy, vz: b.vz, owner: b.owner, weapon: b.weapon })),
       grenades: aoi.grenades.map((g) => ({ id: g.id, x: g.x, y: g.y, z: g.z, vx: g.vx, vy: g.vy, vz: g.vz, owner: g.owner })),
       walls: this.walls.filter((w) => w.active).map((w) => ({ id: w.id, x: w.x, z: w.z, rot: w.rot, hp: Math.round(w.hp), owner: w.owner })),
+      // Minas plantadas (mesh no cliente + estado na Packbag do dono)
+      mines: this.mines.map((m) => ({ id: m.id, x: m.x, y: m.y, z: m.z, owner: m.owner, armed: !!m.armed })),
       // Fase 25 — estado das folhas de porta (global: visual balança em todo cliente)
       doors: this.doors.map((d) => ({ id: d.id, open: d.open, destroyed: d.destroyed, hp: Math.round(d.hp) })),
       // Fase 26 — estado do VIDRO (global: visual estilhaça em todo cliente)
@@ -2897,7 +2995,7 @@ export class MatchRoom3D {
       inventory: { ammo: { ...a.inventory.ammo }, medkit: a.inventory.medkit, bandage: a.inventory.bandage ?? 0, adrenaline: a.inventory.adrenaline ?? 0, energy: a.inventory.energy ?? 0, mine: a.inventory.mine ?? 0, food: a.inventory.food ?? 0, water: a.inventory.water ?? 0, frag: a.inventory.frag ?? 0, gloo: a.inventory.gloo ?? 0 }, gasMaskEquipped: !!a.gasMaskEquipped,
       // Combate (paridade): gear/anexos do próprio jogador p/ HUD/silhueta/ADS
       gear: { ...(a.gear ?? { vest: 0, helmet: 0, pack: 0 }) },
-      defenseEquipped: { ...(a.defenseEquipped ?? {}) }, defenseMax: a.defenseMax ?? 50,
+      defenseEquipped: { ...(a.defenseEquipped ?? {}) }, defenseLevels: { ...(a.defenseLevels ?? {}) }, defenseMax: a.defenseMax ?? 50,
       weaponAttachments: [...(a.weaponAttachments ?? [])],
       attachmentRarities: [...(a.attachmentRarities ?? [])],
       attachmentBag: [...(a.attachmentBag ?? [])],
@@ -2905,6 +3003,7 @@ export class MatchRoom3D {
       mythicKills: a.mythicKills ?? 0, mythicStage: a.mythicStage ?? 0,
       attachStats: a.attachStats ?? attachmentStats([]),
       slots: { ...a.slots }, alive: a.alive, onGround: a.onGround,
+      hunger: a.hunger ?? 100, thirst: a.thirst ?? 100, packbagSelected: a.packbagSelected ?? null,
       moving: a.moving, sprinting: a.sprinting, ads: a.ads, stamina: a.stamina,
       crouching: a.crouching, prone: !!a.prone, sliding: a.sliding, slideT: a.slideT,      dropPhase: a.dropPhase ?? null,
       climb: a.climb ? { kind: a.climb.kind, phase: a.climbPhase ?? 0 } : null, climbLandT: a.climbLandT ?? 0,

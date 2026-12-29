@@ -124,10 +124,15 @@
         <span>ABATES <b id="killsValue">00</b></span>
         <span>ZEX <b id="extractValue">0 / 3</b></span>
       </div>
-      <div class="vitality-row"><span>VL</span><div class="bar"><i id="lifeBar"></i></div><b id="lifeValue">100</b></div>
-      <div class="vitality-row defense"><span id="vestLabel">VD·L1</span><div class="bar"><i id="armorBar"></i></div><b id="armorValue">35</b></div>
-      <div class="vitality-row hunger"><span>FM</span><div class="bar"><i id="hungerBar"></i></div><b id="hungerValue">100</b></div>
-      <div class="vitality-row thirst"><span>SD</span><div class="bar"><i id="thirstBar"></i></div><b id="thirstValue">100</b></div>
+      <!-- Referências do painel sempre visíveis (Lucas 2026-12-28):
+           vitalidade, defesa (montante somado das peças), sede e fome. -->
+      <div class="vitality-row vitality" aria-label="Vitalidade"><span>Vitalidade</span><div class="bar"><i id="lifeBar"></i></div><b id="lifeValue">100</b></div>
+      <div class="vitality-row defense" aria-label="Defesa"><span id="vestLabel">Defesa</span><div class="bar"><i id="armorBar"></i></div><b id="armorValue">35/50</b></div>
+      <!-- Sede e fome lado a lado, espaços menores (Lucas 2026-12-28 17:17) -->
+      <div class="vitals-pair">
+        <div class="vitality-row thirst" aria-label="Sede"><span>Sede</span><div class="bar"><i id="thirstBar"></i></div><b id="thirstValue">100</b></div>
+        <div class="vitality-row hunger" aria-label="Fome"><span>Fome</span><div class="bar"><i id="hungerBar"></i></div><b id="hungerValue">100</b></div>
+      </div>
     </div>
 
     <!-- arma e munição (canto inferior direito) -->
