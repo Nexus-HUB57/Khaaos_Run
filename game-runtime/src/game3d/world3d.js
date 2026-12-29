@@ -142,11 +142,11 @@ export const LIGHTING_PROFILES = Object.freeze({
     exposure: 1.16, envIntensity: .38,
     shadowBias: -0.00022, shadowNormalBias: .024,
   }),
-  Ckesalth: Object.freeze({ // meio-dia no deserto — sol alto e BRANCO (P1.4, Fase 4b: era '#ffb27a' laranja de sol baixo; o laranja-chama segue como LUZ do fogo, não do sol), quente nas sombras
-    sunColor: '#ffe0b8', sunIntensity: 2.45,
-    hemiSky: '#a06a58', hemiGround: '#4a3228', hemiIntensity: 1.12,
-    fillColor: '#8a5a68', fillIntensity: 0.62,
-    backColor: '#c88a4a', backIntensity: 0.5,
+  Ckesalth: Object.freeze({ // P1.4: meio-dia claro — sol branco, rebatida areia quente, sem banho laranja de entardecer
+    sunColor: '#fff8ed', sunIntensity: 2.45,
+    hemiSky: '#d9ded9', hemiGround: '#82765e', hemiIntensity: 1.12,
+    fillColor: '#bca47d', fillIntensity: 0.48,
+    backColor: '#e5d5b5', backIntensity: 0.42,
     exposure: 1.28, envIntensity: .5,
     shadowBias: -0.00022, shadowNormalBias: .02,
   }),
@@ -191,8 +191,8 @@ export function shadowContrastRatio(lp) {
 //   Priadus   neblina de esporos: halo frio violeta-azulado, névoa densa
 //             (0,0034) MAS com piso de visibilidade — a 100 m o FogExp2
 //             cobre ~11%, nunca a tela preta do fog antigo;
-//   Ckesalth  meio-dia deserto: halo âmbar quente forte (o calor é a
-//             assinatura), nuvem fina de poeira, névoa de poeira 0,0029;
+//   Ckesalth  meio-dia deserto: disco solar branco, halo discreto, nuvem fina
+//             de poeira e névoa quente clara (0,0029); fogo mantém o laranja;
 //   Arukheea  praia de céu azul (Lucas 2026-12-24): halo de sol de dia,
 //             nuvem cinza fechada e opaca, névoa marinha 0,0031 — sem o
 //             pôr-do-sol laranja que contradizia a referência.
@@ -222,9 +222,9 @@ export const ATMOSPHERE_PROFILES = Object.freeze({
     cloudColor: '#5d6f63', cloudOpacity: .92, starVisibility: .35,
   }),
   Ckesalth: Object.freeze({
-    fogDensity: 0.0029, sunHaloColor: '#ffb36b', sunHaloStrength: 1.35,
-    sunDiscColor: '#fff0d0', sunDiscStrength: 3.2,
-    cloudColor: '#e8c9a0', cloudOpacity: .55, starVisibility: 0,
+    fogDensity: 0.0029, sunHaloColor: '#fff0d2', sunHaloStrength: .78,
+    sunDiscColor: '#fff9e8', sunDiscStrength: 2.6,
+    cloudColor: '#f1e7d2', cloudOpacity: .55, starVisibility: 0,
   }),
   Arukheea: Object.freeze({ // praia azul (Lucas 2026-12-24): halo de sol de dia, nuvem branca fina, névoa marinha leve
     fogDensity: 0.0022, sunHaloColor: '#ffe9c4', sunHaloStrength: .9,

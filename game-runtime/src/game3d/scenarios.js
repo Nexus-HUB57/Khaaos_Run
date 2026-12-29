@@ -166,9 +166,11 @@ export const SCENARIOS = Object.freeze({
     survival: Object.freeze({ type: 'TOXIC_SMOKE', intervalSeconds: 140, durationSeconds: 35, damagePerSecond: 9, smokeTopY: 180 }),
     ringFinal: Object.freeze({ x: 212, z: -212, name: 'Vila Sombria' }),
     groundTint: '#cdbb9d', // T71 — "areia de refinaria" (pinado em world-identity-t71.test.js; a areia pálida #E8D9A8 da P1.4 vive nas dunas/mesas, não no tint do chão)
-    fogColor: '#5e452c',
+    // P1.4: atmosfera clara de meio-dia; a fumaça tóxica laranja-escura vem
+    // do hazard/refinaria, não de um filtro global de pôr do sol.
+    fogColor: '#b6a17d',
     treeDensity: 0.8, // T71 — identidade da vegetação (CKESALTH)
-    sky: { top: '#241418', mid: '#8a4a2a', horizon: '#e8bd6e' },
+    sky: { top: '#92b0ba', mid: '#d9cfb6', horizon: '#f0dfb6' },
     // Fase 4b (P1.4) — MEIO-DIA no deserto: sol ALTO (y 0.85), não o sol baixo
     // padrão (-.55,.18,-.82). O sol alto é a assinatura de luz de Ckesalth
     // ("sol alto e branco, calor tremeluzindo"); a cor branca vem do perfil
