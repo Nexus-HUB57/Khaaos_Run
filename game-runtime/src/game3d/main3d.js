@@ -239,6 +239,16 @@ export class Game3D {
     };
     window.addEventListener('kr:qg-panel-music', (ev) => playPanelMusic(ev?.detail?.slot));
     if (window.__krQgMusicSlot) playPanelMusic(window.__krQgMusicSlot);
+    // Abertura sem música junto (Lucas, 2026-12-29): o primeiro gesto
+    // durante o filme só desbloqueia; o lobby entra quando a abertura
+    // sai — e só se nenhum painel/partida já assumiu a faixa.
+    window.addEventListener('kr:opening-ended', () => {
+      if (this.sim?.started || !this.audio.music.unlocked) return;
+      const slot = this.audio.music.slot;
+      if (slot && slot !== 'lobby') return;
+      if (window.__krQgMusicSlot) { playPanelMusic(window.__krQgMusicSlot); return; }
+      this.audio.playMusic('lobby');
+    });
     // Task 61 — look/aim touch: o pad direito entrega Δpixels; aqui vira yaw/pitch
     // com a MESMA convenção, sensibilidade e clamp do mousemove (initInput) —
     // incluindo a razão de ADS (~0.52×) e a sensibilidade do painel KR_GFX.
@@ -904,11 +914,13 @@ export class Game3D {
         && !/^(SELECT|INPUT|BUTTON|TEXTAREA)$/.test(e.target?.tagName ?? '')) {
         this.startMatch('rush');
       }
-      // F72 — POV INTERIOR da viagem (X): câmera sentada no lugar 0 do comboio
+      // F72 — POV INTERIOR da viagem (X): mesmo alternador do botão de
+      // primeira pessoa (Lucas, 2026-12-29) — X, V e o toque no anel
+      // movem a MESMA câmera, inclusive a bordo do transporte.
       const ride = this.trainRide ?? this.convoyRide;
       if (k === 'x' && !e.repeat && ride && !ride.done) {
-        const mode = ride.toggleCameraMode();
-        this.hud?.feed('ZU', mode === 'interior' ? 'POV INTERIOR — sentado no seu lugar no salão do comboio (X volta ao cinema).' : 'CÂMERA CINEMATOGRÁFICA — vista externa da viagem (X volta ao POV interior).', '');
+        this.toggleView();
+        this.hud?.feed('ZU', this.viewMode === 'fps' ? 'PRIMEIRA PESSOA — no seu lugar a bordo (X ou o botão volta à vista externa).' : 'VISTA EXTERNA — câmera da viagem (X ou o botão volta à primeira pessoa).', '');
       }
       // Fase 5 — espectador: troca o operativo acompanhado
       if (k === 'arrowleft' && !e.repeat) this.spectateCycle(-1);
@@ -1007,9 +1019,20 @@ export class Game3D {
     this.setViewMode(this.viewMode === 'fps' ? 'tps' : 'fps');
   }
 
+  // A bordo do transporte, primeira pessoa é o POV interior do seu
+  // lugar e terceira é a vista externa/cinema da viagem. Sem esta
+  // sincronia o botão alternava só o modo a pé e, durante trem/
+  // comboio/lancha, o toque não mudava nada na tela (Lucas,
+  // 2026-12-29: "ainda estamos sem a opção").
+  #syncRideCameraToView() {
+    const ride = this.trainRide ?? this.convoyRide;
+    if (ride && !ride.done) ride.setCameraMode(this.viewMode === 'fps' ? 'interior' : 'cinema');
+  }
+
   setViewMode(mode) {
     if (mode !== 'fps' && mode !== 'tps' || mode === this.viewMode) return;
     this.viewMode = mode;
+    this.#syncRideCameraToView();
     try { localStorage.setItem(VIEW_STORAGE_KEY, mode); } catch { /* storage privado */ }
     // visibilidade: em 1ª pessoa o corpo do jogador dorme (o rig FP assume);
     // em 3ª pessoa o operativo volta com a arma presa nas mãos.
@@ -1252,14 +1275,21 @@ export class Game3D {
     if (this.marshalVoice.go()) this.audio.duckMusic(3600, 0.35);
   }
 
-  // Entrada live action + cobertura anti-resíduo (Lucas, 2026-12-20):
-  // onde há cena, ela SUBSTITUI a vitrine do transporte — a câmera da
-  // ride não volta ao interior após o vídeo; corte ao primeiro quadro
-  // (spawn) até o desembarque. Sim/autoridade/evento intactos por baixo.
-  // Offline (startMatch) e online (matchStart autoritativo) chamam aqui.
+  // Entrada live action + cobertura anti-resíduo (Lucas, 2026-12-20;
+  // reteste G100 2026-12-29: "Depois do Live Action ... apareceu a
+  // entrada Roblox ainda"): onde há cena, ela SUBSTITUI a vitrine do
+  // transporte. O filme do CIGKV dura 10 s e o trem só chega aos 16 s —
+  // o fim do vídeo NÃO pode derrubar a proteção e devolver o interior
+  // com passageiros procedurais pelos 6 s restantes (pulando o filme,
+  // eram 14 s). `_liveActionCover` é só o overlay na tela;
+  // `_liveActionShown` é o latch anti-resíduo da partida: com ele, a
+  // câmera do trem fica no exterior da chegada até o desembarque.
+  // Sim/autoridade/evento intactos por baixo. Offline (startMatch) e
+  // online (matchStart autoritativo) chamam aqui.
   showLiveActionCover() {
     try { this.liveActionEntry = showLiveActionEntry({ scenarioId: this.scenario?.id, onDone: () => { this._liveActionCover = false; } }); } catch { this.liveActionEntry = null; }
     this._liveActionCover = !!this.liveActionEntry;
+    this._liveActionShown = !!this.liveActionEntry;
     this._zuCounterplayDone = null;
     return this.liveActionEntry;
   }
@@ -1410,6 +1440,7 @@ export class Game3D {
         onDone: (reason) => this.#endTrainRide(reason),
         onPhase: (phase) => this.#onTrainPhase(phase),
       });
+      this.#syncRideCameraToView(); // preferência 1ª/3ª pessoa vale desde o embarque
     } catch { /* visual best-effort — o protocolo segue autoritativo */ }
   }
 
@@ -1443,6 +1474,7 @@ export class Game3D {
         onDone: (reason) => this.#endConvoyRide(reason),
         onPhase: (phase) => this.#onTrainPhase(phase),
       });
+      this.#syncRideCameraToView(); // preferência 1ª/3ª pessoa vale desde o embarque
     } catch { /* visual best-effort — o protocolo segue autoritativo */ }
   }
 
@@ -1472,6 +1504,7 @@ export class Game3D {
         onPhase: (phase) => this.#onTrainPhase(phase),
       });
       this.convoyRide = this.landingRide;
+      this.#syncRideCameraToView(); // preferência 1ª/3ª pessoa vale desde o embarque
     } catch (err) { console.error('[Arukheea] LandingRide falhou', err); this.hud?.viewToast?.('DESEMBARQUE NAVAL — câmera da frota indisponível'); }
   }
 
@@ -2734,11 +2767,18 @@ export class Game3D {
     // Task 53 — TREM OFICIAL: câmera a bordo do vagão até o salto/chegada
     if (this.trainRide && !this.trainRide.done) {
       this.trainRide.update(dt);
-      if (!this._liveActionCover) this.trainRide.cameraPose(this.camera);
       // salto (jogador saiu) ou chegada encerram a viagem — handover imediato
       if (this.sim.player && !this.sim.player.trainOnboard) {
         this.trainRide.end(this.trainRide.elapsedS() >= 16 ? 'arrived' : 'jumped');
         this._liveActionCover = false;
+        this._liveActionShown = false;
+      } else if (!this._liveActionCover) {
+        // Sem overlay: com live action nesta partida, a câmera NUNCA volta
+        // ao interior (entrada Roblox, Lucas 2026-12-29) — chegada vista
+        // de fora até o desembarque. Sem filme (Barburhen/Priadus), a
+        // vitrine a bordo segue como estava até a cena deles pousar.
+        this.trainRide.cameraPose(this.camera, this._liveActionShown ? 'exterior' : undefined);
+        return;
       }
       if (!this._liveActionCover) return;
       // com cobertura: cai para a câmera normal do spawn (primeiro quadro)
@@ -2761,6 +2801,7 @@ export class Game3D {
       if (this.sim.player && !this.sim.player.trainOnboard) {
         this.convoyRide.end(this.convoyRide.elapsedS() >= 16 ? 'arrived' : 'jumped');
         this._liveActionCover = false;
+        this._liveActionShown = false;
       }
       if (!this._liveActionCover) return;
     }

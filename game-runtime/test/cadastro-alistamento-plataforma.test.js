@@ -68,8 +68,8 @@ test('cadastro: senha local como PBKDF2 com sal e sessão remota isolada', async
   assert.match(src, /const saveSession = \(\) => storage\.setItem\(PLATFORM_SESSION_KEY, JSON\.stringify\(\{ email: account\.email, at: Date\.now\(\) \}\)\)/);
 });
 
-test('entrada: abertura 12s pulável, neon, QG, EP555 e ponte CIGKV no shell leve', () => {
-  assert.equal(OPENING_MS, 12000);
+test('entrada: abertura 15s pulável, neon, QG, EP555 e ponte CIGKV no shell leve', () => {
+  assert.equal(OPENING_MS, 15000);
   const html = read('../index.html');
   for (const marker of ['platformEntry', 'PULAR ABERTURA', 'FAÇA SEU CADASTRO — OU GAME OVER',
     'CRIE SUA CONTA', 'KHAOS RUN - QG', 'ALISTAMENTO EP555', 'ENTRAR EM PARTIDA',

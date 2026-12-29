@@ -21,7 +21,7 @@
 
 export const PLATFORM_ACCOUNT_KEY = 'KR_PLATFORM_ACCOUNT_V1';
 export const PLATFORM_SESSION_KEY = 'KR_PLATFORM_SESSION_V1';
-export const OPENING_MS = 12000;
+export const OPENING_MS = 15000;
 // A abertura não depende de mídia remota: em movimento reduzido ou
 // conexão econômica, mantém o pôster/primeiro quadro estático.
 export function openingPrefersPoster(view = globalThis) {
@@ -32,6 +32,20 @@ export function openingPrefersPoster(view = globalThis) {
   const type = String(connection?.effectiveType || '').toLowerCase();
   return Boolean(connection?.saveData) || type === 'slow-2g' || type === '2g';
 }
+// Fonte do filme por orientação (Lucas, 2026-12-29: abertura
+// descentralizada no G100). <source media> só escolhe no load: girar o
+// aparelho mantinha o filme da outra orientação e o cover virava zoom
+// no ombro do Marechal. O runtime troca a fonte ao girar, preservando
+// tempo/mudo, e o CSS contain mantém o quadro inteiro centrado.
+export const OPENING_FILM_PORTRAIT_SRC = 'assets/video/abertura-plataforma-filme-retrato.mp4';
+export const OPENING_FILM_LANDSCAPE_SRC = 'assets/video/abertura-plataforma-filme-paisagem.mp4';
+export function openingFilmSrcForOrientation(portrait) {
+  return portrait ? OPENING_FILM_PORTRAIT_SRC : OPENING_FILM_LANDSCAPE_SRC;
+}
+// Música junto da abertura (Lucas, 2026-12-29): enquanto a abertura está
+// na tela, o lobby NÃO toca por cima do filme. O chunk leve anuncia o
+// estado; quem segura/libera a música é o main3d/audio3d.
+export const OPENING_ENDED_EVENT = 'kr:opening-ended';
 export const PLATFORM_PASSED_KEY = 'KR_PLATFORM_PASSED_V1';
 export const SERVER_SESSION_KEY = 'KR_SERVER_SESSION_V1';
 export const QG_WORLDS = Object.freeze(['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']);
@@ -1393,14 +1407,116 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
 
   const saveSession = () => storage.setItem(PLATFORM_SESSION_KEY, JSON.stringify({ email: account.email, at: Date.now() }));
 
-  // 1) Abertura da plataforma pulável (12 s, Marechal/Embaixadora/King,
-  // Lucas 2026-12-28) → congela sempre (freeze é o ritual). Os beats
-  // são CSS sobre o quadro-chave; movimento reduzido/economia de dados
-  // mantém o quadro estático sem piscar. Filme de mundo mora na
-  // entrada daquele mundo, não aqui.
+  // 1) Abertura da plataforma pulável (15 s, filme live action contínuo
+  // Marechal/Embaixadora/King, Lucas 2026-12-29 — imagem estática com
+  // frases reprovada) → congela sempre (freeze é o ritual). Movimento
+  // reduzido/economia de dados mantém o pôster sem tocar o filme.
+  // Trilha em inglês no filme; sem mensagem de som (Lucas, 2026-12-29).
+  // Filme de mundo mora na entrada daquele mundo, não aqui.
   show('opening');
-  const afterOpening = () => { clearTimeoutFn(openingTimer); show(nextStep(account, session)); };
-  openingTimer = setTimeoutFn(afterOpening, OPENING_MS);
+  try { globalThis.__krOpeningActive = true; } catch { /* best-effort */ }
+  const openingFilm = $('#openingFilm');
+  // Backdrop tela inteira sem preto (Lucas, 2026-12-29): mesmo filme
+  // desfocado em cover atrás do quadro inteiro; mudo e sincronizado.
+  const openingBackdrop = $('#openingFilmBackdrop');
+  const syncOpeningBackdrop = (action) => {
+    if (!openingBackdrop) return;
+    try {
+      openingBackdrop.muted = true;
+      if (action === 'pause') openingBackdrop.pause();
+      else if (action === 'restart') { openingBackdrop.currentTime = 0; openingBackdrop.play()?.catch?.(() => {}); }
+      else if (action === 'play') openingBackdrop.play()?.catch?.(() => {});
+    } catch { /* fundo é só preenchimento; filme principal segue */ }
+  };
+  openingFilm?.addEventListener?.('timeupdate', () => {
+    if (!openingBackdrop || openingBackdrop.paused) return;
+    const drift = Math.abs((Number(openingBackdrop.currentTime) || 0) - (Number(openingFilm.currentTime) || 0));
+    if (drift > 0.35) { try { openingBackdrop.currentTime = openingFilm.currentTime; } catch { /* segue */ } }
+  });
+  const openingScreen = $('.opening-screen');
+  const afterOpening = () => {
+    clearTimeoutFn(openingTimer);
+    try { openingFilm?.pause(); } catch { /* já parado */ }
+    syncOpeningBackdrop('pause');
+    try { globalThis.__krOpeningActive = false; } catch { /* best-effort */ }
+    show(nextStep(account, session));
+    // Só depois de sair da abertura a música do lobby/QG pode entrar —
+    // nunca junto do filme (Lucas, 2026-12-29).
+    try { doc.defaultView?.dispatchEvent?.(new Event(OPENING_ENDED_EVENT)); } catch { /* main3d lê a flag */ }
+  };
+  const armOpeningTimer = () => {
+    clearTimeoutFn(openingTimer);
+    openingTimer = setTimeoutFn(afterOpening, OPENING_MS);
+  };
+  // Som em inglês dentro do filme (Lucas, 2026-12-29). O runtime tenta
+  // tocar com som; se o aparelho bloquear áudio automático sem toque,
+  // o filme segue mudo sem nenhuma mensagem na tela — o primeiro toque
+  // em qualquer ponto da abertura (menos PULAR) reinicia do zero com
+  // som no aparelho e rearma o relógio de 15 s, sem perder fala.
+  let openingSoundBlocked = false;
+  const playOpeningWithSound = () => {
+    if (!openingFilm) return Promise.resolve(false);
+    openingFilm.muted = false;
+    openingFilm.volume = 1;
+    syncOpeningBackdrop('play');
+    try {
+      return Promise.resolve(openingFilm.play()).then(() => true).catch(() => false);
+    } catch { return Promise.resolve(false); }
+  };
+  if (openingFilm) {
+    if (root.dataset.openingMotion === 'static') {
+      try { openingFilm.pause(); } catch { /* pôster fica */ }
+      syncOpeningBackdrop('pause');
+    } else {
+      playOpeningWithSound().then((played) => {
+        if (played || root.dataset.step !== 'opening') return;
+        openingFilm.muted = true;
+        syncOpeningBackdrop('play');
+        try { openingFilm.play()?.catch?.(() => {}); } catch { /* pôster fica, skip segue */ }
+        openingSoundBlocked = true;
+      });
+    }
+  }
+  // Girar o aparelho troca retrato/paisagem no mesmo ponto do filme,
+  // sem reiniciar a cena nem perder o estado de som (Lucas, 2026-12-29).
+  try {
+    const orientationQuery = doc.defaultView?.matchMedia?.('(orientation: portrait)');
+    const syncOpeningOrientation = () => {
+      if (!openingFilm || root.dataset.step !== 'opening') return;
+      const wanted = openingFilmSrcForOrientation(Boolean(orientationQuery?.matches));
+      if (String(openingFilm.currentSrc || openingFilm.src || '').endsWith(wanted)) return;
+      const at = Number(openingFilm.currentTime) || 0;
+      const wasPlaying = !openingFilm.paused && root.dataset.openingMotion !== 'static';
+      openingFilm.src = wanted;
+      try { openingFilm.load?.(); } catch { /* fonte nova segue no play */ }
+      const restore = () => { try { openingFilm.currentTime = at; } catch { /* segue do início */ } };
+      openingFilm.addEventListener?.('loadedmetadata', restore, { once: true });
+      if (openingBackdrop) {
+        try {
+          openingBackdrop.src = wanted;
+          openingBackdrop.load?.();
+          openingBackdrop.addEventListener?.('loadedmetadata', () => { try { openingBackdrop.currentTime = at; } catch { /* segue */ } }, { once: true });
+        } catch { /* fundo segue na fonte anterior */ }
+      }
+      if (wasPlaying) { syncOpeningBackdrop('play'); try { openingFilm.play()?.catch?.(() => {}); } catch { /* pôster fica */ } }
+    };
+    orientationQuery?.addEventListener?.('change', syncOpeningOrientation);
+    syncOpeningOrientation();
+  } catch { /* <source media> + contain/backdrop seguem ocupando a tela */ }
+  // Primeiro toque na abertura = som no aparelho, sem botão/mensagem.
+  // Toque em PULAR ABERTURA não reinicia: ele pula (listener próprio).
+  openingScreen?.addEventListener('pointerdown', (event) => {
+    if (!openingFilm || !openingSoundBlocked || root.dataset.step !== 'opening') return;
+    if (event?.target?.closest?.('#openingSkip')) return;
+    openingSoundBlocked = false;
+    try { openingFilm.currentTime = 0; } catch { /* segue do ponto atual */ }
+    syncOpeningBackdrop('restart');
+    playOpeningWithSound().then((played) => {
+      if (!played) { openingSoundBlocked = true; return; }
+      armOpeningTimer();
+    });
+  });
+  armOpeningTimer();
   $('#openingSkip').addEventListener('click', afterOpening);
 
   // 2) Congela neon → cadastro.

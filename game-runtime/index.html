@@ -245,7 +245,7 @@
     <a class="classic-link" href="/classic.html" title="Versão tática 2D">2D CLASSIC</a>
 
     <!-- Cadastro, QG e Alistamento EP555 (Lucas 2026-12-19): abertura
-         da plataforma pulável (12 s), congela neon, cadastro
+         da plataforma pulável (15 s, filme live action), congela neon, cadastro
          local-first, QG em camadas, juramento e ponte ao CIGKV.
          Bankhaaos/KRC: card abre o cofre real (ledger do servidor). -->
     <div id="platformEntry" class="platform-entry" data-step="opening">
@@ -259,17 +259,28 @@
              tela fica preta: "Chamada Encerrada". Filme de mundo é entrada
              daquele mundo, NÃO a abertura da plataforma.
              Roteiro inteiro: Docs/Abertura_Plataforma_Marechal_v1.md -->
-        <img class="opening-keyframe" src="assets/video/abertura-plataforma-marechal.webp" alt="" aria-hidden="true" loading="eager" decoding="async" fetchpriority="high" />
-        <div class="opening-scrim" aria-hidden="true"></div>
-        <p class="opening-beat opening-beat--convite" aria-hidden="true">O alistamento para os Zheers está aberto.</p>
-        <p class="opening-beat opening-beat--recompensa" aria-hidden="true">⚠ U$1M de Recompensa ⚠</p>
-        <p class="opening-beat opening-beat--agora" aria-hidden="true">E agora?!</p>
-        <p class="opening-beat opening-beat--grito" aria-hidden="true">PAGAMOS AO SOBREVIVENTE DA GUERRA DO KHAAOS</p>
-        <div class="opening-blackout" aria-hidden="true"><span>Chamada Encerrada</span></div>
-        <img class="platform-logo opening-logo" src="assets/brand/kr-emblem-official.jpg" alt="Emblema oficial do Khaaos Run" loading="eager" decoding="async" fetchpriority="high" />
-        <h1 class="opening-title">KHAAOS RUN</h1>
-        <p class="opening-tagline">Cinco mundos. Um ring. Um nome permanece.</p>
-        <button id="openingSkip" class="ghost-btn opening-skip" type="button">PULAR ABERTURA</button>
+        <!-- Filme live action contínuo (Lucas, 2026-12-29): a imagem
+             estática com frases foi reprovada ("muito ruim"); os beats
+             vivem DENTRO do filme de 15 s, sem frases soltas no DOM.
+             Com som em inglês (Lucas, 2026-12-29: aprovado, mas veio
+             sem som): vozes do Marechal e da Embaixadora, botão/alerta,
+             puxão do fio e blackout dentro do filme. Pulável do primeiro
+             quadro; retrato/paisagem. Sem mensagem de som (Lucas,
+             2026-12-29): se o aparelho bloquear áudio automático, o
+             primeiro toque em qualquer ponto da abertura reinicia o
+             filme com som; PULAR ABERTURA é só texto pequeno no canto,
+             sem fundo. Tela inteira sem preto nas laterais (Lucas,
+             2026-12-29): backdrop é o mesmo filme desfocado em cover
+             atrás do quadro inteiro centrado — sem cortar legenda. -->
+        <video id="openingFilmBackdrop" class="opening-film-backdrop" muted playsinline preload="auto" poster="assets/video/abertura-plataforma-marechal.webp" aria-hidden="true" tabindex="-1">
+          <source src="assets/video/abertura-plataforma-filme-retrato.mp4" type="video/mp4" media="(orientation: portrait)" />
+          <source src="assets/video/abertura-plataforma-filme-paisagem.mp4" type="video/mp4" />
+        </video>
+        <video id="openingFilm" class="opening-film" playsinline preload="auto" poster="assets/video/abertura-plataforma-marechal.webp" aria-hidden="true">
+          <source src="assets/video/abertura-plataforma-filme-retrato.mp4" type="video/mp4" media="(orientation: portrait)" />
+          <source src="assets/video/abertura-plataforma-filme-paisagem.mp4" type="video/mp4" />
+        </video>
+        <button id="openingSkip" class="opening-skip" type="button">PULAR ABERTURA</button>
       </section>
       <section data-step="freeze" class="platform-screen freeze-screen hidden">
         <img class="platform-watermark" src="assets/brand/kr-emblem-official.jpg" alt="" aria-hidden="true" />
