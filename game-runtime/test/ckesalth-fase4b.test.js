@@ -243,7 +243,9 @@ test('Fase 4b · lagoa de óleo em chamas: disco negro r 9 m + 3 chamas + fagulh
   const flames = byName(scene, 'ckesalth-oil-lagoon-flame');
   assert.equal(flames.length, 3, '3 chamas sobre a lagoa');
   for (const f of flames) {
-    assert.equal(f.geometry.type, 'ConeGeometry', 'chama é cone');
+    // chama procedural (flame3d, Lucas 2026-12-29): cone liso lia Roblox
+    assert.ok(f.userData.flame?.isFlame, 'chama procedural, não cone');
+    assert.equal(f.userData.flame.planes, 3, '3 planos cruzados');
     assert.equal(f.material.emissive?.getHexString?.(), 'ff6a00', 'chama laranja-chama #FF6A00');
   }
   // fagulhas/fumaça REAIS no pool após o tick (não só cone emissivo)
