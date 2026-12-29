@@ -437,7 +437,7 @@ export const WARI_ARSENAL = Object.freeze([
   { id: 'mina', pack: 'armory', name: 'Mina Terrestre', type: 'TYPE: Armadilha · Armorypack', desc: 'Mina terrestre armadilha. Ocupa um espaço da PackBack.', icon: '✦', img: 'assets/qg-wari/item-mina.webp', attrs: [['EFEITO','Armadilha'],['PACK','Armorypack'],['ESPAÇO','1 espaço']] },
 ]);
 export const WARI_LOCKED_SLOTS = Object.freeze([
-  { id: 'pilhagem', name: 'Pilhagem de Batalha', desc: 'Slot do Arsenal abastecido por pilhagens no ring. Vazio nesta fase — nada aqui finge conquista.' },
+  { id: 'pilhagem', name: 'Pilhagem de Batalha', desc: 'Slot do Arsenal abastecido por pilhagens no ring: tudo que você pilhar continua com você até o GAME OVER.' },
   { id: 'forja', name: 'Forja do Armeiro', desc: 'Slot do Arsenal abastecido pela Forja (loja oficial), em construção. Sem cobrança, sem promessa.' },
 ]);
 export function arsenalItem(id) {
@@ -536,6 +536,53 @@ export function packbackSummary(bag) {
     + ` · coldre sem espaço: ${WARI_HOLSTER.map((i) => i.name).join(' · ')}`;
 }
 export const WARBAG_KEY = 'KR_WARBAG_V1';
+// Pilhagem persistente (Lucas, 2026-12-29): mesma chave gravada pela
+// partida (packbagRules3d LOOT_PERSIST_KEY — chunk leve sem imports,
+// teste de deriva pina os dois lados). O War'I lê e mostra o que foi
+// pilhado; só o GAME OVER apaga.
+export const LOOT_PERSIST_KEY = 'KR_PILHAGEM_PERSISTENTE_V1';
+const LOOT_WEAPON_NAMES = Object.freeze({
+  g19: 'Pistola 9MM', m4: 'Fuzil de Assalto M4', ar47: 'Fuzil de Assalto AR-47',
+  mp5: 'Submetralhadora MP5', barrett: 'Barrett MRAD MK22',
+  pulse: 'Rifle de Pulso General', shotgun: 'Shotgun Breach SG-12',
+  lmg: 'LMG Skeetw MG-6', sucata: 'Lança de Sucata',
+});
+export function lootPersistItems(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
+  const items = [];
+  const seen = new Set();
+  for (const slot of [1, 2, 4]) {
+    const weaponId = raw.slots?.[slot] ?? raw.slots?.[String(slot)];
+    if (!weaponId || seen.has(weaponId)) continue;
+    seen.add(weaponId);
+    items.push({ id: weaponId, name: LOOT_WEAPON_NAMES[weaponId] ?? weaponId, qty: 1 });
+  }
+  const labels = [
+    ['frag', 'Granada'], ['mine', 'Mina Terrestre'], ['medkit', 'Kit de Primeiros Socorros'],
+    ['bandage', 'Bandagem de Campo'], ['adrenaline', 'Adrenalina'], ['gloo', 'Muro de Proteção'],
+    ['food', 'Ração'], ['water', 'Água'], ['metal', 'Metal'], ['wood', 'Madeira'],
+    ['components', 'Componentes'], ['fuel', 'Combustível'],
+  ];
+  for (const [key, name] of labels) {
+    const qty = Math.floor(Number(raw.inventory?.[key]) || 0);
+    if (qty > 0) items.push({ id: key, name, qty });
+  }
+  const ammo = Object.entries(raw.inventory?.ammo ?? {})
+    .reduce((sum, [, qty]) => sum + Math.max(0, Math.floor(Number(qty) || 0)), 0)
+    + Math.max(0, Math.floor(Number(raw.ammoMag) || 0));
+  if (ammo > 0) items.push({ id: 'municoes', name: 'Munições', qty: ammo });
+  if ((raw.gear?.vest ?? 0) > 1) items.push({ id: 'colete', name: `Colete nível ${raw.gear.vest}`, qty: 1 });
+  if ((raw.gear?.helmet ?? 0) > 1) items.push({ id: 'capacete', name: `Capacete nível ${raw.gear.helmet}`, qty: 1 });
+  for (const att of [...(raw.weaponAttachments ?? []), ...(raw.attachmentBag ?? [])]) {
+    if (typeof att === 'string' && att) items.push({ id: att, name: `Anexo ${att}`, qty: 1 });
+  }
+  return items;
+}
+export function lootPersistSummary(raw) {
+  const items = lootPersistItems(raw);
+  if (!items.length) return null;
+  return items.map((item) => (item.qty > 1 ? `${item.name} ×${item.qty}` : item.name)).join(' · ');
+}
 export const QG_SETTINGS_KEY = 'KR_QG_SETTINGS_V1';
 export const SPECIALIZATIONS = Object.freeze(['assalto', 'reconhecimento', 'suporte', 'precisao']);
 export const GUILD_PROFILES = Object.freeze(['assalto', 'reconhecimento', 'suporte', 'precisao', 'mista']);
@@ -1837,10 +1884,20 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     const grid = $('#wariGrid');
     if (!grid || !doc.createElement) return;
     grid.textContent = '';
+    // Pilhagem de Batalha lê o estado gravado pela partida: pilhou,
+    // aparece aqui e continua até o GAME OVER — sem reset no War'I.
+    const lootSummary = lootPersistSummary(readJson(storage, LOOT_PERSIST_KEY));
     const cells = [
       ...WARI_ARSENAL.map((item) => ({ ...item, locked: false })),
       ...WARI_INNATE.map((item) => ({ ...item, pack: null, innate: true, locked: false })),
-      ...WARI_LOCKED_SLOTS.map((item) => ({ ...item, pack: null, icon: '🔒', locked: true })),
+      ...WARI_LOCKED_SLOTS.map((item) => (item.id === 'pilhagem' && lootSummary
+        ? {
+          ...item, pack: null, locked: false, looted: true,
+          img: 'assets/qg-wari/item-rifle.webp',
+          desc: `Com você até o GAME OVER: ${lootSummary}.`,
+          attrs: [['ORIGEM', 'Pilhagem de Batalha'], ['ESTADO', 'Com você até o GAME OVER']],
+        }
+        : { ...item, pack: null, icon: '🔒', locked: true })),
     ];
     for (const item of cells) {
       const btn = doc.createElement('button');
@@ -1865,7 +1922,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       btn.addEventListener('click', () => { selectedItemId = item.id; renderArsenal(); });
       grid.appendChild?.(btn);
     }
-    const item = arsenalItem(selectedItemId);
+    const item = cells.find((cell) => cell.id === selectedItemId) || arsenalItem(selectedItemId);
     if (item) {
       if ($('#wariItemName')) $('#wariItemName').textContent = item.name;
       if ($('#wariItemType')) $('#wariItemType').textContent = item.type || 'TYPE: Slot do Arsenal';
@@ -1892,7 +1949,9 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
           ? (packbackHasItem(packback, item.id) ? 'NA PACKBACK — RETIRAR' : 'ENVIAR PARA A PACKBACK TÁTICA')
           : (WARI_INNATE.some((innate) => innate.id === item.id)
             ? 'SEMPRE COM VOCÊ — TOQUE NA PACKBAG'
-            : 'SLOT AINDA VAZIO — PILHAGEM / FORJA');
+            : item.looted
+              ? 'PILHAGEM COM VOCÊ ATÉ O GAME OVER'
+              : 'SLOT AINDA VAZIO — PILHAGEM / FORJA');
       }
     }
     renderPackback();
