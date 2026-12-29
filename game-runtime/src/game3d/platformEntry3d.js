@@ -1416,10 +1416,28 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   show('opening');
   try { globalThis.__krOpeningActive = true; } catch { /* best-effort */ }
   const openingFilm = $('#openingFilm');
+  // Backdrop tela inteira sem preto (Lucas, 2026-12-29): mesmo filme
+  // desfocado em cover atrás do quadro inteiro; mudo e sincronizado.
+  const openingBackdrop = $('#openingFilmBackdrop');
+  const syncOpeningBackdrop = (action) => {
+    if (!openingBackdrop) return;
+    try {
+      openingBackdrop.muted = true;
+      if (action === 'pause') openingBackdrop.pause();
+      else if (action === 'restart') { openingBackdrop.currentTime = 0; openingBackdrop.play()?.catch?.(() => {}); }
+      else if (action === 'play') openingBackdrop.play()?.catch?.(() => {});
+    } catch { /* fundo é só preenchimento; filme principal segue */ }
+  };
+  openingFilm?.addEventListener?.('timeupdate', () => {
+    if (!openingBackdrop || openingBackdrop.paused) return;
+    const drift = Math.abs((Number(openingBackdrop.currentTime) || 0) - (Number(openingFilm.currentTime) || 0));
+    if (drift > 0.35) { try { openingBackdrop.currentTime = openingFilm.currentTime; } catch { /* segue */ } }
+  });
   const openingScreen = $('.opening-screen');
   const afterOpening = () => {
     clearTimeoutFn(openingTimer);
     try { openingFilm?.pause(); } catch { /* já parado */ }
+    syncOpeningBackdrop('pause');
     try { globalThis.__krOpeningActive = false; } catch { /* best-effort */ }
     show(nextStep(account, session));
     // Só depois de sair da abertura a música do lobby/QG pode entrar —
@@ -1440,6 +1458,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     if (!openingFilm) return Promise.resolve(false);
     openingFilm.muted = false;
     openingFilm.volume = 1;
+    syncOpeningBackdrop('play');
     try {
       return Promise.resolve(openingFilm.play()).then(() => true).catch(() => false);
     } catch { return Promise.resolve(false); }
@@ -1447,10 +1466,12 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   if (openingFilm) {
     if (root.dataset.openingMotion === 'static') {
       try { openingFilm.pause(); } catch { /* pôster fica */ }
+      syncOpeningBackdrop('pause');
     } else {
       playOpeningWithSound().then((played) => {
         if (played || root.dataset.step !== 'opening') return;
         openingFilm.muted = true;
+        syncOpeningBackdrop('play');
         try { openingFilm.play()?.catch?.(() => {}); } catch { /* pôster fica, skip segue */ }
         openingSoundBlocked = true;
       });
@@ -1470,11 +1491,18 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       try { openingFilm.load?.(); } catch { /* fonte nova segue no play */ }
       const restore = () => { try { openingFilm.currentTime = at; } catch { /* segue do início */ } };
       openingFilm.addEventListener?.('loadedmetadata', restore, { once: true });
-      if (wasPlaying) { try { openingFilm.play()?.catch?.(() => {}); } catch { /* pôster fica */ } }
+      if (openingBackdrop) {
+        try {
+          openingBackdrop.src = wanted;
+          openingBackdrop.load?.();
+          openingBackdrop.addEventListener?.('loadedmetadata', () => { try { openingBackdrop.currentTime = at; } catch { /* segue */ } }, { once: true });
+        } catch { /* fundo segue na fonte anterior */ }
+      }
+      if (wasPlaying) { syncOpeningBackdrop('play'); try { openingFilm.play()?.catch?.(() => {}); } catch { /* pôster fica */ } }
     };
     orientationQuery?.addEventListener?.('change', syncOpeningOrientation);
     syncOpeningOrientation();
-  } catch { /* <source media> + contain seguem centrando o quadro */ }
+  } catch { /* <source media> + contain/backdrop seguem ocupando a tela */ }
   // Primeiro toque na abertura = som no aparelho, sem botão/mensagem.
   // Toque em PULAR ABERTURA não reinicia: ele pula (listener próprio).
   openingScreen?.addEventListener('pointerdown', (event) => {
@@ -1482,6 +1510,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     if (event?.target?.closest?.('#openingSkip')) return;
     openingSoundBlocked = false;
     try { openingFilm.currentTime = 0; } catch { /* segue do ponto atual */ }
+    syncOpeningBackdrop('restart');
     playOpeningWithSound().then((played) => {
       if (!played) { openingSoundBlocked = true; return; }
       armOpeningTimer();
