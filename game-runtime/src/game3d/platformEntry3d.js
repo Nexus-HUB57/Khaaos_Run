@@ -32,6 +32,20 @@ export function openingPrefersPoster(view = globalThis) {
   const type = String(connection?.effectiveType || '').toLowerCase();
   return Boolean(connection?.saveData) || type === 'slow-2g' || type === '2g';
 }
+// Fonte do filme por orientação (Lucas, 2026-12-29: abertura
+// descentralizada no G100). <source media> só escolhe no load: girar o
+// aparelho mantinha o filme da outra orientação e o cover virava zoom
+// no ombro do Marechal. O runtime troca a fonte ao girar, preservando
+// tempo/mudo, e o CSS contain mantém o quadro inteiro centrado.
+export const OPENING_FILM_PORTRAIT_SRC = 'assets/video/abertura-plataforma-filme-retrato.mp4';
+export const OPENING_FILM_LANDSCAPE_SRC = 'assets/video/abertura-plataforma-filme-paisagem.mp4';
+export function openingFilmSrcForOrientation(portrait) {
+  return portrait ? OPENING_FILM_PORTRAIT_SRC : OPENING_FILM_LANDSCAPE_SRC;
+}
+// Música junto da abertura (Lucas, 2026-12-29): enquanto a abertura está
+// na tela, o lobby NÃO toca por cima do filme. O chunk leve anuncia o
+// estado; quem segura/libera a música é o main3d/audio3d.
+export const OPENING_ENDED_EVENT = 'kr:opening-ended';
 export const PLATFORM_PASSED_KEY = 'KR_PLATFORM_PASSED_V1';
 export const SERVER_SESSION_KEY = 'KR_SERVER_SESSION_V1';
 export const QG_WORLDS = Object.freeze(['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']);
@@ -1397,16 +1411,38 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   // Marechal/Embaixadora/King, Lucas 2026-12-29 — imagem estática com
   // frases reprovada) → congela sempre (freeze é o ritual). Movimento
   // reduzido/economia de dados mantém o pôster sem tocar o filme.
-  // Trilha em inglês no filme; ATIVAR SOM cobre bloqueio de autoplay.
+  // Trilha em inglês no filme; sem mensagem de som (Lucas, 2026-12-29).
   // Filme de mundo mora na entrada daquele mundo, não aqui.
   show('opening');
+  try { globalThis.__krOpeningActive = true; } catch { /* best-effort */ }
   const openingFilm = $('#openingFilm');
-  const openingSound = $('#openingSound');
+  // Backdrop tela inteira sem preto (Lucas, 2026-12-29): mesmo filme
+  // desfocado em cover atrás do quadro inteiro; mudo e sincronizado.
+  const openingBackdrop = $('#openingFilmBackdrop');
+  const syncOpeningBackdrop = (action) => {
+    if (!openingBackdrop) return;
+    try {
+      openingBackdrop.muted = true;
+      if (action === 'pause') openingBackdrop.pause();
+      else if (action === 'restart') { openingBackdrop.currentTime = 0; openingBackdrop.play()?.catch?.(() => {}); }
+      else if (action === 'play') openingBackdrop.play()?.catch?.(() => {});
+    } catch { /* fundo é só preenchimento; filme principal segue */ }
+  };
+  openingFilm?.addEventListener?.('timeupdate', () => {
+    if (!openingBackdrop || openingBackdrop.paused) return;
+    const drift = Math.abs((Number(openingBackdrop.currentTime) || 0) - (Number(openingFilm.currentTime) || 0));
+    if (drift > 0.35) { try { openingBackdrop.currentTime = openingFilm.currentTime; } catch { /* segue */ } }
+  });
+  const openingScreen = $('.opening-screen');
   const afterOpening = () => {
     clearTimeoutFn(openingTimer);
     try { openingFilm?.pause(); } catch { /* já parado */ }
-    if (openingSound) openingSound.hidden = true;
+    syncOpeningBackdrop('pause');
+    try { globalThis.__krOpeningActive = false; } catch { /* best-effort */ }
     show(nextStep(account, session));
+    // Só depois de sair da abertura a música do lobby/QG pode entrar —
+    // nunca junto do filme (Lucas, 2026-12-29).
+    try { doc.defaultView?.dispatchEvent?.(new Event(OPENING_ENDED_EVENT)); } catch { /* main3d lê a flag */ }
   };
   const armOpeningTimer = () => {
     clearTimeoutFn(openingTimer);
@@ -1414,12 +1450,15 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   };
   // Som em inglês dentro do filme (Lucas, 2026-12-29). O runtime tenta
   // tocar com som; se o aparelho bloquear áudio automático sem toque,
-  // o filme segue mudo só até o jogador tocar ATIVAR SOM — aí reinicia
-  // do zero com som e o relógio da abertura rearma, sem perder fala.
+  // o filme segue mudo sem nenhuma mensagem na tela — o primeiro toque
+  // em qualquer ponto da abertura (menos PULAR) reinicia do zero com
+  // som no aparelho e rearma o relógio de 15 s, sem perder fala.
+  let openingSoundBlocked = false;
   const playOpeningWithSound = () => {
     if (!openingFilm) return Promise.resolve(false);
     openingFilm.muted = false;
     openingFilm.volume = 1;
+    syncOpeningBackdrop('play');
     try {
       return Promise.resolve(openingFilm.play()).then(() => true).catch(() => false);
     } catch { return Promise.resolve(false); }
@@ -1427,21 +1466,53 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   if (openingFilm) {
     if (root.dataset.openingMotion === 'static') {
       try { openingFilm.pause(); } catch { /* pôster fica */ }
+      syncOpeningBackdrop('pause');
     } else {
       playOpeningWithSound().then((played) => {
         if (played || root.dataset.step !== 'opening') return;
         openingFilm.muted = true;
+        syncOpeningBackdrop('play');
         try { openingFilm.play()?.catch?.(() => {}); } catch { /* pôster fica, skip segue */ }
-        if (openingSound) openingSound.hidden = false;
+        openingSoundBlocked = true;
       });
     }
   }
-  openingSound?.addEventListener('click', () => {
-    if (!openingFilm) return;
+  // Girar o aparelho troca retrato/paisagem no mesmo ponto do filme,
+  // sem reiniciar a cena nem perder o estado de som (Lucas, 2026-12-29).
+  try {
+    const orientationQuery = doc.defaultView?.matchMedia?.('(orientation: portrait)');
+    const syncOpeningOrientation = () => {
+      if (!openingFilm || root.dataset.step !== 'opening') return;
+      const wanted = openingFilmSrcForOrientation(Boolean(orientationQuery?.matches));
+      if (String(openingFilm.currentSrc || openingFilm.src || '').endsWith(wanted)) return;
+      const at = Number(openingFilm.currentTime) || 0;
+      const wasPlaying = !openingFilm.paused && root.dataset.openingMotion !== 'static';
+      openingFilm.src = wanted;
+      try { openingFilm.load?.(); } catch { /* fonte nova segue no play */ }
+      const restore = () => { try { openingFilm.currentTime = at; } catch { /* segue do início */ } };
+      openingFilm.addEventListener?.('loadedmetadata', restore, { once: true });
+      if (openingBackdrop) {
+        try {
+          openingBackdrop.src = wanted;
+          openingBackdrop.load?.();
+          openingBackdrop.addEventListener?.('loadedmetadata', () => { try { openingBackdrop.currentTime = at; } catch { /* segue */ } }, { once: true });
+        } catch { /* fundo segue na fonte anterior */ }
+      }
+      if (wasPlaying) { syncOpeningBackdrop('play'); try { openingFilm.play()?.catch?.(() => {}); } catch { /* pôster fica */ } }
+    };
+    orientationQuery?.addEventListener?.('change', syncOpeningOrientation);
+    syncOpeningOrientation();
+  } catch { /* <source media> + contain/backdrop seguem ocupando a tela */ }
+  // Primeiro toque na abertura = som no aparelho, sem botão/mensagem.
+  // Toque em PULAR ABERTURA não reinicia: ele pula (listener próprio).
+  openingScreen?.addEventListener('pointerdown', (event) => {
+    if (!openingFilm || !openingSoundBlocked || root.dataset.step !== 'opening') return;
+    if (event?.target?.closest?.('#openingSkip')) return;
+    openingSoundBlocked = false;
     try { openingFilm.currentTime = 0; } catch { /* segue do ponto atual */ }
+    syncOpeningBackdrop('restart');
     playOpeningWithSound().then((played) => {
-      if (!played) return;
-      openingSound.hidden = true;
+      if (!played) { openingSoundBlocked = true; return; }
       armOpeningTimer();
     });
   });

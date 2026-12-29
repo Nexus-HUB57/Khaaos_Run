@@ -2053,11 +2053,22 @@ body.locked .classic-link { display: none; }
 .platform-entry { position: fixed; inset: 0; z-index: 80; background: #05070d; color: var(--text); overflow-y: auto; }
 .platform-entry.hidden, .platform-screen.hidden, .platform-entry .hidden { display: none !important; }
 .platform-screen { min-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px 18px; text-align: center; }
-.opening-screen { position: relative; isolation: isolate; overflow: hidden; background: #000; justify-content: flex-end; align-items: flex-end; padding-bottom: max(28px, env(safe-area-inset-bottom)); padding-right: max(20px, env(safe-area-inset-right)); }
-.opening-film { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; pointer-events: none; background: #000; }
-.opening-skip { position: relative; z-index: 5; flex: none; min-height: 48px; padding: 12px 26px; border-radius: 999px; background: rgba(5,7,13,.55); backdrop-filter: blur(6px); letter-spacing: 2px; }
-.opening-sound { position: relative; z-index: 5; flex: none; min-height: 48px; margin-right: 12px; padding: 12px 22px; border-radius: 999px; background: rgba(66,217,222,.22); backdrop-filter: blur(6px); letter-spacing: 2px; }
-.opening-sound[hidden] { display: none; }
+/* Abertura centrada e em tela inteira (Lucas, 2026-12-29, foto G100
+   paisagem: "abertura descentralizada"; depois: "sem esse espaço preto
+   nas laterais... para ocupar a tela inteira"): o quadro aprovado entra
+   INTEIRO e centrado nas duas orientações — object-fit contain no filme
+   principal, nunca cover cortando rosto/legenda (U$1M no topo, falas
+   embaixo) em viewport ultrawide ou retrato. O preto das laterais sai:
+   atrás, o MESMO filme desfocado em cover preenche a tela inteira
+   (backdrop sincronizado, mudo), então a cena ocupa a tela sem corte
+   e sem faixa preta. PULAR pequeno embaixo à direita, fora da cena. */
+.opening-screen { position: relative; isolation: isolate; overflow: hidden; background: #000; padding: 0; }
+.opening-film-backdrop { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center center; pointer-events: none; filter: blur(28px) brightness(.55) saturate(1.15); transform: scale(1.18); }
+.opening-film { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center center; pointer-events: none; background: transparent; }
+/* PULAR ABERTURA: só texto pequeno no canto, sem fundo (Lucas,
+   2026-12-29). Sem mensagem/botão de som: o primeiro toque na
+   abertura desbloqueia o áudio no aparelho. */
+.opening-skip { position: absolute; z-index: 5; flex: none; min-height: 44px; padding: 8px 8px; border: none; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; color: rgba(255,255,255,.92); font-size: 9px; letter-spacing: 1px; text-shadow: 0 1px 6px rgba(0,0,0,.9); cursor: pointer; right: max(8px, env(safe-area-inset-right)); bottom: max(6px, env(safe-area-inset-bottom)); }
 .platform-entry[data-opening-motion="static"] .opening-film { }
 @media (prefers-reduced-motion: reduce) {
   .opening-film { }

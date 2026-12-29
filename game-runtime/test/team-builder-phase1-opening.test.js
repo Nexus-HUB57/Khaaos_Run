@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { OPENING_MS, openingPrefersPoster } from '../src/game3d/platformEntry3d.js';
+import { OPENING_MS, openingPrefersPoster, openingFilmSrcForOrientation } from '../src/game3d/platformEntry3d.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (path) => readFileSync(resolve(here, path), 'utf8');
@@ -25,7 +25,11 @@ test('Abertura da plataforma: Marechal/Embaixadora/King, U$1M pisca três vezes 
   assert.equal(OPENING_MS, 15000);
   assert.match(opening, /<video id="openingFilm" class="opening-film" playsinline preload="auto" poster="assets\/video\/abertura-plataforma-marechal\.webp"/, 'filme live action contínuo com som, não imagem estática muda (Lucas 2026-12-29)');
   assert.doesNotMatch(opening, /<video id="openingFilm"[^>]*\bmuted\b/, 'filme não nasce mudo: trilha em inglês toca (Lucas 2026-12-29)');
-  assert.match(opening, /id="openingSound"[^>]*hidden[^>]*>ATIVAR SOM</, 'bloqueio de autoplay de áudio tem toque de resgate visível');
+  assert.doesNotMatch(opening, /ATIVAR SOM|openingSound/, 'sem mensagem/botão de som na abertura (Lucas, 2026-12-29)');
+  // Tela inteira sem preto nas laterais (Lucas, 2026-12-29): backdrop
+  // é o mesmo filme, mudo, atrás do quadro inteiro.
+  assert.match(opening, /<video id="openingFilmBackdrop" class="opening-film-backdrop" muted playsinline/, 'backdrop do filme preenche a tela sem faixa preta');
+  assert.ok(opening.indexOf('openingFilmBackdrop') < opening.indexOf('id="openingFilm"'), 'backdrop atrás do filme principal');
   assert.match(opening, /abertura-plataforma-filme-retrato\.mp4" type="video\/mp4" media="\(orientation: portrait\)"/);
   assert.match(opening, /abertura-plataforma-filme-paisagem\.mp4/);
   assert.doesNotMatch(opening, /opening-beat|opening-keyframe|opening-blackout/, 'frases soltas sobre imagem reprovadas não voltam');
@@ -33,17 +37,26 @@ test('Abertura da plataforma: Marechal/Embaixadora/King, U$1M pisca três vezes 
   // Beats vivem dentro do filme (convite, U$1M piscando 3x, E agora?!,
   // Temos palavra... PAGAMOS..., Chamada Encerrada) — não no DOM.
   assert.doesNotMatch(opening, /opening-scene--/, 'storyboard CSS reprovado por Lucas não volta');
-  assert.match(opening, /id="openingSkip"[^>]*>PULAR ABERTURA</);
+  assert.match(opening, /<button id="openingSkip" class="opening-skip" type="button">PULAR ABERTURA<\/button>/, 'PULAR ABERTURA só texto, sem ghost-btn/fundo (Lucas, 2026-12-29)');
   assert.doesNotMatch(opening, /<audio\b|\bautoplay\b/i, 'som mora dentro do filme; runtime liga com resgate por toque');
   assert.match(freeze, /FAÇA SEU CADASTRO — OU GAME OVER/);
   assert.match(freeze, /assets\/brand\/kr-emblem-official\.jpg/);
 
   const css = read('../src/game3d/styles3d.css');
-  assert.match(css, /\.opening-film \{[^}]*object-fit: cover;/);
+  // Centrada e em tela inteira nas duas orientações (Lucas, 2026-12-29,
+  // foto G100 + "sem esse espaço preto nas laterais"): quadro inteiro
+  // contain no filme principal, nunca cover cortando rosto/legenda;
+  // quem ocupa a tela é o backdrop desfocado em cover atrás dele.
+  assert.match(css, /\.opening-film \{[^}]*object-fit: contain;[^}]*object-position: center center;/, 'filme inteiro e centrado, retrato e paisagem');
+  assert.doesNotMatch(css, /\.opening-film \{[^}]*object-fit: cover;/, 'cover no filme principal cortava legenda/rosto');
+  assert.match(css, /\.opening-film-backdrop \{[^}]*object-fit: cover;[^}]*filter: blur\(28px\)/, 'backdrop desfocado em cover: tela inteira, sem preto nas laterais');
+  assert.doesNotMatch(css, /\.opening-film \{[^}]*background: #000;/, 'filme principal sem fundo preto atrás do quadro');
+  assert.match(css, /\.opening-skip \{[^}]*position: absolute;[^}]*right: max\(8px[^}]*bottom: max\(6px/, 'PULAR ABERTURA pequeno no canto inferior direito');
+  assert.equal(openingFilmSrcForOrientation(true), 'assets/video/abertura-plataforma-filme-retrato.mp4');
+  assert.equal(openingFilmSrcForOrientation(false), 'assets/video/abertura-plataforma-filme-paisagem.mp4');
   assert.doesNotMatch(css, /opening-beat|opening-blackout|opening-keyframe/, 'beats CSS sobre imagem removidos');
-  assert.match(css, /\.opening-skip \{[^}]*flex: none;/, 'PULAR não estica na coluna (ghost-btn é flex:1)');
-  assert.match(css, /\.opening-sound \{[^}]*min-height: 48px;/, 'ATIVAR SOM em tamanho de polegar');
-  assert.match(css, /\.opening-sound\[hidden\] \{ display: none; \}/, 'ATIVAR SOM só aparece se o autoplay com som for bloqueado');
+  assert.match(css, /\.opening-skip \{[^}]*border: none;[^}]*background: transparent;[^}]*font-size: 9px;/, 'PULAR ABERTURA somente texto menor (9px, Lucas 2026-12-29), sem fundo');
+  assert.doesNotMatch(css, /\.opening-sound/, 'botão de som removido não volta');
   assert.doesNotMatch(css, /kr-opening-(pulse|qg|training)/, 'cenas CSS reprovadas removidas');
 
   const runtime = read('../src/game3d/platformEntry3d.js');
@@ -51,8 +64,17 @@ test('Abertura da plataforma: Marechal/Embaixadora/King, U$1M pisca três vezes 
   assert.match(runtime, /\$\('#openingSkip'\)\.addEventListener\('click', afterOpening\)/);
   assert.match(runtime, /openingFilm\.muted = false;/, 'runtime tenta tocar o filme com som em inglês');
   assert.match(runtime, /openingFilm\.muted = true;/, 'se o aparelho bloquear, segue mudo só até o toque');
-  assert.match(runtime, /openingSound\.hidden = false;/, 'bloqueio de autoplay mostra ATIVAR SOM');
-  assert.match(runtime, /openingFilm\.currentTime = 0;/, 'ATIVAR SOM reinicia o filme para não perder fala');
+  assert.doesNotMatch(runtime, /openingSound\b/, 'runtime sem botão de som');
+  assert.match(runtime, /openingSoundBlocked = true;/, 'bloqueio de autoplay arma o toque que libera o som no aparelho');
+  assert.match(runtime, /openingScreen\?\.addEventListener\('pointerdown'/, 'primeiro toque em qualquer ponto da abertura libera o som, sem mensagem');
+  assert.match(runtime, /closest\?\.\('#openingSkip'\)/, 'toque em PULAR pula, não reinicia com som');
+  assert.match(runtime, /openingFilm\.currentTime = 0;/, 'toque reinicia o filme com som para não perder fala');
   assert.match(runtime, /armOpeningTimer\(\);/, 'relógio da abertura rearma ao reiniciar com som');
   assert.match(runtime, /openingMotion === 'static'/, 'movimento reduzido mantém pôster');
+  assert.match(runtime, /orientationQuery\?\.addEventListener\?\.\('change', syncOpeningOrientation\)/, 'girar o aparelho troca retrato/paisagem no mesmo ponto');
+  assert.match(runtime, /globalThis\.__krOpeningActive = true;/, 'abertura anuncia que está na tela (música segurada)');
+  assert.match(runtime, /globalThis\.__krOpeningActive = false;[\s\S]*OPENING_ENDED_EVENT/, 'música só libera depois que a abertura sai');
+  assert.match(runtime, /openingBackdrop\.muted = true;/, 'backdrop sempre mudo: som só do filme principal');
+  assert.match(runtime, /syncOpeningBackdrop\('restart'\)/, 'toque que reinicia com som reinicia o backdrop junto');
+  assert.match(runtime, /openingBackdrop\.src = wanted;/, 'girar o aparelho troca o backdrop junto, tela inteira nas duas orientações');
 });

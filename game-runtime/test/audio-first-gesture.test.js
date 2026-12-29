@@ -206,3 +206,19 @@ test('fiação: main3d registra o MESMO handler guardado em pointerdown e keydow
   assert.ok(src.includes("document.addEventListener('pointerdown', unlockAudio, { once: true });"));
   assert.ok(src.includes("document.addEventListener('keydown', unlockAudio, { once: true });"));
 });
+
+test('abertura na tela: primeiro gesto desbloqueia sem lobby junto do filme (Lucas, 2026-12-29)', () => {
+  const { audio } = audioComMusicaReal();
+  globalThis.__krOpeningActive = true;
+  try {
+    const unlockAudio = createFirstGestureAudioUnlock(audio);
+    assert.equal(unlockAudio(), true, 'gesto na abertura desbloqueia o áudio');
+    assert.equal(audio.music.unlocked, true);
+    assert.equal(audio.music.snapshot().slot, null, 'lobby NÃO toca junto da abertura');
+    assert.equal(audio.music.snapshot().status, 'idle');
+  } finally { delete globalThis.__krOpeningActive; }
+  // kr:opening-ended no main3d libera o lobby (fiação abaixo).
+  const main = readFileSync(new URL('../src/game3d/main3d.js', import.meta.url), 'utf8');
+  assert.ok(main.includes("window.addEventListener('kr:opening-ended'"), 'main3d libera a música ao sair da abertura');
+  assert.ok(main.includes("this.audio.playMusic('lobby');"), 'lobby entra depois do filme, não junto');
+});
