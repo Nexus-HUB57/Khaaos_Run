@@ -47,7 +47,7 @@ test('Abertura da plataforma: Marechal/Embaixadora/King, U$1M pisca três vezes 
   assert.equal(openingFilmSrcForOrientation(true), 'assets/video/abertura-plataforma-filme-retrato.mp4');
   assert.equal(openingFilmSrcForOrientation(false), 'assets/video/abertura-plataforma-filme-paisagem.mp4');
   assert.doesNotMatch(css, /opening-beat|opening-blackout|opening-keyframe/, 'beats CSS sobre imagem removidos');
-  assert.match(css, /\.opening-skip \{[^}]*border: none;[^}]*background: transparent;[^}]*font-size: 11px;/, 'PULAR ABERTURA somente texto, sem fundo');
+  assert.match(css, /\.opening-skip \{[^}]*border: none;[^}]*background: transparent;[^}]*font-size: 9px;/, 'PULAR ABERTURA somente texto menor (9px, Lucas 2026-12-29), sem fundo');
   assert.doesNotMatch(css, /\.opening-sound/, 'botão de som removido não volta');
   assert.doesNotMatch(css, /kr-opening-(pulse|qg|training)/, 'cenas CSS reprovadas removidas');
 
