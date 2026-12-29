@@ -37,6 +37,19 @@ import {
   camoMaterial, surfaceGrainTexture, oilPoolMaterial,
 } from './textures3d.js';
 import { krFlagMaterial, krBannerMaterial } from './krLogoFlag3d.js'; // Frente A — logo oficial KR nas bandeiras do CIGKV
+import { createFlame } from './flame3d.js'; // chama procedural — cone emissivo liso lia Roblox (Lucas 2026-12-29)
+
+// Chama do dressing no lugar do cone m.fire: mesma pegada (radius/height do
+// cone), material próprio por instância (o animator escreve emissiveIntensity
+// por chama — o oiltank compartilhava m.fire e tremulava junto com os outros)
+// e fase dessincronizada por ordem de construção (determinística por build).
+function districtFlame(m, radius, height, name = '') {
+  m.__flameSeq = (m.__flameSeq ?? 0) + 1;
+  return createFlame({
+    radius, height, name, phase: m.__flameSeq * 2.399963,
+    emissive: '#ff8c1e', color: '#ffb347', intensity: 1.6,
+  });
+}
 import { loadGltfModel, loadGltfLods, cloneModel, OSSADA_MODELS, applyForgedApache } from './assets3d.js'; // E2E Arukheea: ossadas (Forge #69) + Apache (Forge #32) atravessam
 
 // Placements puros vivem em districtsPlan.js (SSOT sim/sala/visual).
@@ -610,7 +623,7 @@ const BUILDERS = {
     }
     const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.42, .26, .3, 10), m.stoneDark);
     bowl.position.y = .95; bowl.castShadow = true;
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(.22, .55, 7), m.fire.clone());
+    const flame = districtFlame(m, .22, .55);
     flame.position.y = 1.35;
     g.add(bowl, flame);
     g.userData.flame = flame;
@@ -660,7 +673,7 @@ const BUILDERS = {
       log.position.y = .12; log.rotation.set(Math.PI / 2, rz, 0);
       g.add(log);
     }
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(.24, .6, 7), m.fire.clone());
+    const flame = districtFlame(m, .24, .6);
     flame.position.y = .48;
     g.add(flame);
     g.userData.flame = flame;
@@ -717,7 +730,7 @@ const BUILDERS = {
     }
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(.18, .3, .8, 8), m.rust);
     cap.position.y = 6.8; cap.castShadow = true;
-    const flare = new THREE.Mesh(new THREE.ConeGeometry(.16, .5, 6), m.fire.clone());
+    const flare = districtFlame(m, .16, .5);
     flare.position.y = 7.35;
     g.add(cap, flare);
     g.userData.flame = flare;
@@ -954,8 +967,8 @@ const BUILDERS = {
     const wheel = new THREE.Mesh(new THREE.TorusGeometry(.11, .025, 5, 10), m.rust);
     wheel.rotation.y = Math.PI / 2; wheel.position.set(.94, .34, 0);
     g.add(flange, valve, wheel);
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(.16, .5, 6), m.fire);
-    flame.position.set(.3, 1.4, 0); flame.name = 'flame';
+    const flame = districtFlame(m, .16, .5, 'flame');
+    flame.position.set(.3, 1.4, 0);
     g.add(tank, cap, flame);
     g.userData.flame = flame; // tremulação no animator
     return g;
@@ -1458,7 +1471,7 @@ const BUILDERS = {
       const fallen = new THREE.Mesh(frustumPrism({ wB: 1.9, wT: .3, lB: 1.7, lT: .3, h: .7 }), m.strawChar);
       fallen.position.set(.5, .3, .2); fallen.rotation.z = 1.2; fallen.castShadow = true;
       g.add(fallen);
-      const ember = new THREE.Mesh(new THREE.ConeGeometry(.18, .3, 6), m.fire.clone());
+      const ember = districtFlame(m, .18, .3);
       ember.position.set(-.3, .18, -.15);
       g.add(ember);
       g.userData.flame = ember;
@@ -1490,7 +1503,7 @@ const BUILDERS = {
       const oil = new THREE.Mesh(new THREE.CircleGeometry(.27, 8), m.oil);
       oil.rotation.x = -Math.PI / 2; oil.position.y = .86;
       g.add(oil);
-      const flame = new THREE.Mesh(new THREE.ConeGeometry(.14, .42, 6), m.fire.clone());
+      const flame = districtFlame(m, .14, .42);
       flame.position.y = 1.08;
       g.add(flame);
       g.userData.flame = flame;
@@ -2590,14 +2603,20 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
         fire.name = 'oilfire';
         const n = 3;
         for (let i = 0; i < n; i++) {
-          const cone = new THREE.Mesh(new THREE.ConeGeometry(.16 + fireRng.next() * .12, .5 + fireRng.next() * .4, 6), m.fire);
+          const fr = .16 + fireRng.next() * .12;
+          const fh = .5 + fireRng.next() * .4;
           const a = fireRng.next() * Math.PI * 2;
           const rr = fireRng.next() * p.r * .55;
-          cone.position.set(Math.cos(a) * rr, .18, Math.sin(a) * rr);
-          cone.castShadow = false;
-          cone.userData.noMerge = true; // chama anima — fora da fusão estática
-          fire.add(cone);
-          flames.push({ mesh: cone, base: cone.material.emissiveIntensity ?? 1.6, phase: fireRng.next() * 6.28 });
+          const phase = fireRng.next() * 6.28;
+          const flame = createFlame({
+            radius: fr, height: fh, phase,
+            emissive: '#ff8c1e', color: '#ffb347', intensity: 1.6,
+          });
+          flame.position.set(Math.cos(a) * rr, .18, Math.sin(a) * rr);
+          flame.castShadow = false;
+          flame.userData.noMerge = true; // chama anima — fora da fusão estática
+          fire.add(flame);
+          flames.push({ mesh: flame, base: flame.material.emissiveIntensity ?? 1.6, phase });
         }
         fire.position.set(p.x, .02, p.z);
         dressing.add(fire);
@@ -2739,6 +2758,7 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
       for (const f of flames) {
         f.mesh.material.emissiveIntensity = f.base * (.78 + Math.sin(t * 8.7 + f.phase) * .22 + Math.sin(t * 3.1 + f.phase * 2) * .12);
         f.mesh.scale.y = 1 + Math.sin(t * 9.3 + f.phase) * .12;
+        f.mesh.userData.flame?.update(t); // línguas do shader sobem com o flicker
       }
     });
   }
