@@ -27,8 +27,8 @@ abertura da plataforma.
   (1920×1088).
 - Sem som automático. Movimento reduzido ou economia de dados: quadro
   estático, sem piscar e sem blackout.
-- Retrato: o corte ancora no Marechal (legível no G100); paisagem mostra
-  os três e a tela de alerta.
+- Retrato e paisagem mostram os três e a tela de alerta, quadro inteiro
+  e centrado (correção Lucas, 2026-12-29 — ver seção abaixo).
 
 ## Limites honestos (sem alucinações)
 
@@ -99,3 +99,24 @@ estéreo 48 kHz, −19,74 LUFS, pico −1,79 dBTP, 15,000 s):
   `Docs/A_Voz_Do_Caos_Vozes_Oficiais.md` continua valendo.
 - Veredito final segue sendo o G100 de Lucas após merge + deploy + BUILD
   novo. Merge é de Lucas.
+
+## Abertura centrada, sem música junto (Lucas, 2026-12-29)
+
+Foto do G100 em paisagem: "Abertura descentralizada e com musica junto".
+Causas provadas: (1) o filme retrato era um corte ancorado no ombro do
+Marechal — Embaixadora/King fora do quadro e legendas cortadas; (2)
+`<source media>` só escolhe a fonte no load, girar o aparelho mantinha o
+filme da outra orientação e o `object-fit: cover` virava zoom; (3) os
+botões caíam no topo à direita (regra `max-height` das telas da
+plataforma) grandes sobre a cena; (4) o toque em ATIVAR SOM é o primeiro
+gesto e disparava a música do lobby por cima do filme.
+
+Correção: retrato reenquadrado do master paisagem (720×1280, quadro
+inteiro centrado sobre fundo desfocado da própria cena, áudio em inglês
+preservado); CSS `object-fit: contain` + `object-position: center` nas
+duas orientações; runtime troca retrato/paisagem ao girar preservando
+tempo e estado de som; botões pequenos embaixo à direita; enquanto a
+abertura está na tela (`__krOpeningActive`) o primeiro gesto só
+desbloqueia o áudio e o lobby entra no `kr:opening-ended`, nunca junto
+do filme. Veredito final: reteste de Lucas no G100, retrato e paisagem,
+girando o aparelho durante a abertura, com BUILD novo confirmado.
