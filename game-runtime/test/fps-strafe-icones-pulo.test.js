@@ -60,13 +60,15 @@ test('HUD: botão de primeira pessoa tocável no celular, estado legível', () =
     'viewBtn não some no toque');
 });
 
-test('HUD: ícones do Lucas — mochila, corrida, agachado c/ arma, fogo, alvo, salto, sem Recolher', () => {
+test('HUD: ícones do Lucas — mochila, corrida, agachado c/ arma, fuzil, alvo, salto, sem Recolher', () => {
   const cluster = html.slice(html.indexOf('touch-actions'), html.indexOf('packbagPanel'));
   assert.match(cluster, /id="packbagBtn"/, 'Packbag mochila');
   assert.match(cluster, /data-key="sprint"[^>]*>.*data-icon="run"/s, 'Correr personagem em corrida (redesenho 19:44)');
   assert.match(cluster, /id="postureBtn"/, 'Agachar/Rastejar');
   assert.match(cluster, /data-posture-icon="crouch"[^>]*>.*<path/s, 'personagem agachado');
-  assert.match(cluster, /data-key="fire"[^>]*>.*🔥/s, 'Tiro fogo mantido');
+  assert.match(cluster, /data-key="fire"[^>]*>.*data-fire-icon="gun".*<svg class="kr-icon"/s, 'Tiro fuzil SVG (🔥 saiu 2026-12-29)');
+  assert.match(cluster, /data-fire-icon="melee"/, 'Golpe faca SVG');
+  assert.ok(!cluster.includes('🔥'), 'nenhum emoji no cluster touch');
   assert.match(cluster, /data-key="ads"/, 'Mira alvo');
   assert.match(cluster, /data-key="jump"[^>]*>.*data-icon="jump"/s, 'Pulo personagem em salto (redesenho 19:44)');
   assert.doesNotMatch(cluster, /data-key="interact"/, 'sem botão Recolher no cluster');
