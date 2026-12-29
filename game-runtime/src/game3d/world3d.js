@@ -50,6 +50,7 @@ import {
   buildCarnivorousFlora,                               // Flora carnívora (Priadus)
 } from './vegetation3d.js';
 export { tickVegetationWind }; // re-export p/ o main3d (tick único do vento)
+export { setTextureAnisotropy } from './textures3d.js'; // configurada após carregar o runtime de mundo
 
 // ---------- F41 — PERFIS DE LUZ POR CENÁRIO (reconfiguração de parâmetros) ----------
 // Antes: TODOS os cenários não-Barburhen recebiam a MESMA régua de luz quente
