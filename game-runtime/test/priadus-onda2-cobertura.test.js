@@ -97,7 +97,7 @@ test('D1 cânone de W2: lago herói limpo, Terminal/praça sem cobertura, bioma 
   const { layout } = build();
   const cover = sectorCoverPlacements(layout, { density: 1, scenarioId: 'Priadus' });
   const S = linearScaleFor('Priadus');
-  const lx = -PRIADUS_HERO_LAKE.x * S, lz = -PRIADUS_HERO_LAKE.z * S;
+  const lx = PRIADUS_HERO_LAKE.x * S, lz = PRIADUS_HERO_LAKE.z * S; // (-125,-125)×√5, worldmarks3d
   // R-SC-06: espelho d'água escuro com ilhotas, pontes e jacaré — nenhum
   // disco de solo dentro do lago herói (exclusão radial do plano puro)
   const emLago = cover.filter((c) => Math.hypot(c.x - lx, c.z - lz) < PRIADUS_HERO_LAKE.exclusion);

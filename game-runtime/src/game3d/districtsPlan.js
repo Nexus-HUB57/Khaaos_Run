@@ -743,7 +743,7 @@ export function sectorCoverPlacements(layout, { density = 1, scenarioId = 'Barbu
   // escuro, ilhotas, pontes e jacaré sem disco de solo por cima. Centro
   // escalado pela SSOT da Fase 12 (mesma matemática do worldmarks3d).
   const lakeS = priadus ? linearScaleFor('Priadus') : 0;
-  const lakeX = -PRIADUS_HERO_LAKE.x * lakeS, lakeZ = -PRIADUS_HERO_LAKE.z * lakeS;
+  const lakeX = PRIADUS_HERO_LAKE.x * lakeS, lakeZ = PRIADUS_HERO_LAKE.z * lakeS;
   const inHeroLake = (x, z) => lakeS > 0
     && Math.hypot(x - lakeX, z - lakeZ) < PRIADUS_HERO_LAKE.exclusion;
   const rng = new SeededRng(`${layout.seed}:${cigkv ? 'CIGKV' : priadus ? 'Priadus' : 'Barburhen'}:sector-cover`);
