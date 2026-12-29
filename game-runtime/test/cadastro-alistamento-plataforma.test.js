@@ -13,9 +13,12 @@ const here = dirname(fileURLToPath(import.meta.url));
 const read = (p) => readFileSync(resolve(here, p), 'utf8');
 
 test('cadastro: validação exige nome, e-mail, senha forte e consentimento', () => {
-  assert.equal(validateRegistration({ name: 'Lucas', email: 'a@b.com', password: '12345678', consent: true }).length, 0);
+  assert.equal(validateRegistration({ name: 'Lucas', email: 'a@b.com', password: '12345678', consent: true, ageConfirmed: true }).length, 0);
   assert.ok(validateRegistration({ name: '', email: 'x', password: '1', consent: false }).length >= 4);
-  assert.equal(validateLogin({ email: 'a@b.com', password: 'x' }).length, 0);
+  assert.equal(validateLogin({ email: 'a@b.com', password: 'x', ageConfirmed: true }).length, 0);
+  assert.ok(validateLogin({ email: 'a@b.com', password: 'x', ageConfirmed: false }).some((e) => /18 anos/.test(e)));
+  assert.ok(validateRegistration({ name: 'Lucas', email: 'a@b.com', password: '12345678', consent: true, ageConfirmed: true, minPasswordLength: 12 }).some((e) => /12 caracteres/.test(e)));
+  assert.equal(validateRegistration({ name: 'Lucas', email: 'a@b.com', password: 'senha1234567', consent: true, ageConfirmed: true, minPasswordLength: 12 }).length, 0);
 });
 
 test('cadastro: conta nasce recruta, alistamento vira Zheers uma vez só', () => {
@@ -32,19 +35,37 @@ test('cadastro: conta nasce recruta, alistamento vira Zheers uma vez só', () =>
   assert.match(OATH_TEXT, /EP555/);
 });
 
-test('cadastro: senha só como PBKDF2 com sal, nunca texto puro', async () => {
+test('cadastro: senha local como PBKDF2 com sal e sessão remota isolada', async () => {
   const hash = await hashPassword('senha-secreta', '00112233445566778899aabbccddeeff');
   assert.match(hash, /^[0-9a-f]{64}$/);
   assert.notEqual(hash, await hashPassword('senha-secreta', 'ffeeddccbbaa99887766554433221100'));
   const src = read('../src/game3d/platformEntry3d.js');
   assert.match(src, /PBKDF2/);
-  // Servidor sincronizado (2026-12-24): a senha só viaja no payload de
-  // /auth/register|login (TLS) dentro de syncServerAccount — nunca é
-  // gravada, logada ou enviada a rota de guilda.
-  const sync = src.slice(src.indexOf('async function syncServerAccount'), src.indexOf('function renderServerGuild'));
-  assert.match(sync, /\/auth\/register/); assert.match(sync, /\/auth\/login/);
-  assert.doesNotMatch(src.replace(sync, '').replace(/syncServerAccount\(\{[^}]*\}, '(?:login|register)'\)/g, ''), /password:\s*input\.password|senha:\s*input/);
-  assert.doesNotMatch(src, /localStorage\.setItem\([^)]*password|console\.[a-z]+\([^)]*password/);
+  // O fluxo local salva somente o registro derivado; a senha em claro
+  // é enviada apenas nos requests HTTP de autenticação correspondentes.
+  assert.match(src, /const passwordHash = await hashPassword\(input\.password, salt\)/);
+  assert.doesNotMatch(src, /storage\.setItem\(\s*PLATFORM_ACCOUNT_KEY,\s*JSON\.stringify\(\s*input\b/);
+  assert.doesNotMatch(src, /storage\.setItem\([^;]*input\.password/);
+  assert.doesNotMatch(src, /console\.[a-z]+\([^)]*password/i);
+  // O adaptador remoto usa cookie HttpOnly: os handlers remotos não
+  // gravam/removem conta ou sessão em storage/localStorage.
+  const remote = src.slice(src.indexOf("$('#platformAuthLogout')"), src.indexOf('// 3) Cadastro local-first'));
+  assert.ok(remote.length > 0, 'logout/sessão remota encontrados');
+  assert.doesNotMatch(remote, /storage\.(?:setItem|removeItem)\(/);
+  const registerStart = src.indexOf("if (platformAuth.mode === 'remote') {", src.indexOf("$('#registerForm')"));
+  const registerEndMarker = '      return;\n    }';
+  const registerEnd = src.indexOf(registerEndMarker, registerStart) + registerEndMarker.length;
+  const remoteRegister = src.slice(registerStart, registerEnd);
+  assert.ok(registerStart >= 0 && registerEnd > registerStart, 'bloco de cadastro remoto encontrado');
+  assert.doesNotMatch(remoteRegister, /storage\.(?:setItem|removeItem)\(/);
+  const loginStart = src.indexOf("if (platformAuth.mode === 'remote' && !localLoginRequested)", src.indexOf("$('#loginForm')"));
+  const localFallback = src.indexOf('localLoginRequested = false;', loginStart);
+  const remoteLogin = src.slice(loginStart, localFallback);
+  assert.ok(loginStart >= 0 && localFallback > loginStart, 'bloco de login remoto e retorno explícito encontrados');
+  assert.doesNotMatch(remoteLogin, /storage\.(?:setItem|removeItem)\(/);
+  assert.match(src, /validateRegistration\(\{ \.\.\.input, minPasswordLength: platformAuth\.mode === 'remote' \? 12 : 8 \}\)/);
+  assert.match(src, /validateLogin\(\{ \.\.\.input, ageConfirmed \}\)/);
+  assert.match(src, /const saveSession = \(\) => storage\.setItem\(PLATFORM_SESSION_KEY, JSON\.stringify\(\{ email: account\.email, at: Date\.now\(\) \}\)\)/);
 });
 
 test('entrada: abertura 12s pulável, neon, QG, EP555 e ponte CIGKV no shell leve', () => {
@@ -52,7 +73,8 @@ test('entrada: abertura 12s pulável, neon, QG, EP555 e ponte CIGKV no shell lev
   const html = read('../index.html');
   for (const marker of ['platformEntry', 'PULAR ABERTURA', 'FAÇA SEU CADASTRO — OU GAME OVER',
     'CRIE SUA CONTA', 'KHAOS RUN - QG', 'ALISTAMENTO EP555', 'ENTRAR EM PARTIDA',
-    'Bankhaaos', 'GOOGLE — EM BREVE']) assert.ok(html.includes(marker), marker);
+    'Bankhaaos', 'GOOGLE — CONFIGURAÇÃO PENDENTE', 'regAgeConfirmed', 'loginAgeConfirmed',
+    'registerLegalLinks', 'loginLegalLinks', 'platformAuthSession', 'freezeAgeConfirmed']) assert.ok(html.includes(marker), marker);
   // Guarda anti-saldo/prêmio inventado no shell. Exceção estreita e
   // confinada: os preços canônicos gated dos Baús de Guilda (spec do
   // Lucas 2026-12-23, #656), rotulados "não cobrança" dentro da seção
@@ -183,6 +205,10 @@ test('freeze sempre: continuar como nome, trocar conta, marca de uso único', as
   assert.ok(a.els['#freezeCta'].classList.contains('hidden'), 'com sessão, cadastro some do freeze');
   assert.equal(a.els['#freezeLogin'].textContent, 'TROCAR DE CONTA');
   a.els['#freezeContinue'].click();
+  assert.equal(a.root.dataset.step, 'freeze', 'sem 18+ confirmado não retoma o QG');
+  assert.match(a.els['#freezeStatus'].textContent, /18 anos/);
+  a.els['#freezeAgeConfirmed'].checked = true;
+  a.els['#freezeContinue'].click();
   assert.equal(a.root.dataset.step, 'qg');
 
   // Trocar de conta encerra a sessão e pede login.
@@ -245,7 +271,7 @@ test('olho senha + conta do aparelho visível, sem sobrescrita silenciosa', asyn
   const location = { search: '?scenario=CIGKV', href: 'https://gcodegames.top/?scenario=CIGKV', assign() {} };
   const bound = bindPlatformEntry({ doc, storage, sessionStorage: sessionStore, location, setTimeoutFn: () => 1, clearTimeoutFn: () => {} });
 
-  for (const id of ['#regName','#regEmail','#regPassword','#regConsent','#loginEmail','#loginPassword']) doc.querySelector(id);
+  for (const id of ['#regName','#regEmail','#regPassword','#regConsent','#regAgeConfirmed','#loginEmail','#loginPassword']) doc.querySelector(id);
   // Olho alterna e re-oculta ao trocar de tela.
   eyes[0].click();
   assert.equal(els['#regPassword'].type, 'text');
@@ -266,7 +292,7 @@ test('olho senha + conta do aparelho visível, sem sobrescrita silenciosa', asyn
 
   // Cadastro com MESMO e-mail não sobrescreve; com outro também não.
   bound.show('register');
-  els['#regName'].value = 'Outro'; els['#regEmail'].value = 'a@b.com';
+  els['#regName'].value = 'Outro'; els['#regEmail'].value = 'a@b.com'; els['#regAgeConfirmed'].checked = true;
   els['#regPassword'].value = 'senha-nova-123'; els['#regConsent'].checked = true;
   await els['#registerForm'].submit();
   assert.equal(JSON.parse(store.get(PLATFORM_ACCOUNT_KEY)).xp, 42, 'mesmo e-mail não zera a conta');
@@ -283,6 +309,43 @@ test('olho senha + conta do aparelho visível, sem sobrescrita silenciosa', asyn
   assert.equal(store.has(PLATFORM_ACCOUNT_KEY), false, 'segundo toque apaga');
   assert.equal(store.has(PLATFORM_SESSION_KEY), false);
   assert.ok(els['#registerExisting'].classList.contains('hidden'), 'sem conta, caixa some');
+});
+
+test('platform-auth: sem base URL fica local-first; configuração parcial falha fechada', async () => {
+  const { resolvePlatformAuthConfig } = await import('../src/game3d/platformEntry3d.js');
+  assert.equal(resolvePlatformAuthConfig({}).mode, 'local');
+  assert.equal(resolvePlatformAuthConfig({ baseUrl: 'not a url' }).mode, 'misconfigured');
+  assert.equal(resolvePlatformAuthConfig({ baseUrl: 'https://auth.gcodegames.top' }).mode, 'misconfigured');
+  const ready = resolvePlatformAuthConfig({
+    baseUrl: 'https://auth.gcodegames.top', termsVersion: 'v2026-12', privacyVersion: 'v2026-12',
+    termsUrl: 'https://gcodegames.top/termos', privacyUrl: 'https://gcodegames.top/privacidade',
+  });
+  assert.equal(ready.mode, 'remote');
+  assert.equal(resolvePlatformAuthConfig({ ...ready, baseUrl: 'http://auth.example.com' }).mode, 'misconfigured');
+});
+
+test('platform-auth: mutações usam JSON, CSRF, credentials include e não persistem sessão', async () => {
+  const { resolvePlatformAuthConfig, platformAuthRequest } = await import('../src/game3d/platformEntry3d.js');
+  const config = resolvePlatformAuthConfig({
+    baseUrl: 'https://auth.gcodegames.top', termsVersion: 'v1', privacyVersion: 'v2',
+    termsUrl: 'https://gcodegames.top/terms', privacyUrl: 'https://gcodegames.top/privacy',
+  });
+  let request;
+  const fetchFn = async (url, options) => {
+    request = { url, options };
+    return { ok: true, status: 202, json: async () => ({ accepted: true }) };
+  };
+  const result = await platformAuthRequest(fetchFn, config, '/v1/register', {
+    method: 'POST', body: { email: 'a@example.com', ageConfirmed: true, termsVersion: 'v1', privacyVersion: 'v2' },
+  });
+  assert.deepEqual(result.data, { accepted: true });
+  assert.equal(request.url, 'https://auth.gcodegames.top/v1/register');
+  assert.equal(request.options.credentials, 'include');
+  assert.equal(request.options.headers['content-type'], 'application/json');
+  assert.equal(request.options.headers['x-csrf-token'], 'same-origin');
+  assert.equal(JSON.parse(request.options.body).ageConfirmed, true);
+  assert.equal(Object.hasOwn(result.data, 'token'), false, 'sessão não vem em JSON');
+  await assert.rejects(platformAuthRequest(fetchFn, { mode: 'local' }, '/v1/session'), /auth_not_configured/);
 });
 
 // Regressão 2026-12-22 (Lucas, G100): Painel de Controle estático —
