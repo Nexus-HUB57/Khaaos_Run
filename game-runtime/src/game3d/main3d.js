@@ -1262,14 +1262,21 @@ export class Game3D {
     if (this.marshalVoice.go()) this.audio.duckMusic(3600, 0.35);
   }
 
-  // Entrada live action + cobertura anti-resíduo (Lucas, 2026-12-20):
-  // onde há cena, ela SUBSTITUI a vitrine do transporte — a câmera da
-  // ride não volta ao interior após o vídeo; corte ao primeiro quadro
-  // (spawn) até o desembarque. Sim/autoridade/evento intactos por baixo.
-  // Offline (startMatch) e online (matchStart autoritativo) chamam aqui.
+  // Entrada live action + cobertura anti-resíduo (Lucas, 2026-12-20;
+  // reteste G100 2026-12-29: "Depois do Live Action ... apareceu a
+  // entrada Roblox ainda"): onde há cena, ela SUBSTITUI a vitrine do
+  // transporte. O filme do CIGKV dura 10 s e o trem só chega aos 16 s —
+  // o fim do vídeo NÃO pode derrubar a proteção e devolver o interior
+  // com passageiros procedurais pelos 6 s restantes (pulando o filme,
+  // eram 14 s). `_liveActionCover` é só o overlay na tela;
+  // `_liveActionShown` é o latch anti-resíduo da partida: com ele, a
+  // câmera do trem fica no exterior da chegada até o desembarque.
+  // Sim/autoridade/evento intactos por baixo. Offline (startMatch) e
+  // online (matchStart autoritativo) chamam aqui.
   showLiveActionCover() {
     try { this.liveActionEntry = showLiveActionEntry({ scenarioId: this.scenario?.id, onDone: () => { this._liveActionCover = false; } }); } catch { this.liveActionEntry = null; }
     this._liveActionCover = !!this.liveActionEntry;
+    this._liveActionShown = !!this.liveActionEntry;
     this._zuCounterplayDone = null;
     return this.liveActionEntry;
   }
@@ -2744,11 +2751,18 @@ export class Game3D {
     // Task 53 — TREM OFICIAL: câmera a bordo do vagão até o salto/chegada
     if (this.trainRide && !this.trainRide.done) {
       this.trainRide.update(dt);
-      if (!this._liveActionCover) this.trainRide.cameraPose(this.camera);
       // salto (jogador saiu) ou chegada encerram a viagem — handover imediato
       if (this.sim.player && !this.sim.player.trainOnboard) {
         this.trainRide.end(this.trainRide.elapsedS() >= 16 ? 'arrived' : 'jumped');
         this._liveActionCover = false;
+        this._liveActionShown = false;
+      } else if (!this._liveActionCover) {
+        // Sem overlay: com live action nesta partida, a câmera NUNCA volta
+        // ao interior (entrada Roblox, Lucas 2026-12-29) — chegada vista
+        // de fora até o desembarque. Sem filme (Barburhen/Priadus), a
+        // vitrine a bordo segue como estava até a cena deles pousar.
+        this.trainRide.cameraPose(this.camera, this._liveActionShown ? 'exterior' : undefined);
+        return;
       }
       if (!this._liveActionCover) return;
       // com cobertura: cai para a câmera normal do spawn (primeiro quadro)
@@ -2771,6 +2785,7 @@ export class Game3D {
       if (this.sim.player && !this.sim.player.trainOnboard) {
         this.convoyRide.end(this.convoyRide.elapsedS() >= 16 ? 'arrived' : 'jumped');
         this._liveActionCover = false;
+        this._liveActionShown = false;
       }
       if (!this._liveActionCover) return;
     }
