@@ -6,6 +6,7 @@
 // servidor) e reconcilia a cada snapshot — input responsivo com correção suave.
 // bootstrapOnline conecta o NetClient3D e injeta o modo online no Game3D.
 import { Game3D } from './main3d.js';
+import { packbagVitalsNormalize, packbagVitalsSelect } from './vitalsProtocol3d.js';
 import { NetClient3D, onlineServerUrl } from './net3d.js';
 import { WORLD, getWorldLayout, glooCollider } from './sim3d.js';
 import { matchDurationSecondsFor } from './scenarios.js';
@@ -63,7 +64,7 @@ export class Sim3DView {
       slots: { 1: 'g19', 3: 'faca', 5: 'kravmaga' },
       alive: true, onGround: true, moving: false, sprinting: false, ads: false,
       stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0,
-      hunger: 100, thirst: 100, packbagSelected: null,
+      hunger: 100, thirst: 100, packbagSelected: [],
       dropPhase: null,
     };
   }
@@ -81,11 +82,11 @@ export class Sim3DView {
     if (s.ring) this.ring = { ...s.ring };
     this.extraction = s.extraction ?? null;
     if (s.player) {
-      const prevSelected = this.player?.packbagSelected ?? null;
+      const prevSelected = packbagVitalsNormalize(this.player?.packbagSelected);
       this.player = s.player;
       // Cantil/ração selecionados: estado autoritativo da sala no self
       // (snapshot antigo sem o campo preserva a seleção local otimista).
-      this.player.packbagSelected = s.player.packbagSelected ?? prevSelected;
+      this.player.packbagSelected = s.player.packbagSelected != null ? packbagVitalsNormalize(s.player.packbagSelected) : prevSelected;
     }
     if (s.others) this.bots = s.others;
     if (s.loot) this.loot = s.loot;
@@ -131,7 +132,7 @@ export class Sim3DView {
   usePackbagItem(itemId) {
     // Cantil/ração: seleção otimista no player local p/ a borda aparecer
     // no toque; a sala confirma (ou corrige) no próximo snapshot do self.
-    if (itemId === 'agua' || itemId === 'racao') this.player.packbagSelected = itemId;
+    if (itemId === 'agua' || itemId === 'racao') this.player.packbagSelected = packbagVitalsSelect(this.player.packbagSelected, itemId);
     this.onUsePackbagItem?.(itemId);
     return true;
   }
