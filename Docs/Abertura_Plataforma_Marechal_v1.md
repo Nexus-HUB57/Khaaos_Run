@@ -88,10 +88,13 @@ estéreo 48 kHz, −19,74 LUFS, pico −1,79 dBTP, 15,000 s):
 
 - Fundo: tom de sala e drone grave baixos, sem cobrir as falas.
 - Runtime tenta tocar com som. Se o aparelho bloquear áudio automático
-  sem toque, o filme segue mudo e aparece **ATIVAR SOM** (48 px); o
-  toque reinicia o filme do zero com som e rearma o relógio de 15 s,
-  para nenhuma fala se perder. PULAR ABERTURA segue desde o primeiro
-  quadro; movimento reduzido/economia de dados mantém o pôster.
+  sem toque, o filme segue mudo **sem nenhuma mensagem na tela**
+  (Lucas, 2026-12-29: a opção de ligar som deve ser retirada); o
+  primeiro toque em qualquer ponto da abertura reinicia o filme do
+  zero com som no aparelho e rearma o relógio de 15 s, para nenhuma
+  fala se perder. **PULAR ABERTURA** é só texto pequeno no canto
+  inferior direito, sem fundo, desde o primeiro quadro; movimento
+  reduzido/economia de dados mantém o pôster.
 - Limite honesto: as falas novas são síntese em inglês na direção de
   timbre oficial (Marechal grave de comando, Embaixadora profunda e
   cerimonial), ainda sem o veredito de ouvido de Lucas no G100. Se não
@@ -108,14 +111,15 @@ Marechal — Embaixadora/King fora do quadro e legendas cortadas; (2)
 `<source media>` só escolhe a fonte no load, girar o aparelho mantinha o
 filme da outra orientação e o `object-fit: cover` virava zoom; (3) os
 botões caíam no topo à direita (regra `max-height` das telas da
-plataforma) grandes sobre a cena; (4) o toque em ATIVAR SOM é o primeiro
+plataforma) grandes sobre a cena; (4) o primeiro toque na abertura é o primeiro
 gesto e disparava a música do lobby por cima do filme.
 
 Correção: retrato reenquadrado do master paisagem (720×1280, quadro
 inteiro centrado sobre fundo desfocado da própria cena, áudio em inglês
 preservado); CSS `object-fit: contain` + `object-position: center` nas
 duas orientações; runtime troca retrato/paisagem ao girar preservando
-tempo e estado de som; botões pequenos embaixo à direita; enquanto a
+tempo e estado de som; sem mensagem de som e PULAR ABERTURA só texto
+pequeno no canto, sem fundo (veredito de Lucas na sequência); enquanto a
 abertura está na tela (`__krOpeningActive`) o primeiro gesto só
 desbloqueia o áudio e o lobby entra no `kr:opening-ended`, nunca junto
 do filme. Veredito final: reteste de Lucas no G100, retrato e paisagem,
