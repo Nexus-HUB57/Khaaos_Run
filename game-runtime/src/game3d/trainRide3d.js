@@ -1303,8 +1303,12 @@ export class TrainRide {
 
   // F72 — alterna cinema ↔ interior (POV sentado no lugar 0). Contrato:
   // default SEMPRE 'cinema' (Task 53/F71 bit a bit preservado).
+  // 'exterior' (Lucas, 2026-12-29): depois do live action do CIGKV a
+  // entrada Roblox NÃO volta — o filme dura 10 s e o trem só chega aos
+  // 16 s, então os 6 s restantes são a chegada vista de fora, nunca o
+  // interior com passageiros procedurais.
   setCameraMode(m) {
-    if (m === 'cinema' || m === 'interior') this.cameraMode = m;
+    if (m === 'cinema' || m === 'interior' || m === 'exterior') this.cameraMode = m;
     return this.cameraMode;
   }
   toggleCameraMode() {
@@ -1312,6 +1316,30 @@ export class TrainRide {
   }
 
   cameraPose(camera, mode = this.cameraMode) {
+    if (mode === 'exterior') {
+      // Chegada vista de fora (pós-live-action): três quartos pela frente,
+      // lado da porta (+Z local = lateral SSOT do salto) — locomotiva,
+      // vagão 0 e a porta no quadro, passageiros fora da vista. A câmera
+      // acompanha o comboio; o mundo passa atrás e a estação entra no
+      // quadro na chegada. Retrato e paisagem: distância folgada para o
+      // vagão inteiro caber sem zoom.
+      const pose = trainPoseAtInto(this.elapsedMs, this.route, this.pose);
+      const { ux, uz, rx, rz } = this.routeFrame;
+      this.cameraEye.set(
+        pose.x + ux * 24 + rx * 18,
+        FLOOR_Y + 4.6 + (this.bounceY ?? 0) * .6,
+        pose.z + uz * 24 + rz * 18,
+      );
+      camera.position.copy(this.cameraEye);
+      this.cameraLook.set(
+        pose.x + ux * 2,
+        FLOOR_Y + 1.1,
+        pose.z + uz * 2,
+      );
+      camera.lookAt(this.cameraLook);
+      camera.rotation.z += (this.sway ?? 0) * 0.3;
+      return;
+    }
     if (mode === 'interior') {
       // F72 — POV SENTADO: os olhos do passageiro do lugar 0 (âmbar — o
       // jogador). O olhar cruza o salão pela face do lugar e SAI pela banda de
