@@ -44,6 +44,23 @@ test('métricas 3D: grupo LOD oculto suprime descendentes e includeHidden manté
   assert.equal(complete.drawCalls, 2);
 });
 
+test('métricas 3D: breakdown opcional separa categorias e grupos de material', () => {
+  const root = new THREE.Group();
+  const terrain = new THREE.Group();
+  terrain.userData.perfCategory = 'terrain';
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  geo.clearGroups();
+  geo.addGroup(0, Infinity, 0);
+  geo.addGroup(0, Infinity, 1);
+  terrain.add(new THREE.Mesh(geo, [new THREE.MeshBasicMaterial(), new THREE.MeshBasicMaterial()]));
+  root.add(terrain);
+  const metrics = collect3dMetrics(root, { breakdown: true });
+  assert.equal(metrics.drawCallsByCategory.terrain, 1);
+  assert.equal(metrics.trianglesByCategory.terrain, 12);
+  assert.equal(metrics.materialGroupsByCategory.terrain, 2);
+  assert.equal(metrics.instancesByCategory.terrain, 0);
+});
+
 test('cosméticos GLB: low poda apenas microdetalhes e high restaura tudo', () => {
   const root = new THREE.Group();
   for (const name of ['faction_trim', 'pack_webbing_l', 'pack_front_pouch', 'pack_body', 'hg_visor']) {

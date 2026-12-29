@@ -47,8 +47,8 @@ test('cadastro: senha só como PBKDF2 com sal, nunca texto puro', async () => {
   assert.doesNotMatch(src, /localStorage\.setItem\([^)]*password|console\.[a-z]+\([^)]*password/);
 });
 
-test('entrada: abertura 7s pulável, neon, QG, EP555 e ponte CIGKV no shell leve', () => {
-  assert.equal(OPENING_MS, 7000);
+test('entrada: abertura 12s pulável, neon, QG, EP555 e ponte CIGKV no shell leve', () => {
+  assert.equal(OPENING_MS, 12000);
   const html = read('../index.html');
   for (const marker of ['platformEntry', 'PULAR ABERTURA', 'FAÇA SEU CADASTRO — OU GAME OVER',
     'CRIE SUA CONTA', 'KHAOS RUN - QG', 'ALISTAMENTO EP555', 'ENTRAR EM PARTIDA',

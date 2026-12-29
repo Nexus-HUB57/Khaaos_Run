@@ -34,7 +34,15 @@ function effectivelyVisible(node) {
   return true;
 }
 
-export function collect3dMetrics(root, { includeHidden = false } = {}) {
+function categoryOf(node) {
+  for (let current = node; current; current = current.parent) {
+    const category = current.userData?.perfCategory;
+    if (category) return String(category);
+  }
+  return 'other';
+}
+
+export function collect3dMetrics(root, { includeHidden = false, breakdown = false } = {}) {
   const geometries = new Set();
   const materials = new Set();
   const textures = new Set();
@@ -51,6 +59,13 @@ export function collect3dMetrics(root, { includeHidden = false } = {}) {
     estimatedGeometryBytes: 0,
     estimatedTextureBytes: 0,
   };
+  if (breakdown) {
+    stats.drawCallsByCategory = {};
+    stats.trianglesByCategory = {};
+    stats.visibleMeshesByCategory = {};
+    stats.instancesByCategory = {};
+    stats.materialGroupsByCategory = {};
+  }
   root?.traverse?.((node) => {
     if (!node.isMesh && !node.isSkinnedMesh) return;
     stats.meshes += 1;
@@ -58,11 +73,21 @@ export function collect3dMetrics(root, { includeHidden = false } = {}) {
     stats.visibleMeshes += 1;
     stats.drawCalls += 1;
     const count = node.isInstancedMesh ? Math.max(0, node.count) : 1;
+    const category = breakdown ? categoryOf(node) : null;
+    const triangles = trianglesOf(node.geometry) * count;
+    const materialGroups = Math.max(1, node.geometry?.groups?.length ?? 0);
     if (node.isInstancedMesh) {
       stats.instancedMeshes += 1;
       stats.instances += count;
     }
-    stats.triangles += trianglesOf(node.geometry) * count;
+    stats.triangles += triangles;
+    if (breakdown) {
+      stats.drawCallsByCategory[category] = (stats.drawCallsByCategory[category] ?? 0) + 1;
+      stats.trianglesByCategory[category] = (stats.trianglesByCategory[category] ?? 0) + triangles;
+      stats.visibleMeshesByCategory[category] = (stats.visibleMeshesByCategory[category] ?? 0) + 1;
+      stats.instancesByCategory[category] = (stats.instancesByCategory[category] ?? 0) + (node.isInstancedMesh ? count : 0);
+      stats.materialGroupsByCategory[category] = (stats.materialGroupsByCategory[category] ?? 0) + materialGroups;
+    }
     if (node.geometry && !geometries.has(node.geometry)) {
       geometries.add(node.geometry);
       stats.estimatedGeometryBytes += bytesOfGeometry(node.geometry);
