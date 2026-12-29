@@ -42,3 +42,60 @@ abertura da plataforma.
   KYC e custódia provados.
 - Veredito final é o reteste no G100 de Lucas, retrato e paisagem, com
   BUILD novo confirmado após merge e deploy. Merge é de Lucas.
+
+## Filme live action contínuo (Lucas, 2026-12-29)
+
+Lucas reprovou a abertura de quadro-chave com frases ("a atual tá muito
+ruim rs ... essas imagens com frases") e mandou produzir o filme. Refinos
+dele de 2026-12-28 entram na cena: ao final o Marechal parece nervoso,
+esbraveja e cancela a ligação; King assustado pelo erro cometido;
+Embaixadora indiferente; a raiva na voz do Marechal: "Temos palavra ...
+PAGAMOS AO SOBREVIVENTE DA GUERRA DO KHAAOS".
+
+- Filme de 15 s montado de 2 clipes live action gerados a partir do
+  quadro-chave oficial (convite com Embaixadora/King ao fundo; King no
+  botão, alerta amarelo, Marechal virando furioso com o fio na mão) +
+  blackout editado. O 3º clipe planejado (puxão do fio em close) não foi
+  gerado: limite semanal de vídeo atingido na produção — registrado, não
+  fingido. Beats queimados no filme, nenhum texto solto no DOM:
+  convite (0,6–5,6 s), "⚠ U$1M de Recompensa ⚠" piscando exatamente três
+  vezes (6,6–9,2 s), "E agora?!" (9,6–10,8 s), "Temos palavra...
+  PAGAMOS AO SOBREVIVENTE DA GUERRA DO KHAAOS" (10,9–12,9 s), tela preta
+  "Chamada Encerrada" (13,2–15 s).
+- Assets: `abertura-plataforma-filme-paisagem.mp4` (1248×704, 15,000 s),
+  `abertura-plataforma-filme-retrato.mp4` (720×1280, 15,000 s, corte
+  ancorado no Marechal), pôster = quadro-chave oficial. Master abaixo
+  de Full HD, sem upscale (mesma honestidade de Arukheea).
+- Runtime: `<video playsinline>` fullscreen, fonte por orientação,
+  PULAR ABERTURA desde o primeiro quadro, `OPENING_MS = 15000`;
+  movimento reduzido/economia de dados mantém o pôster sem tocar.
+
+## Som em inglês (Lucas, 2026-12-29)
+
+Lucas aprovou o filme e corrigiu: "mas veio sem som" — idioma inglês,
+a voz oficial da Classe Especial. A primeira montagem tinha descartado
+o áudio; a correção mixa trilha nova dentro dos dois filmes (AAC
+estéreo 48 kHz, −19,74 LUFS, pico −1,79 dBTP, 15,000 s):
+
+| Tempo | Som |
+|---|---|
+| 0,65 s | Marechal: "Zheers. Enlistment is open. Enter the Ring." |
+| 6,35 s | Clique do botão do King. |
+| 6,6 / 7,47 / 8,34 s | Alerta amarelo: três bipes, um por piscada do U$1M. |
+| 9,3 s | Embaixadora, indiferente: "What now?!" |
+| 10,85 s | Marechal nervoso, com raiva: "We keep our word! We pay the survivor of the Khaaos War!" |
+| 12,95 s | Puxão do fio + tom de chamada encerrada → silêncio no blackout. |
+
+- Fundo: tom de sala e drone grave baixos, sem cobrir as falas.
+- Runtime tenta tocar com som. Se o aparelho bloquear áudio automático
+  sem toque, o filme segue mudo e aparece **ATIVAR SOM** (48 px); o
+  toque reinicia o filme do zero com som e rearma o relógio de 15 s,
+  para nenhuma fala se perder. PULAR ABERTURA segue desde o primeiro
+  quadro; movimento reduzido/economia de dados mantém o pôster.
+- Limite honesto: as falas novas são síntese em inglês na direção de
+  timbre oficial (Marechal grave de comando, Embaixadora profunda e
+  cerimonial), ainda sem o veredito de ouvido de Lucas no G100. Se não
+  soar como os mesmos personagens, o lote é refeito — a régua de
+  `Docs/A_Voz_Do_Caos_Vozes_Oficiais.md` continua valendo.
+- Veredito final segue sendo o G100 de Lucas após merge + deploy + BUILD
+  novo. Merge é de Lucas.

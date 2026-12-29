@@ -21,7 +21,7 @@
 
 export const PLATFORM_ACCOUNT_KEY = 'KR_PLATFORM_ACCOUNT_V1';
 export const PLATFORM_SESSION_KEY = 'KR_PLATFORM_SESSION_V1';
-export const OPENING_MS = 12000;
+export const OPENING_MS = 15000;
 // A abertura não depende de mídia remota: em movimento reduzido ou
 // conexão econômica, mantém o pôster/primeiro quadro estático.
 export function openingPrefersPoster(view = globalThis) {
@@ -1393,14 +1393,59 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
 
   const saveSession = () => storage.setItem(PLATFORM_SESSION_KEY, JSON.stringify({ email: account.email, at: Date.now() }));
 
-  // 1) Abertura da plataforma pulável (12 s, Marechal/Embaixadora/King,
-  // Lucas 2026-12-28) → congela sempre (freeze é o ritual). Os beats
-  // são CSS sobre o quadro-chave; movimento reduzido/economia de dados
-  // mantém o quadro estático sem piscar. Filme de mundo mora na
-  // entrada daquele mundo, não aqui.
+  // 1) Abertura da plataforma pulável (15 s, filme live action contínuo
+  // Marechal/Embaixadora/King, Lucas 2026-12-29 — imagem estática com
+  // frases reprovada) → congela sempre (freeze é o ritual). Movimento
+  // reduzido/economia de dados mantém o pôster sem tocar o filme.
+  // Trilha em inglês no filme; ATIVAR SOM cobre bloqueio de autoplay.
+  // Filme de mundo mora na entrada daquele mundo, não aqui.
   show('opening');
-  const afterOpening = () => { clearTimeoutFn(openingTimer); show(nextStep(account, session)); };
-  openingTimer = setTimeoutFn(afterOpening, OPENING_MS);
+  const openingFilm = $('#openingFilm');
+  const openingSound = $('#openingSound');
+  const afterOpening = () => {
+    clearTimeoutFn(openingTimer);
+    try { openingFilm?.pause(); } catch { /* já parado */ }
+    if (openingSound) openingSound.hidden = true;
+    show(nextStep(account, session));
+  };
+  const armOpeningTimer = () => {
+    clearTimeoutFn(openingTimer);
+    openingTimer = setTimeoutFn(afterOpening, OPENING_MS);
+  };
+  // Som em inglês dentro do filme (Lucas, 2026-12-29). O runtime tenta
+  // tocar com som; se o aparelho bloquear áudio automático sem toque,
+  // o filme segue mudo só até o jogador tocar ATIVAR SOM — aí reinicia
+  // do zero com som e o relógio da abertura rearma, sem perder fala.
+  const playOpeningWithSound = () => {
+    if (!openingFilm) return Promise.resolve(false);
+    openingFilm.muted = false;
+    openingFilm.volume = 1;
+    try {
+      return Promise.resolve(openingFilm.play()).then(() => true).catch(() => false);
+    } catch { return Promise.resolve(false); }
+  };
+  if (openingFilm) {
+    if (root.dataset.openingMotion === 'static') {
+      try { openingFilm.pause(); } catch { /* pôster fica */ }
+    } else {
+      playOpeningWithSound().then((played) => {
+        if (played || root.dataset.step !== 'opening') return;
+        openingFilm.muted = true;
+        try { openingFilm.play()?.catch?.(() => {}); } catch { /* pôster fica, skip segue */ }
+        if (openingSound) openingSound.hidden = false;
+      });
+    }
+  }
+  openingSound?.addEventListener('click', () => {
+    if (!openingFilm) return;
+    try { openingFilm.currentTime = 0; } catch { /* segue do ponto atual */ }
+    playOpeningWithSound().then((played) => {
+      if (!played) return;
+      openingSound.hidden = true;
+      armOpeningTimer();
+    });
+  });
+  armOpeningTimer();
   $('#openingSkip').addEventListener('click', afterOpening);
 
   // 2) Congela neon → cadastro.
