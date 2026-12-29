@@ -32,6 +32,20 @@ export function openingPrefersPoster(view = globalThis) {
   const type = String(connection?.effectiveType || '').toLowerCase();
   return Boolean(connection?.saveData) || type === 'slow-2g' || type === '2g';
 }
+// Fonte do filme por orientação (Lucas, 2026-12-29: abertura
+// descentralizada no G100). <source media> só escolhe no load: girar o
+// aparelho mantinha o filme da outra orientação e o cover virava zoom
+// no ombro do Marechal. O runtime troca a fonte ao girar, preservando
+// tempo/mudo, e o CSS contain mantém o quadro inteiro centrado.
+export const OPENING_FILM_PORTRAIT_SRC = 'assets/video/abertura-plataforma-filme-retrato.mp4';
+export const OPENING_FILM_LANDSCAPE_SRC = 'assets/video/abertura-plataforma-filme-paisagem.mp4';
+export function openingFilmSrcForOrientation(portrait) {
+  return portrait ? OPENING_FILM_PORTRAIT_SRC : OPENING_FILM_LANDSCAPE_SRC;
+}
+// Música junto da abertura (Lucas, 2026-12-29): enquanto a abertura está
+// na tela, o lobby NÃO toca por cima do filme. O chunk leve anuncia o
+// estado; quem segura/libera a música é o main3d/audio3d.
+export const OPENING_ENDED_EVENT = 'kr:opening-ended';
 export const PLATFORM_PASSED_KEY = 'KR_PLATFORM_PASSED_V1';
 export const SERVER_SESSION_KEY = 'KR_SERVER_SESSION_V1';
 export const QG_WORLDS = Object.freeze(['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']);
@@ -1400,13 +1414,18 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   // Trilha em inglês no filme; ATIVAR SOM cobre bloqueio de autoplay.
   // Filme de mundo mora na entrada daquele mundo, não aqui.
   show('opening');
+  try { globalThis.__krOpeningActive = true; } catch { /* best-effort */ }
   const openingFilm = $('#openingFilm');
   const openingSound = $('#openingSound');
   const afterOpening = () => {
     clearTimeoutFn(openingTimer);
     try { openingFilm?.pause(); } catch { /* já parado */ }
     if (openingSound) openingSound.hidden = true;
+    try { globalThis.__krOpeningActive = false; } catch { /* best-effort */ }
     show(nextStep(account, session));
+    // Só depois de sair da abertura a música do lobby/QG pode entrar —
+    // nunca junto do filme (Lucas, 2026-12-29).
+    try { doc.defaultView?.dispatchEvent?.(new Event(OPENING_ENDED_EVENT)); } catch { /* main3d lê a flag */ }
   };
   const armOpeningTimer = () => {
     clearTimeoutFn(openingTimer);
@@ -1436,6 +1455,25 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       });
     }
   }
+  // Girar o aparelho troca retrato/paisagem no mesmo ponto do filme,
+  // sem reiniciar a cena nem perder o estado de som (Lucas, 2026-12-29).
+  try {
+    const orientationQuery = doc.defaultView?.matchMedia?.('(orientation: portrait)');
+    const syncOpeningOrientation = () => {
+      if (!openingFilm || root.dataset.step !== 'opening') return;
+      const wanted = openingFilmSrcForOrientation(Boolean(orientationQuery?.matches));
+      if (String(openingFilm.currentSrc || openingFilm.src || '').endsWith(wanted)) return;
+      const at = Number(openingFilm.currentTime) || 0;
+      const wasPlaying = !openingFilm.paused && root.dataset.openingMotion !== 'static';
+      openingFilm.src = wanted;
+      try { openingFilm.load?.(); } catch { /* fonte nova segue no play */ }
+      const restore = () => { try { openingFilm.currentTime = at; } catch { /* segue do início */ } };
+      openingFilm.addEventListener?.('loadedmetadata', restore, { once: true });
+      if (wasPlaying) { try { openingFilm.play()?.catch?.(() => {}); } catch { /* pôster fica */ } }
+    };
+    orientationQuery?.addEventListener?.('change', syncOpeningOrientation);
+    syncOpeningOrientation();
+  } catch { /* <source media> + contain seguem centrando o quadro */ }
   openingSound?.addEventListener('click', () => {
     if (!openingFilm) return;
     try { openingFilm.currentTime = 0; } catch { /* segue do ponto atual */ }
