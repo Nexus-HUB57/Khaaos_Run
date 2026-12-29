@@ -239,6 +239,16 @@ export class Game3D {
     };
     window.addEventListener('kr:qg-panel-music', (ev) => playPanelMusic(ev?.detail?.slot));
     if (window.__krQgMusicSlot) playPanelMusic(window.__krQgMusicSlot);
+    // Abertura sem música junto (Lucas, 2026-12-29): o primeiro gesto
+    // durante o filme só desbloqueia; o lobby entra quando a abertura
+    // sai — e só se nenhum painel/partida já assumiu a faixa.
+    window.addEventListener('kr:opening-ended', () => {
+      if (this.sim?.started || !this.audio.music.unlocked) return;
+      const slot = this.audio.music.slot;
+      if (slot && slot !== 'lobby') return;
+      if (window.__krQgMusicSlot) { playPanelMusic(window.__krQgMusicSlot); return; }
+      this.audio.playMusic('lobby');
+    });
     // Task 61 — look/aim touch: o pad direito entrega Δpixels; aqui vira yaw/pitch
     // com a MESMA convenção, sensibilidade e clamp do mousemove (initInput) —
     // incluindo a razão de ADS (~0.52×) e a sensibilidade do painel KR_GFX.
