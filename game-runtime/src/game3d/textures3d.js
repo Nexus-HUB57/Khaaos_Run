@@ -2672,43 +2672,47 @@ export function barrelMaterial(base = '#4a5545') {
 // imagem da Packbag, não tecido liso. Base mantém o tom p/ trincheira e
 // interiores (tints claros deles seguem valendo); quem escurece pro oliva
 // da imagem é o muro deployado (tint + vertexColor + instanceColor).
+// Canvas segue 128² (tamanho histórico): 256² somava +0,5 MB (map+normal)
+// e estourava o orçamento de texturas da cena low do CIGKV (48,38 > 48 MB,
+// gate A1) — o desenho novo entra parametrizado no mesmo tamanho.
 export function sandbagMaterial() {
   return memo('sandbag', () => {
-    const [c, x] = canvas(256);
-    x.fillStyle = '#776c4c'; x.fillRect(0, 0, 256, 256);
+    const S = 128;
+    const [c, x] = canvas(S);
+    x.fillStyle = '#776c4c'; x.fillRect(0, 0, S, S);
     // manchas largas de sujeira/umidade
     for (let i = 0; i < 46; i++) {
-      const r = 18 + random() * 52;
-      const g = x.createRadialGradient(random() * 256, random() * 256, 0, random() * 256, random() * 256, r);
+      const r = 9 + random() * 26;
+      const g = x.createRadialGradient(random() * S, random() * S, 0, random() * S, random() * S, r);
       const dark = random() < .62;
       g.addColorStop(0, dark ? 'rgba(52,48,30,.34)' : 'rgba(150,138,96,.26)');
       g.addColorStop(1, 'rgba(0,0,0,0)');
-      x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+      x.fillStyle = g; x.fillRect(0, 0, S, S);
     }
     // trama de juta: fios horizontais e verticais alternando luz/sombra
-    for (let i = 0; i < 256; i += 3) {
-      x.fillStyle = (i / 3) % 2 ? 'rgba(46,42,26,.20)' : 'rgba(168,156,112,.16)';
-      x.fillRect(0, i, 256, 1);
-      x.fillStyle = (i / 3) % 2 ? 'rgba(158,146,104,.13)' : 'rgba(40,37,23,.17)';
-      x.fillRect(i, 0, 1, 256);
+    for (let i = 0; i < S; i += 2) {
+      x.fillStyle = (i / 2) % 2 ? 'rgba(46,42,26,.20)' : 'rgba(168,156,112,.16)';
+      x.fillRect(0, i, S, 1);
+      x.fillStyle = (i / 2) % 2 ? 'rgba(158,146,104,.13)' : 'rgba(40,37,23,.17)';
+      x.fillRect(i, 0, 1, S);
     }
     // fibras soltas e grãos de areia presos na pana
-    for (let i = 0; i < 1400; i++) {
+    for (let i = 0; i < 700; i++) {
       x.fillStyle = `rgba(${96 + random() * 70},${88 + random() * 58},${52 + random() * 34},.28)`;
-      x.fillRect(random() * 256, random() * 256, 1 + random() * 5, 1);
+      x.fillRect(random() * S, random() * S, 1 + random() * 3, 1);
     }
     // vincos/rasgos de uso
     x.strokeStyle = 'rgba(44,40,24,.42)';
     for (let i = 0; i < 14; i++) {
-      x.lineWidth = 1 + random() * 1.6;
+      x.lineWidth = .6 + random() * .8;
       x.beginPath();
-      const sx = random() * 256, sy = random() * 256;
+      const sx = random() * S, sy = random() * S;
       x.moveTo(sx, sy);
-      x.quadraticCurveTo(sx + (random() - .5) * 90, sy + (random() - .5) * 40,
-        sx + (random() - .5) * 150, sy + (random() - .5) * 70);
+      x.quadraticCurveTo(sx + (random() - .5) * 45, sy + (random() - .5) * 20,
+        sx + (random() - .5) * 75, sy + (random() - .5) * 35);
       x.stroke();
     }
-    noise(x, 256, 0.09);
+    noise(x, S, 0.09);
     return pbr(c, { repeat: 1, rough: .98, strength: 2.1 });
   });
 }
