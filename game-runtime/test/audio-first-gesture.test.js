@@ -212,7 +212,7 @@ test('abertura na tela: primeiro gesto desbloqueia sem lobby junto do filme (Luc
   globalThis.__krOpeningActive = true;
   try {
     const unlockAudio = createFirstGestureAudioUnlock(audio);
-    assert.equal(unlockAudio(), true, 'gesto em ATIVAR SOM desbloqueia o áudio');
+    assert.equal(unlockAudio(), true, 'gesto na abertura desbloqueia o áudio');
     assert.equal(audio.music.unlocked, true);
     assert.equal(audio.music.snapshot().slot, null, 'lobby NÃO toca junto da abertura');
     assert.equal(audio.music.snapshot().status, 'idle');
