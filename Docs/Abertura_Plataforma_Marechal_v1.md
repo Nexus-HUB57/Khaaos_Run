@@ -42,3 +42,33 @@ abertura da plataforma.
   KYC e custódia provados.
 - Veredito final é o reteste no G100 de Lucas, retrato e paisagem, com
   BUILD novo confirmado após merge e deploy. Merge é de Lucas.
+
+## Filme live action contínuo (Lucas, 2026-12-29)
+
+Lucas reprovou a abertura de quadro-chave com frases ("a atual tá muito
+ruim rs ... essas imagens com frases") e mandou produzir o filme. Refinos
+dele de 2026-12-28 entram na cena: ao final o Marechal parece nervoso,
+esbraveja e cancela a ligação; King assustado pelo erro cometido;
+Embaixadora indiferente; a raiva na voz do Marechal: "Temos palavra ...
+PAGAMOS AO SOBREVIVENTE DA GUERRA DO KHAAOS".
+
+- Filme de 15 s montado de 2 clipes live action gerados a partir do
+  quadro-chave oficial (convite com Embaixadora/King ao fundo; King no
+  botão, alerta amarelo, Marechal virando furioso com o fio na mão) +
+  blackout editado. O 3º clipe planejado (puxão do fio em close) não foi
+  gerado: limite semanal de vídeo atingido na produção — registrado, não
+  fingido. Beats queimados no filme, nenhum texto solto no DOM:
+  convite (0,6–5,6 s), "⚠ U$1M de Recompensa ⚠" piscando exatamente três
+  vezes (6,6–9,2 s), "E agora?!" (9,6–10,8 s), "Temos palavra...
+  PAGAMOS AO SOBREVIVENTE DA GUERRA DO KHAAOS" (10,9–12,9 s), tela preta
+  "Chamada Encerrada" (13,2–15 s).
+- Assets: `abertura-plataforma-filme-paisagem.mp4` (1248×704, 15,000 s),
+  `abertura-plataforma-filme-retrato.mp4` (720×1280, 15,000 s, corte
+  ancorado no Marechal), pôster = quadro-chave oficial. Sem faixa de voz
+  gravada: filme mudo com legendas dos beats, como o runtime toca.
+  Master abaixo de Full HD, sem upscale (mesma honestidade de Arukheea).
+- Runtime: `<video muted playsinline>` fullscreen, fonte por orientação,
+  PULAR ABERTURA desde o primeiro quadro, `OPENING_MS = 15000`;
+  movimento reduzido/economia de dados mantém o pôster sem tocar.
+- Veredito final segue sendo o G100 de Lucas após merge + deploy + BUILD
+  novo. Merge é de Lucas.
