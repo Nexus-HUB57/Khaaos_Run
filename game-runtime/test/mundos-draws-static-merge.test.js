@@ -71,9 +71,16 @@ const BASELINE = {
     high: { draws: 1901, tris: 210653, savedMin: 90 },
   },
   Priadus: {
-    low: { draws: 1617, tris: 258307, savedMin: 300 },
-    medium: { draws: 1754, tris: 345632, savedMin: 320 },
-    high: { draws: 1826, tris: 411873, savedMin: 330 },
+    // Remedido 2026-12-29 (Missão Priadus Onda 2 — D1 cobertura de setor +
+    // C2 kit de silhueta, referência CIGKV Onda 2): família nova de 3 draws
+    // (1 cobertura instanciada + 2 kit fundido) e +~2,3/2,8/3,0k tris — NN
+    // do chão 25–28 m → ~8 m (gate ≤16) e ruínas com silhueta de verdade.
+    // Financiamento declarado: teto Fase 11 sobe na régua do arquivo
+    // (+~5% sobre o medido), saved da fusão intacto (329/355/366 ≥
+    // savedMin), nenhum marco saiu (Docs/PRIADUS_ONDA2_COBERTURA_SILHUETA.md).
+    low: { draws: 1655, tris: 260569, savedMin: 300 },
+    medium: { draws: 1792, tris: 348394, savedMin: 320 },
+    high: { draws: 1864, tris: 414889, savedMin: 330 },
   },
   // Remedido 2026-12-26: builder bones é compartilhado com Arukheea —
   // os micro-segmentos do fallback ossada (financiamento do teto Low

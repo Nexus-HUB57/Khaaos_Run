@@ -2195,11 +2195,13 @@ function buildSectorCover(layout, q, scenarioId = 'Barburhen') {
 // ~780 tris. O plano puro (cigkvSilhouetteKit, districtsPlan) deriva das
 // estruturas do layout; aqui só materializa. Sem collider novo: plinto é
 // rodapé de tornozelo (≤0,18 m/lado) e o resto vive acima do avatar/topo.
-function buildSilhouetteKit(layout, m) {
+function buildSilhouetteKit(layout, m, scenarioId = 'CIGKV') {
   const pieces = cigkvSilhouetteKit(layout);
   if (!pieces.length) return null;
+  const priadus = scenarioId === 'Priadus';
+  const prefix = priadus ? 'priadus' : 'cigkv';
   const group = new THREE.Group();
-  group.name = 'cigkv-silhouette-kit';
+  group.name = `${prefix}-silhouette-kit`;
   const boxGeos = [], roofGeos = [];
   for (const piece of pieces) {
     const geo = piece.piece === 'gable'
@@ -2211,17 +2213,25 @@ function buildSilhouetteKit(layout, m) {
     (piece.piece === 'gable' ? roofGeos : boxGeos).push(geo);
   }
   if (boxGeos.length) {
-    const trim = new THREE.Mesh(mergeGeoms(boxGeos), m.concrete);
-    trim.name = 'cigkv-silhouette-trim'; // plinto/cornija/parapeto
+    // Priadus Onda 2/C2: pedra do templo com limo (#6e6455) — mesma
+    // gramática do Templo Antigo; CIGKV mantém o concreto gasto.
+    const trimMat = priadus
+      ? new THREE.MeshStandardMaterial({ color: '#6e6455', roughness: .97, metalness: 0, flatShading: true })
+      : m.concrete;
+    const trim = new THREE.Mesh(mergeGeoms(boxGeos), trimMat);
+    trim.name = `${prefix}-silhouette-trim`; // plinto/cornija/parapeto
     trim.castShadow = trim.receiveShadow = true;
     group.add(trim);
   }
   if (roofGeos.length) {
-    const roofMat = m.officerRoof
-      ? weatheredTint(m.officerRoof[0], '#96754e')
-      : m.woodDark;
+    // Priadus: madeira podre da selva (#5c4a33); CIGKV: madeira envelhecida.
+    const roofMat = priadus
+      ? new THREE.MeshStandardMaterial({ color: '#5c4a33', roughness: .98, metalness: 0, flatShading: true })
+      : m.officerRoof
+        ? weatheredTint(m.officerRoof[0], '#96754e')
+        : m.woodDark;
     const roofs = new THREE.Mesh(mergeGeoms(roofGeos), roofMat);
-    roofs.name = 'cigkv-silhouette-roofs'; // telhados de duas águas
+    roofs.name = `${prefix}-silhouette-roofs`; // telhados de duas águas
     roofs.castShadow = roofs.receiveShadow = true;
     group.add(roofs);
   }
@@ -2757,6 +2767,9 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
     });
   }
 
+  // Priadus Onda 2/D1+C2 (2026-12-29): mesma família (cobertura de setor
+  // com bioma da selva + kit de silhueta em pedra com limo/madeira podre),
+  // lago herói R-SC-06 limpo pela exclusão radial do plano puro.
   // IDENTIDADE 2026-12-13 — cobertura de solo por setor (Barburhen);
   // Onda 2/D1 (2026-12-16) — o CIGKV 5× ganha a mesma camada com mistura
   // própria (Pátio limpo sem vegetação, Terminal ZEX sem cobertura) e o
@@ -2766,7 +2779,7 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
   // líquidos negativos no tier low — medido no teste da frente).
   let sectorCoverCount = 0;
   let silhouettePieces = [];
-  if (scenario.id === 'Barburhen' || scenario.id === 'CIGKV') {
+  if (scenario.id === 'Barburhen' || scenario.id === 'CIGKV' || scenario.id === 'Priadus') {
     const cover = buildSectorCover(layout, q, scenario.id);
     if (cover) {
       dressing.add(cover);
@@ -2775,8 +2788,8 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
       sectorCoverCount = cover.count;
     }
   }
-  if (scenario.id === 'CIGKV') {
-    const kit = buildSilhouetteKit(layout, m);
+  if (scenario.id === 'CIGKV' || scenario.id === 'Priadus') {
+    const kit = buildSilhouetteKit(layout, m, scenario.id);
     if (kit) {
       dressing.add(kit);
       silhouettePieces = kit.userData.pieces;
