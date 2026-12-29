@@ -13,6 +13,7 @@ import { extractionZoneFor, rescueAlertAt, rescueCountdownAlertAt, rescueCountdo
 import { resolveScenario } from './scenarios.js'; // comandos mobile: rótulo do botão único de postura
 import { drawKrOfficialEmblem } from './krEmblemOfficial.js'; // emblema oficial (nunca texto KR)
 import { PACKBAG_SPACE_ITEMS, packbagOccupiesSpace, packbagIsDefense } from './packbagRules3d.js';
+import { packbagVitalsIsSelected } from './vitalsProtocol3d.js';
 
 const ATTACH_SHORTS = { mira4x: '4X', silenciador: 'SIL', magestendida: 'MAG', gripvertical: 'GRP' };
 
@@ -858,6 +859,11 @@ export class HUD {
     const fireLabel = fireBtn?.querySelector?.('small');
     if (fireLabel) fireLabel.textContent = meleeWeapon ? 'GOLPEAR' : 'ATIRAR';
     fireBtn?.setAttribute?.('aria-label', meleeWeapon ? 'Golpear' : 'Atirar');
+    // Ícone acompanha o rótulo (Lucas 2026-12-29): fuzil c/ clarão no tiro,
+    // faca diagonal no golpe — sem emoji no cluster touch.
+    fireBtn?.querySelectorAll?.('[data-fire-icon]')?.forEach((el) => {
+      el.hidden = el.dataset.fireIcon !== (meleeWeapon ? 'melee' : 'gun');
+    });
     $('#reloadHint').classList.toggle('visible', !meleeWeapon && (reloading || magEmpty));
     $('#reloadHint').textContent = reloading ? 'RECARREGANDO…' : (reserveAmmo > 0 ? 'RECARREGAR — [R]' : 'SEM MUNIÇÃO — [R]');
     // topo
@@ -1332,7 +1338,7 @@ export class HUD {
         if (item.id === 'agua' || item.id === 'racao') {
           // Cantil/ração selecionáveis (Lucas 2026-12-28): borda amarela
           // (classe equipped já estilizada) + aria-pressed no selecionado.
-          const on = player?.packbagSelected === item.id;
+          const on = packbagVitalsIsSelected(player?.packbagSelected, item.id);
           const label = on ? `${item.name} selecionado` : `Selecionar ${item.name}`;
           return useBtn(item, 1, ' innate', false, on, label);
         }
