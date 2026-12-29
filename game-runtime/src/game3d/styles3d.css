@@ -2064,7 +2064,7 @@ body.locked .classic-link { display: none; }
 /* PULAR ABERTURA: só texto pequeno no canto, sem fundo (Lucas,
    2026-12-29). Sem mensagem/botão de som: o primeiro toque na
    abertura desbloqueia o áudio no aparelho. */
-.opening-skip { position: absolute; z-index: 5; flex: none; min-height: 44px; padding: 8px 10px; border: none; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; color: rgba(255,255,255,.92); font-size: 11px; letter-spacing: 1.2px; text-shadow: 0 1px 6px rgba(0,0,0,.9); cursor: pointer; right: max(8px, env(safe-area-inset-right)); bottom: max(6px, env(safe-area-inset-bottom)); }
+.opening-skip { position: absolute; z-index: 5; flex: none; min-height: 44px; padding: 8px 8px; border: none; border-radius: 0; background: transparent; box-shadow: none; backdrop-filter: none; color: rgba(255,255,255,.92); font-size: 9px; letter-spacing: 1px; text-shadow: 0 1px 6px rgba(0,0,0,.9); cursor: pointer; right: max(8px, env(safe-area-inset-right)); bottom: max(6px, env(safe-area-inset-bottom)); }
 .platform-entry[data-opening-motion="static"] .opening-film { }
 @media (prefers-reduced-motion: reduce) {
   .opening-film { }
