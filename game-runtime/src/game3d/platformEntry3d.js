@@ -21,7 +21,7 @@
 
 export const PLATFORM_ACCOUNT_KEY = 'KR_PLATFORM_ACCOUNT_V1';
 export const PLATFORM_SESSION_KEY = 'KR_PLATFORM_SESSION_V1';
-export const OPENING_MS = 12000;
+export const OPENING_MS = 15000;
 // A abertura não depende de mídia remota: em movimento reduzido ou
 // conexão econômica, mantém o pôster/primeiro quadro estático.
 export function openingPrefersPoster(view = globalThis) {
@@ -1393,13 +1393,18 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
 
   const saveSession = () => storage.setItem(PLATFORM_SESSION_KEY, JSON.stringify({ email: account.email, at: Date.now() }));
 
-  // 1) Abertura da plataforma pulável (12 s, Marechal/Embaixadora/King,
-  // Lucas 2026-12-28) → congela sempre (freeze é o ritual). Os beats
-  // são CSS sobre o quadro-chave; movimento reduzido/economia de dados
-  // mantém o quadro estático sem piscar. Filme de mundo mora na
-  // entrada daquele mundo, não aqui.
+  // 1) Abertura da plataforma pulável (15 s, filme live action contínuo
+  // Marechal/Embaixadora/King, Lucas 2026-12-29 — imagem estática com
+  // frases reprovada) → congela sempre (freeze é o ritual). Movimento
+  // reduzido/economia de dados mantém o pôster sem tocar o filme.
+  // Filme de mundo mora na entrada daquele mundo, não aqui.
   show('opening');
-  const afterOpening = () => { clearTimeoutFn(openingTimer); show(nextStep(account, session)); };
+  const openingFilm = $('#openingFilm');
+  if (openingFilm) {
+    if (root.dataset.openingMotion === 'static') { try { openingFilm.pause(); } catch { /* pôster fica */ } }
+    else { try { openingFilm.play()?.catch?.(() => {}); } catch { /* pôster fica, skip segue */ } }
+  }
+  const afterOpening = () => { clearTimeoutFn(openingTimer); try { openingFilm?.pause(); } catch { /* já parado */ } show(nextStep(account, session)); };
   openingTimer = setTimeoutFn(afterOpening, OPENING_MS);
   $('#openingSkip').addEventListener('click', afterOpening);
 
