@@ -260,8 +260,8 @@ test('BUG 2 · ckesalth: chamas da lagoa maiores (5 m) e vivas', () => {
   scene.traverse((o) => { if (o.name === 'ckesalth-oil-lagoon-flame') flames.push(o); });
   assert.equal(flames.length, 3, '3 chamas sobre a lagoa');
   for (const f of flames) {
-    assert.equal(f.geometry.parameters.height, 5, 'chama de 5 m (era 3,2 m — invisível a 221 m)');
-    assert.equal(f.geometry.parameters.radius, 1.4, 'chama de 1,4 m de raio');
+    assert.equal(f.userData.flame.height, 5, 'chama de 5 m (era 3,2 m — invisível a 221 m)');
+    assert.equal(f.userData.flame.radius, 1.4, 'chama de 1,4 m de raio');
     assert.equal(f.material.emissive?.getHexString?.(), 'ff6a00', 'chama laranja-chama #FF6A00');
   }
 });
