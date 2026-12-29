@@ -10,6 +10,7 @@
 // de solo) escala por density, como PREFIXO determinístico do conjunto
 // completo (low ⊂ medium ⊂ high, mesmas posições).
 import { SeededRng } from '../shared/rng.js';
+import { linearScaleFor } from './safeZone.js';
 import { roadSegments } from './detail3d.js';
 import { CIGKV_OFFICER_VILLAGE_PLAN, cigkvVillagePoint } from './officerVillagePlan.js';
 import { inTrainingGround } from './trainingGroundPlan.js'; // Frente C — reserva do campo de treinamento
@@ -665,6 +666,14 @@ const SECTOR_COVER_COLORS = {
   // nada do musgo/óleo da cidade fantasma; o Pátio não recebe vegetação.
   worn: ['#8a7a5c', '#7d6e52', '#96865f', '#74644a'],
   grass: ['#6d7f3e', '#5f7034', '#7a8a48', '#55652e'],
+  // Priadus (Onda 2/D1, 2026-12-28): paleta da P1.3 (5 cores dominantes) —
+  // verde-pântano '#1E3A24', lama '#4A3A26', folhagem morta dourada-escura
+  // (a selva não é verde chapado: a serapilheira lê o bioma vivo), pedra do
+  // templo com limo '#6F6A5E'. Zero neon (PRIADUS REALISMO).
+  swampmoss: ['#1e3a24', '#24452b', '#2c5231', '#1a3220'],
+  wetmud: ['#33291c', '#4a3a26', '#3e3122', '#2a2118'],
+  litter: ['#4a3f28', '#5a4c30', '#3e3524', '#55482e'],
+  stonedust: ['#6f6a5e', '#7d776a', '#5e5a50', '#66705c'],
 };
 
 /**
@@ -686,20 +695,58 @@ export const CIGKV_SECTOR_COVER_MIX = Object.freeze({
   3: Object.freeze([['mud', .45], ['worn', .35], ['grass', .2]]),   // Urbano Denso (vila dos oficiais)
 });
 
+/**
+ * Cobertura de setor de Priadus 5× (Missão Priadus, Onda 2 frente D1,
+ * 2026-12-28 — referência de qualidade CIGKV Onda 2/D1 aplicada a W2).
+ * O diagnóstico mediu o mesmo sintoma que motivou o D1 do CIGKV: 83 itens
+ * de dressing no low com vizinho mediano a ~25–28 m e ZERO cobertura de
+ * setor — a selva lia "chão pintado" entre os marcos (cobrança do Lucas,
+ * veredito #515/#528). Mesma gramática (discos instanciados de solo,
+ * 1 draw, 2 tris/disco) com bioma próprio por setor:
+ * Área Pantanosa (0) lama + musgo escuro; Bosque (1) serapilheira + musgo;
+ * Área de Caça (2, distrito do desembarque) musgo + serapilheira + lama;
+ * Templo Antigo (3) pedra com limo tomando o pátio. O LAGO herói
+ * (-125,-125)×√5, cânone R-SC-06, NÃO recebe disco (exclusão radial no
+ * placement — espelho d'água escuro limpo, ilhotas e pontes intactas);
+ * Terminal ZEX (4) não recebe cobertura (praça limpa).
+ */
+export const PRIADUS_SECTOR_COVER_MIX = Object.freeze({
+  0: Object.freeze([['wetmud', .45], ['swampmoss', .35], ['litter', .2]]),   // Área Pantanosa
+  1: Object.freeze([['litter', .4], ['swampmoss', .4], ['wetmud', .2]]),     // O Bosque (desembarque)
+  2: Object.freeze([['swampmoss', .45], ['litter', .3], ['wetmud', .25]]),   // Área de Caça + Templo (spawn)
+  3: Object.freeze([['stonedust', .5], ['swampmoss', .3], ['wetmud', .2]]),  // Templo Antigo
+});
+
+// Raio de exclusão do lago herói de Priadus (cânone R-SC-06, DOCX W2):
+// centro (-125,-125)×√5, espelho r 11 + borda de lama ~0,7 → 15 m fecha a
+// margem sem engolir a margem molhada legível. SSOT do marco: worldmarks3d
+// marksPriadus (priadus-hero-lake) e Docs/Fase4a_Priadas.md.
+export const PRIADUS_HERO_LAKE = Object.freeze({ x: -125, z: -125, r: 11, exclusion: 15 });
+
 /** Placements puros da cobertura de setor (determinístico, sem THREE).
  *  Default Barburhen = comportamento histórico bit a bit (seed, mistura e
- *  sequência de rng intactos); scenarioId 'CIGKV' liga a mistura D1. */
+ *  sequência de rng intactos); scenarioId 'CIGKV' liga a mistura D1;
+ *  scenarioId 'Priadus' liga a mistura D1 de W2 (Missão Priadus Onda 2,
+ *  2026-12-28) com exclusão radial do lago herói (cânone R-SC-06). */
 export function sectorCoverPlacements(layout, { density = 1, scenarioId = 'Barburhen' } = {}) {
   const cigkv = scenarioId === 'CIGKV';
-  const mixes = cigkv ? CIGKV_SECTOR_COVER_MIX : SECTOR_COVER_MIX;
+  const priadus = scenarioId === 'Priadus';
+  const mixes = priadus ? PRIADUS_SECTOR_COVER_MIX : cigkv ? CIGKV_SECTOR_COVER_MIX : SECTOR_COVER_MIX;
   // Terminal ZEX limpo: no CIGKV 5× a praça central tem r≈89 m — a
   // exclusão histórica de 46 m deixaria disco de solo dentro dela.
-  const plazaR = cigkv ? 100 : PLAZA_R;
+  const plazaR = cigkv ? 100 : PLAZA_R; // Priadus: praça r 34 intacta (FASE58) + margem 12 = PLAZA_R
   // D1: disco não nasce sobre a via (a leitura da estrada do #557 fica);
   // a borda do disco pode lamber o acostamento — desgaste natural.
   const roads = cigkv ? roadSegments(layout) : [];
   const onRoad = (x, z) => roads.some((seg) => distToSeg(x, z, seg) < seg.width / 2 + .5);
-  const rng = new SeededRng(`${layout.seed}:${cigkv ? 'CIGKV' : 'Barburhen'}:sector-cover`);
+  // Priadus D1: o LAGO herói (cânone R-SC-06) fica limpo — espelho d'água
+  // escuro, ilhotas, pontes e jacaré sem disco de solo por cima. Centro
+  // escalado pela SSOT da Fase 12 (mesma matemática do worldmarks3d).
+  const lakeS = priadus ? linearScaleFor('Priadus') : 0;
+  const lakeX = -PRIADUS_HERO_LAKE.x * lakeS, lakeZ = -PRIADUS_HERO_LAKE.z * lakeS;
+  const inHeroLake = (x, z) => lakeS > 0
+    && Math.hypot(x - lakeX, z - lakeZ) < PRIADUS_HERO_LAKE.exclusion;
+  const rng = new SeededRng(`${layout.seed}:${cigkv ? 'CIGKV' : priadus ? 'Priadus' : 'Barburhen'}:sector-cover`);
   const bound = (layout.size ?? 400) / 2 - 4;
   const total = Math.round(1100 * Math.max(0, density));
   const perDistrict = Math.floor(total / 4);
@@ -717,6 +764,7 @@ export function sectorCoverPlacements(layout, { density = 1, scenarioId = 'Barbu
       if (Math.abs(x) > bound || Math.abs(z) > bound) continue;
       if (Math.hypot(x, z) < plazaR) continue;
       if (cigkv && onRoad(x, z)) continue;
+      if (priadus && inHeroLake(x, z)) continue;
       if (!(layout.placementColliders ?? layout.colliders).every((c) => x < c.minX - .4 || x > c.maxX + .4 || z < c.minZ - .4 || z > c.maxZ + .4)) continue;
       const roll = rng.next();
       let acc = 0, kind = mix[mix.length - 1][0];
@@ -733,11 +781,14 @@ export function sectorCoverPlacements(layout, { density = 1, scenarioId = 'Barbu
     }
   }
   // primeiro quadro: cluster extra ao redor do desembarque (spawn real) e
-  // do corredor spawn→centro — é onde o jogador julga o mundo ao pousar
+  // do corredor spawn→centro — é onde o jogador julga o mundo ao pousar.
+  // Priadus desembarca no distrito 2 (Área de Caça + Templo Antigo) — o
+  // cluster usa a mistura desse setor, não a 3 (herança Barburhen/CIGKV).
+  const spawnMixIdx = priadus ? 2 : 3;
   const spawn = layout.playerSpawn;
   if (spawn) {
     const extra = Math.round(150 * Math.max(0, density));
-    const mix = mixes[3];
+    const mix = mixes[spawnMixIdx];
     let placed = 0, guard = 0;
     while (placed < extra && guard++ < extra * 30) {
       const t = rng.next();
@@ -749,13 +800,15 @@ export function sectorCoverPlacements(layout, { density = 1, scenarioId = 'Barbu
       const z = cz + Math.sin(a) * r;
       if (Math.abs(x) > bound || Math.abs(z) > bound) continue;
       if (cigkv && (Math.hypot(x, z) < plazaR || onRoad(x, z))) continue;
+      if (priadus && Math.hypot(x, z) < plazaR) continue; // Terminal ZEX limpo (praça r 34 intacta + margem)
+      if (priadus && inHeroLake(x, z)) continue;
       if (!(layout.placementColliders ?? layout.colliders).every((c) => x < c.minX - .4 || x > c.maxX + .4 || z < c.minZ - .4 || z > c.maxZ + .4)) continue;
       const roll = rng.next();
       let acc = 0, kind = mix[mix.length - 1][0];
       for (const [k, w] of mix) { acc += w; if (roll < acc) { kind = k; break; } }
       const colors = SECTOR_COVER_COLORS[kind];
       out.push({
-        district: 3, kind, x: +x.toFixed(2), z: +z.toFixed(2),
+        district: spawnMixIdx, kind, x: +x.toFixed(2), z: +z.toFixed(2),
         r: +(1.4 + rng.next() * 2.1).toFixed(2),
         rot: +(rng.next() * Math.PI).toFixed(3),
         sx: +(.75 + rng.next() * .6).toFixed(2),
@@ -849,4 +902,3 @@ export function cigkvSilhouetteKit(layout) {
   }
   return pieces;
 }
-
