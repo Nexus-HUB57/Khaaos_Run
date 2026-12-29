@@ -914,11 +914,13 @@ export class Game3D {
         && !/^(SELECT|INPUT|BUTTON|TEXTAREA)$/.test(e.target?.tagName ?? '')) {
         this.startMatch('rush');
       }
-      // F72 — POV INTERIOR da viagem (X): câmera sentada no lugar 0 do comboio
+      // F72 — POV INTERIOR da viagem (X): mesmo alternador do botão de
+      // primeira pessoa (Lucas, 2026-12-29) — X, V e o toque no anel
+      // movem a MESMA câmera, inclusive a bordo do transporte.
       const ride = this.trainRide ?? this.convoyRide;
       if (k === 'x' && !e.repeat && ride && !ride.done) {
-        const mode = ride.toggleCameraMode();
-        this.hud?.feed('ZU', mode === 'interior' ? 'POV INTERIOR — sentado no seu lugar no salão do comboio (X volta ao cinema).' : 'CÂMERA CINEMATOGRÁFICA — vista externa da viagem (X volta ao POV interior).', '');
+        this.toggleView();
+        this.hud?.feed('ZU', this.viewMode === 'fps' ? 'PRIMEIRA PESSOA — no seu lugar a bordo (X ou o botão volta à vista externa).' : 'VISTA EXTERNA — câmera da viagem (X ou o botão volta à primeira pessoa).', '');
       }
       // Fase 5 — espectador: troca o operativo acompanhado
       if (k === 'arrowleft' && !e.repeat) this.spectateCycle(-1);
@@ -1017,9 +1019,20 @@ export class Game3D {
     this.setViewMode(this.viewMode === 'fps' ? 'tps' : 'fps');
   }
 
+  // A bordo do transporte, primeira pessoa é o POV interior do seu
+  // lugar e terceira é a vista externa/cinema da viagem. Sem esta
+  // sincronia o botão alternava só o modo a pé e, durante trem/
+  // comboio/lancha, o toque não mudava nada na tela (Lucas,
+  // 2026-12-29: "ainda estamos sem a opção").
+  #syncRideCameraToView() {
+    const ride = this.trainRide ?? this.convoyRide;
+    if (ride && !ride.done) ride.setCameraMode(this.viewMode === 'fps' ? 'interior' : 'cinema');
+  }
+
   setViewMode(mode) {
     if (mode !== 'fps' && mode !== 'tps' || mode === this.viewMode) return;
     this.viewMode = mode;
+    this.#syncRideCameraToView();
     try { localStorage.setItem(VIEW_STORAGE_KEY, mode); } catch { /* storage privado */ }
     // visibilidade: em 1ª pessoa o corpo do jogador dorme (o rig FP assume);
     // em 3ª pessoa o operativo volta com a arma presa nas mãos.
@@ -1420,6 +1433,7 @@ export class Game3D {
         onDone: (reason) => this.#endTrainRide(reason),
         onPhase: (phase) => this.#onTrainPhase(phase),
       });
+      this.#syncRideCameraToView(); // preferência 1ª/3ª pessoa vale desde o embarque
     } catch { /* visual best-effort — o protocolo segue autoritativo */ }
   }
 
@@ -1453,6 +1467,7 @@ export class Game3D {
         onDone: (reason) => this.#endConvoyRide(reason),
         onPhase: (phase) => this.#onTrainPhase(phase),
       });
+      this.#syncRideCameraToView(); // preferência 1ª/3ª pessoa vale desde o embarque
     } catch { /* visual best-effort — o protocolo segue autoritativo */ }
   }
 
@@ -1482,6 +1497,7 @@ export class Game3D {
         onPhase: (phase) => this.#onTrainPhase(phase),
       });
       this.convoyRide = this.landingRide;
+      this.#syncRideCameraToView(); // preferência 1ª/3ª pessoa vale desde o embarque
     } catch (err) { console.error('[Arukheea] LandingRide falhou', err); this.hud?.viewToast?.('DESEMBARQUE NAVAL — câmera da frota indisponível'); }
   }
 
