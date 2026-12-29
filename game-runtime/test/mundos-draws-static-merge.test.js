@@ -78,17 +78,17 @@ const BASELINE = {
     // Financiamento declarado: teto Fase 11 sobe na régua do arquivo
     // (+~5% sobre o medido), saved da fusão intacto (329/355/366 ≥
     // savedMin), nenhum marco saiu (Docs/PRIADUS_ONDA2_COBERTURA_SILHUETA.md).
-    low: { draws: 1655, tris: 260569, savedMin: 300 },
-    medium: { draws: 1792, tris: 348394, savedMin: 320 },
-    high: { draws: 1864, tris: 414889, savedMin: 330 },
+    low: { draws: 1655, tris: 260521, savedMin: 300 },
+    medium: { draws: 1792, tris: 348346, savedMin: 320 },
+    high: { draws: 1864, tris: 414841, savedMin: 330 },
   },
   // Remedido 2026-12-26: builder bones é compartilhado com Arukheea —
   // os micro-segmentos do fallback ossada (financiamento do teto Low
   // da coroa, abaixo) também enxugam Ckesalth (−128/−160/−176 tris).
   Ckesalth: {
-    low: { draws: 1576, tris: 110477, savedMin: 460 },
-    medium: { draws: 1644, tris: 134573, savedMin: 460 },
-    high: { draws: 1679, tris: 144947, savedMin: 460 },
+    low: { draws: 1576, tris: 110239, savedMin: 460 },
+    medium: { draws: 1644, tris: 134317, savedMin: 460 },
+    high: { draws: 1679, tris: 144691, savedMin: 460 },
   },
   // Remedido 2026-12-26 (coroa de palmeira densa, veredito Lucas "coroa
   // rala"): 9→16 frondes com folíolos maiores e ráquis em faixa única
@@ -120,9 +120,9 @@ const BASELINE = {
   // 9/10/esfera 14×10 (tris invisíveis), sem mesh novo (vitrine 137).
   // Baseline pré-fusão cai nos 3 tiers; tetos Fase 11 intactos.
   Arukheea: {
-    low: { draws: 1560, tris: 136153, savedMin: 280 },
-    medium: { draws: 1664, tris: 171409, savedMin: 280 },
-    high: { draws: 1704, tris: 201211, savedMin: 280 },
+    low: { draws: 1560, tris: 136111, savedMin: 280 },
+    medium: { draws: 1664, tris: 171361, savedMin: 280 },
+    high: { draws: 1704, tris: 201175, savedMin: 280 }, // 2026-12-29 chama shader: -36 tris (cone->3 planos)
   },
 };
 
