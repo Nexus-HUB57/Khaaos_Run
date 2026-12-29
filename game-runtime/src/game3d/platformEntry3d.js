@@ -1411,16 +1411,15 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   // Marechal/Embaixadora/King, Lucas 2026-12-29 — imagem estática com
   // frases reprovada) → congela sempre (freeze é o ritual). Movimento
   // reduzido/economia de dados mantém o pôster sem tocar o filme.
-  // Trilha em inglês no filme; ATIVAR SOM cobre bloqueio de autoplay.
+  // Trilha em inglês no filme; sem mensagem de som (Lucas, 2026-12-29).
   // Filme de mundo mora na entrada daquele mundo, não aqui.
   show('opening');
   try { globalThis.__krOpeningActive = true; } catch { /* best-effort */ }
   const openingFilm = $('#openingFilm');
-  const openingSound = $('#openingSound');
+  const openingScreen = $('.opening-screen');
   const afterOpening = () => {
     clearTimeoutFn(openingTimer);
     try { openingFilm?.pause(); } catch { /* já parado */ }
-    if (openingSound) openingSound.hidden = true;
     try { globalThis.__krOpeningActive = false; } catch { /* best-effort */ }
     show(nextStep(account, session));
     // Só depois de sair da abertura a música do lobby/QG pode entrar —
@@ -1433,8 +1432,10 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   };
   // Som em inglês dentro do filme (Lucas, 2026-12-29). O runtime tenta
   // tocar com som; se o aparelho bloquear áudio automático sem toque,
-  // o filme segue mudo só até o jogador tocar ATIVAR SOM — aí reinicia
-  // do zero com som e o relógio da abertura rearma, sem perder fala.
+  // o filme segue mudo sem nenhuma mensagem na tela — o primeiro toque
+  // em qualquer ponto da abertura (menos PULAR) reinicia do zero com
+  // som no aparelho e rearma o relógio de 15 s, sem perder fala.
+  let openingSoundBlocked = false;
   const playOpeningWithSound = () => {
     if (!openingFilm) return Promise.resolve(false);
     openingFilm.muted = false;
@@ -1451,7 +1452,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
         if (played || root.dataset.step !== 'opening') return;
         openingFilm.muted = true;
         try { openingFilm.play()?.catch?.(() => {}); } catch { /* pôster fica, skip segue */ }
-        if (openingSound) openingSound.hidden = false;
+        openingSoundBlocked = true;
       });
     }
   }
@@ -1474,12 +1475,15 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     orientationQuery?.addEventListener?.('change', syncOpeningOrientation);
     syncOpeningOrientation();
   } catch { /* <source media> + contain seguem centrando o quadro */ }
-  openingSound?.addEventListener('click', () => {
-    if (!openingFilm) return;
+  // Primeiro toque na abertura = som no aparelho, sem botão/mensagem.
+  // Toque em PULAR ABERTURA não reinicia: ele pula (listener próprio).
+  openingScreen?.addEventListener('pointerdown', (event) => {
+    if (!openingFilm || !openingSoundBlocked || root.dataset.step !== 'opening') return;
+    if (event?.target?.closest?.('#openingSkip')) return;
+    openingSoundBlocked = false;
     try { openingFilm.currentTime = 0; } catch { /* segue do ponto atual */ }
     playOpeningWithSound().then((played) => {
-      if (!played) return;
-      openingSound.hidden = true;
+      if (!played) { openingSoundBlocked = true; return; }
       armOpeningTimer();
     });
   });
