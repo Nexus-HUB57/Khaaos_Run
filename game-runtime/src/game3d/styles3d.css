@@ -1991,11 +1991,18 @@ body.spectating #compassStrip, body.spectating-remote #compassStrip { display: n
 #viewBtn small { display: block; font-size: 6px; }
 .tbtn .ticon.chevrons { font-weight: 800; letter-spacing: -2px; }
 .tbtn .jump-chevrons { font-size: 11px; font-weight: 800; line-height: .8; letter-spacing: 1px; }
+/* Botão de primeira pessoa de volta ao anel (Lucas, 2026-12-29:
+   "precisamos voltar com o botão em primeira pessoa ... ainda estamos
+   sem a opção"). As regras legadas right/top daqui venciam o
+   left/top:50% do anel circular (especificidade do ID) e o transform
+   do anel jogava o botão para fora do topo da tela na paisagem —
+   existia no DOM, mas o jogador não tinha a opção. Posição é SÓ do
+   anel (--ang); aqui só tamanho de polegar e rótulo legível. */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  #viewBtn { right: calc(84px + var(--safe-r)); top: 38px; width: 40px; height: 40px; }
+  #viewBtn { width: 44px; height: 44px; }
 }
 @media (pointer: coarse) and (orientation: portrait) {
-  #viewBtn { right: calc(102px + var(--safe-r)); top: 40px; width: 46px; height: 46px; }
+  #viewBtn { width: 48px; height: 48px; }
 }
 
 /* Packbag com teto e rolagem: nunca estoura a altura, nem com a
@@ -2153,7 +2160,7 @@ body.locked .classic-link { display: none; }
     right: calc(6px + var(--safe-r)); bottom: calc(70px + var(--safe-b));
   }
   .minimap-frame canvas { width: 72px; height: 72px; }
-  #viewBtn { width: 40px; height: 40px; }
+  #viewBtn { width: 44px; height: 44px; }
 }
 @media (pointer: coarse) and (orientation: portrait) {
   .touch-actions, .map-corner {
@@ -2161,7 +2168,7 @@ body.locked .classic-link { display: none; }
     right: calc(6px + var(--safe-r)); bottom: calc(92px + var(--safe-b));
   }
   .minimap-frame canvas { width: 88px; height: 88px; }
-  #viewBtn { width: 46px; height: 46px; }
+  #viewBtn { width: 48px; height: 48px; }
 }
 
 /* Olho mostrar/ocultar senha + conta do aparelho (Lucas, 2026-12-22):
