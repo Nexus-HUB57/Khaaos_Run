@@ -77,11 +77,11 @@ test('Fase 4a · perfil de luz: piso de rebatida no chão, sem virar dia claro',
   const lp = lightingProfile('Priadus');
   assert.equal(lp.hemiGround, '#3e4a38', 'PRIADUS REALISMO: rebatida de musgo fundo (não #2c3138 quase preto)');
   assert.ok(luminance(lp.hemiGround) > luminance('#2c3138') * 1.5, 'chão devolve luz (PRIADUS REALISMO: musgo fundo, piso anti-preto preservado)');
-  assert.equal(lp.hemiIntensity, 1.25, 'hemisfério mais presente');
-  assert.equal(lp.fillIntensity, 0.7, 'fill mais presente');
+  assert.equal(lp.hemiIntensity, 0.85, 'Priadus A1: hemisfério cai no rebalance do dossel (era 1.25 — quadro chapado 1,71:1)');
+  assert.equal(lp.fillIntensity, 0.45, 'Priadus A1: fill sem sombra não vaza mais por parede (era 0.7)');
   assert.equal(lp.exposure, 1.16, 'exposição subiu do piso 1.12 sem virar dia claro');
-  assert.equal(lp.sunIntensity, 2.0, 'sol frio e baixo intacto (faixa plausível F41: 1.8–2.8)');
-  assert.ok(lp.sunIntensity >= 1.8 && lp.sunIntensity <= 2.8, 'sol plausível (F41)');
+  assert.equal(lp.sunIntensity, 3.4, 'Priadus A1: sol de dossel dominante (era 2.0; feixes rasantes de 16°)');
+  assert.ok(lp.sunIntensity >= 1.8 && lp.sunIntensity <= 3.8, 'sol plausível (F41, teto 3.8 da Onda 1/A1 do CIGKV)');
   assert.ok(lp.exposure >= 1.0 && lp.exposure <= 1.4, 'exposição ACES plausível (F41)');
   assert.ok(lp.exposure < lightingProfile('CIGKV').exposure, 'Priadus continua o mais escuro (1.16 < 1.22)');
   // os 5 mundos mantêm perfil próprio e exposição na faixa F41
