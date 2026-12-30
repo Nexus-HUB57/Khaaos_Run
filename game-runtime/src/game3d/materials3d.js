@@ -405,9 +405,22 @@ export function applySectorGround(material, { strength = 0.13, roughAmount = 0.1
             1.0 - abs(krNoise(krXZ / 7.3 + 5.9) * 2.0 - 1.0))
           * (0.35 + 0.65 * krNoise(krXZ / 23.0 + 1.7));
         diffuseColor.rgb *= 1.0 - krW_terminal * krCrack * 0.16;
+        // CIGKV CHÃO GENUÍNO (veredito G100 2026-12-30 18:35): quebra
+        // fina multi-escala em TODO o mundo — os pontos "Roblox" eram
+        // massa lavada entre setores. Micro 1,7 m + meso 4,3 m sem eixo
+        // (ruído, nunca grade), amplitude contida p/ identidade pinada.
+        float krMicro = krNoise(krXZ / 1.7 + 23.9) * 0.55
+          + krNoise(krXZ / 4.3 + 9.2) * 0.45;
+        diffuseColor.rgb *= 0.93 + krMicro * 0.14;
+        // lama úmida coerente c/ poças do clima claro: manchas escuras
+        // de baixa frequência em todo o CIGKV, brilho só onde molha.
+        float krMud = smoothstep(0.56, 0.86, krNoise(krXZ / 17.0 + 31.7))
+          * (0.45 + 0.55 * krNoise(krXZ / 5.1 + 4.6));
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.72, 0.70, 0.74), krMud * 0.55);
         // umidade localizada (Parque/Urbano): roughness menor em manchas
         float krWet = krW_parque * smoothstep(0.52, 0.82, krNoise(krXZ / 19.0 + 8.4))
-          + krW_urbano * smoothstep(0.48, 0.80, krNoise(krXZ / 15.0 + 2.2));
+          + krW_urbano * smoothstep(0.48, 0.80, krNoise(krXZ / 15.0 + 2.2))
+          + krMud * 0.7;
         float krSectorRough = krRough - krWet * 0.10;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = clamp(roughnessFactor * ${(1 - roughAmount).toFixed(3)}
