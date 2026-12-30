@@ -147,7 +147,9 @@ test('E2E · tsunami inegável: tema denso, casca opaca, surge alto, shader de p
   assert.match(inner.material.vertexShader, /mode == 4/, 'crista desloca a silhueta (onda quebrando)');
   // outros mundos intactos
   const cigkv = createRingWall('CIGKV');
-  assert.equal(cigkv.children[0].material.uniforms.opacity.value, .7, 'CIGKV mantém a casca histórica');
+  assert.equal(cigkv.children[0].material.uniforms.opacity.value, .97, 'CIGKV concertina de aço quase opaca no fio (Lucas 2026-12-30)');
+  assert.equal(cigkv.children.length, 1, 'CIGKV cerca única, sem halo');
+  assert.equal(cigkv.userData.groundFence, true, 'CIGKV cerca pousada no chão');
   assert.equal(tsunamiSurge('CIGKV', 94).heightScale, 1);
 });
 
