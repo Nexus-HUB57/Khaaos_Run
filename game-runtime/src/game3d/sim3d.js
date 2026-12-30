@@ -93,6 +93,12 @@ export const DROP_SKY_GRAVITY = -34;   // gravidade da queda livre
 export const DROP_SKY_MAX_FALL = -52;  // terminal velocity da queda livre
 export const DROP_CHUTE_GRAVITY = -6.5;// gravidade com paraquedas aberto
 export const DROP_CHUTE_MAX_FALL = -9; // terminal velocity com paraquedas
+// Salto de porta do transporte (Lucas, 2026-12-27/29): NUNCA paraquedas.
+// Fase 'door' é queda curta da porta/rampa (5,5 m) com gravidade do
+// mundo, sem dossel — o render só desenha paraquedas na fase 'chute'
+// (infiltração aérea legada). Escudo de 15 s segue no salto/desembarque.
+export const DROP_DOOR_GRAVITY = -22; // gravidade do mundo na queda de porta
+export const DROP_DOOR_MAX_FALL = -16; // terminal da queda curta de porta
 export const DROP_SPEED_MULT = 2.6;    // deriva horizontal no ar (× velocidade base)
 
 // ---- Fase 4 — Arremessáveis táticos (granada FRAG + Gloo Wall) ----
@@ -835,8 +841,8 @@ export function stepActorMovement(a, input, dt, world) {
   // vertical: fase de queda própria (Fase 4) OU salto normal
   if (a.dropPhase) {
     const phase = a.dropPhase;
-    const g = phase === 'sky' ? DROP_SKY_GRAVITY : DROP_CHUTE_GRAVITY;
-    const cap = phase === 'sky' ? DROP_SKY_MAX_FALL : DROP_CHUTE_MAX_FALL;
+    const g = phase === 'sky' ? DROP_SKY_GRAVITY : phase === 'door' ? DROP_DOOR_GRAVITY : DROP_CHUTE_GRAVITY;
+    const cap = phase === 'sky' ? DROP_SKY_MAX_FALL : phase === 'door' ? DROP_DOOR_MAX_FALL : DROP_CHUTE_MAX_FALL;
     if (a.vy > cap) a.vy = Math.max(cap, a.vy + g * dt); else a.vy = cap;
     const prevY = a.y;
     a.y += a.vy * dt;
@@ -3698,7 +3704,7 @@ export class KhaaosSim3D {
         ? safeConvoyJumpPose(this.trainT * 1000, this.trainRoutePts, p.wagon ?? 0, this.jumpSafeRadius)
         : safeJumpPose(this.trainT * 1000, this.trainRoutePts, p.wagon ?? 0, this.jumpSafeRadius);
     p.x = pose.x; p.z = pose.z; p.y = pose.y; p.yaw = pose.yaw; p.pitch = 0;
-    p.vy = 0; p.onGround = false; p.dropPhase = 'chute'; // pouso canônico da Fase 4
+    p.vy = 0; p.onGround = false; p.dropPhase = 'door'; // queda de porta, sem paraquedas (Lucas, 2026-12-29)
     p.trainOnboard = false;
     p.zuShieldT = ZU_TRAIN.GRACE_S; // Task 68 — escudo de pouso (15 s para adentrar a zona)
     // Reteste 09-12 — quem salta de porta depois do desbloqueio (31 s) já
@@ -3779,7 +3785,7 @@ export class KhaaosSim3D {
               ? safeConvoyJumpPose(elapsedMs, this.trainRoutePts, b.wagon ?? 0, this.jumpSafeRadius)
               : safeJumpPose(elapsedMs, this.trainRoutePts, b.wagon ?? 0, this.jumpSafeRadius);
           b.x = pose.x; b.z = pose.z; b.y = pose.y; b.yaw = pose.yaw;
-          b.vy = 0; b.onGround = false; b.dropPhase = 'chute';
+          b.vy = 0; b.onGround = false; b.dropPhase = 'door'; // queda de porta, sem paraquedas
           b.trainOnboard = false;
           b.zuShieldT = ZU_TRAIN.GRACE_S; // Task 68 — escudo de pouso do salto controlado
           b.dropTarget = { x: pose.x + Math.cos(b.yaw) * 6, z: pose.z + Math.sin(b.yaw) * 6 };
