@@ -67,8 +67,11 @@ test('cânone: dia claro sem estrela, porto encoberto sem halo laranja, deserto 
   // não mais o apagado do porto cinza.
   assert.ok(atmosphereProfile('Arukheea').sunHaloStrength > atmosphereProfile('Barburhen').sunHaloStrength,
     'Arukheea praia: halo de sol acima do nublado de Barburhen');
-  // Ckesalth meio-dia: o calor tremeluzindo é a assinatura — halo máximo.
-  assert.equal(Math.max(...WORLDS.map((id) => atmosphereProfile(id).sunHaloStrength)), atmosphereProfile('Ckesalth').sunHaloStrength, 'Ckesalth: halo máximo');
+  // Ckesalth é meio-dia: sol branco e halo contido; a chama, não o céu,
+  // mantém o laranja como assinatura dominante (P1.4).
+  assert.equal(atmosphereProfile('Ckesalth').sunHaloColor, '#fff0d2', 'Ckesalth: halo solar branco-quente');
+  assert.ok(atmosphereProfile('Ckesalth').sunHaloStrength < atmosphereProfile('CIGKV').sunHaloStrength,
+    'o halo de meio-dia não pode parecer mais crepuscular que o CIGKV');
   // Nuvem branca fina de praia, mais leve que a névoa fechada de Priadus.
   assert.ok(atmosphereProfile('Arukheea').cloudOpacity < atmosphereProfile('Priadus').cloudOpacity,
     'nuvem de praia < névoa de Priadus');

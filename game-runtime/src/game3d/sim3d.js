@@ -46,7 +46,7 @@ import {
   actorFaunaProfile, faunaDangers, faunaAttractors,
 } from './faunaGameplay3d.js';
 import { floraCoverSpots, floraCoverIndex } from './naturePlan.js'; // flora funcional: cobertura do prefixo Low
-import { PACKBAG_MEDICINE, PACKBAG_STARTING_AMMO, PACKBAG_ENERGETICO_RECOVERY, packbagGearLevelForRing, packbagMedicineHeal, packbagOccupiesSpace, packbagIsDefense, packbagDefensePoints, packbagDefenseNormalize, packbagDefenseChoose, packbagDefenseNextLevel, packbagDefenseOwnedMax, packbagDefenseTotal, packbagDefenseEffectiveGear, PACKBAG_MINE } from './packbagRules3d.js';
+import { PACKBAG_MEDICINE, PACKBAG_STARTING_AMMO, PACKBAG_ENERGETICO_RECOVERY, packbagGearLevelForRing, packbagMedicineHeal, packbagOccupiesSpace, packbagIsDefense, packbagDefensePoints, packbagDefenseNormalize, packbagDefenseChoose, packbagDefenseNextLevel, packbagDefenseOwnedMax, packbagDefenseTotal, packbagDefenseEffectiveGear, PACKBAG_MINE, normalizeLootPersist } from './packbagRules3d.js';
 // Sistema de combate (design aprovado): envelopes por arma, zonas ×2,5/×1/×0,7
 // e colete % só no corpo — SSOT pura em combat3d.js, consumida aqui (offline),
 // pela sala online (room3d.js) e pelo áudio (audibleRange).
@@ -3434,6 +3434,46 @@ export class KhaaosSim3D {
     a.armor = Math.max(a.armor ?? 0, Math.min(a.defenseMax, 35));
     a.gasMaskEquipped = !!a.gasMaskEquipped;
     a.activeSlot = 1; a.weapon = 'g19'; a.ammoMag = WEAPONS3D.g19.magazine;
+    // Pilhagem persistente (Lucas, 2026-12-29): tudo que foi pilhado
+    // continua com o jogador até o GAME OVER — restaura por cima do
+    // loadout do QG com valores absolutos (sem duplicar consumível),
+    // inclusive arma fora do Arsenal, munição restante e gear pilhado.
+    const loot = normalizeLootPersist(opts.loot);
+    if (loot) {
+      for (const [slot, weaponId] of Object.entries(loot.slots)) {
+        if (WEAPONS3D[weaponId]) a.slots[slot] = weaponId;
+      }
+      a.slots[3] = 'faca'; a.slots[5] = 'kravmaga'; // coldre/nata nunca somem
+      for (const [key, qty] of Object.entries(loot.inventory)) {
+        if (key !== 'ammo') a.inventory[key] = qty;
+      }
+      for (const [ammoId, qty] of Object.entries(loot.inventory.ammo)) {
+        a.inventory.ammo[ammoId] = qty;
+      }
+      a.packbagConsumables = {}; // absoluto já inclui o QG: reaplicar não subtrai
+      a.gear.vest = Math.max(a.gear.vest, loot.gear.vest);
+      a.gear.helmet = Math.max(a.gear.helmet, loot.gear.helmet);
+      a.gear.pack = Math.max(a.gear.pack ?? 0, loot.gear.pack);
+      a.defenseLevels = packbagDefenseNormalize(loot.defenseLevels, a.gear);
+      a.defenseEquipped = Object.fromEntries(
+        Object.entries(a.defenseLevels).map(([id, lv]) => [id, !!lv]));
+      a.defenseMax = packbagDefenseTotal(a.defenseLevels, a.gear);
+      a.armor = Math.min(a.defenseMax, loot.armor);
+      a.weaponAttachments = [...loot.weaponAttachments];
+      a.attachmentRarities = [...loot.attachmentRarities];
+      a.attachmentBag = [...loot.attachmentBag];
+      a.attachmentBagRarities = [...loot.attachmentBagRarities];
+      a.weaponSkin = loot.weaponSkin;
+      a.mythicKills = loot.mythicKills; a.mythicStage = loot.mythicStage;
+      a.gasMaskEquipped = loot.gasMaskEquipped; a.zuGasMask = loot.gasMaskEquipped;
+      for (const weaponId of Object.values(a.slots)) a.packbagGranted[weaponId] = true;
+      a.activeSlot = a.slots[loot.activeSlot] ? loot.activeSlot : 1;
+      a.weapon = a.slots[a.activeSlot];
+      const w = WEAPONS3D[a.weapon];
+      a.ammoMag = w && w.ammo !== 'none'
+        ? Math.min(this.#magCap(a, w), loot.ammoMag) : 0;
+      this.#recalcAttachStats(a);
+    }
     return { ...a.slots };
   }
   equipWeapon(weaponId) {

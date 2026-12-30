@@ -43,6 +43,18 @@ test('boot prod: worldMusic.js vive no mesmo pack do audio3d/main3d (ciclo TDZ 2
   assert.equal(chunks['worldMusic.js'], chunks['main3d.js']);
 });
 
+test('boot prod: runtime e landmarks do mundo são chunks separados e o main os solicita sob demanda', () => {
+  assert.equal(chunks['world3d.js'], 'game-world-runtime');
+  assert.equal(chunks['worldmarks3d.js'], 'game-world-landmarks');
+  for (const file of ['districts3d.js', 'fauna3d.js', 'interiors3d.js', 'vegetation3d.js']) {
+    assert.equal(chunks[file], 'game-world-runtime', `${file} deve ficar fora do pack eager`);
+  }
+  const main = readFileSync(resolve(here, '../src/game3d/main3d.js'), 'utf8');
+  assert.doesNotMatch(main, /from\s+['"]\.\/world3d\.js['"]/, 'main3d não deve importar o runtime de mundo estaticamente');
+  assert.match(main, /import\(['"]\.\/world3d\.js['"]\)/, 'runtime de mundo deve ser solicitado por import dinâmico');
+  assert.match(main, /await loadWorldRuntime\(scenarioId\)/, 'bootstrap deve aguardar o cenário selecionado');
+});
+
 test('boot prod: grafo de packs é acíclico (ciclo TDZ 2026-12-14, entities3d → gait)', () => {
   // Arestas pack → pack derivadas dos imports reais entre módulos de
   // src/game3d. Um ciclo aqui = "Circular chunk" no Vite e risco de
@@ -53,7 +65,15 @@ test('boot prod: grafo de packs é acíclico (ciclo TDZ 2026-12-14, entities3d �
     const from = chunks[file];
     if (!from) continue;
     const src = readFileSync(resolve(here, '../src/game3d', file), 'utf8');
-    for (const match of src.matchAll(/from\s+'\.\/([\w.-]+\.js)'/g)) {
+    // Imports estáticos seguem todos no grafo. O import dinâmico novo do
+    // runtime de mundo também é contado; os demais imports dinâmicos já
+    // existentes são pontos de entrada independentes (bootstrap/online) e
+    // não participam do grafo síncrono de avaliação dos chunks.
+    const imports = [
+      ...src.matchAll(/from\s+['"]\.\/([\w.-]+\.js)['"]/g),
+      ...src.matchAll(/import\(\s*['"]\.\/(world3d\.js)['"]\s*\)/g),
+    ];
+    for (const match of imports) {
       const to = chunks[match[1]];
       if (!to || to === from) continue;
       if (!edges.has(from)) edges.set(from, new Set());

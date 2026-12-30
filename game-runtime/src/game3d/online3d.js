@@ -5,7 +5,7 @@
 // Fase 3: LocalPredictor prevê o movimento do jogador local (mesma física do
 // servidor) e reconcilia a cada snapshot — input responsivo com correção suave.
 // bootstrapOnline conecta o NetClient3D e injeta o modo online no Game3D.
-import { Game3D } from './main3d.js';
+import { Game3D, loadWorldRuntime } from './main3d.js';
 import { packbagVitalsNormalize, packbagVitalsSelect } from './vitalsProtocol3d.js';
 import { NetClient3D, onlineServerUrl } from './net3d.js';
 import { WORLD, getWorldLayout, glooCollider } from './sim3d.js';
@@ -19,6 +19,7 @@ import { ZU_TRAIN } from '../shared/zuTrain.js'; // Task 53 — protocolo oficia
 import { musicSlotForWorld } from './worldMusic.js'; // Música por mundo (KTD) — sequência online = offline
 import { spectateHref } from './spectator3d.js'; // Fase 14 — botão ASSISTIR (transmissão)
 import { refreshPojStrip as refreshPojStripShared, refreshPatenteChip } from './pojstrip.js'; // Fase 9 (fix) — ponte DOM compartilhada do painel POJ
+import { setBootStatus } from './boot3d.js';
 import operativeCatalog from '../../../Content/Avatars/avatar_catalog.json';
 
 const OFFLINE_RING = { x: 0, z: 0, radius: WORLD.ring.radius, target: WORLD.ring.radius, pulse: 0 };
@@ -140,8 +141,8 @@ export class Sim3DView {
 
 // ---------- jogo online ----------
 export class OnlineGame3D extends Game3D {
-  constructor(seed, net, scenarioId = 'CIGKV') {
-    super(seed, { net, scenarioId });
+  constructor(seed, net, scenarioId = 'CIGKV', worldRuntime = null) {
+    super(seed, { net, scenarioId, worldRuntime });
     this.view = new Sim3DView(scenarioId);
     this.view.myId = net.myId;
     this.view.onSwitchSlot = (slot) => { this.pendingSlot = slot; };
@@ -546,9 +547,15 @@ export class OnlineGame3D extends Game3D {
 // Re-exportado aqui para preservar a API pública deste módulo.
 export { onlineServerUrl };
 
-export function bootstrapOnline() {
+export async function bootstrapOnline() {
+  // O modo online conserva o mundo inicial canônico anterior; a sala continua
+  // sendo a autoridade do cenário, e o carregamento só muda de síncrono p/ async.
+  const scenarioId = 'CIGKV';
+  setBootStatus({ text: 'Carregando recursos do mundo online…' });
+  const worldRuntime = await loadWorldRuntime(scenarioId);
   const net = new NetClient3D({ url: onlineServerUrl() });
-  const game = new OnlineGame3D('CIGKV-3D-01', net);
+  const game = new OnlineGame3D('CIGKV-3D-01', net, scenarioId, worldRuntime);
   window.KhaaosOnline3D = { game, net };
+  window.dispatchEvent(new Event('kr:runtime-ready'));
   return game;
 }

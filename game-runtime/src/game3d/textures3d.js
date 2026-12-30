@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import {
   buildMicroDetailMaps, SURFACE_ENV_INTENSITY, derivedRoughness,
-  compensatedTint, applyMacroBreakup, applySectorGround,
-} from './materials3d.js'; // F41 poros · B2 env/roughness/tint/macro · A1 chão por setor
+  compensatedTint, applyMacroBreakup, applySectorGround, applyPriadusSectorGround,
+} from './materials3d.js'; // F41 poros · B2 env/roughness/tint/macro · A1/A2 chão por setor
 import { drawKrOfficialEmblem, markKrOfficialEmblem, onKrOfficialEmblemReady } from './krEmblemOfficial.js';
 
 // PRNG estável: a aparência procedural não pode mudar a cada reload ou entre
@@ -1754,12 +1754,15 @@ export function groundMaterial(repeat = 28, tint = null, biome = null) {
     mat.bumpScale = biome === 'Barburhen' ? .55 : biome === 'Ckesalth' ? .5 : biome === 'Priadus' ? .45 : biome === 'Arukheea' ? .55 : .16; // A1: bump .42 carimbava "pegada" no tile
     mat.userData.groundDetail = `${biome.toLowerCase()}-micro`;
     if (biome === 'CIGKV') mat.userData.groundProfile = 'training-field-compacted-lanes';
+    if (biome === 'Priadus') mat.userData.groundProfile = 'swamp-drowned-jungle'; // A2
   }
-  // B2 — anti-repetição macro do tile (56× em 984 m) + A1 — chão por
-  // setor (tint/gramática/roughness por distrito e perímetro, transição
-  // ondulada): mesmo onBeforeCompile, zero textura/draw/tri novo. Só
-  // CIGKV (os outros mundos têm cobertura modelada própria).
+  // B2 — anti-repetição macro do tile (56× em 984 m) + chão por setor
+  // (tint/gramática/roughness por distrito e perímetro, transição
+  // ondulada): mesmo onBeforeCompile, zero textura/draw/tri novo.
+  // CIGKV = A1; Priadus = A2 (padrão A1, SSOT PRIADUS_SECTOR_GROUND);
+  // os outros mundos têm cobertura modelada própria.
   if (biome === 'CIGKV') applySectorGround(mat, { strength: .13, roughAmount: .1 });
+  if (biome === 'Priadus') applyPriadusSectorGround(mat, { strength: .13, roughAmount: .1 });
   return mat;
 }
 

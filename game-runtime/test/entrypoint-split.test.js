@@ -21,7 +21,8 @@ test('entrypoint 3D usa bootstrap leve e runtime assíncrono', async () => {
   assert.match(bootstrap, /import\(['"]\.\/main3d\.js['"]\)/);
   assert.match(bootstrap, /styles3d\.css/);
   assert.match(bootstrap, /__KhaaosRuntimeLoad/);
-  assert.match(bootstrap, /async:start/);
+  assert.match(bootstrap, /state:\s*'scheduled'/);
+  assert.match(bootstrap, /kr:runtime-import-start/);
   assert.match(bootstrap, /failed:webgl/);
   assert.doesNotMatch(main, /import ['"]\.\/styles3d\.css['"]/);
   assert.match(viteConfig, /function manualChunks\(id, \{ getModuleInfo \}\)/);

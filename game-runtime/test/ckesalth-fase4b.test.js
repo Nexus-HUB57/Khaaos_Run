@@ -32,7 +32,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { buildScene, lightingProfile } from '../src/game3d/world3d.js';
+import { buildScene, lightingProfile, atmosphereProfile } from '../src/game3d/world3d.js';
 import { SCENARIOS, resolveScenario } from '../src/game3d/scenarios.js';
 import { getWorldLayout } from '../src/game3d/sim3d.js';
 import { districtDressing } from '../src/game3d/districts3d.js';
@@ -73,7 +73,9 @@ test('Fase 4b · sol de MEIO-DIA: alto e branco, não sol baixo laranja', () => 
   // cena construída usa o sol alto (luz direcional + domo do céu)
   const { scene, sun } = buildScene(SEED, 'Ckesalth', null, 'high');
   assert.ok(sun.position.y > 200, `sol direcional alto (y=${sun.position.y.toFixed(0)})`);
-  assert.equal(scene.userData.lighting.sunColor, '#ffe0b8', 'sol branco de meio-dia no perfil');
+  assert.equal(scene.userData.lighting.sunColor, '#fff8ed', 'sol branco de meio-dia no perfil');
+  assert.deepEqual(c.sky, { top: '#92b0ba', mid: '#d9cfb6', horizon: '#f0dfb6' }, 'céu claro de deserto, não gradiente de entardecer');
+  assert.equal(c.fogColor, '#b6a17d', 'névoa de calor clara, fumaça escura é localizada no hazard');
   // o dia claro do CIGKV (opção A, travada pelo Lucas) NÃO muda
   assert.equal(SCENARIOS.CIGKV.groundTint, '#8a6f4d', 'CIGKV segue terra/lama');
   assert.equal(SCENARIOS.CIGKV.fogColor, '#d8af82', 'CIGKV névoa dourada de fim de tarde (Lucas 2026-12-16)');
@@ -85,9 +87,13 @@ test('Fase 4b · sol de MEIO-DIA: alto e branco, não sol baixo laranja', () => 
 
 test('Fase 4b · perfil de luz: sol branco de meio-dia, exposição alta', () => {
   const lp = lightingProfile('Ckesalth');
-  assert.equal(lp.sunColor, '#ffe0b8', 'sol branco, não laranja #ffb27a');
+  assert.equal(lp.sunColor, '#fff8ed', 'sol branco, não laranja #ffb27a');
   assert.equal(lp.sunIntensity, 2.45, 'sol duro de deserto');
+  assert.equal(lp.hemiSky, '#d9ded9', 'fill de céu neutro claro, não castanho/crepúsculo');
+  assert.equal(lp.fillColor, '#bca47d', 'sombras recebem rebatida de areia quente');
   assert.equal(lp.exposure, 1.28, 'exposição alta (P1.4: meio-dia)');
+  assert.equal(atmosphereProfile('Ckesalth').sunHaloColor, '#fff0d2', 'halo solar claro e discreto');
+  assert.equal(atmosphereProfile('Ckesalth').sunHaloStrength, .78, 'o halo não substitui o brilho do fogo como assinatura');
   assert.notEqual(lp.sunColor, '#ffb27a', 'o sol laranja de sol baixo saiu');
   // os 5 mundos mantêm perfil próprio e o sol continua distinto por mundo
   const suns = new Set(['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea'].map((id) => lightingProfile(id).sunColor));

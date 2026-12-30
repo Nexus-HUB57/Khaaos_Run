@@ -42,6 +42,15 @@ export const PACKBAG_QG_ITEMS = Object.freeze({
 export const PACKBAG_QG_WEAPONS = Object.freeze({
   pistola: 'g19', rifle: 'm4', escopeta: 'shotgun', faca: 'faca', kravmaga: 'kravmaga',
 });
+// Armas pilhadas fora do Arsenal do QG (Lucas, 2026-12-29: tudo que
+// pilhar continua comigo até o GAME OVER) — nome/figura por família.
+export const PACKBAG_WEAPON_NAMES = Object.freeze({
+  g19: 'Pistola 9MM', m4: 'Fuzil de Assalto M4', ar47: 'Fuzil de Assalto AR-47',
+  mp5: 'Submetralhadora MP5', barrett: 'Barrett MRAD MK22',
+  pulse: 'Rifle de Pulso General', shotgun: 'Shotgun Breach SG-12',
+  lmg: 'LMG Skeetw MG-6', sucata: 'Lança de Sucata',
+});
+const PACKBAG_WEAPON_ARSENAL_ID = Object.freeze({ g19: 'pistola', m4: 'rifle', shotgun: 'escopeta' });
 // Mesma figura escolhida na War'I (Lucas 2026-12-27): Packbag não é lista
 // de nomes — cada produto é reconhecido pela imagem oficial do Arsenal.
 export const PACKBAG_QG_IMAGES = Object.freeze({
@@ -56,6 +65,9 @@ export const PACKBAG_QG_IMAGES = Object.freeze({
   muro: 'assets/qg-wari/item-muro.webp', gloo: 'assets/qg-wari/item-muro.webp', 'mascara-gas': 'assets/qg-wari/item-mascara-gas.webp',
   municoes: 'assets/qg-wari/item-carregador.webp',
   colete: 'assets/qg-wari/item-colete.webp', capacete: 'assets/qg-wari/item-capacete.webp',
+  ar47: 'assets/qg-wari/item-rifle.webp', mp5: 'assets/qg-wari/item-rifle.webp',
+  barrett: 'assets/qg-wari/item-rifle.webp', pulse: 'assets/qg-wari/item-rifle.webp',
+  lmg: 'assets/qg-wari/item-rifle.webp', sucata: 'assets/qg-wari/item-faca.webp',
   luva: 'assets/qg-wari/item-luva.webp', joelheira: 'assets/qg-wari/item-joelheira.webp', coturno: 'assets/qg-wari/item-coturno.webp',
 });
 export const PACKBAG_HOLSTER = Object.freeze([
@@ -94,6 +106,41 @@ export function packbagQgSelection(raw) {
   return [...byId.values()];
 }
 export function packbagQgLoadout(raw) { return packbagQgSelection(raw); }
+// Segmento superior AO VIVO: seleção do QG + pilhagem que está nos slots
+// e no inventário agora (arma pilhada fora do Arsenal aparece também).
+// Sem jogador (boot), cai na seleção do QG. Teto de 5 espaços mantido.
+export function packbagLiveItems(raw, player) {
+  const items = packbagQgSelection(raw).map((item) => ({ ...item }));
+  if (!player) return items;
+  const byWeapon = new Map(items
+    .filter((item) => PACKBAG_QG_WEAPONS[item.id])
+    .map((item) => [PACKBAG_QG_WEAPONS[item.id], item]));
+  for (const slot of [1, 2, 4]) {
+    const weaponId = player.slots?.[slot];
+    if (!weaponId || weaponId === 'faca' || weaponId === 'kravmaga') continue;
+    if (byWeapon.has(weaponId)) continue;
+    const id = PACKBAG_WEAPON_ARSENAL_ID[weaponId] ?? weaponId;
+    const existing = items.find((item) => item.id === id);
+    if (existing) { byWeapon.set(weaponId, existing); continue; }
+    if (items.length >= PACKBAG_QG_SPACES) {
+      // Grade cheia: a arma pilhada em mão ocupa o lugar da seleção que
+      // não está mais nos slots — nada some da tela sem estar no corpo.
+      const stale = items.findIndex((item) => PACKBAG_QG_WEAPONS[item.id]
+        && !Object.values(player.slots ?? {}).includes(PACKBAG_QG_WEAPONS[item.id]));
+      if (stale < 0) continue;
+      items.splice(stale, 1);
+    }
+    const entry = { id, name: PACKBAG_WEAPON_NAMES[weaponId] ?? weaponId, qty: 1, looted: true };
+    items.push(entry); byWeapon.set(weaponId, entry);
+  }
+  for (const [id, qty] of [['granada', player.inventory?.frag], ['mina', player.inventory?.mine]]) {
+    if (!(qty > 0) || items.some((item) => item.id === id)) continue;
+    if (items.length < PACKBAG_QG_SPACES) {
+      items.push({ id, name: PACKBAG_QG_ITEMS[id], qty, looted: true });
+    }
+  }
+  return items.slice(0, PACKBAG_QG_SPACES);
+}
 export function packbagQgLines(raw) {
   const items = packbagQgSelection(raw);
   const lines = items.map((i) => (i.qty > 1 ? `${i.name} ×${i.qty}` : i.name));
@@ -1276,8 +1323,8 @@ export class HUD {
     let raw = null;
     try { raw = JSON.parse(globalThis.localStorage?.getItem(PACKBAG_QG_KEY) || 'null'); } catch { raw = null; }
     const view = packbagQgLines(raw);
-    const items = packbagQgSelection(raw);
     const player = this.sim?.player;
+    const items = packbagLiveItems(raw, player);
     const equipped = player?.weapon;
     // Lucas 2026-12-27: dois segmentos, tudo em figuras, sem escrita e
     // sem ícones. Cima: armamentos/explosivos nos 5 espaços. Baixo:
@@ -1287,7 +1334,7 @@ export class HUD {
     const figure = (itemId) => `<img class="packbag-qg-img" src="${PACKBAG_QG_IMAGES[itemId]}" alt="" aria-hidden="true" loading="eager" decoding="async">`;
     const qtyBadge = (qty, always = false) => (always || qty > 0 ? `<b class="packbag-qg-qty">×${Math.max(0, qty || 0)}</b>` : '');
     const weaponBtn = (itemId, name, qty = 1, extra = '') => {
-      const weaponId = PACKBAG_QG_WEAPONS[itemId];
+      const weaponId = PACKBAG_QG_WEAPONS[itemId] ?? itemId;
       const on = equipped === weaponId;
       return `<button type="button" class="packbag-qg-item weapon${extra}${on ? ' equipped' : ''}" data-packbag-weapon="${weaponId}" data-packbag-item="${itemId}" aria-pressed="${on}" aria-label="${on ? 'Equipada' : 'Equipar'} ${name}">${figure(itemId)}${qty > 1 ? qtyBadge(qty) : ''}</button>`;
     };
@@ -1296,7 +1343,7 @@ export class HUD {
     for (let i = 0; i < view.spaces; i += 1) {
       const item = items[i];
       if (!item) { rows.push('<div class="packbag-qg-item empty" aria-hidden="true"></div>'); continue; }
-      if (PACKBAG_QG_WEAPONS[item.id]) rows.push(weaponBtn(item.id, item.name, item.qty));
+      if (PACKBAG_QG_WEAPONS[item.id] || PACKBAG_WEAPON_NAMES[item.id]) rows.push(weaponBtn(item.id, item.name, item.qty));
       else if (item.id === 'mina') {
         // Mina: número restante + estado quando há mina do jogador no chão
         // (armando/armada) — figura estática era o defeito (Lucas 2026-12-28).
