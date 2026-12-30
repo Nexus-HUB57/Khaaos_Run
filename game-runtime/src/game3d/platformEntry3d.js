@@ -1566,7 +1566,19 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   // atual, sem reiniciar a cena. Correção de veredito G100 (Lucas,
   // 2026-12-29 23:16): reiniciar do zero virava relay — primeira cena
   // sem som, depois a mesma cena retornava com som.
+  // Correção 2026-12-30 17:23 (Lucas, G100): rodar mudo e desmutar no
+  // ponto atual comia a primeira fala do Marechal; o som só surgia no
+  // alerta da recompensa. Agora, bloqueado sem toque, o filme SEGURA
+  // no quadro inicial e o primeiro toque toca do início, com som
+  // desde a primeira fala, cena única sem relay/delay. O relógio de
+  // 15 s só arma quando o filme realmente toca.
   let openingSoundBlocked = false;
+  let openingClockArmed = false;
+  const armOpeningClockOnce = () => {
+    if (openingClockArmed) return;
+    openingClockArmed = true;
+    armOpeningTimer();
+  };
   const playOpeningWithSound = () => {
     if (!openingFilm) return Promise.resolve(false);
     openingFilm.muted = false;
@@ -1580,12 +1592,15 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     if (root.dataset.openingMotion === 'static') {
       try { openingFilm.pause(); } catch { /* pôster fica */ }
       syncOpeningBackdrop('pause');
+      armOpeningClockOnce();
     } else {
       playOpeningWithSound().then((played) => {
-        if (played || root.dataset.step !== 'opening') return;
-        openingFilm.muted = true;
-        syncOpeningBackdrop('play');
-        try { openingFilm.play()?.catch?.(() => {}); } catch { /* pôster fica, skip segue */ }
+        if (root.dataset.step !== 'opening') return;
+        if (played) { armOpeningClockOnce(); return; }
+        // Bloqueado sem toque: segura no início, sem filme mudo
+        // correndo e perdendo a primeira fala do Marechal.
+        try { openingFilm.pause(); openingFilm.currentTime = 0; } catch { /* quadro inicial fica */ }
+        syncOpeningBackdrop('pause');
         openingSoundBlocked = true;
       });
     }
@@ -1628,10 +1643,11 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     openingFilm.volume = 1;
     syncOpeningBackdrop('play');
     try {
-      Promise.resolve(openingFilm.play()).catch(() => { openingSoundBlocked = true; });
+      Promise.resolve(openingFilm.play())
+        .then(() => armOpeningClockOnce())
+        .catch(() => { openingSoundBlocked = true; });
     } catch { openingSoundBlocked = true; }
   });
-  armOpeningTimer();
   $('#openingSkip').addEventListener('click', skipOpening);
 
   // 2) Congela neon → cadastro.
