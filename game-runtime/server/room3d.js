@@ -624,16 +624,6 @@ export class MatchRoom3D {
         this.lastWagonArrived = -1;
         for (const h of this.humans.values()) { h.trainOnboard = true; h.zuBelt = false; h.zuGasMask = false; }
         for (const b of this.bots) b.trainOnboard = true;
-        // Lucas, 2026-12-30 17:23 BRT (CIGKV): humano nasce no slot
-        // exato da estação de desembarque (paridade com sim3d) — sem
-        // vagão visual e sem teletransporte no desembarque.
-        if (this.scenario.id === 'CIGKV') {
-          for (const h of this.humans.values()) {
-            const slot = platformSlotPose(this.trainRoutePts, h.wagon ?? 0, h.zuSeat ?? 0, 0);
-            h.x = slot.x; h.z = slot.z; h.y = slot.y; h.yaw = slot.yaw; h.pitch = 0;
-            h.stationStart = true;
-          }
-        }
         this.zuOccurrencePlan = createZuOccurrencePlan({ seed: this.seed, worldId: this.scenario.id, vehicle: 'train', arrivalAtMs: ZU_TRAIN.ARRIVAL_MS });
         this.zuEvent = eventForZuOccurrence(this.zuOccurrencePlan);
         this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
