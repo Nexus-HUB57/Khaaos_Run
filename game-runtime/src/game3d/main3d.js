@@ -2137,7 +2137,11 @@ export class Game3D {
       if (mesh.userData.spawnT < 1) {
         mesh.userData.spawnT = Math.min(1, (mesh.userData.spawnT ?? 0) + dt * 4.5);
         const k = mesh.userData.spawnT;
-        mesh.scale.y = .12 + .88 * (1 - Math.pow(1 - k, 3)); // ease-out
+        const eased = 1 - Math.pow(1 - k, 3); // ease-out
+        // Muro de sacos: fiadas assentam via setDeploy (sem esticar a pilha);
+        // fallback de escala só p/ mesh antiga sem o gancho.
+        if (mesh.userData.setDeploy) mesh.userData.setDeploy(eased);
+        else mesh.scale.y = .12 + .88 * eased;
       }
       mesh.userData.updateHp?.(Math.max(0, Math.min(1, (w.hp ?? 0) / 220)));
     }
@@ -3603,7 +3607,7 @@ export class Game3D {
           break;
         }
         case 'glooDown': {
-          this.hud.feed('ARSENAL', e.destroyed ? 'Gloo Wall destruída.' : 'Gloo Wall dissolvida.');
+          this.hud.feed('ARSENAL', e.destroyed ? 'Muro de Proteção destruído.' : 'Muro de Proteção desmontado.');
           // Fase 21 — cacos de gelo onde a parede estava (cache de posições;
           // o evento não traz x/z). Só quando DESTRUÍDA: dissolver não raspa o chão.
           const wp = this.wallPositions.get(e.id);

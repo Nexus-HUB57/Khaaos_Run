@@ -28,9 +28,10 @@ cima — a taxa do mundo é a taxa).
   25%→metade).
 - **Cantil/ração selecionados na Warbag/Packbag estabilizam** o vital
   correspondente: enquanto o cantil está selecionado, a sede não drena;
-  enquanto a ração está selecionada, a fome não drena. A seleção é uma por
-  vez (mesma gramática da arma) — trocar a seleção estabiliza o outro vital
-  e o anterior volta a drenar na taxa do mundo.
+  enquanto a ração está selecionada, a fome não drena. Errata Lucas
+  2026-12-29: **cantil e ração ficam selecionados ao mesmo tempo** (os dois
+  amarelos na Packbag, sede+fome estabilizadas) — selecionar um não
+  desseleciona o outro. Só a arma segue uma por vez.
 
 ## Limites nomeados
 

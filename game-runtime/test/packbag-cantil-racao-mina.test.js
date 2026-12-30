@@ -17,11 +17,11 @@ test('cantil e ração: selecionam mesmo cheios e restauram quando baixos', () =
 
   // Cheio: toque NÃO é morto — seleciona, feedback selected/full, true.
   assert.equal(sim.usePackbagItem('agua'), true, 'cantil cheio seleciona');
-  assert.equal(p.packbagSelected, 'agua');
+  assert.deepEqual(p.packbagSelected, ['agua']);
   let ev = sim.consumeEvents().find((e) => e.type === 'packbagUse' && e.item === 'agua');
   assert.ok(ev?.selected && ev.full, 'evento packbagUse selected/full');
   assert.equal(sim.usePackbagItem('racao'), true, 'ração cheia seleciona');
-  assert.equal(p.packbagSelected, 'racao');
+  assert.deepEqual(p.packbagSelected, ['agua', 'racao'], 'os dois selecionados juntos (Lucas 2026-12-29)');
   ev = sim.consumeEvents().find((e) => e.type === 'packbagUse' && e.item === 'racao');
   assert.ok(ev?.selected && ev.full, 'evento packbagUse selected/full');
 
@@ -29,11 +29,11 @@ test('cantil e ração: selecionam mesmo cheios e restauram quando baixos', () =
   p.hunger = 40; p.eatCd = 0;
   assert.equal(sim.usePackbagItem('racao'), true);
   assert.ok(p.hunger > 40, `ração restaura fome (${p.hunger})`);
-  assert.equal(p.packbagSelected, 'racao');
+  assert.deepEqual(p.packbagSelected, ['agua', 'racao']);
   p.thirst = 40; p.drinkCd = 0;
   assert.equal(sim.usePackbagItem('agua'), true);
   assert.ok(p.thirst > 40, `cantil restaura sede (${p.thirst})`);
-  assert.equal(p.packbagSelected, 'agua');
+  assert.deepEqual(p.packbagSelected, ['agua', 'racao']);
   assert.equal(p.inventory.food, 0); assert.equal(p.inventory.water, 0);
 });
 
@@ -109,7 +109,7 @@ test('HUD Packbag: cantil selecionado e mina armada ganham borda/aria-pressed', 
   h.flashlightOn = false;
   h.sim = {
     player: {
-      id: 'player', weapon: 'g19', packbagSelected: 'agua', ammoMag: 15,
+      id: 'player', weapon: 'g19', packbagSelected: ['agua', 'racao'], ammoMag: 15,
       inventory: { mine: 1, frag: 0, ammo: {}, medkit: 1, bandage: 1, adrenaline: 1, gloo: 1 },
       gear: { vest: 1, helmet: 1 }, defenseEquipped: { colete: true, capacete: true },
       gasMaskEquipped: false,
@@ -120,8 +120,8 @@ test('HUD Packbag: cantil selecionado e mina armada ganham borda/aria-pressed', 
   const coldre = els['#packbagColdreItems'].innerHTML;
   assert.match(coldre, /equipped" data-packbag-use="agua"[^>]*aria-pressed="true"/,
     'cantil selecionado com borda equipped + aria-pressed');
-  assert.match(coldre, /data-packbag-use="racao"[^>]*aria-pressed="false"/,
-    'ração não selecionada sem borda');
+  assert.match(coldre, /equipped" data-packbag-use="racao"[^>]*aria-pressed="true"/,
+    'ração selecionada JUNTO do cantil, os dois amarelos');
   const spaces = els['#packbagQgItems'].innerHTML;
   assert.match(spaces, /equipped" data-packbag-use="mina"[^>]*aria-pressed="true"/,
     'mina armada do jogador com estado na figura');

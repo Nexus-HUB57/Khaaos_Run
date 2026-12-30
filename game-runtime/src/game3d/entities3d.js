@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import {
-  camoMaterial, contactShadowTexture, faceTexture, goggleMaterial, skinMaterial,
+  camoMaterial, contactShadowTexture, faceTexture, goggleMaterial, sandbagMaterial, skinMaterial,
 } from './textures3d.js';
 import { applyMicroDetail, buildMicroDetailMaps } from './materials3d.js';
 import { RARITIES } from '../shared/weapons.js';
@@ -1684,15 +1684,22 @@ export function createLootMesh(item) {
   g.add(pad);
   if (item.kind === 'frag' || item.kind === 'gloo') {
     const frag = item.kind === 'frag';
-    const mesh = frag
-      ? new THREE.Mesh(new THREE.SphereGeometry(.18, 10, 8), M('#3a4436', { rough: .5, metal: .6, extra: { emissive: '#ff6b2c', emissiveIntensity: .25 } }))
-      : box(.5, .36, .1, M('#9fb8c6', { rough: .4, metal: .2, extra: { emissive: '#42d9de', emissiveIntensity: .3 } }));
-    mesh.position.y = frag ? .2 : .3;
-    mesh.castShadow = true;
-    g.add(mesh);
+    if (frag) {
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(.18, 10, 8),
+        M('#3a4436', { rough: .5, metal: .6, extra: { emissive: '#ff6b2c', emissiveIntensity: .25 } }));
+      mesh.position.y = .2;
+      mesh.castShadow = true;
+      g.add(mesh);
+    } else {
+      // Muro de Proteção no chão = mini pilha de sacos de areia (mesma
+      // leitura do ícone item-muro.webp e do muro deployado, sem gelo/neon).
+      const pile = createSandbagPile();
+      g.add(pile);
+      g.userData.sandbagCount = pile.count;
+    }
     const beam = new THREE.Mesh(
       new THREE.CylinderGeometry(.03, .05, 1.8, 6, 1, true),
-      new THREE.MeshBasicMaterial({ color: frag ? '#ff6b2c' : '#42d9de', transparent: true, opacity: .35, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: frag ? '#ff6b2c' : '#b3a76f', transparent: true, opacity: .35, depthWrite: false })
     );
     beam.position.y = .9;
     g.add(beam);
@@ -1816,30 +1823,217 @@ export function createFragMesh() {
   return g;
 }
 
-// ---------- Fase 4 — Gloo Wall ----------
+// ---------- Muro de Proteção — pilha de sacos de areia ----------
+// Cânone = imagem da Packbag (item-muro.webp), veredito Lucas 2026-12-29:
+// "se o muro de areia puder ser igual o da imagem da Packbag... melhor rs...
+// esse murinho Roblox não dá". A imagem NÃO é tijolinho: são sacos GRANDES
+// e gordos (4 por fiada), pana oliva escura, barriga estufada, topo
+// afundado pelo peso, pontas amarradas pinçadas, costura e rugas — pilha
+// assentada e irregular, não grade. Envelope x[-2,2] y[0,3] (colisor
+// intocado); a barriga vaza z[-0.38,0.38] como na imagem (saco estufa pra
+// fora da fiada). 1 InstancedMesh (1 draw), 24 sacos em 6 fiadas sobrepostas.
+const GLOO_W = 4, GLOO_H = 3, GLOO_D = .76; // espessura visual da pilha (barriga+rotação)
+const SANDBAG = { w: 1.16, h: .64, d: .6, rows: 6, pitch: .5 };
+// Multiplicadores oliva escuro sobre o mapa da pana (instanceColor
+// multiplica mapa×cor×vertexColor: tons <1 afundam pro oliva da imagem,
+// variação quente/fria entre sacos como na pilha fotografada).
+const SANDBAG_TONES = [
+  [.72, .78, .52], [.66, .72, .48], [.80, .84, .58],   // oliva escuro
+  [.88, .86, .60], [.76, .80, .54], [.94, .90, .66],   // oliva gasto
+];
+const SANDBAG_TINT = [.92, .94, .84]; // tint do clone (updateHp escurece)
+// Hash determinístico 0..1 (mesma pilha em todo cliente/reload, sem rng global)
+const sandbagHash = (n) => { // splitmix32: descorrelaciona salts vizinhos
+  let x = (n + 0x9e3779b9) >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 0x21f0aaad); x ^= x >>> 15;
+  x = Math.imul(x, 0x735a2d97); x ^= x >>> 15;
+  return (x >>> 0) / 4294967296;
+};
+// Saco esculpido, não almofada de caixa: RoundedBox de raio largo deformado
+// por vértice — barriga estufa frente/trás, topo afunda no meio (peso da
+// fiada de cima), base achata no assentamento, pontas pinçam (boca amarrada)
+// com sulco de costura antes da ponta, rugas determinísticas quebram a
+// superfície lisa. VertexColor carrega o sombreado da imagem: topo claro,
+// barriga média, embaixo e costura escuros, sujeira em manchas.
+function buildSandbagGeometry() {
+  // Esfera deformada (não caixa): frente domada de saco cheio, pontas
+  // pinçadas de boca amarrada, topo afundado, base assentada.
+  const g = new THREE.SphereGeometry(.5, 22, 16);
+  const pos = g.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let i = 0; i < pos.count; i++) {
+    const ux = pos.getX(i) * 2, uy = pos.getY(i) * 2, uz = pos.getZ(i) * 2; // -1..1
+    const ax = Math.abs(ux);
+    // superelipse: miolo cheio e topo/base achatados de assentamento
+    // (esfera pura lia limão com vão entre fiadas)
+    const full = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e);
+    let x = full(ux, .88) * SANDBAG.w / 2;
+    let y = full(uy, .62) * SANDBAG.h / 2;
+    let z = full(uz, .78) * SANDBAG.d / 2;
+    // pontas pinçadas: murcham rumo à boca amarrada, com orelhinha no fim
+    const pinch = smooth(.35, 1, ax);
+    y *= 1 - .3 * pinch;
+    z *= 1 - .38 * pinch;
+    x += Math.sign(ux) * .035 * smooth(.8, 1, ax); // orelha da amarração
+    // topo afundado no meio (peso da fiada de cima) + base achatada
+    if (uy > 0) y -= .055 * Math.max(0, 1 - ux * ux) * uy;
+    if (uy < -.45) y = Math.max(y, -SANDBAG.h / 2 + .02 * (1 - ax) + .012 * Math.abs(uz));
+    // sulco da costura antes da ponta
+    const seam = Math.exp(-(((ax - .78) / .06) ** 2));
+    z *= 1 - .2 * seam * Math.abs(uz);
+    y *= 1 - .1 * seam;
+    // rugas determinísticas, mais fortes perto das pontas
+    const wrinkle = Math.sin(ux * 15 + uy * 7) * Math.sin(uy * 11 - ux * 5)
+      + .6 * Math.sin(ux * 27 - uz * 8);
+    const wAmp = .005 + .013 * pinch;
+    z += Math.sign(z || 1) * wrinkle * wAmp * Math.abs(uz);
+    y += wrinkle * wAmp * .6 * Math.abs(uy);
+    pos.setXYZ(i, x, y, z);
+    // sombreado da pana: luz no topo/barriga, sombra embaixo/costura/ponta
+    const dirt = .9 + .1 * Math.sin(ux * 9.1 + uy * 5.3) * Math.sin(uz * 7.7 - ux * 3.9);
+    let lum = (.62 + .5 * smooth(-1, 1, uy)) * dirt;
+    lum *= 1 - .4 * seam * Math.abs(uz);
+    lum *= 1 - .2 * pinch;
+    lum *= .9 + .12 * Math.max(0, 1 - ux * ux) * Math.abs(uz);
+    colors[i * 3] = lum; colors[i * 3 + 1] = lum * .99; colors[i * 3 + 2] = lum * .9;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  g.computeVertexNormals();
+  return g;
+}
+const sandbagGeo = () => geo('sandbag-sculpted-v3', buildSandbagGeometry);
+let _lootSandbagMat = null;
+function sandbagWallMaterial() {
+  // Clone do material canônico da pana: updateHp escurece ESTE muro sem
+  // tingir os sacos dos interiores (memo compartilhado intocado).
+  const mat = sandbagMaterial().clone();
+  mat.color.setRGB(...SANDBAG_TINT);
+  mat.vertexColors = true; // sombreado esculpido do saco
+  mat.roughness = .98;
+  mat.emissive?.setRGB(0, 0, 0);
+  if ('emissiveIntensity' in mat) mat.emissiveIntensity = 0;
+  return mat;
+}
+// Mini pilha do loot = a imagem em miniatura: 3 fiadas de sacos gordos
+// (4+3+2 desencontrados), mesma geometria/material do muro deployado.
+function createSandbagPile() {
+  _lootSandbagMat ??= sandbagWallMaterial();
+  const spots = [
+    [-.48, 0, .02], [-.16, 0, -.02], [.16, 0, .01], [.48, 0, -.01],
+    [-.32, 1, -.01], [0, 1, .02], [.32, 1, 0],
+    [-.16, 2, .01], [.16, 2, -.02],
+  ];
+  const im = new THREE.InstancedMesh(sandbagGeo(), _lootSandbagMat, spots.length);
+  im.name = 'lootSandbags';
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  const pos = new THREE.Vector3(), scl = new THREE.Vector3(.27, .27, .3), col = new THREE.Color();
+  spots.forEach(([x, row, z], i) => {
+    e.set((sandbagHash(i * 3 + 1) - .5) * .08, (sandbagHash(i * 3 + 2) - .5) * .22, (sandbagHash(i * 3 + 3) - .5) * .08);
+    q.setFromEuler(e);
+    pos.set(x, .03 + SANDBAG.h * .27 / 2 + row * .15, z);
+    m4.compose(pos, q, scl);
+    im.setMatrixAt(i, m4);
+    const t = SANDBAG_TONES[i % SANDBAG_TONES.length];
+    im.setColorAt(i, col.setRGB(t[0], t[1], t[2]));
+  });
+  im.instanceMatrix.needsUpdate = true;
+  if (im.instanceColor) im.instanceColor.needsUpdate = true;
+  im.castShadow = true; im.receiveShadow = true;
+  im.frustumCulled = false;
+  return im;
+}
+
 export function createGlooMesh() {
   const g = new THREE.Group();
-  const panel = new THREE.MeshStandardMaterial({ color: '#9fb8c6', roughness: .4, metalness: .15, emissive: '#2a4a58', emissiveIntensity: .35 });
-  const wall = box(GLOO_W, GLOO_H, GLOO_D, panel, 0, GLOO_H / 2, 0);
-  // Fase 26 — rim "Fresnel" barato: casca BackSide aditiva levemente maior —
-  // reforça o VOLUME translúcido do gelo nas bordas sem custo de shader custom.
-  const shell = new THREE.Mesh(
-    new THREE.BoxGeometry(GLOO_W * 1.06, GLOO_H * 1.02, GLOO_D * 1.06),
-    new THREE.MeshBasicMaterial({ color: '#bfe6f2', transparent: true, opacity: .16, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false })
-  );
-  shell.position.y = GLOO_H / 2;
-  g.add(shell);
-  const seam = M('#5f7684', { metal: .4, rough: .5 });
-  for (let i = 1; i <= 3; i++) {
-    g.add(box(.06, GLOO_H * .96, GLOO_D * 1.12, seam, -GLOO_W / 2 + (i * GLOO_W) / 4, GLOO_H / 2, 0));
+  g.name = 'muroProtecao';
+  // Layout da imagem: 4 sacos gordos por fiada, desencontro sutil
+  // alternado (fiada ímpar desloca ~1/8 de saco e as pontas encolhem um
+  // fio p/ fechar no envelope) — pilha assentada, não grade de tijolo.
+  const bags = [];
+  for (let row = 0; row < SANDBAG.rows; row++) {
+    const y = .32 + row * SANDBAG.pitch; // fiadas sobrepostas, sem vão
+    const shift = row % 2 === 0 ? 0 : .13;
+    const cells = [-1.5, -.5, .5, 1.5].map((x, ci) => ({
+      x: x + shift,
+      sx: row % 2 === 1 && (ci === 0 || ci === 3) ? .9 : 1,
+    }));
+    cells.forEach((cell, colIdx) => {
+      const i = bags.length;
+      const j = (salt) => sandbagHash(i * 7 + salt) - .5;
+      // Jitter orgânico pequeno (saco nunca assenta milimétrico) + clamp
+      // conservador ao envelope do colisor, já contando a rotação.
+      const rx = j(1) * .1, ry = j(2) * .2, rz = j(3) * .14;
+      const sx = cell.sx * (1 + j(4) * .09), sy = 1 + j(5) * .13, sz = 1 + j(6) * .14;
+      const hw = (SANDBAG.w / 2 + .04) * sx, hh = SANDBAG.h * .47 * sy, hd = SANDBAG.d * sz / 2; // hh = extensão real (topo afundado)
+      const ex = hw * Math.abs(Math.cos(ry) * Math.cos(rz)) + hh * Math.abs(Math.sin(rz)) + hd * Math.abs(Math.sin(ry));
+      const ey = hh * Math.abs(Math.cos(rx) * Math.cos(rz)) + hw * Math.abs(Math.sin(rz)) + hd * Math.abs(Math.sin(rx));
+      const ez = hd * Math.abs(Math.cos(rx) * Math.cos(ry)) + hw * Math.abs(Math.sin(ry)) + hh * Math.abs(Math.sin(rx));
+      // margem p/ a composição Euler XYZ real nunca furar o envelope
+      const mx = ex * 1.03 + .0015, my = ey * 1.03 + .0015, mz = ez * 1.03 + .0015;
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      bags.push({
+        row, colIdx, cols: cells.length,
+        pos: new THREE.Vector3(
+          clamp(cell.x + j(7) * .08, -GLOO_W / 2 + mx, GLOO_W / 2 - mx),
+          clamp(y + j(0) * .05, my, GLOO_H - my),
+          clamp(j(8) * .1, -GLOO_D / 2 + mz, GLOO_D / 2 - mz),
+        ),
+        euler: new THREE.Euler(rx, ry, rz),
+        scale: new THREE.Vector3(sx, sy, sz),
+        halfY: my,
+      });
+    });
   }
-  const edge = new THREE.MeshStandardMaterial({ color: '#c8ff3d', emissive: '#c8ff3d', emissiveIntensity: .8, roughness: .4 });
-  g.add(box(GLOO_W * 1.01, .07, GLOO_D * 1.3, edge, 0, GLOO_H + .04, 0));
-  g.add(wall);
+
+  const mat = sandbagWallMaterial();
+  const im = new THREE.InstancedMesh(sandbagGeo(), mat, bags.length);
+  im.name = 'muroSacosAreia';
+  im.castShadow = true; im.receiveShadow = true;
+  im.frustumCulled = false; // gameplay: nunca some por culling de instância
+  const col = new THREE.Color();
+  bags.forEach((bag, i) => {
+    const t = SANDBAG_TONES[Math.floor(sandbagHash(i * 11 + 5) * SANDBAG_TONES.length) % SANDBAG_TONES.length];
+    const lum = .92 + sandbagHash(i * 13 + 9) * .13;
+    im.setColorAt(i, col.setRGB(t[0] * lum, t[1] * lum, t[2] * lum));
+  });
+  if (im.instanceColor) im.instanceColor.needsUpdate = true;
+  g.add(im);
+
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
+  const pos = new THREE.Vector3(), scl = new THREE.Vector3();
+  // Deploy: fiadas sobem assentando (count revela de baixo p/ cima; a fiada
+  // da frente cresce e desce os últimos cm). k=1 = pilha final exata.
+  const setDeploy = (k) => {
+    const kk = Math.max(0, Math.min(1, Number.isFinite(k) ? k : 1));
+    let visible = 0;
+    bags.forEach((bag, i) => {
+      const start = (bag.row / SANDBAG.rows) * .86 + (bag.colIdx / bag.cols) * .05;
+      const p = Math.max(0, Math.min(1, (kk - start) / .09));
+      if (p > 0) visible = i + 1;
+      const grow = .55 + .45 * (1 - Math.pow(1 - p, 3));
+      scl.copy(bag.scale).multiplyScalar(Math.max(p, 1e-4) < 1 ? grow : 1);
+      pos.copy(bag.pos);
+      pos.y = Math.min(bag.pos.y + (1 - p) * .07, GLOO_H - bag.halfY * scl.y / bag.scale.y);
+      q.setFromEuler(bag.euler);
+      m4.compose(pos, q, scl);
+      im.setMatrixAt(i, m4);
+    });
+    im.count = kk >= 1 ? bags.length : visible;
+    im.instanceMatrix.needsUpdate = true;
+    g.userData.deployK = kk;
+  };
+  setDeploy(1);
+  g.userData.sandbags = im;
+  g.userData.bagCount = bags.length;
+  g.userData.rows = SANDBAG.rows;
+  g.userData.setDeploy = setDeploy;
+  // Dano lê como pana suja/rasgada escurecendo — sem emissive, sem neon.
   g.userData.updateHp = (frac) => {
-    panel.emissiveIntensity = .12 + frac * .3;
-    edge.emissiveIntensity = frac > .35 ? .8 : (frac > .15 ? .45 : .15);
+    const f = Math.max(0, Math.min(1, Number.isFinite(frac) ? frac : 1));
+    const dark = .42 + .58 * f;
+    mat.color.setRGB(SANDBAG_TINT[0] * dark, SANDBAG_TINT[1] * dark, SANDBAG_TINT[2] * dark);
+    mat.roughness = .96 - .1 * (1 - f);
   };
   return g;
 }
-const GLOO_W = 4, GLOO_H = 3, GLOO_D = .4;

@@ -6,7 +6,9 @@
 // 7 segundos depois 'O Ponto de Resgate está marcado com KR no Mapa'".
 // Botões estavam infantilizados (emoji misturado, "meio Roblox demais"):
 // família única de ícones SVG originais (silhueta cheia, leitura em 1 s,
-// sem copiar asset externo), tiro de fogo aprovado mantido.
+// sem copiar asset externo). O 🔥 do tiro, exceção aprovada até
+// 2026-12-29, saiu também (Lucas: chamas Roblox fora): fuzil em perfil
+// NE com clarão geométrico no tiro, faca diagonal no golpe.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -16,22 +18,26 @@ const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../src/game3d/styles3d.css', import.meta.url), 'utf8');
 const hud = readFileSync(new URL('../src/game3d/hud3d.js', import.meta.url), 'utf8');
 
-const EMOJI_BOTOES = ['🎒', '◎', '🧍', '🧎', '🛌', '≫', '✋', '⤒', '↻', '💣', '🧊', '◇', '🔦', '✚', '🍖', '💧'];
+const EMOJI_BOTOES = ['🎒', '◎', '🧍', '🧎', '🛌', '≫', '✋', '⤒', '↻', '💣', '🧊', '◇', '🔦', '✚', '🍖', '💧', '🔥'];
 
-test('botões touch: família SVG única, sem emoji infantilizado (fogo mantido)', () => {
+test('botões touch: família SVG única, sem emoji infantilizado (nem o fogo)', () => {
   const touch = html.slice(html.indexOf('class="touch-actions"'), html.indexOf('</div>\n    </div>', html.indexOf('class="packbag-panel')));
   for (const emoji of EMOJI_BOTOES) {
     assert.ok(!touch.includes(emoji), `emoji ${emoji} ainda nos botões touch/Packbag`);
   }
-  // Tiro aprovado pelo Lucas fica exatamente como estava.
-  assert.match(touch, /data-key="fire"[^>]*><span class="ticon">🔥<\/span>/);
+  // Tiro/golpe: SVG próprio alternado pelo HUD junto do rótulo
+  // ATIRAR/GOLPEAR — nenhum emoji no cluster touch.
+  assert.match(touch, /data-key="fire"[^>]*>.*data-fire-icon="gun".*<svg class="kr-icon"/s, 'fuzil SVG no tiro');
+  assert.match(touch, /data-fire-icon="melee" hidden><svg class="kr-icon"/, 'faca SVG no golpe (oculta no tiro)');
+  assert.ok(!touch.includes('🔥'), 'sem 🔥 nos botões touch/Packbag');
+  assert.match(hud, /data-fire-icon/, 'HUD alterna o ícone do botão de fogo');
+  assert.match(hud, /meleeWeapon \? 'melee' : 'gun'/, 'ícone segue a arma (melee × gun)');
   // Botões do anel carregam ícone SVG próprio. A Packbag saiu do
   // HTML estático: Lucas 2026-12-27 mandou tudo em figuras, sem
   // escrita e sem ícones — figuras renderizadas pelo HUD.
   const botoes = [...touch.matchAll(/<button class="tbtn[^"]*"[^>]*>(.*?)<\/button>/g)];
   assert.ok(botoes.length >= 7, `botões encontrados: ${botoes.length}`); // anel de combate
   for (const [, inner] of botoes) {
-    if (inner.includes('🔥')) continue; // só o fogo aprovado fica emoji
     assert.match(inner, /<svg class="kr-icon"/, `botão sem ícone SVG: ${inner.slice(0, 80)}`);
   }
   assert.match(hud, /packbag-qg-img/, 'Packbag em figuras reais');

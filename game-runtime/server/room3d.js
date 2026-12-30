@@ -67,7 +67,7 @@ import { PACKBAG_STARTING_AMMO, PACKBAG_ENERGETICO_RECOVERY, packbagMedicineHeal
 // Protocolo Sede/Fome por mundo (Lucas 2026-12-28): mesma SSOT da sim offline.
 import { tickHunger, eatFood } from '../src/game3d/hunger3d.js';
 import { tickThirst, drinkWater } from '../src/game3d/thirst3d.js';
-import { vitalsDrainPerSecond, vitalsStabilized, hungerRecoveryMul } from '../src/game3d/vitalsProtocol3d.js';
+import { vitalsDrainPerSecond, vitalsStabilized, hungerRecoveryMul, packbagVitalsSelect, packbagVitalsNormalize } from '../src/game3d/vitalsProtocol3d.js';
 // Fase 11 — insígnias OCE jogáveis + patente no nametag (hierarquia canônica do POJ)
 const OFFICER_IDS = SPECIAL_CLASS_OFFICERS.map((o) => o.id);
 
@@ -342,7 +342,7 @@ export class MatchRoom3D {
       weaponAttachments: [], attachmentRarities: [], attachmentBag: [], attachmentBagRarities: [],
       mythicKills: 0, mythicStage: 0, attachStats: attachmentStats([]),
       inventory: { metal: 0, wood: 0, components: 0, medkit: 1, bandage: 1, adrenaline: 1, energy: 0, mine: 0, food: 2, water: 2, fuel: 0, frag: 1, gloo: 1, ammo: { ...PACKBAG_STARTING_AMMO } }, gasMaskEquipped: false,
-      hunger: 100, thirst: 100, packbagSelected: null, // cantil/ração selecionáveis (Lucas 2026-12-28)
+      hunger: 100, thirst: 100, packbagSelected: [], // cantil+ração selecionados juntos (Lucas 2026-12-29)
       slots: { 1: 'g19', 3: 'faca', 5: 'kravmaga' }, activeSlot: 1,
       alive: true, onGround: true, moving: false, sprinting: false, ads: false,
       stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0,      dropPhase: null, dropTarget: null, landed: false,
@@ -1421,7 +1421,7 @@ export class MatchRoom3D {
       // seleciona de verdade e restaura abaixo do teto; cheio, continua
       // selecionado com feedback (selected/full) — nunca toque morto.
       // Infinitos no coldre: nada é consumido.
-      a.packbagSelected = itemId;
+      a.packbagSelected = packbagVitalsSelect(a.packbagSelected, itemId);
       const key = itemId === 'agua' ? 'thirst' : 'hunger';
       const cur = Number.isFinite(a[key]) ? a[key] : 100;
       const full = cur >= 100;
@@ -3003,7 +3003,7 @@ export class MatchRoom3D {
       mythicKills: a.mythicKills ?? 0, mythicStage: a.mythicStage ?? 0,
       attachStats: a.attachStats ?? attachmentStats([]),
       slots: { ...a.slots }, alive: a.alive, onGround: a.onGround,
-      hunger: a.hunger ?? 100, thirst: a.thirst ?? 100, packbagSelected: a.packbagSelected ?? null,
+      hunger: a.hunger ?? 100, thirst: a.thirst ?? 100, packbagSelected: packbagVitalsNormalize(a.packbagSelected),
       moving: a.moving, sprinting: a.sprinting, ads: a.ads, stamina: a.stamina,
       crouching: a.crouching, prone: !!a.prone, sliding: a.sliding, slideT: a.slideT,      dropPhase: a.dropPhase ?? null,
       climb: a.climb ? { kind: a.climb.kind, phase: a.climbPhase ?? 0 } : null, climbLandT: a.climbLandT ?? 0,
