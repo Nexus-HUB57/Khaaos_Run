@@ -23,7 +23,7 @@
 // a lama do fosso aparece (CIGKV dia claro com poças e lama) e o spoil
 // é uma fileira de montes de altura alternada, não uma rampa lisa.
 // Mesmos 3 materiais fundidos = mesmos 3 draws/linha culláveis; o custo
-// é só tris (~2,6k família, teto de cena Low 182k segue guardado por
+// é só tris (~2,0k família, teto de cena Low 182k segue guardado por
 // teste), nenhum collider/plano novo, altura da crista ≤ frontH+0,13
 // sem bloquear vista/mira de quem está no degrau de tiro.
 import * as THREE from 'three';
@@ -82,12 +82,12 @@ export function buildCigkvTrenches(group) {
       quad(mat, { ...a, y: yA }, { ...b, y: yA }, { ...d, y: yB }, { ...e, y: yB });
     };
 
-    // crista de sacos gordos segmentados: pitch ~1,24 m, topo abaulado
+    // crista de sacos gordos segmentados: pitch ~2,07 m, topo abaulado
     // (centro do saco mais alto que as juntas) + face externa descendo
     // 0,18 m sobre o talude; alturas alternadas determinísticas por
     // índice (sem random — mesma linha, mesmo desenho em todo cliente)
     const crestSacks = (seg, s0, s1, vOut, vIn, yBase) => {
-      const pitch = 1.24;
+      const pitch = 2.07; // saco longo e gordo, não tijolinho
       const n = Math.max(1, Math.round((s1 - s0) / pitch));
       const step = (s1 - s0) / n;
       for (let i = 0; i < n; i++) {
@@ -107,14 +107,14 @@ export function buildCigkvTrenches(group) {
     };
     // duckboards: tábuas transversais com vão de lama entre elas
     const duckboards = (seg, s0, s1) => {
-      const pitch = 0.92, gap = 0.1;
+      const pitch = 1.55, gap = 0.14;
       for (let s = s0; s < s1 - 0.2; s += pitch) {
         strip('wood', seg, s, Math.min(s + pitch - gap, s1), -0.45, 0.09, 0.45, 0.09);
       }
     };
     // spoil: montes de terra escavada de altura alternada
     const spoilMounds = (seg) => {
-      const pitch = 2.07;
+      const pitch = 4.14;
       const n = Math.max(1, Math.round(seg.len / pitch));
       const step = seg.len / n;
       for (let i = 0; i < n; i++) {
