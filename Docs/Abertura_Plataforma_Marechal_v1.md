@@ -140,3 +140,38 @@ duas orientações sem faixa preta e sem cortar rosto nem legenda.
 Movimento reduzido/economia de dados: pôster do backdrop desfocado
 preenche, filme principal parado no pôster. Veredito final: G100 de
 Lucas após merge + deploy + BUILD novo, retrato e paisagem.
+
+## Sem relay, TV desligando e logo KR (Lucas, 2026-12-29 23:16/23:19)
+
+Veredito G100 de Lucas: "abertura com relay ... ela abre a primeira
+cena sem som e depois retorna com som". Causa: quando o aparelho
+bloqueava o áudio automático, o primeiro toque reiniciava o filme do
+zero com som (e rearmava o relógio de 15 s) — a mesma cena passava
+duas vezes. Correção canônica: abertura única contínua; o primeiro
+toque libera o som no ponto atual, sem reiniciar filme, backdrop ou
+relógio, sem mensagem/botão de ligar som e sem música do lobby junto.
+
+Adendo de cânone de Lucas na mesma noite: "a hora que dá chamada
+encerrada ... eu queria um efeito de TV desligando e surgi o logo do
+KR". Ao fim natural da abertura (filme encerrado ou relógio de 15 s),
+após "Chamada Encerrada", a imagem colapsa como TV CRT desligando —
+tela para linha horizontal, linha para ponto — e do ponto surge o
+logo oficial do KR (emblema `assets/brand/kr-emblem-official.jpg`,
+nunca texto "KR" em fonte), segurando um instante antes da transição
+limpa para o lobby/alistamento. Fullscreen retrato e paisagem, sem
+preto nas laterais. PULAR ABERTURA continua pulando direto, sem TV
+nem logo. Movimento reduzido/economia de dados vai direto, sem
+efeito. Veredito final: G100 de Lucas após merge + deploy + BUILD novo.
+
+## Sem paraquedas no transporte (Lucas, 2026-12-27; veredito 2026-12-29)
+
+Protocolo universal: transporte chega, porta/rampa abre e começam
+15 s protegidos sem atacar nem ser atacado até o Ring, em todos os
+mundos, nunca paraquedas. Veredito G100 de Lucas em 2026-12-29:
+"soldados ainda pul do trem de paraquedas" no CIGKV. Causa: o salto
+antecipado de porta marcava `dropPhase='chute'` (jogador, bots e
+servidor autoritativo), e o render desenha dossel nessa fase.
+Correção: salto de porta/rampa é queda curta `dropPhase='door'`
+(gravidade do mundo, sem dossel) em trem, comboio e lancha, offline
+e online, mantendo corredor seguro e escudo de 15 s. Desembarque
+obrigatório na parada segue pousando direto na plataforma/rampa.
