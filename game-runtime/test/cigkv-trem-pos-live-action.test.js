@@ -39,15 +39,12 @@ test('CIGKV: só live action completa de 15 s, sem vagão, nasce na estação (L
   assert.match(main3d, /new ZuStation\(\{ scene: this\.scene, route, scenarioId: 'CIGKV' \}\)/);
   const stationBlock = main3d.match(/if \(\(this\.scenario\?\.id \?\? 'CIGKV'\) === 'CIGKV'\) \{[\s\S]*?\n      \}/)?.[0] ?? '';
   assert.doesNotMatch(stationBlock, /new TrainRide/, 'nenhum vagão instanciado no CIGKV');
-  // Jogador no slot exato da plataforma desde o primeiro quadro
-  // (sim + autoridade): desembarque pousa no mesmo lugar, sem
-  // teletransporte para lugar aleatório.
-  const sim = readFileSync(resolve(here, '../src/game3d/sim3d.js'), 'utf8');
-  const room = readFileSync(resolve(here, '../server/room3d.js'), 'utf8');
-  assert.match(sim, /stationStart = true;/);
-  assert.match(sim, /platformSlotPose\(this\.trainRoutePts, this\.player\.wagon, this\.player\.zuSeat, 0\)/);
-  assert.match(room, /stationStart = true;/);
-  assert.match(room, /platformSlotPose\(this\.trainRoutePts, h\.wagon \?\? 0, h\.zuSeat \?\? 0, 0\)/);
+  // Câmera e avatar no slot exato da plataforma desde o primeiro
+  // quadro: o desembarque do protocolo pousa no mesmo lugar visual,
+  // sem teletransporte para lugar aleatório. Posição autoritativa
+  // da sim/sala intacta.
+  assert.match(main3d, /this\._stationSlot = platformSlotPose\(route, this\.sim\.player\?\.wagon \?\? 0, this\.sim\.player\?\.zuSeat \?\? 0, 0\);/);
+  assert.match(main3d, /pg\.position\.set\(this\._stationSlot\.x, this\._stationSlot\.y, this\._stationSlot\.z\);/);
 });
 
 test('latch anti-resíduo: fim do overlay não derruba _liveActionShown; só o desembarque limpa', () => {
