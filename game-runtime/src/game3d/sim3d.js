@@ -1487,19 +1487,6 @@ export class KhaaosSim3D {
         this.player.wagon = wagonOfIndex(0);
         this.player.zuSeat = wagonSeatOfIndex(0);
         this.player.zuShieldT = 0;
-        // Lucas, 2026-12-30 17:23 BRT (CIGKV): sem vagão depois do
-        // live action — o jogo nasce na estação de desembarque. O
-        // jogador já ocupa o slot exato da plataforma desde o
-        // primeiro quadro; o desembarque do protocolo pousa no MESMO
-        // slot, sem teletransporte para lugar aleatório. Protocolo,
-        // escudo de 15 s e autoridade intactos; Barburhen/Priadus
-        // seguem a bordo como estavam.
-        if (this.scenario.id === 'CIGKV') {
-          const slot = platformSlotPose(this.trainRoutePts, this.player.wagon, this.player.zuSeat, 0);
-          this.player.x = slot.x; this.player.z = slot.z; this.player.y = slot.y;
-          this.player.yaw = slot.yaw; this.player.pitch = 0;
-          this.player.stationStart = true;
-        }
         this.player.zuBelt = false; this.player.zuGasMask = false;
         for (let i = 0; i < this.bots.length; i++) {
           this.bots[i].wagon = wagonOfIndex(i + 1);
