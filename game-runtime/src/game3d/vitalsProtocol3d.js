@@ -12,9 +12,10 @@
 // - Fome em 50% ou abaixo: recuperação reduzida (regen de fôlego pela
 //   metade) e kits de medicamentos só recuperam 50% do potencial.
 // - Cantil/ração SELECIONADOS na Warbag/Packbag estabilizam o vital
-//   correspondente: enquanto selecionado, ele não drena. A seleção é uma
-//   por vez (mesma gramática da arma, borda amarela) — trocar a seleção
-//   estabiliza o outro vital e o anterior volta a drenar.
+//   correspondente: enquanto selecionado, ele não drena. Lucas 2026-12-29:
+//   cantil E ração ficam selecionados AO MESMO TEMPO (os dois amarelos,
+//   sede+fome estabilizadas) — selecionar um NÃO desseleciona o outro.
+//   Só a arma segue uma por vez.
 
 /** Minutos para reduzir 25 pontos, por mundo. null = não gasta (CIGKV). */
 export const VITALS_PROTOCOL = Object.freeze({
@@ -57,9 +58,25 @@ export function hungerRecoveryMul(hunger) {
 }
 
 /**
+ * Seleção cantil/ração: conjunto (array) com até os dois itens.
+ * Aceita o legado escalar ('agua'|'racao'|null) de snapshot antigo.
+ */
+export function packbagVitalsNormalize(sel) {
+  const list = Array.isArray(sel) ? sel : (sel ? [sel] : []);
+  return [...new Set(list.filter((id) => id === 'agua' || id === 'racao'))];
+}
+export function packbagVitalsSelect(sel, itemId) {
+  return packbagVitalsNormalize([...packbagVitalsNormalize(sel), itemId]);
+}
+export function packbagVitalsIsSelected(sel, itemId) {
+  return packbagVitalsNormalize(sel).includes(itemId);
+}
+
+/**
  * O vital está estabilizado pela seleção da Packbag?
  * 'agua' (cantil) estabiliza a sede; 'racao' estabiliza a fome.
+ * Com os dois selecionados, os dois vitais ficam estabilizados.
  */
 export function vitalsStabilized(packbagSelected, kind) {
-  return kind === 'thirst' ? packbagSelected === 'agua' : packbagSelected === 'racao';
+  return packbagVitalsIsSelected(packbagSelected, kind === 'thirst' ? 'agua' : 'racao');
 }

@@ -8,12 +8,14 @@
 // na sim/autoridade. Caminhões e ponte NÃO existem aqui — Arukheea
 // aposentou os dois (Ckesalth segue no ConvoyRide).
 //
-// Asset: fallback procedural HONESTO da lancha (casco blindado, rampa
-// articulada como nó separado por lancha, posto do timoneiro, motor) —
-// a família Forge da lancha ainda não passou pelo veredito F1 de Lucas;
-// nenhum GLB é inventado/implicado. Pipeline/spec em
-// Docs/ZU_ARUKHEEA_DESEMBARQUE_NAVAL.md. Geometrias compartilhadas +
-// InstancedMesh por tipo de peça: 10 cascos, 1 draw por peça.
+// Asset: Higgins forjado (SM_LanchaDesembarque_Arukheea, nome oficial
+// EVA RUGEBALEPOKABIMIPA) cruzando a Ponte SERE Forge3D→jogo — quando
+// o GLB pousa, a frota vira 2 InstancedMesh LOD0 (casco 1.712 tris +
+// rampa 354 tris × 10 lanchas = 20.660 tris, 2 draws) nas MESMAS poses
+// SSOT. Até pousar — e para sempre, se o fetch/parse falhar — vale o
+// fallback procedural HONESTO (casco blindado, rampa articulada, posto
+// do timoneiro, motor): zero regressão. Pipeline/spec em
+// Docs/ZU_ARUKHEEA_DESEMBARQUE_NAVAL.md.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
@@ -28,6 +30,7 @@ import {
 } from '../shared/zuLanding.js';
 import { zuEventStateAt } from '../shared/zuInterior.js';
 import { seatBreathAt } from '../shared/zuRideFx.js';
+import { loadHigginsLod0, HIGGINS_RAMP_MAX_RAD } from './assets3d.js';
 
 const SEA_Y = 0.3; // lâmina do mar de Arukheea (worldmarks sea ring)
 
@@ -140,8 +143,71 @@ export class LandingRide {
     this.group = new THREE.Group();
     this.group.name = 'zu-landing-fleet';
     this.group.userData.noCamBlock = true;
+    this._higgins = null; // { hullIM, rampIM, pivotX, pivotY } quando o GLB pousa
+    this._disposed = false;
     this.#build();
     scene.add(this.group);
+    this.#placeFleet(0);
+    this.#loadHiggins();
+  }
+
+  // Travessia do Higgins: dispara o load na construção (fetch/parse em
+  // paralelo com o embarque); o procedural nasce visível e só some
+  // quando o LOD0 pousa íntegro. Falha em qualquer etapa = nada muda.
+  //
+  // Conversão de frame GLB→jogo: o asset tem proa em −Z e base y=0; o
+  // jogo tem proa em +X e origem na linha d'água. rotateY(−90°) na
+  // geometria leva −Z→+X (proa z=−5,48 → x=+5,48; popa z=+5,57 →
+  // x=−5,57; boca x=±1,78 → z=±1,78). Assentamento vertical pela linha
+  // d'água do asset: casco desce 0,45 m, então a lâmina do mar
+  // (SEA_Y=0,30) corta o casco exatamente no calado autorado — quilha
+  // em y_mundo=−0,16 encalhada (afunda na areia molhada, como deve) e
+  // topo da borda a 2,00 m sobre a água. Pivô da rampa no frame do
+  // jogo: x=+5,32 (de z=−5,32), y=0,18−0,45=−0,27 sobre a água — o
+  // piso do poço do asset (y=0,18) é a altura da dobradiça.
+  //
+  // Ângulo da rampa: a SSOT (rampAngleAt) vai a 110° p/ a rampa
+  // procedural (pivô y=+0,50, placa 2,6 m, ponta em y_mundo≈−0,09).
+  // A placa do Higgins tem 2,38 m sobre um pivô bem mais baixo
+  // (y_mundo=0,03): a 110° a ponta iria a y_mundo=−0,78 — 78 cm
+  // enterrada, rampa visualmente amputada; a 98° (máximo autorado do
+  // asset/animação) a ponta fica em y_mundo=−0,30, toe cravado na
+  // areia molhada do encalhe. O visual limita em 98°; relógio, grace
+  // 15 s e rampAngleAt da SSOT ficam intocados.
+  //
+  // Limite conhecido (não escondido): os pés dos passageiros da SSOT
+  // ficam a 0,60 m sobre a água e o piso do poço do Higgins assentado
+  // fica a −0,27 m — vão de 0,87 m dentro do poço (olho do jogador a
+  // 2,27 m segue acima da borda de 2,00 m e da rampa fechada de
+  // 2,11 m). Corrigir é decisão de SSOT/apresentação de passageiros,
+  // fora desta travessia; registrado p/ o veredito no G100.
+  async #loadHiggins() {
+    const parts = await loadHigginsLod0().catch(() => null);
+    if (!parts || this._disposed) return; // sem GLB: procedural permanece
+    const hullGeo = parts.hull.geometry.clone();
+    hullGeo.rotateY(-Math.PI / 2);
+    hullGeo.translate(0, -parts.waterlineY, 0);
+    const rampGeo = parts.ramp.geometry.clone();
+    rampGeo.rotateY(-Math.PI / 2); // origem segue no pivô da dobradiça
+    if (this._disposed) { hullGeo.dispose(); rampGeo.dispose(); return; }
+    const N = ZU_LANDING.CRAFT;
+    const mk = (geo, name) => {
+      const im = new THREE.InstancedMesh(geo, parts.hull.material, N);
+      im.name = name; im.castShadow = true; im.receiveShadow = true;
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.group.add(im); return im;
+    };
+    this._higgins = {
+      hullIM: mk(hullGeo, 'landing-higgins-hull'),
+      rampIM: mk(rampGeo, 'landing-higgins-ramp'),
+      pivotX: -parts.rampPivot[2],
+      pivotY: parts.rampPivot[1] - parts.waterlineY,
+    };
+    // Visual procedural some só com o Higgins pousado (fallback intacto
+    // por baixo: se algo falhar depois, ele continua existindo).
+    for (const im of [this._hullIM, this._deckIM, this._stripeIM, this._rampIM]) {
+      im.visible = false;
+    }
     this.#placeFleet(0);
   }
 
@@ -292,6 +358,8 @@ export class LandingRide {
       this._hullIM.setMatrixAt(c, dummy.matrix);
       this._deckIM.setMatrixAt(c, dummy.matrix);
       this._stripeIM.setMatrixAt(c, dummy.matrix);
+      // Higgins LOD0: MESMA pose SSOT do casco procedural.
+      if (this._higgins) this._higgins.hullIM.setMatrixAt(c, dummy.matrix);
       // Rampa: pivô na base da proa, gira em torno do eixo lateral (Z local)
       const rampAng = recedeM > 0 ? 0 : rampAngleAt(el, c);
       const pivotLocal = { x: ZU_LANDING.CRAFT_LEN_M / 2 - 0.35, y: ZU_LANDING.DECK_Y - 0.05 };
@@ -300,6 +368,15 @@ export class LandingRide {
       dummy.rotation.set(0, heading, pitch - rampAng);
       dummy.updateMatrix();
       this._rampIM.setMatrixAt(c, dummy.matrix);
+      // Rampa do Higgins: mesmo relógio SSOT, pivô do asset e ângulo
+      // limitado ao máximo autorado de 98° (contas em #loadHiggins).
+      if (this._higgins) {
+        const h = this._higgins;
+        dummy.position.set(x + ux * h.pivotX, y + h.pivotY, z + uz * h.pivotX);
+        dummy.rotation.set(0, heading, pitch - Math.min(rampAng, HIGGINS_RAMP_MAX_RAD));
+        dummy.updateMatrix();
+        h.rampIM.setMatrixAt(c, dummy.matrix);
+      }
       // Esteira de espuma atrás da popa, ∝ velocidade
       const foamK = Math.max(0.001, pose.speedNorm * (recedeM > 0 ? 0.7 : 1));
       dummy.position.set(x - ux * (ZU_LANDING.CRAFT_LEN_M / 2 + 3.2), SEA_Y + 0.04,
@@ -311,6 +388,10 @@ export class LandingRide {
     }
     for (const im of [this._hullIM, this._deckIM, this._stripeIM, this._rampIM, this._foamIM]) {
       im.instanceMatrix.needsUpdate = true;
+    }
+    if (this._higgins) {
+      this._higgins.hullIM.instanceMatrix.needsUpdate = true;
+      this._higgins.rampIM.instanceMatrix.needsUpdate = true;
     }
     this.#placePassengers();
     this.#placeSpray();
@@ -505,11 +586,14 @@ export class LandingRide {
     this.onDone?.(reason);
   }
   dispose() {
+    this._disposed = true; // load do Higgins pousando depois não adiciona nada
     this.audio?.trainRumble?.(false);
     this.scene.remove(this.group);
     this.group.traverse((o) => {
+      if (o.isInstancedMesh) o.dispose(); // buffers de instância (incl. Higgins)
       if (o.geometry) o.geometry.dispose();
       if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
     });
+    this._higgins = null;
   }
 }

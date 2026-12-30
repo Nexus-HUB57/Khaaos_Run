@@ -88,7 +88,8 @@ test('pulo e correr redesenhados: personagem, sem ^^^ / >>>', () => {
   assert.match(cluster, /data-key="jump"[^>]*>.*data-icon="jump"/s, 'pulo = personagem em salto');
   assert.match(cluster, /data-key="sprint"[^>]*>.*data-icon="run"/s, 'correr = personagem em corrida');
   assert.doesNotMatch(cluster, /\^\^\^|&gt;&gt;&gt;/, 'sem depender de ^^^ / >>>');
-  assert.match(cluster, /data-key="fire"[^>]*>.*🔥/s, 'tiro de fogo aprovado mantido');
+  assert.match(cluster, /data-key="fire"[^>]*>.*data-fire-icon="gun".*<svg class="kr-icon"/s, 'tiro fuzil SVG (🔥 saiu 2026-12-29)');
+  assert.ok(!cluster.includes('🔥'), 'nenhum emoji no cluster touch');
   assert.match(cluster, /data-key="ads"[^>]*>.*<circle cx="12" cy="12"/s, 'mira alvo mantida');
 });
 

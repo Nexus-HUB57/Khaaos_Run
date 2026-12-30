@@ -54,6 +54,9 @@ test('selecionado estabiliza: cantil congela a sede, ração congela a fome', ()
   assert.equal(vitalsStabilized('racao', 'hunger'), true);
   assert.equal(vitalsStabilized('racao', 'thirst'), false);
   assert.equal(vitalsStabilized(null, 'hunger'), false);
+  // Lucas 2026-12-29: os dois juntos estabilizam sede E fome.
+  assert.equal(vitalsStabilized(['agua', 'racao'], 'thirst'), true);
+  assert.equal(vitalsStabilized(['agua', 'racao'], 'hunger'), true);
   const a = { hunger: 80, thirst: 80, alive: true };
   tickThirst(a, 300, {
     drainPerSecond: vitalsDrainPerSecond('Ckesalth', 'thirst'),
@@ -64,7 +67,11 @@ test('selecionado estabiliza: cantil congela a sede, ração congela a fome', ()
     drainPerSecond: vitalsDrainPerSecond('Arukheea', 'hunger'),
     stabilized: vitalsStabilized('agua', 'hunger'),
   });
-  assert.ok(a.hunger < 80, 'fome drena enquanto o cantil está selecionado');
+  assert.ok(a.hunger < 80, 'fome drena só com o cantil selecionado');
+  const both = { hunger: 80, thirst: 80, alive: true };
+  tickHunger(both, 300, { drainPerSecond: vitalsDrainPerSecond('Barburhen', 'hunger'), stabilized: vitalsStabilized(['agua', 'racao'], 'hunger') });
+  tickThirst(both, 300, { drainPerSecond: vitalsDrainPerSecond('Barburhen', 'thirst'), stabilized: vitalsStabilized(['agua', 'racao'], 'thirst') });
+  assert.equal(both.hunger, 80); assert.equal(both.thirst, 80, 'os dois estabilizados não drenam');
 });
 
 test('sede em 50% ou abaixo: velocidade reduzida e não corre', () => {
