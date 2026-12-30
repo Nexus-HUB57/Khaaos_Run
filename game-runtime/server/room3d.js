@@ -2814,7 +2814,7 @@ export class MatchRoom3D {
         ? safeConvoyJumpPose(elapsedMs, this.trainRoutePts, actor.wagon ?? 0, this.jumpSafeRadius)
         : safeJumpPose(elapsedMs, this.trainRoutePts, actor.wagon ?? 0, this.jumpSafeRadius); // Fase 12.2: paridade com a sim (era default 155 m)
     actor.x = pose.x; actor.z = pose.z; actor.y = pose.y; actor.yaw = pose.yaw;
-    actor.vy = 0; actor.onGround = false; actor.dropPhase = 'chute';
+    actor.vy = 0; actor.onGround = false; actor.dropPhase = 'door'; // queda de porta, sem paraquedas (Lucas, 2026-12-29)
     actor.trainOnboard = false;
     actor.zuShieldT = ZU_TRAIN.GRACE_S; // Task 68 — escudo de pouso (15 s)
     // Reteste 09-12 — paridade com a sim: rearma a proteção de spawn do
