@@ -173,11 +173,11 @@ export const ZU_RING_EVENTS = Object.freeze({
     kind: 'incendio',
     label: 'INCÊNDIO A BORDO',
     warnText: 'Cheiro de fumaça no vagão — incêndio a bordo.',
-    text: 'Incêndio a bordo — fumaça e fogo no vagão traseiro. Dano leve por exposição; salte pela porta para escapar.',
+    text: 'Incêndio a bordo — fumaça e fogo no vagão traseiro. Dano leve por exposição; segure-se firme até a parada.',
     damageVL: 0, dotDps: 2, dotS: 5, visualS: 6,
     light: 0xff3d00, shake: 0.35,
     sound: Object.freeze(['alarm', 'smoke']),
-    smoke: true, fire: true, counterplay: 'jump',
+    smoke: true, fire: true, counterplay: 'belt',
   }),
   bomba: Object.freeze({
     kind: 'bomba',
@@ -187,13 +187,13 @@ export const ZU_RING_EVENTS = Object.freeze({
     damageVL: 8, dotDps: 0, dotS: 0, visualS: 5,
     light: 0xff6a00, shake: 1.0,
     sound: Object.freeze(['explosion', 'alarm', 'tinnitus']),
-    smoke: true, fire: true, counterplay: 'jump',
+    smoke: true, fire: true, counterplay: 'belt',
   }),
   gas: Object.freeze({
     kind: 'gas',
     label: 'VAZAMENTO DE GÁS',
     warnText: 'Vazamento de gás a bordo — pegue a máscara de gás.',
-    text: 'Gás vazando no vagão — dano leve por exposição; máscara de gás zera, salte pela porta para escapar.',
+    text: 'Gás vazando no vagão — dano leve por exposição; máscara de gás zera, segure-se firme até a parada.',
     damageVL: 0, dotDps: 2, dotS: 4, visualS: 6,
     light: 0x39ff6a, shake: 0.15,
     sound: Object.freeze(['alarm', 'smoke']),
@@ -254,17 +254,16 @@ export function zuEventStateAt(event, elapsedMs) {
 export const ZU_COUNTERPLAY = Object.freeze({
   belt: Object.freeze({ action: 'belt', label: 'APERTAR CINTO', hint: 'Acidente à frente — cinto travado zera o impacto.' }),
   mask: Object.freeze({ action: 'mask', label: 'PEGAR MÁSCARA DE GÁS', hint: 'Gás a bordo — máscara vestida zera a exposição.' }),
-  jump: Object.freeze({ action: 'jump', label: 'SALTAR', hint: 'Salte pela porta/lateral para escapar do evento.' }),
 });
 export function zuCounterplayFor(event) {
-  const action = ZU_RING_EVENTS[event?.kind]?.counterplay ?? 'jump';
+  const action = ZU_RING_EVENTS[event?.kind]?.counterplay ?? 'belt';
   return ZU_COUNTERPLAY[action];
 }
 // Dano do evento após a proteção do operativo: cinto zera o acidente,
 // máscara zera o gás; qualquer outra combinação cobra o dano cheio.
 export function zuEventDamageFor(event, actor, baseDamage) {
   const dmg = Number(baseDamage) || 0;
-  if (event?.kind === 'acidente' && actor?.zuBelt) return 0;
+  if ((event?.kind === 'acidente' || event?.kind === 'incendio' || event?.kind === 'bomba') && actor?.zuBelt) return 0;
   if (event?.kind === 'gas' && actor?.zuGasMask) return 0;
   return dmg;
 }

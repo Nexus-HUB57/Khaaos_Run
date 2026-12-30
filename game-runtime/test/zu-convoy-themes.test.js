@@ -74,7 +74,7 @@ test('nomes e rádio: o comboio fala por mundo (spec §6), sem "vagão"', () => 
     const radio = convoyRadioFor(id);
     assert.equal(radio, CONVOY_RADIO[id]);
     assert.ok(radio.includes('carroceria'), `${id}: rádio fala em carroceria`);
-    assert.ok(radio.includes('lateral'), `${id}: rádio fala em salto pela lateral`);
+    assert.ok(radio.includes('lateral'), `${id}: rádio fala em desembarque pela lateral na parada`);
     assert.ok(!radio.includes('vagão') && !radio.includes('porta'), `${id}: rádio sem vocabulário do trem`);
   }
 });

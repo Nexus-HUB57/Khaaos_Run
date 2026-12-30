@@ -836,9 +836,9 @@ export class ConvoyRide {
   }
 
   // Salto da carroceria (entrada oficial): disponível só na janela das muretas.
+  // Lucas, 2026-12-29: salto controlado abolido — desembarque só na parada.
   tryJump() {
-    if (this.done || !convoyDoorWindowOpen(this.elapsedMs)) return null;
-    return safeConvoyJumpPose(this.elapsedMs, this.route, 0, this.jumpSafeRadius);
+    return null;
   }
   elapsedS() { return this.elapsedMs / 1000; }
   remainingToCombatS() { return this.#remainingToCombat(); }

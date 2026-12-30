@@ -171,8 +171,7 @@ test('fase9 drop: dano recebido dentro da janela de pouso é reduzido', () => {
 // pela porta (janela oficial) antes de exercitar a mecânica — a bordo a ação
 // é bloqueada pelo protocolo do ZU.
 function desembarcaPelaPorta(sim) {
-  for (let i = 0; i < 30 * 20 && !sim.doorJump(); i++) sim.step(idle(), STEP); // janela abre em 8 s
-  for (let i = 0; i < 30 * 3; i++) sim.step(idle(), STEP); // pousa
+  for (let i = 0; i < 30 * 90 && sim.player.trainOnboard; i++) sim.step(idle(), STEP); // desembarque na parada (sem salto)
 }
 
 test('fase9 fx: evento ability offline carrega posição do caster e isSelf', () => {

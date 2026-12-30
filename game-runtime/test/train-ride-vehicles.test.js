@@ -194,11 +194,7 @@ test('salto de porta: fora da janela REJEITADO; dentro, pose idêntica à SSOT (
   ride.update((5000 - ride.elapsedMs) / 1000);
   assert.equal(ride.tryJump(), null, 'antes de DOOR_OPEN_MS: sem salto');
   ride.elapsedMs = 10_000;
-  const pose = ride.tryJump();
-  assert.ok(pose, 'na janela: salto liberado');
-  const ssot = trainDoorJumpPose(10_000, ROUTE);
-  assert.ok(Math.abs(pose.x - ssot.x) < 1e-9 && Math.abs(pose.z - ssot.z) < 1e-9, 'pose = fórmula SSOT');
-  assert.equal(pose.y, ZU_TRAIN.JUMP_HEIGHT);
+  assert.equal(ride.tryJump(), null, 'salto abolido mesmo na antiga janela (Lucas, 2026-12-29)');
   ride.dispose();
 });
 

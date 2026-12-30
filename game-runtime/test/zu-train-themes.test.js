@@ -201,11 +201,7 @@ test('F6 — protocolo intacto com tema: portas, salto e chegada em Priadus = SS
   assert.ok(Math.abs(ride.doorL.position.x - closedL) < 1e-9, 'fechada em em_rota');
   assert.equal(ride.tryJump(), null, 'sem salto antes da janela');
   ride.elapsedMs = 10_000;
-  const pose = ride.tryJump();
-  assert.ok(pose, 'salto liberado na janela');
-  const ssot = trainDoorJumpPose(10_000, ROUTE);
-  assert.ok(Math.abs(pose.x - ssot.x) < 1e-9 && Math.abs(pose.z - ssot.z) < 1e-9, 'pose = SSOT (paridade)');
-  assert.equal(pose.y, ZU_TRAIN.JUMP_HEIGHT);
+  assert.equal(ride.tryJump(), null, 'salto abolido mesmo na antiga janela (Lucas, 2026-12-29)');
   // viagem completa: chegada encerra uma vez
   let done = [];
   const ride2 = new TrainRide({ scene: makeScene(), route: ROUTE, worldId: 'Arukheea', onDone: (r) => done.push(r) });

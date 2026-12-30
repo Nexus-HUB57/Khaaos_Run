@@ -175,7 +175,7 @@ test('combate offline: colete L3 reduz corpo e não protege a cabeça (tiro real
   // colete L3 (≈19,8) drena a defesa (60) e a vida fica intacta.
   assert.equal(body.bot.life, 100, `corpo L3: defesa absorve, vida ${body.bot.life}`);
   assert.ok(body.bot.armor > 35 && body.bot.armor < 45, `defesa drenada: ${body.bot.armor} (≈60−19,8)`);
-  const head = shootAt(Math.atan2(1.65 - 1.55, 6), 3);
+  const head = shootAt(Math.atan2(1.75 - 1.55, 6), 3);
   assert.ok(head.hit, 'acerto na cabeça');
   assert.equal(head.hit.zone, 'head');
   assert.equal(head.bot.alive, false, 'headshot de fuzil derruba mesmo com colete L3');

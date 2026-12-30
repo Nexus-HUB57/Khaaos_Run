@@ -76,7 +76,7 @@ export const LAST_CRAFT_STOP_MS = ZU_LANDING.ARRIVAL_MS
 //   • afogamento  — água rasa (0,45 m) e vadeio garantido até a areia
 //   • colisao     — pose fora do casco e jamais à frente da proa
 //   • atropelamento — fluxos das lanchas distintos nunca colidem
-//   • queda       — dropPhase 'chute' (pouso amortecido, sem dano)
+//   • queda       — dropPhase 'door' (queda curta de rampa, sem paraquedas, sem dano)
 export const ZU_LANDING_ACCIDENTS = Object.freeze(['afogamento', 'colisao', 'atropelamento', 'queda']);
 
 export const ZU_LANDING_PHASES = Object.freeze(['embarque', 'em_rota', 'portas', 'grace', 'combate']);
@@ -324,7 +324,7 @@ export function landingEyeLocal(elapsedMs, seat = 0) {
 // ---------- revestimento (derivado do tema do mundo) ----------
 
 export const LANDING_NAME = 'Frota de desembarque do Zu — Arukheea';
-export const LANDING_RADIO = 'Frota de desembarque — Arukheea. Em pé, de frente pra rampa; salte pela borda pra água rasa quando ela liberar.';
+export const LANDING_RADIO = 'Frota de desembarque — Arukheea. Em pé, de frente pra rampa; desembarque pela rampa só quando a lancha encalhar.';
 
 export function landingDressing(theme = null) {
   const base = zuInteriorDressing(theme);
@@ -355,15 +355,15 @@ export const LANDING_EVENT_TEXTS = Object.freeze({
   }),
   incendio: Object.freeze({
     warnText: 'Fumaça na popa — incêndio no motor.',
-    text: 'Incêndio no motor — fogo e fumaça na popa. Dano leve por exposição; salte pela borda pra água rasa.',
+    text: 'Incêndio no motor — fogo e fumaça na popa. Dano leve por exposição; trave o cinto e segure-se até encalhar.',
   }),
   bomba: Object.freeze({
     warnText: 'Mina junto à proa — explosão em instantes.',
-    text: 'Mina explodiu junto à proa — coluna de água sobre a lancha. Dano leve a bordo; salte pela borda pra escapar.',
+    text: 'Mina explodiu junto à proa — coluna de água sobre a lancha. Dano leve a bordo; trave o cinto e segure-se até encalhar.',
   }),
   gas: Object.freeze({
     warnText: 'Vapor de combustível a bordo — pegue a máscara de gás.',
-    text: 'Vapor de combustível na lancha — dano leve por exposição; máscara de gás zera, salte pela borda pra escapar.',
+    text: 'Vapor de combustível na lancha — dano leve por exposição; máscara de gás zera; segure-se até encalhar.',
   }),
 });
 
