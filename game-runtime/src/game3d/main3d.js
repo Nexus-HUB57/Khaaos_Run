@@ -2377,6 +2377,11 @@ export class Game3D {
     const p = s.player;
     const pg = this.playerOp.group;
     pg.position.set(p.x, p.y, p.z);
+    // A bordo do transporte o corpo NÃO fica em solo ao lado do trem
+    // (evidência navegador/G100 2026-12-29): passageiros vivem no
+    // interior do veículo; o avatar surge no salto de porta ou no
+    // desembarque pela porta/rampa, com o escudo de 15 s.
+    pg.visible = this.viewMode !== 'fps' && !p.trainOnboard;
     // Corpo × movimento (Lucas 2026-12-21): sem mirar/atirar o corpo vira
     // p/ a direção real do deslocamento (strafe não anda mais de lado);
     // mirando/atirando segue a mira c/ passada lateral. rotation.y é
@@ -2634,7 +2639,7 @@ export class Game3D {
       }
       g.userData.deadVisible = false;
       if (this.deathFX.delete(b.id)) restoreCorpse(g);
-      g.visible = true;
+      g.visible = !b.trainOnboard; // a bordo: dentro do veículo, não em solo
       g.rotation.x = 0; g.rotation.z = 0;
       g.position.set(b.x, b.y, b.z);
       g.rotation.y = entry.bodyYaw ?? b.yaw; // corpo × movimento (Lucas 2026-12-21), fechado após o gait
