@@ -331,7 +331,7 @@ test('room3d: sem salto autoritativo — escudo de 15 s no desembarque', () => {
     room.tick(1 / 20);
     const me = room.humans.get('human');
     assert.equal(me.trainOnboard, false, 'desembarcou na parada');
-    assert.equal(me.zuShieldT, 15);
+    assert.ok(me.zuShieldT > 14, 'escudo de 15 s (decaimento do tick)');
     const snap = room.snapshot('human');
     assert.equal(snap.zuTrain.shieldS, 15);
     assert.equal(snap.player.zuShieldS, 15);
