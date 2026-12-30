@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { OPENING_MS, openingPrefersPoster, openingFilmSrcForOrientation } from '../src/game3d/platformEntry3d.js';
+import { OPENING_MS, OPENING_TV_OFF_MS, OPENING_LOGO_SRC, openingPrefersPoster, openingFilmSrcForOrientation } from '../src/game3d/platformEntry3d.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (path) => readFileSync(resolve(here, path), 'utf8');
@@ -61,20 +61,31 @@ test('Abertura da plataforma: Marechal/Embaixadora/King, U$1M pisca três vezes 
 
   const runtime = read('../src/game3d/platformEntry3d.js');
   assert.match(runtime, /root\.dataset\.openingMotion = openingPrefersPoster\(doc\.defaultView \|\| globalThis\)/);
-  assert.match(runtime, /\$\('#openingSkip'\)\.addEventListener\('click', afterOpening\)/);
+  assert.match(runtime, /\$\('#openingSkip'\)\.addEventListener\('click', skipOpening\)/, 'PULAR vai direto, sem TV desligando nem logo');
   assert.match(runtime, /openingFilm\.muted = false;/, 'runtime tenta tocar o filme com som em inglês');
   assert.match(runtime, /openingFilm\.muted = true;/, 'se o aparelho bloquear, segue mudo só até o toque');
   assert.doesNotMatch(runtime, /openingSound\b/, 'runtime sem botão de som');
   assert.match(runtime, /openingSoundBlocked = true;/, 'bloqueio de autoplay arma o toque que libera o som no aparelho');
   assert.match(runtime, /openingScreen\?\.addEventListener\('pointerdown'/, 'primeiro toque em qualquer ponto da abertura libera o som, sem mensagem');
   assert.match(runtime, /closest\?\.\('#openingSkip'\)/, 'toque em PULAR pula, não reinicia com som');
-  assert.match(runtime, /openingFilm\.currentTime = 0;/, 'toque reinicia o filme com som para não perder fala');
-  assert.match(runtime, /armOpeningTimer\(\);/, 'relógio da abertura rearma ao reiniciar com som');
+  // Veredito G100 (Lucas, 2026-12-29 23:16): relay proibido — primeira
+  // cena sem som e a mesma cena retornando com som. Toque desmuta no
+  // ponto atual, sem reiniciar filme/backdrop nem rearmar o relógio.
+  assert.doesNotMatch(runtime, /openingFilm\.currentTime = 0;/, 'toque NÃO reinicia o filme (sem relay)');
+  assert.doesNotMatch(runtime, /syncOpeningBackdrop\('restart'\)/, 'toque NÃO reinicia o backdrop (sem relay)');
+  assert.match(runtime, /openingFilm\.muted = false;[\s\S]*?openingFilm\.volume = 1;[\s\S]*?syncOpeningBackdrop\('play'\);/, 'toque libera o som no ponto atual, abertura única contínua');
   assert.match(runtime, /openingMotion === 'static'/, 'movimento reduzido mantém pôster');
   assert.match(runtime, /orientationQuery\?\.addEventListener\?\.\('change', syncOpeningOrientation\)/, 'girar o aparelho troca retrato/paisagem no mesmo ponto');
   assert.match(runtime, /globalThis\.__krOpeningActive = true;/, 'abertura anuncia que está na tela (música segurada)');
   assert.match(runtime, /globalThis\.__krOpeningActive = false;[\s\S]*OPENING_ENDED_EVENT/, 'música só libera depois que a abertura sai');
   assert.match(runtime, /openingBackdrop\.muted = true;/, 'backdrop sempre mudo: som só do filme principal');
-  assert.match(runtime, /syncOpeningBackdrop\('restart'\)/, 'toque que reinicia com som reinicia o backdrop junto');
   assert.match(runtime, /openingBackdrop\.src = wanted;/, 'girar o aparelho troca o backdrop junto, tela inteira nas duas orientações');
+  // Cânone 2026-12-29 23:19: após "Chamada Encerrada", TV desligando
+  // (colapso CRT linha/ponto) e surge o logo oficial do KR.
+  assert.equal(OPENING_TV_OFF_MS, 1600);
+  assert.equal(OPENING_LOGO_SRC, 'assets/brand/kr-emblem-official.jpg', 'logo é o emblema oficial, não texto KR');
+  assert.match(runtime, /opening-tv-off/, 'overlay de TV desligando ao fim da abertura');
+  assert.match(runtime, /opening-tv-line/, 'imagem colapsa para linha/ponto como CRT');
+  assert.match(runtime, /opening-kr-logo/, 'logo do KR surge após o colapso');
+  assert.match(runtime, /addEventListener\?\.\('ended'/, 'fim do filme dispara TV desligando + logo');
 });
