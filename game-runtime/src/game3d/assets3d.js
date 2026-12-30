@@ -3,11 +3,12 @@
 // promessa e devolve null em qualquer falha — o chamador mantém o fallback
 // procedural (zero regressão visual se o asset faltar).
 //
-// Forge3D (motor descentralizado exclusivo KR, repo KR_In-Gamers-3D): props
-// forjados entram como .glb binário com textura embutida e cadeia LOD — só o
-// LOD0 está na cena do arquivo. Para esses nomes o loader tenta o .glb
-// primeiro e cai para o .gltf legado se ele faltar/falhar; o fallback
-// procedural continua sendo a última rede.
+// Forge3D (motor exclusivo do KR, repo KR_In-Gamers-3D): props forjados
+// entram como .glb binário com textura embutida e cadeia LOD. Para esses
+// nomes o loader tenta o .glb primeiro e cai para o .gltf legado se ele
+// faltar/falhar; o fallback procedural continua sendo a última rede.
+// (Higgins abaixo: cena só com o grupo LOD0 e LOD1–3 fora da cena —
+// extração dedicada de casco+rampa p/ instanciar a frota.)
 //
 // LOD por distância (barril): loadGltfLods expõe as meshes LOD0..LOD3 que
 // vivem FORA da cena do .glb (nodes nomeados *_LOD<n>) para o campo
@@ -19,6 +20,7 @@ import * as THREE from 'three';
 const cache = new Map();
 const entryCache = new Map();
 const lodCache = new Map();
+let higginsCache = null;
 const failed = new Set();
 let loaderPromise = null;
 
@@ -41,7 +43,34 @@ export const APACHE_MODEL = 'apache';
 // ~2,2 m — aeronave de guerra legível ao lado do jogador e cabendo no
 // heliporto da Prisão do Sol da Noite sem engolir o keep.
 export const APACHE_TARGET_LENGTH = 8.4;
-const GLB_MODELS = new Set(['barrel', 'tank', 'hummer', ...OSSADA_MODELS, APACHE_MODEL]);
+// Higgins de Arukheea — PRIMEIRO artefato cruzando a Ponte SERE
+// Forge3D→jogo (Lucas autorizou a frente em 2026-12-29). Asset
+// SM_LanchaDesembarque_Arukheea, nome oficial EVA RUGEBALEPOKABIMIPA
+// (índice 36), GLB 534.908 B, SHA-256
+// b4c636bcf539df50ba9208ae571c410f0b793fbd18022872fe4b1b66ec7bca86.
+// LOD tris 2066/1430/1250/454, 1 material, textura 512² embutida, dims
+// medidas 3,56 × 2,46 × 11,05 m, proa em −Z, pivô do casco na base
+// (y=0), linha d'água y=0,45, rampa em nó separado com pivô
+// [0, 0.18, −5.32] e animação rampa_abre_15s_protocolo (98°).
+// A cena do GLB contém só o grupo LOD0 (filhos Casco/Rampa); os grupos
+// LOD1–3 vivem no documento fora da cena. O Higgins NÃO usa
+// loadGltfModel/cloneModel porque a frota é instanciada e a rampa é
+// articulada: loadHigginsLod0 extrai as geometrias Casco+Rampa do
+// LOD0 e o chamador (landingRide3d) monta 2 InstancedMesh × 10;
+// LOD1–3 nunca renderizam.
+// Nome curto higgins — sem .gltf legado, o fallback é a frota
+// procedural do LandingRide, nunca um substituto inventado.
+export const HIGGINS_MODEL = 'higgins';
+export const HIGGINS_EVA_NAME = 'RUGEBALEPOKABIMIPA';
+export const HIGGINS_SHA256 =
+  'b4c636bcf539df50ba9208ae571c410f0b793fbd18022872fe4b1b66ec7bca86';
+// Abertura máxima autorada da rampa do asset (extras.abertura_max_graus
+// e quaternion final da animação): 98°. A SSOT pede 110°
+// (ZU_LANDING.RAMP_DOWN_RAD=1.92) para a rampa procedural; no Higgins
+// 110° enterraria a ponta (contas no landingRide3d) — o visual limita
+// em 98° sem tocar no relógio/protocolo da SSOT.
+export const HIGGINS_RAMP_MAX_RAD = 98 * Math.PI / 180;
+const GLB_MODELS = new Set(['barrel', 'tank', 'hummer', ...OSSADA_MODELS, APACHE_MODEL, HIGGINS_MODEL]);
 
 function modelUrls(name) {
   const base = `${baseUrl()}assets/models/${name}`;
@@ -162,6 +191,78 @@ export function loadGltfLods(name) {
   return p;
 }
 
+// Extrai SÓ o LOD0 do Higgins (casco + rampa) do documento parseado.
+// O documento traz grupos *_LOD0..3 com filhos *_Casco_LOD<n> e
+// *_Rampa_LOD<n> (cena só com LOD0); aqui casamos os filhos do LOD0 e
+// materializamos as meshes via parser.getDependency (geometria/
+// material/textura reusados do mesmo fetch). Qualquer desvio do
+// contrato medido — node ausente/duplicado, casco com transform, rampa
+// sem pivô de translação ou com rotação/escala, material múltiplo ou
+// divergente entre casco e rampa — devolve null honesto e o chamador
+// mantém a frota procedural (zero regressão, nenhum LOD errado em cena).
+// Devolve geometrias no frame do GLB (proa −Z, base y=0); a conversão
+// de frame/assentamento é do chamador (landingRide3d).
+export async function extractHigginsLod0(gltf) {
+  const parser = gltf?.parser;
+  const doc = parser?.json;
+  if (!parser || !Array.isArray(doc?.meshes) || !Array.isArray(doc?.nodes)) return null;
+  let hullNode = null;
+  let rampNode = null;
+  for (const node of doc.nodes) {
+    if (/_Casco_LOD0$/.test(node?.name ?? '')) {
+      if (hullNode) return null; // duplicado: contrato quebrado
+      hullNode = node;
+    } else if (/_Rampa_LOD0$/.test(node?.name ?? '')) {
+      if (rampNode) return null;
+      rampNode = node;
+    }
+  }
+  if (!hullNode || !rampNode) return null;
+  if (!Number.isInteger(hullNode.mesh) || !Number.isInteger(rampNode.mesh)) return null;
+  // Casco nasce na origem do asset (pivô base y=0): transform aqui
+  // invalidaria o assentamento do chamador.
+  if (hullNode.translation || hullNode.rotation || hullNode.scale || hullNode.matrix) return null;
+  // Rampa é nó articulado: só a translação do pivô, nada de rotação/
+  // escala embutida (o ângulo vem da SSOT, limitado a 98°).
+  if (rampNode.rotation || rampNode.scale || rampNode.matrix) return null;
+  const pivot = rampNode.translation;
+  if (!Array.isArray(pivot) || pivot.length !== 3 || !pivot.every(Number.isFinite)) return null;
+  // Material único e o MESMO nos dois (1 material no GLB medido).
+  const hullMat = doc.meshes[hullNode.mesh]?.primitives?.[0]?.material;
+  const rampMat = doc.meshes[rampNode.mesh]?.primitives?.[0]?.material;
+  if (!Number.isInteger(hullMat) || hullMat !== rampMat) return null;
+  if (doc.meshes[hullNode.mesh].primitives.length !== 1
+    || doc.meshes[rampNode.mesh].primitives.length !== 1) return null;
+  const primOf = async (meshIndex) => {
+    const mesh = await parser.getDependency('mesh', meshIndex);
+    const prim = mesh?.isMesh ? mesh
+      : mesh?.children?.length === 1 && mesh.children[0].isMesh ? mesh.children[0]
+        : null;
+    return prim?.geometry && prim.material && !Array.isArray(prim.material) ? prim : null;
+  };
+  const hull = await primOf(hullNode.mesh);
+  const ramp = await primOf(rampNode.mesh);
+  if (!hull || !ramp || hull.material !== ramp.material) return null;
+  return {
+    hull: { geometry: hull.geometry, material: hull.material },
+    ramp: { geometry: ramp.geometry, material: ramp.material },
+    rampPivot: [pivot[0], pivot[1], pivot[2]], // frame GLB: [0, 0.18, −5.32]
+    waterlineY: 0.45, // extras.linha_dagua_y do asset medido
+    rampMaxRad: HIGGINS_RAMP_MAX_RAD,
+  };
+}
+
+// Promise<{ hull, ramp, rampPivot, waterlineY, rampMaxRad } | null> —
+// LOD0 do Higgins ou null (asset ausente/falha/contrato quebrado).
+// Mesmo fetch/parse compartilhado do loader (loadEntry), memoizado.
+export function loadHigginsLod0() {
+  if (higginsCache) return higginsCache;
+  higginsCache = loadEntry(HIGGINS_MODEL)
+    .then((entry) => (entry ? extractHigginsLod0(entry.gltf) : null))
+    .catch(() => null);
+  return higginsCache;
+}
+
 // Clona um modelo carregado (Group) para instanciar em cena.
 export function cloneModel(group) {
   return group ? group.clone(true) : null;
@@ -206,6 +307,7 @@ export function resetGltfCache() {
   cache.clear();
   entryCache.clear();
   lodCache.clear();
+  higginsCache = null;
   failed.clear();
   loaderPromise = null;
 }
