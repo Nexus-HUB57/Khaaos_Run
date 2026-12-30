@@ -28,6 +28,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createThreeChunkPlan, THREE_SOURCE_CHUNK_LIMIT } from '../vite-three-chunks.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const chunks = JSON.parse(readFileSync(resolve(here, '../vite.game-chunks.json'), 'utf8'));
@@ -43,17 +44,21 @@ test('boot prod: worldMusic.js vive no mesmo pack do audio3d/main3d (ciclo TDZ 2
   assert.equal(chunks['worldMusic.js'], chunks['main3d.js']);
 });
 
+test('boot prod: sim3d e world3d compartilham chunk para evitar ciclo de packs', () => {
+  assert.equal(chunks['world3d.js'], chunks['sim3d.js']);
+});
+
 test('boot prod: grafo de packs é acíclico (ciclo TDZ 2026-12-14, entities3d → gait)', () => {
-  // Arestas pack → pack derivadas dos imports reais entre módulos de
-  // src/game3d. Um ciclo aqui = "Circular chunk" no Vite e risco de
-  // TDZ no bootstrap publicado (modal travado, seletor vazio).
+  // Arestas síncronas pack → pack derivadas dos imports estáticos entre
+  // módulos. import() permanece uma fronteira assíncrona e não é aresta
+  // de avaliação síncrona/TDZ do chunk.
   const edges = new Map(); // pack -> Set(pack)
   const examples = new Map(); // "a>b" -> "modA -> modB"
   for (const file of modules) {
     const from = chunks[file];
     if (!from) continue;
     const src = readFileSync(resolve(here, '../src/game3d', file), 'utf8');
-    for (const match of src.matchAll(/from\s+'\.\/([\w.-]+\.js)'/g)) {
+    for (const match of src.matchAll(/(?:\bfrom\s*|\bimport(?!\s*\()\s*)['"]\.\/([\w.-]+\.js)['"]/g)) {
       const to = chunks[match[1]];
       if (!to || to === from) continue;
       if (!edges.has(from)) edges.set(from, new Set());
@@ -83,16 +88,24 @@ test('boot prod: grafo de packs é acíclico (ciclo TDZ 2026-12-14, entities3d �
   for (const pack of edges.keys()) if (!state.has(pack)) visit(pack);
 });
 
-test('boot prod: three/src inteiro num chunk só (ciclo TDZ 2026-12-19, BUILD a714d1a)', () => {
-  // Incidente 2026-12-19 (G100 + desktop limpo): "Falha ao carregar o
-  // runtime 3D" — import dinâmico do main3d rejeitado com
-  // ReferenceError: Cannot access 'Jt' before initialization (three-math).
-  // Causa: manualChunks fatiava three/src por diretório
-  // (three-root/three-math/three-scenes/...), chunks mutuamente
-  // cíclicos ("Circular chunk" no build) cuja ordem de avaliação pode
-  // cair em TDZ conforme o grafo do jogo muda. O Three inteiro mora
-  // num chunk só; fatiar por diretório não volta.
+test('boot prod: Three dividido por ordem topológica, abaixo do teto de fonte e sem ciclos entre chunks', () => {
+  const plan = createThreeChunkPlan(resolve(here, '../node_modules/three/src'));
+  assert.ok(plan.sourceBytesByChunk.size > 1, 'three/src deve ser dividido em vários chunks');
+  for (const [chunk, bytes] of plan.sourceBytesByChunk) {
+    assert.ok(bytes <= THREE_SOURCE_CHUNK_LIMIT, `${chunk}: ${bytes} bytes excedem o teto de fonte`);
+  }
+
+  const state = new Map();
+  const visit = (chunk, chain = []) => {
+    assert.notEqual(state.get(chunk), 'visiting', `ciclo entre chunks Three: ${[...chain, chunk].join(' -> ')}`);
+    if (state.get(chunk) === 'done') return;
+    state.set(chunk, 'visiting');
+    for (const dependency of plan.dependenciesByChunk.get(chunk) ?? []) visit(dependency, [...chain, chunk]);
+    state.set(chunk, 'done');
+  };
+  for (const chunk of plan.sourceBytesByChunk.keys()) visit(chunk);
+
   const viteConfig = readFileSync(resolve(here, '../vite.config.js'), 'utf8');
-  assert.doesNotMatch(viteConfig, /three-\$\{directory\}/, 'three/src fatiado por diretório reabre o ciclo TDZ');
-  assert.match(viteConfig, /threeSource[\s\S]*?'three-runtime-cycle'/);
+  assert.match(viteConfig, /createThreeChunkPlan/);
+  assert.doesNotMatch(viteConfig, /three-runtime-cycle/);
 });
