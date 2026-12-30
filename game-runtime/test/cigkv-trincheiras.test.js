@@ -291,7 +291,7 @@ test('Frente B cena low: família ≤3 draws visíveis/pose, orçamento, sem luz
   // vãos + spoil em montes trocam fita plana por volume legível; draws
   // seguem 18 (3/linha) e o teto de cena Low 182k abaixo é o gate real
   assert.ok(famTris > 1500, `família ${Math.round(famTris)} tris: sacos segmentados presentes, não fita plana`);
-  assert.ok(famTris <= 3400, `família ${Math.round(famTris)} tris ≤ 3400 (sacos/duckboards/spoil segmentados)`);
+  assert.ok(famTris <= 2200, `família ${Math.round(famTris)} tris ≤ 2200 (sacos/duckboards/spoil segmentados)`);
   assert.equal(pointLights, 0, 'zero PointLight (nenhum novo)');
 
   const poses = [
