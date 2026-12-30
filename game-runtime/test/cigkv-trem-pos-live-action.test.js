@@ -29,13 +29,25 @@ const here = dirname(fileURLToPath(import.meta.url));
 const main3d = readFileSync(resolve(here, '../src/game3d/main3d.js'), 'utf8');
 const ROUTE = { x0: -120, z0: 48, x1: 30, z1: 118 };
 
-test('o buraco existe: filme CIGKV (10 s) termina antes da chegada do trem (16 s)', () => {
+test('CIGKV: só live action completa de 15 s, sem vagão, nasce na estação (Lucas 2026-12-30)', () => {
   const scene = liveActionSceneFor('CIGKV');
   assert.equal(scene.enabled, true);
-  assert.equal(scene.durationMs, 10000);
-  assert.equal(ZU_TRAIN.ARRIVAL_MS, 16000);
-  assert.ok(scene.durationMs < ZU_TRAIN.ARRIVAL_MS,
-    'sem reconciliar as timelines, sobra vitrine pós-filme');
+  assert.equal(scene.durationMs, 15000, 'entrada completa de 15 s');
+  assert.equal(scene.skipAfterMs, 15000, 'sem pular antes do fim');
+  // Sem TrainRide no CIGKV: estação nasce, vagão Roblox não.
+  assert.match(main3d, /this\._stationStart = true;/);
+  assert.match(main3d, /new ZuStation\(\{ scene: this\.scene, route, scenarioId: 'CIGKV' \}\)/);
+  const stationBlock = main3d.match(/if \(\(this\.scenario\?\.id \?\? 'CIGKV'\) === 'CIGKV'\) \{[\s\S]*?\n      \}/)?.[0] ?? '';
+  assert.doesNotMatch(stationBlock, /new TrainRide/, 'nenhum vagão instanciado no CIGKV');
+  // Jogador no slot exato da plataforma desde o primeiro quadro
+  // (sim + autoridade): desembarque pousa no mesmo lugar, sem
+  // teletransporte para lugar aleatório.
+  const sim = readFileSync(resolve(here, '../src/game3d/sim3d.js'), 'utf8');
+  const room = readFileSync(resolve(here, '../server/room3d.js'), 'utf8');
+  assert.match(sim, /stationStart = true;/);
+  assert.match(sim, /platformSlotPose\(this\.trainRoutePts, this\.player\.wagon, this\.player\.zuSeat, 0\)/);
+  assert.match(room, /stationStart = true;/);
+  assert.match(room, /platformSlotPose\(this\.trainRoutePts, h\.wagon \?\? 0, h\.zuSeat \?\? 0, 0\)/);
 });
 
 test('latch anti-resíduo: fim do overlay não derruba _liveActionShown; só o desembarque limpa', () => {
