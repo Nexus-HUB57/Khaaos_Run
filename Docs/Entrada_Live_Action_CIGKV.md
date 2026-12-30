@@ -89,3 +89,19 @@ mudam; o prompt de counterplay continua acima de tudo. Guarda:
 negativo: cinema a bordo colado à porta × exterior longe do interior).
 Veredito final é o reteste de Lucas no G100 após merge + deploy + BUILD
 novo: filme → chegada de fora → desembarque, sem interior Roblox.
+
+
+## Correção estação sem vagão (Lucas, G100 2026-12-30 17:23 BRT)
+
+Veredito de Lucas: manter só a entrada live action completa de 15 s;
+o vagão Roblox é desnecessário; o jogo deve iniciar na estação de
+desembarque, não em lugar aleatório como teletransporte.
+
+Correção: cena CIGKV de 15 s completa (asset aprovado de 10 s toca
+inteiro em ritmo medido, sem congelar nem inventar cena), fullscreen
+sem barras, sem pular antes do fim. Nenhum TrainRide é instanciado
+no CIGKV — nasce a estação de desembarque e o jogador já ocupa o
+slot exato da plataforma desde o primeiro quadro (sim offline e
+autoridade online em paridade); o desembarque do protocolo libera o
+controle no mesmo lugar, com escudo de 15 s, sem teletransporte.
+Barburhen/Priadus seguem com o trem como estavam.
