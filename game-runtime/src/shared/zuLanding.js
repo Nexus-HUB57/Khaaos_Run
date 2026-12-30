@@ -76,7 +76,7 @@ export const LAST_CRAFT_STOP_MS = ZU_LANDING.ARRIVAL_MS
 //   • afogamento  — água rasa (0,45 m) e vadeio garantido até a areia
 //   • colisao     — pose fora do casco e jamais à frente da proa
 //   • atropelamento — fluxos das lanchas distintos nunca colidem
-//   • queda       — dropPhase 'chute' (pouso amortecido, sem dano)
+//   • queda       — dropPhase 'door' (queda curta de rampa, sem paraquedas, sem dano)
 export const ZU_LANDING_ACCIDENTS = Object.freeze(['afogamento', 'colisao', 'atropelamento', 'queda']);
 
 export const ZU_LANDING_PHASES = Object.freeze(['embarque', 'em_rota', 'portas', 'grace', 'combate']);
