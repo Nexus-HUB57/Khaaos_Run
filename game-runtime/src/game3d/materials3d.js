@@ -344,7 +344,7 @@ export function applySectorGround(material, { strength = 0.13, roughAmount = 0.1
           float krW = smoothstep(${f(s.r + SECTOR_FEATHER_M / 2)}, ${f(s.r - SECTOR_FEATHER_M / 2)}, krD);
           krTint = mix(krTint, vec3(${s.tint.map(f).join(', ')}), krW);
           krRough = mix(krRough, ${f(s.rough)}, krW);
-          krDetail += (krNoise(krXZ / ${f(s.detailM)} + ${f(s.cx * .01)}) - 0.5) * ${f(s.detailAmp)} * krW;
+          krDetail += (krNoise(krRotXZ / ${f(s.detailM)} + ${f(s.cx * .01)}) - 0.5) * ${f(s.detailAmp)} * krW;
           krW_${s.id} = krW;
         }`).join('');
   material.onBeforeCompile = (shader) => {
@@ -373,6 +373,8 @@ export function applySectorGround(material, { strength = 0.13, roughAmount = 0.1
         diffuseColor.rgb *= mix(krCool, krWarm, smoothstep(0.25, 0.75, krM));
         // A1 — chão por setor (SSOT CIGKV_SECTOR_GROUND em materials3d)
         vec2 krXZ = vMacroWorldPos.xz;
+        // ruído de detalhe fora dos eixos: lattice alinhado lia quadriculado
+        vec2 krRotXZ = mat2(0.8, -0.6, 0.6, 0.8) * krXZ;
         float krWobble = (krNoise((krXZ + vec2(913.0, -471.0)) / 52.0) - 0.5) * 30.0;
         vec3 krTint = vec3(1.0);
         float krRough = 0.0;
@@ -384,7 +386,7 @@ export function applySectorGround(material, { strength = 0.13, roughAmount = 0.1
         float krWPer = smoothstep(${f(PERIMETER_IN_M)}, ${f(PERIMETER_OUT_M)}, krCheb) * 0.82;
         krTint = mix(krTint, vec3(${CIGKV_PERIMETER_GROUND.tint.map(f).join(', ')}), krWPer);
         krRough = mix(krRough, ${f(CIGKV_PERIMETER_GROUND.rough)}, krWPer);
-        krDetail += (krNoise(krXZ / ${f(CIGKV_PERIMETER_GROUND.detailM)} + 7.7) - 0.5)
+        krDetail += (krNoise(krRotXZ / ${f(CIGKV_PERIMETER_GROUND.detailM)} + 7.7) - 0.5)
           * ${f(CIGKV_PERIMETER_GROUND.detailAmp)} * krWPer;
         diffuseColor.rgb *= krTint * (1.0 + krDetail);
         // gramática: sulcos do Pátio (anisotrópico diagonal)
@@ -396,7 +398,7 @@ export function applySectorGround(material, { strength = 0.13, roughAmount = 0.1
           * smoothstep(0.58, 0.88, krNoise(krXZ / 21.0 + 3.1)) * 0.12;
         // gramática: litter fino do Parque
         diffuseColor.rgb *= 1.0 + krW_parque
-          * (krNoise(krXZ / 2.8 + 11.3) - 0.5) * 0.22;
+          * (krNoise(krRotXZ / 2.8 + 11.3) - 0.5) * 0.14;
         // gramática: trincas orgânicas do Terminal (veredito G100 BUILD
         // 3724d26: "solo ainda marcado" — a junta de laje em grade reta de
         // 6 m lia como grade no solo em retrato; marca reta não entra).
@@ -405,9 +407,22 @@ export function applySectorGround(material, { strength = 0.13, roughAmount = 0.1
             1.0 - abs(krNoise(krXZ / 7.3 + 5.9) * 2.0 - 1.0))
           * (0.35 + 0.65 * krNoise(krXZ / 23.0 + 1.7));
         diffuseColor.rgb *= 1.0 - krW_terminal * krCrack * 0.16;
+        // CIGKV CHÃO GENUÍNO (veredito G100 2026-12-30 18:35): quebra
+        // fina multi-escala em TODO o mundo — os pontos "Roblox" eram
+        // massa lavada entre setores. Micro 1,7 m + meso 4,3 m sem eixo
+        // (ruído, nunca grade), amplitude contida p/ identidade pinada.
+        float krMicro = krNoise(krRotXZ / 1.7 + 23.9) * 0.55
+          + krNoise(krRotXZ / 4.3 + 9.2) * 0.45;
+        diffuseColor.rgb *= 0.93 + krMicro * 0.14;
+        // lama úmida coerente c/ poças do clima claro: manchas escuras
+        // de baixa frequência em todo o CIGKV, brilho só onde molha.
+        float krMud = smoothstep(0.56, 0.86, krNoise(krXZ / 17.0 + 31.7))
+          * (0.45 + 0.55 * krNoise(krXZ / 5.1 + 4.6));
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.72, 0.70, 0.74), krMud * 0.55);
         // umidade localizada (Parque/Urbano): roughness menor em manchas
         float krWet = krW_parque * smoothstep(0.52, 0.82, krNoise(krXZ / 19.0 + 8.4))
-          + krW_urbano * smoothstep(0.48, 0.80, krNoise(krXZ / 15.0 + 2.2));
+          + krW_urbano * smoothstep(0.48, 0.80, krNoise(krXZ / 15.0 + 2.2))
+          + krMud * 0.7;
         float krSectorRough = krRough - krWet * 0.10;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         roughnessFactor = clamp(roughnessFactor * ${(1 - roughAmount).toFixed(3)}
