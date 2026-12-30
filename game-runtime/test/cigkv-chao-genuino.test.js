@@ -39,8 +39,8 @@ const { groundMaterial, groundTexture } = await import('../src/game3d/textures3d
 test('CIGKV chão genuíno: lama/poça no canvas, tile fecha, orçamento intacto', () => {
   const texture = groundTexture(56, 'CIGKV');
   assert.equal(texture.repeat.x, 56, 'tile ~17,6 m pinado');
-  assert.equal(trace.lanes.length, 7, 'faixas macro seguem fechando o tile');
-  assert.equal(trace.grooves.length, 14, 'sulcos seguem fechando o tile');
+  assert.equal(trace.lanes.length, 0, 'sem faixa periódica contínua (faixa verde/quadriculado)');
+  assert.equal(trace.grooves.length, 0, 'sem sulco contínuo de borda a borda');
   assert.ok(trace.ellipses >= 68, `reflexo de céu nas poças (${trace.ellipses} elipses)`);
   assert.ok(trace.clips > 0, 'primitivas novas usam wrapDraw nas bordas');
 
@@ -54,7 +54,7 @@ test('CIGKV chão genuíno: lama/poça no canvas, tile fecha, orçamento intacto
     fragmentShader: '#include <common>\n#include <map_fragment>\n#include <roughnessmap_fragment>',
   };
   ground.onBeforeCompile(shader);
-  for (const token of ['krMicro', 'krMud', 'krXZ / 1.7', 'krXZ / 17.0']) {
+  for (const token of ['krMicro', 'krMud', 'krRotXZ / 1.7', 'krXZ / 17.0']) {
     assert.match(shader.fragmentShader, new RegExp(token.replace('/', '\\/')),
       `GLSL contém ${token} (quebra fina + lama, sem grade)`);
   }

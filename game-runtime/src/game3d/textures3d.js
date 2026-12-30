@@ -1220,9 +1220,11 @@ function groundCanvas() {
   x.fillStyle = '#6d5f45'; x.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 1500; i++) {
     const r = random();
-    const fill = r < .5 ? `rgba(96,84,58,${.10 + random() * .16})`
-      : r < .8 ? `rgba(122,106,74,${.08 + random() * .15})`
-        : `rgba(86,96,54,${.07 + random() * .14})`; // manchas de grama seca
+    // faixa verde/quadriculado (auditoria 2026-12-30): círculo duro com
+    // alpha alto carimbava polka no tile repetido; mancha é véu, não disco.
+    const fill = r < .5 ? `rgba(96,84,58,${.05 + random() * .08})`
+      : r < .8 ? `rgba(122,106,74,${.04 + random() * .08})`
+        : `rgba(86,96,54,${.03 + random() * .07})`; // manchas de grama seca
     const px = random() * 512, py = random() * 512, pr = 6 + random() * 34;
     wrapDraw(px, py, pr, (ox, oy) => {
       x.fillStyle = fill;
@@ -1308,35 +1310,37 @@ function groundCanvas() {
       x.beginPath(); x.arc(mx + ox - mr * .22, my + oy - mr * .24, mr * .34, 0, 7); x.fill();
     });
   }
-  // CIGKV — camada macro de uso militar: faixas de solo compactado, sulcos
-  // suaves de veículos de instrução e marcas de passagem. São largas e de
-  // baixo contraste para não virar uma grade artificial nem competir com os
-  // marcos do campo; o normalMap derivado da textura dá profundidade sutil.
-  for (let lane = 0; lane < 7; lane++) {
-    const y = 34 + lane * 72 + (random() - .5) * 18;
-    const drift = (random() - .5) * 64;
-    const halfWidth = 9 + random() * 13;
-    const g = x.createLinearGradient(0, y - halfWidth, 0, y + halfWidth);
-    g.addColorStop(0, 'rgba(66,52,34,0)');
-    g.addColorStop(.5, 'rgba(72,56,35,.07)');
-    g.addColorStop(1, 'rgba(66,52,34,0)');
-    x.fillStyle = g;
-    x.beginPath();
-    // Curva periódica: posição e tangente coincidem em x=0 e x=512.
-    x.moveTo(0, y - halfWidth);
-    x.quadraticCurveTo(128, y + drift - halfWidth, 256, y - halfWidth);
-    x.quadraticCurveTo(384, y - drift - halfWidth, 512, y - halfWidth);
-    x.lineTo(512, y + halfWidth);
-    x.quadraticCurveTo(384, y - drift + halfWidth, 256, y + halfWidth);
-    x.quadraticCurveTo(128, y + drift + halfWidth, 0, y + halfWidth);
-    x.closePath(); x.fill();
-    for (const offset of [-halfWidth * .45, halfWidth * .38]) {
-      x.strokeStyle = 'rgba(52,42,29,.16)'; x.lineWidth = 1.3;
-      x.beginPath(); x.moveTo(0, y + offset);
-      x.quadraticCurveTo(128, y + drift + offset, 256, y + offset);
-      x.quadraticCurveTo(384, y - drift + offset, 512, y + offset);
-      x.stroke();
+  // CIGKV — camada macro de uso militar SEM faixa periódica (auditoria
+  // faixa verde/quadriculado 2026-12-30): 7 faixas contínuas a cada
+  // 72 px do tile, repetidas 56×, liam listra regular no G100 — ainda
+  // mais sob o tint verde do Parque. Solo compactado de instrução agora
+  // é trecho QUEBRADO: bolsões alongados irregulares, eixo levemente
+  // inclinado, comprimento/posição livres, sem sulco contínuo de borda
+  // a borda. wrapDraw fecha o tile; nenhum período p/ o olho travar.
+  for (let i = 0; i < 16; i++) {
+    const cx = random() * 512, cy = random() * 512;
+    const len = 70 + random() * 150, wid = 9 + random() * 15;
+    const ang = (random() - .5) * .5, alpha = .05 + random() * .05;
+    const lobes = [];
+    for (let l = 0; l < 6; l++) {
+      const t = l / 5 - .5;
+      lobes.push({
+        dx: Math.cos(ang) * len * t + (random() - .5) * 10,
+        dy: Math.sin(ang) * len * t + (random() - .5) * wid,
+        r: wid * (.55 + random() * .5) * (1 - Math.abs(t) * .7),
+      });
     }
+    wrapDraw(cx, cy, len * .62, (ox, oy) => {
+      for (const lobe of lobes) {
+        const g = x.createRadialGradient(
+          cx + lobe.dx + ox, cy + lobe.dy + oy, 1,
+          cx + lobe.dx + ox, cy + lobe.dy + oy, lobe.r);
+        g.addColorStop(0, `rgba(72,56,35,${alpha})`);
+        g.addColorStop(1, 'rgba(72,56,35,0)');
+        x.fillStyle = g;
+        x.beginPath(); x.arc(cx + lobe.dx + ox, cy + lobe.dy + oy, lobe.r, 0, 7); x.fill();
+      }
+    });
   }
   // Pegadas e escoriações curtas quebram a faixa sem introduzir decal mesh.
   for (let i = 0; i < 110; i++) {
@@ -1365,10 +1369,15 @@ function groundCanvas() {
       dx: (random() - .5) * mr * 1.1, dy: (random() - .5) * mr * .7,
       r: mr * (.38 + random() * .4),
     });
-    const wet = .16 + random() * .16, sky = .10 + random() * .12;
+    const wet = .08 + random() * .08, sky = .05 + random() * .06; // véu, não disco (auditoria faixa/quadriculado)
     wrapDraw(mx, my, mr * 1.3, (ox, oy) => {
       for (const lobe of lobes) {
-        x.fillStyle = `rgba(46,40,28,${wet})`;
+        const g = x.createRadialGradient(
+          mx + lobe.dx + ox, my + lobe.dy + oy, 1,
+          mx + lobe.dx + ox, my + lobe.dy + oy, lobe.r);
+        g.addColorStop(0, `rgba(46,40,28,${wet})`);
+        g.addColorStop(1, 'rgba(46,40,28,0)');
+        x.fillStyle = g;
         x.beginPath(); x.arc(mx + lobe.dx + ox, my + lobe.dy + oy, lobe.r, 0, 7); x.fill();
       }
       // lâmina rasa refletindo o céu azul do dia claro (poça, não espelho duro)

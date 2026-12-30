@@ -53,30 +53,14 @@ globalThis.document = {
 
 const { groundTexture } = await import('../src/game3d/textures3d.js');
 
-test('CIGKV: solo, faixas, escoriações e ruído fecham nas bordas do tile', () => {
+test('CIGKV: solo sem faixa periódica, escoriações e ruído fecham nas bordas do tile', () => {
   const texture = groundTexture(56, 'CIGKV');
   assert.equal(texture.repeat.x, 56);
-  assert.equal(trace.lanes.length, 7, 'sete faixas macro geradas');
-  assert.equal(trace.grooves.length, 14, 'dois sulcos por faixa');
-
-  for (const path of trace.lanes) {
-    const start = path.find((part) => part.type === 'M');
-    const curves = path.filter((part) => part.type === 'Q');
-    const rightBottom = path.find((part) => part.type === 'L');
-    assert.equal(start.x, 0, 'a faixa começa na borda esquerda');
-    assert.equal(curves[1].x, 512, 'a borda direita fecha o contorno superior');
-    assert.equal(curves[1].y, start.y, 'as posições superior esquerda/direita coincidem');
-    assert.equal(rightBottom.x, 512, 'a faixa alcança a borda direita');
-    assert.equal(curves[3].x, 0, 'o contorno inferior fecha na borda esquerda');
-    assert.equal(curves[3].y, rightBottom.y, 'as posições inferior direita/esquerda coincidem');
-  }
-  for (const path of trace.grooves) {
-    const start = path.find((part) => part.type === 'M');
-    const end = path.filter((part) => part.type === 'Q').at(-1);
-    assert.equal(start.x, 0);
-    assert.equal(end.x, 512);
-    assert.equal(start.y, end.y, 'cada sulco retorna à mesma altura ao fechar o tile');
-  }
+  // faixa verde/quadriculado (2026-12-30): faixa/sulco contínuos e
+  // periódicos saíram; o invariante que fica é o tile fechar (wrapDraw
+  // nas bordas + ruído pareado, abaixo) sem período p/ o olho travar.
+  assert.equal(trace.lanes.length, 0, 'nenhuma faixa macro contínua/periódica');
+  assert.equal(trace.grooves.length, 0, 'nenhum sulco contínuo de borda a borda');
 
   const scuffWraps = trace.clips.filter(({ strokeStyle }) =>
     typeof strokeStyle === 'string' && strokeStyle.startsWith('rgba(54,43,29,'));
