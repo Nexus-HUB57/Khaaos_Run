@@ -61,13 +61,13 @@ test('zu: gás entra no sorteio — 4 eventos, dano ≤10 VL, textos do comboio'
   assert.equal(convoyEventOf(seedForKind('gas')).kind, 'gas');
 });
 
-test('zu: counterplay por evento — cinto no acidente, máscara no gás, salto no resto', () => {
+test('zu: counterplay por evento — cinto no acidente/incêndio/bomba, máscara no gás, sem salto', () => {
   assert.equal(zuCounterplayFor(ZU_RING_EVENTS.acidente).action, 'belt');
   assert.match(zuCounterplayFor(ZU_RING_EVENTS.acidente).label, /CINTO/);
   assert.equal(zuCounterplayFor(ZU_RING_EVENTS.gas).action, 'mask');
   assert.match(zuCounterplayFor(ZU_RING_EVENTS.gas).label, /MÁSCARA/);
-  assert.equal(zuCounterplayFor(ZU_RING_EVENTS.incendio).action, 'jump');
-  assert.equal(zuCounterplayFor(ZU_RING_EVENTS.bomba).action, 'jump');
+  assert.equal(zuCounterplayFor(ZU_RING_EVENTS.incendio).action, 'belt');
+  assert.equal(zuCounterplayFor(ZU_RING_EVENTS.bomba).action, 'belt');
   // mitigação: proteção certa zera, errada não muda nada
   assert.equal(zuEventDamageFor(ZU_RING_EVENTS.acidente, { zuBelt: true }, 5), 0);
   assert.equal(zuEventDamageFor(ZU_RING_EVENTS.acidente, { zuGasMask: true }, 5), 5);
