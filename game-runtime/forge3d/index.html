@@ -4,119 +4,208 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Forge3D Studio — gcodegames.top/forge3d</title>
-<meta name="description" content="Ambiente de desenvolvimento Forge3D: preview, terminal seguro, conectores ao vivo, ForgeNet e Adan N. Genuíno: o que não conecta de verdade é nomeado gated.">
+<meta name="description" content="IDE Forge3D: chat EVA JARVIS, preview, editor, terminal seguro e conectores ao vivo. Genuíno: o que não conecta de verdade é nomeado gated.">
 <style>
-:root{--bg:#0b0f14;--panel:#111823;--panel2:#16202f;--line:#24344a;--txt:#e8f0f8;--mut:#93a7bd;--acc:#ffb020;--ok:#2ecc71;--warn:#ffcf4d;--bad:#ff5c5c;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-*{box-sizing:border-box}html,body{margin:0;height:100%}body{background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
-a{color:var(--acc)}button,input,select,textarea{font:inherit}
-header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
-.logo{font-weight:800;letter-spacing:.04em}.logo b{color:var(--acc)}
-.badge{font:12px var(--mono);border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--mut)}
-.badge.ok{color:var(--ok);border-color:var(--ok)}.badge.warn{color:var(--warn);border-color:var(--warn)}
-header .sp{flex:1}
-main{flex:1;display:grid;grid-template-columns:210px 1fr;min-height:0}
-nav{background:var(--panel);border-right:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:4px;overflow:auto}
-nav button{text-align:left;background:none;border:0;color:var(--txt);padding:10px 12px;border-radius:8px;cursor:pointer}
-nav button[aria-current="page"]{background:var(--panel2);outline:1px solid var(--line)}
-nav .hint{color:var(--mut);font-size:12px;padding:8px 4px}
-section.view{display:none;overflow:auto;padding:16px;min-width:0}
+:root{--bg:#0b0f14;--panel:#111823;--panel2:#16202f;--line:#24344a;--txt:#e8f0f8;--mut:#93a7bd;--acc:#ffb020;--blue:#3b82f6;--ok:#2ecc71;--warn:#ffcf4d;--bad:#ff5c5c;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+a{color:var(--acc)}button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+/* topo estilo Firebase Studio */
+header{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.logo{font-weight:800;letter-spacing:.03em;white-space:nowrap}.logo b{color:var(--acc)}
+.crumb{color:var(--mut);white-space:nowrap}.ws{font-weight:700;white-space:nowrap}
+.pill{font:12px var(--mono);border:1px solid var(--line);border-radius:999px;padding:4px 12px;color:var(--mut);white-space:nowrap;background:var(--panel2)}
+.pill.ok{color:var(--ok);border-color:var(--ok)}.pill.warn{color:var(--warn);border-color:var(--warn)}
+header .sp{flex:1;min-width:8px}
+.iconbtn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 11px;white-space:nowrap}
+.publish{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:8px 18px;font-weight:700;white-space:nowrap}
+/* IDE: rail | centro | chat EVA */
+main{flex:1;display:grid;grid-template-columns:52px minmax(0,1fr) 380px;min-height:0}
+nav.rail{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:8px 0;gap:4px;overflow-y:auto}
+nav.rail button{width:40px;height:40px;border-radius:10px;background:none;border:0;font-size:18px;color:var(--txt)}
+nav.rail button[aria-current="page"]{background:var(--panel2);outline:1px solid var(--acc)}
+.center{display:flex;flex-direction:column;min-width:0;min-height:0}
+section.view{display:none;overflow:auto;padding:14px;min-width:0;flex:1}
 section.view.on{display:block}
+section#view-ide.on{display:flex;flex-direction:column;padding:0;overflow:hidden}
+/* barra do preview */
+.pvbar{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.pvbar .route{flex:1;min-width:110px;background:#070b10;border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-family:var(--mono);font-size:13px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:var(--panel2);border:0;padding:7px 10px;font-size:13px}
+.seg button[aria-pressed="true"]{background:var(--acc);color:#141414;font-weight:700}
+.pvstage{flex:1;overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:12px;background:radial-gradient(circle at 50% 0,#16202f,#0b0f14 70%);min-height:180px}
+.device{width:100%;max-width:960px;transition:max-width .25s}
+.device.retrato{max-width:400px}.device.paisagem{max-width:760px}
+#previewCanvas{width:100%;height:min(46vh,460px);background:linear-gradient(#87b7dd,#d9ecf7 55%,#8a7a5c 56%,#6f6249);border:1px solid var(--line);border-radius:12px;touch-action:none;display:block}
+.device.retrato #previewCanvas{height:min(58vh,560px)}
+.pvctl{display:flex;gap:8px;flex-wrap:wrap;padding:8px 10px;border-top:1px solid var(--line);background:var(--panel);align-items:end}
+.pvctl label{font-size:12px;color:var(--mut);display:block}
+.pvctl select,.pvctl input{background:#070b10;border:1px solid var(--line);border-radius:8px;padding:7px}
+/* editor + terminal inferiores */
+.bottom{border-top:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;max-height:44%}
+.tabs{display:flex;gap:2px;padding:6px 8px 0;flex-wrap:wrap}
+.tabs button{background:none;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;padding:6px 12px;color:var(--mut);font:13px var(--mono)}
+.tabs button[aria-selected="true"]{background:#070b10;color:var(--txt);border-color:var(--line)}
+.tabpane{display:none;background:#070b10;border-top:1px solid var(--line);padding:10px;overflow:auto}
+.tabpane.on{display:block}
+#codeEditor{width:100%;min-height:130px;background:transparent;border:0;outline:none;font:13px/1.55 var(--mono);resize:vertical;color:#c9e7ff}
+pre{background:#070b10;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;font:13px/1.5 var(--mono);white-space:pre-wrap;word-break:break-word}
+.tabpane pre{border:0;padding:0;margin:0}
+#termOut{max-height:170px;overflow:auto}
+.termrow{display:flex;gap:8px;margin-top:8px}
+.termrow input{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;font-family:var(--mono)}
+.btn{background:var(--acc);color:#141414;border:0;border-radius:8px;padding:8px 14px;font-weight:700}
+.btn.ghost{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}
+/* chat EVA JARVIS */
+aside.chat{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0;min-width:0}
+.chathead{padding:10px 12px;border-bottom:1px solid var(--line)}
+.chathead b{font-size:15px}.chathead small{color:var(--mut);display:block}
+#chatLog{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:92%;padding:10px 12px;border-radius:14px;font-size:14px;white-space:pre-wrap;word-break:break-word}
+.msg.eva{background:var(--panel2);border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:4px}
+.msg.user{background:var(--blue);color:#fff;align-self:flex-end;border-bottom-right-radius:4px}
+.msg pre{background:#070b10;margin:8px 0 0;font-size:12px}
+.msg .acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.msg .acts button{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px;color:var(--txt)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 8px}
+.chips button{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:12px}
+.composer{padding:10px 12px;border-top:1px solid var(--line)}
+.composer .box{border:1px solid var(--line);border-radius:14px;background:#070b10;padding:8px}
+#chatIn{width:100%;background:none;border:0;outline:none;resize:none;min-height:44px}
+.composer .row{display:flex;justify-content:space-between;align-items:center}
+.composer small{color:var(--mut)}
+/* cards das outras views */
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
 .card h3{margin:0 0 6px;font-size:15px}.mut{color:var(--mut)}small{color:var(--mut)}
 .mono{font-family:var(--mono);font-size:13px;word-break:break-word}
-pre{background:#070b10;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;font:13px/1.5 var(--mono);white-space:pre-wrap;word-break:break-word}
-.btn{background:var(--acc);color:#141414;border:0;border-radius:8px;padding:9px 14px;font-weight:700;cursor:pointer}
-.btn.ghost{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}
 label{display:block;margin:10px 0 4px;color:var(--mut);font-size:13px}
-input,select,textarea{width:100%;background:#070b10;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>*{flex:1;min-width:140px}.row>.btn{flex:0}
-#previewCanvas{width:100%;height:min(52vh,460px);background:linear-gradient(#87b7dd,#d9ecf7 55%,#8a7a5c 56%,#6f6249);border:1px solid var(--line);border-radius:12px;touch-action:none}
-#termOut{height:min(46vh,420px);overflow:auto}
-#termIn{font-family:var(--mono)}
-table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+.view input,.view select{width:100%;background:#070b10;border:1px solid var(--line);border-radius:8px;padding:9px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>*{flex:1;min-width:130px}.row>.btn{flex:0}
 .stale{color:var(--warn);font-weight:700}.live{color:var(--ok);font-weight:700}.gated{color:var(--warn);font-weight:700}
-footer{padding:8px 14px;border-top:1px solid var(--line);background:var(--panel);color:var(--mut);font-size:12px;display:flex;gap:14px;flex-wrap:wrap}
-@media(max-width:760px){main{grid-template-columns:1fr}nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}nav button{white-space:nowrap}nav .hint{display:none}section.view{padding:12px}}
+footer{padding:6px 12px;border-top:1px solid var(--line);background:var(--panel);color:var(--mut);font-size:12px;display:flex;gap:14px;flex-wrap:wrap}
+dialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:14px;max-width:min(92vw,480px)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+/* G100 retrato: abas inferiores Preview/EVA/Código/Terminal/Mais */
+nav.mobilebar{display:none}
+@media(max-width:900px){
+  main{grid-template-columns:1fr}
+  nav.rail{display:none}
+  aside.chat{display:none;border-left:0}
+  body[data-mtab="eva"] aside.chat{display:flex}
+  body[data-mtab="eva"] .center{display:none}
+  body[data-mtab="codigo"] .pvstage,body[data-mtab="codigo"] .pvctl{display:none}
+  body[data-mtab="codigo"] .bottom{max-height:none;flex:1}
+  body[data-mtab="terminal"] .pvstage,body[data-mtab="terminal"] .pvctl{display:none}
+  body[data-mtab="terminal"] .bottom{max-height:none;flex:1}
+  nav.mobilebar{display:flex;border-top:1px solid var(--line);background:var(--panel)}
+  nav.mobilebar button{flex:1;background:none;border:0;padding:10px 2px;font-size:12px;color:var(--mut)}
+  nav.mobilebar button[aria-current="page"]{color:var(--acc);font-weight:700}
+  .crumb,.pill.route-pill{display:none}
+  #previewCanvas{height:min(42vh,420px)}
+}
+@media(max-width:900px) and (orientation:landscape){
+  main{grid-template-columns:minmax(0,1fr) 320px}
+  aside.chat{display:flex;border-left:1px solid var(--line)}
+  body[data-mtab="eva"] .center{display:flex}
+  nav.mobilebar{display:none}
+  #previewCanvas{height:min(52vh,420px)}
+}
 </style>
 </head>
-<body>
+<body data-mtab="preview">
 <header>
   <div class="logo">⚔️ Forge<b>3D</b> Studio</div>
-  <span class="badge">gcodegames.top/forge3d</span>
-  <span class="badge" id="healthBadge">servidor: verificando…</span>
-  <span class="badge warn">0 nós externos ForgeNet medidos</span>
+  <span class="crumb">›</span><span class="ws">Nexus_Khaaos_Run</span>
+  <span class="pill route-pill">gcodegames.top/forge3d</span>
+  <span class="pill" id="healthBadge">servidor: verificando…</span>
+  <span class="pill warn">0 nós externos ForgeNet medidos</span>
   <div class="sp"></div>
-  <a href="/">← Khaaos Run</a>
+  <button class="iconbtn" id="helpBtn" title="Ajuda">?</button>
+  <button class="iconbtn" id="codeBtn" title="Editor de código">&lt;/&gt;</button>
+  <button class="publish" id="publishBtn">Publicar</button>
 </header>
 <main>
-<nav aria-label="Forge3D">
-  <button data-view="dev" aria-current="page">🗂 Desenvolvimento</button>
-  <button data-view="preview">🧊 Preview / Editor</button>
-  <button data-view="terminal">⌨ Terminal seguro</button>
-  <button data-view="connectors">🔌 Conectores</button>
-  <button data-view="forgenet">🕸 ForgeNet</button>
-  <button data-view="adan">🧠 Adan N</button>
-  <button data-view="panels">📊 Painéis datados</button>
-  <p class="hint">Genuíno: dado ao vivo vem de fetch real; o que não conecta é nomeado <span class="gated">gated</span>. Sem simulação.</p>
+<nav class="rail" aria-label="Forge3D">
+  <button data-view="ide" aria-current="page" title="IDE — preview, código, terminal">🧊</button>
+  <button data-view="dev" title="Desenvolvimento">🗂</button>
+  <button data-view="connectors" title="Conectores">🔌</button>
+  <button data-view="forgenet" title="ForgeNet">🕸</button>
+  <button data-view="adan" title="Adan N">🧠</button>
+  <button data-view="panels" title="Painéis datados">📊</button>
 </nav>
 
-<section class="view on" id="view-dev">
+<div class="center">
+<section class="view on" id="view-ide" aria-label="IDE">
+  <div class="pvbar">
+    <button class="iconbtn" id="pvBack" title="Voltar ao jogo">←</button>
+    <button class="iconbtn" id="pvRefresh" title="Recarregar preview e dados ao vivo">⟳</button>
+    <input class="route" id="pvRoute" value="/forge3d" aria-label="Rota do preview">
+    <div class="seg" role="group" aria-label="Dispositivo">
+      <button data-device="retrato" aria-pressed="false">📱 Retrato</button>
+      <button data-device="paisagem" aria-pressed="true">▭ Paisagem</button>
+      <button data-device="desktop" aria-pressed="false">🖥 Desktop</button>
+    </div>
+    <a class="iconbtn" href="/" title="Abrir Khaaos Run">↗ Jogo</a>
+  </div>
+  <div class="pvstage"><div class="device paisagem" id="deviceFrame">
+    <canvas id="previewCanvas" width="960" height="540" aria-label="Preview 3D orbitável"></canvas>
+  </div></div>
+  <div class="pvctl">
+    <div><label>Asset<select id="pvAsset"><option value="trincheira">Trincheira CIGKV — sacos gordos</option><option value="higgins">Higgins — lancha de desembarque</option><option value="barril">Barril CIGKV</option></select></label></div>
+    <div><label>LOD<select id="pvLod"><option value="0">LOD0</option><option value="1">LOD1</option><option value="2">LOD2</option></select></label></div>
+    <div><label>Material<input id="pvColor" type="color" value="#8a7a5c"></label></div>
+    <button class="btn ghost" id="pvExport">Exportar receita + hash</button>
+  </div>
+  <div class="bottom" id="bottomPanel">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="code" aria-selected="true">blueprint.json</button>
+      <button role="tab" data-tab="terminal" aria-selected="false">Terminal</button>
+      <button role="tab" data-tab="output" aria-selected="false">Saída / recibos</button>
+    </div>
+    <div class="tabpane on" id="tab-code">
+      <textarea id="codeEditor" spellcheck="false" aria-label="Editor de blueprint JSON"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="codeValidate">Validar + criticar (Adan N)</button>
+        <button class="btn ghost" id="codeDownload">Baixar blueprint.json</button>
+        <span class="mut" id="codeStatus">Edite o JSON ou peça à EVA no chat →</span>
+      </div>
+    </div>
+    <div class="tabpane" id="tab-terminal">
+      <pre id="termOut">Forge3D terminal seguro — digite help
+</pre>
+      <div class="termrow"><input id="termIn" placeholder="help · status · prs · assets · forgenet · date · clear" autocomplete="off" aria-label="Comando">
+      <button class="btn" id="termRun">Executar</button></div>
+      <small>Allowlist no navegador com fetch real. Shell do servidor: <span class="gated">gated</span>, exige backend autenticado.</small>
+    </div>
+    <div class="tabpane" id="tab-output"><pre id="pvOut">Recibos e exportações aparecem aqui.</pre></div>
+  </div>
+</section>
+
+<section class="view" id="view-dev">
   <h2>Desenvolvimento</h2>
   <div class="grid">
     <div class="card"><h3>Repos</h3>
       <p><a href="https://github.com/Nexus-HUB57/KR_In-Gamers-3D" target="_blank" rel="noopener">Forge3D — KR_In-Gamers-3D</a><br>
       <a href="https://github.com/Nexus-HUB57/Khaaos_Run" target="_blank" rel="noopener">Khaaos Run — jogo</a></p>
-      <p class="mut">PRs da Forge: <a href="https://github.com/Nexus-HUB57/KR_In-Gamers-3D/pull/307">#307 painéis</a> · <a href="https://github.com/Nexus-HUB57/KR_In-Gamers-3D/pull/308">#308 ForgeNet</a> · <a href="https://github.com/Nexus-HUB57/KR_In-Gamers-3D/pull/309">#309 editor</a> · <a href="https://github.com/Nexus-HUB57/KR_In-Gamers-3D/pull/310">#310 Adan N</a></p>
+      <p class="mut">Execução da forja roda no harness da Forge (MCP/skill), não nesta página: <span class="gated">gated</span> até backend autenticado.</p>
     </div>
     <div class="card"><h3>PRs abertas ao vivo</h3><div id="prsOut" class="mono">carregando da API do GitHub…</div></div>
-    <div class="card"><h3>Blueprint de asset</h3>
-      <label>Nome<input id="bpName" value="SM_Trincheira_CIGKV"></label>
-      <div class="row"><div><label>Família<select id="bpFamily"><option>prop</option><option>veiculo</option><option>estrutura</option><option>fauna</option></select></label></div>
-      <div><label>Seed<input id="bpSeed" type="number" value="57"></label></div></div>
-      <p><button class="btn" id="bpGen">Gerar blueprint JSON</button> <button class="btn ghost" id="bpDl">Baixar</button></p>
-      <pre id="bpOut">—</pre>
-      <small>Execução da forja roda no harness da Forge (MCP/skill), não nesta página: <span class="gated">gated</span> até backend autenticado.</small>
-    </div>
   </div>
 </section>
 
-<section class="view" id="view-preview">
-  <h2>Preview / Editor</h2>
-  <p class="mut">Arraste para orbitar, pinça ou roda para zoom. Geometria procedural real desenhada no aparelho; editor completo de GLB é a <a href="https://github.com/Nexus-HUB57/KR_In-Gamers-3D/pull/309">#309</a>.</p>
-  <canvas id="previewCanvas" width="960" height="540" aria-label="Preview 3D orbitável"></canvas>
-  <div class="row">
-    <div><label>Asset<select id="pvAsset"><option value="trincheira">Trincheira CIGKV — sacos gordos</option><option value="higgins">Higgins — lancha de desembarque</option><option value="barril">Barril CIGKV</option></select></label></div>
-    <div><label>LOD<select id="pvLod"><option value="0">LOD0</option><option value="1">LOD1</option><option value="2">LOD2</option></select></label></div>
-    <div><label>Material<input id="pvColor" type="color" value="#8a7a5c"></label></div>
-    <button class="btn" id="pvExport">Exportar receita + hash</button>
-  </div>
-  <pre id="pvOut">—</pre>
-</section>
-
-<section class="view" id="view-terminal">
-  <h2>Terminal seguro</h2>
-  <p class="mut">Allowlist executada no navegador com fetch real. Shell do servidor é <span class="gated">gated</span>: exige backend autenticado e autorização — nunca exposto aqui.</p>
-  <pre id="termOut">Forge3D terminal seguro — digite help
-</pre>
-  <div class="row"><div><input id="termIn" placeholder="help · status · prs · assets · forgenet · date · clear" autocomplete="off" aria-label="Comando"></div>
-  <button class="btn" id="termRun">Executar</button></div>
-</section>
-
-<section class="view" id="view-connectors">
-  <h2>Conectores</h2>
-  <div class="grid" id="connGrid"></div>
-</section>
+<section class="view" id="view-connectors"><h2>Conectores</h2><div class="grid" id="connGrid"></div></section>
 
 <section class="view" id="view-forgenet">
   <h2>ForgeNet</h2>
-  <p>Coordenador central local. <b>0 nós externos medidos</b> — “descentralizada” é proibido até multi-operador medido (<a href="https://github.com/Nexus-HUB57/KR_In-Gamers-3D/pull/308">#308</a>).</p>
+  <p>Coordenador central local. <b>0 nós externos medidos</b> — “descentralizada” é proibido até multi-operador medido.</p>
   <div class="card"><h3>Feed ao vivo</h3><div id="forgeOut" class="mono">carregando feed versionado…</div></div>
 </section>
 
 <section class="view" id="view-adan">
   <h2>Adan N — crítica de receita</h2>
-  <p class="mut">Fallback determinístico real no navegador (regras de orçamento da Forge) com recibo SHA-256. Modelo real é <span class="gated">gated</span> Gate 2: endpoint do operador, sem chave nesta página, EVA autônoma e single-writer (<a href="https://github.com/Nexus-HUB57/KR_In-Gamers-3D/pull/310">#310</a>).</p>
+  <p class="mut">Fallback determinístico real no navegador com recibo SHA-256. Modelo real é <span class="gated">gated</span> Gate 2: endpoint do operador, sem chave nesta página, EVA autônoma e single-writer.</p>
   <div class="row">
     <div><label>Triângulos<input id="adTris" type="number" value="2004"></label></div>
     <div><label>Materiais<input id="adMats" type="number" value="1"></label></div>
@@ -129,11 +218,49 @@ footer{padding:8px 14px;border-top:1px solid var(--line);background:var(--panel)
 
 <section class="view" id="view-panels">
   <h2>Painéis datados</h2>
-  <p class="mut">Cada fonte com data de geração; &gt;48 h aparece <span class="stale">⚠ STALE</span> de propósito (<a href="https://github.com/Nexus-HUB57/KR_In-Gamers-3D/pull/307">#307</a>).</p>
+  <p class="mut">Cada fonte com data de geração; &gt;48 h aparece <span class="stale">⚠ STALE</span> de propósito.</p>
   <div class="grid" id="panelGrid"></div>
 </section>
+</div>
+
+<aside class="chat" aria-label="Chat EVA">
+  <div class="chathead"><b>EVA</b> <span class="pill">JARVIS da Forge</span>
+    <small>Autônoma, identidade própria, single-writer. Gera arquitetura genuína aqui no aparelho; modelo LLM e forja no servidor: <span class="gated">gated</span>.</small></div>
+  <div id="chatLog" aria-live="polite"></div>
+  <div class="chips">
+    <button data-prompt="trincheira de sacos gordos para o CIGKV">Trincheira CIGKV</button>
+    <button data-prompt="lancha de desembarque naval para Arukheea">Lancha Arukheea</button>
+    <button data-prompt="barril enferrujado de prop">Barril</button>
+    <button data-prompt="status da ForgeNet e das PRs">Status ao vivo</button>
+  </div>
+  <div class="composer"><div class="box">
+    <textarea id="chatIn" placeholder="Descreva a arquitetura que quer criar…" aria-label="Prompt para a EVA"></textarea>
+    <div class="row"><small>EVA local determinística · recibo SHA-256</small>
+    <button class="btn" id="chatSend">Enviar ➤</button></div>
+  </div></div>
+</aside>
 </main>
-<footer><span>Forge3D · EVA · Adan N</span><span>Sem segredo nesta página</span><span>Merge e veredito: Lucas no G100</span><span id="clock"></span></footer>
+
+<nav class="mobilebar" aria-label="Studio no celular">
+  <button data-mtab="preview" aria-current="page">🧊 Preview</button>
+  <button data-mtab="eva">💬 EVA</button>
+  <button data-mtab="codigo">&lt;/&gt; Código</button>
+  <button data-mtab="terminal">⌨ Terminal</button>
+  <button data-mtab="mais">☰ Mais</button>
+</nav>
+<footer><span>Forge3D · EVA · Adan N</span><span>Sem segredo nesta página</span><span>Publicar = merge de Lucas + deploy + BUILD</span><span id="clock"></span></footer>
+
+<dialog id="publishDlg">
+  <h3>Publicar — gated</h3>
+  <p>Publicar de verdade é: PR com CI verde → <b>merge de Lucas</b> → deploy → BUILD novo → veredito no G100. Nenhum botão aqui pula esse gate.</p>
+  <div id="publishState" class="mono">consultando PRs abertas ao vivo…</div>
+  <p><button class="btn" id="publishClose">Entendido</button></p>
+</dialog>
+<dialog id="helpDlg">
+  <h3>Forge3D Studio</h3>
+  <p>Preview central orbitável, EVA no chat gerando blueprint com recibo, editor de código validado pelo Adan N, terminal por allowlist e conectores ao vivo. O que exige servidor autenticado aparece como <span class="gated">gated</span> — sem simulação.</p>
+  <p><button class="btn" id="helpClose">Fechar</button></p>
+</dialog>
 
 <script>
 "use strict";
@@ -145,20 +272,36 @@ function ageLabel(iso){if(!iso)return '<span class="stale">sem data ⚠ STALE</s
 async function sha256(text){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");}
 function download(name,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
 
-/* navegação */
-document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
-  document.querySelectorAll("nav button").forEach(x=>x.removeAttribute("aria-current"));
+/* navegação rail */
+function showView(view){
+  document.querySelectorAll("nav.rail button").forEach(x=>x.toggleAttribute("aria-current",x.dataset.view===view));
+  document.querySelectorAll("section.view").forEach(v=>v.classList.toggle("on",v.id==="view-"+view));
+}
+document.querySelectorAll("nav.rail button").forEach(b=>b.onclick=()=>showView(b.dataset.view));
+/* abas inferiores G100 */
+document.querySelectorAll("nav.mobilebar button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav.mobilebar button").forEach(x=>x.removeAttribute("aria-current"));
   b.setAttribute("aria-current","page");
-  document.querySelectorAll("section.view").forEach(v=>v.classList.toggle("on",v.id==="view-"+b.dataset.view));
-  location.hash=b.dataset.view;
+  const t=b.dataset.mtab;
+  if(t==="mais"){document.body.dataset.mtab="preview";showView("connectors");return;}
+  document.body.dataset.mtab=t;showView("ide");
+  if(t==="codigo")selectTab("code");
+  if(t==="terminal")selectTab("terminal");
 });
-if(location.hash){const b=document.querySelector(`nav button[data-view="${location.hash.slice(1)}"]`);if(b)b.click();}
+/* abas editor/terminal/saída */
+function selectTab(tab){
+  document.querySelectorAll(".tabs button").forEach(x=>x.setAttribute("aria-selected",String(x.dataset.tab===tab)));
+  document.querySelectorAll(".tabpane").forEach(p=>p.classList.toggle("on",p.id==="tab-"+tab));
+}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>selectTab(b.dataset.tab));
+$("codeBtn").onclick=()=>{showView("ide");selectTab("code");document.body.dataset.mtab="codigo";};
+$("helpBtn").onclick=()=>$("helpDlg").showModal();
+$("helpClose").onclick=()=>$("helpDlg").close();
 
-/* saúde real do servidor */
-getJSON("/healthz").then(h=>{$("healthBadge").textContent="servidor: ok · salas "+(h.rooms??"?");$("healthBadge").classList.add("ok");})
- .catch(()=>{$("healthBadge").textContent="servidor: /healthz indisponível nesta origem";$("healthBadge").classList.add("warn");});
-
-/* PRs ao vivo */
+/* saúde real + PRs ao vivo */
+function loadHealth(){getJSON("/healthz").then(h=>{$("healthBadge").textContent="servidor: ok · salas "+(h.rooms??"?");$("healthBadge").className="pill ok";})
+ .catch(()=>{$("healthBadge").textContent="servidor: /healthz indisponível nesta origem";$("healthBadge").className="pill warn";});}
+loadHealth();
 async function loadPRs(){
   const repos=["KR_In-Gamers-3D","Khaaos_Run"];let html="";
   for(const repo of repos){
@@ -169,10 +312,28 @@ async function loadPRs(){
 }
 loadPRs().then(h=>$("prsOut").innerHTML=h).catch(e=>$("prsOut").textContent="GitHub API indisponível agora: "+e.message);
 
-/* blueprint */
-let blueprint=null;
-$("bpGen").onclick=()=>{blueprint={schema:"forge3d-blueprint/1",name:$("bpName").value.trim(),family:$("bpFamily").value,seed:Number($("bpSeed").value),budget:{tris_max:6500,materials_max:1,texture_px_max:512,pivot_y_m:0},generated_at:new Date().toISOString(),execution:"gated: harness Forge via MCP/skill"};$("bpOut").textContent=JSON.stringify(blueprint,null,2);};
-$("bpDl").onclick=()=>{if(!blueprint)$("bpGen").click();download("blueprint.json",JSON.stringify(blueprint,null,2));};
+/* publicar gated com estado ao vivo */
+$("publishBtn").onclick=async()=>{
+  $("publishDlg").showModal();
+  try{const d=document.createElement("div");d.innerHTML=await loadPRs();$("publishState").textContent=d.textContent.trim();}
+  catch(e){$("publishState").textContent="GitHub API indisponível agora: "+e.message;}
+};
+$("publishClose").onclick=()=>$("publishDlg").close();
+
+/* preview: rota, refresh, dispositivos */
+$("pvBack").onclick=()=>location.href="/";
+$("pvRefresh").onclick=()=>{draw();loadHealth();loadSources();loadPRs().then(h=>$("prsOut").innerHTML=h).catch(()=>{});};
+$("pvRoute").addEventListener("keydown",e=>{
+  if(e.key!=="Enter")return;
+  const r=$("pvRoute").value.trim();
+  if(r==="/forge3d"||r==="/"){$("pvRoute").value="/forge3d";draw();}
+  else $("pvOut").textContent="Rota fora do Studio: "+r+" — preview só renderiza /forge3d; o jogo abre em ↗ Jogo.";
+});
+document.querySelectorAll("[data-device]").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("[data-device]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));
+  $("deviceFrame").className="device "+(b.dataset.device==="desktop"?"":b.dataset.device);
+  draw();
+});
 
 /* preview orbitável (canvas 2d, projeção real) */
 const cv=$("previewCanvas"),ctx=cv.getContext("2d");let yaw=-0.6,pitch=0.45,zoom=1,drag=null,pinch=0;
@@ -187,8 +348,7 @@ function draw(){
   const W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
   const grd=ctx.createLinearGradient(0,0,0,H);grd.addColorStop(0,"#87b7dd");grd.addColorStop(.55,"#d9ecf7");grd.addColorStop(.56,"#8a7a5c");grd.addColorStop(1,"#6f6249");
   ctx.fillStyle=grd;ctx.fillRect(0,0,W,H);
-  const base=$("pvColor").value,scale=90*zoom,cx=W/2,cy=H*0.62;
-  const faces=[];
+  const base=$("pvColor").value,scale=90*zoom,cx=W/2,cy=H*0.62,faces=[];
   for(const b of boxes($("pvAsset").value,Number($("pvLod").value))){
     const c=[];for(const dx of[-1,1])for(const dy of[-1,1])for(const dz of[-1,1])c.push([b.x+dx*b.w/2,b.y+dy*b.h/2,b.z+dz*b.d/2]);
     const idx=[[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]];
@@ -205,7 +365,97 @@ cv.addEventListener("pointerup",()=>drag=null);
 cv.addEventListener("wheel",e=>{e.preventDefault();zoom=Math.max(.4,Math.min(2.5,zoom*(e.deltaY<0?1.1:0.9)));draw();},{passive:false});
 cv.addEventListener("touchmove",e=>{if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(pinch)zoom=Math.max(.4,Math.min(2.5,zoom*d/pinch));pinch=d;draw();}},{passive:true});
 cv.addEventListener("touchend",()=>pinch=0);
-$("pvExport").onclick=async()=>{const recipe={asset:$("pvAsset").value,lod:Number($("pvLod").value),material:$("pvColor").value,boxes:boxes($("pvAsset").value,Number($("pvLod").value)).length,exported_at:new Date().toISOString(),note:"receita de preview; GLB auditado é o editor #309"};recipe.sha256=await sha256(JSON.stringify(recipe));$("pvOut").textContent=JSON.stringify(recipe,null,2);download("forge3d-receita.json",JSON.stringify(recipe,null,2));};
+$("pvExport").onclick=async()=>{const recipe={asset:$("pvAsset").value,lod:Number($("pvLod").value),material:$("pvColor").value,boxes:boxes($("pvAsset").value,Number($("pvLod").value)).length,exported_at:new Date().toISOString(),note:"receita de preview; GLB auditado é o editor da Forge"};recipe.sha256=await sha256(JSON.stringify(recipe));$("pvOut").textContent=JSON.stringify(recipe,null,2);selectTab("output");download("forge3d-receita.json",JSON.stringify(recipe,null,2));};
+
+/* Adan N: crítica determinística reutilizável */
+function critique(input){
+  const risks=[],suggestions=[];
+  if(input.tris>6500){risks.push("tris acima do orçamento 6500");suggestions.push("reduzir LOD0 ou dividir família");}
+  if(input.materials>1){risks.push("mais de 1 material");suggestions.push("fundir materiais");}
+  if(input.texture_px>512){risks.push("textura acima de 512px");suggestions.push("reduzir textura");}
+  if(Math.abs(input.pivot_y_m)>0.02){risks.push("pivô fora da tolerância 0.02m");suggestions.push("pivô na base y=0");}
+  return{verdict:risks.length?"revisar":"aprovado-no-orçamento",risks,suggestions};
+}
+async function receiptFor(input,crit){
+  const receipt={source:"fallback-deterministico",model:null,fallbackReason:"endpoint do operador gated (Gate 2)",officialNvidiaIntegration:false,input,critique:crit,at:new Date().toISOString()};
+  receipt.input_sha256=await sha256(JSON.stringify(input));
+  receipt.output_sha256=await sha256(JSON.stringify(crit));
+  receipt.eva_sugestao="sugestao-"+receipt.output_sha256.slice(0,12)+" (não é alocação oficial; EVA single-writer)";
+  return receipt;
+}
+$("adRun").onclick=async()=>{
+  const input={tris:Number($("adTris").value),materials:Number($("adMats").value),texture_px:Number($("adTex").value),pivot_y_m:Number($("adPivot").value)};
+  $("adOut").textContent=JSON.stringify(await receiptFor(input,critique(input)),null,2);
+};
+
+/* editor de código: blueprint real, validável */
+function defaultBlueprint(){return{schema:"forge3d-blueprint/1",name:"SM_Trincheira_CIGKV",family:"estrutura",world:"CIGKV",seed:57,budget:{tris:2004,materials:1,texture_px:512,pivot_y_m:0},execution:"gated: harness Forge via MCP/skill"};}
+$("codeEditor").value=JSON.stringify(defaultBlueprint(),null,2);
+$("codeValidate").onclick=async()=>{
+  try{
+    const bp=JSON.parse($("codeEditor").value);
+    const b=bp.budget||{};
+    const input={tris:Number(b.tris??b.tris_max??0),materials:Number(b.materials??b.materials_max??1),texture_px:Number(b.texture_px??b.texture_px_max??512),pivot_y_m:Number(b.pivot_y_m??0)};
+    const crit=critique(input),receipt=await receiptFor(input,crit);
+    $("codeStatus").textContent="JSON válido · Adan N: "+crit.verdict;
+    $("pvOut").textContent=JSON.stringify({blueprint:bp.name||null,receipt},null,2);
+    selectTab("output");
+  }catch(e){$("codeStatus").textContent="JSON inválido: "+e.message;}
+};
+$("codeDownload").onclick=()=>download("blueprint.json",$("codeEditor").value);
+
+/* EVA JARVIS: prompt → arquitetura genuína determinística + recibo */
+function slug(s){return s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,40)||"Asset";}
+function evaArchitecture(prompt){
+  const p=prompt.toLowerCase();
+  const rules=[
+    {k:["trincheira","saco","duckboard"],asset:"trincheira",family:"estrutura",world:"CIGKV",name:"SM_Trincheira_CIGKV",tris:2004,parts:["crista de sacos gordos segmentados","duckboards com vãos e lama","spoil em montes alternados","colisor sem bloquear vista/mira"]},
+    {k:["lancha","higgins","desembarque","naval","barco"],asset:"higgins",family:"veiculo",world:"Arukheea",name:"SM_Lancha_Desembarque",tris:5200,parts:["casco com linha d'água 0,45 m","rampa articulada 98°","protocolo 15 s protegido no desembarque","fleet instanciada, 1 material"]},
+    {k:["barril","tambor"],asset:"barril",family:"prop",world:"CIGKV",name:"SM_Barril_CIGKV",tris:3333,parts:["corpo cilíndrico enferrujado","aro superior","pivô na base y=0"]},
+  ];
+  const hit=rules.find(r=>r.k.some(k=>p.includes(k)));
+  const base=hit||{asset:"trincheira",family:"prop",world:"CIGKV",name:"SM_"+slug(prompt),tris:2500,parts:["geometria procedural por receita nova (família ainda sem receita provada: gated)","LOD0/1/2 medidos","1 material, textura ≤512px","julgamento primeiro no G100"]};
+  const seed=[...prompt].reduce((s,c)=>(s*31+c.charCodeAt(0))>>>0,57)%100000;
+  return{...base,blueprint:{schema:"forge3d-blueprint/1",name:base.name,family:base.family,world:base.world,seed,prompt,budget:{tris:base.tris,materials:1,texture_px:512,pivot_y_m:0},parts:base.parts,gates:["receita → GLB determinístico","auditoria de orçamento","Ponte SERE + nome EVA","CI verde nos dois repos","merge de Lucas + deploy + BUILD","veredito G100"],execution:"gated: harness Forge via MCP/skill"}};
+}
+function addMsg(who,text,extraHTML){
+  const d=document.createElement("div");d.className="msg "+who;d.textContent=text;
+  if(extraHTML){const x=document.createElement("div");x.innerHTML=extraHTML;d.appendChild(x);}
+  $("chatLog").appendChild(d);$("chatLog").scrollTop=$("chatLog").scrollHeight;return d;
+}
+async function evaReply(prompt){
+  addMsg("user",prompt);
+  const p=prompt.toLowerCase();
+  if(p.includes("status")||p.includes("forgenet")||p.includes("prs")){
+    const m=addMsg("eva","Consultando fontes reais…");
+    try{
+      const d=document.createElement("div");d.innerHTML=await loadPRs();
+      const f=await getJSON(RAW+"forgenet-studio-feed.json");
+      m.textContent="Estado ao vivo:\n"+d.textContent.trim()+"\nForgeNet: externalNodes "+(f.externalNodes??f.external_nodes??0)+" · escopo "+(f.scope||"local")+" · gerado "+(f.generated_at||f.generatedAt||"sem data");
+    }catch(e){m.textContent="Fonte indisponível agora (erro real): "+e.message;}
+    return;
+  }
+  const arch=evaArchitecture(prompt);
+  const input={tris:arch.tris,materials:1,texture_px:512,pivot_y_m:0};
+  const crit=critique(input),receipt=await receiptFor(input,crit);
+  const text="Arquitetura gerada, Lucas ⚔️\n"+arch.blueprint.name+" · "+arch.family+" · "+arch.world+"\n• "+arch.parts.join("\n• ")+"\nAdan N: "+crit.verdict+" · recibo "+receipt.output_sha256.slice(0,12)+"…\nBlueprint aplicado no editor e preview ajustado. Forja no servidor segue gated.";
+  const m=addMsg("eva",text);
+  const acts=document.createElement("div");acts.className="acts";
+  const b1=document.createElement("button");b1.textContent="Ver blueprint";
+  b1.onclick=()=>{showView("ide");selectTab("code");document.body.dataset.mtab="codigo";};
+  const b2=document.createElement("button");b2.textContent="Baixar JSON";
+  b2.onclick=()=>download("blueprint.json",JSON.stringify(arch.blueprint,null,2));
+  const b3=document.createElement("button");b3.textContent="Recibo";
+  b3.onclick=()=>{$("pvOut").textContent=JSON.stringify(receipt,null,2);showView("ide");selectTab("output");};
+  acts.append(b1,b2,b3);m.appendChild(acts);
+  $("codeEditor").value=JSON.stringify(arch.blueprint,null,2);
+  $("pvAsset").value=arch.asset;draw();
+  $("chatLog").scrollTop=$("chatLog").scrollHeight;
+}
+$("chatSend").onclick=()=>{const v=$("chatIn").value.trim();if(!v)return;$("chatIn").value="";evaReply(v);};
+$("chatIn").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("chatSend").click();}});
+document.querySelectorAll("[data-prompt]").forEach(b=>b.onclick=()=>evaReply(b.dataset.prompt));
+addMsg("eva","Olá, Lucas ⚔️ Sou a EVA. Descreva o asset ou a arquitetura: devolvo blueprint genuíno com orçamento, gates e recibo, aplicado no editor e no preview. O que exige servidor autenticado eu nomeio gated — sem simulação.");
 
 /* terminal seguro: allowlist real */
 const term=$("termOut");
@@ -255,28 +505,12 @@ async function loadSources(){
     }
   }
   cards.push(`<div class="card"><h3>Terminal shell do servidor</h3><p class="gated">● gated</p><p>Exige backend autenticado e autorização. Nunca exposto sem login.</p></div>`);
-  cards.push(`<div class="card"><h3>Adan N — modelo real</h3><p class="gated">● gated Gate 2</p><p>Endpoint do operador fora da página; nenhuma chave aqui. Fallback determinístico ativo na aba Adan N.</p></div>`);
+  cards.push(`<div class="card"><h3>EVA / Adan N — modelo real</h3><p class="gated">● gated Gate 2</p><p>Endpoint do operador fora da página; nenhuma chave aqui. EVA local determinística e fallback Adan N ativos.</p></div>`);
   cards.push(`<div class="card"><h3>ForgeNet — nó externo</h3><p class="gated">● gated</p><p>0 nós externos medidos. Primeiro nó exige máquina e operador autorizados por Lucas.</p></div>`);
   $("connGrid").innerHTML=cards.join("");
   $("panelGrid").innerHTML=panels.join("")||'<div class="card">Nenhuma fonte datada respondeu agora.</div>';
 }
 loadSources();
-
-/* Adan N: fallback determinístico + recibo */
-$("adRun").onclick=async()=>{
-  const input={tris:Number($("adTris").value),materials:Number($("adMats").value),texture_px:Number($("adTex").value),pivot_y_m:Number($("adPivot").value)};
-  const risks=[],suggestions=[];
-  if(input.tris>6500){risks.push("tris acima do orçamento 6500");suggestions.push("reduzir LOD0 ou dividir família");}
-  if(input.materials>1){risks.push("mais de 1 material");suggestions.push("fundir materiais");}
-  if(input.texture_px>512){risks.push("textura acima de 512px");suggestions.push("reduzir textura");}
-  if(Math.abs(input.pivot_y_m)>0.02){risks.push("pivô fora da tolerância 0.02m");suggestions.push("pivô na base y=0");}
-  const critique={verdict:risks.length?"revisar":"aprovado-no-orçamento",risks,suggestions};
-  const receipt={source:"fallback-deterministico",model:null,fallbackReason:"endpoint do operador gated (Gate 2)",officialNvidiaIntegration:false,input,critique,at:new Date().toISOString()};
-  receipt.input_sha256=await sha256(JSON.stringify(input));
-  receipt.output_sha256=await sha256(JSON.stringify(critique));
-  receipt.eva_sugestao="sugestao-"+receipt.output_sha256.slice(0,12)+" (não é alocação oficial; EVA single-writer)";
-  $("adOut").textContent=JSON.stringify(receipt,null,2);
-};
 setInterval(()=>$("clock").textContent=new Date().toLocaleTimeString("pt-BR"),1000);
 </script>
 </body>
