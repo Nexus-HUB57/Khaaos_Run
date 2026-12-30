@@ -52,7 +52,10 @@ section#view-ide.on{display:flex;flex-direction:column;padding:0;overflow:hidden
 #codeEditor{width:100%;min-height:130px;background:transparent;border:0;outline:none;font:13px/1.55 var(--mono);resize:vertical;color:#c9e7ff}
 pre{background:#070b10;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;font:13px/1.5 var(--mono);white-space:pre-wrap;word-break:break-word}
 .tabpane pre{border:0;padding:0;margin:0}
-#termOut{max-height:170px;overflow:auto}
+#termOut{max-height:220px;overflow:auto;min-height:110px}
+.termchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.termchips button{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:5px 11px;font:12px var(--mono);color:var(--txt)}
+.voicebtn{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:6px 11px;color:var(--txt);font-size:13px}.voicebtn[aria-pressed="true"]{outline:1px solid var(--acc);color:var(--acc)}.voicebtn.listening{background:var(--bad);color:#fff}
+#voiceStatus{color:var(--mut);font-size:12px;display:block;margin-top:6px}
 .termrow{display:flex;gap:8px;margin-top:8px}
 .termrow input{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;font-family:var(--mono)}
 .btn{background:var(--acc);color:#141414;border:0;border-radius:8px;padding:8px 14px;font-weight:700}
@@ -98,7 +101,11 @@ nav.mobilebar{display:none}
   body[data-mtab="codigo"] .pvstage,body[data-mtab="codigo"] .pvctl{display:none}
   body[data-mtab="codigo"] .bottom{max-height:none;flex:1}
   body[data-mtab="terminal"] .pvstage,body[data-mtab="terminal"] .pvctl{display:none}
-  body[data-mtab="terminal"] .bottom{max-height:none;flex:1}
+  body[data-mtab="terminal"] .bottom{max-height:none;flex:1;min-height:0}
+  body[data-mtab="terminal"] #tab-terminal.on{display:flex;flex-direction:column;flex:1;min-height:0}
+  body[data-mtab="terminal"] #termOut{flex:1;max-height:none}
+  .termrow input{font-size:16px}
+  #chatIn{font-size:16px}
   nav.mobilebar{display:flex;border-top:1px solid var(--line);background:var(--panel)}
   nav.mobilebar button{flex:1;background:none;border:0;padding:10px 2px;font-size:12px;color:var(--mut)}
   nav.mobilebar button[aria-current="page"]{color:var(--acc);font-weight:700}
@@ -153,7 +160,7 @@ nav.mobilebar{display:none}
     <canvas id="previewCanvas" width="960" height="540" aria-label="Preview 3D orbitável"></canvas>
   </div></div>
   <div class="pvctl">
-    <div><label>Asset<select id="pvAsset"><option value="trincheira">Trincheira CIGKV — sacos gordos</option><option value="higgins">Higgins — lancha de desembarque</option><option value="barril">Barril CIGKV</option></select></label></div>
+    <div><label>Asset<select id="pvAsset"><option value="trincheira">Trincheira CIGKV — sacos gordos</option><option value="higgins">Higgins — lancha de desembarque</option><option value="barril">Barril CIGKV</option><option value="tanque">Tanque CIGKV</option><option value="arvore">Árvore / pinheiro</option><option value="casa">Casa / cabana</option><option value="muro">Muro de sacos</option><option value="torre">Torre / mirante</option><option value="ponte">Ponte</option><option value="cerca">Cerca concertina</option><option value="caixa">Caixa / crate</option><option value="apache">Apache</option><option value="soldado">Soldado (família gated)</option></select></label></div>
     <div><label>LOD<select id="pvLod"><option value="0">LOD0</option><option value="1">LOD1</option><option value="2">LOD2</option></select></label></div>
     <div><label>Material<input id="pvColor" type="color" value="#8a7a5c"></label></div>
     <button class="btn ghost" id="pvExport">Exportar receita + hash</button>
@@ -173,10 +180,12 @@ nav.mobilebar{display:none}
       </div>
     </div>
     <div class="tabpane" id="tab-terminal">
-      <pre id="termOut">Forge3D terminal seguro — digite help
+      <pre id="termOut">Forge3D terminal — pronto. Comandos locais executam na hora; rede tem timeout e erro nomeado.
+Digite help ou toque num comando abaixo.
 </pre>
-      <div class="termrow"><input id="termIn" placeholder="help · status · prs · assets · forgenet · date · clear" autocomplete="off" aria-label="Comando">
+      <div class="termrow"><input id="termIn" placeholder="help · status · prs · assets · blueprint · eva tanque… · preview tanque · lod 1" autocomplete="off" aria-label="Comando">
       <button class="btn" id="termRun">Executar</button></div>
+      <div class="termchips"><button data-cmd="help">help</button><button data-cmd="status">status</button><button data-cmd="prs">prs</button><button data-cmd="assets">assets</button><button data-cmd="blueprint">blueprint</button><button data-cmd="validate">validate</button><button data-cmd="ls">ls</button><button data-cmd="eva tanque para o CIGKV">eva tanque…</button></div>
       <small>Allowlist no navegador com fetch real. Shell do servidor: <span class="gated">gated</span>, exige backend autenticado.</small>
     </div>
     <div class="tabpane" id="tab-output"><pre id="pvOut">Recibos e exportações aparecem aqui.</pre></div>
@@ -225,18 +234,21 @@ nav.mobilebar{display:none}
 
 <aside class="chat" aria-label="Chat EVA">
   <div class="chathead"><b>EVA</b> <span class="pill">JARVIS da Forge</span>
-    <small>Autônoma, identidade própria, single-writer. Gera arquitetura genuína aqui no aparelho; modelo LLM e forja no servidor: <span class="gated">gated</span>.</small></div>
+    <small>Autônoma, identidade própria, single-writer. Interpreta o prompt, executa no aparelho (blueprint, preview, OBJ, terminal, voz); modelo LLM e forja GLB no servidor: <span class="gated">gated</span>.</small></div>
   <div id="chatLog" aria-live="polite"></div>
   <div class="chips">
     <button data-prompt="trincheira de sacos gordos para o CIGKV">Trincheira CIGKV</button>
     <button data-prompt="lancha de desembarque naval para Arukheea">Lancha Arukheea</button>
     <button data-prompt="barril enferrujado de prop">Barril</button>
     <button data-prompt="status da ForgeNet e das PRs">Status ao vivo</button>
+    <button data-prompt="tanque militar para o CIGKV">Tanque</button>
+    <button data-prompt="muda a cor do preview para azul e LOD 1">Cor + LOD</button>
+    <button data-prompt="exporta o blueprint e o OBJ">Exportar</button>
+    <button data-prompt="ajuda">Ajuda</button>
   </div>
   <div class="composer"><div class="box">
     <textarea id="chatIn" placeholder="Descreva a arquitetura que quer criar…" aria-label="Prompt para a EVA"></textarea>
-    <div class="row"><small>EVA local determinística · recibo SHA-256</small>
-    <button class="btn" id="chatSend">Enviar ➤</button></div>
+    <div class="row"><small>EVA executa no aparelho · recibo SHA-256</small><span><button class="voicebtn" id="voiceMic" aria-pressed="false" title="Falar com a EVA">🎙 Falar</button> <button class="voicebtn" id="voiceToggle" aria-pressed="false" title="EVA responde em voz">🔊 Voz</button> <button class="btn" id="chatSend">Enviar ➤</button></span></div><span id="voiceStatus"></span>
   </div></div>
 </aside>
 </main>
@@ -267,10 +279,10 @@ nav.mobilebar{display:none}
 const RAW="https://raw.githubusercontent.com/Nexus-HUB57/KR_In-Gamers-3D/main/panel/";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-async function getJSON(url){const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw new Error(r.status+" "+url);return r.json();}
+async function getJSON(url,ms=8000){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(url,{cache:"no-store",signal:c.signal});if(!r.ok)throw new Error("HTTP "+r.status+" em "+url);return await r.json();}catch(e){throw new Error(e.name==="AbortError"?("timeout de "+(ms/1000)+"s em "+url):e.message);}finally{clearTimeout(t);}}
 function ageLabel(iso){if(!iso)return '<span class="stale">sem data ⚠ STALE</span>';const h=(Date.now()-Date.parse(iso))/36e5;const d=new Date(iso).toLocaleString("pt-BR");return esc(d)+(h>48?' <span class="stale">⚠ STALE &gt;48h</span>':' <span class="live">atual</span>');}
 async function sha256(text){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");}
-function download(name,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+function download(name,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:name.endsWith(".obj")?"text/plain":"application/json"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
 
 /* navegação rail */
 function showView(view){
@@ -336,11 +348,22 @@ document.querySelectorAll("[data-device]").forEach(b=>b.onclick=()=>{
 });
 
 /* preview orbitável (canvas 2d, projeção real) */
-const cv=$("previewCanvas"),ctx=cv.getContext("2d");let yaw=-0.6,pitch=0.45,zoom=1,drag=null,pinch=0;
+const cv=$("previewCanvas"),ctx=cv.getContext("2d");let yaw=-0.6,pitch=0.45,zoom=1,drag=null,pinch=0,currentBoxes=null,currentLabel="";
 function boxes(asset,lod){
+  if(currentBoxes&&asset===currentBoxes.asset)return currentBoxes.list;
   const n=[14,9,5][lod],out=[];
   if(asset==="trincheira"){for(let i=0;i<n;i++)out.push({x:(i-(n-1)/2)*0.62,y:0.28+((i%2)*0.12),z:0,w:0.58,h:0.42,d:0.5});for(let i=0;i<n;i++)out.push({x:(i-(n-1)/2)*0.62,y:0.05,z:1.1,w:0.58,h:0.1,d:0.7});}
   else if(asset==="higgins"){out.push({x:0,y:0.5,z:0,w:3.2,h:1,d:1.4});out.push({x:1.9,y:0.25,z:0,w:1.2,h:0.12,d:1.2});out.push({x:-1.1,y:1.15,z:0,w:0.9,h:0.5,d:1});}
+  else if(asset==="tanque"){out.push({x:0,y:0.45,z:0,w:3.4,h:0.7,d:1.7});out.push({x:-0.2,y:1.05,z:0,w:1.5,h:0.55,d:1.2});out.push({x:1.6,y:1.15,z:0,w:1.9,h:0.16,d:0.16});out.push({x:0,y:0.18,z:0.85,w:3.6,h:0.36,d:0.3});out.push({x:0,y:0.18,z:-0.85,w:3.6,h:0.36,d:0.3});}
+  else if(asset==="arvore"){out.push({x:0,y:0.8,z:0,w:0.32,h:1.6,d:0.32});out.push({x:0,y:2,z:0,w:1.7,h:1.1,d:1.7});out.push({x:0,y:2.8,z:0,w:1.15,h:0.9,d:1.15});out.push({x:0,y:3.5,z:0,w:0.65,h:0.8,d:0.65});}
+  else if(asset==="casa"){out.push({x:0,y:0.8,z:0,w:2.6,h:1.6,d:2.1});out.push({x:0,y:1.85,z:0,w:3,h:0.5,d:2.5});out.push({x:0.5,y:0.6,z:1.08,w:0.6,h:1.2,d:0.06});out.push({x:-0.7,y:1,z:1.08,w:0.6,h:0.6,d:0.06});}
+  else if(asset==="muro"){for(let r=0;r<3;r++)for(let i=0;i<Math.min(n,8);i++)out.push({x:(i-3.5)*0.66+(r%2)*0.3,y:0.24+r*0.42,z:0,w:0.62,h:0.4,d:0.48});}
+  else if(asset==="torre"){for(const sx of[-0.7,0.7])for(const sz of[-0.7,0.7])out.push({x:sx,y:1.4,z:sz,w:0.16,h:2.8,d:0.16});out.push({x:0,y:3,z:0,w:2,h:0.18,d:2});out.push({x:0,y:3.7,z:0,w:2.3,h:0.5,d:2.3});}
+  else if(asset==="ponte"){out.push({x:0,y:0.9,z:0,w:4.6,h:0.18,d:1.5});for(const sx of[-1.9,1.9])for(const sz of[-0.6,0.6])out.push({x:sx,y:0.45,z:sz,w:0.24,h:0.9,d:0.24});out.push({x:0,y:1.35,z:0.72,w:4.6,h:0.1,d:0.1});out.push({x:0,y:1.35,z:-0.72,w:4.6,h:0.1,d:0.1});}
+  else if(asset==="cerca"){for(let i=0;i<6;i++)out.push({x:(i-2.5)*0.8,y:0.55,z:0,w:0.1,h:1.1,d:0.1});for(let i=0;i<12;i++)out.push({x:(i-5.5)*0.4,y:0.75+((i%2)*0.35),z:((i%3)-1)*0.18,w:0.34,h:0.3,d:0.3});}
+  else if(asset==="caixa"){out.push({x:0,y:0.5,z:0,w:1.1,h:1,d:1.1});out.push({x:0,y:1.04,z:0,w:1.18,h:0.08,d:1.18});out.push({x:0.85,y:0.35,z:0.3,w:0.7,h:0.7,d:0.7});}
+  else if(asset==="apache"){out.push({x:0,y:0.8,z:0,w:3.2,h:0.8,d:0.9});out.push({x:-2,y:1,z:0,w:1.4,h:0.3,d:0.3});out.push({x:0.3,y:1.45,z:0,w:0.3,h:0.3,d:3.4});out.push({x:0.3,y:1.45,z:0,w:3.4,h:0.08,d:0.24});}
+  else if(asset==="soldado"){out.push({x:0,y:1.55,z:0,w:0.42,h:0.42,d:0.42});out.push({x:0,y:1,z:0,w:0.62,h:0.75,d:0.36});out.push({x:-0.18,y:0.35,z:0,w:0.22,h:0.7,d:0.26});out.push({x:0.18,y:0.35,z:0,w:0.22,h:0.7,d:0.26});out.push({x:0.45,y:1.05,z:0.25,w:0.85,h:0.12,d:0.12});}
   else{out.push({x:0,y:0.55,z:0,w:0.8,h:1.1,d:0.8});out.push({x:0,y:1.13,z:0,w:0.86,h:0.06,d:0.86});}
   return out;
 }
@@ -356,9 +379,9 @@ function draw(){
   }
   faces.sort((a,b)=>a.z-b.z);
   for(const f of faces){ctx.beginPath();f.pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=base;ctx.globalAlpha=[0.65,1,0.8,0.55,0.75,0.9][f.fi];ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle="rgba(20,20,20,.35)";ctx.stroke();}
-  ctx.fillStyle="#10202f";ctx.font="600 15px system-ui";ctx.fillText($("pvAsset").selectedOptions[0].text+" · LOD"+$("pvLod").value,14,24);
+  ctx.fillStyle="#10202f";ctx.font="600 15px system-ui";ctx.fillText((currentLabel||$("pvAsset").selectedOptions[0].text)+" · LOD"+$("pvLod").value,14,24);
 }
-["pvAsset","pvLod","pvColor"].forEach(id=>$(id).oninput=draw);draw();
+$("pvAsset").oninput=()=>{currentBoxes=null;currentLabel="";draw();};["pvLod","pvColor"].forEach(id=>$(id).oninput=draw);draw();
 cv.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId);});
 cv.addEventListener("pointermove",e=>{if(!drag)return;yaw+=(e.clientX-drag.x)*0.01;pitch=Math.max(-0.2,Math.min(1.2,pitch+(e.clientY-drag.y)*0.01));drag={x:e.clientX,y:e.clientY};draw();});
 cv.addEventListener("pointerup",()=>drag=null);
@@ -388,9 +411,10 @@ $("adRun").onclick=async()=>{
   $("adOut").textContent=JSON.stringify(await receiptFor(input,critique(input)),null,2);
 };
 
+let lastBlueprint=null,lastReceipt=null;
 /* editor de código: blueprint real, validável */
 function defaultBlueprint(){return{schema:"forge3d-blueprint/1",name:"SM_Trincheira_CIGKV",family:"estrutura",world:"CIGKV",seed:57,budget:{tris:2004,materials:1,texture_px:512,pivot_y_m:0},execution:"gated: harness Forge via MCP/skill"};}
-$("codeEditor").value=JSON.stringify(defaultBlueprint(),null,2);
+try{const saved=localStorage.getItem("forge3d-blueprint");$("codeEditor").value=saved?JSON.stringify(JSON.parse(saved),null,2):JSON.stringify(defaultBlueprint(),null,2);if(saved)lastBlueprint=JSON.parse(saved);}catch(e){$("codeEditor").value=JSON.stringify(defaultBlueprint(),null,2);}
 $("codeValidate").onclick=async()=>{
   try{
     const bp=JSON.parse($("codeEditor").value);
@@ -404,77 +428,281 @@ $("codeValidate").onclick=async()=>{
 };
 $("codeDownload").onclick=()=>download("blueprint.json",$("codeEditor").value);
 
-/* EVA JARVIS: prompt → arquitetura genuína determinística + recibo */
-function slug(s){return s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-zA-Z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,40)||"Asset";}
+/* EVA JARVIS: interpreta, executa no aparelho, nomeia gated */
+/* EVA-CORE-START — núcleo puro testável: intenção, arquitetura, terminal, OBJ */
+function norm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim();}
+function slug(s){return norm(s).replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,40)||"asset";}
+const EVA_COLORS={azul:"#2563eb",verde:"#3f6212",vermelho:"#b91c1c",preto:"#1f2937",branco:"#e5e7eb",amarelo:"#eab308",laranja:"#ea580c",cinza:"#6b7280",marrom:"#7c4a21",areia:"#c2a878",camo:"#4b5320",camuflado:"#4b5320"};
+const EVA_CATALOG=[
+ {k:["trincheira","duckboard"],asset:"trincheira",family:"estrutura",world:"CIGKV",name:"SM_Trincheira_CIGKV",tris:2004,color:"#8a7a5c",parts:["crista de sacos gordos segmentados","duckboards com vãos e lama","spoil em montes alternados","colisor sem bloquear vista/mira"]},
+ {k:["lancha","higgins","desembarque naval","barco de desembarque"],asset:"higgins",family:"veiculo",world:"Arukheea",name:"SM_Lancha_Desembarque",tris:5200,color:"#5b6670",parts:["casco com linha d'água 0,45 m","rampa articulada 98°","protocolo 15 s protegido no desembarque","fleet instanciada, 1 material"]},
+ {k:["tanque"],asset:"tanque",family:"veiculo",world:"CIGKV",name:"SM_Tanque_CIGKV",tris:4800,color:"#4b5320",parts:["casco baixo com saias laterais","torre com cano longo","esteiras largas dos dois lados","pivô na base, 1 material camo"]},
+ {k:["apache","helicoptero"],asset:"apache",family:"veiculo",world:"Arukheea",name:"SM_Apache_Resgate",tris:6350,color:"#3f4a3a",parts:["fuselagem alongada","rotor principal cruzado","cauda com estabilizador","skids de pouso"]},
+ {k:["arvore","pinheiro","palmeira"],asset:"arvore",family:"flora",world:"CIGKV",name:"SM_Arvore_CIGKV",tris:1400,color:"#3f6212",parts:["tronco com casca rugosa","copa em camadas irregulares","sombra de contato no solo","LOD de copa simplificado"]},
+ {k:["casa","cabana","casebre"],asset:"casa",family:"estrutura",world:"CIGKV",name:"SM_Casa_CIGKV",tris:3600,color:"#c9a689",parts:["paredes pastéis com desgaste","telhado inclinado","porta e janela legíveis","interior gated até receita de cena"]},
+ {k:["muro","parede de sacos","barricada"],asset:"muro",family:"estrutura",world:"CIGKV",name:"SM_Muro_Sacos",tris:1800,color:"#8a7a5c",parts:["sacos grandes e gordos em fiadas alternadas","topo abaulado","base larga estável","cobertura de tiro sem bloquear mira"]},
+ {k:["torre","mirante","observacao"],asset:"torre",family:"estrutura",world:"CIGKV",name:"SM_Torre_Mirante",tris:2900,color:"#7c4a21",parts:["quatro pernas contraventadas","plataforma com parapeito","cobertura inclinada","escada gated até colisor provado"]},
+ {k:["ponte","passarela"],asset:"ponte",family:"estrutura",world:"Priadus",name:"SM_Ponte_Priadus",tris:2400,color:"#7c4a21",parts:["tabuleiro com pranchas","pilares nos apoios","guarda-corpo dos dois lados","vão livre sob o tabuleiro"]},
+ {k:["cerca","arame farpado","concertina"],asset:"cerca",family:"estrutura",world:"CIGKV",name:"SM_Cerca_Concertina",tris:2100,color:"#6b7280",parts:["postes metálicos espaçados","espiral concertina com farpas","fio de tensão superior","sombra projetada no solo"]},
+ {k:["caixa","crate","engradado"],asset:"caixa",family:"prop",world:"CIGKV",name:"SM_Caixa_Suprimento",tris:900,color:"#8a6d3b",parts:["caixa principal reforçada","tampa com ripas","caixa menor ao lado","marcações gated até textura provada"]},
+ {k:["soldado","personagem","avatar","guerreiro"],asset:"soldado",family:"personagem",world:"CIGKV",name:"SM_Soldado_Base",tris:6500,color:"#4b5320",parts:["silhueta humana legível","mochila Packbag nas costas","arma em posição de prontidão","família personagem sem receita provada: gated"]},
+ {k:["barril","tambor"],asset:"barril",family:"prop",world:"CIGKV",name:"SM_Barril_CIGKV",tris:3333,color:"#7a4a2b",parts:["corpo cilíndrico enferrujado","aro superior","pivô na base y=0"]},
+];
+const EVA_WORLDS=["cigkv","barburhen","priadus","ckesalth","arukheea"];
 function evaArchitecture(prompt){
-  const p=prompt.toLowerCase();
-  const rules=[
-    {k:["trincheira","saco","duckboard"],asset:"trincheira",family:"estrutura",world:"CIGKV",name:"SM_Trincheira_CIGKV",tris:2004,parts:["crista de sacos gordos segmentados","duckboards com vãos e lama","spoil em montes alternados","colisor sem bloquear vista/mira"]},
-    {k:["lancha","higgins","desembarque","naval","barco"],asset:"higgins",family:"veiculo",world:"Arukheea",name:"SM_Lancha_Desembarque",tris:5200,parts:["casco com linha d'água 0,45 m","rampa articulada 98°","protocolo 15 s protegido no desembarque","fleet instanciada, 1 material"]},
-    {k:["barril","tambor"],asset:"barril",family:"prop",world:"CIGKV",name:"SM_Barril_CIGKV",tris:3333,parts:["corpo cilíndrico enferrujado","aro superior","pivô na base y=0"]},
-  ];
-  const hit=rules.find(r=>r.k.some(k=>p.includes(k)));
-  const base=hit||{asset:"trincheira",family:"prop",world:"CIGKV",name:"SM_"+slug(prompt),tris:2500,parts:["geometria procedural por receita nova (família ainda sem receita provada: gated)","LOD0/1/2 medidos","1 material, textura ≤512px","julgamento primeiro no G100"]};
-  const seed=[...prompt].reduce((s,c)=>(s*31+c.charCodeAt(0))>>>0,57)%100000;
-  return{...base,blueprint:{schema:"forge3d-blueprint/1",name:base.name,family:base.family,world:base.world,seed,prompt,budget:{tris:base.tris,materials:1,texture_px:512,pivot_y_m:0},parts:base.parts,gates:["receita → GLB determinístico","auditoria de orçamento","Ponte SERE + nome EVA","CI verde nos dois repos","merge de Lucas + deploy + BUILD","veredito G100"],execution:"gated: harness Forge via MCP/skill"}};
+  const p=norm(prompt);
+  const hit=EVA_CATALOG.find(r=>r.k.some(k=>p.includes(k)));
+  const world=(EVA_WORLDS.find(w=>p.includes(w))||(hit?hit.world:"CIGKV")).toUpperCase();
+  const big=/\b(grande|enorme|gigante|maior)\b/.test(p),small=/\b(pequeno|pequena|menor|mini)\b/.test(p);
+  const scale=big?1.5:small?0.65:1;
+  const colorName=Object.keys(EVA_COLORS).find(c=>new RegExp("\\b"+c+"\\b").test(p));
+  let base;
+  if(hit){base={...hit,world,name:hit.name.replace(/_(CIGKV|Barburhen|Priadus|Ckesalth|Arukheea)$/i,"_"+world)};}
+  else{
+    const noun=(p.replace(/^(cria|criar|gera|gerar|faz|fazer|monta|desenha|quero|preciso de|um|uma|o|a)\s+/g,"").split(" ").filter(w=>w.length>2&&!EVA_WORLDS.includes(w))[0]||"asset");
+    base={asset:"caixa",family:"prop",world,name:"SM_"+slug(noun)+"_"+world,tris:2500,color:"#8a7a5c",
+      parts:["volume principal de "+noun+" derivado do prompt","detalhe secundário proporcional","base/pivô y=0 para assentar no mundo","família ainda sem receita provada: blueprint gated, preview executado"]};
+  }
+  const tris=Math.round(base.tris*scale);
+  const seed=[...p].reduce((s,c)=>(s*31+c.charCodeAt(0))>>>0,57)%100000;
+  const blueprint={schema:"forge3d-blueprint/1",name:base.name,family:base.family,world:base.world,seed,prompt,
+    scale,color:colorName?EVA_COLORS[colorName]:base.color,
+    budget:{tris,materials:1,texture_px:512,pivot_y_m:0},parts:base.parts,
+    gates:["receita → GLB determinístico","auditoria de orçamento","Ponte SERE + nome EVA","CI verde nos dois repos","merge de Lucas + deploy + BUILD","veredito G100"],
+    execution:"preview/blueprint/OBJ executados no navegador; GLB forjado gated: harness Forge via MCP/skill"};
+  return{...base,tris,scale,blueprint};
 }
+function parseEvaIntent(prompt){
+  const p=norm(prompt);
+  if(!p)return{kind:"empty"};
+  if(/^(ola|oi|opa|e ai|bom dia|boa tarde|boa noite|salve)\b/.test(p)&&p.length<40)return{kind:"greeting"};
+  if(/\b(obrigado|obrigada|valeu|perfeito|muito bom)\b/.test(p)&&p.length<60)return{kind:"thanks"};
+  if(/\b(quem e voce|seu nome|sua identidade|autonomia)\b/.test(p))return{kind:"identity"};
+  if(/\b(ajuda|help|o que voce faz|comandos|como funciona)\b/.test(p))return{kind:"help"};
+  if(/\b(ativa|ativar|liga|ligar|fala comigo|responde em voz|voz da eva)\b/.test(p)&&/\bvoz\b/.test(p))return{kind:"voice",on:true};
+  if(/\b(desativa|desligar|cala|silencio)\b/.test(p)&&/\bvoz\b/.test(p))return{kind:"voice",on:false};
+  if(/\b(status|forgenet|prs|pull requests|fila)\b/.test(p))return{kind:"status"};
+  if(/\b(exporta|exportar|baixa|baixar|download)\b/.test(p))return{kind:"export",obj:/\bobj\b/.test(p),json:!/\bso obj\b/.test(p)};
+  if(/\b(valida|validar|critica|criticar|audita|auditar)\b/.test(p))return{kind:"validate"};
+  if(/\b(abre|abrir|mostra|mostrar)\b.*\b(terminal)\b/.test(p)||p==="terminal")return{kind:"open",target:"terminal"};
+  if(/\b(abre|abrir|mostra|mostrar)\b.*\b(codigo|editor|blueprint)\b/.test(p))return{kind:"open",target:"code"};
+  if(/\b(abre|abrir|mostra|mostrar)\b.*\b(conectores|forgenet|adan|paineis|desenvolvimento)\b/.test(p)){
+    const t=p.includes("conectores")?"connectors":p.includes("adan")?"adan":p.includes("paineis")?"panels":p.includes("desenvolvimento")?"dev":"forgenet";
+    return{kind:"open",target:t};
+  }
+  const lod=p.match(/\blod\s*([0-2])\b/);
+  const colorName=Object.keys(EVA_COLORS).find(c=>new RegExp("\\b"+c+"\\b").test(p));
+  const device=["retrato","paisagem","desktop"].find(d=>p.includes(d));
+  const isPreviewCmd=/\b(cor|lod|preview|girar|gira|orbitar|zoom|retrato|paisagem|desktop)\b/.test(p)&&!/\b(cria|criar|gera|gerar|faz|fazer|monta|quero um|quero uma)\b/.test(p);
+  if(isPreviewCmd&&(lod||colorName||device||/\b(girar|gira|orbitar|zoom)\b/.test(p)))
+    return{kind:"preview",lod:lod?Number(lod[1]):null,color:colorName?EVA_COLORS[colorName]:null,colorName:colorName||null,device:device||null,spin:/\b(girar|gira|orbitar)\b/.test(p),zoom:/zoom/.test(p)};
+  return{kind:"create",architecture:evaArchitecture(prompt)};
+}
+function terminalParse(raw){
+  const line=String(raw||"").trim();if(!line)return{cmd:"empty",args:""};
+  const sp=line.indexOf(" ");
+  const cmd=norm(sp<0?line:line.slice(0,sp));
+  return{cmd,args:sp<0?"":line.slice(sp+1).trim(),line};
+}
+function buildOBJ(name,list){
+  let out="# Forge3D Studio — "+name+"\n# gerado no navegador a partir do preview executado\n";
+  let base=1;
+  for(const b of list){
+    const xs=[b.x-b.w/2,b.x+b.w/2],ys=[b.y-b.h/2,b.y+b.h/2],zs=[b.z-b.d/2,b.z+b.d/2];
+    for(const y of ys)for(const z of zs)for(const x of xs)out+="v "+x.toFixed(3)+" "+y.toFixed(3)+" "+z.toFixed(3)+"\n";
+    const f=[[1,2,4,3],[5,7,8,6],[1,5,6,2],[3,4,8,7],[1,3,7,5],[2,6,8,4]];
+    for(const q of f)out+="f "+q.map(i=>i+base-1).join(" ")+"\n";
+    base+=8;
+  }
+  return out;
+}
+/* EVA-CORE-END */
+
 function addMsg(who,text,extraHTML){
   const d=document.createElement("div");d.className="msg "+who;d.textContent=text;
   if(extraHTML){const x=document.createElement("div");x.innerHTML=extraHTML;d.appendChild(x);}
   $("chatLog").appendChild(d);$("chatLog").scrollTop=$("chatLog").scrollHeight;return d;
 }
+let voiceOn=localStorage.getItem("eva-voice")==="1";
+function speak(text){
+  if(!voiceOn||!("speechSynthesis" in window))return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text.replace(/[⚔️🎙🔊•·…]/g," ").slice(0,420));
+  u.lang="pt-BR";u.rate=1.02;
+  const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith("pt"));
+  if(v)u.voice=v;
+  speechSynthesis.speak(u);
+}
+function evaSay(text,acts){
+  const m=addMsg("eva",text);
+  if(acts&&acts.length){const row=document.createElement("div");row.className="acts";
+    for(const[label,fn]of acts){const b=document.createElement("button");b.textContent=label;b.onclick=fn;row.appendChild(b);}
+    m.appendChild(row);}
+  $("chatLog").scrollTop=$("chatLog").scrollHeight;
+  speak(text);
+  return m;
+}
+function applyArchitecture(arch){
+  lastBlueprint=arch.blueprint;
+  $("codeEditor").value=JSON.stringify(arch.blueprint,null,2);
+  localStorage.setItem("forge3d-blueprint",JSON.stringify(arch.blueprint));
+  const sel=$("pvAsset");
+  if([...sel.options].some(o=>o.value===arch.asset))sel.value=arch.asset;
+  const list=boxes(arch.asset,Number($("pvLod").value)).map(b=>({x:b.x*arch.scale,y:b.y*arch.scale,z:b.z*arch.scale,w:b.w*arch.scale,h:b.h*arch.scale,d:b.d*arch.scale}));
+  currentBoxes={asset:arch.asset,list};
+  currentLabel=arch.blueprint.name;
+  $("pvColor").value=arch.blueprint.color;
+  draw();
+  return list;
+}
+async function exportCurrent(obj=true,json=true){
+  if(!lastBlueprint){try{lastBlueprint=JSON.parse($("codeEditor").value);}catch(e){return"Sem blueprint válido no editor: "+e.message;}}
+  const arch=evaArchitecture(lastBlueprint.prompt||lastBlueprint.name);
+  const list=currentBoxes?currentBoxes.list:boxes(arch.asset,0);
+  const done=[];
+  if(json){download("blueprint.json",JSON.stringify(lastBlueprint,null,2));done.push("blueprint.json");}
+  if(obj){download(slug(lastBlueprint.name)+".obj",buildOBJ(lastBlueprint.name,list));done.push(slug(lastBlueprint.name)+".obj ("+list.length+" volumes, "+(list.length*8)+" vértices)");}
+  $("pvOut").textContent="Exportado de verdade pelo navegador:\n"+done.join("\n")+"\nGLB forjado segue gated no harness Forge.";
+  selectTab("output");
+  return done;
+}
+async function validateCurrent(){
+  let bp;
+  try{bp=JSON.parse($("codeEditor").value);}catch(e){return{ok:false,text:"JSON inválido no editor: "+e.message};}
+  const b=bp.budget||{};
+  const input={tris:Number(b.tris??0),materials:Number(b.materials??1),texture_px:Number(b.texture_px??512),pivot_y_m:Number(b.pivot_y_m??0)};
+  const crit=critique(input);lastReceipt=await receiptFor(input,crit);
+  $("codeStatus").textContent="JSON válido · Adan N: "+crit.verdict;
+  $("pvOut").textContent=JSON.stringify({blueprint:bp.name||null,receipt:lastReceipt},null,2);
+  return{ok:true,text:"Validei o blueprint atual ("+(bp.name||"sem nome")+"): JSON válido, Adan N "+crit.verdict+(crit.risks.length?". Riscos: "+crit.risks.join("; "):". Sem risco de orçamento.")+" Recibo "+lastReceipt.output_sha256.slice(0,12)+"… na aba Saída."};
+}
 async function evaReply(prompt){
   addMsg("user",prompt);
-  const p=prompt.toLowerCase();
-  if(p.includes("status")||p.includes("forgenet")||p.includes("prs")){
-    const m=addMsg("eva","Consultando fontes reais…");
-    try{
-      const d=document.createElement("div");d.innerHTML=await loadPRs();
-      const f=await getJSON(RAW+"forgenet-studio-feed.json");
-      m.textContent="Estado ao vivo:\n"+d.textContent.trim()+"\nForgeNet: externalNodes "+(f.externalNodes??f.external_nodes??0)+" · escopo "+(f.scope||"local")+" · gerado "+(f.generated_at||f.generatedAt||"sem data");
-    }catch(e){m.textContent="Fonte indisponível agora (erro real): "+e.message;}
-    return;
+  const intent=parseEvaIntent(prompt);
+  try{
+    if(intent.kind==="empty")return evaSay("Diz o que quer criar ou executar, Lucas. Ex.: “tanque para o CIGKV”, “status”, “exporta OBJ”, “cor azul LOD 1”.");
+    if(intent.kind==="greeting")return evaSay("Olá, Lucas ⚔️ Sou a EVA, JARVIS da Forge. Posso criar blueprint e preview de verdade aqui, validar com o Adan N, exportar JSON/OBJ, consultar status ao vivo e operar o terminal. O que forjamos agora?",
+      [["Tanque CIGKV",()=>evaReply("tanque militar para o CIGKV")],["Status ao vivo",()=>evaReply("status")],["Ajuda",()=>evaReply("ajuda")]]);
+    if(intent.kind==="thanks")return evaSay("Por nada, Lucas ⚔️ Seguimos forjando com prova, sem alucinação.");
+    if(intent.kind==="identity")return evaSay("Sou a EVA: autônoma, identidade própria, single-writer do registro de nomes. O Adan N critica receitas; eu interpreto, executo blueprint/preview/export aqui e nomeio o que é gated. Nenhuma sugestão minha vira alocação oficial sem o meu pulso.");
+    if(intent.kind==="help")return evaSay("Eu executo, não só respondo:\n• Criar: “tanque/casa/árvore/ponte/cerca… para <mundo>” → blueprint + preview + editor\n• Preview: “cor azul”, “LOD 1”, “retrato”, “girar”, “zoom”\n• “valida” → Adan N + recibo SHA-256\n• “exporta” → baixa blueprint.json + .obj gerado\n• “status” → PRs + ForgeNet ao vivo (erro nomeado se a rede falhar)\n• “abre terminal/código/conectores”\n• Voz: botão 🎙 Falar; 🔊 Voz para eu responder falando\nGated honesto: GLB forjado e modelo LLM no servidor.");
+    if(intent.kind==="voice"){
+      voiceOn=intent.on;localStorage.setItem("eva-voice",voiceOn?"1":"0");syncVoiceBtn();
+      return evaSay(voiceOn?"Voz ativada, Lucas. Vou responder falando neste aparelho.":"Voz desativada. Sigo respondendo em texto.");
+    }
+    if(intent.kind==="status"){
+      const m=evaSay("Consultando fontes reais agora…");
+      try{
+        const d=document.createElement("div");d.innerHTML=await loadPRs();
+        const f=await getJSON(RAW+"forgenet-studio-feed.json");
+        m.textContent="Estado ao vivo:\n"+d.textContent.trim()+"\nForgeNet: externalNodes "+(f.externalNodes??f.external_nodes??0)+" · escopo "+(f.scope||"local")+" · gerado "+(f.generated_at||f.generatedAt||"sem data")+"\n0 nós externos = não descentralizada, sem inflar.";
+      }catch(e){m.textContent="Fonte indisponível agora (erro real, sem inventar): "+e.message+"\nO resto da Studio segue executando local: blueprint, preview, terminal e export.";}
+      speak(m.textContent);return m;
+    }
+    if(intent.kind==="export"){
+      const done=await exportCurrent(intent.obj||true,intent.json);
+      return evaSay(Array.isArray(done)?("Exportei de verdade: "+done.join(" + ")+". Confere nos downloads do aparelho. GLB forjado segue gated no harness."):"Não exportei: "+done);
+    }
+    if(intent.kind==="validate"){
+      const r=await validateCurrent();
+      return evaSay(r.text,[["Ver saída/recibo",()=>{showView("ide");selectTab("output");}]]);
+    }
+    if(intent.kind==="open"){
+      if(intent.target==="terminal"){showView("ide");selectTab("terminal");document.body.dataset.mtab="terminal";$("termIn").focus();return evaSay("Terminal aberto e focado. Digite help ou toque num comando — comandos locais executam na hora.");}
+      if(intent.target==="code"){showView("ide");selectTab("code");document.body.dataset.mtab="codigo";return evaSay("Editor aberto com o blueprint atual. “valida” roda o Adan N nele.");}
+      showView(intent.target);document.body.dataset.mtab="preview";
+      return evaSay("Abri a view pedida com dados reais e gated nomeados.");
+    }
+    if(intent.kind==="preview"){
+      const done=[];
+      if(intent.lod!==null){$("pvLod").value=String(intent.lod);done.push("LOD"+intent.lod);}
+      if(intent.color){$("pvColor").value=intent.color;done.push("cor "+intent.colorName);}
+      if(intent.device){document.querySelector('[data-device="'+intent.device+'"]').click();done.push(intent.device);}
+      if(intent.spin){yaw+=0.7;done.push("girei o preview");}
+      if(intent.zoom){zoom=Math.min(2.5,zoom*1.25);done.push("zoom aproximado");}
+      draw();showView("ide");document.body.dataset.mtab="preview";
+      return evaSay("Preview atualizado de verdade: "+done.join(", ")+".");
+    }
+    /* create */
+    const arch=intent.architecture;
+    const list=applyArchitecture(arch);
+    const input={tris:arch.tris,materials:1,texture_px:512,pivot_y_m:0};
+    const crit=critique(input);lastReceipt=await receiptFor(input,crit);
+    showView("ide");
+    const gated=arch.parts.some(x=>x.includes("gated"));
+    return evaSay("Executei, Lucas ⚔️\n"+arch.blueprint.name+" · "+arch.family+" · "+arch.world+" · escala "+arch.scale+"\n• "+arch.parts.join("\n• ")+"\nPreview com "+list.length+" volumes aplicado, blueprint no editor e salvo no aparelho. Adan N: "+crit.verdict+" · recibo "+lastReceipt.output_sha256.slice(0,12)+"…"+(gated?"\nFamília sem receita provada: blueprint gated, nunca asset pronto.":"")+"\nGLB forjado segue gated no harness Forge.",
+      [["Ver blueprint",()=>{showView("ide");selectTab("code");document.body.dataset.mtab="codigo";}],
+       ["Baixar JSON+OBJ",()=>exportCurrent(true,true)],
+       ["Recibo",()=>{$("pvOut").textContent=JSON.stringify(lastReceipt,null,2);showView("ide");selectTab("output");}],
+       ["Ver preview",()=>{showView("ide");document.body.dataset.mtab="preview";}]]);
+  }catch(e){
+    return evaSay("Erro real ao executar (sem simular sucesso): "+e.message);
   }
-  const arch=evaArchitecture(prompt);
-  const input={tris:arch.tris,materials:1,texture_px:512,pivot_y_m:0};
-  const crit=critique(input),receipt=await receiptFor(input,crit);
-  const text="Arquitetura gerada, Lucas ⚔️\n"+arch.blueprint.name+" · "+arch.family+" · "+arch.world+"\n• "+arch.parts.join("\n• ")+"\nAdan N: "+crit.verdict+" · recibo "+receipt.output_sha256.slice(0,12)+"…\nBlueprint aplicado no editor e preview ajustado. Forja no servidor segue gated.";
-  const m=addMsg("eva",text);
-  const acts=document.createElement("div");acts.className="acts";
-  const b1=document.createElement("button");b1.textContent="Ver blueprint";
-  b1.onclick=()=>{showView("ide");selectTab("code");document.body.dataset.mtab="codigo";};
-  const b2=document.createElement("button");b2.textContent="Baixar JSON";
-  b2.onclick=()=>download("blueprint.json",JSON.stringify(arch.blueprint,null,2));
-  const b3=document.createElement("button");b3.textContent="Recibo";
-  b3.onclick=()=>{$("pvOut").textContent=JSON.stringify(receipt,null,2);showView("ide");selectTab("output");};
-  acts.append(b1,b2,b3);m.appendChild(acts);
-  $("codeEditor").value=JSON.stringify(arch.blueprint,null,2);
-  $("pvAsset").value=arch.asset;draw();
-  $("chatLog").scrollTop=$("chatLog").scrollHeight;
 }
 $("chatSend").onclick=()=>{const v=$("chatIn").value.trim();if(!v)return;$("chatIn").value="";evaReply(v);};
 $("chatIn").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("chatSend").click();}});
 document.querySelectorAll("[data-prompt]").forEach(b=>b.onclick=()=>evaReply(b.dataset.prompt));
-addMsg("eva","Olá, Lucas ⚔️ Sou a EVA. Descreva o asset ou a arquitetura: devolvo blueprint genuíno com orçamento, gates e recibo, aplicado no editor e no preview. O que exige servidor autenticado eu nomeio gated — sem simulação.");
+/* voz EVA: reconhecimento + síntese reais do navegador, erro honesto */
+function syncVoiceBtn(){$("voiceToggle").setAttribute("aria-pressed",String(voiceOn));$("voiceToggle").textContent=voiceOn?"🔊 Voz on":"🔊 Voz";}
+syncVoiceBtn();
+$("voiceToggle").onclick=()=>{voiceOn=!voiceOn;localStorage.setItem("eva-voice",voiceOn?"1":"0");syncVoiceBtn();
+  $("voiceStatus").textContent=voiceOn?("speechSynthesis" in window?"Voz da EVA ativada neste aparelho.":"Este navegador não tem síntese de voz: resposta segue em texto."):"Voz da EVA desativada.";
+  if(voiceOn)speak("Voz ativada, Lucas. Sou a EVA.");};
+$("voiceMic").onclick=()=>{
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){$("voiceStatus").textContent="Reconhecimento de voz não suportado neste navegador — erro honesto, sem simular. Digite o prompt.";return;}
+  const rec=new SR();rec.lang="pt-BR";rec.interimResults=true;
+  $("voiceMic").classList.add("listening");$("voiceMic").textContent="🎙 Ouvindo…";
+  $("voiceStatus").textContent="Ouvindo… fale o prompt (ex.: tanque para o CIGKV).";
+  rec.onresult=e=>{
+    let txt="";for(const r of e.results)txt+=r[0].transcript;
+    $("chatIn").value=txt;
+    if(e.results[e.results.length-1].isFinal){$("chatIn").value="";evaReply(txt);}
+  };
+  rec.onerror=e=>{$("voiceStatus").textContent="Voz falhou de verdade: "+e.error+(e.error==="not-allowed"?" — permissão de microfone negada no aparelho.":"");};
+  rec.onend=()=>{$("voiceMic").classList.remove("listening");$("voiceMic").textContent="🎙 Falar";};
+  try{rec.start();}catch(e){$("voiceStatus").textContent="Não consegui iniciar o microfone: "+e.message;}
+};
+addMsg("eva","Olá, Lucas ⚔️ Sou a EVA. Descreva o asset ou o comando: executo blueprint, preview, validação, export e terminal aqui no aparelho, com recibo. Voz no 🎙. O que exige servidor autenticado eu nomeio gated — sem simulação.");
 
-/* terminal seguro: allowlist real */
-const term=$("termOut");
+/* terminal funcional: allowlist local imediata + rede com timeout/erro nomeado */
+const term=$("termOut");const termHistory=[];
 function tprint(s){term.textContent+=s+"\n";term.scrollTop=term.scrollHeight;}
 async function runCmd(raw){
-  const cmd=raw.trim().toLowerCase();if(!cmd)return;tprint("$ "+cmd);
+  const{cmd,args,line}=terminalParse(raw);
+  if(cmd==="empty")return;
+  termHistory.push(line);tprint("$ "+line);
   try{
-    if(cmd==="help")tprint("help · status · prs · assets · forgenet · date · clear\nshell do servidor: gated (backend autenticado)");
+    if(cmd==="help")tprint("Locais (na hora): help · ls · cat blueprint.json · blueprint · validate · critique · export · preview <asset> · lod <0-2> · color <nome|#hex> · device <retrato|paisagem|desktop> · eva <prompt> · echo <texto> · date · history · whoami · clear\nRede (timeout 8s, erro nomeado): status · prs · assets · forgenet\nShell do servidor: gated (backend autenticado).");
     else if(cmd==="clear")term.textContent="";
     else if(cmd==="date")tprint(new Date().toString());
-    else if(cmd==="status"){const h=await getJSON("/healthz");tprint(JSON.stringify(h,null,2));}
-    else if(cmd==="prs"){const d=document.createElement("div");d.innerHTML=await loadPRs();tprint(d.textContent);}
-    else if(cmd==="assets"){const m=await getJSON(RAW+"measured-status.json");tprint("gerado "+m.generated_at+"\n"+(m.assets_glb||[]).map(a=>`${a.arquivo} · ${a.triangulos} tris · ${a.bytes} bytes`).join("\n"));}
-    else if(cmd==="forgenet"){const f=await getJSON(RAW+"forgenet-studio-feed.json");tprint(JSON.stringify({generated_at:f.generated_at||f.generatedAt,externalNodes:f.externalNodes??f.external_nodes??0,scope:f.scope||"local"},null,2));}
-    else tprint("comando fora da allowlist. digite help");
+    else if(cmd==="whoami")tprint("lucas@forge3d-studio (navegador) · EVA autônoma single-writer");
+    else if(cmd==="echo")tprint(args);
+    else if(cmd==="history")tprint(termHistory.map((x,i)=>(i+1)+"  "+x).join("\n"));
+    else if(cmd==="ls")tprint("blueprint.json  preview.obj  recibos/  conectores/  forgenet/  (workspace do navegador; servidor gated)");
+    else if(cmd==="cat")tprint(args.includes("blueprint")?$("codeEditor").value:"arquivo fora do workspace do navegador: "+args);
+    else if(cmd==="blueprint")tprint($("codeEditor").value);
+    else if(cmd==="validate"||cmd==="critique"){const r=await validateCurrent();tprint(r.text);}
+    else if(cmd==="export"){const done=await exportCurrent(true,true);tprint(Array.isArray(done)?"exportado: "+done.join(" + "):"não exportado: "+done);}
+    else if(cmd==="preview"){
+      const arch=evaArchitecture(args||"trincheira");applyArchitecture(arch);showView("ide");document.body.dataset.mtab="preview";
+      tprint("preview aplicado: "+arch.blueprint.name+" ("+arch.asset+")");
+    }
+    else if(cmd==="lod"){const n=Number(args);if(![0,1,2].includes(n))tprint("uso: lod 0|1|2");else{$("pvLod").value=String(n);draw();tprint("LOD"+n+" aplicado no preview");}}
+    else if(cmd==="color"){const c=EVA_COLORS[norm(args)]||(/^#[0-9a-f]{6}$/i.test(args)?args:null);if(!c)tprint("cor desconhecida: "+args+" (azul, verde, vermelho, preto, areia, camo… ou #rrggbb)");else{$("pvColor").value=c;draw();tprint("cor aplicada: "+args+" "+c);}}
+    else if(cmd==="device"){const b=document.querySelector('[data-device="'+norm(args)+'"]');if(!b)tprint("uso: device retrato|paisagem|desktop");else{b.click();tprint("dispositivo: "+norm(args));}}
+    else if(cmd==="eva"){if(!args)tprint("uso: eva <prompt>  ex.: eva tanque para o CIGKV");else{await evaReply(args);tprint("EVA executou o prompt (ver chat/preview).");}}
+    else if(cmd==="status"){tprint("consultando /healthz (timeout 8s)…");const hd=await getJSON("/healthz");tprint(JSON.stringify(hd,null,2));}
+    else if(cmd==="prs"){tprint("consultando GitHub API (timeout 8s)…");const d=document.createElement("div");d.innerHTML=await loadPRs();tprint(d.textContent.trim());}
+    else if(cmd==="assets"){tprint("consultando assets medidos (timeout 8s)…");const m=await getJSON(RAW+"measured-status.json");tprint("gerado "+m.generated_at+"\n"+(m.assets_glb||[]).map(a=>`${a.arquivo} · ${a.triangulos} tris · ${a.bytes} bytes`).join("\n"));}
+    else if(cmd==="forgenet"){tprint("consultando feed ForgeNet (timeout 8s)…");const f=await getJSON(RAW+"forgenet-studio-feed.json");tprint(JSON.stringify({generated_at:f.generated_at||f.generatedAt,externalNodes:f.externalNodes??f.external_nodes??0,scope:f.scope||"local",nota:"0 nós externos = não descentralizada"},null,2));}
+    else tprint("comando fora da allowlist: "+cmd+" — digite help");
   }catch(e){tprint("erro real: "+e.message);}
+  term.scrollTop=term.scrollHeight;
 }
-$("termRun").onclick=()=>{runCmd($("termIn").value);$("termIn").value="";};
+$("termRun").onclick=()=>{const v=$("termIn").value;$("termIn").value="";runCmd(v);};
 $("termIn").addEventListener("keydown",e=>{if(e.key==="Enter")$("termRun").click();});
+document.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=()=>runCmd(b.dataset.cmd));
 
 /* conectores + painéis + forgenet: fetch real com data */
 const sources=[
