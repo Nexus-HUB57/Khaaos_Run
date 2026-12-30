@@ -12,8 +12,20 @@
 // degrau de tiro interno, monte de terra escavada (spoil) à frente,
 // acesso traseiro com rampa de tábuas, escada encostada no parapeito e
 // pilhas de sacos fechando as extremidades. Planos texturizados com UV
-// em escala métrica (precedente F5) — família inteira ~540 tris, zero
-// PointLight novo, nenhuma luz/emissor novo.
+// em escala métrica (precedente F5), zero PointLight novo.
+//
+// Otimização EVA (2026-12-30, designação de Lucas, critério Ben57 AI):
+// a crista era uma faixa plana com textura de saco — lia como fita, não
+// como sacos gordos empilhados (cânone da Packbag: saco grande/gordo,
+// nunca tijolinho). Agora a crista frontal e a do parados são sacos
+// segmentados determinísticos (topo abaulado + face externa, alturas
+// alternadas sem aleatoriedade), os duckboards são tábuas com vãos onde
+// a lama do fosso aparece (CIGKV dia claro com poças e lama) e o spoil
+// é uma fileira de montes de altura alternada, não uma rampa lisa.
+// Mesmos 3 materiais fundidos = mesmos 3 draws/linha culláveis; o custo
+// é só tris (~2,6k família, teto de cena Low 182k segue guardado por
+// teste), nenhum collider/plano novo, altura da crista ≤ frontH+0,13
+// sem bloquear vista/mira de quem está no degrau de tiro.
 import * as THREE from 'three';
 import { mudMaterial, sandbagMaterial, palletMaterial } from './textures3d.js';
 import {
@@ -70,6 +82,47 @@ export function buildCigkvTrenches(group) {
       quad(mat, { ...a, y: yA }, { ...b, y: yA }, { ...d, y: yB }, { ...e, y: yB });
     };
 
+    // crista de sacos gordos segmentados: pitch ~1,24 m, topo abaulado
+    // (centro do saco mais alto que as juntas) + face externa descendo
+    // 0,18 m sobre o talude; alturas alternadas determinísticas por
+    // índice (sem random — mesma linha, mesmo desenho em todo cliente)
+    const crestSacks = (seg, s0, s1, vOut, vIn, yBase) => {
+      const pitch = 1.24;
+      const n = Math.max(1, Math.round((s1 - s0) / pitch));
+      const step = (s1 - s0) / n;
+      for (let i = 0; i < n; i++) {
+        const a = s0 + i * step, b = a + step, m = (a + b) / 2;
+        const lift = (i % 2 === 0 ? 0.13 : 0.09);
+        const seam = 0.03; // junta entre sacos lê como sombra, não fita
+        const pt = (s, v, y) => ({ ...trenchSegPoint(seg, s, v), y });
+        // topo abaulado ao longo do saco: junta baixa, centro alto
+        quad('sand', pt(a, vOut, yBase + seam), pt(m, vOut, yBase + lift),
+          pt(m, vIn, yBase + lift), pt(a, vIn, yBase + seam));
+        quad('sand', pt(m, vOut, yBase + lift), pt(b, vOut, yBase + seam),
+          pt(b, vIn, yBase + seam), pt(m, vIn, yBase + lift));
+        // face externa do saco sobre o talude
+        quad('sand', pt(a, vOut, yBase - 0.18), pt(b, vOut, yBase - 0.18),
+          pt(b, vOut, yBase + seam), pt(a, vOut, yBase + seam));
+      }
+    };
+    // duckboards: tábuas transversais com vão de lama entre elas
+    const duckboards = (seg, s0, s1) => {
+      const pitch = 0.92, gap = 0.1;
+      for (let s = s0; s < s1 - 0.2; s += pitch) {
+        strip('wood', seg, s, Math.min(s + pitch - gap, s1), -0.45, 0.09, 0.45, 0.09);
+      }
+    };
+    // spoil: montes de terra escavada de altura alternada
+    const spoilMounds = (seg) => {
+      const pitch = 2.07;
+      const n = Math.max(1, Math.round(seg.len / pitch));
+      const step = seg.len / n;
+      for (let i = 0; i < n; i++) {
+        const h = P.spoilH * (i % 2 === 0 ? 1 : 0.72);
+        strip('earth', seg, i * step, (i + 1) * step, P.spoilOut, 0.02, P.frontBase, h);
+      }
+    };
+
     const segs = trenchSegments(lineDef);
     for (const seg of segs) {
       const L = seg.len;
@@ -77,21 +130,21 @@ export function buildCigkvTrenches(group) {
       const gap0 = L / 2 - P.accessHalf, gap1 = L / 2 + P.accessHalf;
       // fosso + duckboards
       strip('earth', seg, 0, L, -P.halfInterior, 0.04, P.halfInterior, 0.04);
-      strip('wood', seg, 0, L, -0.45, 0.09, 0.45, 0.09);
+      duckboards(seg, 0, L);
       // parapeito frontal: talude externo de terra, crista de sacos,
       // revestimento interno de tábuas, degrau de tiro, spoil à frente
       strip('earth', seg, 0, L, P.frontBase, 0, P.frontCrestOut, P.frontH);
-      strip('sand', seg, 0, L, P.frontCrestOut, P.frontH, P.frontCrestIn, P.frontH + 0.04);
+      crestSacks(seg, 0, L, P.frontCrestOut, P.frontCrestIn, P.frontH);
       strip('wood', seg, 0, L, P.frontCrestIn, P.frontH, P.halfInterior, 0.04);
       // degrau de tiro recuado das juntas: canto do zigzag com largura
       // cheia p/ virar sem prender no parapeito (ver teste de movimento)
       strip('wood', seg, 1.3, L - 1.3, P.fireStepIn, P.fireStepH, P.halfInterior, P.fireStepH);
-      strip('earth', seg, 0, L, P.spoilOut, 0.02, P.frontBase, P.spoilH);
+      spoilMounds(seg);
       // parados traseiro (com vão de acesso no trecho do meio)
       const rear = (s0, s1) => {
         if (s1 - s0 < 0.1) return;
         strip('earth', seg, s0, s1, P.rearBase, 0, P.rearCrestOut, P.rearH);
-        strip('sand', seg, s0, s1, P.rearCrestOut, P.rearH, P.rearCrestIn, P.rearH + 0.03);
+        crestSacks(seg, s0, s1, P.rearCrestOut, P.rearCrestIn, P.rearH);
         strip('wood', seg, s0, s1, P.rearCrestIn, P.rearH, -P.halfInterior, 0.04);
       };
       if (isMid) { rear(0, gap0); rear(gap1, L); } else rear(0, L);
