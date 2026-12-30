@@ -3236,7 +3236,6 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   const tentClothA = M('#d8c49a', { rough: .95 });
   const tentClothB = M('#b89a6a', { rough: .95 });
   const palmTrunk = M('#6b4a2f', { rough: .95 });
-  const palmFrondMat = new THREE.MeshStandardMaterial({ color: '#7a6f3c', roughness: .95, side: THREE.DoubleSide });
   const boneMat = M('#e8ddc0', { rough: .9 });
   const sandDark = M('#a8875a', { rough: 1 });
   const stoneMat = M('#8a8578', { rough: .95 });
@@ -3250,6 +3249,59 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   const hrng = new SeededRng('ckesalth:heroes');
   const heroes = new THREE.Group();
   heroes.name = 'ckesalth-heroes';
+  // Cartela RGBA pinada sobre quad: cada fronde mantém 2 triângulos, mas a
+  // alfa procedural recorta a ráquis e os folíolos, sem elevar baseline/tris.
+  let palmFrondTexture;
+  function getPalmFrondTexture() {
+    if (palmFrondTexture) return palmFrondTexture;
+    const width = 128, height = 64;
+    const data = new Uint8Array(width * height * 4);
+    const inTriangle = (u, v, a, b, c) => {
+      const s = (p, q, r) => (p[0] - r[0]) * (q[1] - r[1]) - (q[0] - r[0]) * (p[1] - r[1]);
+      const p = [u, v], d1 = s(p, a, b), d2 = s(p, b, c), d3 = s(p, c, a);
+      return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+    };
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const u = x / (width - 1), v = y / (height - 1);
+        const t = THREE.MathUtils.clamp((u - .04) / .92, 0, 1);
+        const center = .5 + Math.sin(t * Math.PI) * .008;
+        let alpha = u > .04 && u < .96 && Math.abs(v - center) < .022;
+        let rib = alpha;
+        for (let i = 0; i < 13 && !alpha; i++) {
+          const node = .085 + i * .069;
+          if (u < node - .14 || u > node + .035) continue;
+          const q = (node - .085) / .828;
+          const span = .045 + .40 * Math.sin(q * Math.PI) ** .72;
+          for (const side of [-1, 1]) {
+            if (inTriangle(u, v,
+              [node, .5], [node - .12, .5 + side * span],
+              [node + .025, .5 + side * span * .78])) {
+              alpha = true;
+              break;
+            }
+          }
+        }
+        const i = (y * width + x) * 4;
+        const grain = .82 + (((x * 17 + y * 31) % 19) / 100);
+        data[i] = Math.round(255 * grain);
+        data[i + 1] = Math.round(255 * (rib ? 1 : grain * .95));
+        data[i + 2] = Math.round(255 * (rib ? .78 : grain * .82));
+        data[i + 3] = alpha ? 255 : 0;
+      }
+    }
+    palmFrondTexture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
+    palmFrondTexture.colorSpace = THREE.SRGBColorSpace;
+    palmFrondTexture.magFilter = THREE.LinearFilter;
+    palmFrondTexture.minFilter = THREE.LinearMipmapLinearFilter;
+    palmFrondTexture.generateMipmaps = true;
+    palmFrondTexture.needsUpdate = true;
+    return palmFrondTexture;
+  }
+  const palmFrondMat = new THREE.MeshStandardMaterial({
+    color: '#7a6f3c', map: getPalmFrondTexture(), roughness: .95,
+    side: THREE.DoubleSide, transparent: true, alphaTest: .35, depthWrite: true,
+  });
   // Palmeira CAÍDA (P1.4, elemento assinatura): tronco tombado no chão,
   // raízes arrancadas numa ponta, coroa de frondes na outra. sink=true:
   // meio-afundada na areia movediça (ponta enterrada).
@@ -3267,9 +3319,10 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
     roots.position.set(-3.1, sink ? .2 : .45, 0);
     palm.add(trunk, roots);
     for (let i = -1; i <= 1; i++) {
-      const frond = new THREE.Mesh(new THREE.PlaneGeometry(1.7, .4), palmFrondMat);
-      frond.position.set(3.2, .35, i * .5);
+      const frond = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .9), palmFrondMat);
+      frond.position.set(3.2, .22, i * .5);
       frond.rotation.set(-1.2, 0, i * .5);
+      frond.castShadow = true;
       palm.add(frond);
     }
     parent.add(palm);
