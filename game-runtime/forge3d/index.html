@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Forge3D Studio — gcodegames.top/forge3d</title>
+<meta name="description" content="Ambiente de desenvolvimento Forge3D: preview, terminal seguro, conectores ao vivo, ForgeNet e Adan N. Genuíno: o que não conecta de verdade é nomeado gated.">
+<style>
+:root{--bg:#0b0f14;--panel:#111823;--panel2:#16202f;--line:#24344a;--txt:#e8f0f8;--mut:#93a7bd;--acc:#ffb020;--ok:#2ecc71;--warn:#ffcf4d;--bad:#ff5c5c;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+a{color:var(--acc)}button,input,select,textarea{font:inherit}
+header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{font-weight:800;letter-spacing:.04em}.logo b{color:var(--acc)}
+.badge{font:12px var(--mono);border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--mut)}
+.badge.ok{color:var(--ok);border-color:var(--ok)}.badge.warn{color:var(--warn);border-color:var(--warn)}
+header .sp{flex:1}
+main{flex:1;display:grid;grid-template-columns:210px 1fr;min-height:0}
+nav{background:var(--panel);border-right:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:4px;overflow:auto}
+nav button{text-align:left;background:none;border:0;color:var(--txt);padding:10px 12px;border-radius:8px;cursor:pointer}
+nav button[aria-current="page"]{background:var(--panel2);outline:1px solid var(--line)}
+nav .hint{color:var(--mut);font-size:12px;padding:8px 4px}
+section.view{display:none;overflow:auto;padding:16px;min-width:0}
+section.view.on{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h3{margin:0 0 6px;font-size:15px}.mut{color:var(--mut)}small{color:var(--mut)}
+.mono{font-family:var(--mono);font-size:13px;word-break:break-word}
+pre{background:#070b10;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;font:13px/1.5 var(--mono);white-space:pre-wrap;word-break:break-word}
+.btn{background:var(--acc);color:#141414;border:0;border-radius:8px;padding:9px 14px;font-weight:700;cursor:pointer}
+.btn.ghost{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}
+label{display:block;margin:10px 0 4px;color:var(--mut);font-size:13px}
+input,select,textarea{width:100%;background:#070b10;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>*{flex:1;min-width:140px}.row>.btn{flex:0}
+#previewCanvas{width:100%;height:min(52vh,460px);background:linear-gradient(#87b7dd,#d9ecf7 55%,#8a7a5c 56%,#6f6249);border:1px solid var(--line);border-radius:12px;touch-action:none}
+#termOut{height:min(46vh,420px);overflow:auto}
+#termIn{font-family:var(--mono)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+.stale{color:var(--warn);font-weight:700}.live{color:var(--ok);font-weight:700}.gated{color:var(--warn);font-weight:700}
+footer{padding:8px 14px;border-top:1px solid var(--line);background:var(--panel);color:var(--mut);font-size:12px;display:flex;gap:14px;flex-wrap:wrap}
+@media(max-width:760px){main{grid-template-columns:1fr}nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}nav button{white-space:nowrap}nav .hint{display:none}section.view{padding:12px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">⚔️ Forge<b>3D</b> Studio</div>
+  <span class="badge">gcodegames.top/forge3d</span>
+  <span class="badge" id="healthBadge">servidor: verificando…</span>
+  <span class="badge warn">0 nós externos ForgeNet medidos</span>
+  <div class="sp"></div>
+  <a href="/">← Khaaos Run</a>
+</header>
+<main>
+<nav aria-label="Forge3D">
+  <button data-view="dev" aria-current="page">🗂 Desenvolvimento</button>
+  <button data-view="preview">🧊 Preview / Editor</button>
+  <button data-view="terminal">⌨ Terminal seguro</button>
+  <button data-view="connectors">🔌 Conectores</button>
+  <button data-view="forgenet">🕸 ForgeNet</button>
+  <button data-view="adan">🧠 Adan N</button>
+  <button data-view="panels">📊 Painéis datados</button>
+  <p class="hint">Genuíno: dado ao vivo vem de fetch real; o que não conecta é nomeado <span class="gated">gated</span>. Sem simulação.</p>
+</nav>
+
+<section class="view on" id="view-dev">
+  <h2>Desenvolvimento</h2>
+  <div class="grid">
+    <div class="card"><h3>Repos</h3>
+      <p><a href="https://github.com/Nexus-HUB57/KR_In-Gamers-3D" target="_blank" rel="noopener">Forge3D — KR_In-Gamers-3D</a><br>
+      <a href="https://github.com/Nexus-HUB57/Khaaos_Run" target="_blank" rel="noopener">Khaaos Run — jogo</a></p>
+      <p class="mut">PRs da Forge: <a href="https://github.com/Nexus-HUB57/KR_In-Gamers-3D/pull/307">#307 painéis</a> · <a href="https://github.com/Nexus-HUB57/KR_In-Gamers-3D/pull/308">#308 ForgeNet</a> · <a href="https://github.com/Nexus-HUB57/KR_In-Gamers-3D/pull/309">#309 editor</a> · <a href="https://github.com/Nexus-HUB57/KR_In-Gamers-3D/pull/310">#310 Adan N</a></p>
+    </div>
+    <div class="card"><h3>PRs abertas ao vivo</h3><div id="prsOut" class="mono">carregando da API do GitHub…</div></div>
+    <div class="card"><h3>Blueprint de asset</h3>
+      <label>Nome<input id="bpName" value="SM_Trincheira_CIGKV"></label>
+      <div class="row"><div><label>Família<select id="bpFamily"><option>prop</option><option>veiculo</option><option>estrutura</option><option>fauna</option></select></label></div>
+      <div><label>Seed<input id="bpSeed" type="number" value="57"></label></div></div>
+      <p><button class="btn" id="bpGen">Gerar blueprint JSON</button> <button class="btn ghost" id="bpDl">Baixar</button></p>
+      <pre id="bpOut">—</pre>
+      <small>Execução da forja roda no harness da Forge (MCP/skill), não nesta página: <span class="gated">gated</span> até backend autenticado.</small>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="view-preview">
+  <h2>Preview / Editor</h2>
+  <p class="mut">Arraste para orbitar, pinça ou roda para zoom. Geometria procedural real desenhada no aparelho; editor completo de GLB é a <a href="https://github.com/Nexus-HUB57/KR_In-Gamers-3D/pull/309">#309</a>.</p>
+  <canvas id="previewCanvas" width="960" height="540" aria-label="Preview 3D orbitável"></canvas>
+  <div class="row">
+    <div><label>Asset<select id="pvAsset"><option value="trincheira">Trincheira CIGKV — sacos gordos</option><option value="higgins">Higgins — lancha de desembarque</option><option value="barril">Barril CIGKV</option></select></label></div>
+    <div><label>LOD<select id="pvLod"><option value="0">LOD0</option><option value="1">LOD1</option><option value="2">LOD2</option></select></label></div>
+    <div><label>Material<input id="pvColor" type="color" value="#8a7a5c"></label></div>
+    <button class="btn" id="pvExport">Exportar receita + hash</button>
+  </div>
+  <pre id="pvOut">—</pre>
+</section>
+
+<section class="view" id="view-terminal">
+  <h2>Terminal seguro</h2>
+  <p class="mut">Allowlist executada no navegador com fetch real. Shell do servidor é <span class="gated">gated</span>: exige backend autenticado e autorização — nunca exposto aqui.</p>
+  <pre id="termOut">Forge3D terminal seguro — digite help
+</pre>
+  <div class="row"><div><input id="termIn" placeholder="help · status · prs · assets · forgenet · date · clear" autocomplete="off" aria-label="Comando"></div>
+  <button class="btn" id="termRun">Executar</button></div>
+</section>
+
+<section class="view" id="view-connectors">
+  <h2>Conectores</h2>
+  <div class="grid" id="connGrid"></div>
+</section>
+
+<section class="view" id="view-forgenet">
+  <h2>ForgeNet</h2>
+  <p>Coordenador central local. <b>0 nós externos medidos</b> — “descentralizada” é proibido até multi-operador medido (<a href="https://github.com/Nexus-HUB57/KR_In-Gamers-3D/pull/308">#308</a>).</p>
+  <div class="card"><h3>Feed ao vivo</h3><div id="forgeOut" class="mono">carregando feed versionado…</div></div>
+</section>
+
+<section class="view" id="view-adan">
+  <h2>Adan N — crítica de receita</h2>
+  <p class="mut">Fallback determinístico real no navegador (regras de orçamento da Forge) com recibo SHA-256. Modelo real é <span class="gated">gated</span> Gate 2: endpoint do operador, sem chave nesta página, EVA autônoma e single-writer (<a href="https://github.com/Nexus-HUB57/KR_In-Gamers-3D/pull/310">#310</a>).</p>
+  <div class="row">
+    <div><label>Triângulos<input id="adTris" type="number" value="2004"></label></div>
+    <div><label>Materiais<input id="adMats" type="number" value="1"></label></div>
+    <div><label>Textura (px)<input id="adTex" type="number" value="512"></label></div>
+    <div><label>Pivô Y (m)<input id="adPivot" type="number" step="0.001" value="0"></label></div>
+    <button class="btn" id="adRun">Criticar + recibo</button>
+  </div>
+  <pre id="adOut">—</pre>
+</section>
+
+<section class="view" id="view-panels">
+  <h2>Painéis datados</h2>
+  <p class="mut">Cada fonte com data de geração; &gt;48 h aparece <span class="stale">⚠ STALE</span> de propósito (<a href="https://github.com/Nexus-HUB57/KR_In-Gamers-3D/pull/307">#307</a>).</p>
+  <div class="grid" id="panelGrid"></div>
+</section>
+</main>
+<footer><span>Forge3D · EVA · Adan N</span><span>Sem segredo nesta página</span><span>Merge e veredito: Lucas no G100</span><span id="clock"></span></footer>
+
+<script>
+"use strict";
+const RAW="https://raw.githubusercontent.com/Nexus-HUB57/KR_In-Gamers-3D/main/panel/";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+async function getJSON(url){const r=await fetch(url,{cache:"no-store"});if(!r.ok)throw new Error(r.status+" "+url);return r.json();}
+function ageLabel(iso){if(!iso)return '<span class="stale">sem data ⚠ STALE</span>';const h=(Date.now()-Date.parse(iso))/36e5;const d=new Date(iso).toLocaleString("pt-BR");return esc(d)+(h>48?' <span class="stale">⚠ STALE &gt;48h</span>':' <span class="live">atual</span>');}
+async function sha256(text){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");}
+function download(name,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:"application/json"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+
+/* navegação */
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.removeAttribute("aria-current"));
+  b.setAttribute("aria-current","page");
+  document.querySelectorAll("section.view").forEach(v=>v.classList.toggle("on",v.id==="view-"+b.dataset.view));
+  location.hash=b.dataset.view;
+});
+if(location.hash){const b=document.querySelector(`nav button[data-view="${location.hash.slice(1)}"]`);if(b)b.click();}
+
+/* saúde real do servidor */
+getJSON("/healthz").then(h=>{$("healthBadge").textContent="servidor: ok · salas "+(h.rooms??"?");$("healthBadge").classList.add("ok");})
+ .catch(()=>{$("healthBadge").textContent="servidor: /healthz indisponível nesta origem";$("healthBadge").classList.add("warn");});
+
+/* PRs ao vivo */
+async function loadPRs(){
+  const repos=["KR_In-Gamers-3D","Khaaos_Run"];let html="";
+  for(const repo of repos){
+    const prs=await getJSON(`https://api.github.com/repos/Nexus-HUB57/${repo}/pulls?state=open&per_page=20`);
+    html+=`<b>${repo}</b> (${prs.length} abertas)<br>`+prs.map(p=>`#${p.number} <a href="${p.html_url}" target="_blank" rel="noopener">${esc(p.title)}</a>`).join("<br>")+"<br><br>";
+  }
+  return html;
+}
+loadPRs().then(h=>$("prsOut").innerHTML=h).catch(e=>$("prsOut").textContent="GitHub API indisponível agora: "+e.message);
+
+/* blueprint */
+let blueprint=null;
+$("bpGen").onclick=()=>{blueprint={schema:"forge3d-blueprint/1",name:$("bpName").value.trim(),family:$("bpFamily").value,seed:Number($("bpSeed").value),budget:{tris_max:6500,materials_max:1,texture_px_max:512,pivot_y_m:0},generated_at:new Date().toISOString(),execution:"gated: harness Forge via MCP/skill"};$("bpOut").textContent=JSON.stringify(blueprint,null,2);};
+$("bpDl").onclick=()=>{if(!blueprint)$("bpGen").click();download("blueprint.json",JSON.stringify(blueprint,null,2));};
+
+/* preview orbitável (canvas 2d, projeção real) */
+const cv=$("previewCanvas"),ctx=cv.getContext("2d");let yaw=-0.6,pitch=0.45,zoom=1,drag=null,pinch=0;
+function boxes(asset,lod){
+  const n=[14,9,5][lod],out=[];
+  if(asset==="trincheira"){for(let i=0;i<n;i++)out.push({x:(i-(n-1)/2)*0.62,y:0.28+((i%2)*0.12),z:0,w:0.58,h:0.42,d:0.5});for(let i=0;i<n;i++)out.push({x:(i-(n-1)/2)*0.62,y:0.05,z:1.1,w:0.58,h:0.1,d:0.7});}
+  else if(asset==="higgins"){out.push({x:0,y:0.5,z:0,w:3.2,h:1,d:1.4});out.push({x:1.9,y:0.25,z:0,w:1.2,h:0.12,d:1.2});out.push({x:-1.1,y:1.15,z:0,w:0.9,h:0.5,d:1});}
+  else{out.push({x:0,y:0.55,z:0,w:0.8,h:1.1,d:0.8});out.push({x:0,y:1.13,z:0,w:0.86,h:0.06,d:0.86});}
+  return out;
+}
+function draw(){
+  const W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
+  const grd=ctx.createLinearGradient(0,0,0,H);grd.addColorStop(0,"#87b7dd");grd.addColorStop(.55,"#d9ecf7");grd.addColorStop(.56,"#8a7a5c");grd.addColorStop(1,"#6f6249");
+  ctx.fillStyle=grd;ctx.fillRect(0,0,W,H);
+  const base=$("pvColor").value,scale=90*zoom,cx=W/2,cy=H*0.62;
+  const faces=[];
+  for(const b of boxes($("pvAsset").value,Number($("pvLod").value))){
+    const c=[];for(const dx of[-1,1])for(const dy of[-1,1])for(const dz of[-1,1])c.push([b.x+dx*b.w/2,b.y+dy*b.h/2,b.z+dz*b.d/2]);
+    const idx=[[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]];
+    idx.forEach((f,fi)=>{const pts=f.map(i=>{let[x,y,z]=c[i];let X=x*Math.cos(yaw)-z*Math.sin(yaw),Z=x*Math.sin(yaw)+z*Math.cos(yaw);let Y=y*Math.cos(pitch)-Z*Math.sin(pitch);return[cx+X*scale,cy-Y*scale,Z];});faces.push({pts,z:pts.reduce((s,p)=>s+p[2],0)/4,fi});});
+  }
+  faces.sort((a,b)=>a.z-b.z);
+  for(const f of faces){ctx.beginPath();f.pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=base;ctx.globalAlpha=[0.65,1,0.8,0.55,0.75,0.9][f.fi];ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle="rgba(20,20,20,.35)";ctx.stroke();}
+  ctx.fillStyle="#10202f";ctx.font="600 15px system-ui";ctx.fillText($("pvAsset").selectedOptions[0].text+" · LOD"+$("pvLod").value,14,24);
+}
+["pvAsset","pvLod","pvColor"].forEach(id=>$(id).oninput=draw);draw();
+cv.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId);});
+cv.addEventListener("pointermove",e=>{if(!drag)return;yaw+=(e.clientX-drag.x)*0.01;pitch=Math.max(-0.2,Math.min(1.2,pitch+(e.clientY-drag.y)*0.01));drag={x:e.clientX,y:e.clientY};draw();});
+cv.addEventListener("pointerup",()=>drag=null);
+cv.addEventListener("wheel",e=>{e.preventDefault();zoom=Math.max(.4,Math.min(2.5,zoom*(e.deltaY<0?1.1:0.9)));draw();},{passive:false});
+cv.addEventListener("touchmove",e=>{if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(pinch)zoom=Math.max(.4,Math.min(2.5,zoom*d/pinch));pinch=d;draw();}},{passive:true});
+cv.addEventListener("touchend",()=>pinch=0);
+$("pvExport").onclick=async()=>{const recipe={asset:$("pvAsset").value,lod:Number($("pvLod").value),material:$("pvColor").value,boxes:boxes($("pvAsset").value,Number($("pvLod").value)).length,exported_at:new Date().toISOString(),note:"receita de preview; GLB auditado é o editor #309"};recipe.sha256=await sha256(JSON.stringify(recipe));$("pvOut").textContent=JSON.stringify(recipe,null,2);download("forge3d-receita.json",JSON.stringify(recipe,null,2));};
+
+/* terminal seguro: allowlist real */
+const term=$("termOut");
+function tprint(s){term.textContent+=s+"\n";term.scrollTop=term.scrollHeight;}
+async function runCmd(raw){
+  const cmd=raw.trim().toLowerCase();if(!cmd)return;tprint("$ "+cmd);
+  try{
+    if(cmd==="help")tprint("help · status · prs · assets · forgenet · date · clear\nshell do servidor: gated (backend autenticado)");
+    else if(cmd==="clear")term.textContent="";
+    else if(cmd==="date")tprint(new Date().toString());
+    else if(cmd==="status"){const h=await getJSON("/healthz");tprint(JSON.stringify(h,null,2));}
+    else if(cmd==="prs"){const d=document.createElement("div");d.innerHTML=await loadPRs();tprint(d.textContent);}
+    else if(cmd==="assets"){const m=await getJSON(RAW+"measured-status.json");tprint("gerado "+m.generated_at+"\n"+(m.assets_glb||[]).map(a=>`${a.arquivo} · ${a.triangulos} tris · ${a.bytes} bytes`).join("\n"));}
+    else if(cmd==="forgenet"){const f=await getJSON(RAW+"forgenet-studio-feed.json");tprint(JSON.stringify({generated_at:f.generated_at||f.generatedAt,externalNodes:f.externalNodes??f.external_nodes??0,scope:f.scope||"local"},null,2));}
+    else tprint("comando fora da allowlist. digite help");
+  }catch(e){tprint("erro real: "+e.message);}
+}
+$("termRun").onclick=()=>{runCmd($("termIn").value);$("termIn").value="";};
+$("termIn").addEventListener("keydown",e=>{if(e.key==="Enter")$("termRun").click();});
+
+/* conectores + painéis + forgenet: fetch real com data */
+const sources=[
+ {name:"GitHub API — PRs Forge + jogo",url:"https://api.github.com/repos/Nexus-HUB57/KR_In-Gamers-3D/pulls?state=open",kind:"prs"},
+ {name:"Servidor do jogo /healthz",url:"/healthz",kind:"health"},
+ {name:"Assets medidos (GLB real)",url:RAW+"measured-status.json",kind:"measured"},
+ {name:"Studio status / gates",url:RAW+"studio_status.json",kind:"studio"},
+ {name:"ForgeNet feed",url:RAW+"forgenet-studio-feed.json",kind:"forge"},
+ {name:"Registro EVA",url:RAW+"eva-registro.json",kind:"eva"},
+];
+async function loadSources(){
+  const cards=[],panels=[];
+  for(const s of sources){
+    try{
+      const d=await getJSON(s.url);let detail="",date=d.generated_at||d.generatedAt||null;
+      if(s.kind==="prs")detail=d.length+" PRs abertas na Forge";
+      else if(s.kind==="health")detail="status "+d.status+" · salas "+(d.rooms??"?");
+      else if(s.kind==="measured")detail=(d.assets_glb||[]).length+" GLBs medidos com SHA-256";
+      else if(s.kind==="studio")detail="all_green: "+d.all_green+" · "+(d.gates||[]).length+" gates";
+      else if(s.kind==="forge")detail="externalNodes: "+(d.externalNodes??d.external_nodes??0)+" · escopo "+(d.scope||"local");
+      else if(s.kind==="eva")detail=JSON.stringify(d).length+" bytes de registro versionado";
+      cards.push(`<div class="card"><h3>${esc(s.name)}</h3><p class="live">● conectado</p><p>${esc(detail)}</p><small>${date?ageLabel(date):"ao vivo agora"}</small></div>`);
+      if(date)panels.push(`<div class="card"><h3>${esc(s.name)}</h3><p>${esc(detail)}</p><small>gerado: ${ageLabel(date)}</small></div>`);
+      if(s.kind==="forge")$("forgeOut").innerHTML=esc(detail)+"<br>gerado: "+ageLabel(date)+"<br><small>feed versionado no repo da Forge; nó externo exige máquina/operador autorizados.</small>";
+    }catch(e){
+      cards.push(`<div class="card"><h3>${esc(s.name)}</h3><p class="stale">● indisponível agora</p><p class="mono">${esc(e.message)}</p></div>`);
+      if(s.kind==="forge")$("forgeOut").textContent="feed indisponível agora: "+e.message;
+    }
+  }
+  cards.push(`<div class="card"><h3>Terminal shell do servidor</h3><p class="gated">● gated</p><p>Exige backend autenticado e autorização. Nunca exposto sem login.</p></div>`);
+  cards.push(`<div class="card"><h3>Adan N — modelo real</h3><p class="gated">● gated Gate 2</p><p>Endpoint do operador fora da página; nenhuma chave aqui. Fallback determinístico ativo na aba Adan N.</p></div>`);
+  cards.push(`<div class="card"><h3>ForgeNet — nó externo</h3><p class="gated">● gated</p><p>0 nós externos medidos. Primeiro nó exige máquina e operador autorizados por Lucas.</p></div>`);
+  $("connGrid").innerHTML=cards.join("");
+  $("panelGrid").innerHTML=panels.join("")||'<div class="card">Nenhuma fonte datada respondeu agora.</div>';
+}
+loadSources();
+
+/* Adan N: fallback determinístico + recibo */
+$("adRun").onclick=async()=>{
+  const input={tris:Number($("adTris").value),materials:Number($("adMats").value),texture_px:Number($("adTex").value),pivot_y_m:Number($("adPivot").value)};
+  const risks=[],suggestions=[];
+  if(input.tris>6500){risks.push("tris acima do orçamento 6500");suggestions.push("reduzir LOD0 ou dividir família");}
+  if(input.materials>1){risks.push("mais de 1 material");suggestions.push("fundir materiais");}
+  if(input.texture_px>512){risks.push("textura acima de 512px");suggestions.push("reduzir textura");}
+  if(Math.abs(input.pivot_y_m)>0.02){risks.push("pivô fora da tolerância 0.02m");suggestions.push("pivô na base y=0");}
+  const critique={verdict:risks.length?"revisar":"aprovado-no-orçamento",risks,suggestions};
+  const receipt={source:"fallback-deterministico",model:null,fallbackReason:"endpoint do operador gated (Gate 2)",officialNvidiaIntegration:false,input,critique,at:new Date().toISOString()};
+  receipt.input_sha256=await sha256(JSON.stringify(input));
+  receipt.output_sha256=await sha256(JSON.stringify(critique));
+  receipt.eva_sugestao="sugestao-"+receipt.output_sha256.slice(0,12)+" (não é alocação oficial; EVA single-writer)";
+  $("adOut").textContent=JSON.stringify(receipt,null,2);
+};
+setInterval(()=>$("clock").textContent=new Date().toLocaleTimeString("pt-BR"),1000);
+</script>
+</body>
+</html>
