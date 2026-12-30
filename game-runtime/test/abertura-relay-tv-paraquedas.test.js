@@ -56,4 +56,8 @@ test('salto de porta sem paraquedas: fase door offline e online, escudo 15 s', (
   // nunca mostra paraquedas em trem/comboio/lancha.
   const main = read('../src/game3d/main3d.js');
   assert.match(main, /actor\.dropPhase === 'chute'/, 'dossel só na fase chute legada');
+  // Spawn em solo ao lado do trem proibido (evidência 2026-12-29):
+  // corpos a bordo ocultos, surgem no salto/desembarque pela porta.
+  assert.match(main, /pg\.visible = this\.viewMode !== 'fps' && !p\.trainOnboard;/, 'jogador a bordo não surge em solo');
+  assert.match(main, /g\.visible = !b\.trainOnboard;/, 'bots a bordo não surgem em solo');
 });
