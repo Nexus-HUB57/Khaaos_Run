@@ -269,7 +269,7 @@ test('F9a — TrainRide: revestimento no vagão da câmera nas cores do tema (de
 // ---------- 4. TrainRide: evento visível e sonoro por kind ----------
 
 for (const kind of ZU_RING_EVENT_KINDS) {
-  test(`F9a — TrainRide: evento ${kind} — aviso, luz, fumaça/fogo, som e salto preservado`, () => {
+  test(`F9a — TrainRide: evento ${kind} — aviso, luz, fumaça/fogo, som e sem salto`, () => {
     const seed = seedForKind(kind);
     const ev = drawZuEvent(seed);
     const calls = [];
@@ -303,10 +303,8 @@ for (const kind of ZU_RING_EVENT_KINDS) {
       assert.ok(fresh.some((c) => c[0] === 'tinnitus'), 'bomba: tinnitus pós-explosão');
     }
     if (kind === 'incendio') assert.ok(fresh.some((c) => c[0] === 'survival' && c[1] === 'smoke' && c[2] === true), 'incêndio: camada de fumaça');
-    // o salto segue liberado DURANTE o evento (o jogador pode escapar)
-    const pose = ride.tryJump();
-    assert.ok(pose, 'salto de porta liberado durante o evento');
-    assert.equal(pose.y, ZU_TRAIN.JUMP_HEIGHT, 'pose do salto intacta no evento');
+    // sem salto controlado nem durante o evento (Lucas, 2026-12-29)
+    assert.equal(ride.tryJump(), null, 'salto abolido durante o evento');
     // viagem completa: chegada encerra UMA vez e o alarme desliga
     for (let i = 0; i < 60 * 30 && !ride.done; i++) ride.update(1 / 60);
     assert.equal(ride.done, true, 'viagem encerra após o evento (sem softlock)');
@@ -379,13 +377,15 @@ for (const kind of ['acidente', 'bomba']) {
     assert.ok(sim.player.trainOnboard, 'jogador segue a bordo (sem softlock)');
     assert.equal(sim.combatLockedUntil, 31, 'desbloqueio de combate intacto (31 s)');
     assert.equal(sim.ring.pulse, 0, 'pulso do Ring não consumido pelo evento');
-    // o jogador joga depois do evento: salto de porta funciona
-    assert.equal(sim.doorJump(), true, 'salto liberado após o evento');
-    assert.ok(sim.player.zuShieldT > 0, 'escudo de pouso concedido no salto');
+    // sem salto controlado: desembarque só na parada do vagão
+    assert.equal(sim.doorJump(), false, 'salto abolido (Lucas, 2026-12-29)');
+    step(sim, 20);
+    assert.equal(sim.player.trainOnboard, false, 'desembarcou na parada');
+    assert.ok(sim.player.zuShieldT > 0, 'escudo de 15 s no desembarque');
   });
 }
 
-test('F9a — sim: incêndio é DoT (2 VL/s × 5 s), para ao sair do trem; saltar antes = zero dano', () => {
+test('F9a — sim: incêndio é DoT (2 VL/s × 5 s) a bordo; cinto no aviso = zero dano', () => {
   const seed = seedForKind('incendio', 10500); // DoT termina antes da parada do vagão 0 (16 s)
   const ev = drawZuEvent(seed);
   const sim = new KhaaosSim3D({ seed, botCount: 12 });
@@ -402,14 +402,14 @@ test('F9a — sim: incêndio é DoT (2 VL/s × 5 s), para ao sair do trem; salta
   step(sim, 3);
   assert.ok(Math.abs(sim.player.life - 90) < 1e-6, `total do incêndio = 10 VL (vida ${sim.player.life})`);
   assert.ok(sim.player.alive && sim.player.trainOnboard, 'vivo e a bordo após o incêndio');
-  assert.equal(sim.doorJump(), true, 'salto liberado após o incêndio');
+  assert.equal(sim.doorJump(), false, 'salto abolido mesmo após o incêndio');
 
-  // counterplay: quem salta ANTES do disparo escapa ileso
+  // counterplay: cinto travado no aviso zera o dano, sem sair do trem
   const sim2 = new KhaaosSim3D({ seed, botCount: 12 });
   sim2.start('belt');
-  step(sim2, 9); // janela das portas, antes do disparo (atMs ≥ 9500)
-  assert.equal(sim2.doorJump(), true, 'salto antes do evento');
-  step(sim2, (ev.atMs + 8000) / 1000 - 9);
-  assert.ok(Math.abs(sim2.player.life - 100) < 1e-9, 'fora do trem = zero dano do evento');
-  assert.ok(sim2.player.alive, 'vivo após escapar do incêndio');
+  step(sim2, ev.warnAtMs / 1000 + 0.1);
+  assert.equal(sim2.zuCounterplay('belt'), true, 'cinto no aviso');
+  step(sim2, (ev.atMs + 8000) / 1000 - sim2.trainT);
+  assert.ok(Math.abs(sim2.player.life - 100) < 1e-9, 'cinto = zero dano do evento');
+  assert.ok(sim2.player.alive, 'vivo após o incêndio');
 });

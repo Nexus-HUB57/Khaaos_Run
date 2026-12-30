@@ -158,7 +158,7 @@ test('Fase 12.1 trem: rota do novo spawn, salto seguro 365 m, portal em nenhum m
     assert.equal(sim.ring.radius, 380, 'anel inicial da sim = 380');
     sim.start('rush');
     for (let k = 0; k < 9 / DT; k++) sim.step({ ...DEFAULT_INPUT }, DT);
-    assert.equal(sim.doorJump(), true, `seed f121-${i}: salto em 9 s`);
+    assert.equal(sim.doorJump(), false, 'salto abolido'); step(sim, 8); assert.equal(sim.player.trainOnboard, false, 'desembarque na parada');
     const d = Math.hypot(sim.player.x, sim.player.z);
     assert.ok(d <= 365, `seed f121-${i}: pouso a ${d.toFixed(1)} m do centro (≤365 m)`);
   }

@@ -154,18 +154,14 @@ test('geometria: POV interior — o olhar do lugar 0 sai POR CIMA da mureta', ()
 
 // ---------- 4. salto, partida e dispose ----------
 
-test('geometria: tryJump só na janela da mureta — 1,5 m, recibo do comboio', () => {
+test('geometria: tryJump abolido em qualquer instante (Lucas, 2026-12-29)', () => {
   const { ride } = makeRide();
   try {
-    assert.equal(ride.tryJump(), null, 'mureta trancada antes dos 8 s');
+    assert.equal(ride.tryJump(), null);
     ride.update(10);
-    const jump = ride.tryJump();
-    assert.ok(jump, 'janela aberta aos 10 s');
-    assert.equal(jump.y, 1.5);
-    assert.deepEqual(jump.prevented, ['capotamento', 'colisao', 'atropelamento', 'queda']);
-    assert.equal(jump.truck, 0);
+    assert.equal(ride.tryJump(), null, 'sem salto mesmo na antiga janela');
   } finally {
-    dispose(ride);
+    ride.dispose?.();
   }
 });
 

@@ -123,26 +123,18 @@ test('sim: salto de porta fora da janela é REJEITADO', () => {
   assert.equal(sim.player.z, before.z);
 });
 
-test('sim: salto CONTROLADO na janela aplica a pose SSOT, previne acidentes e arma o escudo', () => {
+test('sim: sem salto controlado — desembarque na parada com escudo de 15 s', () => {
   const sim = new KhaaosSim3D({ seed: 'ZU-T53-D', botCount: 2 });
   sim.start('belt');
-  step(sim, 9.5); // dentro da janela [8, parada do próprio vagão)
-  assert.equal(sim.doorJump(), true);
-  const elapsed = sim.trainT * 1000;
-  const pose = safeJumpPose(elapsed, sim.trainRoutePts, sim.player.wagon ?? 0, sim.jumpSafeRadius); // Fase 12 — a sim usa o raio DO MUNDO (365 m); o default 155 m é da escala 1×
-  assert.ok(Math.abs(sim.player.x - pose.x) < 1e-9);
-  assert.ok(Math.abs(sim.player.z - pose.z) < 1e-9);
-  assert.equal(sim.player.trainOnboard, false);
-  assert.equal(sim.player.dropPhase, 'door'); // queda de porta sem paraquedas (Lucas, 2026-12-29)
-  assert.equal(sim.player.onGround, false);
-  assert.equal(sim.player.zuShieldT, 15); // Task 68 — escudo de pouso armado
-  const receipt = sim.events.find((e) => e.type === 'zuEarlyJump');
-  assert.ok(receipt, 'recibo de prevenção emitido');
-  assert.deepEqual(receipt.prevented, ['batida', 'descarrilamento', 'incendio', 'colisao']);
-  step(sim, 3); // desce e pousa
+  step(sim, 9.5);
+  assert.equal(sim.doorJump(), false, 'salto abolido (Lucas, 2026-12-29)');
+  assert.equal(sim.player.trainOnboard, true, 'segue a bordo em movimento');
+  step(sim, 7); // parada do vagão 0 (16 s)
+  assert.equal(sim.player.trainOnboard, false, 'desembarcou pela porta na parada');
+  assert.equal(sim.player.dropPhase, null, 'sem paraquedas/queda');
   assert.equal(sim.player.onGround, true);
-  assert.equal(sim.player.dropPhase, null);
-  assert.ok(sim.player.y < 0.6);
+  assert.ok(sim.player.zuShieldT > 14, 'escudo de 15 s armado no desembarque');
+  assert.equal(sim.events.some((e) => e.type === 'zuEarlyJump' || e.type === 'botDoorJump'), false);
 });
 
 // Fase 2.1 (item 4) — reteste ao vivo: altímetro ficou em "PARAQUEDAS 001 m"
@@ -281,32 +273,26 @@ test('room3d: contrato do protocolo no snapshot e a bordo (autoridade)', () => {
   assert.equal(room.time, t0);
 });
 
-test('room3d: salto de porta autoritativo — rejeita fora da janela, aplica na janela', () => {
+test('room3d: sem salto autoritativo — desembarque na parada com escudo', () => {
   const room = new MatchRoom3D({ id: 'zu-t53-room2', seed: 'ZU-T53-I', capacity: 2, botFill: 1 });
   room.addPlayer('human');
   room.start('human', 'belt');
-  assert.equal(room.doorJump('human'), false); // portas fechadas (< 8 s)
-  // RELÓGIO CONGELADO dentro da janela das portas (9 s após o início da rota):
-  // #trainElapsedMs() (sala) e a verificação do SSOT (teste) leem O MESMO
-  // instante — elimina a corrida de Date.now() entre sala e teste, que sob c8/
-  // CI carregado fazia a pose do arco divergir além da tolerância de 1e-6 m
+  assert.equal(room.doorJump('human'), false);
   const nowReal = Date.now;
   const FROZEN = nowReal();
   Date.now = () => FROZEN;
   try {
     room.trainStartedAtEpoch = FROZEN - 9000;
     const me = room.humans.get('human');
-    assert.equal(room.doorJump('human'), true);
-    const elapsed = Date.now() - room.trainStartedAtEpoch; // = 9000 exato
-    const pose = safeJumpPose(elapsed, room.trainRoutePts, me.wagon ?? 0, room.jumpSafeRadius);
-    assert.ok(Math.abs(me.x - pose.x) < 1e-6);
-    assert.ok(Math.abs(me.z - pose.z) < 1e-6);
-    assert.equal(me.dropPhase, 'door'); // online: queda de porta sem paraquedas
-    assert.equal(me.trainOnboard, false);
-    assert.equal(me.zuShieldT, 15); // Task 68 — escudo de pouso autoritativo
-    assert.equal(room.doorJump('human'), false); // segunda tentativa: já fora do trem
+    assert.equal(room.doorJump('human'), false, 'salto abolido na autoridade');
+    assert.equal(me.trainOnboard, true, 'segue a bordo em movimento');
+    room.trainStartedAtEpoch = FROZEN - 17000; // vagão 0 parou
+    room.tick(1 / 20);
+    assert.equal(me.trainOnboard, false, 'desembarcou na parada');
+    assert.equal(me.dropPhase, null, 'sem paraquedas');
+    assert.equal(me.zuShieldT, 15, 'escudo de 15 s autoritativo');
   } finally {
-    Date.now = nowReal; // restaura o relógio real para os testes seguintes
+    Date.now = nowReal;
   }
 });
 

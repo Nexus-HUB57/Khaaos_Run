@@ -1559,40 +1559,24 @@ export class Game3D {
   #onTrainPhase(phase) {
     const convoy = this.sim.zuIngress?.mode === 'convoy';
     const landing = this.sim.zuIngress?.mode === 'landing';
-    if (phase === 'embarque') this.hud.feed('ZU', landing ? 'EMBARQUE — em pé na lancha, de frente pra rampa. Borda fechada. X alterna primeira pessoa/cinema.' : convoy ? 'EMBARQUE — todos os operativos na carroceria. Muretas fechadas. X = POV interior do seu lugar.' : 'EMBARQUE — todos os operativos a bordo. Portas fechando. X = POV interior do seu lugar.', 'warn');
+    if (phase === 'embarque') this.hud.feed('ZU', landing ? 'EMBARQUE — em pé na lancha, de frente pra rampa. Borda fechada.' : convoy ? 'EMBARQUE — todos os operativos na carroceria. Muretas fechadas.' : 'EMBARQUE — todos os operativos a bordo. Portas fechando.', 'warn');
     else if (phase === 'em_rota') {
       this.hud.setMatchStatus(landing ? 'FROTA EM ROTA // BORDA FECHADA' : convoy ? 'COMBOIO EM ROTA // MURETAS FECHADAS' : 'TREM EM ROTA // PORTAS FECHADAS');
       this.hud.feed('ZU', landing ? 'Frota rumo à praia, ondas gigantes atrás — ataques liberados apenas 15 s APÓS o encalhe.' : convoy ? 'Em rota ao ponto de desembarque — ataques liberados apenas 15 s APÓS a chegada.' : 'Em rota à estação do mundo — ataques liberados apenas 15 s APÓS a chegada.', 'warn');
     } else if (phase === 'portas') {
-      this.hud.setMatchStatus(landing ? 'BORDA LIVRE // ESPAÇO = SALTO PRA ÁGUA RASA' : convoy ? 'MURETA ABERTA // ESPAÇO = SALTO DA CARROCERIA' : 'PORTAS ABERTAS // ESPAÇO = SALTO CONTROLADO');
-      this.hud.feed('ZU', landing ? 'BORDA LIVRE — ESPAÇO salta da lancha ANTES do encalhe: água rasa, vadeio até a areia, sem dano + escudo de 15 s. Quem ficar desembarca pela rampa: Go Go Go... Run.' : convoy ? 'MURETA ABERTA — ESPAÇO salta da carroceria ANTES do caminhão parar: SALTO CONTROLADO com prevenção de acidentes (capotamento, colisão, atropelamento, queda) + escudo de 15 s.' : 'PORTAS ABERTAS — ESPAÇO salta ANTES do vagão parar: SALTO CONTROLADO com prevenção de acidentes (batida, descarrilamento, incêndio, colisão) + escudo de 15 s.', 'warn');
+      this.hud.setMatchStatus(landing ? 'FROTA EM ROTA // AGUARDE O ENCALHE' : convoy ? 'COMBOIO EM ROTA // AGUARDE A PARADA' : 'TREM EM ROTA // AGUARDE A PARADA');
+      this.hud.feed('ZU', landing ? 'Aguarde o encalhe da sua lancha — desembarque pela rampa, com escudo de 15 s: Go Go Go... Run.' : convoy ? 'Aguarde a parada do seu caminhão — desembarque pela traseira, com escudo de 15 s.' : 'Aguarde a parada do seu vagão — desembarque pela porta, com escudo de 15 s.', 'warn');
     }
   }
 
   // Task 53/68 — pedido de salto de porta (borda de ESPAÇO na janela das portas).
   // Recusa = portas trancadas (prevenção de acidentes: sem salto em rota fechada).
   // Comboio: a mesma borda, com o vocabulário da mureta/carroceria.
+  // Lucas, 2026-12-29 23:40 BRT: sem salto controlado e sem texto de tecla
+  // no HUD — a bordo, o botão de salto não ejeta ninguém; desembarque só na
+  // parada do próprio veículo, pela porta/rampa, com 15 s protegidos.
   #requestDoorJump() {
-    const p = this.sim.player;
-    if (!p?.trainOnboard || this.ended) return;
-    if (this.online) { this.net?.sendDoorJump?.(); return; }
-    const convoy = this.sim.zuIngress?.mode === 'convoy';
-    const landing = this.sim.zuIngress?.mode === 'landing';
-    if (this.sim.doorJump?.()) {
-      // BUG 2 — ao pousar do salto controlado o olhar vira PARA O CENTRO:
-      // a pose yaw da sim é sobrescrita por input.yaw no próximo step e o
-      // cliente nunca a sincronizava — o jogador pousava olhando para onde
-      // estava olhando no trem (yaw 0 = -Z), de costas para a vitrine em
-      // ~40% dos saltos. O snap é 1× no pouso; depois o jogador olha livre.
-      this.input.yaw = faceCenterYaw(p.x, p.z);
-      this.input.pitch = 0; // pitch da viagem não vaza para o pouso
-      this._landingYawApplied = true;
-      this.audio?.wind?.(true, 0.2);
-      this.#marshalGo(); // saltou: ordem do Marechal no desembarque
-      this.hud.feed('ZU', landing ? 'SALTO PRA ÁGUA RASA — vadeie até a areia. Acidentes prevenidos: afogamento, colisão, atropelamento, queda. Escudo de pouso: 15 s.' : convoy ? 'SALTO CONTROLADO — antes da parada do caminhão. Acidentes prevenidos: capotamento, colisão, atropelamento, queda. Escudo de pouso: 15 s.' : 'SALTO CONTROLADO — antes da parada do vagão. Acidentes prevenidos: batida, descarrilamento, incêndio, colisão. Escudo de pouso: 15 s.', 'warn');
-    } else {
-      this.hud.feed('ZU', landing ? 'BORDA FECHADA — salto só com a borda livre, antes do encalhe.' : convoy ? 'MURETA TRANCADA — o intertravamento impede salto com o comboio em rota fechada (prevenção de acidentes).' : 'PORTAS TRANCADAS — o intertravamento impede salto com o trem em rota fechada (prevenção de acidentes).', 'bad');
-    }
+    return false;
   }
 
   // Task 53/68 — handover da câmera (salto ou chegada). F71: o comboio NÃO
@@ -1632,7 +1616,7 @@ export class Game3D {
   // máscara no gás, salto legível no incêndio/bomba. Nunca escondido
   // atrás do vídeo nem dependente de tecla no celular.
   #requestZuCounterplay(action) {
-    if (action === 'jump') { this.#requestDoorJump(); return true; }
+    if (action === 'jump') return false; // salto abolido (Lucas, 2026-12-29)
     let ok = false;
     if (this.online) { this.net?.sendZuCounterplay?.(action); ok = true; }
     else ok = !!this.sim.zuCounterplay?.(action);
@@ -3259,7 +3243,7 @@ export class Game3D {
             this.input.pitch = 0; // pitch da viagem não vaza para o pouso
             this._landingYawApplied = true;
           }
-          this.hud.feed('ZU', `SALTO CONTROLADO registrado (vagão ${Number(e.wagon ?? 0) + 1}) — prevenido: ${(e.prevented ?? []).join(', ')}. Adentre a Safe Zone em ${e.shieldS ?? 15}s.`, 'warn');
+          this.hud.feed('ZU', 'Desembarque pela porta — escudo de 15 s.', 'warn');
           if (e.id === undefined || e.id === 'player') this.#marshalGo(); // salto online: ordem do Marechal
           // Música por mundo (KTD): saltou do trem — a faixa do mundo assume.
           // Só o salto do PRÓPRIO jogador troca a faixa: online, o salto de
@@ -3280,8 +3264,8 @@ export class Game3D {
           break;
         case 'botDoorJump':
           this.hud.feed('ZU', this.#isConvoyMode()
-            ? `Operativo do caminhão ${Number(e.wagon ?? 0) + 1} executou SALTO CONTROLADO (prevenção de acidentes ativa).`
-            : `Operativo do vagão ${Number(e.wagon ?? 0) + 1} executou SALTO CONTROLADO (prevenção de acidentes ativa).`, '');
+            ? `Operativo do caminhão ${Number(e.wagon ?? 0) + 1} desembarcou pela traseira.`
+            : `Operativo do vagão ${Number(e.wagon ?? 0) + 1} desembarcou pela porta.`, '');
           break;
         // F68 — vagão de armamentos DESPERTA na chegada: loot REAL do resgate
         // disponível na faixa de descarga da plataforma.

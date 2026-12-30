@@ -3682,38 +3682,14 @@ export class KhaaosSim3D {
     return true;
   }
 
+  // Lucas, 2026-12-29 23:40 BRT (print G100: arcos de paraquedas + HUD
+  // "ESPAÇO = SALTO CONTROLADO"): salto controlado ABOLIDO em todos os
+  // mundos. Ninguém sai do transporte em movimento — jogador e bots ficam
+  // a bordo até a parada do próprio veículo, desembarcam pela porta/rampa
+  // (#stepTrainProtocol) e recebem os 15 s protegidos. API mantida como
+  // recusa explícita para cliente/servidor/testes legados.
   doorJump() {
-    const p = this.player;
-    if (!this.started || this.over || !p.alive || !p.trainOnboard) return false;
-    const convoy = this.zuIngress.mode === 'convoy';
-    const landing = this.zuIngress.mode === 'landing';
-    if (this.trainT === null) return false;
-    if (landing) {
-      if (!landingDoorWindowOpen(this.trainT * 1000)) return false;
-      if (!craftJumpWindowOpen(this.trainT * 1000, p.wagon ?? 0)) return false; // encalhou → desembarque pela rampa
-    } else if (convoy) {
-      if (!convoyDoorWindowOpen(this.trainT * 1000)) return false;
-      if (!truckJumpWindowOpen(this.trainT * 1000, p.wagon ?? 0)) return false; // caminhão parou → desembarque obrigatório
-    } else {
-      if (!doorWindowOpen(this.trainT * 1000)) return false;
-      if (!wagonJumpWindowOpen(this.trainT * 1000, p.wagon ?? 0)) return false; // vagão parou → desembarque obrigatório
-    }
-    const pose = landing
-      ? safeLandingJumpPose(this.trainT * 1000, this.trainRoutePts, p.wagon ?? 0, this.jumpSafeRadius)
-      : convoy
-        ? safeConvoyJumpPose(this.trainT * 1000, this.trainRoutePts, p.wagon ?? 0, this.jumpSafeRadius)
-        : safeJumpPose(this.trainT * 1000, this.trainRoutePts, p.wagon ?? 0, this.jumpSafeRadius);
-    p.x = pose.x; p.z = pose.z; p.y = pose.y; p.yaw = pose.yaw; p.pitch = 0;
-    p.vy = 0; p.onGround = false; p.dropPhase = 'door'; // queda de porta, sem paraquedas (Lucas, 2026-12-29)
-    p.trainOnboard = false;
-    p.zuShieldT = ZU_TRAIN.GRACE_S; // Task 68 — escudo de pouso (15 s para adentrar a zona)
-    // Reteste 09-12 — quem salta de porta depois do desbloqueio (31 s) já
-    // não ganha a proteção global: rearma aqui, como no desembarque.
-    this.spawnProtectT = SPAWN_PROTECTION.seconds;
-    const prevented = landing ? ZU_LANDING_ACCIDENTS : convoy ? ZU_CONVOY_ACCIDENTS : ZU_ACCIDENTS;
-    this.emit('doorJump', { x: p.x, z: p.z, y: p.y, wagon: p.wagon ?? 0, early: true, shieldS: ZU_TRAIN.GRACE_S, prevented });
-    this.emit('zuEarlyJump', { id: p.id, wagon: p.wagon ?? 0, shieldS: ZU_TRAIN.GRACE_S, prevented });
-    return true;
+    return false;
   }
 
   // Task 68 — decaimento do ESCUDO DE POUSO (15 s): conta em tempo de partida
@@ -3771,28 +3747,8 @@ export class KhaaosSim3D {
         }
       }
     }
-    const windowOpen = landing ? landingDoorWindowOpen(elapsedMs) : convoy ? convoyDoorWindowOpen(elapsedMs) : doorWindowOpen(elapsedMs);
-    if (windowOpen) {
-      for (let i = 0; i < this.bots.length; i++) {
-        const b = this.bots[i];
-        if (!b.alive || !b.trainOnboard || (i % 3) !== 0) continue;
-        const jumpAt = ZU_TRAIN.DOOR_OPEN_MS + ((i * 431) % 2400);
-        const ownWindowOpen = landing ? craftJumpWindowOpen(elapsedMs, b.wagon ?? 0) : convoy ? truckJumpWindowOpen(elapsedMs, b.wagon ?? 0) : wagonJumpWindowOpen(elapsedMs, b.wagon ?? 0);
-        if (elapsedMs >= jumpAt && ownWindowOpen) {
-          const pose = landing
-            ? safeLandingJumpPose(elapsedMs, this.trainRoutePts, b.wagon ?? 0, this.jumpSafeRadius)
-            : convoy
-              ? safeConvoyJumpPose(elapsedMs, this.trainRoutePts, b.wagon ?? 0, this.jumpSafeRadius)
-              : safeJumpPose(elapsedMs, this.trainRoutePts, b.wagon ?? 0, this.jumpSafeRadius);
-          b.x = pose.x; b.z = pose.z; b.y = pose.y; b.yaw = pose.yaw;
-          b.vy = 0; b.onGround = false; b.dropPhase = 'door'; // queda de porta, sem paraquedas
-          b.trainOnboard = false;
-          b.zuShieldT = ZU_TRAIN.GRACE_S; // Task 68 — escudo de pouso do salto controlado
-          b.dropTarget = { x: pose.x + Math.cos(b.yaw) * 6, z: pose.z + Math.sin(b.yaw) * 6 };
-          this.emit('botDoorJump', { id: b.id, x: b.x, z: b.z, wagon: b.wagon ?? 0, early: true, prevented });
-        }
-      }
-    }
+    // Sem salto antecipado (Lucas, 2026-12-29): bots também só desembarcam
+    // na parada do próprio veículo, pela porta/rampa.
     // Task 68 — vagões/caminhões chegam a cada 5 s: quem estiver a bordo do
     // veículo w é OBRIGADO a desembarcar (slots determinísticos — 100
     // operativos pousam sem sobreposição) e recebe o escudo de pouso (15 s).

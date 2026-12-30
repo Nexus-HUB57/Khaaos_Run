@@ -46,10 +46,12 @@ export function disembarcarSim(sim, { keepEvents = false } = {}) {
   const orig = { x: sim.player.x, z: sim.player.z }; // spawn original do ator (pré-embarque)
   const posições = new Map(sim.bots.map((b) => [b.id, { x: b.x, z: b.z }])); // spawns de origem
   const integridade = new Map(sim.bots.map((b) => [b.id, { life: b.life, armor: b.armor }]));
+  // Lucas, 2026-12-29: sem salto controlado — desembarque só na parada do
+  // próprio veículo, pela porta/rampa.
   let jumped = false;
-  for (let i = 0; i < 30 * 20 && !jumped; i++) {
-    jumped = sim.doorJump();
-    if (!jumped) sim.step(idle, DT_SIM);
+  for (let i = 0; i < 30 * 90 && !jumped; i++) {
+    sim.step(idle, DT_SIM);
+    jumped = !sim.player.trainOnboard;
   }
   if (!jumped) { sim.replay = savedReplay; return false; }
   // jogador de volta ao SEU spawn original (o salto é na borda do Ring — fora
@@ -98,9 +100,9 @@ export function disembarcarSala(room, id = 'p1') {
   const posiçõesHumanos = new Map([...room.humans.entries()].map(([hid, h]) => [hid, { x: h.x, z: h.z }])); // Task 68
   const integridade = new Map(room.bots.map((b) => [b.id, { life: b.life, armor: b.armor }]));
   const integridadeHumanos = new Map([...room.humans.entries()].map(([hid, h]) => [hid, { life: h.life, armor: h.armor }])); // Task 68
-  room.trainStartedAtEpoch = Date.now() - 9000; // janela das portas (8–61 s)
+  room.trainStartedAtEpoch = Date.now() - 70000; // todos os veículos pararam
   room.tick(1 / 20);
-  const jumped = room.doorJump(id);
+  const jumped = !actor.trainOnboard; // desembarque na parada, sem salto
   // jogador de volta ao SEU spawn original imediatamente (sem tick fora do anel
   // → sem dano ambiental nem enchurrada de eventos 'hurt' na fila)
   actor.x = orig.x; actor.z = orig.z; actor.y = 0;

@@ -248,7 +248,7 @@ test('Fase 12 salto: sim usa raio seguro 365 m no CIGKV; default 155 intacto', (
     const s = new KhaaosSim3D({ seed: `seed-${i}`, botCount: 0 });
     s.start('rush');
     step(s, 9);
-    assert.equal(s.doorJump(), true, `seed-${i}: salto em 9 s`);
+    assert.equal(s.doorJump(), false, 'salto abolido'); step(s, 8); assert.equal(s.player.trainOnboard, false, 'desembarque na parada');
     const d = Math.hypot(s.player.x, s.player.z);
     assert.ok(d <= 365, `seed-${i}: pouso a ${d.toFixed(1)} m do centro (≤365 m)`);
   }

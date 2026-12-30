@@ -1390,9 +1390,9 @@ export class TrainRide {
   }
 
   // Salto de porta (entrada oficial): disponível só na janela das portas.
+  // Lucas, 2026-12-29: salto controlado abolido — desembarque só na parada.
   tryJump() {
-    if (this.done || !doorWindowOpen(this.elapsedMs)) return null;
-    return trainDoorJumpPose(this.elapsedMs, this.route);
+    return null;
   }
   elapsedS() { return this.elapsedMs / 1000; }
   remainingToCombatS() { return this.#remainingToCombat(); }

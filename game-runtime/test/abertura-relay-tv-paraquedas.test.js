@@ -39,25 +39,19 @@ test('fim da abertura: TV desligando e logo oficial do KR, PULAR direto', () => 
   assert.match(runtime, /openingMotion === 'static'/, 'movimento reduzido sem efeito de TV');
 });
 
-test('salto de porta sem paraquedas: fase door offline e online, escudo 15 s', () => {
+test('sem salto controlado nem paraquedas: desembarque na parada, HUD sem tecla', () => {
   const sim = read('../src/game3d/sim3d.js');
   const room = read('../server/room3d.js');
-  assert.equal(DROP_DOOR_GRAVITY, -22);
-  assert.equal(DROP_DOOR_MAX_FALL, -16);
-  assert.doesNotMatch(sim, /dropPhase = 'chute'; \/\/ pouso canônico/, 'jogador não sai de paraquedas do trem');
-  assert.match(sim, /p\.dropPhase = 'door';/, 'jogador: queda de porta');
-  assert.match(sim, /b\.dropPhase = 'door';/, 'bots: queda de porta');
-  assert.match(room, /actor\.dropPhase = 'door';/, 'online autoritativo: queda de porta');
-  assert.doesNotMatch(room, /actor\.dropPhase = 'chute'/, 'online nunca marca paraquedas no salto');
-  assert.match(sim, /phase === 'door' \? DROP_DOOR_GRAVITY/, 'física da queda curta de porta');
-  assert.match(sim, /p\.zuShieldT = ZU_TRAIN\.GRACE_S;/, 'escudo de 15 s mantido no salto');
-  assert.match(room, /actor\.zuShieldT = ZU_TRAIN\.GRACE_S;/, 'escudo de 15 s mantido online');
-  // Render só desenha dossel na fase 'chute' (legado aéreo): 'door'
-  // nunca mostra paraquedas em trem/comboio/lancha.
   const main = read('../src/game3d/main3d.js');
-  assert.match(main, /actor\.dropPhase === 'chute'/, 'dossel só na fase chute legada');
-  // Spawn em solo ao lado do trem proibido (evidência 2026-12-29):
-  // corpos a bordo ocultos, surgem no salto/desembarque pela porta.
+  assert.doesNotMatch(main, /ESPAÇO = SALTO/, 'nenhum texto de tecla no HUD');
+  assert.doesNotMatch(main, /SALTO CONTROLADO/, 'salto controlado fora do HUD/feed');
+  assert.match(main, /AGUARDE A PARADA/, 'HUD manda aguardar a parada');
+  assert.match(sim, /doorJump\(\) \{\s*return false;/, 'sim recusa salto');
+  assert.match(room, /#applyDoorJump\(actor, elapsedMs\) \{\s*return false;/, 'autoridade recusa salto');
+  assert.doesNotMatch(sim, /botDoorJump/, 'bots não saltam');
+  assert.match(sim, /a\.dropPhase = null;/, 'desembarque sem queda/paraquedas');
+  assert.match(sim, /a\.zuShieldT = ZU_TRAIN\.GRACE_S;/, 'escudo de 15 s no desembarque');
+  assert.match(room, /a\.zuShieldT = ZU_TRAIN\.GRACE_S;/, 'escudo de 15 s online');
   assert.match(main, /pg\.visible = this\.viewMode !== 'fps' && !p\.trainOnboard;/, 'jogador a bordo não surge em solo');
   assert.match(main, /g\.visible = !b\.trainOnboard;/, 'bots a bordo não surgem em solo');
 });

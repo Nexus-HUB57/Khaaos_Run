@@ -58,12 +58,13 @@ const hudSrc = readFileSync(new URL('../src/game3d/hud3d.js', import.meta.url), 
 // 1. SPAWN — o salto de porta pousa DENTRO do anel, sem dano nos 1ºs 60 s
 // ══════════════════════════════════════════════════════════════════════════
 
-test('Hotfix spawn: doorJump em CIGKV-3D-01 pousa dentro do anel e sem dano de anel nos primeiros 60 s', () => {
+test('Hotfix spawn: desembarque na parada em CIGKV-3D-01 dentro do anel e sem dano de anel nos primeiros 60 s', () => {
   const sim = new KhaaosSim3D({ seed: 'CIGKV-3D-01', botCount: 0 });
   sim.start('rush');
   step(sim, 9);
-  assert.equal(sim.doorJump(), true, 'porta abre aos 9 s');
-  step(sim, 3); // pouso do pulo de 5,5 m
+  assert.equal(sim.doorJump(), false, 'sem salto controlado (Lucas, 2026-12-29)');
+  step(sim, 8); // parada do vagão 0 (16 s) → desembarque pela porta
+  assert.equal(sim.player.trainOnboard, false, 'desembarcou na parada');
   const p = sim.player;
   assert.equal(p.onGround, true, 'jogador no chão após o salto');
   const dist = Math.hypot(p.x - sim.ring.x, p.z - sim.ring.z);
@@ -80,9 +81,9 @@ test('Hotfix spawn: doorJump em CIGKV-3D-01 pousa dentro do anel e sem dano de a
 test('Hotfix spawn: diagnóstico ringOutside dispara 1× com pose/dist/raio quando o jogador está fora do anel', () => {
   const sim = new KhaaosSim3D({ seed: 'CIGKV-3D-01', botCount: 0 });
   sim.start('rush');
-  step(sim, 9);
-  assert.equal(sim.doorJump(), true);
-  step(sim, 25); // zona aos ~169,7 m (raio Fase 12: 380 m)
+  step(sim, 17); // desembarque na parada do vagão 0
+  assert.equal(sim.player.trainOnboard, false);
+  step(sim, 17); // zona aos ~169,7 m (raio Fase 12: 380 m)
   sim.consumeEvents(); // limpa o histórico
   // Reteste 08-12 — o desbloqueio (31 s) RENOVA o escudo de pouso por 15 s,
   // então aos ~34 s o jogador ainda está protegido: zera o escudo aqui para

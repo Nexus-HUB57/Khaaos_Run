@@ -130,42 +130,30 @@ test('sim: embarque aloca jogador e bots nos vagões canônicos (10×10)', () =>
 });
 
 // ---------- 4. salto controlado (antes do vagão parar) ----------
-test('sim: salto ANTES da parada é CONTROLADO — recibo de prevenção + escudo de 15 s', () => {
+test('sim: sem salto antes da parada — desembarque na parada + escudo de 15 s', () => {
   const sim = new KhaaosSim3D({ seed: 'ZU-T68-B', botCount: 2 });
   sim.start('belt');
-  step(sim, 3);
-  assert.equal(sim.doorJump(), false); // portas trancadas — intertravamento anti-acidente
-  step(sim, 6); // ~9 s — portas abertas, vagão 1 ainda em rota (para em 16 s)
-  assert.equal(wagonJumpWindowOpen(sim.trainT * 1000, sim.player.wagon), true);
-  assert.equal(sim.doorJump(), true);
-  const pose = safeJumpPose(sim.trainT * 1000, sim.trainRoutePts, sim.player.wagon ?? 0, sim.jumpSafeRadius); // Fase 12 — a sim usa o raio DO MUNDO (365 m); o default 155 m é da escala 1×
-  assert.ok(Math.abs(sim.player.x - pose.x) < 1e-9);
-  assert.ok(Math.abs(sim.player.z - pose.z) < 1e-9);
-  assert.equal(sim.player.dropPhase, 'door'); // queda de porta sem paraquedas — sem dano de queda
-  assert.equal(sim.player.zuShieldT, 15);
-  const receipt = sim.events.find((e) => e.type === 'zuEarlyJump');
-  assert.ok(receipt, 'recibo zuEarlyJump emitido');
-  assert.deepEqual(receipt.prevented, ZU_ACCIDENTS);
-  assert.equal(receipt.wagon, 0);
-  assert.equal(receipt.shieldS, 15);
-  // vagão já parou → salto manual recusado (desembarque obrigatório no próximo passo)
-  sim.player.trainOnboard = true;
-  sim.trainT = wagonStopMs(0) / 1000 + 0.5;
-  assert.equal(sim.doorJump(), false);
+  step(sim, 9);
+  assert.equal(sim.doorJump(), false, 'salto controlado abolido (Lucas, 2026-12-29)');
+  assert.equal(sim.player.trainOnboard, true);
+  step(sim, 7.5);
+  assert.equal(sim.player.trainOnboard, false, 'desembarcou na parada');
+  assert.equal(sim.player.dropPhase, null, 'sem paraquedas');
+  assert.ok(sim.player.zuShieldT > 14, 'escudo de 15 s');
+  assert.equal(sim.events.some((e) => e.type === 'zuEarlyJump' || e.type === 'botDoorJump'), false);
 });
 
-test('sim: salto controlado pousa FORA da bitola — nenhum estado de fogo/desastre é aplicado', () => {
+test('sim: desembarque na parada sem dano e sem descarrilamento', () => {
   const sim = new KhaaosSim3D({ seed: 'ZU-T68-C', botCount: 2 });
   sim.start('belt');
-  step(sim, 12); // ~12 s — salto tardio, comboio já próximo da estação
-  assert.equal(sim.doorJump(), true);
-  step(sim, 3); // pouso
+  step(sim, 12);
+  assert.equal(sim.doorJump(), false);
+  step(sim, 5);
+  assert.equal(sim.player.trainOnboard, false);
   assert.equal(sim.player.onGround, true);
-  assert.equal(sim.player.life, 100, 'sem dano de queda/acidente no pouso controlado');
+  assert.equal(sim.player.life, 100, 'sem dano no desembarque');
   assert.equal(sim.player.dropPhase, null);
-  // a pose do trem é função pura do tempo: nenhum agente a alterou (sem descarrilamento)
-  const poseAtStation = sim.trainRoutePts;
-  assert.deepEqual(poseAtStation, trainRoute(sim.world.playerSpawn, sim.seedHash));
+  assert.deepEqual(sim.trainRoutePts, trainRoute(sim.world.playerSpawn, sim.seedHash));
 });
 
 // ---------- 5. chegada escalonada dos vagões ----------
@@ -201,8 +189,8 @@ test('sim: vagões desembarcam obrigatoriamente a cada 5 s em slots da plataform
 test('sim: pousou FORA da Safe Zone → ring não aplica penalidade durante o escudo de 15 s', () => {
   const sim = new KhaaosSim3D({ seed: 'ZU-T68-E', botCount: 1 });
   sim.start('belt');
-  step(sim, 9);
-  assert.equal(sim.doorJump(), true); // salto controlado → escudo 15 s
+  step(sim, 17); // desembarque na parada → escudo 15 s
+  assert.equal(sim.player.trainOnboard, false);
   // fora da Safe Zone (fora do anel)
   sim.player.x = sim.ring.x + sim.ring.radius + 20;
   sim.player.z = sim.ring.z;
@@ -329,7 +317,7 @@ test('room3d: chegada ESCALONADA — wagonArrived por vagão, desembarque obriga
   }
 });
 
-test('room3d: salto controlado autoritativo — recibo de prevenção e escudo no snapshot', () => {
+test('room3d: sem salto autoritativo — escudo de 15 s no desembarque', () => {
   const room = new MatchRoom3D({ id: 'zu-t68-room3', seed: 'ZU-T68-J', capacity: 2, botFill: 3 });
   room.addPlayer('human');
   room.start('human', 'belt');
@@ -337,13 +325,12 @@ test('room3d: salto controlado autoritativo — recibo de prevenção e escudo n
   try {
     const FROZEN = realNow();
     Date.now = () => FROZEN;
-    room.trainStartedAtEpoch = FROZEN - 10000; // portas abertas, vagão em rota
-    assert.equal(room.doorJump('human'), true);
+    room.trainStartedAtEpoch = FROZEN - 10000;
+    assert.equal(room.doorJump('human'), false, 'salto abolido na autoridade');
+    room.trainStartedAtEpoch = FROZEN - 17000; // vagão 0 parou
+    room.tick(1 / 20);
     const me = room.humans.get('human');
-    const events = room.drainEvents('human');
-    const receipt = events.find((e) => e.type === 'zuEarlyJump');
-    assert.ok(receipt, 'recibo zuEarlyJump autoritativo');
-    assert.deepEqual(receipt.prevented, ZU_ACCIDENTS);
+    assert.equal(me.trainOnboard, false, 'desembarcou na parada');
     assert.equal(me.zuShieldT, 15);
     const snap = room.snapshot('human');
     assert.equal(snap.zuTrain.shieldS, 15);
