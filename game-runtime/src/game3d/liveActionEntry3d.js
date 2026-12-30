@@ -39,8 +39,13 @@ export const LIVE_ACTION_SCENES = {
     posterSrc: 'assets/video/cigkv-entry-poster.jpg',
     videoApproved: true,
     voiceSrc: 'assets/voices/marshal-official-en.mp3',
-    durationMs: 10000,
-    skipAfterMs: 2000,
+    // Lucas, 2026-12-30 17:23 BRT: só a entrada live action COMPLETA
+    // de 15 s no CIGKV — sem vagão depois dela, o jogo já nasce na
+    // estação de desembarque. O asset aprovado tem 10 s; o player
+    // estica o filme inteiro para os 15 s (playbackRate medido dos
+    // metadados), sem congelar quadro nem inventar cena nova.
+    durationMs: 15000,
+    skipAfterMs: 15000,
   },
   Barburhen: { worldId: 'Barburhen', enabled: false, title: 'BARBURHEN', subtitle: 'The ghost town is listening.', videoSrc: 'assets/video/barburhen-entry-live-action.mp4', posterSrc: 'assets/video/barburhen-entry-poster.jpg', videoApproved: false, voiceSrc: 'assets/voices/marshal-official-en.mp3', durationMs: 9000, skipAfterMs: 2000 },
   Priadus: { worldId: 'Priadus', enabled: false, title: 'PRIADUS', subtitle: 'The forest remembers every name.', videoSrc: 'assets/video/priadus-entry-live-action.mp4', posterSrc: 'assets/video/priadus-entry-poster.jpg', videoApproved: false, voiceSrc: 'assets/voices/ambassador-uryan-horks-official-en.mp3', durationMs: 9000, skipAfterMs: 2000 },
@@ -279,6 +284,15 @@ export function showLiveActionEntry({
       }, LIVE_ACTION_PIPELINE.stallMs[rendition.tier]);
     };
     video.addEventListener?.('canplay', () => { if (stallTimer) clearTimeoutFn(stallTimer); });
+    // Filme completo na duração da cena: asset mais curto que a cena
+    // (CIGKV 10 s -> 15 s) toca inteiro em ritmo cinematográfico
+    // medido, nunca congela no último quadro nem corta a chegada.
+    video.addEventListener?.('loadedmetadata', () => {
+      const assetMs = (Number(video.duration) || 0) * 1000;
+      if (assetMs > 0 && assetMs < scene.durationMs) {
+        try { video.playbackRate = Math.max(0.5, assetMs / scene.durationMs); } catch { /* ritmo padrão segue */ }
+      }
+    });
     video.addEventListener?.('error', fallbackVoice);
     armStall();
 
@@ -310,11 +324,8 @@ export function showLiveActionEntry({
     playVoice();
   }
 
-  for (const pos of ['top', 'bottom']) {
-    const bar = doc.createElement('div');
-    bar.className = `kr-la-bars ${pos}`;
-    root.appendChild(bar);
-  }
+  // Fullscreen sem barras pretas (Lucas, 2026-12-30): o vídeo cobre a
+  // tela inteira em retrato e paisagem; nada de letterbox por cima.
   const title = doc.createElement('h1');
   title.textContent = scene.title;
   root.appendChild(title);
