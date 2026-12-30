@@ -46,10 +46,13 @@ export function disembarcarSim(sim, { keepEvents = false } = {}) {
   const orig = { x: sim.player.x, z: sim.player.z }; // spawn original do ator (pré-embarque)
   const posições = new Map(sim.bots.map((b) => [b.id, { x: b.x, z: b.z }])); // spawns de origem
   const integridade = new Map(sim.bots.map((b) => [b.id, { life: b.life, armor: b.armor }]));
+  const integridadeJogador = { life: sim.player.life, armor: sim.player.armor }; // pré-embarque: dano Zu a bordo não vaza p/ arena
+  // Lucas, 2026-12-29: sem salto controlado — desembarque só na parada do
+  // próprio veículo, pela porta/rampa.
   let jumped = false;
-  for (let i = 0; i < 30 * 20 && !jumped; i++) {
-    jumped = sim.doorJump();
-    if (!jumped) sim.step(idle, DT_SIM);
+  for (let i = 0; i < 30 * 90 && !jumped; i++) {
+    sim.step(idle, DT_SIM);
+    jumped = !sim.player.trainOnboard;
   }
   if (!jumped) { sim.replay = savedReplay; return false; }
   // jogador de volta ao SEU spawn original (o salto é na borda do Ring — fora
@@ -57,7 +60,6 @@ export function disembarcarSim(sim, { keepEvents = false } = {}) {
   sim.player.x = orig.x; sim.player.z = orig.z; sim.player.y = 0;
   sim.player.vy = 0; sim.player.onGround = true; sim.player.dropPhase = null;
   sim.player.zuShieldT = 0; // Task 68 — fixture = pós-protocolo SEM proteções transitórias
-  const life0 = sim.player.life, armor0 = sim.player.armor;
   // CHEGADA do protocolo: elapsed além de ARRIVAL desembarca todos no próximo
   // passo e encerra o grace (combate liberado p/ o teste)
   sim.trainT = Math.max(sim.trainT, ZU_TRAIN.ARRIVAL_MS / 1000 + 8);
@@ -70,7 +72,7 @@ export function disembarcarSim(sim, { keepEvents = false } = {}) {
   sim.player.zuShieldT = 0;
   sim.spawnProtectT = 0;
   // o helper devolve o ator ÍNTEGO (bots podem ter disparado no 1º tick livre)
-  sim.player.life = life0; sim.player.armor = armor0;
+  sim.player.life = integridadeJogador.life; sim.player.armor = integridadeJogador.armor;
   sim.replay = savedReplay;
   // Trem nos 4 mundos (decisão 09-12) — o pulso da fase 0 é emitido no passo
   // de desbloqueio acima; por padrão ele é consumido (arena limpa), mas um
@@ -98,15 +100,14 @@ export function disembarcarSala(room, id = 'p1') {
   const posiçõesHumanos = new Map([...room.humans.entries()].map(([hid, h]) => [hid, { x: h.x, z: h.z }])); // Task 68
   const integridade = new Map(room.bots.map((b) => [b.id, { life: b.life, armor: b.armor }]));
   const integridadeHumanos = new Map([...room.humans.entries()].map(([hid, h]) => [hid, { life: h.life, armor: h.armor }])); // Task 68
-  room.trainStartedAtEpoch = Date.now() - 9000; // janela das portas (8–61 s)
+  room.trainStartedAtEpoch = Date.now() - 70000; // todos os veículos pararam
   room.tick(1 / 20);
-  const jumped = room.doorJump(id);
+  const jumped = !actor.trainOnboard; // desembarque na parada, sem salto
   // jogador de volta ao SEU spawn original imediatamente (sem tick fora do anel
   // → sem dano ambiental nem enchurrada de eventos 'hurt' na fila)
   actor.x = orig.x; actor.z = orig.z; actor.y = 0;
   actor.vy = 0; actor.onGround = true; actor.dropPhase = null;
   actor.zuShieldT = 0; // Task 68 — fixture = pós-protocolo SEM proteções transitórias
-  const life0 = actor.life, armor0 = actor.armor;
   // CHEGADA do protocolo + fim do grace: desembarca todos no próximo tick
   room.trainStartedAtEpoch = Date.now() - 32100;
   room.combatLockedUntil = Date.now() - 1;
@@ -127,7 +128,5 @@ export function disembarcarSala(room, id = 'p1') {
   }
   acalmaBots(room.bots, posições, integridade);
   room._dmgLogAt?.clear(); // fixture não envenena a janela anti-spam de DAMAGE
-  // o helper devolve o ator ÍNTEGO (bots podem ter disparado no 1º tick livre)
-  actor.life = life0; actor.armor = armor0;
   return jumped;
 }

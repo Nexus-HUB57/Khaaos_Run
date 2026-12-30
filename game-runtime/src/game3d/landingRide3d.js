@@ -569,9 +569,9 @@ export class LandingRide {
     camera.rotation.z += (this.eventShake ?? 0) * 0.02 * Math.sin(this._fxMs / 70);
   }
 
+  // Lucas, 2026-12-29: salto controlado abolido — desembarque só na parada.
   tryJump() {
-    if (this.done || !landingDoorWindowOpen(this.elapsedMs)) return null;
-    return safeLandingJumpPose(this.elapsedMs, this.route, 0, this.jumpSafeRadius);
+    return null;
   }
   elapsedS() { return this.elapsedMs / 1000; }
   remainingToCombatS() {

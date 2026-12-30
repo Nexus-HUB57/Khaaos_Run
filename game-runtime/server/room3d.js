@@ -2722,16 +2722,7 @@ export class MatchRoom3D {
         }
       }
     }
-    const windowOpen = landing ? landingDoorWindowOpen(elapsedMs) : convoy ? convoyDoorWindowOpen(elapsedMs) : doorWindowOpen(elapsedMs);
-    if (windowOpen) {
-      for (let i = 0; i < this.bots.length; i++) {
-        const b = this.bots[i];
-        if (!b.alive || !b.trainOnboard || (i % 3) !== 0) continue;
-        const jumpAt = ZU_TRAIN.DOOR_OPEN_MS + ((i * 431) % 2400);
-        const ownWindowOpen = landing ? craftJumpWindowOpen(elapsedMs, b.wagon ?? 0) : convoy ? truckJumpWindowOpen(elapsedMs, b.wagon ?? 0) : wagonJumpWindowOpen(elapsedMs, b.wagon ?? 0);
-        if (elapsedMs >= jumpAt && ownWindowOpen) this.#applyDoorJump(b, elapsedMs);
-      }
-    }
+    // Sem salto antecipado dos bots (Lucas, 2026-12-29): desembarque só na parada.
     // Task 68 — vagões/caminhões chegam a cada 5 s: quem estiver a bordo do
     // veículo w é OBRIGADO a desembarcar (slots determinísticos) e recebe o
     // escudo de pouso (15 s). trainArrived = ÚLTIMO veículo (compat Task 53).
@@ -2794,36 +2785,11 @@ export class MatchRoom3D {
   // Comboio: a mesma regra com a janela/pose/recibo do caminhão
   // (safeConvoyJumpPose — 1,5 m da carroceria; capotamento, colisão,
   // atropelamento, queda) e o raio seguro DO MUNDO.
+  // Lucas, 2026-12-29 23:40 BRT: salto controlado abolido também na
+  // autoridade — nenhum ator sai do transporte em movimento; desembarque
+  // só na parada do próprio veículo, pela porta/rampa, com 15 s protegidos.
   #applyDoorJump(actor, elapsedMs) {
-    if (!actor.alive || !actor.trainOnboard || !this.trainRoutePts) return false;
-    const convoy = this.zuIngress.mode === 'convoy';
-    const landing = this.zuIngress.mode === 'landing';
-    if (landing) {
-      if (!landingDoorWindowOpen(elapsedMs)) return false;
-      if (!craftJumpWindowOpen(elapsedMs, actor.wagon ?? 0)) return false;
-    } else if (convoy) {
-      if (!convoyDoorWindowOpen(elapsedMs)) return false;
-      if (!truckJumpWindowOpen(elapsedMs, actor.wagon ?? 0)) return false; // caminhão parou → desembarque obrigatório
-    } else {
-      if (!doorWindowOpen(elapsedMs)) return false;
-      if (!wagonJumpWindowOpen(elapsedMs, actor.wagon ?? 0)) return false; // vagão parou → desembarque obrigatório
-    }
-    const pose = landing
-      ? safeLandingJumpPose(elapsedMs, this.trainRoutePts, actor.wagon ?? 0, this.jumpSafeRadius)
-      : convoy
-        ? safeConvoyJumpPose(elapsedMs, this.trainRoutePts, actor.wagon ?? 0, this.jumpSafeRadius)
-        : safeJumpPose(elapsedMs, this.trainRoutePts, actor.wagon ?? 0, this.jumpSafeRadius); // Fase 12.2: paridade com a sim (era default 155 m)
-    actor.x = pose.x; actor.z = pose.z; actor.y = pose.y; actor.yaw = pose.yaw;
-    actor.vy = 0; actor.onGround = false; actor.dropPhase = 'chute';
-    actor.trainOnboard = false;
-    actor.zuShieldT = ZU_TRAIN.GRACE_S; // Task 68 — escudo de pouso (15 s)
-    // Reteste 09-12 — paridade com a sim: rearma a proteção de spawn do
-    // HUMANO no salto de porta (o desbloqueio global já passou).
-    if (!actor.isBot) this.spawnProtectUntil = Date.now() + SPAWN_PROTECTION.seconds * 1000;
-    const prevented = landing ? ZU_LANDING_ACCIDENTS : convoy ? ZU_CONVOY_ACCIDENTS : ZU_ACCIDENTS;
-    this.#emitAll('doorJump', { id: actor.id, x: pose.x, z: pose.z, y: pose.y, wagon: actor.wagon ?? 0, early: true, shieldS: ZU_TRAIN.GRACE_S, prevented });
-    this.#emitAll('zuEarlyJump', { id: actor.id, wagon: actor.wagon ?? 0, shieldS: ZU_TRAIN.GRACE_S, prevented });
-    return true;
+    return false;
   }
 
   // Task 53 — pedido de salto de porta do jogador humano (WS 'door_jump').
