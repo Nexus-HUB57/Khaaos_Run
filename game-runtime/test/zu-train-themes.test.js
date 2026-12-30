@@ -201,11 +201,7 @@ test('F6 — protocolo intacto com tema: portas, salto e chegada em Priadus = SS
   assert.ok(Math.abs(ride.doorL.position.x - closedL) < 1e-9, 'fechada em em_rota');
   assert.equal(ride.tryJump(), null, 'sem salto antes da janela');
   ride.elapsedMs = 10_000;
-  const pose = ride.tryJump();
-  assert.ok(pose, 'salto liberado na janela');
-  const ssot = trainDoorJumpPose(10_000, ROUTE);
-  assert.ok(Math.abs(pose.x - ssot.x) < 1e-9 && Math.abs(pose.z - ssot.z) < 1e-9, 'pose = SSOT (paridade)');
-  assert.equal(pose.y, ZU_TRAIN.JUMP_HEIGHT);
+  assert.equal(ride.tryJump(), null, 'salto abolido mesmo na antiga janela (Lucas, 2026-12-29)');
   // viagem completa: chegada encerra uma vez
   let done = [];
   const ride2 = new TrainRide({ scene: makeScene(), route: ROUTE, worldId: 'Arukheea', onDone: (r) => done.push(r) });
@@ -275,13 +271,13 @@ test('F6 — Barburhen e Priadus entram de trem (decisão 09-12) E o tema existe
 
 // Comboio — Ckesalth e Arukheea entram de caminhão (zu_convoy_v1), não de
 // portal e não de trem: o tema do transporte existe (o comboio deriva dele).
-test('F6 — Ckesalth e Arukheea entram de comboio (zu_convoy_v1) E o tema existe', () => {
+test('F6 — Ckesalth entra de comboio, Arukheea de desembarque naval, E o tema existe', () => {
   for (const id of ['Ckesalth', 'Arukheea']) {
     const sim = new KhaaosSim3D({ seed: 'ZU-F6-CONVOY', botCount: 0, scenarioId: id });
     sim.start('belt');
     const ingress = sim.events.find((event) => event.type === 'zuIngress');
     assert.equal(sim.entryProtocol, 'ZU_VEHICLE_ENTRY_V1', `${id}: modo comboio`);
-    assert.equal(ingress.mode, 'convoy', `${id}: evento comboio`);
+    assert.equal(ingress.mode, id === 'Arukheea' ? 'landing' : 'convoy', `${id}: evento do transporte`);
     assert.notEqual(sim.trainT, null, `${id}: relógio do transporte ativo`);
     // a identidade do transporte existe: o comboio veste o tema do mundo
     const t = resolveTrainTheme(id);

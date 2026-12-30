@@ -25,9 +25,11 @@ export function validateInput3D(previous, next, dt = 1/20) {
     if(delta>Math.PI) delta=Math.PI*2-delta; // wrap — vira da forma curta
     if(delta>MAX_YAW_RATE*dt) violations.push('yaw_rate');
   }
-  for(const flag of ['fire','ads','sprint','crouch','prone','jump','interact','reload','medkit','throw','gloo','ability']){    if(next[flag]!==undefined && typeof next[flag]!=='boolean') violations.push('field_type');
+  for(const flag of ['fire','ads','sprint','crouch','prone','jump','interact','reload','medkit','throw','gloo','ability','eat','drink']){    if(next[flag]!==undefined && typeof next[flag]!=='boolean') violations.push('field_type');
   }
-  if(next.slot!==undefined && next.slot!==0 && next.slot!==1 && next.slot!==2) violations.push('field_type');
+  if(next.slot!==undefined && ![0,1,2,3,4,5].includes(next.slot)) violations.push('field_type');
+  if(next.equip!==undefined && next.equip!==null && !['g19','m4','shotgun','faca','kravmaga'].includes(next.equip)) violations.push('field_type');
+  if(next.useItem!==undefined && next.useItem!==null && !['kit','bandagem','adrenalina','agua','racao','energetico','granada','gloo','mina','mascara-gas','colete','capacete','luva','joelheira','coturno'].includes(next.useItem)) violations.push('field_type');
   // rtt (Fase 3): se presente, deve ser numérico finito — o servidor faz o clamp
   if(next.rtt!==undefined && !Number.isFinite(next.rtt)) violations.push('field_type');
   if(Number.isFinite(next.clientDt)&&Math.abs(next.clientDt-dt)>MAX_INPUT_GAP) violations.push('client_timing');

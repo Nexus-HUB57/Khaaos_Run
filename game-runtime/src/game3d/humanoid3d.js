@@ -131,10 +131,12 @@ export function locomotionWeights(speedNorm) {
 // Fase (rad, cresce sem limite) → tempo do clip (s): (phase % 2π)/2π · duração.
 // Um ciclo de passada = 2π de fase (2 passos) — o clip anda EXATAMENTE junto
 // do deslocamento real (gait.js), com wrap estável.
-export function phaseLockedTime(phase, duration) {
+export const LOCOMOTION_CYCLES_PER_CLIP = 2;
+export function phaseLockedTime(phase, duration, cyclesPerClip = LOCOMOTION_CYCLES_PER_CLIP) {
   if (!Number.isFinite(duration) || duration <= 1e-6) return 0;
   const p = Number.isFinite(phase) ? Math.max(0, phase) : 0;
-  return ((p % (2 * Math.PI)) / (2 * Math.PI)) * duration;
+  const cycles = Math.max(1, Number(cyclesPerClip) || 1);
+  return (((p / cycles) % (2 * Math.PI)) / (2 * Math.PI)) * duration;
 }
 
 // Fase 60 — REALISMO DE MOVIMENTO HUMANO (funções PURAS + integração):
@@ -859,7 +861,11 @@ export function animateHumanoid(entry, {
   // terreno (a #640 só reduziu o delta, nunca a acumulação). Resetar o
   // quadril para o rest capturado ANTES da pose especial torna cada delta
   // um offset absoluto por frame — jogador, bots, prone/knocked/climb.
-  if (special && entry.bones?.hips?.position && entry.rest?.hips?.p) {
+  const proneTransition = prone || (entry.extras?.proneK ?? 0) > .02;
+  // Mixer não reescreve quadril constante andando/correndo: delta pós-mixer
+  // acumularia também em crouch/gait/land. Reset absoluto fora do idle parado.
+  const hipDeltaFrame = special || proneTransition || crouch || sn >= .3;
+  if (hipDeltaFrame && entry.bones?.hips?.position && entry.rest?.hips?.p) {
     entry.bones.hips.position.copy(entry.rest.hips.p);
   }
   entry.root.rotation.x = 0;               // limpa pose do frame anterior
@@ -1201,7 +1207,7 @@ function _aimArmAt(entry, side, worldTarget) {
  * Alvo em espaço do ROOT do corpo (modelo olha −z), transformado a mundo —
  * mesmo solver do suporte esquerdo (_aimArmAt).
  */
-export function poseWeaponReady(entry, { speedNorm = 0, ads = false, dt = 1 / 60 } = {}) {
+export function poseWeaponReady(entry, { speedNorm = 0, ads = false, dt = 1 / 60, meleeSwing = null } = {}) {
   try {
     const b = entry?.bones;
     if (!b?.rightarm || !b.rightforearm || !entry.root) return false;
@@ -1214,14 +1220,24 @@ export function poseWeaponReady(entry, { speedNorm = 0, ads = false, dt = 1 / 60
     ex.lowK = ewma(ex.lowK ?? 0, sprintK, alphaAt60(.18, dt));
     // alvo no espaço do root: prontidão (peito) ↔ ADS (linha de vista) ↔ sprint (low-ready)
     const p = ex.adsK, l = ex.lowK;
-    const tx = .16 + .02 * l;
-    const ty = 1.18 + .32 * p - .42 * l;
-    const tz = -.34 - .12 * p + .18 * l;
+    let tx = .16 + .02 * l;
+    let ty = 1.18 + .32 * p - .42 * l;
+    let tz = -.34 - .12 * p + .18 * l;
+    // Arco do golpe no corpo real: mão direita cruza o peito e volta.
+    let meleeArc = 0;
+    if (meleeSwing != null) {
+      const ph = Math.max(0, Math.min(1, meleeSwing));
+      meleeArc = Math.sin(ph * Math.PI);
+      const sweep = Math.sin((ph - .18) * Math.PI * 1.35);
+      tx += -.34 * sweep;
+      ty += .16 * meleeArc;
+      tz += -.22 * meleeArc;
+    }
     const target = new THREE.Vector3(tx, ty, tz).applyMatrix4(entry.root.matrixWorld);
     const ok = _aimArmAt(entry, 'right', target);
     if (!ok) return false;
     // cotovelo: arma ergida dobra o antebraço (mais em ADS, menos no sprint)
-    b.rightforearm.rotation.x += .55 + .25 * p - .2 * l;
+    b.rightforearm.rotation.x += .55 + .25 * p - .2 * l - .7 * meleeArc;
     return true;
   } catch { return false; }
 }
@@ -1234,9 +1250,12 @@ export function updateHumanoidWeaponPose(entry, weaponRig, options = {}) {
   // o mixer acabou de animar bones neste frame, então não se pode ler o cache
   // mundial do frame anterior.
   entry.root?.updateMatrixWorld?.(true);
-  poseWeaponReady(entry, options);
+  // Mochila fantasma: deitado, poseProne comanda braços/arma à frente;
+  // alvo em pé (ty~1.18) torcia o corpo e escondia tronco/cabeça.
+  if (!options.prone && (entry.extras?.proneK ?? 0) <= .02) poseWeaponReady(entry, options);
   entry.root?.updateMatrixWorld?.(true);
-  poseLeftHandSupport(entry, weaponRig);
+  // Faca/Kravmaga são de uma mão: apoio esquerdo não cola no golpe.
+  if (!options.melee) poseLeftHandSupport(entry, weaponRig);
   entry.root?.updateMatrixWorld?.(true);
   return true;
 }

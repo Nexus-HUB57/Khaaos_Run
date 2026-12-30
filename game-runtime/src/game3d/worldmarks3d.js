@@ -61,6 +61,8 @@ import { linearScaleFor } from './safeZone.js'; // Fase 12 — escala do mundo
 import { CIGKV_OFFICER_VILLAGE_PLAN, cigkvVillagePoint } from './officerVillagePlan.js'; // F5 — rua da vila dos oficiais (plano puro, mesmo pack)
 import { buildCigkvTrenches } from './trenches3d.js'; // Frente B — trincheiras do CIGKV (builder próprio, mesmo pack)
 import { krBannerMaterial, krFlagMaterial } from './krLogoFlag3d.js'; // Frente A — logo oficial KR no estandarte da vitrine
+import { applyForgedApache } from './assets3d.js'; // Apache forjado (Forge #32) substitui a bolha do heliporto
+import { createFlame } from './flame3d.js'; // chama procedural — cone emissivo liso lia Roblox (Lucas 2026-12-29)
 import { CIGKV_TRAINING_GROUND_PLAN, trainingTargets } from './trainingGroundPlan.js'; // Frente C — campo de treinamento do Proving Grounds (plano puro, mesmo pack)
 
 const RING_MIN = 205, RING_MAX = 340;
@@ -2815,9 +2817,6 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
     });
     const faceSpawn = (x, z) => Math.atan2(spawn.x - x, spawn.z - z);
     const vname = (n) => `priadus-vitrine-${n}`;
-    const fireMat = new THREE.MeshStandardMaterial({
-      color: '#ffb347', emissive: '#ff8c1e', emissiveIntensity: 1.6, roughness: .5,
-    });
 
     // --- POI: TEMPLO ANTIGO visitável (along 60, lateral +15 → ~61,8 m do
     // spawn, 14° do eixo do olhar inicial). Lugar composto da gramática do
@@ -2906,16 +2905,18 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
       counts.vitrineStatues++;
     }
     // 2 braseiros acesos na entrada (chama cintila no animator abaixo)
-    for (const sx of [-3.2, 3.2]) {
+    for (const [bi, sx] of [-3.2, 3.2].entries()) {
       const brazier = new THREE.Group();
       brazier.name = vname('templo-braseiro');
       const post = new THREE.Mesh(new THREE.CylinderGeometry(.14, .2, 1.1, 6), templeStone);
       post.position.y = .55;
       const bowl = new THREE.Mesh(new THREE.CylinderGeometry(.55, .34, .4, 10), M('#3a342c', { rough: .95 }));
       bowl.position.y = 1.3;
-      const flame = new THREE.Mesh(new THREE.ConeGeometry(.3, .8, 7), fireMat.clone());
+      const flame = createFlame({
+        radius: .3, height: .8, name: vname('templo-braseiro-chama'),
+        phase: bi * 2.4, emissive: '#ff8c1e', color: '#ffb347', intensity: 1.6,
+      });
       flame.position.y = 1.85;
-      flame.name = vname('templo-braseiro-chama');
       brazier.add(post, bowl, flame);
       brazier.position.set(sx, 0, 10.4);
       poi.add(brazier);
@@ -3158,6 +3159,7 @@ function marksPriadus(group, scene, scenario, rng, hazard) {
       const k = 1 + Math.sin(t * 9 + i * 2.4) * .14 + Math.sin(t * 23 + i) * .06;
       f.scale.set(1 / Math.sqrt(k), k, 1 / Math.sqrt(k));
       f.material.emissiveIntensity = 1.45 + Math.sin(t * 11 + i * 1.7) * .3;
+      f.userData.flame.update(t);
     }
   };
 
@@ -3234,18 +3236,72 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   const tentClothA = M('#d8c49a', { rough: .95 });
   const tentClothB = M('#b89a6a', { rough: .95 });
   const palmTrunk = M('#6b4a2f', { rough: .95 });
-  const palmFrondMat = new THREE.MeshStandardMaterial({ color: '#7a6f3c', roughness: .95, side: THREE.DoubleSide });
   const boneMat = M('#e8ddc0', { rough: .9 });
   const sandDark = M('#a8875a', { rough: 1 });
   const stoneMat = M('#8a8578', { rough: .95 });
-  const heroFireMat = new THREE.MeshStandardMaterial({ color: '#ff8c1a', emissive: '#ff6a00', emissiveIntensity: 1.5, roughness: .4 });
-  const lagoonFlameMat = new THREE.MeshStandardMaterial({ color: '#ff8c1a', emissive: '#ff6a00', emissiveIntensity: 1.5, roughness: .4 });
-  const lagoonFlameMats = [lagoonFlameMat];
+  // Chamas procedurais (flame3d): material próprio por chama; o flicker da
+  // lagoa escreve emissiveIntensity em TODOS os materiais coletados aqui
+  // (antes era 1 material compartilhado — mesmo efeito, sem acoplamento).
+  const lagoonFlameMats = [];
+  const heroFlames = []; // fogueira do vilarejo + flare: só uTime/flicker
   // rng PRÓPRIO dos heróis (seed fixa — os heróis são canônicos e não
   // variam por seed de partida); o rng compartilhado segue intocado.
   const hrng = new SeededRng('ckesalth:heroes');
   const heroes = new THREE.Group();
   heroes.name = 'ckesalth-heroes';
+  // Cartela RGBA pinada sobre quad: cada fronde mantém 2 triângulos, mas a
+  // alfa procedural recorta a ráquis e os folíolos, sem elevar baseline/tris.
+  let palmFrondTexture;
+  function getPalmFrondTexture() {
+    if (palmFrondTexture) return palmFrondTexture;
+    const width = 128, height = 64;
+    const data = new Uint8Array(width * height * 4);
+    const inTriangle = (u, v, a, b, c) => {
+      const s = (p, q, r) => (p[0] - r[0]) * (q[1] - r[1]) - (q[0] - r[0]) * (p[1] - r[1]);
+      const p = [u, v], d1 = s(p, a, b), d2 = s(p, b, c), d3 = s(p, c, a);
+      return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+    };
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const u = x / (width - 1), v = y / (height - 1);
+        const t = THREE.MathUtils.clamp((u - .04) / .92, 0, 1);
+        const center = .5 + Math.sin(t * Math.PI) * .008;
+        let alpha = u > .04 && u < .96 && Math.abs(v - center) < .022;
+        let rib = alpha;
+        for (let i = 0; i < 13 && !alpha; i++) {
+          const node = .085 + i * .069;
+          if (u < node - .14 || u > node + .035) continue;
+          const q = (node - .085) / .828;
+          const span = .045 + .40 * Math.sin(q * Math.PI) ** .72;
+          for (const side of [-1, 1]) {
+            if (inTriangle(u, v,
+              [node, .5], [node - .12, .5 + side * span],
+              [node + .025, .5 + side * span * .78])) {
+              alpha = true;
+              break;
+            }
+          }
+        }
+        const i = (y * width + x) * 4;
+        const grain = .82 + (((x * 17 + y * 31) % 19) / 100);
+        data[i] = Math.round(255 * grain);
+        data[i + 1] = Math.round(255 * (rib ? 1 : grain * .95));
+        data[i + 2] = Math.round(255 * (rib ? .78 : grain * .82));
+        data[i + 3] = alpha ? 255 : 0;
+      }
+    }
+    palmFrondTexture = new THREE.DataTexture(data, width, height, THREE.RGBAFormat);
+    palmFrondTexture.colorSpace = THREE.SRGBColorSpace;
+    palmFrondTexture.magFilter = THREE.LinearFilter;
+    palmFrondTexture.minFilter = THREE.LinearMipmapLinearFilter;
+    palmFrondTexture.generateMipmaps = true;
+    palmFrondTexture.needsUpdate = true;
+    return palmFrondTexture;
+  }
+  const palmFrondMat = new THREE.MeshStandardMaterial({
+    color: '#7a6f3c', map: getPalmFrondTexture(), roughness: .95,
+    side: THREE.DoubleSide, transparent: true, alphaTest: .35, depthWrite: true,
+  });
   // Palmeira CAÍDA (P1.4, elemento assinatura): tronco tombado no chão,
   // raízes arrancadas numa ponta, coroa de frondes na outra. sink=true:
   // meio-afundada na areia movediça (ponta enterrada).
@@ -3263,9 +3319,10 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
     roots.position.set(-3.1, sink ? .2 : .45, 0);
     palm.add(trunk, roots);
     for (let i = -1; i <= 1; i++) {
-      const frond = new THREE.Mesh(new THREE.PlaneGeometry(1.7, .4), palmFrondMat);
-      frond.position.set(3.2, .35, i * .5);
+      const frond = new THREE.Mesh(new THREE.PlaneGeometry(2.4, .9), palmFrondMat);
+      frond.position.set(3.2, .22, i * .5);
       frond.rotation.set(-1.2, 0, i * .5);
+      frond.castShadow = true;
       palm.add(frond);
     }
     parent.add(palm);
@@ -3345,9 +3402,12 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   const fireLog = new THREE.Mesh(new THREE.BoxGeometry(1, .14, .14), palmTrunk);
   fireLog.position.set(0, .2, 0);
   fireLog.rotation.y = .5;
-  const villageFlame = new THREE.Mesh(new THREE.ConeGeometry(.35, 1, 6), heroFireMat);
+  const villageFlame = createFlame({
+    radius: .35, height: 1, name: 'ckesalth-village-fire', phase: .7,
+    emissive: '#ff6a00', color: '#ff8c1a', intensity: 1.5,
+  });
   villageFlame.position.set(0, .8, 0);
-  villageFlame.name = 'ckesalth-village-fire';
+  heroFlames.push(villageFlame);
   village.add(fireRing, fireLog, villageFlame);
   const bannerPole = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, 3, 6), steel);
   bannerPole.position.set(-4, 1.5, 4);
@@ -3404,9 +3464,12 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   const flareStack = new THREE.Mesh(new THREE.CylinderGeometry(.4, .7, 12, 8), steel);
   flareStack.position.set(10, 6, 6);
   flareStack.name = 'ckesalth-refinery-flare-stack';
-  const flareFlame = new THREE.Mesh(new THREE.ConeGeometry(.8, 3, 8), heroFireMat);
+  const flareFlame = createFlame({
+    radius: .8, height: 3, name: 'ckesalth-refinery-flare-flame', phase: 2.1,
+    emissive: '#ff6a00', color: '#ff8c1a', intensity: 1.5,
+  });
   flareFlame.position.set(10, 13.5, 6);
-  flareFlame.name = 'ckesalth-refinery-flare-flame';
+  heroFlames.push(flareFlame);
   refinery.add(flareStack, flareFlame);
   const tank = (x, z) => {
     const g = new THREE.Group();
@@ -3453,12 +3516,15 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   // denunciam, e com 3,2 m elas subtendiam 0,8° (um ponto laranja). Com 5 m
   // a lagoa lê como "óleo em chamas" da aproximação, sem tocar no disco,
   // nas posições ou no flicker (o animador escala a chama por cima).
-  for (const [fx, fy, fz] of [[-3, 2.5, 1], [2.5, 2.3, -2], [.5, 2.6, 3.5]]) {
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(1.4, 5, 8), lagoonFlameMat);
+  for (const [fi, [fx, fy, fz]] of [[-3, 2.5, 1], [2.5, 2.3, -2], [.5, 2.6, 3.5]].entries()) {
+    const flame = createFlame({
+      radius: 1.4, height: 5, name: 'ckesalth-oil-lagoon-flame', phase: fi * 2.4,
+      emissive: '#ff6a00', color: '#ff8c1a', intensity: 1.5,
+    });
     flame.position.set(fx, fy, fz);
-    flame.name = 'ckesalth-oil-lagoon-flame';
     lagoon.add(flame);
     lagoonFlames.push(flame);
+    lagoonFlameMats.push(flame.material);
   }
   heroes.add(lagoon);
   counts.oilLagoon++;
@@ -3633,11 +3699,14 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
     band.name = 'ckesalth-vitrine-chimney-band';
     vitrine.add(band);
   }
-  const chimneyFlame = new THREE.Mesh(new THREE.ConeGeometry(.95, 3.4, 8), lagoonFlameMat);
+  const chimneyFlame = createFlame({
+    radius: .95, height: 3.4, name: 'ckesalth-vitrine-chimney-flame', phase: 4.2,
+    emissive: '#ff6a00', color: '#ff8c1a', intensity: 1.5,
+  });
   chimneyFlame.position.set(7.5, 20.6, -5);
-  chimneyFlame.name = 'ckesalth-vitrine-chimney-flame';
   vitrine.add(chimneyFlame);
   lagoonFlames.push(chimneyFlame); // ingle com a fumaça tóxica, como a tocha/lagoa
+  lagoonFlameMats.push(chimneyFlame.material);
   counts.vitrineChimney++;
   // 3 tanques de óleo com banda, tampa, respiro e escada
   const vitrineTank = (x, z, r, h) => {
@@ -3723,12 +3792,15 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   vRim.rotation.x = Math.PI / 2;
   vRim.position.y = .3;
   vitrineLagoon.add(vDisc, vRim);
-  for (const [fx, fz, fh] of [[-1.6, .6, 3.4], [1.4, -1, 2.8], [.2, 1.8, 3.8]]) {
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(1.05, fh, 8), lagoonFlameMat);
+  for (const [fi, [fx, fz, fh]] of [[-1.6, .6, 3.4], [1.4, -1, 2.8], [.2, 1.8, 3.8]].entries()) {
+    const flame = createFlame({
+      radius: 1.05, height: fh, name: 'ckesalth-vitrine-oil-lagoon-flame', phase: 1.3 + fi * 2.4,
+      emissive: '#ff6a00', color: '#ff8c1a', intensity: 1.5,
+    });
     flame.position.set(fx, .5 + fh / 2, fz);
-    flame.name = 'ckesalth-vitrine-oil-lagoon-flame';
     vitrineLagoon.add(flame);
     lagoonFlames.push(flame);
+    lagoonFlameMats.push(flame.material);
   }
   vitrine.add(vitrineLagoon);
   counts.vitrineOilLagoon++;
@@ -3884,10 +3956,10 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
   const stackH = 17;
   const stack = new THREE.Mesh(new THREE.CylinderGeometry(.5, .8, stackH, 8), steel);
   stack.position.set(fs.x, stackH / 2, fs.z);
-  const flame = new THREE.Mesh(
-    new THREE.ConeGeometry(.9, 3.4, 8),
-    new THREE.MeshStandardMaterial({ color: '#ffb347', emissive: '#ff7a1a', emissiveIntensity: 1.6, roughness: .4 }),
-  );
+  const flame = createFlame({
+    radius: .9, height: 3.4, phase: 5.1,
+    emissive: '#ff7a1a', color: '#ffb347', intensity: 1.6,
+  });
   flame.position.set(fs.x, stackH + 1.6, fs.z);
   group.add(stack, flame);
   flameMats.push(flame.material);
@@ -3953,6 +4025,7 @@ function marksCkesalth(group, scene, scenario, rng, hazard) {
       flameFlicker(flameMats, flame, hazard, flareEmitters),
       ...flareEmitters.map((e) => (dt, t) => e.update(dt, t)),
       lagoonFlameFlicker(lagoonFlameMats, lagoonFlames, hazard), // Fase 4b — a lagoa ingle com a fumaça tóxica, como a tocha
+      (dt, t) => { for (const f of heroFlames) f.userData.flame.update(t); }, // fogueira/flare: línguas vivas
       pumpjackRock(pjBeam),                                      // Fase 4b — o pumpjack balança (gangorra determinística)
       pumpjackRock(vpBeam),                                      // Fase B — pumpjack da vitrine/POI balança igual
       ...lagoonEmitters.map((e) => (dt, t) => e.update(dt, t)),
@@ -3971,6 +4044,7 @@ function lagoonFlameFlicker(mats, flames, hazard) {
     for (const m of mats) m.emissiveIntensity = k;
     for (let i = 0; i < flames.length; i++) {
       flames[i].scale.y = .9 + Math.sin(t * 8.7 + i * 2.1) * .15 + boost * 1.5;
+      flames[i].userData.flame.update(t);
     }
   };
 }
@@ -3993,6 +4067,7 @@ function flameFlicker(mats, flame, hazard, flareEmitters = []) {
     const k = (1.3 + Math.sin(t * 11) * .28 + Math.sin(t * 23.7) * .12) * (1 + boost * 2.2);
     for (const m of mats) m.emissiveIntensity = k;
     flame.scale.y = .9 + Math.sin(t * 9.3) * .16 + boost * 2;
+    flame.userData.flame.update(t);
     for (let i = 0; i < flareEmitters.length; i++) {
       flareEmitters[i].rate = (i === 0 ? 4 : 1.6) * (1 + boost * (i === 0 ? 3 : 2));
     }
@@ -4050,15 +4125,14 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   const prisonStone = pick(saltStoneFam, 0, '#5A5A58');
   const prisonStoneAlt = pick(saltStoneFam, 1, '#63625c'); // ala/torre vizinha não repete mancha
   const stoneDark = pick(saltStoneFam, 2, '#4a4642');
-  const rockDark = pick(wetRockFam, 0, '#3a3f45', { rough: .6 });
+  const rockDark = pick(wetRockFam, 0, '#687078', { rough: .72 });
   const rust = pick(saltMetalFam, 0, '#6B2E1A', { rough: .72, metal: .34 });
   const rustAlt = pick(saltMetalFam, 1, '#7a3a20', { rough: .74, metal: .3 });
   const barrelRust = pick(saltMetalFam, 2, '#8a3c26', { rough: .68, metal: .32 });
-  const bone = (() => { const m = M('#c9bda2', { rough: .92, flat: true }); m.bumpMap = surfaceGrainTexture(17); m.bumpScale = .45; return m; })(); // osso gasto de praia, nao branco liso (Lucas 2026-12-24)
+  const bone = (() => { const m = M('#a99a7d', { rough: .98, flat: false }); m.bumpMap = surfaceGrainTexture(17); m.bumpScale = .9; return m; })(); // osso gasto de praia, nao branco liso (Lucas 2026-12-24)
   const strawChar = (() => { const m = pick(thatchFam, 1, '#3a322a', { rough: .97 }); m.side = THREE.DoubleSide; return m; })();
   const thatch = (() => { const m = pick(thatchFam, 0, '#8a7444'); m.side = THREE.DoubleSide; return m; })();
   const woodDark = pick(woodFam, 0, '#3a2f22');
-  const fireMat = new THREE.MeshStandardMaterial({ color: '#ffb347', emissive: '#ff8c1e', emissiveIntensity: 1.6, roughness: .5 });
   const padMat = pick(saltStoneFam, 3, '#2e3236', { rough: .88 }); // heliporto: concreto salgado
   const darkInset = M('#1e2124', { rough: .95 }); // vão escuro de cela/janela
   const lampMat = new THREE.MeshStandardMaterial({ color: '#ffe9b0', emissive: '#ffd98a', emissiveIntensity: 2.2, roughness: .4 }); // Sol da Noite: holofote sempre aceso
@@ -4139,6 +4213,17 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   heli.name = vname('heli');
   heli.position.set(6.6, 5.45, 0);
   heli.rotation.y = .3;
+  // Slot do Apache forjado (Forge #32; Lucas 2026-12-26 reprovou a bolha
+  // no G100 e autorizou a travessia): fallback procedural visível dentro
+  // do slot noMerge até o GLB pousar; sem GLB, nada muda.
+  const heliSlot = new THREE.Group();
+  heliSlot.name = 'arukheea-apache-slot';
+  heliSlot.userData.noMerge = true;
+  heliSlot.userData.apacheApplied = null;
+  const heliFallback = new THREE.Group();
+  heliFallback.name = vname('heli-fallback');
+  heliSlot.add(heliFallback);
+  heli.add(heliSlot);
   const heliSteel = pick(saltMetalFam, 3, '#4c4f55', { rough: .52, metal: .5 });
   const heliBody = new THREE.Mesh(new THREE.SphereGeometry(.5, 8, 6), heliSteel);
   heliBody.scale.set(1, .75, 1.7); heliBody.position.y = .62;
@@ -4148,14 +4233,15 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   heliFin.position.set(0, .9, -1.78);
   const heliRotor = new THREE.Mesh(new THREE.BoxGeometry(2.6, .03, .18), heliSteel);
   heliRotor.position.y = 1.22; heliRotor.name = vname('heli-rotor');
-  heli.add(heliBody, heliTail, heliFin, heliRotor);
+  heliFallback.add(heliBody, heliTail, heliFin, heliRotor);
   for (const sz of [-.35, .35]) {
     const skid = new THREE.Mesh(new THREE.BoxGeometry(.9, .06, .06), heliSteel);
     skid.position.set(0, .12, sz);
-    heli.add(skid);
+    heliFallback.add(skid);
   }
-  heli.scale.setScalar(1.8);
+  heliFallback.scale.setScalar(1.8); // escala histórica só do fallback; o GLB normaliza no slot
   prison.add(heli);
+  applyForgedApache(heliSlot);
   counts.vitrineHeli++;
   // torres de vigia de pedra no platô
   for (const tz of [-3.2, 3.2]) {
@@ -4304,8 +4390,11 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   const tank = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 2.2, 10), rust);
   tank.rotation.z = Math.PI / 2; tank.position.set(-4.6, .9, 1.8); tank.name = vname('factory-tank');
   factory.add(shed, shedRoof, chimney, tank);
-  const barrelFlame = new THREE.Mesh(new THREE.ConeGeometry(.14, .42, 6), fireMat.clone());
-  barrelFlame.position.y = 1.08; barrelFlame.name = vname('barrel-flame');
+  const barrelFlame = createFlame({
+    radius: .14, height: .42, name: vname('barrel-flame'), phase: 3.3,
+    emissive: '#ff8c1e', color: '#ffb347', intensity: 1.6,
+  });
+  barrelFlame.position.y = 1.08;
   for (const [bx, bz, burning] of [[4.8, 1.5, true], [5.6, .2, false], [4.9, -1.2, false]]) {
     const barrel = new THREE.Group();
     barrel.name = vname('barrel');
@@ -4324,9 +4413,14 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   // Costela de baleia de verdade (Lucas 2026-12-24: "Cemitério de baleia
   // do Roblox ... reprovado"): trechos cônicos afilando ao longo do arco,
   // arco incompleto/irregular — nunca torus perfeito branco.
+  // Financiamento (2026-12-27, checks #719): arco de 11 segmentos e
+  // material gasto/suave são o visual; caps internos e radial 9 eram
+  // tris invisíveis que estouravam o teto Low (149.235 > 145.000).
+  // Cilindro aberto radial 5 (precedente districts3d whaleribs):
+  // 110 tris/costela, tetos Fase 11/12.4 intactos, sem mesh novo.
   const whaleRib = (radius, tube, arc = 1, sink = .1) => {
     const parts = [];
-    const SEGS = 5;
+    const SEGS = 11;
     for (let i = 0; i < SEGS; i++) {
       const t0 = i / SEGS, t1 = (i + 1) / SEGS;
       const a0 = Math.PI * (1 - t0 * arc), a1 = Math.PI * (1 - t1 * arc);
@@ -4334,7 +4428,7 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
       const p1 = [Math.cos(a1) * radius, Math.sin(a1) * radius - sink];
       const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) * 1.12;
       const taper = 1 - Math.abs(t0 - .5) * .9;
-      const seg = new THREE.CylinderGeometry(tube * taper * .82, tube * taper, len, 5);
+      const seg = new THREE.CylinderGeometry(tube * taper * .82, tube * taper, len, 5, 1, true);
       seg.rotateZ(Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) - Math.PI / 2);
       seg.translate((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, 0);
       parts.push(seg);
@@ -4348,7 +4442,7 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
     const n = 7;
     for (let i = 0; i < n; i++) {
       const t = i / (n - 1);
-      const vert = new THREE.CylinderGeometry(r * (1 - t * .45), r * 1.15 * (1 - t * .45), len / n * .82, 6);
+      const vert = new THREE.CylinderGeometry(r * (1 - t * .45), r * 1.15 * (1 - t * .45), len / n * .82, 6, 1, true);
       vert.rotateZ(Math.PI / 2);
       vert.translate(-len / 2 + (i + .5) * (len / n), Math.sin(t * Math.PI) * .12, (i % 2 ? .04 : -.04));
       parts.push(vert);
@@ -4450,7 +4544,7 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   inst(new THREE.BoxGeometry(.22, .18, .22), bone,
     [0, 1, 2, 3, 4, 5].map((i) => ({ p: [-1.8 + i * .5, .12, 1.4], r: [0, i * .7, 0] })),
     vname('cemetery-vertebrae'), cemetery);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(.32, 7, 5), bone);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(.32, 10, 7), bone);
   skull.scale.set(1.5, .72, .9); skull.position.set(-2.2, .22, 1.1); skull.rotation.y = .4; skull.name = vname('cemetery-skull');
   const jaw = new THREE.Mesh(new THREE.BoxGeometry(.4, .12, .5), bone);
   jaw.position.set(-2.2, .07, 1.45); jaw.rotation.y = .3; jaw.name = vname('cemetery-jaw');
@@ -4464,6 +4558,7 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   counts.vitrineCemetery++;
 
   // --- CHALÉS DE PALHA EM RUÍNAS (meio queimado + colapsado) ---
+  const hutEmbers = []; // brasas do chalé colapsado (shader avança no animator)
   const hut = (pos, collapsed) => {
     const g = new THREE.Group();
     g.name = vname('hut');
@@ -4482,9 +4577,13 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
     if (collapsed) {
       const fallen = new THREE.Mesh(frustumPrism({ wB: 1.9, wT: .3, lB: 1.7, lT: .3, h: .7 }), strawChar);
       fallen.position.set(.5, .3, .2); fallen.rotation.z = 1.2;
-      const ember = new THREE.Mesh(new THREE.ConeGeometry(.18, .3, 6), fireMat.clone());
+      const ember = createFlame({
+        radius: .18, height: .3, phase: 1.9,
+        emissive: '#ff8c1e', color: '#ffb347', intensity: 1.6,
+      });
       ember.position.set(-.3, .18, -.15);
       g.add(fallen, ember);
+      hutEmbers.push(ember);
     } else {
       const roof = new THREE.Mesh(new THREE.ConeGeometry(1.35, .9, 8), strawChar);
       roof.position.y = 2.02; roof.rotation.z = .12;
@@ -4552,9 +4651,11 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
   }
   const fgSpine = whaleSpine(2.6, .13);
   fgSpine.position.y = .42; fgSpine.name = vname('cemetery-foreground-spine');
-  const fgSkull = new THREE.Mesh(new THREE.SphereGeometry(.3, 7, 5), bone);
+  const fgSkull = new THREE.Mesh(new THREE.SphereGeometry(.3, 10, 7), bone);
   fgSkull.scale.set(1, .8, 1.25); fgSkull.position.set(1.85, .24, .3); fgSkull.name = vname('cemetery-foreground-skull');
   fgRibs.add(fgSpine, fgSkull);
+  // Sem berma-mesh nova: vitrine segue 137 meshes (pin Fase 5/W4) e o
+  // chão de areia clara já é a berma visual sob a carcaça.
   group.add(fgRibs);
   counts.vitrineForegroundRibs++;
   const fgWirePos = at(26, 10);
@@ -4635,8 +4736,9 @@ function marksArukheea(group, scene, scenario, rng, hazard, dressingFactor = 1, 
     animators: [
       seaSurge(sea, hazard),                  // Fase 26 — tsunami: o mar SOBE
       sharkPatrol(sharks),                     // F43 — tubarões no mar
-      rotorSpin(heliRotor),                    // Fase 5 — rotor do helicóptero
+      rotorSpin(heliRotor, heliSlot),          // Fase 5 — rotor do fallback (morre quando o Apache pousa)
       barrelFlameFlicker(barrelFlame),         // Fase 5 — barril em chamas
+      (dt, t) => { for (const e of hutEmbers) e.userData.flame.update(t); }, // brasa do chalé
       (dt, t) => chimneySmoke.update(dt, t),   // Fase 5 — chaminé fumegando
       (dt, t) => barbwireSparks.update(dt, t), // Fase 5 — cerca em curto
       (dt, t) => fgSparks.update(dt, t),       // Gráficos W4 — faíscas no primeiro plano
@@ -4712,8 +4814,10 @@ function seaSurge(sea, hazard) {
 }
 
 // Fase 5 — rotor do helicóptero de fuga gira (vitrine da prisão).
-function rotorSpin(rotor) {
-  return (dt) => { rotor.rotation.y += dt * 9; };
+function rotorSpin(rotor, slot = null) {
+  // Apache pousado = aeronave estacionada (rotor do GLB é malha fundida):
+  // o giro era do fallback procedural e para junto com ele.
+  return (dt) => { if (!slot?.userData.apacheApplied) rotor.rotation.y += dt * 9; };
 }
 
 // Fase 5 — chama do barril de óleo tremula (emissiva + escala).
@@ -4722,6 +4826,7 @@ function barrelFlameFlicker(flame) {
   return (dt, t) => {
     mat.emissiveIntensity = 1.6 * (.85 + Math.sin(t * 11) * .2 + Math.sin(t * 23.7) * .1);
     flame.scale.y = 1 + Math.sin(t * 9.3) * .15;
+    flame.userData.flame.update(t);
   };
 }
 

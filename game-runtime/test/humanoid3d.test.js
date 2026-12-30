@@ -181,11 +181,11 @@ test('locomotionWeights: idle no repouso, walk no meio, run no sprint, soma ≈1
   }
 });
 
-test('phaseLockedTime: ciclo mapeia 2π→duração (wrap = 0), estável, inválido → 0', () => {
-  assert.equal(phaseLockedTime(TAU, 2.37), 0, '2π = wrap → início do ciclo');
-  assert.ok(Math.abs(phaseLockedTime(TAU - 1e-9, 2.37) - 2.37) < 1e-6, 'fim de ciclo ≈ duração');
-  assert.ok(Math.abs(phaseLockedTime(TAU / 4, 2) - .5) < 1e-9);
-  assert.ok(Math.abs(phaseLockedTime(3 * TAU + 1.1, 2.37) - phaseLockedTime(1.1, 2.37)) < 1e-9, 'wrap multi-ciclo');
+test('phaseLockedTime: clips walk/run têm 2 ciclos — 2π = meio clip, 4π = wrap', () => {
+  assert.ok(Math.abs(phaseLockedTime(TAU, 2.37) - 1.185) < 1e-9);
+  assert.equal(phaseLockedTime(2 * TAU, 2.37), 0);
+  assert.ok(Math.abs(phaseLockedTime(TAU / 4, 2) - .25) < 1e-9);
+  assert.ok(Math.abs(phaseLockedTime(6 * TAU + 1.1, 2.37) - phaseLockedTime(1.1, 2.37)) < 1e-9);
   assert.equal(phaseLockedTime(1, 0), 0);
   assert.equal(phaseLockedTime(NaN, 2), 0);
   assert.equal(phaseLockedTime(1, NaN), 0);

@@ -192,20 +192,17 @@ test('sim: Ckesalth embarca a bordo — jogador no caminhão 0, lugar 0, relógi
   assert.equal(sim.zuEvent?.kind !== undefined, true, 'o evento do ring já foi sorteado no embarque');
 });
 
-test('sim: salto controlado do comboio — 1,5 m, escudo 15 s, recibo do comboio', () => {
+test('sim: sem salto do comboio — desembarque na parada, escudo 15 s', () => {
   const sim = new KhaaosSim3D({ seed: 'ZU-CONVOY-B', botCount: 2, scenarioId: 'Ckesalth' });
   sim.start('belt');
-  assert.equal(sim.doorJump(), false, 'mureta trancada antes dos 8 s');
   step(sim, 9);
-  assert.equal(sim.doorJump(), true);
-  assert.equal(sim.player.trainOnboard, false);
-  assert.equal(sim.player.y, 1.5, 'salto da carroceria: 1,5 m de altura');
-  assert.equal(sim.player.zuShieldT, 15, 'escudo de pouso: 15 s');
-  const jump = sim.events.find((e) => e.type === 'zuEarlyJump');
-  assert.equal(jump.wagon, 0);
-  assert.deepEqual(jump.prevented, ZU_CONVOY_ACCIDENTS);
-  assert.equal(jump.shieldS, 15);
-  assert.ok(Math.hypot(sim.player.x, sim.player.z) <= sim.jumpSafeRadius, 'pouso dentro do raio seguro');
+  assert.equal(sim.doorJump(), false, 'salto controlado abolido (Lucas, 2026-12-29)');
+  assert.equal(sim.player.trainOnboard, true, 'segue a bordo em movimento');
+  step(sim, 8); // parada do caminhão 0 (16 s)
+  assert.equal(sim.player.trainOnboard, false, 'desembarcou na parada');
+  assert.equal(sim.player.dropPhase, null, 'sem paraquedas/queda');
+  assert.ok(sim.player.zuShieldT > 14, 'escudo de 15 s no desembarque');
+  assert.equal(sim.events.some((e) => e.type === 'zuEarlyJump' || e.type === 'botDoorJump'), false, 'nenhum salto registrado');
 });
 
 test('sim: desembarque escalonado — caminhão 0 aos 16 s, último aos 36 s, escudo renovado no desbloqueio', () => {
@@ -279,19 +276,21 @@ test('room: paridade sim↔sala — mesma rota, mesma alocação, mesmo salto, m
     const FROZEN = realNow();
     Date.now = () => FROZEN;
     room.trainStartedAtEpoch = FROZEN - 10000;
-    assert.equal(room.doorJump('human'), true);
+    assert.equal(room.doorJump('human'), false, 'salto abolido na autoridade');
     const human = room.humans.get('human');
-    const expected = safeConvoyJumpPose(10000, room.trainRoutePts, 0, room.jumpSafeRadius);
-    assert.ok(Math.abs(human.x - expected.x) < 1e-9 && Math.abs(human.z - expected.z) < 1e-9, 'salto da sala = salto da sim');
-    assert.equal(human.y, 1.5);
-    assert.equal(human.zuShieldT, 15);
+    assert.equal(human.trainOnboard, true, 'segue a bordo em movimento');
+    room.trainStartedAtEpoch = FROZEN - 17000; // caminhão 0 parou (16 s)
+    room.tick(1 / 20);
+    assert.equal(human.trainOnboard, false, 'desembarcou na parada');
+    assert.equal(human.dropPhase, null, 'sem paraquedas');
+    assert.ok(human.zuShieldT > 14, 'escudo de 15 s (decaimento do tick)');
   } finally {
     Date.now = realNow;
   }
 });
 
 test('room: desembarque escalonado do comboio no snapshot', () => {
-  const room = new MatchRoom3D({ id: 'zu-convoy-room2', seed: 'ZU-CONVOY-E', capacity: 4, botFill: 3, scenarioId: 'Arukheea' });
+  const room = new MatchRoom3D({ id: 'zu-convoy-room2', seed: 'ZU-CONVOY-E', capacity: 4, botFill: 3, scenarioId: 'Ckesalth' }); // Arukheea virou desembarque naval (2026-12-26); comboio = Ckesalth
   room.addPlayer('human');
   room.start('human', 'belt');
   const realNow = Date.now;

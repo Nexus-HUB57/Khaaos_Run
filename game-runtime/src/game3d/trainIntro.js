@@ -25,6 +25,7 @@
 // remoto (o servidor segue autoritativo).
 import * as THREE from 'three';
 import { TRAIN_INTRO_DURATION_MS } from '../shared/clock.js';
+import { createFlame } from './flame3d.js'; // chama procedural (línguas de ruído), não plano liso
 
 const TIMELINE = Object.freeze({
   APPROACH: 0,      // trem surge na borda, câmera acompanha
@@ -480,11 +481,14 @@ export class TrainIntro {
     // Fase 39 (revisão ZU) — material ÚNICO por chama/puff: #updateDerailFx
     // escreve opacity POR INSTÂNCIA; com material compartilhado só a última
     // escrita vencia (chamas piscavam em uníssono, coluna de fumaça sem
-    // gradiente). Clones baratos — dispose() já libera materiais.
-    const fireBase = new THREE.MeshBasicMaterial({ color: '#ff7a2a', transparent: true, opacity: .75, blending: THREE.AdditiveBlending, depthWrite: false });
+    // gradiente). A chama procedural (flame3d) já nasce com material
+    // próprio por instância e opacity compatível — dispose() libera.
     this.flames = [];
     for (let i = 0; i < 6; i++) {
-      const flame = new THREE.Mesh(new THREE.PlaneGeometry(1.6 + hash01(`${seed}:f${i}`) * 1.2, 2.4), fireBase.clone());
+      const flame = createFlame({
+        radius: (1.6 + hash01(`${seed}:f${i}`) * 1.2) / 2, height: 2.4,
+        phase: i * 2.1, emissive: '#ff7a2a', color: '#ff7a2a', opacity: .75,
+      });
       flame.position.set(this.wreckHeadX + (hash01(`${seed}:fx${i}`) - .5) * 22, 1.6, this.railZ + (hash01(`${seed}:fz${i}`) - .5) * 7);
       g.add(flame);
       this.flames.push(flame);
@@ -686,7 +690,7 @@ export class TrainIntro {
       const w = 1 + Math.sin(t * 11 + i * 2.1) * .25;
       f.scale.set(w, 1 + Math.cos(t * 9 + i) * .2, 1);
       f.material.opacity = .55 + Math.sin(t * 13 + i) * .2;
-      f.lookAt(g.position.x, 2.2, g.position.z); // billboard barato p/ a cena
+      f.userData.flame.update(t); // 3 planos cruzados: sem billboard
     });
     this.smokes.forEach((s, i) => {
       const cyc = (td * .35 + i * .35) % 2.4;

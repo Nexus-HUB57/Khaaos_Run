@@ -233,10 +233,10 @@ test('Ckesalth × smoke (Assassino Silencioso F42): a tocha INGLE (escala/emissi
   const marks = scene.userData.worldMarks;
   const system0 = scene.userData.particles;
   assert.ok(system0, 'pool compartilhado presente');
-  // localiza a chama da tocha (cone emissivo #ff7a1a no anel externo)
+  // localiza a chama da tocha (procedural #ff7a1a no anel externo)
   let flame = null;
   scene.traverse((o) => {
-    if (o.isMesh && o.geometry?.type === 'ConeGeometry' && o.material?.emissive?.getHexString?.() === 'ff7a1a') flame = o;
+    if (o.isMesh && o.userData?.flame?.isFlame && o.material?.emissive?.getHexString?.() === 'ff7a1a') flame = o;
   });
   assert.ok(flame, 'tocha presente');
   // linhança: animators rodam SEM hazard primeiro (estado base estável)

@@ -147,8 +147,11 @@ test('HUD clean: sem nome de música, mapa mínimo, comandos harmoniosos', () =>
   assert.match(clean, /\.minimap-frame canvas \{ width: 88px; height: 88px; \}/,
     'mapa mínimo em retrato');
   assert.match(clean, /\.tbtn small \{ display: none; \}/, 'comandos só ícone (postura mantém estado)');
-  assert.match(clean, /\.vitality-row\.hunger:not\(\.low\), \.vitality-row\.thirst:not\(\.low\) \{ display: none; \}/,
-    'fome/sede só aparecem quando importam');
+  // Lucas 2026-12-28: as quatro referências sempre no painel — sede/fome
+  // não somem mais quando cheias (lado a lado em .vitals-pair).
+  assert.doesNotMatch(clean, /\.vitality-row\.(hunger|thirst):not\(\.low\) \{ display: none; \}/,
+    'fome/sede nunca somem do painel');
+  assert.match(clean, /\.vitals-pair \{ gap: 5px; \}/, 'sede/fome lado a lado');
   assert.match(clean, /\.weapon-icon, \.attach-strip, \.mythic-stage, \.weapon-swap-hint \{ display: none; \}/,
     'arma = munição + nome, sem enfeite');
 });

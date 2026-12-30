@@ -185,8 +185,12 @@ test('CIGKV Low continua leve: meshes dentro do teto embarcado', () => {
 
 test('pouso zera o pitch da viagem e título da aba segue o mundo', () => {
   const src = readFileSync(new URL('../src/game3d/main3d.js', import.meta.url), 'utf8');
-  const pitchResets = src.match(/this\.input\.pitch = 0;/g) ?? [];
-  assert.ok(pitchResets.length >= 3, `snap de pouso zera pitch nos 3 caminhos (${pitchResets.length})`);
+  const wagon = src.slice(src.indexOf("case 'wagonArrived':"), src.indexOf("case 'zuEarlyJump':"));
+  assert.ok(wagon.includes('e.wagon === (this.sim.player.wagon ?? 0)'), 'snap só no veículo do jogador');
+  assert.ok(wagon.includes('this.input.yaw = faceCenterYaw(this.sim.player.x, this.sim.player.z);'));
+  assert.ok(wagon.includes('this.input.pitch = 0;'), 'desembarque na parada zera pitch');
+  const doorJump = src.slice(src.indexOf('#requestDoorJump()'), src.indexOf('#endTrainRide'));
+  assert.ok(!doorJump.includes('this.input.pitch = 0;'), 'sem salto: nenhum snap fora do desembarque');
   // Boot vivo (2026-12-15): o título nasce no populateBootSelectors
   // (boot3d.js), antes da construção do mundo — mesmo texto por mundo.
   const boot = readFileSync(new URL('../src/game3d/boot3d.js', import.meta.url), 'utf8');

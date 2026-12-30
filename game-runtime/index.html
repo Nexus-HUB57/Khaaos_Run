@@ -22,7 +22,7 @@
       <div class="brand"><img class="brand-mark" src="assets/brand/kr-emblem-official.jpg" alt="Emblema oficial do Khaaos Run" /><div><strong>KHAAOS RUN</strong><small id="scenarioName">CIGKV // Khaaos Ville</small></div></div>
       <div class="match-state">
         <span class="live-dot"></span><span id="matchStatus">AGUARDANDO ZU</span>
-        <b id="matchClock">10:00</b>
+        <b id="matchClock">07:00</b>
         <span class="alive-chip"><i><svg class="kr-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.2 2 4.8 13.2h5L8.6 22l8.4-11.2h-5Z"/></svg></i><b id="aliveValue">13</b> VIVOS</span>
         <span class="pulse-chip" id="pulseValue">PULSO 00</span>
       </div>
@@ -48,6 +48,7 @@
          sem bloquear toque/mira — 5 s "Vá até o Ponto de Resgate", 7 s
          depois "O Ponto de Resgate está marcado com KR no Mapa". -->
     <div id="rescueAlert" class="rescue-alert hidden" role="alert" aria-live="assertive"><strong id="rescueAlertText"></strong></div>
+    <div id="rescueCountdownFlash" class="rescue-countdown-flash" aria-hidden="true"></div>
     <!-- Fase 27 — números de dano flutuantes (pool de DOM; preenchido pelo damageNumbers3d) -->
     <div id="damageNumbers" aria-hidden="true"></div>
     <!-- Fase 5 — barra do espectador -->
@@ -123,10 +124,15 @@
         <span>ABATES <b id="killsValue">00</b></span>
         <span>ZEX <b id="extractValue">0 / 3</b></span>
       </div>
-      <div class="vitality-row"><span>VL</span><div class="bar"><i id="lifeBar"></i></div><b id="lifeValue">100</b></div>
-      <div class="vitality-row defense"><span id="vestLabel">VD·L1</span><div class="bar"><i id="armorBar"></i></div><b id="armorValue">35</b></div>
-      <div class="vitality-row hunger"><span>FM</span><div class="bar"><i id="hungerBar"></i></div><b id="hungerValue">100</b></div>
-      <div class="vitality-row thirst"><span>SD</span><div class="bar"><i id="thirstBar"></i></div><b id="thirstValue">100</b></div>
+      <!-- Referências do painel sempre visíveis (Lucas 2026-12-28):
+           vitalidade, defesa (montante somado das peças), sede e fome. -->
+      <div class="vitality-row vitality" aria-label="Vitalidade"><span>Vitalidade</span><div class="bar"><i id="lifeBar"></i></div><b id="lifeValue">100</b></div>
+      <div class="vitality-row defense" aria-label="Defesa"><span id="vestLabel">Defesa</span><div class="bar"><i id="armorBar"></i></div><b id="armorValue">35/50</b></div>
+      <!-- Sede e fome lado a lado, espaços menores (Lucas 2026-12-28 17:17) -->
+      <div class="vitals-pair">
+        <div class="vitality-row thirst" aria-label="Sede"><span>Sede</span><div class="bar"><i id="thirstBar"></i></div><b id="thirstValue">100</b></div>
+        <div class="vitality-row hunger" aria-label="Fome"><span>Fome</span><div class="bar"><i id="hungerBar"></i></div><b id="hungerValue">100</b></div>
+      </div>
     </div>
 
     <!-- arma e munição (canto inferior direito) -->
@@ -221,33 +227,17 @@
         <button class="tbtn posture" id="postureBtn" aria-label="Postura: um toque agacha, dois deita, toque levanta"><span class="ticon" id="postureIcon"><span data-posture-icon="stand"><svg class="kr-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.2" r="2.4"/><g fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"><path d="M12 7.5v5.5M12 9.5 8 12M12 9.5l4 2.5M12 13l-3.2 7.5M12 13l3.2 7.5"/></g></svg></span><span data-posture-icon="crouch" hidden><svg class="kr-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="15" cy="4.6" r="2.4"/><g fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"><path d="M14 7.5 10.5 12l4.5 2-1 6.5M10.5 12 6 15M15 14l4.5 1.5"/><path d="M11 13.5 21 8.5M18.5 9.8l1.2 2.4"/></g></svg></span><span data-posture-icon="prone" hidden><svg class="kr-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="4.6" cy="14.5" r="2.4"/><g fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"><path d="M7 15.5h8.5l5.5 3.5M10 15.5 7.5 20M15.5 15.5l1.5 5"/></g></svg></span></span><small id="postureLabel">EM PÉ</small></button>
         <button class="tbtn" data-key="sprint" aria-label="Correr"><span class="ticon"><svg class="kr-icon" data-icon="run" viewBox="0 0 24 24" aria-hidden="true"><circle cx="15.5" cy="4" r="2.3"/><g fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 7 11 12"/><path d="M13.2 8.8 16.8 11 15.2 14.2"/><path d="M13.2 8.8 9.6 10.4 8.2 13.6"/><path d="M11 12 14.6 15 14 20.4"/><path d="M11 12 7.2 15.4 3.6 15"/></g><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M1.6 7.6h4.2M.8 11h4.2"/></g></svg></span><small>CORRER</small></button>
         <button class="tbtn big" data-key="jump" aria-label="Saltar / escalar"><span class="ticon"><svg class="kr-icon" data-icon="jump" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="3.6" r="2.3"/><g fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.6 10.5 11.6"/><path d="M11.6 8.2 7 5.2"/><path d="M11.8 8.4 16.6 5.6"/><path d="M10.5 11.6 14.2 14.6 13.2 18.6"/><path d="M10.5 11.6 6.6 14.2 4.2 12.6"/></g><path d="M4 21.6Q12 19.2 20 21.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span><small>SALTAR</small></button>
-        <button class="tbtn fire" data-key="fire" aria-label="Atirar"><span class="ticon">🔥</span><small>ATIRAR</small></button>
+        <button class="tbtn fire" data-key="fire" aria-label="Atirar"><span class="ticon"><span data-fire-icon="gun"><svg class="kr-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.6 20.8 4 16.6 9.2 11.4 16.9 3.7 18.6 5.4 11.6 12.4 13 15.1 10.5 16.4 9.3 14.1 6.3 17.1 7 20.2Z"/><path d="M9.4 8.4 11 6.8 12.3 8.1 10.7 9.7Z"/><path d="M20.4.3l.9 1.8 1.9.8-1.9.9-.9 1.8-.8-1.8-1.9-.9 1.9-.8Z"/></svg></span><span data-fire-icon="melee" hidden><svg class="kr-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.1 13.9 18.9 3.3q1.5-1.7 1.2.8L15.3 12.8l-2.5 2.7Z"/><path d="M8.1 13.1l2.7 2.7-1.3 1.3-2.7-2.7Z"/><path d="M7.5 14.9 3.3 19.7q-.8 1 .5 1.5l1.2.2 4.1-5Z"/></svg></span></span><small>ATIRAR</small></button>
       </div>
       <!-- Packbag pop-up lateral: fechada por padrão, abre no botão da mochila,
            fecha ao tocar de novo ou ao usar um item. Categorias de Lucas:
            Armorypack (armas e acessórios), Safepack (medicamentos),
            Lifepack (mantimentos, água etc.). -->
       <div id="packbagPanel" class="packbag-panel hidden" role="dialog" aria-label="Packbag">
-        <div class="packbag-head"><strong><svg class="kr-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2.5h6A1.5 1.5 0 0 1 16.5 4v1.5H18a3 3 0 0 1 3 3V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8.5a3 3 0 0 1 3-3h1.5V4A1.5 1.5 0 0 1 9 2.5Zm0 2.5v1.5h6V5H9ZM6 8a1 1 0 0 0-1 1v3h14V9a1 1 0 0 0-1-1H6Zm3 7v3.5h6V15H9Z"/></svg> PACKBAG</strong><button id="packbagClose" aria-label="Fechar Packbag">✕</button></div>
-        <div class="packbag-cat">Do QG — sua PackBack <span id="packbagQgCount"></span></div>
-        <div id="packbagQgItems" class="packbag-qg-items" aria-label="Itens selecionados no QG"></div>
-        <div class="packbag-cat">Armorypack</div>
-        <div class="packbag-row">
-          <button class="tbtn" data-key="reload" aria-label="Recarregar"><span class="ticon"><svg class="kr-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 1-7.4 5H2.2L5.5 3.8 8.8 9H6.2A5.8 5.8 0 1 0 12 6.2Z"/><path d="M10.8 9.5h2.4l.7 6.2a1.2 1.2 0 0 1-1.2 1.3h-1.4a1.2 1.2 0 0 1-1.2-1.3Z"/></svg></span><small>RECAR.</small></button>
-          <button class="tbtn" data-key="throw" aria-label="Granada"><span class="ticon"><svg class="kr-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="14.5" r="6.8"/><path d="M13.8 8.6 15.6 5h3.2v2.6h-2.4l-1.2 2.2Z"/><path d="M19.6 2.2l.9 2 2-.9-.9 2 2 .9-2 .9.9 2-2-.9-.9 2-.9-2-2 .9.9-2-2-.9 2-.9-.9-2 2 .9Z"/></svg></span><small>GRANADA</small></button>
-          <button class="tbtn" data-key="gloo" aria-label="Gloo Wall"><span class="ticon"><svg class="kr-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 19 5v6.5c0 4.8-2.9 7.9-7 10-4.1-2.1-7-5.2-7-10V5Z"/><path d="M12 5.4 16.4 7v4.6c0 3.4-1.8 5.6-4.4 7.2-2.6-1.6-4.4-3.8-4.4-7.2V7Z" fill="#0b0814" opacity=".45"/></svg></span><small>GLOO</small></button>
-          <button class="tbtn" data-key="ability" aria-label="Habilidade"><span class="ticon"><svg class="kr-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.2 2 4.8 13.2h5L8.6 22l8.4-11.2h-5Z"/></svg></span><small>HABIL.</small></button>
-          <button class="tbtn flashlight-btn" id="flashlightBtn" aria-label="Lanterna" aria-pressed="false"><span class="ticon"><svg class="kr-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8.5h6l1.2 4H7.8Z"/><path d="M8.6 13.5h6.8l-.8 8H9.4Z"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v3M5.5 3.5l1.8 2.6M18.5 3.5l-1.8 2.6"/></g></svg></span><small id="flashlightLabel">LUZ</small></button>
-        </div>
-        <div class="packbag-cat">Safepack</div>
-        <div class="packbag-row">
-          <button class="tbtn" data-key="medkit" aria-label="Kit médico"><span class="ticon"><svg class="kr-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M9 3h6a2 2 0 0 1 2 2v1h2a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2V5a2 2 0 0 1 2-2Zm1.5 6.5v3h-3v3h3v3h3v-3h3v-3h-3v-3Z"/></svg></span><small>KIT</small></button>
-        </div>
-        <div class="packbag-cat">Lifepack</div>
-        <div class="packbag-row">
-          <button class="tbtn" data-key="eat" aria-label="Comer"><span class="ticon"><svg class="kr-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.8 3.2a5.6 5.6 0 0 1 4.9 8.3c-.9 1.6-2.5 2.6-4.3 2.8l-4.9 4.9a2.6 2.6 0 1 1-3.7-3.7l4.9-4.9c.2-1.8 1.2-3.4 2.8-4.3a5.6 5.6 0 0 1 .3-3.1Z"/><circle cx="5.2" cy="20.8" r="2.1"/><circle cx="8.6" cy="17.4" r="0" fill="none"/></svg></span><small>COMER</small></button>
-          <button class="tbtn" data-key="drink" aria-label="Beber"><span class="ticon"><svg class="kr-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2.8h4v3.1c1.9 1.2 3 3.1 3 5.6V19a2.5 2.5 0 0 1-2.5 2.5h-5A2.5 2.5 0 0 1 7 19v-7.5c0-2.5 1.1-4.4 3-5.6Z"/><path d="M7 14.5c1.7-1.4 3.3 1.4 5 0s3.3 1.4 5 0v4.5a2.5 2.5 0 0 1-2.5 2.5h-5A2.5 2.5 0 0 1 7 19Z" fill="#0b0814" opacity=".45"/></svg></span><small>BEBER</small></button>
-        </div>
+        <div class="packbag-head"><button id="packbagClose" aria-label="Fechar Packbag">✕</button></div>
+        <div id="packbagQgItems" class="packbag-qg-items packbag-segment-top" aria-label="Equipamentos que ocupam espaço"></div>
+        <div class="packbag-segment-divider" aria-hidden="true"></div>
+        <div id="packbagColdreItems" class="packbag-qg-items packbag-segment-coldre" aria-label="Coldre, sem ocupar espaço"></div>
       </div>
     </div>
 
@@ -255,19 +245,54 @@
     <a class="classic-link" href="/classic.html" title="Versão tática 2D">2D CLASSIC</a>
 
     <!-- Cadastro, QG e Alistamento EP555 (Lucas 2026-12-19): abertura
-         pulável sem live action nesta execução, congela neon, cadastro
+         da plataforma pulável (15 s, filme live action), congela neon, cadastro
          local-first, QG em camadas, juramento e ponte ao CIGKV.
          Bankhaaos/KRC: card abre o cofre real (ledger do servidor). -->
     <div id="platformEntry" class="platform-entry" data-step="opening">
       <section data-step="opening" class="platform-screen opening-screen">
-        <img class="platform-logo" src="assets/brand/kr-emblem-official.jpg" alt="Emblema oficial do Khaaos Run" />
-        <h1>KHAAOS RUN</h1>
-        <p>Cinco mundos. Um ring. Um nome permanece.</p>
-        <button id="openingSkip" class="ghost-btn" type="button">PULAR ABERTURA</button>
+        <!-- Abertura da PLATAFORMA (Lucas, 2026-12-28): Marechal convida
+             para o Ring e abre o alistamento dos Zheers; ao fundo
+             Embaixadora e King conversam, King aperta o botão e surge
+             "U$1M de Recompensa" piscando três vezes em luz amarelada;
+             Marechal puxa o fio, Embaixadora avisa "E agora?!", ele
+             grita "PAGAMOS AO SOBREVIVENTE DA GUERRA DO KHAAOS" e a
+             tela fica preta: "Chamada Encerrada". Filme de mundo é entrada
+             daquele mundo, NÃO a abertura da plataforma.
+             Roteiro inteiro: Docs/Abertura_Plataforma_Marechal_v1.md -->
+        <!-- Filme live action contínuo (Lucas, 2026-12-29): a imagem
+             estática com frases foi reprovada ("muito ruim"); os beats
+             vivem DENTRO do filme de 15 s, sem frases soltas no DOM.
+             Com som em inglês (Lucas, 2026-12-29: aprovado, mas veio
+             sem som): vozes do Marechal e da Embaixadora, botão/alerta,
+             puxão do fio e blackout dentro do filme. Pulável do primeiro
+             quadro; retrato/paisagem. Sem mensagem de som (Lucas,
+             2026-12-29): se o aparelho bloquear áudio automático, o
+             primeiro toque em qualquer ponto da abertura reinicia o
+             filme com som; PULAR ABERTURA é só texto pequeno no canto,
+             sem fundo. Tela inteira sem preto nas laterais (Lucas,
+             2026-12-29): backdrop é o mesmo filme desfocado em cover
+             atrás do quadro inteiro centrado — sem cortar legenda. -->
+        <video id="openingFilmBackdrop" class="opening-film-backdrop" muted playsinline preload="auto" poster="assets/video/abertura-plataforma-marechal.webp" aria-hidden="true" tabindex="-1">
+          <source src="assets/video/abertura-plataforma-filme-retrato.mp4" type="video/mp4" media="(orientation: portrait)" />
+          <source src="assets/video/abertura-plataforma-filme-paisagem.mp4" type="video/mp4" />
+        </video>
+        <video id="openingFilm" class="opening-film" playsinline preload="auto" poster="assets/video/abertura-plataforma-marechal.webp" aria-hidden="true">
+          <source src="assets/video/abertura-plataforma-filme-retrato.mp4" type="video/mp4" media="(orientation: portrait)" />
+          <source src="assets/video/abertura-plataforma-filme-paisagem.mp4" type="video/mp4" />
+        </video>
+        <button id="openingSkip" class="opening-skip" type="button">PULAR ABERTURA</button>
       </section>
       <section data-step="freeze" class="platform-screen freeze-screen hidden">
         <img class="platform-watermark" src="assets/brand/kr-emblem-official.jpg" alt="" aria-hidden="true" />
+        <div id="platformAuthSession" class="platform-auth-session hidden" aria-live="polite">
+          <strong>IDENTIDADE REMOTA</strong>
+          <p id="platformAuthSessionText"></p>
+          <small>Esta sessão não está vinculada ao perfil local, ao QG nem às Guildas. Essa integração continua pendente.</small>
+          <button id="platformAuthLogout" class="ghost-btn" type="button">SAIR DA IDENTIDADE REMOTA</button>
+        </div>
+        <label class="platform-check freeze-age-check"><input id="freezeAgeConfirmed" type="checkbox" /> Confirmo que tenho 18 anos ou mais para continuar.</label>
         <button id="freezeContinue" class="freeze-cta hidden" type="button">CONTINUAR</button>
+        <small id="freezeStatus" class="platform-status" aria-live="polite"></small>
         <button id="freezeCta" class="freeze-cta" type="button">FAÇA SEU CADASTRO — OU GAME OVER</button>
         <button id="freezeLogin" class="ghost-btn" type="button">JÁ TENHO CONTA NESTE APARELHO</button>
       </section>
@@ -278,10 +303,16 @@
           <label>Nome de guerra<input id="regName" maxlength="32" autocomplete="name" required /></label>
           <label>E-mail<input id="regEmail" type="email" maxlength="80" autocomplete="email" required /></label>
           <label>Senha<span class="password-field"><input id="regPassword" type="password" maxlength="72" autocomplete="new-password" required /><button class="password-eye" type="button" data-password-toggle="regPassword" aria-pressed="false" aria-label="Mostrar senha" title="Mostrar senha"><svg class="password-eye-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button></span></label>
-          <label class="platform-check"><input id="regConsent" type="checkbox" /> Aceito os termos e a privacidade. Minha conta fica neste aparelho até o servidor de identidade entrar.</label>
-          <button class="primary-btn" type="submit">CADASTRAR E ENTRAR NO QG</button>
+          <label class="platform-check"><input id="regAgeConfirmed" type="checkbox" /> Confirmo que tenho 18 anos ou mais. A plataforma não solicita data de nascimento.</label>
+          <label class="platform-check"><input id="regConsent" type="checkbox" /> <span id="regConsentText">Aceito os termos e a privacidade. Minha conta fica neste aparelho enquanto o serviço remoto não está configurado.</span></label>
+          <div id="registerLegalLinks" class="platform-legal-links hidden">
+            <a id="regTermsLink" target="_blank" rel="noopener noreferrer">Termos de Uso</a><small id="regTermsVersion"></small>
+            <a id="regPrivacyLink" target="_blank" rel="noopener noreferrer">Política de Privacidade</a><small id="regPrivacyVersion"></small>
+          </div>
+          <small id="registerAuthMode" class="platform-auth-mode" aria-live="polite"></small>
+          <button id="registerSubmit" class="primary-btn" type="submit">CADASTRAR E ENTRAR NO QG</button>
           <button id="registerToLogin" class="ghost-btn" type="button">JÁ TENHO CONTA</button>
-          <button class="ghost-btn" type="button" disabled title="Provedor de identidade é decisão da Fase 0">GOOGLE — EM BREVE</button>
+          <button id="registerGoogle" class="ghost-btn" type="button" disabled>GOOGLE — CONFIGURAÇÃO PENDENTE</button>
           <div id="registerExisting" class="existing-account hidden">
             <p id="registerExistingText"></p>
             <div class="existing-account-actions">
@@ -298,8 +329,20 @@
         <form id="loginForm" class="platform-form">
           <label>E-mail<input id="loginEmail" type="email" maxlength="80" autocomplete="email" required /></label>
           <label>Senha<span class="password-field"><input id="loginPassword" type="password" maxlength="72" autocomplete="current-password" required /><button class="password-eye" type="button" data-password-toggle="loginPassword" aria-pressed="false" aria-label="Mostrar senha" title="Mostrar senha"><svg class="password-eye-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button></span></label>
-          <button class="primary-btn" type="submit">ENTRAR NO QG</button>
+          <label class="platform-check"><input id="loginAgeConfirmed" type="checkbox" /> Confirmo que tenho 18 anos ou mais para entrar na plataforma.</label>
+          <label class="platform-check"><input id="loginConsent" type="checkbox" /> <span id="loginConsentText">Para entrar com Google, aceito os termos e a privacidade.</span></label>
+          <div id="loginLegalLinks" class="platform-legal-links hidden">
+            <a id="loginTermsLink" target="_blank" rel="noopener noreferrer">Termos de Uso</a><small id="loginTermsVersion"></small>
+            <a id="loginPrivacyLink" target="_blank" rel="noopener noreferrer">Política de Privacidade</a><small id="loginPrivacyVersion"></small>
+          </div>
+          <small id="loginAuthMode" class="platform-auth-mode" aria-live="polite"></small>
+          <button id="loginSubmit" class="primary-btn" type="submit">ENTRAR NO QG</button>
           <button id="loginToRegister" class="ghost-btn" type="button">FAZER CADASTRO</button>
+          <div class="platform-auth-actions">
+            <button id="loginResendVerification" class="ghost-btn" type="button">REENVIAR VERIFICAÇÃO</button>
+            <button id="loginRecoverPassword" class="ghost-btn" type="button">ESQUECI MINHA SENHA</button>
+          </div>
+          <button id="loginGoogle" class="ghost-btn" type="button" disabled>GOOGLE — CONFIGURAÇÃO PENDENTE</button>
           <div id="loginExisting" class="existing-account hidden">
             <p id="loginExistingText"></p>
             <div class="existing-account-actions">
@@ -381,7 +424,7 @@
             </div>
             <div class="qg-panel hidden" data-qg-panel="warbag">
               <h3>PackBack Tática — o que vai para o ring</h3>
-              <p>A PackBack é item inicial do jogador, com 5 espaços. Leve quantas armas, acessórios e itens quiser até encher os espaços: cada item distinto ocupa 1 espaço, independente da quantidade — 20 bandagens ocupam 1 espaço, escopeta + fuzil + pistola ocupam 3. Nesta fase a PackBack fica salva neste aparelho; ligar ao loadout do ring é a próxima frente, sem promessa escondida.</p>
+              <p>A PackBack é item inicial do jogador, com 5 espaços normalmente para armamentos e explosivos: cada item distinto ocupa 1 espaço, independente da quantidade — escopeta + fuzil + pistola ocupam 3. Equipamentos constantes ficam sempre disponíveis sem ocupar lugar, inclusive máscara de gás, kits/medicamentos e munições com número limitado; colete e capacete nível 1 protegem 25% cada um e atualizam a cada Ring.</p>
               <div class="qg-packback-holster"><strong>Faca Nível 1</strong><span>Item inicial, carregada no coldre — não ocupa espaço da PackBack.</span></div>
               <div id="packbackSummary" class="qg-packback-summary"></div>
               <div id="packbackGrid" class="qg-packback-grid" aria-label="Espaços da PackBack"></div>
@@ -415,17 +458,11 @@
                 <div class="qg-guild-banner-hero" id="guildBannerHero"><img class="qg-guild-banner" src="assets/qg-wari/guild-banner.webp" alt="Estandarte de guerra da Guilda" /></div>
                 <div>
                   <h3>Guildas — Comunidades de Aquartelados</h3>
-                  <p class="qg-guild-banner-name" id="guildBannerName">Bandeiras das Guildas: 17 estandartes oficiais. A primeira é o Estandarte do Fundador; o Alto Líder escolhe a da guilda.</p>
                   <p id="guildCurrent">Sem guilda neste aparelho.</p>
                   <p class="qg-guild-meta" id="guildMeta">Até 100 membros · sem fogo amigo interno — membros da mesma guilda não se atacam · ranking pela soma do Accur/XP dos membros.</p>
                   <span class="qg-guild-seal" id="guildSyncState">Sincronizando com o servidor de guildas… nenhum número é inventado aqui.</span>
                 </div>
               </div>
-              <section class="qg-guild-card qg-guild-banners hidden" id="guildBannerCard" aria-label="Bandeiras das Guildas">
-                <h4>Bandeiras das Guildas — 17 estandartes</h4>
-                <p id="guildBannerHint">Só o Alto Líder escolhe a bandeira da guilda.</p>
-                <div class="qg-guild-banner-grid" id="guildBannerGrid"></div>
-              </section>
               <section class="qg-guild-card hidden" id="guildSyncCard">
                 <h4>Sincronizar com o servidor</h4>
                 <p>Você já está logado neste aparelho — sem senha de novo. Toque em Confirmar para sincronizar sua guilda com o servidor: quem fundou ocupa automaticamente o posto mais alto, Alto Líder.</p>
@@ -438,7 +475,10 @@
                   <p>Quem funda a guilda ocupa automaticamente o posto mais alto: Alto Líder.</p>
                   <label>Nome da guilda<input id="guildName" type="text" maxlength="40" placeholder="Ex.: Legião KR" /></label>
                   <label>Perfil / especialidade predominante<select id="guildProfile"><option value="assalto">Assalto</option><option value="reconhecimento">Reconhecimento</option><option value="suporte">Suporte</option><option value="precisao">Precisão / Snipers</option><option value="mista">Mista</option></select></label>
-                  <button id="guildCreateBtn" class="primary-btn" type="button">FUNDAR GUILDA</button>
+                  <p id="guildBannerHint">Escolha a bandeira da guilda — uma única vez, na criação.</p>
+                  <div class="qg-guild-banner-grid" id="guildBannerGrid" aria-label="Bandeiras das Guildas — 17 estandartes"></div>
+                  <label class="qg-guild-immutable"><input id="guildImmutableConfirm" type="checkbox" /> Nome e bandeira são imutáveis após a fundação.</label>
+                  <button id="guildCreateBtn" class="primary-btn" type="button" disabled>FUNDAR GUILDA</button>
                 </section>
                 <section class="qg-guild-card" id="guildJoinCard">
                   <h4>Entrar em Guilda</h4>
@@ -455,9 +495,9 @@
               </div>
               <section class="qg-guild-hierarchy" aria-label="Hierarquia da Guilda">
                 <h4>Hierarquia da Guilda</h4>
-                <p class="qg-guild-seal" id="guildHierarchyState">Quadro oficial sincronizado — vagas aguardando nomeação. Nenhum nome, membro ou XP inventados.</p>
-                <ol class="qg-guild-ladder">
-                  <li class="qg-guild-rank qg-guild-rank-top"><strong>1º · Alto Líder</strong><span>Posto mais alto, ocupado automaticamente pelo fundador da guilda. Sucessão pelo Gestor se morrer, abandonar/trocar de guilda ou ficar inativo por mais de 3 dias.</span><em id="guildTopOccupant">Vaga — aguardando nomeação</em></li>
+                  <p class="qg-guild-seal" id="guildHierarchyState">Quadro de hierarquia aguardando confirmação do servidor. Nenhum nome, membro ou XP inventados.</p>
+                  <ol class="qg-guild-ladder">
+                  <li class="qg-guild-rank qg-guild-rank-top"><strong>1º · Alto Líder</strong><span>Posto mais alto, ocupado automaticamente pelo fundador da guilda. Sucessão pelo Gestor se morrer, abandonar/trocar de guilda ou ficar inativo por mais de 3 dias.</span><em id="guildTopOccupant" aria-live="polite">Estado aguardando sincronização com o servidor.</em><button id="guildRetrySyncBtn" class="ghost-btn hidden" type="button">ATUALIZAR HIERARQUIA DO SERVIDOR</button></li>
                   <li class="qg-guild-rank"><strong>2º · Gestor</strong><span>Alto Comando · nomeado pelo Alto Líder · 1º na sucessão</span><em data-guild-role="gestor">Vaga — aguardando nomeação</em></li>
                   <li class="qg-guild-rank"><strong>3º · Estrategista</strong><span>Alto Comando · nomeado pelo Alto Líder</span><em data-guild-role="estrategista">Vaga — aguardando nomeação</em></li>
                   <li class="qg-guild-rank"><strong>4º · Executor</strong><span>Alto Comando · nomeado pelo Alto Líder</span><em data-guild-role="executor">Vaga — aguardando nomeação</em></li>
@@ -532,32 +572,17 @@
                   </section>
                 </div>
               </section>
-              <section class="qg-guild-economy" aria-label="Loja, baús e Cofre da Guilda">
-                <h4>Loja, Baús e Cofre da Guilda</h4>
-                <p class="qg-guild-seal">Desenho canônico gated — aguarda servidor de guildas e compliance. Nenhuma cobrança, saldo ou compra nesta tela.</p>
-                <div class="qg-guild-grid">
-                  <section class="qg-guild-card">
-                    <h4>Loja da Guilda</h4>
-                    <p>Exclusiva para membros: produtos, acessórios e equipamentos com preços especiais conforme a pontuação — soma do XP Acumulado dos membros na Guerra do Khaaos.</p>
-                    <button class="ghost-btn" type="button" disabled aria-disabled="true">LOJA GATED</button>
-                  </section>
-                  <section class="qg-guild-card">
-                    <h4>Baús Diários do Armeiro</h4>
-                    <p>Mais de 10 membros: Baú do Armeiro Iniciante (nível 1), munições. Mais de 20: Baú do Armeiro Justo (nível 2), munições e acessórios para a Forja do Armeiro. Mais de 30: Baú do Armeiro Especialista (nível 3), munições, acessórios e Kits de Suporte a Vida.</p>
-                    <p>Abrir em até 24 horas ou expira — só o Líder da Guilda pode abrir.</p>
-                    <button class="ghost-btn" type="button" disabled aria-disabled="true">BAÚ GATED</button>
-                  </section>
-                  <section class="qg-guild-card">
-                    <h4>Taxa, Cofre e Baús de Guilda</h4>
-                    <p>A guilda poderá cobrar taxa de filiação para o Cofre e comprar baús diários, distribuídos por posição — os melhores produtos para os cargos mais altos.</p>
-                    <p>Baú do Khaaos (nível 1): 500 KRC · Baú de Guerra (nível 2): 1000 KRC · Baú do Marechal (nível 3): 2000 KRC — valores canônicos de desenho, não cobrança.</p>
-                    <button class="ghost-btn" type="button" disabled aria-disabled="true">COFRE GATED</button>
-                  </section>
-                  <section class="qg-guild-card">
-                    <h4>Suborno do Armeiro</h4>
-                    <p>O Cofre poderá pagar a Forja do Armeiro para entregar produtos inferiores a uma guilda adversária, ou produtos superiores à própria guilda, entregues no baú.</p>
-                    <button class="ghost-btn" type="button" disabled aria-disabled="true">SUBORNO GATED</button>
-                  </section>
+              <button id="guildContributionBtn" class="primary-btn" type="button" aria-expanded="false">Contribuição da Guilda</button>
+              <section class="qg-guild-economy hidden" id="guildStore" aria-label="Contribuição da Guilda — Loja Virtual">
+                <h4>Contribuição da Guilda</h4>
+                <p class="qg-guild-seal">Loja Virtual gated — nenhuma cobrança, saldo ou compra nesta tela.</p>
+                <div class="qg-guild-store-grid">
+                  <article class="qg-guild-store-item"><img src="assets/qg-wari/item-bau-khaaos.webp" alt="Baú do Khaaos" loading="lazy" /><strong>Baú do Khaaos</strong><span>Nível 1 · 500 KRC</span><button class="ghost-btn" type="button" disabled aria-disabled="true">COMPRAR — GATED</button></article>
+                  <article class="qg-guild-store-item"><img src="assets/qg-wari/item-bau-guerra.webp" alt="Baú de Guerra" loading="lazy" /><strong>Baú de Guerra</strong><span>Nível 2 · 1000 KRC</span><button class="ghost-btn" type="button" disabled aria-disabled="true">COMPRAR — GATED</button></article>
+                  <article class="qg-guild-store-item"><img src="assets/qg-wari/item-bau-marechal.webp" alt="Baú do Marechal" loading="lazy" /><strong>Baú do Marechal</strong><span>Nível 3 · 2000 KRC</span><button class="ghost-btn" type="button" disabled aria-disabled="true">COMPRAR — GATED</button></article>
+                  <article class="qg-guild-store-item"><img src="assets/qg-wari/item-racao.webp" alt="Taxa e Cofre da Guilda" loading="lazy" /><strong>Taxa e Cofre</strong><span>Contribuição da Guilda</span><button class="ghost-btn" type="button" disabled aria-disabled="true">COFRE GATED</button></article>
+                  <article class="qg-guild-store-item"><img src="assets/qg-wari/item-bandagem.webp" alt="Suborno do Armeiro" loading="lazy" /><strong>Suborno do Armeiro</strong><span>Forja do Armeiro</span><button class="ghost-btn" type="button" disabled aria-disabled="true">SUBORNO GATED</button></article>
+                  <article class="qg-guild-store-item"><img src="assets/qg-wari/item-bau-armeiro.webp" alt="Baús Diários do Armeiro" loading="lazy" /><strong>Baús Diários do Armeiro</strong><span>Níveis 1 · 2 · 3</span><button class="ghost-btn" type="button" disabled aria-disabled="true">BAÚ GATED</button></article>
                 </div>
               </section>
               <div class="modal-actions"><button class="ghost-btn" type="button" data-qg-back>VOLTAR AO ARSENAL</button></div>

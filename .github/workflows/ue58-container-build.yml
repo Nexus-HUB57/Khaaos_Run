@@ -214,17 +214,18 @@ jobs:
           bash "$UBT" ${{ github.event.inputs.target || 'KhaaosRunServer' }} Linux \
             ${{ github.event.inputs.configuration || 'Development' }} -project="$UPROJECT" -waitmutex
 
-      - name: "EAC Dedicated Smoke (exigir 'EAC Status: Active' no binário construído)"
+      - name: "EAC Dedicated Smoke (exigir atestação do cliente)"
         # Fase 0.3 (auditoria): valida o binário do servidor dedicado REAL
-        # construído no passo anterior. Com SDK real o smoke é ESTRITO (exit 0
-        # só com 'EAC Status: Active' no log); com stub marca SKIPPED
-        # (contrato UE1040) — go-live exige reexecução estrita com SDK.
+        # construído no passo anterior. O smoke estrito exige inicialização do
+        # SDK e atestação explícita do cliente; Active legado não basta. Com
+        # stub marca SKIPPED (contrato UE1040), mas go-live segue bloqueado até
+        # integrar e validar as APIs oficiais de registro/sessão.
         run: |
           set -euo pipefail
           if [[ "${EAC_SDK_MODE:-stub}" != "real" ]]; then
-            echo "::warning::EAC SDK ausente — smoke estrito SKIPPED (go-live exige SDK real + 'EAC Status: Active')"
+            echo "::warning::EAC SDK ausente — smoke estrito SKIPPED (go-live exige SDK real + atestação de cliente verificada)"
             node scripts/build/eac_dedicated_smoke.mjs --allow-missing-input \
-              --reason "SDK stub: servidor dedicado logaria 'Running (stub)', nunca Active"
+              --reason "SDK stub: nenhum registro ou validação real de cliente disponível"
           else
             SERVER_BIN="$(find Unreal/KhaaosRun/Binaries/Linux -maxdepth 1 -name 'KhaaosRunServer*' 2>/dev/null | head -1 || true)"
             if [[ -z "${SERVER_BIN}" ]]; then

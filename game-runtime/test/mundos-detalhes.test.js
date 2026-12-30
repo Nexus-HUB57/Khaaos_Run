@@ -179,9 +179,11 @@ test('F66 CIGKV: vila dos oficiais constrói barro, casas e cercas sem collider'
   assert.equal(scene.userData.layout.colliders.length, colliderCount, 'dressing não adiciona colliders');
 });
 
-test('F66 Ckesalth: horizonte SEM cordilheira de fundo (canon "apenas deserto")', () => {
+test('F66 Ckesalth/Arukheea: horizonte SEM cordilheira de fundo', () => {
   // DOCX W3 (referência do resort): "mas sem as montanhas e o mar ao fundo,
   // apenas deserto e palmeiras caídas" — os 4 planos de skyline não existem.
+  // Arukheea idem desde 2026-12-27 (veredito G100 Lucas: "montanha preta";
+  // ilha-prisão tem horizonte de mar, não cordilheira continental).
   const countMountains = (id, seed) => {
     const { scene } = buildScene(seed, id, null, 'high');
     let count = 0;
@@ -190,8 +192,10 @@ test('F66 Ckesalth: horizonte SEM cordilheira de fundo (canon "apenas deserto")'
   };
   assert.equal(countMountains('Ckesalth', 4242), 0, 'Ckesalth não tem montanhas de fundo');
   assert.equal(countMountains('Ckesalth', 77), 0, 'Ckesalth sem montanhas em outra seed');
+  assert.equal(countMountains('Arukheea', 4242), 0, 'Arukheea: ilha-prisão sem cordilheira preta');
+  assert.equal(countMountains('Arukheea', 77), 0, 'Arukheea sem montanhas em outra seed');
   // os demais mundos mantêm a marca de skyline (4 planos)
-  for (const id of ['CIGKV', 'Barburhen', 'Priadus', 'Arukheea']) {
+  for (const id of ['CIGKV', 'Barburhen', 'Priadus']) {
     assert.equal(countMountains(id, 4242), 4, `${id}: cordilheira de fundo intacta`);
   }
 });

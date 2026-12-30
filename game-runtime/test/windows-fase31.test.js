@@ -125,8 +125,9 @@ test('room3d: MESMA leitura — bot estilhaça o vidro e fere pelo vão (autorit
   shooter.x = win.x + win.nx * 8; shooter.z = win.z + win.nz * 8; shooter.y = 0;
   shooter.ai.state = 'engage'; shooter.ai.think = 99; shooter.cooldown = 0; shooter.reloadT = 0;
   shooter.weapon = 'm4'; shooter.ammoMag = 999;
+  room.drainEvents('viewer0'); // fila da fixture (hurt do evento Zu) não conta como tiro pelo vão
   let down = null, victimHurt = 0, minDist = Infinity;
-  for (let i = 0; i < 600 && !(down && victimHurt > 0); i++) {
+  for (let i = 0; i < 600 && !(down && victim.life < 100 && minDist <= 3.5); i++) {
     // F2 cânone (2026-12-17): com 15 ZEX a rota de patrulha da vítima muda
     // e ela sai do vão/mata o atirador — o contrato aqui é a LOS da janela,
     // então a vítima fica exposta e parada como o jogador da trilha sim.
@@ -135,7 +136,7 @@ test('room3d: MESMA leitura — bot estilhaça o vidro e fere pelo vão (autorit
     room.tick(DT);
     for (const e of room.drainEvents('viewer0')) {
       if (e.type === 'windowDown' && e.id === win.id) down = e;
-      if (e.type === 'hurt' && e.kind !== 'quantum') victimHurt++;
+      if (e.type === 'hurt' && e.kind !== 'quantum' && e.kind !== 'zu-event') victimHurt++;
     }
     minDist = Math.min(minDist, Math.hypot(shooter.x - win.x, shooter.z - win.z));
   }

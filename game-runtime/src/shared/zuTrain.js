@@ -42,7 +42,7 @@ export const ZU_TRAIN = Object.freeze({
   WAGON_CAPACITY: 10,                   // Task 68 — 10 operativos por vagão (10×10 = 100)
   WAGON_GAP_MS: 5000,                   // Task 68 — vagões chegam a cada 5 s
   GRACE_S: 15,                          // protocolo ZU: ataques liberados 15 s APÓS a chegada (escudo de pouso)
-  JUMP_HEIGHT: 5.5,                     // altura do salto de porta (m — pouso canônico 'chute')
+  JUMP_HEIGHT: 5.5,                     // altura do salto de porta (m — queda 'door', sem paraquedas)
   JUMP_LATERAL: 2.6,                    // deslocamento lateral da porta (m — lado direito do vagão)
   JUMP_SAFE_RADIUS_M: 155,              // Fase 2.3 — salto controlado NUNCA pousa fora da zona segura: raio inicial do anel NA ESCALA 1× (170 m) − margem 15 m; o clamp avança ao longo da rota (mesmo offset lateral — o corredor seguro não muda). Fase 12: a sim passa o raio seguro DO MUNDO (CIGKV 365 m) como 4º argumento de safeJumpPose; 155 segue como default dos demais mundos.
   SAFE_CORRIDOR_M: 1.2,                 // Task 68 — corredor anti-acidente além da lateral da porta
@@ -292,7 +292,7 @@ export function trainPoseAt(elapsedMs, route) {
 //   • descarrilamento — a pose do trem é função pura do tempo (nenhum agente
 //     altera trilhos/física do comboio)
 //   • incêndio        — salto não aplica estado de fogo ao saltador nem ao vagão
-//   • queda           — dropPhase 'chute' (pouso amortecido canônico, sem dano)
+//   • queda           — dropPhase 'door' (queda curta de porta/rampa, sem paraquedas, sem dano)
 export function safeJumpPose(elapsedMs, route, wagon, safeRadius = ZU_TRAIN.JUMP_SAFE_RADIUS_M) {
   const pose = trainPoseAt(elapsedMs, route);
   const dx = route.x1 - route.x0, dz = route.z1 - route.z0;

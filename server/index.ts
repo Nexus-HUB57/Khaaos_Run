@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { metrics, normalizeRoute } from "./game/metrics";
 import { cieScheduler } from "./game/cieScheduler";
 import { stopCampaignOutboxWorker } from "./game/campaignOutboxRuntime";
+import { stopCieOutboxWorker } from "./game/cieOutboxRuntime";
 
 const app = express();
 const httpServer = createServer(app);
@@ -94,15 +95,17 @@ metrics.gaugeSampler("khaaos_http_active_connections", {}, () => activeHttpConne
   // ── Graceful shutdown ──
   process.on("SIGTERM", async () => {
     log("SIGTERM received, shutting down game services...");
-    await stopCampaignOutboxWorker();
     await cieScheduler.stop();
+    await stopCieOutboxWorker();
+    await stopCampaignOutboxWorker();
     await shutdownGameServices();
     process.exit(0);
   });
   process.on("SIGINT", async () => {
     log("SIGINT received, shutting down game services...");
-    await stopCampaignOutboxWorker();
     await cieScheduler.stop();
+    await stopCieOutboxWorker();
+    await stopCampaignOutboxWorker();
     await shutdownGameServices();
     process.exit(0);
   });

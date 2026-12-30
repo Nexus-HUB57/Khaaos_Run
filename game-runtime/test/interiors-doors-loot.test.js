@@ -27,8 +27,7 @@ import { disembarcarSim, disembarcarSala } from './helpers/zuProtocolo.js'; // T
 const STEP_ = 1 / 30;
 const idle_ = (o = {}) => ({ dx: 0, dy: 0, yaw: 0, pitch: 0, sprint: false, crouch: false, jump: false, fire: false, ads: false, reload: false, interact: false, medkit: false, throw: false, gloo: false, ability: false, slot: 0, ...o });
 function desembarcaDoTrem(s) {
-  for (let i = 0; i < 30 * 20 && !s.doorJump(); i++) s.step(idle_(), STEP_); // janela abre em 8 s
-  for (let i = 0; i < 30 * 4; i++) s.step(idle_(), STEP_); // pousa
+  for (let i = 0; i < 30 * 90 && s.player.trainOnboard; i++) s.step(idle_(), STEP_); // desembarque na parada (sem salto)
   s.combatLockedUntil = s.trainT; // fim imediato do grace (teste = combate liberado)
   s.step(idle_(), STEP_);
   s.consumeEvents();

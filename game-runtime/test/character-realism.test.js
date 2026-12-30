@@ -112,10 +112,13 @@ test('geometrias compartilhadas entre instâncias; materiais de equipe NÃO vaza
   a.group.traverse((o) => { if (o.isMesh && o.geometry.type === 'CapsuleGeometry') capA.push(o.geometry); });
   b.group.traverse((o) => { if (o.isMesh && o.geometry.type === 'CapsuleGeometry') capB.push(o.geometry); });
   assert.ok(capA.some((g) => capB.includes(g)), 'cápsulas compartilhadas via cache');
-  // material do colete é por instância (recolor não vaza p/ outros personagens)
-  const vestA = a.parts.torso.children.find((o) => o.isMesh && o.material.color.getHexString() === '3a3f47');
-  const vestB = b.parts.torso.children.find((o) => o.isMesh && o.material.color.getHexString() === '8a1f2b');
-  assert.ok(vestA && vestB, 'cada colete com sua cor');
+  // Equipamento base sóbrio (Lucas 2026-12-28): o colete NÃO veste a cor
+  // do operativo/equipe (identidade fica na roupa/trim) — os dois nascem
+  // no tom sóbrio canônico, e o material segue por instância (recolor de
+  // um não vaza p/ outros personagens).
+  const vestA = a.parts.torso.children.find((o) => o.isMesh && o.material.color.getHexString() === '23262b');
+  const vestB = b.parts.torso.children.find((o) => o.isMesh && o.material.color.getHexString() === '23262b');
+  assert.ok(vestA && vestB, 'colete base sóbrio nos dois operativos');
   assert.notEqual(vestA.material, vestB.material, 'materiais de colete distintos por instância');
 });
 

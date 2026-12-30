@@ -8,7 +8,8 @@ import { matchDurationSecondsFor } from './scenarios.js';
 // (shared/worlds.ts safeZonePhases) e a parede era sempre a mesma grade
 // amarela, que não é o visual canônico de nenhum mundo.
 //
-// Cânon (SSOT = shared/worlds.ts): 5 fases; CIGKV = 3 h, W1–W4 = 10 min.
+// Cânon (SSOT = shared/worlds.ts): 5 fases; CIGKV = 3 h (instrução),
+// W1–W4 = ring de 7 min + resgate de 2 min (Lucas, 2026-12-26).
 //   CIGKV     "Calibração Inicial → Colapso ZU"           1000→700→450→220→60  dps 1/2/5/10/20
 //   Barburhen "Anel Industrial → Colapso da Refinaria"    1500→1000→600→300→50 dps 1/2/5/10/20
 //   Priadus   "Neblina Crescente → Coração do Templo"     1750→1200→750→380→60 dps 1.5/3/6/12/25
@@ -29,13 +30,47 @@ import { matchDurationSecondsFor } from './scenarios.js';
 //
 // Headless-safe: puro e determinístico (zero THREE, zero Math.random).
 export const PHASE_COUNT = 5;
-export const PHASE_SECONDS = 120; // default dos mundos W1–W4; CIGKV deriva 2160 s do cenário
-export const TOTAL_SECONDS = PHASE_COUNT * PHASE_SECONDS; // default W1–W4: 600 s
+export const RING_TOTAL_SECONDS = 420; // W1–W4: teto de 7 min do ring
+// Curva das fases: respira para loot/posicionamento no início e aperta no
+// fecho. A aceleração por sobreviventes (abaixo) só encurta o relógio de
+// parede — o teto contratual continua 420 s de schedule.
+export const RING_PHASE_SECONDS = Object.freeze([105, 95, 85, 75, 60]);
+export const PHASE_SECONDS = RING_TOTAL_SECONDS / PHASE_COUNT; // média W1–W4 (84 s)
+export const TOTAL_SECONDS = RING_TOTAL_SECONDS;
 export const ARENA_RING_START = 170;  // raio inicial do anel na arena runtime (escala 1×)
 export const ARENA_RING_FLOOR = 42;   // colapso final (mesmo piso do runtime F42, escala 1×)
 
+export function phaseDurationsFor(scenarioId) {
+  const worldId = normalizeWorldId(scenarioId);
+  if (worldId === 'CIGKV') return Object.freeze(Array(PHASE_COUNT).fill(2160));
+  return RING_PHASE_SECONDS;
+}
+
+/** Duração média da fase (compatibilidade); a curva real é phaseDurationsFor. */
 export function phaseSecondsFor(scenarioId) {
   return matchDurationSecondsFor(scenarioId) / PHASE_COUNT;
+}
+
+/**
+ * Ritmo do ring por sobreviventes em campo (W1–W4). Partida cheia respira;
+ * conforme o campo esvazia, o schedule avança mais rápido e força o fecho.
+ * Com 13 vivos (teste do Lucas) o teto de parede cai para 300 s.
+ */
+export function ringPaceForAlive(scenarioId, alive) {
+  if (normalizeWorldId(scenarioId) === 'CIGKV') return 1;
+  const n = Number.isFinite(alive) ? Math.max(0, Math.floor(alive)) : 100;
+  if (n > 35) return 1;
+  if (n > 25) return 1.12;
+  if (n > 15) return 1.25;
+  if (n > 8) return 1.4;
+  if (n > 4) return 1.6;
+  return 1.85;
+}
+
+export function advanceRingElapsed(scenarioId, elapsed, dt, alive) {
+  const base = Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0;
+  const step = Number.isFinite(dt) ? Math.max(0, dt) : 0;
+  return base + step * ringPaceForAlive(scenarioId, alive);
 }
 
 export function totalSecondsFor(scenarioId) {
@@ -127,17 +162,23 @@ export function arenaRadiusFor(worldId, phaseIndex) {
 export function scheduleFor(scenarioId) {
   const worldId = normalizeWorldId(scenarioId);
   const canon = CANON_PHASES[worldId] ?? CANON_PHASES.CIGKV;
-  const phaseSeconds = phaseSecondsFor(worldId);
-  return canon.map((c, i) => Object.freeze({
-    index: i,
-    name: c.name,
-    seconds: phaseSeconds,
-    radius: arenaRadiusFor(worldId, i),
-    radiusFrom: i === 0 ? arenaRingStartFor(worldId) : arenaRadiusFor(worldId, i - 1),
-    dps: c.dps,
-    startAt: i * phaseSeconds,
-    endAt: (i + 1) * phaseSeconds,
-  }));
+  const durations = phaseDurationsFor(worldId);
+  let startAt = 0;
+  return canon.map((c, i) => {
+    const seconds = durations[i];
+    const phase = Object.freeze({
+      index: i,
+      name: c.name,
+      seconds,
+      radius: arenaRadiusFor(worldId, i),
+      radiusFrom: i === 0 ? arenaRingStartFor(worldId) : arenaRadiusFor(worldId, i - 1),
+      dps: c.dps,
+      startAt,
+      endAt: startAt + seconds,
+    });
+    startAt += seconds;
+    return phase;
+  });
 }
 
 export function normalizeWorldId(value) {

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 
 import { KhaaosSim3D } from '../src/game3d/sim3d.js';
 import { MatchRoom3D } from '../server/room3d.js';
-import { convoyEventOf, CONVOY_EVENT_TEXTS } from '../src/shared/zuConvoy.js';
+import { convoyEventOf, CONVOY_EVENT_TEXTS, truckStopMs } from '../src/shared/zuConvoy.js';
 import { drawZuEvent } from '../src/shared/zuInterior.js';
 
 const DT = 1 / 30;
@@ -78,7 +78,8 @@ test('evento: textos do comboio — "caminhão" e "lateral", sem "vagão" nem "p
     assert.ok(!ev.label.includes('VAGÃO') && !ev.label.includes('TREM'), `${kind}: rótulo sem vocabulário do trem`);
   }
   const inc = convoyEventOf(seedForKind('incendio'), 0);
-  assert.ok(inc.text.includes('lateral'), 'incêndio: a fuga é pela lateral');
+  assert.ok(inc.text.includes('cinto'), 'incêndio: counterplay é cinto, sem salto');
+  assert.ok(!/salte|salto/.test(inc.text), 'incêndio: texto não manda saltar');
   assert.ok(inc.text.includes('traseiro'), 'incêndio: o fogo é no caminhão traseiro');
 });
 
@@ -105,20 +106,22 @@ test('sim: evento dispara a bordo — aviso 1,2 s antes, dano exato ≤ 10 VL, s
   assert.equal(sim.player.armor, armor0, 'a blindagem NÃO absorve o evento (dano ambiental — valor intacto)');
 });
 
-test('sim: quem saltou antes do evento escapa — zero dano do incidente', () => {
+test('sim: sem salto controlado — cinto no aviso zera o dano do incidente', () => {
   const seed = seedForKind('bomba');
   const sim = new KhaaosSim3D({ seed, botCount: 0, scenarioId: 'Ckesalth' });
   sim.start('belt');
   const ev = sim.zuEvent;
-  step(sim, 9); // salto controlado ANTES do disparo (atMs ≥ 9,5 s)
-  assert.equal(sim.doorJump(), true, 'salto antes do evento');
+  step(sim, ev.warnAtMs / 1000 + 0.1);
+  assert.equal(sim.doorJump(), false, 'salto controlado abolido (Lucas, 2026-12-29)');
+  assert.equal(sim.zuCounterplay('belt'), true, 'cinto travado no aviso');
   const life0 = sim.player.life;
-  step(sim, (ev.atMs + 1000) / 1000 - 9 + 1); // cruza o disparo já em solo
-  assert.equal(sim.zuEventFired, true, 'o evento disparou mesmo sem ninguém a bordo');
-  assert.equal(sim.player.life, life0, 'quem saltou antes não toma dano do evento');
+  step(sim, (ev.atMs + 1000) / 1000 - sim.trainT + 1);
+  assert.equal(sim.zuEventFired, true, 'o evento disparou');
+  assert.equal(sim.player.life, life0, 'cinto zera o dano do evento');
+  assert.equal(sim.player.trainOnboard, true, 'segue a bordo até a parada');
 });
 
-test('sim: incêndio é DoT e PARA quando o operativo salta no meio do fogo', () => {
+test('sim: incêndio é DoT a bordo; sem salto, desembarque só na parada', () => {
   const seed = seedForKind('incendio');
   const sim = new KhaaosSim3D({ seed, botCount: 0, scenarioId: 'Ckesalth' });
   sim.start('belt');
@@ -130,10 +133,15 @@ test('sim: incêndio é DoT e PARA quando o operativo salta no meio do fogo', ()
   assert.equal(sim.zuEventFired, true);
   const partial = 100 - sim.player.life;
   assert.ok(partial > 0 && partial < ev.totalDamageVL, `DoT parcial após 0,5 s (${partial} VL de 10)`);
-  assert.equal(sim.doorJump(), true, 'salto no meio do incêndio');
-  const lifeAfterJump = sim.player.life;
-  step(sim, 6); // o DoT terminaria aqui — mas o jogador já saltou
-  assert.equal(sim.player.life, lifeAfterJump, 'o DoT PARA quando o operativo sai do caminhão');
+  assert.equal(sim.doorJump(), false, 'salto abolido mesmo no incêndio');
+  step(sim, 6); // cruza a parada do caminhão 0 (16 s): DoT trunca no desembarque
+  assert.equal(sim.player.trainOnboard, false, 'desembarcou na parada');
+  const esperado = 100 - ev.dotDps * Math.min(ev.dotS, (truckStopMs(0) - ev.atMs) / 1000);
+  assert.ok(Math.abs(sim.player.life - esperado) <= 2 * ev.dotDps * DT,
+    `exposição só a bordo (vida ${sim.player.life}, esperado ~${esperado.toFixed(2)}, não 90)`);
+  const lifePos = sim.player.life;
+  step(sim, 2);
+  assert.equal(sim.player.life, lifePos, 'DoT para no desembarque');
 });
 
 // ---------- 3. autoridade online (room3d) — paridade ----------
@@ -180,13 +188,14 @@ test('room: quem saltou antes do evento escapa (paridade com a sim)', () => {
     const FROZEN = realNow();
     Date.now = () => FROZEN;
     room.trainStartedAtEpoch = FROZEN - 9000;
-    assert.equal(room.doorJump('human'), true, 'salto controlado antes do evento');
+    assert.equal(room.doorJump('human'), false, 'salto controlado abolido na autoridade');
     const human = room.humans.get('human');
+    human.zuBelt = true; // cinto travado no aviso
     const life0 = human.life;
     room.trainStartedAtEpoch = FROZEN - (ev.atMs + 100);
     room.tick(1 / 20);
     assert.equal(room.zuEventFired, true, 'o evento disparou');
-    assert.equal(human.life, life0, 'quem saltou antes não toma dano do evento');
+    assert.equal(human.life, life0, 'cinto zera o dano do evento');
   } finally {
     Date.now = realNow;
   }

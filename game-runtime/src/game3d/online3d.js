@@ -5,7 +5,8 @@
 // Fase 3: LocalPredictor prevê o movimento do jogador local (mesma física do
 // servidor) e reconcilia a cada snapshot — input responsivo com correção suave.
 // bootstrapOnline conecta o NetClient3D e injeta o modo online no Game3D.
-import { Game3D } from './main3d.js';
+import { Game3D, loadWorldRuntime } from './main3d.js';
+import { packbagVitalsNormalize, packbagVitalsSelect } from './vitalsProtocol3d.js';
 import { NetClient3D, onlineServerUrl } from './net3d.js';
 import { WORLD, getWorldLayout, glooCollider } from './sim3d.js';
 import { matchDurationSecondsFor } from './scenarios.js';
@@ -18,6 +19,7 @@ import { ZU_TRAIN } from '../shared/zuTrain.js'; // Task 53 — protocolo oficia
 import { musicSlotForWorld } from './worldMusic.js'; // Música por mundo (KTD) — sequência online = offline
 import { spectateHref } from './spectator3d.js'; // Fase 14 — botão ASSISTIR (transmissão)
 import { refreshPojStrip as refreshPojStripShared, refreshPatenteChip } from './pojstrip.js'; // Fase 9 (fix) — ponte DOM compartilhada do painel POJ
+import { setBootStatus } from './boot3d.js';
 import operativeCatalog from '../../../Content/Avatars/avatar_catalog.json';
 
 const OFFLINE_RING = { x: 0, z: 0, radius: WORLD.ring.radius, target: WORLD.ring.radius, pulse: 0 };
@@ -42,6 +44,7 @@ export class Sim3DView {
     this.terminals = [];
     this.grenades = [];  // Fase 4 — granadas autoritativas (snapshots)
     this.walls = [];     // Fase 4 — Gloo Walls ativas (snapshots)
+    this.mines = [];     // Minas da Packbag plantadas (snapshots da sala)
     this.doors = [];     // Fase 25 — estado das folhas de porta (snapshots)
     this.windows = [];   // Fase 26 — estado do vidro das janelas (snapshots)
     this.gameAnimals = []; // Fauna de gameplay autoritativa (snapshots) — bind/sync do main3d
@@ -55,13 +58,14 @@ export class Sim3DView {
       id: 'player', name: 'OPERATIVO', x: 0, y: 0, z: 150, yaw: 0, pitch: 0,
       life: 100, armor: 35, xp: 0, krc: 250, kills: 0, extracted: 0,
       weapon: 'g19', ammoMag: 15, reloadT: 0, activeSlot: 1,
-      gear: { vest: 1, helmet: 0, pack: 0 },
+      gear: { vest: 1, helmet: 1, pack: 0 }, defenseEquipped: { colete: true, capacete: true }, defenseLevels: { colete: 1, capacete: 1, luva: null, joelheira: null, coturno: null }, defenseMax: 50,
       weaponAttachments: [], attachmentRarities: [], attachmentBag: [], attachmentBagRarities: [],
       mythicStage: 0, attachStats: { magBonus: 0, spreadMul: 1, adsZoom: 1, rangeMul: 1, silenced: false },
-      inventory: { ammo: { '9MM': 45 }, medkit: 1, food: 2, water: 2, frag: 1, gloo: 1 },
-      slots: { 1: 'g19' },
+      inventory: { ammo: { '9MM': 100, '5.56': 100, SHELL: 100 }, medkit: 1, bandage: 1, adrenaline: 1, energy: 0, mine: 0, food: 2, water: 2, frag: 1, gloo: 1 }, gasMaskEquipped: false,
+      slots: { 1: 'g19', 3: 'faca', 5: 'kravmaga' },
       alive: true, onGround: true, moving: false, sprinting: false, ads: false,
       stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0,
+      hunger: 100, thirst: 100, packbagSelected: [],
       dropPhase: null,
     };
   }
@@ -78,11 +82,18 @@ export class Sim3DView {
     this.squad = !!(s.player?.squad || (s.others ?? []).some((o) => o.squad)); // Fase 7
     if (s.ring) this.ring = { ...s.ring };
     this.extraction = s.extraction ?? null;
-    if (s.player) this.player = s.player;
+    if (s.player) {
+      const prevSelected = packbagVitalsNormalize(this.player?.packbagSelected);
+      this.player = s.player;
+      // Cantil/ração selecionados: estado autoritativo da sala no self
+      // (snapshot antigo sem o campo preserva a seleção local otimista).
+      this.player.packbagSelected = s.player.packbagSelected != null ? packbagVitalsNormalize(s.player.packbagSelected) : prevSelected;
+    }
     if (s.others) this.bots = s.others;
     if (s.loot) this.loot = s.loot;
     if (s.terminals) this.terminals = s.terminals;
     if (s.grenades) this.grenades = s.grenades;
+    if (s.mines) this.mines = s.mines;
     if (s.walls) {
       this.walls = s.walls.map((w) => ({ ...w, active: true }));
       // Fase 4 — o preditor local respeita as paredes ativas (mesmo mundo físico)
@@ -102,6 +113,9 @@ export class Sim3DView {
       // Fase 28 — número de dano corpo-a-corpo: mesmas localizações do 'hit'
       // (owner/victim viram 'player' quando são a conexão local).
       case 'melee': this.pendingEvents.push({ ...evt, victim: own(evt.victim), owner: own(evt.owner) }); break;
+      // Mina plantada/explosão: dono local vira 'player' (feed/mesh do main)
+      case 'minePlaced': this.pendingEvents.push({ ...evt, owner: own(evt.owner) }); break;
+      case 'explosion': this.pendingEvents.push({ ...evt, owner: own(evt.owner) }); break;
       // Fauna: dedo-duro — denunciado sou eu ou um rival próximo (intel)
       case 'faunaSignal': this.pendingEvents.push({ ...evt, denouncedSelf: evt.denouncedSelf ?? (evt.targetId === myId) }); break;
       default: this.pendingEvents.push({ ...evt });
@@ -116,16 +130,24 @@ export class Sim3DView {
 
   switchSlot(slot) { this.onSwitchSlot?.(slot); }
   equipWeapon(weaponId) { this.onEquipWeapon?.(weaponId); return true; }
+  usePackbagItem(itemId) {
+    // Cantil/ração: seleção otimista no player local p/ a borda aparecer
+    // no toque; a sala confirma (ou corrige) no próximo snapshot do self.
+    if (itemId === 'agua' || itemId === 'racao') this.player.packbagSelected = packbagVitalsSelect(this.player.packbagSelected, itemId);
+    this.onUsePackbagItem?.(itemId);
+    return true;
+  }
 }
 
 // ---------- jogo online ----------
 export class OnlineGame3D extends Game3D {
-  constructor(seed, net, scenarioId = 'CIGKV') {
-    super(seed, { net, scenarioId });
+  constructor(seed, net, scenarioId = 'CIGKV', worldRuntime = null) {
+    super(seed, { net, scenarioId, worldRuntime });
     this.view = new Sim3DView(scenarioId);
     this.view.myId = net.myId;
     this.view.onSwitchSlot = (slot) => { this.pendingSlot = slot; };
     this.view.onEquipWeapon = (weaponId) => { this.pendingEquip = weaponId; };
+    this.view.onUsePackbagItem = (itemId) => { this.pendingUseItem = itemId; };
     this.sim = this.view;
     this.hud.sim = this.view;
     // Fase 13 — replay da ata da Corte na UI do eliminado: o hook dispara a
@@ -400,7 +422,8 @@ export class OnlineGame3D extends Game3D {
       this.audio.playMusic(musicSlotForWorld(this.scenario?.id));
       return;
     }
-    if (train.mode === 'convoy') this.startConvoyRide(Math.max(0, elapsed) / 1000);
+    if (train.mode === 'landing') this.startLandingRide(Math.max(0, elapsed) / 1000);
+    else if (train.mode === 'convoy') this.startConvoyRide(Math.max(0, elapsed) / 1000);
     else this.startTrainRide(Math.max(0, elapsed) / 1000);
     // Música por mundo (KTD): a bordo do transporte online toca a faixa do
     // trem, mesma sequência do offline (startMatch); a chegada/salto troca
@@ -524,9 +547,15 @@ export class OnlineGame3D extends Game3D {
 // Re-exportado aqui para preservar a API pública deste módulo.
 export { onlineServerUrl };
 
-export function bootstrapOnline() {
+export async function bootstrapOnline() {
+  // O modo online conserva o mundo inicial canônico anterior; a sala continua
+  // sendo a autoridade do cenário, e o carregamento só muda de síncrono p/ async.
+  const scenarioId = 'CIGKV';
+  setBootStatus({ text: 'Carregando recursos do mundo online…' });
+  const worldRuntime = await loadWorldRuntime(scenarioId);
   const net = new NetClient3D({ url: onlineServerUrl() });
-  const game = new OnlineGame3D('CIGKV-3D-01', net);
+  const game = new OnlineGame3D('CIGKV-3D-01', net, scenarioId, worldRuntime);
   window.KhaaosOnline3D = { game, net };
+  window.dispatchEvent(new Event('kr:runtime-ready'));
   return game;
 }

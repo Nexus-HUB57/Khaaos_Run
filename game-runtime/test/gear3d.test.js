@@ -182,7 +182,13 @@ test('F28 · geometria mesclada é reutilizada entre operativos com cores difere
   }
   const sandPlate = sand.children.find((mesh) => mesh.userData.gearBatchRole === 'plate');
   const bluePlate = blue.children.find((mesh) => mesh.userData.gearBatchRole === 'plate');
-  assert.notEqual(sandPlate.material.color.getHex(), bluePlate.material.color.getHex(), 'cor do operative preservada');
+  // Lucas 2026-12-28: a cor da peça é a do NÍVEL de defesa, não a do
+  // operativo — mesmo nível, mesma placa sóbria, qualquer paleta.
+  assert.equal(sandPlate.material.color.getHexString(), '4a4d4f', 'placa Nv4 camo cinza');
+  assert.equal(bluePlate.material.color.getHexString(), '4a4d4f', 'paleta do operativo não pinta o gear');
+  const lv5 = buildGearMesh('vest', 5, { vestColor: '#375b85' });
+  const lv5Plate = lv5.children.find((mesh) => mesh.userData.gearBatchRole === 'plate');
+  assert.notEqual(lv5Plate.material.color.getHex(), sandPlate.material.color.getHex(), 'nível 5 vibrante difere do sóbrio');
 });
 
 test('F28 · remover gear legado libera caixas únicas e trocar de nível mantém geos compartilhados', () => {

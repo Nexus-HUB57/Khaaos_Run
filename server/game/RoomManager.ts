@@ -54,9 +54,11 @@ import {
   type OperativeAvatarRuntime,
 } from "@shared/operative-avatar-catalog";
 import { PermanentCampaignOutboxError, type CampaignRoomProvisionRequest } from "./campaignOutboxWorker";
-import { ciePostgresRepository } from "./cieRepository.postgres";
+import { PermanentCieOutboxError, type CieOpenedNotification, type CieResultNotification, type CieRoomProvisionRequest } from "./cieOutboxWorker";
+import { ciePostgresRepository, type CieResultInput } from "./cieRepository.postgres";
 import { resolveCampaignRing, type CampaignRingResolution, type RingFinishReason } from "./campaignProgression";
 import { RoomEventReplay } from "./RoomEventReplay";
+import { CIE_RULES_PROTOTYPE } from "./specialIncursion";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -157,6 +159,16 @@ export interface BattleRoom {
     finishPromise: Promise<void> | null;
     startAttempts: number;
   };
+  cie?: {
+    eventId: string;
+    campaignId: string;
+    day: number;
+    startedAt: number | null;
+    evaluationCutoffAt: number | null;
+    finishReasonPending: RingFinishReason | null;
+    finishPromise: Promise<void> | null;
+    startAttempts: number;
+  };
   eventReplay: RoomEventReplay<ServerMessage | null>;
 }
 
@@ -166,7 +178,9 @@ type SpatialEntityAdapter = { id: string | number };
 // Coalesce duplicate outbox deliveries inside one Node process. Redis remains
 // the cross-process owner lock; this map prevents duplicate local DB/stat work.
 const campaignRoomProvisionals = new Map<string, Promise<string>>();
+const cieRoomProvisionals = new Map<string, Promise<string>>();
 const CAMPAIGN_RING_EVALUATION_MS = 10 * 60 * 1000;
+const CIE_EVALUATION_MS = CIE_RULES_PROTOTYPE.ringDurationSeconds * 1000;
 
 export type ClientMessage =
   | { type: "join"; roomId?: string; displayName?: string; worldId?: WorldId }
@@ -244,7 +258,10 @@ export type ServerMessage =
   | { type: "queue_left" }
   | { type: "queue_update"; position: number; estimatedWaitSec: number; currentDelta: number; playersInQueue: number }
   | { type: "invite_issued"; roomId: string; invitedUserId: string; expiresAt: number }
-  | { type: "match_found"; roomId: string; players: { userId: string; displayName: string; rating: number }[] };
+  | { type: "match_found"; roomId: string; players: { userId: string; displayName: string; rating: number }[] }
+  | { type: "cie_registration_opened"; eventId: string; campaignId: string; campaignDay: number; closesAt: string; role: "SURVIVOR" | "ELIMINATED" }
+  | { type: "cie_room_assigned"; eventId: string; roomId: string; campaignDay: number }
+  | { type: "cie_result"; eventId: string; campaignDay: number; placement: number; aliveAtEnd: boolean; outcome: string; nextCampaignDay: number | null };
 
 interface SerializedPlayer {
   userId: string;
@@ -356,6 +373,14 @@ export class RoomManager {
     );
     void distributedState.subscribeControl((event) => {
       if (event.type === "auth:revoke" && typeof event.userId === "string") this.closeUserSockets(event.userId);
+      if (event.type === "cie:player_message" && Array.isArray(event.playerIds) && event.message && typeof event.message === "object") {
+        const playerIds = event.playerIds.filter((playerId): playerId is string => typeof playerId === "string");
+        for (const playerId of playerIds) {
+          for (const socket of this.socketsByUser.get(playerId) ?? []) {
+            if (socket.readyState === WebSocket.OPEN) this.send(socket, event.message as ServerMessage);
+          }
+        }
+      }
     }).catch((error) => {
       console.error("[RoomManager] control subscriber unavailable", {
         message: process.env.NODE_ENV === "production" ? "subscriber unavailable" : error instanceof Error ? error.message : String(error),
@@ -867,9 +892,18 @@ export class RoomManager {
       this.send(ws, { type: "error", message: "Sala não encontrada" });
       return;
     }
+    if (room.cie && !room.players.has(userId)) {
+      this.send(ws, { type: "error", code: "CIE_ROSTER_LOCKED", message: "Esta incursão CIE tem roster fechado." });
+      return;
+    }
 
     const currentRoomId = this.userToRoom.get(userId);
     const currentRoom = currentRoomId ? this.rooms.get(currentRoomId) : undefined;
+    if (currentRoom?.cie && currentRoom.status !== "FINISHED") {
+      if (currentRoomId === roomId) this.resumeRoom(userId, ws, roomId);
+      else this.send(ws, { type: "error", code: "CIE_ROSTER_LOCKED", message: "A inscrição na CIE é irrevogável durante a incursão." });
+      return;
+    }
     if (currentRoom?.campaign && currentRoom.status !== "FINISHED") {
       if (currentRoomId === roomId) this.resumeRoom(userId, ws, roomId);
       else this.send(ws, {
@@ -1012,11 +1046,11 @@ export class RoomManager {
   private isCampaignExitBlocked(userId: string, ws?: WebSocket): boolean {
     const roomId = this.userToRoom.get(userId);
     const room = roomId ? this.rooms.get(roomId) : undefined;
-    if (!room?.campaign || room.status === "FINISHED") return false;
+    if ((!room?.campaign && !room?.cie) || room.status === "FINISHED") return false;
     if (ws) this.send(ws, {
       type: "error",
-      code: "CAMPAIGN_ROSTER_LOCKED",
-      message: "A inscrição da campanha é irrevogável; o avatar permanece no Ring.",
+      code: room.cie ? "CIE_ROSTER_LOCKED" : "CAMPAIGN_ROSTER_LOCKED",
+      message: room.cie ? "A inscrição na CIE é irrevogável durante a incursão." : "A inscrição da campanha é irrevogável; o avatar permanece no Ring.",
     });
     return true;
   }
@@ -1027,12 +1061,12 @@ export class RoomManager {
     const room = this.rooms.get(roomId);
     if (!room) return;
 
-    if (room.campaign && room.status !== "FINISHED") {
+    if ((room.campaign || room.cie) && room.status !== "FINISHED") {
       const player = room.players.get(userId);
       if (player?.ws) this.send(player.ws, {
         type: "error",
-        code: "CAMPAIGN_ROSTER_LOCKED",
-        message: "A inscrição da campanha é irrevogável; o avatar permanece no Ring.",
+        code: room.cie ? "CIE_ROSTER_LOCKED" : "CAMPAIGN_ROSTER_LOCKED",
+        message: room.cie ? "A inscrição na CIE é irrevogável durante a incursão." : "A inscrição da campanha é irrevogável; o avatar permanece no Ring.",
       });
       return;
     }
@@ -1096,7 +1130,7 @@ export class RoomManager {
   reapDisconnectedPlayers(now: number = Date.now()): number {
     let reaped = 0;
     for (const room of [...this.rooms.values()]) {
-      if (room.campaign || room.status === "FINISHED") continue;
+      if (room.campaign || room.cie || room.status === "FINISHED") continue;
       let eliminatedInMatch = false;
       for (const player of [...room.players.values()]) {
         if (!isAbandoned(player, now)) continue;
@@ -1227,26 +1261,29 @@ export class RoomManager {
     if (room.status !== "COUNTDOWN" || this.rooms.get(room.id) !== room) return;
 
     const startedAt = Date.now();
-    if (room.campaign) {
+    if (room.campaign || room.cie) {
       try {
-        await this.markCampaignRingStarted(room, startedAt);
-        room.campaign.startAttempts = 0;
+        if (room.campaign) await this.markCampaignRingStarted(room, startedAt);
+        if (room.cie) await this.markCieEventStarted(room, startedAt);
+        const context = room.campaign ?? room.cie!;
+        context.startAttempts = 0;
       } catch (error) {
-        room.campaign.startAttempts += 1;
-        console.error(`[RoomManager] Campaign Ring start failed for ${room.id}:`, error);
-        if (room.campaign.startAttempts < 5 && room.status === "COUNTDOWN" && this.rooms.get(room.id) === room) {
-          const retryMs = Math.min(8_000, 500 * (2 ** (room.campaign.startAttempts - 1)));
+        const context = room.campaign ?? room.cie!;
+        context.startAttempts += 1;
+        console.error(`[RoomManager] ${room.cie ? "CIE event" : "Campaign Ring"} start failed for ${room.id}:`, error);
+        if (context.startAttempts < 5 && room.status === "COUNTDOWN" && this.rooms.get(room.id) === room) {
+          const retryMs = Math.min(8_000, 500 * (2 ** (context.startAttempts - 1)));
           room.countdownSeconds = 0;
           room.countdownHandle = setTimeout(() => {
             room.countdownHandle = null;
             void this.beginMatch(room);
           }, retryMs);
           room.countdownHandle.unref?.();
-          this.broadcast(room, { type: "error", message: `Início do Ring pendente; nova tentativa em ${Math.ceil(retryMs / 1000)}s.` });
+          this.broadcast(room, { type: "error", message: `Início da incursão pendente; nova tentativa em ${Math.ceil(retryMs / 1000)}s.` });
         } else if (room.status === "COUNTDOWN" && this.rooms.get(room.id) === room) {
           this.cancelCountdown(room);
           for (const player of room.players.values()) {
-            if (player.ws) this.send(player.ws, { type: "error", message: "Não foi possível confirmar o início do Ring. A sala permanece em espera." });
+            if (player.ws) this.send(player.ws, { type: "error", message: "Não foi possível confirmar o início da incursão. A sala permanece em espera." });
           }
         }
         return;
@@ -1260,6 +1297,11 @@ export class RoomManager {
       room.campaign.startedAt = startedAt;
       room.campaign.evaluationCutoffAt = startedAt + CAMPAIGN_RING_EVALUATION_MS;
       room.campaign.finishReasonPending = null;
+    }
+    if (room.cie) {
+      room.cie.startedAt = startedAt;
+      room.cie.evaluationCutoffAt = startedAt + CAMPAIGN_RING_EVALUATION_MS;
+      room.cie.finishReasonPending = null;
     }
     room.currentPhase = 1;
     room.phaseStartedAt = startedAt;
@@ -1398,16 +1440,63 @@ export class RoomManager {
     }
   }
 
+  private async markCieEventStarted(room: BattleRoom, startedAt: number): Promise<void> {
+    const cie = room.cie;
+    if (!cie) return;
+    const rosterIds = [...room.players.keys()].sort();
+    if (rosterIds.length < CIE_RULES_PROTOTYPE.survivorSlots + 1
+      || rosterIds.length > CIE_RULES_PROTOTYPE.capacity) throw new Error("CIE_ROOM_ROSTER_SIZE_INVALID_AT_START");
+
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const eventResult = await client.query<{
+        campaign_id: string; campaign_day: number; status: string; room_id: string | null;
+      }>(`SELECT campaign_id, campaign_day, status, room_id FROM cie_events WHERE id = $1 FOR UPDATE`, [cie.eventId]);
+      const event = eventResult.rows[0];
+      if (!event || event.campaign_id !== cie.campaignId || event.campaign_day !== cie.day
+        || event.room_id !== room.id || !["LOCKED", "IN_PROGRESS"].includes(event.status)) {
+        throw new Error("CIE_EVENT_START_CONTEXT_MISMATCH");
+      }
+      const selected = await client.query<{ player_id: string; role: "SURVIVOR" | "ELIMINATED" }>(`
+        SELECT player_id, role FROM cie_participants
+        WHERE event_id = $1 AND selected = true ORDER BY player_id FOR UPDATE
+      `, [cie.eventId]);
+      const selectedIds = selected.rows.map((row) => row.player_id);
+      const survivors = selected.rows.filter((row) => row.role === "SURVIVOR").length;
+      const eliminated = selected.rows.filter((row) => row.role === "ELIMINATED").length;
+      if (selectedIds.length !== rosterIds.length || selectedIds.some((id, index) => id !== rosterIds[index])
+        || survivors !== CIE_RULES_PROTOTYPE.survivorSlots || eliminated < 1
+        || eliminated > CIE_RULES_PROTOTYPE.eliminatedSlotsMax) {
+        throw new Error("CIE_SELECTED_ROSTER_CHANGED_BEFORE_START");
+      }
+      if (event.status === "LOCKED") {
+        const updated = await client.query(`
+          UPDATE cie_events SET status = 'IN_PROGRESS', updated_at = $2
+          WHERE id = $1 AND status = 'LOCKED' AND room_id = $3
+        `, [cie.eventId, new Date(startedAt), room.id]);
+        if (updated.rowCount !== 1) throw new Error("CIE_EVENT_START_UPDATE_CONFLICT");
+      }
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   // ─── Authoritative Tick ──────────────────────────────────────────────────
 
   private tick(room: BattleRoom, now = Date.now()) {
     if (room.status !== "IN_PROGRESS") return;
 
     this.advancePlayerMovement(room, now);
-    if (room.campaign?.evaluationCutoffAt !== null && room.campaign?.evaluationCutoffAt !== undefined
-      && now >= room.campaign.evaluationCutoffAt) {
+    const evaluationCutoffAt = room.campaign?.evaluationCutoffAt ?? room.cie?.evaluationCutoffAt;
+    if (evaluationCutoffAt !== null && evaluationCutoffAt !== undefined && now >= evaluationCutoffAt) {
       const aliveCount = [...room.players.values()].filter((player) => player.status === "VIVO" && player.health > 0).length;
-      room.campaign.finishReasonPending = aliveCount <= 1 ? "LAST_SURVIVOR" : "TIME_LIMIT";
+      if (room.campaign) room.campaign.finishReasonPending = aliveCount <= 1 ? "LAST_SURVIVOR" : "TIME_LIMIT";
+      if (room.cie) room.cie.finishReasonPending = aliveCount <= 1 ? "LAST_SURVIVOR" : "TIME_LIMIT";
       this.checkVictory(room);
       return;
     }
@@ -1535,18 +1624,20 @@ export class RoomManager {
   private checkVictory(room: BattleRoom) {
     if (room.status !== "IN_PROGRESS") return;
     const alive = [...room.players.values()].filter((p) => p.status === "VIVO");
-    const finishReason = room.campaign?.finishReasonPending ?? (alive.length <= 1 ? "LAST_SURVIVOR" : null);
+    const finishReason = room.campaign?.finishReasonPending ?? room.cie?.finishReasonPending
+      ?? (alive.length <= 1 ? "LAST_SURVIVOR" : null);
     if (alive.length > 1 && !finishReason) return;
 
     const finishedAt = Date.now();
     const campaignResolution = room.campaign
       ? this.buildCampaignRingResolution(room, finishReason ?? "LAST_SURVIVOR")
       : null;
+    const cieResults = room.cie ? this.buildCieResults(room) : null;
     room.status = "FINISHED";
     room.finishedAt = finishedAt;
     room.winnerId = campaignResolution
       ? campaignResolution.championId ?? (finishReason === "LAST_SURVIVOR" ? alive[0]?.userId ?? null : null)
-      : alive[0]?.userId ?? null;
+      : cieResults?.[0]?.playerId ?? alive[0]?.userId ?? null;
     if (room.campaign && campaignResolution) {
       const advanced = new Set(campaignResolution.day === 7
         ? campaignResolution.championId ? [campaignResolution.championId] : []
@@ -1573,6 +1664,7 @@ export class RoomManager {
 
     const all = [...room.players.values()];
     const campaignRankById = new Map(campaignResolution?.results.map((result) => [result.playerId, result.survivorRank]) ?? []);
+    const cieRankById = new Map(cieResults?.map((result) => [result.playerId, result.placement]) ?? []);
     // Sem campanha, TODOS os jogadores entram em `ordered` — o vencedor é
     // movido ao topo logo abaixo. Filtrá-lo aqui o excluía de participants,
     // rankings e payouts (partida de 2: rankings [] e só 1 claim de payout,
@@ -1583,7 +1675,10 @@ export class RoomManager {
         const rankB = campaignRankById.get(b.userId) ?? Number.POSITIVE_INFINITY;
         return rankA - rankB || b.kills - a.kills || b.joinedMatchAt - a.joinedMatchAt;
       })
-      : all
+      : cieResults
+        ? all.sort((a, b) => (cieRankById.get(a.userId) ?? Number.POSITIVE_INFINITY)
+          - (cieRankById.get(b.userId) ?? Number.POSITIVE_INFINITY))
+        : all
         .sort((a, b) => b.kills - a.kills || b.joinedMatchAt - a.joinedMatchAt);
     if (!campaignResolution && room.winnerId) {
       const winnerIndex = ordered.findIndex((player) => player.userId === room.winnerId);
@@ -1601,7 +1696,20 @@ export class RoomManager {
     const campaignPersistence = campaignResolution && room.campaign
       ? this.persistCampaignRingResolutionWithRetry(room, campaignResolution, finishedAt)
       : Promise.resolve();
-    const finishPromise = Promise.all([applyMatchRankings(room.id, participants), campaignPersistence])
+    const ciePersistence = cieResults && room.cie
+      ? this.persistCieEventResolutionWithRetry(room, cieResults)
+      : Promise.resolve();
+    const finishPromise = room.cie
+      ? ciePersistence.then(() => {
+        const rankings = cieResults!.map((result) => ({
+          userId: result.playerId,
+          kills: room.players.get(result.playerId)?.kills ?? 0,
+          placement: result.placement,
+        }));
+        this.broadcast(room, { type: "match_finished", winnerId: room.winnerId, rankings });
+        this.broadcastRoomState(room);
+      })
+      : Promise.all([applyMatchRankings(room.id, participants), campaignPersistence])
       .then(([results]) => {
         const rankings = results.map((result) => ({
           userId: result.userId,
@@ -1616,7 +1724,7 @@ export class RoomManager {
         this.broadcastRoomState(room);
       })
       .catch((error) => {
-        console.error(campaignResolution ? "[Campaign/Ranking] finish persistence failed" : "[Ranking] failed", error);
+        console.error(room.cie ? "[CIE] finish persistence failed" : campaignResolution ? "[Campaign/Ranking] finish persistence failed" : "[Ranking] failed", error);
         this.broadcast(room, {
           type: "match_finished",
           winnerId: room.winnerId,
@@ -1625,12 +1733,13 @@ export class RoomManager {
         this.broadcastRoomState(room);
       });
     if (room.campaign) room.campaign.finishPromise = finishPromise;
+    if (room.cie) room.cie.finishPromise = finishPromise;
 
     // Fase 16 — payouts KRC do fim de partida (2PC + idempotency por room/player).
     // Paridade com o guard de ranking (applyMatchRankings): participante
     // único (ex.: adversário saiu no meio da partida) não gera prêmio —
     // sem isso, lobby privado + conta alt saindo farmaria o 1º lugar.
-    const payouts = participants.length < 2 ? [] : computeMatchPayouts(participants.map((participant) => ({
+    const payouts = room.cie || participants.length < 2 ? [] : computeMatchPayouts(participants.map((participant) => ({
       userId: participant.userId,
       kills: participant.kills,
       placement: participant.placement,
@@ -1647,6 +1756,39 @@ export class RoomManager {
         .catch((error) => { console.error("[Payouts] settlement falhou (recovery cobrirá)", error); });
     }
     if (room.campaign) room.campaign.finishPromise = Promise.all([finishPromise, payoutPromise]).then(() => undefined);
+    if (room.cie) room.cie.finishPromise = finishPromise;
+  }
+
+  private buildCieResults(room: BattleRoom): CieResultInput[] {
+    if (!room.cie || room.players.size !== room.minPlayersToStart) throw new Error("CIE_ROOM_ROSTER_CHANGED_DURING_MATCH");
+    return [...room.players.values()]
+      .sort((a, b) => Number(b.status === "VIVO" && b.health > 0) - Number(a.status === "VIVO" && a.health > 0)
+        || Math.max(0, b.health) - Math.max(0, a.health)
+        || b.kills - a.kills
+        || a.userId.localeCompare(b.userId))
+      .map((player, index) => ({
+        playerId: player.userId,
+        placement: index + 1,
+        aliveAtEnd: player.status === "VIVO" && player.health > 0,
+        // No authoritative inventory/loot contract exists yet; fail closed.
+        returnSealAtFinish: false,
+      }));
+  }
+
+  private async persistCieEventResolutionWithRetry(room: BattleRoom, results: CieResultInput[]): Promise<void> {
+    if (!room.cie) throw new Error("CIE_CONTEXT_REQUIRED");
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        await ciePostgresRepository.resolveEvent(room.cie.eventId, results);
+        return;
+      } catch (error) {
+        lastError = error;
+        console.error(`[RoomManager] CIE result persistence attempt ${attempt + 1}/5 failed`, error);
+        if (attempt < 4) await new Promise((resolve) => setTimeout(resolve, Math.min(4_000, 250 * (2 ** attempt))));
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error("CIE_RESULT_PERSISTENCE_FAILED");
   }
 
   private buildCampaignRingResolution(room: BattleRoom, finishReason: RingFinishReason): CampaignRingResolution {
@@ -2622,6 +2764,309 @@ export class RoomManager {
     const stats = await this.storage.getPlayerStats(userId);
     const rating = (stats as any).rating ?? 1000;
     this.matchmaking.enqueue(userId, displayName, rating, ws, mode, worldId);
+  }
+
+  async notifyCieRegistrationOpened(event: CieOpenedNotification): Promise<void> {
+    if (!event.eventId.trim() || !event.campaignId.trim() || !Number.isInteger(event.campaignDay)
+      || event.campaignDay < 1 || event.campaignDay > 6 || !Number.isFinite(Date.parse(event.closesAt))) {
+      throw new PermanentCieOutboxError("INVALID_CIE_OPENED_NOTIFICATION");
+    }
+    const eligible = await pool.query<{ player_id: string; role: "SURVIVOR" | "ELIMINATED" }>(`
+      SELECT player_id,
+             CASE WHEN state = 'SURVIVOR' THEN 'SURVIVOR' ELSE 'ELIMINATED' END AS role
+      FROM cie_campaign_players
+      WHERE campaign_id = $1 AND presence_expires_at > now()
+        AND ((state = 'SURVIVOR' AND current_day = $2 + 1)
+          OR (state = 'ELIMINATED' AND current_day <= $2 AND return_used = false))
+      ORDER BY player_id
+    `, [event.campaignId, event.campaignDay]);
+    for (const role of ["SURVIVOR", "ELIMINATED"] as const) {
+      const playerIds = eligible.rows.filter((row) => row.role === role).map((row) => row.player_id);
+      if (playerIds.length === 0) continue;
+      await this.publishCiePlayerMessage(playerIds, {
+        type: "cie_registration_opened",
+        eventId: event.eventId,
+        campaignId: event.campaignId,
+        campaignDay: event.campaignDay,
+        closesAt: event.closesAt,
+        role,
+      });
+    }
+  }
+
+  async notifyCieResult(event: CieResultNotification): Promise<void> {
+    const payload = event.payload;
+    if (!event.eventId.trim() || !event.playerId.trim()
+      || !Number.isInteger(payload.campaignDay) || !Number.isInteger(payload.placement)
+      || typeof payload.aliveAtEnd !== "boolean" || typeof payload.outcome !== "string") {
+      throw new PermanentCieOutboxError("INVALID_CIE_RESULT_NOTIFICATION");
+    }
+    await this.publishCiePlayerMessage([event.playerId], {
+      type: "cie_result",
+      eventId: event.eventId,
+      campaignDay: payload.campaignDay as number,
+      placement: payload.placement as number,
+      aliveAtEnd: payload.aliveAtEnd,
+      outcome: payload.outcome,
+      nextCampaignDay: Number.isInteger(payload.nextCampaignDay) ? payload.nextCampaignDay as number : null,
+    });
+  }
+
+  private async publishCiePlayerMessage(playerIds: string[], message: ServerMessage): Promise<void> {
+    const uniqueIds = [...new Set(playerIds.filter((playerId) => typeof playerId === "string" && playerId.trim()))];
+    for (let offset = 0; offset < uniqueIds.length; offset += 250) {
+      await distributedState.publishControl({
+        type: "cie:player_message",
+        playerIds: uniqueIds.slice(offset, offset + 250),
+        message,
+      });
+    }
+  }
+
+  /** Recreate rooms for durable LOCKED CIE events after a process restart. */
+  async recoverLockedCieRooms(): Promise<number> {
+    const pending = await pool.query<{
+      event_id: string;
+      player_id: string;
+      campaign_day: number;
+      role: "SURVIVOR" | "ELIMINATED";
+    }>(`
+      SELECT e.id AS event_id, e.campaign_day, p.player_id, p.role
+      FROM cie_events e
+      JOIN LATERAL (
+        SELECT player_id, role FROM cie_participants
+        WHERE event_id = e.id AND selected = true ORDER BY player_id LIMIT 1
+      ) p ON true
+      WHERE e.status = 'LOCKED'
+      ORDER BY e.roster_locked_at, e.id
+    `);
+    let recovered = 0;
+    for (const event of pending.rows) {
+      await this.ensureCieRoom({
+        eventId: event.event_id,
+        playerId: event.player_id,
+        campaignDay: event.campaign_day,
+        role: event.role,
+        idempotencyKey: `cie-recovery:${event.event_id}`,
+      });
+      recovered += 1;
+    }
+    return recovered;
+  }
+
+  /**
+   * Idempotently provisions the room from the selected CIE roster in PostgreSQL.
+   * Outbox payload fields are assertions only; participant selection is the authority.
+   */
+  async ensureCieRoom(input: CieRoomProvisionRequest): Promise<string> {
+    if (!input.eventId.trim() || !input.playerId.trim() || !input.idempotencyKey.trim()
+      || !Number.isInteger(input.campaignDay) || input.campaignDay < 1 || input.campaignDay > 6
+      || (input.role !== "SURVIVOR" && input.role !== "ELIMINATED")) {
+      throw new PermanentCieOutboxError("INVALID_CIE_ROOM_PROVISION_REQUEST");
+    }
+    const existingProvision = cieRoomProvisionals.get(input.eventId);
+    if (existingProvision) return existingProvision;
+    const provision = this.provisionCieRoom(input);
+    cieRoomProvisionals.set(input.eventId, provision);
+    try {
+      return await provision;
+    } finally {
+      if (cieRoomProvisionals.get(input.eventId) === provision) cieRoomProvisionals.delete(input.eventId);
+    }
+  }
+
+  private async provisionCieRoom(input: CieRoomProvisionRequest): Promise<string> {
+    const client = await pool.connect();
+    let roomId: string;
+    let campaignId: string;
+    let day: number;
+    let roster: Array<{ player_id: string; role: "SURVIVOR" | "ELIMINATED" }>;
+    let eventStatus: string;
+    try {
+      await client.query("BEGIN");
+      const eventResult = await client.query<{
+        id: string; campaign_id: string; campaign_day: number; status: string; room_id: string | null;
+      }>(`SELECT id, campaign_id, campaign_day, status, room_id FROM cie_events WHERE id = $1 FOR UPDATE`, [input.eventId]);
+      const event = eventResult.rows[0];
+      if (!event) throw new PermanentCieOutboxError("CIE_EVENT_NOT_FOUND");
+      if (event.campaign_day !== input.campaignDay || !["LOCKED", "IN_PROGRESS"].includes(event.status)) {
+        throw new PermanentCieOutboxError(`CIE_EVENT_NOT_PROVISIONABLE:${event.status}`);
+      }
+      campaignId = event.campaign_id;
+      day = event.campaign_day;
+      eventStatus = event.status;
+      const rosterResult = await client.query<{ player_id: string; role: "SURVIVOR" | "ELIMINATED" }>(`
+        SELECT player_id, role FROM cie_participants
+        WHERE event_id = $1 AND selected = true
+        ORDER BY player_id FOR UPDATE
+      `, [input.eventId]);
+      roster = rosterResult.rows;
+      const survivorCount = roster.filter((player) => player.role === "SURVIVOR").length;
+      const eliminatedCount = roster.filter((player) => player.role === "ELIMINATED").length;
+      if (survivorCount !== CIE_RULES_PROTOTYPE.survivorSlots
+        || eliminatedCount < 1 || eliminatedCount > CIE_RULES_PROTOTYPE.eliminatedSlotsMax) {
+        throw new PermanentCieOutboxError("CIE_SELECTED_ROSTER_COUNTS_INVALID");
+      }
+      const triggeringParticipant = roster.find((player) => player.player_id === input.playerId);
+      if (!triggeringParticipant || triggeringParticipant.role !== input.role) {
+        throw new PermanentCieOutboxError("CIE_OUTBOX_PARTICIPANT_ASSERTION_MISMATCH");
+      }
+      roomId = event.room_id ?? `cie-${event.id}`;
+      if (roomId.length > 128) throw new PermanentCieOutboxError("CIE_ROOM_ID_TOO_LONG");
+      if (!event.room_id) {
+        const roomUpdate = await client.query(`
+          UPDATE cie_events SET room_id = $2, updated_at = now()
+          WHERE id = $1 AND room_id IS NULL
+        `, [input.eventId, roomId]);
+        if (roomUpdate.rowCount !== 1) throw new Error("CIE_ROOM_ID_PERSISTENCE_CONFLICT");
+      }
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    const existingLocal = this.rooms.get(roomId);
+    if (existingLocal) {
+      this.assertCieRoomMatches(existingLocal, input, campaignId, day, roster);
+      if (existingLocal.status === "LOBBY") this.beginCountdown(existingLocal);
+      return roomId;
+    }
+    if (eventStatus === "IN_PROGRESS") {
+      const remote = await this.mesh.getRemoteRoom(roomId).catch(() => null);
+      if (remote && remote.maxPlayers === CIE_RULES_PROTOTYPE.capacity && remote.playerCount === roster.length) return roomId;
+      throw new Error("CIE_ROOM_ACTIVE_STATE_RESTORE_REQUIRED");
+    }
+
+    const ownerToken = await distributedState.setRoomOwner(roomId);
+    if (!ownerToken) {
+      const remote = await this.mesh.getRemoteRoom(roomId).catch(() => null);
+      if (remote && remote.maxPlayers === CIE_RULES_PROTOTYPE.capacity && remote.playerCount === roster.length) return roomId;
+      throw new Error("CIE_ROOM_OWNED_BY_ANOTHER_NODE");
+    }
+
+    try {
+      const rosterIds = roster.map((player) => player.player_id);
+      const [statsRows, profileRows] = await Promise.all([
+        Promise.all(rosterIds.map(async (userId) => [userId, await this.storage.getPlayerStats(userId)] as const)),
+        db.select({ id: users.id, firstName: users.firstName, lastName: users.lastName }).from(users).where(inArray(users.id, rosterIds)),
+      ]);
+      const statsByUser = new Map(statsRows);
+      const displayNameByUser = new Map(profileRows.map((profile) => [
+        profile.id,
+        [profile.firstName, profile.lastName].filter(Boolean).join(" ").trim(),
+      ]));
+      const now = Date.now();
+      const room: BattleRoom = {
+        id: roomId,
+        worldId: "CIGKV",
+        status: "LOBBY",
+        maxPlayers: CIE_RULES_PROTOTYPE.capacity,
+        players: new Map(),
+        currentPhase: 1,
+        phaseStartedAt: now,
+        isShrinking: false,
+        centerX: 50,
+        centerY: 50,
+        loot: [],
+        playerGrid: new SpatialGrid(15),
+        lootGrid: new SpatialGrid(12),
+        createdAt: now,
+        startedAt: null,
+        finishedAt: null,
+        winnerId: null,
+        tickHandle: null,
+        countdownSeconds: 10,
+        hostId: null,
+        isPrivate: false,
+        inviteCode: null,
+        countdownHandle: null,
+        minPlayersToStart: roster.length,
+        eventReplay: new RoomEventReplay<ServerMessage | null>(),
+        cie: {
+          eventId: input.eventId, campaignId, day, startedAt: null, evaluationCutoffAt: null,
+          finishReasonPending: null, finishPromise: null, startAttempts: 0,
+        },
+      };
+      const preparedPlayers = roster.map(({ player_id: userId }, index): RoomPlayer => {
+        const stats = statsByUser.get(userId);
+        if (!stats) throw new Error("CIE_PLAYER_STATS_NOT_FOUND");
+        const socket = [...(this.socketsByUser.get(userId) ?? [])]
+          .find((candidate) => candidate.readyState === WebSocket.OPEN) ?? null;
+        const posX = 5 + (index % 10) * 10;
+        const posY = 5 + Math.floor(index / 10) * 10;
+        const joinedAt = now;
+        return {
+          userId,
+          displayName: displayNameByUser.get(userId) || userId.slice(0, 8),
+          selectedOperativeId: getOperativeAvatarOption(stats.selectedOperativeId).id,
+          ws: socket,
+          posX, posY, targetPosX: posX, targetPosY: posY,
+          lastMovementAt: now, speedMultiplier: 1, speedBoostUntil: 0,
+          carryCapacity: 50, carriedWeight: 0,
+          health: stats.health, maxHealth: stats.maxHealth, status: "VIVO", kills: 0,
+          isConnected: Boolean(socket), lastSeenAt: now,
+          equippedDamage: 15, equippedRange: 8,
+          packbackItemIds: [], packbackItems: [], lastPackBackUseAt: 0, lastAttackAt: 0,
+          posHistory: new PositionHistory(1000), damageDealt: 0, joinedMatchAt: joinedAt,
+          isReady: true, isHost: false, rating: stats.rating ?? 1000,
+        };
+      });
+      const conflicts = rosterIds.filter((userId) => {
+        const previousRoomId = this.userToRoom.get(userId);
+        const previousRoom = previousRoomId ? this.rooms.get(previousRoomId) : undefined;
+        return previousRoomId !== roomId && previousRoom
+          && (previousRoom.status === "IN_PROGRESS" || previousRoom.status === "COUNTDOWN");
+      });
+      if (conflicts.length) throw new Error(`CIE_PLAYER_ALREADY_IN_ACTIVE_ROOM:${conflicts.slice(0, 5).join(",")}`);
+
+      this.rooms.set(roomId, room);
+      for (const player of preparedPlayers) {
+        const previousRoomId = this.userToRoom.get(player.userId);
+        if (previousRoomId && previousRoomId !== roomId) {
+          const previousRoom = this.rooms.get(previousRoomId);
+          if (previousRoom) this.leaveRoom(player.userId);
+          else this.userToRoom.delete(player.userId);
+        }
+        this.matchmaking.dequeue(player.userId);
+        room.players.set(player.userId, player);
+        room.playerGrid.insert({ ...player, id: player.userId });
+        this.userToRoom.set(player.userId, roomId);
+      }
+      await distributedState.publishControl({
+        type: "cie_room_created", roomId, eventId: input.eventId, campaignId, campaignDay: day, playerIds: rosterIds,
+      });
+      await this.mesh.mirrorRoom(this.toMeshRecord(room));
+      for (const player of room.players.values()) {
+        if (player.ws) this.send(player.ws, { type: "welcome", userId: player.userId, roomId });
+      }
+      this.broadcastRoomState(room);
+      await this.publishCiePlayerMessage(rosterIds, { type: "cie_room_assigned", eventId: input.eventId, roomId, campaignDay: day });
+      this.beginCountdown(room);
+      return roomId;
+    } catch (error) {
+      const partialRoom = this.rooms.get(roomId);
+      if (partialRoom?.cie?.eventId === input.eventId) this.rollbackRoomCreation(partialRoom, "cie_provision_failed");
+      else await distributedState.releaseRoomOwner(roomId, ownerToken).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  private assertCieRoomMatches(
+    room: BattleRoom,
+    input: CieRoomProvisionRequest,
+    campaignId: string,
+    day: number,
+    roster: Array<{ player_id: string; role: "SURVIVOR" | "ELIMINATED" }>,
+  ): void {
+    const rosterIds = roster.map((player) => player.player_id);
+    if (room.cie?.eventId !== input.eventId || room.cie.campaignId !== campaignId || room.cie.day !== day
+      || room.maxPlayers !== CIE_RULES_PROTOTYPE.capacity || room.players.size !== rosterIds.length
+      || rosterIds.some((playerId) => !room.players.has(playerId))) {
+      throw new PermanentCieOutboxError("CIE_ROOM_IDEMPOTENCY_CONFLICT");
+    }
   }
 
   /**

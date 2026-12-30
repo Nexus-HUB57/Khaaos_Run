@@ -31,6 +31,11 @@ export const MICRO_PRESETS = Object.freeze({
   concrete: Object.freeze({ repeat: 2.0, roughBase: .92, roughVar: .08, normalStrength: .7, cell: 12, weave: false }),
   plastic: Object.freeze({ repeat: 1.6, roughBase: .6, roughVar: .06, normalStrength: .15, cell: 20, weave: false }),
   skin: Object.freeze({ repeat: 2.2, roughBase: .55, roughVar: .1, normalStrength: .22, cell: 24, weave: false }),
+  fur: Object.freeze({ repeat: 3.0, roughBase: .94, roughVar: .045, normalStrength: .11, cell: 30, weave: false }),
+  feather: Object.freeze({ repeat: 2.6, roughBase: .86, roughVar: .055, normalStrength: .13, cell: 18, weave: false }),
+  amphibian: Object.freeze({ repeat: 2.4, roughBase: .72, roughVar: .07, normalStrength: .16, cell: 22, weave: false }),
+  'swamp-dry': Object.freeze({ repeat: 2.2, roughBase: .92, roughVar: .055, normalStrength: .18, cell: 14, weave: false }),
+  'swamp-wet': Object.freeze({ repeat: 2.0, roughBase: .68, roughVar: .09, normalStrength: .12, cell: 16, weave: false }),
 });
 
 export function microDetailParams(preset = 'fabric', seed = 1) {
@@ -412,5 +417,180 @@ export function applySectorGround(material, { strength = 0.13, roughAmount = 0.1
   material.customProgramCacheKey = () => `kr-sector-ground-${strength}-${roughAmount}-${hueAmount}`;
   material.userData.macroBreakup = { strength, roughAmount, hueAmount };
   material.userData.sectorGround = { sectors: CIGKV_SECTOR_GROUND.map((s) => s.id), featherM: SECTOR_FEATHER_M };
+  return material;
+}
+
+// ============================================================================
+// PRIADUS A2 — CHÃO POR SETOR (padrão CIGKV A1, referência de qualidade).
+// Os 5 setores de Priadus (scenarios.sectorNames W2) ganham identidade de
+// solo no shader do ÚNICO material do terreno — tint/roughness/gramática
+// próprios por distrito + lodo abissal no perímetro, transição larga com
+// borda ondulada por ruído. Zero draw/tri/textura novo: mesmo mesh, mesmo
+// material, mesmo canvas 512² regenerado (regra dura da A1 do CIGKV).
+// Centros/raios = layout 5× do Priadus (layout3d × linearScaleFor('Priadus')
+// = √5: ±95→±212, ±100→±224, r 62/66→139/148; praça r 40→89 — o SSOT usa
+// 104 p/ cobrir a praça do terminal, mesma mão do CIGKV). A função pura
+// abaixo é o espelho testável headless do GLSL gerado dos MESMOS números
+// (SSOT única: PRIADUS_SECTOR_GROUND; wobble semeado deslocado do CIGKV
+// para as bordas orgânicas não coincidirem entre mundos).
+// Gramática por setor (cânone Fase 12.2 + PRIADUS REALISMO):
+//  · Pantanosa — lama negra encharcada: mais escura/fria e manchas de água
+//    rasa que baixam a roughness (brilho de pântano LOCALIZADO — nunca o
+//    chão inteiro molhado, lição da "areia molhada" do veredito G100
+//    3724d26 no CIGKV);
+//  · Bosque — litter fino de folhas sobre o musgo (ruído 2,8 m quente);
+//  · Área de Caça — terra pisoteada nas trilhas (sulcos anisotrópicos
+//    diagonais suaves, sem grade reta);
+//  · Templo Antigo — musgo rastejante nas juntas da pedra (patches verdes
+//    por ridge de ruído + roughness maior onde o musgo toma);
+//  · Terminal ZEX — placas técnicas oxidadas (manchas frias em 2 escalas
+//    + speckle fino de ferrugem);
+//  · Perímetro — lodo abissal molhado (mais escuro e azulado, algas em
+//    manchas largas, roughness menor — o anel de água do cânone do
+//    terreno: ilhas de mangue emergindo do abismo).
+// ============================================================================
+export const PRIADUS_SECTOR_GROUND = Object.freeze([
+  // tint = multiplicador sobre o canvas base (musgo '#46543e'); rough =
+  // delta de roughness; detailM/detailAmp = gramática de ruído do setor.
+  // Tints todos dentro de [.80, 1.12] — piso de visibilidade da Fase 4a
+  // (nenhum setor pode escurecer o chão para tela preta).
+  Object.freeze({ id: 'pantanosa', label: 'Área Pantanosa', cx: -212, cz: -212, r: 139, tint: [.86, .95, .94], rough: -.05, detailM: 5, detailAmp: .12 }),
+  Object.freeze({ id: 'bosque',    label: 'Bosque',         cx: 212,  cz: -212, r: 139, tint: [1.10, 1.03, .84], rough: .04, detailM: 2.8, detailAmp: .13 }),
+  Object.freeze({ id: 'caca',      label: 'Área de Caça',   cx: -224, cz: 212,  r: 148, tint: [1.06, .97, .95],  rough: .06, detailM: 14, detailAmp: .08 }),
+  Object.freeze({ id: 'templo',    label: 'Templo Antigo',  cx: 224,  cz: 212,  r: 148, tint: [.95, 1.03, .90],  rough: .07, detailM: 9, detailAmp: .11 }),
+  Object.freeze({ id: 'terminal',  label: 'Terminal ZEX',   cx: 0,    cz: 0,    r: 104, tint: [1.0, 1.0, 1.12],  rough: .02, detailM: 18, detailAmp: .05 }),
+]);
+export const PRIADUS_PERIMETER_GROUND = Object.freeze({
+  id: 'lodo', label: 'Lodo Abissal', tint: [.80, .88, .94], rough: -.07, detailM: 30, detailAmp: .08,
+});
+// Semente do wobble deslocada da CIGKV (913/-471, escala 52): as bordas
+// onduladas de dois mundos diferentes nunca coincidem (teste cego Fase 10).
+const PRIADUS_WOBBLE = Object.freeze([-611, -739]);
+const PRIADUS_WOBBLE_SCALE = 48;
+const PRIADUS_WOBBLE_M = 28;
+
+/**
+ * Identidade do chão Priadus em (x,z) — pura, determinística, headless.
+ * @returns {{weights:Object, tint:number[], roughDelta:number, dominant:string}}
+ */
+export function priadusSectorGroundAt(x, z) {
+  const wobble = (sectorNoise(x + PRIADUS_WOBBLE[0], z + PRIADUS_WOBBLE[1], PRIADUS_WOBBLE_SCALE) - .5) * PRIADUS_WOBBLE_M;
+  const weights = {};
+  let tint = [1, 1, 1], roughDelta = 0, dominant = 'base', best = 0;
+  for (const s of PRIADUS_SECTOR_GROUND) {
+    const d = Math.hypot(x - s.cx, z - s.cz) + wobble;
+    const w = smoothstepJs(s.r + SECTOR_FEATHER_M / 2, s.r - SECTOR_FEATHER_M / 2, d);
+    weights[s.id] = +w.toFixed(4);
+    if (w > 0) {
+      tint = tint.map((c, i) => c + (s.tint[i] - c) * w);
+      roughDelta += (s.rough - roughDelta) * w;
+      if (w > best) { best = w; dominant = s.id; }
+    }
+  }
+  const cheb = Math.max(Math.abs(x), Math.abs(z)) + wobble * .6;
+  const wp = smoothstepJs(PERIMETER_IN_M, PERIMETER_OUT_M, cheb) * .82;
+  weights.lodo = +wp.toFixed(4);
+  if (wp > 0) {
+    tint = tint.map((c, i) => c + (PRIADUS_PERIMETER_GROUND.tint[i] - c) * wp);
+    roughDelta += (PRIADUS_PERIMETER_GROUND.rough - roughDelta) * wp;
+    if (wp > best) dominant = 'lodo';
+  }
+  return { weights, tint: tint.map((c) => +c.toFixed(4)), roughDelta: +roughDelta.toFixed(4), dominant };
+}
+
+/**
+ * Aplica o chão por setor do Priadus (A2) num material de terreno, num
+ * único onBeforeCompile — mesmo contrato da A1 do CIGKV: ~60 ALU/fragmento,
+ * zero textura/draw/tri novo. Gramática por setor além do tint/rough:
+ * Pantanosa molhada LOCALIZADA, litter do Bosque, trilhas pisoteadas da
+ * Área de Caça, musgo nas juntas do Templo, oxidação de placas do Terminal,
+ * algas do lodo abissal. roughMin 0,40 (abaixo do piso 0,45 do CIGKV:
+ * pântano CANÔNICO tem brilho de água rasa em manchas — a Fase 4a já
+ * garante o piso de visibilidade geral, e o chão inteiro nunca desce).
+ */
+export function applyPriadusSectorGround(material, { strength = 0.13, roughAmount = 0.1, hueAmount = 0.12, roughMin = 0.4 } = {}) {
+  const f = (n) => Number(n).toFixed(3);
+  const sectorGlsl = PRIADUS_SECTOR_GROUND.map((s) => `
+        {
+          float krD = distance(krXZ, vec2(${f(s.cx)}, ${f(s.cz)})) + krWobble;
+          float krW = smoothstep(${f(s.r + SECTOR_FEATHER_M / 2)}, ${f(s.r - SECTOR_FEATHER_M / 2)}, krD);
+          krTint = mix(krTint, vec3(${s.tint.map(f).join(', ')}), krW);
+          krRough = mix(krRough, ${f(s.rough)}, krW);
+          krDetail += (krNoise(krXZ / ${f(s.detailM)} + ${f(s.cx * .01)}) - 0.5) * ${f(s.detailAmp)} * krW;
+          krW_${s.id} = krW;
+        }`).join('');
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vMacroWorldPos;')
+      .replace('#include <worldpos_vertex>',
+        '#include <worldpos_vertex>\nvMacroWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vMacroWorldPos;
+        float krHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float krNoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+          return mix(mix(krHash(i), krHash(i + vec2(1.0, 0.0)), u.x),
+                     mix(krHash(i + vec2(0.0, 1.0)), krHash(i + vec2(1.0, 1.0)), u.x), u.y);
+        }
+        float krMacro(vec2 xz) {
+          return krNoise(xz / 64.0) * 0.62 + krNoise(xz / 23.0 + 17.31) * 0.38;
+        }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float krM = krMacro(vMacroWorldPos.xz);
+        diffuseColor.rgb *= ${(1 - strength).toFixed(3)} + krM * ${(strength * 2).toFixed(3)};
+        vec3 krWarm = vec3(1.0 + ${hueAmount.toFixed(3)}, 1.0, 1.0 - ${hueAmount.toFixed(3)});
+        vec3 krCool = vec3(1.0 - ${hueAmount.toFixed(3)}, 1.0, 1.0 + ${hueAmount.toFixed(3)});
+        diffuseColor.rgb *= mix(krCool, krWarm, smoothstep(0.25, 0.75, krM));
+        // A2 — chão por setor (SSOT PRIADUS_SECTOR_GROUND em materials3d)
+        vec2 krXZ = vMacroWorldPos.xz;
+        float krWobble = (krNoise((krXZ + vec2(${f(PRIADUS_WOBBLE[0])}, ${f(PRIADUS_WOBBLE[1])})) / ${f(PRIADUS_WOBBLE_SCALE)}) - 0.5) * ${f(PRIADUS_WOBBLE_M)};
+        vec3 krTint = vec3(1.0);
+        float krRough = 0.0;
+        float krDetail = 0.0;
+        float krW_pantanosa = 0.0; float krW_bosque = 0.0; float krW_caca = 0.0;
+        float krW_templo = 0.0; float krW_terminal = 0.0;
+        ${sectorGlsl}
+        float krCheb = max(abs(krXZ.x), abs(krXZ.y)) + krWobble * 0.6;
+        float krWPer = smoothstep(${f(PERIMETER_IN_M)}, ${f(PERIMETER_OUT_M)}, krCheb) * 0.82;
+        krTint = mix(krTint, vec3(${PRIADUS_PERIMETER_GROUND.tint.map(f).join(', ')}), krWPer);
+        krRough = mix(krRough, ${f(PRIADUS_PERIMETER_GROUND.rough)}, krWPer);
+        krDetail += (krNoise(krXZ / ${f(PRIADUS_PERIMETER_GROUND.detailM)} + 3.9) - 0.5)
+          * ${f(PRIADUS_PERIMETER_GROUND.detailAmp)} * krWPer;
+        diffuseColor.rgb *= krTint * (1.0 + krDetail);
+        // gramática: água rasa da Pantanosa (molhado LOCALIZADO, não geral)
+        float krWetPant = krW_pantanosa * smoothstep(0.55, 0.85, krNoise(krXZ / 17.0 + 4.2));
+        diffuseColor.rgb *= 1.0 - krWetPant * 0.10;
+        // gramática: litter fino de folhas do Bosque (quente, 2,8 m)
+        diffuseColor.rgb *= 1.0 + krW_bosque * (krNoise(krXZ / 2.8 + 11.7) - 0.5) * 0.20;
+        // gramática: trilhas pisoteadas da Área de Caça (sulco diagonal suave)
+        vec2 krRutC = mat2(0.825, -0.565, 0.565, 0.825) * krXZ;
+        diffuseColor.rgb *= 1.0 - krW_caca
+          * smoothstep(0.55, 0.85, krNoise(vec2(krRutC.x / 3.5, krRutC.y / 28.0))) * 0.09;
+        // gramática: musgo rastejante nas juntas do Templo (ridge, sem grade)
+        float krMoss = smoothstep(0.62, 0.90,
+            1.0 - abs(krNoise(krXZ / 6.5 + 9.1) * 2.0 - 1.0))
+          * (0.40 + 0.60 * krNoise(krXZ / 21.0 + 6.3));
+        diffuseColor.rgb = mix(diffuseColor.rgb,
+          diffuseColor.rgb * vec3(0.92, 1.10, 0.88), krW_templo * krMoss);
+        // gramática: oxidação em placas do Terminal (2 escalas + speckle)
+        float krOx = krW_terminal * smoothstep(0.52, 0.82, krNoise(krXZ / 18.0 + 2.9));
+        diffuseColor.rgb *= 1.0 - krOx * 0.12;
+        diffuseColor.rgb *= 1.0 + krW_terminal * (krNoise(krXZ / 1.9 + 7.4) - 0.5) * 0.10;
+        // gramática: algas largas do lodo abissal (perímetro)
+        diffuseColor.rgb *= 1.0 - krWPer * smoothstep(0.58, 0.88, krNoise(krXZ / 26.0 + 5.1)) * 0.08;
+        // umidade/roughness por setor: água rasa molha, musgo fosqueia
+        float krSectorRough = krRough - krWetPant * 0.12
+          - krWPer * smoothstep(0.58, 0.88, krNoise(krXZ / 26.0 + 5.1)) * 0.10
+          + krW_templo * krMoss * 0.06;`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor * ${(1 - roughAmount).toFixed(3)}
+          + krMacro(vMacroWorldPos.xz + 41.7) * ${(roughAmount * 2).toFixed(3)}
+          + krSectorRough, ${f(roughMin)}, 1.0);`);
+  };
+  material.customProgramCacheKey = () => `kr-priadus-sector-ground-${strength}-${roughAmount}-${hueAmount}-${roughMin}`;
+  material.userData.macroBreakup = { strength, roughAmount, hueAmount };
+  material.userData.priadusSectorGround = { sectors: PRIADUS_SECTOR_GROUND.map((s) => s.id), featherM: SECTOR_FEATHER_M };
   return material;
 }

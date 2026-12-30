@@ -236,7 +236,7 @@ if [[ -n "${RESOLVED_SDK_DIR}" ]]; then
   export KHAAOS_EAC_SDK_DIR="${RESOLVED_SDK_DIR}"
   export EAC_SDK_MODE="real"
   log "SDK REAL do EAC resolvido via ${SOURCE}: ${RESOLVED_SDK_DIR}"
-  log "build linkará eacserver/eacclient (KHAAOS_EAC_SDK=1); o servidor dedicado loga 'EAC Status: Active'"
+  log "build linkará eacserver/eacclient (KHAAOS_EAC_SDK=1); isso prova apenas inicialização do SDK, não atestação de cliente"
   if [[ "${MODE}" == "--print" ]]; then
     log "KHAAOS_EAC_SDK_DIR=${RESOLVED_SDK_DIR} EAC_SDK_MODE=real SOURCE=${SOURCE}"
   elif [[ "${MODE}" == "--emit-env" ]]; then

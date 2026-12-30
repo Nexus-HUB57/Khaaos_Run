@@ -1,0 +1,170 @@
+name: UE5.8 AnimGraph Locomotion Wiring
+
+on:
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'Unreal/KhaaosRun/Content/Characters/**'
+      - 'scripts/ue5/validate_natural_locomotion_animgraph.py'
+      - 'docs/UE58_ANIMGRAPH_LOCOMOTION_WIRING.md'
+      - '.github/workflows/animgraph-wiring-validation.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'Unreal/KhaaosRun/Content/Characters/**'
+      - 'scripts/ue5/validate_natural_locomotion_animgraph.py'
+      - 'docs/UE58_ANIMGRAPH_LOCOMOTION_WIRING.md'
+      - '.github/workflows/animgraph-wiring-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: animgraph-wiring-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PROJECT_FILE: Unreal/KhaaosRun/KhaaosRun.uproject
+  MANIFEST_FILE: Unreal/KhaaosRun/Content/Characters/natural_locomotion_animgraph_wiring.json
+  VALIDATOR_FILE: scripts/ue5/validate_natural_locomotion_animgraph.py
+
+jobs:
+  contract:
+    name: Validate AnimGraph contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Python syntax
+        run: python3 -m py_compile "$VALIDATOR_FILE"
+
+      - name: Validate manifest and six canonical AnimBPs
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("Unreal/KhaaosRun/Content/Characters/natural_locomotion_animgraph_wiring.json")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          expected = {"Huran", "Khael", "Venex", "Onith", "Zheers", "Skeetw"}
+          blend = data["blendSpace"]
+
+          assert data["schemaVersion"] == 1
+          assert data["engine"] == "Unreal Engine 5.8"
+          assert blend["assetName"] == "BS_NaturalLocomotion"
+          assert blend["axis0"] == "SmoothedSpeed"
+          assert blend["axis1"] == "SmoothedDirection"
+          assert blend["speedRange"] == [0.0, 1000.0]
+          assert blend["directionRange"] == [-180.0, 180.0]
+          assert blend["directionWrap"] is True
+          assert {item["id"] for item in data["species"]} == expected
+          assert len(data["species"]) == 6
+          assert data["manualEditorStep"]["connect"] == {
+              "X": "SmoothedSpeed",
+              "Y": "SmoothedDirection",
+          }
+          print("AnimGraph contract: OK")
+          PY
+
+      - name: Publish contract summary
+        if: always()
+        run: |
+          {
+            echo '## UE5.8 AnimGraph contract'
+            echo ''
+            echo '- Manifesto: validado'
+            echo '- AnimBPs canônicos: 6'
+            echo '- X: `SmoothedSpeed`'
+            echo '- Y: `SmoothedDirection`'
+            echo '- Graph wiring real: requer runner Unreal 5.8'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  editor:
+    name: Validate six AnimBPs in Unreal 5.8
+    needs: contract
+    # PRs de forks não executam código não confiável em runner self-hosted.
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, linux, x64, ue5.8, python-ue]
+    timeout-minutes: 45
+    env:
+      UE5_ROOT: ${{ vars.UE5_ROOT || '/opt/UnrealEngine' }}
+    steps:
+      - name: Checkout com Git LFS
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+          fetch-depth: 1
+
+      - name: Preflight do runner UE5.8
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "x86_64"
+          test -x "$UE5_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd"
+          test -f "$UE5_ROOT/Engine/Build/Build.version"
+          test -f "$PROJECT_FILE"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          version_path = Path(os.environ["UE5_ROOT"]) / "Engine/Build/Build.version"
+          version = json.loads(version_path.read_text())
+          assert version["MajorVersion"] == 5
+          assert version["MinorVersion"] == 8
+          print("Unreal Engine {}.{} runner: OK".format(version["MajorVersion"], version["MinorVersion"]))
+          PY
+
+      - name: Executar validador dentro do Unreal Editor
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/animgraph Unreal/KhaaosRun/Saved
+          set +e
+          "$UE5_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" \
+            "$PROJECT_FILE" \
+            -run=pythonscript \
+            -script="$GITHUB_WORKSPACE/$VALIDATOR_FILE" \
+            -NullRHI \
+            -unattended -nop4 -nosplash -nopause -NoWatchdog -log \
+            -LogCmds="LogPython Verbose" \
+            2>&1 | tee artifacts/animgraph/unreal-editor.log
+          editor_rc=${PIPESTATUS[0]}
+          set -e
+
+          report="Unreal/KhaaosRun/Saved/NaturalLocomotionAnimGraphValidation_report.json"
+          test -s "$report" || {
+            echo "::error::Relatório obrigatório não foi gerado: $report"
+            exit 1
+          }
+
+          cp "$report" artifacts/animgraph/
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("Unreal/KhaaosRun/Saved/NaturalLocomotionAnimGraphValidation_report.json").read_text())
+          print("verdict:", report.get("verdict"))
+          print("coverage:", report.get("coverage"))
+          if report.get("verdict") != "PASS":
+              raise SystemExit("AnimGraph validation verdict is not PASS")
+          PY
+
+          exit "$editor_rc"
+
+      - name: Publicar relatório e logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: animgraph-wiring-${{ github.sha }}
+          path: |
+            artifacts/animgraph/**
+            Unreal/KhaaosRun/Saved/Logs/**
+          if-no-files-found: error
+          retention-days: 14

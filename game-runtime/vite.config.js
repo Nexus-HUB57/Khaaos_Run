@@ -48,6 +48,7 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'index.html'),
         classic: resolve(__dirname, 'classic.html'),
+        forge3d: resolve(__dirname, 'forge3d/index.html'),
       },
       output: {
         // Agrupar módulos do jogo em três pacotes medidos; manter online/espectador

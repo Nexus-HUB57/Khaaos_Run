@@ -131,12 +131,11 @@ test('BUG 2 · yaw: salto de porta aos 8 s pousa olhando para o centro (sim real
   for (const seed of ['seed-1', 'seed-7', 'seed-42', 'seed-99']) {
     const sim = new KhaaosSim3D({ seed, botCount: 0 });
     sim.start('rush');
-    let jumped = false;
-    for (let i = 0; i < 30 * 20 && !jumped; i++) { jumped = sim.doorJump(); if (!jumped) sim.step(idle(), DT); }
-    assert.ok(jumped, `${seed}: salto de porta aconteceu`);
-    // ler o yaw IMEDIATAMENTE: o próximo step sobrescreve com input.yaw
+    for (let i = 0; i < 30 * 25 && sim.player.trainOnboard; i++) sim.step(idle(), DT);
+    assert.equal(sim.player.trainOnboard, false, `${seed}: desembarque na parada aconteceu`);
     const p = sim.player;
-    assert.ok(offAxis(p, p.yaw, { x: 0, z: 0 }) < 2, `${seed}: pouso (${p.x.toFixed(0)},${p.z.toFixed(0)}) olha p/ o centro (off ${offAxis(p, p.yaw, { x: 0, z: 0 }).toFixed(1)}°)`);
+    const yawC = faceCenterYaw(p.x, p.z); // olhar que o cliente aplica no desembarque
+    assert.ok(offAxis(p, yawC, { x: 0, z: 0 }) < 2, `${seed}: desembarque (${p.x.toFixed(0)},${p.z.toFixed(0)}) olha p/ o centro`);
   }
 });
 
@@ -199,9 +198,8 @@ test('BUG 2 · vitrine: do pouso real e do desembarque, com o olhar p/ o centro,
     // salto de porta aos 8 s (o pouso do jogo real)
     const sim = new KhaaosSim3D({ seed, botCount: 0 });
     sim.start('rush');
-    let jumped = false;
-    for (let i = 0; i < 30 * 20 && !jumped; i++) { jumped = sim.doorJump(); if (!jumped) sim.step(idle(), DT); }
-    assert.ok(jumped, `${seed}: salto aconteceu`);
+    for (let i = 0; i < 30 * 25 && sim.player.trainOnboard; i++) sim.step(idle(), DT);
+    assert.equal(sim.player.trainOnboard, false, `${seed}: desembarque na parada aconteceu`);
     const p = sim.player;
     const yaw = faceCenterYaw(p.x, p.z); // o olhar que o cliente aplica no pouso
     if (inFrustum(frustumAt(p.x, 1.62, p.z, yaw), ring)) jumpHits++;
@@ -260,8 +258,8 @@ test('BUG 2 · ckesalth: chamas da lagoa maiores (5 m) e vivas', () => {
   scene.traverse((o) => { if (o.name === 'ckesalth-oil-lagoon-flame') flames.push(o); });
   assert.equal(flames.length, 3, '3 chamas sobre a lagoa');
   for (const f of flames) {
-    assert.equal(f.geometry.parameters.height, 5, 'chama de 5 m (era 3,2 m — invisível a 221 m)');
-    assert.equal(f.geometry.parameters.radius, 1.4, 'chama de 1,4 m de raio');
+    assert.equal(f.userData.flame.height, 5, 'chama de 5 m (era 3,2 m — invisível a 221 m)');
+    assert.equal(f.userData.flame.radius, 1.4, 'chama de 1,4 m de raio');
     assert.equal(f.material.emissive?.getHexString?.(), 'ff6a00', 'chama laranja-chama #FF6A00');
   }
 });

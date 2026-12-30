@@ -1,5 +1,5 @@
 // Khaaos Run — COMBOIO DE CAMINHÕES DE GUERRA DO ZU: viagem a bordo
-// (visual + câmera) — Ckesalth e Arukheea.
+// (visual + câmera) — Ckesalth (Arukheea é desembarque naval desde 2026-12-26).
 //
 // Protocolo canônico de entrada dos Rings (SSOT src/shared/zuConvoy.js):
 //   EMBARQUE → EM ROTA (muretas fechadas) → MURETA ABERTA (salto opcional
@@ -457,7 +457,8 @@ export class ConvoyRide {
     strip.userData.noCamBlock = true;
     this._dirtStrip = strip;
     this.scene.add(strip);
-
+    // Ponte do Zu aposentada (Lucas 2026-12-26): Arukheea chega de
+    // desembarque naval (landingRide3d.js); comboio é só Ckesalth.
     g.traverse((o) => { o.userData.noCamBlock = true; });
     this._wheelIM = bucket.wheel; this._hubIM = bucket.hub;
     this._torsoIM = bucket.torso; this._headIM = bucket.head; this._helmetIM = bucket.helmet;
@@ -835,9 +836,9 @@ export class ConvoyRide {
   }
 
   // Salto da carroceria (entrada oficial): disponível só na janela das muretas.
+  // Lucas, 2026-12-29: salto controlado abolido — desembarque só na parada.
   tryJump() {
-    if (this.done || !convoyDoorWindowOpen(this.elapsedMs)) return null;
-    return safeConvoyJumpPose(this.elapsedMs, this.route, 0, this.jumpSafeRadius);
+    return null;
   }
   elapsedS() { return this.elapsedMs / 1000; }
   remainingToCombatS() { return this.#remainingToCombat(); }

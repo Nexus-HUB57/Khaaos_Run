@@ -196,12 +196,13 @@ test('Fase 2.3 salto: clamp preserva o corredor seguro e o determinismo', () => 
   assert.ok(Math.hypot(p0.x - p9.x, p0.z - p9.z) > ZU_TRAIN.CORRIDOR_TIER_M * 8 - 1e-9, 'faixas de vagões distintos não colidem');
 });
 
-test('Fase 2.3 salto: doorJump da sim pousa dentro do anel (antes: 40% fora em 9 s)', () => {
+test('Fase 2.3 desembarque: sem salto, parada do vagão pousa dentro do anel', () => {
   for (let i = 0; i < 50; i++) {
     const sim = new KhaaosSim3D({ seed: `seed-${i}`, botCount: 0 });
     sim.start('rush');
     step(sim, 9);
-    assert.equal(sim.doorJump(), true, `seed-${i}: salto em 9 s`);
+    assert.equal(sim.doorJump(), false, `seed-${i}: salto abolido`);
+    step(sim, 8); // parada do vagão 0 → desembarque pela porta
     const d = Math.hypot(sim.player.x, sim.player.z);
     assert.ok(d <= 365, `seed-${i}: pouso a ${d.toFixed(1)} m do centro (> 365 m, raio seguro do CIGKV 5×)`);
   }
@@ -250,23 +251,16 @@ test('Fase 2.3 pulso: timer NÃO corre durante a trava na sala autoritativa', ()
 // 4. ALTÍMETRO — a descida É mostrada (não confirmado como bug de código)
 // ══════════════════════════════════════════════════════════════════════════
 
-test('Fase 2.3 altímetro: salto de porta mostra a descida 006→001 (não 000 fixo)', () => {
+test('Fase 2.3 altímetro: desembarque na parada sem queda nem paraquedas', () => {
   const sim = new KhaaosSim3D({ seed: 'CIGKV-3D-01', botCount: 0 });
   sim.start('rush');
   step(sim, 9);
-  assert.equal(sim.doorJump(), true);
-  const shown = [];
-  for (let i = 0; i < 60; i++) {
-    const p = sim.player;
-    const dropping = !!p.dropPhase && !p.onGround;
-    if (dropping) shown.push(Math.max(0, Math.round(p.y)));
-    sim.step({ ...DEFAULT_INPUT }, DT);
-    if (!p.dropPhase) break;
-  }
-  assert.ok(shown.length >= 3, `queda registrada em ${shown.length} amostras`);
-  assert.equal(shown[0], 6, `primeira leitura 006 (veio ${shown[0]})`);
-  assert.ok(shown.includes(1), 'chega a 001 antes do pouso');
-  assert.ok(shown.every((v, i) => i === 0 || v <= shown[i - 1]), 'descida monotônica (nunca congela em 000 no ar)');
+  assert.equal(sim.doorJump(), false, 'salto controlado abolido (Lucas, 2026-12-29)');
+  assert.equal(sim.player.dropPhase, null, 'sem fase de queda a bordo');
+  step(sim, 8);
+  assert.equal(sim.player.trainOnboard, false, 'desembarcou na parada');
+  assert.equal(sim.player.dropPhase, null, 'sem paraquedas no desembarque');
+  assert.equal(sim.player.onGround, true);
 });
 
 test('Fase 2.3 altímetro: airdrop legado mostra 140→000 em ~8 s', () => {

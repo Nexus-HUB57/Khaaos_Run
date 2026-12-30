@@ -10,6 +10,7 @@
 // de solo) escala por density, como PREFIXO determinístico do conjunto
 // completo (low ⊂ medium ⊂ high, mesmas posições).
 import { SeededRng } from '../shared/rng.js';
+import { linearScaleFor } from './safeZone.js';
 import { roadSegments } from './detail3d.js';
 import { CIGKV_OFFICER_VILLAGE_PLAN, cigkvVillagePoint } from './officerVillagePlan.js';
 import { inTrainingGround } from './trainingGroundPlan.js'; // Frente C — reserva do campo de treinamento
@@ -172,12 +173,18 @@ const KITS = {
     // Emissores: barbwire 6 + whalefactory 2 = 8 ≤ teto de 12 do dressing —
     // toda cerca em curto e toda chaminé mantém o emitter real de faíscas/
     // fumaça mesmo em high.
-    0: { palmtree: 11, burnthut: 5, strawhut: 3 },                             // Bosque dos Perdidos (chalés de palha queimados entre palmeiras)
+    // ARUKHEEA E2E (Lucas 2026-12-25, reprovado no G100: "ossadas reais,
+    // muitas, vários tamanhos", palmeiras "mais e realistas", "navios
+    // naufragados na areia perto da fábrica"): cemitério adensa de verdade
+    // (whaleribs 4→10 + bones 12→22, escala .65–1,85), palmeiras 19→40 nos
+    // 4 distritos e naufrágios também no distrito 2, encalhados na areia
+    // ao lado da fábrica (shipwreck 7→13). Só tipos já do kit W4.
+    0: { palmtree: 16, burnthut: 5, strawhut: 3, container: 2 },               // Bosque dos Perdidos (chalés de palha queimados entre palmeiras; contêineres de carga encalhados — Lucas 2026-12-26)
     // F66 — DOCX de referência: prisão ameaçadora — "mais arames farpados,
     // cercas em curto circuito e faíscas" (barbwire com ponta de energia).
-    1: { prisonwall: 12, prisonkeep: 2, heli: 1, lighthouse: 1, strawhut: 3, barbwire: 6 },  // Prisão do Sol da Noite + fuga (muros em sequência = perímetro, não muros soltos)
-    2: { whaleribs: 4, bones: 12, whalefactory: 2, strawhut: 2, oilbarrel: 3 }, // Fábrica / Cemitério das Baleias
-    3: { shipwreck: 7, palmtree: 8, burnthut: 4, oilbarrel: 6 },               // Marina Fantasma (naufrágios + barris em chamas)
+    1: { prisonwall: 12, prisonkeep: 2, heli: 1, lighthouse: 1, strawhut: 3, barbwire: 6, palmtree: 5, container: 3 },  // Prisão do Sol da Noite + fuga (muros em sequência = perímetro, não muros soltos)
+    2: { whaleribs: 10, bones: 22, whalefactory: 2, strawhut: 2, oilbarrel: 3, shipwreck: 5, palmtree: 6, container: 3 }, // Fábrica / Cemitério das Baleias + navios na areia + contêineres da fábrica
+    3: { shipwreck: 8, palmtree: 13, burnthut: 4, oilbarrel: 6, container: 4 }, // Marina Fantasma (naufrágios + barris em chamas + pátio de contêineres)
     4: {},
   },
 };
@@ -256,7 +263,16 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
   };
 
   // tenta posicionar `n` unidades de `type` no anel do distrito
-  const scatter = (district, type, n, { rMin = 14, rMax = null, sMin = 1, sMax = 1, tries = 26, gap = 3, size = 1, variant = null } = {}) => {
+  // clearR: distância mínima do CENTRO a qualquer caixa de avoid
+  // (estrutura/casca/porta) — item longo (navio 11 m, contêiner 6 m)
+  // não sela o corredor de acesso com a ponta (Arukheea seed 7:
+  // navio escala 2,87 tapava a frente do pavilion#16).
+  const clearOfAvoid = (x, z, clearR) => !clearR || avoid.every((c) => {
+    const dx = Math.max(c.minX - x, 0, x - c.maxX);
+    const dz = Math.max(c.minZ - z, 0, z - c.maxZ);
+    return Math.hypot(dx, dz) >= clearR;
+  });
+  const scatter = (district, type, n, { rMin = 14, rMax = null, sMin = 1, sMax = 1, tries = 26, gap = 3, size = 1, variant = null, scales = null, variantCycle = null, snapRot = 0, clearR = 0 } = {}) => {
     // Fase 12.1 — o scatter acompanha o raio do distrito (68–72 m na escala
     // 1×; 145–154 m no 5×): o teto fixo de 70 m concentrava o dressing no
     // centro do distrito ampliado e deixava o anel externo vazio.
@@ -268,10 +284,19 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
       const x = district.cx + Math.cos(a) * r;
       const z = district.cz + Math.sin(a) * r;
       if (!accept(x, z, size)) continue;
+      if (!clearOfAvoid(x, z, clearR)) continue;
       if (items.some((p) => p.type === type && Math.hypot(p.x - x, p.z - z) < gap)) continue;
       if (patches.some((p) => Math.hypot(p.x - x, p.z - z) < 2.2)) continue;
-      const s = sMin + rng.next() * (sMax - sMin);
-      pushItem(type, x, z, rng.next() * Math.PI * 2, s, variant === null ? undefined : (variant(rng)));
+      // rng consumido na mesma ordem de sempre (s, rot, variant) mesmo
+      // quando scales/variantCycle/snapRot pinam o valor final — o
+      // restante do scatter não muda de sequência por causa do pino.
+      const sDraw = sMin + rng.next() * (sMax - sMin);
+      const s = scales ? scales[placed % scales.length] : sDraw;
+      const rotDraw = rng.next() * Math.PI * 2;
+      const rot = snapRot ? Math.round(rotDraw / snapRot) * snapRot : rotDraw;
+      const aVal = variantCycle ? variantCycle[placed % variantCycle.length]
+        : variant === null ? undefined : variant(rng);
+      pushItem(type, x, z, rot, s, aVal);
       placed++;
     }
     return placed;
@@ -414,6 +439,42 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
     return placed;
   };
 
+  // Lucas 2026-12-26 (veredito G100): navios existiam só nos distritos
+  // 2/3, a 250 m+ do spawn e fora do cull de 110 m — invisíveis no
+  // percurso. Um navio-herói e um contêiner dirigidos no corredor
+  // spawn→centro (dentro do cull, fora da mira central), mesmas
+  // garantias do scatter; slot inválido desliza e, no limite, o scatter
+  // completa a contagem sólida.
+  const placeArukheeaShowcase = (district, type, n) => {
+    const spawn = layout.playerSpawn ?? { x: -224, z: -134 };
+    const len = Math.hypot(spawn.x, spawn.z) || 1;
+    const axis = { x: -spawn.x / len, z: -spawn.z / len };
+    const perp = { x: -axis.z, z: axis.x };
+    const hero = type === 'shipwreck';
+    const along = hero ? 58 : 52, side = hero ? -20 : 20;
+    const size = hero ? 6.2 : 3.4;
+    let placed = 0;
+    for (const [da, ds] of [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6], [12, 4], [-12, -4]]) {
+      const x = spawn.x + axis.x * (along + da) + perp.x * (side + ds);
+      const z = spawn.z + axis.z * (along + da) + perp.z * (side + ds);
+      if (!accept(x, z, size, true)) continue;
+      if (!clearOfAvoid(x, z, hero ? 11.5 : 8)) continue;
+      const rot = Math.atan2(axis.x, axis.z) + (hero ? .5 : -.35);
+      // contêiner alinhado à grade (pátio): collider axis-aligned de
+      // 1 caixa em vez de grade de AABBs — financia o orçamento de
+      // colisores sem encolher a caixa de 6 m.
+      pushItem(type, x, z, hero ? rot : Math.round(rot / (Math.PI / 2)) * (Math.PI / 2),
+        hero ? 2.45 : 1.05, hero ? 1 : 0);
+      placed = 1; break;
+    }
+    if (placed < n) {
+      placed += scatter(district, type, n - placed, hero
+        ? { sMin: 1.9, sMax: 2.9, size: 6.2, gap: 17, clearR: 11.5 }
+        : { sMin: .95, sMax: 1.15, size: 3.4, gap: 12, variantCycle: [2, 0], snapRot: Math.PI / 2, clearR: 8 });
+    }
+    return placed;
+  };
+
   const kit = KITS[scenario.id] ?? {};
   for (const [idx, recipe] of Object.entries(kit)) {
     const district = layout.districts[Number(idx)];
@@ -425,6 +486,13 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
       if (scenario.id === 'CIGKV' && Number(idx) === 3
         && (type === 'officerhouse' || type === 'officerfence' || type === 'mudlane')) {
         placeOfficerVillage(district, type, n);
+        continue;
+      }
+      // Arukheea: navio-herói (distrito 2) e contêiner (distrito 0)
+      // dirigidos à vitrine do spawn; resto do kit no scatter histórico.
+      if (scenario.id === 'Arukheea'
+        && ((Number(idx) === 2 && type === 'shipwreck') || (Number(idx) === 0 && type === 'container'))) {
+        placeArukheeaShowcase(district, type, n);
         continue;
       }
       // A3: Parque do CIGKV dirigido (bosques/riacho/rochas); demais intactos
@@ -461,8 +529,20 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
         minecart: { sMin: 1, sMax: 1, size: 2.2, gap: 8 },
         // Fase 31 — grandes marcos da diretiva W1-W4
         prisonwall: { sMin: 1, sMax: 1.1, size: 2.8, gap: 9 },
-        shipwreck: { sMin: 1, sMax: 1.15, size: 2.8, gap: 9 },
-        whaleribs: { sMin: 1, sMax: 1.1, size: 2.6, gap: 8 },
+        // Specs de navio/contêiner SÓ de Arukheea: a spec global de
+        // contêiner pinava variant=0 em Barburhen (sem pilha, cor única
+        // e variantRng deslocado — draws baseline off 3–5). Fora de
+        // Arukheea cai no default histórico, bit a bit.
+        shipwreck: scenario.id === 'Arukheea'
+          ? { sMin: 1.9, sMax: 2.9, size: 6.2, gap: 17, clearR: 11.5 } // Lucas 2026-12-26: casco-base ~3,7 m lia barquinho/invisível no G100 — escala de navio encalhado (7–11 m); clearR = meia-diagonal + corredor de acesso
+          : undefined,
+        container: scenario.id === 'Arukheea'
+          ? { sMin: .95, sMax: 1.15, size: 3.4, gap: 12, snapRot: Math.PI / 2, clearR: 8, variantCycle: Number(idx) >= 2 ? [1, 3, 5] : [0, 2] } // caixa 6 m alinhada à grade (collider 1 caixa); distritos 2/3 empilhados (variant ímpar), cores RAL variadas
+          : undefined,
+        // Escalas pinadas em ciclo: a faixa sorteada .65–1,85 fechou
+        // 1,02–1,79 na seed 555 (razão <2×, "vários tamanhos" reprovado
+        // pela guarda) — ciclo garante filhote→adulto em toda seed.
+        whaleribs: { sMin: .65, sMax: 1.85, size: 3.4, gap: 10, scales: [.68, .85, 1, 1.15, 1.3, 1.45, 1.6, 1.75, 1.85, .78] },
         resortwall: { sMin: 1, sMax: 1.1, size: 2.4, gap: 8 },
         oiltank: { sMin: 1, sMax: 1.1, size: 2.0, gap: 7 },
         lighthouse: { sMin: 1, sMax: 1, size: 2.0, gap: 12 },
@@ -471,7 +551,7 @@ export function districtDressing(layout, scenario, { seed = 'dressing', density 
         pipeline: { sMin: 1, sMax: 1, size: 2.6, gap: 8 },
         rail: { sMin: 1, sMax: 1, size: 3.2, gap: 9 },   // F42 — trilho da estação W1
         deadtree: { sMin: .95, sMax: 1.25, size: 1.6, gap: 5 },
-        palmtree: { sMin: 1.05, sMax: 1.4, size: 1.6, gap: 5.5 },
+        palmtree: { sMin: 1.0, sMax: 1.65, size: 1.6, gap: 5 }, // E2E: palmeiras mais altas/variadas
         // F43 — detalhes fiéis ao README (grandes marcos × micro props)
         skeleton: { sMin: 1, sMax: 1.1, size: 2.8, gap: 10 },   // construção inacabada W1
         collapse: { sMin: .95, sMax: 1.15, size: 2.2, gap: 8 }, // desabamento W1
@@ -586,6 +666,14 @@ const SECTOR_COVER_COLORS = {
   // nada do musgo/óleo da cidade fantasma; o Pátio não recebe vegetação.
   worn: ['#8a7a5c', '#7d6e52', '#96865f', '#74644a'],
   grass: ['#6d7f3e', '#5f7034', '#7a8a48', '#55652e'],
+  // Priadus (Onda 2/D1, 2026-12-28): paleta da P1.3 (5 cores dominantes) —
+  // verde-pântano '#1E3A24', lama '#4A3A26', folhagem morta dourada-escura
+  // (a selva não é verde chapado: a serapilheira lê o bioma vivo), pedra do
+  // templo com limo '#6F6A5E'. Zero neon (PRIADUS REALISMO).
+  swampmoss: ['#1e3a24', '#24452b', '#2c5231', '#1a3220'],
+  wetmud: ['#33291c', '#4a3a26', '#3e3122', '#2a2118'],
+  litter: ['#4a3f28', '#5a4c30', '#3e3524', '#55482e'],
+  stonedust: ['#6f6a5e', '#7d776a', '#5e5a50', '#66705c'],
 };
 
 /**
@@ -607,20 +695,58 @@ export const CIGKV_SECTOR_COVER_MIX = Object.freeze({
   3: Object.freeze([['mud', .45], ['worn', .35], ['grass', .2]]),   // Urbano Denso (vila dos oficiais)
 });
 
+/**
+ * Cobertura de setor de Priadus 5× (Missão Priadus, Onda 2 frente D1,
+ * 2026-12-28 — referência de qualidade CIGKV Onda 2/D1 aplicada a W2).
+ * O diagnóstico mediu o mesmo sintoma que motivou o D1 do CIGKV: 83 itens
+ * de dressing no low com vizinho mediano a ~25–28 m e ZERO cobertura de
+ * setor — a selva lia "chão pintado" entre os marcos (cobrança do Lucas,
+ * veredito #515/#528). Mesma gramática (discos instanciados de solo,
+ * 1 draw, 2 tris/disco) com bioma próprio por setor:
+ * Área Pantanosa (0) lama + musgo escuro; Bosque (1) serapilheira + musgo;
+ * Área de Caça (2, distrito do desembarque) musgo + serapilheira + lama;
+ * Templo Antigo (3) pedra com limo tomando o pátio. O LAGO herói
+ * (-125,-125)×√5, cânone R-SC-06, NÃO recebe disco (exclusão radial no
+ * placement — espelho d'água escuro limpo, ilhotas e pontes intactas);
+ * Terminal ZEX (4) não recebe cobertura (praça limpa).
+ */
+export const PRIADUS_SECTOR_COVER_MIX = Object.freeze({
+  0: Object.freeze([['wetmud', .45], ['swampmoss', .35], ['litter', .2]]),   // Área Pantanosa
+  1: Object.freeze([['litter', .4], ['swampmoss', .4], ['wetmud', .2]]),     // O Bosque (desembarque)
+  2: Object.freeze([['swampmoss', .45], ['litter', .3], ['wetmud', .25]]),   // Área de Caça + Templo (spawn)
+  3: Object.freeze([['stonedust', .5], ['swampmoss', .3], ['wetmud', .2]]),  // Templo Antigo
+});
+
+// Raio de exclusão do lago herói de Priadus (cânone R-SC-06, DOCX W2):
+// centro (-125,-125)×√5, espelho r 11 + borda de lama ~0,7 → 15 m fecha a
+// margem sem engolir a margem molhada legível. SSOT do marco: worldmarks3d
+// marksPriadus (priadus-hero-lake) e Docs/Fase4a_Priadas.md.
+export const PRIADUS_HERO_LAKE = Object.freeze({ x: -125, z: -125, r: 11, exclusion: 15 });
+
 /** Placements puros da cobertura de setor (determinístico, sem THREE).
  *  Default Barburhen = comportamento histórico bit a bit (seed, mistura e
- *  sequência de rng intactos); scenarioId 'CIGKV' liga a mistura D1. */
+ *  sequência de rng intactos); scenarioId 'CIGKV' liga a mistura D1;
+ *  scenarioId 'Priadus' liga a mistura D1 de W2 (Missão Priadus Onda 2,
+ *  2026-12-28) com exclusão radial do lago herói (cânone R-SC-06). */
 export function sectorCoverPlacements(layout, { density = 1, scenarioId = 'Barburhen' } = {}) {
   const cigkv = scenarioId === 'CIGKV';
-  const mixes = cigkv ? CIGKV_SECTOR_COVER_MIX : SECTOR_COVER_MIX;
+  const priadus = scenarioId === 'Priadus';
+  const mixes = priadus ? PRIADUS_SECTOR_COVER_MIX : cigkv ? CIGKV_SECTOR_COVER_MIX : SECTOR_COVER_MIX;
   // Terminal ZEX limpo: no CIGKV 5× a praça central tem r≈89 m — a
   // exclusão histórica de 46 m deixaria disco de solo dentro dela.
-  const plazaR = cigkv ? 100 : PLAZA_R;
+  const plazaR = cigkv ? 100 : PLAZA_R; // Priadus: praça r 34 intacta (FASE58) + margem 12 = PLAZA_R
   // D1: disco não nasce sobre a via (a leitura da estrada do #557 fica);
   // a borda do disco pode lamber o acostamento — desgaste natural.
   const roads = cigkv ? roadSegments(layout) : [];
   const onRoad = (x, z) => roads.some((seg) => distToSeg(x, z, seg) < seg.width / 2 + .5);
-  const rng = new SeededRng(`${layout.seed}:${cigkv ? 'CIGKV' : 'Barburhen'}:sector-cover`);
+  // Priadus D1: o LAGO herói (cânone R-SC-06) fica limpo — espelho d'água
+  // escuro, ilhotas, pontes e jacaré sem disco de solo por cima. Centro
+  // escalado pela SSOT da Fase 12 (mesma matemática do worldmarks3d).
+  const lakeS = priadus ? linearScaleFor('Priadus') : 0;
+  const lakeX = PRIADUS_HERO_LAKE.x * lakeS, lakeZ = PRIADUS_HERO_LAKE.z * lakeS;
+  const inHeroLake = (x, z) => lakeS > 0
+    && Math.hypot(x - lakeX, z - lakeZ) < PRIADUS_HERO_LAKE.exclusion;
+  const rng = new SeededRng(`${layout.seed}:${cigkv ? 'CIGKV' : priadus ? 'Priadus' : 'Barburhen'}:sector-cover`);
   const bound = (layout.size ?? 400) / 2 - 4;
   const total = Math.round(1100 * Math.max(0, density));
   const perDistrict = Math.floor(total / 4);
@@ -638,6 +764,7 @@ export function sectorCoverPlacements(layout, { density = 1, scenarioId = 'Barbu
       if (Math.abs(x) > bound || Math.abs(z) > bound) continue;
       if (Math.hypot(x, z) < plazaR) continue;
       if (cigkv && onRoad(x, z)) continue;
+      if (priadus && inHeroLake(x, z)) continue;
       if (!(layout.placementColliders ?? layout.colliders).every((c) => x < c.minX - .4 || x > c.maxX + .4 || z < c.minZ - .4 || z > c.maxZ + .4)) continue;
       const roll = rng.next();
       let acc = 0, kind = mix[mix.length - 1][0];
@@ -654,11 +781,14 @@ export function sectorCoverPlacements(layout, { density = 1, scenarioId = 'Barbu
     }
   }
   // primeiro quadro: cluster extra ao redor do desembarque (spawn real) e
-  // do corredor spawn→centro — é onde o jogador julga o mundo ao pousar
+  // do corredor spawn→centro — é onde o jogador julga o mundo ao pousar.
+  // Priadus desembarca no distrito 2 (Área de Caça + Templo Antigo) — o
+  // cluster usa a mistura desse setor, não a 3 (herança Barburhen/CIGKV).
+  const spawnMixIdx = priadus ? 2 : 3;
   const spawn = layout.playerSpawn;
   if (spawn) {
     const extra = Math.round(150 * Math.max(0, density));
-    const mix = mixes[3];
+    const mix = mixes[spawnMixIdx];
     let placed = 0, guard = 0;
     while (placed < extra && guard++ < extra * 30) {
       const t = rng.next();
@@ -670,13 +800,15 @@ export function sectorCoverPlacements(layout, { density = 1, scenarioId = 'Barbu
       const z = cz + Math.sin(a) * r;
       if (Math.abs(x) > bound || Math.abs(z) > bound) continue;
       if (cigkv && (Math.hypot(x, z) < plazaR || onRoad(x, z))) continue;
+      if (priadus && Math.hypot(x, z) < plazaR) continue; // Terminal ZEX limpo (praça r 34 intacta + margem)
+      if (priadus && inHeroLake(x, z)) continue;
       if (!(layout.placementColliders ?? layout.colliders).every((c) => x < c.minX - .4 || x > c.maxX + .4 || z < c.minZ - .4 || z > c.maxZ + .4)) continue;
       const roll = rng.next();
       let acc = 0, kind = mix[mix.length - 1][0];
       for (const [k, w] of mix) { acc += w; if (roll < acc) { kind = k; break; } }
       const colors = SECTOR_COVER_COLORS[kind];
       out.push({
-        district: 3, kind, x: +x.toFixed(2), z: +z.toFixed(2),
+        district: spawnMixIdx, kind, x: +x.toFixed(2), z: +z.toFixed(2),
         r: +(1.4 + rng.next() * 2.1).toFixed(2),
         rot: +(rng.next() * Math.PI).toFixed(3),
         sx: +(.75 + rng.next() * .6).toFixed(2),
@@ -770,4 +902,3 @@ export function cigkvSilhouetteKit(layout) {
   }
   return pieces;
 }
-

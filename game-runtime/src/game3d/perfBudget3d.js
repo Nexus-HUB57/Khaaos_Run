@@ -44,9 +44,19 @@ export const PERF_BUDGETS = Object.freeze({
     maxColliders: 2330,
   }),
   Priadus: Object.freeze({
-    low: Object.freeze({ drawCalls: 1410, triangles: 260000, textureBytes: 19 * MB }),
-    medium: Object.freeze({ drawCalls: 1550, triangles: 348000, textureBytes: 19 * MB }),
-    high: Object.freeze({ drawCalls: 1630, triangles: 415000, textureBytes: 19 * MB }),
+    // Missão Priadus Onda 2 (2026-12-29): família D1+C2 (1 cobertura de
+    // setor instanciada + 2 kit de silhueta fundido = 3 draws, +~2,3/2,8/3,0k
+    // tris) — NN do chão cai de 25–28 m para ~8 m (gate Onda 2 ≤16 m) e as
+    // ruínas deixam de ler maquete. A folga do teto de 2026-12-18 (~245k
+    // medido → 260k) já tinha sido consumida por frentes anteriores (#632
+    // fauna, névoa); a catraca sobe na régua do arquivo (+~5% sobre o
+    // medido com a família: 260,6k→274k, 348,4k→366k, 414,9k→436k). Draws
+    // intactos (1326/1437/1498 ≤ 1410/1550/1630, folga ≥6%). Tris
+    // medidos antes/depois no test/priadus-onda2-cobertura.test.js e no
+    // Docs/PRIADUS_ONDA2_COBERTURA_SILHUETA.md; nenhum marco saiu.
+    low: Object.freeze({ drawCalls: 1410, triangles: 274000, textureBytes: 19 * MB }),
+    medium: Object.freeze({ drawCalls: 1550, triangles: 366000, textureBytes: 19 * MB }),
+    high: Object.freeze({ drawCalls: 1630, triangles: 436000, textureBytes: 19 * MB }),
     maxColliders: 1820,
   }),
   Ckesalth: Object.freeze({

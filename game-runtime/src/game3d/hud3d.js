@@ -9,9 +9,11 @@ import { RateLimiter } from './perf3d.js'; // Fase 35 — throttle do minimapa (
 import { hudAuraFor, shiftAuraHex, weaponIconVars, crosshairVars, killfeedVars, damageVars, seasonIndexFor, minimapTintFor } from './aura3d.js'; // F36-39 — aura sazonal do HUD + ícone + mira + killfeed/dano + minimapa
 import { tacticalProject, tacticalScale, tacticalMarkers, tacticalWorldFor } from './tacticalmap3d.js'; // F40 — mapa tático em tela cheia; Fase 12 — janela por mundo
 import { POSTURE_LABEL } from './touchControls3d.js';
-import { extractionZoneFor, rescueAlertAt } from './extraction3d.js'; // área de extração marcada com KR (Lucas 2026-12-18)
+import { extractionZoneFor, rescueAlertAt, rescueCountdownAlertAt, rescueCountdownWarningAt } from './extraction3d.js'; // área de extração marcada com KR (Lucas 2026-12-18)
 import { resolveScenario } from './scenarios.js'; // comandos mobile: rótulo do botão único de postura
 import { drawKrOfficialEmblem } from './krEmblemOfficial.js'; // emblema oficial (nunca texto KR)
+import { PACKBAG_SPACE_ITEMS, packbagOccupiesSpace, packbagIsDefense } from './packbagRules3d.js';
+import { packbagVitalsIsSelected } from './vitalsProtocol3d.js';
 
 const ATTACH_SHORTS = { mira4x: '4X', silenciador: 'SIL', magestendida: 'MAG', gripvertical: 'GRP' };
 
@@ -27,16 +29,67 @@ const $ = (sel) => document.querySelector(sel);
 // ciclo de chunk); teste de deriva pina os dois lados.
 export const PACKBAG_QG_KEY = 'KR_WARBAG_V1';
 export const PACKBAG_QG_SPACES = 5;
+export const PACKBAG_SPACE_ITEM_IDS = PACKBAG_SPACE_ITEMS;
+// Lucas 2026-12-27 (resumo): os 5 espaços são normalmente armamentos e
+// explosivos; constantes/medicamentos/munições vivem embaixo, sem espaço.
 export const PACKBAG_QG_ITEMS = Object.freeze({
   pistola: 'Pistola 9MM', rifle: 'Rifle de Assalto', escopeta: 'Escopeta de Trincheira',
-  kit: 'Kit Médico', bandagem: 'Bandagem de Campo', adrenalina: 'Adrenalina',
-  agua: 'Água', racao: 'Ração de Campanha', energetico: 'Energético',
+  kit: 'Kit de Primeiros Socorros', bandagem: 'Bandagem de Campo', adrenalina: 'Adrenalina',
+  energetico: 'Energético', granada: 'Granada', mina: 'Mina Terrestre',
 });
 // Armas equipáveis da Packbag: item do QG → arma da sim; faca do coldre
 // sempre presente (Lucas 2026-12-25: "faca não encontrada").
 export const PACKBAG_QG_WEAPONS = Object.freeze({
-  pistola: 'g19', rifle: 'm4', escopeta: 'shotgun', faca: 'faca',
+  pistola: 'g19', rifle: 'm4', escopeta: 'shotgun', faca: 'faca', kravmaga: 'kravmaga',
 });
+// Armas pilhadas fora do Arsenal do QG (Lucas, 2026-12-29: tudo que
+// pilhar continua comigo até o GAME OVER) — nome/figura por família.
+export const PACKBAG_WEAPON_NAMES = Object.freeze({
+  g19: 'Pistola 9MM', m4: 'Fuzil de Assalto M4', ar47: 'Fuzil de Assalto AR-47',
+  mp5: 'Submetralhadora MP5', barrett: 'Barrett MRAD MK22',
+  pulse: 'Rifle de Pulso General', shotgun: 'Shotgun Breach SG-12',
+  lmg: 'LMG Skeetw MG-6', sucata: 'Lança de Sucata',
+});
+const PACKBAG_WEAPON_ARSENAL_ID = Object.freeze({ g19: 'pistola', m4: 'rifle', shotgun: 'escopeta' });
+// Mesma figura escolhida na War'I (Lucas 2026-12-27): Packbag não é lista
+// de nomes — cada produto é reconhecido pela imagem oficial do Arsenal.
+export const PACKBAG_QG_IMAGES = Object.freeze({
+  pistola: 'assets/qg-wari/item-pistola.webp', rifle: 'assets/qg-wari/item-rifle.webp',
+  escopeta: 'assets/qg-wari/item-escopeta.webp', kit: 'assets/qg-wari/item-kit.webp',
+  bandagem: 'assets/qg-wari/item-bandagem.webp', adrenalina: 'assets/qg-wari/item-adrenalina.webp',
+  agua: 'assets/qg-wari/item-agua.webp', racao: 'assets/qg-wari/item-racao.webp',
+  energetico: 'assets/qg-wari/item-energetico.webp', granada: 'assets/qg-wari/item-granada.webp',
+  mina: 'assets/qg-wari/item-mina.webp', agua: 'assets/qg-wari/item-agua.webp',
+  racao: 'assets/qg-wari/item-racao.webp', faca: 'assets/qg-wari/item-faca.webp',
+  kravmaga: 'assets/qg-wari/item-kravmaga.webp', lanterna: 'assets/qg-wari/item-lanterna.webp',
+  muro: 'assets/qg-wari/item-muro.webp', gloo: 'assets/qg-wari/item-muro.webp', 'mascara-gas': 'assets/qg-wari/item-mascara-gas.webp',
+  municoes: 'assets/qg-wari/item-carregador.webp',
+  colete: 'assets/qg-wari/item-colete.webp', capacete: 'assets/qg-wari/item-capacete.webp',
+  ar47: 'assets/qg-wari/item-rifle.webp', mp5: 'assets/qg-wari/item-rifle.webp',
+  barrett: 'assets/qg-wari/item-rifle.webp', pulse: 'assets/qg-wari/item-rifle.webp',
+  lmg: 'assets/qg-wari/item-rifle.webp', sucata: 'assets/qg-wari/item-faca.webp',
+  luva: 'assets/qg-wari/item-luva.webp', joelheira: 'assets/qg-wari/item-joelheira.webp', coturno: 'assets/qg-wari/item-coturno.webp',
+});
+export const PACKBAG_HOLSTER = Object.freeze([
+  Object.freeze({ id: 'agua', name: 'Água', note: 'Coldre · infinita' }),
+  Object.freeze({ id: 'racao', name: 'Ração de Campanha', note: 'Coldre · infinita' }),
+  Object.freeze({ id: 'faca', name: 'Faca Nível 1', note: 'Coldre · constante' }),
+  Object.freeze({ id: 'kravmaga', name: 'Kravmaga', note: 'Habilidade nata' }),
+  Object.freeze({ id: 'lanterna', name: 'Lanterna', note: 'Coldre · constante' }),
+  Object.freeze({ id: 'mascara-gas', name: 'Máscara de Gás', note: 'Coldre · constante' }),
+  Object.freeze({ id: 'muro', name: 'Muro de Proteção', note: 'Coldre · 1 por Ring' }),
+  Object.freeze({ id: 'kit', name: 'Kit de Primeiros Socorros', note: 'Constante · recupera 100%' }),
+  Object.freeze({ id: 'bandagem', name: 'Bandagem de Campo', note: 'Constante · recupera 50%' }),
+  Object.freeze({ id: 'adrenalina', name: 'Adrenalina', note: 'Constante · recupera 25%' }),
+  Object.freeze({ id: 'energetico', name: 'Energético', note: 'Constante · como água · recupera 200' }),
+  Object.freeze({ id: 'municoes', name: 'Munições', note: 'Coldre · número total' }),
+  Object.freeze({ id: 'colete', name: 'Colete', note: 'Coldre · nível 1 protege 25%' }),
+  Object.freeze({ id: 'capacete', name: 'Capacete', note: 'Coldre · nível 1 protege 25%' }),
+  Object.freeze({ id: 'luva', name: 'Luva Tática', note: 'Defesa · equipa junto' }),
+  Object.freeze({ id: 'joelheira', name: 'Joelheira', note: 'Defesa · equipa junto' }),
+  Object.freeze({ id: 'coturno', name: 'Coturno', note: 'Defesa · equipa junto' }),
+]);
+export const PACKBAG_INNATE = PACKBAG_HOLSTER;
 export function packbagQgSelection(raw) {
   const entries = Array.isArray(raw?.items)
     ? raw.items
@@ -44,7 +97,7 @@ export function packbagQgSelection(raw) {
   const byId = new Map();
   for (const entry of entries) {
     const name = PACKBAG_QG_ITEMS[entry?.id];
-    if (!name) continue;
+    if (!name || !packbagOccupiesSpace(entry.id)) continue; // kit/máscara/etc. são constantes
     const qty = Math.max(1, Math.min(99, Math.floor(Number(entry?.qty) || 1)));
     const prev = byId.get(entry.id);
     if (prev) prev.qty = Math.min(99, prev.qty + qty);
@@ -53,12 +106,47 @@ export function packbagQgSelection(raw) {
   return [...byId.values()];
 }
 export function packbagQgLoadout(raw) { return packbagQgSelection(raw); }
+// Segmento superior AO VIVO: seleção do QG + pilhagem que está nos slots
+// e no inventário agora (arma pilhada fora do Arsenal aparece também).
+// Sem jogador (boot), cai na seleção do QG. Teto de 5 espaços mantido.
+export function packbagLiveItems(raw, player) {
+  const items = packbagQgSelection(raw).map((item) => ({ ...item }));
+  if (!player) return items;
+  const byWeapon = new Map(items
+    .filter((item) => PACKBAG_QG_WEAPONS[item.id])
+    .map((item) => [PACKBAG_QG_WEAPONS[item.id], item]));
+  for (const slot of [1, 2, 4]) {
+    const weaponId = player.slots?.[slot];
+    if (!weaponId || weaponId === 'faca' || weaponId === 'kravmaga') continue;
+    if (byWeapon.has(weaponId)) continue;
+    const id = PACKBAG_WEAPON_ARSENAL_ID[weaponId] ?? weaponId;
+    const existing = items.find((item) => item.id === id);
+    if (existing) { byWeapon.set(weaponId, existing); continue; }
+    if (items.length >= PACKBAG_QG_SPACES) {
+      // Grade cheia: a arma pilhada em mão ocupa o lugar da seleção que
+      // não está mais nos slots — nada some da tela sem estar no corpo.
+      const stale = items.findIndex((item) => PACKBAG_QG_WEAPONS[item.id]
+        && !Object.values(player.slots ?? {}).includes(PACKBAG_QG_WEAPONS[item.id]));
+      if (stale < 0) continue;
+      items.splice(stale, 1);
+    }
+    const entry = { id, name: PACKBAG_WEAPON_NAMES[weaponId] ?? weaponId, qty: 1, looted: true };
+    items.push(entry); byWeapon.set(weaponId, entry);
+  }
+  for (const [id, qty] of [['granada', player.inventory?.frag], ['mina', player.inventory?.mine]]) {
+    if (!(qty > 0) || items.some((item) => item.id === id)) continue;
+    if (items.length < PACKBAG_QG_SPACES) {
+      items.push({ id, name: PACKBAG_QG_ITEMS[id], qty, looted: true });
+    }
+  }
+  return items.slice(0, PACKBAG_QG_SPACES);
+}
 export function packbagQgLines(raw) {
   const items = packbagQgSelection(raw);
   const lines = items.map((i) => (i.qty > 1 ? `${i.name} ×${i.qty}` : i.name));
   for (let slot = items.length; slot < PACKBAG_QG_SPACES; slot += 1) lines.push('Espaço livre');
-  lines.push('Faca Nível 1 — no coldre (sem espaço)');
-  return { used: items.length, spaces: PACKBAG_QG_SPACES, lines };
+  lines.push(...PACKBAG_HOLSTER.map((i) => `${i.name} — ${i.note.toLowerCase()}`));
+  return { used: items.length, spaces: PACKBAG_QG_SPACES, lines, holster: PACKBAG_HOLSTER.map((i) => i.id) };
 }
 
 
@@ -262,11 +350,21 @@ export class HUD {
     });
     // Arma da Packbag é BOTÃO: toque equipa (delegação — a lista é
     // repintada a cada abertura). Sem isto eram divs mortas no G100.
-    $('#packbagQgItems')?.addEventListener('pointerdown', (e) => {
-      const btn = e.target?.closest?.('[data-packbag-weapon]');
+    $('#packbagPanel')?.addEventListener('pointerdown', (e) => {
+      const btn = e.target?.closest?.('[data-packbag-weapon],[data-packbag-use]');
       if (!btn) return;
       e.preventDefault?.(); buzz();
-      if (this.onPackbagWeaponTap?.(btn.dataset.packbagWeapon)) this.togglePackbag(false);
+      // Feedback imediato no dedo (Lucas 2026-12-28: "Packbag estática"):
+      // a figura acende/escala no toque, antes de qualquer repintura/fecho.
+      btn.classList?.add('pressed');
+      globalThis.setTimeout?.(() => btn.classList?.remove('pressed'), 190);
+      const ok = btn.dataset.packbagWeapon
+        ? this.onPackbagWeaponTap?.(btn.dataset.packbagWeapon)
+        : this.onPackbagItemTap?.(btn.dataset.packbagUse);
+      // Defesa/máscara/cantil/ração: toque muda ESTADO — repinta e mantém
+      // aberto p/ a borda de selecionado aparecer na hora (Lucas 2026-12-28).
+      if (ok && btn.dataset.packbagUse && ['colete','capacete','luva','joelheira','coturno','mascara-gas','agua','racao'].includes(btn.dataset.packbagUse)) this.renderPackbagQg();
+      else if (ok) this.togglePackbag(false);
       else this.renderPackbagQg();
     });
     // Lanterna do Packbag (Lucas 2026-12-18 noite): toggle, não hold —
@@ -274,7 +372,8 @@ export class HUD {
     // antes de refletir o estado); acender/apagar fecha o pop-up e o
     // botão guarda o estado p/ quando a Packbag reabrir.
     this.flashlightOn = false;
-    $('#flashlightBtn')?.addEventListener('pointerdown', (e) => {
+    $('#packbagPanel')?.addEventListener('pointerdown', (e) => {
+      if (!e.target?.closest?.('#flashlightBtn')) return;
       e.preventDefault?.(); buzz();
       const next = this.onFlashlightTap?.();
       if (typeof next === 'boolean') this.setFlashlightUI(next);
@@ -604,20 +703,29 @@ export class HUD {
     $('#lifeBar').style.width = `${Math.max(0, p.life)}%`;
     $('#lifeValue').textContent = `${Math.max(0, Math.round(p.life))}`;
     const armorTotal = Math.max(0, p.armor + (p.temporaryArmor || 0));
-    $('#armorBar').style.width = `${Math.min(100, armorTotal)}%`;
-    $('#armorValue').textContent = `${Math.round(armorTotal)}`;
-    // Combate: nível do colete junto ao VD (L1 −25% / L2 −40% / L3 −55% corpo)
-    const vestLv = Math.max(0, Math.min(4, p.gear?.vest ?? 0));
+    // Defesa é o MONTANTE somado das peças equipadas (um nível por tipo,
+    // soma entre tipos — Lucas 2026-12-28): a barra lê na escala do
+    // montante máximo equipado, não numa escala fixa de 100, e o número
+    // mostra atual/máximo para a soma ficar legível no painel.
+    const defenseMax = Math.max(0, Number.isFinite(p.defenseMax) ? p.defenseMax : 0);
+    const armorScale = Math.max(1, defenseMax + (p.temporaryArmor || 0), armorTotal);
+    $('#armorBar').style.width = `${Math.min(100, (armorTotal / armorScale) * 100)}%`;
+    $('#armorValue').textContent = defenseMax > 0
+      ? `${Math.round(armorTotal)}/${Math.round(defenseMax + (p.temporaryArmor || 0))}`
+      : `${Math.round(armorTotal)}`;
+    // Combate: nível do colete no título (L1 −25% / L2 −40% / L3 −55% corpo);
+    // o rótulo do painel é a referência por extenso: Defesa.
+    const vestLv = Math.max(0, Math.min(4, p.defenseLevels ? (p.defenseLevels.colete ?? 0) : (p.gear?.vest ?? 0))); // nível ESCOLHIDO, um por tipo
     const vestEl = $('#vestLabel');
-    if (vestEl) vestEl.textContent = vestLv > 0 ? `VD·L${Math.min(3, vestLv)}` : 'VD';
+    if (vestEl) vestEl.textContent = 'Defesa';
     const vestTitle = vestLv > 0
-      ? `Colete L${Math.min(3, vestLv)}: −${[0, 25, 40, 55][Math.min(3, vestLv)]}% dano no corpo (cabeça sem proteção)`
-      : 'Sem colete';
+      ? `Defesa ${Math.round(armorTotal)}/${Math.round(defenseMax)} · Colete L${Math.min(3, vestLv)}: −${[0, 25, 40, 55][Math.min(3, vestLv)]}% dano no corpo (cabeça sem proteção)`
+      : `Defesa ${Math.round(armorTotal)}/${Math.round(defenseMax)} · Sem colete`;
     $('#armorValue').title = p.temporaryArmor > 0
-      ? `${vestTitle} · ${Math.round(p.armor)} VD + ${Math.round(p.temporaryArmor)} temporária`
+      ? `${vestTitle} · ${Math.round(p.armor)} de defesa + ${Math.round(p.temporaryArmor)} temporária`
       : vestTitle;
     $('#lifeBar').classList.toggle('low', p.life < 30);
-    // Fome (FM) — vitalidade
+    // Fome — referência sempre visível no painel (Lucas 2026-12-28)
     const hungerEl = $('#hungerBar');
     if (hungerEl) {
       const h = Number.isFinite(p.hunger) ? p.hunger : 100;
@@ -634,7 +742,7 @@ export class HUD {
         row.classList.toggle('critical', h < 25);
       }
     }
-    // Sede (SD)
+    // Sede — referência sempre visível no painel (Lucas 2026-12-28)
     const thirstEl = $('#thirstBar');
     if (thirstEl) {
       const th = Number.isFinite(p.thirst) ? p.thirst : 100;
@@ -790,8 +898,20 @@ export class HUD {
     // sem munição alguma (pente e reserva zerados).
     const reloading = p.reloadT > 0;
     const reserveAmmo = p.inventory?.ammo?.[w?.ammo] ?? 0;
-    const magEmpty = (p.ammoMag ?? 0) <= 0;
-    $('#reloadHint').classList.toggle('visible', reloading || magEmpty);
+    const meleeWeapon = w?.category === 'melee' || w?.ammo === 'none';
+    const magEmpty = !meleeWeapon && (p.ammoMag ?? 0) <= 0;
+    // Faca/Kravmaga não têm munição nem recarga (foto G100: "SEM MUNIÇÃO"
+    // com a faca equipada) e o botão de ação nomeia o golpe.
+    const fireBtn = document.querySelector('.tbtn[data-key="fire"]');
+    const fireLabel = fireBtn?.querySelector?.('small');
+    if (fireLabel) fireLabel.textContent = meleeWeapon ? 'GOLPEAR' : 'ATIRAR';
+    fireBtn?.setAttribute?.('aria-label', meleeWeapon ? 'Golpear' : 'Atirar');
+    // Ícone acompanha o rótulo (Lucas 2026-12-29): fuzil c/ clarão no tiro,
+    // faca diagonal no golpe — sem emoji no cluster touch.
+    fireBtn?.querySelectorAll?.('[data-fire-icon]')?.forEach((el) => {
+      el.hidden = el.dataset.fireIcon !== (meleeWeapon ? 'melee' : 'gun');
+    });
+    $('#reloadHint').classList.toggle('visible', !meleeWeapon && (reloading || magEmpty));
     $('#reloadHint').textContent = reloading ? 'RECARREGANDO…' : (reserveAmmo > 0 ? 'RECARREGAR — [R]' : 'SEM MUNIÇÃO — [R]');
     // topo
     // M3 — AOI: com fan-out por área de interesse o array bots NÃO contém todos
@@ -846,7 +966,8 @@ export class HUD {
       const isTrainHop = p.dropPhase === 'chute' && this._dropStartAlt <= 10;
       const scale = isTrainHop ? 6 : 140;
       const isConvoy = this.sim?.zuIngress?.mode === 'convoy';
-      const phase = isTrainHop ? (isConvoy ? 'SALTO DO COMBOIO' : 'SALTO DO TREM')
+      const isLanding = this.sim?.zuIngress?.mode === 'landing';
+      const phase = isTrainHop ? (isLanding ? 'SALTO PRA ÁGUA RASA' : isConvoy ? 'SALTO DO COMBOIO' : 'SALTO DO TREM')
         : p.dropPhase === 'sky' ? 'QUEDA LIVRE' : 'PARAQUEDAS';
       const alt = Math.max(0, Math.round(p.y));
       $('#altValue').textContent = String(alt).padStart(3, '0');
@@ -1169,8 +1290,17 @@ export class HUD {
   // online anunciam igual, uma vez por partida, sem bloquear toque.
   #updateRescueAlert(ext) {
     const el = $('#rescueAlert');
+    const warning = rescueCountdownWarningAt(ext?.remaining);
+    const flash = $('#rescueCountdownFlash');
+    if (flash) flash.classList.toggle('active', warning.flash);
+    if (this._rescueSirenOn !== warning.siren) {
+      this._rescueSirenOn = warning.siren;
+      this.audio?.rescueSiren?.(warning.siren);
+    }
     if (!el) return;
-    const alert = ext ? rescueAlertAt((ext.total ?? 150) - ext.remaining) : null;
+    // Texto só cruza a tela por 3 s (30 s/10 s); pulso/sirene continuam.
+    const countdownAlert = rescueCountdownAlertAt(ext?.remaining);
+    const alert = countdownAlert ?? (ext ? rescueAlertAt((ext.total ?? 120) - ext.remaining) : null);
     if (!alert) {
       if (!el.classList.contains('hidden')) el.classList.add('hidden');
       this._rescueAlertId = null;
@@ -1188,28 +1318,101 @@ export class HUD {
   // Relê a seleção do QG no aparelho e pinta os 5 espaços + coldre.
   renderPackbagQg() {
     const box = $('#packbagQgItems');
+    const coldre = $('#packbagColdreItems');
     if (!box) return null;
     let raw = null;
     try { raw = JSON.parse(globalThis.localStorage?.getItem(PACKBAG_QG_KEY) || 'null'); } catch { raw = null; }
     const view = packbagQgLines(raw);
-    const items = packbagQgSelection(raw);
-    const equipped = this.sim?.player?.weapon;
-    const weaponBtn = (itemId, label, extra = '') => {
-      const weaponId = PACKBAG_QG_WEAPONS[itemId];
+    const player = this.sim?.player;
+    const items = packbagLiveItems(raw, player);
+    const equipped = player?.weapon;
+    // Lucas 2026-12-27: dois segmentos, tudo em figuras, sem escrita e
+    // sem ícones. Cima: armamentos/explosivos nos 5 espaços. Baixo:
+    // constantes sem espaço (água/ração infinitas, faca, Kravmaga,
+    // lanterna, máscara de gás, muro 1/Ring, kits/medicamentos e
+    // munições com número limitado, colete/capacete por nível).
+    const figure = (itemId) => `<img class="packbag-qg-img" src="${PACKBAG_QG_IMAGES[itemId]}" alt="" aria-hidden="true" loading="eager" decoding="async">`;
+    const qtyBadge = (qty, always = false) => (always || qty > 0 ? `<b class="packbag-qg-qty">×${Math.max(0, qty || 0)}</b>` : '');
+    const weaponBtn = (itemId, name, qty = 1, extra = '') => {
+      const weaponId = PACKBAG_QG_WEAPONS[itemId] ?? itemId;
       const on = equipped === weaponId;
-      return `<button type="button" class="packbag-qg-item weapon${extra}${on ? ' equipped' : ''}" data-packbag-weapon="${weaponId}" data-packbag-item="${itemId}" aria-pressed="${on}" aria-label="${on ? 'Equipada' : 'Equipar'} ${label}">${label} <span class="packbag-qg-state">${on ? 'EQUIPADA' : 'TOQUE P/ EQUIPAR'}</span></button>`;
+      return `<button type="button" class="packbag-qg-item weapon${extra}${on ? ' equipped' : ''}" data-packbag-weapon="${weaponId}" data-packbag-item="${itemId}" aria-pressed="${on}" aria-label="${on ? 'Equipada' : 'Equipar'} ${name}">${figure(itemId)}${qty > 1 ? qtyBadge(qty) : ''}</button>`;
     };
+    const useBtn = (item, qty = item.qty, extra = '', alwaysBadge = false, pressed = null, label = null) => `<button type="button" class="packbag-qg-item use${extra}${pressed ? ' equipped' : ''}" data-packbag-use="${item.id}" data-packbag-item="${item.id}"${pressed === null ? '' : ` aria-pressed="${!!pressed}"`} aria-label="${label ?? `Usar ${item.name}`}">${figure(item.id)}${alwaysBadge || qty > 1 ? qtyBadge(qty, alwaysBadge) : ''}</button>`;
     const rows = [];
     for (let i = 0; i < view.spaces; i += 1) {
       const item = items[i];
-      if (!item) { rows.push('<div class="packbag-qg-item empty">Espaço livre</div>'); continue; }
-      const label = item.qty > 1 ? `${item.name} ×${item.qty}` : item.name;
-      rows.push(PACKBAG_QG_WEAPONS[item.id] ? weaponBtn(item.id, label) : `<div class="packbag-qg-item">${label}</div>`);
+      if (!item) { rows.push('<div class="packbag-qg-item empty" aria-hidden="true"></div>'); continue; }
+      if (PACKBAG_QG_WEAPONS[item.id] || PACKBAG_WEAPON_NAMES[item.id]) rows.push(weaponBtn(item.id, item.name, item.qty));
+      else if (item.id === 'mina') {
+        // Mina: número restante + estado quando há mina do jogador no chão
+        // (armando/armada) — figura estática era o defeito (Lucas 2026-12-28).
+        const actualQty = player?.inventory?.mine ?? item.qty;
+        const own = (this.sim?.mines ?? []).filter((m) => m.owner === player?.id);
+        const armed = own.filter((m) => m.armed).length;
+        const label = own.length
+          ? `Mina Terrestre — ${armed} armada(s) no chão${own.length > armed ? `, ${own.length - armed} armando` : ''}; restam ${actualQty}. Tocar planta outra`
+          : `Plantar Mina Terrestre — restam ${actualQty}`;
+        rows.push(useBtn(item, actualQty, '', true, own.length > 0, label));
+      } else {
+        const actualQty = item.id === 'granada' ? (player?.inventory?.frag ?? item.qty) : item.qty;
+        rows.push(useBtn(item, actualQty, '', true)); // explosivo mostra número limitado
+      }
     }
-    rows.push(weaponBtn('faca', 'Faca Nível 1 — no coldre (sem espaço)', ' holster'));
     box.innerHTML = rows.join('');
-    const count = $('#packbagQgCount');
-    if (count) count.textContent = `${view.used}/${view.spaces} espaços`;
+    if (coldre) {
+      const ammoTotal = Object.values(player?.inventory?.ammo ?? {}).reduce((sum, n) => sum + (Number(n) || 0), 0)
+        + (Number(player?.ammoMag) || 0);
+      const holsterQty = {
+        muro: Math.min(1, player?.inventory?.gloo ?? 1),
+        kit: player?.inventory?.medkit ?? 1,
+        bandagem: player?.inventory?.bandage ?? 1,
+        adrenalina: player?.inventory?.adrenaline ?? 1,
+        energetico: player?.inventory?.energy ?? 0,
+        municoes: ammoTotal,
+        // Selo = nível ESCOLHIDO de cada tipo (um por tipo, não
+        // acumulativo); x0 = retirado. Sem escolha registrada, o nível
+        // máximo possuído (colete/capacete nascem equipados).
+        colete: player?.defenseLevels ? (player.defenseLevels.colete ?? 0) : (player?.gear?.vest ?? 1),
+        capacete: player?.defenseLevels ? (player.defenseLevels.capacete ?? 0) : (player?.gear?.helmet ?? 1),
+        luva: player?.defenseLevels ? (player.defenseLevels.luva ?? 0) : 0,
+        joelheira: player?.defenseLevels ? (player.defenseLevels.joelheira ?? 0) : 0,
+        coturno: player?.defenseLevels ? (player.defenseLevels.coturno ?? 0) : 0,
+      };
+      coldre.innerHTML = PACKBAG_HOLSTER.map((item) => {
+        if (PACKBAG_QG_WEAPONS[item.id]) return weaponBtn(item.id, item.name, 1, ' innate');
+        if (item.id === 'lanterna') return `<button type="button" class="packbag-qg-item use innate flashlight-btn${this.flashlightOn ? ' on' : ''}" id="flashlightBtn" data-packbag-item="lanterna" aria-pressed="${!!this.flashlightOn}" aria-label="Lanterna">${figure('lanterna')}</button>`;
+        if (item.id === 'agua' || item.id === 'racao') {
+          // Cantil/ração selecionáveis (Lucas 2026-12-28): borda amarela
+          // (classe equipped já estilizada) + aria-pressed no selecionado.
+          const on = packbagVitalsIsSelected(player?.packbagSelected, item.id);
+          const label = on ? `${item.name} selecionado` : `Selecionar ${item.name}`;
+          return useBtn(item, 1, ' innate', false, on, label);
+        }
+        if (item.id === 'mascara-gas') {
+          const on = !!(player?.gasMaskEquipped || player?.zuGasMask);
+          return `<button type="button" class="packbag-qg-item use innate${on ? ' equipped' : ''}" data-packbag-use="mascara-gas" data-packbag-item="mascara-gas" aria-pressed="${on}" aria-label="${on ? 'Retirar' : 'Equipar'} Máscara de Gás">${figure('mascara-gas')}</button>`;
+        }
+        if (item.id === 'municoes') {
+          // Figura das munições É o recarregar por toque (equivalente do R):
+          // número total limitado sobre a figura, sem escrita nem ícone.
+          return `<button type="button" class="packbag-qg-item use innate" data-packbag-use="reload" data-packbag-item="municoes" aria-label="Recarregar — munições: ${holsterQty.municoes}">${figure('municoes')}${qtyBadge(holsterQty.municoes, true)}</button>`;
+        }
+        if (packbagIsDefense(item.id)) {
+          // Defesa: TODAS equipáveis ao mesmo tempo, borda AZUL quando
+          // equipada (arma é uma por vez, borda amarela) — Lucas 2026-12-28.
+          const chosen = holsterQty[item.id];
+          const on = chosen > 0;
+          const label = on
+            ? `${item.name} nível ${chosen} equipado — tocar escolhe outro nível ou retira (um por tipo)`
+            : `Equipar ${item.name} (um nível por tipo)`;
+          return `<button type="button" class="packbag-qg-item use innate defense${on ? ' defense-on' : ''}" data-packbag-use="${item.id}" data-packbag-item="${item.id}" data-defense-level="${chosen}" aria-pressed="${on}" aria-label="${label}">${figure(item.id)}${qtyBadge(chosen, true)}</button>`;
+        }
+        const useId = item.id === 'muro' ? 'gloo' : item.id;
+        return useBtn({ ...item, id: useId }, holsterQty[item.id] ?? 1, ' innate', ['kit','bandagem','adrenalina','muro'].includes(item.id))
+          .replace(`data-packbag-item="${useId}"`, `data-packbag-item="${item.id}"`);
+      }).join('');
+    }
     return view;
   }
 
@@ -1230,8 +1433,6 @@ export class HUD {
     const btn = $('#flashlightBtn');
     btn?.classList?.toggle('on', this.flashlightOn);
     btn?.setAttribute?.('aria-pressed', String(this.flashlightOn));
-    const label = $('#flashlightLabel');
-    if (label) label.textContent = this.flashlightOn ? 'ACESA' : 'LUZ';
     return this.flashlightOn;
   }
 
@@ -1385,11 +1586,15 @@ export class HUD {
     // em main3d.js) aparece quando conhecido; sem assassino, o texto segue
     // o fallback anterior.
     const killer = stats?.killer && !win ? ` Você foi eliminado por ${stats.killer}.` : '';
-    $('#endTitle').textContent = win ? (stats?.extracted ? 'EXTRAÍDO PELO DRONE' : 'VOCÊ SOBREVIVEU AO RING')
+    // Veículo do resgate lido da zona (Lucas 2026-12-26): Arukheea é
+    // Apache, os demais mundos seguem drone — texto acompanha a SSOT.
+    const apacheRescue = stats?.zone?.vehicle === 'apache';
+    $('#endTitle').textContent = win
+      ? (stats?.extracted ? (apacheRescue ? 'EXTRAÍDO PELO APACHE' : 'EXTRAÍDO PELO DRONE') : 'VOCÊ SOBREVIVEU AO RING')
       : stats?.reason === 'extraction_failed' ? 'FICOU PARA TRÁS' : 'VOCÊ FOI ELIMINADO';
     $('#endTitle').classList.toggle('win', win);
     $('#endText').textContent = win
-      ? `Seed ${this.seed} concluída.${stats?.extracted ? ` O drone te retirou de ${stats.zone?.name ?? 'área de extração'}.` : ''} ${stats.kills} abates, ${stats.xp} XP e ${stats.krc} KRC garantidos. O Marechal aguarda seu retorno ao QG.`
+      ? `Seed ${this.seed} concluída.${stats?.extracted ? ` ${apacheRescue ? 'O Apache te retirou' : 'O drone te retirou'} de ${stats.zone?.name ?? 'área de extração'}.` : ''} ${stats.kills} abates, ${stats.xp} XP e ${stats.krc} KRC garantidos. O Marechal aguarda seu retorno ao QG.`
       : `A mensagem de misericórdia aguarda no QG-War'I.${killer} ${stats.kills} abates antes da queda.${placement}${winner} O replay desta tentativa fica disponível no console.`;
   }
   hideEnd() { $('#endModal').classList.add('hidden'); }

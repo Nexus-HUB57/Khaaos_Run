@@ -1,0 +1,16 @@
+services:
+  fps-benchmark:
+    build:
+      context: .
+      dockerfile: benchmark/Dockerfile
+    environment:
+      BENCHMARK_SECONDS: ${BENCHMARK_SECONDS:-10}
+      QUALITY: ${QUALITY:-low}
+      SCENARIO: ${SCENARIO:-CIGKV}
+      BENCHMARK_OUTPUT: /results/fps-${SCENARIO:-CIGKV}-${QUALITY:-low}.json
+      LIBGL_ALWAYS_SOFTWARE: "1"
+    volumes:
+      - ./benchmark-results:/results
+    shm_size: "2gb"
+    security_opt:
+      - seccomp=unconfined

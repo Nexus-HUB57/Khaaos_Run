@@ -70,7 +70,7 @@ export const LAST_TRUCK_STOP_MS = ZU_CONVOY.ARRIVAL_MS + (ZU_CONVOY.TRUCKS - 1) 
 //   • capotamento — rota reta e plana, sem curva nem terreno inclinado
 //   • colisão     — pose fora da via e jamais à frente da coluna
 //   • atropelamento — fluxos de caminhões distintos nunca colidem (folga por caminhão)
-//   • queda       — dropPhase 'chute' (pouso amortecido canônico, sem dano)
+//   • queda       — dropPhase 'door' (queda curta de porta/rampa, sem paraquedas, sem dano)
 export const ZU_CONVOY_ACCIDENTS = Object.freeze(['capotamento', 'colisao', 'atropelamento', 'queda']);
 
 // Fases canônicas — as MESMAS do trem (o relógio é o mesmo).
@@ -326,8 +326,8 @@ export const CONVOY_NAMES = Object.freeze({
 
 // Rádio do Zu no embarque, por mundo (texto canônico da spec §6).
 export const CONVOY_RADIO = Object.freeze({
-  Ckesalth: 'Comboio de expedição — Ckesalth. Embarque na carroceria; salto pela lateral quando a mureta abrir.',
-  Arukheea: 'Comboio de suprimento — Arukheea. Embarque na carroceria; salto pela lateral quando a mureta abrir.',
+  Ckesalth: 'Comboio de expedição — Ckesalth. Embarque na carroceria; desembarque pela lateral só quando o caminhão parar.',
+  Arukheea: 'Comboio de suprimento — Arukheea. Embarque na carroceria; desembarque pela lateral só quando o caminhão parar.',
 });
 
 export function convoyNameFor(worldId) {
@@ -341,7 +341,7 @@ export function convoyRadioFor(worldId) {
   const key = String(worldId ?? '').trim();
   if (key === 'Ckesalth' || key === 'ckesalth') return CONVOY_RADIO.Ckesalth;
   if (key === 'Arukheea' || key === 'arukheea') return CONVOY_RADIO.Arukheea;
-  return 'Comboio do Zu — embarque na carroceria; salto pela lateral quando a mureta abrir.';
+  return 'Comboio do Zu — embarque na carroceria; desembarque pela lateral só quando o caminhão parar.';
 }
 
 // Revestimento da carroceria a partir de um tema no formato da #454
@@ -381,7 +381,7 @@ export const CONVOY_EVENT_TEXTS = Object.freeze({
   }),
   incendio: Object.freeze({
     warnText: 'Cheiro de fumaça na coluna — incêndio a bordo.',
-    text: 'Incêndio a bordo — fumaça e fogo no caminhão traseiro. Dano leve por exposição; salte pela lateral para escapar.',
+    text: 'Incêndio a bordo — fumaça e fogo no caminhão traseiro. Dano leve por exposição; trave o cinto e segure-se até a parada.',
   }),
   bomba: Object.freeze({
     warnText: 'Dispositivo na carga — explosão contida em instantes.',
@@ -389,7 +389,7 @@ export const CONVOY_EVENT_TEXTS = Object.freeze({
   }),
   gas: Object.freeze({
     warnText: 'Vazamento de gás na coluna — pegue a máscara de gás.',
-    text: 'Gás vazando na carroceria — dano leve por exposição; máscara de gás zera, salte pela lateral para escapar.',
+    text: 'Gás vazando na carroceria — dano leve por exposição; máscara de gás zera; segure-se até a parada.',
   }),
 });
 

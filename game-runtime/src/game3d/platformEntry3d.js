@@ -21,7 +21,36 @@
 
 export const PLATFORM_ACCOUNT_KEY = 'KR_PLATFORM_ACCOUNT_V1';
 export const PLATFORM_SESSION_KEY = 'KR_PLATFORM_SESSION_V1';
-export const OPENING_MS = 7000;
+export const OPENING_MS = 15000;
+// Fim da abertura (Lucas, 2026-12-29 23:19): depois de "Chamada
+// Encerrada", efeito de TV desligando (imagem colapsa para linha e
+// ponto, como CRT) e surge o logo oficial do KR antes do lobby.
+export const OPENING_TV_OFF_MS = 1600;
+export const OPENING_LOGO_SRC = 'assets/brand/kr-emblem-official.jpg';
+// A abertura não depende de mídia remota: em movimento reduzido ou
+// conexão econômica, mantém o pôster/primeiro quadro estático.
+export function openingPrefersPoster(view = globalThis) {
+  try {
+    if (view?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return true;
+  } catch { /* preferência indisponível: avalia a rede abaixo */ }
+  const connection = view?.navigator?.connection;
+  const type = String(connection?.effectiveType || '').toLowerCase();
+  return Boolean(connection?.saveData) || type === 'slow-2g' || type === '2g';
+}
+// Fonte do filme por orientação (Lucas, 2026-12-29: abertura
+// descentralizada no G100). <source media> só escolhe no load: girar o
+// aparelho mantinha o filme da outra orientação e o cover virava zoom
+// no ombro do Marechal. O runtime troca a fonte ao girar, preservando
+// tempo/mudo, e o CSS contain mantém o quadro inteiro centrado.
+export const OPENING_FILM_PORTRAIT_SRC = 'assets/video/abertura-plataforma-filme-retrato.mp4';
+export const OPENING_FILM_LANDSCAPE_SRC = 'assets/video/abertura-plataforma-filme-paisagem.mp4';
+export function openingFilmSrcForOrientation(portrait) {
+  return portrait ? OPENING_FILM_PORTRAIT_SRC : OPENING_FILM_LANDSCAPE_SRC;
+}
+// Música junto da abertura (Lucas, 2026-12-29): enquanto a abertura está
+// na tela, o lobby NÃO toca por cima do filme. O chunk leve anuncia o
+// estado; quem segura/libera a música é o main3d/audio3d.
+export const OPENING_ENDED_EVENT = 'kr:opening-ended';
 export const PLATFORM_PASSED_KEY = 'KR_PLATFORM_PASSED_V1';
 export const SERVER_SESSION_KEY = 'KR_SERVER_SESSION_V1';
 export const QG_WORLDS = Object.freeze(['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea']);
@@ -63,105 +92,173 @@ export function musicSlotForQgPanel(panel) {
   if (panel === 'guild') return 'guildas';
   return 'qg';
 }
-// Mapa dos Mundos ilustrado (Lucas, 2026-12-24 19:56 -03): o painel
-// era só lista de texto e tocar num mundo não mostrava mapa algum.
-// Cada mundo ganha carta ilustrada própria (SVG procedural, identidade
-// KR, sem copiar arte de terceiros e sem baixar asset: leve no G100),
-// com terreno, água, caminhos, vegetação/estruturas e pontos de
-// interesse demarcados e numerados. Referência é bússola, não molde.
+// Mapa dos Mundos ilustrado (Lucas, 2026-12-24 19:56 -03; refeito
+// 2026-12-25 19:44 -03 após reprovação: "Mapas reprovados... péssimos,
+// nada criativos e nem profissionais; nível Devs PhD é protocolo
+// oficial"). A carta anterior era uma oval plana com ícones espalhados,
+// estradas retas em X e rótulos cortados. Esta é um diorama isométrico
+// por mundo, auditado contra as referências do Lucas (ilha low-poly,
+// mapa ilustrado com caminhos/rios/pontes): relevo com falésia e
+// estratos, costa irregular própria, rio sinuoso com ponte, rede de
+// caminhos ligando os pontos, landmark herói desenhado em cada POI
+// (trem do Zu, templo-pirâmide, prisão, cemitério de baleias...),
+// vegetação densa em camadas com sombra e luz, primeiro plano e fundo.
+// SVG procedural próprio, sem asset externo: leve no G100 (símbolos
+// reutilizados via <use>), um mapa por vez. Referência é bússola.
 export const WORLD_MAPS = Object.freeze({
   CIGKV: {
-    title: 'CIGKV — Campo de Instrução', seed: 1101,
+    title: 'CIGKV — Campo de Instrução', seed: 1101, mood: 'day',
     desc: 'Start oficial da Guerra: trem do Zu, trincheiras de instrução e o pátio de extração marcado no mapa.',
-    water: ['#7fb6c9', '#3d7ea6'], land: ['#b7c48a', '#7d9a5c'], sand: '#e6d7a8', accent: '#c2410c',
-    landPath: 'M120 150 C210 70 380 55 520 90 C660 125 720 220 690 340 C660 460 540 520 400 505 C260 490 130 450 95 345 C70 265 80 205 120 150 Z',
-    river: 'M95 345 C220 320 300 380 420 350 C540 320 620 360 690 340',
-    roads: ['M150 430 C300 360 430 300 610 180', 'M250 120 C330 230 430 330 560 440'],
+    sky: ['#bfe3f2', '#eaf6ef'], far: '#8fb8a4', water: ['#7fc4d8', '#3d84a8'],
+    land: ['#a9c46e', '#6f9a4c'], cliff: '#8a6b42', sand: '#e8d9a8', texture: 'mud', wall: 'compound', final: [480, 360], sectors: [{ name: 'PÁTIO DE ARMAMENTO', x: 285, y: 215 }, { name: 'PROVING GROUNDS', x: 675, y: 215 }, { name: 'PARQUE ABANDONADO', x: 285, y: 505 }, { name: 'URBANO DENSO', x: 675, y: 505 }, { name: 'TERMINAL ZEX', x: 480, y: 360 }], accent: '#c2410c',
+    landPath: 'M120 150 L840 150 L880 210 L880 520 L820 585 L150 585 L85 520 L85 215 Z',
+    patches: [
+      { d: 'M190 250 C300 200 470 196 560 250 C500 320 330 340 230 310 C180 295 165 272 190 250 Z', fill: '#c2d488' },
+      { d: 'M560 380 C660 350 770 390 760 460 C700 520 580 520 540 465 C520 430 525 395 560 380 Z', fill: '#93b95e' },
+      { d: 'M170 420 C260 390 380 410 400 470 C360 530 220 535 175 485 C150 458 150 435 170 420 Z', fill: '#b7a86b' },
+    ],
+    river: 'M60 478 C180 430 250 500 370 462 C490 424 560 500 690 460 C790 430 850 462 918 430',
+    bridge: { x: 430, y: 448, a: -8 },
+    roads: ['M150 375 C320 360 640 360 820 375', 'M480 175 C470 300 470 450 480 565', 'M285 255 C360 310 420 340 480 375 C560 410 620 450 675 495', 'M675 255 C600 310 540 340 480 375 C400 410 340 450 285 495'],
+    rail: 'M790 224 C845 275 858 340 830 420',
     zones: [
-      { type: 'pine', n: 34, x: 250, y: 170, rx: 130, ry: 60 },
-      { type: 'tree', n: 26, x: 560, y: 400, rx: 110, ry: 55 },
-      { type: 'building', n: 12, x: 430, y: 270, rx: 120, ry: 60 },
-      { type: 'mountain', n: 7, x: 620, y: 150, rx: 70, ry: 40 },
+      { type: 'pine', n: 42, x: 285, y: 225, rx: 150, ry: 62 },
+      { type: 'tree', n: 34, x: 655, y: 330, rx: 130, ry: 80 },
+      { type: 'bush', n: 30, x: 420, y: 500, rx: 210, ry: 48 },
+      { type: 'grass', n: 40, x: 480, y: 300, rx: 260, ry: 130 },
+      { type: 'rock', n: 10, x: 180, y: 330, rx: 60, ry: 70 },
     ],
     pois: [
-      { x: 180, y: 420, label: 'Trincheira Sul' }, { x: 400, y: 285, label: 'Campo de Instrução' },
-      { x: 610, y: 180, label: 'Estação do Zu' }, { x: 520, y: 430, label: 'Pátio de Extração' },
-      { x: 270, y: 150, label: 'Bosque de Treino' }, { x: 640, y: 320, label: 'Torre de Vigia' },
+      { x: 285, y: 255, label: 'Pátio de Armamento', art: 'training', side: 'r' },
+      { x: 675, y: 255, label: 'Proving Grounds', art: 'watchtower', side: 'l' },
+      { x: 285, y: 495, label: 'Parque Abandonado', art: 'forestGate', side: 'r' },
+      { x: 675, y: 495, label: 'Urbano Denso', art: 'village', side: 'l' },
+      { x: 480, y: 375, label: 'Terminal ZEX', art: 'zex', side: 'r' },
+      { x: 480, y: 545, label: 'Trincheira Sul', art: 'trench', side: 'r' },
     ],
   },
   Barburhen: {
-    title: 'Barburhen — O Mundo da Destruição', seed: 2202,
+    title: 'Barburhen — O Mundo da Destruição', seed: 2202, mood: 'storm',
     desc: 'Cidade fantasma sob chuva: estação, pátio de contêineres, fábrica e ruas tomadas pela fauna faminta.',
-    water: ['#5b7d8c', '#2e4a5a'], land: ['#9aa08b', '#5f6a58'], sand: '#b8b09a', accent: '#b91c1c',
-    landPath: 'M90 210 C140 100 320 60 480 85 C640 110 725 200 700 330 C675 455 545 515 390 500 C235 485 105 430 80 330 C68 280 72 250 90 210 Z',
-    river: 'M80 330 C230 300 360 360 520 330 C610 315 660 325 700 330',
-    roads: ['M120 440 C280 350 470 260 660 150', 'M200 130 C300 250 430 360 600 450', 'M120 260 C320 240 520 250 690 240'],
+    sky: ['#5d6d7a', '#93a3a8'], far: '#46545e', water: ['#4d6a76', '#263c46'],
+    land: ['#8b927c', '#565f4e'], cliff: '#5d5648', sand: '#a49a80', texture: 'cracked', wall: 'fence', final: [285, 495], sectors: [{ name: 'ÁREA URBANA', x: 285, y: 215 }, { name: 'ZONA DE EXTRAÇÃO', x: 675, y: 215 }, { name: 'PARQUE ABANDONADO', x: 285, y: 505 }, { name: 'SETOR INDUSTRIAL', x: 675, y: 505 }, { name: 'TERMINAL ZEX', x: 480, y: 360 }], accent: '#b91c1c',
+    landPath: 'M95 190 L520 140 L865 175 L900 330 L845 470 L870 560 L430 600 L120 575 L70 430 L105 320 Z',
+    patches: [
+      { d: 'M210 250 C360 200 620 205 720 270 C660 360 420 385 285 345 C205 322 165 282 210 250 Z', fill: '#6e7466' },
+      { d: 'M150 430 C280 395 430 420 450 480 C390 545 220 545 165 495 C140 470 132 445 150 430 Z', fill: '#7c7a68' },
+      { d: 'M600 420 C700 395 800 430 785 485 C730 540 620 535 590 485 C575 458 578 430 600 420 Z', fill: '#5f6a58' },
+    ],
+    river: 'M52 500 C190 458 300 528 450 492 C600 456 700 522 830 482 C870 470 895 478 918 466',
+    bridge: { x: 520, y: 478, a: -6 },
+    roads: ['M150 375 C320 360 640 360 820 375', 'M480 175 C470 300 470 450 480 565', 'M285 255 C360 310 420 340 480 375 C560 410 620 450 675 495', 'M675 255 C600 310 540 340 480 375 C400 410 340 450 285 495'],
+    rail: 'M215 515 C145 445 128 355 165 268',
     zones: [
-      { type: 'ruin', n: 30, x: 400, y: 250, rx: 210, ry: 110 },
-      { type: 'building', n: 16, x: 300, y: 380, rx: 130, ry: 55 },
-      { type: 'tree', n: 18, x: 600, y: 420, rx: 90, ry: 45 },
-      { type: 'rock', n: 12, x: 180, y: 150, rx: 90, ry: 45 },
+      { type: 'ruin', n: 26, x: 470, y: 285, rx: 240, ry: 95 },
+      { type: 'dead', n: 22, x: 650, y: 430, rx: 150, ry: 70 },
+      { type: 'bush', n: 20, x: 260, y: 420, rx: 140, ry: 60 },
+      { type: 'rock', n: 18, x: 480, y: 500, rx: 240, ry: 45 },
+      { type: 'grass', n: 24, x: 420, y: 360, rx: 280, ry: 110 },
     ],
     pois: [
-      { x: 170, y: 430, label: 'Estação do Trem' }, { x: 400, y: 240, label: 'Cidade Fantasma' },
-      { x: 600, y: 160, label: 'Pátio de Contêineres' }, { x: 540, y: 420, label: 'Fábrica Morta' },
-      { x: 250, y: 140, label: 'Cemitério de Carros' }, { x: 660, y: 320, label: 'Ponte Quebrada' },
+      { x: 285, y: 265, label: 'Área Urbana e Comercial', art: 'ruinedCity', side: 'r' },
+      { x: 675, y: 255, label: 'Estação — Extração', art: 'station', side: 'l' },
+      { x: 285, y: 495, label: 'Parque Abandonado', art: 'park', side: 'r' },
+      { x: 675, y: 495, label: 'Setor Industrial', art: 'factory', side: 'l' },
+      { x: 480, y: 375, label: 'Terminal ZEX', art: 'zex', side: 'r' },
+      { x: 675, y: 375, label: 'Pátio de Contêineres', art: 'containers', side: 'l' },
     ],
   },
   Priadus: {
-    title: 'Priadus — A Floresta da Escuridão', seed: 3303,
+    title: 'Priadus — A Floresta da Escuridão', seed: 3303, mood: 'jungle',
     desc: 'Selva fechada e templo-pirâmide de pedra: rio escuro, aldeia ribeirinha e trilhas que somem na mata.',
-    water: ['#4f8f7b', '#1f5c4d'], land: ['#6fae5e', '#2f6b3a'], sand: '#d9c98f', accent: '#7c2d12',
-    landPath: 'M150 120 C260 55 470 60 590 120 C700 175 730 300 660 410 C590 510 430 530 300 490 C175 452 85 380 95 265 C102 195 112 152 150 120 Z',
-    river: 'M95 300 C240 260 330 340 470 300 C580 270 640 320 700 300',
-    roads: ['M180 450 C300 360 420 280 580 170', 'M260 130 C340 240 450 350 590 440'],
+    sky: ['#9fd0b8', '#e2f0d8'], far: '#4d7d5c', water: ['#3f9a7d', '#175c48'],
+    land: ['#5da24e', '#2c6634'], cliff: '#6b5433', sand: '#dcc98e', texture: 'canopy', wall: 'none', final: [675, 495], sectors: [{ name: 'ÁREA PANTANOSA', x: 285, y: 215 }, { name: 'BOSQUE', x: 675, y: 215 }, { name: 'ÁREA DE CAÇA', x: 285, y: 505 }, { name: 'TEMPLO ANTIGO', x: 675, y: 505 }, { name: 'TERMINAL ZEX', x: 480, y: 360 }], accent: '#92400e',
+    landPath: 'M180 135 L620 120 L845 210 L880 400 L790 560 L420 600 L150 555 L80 400 L105 240 Z',
+    patches: [
+      { d: 'M230 260 C360 205 600 210 690 285 C620 375 400 400 290 355 C215 325 185 292 230 260 Z', fill: '#478a42' },
+      { d: 'M180 450 C300 415 450 440 465 500 C400 560 240 558 190 510 C165 486 160 462 180 450 Z', fill: '#6fae52' },
+      { d: 'M620 440 C715 415 805 450 790 505 C735 555 640 548 612 500 C598 474 600 450 620 440 Z', fill: '#3c7d3e' },
+    ],
+    river: 'M96 505 C230 455 320 535 465 495 C610 455 710 528 845 478 C880 466 900 472 920 460',
+    bridge: { x: 490, y: 482, a: -10 },
+    roads: ['M150 375 C320 360 640 360 820 375', 'M480 175 C470 300 470 450 480 565', 'M285 255 C360 310 420 340 480 375 C560 410 620 450 675 495', 'M675 255 C600 310 540 340 480 375 C400 410 340 450 285 495'],
+    rail: 'M790 228 C850 285 862 360 835 445',
     zones: [
-      { type: 'tree', n: 54, x: 400, y: 270, rx: 240, ry: 150 },
-      { type: 'pine', n: 30, x: 220, y: 180, rx: 110, ry: 70 },
-      { type: 'rock', n: 10, x: 620, y: 420, rx: 70, ry: 40 },
+      { type: 'tree', n: 70, x: 470, y: 310, rx: 300, ry: 150 },
+      { type: 'treeDark', n: 44, x: 300, y: 240, rx: 170, ry: 90 },
+      { type: 'palm', n: 18, x: 640, y: 470, rx: 150, ry: 60 },
+      { type: 'bush', n: 36, x: 470, y: 480, rx: 260, ry: 70 },
+      { type: 'grass', n: 30, x: 480, y: 380, rx: 280, ry: 130 },
     ],
     pois: [
-      { x: 420, y: 230, label: 'Templo-Pirâmide' }, { x: 200, y: 430, label: 'Aldeia Ribeirinha' },
-      { x: 600, y: 170, label: 'Estação do Zu' }, { x: 300, y: 360, label: 'Rio Escuro' },
-      { x: 560, y: 430, label: 'Clareira dos Ossos' }, { x: 190, y: 170, label: 'Mata Fechada' },
+      { x: 285, y: 255, label: 'Área Pantanosa', art: 'swamp', side: 'r' },
+      { x: 675, y: 255, label: 'Bosque', art: 'jungleGate', side: 'l' },
+      { x: 285, y: 495, label: 'Área de Caça', art: 'boneClearing', side: 'r' },
+      { x: 675, y: 495, label: 'Templo-Pirâmide Antigo', art: 'temple', side: 'l' },
+      { x: 480, y: 375, label: 'Terminal ZEX', art: 'zex', side: 'r' },
+      { x: 480, y: 530, label: 'Rio Escuro', art: 'riverBoat', side: 'r' },
     ],
   },
   Ckesalth: {
-    title: 'Ckesalth — O Deserto das Almas Esquecidas', seed: 4404,
+    title: 'Ckesalth — O Deserto das Almas Esquecidas', seed: 4404, mood: 'desert',
     desc: 'Deserto de mesas e resort abandonado: comboio de guerra, dunas e o oásis que não salva ninguém.',
-    water: ['#8ec9d8', '#4a90a4'], land: ['#ecd29a', '#d9a45b'], sand: '#f4e3b2', accent: '#9a3412',
-    landPath: 'M110 180 C190 85 400 60 545 100 C675 136 725 240 685 365 C645 475 500 520 365 500 C230 480 110 425 88 320 C76 262 82 222 110 180 Z',
+    sky: ['#f7d9a0', '#fdeecb'], far: '#c98d54', water: ['#e8bd7d', '#d29a4e'],
+    land: ['#efcf92', '#dda95c'], cliff: '#a8743c', sand: '#f6e3ae', texture: 'dune', wall: 'none', final: [675, 255], sectors: [{ name: 'RESORT ABANDONADO', x: 285, y: 215 }, { name: 'VILAREJO DOS BEDUÍNOS', x: 675, y: 215 }, { name: 'REFINARIA DE PETRÓLEO', x: 285, y: 505 }, { name: 'AREIA MOVEDIÇA', x: 675, y: 505 }, { name: 'TERMINAL ZEX', x: 480, y: 360 }], accent: '#9a3412',
+    landPath: 'M140 165 L700 135 L885 250 L860 470 L760 585 L260 600 L95 500 L80 300 Z',
+    patches: [
+      { d: 'M210 270 C360 215 620 220 715 290 C645 380 420 405 295 360 C215 332 170 300 210 270 Z', fill: '#e6bd76' },
+      { d: 'M170 450 C300 415 450 440 465 500 C400 562 235 560 185 510 C160 486 152 462 170 450 Z', fill: '#f0d49a' },
+      { d: 'M610 440 C710 415 805 450 790 505 C735 558 640 550 612 500 C598 474 592 452 610 440 Z', fill: '#dfae63' },
+    ],
     river: '',
-    roads: ['M110 450 C300 380 480 300 670 190', 'M240 120 C330 240 450 360 600 450'],
+    bridge: null,
+    roads: ['M150 375 C320 360 640 360 820 375', 'M480 175 C470 300 470 450 480 565', 'M285 255 C360 310 420 340 480 375 C560 410 620 450 675 495', 'M675 255 C600 310 540 340 480 375 C400 410 340 450 285 495'],
+    rail: '',
     zones: [
-      { type: 'dune', n: 36, x: 400, y: 300, rx: 240, ry: 140 },
-      { type: 'cactus', n: 22, x: 250, y: 400, rx: 130, ry: 60 },
-      { type: 'mountain', n: 9, x: 600, y: 160, rx: 90, ry: 50 },
-      { type: 'building', n: 10, x: 430, y: 250, rx: 100, ry: 50 },
+      { type: 'dune', n: 40, x: 480, y: 360, rx: 300, ry: 160 },
+      { type: 'cactus', n: 26, x: 320, y: 450, rx: 180, ry: 80 },
+      { type: 'rock', n: 20, x: 660, y: 260, rx: 170, ry: 90 },
+      { type: 'dead', n: 12, x: 620, y: 470, rx: 140, ry: 60 },
+      { type: 'grass', n: 22, x: 460, y: 300, rx: 270, ry: 120 },
     ],
     pois: [
-      { x: 430, y: 240, label: 'Resort Abandonado' }, { x: 620, y: 170, label: 'Mesas de Pedra' },
-      { x: 180, y: 430, label: 'Rota do Comboio' }, { x: 560, y: 420, label: 'Oásis Seco' },
-      { x: 260, y: 160, label: 'Cemitério de Dunas' }, { x: 650, y: 330, label: 'Posto de Vigia' },
+      { x: 285, y: 265, label: 'Resort Abandonado', art: 'resort', side: 'r' },
+      { x: 675, y: 255, label: 'Vila Sombria', art: 'tents', side: 'l' },
+      { x: 285, y: 495, label: 'Refinaria de Petróleo', art: 'factory', side: 'r' },
+      { x: 675, y: 495, label: 'Areia Movediça', art: 'dryOasis', side: 'l' },
+      { x: 480, y: 375, label: 'Terminal ZEX', art: 'zex', side: 'r' },
+      { x: 480, y: 545, label: 'Rota do Comboio', art: 'convoy', side: 'r' },
     ],
   },
   Arukheea: {
-    title: 'Arukheea — A Ilha dos Gritos Calados', seed: 5505,
+    title: 'Arukheea — A Ilha dos Gritos Calados', seed: 5505, mood: 'sea',
     desc: 'Praia de céu azul e areia clara cercada pelo tsunami: prisão, marina, farol e o cemitério de baleias.',
-    water: ['#57b6d9', '#1d6f9f'], land: ['#a8d08a', '#5e9a52'], sand: '#f2e2ac', accent: '#0e7490',
-    landPath: 'M170 130 C290 65 500 70 610 140 C705 200 720 320 640 425 C560 520 390 535 275 485 C165 437 90 360 105 255 C115 195 132 158 170 130 Z',
-    river: 'M105 320 C250 290 360 350 510 315 C590 297 650 315 705 300',
-    roads: ['M190 450 C320 370 460 290 610 190', 'M300 130 C370 240 470 350 590 440'],
+    sky: ['#8fd0f2', '#e3f4fb'], far: '#5b9db8', water: ['#4db3dd', '#1668a0'],
+    land: ['#93c96a', '#4f9448'], cliff: '#9a7a4a', sand: '#f6e7b4', texture: 'sand', wall: 'none', final: [675, 255], sectors: [{ name: 'BOSQUE DOS PERDIDOS', x: 285, y: 215 }, { name: 'PRISÃO DO SOL DA NOITE', x: 675, y: 215 }, { name: 'FÁBRICA / CEMITÉRIO', x: 285, y: 505 }, { name: 'MARINA FANTASMA', x: 675, y: 505 }, { name: 'TERMINAL ZEX', x: 480, y: 360 }], accent: '#0e7490',
+    landPath: 'M230 140 L660 125 L855 230 L835 420 L720 560 L380 595 L175 520 L120 360 L160 225 Z',
+    patches: [
+      { d: 'M260 270 C400 218 620 225 700 295 C630 382 425 405 320 360 C250 330 220 298 260 270 Z', fill: '#7ab856' },
+      { d: 'M190 460 C315 425 460 450 475 508 C410 568 250 565 200 515 C175 490 172 472 190 460 Z', fill: '#a9d47e' },
+      { d: 'M615 445 C712 420 800 452 786 505 C732 558 642 550 614 502 C600 477 598 456 615 445 Z', fill: '#86bf5e' },
+    ],
+    river: 'M150 490 C280 445 370 518 515 482 C650 448 750 505 875 462',
+    bridge: { x: 530, y: 472, a: -8 },
+    roads: ['M150 375 C320 360 640 360 820 375', 'M480 175 C470 300 470 450 480 565', 'M285 255 C360 310 420 340 480 375 C560 410 620 450 675 495', 'M675 255 C600 310 540 340 480 375 C400 410 340 450 285 495'],
+    rail: '',
     zones: [
-      { type: 'palm', n: 28, x: 400, y: 380, rx: 220, ry: 85 },
-      { type: 'tree', n: 26, x: 330, y: 190, rx: 150, ry: 70 },
-      { type: 'building', n: 12, x: 520, y: 250, rx: 110, ry: 60 },
-      { type: 'rock', n: 10, x: 180, y: 300, rx: 70, ry: 60 },
+      { type: 'palm', n: 44, x: 490, y: 470, rx: 280, ry: 85 },
+      { type: 'tree', n: 40, x: 420, y: 270, rx: 220, ry: 95 },
+      { type: 'bush', n: 28, x: 600, y: 400, rx: 200, ry: 80 },
+      { type: 'grass', n: 30, x: 490, y: 370, rx: 280, ry: 130 },
+      { type: 'rock', n: 12, x: 210, y: 350, rx: 70, ry: 80 },
     ],
     pois: [
-      { x: 520, y: 230, label: 'Prisão da Ilha' }, { x: 640, y: 360, label: 'Marina e Farol' },
-      { x: 210, y: 430, label: 'Cemitério de Baleias' }, { x: 400, y: 440, label: 'Praia das Palmeiras' },
-      { x: 300, y: 170, label: 'Fábrica do Porto' }, { x: 610, y: 160, label: 'Pátio de Extração' },
+      { x: 285, y: 255, label: 'Bosque dos Perdidos', art: 'jungleGate', side: 'r' },
+      { x: 675, y: 265, label: 'Prisão do Sol da Noite', art: 'prison', side: 'l' },
+      { x: 300, y: 510, label: 'Cemitério de Baleias', art: 'whale', side: 'r' },
+      { x: 675, y: 495, label: 'Marina Fantasma', art: 'marina', side: 'l' },
+      { x: 480, y: 375, label: 'Terminal ZEX', art: 'zex', side: 'r' },
+      { x: 480, y: 545, label: 'Praia das Palmeiras', art: 'palmBeach', side: 'r' },
     ],
   },
 });
@@ -169,56 +266,182 @@ function mapRng(seed) {
   let a = seed >>> 0;
   return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-function mapGlyph(type, x, y, s, rnd) {
-  const f = (n) => n.toFixed(1);
-  if (type === 'pine') return `<path d="M${f(x)} ${f(y - 16 * s)} L${f(x + 8 * s)} ${f(y)} L${f(x + 3 * s)} ${f(y)} L${f(x + 3 * s)} ${f(y + 6 * s)} L${f(x - 3 * s)} ${f(y + 6 * s)} L${f(x - 3 * s)} ${f(y)} L${f(x - 8 * s)} ${f(y)} Z" fill="#2e5d33" stroke="#1d3d22" stroke-width="1"/>`;
-  if (type === 'palm') {
-    let fronds = '';
-    for (let i = 0; i < 5; i += 1) { const a = (Math.PI * i) / 2.5 + rnd() * 0.4; fronds += `<path d="M${f(x + 4 * s)} ${f(y - 18 * s)} Q${f(x + 4 * s + Math.cos(a) * 15 * s)} ${f(y - 18 * s + Math.sin(a) * 7 * s - 6 * s)} ${f(x + 4 * s + Math.cos(a) * 20 * s)} ${f(y - 18 * s + Math.sin(a) * 10 * s + 4 * s)}" fill="none" stroke="#2f7d3a" stroke-width="${f(2.4 * s)}" stroke-linecap="round"/>`; }
-    return `<path d="M${f(x)} ${f(y + 8 * s)} Q${f(x + 2 * s)} ${f(y - 6 * s)} ${f(x + 4 * s)} ${f(y - 18 * s)}" fill="none" stroke="#8a6238" stroke-width="${f(3 * s)}" stroke-linecap="round"/>${fronds}<circle cx="${f(x + 2 * s)}" cy="${f(y - 16 * s)}" r="${f(2.4 * s)}" fill="#6b4a2f"/>`;
+const mf = (n) => Math.round(n * 10) / 10;
+// Símbolos reutilizáveis: cada glifo é desenhado uma vez em <defs> e
+// carimbado dezenas de vezes com <use> — densidade de ilustração sem
+// peso de arquivo, sombra própria e luz de cima à esquerda.
+function mapSymbols(id) {
+  const g = (name, body) => `<g id="wm-${id}-${name}">${body}</g>`;
+  const shadow = '<ellipse cx="2" cy="3" rx="17" ry="5" fill="rgba(30,40,20,.28)"/>';
+  return [
+    g('tree', `${shadow}<path d="M-2 2 L0 -14 L3 2 Z" fill="#6b4a2f"/><circle cx="-11" cy="-16" r="12" fill="#2f6b34"/><circle cx="11" cy="-17" r="13" fill="#35753a"/><circle cx="0" cy="-27" r="16" fill="#3f8a42"/><circle cx="-6" cy="-31" r="8" fill="#57a34e"/><circle cx="7" cy="-24" r="6" fill="#6cb85c"/><circle cx="-13" cy="-12" r="5" fill="#26592c"/>`),
+    g('treeDark', `${shadow}<path d="M-2 2 L0 -16 L3 2 Z" fill="#4a3421"/><circle cx="-12" cy="-18" r="13" fill="#1e4d2a"/><circle cx="12" cy="-19" r="14" fill="#245732"/><circle cx="0" cy="-31" r="17" fill="#2c6638"/><circle cx="-6" cy="-35" r="8" fill="#3a7d46"/><circle cx="8" cy="-27" r="6" fill="#478a4e"/>`),
+    g('pine', `${shadow}<rect x="-2" y="-6" width="5" height="9" fill="#5d4128"/><path d="M0 -46 L15 -18 L7 -18 L18 0 L-18 0 L-7 -18 L-15 -18 Z" fill="#26592c"/><path d="M0 -46 L15 -18 L7 -18 L12 -6 L0 -12 Z" fill="#35753a"/><path d="M0 -46 L-6 -30 L0 -28 Z" fill="#57a34e"/>`),
+    g('palm', `${shadow}<path d="M0 3 Q3 -14 9 -30" fill="none" stroke="#8a6238" stroke-width="5" stroke-linecap="round"/><path d="M0 3 Q3 -14 9 -30" fill="none" stroke="#a87c4c" stroke-width="2" stroke-linecap="round"/><g fill="none" stroke="#2f7d3a" stroke-width="4" stroke-linecap="round"><path d="M9 -30 Q-8 -42 -22 -34"/><path d="M9 -30 Q-2 -46 -14 -46"/><path d="M9 -30 Q14 -47 26 -48"/><path d="M9 -30 Q26 -40 34 -30"/><path d="M9 -30 Q24 -28 30 -18"/></g><g fill="none" stroke="#57a34e" stroke-width="2" stroke-linecap="round"><path d="M9 -30 Q-4 -40 -18 -36"/><path d="M9 -30 Q18 -42 28 -40"/></g><circle cx="6" cy="-27" r="3.4" fill="#6b4a2f"/><circle cx="12" cy="-26" r="3" fill="#7d5836"/>`),
+    g('bush', `<ellipse cx="1" cy="2" rx="15" ry="4.5" fill="rgba(30,40,20,.25)"/><circle cx="-9" cy="-5" r="8" fill="#35753a"/><circle cx="8" cy="-6" r="9" fill="#3f8a42"/><circle cx="0" cy="-11" r="9" fill="#4c9a4a"/><circle cx="-4" cy="-13" r="4" fill="#6cb85c"/>`),
+    g('rock', `<ellipse cx="2" cy="3" rx="16" ry="4.5" fill="rgba(30,30,25,.3)"/><path d="M-16 2 L-9 -13 L3 -19 L16 -6 L13 2 Z" fill="#8d8578"/><path d="M-9 -13 L3 -19 L8 -8 L-2 -5 Z" fill="#a89e8c"/><path d="M3 -19 L16 -6 L13 2 L6 0 L8 -8 Z" fill="#6f675a"/>`),
+    g('grass', `<g fill="none" stroke="#4c8a42" stroke-width="2.4" stroke-linecap="round"><path d="M0 2 Q-2 -8 -7 -13"/><path d="M2 2 Q2 -9 0 -16"/><path d="M4 2 Q7 -7 12 -11"/></g>`),
+    g('dead', `${shadow}<path d="M0 3 L2 -22 M2 -14 L-12 -24 M2 -18 L15 -28 M2 -22 L-4 -34 M15 -28 L22 -34 M-12 -24 L-18 -30" fill="none" stroke="#4c4238" stroke-width="4" stroke-linecap="round"/>`),
+    g('cactus', `<ellipse cx="1" cy="3" rx="12" ry="4" fill="rgba(90,60,20,.3)"/><path d="M0 3 L0 -26 M0 -12 L-11 -12 L-11 -20 M0 -7 L11 -7 L11 -16" fill="none" stroke="#3e7d44" stroke-width="7" stroke-linecap="round"/><path d="M-2 0 L-2 -22" stroke="#57a34e" stroke-width="2.4" stroke-linecap="round"/><circle cx="0" cy="-28" r="3" fill="#e0654f"/>`),
+    g('dune', `<path d="M-34 4 Q0 -20 34 4 Q12 -4 -8 2 Q-22 6 -34 4 Z" fill="#e9c37c"/><path d="M-34 4 Q0 -20 34 4" fill="none" stroke="#c98f3d" stroke-width="2.6"/><path d="M-18 0 Q2 -12 20 0" fill="none" stroke="#f4dc9e" stroke-width="2.2"/>`),
+    g('ruin', `<ellipse cx="2" cy="3" rx="18" ry="5" fill="rgba(25,25,22,.35)"/><path d="M-15 2 L-15 -30 L-6 -24 L0 -34 L8 -22 L15 -27 L15 2 Z" fill="#7d7a72"/><path d="M0 -34 L8 -22 L15 -27 L15 2 L6 2 L6 -20 Z" fill="#5f5c54"/><rect x="-9" y="-18" width="6" height="8" fill="#2c2a26"/><rect x="3" y="-12" width="6" height="8" fill="#2c2a26"/><path d="M-15 -8 L-4 -12 M4 -26 L12 -18" stroke="#4c4a44" stroke-width="1.6"/>`),
+    g('cloud', `<g fill="rgba(255,255,255,.92)"><ellipse cx="0" cy="0" rx="34" ry="13"/><ellipse cx="-20" cy="4" rx="22" ry="10"/><ellipse cx="22" cy="4" rx="24" ry="11"/><ellipse cx="2" cy="-9" rx="22" ry="12"/></g>`),
+  ].join('');
+}
+// Landmarks herói: cada POI é uma ilustração própria, não um ícone.
+function mapLandmark(art, x, y, accent) {
+  const sc = { whale: .92, marina: .95, extraction: .95, station: 1.02, convoy: .95, zex: .82 }[art] || 1.18;
+  const T = (body) => `<g class="qg-map-landmark" data-art="${art}" transform="translate(${x} ${y}) scale(${sc})">${body}</g>`;
+  const sh = '<ellipse cx="4" cy="6" rx="58" ry="13" fill="rgba(25,35,20,.3)"/>';
+  const flag = (fx, fy, c) => `<path d="M${fx} ${fy} L${fx} ${fy - 52}" stroke="#4a3421" stroke-width="4" stroke-linecap="round"/><path d="M${fx} ${fy - 52} L${fx + 34} ${fy - 44} L${fx} ${fy - 34} Z" fill="${c}"/><circle cx="${fx + 11}" cy="${fy - 43}" r="5" fill="none" stroke="#ffd28a" stroke-width="2.4"/>`;
+  switch (art) {
+    case 'station': return T(`${sh}<rect x="-72" y="-6" width="150" height="12" rx="3" fill="#8d8578"/><rect x="-72" y="-6" width="150" height="4" fill="#a89e8c"/><g><rect x="-58" y="-58" width="74" height="52" fill="#cbb59a"/><path d="M16 -58 L34 -46 L34 0 L16 0 Z" fill="#a98a68"/><path d="M-66 -58 L-21 -84 L24 -58 L42 -46 L-48 -46 Z" fill="#7c3f28"/><rect x="-48" y="-44" width="14" height="18" fill="#3d2c1c"/><rect x="-24" y="-44" width="14" height="18" fill="#3d2c1c"/><rect x="-2" y="-44" width="12" height="18" fill="#54402a"/><rect x="-52" y="-24" width="56" height="8" fill="${accent}"/></g><g><rect x="6" y="-34" width="76" height="30" rx="6" fill="#37424a"/><rect x="6" y="-34" width="76" height="9" rx="4" fill="${accent}"/><rect x="62" y="-52" width="20" height="22" rx="3" fill="#2c353d"/><rect x="66" y="-48" width="12" height="10" fill="#bfe3f2"/><rect x="14" y="-20" width="12" height="10" fill="#bfe3f2"/><rect x="32" y="-20" width="12" height="10" fill="#bfe3f2"/><rect x="48" y="-20" width="10" height="10" fill="#bfe3f2"/><circle cx="22" cy="-1" r="7" fill="#1d242a"/><circle cx="44" cy="-1" r="7" fill="#1d242a"/><circle cx="70" cy="-1" r="7" fill="#1d242a"/><path d="M72 -58 q6 -14 -4 -20 q14 -4 16 8 q10 2 4 12" fill="rgba(240,244,246,.85)"/></g>`);
+    case 'trench': return T(`${sh}<path d="M-78 8 L-40 -14 L-6 8 L28 -16 L66 6 L78 14 L40 26 L-30 26 Z" fill="#6b5433"/><path d="M-70 4 L-40 -12 L-6 6 L28 -14 L62 4" fill="none" stroke="#3d2c1c" stroke-width="9" stroke-linejoin="round"/><g fill="#b7a86b" stroke="#8a7a4c">${[-62,-44,-26,14,32,50].map((bx,i)=>`<ellipse cx="${bx}" cy="${i%2?-16:2}" rx="11" ry="6"/>`).join('')}</g><g stroke="#7d5836" stroke-width="5"><path d="M-30 18 L-18 -2 M22 18 L34 -2"/></g>${flag(58, 2, accent)}`);
+    case 'training': return T(`${sh}<path d="M-80 14 L0 -22 L84 14 L0 34 Z" fill="#c9b47e"/><path d="M-80 14 L0 -22 L84 14 L0 34 Z" fill="none" stroke="#a98a52" stroke-width="3"/><g>${[-46,0,46].map((tx)=>`<path d="M${tx} 8 L${tx} -26" stroke="#5d4128" stroke-width="4"/><circle cx="${tx}" cy="-34" r="13" fill="#f4f1e8" stroke="#8a6238" stroke-width="2"/><circle cx="${tx}" cy="-34" r="8" fill="${accent}"/><circle cx="${tx}" cy="-34" r="3.4" fill="#f4f1e8"/>`).join('')}</g><g fill="#7d6a4a"><rect x="-66" y="-6" width="26" height="14"/><rect x="42" y="-6" width="26" height="14"/></g>${flag(-72, 10, accent)}`);
+    case 'extraction': return T(`${sh}<ellipse cx="0" cy="8" rx="76" ry="24" fill="#9aa08b"/><ellipse cx="0" cy="8" rx="76" ry="24" fill="none" stroke="#f4f1e8" stroke-width="3" stroke-dasharray="10 7"/><ellipse cx="0" cy="8" rx="40" ry="13" fill="none" stroke="${accent}" stroke-width="4"/>${flag(-58, 8, accent)}<g><path d="M18 -34 L18 -8" stroke="#37424a" stroke-width="2.6"/><rect x="2" y="-52" width="34" height="15" rx="7" fill="#37424a"/><circle cx="19" cy="-44" r="4" fill="${accent}"/><g stroke="#2c353d" stroke-width="4" stroke-linecap="round"><path d="M-8 -58 L12 -50 M30 -58 L50 -50 M-8 -38 L12 -46 M30 -38 L50 -46"/></g><g fill="rgba(240,244,246,.7)"><ellipse cx="-12" cy="-60" rx="15" ry="3.4"/><ellipse cx="54" cy="-60" rx="15" ry="3.4"/><ellipse cx="-12" cy="-36" rx="15" ry="3.4"/><ellipse cx="54" cy="-36" rx="15" ry="3.4"/></g><rect x="8" y="-12" width="20" height="14" fill="#8a6238"/><path d="M8 -12 L28 2 M28 -12 L8 2" stroke="#6b4a2f" stroke-width="2"/></g>`);
+    case 'forestGate': case 'jungleGate': return T(`${sh}<g><path d="M-38 8 Q-34 -50 -22 -86" fill="none" stroke="#5d4128" stroke-width="11" stroke-linecap="round"/><circle cx="-34" cy="-92" r="34" fill="#2c6634"/><circle cx="-58" cy="-72" r="24" fill="#35753a"/><circle cx="-12" cy="-76" r="25" fill="#3f8a42"/><circle cx="-38" cy="-102" r="17" fill="#57a34e"/></g><g><path d="M42 8 Q38 -44 28 -76" fill="none" stroke="#6b4a2f" stroke-width="10" stroke-linecap="round"/><circle cx="34" cy="-84" r="30" fill="#35753a"/><circle cx="58" cy="-66" r="21" fill="#2f6b34"/><circle cx="14" cy="-68" r="21" fill="#4c9a4a"/><circle cx="30" cy="-94" r="14" fill="#6cb85c"/></g><path d="M-14 10 Q0 -4 16 10" fill="none" stroke="#c9b47e" stroke-width="9" stroke-linecap="round"/><g><rect x="-4" y="-34" width="7" height="40" fill="#7d5836"/><path d="M3 -34 L34 -27 L3 -18 Z" fill="#a87c4c"/><path d="M-4 -22 L-30 -16 L-4 -9 Z" fill="#8a6238"/></g>`);
+    case 'watchtower': case 'watchPost': return T(`${sh}<g stroke="#5d4128" stroke-width="6" stroke-linecap="round"><path d="M-26 8 L-14 -58 M26 8 L14 -58 M-22 -22 L22 -22 M-24 -40 L24 -40 M-26 8 L20 -40 M26 8 L-20 -40"/></g><rect x="-30" y="-92" width="60" height="38" fill="#a87c4c"/><path d="M30 -92 L44 -82 L44 -48 L30 -54 Z" fill="#8a6238"/><path d="M-38 -92 L0 -116 L38 -92 L52 -82 L-24 -82 Z" fill="#7c3f28"/><rect x="-20" y="-84" width="40" height="18" fill="#2c353d"/><rect x="-20" y="-84" width="40" height="6" fill="#bfe3f2"/>${flag(34, -54, accent)}<g fill="#b7a86b" stroke="#8a7a4c"><ellipse cx="-40" cy="6" rx="13" ry="7"/><ellipse cx="-18" cy="10" rx="13" ry="7"/><ellipse cx="34" cy="8" rx="13" ry="7"/></g>`);
+    case 'ruinedCity': return T(`${sh}<g><path d="M-78 8 L-78 -78 L-58 -66 L-46 -88 L-34 -60 L-34 8 Z" fill="#6e6a60"/><path d="M-34 8 L-34 -104 L-14 -90 L2 -112 L16 -84 L16 8 Z" fill="#7d7a72"/><path d="M16 8 L16 -66 L34 -78 L48 -54 L62 -70 L62 8 Z" fill="#5f5c54"/><g fill="#26241f">${[[-66,-56],[-52,-38],[-66,-20],[-22,-84],[-6,-64],[-22,-42],[-4,-24],[28,-46],[44,-30],[28,-14]].map(([wx,wy])=>`<rect x="${wx}" y="${wy}" width="9" height="13"/>`).join('')}</g><path d="M-78 -30 L-40 -44 M-20 -100 L8 -78 M20 -40 L58 -52" stroke="#45423c" stroke-width="2.4"/><g fill="#8d8578"><path d="M-70 10 L-48 -4 L-30 10 Z"/><path d="M-8 12 L16 -6 L42 12 Z"/><path d="M44 10 L62 -2 L78 10 Z"/></g></g>`);
+    case 'containers': return T(`${sh}<g>${[[-64,-34,'#b3543a'],[-64,-8,'#3a6ea8'],[-16,-34,'#c98a2e'],[-16,-8,'#4d7d5c'],[32,-8,'#7d4d8a']].map(([cx,cy,c])=>`<g><rect x="${cx}" y="${cy}" width="46" height="24" fill="${c}"/><path d="M${cx+46} ${cy} L${cx+56} ${cy-8} L${cx+56} ${cy+16} L${cx+46} ${cy+24} Z" fill="${c}" opacity=".72"/><g stroke="rgba(0,0,0,.28)" stroke-width="2.4">${[8,16,24,32,40].map((o)=>`<path d="M${cx+o} ${cy+2} L${cx+o} ${cy+22}"/>`).join('')}</g></g>`).join('')}</g><g stroke="#37424a" stroke-width="5" fill="none"><path d="M66 8 L66 -96 M66 -96 L-30 -96 M-6 -96 L-6 -62"/></g><rect x="-20" y="-62" width="28" height="16" fill="#c98a2e"/>`);
+    case 'factory': case 'portFactory': return T(`${sh}<g><rect x="-72" y="-46" width="104" height="52" fill="#8a7a68"/><path d="M32 -46 L50 -34 L50 6 L32 6 Z" fill="#6e6050"/><path d="M-78 -46 L-52 -66 L-26 -46 L0 -66 L26 -46 L44 -34 L-60 -34 Z" fill="#54483c"/><g fill="#2c353d">${[-60,-38,-16,6].map((wx)=>`<rect x="${wx}" y="-30" width="13" height="16"/>`).join('')}</g><rect x="-52" y="-96" width="15" height="52" fill="#9a5a44"/><rect x="-52" y="-96" width="15" height="10" fill="#7c4634"/><rect x="-24" y="-82" width="13" height="38" fill="#8a5040"/><path d="M-44 -104 q8 -16 -4 -24 q16 -6 20 8 q12 0 6 14" fill="rgba(220,226,228,.8)"/><ellipse cx="58" cy="-18" rx="20" ry="26" fill="#a89e8c"/><path d="M38 -18 L78 -18" stroke="#7d7462" stroke-width="3"/></g>`);
+    case 'carCemetery': return T(`${sh}<g>${[[-58,-16,'#8a4a38',-4],[-6,-30,'#5d6d7a',3],[44,-14,'#7d6a3a',-2],[-32,4,'#6e4a5a',2],[24,6,'#54604e',-3]].map(([cx,cy,c,r])=>`<g transform="translate(${cx} ${cy}) rotate(${r})"><path d="M-26 6 L-22 -6 L-8 -9 L-2 -18 L14 -18 L22 -8 L27 6 Z" fill="${c}"/><rect x="-4" y="-16" width="15" height="8" fill="#2c353d"/><circle cx="-15" cy="7" r="6" fill="#1d242a"/><circle cx="16" cy="7" r="6" fill="#1d242a"/><path d="M-20 -4 L20 -4" stroke="rgba(0,0,0,.3)" stroke-width="2.4"/></g>`).join('')}</g>`);
+    case 'brokenBridge': return T(`${sh}<g><path d="M-88 -18 L-18 -30 L-6 -12 L-78 2 Z" fill="#8a6238"/><path d="M30 -34 L90 -22 L84 -2 L38 -14 Z" fill="#7d5836"/><g stroke="#5d4128" stroke-width="3.4">${[-70,-52,-34].map((bx)=>`<path d="M${bx} -24 L${bx+8} -2"/>`).join('')}${[48,66].map((bx)=>`<path d="M${bx} -30 L${bx+6} -8"/>`).join('')}</g><path d="M-18 -30 L8 6 M30 -34 L14 2" stroke="#5d4128" stroke-width="4"/><rect x="-52" y="-6" width="13" height="34" fill="#7d7a72"/><rect x="46" y="-12" width="13" height="36" fill="#6e6a60"/><path d="M-30 22 q14 -8 28 0 q14 8 28 0" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="3.4"/></g>`);
+    case 'temple': return T(`${sh}<g><path d="M-84 8 L84 8 L66 -22 L-66 -22 Z" fill="#8d8272"/><path d="M-66 -22 L66 -22 L50 -50 L-50 -50 Z" fill="#9a8d76"/><path d="M-50 -50 L50 -50 L36 -76 L-36 -76 Z" fill="#857862"/><path d="M-36 -76 L36 -76 L24 -98 L-24 -98 Z" fill="#94876e"/><g stroke="rgba(60,50,36,.4)" stroke-width="2.2"><path d="M-76 -8 L76 -8 M-58 -36 L58 -36 M-42 -63 L42 -63 M-28 -87 L28 -87"/></g><path d="M-13 8 L-9 -98 L9 -98 L13 8 Z" fill="#6e6050"/><g stroke="#4c4238" stroke-width="2.4">${[-84,-66,-48,-30,-12].map((sy)=>`<path d="M-12 ${sy+8} L12 ${sy+8}"/>`).join('')}</g><rect x="-17" y="-126" width="34" height="30" fill="#7d6f58"/><path d="M-23 -126 L0 -146 L23 -126 Z" fill="#5d5040"/><rect x="-7" y="-118" width="14" height="22" fill="#241c12"/><g fill="none" stroke="#3a7d46" stroke-width="3.4" stroke-linecap="round"><path d="M-60 -24 q10 14 4 30 M58 -52 q-12 16 -6 34 M-34 -78 q8 12 3 24"/></g><g><circle cx="-30" cy="-4" r="5" fill="#f08a2e"/><circle cx="30" cy="-4" r="5" fill="#f08a2e"/><path d="M-30 2 L-30 10 M30 2 L30 10" stroke="#4a3421" stroke-width="3.4"/></g></g>`);
+    case 'village': return T(`${sh}<g>${[[-52,-6,1],[0,-22,1.15],[52,-4,.95]].map(([hx,hy,s])=>`<g transform="translate(${hx} ${hy}) scale(${s})"><path d="M-16 12 L-12 -8 M16 12 L12 -8" stroke="#5d4128" stroke-width="4"/><rect x="-20" y="-26" width="40" height="22" fill="#b98d5a"/><path d="M20 -26 L30 -18 L30 0 L20 -4 Z" fill="#9a7448"/><path d="M-28 -26 L0 -48 L28 -26 L36 -18 L-20 -18 Z" fill="#7d9a3a"/><path d="M-28 -26 L0 -48 L10 -26 Z" fill="#93b34a"/><rect x="-6" y="-20" width="12" height="16" fill="#3d2c1c"/></g>`).join('')}</g>`);
+    case 'riverBoat': return T(`<ellipse cx="0" cy="14" rx="70" ry="13" fill="rgba(20,60,50,.35)"/><g><path d="M-62 -6 L62 -6 L44 16 L-40 16 Z" fill="#7c4a2e"/><path d="M-62 -6 L62 -6 L56 2 L-54 2 Z" fill="#9a6238"/><rect x="-24" y="-30" width="44" height="24" fill="#cbb59a"/><path d="M-30 -30 L-2 -46 L26 -30 Z" fill="#8a4a38"/><rect x="-16" y="-24" width="11" height="11" fill="#2c353d"/><rect x="2" y="-24" width="11" height="11" fill="#2c353d"/><path d="M38 -6 L38 -58" stroke="#5d4128" stroke-width="4"/><path d="M38 -58 L58 -24 L38 -24 Z" fill="#f4ead2"/><path d="M-70 22 q16 -8 32 0 q16 8 32 0 q16 -8 32 0" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="3.4"/></g>`);
+    case 'boneClearing': return T(`${sh}<g fill="none" stroke="#e8e0c8" stroke-width="7" stroke-linecap="round"><path d="M-58 8 Q-52 -38 -22 -44"/><path d="M-34 10 Q-30 -44 2 -50"/><path d="M-8 10 Q-4 -42 26 -46"/><path d="M18 10 Q24 -34 50 -36"/></g><path d="M-64 12 L62 12" stroke="#d8cdb0" stroke-width="8" stroke-linecap="round"/><g><ellipse cx="58" cy="-6" rx="24" ry="17" fill="#efe6cc"/><path d="M74 -12 L96 -4 L74 6 Z" fill="#e2d6b4"/><circle cx="52" cy="-10" r="6" fill="#4c4238"/><g stroke="#c9bda2" stroke-width="2.6"><path d="M78 2 L78 12 M86 0 L86 9"/></g></g><g stroke="#e8e0c8" stroke-width="5" stroke-linecap="round"><path d="M-70 20 L-44 26 M30 24 L56 18"/></g>`);
+    case 'resort': return T(`${sh}<g><rect x="-66" y="-88" width="104" height="92" fill="#e8dcc2"/><path d="M38 -88 L58 -74 L58 4 L38 4 Z" fill="#cbbc9c"/><path d="M-74 -88 L-14 -112 L46 -88 L64 -74 L-56 -74 Z" fill="#b3543a"/><g>${[-70,-46,-22].map((fy)=>`<rect x="-60" y="${fy}" width="92" height="7" fill="#a98a68"/>${[-50,-26,-2,20].map((wx)=>`<rect x="${wx}" y="${fy-16}" width="14" height="15" fill="#5d7d8a"/>`).join('')}`).join('')}</g><path d="M-58 -88 L-30 -40 L-44 0 M20 -74 L6 -30" stroke="rgba(90,70,45,.5)" stroke-width="2.6" fill="none"/><ellipse cx="42" cy="18" rx="46" ry="14" fill="#7fc4d8"/><ellipse cx="42" cy="18" rx="46" ry="14" fill="none" stroke="#e8dcc2" stroke-width="5"/><path d="M10 14 L44 22 L70 12" stroke="#4a90a4" stroke-width="2.6" fill="none"/></g>`);
+    case 'mesas': return T(`${sh}<g><path d="M-86 8 L-70 -52 L-18 -52 L-4 8 Z" fill="#b87344"/><path d="M-70 -52 L-18 -52 L-24 -38 L-64 -38 Z" fill="#d99a5c"/><path d="M-62 -24 L-14 -24" stroke="#8a5430" stroke-width="5"/><path d="M-10 8 L4 -78 L58 -78 L76 8 Z" fill="#c47f4a"/><path d="M4 -78 L58 -78 L50 -60 L12 -60 Z" fill="#e8ac6a"/><path d="M2 -38 L66 -38 M0 -16 L72 -16" stroke="#96603a" stroke-width="5"/><path d="M52 8 L64 -34 L92 -34 L100 8 Z" fill="#a8663c"/><path d="M64 -34 L92 -34 L86 -24 L70 -24 Z" fill="#d99a5c"/></g>`);
+    case 'convoy': return T(`${sh}<g>${[[-58,2,1],[2,-16,1.08],[60,-32,.95]].map(([tx,ty,s])=>`<g transform="translate(${tx} ${ty}) scale(${s})"><rect x="-34" y="-30" width="44" height="28" rx="3" fill="#5d6b4a"/><path d="M-34 -30 Q-12 -44 10 -30" fill="#6e7d58"/><path d="M10 -26 L30 -26 L40 -12 L40 -2 L10 -2 Z" fill="#4c5a3e"/><rect x="16" y="-22" width="13" height="10" fill="#bfe3f2"/><circle cx="-20" cy="0" r="8" fill="#1d242a"/><circle cx="24" cy="0" r="8" fill="#1d242a"/><circle cx="-20" cy="0" r="3.4" fill="#8d8578"/><circle cx="24" cy="0" r="3.4" fill="#8d8578"/></g>`).join('')}<g fill="rgba(232,205,150,.75)"><ellipse cx="-86" cy="4" rx="22" ry="8"/><ellipse cx="-66" cy="-8" rx="16" ry="6"/></g></g>`);
+    case 'dryOasis': return T(`${sh}<ellipse cx="0" cy="10" rx="78" ry="22" fill="#e2d2a8"/><g stroke="#b08d54" stroke-width="2.6" fill="none"><path d="M-60 8 L-24 14 L6 6 L44 16 M-30 20 L4 12 L38 22 M-8 2 L-2 20"/></g><g stroke="#8a7a5c" stroke-width="5" fill="none" stroke-linecap="round"><path d="M-38 8 Q-34 -22 -24 -40 M-24 -40 L-42 -50 M-24 -40 L-10 -54"/><path d="M36 8 Q40 -18 50 -32 M50 -32 L64 -40 M50 -32 L40 -46"/></g><g fill="none" stroke="#e8e0c8" stroke-width="5" stroke-linecap="round"><path d="M-12 14 Q-8 -12 8 -16 M8 14 Q12 -8 26 -12"/></g>`);
+    case 'duneCemetery': return T(`${sh}<path d="M-88 12 Q-30 -34 40 2 Q70 16 92 8 L92 22 L-88 22 Z" fill="#e9c37c"/><path d="M-88 12 Q-30 -34 40 2" fill="none" stroke="#c98f3d" stroke-width="3"/><g>${[[-52,-8],[-18,-20],[18,-12],[52,0]].map(([gx,gy])=>`<g transform="translate(${gx} ${gy})"><path d="M-9 12 L-9 -12 Q0 -20 9 -12 L9 12 Z" fill="#a89e8c"/><path d="M-4 -6 L4 -6 M0 -12 L0 2" stroke="#6e675a" stroke-width="2.4"/></g>`).join('')}</g>${flag(72, 6, accent)}`);
+    case 'prison': return T(`${sh}<g><rect x="-76" y="-64" width="128" height="70" fill="#9a9484"/><path d="M52 -64 L72 -50 L72 6 L52 6 Z" fill="#7d7868"/><g fill="#6e6a5e">${[-76,-52,-28,-4,20].map((bx)=>`<rect x="${bx}" y="-76" width="16" height="14"/>`).join('')}</g><g><rect x="-88" y="-92" width="30" height="98" fill="#8a8474"/><path d="M-94 -92 L-73 -112 L-52 -92 Z" fill="#54483c"/><rect x="42" y="-92" width="30" height="98" fill="#7d7868"/><path d="M36 -92 L57 -112 L78 -92 Z" fill="#463c30"/></g><g fill="#26241f">${[-44,-18,8].map((wx)=>`<rect x="${wx}" y="-48" width="12" height="20"/>`).join('')}<rect x="-80" y="-74" width="12" height="16"/><rect x="50" y="-74" width="12" height="16"/></g><g stroke="#45423c" stroke-width="2.2">${[-44,-18,8].map((wx)=>`<path d="M${wx+4} -48 L${wx+4} -28 M${wx+8} -48 L${wx+8} -28"/>`).join('')}</g><path d="M-16 6 L-16 -26 Q0 -36 16 -26 L16 6 Z" fill="#3d382e"/><path d="M0 -32 L0 6" stroke="#26241f" stroke-width="3.4"/></g>${flag(-73, -92, accent)}`);
+    case 'marina': return T(`<ellipse cx="0" cy="18" rx="84" ry="15" fill="rgba(15,70,110,.35)"/><g><path d="M-84 10 L30 10 L30 20 L-84 20 Z" fill="#8a6238"/><g stroke="#6b4a2f" stroke-width="3">${[-70,-46,-22,2].map((px)=>`<path d="M${px} 10 L${px} 20"/>`).join('')}</g><g>${[[-56,0],[0,-4]].map(([bx,by])=>`<g transform="translate(${bx} ${by})"><path d="M-26 8 L26 8 L16 20 L-16 20 Z" fill="#b3543a"/><path d="M0 8 L0 -38" stroke="#5d4128" stroke-width="3.6"/><path d="M0 -38 L20 -8 L0 -8 Z" fill="#f4ead2"/><path d="M0 -32 L-16 -8 L0 -8 Z" fill="#e8dcc2"/></g>`).join('')}</g><g><path d="M52 14 L60 -72 L76 -72 L84 14 Z" fill="#f4f1e8"/><path d="M56 -34 L80 -34 L82 -14 L54 -14 Z" fill="#c2410c"/><path d="M59 -58 L77 -58 L78 -46 L58 -46 Z" fill="#c2410c"/><rect x="58" y="-86" width="20" height="15" fill="#37424a"/><circle cx="68" cy="-78" r="5" fill="#ffd28a"/><path d="M52 -86 L68 -100 L84 -86 Z" fill="#7c3f28"/><path d="M58 -78 L-30 -52 L-30 -34 Z" fill="rgba(255,210,138,.4)"/></g></g>`);
+    case 'whale': return T(`${sh}<g fill="none" stroke="#e8e0c8" stroke-linecap="round"><path d="M-72 10 Q-66 -52 -26 -62" stroke-width="9"/><path d="M-42 12 Q-38 -62 4 -70" stroke-width="9"/><path d="M-10 12 Q-6 -58 34 -64" stroke-width="8"/><path d="M22 12 Q28 -46 62 -50" stroke-width="7"/></g><path d="M-80 14 L70 14" stroke="#d8cdb0" stroke-width="10" stroke-linecap="round"/><g fill="#efe6cc">${[-56,-28,0,28,52].map((vx)=>`<rect x="${vx}" y="6" width="13" height="15" rx="4"/>`).join('')}</g><g><path d="M62 -2 Q96 -18 112 2 Q92 18 62 12 Z" fill="#efe6cc"/><circle cx="80" cy="-2" r="7" fill="#4c4238"/><path d="M66 12 Q92 26 110 12" fill="none" stroke="#d8cdb0" stroke-width="6"/><g stroke="#c9bda2" stroke-width="2.6">${[78,88,98].map((tx)=>`<path d="M${tx} 8 L${tx} 18"/>`).join('')}</g></g>`);
+    case 'palmBeach': return T(`${sh}<path d="M-86 16 Q0 -8 88 14 L88 26 L-86 26 Z" fill="#f6e7b4"/><g>${[[-52,0,1.1],[6,-8,1.25],[58,2,1]].map(([px,py,s])=>`<g transform="translate(${px} ${py}) scale(${s})"><path d="M0 12 Q4 -16 12 -36" fill="none" stroke="#8a6238" stroke-width="6" stroke-linecap="round"/><g fill="none" stroke="#2f7d3a" stroke-width="5" stroke-linecap="round"><path d="M12 -36 Q-10 -50 -28 -40"/><path d="M12 -36 Q2 -56 -12 -56"/><path d="M12 -36 Q20 -57 36 -57"/><path d="M12 -36 Q34 -47 44 -34"/></g><circle cx="8" cy="-32" r="4" fill="#6b4a2f"/><circle cx="16" cy="-31" r="3.6" fill="#7d5836"/></g>`).join('')}</g><g><rect x="-24" y="8" width="30" height="18" fill="#8a6238"/><path d="M-24 8 L6 26 M6 8 L-24 26" stroke="#6b4a2f" stroke-width="2.6"/><rect x="16" y="12" width="24" height="15" fill="#a87c4c"/></g>${flag(80, 14, accent)}`);
+    case 'zex': return T(`${sh}<ellipse cx="0" cy="10" rx="62" ry="18" fill="rgba(240,244,246,.35)"/><ellipse cx="0" cy="10" rx="62" ry="18" fill="none" stroke="#7fd4e8" stroke-width="3" stroke-dasharray="9 7"/><path d="M-14 8 L-8 -78 L8 -78 L14 8 Z" fill="#37424a"/><path d="M8 -78 L20 -66 L20 8 L14 8 Z" fill="#2c353d"/><rect x="-9" y="-66" width="18" height="34" fill="#12303e"/><rect x="-9" y="-66" width="18" height="34" fill="none" stroke="#7fd4e8" stroke-width="2.6"/><path d="M0 -60 L0 -38 M-6 -52 L6 -52" stroke="#aee9f7" stroke-width="3"/><path d="M0 -78 L0 -96" stroke="#7fd4e8" stroke-width="3.4"/><circle cx="0" cy="-100" r="6" fill="#aee9f7"/><g stroke="#7fd4e8" stroke-width="2.6" opacity=".8"><path d="M-44 -30 L-16 -44 M44 -30 L16 -44"/></g>`);
+    case 'park': return T(`${sh}<g><path d="M-34 6 L-30 -34 M34 6 L30 -34 M0 6 L0 -40" stroke="#7d6a4a" stroke-width="5"/><path d="M-46 -34 L0 -62 L46 -34 L34 -26 L-34 -26 Z" fill="#6e5a44"/><circle cx="0" cy="-66" r="6" fill="#a87c4c"/><rect x="-30" y="-6" width="60" height="8" fill="#8a7a5c"/></g><g stroke="#4c4238" stroke-width="4.4" fill="none" stroke-linecap="round"><path d="M-62 8 L-58 -26 M-58 -16 L-74 -28 M-58 -22 L-44 -34"/><path d="M62 8 L58 -30 M58 -18 L74 -30 M58 -24 L44 -36"/></g><ellipse cx="0" cy="16" rx="52" ry="11" fill="rgba(90,110,90,.5)"/>`);
+    case 'swamp': return T(`<ellipse cx="0" cy="10" rx="76" ry="20" fill="#2e6b5c"/><ellipse cx="-18" cy="6" rx="34" ry="10" fill="#3f8a72"/><g stroke="#4c8a42" stroke-width="3.4" stroke-linecap="round">${[-56,-38,-20,24,42,58].map((rx)=>`<path d="M${rx} 12 Q${rx-3} -14 ${rx-8} -28 M${rx+6} 12 Q${rx+8} -10 ${rx+14} -22"/>`).join('')}</g><g fill="#57a34e"><ellipse cx="-30" cy="8" rx="13" ry="5"/><ellipse cx="30" cy="12" rx="15" ry="5"/><ellipse cx="2" cy="2" rx="11" ry="4.4"/></g><circle cx="-30" cy="4" r="4" fill="#e8a2c0"/><path d="M-70 20 L70 20" stroke="#7d5836" stroke-width="6" stroke-linecap="round"/>`);
+    case 'tents': return T(`${sh}<g>${[[-46,4,1],[6,-12,1.15],[52,6,.95]].map(([tx,ty,ts])=>`<g transform="translate(${tx} ${ty}) scale(${ts})"><path d="M-34 8 L0 -34 L34 8 Z" fill="#c9a86a"/><path d="M0 -34 L34 8 L12 8 Z" fill="#a98a52"/><path d="M-9 8 L0 -14 L9 8 Z" fill="#3d2c1c"/><path d="M-34 8 L34 8" stroke="#8a6b3c" stroke-width="3.4"/></g>`).join('')}</g>${flag(74, 4, accent)}`);
+    default: return T(`${sh}<circle cx="0" cy="-30" r="26" fill="${accent}"/>`);
   }
-  if (type === 'mountain') return `<path d="M${f(x - 20 * s)} ${f(y + 10 * s)} L${f(x)} ${f(y - 20 * s)} L${f(x + 20 * s)} ${f(y + 10 * s)} Z" fill="#8d8578" stroke="#5f594e" stroke-width="1.2"/><path d="M${f(x - 7 * s)} ${f(y - 9 * s)} L${f(x)} ${f(y - 20 * s)} L${f(x + 7 * s)} ${f(y - 9 * s)} L${f(x + 2 * s)} ${f(y - 6 * s)} L${f(x - 2 * s)} ${f(y - 10 * s)} Z" fill="#f4f1e8"/>`;
-  if (type === 'building') return `<rect x="${f(x - 9 * s)}" y="${f(y - 6 * s)}" width="${f(18 * s)}" height="${f(13 * s)}" fill="#cbb59a" stroke="#7a5636"/><path d="M${f(x - 11 * s)} ${f(y - 6 * s)} L${f(x)} ${f(y - 15 * s)} L${f(x + 11 * s)} ${f(y - 6 * s)} Z" fill="#9a4a2f" stroke="#6e3320"/>`;
-  if (type === 'ruin') return `<path d="M${f(x - 10 * s)} ${f(y + 8 * s)} L${f(x - 10 * s)} ${f(y - 12 * s)} L${f(x - 2 * s)} ${f(y - 7 * s)} L${f(x + 3 * s)} ${f(y - 14 * s)} L${f(x + 10 * s)} ${f(y - 4 * s)} L${f(x + 10 * s)} ${f(y + 8 * s)} Z" fill="#7d7a72" stroke="#4c4a44"/><rect x="${f(x - 3 * s)}" y="${f(y - 2 * s)}" width="${f(6 * s)}" height="${f(8 * s)}" fill="#33312c"/>`;
-  if (type === 'dune') return `<path d="M${f(x - 22 * s)} ${f(y + 6 * s)} Q${f(x)} ${f(y - 14 * s)} ${f(x + 22 * s)} ${f(y + 6 * s)}" fill="none" stroke="#c98f3d" stroke-width="${f(2.6 * s)}" stroke-linecap="round"/><path d="M${f(x - 14 * s)} ${f(y + 2 * s)} Q${f(x + 2 * s)} ${f(y - 8 * s)} ${f(x + 16 * s)} ${f(y + 3 * s)}" fill="none" stroke="#e0aa54" stroke-width="${f(1.8 * s)}" stroke-linecap="round"/>`;
-  if (type === 'cactus') return `<path d="M${f(x)} ${f(y + 10 * s)} L${f(x)} ${f(y - 14 * s)} M${f(x)} ${f(y - 4 * s)} L${f(x - 8 * s)} ${f(y - 4 * s)} L${f(x - 8 * s)} ${f(y - 10 * s)} M${f(x)} ${f(y)} L${f(x + 8 * s)} ${f(y)} L${f(x + 8 * s)} ${f(y - 7 * s)}" fill="none" stroke="#3e7d44" stroke-width="${f(4 * s)}" stroke-linecap="round"/>`;
-  if (type === 'rock') return `<path d="M${f(x - 12 * s)} ${f(y + 7 * s)} L${f(x - 6 * s)} ${f(y - 6 * s)} L${f(x + 4 * s)} ${f(y - 10 * s)} L${f(x + 12 * s)} ${f(y + 2 * s)} L${f(x + 8 * s)} ${f(y + 7 * s)} Z" fill="#96907f" stroke="#655f52"/>`;
-  return `<circle cx="${f(x)}" cy="${f(y - 8 * s)}" r="${f(11 * s)}" fill="#3f7d3a" stroke="#28512a"/><circle cx="${f(x - 8 * s)}" cy="${f(y - 2 * s)}" r="${f(8 * s)}" fill="#4c8a42"/><circle cx="${f(x + 8 * s)}" cy="${f(y - 2 * s)}" r="${f(8 * s)}" fill="#35703a"/><rect x="${f(x - 2 * s)}" y="${f(y)}" width="${f(4 * s)}" height="${f(9 * s)}" fill="#6b4a2f"/>`;
 }
 export function worldMapSvg(world) {
-  const map = WORLD_MAPS[normalizeQgWorld(world)];
-  const id = normalizeQgWorld(world).toLowerCase();
+  const name = normalizeQgWorld(world);
+  const map = WORLD_MAPS[name];
+  const id = name.toLowerCase();
   const rnd = mapRng(map.seed);
-  let waves = '';
-  for (let i = 0; i < 46; i += 1) {
-    const x = 24 + rnd() * 752; const y = 24 + rnd() * 512; const w = 16 + rnd() * 26;
-    waves += `<path d="M${x.toFixed(0)} ${y.toFixed(0)} q${(w / 4).toFixed(0)} -6 ${(w / 2).toFixed(0)} 0 q${(w / 4).toFixed(0)} 6 ${(w / 2).toFixed(0)} 0" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="2" stroke-linecap="round"/>`;
+  // Fundo: céu, silhueta distante, nuvens, astro e pássaros.
+  let backdrop = `<rect width="960" height="640" fill="url(#wm-sky-${id})"/>`;
+  if (map.mood === 'desert') {
+    backdrop += `<circle cx="812" cy="86" r="40" fill="#ffd98a"/><circle cx="812" cy="86" r="58" fill="rgba(255,217,138,.35)"/>`
+      + `<path d="M0 300 L120 300 L150 238 L300 238 L330 300 L520 300 L555 222 L720 222 L755 300 L960 300 L960 640 L0 640 Z" fill="${map.far}" opacity=".55"/>`
+      + `<rect y="292" width="960" height="348" fill="url(#wm-water-${id})"/>`
+      + Array.from({ length: 16 }, () => { const x = rnd() * 900; const y = 320 + rnd() * 300; return `<path d="M${mf(x)} ${mf(y)} q60 -26 130 0" fill="none" stroke="rgba(180,120,55,.5)" stroke-width="3.4"/>`; }).join('');
+  } else {
+    const sun = map.mood === 'storm'
+      ? '<circle cx="820" cy="80" r="34" fill="#d8dee0" opacity=".8"/>'
+      : `<circle cx="820" cy="82" r="36" fill="#fff3c4"/><circle cx="820" cy="82" r="54" fill="rgba(255,243,196,.4)"/>`;
+    backdrop += sun
+      + `<path d="M0 286 L110 196 L210 258 L330 168 L450 252 L580 180 L700 256 L820 190 L960 268 L960 340 L0 340 Z" fill="${map.far}" opacity=".5"/>`
+      + `<rect y="300" width="960" height="340" fill="url(#wm-water-${id})"/>`
+      + Array.from({ length: 28 }, () => { const x = 16 + rnd() * 920; const y = 322 + rnd() * 300; const w = 22 + rnd() * 38; return `<path d="M${mf(x)} ${mf(y)} q${mf(w / 4)} -7 ${mf(w / 2)} 0 q${mf(w / 4)} 7 ${mf(w / 2)} 0" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="2.6" stroke-linecap="round"/>`; }).join('');
   }
-  let features = '';
+  backdrop += Array.from({ length: 5 }, (_, i) => `<use href="#wm-${id}-cloud" transform="translate(${mf(120 + rnd() * 720)} ${mf(52 + rnd() * 90)}) scale(${mf(0.8 + rnd() * 0.9)})" opacity="${map.mood === 'storm' ? '.55' : '.9'}"/>`).join('')
+    + Array.from({ length: 6 }, () => { const x = 90 + rnd() * 760; const y = 60 + rnd() * 110; return `<path d="M${mf(x)} ${mf(y)} q7 -7 14 0 q7 -7 14 0" fill="none" stroke="rgba(40,55,60,.65)" stroke-width="2.6" stroke-linecap="round"/>`; }).join('');
+  if (map.mood === 'storm') {
+    backdrop += Array.from({ length: 28 }, () => { const x = rnd() * 960; const y = rnd() * 560; return `<path d="M${mf(x)} ${mf(y)} l-9 26" stroke="rgba(220,235,242,.4)" stroke-width="2.2" stroke-linecap="round"/>`; }).join('');
+  }
+  if (name === 'Arukheea') {
+    // Tsunami cercando a ilha (Lucas, 2026-12-24): parede de onda com
+    // crista de espuma atrás da praia, assinatura do mundo no mapa.
+    backdrop += `<path d="M-16 520 C30 360 26 220 96 138 C150 76 238 66 282 112 C240 104 196 128 178 176 C158 230 186 300 168 520 Z" fill="#1668a0"/>`
+      + `<path d="M-16 520 C30 360 26 220 96 138 C138 88 214 74 262 104 C214 100 172 130 156 182 C138 240 160 330 148 520 Z" fill="#2e93c4"/>`
+      + `<path d="M96 138 C150 76 238 66 282 112 C240 104 196 128 178 176" fill="none" stroke="#eaf7fd" stroke-width="16" stroke-linecap="round"/>`
+      + `<path d="M178 176 C158 230 186 300 168 520" fill="none" stroke="rgba(234,247,253,.85)" stroke-width="9" stroke-linecap="round"/>`
+      + Array.from({ length: 16 }, (_, i) => `<circle cx="${mf(120 + rnd() * 130)}" cy="${mf(96 + rnd() * 90)}" r="${mf(4 + rnd() * 8)}" fill="rgba(234,247,253,.95)"/>`).join('');
+  }
+  // Terreno elevado: falésia extrudada com estratos, praia, manchas de
+  // bioma e curvas de nível — volume de diorama, não oval plana.
+  const texMark = {
+    mud: '<path d="M2 8 q8 -6 16 0" fill="none" stroke="rgba(90,64,36,.4)" stroke-width="2.6"/><circle cx="22" cy="16" r="2.6" fill="rgba(90,64,36,.4)"/>',
+    cracked: '<path d="M0 14 L12 6 L20 14 L30 4 M12 6 L14 18" fill="none" stroke="rgba(50,44,36,.45)" stroke-width="2"/>',
+    canopy: '<circle cx="8" cy="9" r="5" fill="rgba(30,80,40,.35)"/><circle cx="22" cy="16" r="4" fill="rgba(90,160,80,.35)"/>',
+    dune: '<path d="M0 14 q15 -10 30 0" fill="none" stroke="rgba(180,120,55,.5)" stroke-width="2.6"/>',
+    sand: '<circle cx="7" cy="8" r="2" fill="rgba(170,140,80,.55)"/><circle cx="20" cy="16" r="1.7" fill="rgba(170,140,80,.55)"/><path d="M12 20 q6 -4 12 0" stroke="rgba(170,140,80,.5)" fill="none" stroke-width="2"/>',
+  }[map.texture];
+  const sectorZones = map.sectors.slice(0, 4).map((sec, i) => {
+    const zx = i % 2 === 0 ? 105 : 480; const zy = i < 2 ? 140 : 375;
+    return `<rect x="${zx}" y="${zy}" width="375" height="235" fill="${i % 2 ? 'rgba(255,250,230,.10)' : 'rgba(30,40,25,.10)'}"/>`;
+  }).join('');
+  const sectorNames = map.sectors.map((sec, i) => { const ny = i === 4 ? 292 : sec.y < 300 ? 160 : 580; return `<text x="${sec.x}" y="${ny}" text-anchor="middle" font-size="15" font-weight="900" letter-spacing="2.4" fill="rgba(46,32,18,.82)">${sec.name}</text>`; }).join('');
+  const perimeter = map.wall === 'compound'
+    ? `<path d="${map.landPath}" fill="none" stroke="#6e5a44" stroke-width="13"/><path d="${map.landPath}" fill="none" stroke="#a87c4c" stroke-width="5" stroke-dasharray="18 7"/>`
+    : `<path d="${map.landPath}" fill="none" stroke="rgba(28,17,8,.65)" stroke-width="4" stroke-dasharray="14 8"/>`;
+  const ring = `<circle cx="480" cy="375" r="215" fill="none" stroke="rgba(255,120,60,.85)" stroke-width="3.4" stroke-dasharray="12 9"/><circle cx="${map.final[0]}" cy="${map.final[1]}" r="46" fill="none" stroke="#ffd28a" stroke-width="3.4"/><text x="${map.final[0]}" y="${map.final[1] + 68}" text-anchor="middle" font-size="13.5" font-weight="900" fill="#ffd28a" stroke="rgba(28,17,8,.8)" stroke-width="3.4" paint-order="stroke">FECHO DO ANEL</text>`;
+  const terrain = `<path d="${map.landPath}" transform="translate(0 34)" fill="${map.cliff}"/>`
+    + `<path d="${map.landPath}" transform="translate(0 34)" fill="none" stroke="rgba(60,42,22,.55)" stroke-width="3"/>`
+    + `<path d="${map.landPath}" transform="translate(0 18)" fill="none" stroke="rgba(255,240,210,.35)" stroke-width="7"/>`
+    + `<path d="${map.landPath}" fill="${map.sand}" stroke="rgba(120,90,45,.6)" stroke-width="3"/>`
+    + `<path d="${map.landPath}" transform="translate(480 360) scale(.975) translate(-480 -360)" fill="url(#wm-land-${id})"/>`
+    + map.patches.map((p) => `<path d="${p.d}" fill="${p.fill}" opacity=".55"/>`).join('')
+    + `<clipPath id="wm-texclip-${id}"><path d="${map.landPath}"/></clipPath><g clip-path="url(#wm-texclip-${id})"><rect x="60" y="110" width="840" height="510" fill="url(#wm-tex-${id})"/>${sectorZones}</g>`
+    + `<clipPath id="wm-landclip-${id}"><path d="${map.landPath}"/></clipPath><g clip-path="url(#wm-landclip-${id})">${Array.from({ length: 40 }, () => { const x = 60 + rnd() * 840; const y = 130 + rnd() * 480; return `<path d="M${mf(x)} ${mf(y)} q6 -5 13 0" fill="none" stroke="rgba(70,90,45,.18)" stroke-width="2.2" stroke-linecap="round"/>`; }).join('')}</g>`
+    + `<path d="${map.landPath}" transform="translate(480 360) scale(.82) translate(-480 -360)" fill="none" stroke="rgba(255,250,230,.4)" stroke-width="2.4" stroke-dasharray="3 8"/>`
+    + `<path d="${map.landPath}" transform="translate(480 360) scale(.66) translate(-480 -360)" fill="none" stroke="rgba(60,80,40,.28)" stroke-width="2.2" stroke-dasharray="3 9"/>`;
+  const river = map.river
+    ? `<path d="${map.river}" fill="none" stroke="${map.sand}" stroke-width="30" stroke-linecap="round"/>`
+      + `<path d="${map.river}" fill="none" stroke="url(#wm-water-${id})" stroke-width="21" stroke-linecap="round"/>`
+      + `<path d="${map.river}" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="4" stroke-dasharray="16 22" stroke-linecap="round"/>`
+    : '';
+  const roads = map.roads.map((d) => `<path d="${d}" fill="none" stroke="rgba(105,76,40,.6)" stroke-width="15" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#efdcb2" stroke-width="10" stroke-linecap="round"/><path d="${d}" fill="none" stroke="rgba(140,105,60,.75)" stroke-width="2.6" stroke-dasharray="11 10" stroke-linecap="round"/>`).join('');
+  const rail = map.rail
+    ? `<path d="${map.rail}" fill="none" stroke="#6e6050" stroke-width="13" stroke-linecap="round"/><path d="${map.rail}" fill="none" stroke="#4a3421" stroke-width="11" stroke-dasharray="4 9"/><path d="${map.rail}" fill="none" stroke="#c9ced2" stroke-width="2.4"/>`
+    : '';
+  const bridge = map.bridge
+    ? `<g transform="translate(${map.bridge.x} ${map.bridge.y}) rotate(${map.bridge.a})"><rect x="-52" y="-17" width="104" height="34" rx="5" fill="#a87c4c"/><g stroke="#7d5836" stroke-width="3.4">${[-40,-24,-8,8,24,40].map((px) => `<path d="M${px} -17 L${px} 17"/>`).join('')}</g><path d="M-52 -17 L52 -17 M-52 17 L52 17" stroke="#5d4128" stroke-width="5"/></g>`
+    : '';
+  // Vegetação e landmarks ordenados por profundidade (y): quem está
+  // na frente cobre quem está atrás, como na referência isométrica.
+  const items = [];
   for (const zone of map.zones) {
     for (let i = 0; i < zone.n; i += 1) {
       const a = rnd() * Math.PI * 2; const r = Math.sqrt(rnd());
-      const x = zone.x + Math.cos(a) * zone.rx * r; const y = zone.y + Math.sin(a) * zone.ry * r;
-      features += mapGlyph(zone.type, x, y, 0.75 + rnd() * 0.7, rnd);
+      const x = zone.x + Math.cos(a) * zone.rx * r;
+      const y = zone.y + Math.sin(a) * zone.ry * r;
+      if (map.pois.some((poi) => Math.hypot(poi.x - x, poi.y - y) < 78)) continue;
+      const s = (0.55 + (y / 640) * 0.75) * (0.8 + rnd() * 0.45);
+      items.push({ y, svg: `<use href="#wm-${id}-${zone.type}" transform="translate(${mf(x)} ${mf(y)}) scale(${mf(s)})"/>` });
     }
   }
-  const roads = map.roads.map((d) => `<path d="${d}" fill="none" stroke="rgba(90,64,36,.55)" stroke-width="9" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#f3e2c7" stroke-width="4.5" stroke-dasharray="12 8" stroke-linecap="round"/>`).join('');
-  const river = map.river ? `<path d="${map.river}" fill="none" stroke="#2e7ea6" stroke-width="13" stroke-linecap="round" opacity=".75"/><path d="${map.river}" fill="none" stroke="#9fd4e8" stroke-width="5" stroke-linecap="round" opacity=".8"/>` : '';
+  for (const poi of map.pois) items.push({ y: poi.y + 6, svg: mapLandmark(poi.art, poi.x, poi.y, map.accent) });
+  items.sort((p, q) => p.y - q.y);
+  const scene = items.map((i) => i.svg).join('');
+  // Primeiro plano: moldura viva nos cantos inferiores.
+  const fgType = name === 'Arukheea' ? 'palm' : name === 'Ckesalth' ? 'cactus' : name === 'Barburhen' ? 'dead' : 'tree';
+  const foreground = `<use href="#wm-${id}-${fgType}" transform="translate(52 612) scale(1.55)"/><use href="#wm-${id}-rock" transform="translate(112 626) scale(1.7)"/><use href="#wm-${id}-${fgType}" transform="translate(906 614) scale(1.45)"/><use href="#wm-${id}-bush" transform="translate(852 630) scale(1.8)"/>`;
+  // POIs: pino numerado + placa legível dentro da carta, nunca cortada.
   const pois = map.pois.map((poi, i) => {
-    const anchor = poi.x > 620 ? 'end' : 'start'; const lx = poi.x > 620 ? poi.x - 20 : poi.x + 20;
-    return `<g class="qg-map-poi"><circle cx="${poi.x}" cy="${poi.y}" r="15" fill="${map.accent}" stroke="#fff7e6" stroke-width="3"/><text x="${poi.x}" y="${poi.y + 5}" text-anchor="middle" font-size="15" font-weight="900" fill="#fff7e6">${i + 1}</text><text x="${lx}" y="${poi.y + 5}" text-anchor="${anchor}" font-size="19" font-weight="800" fill="#2c1d12" stroke="rgba(255,247,230,.9)" stroke-width="4" paint-order="stroke">${poi.label}</text></g>`;
+    const w = Math.round(poi.label.length * 8.6 + 22);
+    let lx = poi.side === 'l' ? poi.x - w - 24 : poi.x + 24;
+    lx = Math.max(10, Math.min(950 - w, lx));
+    const ly = Math.max(84, Math.min(586, poi.y - 14 + (poi.dy ?? [-48, 38, 36, -48, 0, 0][i] ?? 0)));
+    return `<g class="qg-map-poi"><circle cx="${poi.x}" cy="${poi.y + 16}" r="21" fill="none" stroke="${map.accent}" stroke-width="3" opacity=".65"/><circle cx="${poi.x}" cy="${poi.y + 16}" r="15" fill="${map.accent}" stroke="#fff7e6" stroke-width="3.4"/><text x="${poi.x}" y="${poi.y + 21.5}" text-anchor="middle" font-size="16" font-weight="900" fill="#fff7e6">${i + 1}</text>`
+      + `<rect x="${lx}" y="${ly}" width="${w}" height="29" rx="8" fill="rgba(28,17,8,.9)" stroke="#d9a45b" stroke-width="2"/><text x="${lx + w / 2}" y="${ly + 20}" text-anchor="middle" font-size="16.5" font-weight="800" fill="#ffe9c4">${poi.label}</text></g>`;
   }).join('');
-  return `<svg class="qg-world-map-svg" viewBox="0 0 800 560" role="img" aria-label="Mapa ilustrado de ${map.title}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="wm-water-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${map.water[0]}"/><stop offset="1" stop-color="${map.water[1]}"/></linearGradient><linearGradient id="wm-land-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${map.land[0]}"/><stop offset="1" stop-color="${map.land[1]}"/></linearGradient><clipPath id="wm-emblem-${id}"><circle cx="742" cy="500" r="34"/></clipPath></defs>`
-    + `<rect width="800" height="560" fill="url(#wm-water-${id})"/>${waves}`
-    + `<path d="${map.landPath}" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="26"/>`
-    + `<path d="${map.landPath}" fill="${map.sand}" stroke="#a98a52" stroke-width="3"/>`
-    + `<path d="${map.landPath}" transform="translate(400 280) scale(.93) translate(-400 -280)" fill="url(#wm-land-${id})" stroke="rgba(70,90,50,.45)" stroke-width="2"/>`
-    + `<path d="${map.landPath}" transform="translate(400 280) scale(.8) translate(-400 -280)" fill="none" stroke="rgba(255,247,230,.35)" stroke-width="2" stroke-dasharray="4 7"/>`
-    + `${river}${roads}${features}${pois}`
-    + `<g><rect x="22" y="20" rx="10" width="${Math.min(470, 26 + map.title.length * 13)}" height="52" fill="rgba(28,17,8,.88)" stroke="#d9a45b" stroke-width="2"/><text x="40" y="54" font-size="25" font-weight="900" fill="#ffd28a">${map.title}</text></g>`
-    + `<g transform="translate(736 66)"><circle r="34" fill="rgba(28,17,8,.85)" stroke="#d9a45b" stroke-width="2"/><path d="M0 -27 L8 6 L0 0 L-8 6 Z" fill="#ffd28a"/><path d="M0 27 L8 -6 L0 0 L-8 -6 Z" fill="#8a6238"/><text y="-40" text-anchor="middle" font-size="17" font-weight="900" fill="#fff7e6">N</text></g>`
-    + `<image href="assets/brand/kr-emblem-official.jpg" x="708" y="466" width="68" height="68" clip-path="url(#wm-emblem-${id})"/><circle cx="742" cy="500" r="34" fill="none" stroke="#d9a45b" stroke-width="3"/>`
-    + `<g font-size="14" font-weight="800" fill="#fff7e6"><rect x="26" y="516" width="70" height="8" fill="#fff7e6"/><rect x="96" y="516" width="70" height="8" fill="#2c1d12"/><text x="26" y="508">0</text><text x="150" y="508">500 m</text></g></svg>`;
+  const titleW = Math.min(620, 44 + map.title.length * 14.5);
+  return `<svg class="qg-world-map-svg" viewBox="0 0 960 640" role="img" aria-label="Mapa ilustrado de ${map.title}" xmlns="http://www.w3.org/2000/svg"><defs>`
+    + `<linearGradient id="wm-sky-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${map.sky[0]}"/><stop offset="1" stop-color="${map.sky[1]}"/></linearGradient>`
+    + `<linearGradient id="wm-water-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${map.water[0]}"/><stop offset="1" stop-color="${map.water[1]}"/></linearGradient>`
+    + `<linearGradient id="wm-land-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${map.land[0]}"/><stop offset="1" stop-color="${map.land[1]}"/></linearGradient>`
+    + `<pattern id="wm-tex-${id}" width="32" height="26" patternUnits="userSpaceOnUse">${texMark}</pattern>`
+    + `<clipPath id="wm-emblem-${id}"><circle cx="892" cy="566" r="38"/></clipPath>${mapSymbols(id)}</defs>`
+    + `${backdrop}${terrain}${river}${roads}${rail}${bridge}${scene}${ring}${perimeter}${sectorNames}${foreground}${pois}`
+    + `<rect x="5" y="5" width="950" height="630" rx="18" fill="none" stroke="#d9a45b" stroke-width="4"/><rect x="15" y="15" width="930" height="610" rx="13" fill="none" stroke="rgba(28,17,8,.55)" stroke-width="2.4"/>`
+    + `<g><rect x="24" y="22" rx="12" width="${mf(titleW)}" height="58" fill="rgba(28,17,8,.92)" stroke="#d9a45b" stroke-width="2.6"/><rect x="32" y="30" rx="8" width="${mf(titleW - 16)}" height="42" fill="none" stroke="rgba(217,164,91,.5)" stroke-width="1.6"/><text x="48" y="60" font-size="27" font-weight="900" fill="#ffd28a">${map.title}</text></g>`
+    + `<g transform="translate(886 74)"><circle r="37" fill="rgba(28,17,8,.9)" stroke="#d9a45b" stroke-width="2.6"/><path d="M0 -29 L9 7 L0 0 L-9 7 Z" fill="#ffd28a"/><path d="M0 29 L9 -7 L0 0 L-9 -7 Z" fill="#8a6238"/><path d="M-29 0 L7 -9 L0 0 L7 9 Z" fill="#a87c4c"/><path d="M29 0 L-7 -9 L0 0 L-7 9 Z" fill="#6e5230"/><text y="-44" text-anchor="middle" font-size="18" font-weight="900" fill="#fff7e6" stroke="rgba(28,17,8,.8)" stroke-width="3" paint-order="stroke">N</text></g>`
+    + `<image href="assets/brand/kr-emblem-official.jpg" x="854" y="528" width="76" height="76" clip-path="url(#wm-emblem-${id})"/><circle cx="892" cy="566" r="38" fill="none" stroke="#d9a45b" stroke-width="3.4"/>`
+    + `<g><rect x="24" y="584" width="196" height="36" rx="9" fill="rgba(28,17,8,.88)" stroke="#d9a45b" stroke-width="2"/><rect x="38" y="604" width="72" height="7" fill="#fff7e6"/><rect x="110" y="604" width="72" height="7" fill="#8a6238"/><text x="38" y="600" font-size="13" font-weight="800" fill="#ffe9c4">0</text><text x="150" y="600" font-size="13" font-weight="800" fill="#ffe9c4">500 m</text></g></svg>`;
 }
 export function worldMapPois(world) { return WORLD_MAPS[normalizeQgWorld(world)].pois; }
 // Arsenal do War'I: itens que abastecem a PackBack Tática, por pack.
@@ -229,25 +452,20 @@ export const WARI_ARSENAL = Object.freeze([
   { id: 'pistola', pack: 'armory', name: 'Pistola 9MM', type: 'TYPE: Sidearm · Armorypack', desc: 'Arma de instrução do Zheers. Vai para a PackBack pelo Armorypack.', icon: '⌖', img: 'assets/qg-wari/item-pistola.webp', attrs: [['DANO','Médio'],['ALCANCE','Curto'],['CADÊNCIA','Rápida'],['PACK','Armorypack']] },
   { id: 'rifle', pack: 'armory', name: 'Rifle de Assalto', type: 'TYPE: Rifle · Armorypack', desc: 'Fuzil de incursão do Arsenal. Dano e alcance de ring, sem promessa de loja.', icon: '➶', img: 'assets/qg-wari/item-rifle.webp', attrs: [['DANO','Alto'],['ALCANCE','Longo'],['CADÊNCIA','Automática'],['PACK','Armorypack']] },
   { id: 'escopeta', pack: 'armory', name: 'Escopeta de Trincheira', type: 'TYPE: Shotgun · Armorypack', desc: 'Curta distância, impacto de trincheira. Armorypack da PackBack.', icon: '✦', img: 'assets/qg-wari/item-escopeta.webp', attrs: [['DANO','Devastador'],['ALCANCE','Muito curto'],['CADÊNCIA','Lenta'],['PACK','Armorypack']] },
-  { id: 'kit', pack: 'safe', name: 'Kit Médico', type: 'TYPE: Cura · Safepack', desc: 'Restaura a Vitallity (VL) entre investidas — ela não renova sozinha.', icon: '✚', img: 'assets/qg-wari/item-kit.webp', attrs: [['EFEITO','Restaura VL'],['USO','Entre investidas'],['PACK','Safepack']] },
-  { id: 'bandagem', pack: 'safe', name: 'Bandagem de Campo', type: 'TYPE: Cura · Safepack', desc: 'Estanca e devolve fôlego no ring. Safepack da PackBack.', icon: '✚', img: 'assets/qg-wari/item-bandagem.webp', attrs: [['EFEITO','Estanca e recupera'],['USO','Rápido no ring'],['PACK','Safepack']] },
-  { id: 'adrenalina', pack: 'safe', name: 'Adrenalina', type: 'TYPE: Estímulo · Safepack', desc: 'Pulso acelerado para sair do cerco. Safepack da PackBack.', icon: '⚡', img: 'assets/qg-wari/item-adrenalina.webp', attrs: [['EFEITO','Pulso e fôlego'],['USO','Saída do cerco'],['PACK','Safepack']] },
-  { id: 'agua', pack: 'life', name: 'Água', type: 'TYPE: Mantimento · Lifepack', desc: 'Sobrevivência básica do Zheers. Lifepack da PackBack.', icon: '◍', img: 'assets/qg-wari/item-agua.webp', attrs: [['EFEITO','Sobrevivência'],['USO','Marcha longa'],['PACK','Lifepack']] },
-  { id: 'racao', pack: 'life', name: 'Ração de Campanha', type: 'TYPE: Mantimento · Lifepack', desc: 'Energia de marcha longa. Lifepack da PackBack.', icon: '▣', img: 'assets/qg-wari/item-racao.webp', attrs: [['EFEITO','Energia de campanha'],['USO','Marcha longa'],['PACK','Lifepack']] },
-  { id: 'energetico', pack: 'life', name: 'Energético', type: 'TYPE: Mantimento · Lifepack', desc: 'Fôlego extra para o Pulso final. Lifepack da PackBack.', icon: '⚡', img: 'assets/qg-wari/item-energetico.webp', attrs: [['EFEITO','Fôlego extra'],['USO','Pulso final'],['PACK','Lifepack']] },
+  { id: 'granada', pack: 'armory', name: 'Granada', type: 'TYPE: Arremessável · Armorypack', desc: 'Granada de fragmentação. Ocupa um espaço da PackBack.', icon: '✦', img: 'assets/qg-wari/item-granada.webp', attrs: [['EFEITO','Explosão em área'],['PACK','Armorypack'],['ESPAÇO','1 espaço']] },
+  { id: 'mina', pack: 'armory', name: 'Mina Terrestre', type: 'TYPE: Armadilha · Armorypack', desc: 'Mina terrestre armadilha. Ocupa um espaço da PackBack.', icon: '✦', img: 'assets/qg-wari/item-mina.webp', attrs: [['EFEITO','Armadilha'],['PACK','Armorypack'],['ESPAÇO','1 espaço']] },
 ]);
 export const WARI_LOCKED_SLOTS = Object.freeze([
-  { id: 'pilhagem', name: 'Pilhagem de Batalha', desc: 'Slot do Arsenal abastecido por pilhagens no ring. Vazio nesta fase — nada aqui finge conquista.' },
+  { id: 'pilhagem', name: 'Pilhagem de Batalha', desc: 'Slot do Arsenal abastecido por pilhagens no ring: tudo que você pilhar continua com você até o GAME OVER.' },
   { id: 'forja', name: 'Forja do Armeiro', desc: 'Slot do Arsenal abastecido pela Forja (loja oficial), em construção. Sem cobrança, sem promessa.' },
 ]);
 export function arsenalItem(id) {
-  return WARI_ARSENAL.find((i) => i.id === id) || WARI_LOCKED_SLOTS.find((i) => i.id === id) || null;
+  return WARI_ARSENAL.find((i) => i.id === id) || WARI_INNATE.find((i) => i.id === id) || WARI_LOCKED_SLOTS.find((i) => i.id === id) || null;
 }
-// PackBack/Warbag (Lucas, 2026-12-24 12:50 -03): não é uma seleção por
-// segmento. É uma grade de espaços — o jogador leva quantas armas,
-// acessórios e itens quiser até encher os espaços, e cada item distinto
-// ocupa UM espaço independente da quantidade (20 bandagens = 1 espaço;
-// escopeta + fuzil + pistola = 3 espaços). Regramento dos espaços
+// PackBack/Warbag (Lucas, 2026-12-27 resumo): os espaços limitados são
+// normalmente armamentos e explosivos. Cada item distinto ocupa UM
+// espaço independente da quantidade. Constantes, kits/medicamentos e
+// munições ficam no segmento inferior, sem ocupar espaço. Regramento
 // (Lucas, 2026-12-24 12:51 -03: rever a regra, Packbag é item inicial
 // do jogador): a PackBack inicial tem 5 espaços — "mochila leve
 // PackBack de 5 slots" (shared/character-studio.ts), regra citada em
@@ -259,10 +477,38 @@ export function arsenalItem(id) {
 // coldre e não ocupa espaço da PackBack.
 export const PACKBACK_SPACES = 5;
 export const HOLSTER_KNIFE = Object.freeze({
-  id: 'faca-nivel-1', name: 'Faca Nível 1',
+  id: 'faca-nivel-1', name: 'Faca Nível 1', img: 'assets/qg-wari/item-faca.webp',
   type: 'TYPE: Item inicial · Coldre',
-  desc: 'Item inicial do Zheers, carregada no coldre. Não ocupa espaço da PackBack.',
+  desc: 'Item inicial do Zheers, carregada no coldre. Não ocupa espaço da PackBack. Na partida, toque na figura da Packbag para equipar.',
+  attrs: [['DANO','Corpo-a-corpo'],['ORIGEM','Coldre'],['ESPAÇO','Nenhum']],
 });
+export const INNATE_KRAVMAGA = Object.freeze({
+  id: 'kravmaga', name: 'Kravmaga', img: 'assets/qg-wari/item-kravmaga.webp',
+  type: 'TYPE: Habilidade nata · Corpo-a-corpo',
+  desc: 'Habilidade nata do Zheers. Sempre disponível na Packbag, sem ocupar espaço: toque na figura para assumir a guarda e atacar com o botão de fogo.',
+  attrs: [['DANO','Corpo-a-corpo'],['ORIGEM','Habilidade nata'],['ESPAÇO','Nenhum']],
+});
+// Lucas 2026-12-27: segundo segmento da Packbag — coldre, sem espaço.
+export const WARI_HOLSTER = Object.freeze([
+  Object.freeze({ id: 'agua', name: 'Água', img: 'assets/qg-wari/item-agua.webp', type: 'TYPE: Coldre · Infinita', desc: 'Água constante: não acaba e não ocupa espaço.', attrs: [['ORIGEM','Coldre'],['ESPAÇO','Nenhum'],['ESTOQUE','Infinito']] }),
+  Object.freeze({ id: 'racao', name: 'Ração de Campanha', img: 'assets/qg-wari/item-racao.webp', type: 'TYPE: Coldre · Infinita', desc: 'Alimento constante: não acaba e não ocupa espaço.', attrs: [['ORIGEM','Coldre'],['ESPAÇO','Nenhum'],['ESTOQUE','Infinito']] }),
+  HOLSTER_KNIFE,
+  INNATE_KRAVMAGA,
+  Object.freeze({ id: 'lanterna', name: 'Lanterna', img: 'assets/qg-wari/item-lanterna.webp', type: 'TYPE: Coldre · Constante', desc: 'Lanterna constante, sempre disponível e sem ocupar espaço; equipar é decisão do jogador.', attrs: [['ORIGEM','Coldre'],['ESPAÇO','Nenhum']] }),
+  Object.freeze({ id: 'mascara-gas', name: 'Máscara de Gás', img: 'assets/qg-wari/item-mascara-gas.webp', type: 'TYPE: Coldre · Constante', desc: 'Máscara de gás constante, sempre disponível e sem ocupar espaço; equipar é decisão do jogador.', attrs: [['ORIGEM','Coldre'],['ESPAÇO','Nenhum'],['EFEITO','Protege do gás']] }),
+  Object.freeze({ id: 'muro', name: 'Muro de Proteção', img: 'assets/qg-wari/item-muro.webp', type: 'TYPE: Coldre · 1 por Ring', desc: 'Muro de sacos de areia: 1 por Ring, sem ocupar espaço.', attrs: [['ORIGEM','Coldre'],['ESPAÇO','Nenhum'],['USO','1 por Ring']] }),
+  Object.freeze({ id: 'kit', name: 'Kit de Primeiros Socorros', img: 'assets/qg-wari/item-kit.webp', type: 'TYPE: Constante · Medicamento', desc: 'Um dos 3 kits iniciais. Recupera 100% da Vitallity; número limitado, sem ocupar espaço.', attrs: [['RECUPERA','100%'],['INICIAL','1'],['ESPAÇO','Nenhum']] }),
+  Object.freeze({ id: 'bandagem', name: 'Bandagem de Campo', img: 'assets/qg-wari/item-bandagem.webp', type: 'TYPE: Constante · Medicamento', desc: 'Um dos 3 kits iniciais. Recupera 50% da Vitallity; número limitado, sem ocupar espaço.', attrs: [['RECUPERA','50%'],['INICIAL','1'],['ESPAÇO','Nenhum']] }),
+  Object.freeze({ id: 'adrenalina', name: 'Adrenalina', img: 'assets/qg-wari/item-adrenalina.webp', type: 'TYPE: Constante · Medicamento', desc: 'Um dos 3 kits iniciais. Recupera 25% da Vitallity; número limitado, sem ocupar espaço.', attrs: [['RECUPERA','25%'],['INICIAL','1'],['ESPAÇO','Nenhum']] }),
+  Object.freeze({ id: 'energetico', name: 'Energético', img: 'assets/qg-wari/item-energetico.webp', type: 'TYPE: Constante · Como água', desc: 'Energético constante como água: não acaba, recupera 200 de fôlego e não ocupa espaço.', attrs: [['RECUPERA','200'],['ESTOQUE','Infinito'],['ESPAÇO','Nenhum']] }),
+  Object.freeze({ id: 'municoes', name: 'Munições', img: 'assets/qg-wari/item-carregador.webp', type: 'TYPE: Coldre · Número limitado', desc: 'Número total de munições; começa com 100 de cada arma nível 1.', attrs: [['ORIGEM','Coldre'],['ESPAÇO','Nenhum'],['INICIAL','100 por arma nível 1']] }),
+  Object.freeze({ id: 'colete', name: 'Colete', img: 'assets/qg-wari/item-colete.webp', type: 'TYPE: Coldre · Constante', desc: 'Defesa equipável junto com as demais peças (borda azul). Nível 1 soma 25 de defesa, atingida antes da vitalidade; atualiza a cada Ring, sem se perder e sem ocupar espaço. Cores: preta, azul marinho, camuflado verde, camuflado cinza; do nível 5, vibrantes.', attrs: [['NÍVEL INICIAL','1'],['DEFESA','+25'],['ESPAÇO','Nenhum']] }),
+  Object.freeze({ id: 'luva', name: 'Luva Tática', img: 'assets/qg-wari/item-luva.webp', type: 'TYPE: Defesa · Constante', desc: 'Defesa equipável junto com colete, capacete, joelheira e coturno (borda azul): soma 10 de defesa, atingida antes da vitalidade. Cor preta no nível 1; vibrante do nível 5.', attrs: [['DEFESA','+10'],['ESPAÇO','Nenhum']] }),
+  Object.freeze({ id: 'joelheira', name: 'Joelheira', img: 'assets/qg-wari/item-joelheira.webp', type: 'TYPE: Defesa · Constante', desc: 'Defesa equipável junto com as demais peças (borda azul): soma 10 de defesa, atingida antes da vitalidade. Cor preta no nível 1; vibrante do nível 5.', attrs: [['DEFESA','+10'],['ESPAÇO','Nenhum']] }),
+  Object.freeze({ id: 'coturno', name: 'Coturno', img: 'assets/qg-wari/item-coturno.webp', type: 'TYPE: Defesa · Constante', desc: 'Defesa equipável junto com as demais peças (borda azul): soma 10 de defesa, atingida antes da vitalidade. Cor preta no nível 1; vibrante do nível 5.', attrs: [['DEFESA','+10'],['ESPAÇO','Nenhum']] }),
+  Object.freeze({ id: 'capacete', name: 'Capacete', img: 'assets/qg-wari/item-capacete.webp', type: 'TYPE: Coldre · Constante', desc: 'Defesa equipável junto com as demais peças (borda azul). Nível 1 soma 25 de defesa, atingida antes da vitalidade; atualiza a cada Ring, sem se perder e sem ocupar espaço. Cores: preta, azul marinho, camuflado verde, camuflado cinza; do nível 5, vibrantes.', attrs: [['NÍVEL INICIAL','1'],['DEFESA','+25'],['ESPAÇO','Nenhum']] }),
+]);
+export const WARI_INNATE = WARI_HOLSTER;
 export function packbackSpacesUsed(bag) {
   return normalizeWarBag(bag).items.length;
 }
@@ -306,9 +552,56 @@ export function packbackSummary(bag) {
   });
   return `${b.items.length}/${PACKBACK_SPACES} espaços`
     + (parts.length ? `: ${parts.join(' · ')}` : ' — PackBack vazia')
-    + ` · ${HOLSTER_KNIFE.name} no coldre (sem espaço)`;
+    + ` · coldre sem espaço: ${WARI_HOLSTER.map((i) => i.name).join(' · ')}`;
 }
 export const WARBAG_KEY = 'KR_WARBAG_V1';
+// Pilhagem persistente (Lucas, 2026-12-29): mesma chave gravada pela
+// partida (packbagRules3d LOOT_PERSIST_KEY — chunk leve sem imports,
+// teste de deriva pina os dois lados). O War'I lê e mostra o que foi
+// pilhado; só o GAME OVER apaga.
+export const LOOT_PERSIST_KEY = 'KR_PILHAGEM_PERSISTENTE_V1';
+const LOOT_WEAPON_NAMES = Object.freeze({
+  g19: 'Pistola 9MM', m4: 'Fuzil de Assalto M4', ar47: 'Fuzil de Assalto AR-47',
+  mp5: 'Submetralhadora MP5', barrett: 'Barrett MRAD MK22',
+  pulse: 'Rifle de Pulso General', shotgun: 'Shotgun Breach SG-12',
+  lmg: 'LMG Skeetw MG-6', sucata: 'Lança de Sucata',
+});
+export function lootPersistItems(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
+  const items = [];
+  const seen = new Set();
+  for (const slot of [1, 2, 4]) {
+    const weaponId = raw.slots?.[slot] ?? raw.slots?.[String(slot)];
+    if (!weaponId || seen.has(weaponId)) continue;
+    seen.add(weaponId);
+    items.push({ id: weaponId, name: LOOT_WEAPON_NAMES[weaponId] ?? weaponId, qty: 1 });
+  }
+  const labels = [
+    ['frag', 'Granada'], ['mine', 'Mina Terrestre'], ['medkit', 'Kit de Primeiros Socorros'],
+    ['bandage', 'Bandagem de Campo'], ['adrenaline', 'Adrenalina'], ['gloo', 'Muro de Proteção'],
+    ['food', 'Ração'], ['water', 'Água'], ['metal', 'Metal'], ['wood', 'Madeira'],
+    ['components', 'Componentes'], ['fuel', 'Combustível'],
+  ];
+  for (const [key, name] of labels) {
+    const qty = Math.floor(Number(raw.inventory?.[key]) || 0);
+    if (qty > 0) items.push({ id: key, name, qty });
+  }
+  const ammo = Object.entries(raw.inventory?.ammo ?? {})
+    .reduce((sum, [, qty]) => sum + Math.max(0, Math.floor(Number(qty) || 0)), 0)
+    + Math.max(0, Math.floor(Number(raw.ammoMag) || 0));
+  if (ammo > 0) items.push({ id: 'municoes', name: 'Munições', qty: ammo });
+  if ((raw.gear?.vest ?? 0) > 1) items.push({ id: 'colete', name: `Colete nível ${raw.gear.vest}`, qty: 1 });
+  if ((raw.gear?.helmet ?? 0) > 1) items.push({ id: 'capacete', name: `Capacete nível ${raw.gear.helmet}`, qty: 1 });
+  for (const att of [...(raw.weaponAttachments ?? []), ...(raw.attachmentBag ?? [])]) {
+    if (typeof att === 'string' && att) items.push({ id: att, name: `Anexo ${att}`, qty: 1 });
+  }
+  return items;
+}
+export function lootPersistSummary(raw) {
+  const items = lootPersistItems(raw);
+  if (!items.length) return null;
+  return items.map((item) => (item.qty > 1 ? `${item.name} ×${item.qty}` : item.name)).join(' · ');
+}
 export const QG_SETTINGS_KEY = 'KR_QG_SETTINGS_V1';
 export const SPECIALIZATIONS = Object.freeze(['assalto', 'reconhecimento', 'suporte', 'precisao']);
 export const GUILD_PROFILES = Object.freeze(['assalto', 'reconhecimento', 'suporte', 'precisao', 'mista']);
@@ -321,105 +614,74 @@ export function guildRoleLabel(account) {
   if (!account?.guild) return 'Sem Guilda';
   return account.guildRole === GUILD_TOP_ROLE ? 'Alto Líder — posto mais alto (fundador)' : 'membro';
 }
+export function guildTopOccupantText({ account, serverSession, serverGuild, syncing = false, syncComplete = false, syncError = false } = {}) {
+  if (serverGuild) {
+    const leaderName = typeof serverGuild.leader?.name === 'string' ? serverGuild.leader.name.trim() : '';
+    return leaderName
+      ? `${leaderName} — Alto Líder (servidor)`
+      : 'Integridade pendente — guilda sincronizada sem Alto Líder. Tente atualizar; a hierarquia não foi alterada.';
+  }
+  if (!serverSession?.token) return account?.guild ? 'Sem sessão do servidor — confirme para sincronizar.' : 'Sem sessão do servidor.';
+  if (syncing) return 'Consultando o Alto Líder no servidor…';
+  if (syncError) return 'Não foi possível confirmar o Alto Líder. Tente atualizar o servidor.';
+  if (syncComplete) return account?.guild ? 'Guilda local ainda não confirmada no servidor.' : 'Sem guilda no servidor — vaga não aplicável.';
+  return 'Sessão ativa — aguardando primeira consulta ao servidor.';
+}
 export function guildCommandsVisible(account) {
   return !account?.guild;
 }
-// Bandeiras das Guildas (Lucas, 2026-12-25): a primeira bandeira
-// (estandarte forjado, guild-banner.webp) é o padrão oficial — tecido
-// de guerra rasgado sobre pedra rachada, louros dourados e armas
-// cruzadas forjadas. As outras 16 seguem EXATAMENTE esse padrão:
-// bandeiras de guerra, não ícones. Alto Líder escolhe uma entre as 17.
-// Arte própria procedural (SVG em camadas), sem asset externo.
+// Bandeiras das Guildas (Lucas, 2026-12-25/26): a primeira bandeira
+// fotográfica é o padrão oficial Devs PhD. As outras 16 foram
+// refeitas como assets fotográficos realistas harmonizados nela —
+// mesmo fundo aprovado (pedra rachada, tecido vermelho rasgado,
+// travessão de ferro, louros, estrela e losango), carga central
+// dominante em relevo de ouro/aço/osso. Vetor reprovado removido.
+// Alto Líder escolhe uma entre as 17; IDs inalterados.
 export const GUILD_BANNERS = Object.freeze([
-  { id: 'estandarte-fundador', name: 'Estandarte do Fundador', motto: 'A primeira bandeira', cloth: '#6e1420', cloth2: '#3d0a12', accent: '#d8a94e', sigil: 'fundador', arms: 'rifles' },
-  { id: 'lobo-barburhen', name: 'Legião do Lobo', motto: 'Cidade fantasma, matilha viva', cloth: '#4a0f16', cloth2: '#22060a', accent: '#cfd6dd', sigil: 'lobo', arms: 'rifles' },
-  { id: 'falcao-priadus', name: 'Falcões de Assalto', motto: 'Olhos sobre a floresta escura', cloth: '#12351f', cloth2: '#06180d', accent: '#d8a94e', sigil: 'falcao', arms: 'rifles' },
-  { id: 'tsunami-arukheea', name: 'Muralha do Tsunami', motto: 'A onda cerca, nós ficamos', cloth: '#0d3552', cloth2: '#041a2c', accent: '#9fd8e8', sigil: 'onda', arms: 'spears' },
-  { id: 'palmeira-guerra', name: 'Fuzis da Praia', motto: 'Praia tomada, posição nossa', cloth: '#0d3a4a', cloth2: '#041e28', accent: '#d8c98a', sigil: 'praia', arms: 'blades' },
-  { id: 'templo-pedra', name: 'Sentinelas do Templo', motto: 'Degrau a degrau até o topo', cloth: '#4a3a22', cloth2: '#241a0c', accent: '#e0b45c', sigil: 'templo', arms: 'spears' },
-  { id: 'escorpiao-ckesalth', name: 'Escorpiões do Deserto', motto: 'O deserto pica de volta', cloth: '#5c3d12', cloth2: '#2e1e06', accent: '#f0c75e', sigil: 'escorpiao', arms: 'blades' },
-  { id: 'trem-ferro', name: 'Blindados do Zu', motto: 'Ninguém para o Zu', cloth: '#2e2a33', cloth2: '#121016', accent: '#e07b39', sigil: 'blindado', arms: 'rifles' },
-  { id: 'comboio-deserto', name: 'Comboio de Guerra', motto: 'Rota aberta na marra', cloth: '#54401e', cloth2: '#281c0a', accent: '#d8a94e', sigil: 'comboio', arms: 'rifles' },
-  { id: 'drone-resgate', name: 'Esquadrão Resgate Aéreo', motto: 'O céu desce e busca', cloth: '#1d2b3a', cloth2: '#0a121c', accent: '#e07b39', sigil: 'drone', arms: 'rifles' },
-  { id: 'faca-coldre', name: 'Lâminas do Coldre', motto: 'Nível 1, honra máxima', cloth: '#3a1220', cloth2: '#1a060e', accent: '#e8e3d5', sigil: 'estrela', arms: 'knives' },
-  { id: 'escudo-gloo', name: 'Muralha Gloo', motto: 'Parede onde não havia', cloth: '#123a4a', cloth2: '#061c26', accent: '#9fe8f2', sigil: 'muralha', arms: 'rifles' },
-  { id: 'chama-ring', name: 'Artilharia do Ring', motto: 'O anel fecha, nós ficamos', cloth: '#5c1a08', cloth2: '#280b02', accent: '#ffb03a', sigil: 'artilharia', arms: 'axes' },
-  { id: 'caveira-baleia', name: 'Legião dos Caídos', motto: 'Os nossos nunca ficam para trás', cloth: '#26343a', cloth2: '#0e161a', accent: '#e5d9b8', sigil: 'capacete', arms: 'rifles' },
-  { id: 'jacare-pantano', name: 'Feras do Pântano', motto: 'Parado, esperando, faminto', cloth: '#1e3a1a', cloth2: '#0a1808', accent: '#9aa84e', sigil: 'fera', arms: 'blades' },
-  { id: 'rato-dedo-duro', name: 'Olhos da Ruína', motto: 'Ele viu. Ele contou.', cloth: '#33241a', cloth2: '#160e08', accent: '#d8a94e', sigil: 'mira', arms: 'rifles' },
-  { id: 'marechal-ferro', name: 'Marechal de Guerra', motto: 'GO! GO! GO! RUN!', cloth: '#26221c', cloth2: '#100c06', accent: '#d8a94e', sigil: 'marechal', arms: 'rifles' },
+  { id: 'estandarte-fundador', image: 'assets/qg-wari/guild-banner.webp', name: 'Estandarte do Fundador', motto: 'A primeira bandeira', cloth: '#6e1420', cloth2: '#3d0a12', accent: '#d8a94e', charge: 'rifles', cut: 'gonfalon', field: 'gores', scene: 'ember' },
+  { id: 'lobo-barburhen', image: 'assets/qg-wari/guild-banner-lobo-barburhen.webp', name: 'Fuzis Cruzados', motto: 'Dois fuzis, uma sentença', cloth: '#4a0f16', cloth2: '#1c0509', accent: '#cfd6dd', charge: 'rifles', cut: 'gonfalon', field: 'pale', scene: 'ash' },
+  { id: 'falcao-priadus', image: 'assets/qg-wari/guild-banner-falcao-priadus.webp', name: 'Pistolas Cruzadas', motto: 'Curta distância, decisão final', cloth: '#12351f', cloth2: '#04140a', accent: '#d8a94e', charge: 'pistolas', cut: 'swallow', field: 'chevron', scene: 'jungle' },
+  { id: 'tsunami-arukheea', image: 'assets/qg-wari/guild-banner-tsunami-arukheea.webp', name: 'Rifle e Pistola', motto: 'Longo e curto alcance', cloth: '#0d3552', cloth2: '#031626', accent: '#9fd8e8', charge: 'rifle-pistola', cut: 'triple', field: 'waves', scene: 'sea' },
+  { id: 'palmeira-guerra', image: 'assets/qg-wari/guild-banner-palmeira-guerra.webp', name: 'Facas Cruzadas', motto: 'Silêncio antes do corte', cloth: '#0d3a4a', cloth2: '#03202b', accent: '#d8c98a', charge: 'facas', cut: 'swallow', field: 'bend', scene: 'coast' },
+  { id: 'templo-pedra', image: 'assets/qg-wari/guild-banner-templo-pedra.webp', name: 'Espadas Cruzadas', motto: 'Honra em fio duplo', cloth: '#4a3a22', cloth2: '#1f1508', accent: '#e0b45c', charge: 'espadas', cut: 'rect', field: 'chief', scene: 'temple' },
+  { id: 'escorpiao-ckesalth', image: 'assets/qg-wari/guild-banner-escorpiao-ckesalth.webp', name: 'Faca e Espada', motto: 'Corte curto, corte nobre', cloth: '#5c3d12', cloth2: '#271a04', accent: '#f0c75e', charge: 'faca-espada', cut: 'triple', field: 'saltire', scene: 'desert' },
+  { id: 'trem-ferro', image: 'assets/qg-wari/guild-banner-trem-ferro.webp', name: 'Caveira Humana', motto: 'Os caídos marcham conosco', cloth: '#2e2a33', cloth2: '#100e14', accent: '#e07b39', charge: 'caveira-humana', cut: 'rect', field: 'rail', scene: 'iron' },
+  { id: 'comboio-deserto', image: 'assets/qg-wari/guild-banner-comboio-deserto.webp', name: 'Caveira de Cachorro', motto: 'Fidelidade além da morte', cloth: '#54401e', cloth2: '#221806', accent: '#d8a94e', charge: 'caveira-cachorro', cut: 'gonfalon', field: 'bend', scene: 'dust' },
+  { id: 'drone-resgate', image: 'assets/qg-wari/guild-banner-drone-resgate.webp', name: 'Caveira de Touro', motto: 'Força que não recua', cloth: '#1d2b3a', cloth2: '#070f18', accent: '#e07b39', charge: 'caveira-touro', cut: 'swallow', field: 'canton', scene: 'sky' },
+  { id: 'faca-coldre', image: 'assets/qg-wari/guild-banner-faca-coldre.webp', name: 'Granada', motto: 'Três segundos de destino', cloth: '#3a1220', cloth2: '#15050c', accent: '#e8e3d5', charge: 'granada', cut: 'triple', field: 'pile', scene: 'wine' },
+  { id: 'escudo-gloo', image: 'assets/qg-wari/guild-banner-escudo-gloo.webp', name: 'Avião de Guerra', motto: 'O céu também ataca', cloth: '#123a4a', cloth2: '#041a24', accent: '#9fe8f2', charge: 'aviao', cut: 'rect', field: 'bordure', scene: 'ice' },
+  { id: 'chama-ring', image: 'assets/qg-wari/guild-banner-chama-ring.webp', name: 'Tanque de Guerra', motto: 'Blindagem sobre a ruína', cloth: '#5c1a08', cloth2: '#220a02', accent: '#ffb03a', charge: 'tanque', cut: 'gonfalon', field: 'quarters', scene: 'ember' },
+  { id: 'caveira-baleia', image: 'assets/qg-wari/guild-banner-caveira-baleia.webp', name: 'Munição', motto: 'Nunca sem o próximo tiro', cloth: '#26343a', cloth2: '#0a1216', accent: '#e5d9b8', charge: 'municao', cut: 'swallow', field: 'cross', scene: 'bone' },
+  { id: 'jacare-pantano', image: 'assets/qg-wari/guild-banner-jacare-pantano.webp', name: 'Navio de Guerra', motto: 'A maré obedece ao canhão', cloth: '#1e3a1a', cloth2: '#071206', accent: '#9aa84e', charge: 'navio', cut: 'triple', field: 'chevron', scene: 'swamp' },
+  { id: 'rato-dedo-duro', image: 'assets/qg-wari/guild-banner-rato-dedo-duro.webp', name: 'Pirata', motto: 'Sem porto, sem perdão', cloth: '#33241a', cloth2: '#120b06', accent: '#d8a94e', charge: 'pirata', cut: 'rect', field: 'lozenge', scene: 'ruin' },
+  { id: 'marechal-ferro', image: 'assets/qg-wari/guild-banner-marechal-ferro.webp', name: 'Arco-Íris de Guerra', motto: 'Depois da tempestade, o ring', cloth: '#26221c', cloth2: '#0c0905', accent: '#d8a94e', charge: 'arco-iris', cut: 'gonfalon', field: 'imperial', scene: 'imperial' },
 ]);
 export const GUILD_BANNER_IDS = Object.freeze(GUILD_BANNERS.map((b) => b.id));
 export const guildBannerById = (id) => GUILD_BANNERS.find((b) => b.id === id) || GUILD_BANNERS[0];
-// Só o Alto Líder escolhe a bandeira; membro e quem está sem guilda
-// não trocam nada (o servidor repete a mesma guarda).
+// Cânone Lucas (2026-12-26): bandeira se escolhe UMA ÚNICA VEZ, na
+// criação, junto do nome; nome e bandeira imutáveis depois. Antes de
+// fundar, a escolha é rascunho; com guilda, ninguém troca nada — o
+// servidor repete a trava (guild_identity_immutable).
 export function chooseGuildBanner(account, bannerId) {
-  if (!account?.guild || account.guildRole !== GUILD_TOP_ROLE || !GUILD_BANNER_IDS.includes(bannerId)) return account;
-  return { ...account, guildBanner: bannerId };
+  if (!account || account.guild || !GUILD_BANNER_IDS.includes(bannerId)) return account;
+  return { ...account, guildBannerDraft: bannerId };
 }
-// Brasões de guerra forjados: metal em camadas (sombra, corpo,
-// relevo, brilho), nunca ícone chapado. Coordenadas no escudo
-// central (centro 320,196).
-const SIGILS = {
-  lobo: (g, d) => `<path d="M320 104 L352 142 L398 124 L384 176 L410 206 L362 220 L344 272 L320 238 L296 272 L278 220 L230 206 L256 176 L242 124 L288 142Z" fill="${g}"/><path d="M320 140 L344 176 L330 224 L320 204 L310 224 L296 176Z" fill="${d}"/><path d="M262 158 L296 150 L288 176 L266 182Z M378 158 L344 150 L352 176 L374 182Z" fill="${d}" opacity=".65"/><circle cx="297" cy="176" r="7" fill="#ffb03a"/><circle cx="343" cy="176" r="7" fill="#ffb03a"/><path d="M304 234 L320 252 L336 234 L330 262 L320 252 L310 262Z" fill="#e8e3d5"/><path d="M320 104 L320 140" stroke="${d}" stroke-width="6"/>`,
-  falcao: (g, d) => `<path d="M320 110 C298 146 248 146 200 110 C228 168 268 192 308 196 L320 272 L332 196 C372 192 412 168 440 110 C392 146 342 146 320 110Z" fill="${g}"/><path d="M320 136 C304 164 272 170 242 156 C264 184 290 198 312 200 L320 244 L328 200 C350 198 376 184 398 156 C368 170 336 164 320 136Z" fill="${d}" opacity=".8"/><path d="M228 138 C258 162 286 172 306 174 M412 138 C382 162 354 172 334 174" stroke="${d}" stroke-width="6" fill="none" opacity=".6"/><circle cx="320" cy="124" r="18" fill="${g}"/><path d="M306 134 L320 156 L334 134 L320 142Z" fill="#ffb03a"/><circle cx="313" cy="120" r="4" fill="#14100a"/><circle cx="327" cy="120" r="4" fill="#14100a"/>`,
-  onda: (g, d) => `<path d="M222 262 C222 172 292 104 368 104 C428 104 452 148 438 188 C426 220 386 228 366 202 C350 182 364 154 388 154 C372 128 328 124 298 154 C262 190 262 238 288 268 L222 268Z" fill="${g}"/><path d="M248 268 C262 204 308 150 366 142 C334 170 316 210 326 248 C302 224 272 238 266 268Z" fill="${d}" opacity=".75"/><path d="M214 292 Q252 272 290 292 T366 292 T442 292" stroke="${g}" stroke-width="13" fill="none" stroke-linecap="round"/><circle cx="410" cy="112" r="8" fill="${g}"/><circle cx="440" cy="142" r="6" fill="${g}"/><circle cx="382" cy="92" r="6" fill="${g}"/>`,
-  praia: (g, d) => `<path d="M320 118 L386 262 L254 262Z" fill="${g}"/><path d="M320 118 L386 262 L320 262Z" fill="${d}" opacity=".55"/><path d="M282 214 H358 M268 240 H372" stroke="${d}" stroke-width="7" opacity=".7"/><circle cx="320" cy="104" r="17" fill="#ffb03a"/><path d="M226 284 Q272 264 320 284 T414 284" stroke="${g}" stroke-width="12" fill="none" stroke-linecap="round"/><path d="M238 262 L226 284 M402 262 L414 284" stroke="${g}" stroke-width="9" stroke-linecap="round"/>`,
-  templo: (g, d) => `<rect x="300" y="92" width="40" height="38" fill="${g}"/><path d="M320 130 L372 186 L268 186Z" fill="${g}"/><path d="M254 200 L386 200 L404 240 L236 240Z" fill="${g}" opacity=".88"/><path d="M232 252 L408 252 L426 290 L214 290Z" fill="${g}" opacity=".72"/><path d="M308 290 L320 150 L332 290Z" fill="${d}"/><path d="M264 218 H376 M248 270 H392" stroke="${d}" stroke-width="6" opacity=".65"/><circle cx="320" cy="106" r="9" fill="#ffb03a"/>`,
-  escorpiao: (g, d) => `<ellipse cx="320" cy="226" rx="44" ry="60" fill="${g}"/><path d="M320 172 C358 126 424 124 444 80 L466 112 C436 164 378 184 338 186Z" fill="${g}"/><path d="M444 80 L478 62 L458 108Z" fill="#ffb03a"/><path d="M286 184 C242 156 208 164 188 126 L224 108 C236 140 260 152 292 156Z M354 184 C398 156 432 164 452 126 L416 108 C404 140 380 152 348 156Z" fill="${g}"/><path d="M282 226 L220 256 M284 256 L232 294 M358 226 L420 256 M356 256 L408 294" stroke="${g}" stroke-width="14" stroke-linecap="round"/><path d="M290 204 H350 M288 236 H352 M294 264 H346" stroke="${d}" stroke-width="7"/><circle cx="304" cy="188" r="6" fill="#14100a"/><circle cx="336" cy="188" r="6" fill="#14100a"/>`,
-  blindado: (g, d) => `<path d="M238 236 L262 186 L378 186 L402 236Z" fill="${g}"/><path d="M284 186 L300 148 L356 148 L372 186Z" fill="${g}" opacity=".9"/><rect x="348" y="158" width="104" height="16" rx="7" fill="${g}"/><rect x="438" y="150" width="20" height="32" rx="5" fill="${g}"/><rect x="222" y="236" width="196" height="44" rx="22" fill="${d}"/><circle cx="258" cy="258" r="14" fill="${g}"/><circle cx="320" cy="258" r="14" fill="${g}"/><circle cx="382" cy="258" r="14" fill="${g}"/><path d="M262 210 H378" stroke="${d}" stroke-width="8" opacity=".7"/><path d="M320 120 L330 140 L352 142 L336 156 L342 178 L320 164 L298 178 L304 156 L288 142 L310 140Z" fill="#ffb03a"/>`,
-  comboio: (g, d) => `<path d="M204 246 L204 166 L306 166 L306 246Z" fill="${g}"/><path d="M306 246 L306 192 L360 192 L404 226 L404 246Z" fill="${g}" opacity=".85"/><path d="M216 180 H294 V216 H216Z" fill="${d}" opacity=".6"/><path d="M320 206 H354 L380 228 H320Z" fill="${d}"/><circle cx="246" cy="260" r="22" fill="#14100a"/><circle cx="246" cy="260" r="9" fill="${g}"/><circle cx="358" cy="260" r="22" fill="#14100a"/><circle cx="358" cy="260" r="9" fill="${g}"/><path d="M204 146 H452 M452 146 L432 126 M452 146 L432 166" stroke="${g}" stroke-width="9" stroke-linecap="round"/><path d="M216 300 H424" stroke="${g}" stroke-width="9" stroke-dasharray="28 17" stroke-linecap="round"/>`,
-  drone: (g, d) => `<rect x="266" y="164" width="108" height="58" rx="22" fill="${g}"/><circle cx="320" cy="193" r="17" fill="${d}"/><circle cx="320" cy="193" r="8" fill="#9fe8f2"/><path d="M266 174 L212 134 M374 174 L428 134 M266 210 L224 244 M374 210 L416 244" stroke="${g}" stroke-width="13" stroke-linecap="round"/><ellipse cx="202" cy="126" rx="58" ry="11" fill="${g}" opacity=".9"/><ellipse cx="438" cy="126" rx="58" ry="11" fill="${g}" opacity=".9"/><ellipse cx="216" cy="254" rx="44" ry="9" fill="${g}" opacity=".6"/><ellipse cx="424" cy="254" rx="44" ry="9" fill="${g}" opacity=".6"/><path d="M320 222 V268" stroke="#e8e3d5" stroke-width="7"/><path d="M292 268 H348 L338 300 H302Z" fill="#e07b39"/><circle cx="266" cy="164" r="7" fill="#ff4d4d"/><circle cx="374" cy="164" r="7" fill="#7dff8a"/>`,
-  estrela: (g, d) => `<path d="M320 96 L348 168 L424 172 L364 220 L384 294 L320 250 L256 294 L276 220 L216 172 L292 168Z" fill="${g}"/><path d="M320 96 L348 168 L424 172 L364 220 L384 294 L320 250Z" fill="${d}" opacity=".45"/><circle cx="320" cy="198" r="26" fill="${d}"/><circle cx="320" cy="198" r="15" fill="${g}"/>`,
-  muralha: (g, d) => `<path d="M320 84 L428 122 V204 C428 262 380 300 320 324 C260 300 212 262 212 204 V122Z" fill="${g}"/><path d="M320 112 L398 140 V202 C398 244 364 274 320 292 C276 274 242 244 242 202 V140Z" fill="${d}"/><path d="M320 112 V292 M242 166 H398" stroke="${g}" stroke-width="11"/><path d="M282 210 L312 240 L370 168" stroke="#eaffff" stroke-width="18" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
-  artilharia: (g, d) => `<path d="M252 268 L392 140 L424 172 L292 292Z" fill="${g}"/><path d="M392 140 L438 118 L456 156 L424 172Z" fill="${g}"/><circle cx="286" cy="272" r="42" fill="${d}"/><circle cx="286" cy="272" r="30" fill="${g}"/><circle cx="286" cy="272" r="11" fill="${d}"/><path d="M286 272 L286 242 M286 272 L312 288 M286 272 L260 288" stroke="${d}" stroke-width="8"/><path d="M330 292 L440 292 L452 312 L318 312Z" fill="${g}" opacity=".85"/><circle cx="452" cy="104" r="10" fill="#ffb03a"/><circle cx="478" cy="132" r="7" fill="#ffb03a"/>`,
-  capacete: (g, d) => `<path d="M238 222 C238 138 276 92 320 92 C364 92 402 138 402 222 L430 222 C430 244 412 256 320 256 C228 256 210 244 210 222Z" fill="${g}"/><path d="M320 92 V256" stroke="${d}" stroke-width="11"/><path d="M254 158 H386" stroke="${d}" stroke-width="9" opacity=".7"/><path d="M320 124 L334 156 L368 158 L342 180 L352 214 L320 194 L288 214 L298 180 L272 158 L306 156Z" fill="#ffb03a"/><path d="M252 282 L320 258 L388 282 L372 314 L320 294 L268 314Z" fill="${g}"/>`,
-  fera: (g, d) => `<path d="M186 244 C248 200 338 190 428 212 L478 234 L428 254 C338 276 248 270 186 244Z" fill="${g}"/><path d="M428 212 L494 226 L478 250 L428 254Z" fill="${g}"/><path d="M456 250 L464 268 L472 250 M432 254 L440 270 L448 254" fill="#e8e3d5"/><circle cx="412" cy="204" r="14" fill="${g}"/><circle cx="412" cy="204" r="6" fill="#ffb03a"/><path d="M204 238 C166 226 146 200 152 170 C176 200 206 208 234 208Z" fill="${g}" opacity=".85"/><path d="M248 214 L272 186 L296 212 L320 184 L344 210 L368 188 L386 212" stroke="${g}" stroke-width="13" fill="none" stroke-linejoin="round"/><path d="M266 266 L250 298 M380 264 L396 298" stroke="${g}" stroke-width="15" stroke-linecap="round"/>`,
-  mira: (g, d) => `<circle cx="320" cy="196" r="92" fill="none" stroke="${g}" stroke-width="17"/><circle cx="320" cy="196" r="58" fill="none" stroke="${g}" stroke-width="7" opacity=".75"/><path d="M320 78 V150 M320 242 V314 M202 196 H274 M366 196 H438" stroke="${g}" stroke-width="13" stroke-linecap="round"/><circle cx="320" cy="196" r="13" fill="#ffb03a"/><path d="M256 132 L384 260" stroke="${d}" stroke-width="6" opacity=".55"/>`,
-  marechal: (g, d) => `<path d="M232 218 C232 132 272 84 320 84 C368 84 408 132 408 218 L434 218 L434 248 L206 248 L206 218Z" fill="${g}"/><path d="M320 84 V248" stroke="${d}" stroke-width="11"/><path d="M248 156 H392" stroke="${d}" stroke-width="9" opacity=".7"/><path d="M320 120 L336 156 L374 158 L344 182 L354 218 L320 196 L286 218 L296 182 L266 158 L304 156Z" fill="#ffb03a"/><path d="M244 276 L320 250 L396 276 L378 312 L320 290 L262 312Z" fill="${g}"/><circle cx="232" cy="218" r="10" fill="#ffb03a"/><circle cx="408" cy="218" r="10" fill="#ffb03a"/>`,
-};
-// Armas cruzadas forjadas atrás do escudo, como na primeira bandeira.
-function crossedArms(kind, gold, steel, dark) {
-  const rifle = (flip) => `<g transform="translate(320 202) rotate(${flip * -40}) scale(${flip} 1)"><path d="M-258 34 L-204 8 L-156 14 L-146 36 L-204 48 L-244 60Z" fill="${dark}"/><path d="M-238 40 L-196 24" stroke="${gold}" stroke-width="5" opacity=".8"/><rect x="-156" y="0" width="124" height="30" rx="7" fill="${gold}"/><rect x="-146" y="6" width="104" height="9" rx="4" fill="${dark}" opacity=".55"/><path d="M-32 -6 L122 -6 L132 16 L-22 20Z" fill="${gold}"/><path d="M-18 2 H112 M-12 11 H104" stroke="${gold}" stroke-width="4" opacity=".65"/><rect x="128" y="0" width="92" height="10" rx="5" fill="${steel}"/><rect x="218" y="-5" width="40" height="20" rx="4" fill="${dark}"/><path d="M228 -5 V15 M240 -5 V15 M252 -5 V15" stroke="${gold}" stroke-width="4"/><path d="M196 -14 L206 -14 L202 0 L192 0Z" fill="${dark}"/><path d="M-98 30 L-68 30 L-54 92 L-86 96Z" fill="${dark}"/><path d="M-88 44 L-66 44 M-82 62 L-60 62" stroke="${gold}" stroke-width="4" opacity=".7"/><path d="M-142 30 L-116 30 L-102 72 L-128 74Z" fill="${dark}"/><rect x="-108" y="-30" width="72" height="19" rx="9" fill="${dark}"/><circle cx="-94" cy="-20" r="9" fill="${steel}"/><circle cx="-48" cy="-20" r="9" fill="${steel}"/><path d="M-154 4 H120" stroke="#fff3d6" stroke-width="3.4" opacity=".5"/></g>`;
-  const blade = (flip) => `<g transform="translate(320 200) rotate(${flip * -40}) scale(${flip} 1)"><path d="M-70 0 C50 -18 160 -14 238 12 C160 24 50 24 -70 16Z" fill="${steel}"/><path d="M-70 4 C50 -10 150 -8 226 11" stroke="#ffffff" stroke-width="5" fill="none" opacity=".65"/><rect x="-96" y="-12" width="20" height="48" rx="7" fill="${gold}"/><rect x="-196" y="-4" width="102" height="26" rx="12" fill="${dark}"/><path d="M-182 -4 L-160 22 M-152 -4 L-130 22 M-122 -4 L-102 20" stroke="${gold}" stroke-width="6"/><circle cx="-208" cy="9" r="15" fill="${gold}"/></g>`;
-  const spear = (flip) => `<g transform="translate(320 200) rotate(${flip * -36}) scale(${flip} 1)"><rect x="-268" y="-6" width="430" height="13" rx="6" fill="${dark}"/><path d="M166 -20 L272 0 L166 21 L188 0Z" fill="${steel}"/><path d="M186 0 H268" stroke="#ffffff" stroke-width="4" opacity=".6"/><rect x="132" y="-13" width="34" height="27" rx="5" fill="${gold}"/><path d="M104 8 L146 8 L138 34 L112 34Z" fill="${gold}" opacity=".9"/><circle cx="-278" cy="0" r="13" fill="${gold}"/></g>`;
-  const axe = (flip) => `<g transform="translate(320 200) rotate(${flip * -40}) scale(${flip} 1)"><rect x="-250" y="-8" width="400" height="17" rx="8" fill="${dark}"/><path d="M118 -74 C190 -62 226 -24 230 30 C186 8 150 4 112 14Z" fill="${steel}"/><path d="M132 -58 C186 -48 214 -20 220 18" stroke="#ffffff" stroke-width="5" fill="none" opacity=".55"/><path d="M104 14 L150 14 L138 74 L96 58Z" fill="${steel}" opacity=".85"/><rect x="86" y="-18" width="42" height="38" rx="7" fill="${gold}"/><circle cx="-262" cy="0" r="14" fill="${gold}"/></g>`;
-  const knife = (flip) => `<g transform="translate(320 200) rotate(${flip * -42}) scale(${flip} 1)"><path d="M-40 -16 C90 -34 210 -20 286 18 C200 34 80 30 -40 16Z" fill="${steel}"/><path d="M-34 -8 C90 -22 200 -12 268 16" stroke="#ffffff" stroke-width="5" fill="none" opacity=".65"/><rect x="-68" y="-20" width="24" height="54" rx="8" fill="${gold}"/><rect x="-188" y="-9" width="122" height="32" rx="14" fill="${dark}"/><path d="M-170 -9 L-146 23 M-138 -9 L-114 23 M-106 -9 L-84 21" stroke="${gold}" stroke-width="7"/><circle cx="-202" cy="7" r="16" fill="none" stroke="${gold}" stroke-width="9"/></g>`;
-  const draw = { rifles: rifle, blades: blade, spears: spear, axes: axe, knives: knife }[kind] || rifle;
-  return `<g opacity=".55" transform="translate(7 9)">${draw(-1)}${draw(1)}</g>${draw(-1)}${draw(1)}`;
+export const GUILD_MEMBER_AVATAR = 'assets/qg-wari/zheers-avatar.webp';
+export function guildMemberAvatar(member) {
+  return member?.avatar || GUILD_MEMBER_AVATAR;
 }
-export function guildBannerSvg(banner) {
+export function guildBannerImage(banner) {
   const b = typeof banner === 'string' ? guildBannerById(banner) : (banner || GUILD_BANNERS[0]);
-  const seed = [...b.id].reduce((s, ch) => s + ch.charCodeAt(0), 0);
-  const id = b.id;
-  const cracks = Array.from({ length: 6 }, (_, i) => {
-    const x = (seed * (i + 7) * 37) % 640; const y = (seed * (i + 3) * 53) % 400;
-    return `<path d="M${x} ${y} l${20 + (i % 4) * 10} ${28 + (i % 3) * 13} l-${13 + (i % 5) * 7} ${32 + (i % 4) * 9} l${16 + (i % 3) * 8} ${20 + (i % 4) * 7}" stroke="#000" stroke-width="2.4" fill="none" opacity=".5"/>`;
-  }).join('');
-  const embers = Array.from({ length: 10 }, (_, i) => `<circle cx="${(seed * (i + 11) * 29) % 640}" cy="${(seed * (i + 5) * 41) % 400}" r="${1.8 + (i % 3)}" fill="#ff9a3a" opacity="${0.35 + (i % 4) * 0.14}"/>`).join('');
-  const stones = Array.from({ length: 5 }, (_, r) => `<path d="M0 ${58 + r * 66} H640" stroke="#000" stroke-width="4" opacity=".34"/><path d="M0 ${61 + r * 66} H640" stroke="#8a7460" stroke-width="1.4" opacity=".16"/>` + Array.from({ length: 3 }, (_, c) => `<path d="M${(c * 160 + (r % 2) * 80 + seed % 40)} ${r * 66} V${58 + r * 66}" stroke="#000" stroke-width="4" opacity=".5"/>`).join('')).join('');
-  const laurel = (side) => {
-    const leaves = Array.from({ length: 8 }, (_, i) => {
-      const x = 320 + side * (196 - i * 7); const y = 330 - i * 30;
-      return `<path d="M0 0 C16 -20 18 -44 6 -64 C-8 -42 -8 -18 0 0Z" transform="translate(${x} ${y}) rotate(${side * (52 - i * 5)})" fill="url(#gold-${id})" stroke="#4a320e" stroke-width="1.6" opacity="${0.82 + i * 0.02}"/>`;
-    }).join('');
-    return `<path d="M${320 + side * 204} 348 C${320 + side * 226} 260 ${320 + side * 214} 150 ${320 + side * 168} 74" stroke="#6e5518" stroke-width="7" fill="none"/>${leaves}`;
-  };
-  const folds = [216, 258, 300, 342, 384, 424].map((x, i) => `<path d="M${x} 58 C${x - 16} 150 ${x + 13} 248 ${x - 7} 344" stroke="${i % 2 ? '#000' : '#ffe9c4'}" stroke-width="21" fill="none" opacity="${i % 2 ? 0.14 : 0.05}"/>`).join('');
-  const tears = `<path d="M196 150 l20 12 l-20 14Z M444 196 l-20 12 l20 14Z M252 344 l14 -22 l14 22Z M366 344 l14 -22 l14 22Z" fill="#171008" opacity=".85"/>`;
-  const fringe = [212, 428].map((x) => `<path d="M${x} 344 l7 34 l7 -34Z" fill="url(#gold-${id})"/><circle cx="${x + 7}" cy="342" r="6" fill="url(#gold-${id})"/>`).join('');
-  const chains = [-1, 1].map((s) => Array.from({ length: 4 }, (_, i) => `<circle cx="${320 + s * (132 + i * 13)}" cy="${44 + i * 3}" r="6" fill="none" stroke="#a37c34" stroke-width="3.4"/>`).join('')).join('');
-  const rivets = [[206, 76], [434, 76], [206, 322], [434, 322], [320, 66]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="url(#gold-${id})" stroke="#3a2808" stroke-width="2"/><circle cx="${x - 2}" cy="${y - 2}" r="2.2" fill="#fff3d6"/>`).join('');
-  const sigil = (SIGILS[b.sigil] || SIGILS.estrela)(`url(#sigil-${id})`, b.cloth2);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="Bandeira ${b.name}"><defs><linearGradient id="cloth-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${b.cloth}"/><stop offset=".55" stop-color="${b.cloth}"/><stop offset="1" stop-color="${b.cloth2}"/></linearGradient><linearGradient id="gold-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9b878"/><stop offset=".45" stop-color="#a37c34"/><stop offset="1" stop-color="#5c4214"/></linearGradient><linearGradient id="steel-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8edf2"/><stop offset=".5" stop-color="#9aa6b2"/><stop offset="1" stop-color="#525d68"/></linearGradient><linearGradient id="sigil-${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${b.accent}"/><stop offset=".55" stop-color="${b.accent}"/><stop offset="1" stop-color="#6e5518"/></linearGradient><radialGradient id="glow-${id}" cx=".5" cy=".4" r=".68"><stop offset="0" stop-color="#ffb03a" stop-opacity=".36"/><stop offset=".6" stop-color="#7a2c08" stop-opacity=".14"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient><filter id="grain-${id}"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="${seed % 97}"/><feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0"/></filter><radialGradient id="vig-${id}" cx=".5" cy=".46" r=".78"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".62"/></radialGradient></defs><rect width="640" height="400" fill="#1c1510"/>${cracks}<rect width="640" height="400" fill="url(#glow-${id})"/><rect x="12" y="12" width="616" height="376" fill="none" stroke="#5c4028" stroke-width="6"/><rect x="24" y="24" width="592" height="352" fill="none" stroke="#a37c34" stroke-width="2.4" opacity=".75"/><ellipse cx="320" cy="372" rx="196" ry="20" fill="#000" opacity=".55"/><path d="M202 66 H452 V356 L320 308 L202 356Z" fill="#000" opacity=".6"/><path d="M192 52 H448 V344 L320 296 L192 344Z" fill="url(#cloth-${id})" stroke="#a37c34" stroke-width="5"/>${folds}${tears}<path d="M208 68 H432 V326 L320 282 L208 326Z" fill="none" stroke="#a37c34" stroke-width="2.4" stroke-dasharray="8 6" opacity=".9"/>${crossedArms(b.arms, `url(#gold-${id})`, `url(#steel-${id})`, '#241a12')}<circle cx="327" cy="203" r="72" fill="#000" opacity=".55"/><circle cx="320" cy="196" r="72" fill="${b.cloth2}" stroke="url(#gold-${id})" stroke-width="8"/><circle cx="320" cy="196" r="60" fill="none" stroke="#a37c34" stroke-width="2.4" opacity=".85"/><g transform="translate(320 196) scale(${({fera:'.4',comboio:'.42',drone:'.44',blindado:'.46',falcao:'.46',escorpiao:'.46'})[b.sigil] || '.52'}) translate(-320 -196)"><g transform="translate(6 8)" opacity=".5">${sigil}</g>${sigil}</g><circle cx="320" cy="124" r="7" fill="url(#gold-${id})" stroke="#3a2808" stroke-width="2"/><circle cx="320" cy="268" r="7" fill="url(#gold-${id})" stroke="#3a2808" stroke-width="2"/>${laurel(-1)}${laurel(1)}<rect x="168" y="34" width="304" height="15" rx="7" fill="url(#gold-${id})" stroke="#3a2808" stroke-width="2"/>${chains}<circle cx="164" cy="42" r="14" fill="url(#gold-${id})" stroke="#3a2808" stroke-width="2.4"/><circle cx="476" cy="42" r="14" fill="url(#gold-${id})" stroke="#3a2808" stroke-width="2.4"/>${fringe}${rivets}${embers}<rect width="640" height="400" filter="url(#grain-${id})" opacity=".16"/><path d="M192 344 L250 252 L286 344Z M448 344 L396 258 L356 344Z" fill="#000" opacity=".34"/><rect width="640" height="400" fill="url(#vig-${id})"/></svg>`;
+  return b.image || GUILD_BANNERS[0].image;
 }
-function withGuild(account, name, profile, role) {
+function withGuild(account, name, profile, role, banner = null) {
   const guild = String(name ?? '').trim().slice(0, 40);
   if (!account || account.guild || guild.length < 3) return account;
-  return { ...account, guild, guildRole: role, guildProfile: GUILD_PROFILES.includes(profile) ? profile : null };
+  return { ...account, guild, guildRole: role, guildProfile: GUILD_PROFILES.includes(profile) ? profile : null, guildBanner: banner, guildBannerDraft: null };
 }
-export function foundGuild(account, name, profile = null) {
-  return withGuild(account, name, profile, GUILD_TOP_ROLE);
+export function foundGuild(account, name, profile = null, banner = null) {
+  if (!GUILD_BANNER_IDS.includes(banner)) return account;
+  return withGuild(account, name, profile, GUILD_TOP_ROLE, banner);
 }
 export function joinGuild(account, name) {
   return withGuild(account, name, null, GUILD_MEMBER_ROLE);
@@ -429,7 +691,7 @@ export function applyGuild(account, name, profile = null) {
 }
 export function leaveGuild(account) {
   if (!account) return account;
-  return { ...account, guild: null, guildProfile: null, guildRole: null, guildBanner: null, guildBannerPending: null };
+  return { ...account, guild: null, guildProfile: null, guildRole: null, guildBanner: null, guildBannerDraft: null, guildBannerPending: null };
 }
 // Expulsão (servidor de guildas, frente futura) tem o mesmo efeito de
 // estado que sair: sem guilda, Fundar/Entrar voltam a aparecer.
@@ -462,8 +724,8 @@ export async function guildApi(fetchFn, base, token, method, route, body) {
 }
 export function accountFromServerGuild(account, guild) {
   if (!account) return account;
-  if (!guild) return { ...account, guild: null, guildProfile: null, guildRole: null, guildId: null, guildBanner: null, guildBannerPending: null };
-  return { ...account, guild: guild.name, guildProfile: guild.profile, guildRole: guild.myRole, guildId: guild.id, guildBanner: guildBannerById(guild.banner).id };
+  if (!guild) return { ...account, guild: null, guildProfile: null, guildRole: null, guildId: null, guildBanner: null, guildBannerDraft: null, guildBannerPending: null };
+  return { ...account, guild: guild.name, guildProfile: guild.profile, guildRole: guild.myRole, guildId: guild.id, guildBanner: guildBannerById(guild.banner).id, guildBannerDraft: null, guildBannerPending: null };
 }
 // Migração da guilda local legada (Lucas G100 2026-12-24): guilda
 // criada antes do cânone do fundador pode estar gravada como "membro"
@@ -473,14 +735,30 @@ export function accountFromServerGuild(account, guild) {
 // como membro. Conflito nomeado, nunca sobrescreve guilda alheia.
 export async function migrateLegacyGuild(fetchFn, base, token, account) {
   if (!account?.guild) return null;
-  if (account.guildRole === GUILD_TOP_ROLE || account.guildProfile) {
-    return (await guildApi(fetchFn, base, token, 'POST', '/guilds', { name: account.guild, profile: account.guildProfile })).guild;
-  }
+  const join = async () => {
+    const out = await guildApi(fetchFn, base, token, 'POST', '/guilds/join', { name: account.guild });
+    if (!out?.guild) throw Object.assign(new Error('guild_error'), { code: 'guild_error' });
+    return out.guild;
+  };
   try {
-    return (await guildApi(fetchFn, base, token, 'POST', '/guilds/join', { name: account.guild })).guild;
+    return await join();
   } catch (error) {
     if (error?.code !== 'guild_not_found') throw error;
-    return (await guildApi(fetchFn, base, token, 'POST', '/guilds', { name: account.guild, profile: account.guildProfile })).guild;
+    let created;
+    try {
+      created = await guildApi(fetchFn, base, token, 'POST', '/guilds', {
+        name: account.guild,
+        profile: GUILD_PROFILES.includes(account.guildProfile) ? account.guildProfile : null,
+        // Legado anterior ao cânone da bandeira única: migra com a
+        // bandeira gravada neste aparelho ou o Estandarte do Fundador.
+        banner: GUILD_BANNER_IDS.includes(account.guildBanner) ? account.guildBanner : GUILD_BANNERS[0].id,
+      });
+    } catch (createError) {
+      if (createError?.code !== 'guild_name_taken') throw createError;
+      return join(); // colisão concorrente: só entra se o servidor autorizar
+    }
+    if (!created?.guild) throw Object.assign(new Error('guild_error'), { code: 'guild_error' });
+    return created.guild;
   }
 }
 export const GUILD_ERROR_TEXT = Object.freeze({
@@ -491,7 +769,8 @@ export const GUILD_ERROR_TEXT = Object.freeze({
   xp_below_minimum: 'Seu Accur/XP do servidor ainda não alcança o mínimo desta guilda.',
   guild_full: 'Guilda lotada: limite oficial de 100 membros.',
   leader_only: 'Só o Alto Líder pode fazer isso.',
-  invalid_banner: 'Bandeira inválida: escolha uma das 17 bandeiras oficiais.',
+  invalid_banner: 'Escolha a bandeira da guilda: uma das 17 oficiais, uma única vez na criação.',
+  guild_identity_immutable: 'Nome e bandeira da guilda são imutáveis após a fundação.',
   command_only: 'Só Alto Líder e Alto Comando publicam no Mural.',
   chat_members_only: 'Chat exclusivo para membros e guildas aliadas permitidas.',
   email_taken: 'Este e-mail já tem conta no servidor. Entre com sua senha.',
@@ -587,20 +866,80 @@ export const OATH_TEXT = [
   'Se eu cair, que meu nome fique. Se eu voltar, que seja com honra.',
 ].join(' ');
 
-export function validateRegistration({ name, email, password, consent }) {
+export function validateRegistration({ name, email, password, consent, ageConfirmed, minPasswordLength = 8 }) {
   const errors = [];
   if (!String(name ?? '').trim() || String(name).trim().length < 2) errors.push('Informe seu nome de guerra (mínimo 2 letras).');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email ?? '').trim())) errors.push('Informe um e-mail válido.');
-  if (String(password ?? '').length < 8) errors.push('A senha precisa de pelo menos 8 caracteres.');
+  const minimum = Number.isInteger(minPasswordLength) && minPasswordLength >= 8 ? minPasswordLength : 8;
+  if (String(password ?? '').length < minimum) errors.push(`A senha precisa de pelo menos ${minimum} caracteres.`);
+  if (ageConfirmed !== true) errors.push('Confirme que tem 18 anos ou mais para continuar.');
   if (!consent) errors.push('Aceite os termos e a privacidade para continuar.');
   return errors;
 }
 
-export function validateLogin({ email, password }) {
+export function validateLogin({ email, password, ageConfirmed }) {
   const errors = [];
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email ?? '').trim())) errors.push('Informe um e-mail válido.');
   if (!String(password ?? '')) errors.push('Informe sua senha.');
+  if (ageConfirmed !== true) errors.push('Confirme que tem 18 anos ou mais para continuar.');
   return errors;
+}
+
+const isSecureBrowserUrl = (value) => {
+  try {
+    const url = new URL(String(value));
+    return (url.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
+      && !url.username && !url.password;
+  } catch { return false; }
+};
+
+export function resolvePlatformAuthConfig(raw = {}) {
+  const baseUrl = String(raw.baseUrl ?? '').trim();
+  if (!baseUrl) return { mode: 'local', baseUrl: '' };
+  let parsed;
+  try { parsed = new URL(baseUrl); } catch { return { mode: 'misconfigured', baseUrl: '', reason: 'URL inválida.' }; }
+  const localHost = ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname);
+  if (!isSecureBrowserUrl(baseUrl) || (!localHost && parsed.protocol !== 'https:') || parsed.search || parsed.hash || parsed.pathname !== '/') {
+    return { mode: 'misconfigured', baseUrl: '', reason: 'A URL deve ser HTTPS e apontar para a raiz do serviço.' };
+  }
+  const termsVersion = String(raw.termsVersion ?? '').trim();
+  const privacyVersion = String(raw.privacyVersion ?? '').trim();
+  const termsUrl = String(raw.termsUrl ?? '').trim();
+  const privacyUrl = String(raw.privacyUrl ?? '').trim();
+  if (!termsVersion || !privacyVersion || termsVersion.length > 120 || privacyVersion.length > 120
+      || !isSecureBrowserUrl(termsUrl) || !isSecureBrowserUrl(privacyUrl)) {
+    return { mode: 'misconfigured', baseUrl: parsed.origin, reason: 'Faltam versões atuais e links oficiais de Termos/Privacidade.' };
+  }
+  return { mode: 'remote', baseUrl: parsed.origin, termsVersion, privacyVersion, termsUrl, privacyUrl };
+}
+
+export async function platformAuthRequest(fetchFn, config, path, { method = 'GET', body } = {}) {
+  if (config?.mode !== 'remote') throw Object.assign(new Error('auth_not_configured'), { code: 'auth_not_configured' });
+  const headers = { accept: 'application/json' };
+  const options = { method, credentials: 'include', cache: 'no-store', headers };
+  if (body !== undefined) {
+    headers['content-type'] = 'application/json';
+    headers['x-csrf-token'] = 'same-origin';
+    options.body = JSON.stringify(body);
+  }
+  const response = await fetchFn(new URL(path, `${config.baseUrl}/`).toString(), options);
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw Object.assign(new Error(data?.error || 'request_failed'), {
+    code: data?.error || 'request_failed', status: response.status,
+  });
+  return { status: response.status, data };
+}
+
+export function platformAuthErrorText(error) {
+  if (error?.status === 401) return 'Credenciais inválidas ou e-mail ainda não verificado. Você pode solicitar novamente o e-mail de verificação.';
+  if (error?.status === 403) return 'O serviço recusou a origem ou a proteção CSRF. Verifique a configuração do ambiente.';
+  if (error?.code === 'registration_closed') return 'Cadastro remoto indisponível: versões atuais de Termos e Privacidade não estão publicadas no serviço.';
+  if (error?.code === 'mail_unavailable') return 'Cadastro remoto indisponível: o envio de e-mail não está configurado.';
+  if (error?.code === 'invalid_password') return 'A senha remota precisa ter de 12 a 72 caracteres.';
+  if (error?.code === 'age_confirmation_required') return 'Confirme que tem 18 anos ou mais para continuar.';
+  if (error?.code === 'current_acceptance_required') return 'A aceitação atual de Termos/Privacidade não foi confirmada. Atualize e leia as versões publicadas.';
+  if (error?.code === 'oidc_unavailable') return 'Google OIDC ainda não está configurado no serviço.';
+  return 'Serviço de identidade indisponível. Nada foi salvo como conta remota.';
 }
 
 const toHex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -700,10 +1039,11 @@ function readJson(storage, key) {
   try { return JSON.parse(storage.getItem(key) || 'null'); } catch { return null; }
 }
 
-export function bindPlatformEntry({ doc = document, storage = localStorage, sessionStorage: sessionStore = globalThis.sessionStorage, location = globalThis.location, setTimeoutFn = setTimeout, clearTimeoutFn = clearTimeout, fetchFn = globalThis.fetch } = {}) {
+export function bindPlatformEntry({ doc = document, storage = localStorage, sessionStorage: sessionStore = globalThis.sessionStorage, location = globalThis.location, setTimeoutFn = setTimeout, clearTimeoutFn = clearTimeout, fetchFn = globalThis.fetch, authConfig = globalThis.__KR_PLATFORM_AUTH_CONFIG__ || {} } = {}) {
   const root = doc.querySelector('#platformEntry');
   if (!root || root.dataset.bound) return null;
   root.dataset.bound = '1';
+  root.dataset.openingMotion = openingPrefersPoster(doc.defaultView || globalThis) ? 'static' : 'animated';
   const params = new URLSearchParams(location.search || '');
   if (params.get('platform') === 'off') { root.classList.add('hidden'); return null; }
   // Retorno imediato da troca de mundo pelo QG não cai no freeze de
@@ -729,7 +1069,12 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   let serverSession = readJson(storage, SERVER_SESSION_KEY);
   let serverGuild = null;
   let guildSyncing = false;
+  let guildSyncComplete = false;
+  let guildSyncError = null;
   const apiBase = guildApiBase(location);
+  const platformAuth = resolvePlatformAuthConfig(authConfig);
+  let remoteAuthUser = null;
+  let localLoginRequested = false;
   let openingTimer = null;
 
   let currentPanel = 'wari';
@@ -752,6 +1097,74 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   };
   const status = (sel, text) => { const el = $(sel); if (el) el.textContent = text; };
   const saveAccount = () => storage.setItem(PLATFORM_ACCOUNT_KEY, JSON.stringify(account));
+
+  function renderPlatformAuthConfig() {
+    const message = platformAuth.mode === 'local'
+      ? 'Modo local-first: esta tela não usa o serviço platform-auth nem confirma uma conta remota.'
+      : platformAuth.mode === 'misconfigured'
+        ? `Autenticação remota bloqueada: ${platformAuth.reason} Nenhuma credencial será enviada.`
+        : `Configuração de cliente presente (${platformAuth.termsVersion} / ${platformAuth.privacyVersion}); isso não comprova deploy nem disponibilidade do serviço.`;
+    status('#registerAuthMode', message);
+    status('#loginAuthMode', message);
+    const remote = platformAuth.mode === 'remote';
+    const localOnly = platformAuth.mode === 'local';
+    const regConsentText = $('#regConsentText');
+    if (regConsentText) regConsentText.textContent = remote
+      ? 'Li e aceito as versões de Termos e Privacidade exibidas abaixo para solicitar cadastro remoto.'
+      : 'Aceito os termos e a privacidade. Minha conta fica neste aparelho enquanto o serviço remoto não está configurado.';
+    const loginConsentText = $('#loginConsentText');
+    if (loginConsentText) loginConsentText.textContent = remote
+      ? 'Para entrar com Google, li e aceito as versões de Termos e Privacidade exibidas abaixo.'
+      : 'Para entrar com Google, aceito os termos e a privacidade.';
+    for (const [prefix, termsId, privacyId] of [
+      ['register', '#regTermsLink', '#regPrivacyLink'],
+      ['login', '#loginTermsLink', '#loginPrivacyLink'],
+    ]) {
+      const block = $(`#${prefix}LegalLinks`);
+      block?.classList.toggle('hidden', !remote);
+      if (remote) {
+        const terms = $(termsId); const privacy = $(privacyId);
+        if (terms) { terms.href = platformAuth.termsUrl; terms.textContent = 'Termos de Uso'; }
+        if (privacy) { privacy.href = platformAuth.privacyUrl; privacy.textContent = 'Política de Privacidade'; }
+        status(`#${prefix === 'register' ? 'regTermsVersion' : 'loginTermsVersion'}`, `Versão ${platformAuth.termsVersion}`);
+        status(`#${prefix === 'register' ? 'regPrivacyVersion' : 'loginPrivacyVersion'}`, `Versão ${platformAuth.privacyVersion}`);
+      }
+    }
+    const regSubmit = $('#registerSubmit'); const loginSubmit = $('#loginSubmit');
+    if (regSubmit) { regSubmit.disabled = platformAuth.mode === 'misconfigured'; regSubmit.textContent = remote ? 'SOLICITAR CADASTRO REMOTO' : 'CADASTRAR E ENTRAR NO QG'; }
+    if (loginSubmit) { loginSubmit.disabled = platformAuth.mode === 'misconfigured'; loginSubmit.textContent = remote ? 'ENTRAR COM E-MAIL E SENHA' : 'ENTRAR NO QG'; }
+    for (const id of ['#registerGoogle', '#loginGoogle']) {
+      const button = $(id);
+      if (!button) continue;
+      button.disabled = !remote;
+      button.textContent = remote ? 'CONTINUAR COM GOOGLE' : 'GOOGLE — CONFIGURAÇÃO PENDENTE';
+      button.title = remote ? 'Inicia Google OIDC no serviço configurado.' : 'O Google OIDC só é ativado com URL, versões e links legais publicados no build.';
+    }
+    for (const id of ['#loginResendVerification', '#loginRecoverPassword']) {
+      const button = $(id);
+      if (button) button.disabled = !remote;
+    }
+    return localOnly || remote;
+  }
+
+  function renderRemoteAuthSession() {
+    const box = $('#platformAuthSession');
+    box?.classList.toggle('hidden', !remoteAuthUser);
+    if (remoteAuthUser) status('#platformAuthSessionText', `Sessão de identidade ativa: ${remoteAuthUser.name || 'jogador'} (${remoteAuthUser.email}). Perfil de jogo ainda não vinculado.`);
+  }
+
+  async function refreshRemoteAuthSession() {
+    if (platformAuth.mode !== 'remote') return;
+    try {
+      const result = await platformAuthRequest(fetchFn, platformAuth, '/v1/session');
+      remoteAuthUser = result.data?.user || null;
+    } catch (error) {
+      if (error?.status !== 401) status('#loginAuthMode', platformAuthErrorText(error));
+      remoteAuthUser = null;
+    }
+    renderRemoteAuthSession();
+    if (root.dataset.step === 'freeze') renderFreeze();
+  }
 
   // Olho nos três campos (cadastro, login e modal de inserção, que
   // mora fora do platformEntry — por isso a busca é no documento).
@@ -800,55 +1213,54 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     }
     deleteAccountHere(statusSel);
   }
-  $('#registerExistingLogin')?.addEventListener('click', () => show('login'));
+  $('#registerExistingLogin')?.addEventListener('click', () => { localLoginRequested = true; show('login'); });
   $('#registerExistingDelete')?.addEventListener('click', () => armOrDelete($('#registerExistingDelete'), '#registerStatus'));
   $('#loginExistingDelete')?.addEventListener('click', () => armOrDelete($('#loginExistingDelete'), '#loginStatus'));
 
 
-  // Bandeira da guilda (Lucas, 2026-12-25): hero mostra a bandeira
-  // escolhida; a grade das 17 só abre para o Alto Líder escolher.
+  // Bandeira da guilda (cânone Lucas, 2026-12-26): escolha uma única
+  // vez na criação; painel de quem tem guilda só exibe o brasão, sem
+  // grade de Estandartes e sem descrição textual da bandeira.
   let guildBannerGridBuilt = false;
+  const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const memberHtml = (m, suffix = '') => m
+    ? `<span class="qg-guild-member"><img class="qg-guild-member-avatar" src="${escHtml(guildMemberAvatar(m))}" alt="Avatar de ${escHtml(m.name)}" loading="lazy" onerror="this.src='${GUILD_MEMBER_AVATAR}'" /><span>${escHtml(m.name)}${suffix}</span></span>`
+    : '';
+  function guildCreateReady() {
+    return !account?.guild && String($('#guildName')?.value || '').trim().length >= 3
+      && GUILD_BANNER_IDS.includes(account?.guildBannerDraft) && Boolean($('#guildImmutableConfirm')?.checked);
+  }
   function renderGuildBanner() {
     const hero = $('#guildBannerHero');
-    const chosen = guildBannerById(serverGuild?.banner || account?.guildBanner);
+    const chosen = guildBannerById(serverGuild?.banner || account?.guildBanner || account?.guildBannerDraft);
     if (hero) {
-      hero.innerHTML = chosen.sigil === 'fundador'
-        ? '<img class="qg-guild-banner" src="assets/qg-wari/guild-banner.webp" alt="Estandarte de guerra da Guilda" />'
-        : guildBannerSvg(chosen);
+      hero.innerHTML = `<img class="qg-guild-banner" src="${guildBannerImage(chosen)}" alt="Estandarte de guerra da Guilda" loading="eager" fetchpriority="high" decoding="async" />`;
     }
-    if ($('#guildBannerName')) $('#guildBannerName').textContent = account?.guild
-      ? `Bandeira da guilda: ${chosen.name} — ${chosen.motto}`
-      : `Bandeiras das Guildas: 17 estandartes oficiais. A primeira é o ${GUILD_BANNERS[0].name}; o Alto Líder escolhe a da guilda.`;
-    const isLeader = account?.guildRole === GUILD_TOP_ROLE || serverGuild?.myRole === GUILD_TOP_ROLE;
-    const card = $('#guildBannerCard');
-    card?.classList.toggle('hidden', !account?.guild);
-    if ($('#guildBannerHint')) $('#guildBannerHint').textContent = isLeader
-      ? 'Você é o Alto Líder: toque numa das 17 bandeiras para hastear na sua guilda.'
-      : 'Só o Alto Líder escolhe a bandeira da guilda.';
     const grid = $('#guildBannerGrid');
-    if (!grid || !account?.guild) return;
-    if (!guildBannerGridBuilt && doc.createElement) {
-      guildBannerGridBuilt = true;
-      grid.textContent = '';
-      for (const banner of GUILD_BANNERS) {
-        const btn = doc.createElement('button');
-        btn.type = 'button'; btn.className = 'qg-guild-banner-option';
-        btn.dataset.bannerId = banner.id;
-        btn.setAttribute?.('aria-label', `Bandeira ${banner.name}`);
-        btn.innerHTML = banner.sigil === 'fundador'
-          ? '<img src="assets/qg-wari/guild-banner.webp" alt="" />'
-          : guildBannerSvg(banner);
-        const label = doc.createElement('span'); label.textContent = banner.name;
-        btn.appendChild?.(label);
-        grid.appendChild?.(btn);
+    if (grid && !account?.guild) {
+      if (!guildBannerGridBuilt && doc.createElement) {
+        guildBannerGridBuilt = true;
+        grid.textContent = '';
+        for (const banner of GUILD_BANNERS) {
+          const btn = doc.createElement('button');
+          btn.type = 'button'; btn.className = 'qg-guild-banner-option';
+          btn.dataset.bannerId = banner.id;
+          btn.setAttribute?.('aria-label', `Bandeira ${banner.name}`);
+          btn.innerHTML = `<img src="${guildBannerImage(banner)}" alt="" loading="lazy" decoding="async" />`;
+          const label = doc.createElement('span'); label.textContent = banner.name;
+          btn.appendChild?.(label);
+          grid.appendChild?.(btn);
+        }
+      }
+      for (const btn of root.querySelectorAll('[data-banner-id]')) {
+        const active = btn.dataset.bannerId === account?.guildBannerDraft;
+        btn.classList?.toggle?.('active', active);
+        btn.disabled = false;
+        btn.setAttribute?.('aria-pressed', active ? 'true' : 'false');
       }
     }
-    for (const btn of root.querySelectorAll('[data-banner-id]')) {
-      const active = btn.dataset.bannerId === chosen.id;
-      btn.classList?.toggle?.('active', active);
-      btn.disabled = !isLeader;
-      btn.setAttribute?.('aria-pressed', active ? 'true' : 'false');
-    }
+    const createBtn = $('#guildCreateBtn');
+    if (createBtn) createBtn.disabled = !guildCreateReady();
   }
   function renderQg() {
     if (!account) return;
@@ -866,12 +1278,21 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     if ($('#qgAccurBar')?.style) $('#qgAccurBar').style.width = `${Math.max(2, accur / 10)}%`;
     if ($('#qgVlBar')?.style) $('#qgVlBar').style.width = '100%';
     if ($('#qgVdBar')?.style) $('#qgVdBar').style.width = '60%';
-    if ($('#guildCurrent')) $('#guildCurrent').textContent = account.guild ? `Guilda atual: ${account.guild}${account.guildProfile ? ` · perfil ${account.guildProfile}` : ''} · Posição na Guilda: ${guildRoleLabel(account)}${serverGuild ? ' (servidor)' : ''}` : 'Sem guilda.';
+    if ($('#guildCurrent')) $('#guildCurrent').textContent = account.guild ? `Guilda atual: ${account.guild}${account.guildProfile ? ` · perfil ${account.guildProfile}` : ''} · Posição na Guilda: ${serverGuild ? `${guildRoleLabel(account)} (servidor)` : 'aguardando confirmação do servidor'}` : 'Sem guilda.';
     const guildCmds = guildCommandsVisible(account);
     $('#guildCreateCard')?.classList.toggle('hidden', !guildCmds);
     $('#guildJoinCard')?.classList.toggle('hidden', !guildCmds);
     $('#guildLeaveBtn')?.classList.toggle('hidden', guildCmds);
-    if ($('#guildTopOccupant')) $('#guildTopOccupant').textContent = serverGuild?.leader ? `${serverGuild.leader.name} — Alto Líder (servidor)` : (account.guildRole === GUILD_TOP_ROLE ? `Você — ${account.name}, Alto Líder (fundador)` : (account.guild ? 'Aguardando sincronização com o servidor — fundador ocupa este posto' : 'Vaga — aguardando nomeação'));
+    if ($('#guildTopOccupant')) {
+      // Avatar do Alto Líder (cânone 698) quando o servidor confirma;
+      // sem líder confirmado, o estado honesto de sync (689) — nunca
+      // inventa ocupante.
+      if (serverGuild?.leader) $('#guildTopOccupant').innerHTML = memberHtml(serverGuild.leader, ' — Alto Líder (servidor)');
+      else $('#guildTopOccupant').textContent = guildTopOccupantText({
+        account, serverSession, serverGuild, syncing: guildSyncing,
+        syncComplete: guildSyncComplete, syncError: Boolean(guildSyncError),
+      });
+    }
     if ($('#guildMeta')) $('#guildMeta').textContent = serverGuild ? `Membros reais: ${serverGuild.memberCount}/100 · pontuação da guilda ${serverGuild.score} Accur/XP (soma do servidor) · sem fogo amigo interno.` : 'Até 100 membros · sem fogo amigo interno · ranking pela soma do Accur/XP dos membros.';
     renderGuildBanner();
     if ($('#wariSpecCurrent')) $('#wariSpecCurrent').textContent = account.specialization ? `Hard Skill / Especialização Bélica: ${account.specialization}` : (account.enlistedAt ? 'Hard Skill / Especialização Bélica: escolha abaixo.' : 'Hard Skill / Especialização Bélica: conquistada após o alistamento EP555.');
@@ -899,6 +1320,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
         if (ensured.deviceKey) {
           account = ensured.account; saveAccount();
           await guildApi(fetchFn, apiBase, serverSession.token, 'POST', '/auth/device-confirm', { deviceKey: ensured.deviceKey });
+          account = { ...account, guildSyncConfirmed: true }; saveAccount();
         }
       } catch { /* vínculo tenta de novo no próximo login/Confirmar */ }
       return true;
@@ -910,22 +1332,34 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   function renderServerGuild() {
     $('#guildSyncCard')?.classList.toggle('hidden', Boolean(serverSession?.token));
     const state = $('#guildSyncState');
-    if (state) state.textContent = serverGuild
-      ? `Sincronizado com o servidor — ${serverGuild.memberCount} membro(s) real(is), pontuação ${serverGuild.score} Accur/XP.`
-      : (serverSession ? 'Sincronizado com o servidor — você ainda não está em uma guilda.' : 'Sem sessão do servidor: toque em Confirmar abaixo para sincronizar as Guildas — você já está logado. Nada é inventado aqui.');
+    if (state) {
+      if (serverGuild) state.textContent = `Sincronizado com o servidor — ${serverGuild.memberCount} membro(s) real(is), pontuação ${serverGuild.score} Accur/XP.`;
+      else if (guildSyncing) state.textContent = 'Consultando o servidor de guildas…';
+      else if (guildSyncError) state.textContent = 'Não foi possível confirmar a guilda no servidor. Tente novamente.';
+      else if (!serverSession?.token) state.textContent = 'Sem sessão do servidor: toque em Confirmar abaixo para sincronizar as Guildas — você já está logado. Nada é inventado aqui.';
+      else if (guildSyncComplete) state.textContent = account?.guild
+        ? 'A guilda local ainda não foi confirmada no servidor.'
+        : 'Sincronizado com o servidor — você ainda não está em uma guilda.';
+      else state.textContent = 'Sessão ativa — aguardando consulta ao servidor de guildas.';
+    }
+    const retry = $('#guildRetrySyncBtn');
+    if (retry) {
+      retry.classList.toggle('hidden', !serverSession?.token);
+      retry.disabled = guildSyncing;
+    }
     for (const el of root.querySelectorAll('[data-guild-role]')) {
       const occupant = serverGuild?.command?.[el.dataset.guildRole];
-      el.textContent = occupant ? `${occupant.name} — ${occupant.xp} Accur/XP (servidor)` : 'Vaga — aguardando nomeação';
+      el.innerHTML = occupant ? memberHtml(occupant, ` — ${occupant.xp} Accur/XP (servidor)`) : 'Vaga — aguardando nomeação';
     }
     const coord = $('#guildCoordination');
     if (coord) {
       const c = serverGuild?.coordination;
-      const names = (list) => (list?.length ? list.map((m) => m.name).join(', ') : 'vagas');
-      coord.textContent = c ? `Espioes: ${names(c.espioes)} · Armeiros: ${names(c.armeiros)} · Especialistas: ${names(c.especialistas)} (computado por XP real)` : '10 vagas — computadas por XP real do servidor';
+      const names = (list) => (list?.length ? list.map((m) => memberHtml(m)).join(' ') : 'vagas');
+      coord.innerHTML = c ? `Espioes: ${names(c.espioes)} · Armeiros: ${names(c.armeiros)} · Especialistas: ${names(c.especialistas)} (computado por XP real)` : '10 vagas — computadas por XP real do servidor';
     }
     const membersEl = $('#guildMembers');
-    if (membersEl) membersEl.textContent = serverGuild?.members?.length
-      ? serverGuild.members.map((m) => `${m.name} (${m.roleLabel}, ${m.xp} XP)`).join(' · ')
+    if (membersEl) membersEl.innerHTML = serverGuild?.members?.length
+      ? serverGuild.members.map((m) => memberHtml(m, ` (${escHtml(m.roleLabel)}, ${m.xp} XP)`)).join(' ')
       : 'Aguardando membros reais';
     const appointSel = $('#guildAppointMember');
     if (appointSel && doc.createElement) {
@@ -940,30 +1374,51 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   }
   async function refreshGuilds() {
     if (guildSyncing || !account) return;
-    if (!serverSession?.token) { renderServerGuild(); return; }
+    if (!serverSession?.token) {
+      guildSyncComplete = false; guildSyncError = null;
+      // Sync automático após a primeira confirmação (Lucas,
+      // 2026-12-26): aparelho já confirmado sincroniza sozinho, sem
+      // segundo CONFIRMAR e sem pular o freeze de login. Conta nunca
+      // confirmada segue no fluxo manual — nada silencioso.
+      if (account.guildSyncConfirmed && account.deviceKey) {
+        try {
+          const data = await guildApi(fetchFn, apiBase, null, 'POST', '/auth/device-confirm', {
+            name: account.name, email: account.email, deviceKey: account.deviceKey,
+          });
+          serverSession = { token: data.token, userId: data.user.id, email: account.email, at: Date.now() };
+          storage.setItem(SERVER_SESSION_KEY, JSON.stringify(serverSession));
+        } catch { renderQg(); renderServerGuild(); return; }
+      } else { renderQg(); renderServerGuild(); return; }
+    }
     guildSyncing = true;
+    guildSyncComplete = false;
+    guildSyncError = null;
+    renderQg(); renderServerGuild();
     try {
       let me = await guildApi(fetchFn, apiBase, serverSession.token, 'GET', '/guilds/me');
+      guildSyncComplete = true;
+      let migrationFailed = false;
       // Migração honesta da guilda local legada: servidor vazio + guilda
       // neste aparelho = fundar/entrar de verdade; conflito é nomeado.
       if (!me.guild && account.guild) {
         try {
           me = { ...me, guild: await migrateLegacyGuild(fetchFn, apiBase, serverSession.token, account) };
+          guildSyncError = null;
           status('#guildStatus', `Guilda ${account.guild} sincronizada no servidor.`);
         } catch (error) {
+          migrationFailed = true;
+          guildSyncError = error;
           status('#guildStatus', `Sua guilda local ainda não sincronizou: ${guildErrorText(error)}`);
         }
       }
       serverGuild = me.guild;
-      if (serverGuild && account.guildBannerPending && serverGuild.myRole === GUILD_TOP_ROLE
-        && guildBannerById(serverGuild.banner).id !== account.guildBannerPending) {
-        try {
-          const out = await guildApi(fetchFn, apiBase, serverSession.token, 'POST', '/guilds/me/banner', { banner: account.guildBannerPending });
-          serverGuild = out.guild;
-        } catch { /* escolha local segue pendente, nomeada na tela */ }
-      }
-      const pendingBanner = serverGuild && guildBannerById(serverGuild.banner).id === account.guildBannerPending ? null : account.guildBannerPending;
-      account = { ...accountFromServerGuild(account, serverGuild), xp: me.user?.xp ?? account.xp, guildBannerPending: pendingBanner || null };
+      // Pendência antiga de troca é descartada, nunca aplicada:
+      // nome e bandeira são imutáveis (cânone Lucas, 2026-12-26).
+      // Migração que falhou preserva a guilda local (689).
+      account = {
+        ...(serverGuild ? accountFromServerGuild(account, serverGuild) : (migrationFailed ? account : accountFromServerGuild(account, null))),
+        xp: me.user?.xp ?? account.xp, guildBannerPending: null,
+      };
       saveAccount(); renderQg(); renderServerGuild();
       const ranking = await guildApi(fetchFn, apiBase, serverSession.token, 'GET', '/guilds');
       const rankingEl = $('#guildRanking');
@@ -977,39 +1432,265 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
         if ($('#guildMuralList')) $('#guildMuralList').textContent = mural.posts.length ? mural.posts.map((m) => `${m.title} — ${m.text} (${m.name})`).join('\n') : 'Nenhum aviso publicado ainda.';
       }
     } catch (error) {
-      if (error?.status === 401) { serverSession = null; storage.removeItem(SERVER_SESSION_KEY); }
+      guildSyncError = error;
+      if (error?.status === 401) {
+        serverSession = null; serverGuild = null; guildSyncComplete = false;
+        storage.removeItem(SERVER_SESSION_KEY);
+      } else if (!guildSyncComplete) serverGuild = null;
       status('#guildStatus', guildErrorText(error));
-      renderServerGuild();
-    } finally { guildSyncing = false; }
+    } finally { guildSyncing = false; renderQg(); renderServerGuild(); }
   }
   function renderFreeze() {
     const hasSession = Boolean(account && session);
+    const hasRemoteSession = Boolean(remoteAuthUser);
     const cont = $('#freezeContinue');
     if (cont) {
       cont.classList.toggle('hidden', !hasSession);
       if (hasSession) cont.textContent = `CONTINUAR COMO ${account.name.toUpperCase()}`;
     }
-    $('#freezeCta')?.classList.toggle('hidden', hasSession);
+    $('#freezeCta')?.classList.toggle('hidden', Boolean(account || hasRemoteSession));
     const loginBtn = $('#freezeLogin');
-    if (loginBtn) loginBtn.textContent = hasSession ? 'TROCAR DE CONTA' : 'JÁ TENHO CONTA NESTE APARELHO';
+    if (loginBtn) {
+      loginBtn.classList.toggle('hidden', hasRemoteSession && !account);
+      loginBtn.textContent = account ? (hasSession ? 'TROCAR DE CONTA' : 'ENTRAR COM CONTA DESTE APARELHO') : 'JÁ TENHO CONTA NESTE APARELHO';
+    }
+    renderRemoteAuthSession();
   }
 
   const saveSession = () => storage.setItem(PLATFORM_SESSION_KEY, JSON.stringify({ email: account.email, at: Date.now() }));
 
-  // 1) Abertura pulável (7 s) → congela sempre (freeze é o ritual).
+  // 1) Abertura da plataforma pulável (15 s, filme live action contínuo
+  // Marechal/Embaixadora/King, Lucas 2026-12-29 — imagem estática com
+  // frases reprovada) → congela sempre (freeze é o ritual). Movimento
+  // reduzido/economia de dados mantém o pôster sem tocar o filme.
+  // Trilha em inglês no filme; sem mensagem de som (Lucas, 2026-12-29).
+  // Filme de mundo mora na entrada daquele mundo, não aqui.
   show('opening');
-  const afterOpening = () => { clearTimeoutFn(openingTimer); show(nextStep(account, session)); };
-  openingTimer = setTimeoutFn(afterOpening, OPENING_MS);
-  $('#openingSkip').addEventListener('click', afterOpening);
+  try { globalThis.__krOpeningActive = true; } catch { /* best-effort */ }
+  const openingFilm = $('#openingFilm');
+  // Backdrop tela inteira sem preto (Lucas, 2026-12-29): mesmo filme
+  // desfocado em cover atrás do quadro inteiro; mudo e sincronizado.
+  const openingBackdrop = $('#openingFilmBackdrop');
+  const syncOpeningBackdrop = (action) => {
+    if (!openingBackdrop) return;
+    try {
+      openingBackdrop.muted = true;
+      if (action === 'pause') openingBackdrop.pause();
+      else if (action === 'restart') { openingBackdrop.currentTime = 0; openingBackdrop.play()?.catch?.(() => {}); }
+      else if (action === 'play') openingBackdrop.play()?.catch?.(() => {});
+    } catch { /* fundo é só preenchimento; filme principal segue */ }
+  };
+  openingFilm?.addEventListener?.('timeupdate', () => {
+    if (!openingBackdrop || openingBackdrop.paused) return;
+    const drift = Math.abs((Number(openingBackdrop.currentTime) || 0) - (Number(openingFilm.currentTime) || 0));
+    if (drift > 0.35) { try { openingBackdrop.currentTime = openingFilm.currentTime; } catch { /* segue */ } }
+  });
+  const openingScreen = $('.opening-screen');
+  let openingFinished = false;
+  const finishOpening = () => {
+    if (openingFinished) return;
+    openingFinished = true;
+    clearTimeoutFn(openingTimer);
+    try { openingFilm?.pause(); } catch { /* já parado */ }
+    syncOpeningBackdrop('pause');
+    try { globalThis.__krOpeningActive = false; } catch { /* best-effort */ }
+    show(nextStep(account, session));
+    // Só depois de sair da abertura a música do lobby/QG pode entrar —
+    // nunca junto do filme (Lucas, 2026-12-29).
+    try { doc.defaultView?.dispatchEvent?.(new Event(OPENING_ENDED_EVENT)); } catch { /* main3d lê a flag */ }
+  };
+  // TV desligando + logo KR (Lucas, 2026-12-29 23:19): overlay criado
+  // aqui (sem tocar index/CSS), fullscreen retrato/paisagem. A imagem
+  // colapsa para uma linha branca e depois um ponto; o emblema oficial
+  // surge do ponto e segura um instante antes do lobby/alistamento.
+  // PULAR ABERTURA pula direto, sem TV nem logo. Movimento reduzido
+  // (pôster estático) também vai direto, sem efeito.
+  let openingTvOffStarted = false;
+  const playOpeningTvOff = () => {
+    if (openingFinished || openingTvOffStarted) return;
+    openingTvOffStarted = true;
+    clearTimeoutFn(openingTimer);
+    if (!openingScreen || root.dataset.openingMotion === 'static' || !doc.createElement) {
+      finishOpening();
+      return;
+    }
+    try { openingFilm?.pause(); } catch { /* já parado */ }
+    syncOpeningBackdrop('pause');
+    const overlay = doc.createElement('div');
+    overlay.className = 'opening-tv-off';
+    overlay.setAttribute?.('aria-hidden', 'true');
+    overlay.style.cssText = 'position:absolute;inset:0;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden;z-index:5;pointer-events:none;';
+    const line = doc.createElement('div');
+    line.className = 'opening-tv-line';
+    line.style.cssText = 'position:absolute;left:0;right:0;top:50%;height:100%;transform:translateY(-50%) scaleY(1);background:radial-gradient(ellipse at center,rgba(255,255,255,.95),rgba(180,220,255,.55) 55%,rgba(0,0,0,0) 78%);opacity:.9;';
+    const logo = doc.createElement('img');
+    logo.className = 'opening-kr-logo';
+    logo.src = OPENING_LOGO_SRC;
+    logo.alt = '';
+    logo.style.cssText = 'position:relative;width:min(46vmin,340px);height:auto;border-radius:50%;opacity:0;transform:scale(.55);filter:drop-shadow(0 0 26px rgba(255,120,40,.55));';
+    overlay.appendChild(line);
+    overlay.appendChild(logo);
+    openingScreen.appendChild(overlay);
+    const animate = (el, frames, options) => {
+      try { return el.animate?.(frames, options); } catch { return null; }
+    };
+    // Colapso CRT: tela -> linha horizontal -> ponto -> some.
+    animate(line, [
+      { transform: 'translateY(-50%) scaleY(1) scaleX(1)', opacity: 0.9 },
+      { transform: 'translateY(-50%) scaleY(0.012) scaleX(1)', opacity: 1, offset: 0.45 },
+      { transform: 'translateY(-50%) scaleY(0.012) scaleX(0.02)', opacity: 1, offset: 0.72 },
+      { transform: 'translateY(-50%) scaleY(0.012) scaleX(0.02)', opacity: 0 },
+    ], { duration: 780, easing: 'cubic-bezier(.6,0,.8,.4)', fill: 'forwards' });
+    // Logo surge do ponto e segura antes da transição limpa.
+    animate(logo, [
+      { opacity: 0, transform: 'scale(.55)' },
+      { opacity: 0, transform: 'scale(.55)', offset: 0.42 },
+      { opacity: 1, transform: 'scale(1)', offset: 0.72 },
+      { opacity: 1, transform: 'scale(1.04)' },
+    ], { duration: OPENING_TV_OFF_MS, easing: 'ease-out', fill: 'forwards' });
+    openingTimer = setTimeoutFn(finishOpening, OPENING_TV_OFF_MS);
+  };
+  const afterOpening = () => playOpeningTvOff();
+  const skipOpening = () => finishOpening();
+  openingFilm?.addEventListener?.('ended', () => {
+    if (root.dataset.step === 'opening') playOpeningTvOff();
+  });
+  const armOpeningTimer = () => {
+    clearTimeoutFn(openingTimer);
+    openingTimer = setTimeoutFn(afterOpening, OPENING_MS);
+  };
+  // Som em inglês dentro do filme (Lucas, 2026-12-29). O runtime tenta
+  // tocar com som; se o aparelho bloquear áudio automático sem toque,
+  // o filme segue mudo sem nenhuma mensagem na tela — o primeiro toque
+  // em qualquer ponto da abertura (menos PULAR) libera o som NO PONTO
+  // atual, sem reiniciar a cena. Correção de veredito G100 (Lucas,
+  // 2026-12-29 23:16): reiniciar do zero virava relay — primeira cena
+  // sem som, depois a mesma cena retornava com som.
+  let openingSoundBlocked = false;
+  const playOpeningWithSound = () => {
+    if (!openingFilm) return Promise.resolve(false);
+    openingFilm.muted = false;
+    openingFilm.volume = 1;
+    syncOpeningBackdrop('play');
+    try {
+      return Promise.resolve(openingFilm.play()).then(() => true).catch(() => false);
+    } catch { return Promise.resolve(false); }
+  };
+  if (openingFilm) {
+    if (root.dataset.openingMotion === 'static') {
+      try { openingFilm.pause(); } catch { /* pôster fica */ }
+      syncOpeningBackdrop('pause');
+    } else {
+      playOpeningWithSound().then((played) => {
+        if (played || root.dataset.step !== 'opening') return;
+        openingFilm.muted = true;
+        syncOpeningBackdrop('play');
+        try { openingFilm.play()?.catch?.(() => {}); } catch { /* pôster fica, skip segue */ }
+        openingSoundBlocked = true;
+      });
+    }
+  }
+  // Girar o aparelho troca retrato/paisagem no mesmo ponto do filme,
+  // sem reiniciar a cena nem perder o estado de som (Lucas, 2026-12-29).
+  try {
+    const orientationQuery = doc.defaultView?.matchMedia?.('(orientation: portrait)');
+    const syncOpeningOrientation = () => {
+      if (!openingFilm || root.dataset.step !== 'opening') return;
+      const wanted = openingFilmSrcForOrientation(Boolean(orientationQuery?.matches));
+      if (String(openingFilm.currentSrc || openingFilm.src || '').endsWith(wanted)) return;
+      const at = Number(openingFilm.currentTime) || 0;
+      const wasPlaying = !openingFilm.paused && root.dataset.openingMotion !== 'static';
+      openingFilm.src = wanted;
+      try { openingFilm.load?.(); } catch { /* fonte nova segue no play */ }
+      const restore = () => { try { openingFilm.currentTime = at; } catch { /* segue do início */ } };
+      openingFilm.addEventListener?.('loadedmetadata', restore, { once: true });
+      if (openingBackdrop) {
+        try {
+          openingBackdrop.src = wanted;
+          openingBackdrop.load?.();
+          openingBackdrop.addEventListener?.('loadedmetadata', () => { try { openingBackdrop.currentTime = at; } catch { /* segue */ } }, { once: true });
+        } catch { /* fundo segue na fonte anterior */ }
+      }
+      if (wasPlaying) { syncOpeningBackdrop('play'); try { openingFilm.play()?.catch?.(() => {}); } catch { /* pôster fica */ } }
+    };
+    orientationQuery?.addEventListener?.('change', syncOpeningOrientation);
+    syncOpeningOrientation();
+  } catch { /* <source media> + contain/backdrop seguem ocupando a tela */ }
+  // Primeiro toque na abertura = som no aparelho, sem botão/mensagem
+  // e SEM reiniciar a cena: desmuta no ponto atual, backdrop segue
+  // sincronizado e o relógio de 15 s não rearma (abertura única
+  // contínua, Lucas 2026-12-29 23:16). Toque em PULAR pula direto.
+  openingScreen?.addEventListener('pointerdown', (event) => {
+    if (!openingFilm || !openingSoundBlocked || root.dataset.step !== 'opening') return;
+    if (event?.target?.closest?.('#openingSkip')) return;
+    openingSoundBlocked = false;
+    openingFilm.muted = false;
+    openingFilm.volume = 1;
+    syncOpeningBackdrop('play');
+    try {
+      Promise.resolve(openingFilm.play()).catch(() => { openingSoundBlocked = true; });
+    } catch { openingSoundBlocked = true; }
+  });
+  armOpeningTimer();
+  $('#openingSkip').addEventListener('click', skipOpening);
 
   // 2) Congela neon → cadastro.
   $('#freezeCta').addEventListener('click', () => show('register'));
-  $('#freezeContinue')?.addEventListener('click', () => { if (account && session) show('qg'); });
+  $('#freezeContinue')?.addEventListener('click', () => {
+    if (!$('#freezeAgeConfirmed')?.checked) { status('#freezeStatus', 'Confirme que tem 18 anos ou mais para entrar no jogo.'); return; }
+    status('#freezeStatus', '');
+    if (account && session) show('qg');
+  });
   $('#freezeLogin').addEventListener('click', () => {
-    // Trocar de conta: encerra a sessão salva e pede login de novo.
+    // Escolha explícita permite recuperar uma conta local mesmo com auth remoto configurado.
+    localLoginRequested = Boolean(account);
     if (account && session) { storage.removeItem(PLATFORM_SESSION_KEY); session = null; }
     show('login');
   });
+
+  $('#platformAuthLogout')?.addEventListener('click', async () => {
+    try {
+      await platformAuthRequest(fetchFn, platformAuth, '/v1/logout', { method: 'POST', body: {} });
+      remoteAuthUser = null;
+      renderFreeze();
+    } catch (error) {
+      status('#platformAuthSessionText', platformAuthErrorText(error));
+    }
+  });
+
+  async function startGoogleAuth(prefix) {
+    const statusId = prefix === 'register' ? '#registerStatus' : '#loginStatus';
+    if (platformAuth.mode !== 'remote') { status(statusId, 'Google OIDC não está configurado.'); return; }
+    const ageId = prefix === 'register' ? '#regAgeConfirmed' : '#loginAgeConfirmed';
+    const consentId = prefix === 'register' ? '#regConsent' : '#loginConsent';
+    if (!$(ageId)?.checked) { status(statusId, 'Confirme que tem 18 anos ou mais para continuar com Google.'); return; }
+    if (!$(consentId)?.checked) { status(statusId, 'Leia e aceite as versões atuais de Termos e Privacidade antes de continuar com Google.'); return; }
+    try {
+      const { data } = await platformAuthRequest(fetchFn, platformAuth, '/v1/oidc/google/start', {
+        method: 'POST', body: { ageConfirmed: true, termsVersion: platformAuth.termsVersion, privacyVersion: platformAuth.privacyVersion },
+      });
+      const authUrl = new URL(data?.authorizationUrl || '');
+      if (authUrl.protocol !== 'https:' || authUrl.hostname !== 'accounts.google.com') throw new Error('invalid_google_redirect');
+      location.assign(authUrl.toString());
+    } catch (error) { status(statusId, platformAuthErrorText(error)); }
+  }
+
+  async function sendLoginEmailAction(route, successText) {
+    const email = String($('#loginEmail')?.value || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { status('#loginStatus', 'Informe um e-mail válido primeiro.'); return; }
+    try {
+      await platformAuthRequest(fetchFn, platformAuth, route, { method: 'POST', body: { email } });
+      status('#loginStatus', successText);
+    } catch (error) { status('#loginStatus', platformAuthErrorText(error)); }
+  }
+  $('#registerGoogle')?.addEventListener('click', () => void startGoogleAuth('register'));
+  $('#loginGoogle')?.addEventListener('click', () => void startGoogleAuth('login'));
+  $('#loginResendVerification')?.addEventListener('click', () => void sendLoginEmailAction(
+    '/v1/email/verification/request', 'Solicitação recebida. Se houver uma conta não verificada e o envio estiver ativo, as instruções serão enviadas ao e-mail informado.',
+  ));
+  $('#loginRecoverPassword')?.addEventListener('click', () => void sendLoginEmailAction(
+    '/v1/password/recovery', 'Solicitação recebida. Se a conta puder ser recuperada e o envio estiver ativo, as instruções serão enviadas ao e-mail informado.',
+  ));
 
   // 3) Cadastro local-first.
   $('#registerForm').addEventListener('submit', async (event) => {
@@ -1018,9 +1699,22 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     const input = {
       name: $('#regName').value, email: $('#regEmail').value,
       password: $('#regPassword').value, consent: $('#regConsent').checked,
+      ageConfirmed: $('#regAgeConfirmed')?.checked === true,
     };
-    const errors = validateRegistration(input);
+    const errors = validateRegistration({ ...input, minPasswordLength: platformAuth.mode === 'remote' ? 12 : 8 });
     if (errors.length) { status('#registerStatus', errors[0]); return; }
+    if (platformAuth.mode === 'misconfigured') { status('#registerStatus', `Autenticação remota bloqueada: ${platformAuth.reason} Nenhuma credencial foi enviada.`); return; }
+    if (platformAuth.mode === 'remote') {
+      try {
+        await platformAuthRequest(fetchFn, platformAuth, '/v1/register', { method: 'POST', body: {
+          name: input.name.trim(), email: input.email.trim().toLowerCase(), password: input.password,
+          ageConfirmed: true, termsVersion: platformAuth.termsVersion, privacyVersion: platformAuth.privacyVersion,
+        } });
+        status('#registerStatus', 'Solicitação recebida. Se a conta puder ser criada, o serviço enviará instruções de verificação. Nenhum perfil local ou de Guilda foi vinculado.');
+      } catch (error) { status('#registerStatus', platformAuthErrorText(error)); }
+      $('#regPassword').value = '';
+      return;
+    }
     if (account) {
       // Nem outro e-mail nem o mesmo: cadastrar por cima NUNCA
       // sobrescreve nome/XP/alistamento em silêncio (2026-12-22).
@@ -1041,15 +1735,31 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       status('#registerStatus', 'Não foi possível proteger sua senha neste navegador. Tente de novo.');
     }
   });
-  $('#registerToLogin').addEventListener('click', () => show('login'));
+  $('#registerToLogin').addEventListener('click', () => { localLoginRequested = false; show('login'); });
 
   // Login local (mesma conta do aparelho).
   $('#loginForm').addEventListener('submit', async (event) => {
     event.preventDefault();
     hideAllPasswords();
+    const ageConfirmed = $('#loginAgeConfirmed')?.checked === true;
     const input = { email: $('#loginEmail').value, password: $('#loginPassword').value };
-    const errors = validateLogin(input);
+    const errors = validateLogin({ ...input, ageConfirmed });
     if (errors.length) { status('#loginStatus', errors[0]); return; }
+    if (platformAuth.mode === 'misconfigured' && !localLoginRequested) { status('#loginStatus', `Autenticação remota bloqueada: ${platformAuth.reason} Nenhuma credencial foi enviada.`); return; }
+    if (platformAuth.mode === 'remote' && !localLoginRequested) {
+      try {
+        const { data } = await platformAuthRequest(fetchFn, platformAuth, '/v1/login', { method: 'POST', body: input });
+        remoteAuthUser = data?.user || { email: input.email.trim().toLowerCase(), name: 'Jogador' };
+        $('#loginPassword').value = '';
+        renderRemoteAuthSession();
+        show('freeze');
+      } catch (error) {
+        status('#loginStatus', platformAuthErrorText(error));
+        $('#loginPassword').value = '';
+      }
+      return;
+    }
+    localLoginRequested = false;
     if (!account || account.email !== input.email.trim().toLowerCase()) {
       renderExistingAccount();
       status('#loginStatus', account
@@ -1064,12 +1774,15 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       .then(async (ok) => { if (!ok) await syncServerAccount({ name: account.name, email: input.email, password: input.password }, 'register'); });
     show('qg');
   });
-  $('#loginToRegister').addEventListener('click', () => show('register'));
+  $('#loginToRegister').addEventListener('click', () => { localLoginRequested = false; show('register'); });
+  renderPlatformAuthConfig();
+  void refreshRemoteAuthSession();
 
   // 4) QG em camadas + sair/apagar (LGPD local).
   $('#qgLogoutBtn').addEventListener('click', () => {
     storage.removeItem(PLATFORM_SESSION_KEY); session = null;
     storage.removeItem(SERVER_SESSION_KEY); serverSession = null; serverGuild = null;
+    if (account) { account = { ...account, guildSyncConfirmed: false }; saveAccount(); }
     show('freeze');
   });
   $('#qgDeleteBtn').addEventListener('click', () => {
@@ -1245,6 +1958,11 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       cell.className = 'qg-packback-slot' + (entry ? ' filled' : ' empty');
       if (!entry) { cell.textContent = 'Espaço livre'; grid.appendChild?.(cell); continue; }
       const item = arsenalItem(entry.id);
+      if (item?.img) {
+        const img = doc.createElement('img');
+        img.src = item.img; img.alt = item.name; img.loading = 'lazy'; img.className = 'qg-packback-slot-img';
+        cell.appendChild?.(img);
+      }
       const label = doc.createElement('span');
       label.className = 'qg-packback-slot-name';
       label.textContent = entry.qty > 1 ? `${item.name} ×${entry.qty}` : item.name;
@@ -1281,7 +1999,14 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
         if (packbackHasItem(packback, item.id)) continue;
         const btn = doc.createElement('button');
         btn.type = 'button'; btn.className = 'qg-packback-add';
-        btn.textContent = `+ ${item.name}`;
+        if (item.img) {
+          const img = doc.createElement('img');
+          img.src = item.img; img.alt = ''; img.loading = 'lazy'; img.className = 'qg-packback-add-img';
+          btn.appendChild?.(img);
+        }
+        const label = doc.createElement('span');
+        label.textContent = `+ ${item.name}`;
+        btn.appendChild?.(label);
         btn.addEventListener('click', () => {
           const before = packbackSpacesUsed(packback);
           packback = packbackWithItem(packback, item.id);
@@ -1298,9 +2023,20 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     const grid = $('#wariGrid');
     if (!grid || !doc.createElement) return;
     grid.textContent = '';
+    // Pilhagem de Batalha lê o estado gravado pela partida: pilhou,
+    // aparece aqui e continua até o GAME OVER — sem reset no War'I.
+    const lootSummary = lootPersistSummary(readJson(storage, LOOT_PERSIST_KEY));
     const cells = [
       ...WARI_ARSENAL.map((item) => ({ ...item, locked: false })),
-      ...WARI_LOCKED_SLOTS.map((item) => ({ ...item, pack: null, icon: '🔒', locked: true })),
+      ...WARI_INNATE.map((item) => ({ ...item, pack: null, innate: true, locked: false })),
+      ...WARI_LOCKED_SLOTS.map((item) => (item.id === 'pilhagem' && lootSummary
+        ? {
+          ...item, pack: null, locked: false, looted: true,
+          img: 'assets/qg-wari/item-rifle.webp',
+          desc: `Com você até o GAME OVER: ${lootSummary}.`,
+          attrs: [['ORIGEM', 'Pilhagem de Batalha'], ['ESTADO', 'Com você até o GAME OVER']],
+        }
+        : { ...item, pack: null, icon: '🔒', locked: true })),
     ];
     for (const item of cells) {
       const btn = doc.createElement('button');
@@ -1325,7 +2061,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       btn.addEventListener('click', () => { selectedItemId = item.id; renderArsenal(); });
       grid.appendChild?.(btn);
     }
-    const item = arsenalItem(selectedItemId);
+    const item = cells.find((cell) => cell.id === selectedItemId) || arsenalItem(selectedItemId);
     if (item) {
       if ($('#wariItemName')) $('#wariItemName').textContent = item.name;
       if ($('#wariItemType')) $('#wariItemType').textContent = item.type || 'TYPE: Slot do Arsenal';
@@ -1350,14 +2086,23 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
         send.disabled = !item.pack;
         send.textContent = item.pack
           ? (packbackHasItem(packback, item.id) ? 'NA PACKBACK — RETIRAR' : 'ENVIAR PARA A PACKBACK TÁTICA')
-          : 'SLOT AINDA VAZIO — PILHAGEM / FORJA';
+          : (WARI_INNATE.some((innate) => innate.id === item.id)
+            ? 'SEMPRE COM VOCÊ — TOQUE NA PACKBAG'
+            : item.looted
+              ? 'PILHAGEM COM VOCÊ ATÉ O GAME OVER'
+              : 'SLOT AINDA VAZIO — PILHAGEM / FORJA');
       }
     }
     renderPackback();
   };
   $('#wariToPackBtn')?.addEventListener('click', () => {
     const item = arsenalItem(selectedItemId);
-    if (!item?.pack) { status('#wariStatus', 'Este slot do Arsenal ainda está vazio: pilhagem e Forja abastecem depois.'); return; }
+    if (!item?.pack) {
+      status('#wariStatus', WARI_INNATE.some((innate) => innate.id === item?.id)
+        ? `${item.name} já vai com você, sem espaço. Na partida, toque na figura dela na Packbag.`
+        : 'Este slot do Arsenal ainda está vazio: pilhagem e Forja abastecem depois.');
+      return;
+    }
     if (packbackHasItem(packback, selectedItemId)) {
       packback = packbackWithoutItem(packback, selectedItemId);
       savePackback(); renderArsenal();
@@ -1378,6 +2123,7 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   // servidor nasce da chave do aparelho. Servidor fora ou conta sem
   // vínculo = mensagem honesta no cartão, nada fingido.
   let guildConfirming = false;
+  $('#guildRetrySyncBtn')?.addEventListener('click', () => void refreshGuilds());
   $('#guildSyncBtn')?.addEventListener('click', async () => {
     if (!account || guildConfirming) return;
     guildConfirming = true;
@@ -1393,6 +2139,8 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       });
       serverSession = { token: data.token, userId: data.user.id, email: account.email, at: Date.now() };
       storage.setItem(SERVER_SESSION_KEY, JSON.stringify(serverSession));
+      account = { ...account, guildSyncConfirmed: true }; saveAccount();
+      guildSyncComplete = false; guildSyncError = null;
       status('#guildSyncStatus', 'Confirmado. Sincronizando sua guilda…');
       renderServerGuild();
       await refreshGuilds();
@@ -1400,12 +2148,13 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
         status('#guildStatus', `Guilda ${serverGuild.name} sincronizada — sua posição: ${guildRoleLabel(account)}.`);
       }
     } catch (error) {
+      guildSyncError = error;
       const text = error?.code === 'device_not_linked'
         ? GUILD_ERROR_TEXT.device_not_linked
         : 'Servidor de guildas indisponível agora. Sua guilda local está guardada; toque em Confirmar de novo quando o servidor responder.';
       status('#guildSyncStatus', text);
       status('#guildStatus', text);
-      renderServerGuild();
+      renderQg(); renderServerGuild();
     } finally {
       guildConfirming = false;
       if (btn) { btn.disabled = false; btn.textContent = label || 'CONFIRMAR'; }
@@ -1414,9 +2163,10 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   const guildAct = async (kind) => {
     if (!serverSession?.token) { status('#guildStatus', 'Toque em Confirmar no cartão de sincronização para conectar ao servidor de guildas.'); return; }
     if (serverGuild) { status('#guildStatus', `Você já está na guilda ${serverGuild.name}. Saia antes de fundar ou entrar em outra.`); return; }
+    if (kind === 'found' && !guildCreateReady()) { status('#guildStatus', 'Escolha nome e bandeira e confirme: nome e bandeira são imutáveis após a fundação.'); return; }
     try {
       const out = kind === 'found'
-        ? await guildApi(fetchFn, apiBase, serverSession.token, 'POST', '/guilds', { name: $('#guildName')?.value, profile: $('#guildProfile')?.value })
+        ? await guildApi(fetchFn, apiBase, serverSession.token, 'POST', '/guilds', { name: $('#guildName')?.value, profile: $('#guildProfile')?.value, banner: account.guildBannerDraft })
         : await guildApi(fetchFn, apiBase, serverSession.token, 'POST', '/guilds/join', { name: $('#guildJoinName')?.value });
       serverGuild = out.guild;
       account = accountFromServerGuild(account, serverGuild);
@@ -1452,20 +2202,22 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
       return out;
     } catch (error) { status('#guildStatus', guildErrorText(error)); return null; }
   };
-  $('#guildBannerGrid')?.addEventListener('click', async (event) => {
+  $('#guildBannerGrid')?.addEventListener('click', (event) => {
     const btn = event.target?.closest?.('[data-banner-id]');
     if (!btn || btn.disabled) return;
     const banner = guildBannerById(btn.dataset.bannerId);
     const next = chooseGuildBanner(account, banner.id);
-    if (next === account) { status('#guildStatus', 'Só o Alto Líder escolhe a bandeira da guilda.'); return; }
-    account = { ...next, guildBannerPending: banner.id };
-    saveAccount(); renderQg();
-    if (!serverSession?.token) {
-      status('#guildStatus', `Bandeira ${banner.name} hasteada neste aparelho. Sincroniza com o servidor no próximo login.`);
-      return;
-    }
-    const out = await guildPost('/guilds/me/banner', { banner: banner.id }, `Bandeira ${banner.name} hasteada e salva no servidor.`);
-    if (out?.guild) { account = { ...account, guildBannerPending: null }; saveAccount(); renderQg(); }
+    if (next === account) { status('#guildStatus', 'Nome e bandeira da guilda são imutáveis após a fundação.'); return; }
+    account = next; saveAccount(); renderQg();
+    status('#guildStatus', `Bandeira ${banner.name} escolhida para a fundação — uma única vez, imutável depois.`);
+  });
+  $('#guildName')?.addEventListener('input', () => renderGuildBanner());
+  $('#guildImmutableConfirm')?.addEventListener('change', () => renderGuildBanner());
+  $('#guildContributionBtn')?.addEventListener('click', () => {
+    const store = $('#guildStore');
+    const open = store?.classList.toggle('hidden') === false;
+    $('#guildContributionBtn')?.setAttribute?.('aria-expanded', open ? 'true' : 'false');
+    if (open) store?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   });
   $('#guildAppointBtn')?.addEventListener('click', () => void guildPost('/guilds/me/appoint', { userId: $('#guildAppointMember')?.value, role: $('#guildAppointRole')?.value }, 'Nomeação registrada no servidor.'));
   $('#guildTrenchesOpenBtn')?.addEventListener('click', () => void guildPost('/guilds/me/trenches', { open: true }, 'Trincheiras abertas no servidor.'));

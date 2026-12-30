@@ -56,6 +56,7 @@ const SCEN = { CIGKV: { id: 'CIGKV', label: 'CIGKV — Campo', shortLabel: 'CIGK
   Ckesalth: { id: 'Ckesalth', label: 'Ckesalth', shortLabel: 'Ckesalth', mapLabel: 'Deserto' },
   Arukheea: { id: 'Arukheea', label: 'Arukheea', shortLabel: 'Arukheea', mapLabel: 'Ilha' } };
 const OPS = [{ id: 'khael', codename: 'KHAEL VANCE', rank: 'FUZILEIRO' },
+  { id: 'talon', codename: 'TALON', rank: 'ZHEERS', selectable: false },
   { id: 'oce1', codename: 'OFICIAL', rank: 'OCE', officerWeapon: 'ar47' }];
 
 test('boot morto: seletores nascem vivos — 5 mundos, operativos e rótulo com contagem', () => {
@@ -67,7 +68,9 @@ test('boot morto: seletores nascem vivos — 5 mundos, operativos e rótulo com 
   const ops = doc.els.get('#operativeSelect');
   assert.equal(ops.children.length, 2);
   assert.match(ops.children[1].textContent, /★/);
-  assert.match(doc.els.get('label[for="operativeSelect"]').textContent, /2 DISPONÍVEIS/);
+  assert.match(ops.children[1].textContent, /INSÍGNIA OCE/);
+  assert.ok(!ops.children.some((option) => option.value === 'talon'), 'TALON legado não aparece no seletor');
+  assert.match(doc.els.get('label[for="operativeSelect"]').textContent, /1 AVATAR · 1 INSÍGNIA OCE/);
   assert.doesNotMatch(doc.els.get('label[for="operativeSelect"]').textContent, /CARREGANDO/);
 });
 
@@ -121,4 +124,15 @@ test('boot morto: boot3d.js no shell leve e BOOT_SCENARIOS espelha o cânone', (
   const iImport = bootstrap.indexOf("import('./main3d.js')");
   assert.ok(iPopulate >= 0 && iPopulate < iImport, 'shell leve popula seletores antes de baixar o runtime');
   assert.ok(iBind >= 0 && iBind < iImport, 'shell leve liga botões antes de baixar o runtime');
+});
+
+test('performance: Three/runtime aguardam LCP+idle, mas a intenção de entrada antecipa a carga', () => {
+  const bootstrap = readFileSync(resolve(here, '../src/game3d/bootstrap.js'), 'utf8');
+  assert.match(bootstrap, /state:\s*'scheduled'/, 'runtime não começa eager no módulo do shell');
+  assert.match(bootstrap, /largest-contentful-paint/, 'LCP observado antes da carga pesada');
+  assert.match(bootstrap, /requestIdleCallback/, 'runtime começa durante idle após a pintura');
+  assert.match(bootstrap, /startRuntimeLoad\('entry'\)/, 'toque em entrar antecipa o import sem perder a fila');
+  assert.match(bootstrap, /shellInteractiveAt[\s\S]*timeToInteractiveMs/, 'TTI do shell fica mensurável');
+  assert.match(bootstrap, /gameReadyAt[\s\S]*gameReadyDurationMs/, 'prontidão do jogo é separada da interatividade do shell');
+  assert.match(main3d, /kr:runtime-ready/, 'o boot publica a prontidão da cena 3D');
 });

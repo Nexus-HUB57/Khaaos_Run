@@ -19,6 +19,7 @@ export class LocalPredictor {
       speed, weapon, alive: true,
       onGround: true, moving: false, sprinting: false, ads: false,
       stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0,
+      hunger: 100, thirst: 100, // Protocolo Sede/Fome: predição sente os mesmos freios da sala
     };
     this.err = { x: 0, y: 0, z: 0 };   // offset suavizado aplicado só ao RENDER
     this.pending = [];                  // inputs não confirmados (seq > ack)
@@ -78,6 +79,11 @@ export class LocalPredictor {
     }
     this.actor.speed = Number.isFinite(player.speed) ? player.speed : this.actor.speed;
     this.actor.weapon = player.weapon ?? this.actor.weapon;
+    // Protocolo Sede/Fome (Lucas 2026-12-28): sede <= 50% trava o sprint e
+    // reduz velocidade na sala — o preditor precisa dos mesmos vitais,
+    // senão prevê corrida que a sala nega (rubber-band).
+    if (Number.isFinite(player.hunger)) this.actor.hunger = player.hunger;
+    if (Number.isFinite(player.thirst)) this.actor.thirst = player.thirst;
     // Fase 4 — fase de queda autoritativa (sky/chute) replica no preditor
     this.actor.dropPhase = player.dropPhase ?? null;
 
@@ -136,6 +142,8 @@ export class LocalPredictor {
     this.actor.alive = !!player.alive;
     this.actor.speed = Number.isFinite(player.speed) ? player.speed : this.actor.speed;
     this.actor.weapon = player.weapon ?? this.actor.weapon;
+    if (Number.isFinite(player.hunger)) this.actor.hunger = player.hunger;
+    if (Number.isFinite(player.thirst)) this.actor.thirst = player.thirst;
     this.actor.dropPhase = player.dropPhase ?? null;
   }
 }

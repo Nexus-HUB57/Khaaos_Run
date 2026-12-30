@@ -13,6 +13,30 @@ export const CIE_RULES_PROTOTYPE = Object.freeze({
   ringDurationSeconds: 10 * 60,
 });
 
+/** A survivor of regular day d is READY for day d+1 before the CIE for d opens. */
+export function cieSurvivorCampaignDay(campaignDay: number): number {
+  if (!Number.isInteger(campaignDay) || campaignDay < 1 || campaignDay > CIE_RULES_PROTOTYPE.campaignReturnThroughDay) {
+    throw new RangeError("CIE_SURVIVOR_DAY_OUT_OF_RANGE");
+  }
+  return campaignDay + 1;
+}
+
+export function areRegularCampaignRingsResolved(input: {
+  intakeCount: number;
+  pendingIntakeCount: number;
+  ringCount: number;
+  activeRingCount: number;
+}): boolean {
+  const counts = Object.values(input);
+  if (counts.some((value) => !Number.isSafeInteger(value) || value < 0)
+    || input.pendingIntakeCount > input.intakeCount
+    || input.activeRingCount > input.ringCount) {
+    throw new RangeError("INVALID_REGULAR_CAMPAIGN_GATE_COUNTS");
+  }
+  return input.intakeCount > 0 && input.ringCount > 0
+    && input.pendingIntakeCount === 0 && input.activeRingCount === 0;
+}
+
 export type CieTriggerDecision =
   | { kind: "WAITING"; reason: "REGULAR_WINDOW_OPEN" | "BEFORE_SCHEDULED_TRIGGER" | "REGULAR_RING_ACTIVE" | "INSUFFICIENT_ONLINE_POOL"; retryUntilMs: number }
   | { kind: "OPEN"; day: number; registrationClosesAtMs: number }

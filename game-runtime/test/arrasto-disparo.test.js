@@ -82,5 +82,5 @@ test('fiação no main3d: guard no mousedown/mousemove/mouseup e relock sem tiro
   assert.match(main3d, /this\.dragFire\.reset\(\)/);
   assert.match(main3d, /if \(!this\.pointerLocked\) this\.input\.fire = false;/);
   // touch intocado: fire touch continua vindo do hud (buildSimInput)
-  assert.match(main3d, /fire: !trainStunned && !onboard && \(this\.input\.fire \|\| !!touch\.fire\)/);
+  assert.match(main3d, /fire: !trainStunned && !onboard && \(this\.input\.fire \|\| !!touch\.fire \|\| !!this\.meleeTapPending\)/);
 });

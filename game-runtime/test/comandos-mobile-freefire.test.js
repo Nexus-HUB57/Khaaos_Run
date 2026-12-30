@@ -108,9 +108,21 @@ test('auditoria: toda tecla de ação tem equivalente de toque nomeado', () => {
     assert.ok(byAction[action]?.touch, `${action} sem toque`);
     assert.ok(byAction[action]?.label, `${action} sem rótulo`);
   }
-  // e cada data-key da auditoria existe de fato no index.html
+  // e cada equivalente existe de fato: anel/chips no index.html;
+  // recarregar/comer/beber vivem nas figuras da Packbag (Lucas
+  // 2026-12-27: tudo em figuras, sem escrita nem ícones) renderizadas
+  // pelo HUD — munições=reload, ração=eat, água=drink.
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const hud = readFileSync(new URL('../src/game3d/hud3d.js', import.meta.url), 'utf8');
+  const packbagTouch = { reload: 'reload', eat: 'racao', drink: 'agua' };
   for (const a of TOUCH_ACTIONS) {
+    if (packbagTouch[a.touch]) {
+      assert.ok(hud.includes(`data-packbag-use="${packbagTouch[a.touch]}"`)
+        || (hud.includes(`id: '${packbagTouch[a.touch]}'`)
+          && hud.includes('data-packbag-use="${item.id}"')),
+        `figura ${a.touch} ausente na Packbag`);
+      continue;
+    }
     if (['joystick', 'lookPad', 'weaponPanel', 'mapBtn', 'viewBtn'].includes(a.touch)) {
       assert.ok(html.includes(`id="${a.touch === 'joystick' ? 'joyBase' : a.touch}"`), `${a.touch} ausente no HTML`);
     } else if (a.touch === 'posture') {

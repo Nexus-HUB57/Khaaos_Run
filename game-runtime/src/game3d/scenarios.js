@@ -111,6 +111,14 @@ export const SCENARIOS = Object.freeze({
     // Fase 12.2: centro do fecho escala com o mundo (100,95) → (224,212),
     // centro do distrito Templo Antigo ampliado (Docs/Fase12_Escala_5x.md §6.3).
     ringFinal: Object.freeze({ x: 224, z: 212, name: 'Templo Antigo' }),
+    // Priadus A1 (2026-12-28, referência de qualidade CIGKV Onda 1/A1): o mundo
+    // era o ÚNICO dos 5 sem sunDir — o sol caía no padrão histórico (-.55, .18,
+    // -.82, ~11°) sem direção canônica própria. Sol frio e BAIXO de dossel
+    // (canônico Fase 4a): ~16° de WNW — feixes rasantes atravessam a copa e
+    // riscam o pântano com sombras longas de mangue/templo. Distinto do fim de
+    // tarde dourado do CIGKV (22°) — a assinatura de luz de cada mundo fica
+    // única no teste cego (Fase 10 do roadmap).
+    sunDir: { x: -0.78, y: 0.28, z: -0.55 },
     groundTint: '#46543e', // PRIADUS REALISMO: musgo fundo de selva (pastel #86a58e lia Roblox no IBL/minimapa)
     // Fase 2 (P1) — neblina visível: o fog azul-marinho quase preto
     // (#2a2f45) deixava Priadus ilegível — em 1ª pessoa a tela ficava
@@ -158,9 +166,11 @@ export const SCENARIOS = Object.freeze({
     survival: Object.freeze({ type: 'TOXIC_SMOKE', intervalSeconds: 140, durationSeconds: 35, damagePerSecond: 9, smokeTopY: 180 }),
     ringFinal: Object.freeze({ x: 212, z: -212, name: 'Vila Sombria' }),
     groundTint: '#cdbb9d', // T71 — "areia de refinaria" (pinado em world-identity-t71.test.js; a areia pálida #E8D9A8 da P1.4 vive nas dunas/mesas, não no tint do chão)
-    fogColor: '#5e452c',
+    // P1.4: atmosfera clara de meio-dia; a fumaça tóxica laranja-escura vem
+    // do hazard/refinaria, não de um filtro global de pôr do sol.
+    fogColor: '#b6a17d',
     treeDensity: 0.8, // T71 — identidade da vegetação (CKESALTH)
-    sky: { top: '#241418', mid: '#8a4a2a', horizon: '#e8bd6e' },
+    sky: { top: '#92b0ba', mid: '#d9cfb6', horizon: '#f0dfb6' },
     // Fase 4b (P1.4) — MEIO-DIA no deserto: sol ALTO (y 0.85), não o sol baixo
     // padrão (-.55,.18,-.82). O sol alto é a assinatura de luz de Ckesalth
     // ("sol alto e branco, calor tremeluzindo"); a cor branca vem do perfil
@@ -171,11 +181,12 @@ export const SCENARIOS = Object.freeze({
     id: 'Arukheea',
     label: 'Arukheea — A Ilha dos Gritos Calados',
     shortLabel: 'ARUKHEEA / W4',
-    mapLabel: 'Ilha dos Gritos Calados', // F42 — README: "Ilha dos Gritos Calados" (antes: 'Ilha GriCa')
-    // Comboio de caminhões de guerra do Zu (zu_convoy_v1): Arukheea deixa
-    // de ser mundo de portal — mesmo transporte de Ckesalth (5 caminhões,
-    // 20 por carroceria aberta), com o tema do porto.
-    zuIngress: Object.freeze({ protocol: 'ZU_VEHICLE_ENTRY_V1', eventProtocol: 'ZU_VEHICLE_ENTRY_V1', vehicle: 'truck', mode: 'convoy', durationMs: 3400 }),
+    mapLabel: 'Ilha dos Gritos Calados', // F42 — README: "Ilha dos Gritos Calados" (antes: typo 'Ilha GriCa')
+    // Desembarque naval do Zu (zu_landing_v1, Lucas 2026-12-26): Arukheea
+    // aposenta caminhões e ponte — frota de 10 lanchas × 10 Zheers
+    // encalhando na praia em leque, rampa de proa baixando. Ckesalth
+    // mantém o comboio intacto.
+    zuIngress: Object.freeze({ protocol: 'ZU_VEHICLE_ENTRY_V1', eventProtocol: 'ZU_VEHICLE_ENTRY_V1', vehicle: 'landing-craft', mode: 'landing', durationMs: 3400 }),
     sectorNames: ['Bosque dos Perdidos', 'Prisão do Sol da Noite', 'Fábrica / Cemitério das Baleias', 'Marina Fantasma', 'Terminal ZEX'],
     // Fase 12.4 — Arukheea 5× em área (raio ×√5): spawn (-100,-60) →
     // (-224,-134), mesma fração do anel inicial (116,6 m de 170 → 260,8 m
@@ -216,7 +227,7 @@ export function resolveScenario(value = 'CIGKV') {
 }
 
 export function matchDurationSecondsFor(value = 'CIGKV') {
-  return resolveScenario(value).matchDurationSeconds ?? 600;
+  return resolveScenario(value).matchDurationSeconds ?? 420; // W1–W4: ring de 7 min (Lucas 2026-12-26)
 }
 
 export function matchCapacityFor(value = 'CIGKV') {

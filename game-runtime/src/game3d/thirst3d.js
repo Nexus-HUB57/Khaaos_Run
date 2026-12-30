@@ -36,24 +36,28 @@ export function thirstTier(thirst) {
 
 export function thirstEffects(thirst) {
   const tier = thirstTier(thirst);
+  // Protocolo Lucas 2026-12-28: sede em 50% ou abaixo reduz a velocidade
+  // (teto 0,85) e impede correr (canSprint false; a sim/sala trava o sprint).
+  const half = Number.isFinite(thirst) && thirst <= 50;
+  const cap = (mul) => (half ? Math.min(mul, 0.85) : mul);
   switch (tier) {
     case 'dehydrate':
       return {
-        tier, speedMul: THIRST.DEHYDRATE_SPEED, staminaRegenMul: 0.3,
-        vitalityDps: THIRST.DEHYDRATE_DPS, label: 'DESIDRATAÇÃO',
+        tier, speedMul: cap(THIRST.DEHYDRATE_SPEED), staminaRegenMul: 0.3,
+        vitalityDps: THIRST.DEHYDRATE_DPS, label: 'DESIDRATAÇÃO', canSprint: !half,
       };
     case 'weak':
       return {
-        tier, speedMul: THIRST.WEAK_SPEED, staminaRegenMul: 0.45,
-        vitalityDps: THIRST.WEAK_DPS, label: 'SEDE',
+        tier, speedMul: cap(THIRST.WEAK_SPEED), staminaRegenMul: 0.45,
+        vitalityDps: THIRST.WEAK_DPS, label: 'SEDE', canSprint: !half,
       };
     case 'warn':
       return {
-        tier, speedMul: 1, staminaRegenMul: THIRST.WARN_STAMINA_REGEN,
-        vitalityDps: 0, label: 'SEDE',
+        tier, speedMul: cap(1), staminaRegenMul: THIRST.WARN_STAMINA_REGEN,
+        vitalityDps: 0, label: 'SEDE', canSprint: !half,
       };
     default:
-      return { tier: 'ok', speedMul: 1, staminaRegenMul: 1, vitalityDps: 0, label: '' };
+      return { tier: 'ok', speedMul: cap(1), staminaRegenMul: 1, vitalityDps: 0, label: half ? 'SEDE' : '', canSprint: !half };
   }
 }
 
@@ -63,11 +67,19 @@ export function tickThirst(actor, dt, opts = {}) {
   }
   if (!Number.isFinite(actor.thirst)) actor.thirst = THIRST.MAX;
 
-  let rate = THIRST.DRAIN_IDLE;
-  if (opts.sprinting || opts.sliding || actor.sprinting || actor.sliding) rate *= THIRST.DRAIN_SPRINT_MUL;
-  const pressure = Math.max(0, Math.min(1, opts.ringPressure ?? 0));
-  if (pressure > 0) rate *= 1 + (THIRST.DRAIN_RING_MUL - 1) * pressure;
-  if (opts.arid) rate *= THIRST.DRAIN_ARID_MUL;
+  // Protocolo por mundo (Lucas 2026-12-28): taxa exata de 25 pontos a cada
+  // X minutos, sem multiplicador por cima; cantil selecionado estabiliza
+  // (dreno zero). Sem taxa do protocolo, vale o dreno legado.
+  let rate;
+  if (opts.stabilized) rate = 0;
+  else if (Number.isFinite(opts.drainPerSecond)) rate = Math.max(0, opts.drainPerSecond);
+  else {
+    rate = THIRST.DRAIN_IDLE;
+    if (opts.sprinting || opts.sliding || actor.sprinting || actor.sliding) rate *= THIRST.DRAIN_SPRINT_MUL;
+    const pressure = Math.max(0, Math.min(1, opts.ringPressure ?? 0));
+    if (pressure > 0) rate *= 1 + (THIRST.DRAIN_RING_MUL - 1) * pressure;
+    if (opts.arid) rate *= THIRST.DRAIN_ARID_MUL;
+  }
 
   const before = actor.thirst;
   actor.thirst = Math.max(0, actor.thirst - rate * Math.max(0, dt));
@@ -80,14 +92,14 @@ export function tickThirst(actor, dt, opts = {}) {
 export function drinkWater(actor, opts = {}) {
   if (!actor?.inventory) return { ok: false, restored: 0, thirst: actor?.thirst ?? 0, reason: 'no-inventory' };
   const water = actor.inventory.water ?? 0;
-  if (water < 1) return { ok: false, restored: 0, thirst: actor.thirst ?? THIRST.MAX, reason: 'no-water' };
+  if (water < 1 && !opts.infinite) return { ok: false, restored: 0, thirst: actor.thirst ?? THIRST.MAX, reason: 'no-water' };
   if ((actor.drinkCd ?? 0) > 0 && !opts.ignoreCooldown) {
     return { ok: false, restored: 0, thirst: actor.thirst ?? THIRST.MAX, reason: 'cooldown' };
   }
   const before = Number.isFinite(actor.thirst) ? actor.thirst : THIRST.MAX;
   if (before >= THIRST.MAX - 0.5) return { ok: false, restored: 0, thirst: before, reason: 'full' };
 
-  actor.inventory.water = water - 1;
+  if (!opts.infinite) actor.inventory.water = water - 1; // coldre: água infinita (Lucas 2026-12-27)
   const restore = opts.restore ?? THIRST.WATER_RESTORE;
   actor.thirst = Math.min(THIRST.MAX, before + restore);
   actor.thirstTier = thirstTier(actor.thirst);

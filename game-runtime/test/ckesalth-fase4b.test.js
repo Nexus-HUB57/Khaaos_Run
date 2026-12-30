@@ -32,7 +32,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { buildScene, lightingProfile } from '../src/game3d/world3d.js';
+import { buildScene, lightingProfile, atmosphereProfile } from '../src/game3d/world3d.js';
 import { SCENARIOS, resolveScenario } from '../src/game3d/scenarios.js';
 import { getWorldLayout } from '../src/game3d/sim3d.js';
 import { districtDressing } from '../src/game3d/districts3d.js';
@@ -73,7 +73,9 @@ test('Fase 4b · sol de MEIO-DIA: alto e branco, não sol baixo laranja', () => 
   // cena construída usa o sol alto (luz direcional + domo do céu)
   const { scene, sun } = buildScene(SEED, 'Ckesalth', null, 'high');
   assert.ok(sun.position.y > 200, `sol direcional alto (y=${sun.position.y.toFixed(0)})`);
-  assert.equal(scene.userData.lighting.sunColor, '#ffe0b8', 'sol branco de meio-dia no perfil');
+  assert.equal(scene.userData.lighting.sunColor, '#fff8ed', 'sol branco de meio-dia no perfil');
+  assert.deepEqual(c.sky, { top: '#92b0ba', mid: '#d9cfb6', horizon: '#f0dfb6' }, 'céu claro de deserto, não gradiente de entardecer');
+  assert.equal(c.fogColor, '#b6a17d', 'névoa de calor clara, fumaça escura é localizada no hazard');
   // o dia claro do CIGKV (opção A, travada pelo Lucas) NÃO muda
   assert.equal(SCENARIOS.CIGKV.groundTint, '#8a6f4d', 'CIGKV segue terra/lama');
   assert.equal(SCENARIOS.CIGKV.fogColor, '#d8af82', 'CIGKV névoa dourada de fim de tarde (Lucas 2026-12-16)');
@@ -85,9 +87,13 @@ test('Fase 4b · sol de MEIO-DIA: alto e branco, não sol baixo laranja', () => 
 
 test('Fase 4b · perfil de luz: sol branco de meio-dia, exposição alta', () => {
   const lp = lightingProfile('Ckesalth');
-  assert.equal(lp.sunColor, '#ffe0b8', 'sol branco, não laranja #ffb27a');
+  assert.equal(lp.sunColor, '#fff8ed', 'sol branco, não laranja #ffb27a');
   assert.equal(lp.sunIntensity, 2.45, 'sol duro de deserto');
+  assert.equal(lp.hemiSky, '#d9ded9', 'fill de céu neutro claro, não castanho/crepúsculo');
+  assert.equal(lp.fillColor, '#bca47d', 'sombras recebem rebatida de areia quente');
   assert.equal(lp.exposure, 1.28, 'exposição alta (P1.4: meio-dia)');
+  assert.equal(atmosphereProfile('Ckesalth').sunHaloColor, '#fff0d2', 'halo solar claro e discreto');
+  assert.equal(atmosphereProfile('Ckesalth').sunHaloStrength, .78, 'o halo não substitui o brilho do fogo como assinatura');
   assert.notEqual(lp.sunColor, '#ffb27a', 'o sol laranja de sol baixo saiu');
   // os 5 mundos mantêm perfil próprio e o sol continua distinto por mundo
   const suns = new Set(['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea'].map((id) => lightingProfile(id).sunColor));
@@ -243,7 +249,9 @@ test('Fase 4b · lagoa de óleo em chamas: disco negro r 9 m + 3 chamas + fagulh
   const flames = byName(scene, 'ckesalth-oil-lagoon-flame');
   assert.equal(flames.length, 3, '3 chamas sobre a lagoa');
   for (const f of flames) {
-    assert.equal(f.geometry.type, 'ConeGeometry', 'chama é cone');
+    // chama procedural (flame3d, Lucas 2026-12-29): cone liso lia Roblox
+    assert.ok(f.userData.flame?.isFlame, 'chama procedural, não cone');
+    assert.equal(f.userData.flame.planes, 3, '3 planos cruzados');
     assert.equal(f.material.emissive?.getHexString?.(), 'ff6a00', 'chama laranja-chama #FF6A00');
   }
   // fagulhas/fumaça REAIS no pool após o tick (não só cone emissivo)
@@ -287,6 +295,19 @@ test('Fase 4b · palmeiras caídas como lápides: 3 heróis (2 no resort, 1 na a
     assert.ok(Math.abs(trunk.rotation.z - Math.PI / 2) < 0.3, 'tronco DEITADO (eixo horizontal)');
     assert.ok(trunk.position.y < 0.5, 'tronco no chão');
     assert.equal(palm.children.length, 5, 'palmeira: tronco + raízes + 3 frondes');
+    for (const frond of palm.children.slice(2)) {
+      assert.equal(frond.geometry.type, 'PlaneGeometry', 'fronde em quad com custo geométrico mínimo');
+      assert.equal(frond.geometry.index.count / 3, 2, 'folíolos não elevam o budget de triângulos');
+      assert.ok(frond.material.map?.isDataTexture, 'cartela RGBA procedural, sem asset externo');
+      const alpha = frond.material.map.image.data.filter((_, i) => i % 4 === 3);
+      assert.ok(alpha.some((a) => a === 0) && alpha.some((a) => a === 255),
+        'textura recorta fundo transparente e preserva ráquis/folíolos');
+      assert.equal(frond.material.alphaTest, .35, 'recorte alfa elimina o quad de fundo');
+      frond.geometry.computeBoundingBox();
+      const box = frond.geometry.boundingBox;
+      assert.ok(box.max.x - box.min.x > 2.3, 'fronde longa o bastante para ler em cenário aberto');
+      assert.ok(box.max.y - box.min.y > .8, 'folíolos ocupam faixa lateral da ráquis');
+    }
   }
   // a da areia movediça está MEIO-AFUNDADA (mais inclinada e mais baixa)
   const sunk = palms.find((t) => { const q = worldPos(scene, t); return q.x === 95 * S + 3 && q.z === 130 * S - 2; });

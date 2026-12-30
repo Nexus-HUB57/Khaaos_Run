@@ -8,7 +8,7 @@
 // chuva ácida, anel "Água da Morte", pouco concreto/asfalto, musgo/grama.
 //
 // O que NÃO muda: velocidade do jogador, tempos do Pulso/anel (5 fases de
-// 120 s = 10 min), transporte (trem, desde a PR #473 — portal em nenhum
+// curva de 7 min), transporte (trem, desde a PR #473 — portal em nenhum
 // mundo) e os demais mundos (Priadus/Ckesalth/Arukheea seguem 1×).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,6 +26,9 @@ import { MatchRoom3D } from '../server/room3d.js';
 
 const SQRT5 = Math.sqrt(5);
 const DT = 1 / 30;
+const step = (sim, seconds, input = {}) => {
+  for (let i = 0; i < Math.round(seconds / DT); i++) sim.step({ ...DEFAULT_INPUT, ...input }, DT);
+};
 const ctx2d = {
   fillStyle: '', fillRect() {}, strokeRect() {}, clearRect() {}, beginPath() {}, arc() {}, fill() {},
   moveTo() {}, lineTo() {}, stroke() {}, ellipse() {}, quadraticCurveTo() {}, closePath() {},
@@ -60,9 +63,9 @@ test('Fase 12.1 SSOT: Barburhen 5× área; anel 380, colapso 94; Arukheea 5× (1
 test('Fase 12.1 anel: schedule projeta o cânon sobre [94, 380] e os tempos NÃO mudam', () => {
   const sched = scheduleFor('Barburhen');
   assert.deepEqual(sched.map((p) => Math.round(p.radius)), [380, 285, 208, 151, 104]);
-  assert.deepEqual(sched.map((p) => p.seconds), [120, 120, 120, 120, 120], '5 fases de 120 s (10 min) intactas');
+  assert.deepEqual(sched.map((p) => p.seconds), [105, 95, 85, 75, 60], 'curva do ring de 7 min');
   assert.deepEqual(sched.map((p) => p.dps), [1, 2, 5, 10, 20], 'dps canônico intacto');
-  assert.equal(sched[4].endAt, 600);
+  assert.equal(sched[4].endAt, 420);
 });
 
 test('Fase 12.1 layout: arena 894, distritos escalados, spawn e ringFinal no Parque', () => {
@@ -145,21 +148,20 @@ test('Fase 12.1 spawns: 8 pontos só no Industrial; sala online nasce neles', ()
     '9º humano repete S1 com deslocamento de 3 m');
 });
 
-test('Fase 12.1 trem: rota do novo spawn, salto seguro 365 m, portal em nenhum mundo', () => {
+test('Fase 12.1 trem: rota do novo spawn, desembarque na parada ≤365 m, portal em nenhum mundo', () => {
   assert.equal(SCENARIOS.BARBURHEN.zuIngress.mode, 'train', 'Barburhen é trem (PR #473)');
   for (const id of ['CIGKV', 'Barburhen', 'Priadus']) {
     assert.equal(resolveScenario(id).zuIngress.mode, 'train', `${id}: trem`);
   }
-  for (const id of ['Ckesalth', 'Arukheea']) {
-    assert.equal(resolveScenario(id).zuIngress.mode, 'convoy', `${id}: comboio`);
-  }
+  assert.equal(resolveScenario('Ckesalth').zuIngress.mode, 'convoy', 'Ckesalth: comboio');
+  assert.equal(resolveScenario('Arukheea').zuIngress.mode, 'landing', 'Arukheea: desembarque naval');
   for (let i = 0; i < 10; i++) {
     const sim = new KhaaosSim3D({ seed: `f121-${i}`, botCount: 0, scenarioId: 'Barburhen' });
     assert.equal(sim.jumpSafeRadius, 365, 'raio seguro = anel 380 − 15');
     assert.equal(sim.ring.radius, 380, 'anel inicial da sim = 380');
     sim.start('rush');
     for (let k = 0; k < 9 / DT; k++) sim.step({ ...DEFAULT_INPUT }, DT);
-    assert.equal(sim.doorJump(), true, `seed f121-${i}: salto em 9 s`);
+    assert.equal(sim.doorJump(), false, 'salto abolido'); step(sim, 8); assert.equal(sim.player.trainOnboard, false, 'desembarque na parada');
     const d = Math.hypot(sim.player.x, sim.player.z);
     assert.ok(d <= 365, `seed f121-${i}: pouso a ${d.toFixed(1)} m do centro (≤365 m)`);
   }

@@ -27,14 +27,17 @@ import { GEAR_LIMITS, GEAR_NAMES, GEAR_ARMOR_BONUS, gearFromArmor, deathBoxConte
 // Fase 30/31/32 — anexos generalizados, skins míticas por arma e raridade dos anexos
 import { attachmentStats, mythicStageFromKills, MYTHIC_STAGE_NAMES, ATTACHMENTS, mythicSkinFor, attachmentRarityFor } from './attachments3d.js';
 import { ZU_TRAIN, COMBAT_UNLOCK_MS, LAST_WAGON_STOP_MS, zuTrainPhase, doorWindowOpen, wagonOfIndex, wagonSeatOfIndex, wagonStopMs, wagonJumpWindowOpen, trainRoute, safeJumpPose, platformSlotPose, seedHashOf, faceCenterYaw, ZU_ACCIDENTS } from '../shared/zuTrain.js'; // Task 53/68 — protocolo oficial de entrada ZU (vagões + salto controlado + escudo)
-import { drawZuEvent, zuCounterplayFor, zuCounterplayWindowOpen, zuEventDamageFor } from '../shared/zuInterior.js'; // Fase 9a — evento aleatório do Zu por ring (sorteio determinístico da seed)
+import { zuCounterplayFor, zuCounterplayWindowOpen, zuEventDamageFor } from '../shared/zuInterior.js'; // Fase 9a — compatibilidade visual/counterplay
+import { createZuOccurrencePlan, eventForZuOccurrence, transitionZuOccurrence } from '../shared/zuOccurrenceOrchestrator.js';
 import { ZU_CONVOY, LAST_TRUCK_STOP_MS, truckOfIndex, truckSeatOfIndex, truckStopMs, truckJumpWindowOpen, convoyDoorWindowOpen, safeConvoyJumpPose, convoySlotPose, convoyEventOf, ZU_CONVOY_ACCIDENTS } from '../shared/zuConvoy.js'; // Comboio de caminhões de guerra do Zu (Ckesalth/Arukheea) — mesmo protocolo do trem, outro veículo
+import { ZU_LANDING, landingRoute, LAST_CRAFT_STOP_MS, craftOfIndex, craftSeatOfIndex, craftStopMs, craftJumpWindowOpen, landingDoorWindowOpen, safeLandingJumpPose, landingSlotPose, ZU_LANDING_ACCIDENTS } from '../shared/zuLanding.js'; // Desembarque naval do Zu (Arukheea) — 10 lanchas × 10, rampa de proa
 import { ZU_ARMORY, armoryLootInstances, armoryActivate } from '../shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL na chegada
-import { scheduleFor, phaseStateAt, centerDrift, linearScaleFor, arenaRingStartFor } from './safeZone.js';
-import { createExtractionState, extractionTrigger, stepExtraction, inField } from './extraction3d.js'; // Extração por drones (Lucas 2026-12-18) // Fase 61 — zona segura no cânon de cada mundo; Fase 12 — escala do mundo
+import { scheduleFor, phaseStateAt, centerDrift, linearScaleFor, arenaRingStartFor, advanceRingElapsed, ringPaceForAlive } from './safeZone.js';
+import { createExtractionState, extractionTrigger, stepExtraction, inField, extractionOutcomeFor } from './extraction3d.js'; // Extração por drones (Lucas 2026-12-18) // Fase 61 — zona segura no cânon de cada mundo; Fase 12 — escala do mundo
 import { attachmentsForDrop } from '../shared/weapons.js';
 import { tickHunger, eatFood, pickupFood, hungerEffects, HUNGER, SAFE_PACK } from './hunger3d.js';
 import { tickThirst, drinkWater, pickupWater, thirstEffects, THIRST } from './thirst3d.js';
+import { vitalsDrainPerSecond, vitalsStabilized, thirstBlocksSprint, hungerRecoveryMul, packbagVitalsSelect } from './vitalsProtocol3d.js'; // Protocolo Sede/Fome por mundo (Lucas 2026-12-28)
 // Fauna de gameplay (dedo-duro/predador/presa): SSOT pura compartilhada com
 // a sala online (room3d) — spawn/cérebro/estímulos/caça idênticos nos dois.
 import {
@@ -43,18 +46,19 @@ import {
   actorFaunaProfile, faunaDangers, faunaAttractors,
 } from './faunaGameplay3d.js';
 import { floraCoverSpots, floraCoverIndex } from './naturePlan.js'; // flora funcional: cobertura do prefixo Low
+import { PACKBAG_MEDICINE, PACKBAG_STARTING_AMMO, PACKBAG_ENERGETICO_RECOVERY, packbagGearLevelForRing, packbagMedicineHeal, packbagOccupiesSpace, packbagIsDefense, packbagDefensePoints, packbagDefenseNormalize, packbagDefenseChoose, packbagDefenseNextLevel, packbagDefenseOwnedMax, packbagDefenseTotal, packbagDefenseEffectiveGear, PACKBAG_MINE, normalizeLootPersist } from './packbagRules3d.js';
 // Sistema de combate (design aprovado): envelopes por arma, zonas ×2,5/×1/×0,7
 // e colete % só no corpo — SSOT pura em combat3d.js, consumida aqui (offline),
 // pela sala online (room3d.js) e pelo áudio (audibleRange).
 import {
   COMBAT_ENVELOPES, ZONE_MULT, VEST_REDUCTION, HEADSHOT_MULT,
-  vestReductionFor, applyVest, bulletDamageFor, audibleRangeFor,
+  vestReductionFor, helmetReductionFor, applyVest, applyGearProtection, soakDefense, bulletDamageFor, audibleRangeFor,
 } from './combat3d.js';
-export { COMBAT_ENVELOPES, ZONE_MULT, VEST_REDUCTION, HEADSHOT_MULT, vestReductionFor, applyVest, audibleRangeFor };
+export { COMBAT_ENVELOPES, ZONE_MULT, VEST_REDUCTION, HEADSHOT_MULT, vestReductionFor, helmetReductionFor, applyVest, applyGearProtection, soakDefense, audibleRangeFor };
 
 export const WORLD = { size: 400, ring: { x: 0, z: 0, radius: 170 }, gravity: -22, jumpVel: 7.4 }; // Fase 12 — defaults da escala 1×; por mundo: layout.size (clamp) e arenaRingStartFor (anel inicial)
 export const PLAYER_R = 0.45, PLAYER_H = 1.8, HEAD_Y = 1.5, LIMBS_Y = 0.75; // zonas: cabeça >1,5 · corpo 0,75–1,5 · membros <0,75
-export const MATCH_TIME = 600, PULSE_INTERVAL = 45;
+export const MATCH_TIME = 420, PULSE_INTERVAL = 45;
 // MATCH_TIME permanece como default legado de W1–W4; sim3d e salas resolvem
 // explicitamente a duração do cenário. PULSE_INTERVAL é legado sem uso.
 export const BOT_SIGHT_3D = 85; // alcance de visão da IA (m) — sim offline (igual ao da sala online)
@@ -89,6 +93,12 @@ export const DROP_SKY_GRAVITY = -34;   // gravidade da queda livre
 export const DROP_SKY_MAX_FALL = -52;  // terminal velocity da queda livre
 export const DROP_CHUTE_GRAVITY = -6.5;// gravidade com paraquedas aberto
 export const DROP_CHUTE_MAX_FALL = -9; // terminal velocity com paraquedas
+// Salto de porta do transporte (Lucas, 2026-12-27/29): NUNCA paraquedas.
+// Fase 'door' é queda curta da porta/rampa (5,5 m) com gravidade do
+// mundo, sem dossel — o render só desenha paraquedas na fase 'chute'
+// (infiltração aérea legada). Escudo de 15 s segue no salto/desembarque.
+export const DROP_DOOR_GRAVITY = -22; // gravidade do mundo na queda de porta
+export const DROP_DOOR_MAX_FALL = -16; // terminal da queda curta de porta
 export const DROP_SPEED_MULT = 2.6;    // deriva horizontal no ar (× velocidade base)
 
 // ---- Fase 4 — Arremessáveis táticos (granada FRAG + Gloo Wall) ----
@@ -110,6 +120,11 @@ export const GLOO = {
   forward: 2.2,         // distância à frente do jogador
   cap: 2,               // máximo carregado
 };
+// Mina terrestre da Packbag (Lucas 2026-12-28: "mina estático" — ocupava
+// espaço e não fazia nada). Ocupa espaço, número limitado (inventory.mine);
+// toque arma no chão à frente, arma em armSeconds e detona por proximidade
+// de inimigo pelo MESMO caminho de explosão da granada (#detonate).
+export { PACKBAG_MINE }; // SSOT em packbagRules3d.js
 
 // Fase 32 — ECONOMIA DE SOBREVIVÊNCIA dos bots: MESMOS números em sim offline,
 // MatchRoom3D e testes. Bots eram 'ocos': a F25 fazia a patrulha mirar pontos
@@ -180,7 +195,7 @@ for (const [id, w] of Object.entries(WEAPONS)) {
 export function bulletDamage(weaponId, distance, zone = 'body', opts = {}) {
   return bulletDamageFor(WEAPONS3D[weaponId], distance, zone, opts);
 }
-export const AMMO_CAP = { '9MM': 120, '5.56': 150, '7.62': 120, '.338': 25, CELL: 60, SHELL: 32 }; // F28: 7.62 (AR-47) · F36: SHELL (SG-12)
+export const AMMO_CAP = { '9MM': 120, '5.56': 150, '7.62': 120, '.338': 25, CELL: 60, SHELL: 100 }; // F28: 7.62 (AR-47) · F36: SHELL (SG-12)
 
 // Rastejar voluntário (deitado): fração da velocidade base. Abaixo do
 // agachado (0.58) e do rastejo DBNO (0.42 é nocaute; aqui o corpo está
@@ -707,7 +722,8 @@ export function stepActorMovement(a, input, dt, world) {
     }
   }
   const hasMove = Math.abs(input.dx) + Math.abs(input.dy) > 0.01;
-  const sprintIntent = !!(input.sprint && !input.ads && hasMove);
+  // Protocolo Lucas 2026-12-28: sede em 50% ou abaixo impede correr.
+  const sprintIntent = !!(input.sprint && !input.ads && hasMove) && !thirstBlocksSprint(a.thirst);
   const stamH = Number.isFinite(a.hunger) ? hungerEffects(a.hunger).staminaRegenMul : 1;
   const stamT = Number.isFinite(a.thirst) ? thirstEffects(a.thirst).staminaRegenMul : 1;
   const stamRegenMul = Math.min(stamH, stamT);
@@ -825,8 +841,8 @@ export function stepActorMovement(a, input, dt, world) {
   // vertical: fase de queda própria (Fase 4) OU salto normal
   if (a.dropPhase) {
     const phase = a.dropPhase;
-    const g = phase === 'sky' ? DROP_SKY_GRAVITY : DROP_CHUTE_GRAVITY;
-    const cap = phase === 'sky' ? DROP_SKY_MAX_FALL : DROP_CHUTE_MAX_FALL;
+    const g = phase === 'sky' ? DROP_SKY_GRAVITY : phase === 'door' ? DROP_DOOR_GRAVITY : DROP_CHUTE_GRAVITY;
+    const cap = phase === 'sky' ? DROP_SKY_MAX_FALL : phase === 'door' ? DROP_DOOR_MAX_FALL : DROP_CHUTE_MAX_FALL;
     if (a.vy > cap) a.vy = Math.max(cap, a.vy + g * dt); else a.vy = cap;
     const prevY = a.y;
     a.y += a.vy * dt;
@@ -1148,7 +1164,7 @@ export class KhaaosSim3D {
     // Fase 9a — EVENTO ALEATÓRIO DO ZU por ring: sorteado no start() a partir
     // da seed (drawZuEvent — determinístico); warn/fired idempotentes; dotT =
     // segundos restantes do DoT do incêndio (só a bordo).
-    this.zuEvent = null; this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
+    this.zuEvent = null; this.zuOccurrencePlan = null; this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
     this.combatLockedUntil = 0; this.combatUnlockedAnnounced = false;
     this.spawnProtectT = 0; // Reteste 08-12 — janela de proteção de spawn (s de jogo desde o desbloqueio)
     this.airdrop = !!airdrop; // Compatibilidade explícita; ingresso aéreo legado desativado por padrão.
@@ -1179,7 +1195,7 @@ export class KhaaosSim3D {
       this.officerMeta = { deploySeconds: 5 * 60, elapsed: 0 };
     }
     this.bullets = []; this.nextBulletId = 1;
-    this.grenades = []; this.walls = []; this.nextThrowableId = 1; // Fase 4
+    this.grenades = []; this.walls = []; this.mines = []; this.nextThrowableId = 1; // Fase 4 + mina Packbag
     // Fase 25 — folhas de porta (estado autoritativo): todas FECHADAS e íntegras
     this.doors = (this.world.doors ?? []).map((d) => ({ ...d, open: false, destroyed: false, hp: doorHpFor(d.kind), cooldown: 0 }));
     // Fase 26 — painéis de vidro (estado autoritativo): todos ÍNTEGROS
@@ -1231,7 +1247,8 @@ export class KhaaosSim3D {
       life: 100, armor: 35, xp: 0, krc: 250, kills: 0, speed: 5.2, weapon: 'g19', weaponSkin: null,
       // Combate: nasce de colete L1 (−25% corpo) — os 35 de armor são a
       // durabilidade VD do colete (feedback/reparo), não pool de soak.
-      gear: { vest: 1, helmet: 0, pack: 0 }, // Fase 28 — níveis visíveis de capacete/colete/mochila
+      gear: { vest: 1, helmet: 1, pack: 0 }, // Lucas: colete/capacete nível 1, 25% cada um
+      defenseEquipped: { colete: true, capacete: true }, defenseMax: 50, // defesa antes da vitalidade (Lucas 2026-12-28)
       knocked: false, knockT: 0, reviveProgress: 0, downedCount: 0, lastReviveTick: -1, squad: null,
       operativeId: 'OP_MALE_VANGUARD',
       temporaryArmor: 0,
@@ -1241,8 +1258,9 @@ export class KhaaosSim3D {
       // Fase 32 — raridade por anexo (gasto→dourado) viaja em paralelo
       weaponAttachments: [], attachmentRarities: [], attachmentBag: [], attachmentBagRarities: [],
       mythicKills: 0, mythicStage: 0, attachStats: attachmentStats([]),
-      inventory: { metal: 0, wood: 0, components: 0, medkit: 1, food: 2, water: 2, fuel: 0, frag: 1, gloo: 1, ammo: { '9MM': 45 } },
-      slots: { 1: 'g19', 3: 'faca' }, activeSlot: 1, extracted: 0, zexChannel: null, interactLatch: false, alive: true, onGround: true, moving: false, sprinting: false, ads: false,
+      inventory: { metal: 0, wood: 0, components: 0, medkit: 1, bandage: 1, adrenaline: 1, energy: 0, mine: 0, food: 2, water: 2, fuel: 0, frag: 1, gloo: 1, ammo: { ...PACKBAG_STARTING_AMMO } }, gasMaskEquipped: false,
+      slots: { 1: 'g19', 3: 'faca', 5: 'kravmaga' }, activeSlot: 1, extracted: 0, zexChannel: null, interactLatch: false, alive: true, onGround: true, moving: false, sprinting: false, ads: false,
+      packbagSelected: [], // cantil+ração selecionados juntos na Packbag (Lucas 2026-12-29)
       stamina: 100, crouching: false, prone: false, sliding: false, slideT: 0,      dropPhase: null, dropTarget: null,
       // Vitalidade — fome + sede (parity UKhaaosVitalityComponent)
       hunger: HUNGER.MAX, hungerTier: 'ok', eatCd: 0,
@@ -1416,6 +1434,7 @@ export class KhaaosSim3D {
   }
 
   #damageGameAnimal(animal, dmg, ownerId) {
+    if (ownerId && this.#combatLocked()) return; // protocolo 15 s: sem ataque
     const owner = ownerId === 'player' ? this.player
       : this.bots.find((b) => b.id === ownerId) ?? null;
     const { events, meat } = damageGameAnimal(
@@ -1435,8 +1454,9 @@ export class KhaaosSim3D {
     p.armor = entry === 'belt' ? 60 : 18;
     // Combate: kit de entrada = colete (belt L2 −40% corpo / rush L1 −25%);
     // nunca rebaixa um colete já equipado (insígnia OCE nasce L2).
-    p.gear = p.gear ?? { vest: 0, helmet: 0, pack: 0 };
+    p.gear = p.gear ?? { vest: 1, helmet: 1, pack: 0 };
     p.gear.vest = Math.max(p.gear.vest ?? 0, entry === 'belt' ? 2 : 1);
+    p.gear.helmet = Math.max(p.gear.helmet ?? 0, 1); // nível 1 protege 25% na cabeça
     p.speed = entry === 'belt' ? 5.2 : 6.1;
     // Zu de entrada: os operativos já estão no spawn autoritativo de solo.
     // O relógio compartilhado serve apenas para a apresentação do portal.
@@ -1476,7 +1496,8 @@ export class KhaaosSim3D {
         this.lastWagonArrived = -1;
         // Fase 9a — sorteio do EVENTO DO ZU deste ring (seed determinística —
         // cliente e autoridade chegam ao MESMO evento sem trocar mensagem).
-        this.zuEvent = drawZuEvent(this.seed);
+        this.zuOccurrencePlan = createZuOccurrencePlan({ seed: this.seed, worldId: this.scenario.id, vehicle: 'train', arrivalAtMs: ZU_TRAIN.ARRIVAL_MS });
+        this.zuEvent = eventForZuOccurrence(this.zuOccurrencePlan);
         this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
       } else if (this.zuIngress.mode === 'convoy') {
         // Comboio de caminhões de guerra (Ckesalth/Arukheea): o MESMO
@@ -1503,7 +1524,30 @@ export class KhaaosSim3D {
         this.lastWagonArrived = -1;
         // Fase 9a — evento do ring com os TEXTOS do comboio (mesmo sorteio
         // determinístico do trem — convoyEventOf só troca a encenação).
-        this.zuEvent = convoyEventOf(this.seed);
+        this.zuOccurrencePlan = createZuOccurrencePlan({ seed: this.seed, worldId: this.scenario.id, vehicle: 'truck', arrivalAtMs: ZU_CONVOY.ARRIVAL_MS });
+        this.zuEvent = eventForZuOccurrence(this.zuOccurrencePlan);
+        this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
+      } else if (this.zuIngress.mode === 'landing') {
+        // Desembarque naval (Arukheea): mesmo relógio/evento, frota de
+        // 10 lanchas × 10 em pé de frente pra rampa, duas ondas, encalhe
+        // em leque. `wagon` = índice da lancha (0..9).
+        this.trainT = 0;
+        this.trainRoutePts = landingRoute(this.world.playerSpawn);
+        this.player.trainOnboard = true;
+        for (const b of this.bots) b.trainOnboard = true;
+        this.combatLockedUntil = COMBAT_UNLOCK_MS / 1000;
+        this.player.wagon = craftOfIndex(0);
+        this.player.zuSeat = craftSeatOfIndex(0);
+        this.player.zuShieldT = 0;
+        this.player.zuBelt = false; this.player.zuGasMask = false;
+        for (let i = 0; i < this.bots.length; i++) {
+          this.bots[i].wagon = craftOfIndex(i + 1);
+          this.bots[i].zuSeat = craftSeatOfIndex(i + 1);
+          this.bots[i].zuShieldT = 0;
+        }
+        this.lastWagonArrived = -1;
+        this.zuOccurrencePlan = createZuOccurrencePlan({ seed: this.seed, worldId: this.scenario.id, vehicle: 'landing-craft', arrivalAtMs: ZU_LANDING.ARRIVAL_MS });
+        this.zuEvent = eventForZuOccurrence(this.zuOccurrencePlan);
         this.zuEventWarned = false; this.zuEventFired = false; this.zuEventDotT = 0;
       }
       this.emit('zuIngress', {
@@ -1541,6 +1585,16 @@ export class KhaaosSim3D {
           truckGapMs: ZU_CONVOY.TRUCK_GAP_MS,
           lastTruckStopMs: LAST_TRUCK_STOP_MS,
           // Fase 9a — evento sorteado deste ring (textos do comboio)
+          zuEvent: this.zuEvent,
+        } : {}),
+        // Desembarque naval — contrato das lanchas (10×10, 2 ondas)
+        ...(this.zuIngress.mode === 'landing' ? {
+          doorOpenAtMs: ZU_LANDING.DOOR_OPEN_MS,
+          arrivalAtMs: ZU_LANDING.ARRIVAL_MS,
+          graceS: ZU_LANDING.GRACE_S,
+          combatLockedAfterS: COMBAT_UNLOCK_MS / 1000,
+          craft: ZU_LANDING.CRAFT, craftCapacity: ZU_LANDING.CRAFT_CAPACITY,
+          waves: ZU_LANDING.WAVES, lastCraftStopMs: LAST_CRAFT_STOP_MS,
           zuEvent: this.zuEvent,
         } : {}),
       });
@@ -1639,7 +1693,8 @@ export class KhaaosSim3D {
       // Fase 61 — leitura no cânon: segundos até a PRÓXIMA FASE oficial + raio-alvo dela
       const zNow = phaseStateAt(this.zone, this.zoneElapsed);
       const next = this.zone[Math.min(this.zone.length - 1, (zNow?.index ?? 0) + 1)];
-      const nextIn = next ? Math.max(0, next.startAt - this.zoneElapsed) : 0;
+      const aliveNow = [this.player, ...this.bots].filter((a) => a.alive && !a.extractedOut).length;
+      const nextIn = next ? Math.max(0, next.startAt - this.zoneElapsed) / ringPaceForAlive(this.scenario.id, aliveNow) : 0;
       details.nextPulseSeconds = nextIn;
       details.targetRadius = zNow ? (this.ring.radius > (next?.radius ?? 42) ? (next?.radius ?? this.ring.radius) : this.ring.radius) : this.ring.radius;
     } else if (ability.effect === 'terminalScan') {
@@ -1674,7 +1729,6 @@ export class KhaaosSim3D {
     // Task 53 — relógio de PARTIDA e pulso do Ring só correm com o combate
     // liberado: rota/portas/grace não consomem tempo de jogo (o Ring começa a
     // contar APÓS o desbloqueio — protocolo oficial do ZU).
-    if (!this.#combatLocked() && !this.extraction) this.time = Math.max(0, this.time - dt);
     if (this.trainT !== null) { this.trainT += dt; this.#stepTrainProtocol(dt); }
     this.#stepZuShields(dt); // Task 68 — decaimento do escudo de pouso (15 s)
     // Reteste 08-12 — decaimento da proteção de spawn (30 s após o desbloqueio)
@@ -1688,7 +1742,10 @@ export class KhaaosSim3D {
     // Como o relógio da partida, o schedule só corre com o COMBATE LIBERADO
     // (Task 53 — rota/portas/grace não consomem zona nem pulso do Ring) ---
     if (!this.#combatLocked() && !this.extraction) {
-      this.zoneElapsed += dt;
+      const aliveInField = [this.player, ...this.bots].filter((a) => a.alive && !a.extractedOut).length;
+      this.ring.pace = ringPaceForAlive(this.scenario.id, aliveInField);
+      this.zoneElapsed = advanceRingElapsed(this.scenario.id, this.zoneElapsed, dt, aliveInField);
+      this.time = Math.max(0, this.matchDurationSeconds - this.zoneElapsed);
       const zone = phaseStateAt(this.zone, this.zoneElapsed);
       if (zone) {
         if (zone.index !== this.ring.pulse - 1) {
@@ -1787,8 +1844,9 @@ export class KhaaosSim3D {
     this.#stepThrowables(dt);
     // --- fim de partida → EXTRAÇÃO POR DRONES (Lucas 2026-12-18) ---
     // Relógio zerado OU último sobrevivente NÃO encerram o Rings: abre a
-    // fase de extração no último espaço da Safe Zone do mundo. Só vence
-    // quem o drone retira; quem não extrai na janela fica para trás.
+    // fase de extração no último espaço da Safe Zone do mundo. Primeiros
+    // mundos: resgatado a tempo vence. Arukheea: só os melhores
+    // sobreviventes entre os resgatados vencem (ver extraction3d).
     const aliveAfter = [p, ...this.bots].filter(a => a.alive).length;
     const inFieldAfter = [p, ...this.bots].filter(inField).length;
     if (!this.extraction && !this.over && !this.#combatLocked() && (p.alive || this.spectate)) {
@@ -1804,19 +1862,34 @@ export class KhaaosSim3D {
     }
     if (this.extraction?.active) {
       for (const ev of stepExtraction(this.extraction, [p, ...this.bots], dt)) this.emit(ev.type, ev);
-      if (p.extractedOut && !this.over) {
+      const outcome = extractionOutcomeFor(this.scenario.id, [p, ...this.bots], this.extraction.extractedIds);
+      const playerWon = outcome.winnerIds.includes(p.id);
+      if (p.extractedOut && playerWon && this.extraction.outcomeMode !== 'best_survivors' && !this.over) {
         this.over = true;
-        this.emit('victory', { kills: p.kills, xp: p.xp, krc: p.krc, extracted: true, zone: this.extraction.zone });
+        this.emit('victory', { kills: p.kills, xp: p.xp, krc: p.krc, extracted: true, survived: true, outcomeMode: outcome.mode, zone: this.extraction.zone });
       } else if (this.extraction.resolved && !this.over && (this.spectate || p.alive)) {
         this.over = true;
-        const extracted = [p, ...this.bots].filter((a) => a.extractedOut)
-          .sort((a, b) => b.kills - a.kills);
+        const byId = new Map([p, ...this.bots].map((a) => [a.id, a]));
+        const winners = outcome.winnerIds.map((id) => byId.get(id)).filter(Boolean);
+        if (playerWon) {
+          this.emit('victory', { kills: p.kills, xp: p.xp, krc: p.krc, extracted: true, survived: true, outcomeMode: outcome.mode, zone: this.extraction.zone });
+        }
+        const extractedNames = outcome.survivorIds.map((id) => byId.get(id)?.name).filter(Boolean);
         this.emit('matchEnd', {
-          reason: p.alive && !p.extractedOut ? 'extraction_failed' : 'extraction_complete',
+          // Ninguém resgatado e jogador morto: não é "extração completa"
+          // sem vencedor — é no_survivors (defesa antes da vitalidade,
+          // Lucas 2026-12-28, alongou o TTK e o último pode cair no Ring).
+          reason: extractedNames.length === 0 && !p.alive ? 'no_survivors'
+            : p.alive && !p.extractedOut ? 'extraction_failed' : 'extraction_complete',
           trigger: this.extraction.reason,
-          winner: extracted[0]?.name ?? null,
-          extracted: extracted.map((a) => a.name),
-          placement: p.alive ? extracted.length + 1 : (this.placement ?? aliveAfter + 1),
+          outcomeMode: outcome.mode,
+          survived: !!p.extractedOut,
+          winner: winners[0]?.name ?? null,
+          winners: winners.map((a) => a.name),
+          extracted: extractedNames,
+          placement: playerWon ? outcome.winnerIds.indexOf(p.id) + 1
+            : p.extractedOut ? outcome.winnerIds.length + 1
+              : p.alive ? outcome.survivorIds.length + 1 : (this.placement ?? aliveAfter + 1),
           kills: p.kills, xp: p.xp, krc: p.krc,
         });
       }
@@ -1875,14 +1948,19 @@ export class KhaaosSim3D {
     if (isPlayer && a.alive && !this.#combatLocked()) {
       if ((a.eatCd ?? 0) > 0) a.eatCd = Math.max(0, a.eatCd - dt);
       if ((a.drinkCd ?? 0) > 0) a.drinkCd = Math.max(0, a.drinkCd - dt);
-      const ringR = this.ring?.radius ?? 170;
-      const ringPressure = Math.max(0, Math.min(1, 1 - ringR / 170));
-      const arid = this.scenario?.id === 'Ckesalth';
+      // Protocolo Sede/Fome por mundo (Lucas 2026-12-28): taxa exata de
+      // 25 pontos a cada X minutos do mundo (CIGKV não gasta); cantil/
+      // ração selecionados na Packbag estabilizam o vital correspondente.
+      const worldId = this.scenario?.id;
       const hr = tickHunger(a, dt, {
-        sprinting: a.sprinting, sliding: a.sliding, ringPressure, alive: a.alive,
+        alive: a.alive,
+        drainPerSecond: vitalsDrainPerSecond(worldId, 'hunger'),
+        stabilized: vitalsStabilized(a.packbagSelected, 'hunger'),
       });
       const tr = tickThirst(a, dt, {
-        sprinting: a.sprinting, sliding: a.sliding, ringPressure, arid, alive: a.alive,
+        alive: a.alive,
+        drainPerSecond: vitalsDrainPerSecond(worldId, 'thirst'),
+        stabilized: vitalsStabilized(a.packbagSelected, 'thirst'),
       });
       const vDmg = (hr.vitalityDamage || 0) + (tr.vitalityDamage || 0);
       if (vDmg > 0) this.#hurtPlayer(vDmg, null, hr.vitalityDamage >= tr.vitalityDamage ? 'hunger' : 'thirst');
@@ -1913,8 +1991,8 @@ export class KhaaosSim3D {
       if (!airborne) {
         if (input.reload) this.#tryReload(a);
         if (input.medkit) this.#useMedkit(a);
-        if (input.eat) this.#useFood(a);
-        if (input.drink) this.#useWater(a);
+        if (input.eat) { a.packbagSelected = packbagVitalsSelect(a.packbagSelected, 'racao'); this.#useFood(a); }
+        if (input.drink) { a.packbagSelected = packbagVitalsSelect(a.packbagSelected, 'agua'); this.#useWater(a); }
         if (input.interact) this.#interact(a); else a.interactLatch = false; // Fase 25 — soltou E: rearma
         if (input.throw) this.#throwFrag(a);
         if (input.gloo) this.#deployGloo(a);
@@ -1984,6 +2062,7 @@ export class KhaaosSim3D {
   
   // ---------- arremessáveis táticos (Fase 4) ----------
   #throwFrag(a) {
+    if (this.#combatLocked()) return; // protocolo 15 s: sem arremesso
     if ((a.inventory.frag ?? 0) <= 0 || a.reloadT > 0) return;
     a.inventory.frag--;
     const g = throwFragProjectile(a, this.nextThrowableId++);
@@ -2007,7 +2086,55 @@ export class KhaaosSim3D {
     this.syncPhysicsWorld();
     this.emit('gloo', { owner: a.id, id: wall.id, x: wall.x, z: wall.z, rot: wall.rot });
   }
+  // Mina terrestre (Lucas 2026-12-28): toque planta no chão à frente e
+  // consome inventory.mine. Respeita o protocolo 15 s como a granada
+  // (#throwFrag): sem plantar durante o grace. Sem estoque ou com o teto
+  // de minas plantadas atingido retorna false honesto, sem consumir.
+  #placeMine(a) {
+    if (this.#combatLocked()) return false; // protocolo 15 s: sem ataque
+    if ((a.inventory.mine ?? 0) <= 0) return false;
+    const own = this.mines.filter((m) => m.owner === a.id).length;
+    if (own >= PACKBAG_MINE.maxArmed) return false;
+    const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw);
+    const x = a.x + fx * PACKBAG_MINE.forward, z = a.z + fz * PACKBAG_MINE.forward;
+    const gy = groundHeightAt(this.world, x, z);
+    // assenta no relevo; em piso/estrutura (diferença grande) fica nos pés
+    const y = Math.abs(gy - (a.y ?? 0)) <= 1.5 ? gy : (a.y ?? 0);
+    a.inventory.mine--;
+    const mine = { id: this.nextThrowableId++, x, y, z, owner: a.id, armT: PACKBAG_MINE.armSeconds, armed: false };
+    this.mines.push(mine);
+    this.emit('minePlaced', { id: mine.id, x, y, z, owner: a.id, left: a.inventory.mine, armedCount: own + 1 });
+    return true;
+  }
+  // Gatilho da mina: armada + inimigo (não-dono, fora do próprio esquadrão)
+  // dentro do raio e em altura compatível detona pelo #detonate da granada
+  // — dano defesa-antes-da-vitalidade pelo funil existente. O dono pisar
+  // não dispara; a explosão em si fere quem estiver no raio, como a frag.
+  #stepMines(dt) {
+    if (!this.mines.length) return;
+    const actors = [this.player, ...this.bots];
+    const ownerOf = (id) => actors.find((a) => a.id === id);
+    for (const m of this.mines) {
+      if (!m.armed) {
+        m.armT = Math.max(0, (m.armT ?? 0) - dt);
+        if (m.armT <= 0) m.armed = true;
+        continue; // só dispara a partir do próximo passo, já armada
+      }
+      if (this.#combatLocked()) continue; // protocolo 15 s: sem detonação
+      const owner = ownerOf(m.owner);
+      const foe = actors.some((a) => a.alive && !a.extractedOut && !a.trainOnboard
+        && a.id !== m.owner
+        && !(owner?.squad && a.squad === owner.squad)
+        && Math.abs((a.y ?? 0) - m.y) <= 2
+        && dist2d(a.x, a.z, m.x, m.z) <= PACKBAG_MINE.triggerRadius);
+      if (!foe) continue;
+      m.dead = true;
+      this.#detonate({ x: m.x, y: m.y + 0.15, z: m.z, owner: m.owner, kind: 'mina' });
+    }
+    this.mines = this.mines.filter((m) => !m.dead);
+  }
   #stepThrowables(dt) {
+    this.#stepMines(dt);
     // granadas: física + detonação
     for (const g of this.grenades) {
       stepFragProjectile(g, dt, this.physicsWorld.colliders, this.physicsWorld);
@@ -2083,7 +2210,7 @@ export class KhaaosSim3D {
       const dd = Math.hypot(g.x - cx, g.y - cy, g.z - cz);
       if (dd <= FRAG.radius) this.#damageWindow(pane, FRAG.damage * (1 - dd / FRAG.radius) * 2, g.owner);
     }
-    this.emit('explosion', { x: g.x, y: g.y, z: g.z, owner: g.owner });
+    this.emit('explosion', { x: g.x, y: g.y, z: g.z, owner: g.owner, kind: g.kind ?? 'frag' });
   }
 
   #stepBot(b, dt) {
@@ -2469,9 +2596,11 @@ export class KhaaosSim3D {
     const len = Math.hypot(dx, dy, dz) || 1; return { dx: dx / len, dy: dy / len, dz: dz / len };
   }
   #meleeSwing(a, w) {
+    if (this.#combatLocked()) return false; // protocolo 15 s: sem corpo-a-corpo
     if (a.cooldown > 0) return false;
     a.cooldown = 1 / w.fireRate;
-    const reach = 2.4;
+    this.emit('meleeSwing', { owner: a.id, weapon: a.weapon, x: a.x, y: (a.y ?? 0) + 1.4, z: a.z });
+    const reach = w.range || 2.4;
     let hitFlesh = false;
     for (const b of this.bots) {
       if (!b.alive) continue;
@@ -2794,10 +2923,11 @@ export class KhaaosSim3D {
     // membros sem proteção; capacete não reduz headshot nesta frente —
     // pendência registrada). Ambiental fura o colete. O absorvido desgasta
     // a durabilidade VD (armor) como feedback; proteção é o nível.
-    if (kind === 'body' || kind === 'flesh' || kind === 'melee' || kind === 'explosion') {
-      const v = applyVest(dmg, bot.gear?.vest ?? 0, head ? 'head' : 'body');
-      bot.armor = Math.max(0, (bot.armor ?? 0) - v.absorbed);
-      dmg = v.dmg;
+    if (kind === 'body' || kind === 'flesh' || kind === 'headshot' || kind === 'melee' || kind === 'explosion') {
+      const v = applyGearProtection(dmg, bot.gear ?? {}, head ? 'head' : 'body');
+      const soak = head ? { dmg: v.dmg, defenseLeft: bot.armor ?? 0 } : soakDefense(v.dmg, bot.armor ?? 0); // defesa antes da vitalidade; headshot fura o pool
+      bot.armor = soak.defenseLeft;
+      dmg = soak.dmg;
     }
     bot.life -= dmg;
     if (ownerId) bot.lastHitBy = ownerId;
@@ -2863,10 +2993,11 @@ export class KhaaosSim3D {
     // Combate: colete % só no corpo (bala no corpo/melee/explosão); cabeça,
     // membros, ring e mantos ambientais (ácido/tsunami/esporos/fumaça/Zu)
     // furam o colete — valores ambientais exatos pinados em teste seguem.
-    if (kind === 'body' || kind === 'melee' || kind === 'explosion') {
-      const v = applyVest(dmg, p.gear?.vest ?? 0, 'body');
-      p.armor = Math.max(0, (p.armor ?? 0) - v.absorbed);
-      dmg = v.dmg;
+    if (kind === 'body' || kind === 'headshot' || kind === 'melee' || kind === 'explosion') {
+      const v = applyGearProtection(dmg, packbagDefenseEffectiveGear(p.gear ?? {}, p.defenseLevels ?? null), kind === 'headshot' ? 'head' : 'body');
+      const soak = kind === 'headshot' ? { dmg: v.dmg, defenseLeft: p.armor ?? 0 } : soakDefense(v.dmg, p.armor ?? 0); // defesa antes da vitalidade (Lucas 2026-12-28); headshot fura o pool
+      p.armor = soak.defenseLeft;
+      dmg = soak.dmg;
     }
     // Reteste 09-12 — o assassino só era ancorado no golpe do nocaute
     // (knockActor): quem feria o jogador sem nocautear e depois o ring ou o
@@ -2897,6 +3028,7 @@ export class KhaaosSim3D {
     this.#dropDeathBox(a); // Fase 28 — espólios na posição da morte
     if (a.id === 'player') {
       const placement = [this.player, ...this.bots].filter((x) => x.alive).length + 1;
+      this.placement = placement; // matchEnd (spectate) preserva a posição da eliminação
       this.emit('eliminated', { kills: a.kills, by: a.lastHitBy ?? null, placement });
     } else {
       const killerId = ownerId ?? a.lastHitBy ?? null;
@@ -2987,18 +3119,18 @@ export class KhaaosSim3D {
         by: a.name ?? a.id, target: target.id, targetName: target.name ?? target.id,
         life: target.life, isSelf: target === a, item: 'medkit',
       });
-    } else target.life = Math.min(100, target.life + 30);
+    } else target.life = Math.min(100, target.life + Math.round(packbagMedicineHeal('kit', 100) * hungerRecoveryMul(target.hunger))); // Primeiros Socorros: 100% (50% se fome <= 50%)
     this.emit('medkit', { life: a.life, targetId: target.id, targetLife: target.life, isSelf: target === a });
   }
   /** Consome 1 ration / carne do inventário (input.eat). */
   #useFood(a) {
-    const result = eatFood(a);
+    const result = eatFood(a, { infinite: a.id === 'player' });
     if (!result.ok) return;
     this.emit('eat', { hunger: result.hunger, restored: result.restored, food: a.inventory.food ?? 0 });
   }
   /** Consome 1 cantil / água de Safe Pack (input.drink). */
   #useWater(a) {
-    const result = drinkWater(a);
+    const result = drinkWater(a, { infinite: a.id === 'player' });
     if (!result.ok) return;
     this.emit('drink', { thirst: result.thirst, restored: result.restored, water: a.inventory.water ?? 0 });
   }
@@ -3113,6 +3245,7 @@ export class KhaaosSim3D {
     return true;
   }
   #damageDoor(d, dmg, ownerId) {
+    if (ownerId && this.#combatLocked()) return; // protocolo 15 s
     if (d.destroyed) return;
     d.hp -= dmg;
     if (d.hp <= 0) {
@@ -3124,6 +3257,7 @@ export class KhaaosSim3D {
   // Fase 26 — destruição do painel de vidro (caminho canônico: flipa
   // destroyed, emite windowDown e re-sincroniza o mundo físico)
   #damageWindow(w, dmg, ownerId) {
+    if (ownerId && this.#combatLocked()) return; // protocolo 15 s
     if (w.destroyed) return;
     w.hp -= dmg;
     if (w.hp <= 0) {
@@ -3259,29 +3393,93 @@ export class KhaaosSim3D {
   // Loadout do QG consumido na partida (Lucas fulltime 2026-12-25):
   // PackBack salva vira slots reais ao nascer — pistola 1, arma longa 2,
   // faca do coldre 3, segunda arma longa 4. Consumíveis somam inventário.
-  applyPackbagLoadout(items = []) {
+  applyPackbagLoadout(items = [], opts = {}) {
     const a = this.player; if (!a) return false;
     const map = { pistola: 'g19', rifle: 'm4', escopeta: 'shotgun' };
-    const inv = { kit: 'medkit', bandagem: 'bandage', adrenalina: 'adrenaline', agua: 'water', racao: 'food', energetico: 'energy' };
-    a.slots = { 1: 'g19', 3: 'faca' }; a.packbagGranted = {};
-    // Idempotente: reler a PackBack no startMatch (montada no QG depois
-    // do boot) não duplica consumíveis — desfaz a concessão anterior.
+    const inv = { granada: 'frag', mina: 'mine' }; // só explosivos dos espaços
+    a.slots = { 1: 'g19', 3: 'faca', 5: 'kravmaga' }; a.packbagGranted = {};
     for (const [key, qty] of Object.entries(a.packbagConsumables ?? {})) {
       a.inventory[key] = Math.max(0, (a.inventory[key] || 0) - qty);
     }
     a.packbagConsumables = {};
     let longSlot = 2;
-    for (const entry of Array.isArray(items) ? items.slice(0, 5) : []) {
+    for (const entry of Array.isArray(items) ? items : []) {
+      if (!packbagOccupiesSpace(entry?.id)) continue; // constante não ocupa nem duplica
       const qty = Math.max(1, Math.min(99, Math.floor(Number(entry?.qty) || 1)));
-      if (map[entry?.id] && entry.id !== 'pistola') { a.slots[longSlot] = map[entry.id]; longSlot = 4; }
-      if (inv[entry?.id]) {
+      if (map[entry.id] && entry.id !== 'pistola') { a.slots[longSlot] = map[entry.id]; longSlot = 4; }
+      if (inv[entry.id]) {
         a.inventory[inv[entry.id]] = (a.inventory[inv[entry.id]] || 0) + qty;
         a.packbagConsumables[inv[entry.id]] = (a.packbagConsumables[inv[entry.id]] || 0) + qty;
       }
-      const wid = map[entry?.id]; const w = wid && WEAPONS3D[wid];
-      if (w && w.ammo !== 'none' && !a.packbagGranted[wid]) { a.inventory.ammo[w.ammo] = Math.max(a.inventory.ammo[w.ammo] || 0, w.magazine * 2); a.packbagGranted[wid] = true; }
+      const wid = map[entry.id]; const w = wid && WEAPONS3D[wid];
+      if (w && w.ammo !== 'none') a.packbagGranted[wid] = true;
     }
+    // Constantes (Lucas 2026-12-27): 3 kits de medicamentos iniciais
+    // (Primeiros Socorros 100%, bandagem 50%, adrenalina 25%), energético
+    // como água (infinito, recupera 200), muro 1/Ring, 100 munições de
+    // cada arma nível 1, máscara sempre no coldre e colete/capacete
+    // atualizando a cada Ring sem se perder.
+    for (const med of Object.values(PACKBAG_MEDICINE)) a.inventory[med.inventoryKey] = med.start;
+    a.inventory.gloo = 1;
+    for (const [ammoId, qty] of Object.entries(PACKBAG_STARTING_AMMO)) {
+      a.inventory.ammo[ammoId] = Math.max(a.inventory.ammo[ammoId] || 0, qty);
+    }
+    a.gear = a.gear ?? { vest: 1, helmet: 1, pack: 0 };
+    const ringNumber = opts.ringNumber ?? a.packbagRingNumber ?? 1;
+    a.packbagRingNumber = Math.max(1, Math.floor(Number(ringNumber) || 1));
+    a.gear.vest = packbagGearLevelForRing(a.packbagRingNumber, 'vest', a.gear.vest);
+    a.gear.helmet = packbagGearLevelForRing(a.packbagRingNumber, 'helmet', a.gear.helmet);
+    // Um nível por tipo, não acumulativo (Lucas 2026-12-28): a escolha
+    // existente é preservada (presa ao possuído); sem escolha, colete e
+    // capacete equipam no nível máximo possuído.
+    a.defenseLevels = packbagDefenseNormalize(
+      a.defenseLevels ?? a.defenseEquipped ?? { colete: true, capacete: true }, a.gear);
+    a.defenseEquipped = Object.fromEntries(
+      Object.entries(a.defenseLevels).map(([id, lv]) => [id, !!lv]));
+    a.defenseMax = packbagDefenseTotal(a.defenseLevels, a.gear);
+    a.armor = Math.max(a.armor ?? 0, Math.min(a.defenseMax, 35));
+    a.gasMaskEquipped = !!a.gasMaskEquipped;
     a.activeSlot = 1; a.weapon = 'g19'; a.ammoMag = WEAPONS3D.g19.magazine;
+    // Pilhagem persistente (Lucas, 2026-12-29): tudo que foi pilhado
+    // continua com o jogador até o GAME OVER — restaura por cima do
+    // loadout do QG com valores absolutos (sem duplicar consumível),
+    // inclusive arma fora do Arsenal, munição restante e gear pilhado.
+    const loot = normalizeLootPersist(opts.loot);
+    if (loot) {
+      for (const [slot, weaponId] of Object.entries(loot.slots)) {
+        if (WEAPONS3D[weaponId]) a.slots[slot] = weaponId;
+      }
+      a.slots[3] = 'faca'; a.slots[5] = 'kravmaga'; // coldre/nata nunca somem
+      for (const [key, qty] of Object.entries(loot.inventory)) {
+        if (key !== 'ammo') a.inventory[key] = qty;
+      }
+      for (const [ammoId, qty] of Object.entries(loot.inventory.ammo)) {
+        a.inventory.ammo[ammoId] = qty;
+      }
+      a.packbagConsumables = {}; // absoluto já inclui o QG: reaplicar não subtrai
+      a.gear.vest = Math.max(a.gear.vest, loot.gear.vest);
+      a.gear.helmet = Math.max(a.gear.helmet, loot.gear.helmet);
+      a.gear.pack = Math.max(a.gear.pack ?? 0, loot.gear.pack);
+      a.defenseLevels = packbagDefenseNormalize(loot.defenseLevels, a.gear);
+      a.defenseEquipped = Object.fromEntries(
+        Object.entries(a.defenseLevels).map(([id, lv]) => [id, !!lv]));
+      a.defenseMax = packbagDefenseTotal(a.defenseLevels, a.gear);
+      a.armor = Math.min(a.defenseMax, loot.armor);
+      a.weaponAttachments = [...loot.weaponAttachments];
+      a.attachmentRarities = [...loot.attachmentRarities];
+      a.attachmentBag = [...loot.attachmentBag];
+      a.attachmentBagRarities = [...loot.attachmentBagRarities];
+      a.weaponSkin = loot.weaponSkin;
+      a.mythicKills = loot.mythicKills; a.mythicStage = loot.mythicStage;
+      a.gasMaskEquipped = loot.gasMaskEquipped; a.zuGasMask = loot.gasMaskEquipped;
+      for (const weaponId of Object.values(a.slots)) a.packbagGranted[weaponId] = true;
+      a.activeSlot = a.slots[loot.activeSlot] ? loot.activeSlot : 1;
+      a.weapon = a.slots[a.activeSlot];
+      const w = WEAPONS3D[a.weapon];
+      a.ammoMag = w && w.ammo !== 'none'
+        ? Math.min(this.#magCap(a, w), loot.ammoMag) : 0;
+      this.#recalcAttachStats(a);
+    }
     return { ...a.slots };
   }
   equipWeapon(weaponId) {
@@ -3291,10 +3489,10 @@ export class KhaaosSim3D {
     if (a.weapon === weaponId) return true;
     a.packbagGranted ??= {};
     if (w.ammo !== 'none' && !a.packbagGranted[weaponId] && !(a.inventory.ammo[w.ammo] > 0)) {
-      a.inventory.ammo[w.ammo] = w.magazine * 2;
+      a.inventory.ammo[w.ammo] = Math.max(a.inventory.ammo[w.ammo] || 0, 100); // 100 por arma nível 1
       a.packbagGranted[weaponId] = true;
     }
-    let slot = [1, 2, 3, 4].find((s) => a.slots[s] === weaponId);
+    let slot = [1, 2, 3, 4, 5].find((s) => a.slots[s] === weaponId);
     if (!slot) slot = [2, 4, 1].find((s) => !a.slots[s]);
     if (!slot) { slot = a.activeSlot === 1 ? 2 : 1; }
     a.slots[slot] = weaponId;
@@ -3329,6 +3527,82 @@ export class KhaaosSim3D {
     a.reloadT = 0;
     this.emit('weaponSwitch', { weapon: a.weapon });
     return true;
+  }
+
+  // Toque num consumível da Packbag usa o item de verdade (Lucas
+  // 2026-12-27): figura sem ação é enfeite. Retorna false sem consumir
+  // quando não há estoque ou o efeito não se aplica agora.
+  usePackbagItem(itemId) {
+    const a = this.player;
+    if (!a?.alive) return false;
+    const before = { ...a.inventory };
+    if (packbagIsDefense(itemId)) {
+      // Defesa equipa TODAS ao mesmo tempo (Lucas 2026-12-28): toque
+      // equipa/retira a peça; equipar soma defesa (VD), retirar subtrai.
+      // Um por tipo, não acumulativo: o toque escolhe o próximo nível
+      // possuído (máx -> ... -> 1 -> retirado), substituindo o anterior.
+      a.defenseLevels = packbagDefenseNormalize(
+        a.defenseLevels ?? a.defenseEquipped ?? { colete: true, capacete: true }, a.gear);
+      const next = packbagDefenseNextLevel(
+        a.defenseLevels[itemId], packbagDefenseOwnedMax(itemId, a.gear));
+      const oldMax = a.defenseMax ?? packbagDefenseTotal(a.defenseLevels, a.gear);
+      a.defenseLevels = packbagDefenseChoose(a.defenseLevels, itemId, next, a.gear);
+      a.defenseEquipped = Object.fromEntries(
+        Object.entries(a.defenseLevels).map(([id, lv]) => [id, !!lv]));
+      a.defenseMax = packbagDefenseTotal(a.defenseLevels, a.gear);
+      a.armor = Math.max(0, Math.min(a.defenseMax, (a.armor ?? 0) + (a.defenseMax - oldMax)));
+      this.emit('packbagUse', { item: itemId, equipped: !!next, level: next, defense: a.armor, defenseMax: a.defenseMax });
+      return true;
+    }
+    if (itemId === 'mascara-gas') {
+      a.gasMaskEquipped = !a.gasMaskEquipped; a.zuGasMask = a.gasMaskEquipped;
+      this.emit('packbagUse', { item: itemId, equipped: a.gasMaskEquipped });
+      return true;
+    }
+    if (itemId === 'granada') { const beforeFrag = a.inventory.frag ?? 0; this.#throwFrag(a); return (a.inventory.frag ?? 0) < beforeFrag; }
+    if (itemId === 'gloo') { const beforeGloo = a.inventory.gloo ?? 0; this.#deployGloo(a); return (a.inventory.gloo ?? 0) < beforeGloo; }
+    if (itemId === 'mina') return this.#placeMine(a);
+    if (itemId === 'agua' || itemId === 'racao') {
+      // Cantil/ração SELECIONÁVEIS (Lucas 2026-12-28: "estáticos e não
+      // selecionados"): o toque seleciona de verdade (borda no HUD) e usa
+      // — restaura sede/fome abaixo do teto; cheio, continua selecionado
+      // com feedback (selected/full) em vez de toque morto. Infinitos no
+      // coldre: nada é consumido do inventário.
+      a.packbagSelected = packbagVitalsSelect(a.packbagSelected, itemId);
+      const isWater = itemId === 'agua';
+      const cur = isWater ? a.thirst : a.hunger;
+      const max = isWater ? THIRST.MAX : HUNGER.MAX;
+      const full = !(cur < max);
+      let restored = 0;
+      if (!full) {
+        if (isWater) this.#useWater(a); else this.#useFood(a);
+        restored = Math.max(0, (isWater ? a.thirst : a.hunger) - cur);
+      }
+      this.emit('packbagUse', { item: itemId, selected: true, full, restored, hunger: a.hunger, thirst: a.thirst });
+      return true;
+    }
+    if (itemId === 'kit') this.#useMedkit(a);
+    else if (itemId === 'bandagem') {
+      if ((a.inventory.bandage ?? 0) <= 0 || a.life >= 100) return false;
+      a.inventory.bandage--; a.life = Math.min(100, a.life + Math.round(packbagMedicineHeal('bandagem', 100) * hungerRecoveryMul(a.hunger))); // 50% (25% se fome <= 50%)
+      this.emit('packbagUse', { item: itemId, life: a.life, left: a.inventory.bandage });
+      return true;
+    } else if (itemId === 'adrenalina') {
+      // Kit de medicamentos: recupera 25% da Vitallity, número limitado.
+      if ((a.inventory.adrenaline ?? 0) <= 0 || a.life >= 100) return false;
+      a.inventory.adrenaline--; a.life = Math.min(100, a.life + Math.round(packbagMedicineHeal('adrenalina', 100) * hungerRecoveryMul(a.hunger))); // 25% (metade se fome <= 50%)
+      this.emit('packbagUse', { item: itemId, life: a.life, left: a.inventory.adrenaline });
+      return true;
+    } else if (itemId === 'energetico') {
+      // Como água: constante/infinito, recupera 200 de fôlego até o teto.
+      if ((a.stamina ?? 100) >= 100) return false;
+      a.stamina = Math.min(100, (a.stamina ?? 0) + PACKBAG_ENERGETICO_RECOVERY);
+      this.emit('packbagUse', { item: itemId, stamina: a.stamina, recovered: PACKBAG_ENERGETICO_RECOVERY });
+      return true;
+    } else return false;
+    const used = Object.keys(before).some((k) => typeof before[k] === 'number' && a.inventory[k] < before[k]);
+    if (used) this.emit('packbagUse', { item: itemId, life: a.life });
+    return used;
   }
 
   // ---------- Fase 30/31 — anexos: helpers de estado ----------
@@ -3408,32 +3682,14 @@ export class KhaaosSim3D {
     return true;
   }
 
+  // Lucas, 2026-12-29 23:40 BRT (print G100: arcos de paraquedas + HUD
+  // "ESPAÇO = SALTO CONTROLADO"): salto controlado ABOLIDO em todos os
+  // mundos. Ninguém sai do transporte em movimento — jogador e bots ficam
+  // a bordo até a parada do próprio veículo, desembarcam pela porta/rampa
+  // (#stepTrainProtocol) e recebem os 15 s protegidos. API mantida como
+  // recusa explícita para cliente/servidor/testes legados.
   doorJump() {
-    const p = this.player;
-    if (!this.started || this.over || !p.alive || !p.trainOnboard) return false;
-    const convoy = this.zuIngress.mode === 'convoy';
-    if (this.trainT === null) return false;
-    if (convoy) {
-      if (!convoyDoorWindowOpen(this.trainT * 1000)) return false;
-      if (!truckJumpWindowOpen(this.trainT * 1000, p.wagon ?? 0)) return false; // caminhão parou → desembarque obrigatório
-    } else {
-      if (!doorWindowOpen(this.trainT * 1000)) return false;
-      if (!wagonJumpWindowOpen(this.trainT * 1000, p.wagon ?? 0)) return false; // vagão parou → desembarque obrigatório
-    }
-    const pose = convoy
-      ? safeConvoyJumpPose(this.trainT * 1000, this.trainRoutePts, p.wagon ?? 0, this.jumpSafeRadius)
-      : safeJumpPose(this.trainT * 1000, this.trainRoutePts, p.wagon ?? 0, this.jumpSafeRadius);
-    p.x = pose.x; p.z = pose.z; p.y = pose.y; p.yaw = pose.yaw; p.pitch = 0;
-    p.vy = 0; p.onGround = false; p.dropPhase = 'chute'; // pouso canônico da Fase 4
-    p.trainOnboard = false;
-    p.zuShieldT = ZU_TRAIN.GRACE_S; // Task 68 — escudo de pouso (15 s para adentrar a zona)
-    // Reteste 09-12 — quem salta de porta depois do desbloqueio (31 s) já
-    // não ganha a proteção global: rearma aqui, como no desembarque.
-    this.spawnProtectT = SPAWN_PROTECTION.seconds;
-    const prevented = convoy ? ZU_CONVOY_ACCIDENTS : ZU_ACCIDENTS;
-    this.emit('doorJump', { x: p.x, z: p.z, y: p.y, wagon: p.wagon ?? 0, early: true, shieldS: ZU_TRAIN.GRACE_S, prevented });
-    this.emit('zuEarlyJump', { id: p.id, wagon: p.wagon ?? 0, shieldS: ZU_TRAIN.GRACE_S, prevented });
-    return true;
+    return false;
   }
 
   // Task 68 — decaimento do ESCUDO DE POUSO (15 s): conta em tempo de partida
@@ -3454,15 +3710,17 @@ export class KhaaosSim3D {
     // pose, grade, escalonagem, recibo) — a autoridade offline e a online
     // chegam ao MESMO desembarque sem trocar mensagem.
     const convoy = this.zuIngress.mode === 'convoy';
-    const vehicleCount = convoy ? ZU_CONVOY.TRUCKS : ZU_TRAIN.WAGONS;
-    const vehicleStopMs = (w) => (convoy ? truckStopMs(w) : wagonStopMs(w));
-    const prevented = convoy ? ZU_CONVOY_ACCIDENTS : ZU_ACCIDENTS;
+    const landing = this.zuIngress.mode === 'landing';
+    const vehicleCount = landing ? ZU_LANDING.CRAFT : convoy ? ZU_CONVOY.TRUCKS : ZU_TRAIN.WAGONS;
+    const vehicleStopMs = (w) => (landing ? craftStopMs(w) : convoy ? truckStopMs(w) : wagonStopMs(w));
+    const prevented = landing ? ZU_LANDING_ACCIDENTS : convoy ? ZU_CONVOY_ACCIDENTS : ZU_ACCIDENTS;
     // Fase 9a — EVENTO ALEATÓRIO DO ZU (sorteio por ring, seed determinística):
     // aviso 1,2 s antes, disparo no atMs, dano LEVE (≤10 VL no total) só a
     // quem está A BORDO; quem saltou antes escapa (counterplay). Nunca mata
     // sozinho (100 VL de partida), nunca trava portas/salto/desembarque/
     // combate — o jogador joga normalmente depois do evento. Idempotente.
     const ev = this.zuEvent;
+    if (this.zuOccurrencePlan) this.zuOccurrencePlan = transitionZuOccurrence(this.zuOccurrencePlan, elapsedMs);
     if (ev) {
       if (!this.zuEventWarned && elapsedMs >= ev.warnAtMs) {
         this.zuEventWarned = true;
@@ -3489,26 +3747,8 @@ export class KhaaosSim3D {
         }
       }
     }
-    const windowOpen = convoy ? convoyDoorWindowOpen(elapsedMs) : doorWindowOpen(elapsedMs);
-    if (windowOpen) {
-      for (let i = 0; i < this.bots.length; i++) {
-        const b = this.bots[i];
-        if (!b.alive || !b.trainOnboard || (i % 3) !== 0) continue;
-        const jumpAt = ZU_TRAIN.DOOR_OPEN_MS + ((i * 431) % 2400);
-        const ownWindowOpen = convoy ? truckJumpWindowOpen(elapsedMs, b.wagon ?? 0) : wagonJumpWindowOpen(elapsedMs, b.wagon ?? 0);
-        if (elapsedMs >= jumpAt && ownWindowOpen) {
-          const pose = convoy
-            ? safeConvoyJumpPose(elapsedMs, this.trainRoutePts, b.wagon ?? 0, this.jumpSafeRadius)
-            : safeJumpPose(elapsedMs, this.trainRoutePts, b.wagon ?? 0, this.jumpSafeRadius);
-          b.x = pose.x; b.z = pose.z; b.y = pose.y; b.yaw = pose.yaw;
-          b.vy = 0; b.onGround = false; b.dropPhase = 'chute';
-          b.trainOnboard = false;
-          b.zuShieldT = ZU_TRAIN.GRACE_S; // Task 68 — escudo de pouso do salto controlado
-          b.dropTarget = { x: pose.x + Math.cos(b.yaw) * 6, z: pose.z + Math.sin(b.yaw) * 6 };
-          this.emit('botDoorJump', { id: b.id, x: b.x, z: b.z, wagon: b.wagon ?? 0, early: true, prevented });
-        }
-      }
-    }
+    // Sem salto antecipado (Lucas, 2026-12-29): bots também só desembarcam
+    // na parada do próprio veículo, pela porta/rampa.
     // Task 68 — vagões/caminhões chegam a cada 5 s: quem estiver a bordo do
     // veículo w é OBRIGADO a desembarcar (slots determinísticos — 100
     // operativos pousam sem sobreposição) e recebe o escudo de pouso (15 s).
@@ -3520,11 +3760,14 @@ export class KhaaosSim3D {
         // rota (PLATFORM_BOT_CLEARANCE_M); o jogador fica no slot canônico.
         // Antes, o bot mais próximo pousava a 1,8–3 m do jogador e o nocaute
         // chegava em 39–46 s ao vivo, muitas vezes sem atirador visível.
-        const slot = convoy
-          ? convoySlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0,
+        const slot = landing
+          ? landingSlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0,
             a.id === 'player' ? 0 : ZU_TRAIN.PLATFORM_BOT_CLEARANCE_M)
-          : platformSlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0,
-            a.id === 'player' ? 0 : ZU_TRAIN.PLATFORM_BOT_CLEARANCE_M);
+          : convoy
+            ? convoySlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0,
+              a.id === 'player' ? 0 : ZU_TRAIN.PLATFORM_BOT_CLEARANCE_M)
+            : platformSlotPose(this.trainRoutePts, a.wagon ?? w, a.zuSeat ?? 0,
+              a.id === 'player' ? 0 : ZU_TRAIN.PLATFORM_BOT_CLEARANCE_M);
         a.x = slot.x; a.z = slot.z; a.y = slot.y; a.yaw = slot.yaw;
         a.vy = 0; a.onGround = true; a.dropPhase = null;
         a.trainOnboard = false;
@@ -3572,7 +3815,7 @@ export class KhaaosSim3D {
         mode: this.zuIngress.mode,
         phase: zuTrainPhase(this.trainT * 1000), elapsedS: this.trainT,
         playerOnboard: !!this.player.trainOnboard,
-        doorOpen: this.zuIngress.mode === 'convoy' ? convoyDoorWindowOpen(this.trainT * 1000) : doorWindowOpen(this.trainT * 1000),
+        doorOpen: this.zuIngress.mode === 'landing' ? landingDoorWindowOpen(this.trainT * 1000) : this.zuIngress.mode === 'convoy' ? convoyDoorWindowOpen(this.trainT * 1000) : doorWindowOpen(this.trainT * 1000),
         arrived: this.trainArrived, combatLockedRemainingS: Math.max(0, this.combatLockedUntil - this.trainT),
         // Task 68 — vagões (10×10, chegada a cada 5 s) + escudo de pouso do jogador
         wagons: ZU_TRAIN.WAGONS, wagonCapacity: ZU_TRAIN.WAGON_CAPACITY, wagonGapMs: ZU_TRAIN.WAGON_GAP_MS,
@@ -3582,15 +3825,21 @@ export class KhaaosSim3D {
           trucks: ZU_CONVOY.TRUCKS, truckCapacity: ZU_CONVOY.TRUCK_CAPACITY,
           truckGapMs: ZU_CONVOY.TRUCK_GAP_MS, lastTruckStopMs: LAST_TRUCK_STOP_MS,
         } : {}),
+        ...(this.zuIngress.mode === 'landing' ? {
+          craft: ZU_LANDING.CRAFT, craftCapacity: ZU_LANDING.CRAFT_CAPACITY,
+          waves: ZU_LANDING.WAVES, lastCraftStopMs: LAST_CRAFT_STOP_MS,
+        } : {}),
         shieldS: Math.round((this.player.zuShieldT ?? 0) * 10) / 10,
         // Fase 9a — evento sorteado deste ring (autoridade online lê daqui)
         zuEvent: this.zuEvent ?? null,
+        zuOccurrencePlan: this.zuOccurrencePlan ?? null,
       } : null,
       survival: { type: this.scenario.survival?.type ?? null, active: this.quantumActive || this.tsunamiActive || this.sporeActive || this.smokeActive, remaining: this.quantumRemaining || this.tsunamiRemaining || this.sporeRemaining || this.smokeRemaining, anchors: this.world.quantumAnchors ?? [] },
       ring: { ...this.ring }, extraction: this.extraction ? structuredClone(this.extraction) : null, player: structuredClone(this.player),
       bots: this.bots.map(b => { const { ai, ...rest } = b; return rest; }),
       bullets: this.bullets.map(b => ({ ...b })), loot: this.loot.map(i => ({ ...i })),
       grenades: this.grenades.map(g => ({ ...g })), walls: this.walls.map(w => ({ ...w })),
+      mines: this.mines.map(m => ({ id: m.id, x: m.x, y: m.y, z: m.z, owner: m.owner, armT: m.armT, armed: !!m.armed })),
       // Fase 25 — estado das folhas de porta (aberta/fechada/destruída + hp)
       doors: this.doors.map(d => ({ id: d.id, open: d.open, destroyed: d.destroyed, hp: Math.round(d.hp) })),
       // Fase 26 — estado do vidro (hp + quebrado) p/ HUD e visual
@@ -3611,6 +3860,9 @@ export class KhaaosSim3D {
     this.loot = (s.loot ?? this.loot).map(i => ({ ...i }));
     this.grenades = (s.grenades ?? this.grenades).map(g => ({ ...g }));
     this.walls = (s.walls ?? this.walls).map(w => ({ ...w }));
+    this.mines = (s.mines ?? this.mines ?? []).map(m => ({ ...m, armed: !!m.armed, armT: m.armT ?? 0 }));
+    // ids restaurados não colidem com o próximo arremessável/mina
+    for (const m of this.mines) if (m.id >= this.nextThrowableId) this.nextThrowableId = m.id + 1;
     // Fase 25 — estado das folhas de porta (idempotente p/ snapshots antigos)
     if (s.doors) {
       for (const sd of s.doors) {

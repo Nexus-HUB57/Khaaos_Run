@@ -28,7 +28,7 @@ test('room3d: capacidade de partida CIGKV é 50; W1–W4 mantêm 100', () => {
   assert.equal(cigkv.capacity, 50);
   assert.equal(cigkv.time, 10_800);
   assert.equal(w4.capacity, 100);
-  assert.equal(w4.time, 600);
+  assert.equal(w4.time, 420);
 });
 
 function makeRoom({ humans = 3, botFill = 0, seed = 'TESTE-3D' } = {}) {
@@ -37,6 +37,33 @@ function makeRoom({ humans = 3, botFill = 0, seed = 'TESTE-3D' } = {}) {
   for (let i = 0; i < humans; i++) room.addPlayer(`p${i + 1}`, `JOGADOR-${i + 1}`);
   return room;
 }
+
+test('room3d loadout: request autoritativo, whitelist, replay idempotente e estado replicado', () => {
+  const room = makeRoom({ humans: 1 });
+  assert.ok(room.start('p1', 'belt'));
+  disembarcarSala(room, 'p1');
+  assert.equal(room.snapshot('p1').player.weapon, 'g19');
+
+  room.input('p1', blankInput({ seq: 1, equip: 'm4' }));
+  room.tick(DT);
+  const accepted = room.snapshot('p1');
+  assert.equal(accepted.player.weapon, 'm4');
+  assert.ok(accepted.events.some((e) => e.type === 'weaponSwitch' && e.weapon === 'm4'));
+
+  // Reenvio do mesmo seq é descartado; novo seq para arma atual não duplica mutações.
+  room.input('p1', blankInput({ seq: 1, equip: 'shotgun' }));
+  room.tick(DT);
+  assert.equal(room.snapshot('p1').player.weapon, 'm4');
+  room.input('p1', blankInput({ seq: 2, equip: 'm4' }));
+  room.tick(DT);
+  assert.equal(room.snapshot('p1').player.weapon, 'm4');
+
+  room.input('p1', blankInput({ seq: 3, equip: 'ar47' }));
+  room.tick(DT);
+  const rejected = room.snapshot('p1');
+  assert.equal(rejected.player.weapon, 'm4');
+  assert.ok(rejected.events.some((e) => e.type === 'equipRejected' && e.weapon === 'ar47' && e.reason === 'not_allowed'));
+});
 
 test('room3d: lobby → start preenche bots, aplica entrada e emite matchStart', () => {
   const room = makeRoom({ humans: 2, botFill: 14 });
@@ -395,7 +422,7 @@ test('room3d: MP-ZEX-07 fim de partida cancela todos os canais sem XP nem reserv
   room.tick(DT);
   assert.ok(p1.zexChannel);
 
-  room.time = 0.05; // relógio zera com canalização em curso → abre a extração
+  room.zoneElapsed = 10_799.95; room.time = 0.05; // relógio zera → abre a extração
   room.tick(DT);
   assert.equal(room.state, 'IN_PROGRESS', 'extração aberta, sala não encerra no relógio');
   assert.ok(room.extraction?.active);
@@ -422,7 +449,7 @@ test('room3d: recarga conserva munição de reserva', () => {
     room.tick(DT);
   }
   assert.equal(p.ammoMag, WEAPONS3D.g19.magazine);
-  assert.equal(p.inventory.ammo['9MM'], 45 - WEAPONS3D.g19.magazine);
+  assert.equal(p.inventory.ammo['9MM'], 100 - WEAPONS3D.g19.magazine); // Lucas: 100 por arma nível 1
 });
 
 test('room3d: bots se movem, engajam e atiram em humanos', () => {
@@ -476,7 +503,7 @@ test('room3d: relógio zero abre extração; vitória só de quem o drone retira
   disembarcarSala(room, 'p1'); // Task 53 — protocolo do trem cumprido antes do teste
   for (const h of room.humans.values()) { h.x = 0; h.z = 0; } // pátio Nexus
   for (const b of room.bots) b.alive = false;
-  room.time = 0.02;
+  room.zoneElapsed = 10_799.98; room.time = 0.02;
   room.tick(DT);
   assert.equal(room.state, 'IN_PROGRESS', 'não encerra no relógio zero');
   for (let i = 0; i < 120 && room.state === 'IN_PROGRESS'; i++) room.tick(DT);
