@@ -50,7 +50,7 @@ import { ZU_CONVOY, convoyRadioFor, convoyNameFor, convoyDoorWindowOpen } from '
 import { zuCounterplayFor, zuCounterplayWindowOpen } from '../shared/zuInterior.js'; // counterplay do Zu por evento (cinto/máscara/salto)
 // F69 — ESTAÇÃO CANÔNICA DO ZU na chegada (cenário dirigido pelo pipeline de IA)
 import { ZuStation } from './station3d.js';
-import { ZU_TRAIN, zuTrainPhase, trainRoute, seedHashOf, faceCenterYaw, doorWindowOpen } from '../shared/zuTrain.js';
+import { ZU_TRAIN, zuTrainPhase, trainRoute, seedHashOf, faceCenterYaw, doorWindowOpen, platformSlotPose } from '../shared/zuTrain.js';
 import { resolveTrainTheme } from '../shared/zuTrainTheme.js'; // Fase 6 — tema do trem/estação/portal por mundo
 import { armoryDropPlan } from '../shared/zuArmory.js'; // F68 — vagão de armamentos com LOOT REAL
 import { buildWorldLayout as getWorldLayoutForTrain } from './layout3d.js';
@@ -1449,6 +1449,22 @@ export class Game3D {
       const spawn = this.sim.world?.playerSpawn
         ?? getWorldLayoutForTrain(this.seed, this.scenario?.id ?? 'CIGKV').playerSpawn;
       const route = this.sim.trainRoutePts ?? trainRoute(spawn, seedHashOf(this.seed));
+      // Lucas, 2026-12-30 17:23 BRT (CIGKV): só a entrada live action
+      // completa de 15 s — o vagão Roblox é desnecessário. Sem
+      // TrainRide: nasce a estação de desembarque e o jogador já
+      // está no slot da plataforma; o desembarque do protocolo
+      // libera o controle no mesmo lugar, sem teletransporte.
+      this._stationStart = false;
+      if ((this.scenario?.id ?? 'CIGKV') === 'CIGKV') {
+        if (!this.zuStation) this.zuStation = new ZuStation({ scene: this.scene, route, scenarioId: 'CIGKV' });
+        this._stationStart = true;
+        // Slot exato onde o protocolo desembarca o jogador: câmera e
+        // avatar já nascem nele, então a liberação do controle é no
+        // mesmo lugar visual — sem teletransporte. A posição
+        // autoritativa da sim/sala não muda.
+        this._stationSlot = platformSlotPose(route, this.sim.player?.wagon ?? 0, this.sim.player?.zuSeat ?? 0, 0);
+        return;
+      }
       // F69 — ESTAÇÃO CANÔNICA DO ZU: plataforma/marquise/docas na chegada
       // (visual ESTÁTICO, sem colliders; doca de resgate alinhada às
       // instâncias loot-zu-* pela MESMA armorySlotPose da SSOT). Persiste
@@ -2364,12 +2380,17 @@ export class Game3D {
     // jogador
     const p = s.player;
     const pg = this.playerOp.group;
-    pg.position.set(p.x, p.y, p.z);
+    if (this._stationStart && p.trainOnboard && this._stationSlot) {
+      pg.position.set(this._stationSlot.x, this._stationSlot.y, this._stationSlot.z);
+    } else pg.position.set(p.x, p.y, p.z);
     // A bordo do transporte o corpo NÃO fica em solo ao lado do trem
     // (evidência navegador/G100 2026-12-29): passageiros vivem no
     // interior do veículo; o avatar surge no salto de porta ou no
     // desembarque pela porta/rampa, com o escudo de 15 s.
-    pg.visible = this.viewMode !== 'fps' && !p.trainOnboard;
+    // CIGKV estação (Lucas, 2026-12-30): o avatar já está na
+    // plataforma desde o primeiro quadro — visível no slot, sem
+    // surgir de teletransporte no desembarque.
+    pg.visible = this.viewMode !== 'fps' && (!p.trainOnboard || this._stationStart);
     // Corpo × movimento (Lucas 2026-12-21): sem mirar/atirar o corpo vira
     // p/ a direção real do deslocamento (strafe não anda mais de lado);
     // mirando/atirando segue a mira c/ passada lateral. rotation.y é
@@ -2852,6 +2873,20 @@ export class Game3D {
       this.trainIntro.cameraPose(this.camera, this.sim.player);
       return;
     }
+    // CIGKV estação (Lucas, 2026-12-30): pós-live-action, a câmera já
+    // está na plataforma olhando o mundo até o desembarque liberar o
+    // controle no mesmo slot — nenhum vagão, nenhum teletransporte.
+    if (this._stationStart && this.sim.player?.trainOnboard && this._stationSlot && !this._liveActionCover) {
+      const slot = this._stationSlot;
+      const back = 7;
+      this.camera.position.set(
+        slot.x + Math.sin(slot.yaw) * back,
+        slot.y + 3.2,
+        slot.z + Math.cos(slot.yaw) * back,
+      );
+      this.camera.lookAt(slot.x - Math.sin(slot.yaw) * 30, slot.y + 1.6, slot.z - Math.cos(slot.yaw) * 30);
+      return;
+    }
     // Fase 5 — espectador acompanha outro operativo
     if (this.spectating && this.spectateTarget) { this.updateSpectateCamera(dt); return; }
     const p = this.sim.player;
@@ -3237,7 +3272,9 @@ export class Game3D {
           if (!this.sim.player?.trainOnboard && e.wagon === (this.sim.player?.wagon ?? 0)) this.#marshalGo(); // desembarcou na parada do seu vagão/caminhão
           this.hud.feed('ZU', this.#isConvoyMode()
             ? `Caminhão ${Number(e.wagon ?? 0) + 1} parou — ${e.disembarked ?? 0} operativo(s) desembarcaram (escudo de pouso: ${e.graceS ?? 15}s).`
-            : `Vagão ${Number(e.wagon ?? 0) + 1} parou na estação — ${e.disembarked ?? 0} operativo(s) desembarcaram (escudo de pouso: ${e.graceS ?? 15}s).`, 'warn');
+            : this._stationStart
+              ? `Desembarque na estação — ${e.disembarked ?? 0} operativo(s) na plataforma (escudo de pouso: ${e.graceS ?? 15}s).`
+              : `Vagão ${Number(e.wagon ?? 0) + 1} parou na estação — ${e.disembarked ?? 0} operativo(s) desembarcaram (escudo de pouso: ${e.graceS ?? 15}s).`, 'warn');
           break;
         case 'zuEarlyJump':
           // BUG 2 — salto controlado (caminho online: o servidor emite o

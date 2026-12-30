@@ -103,10 +103,11 @@ test('live action: vídeo CIGKV aprovado pousa no repo e carrega no player', () 
   assert.equal(handle.root.removed, true);
 });
 
-test('live action: primeira entrada inteira, repetida pula após 2s e conta vista', () => {
+test('live action CIGKV: entrada completa de 15 s, sem pular antes do fim (Lucas 2026-12-30)', () => {
   const scene = liveActionSceneFor('CIGKV');
+  assert.equal(scene.durationMs, 15000);
   assert.equal(liveActionSkipAfterMs(scene, 0), scene.durationMs);
-  assert.equal(liveActionSkipAfterMs(scene, 1), 2000);
+  assert.equal(liveActionSkipAfterMs(scene, 1), scene.durationMs);
 
   const storage = fakeStorage({ [LIVE_ACTION_SEEN_KEY]: JSON.stringify({ CIGKV: 1 }) });
   const timers = [];
@@ -121,9 +122,8 @@ test('live action: primeira entrada inteira, repetida pula após 2s e conta vist
   });
   const skip = handle.root.children.find((c) => c.tag === 'button');
   assert.equal(skip.hidden, true);
-  timers.find((t) => t.ms === 2000).fn();
-  assert.equal(skip.hidden, false);
-  skip.dispatch('click');
+  assert.equal(timers.some((t) => t.ms === 2000), false, 'sem skip aos 2 s: cena completa');
+  timers.find((t) => t.ms === 15000).fn();
   assert.equal(handle.root.removed, true);
   assert.equal(JSON.parse(storage.map.get(LIVE_ACTION_SEEN_KEY)).CIGKV, 2);
 });
@@ -136,5 +136,5 @@ test('live action: chunk leve registrado, ligado no startMatch, spec em inteiro 
   assert.match(doc, /videoApproved/);
   assert.match(doc, /acidente do Zu/i);
   assert.match(doc, /Zheers desembarcam\/saltam/i);
-  assert.equal(liveActionSceneFor('CIGKV').durationMs, 10000);
+  assert.equal(liveActionSceneFor('CIGKV').durationMs, 15000);
 });

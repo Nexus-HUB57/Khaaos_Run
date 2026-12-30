@@ -63,7 +63,7 @@ test('Abertura da plataforma: Marechal/Embaixadora/King, U$1M pisca três vezes 
   assert.match(runtime, /root\.dataset\.openingMotion = openingPrefersPoster\(doc\.defaultView \|\| globalThis\)/);
   assert.match(runtime, /\$\('#openingSkip'\)\.addEventListener\('click', skipOpening\)/, 'PULAR vai direto, sem TV desligando nem logo');
   assert.match(runtime, /openingFilm\.muted = false;/, 'runtime tenta tocar o filme com som em inglês');
-  assert.match(runtime, /openingFilm\.muted = true;/, 'se o aparelho bloquear, segue mudo só até o toque');
+  assert.match(runtime, /openingFilm\.pause\(\); openingFilm\.currentTime = 0;/, 'bloqueado segura no início: nunca roda mudo perdendo a primeira fala (Lucas 2026-12-30)');
   assert.doesNotMatch(runtime, /openingSound\b/, 'runtime sem botão de som');
   assert.match(runtime, /openingSoundBlocked = true;/, 'bloqueio de autoplay arma o toque que libera o som no aparelho');
   assert.match(runtime, /openingScreen\?\.addEventListener\('pointerdown'/, 'primeiro toque em qualquer ponto da abertura libera o som, sem mensagem');
@@ -71,9 +71,9 @@ test('Abertura da plataforma: Marechal/Embaixadora/King, U$1M pisca três vezes 
   // Veredito G100 (Lucas, 2026-12-29 23:16): relay proibido — primeira
   // cena sem som e a mesma cena retornando com som. Toque desmuta no
   // ponto atual, sem reiniciar filme/backdrop nem rearmar o relógio.
-  assert.doesNotMatch(runtime, /openingFilm\.currentTime = 0;/, 'toque NÃO reinicia o filme (sem relay)');
+  assert.match(runtime, /armOpeningClockOnce/, 'relógio de 15 s só arma quando o filme toca com som');
   assert.doesNotMatch(runtime, /syncOpeningBackdrop\('restart'\)/, 'toque NÃO reinicia o backdrop (sem relay)');
-  assert.match(runtime, /openingFilm\.muted = false;[\s\S]*?openingFilm\.volume = 1;[\s\S]*?syncOpeningBackdrop\('play'\);/, 'toque libera o som no ponto atual, abertura única contínua');
+  assert.match(runtime, /openingFilm\.muted = false;[\s\S]*?openingFilm\.volume = 1;[\s\S]*?syncOpeningBackdrop\('play'\);/, 'toque toca do início com som desde a primeira fala, abertura única contínua');
   assert.match(runtime, /openingMotion === 'static'/, 'movimento reduzido mantém pôster');
   assert.match(runtime, /orientationQuery\?\.addEventListener\?\.\('change', syncOpeningOrientation\)/, 'girar o aparelho troca retrato/paisagem no mesmo ponto');
   assert.match(runtime, /globalThis\.__krOpeningActive = true;/, 'abertura anuncia que está na tela (música segurada)');
