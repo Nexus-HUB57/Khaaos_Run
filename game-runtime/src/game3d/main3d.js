@@ -1449,6 +1449,16 @@ export class Game3D {
       const spawn = this.sim.world?.playerSpawn
         ?? getWorldLayoutForTrain(this.seed, this.scenario?.id ?? 'CIGKV').playerSpawn;
       const route = this.sim.trainRoutePts ?? trainRoute(spawn, seedHashOf(this.seed));
+      // Lucas, 2026-12-30 17:23 BRT (CIGKV): só a entrada live action
+      // completa de 15 s — o vagão Roblox é desnecessário. Sem
+      // TrainRide: nasce a estação de desembarque e o jogador já
+      // está no slot da plataforma; o desembarque do protocolo
+      // libera o controle no mesmo lugar, sem teletransporte.
+      if ((this.scenario?.id ?? 'CIGKV') === 'CIGKV') {
+        if (!this.zuStation) this.zuStation = new ZuStation({ scene: this.scene, route, scenarioId: 'CIGKV' });
+        this._stationStart = true;
+        return;
+      }
       // F69 — ESTAÇÃO CANÔNICA DO ZU: plataforma/marquise/docas na chegada
       // (visual ESTÁTICO, sem colliders; doca de resgate alinhada às
       // instâncias loot-zu-* pela MESMA armorySlotPose da SSOT). Persiste
@@ -2369,7 +2379,10 @@ export class Game3D {
     // (evidência navegador/G100 2026-12-29): passageiros vivem no
     // interior do veículo; o avatar surge no salto de porta ou no
     // desembarque pela porta/rampa, com o escudo de 15 s.
-    pg.visible = this.viewMode !== 'fps' && !p.trainOnboard;
+    // CIGKV estação (Lucas, 2026-12-30): o avatar já está na
+    // plataforma desde o primeiro quadro — visível no slot, sem
+    // surgir de teletransporte no desembarque.
+    pg.visible = this.viewMode !== 'fps' && (!p.trainOnboard || this._stationStart);
     // Corpo × movimento (Lucas 2026-12-21): sem mirar/atirar o corpo vira
     // p/ a direção real do deslocamento (strafe não anda mais de lado);
     // mirando/atirando segue a mira c/ passada lateral. rotation.y é
@@ -3237,7 +3250,9 @@ export class Game3D {
           if (!this.sim.player?.trainOnboard && e.wagon === (this.sim.player?.wagon ?? 0)) this.#marshalGo(); // desembarcou na parada do seu vagão/caminhão
           this.hud.feed('ZU', this.#isConvoyMode()
             ? `Caminhão ${Number(e.wagon ?? 0) + 1} parou — ${e.disembarked ?? 0} operativo(s) desembarcaram (escudo de pouso: ${e.graceS ?? 15}s).`
-            : `Vagão ${Number(e.wagon ?? 0) + 1} parou na estação — ${e.disembarked ?? 0} operativo(s) desembarcaram (escudo de pouso: ${e.graceS ?? 15}s).`, 'warn');
+            : this._stationStart
+              ? `Desembarque na estação — ${e.disembarked ?? 0} operativo(s) na plataforma (escudo de pouso: ${e.graceS ?? 15}s).`
+              : `Vagão ${Number(e.wagon ?? 0) + 1} parou na estação — ${e.disembarked ?? 0} operativo(s) desembarcaram (escudo de pouso: ${e.graceS ?? 15}s).`, 'warn');
           break;
         case 'zuEarlyJump':
           // BUG 2 — salto controlado (caminho online: o servidor emite o
