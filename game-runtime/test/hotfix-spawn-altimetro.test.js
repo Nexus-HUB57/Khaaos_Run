@@ -70,10 +70,15 @@ test('Hotfix spawn: desembarque na parada em CIGKV-3D-01 dentro do anel e sem da
   const dist = Math.hypot(p.x - sim.ring.x, p.z - sim.ring.z);
   assert.ok(dist <= 365, `pouso a ${dist.toFixed(1)} m do centro (≤365 m, clamp safeJumpPose do CIGKV 5×)`);
   assert.ok(dist <= sim.ring.radius, `pouso a ${dist.toFixed(1)} m DENTRO do anel inicial (r=${sim.ring.radius} m)`);
+  // CIGKV-3D-01 sorteia acidente a bordo: sem salto, o dano é do evento Zu —
+  // o que este teste prova é dano de ANEL zero, não vida cheia.
+  assert.equal(sim.zuEvent.kind, 'acidente');
+  const lifeAposZu = p.life;
+  assert.equal(lifeAposZu, 100 - sim.zuEvent.damageVL, 'só o evento Zu a bordo (95)');
   // parado, sem bots: 60 s de combate (desbloqueio aos 31 s + 38 s de zona)
   step(sim, 60);
   assert.equal(p.alive, true, 'vivo após 60 s parado');
-  assert.equal(p.life, 100, `sem dano de anel parado no pouso (vida ${p.life})`);
+  assert.equal(p.life, lifeAposZu, `sem dano de anel parado no pouso (vida ${p.life})`);
   const ringEvents = sim.consumeEvents().filter((e) => e.type === 'ringOutside');
   assert.equal(ringEvents.length, 0, 'nenhum diagnóstico ringOutside — não houve dano de anel');
 });

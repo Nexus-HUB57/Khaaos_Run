@@ -46,6 +46,7 @@ export function disembarcarSim(sim, { keepEvents = false } = {}) {
   const orig = { x: sim.player.x, z: sim.player.z }; // spawn original do ator (pré-embarque)
   const posições = new Map(sim.bots.map((b) => [b.id, { x: b.x, z: b.z }])); // spawns de origem
   const integridade = new Map(sim.bots.map((b) => [b.id, { life: b.life, armor: b.armor }]));
+  const integridadeJogador = { life: sim.player.life, armor: sim.player.armor }; // pré-embarque: dano Zu a bordo não vaza p/ arena
   // Lucas, 2026-12-29: sem salto controlado — desembarque só na parada do
   // próprio veículo, pela porta/rampa.
   let jumped = false;
@@ -59,7 +60,6 @@ export function disembarcarSim(sim, { keepEvents = false } = {}) {
   sim.player.x = orig.x; sim.player.z = orig.z; sim.player.y = 0;
   sim.player.vy = 0; sim.player.onGround = true; sim.player.dropPhase = null;
   sim.player.zuShieldT = 0; // Task 68 — fixture = pós-protocolo SEM proteções transitórias
-  const life0 = sim.player.life, armor0 = sim.player.armor;
   // CHEGADA do protocolo: elapsed além de ARRIVAL desembarca todos no próximo
   // passo e encerra o grace (combate liberado p/ o teste)
   sim.trainT = Math.max(sim.trainT, ZU_TRAIN.ARRIVAL_MS / 1000 + 8);
@@ -72,7 +72,7 @@ export function disembarcarSim(sim, { keepEvents = false } = {}) {
   sim.player.zuShieldT = 0;
   sim.spawnProtectT = 0;
   // o helper devolve o ator ÍNTEGO (bots podem ter disparado no 1º tick livre)
-  sim.player.life = life0; sim.player.armor = armor0;
+  sim.player.life = integridadeJogador.life; sim.player.armor = integridadeJogador.armor;
   sim.replay = savedReplay;
   // Trem nos 4 mundos (decisão 09-12) — o pulso da fase 0 é emitido no passo
   // de desbloqueio acima; por padrão ele é consumido (arena limpa), mas um
@@ -108,7 +108,6 @@ export function disembarcarSala(room, id = 'p1') {
   actor.x = orig.x; actor.z = orig.z; actor.y = 0;
   actor.vy = 0; actor.onGround = true; actor.dropPhase = null;
   actor.zuShieldT = 0; // Task 68 — fixture = pós-protocolo SEM proteções transitórias
-  const life0 = actor.life, armor0 = actor.armor;
   // CHEGADA do protocolo + fim do grace: desembarca todos no próximo tick
   room.trainStartedAtEpoch = Date.now() - 32100;
   room.combatLockedUntil = Date.now() - 1;
@@ -129,7 +128,5 @@ export function disembarcarSala(room, id = 'p1') {
   }
   acalmaBots(room.bots, posições, integridade);
   room._dmgLogAt?.clear(); // fixture não envenena a janela anti-spam de DAMAGE
-  // o helper devolve o ator ÍNTEGO (bots podem ter disparado no 1º tick livre)
-  actor.life = life0; actor.armor = armor0;
   return jumped;
 }

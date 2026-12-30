@@ -385,12 +385,13 @@ test('fase8 habilidade: bloqueada caído, no ar e antes do start', () => {
   assert.equal(p.abilityState.cooldownT, 0);
   room.start('p1', 'belt');
   disembarcarSala(room, 'p1'); // Task 53 — protocolo do trem cumprido antes do teste
-  p.dropPhase = 'sky'; p.onGround = false;
+  p.life = 50; // heal ativaria se o guard falhasse (não mascara com vida cheia)
+  p.dropPhase = 'sky'; p.y = 100; p.vy = -30; p.onGround = false;
   room.input('p1', blankInput({ seq: 2, ability: true }));
   room.tick(DT);
   assert.equal(p.abilityState.cooldownT, 0);
-  p.dropPhase = null; p.onGround = true;
-  p.knocked = true;
+  p.dropPhase = null; p.y = 0; p.vy = 0; p.onGround = true;
+  p.knocked = true; p.knockT = 30; // sem knockT, DBNO mata por bleedout antes do stepActor
   room.input('p1', blankInput({ seq: 3, ability: true }));
   room.tick(DT);
   assert.equal(p.abilityState.cooldownT, 0);

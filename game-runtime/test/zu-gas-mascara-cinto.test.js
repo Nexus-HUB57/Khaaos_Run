@@ -73,7 +73,10 @@ test('zu: counterplay por evento — cinto no acidente/incêndio/bomba, máscara
   assert.equal(zuEventDamageFor(ZU_RING_EVENTS.acidente, { zuGasMask: true }, 5), 5);
   assert.equal(zuEventDamageFor(ZU_RING_EVENTS.gas, { zuGasMask: true }, 2), 0);
   assert.equal(zuEventDamageFor(ZU_RING_EVENTS.gas, { zuBelt: true }, 2), 2);
-  assert.equal(zuEventDamageFor(ZU_RING_EVENTS.bomba, { zuBelt: true, zuGasMask: true }, 8), 8);
+  assert.equal(zuEventDamageFor(ZU_RING_EVENTS.bomba, { zuBelt: true, zuGasMask: true }, 8), 0, 'cinto zera a bomba');
+  assert.equal(zuEventDamageFor(ZU_RING_EVENTS.incendio, { zuBelt: true }, 2), 0, 'cinto zera o incêndio');
+  assert.equal(zuEventDamageFor(ZU_RING_EVENTS.bomba, { zuGasMask: true }, 8), 8, 'máscara não protege da bomba');
+  assert.equal(zuEventDamageFor(ZU_RING_EVENTS.incendio, { zuGasMask: true }, 2), 2, 'máscara não protege do incêndio');
 });
 
 test('sim: cinto na janela de aviso zera o dano do acidente; tarde demais não', () => {

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 
 import { KhaaosSim3D } from '../src/game3d/sim3d.js';
 import { MatchRoom3D } from '../server/room3d.js';
-import { convoyEventOf, CONVOY_EVENT_TEXTS } from '../src/shared/zuConvoy.js';
+import { convoyEventOf, CONVOY_EVENT_TEXTS, truckStopMs } from '../src/shared/zuConvoy.js';
 import { drawZuEvent } from '../src/shared/zuInterior.js';
 
 const DT = 1 / 30;
@@ -78,7 +78,8 @@ test('evento: textos do comboio — "caminhão" e "lateral", sem "vagão" nem "p
     assert.ok(!ev.label.includes('VAGÃO') && !ev.label.includes('TREM'), `${kind}: rótulo sem vocabulário do trem`);
   }
   const inc = convoyEventOf(seedForKind('incendio'), 0);
-  assert.ok(inc.text.includes('lateral'), 'incêndio: a fuga é pela lateral');
+  assert.ok(inc.text.includes('cinto'), 'incêndio: counterplay é cinto, sem salto');
+  assert.ok(!/salte|salto/.test(inc.text), 'incêndio: texto não manda saltar');
   assert.ok(inc.text.includes('traseiro'), 'incêndio: o fogo é no caminhão traseiro');
 });
 
@@ -133,8 +134,14 @@ test('sim: incêndio é DoT a bordo; sem salto, desembarque só na parada', () =
   const partial = 100 - sim.player.life;
   assert.ok(partial > 0 && partial < ev.totalDamageVL, `DoT parcial após 0,5 s (${partial} VL de 10)`);
   assert.equal(sim.doorJump(), false, 'salto abolido mesmo no incêndio');
-  step(sim, 6); // DoT esgota a bordo (total 10 VL)
-  assert.ok(Math.abs(sim.player.life - 90) < 1e-6, `total do incêndio = 10 VL (vida ${sim.player.life})`);
+  step(sim, 6); // cruza a parada do caminhão 0 (16 s): DoT trunca no desembarque
+  assert.equal(sim.player.trainOnboard, false, 'desembarcou na parada');
+  const esperado = 100 - ev.dotDps * Math.min(ev.dotS, (truckStopMs(0) - ev.atMs) / 1000);
+  assert.ok(Math.abs(sim.player.life - esperado) <= 2 * ev.dotDps * DT,
+    `exposição só a bordo (vida ${sim.player.life}, esperado ~${esperado.toFixed(2)}, não 90)`);
+  const lifePos = sim.player.life;
+  step(sim, 2);
+  assert.equal(sim.player.life, lifePos, 'DoT para no desembarque');
 });
 
 // ---------- 3. autoridade online (room3d) — paridade ----------

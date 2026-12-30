@@ -164,7 +164,7 @@ test('Fase 2.1: dropPhase residual com onGround é limpo pela guarda', () => {
 });
 
 // ---------- 4. bots determinísticos + chegada + desbloqueio ----------
-test('sim: bots saltam deterministicamente na janela; chegada desembarca o resto', () => {
+test('sim: bots NÃO saltam na janela; parada desembarca todos do vagão', () => {
   const sim = new KhaaosSim3D({ seed: 'ZU-T53-E', botCount: 6 });
   sim.start('belt');
   // Protocolo, não sobrevivência: o jogador parado na plataforma seria abatido
@@ -175,18 +175,15 @@ test('sim: bots saltam deterministicamente na janela; chegada desembarca o resto
   step(sim, 7.9); // até quase a abertura das portas
   const onboardBefore = sim.bots.filter((b) => b.trainOnboard).length;
   assert.equal(onboardBefore, 6);
-  step(sim, 7.5); // atravessa a janela inteira
-  // saltos registrados pelo protocolo (botDoorJump) — a queda de 5,5 m já pousa
-  // dentro da janela, então a prova do salto é o EVENTO + quem ficou a bordo
-  const jumped = sim.events.filter((e) => e.type === 'botDoorJump').length;
-  assert.ok(jumped > 0, 'bots com i%3===0 devem saltar pela porta');
-  assert.ok(sim.bots.filter((b) => !b.trainOnboard).length >= jumped);
-  assert.ok(sim.bots.some((b) => b.trainOnboard), 'parte segue até o destino');
+  step(sim, 7.5); // atravessa a janela inteira (15,4 s) — sem salto p/ ninguém
+  assert.equal(sim.events.some((e) => e.type === 'botDoorJump' || e.type === 'zuEarlyJump'), false);
+  assert.ok(sim.bots.every((b) => b.trainOnboard), 'os 6 bots seguem a bordo até a parada');
+  assert.equal(sim.player.trainOnboard, true);
   step(sim, 1); // 16,4 s — vagão 1 parou; todos os passageiros dele desembarcaram
   assert.ok(sim.bots.every((b) => !b.trainOnboard));
   assert.equal(sim.player.trainOnboard, false);
   assert.equal(sim.trainArrived, false); // ÚLTIMO vagão só em 61 s (chegada escalonada)
-  assert.ok(sim.events.some((e) => e.type === 'wagonArrived' && e.wagon === 0));
+  assert.equal(sim.events.find((e) => e.type === 'wagonArrived' && e.wagon === 0).disembarked, 7);
   assert.equal(sim.events.filter((e) => e.type === 'trainArrived').length, 0);
   // desbloqueio em 31 s (chegada base + grace) — vagões tardios seguem chegando
   assert.equal(sim.events.some((e) => e.type === 'combatUnlocked'), false);
