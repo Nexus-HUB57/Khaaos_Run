@@ -133,7 +133,7 @@ test('sim: salto CONTROLADO na janela aplica a pose SSOT, previne acidentes e ar
   assert.ok(Math.abs(sim.player.x - pose.x) < 1e-9);
   assert.ok(Math.abs(sim.player.z - pose.z) < 1e-9);
   assert.equal(sim.player.trainOnboard, false);
-  assert.equal(sim.player.dropPhase, 'chute'); // pouso canônico da Fase 4
+  assert.equal(sim.player.dropPhase, 'door'); // queda de porta sem paraquedas (Lucas, 2026-12-29)
   assert.equal(sim.player.onGround, false);
   assert.equal(sim.player.zuShieldT, 15); // Task 68 — escudo de pouso armado
   const receipt = sim.events.find((e) => e.type === 'zuEarlyJump');
@@ -301,7 +301,7 @@ test('room3d: salto de porta autoritativo — rejeita fora da janela, aplica na 
     const pose = safeJumpPose(elapsed, room.trainRoutePts, me.wagon ?? 0, room.jumpSafeRadius);
     assert.ok(Math.abs(me.x - pose.x) < 1e-6);
     assert.ok(Math.abs(me.z - pose.z) < 1e-6);
-    assert.equal(me.dropPhase, 'chute');
+    assert.equal(me.dropPhase, 'door'); // online: queda de porta sem paraquedas
     assert.equal(me.trainOnboard, false);
     assert.equal(me.zuShieldT, 15); // Task 68 — escudo de pouso autoritativo
     assert.equal(room.doorJump('human'), false); // segunda tentativa: já fora do trem
