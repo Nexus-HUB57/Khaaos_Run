@@ -22,6 +22,11 @@
 export const PLATFORM_ACCOUNT_KEY = 'KR_PLATFORM_ACCOUNT_V1';
 export const PLATFORM_SESSION_KEY = 'KR_PLATFORM_SESSION_V1';
 export const OPENING_MS = 15000;
+// Fim da abertura (Lucas, 2026-12-29 23:19): depois de "Chamada
+// Encerrada", efeito de TV desligando (imagem colapsa para linha e
+// ponto, como CRT) e surge o logo oficial do KR antes do lobby.
+export const OPENING_TV_OFF_MS = 1600;
+export const OPENING_LOGO_SRC = 'assets/brand/kr-emblem-official.jpg';
 // A abertura não depende de mídia remota: em movimento reduzido ou
 // conexão econômica, mantém o pôster/primeiro quadro estático.
 export function openingPrefersPoster(view = globalThis) {
@@ -1481,7 +1486,10 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     if (drift > 0.35) { try { openingBackdrop.currentTime = openingFilm.currentTime; } catch { /* segue */ } }
   });
   const openingScreen = $('.opening-screen');
-  const afterOpening = () => {
+  let openingFinished = false;
+  const finishOpening = () => {
+    if (openingFinished) return;
+    openingFinished = true;
     clearTimeoutFn(openingTimer);
     try { openingFilm?.pause(); } catch { /* já parado */ }
     syncOpeningBackdrop('pause');
@@ -1491,6 +1499,62 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     // nunca junto do filme (Lucas, 2026-12-29).
     try { doc.defaultView?.dispatchEvent?.(new Event(OPENING_ENDED_EVENT)); } catch { /* main3d lê a flag */ }
   };
+  // TV desligando + logo KR (Lucas, 2026-12-29 23:19): overlay criado
+  // aqui (sem tocar index/CSS), fullscreen retrato/paisagem. A imagem
+  // colapsa para uma linha branca e depois um ponto; o emblema oficial
+  // surge do ponto e segura um instante antes do lobby/alistamento.
+  // PULAR ABERTURA pula direto, sem TV nem logo. Movimento reduzido
+  // (pôster estático) também vai direto, sem efeito.
+  let openingTvOffStarted = false;
+  const playOpeningTvOff = () => {
+    if (openingFinished || openingTvOffStarted) return;
+    openingTvOffStarted = true;
+    clearTimeoutFn(openingTimer);
+    if (!openingScreen || root.dataset.openingMotion === 'static' || !doc.createElement) {
+      finishOpening();
+      return;
+    }
+    try { openingFilm?.pause(); } catch { /* já parado */ }
+    syncOpeningBackdrop('pause');
+    const overlay = doc.createElement('div');
+    overlay.className = 'opening-tv-off';
+    overlay.setAttribute?.('aria-hidden', 'true');
+    overlay.style.cssText = 'position:absolute;inset:0;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden;z-index:5;pointer-events:none;';
+    const line = doc.createElement('div');
+    line.className = 'opening-tv-line';
+    line.style.cssText = 'position:absolute;left:0;right:0;top:50%;height:100%;transform:translateY(-50%) scaleY(1);background:radial-gradient(ellipse at center,rgba(255,255,255,.95),rgba(180,220,255,.55) 55%,rgba(0,0,0,0) 78%);opacity:.9;';
+    const logo = doc.createElement('img');
+    logo.className = 'opening-kr-logo';
+    logo.src = OPENING_LOGO_SRC;
+    logo.alt = '';
+    logo.style.cssText = 'position:relative;width:min(46vmin,340px);height:auto;border-radius:50%;opacity:0;transform:scale(.55);filter:drop-shadow(0 0 26px rgba(255,120,40,.55));';
+    overlay.appendChild(line);
+    overlay.appendChild(logo);
+    openingScreen.appendChild(overlay);
+    const animate = (el, frames, options) => {
+      try { return el.animate?.(frames, options); } catch { return null; }
+    };
+    // Colapso CRT: tela -> linha horizontal -> ponto -> some.
+    animate(line, [
+      { transform: 'translateY(-50%) scaleY(1) scaleX(1)', opacity: 0.9 },
+      { transform: 'translateY(-50%) scaleY(0.012) scaleX(1)', opacity: 1, offset: 0.45 },
+      { transform: 'translateY(-50%) scaleY(0.012) scaleX(0.02)', opacity: 1, offset: 0.72 },
+      { transform: 'translateY(-50%) scaleY(0.012) scaleX(0.02)', opacity: 0 },
+    ], { duration: 780, easing: 'cubic-bezier(.6,0,.8,.4)', fill: 'forwards' });
+    // Logo surge do ponto e segura antes da transição limpa.
+    animate(logo, [
+      { opacity: 0, transform: 'scale(.55)' },
+      { opacity: 0, transform: 'scale(.55)', offset: 0.42 },
+      { opacity: 1, transform: 'scale(1)', offset: 0.72 },
+      { opacity: 1, transform: 'scale(1.04)' },
+    ], { duration: OPENING_TV_OFF_MS, easing: 'ease-out', fill: 'forwards' });
+    openingTimer = setTimeoutFn(finishOpening, OPENING_TV_OFF_MS);
+  };
+  const afterOpening = () => playOpeningTvOff();
+  const skipOpening = () => finishOpening();
+  openingFilm?.addEventListener?.('ended', () => {
+    if (root.dataset.step === 'opening') playOpeningTvOff();
+  });
   const armOpeningTimer = () => {
     clearTimeoutFn(openingTimer);
     openingTimer = setTimeoutFn(afterOpening, OPENING_MS);
@@ -1498,8 +1562,10 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
   // Som em inglês dentro do filme (Lucas, 2026-12-29). O runtime tenta
   // tocar com som; se o aparelho bloquear áudio automático sem toque,
   // o filme segue mudo sem nenhuma mensagem na tela — o primeiro toque
-  // em qualquer ponto da abertura (menos PULAR) reinicia do zero com
-  // som no aparelho e rearma o relógio de 15 s, sem perder fala.
+  // em qualquer ponto da abertura (menos PULAR) libera o som NO PONTO
+  // atual, sem reiniciar a cena. Correção de veredito G100 (Lucas,
+  // 2026-12-29 23:16): reiniciar do zero virava relay — primeira cena
+  // sem som, depois a mesma cena retornava com som.
   let openingSoundBlocked = false;
   const playOpeningWithSound = () => {
     if (!openingFilm) return Promise.resolve(false);
@@ -1550,21 +1616,23 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     orientationQuery?.addEventListener?.('change', syncOpeningOrientation);
     syncOpeningOrientation();
   } catch { /* <source media> + contain/backdrop seguem ocupando a tela */ }
-  // Primeiro toque na abertura = som no aparelho, sem botão/mensagem.
-  // Toque em PULAR ABERTURA não reinicia: ele pula (listener próprio).
+  // Primeiro toque na abertura = som no aparelho, sem botão/mensagem
+  // e SEM reiniciar a cena: desmuta no ponto atual, backdrop segue
+  // sincronizado e o relógio de 15 s não rearma (abertura única
+  // contínua, Lucas 2026-12-29 23:16). Toque em PULAR pula direto.
   openingScreen?.addEventListener('pointerdown', (event) => {
     if (!openingFilm || !openingSoundBlocked || root.dataset.step !== 'opening') return;
     if (event?.target?.closest?.('#openingSkip')) return;
     openingSoundBlocked = false;
-    try { openingFilm.currentTime = 0; } catch { /* segue do ponto atual */ }
-    syncOpeningBackdrop('restart');
-    playOpeningWithSound().then((played) => {
-      if (!played) { openingSoundBlocked = true; return; }
-      armOpeningTimer();
-    });
+    openingFilm.muted = false;
+    openingFilm.volume = 1;
+    syncOpeningBackdrop('play');
+    try {
+      Promise.resolve(openingFilm.play()).catch(() => { openingSoundBlocked = true; });
+    } catch { openingSoundBlocked = true; }
   });
   armOpeningTimer();
-  $('#openingSkip').addEventListener('click', afterOpening);
+  $('#openingSkip').addEventListener('click', skipOpening);
 
   // 2) Congela neon → cadastro.
   $('#freezeCta').addEventListener('click', () => show('register'));
