@@ -1058,13 +1058,15 @@ function locustGeometry() {
     fp(new THREE.PlaneGeometry(.006, .006), '#4a4024', { x: .045, y: .1, z: .3, ry: -.35, rx: -.5 }),
     fp(flatF(.085, .34), '#c9bd8a', { x: -.035, y: .055, z: -.06, ry: .08 }),
     fp(flatF(.085, .34), '#bfb27e', { x: .035, y: .055, z: -.06, ry: -.08 }),
-    // fêmur traseiro (a assinatura do gafanhoto) + tíbia fina
+    // fêmur traseiro (a assinatura do gafanhoto) + tíbia/tarso em duas
+    // peças anguladas e tonalmente distintas. Quatro quads mantêm o mesmo
+    // número de tris das placas antigas, sem custo extra por instância.
     fp(coneF(.045, .3, 4), '#7a6c36', { x: -.095, y: .015, z: -.04, rx: Math.PI / 2 - .35, rz: .25 }),
     fp(coneF(.045, .3, 4), '#7a6c36', { x: .095, y: .015, z: -.04, rx: Math.PI / 2 - .35, rz: -.25 }),
-    fp(new THREE.PlaneGeometry(.012, .012), '#5d5228', { x: -.13, y: -.07, z: -.16, rx: .5 }),
-    fp(new THREE.PlaneGeometry(.012, .012), '#5d5228', { x: .13, y: -.07, z: -.16, rx: .5 }),
-    fp(new THREE.PlaneGeometry(.01, .16), '#5d5228', { x: -.06, y: -.08, z: .12, rz: .45 }),
-    fp(new THREE.PlaneGeometry(.01, .16), '#5d5228', { x: .06, y: -.08, z: .12, rz: -.45 }),
+    fp(new THREE.PlaneGeometry(.012, .13), '#5d5228', { x: -.12, y: -.055, z: -.105, rx: -.45, ry: -.18, rz: .3 }),
+    fp(new THREE.PlaneGeometry(.012, .13), '#5d5228', { x: .12, y: -.055, z: -.105, rx: -.45, ry: .18, rz: -.3 }),
+    fp(new THREE.PlaneGeometry(.008, .07), '#463e22', { x: -.13, y: -.11, z: -.19, rx: -.55, ry: -.1, rz: .2 }),
+    fp(new THREE.PlaneGeometry(.008, .07), '#463e22', { x: .13, y: -.11, z: -.19, rx: -.55, ry: .1, rz: -.2 }),
   ]);
 }
 function buildLocustSwarm(rng) {
