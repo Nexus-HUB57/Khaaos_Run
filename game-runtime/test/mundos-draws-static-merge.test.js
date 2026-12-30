@@ -65,10 +65,15 @@ if (typeof globalThis.document === 'undefined') {
 // colisores idênticos antes/depois (1095/1165/1199, 1268) em afc413d→
 // dd8912f; só o baseline de tris é remedido, sem apagar marco nenhum.
 const BASELINE = {
+  // Remedido 2026-12-30 (EVA, trincheiras do CIGKV): crista de sacos
+  // gordos segmentados + duckboards com vãos + spoil em montes somam
+  // +1.464 tris nos 3 tiers (família 540→2.004), draws idênticos
+  // (3 materiais fundidos/linha) e colisores intactos — baseline de
+  // tris remedido na mesma seed, tetos Fase 11 sem re-pin de draws.
   CIGKV: {
-    low: { draws: 1799, tris: 166749, savedMin: 90 },
-    medium: { draws: 1867, tris: 196571, savedMin: 90 },
-    high: { draws: 1901, tris: 210653, savedMin: 90 },
+    low: { draws: 1799, tris: 168213, savedMin: 90 },
+    medium: { draws: 1867, tris: 198035, savedMin: 90 },
+    high: { draws: 1901, tris: 212117, savedMin: 90 },
   },
   Priadus: {
     // Remedido 2026-12-29 (Missão Priadus Onda 2 — D1 cobertura de setor +
