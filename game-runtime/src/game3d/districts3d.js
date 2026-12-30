@@ -2336,6 +2336,7 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
   const spinners = [];   // anéis quânticos / rotores: { obj, axis, speed, phase }
   const pulses = [];     // F43 — bioluminescência: { mesh, base, phase }
   const snappers = [];   // T08 — plantas-armadilha: { a, b, phase } (bisagras)
+  const footstepWetZones = []; // zonas de água exatas, derivadas da mesma geometria visual
 
   // ---------- patches de solo ----------
   const patchGeo = new THREE.CircleGeometry(1, 18); // disco de solo (era 26 seg)
@@ -2351,6 +2352,9 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
     const dummy = new THREE.Object3D();
     list.forEach((p, i) => {
       const v = patchInstanceVariation(`${layout.seed}:${scenario.id}:${type}`, i);
+      if (type === 'waterpool' || type === 'stream' || type === 'lake') {
+        footstepWetZones.push({ x: p.x, z: p.z, rx: p.r * p.sx, rz: p.r * v.sy, rot: p.rot, type });
+      }
       dummy.position.set(p.x, .018 + i * .0009, p.z); // stagger anti z-fight
       dummy.rotation.set(-Math.PI / 2, 0, p.rot);
       dummy.scale.set(p.r * p.sx, p.r * v.sy, 1);
@@ -2377,11 +2381,17 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
         for (let j = 0; j < 2; j++) {
           const a = puddleRng.next() * Math.PI * 2;
           const rr = puddleRng.next() * p.r * .48;
-          puddleDummy.position.set(p.x + Math.cos(a) * rr, .026 + puddleIndex * .0001, p.z + Math.sin(a) * rr);
-          puddleDummy.rotation.set(-Math.PI / 2, 0, puddleRng.next() * Math.PI);
-          puddleDummy.scale.set(p.r * (.15 + puddleRng.next() * .17), p.r * (.07 + puddleRng.next() * .15), 1); // P1.2: razão de elipse variada (não sempre ~2:1)
+          const puddleX = p.x + Math.cos(a) * rr;
+          const puddleZ = p.z + Math.sin(a) * rr;
+          const puddleRot = puddleRng.next() * Math.PI;
+          const puddleRx = p.r * (.15 + puddleRng.next() * .17);
+          const puddleRz = p.r * (.07 + puddleRng.next() * .15);
+          puddleDummy.position.set(puddleX, .026 + puddleIndex * .0001, puddleZ);
+          puddleDummy.rotation.set(-Math.PI / 2, 0, puddleRot);
+          puddleDummy.scale.set(puddleRx, puddleRz, 1); // P1.2: razão de elipse variada (não sempre ~2:1)
           puddleDummy.updateMatrix();
           puddles.setMatrixAt(puddleIndex++, puddleDummy.matrix);
+          footstepWetZones.push({ x: puddleX, z: puddleZ, rx: puddleRx, rz: puddleRz, rot: puddleRot, type: 'mudlane-puddle' });
         }
       }
       puddles.renderOrder = 3;
@@ -2654,6 +2664,7 @@ export function buildDistrictDressing(scene, layout, scenario, q, { contactShado
     counts: placements.counts,
     animators,
     placements,
+    footstepWetZones,
     group: dressing,
     sectorCoverCount,
     silhouettePieces,
