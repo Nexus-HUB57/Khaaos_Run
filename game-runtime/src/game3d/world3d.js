@@ -337,8 +337,9 @@ function createSky(scenario) {
 // amarelas" genérico; supersede o estilo F61 mantido abaixo como metadado):
 // a parede materializa o HAZARD CANÔNICO de cada mundo
 // (README "Ontologia dos Mundos" / WORLDS_CANONICAL_SUMMARY):
-//   CIGKV     — PULSO KHAAOS  : campo de energia ciano (mesma assinatura dos
-//               domos de contenção #7fd8e8) com bandas de varredura
+//   CIGKV     — ARAME FARPADO : cerco de concertina metálica no chão
+//               (veredito Lucas 2026-12-30: campo ciano lia "risquinhos
+//               azuis dançando no ar", Roblox/amador — fora)
 //   Barburhen — CHUVA ÁCIDA   : cortina de azedume VERDE com veios caindo
 //               (W1 "Água da Morte")
 //   Priadus   — NÉVOA DE ESPOROS: murmúrio verde-escuro orgânico à deriva
@@ -348,7 +349,7 @@ function createSky(scenario) {
 //   Arukheea  — TSUNAMI       : lâmina d'água TEAL com cristas subindo e
 //               espuma na borda superior (W4 "Tsunami")
 export const RING_WALL_THEMES = Object.freeze({
-  CIGKV: Object.freeze({ mode: 'energy', a: '#7fd8e8', b: '#0f3a4a', glow: '#aef2ff', fall: .35, bands: 3, density: .55 }),
+  CIGKV: Object.freeze({ mode: 'barbed', a: '#9aa1a8', b: '#2c3034', glow: '#e8eef2', fall: 0, bands: 0, density: 1 }), // aço galvanizado, sem animação
   Barburhen: Object.freeze({ mode: 'rain', a: '#79c93c', b: '#1e3c10', glow: '#b6ff5e', fall: 2.2, bands: 9, density: .6 }),
   Priadus: Object.freeze({ mode: 'fog', a: '#5a7a20', b: '#141f0c', glow: '#87b04a', fall: .12, bands: 2, density: .72 }),
   Ckesalth: Object.freeze({ mode: 'smoke', a: '#4a443a', b: '#100d09', glow: '#8a7a58', fall: -.55, bands: 4, density: .8 }),
@@ -381,7 +382,7 @@ export function tsunamiSurge(scenarioId, radius) {
 // Fase 61 — paleta/estilo por mundo (metadado de leitura; o shader roda no
 // tema canônico do Task 64). Mantido para compatibilidade de consumo.
 export const RING_WALL_STYLES = Object.freeze({
-  CIGKV: Object.freeze({ color: '#66e0ff', color2: '#8b5cf6', opacity: .8, grid: 1, streak: 0, crest: 0, bands: .12, flow: .22 }),
+  CIGKV: Object.freeze({ color: '#9aa1a8', color2: '#2c3034', opacity: .96, grid: 0, streak: 0, crest: 0, bands: 0, flow: 0 }), // concertina de aço, estática
   Barburhen: Object.freeze({ color: '#8aff3d', color2: '#3f6212', opacity: .8, grid: .25, streak: 1, crest: 0, bands: .2, flow: 1.15 }),
   Priadus: Object.freeze({ color: '#4d7c2a', color2: '#1a2e12', opacity: .85, grid: 0, streak: 0, crest: 0, bands: .5, flow: .1 }),
   Ckesalth: Object.freeze({ color: '#4a4238', color2: '#b45309', opacity: .9, grid: 0, streak: 0, crest: 0, bands: .62, flow: .14 }),
@@ -396,8 +397,10 @@ export function createRingWall(scenarioId = 'CIGKV') {
   const theme = ringWallTheme(scenarioId);
   const st = ringWallStyle(scenarioId); // metadado F61 exposto em userData
   const group = new THREE.Group();
+  const barbed = theme.mode === 'barbed';
+  const wallHeight = barbed ? 2.6 : 34; // cerca real no chão, não cortina no céu
   const mk = (radius, opacity, colorKey) => {
-    const geo = new THREE.CylinderGeometry(radius, radius, 34, 96, 1, true);
+    const geo = new THREE.CylinderGeometry(radius, radius, wallHeight, barbed ? 192 : 96, 1, true);
     const mat = new THREE.ShaderMaterial({
       transparent: true, side: THREE.DoubleSide, depthWrite: false,
       uniforms: {
@@ -407,7 +410,8 @@ export function createRingWall(scenarioId = 'CIGKV') {
         glow: { value: new THREE.Color(theme.glow) },
         fall: { value: theme.fall },
         bands: { value: theme.bands },
-        mode: { value: { energy: 0, rain: 1, fog: 2, smoke: 3, wave: 4 }[theme.mode] ?? 0 },
+        mode: { value: { energy: 0, rain: 1, fog: 2, smoke: 3, wave: 4, barbed: 5 }[theme.mode] ?? 0 },
+        ringRadius: { value: 400 }, wallHeight: { value: wallHeight },
         density: { value: theme.density * (colorKey === 'glow' ? .55 : 1) },
         surge: { value: 0 },
         opacity: { value: opacity },
@@ -435,7 +439,7 @@ export function createRingWall(scenarioId = 'CIGKV') {
         uniform float time; uniform float fall; uniform float bands; uniform int mode;
         uniform vec3 colorA; uniform vec3 colorB; uniform vec3 glow;
         uniform float density; uniform float opacity; uniform float surge;
-        uniform vec3 fogColor; uniform float fogDensity;
+        uniform vec3 fogColor; uniform float fogDensity; uniform float ringRadius; uniform float wallHeight;
         varying vec2 vUv; varying vec3 vPos; varying float vDepth;
         float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         void main() {
@@ -444,6 +448,8 @@ export function createRingWall(scenarioId = 'CIGKV') {
           float edge = edgeTop * edgeBottom;
           float body = 0.0;   // padrão do hazard corrente
           float crest = 0.0;  // brilho de borda (espuma/onda/varredura)
+          float shadowM = 0.0; float steel = 0.0; // concertina: sombra no chão + tom do aço
+          if (mode == 5) edge = 1.0; // cerca não desvanece nas bordas
           if (mode == 1) {
             // CHUVA ÁCIDA: veios FINOS caindo (veredito Lucas 2026-12-21:
             // "quadrados verdes" — colunas de 220 com step + bandas fract
@@ -498,6 +504,46 @@ export function createRingWall(scenarioId = 'CIGKV') {
             crest += smoothstep(.055 + surge * .06, .0, abs(vUv.y - crestY)) * (0.75 + .25 * sin(vUv.x * 40.0 - time * 3.0)) * (1.25 + surge * 2.0);
             crest += smoothstep(.035, .0, abs(vUv.y - (crestY - .16 - surge * .08))) * (.35 + surge * .8); // segunda crista
             crest += smoothstep(.025, .0, abs(vUv.y - (crestY - .34 - surge * .1))) * surge * .55; // terceira ao fechar
+          } else if (mode == 5) {
+            // CONCERTINA CIGKV (Lucas 2026-12-30): espiral de aço com farpas
+            // sobre postes, no chão, estática — nada de linha azul dançando.
+            // Tudo em METROS de arco (ringRadius real via uniform do main):
+            // poste a cada 3 m, espirais de ~0,9 m, farpas nas interseções.
+            float arc = vUv.x * 6.28318 * max(ringRadius, 1.0);
+            float yM = vUv.y * wallHeight;
+            // postes de aço escuro (perfil em T lê pela sombra lateral)
+            float postCell = fract(arc / 3.0);
+            float postD = abs(postCell - .5) * 3.0;
+            float post = smoothstep(.075, .045, postD) * smoothstep(2.62, 2.5, yM);
+            float postShade = smoothstep(.075, .0, postD - .03) * step(0.0, postCell - .5);
+            // braço inclinado do topo (cerca militar: arame pende p/ fora)
+            float arm = smoothstep(.05, .02, abs(yM - (2.28 + .3 * smoothstep(.12, .0, postD)))) * smoothstep(.16, .05, postD);
+            // espirais concertina: 4 voltas empilhadas, festão senoidal em arco
+            float coil = 0.0; float coilShade = 0.0;
+            for (int i = 0; i < 4; i++) {
+              float rowY = .42 + float(i) * .58;
+              float festoon = rowY + .26 * sin(arc * 6.9813 + float(i) * 1.7);
+              float d = abs(yM - festoon);
+              coil = max(coil, smoothstep(.035, .012, d));
+              coilShade = max(coilShade, smoothstep(.035, .0, d) * (.5 + .5 * cos(arc * 6.9813 + float(i) * 1.7)));
+            }
+            // fios diagonais cruzados entre voltas (losango da concertina)
+            float diag1 = abs(fract((arc + yM * 1.35) / .58) - .5) * .58;
+            float diag2 = abs(fract((arc - yM * 1.35) / .58) - .5) * .58;
+            float diag = max(smoothstep(.022, .008, diag1), smoothstep(.022, .008, diag2))
+              * smoothstep(.18, .4, yM) * smoothstep(2.45, 2.25, yM);
+            // farpas: cruzinhas claras nas interseções da malha
+            vec2 barbCell = vec2(fract(arc / .29) - .5, fract(yM / .29) - .5) * .29;
+            float barb = smoothstep(.05, .015, min(abs(barbCell.x + barbCell.y), abs(barbCell.x - barbCell.y)))
+              * smoothstep(.09, .03, length(barbCell)) * smoothstep(.25, .45, yM) * smoothstep(2.4, 2.2, yM);
+            // fio liso de amarração no topo e na base
+            float tie = max(smoothstep(.02, .008, abs(yM - 2.42)), smoothstep(.02, .008, abs(yM - .22)));
+            body = max(max(post, arm), max(max(coil, diag * .85), max(barb, tie)));
+            steel = clamp(coilShade * .8 + diag * .35 + barb * .9 - postShade * .7 - post * .25, 0.0, 1.0);
+            crest = barb * .55 + coilShade * coil * .3; // brilho do aço, parado
+            // sombra de contato: faixa escura no pé + sombra projetada dos postes
+            shadowM = smoothstep(.3, .02, yM) * .8
+              + smoothstep(.16, .02, abs(postD - .22 - yM * .12)) * smoothstep(.5, .05, yM) * .5;
           } else {
             // PULSO KHAAOS: campo de energia com varredura vertical e grade sutil
             float scan = smoothstep(.04, .0, abs(fract(vUv.y * 2.0 - time * fall) - .5) - .02);
@@ -505,6 +551,12 @@ export function createRingWall(scenarioId = 'CIGKV') {
             body = scan * .5 + grid * .12;
           }
           float a = (0.16 + body * density * 1.25) * edge * opacity + crest * .8 * edge;
+          if (mode == 5) {
+            // vazado de verdade: só fio/poste/farpa têm alpha — mira e vista
+            // atravessam os vãos; sombra só no pé da cerca.
+            a = max(body * .97, shadowM * .32) * opacity;
+            if (a < .02) discard;
+          }
           if (mode == 4) {
             // parede d'água inegável: piso de alpha alto em toda a coluna,
             // crista praticamente opaca de espuma branca-azulada
@@ -514,6 +566,7 @@ export function createRingWall(scenarioId = 'CIGKV') {
           float fogFactor = 1.0 - exp(-fogDensity * fogDensity * vDepth * vDepth);
           if (mode == 4) fogFactor *= .45; // tsunami se anuncia de longe (sem o véu vermelho do fix F61)
           vec3 col = mix(mix(colorB, colorA, body), fogColor, clamp(fogFactor, 0.0, 1.0));
+          if (mode == 5) col = mix(mix(colorB, colorA, steel), fogColor, clamp(fogFactor, 0.0, 1.0));
           col += glow * crest * (1.0 - fogFactor);
           gl_FragColor = vec4(col, a * (1.0 - clamp(fogFactor, 0.0, 1.0)));
         }`,
@@ -521,10 +574,17 @@ export function createRingWall(scenarioId = 'CIGKV') {
     return new THREE.Mesh(geo, mat);
   };
   const wave = theme.mode === 'wave';
-  const inner = mk(1, wave ? .96 : .7, 'inner'); // E2E: tsunami quase opaco
-  const outer = mk(1.004, wave ? .55 : .3, 'glow');
-  group.add(inner, outer);
-  group.userData.uniforms = [inner.material.uniforms, outer.material.uniforms];
+  const inner = mk(1, wave ? .96 : barbed ? .97 : .7, 'inner'); // E2E: tsunami quase opaco
+  if (barbed) {
+    group.add(inner); // cerca é uma só: sem halo duplicando o fio
+    group.userData.uniforms = [inner.material.uniforms];
+    group.userData.groundFence = true; // main pousa a cerca no chão (y=altura/2)
+    group.userData.fenceHeight = wallHeight;
+  } else {
+    const outer = mk(1.004, wave ? .55 : .3, 'glow');
+    group.add(inner, outer);
+    group.userData.uniforms = [inner.material.uniforms, outer.material.uniforms];
+  }
   group.userData.ringWallTheme = theme;
   group.userData.style = st; // F61 — metadado de estilo (leitura/debug)
   group.userData.scenarioId = String(scenarioId);
