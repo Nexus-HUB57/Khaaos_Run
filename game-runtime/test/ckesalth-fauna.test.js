@@ -250,3 +250,27 @@ test('Ckesalth fauna: determinismo (mesma seed/layout → mesmos placements)', (
   const b = faunaPlacements(layout, 'Ckesalth', { density: .7 });
   assert.deepEqual(a.items, b.items);
 });
+
+test('Ckesalth fauna: gafanhoto mantém pernas articuladas, geometria determinística e escala natural', () => {
+  const layout = getWorldLayout('CIGKV-3D-01', 'Ckesalth');
+  const buildLocust = () => {
+    const scene = new THREE.Scene();
+    const fauna = buildFauna(scene, layout, resolveScenario('Ckesalth'), { dressingFactor: .7 });
+    const swarm = fauna.group.children.find((child) => child.userData.species === 'locust');
+    assert.ok(swarm, 'enxame de gafanhotos presente no Ckesalth');
+    return swarm.userData.swarmMesh.geometry;
+  };
+  const a = buildLocust();
+  const b = buildLocust();
+  assert.equal(a.attributes.position.count / 3, 68,
+    'tíbia/tarso articulados sem aumentar os 68 tris por indivíduo');
+  assert.deepEqual([...a.attributes.position.array], [...b.attributes.position.array],
+    'mesma geometria procedural em builds repetidos');
+  assert.deepEqual([...a.attributes.color.array], [...b.attributes.color.array],
+    'tonalidade das articulações determinística');
+  a.computeBoundingBox();
+  const size = a.boundingBox.getSize(new THREE.Vector3());
+  const naturalSpan = Math.max(size.x, size.y, size.z) * .15; // escala fixa aplicada pelo builder do enxame
+  assert.ok(naturalSpan >= .065 && naturalSpan <= .085,
+    `gafanhoto permanece em escala natural (~7 cm; ${naturalSpan.toFixed(3)} m)`);
+});
