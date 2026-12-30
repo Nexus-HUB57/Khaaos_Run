@@ -155,6 +155,62 @@ function terrainTint(h, x, z, scenarioId) {
   ];
 }
 
+// ---- identidade de ENCOSTA por mundo (frente terrenos/gráficos) ----
+// A tinta por altitude dizia QUÃO ALTO; faltava dizer O QUE a encosta É.
+// Cada mundo responde à inclinação com matéria própria — é a leitura que
+// separa os cinco terrenos de relance, sem textura nova, sem draw novo,
+// sem custo por frame (vertex color resolvido no build):
+//   CIGKV     — rocha seca exposta na encosta do vale/colina
+//   Barburhen — barro úmido escorrido (encosta segura umidade)
+//   Priadus   — limo/alga de mangue na margem inclinada
+//   Ckesalth  — estratos de mesa: faixas por altitude SÓ na encosta
+//   Arukheea  — face de deslizamento de areia clara
+// Plano (normal.y=1, área jogável) é identidade EXATA: multiplicador 1,
+// o contrato do plano jogável não muda um bit de tinta.
+export const TERRAIN_SLOPE_IDENTITY = {
+  CIGKV:     { slope: [.80, .74, .66], strength: .55, strata: 0 },
+  Barburhen: { slope: [.70, .76, .64], strength: .45, strata: 0 },
+  Priadus:   { slope: [.60, .76, .64], strength: .60, strata: 0 },
+  Ckesalth:  { slope: [.96, .86, .70], strength: .50, strata: .10 },
+  Arukheea:  { slope: [1.02, .94, .80], strength: .40, strata: 0 },
+};
+
+/**
+ * Aplica a identidade de encosta sobre as vertex colors já calculadas,
+ * usando a normal real da malha (slope = 1 − normal.y). Pura sobre a
+ * geometria: mesma entrada → mesma tinta. Retorna quantos vértices
+ * inclinados foram modulados (prova/inspeção).
+ */
+export function applyTerrainSlopeTint(geometry, scenarioId) {
+  const profile = TERRAIN_SLOPE_IDENTITY[scenarioId] ?? TERRAIN_SLOPE_IDENTITY.CIGKV;
+  const normal = geometry?.attributes?.normal;
+  const color = geometry?.attributes?.color;
+  const position = geometry?.attributes?.position;
+  if (!normal || !color || !position) return 0;
+  let modulated = 0;
+  for (let i = 0; i < color.count; i++) {
+    const ny = Math.max(0.05, Math.min(1, normal.getY(i)));
+    // inclinação real (tan do ângulo): 10°≈.18, 20°≈.36, 33°≈.65.
+    // (1−ny) subestimaria encosta de terreno — 20° daria só 6%.
+    const slope = Math.min(1, Math.sqrt(1 - ny * ny) / ny / 0.65);
+    if (slope <= 0.001) continue; // plano: identidade exata
+    // resposta suave: encosta leve quase não muda, escarpa lê matéria
+    const k = smooth(slope) * profile.strength;
+    // estratos (Ckesalth): faixa senoidal por altitude, só onde inclina
+    const band = profile.strata
+      ? 1 + profile.strata * Math.sin(position.getY(i) * 2.4) * smooth(slope)
+      : 1;
+    color.setXYZ(i,
+      Math.max(0, Math.min(1.15, color.getX(i) * (1 + (profile.slope[0] - 1) * k) * band)),
+      Math.max(0, Math.min(1.15, color.getY(i) * (1 + (profile.slope[1] - 1) * k) * band)),
+      Math.max(0, Math.min(1.15, color.getZ(i) * (1 + (profile.slope[2] - 1) * k) * band)),
+    );
+    modulated++;
+  }
+  color.needsUpdate = true;
+  return modulated;
+}
+
 /**
  * Malha do terreno com relevo. Substitui o plano plano do buildScene:
  * textura de BIOMA do cenário (F49 — GROUND_BIOMES 34×, roughness/relevo
@@ -208,6 +264,7 @@ export function buildTerrain(scenario, { segments = 96 } = {}) {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
+  const slopeVertices = applyTerrainSlopeTint(geo, scenario.id);
   // F49 — a bioma vive na TEXTURA (canvas próprio por mundo); o groundTint do
   // cenário NÃO multiplica mais o terreno (evita rebaptizar barro/areia) — ele
   // segue alimentando o IBL/envmap (world3d) e o minimapa.
@@ -226,6 +283,8 @@ export function buildTerrain(scenario, { segments = 96 } = {}) {
   mesh.userData.terrain = true;
   mesh.userData.biome = scenario.id;
   mesh.userData.vertexCacheBlock = TERRAIN_CACHE_BLOCK;
+  mesh.userData.slopeIdentity = scenario.id;
+  mesh.userData.slopeVertices = slopeVertices;
   return mesh;
 }
 
@@ -265,6 +324,7 @@ export function buildValeTerrainPatch(scenario, tier = 'low', sharedMaterial = n
     uv.setXY(i, (R.minX + uv.getX(i) * w) / 984 * 56, (R.minZ + uv.getY(i) * d) / 984 * 56);
   }
   geo.computeVertexNormals();
+  const slopeVertices = applyTerrainSlopeTint(geo, 'CIGKV');
   // material COMPARTILHADO com a malha global (zero textura nova)
   const mat = sharedMaterial ?? groundMaterial(56, null, 'CIGKV');
   mat.vertexColors = true;
@@ -273,5 +333,7 @@ export function buildValeTerrainPatch(scenario, tier = 'low', sharedMaterial = n
   mesh.name = 'vale-terrain-patch';
   mesh.userData.terrain = true;
   mesh.userData.valePatch = true;
+  mesh.userData.slopeIdentity = 'CIGKV';
+  mesh.userData.slopeVertices = slopeVertices;
   return mesh;
 }

@@ -253,7 +253,7 @@ test('player: rede fraca usa low + preload metadata, stall cai pra voz', () => {
   handle.close();
 });
 
-test('player: skip só na repetição, após 2s, por toque e teclado', () => {
+test('player CIGKV: entrada completa de 15 s, sem skip antes do fim (Lucas 2026-12-30)', () => {
   const timers = [];
   const handle = showLiveActionEntry({
     scenarioId: 'CIGKV',
@@ -272,10 +272,9 @@ test('player: skip só na repetição, após 2s, por toque e teclado', () => {
   assert.equal(skip.hidden, true);
   handle.root.dispatch('keydown', { key: 'Escape' });
   assert.notEqual(handle.root.removed, true, 'sem skip visível, teclado não pula');
-  timers.find((t) => t.ms === 2000).fn();
-  assert.equal(skip.hidden, false);
-  handle.root.dispatch('keydown', { key: 'Escape' });
-  assert.equal(handle.root.removed, true);
+  assert.equal(timers.some((t) => t.ms === 2000), false, 'sem skip aos 2 s: cena completa');
+  timers.find((t) => t.ms === 15000).fn();
+  assert.equal(handle.root.removed, true, 'cena completa de 15 s fecha sozinha');
 });
 
 test('player: cache versionado — chave, hit troca fonte, grava só em rede boa', async () => {

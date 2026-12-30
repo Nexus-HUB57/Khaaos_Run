@@ -16,14 +16,17 @@ import { OPENING_TV_OFF_MS, OPENING_LOGO_SRC } from '../src/game3d/platformEntry
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (path) => readFileSync(resolve(here, path), 'utf8');
 
-test('abertura sem relay: toque libera som sem reiniciar cena nem relógio', () => {
+test('abertura sem relay/delay: bloqueada segura no início, toque toca com a primeira fala', () => {
   const runtime = read('../src/game3d/platformEntry3d.js');
   const pointer = runtime.match(/openingScreen\?\.addEventListener\('pointerdown'[\s\S]*?\n  \}\);/)?.[0];
   assert.ok(pointer, 'listener do primeiro toque existe');
-  assert.doesNotMatch(pointer, /currentTime\s*=\s*0/, 'toque não volta o filme ao zero');
-  assert.doesNotMatch(pointer, /restart/, 'toque não reinicia backdrop');
-  assert.doesNotMatch(pointer, /armOpeningTimer/, 'toque não rearma o relógio de 15 s');
-  assert.match(pointer, /openingFilm\.muted = false;/, 'toque desmuta no ponto atual');
+  // Lucas 2026-12-30: filme mudo correndo comia a primeira fala do
+  // Marechal e o som só surgia no alerta. Bloqueado = segurado no
+  // quadro inicial; toque toca do início com som.
+  assert.match(runtime, /openingFilm\.pause\(\); openingFilm\.currentTime = 0;/, 'bloqueado segura no início');
+  assert.doesNotMatch(runtime, /openingFilm\.muted = true;\s*\n\s*syncOpeningBackdrop\('play'\);/, 'nunca roda mudo');
+  assert.match(pointer, /openingFilm\.muted = false;/, 'toque libera o som');
+  assert.match(pointer, /armOpeningClockOnce/, 'relógio de 15 s arma quando o filme toca');
   assert.doesNotMatch(runtime, /ATIVAR SOM/, 'sem mensagem de ligar som');
 });
 
@@ -52,6 +55,6 @@ test('sem salto controlado nem paraquedas: desembarque na parada, HUD sem tecla'
   assert.match(sim, /a\.dropPhase = null;/, 'desembarque sem queda/paraquedas');
   assert.match(sim, /a\.zuShieldT = ZU_TRAIN\.GRACE_S;/, 'escudo de 15 s no desembarque');
   assert.match(room, /a\.zuShieldT = ZU_TRAIN\.GRACE_S;/, 'escudo de 15 s online');
-  assert.match(main, /pg\.visible = this\.viewMode !== 'fps' && !p\.trainOnboard;/, 'jogador a bordo não surge em solo');
+  assert.match(main, /pg\.visible = this\.viewMode !== 'fps' && \(!p\.trainOnboard \|\| this\._stationStart\);/, 'a bordo oculto; CIGKV visível na estação desde o primeiro quadro');
   assert.match(main, /g\.visible = !b\.trainOnboard;/, 'bots a bordo não surgem em solo');
 });

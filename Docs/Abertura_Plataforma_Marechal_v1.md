@@ -175,3 +175,19 @@ Correção: salto de porta/rampa é queda curta `dropPhase='door'`
 (gravidade do mundo, sem dossel) em trem, comboio e lancha, offline
 e online, mantendo corredor seguro e escudo de 15 s. Desembarque
 obrigatório na parada segue pousando direto na plataforma/rampa.
+
+
+## Correção som desde a primeira fala (Lucas, G100 2026-12-30 17:23 BRT)
+
+Veredito de Lucas: entrada da abertura sem som, com delay, sem a
+primeira fala do Marechal; o som começava apenas no alerta da
+recompensa. Causa: com o autoplay com som bloqueado, o filme rodava
+mudo e o primeiro toque desmutava no ponto atual — as falas iniciais
+já tinham passado.
+
+Correção: bloqueado sem toque, o filme segura no quadro inicial e
+não roda mudo; o primeiro toque toca do início, com som desde a
+primeira fala do Marechal, cena única contínua sem relay e sem
+mensagem de som. O relógio de 15 s só arma quando o filme realmente
+toca. Fullscreen, legendas em inglês e TV desligando + logo KR ao
+fim seguem como estavam.
