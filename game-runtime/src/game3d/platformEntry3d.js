@@ -1580,7 +1580,10 @@ export function bindPlatformEntry({ doc = document, storage = localStorage, sess
     armOpeningTimer();
   };
   const playOpeningWithSound = () => {
-    if (!openingFilm) return Promise.resolve(false);
+    if (!openingFilm || typeof openingFilm.play !== 'function') {
+      armOpeningClockOnce();
+      return Promise.resolve(false);
+    }
     openingFilm.muted = false;
     openingFilm.volume = 1;
     syncOpeningBackdrop('play');
