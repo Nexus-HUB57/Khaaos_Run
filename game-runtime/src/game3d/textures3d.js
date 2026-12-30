@@ -1314,11 +1314,11 @@ function groundCanvas() {
   // marcos do campo; o normalMap derivado da textura dá profundidade sutil.
   for (let lane = 0; lane < 7; lane++) {
     const y = 34 + lane * 72 + (random() - .5) * 18;
-    const drift = (random() - .5) * 26;
-    const halfWidth = 15;
+    const drift = (random() - .5) * 64;
+    const halfWidth = 9 + random() * 13;
     const g = x.createLinearGradient(0, y - halfWidth, 0, y + halfWidth);
     g.addColorStop(0, 'rgba(66,52,34,0)');
-    g.addColorStop(.5, 'rgba(72,56,35,.16)');
+    g.addColorStop(.5, 'rgba(72,56,35,.07)');
     g.addColorStop(1, 'rgba(66,52,34,0)');
     x.fillStyle = g;
     x.beginPath();
@@ -1330,8 +1330,8 @@ function groundCanvas() {
     x.quadraticCurveTo(384, y - drift + halfWidth, 256, y + halfWidth);
     x.quadraticCurveTo(128, y + drift + halfWidth, 0, y + halfWidth);
     x.closePath(); x.fill();
-    for (const offset of [-7, 7]) {
-      x.strokeStyle = 'rgba(52,42,29,.16)'; x.lineWidth = 2.2;
+    for (const offset of [-halfWidth * .45, halfWidth * .38]) {
+      x.strokeStyle = 'rgba(52,42,29,.16)'; x.lineWidth = 1.3;
       x.beginPath(); x.moveTo(0, y + offset);
       x.quadraticCurveTo(128, y + drift + offset, 256, y + offset);
       x.quadraticCurveTo(384, y - drift + offset, 512, y + offset);
@@ -1350,6 +1350,75 @@ function groundCanvas() {
         x.beginPath(); x.moveTo(px + ox, py + oy);
         x.lineTo(px + dx + ox, py + dy + oy); x.stroke();
       });
+  }
+  // CIGKV CHÃO GENUÍNO (veredito G100 2026-12-30 18:35: "pedras
+  // realistas, mas em alguns pontos chão Roblox ainda"): os pontos
+  // chapados eram massa lavada sem matéria. Agora o tile carrega a
+  // coerência do clima travado (dia claro, poças e lama, rua de terra):
+  // bolsões de lama úmida irregulares com reflexo de céu, placas de
+  // lama seca rachada e cascalho agrupado — tudo wrapDraw, mesmo
+  // canvas 512², zero textura/draw novo. Pedras elogiadas intactas.
+  for (let i = 0; i < 34; i++) { // lama úmida: blob orgânico multi-círculo
+    const mx = random() * 512, my = random() * 512, mr = 14 + random() * 34;
+    const lobes = [];
+    for (let l = 0; l < 5; l++) lobes.push({
+      dx: (random() - .5) * mr * 1.1, dy: (random() - .5) * mr * .7,
+      r: mr * (.38 + random() * .4),
+    });
+    const wet = .16 + random() * .16, sky = .10 + random() * .12;
+    wrapDraw(mx, my, mr * 1.3, (ox, oy) => {
+      for (const lobe of lobes) {
+        x.fillStyle = `rgba(46,40,28,${wet})`;
+        x.beginPath(); x.arc(mx + lobe.dx + ox, my + lobe.dy + oy, lobe.r, 0, 7); x.fill();
+      }
+      // lâmina rasa refletindo o céu azul do dia claro (poça, não espelho duro)
+      x.fillStyle = `rgba(150,180,205,${sky})`;
+      x.beginPath();
+      x.ellipse(mx - mr * .18 + ox, my - mr * .2 + oy, mr * .42, mr * .2, -.4, 0, 7);
+      x.fill();
+      x.fillStyle = `rgba(210,228,240,${sky * .7})`;
+      x.beginPath();
+      x.ellipse(mx - mr * .3 + ox, my - mr * .28 + oy, mr * .18, mr * .07, -.4, 0, 7);
+      x.fill();
+    });
+  }
+  for (let i = 0; i < 90; i++) { // placas de lama seca rachada
+    const px = random() * 512, py = random() * 512, pr = 5 + random() * 13;
+    const verts = [];
+    const n = 5 + Math.floor(random() * 3);
+    for (let v = 0; v < n; v++) {
+      const a = (v / n) * Math.PI * 2, rr = pr * (.65 + random() * .5);
+      verts.push([Math.cos(a) * rr, Math.sin(a) * rr * .72]);
+    }
+    const tone = random();
+    const fill = tone < .5 ? `rgba(128,108,76,${.14 + random() * .14})`
+      : `rgba(96,80,56,${.14 + random() * .14})`;
+    wrapDraw(px, py, pr + 3, (ox, oy) => {
+      x.fillStyle = fill;
+      x.beginPath();
+      verts.forEach(([vx, vy], vi) => vi
+        ? x.lineTo(px + vx + ox, py + vy + oy)
+        : x.moveTo(px + vx + ox, py + vy + oy));
+      x.closePath(); x.fill();
+      x.strokeStyle = 'rgba(44,36,24,.28)'; x.lineWidth = .8; x.stroke();
+    });
+  }
+  for (let i = 0; i < 130; i++) { // cascalho agrupado (não speckle uniforme)
+    const gx = random() * 512, gy = random() * 512;
+    const stones = [];
+    for (let st = 0; st < 6; st++) stones.push({
+      dx: (random() - .5) * 16, dy: (random() - .5) * 10,
+      r: .8 + random() * 2.2,
+      fill: `rgba(${105 + random() * 55},${96 + random() * 44},${78 + random() * 34},.8)`,
+    });
+    wrapDraw(gx, gy, 14, (ox, oy) => {
+      for (const st of stones) {
+        x.fillStyle = 'rgba(38,32,22,.25)';
+        x.beginPath(); x.arc(gx + st.dx + st.r * .5 + ox, gy + st.dy + st.r * .55 + oy, st.r, 0, 7); x.fill();
+        x.fillStyle = st.fill;
+        x.beginPath(); x.arc(gx + st.dx + ox, gy + st.dy + oy, st.r, 0, 7); x.fill();
+      }
+    });
   }
   noise(x, 512, 0.055, 0.5, true);
   return c;
