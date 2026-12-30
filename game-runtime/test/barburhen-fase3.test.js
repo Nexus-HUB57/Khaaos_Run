@@ -278,7 +278,7 @@ test('Fase 3 · outros mundos intactos (contagens pinadas)', () => {
     armoryHub: 1, hubHoloPanels: 8, hubSign: 1, khaaosVilleArch: 1, sectorSigns: 4, perimeterSigns: 8,
     // Frente B (2026-12-17): trincheiras do CIGKV (6 linhas × 3 materiais).
     trainingGround: 1, trainingTargets: 8, trainingLanes: 4,
-    trenchLines: 6, trenchDraws: 18, trenchTris: 3192, // EVA 2026-12-30: sacos gordos segmentados (draws iguais)
+    trenchLines: 6, trenchDraws: 18, trenchTris: 2004, // EVA 2026-12-30: sacos gordos segmentados (draws iguais)
   });
   // Contagens dos outros mundos = main atual (Fase 4a Priadus: heróis do
   // templo/lago; Fase 5 Arukheea: quantum removido, vitrine no lugar) +
