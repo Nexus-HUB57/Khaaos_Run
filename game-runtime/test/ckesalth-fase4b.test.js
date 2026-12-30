@@ -295,6 +295,19 @@ test('Fase 4b · palmeiras caídas como lápides: 3 heróis (2 no resort, 1 na a
     assert.ok(Math.abs(trunk.rotation.z - Math.PI / 2) < 0.3, 'tronco DEITADO (eixo horizontal)');
     assert.ok(trunk.position.y < 0.5, 'tronco no chão');
     assert.equal(palm.children.length, 5, 'palmeira: tronco + raízes + 3 frondes');
+    for (const frond of palm.children.slice(2)) {
+      assert.equal(frond.geometry.type, 'PlaneGeometry', 'fronde em quad com custo geométrico mínimo');
+      assert.equal(frond.geometry.index.count / 3, 2, 'folíolos não elevam o budget de triângulos');
+      assert.ok(frond.material.map?.isDataTexture, 'cartela RGBA procedural, sem asset externo');
+      const alpha = frond.material.map.image.data.filter((_, i) => i % 4 === 3);
+      assert.ok(alpha.some((a) => a === 0) && alpha.some((a) => a === 255),
+        'textura recorta fundo transparente e preserva ráquis/folíolos');
+      assert.equal(frond.material.alphaTest, .35, 'recorte alfa elimina o quad de fundo');
+      frond.geometry.computeBoundingBox();
+      const box = frond.geometry.boundingBox;
+      assert.ok(box.max.x - box.min.x > 2.3, 'fronde longa o bastante para ler em cenário aberto');
+      assert.ok(box.max.y - box.min.y > .8, 'folíolos ocupam faixa lateral da ráquis');
+    }
   }
   // a da areia movediça está MEIO-AFUNDADA (mais inclinada e mais baixa)
   const sunk = palms.find((t) => { const q = worldPos(scene, t); return q.x === 95 * S + 3 && q.z === 130 * S - 2; });
