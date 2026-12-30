@@ -290,7 +290,7 @@ test('room3d: sem salto autoritativo — desembarque na parada com escudo', () =
     room.tick(1 / 20);
     assert.equal(me.trainOnboard, false, 'desembarcou na parada');
     assert.equal(me.dropPhase, null, 'sem paraquedas');
-    assert.equal(me.zuShieldT, 15, 'escudo de 15 s autoritativo');
+    assert.ok(me.zuShieldT > 14, 'escudo de 15 s autoritativo (decaimento do tick)');
   } finally {
     Date.now = nowReal;
   }
