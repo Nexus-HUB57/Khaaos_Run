@@ -70,7 +70,7 @@ export const LAST_TRUCK_STOP_MS = ZU_CONVOY.ARRIVAL_MS + (ZU_CONVOY.TRUCKS - 1) 
 //   • capotamento — rota reta e plana, sem curva nem terreno inclinado
 //   • colisão     — pose fora da via e jamais à frente da coluna
 //   • atropelamento — fluxos de caminhões distintos nunca colidem (folga por caminhão)
-//   • queda       — dropPhase 'chute' (pouso amortecido canônico, sem dano)
+//   • queda       — dropPhase 'door' (queda curta de porta/rampa, sem paraquedas, sem dano)
 export const ZU_CONVOY_ACCIDENTS = Object.freeze(['capotamento', 'colisao', 'atropelamento', 'queda']);
 
 // Fases canônicas — as MESMAS do trem (o relógio é o mesmo).
