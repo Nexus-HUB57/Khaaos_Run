@@ -75,7 +75,10 @@ test('flora: textura procedural headless com variação real (folhagem ≠ casca
     const tex = floraTexture(kind);
     assert.equal(tex, floraTexture(kind), 'cache por tipo');
     const data = tex.image.data;
-    assert.equal(data.length, 128 * 128 * 4);
+    // ciclo 2 flora: copa Low segue 128²; casca Low 96² (padrão de baixa
+    // frequência) financia o bump linear próprio sem aumentar o conjunto
+    const lado = kind === 'foliage' ? 128 : 96;
+    assert.equal(data.length, lado * lado * 4);
     let mean = 0;
     for (let i = 0; i < data.length; i += 4) mean += data[i + 1];
     mean /= (data.length / 4);

@@ -23,7 +23,7 @@ import * as THREE from 'three';
 import { SeededRng } from '../shared/rng.js';
 import { districtDressing, sectorCoverPlacements, SECTOR_COVER_MIX, CIGKV_SECTOR_COVER_MIX, cigkvSilhouetteKit, DRESSING_SCALE } from './districtsPlan.js';
 export { districtDressing, sectorCoverPlacements, SECTOR_COVER_MIX, CIGKV_SECTOR_COVER_MIX, cigkvSilhouetteKit, SOLID_DRESSING_TYPES, DRESSING_SCALE } from './districtsPlan.js';
-import { mergeGeoms, floraTexture } from './vegetation3d.js'; // identidade: micro-dressing fundido + flora texturizada
+import { mergeGeoms, floraTexture, floraBumpTexture, floraMaterialSpec } from './vegetation3d.js'; // identidade: micro-dressing fundido + flora texturizada
 import { frustumPrism } from './prisms3d.js';
 import { Emitter, getSharedParticles, bindParticleTicker } from './particles3d.js';
 import {
@@ -221,11 +221,11 @@ function sharedMaterials(scenarioId = null, q = {}) {
     swampRoot: ST('#3a3020', { rough: .96, flat: true }),      // raízes do pântano
     spore: ST('#6e7f42', { emissive: '#42541e', ei: .28, rough: .8, flat: true }), // PRIADUS REALISMO: esporo fosco, não disco neon
     palmTrunk: ckesalth || arukheea
-      ? new THREE.MeshStandardMaterial({ color: ckesalth ? '#a98a5f' : '#6b5433', map: floraTexture('bark'), roughness: .96, flatShading: true })
+      ? new THREE.MeshStandardMaterial({ color: ckesalth ? '#a98a5f' : '#6b5433', map: floraTexture('bark', scenarioId), bumpMap: floraBumpTexture('bark', scenarioId), bumpScale: floraMaterialSpec(scenarioId).barkBumpScale, roughness: floraMaterialSpec(scenarioId).barkRoughness, flatShading: true })
       : ST('#6b5433', { rough: .94 }),
     // W3: fronde de palmeira CAÍDA é seca/dourada, não verde vivo de praia
     palmFrond: ckesalth || arukheea
-      ? new THREE.MeshStandardMaterial({ color: ckesalth ? '#9a8a54' : '#4a6b42', map: floraTexture('foliage'), roughness: .94, flatShading: true, side: THREE.DoubleSide })
+      ? new THREE.MeshStandardMaterial({ color: ckesalth ? '#9a8a54' : '#4a6b42', map: floraTexture('foliage', scenarioId), bumpMap: floraBumpTexture('foliage', scenarioId), bumpScale: floraMaterialSpec(scenarioId).foliageBumpScale, roughness: floraMaterialSpec(scenarioId).foliageRoughness, flatShading: true, side: THREE.DoubleSide })
       : ST('#3f6b35', { rough: .9, flat: true, side: THREE.DoubleSide }), // W4: verde costeiro cinzento, não verde de praia
     prisonStone: arukheea ? pick(saltStoneFam, 0, '#5e5a52')
       : ST('#5e5a52', { rough: .93, flat: true }),    // pedra da prisão (W4: salitre/escorrido/musgo de base)
@@ -246,10 +246,10 @@ function sharedMaterials(scenarioId = null, q = {}) {
     // copa/tronco do carvalho antigo com a MESMA flora texturizada das
     // árvores globais — esfera chapada era o "Roblox" do Parque Abandonado
     oakCanopy: cigkv
-      ? new THREE.MeshStandardMaterial({ color: '#7d9a58', map: floraTexture('foliage'), roughness: .92, flatShading: true, side: THREE.DoubleSide })
+      ? new THREE.MeshStandardMaterial({ color: '#7d9a58', map: floraTexture('foliage', scenarioId), bumpMap: floraBumpTexture('foliage', scenarioId), bumpScale: floraMaterialSpec(scenarioId).foliageBumpScale, roughness: floraMaterialSpec(scenarioId).foliageRoughness, flatShading: true, side: THREE.DoubleSide })
       : ST('#4f7a38', { rough: .9, flat: true, side: THREE.DoubleSide }),
     oakTrunk: cigkv
-      ? new THREE.MeshStandardMaterial({ color: '#8a765c', map: floraTexture('bark'), roughness: .96, flatShading: true })
+      ? new THREE.MeshStandardMaterial({ color: '#8a765c', map: floraTexture('bark', scenarioId), bumpMap: floraBumpTexture('bark', scenarioId), bumpScale: floraMaterialSpec(scenarioId).barkBumpScale, roughness: floraMaterialSpec(scenarioId).barkRoughness, flatShading: true })
       : ST('#4a3a26', { rough: .95, flat: true }),
     strawFresh: arukheea
       ? (() => { const m = pick(thatchFam, 2, '#9c8448'); m.side = THREE.DoubleSide; return m; })()
