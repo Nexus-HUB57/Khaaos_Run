@@ -13,6 +13,8 @@ import { createOperative, createFirstPersonRig, createWeaponModel, animateOperat
 import { resolveViewMode, VIEW_STORAGE_KEY } from './viewmode.js';
 import { newGait, advanceGait, bodyYawStep } from './gait.js'; // Fase 42 — passada travada em distância
 import { botPan } from './footsteps3d.js'; // Task 69 — pan espacial dos passos dos bots
+import { createFootstepSurfaceResolver } from './footstepSurface3d.js';
+import { roadSegments } from './detail3d.js';
 import { CULL, cullRadiusFor, cullEffectiveDist, propagateNoCull, cullDecide, cameraBlockDistance, tpsProneCamera } from './cull3d.js'; // Task 70/71 — culling por distância (bounding sphere)
 import { applyOperativeGear } from './gear3d.js'; // Fase 28 — equipamento vira silhueta
 import { AVATAR_GLB_LIBRARY, avatarById, loadAvatarGlb, normalizeAvatarScale, fitAvatarToGround } from './avatars3d.js'; // Fase 56 — avatares GLB (rigs reais Tripo)
@@ -614,6 +616,20 @@ export class Game3D {
     // T71 — o CHÃO é gameplay: nunca culled (esfera gigante já protege; tag cinta-e-cintas)
     scene.traverse((o) => { if (o.isMesh && o.name === 'terrain') propagateNoCull(o); });
     this.scene = scene;
+    // Índice construído uma vez: grama/pedras vêm dos props visíveis, e as
+    // zonas molhadas são exatamente as instâncias de água/lama do dressing.
+    const surfacePatches = scene.userData?.districtDressing?.placements?.patches ?? [];
+    this._footstepSurfaceAt = createFootstepSurfaceResolver({
+      worldId: this.scenario.id,
+      roads: roadSegments(scene.userData.layout),
+      structures: scene.userData.layout?.structures ?? [],
+      grassSpots: scene.userData.grassSpots ?? [],
+      gravelSpots: (scene.userData.groundDressingSpots ?? []).filter((spot) => spot.type === 'stone'),
+      wetZones: scene.userData.districtDressing?.footstepWetZones ?? [],
+      mudZones: surfacePatches.filter((patch) => patch.type === 'mudpatch' || patch.type === 'mudlane'),
+      plaza: this.scenario.id === 'CIGKV' || this.scenario.id === 'Barburhen'
+        ? { x: 0, z: 0, r: 34, surface: 'concrete' } : null,
+    });
     this.sun = sun;
     // F41 — exposição ACES POR CENÁRIO: o perfil de luz (world3d.lightingProfile)
     // traz a exposição do mood de cada mundo (noite gélida 1.12 … deserto 1.30);
@@ -2438,13 +2454,15 @@ export class Game3D {
     if (p.alive && !p.dropPhase && !p.knocked && this.audio) {
       // Task 69 — o strike REAL manda no estéreo (L π/2 → esquerda, R 3π/2 →
       // direita) e o sprint muda o caráter da voz (mais grave/presente/longa).
-      for (const strike of this._gait.events) this.audio.step(.25 + .55 * Math.min(1, this._gait.speed), 0, this.audio.worldAmbience.surface, { side: strike, sprint: !!p.sprinting });
+      const surface = this._footstepSurfaceAt?.(p.x, p.z) ?? this.audio.worldAmbience.surface;
+      for (const strike of this._gait.events) this.audio.step(.25 + .55 * Math.min(1, this._gait.speed), 0, surface, { side: strike, sprint: !!p.sprinting });
     }
     const airborne = !!p.dropPhase;
     // Task 69 — POUSO: o mesmo evento que a camada visual absorve (Task 64)
     // dispara o impacto pesado — quem cai, soa. Uma vez por transição.
     if (this._prevAirborne && !airborne && p.alive && !p.knocked && this.audio) {
-      this.audio.step(1.05, 0, this.audio.worldAmbience.surface, { land: true, side: 'R' });
+      const surface = this._footstepSurfaceAt?.(p.x, p.z) ?? this.audio.worldAmbience.surface;
+      this.audio.step(1.05, 0, surface, { land: true, side: 'R' });
     }
     this._prevAirborne = airborne;
     // Task 59 (sessão 56) — SPRINT ABAIXA A ARMA: sprintK com CONSTANTE DE
@@ -2704,7 +2722,8 @@ export class Game3D {
             // Task 69 — passos dos BOTES espacializados: pan pela projeção do
             // bot no eixo direito do ouvinte (hear a flank!), strikes reais L/R.
             const pan = botPan({ bx: b.x, bz: b.z, lx: cam.x, lz: cam.z, yaw: p.yaw });
-            for (const strike of entry.gait.events) this.audio.step(.2 + .5 * entry.gait.speed, dListener, this.audio.worldAmbience.surface, { side: strike, pan, sprint: !!b.sprinting });
+            const surface = this._footstepSurfaceAt?.(b.x, b.z) ?? this.audio.worldAmbience.surface;
+            for (const strike of entry.gait.events) this.audio.step(.2 + .5 * entry.gait.speed, dListener, surface, { side: strike, pan, sprint: !!b.sprinting });
           }
         }
       }

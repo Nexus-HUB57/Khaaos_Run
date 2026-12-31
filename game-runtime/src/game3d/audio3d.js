@@ -1,5 +1,5 @@
 // Khaaos Run — Áudio procedural (WebAudio): tiros, impacto, recarga, zona, UI.
-// Nenhum arquivo externo — tudo sintetizado em tempo real.
+// Passos usam samples específicos por superfície; os demais SFX seguem sintetizados.
 // Fase 19 — mixagem: master + barramentos sfx/world/ui (KR_AUDIO_*, audiomix.js).
 // Task 67 — identidade sonora dos mundos: camadas contínuas, fauna audível,
 // mar/fogo/vida urbana com ECO (reverb) e mix por fase do anel (ambience3d.js).
@@ -10,6 +10,13 @@ import { AmbienceEngine } from './ambience3d.js';
 import { MusicEngine } from './worldMusic.js'; // Música por mundo (KTD)
 import { audibleRangeFor } from './combat3d.js'; // Combate: alcance audível por arma (SSOT)
 import { rotorProfileFor } from './extraction3d.js'; // rotor do resgate por veículo (perfil puro)
+
+const FOOTSTEP_SAMPLE_ASSETS = Object.freeze({
+  grass: Object.freeze(['/assets/sfx/footstep-grass-01.mp3', '/assets/sfx/footstep-grass-02.mp3']),
+  dirt: Object.freeze(['/assets/sfx/footstep-dirt-01.mp3', '/assets/sfx/footstep-dirt-02.mp3']),
+  gravel: Object.freeze(['/assets/sfx/footstep-gravel-01.mp3', '/assets/sfx/footstep-gravel-02.mp3']),
+  puddle: Object.freeze(['/assets/sfx/footstep-puddle-01.mp3', '/assets/sfx/footstep-puddle-02.mp3']),
+});
 
 // Timbre procedural por arma (síntese própria, zero arquivo externo):
 // dur/freq/peak do corpo de ruído + crack inicial próprio por arma.
@@ -121,6 +128,9 @@ export class GameAudio {
     this.music = new MusicEngine();
     this.zonePhase = { idx: 0, name: null };
     this._ambienceAttached = false;
+    this._footstepSamples = new Map();
+    this._footstepSampleCursor = new Map();
+    this._footstepSamplesLoading = false;
   }
   #attachAmbience() {
     if (this._ambienceAttached || !this.ctx || !this.buses) return this._ambienceAttached;
@@ -144,6 +154,7 @@ export class GameAudio {
   init({ ambience = true } = {}) {
     if (this.ctx) {
       if (ambience) this.#attachAmbience();
+      this.#loadFootstepSamples();
       this.music.unlock();
       return true;
     }
@@ -167,6 +178,7 @@ export class GameAudio {
       this.ctx = ctx;
       this.master = master;
       this.buses = buses;
+      this.#loadFootstepSamples();
       if (ambience) this.#attachAmbience();
       // Música por mundo (KTD): init() só roda a partir de um gesto do usuário
       // (startMatch) — o navegador já liberou áudio; retoma o slot pendente.
@@ -209,6 +221,36 @@ export class GameAudio {
 
   // barramento de saída de uma família de sons (fallback master p/ robustez)
   #bus(ch) { return this.buses?.[ch] ?? this.master; }
+
+  // Samples são baixados/decodificados uma única vez e só usados para as quatro
+  // superfícies com foley dedicado. Qualquer falha mantém o synth procedural.
+  #loadFootstepSamples() {
+    if (this._footstepSamplesLoading || !this.ctx
+      || typeof this.ctx.decodeAudioData !== 'function' || typeof fetch !== 'function') return;
+    this._footstepSamplesLoading = true;
+    const context = this.ctx;
+    for (const [surface, urls] of Object.entries(FOOTSTEP_SAMPLE_ASSETS)) {
+      Promise.all(urls.map(async (url) => {
+        try {
+          const response = await fetch(url, { cache: 'force-cache' });
+          if (!response.ok) return null;
+          return await context.decodeAudioData(await response.arrayBuffer());
+        } catch {
+          return null;
+        }
+      })).then((buffers) => {
+        if (this.ctx === context) this._footstepSamples.set(surface, buffers.filter(Boolean));
+      }).catch(() => { /* fallback procedural já está disponível */ });
+    }
+  }
+
+  #nextFootstepSample(surface) {
+    const variants = this._footstepSamples.get(surface);
+    if (!variants?.length) return null;
+    const cursor = this._footstepSampleCursor.get(surface) ?? 0;
+    this._footstepSampleCursor.set(surface, (cursor + 1) % variants.length);
+    return variants[cursor % variants.length];
+  }
 
   // Task 70 — cache por duração (ms): os 21 call sites usam poucas durações
   // constantes; sem cache cada passo recriava buffer + loop Math.random.
@@ -549,6 +591,20 @@ export class GameAudio {
       if (this.ambience?.sfxWet) (pn ?? node).connect(this.ambience.sfxWet);
       return pn;
     };
+    this.#loadFootstepSamples();
+    const sample = this.#nextFootstepSample(surface);
+    if (sample) {
+      const sampleSource = this.ctx.createBufferSource();
+      sampleSource.buffer = sample;
+      if (sampleSource.playbackRate) sampleSource.playbackRate.value = land ? .9 : sprint ? 1.04 : 1;
+      const sampleGain = this.ctx.createGain();
+      const sampleDuration = Math.max(.12, Math.min(.8, Number(sample.duration) || .6));
+      this.#env(sampleGain, t, .003, sampleDuration - .003,
+        Math.max(.006, Math.min(.85, v.peak * 1.65)));
+      sampleSource.connect(sampleGain); out(sampleGain);
+      sampleSource.start(t);
+      return;
+    }
     // SCUFF
     const src = this.ctx.createBufferSource();
     src.buffer = this.#noiseBuffer(v.noiseAmt);

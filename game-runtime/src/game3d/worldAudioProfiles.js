@@ -29,6 +29,10 @@ export const FOOTSTEP_PROFILES = Object.freeze({
   metal: Object.freeze({ band: 1650, low: 210, decay: 0.2, gain: 0.3, noise: 0.08 }),
   mud: Object.freeze({ band: 420, low: 86, decay: 0.12, gain: 0.34, noise: 0.13 }),
   sand: Object.freeze({ band: 280, low: 72, decay: 0.16, gain: 0.22, noise: 0.18 }),
+  grass: Object.freeze({ band: 680, low: 92, decay: 0.145, gain: 0.3, noise: 0.22 }),
+  dirt: Object.freeze({ band: 760, low: 102, decay: 0.105, gain: 0.28, noise: 0.13 }),
+  gravel: Object.freeze({ band: 1450, low: 138, decay: 0.18, gain: 0.32, noise: 0.24 }),
+  puddle: Object.freeze({ band: 930, low: 88, decay: 0.19, gain: 0.32, noise: 0.26 }),
   stone: Object.freeze({ band: 1180, low: 145, decay: 0.095, gain: 0.28, noise: 0.07 }),
   wood: Object.freeze({ band: 720, low: 105, decay: 0.11, gain: 0.3, noise: 0.1 }),
 });

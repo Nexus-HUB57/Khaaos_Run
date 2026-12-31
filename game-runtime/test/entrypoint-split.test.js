@@ -26,7 +26,10 @@ test('entrypoint 3D usa bootstrap leve e runtime assíncrono', async () => {
   assert.match(bootstrap, /failed:webgl/);
   assert.doesNotMatch(main, /import ['"]\.\/styles3d\.css['"]/);
   assert.match(viteConfig, /function manualChunks\(id, \{ getModuleInfo \}\)/);
-  assert.match(viteConfig, /three-runtime-cycle/);
+  // Three dividido por SCC/ordem topológica (vite-three-chunks.js); o chunk
+  // único three-runtime-cycle não pode voltar — guarda completa em build-chunks.
+  assert.match(viteConfig, /createThreeChunkPlan/);
+  assert.doesNotMatch(viteConfig, /three-runtime-cycle/);
   assert.match(viteConfig, /three-examples-/);
   assert.match(viteConfig, /GAME_CHUNKS\[file\]/);
   const chunks = JSON.parse(gameChunks);
