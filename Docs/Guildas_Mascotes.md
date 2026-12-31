@@ -92,3 +92,40 @@ Pendências honestas: presença em CIGKV/Ckesalth não foi ditada (só
 de Lucas; modelo 3D/animação dos três animais ainda não existe (Forge3D,
 um provado primeiro no G100); sorteio do membro acompanhado e AH
 autoritativo dependem do backend de guildas.
+
+## Complementos integrais de Lucas (2026-12-31 13:48–18:36 BRT)
+
+> o primeiro membro de cada Guilda que sobreviverem até Arukheea ... ao
+> participarem primeuro do 7 Ring em Arukheea ... vão receber o Mascote
+> de volta que ficará exclusivamente ao seu lado em combate ... se houver
+> o empate e dois ou mais membros de uma mesma Guilda participarem ao
+> mesmo tempo da 7 incursão ... aquele com maior XP ficará com o
+> mascote ... até o ser derrotado ou até vencer a Guerra do Khaaos ...
+
+> Escolhido uma vez ... não se troca mais ... Imutáveis ... assim como a
+> bandeira e o nome da Guilda ...
+
+> os mascotes do jogo ... seguem as características das imagens
+> apresentadas nas Guildas ... primeiro comum no nível 1 ... com colete
+> no nível 2 ... etc ... nível 10 dentes e bicos de ouro
+
+> Otimizar realismo dos mascotes para o jogo ... Águia voa e ataca com
+> rasantes, o Gorila é menos veloz porém ataques mais agressivos, o
+> Pastor Alemão é veloz e ataques menos agressivos ...
+>
+> Águia e Gorila começa com o nível x poder de ataque:
+> 1 -2 vitalidade por ataque / 2 -3 / 3 -4 / 4 -5 / 5 -6 / 6 -7 /
+> 7 -8 / 8 -9 / 9 -10 / 10 -15 vitalidade por ataque
+>
+> Cachorro começa com o nível x poder de ataque:
+> 1 -1 vitalidade por ataque / 2 -2 / 3 -3 / 4 -4 / 5 -5 / 6 -6 /
+> 7 -7 / 8 -8 / 9 -9 / 10 -12 vitalidade por ataque
+
+Referências visuais enviadas por Lucas em 2026-12-31 18:36 BRT (águia
+americana em voo com primárias digitadas e garras amarelas; gorila
+silverback em marcha com dorso prateado; pastor alemão em perfil com
+manto preto/tan e orelhas eretas) são a régua de realismo do corpo do
+Ring na Forge3D — princípios de proporção/pelagem, sem copiar asset.
+Upgrade sincronizado: o que a imagem da guilda mostra por nível é o que
+o Ring entrega (nível 1 comum, colete no 2, dentes/bico de ouro no 10),
+lido da mesma tabela de perfil da SSOT.
