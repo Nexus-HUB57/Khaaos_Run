@@ -76,6 +76,7 @@
   "thirst3d.js": "game-pack-02",
   "vitalsProtocol3d.js": "game-pack-02",
   "vegetation3d.js": "game-world-runtime",
+  "floraTextures3d.js": "game-world-runtime",
   "vehicles3d.js": "game-pack-02",
   "worldAudioProfiles.js": "game-pack-02",
   "worldmarks3d.js": "game-world-landmarks",
