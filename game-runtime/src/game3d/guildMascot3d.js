@@ -38,20 +38,34 @@ export const MASCOT_WORLDS = Object.freeze(['barburhen', 'priadus']);
  * pastor = terra/guarda próxima, águia = céu/vigia e mergulho,
  * gorila = força/briga corpo a corpo.
  */
+// Dano EXATO por ataque ditado por Lucas (2026-12-31 18:36 BRT), em
+// vitalidade do alvo. Substitui qualquer ataque derivado: Águia/Gorila
+// 2..10,15; Pastor 1..9,12. Movimento também é cânone: águia voa e
+// ataca em rasantes, gorila é menos veloz e mais agressivo, pastor é
+// veloz e menos agressivo.
+export const MASCOT_ATTACK_BY_LEVEL = Object.freeze({
+  pastor_alemao: Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 12]),
+  aguia_americana: Object.freeze([2, 3, 4, 5, 6, 7, 8, 9, 10, 15]),
+  gorila_costas_brancas: Object.freeze([2, 3, 4, 5, 6, 7, 8, 9, 10, 15]),
+});
+
 export const MASCOT_SPECIES = Object.freeze({
   pastor_alemao: Object.freeze({
     id: 'pastor_alemao', label: 'Pastor Alemão', domain: 'terra',
-    base: Object.freeze({ aggressiveness: 10, defense: 12, attack: 9 }),
+    movement: Object.freeze({ mode: 'corrida', speedClass: 'veloz', attackStyle: 'mordida rápida, menos agressiva' }),
+    base: Object.freeze({ aggressiveness: 10, defense: 12 }),
     growth: 1.42,
   }),
   aguia_americana: Object.freeze({
     id: 'aguia_americana', label: 'Águia Americana', domain: 'ceu',
-    base: Object.freeze({ aggressiveness: 13, defense: 8, attack: 11 }),
+    movement: Object.freeze({ mode: 'voo', speedClass: 'veloz no rasante', attackStyle: 'rasantes com garras' }),
+    base: Object.freeze({ aggressiveness: 13, defense: 8 }),
     growth: 1.45,
   }),
   gorila_costas_brancas: Object.freeze({
     id: 'gorila_costas_brancas', label: 'Gorila de Costas Brancas', domain: 'terra',
-    base: Object.freeze({ aggressiveness: 11, defense: 15, attack: 13 }),
+    movement: Object.freeze({ mode: 'marcha sobre os nós dos dedos', speedClass: 'menos veloz', attackStyle: 'ataques mais agressivos corpo a corpo' }),
+    base: Object.freeze({ aggressiveness: 11, defense: 15 }),
     growth: 1.4,
   }),
 });
@@ -64,15 +78,15 @@ export const MASCOT_SPECIES = Object.freeze({
  */
 export const MASCOT_PROFILE_BY_LEVEL = Object.freeze([
   Object.freeze({ level: 1, accessories: Object.freeze([]), presence: 'animal normal, sem detalhes' }),
-  Object.freeze({ level: 2, accessories: Object.freeze(['coleira da guilda']), presence: 'coleira com as cores da guilda' }),
-  Object.freeze({ level: 3, accessories: Object.freeze(['coleira da guilda', 'placa com o nome']), presence: 'nome visível na placa' }),
-  Object.freeze({ level: 4, accessories: Object.freeze(['coleira da guilda', 'placa com o nome', 'bandana de guerra']), presence: 'bandana de guerra' }),
-  Object.freeze({ level: 5, accessories: Object.freeze(['coleira da guilda', 'placa com o nome', 'bandana de guerra', 'peitoral reforçado']), presence: 'peitoral reforçado, postura de guarda' }),
-  Object.freeze({ level: 6, accessories: Object.freeze(['coleira da guilda', 'placa com o nome', 'bandana de guerra', 'peitoral reforçado', 'cicatriz de batalha']), presence: 'cicatriz de batalha, olhar treinado' }),
-  Object.freeze({ level: 7, accessories: Object.freeze(['coleira da guilda', 'placa com o nome', 'bandana de guerra', 'peitoral reforçado', 'cicatriz de batalha', 'armadura leve']), presence: 'armadura leve da guilda' }),
-  Object.freeze({ level: 8, accessories: Object.freeze(['coleira da guilda', 'placa com o nome', 'bandana de guerra', 'peitoral reforçado', 'cicatriz de batalha', 'armadura leve', 'insígnia do Alto Líder']), presence: 'insígnia do Alto Líder, presença imponente' }),
-  Object.freeze({ level: 9, accessories: Object.freeze(['coleira da guilda', 'placa com o nome', 'bandana de guerra', 'peitoral reforçado', 'cicatriz de batalha', 'armadura leve', 'insígnia do Alto Líder', 'manto de guerra']), presence: 'manto de guerra, aterrorizante p/ adversários' }),
-  Object.freeze({ level: 10, accessories: Object.freeze(['coleira da guilda', 'placa com o nome', 'bandana de guerra', 'peitoral reforçado', 'cicatriz de batalha', 'armadura leve', 'insígnia do Alto Líder', 'manto de guerra', 'coroa do mascote lendário']), presence: 'mascote lendário da guilda' }),
+  Object.freeze({ level: 2, accessories: Object.freeze(['colete da guilda']), presence: 'colete com as cores da guilda' }),
+  Object.freeze({ level: 3, accessories: Object.freeze(['colete da guilda', 'placa com o nome']), presence: 'nome visível na placa' }),
+  Object.freeze({ level: 4, accessories: Object.freeze(['colete da guilda', 'placa com o nome', 'bandana de guerra']), presence: 'bandana de guerra' }),
+  Object.freeze({ level: 5, accessories: Object.freeze(['colete da guilda', 'placa com o nome', 'bandana de guerra', 'peitoral reforçado']), presence: 'peitoral reforçado, postura de guarda' }),
+  Object.freeze({ level: 6, accessories: Object.freeze(['colete da guilda', 'placa com o nome', 'bandana de guerra', 'peitoral reforçado', 'cicatriz de batalha']), presence: 'cicatriz de batalha, olhar treinado' }),
+  Object.freeze({ level: 7, accessories: Object.freeze(['colete da guilda', 'placa com o nome', 'bandana de guerra', 'peitoral reforçado', 'cicatriz de batalha', 'armadura leve']), presence: 'armadura leve da guilda' }),
+  Object.freeze({ level: 8, accessories: Object.freeze(['colete da guilda', 'placa com o nome', 'bandana de guerra', 'peitoral reforçado', 'cicatriz de batalha', 'armadura leve', 'insígnia do Alto Líder']), presence: 'insígnia do Alto Líder, presença imponente' }),
+  Object.freeze({ level: 9, accessories: Object.freeze(['colete da guilda', 'placa com o nome', 'bandana de guerra', 'peitoral reforçado', 'cicatriz de batalha', 'armadura leve', 'insígnia do Alto Líder', 'manto de guerra']), presence: 'manto de guerra, aterrorizante p/ adversários' }),
+  Object.freeze({ level: 10, accessories: Object.freeze(['colete da guilda', 'placa com o nome', 'bandana de guerra', 'peitoral reforçado', 'cicatriz de batalha', 'armadura leve', 'insígnia do Alto Líder', 'manto de guerra', 'coroa do mascote lendário', 'dentes/bico de ouro mais afiados']), presence: 'mascote lendário, dentes/bico de ouro mais afiados' }),
 ]);
 
 /** Nível (0 = ainda não liberado) a partir do AH acumulado da guilda. */
@@ -101,7 +115,7 @@ export function mascotPowers(speciesId, level) {
   return Object.freeze({
     aggressiveness: Math.round(species.base.aggressiveness * factor),
     defense: Math.round(species.base.defense * factor),
-    attack: Math.round(species.base.attack * factor),
+    attack: MASCOT_ATTACK_BY_LEVEL[speciesId][Math.min(level, 10) - 1], // vitalidade/ataque, tabela de Lucas
   });
 }
 
@@ -192,5 +206,42 @@ export function mascotIntercept(speciesId, level, threats) {
     counterAttack: powers.attack,
     // Dedo-duro interceptado não denuncia: a posição do membro não vaza.
     signalSuppressed: ranked[0].kind === 'dedo_duro',
+  });
+}
+
+/**
+ * Escolha do mascote: UMA vez, imutável como bandeira e nome da guilda
+ * (Lucas 2026-12-31). Segunda escolha é recusada, nunca troca.
+ */
+export function chooseMascot(guild, speciesId) {
+  if (guild?.mascotSpecies || !MASCOT_SPECIES[speciesId]) {
+    return Object.freeze({ accepted: false, guild });
+  }
+  return Object.freeze({
+    accepted: true,
+    guild: Object.freeze({ ...guild, mascotSpecies: speciesId }),
+  });
+}
+
+/**
+ * Surpresa de Arukheea (Lucas 2026-12-31): o primeiro membro da guilda
+ * a participar do 7º Ring recebe o mascote de volta ao seu lado em
+ * combate; empate no mesmo 7º Ring decide o maior XP. Fica com ele até
+ * ser derrotado ou vencer a Guerra do Khaaos. Candidatos:
+ * [{ playerId, xp, firstSeventhRingAt }] — só quem já entrou no 7º Ring.
+ */
+export function arukheeaMascotReturn(candidates) {
+  const eligible = (Array.isArray(candidates) ? candidates : [])
+    .filter((c) => c && c.firstSeventhRingAt != null);
+  if (eligible.length === 0) return null;
+  const earliest = Math.min(...eligible.map((c) => c.firstSeventhRingAt));
+  const tied = eligible.filter((c) => c.firstSeventhRingAt === earliest);
+  tied.sort((a, b) => (Number(b.xp) || 0) - (Number(a.xp) || 0));
+  return Object.freeze({
+    playerId: tied[0].playerId,
+    reason: tied.length > 1
+      ? 'empate no 7º Ring de Arukheea: maior XP fica com o mascote'
+      : 'primeiro da guilda no 7º Ring de Arukheea recebe o mascote de volta',
+    until: 'derrotado ou vencer a Guerra do Khaaos',
   });
 }
