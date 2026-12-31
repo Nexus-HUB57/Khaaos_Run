@@ -13,6 +13,14 @@ Adan e Eva não são personagens. São agentes de engenharia responsáveis por c
 
 Cada sistema deve entregar arquitetura, contrato público, implementação, testes, gate E2E ou smoke, benchmark/orçamento, replay determinístico e manifesto de proveniência. O núcleo deve ser puro quando possível, ter memória limitada, unidades explícitas, seed/input estável e nenhuma dependência de rede oculta.
 
+## Orquestração conjunta
+
+Adan e Eva orquestram o desenvolvimento no Sandbox Ubuntu da plataforma `gcodegames.top/forge3d`. O runtime não coordena a criação: ele consome apenas o resultado do gate conjunto produzido por `agent_core::JointOrchestration`.
+
+O gate exige `workspace_id` compartilhado, seed comum, replay determinístico, rede desabilitada, proveniência e orçamento válidos. O fluxo cooperativo é geometria/animação de Adan, materiais/texturas/shaders de Eva, QA de Eva, revisão de Adan e emissão de um pacote conjunto para intake UE5.8.
+
+A URL é uma referência de plataforma no contrato. A conectividade externa não foi verificada neste sandbox e não é declarada como deploy ou integração live.
+
 A sincronização está em `agent_contract_ready_source_jobs_pending`: o contrato foi formalizado, mas não há jobs ou outputs finais versionados para declarar execução ou release.
 
 ## Consumo pelo runtime
