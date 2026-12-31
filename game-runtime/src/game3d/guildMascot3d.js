@@ -1,0 +1,196 @@
+// Khaaos Run — MASCOTES DE GUILDA (cânone Lucas 2026-12-31, GATED).
+// =============================================================================
+// SSOT pura e headless (zero THREE, zero Math.random, zero dinheiro real):
+// a guilda escolhe UM animal de ataque — Pastor Alemão, Águia Americana ou
+// Gorila de costas brancas — que acompanha membros aleatoriamente nas
+// batalhas de Barburhen a Priadus, protegendo-os de animais, flora
+// (inclusive dedos-duros) e mascotes de guildas rivais.
+//
+// Progressão por CUIDADO coletivo (AH = pontos de cuidado, nunca moeda):
+// cada jogador doa 50 AH por vez; a doação renova ao sobreviver a um ring
+// e a cada 25 h. Níveis 1–10 nos limiares canônicos de Lucas; poderes
+// (agressividade, resistência/defesa, ataque) crescem EXPONENCIALMENTE e o
+// perfil visual ganha acessórios/aparência mais poderosa a cada nível.
+//
+// Nome do mascote: escolhido pelo Alto Líder, decisão podendo nascer no
+// chat da guilda. Em Arukheea não há guildas: os mascotes são recolhidos
+// pela Embaixadora sob comando do Marechal.
+//
+// GATED: esta fonte NÃO está ligada à sim/sala/UI vivas. Ligar exige
+// veredito de Lucas no G100 (um animal provado primeiro), backend de
+// guilda autoritativo para AH/doações e balanceamento anti pay-to-win —
+// AH não se compra, só se doa cuidado.
+
+/** Limiares canônicos de AH por nível (Lucas 2026-12-31). */
+export const MASCOT_LEVEL_AH = Object.freeze([
+  500, 1200, 2200, 3500, 5000, 7000, 10000, 15000, 22000, 35000,
+]);
+
+export const MASCOT_DONATION_AH = 50;
+export const MASCOT_DONATION_RENEW_MS = 25 * 60 * 60 * 1000;
+
+/** Mundos onde o mascote acompanha a guilda (Barburhen até Priadus). */
+export const MASCOT_WORLDS = Object.freeze(['barburhen', 'priadus']);
+
+/**
+ * As três espécies canônicas. Base = nível 1; crescimento exponencial por
+ * nível aplicado em mascotPowers(). Papel tático distinto por espécie:
+ * pastor = terra/guarda próxima, águia = céu/vigia e mergulho,
+ * gorila = força/briga corpo a corpo.
+ */
+export const MASCOT_SPECIES = Object.freeze({
+  pastor_alemao: Object.freeze({
+    id: 'pastor_alemao', label: 'Pastor Alemão', domain: 'terra',
+    base: Object.freeze({ aggressiveness: 10, defense: 12, attack: 9 }),
+    growth: 1.42,
+  }),
+  aguia_americana: Object.freeze({
+    id: 'aguia_americana', label: 'Águia Americana', domain: 'ceu',
+    base: Object.freeze({ aggressiveness: 13, defense: 8, attack: 11 }),
+    growth: 1.45,
+  }),
+  gorila_costas_brancas: Object.freeze({
+    id: 'gorila_costas_brancas', label: 'Gorila de Costas Brancas', domain: 'terra',
+    base: Object.freeze({ aggressiveness: 11, defense: 15, attack: 13 }),
+    growth: 1.4,
+  }),
+});
+
+/**
+ * Acessórios/aparência por nível: começa animal normal sem detalhes e
+ * ganha peças e presença a cada nível — poderosa p/ a guilda,
+ * aterrorizante p/ adversários (Lucas 2026-12-31). O perfil visual do
+ * mascote lê ESTA tabela; nenhum acessório fora dela.
+ */
+export const MASCOT_PROFILE_BY_LEVEL = Object.freeze([
+  Object.freeze({ level: 1, accessories: Object.freeze([]), presence: 'animal normal, sem detalhes' }),
+  Object.freeze({ level: 2, accessories: Object.freeze(['coleira da guilda']), presence: 'coleira com as cores da guilda' }),
+  Object.freeze({ level: 3, accessories: Object.freeze(['coleira da guilda', 'placa com o nome']), presence: 'nome visível na placa' }),
+  Object.freeze({ level: 4, accessories: Object.freeze(['coleira da guilda', 'placa com o nome', 'bandana de guerra']), presence: 'bandana de guerra' }),
+  Object.freeze({ level: 5, accessories: Object.freeze(['coleira da guilda', 'placa com o nome', 'bandana de guerra', 'peitoral reforçado']), presence: 'peitoral reforçado, postura de guarda' }),
+  Object.freeze({ level: 6, accessories: Object.freeze(['coleira da guilda', 'placa com o nome', 'bandana de guerra', 'peitoral reforçado', 'cicatriz de batalha']), presence: 'cicatriz de batalha, olhar treinado' }),
+  Object.freeze({ level: 7, accessories: Object.freeze(['coleira da guilda', 'placa com o nome', 'bandana de guerra', 'peitoral reforçado', 'cicatriz de batalha', 'armadura leve']), presence: 'armadura leve da guilda' }),
+  Object.freeze({ level: 8, accessories: Object.freeze(['coleira da guilda', 'placa com o nome', 'bandana de guerra', 'peitoral reforçado', 'cicatriz de batalha', 'armadura leve', 'insígnia do Alto Líder']), presence: 'insígnia do Alto Líder, presença imponente' }),
+  Object.freeze({ level: 9, accessories: Object.freeze(['coleira da guilda', 'placa com o nome', 'bandana de guerra', 'peitoral reforçado', 'cicatriz de batalha', 'armadura leve', 'insígnia do Alto Líder', 'manto de guerra']), presence: 'manto de guerra, aterrorizante p/ adversários' }),
+  Object.freeze({ level: 10, accessories: Object.freeze(['coleira da guilda', 'placa com o nome', 'bandana de guerra', 'peitoral reforçado', 'cicatriz de batalha', 'armadura leve', 'insígnia do Alto Líder', 'manto de guerra', 'coroa do mascote lendário']), presence: 'mascote lendário da guilda' }),
+]);
+
+/** Nível (0 = ainda não liberado) a partir do AH acumulado da guilda. */
+export function mascotLevelForAh(totalAh) {
+  const ah = Number(totalAh) || 0;
+  let level = 0;
+  for (const threshold of MASCOT_LEVEL_AH) if (ah >= threshold) level += 1;
+  return level;
+}
+
+/** AH que falta p/ o próximo nível (null no nível 10). */
+export function mascotAhToNextLevel(totalAh) {
+  const level = mascotLevelForAh(totalAh);
+  if (level >= 10) return null;
+  return MASCOT_LEVEL_AH[level] - (Number(totalAh) || 0);
+}
+
+/**
+ * Poderes no nível: exponencial de verdade — base × growth^(nível−1),
+ * arredondado. Nível 0 (não liberado) = sem mascote em campo.
+ */
+export function mascotPowers(speciesId, level) {
+  const species = MASCOT_SPECIES[speciesId];
+  if (!species || !(level >= 1)) return null;
+  const factor = species.growth ** (Math.min(level, 10) - 1);
+  return Object.freeze({
+    aggressiveness: Math.round(species.base.aggressiveness * factor),
+    defense: Math.round(species.base.defense * factor),
+    attack: Math.round(species.base.attack * factor),
+  });
+}
+
+/** Perfil visual (acessórios/presença) do nível; null se não liberado. */
+export function mascotProfile(level) {
+  if (!(level >= 1)) return null;
+  return MASCOT_PROFILE_BY_LEVEL[Math.min(level, 10) - 1];
+}
+
+/**
+ * Doação de cuidados: 50 AH por vez. Renova ao sobreviver a um ring OU
+ * passadas 25 h da última doação — o que vier primeiro. Estado por
+ * jogador: { lastDonationAt, ringsSurvivedSinceDonation }.
+ */
+export function canDonateCare(state, nowMs) {
+  if (!state || state.lastDonationAt == null) return true;
+  if ((state.ringsSurvivedSinceDonation || 0) >= 1) return true;
+  return (Number(nowMs) || 0) - state.lastDonationAt >= MASCOT_DONATION_RENEW_MS;
+}
+
+/** Aplica a doação (imutável); recusada devolve o estado intacto. */
+export function donateCare(guild, playerState, nowMs) {
+  if (!canDonateCare(playerState, nowMs)) {
+    return Object.freeze({ accepted: false, guild, playerState });
+  }
+  const totalAh = (Number(guild?.totalAh) || 0) + MASCOT_DONATION_AH;
+  return Object.freeze({
+    accepted: true,
+    guild: Object.freeze({ ...guild, totalAh, level: mascotLevelForAh(totalAh) }),
+    playerState: Object.freeze({ lastDonationAt: nowMs, ringsSurvivedSinceDonation: 0 }),
+  });
+}
+
+/**
+ * Nome do mascote: só o Alto Líder nomeia (a decisão pode nascer no chat
+ * da guilda; o ato de nomear é dele). Nome vazio/longo demais recusado.
+ */
+export function nameMascot(guild, { byRole, name } = {}) {
+  const clean = String(name || '').trim();
+  if (byRole !== 'alto_lider' || !clean || clean.length > 32) {
+    return Object.freeze({ accepted: false, guild });
+  }
+  return Object.freeze({
+    accepted: true,
+    guild: Object.freeze({ ...guild, mascotName: clean }),
+  });
+}
+
+/**
+ * Presença em batalha: acompanha membros aleatoriamente (sorteio
+ * determinístico fora daqui, pela seed da partida) só nos mundos
+ * canônicos e só com nível ≥ 1. Em Arukheea é RECOLHIDO pela
+ * Embaixadora sob comando do Marechal — lá não existem guildas.
+ */
+export function mascotDeployment(worldId, level) {
+  if (worldId === 'arukheea') {
+    return Object.freeze({ deployed: false, reason: 'recolhido pela Embaixadora sob comando do Marechal — Arukheea não tem guildas' });
+  }
+  if (!MASCOT_WORLDS.includes(worldId)) {
+    return Object.freeze({ deployed: false, reason: 'fora dos mundos do mascote (Barburhen até Priadus)' });
+  }
+  if (!(level >= 1)) {
+    return Object.freeze({ deployed: false, reason: 'mascote ainda não liberado (500 AH p/ o nível 1)' });
+  }
+  return Object.freeze({ deployed: true, reason: 'acompanha membros da guilda na batalha' });
+}
+
+/**
+ * Proteção: o mascote intercepta ameaças ao membro acompanhado —
+ * animais, flora (inclusive dedo-duro denunciando) e mascotes rivais.
+ * Prioridade determinística: mascote rival > predador > dedo-duro >
+ * flora. Devolve a ameaça interceptada (ou null) e o dano do contra-
+ * ataque pelo poder de ataque do nível. Sem nível, sem proteção.
+ */
+const THREAT_PRIORITY = Object.freeze({
+  mascote_rival: 4, predador: 3, dedo_duro: 2, flora: 1,
+});
+
+export function mascotIntercept(speciesId, level, threats) {
+  const powers = mascotPowers(speciesId, level);
+  if (!powers || !Array.isArray(threats) || threats.length === 0) return null;
+  const ranked = threats
+    .filter((t) => THREAT_PRIORITY[t?.kind] != null)
+    .sort((a, b) => THREAT_PRIORITY[b.kind] - THREAT_PRIORITY[a.kind]);
+  if (ranked.length === 0) return null;
+  return Object.freeze({
+    threat: ranked[0],
+    counterAttack: powers.attack,
+    // Dedo-duro interceptado não denuncia: a posição do membro não vaza.
+    signalSuppressed: ranked[0].kind === 'dedo_duro',
+  });
+}
