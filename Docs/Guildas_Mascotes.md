@@ -129,3 +129,31 @@ Ring na Forge3D — princípios de proporção/pelagem, sem copiar asset.
 Upgrade sincronizado: o que a imagem da guilda mostra por nível é o que
 o Ring entrega (nível 1 comum, colete no 2, dentes/bico de ouro no 10),
 lido da mesma tabela de perfil da SSOT.
+
+## Tabelas Lucas 2026-12-31 18:41–18:58 BRT (inteiro teor normalizado)
+
+Identificação de alvos = distância em **metros** (correção de Lucas:
+"Esquece vitalidade de ataque que não se aplica na referencia de
+distância"). Serve para atacar e para defender o tutor: "se ele ataca
+um alvo, consequentemente está defendendo o seu tutor ... se ele
+defende o tutor de um ataque, estará atacando o adversário".
+
+| Nível | Águia/Pastor (m) | Gorila (m) |
+|---|---|---|
+|1|5|3| |2|10|5| |3|15|10| |4|20|15| |5|25|20|
+|6|30|25| |7|35|30| |8|40|35| |9|45|40| |10|100|50|
+
+Defesa = perda de vitalidade do mascote por ataque recebido.
+Gorila e Pastor mais resistentes; Águia menos.
+
+| Arma | Águia L1→L10 | Pastor/Gorila L1→L10 |
+|---|---|---|
+|9mm|15,10,9,8,7,6,5,4,3,2|12,9,8,7,6,5,4,3,2,1|
+|Escopeta|12,11,10,9,8,7,6,5,4,3|11,10,9,8,7,6,5,4,3,2|
+|Fuzil|13,12,11,10,9,8,7,6,5,4|12,11,10,9,8,7,6,5,4,3|
+
+SSOT: `MASCOT_TARGET_RANGE_M_BY_LEVEL`,
+`MASCOT_DEFENSE_LOSS_BY_LEVEL`, `mascotTargetRangeM`,
+`mascotDefenseLoss`; interceptação respeita a distância quando
+`distanceM` é informado. Blueprint/rig/animação/GLB: ver Forge3D
+`docs/EVA_MISSAO_PHD_3D.md` e `assets/mascotes-guilda/blueprint.json`.
