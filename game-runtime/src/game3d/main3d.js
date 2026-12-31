@@ -2779,12 +2779,13 @@ export class Game3D {
     }
     // Tsunami de Arukheea: onda cresce ao fechar (Lucas 2026-12-24)
     const surge = this.worldRuntime.tsunamiSurge(this.scenario?.id, r.radius);
-    this.ringWall.position.set(r.x, 23 * surge.heightScale, r.z);
+    this.ringWall.position.set(r.x, this.ringWall.userData.groundFence ? this.ringWall.userData.fenceHeight / 2 : 23 * surge.heightScale, r.z); // CIGKV: concertina pousada no chão
     this.ringWall.scale.set(r.radius, surge.heightScale, r.radius);
     const t = performance.now() / 1000;
     for (const u of this.ringWall.userData.uniforms) {
       u.time.value = t;
       if (u.surge) u.surge.value = surge.progress;
+      if (u.ringRadius) u.ringRadius.value = r.radius; // concertina em metros de arco reais
       // FIX "mundo vermelho": parede acompanha o fog REAL da cena (applyNightness
       // muda cor do fog por pulso — sem isto a parede ignorava a névoa a 800 m).
       if (this.scene.fog) {

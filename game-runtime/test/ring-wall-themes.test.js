@@ -13,8 +13,8 @@ const WORLD_IDS = ['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea'];
 
 test('T64 · um tema distinto por mundo canônico (5 hazards, 5 visuais)', () => {
   const modes = WORLD_IDS.map((id) => RING_WALL_THEMES[id].mode);
-  assert.deepEqual(modes, ['energy', 'rain', 'fog', 'smoke', 'wave'],
-    'CIGKV=energia, W1=chuva ácida, W2=esporos, W3=fumaça, W4=tsunami');
+  assert.deepEqual(modes, ['barbed', 'rain', 'fog', 'smoke', 'wave'],
+    'CIGKV=concertina (Lucas 2026-12-30, fora risquinhos azuis), W1=chuva ácida, W2=esporos, W3=fumaça, W4=tsunami');
   // paletas distintas entre si (sem duas paredes idênticas)
   const palettes = new Set(WORLD_IDS.map((id) => `${RING_WALL_THEMES[id].a}|${RING_WALL_THEMES[id].b}`));
   assert.equal(palettes.size, 5, 'cada mundo tem sua própria cor');
@@ -29,9 +29,11 @@ test('T64 · createRingWall aplica o tema do cenário nos uniforms do shader', (
     assert.equal(new THREE.Color(t.b).getHex(), u.colorB.value.getHex(), `${id}: colorB do tema`);
     assert.equal(new THREE.Color(t.glow).getHex(), u.glow.value.getHex(), `${id}: glow do tema`);
     assert.equal(wall.userData.ringWallTheme.mode, t.mode);
-    // estrutura legada preservada: 2 camadas + uniforms sincronizáveis
-    assert.equal(wall.userData.uniforms.length, 2);
-    assert.equal(wall.children.length, 2);
+    // CIGKV: cerca única no chão (1 camada, sem halo); demais: 2 camadas
+    const layers = id === 'CIGKV' ? 1 : 2;
+    assert.equal(wall.userData.uniforms.length, layers, `${id}: camadas`);
+    assert.equal(wall.children.length, layers, `${id}: meshes`);
+    if (id === 'CIGKV') assert.equal(wall.userData.groundFence, true, 'concertina pousada no chão');
   }
 });
 
@@ -44,9 +46,9 @@ test('T64 · todos os cenários oficiais resolvem um tema (ids operacionais W1�
   }
   // ids fora do catálogo (o runtime sempre passa scenario.id canônico) caem
   // no default CIGKV sem quebrar
-  assert.equal(ringWallTheme('W1').mode, 'energy');
-  assert.equal(ringWallTheme('desconhecido').mode, 'energy');
-  assert.equal(ringWallTheme(undefined).mode, 'energy');
+  assert.equal(ringWallTheme('W1').mode, 'barbed');
+  assert.equal(ringWallTheme('desconhecido').mode, 'barbed');
+  assert.equal(ringWallTheme(undefined).mode, 'barbed');
 });
 
 test('T64 · fog-sync preservado: uniforms fogColor/fogDensity presentes (fix mundo vermelho)', () => {
