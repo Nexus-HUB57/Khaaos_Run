@@ -5,7 +5,7 @@ import {
   MASCOT_LEVEL_AH, MASCOT_DONATION_AH, MASCOT_SPECIES,
   mascotLevelForAh, mascotAhToNextLevel, mascotPowers, mascotProfile,
   canDonateCare, donateCare, nameMascot, mascotDeployment, mascotIntercept,
-  MASCOT_ATTACK_BY_LEVEL, chooseMascot, arukheeaMascotReturn,
+  MASCOT_ATTACK_BY_LEVEL, chooseMascot, arukheeaMascotReturn, MASCOT_TARGET_RANGE_M_BY_LEVEL, MASCOT_DEFENSE_LOSS_BY_LEVEL, mascotTargetRangeM, mascotDefenseLoss,
 } from '../src/game3d/guildMascot3d.js';
 
 test('canon: limiares AH dos 10 níveis', () => {
@@ -114,4 +114,19 @@ test('canon: escolha imutável e retorno em Arukheea por XP no empate', () => {
   ]);
   assert.equal(ret.playerId, 'b', 'empate no 7o Ring: maior XP');
   assert.equal(arukheeaMascotReturn([{ playerId: 'x', xp: 1, firstSeventhRingAt: null }]), null);
+});
+
+test('canon Lucas 18:41-18:58: distância de alvo e defesa por arma', () => {
+  assert.deepEqual([...MASCOT_TARGET_RANGE_M_BY_LEVEL.aguia_americana],[5,10,15,20,25,30,35,40,45,100]);
+  assert.deepEqual([...MASCOT_TARGET_RANGE_M_BY_LEVEL.pastor_alemao],[5,10,15,20,25,30,35,40,45,100]);
+  assert.deepEqual([...MASCOT_TARGET_RANGE_M_BY_LEVEL.gorila_costas_brancas],[3,5,10,15,20,25,30,35,40,50]);
+  assert.equal(mascotTargetRangeM('gorila_costas_brancas',10),50);
+  assert.deepEqual([...MASCOT_DEFENSE_LOSS_BY_LEVEL.aguia_americana['9mm']],[15,10,9,8,7,6,5,4,3,2]);
+  assert.deepEqual([...MASCOT_DEFENSE_LOSS_BY_LEVEL.pastor_alemao.escopeta],[11,10,9,8,7,6,5,4,3,2]);
+  assert.deepEqual([...MASCOT_DEFENSE_LOSS_BY_LEVEL.gorila_costas_brancas.fuzil],[12,11,10,9,8,7,6,5,4,3]);
+  assert.equal(mascotDefenseLoss('aguia_americana',10,'fuzil'),4);
+  assert.equal(mascotDefenseLoss('aguia_americana',10,'canhao'),null);
+  // distância serve p/ atacar e defender: fora do alcance não intercepta
+  assert.equal(mascotIntercept('gorila_costas_brancas',1,[{kind:'predador',distanceM:4}]),null);
+  assert.ok(mascotIntercept('gorila_costas_brancas',1,[{kind:'predador',distanceM:3}]));
 });
