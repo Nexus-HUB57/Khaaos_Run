@@ -5,6 +5,7 @@ import {
   MASCOT_LEVEL_AH, MASCOT_DONATION_AH, MASCOT_SPECIES,
   mascotLevelForAh, mascotAhToNextLevel, mascotPowers, mascotProfile,
   canDonateCare, donateCare, nameMascot, mascotDeployment, mascotIntercept,
+  MASCOT_ATTACK_BY_LEVEL, chooseMascot, arukheeaMascotReturn,
 } from '../src/game3d/guildMascot3d.js';
 
 test('canon: limiares AH dos 10 níveis', () => {
@@ -25,8 +26,7 @@ test('canon: três espécies, poderes exponenciais', () => {
   for (const id of Object.keys(MASCOT_SPECIES)) {
     const p1 = mascotPowers(id, 1); const p5 = mascotPowers(id, 5);
     const p10 = mascotPowers(id, 10);
-    assert.ok(p5.attack > p1.attack * 3, `${id} cresce forte até o 5`);
-    assert.ok(p10.attack > p5.attack * 3, `${id} exponencial até o 10`);
+    assert.ok(p10.attack > p5.attack && p5.attack > p1.attack, `${id} dano sobe por nível`);
     assert.ok(p10.defense > p1.defense && p10.aggressiveness > p1.aggressiveness);
   }
   assert.equal(mascotPowers('pastor_alemao', 0), null, 'sem nível, sem mascote');
@@ -82,4 +82,36 @@ test('canon: protege de mascote rival, predador, dedo-duro e flora', () => {
   assert.equal(snitch.signalSuppressed, true, 'dedo-duro não denuncia');
   assert.equal(mascotIntercept('gorila_costas_brancas', 0, [{ kind: 'predador' }]), null);
   assert.equal(mascotIntercept('pastor_alemao', 5, []), null);
+});
+
+test('canon Lucas 18:36: tabelas de ataque exatas e movimento', () => {
+  assert.deepEqual([...MASCOT_ATTACK_BY_LEVEL.aguia_americana], [2,3,4,5,6,7,8,9,10,15]);
+  assert.deepEqual([...MASCOT_ATTACK_BY_LEVEL.gorila_costas_brancas], [2,3,4,5,6,7,8,9,10,15]);
+  assert.deepEqual([...MASCOT_ATTACK_BY_LEVEL.pastor_alemao], [1,2,3,4,5,6,7,8,9,12]);
+  for (let lv = 1; lv <= 10; lv++) {
+    assert.equal(mascotPowers('aguia_americana', lv).attack, MASCOT_ATTACK_BY_LEVEL.aguia_americana[lv-1]);
+    assert.equal(mascotPowers('pastor_alemao', lv).attack, MASCOT_ATTACK_BY_LEVEL.pastor_alemao[lv-1]);
+  }
+  assert.match(MASCOT_SPECIES.aguia_americana.movement.attackStyle, /rasantes/);
+  assert.equal(MASCOT_SPECIES.aguia_americana.movement.mode, 'voo');
+  assert.match(MASCOT_SPECIES.gorila_costas_brancas.movement.speedClass, /menos veloz/);
+  assert.match(MASCOT_SPECIES.gorila_costas_brancas.movement.attackStyle, /mais agressivos/);
+  assert.equal(MASCOT_SPECIES.pastor_alemao.movement.speedClass, 'veloz');
+  assert.match(MASCOT_SPECIES.pastor_alemao.movement.attackStyle, /menos agressiva/);
+  assert.ok(mascotProfile(2).accessories.some((a) => /colete/.test(a)), 'colete no nível 2');
+  assert.ok(mascotProfile(10).accessories.some((a) => /ouro/.test(a)), 'ouro no nível 10');
+});
+
+test('canon: escolha imutável e retorno em Arukheea por XP no empate', () => {
+  const chosen = chooseMascot({}, 'aguia_americana');
+  assert.equal(chosen.accepted, true);
+  assert.equal(chooseMascot(chosen.guild, 'pastor_alemao').accepted, false, 'não troca');
+  assert.equal(chooseMascot({}, 'dragao').accepted, false);
+  const ret = arukheeaMascotReturn([
+    { playerId: 'a', xp: 100, firstSeventhRingAt: 1000 },
+    { playerId: 'b', xp: 250, firstSeventhRingAt: 1000 },
+    { playerId: 'c', xp: 999, firstSeventhRingAt: 2000 },
+  ]);
+  assert.equal(ret.playerId, 'b', 'empate no 7o Ring: maior XP');
+  assert.equal(arukheeaMascotReturn([{ playerId: 'x', xp: 1, firstSeventhRingAt: null }]), null);
 });
