@@ -53,17 +53,25 @@ test('Forge3D barril LOD: bandas, histerese e raio de cull do prop', () => {
   assert.equal(barrelLodBand(50), 1);
   assert.equal(barrelLodBand(80), 2);
   assert.equal(barrelLodBand(110), 3);
-  assert.equal(barrelLodBand(111), -1, 'além do cull de prop (110 m) some, como o clone');
+  assert.equal(barrelLodBand(111), 3, 'sem estado na banda 110–118: LOD3 (folga do cull)');
+  assert.equal(barrelLodBand(118), -1, 'some só em 110 + folga 8 m');
   // Histerese de banda (±3 m): oscilando na fronteira não flicka.
   assert.equal(barrelLodBand(36, 0), 0, 'sai do LOD0 só depois de 37 m');
   assert.equal(barrelLodBand(38, 0), 1);
   assert.equal(barrelLodBand(33, 1), 1, 'volta ao LOD0 só antes de 31 m');
   assert.equal(barrelLodBand(30, 1), 0);
-  // Histerese de reentrada igual à do cullDecide: escondido reabre a
-  // <118 m (110 + 8); visível só some ao passar de 110 m.
+  // Histerese igual à do cullDecide (sinal corrigido 2026-12-31):
+  // escondido reabre só ≤110 m; visível persiste até <118 m. Na banda
+  // o estado anterior fica — passes repetidos não alternam (flicker).
   assert.equal(barrelLodBand(119, -1), -1);
-  assert.equal(barrelLodBand(117, -1), 3);
-  assert.equal(barrelLodBand(115, 3), -1, 'visível some ao cruzar 110 m p/ fora');
+  assert.equal(barrelLodBand(117, -1), -1, 'escondido NÃO reabre na banda');
+  assert.equal(barrelLodBand(110, -1), 3, 'reabre no raio do prop');
+  assert.equal(barrelLodBand(115, 3), 3, 'visível persiste na banda');
+  assert.equal(barrelLodBand(118, 3), -1, 'visível some em 110 + 8 m');
+  for (const start of [-1, 3]) {
+    let band = start;
+    for (let pass = 0; pass < 8; pass++) { band = barrelLodBand(114, band); assert.equal(band, start); }
+  }
   assert.equal(barrelLodBand(Number.NaN), 0, 'defensivo: NaN nunca apaga o barril');
 });
 

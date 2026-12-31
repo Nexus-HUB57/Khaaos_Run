@@ -18,14 +18,31 @@ test('T70 · céu/montanhas NUNCA (altura ≥ landmarkY) — o céu não pode pi
   assert.equal(cullRadiusFor({ name: 'shell:hangar:3:1', worldY: 20 }), null, 'shell alto = montanha? nunca');
   assert.equal(cullRadiusFor({ name: '', worldY: NaN }), null, 'altura inválida → nunca (defensivo)');
 });
-test('T70 · histerese: fronteira não pisca (reabre só com folga de 8 m)', () => {
+test('T70 · histerese: banda [raio, raio+8) preserva estado — sem flicker', () => {
   const r = CULL.propM;
-  // entrando no raio: visível exatamente em <r
-  assert.equal(cullDecide({ dist: r - .01, radius: r, hidden: false }), true);
-  assert.equal(cullDecide({ dist: r + .01, radius: r, hidden: false }), false);
-  // já escondido: só reabre além de r + folga (pop evitado na fronteira)
-  assert.equal(cullDecide({ dist: r + .01, radius: r, hidden: true }), true, 'folga segura o estado');
-  assert.equal(cullDecide({ dist: r + CULL.hysteresisM + .01, radius: r, hidden: true }), false);
+  // Aproximando (escondido): reabre só dentro do raio — aparição não muda.
+  assert.equal(cullDecide({ dist: r - .01, radius: r, hidden: true }), true);
+  assert.equal(cullDecide({ dist: r, radius: r, hidden: true }), false);
+  assert.equal(cullDecide({ dist: r + .01, radius: r, hidden: true }), false, 'escondido NÃO reabre na banda');
+  // Afastando (visível): persiste pela banda inteira, esconde em raio+folga.
+  assert.equal(cullDecide({ dist: r + .01, radius: r, hidden: false }), true, 'visível persiste na banda');
+  assert.equal(cullDecide({ dist: r + CULL.hysteresisM - .01, radius: r, hidden: false }), true);
+  assert.equal(cullDecide({ dist: r + CULL.hysteresisM, radius: r, hidden: false }), false);
+  // Regressão auditoria flora 2026-12-31: distância FIXA na banda, passes
+  // repetidos (250 ms) não podem alternar — antes: H→V→H→V em 110–118 m.
+  for (const dist of [r, r + 4, r + CULL.hysteresisM - .01]) {
+    for (const startHidden of [true, false]) {
+      let hidden = startHidden;
+      for (let pass = 0; pass < 8; pass++) {
+        const visible = cullDecide({ dist, radius: r, hidden });
+        assert.equal(visible, !startHidden, `dist ${dist} passe ${pass} alternou`);
+        hidden = !visible;
+      }
+    }
+  }
+  // Fora da banda os dois estados convergem (sem estado preso).
+  assert.equal(cullDecide({ dist: r - 1, radius: r, hidden: true }), true);
+  assert.equal(cullDecide({ dist: r + CULL.hysteresisM + 1, radius: r, hidden: false }), false);
 });
 test('T70 · baseVisible false nunca é forçado (o próprio jogo manda)', () => {
   assert.equal(cullDecide({ dist: 0, radius: CULL.propM, baseVisible: false }), false);

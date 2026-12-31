@@ -33,8 +33,8 @@ test('T71 · shell grande: só culla quando a SUPERFÍCIE está além do raio', 
 test('T71 · histerese segue valendo na distância efetiva (fronteira não pisca)', () => {
   const r = CULL.propM;
   const d = cullEffectiveDist({ camX: 0, camY: 0, camZ: 0, cx: r + 5, cy: 0, cz: 0, r: 0 });
-  assert.equal(cullDecide({ dist: d, radius: r, hidden: true }), true, 'escondido reabre com folga 8 m');
-  assert.equal(cullDecide({ dist: d, radius: r, hidden: false }), false, 'visível fecha no raio');
+  assert.equal(cullDecide({ dist: d, radius: r, hidden: true }), false, 'escondido NÃO reabre na banda (sinal corrigido 2026-12-31)');
+  assert.equal(cullDecide({ dist: d, radius: r, hidden: false }), true, 'visível persiste até raio + folga 8 m');
 });
 test('T71 · raio/valores inválidos são defensivos (NaN → 0 → nunca culled)', () => {
   assert.equal(cullEffectiveDist({ camX: NaN, camZ: 5, cx: 0, cz: 0, r: 10 }), 0);
