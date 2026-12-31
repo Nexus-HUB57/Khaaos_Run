@@ -49,6 +49,44 @@ export const MASCOT_ATTACK_BY_LEVEL = Object.freeze({
   gorila_costas_brancas: Object.freeze([2, 3, 4, 5, 6, 7, 8, 9, 10, 15]),
 });
 
+// Identificação de alvos (Lucas 18:41, corrigido 18:43: distância em
+// METROS, sem vitalidade; 18:45-18:45: serve p/ atacar E defender o
+// tutor — atacar o alvo é defender o tutor e vice-versa).
+export const MASCOT_TARGET_RANGE_M_BY_LEVEL = Object.freeze({
+  pastor_alemao: Object.freeze([5,10,15,20,25,30,35,40,45,100]),
+  aguia_americana: Object.freeze([5,10,15,20,25,30,35,40,45,100]),
+  gorila_costas_brancas: Object.freeze([3,5,10,15,20,25,30,35,40,50]),
+});
+// Defesa (Lucas 18:58): perda de vitalidade do mascote por ataque
+// recebido, por arma e nível 1..10. Gorila/Pastor mais resistentes.
+export const MASCOT_DEFENSE_LOSS_BY_LEVEL = Object.freeze({
+  aguia_americana: Object.freeze({
+    '9mm': Object.freeze([15,10,9,8,7,6,5,4,3,2]),
+    escopeta: Object.freeze([12,11,10,9,8,7,6,5,4,3]),
+    fuzil: Object.freeze([13,12,11,10,9,8,7,6,5,4]),
+  }),
+  pastor_alemao: Object.freeze({
+    '9mm': Object.freeze([12,9,8,7,6,5,4,3,2,1]),
+    escopeta: Object.freeze([11,10,9,8,7,6,5,4,3,2]),
+    fuzil: Object.freeze([12,11,10,9,8,7,6,5,4,3]),
+  }),
+  gorila_costas_brancas: Object.freeze({
+    '9mm': Object.freeze([12,9,8,7,6,5,4,3,2,1]),
+    escopeta: Object.freeze([11,10,9,8,7,6,5,4,3,2]),
+    fuzil: Object.freeze([12,11,10,9,8,7,6,5,4,3]),
+  }),
+});
+export function mascotTargetRangeM(speciesId, level){
+  const t=MASCOT_TARGET_RANGE_M_BY_LEVEL[speciesId];
+  if(!t||!(level>=1)) return null;
+  return t[Math.min(level,10)-1];
+}
+export function mascotDefenseLoss(speciesId, level, weapon){
+  const t=MASCOT_DEFENSE_LOSS_BY_LEVEL[speciesId]?.[weapon];
+  if(!t||!(level>=1)) return null;
+  return t[Math.min(level,10)-1];
+}
+
 export const MASCOT_SPECIES = Object.freeze({
   pastor_alemao: Object.freeze({
     id: 'pastor_alemao', label: 'Pastor Alemão', domain: 'terra',
@@ -198,12 +236,12 @@ export function mascotIntercept(speciesId, level, threats) {
   const powers = mascotPowers(speciesId, level);
   if (!powers || !Array.isArray(threats) || threats.length === 0) return null;
   const ranked = threats
-    .filter((t) => THREAT_PRIORITY[t?.kind] != null)
+    .filter((t) => THREAT_PRIORITY[t?.kind] != null && (t.distanceM == null || t.distanceM <= mascotTargetRangeM(speciesId, level)))
     .sort((a, b) => THREAT_PRIORITY[b.kind] - THREAT_PRIORITY[a.kind]);
   if (ranked.length === 0) return null;
   return Object.freeze({
     threat: ranked[0],
-    counterAttack: powers.attack,
+    counterAttack: powers.attack, targetRangeM: mascotTargetRangeM(speciesId, level),
     // Dedo-duro interceptado não denuncia: a posição do membro não vaza.
     signalSuppressed: ranked[0].kind === 'dedo_duro',
   });
