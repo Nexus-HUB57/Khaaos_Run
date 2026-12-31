@@ -747,6 +747,14 @@ O plano usa um stream próprio (`<seed>:zu-orchestrator:<nonce>:<ring>:<world>:<
 
 Detalhes formais de pesos, seed/nonce, compatibilidade, autoridade, idempotência, limites da política e matriz de testes estão em [`docs/ZU_OCCURRENCE_ORCHESTRATOR_V1.md`](docs/ZU_OCCURRENCE_ORCHESTRATOR_V1.md). A suíte direcionada legada/orquestrador passou com **48/48 testes**; a matriz E2E adicional de sincronização offline/online passou com **27/27**, cobrindo os cinco mundos, trem/comboio, snapshots e estado `active` sob o mesmo instante lógico.
 
+### Ponte UE5.8 e fail-closed
+
+O UE5.8 consome o plano autoritativo por meio de [`FReplicatedZuOccurrencePlan`](Unreal/KhaaosRun/Source/KhaaosRun/Game/World/Zu/KhaaosZuOccurrencePlan.h), do adaptador [`KhaaosZuOccurrencePlan.cpp`](Unreal/KhaaosRun/Source/KhaaosRun/Game/World/Zu/KhaaosZuOccurrencePlan.cpp) e do snapshot replicado no [`AKhaaosGameState`](Unreal/KhaaosRun/Source/KhaaosRun/Game/KhaaosGameState.cpp). `weights` é um objeto JSON com exatamente cinco chaves canônicas; o UE apenas preserva a ordem para auditoria/replay e nunca reexecuta o sorteio.
+
+O parser é fail-closed: limpa o candidato em toda falha, valida identidade, catálogo, destino, timestamps, pesos e coerência `event.kind == plan.kind`, e só então realiza commit no GameState com autoridade. Os onze casos de regressão estão em [`ZuOccurrenceSnapshotSpec.cpp`](Unreal/KhaaosRun/Source/KhaaosRun/Tests/ZuOccurrenceSnapshotSpec.cpp): protocolo, catálogo, relógio, destino, chaves extras/ausentes, tipos e limites de peso e divergência do evento.
+
+Para um runner Linux com Unreal Engine 5.8 licenciada, o fluxo real está em [`run-zu-occurrence-automation.sh`](scripts/ci/run-zu-occurrence-automation.sh). Ele verifica a versão da engine, compila `KhaaosRunEditor`, executa `Khaaos.Zu.OccurrenceSnapshot` e rejeita relatório ausente, incompleto, duplicado ou sem os testes `RoundTrip` e `FailClosed`. O sandbox sem UE5.8 não declara UHT, link, cook, replicação ou aceite visual. O processo reutilizável foi empacotado na skill `kr-ue5-occurrence-bridge` para sincronização entre agentes e frentes KR.
+
 ---
 
 ## Modelo Econômico e Persistência
@@ -1076,6 +1084,7 @@ Editor:  UnrealEd, EditorFramework, KhaaosRunEditor
 | **UE5 CD** | `ue5-cd.yml` | Push/PR com paths de app/UE5 | Verificação e entrega da imagem da aplicação |
 | **UE5 CI** | `ue5-ci.yml` | Push/PR com paths UE5 | Estrutura `.uproject`, headers, naming, LFS e regras UE5 |
 | **UE5 Headless Compile** | `ue5-headless-compile.yml` | Push específico + manual | Build `KhaaosRunEditor`, teste de serialização e POST real do `FHttpModule` a mock loopback com retry 503→202; depende de runner UE5.8 |
+| **Zu Occurrence Bridge** | `scripts/ci/run-zu-occurrence-automation.sh` | Manual/self-hosted | Compila o Editor e valida `Khaaos.Zu.OccurrenceSnapshot` com relatório fail-closed; requer UE5.8 licenciada |
 | **UE5 Dedicated Server Build** | `ue5-server-build.yml` | Push main em `Unreal/**` + manual | Build Linux dedicado e publicação opcional no GHCR |
 | **Auto Merge PR 48** | `Auto Merge PR 48` | Workflow histórico | Automação específica mantida no checkout; não contar como gate de produto |
 

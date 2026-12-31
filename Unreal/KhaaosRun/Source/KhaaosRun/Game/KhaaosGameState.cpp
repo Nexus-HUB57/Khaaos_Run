@@ -23,6 +23,8 @@ AKhaaosGameState::AKhaaosGameState()
         ZonePhase       = 0;
         TotalZonePhases = 5;
         ZoneDamagePerTick = 0.0f;
+        ZuOccurrencePlan.Reset();
+        bHasZuOccurrencePlan = false;
 }
 
 // ─── RepNotify Callbacks ────────────────────────────────────────────────────────
@@ -60,6 +62,15 @@ void AKhaaosGameState::OnRep_ZoneRadius()
 {
         // Client-side zone ring visual update
         OnZoneUpdated.Broadcast();
+}
+
+void AKhaaosGameState::OnRep_ZuOccurrencePlan()
+{
+        // Client-side consumers bind this event to VFX, audio, HUD and counterplay.
+        // No policy selection or authoritative damage is performed here.
+        UE_LOG(LogKhaaosRun, Verbose, TEXT("GameState::OnRep_ZuOccurrencePlan - id=%s state=%s kind=%s"),
+                *ZuOccurrencePlan.Id, *ZuOccurrencePlan.State, *ZuOccurrencePlan.Kind);
+        OnZuOccurrencePlanUpdated.Broadcast();
 }
 
 // ─── Server Authority ───────────────────────────────────────────────────────────
@@ -109,6 +120,55 @@ void AKhaaosGameState::UpdateZoneState(const FVector2D& NewCenter, float NewRadi
         OnZoneUpdated.Broadcast();
 }
 
+bool AKhaaosGameState::SetZuOccurrencePlan(const FReplicatedZuOccurrencePlan& ValidatedPlan)
+{
+	if (GetLocalRole() != ROLE_Authority)
+	{
+		return false;
+	}
+
+	FString Error;
+	if (!ValidatedPlan.IsValid(&Error))
+	{
+		UE_LOG(LogKhaaosRun, Warning, TEXT("KhaaosGameState: rejected invalid Zu occurrence plan: %s"), *Error);
+		return false;
+	}
+
+	ZuOccurrencePlan = ValidatedPlan;
+	bHasZuOccurrencePlan = true;
+	OnZuOccurrencePlanUpdated.Broadcast();
+	return true;
+}
+
+void AKhaaosGameState::ClearZuOccurrencePlan()
+{
+	if (GetLocalRole() != ROLE_Authority)
+	{
+		return;
+	}
+
+	ZuOccurrencePlan.Reset();
+	bHasZuOccurrencePlan = false;
+	OnZuOccurrencePlanUpdated.Broadcast();
+}
+
+bool AKhaaosGameState::ApplyZuOccurrenceSnapshot(const TSharedPtr<FJsonObject>& Snapshot, FString& OutError)
+{
+	if (GetLocalRole() != ROLE_Authority)
+	{
+		OutError = TEXT("snapshot commit must run on the authoritative GameState");
+		return false;
+	}
+
+	FReplicatedZuOccurrencePlan Candidate;
+	if (!KhaaosZuOccurrenceSnapshot::ParseAndValidate(Snapshot, Candidate, OutError))
+	{
+		return false;
+	}
+
+	return SetZuOccurrencePlan(Candidate);
+}
+
 // ─── Replication ────────────────────────────────────────────────────────────────
 
 void AKhaaosGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -128,4 +188,7 @@ void AKhaaosGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
         DOREPLIFETIME(AKhaaosGameState, ZonePhase);
         DOREPLIFETIME(AKhaaosGameState, TotalZonePhases);
         DOREPLIFETIME(AKhaaosGameState, ZoneDamagePerTick);
+
+        DOREPLIFETIME_CONDITION_NOTIFY(AKhaaosGameState, ZuOccurrencePlan, COND_None, REPNOTIFY_Always);
+        DOREPLIFETIME(AKhaaosGameState, bHasZuOccurrencePlan);
 }

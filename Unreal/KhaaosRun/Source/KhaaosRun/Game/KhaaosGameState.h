@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameStateBase.h"
 #include "Game/KhaaosGameMode.h"
+#include "Game/World/Zu/KhaaosZuOccurrencePlan.h"
 #include "KhaaosGameState.generated.h"
 
 /**
@@ -75,6 +76,16 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Khaaos|Zone")
 	float ZoneDamagePerTick;
 
+	// ─── Replicated ZU occurrence protocol ───────────────────────────────────
+
+	/** Authoritative V1 plan received from the Node runtime bridge. */
+	UPROPERTY(ReplicatedUsing = OnRep_ZuOccurrencePlan, BlueprintReadOnly, Category = "Khaaos|Zu|Occurrence")
+	FReplicatedZuOccurrencePlan ZuOccurrencePlan;
+
+	/** Whether this GameState contains a validated V1 plan. */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Khaaos|Zu|Occurrence")
+	bool bHasZuOccurrencePlan = false;
+
 	// ─── RepNotify Callbacks ────────────────────────────────────────────────
 
 	UFUNCTION()
@@ -91,6 +102,9 @@ public:
 
 	UFUNCTION()
 	void OnRep_ZoneRadius();
+
+	UFUNCTION()
+	void OnRep_ZuOccurrencePlan();
 
 	// ─── Delegates ──────────────────────────────────────────────────────────
 
@@ -109,6 +123,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Khaaos|Zone")
 	FOnZoneUpdated OnZoneUpdated;
 
+	DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnZuOccurrencePlanUpdated);
+	UPROPERTY(BlueprintAssignable, Category = "Khaaos|Zu|Occurrence")
+	FOnZuOccurrencePlanUpdated OnZuOccurrencePlanUpdated;
+
 	// ─── Server Authority ───────────────────────────────────────────────────
 
 	/** Set match phase (server only). */
@@ -122,6 +140,15 @@ public:
 	/** Update zone state (server only). */
 	UFUNCTION(BlueprintCallable, Category = "Khaaos|Zone")
 	void UpdateZoneState(const FVector2D& NewCenter, float NewRadius, float NewTargetRadius, bool bShrinking, int32 Phase, float DamagePerTick);
+
+	/** Server-only atomic commit of an already validated authoritative plan. */
+	bool SetZuOccurrencePlan(const FReplicatedZuOccurrencePlan& ValidatedPlan);
+
+	/** Server-only clear used by cancellation/world transition. */
+	void ClearZuOccurrencePlan();
+
+	/** Parse a Node snapshot and commit it only if the complete payload is valid. */
+	bool ApplyZuOccurrenceSnapshot(const TSharedPtr<FJsonObject>& Snapshot, FString& OutError);
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 };
