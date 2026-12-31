@@ -1,23 +1,28 @@
-# Adan/Eva — sincronização de avatares UE5.8
+# Adan/Eva — agentes AI de produção 3D e consumo UE5.8
 
-O manifesto [`ADAN_EVA_AVATAR_SYNC_V1.json`](../Unreal/KhaaosRun/Content/Characters/ADAN_EVA_AVATAR_SYNC_V1.json) registra a ponte entre `KR_In-Gamers-3D` e o runtime `Khaaos_Run`.
+O manifesto [`ADAN_EVA_AVATAR_SYNC_V1.json`](../Unreal/KhaaosRun/Content/Characters/ADAN_EVA_AVATAR_SYNC_V1.json) registra a ponte entre os agentes de produção do `KR_In-Gamers-3D` e o runtime `Khaaos_Run`.
+
+## Modelo correto
+
+**Adan e Eva não são avatares jogáveis.** São Agentes AI de desenvolvimento:
+
+- **Adan** produz modelagens, retopologia, rigging, animações, LODs e otimização.
+- **Eva** produz texturas PBR, materiais, shaders, catalogação, QA visual e proveniência.
+
+O runtime apenas consome os artefatos aprovados. A Agente Eva de nomeação/catálogo também não é um personagem; seu papel é registrar identidade, origem e fingerprint.
 
 ## Estado atual
 
-A sincronização inicial é **contract-only**. A auditoria do repositório 3D não encontrou meshes, rigs ou animações Adan/Eva versionados. Por isso `source_asset`, `source_sha256` e todos os gates de compilação/aceite permanecem pendentes. Não é permitido preencher esses campos com placeholders que pareçam evidência.
+A sincronização está em `agent_contract_ready_source_jobs_pending`. A auditoria não encontrou jobs ou outputs finais Adan/Eva versionados, portanto `source_asset`, `source_sha256` e `release_ready` permanecem pendentes. Não há aprovação visual nem compilação UE5.8 declarada.
 
-`Agente Eva` é o catalogador determinístico do ecossistema; isso não constitui um avatar visual. O manifesto mantém essa distinção para impedir colisão semântica entre identidade de agente e asset de personagem.
+## Consumidor de movimento
 
-## Runtime compartilhado
-
-Adan e Eva deverão consumir o `KhaaosLocomotionCore`, sem duplicação de política em Blueprint ou no catálogo 3D. O contrato inclui suavização de velocidade/direção, lean por aceleração, passada e pisadas, aterrissagem elástica, turn-in-place, respiração, head look, foot IK, distance matching, pose aérea e network smoothing.
+Quando um output de personagem for entregue e aprovado, ele deverá consumir `KhaaosLocomotionCore`, sem política duplicada nos agentes. O contrato downstream inclui suavização, lean por aceleração, passada, recuperação de aterrissagem, turn-in-place, respiração, head look, foot IK, distance matching e network smoothing.
 
 Estados mínimos: `idle`, `walk`, `run`, `sprint`, `crouch`, `slide`, `jump`, `land`, `turn_in_place`, `ads`, `reload` e `hit_react`.
 
-## Intake futuro
+## Intake dos outputs
 
-A fonte deverá ser compatível com UE5.8, centímetros, frente `+X`, chão `Z`, pose T, escala uniforme, origem nos pés, skinning com no máximo oito influências e esqueleto `SK_Manny` ou retarget explícito. A promoção exige hash SHA-256, licença, importação, UHT/UBT, retarget, Automation Tests e aceite visual/performance.
+Cada output deve trazer caminho relativo, SHA-256, licença, versão do gerador, parâmetros reproduzíveis e relatório de QA. Para personagens, o alvo é UE5.8, `SK_Manny`/retarget explícito, pose T, escala uniforme, máximo de oito influências de skin e LODs 20.000 / 11.000 / 6.000 / 2.500 triângulos.
 
-O orçamento de gameplay é LOD0–LOD3 em 20.000 / 11.000 / 6.000 / 2.500 triângulos, até quatro slots de material no LOD0, streaming de textura e KTX2/meshopt. O aceite hero continua condicionado ao runner UE5.8 licenciado e às métricas reais de GPU, VRAM, draw calls, shader hitches, LOD pop e clipping.
-
-Até o fechamento desses gates, o estado oficial é `contract_only_source_pending` e `release_ready=false`.
+A promoção exige rebuild determinístico, validação estrutural, intake UE5.8, Automation Tests, aceite visual e métricas reais de performance. Até que isso ocorra, o contrato permanece pendente.
