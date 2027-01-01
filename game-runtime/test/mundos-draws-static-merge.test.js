@@ -83,9 +83,18 @@ const BASELINE = {
     // Financiamento declarado: teto Fase 11 sobe na régua do arquivo
     // (+~5% sobre o medido), saved da fusão intacto (329/355/366 ≥
     // savedMin), nenhum marco saiu (Docs/PRIADUS_ONDA2_COBERTURA_SILHUETA.md).
-    low: { draws: 1655, tris: 260521, savedMin: 300 },
-    medium: { draws: 1792, tris: 348346, savedMin: 320 },
-    high: { draws: 1864, tris: 414841, savedMin: 330 },
+    // Remedido 2027-01-01 (G6 famílias envelhecidas): o pântano entra na
+    // gramática weathered com seed 'priadus' própria — tris bit-exatos
+    // (0 tri novo) e saved da fusão cai 9/8/8 (320/347/358 ≥ savedMin
+    // intocado): com wallVariants/ruinVariants/roofVariants existindo, cada
+    // shell escolhe a variante por hash da âncora (mecanismo canônico
+    // Barburhen/CIGKV — vizinhas não repetem mancha/musgo) e os grupos de
+    // fusão por material dividem. Base pré-fusão sobe 4/5/5 (1659/1797/1869)
+    // e o resultado final sobe 13/13/13 draws (1339/1450/1511 ≤ tetos
+    // 1410/1550/1630 da Fase 11, folga ≥5%).
+    low: { draws: 1659, tris: 260521, savedMin: 300 },
+    medium: { draws: 1797, tris: 348346, savedMin: 320 },
+    high: { draws: 1869, tris: 414841, savedMin: 330 },
   },
   // Remedido 2026-12-26: builder bones é compartilhado com Arukheea —
   // os micro-segmentos do fallback ossada (financiamento do teto Low
