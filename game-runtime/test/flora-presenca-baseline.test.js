@@ -21,20 +21,20 @@ import { buildScene } from '../src/game3d/world3d.js';
 const ctx2d = {
   fillStyle: '#000', strokeStyle: '#000', globalAlpha: 1, imageSmoothingEnabled: true,
   fillRect() {}, strokeRect() {}, clearRect() {}, beginPath() {}, closePath() {},
-  moveTo() {}, lineTo() {}, stroke() {}, ellipse() {}, fill() {},
-  save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, drawImage() {},
-  setTransform() {}, quadraticCurveTo() {}, bezierCurveTo() {}, rect() {}, clip() {},
+  moveTo() {}, lineTo() {}, arc() {}, ellipse() {}, fill() {}, stroke() {}, save() {}, restore() {},
+  translate() {}, rotate() {}, scale() {}, drawImage() {}, setTransform() {},
+  quadraticCurveTo() {}, bezierCurveTo() {}, rect() {}, clip() {},
   fillText() {}, strokeText() {}, arcTo() {}, roundRect() {},
   measureText() { return { width: 10 }; },
   createLinearGradient() { return { addColorStop() {} }; },
   createRadialGradient() { return { addColorStop() {} }; },
-  createPattern() { return {}; },
   getImageData() { return { data: new Uint8ClampedArray(4).fill(128) }; },
   putImageData() {}, createImageData(w, h) { return { data: new Uint8ClampedArray(w * h * 4).fill(128) }; },
 };
 if (typeof globalThis.document === 'undefined') {
   globalThis.document = { createElement() { return { width: 0, height: 0, getContext: () => ctx2d }; } };
 }
+
 
 test('Fase 0 · baseline Low pinado por mundo (presença diluída é o fato medido)', () => {
   const expected = {
