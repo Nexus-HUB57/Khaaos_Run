@@ -116,6 +116,7 @@ export class Game3D {
     const urlParams = new URLSearchParams(location.search);
     this.squadMode = urlParams.get('squad') === '1';
     this.officersMode = urlParams.get('officers') === '1';
+    this.mascotsPreview = urlParams.get('mascots') === '1'; // Mascotes Fatia 1 (presença N1 Barburhen)
     // Fase 56 — avatar GLB real no corpo do herói (?avatar=<id> da biblioteca).
     // Contrato do pipeline: QUALQUER falha de carga mantém o corpo procedural.
     this.avatarOverrideId = avatarById(urlParams.get('avatar') ?? '')?.id ?? null;
@@ -614,7 +615,7 @@ export class Game3D {
     // Ossadas EVA: preload antes do buildScene p/ o GLB pousar junto do
     // dressing, sem fallback procedural prolongado no G100.
     if (this.scenario.id === 'Arukheea') preloadOssadaGlbs();
-    const { scene, sun } = this.worldRuntime.buildScene(this.seed, this.scenario.id, this.renderer, this.quality); // cenário + envmap PBR (renderer)
+    const { scene, sun } = this.worldRuntime.buildScene(this.seed, this.scenario.id, this.renderer, this.quality, { mascotsPreview: this.mascotsPreview }); // cenário + envmap PBR (renderer)
     // T71 — o CHÃO é gameplay: nunca culled (esfera gigante já protege; tag cinta-e-cintas)
     scene.traverse((o) => { if (o.isMesh && o.name === 'terrain') propagateNoCull(o); });
     this.scene = scene;
@@ -3946,6 +3947,8 @@ export class Game3D {
     // animators do dressing/worldmarks)
     const faunaAnim = this.scene.userData.fauna?.animators;
     if (faunaAnim) for (const fn of faunaAnim) fn(dt, this.animT);
+    const mascotAnim = this.scene.userData.guildMascots?.animators;
+    if (mascotAnim) for (const fn of mascotAnim) fn(dt, this.animT);
     // Flora carnívora (Priadus): tampa do pitcher e mandíbulas do snap-trap
     const carniAnim = this.scene.userData.carniflora?.animators;
     if (carniAnim) for (const fn of carniAnim) fn(dt, this.animT);
