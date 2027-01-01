@@ -83,7 +83,7 @@ export const HIGGINS_RAMP_MAX_RAD = 98 * Math.PI / 180;
 export const PASTOR_N1_MODELS = Object.freeze([
   'mascot-pastor-n1-lod0', 'mascot-pastor-n1-lod1', 'mascot-pastor-n1-lod2',
 ]);
-const GLB_MODELS = new Set(['barrel', 'tank', 'hummer', ...OSSADA_MODELS, APACHE_MODEL, HIGGINS_MODEL, ...PASTOR_N1_MODELS]);
+const GLB_MODELS = new Set(['barrel', 'tank', 'hummer', ...OSSADA_MODELS, ...PASTOR_N1_MODELS, APACHE_MODEL, HIGGINS_MODEL]);
 
 function modelUrls(name) {
   const base = `${baseUrl()}assets/models/${name}`;
