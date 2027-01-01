@@ -1577,7 +1577,7 @@ Semana  1   4   8   11  15  23  28
 - [Fundação Unreal Engine 5.8](Unreal/README.md)
 - [Plano do runtime isolado](game-runtime/plan.md)
 - [Convenções de nomenclatura UE5](Unreal/KhaaosRun/Docs/ASSET_NAMING_CONVENTIONS.md)
-- [Mascotes de Guilda — cânone e fichas N1–N10](Docs/Guildas_Mascotes.md) · [30 imagens oficiais de referência](Docs/referencias/mascotes/README.md)
+- [Mascotes de Guilda — cânone e fichas N1–N10](Docs/Guildas_Mascotes.md) · [30 imagens oficiais de referência](Docs/referencias/mascotes/README.md) · [Pastor N1 — preview atrás de flag](Docs/Mascote_Pastor_N1_Preview.md)
 
 ---
 
