@@ -45,6 +45,13 @@ Sem linhas em branco: 386.124 (301.955 só de código). Documentação à parte:
 - **UE5.8**: código versionado; build/cook real ainda depende de runner licenciado — a identidade se prova primeiro no runtime web ao vivo.
 - **Vereditos G100 pendentes**: War'I como oficial, prone/crawl com corpo+mochila, primeira pessoa, HUD circular/mapa, Packbag final, playlist de ouvido, preview F1 da Forge.
 
+### Atualização — iluminação CIGKV e gate G100 (2027-01-01)
+
+- **Direção visual vigente**: CIGKV é fim de tarde dourado, conforme a decisão A1; descrições legadas conflitantes foram alinhadas em alterações editoriais no [PR #775](https://github.com/Nexus-HUB57/Khaaos_Run/pull/775), ainda em draft. Nenhum valor numérico de iluminação, exposição ou cor foi alterado por esse PR.
+- **Verificações portáteis**: bateria do runbook 141/141; bateria complementar 99/99; teste auxiliar Chromium/PBR 1/1; build de produção aprovado; smoke do preview respondeu HTTP 200. Esses resultados validam código/build no sandbox, não a aparência nem a performance no aparelho.
+- **Moto G100: PENDENTE — não aprovado**. Nesta execução não houve aparelho nem Chrome DevTools conectado, capturas válidas do jogo ou telemetria coletada no G100. O gate ainda exige as quatro poses, seis trechos visíveis e medições contínuas por tier conforme o [runbook de aceitação visual CIGKV](docs/CIGKV_TRENCHES_VISUAL_ACCEPTANCE.md).
+- **Calibração numérica: não iniciada**. O perfil existente continua com sol `#ffb066`/intensidade `3.7`, exposição `1.22` e ambiente total `1.60`. A razão `3.31:1` é um proxy de intensidade (`shadowContrastRatio`), não uma medição fotométrica da cena. Qualquer ajuste depende de capturas comparáveis do baseline no G100 e de validação Low/High dentro do orçamento mobile.
+
 As seções abaixo preservam o histórico e o desenho do projeto; onde um snapshot antigo divergir desta seção, vale o estado medido acima.
 
 ---
