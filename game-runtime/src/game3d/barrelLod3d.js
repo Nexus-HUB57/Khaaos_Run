@@ -21,9 +21,10 @@
 //     ~25–30 m da câmera TPS) nasce e fica em LOD0: primeiro quadro
 //     idêntico ao de hoje.
 //   LOD1 ≤ 64 m, LOD2 ≤ 92 m, LOD3 ≤ 110 m.
-//   Além de 110 m some — MESMO raio do cull de prop (CULL.propM) que
-//   escondia cada clone; reaparece a <118 m (histerese de 8 m do
-//   cullDecide). Histerese de ±3 m nas fronteiras de banda contra
+//   Some a >110 m e reaparece só a ≤102 m — MESMA histerese do cull de
+//   prop (CULL.propM 110 − folga 8 m do cullDecide; sinal corrigido na
+//   auditoria flora 2026-12-31: na banda 102–110 m o estado persiste,
+//   sem flicker a cada passe). Histerese de ±3 m nas fronteiras contra
 //   flicker de troca de LOD com a câmera oscilando na fronteira.
 import * as THREE from 'three';
 
@@ -33,7 +34,7 @@ export const BARREL_LOD_BANDS = Object.freeze([
   Object.freeze({ lod: 2, maxDist: 92 }),
   Object.freeze({ lod: 3, maxDist: 110 }),
 ]);
-export const BARREL_LOD_REENTER_M = 118; // 110 + histerese do cull (8 m)
+export const BARREL_LOD_REENTER_M = 102; // 110 − folga do cull (8 m): escondido reabre só aqui
 export const BARREL_LOD_HYSTERESIS_M = 3;
 
 /** Banda LOD para uma distância, com histerese sobre a banda anterior.
@@ -44,9 +45,9 @@ export function barrelLodBand(dist, prevBand = null) {
   if (!Number.isFinite(d)) return 0; // defensivo: nunca some por NaN
   const last = BARREL_LOD_BANDS.length - 1;
   if (prevBand === -1) {
-    if (d >= BARREL_LOD_REENTER_M) return -1;
+    if (d > BARREL_LOD_REENTER_M) return -1; // escondido: reabre só ≤102 m
   } else if (d > BARREL_LOD_BANDS[last].maxDist) {
-    return -1;
+    return -1; // visível/sem estado: esconde >110 m (raio canônico)
   }
   let band = last;
   for (let i = 0; i <= last; i++) {

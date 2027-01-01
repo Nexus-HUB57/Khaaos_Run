@@ -15,7 +15,8 @@ export const CULL = Object.freeze({
                          // fica visível até shellM; só o detalhe fino some
   grassM: 90,            // tufos de grama (decoração rasteira)
   landmarkY: 18,         // acima disso = céu/montanhas — NUNCA cull
-  hysteresisM: 8,        // folga ao REABRIR (fronteira não pisca)
+  hysteresisM: 8,        // folga p/ REABRIR: escondido só volta em
+                         // raio−8; visível esconde no raio (não pisca)
   passMs: 250,           // período do passe (4 Hz — custo O(n) barato)
   chunkCellM: 100,       // Missão CIGKV E1 — célula de chunking ≤100 m
   chunkRadiusCigkvM: 135, // dia claro + névoa mais fraca do jogo: prop
@@ -92,14 +93,21 @@ export function cullEffectiveDist({ camX = 0, camY = 0, camZ = 0, cx = 0, cy = 0
   return Math.max(0, Math.hypot(dx, dy, dz) - rad);
 }
 
-/** Decisão de visibilidade com HISTERESE: quem está escondido só reabre
- * dentro do raio + folga (evita pop na fronteira). baseVisible false nunca
- * é forçado a true (respeita esconderijos do próprio jogo). */
+/** Decisão de visibilidade com HISTERESE (auditoria flora 2026-12-31):
+ * quem está VISÍVEL esconde em dist ≥ raio; quem está ESCONDIDO só reabre
+ * em dist < raio − folga. Na banda [raio−folga, raio) o estado anterior
+ * persiste — com o sinal invertido (reabrir em raio+folga) o passe de
+ * 250 ms alternava visível/escondido a cada ciclo em [raio, raio+folga)
+ * (flicker 110–118 m no prop). A folga fica DENTRO do raio: o raio de
+ * desaparição canônico (e os orçamentos de draws medidos nele, ex.:
+ * Priadus low spawn ≤500) não muda; segurar visível até raio+folga
+ * custou +13 draws medidos nesse spawn (513) e estouraria o pin.
+ * baseVisible false nunca é forçado a true (esconderijos do jogo). */
 export function cullDecide({ dist = 0, radius = null, baseVisible = true, hidden = false } = {}) {
   if (!baseVisible) return false;
   if (radius == null) return true;
   const d = Math.max(0, dist);
-  return hidden ? d < radius + CULL.hysteresisM : d < radius;
+  return hidden ? d < radius - CULL.hysteresisM : d < radius;
 }
 
 // ---------- Fase 2.3 — recuo da câmera TPS/espectador (puro, testável) ----------
