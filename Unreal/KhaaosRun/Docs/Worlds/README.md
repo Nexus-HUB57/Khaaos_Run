@@ -35,7 +35,7 @@ O gerador [`scripts/build/generate_cigkv_vertical_slice.py`](../../../../scripts
 
 Os fatores PBR são placeholders de material. Nenhuma textura licenciada foi embutida. Assets finais de produção precisam de materiais de alta resolução aprovados, composição de luz calibrada e validação visual no jogo; não se deve confundir este blockout com o padrão final de detalhe realista.
 
-O aceite automatizado isolado das trincheiras EVA do runtime, com o gate manual pendente de build/render no G100/Unreal, está em [CIGKV_TRENCHES_VISUAL_ACCEPTANCE.md](../../../../docs/CIGKV_TRENCHES_VISUAL_ACCEPTANCE.md). Esse teste não amplia o slice nem inclui o Parque Abandonado no blockout.
+O aceite automatizado isolado das trincheiras do runtime web e o runbook de render/performance no navegador do G100 estão em [CIGKV_TRENCHES_VISUAL_ACCEPTANCE.md](../../../../docs/CIGKV_TRENCHES_VISUAL_ACCEPTANCE.md). O runtime JavaScript não integra automaticamente Unreal; importação/aceite UE é separado. Esse teste não amplia o slice nem inclui o Parque Abandonado no blockout.
 
 ## Comandos
 
