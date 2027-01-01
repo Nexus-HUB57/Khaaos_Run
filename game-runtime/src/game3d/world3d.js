@@ -48,6 +48,7 @@ import {
   bushShadowEntries,                                   // F38 — sombra de contato dos arbustos
   scrubShadowBand, patchInstanceAlpha,                 // F39 — banda de distância da sombra do scrub
   buildCarnivorousFlora,                               // Flora carnívora (Priadus)
+  floraPresenceRoute, floraPresenceAt, floraOverdrawProxy, floraOverdrawVariant, // Ciclo presença Fase 0/1
 } from './vegetation3d.js';
 export { tickVegetationWind }; // re-export p/ o main3d (tick único do vento)
 export { setTextureAnisotropy } from './textures3d.js'; // configurada após carregar o runtime de mundo
@@ -1296,6 +1297,8 @@ function buildNature(scene, layout, rng, q, scenario = null) {
   const field = buildTreeField({ archetype, seed: seedBase + 1, spots: treeSpots, detail: priadus ? 0 : 1, smoothCanopy: true });
   scene.add(field.trunks, field.canopies);
   scene.userData.treeSpotCount = treeSpots.length;
+  // Ciclo presença Fase 0: spots por camada p/ sonda (só contagem, sem render)
+  scene.userData.floraLayerSpots = { trees: treeSpots, bushes: [], dense: [], understory: [] };
   // flora funcional: mesmos pontos de cobertura que a sim usa (prefixo Low)
   scene.userData.floraCoverSpots = floraCoverSpots(layout, scenario);
 
@@ -1311,6 +1314,7 @@ function buildNature(scene, layout, rng, q, scenario = null) {
       ? '#' + new THREE.Color(p.tintRaw).multiplyScalar(.78).getHexString()
       : '#45542c',
   }));
+  scene.userData.floraLayerSpots.bushes = bushSpots;
   const bushes = buildBushField({ seed: seedBase + 2, spots: bushSpots, detail: barburhen || priadus ? 0 : 1, smooth: true, world: scenario?.id ?? 'CIGKV' });
   scene.add(bushes);
   // sem avoidSpots: o placement precisa ser o MESMO que a sim usa p/
@@ -1356,6 +1360,7 @@ function buildNature(scene, layout, rng, q, scenario = null) {
     scene.add(dense.trunks, dense.canopies);
     (scene.userData.swayMats ??= []).push(dense.canopies.material);
     scene.userData.denseTreeCount = denseSpots.length;
+    scene.userData.floraLayerSpots.dense = denseSpots;
   }
 
   // PRIADUS REALISMO — sub-bosque: arbustos grandes/samambaias no corredor
@@ -1370,6 +1375,7 @@ function buildNature(scene, layout, rng, q, scenario = null) {
     scene.add(under);
     (scene.userData.swayMats ??= []).push(under.material);
     scene.userData.understoryCount = underSpots.length;
+    scene.userData.floraLayerSpots.understory = underSpots;
     for (const p of underSpots) shadowSpots.push({ x: p.x, y: p.y, z: p.z, sizeX: 2.2 * p.s, sizeZ: 1.8 * p.s });
   }
 
@@ -1696,7 +1702,7 @@ export function buildTerminalField(terminals, scenarioId = 'CIGKV') {
   return group;
 }
 
-export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality = 'high') {
+export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality = 'high', options = {}) {
   const scenario = resolveScenario(scenarioId);
   const q = qualityTier(quality);
   const layout = getWorldLayout(seed, scenario.id);
@@ -2275,9 +2281,10 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
     scene.userData.grassVivoCenters = vivoCenters.length;
   }
   const grassTints = GRASS_TINTS[scenario.id] ?? GRASS_TINTS.CIGKV;
+  const floraVariant = floraOverdrawVariant(options.floraVariant);
   const grassLOD = buildGrassFieldLOD({
     spots: grassSpots, seed: 77, texture: bladeTex, tintFamilies: grassTints,
-    chunkSize: 25, nearDist: 28, midDist: 58, sparseKeep: .4,
+    chunkSize: 25, nearDist: 28, midDist: floraVariant?.midDist ?? 58, sparseKeep: floraVariant?.sparseKeep ?? .4,
     // Fase 34 — faixa de IMPOSTORES entre sparse e hidden: cada chunk a 58-110m
     // vira 1 quad cruzado (mancha de capim no horizonte por ~2 triângulos);
     // além de 110m render 0. Fase 37 — FADE SUAVE por instância nas duas
@@ -2292,6 +2299,13 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
     // e chega a ~70% de alpha quando os últimos tufos somem — cross-fade sem
     // buraco de densidade na fronteira 58m.
     sparseEntryZone: 10, sparseExitZone: 12, impostorPreRoll: 9,
+    // Ciclo presença Fase 1: variante de overdraw só atrás de flag
+    // explícita (options.floraVariant); sem flag = baseline intacto.
+    side: floraVariant?.side ?? 'double',
+    alphaTest: floraVariant?.alphaTest ?? .42,
+    alphaToCoverage: floraVariant?.alphaToCoverage ?? false,
+    tuftScale: floraVariant?.tuftScale ?? 1,
+    tuftPlanes: floraVariant?.tuftPlanes ?? 3,
     // vento na grama: amplitude maior, frequência alta — capim vivo ao vento
     sway: { strength: .07, freq: 2.1, yScale: 1.1 },
   });
@@ -2299,6 +2313,29 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   scene.userData.grassSpots = grassSpots; // inspeção/medição (presença no corredor)
   (scene.userData.swayMats ??= []).push(...grassLOD.mats, ...grassLOD.impostorMats); // Fase 34 — impostor balança
   scene.userData.grassLOD = grassLOD; // main3d chama update(camX, camZ) 1×/frame
+  // Ciclo presença Fase 0 — sonda baseline: presença contada no 1º quadro
+  // (spawn, sem girar câmera) e ao longo da rota fixa desembarque->centro,
+  // retrato (55°) e paisagem (75°), por camada/tier + proxy de overdraw.
+  // Só contagem em userData: nenhum custo de render, nenhum FPS prometido.
+  {
+    const layers = { ...(scene.userData.floraLayerSpots ?? {}), grass: grassSpots };
+    const route = floraPresenceRoute(layout.playerSpawn ?? { x: 0, z: 0 });
+    const first = route[0];
+    const probe = (fovDeg) => route.map((pt) => ({
+      along: pt.along, ...floraPresenceAt(layers, { ...pt, fovDeg }),
+    }));
+    const firstFrame = {
+      portrait: floraPresenceAt(layers, { ...first, fovDeg: 55 }),
+      landscape: floraPresenceAt(layers, { ...first, fovDeg: 75 }),
+    };
+    scene.userData.floraPresence = {
+      variant: floraOverdrawVariant(options.floraVariant)?.id ?? 'baseline',
+      firstFrame,
+      route: { portrait: probe(55), landscape: probe(75) },
+      overdrawProxy: floraOverdrawProxy(firstFrame.landscape.grass, options.floraVariant),
+      overdrawProxyBaseline: floraOverdrawProxy(firstFrame.landscape.grass, null),
+    };
+  }
 
   // F36 — OUTDOOR IMPOSTOR: além da faixa de impostores (≥110m) o chunk segue
   // INVISÍVEL (render 0), mas a identidade do capim é cozida nas vertex colors

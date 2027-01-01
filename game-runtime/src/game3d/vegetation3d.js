@@ -493,10 +493,10 @@ export function buildBushGeometry({ seed = 1, detail = 1 } = {}) {
 // ---------------------------------------------------- tufo de grama ----
 // 3 lâminas cruzadas (60°) com curvatura nas pontas — lê como moita de
 // perto e como massa de longe; UV preserva a textura de lâmina (alphaTest).
-export function grassTuftGeometry({ seed = 1 } = {}) {
+export function grassTuftGeometry({ seed = 1, planes = 3 } = {}) {
   const rng = vegRng(seed);
   const parts = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < planes; i++) {
     const g = new THREE.PlaneGeometry(.5 + rng() * .22, .68 + rng() * .3, 1, 2); // 12 tris/tufo (era 18)
     const p = g.attributes.position;
     for (let v = 0; v < p.count; v++) {
@@ -505,7 +505,7 @@ export function grassTuftGeometry({ seed = 1 } = {}) {
       p.setX(v, p.getX(v) + (hash2(v, seed + i) - .5) * .06 + t * t * .12); // curva
       p.setY(v, vy * (.8 + hash2(v + 97, seed + i) * .4));
     }
-    xform(g, { rz: (rng() - .5) * .1, ry: (i / 3) * Math.PI + rng() * .5, y: .38 });
+    xform(g, { rz: (rng() - .5) * .1, ry: (i / planes) * Math.PI + rng() * .5, y: .38 });
     parts.push(g);
   }
   return mergeGeoms(parts);
@@ -993,15 +993,19 @@ export function buildGrassFieldLOD({
   impostorShadowRadius = 1.9, impostorShadowLift = .05,
   // Fase 38 — desbaste GRADUAL do sparse + cross-fade (pre-roll) do impostor
   sparseEntryZone = 10, sparseExitZone = 12, impostorPreRoll = 0,
+  // Ciclo presença Fase 1 (atrás de flag; default = baseline DoubleSide):
+  side = 'double', alphaToCoverage = false, tuftScale = 1, tuftPlanes = 3,
 } = {}) {
   const cells = grassChunkify(spots, { chunkSize });
   const group = new THREE.Group();
   group.name = 'grassLOD';
   const tintCols = tintFamilies.map((c) => new THREE.Color(c));
-  const geo = grassTuftGeometry({ seed });
+  const geo = grassTuftGeometry({ seed, planes: tuftPlanes });
   const mats = tintFamilies.map(() => {
     const mat = new THREE.MeshStandardMaterial({
-      map: texture ? texture.clone() : null, alphaTest, side: THREE.DoubleSide, roughness: 1, color: '#ffffff',
+      map: texture ? texture.clone() : null, alphaTest,
+      side: side === 'front' ? THREE.FrontSide : THREE.DoubleSide,
+      alphaToCoverage: !!alphaToCoverage, roughness: 1, color: '#ffffff',
       emissive: new THREE.Color('#243312'), emissiveIntensity: .45, // P1.2: tufo lê verde, não silhueta preta
     });
     if (mat.map) mat.map.needsUpdate = true;
@@ -1020,7 +1024,7 @@ export function buildGrassFieldLOD({
       sy += sp.y ?? 0;
       dummy.position.set(sp.x, sp.y ?? 0, sp.z);
       dummy.rotation.set(0, sp.rot ?? 0, 0);
-      const s = sp.s ?? 1;
+      const s = (sp.s ?? 1) * tuftScale;
       dummy.scale.set(s, s * (sp.sy ?? 1), s);
       dummy.updateMatrix();
       mesh.setMatrixAt(li, dummy.matrix);
@@ -1171,6 +1175,84 @@ export function buildGrassFieldLOD({
       return this;
     },
   };
+}
+
+
+// =============================================================================
+// CICLO PRESENÇA — Fase 0 sonda/baseline + Fase 1 variantes de overdraw
+// (plano Docs/Flora_Presenca_Ciclo.md, Lucas 2027-01-01). Nada aqui muda o
+// jogável por default: variante só entra atrás de flag explícita do
+// chamador (buildScene options.floraVariant) e a sonda só CONTA presença.
+// Baseline sem método não é baseline: presença = instâncias dentro do
+// cone de visada (frustum horizontal) e do raio de cull, por camada e
+// tier de distância; overdraw = proxy analítico rotulado (área de plano
+// alpha submetida), nunca FPS/frametime de GPU — isso é rota no G100.
+// =============================================================================
+export const FLORA_PRESENCE_TIERS = Object.freeze([
+  Object.freeze({ id: 'near', maxDist: 28 }),
+  Object.freeze({ id: 'sparse', maxDist: 58 }),
+  Object.freeze({ id: 'impostor', maxDist: 110 }),
+]);
+export const FLORA_OVERDRAW_VARIANTS = Object.freeze({
+  // a) FrontSide: planos cruzados sempre têm plano de frente; DoubleSide
+  //    submete fragmento de costas à toa.
+  frontside: Object.freeze({ id: 'frontside', side: 'front', alphaTest: .42, alphaToCoverage: false, sparseKeep: .4, midDist: 58, tuftScale: 1, sideFactor: .5 }),
+  // b) alphaToCoverage + alphaTest reduzido (exige MSAA; fallback prova no G100).
+  coverage: Object.freeze({ id: 'coverage', side: 'double', alphaTest: .18, alphaToCoverage: true, sparseKeep: .4, midDist: 58, tuftScale: 1, sideFactor: 1 }),
+  // c) Count dinâmico mais agressivo no sparse (CPU, estende grassSparseCount).
+  sparse: Object.freeze({ id: 'sparse', side: 'double', alphaTest: .42, alphaToCoverage: false, sparseKeep: .25, midDist: 58, tuftScale: 1, sideFactor: 1 }),
+  // d) Faixa alpha encurtada: impostor opaco mais cedo (overdraw -> massa).
+  impostor: Object.freeze({ id: 'impostor', side: 'double', alphaTest: .42, alphaToCoverage: false, sparseKeep: .4, midDist: 46, tuftScale: 1, sideFactor: 1 }),
+  // e) Tufo maior e mais cheio, menos instâncias submetidas no sparse.
+  tuft: Object.freeze({ id: 'tuft', side: 'double', alphaTest: .42, alphaToCoverage: false, sparseKeep: .3, midDist: 58, tuftScale: 1.3, tuftPlanes: 2, sideFactor: 1 }),
+});
+export function floraOverdrawVariant(id) {
+  return FLORA_OVERDRAW_VARIANTS[id] ?? null;
+}
+// Rota fixa Fase 0: desembarque -> centro, amostras a cada stepM.
+export function floraPresenceRoute(spawn = { x: 0, z: 0 }, { stepM = 25, maxM = 200 } = {}) {
+  const len = Math.hypot(spawn.x, spawn.z) || 1;
+  const dirX = -spawn.x / len, dirZ = -spawn.z / len;
+  const points = [];
+  for (let along = 0; along <= maxM; along += stepM) {
+    points.push({ x: spawn.x + dirX * along, z: spawn.z + dirZ * along, along, dirX, dirZ });
+  }
+  return points;
+}
+// Conta presença num ponto de câmera: cone horizontal fovDeg em torno da
+// direção, raio de cull 110 m, tiers near/sparse/impostor por camada.
+export function floraPresenceAt(layers = {}, cam = {}) {
+  const fovDeg = cam.fovDeg ?? 70;
+  const cosHalf = Math.cos((fovDeg / 2) * Math.PI / 180);
+  const dirX = cam.dirX ?? 0, dirZ = cam.dirZ ?? -1;
+  const out = {};
+  for (const [layer, spots] of Object.entries(layers)) {
+    const counts = { near: 0, sparse: 0, impostor: 0, total: 0 };
+    for (const sp of spots ?? []) {
+      const dx = sp.x - (cam.x ?? 0), dz = sp.z - (cam.z ?? 0);
+      const dist = Math.hypot(dx, dz);
+      if (dist > 110) continue;
+      if (dist > 2 && (dx * dirX + dz * dirZ) / dist < cosHalf) continue;
+      const tier = dist < 28 ? 'near' : dist < 58 ? 'sparse' : 'impostor';
+      counts[tier]++; counts.total++;
+    }
+    out[layer] = counts;
+  }
+  return out;
+}
+// Proxy analítico de overdraw alpha da grama (índice, baseline DoubleSide
+// = referência): instâncias efetivamente submetidas por tier (sparse já
+// desbastado por sparseKeep) x área de plano do tufo x fator de lado.
+// NÃO é frametime: serve p/ ordenar variantes antes da rota no G100.
+export function floraOverdrawProxy(grassByTier = {}, variantId = null) {
+  const v = floraOverdrawVariant(variantId);
+  const sparseKeep = v?.sparseKeep ?? .4;
+  const sideFactor = v?.sideFactor ?? 1;
+  const tuftArea = (v?.tuftPlanes ?? 3) * .55 * .8 * (v?.tuftScale ?? 1) ** 2; // planos cruzados
+  const submitted = (grassByTier.near ?? 0)
+    + (grassByTier.sparse ?? 0) * (sparseKeep / .4)
+    + (grassByTier.impostor ?? 0) * .12; // impostor: 1 quad/chunk, massa barata
+  return Math.round(submitted * tuftArea * sideFactor * 10) / 10;
 }
 
 // =============================================================================
