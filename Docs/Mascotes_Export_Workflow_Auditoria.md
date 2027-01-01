@@ -98,3 +98,134 @@ push, nunca main. Nada foi ativado com push na main; merge é de Lucas.
 - UE5/FBX, Draco e presença jogável seguem nas gates já registradas.
 
 Merge e veredito: Lucas.
+
+## Ativação (gate de permissão, provado em 2027-01-01)
+
+Tentativa de commitar `.github/workflows/export-mascots.yml` via integração
+foi recusada pelo GitHub com `403 Resource not accessible by integration`:
+o app conectado não tem permissão `workflows`. Ou seja, nenhum agente
+consegue ativar workflow novo sozinho — a ativação exige Lucas (colar o
+arquivo pela interface do GitHub ou conceder a permissão ao app). Isso é
+proteção, não defeito: workflow novo é código que roda com token do repo.
+
+O YAML corrigido completo vai abaixo, pronto para Lucas ativar quando
+houver `.blend` aprovado e a pipeline da #780 mergeada. Até lá ele é spec
+registrada, não automação no ar.
+
+```yaml
+name: Khaaos Run — Exportar Mascotes 3D (artifact, sem commit)
+
+# Exportação manual e deliberada. Este workflow NUNCA commita, NUNCA faz
+# push e NUNCA escreve na main: ele publica os GLB + audit como artifact.
+# A entrada de um asset aprovado no jogo é PR humana revisada, com merge
+# de Lucas. Ver Docs/Mascotes_Export_Workflow_Auditoria.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mascot:
+        description: 'Mascote para exportar (Pastor N1 primeiro)'
+        required: true
+        default: 'shepherd'
+        type: choice
+        options:
+          - shepherd
+          - gorilla
+          - eagle
+          - all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: export-mascots-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  BLENDER_VERSION: '4.2.22'
+  BLENDER_SHA256: 'b0064f2879b269787375f6b9021fefa6ae478e1d16aca839f5c63ac36fb02fe3'
+
+jobs:
+  export-3d-assets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout (somente leitura, sem credencial persistida)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          lfs: true
+          persist-credentials: false
+
+      - name: Verificar pré-requisitos (fail-closed, sem skip verde)
+        env:
+          TARGET: ${{ inputs.mascot }}
+        run: |
+          set -euo pipefail
+          if [ ! -f tools/blender/khaaos_mascot_pipeline.py ]; then
+            echo "::error::tools/blender/khaaos_mascot_pipeline.py ausente. A pipeline corrigida precisa estar mergeada (PR #780) antes de exportar."
+            exit 1
+          fi
+          check_blend() {
+            local blend="assets_source/mascots/$1_master.blend"
+            if [ ! -f "$blend" ]; then
+              echo "::error::Fonte ausente: $blend (nenhum asset aprovado para exportar)."
+              exit 1
+            fi
+            if head -c 64 "$blend" | grep -q 'git-lfs'; then
+              echo "::error::$blend é pointer LFS não resolvido; checkout LFS falhou."
+              exit 1
+            fi
+          }
+          if [ "$TARGET" = "all" ]; then
+            check_blend shepherd
+            check_blend gorilla
+            check_blend eagle
+          else
+            check_blend "$TARGET"
+          fi
+
+      - name: Instalar Blender pinado (versão + SHA-256 oficiais)
+        run: |
+          set -euo pipefail
+          archive="blender-${BLENDER_VERSION}-linux-x64.tar.xz"
+          curl -fsSL -o "/tmp/${archive}" \
+            "https://download.blender.org/release/Blender4.2/${archive}"
+          echo "${BLENDER_SHA256}  /tmp/${archive}" | sha256sum -c -
+          mkdir -p /tmp/blender
+          tar -xJf "/tmp/${archive}" -C /tmp/blender --strip-components=1
+          /tmp/blender/blender --version
+
+      - name: Exportar GLB (sem Draco, sem FBX/UE5 — ambos gated)
+        env:
+          TARGET: ${{ inputs.mascot }}
+        run: |
+          set -euo pipefail
+          run_export() {
+            local key="$1"
+            echo ">>> Exportando ${key}..."
+            /tmp/blender/blender --background --python-exit-code 1 \
+              --python tools/blender/khaaos_mascot_pipeline.py -- \
+              --blend "assets_source/mascots/${key}_master.blend" \
+              --mascot "$key" \
+              --out "export/mascots/${key}"
+          }
+          if [ "$TARGET" = "all" ]; then
+            run_export shepherd
+            run_export gorilla
+            run_export eagle
+          else
+            run_export "$TARGET"
+          fi
+          find export/mascots -type f -print0 | sort -z | \
+            xargs -0 sha256sum > export/mascots/SHA256SUMS.txt
+          cat export/mascots/SHA256SUMS.txt
+
+      - name: Publicar artifact (GLB + audit + hashes)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mascots-export-${{ inputs.mascot }}-${{ github.sha }}
+          path: export/mascots/
+          if-no-files-found: error
+          retention-days: 14
+```
