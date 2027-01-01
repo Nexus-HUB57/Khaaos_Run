@@ -54,9 +54,19 @@ export const PERF_BUDGETS = Object.freeze({
     // intactos (1326/1437/1498 ≤ 1410/1550/1630, folga ≥6%). Tris
     // medidos antes/depois no test/priadus-onda2-cobertura.test.js e no
     // Docs/PRIADUS_ONDA2_COBERTURA_SILHUETA.md; nenhum marco saiu.
-    low: Object.freeze({ drawCalls: 1410, triangles: 274000, textureBytes: 19 * MB }),
-    medium: Object.freeze({ drawCalls: 1550, triangles: 366000, textureBytes: 19 * MB }),
-    high: Object.freeze({ drawCalls: 1630, triangles: 436000, textureBytes: 19 * MB }),
+    // G6 famílias envelhecidas (2027-01-01, Docs/PRIADUS_G6_FAMILIAS_
+    // ENVELHECIDAS_2027-01-01.md): o pântano entra na gramática weathered
+    // (22/26/26 materiais, 256²→320²→512² por tier, seed 'priadus' própria).
+    // Texturas re-medidas com o método Δ=0 no MESMO main: 17,78 MB flat →
+    // 21,92/25,53/38,94 MB (medidas idênticas nos seeds 555 e PRIADUS-3D-01;
+    // a régua de bytes desliza entre runners — o gate é o orçamento).
+    // Catraca sobe na régua do arquivo (+~10%): 19→24/28/43 MB. Tris
+    // bit-exatos (258.708 seed solo, 0 tri novo); draws +11/+11/+21 pela
+    // rotação de variante por âncora das cascas (mecanismo canônico
+    // Barburhen/CIGKV — vizinhas não repetem mancha), ainda ≤ 1410/1550/1630.
+    low: Object.freeze({ drawCalls: 1410, triangles: 274000, textureBytes: 24 * MB }),
+    medium: Object.freeze({ drawCalls: 1550, triangles: 366000, textureBytes: 28 * MB }),
+    high: Object.freeze({ drawCalls: 1630, triangles: 436000, textureBytes: 43 * MB }),
     maxColliders: 1820,
   }),
   Ckesalth: Object.freeze({
