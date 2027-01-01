@@ -111,5 +111,6 @@
   "flashlight3d.js": "game-pack-00",
   "platformEntry3d.js": "game-bootstrap",
   "liveActionEntry3d.js": "game-bootstrap",
-  "guildMascot3d.js": "game-pack-02"
+  "guildMascot3d.js": "game-pack-02",
+  "mascotPastorPreview3d.js": "game-pack-02"
 }
