@@ -470,6 +470,7 @@ export class Game3D {
       qualityTier(this.quality).anisotropy ?? 8,
       this.renderer.capabilities.getMaxAnisotropy(),
     ));
+    this.worldRuntime.setFloraTextureTier(this.quality); // flora: tamanho/aniso do preset (Low intacto)
     // Fase 3 — perda de contexto WebGL: sem este listener, um context lost
     // (renderização por software, aba em background) deixa a tela preta sem
     // deixar rastro — hipótese aberta da Fase 2.1 (item 1). Com ele, o
@@ -550,6 +551,7 @@ export class Game3D {
       qualityTier(tier).anisotropy ?? 8,
       this.renderer.capabilities.getMaxAnisotropy(),
     ));
+    this.worldRuntime.setFloraTextureTier(tier); // vale p/ próxima construção de cena
     this.basePixelRatio = Math.min(devicePixelRatio, qualityTier(tier).pixelRatio);
     const q = qualityTier(tier);
     if (this.sun) {

@@ -47,7 +47,7 @@ test('boot prod: worldMusic.js vive no mesmo pack do audio3d/main3d (ciclo TDZ 2
 test('boot prod: runtime e landmarks do mundo são chunks separados e o main os solicita sob demanda', () => {
   assert.equal(chunks['world3d.js'], 'game-world-runtime');
   assert.equal(chunks['worldmarks3d.js'], 'game-world-landmarks');
-  for (const file of ['districts3d.js', 'fauna3d.js', 'interiors3d.js', 'vegetation3d.js']) {
+  for (const file of ['districts3d.js', 'fauna3d.js', 'interiors3d.js', 'vegetation3d.js', 'floraTextures3d.js']) {
     assert.equal(chunks[file], 'game-world-runtime', `${file} deve ficar fora do pack eager`);
   }
   const main = readFileSync(resolve(here, '../src/game3d/main3d.js'), 'utf8');

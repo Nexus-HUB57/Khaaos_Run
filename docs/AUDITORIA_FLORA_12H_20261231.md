@@ -54,6 +54,22 @@ resolvido aqui. Veredito visual é do Lucas no G100.
   larga úmida Priadus, folha seca miúda Ckesalth, fronde Arukheea,
   temperada CIGKV), bump linear próprio, tamanho/anisotropia por
   preset sem custar o Low, prova de repetição não visível.
+  **Entregue em PR empilhada sobre a do ciclo 1** (`floraTextures3d.js`):
+  causa medida — 2 texturas genéricas 128² p/ 5 mundos, bumpMap era o
+  mesmo objeto sRGB do map, tronco sem bump, anisotropia fixa 2 e casca
+  com costura de tile (salto de borda 25,8 × gradiente interno 19,3 =
+  1,34). Depois: 10 identidades folha/casca (hash distinto, viés medido:
+  Ckesalth R>G seco, Barburhen/Priadus G>R musgo/úmido), bump R8 linear
+  próprio alinhado ao albedo, tronco com bump, tile por frequências
+  inteiras + carimbo com wrap (salto/gradiente ≤1,04 nos 10), preset
+  Low copa 128²/aniso 2 intactos e conjunto Low 147.446 B com mips
+  contra 174.760 B do par antigo (−15,6%; casca Low 96² de baixa
+  frequência financia os bumps), medium 192²/aniso 4, high 256²/aniso 8,
+  cache de um conjunto (mundo+preset) com dispose na troca. Pin antigo
+  "casca 128²" atualizado p/ a nova representação, invariantes (SD,
+  aniso Low, cache) intactos. Limite honesto: textura isolada aprovada
+  em folha de prova não é veredito no jogo — G100 do Lucas pendente;
+  folha continua sem lâmina/recorte (ciclo 3).
 
 ### Modelagem / dureza
 - Copa ainda é blob icosaédrico deformado (20/80 tris): silhueta

@@ -51,6 +51,7 @@ import {
 } from './vegetation3d.js';
 export { tickVegetationWind }; // re-export p/ o main3d (tick único do vento)
 export { setTextureAnisotropy } from './textures3d.js'; // configurada após carregar o runtime de mundo
+export { setFloraTextureTier } from './floraTextures3d.js'; // preset da flora (tamanho/aniso) idem
 
 // ---------- F41 — PERFIS DE LUZ POR CENÁRIO (reconfiguração de parâmetros) ----------
 // Antes: TODOS os cenários não-Barburhen recebiam a MESMA régua de luz quente
@@ -1310,14 +1311,14 @@ function buildNature(scene, layout, rng, q, scenario = null) {
       ? '#' + new THREE.Color(p.tintRaw).multiplyScalar(.78).getHexString()
       : '#45542c',
   }));
-  const bushes = buildBushField({ seed: seedBase + 2, spots: bushSpots, detail: barburhen || priadus ? 0 : 1, smooth: true });
+  const bushes = buildBushField({ seed: seedBase + 2, spots: bushSpots, detail: barburhen || priadus ? 0 : 1, smooth: true, world: scenario?.id ?? 'CIGKV' });
   scene.add(bushes);
   // sem avoidSpots: o placement precisa ser o MESMO que a sim usa p/
   // derivar colliders de pedra/tronco (SSOT) — pedra sob copa é aceitável.
   const groundDressingSpots = naturalDressingPlacements(layout, {
     seed: `${scenario?.id ?? 'CIGKV'}:ground`, density: q.rockFactor,
   }).map((p) => ({ ...p, y: terrainHeightAt(p.x, p.z, scenario?.id) }));
-  const groundDressing = buildNaturalDressingField({ placements: groundDressingSpots, seed: seedBase + 3 });
+  const groundDressing = buildNaturalDressingField({ placements: groundDressingSpots, seed: seedBase + 3, world: scenario?.id ?? 'CIGKV' });
   scene.add(groundDressing.group);
   scene.userData.groundDressingSpots = groundDressingSpots;
   scene.userData.groundDressingMeshes = groundDressing.meshes;
@@ -1364,7 +1365,7 @@ function buildNature(scene, layout, rng, q, scenario = null) {
       x: p.x, y: terrainHeightAt(p.x, p.z, scenario.id), z: p.z, s: p.s, rot: p.rot,
       tint: '#' + new THREE.Color(p.tintRaw).multiplyScalar(.72).getHexString(),
     }));
-    const under = buildBushField({ seed: seedBase + 21, spots: underSpots, detail: 0, smooth: true });
+    const under = buildBushField({ seed: seedBase + 21, spots: underSpots, detail: 0, smooth: true, world: scenario?.id ?? 'CIGKV' });
     under.name = 'priadus-understory';
     scene.add(under);
     (scene.userData.swayMats ??= []).push(under.material);
