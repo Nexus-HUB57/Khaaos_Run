@@ -67,7 +67,7 @@ test('Fase 4a · céu de Priadus tem luz no zênite — o preto total saiu', () 
   // identidade intacta: névoa verde-esporo e chão de pântano não mudam
   assert.equal(p.fogColor, '#525a58', 'Fase 12.2: névoa alucinógena CINZA, não verde (P1.3/errata)');
   assert.equal(p.groundTint, '#46543e', 'chão de pântano preservado');
-  // o dia claro do CIGKV (opção A, travada pelo Lucas) NÃO muda
+  // o fim de tarde dourado do CIGKV (A1, Lucas 2026-12-16) NÃO muda
   assert.equal(SCENARIOS.CIGKV.sky.top, '#4a6fa5', 'CIGKV zênite azul-aço de fim de tarde (Lucas 2026-12-16)');
   assert.equal(SCENARIOS.CIGKV.fogColor, '#d8af82', 'CIGKV névoa dourada de fim de tarde (Lucas 2026-12-16)');
   assert.equal(SCENARIOS.CIGKV.groundTint, '#8a6f4d', 'CIGKV segue terra/lama');

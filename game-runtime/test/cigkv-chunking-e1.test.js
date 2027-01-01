@@ -6,8 +6,8 @@
 // (2,2%) — árvores/arbustos/props somiam a >110 m do centro e pipocavam de
 // uma vez ao cruzar o raio; no centro, 138,6k tris visíveis (campo inteiro
 // submetido). Correção: células de 100 m + esfera da nuvem (cloudCull) +
-// raio de chunk 135 m no CIGKV (dia claro/névoa fraca: pop a 110 m é
-// visível), generalizado p/ Ckesalth/Arukheea; Barburhen/Priadus mantêm
+// raio de chunk 135 m no CIGKV (na escala 5× o pop a 110 m é visível),
+// generalizado p/ Ckesalth/Arukheea; Barburhen/Priadus mantêm
 // 150 m/sem nuvem (célula 100+nuvem piora o spawn deles — ver cull3d).
 //
 // Medição = réplica do frame real (main3d): #cullPass → grassLOD.update →

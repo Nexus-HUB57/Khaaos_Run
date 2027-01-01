@@ -76,7 +76,7 @@ test('Fase 4b · sol de MEIO-DIA: alto e branco, não sol baixo laranja', () => 
   assert.equal(scene.userData.lighting.sunColor, '#fff8ed', 'sol branco de meio-dia no perfil');
   assert.deepEqual(c.sky, { top: '#92b0ba', mid: '#d9cfb6', horizon: '#f0dfb6' }, 'céu claro de deserto, não gradiente de entardecer');
   assert.equal(c.fogColor, '#b6a17d', 'névoa de calor clara, fumaça escura é localizada no hazard');
-  // o dia claro do CIGKV (opção A, travada pelo Lucas) NÃO muda
+  // o fim de tarde dourado do CIGKV (A1, Lucas 2026-12-16) NÃO muda
   assert.equal(SCENARIOS.CIGKV.groundTint, '#8a6f4d', 'CIGKV segue terra/lama');
   assert.equal(SCENARIOS.CIGKV.fogColor, '#d8af82', 'CIGKV névoa dourada de fim de tarde (Lucas 2026-12-16)');
   assert.equal(SCENARIOS.CIGKV.sky.top, '#4a6fa5', 'CIGKV zênite azul-aço de fim de tarde (Lucas 2026-12-16)');
@@ -98,7 +98,7 @@ test('Fase 4b · perfil de luz: sol branco de meio-dia, exposição alta', () =>
   // os 5 mundos mantêm perfil próprio e o sol continua distinto por mundo
   const suns = new Set(['CIGKV', 'Barburhen', 'Priadus', 'Ckesalth', 'Arukheea'].map((id) => lightingProfile(id).sunColor));
   assert.ok(suns.size >= 4, 'temperatura do sol varia por mundo');
-  // CIGKV segue dia claro (opção A)
+  // CIGKV segue fim de tarde dourado (A1)
   assert.equal(lightingProfile('CIGKV').sunColor, '#ffb066', 'CIGKV sol quente de fim de tarde (Lucas 2026-12-16)');
   assert.equal(lightingProfile('CIGKV').exposure, 1.22, 'CIGKV exposição de fim de tarde (Lucas 2026-12-16)');
 });

@@ -56,8 +56,8 @@ test('assinaturas distintas: névoa, halo e nuvem variam por mundo', () => {
   assert.equal(new Set(WORLDS.map((id) => atmosphereProfile(id).cloudColor)).size, 5, '5 cores de nuvem');
 });
 
-test('cânone: dia claro sem estrela, porto encoberto sem halo laranja, deserto com calor', () => {
-  // Errata P1 opção A: CIGKV é DIA CLARO — estrela de dia é defeito.
+test('cânone: CIGKV fim de tarde sem estrela, porto encoberto sem halo laranja, deserto com calor', () => {
+  // A1 (Lucas, 2026-12-16): CIGKV é fim de tarde dourado; sem estrelas.
   assert.equal(atmosphereProfile('CIGKV').starVisibility, 0, 'CIGKV sem estrelas de dia');
   assert.equal(atmosphereProfile('Ckesalth').starVisibility, 0, 'Ckesalth meio-dia sem estrelas');
   assert.equal(atmosphereProfile('Arukheea').starVisibility, 0, 'Arukheea praia de dia sem estrelas');

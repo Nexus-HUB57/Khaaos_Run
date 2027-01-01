@@ -77,7 +77,7 @@ test('Lucas 2026-12-16 · CIGKV travado em FIM DE TARDE DOURADO (poças/lama seg
 test('T71 · groundTint oficial existe por mundo (o chão recebe identidade)', () => {
   assert.equal(SCENARIOS.PRIADUS.groundTint, '#46543e', 'musgo de pântano oficial');
   assert.equal(SCENARIOS.CKESALTH.groundTint, '#cdbb9d', 'areia de refinaria');
-  assert.equal(SCENARIOS.CIGKV.groundTint, '#8a6f4d', 'terra/lama do dia claro (errata P1, opção A)');
+  assert.equal(SCENARIOS.CIGKV.groundTint, '#8a6f4d', 'terra/lama do CIGKV (poças da errata P1 seguem)');
 });
 
 // ---- pisos noturnos: noite escura, NUNCA preta ----

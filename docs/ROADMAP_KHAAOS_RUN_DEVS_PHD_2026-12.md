@@ -37,8 +37,8 @@ escala sem densificação gera mundo cinza; nunca mapa vazio para decorar
 depois). Cada frente embute as referências e especificações do mundo, com
 bioma completo e coerente e densificação junto:
 
-3. **CIGKV** — conclusão da identidade (vila militar em dia claro, poças e
-   lama; já é 5×).
+3. **CIGKV** — conclusão da identidade (vila militar em fim de tarde dourado,
+   com poças e lama; já é 5×).
 4. **Priadus 5×** — lago, pontes deterioradas, templo Angkor, névoa, fauna e
    flora da floresta.
 5. **Ckesalth 5×** — resort em ruína, lagoa de óleo em chamas, vila beduína;

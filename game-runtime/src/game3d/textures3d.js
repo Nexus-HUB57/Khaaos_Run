@@ -1881,7 +1881,7 @@ export function cloudTexture() {
 
 // ---- janelas de prédio (emissivas fracas) ----
 export function windowsTexture({ broken = false, seed = 1, mode = null } = {}) {
-  // CIGKV REALISMO: 'abandoned' = vila militar em DIA CLARO — nenhuma
+  // CIGKV REALISMO: 'abandoned' = vila militar no fim de tarde dourado — nenhuma
   // janela acesa, vidro sujo refletindo o céu, algumas tapadas/quebradas,
   // escorrido leve sob o peitoril. A grade uniforme 12% acesa com emissive
   // era o xadrez mais visível do mundo. 'broken' (Barburhen) e o caminho
@@ -2552,7 +2552,7 @@ function roadCanvas(degraded = false, worn = false, { lanes = true } = {}) {
     x.stroke();
   }
   if (worn && !degraded) {
-    // CIGKV REALISMO — via militar gasta em dia claro: rachadura fina,
+    // CIGKV REALISMO — via militar gasta sob luz dourada: rachadura fina,
     // remendo, lama respingada das bordas e mancha úmida, sem o musgo
     // dominante da cidade fantasma.
     x.strokeStyle = 'rgba(12,12,14,.58)'; x.lineWidth = 1.5;

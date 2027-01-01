@@ -57,8 +57,8 @@ function sharedMaterials(scenario, q = {}) {
   // Envelhecimento (vereditos Lucas 2026-12-14): casca de Barburhen e do
   // CIGKV não é caixa lisa — variantes semeadas de parede/ruína/telhado por
   // tier, cada construção escolhe a sua por hash da âncora (buildShellHost).
-  // CIGKV usa reboco pintado gasto em dia claro (seedPrefix próprio), nunca
-  // a ruína-musgo da cidade fantasma. Outros mundos: histórico.
+  // CIGKV usa reboco pintado gasto (seedPrefix próprio), nunca a ruína-musgo
+  // da cidade fantasma. Outros mundos: histórico.
   const ghost = scenario.id === 'Barburhen';
   const cigkv = scenario.id === 'CIGKV';
   const aged = ghost || cigkv;
@@ -111,7 +111,7 @@ function sharedMaterials(scenario, q = {}) {
     plant: ST('#4d6b35', { rough: .95, flat: true }),
     lamp: new THREE.MeshStandardMaterial({
       color: '#ffe9b8', emissive: '#ffdf9e',
-      emissiveIntensity: cigkv ? .18 : 1.05, roughness: .4, // dia claro: lâmpada quase apagada
+      emissiveIntensity: cigkv ? .18 : 1.05, roughness: .4, // luz de janela não compete com a iluminação global
     }),
     screen: new THREE.MeshStandardMaterial({
       color: '#173a4a', emissive: '#2e9bb8', emissiveIntensity: 1.1, roughness: .3,

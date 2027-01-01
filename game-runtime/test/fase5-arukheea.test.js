@@ -209,7 +209,7 @@ test('Arukheea praia (Lucas 2026-12-24): céu azul e areia clara, supersede o po
   assert.ok(lp.sunIntensity > 2.2, `sol de praia dominante (${lp.sunIntensity})`);
   assert.equal(lp.hemiSky, '#8fc3e8', 'hemisfério de céu azul');
   assert.ok(lp.exposure > 1.18, `exposição de dia de praia (${lp.exposure})`);
-  // o dia claro do CIGKV (decisão travada do Lucas, opção A) não foi tocado
+  // o fim de tarde dourado do CIGKV (A1, Lucas 2026-12-16) não foi tocado
   const cigkv = lightingProfile('CIGKV');
   assert.equal(cigkv.sunColor, '#ffb066', 'CIGKV fim de tarde dourado (Lucas 2026-12-16)');
   assert.equal(cigkv.sunIntensity, 3.7, 'CIGKV sol quente dominante de fim de tarde (Lucas 2026-12-16)');

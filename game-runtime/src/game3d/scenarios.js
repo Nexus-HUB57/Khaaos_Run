@@ -133,7 +133,7 @@ export const SCENARIOS = Object.freeze({
     // luz de referência — em 1ª pessoa, olhando para a selva escura, o
     // quadro lia como tela preta (o reteste ao vivo na nuvem confirmou o
     // preto total; no celular o mundo voltou a ser visível). O céu continua
-    // fechado/entardecer (bem abaixo do dia claro do CIGKV), mas agora há
+    // fechado/entardecer (bem abaixo do fim de tarde dourado do CIGKV), mas agora há
     // luz no zênite e no meio para o olho se orientar. Névoa e chão intactos.
     sky: { top: '#26332c', mid: '#42544a', horizon: '#7e8a84' }, // PRIADUS REALISMO: céu de dossel fechado cinza-esverdeado (azul-noite lia espaço sem nexo); horizonte cinza da névoa intacto
   }),

@@ -20,7 +20,7 @@
 // nunca tijolinho). Agora a crista frontal e a do parados são sacos
 // segmentados determinísticos (topo abaulado + face externa, alturas
 // alternadas sem aleatoriedade), os duckboards são tábuas com vãos onde
-// a lama do fosso aparece (CIGKV dia claro com poças e lama) e o spoil
+// a lama do fosso aparece (CIGKV fim de tarde dourado, poças e lama) e o spoil
 // é uma fileira de montes de altura alternada, não uma rampa lisa.
 // Mesmos 3 materiais fundidos = mesmos 3 draws/linha culláveis; o custo
 // é só tris (~2,0k família, teto de cena Low 182k segue guardado por

@@ -648,7 +648,7 @@ function buildRoads(scene, layout, scenarioId = 'CIGKV') {
   const segments = roadSegments(layout);
   if (!segments.length) return; // Fase 58 — mundos de natureza: sem vias
   const degraded = scenarioId === 'Barburhen'; // cidade fantasma: via velha
-  const worn = scenarioId === 'CIGKV'; // campo militar gasto, dia claro
+  const worn = scenarioId === 'CIGKV'; // campo militar gasto, fim de tarde dourado
   const road = roadMaterial({ degraded, worn });
   const surface = biomeSurfaceProfile(scenarioId);
   road.roughness = surface.asphalt;
@@ -748,7 +748,7 @@ const CANONICAL_FACADE_SIGN = { hospital: 'HOSPITAL', police: 'DELEGACIA' };
 const _winMatsByKind = new Map();
 function windowBandMaterials(scenarioId = 'CIGKV', anchorKey = '') {
   const broken = scenarioId === 'Barburhen'; // cidade fantasma: sem janela acesa
-  const abandoned = scenarioId === 'CIGKV'; // vila militar abandonada, dia claro
+  const abandoned = scenarioId === 'CIGKV'; // vila militar abandonada, fim de tarde dourado
   const desert = scenarioId === 'Ckesalth'; // CKESALTH REALISMO: meio-dia, sol branco
   const harbor = scenarioId === 'Arukheea'; // ARUKHEEA REALISMO: porto cinza, sem janela acesa (luz perpétua é local à prisão)
   const variant = (broken || abandoned || desert || harbor) ? weatheredVariantIndex(`facade:${anchorKey}`, 4) : 0;
@@ -1238,7 +1238,7 @@ function buildMountains(scene, scenario) {
 // A copa e a grama acompanham a identidade do mundo (antes: sempre oliva
 // crepuscular do CIGKV, mesmo no deserto de lava ou no arquipélago).
 const GRASS_TINTS = {
-  CIGKV: ['#93a860', '#7d9550'],                                   // CIGKV REALISMO: capim seco legível em dia claro (pálido lavava)
+  CIGKV: ['#93a860', '#7d9550'],                                   // CIGKV REALISMO: capim seco legível sob luz dourada (pálido lavava)
   Barburhen: ['#8aa864', '#7a9a52'],                               // Fase 3 (P1.2) — capim de musgo (era "capim gélido")
   Priadus: ['#4d6e42', '#3e5e38'],                                 // PRIADUS REALISMO: capim de selva fundo (pastel lia Roblox)
   Ckesalth: ['#a8894a', '#96783c'],                                // CKESALTH REALISMO: capim seco dourado FUNDO (pálido sumia na areia clara)

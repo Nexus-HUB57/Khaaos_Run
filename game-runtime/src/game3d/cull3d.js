@@ -19,8 +19,8 @@ export const CULL = Object.freeze({
                          // raio−8; visível esconde no raio (não pisca)
   passMs: 250,           // período do passe (4 Hz — custo O(n) barato)
   chunkCellM: 100,       // Missão CIGKV E1 — célula de chunking ≤100 m
-  chunkRadiusCigkvM: 135, // dia claro + névoa mais fraca do jogo: prop
-                         // pipocando a 110 m é visível; chunk aguenta 135 m
+  chunkRadiusCigkvM: 135, // no CIGKV, pop-in de prop a 110 m é visível;
+                         // chunk aguenta 135 m sem exceder o orçamento
                          // dentro do orçamento (medido low seed CIGKV-3D-01:
                          // instâncias visíveis no spawn 404 ≥400, draws
                          // 353/439 spawn/centro ≤450, tris visíveis
