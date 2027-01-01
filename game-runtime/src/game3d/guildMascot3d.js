@@ -95,7 +95,7 @@ export const MASCOT_SPECIES = Object.freeze({
     growth: 1.42,
   }),
   aguia_americana: Object.freeze({
-    id: 'aguia_americana', label: 'Águia Americana', domain: 'ceu',
+    id: 'aguia_americana', label: 'Águia de Cabeça Branca', domain: 'ceu',
     movement: Object.freeze({ mode: 'voo', speedClass: 'veloz no rasante', attackStyle: 'rasantes com garras' }),
     base: Object.freeze({ aggressiveness: 13, defense: 8 }),
     growth: 1.45,

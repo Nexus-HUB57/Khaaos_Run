@@ -319,3 +319,6 @@ cooldown, contra-jogo e decisão de Lucas antes de qualquer sim; raios
 **80 m (N9) e 120 m (N10)** vs identificação exata máxima de 100 m no N10,
 e "dano massivo" vs tabela exata de dano 15 no N10 — área/controle gated
 por balanceamento, dano segue a tabela exata até conversão testada.
+
+
+**Nome oficial decidido por Lucas em 2027-01-01 10:43 BRT:** Águia de Cabeça Branca — "Vamos manter cabeça branca que é o nome verdadeiro". "Águia Americana" fica apenas como nome anterior/histórico para rastreio; SSOT usa o nome oficial, sem ambiguidade.
