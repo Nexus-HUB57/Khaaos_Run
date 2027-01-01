@@ -164,6 +164,54 @@ export function mergeGeoms(geoms) {
   return out;
 }
 
+// Normais lisas de verdade em geometria NON-INDEXED (AUDITORIA FLORA
+// 2026-12-31): computeVertexNormals() numa malha sem índice devolve normal
+// de FACE — era isso que "alisava" copa/arbusto para faceta dura, o
+// contrário da intenção. Aqui a normal de face é calculada e depois
+// MÉDIA por posição coincidente: cópias do mesmo vértice compartilham a
+// mesma normal, a massa lê contínua, e tris/draws/contagens não mudam
+// (zero custo por frame, só build). Devolve a maior divergência residual
+// entre cópias coincidentes (0 = soldado) p/ teste pinar o invariante.
+export function smoothNormalsByPosition(geo, precision = 5) {
+  geo.computeVertexNormals();
+  const p = geo.attributes.position, n = geo.attributes.normal;
+  const sums = new Map();
+  const keyOf = (i) => `${p.getX(i).toFixed(precision)},${p.getY(i).toFixed(precision)},${p.getZ(i).toFixed(precision)}`;
+  for (let i = 0; i < p.count; i++) {
+    const k = keyOf(i);
+    let a = sums.get(k);
+    if (!a) { a = [0, 0, 0, 0]; sums.set(k, a); }
+    a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i); a[3]++;
+  }
+  for (let i = 0; i < p.count; i++) {
+    const a = sums.get(keyOf(i));
+    const l = Math.hypot(a[0], a[1], a[2]) || 1;
+    n.setXYZ(i, a[0] / l, a[1] / l, a[2] / l);
+  }
+  n.needsUpdate = true;
+  return geo;
+}
+
+// Maior divergência de normal/cor entre cópias coincidentes (prova
+// mensurável do defeito e da correção; 0 = superfície soldada).
+export function coincidentVertexDivergence(geo, precision = 5) {
+  const p = geo.attributes.position, n = geo.attributes.normal, col = geo.attributes.color;
+  const seen = new Map();
+  let maxNormal = 0, maxColor = 0, coincident = 0;
+  for (let i = 0; i < p.count; i++) {
+    const k = `${p.getX(i).toFixed(precision)},${p.getY(i).toFixed(precision)},${p.getZ(i).toFixed(precision)}`;
+    const cur = [n.getX(i), n.getY(i), n.getZ(i),
+      col ? col.getX(i) : 0, col ? col.getY(i) : 0, col ? col.getZ(i) : 0];
+    const prev = seen.get(k);
+    if (prev) {
+      coincident++;
+      maxNormal = Math.max(maxNormal, Math.hypot(cur[0] - prev[0], cur[1] - prev[1], cur[2] - prev[2]));
+      maxColor = Math.max(maxColor, Math.hypot(cur[3] - prev[3], cur[4] - prev[4], cur[5] - prev[5]));
+    } else seen.set(k, cur);
+  }
+  return { coincident, unique: seen.size, maxNormal, maxColor };
+}
+
 // Aplica matriz rígida (posição/rotação/escala) a uma geometria — posição E
 // normal (escala uniforme mantém normals válidas sem matriz inversa).
 function xform(geo, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1, sy = null, sz = null } = {}) {
@@ -180,6 +228,12 @@ function xform(geo, { x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1, sy = n
 // imita clusters de folhagem. flatShading ignora normals antigas.
 function deformOrganic(geo, { amp = .22, seed = 0, minY = null, yFade = 1 } = {}) {
   const p = geo.attributes.position, n = geo.attributes.normal;
+  // AUDITORIA FLORA 2026-12-31: deslocar ao longo da normal da FACE rachava
+  // vértices coincidentes de faces vizinhas (cada cópia ia p/ um lado) e a
+  // copa lia faceta/crack tipo Roblox. Direção RADIAL a partir do centro:
+  // cópias coincidentes recebem o MESMO deslocamento e continuam soldadas.
+  geo.computeBoundingBox();
+  const c = geo.boundingBox.getCenter(new THREE.Vector3());
   for (let i = 0; i < p.count; i++) {
     const vy = p.getY(i);
     if (minY != null && vy < minY) continue;
@@ -192,10 +246,11 @@ function deformOrganic(geo, { amp = .22, seed = 0, minY = null, yFade = 1 } = {}
       + .55 * Math.sin(vz * 5.3 + vx * 1.7 + seed * 1.3)
       + .3 * Math.sin((vx + vz) * 9.1 - vy * 4.2);
     const d = nse * .62 * amp * fade;
-    p.setXYZ(i,
-      p.getX(i) + n.getX(i) * d,
-      vy + n.getY(i) * d * .6,
-      p.getZ(i) + n.getZ(i) * d);
+    let dx = vx - c.x, dy = vy - c.y, dz = vz - c.z;
+    const dl = Math.hypot(dx, dy, dz);
+    if (dl > 1e-6) { dx /= dl; dy /= dl; dz /= dl; }
+    else { dx = n.getX(i); dy = n.getY(i); dz = n.getZ(i); }
+    p.setXYZ(i, vx + dx * d, vy + dy * d * .6, vz + dz * d);
   }
   p.needsUpdate = true;
   geo.computeBoundingSphere();
@@ -205,6 +260,10 @@ function deformOrganic(geo, { amp = .22, seed = 0, minY = null, yFade = 1 } = {}
 // Variação de superfície por vértice: quebra o aspecto de cor chapada sem
 // texturas externas, mantendo a geração determinística e compatível com Node.
 function addSurfaceMottle(geo, seed, surface = 'foliage') {
+  // Solda as normais ANTES da cor: o volume por luz usa normal.y — com
+  // normal de face, cada cópia coincidente ganhava um tom e a copa lia
+  // retalho. Normal média por posição + grão espacial = cor contínua.
+  smoothNormalsByPosition(geo);
   const p = geo.attributes.position, n = geo.attributes.normal;
   const box = new THREE.Box3().setFromBufferAttribute(p);
   const spanY = Math.max(.001, box.max.y - box.min.y);
@@ -212,7 +271,12 @@ function addSurfaceMottle(geo, seed, surface = 'foliage') {
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
     const h = THREE.MathUtils.clamp((y - box.min.y) / spanY, 0, 1);
-    const grain = hash2(i, seed);
+    // grão ESPACIAL (não por índice): cópias coincidentes de um vértice
+    // recebem a mesma cor — grão por índice pintava cada face de um tom e
+    // costurava a copa em retalhos. Quantização fina preserva o grão.
+    const grain = hash2(
+      Math.round(x * 61) + Math.round(z * 43) * 131 + seed * 17,
+      Math.round(y * 53) - Math.round(x * 29) * 71 + seed);
     let r, g, b;
     if (surface === 'bark') {
       const rib = Math.sin(Math.atan2(z, x) * 10 + y * 2.4 + seed * .013);
@@ -472,7 +536,7 @@ export function buildBushGeometry({ seed = 1, detail = 1 } = {}) {
     parts.push(blob);
   }
   const geo = addSurfaceMottle(mergeGeoms(parts), seed + 55, 'foliage');
-  geo.computeVertexNormals(); // massa lisa, nunca faceta de losango
+  smoothNormalsByPosition(geo); // massa lisa de verdade (média por posição), nunca faceta
   return geo;
 }
 
@@ -549,7 +613,7 @@ export function buildTreeField({ archetype = 'temperate', seed = 1, spots = [], 
   // PRIADUS REALISMO: flatShading em blob de 20 faces lê quadriculado
   // (lição #528). Com smoothCanopy, normals recalculadas da geometria
   // deformada e material liso — massa de folhagem, não polígono.
-  if (smoothCanopy) canopy.computeVertexNormals();
+  if (smoothCanopy) smoothNormalsByPosition(canopy);
   const trunkMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(1.22, 1.2, 1.16), map: floraTexture('bark'), roughness: .96, metalness: 0, vertexColors: true });
   const canopyMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(1.18, 1.18, 1.14), map: floraTexture('foliage'), bumpMap: floraTexture('foliage'), bumpScale: .6, roughness: .94, metalness: 0, flatShading: !smoothCanopy, vertexColors: true });
   patchSway(canopyMat, { strength: swayStrength, freq: 1.45, yScale: .2 });
@@ -582,7 +646,7 @@ export function buildTreeField({ archetype = 'temperate', seed = 1, spots = [], 
 // Campo de arbustos (1 InstancedMesh, tint por instância).
 export function buildBushField({ seed = 1, spots = [], swayStrength = .06, detail = 1, smooth = true } = {}) {
   const geo = buildBushGeometry({ seed, detail });
-  if (smooth) geo.computeVertexNormals();
+  if (smooth) smoothNormalsByPosition(geo);
   const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(1.18, 1.18, 1.14), map: floraTexture('foliage'), bumpMap: floraTexture('foliage'), bumpScale: .6, roughness: .94, metalness: 0, flatShading: !smooth, vertexColors: true });
   patchSway(mat, { strength: swayStrength, freq: 1.8, yScale: .8 });
   const bushes = new THREE.InstancedMesh(geo, mat, Math.max(1, spots.length));
@@ -653,7 +717,7 @@ function buildFernGeometry(seed) {
     blades.push(blade);
   }
   const geo = mergeGeoms(blades);
-  geo.computeVertexNormals();
+  smoothNormalsByPosition(geo);
   return addSurfaceMottle(geo, seed, 'foliage');
 }
 
