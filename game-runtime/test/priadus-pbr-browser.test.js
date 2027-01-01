@@ -65,7 +65,7 @@ test('Priadus micro-PBR carrega e rasteriza no Chromium real', { skip: !chromium
       '--disable-background-networking', '--disable-extensions', '--no-first-run',
       '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
       `--user-data-dir=${profile}`, url,
-    ], { stdio: ['ignore', 'ignore', 'pipe'] });
+    ], { stdio: ['ignore', 'ignore', 'pipe'], detached: true });
     browser.stderr.on('data', (chunk) => { stderr = (stderr + chunk).slice(-4000); });
     const browserExit = new Promise((_, reject) => {
       browser.once('error', (err) => reject(new Error(`Chromium não iniciou: ${err.message}`)));
@@ -91,10 +91,15 @@ test('Priadus micro-PBR carrega e rasteriza no Chromium real', { skip: !chromium
       // priadus-pbr-browser.test.js:89, depois das asserções). maxRetries cobre
       // a janela residual de flush do sistema de arquivos. Nenhuma asserção muda.
       const exited = new Promise((resolveExit) => browser.once('exit', resolveExit));
-      browser.kill('SIGKILL');
+      // SIGKILL só no processo principal deixa filhos (renderer/GPU/utility)
+      // órfãos escrevendo no profile: foi o ENOTEMPTY que repetiu na própria
+      // PR #771 (Game Runtime Tests, 1 fail em 2662, linha 98) mesmo com
+      // await+retry. detached:true põe o Chromium num grupo próprio; matar o
+      // grupo (-pid) encerra a árvore inteira antes do rmSync.
+      try { process.kill(-browser.pid, 'SIGKILL'); } catch { browser.kill('SIGKILL'); }
       await Promise.race([exited, new Promise((resolveWait) => setTimeout(resolveWait, 10_000))]);
     }
     await new Promise((resolveClose) => server.close(resolveClose));
-    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    rmSync(profile, { recursive: true, force: true, maxRetries: 25, retryDelay: 200 });
   }
 });
