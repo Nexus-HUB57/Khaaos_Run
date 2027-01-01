@@ -18,6 +18,7 @@ import { buildAmbientHazards } from './hazards3d.js'; // Passo 3 — hazards amb
 import { buildDistrictDressing } from './districts3d.js'; // Fase 22 — cenários vivos
 import { naturePlacements, natureCounts, floraCoverSpots } from './naturePlan.js'; // plano puro (colliders de tronco/pedra)
 import { buildFauna } from './fauna3d.js'; // Task 65 — fauna canônica por mundo (dedo-duro/jacarés/tubarões)
+import { buildGuildMascotPresence } from './guildMascotPresence3d.js'; // Mascotes Fatia 1 (flag ?mascots=1)
 import { buildBarburhenGhostTown } from './barburhenGhostTown3d.js'; // cidade fantasma: chão modelado/flora/madeira podre
 import { buildPriadusSwamp } from './priadusSwamp3d.js'; // Fase 12.2: pântano modelado de Priadus
 import { buildInteriors, buildShellHost, mergeStaticMeshes } from './interiors3d.js'; // Fase 23 — interiores reais
@@ -2036,6 +2037,9 @@ export function buildScene(seed, scenarioId = 'CIGKV', renderer = null, quality 
   // ZERO colliders — fauna é ambiente; animators em scene.userData.fauna
   // (main3d tick 1×/frame + setAgitation pela zona).
   buildFauna(scene, layout, scenario, q);
+  // Mascotes de Guilda Fatia 1: presença N1 Barburhen atrás de flag
+  // (options.mascotsPreview via ?mascots=1); sem flag = cena intacta.
+  buildGuildMascotPresence(scene, layout, scenario, options);
   // Flora carnívora (Priadus — README "flora carnívora"): pitcher + snap-trap
   // na Área Pantanosa / Bosque. Animators em scene.userData.carniflora.
   buildCarnivorousFlora(scene, layout, scenario, q);
