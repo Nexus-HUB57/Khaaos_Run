@@ -272,3 +272,50 @@ níveis altos do Gorila nas referências vs animal quadrúpede no Ring;
 cores da guilda na faixa N2 (Gorila e Pastor) — como a bandeira/cor da
 guilda pinta a peça sem quebrar a leitura no G100; rating de painel final
 por papel (item 4); ficha completa da Águia.
+
+## Referências oficiais Águia — Lucas, 2027-01-01 10:42 BRT (inteiro teor)
+
+Lucas trouxe a Águia completa N1–N10. Com isso os três mascotes têm ficha
+completa trazida por Lucas, **nenhum pela EVA**. Nome nas imagens/ficha:
+**ÁGUIA DE CABEÇA BRANCA**; cânone anterior dizia **Águia Americana** —
+registrado como alias/divergência de nome, **sem renomear silencioso**
+(decisão de Lucas qual nome fica oficial). Referência visual/régua, não
+textura/asset copiado. Manifest:
+
+| Nível | Arquivo | SHA-256 |
+|---|---|---|
+| 1 | `1798810462811_20_9bjh.jpg` | `f37b5ac646a8dde5adc2ce0860313ac429a6becf59e59eca48965105c485ab8d` |
+| 2 | `1798810508710_21_0ypk.jpg` | `fa285de0f863763832a463e821a0e43066664c31d9c529d6990ba2771e476e2a` |
+| 3 | `1798810538438_22_wbpp.jpg` | `0716b3c6049213f948a17ffa8e4ed1248f0962f38d92665b200e9e01eedefe08` |
+| 4 | `1798810568764_23_pop4.jpg` | `8b531737dce8e347f6d780b7ec5eb3e63a399d0e8701147202ed4f3d1bfb5f86` |
+| 5 | `1798810628816_24_r7bi.jpg` | `27cc472f649fe374cc1f1c9ef1675c98d2fe988d9eb82e9607ffa03ab88a9868` |
+| 6 | `1798810657372_25_gdbq.jpg` | `c5656401e7ce4cdd50cf5cad67abfc5084c6fcac94ecd47a1f7fe255aa676546` |
+| 7 | `1798810718161_26_zhzg.jpg` | `2a92604c16a1f2d2b87ab21496c0f12934cb7e46228341a9844c9c416c4e1421` |
+| 8 | `1798810743997_27_1yit.jpg` | `607f649a8e3e15a2144f185bd7df44e632b982b4b6cd716f3f2abc49aff3d296` |
+| 9 | `1798810877624_28_f1az.jpg` | `731c1aeff54b5da0f1e108184e4f0851825e4e9e0b65a8bbaff8146bb7b2b484` |
+| 10 | `1798810934925_29_z9bn.jpg` | `a40cc51800490b97234a470c213d891fa5b037fefb2cf01609d891e4b91d8484` |
+
+Ficha ditada por Lucas (visual · Ataque/Defesa/Resistência · função):
+
+| Nível | Visual | A/D/R | Função |
+|---|---|---|---|
+| 1 | Natural, plumagem impecável, olhar penetrante, garras afiadas, ruínas | 16/12/110 | Reconhecimento aéreo, rasante em alvos vulneráveis |
+| 2 | Peitoral de couro tático nas cores da guilda | 22/16/130 | Batedor aéreo, investidas desestabilizam |
+| 3 | Caneleiras de couro nas pernas, peitoral espesso | 28/24/160 | Rasantes de impacto desorientam, abrem brecha |
+| 4 | Peitoral de couro com placas metálicas e insígnia, braceletes de aço | 38/35/200 | Mergulho em unidades médias, absorve contra-ataques |
+| 5 | Cabeçal de metal na testa, reforço nas juntas das asas e patas/garras | 55/48/250 | Provocação aérea: mergulhos e gritos atraem adversários e mascotes |
+| 6 | Plumagem com brilho prateado, peitoral e braçadeiras em prata entalhada | 80/68/320 | Impacto de asa: rajadas de vento atordoam em área |
+| 7 | Armadura parcial pesada em peito/juntas/patas, bico e garras afiados | 122/98/430 | Suporta ataques aéreos, intercepta mascotes voadores |
+| 8 | Armadura completa, aura escura | 192/154/610 | **Garra de ferro**: agarra, ergue e imobiliza mascotes e jogadores em pleno ar, soltando em queda livre |
+| 9 | Armadura ornamentada com runas, bico prateado, aura de névoa | 315/250/920 | Grito em área provoca e desorienta até 80 m |
+| 10 | LENDÁRIO: bico e garras de ouro, armadura imperial dourada, aura eletrizante | 525/410/1420 | **Impacto Sônico / Tempestade Celestial**: onda de choque e relâmpagos derrubam com dano massivo até 120 m |
+
+Conciliação da Águia (mesma regra delegada): ficha = visual/funções/rating
+de painel; gameplay nas tabelas exatas. Marcações abertas: **N6** imagem
+com plumagem quase toda branca perde cabeça branca/corpo marrom da espécie
+— desvio visual a corrigir na régua, não cânone de cor; **N8** agarrar
+jogador e soltar em queda é controle potencialmente letal — precisa gate,
+cooldown, contra-jogo e decisão de Lucas antes de qualquer sim; raios
+**80 m (N9) e 120 m (N10)** vs identificação exata máxima de 100 m no N10,
+e "dano massivo" vs tabela exata de dano 15 no N10 — área/controle gated
+por balanceamento, dano segue a tabela exata até conversão testada.

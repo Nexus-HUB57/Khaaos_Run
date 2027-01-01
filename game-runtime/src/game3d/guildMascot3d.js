@@ -318,7 +318,20 @@ export const MASCOT_PANEL_SHEET_BY_LEVEL = Object.freeze({
     [9,'ornamentada runica dentes prateados',290,300,1020,'rosnado provocacao area'],
     [10,'lendario ouro aura eletrica',500,470,1550,'Impacto Celestial / Uivo Sismico'],
   ]),
-  // aguia_americana: ficha completa pendente, sem substituto inventado.
+  // aguia_americana: ficha Lucas 2027-01-01 10:42, nome nas imagens
+  // AGUIA DE CABECA BRANCA (alias/divergencia vs Aguia Americana).
+  aguia_americana: sheet([
+    [1,'natural plumagem impecavel',16,12,110,'reconhecimento aereo rasante'],
+    [2,'peitoral couro tatico cores guilda',22,16,130,'batedor aereo desestabiliza'],
+    [3,'caneleiras couro peitoral espesso',28,24,160,'rasantes impacto desorientam'],
+    [4,'peitoral placas metalicas insignia',38,35,200,'mergulho unidades medias'],
+    [5,'cabecal metal reforco asas garras',55,48,250,'provocacao aerea'],
+    [6,'brilho prateado prata entalhada',80,68,320,'rajadas vento atordoam area'],
+    [7,'armadura parcial pesada',122,98,430,'intercepta mascotes voadores'],
+    [8,'armadura completa aura escura',192,154,610,'Garra de ferro (gate decisao Lucas)'],
+    [9,'ornamentada runas bico prateado',315,250,920,'grito area ate 80m'],
+    [10,'lendario ouro aura eletrizante',525,410,1420,'Impacto Sonico / Tempestade Celestial'],
+  ]),
 });
 export function mascotPanelSheet(speciesId, level){
   const t = MASCOT_PANEL_SHEET_BY_LEVEL[speciesId];
@@ -331,5 +344,5 @@ export function mascotPanelSheet(speciesId, level){
 export const MASCOT_TACTICAL_ROLE = Object.freeze({
   gorila_costas_brancas: 'tanque provocador',
   pastor_alemao: 'sentinela veloz',
-  aguia_americana: 'rasante burst fragil (ficha pendente)',
+  aguia_americana: 'rasante burst fragil',
 });

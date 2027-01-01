@@ -137,12 +137,12 @@ test('fichas Lucas 2027-01-01: Gorila/Pastor painel sem sobrescrever exatas', ()
   assert.equal(mascotPanelSheet('gorila_costas_brancas',10).role, 'Pancada Terrestre');
   assert.equal(mascotPanelSheet('pastor_alemao',1).attack, 12);
   assert.equal(mascotPanelSheet('pastor_alemao',10).resistance, 1550);
-  assert.equal(MASCOT_PANEL_SHEET_BY_LEVEL.aguia_americana, undefined, 'aguia ficha pendente');
+  assert.equal(mascotPanelSheet('aguia_americana',10).attack, 525); assert.equal(mascotPowers('aguia_americana',10).attack, 15, 'painel nao vira dano');
   // rating de painel NAO vira dano: exatas intactas
   assert.equal(mascotPowers('gorila_costas_brancas',10).attack, 15);
   assert.equal(mascotPowers('pastor_alemao',10).attack, 12);
   assert.equal(MASCOT_TACTICAL_ROLE.gorila_costas_brancas, 'tanque provocador');
-  for (const id of ['gorila_costas_brancas','pastor_alemao']) {
+  for (const id of ['gorila_costas_brancas','pastor_alemao','aguia_americana']) {
     const s = MASCOT_PANEL_SHEET_BY_LEVEL[id];
     assert.equal(s.length, 10);
     for (let i=1;i<10;i++) assert.ok(s[i].attack > s[i-1].attack && s[i].resistance > s[i-1].resistance);
