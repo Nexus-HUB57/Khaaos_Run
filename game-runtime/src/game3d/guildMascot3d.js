@@ -283,3 +283,53 @@ export function arukheeaMascotReturn(candidates) {
     until: 'derrotado ou vencer a Guerra do Khaaos',
   });
 }
+
+// Fichas oficiais Gorila (Lucas 2027-01-01 10:18) e Pastor (10:25):
+// canon VISUAL + funcoes por nivel + rating de PAINEL. Conciliacao sob
+// criterio delegado por Lucas ("O que voce decidir eu acompanho"),
+// escolha de Ben57 AI: gameplay continua nas tabelas exatas acima
+// (dano vitalidade/ataque, identificacao m, defesa por calibre);
+// Ataque/Defesa/Resistencia aqui e rating exibido, NAO dano nem HP.
+const sheet = (rows) => Object.freeze(rows.map((r) => Object.freeze({
+  level: r[0], visual: r[1], attack: r[2], defense: r[3], resistance: r[4], role: r[5],
+})));
+export const MASCOT_PANEL_SHEET_BY_LEVEL = Object.freeze({
+  gorila_costas_brancas: sheet([
+    [1,'natural sem acessorios',15,20,150,'linha de frente, bloqueia ataques leves'],
+    [2,'faixa de couro cores da guilda',20,27,170,'afasta mascotes inimigos'],
+    [3,'pulseiras couro grosso, faixa espessa',26,36,200,'bate no solo, ondas de distracao'],
+    [4,'peitoral insignia guilda',35,49,240,'intercepta ataques medios absorvendo'],
+    [5,'cabecal, joelheiras, punhos reforcados',50,67,300,'provocacao (taunt)'],
+    [6,'costas prateadas, peitoral prata',75,95,390,'impacto solo area maior atordoa'],
+    [7,'armadura pesada parcial, dentes afiados',116,138,530,'suporta multiplos ataques pesados'],
+    [8,'armadura completa, aura escura',185,206,750,'agarra e imobiliza mascotes inimigos'],
+    [9,'armadura ornamentada, dentes prateados',303,314,1100,'provocacao larga escala'],
+    [10,'lendario ouro, aura dourada',515,488,1660,'Pancada Terrestre'],
+  ]),
+  pastor_alemao: sheet([
+    [1,'natural alerta agil',12,15,120,'sentinela avista/alerta'],
+    [2,'faixa peitoral tatica cores guilda',18,22,145,'batedor intercepta patrulhas'],
+    [3,'coleira reforcada, caneleiras dianteiras',24,32,175,'agilidade, amortecem investidas'],
+    [4,'peitoral placa metal insignia',32,45,215,'absorve frontal, flanqueia, retaguarda'],
+    [5,'cabecal metalico, joelheiras, cravos',46,62,270,'investida derrubada'],
+    [6,'brilho prateado, prata ornamentada',70,88,350,'latido intimidacao desacelera area'],
+    [7,'armadura parcial aco espinhos',110,130,480,'contra-ataque repele multiplos'],
+    [8,'armadura completa aura escura',175,195,690,'furia imobiliza alvo prioritario'],
+    [9,'ornamentada runica dentes prateados',290,300,1020,'rosnado provocacao area'],
+    [10,'lendario ouro aura eletrica',500,470,1550,'Impacto Celestial / Uivo Sismico'],
+  ]),
+  // aguia_americana: ficha completa pendente, sem substituto inventado.
+});
+export function mascotPanelSheet(speciesId, level){
+  const t = MASCOT_PANEL_SHEET_BY_LEVEL[speciesId];
+  if (!t || !(level >= 1)) return null;
+  return t[Math.min(level,10)-1];
+}
+// Papeis (conciliacao Ben57 sob criterio delegado): controle de
+// area gated por cooldown/duracao/raio a balancear; gatilho =
+// identificacao exata; atacar = defender o tutor segue valendo.
+export const MASCOT_TACTICAL_ROLE = Object.freeze({
+  gorila_costas_brancas: 'tanque provocador',
+  pastor_alemao: 'sentinela veloz',
+  aguia_americana: 'rasante burst fragil (ficha pendente)',
+});
