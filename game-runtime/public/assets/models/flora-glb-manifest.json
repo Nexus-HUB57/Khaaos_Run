@@ -101,18 +101,18 @@
       "world": "Arukheea",
       "tier": "hero",
       "species": "Palmeira costeira",
-      "bytes": 292840,
+      "bytes": 371928,
       "tris": [
-        1536,
-        808,
-        304
+        2468,
+        1144,
+        356
       ],
       "dims_m": [
-        7.54,
-        9.1,
-        7.34
+        7.25,
+        9.18,
+        7.51
       ],
-      "sha256": "c686e00d676a7202a092608847cf4eb635f07ab38d8025e55f550a40e0a1ea8d"
+      "sha256": "112ceeedebaf0da001d591aa5c5c5294200ba109020c74bde491d2e2151b13ad"
     },
     {
       "file": "flora-cigkv-moita.glb",

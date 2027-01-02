@@ -5,7 +5,8 @@
 // BIBLIOTECA v2 (1 espécie-herói por mundo, cadeia LOD0/1/2 num .glb só,
 // gerador determinístico em tools/flora/gerar_flora_glb.py, manifesto com
 // hash em public/assets/models/flora-glb-manifest.json) e a vitrine
-// julgável ?floraGlb=1: os cinco trios herói+sub-bosque+solo (ciclos 2–3) em
+// julgável ?floraGlb=1: os cinco trios herói+sub-bosque+solo (ciclos 2–3) +
+// fileira de variantes anti-clone do herói (ciclo 4, zero download extra) em
 // fileira perto do spawn, em LOD por distância, para o veredito do Lucas
 // no G100 ANTES de qualquer
 // troca da floresta instanciada procedural (vegetation3d segue intacta).
@@ -62,6 +63,43 @@ export const FLORA_GLB_SPECIES = Object.freeze([
   Object.freeze({ model: 'flora-arukheea-grama-duna', world: 'Arukheea', species: 'Grama de duna costeira', tier: 'ground' }),
 ]);
 
+/**
+ * Variante anti-clone (ciclo 4): função PURA e determinística seed →
+ * { yaw, scaleXZ, scaleY, tint }. Mesma espécie repetida (floresta
+ * instanciada futura) sem parecer clone, com custo de download ZERO:
+ * nenhum GLB novo, manifesto inalterado — só transform + tint de
+ * material clonado por instância na vitrine. Faixas sãs: escala nunca
+ * deforma a espécie além do reconhecimento (XZ 0,86–1,14; Y 0,90–1,12),
+ * tint sutil por canal (0,92–1,06). Hash inteiro (mulberry32) — sem
+ * Math.random, mesmo seed = mesma variante em qualquer aparelho.
+ */
+export const FLORA_GLB_VARIANT_RANGES = Object.freeze({
+  scaleXZ: Object.freeze([0.86, 1.14]),
+  scaleY: Object.freeze([0.90, 1.12]),
+  tint: Object.freeze([0.92, 1.06]),
+});
+export function floraGlbVariant(seed) {
+  let s = (Number.isFinite(seed) ? Math.trunc(seed) : 0) >>> 0;
+  const next = () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const inRange = ([lo, hi]) => lo + next() * (hi - lo);
+  return Object.freeze({
+    yaw: next() * Math.PI * 2,
+    scaleXZ: inRange(FLORA_GLB_VARIANT_RANGES.scaleXZ),
+    scaleY: inRange(FLORA_GLB_VARIANT_RANGES.scaleY),
+    tint: Object.freeze({
+      r: inRange(FLORA_GLB_VARIANT_RANGES.tint),
+      g: inRange(FLORA_GLB_VARIANT_RANGES.tint),
+      b: inRange(FLORA_GLB_VARIANT_RANGES.tint),
+    }),
+  });
+}
+
 /** Flag explícita e só ela: ?floraGlb=1 (qualquer outro valor = desligado). */
 export function floraGlbFlagEnabled(search) {
   try {
@@ -108,6 +146,36 @@ export function floraGlbRowPoses(spawn, worldId) {
   return poses;
 }
 
+/**
+ * Fileira de variantes (ciclo 4): o herói do mundo atual repetido 6×
+ * atrás da fileira principal (18 m à frente do spawn), cada instância
+ * com seed próprio → yaw/escala/tint de floraGlbVariant. Mesmo modelo
+ * (model idêntico nas 6 poses = zero download extra); o julgamento é
+ * "parece floresta ou clone?" antes de qualquer plantio real.
+ */
+export const FLORA_GLB_VARIANT_COUNT = 6;
+export function floraGlbVariantPoses(spawn, worldId) {
+  const hero = FLORA_GLB_SPECIES.find((e) => e.tier === 'hero' && e.world === worldId)
+    ?? FLORA_GLB_SPECIES[0];
+  const yaw = Math.atan2(spawn.x, spawn.z);
+  const fwd = { x: -Math.sin(yaw), z: -Math.cos(yaw) };
+  const right = { x: -fwd.z, z: fwd.x };
+  const poses = [];
+  for (let i = 0; i < FLORA_GLB_VARIANT_COUNT; i++) {
+    const lateral = (i - (FLORA_GLB_VARIANT_COUNT - 1) / 2) * 7;
+    const seed = 57001 + i * 7919;
+    poses.push(Object.freeze({
+      ...hero,
+      variant: true,
+      seed,
+      transform: floraGlbVariant(seed),
+      x: spawn.x + fwd.x * 18 + right.x * lateral,
+      z: spawn.z + fwd.z * 18 + right.z * lateral,
+    }));
+  }
+  return poses;
+}
+
 function makeBadge(doc) {
   if (!doc?.createElement || !doc.body?.appendChild) return null;
   const el = doc.createElement('div');
@@ -143,6 +211,7 @@ export function createFloraGlbPreview({
   const setBadge = (text) => { if (badge) badge.textContent = text; };
   let disposed = false;
   let group = null;
+  const clonedMaterials = [];
   const handle = {
     status: 'loading',
     group: null,
@@ -152,6 +221,10 @@ export function createFloraGlbPreview({
       disposed = true;
       handle.status = 'disposed';
       if (group && scene) scene.remove(group);
+      // só os clones de tint das variantes são nossos; geometria/material
+      // do cache do loader continuam intocados.
+      for (const mat of clonedMaterials) mat.dispose?.();
+      clonedMaterials.length = 0;
       group = null;
       handle.group = null;
       badge?.remove?.();
@@ -165,36 +238,64 @@ export function createFloraGlbPreview({
     return handle;
   }
 
-  const poses = floraGlbRowPoses(spawn, worldId);
+  const poses = [...floraGlbRowPoses(spawn, worldId),
+    ...floraGlbVariantPoses(spawn, worldId)];
   setBadge('Flora GLB preview: carregando biblioteca (15 espécies)…');
-  handle.ready = Promise.all(poses.map((pose) => Promise.resolve()
-    .then(() => loadLods(pose.model))
-    .catch(() => null)))
+  // Dedupe por modelo: as 6 variantes reusam a cadeia do herói já
+  // carregada — nenhum download extra (custo zero do ciclo 4, provado
+  // no teste contando chamadas de loadLods).
+  const loadCache = new Map();
+  const loadOnce = (model) => {
+    if (!loadCache.has(model)) {
+      loadCache.set(model, Promise.resolve().then(() => loadLods(model)).catch(() => null));
+    }
+    return loadCache.get(model);
+  };
+  handle.ready = Promise.all(poses.map((pose) => loadOnce(pose.model)))
     .then((chains) => {
       if (disposed) return handle;
       group = new THREE.Group();
       group.name = 'flora-glb-preview';
       let loaded = 0;
+      let variants = 0;
       chains.forEach((chain, i) => {
         if (!Array.isArray(chain) || chain.length === 0) return;
+        const pose = poses[i];
         const lod = new THREE.LOD();
-        lod.name = poses[i].model;
+        lod.name = pose.variant ? `${pose.model}-variante-${pose.seed}` : pose.model;
+        // Variante: material clonado 1× por instância (tint), geometria
+        // compartilhada do cache — download e memória de malha zero extra.
+        let variantMaterial = null;
+        if (pose.variant && chain[0]?.material?.clone) {
+          variantMaterial = chain[0].material.clone();
+          variantMaterial.color?.setRGB?.(
+            pose.transform.tint.r, pose.transform.tint.g, pose.transform.tint.b);
+          clonedMaterials.push(variantMaterial);
+        }
         chain.forEach(({ geometry, material }, level) => {
-          const mesh = new THREE.Mesh(geometry, material);
+          const mesh = new THREE.Mesh(geometry, variantMaterial ?? material);
           mesh.castShadow = true;
           mesh.receiveShadow = true;
           lod.addLevel(mesh, FLORA_GLB_LOD_DISTANCES[level] ?? 70);
         });
         const y = Number.isFinite(groundY)
           ? groundY
-          : terrainHeightAt(poses[i].x, poses[i].z, worldId);
-        lod.position.set(poses[i].x, y, poses[i].z);
-        lod.rotation.y = poses[i].rotationY;
+          : terrainHeightAt(pose.x, pose.z, worldId);
+        lod.position.set(pose.x, y, pose.z);
+        if (pose.variant) {
+          lod.rotation.y = pose.transform.yaw;
+          lod.scale.set(pose.transform.scaleXZ, pose.transform.scaleY, pose.transform.scaleXZ);
+          variants += 1;
+        } else {
+          lod.rotation.y = pose.rotationY;
+          loaded += 1;
+        }
         lod.userData.floraGlbPreview = Object.freeze({
-          world: poses[i].world, species: poses[i].species, tier: poses[i].tier, static: true, gameplay: false,
+          world: pose.world, species: pose.species, tier: pose.tier,
+          variant: pose.variant === true, seed: pose.seed ?? null,
+          static: true, gameplay: false,
         });
         group.add(lod);
-        loaded += 1;
       });
       if (loaded === 0) {
         handle.status = 'failed';
@@ -204,7 +305,7 @@ export function createFloraGlbPreview({
       scene.add(group);
       handle.group = group;
       handle.status = 'ready';
-      setBadge(`Flora GLB — biblioteca ciclo 3 (${loaded}/15 espécies: 5 heróis + 5 sub-bosque + 5 solo, LOD 0/1/2) · julgamento visual`);
+      setBadge(`Flora GLB — biblioteca ciclo 4 (${loaded}/15 espécies: 5 heróis + 5 sub-bosque + 5 solo, LOD 0/1/2 + ${variants} variantes anti-clone do herói, zero download extra) · julgamento visual`);
       return handle;
     })
     .catch(() => {
