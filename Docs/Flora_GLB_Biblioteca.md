@@ -1,4 +1,4 @@
-# Flora GLB — biblioteca por mundo: herói + sub-bosque + solo + variantes + textura (ciclo 5)
+# Flora GLB — biblioteca por mundo: herói + sub-bosque + solo + variantes + textura + copa (ciclo 6)
 
 Missão Lucas 2027-01-01 21:50 (12 h): aprimorar a flora end to end com
 `.glb`, todas as árvores dos mundos, sem merge (Lucas), sem duplicar a
@@ -24,6 +24,42 @@ fila, estados separados.
 - **Teste** `flora-glb-biblioteca.test.js`: manifesto × arquivos,
   orçamentos por tier, contrato LOD, origem, flag e ciclo de vida da
   vitrine.
+
+## Ciclo 6 (2027-01-02 manhã) — copa densificada nas espécies esparsas
+
+PR **empilhada sobre a #790** (ciclo 5, ainda não mergeada quando este
+ciclo abriu): retarget p/ `main` após #788/#789/#790 mergearem, nessa
+ordem; não liberada antes disso. Gap honesto da prova v6: a copa da
+palmeira seguia rala/fina e a samambaia era a mais leve do sub-bosque.
+Densificação só onde faltava massa, dentro dos mesmos gates — as outras
+**11 espécies saem byte-idênticas ao ciclo 5** (hash conferido):
+
+| Espécie | Antes (ciclo 5) | Depois (ciclo 6) | Gate |
+|---|---|---|---|
+| Palmeira costeira (Arukheea, herói) | 2.468/1.144/356 tris · 258.388 B | **3.396/1.384/492 tris · 344.416 B** | ≤4.500/1.600/550 · ≤500 KB |
+| Palmeira-anã (Arukheea, sub-bosque) | 1.182/456/198 tris · 113.016 B | **1.626/588/216 tris · 152.108 B** | ≤1.800/700/260 · ≤220 KB |
+| Samambaia gigante (Priadus, sub-bosque) | 770/318/92 tris · 99.136 B | **1.314/488/208 tris · 157.248 B** | ≤1.800/700/260 · ≤220 KB |
+| Acácia guarda-sol (Ckesalth, herói) | 3.116/1.202/398 tris · 342.024 B | **3.368/1.264/444 tris · 378.748 B** | ≤4.500/1.600/550 · ≤500 KB |
+
+Como: palmeira 52→64 frondes LOD0 (32→36/18→20 nos LOD1/2, folíolos
+8→10/5→6/0→2 pares, fita 0,40→0,54 m, folíolo mais longo/largo) com a
+coroa em **3 camadas** (alta curta, média, baixa longa e caída — massa
+em volume, não leque plano), assimetria do vento costeiro mantida;
+palmeira-anã 11→13 frondes/haste e folíolos 5→7 pares, também em
+camadas; samambaia 18→26 frondes em camadas, folíolos 6→8 pares e
+cards centrais 64→96; acácia cards 380→440 (copa guarda-sol mais
+cheia, sem virar blob). Biblioteca: **3.034.572 → 3.254.528 B
+(+219.956 B)** — é o orçamento que o ciclo 5 economizou em textura
+sendo gasto em copa onde o olho via falta. Gerador determinístico
+(regenerar 2× = mesmos hashes), zero tris degenerados e cobertura
+alpha ≥70% seguem travados no teste, com os números novos do ciclo 6.
+
+Prova visual local (render LOD0 isolado antes→depois, mesma
+câmera/escala, não é frame de jogo):
+`prova-biblioteca-v7-ciclo6-copa.png` com o Lucas. Limite honesto: a
+coroa da palmeira segue fita com folíolo (mais cheia, ainda não folha
+individual) — qualidade final é o olho do Lucas no G100, e plantio na
+partida continua fora (veredito + baseline #774).
 
 ## Ciclo 5 (2027-01-02 madrugada) — textura fina + cards dobrados
 
@@ -145,23 +181,24 @@ floresta instanciada do Low (Priadus ~246 árvores). Gate do herói:
 | CIGKV | Plátano de guerra | herói | 422.000 | 3.652/1.436/482 | 6,6×8,5×7,5 | 73% | `e0d21d5b3201…` |
 | Barburhen | Carvalho retomado pelo musgo | herói | 353.336 | 3.648/1.260/468 | 9,6×8,1×8,9 | 75% | `238545b98be9…` |
 | Priadus | Figueira estranguladora | herói | 377.076 | 3.984/1.346/530 | 11,6×10,7×10,4 | 72% | `14755b2281d5…` |
-| Ckesalth | Acácia guarda-sol | herói | 342.024 | 3.116/1.202/398 | 8,8×6,3×8,4 | 76% | `d7c66337d307…` |
-| Arukheea | Palmeira costeira | herói | 258.388 | 2.468/1.144/356 | 7,7×9,2×8,3 | 73% | `3a175a027756…` |
+| Ckesalth | Acácia guarda-sol | herói | 378.748 | 3.368/1.264/444 | 9,3×6,3×8,9 | 76% | `39e4fe08b797…` |
+| Arukheea | Palmeira costeira | herói | 344.416 | 3.396/1.384/492 | 8,7×9,5×9,4 | 73% | `76c7594cd439…` |
 | CIGKV | Moita de plátano jovem | sub-bosque | 218.316 | 1.448/692/192 | 3,1×1,8×2,8 | 81% | `d058a856eafd…` |
 | Barburhen | Arbusto de musgo fantasma | sub-bosque | 159.944 | 1.094/582/186 | 2,8×1,8×2,7 | 82% | `5ae8813d2dc5…` |
-| Priadus | Samambaia gigante | sub-bosque | 99.136 | 770/318/92 | 3,9×1,1×3,9 | 77% | `ea403ac89fa9…` |
+| Priadus | Samambaia gigante | sub-bosque | 157.248 | 1.314/488/208 | 4,3×1,6×4,5 | 77% | `7570c34171bb…` |
 | Ckesalth | Arbusto espinhoso seco | sub-bosque | 156.244 | 1.020/628/144 | 2,8×1,5×2,5 | 86% | `fdb921bc9523…` |
-| Arukheea | Palmeira-anã costeira | sub-bosque | 113.016 | 1.182/456/198 | 3,2×1,8×3,0 | 77% | `1e87c483a920…` |
+| Arukheea | Palmeira-anã costeira | sub-bosque | 152.108 | 1.626/588/216 | 3,4×1,9×3,0 | 77% | `c82eec753734…` |
 | CIGKV | Tufo de capim temperado | solo | 110.292 | 988/440/176 | 2,1×0,6×2,4 | 83% | `7969b5c94a8d…` |
 | Barburhen | Tapete de musgo e cogumelos | solo | 87.780 | 1.020/462/192 | 2,1×0,5×2,2 | 84% | `097a3a59d91b…` |
 | Priadus | Folhagem rasteira tropical | solo | 117.896 | 1.040/348/86 | 2,7×1,0×2,7 | 77% | `c7d5f47809a9…` |
 | Ckesalth | Capim seco dourado | solo | 102.988 | 1.048/358/140 | 2,6×0,8×3,0 | 84% | `7fb5903f4d3c…` |
 | Arukheea | Grama de duna costeira | solo | 116.136 | 1.068/476/190 | 3,0×0,7×3,4 | 80% | `687f330ceb7c…` |
 
-Total da biblioteca: **3.034.572 B** (ciclo 1: 1.799.696 B; ciclo 2:
+Total da biblioteca: **3.254.528 B** (ciclo 1: 1.799.696 B; ciclo 2:
 +902.712 B de sub-bosque/palmeira; ciclo 3: +694.648 B de solo;
 ciclo 4: +79.088 B só da palmeira densificada — variantes = 0 B;
-ciclo 5: −441.572 B de textura/dobra com paleta PNG). É custo de
+ciclo 5: −441.572 B de textura/dobra com paleta PNG;
+ciclo 6: +219.956 B de copa nas 4 espécies esparsas). É custo de
 download do pacote, não de partida: sem `?floraGlb=1` nenhum GLB é
 baixado; a troca da floresta instanciada decide depois, com baseline.
 

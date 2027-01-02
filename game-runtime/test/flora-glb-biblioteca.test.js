@@ -346,3 +346,25 @@ test('cards de copa dobrados: diagonal com normais por triângulo (ciclo 5)', ()
   }
   assert.ok(folded > 1000, `vértices de dobra encontrados: ${folded}`);
 });
+
+test('ciclo 6: copa densificada nas espécies esparsas, gates intactos', () => {
+  // Antes (ciclo 5) -> depois medido; as outras 11 espécies seguem
+  // byte-idênticas (sha travado no manifesto, conferido acima).
+  const byFile = Object.fromEntries(manifest.species.map((s) => [s.file, s]));
+  const expected = {
+    'flora-arukheea-palmeira.glb': { tris: [3396, 1384, 492], bytes: 344416 },
+    'flora-arukheea-palmeira-ana.glb': { tris: [1626, 588, 216], bytes: 152108 },
+    'flora-priadus-samambaia.glb': { tris: [1314, 488, 208], bytes: 157248 },
+    'flora-ckesalth-acacia.glb': { tris: [3368, 1264, 444], bytes: 378748 },
+  };
+  for (const [file, exp] of Object.entries(expected)) {
+    assert.deepEqual(byFile[file].tris, exp.tris, `${file} tris ciclo 6`);
+    assert.equal(byFile[file].bytes, exp.bytes, `${file} bytes ciclo 6`);
+    assert.ok(byFile[file].alpha_coverage >= 0.70, `${file} alpha >= 70%`);
+  }
+  // Palmeira herói usa o orçamento sem estourar: faixa alvo do ciclo 6.
+  const palm = byFile['flora-arukheea-palmeira.glb'].tris[0];
+  assert.ok(palm >= 3200 && palm <= 3800, `palmeira LOD0=${palm}`);
+  // Total da biblioteca ciclo 6 (ciclo 5: 3.034.572 B).
+  assert.equal(manifest.species.reduce((n, s) => n + s.bytes, 0), 3254528);
+});
