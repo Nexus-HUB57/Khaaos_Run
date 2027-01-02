@@ -41,7 +41,7 @@ export {
 
 // ==========================================================================
 // PARTE 2 — builder visual (THREE): cascas, mobília, luminárias, animators
-// ============================================================================
+// ==========================================================================
 
 const ST = (color, o = {}) => new THREE.MeshStandardMaterial({
   color, roughness: o.rough ?? .85, metalness: o.metal ?? .08,
@@ -61,25 +61,39 @@ function sharedMaterials(scenario, q = {}) {
   // a ruína-musgo da cidade fantasma. Outros mundos: histórico.
   const ghost = scenario.id === 'Barburhen';
   const cigkv = scenario.id === 'CIGKV';
-  const aged = ghost || cigkv;
+  // PRIADUS REALISMO G6 (Docs/PRIADUS_G6_FAMILIAS_ENVELHECIDAS_2027-01-01.md):
+  // interiores do pântano entram na gramática com identidade própria —
+  // pedra musgosa nas paredes/piso, tábuas úmidas no assoalho e rede de
+  // mangue na mobília (hammock). Antes era cor sólida e caía na seed
+  // 'barburhen' (sementes compartilhadas entre mundos — teste cego Fase 10).
+  const priadus = scenario.id === 'Priadus';
+  const aged = ghost || cigkv || priadus;
   const w = q.weathering ?? { size: 256, variants: 4, featureScale: 1 };
   const fam = (kind, base, repeatX, extra = {}) => aged ? weatheredFamily({
     kind, base, size: w.size, variants: w.variants, repeatX, featureScale: w.featureScale,
-    seedPrefix: cigkv ? 'cigkv' : 'barburhen', ...extra,
+    seedPrefix: cigkv ? 'cigkv' : priadus ? 'priadus' : 'barburhen', ...extra,
   }) : null;
   // mesmas famílias canônicas do world3d (texturas compartilhadas na GPU);
-  // ruína/telhado são clones tingidos da família ruin
-  const wallBase = cigkv ? fam('painted', '#e8e2d4', 1, { rough: .92 }) : fam('concrete', '#8d8a84', 1);
+  // ruína/telhado são clones tingidos da família ruin.
+  // G6: as famílias do Priadus usam os MESMOS params das famílias do
+  // districts3d (memo dressMemo compartilha os canvas — zero memória dupla).
+  const wallBase = cigkv ? fam('painted', '#e8e2d4', 1, { rough: .92 })
+    : priadus ? fam('ruin', '#6e6455', 1.4, { rough: .95 }) // pedra musgosa (comparte memo c/ prStoneFam)
+      : fam('concrete', '#8d8a84', 1);
   const wallVariants = cigkv ? wallBase.map((m) => weatheredTint(m, '#d8c9a8')) : wallBase;
-  const ruinBase = fam('ruin', '#948b78', 1, { rough: .97 });
+  const ruinBase = priadus ? wallBase : fam('ruin', '#948b78', 1, { rough: .97 });
   const metalFam = cigkv ? fam('metal', '#b0aca6', 1.8, { rough: .66, metal: .3 }) : null;
-  const woodFam = cigkv ? fam('wood', '#e2d8c8', 1.4, { rough: .95 }) : null;
-  const canvasFam = cigkv ? fam('canvas', '#8a8a72', 1.6, { rough: .96 }) : null;
+  const woodFam = cigkv ? fam('wood', '#e2d8c8', 1.4, { rough: .95 })
+    : priadus ? fam('wood', '#5c4a33', 1.4, { rough: .95 }) : null; // tábuas úmidas (memo c/ prWoodFam)
+  const canvasFam = cigkv || priadus ? fam('canvas', '#8a8a72', 1.6, { rough: .96 }) : null; // rede de mangue
   const concreteFam = cigkv ? fam('concrete', '#8d8a84', 1.4) : null;
   const pick = (family, v, color, extra) => weatheredTint(family[v % family.length], color, extra);
   // contrato #521 (UV em metros): variantes da casca marcadas p/ o
   // box()/addWall aplicar scaleBoxUVs (ghostWall Barburhen, meterUV CIGKV).
-  const ruinVariants = ruinBase?.map((m) => weatheredTint(m, '#c4bcae')) ?? null;
+  // PRIADUS G6: interior musgoso mais fundo (#5e6552) que a parede externa.
+  const ruinVariants = priadus
+    ? wallBase.map((m) => weatheredTint(m, '#5e6552')) // pedra musgosa do interior
+    : ruinBase?.map((m) => weatheredTint(m, '#c4bcae')) ?? null;
   const roofVariants = cigkv
     ? metalFam.map((m) => weatheredTint(m, '#5d666d', { rough: .7, metal: .32 }))
     : ruinBase?.map((m) => weatheredTint(m, '#655f58', { rough: .95 })) ?? null;
@@ -92,13 +106,16 @@ function sharedMaterials(scenario, q = {}) {
     wallVariants,
     wallIn: cigkv ? pick(wallBase, 1, '#b8b0a0') : ruinVariants?.[0] ?? ST('#6b675f', { rough: .94 }),
     ruinVariants,
-    floor: cigkv ? pick(concreteFam, 2, '#7a756c') : ST('#57534c', { rough: .95 }),
-    floorWood: plankMaterial(1.4, ghost ? { rotten: true } : {}),
+    floor: cigkv ? pick(concreteFam, 2, '#7a756c') : priadus ? pick(wallBase, 2, '#57534c') : ST('#57534c', { rough: .95 }),
+    // PRIADUS G6: piso do depot = tábuas úmidas da família wood 'priadus'
+    // (memo compartilhado c/ prWoodFam), nunca tábua seca de celeiro
+    floorWood: priadus ? pick(woodFam, 2, '#4e3a22', { rough: .97 })
+      : plankMaterial(1.4, ghost ? { rotten: true } : {}),
     roof: roofVariants?.[0] ?? ST('#4c4842', { rough: .92 }),
     roofVariants,
     frame: cigkv ? pick(metalFam, 1, '#454a4e', { rough: .72, metal: .3 }) : ST('#35383d', { metal: .4, rough: .6 }),
-    wood: cigkv ? pick(woodFam, 0, '#8a6a48') : ST('#6e5433', { rough: .9 }),
-    woodDark: cigkv ? pick(woodFam, 1, '#5d4630') : ST('#4e3a22', { rough: .92 }),
+    wood: cigkv ? pick(woodFam, 0, '#8a6a48') : priadus ? pick(woodFam, 0, '#5c4a33') : ST('#6e5433', { rough: .9 }),
+    woodDark: cigkv ? pick(woodFam, 1, '#5d4630') : priadus ? pick(woodFam, 1, '#4e3a22') : ST('#4e3a22', { rough: .92 }),
     steel: cigkv ? pick(metalFam, 1, '#62666c', { rough: .58, metal: .42 }) : ST('#4c4f55', { metal: .6, rough: .45 }),
     rust: cigkv ? pick(metalFam, 2, '#a06844', { rough: .72 }) : ST('#7a4a2b', { metal: .4, rough: .72 }),
     rubber: ST('#1c1d20', { rough: .95 }),
@@ -106,7 +123,9 @@ function sharedMaterials(scenario, q = {}) {
     barrel: barrelMaterial('#4a5545'),
     pallet: palletMaterial(),
     bag: sandbagMaterial(),
-    cloth: cigkv ? pick(canvasFam, 0, accent.cloth) : ST(accent.cloth, { rough: .95 }),
+    cloth: cigkv ? pick(canvasFam, 0, accent.cloth)
+      : priadus ? pick(canvasFam, 0, accent.cloth) // rede de mangue (#3f6b52 ACCENT canônico)
+        : ST(accent.cloth, { rough: .95 }),
     paper: ST('#cfc9b8', { rough: .9 }),
     plant: ST('#4d6b35', { rough: .95, flat: true }),
     lamp: new THREE.MeshStandardMaterial({

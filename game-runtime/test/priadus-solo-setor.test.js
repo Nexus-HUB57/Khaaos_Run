@@ -96,15 +96,19 @@ test('A2: cena low — orçamento intacto (0 draw/tri/textura novo)', () => {
   assert.equal(pointLights, 0, 'zero PointLight');
   scene.updateMatrixWorld(true);
   const metrics = collect3dMetrics(scene);
-  // Δ=0 na régua oficial: catraca da Fase 11 (texturas ≤ 19 MB medidos —
-  // shader-only não cria textura/draw/tri; pins bit-exatos medidos com e
-  // sem a frente no MESMO main 2e1275e1 (+Onda 2 #737): 1321/258756 nos
-  // dois casos. Baseline remedido na união com #741 (chama procedural
-  // flame3d substitui cones emissivos em Priadus: -48 tris, draws iguais):
-  // 1321/258708 — pin exato mantido, redução é da frente #741, não do A2. O pin de bytes absolutos desliza entre runners pela ordem
+  // Δ=0 na régua oficial: catraca da Fase 11 (texturas ≤ 24 MB medidos após
+  // o G6 — ver perfBudget3d.js; pins bit-exatos medidos com e sem a frente
+  // no MESMO main 2e1275e1 (+Onda 2 #737): 1321/258756 nos dois casos.
+  // Baseline remedido na união com #741 (chama procedural flame3d substitui
+  // cones emissivos em Priadus: -48 tris, draws iguais): 1321/258708 —
+  // redução da frente #741, não do A2. G6 famílias envelhecidas (2027-01-01):
+  // tris permanecem 258708 bit-exato (0 tri novo); draws 1321→1332 pela
+  // rotação de variante por âncora das cascas (mecanismo canônico
+  // Barburhen/CIGKV — vizinhas não repetem mancha/musgo), ≤ 1410 do teto.
+  // O pin de bytes absolutos desliza entre runners pela ordem
   // de compartilhamento de material — a régua de texturas é o orçamento.
   assert.deepEqual(perfBudgetViolations('Priadus', 'low', metrics), []);
-  assert.equal(metrics.drawCalls, 1321, `draws ${metrics.drawCalls} = baseline (0 draw novo)`);
+  assert.equal(metrics.drawCalls, 1332, `draws ${metrics.drawCalls} = baseline G6 (1321 + 11 de rotação por âncora)`);
   assert.equal(metrics.triangles, 258708, `tris ${metrics.triangles} = baseline (0 tri novo)`);
   // poses de setor/perímetro não pagam draw novo pelo chão (1 mesh)
   for (const [name, cam] of [['spawn', { x: -179, y: 2, z: 280 }],
