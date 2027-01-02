@@ -113,5 +113,6 @@
   "liveActionEntry3d.js": "game-bootstrap",
   "guildMascot3d.js": "game-pack-02",
   "mascotPastorPreview3d.js": "game-pack-02",
-  "floraGlbPreview3d.js": "game-pack-02"
+  "floraGlbPreview3d.js": "game-pack-02",
+  "floraGlbPlanting3d.js": "game-pack-02"
 }
