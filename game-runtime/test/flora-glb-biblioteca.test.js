@@ -134,13 +134,27 @@ test('vitrine monta LODs injetados e dispose remove da cena', async () => {
     geometry: new THREE.BoxGeometry(1, 2, 1),
     material: new THREE.MeshBasicMaterial(),
   }));
+  const loadCalls = [];
   const handle = mod.createFloraGlbPreview({
     scene, spawn: { x: 50, z: 50 }, worldId: 'CIGKV',
-    loadLods: async () => chain, groundY: 0, document: null,
+    loadLods: async (model) => { loadCalls.push(model); return chain; },
+    groundY: 0, document: null,
   });
   await handle.ready;
   assert.equal(handle.status, 'ready');
-  assert.equal(handle.group.children.length, 15, 'quinze espécies na fileira');
+  assert.equal(handle.group.children.length, 21, '15 espécies + 6 variantes');
+  // custo zero provado: 15 modelos únicos carregados, variantes reusam
+  assert.equal(loadCalls.length, 15, 'variantes não baixam nada extra');
+  assert.equal(new Set(loadCalls).size, 15);
+  const variantNodes = handle.group.children.filter(
+    (c) => c.userData.floraGlbPreview.variant);
+  assert.equal(variantNodes.length, 6, 'seis variantes anti-clone');
+  const scales = new Set(variantNodes.map((c) => c.scale.y.toFixed(6)));
+  assert.ok(scales.size > 1, 'variantes diferem em escala (não é clone)');
+  for (const node of variantNodes) {
+    const mat = node.levels[0].object.material;
+    assert.notEqual(mat, chain[0].material, 'tint em material clonado');
+  }
   for (const lod of handle.group.children) {
     assert.equal(lod.levels.length, 3, 'cadeia LOD 0/1/2 montada');
   }
@@ -160,4 +174,31 @@ test('vitrine sem GLB falha honesta, sem substituto', async () => {
   await handle.ready;
   assert.equal(handle.status, 'failed');
   assert.equal(scene.children.length, 0);
+});
+
+test('variante anti-clone: pura, determinística, faixas sãs, seeds diferem', async () => {
+  const mod = await import('../src/game3d/floraGlbPreview3d.js');
+  assert.deepEqual(mod.floraGlbVariant(57001), mod.floraGlbVariant(57001),
+    'mesmo seed = mesma variante');
+  const seen = new Set();
+  for (let seed = 0; seed < 500; seed++) {
+    const v = mod.floraGlbVariant(seed * 7919 + 57001);
+    assert.ok(v.yaw >= 0 && v.yaw < Math.PI * 2, `yaw=${v.yaw}`);
+    assert.ok(v.scaleXZ >= 0.86 && v.scaleXZ <= 1.14, `scaleXZ=${v.scaleXZ}`);
+    assert.ok(v.scaleY >= 0.90 && v.scaleY <= 1.12, `scaleY=${v.scaleY}`);
+    for (const ch of ['r', 'g', 'b']) {
+      assert.ok(v.tint[ch] >= 0.92 && v.tint[ch] <= 1.06, `tint.${ch}=${v.tint[ch]}`);
+    }
+    seen.add(`${v.yaw.toFixed(6)}/${v.scaleXZ.toFixed(6)}/${v.scaleY.toFixed(6)}`);
+  }
+  assert.equal(seen.size, 500, 'seeds distintos = variantes distintas');
+  // fileira de variantes: mesmo modelo do herói do mundo (zero GLB novo)
+  const poses = mod.floraGlbVariantPoses({ x: 120, z: -40 }, 'Arukheea');
+  assert.equal(poses.length, mod.FLORA_GLB_VARIANT_COUNT);
+  assert.ok(poses.every((p) => p.model === 'flora-arukheea-palmeira'));
+  assert.ok(poses.every((p) => p.variant === true));
+  assert.equal(new Set(poses.map((p) => p.seed)).size, poses.length);
+  // manifesto não ganha espécie por variante: segue 15
+  assert.equal(manifest.species.length, 15);
+  assert.equal(mod.FLORA_GLB_SPECIES.length, 15);
 });

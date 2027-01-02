@@ -1,4 +1,4 @@
-# Flora GLB — biblioteca por mundo: herói + sub-bosque + solo (ciclo 3)
+# Flora GLB — biblioteca por mundo: herói + sub-bosque + solo + variantes (ciclo 4)
 
 Missão Lucas 2027-01-01 21:50 (12 h): aprimorar a flora end to end com
 `.glb`, todas as árvores dos mundos, sem merge (Lucas), sem duplicar a
@@ -14,15 +14,46 @@ fila, estados separados.
   cluster de folhas com alpha), origem no chão, Y-up, metros.
 - **Gerador determinístico** `tools/flora/gerar_flora_glb.py` (Pillow,
   só offline): mesmo código → mesmos bytes; manifesto
-  `flora-glb-manifest.json` com tier/bytes/tris/dims/sha256 das 10
+  `flora-glb-manifest.json` com tier/bytes/tris/dims/sha256 das 15
   espécies.
 - **Vitrine julgável** `?floraGlb=1` (`floraGlbPreview3d.js`): os 5
-  pares herói+sub-bosque em fileira perto do spawn, LOD por distância,
-  par do mundo atual no centro. Sem a flag, custo zero; GLB que falha
-  não ganha substituto procedural.
+  trios herói+sub-bosque+solo em fileira perto do spawn, LOD por
+  distância, trio do mundo atual no centro, + fileira de 6 variantes
+  anti-clone do herói atrás (ciclo 4). Sem a flag, custo zero; GLB que
+  falha não ganha substituto procedural.
 - **Teste** `flora-glb-biblioteca.test.js`: manifesto × arquivos,
   orçamentos por tier, contrato LOD, origem, flag e ciclo de vida da
   vitrine.
+
+## Ciclo 4 (2027-01-02 madrugada) — variantes anti-clone + palmeira
+
+PR **empilhada sobre a #788** (ciclo 3, ainda não mergeada quando este
+ciclo abriu): retarget p/ `main` após o merge da #788; não liberada
+antes disso. Duas entregas:
+
+1. **Variantes anti-clone custo-zero**: `floraGlbVariant(seed)` pura e
+   determinística (mulberry32, sem `Math.random`) → yaw, escala XZ
+   0,86–1,14, escala Y 0,90–1,12, tint sutil por canal 0,92–1,06.
+   A vitrine mostra o herói do mundo atual repetido 6× atrás da
+   fileira principal, cada instância com seed próprio, geometria
+   compartilhada e tint em material clonado. **Nenhum GLB novo,
+   manifesto sem espécie nova (segue 15), download extra zero** —
+   provado no teste contando chamadas de load (15 modelos únicos p/
+   21 nós). Plantio real na floresta NÃO entra: depende do veredito
+   G100 da vitrine + baseline de presença (#774).
+2. **Palmeira de Arukheea densificada** (era a mais esparsa, 1.536
+   tris LOD0): frondes 36→52/24→32/14→18 por LOD, folíolos em V
+   6→8/4→5 pares, copa assimétrica (frondes a favor do vento costeiro
+   até +16% mais longas/altas), saia seca curta 7→9, cocos 9→12.
+   Medido: **1.536/808/304 → 2.468/1.144/356 tris, 292.840 →
+   371.928 B, dims 7,5×9,1×7,3 → 7,3×9,2×7,5 m** — dentro do gate
+   herói (≤4.500/1.600/550, ≤500 KB). Os outros 14 GLBs
+   byte-idênticos (hash conferido contra o ciclo 3).
+
+Prova visual local (render LOD0 isolado, não é frame de jogo):
+`prova-biblioteca-v5-ciclo4-variantes.png` com o Lucas — fileira de
+variantes da palmeira (yaw/escala/tint por seed) + palmeira
+densificada ao lado da anterior.
 
 ## Ciclo 3 (2027-01-02 madrugada) — estrato do solo
 
@@ -77,7 +108,7 @@ floresta instanciada do Low (Priadus ~246 árvores). Gate do herói:
 | Barburhen | Carvalho retomado pelo musgo | herói | 385.588 | 3.648/1.260/468 | 9,4×7,9×8,7 | `aa74157bde22…` |
 | Priadus | Figueira estranguladora | herói | 418.812 | 3.984/1.346/530 | 11,5×10,5×10,4 | `537615dd71a1…` |
 | Ckesalth | Acácia guarda-sol | herói | 360.336 | 3.116/1.202/398 | 8,8×6,2×8,4 | `1a94d72c9563…` |
-| Arukheea | Palmeira costeira | herói | 292.840 | 1.536/808/304 | 7,5×9,1×7,3 | `c686e00d676a…` |
+| Arukheea | Palmeira costeira | herói | 371.928 | 2.468/1.144/356 | 7,3×9,2×7,5 | `112ceeedebaf…` |
 | CIGKV | Moita de plátano jovem | sub-bosque | 202.508 | 1.448/692/192 | 2,9×1,7×2,6 | `7fb8426099ee…` |
 | Barburhen | Arbusto de musgo fantasma | sub-bosque | 161.644 | 1.094/582/186 | 2,7×1,7×2,7 | `db1de138e471…` |
 | Priadus | Samambaia gigante | sub-bosque | 136.796 | 770/318/92 | 3,7×1,1×3,6 | `16a1dbbfff10…` |
@@ -89,8 +120,9 @@ floresta instanciada do Low (Priadus ~246 árvores). Gate do herói:
 | Ckesalth | Capim seco dourado | solo | 128.008 | 1.048/358/140 | 2,7×0,8×3,0 | `8bd52542f28b…` |
 | Arukheea | Grama de duna costeira | solo | 149.636 | 1.068/476/190 | 3,0×0,7×3,4 | `d1dd949ef3cc…` |
 
-Total da biblioteca: **3.397.056 B** (ciclo 1: 1.799.696 B; ciclo 2:
-+902.712 B de sub-bosque/palmeira; ciclo 3: +694.648 B de solo). É custo de
+Total da biblioteca: **3.476.144 B** (ciclo 1: 1.799.696 B; ciclo 2:
++902.712 B de sub-bosque/palmeira; ciclo 3: +694.648 B de solo;
+ciclo 4: +79.088 B só da palmeira densificada — variantes = 0 B). É custo de
 download do pacote, não de partida: sem `?floraGlb=1` nenhum GLB é
 baixado; a troca da floresta instanciada decide depois, com baseline.
 

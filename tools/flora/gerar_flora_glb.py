@@ -369,9 +369,10 @@ def frond(m, rng, origin, angle, length, lift, width, segs, dry=False,
 
 
 def build_palm(m, rng, spec, lod, sides):
-    # tronco curvo anelado ~7 m, coroa densificada no ciclo 2 (a v2 era a
-    # espécie mais esparsa: 518 tris LOD0): mais frondes, folíolos
-    # separados, saia seca maior e mais cocos — dentro do mesmo gate herói.
+    # tronco curvo anelado ~7 m, coroa densificada nos ciclos 2 e 4 (a v2
+    # era a espécie mais esparsa: 518 tris LOD0; o ciclo 3 mediu 1.536):
+    # mais frondes/folíolos em V, copa assimétrica (lado do vento costeiro
+    # mais longo), saia seca curta e mais cocos — mesmo gate herói.
     pts = []
     for i in range(7):
         t = i / 6
@@ -383,21 +384,26 @@ def build_palm(m, rng, spec, lod, sides):
                  (math.cos(a) * 0.62, 0.02, math.sin(a) * 0.62)], 0.11, 0.05, 4)
     crown = (pts[-1][0], 7.85, pts[-1][2])
     blob(m, crown, (0.44, 0.36, 0.44), spec["seed"] + 5, detail=1 if lod == 0 else 0)
-    for k in range([9, 6, 3][lod]):  # cocos em cacho sob a coroa
-        a = k / 9 * math.tau + rng.uniform(0, 0.6)
+    for k in range([12, 8, 4][lod]):  # cocos em cacho sob a coroa
+        a = k / 12 * math.tau + rng.uniform(0, 0.6)
         rr = 0.30 + 0.16 * (k % 2)
         blob(m, (crown[0] + math.cos(a) * rr, crown[1] - 0.40 - 0.14 * (k % 3),
                  crown[2] + math.sin(a) * rr),
              (0.15, 0.18, 0.15), spec["seed"] + k, detail=0, u_region=BARK_U)
-    fronds = [36, 24, 14][lod]
-    dry_n = [7, 5, 3][lod]
+    fronds = [52, 32, 18][lod]
+    dry_n = [9, 6, 4][lod]
     segs = [6, 5, 4][lod]
-    leaflets = [6, 4, 0][lod]
+    leaflets = [8, 5, 0][lod]
     for f in range(fronds):
         dry = f >= fronds - dry_n
         a = f / fronds * math.tau + rng.uniform(-0.15, 0.15)
-        length = rng.uniform(3.4, 4.3) * (0.38 if dry else 1.0)
-        lift = rng.uniform(0.55, 1.18) if not dry else rng.uniform(-0.72, -0.45)
+        # assimetria costeira determinística: frondes a favor do vento
+        # (cos a > 0) mais longas/altas, contra o vento mais curtas —
+        # copa com direção, nunca leque simétrico de clone.
+        wind = 1.0 + 0.16 * math.cos(a)
+        length = rng.uniform(3.4, 4.3) * wind * (0.38 if dry else 1.0)
+        lift = (rng.uniform(0.55, 1.18) + 0.10 * math.cos(a)) if not dry \
+            else rng.uniform(-0.72, -0.45)
         frond(m, rng, crown, a, length, lift, 0.11 if dry else 0.40, segs,
               dry=dry, leaflet_pairs=0 if dry else leaflets, droop=0.68 if not dry else 0.5)
 
