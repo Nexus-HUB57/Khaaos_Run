@@ -1,4 +1,4 @@
-# Flora GLB — biblioteca por mundo: herói + sub-bosque (ciclo 2)
+# Flora GLB — biblioteca por mundo: herói + sub-bosque + solo (ciclo 3)
 
 Missão Lucas 2027-01-01 21:50 (12 h): aprimorar a flora end to end com
 `.glb`, todas as árvores dos mundos, sem merge (Lucas), sem duplicar a
@@ -6,12 +6,12 @@ fila, estados separados.
 
 ## O que esta fatia entrega
 
-- **Biblioteca**: 1 espécie-herói + 1 espécie de sub-bosque por mundo em
+- **Biblioteca**: 1 espécie-herói + 1 de sub-bosque + 1 de solo por mundo em
   `game-runtime/public/assets/models/flora-*.glb`, cadeia LOD0/1/2 num
   arquivo só (nodes `*_LOD<n>`, cena só com LOD0 — contrato de
   `extractGltfLods`), 1 material PBR alpha-MASK double-sided, atlas
-  embutido (512² herói, 256² sub-bosque: casca | massa foliar | cluster
-  de folhas com alpha), origem no chão, Y-up, metros.
+  embutido (512² herói, 256² sub-bosque/solo: casca | massa foliar |
+  cluster de folhas com alpha), origem no chão, Y-up, metros.
 - **Gerador determinístico** `tools/flora/gerar_flora_glb.py` (Pillow,
   só offline): mesmo código → mesmos bytes; manifesto
   `flora-glb-manifest.json` com tier/bytes/tris/dims/sha256 das 10
@@ -23,6 +23,25 @@ fila, estados separados.
 - **Teste** `flora-glb-biblioteca.test.js`: manifesto × arquivos,
   orçamentos por tier, contrato LOD, origem, flag e ciclo de vida da
   vitrine.
+
+## Ciclo 3 (2027-01-02 madrugada) — estrato do solo
+
+A #787 (ciclos 1+2) foi mergeada pelo Lucas em 2027-01-01 23:48 -03
+(main `a022d91f`, deploy verde, GLBs servidos em gcodegames.top —
+veredito G100 da vitrine ainda pendente). O ciclo 3 fecha o terceiro
+estrato: **1 espécie de solo (0,5–1,0 m) por mundo**, o que o jogador
+vê aos pés e o que denuncia presença de perto no Low. Identidade do
+arquétipo, nunca grama genérica: tufo de capim temperado (lâminas
+arqueadas), tapete de musgo com cogumelos de haste e chapéu, folhagem
+rasteira tropical (folhas largas com folíolos), capim seco dourado com
+espigas de sementes, grama de duna costeira em touceiras. Nomes são
+**proposta da biblioteca, não cânone novo**. Orçamento mais apertado
+(solo é o estrato mais numeroso do plantio futuro), gate no gerador e
+no teste: **solo LOD0 ≤ 1.100 tris, LOD1 ≤ 480, LOD2 ≤ 200, arquivo
+≤ 200 KB** (atlas 256²). Os 10 GLBs dos ciclos 1+2 não mudaram um byte
+(hashes idênticos aos da main — conferido contra o manifesto ao vivo).
+Prova visual local (render LOD0 isolado, não é frame de jogo):
+`prova-biblioteca-v4-ciclo3-solo.png` com o Lucas.
 
 ## Ciclo 2 (2027-01-01 noite) — sub-bosque + palmeira densificada
 
@@ -64,9 +83,14 @@ floresta instanciada do Low (Priadus ~246 árvores). Gate do herói:
 | Priadus | Samambaia gigante | sub-bosque | 136.796 | 770/318/92 | 3,7×1,1×3,6 | `16a1dbbfff10…` |
 | Ckesalth | Arbusto espinhoso seco | sub-bosque | 155.240 | 1.020/628/144 | 2,8×1,5×2,4 | `4085e4c4403f…` |
 | Arukheea | Palmeira-anã costeira | sub-bosque | 157.348 | 1.182/456/198 | 3,0×1,8×2,8 | `1ca77d346841…` |
+| CIGKV | Tufo de capim temperado | solo | 141.496 | 988/440/176 | 2,1×0,7×2,4 | `241b6eedb7aa…` |
+| Barburhen | Tapete de musgo e cogumelos | solo | 121.644 | 1.020/462/192 | 2,1×0,5×2,2 | `473a6e3d15d5…` |
+| Priadus | Folhagem rasteira tropical | solo | 153.864 | 1.040/348/86 | 2,6×1,0×2,6 | `e0ffe6c2a664…` |
+| Ckesalth | Capim seco dourado | solo | 128.008 | 1.048/358/140 | 2,7×0,8×3,0 | `8bd52542f28b…` |
+| Arukheea | Grama de duna costeira | solo | 149.636 | 1.068/476/190 | 3,0×0,7×3,4 | `d1dd949ef3cc…` |
 
-Total da biblioteca: **2.702.408 B** (ciclo 1: 1.799.696 B; delta do
-ciclo 2: +902.712 B, dos quais 813.536 B de sub-bosque). É custo de
+Total da biblioteca: **3.397.056 B** (ciclo 1: 1.799.696 B; ciclo 2:
++902.712 B de sub-bosque/palmeira; ciclo 3: +694.648 B de solo). É custo de
 download do pacote, não de partida: sem `?floraGlb=1` nenhum GLB é
 baixado; a troca da floresta instanciada decide depois, com baseline.
 
@@ -83,9 +107,9 @@ frame de jogo): `prova-biblioteca-v3-ciclo2.png` com o Lucas.
   a troca exige veredito visual do Lucas na vitrine + baseline de
   presença/frametime (`Docs/Flora_Presenca_Ciclo.md`) antes.
 - Não aumenta presença/densidade **no jogo** (decisão e orçamento do
-  ciclo de presença): o sub-bosque existe na biblioteca e na vitrine,
-  ainda não é plantado na partida. Não mede FPS de telefone (veredito
-  G100 do Lucas).
+  ciclo de presença): sub-bosque e solo existem na biblioteca e na
+  vitrine, ainda não são plantados na partida. Não mede FPS de
+  telefone (veredito G100 do Lucas).
 - Limites honestos: copa/arbusto ainda é card com alpha (não folha
   individual), atlas 256² do sub-bosque é compromisso de bytes (folha
   mais grossa de perto), coroa da palmeira densificou mas segue card/

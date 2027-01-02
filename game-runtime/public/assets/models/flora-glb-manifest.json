@@ -15,6 +15,14 @@
     ],
     "bytes": 220000
   },
+  "ground_budgets": {
+    "tris": [
+      1100,
+      480,
+      200
+    ],
+    "bytes": 200000
+  },
   "species": [
     {
       "file": "flora-cigkv-platano.glb",
@@ -195,6 +203,96 @@
         2.75
       ],
       "sha256": "1ca77d346841afa3a6e9682abe161db257463c685aba90b0681664ba696306c3"
+    },
+    {
+      "file": "flora-cigkv-capim.glb",
+      "world": "CIGKV",
+      "tier": "ground",
+      "species": "Tufo de capim temperado",
+      "bytes": 141496,
+      "tris": [
+        988,
+        440,
+        176
+      ],
+      "dims_m": [
+        2.11,
+        0.66,
+        2.35
+      ],
+      "sha256": "241b6eedb7aaac043cf3d03951be595c3ef2be9428a6d85e23fac46a1f3a3c2e"
+    },
+    {
+      "file": "flora-barburhen-musgo-solo.glb",
+      "world": "Barburhen",
+      "tier": "ground",
+      "species": "Tapete de musgo e cogumelos",
+      "bytes": 121644,
+      "tris": [
+        1020,
+        462,
+        192
+      ],
+      "dims_m": [
+        2.08,
+        0.53,
+        2.2
+      ],
+      "sha256": "473a6e3d15d5cdf273b1211b96fd1642cb6ed24e928e243f6054c90ab5f0d48d"
+    },
+    {
+      "file": "flora-priadus-folhagem-solo.glb",
+      "world": "Priadus",
+      "tier": "ground",
+      "species": "Folhagem rasteira tropical",
+      "bytes": 153864,
+      "tris": [
+        1040,
+        348,
+        86
+      ],
+      "dims_m": [
+        2.58,
+        0.98,
+        2.55
+      ],
+      "sha256": "e0ffe6c2a66493e7f60a3ee3c13acd6071c118111c3c3e5d459c6dcb064df5ac"
+    },
+    {
+      "file": "flora-ckesalth-capim-seco.glb",
+      "world": "Ckesalth",
+      "tier": "ground",
+      "species": "Capim seco dourado",
+      "bytes": 128008,
+      "tris": [
+        1048,
+        358,
+        140
+      ],
+      "dims_m": [
+        2.65,
+        0.78,
+        2.95
+      ],
+      "sha256": "8bd52542f28b27c7c3f5af5b2f2e24675251395d678f09ccb48c60045ac6b222"
+    },
+    {
+      "file": "flora-arukheea-grama-duna.glb",
+      "world": "Arukheea",
+      "tier": "ground",
+      "species": "Grama de duna costeira",
+      "bytes": 149636,
+      "tris": [
+        1068,
+        476,
+        190
+      ],
+      "dims_m": [
+        2.98,
+        0.67,
+        3.41
+      ],
+      "sha256": "d1dd949ef3cccd8322fdac5197eec6233f69fd7f7217127ea66c75c8f15ff96b"
     }
   ]
 }

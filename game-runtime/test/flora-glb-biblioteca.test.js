@@ -22,9 +22,9 @@ function parseGlb(buf) {
   return JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8'));
 }
 
-test('manifesto cobre os cinco mundos, um herói + um sub-bosque por mundo', () => {
-  assert.equal(manifest.species.length, 10);
-  for (const tier of ['hero', 'understory']) {
+test('manifesto cobre os cinco mundos, herói + sub-bosque + solo por mundo', () => {
+  assert.equal(manifest.species.length, 15);
+  for (const tier of ['hero', 'understory', 'ground']) {
     assert.deepEqual(
       manifest.species.filter((s) => s.tier === tier).map((s) => s.world).sort(),
       ['Arukheea', 'Barburhen', 'CIGKV', 'Ckesalth', 'Priadus'], tier);
@@ -34,6 +34,9 @@ test('manifesto cobre os cinco mundos, um herói + um sub-bosque por mundo', () 
   assert.deepEqual(manifest.understory_budgets,
     { tris: [1800, 700, 260], bytes: 220000 });
   assert.deepEqual(manifest.budgets, { tris: [4500, 1600, 550], bytes: 500000 });
+  // Solo é o estrato mais numeroso do plantio futuro: teto mais apertado.
+  assert.deepEqual(manifest.ground_budgets,
+    { tris: [1100, 480, 200], bytes: 200000 });
 });
 
 for (const entry of manifest.species) {
@@ -43,7 +46,8 @@ for (const entry of manifest.species) {
     const buf = readFileSync(file);
     assert.equal(buf.length, entry.bytes, 'bytes do manifesto');
     const budget = entry.tier === 'understory'
-      ? manifest.understory_budgets : manifest.budgets;
+      ? manifest.understory_budgets
+      : entry.tier === 'ground' ? manifest.ground_budgets : manifest.budgets;
     assert.ok(buf.length <= budget.bytes, 'teto de bytes do tier');
     assert.equal(createHash('sha256').update(buf).digest('hex'), entry.sha256,
       'sha256 do manifesto (regenerar exige atualizar o manifesto)');
@@ -71,6 +75,9 @@ for (const entry of manifest.species) {
     if (entry.tier === 'understory') {
       assert.ok(posAcc.max[1] > 0.8 && posAcc.max[1] < 3.2,
         `sub-bosque 1–2 m, altura=${posAcc.max[1]}`);
+    } else if (entry.tier === 'ground') {
+      assert.ok(posAcc.max[1] > 0.3 && posAcc.max[1] < 1.3,
+        `solo aos pés do jogador, altura=${posAcc.max[1]}`);
     } else {
       assert.ok(posAcc.max[1] > 5, 'porte adulto, não arbusto de jardim');
     }
@@ -91,27 +98,31 @@ test('vitrine ?floraGlb=1: flag exata, espécies e fileira determinística', asy
   assert.equal(mod.floraGlbFlagEnabled('?floraGlb=0'), false);
   assert.equal(mod.floraGlbFlagEnabled(''), false);
   assert.equal(mod.floraGlbFlagEnabled(null), false);
-  assert.equal(mod.FLORA_GLB_SPECIES.length, 10);
+  assert.equal(mod.FLORA_GLB_SPECIES.length, 15);
   // vitrine espelha o manifesto: mesmos arquivos, mundos e tiers
   assert.deepEqual(
     mod.FLORA_GLB_SPECIES.map((s) => `${s.model}.glb`).sort(),
     manifest.species.map((s) => s.file).sort());
   const poses = mod.floraGlbRowPoses({ x: 120, z: -40 }, 'Priadus');
-  assert.equal(poses.length, 10, '5 pares herói+sub-bosque');
-  // par do mundo atual no centro da fileira (herói e seu sub-bosque)
-  assert.equal(poses[4].world, 'Priadus');
-  assert.equal(poses[4].tier, 'hero');
-  assert.equal(poses[5].world, 'Priadus');
-  assert.equal(poses[5].tier, 'understory');
+  assert.equal(poses.length, 15, '5 trios herói+sub-bosque+solo');
+  // trio do mundo atual no centro da fileira
+  assert.equal(poses[6].world, 'Priadus');
+  assert.equal(poses[6].tier, 'hero');
+  assert.equal(poses[7].world, 'Priadus');
+  assert.equal(poses[7].tier, 'understory');
+  assert.equal(poses[8].world, 'Priadus');
+  assert.equal(poses[8].tier, 'ground');
   // heróis vizinhos a 8 m; sub-bosque perto do seu herói (par legível)
   const heroes = poses.filter((p) => p.tier === 'hero');
   for (let i = 1; i < heroes.length; i++) {
     const d = Math.hypot(heroes[i].x - heroes[i - 1].x, heroes[i].z - heroes[i - 1].z);
     assert.ok(Math.abs(d - 8) < 1e-6, `heróis vizinhos a ${d} m`);
   }
-  for (let i = 0; i < poses.length; i += 2) {
+  for (let i = 0; i < poses.length; i += 3) {
     const d = Math.hypot(poses[i + 1].x - poses[i].x, poses[i + 1].z - poses[i].z);
-    assert.ok(d > 2 && d < 4, `par a ${d} m`);
+    assert.ok(d > 2 && d < 4, `sub-bosque a ${d} m do herói`);
+    const g = Math.hypot(poses[i + 2].x - poses[i].x, poses[i + 2].z - poses[i].z);
+    assert.ok(g > 2 && g < 4, `solo a ${g} m do herói`);
   }
 });
 
@@ -129,7 +140,7 @@ test('vitrine monta LODs injetados e dispose remove da cena', async () => {
   });
   await handle.ready;
   assert.equal(handle.status, 'ready');
-  assert.equal(handle.group.children.length, 10, 'dez espécies na fileira');
+  assert.equal(handle.group.children.length, 15, 'quinze espécies na fileira');
   for (const lod of handle.group.children) {
     assert.equal(lod.levels.length, 3, 'cadeia LOD 0/1/2 montada');
   }
