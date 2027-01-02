@@ -68,6 +68,7 @@ import { buildExtractionDrone } from './extractionDrone3d.js'; // drone militar 
 import { buildExtractionApache, APACHE_VISUAL } from './extractionApache3d.js'; // Apache de resgate de Arukheea (Lucas 2026-12-26)
 import { loadGltfModel, cloneModel, APACHE_MODEL, APACHE_TARGET_LENGTH, preloadOssadaGlbs } from './assets3d.js'; // GLB forjado do Apache (Forge #32) + preload ossadas EVA
 import { mascotPastorFlagEnabled, createPastorPreview, PASTOR_PREVIEW_WORLD } from './mascotPastorPreview3d.js'; // Pastor N1: preview estática atrás de ?mascotPastor=1 (Barburhen)
+import { floraGlbFlagEnabled, createFloraGlbPreview } from './floraGlbPreview3d.js'; // Flora GLB v2: vitrine das 5 espécies atrás de ?floraGlb=1
 import { krFlagMaterial } from './krLogoFlag3d.js'; // bandeira KR oficial (#575) no pátio de extração // extração por drones: pose pura do canal // arrasto-disparo — arrastar p/ olhar não vira rajada (desktop)
 import { createPostureButton, postureInput, weaponSlotForTap, interactPromptText, POSTURE_LABEL } from './touchControls3d.js'; // comandos mobile estilo FreeFire
 import { populateBootSelectors, bindBootEntry, showBootError, setBootStatus } from './boot3d.js'; // boot vivo: seletores/botões antes do mundo (2026-12-15)
@@ -121,6 +122,10 @@ export class Game3D {
     // (e só Barburhen, no initWorld); sem flag, nenhum GLB é baixado.
     this.mascotPastorPreviewEnabled = mascotPastorFlagEnabled(location.search);
     this.mascotPastorPreview = null;
+    // Flora GLB v2: vitrine julgável só com ?floraGlb=1 (qualquer mundo);
+    // sem flag, nenhum GLB de flora é baixado.
+    this.floraGlbPreviewEnabled = floraGlbFlagEnabled(location.search);
+    this.floraGlbPreview = null;
     // Fase 56 — avatar GLB real no corpo do herói (?avatar=<id> da biblioteca).
     // Contrato do pipeline: QUALQUER falha de carga mantém o corpo procedural.
     this.avatarOverrideId = avatarById(urlParams.get('avatar') ?? '')?.id ?? null;
@@ -673,6 +678,14 @@ export class Game3D {
         scene, spawn: this.scenario.playerSpawn, worldId: this.scenario.id,
       });
       window.addEventListener('pagehide', () => this.mascotPastorPreview?.dispose(), { once: true });
+    }
+    // Flora GLB atrás de flag: fileira das 5 espécies perto do spawn p/
+    // julgamento no G100 antes de trocar a floresta procedural.
+    if (this.floraGlbPreviewEnabled) {
+      this.floraGlbPreview = createFloraGlbPreview({
+        scene, spawn: this.scenario.playerSpawn, worldId: this.scenario.id,
+      });
+      window.addEventListener('pagehide', () => this.floraGlbPreview?.dispose(), { once: true });
     }
     // Fase 17 — FX das sobrevivências do mundo (tsunami/lava/gravidade/ácido):
     // consome os eventos da sim/servidor e materializa a regra de dano por altura.

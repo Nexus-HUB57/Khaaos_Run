@@ -83,7 +83,15 @@ export const HIGGINS_RAMP_MAX_RAD = 98 * Math.PI / 180;
 export const PASTOR_N1_MODELS = Object.freeze([
   'mascot-pastor-n1-lod0', 'mascot-pastor-n1-lod1', 'mascot-pastor-n1-lod2',
 ]);
-const GLB_MODELS = new Set(['barrel', 'tank', 'hummer', ...OSSADA_MODELS, ...PASTOR_N1_MODELS, APACHE_MODEL, HIGGINS_MODEL]);
+// Flora GLB (biblioteca v2, missão 2027-01-01): 1 árvore-herói por mundo,
+// cadeia LOD0/1/2 num .glb só (nodes *_LOD<n>). SÓ é baixada atrás da flag
+// ?floraGlb=1 (floraGlbPreview3d) até o veredito do Lucas liberar a troca
+// da floresta instanciada. Receipt: Docs/Flora_GLB_Biblioteca.md.
+export const FLORA_GLB_MODELS = Object.freeze([
+  'flora-cigkv-platano', 'flora-barburhen-carvalho', 'flora-priadus-figueira',
+  'flora-ckesalth-acacia', 'flora-arukheea-palmeira',
+]);
+const GLB_MODELS = new Set(['barrel', 'tank', 'hummer', ...OSSADA_MODELS, ...PASTOR_N1_MODELS, ...FLORA_GLB_MODELS, APACHE_MODEL, HIGGINS_MODEL]);
 
 function modelUrls(name) {
   const base = `${baseUrl()}assets/models/${name}`;
