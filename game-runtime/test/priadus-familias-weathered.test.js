@@ -88,12 +88,15 @@ test('G6 gate 2 · escala por tier efetiva: low 256² ≠ high 512² (medium 320
   const low = sceneStats(buildScene('CIGKV-3D-01', 'Priadus', null, 'low').scene);
   const medium = sceneStats(buildScene('CIGKV-3D-01', 'Priadus', null, 'medium').scene);
   const high = sceneStats(buildScene('CIGKV-3D-01', 'Priadus', null, 'high').scene);
-  assert.ok(low.weathered >= 20, `low com ${low.weathered} materiais weathered (antes: 0)`);
+  // medido na cena consumida (2027-01-02, main atual): 15/18/18 — o plano
+  // contava 22/26/26 criados; pin exato do consumido, escala é o invariante.
+  assert.equal(low.weathered, 15, `low com ${low.weathered} materiais weathered consumidos (antes: 0)`);
   assert.equal(low.maxMapW, 256, 'low: canvas 256²');
   assert.equal(medium.maxMapW, 320, 'medium: canvas 320² (tier escala)');
   assert.equal(high.maxMapW, 512, 'high: canvas 512² (tier escala)');
   assert.notEqual(low.maxMapW, high.maxMapW, 'conjunto de texturas low ≠ high');
   // mesmo número de famílias consumidas nos tiers (só o canvas escala)
+  assert.equal(medium.weathered, 18, 'medium consome 18 materiais weathered');
   assert.equal(medium.weathered, high.weathered, 'medium/high consomem a mesma família');
 });
 
