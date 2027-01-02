@@ -47,9 +47,63 @@ export const LIVE_ACTION_SCENES = {
     durationMs: 15000,
     skipAfterMs: 15000,
   },
-  Barburhen: { worldId: 'Barburhen', enabled: false, title: 'BARBURHEN', subtitle: 'The ghost town is listening.', videoSrc: 'assets/video/barburhen-entry-live-action.mp4', posterSrc: 'assets/video/barburhen-entry-poster.jpg', videoApproved: false, voiceSrc: 'assets/voices/marshal-official-en.mp3', durationMs: 9000, skipAfterMs: 2000 },
-  Priadus: { worldId: 'Priadus', enabled: false, title: 'PRIADUS', subtitle: 'The forest remembers every name.', videoSrc: 'assets/video/priadus-entry-live-action.mp4', posterSrc: 'assets/video/priadus-entry-poster.jpg', videoApproved: false, voiceSrc: 'assets/voices/ambassador-uryan-horks-official-en.mp3', durationMs: 9000, skipAfterMs: 2000 },
-  Ckesalth: { worldId: 'Ckesalth', enabled: false, title: 'CKESALTH', subtitle: 'The desert keeps what it takes.', videoSrc: 'assets/video/ckesalth-entry-live-action.mp4', posterSrc: 'assets/video/ckesalth-entry-poster.jpg', videoApproved: false, voiceSrc: 'assets/voices/marshal-official-en.mp3', durationMs: 9000, skipAfterMs: 2000 },
+  // Barburhen 15 s: filme Zu existente (montagem 2026-12-28) aplicado
+  // por ordem de Lucas 2027-01-02 ATRÁS de flag de preview
+  // (?liveaction=preview): enabled/videoApproved seguem falsos até o
+  // veredito dele no G100 — masters 720p abaixo do portão Full HD,
+  // sem upscale, exceção de Arukheea não estendida. Renditions Rota D
+  // (960x540/540x960/640x360, loudnorm -16 LUFS medido, faststart).
+  Barburhen: {
+    worldId: 'Barburhen', enabled: false, preview: true, title: 'BARBURHEN',
+    subtitle: 'The ghost town is listening.',
+    videoSrc: 'assets/video/barburhen-entry-live-action.mp4',
+    posterSrc: 'assets/video/barburhen-entry-poster.jpg',
+    videoApproved: false, voiceSrc: 'assets/voices/marshal-official-en.mp3',
+    durationMs: 15000, skipAfterMs: 2000, audioInVideo: true,
+    renditions: {
+      landscape: 'assets/video/barburhen-entry-live-action.mp4',
+      portrait: 'assets/video/barburhen-entry-live-action-portrait.mp4',
+      low: 'assets/video/barburhen-entry-live-action-low.mp4',
+    },
+  },
+  // Priadus 15 s: filme Zu existente (montagem 2026-12-28) aplicado
+  // por ordem de Lucas 2027-01-02 ATRÁS de flag de preview
+  // (?liveaction=preview): enabled/videoApproved seguem falsos até o
+  // veredito dele no G100 — masters 720p abaixo do portão Full HD,
+  // sem upscale, exceção de Arukheea não estendida. Renditions Rota D
+  // (960x540/540x960/640x360, loudnorm -16 LUFS medido, faststart).
+  Priadus: {
+    worldId: 'Priadus', enabled: false, preview: true, title: 'PRIADUS',
+    subtitle: 'The forest remembers every name.',
+    videoSrc: 'assets/video/priadus-entry-live-action.mp4',
+    posterSrc: 'assets/video/priadus-entry-poster.jpg',
+    videoApproved: false, voiceSrc: 'assets/voices/ambassador-uryan-horks-official-en.mp3',
+    durationMs: 15000, skipAfterMs: 2000, audioInVideo: true,
+    renditions: {
+      landscape: 'assets/video/priadus-entry-live-action.mp4',
+      portrait: 'assets/video/priadus-entry-live-action-portrait.mp4',
+      low: 'assets/video/priadus-entry-live-action-low.mp4',
+    },
+  },
+  // Ckesalth 15 s: filme Zu existente (montagem 2026-12-28) aplicado
+  // por ordem de Lucas 2027-01-02 ATRÁS de flag de preview
+  // (?liveaction=preview): enabled/videoApproved seguem falsos até o
+  // veredito dele no G100 — masters 720p abaixo do portão Full HD,
+  // sem upscale, exceção de Arukheea não estendida. Renditions Rota D
+  // (960x540/540x960/640x360, loudnorm -16 LUFS medido, faststart).
+  Ckesalth: {
+    worldId: 'Ckesalth', enabled: false, preview: true, title: 'CKESALTH',
+    subtitle: 'The desert keeps what it takes.',
+    videoSrc: 'assets/video/ckesalth-entry-live-action.mp4',
+    posterSrc: 'assets/video/ckesalth-entry-poster.jpg',
+    videoApproved: false, voiceSrc: 'assets/voices/marshal-official-en.mp3',
+    durationMs: 15000, skipAfterMs: 2000, audioInVideo: true,
+    renditions: {
+      landscape: 'assets/video/ckesalth-entry-live-action.mp4',
+      portrait: 'assets/video/ckesalth-entry-live-action-portrait.mp4',
+      low: 'assets/video/ckesalth-entry-live-action-low.mp4',
+    },
+  },
   // Arukheea 15 s: master aprovado por Lucas em 2026-12-27
   // ("Extraordinário", paisagem favorita pelo close do Apache;
   // retrato v2 corrigido). Renditions codificadas sem upscale do
@@ -95,6 +149,24 @@ export const LIVE_ACTION_PIPELINE = Object.freeze({
   // Legendas pt-BR alinhadas aos beats canônicos (zuLanding.js);
   // o arquivo .vtt servido carrega as mesmas cues.
   captions: Object.freeze({
+    Barburhen: Object.freeze([
+      Object.freeze({ fromMs: 500, toMs: 4000, text: '[war cries, acid rain on the train]' }),
+      Object.freeze({ fromMs: 4500, toMs: 7500, text: '[brakes, sparks — the Zu]' }),
+      Object.freeze({ fromMs: 8000, toMs: 11000, text: 'Go Go Go... Run!' }),
+      Object.freeze({ fromMs: 11500, toMs: 15000, text: 'Welcome to Barburhen.' }),
+    ]),
+    Priadus: Object.freeze([
+      Object.freeze({ fromMs: 500, toMs: 4000, text: '[war cries, fog in the jungle]' }),
+      Object.freeze({ fromMs: 4500, toMs: 7500, text: '[gas leaking — masks on!]' }),
+      Object.freeze({ fromMs: 8000, toMs: 11000, text: 'Go Go Go... Run!' }),
+      Object.freeze({ fromMs: 11500, toMs: 15000, text: 'Welcome to Priadus.' }),
+    ]),
+    Ckesalth: Object.freeze([
+      Object.freeze({ fromMs: 500, toMs: 4000, text: '[war cries, convoy in the desert]' }),
+      Object.freeze({ fromMs: 4500, toMs: 7500, text: '[explosion — the Zu]' }),
+      Object.freeze({ fromMs: 8000, toMs: 11000, text: 'Go Go Go... Run!' }),
+      Object.freeze({ fromMs: 11500, toMs: 15000, text: 'Welcome to Ckesalth.' }),
+    ]),
     Arukheea: Object.freeze([
       Object.freeze({ fromMs: 3000, toMs: 5000, text: '[gritos de guerra entre os barcos]' }),
       Object.freeze({ fromMs: 7000, toMs: 9000, text: '[colisão no recife — explosão]' }),
@@ -155,16 +227,28 @@ export function liveActionSceneFor(scenarioId) {
 // Lucas decide — a constante mora aqui para virar decisão de um lugar só).
 export function liveActionSkipAfterMs(scene, seenCount) {
   if (!scene) return 0;
+  if (scene.preview) return scene.skipAfterMs;
   return seenCount > 0 ? scene.skipAfterMs : scene.durationMs;
+}
+
+export function isLiveActionPreview({ scenarioId, search = '' } = {}) {
+  const scene = liveActionSceneFor(scenarioId);
+  if (!scene?.preview || scene.enabled) return false;
+  try {
+    return new URLSearchParams(search).get('liveaction') === 'preview';
+  } catch { return false; }
 }
 
 export function shouldShowLiveAction({ scenarioId, search = '' } = {}) {
   const scene = liveActionSceneFor(scenarioId);
-  if (!scene?.enabled) return false;
+  if (!scene) return false;
   try {
     if (new URLSearchParams(search).get('liveaction') === 'off') return false;
   } catch { /* search inválida não bloqueia a cena */ }
-  return true;
+  if (scene.enabled) return true;
+  // Preview de prova (Lucas julga no G100): só com a flag explícita;
+  // sem flag a entrada atual segue intacta (controle negativo).
+  return isLiveActionPreview({ scenarioId, search });
 }
 
 function readSeen(storage) {
@@ -178,7 +262,7 @@ const STYLE = `
 .kr-live-action .kr-la-bars.top{top:0}.kr-live-action .kr-la-bars.bottom{bottom:0}
 .kr-live-action h1{position:relative;margin:0;font-size:clamp(40px,11vw,96px);letter-spacing:.18em;text-shadow:0 0 24px rgba(64,196,255,.85),0 2px 0 #000}
 .kr-live-action p{position:relative;margin:0;font-size:clamp(15px,4vw,22px);color:#bfe9ff;text-shadow:0 1px 0 #000}
-.kr-live-action .kr-la-skip{position:relative;margin-top:10px;min-height:48px;padding:10px 22px;border:1px solid rgba(140,220,255,.7);border-radius:999px;background:rgba(4,18,30,.72);color:#eaf6ff;font-size:16px}
+.kr-live-action .kr-la-skip{position:absolute;right:14px;bottom:12px;min-height:44px;padding:8px 6px;border:0;background:transparent;color:rgba(234,246,255,.92);font-size:13px;letter-spacing:.14em;text-shadow:0 1px 3px #000}
 .kr-live-action .kr-la-skip[hidden]{display:none}
 .kr-live-action .kr-la-caption{position:relative;margin:0;max-width:min(92vw,720px);padding:6px 14px;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font-size:clamp(16px,4.4vw,24px);font-weight:600;text-shadow:0 1px 0 #000}
 .kr-live-action .kr-la-caption[hidden]{display:none}
@@ -216,7 +300,9 @@ export function showLiveActionEntry({
   root.id = 'krLiveAction';
   root.className = 'kr-live-action';
   root.dataset.world = scene.worldId;
-  root.dataset.mode = scene.videoApproved ? 'video' : 'fallback-voice';
+  const preview = isLiveActionPreview({ scenarioId, search: location?.search ?? '' });
+  root.dataset.preview = preview ? '1' : '0';
+  root.dataset.mode = (scene.videoApproved || preview) ? 'video' : 'fallback-voice';
 
   const view = viewport ?? {
     width: doc.defaultView?.innerWidth ?? globalThis.innerWidth ?? 0,
@@ -242,9 +328,30 @@ export function showLiveActionEntry({
     root.dataset.mode = 'fallback-voice';
     if (video) video.hidden = true;
     playVoice();
+    armClock();
+  };
+  // Relógio da cena só arma quando o filme realmente toca (igual à
+  // abertura da plataforma): som bloqueado segura o quadro inicial e
+  // o primeiro toque toca do início com som — sem relay, sem perder
+  // a primeira fala, sem mensagem de som.
+  let clockArmed = false;
+  let skipEl = null;
+  let closeFn = () => {};
+  let endTimer = null;
+  let skipTimer = null;
+  let closed = false;
+  const armClock = () => {
+    if (clockArmed || closed) return;
+    clockArmed = true;
+    root.dataset.clock = 'armed';
+    const skipAfter = liveActionSkipAfterMs(scene, seenCount);
+    if (skipAfter < scene.durationMs) {
+      skipTimer = setTimeoutFn(() => { if (skipEl) skipEl.hidden = false; }, skipAfter);
+    }
+    endTimer = setTimeoutFn(() => closeFn(), scene.durationMs);
   };
 
-  if (scene.videoApproved) {
+  if (scene.videoApproved || preview) {
     video = doc.createElement('video');
     video.src = rendition.src;
     video.poster = scene.posterSrc;
@@ -309,16 +416,17 @@ export function showLiveActionEntry({
       }).catch(() => { root.dataset.cache = 'indisponivel'; });
     }
 
+    video.addEventListener?.('playing', armClock);
     const playResult = video.play?.();
     if (playResult?.catch) {
       playResult.catch(() => {
         if (scene.audioInVideo && !video.muted) {
-          video.muted = true;
-          playVoice();
-          video.play?.()?.catch?.(() => fallbackVoice());
+          // Segura no quadro inicial: primeiro toque toca com som.
+          try { video.pause?.(); video.currentTime = 0; } catch { /* poster segura */ }
+          root.dataset.awaitingTap = '1';
         } else fallbackVoice();
       });
-    }
+    } else if (!scene.audioInVideo) armClock();
     if (!scene.audioInVideo) playVoice();
   } else {
     playVoice();
@@ -327,10 +435,11 @@ export function showLiveActionEntry({
   // Fullscreen sem barras pretas (Lucas, 2026-12-30): o vídeo cobre a
   // tela inteira em retrato e paisagem; nada de letterbox por cima.
   const title = doc.createElement('h1');
-  title.textContent = scene.title;
+  title.textContent = preview ? '' : scene.title;
+  title.hidden = preview;
   root.appendChild(title);
   const subtitle = doc.createElement('p');
-  subtitle.textContent = scene.subtitle;
+  subtitle.textContent = preview ? `${scene.title} — PREVIEW` : scene.subtitle;
   root.appendChild(subtitle);
   const caption = doc.createElement('p');
   caption.className = 'kr-la-caption';
@@ -346,14 +455,12 @@ export function showLiveActionEntry({
   const skip = doc.createElement('button');
   skip.type = 'button';
   skip.className = 'kr-la-skip';
-  skip.textContent = 'PULAR ▸';
+  skip.textContent = 'SKIP';
   skip.hidden = true;
+  skipEl = skip;
   root.appendChild(skip);
   doc.body.appendChild(root);
 
-  let closed = false;
-  let endTimer = null;
-  let skipTimer = null;
   const close = () => {
     if (closed) return;
     closed = true;
@@ -362,7 +469,7 @@ export function showLiveActionEntry({
     if (stallTimer) clearTimeoutFn(stallTimer);
     try { voice?.pause?.(); } catch { /* best-effort */ }
     try { video?.pause?.(); } catch { /* best-effort */ }
-    if (scene.videoApproved && rendition.tier === 'boa' && cachesLike?.open && fetchFn && rendition.src) {
+    if ((scene.videoApproved || preview) && rendition.tier === 'boa' && cachesLike?.open && fetchFn && rendition.src) {
       // Grava pra próxima entrada ser instantânea; purga versões
       // antigas do cache. Best-effort total, fora do caminho do ring.
       cachesLike.open(LIVE_ACTION_PIPELINE.cacheName).then(async (cache) => {
@@ -377,22 +484,29 @@ export function showLiveActionEntry({
     root.remove?.();
     try { onDone?.(); } catch { /* handover best-effort */ }
     try {
+      if (preview) throw new Error('preview nao queima seen');
       const next = readSeen(storage);
       next[scene.worldId] = (Number(next[scene.worldId] ?? 0) || 0) + 1;
       storage?.setItem(LIVE_ACTION_SEEN_KEY, JSON.stringify(next));
     } catch { /* storage cheio/indisponível não bloqueia o jogo */ }
   };
 
-  const skipAfter = liveActionSkipAfterMs(scene, seenCount);
-  if (skipAfter < scene.durationMs) {
-    skipTimer = setTimeoutFn(() => { skip.hidden = false; }, skipAfter);
-  }
+  closeFn = close;
   skip.addEventListener?.('click', close);
-  root.addEventListener?.('click', () => { if (!skip.hidden) close(); });
+  root.addEventListener?.('click', () => {
+    if (root.dataset.awaitingTap === '1' && video) {
+      root.dataset.awaitingTap = '0';
+      video.muted = false;
+      const r = video.play?.();
+      if (r?.catch) r.catch(() => fallbackVoice()); else armClock();
+      return;
+    }
+    if (!skip.hidden) close();
+  });
   root.addEventListener?.('keydown', (event) => {
     if (!skip.hidden && ['Escape', 'Enter', ' '].includes(event?.key)) close();
   });
-  endTimer = setTimeoutFn(close, scene.durationMs);
+  if (!video) armClock();
 
   return { scene, seenCount, close, root, rendition };
 }
