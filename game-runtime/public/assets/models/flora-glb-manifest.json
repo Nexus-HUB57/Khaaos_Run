@@ -1,0 +1,97 @@
+{
+  "budgets": {
+    "tris": [
+      4500,
+      1600,
+      550
+    ],
+    "bytes": 500000
+  },
+  "species": [
+    {
+      "file": "flora-cigkv-platano.glb",
+      "world": "CIGKV",
+      "species": "Plátano de guerra",
+      "bytes": 431284,
+      "tris": [
+        3652,
+        1436,
+        482
+      ],
+      "dims_m": [
+        6.5,
+        8.42,
+        7.35
+      ],
+      "sha256": "26e78dc491502e5454cf8358ce8ee8d5282d4537c242607a089b47030e8ba471"
+    },
+    {
+      "file": "flora-barburhen-carvalho.glb",
+      "world": "Barburhen",
+      "species": "Carvalho retomado pelo musgo",
+      "bytes": 385576,
+      "tris": [
+        3648,
+        1260,
+        468
+      ],
+      "dims_m": [
+        9.42,
+        7.93,
+        8.71
+      ],
+      "sha256": "c031c9721f2e8cc38463ed9c46c6a20972959cb06282c54429f9383dc1017d13"
+    },
+    {
+      "file": "flora-priadus-figueira.glb",
+      "world": "Priadus",
+      "species": "Figueira estranguladora",
+      "bytes": 418796,
+      "tris": [
+        3984,
+        1346,
+        530
+      ],
+      "dims_m": [
+        11.47,
+        10.52,
+        10.37
+      ],
+      "sha256": "50c069c75089401ecbc079b04ae28a9e2c55320e228667a927c2af57ce79c203"
+    },
+    {
+      "file": "flora-ckesalth-acacia.glb",
+      "world": "Ckesalth",
+      "species": "Acácia guarda-sol",
+      "bytes": 360320,
+      "tris": [
+        3116,
+        1202,
+        398
+      ],
+      "dims_m": [
+        8.8,
+        6.24,
+        8.4
+      ],
+      "sha256": "d5f6c5312f155e7ee02ff1b419979eaa6682728daa8da11565d5461e72390f73"
+    },
+    {
+      "file": "flora-arukheea-palmeira.glb",
+      "world": "Arukheea",
+      "species": "Palmeira costeira",
+      "bytes": 203720,
+      "tris": [
+        518,
+        332,
+        272
+      ],
+      "dims_m": [
+        6.43,
+        8.42,
+        6.44
+      ],
+      "sha256": "e2d35bc1f6a444a49e00d5d17e62966e9229bcf21ceabf299b5324967f75ea22"
+    }
+  ]
+}
