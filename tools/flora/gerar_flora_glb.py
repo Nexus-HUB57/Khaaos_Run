@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Biblioteca GLB de flora do Khaaos Run — gerador determinístico (offline).
 
-Uma árvore-herói + uma espécie de sub-bosque por mundo (ciclo 2,
-2027-01-01: camada de presença que faltava — veredito G100 "sem presença
-da flora respectiva"; nomes do sub-bosque são proposta da biblioteca, não
-cânone novo), cadeia LOD0/LOD1/LOD2 num único .glb por
+Uma árvore-herói + uma espécie de sub-bosque + uma de solo por mundo
+(ciclo 2, 2027-01-01: camada de presença que faltava — veredito G100
+"sem presença da flora respectiva"; ciclo 3, 2027-01-02: estrato do
+solo, o que o jogador vê aos pés; nomes de sub-bosque/solo são proposta
+da biblioteca, não cânone novo), cadeia LOD0/LOD1/LOD2 num único .glb por
 espécie (nodes `<nome>_LOD<n>`, fora da cena os LOD1+ — mesmo contrato de
 `extractGltfLods` em assets3d.js), 1 material PBR alpha-MASK double-sided,
 atlas embutido (512² herói, 256² sub-bosque: casca | massa foliar sólida |
@@ -12,7 +13,9 @@ cluster de folhas com alpha). Origem no chão (y=0, centro da base), Y-up, 1 uni
 
 Orçamentos (gate, não meta): herói LOD0 ≤ 4.500 tris, LOD1 ≤ 1.600,
 LOD2 ≤ 550, arquivo ≤ 500 KB; sub-bosque (plantado em maior número quando
-a troca vier) LOD0 ≤ 1.800, LOD1 ≤ 700, LOD2 ≤ 260, arquivo ≤ 220 KB — a
+a troca vier) LOD0 ≤ 1.800, LOD1 ≤ 700, LOD2 ≤ 260, arquivo ≤ 220 KB;
+solo (o estrato mais numeroso do plantio futuro) LOD0 ≤ 1.100,
+LOD1 ≤ 480, LOD2 ≤ 200, arquivo ≤ 200 KB — a
 floresta é instanciada (Priadus Low ~246 árvores);
 herói de 10–19 mil tris / 2,2 MB (biblioteca v1) não cabe no Low.
 
@@ -491,6 +494,121 @@ def build_understory(spec, lod):
                rng.uniform(0.45, 0.95), width=0.07)
     return _ground(m)
 
+# ---------------------------------------------------------------- solo ----
+# Estrato do solo (ciclo 3): 0,5–1,0 m, o que o jogador vê aos pés e o
+# que denuncia presença de perto no Low. Identidade por arquétipo, nunca
+# "grama genérica": tufo temperado, tapete de musgo com cogumelos,
+# folhagem larga tropical, capim seco com sementes, grama de duna.
+# Lâmina = fita afunilada arqueada (3 segmentos, UV de folhas); LOD troca
+# número por largura p/ a massa não sumir de longe.
+
+
+def blade(m, rng, base, angle, height, width, lean):
+    """Lâmina de capim: sobe afunilando e arqueia p/ fora (não é cone
+    nem card retângulo — a ponta cai, como capim real sob o próprio peso)."""
+    fwd = (math.cos(angle), 0, math.sin(angle))
+    side = (-math.sin(angle), 0, math.cos(angle))
+    n = _norm((fwd[0] * 0.5, 0.8, fwd[2] * 0.5))
+    u0 = rng.uniform(LEAF_U[0] + 0.03, LEAF_U[1] - 0.10)
+    prev = None
+    for i in range(4):
+        t = i / 3
+        bend = lean * height * t * t
+        q = (base[0] + fwd[0] * bend, base[1] + height * (t - 0.28 * lean * t * t),
+             base[2] + fwd[2] * bend)
+        w = width * (1 - t * 0.85) + 0.004
+        va = m.vert(tuple(q[k] - side[k] * w for k in range(3)), n, (u0, 1 - t))
+        vb = m.vert(tuple(q[k] + side[k] * w for k in range(3)), n, (u0 + 0.06, 1 - t))
+        if prev:
+            m.quad(prev[0], prev[1], vb, va)
+        prev = (va, vb)
+    return prev  # ponta (p/ semente do capim seco)
+
+
+def build_ground(spec, lod):
+    rng = random.Random(spec["seed"] + lod * 131)
+    m = Mesh()
+    kind = spec["kind"]
+    # fração de elementos por LOD; largura compensa a queda de número
+    frac = [1.0, 0.45, 0.18][lod]
+    widen = [1.0, 1.45, 2.1][lod]
+    if kind in ("grass", "drygrass", "dune"):
+        n_blades = int(spec["blades"] * frac)
+        clumps = spec.get("clumps", 1)
+        centers = [(0.0, 0.0)] if clumps == 1 else [
+            (math.cos(k / clumps * math.tau) * spec["patch_r"] * 0.55,
+             math.sin(k / clumps * math.tau) * spec["patch_r"] * 0.55)
+            for k in range(clumps)]
+        for i in range(n_blades):
+            cx, cz = centers[i % len(centers)]
+            a = rng.uniform(0, math.tau)
+            rr = spec["patch_r"] * math.sqrt(rng.random()) * (0.45 if clumps > 1 else 1.0)
+            base = (cx + math.cos(a) * rr, 0, cz + math.sin(a) * rr)
+            # lâmina nasce inclinada p/ fora do centro do tufo
+            out = math.atan2(base[2], base[0]) if rr > 0.05 else a
+            tip = blade(m, rng, base, out + rng.uniform(-0.7, 0.7),
+                        spec["blade_h"] * rng.uniform(0.65, 1.15),
+                        spec["blade_w"] * widen, spec["lean"] * rng.uniform(0.6, 1.3))
+            if kind == "drygrass" and lod == 0 and i % 11 == 0:
+                # espiga de sementes na ponta (UV de casca, tom seco)
+                px = (m.pos[tip[0]][0] + m.pos[tip[1]][0]) / 2
+                py = (m.pos[tip[0]][1] + m.pos[tip[1]][1]) / 2
+                pz = (m.pos[tip[0]][2] + m.pos[tip[1]][2]) / 2
+                blob(m, (px, py + 0.05, pz), (0.035, 0.09, 0.035),
+                     spec["seed"] + i, detail=0, u_region=BARK_U)
+        # tufos baixos de folha p/ fechar a base (sem eles vê-se o chão
+        # entre lâminas de cima — presença vazada)
+        leaf_cards(m, rng, (0, spec["blade_h"] * 0.32, 0),
+                   (spec["patch_r"] * 0.85, spec["blade_h"] * 0.30,
+                    spec["patch_r"] * 0.85),
+                   int(spec.get("base_cards", 40) * frac), 0.34 * widen)
+        return _ground(m)
+    if kind == "broadleaf":
+        # folhagem rasteira tropical: folhas largas arqueadas saindo de
+        # centros baixos + cards p/ fechar; nunca lâmina de capim.
+        n_leaves = int(spec["leaves"] * frac)
+        for i in range(n_leaves):
+            a = i / max(1, n_leaves) * math.tau * 7 + rng.uniform(-0.4, 0.4)
+            rr = spec["patch_r"] * 0.35 * math.sqrt(rng.random())
+            origin = (math.cos(a) * rr, 0.10 + rng.uniform(0, 0.16),
+                      math.sin(a) * rr)
+            frond(m, rng, origin, a, rng.uniform(0.8, 1.15),
+                  rng.uniform(0.45, 0.8), 0.22 * widen, [4, 3, 3][lod],
+                  leaflet_pairs=[3, 2, 0][lod], droop=0.95)
+        blob(m, (0, 0.16, 0), (0.42, 0.20, 0.42), spec["seed"] + 3, detail=0)
+        leaf_cards(m, rng, (0, 0.26, 0), (0.85, 0.18, 0.85),
+                   int(70 * frac), 0.42 * widen)
+        return _ground(m)
+    # moss: tapete de musgo (montículos achatados) + cogumelos de haste e
+    # chapéu + lâminas ralas — chão de floresta fantasma, não grama.
+    n_mounds = max(3, int(9 * frac)) if lod else 9
+    for k in range(n_mounds):
+        a = k / n_mounds * math.tau + rng.uniform(-0.3, 0.3)
+        rr = spec["patch_r"] * rng.uniform(0.15, 0.8)
+        blob(m, (math.cos(a) * rr, 0.02, math.sin(a) * rr),
+             (rng.uniform(0.34, 0.52), rng.uniform(0.10, 0.17),
+              rng.uniform(0.34, 0.52)), spec["seed"] + k, detail=0)
+    n_fungi = [15, 7, 3][lod]
+    for k in range(n_fungi):
+        a = rng.uniform(0, math.tau)
+        rr = spec["patch_r"] * math.sqrt(rng.random()) * 0.9
+        bx, bz = math.cos(a) * rr, math.sin(a) * rr
+        h = rng.uniform(0.14, 0.34)
+        tube(m, [(bx, 0, bz), (bx + rng.uniform(-0.03, 0.03), h, bz)],
+             0.028, 0.02, 4, u_region=BARK_U, v_repeat=1)
+        # chapéu achatado (blob escalado, UV de casca pálida do atlas)
+        blob(m, (bx, h + 0.02, bz), (rng.uniform(0.09, 0.16), 0.055,
+             rng.uniform(0.09, 0.16)), spec["seed"] + 40 + k, detail=0,
+             u_region=BARK_U)
+    for _ in range([70, 31, 8][lod]):
+        a = rng.uniform(0, math.tau)
+        rr = spec["patch_r"] * math.sqrt(rng.random())
+        blade(m, rng, (math.cos(a) * rr, 0, math.sin(a) * rr),
+              a + rng.uniform(-0.6, 0.6), rng.uniform(0.22, 0.42),
+              0.02 * widen, rng.uniform(0.5, 1.0))
+    return _ground(m)
+
+
 SPECIES = [
     dict(tier="hero", file="flora-cigkv-platano", world="CIGKV", name="Plátano de guerra",
          kind="tree", seed=11, trunk_h=3.1, trunk_r=0.36, lean=0.08, branches=6,
@@ -559,11 +677,46 @@ UNDERSTORY = [
          leaf_dark=(0.08, 0.30, 0.12), leaf_light=(0.38, 0.60, 0.24), leaf_len=60),
 ]
 
-SPECIES = SPECIES + UNDERSTORY
+# Solo (ciclo 3): 1 espécie por mundo, identidade do arquétipo aos pés
+# do jogador. Nomes = proposta da biblioteca (não cânone novo).
+GROUND = [
+    dict(tier="ground", file="flora-cigkv-capim", world="CIGKV",
+         name="Tufo de capim temperado", kind="grass", seed=211, atlas=256,
+         blades=150, blade_h=0.55, blade_w=0.030, lean=0.55, patch_r=0.85,
+         base_cards=44,
+         bark=(0.52, 0.46, 0.38), bark_dark=(0.30, 0.26, 0.20),
+         leaf_dark=(0.09, 0.27, 0.08), leaf_light=(0.40, 0.58, 0.20), leaf_len=40),
+    dict(tier="ground", file="flora-barburhen-musgo-solo", world="Barburhen",
+         name="Tapete de musgo e cogumelos", kind="moss", seed=222, atlas=256,
+         patch_r=0.95, moss=(0.36, 0.46, 0.30),
+         bark=(0.72, 0.66, 0.55), bark_dark=(0.45, 0.40, 0.32),
+         leaf_dark=(0.10, 0.26, 0.10), leaf_light=(0.34, 0.48, 0.20), leaf_len=36),
+    dict(tier="ground", file="flora-priadus-folhagem-solo", world="Priadus",
+         name="Folhagem rasteira tropical", kind="broadleaf", seed=233, atlas=256,
+         leaves=44, patch_r=1.05, moss=(0.20, 0.38, 0.20),
+         bark=(0.42, 0.36, 0.30), bark_dark=(0.22, 0.19, 0.16),
+         leaf_dark=(0.05, 0.24, 0.09), leaf_light=(0.34, 0.60, 0.24), leaf_len=58),
+    dict(tier="ground", file="flora-ckesalth-capim-seco", world="Ckesalth",
+         name="Capim seco dourado", kind="drygrass", seed=244, atlas=256,
+         blades=126, blade_h=0.72, blade_w=0.024, lean=0.8, patch_r=0.9,
+         base_cards=26, dry=True,
+         bark=(0.62, 0.50, 0.30), bark_dark=(0.40, 0.31, 0.18),
+         leaf_dark=(0.30, 0.32, 0.12), leaf_light=(0.62, 0.56, 0.26), leaf_len=30),
+    dict(tier="ground", file="flora-arukheea-grama-duna", world="Arukheea",
+         name="Grama de duna costeira", kind="dune", seed=255, atlas=256,
+         blades=168, blade_h=0.62, blade_w=0.026, lean=1.05, patch_r=1.0,
+         clumps=5, base_cards=30,
+         bark=(0.50, 0.42, 0.32), bark_dark=(0.30, 0.25, 0.19),
+         leaf_dark=(0.10, 0.32, 0.20), leaf_light=(0.42, 0.62, 0.38), leaf_len=44),
+]
+
+SPECIES = SPECIES + UNDERSTORY + GROUND
 
 BUDGETS = {"tris": [4500, 1600, 550], "bytes": 500_000}
 UNDERSTORY_BUDGETS = {"tris": [1800, 700, 260], "bytes": 220_000}
-BUDGET_BY_TIER = {"hero": BUDGETS, "understory": UNDERSTORY_BUDGETS}
+GROUND_BUDGETS = {"tris": [1100, 480, 200], "bytes": 200_000}
+BUDGET_BY_TIER = {"hero": BUDGETS, "understory": UNDERSTORY_BUDGETS,
+                  "ground": GROUND_BUDGETS}
 
 
 # ------------------------------------------------------------------ GLB ----
@@ -637,7 +790,8 @@ def main(out_dir):
     manifest = []
     for spec in SPECIES:
         atlas = make_atlas(spec, spec["seed"])
-        build = build_understory if spec["tier"] == "understory" else build_tree
+        build = {"understory": build_understory, "ground": build_ground}.get(
+            spec["tier"], build_tree)
         meshes = [build(spec, lod) for lod in range(3)]
         glb = write_glb(spec, meshes, atlas)
         tris = [len(m.idx) // 3 for m in meshes]
@@ -658,6 +812,7 @@ def main(out_dir):
               f"sha={entry['sha256'][:12]}")
     with open(os.path.join(out_dir, "flora-glb-manifest.json"), "w") as fh:
         json.dump({"budgets": BUDGETS, "understory_budgets": UNDERSTORY_BUDGETS,
+                   "ground_budgets": GROUND_BUDGETS,
                    "species": manifest}, fh, indent=2, ensure_ascii=False)
         fh.write("\n")
     return manifest

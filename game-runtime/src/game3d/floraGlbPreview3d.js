@@ -5,7 +5,7 @@
 // BIBLIOTECA v2 (1 espécie-herói por mundo, cadeia LOD0/1/2 num .glb só,
 // gerador determinístico em tools/flora/gerar_flora_glb.py, manifesto com
 // hash em public/assets/models/flora-glb-manifest.json) e a vitrine
-// julgável ?floraGlb=1: os cinco pares herói+sub-bosque (ciclo 2) em
+// julgável ?floraGlb=1: os cinco trios herói+sub-bosque+solo (ciclos 2–3) em
 // fileira perto do spawn, em LOD por distância, para o veredito do Lucas
 // no G100 ANTES de qualquer
 // troca da floresta instanciada procedural (vegetation3d segue intacta).
@@ -16,7 +16,8 @@
 //
 // Orçamentos (gate no gerador e no teste flora-glb-biblioteca): herói
 // LOD0 ≤4.500 tris, LOD1 ≤1.600, LOD2 ≤550, arquivo ≤500 KB; sub-bosque
-// LOD0 ≤1.800, LOD1 ≤700, LOD2 ≤260, arquivo ≤220 KB — a v1 (9–19 mil
+// LOD0 ≤1.800, LOD1 ≤700, LOD2 ≤260, arquivo ≤220 KB; solo LOD0 ≤1.100,
+// LOD1 ≤480, LOD2 ≤200, arquivo ≤200 KB — a v1 (9–19 mil
 // tris, 2,2–2,8 MB) não cabia na floresta instanciada do Low.
 import * as THREE from 'three';
 import { loadGltfLods } from './assets3d.js';
@@ -33,6 +34,10 @@ export const FLORA_GLB_UNDERSTORY_BUDGET = Object.freeze({
   trisByLod: Object.freeze([1800, 700, 260]),
   bytesPerSpecies: 220000,
 });
+export const FLORA_GLB_GROUND_BUDGET = Object.freeze({
+  trisByLod: Object.freeze([1100, 480, 200]),
+  bytesPerSpecies: 200000,
+});
 // Manifesto espelhado de flora-glb-manifest.json (teste trava a sincronia:
 // nome, mundo, bytes, tris e sha256 têm de bater com os arquivos versionados).
 export const FLORA_GLB_SPECIES = Object.freeze([
@@ -48,6 +53,13 @@ export const FLORA_GLB_SPECIES = Object.freeze([
   Object.freeze({ model: 'flora-priadus-samambaia', world: 'Priadus', species: 'Samambaia gigante', tier: 'understory' }),
   Object.freeze({ model: 'flora-ckesalth-arbusto-espinhoso', world: 'Ckesalth', species: 'Arbusto espinhoso seco', tier: 'understory' }),
   Object.freeze({ model: 'flora-arukheea-palmeira-ana', world: 'Arukheea', species: 'Palmeira-anã costeira', tier: 'understory' }),
+  // Solo (ciclo 3, nomes = proposta da biblioteca, não cânone novo):
+  // estrato aos pés do jogador, identidade do arquétipo de cada mundo.
+  Object.freeze({ model: 'flora-cigkv-capim', world: 'CIGKV', species: 'Tufo de capim temperado', tier: 'ground' }),
+  Object.freeze({ model: 'flora-barburhen-musgo-solo', world: 'Barburhen', species: 'Tapete de musgo e cogumelos', tier: 'ground' }),
+  Object.freeze({ model: 'flora-priadus-folhagem-solo', world: 'Priadus', species: 'Folhagem rasteira tropical', tier: 'ground' }),
+  Object.freeze({ model: 'flora-ckesalth-capim-seco', world: 'Ckesalth', species: 'Capim seco dourado', tier: 'ground' }),
+  Object.freeze({ model: 'flora-arukheea-grama-duna', world: 'Arukheea', species: 'Grama de duna costeira', tier: 'ground' }),
 ]);
 
 /** Flag explícita e só ela: ?floraGlb=1 (qualquer outro valor = desligado). */
@@ -78,16 +90,18 @@ export function floraGlbRowPoses(spawn, worldId) {
   orderedWorlds.forEach((world, i) => {
     const lateral = (i - (orderedWorlds.length - 1) / 2) * 8;
     for (const entry of FLORA_GLB_SPECIES.filter((e) => e.world === world)) {
-      // sub-bosque ao lado e 1,6 m mais perto do spawn: par legível de
-      // um olhar, sem esconder o herói atrás da copa baixa.
+      // sub-bosque ao lado e 1,6 m mais perto do spawn; solo à frente
+      // do trio, 3 m mais perto: os três estratos legíveis de um olhar,
+      // sem esconder o herói atrás da copa baixa.
       const under = entry.tier === 'understory';
-      const lat = lateral + (under ? 2.7 : 0);
-      const fwdDist = 9 - (under ? 1.6 : 0);
+      const ground = entry.tier === 'ground';
+      const lat = lateral + (under ? 2.7 : ground ? 1.35 : 0);
+      const fwdDist = 9 - (under ? 1.6 : ground ? 3.0 : 0);
       poses.push(Object.freeze({
         ...entry,
         x: spawn.x + fwd.x * fwdDist + right.x * lat,
         z: spawn.z + fwd.z * fwdDist + right.z * lat,
-        rotationY: yaw + i * 0.7 + (under ? 0.9 : 0),
+        rotationY: yaw + i * 0.7 + (under ? 0.9 : ground ? 1.7 : 0),
       }));
     }
   });
@@ -152,7 +166,7 @@ export function createFloraGlbPreview({
   }
 
   const poses = floraGlbRowPoses(spawn, worldId);
-  setBadge('Flora GLB preview: carregando biblioteca (10 espécies)…');
+  setBadge('Flora GLB preview: carregando biblioteca (15 espécies)…');
   handle.ready = Promise.all(poses.map((pose) => Promise.resolve()
     .then(() => loadLods(pose.model))
     .catch(() => null)))
@@ -190,7 +204,7 @@ export function createFloraGlbPreview({
       scene.add(group);
       handle.group = group;
       handle.status = 'ready';
-      setBadge(`Flora GLB — biblioteca ciclo 2 (${loaded}/10 espécies: 5 heróis + 5 sub-bosque, LOD 0/1/2) · julgamento visual`);
+      setBadge(`Flora GLB — biblioteca ciclo 3 (${loaded}/15 espécies: 5 heróis + 5 sub-bosque + 5 solo, LOD 0/1/2) · julgamento visual`);
       return handle;
     })
     .catch(() => {
