@@ -1,0 +1,279 @@
+{
+  "schema": "khaaos-run/mascot-reference-manifest/v1",
+  "source": "Imagens oficiais trazidas por Lucas em 2027-01-01 (Gorila 10:18, Pastor 10:25, Águia de Cabeça Branca 10:42 BRT); EVA não entregou estas sequências.",
+  "usage": "Referência visual/régua oficial de ascensão. Não é textura, não é asset de jogo e não entra no jogo como imagem.",
+  "count": 30,
+  "total_bytes": 5514127,
+  "entries": [
+    {
+      "species": "Gorila das Costas Brancas",
+      "slug": "gorila-das-costas-brancas",
+      "level": 1,
+      "original_file": "1798809263990_0_ze00.jpg",
+      "repo_path": "Docs/referencias/mascotes/gorila-das-costas-brancas/nivel-01.jpg",
+      "sha256": "98e3738cd1684811e2dc6b16b38b434abab8f28ab30c1f3ed123a65d27942dbb",
+      "bytes": 187060
+    },
+    {
+      "species": "Gorila das Costas Brancas",
+      "slug": "gorila-das-costas-brancas",
+      "level": 2,
+      "original_file": "image_66035d38-1b01-42bf-b942-6e1cfa983680_1_z35y.jpg",
+      "repo_path": "Docs/referencias/mascotes/gorila-das-costas-brancas/nivel-02.jpg",
+      "sha256": "84fb02e1c5b2efe892f080f0b6e165e123fff0b6444afa825cb447c9205af10e",
+      "bytes": 163400
+    },
+    {
+      "species": "Gorila das Costas Brancas",
+      "slug": "gorila-das-costas-brancas",
+      "level": 3,
+      "original_file": "image_b088e51d-17b1-4355-b8b5-55a758fb019d_2_d1vf.jpg",
+      "repo_path": "Docs/referencias/mascotes/gorila-das-costas-brancas/nivel-03.jpg",
+      "sha256": "80cf80bbaa2e4a634ee9caf1c253ee8f83bc33e0164e16ce431cd0ebc9518ea2",
+      "bytes": 169894
+    },
+    {
+      "species": "Gorila das Costas Brancas",
+      "slug": "gorila-das-costas-brancas",
+      "level": 4,
+      "original_file": "image_444c0691-efdd-4f30-997c-ce6a5d461210_3_h0la.jpg",
+      "repo_path": "Docs/referencias/mascotes/gorila-das-costas-brancas/nivel-04.jpg",
+      "sha256": "f7709ba202a0c7eb9a34239f2b3c58c217a26f56d295da7748018136f3d07bbe",
+      "bytes": 160911
+    },
+    {
+      "species": "Gorila das Costas Brancas",
+      "slug": "gorila-das-costas-brancas",
+      "level": 5,
+      "original_file": "1798809358740_4_1n4d.jpg",
+      "repo_path": "Docs/referencias/mascotes/gorila-das-costas-brancas/nivel-05.jpg",
+      "sha256": "df9b2b4572a47d05f9ce5d7d24dc2ded97afd639623997ea5c314cf22e4993bd",
+      "bytes": 164134
+    },
+    {
+      "species": "Gorila das Costas Brancas",
+      "slug": "gorila-das-costas-brancas",
+      "level": 6,
+      "original_file": "image_5f5e4b9a-e2f2-4cc2-ab7c-63777149ba51_5_yeh2.jpg",
+      "repo_path": "Docs/referencias/mascotes/gorila-das-costas-brancas/nivel-06.jpg",
+      "sha256": "07baf9849fb4d9c511bd30eb4996762d4c777a921bb264516660108cacbf67d5",
+      "bytes": 182725
+    },
+    {
+      "species": "Gorila das Costas Brancas",
+      "slug": "gorila-das-costas-brancas",
+      "level": 7,
+      "original_file": "image_42787789-ffb8-4799-bf58-c01270fa9ad9_6_l7ij.jpg",
+      "repo_path": "Docs/referencias/mascotes/gorila-das-costas-brancas/nivel-07.jpg",
+      "sha256": "edcee3aee43770a66f151cd1782083a1ee58cc1ff213b7d01e1fd0d38334da37",
+      "bytes": 196510
+    },
+    {
+      "species": "Gorila das Costas Brancas",
+      "slug": "gorila-das-costas-brancas",
+      "level": 8,
+      "original_file": "1798809452291_7_vums.jpg",
+      "repo_path": "Docs/referencias/mascotes/gorila-das-costas-brancas/nivel-08.jpg",
+      "sha256": "dac469c0f7d234fef058600a063d8b762b9d50efdb64ede5343392e3f46683eb",
+      "bytes": 140171
+    },
+    {
+      "species": "Gorila das Costas Brancas",
+      "slug": "gorila-das-costas-brancas",
+      "level": 9,
+      "original_file": "image_b1b18901-47b4-442d-9b43-846b880b79d9_8_vkkq.jpg",
+      "repo_path": "Docs/referencias/mascotes/gorila-das-costas-brancas/nivel-09.jpg",
+      "sha256": "c4cf5d93a80a74179d6a694ecabfe9c0472bc2d89261b2d1729335a9ebb0e3ba",
+      "bytes": 195440
+    },
+    {
+      "species": "Gorila das Costas Brancas",
+      "slug": "gorila-das-costas-brancas",
+      "level": 10,
+      "original_file": "1798809513989_9_lehd.jpg",
+      "repo_path": "Docs/referencias/mascotes/gorila-das-costas-brancas/nivel-10.jpg",
+      "sha256": "973af54b64a758ca67fc3bd2ea13d051ae0066c2db57c8f91ed7b601e1f1f53e",
+      "bytes": 225483
+    },
+    {
+      "species": "Pastor Alemão",
+      "slug": "pastor-alemao",
+      "level": 1,
+      "original_file": "image_f1060a8c-aa1b-4c3b-9692-432daab4012c_10_93y9.jpg",
+      "repo_path": "Docs/referencias/mascotes/pastor-alemao/nivel-01.jpg",
+      "sha256": "285cc9f601736a3a65cd249c8b6120974c6f5a1aa4c978a86f44a0a60950bc40",
+      "bytes": 187870
+    },
+    {
+      "species": "Pastor Alemão",
+      "slug": "pastor-alemao",
+      "level": 2,
+      "original_file": "image_6effe753-5b42-4571-bc15-98ac2585412e_11_rkxn.jpg",
+      "repo_path": "Docs/referencias/mascotes/pastor-alemao/nivel-02.jpg",
+      "sha256": "fa00d4db5b8a8cbb5e02a1de932e04720a2703f55195d305aff822daf8cd6da2",
+      "bytes": 181973
+    },
+    {
+      "species": "Pastor Alemão",
+      "slug": "pastor-alemao",
+      "level": 3,
+      "original_file": "1798809733692_12_u2yb.jpg",
+      "repo_path": "Docs/referencias/mascotes/pastor-alemao/nivel-03.jpg",
+      "sha256": "1adc04f344333b1a38ce938324b00fd5ade09a37911fded9c8b3041ba7241833",
+      "bytes": 185478
+    },
+    {
+      "species": "Pastor Alemão",
+      "slug": "pastor-alemao",
+      "level": 4,
+      "original_file": "1798809756181_13_sd11.jpg",
+      "repo_path": "Docs/referencias/mascotes/pastor-alemao/nivel-04.jpg",
+      "sha256": "bc601e59a3621e5e8d9af132ea86bb222cbe82136c317f90406a65a477544f7c",
+      "bytes": 147785
+    },
+    {
+      "species": "Pastor Alemão",
+      "slug": "pastor-alemao",
+      "level": 5,
+      "original_file": "image_181a132f-47b5-4123-a6c4-3eab7b3bba4f_14_wag3.jpg",
+      "repo_path": "Docs/referencias/mascotes/pastor-alemao/nivel-05.jpg",
+      "sha256": "bf73858ed42d91cecec706009c0b50307b2549bcd44c573de4972c4780f6ffba",
+      "bytes": 171704
+    },
+    {
+      "species": "Pastor Alemão",
+      "slug": "pastor-alemao",
+      "level": 6,
+      "original_file": "1798809837818_15_8ihv.jpg",
+      "repo_path": "Docs/referencias/mascotes/pastor-alemao/nivel-06.jpg",
+      "sha256": "a90e4bb236384ea8a4313a612c0bc4bbfa814e4e481cacc6e02a97914d40ad0e",
+      "bytes": 183457
+    },
+    {
+      "species": "Pastor Alemão",
+      "slug": "pastor-alemao",
+      "level": 7,
+      "original_file": "image_b4537a9b-64ec-4cc8-8b0b-9d637c0a02ac_16_yxg3.jpg",
+      "repo_path": "Docs/referencias/mascotes/pastor-alemao/nivel-07.jpg",
+      "sha256": "03e2afab6ecba0222e74f9eb4b4457cd38e0853e24b3940d9231cc0e6b14f050",
+      "bytes": 190660
+    },
+    {
+      "species": "Pastor Alemão",
+      "slug": "pastor-alemao",
+      "level": 8,
+      "original_file": "1798809892844_17_eakk.jpg",
+      "repo_path": "Docs/referencias/mascotes/pastor-alemao/nivel-08.jpg",
+      "sha256": "cb0a0479281673e2b5070a94053049cf58cf1dd153b8a49750850d3c743656f2",
+      "bytes": 161078
+    },
+    {
+      "species": "Pastor Alemão",
+      "slug": "pastor-alemao",
+      "level": 9,
+      "original_file": "1798809916095_18_g6n1.jpg",
+      "repo_path": "Docs/referencias/mascotes/pastor-alemao/nivel-09.jpg",
+      "sha256": "45b5b91954946ce25cc7dc36a03dc5c745358cd3471b33b19b13da3a6d122001",
+      "bytes": 165355
+    },
+    {
+      "species": "Pastor Alemão",
+      "slug": "pastor-alemao",
+      "level": 10,
+      "original_file": "1798809939961_19_ghmc.jpg",
+      "repo_path": "Docs/referencias/mascotes/pastor-alemao/nivel-10.jpg",
+      "sha256": "203b98e5680af9e1f8c1c9e4f58399fae714a13f561d8035ae70982555c39363",
+      "bytes": 207130
+    },
+    {
+      "species": "Águia de Cabeça Branca",
+      "slug": "aguia-de-cabeca-branca",
+      "level": 1,
+      "original_file": "1798810462811_20_9bjh.jpg",
+      "repo_path": "Docs/referencias/mascotes/aguia-de-cabeca-branca/nivel-01.jpg",
+      "sha256": "f37b5ac646a8dde5adc2ce0860313ac429a6becf59e59eca48965105c485ab8d",
+      "bytes": 198982
+    },
+    {
+      "species": "Águia de Cabeça Branca",
+      "slug": "aguia-de-cabeca-branca",
+      "level": 2,
+      "original_file": "1798810508710_21_0ypk.jpg",
+      "repo_path": "Docs/referencias/mascotes/aguia-de-cabeca-branca/nivel-02.jpg",
+      "sha256": "fa285de0f863763832a463e821a0e43066664c31d9c529d6990ba2771e476e2a",
+      "bytes": 178480
+    },
+    {
+      "species": "Águia de Cabeça Branca",
+      "slug": "aguia-de-cabeca-branca",
+      "level": 3,
+      "original_file": "1798810538438_22_wbpp.jpg",
+      "repo_path": "Docs/referencias/mascotes/aguia-de-cabeca-branca/nivel-03.jpg",
+      "sha256": "0716b3c6049213f948a17ffa8e4ed1248f0962f38d92665b200e9e01eedefe08",
+      "bytes": 184699
+    },
+    {
+      "species": "Águia de Cabeça Branca",
+      "slug": "aguia-de-cabeca-branca",
+      "level": 4,
+      "original_file": "1798810568764_23_pop4.jpg",
+      "repo_path": "Docs/referencias/mascotes/aguia-de-cabeca-branca/nivel-04.jpg",
+      "sha256": "8b531737dce8e347f6d780b7ec5eb3e63a399d0e8701147202ed4f3d1bfb5f86",
+      "bytes": 201058
+    },
+    {
+      "species": "Águia de Cabeça Branca",
+      "slug": "aguia-de-cabeca-branca",
+      "level": 5,
+      "original_file": "1798810628816_24_r7bi.jpg",
+      "repo_path": "Docs/referencias/mascotes/aguia-de-cabeca-branca/nivel-05.jpg",
+      "sha256": "27cc472f649fe374cc1f1c9ef1675c98d2fe988d9eb82e9607ffa03ab88a9868",
+      "bytes": 180312
+    },
+    {
+      "species": "Águia de Cabeça Branca",
+      "slug": "aguia-de-cabeca-branca",
+      "level": 6,
+      "original_file": "1798810657372_25_gdbq.jpg",
+      "repo_path": "Docs/referencias/mascotes/aguia-de-cabeca-branca/nivel-06.jpg",
+      "sha256": "c5656401e7ce4cdd50cf5cad67abfc5084c6fcac94ecd47a1f7fe255aa676546",
+      "bytes": 188908
+    },
+    {
+      "species": "Águia de Cabeça Branca",
+      "slug": "aguia-de-cabeca-branca",
+      "level": 7,
+      "original_file": "1798810718161_26_zhzg.jpg",
+      "repo_path": "Docs/referencias/mascotes/aguia-de-cabeca-branca/nivel-07.jpg",
+      "sha256": "2a92604c16a1f2d2b87ab21496c0f12934cb7e46228341a9844c9c416c4e1421",
+      "bytes": 202656
+    },
+    {
+      "species": "Águia de Cabeça Branca",
+      "slug": "aguia-de-cabeca-branca",
+      "level": 8,
+      "original_file": "1798810743997_27_1yit.jpg",
+      "repo_path": "Docs/referencias/mascotes/aguia-de-cabeca-branca/nivel-08.jpg",
+      "sha256": "607f649a8e3e15a2144f185bd7df44e632b982b4b6cd716f3f2abc49aff3d296",
+      "bytes": 181037
+    },
+    {
+      "species": "Águia de Cabeça Branca",
+      "slug": "aguia-de-cabeca-branca",
+      "level": 9,
+      "original_file": "1798810877624_28_f1az.jpg",
+      "repo_path": "Docs/referencias/mascotes/aguia-de-cabeca-branca/nivel-09.jpg",
+      "sha256": "731c1aeff54b5da0f1e108184e4f0851825e4e9e0b65a8bbaff8146bb7b2b484",
+      "bytes": 195263
+    },
+    {
+      "species": "Águia de Cabeça Branca",
+      "slug": "aguia-de-cabeca-branca",
+      "level": 10,
+      "original_file": "1798810934925_29_z9bn.jpg",
+      "repo_path": "Docs/referencias/mascotes/aguia-de-cabeca-branca/nivel-10.jpg",
+      "sha256": "a40cc51800490b97234a470c213d891fa5b037fefb2cf01609d891e4b91d8484",
+      "bytes": 234514
+    }
+  ]
+}
