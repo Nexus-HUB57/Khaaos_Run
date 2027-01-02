@@ -1,4 +1,4 @@
-# Flora GLB — biblioteca por mundo: herói + sub-bosque + solo + variantes (ciclo 4)
+# Flora GLB — biblioteca por mundo: herói + sub-bosque + solo + variantes + textura (ciclo 5)
 
 Missão Lucas 2027-01-01 21:50 (12 h): aprimorar a flora end to end com
 `.glb`, todas as árvores dos mundos, sem merge (Lucas), sem duplicar a
@@ -24,6 +24,44 @@ fila, estados separados.
 - **Teste** `flora-glb-biblioteca.test.js`: manifesto × arquivos,
   orçamentos por tier, contrato LOD, origem, flag e ciclo de vida da
   vitrine.
+
+## Ciclo 5 (2027-01-02 madrugada) — textura fina + cards dobrados
+
+PR **empilhada sobre a #789** (ciclo 4, ainda não mergeada quando este
+ciclo abriu): retarget p/ `main` após #788/#789 mergearem; não liberada
+antes disso. Qualidade de textura/volume nas **15 espécies**, custo de
+tris zero e biblioteca mais leve:
+
+1. **Atlas em 3 camadas**: fundo escuro em manchas grandes (profundidade)
+   + folhas médias menores/mais numerosas com nervura + folhas pequenas
+   claras com destaque de ponta. A cobertura alpha real do ciclo 4 era
+   **33–75%** (o comentário do gerador dizia ~78% — medido, era menos):
+   copa vazada sumia no mip. Ciclo 5 mede **72–86%** em todas as
+   espécies (coluna Alpha da tabela; campo `alpha_coverage` no
+   manifesto, conferido no teste decodificando o PNG embutido).
+2. **Casca com identidade**: fissuras mais nítidas, nós com anéis
+   concêntricos, musgo em manchas (Barburhen/Priadus, não salpico),
+   placas secas de fenda escura (Ckesalth), anéis horizontais mandando
+   na palmeira (Arukheea); massa foliar interna mosqueada.
+3. **Cards de copa dobrados na diagonal** com normais por triângulo
+   (diagonal = vale, cantos +0,16·s): mesmo nº de tris (2/card,
+   tris idênticos ao ciclo 4 nas 15 espécies), volume/sombreamento em
+   vez de papelão plano. Vértices da diagonal duplicados custam bytes —
+   pagos pelo item 4.
+4. **PNG do atlas em paleta de 256 cores**: o alpha é binário (0/255),
+   a máscara é preservada exata e o atlas corta ~60% dos bytes.
+   Resultado medido: biblioteca **3.476.144 → 3.034.572 B (−441.572 B,
+   −12,7%)**, todos os gates intactos (a moita do CIGKV é a mais
+   apertada: 218.316/220.000 B).
+5. **Folíolo degenerado corrigido**: o envelope `sin(π·min(1,t·1,1))`
+   zerava no último par de folíolos da fronde — **554 tris degenerados**
+   na biblioteca do ciclo 4 (palmeiras/samambaia/folhagem). Curva nova
+   sem zero nas pontas: **0 degenerados**, normais unitárias, travado
+   no teste.
+
+Prova visual local (render LOD0 isolado antes→depois, mesma
+câmera/escala, não é frame de jogo):
+`prova-biblioteca-v6-ciclo5-textura.png` com o Lucas.
 
 ## Ciclo 4 (2027-01-02 madrugada) — variantes anti-clone + palmeira
 
@@ -102,27 +140,28 @@ A biblioteca v1 (gerada fora do repo) media 9.102–19.159 tris e
 floresta instanciada do Low (Priadus ~246 árvores). Gate do herói:
 **LOD0 ≤ 4.500 tris, LOD1 ≤ 1.600, LOD2 ≤ 550, arquivo ≤ 500 KB**.
 
-| Mundo | Espécie | Tier | Bytes | Tris LOD0/1/2 | Dims (m) | sha256 |
-|---|---|---|---:|---|---|---|
-| CIGKV | Plátano de guerra | herói | 431.296 | 3.652/1.436/482 | 6,5×8,4×7,4 | `8ba7e2b2a199…` |
-| Barburhen | Carvalho retomado pelo musgo | herói | 385.588 | 3.648/1.260/468 | 9,4×7,9×8,7 | `aa74157bde22…` |
-| Priadus | Figueira estranguladora | herói | 418.812 | 3.984/1.346/530 | 11,5×10,5×10,4 | `537615dd71a1…` |
-| Ckesalth | Acácia guarda-sol | herói | 360.336 | 3.116/1.202/398 | 8,8×6,2×8,4 | `1a94d72c9563…` |
-| Arukheea | Palmeira costeira | herói | 371.928 | 2.468/1.144/356 | 7,3×9,2×7,5 | `112ceeedebaf…` |
-| CIGKV | Moita de plátano jovem | sub-bosque | 202.508 | 1.448/692/192 | 2,9×1,7×2,6 | `7fb8426099ee…` |
-| Barburhen | Arbusto de musgo fantasma | sub-bosque | 161.644 | 1.094/582/186 | 2,7×1,7×2,7 | `db1de138e471…` |
-| Priadus | Samambaia gigante | sub-bosque | 136.796 | 770/318/92 | 3,7×1,1×3,6 | `16a1dbbfff10…` |
-| Ckesalth | Arbusto espinhoso seco | sub-bosque | 155.240 | 1.020/628/144 | 2,8×1,5×2,4 | `4085e4c4403f…` |
-| Arukheea | Palmeira-anã costeira | sub-bosque | 157.348 | 1.182/456/198 | 3,0×1,8×2,8 | `1ca77d346841…` |
-| CIGKV | Tufo de capim temperado | solo | 141.496 | 988/440/176 | 2,1×0,7×2,4 | `241b6eedb7aa…` |
-| Barburhen | Tapete de musgo e cogumelos | solo | 121.644 | 1.020/462/192 | 2,1×0,5×2,2 | `473a6e3d15d5…` |
-| Priadus | Folhagem rasteira tropical | solo | 153.864 | 1.040/348/86 | 2,6×1,0×2,6 | `e0ffe6c2a664…` |
-| Ckesalth | Capim seco dourado | solo | 128.008 | 1.048/358/140 | 2,7×0,8×3,0 | `8bd52542f28b…` |
-| Arukheea | Grama de duna costeira | solo | 149.636 | 1.068/476/190 | 3,0×0,7×3,4 | `d1dd949ef3cc…` |
+| Mundo | Espécie | Tier | Bytes | Tris LOD0/1/2 | Dims (m) | Alpha | sha256 |
+|---|---|---|---:|---|---|---:|---|
+| CIGKV | Plátano de guerra | herói | 422.000 | 3.652/1.436/482 | 6,6×8,5×7,5 | 73% | `e0d21d5b3201…` |
+| Barburhen | Carvalho retomado pelo musgo | herói | 353.336 | 3.648/1.260/468 | 9,6×8,1×8,9 | 75% | `238545b98be9…` |
+| Priadus | Figueira estranguladora | herói | 377.076 | 3.984/1.346/530 | 11,6×10,7×10,4 | 72% | `14755b2281d5…` |
+| Ckesalth | Acácia guarda-sol | herói | 342.024 | 3.116/1.202/398 | 8,8×6,3×8,4 | 76% | `d7c66337d307…` |
+| Arukheea | Palmeira costeira | herói | 258.388 | 2.468/1.144/356 | 7,7×9,2×8,3 | 73% | `3a175a027756…` |
+| CIGKV | Moita de plátano jovem | sub-bosque | 218.316 | 1.448/692/192 | 3,1×1,8×2,8 | 81% | `d058a856eafd…` |
+| Barburhen | Arbusto de musgo fantasma | sub-bosque | 159.944 | 1.094/582/186 | 2,8×1,8×2,7 | 82% | `5ae8813d2dc5…` |
+| Priadus | Samambaia gigante | sub-bosque | 99.136 | 770/318/92 | 3,9×1,1×3,9 | 77% | `ea403ac89fa9…` |
+| Ckesalth | Arbusto espinhoso seco | sub-bosque | 156.244 | 1.020/628/144 | 2,8×1,5×2,5 | 86% | `fdb921bc9523…` |
+| Arukheea | Palmeira-anã costeira | sub-bosque | 113.016 | 1.182/456/198 | 3,2×1,8×3,0 | 77% | `1e87c483a920…` |
+| CIGKV | Tufo de capim temperado | solo | 110.292 | 988/440/176 | 2,1×0,6×2,4 | 83% | `7969b5c94a8d…` |
+| Barburhen | Tapete de musgo e cogumelos | solo | 87.780 | 1.020/462/192 | 2,1×0,5×2,2 | 84% | `097a3a59d91b…` |
+| Priadus | Folhagem rasteira tropical | solo | 117.896 | 1.040/348/86 | 2,7×1,0×2,7 | 77% | `c7d5f47809a9…` |
+| Ckesalth | Capim seco dourado | solo | 102.988 | 1.048/358/140 | 2,6×0,8×3,0 | 84% | `7fb5903f4d3c…` |
+| Arukheea | Grama de duna costeira | solo | 116.136 | 1.068/476/190 | 3,0×0,7×3,4 | 80% | `687f330ceb7c…` |
 
-Total da biblioteca: **3.476.144 B** (ciclo 1: 1.799.696 B; ciclo 2:
+Total da biblioteca: **3.034.572 B** (ciclo 1: 1.799.696 B; ciclo 2:
 +902.712 B de sub-bosque/palmeira; ciclo 3: +694.648 B de solo;
-ciclo 4: +79.088 B só da palmeira densificada — variantes = 0 B). É custo de
+ciclo 4: +79.088 B só da palmeira densificada — variantes = 0 B;
+ciclo 5: −441.572 B de textura/dobra com paleta PNG). É custo de
 download do pacote, não de partida: sem `?floraGlb=1` nenhum GLB é
 baixado; a troca da floresta instanciada decide depois, com baseline.
 
@@ -142,10 +181,11 @@ frame de jogo): `prova-biblioteca-v3-ciclo2.png` com o Lucas.
   ciclo de presença): sub-bosque e solo existem na biblioteca e na
   vitrine, ainda não são plantados na partida. Não mede FPS de
   telefone (veredito G100 do Lucas).
-- Limites honestos: copa/arbusto ainda é card com alpha (não folha
-  individual), atlas 256² do sub-bosque é compromisso de bytes (folha
-  mais grossa de perto), coroa da palmeira densificou mas segue card/
-  fita com folíolo — qualidade final é o olho do Lucas no G100.
+- Limites honestos: copa/arbusto ainda é card com alpha dobrado (não
+  folha individual), atlas 256² do sub-bosque/solo é compromisso de
+  bytes (folha mais grossa de perto), paleta de 256 cores pode bandar
+  gradiente de casca sob zoom, coroa da palmeira segue fita com
+  folíolo — qualidade final é o olho do Lucas no G100.
 
 ## Regenerar
 
