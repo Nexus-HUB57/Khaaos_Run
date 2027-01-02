@@ -112,5 +112,7 @@
   "platformEntry3d.js": "game-bootstrap",
   "liveActionEntry3d.js": "game-bootstrap",
   "guildMascot3d.js": "game-pack-02",
+  "mascotPastorPreview3d.js": "game-pack-02",
+  "floraGlbPreview3d.js": "game-pack-02",
   "guildMascotRegistry3d.js": "game-pack-02"
 }
