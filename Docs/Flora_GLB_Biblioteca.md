@@ -274,3 +274,23 @@ python3 tools/flora/gerar_flora_glb.py game-runtime/public/assets/models
 
 Regenerar muda os hashes: o teste falha até o manifesto acompanhar —
 é o gate funcionando, não ruído.
+
+## Plantio nas partidas (Lucas aprovou a vitrine e designou, 2027-01-02)
+
+`floraGlbPlanting3d.js` planta só o trio do mundo atual (herói +
+sub-bosque + solo) no corredor desembarque→centro e nos distritos,
+determinístico por seed+mundo. Padrão ligado; `?floraPlant=0` desliga
+para A/B do veredito. A vitrine `?floraGlb=1` segue existindo.
+
+Orçamento medido (teste `flora-glb-plantio.test.js` trava):
+- Download: trio do mundo, 601–751 KB — nunca a biblioteca inteira.
+- Draws: InstancedMesh por tier×LOD, no máximo 9 em qualquer contagem.
+- Contagem: Low 10/20/28, Medium 16/32/44, High 24/48/64
+  (herói/sub-bosque/solo); LOD por distância 30/70 m, cull >118 m.
+- Presença contada no 1º quadro Low (cone retrato 55°, seed 42):
+  12–18 instâncias GLB visíveis por mundo, com sub-bosque — a camada
+  que o baseline da Fase 0 mediu ausente em CIGKV/Ckesalth/Arukheea.
+- Tris submetidos no spawn Low: 4.478–8.820 por mundo (teto do teste
+  12.000). FPS/frametime seguem do G100 do Lucas — sem claim aqui.
+- Sem collider novo nesta fatia: presença visual, não bloqueia mira
+  nem movimento (regra do ciclo de presença).

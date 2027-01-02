@@ -69,6 +69,7 @@ import { buildExtractionApache, APACHE_VISUAL } from './extractionApache3d.js'; 
 import { loadGltfModel, cloneModel, APACHE_MODEL, APACHE_TARGET_LENGTH, preloadOssadaGlbs } from './assets3d.js'; // GLB forjado do Apache (Forge #32) + preload ossadas EVA
 import { mascotPastorFlagEnabled, createPastorPreview, PASTOR_PREVIEW_WORLD } from './mascotPastorPreview3d.js'; // Pastor N1: preview estática atrás de ?mascotPastor=1 (Barburhen)
 import { floraGlbFlagEnabled, createFloraGlbPreview } from './floraGlbPreview3d.js'; // Flora GLB v2: vitrine das 5 espécies atrás de ?floraGlb=1
+import { floraPlantEnabled, createFloraGlbPlanting } from './floraGlbPlanting3d.js'; // Plantio aprovado 2027-01-02: trio do mundo nas partidas (?floraPlant=0 desliga)
 import { krFlagMaterial } from './krLogoFlag3d.js'; // bandeira KR oficial (#575) no pátio de extração // extração por drones: pose pura do canal // arrasto-disparo — arrastar p/ olhar não vira rajada (desktop)
 import { createPostureButton, postureInput, weaponSlotForTap, interactPromptText, POSTURE_LABEL } from './touchControls3d.js'; // comandos mobile estilo FreeFire
 import { populateBootSelectors, bindBootEntry, showBootError, setBootStatus } from './boot3d.js'; // boot vivo: seletores/botões antes do mundo (2026-12-15)
@@ -126,6 +127,10 @@ export class Game3D {
     // sem flag, nenhum GLB de flora é baixado.
     this.floraGlbPreviewEnabled = floraGlbFlagEnabled(location.search);
     this.floraGlbPreview = null;
+    // Plantio da flora aprovada nas partidas (Lucas 2027-01-02): padrão
+    // ligado, ?floraPlant=0 é o escape p/ A/B do veredito no G100.
+    this.floraPlantEnabled = floraPlantEnabled(location.search);
+    this.floraGlbPlanting = null;
     // Fase 56 — avatar GLB real no corpo do herói (?avatar=<id> da biblioteca).
     // Contrato do pipeline: QUALQUER falha de carga mantém o corpo procedural.
     this.avatarOverrideId = avatarById(urlParams.get('avatar') ?? '')?.id ?? null;
@@ -613,6 +618,8 @@ export class Game3D {
   // Sol acompanha o alvo com âncora em snap de texel (sem shimmer nas
   // bordas de sombra) e offset canônico do mundo.
   followSun(x, z) {
+    // Plantio GLB: repartição LOD por distância (só quando anda >8 m).
+    this.floraGlbPlanting?.update({ x, z });
     if (!this.sun) return;
     const a = this.worldRuntime.shadowAnchorFor(x, z, this.quality);
     const o = this.sunOffset ?? this.worldRuntime.sunOffsetFor(this.scenario.id);
@@ -686,6 +693,18 @@ export class Game3D {
         scene, spawn: this.scenario.playerSpawn, worldId: this.scenario.id,
       });
       window.addEventListener('pagehide', () => this.floraGlbPreview?.dispose(), { once: true });
+    }
+    // Plantio da flora GLB aprovada: trio do mundo atual no corredor e
+    // distritos, instanciado por tier×LOD (≤9 draws), contagem por preset.
+    if (this.floraPlantEnabled) {
+      this.floraGlbPlanting = createFloraGlbPlanting({
+        scene, seed: this.seed, worldId: this.scenario.id,
+        spawn: this.scenario.playerSpawn, quality: this.quality,
+        districts: scene.userData.layout?.districts ?? [],
+        colliders: scene.userData.layout?.placementColliders
+          ?? scene.userData.layout?.colliders ?? [],
+      });
+      window.addEventListener('pagehide', () => this.floraGlbPlanting?.dispose(), { once: true });
     }
     // Fase 17 — FX das sobrevivências do mundo (tsunami/lava/gravidade/ácido):
     // consome os eventos da sim/servidor e materializa a regra de dano por altura.
