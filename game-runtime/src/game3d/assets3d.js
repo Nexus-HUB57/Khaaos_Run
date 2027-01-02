@@ -70,7 +70,20 @@ export const HIGGINS_SHA256 =
 // 110° enterraria a ponta (contas no landingRide3d) — o visual limita
 // em 98° sem tocar no relógio/protocolo da SSOT.
 export const HIGGINS_RAMP_MAX_RAD = 98 * Math.PI / 180;
-const GLB_MODELS = new Set(['barrel', 'tank', 'hummer', ...OSSADA_MODELS, APACHE_MODEL, HIGGINS_MODEL]);
+// Pastor Alemão N1 (mascote de guilda, cânone Lucas 2026-12-31): GLB real
+// refinado da base aprovada por Lucas (pivô no chão entre as patas, cabeça
+// −Z, 1u=1m, node base_shepherd), cadeia LOD0/1/2 em arquivos separados.
+// SÓ é baixado atrás da flag interna ?mascotPastor=1 em Barburhen
+// (mascotPastorPreview3d) — presença estática julgável, sem rig/gameplay.
+// Tris 4.955/2.600/1.300, bytes 1.637.128/431.640/209.308, SHA-256
+// 62c03732…3bb18f / 22c1e9d1…0e412c / 2086ff32…ef7fc (receipt em
+// Docs/Mascote_Pastor_N1_Preview.md). Proveniência: base gerada no Tripo —
+// GATE DE LICENÇA antes de uso público/comercial; a flag interna não
+// libera comercial.
+export const PASTOR_N1_MODELS = Object.freeze([
+  'mascot-pastor-n1-lod0', 'mascot-pastor-n1-lod1', 'mascot-pastor-n1-lod2',
+]);
+const GLB_MODELS = new Set(['barrel', 'tank', 'hummer', ...OSSADA_MODELS, ...PASTOR_N1_MODELS, APACHE_MODEL, HIGGINS_MODEL]);
 
 function modelUrls(name) {
   const base = `${baseUrl()}assets/models/${name}`;
