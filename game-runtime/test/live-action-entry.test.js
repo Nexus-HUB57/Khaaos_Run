@@ -138,3 +138,41 @@ test('live action: chunk leve registrado, ligado no startMatch, spec em inteiro 
   assert.match(doc, /Zheers desembarcam\/saltam/i);
   assert.equal(liveActionSceneFor('CIGKV').durationMs, 15000);
 });
+
+test('live action preview: Barburhen/Priadus/Ckesalth só com flag, assets no teto, seen intacto', () => {
+  for (const world of ['Barburhen', 'Priadus', 'Ckesalth']) {
+    const scene = liveActionSceneFor(world);
+    assert.equal(scene.enabled, false, world);
+    assert.equal(scene.videoApproved, false, world);
+    assert.equal(scene.preview, true, world);
+    assert.equal(scene.durationMs, 15000, world);
+    assert.equal(scene.audioInVideo, true, world);
+    assert.equal(shouldShowLiveAction({ scenarioId: world }), false, `${world} sem flag nao mostra`);
+    assert.equal(shouldShowLiveAction({ scenarioId: world, search: '?liveaction=preview' }), true, world);
+    assert.equal(shouldShowLiveAction({ scenarioId: world, search: '?liveaction=off' }), false, world);
+    const w = world.toLowerCase();
+    for (const suffix of ['', '-portrait', '-low']) {
+      const mp4 = statSync(resolve(here, `../public/assets/video/${w}-entry-live-action${suffix}.mp4`));
+      assert.ok(mp4.size > 100000 && mp4.size <= 2 * 1024 * 1024, `${world}${suffix} ${mp4.size}`);
+    }
+    const poster = statSync(resolve(here, `../public/assets/video/${w}-entry-poster.jpg`));
+    assert.ok(poster.size > 1000 && poster.size <= 256 * 1024, `${world} poster`);
+  }
+  const storage = fakeStorage();
+  const timers = [];
+  const handle = showLiveActionEntry({
+    scenarioId: 'Barburhen', doc: fakeDocument(), storage,
+    location: { search: '?scenario=Barburhen&liveaction=preview' },
+    setTimeoutFn: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimeoutFn: () => {}, AudioCtor: null,
+    viewport: { width: 400, height: 800 },
+  });
+  assert.ok(handle);
+  assert.equal(handle.root.dataset.preview, '1');
+  assert.equal(handle.rendition.id, 'portrait');
+  const video = handle.root.children.find((c) => c.tag === 'video');
+  assert.match(video.src, /barburhen-entry-live-action-portrait\.mp4$/);
+  assert.equal(video.muted, false);
+  handle.close();
+  assert.equal(storage.map.has(LIVE_ACTION_SEEN_KEY), false, 'preview nao queima seen');
+});
