@@ -2896,7 +2896,7 @@ export class Game3D {
     // Comboio de caminhões de guerra: câmera na carroceria até o salto/chegada
     if (this.convoyRide && !this.convoyRide.done) {
       this.convoyRide.update(dt);
-      if (!this._liveActionCover) this.convoyRide.cameraPose(this.camera);
+      if (!this._liveActionCover) this.convoyRide.cameraPose(this.camera, this._liveActionShown ? 'cinema' : undefined);
       // salto (jogador saiu) ou chegada encerram a viagem — handover imediato
       if (this.sim.player && !this.sim.player.trainOnboard) {
         this.convoyRide.end(this.convoyRide.elapsedS() >= 16 ? 'arrived' : 'jumped');
