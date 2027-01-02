@@ -64,7 +64,7 @@ function sceneStats(scene) {
   return { weathered, maxMapW, tintTargets: [...tintTargets] };
 }
 
-test('G6 gate 1 · SSOT: famílias 'priadus' com bases autoradas e seed própria (nunca a de outro mundo)', () => {
+test('G6 gate 1 · SSOT: famílias priadus com bases autoradas e seed própria (nunca a de outro mundo)', () => {
   for (const { kind, base } of PRIADUS_BASES) {
     const fam = weatheredFamily({ kind, base, seedPrefix: 'priadus' });
     assert.equal(fam.length, 4, `${kind}: 4 variantes (tier low)`);
