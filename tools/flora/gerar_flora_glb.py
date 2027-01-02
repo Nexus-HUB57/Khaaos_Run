@@ -15,6 +15,10 @@ mais numerosas + destaque de ponta, cobertura alpha medida ≥70% em todas
 as espécies), casca com fissuras nítidas/nós/musgo em manchas, PNG em
 paleta de 256 cores (alpha binário preservado) e cards de copa dobrados
 na diagonal com normais por triângulo — mesmo nº de tris, gates intactos.
+Ciclo 6 (2027-01-02): densifica só as espécies mais esparsas dentro dos
+gates (palmeira herói, palmeira-anã, samambaia gigante, acácia) — mais
+frondes em 3 camadas de coroa, folíolos mais largos/longos, cards a mais
+na acácia; as outras 11 espécies saem byte-idênticas ao ciclo 5.
 
 Orçamentos (gate, não meta): herói LOD0 ≤ 4.500 tris, LOD1 ≤ 1.600,
 LOD2 ≤ 550, arquivo ≤ 500 KB; sub-bosque (plantado em maior número quando
@@ -419,7 +423,7 @@ def _ground(m):
 
 
 def frond(m, rng, origin, angle, length, lift, width, segs, dry=False,
-          leaflet_pairs=0, droop=0.85):
+          leaflet_pairs=0, droop=0.85, leaflet_len_f=0.40, leaflet_w=0.05):
     """Fronde em fita arqueada (raque) + folíolos separados em V.
 
     Ciclo 2: a fita sozinha lia como lâmina sólida; folíolos são quads
@@ -459,11 +463,11 @@ def frond(m, rng, origin, angle, length, lift, width, segs, dry=False,
         # envelope sem zero nas pontas: sin(pi*min(1,t*1.1)) zerava no
         # último par (t~0,96) e gerava folíolo degenerado (554 tris na
         # biblioteca do ciclo 4, medido) — ciclo 5 corrige a curva.
-        llen = length * 0.40 * math.sin(math.pi * (0.12 + 0.76 * t)) * rng.uniform(0.85, 1.1)
+        llen = length * leaflet_len_f * math.sin(math.pi * (0.12 + 0.76 * t)) * rng.uniform(0.85, 1.1)
         for sgn in (-1, 1):
             tip = tuple(base[k] + side[k] * sgn * llen + fwd[k] * llen * 0.38
                         + (0, -llen * 0.30, 0)[k] for k in range(3))
-            bw = 0.05  # meia-largura do folíolo ao longo da raque
+            bw = leaflet_w  # meia-largura do folíolo ao longo da raque
             a = m.vert(tuple(base[k] - fwd[k] * bw for k in range(3)), n, (u0 + 0.02, t))
             b = m.vert(tuple(base[k] + fwd[k] * bw for k in range(3)), n, (u0 + 0.10, t))
             c = m.vert(tuple(tip[k] + fwd[k] * bw * 0.4 for k in range(3)), n, (u0 + 0.10, min(1.0, t + 0.22)))
@@ -486,17 +490,21 @@ def build_palm(m, rng, spec, lod, sides):
         tube(m, [(math.cos(a) * 0.18, 0.35, math.sin(a) * 0.18),
                  (math.cos(a) * 0.62, 0.02, math.sin(a) * 0.62)], 0.11, 0.05, 4)
     crown = (pts[-1][0], 7.85, pts[-1][2])
-    blob(m, crown, (0.44, 0.36, 0.44), spec["seed"] + 5, detail=1 if lod == 0 else 0)
+    blob(m, crown, (0.52, 0.42, 0.52), spec["seed"] + 5, detail=1 if lod == 0 else 0)
     for k in range([12, 8, 4][lod]):  # cocos em cacho sob a coroa
         a = k / 12 * math.tau + rng.uniform(0, 0.6)
         rr = 0.30 + 0.16 * (k % 2)
         blob(m, (crown[0] + math.cos(a) * rr, crown[1] - 0.40 - 0.14 * (k % 3),
                  crown[2] + math.sin(a) * rr),
              (0.15, 0.18, 0.15), spec["seed"] + k, detail=0, u_region=BARK_U)
-    fronds = [52, 32, 18][lod]
-    dry_n = [9, 6, 4][lod]
+    # Ciclo 6: a prova v6 mostrava a copa ainda rala/fina (2.468 tris
+    # LOD0 de um gate de 4.500). Mais frondes/folíolos e fita mais larga,
+    # coroa em 3 camadas (alta curta, média, baixa longa e caída) p/ a
+    # massa ocupar volume em vez de leque plano — gate herói intacto.
+    fronds = [64, 36, 20][lod]
+    dry_n = [10, 6, 5][lod]
     segs = [6, 5, 4][lod]
-    leaflets = [8, 5, 0][lod]
+    leaflets = [10, 6, 2][lod]
     for f in range(fronds):
         dry = f >= fronds - dry_n
         a = f / fronds * math.tau + rng.uniform(-0.15, 0.15)
@@ -504,11 +512,19 @@ def build_palm(m, rng, spec, lod, sides):
         # (cos a > 0) mais longas/altas, contra o vento mais curtas —
         # copa com direção, nunca leque simétrico de clone.
         wind = 1.0 + 0.16 * math.cos(a)
-        length = rng.uniform(3.4, 4.3) * wind * (0.38 if dry else 1.0)
-        lift = (rng.uniform(0.55, 1.18) + 0.10 * math.cos(a)) if not dry \
-            else rng.uniform(-0.72, -0.45)
-        frond(m, rng, crown, a, length, lift, 0.11 if dry else 0.40, segs,
-              dry=dry, leaflet_pairs=0 if dry else leaflets, droop=0.68 if not dry else 0.5)
+        tier = f % 3  # camada da coroa: 0 alta, 1 média, 2 baixa
+        if dry:
+            length = rng.uniform(3.4, 4.3) * wind * 0.38
+            lift = rng.uniform(-0.72, -0.45)
+            droop = 0.5
+        else:
+            length = rng.uniform(*[(3.0, 3.7), (3.5, 4.3), (3.7, 4.6)][tier]) * wind
+            lift = rng.uniform(*[(0.98, 1.32), (0.66, 0.96), (0.34, 0.64)][tier]) \
+                + 0.08 * math.cos(a)
+            droop = [0.55, 0.68, 0.82][tier]
+        frond(m, rng, crown, a, length, lift, 0.11 if dry else 0.54, segs,
+              dry=dry, leaflet_pairs=0 if dry else leaflets, droop=droop,
+              leaflet_len_f=0.48, leaflet_w=0.08)
 
 
 # ---------------------------------------------------------- sub-bosque ----
@@ -527,13 +543,20 @@ def build_understory(spec, lod):
         crown = (0, 0.32, 0)
         blob(m, crown, (0.30, 0.24, 0.30), spec["seed"] + 3, detail=0)
         tube(m, [(0, 0, 0), (0.05, 0.34, 0)], 0.13, 0.09, sides)
-        n_fronds = [18, 12, 8][lod]
+        # Ciclo 6: era a mais leve do sub-bosque (770 tris LOD0 de um
+        # gate de 1.800) — mais frondes em camadas, folíolos mais
+        # largos/longos e mais cards no centro, gate intacto.
+        n_fronds = [26, 16, 11][lod]
         for f in range(n_fronds):
             a = f / n_fronds * math.tau + rng.uniform(-0.2, 0.2)
-            frond(m, rng, crown, a, rng.uniform(1.7, 2.3),
-                  rng.uniform(0.75, 1.25), 0.24, [5, 4, 3][lod],
-                  leaflet_pairs=[6, 3, 0][lod], droop=0.55)
-        leaf_cards(m, rng, (0, 0.62, 0), (0.72, 0.34, 0.72),
+            tier = f % 3  # 0 alta curta, 1 média, 2 baixa longa
+            length = rng.uniform(*[(1.5, 1.95), (1.75, 2.25), (1.95, 2.45)][tier])
+            lift = rng.uniform(*[(0.95, 1.30), (0.70, 1.05), (0.45, 0.80)][tier])
+            frond(m, rng, crown, a, length, lift, 0.34, [5, 4, 3][lod],
+                  leaflet_pairs=[8, 4, 2][lod],
+                  droop=[0.45, 0.55, 0.68][tier],
+                  leaflet_len_f=0.44, leaflet_w=0.07)
+        leaf_cards(m, rng, (0, 0.62, 0), (0.85, 0.40, 0.85),
                    int(spec["cards"] * card_f), spec["card_size"] * card_s)
         return _ground(m)
     if kind == "dwarf_palm":
@@ -543,15 +566,25 @@ def build_understory(spec, lod):
             top = (math.cos(lean_a) * h * 0.30, h, math.sin(lean_a) * h * 0.30)
             tube(m, [(0, 0, 0), (top[0] * 0.45, h * 0.55, top[2] * 0.45), top],
                  0.075, 0.05, sides + 1, v_repeat=4, ring_bump=0.06)
-            blob(m, top, (0.20, 0.16, 0.20), spec["seed"] + si, detail=0)
-            n_fronds = [11, 8, 5][lod]
+            blob(m, top, (0.24, 0.19, 0.24), spec["seed"] + si, detail=0)
+            # Ciclo 6: coroa rala nas 3 hastes (1.182 tris LOD0 de um
+            # gate de 1.800) — mais frondes em camadas e folíolos mais
+            # largos/longos por haste, gate de sub-bosque intacto.
+            n_fronds = [13, 9, 6][lod]
             for f in range(n_fronds):
                 a = f / n_fronds * math.tau + rng.uniform(-0.2, 0.2) + si
                 dry = f >= n_fronds - 2
-                frond(m, rng, top, a, rng.uniform(1.05, 1.45) * (0.42 if dry else 1.0),
-                      rng.uniform(0.6, 1.1) if not dry else -0.6,
-                      0.07 if dry else 0.24, [5, 4, 3][lod], dry=dry,
-                      leaflet_pairs=0 if dry else [5, 2, 0][lod], droop=0.66)
+                tier = f % 3  # 0 alta curta, 1 média, 2 baixa longa
+                if dry:
+                    length, lift, droop = rng.uniform(1.05, 1.45) * 0.42, -0.6, 0.66
+                else:
+                    length = rng.uniform(*[(0.95, 1.25), (1.10, 1.45), (1.20, 1.55)][tier])
+                    lift = rng.uniform(*[(0.85, 1.15), (0.60, 0.90), (0.40, 0.65)][tier])
+                    droop = [0.55, 0.66, 0.78][tier]
+                frond(m, rng, top, a, length, lift,
+                      0.07 if dry else 0.34, [5, 4, 3][lod], dry=dry,
+                      leaflet_pairs=0 if dry else [7, 3, 0][lod], droop=droop,
+                      leaflet_len_f=0.46, leaflet_w=0.07)
             if lod == 0:
                 for k in range(3):
                     a = k / 3 * math.tau + si
@@ -742,7 +775,7 @@ SPECIES = [
     dict(tier="hero", file="flora-ckesalth-acacia", world="Ckesalth", name="Acácia guarda-sol",
          kind="tree", seed=44, trunk_h=2.6, trunk_r=0.34, lean=0.30, branches=6,
          spread=0.9, rise=0.38, branch_len=1.9, canopy_y=5.1, bspread=0.6, up=0.18,
-         canopy_r=(3.0, 0.7, 3.0), cards=380, card_size=0.9, roots=5, bare=0.2, dry=True,
+         canopy_r=(3.0, 0.7, 3.0), cards=440, card_size=0.9, roots=5, bare=0.2, dry=True,
          bark=(0.40, 0.30, 0.20), bark_dark=(0.22, 0.16, 0.11),
          leaf_dark=(0.16, 0.28, 0.10), leaf_light=(0.45, 0.52, 0.24), leaf_len=34),
     dict(tier="hero", file="flora-arukheea-palmeira", world="Arukheea", name="Palmeira costeira",
@@ -769,7 +802,7 @@ UNDERSTORY = [
          leaf_dark=(0.07, 0.20, 0.08), leaf_light=(0.28, 0.42, 0.16), leaf_len=40),
     dict(tier="understory", file="flora-priadus-samambaia", world="Priadus",
          name="Samambaia gigante", kind="fern", seed=133, atlas=256,
-         cards=64, card_size=0.55, moss=(0.20, 0.38, 0.20),
+         cards=96, card_size=0.55, moss=(0.20, 0.38, 0.20),
          bark=(0.42, 0.36, 0.30), bark_dark=(0.22, 0.19, 0.16),
          leaf_dark=(0.05, 0.24, 0.09), leaf_light=(0.32, 0.58, 0.24), leaf_len=58),
     dict(tier="understory", file="flora-ckesalth-arbusto-espinhoso", world="Ckesalth",

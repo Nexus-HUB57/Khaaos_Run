@@ -86,38 +86,38 @@
       "world": "Ckesalth",
       "tier": "hero",
       "species": "Acácia guarda-sol",
-      "bytes": 342024,
+      "bytes": 378748,
       "tris": [
-        3116,
-        1202,
-        398
+        3368,
+        1264,
+        444
       ],
       "dims_m": [
-        8.8,
+        9.27,
         6.33,
-        8.4
+        8.86
       ],
       "alpha_coverage": 0.7557,
-      "sha256": "d7c66337d3076e85131d79aea92942a651664f21f0cc3f515dbb15f8e96a6b2d"
+      "sha256": "39e4fe08b79774049e976118c07dec6852faa3d70860086bdd1c82f70491eb61"
     },
     {
       "file": "flora-arukheea-palmeira.glb",
       "world": "Arukheea",
       "tier": "hero",
       "species": "Palmeira costeira",
-      "bytes": 258388,
+      "bytes": 344416,
       "tris": [
-        2468,
-        1144,
-        356
+        3396,
+        1384,
+        492
       ],
       "dims_m": [
-        7.71,
-        9.18,
-        8.28
+        8.67,
+        9.48,
+        9.35
       ],
       "alpha_coverage": 0.7295,
-      "sha256": "3a175a027756a579079bec769e968dabdaa59c28eadb1422e7498671d5c5c525"
+      "sha256": "76c7594cd4394eb94d30e37a80d11865d169fec4a6e647c9cdabbb5f038ee087"
     },
     {
       "file": "flora-cigkv-moita.glb",
@@ -162,19 +162,19 @@
       "world": "Priadus",
       "tier": "understory",
       "species": "Samambaia gigante",
-      "bytes": 99136,
+      "bytes": 157248,
       "tris": [
-        770,
-        318,
-        92
+        1314,
+        488,
+        208
       ],
       "dims_m": [
-        3.9,
-        1.14,
-        3.93
+        4.34,
+        1.56,
+        4.52
       ],
       "alpha_coverage": 0.7699,
-      "sha256": "ea403ac89fa9cde00e0788a347d665d2e073072964135c5afa34151f3bcd4de0"
+      "sha256": "7570c34171bb91f3153016df7c691fac3b2fda2c7be4fb09a0299fec9d1d09ee"
     },
     {
       "file": "flora-ckesalth-arbusto-espinhoso.glb",
@@ -200,19 +200,19 @@
       "world": "Arukheea",
       "tier": "understory",
       "species": "Palmeira-anã costeira",
-      "bytes": 113016,
+      "bytes": 152108,
       "tris": [
-        1182,
-        456,
-        198
+        1626,
+        588,
+        216
       ],
       "dims_m": [
-        3.25,
-        1.84,
-        2.96
+        3.38,
+        1.88,
+        2.98
       ],
       "alpha_coverage": 0.7696,
-      "sha256": "1e87c483a920b68836b582cbbb56ddd278fa25418ba8cd2230c52a31e604fdab"
+      "sha256": "c82eec7537347a8a97029e08e540efbc3dcf1756a8febf5b006192e11d2998f9"
     },
     {
       "file": "flora-cigkv-capim.glb",
