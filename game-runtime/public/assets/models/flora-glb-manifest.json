@@ -29,151 +29,159 @@
       "world": "CIGKV",
       "tier": "hero",
       "species": "Plátano de guerra",
-      "bytes": 431296,
+      "bytes": 422000,
       "tris": [
         3652,
         1436,
         482
       ],
       "dims_m": [
-        6.5,
-        8.42,
-        7.35
+        6.59,
+        8.51,
+        7.5
       ],
-      "sha256": "8ba7e2b2a199007a3f5dc678266a26458697ad20be59d10b4b98212a554df62f"
+      "alpha_coverage": 0.7346,
+      "sha256": "e0d21d5b3201b7eb845ce0f1b56888bb8b677c532212cc653bb1c959529d7d87"
     },
     {
       "file": "flora-barburhen-carvalho.glb",
       "world": "Barburhen",
       "tier": "hero",
       "species": "Carvalho retomado pelo musgo",
-      "bytes": 385588,
+      "bytes": 353336,
       "tris": [
         3648,
         1260,
         468
       ],
       "dims_m": [
-        9.42,
-        7.93,
-        8.71
+        9.63,
+        8.05,
+        8.95
       ],
-      "sha256": "aa74157bde22cc891f6a20456d5af8532aa97a696a000f67eb18d349a4e7420e"
+      "alpha_coverage": 0.7502,
+      "sha256": "238545b98be9e77ec973fe548e5d34ac7551f8586c5793070e12bebc13d08a3d"
     },
     {
       "file": "flora-priadus-figueira.glb",
       "world": "Priadus",
       "tier": "hero",
       "species": "Figueira estranguladora",
-      "bytes": 418812,
+      "bytes": 377076,
       "tris": [
         3984,
         1346,
         530
       ],
       "dims_m": [
-        11.47,
-        10.52,
-        10.37
+        11.6,
+        10.67,
+        10.42
       ],
-      "sha256": "537615dd71a1117315d0661c43e7acfcdb428f05bae14dc9b23ffd2eeae7faa9"
+      "alpha_coverage": 0.7238,
+      "sha256": "14755b2281d5cbdc5775e7c0122ac1114ade5789d6045e0164a2cd1ece5c1da6"
     },
     {
       "file": "flora-ckesalth-acacia.glb",
       "world": "Ckesalth",
       "tier": "hero",
       "species": "Acácia guarda-sol",
-      "bytes": 360336,
+      "bytes": 378748,
       "tris": [
-        3116,
-        1202,
-        398
+        3368,
+        1264,
+        444
       ],
       "dims_m": [
-        8.8,
-        6.24,
-        8.4
+        9.27,
+        6.33,
+        8.86
       ],
-      "sha256": "1a94d72c95634720dce260438332e849501748c7cc8f1593b68cc500655523b4"
+      "alpha_coverage": 0.7557,
+      "sha256": "39e4fe08b79774049e976118c07dec6852faa3d70860086bdd1c82f70491eb61"
     },
     {
       "file": "flora-arukheea-palmeira.glb",
       "world": "Arukheea",
       "tier": "hero",
       "species": "Palmeira costeira",
-      "bytes": 292840,
+      "bytes": 346752,
       "tris": [
-        1536,
-        808,
-        304
+        3396,
+        1384,
+        508
       ],
       "dims_m": [
-        7.54,
-        9.1,
-        7.34
+        8.67,
+        9.48,
+        9.35
       ],
-      "sha256": "c686e00d676a7202a092608847cf4eb635f07ab38d8025e55f550a40e0a1ea8d"
+      "alpha_coverage": 0.7295,
+      "sha256": "4c7b46d313aaffb292f868750ffdd2c9816effafb1d1a097a6b42908cda62959"
     },
     {
       "file": "flora-cigkv-moita.glb",
       "world": "CIGKV",
       "tier": "understory",
       "species": "Moita de plátano jovem",
-      "bytes": 202508,
+      "bytes": 218316,
       "tris": [
         1448,
         692,
         192
       ],
       "dims_m": [
-        2.9,
-        1.72,
-        2.6
+        3.07,
+        1.75,
+        2.75
       ],
-      "sha256": "7fb8426099ee69f028073ac9cbe5c62c0d4c6d8574ed50bb97e12937848c8d25"
+      "alpha_coverage": 0.8111,
+      "sha256": "d058a856eafdffa7f002cf0530746a4a52004769a303459436ac28bd37d3f2e0"
     },
     {
       "file": "flora-barburhen-arbusto-musgo.glb",
       "world": "Barburhen",
       "tier": "understory",
       "species": "Arbusto de musgo fantasma",
-      "bytes": 161644,
+      "bytes": 159944,
       "tris": [
         1094,
         582,
         186
       ],
       "dims_m": [
-        2.71,
-        1.7,
-        2.67
+        2.77,
+        1.77,
+        2.71
       ],
-      "sha256": "db1de138e471706cf2fcdc5e1de6a0d2393a2d56396bc15416208dab787c0859"
+      "alpha_coverage": 0.8216,
+      "sha256": "5ae8813d2dc53ffe5d7af8b4b937b36c6982325281a449236d3f45f5f125b741"
     },
     {
       "file": "flora-priadus-samambaia.glb",
       "world": "Priadus",
       "tier": "understory",
       "species": "Samambaia gigante",
-      "bytes": 136796,
+      "bytes": 159804,
       "tris": [
-        770,
-        318,
-        92
+        1314,
+        488,
+        250
       ],
       "dims_m": [
-        3.67,
-        1.11,
-        3.64
+        4.34,
+        1.56,
+        4.52
       ],
-      "sha256": "16a1dbbfff107f1c59f106d581c381610b467693e85b116f02e311c36f4032a3"
+      "alpha_coverage": 0.7699,
+      "sha256": "b7fe63f0b47091936a493083308e72381b4ecb77ea1de2128a24104741142b9e"
     },
     {
       "file": "flora-ckesalth-arbusto-espinhoso.glb",
       "world": "Ckesalth",
       "tier": "understory",
       "species": "Arbusto espinhoso seco",
-      "bytes": 155240,
+      "bytes": 156244,
       "tris": [
         1020,
         628,
@@ -181,35 +189,37 @@
       ],
       "dims_m": [
         2.75,
-        1.47,
-        2.43
+        1.53,
+        2.45
       ],
-      "sha256": "4085e4c4403fe1fd363c1633d96736cad509155552db025e2c130eb632bc90a5"
+      "alpha_coverage": 0.861,
+      "sha256": "fdb921bc9523a34727fcb3ca8aae60a4fd05a34c2540ad64ab780c474401440a"
     },
     {
       "file": "flora-arukheea-palmeira-ana.glb",
       "world": "Arukheea",
       "tier": "understory",
       "species": "Palmeira-anã costeira",
-      "bytes": 157348,
+      "bytes": 155104,
       "tris": [
-        1182,
-        456,
-        198
+        1626,
+        588,
+        252
       ],
       "dims_m": [
-        3.04,
-        1.84,
-        2.75
+        3.38,
+        1.88,
+        2.98
       ],
-      "sha256": "1ca77d346841afa3a6e9682abe161db257463c685aba90b0681664ba696306c3"
+      "alpha_coverage": 0.7696,
+      "sha256": "0095d9da0eb39576a6be616a96214aa98f7e33ad0cd9482dbc67ce6f19d82dc6"
     },
     {
       "file": "flora-cigkv-capim.glb",
       "world": "CIGKV",
       "tier": "ground",
       "species": "Tufo de capim temperado",
-      "bytes": 141496,
+      "bytes": 110292,
       "tris": [
         988,
         440,
@@ -217,17 +227,18 @@
       ],
       "dims_m": [
         2.11,
-        0.66,
+        0.61,
         2.35
       ],
-      "sha256": "241b6eedb7aaac043cf3d03951be595c3ef2be9428a6d85e23fac46a1f3a3c2e"
+      "alpha_coverage": 0.8299,
+      "sha256": "7969b5c94a8d1ae2649f45987a87583d1eb30b96b230cdae257ad72c96877d0c"
     },
     {
       "file": "flora-barburhen-musgo-solo.glb",
       "world": "Barburhen",
       "tier": "ground",
       "species": "Tapete de musgo e cogumelos",
-      "bytes": 121644,
+      "bytes": 87780,
       "tris": [
         1020,
         462,
@@ -238,32 +249,34 @@
         0.53,
         2.2
       ],
-      "sha256": "473a6e3d15d5cdf273b1211b96fd1642cb6ed24e928e243f6054c90ab5f0d48d"
+      "alpha_coverage": 0.8438,
+      "sha256": "097a3a59d91b1ebdd4ef6b03f4d4f4daf858e87a8ef92edc52aac9b256470686"
     },
     {
       "file": "flora-priadus-folhagem-solo.glb",
       "world": "Priadus",
       "tier": "ground",
       "species": "Folhagem rasteira tropical",
-      "bytes": 153864,
+      "bytes": 117896,
       "tris": [
         1040,
         348,
         86
       ],
       "dims_m": [
-        2.58,
-        0.98,
-        2.55
+        2.71,
+        1.0,
+        2.73
       ],
-      "sha256": "e0ffe6c2a66493e7f60a3ee3c13acd6071c118111c3c3e5d459c6dcb064df5ac"
+      "alpha_coverage": 0.773,
+      "sha256": "c7d5f47809a917fe5759e7cd0b983e87885078ff787ab9d79d46a4201dc6165c"
     },
     {
       "file": "flora-ckesalth-capim-seco.glb",
       "world": "Ckesalth",
       "tier": "ground",
       "species": "Capim seco dourado",
-      "bytes": 128008,
+      "bytes": 102988,
       "tris": [
         1048,
         358,
@@ -271,17 +284,18 @@
       ],
       "dims_m": [
         2.65,
-        0.78,
+        0.77,
         2.95
       ],
-      "sha256": "8bd52542f28b27c7c3f5af5b2f2e24675251395d678f09ccb48c60045ac6b222"
+      "alpha_coverage": 0.8384,
+      "sha256": "7fb5903f4d3c8450be1ff37192f5500a9428771000f1cc3f67cad67b9ab35e49"
     },
     {
       "file": "flora-arukheea-grama-duna.glb",
       "world": "Arukheea",
       "tier": "ground",
       "species": "Grama de duna costeira",
-      "bytes": 149636,
+      "bytes": 116136,
       "tris": [
         1068,
         476,
@@ -292,7 +306,8 @@
         0.67,
         3.41
       ],
-      "sha256": "d1dd949ef3cccd8322fdac5197eec6233f69fd7f7217127ea66c75c8f15ff96b"
+      "alpha_coverage": 0.8019,
+      "sha256": "687f330ceb7c699e3b5efa3eef0e2db1610b8c98b8125ae2a25c3ae2a0af1016"
     }
   ]
 }
