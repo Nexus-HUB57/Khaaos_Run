@@ -7,12 +7,21 @@
     ],
     "bytes": 500000
   },
+  "understory_budgets": {
+    "tris": [
+      1800,
+      700,
+      260
+    ],
+    "bytes": 220000
+  },
   "species": [
     {
       "file": "flora-cigkv-platano.glb",
       "world": "CIGKV",
+      "tier": "hero",
       "species": "Plátano de guerra",
-      "bytes": 431284,
+      "bytes": 431296,
       "tris": [
         3652,
         1436,
@@ -23,13 +32,14 @@
         8.42,
         7.35
       ],
-      "sha256": "26e78dc491502e5454cf8358ce8ee8d5282d4537c242607a089b47030e8ba471"
+      "sha256": "8ba7e2b2a199007a3f5dc678266a26458697ad20be59d10b4b98212a554df62f"
     },
     {
       "file": "flora-barburhen-carvalho.glb",
       "world": "Barburhen",
+      "tier": "hero",
       "species": "Carvalho retomado pelo musgo",
-      "bytes": 385576,
+      "bytes": 385588,
       "tris": [
         3648,
         1260,
@@ -40,13 +50,14 @@
         7.93,
         8.71
       ],
-      "sha256": "c031c9721f2e8cc38463ed9c46c6a20972959cb06282c54429f9383dc1017d13"
+      "sha256": "aa74157bde22cc891f6a20456d5af8532aa97a696a000f67eb18d349a4e7420e"
     },
     {
       "file": "flora-priadus-figueira.glb",
       "world": "Priadus",
+      "tier": "hero",
       "species": "Figueira estranguladora",
-      "bytes": 418796,
+      "bytes": 418812,
       "tris": [
         3984,
         1346,
@@ -57,13 +68,14 @@
         10.52,
         10.37
       ],
-      "sha256": "50c069c75089401ecbc079b04ae28a9e2c55320e228667a927c2af57ce79c203"
+      "sha256": "537615dd71a1117315d0661c43e7acfcdb428f05bae14dc9b23ffd2eeae7faa9"
     },
     {
       "file": "flora-ckesalth-acacia.glb",
       "world": "Ckesalth",
+      "tier": "hero",
       "species": "Acácia guarda-sol",
-      "bytes": 360320,
+      "bytes": 360336,
       "tris": [
         3116,
         1202,
@@ -74,24 +86,115 @@
         6.24,
         8.4
       ],
-      "sha256": "d5f6c5312f155e7ee02ff1b419979eaa6682728daa8da11565d5461e72390f73"
+      "sha256": "1a94d72c95634720dce260438332e849501748c7cc8f1593b68cc500655523b4"
     },
     {
       "file": "flora-arukheea-palmeira.glb",
       "world": "Arukheea",
+      "tier": "hero",
       "species": "Palmeira costeira",
-      "bytes": 203720,
+      "bytes": 292840,
       "tris": [
-        518,
-        332,
-        272
+        1536,
+        808,
+        304
       ],
       "dims_m": [
-        6.43,
-        8.42,
-        6.44
+        7.54,
+        9.1,
+        7.34
       ],
-      "sha256": "e2d35bc1f6a444a49e00d5d17e62966e9229bcf21ceabf299b5324967f75ea22"
+      "sha256": "c686e00d676a7202a092608847cf4eb635f07ab38d8025e55f550a40e0a1ea8d"
+    },
+    {
+      "file": "flora-cigkv-moita.glb",
+      "world": "CIGKV",
+      "tier": "understory",
+      "species": "Moita de plátano jovem",
+      "bytes": 202508,
+      "tris": [
+        1448,
+        692,
+        192
+      ],
+      "dims_m": [
+        2.9,
+        1.72,
+        2.6
+      ],
+      "sha256": "7fb8426099ee69f028073ac9cbe5c62c0d4c6d8574ed50bb97e12937848c8d25"
+    },
+    {
+      "file": "flora-barburhen-arbusto-musgo.glb",
+      "world": "Barburhen",
+      "tier": "understory",
+      "species": "Arbusto de musgo fantasma",
+      "bytes": 161644,
+      "tris": [
+        1094,
+        582,
+        186
+      ],
+      "dims_m": [
+        2.71,
+        1.7,
+        2.67
+      ],
+      "sha256": "db1de138e471706cf2fcdc5e1de6a0d2393a2d56396bc15416208dab787c0859"
+    },
+    {
+      "file": "flora-priadus-samambaia.glb",
+      "world": "Priadus",
+      "tier": "understory",
+      "species": "Samambaia gigante",
+      "bytes": 136796,
+      "tris": [
+        770,
+        318,
+        92
+      ],
+      "dims_m": [
+        3.67,
+        1.11,
+        3.64
+      ],
+      "sha256": "16a1dbbfff107f1c59f106d581c381610b467693e85b116f02e311c36f4032a3"
+    },
+    {
+      "file": "flora-ckesalth-arbusto-espinhoso.glb",
+      "world": "Ckesalth",
+      "tier": "understory",
+      "species": "Arbusto espinhoso seco",
+      "bytes": 155240,
+      "tris": [
+        1020,
+        628,
+        144
+      ],
+      "dims_m": [
+        2.75,
+        1.47,
+        2.43
+      ],
+      "sha256": "4085e4c4403fe1fd363c1633d96736cad509155552db025e2c130eb632bc90a5"
+    },
+    {
+      "file": "flora-arukheea-palmeira-ana.glb",
+      "world": "Arukheea",
+      "tier": "understory",
+      "species": "Palmeira-anã costeira",
+      "bytes": 157348,
+      "tris": [
+        1182,
+        456,
+        198
+      ],
+      "dims_m": [
+        3.04,
+        1.84,
+        2.75
+      ],
+      "sha256": "1ca77d346841afa3a6e9682abe161db257463c685aba90b0681664ba696306c3"
     }
   ]
 }

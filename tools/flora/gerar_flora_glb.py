@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 """Biblioteca GLB de flora do Khaaos Run — gerador determinístico (offline).
 
-Uma árvore-herói por mundo, cadeia LOD0/LOD1/LOD2 num único .glb por
+Uma árvore-herói + uma espécie de sub-bosque por mundo (ciclo 2,
+2027-01-01: camada de presença que faltava — veredito G100 "sem presença
+da flora respectiva"; nomes do sub-bosque são proposta da biblioteca, não
+cânone novo), cadeia LOD0/LOD1/LOD2 num único .glb por
 espécie (nodes `<nome>_LOD<n>`, fora da cena os LOD1+ — mesmo contrato de
 `extractGltfLods` em assets3d.js), 1 material PBR alpha-MASK double-sided,
-atlas 512² embutido (casca | massa foliar sólida | cluster de folhas com
-alpha). Origem no chão (y=0, centro da base), Y-up, 1 unidade = 1 m.
+atlas embutido (512² herói, 256² sub-bosque: casca | massa foliar sólida |
+cluster de folhas com alpha). Origem no chão (y=0, centro da base), Y-up, 1 unidade = 1 m.
 
-Orçamentos (gate, não meta): LOD0 ≤ 4.500 tris, LOD1 ≤ 1.600, LOD2 ≤ 550,
-arquivo ≤ 500 KB — a floresta é instanciada (Priadus Low ~246 árvores);
+Orçamentos (gate, não meta): herói LOD0 ≤ 4.500 tris, LOD1 ≤ 1.600,
+LOD2 ≤ 550, arquivo ≤ 500 KB; sub-bosque (plantado em maior número quando
+a troca vier) LOD0 ≤ 1.800, LOD1 ≤ 700, LOD2 ≤ 260, arquivo ≤ 220 KB — a
+floresta é instanciada (Priadus Low ~246 árvores);
 herói de 10–19 mil tris / 2,2 MB (biblioteca v1) não cabe no Low.
 
 Uso:  python3 tools/flora/gerar_flora_glb.py [dir_saida]
@@ -33,7 +38,7 @@ def _lerp(a, b, t):
 
 def make_atlas(spec, seed):
     rng = random.Random(seed * 7919)
-    S = 512
+    S = spec.get("atlas", 512)
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     px = img.load()
     bark, bark_dark = spec["bark"], spec["bark_dark"]
@@ -136,7 +141,7 @@ def tube(m, pts, r0, r1, sides, u_region=BARK_U, v_repeat=2.0, ring_bump=0.0):
             m.quad(rings[i][j], rings[i][j + 1], rings[i + 1][j + 1], rings[i + 1][j])
 
 
-def blob(m, center, radii, seed, detail=1):
+def blob(m, center, radii, seed, detail=1, u_region=None):
     """Massa foliar interna (icosfera deformada, UV sólido) — dá volume
     escuro atrás dos cards; sem ela o alpha vira papelão vazado."""
     rng = random.Random(seed)
@@ -164,7 +169,8 @@ def blob(m, center, radii, seed, detail=1):
     for v in verts:
         wob = 1 + (rng.random() - 0.5) * 0.22
         p = tuple(center[k] + v[k] * radii[k] * wob for k in range(3))
-        u = SOLID_U[0] + 0.02 + (v[0] * 0.5 + 0.5) * (SOLID_U[1] - SOLID_U[0] - 0.04)
+        reg = u_region or SOLID_U
+        u = reg[0] + 0.02 + (v[0] * 0.5 + 0.5) * (reg[1] - reg[0] - 0.04)
         base.append(m.vert(p, v, (u, v[1] * 0.5 + 0.5)))
     for a, b, c in faces:
         m.tri(base[a], base[b], base[c])
@@ -308,85 +314,256 @@ def _ground(m):
     return m
 
 
+
+def frond(m, rng, origin, angle, length, lift, width, segs, dry=False,
+          leaflet_pairs=0, droop=0.85):
+    """Fronde em fita arqueada (raque) + folíolos separados em V.
+
+    Ciclo 2: a fita sozinha lia como lâmina sólida; folíolos são quads
+    estreitos inclinados p/ frente/baixo a partir da raque, com UV de
+    folhas — silhueta de pena, nunca cone/lâmina cheia. Frondes secas
+    (saia) usam UV de casca e não ganham folíolo."""
+    side = (-math.sin(angle), 0, math.cos(angle))
+    fwd = (math.cos(angle), 0, math.sin(angle))
+    n = _norm((fwd[0] * 0.4, 1.0, fwd[2] * 0.4))
+    u0 = rng.uniform(LEAF_U[0] + 0.03, LEAF_U[1] - 0.34) if not dry else 0.02
+    pts = []
+    for i in range(segs + 1):
+        t = i / segs
+        horiz = length * t * 0.92
+        y = origin[1] + length * (math.sin(lift) * t - droop * t * t)
+        pts.append((origin[0] + fwd[0] * horiz, y, origin[2] + fwd[2] * horiz))
+    prev = None
+    for i, q in enumerate(pts):
+        t = i / segs
+        w = width * math.sin(math.pi * min(1.0, t * 1.15)) + 0.015
+        uv_l = (u0, t) if not dry else (0.02, t)
+        uv_r = (u0 + 0.30, t) if not dry else (0.24, t)
+        va = m.vert(tuple(q[k] - side[k] * w for k in range(3)), n, uv_l)
+        vb = m.vert(tuple(q[k] + side[k] * w for k in range(3)), n, uv_r)
+        if prev:
+            m.quad(prev[0], prev[1], vb, va)
+        prev = (va, vb)
+    if dry or not leaflet_pairs:
+        return
+    for j in range(leaflet_pairs):
+        t = 0.18 + 0.78 * (j / max(1, leaflet_pairs - 1)) if leaflet_pairs > 1 else 0.5
+        # ponto na raque (interpolação dos segmentos)
+        fi = t * segs
+        i0 = min(segs - 1, int(fi))
+        fr = fi - i0
+        base = tuple(pts[i0][k] + (pts[i0 + 1][k] - pts[i0][k]) * fr for k in range(3))
+        llen = length * 0.40 * math.sin(math.pi * min(1.0, t * 1.1)) * rng.uniform(0.85, 1.1)
+        for sgn in (-1, 1):
+            tip = tuple(base[k] + side[k] * sgn * llen + fwd[k] * llen * 0.38
+                        + (0, -llen * 0.30, 0)[k] for k in range(3))
+            bw = 0.05  # meia-largura do folíolo ao longo da raque
+            a = m.vert(tuple(base[k] - fwd[k] * bw for k in range(3)), n, (u0 + 0.02, t))
+            b = m.vert(tuple(base[k] + fwd[k] * bw for k in range(3)), n, (u0 + 0.10, t))
+            c = m.vert(tuple(tip[k] + fwd[k] * bw * 0.4 for k in range(3)), n, (u0 + 0.10, min(1.0, t + 0.22)))
+            d = m.vert(tuple(tip[k] - fwd[k] * bw * 0.4 for k in range(3)), n, (u0 + 0.02, min(1.0, t + 0.22)))
+            m.quad(a, b, c, d)
+
+
 def build_palm(m, rng, spec, lod, sides):
-    # tronco curvo anelado ~7 m, coroa de frondes em fita arqueada com
-    # alpha de folíolos, cocos e saia de frondes secas (UV de casca).
-    pts, x = [], 0.0
+    # tronco curvo anelado ~7 m, coroa densificada no ciclo 2 (a v2 era a
+    # espécie mais esparsa: 518 tris LOD0): mais frondes, folíolos
+    # separados, saia seca maior e mais cocos — dentro do mesmo gate herói.
+    pts = []
     for i in range(7):
         t = i / 6
-        x = 0.85 * t * t
-        pts.append((x, 7.8 * t, 0.12 * math.sin(t * 2)))
+        pts.append((0.85 * t * t, 7.8 * t, 0.12 * math.sin(t * 2)))
     tube(m, pts, 0.30, 0.17, sides + 2, v_repeat=7, ring_bump=0.05)
     for k in range(5):
         a = k / 5 * math.tau
         tube(m, [(math.cos(a) * 0.18, 0.35, math.sin(a) * 0.18),
                  (math.cos(a) * 0.62, 0.02, math.sin(a) * 0.62)], 0.11, 0.05, 4)
     crown = (pts[-1][0], 7.85, pts[-1][2])
-    blob(m, crown, (0.42, 0.34, 0.42), spec["seed"] + 5, detail=0)
-    for k in range(6 if lod == 0 else 3):  # cocos
-        a = k / 6 * math.tau + rng.uniform(0, 0.6)
-        blob(m, (crown[0] + math.cos(a) * 0.34, crown[1] - 0.42, crown[2] + math.sin(a) * 0.34),
-             (0.15, 0.18, 0.15), spec["seed"] + k, detail=0)
-    fronds = [23, 16, 10][lod]
+    blob(m, crown, (0.44, 0.36, 0.44), spec["seed"] + 5, detail=1 if lod == 0 else 0)
+    for k in range([9, 6, 3][lod]):  # cocos em cacho sob a coroa
+        a = k / 9 * math.tau + rng.uniform(0, 0.6)
+        rr = 0.30 + 0.16 * (k % 2)
+        blob(m, (crown[0] + math.cos(a) * rr, crown[1] - 0.40 - 0.14 * (k % 3),
+                 crown[2] + math.sin(a) * rr),
+             (0.15, 0.18, 0.15), spec["seed"] + k, detail=0, u_region=BARK_U)
+    fronds = [36, 24, 14][lod]
+    dry_n = [7, 5, 3][lod]
+    segs = [6, 5, 4][lod]
+    leaflets = [6, 4, 0][lod]
     for f in range(fronds):
-        dry = f >= fronds - 3
+        dry = f >= fronds - dry_n
         a = f / fronds * math.tau + rng.uniform(-0.15, 0.15)
-        length = rng.uniform(3.0, 3.8) * (0.5 if dry else 1.0)
-        lift = rng.uniform(0.45, 0.95) if not dry else -0.9
-        segs = 5 if lod == 0 else 4
-        prev = None
-        u0 = rng.uniform(LEAF_U[0] + 0.03, LEAF_U[1] - 0.34) if not dry else 0.02
-        for i in range(segs + 1):
-            t = i / segs
-            horiz = length * t * 0.92
-            y = crown[1] + length * (math.sin(lift) * t - 0.85 * t * t)
-            p = (crown[0] + math.cos(a) * horiz, y, crown[2] + math.sin(a) * horiz)
-            w = (0.30 if dry else 0.66) * math.sin(math.pi * min(1.0, t * 1.15)) + 0.02
-            side = (-math.sin(a), 0, math.cos(a))
-            n = _norm((math.cos(a) * 0.4, 1.0, math.sin(a) * 0.4))
-            uv_l = (u0, t) if not dry else (0.02, t)
-            uv_r = (u0 + 0.30, t) if not dry else (0.24, t)
-            va = m.vert(tuple(p[k] - side[k] * w for k in range(3)), n, uv_l)
-            vb = m.vert(tuple(p[k] + side[k] * w for k in range(3)), n, uv_r)
-            if prev:
-                m.quad(prev[0], prev[1], vb, va)
-            prev = (va, vb)
+        length = rng.uniform(3.4, 4.3) * (0.38 if dry else 1.0)
+        lift = rng.uniform(0.55, 1.18) if not dry else rng.uniform(-0.72, -0.45)
+        frond(m, rng, crown, a, length, lift, 0.11 if dry else 0.40, segs,
+              dry=dry, leaflet_pairs=0 if dry else leaflets, droop=0.68 if not dry else 0.5)
 
+
+# ---------------------------------------------------------- sub-bosque ----
+# Camada de presença (1,0–2,2 m): identidade do arquétipo do mundo em
+# escala de arbusto — nunca esfera/blob genérico. LOD enxuto porque o
+# plantio futuro é em número maior que o herói.
+UNDER_LOD = [(5, 1.0, 1.0), (4, 0.40, 1.3), (3, 0.15, 1.9)]  # lados, cards, tam.
+
+
+def build_understory(spec, lod):
+    rng = random.Random(spec["seed"] + lod * 131)
+    sides, card_f, card_s = UNDER_LOD[lod]
+    m = Mesh()
+    kind = spec["kind"]
+    if kind == "fern":
+        crown = (0, 0.32, 0)
+        blob(m, crown, (0.30, 0.24, 0.30), spec["seed"] + 3, detail=0)
+        tube(m, [(0, 0, 0), (0.05, 0.34, 0)], 0.13, 0.09, sides)
+        n_fronds = [18, 12, 8][lod]
+        for f in range(n_fronds):
+            a = f / n_fronds * math.tau + rng.uniform(-0.2, 0.2)
+            frond(m, rng, crown, a, rng.uniform(1.7, 2.3),
+                  rng.uniform(0.75, 1.25), 0.24, [5, 4, 3][lod],
+                  leaflet_pairs=[6, 3, 0][lod], droop=0.55)
+        leaf_cards(m, rng, (0, 0.62, 0), (0.72, 0.34, 0.72),
+                   int(spec["cards"] * card_f), spec["card_size"] * card_s)
+        return _ground(m)
+    if kind == "dwarf_palm":
+        # muda em touceira: 3 troncos curtos anelados inclinados p/ fora,
+        # coroas de frondes com folíolos — presença costeira sem virar herói.
+        for si, (h, lean_a) in enumerate([(1.45, 0.4), (1.05, 2.5), (0.72, 4.4)]):
+            top = (math.cos(lean_a) * h * 0.30, h, math.sin(lean_a) * h * 0.30)
+            tube(m, [(0, 0, 0), (top[0] * 0.45, h * 0.55, top[2] * 0.45), top],
+                 0.075, 0.05, sides + 1, v_repeat=4, ring_bump=0.06)
+            blob(m, top, (0.20, 0.16, 0.20), spec["seed"] + si, detail=0)
+            n_fronds = [11, 8, 5][lod]
+            for f in range(n_fronds):
+                a = f / n_fronds * math.tau + rng.uniform(-0.2, 0.2) + si
+                dry = f >= n_fronds - 2
+                frond(m, rng, top, a, rng.uniform(1.05, 1.45) * (0.42 if dry else 1.0),
+                      rng.uniform(0.6, 1.1) if not dry else -0.6,
+                      0.07 if dry else 0.24, [5, 4, 3][lod], dry=dry,
+                      leaflet_pairs=0 if dry else [5, 2, 0][lod], droop=0.66)
+            if lod == 0:
+                for k in range(3):
+                    a = k / 3 * math.tau + si
+                    blob(m, (top[0] + math.cos(a) * 0.17, top[1] - 0.24,
+                             top[2] + math.sin(a) * 0.17),
+                         (0.08, 0.10, 0.08), spec["seed"] + 20 + si * 3 + k, detail=0, u_region=BARK_U)
+        return _ground(m)
+    # shrub / thorn: caules múltiplos da base, raminhos, copa de cards
+    # descentralizada (2–3 centros) — silhueta irregular, não esfera.
+    n_stems = spec["stems"] if lod < 2 else max(4, spec["stems"] - 3)
+    tops = []
+    for k in range(n_stems):
+        a = k / n_stems * math.tau + rng.uniform(-0.35, 0.35)
+        lean = spec["lean"] * rng.uniform(0.6, 1.25)
+        h = spec["stem_h"] * rng.uniform(0.75, 1.12)
+        top = (math.cos(a) * lean, h, math.sin(a) * lean)
+        mid = (math.cos(a) * lean * 0.4 + rng.uniform(-0.08, 0.08), h * 0.52,
+               math.sin(a) * lean * 0.4 + rng.uniform(-0.08, 0.08))
+        tube(m, [(math.cos(a) * 0.10, 0, math.sin(a) * 0.10), mid, top],
+             spec["stem_r"], spec["stem_r"] * 0.45, sides, v_repeat=2)
+        tops.append(top)
+        # raminhos nus saindo da copa (identidade ghostwood/seca; no
+        # temperado são curtos e cobertos)
+        for _ in range([3, 2, 0][lod] if kind == "thorn" else [2, 1, 0][lod]):
+            ta = a + rng.uniform(-0.9, 0.9)
+            tl = rng.uniform(0.35, 0.75) * (0.95 if kind == "thorn" else 0.8)
+            tip = (top[0] + math.cos(ta) * tl, top[1] + rng.uniform(0.05, 0.42),
+                   top[2] + math.sin(ta) * tl)
+            tube(m, [top, tip], spec["stem_r"] * 0.4, 0.008, 3)
+    cy, radii = spec["canopy_y"], spec["canopy_r"]
+    if lod < 2:
+        blob(m, (0, cy, 0), tuple(r * 0.44 for r in radii), spec["seed"] + 7, detail=1)
+    centers = [(0, cy, 0),
+               (radii[0] * 0.55, cy + radii[1] * 0.45, radii[2] * 0.3),
+               (-radii[0] * 0.5, cy + radii[1] * 0.25, -radii[2] * 0.45)]
+    per = int(spec["cards"] * card_f / len(centers))
+    for c in centers:
+        leaf_cards(m, rng, c, tuple(r * 0.78 for r in radii), per,
+                   spec["card_size"] * card_s)
+    for top in tops:  # tufos nas pontas dos caules (não só no centro)
+        if rng.random() < spec.get("bare", 0.0):
+            continue
+        leaf_cards(m, rng, top, (0.34, 0.26, 0.34),
+                   max(3, int(26 * card_f)), spec["card_size"] * 0.85 * card_s)
+    for _ in range(int(spec.get("strands", 0) * (1 if lod == 0 else 0.4))):
+        a = rng.uniform(0, math.tau)
+        strand(m, rng, (math.cos(a) * radii[0] * rng.uniform(0.5, 0.95),
+                        cy + radii[1] * 0.3, math.sin(a) * radii[2] * rng.uniform(0.5, 0.95)),
+               rng.uniform(0.45, 0.95), width=0.07)
+    return _ground(m)
 
 SPECIES = [
-    dict(file="flora-cigkv-platano", world="CIGKV", name="Plátano de guerra",
+    dict(tier="hero", file="flora-cigkv-platano", world="CIGKV", name="Plátano de guerra",
          kind="tree", seed=11, trunk_h=3.1, trunk_r=0.36, lean=0.08, branches=6,
          spread=0.62, rise=0.8, branch_len=2.1, canopy_y=6.1,
          canopy_r=(2.55, 1.45, 2.55), cards=520, card_size=0.95, roots=5,
          bark=(0.52, 0.46, 0.38), bark_dark=(0.30, 0.26, 0.20),
          leaf_dark=(0.09, 0.27, 0.08), leaf_light=(0.36, 0.54, 0.19), leaf_len=48),
-    dict(file="flora-barburhen-carvalho", world="Barburhen", name="Carvalho retomado pelo musgo",
+    dict(tier="hero", file="flora-barburhen-carvalho", world="Barburhen", name="Carvalho retomado pelo musgo",
          kind="tree", seed=22, trunk_h=3.8, trunk_r=0.48, lean=0.55, branches=7,
          spread=0.78, rise=0.42, branch_len=2.0, canopy_y=6.6, bspread=0.75, up=0.12,
          canopy_r=(2.6, 1.1, 2.6), cards=380, card_size=0.9, roots=6, bare=0.35,
          strands=22, moss=(0.36, 0.46, 0.30),
          bark=(0.36, 0.29, 0.22), bark_dark=(0.18, 0.15, 0.12),
          leaf_dark=(0.07, 0.20, 0.08), leaf_light=(0.28, 0.42, 0.16), leaf_len=42),
-    dict(file="flora-priadus-figueira", world="Priadus", name="Figueira estranguladora",
+    dict(tier="hero", file="flora-priadus-figueira", world="Priadus", name="Figueira estranguladora",
          kind="tree", seed=33, trunk_h=4.6, trunk_r=0.72, lean=0.05, branches=7,
          spread=0.85, rise=0.55, branch_len=2.6, canopy_y=8.6,
          canopy_r=(3.2, 1.7, 3.2), cards=380, card_size=1.05, roots=7,
          buttress=True, aerial_roots=True, strands=10, moss=(0.20, 0.38, 0.20),
          bark=(0.42, 0.36, 0.30), bark_dark=(0.22, 0.19, 0.16),
          leaf_dark=(0.05, 0.24, 0.09), leaf_light=(0.30, 0.56, 0.22), leaf_len=54),
-    dict(file="flora-ckesalth-acacia", world="Ckesalth", name="Acácia guarda-sol",
+    dict(tier="hero", file="flora-ckesalth-acacia", world="Ckesalth", name="Acácia guarda-sol",
          kind="tree", seed=44, trunk_h=2.6, trunk_r=0.34, lean=0.30, branches=6,
          spread=0.9, rise=0.38, branch_len=1.9, canopy_y=5.1, bspread=0.6, up=0.18,
          canopy_r=(3.0, 0.7, 3.0), cards=380, card_size=0.9, roots=5, bare=0.2, dry=True,
          bark=(0.40, 0.30, 0.20), bark_dark=(0.22, 0.16, 0.11),
          leaf_dark=(0.16, 0.28, 0.10), leaf_light=(0.45, 0.52, 0.24), leaf_len=34),
-    dict(file="flora-arukheea-palmeira", world="Arukheea", name="Palmeira costeira",
+    dict(tier="hero", file="flora-arukheea-palmeira", world="Arukheea", name="Palmeira costeira",
          kind="palm", seed=55, rings=True,
          bark=(0.50, 0.42, 0.32), bark_dark=(0.30, 0.25, 0.19),
          leaf_dark=(0.08, 0.30, 0.12), leaf_light=(0.38, 0.60, 0.24), leaf_len=66),
 ]
 
+# Sub-bosque (ciclo 2): 1 espécie por mundo, identidade do arquétipo em
+# escala de presença. Nomes = proposta da biblioteca (não cânone novo).
+UNDERSTORY = [
+    dict(tier="understory", file="flora-cigkv-moita", world="CIGKV",
+         name="Moita de plátano jovem", kind="shrub", seed=111, atlas=256,
+         stems=8, stem_h=1.0, stem_r=0.05, lean=0.68, canopy_y=0.92,
+         canopy_r=(1.05, 0.55, 1.05), cards=350, card_size=0.52, bare=0.1,
+         bark=(0.52, 0.46, 0.38), bark_dark=(0.30, 0.26, 0.20),
+         leaf_dark=(0.09, 0.27, 0.08), leaf_light=(0.38, 0.56, 0.20), leaf_len=44),
+    dict(tier="understory", file="flora-barburhen-arbusto-musgo", world="Barburhen",
+         name="Arbusto de musgo fantasma", kind="shrub", seed=122, atlas=256,
+         stems=7, stem_h=1.1, stem_r=0.055, lean=0.85, canopy_y=0.98,
+         canopy_r=(1.0, 0.48, 1.0), cards=215, card_size=0.5, bare=0.45,
+         strands=26, moss=(0.36, 0.46, 0.30),
+         bark=(0.36, 0.29, 0.22), bark_dark=(0.18, 0.15, 0.12),
+         leaf_dark=(0.07, 0.20, 0.08), leaf_light=(0.28, 0.42, 0.16), leaf_len=40),
+    dict(tier="understory", file="flora-priadus-samambaia", world="Priadus",
+         name="Samambaia gigante", kind="fern", seed=133, atlas=256,
+         cards=64, card_size=0.55, moss=(0.20, 0.38, 0.20),
+         bark=(0.42, 0.36, 0.30), bark_dark=(0.22, 0.19, 0.16),
+         leaf_dark=(0.05, 0.24, 0.09), leaf_light=(0.32, 0.58, 0.24), leaf_len=58),
+    dict(tier="understory", file="flora-ckesalth-arbusto-espinhoso", world="Ckesalth",
+         name="Arbusto espinhoso seco", kind="thorn", seed=144, atlas=256,
+         stems=9, stem_h=0.9, stem_r=0.042, lean=0.72, canopy_y=0.86,
+         canopy_r=(0.95, 0.42, 0.95), cards=195, card_size=0.46, bare=0.35,
+         dry=True,
+         bark=(0.40, 0.30, 0.20), bark_dark=(0.22, 0.16, 0.11),
+         leaf_dark=(0.16, 0.28, 0.10), leaf_light=(0.45, 0.52, 0.24), leaf_len=32),
+    dict(tier="understory", file="flora-arukheea-palmeira-ana", world="Arukheea",
+         name="Palmeira-anã costeira", kind="dwarf_palm", seed=155, atlas=256,
+         rings=True,
+         bark=(0.50, 0.42, 0.32), bark_dark=(0.30, 0.25, 0.19),
+         leaf_dark=(0.08, 0.30, 0.12), leaf_light=(0.38, 0.60, 0.24), leaf_len=60),
+]
+
+SPECIES = SPECIES + UNDERSTORY
+
 BUDGETS = {"tris": [4500, 1600, 550], "bytes": 500_000}
+UNDERSTORY_BUDGETS = {"tris": [1800, 700, 260], "bytes": 220_000}
+BUDGET_BY_TIER = {"hero": BUDGETS, "understory": UNDERSTORY_BUDGETS}
 
 
 # ------------------------------------------------------------------ GLB ----
@@ -443,7 +620,7 @@ def write_glb(spec, meshes, atlas_png):
                       "wrapS": 10497, "wrapT": 10497}],
         "bufferViews": views, "accessors": accessors,
         "buffers": [{"byteLength": offset}],
-        "extras": {"world": spec["world"], "species": spec["name"],
+        "extras": {"world": spec["world"], "species": spec["name"], "tier": spec["tier"],
                    "origin": "ground-center", "units": "meters", "up": "Y"},
     }
     js = json.dumps(doc, separators=(",", ":")).encode()
@@ -460,25 +637,28 @@ def main(out_dir):
     manifest = []
     for spec in SPECIES:
         atlas = make_atlas(spec, spec["seed"])
-        meshes = [build_tree(spec, lod) for lod in range(3)]
+        build = build_understory if spec["tier"] == "understory" else build_tree
+        meshes = [build(spec, lod) for lod in range(3)]
         glb = write_glb(spec, meshes, atlas)
         tris = [len(m.idx) // 3 for m in meshes]
         dims = [round(max(p[k] for p in meshes[0].pos) - min(p[k] for p in meshes[0].pos), 2)
                 for k in range(3)]
+        budget = BUDGET_BY_TIER[spec["tier"]]
         for lod, t in enumerate(tris):
-            assert t <= BUDGETS["tris"][lod], f"{spec['file']} LOD{lod} {t} tris > orçamento"
-        assert len(glb) <= BUDGETS["bytes"], f"{spec['file']} {len(glb)} B > orçamento"
+            assert t <= budget["tris"][lod], f"{spec['file']} LOD{lod} {t} tris > orçamento"
+        assert len(glb) <= budget["bytes"], f"{spec['file']} {len(glb)} B > orçamento"
         path = os.path.join(out_dir, spec["file"] + ".glb")
         with open(path, "wb") as fh:
             fh.write(glb)
-        entry = {"file": spec["file"] + ".glb", "world": spec["world"],
+        entry = {"file": spec["file"] + ".glb", "world": spec["world"], "tier": spec["tier"],
                  "species": spec["name"], "bytes": len(glb), "tris": tris,
                  "dims_m": dims, "sha256": hashlib.sha256(glb).hexdigest()}
         manifest.append(entry)
         print(f"{entry['file']}: {len(glb)} B tris={tris} dims={dims} "
               f"sha={entry['sha256'][:12]}")
     with open(os.path.join(out_dir, "flora-glb-manifest.json"), "w") as fh:
-        json.dump({"budgets": BUDGETS, "species": manifest}, fh, indent=2, ensure_ascii=False)
+        json.dump({"budgets": BUDGETS, "understory_budgets": UNDERSTORY_BUDGETS,
+                   "species": manifest}, fh, indent=2, ensure_ascii=False)
         fh.write("\n")
     return manifest
 
