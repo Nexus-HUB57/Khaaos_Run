@@ -105,11 +105,11 @@
       "world": "Arukheea",
       "tier": "hero",
       "species": "Palmeira costeira",
-      "bytes": 344416,
+      "bytes": 346752,
       "tris": [
         3396,
         1384,
-        492
+        508
       ],
       "dims_m": [
         8.67,
@@ -117,7 +117,7 @@
         9.35
       ],
       "alpha_coverage": 0.7295,
-      "sha256": "76c7594cd4394eb94d30e37a80d11865d169fec4a6e647c9cdabbb5f038ee087"
+      "sha256": "4c7b46d313aaffb292f868750ffdd2c9816effafb1d1a097a6b42908cda62959"
     },
     {
       "file": "flora-cigkv-moita.glb",
@@ -162,11 +162,11 @@
       "world": "Priadus",
       "tier": "understory",
       "species": "Samambaia gigante",
-      "bytes": 157248,
+      "bytes": 159804,
       "tris": [
         1314,
         488,
-        208
+        250
       ],
       "dims_m": [
         4.34,
@@ -174,7 +174,7 @@
         4.52
       ],
       "alpha_coverage": 0.7699,
-      "sha256": "7570c34171bb91f3153016df7c691fac3b2fda2c7be4fb09a0299fec9d1d09ee"
+      "sha256": "b7fe63f0b47091936a493083308e72381b4ecb77ea1de2128a24104741142b9e"
     },
     {
       "file": "flora-ckesalth-arbusto-espinhoso.glb",
@@ -200,11 +200,11 @@
       "world": "Arukheea",
       "tier": "understory",
       "species": "Palmeira-anã costeira",
-      "bytes": 152108,
+      "bytes": 155104,
       "tris": [
         1626,
         588,
-        216
+        252
       ],
       "dims_m": [
         3.38,
@@ -212,7 +212,7 @@
         2.98
       ],
       "alpha_coverage": 0.7696,
-      "sha256": "c82eec7537347a8a97029e08e540efbc3dcf1756a8febf5b006192e11d2998f9"
+      "sha256": "0095d9da0eb39576a6be616a96214aa98f7e33ad0cd9482dbc67ce6f19d82dc6"
     },
     {
       "file": "flora-cigkv-capim.glb",

@@ -1,4 +1,4 @@
-# Flora GLB — biblioteca por mundo: herói + sub-bosque + solo + variantes + textura + copa (ciclo 6)
+# Flora GLB — biblioteca por mundo: herói + sub-bosque + solo + variantes + textura + copa + LOD2 (ciclo 7)
 
 Missão Lucas 2027-01-01 21:50 (12 h): aprimorar a flora end to end com
 `.glb`, todas as árvores dos mundos, sem merge (Lucas), sem duplicar a
@@ -24,6 +24,46 @@ fila, estados separados.
 - **Teste** `flora-glb-biblioteca.test.js`: manifesto × arquivos,
   orçamentos por tier, contrato LOD, origem, flag e ciclo de vida da
   vitrine.
+
+## Ciclo 7 (2027-01-02 manhã) — silhueta do LOD2 das frondosas
+
+PR **empilhada sobre a #791** (ciclo 6, ainda não mergeada quando este
+ciclo abriu): retarget p/ `main` após #788/#789/#790/#791 mergearem,
+nessa ordem; não liberada antes disso. Dimensão mais fraca medida: o
+**LOD2** (o que o Low vê de longe) das frondosas. IoU da máscara alpha
+(alpha-MASK ≥0,35) LOD2×LOD0, projeção ortográfica, pitch de olho do
+jogador, 4 yaws, mesma escala: palmeira **0,398** (área 0,45 do LOD0),
+palmeira-anã **0,384** (0,43), samambaia **0,441** (0,57) — as piores
+da biblioteca (heróis de cards: 0,60–0,69). O ciclo 6 densificou a
+copa de perto; de longe a palmeira seguia rala. Correção só no LOD2,
+dentro dos mesmos gates, LOD0/LOD1 intactos — as outras **12 espécies
+saem byte-idênticas ao ciclo 6** (hash conferido):
+
+| Espécie | Antes (ciclo 6) | Depois (ciclo 7) | Silhueta LOD2×LOD0 | Gate |
+|---|---|---|---|---|
+| Palmeira costeira (Arukheea, herói) | 3.396/1.384/492 tris · 344.416 B | **3.396/1.384/508 tris · 346.752 B** | IoU 0,398→**0,473** · área 0,45→**0,55** | ≤4.500/1.600/550 · ≤500 KB |
+| Palmeira-anã (Arukheea, sub-bosque) | 1.626/588/216 tris · 152.108 B | **1.626/588/252 tris · 155.104 B** | IoU 0,384→**0,470** · área 0,43→**0,57** | ≤1.800/700/260 · ≤220 KB |
+| Samambaia gigante (Priadus, sub-bosque) | 1.314/488/208 tris · 157.248 B | **1.314/488/250 tris · 159.804 B** | IoU 0,441→**0,499** · área 0,57→**0,70** | ≤1.800/700/260 · ≤220 KB |
+
+Como: só no LOD2, fita/folíolo mais largos e longos e fronde +5–6%
+compensa o nº menor de frondes (palmeira fita 0,54→0,78 m, folíolo
+0,48→0,58 do comprimento; samambaia 0,34→0,50 m; palmeira-anã
+0,34→0,52 m); densidade real onde cabia — palmeira 20→23 frondes
+(saia seca 5→4, proporção do LOD0) pagas pelos cocos do LOD2 (4→2,
+invisíveis de longe), samambaia 11→14 frondes, palmeira-anã ganha
+**1 par de folíolos** por fronde (era a única frondosa com zero no
+LOD2) pago pelo tronco de 3 lados no LOD2. Biblioteca:
+**3.254.528 → 3.262.416 B (+7.888 B)**. Gerador determinístico
+(regenerar 2× = mesmos hashes), zero degenerados e alpha ≥70%
+seguem travados no teste, com os números novos do ciclo 7.
+
+Prova visual local (render isolado LOD0 referência × LOD2 antes →
+depois, mesma câmera/escala/bounds do LOD0, não é frame de jogo):
+`prova-biblioteca-v8-ciclo7-lod2.png` com o Lucas. Limite honesto: o
+LOD2 segue com ~metade da área de silhueta do LOD0 e, ampliado na
+prova, a fronde lê como fita/triângulo — é LOD de distância, não de
+perto; qualidade final é o olho do Lucas no G100, e plantio na
+partida continua fora (veredito + baseline #774).
 
 ## Ciclo 6 (2027-01-02 manhã) — copa densificada nas espécies esparsas
 
@@ -182,23 +222,24 @@ floresta instanciada do Low (Priadus ~246 árvores). Gate do herói:
 | Barburhen | Carvalho retomado pelo musgo | herói | 353.336 | 3.648/1.260/468 | 9,6×8,1×8,9 | 75% | `238545b98be9…` |
 | Priadus | Figueira estranguladora | herói | 377.076 | 3.984/1.346/530 | 11,6×10,7×10,4 | 72% | `14755b2281d5…` |
 | Ckesalth | Acácia guarda-sol | herói | 378.748 | 3.368/1.264/444 | 9,3×6,3×8,9 | 76% | `39e4fe08b797…` |
-| Arukheea | Palmeira costeira | herói | 344.416 | 3.396/1.384/492 | 8,7×9,5×9,4 | 73% | `76c7594cd439…` |
+| Arukheea | Palmeira costeira | herói | 346.752 | 3.396/1.384/508 | 8,7×9,5×9,4 | 73% | `4c7b46d313aa…` |
 | CIGKV | Moita de plátano jovem | sub-bosque | 218.316 | 1.448/692/192 | 3,1×1,8×2,8 | 81% | `d058a856eafd…` |
 | Barburhen | Arbusto de musgo fantasma | sub-bosque | 159.944 | 1.094/582/186 | 2,8×1,8×2,7 | 82% | `5ae8813d2dc5…` |
-| Priadus | Samambaia gigante | sub-bosque | 157.248 | 1.314/488/208 | 4,3×1,6×4,5 | 77% | `7570c34171bb…` |
+| Priadus | Samambaia gigante | sub-bosque | 159.804 | 1.314/488/250 | 4,3×1,6×4,5 | 77% | `b7fe63f0b470…` |
 | Ckesalth | Arbusto espinhoso seco | sub-bosque | 156.244 | 1.020/628/144 | 2,8×1,5×2,5 | 86% | `fdb921bc9523…` |
-| Arukheea | Palmeira-anã costeira | sub-bosque | 152.108 | 1.626/588/216 | 3,4×1,9×3,0 | 77% | `c82eec753734…` |
+| Arukheea | Palmeira-anã costeira | sub-bosque | 155.104 | 1.626/588/252 | 3,4×1,9×3,0 | 77% | `0095d9da0eb3…` |
 | CIGKV | Tufo de capim temperado | solo | 110.292 | 988/440/176 | 2,1×0,6×2,4 | 83% | `7969b5c94a8d…` |
 | Barburhen | Tapete de musgo e cogumelos | solo | 87.780 | 1.020/462/192 | 2,1×0,5×2,2 | 84% | `097a3a59d91b…` |
 | Priadus | Folhagem rasteira tropical | solo | 117.896 | 1.040/348/86 | 2,7×1,0×2,7 | 77% | `c7d5f47809a9…` |
 | Ckesalth | Capim seco dourado | solo | 102.988 | 1.048/358/140 | 2,6×0,8×3,0 | 84% | `7fb5903f4d3c…` |
 | Arukheea | Grama de duna costeira | solo | 116.136 | 1.068/476/190 | 3,0×0,7×3,4 | 80% | `687f330ceb7c…` |
 
-Total da biblioteca: **3.254.528 B** (ciclo 1: 1.799.696 B; ciclo 2:
+Total da biblioteca: **3.262.416 B** (ciclo 1: 1.799.696 B; ciclo 2:
 +902.712 B de sub-bosque/palmeira; ciclo 3: +694.648 B de solo;
 ciclo 4: +79.088 B só da palmeira densificada — variantes = 0 B;
 ciclo 5: −441.572 B de textura/dobra com paleta PNG;
-ciclo 6: +219.956 B de copa nas 4 espécies esparsas). É custo de
+ciclo 6: +219.956 B de copa nas 4 espécies esparsas;
+ciclo 7: +7.888 B de silhueta LOD2 nas 3 frondosas). É custo de
 download do pacote, não de partida: sem `?floraGlb=1` nenhum GLB é
 baixado; a troca da floresta instanciada decide depois, com baseline.
 
@@ -222,7 +263,8 @@ frame de jogo): `prova-biblioteca-v3-ciclo2.png` com o Lucas.
   folha individual), atlas 256² do sub-bosque/solo é compromisso de
   bytes (folha mais grossa de perto), paleta de 256 cores pode bandar
   gradiente de casca sob zoom, coroa da palmeira segue fita com
-  folíolo — qualidade final é o olho do Lucas no G100.
+  folíolo, LOD2 das frondosas retém ~metade da silhueta do LOD0 —
+  qualidade final é o olho do Lucas no G100.
 
 ## Regenerar
 

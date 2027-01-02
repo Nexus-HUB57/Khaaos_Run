@@ -348,23 +348,45 @@ test('cards de copa dobrados: diagonal com normais por triângulo (ciclo 5)', ()
 });
 
 test('ciclo 6: copa densificada nas espécies esparsas, gates intactos', () => {
-  // Antes (ciclo 5) -> depois medido; as outras 11 espécies seguem
-  // byte-idênticas (sha travado no manifesto, conferido acima).
+  // LOD0/LOD1 do ciclo 6 seguem travados; o LOD2 das 3 frondosas foi
+  // refeito no ciclo 7 (teste abaixo) e o total da biblioteca idem.
   const byFile = Object.fromEntries(manifest.species.map((s) => [s.file, s]));
   const expected = {
-    'flora-arukheea-palmeira.glb': { tris: [3396, 1384, 492], bytes: 344416 },
-    'flora-arukheea-palmeira-ana.glb': { tris: [1626, 588, 216], bytes: 152108 },
-    'flora-priadus-samambaia.glb': { tris: [1314, 488, 208], bytes: 157248 },
-    'flora-ckesalth-acacia.glb': { tris: [3368, 1264, 444], bytes: 378748 },
+    'flora-arukheea-palmeira.glb': [3396, 1384],
+    'flora-arukheea-palmeira-ana.glb': [1626, 588],
+    'flora-priadus-samambaia.glb': [1314, 488],
+    'flora-ckesalth-acacia.glb': [3368, 1264],
   };
-  for (const [file, exp] of Object.entries(expected)) {
-    assert.deepEqual(byFile[file].tris, exp.tris, `${file} tris ciclo 6`);
-    assert.equal(byFile[file].bytes, exp.bytes, `${file} bytes ciclo 6`);
+  for (const [file, tris01] of Object.entries(expected)) {
+    assert.deepEqual(byFile[file].tris.slice(0, 2), tris01,
+      `${file} tris LOD0/LOD1 ciclo 6`);
     assert.ok(byFile[file].alpha_coverage >= 0.70, `${file} alpha >= 70%`);
   }
+  assert.deepEqual(byFile['flora-ckesalth-acacia.glb'].tris, [3368, 1264, 444]);
+  assert.equal(byFile['flora-ckesalth-acacia.glb'].bytes, 378748);
   // Palmeira herói usa o orçamento sem estourar: faixa alvo do ciclo 6.
   const palm = byFile['flora-arukheea-palmeira.glb'].tris[0];
   assert.ok(palm >= 3200 && palm <= 3800, `palmeira LOD0=${palm}`);
-  // Total da biblioteca ciclo 6 (ciclo 5: 3.034.572 B).
-  assert.equal(manifest.species.reduce((n, s) => n + s.bytes, 0), 3254528);
+});
+
+test('ciclo 7: silhueta do LOD2 das frondosas, gates intactos', () => {
+  // LOD2 era a dimensão mais fraca medida (IoU da máscara alpha
+  // LOD2xLOD0 em 4 yaws: palmeira 0,398, palmeira-anã 0,384,
+  // samambaia 0,441 — as piores da biblioteca). Depois: 0,473/0,470/
+  // 0,499, área da silhueta 0,45->0,55 / 0,43->0,57 / 0,57->0,70 do
+  // LOD0 (medição offline do gerador; aqui travam tris/bytes/total).
+  // LOD0/LOD1 não mudam (teste do ciclo 6); as outras 12 espécies
+  // seguem byte-idênticas ao ciclo 6 (sha no manifesto, acima).
+  const byFile = Object.fromEntries(manifest.species.map((s) => [s.file, s]));
+  const expected = {
+    'flora-arukheea-palmeira.glb': { tris: [3396, 1384, 508], bytes: 346752 },
+    'flora-arukheea-palmeira-ana.glb': { tris: [1626, 588, 252], bytes: 155104 },
+    'flora-priadus-samambaia.glb': { tris: [1314, 488, 250], bytes: 159804 },
+  };
+  for (const [file, exp] of Object.entries(expected)) {
+    assert.deepEqual(byFile[file].tris, exp.tris, `${file} tris ciclo 7`);
+    assert.equal(byFile[file].bytes, exp.bytes, `${file} bytes ciclo 7`);
+  }
+  // Total da biblioteca ciclo 7 (ciclo 6: 3.254.528 B, +7.888 B).
+  assert.equal(manifest.species.reduce((n, s) => n + s.bytes, 0), 3262416);
 });
