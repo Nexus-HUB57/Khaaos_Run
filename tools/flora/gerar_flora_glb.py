@@ -10,6 +10,11 @@ espécie (nodes `<nome>_LOD<n>`, fora da cena os LOD1+ — mesmo contrato de
 `extractGltfLods` em assets3d.js), 1 material PBR alpha-MASK double-sided,
 atlas embutido (512² herói, 256² sub-bosque: casca | massa foliar sólida |
 cluster de folhas com alpha). Origem no chão (y=0, centro da base), Y-up, 1 unidade = 1 m.
+Ciclo 5 (2027-01-02): atlas em 3 camadas (fundo escuro + folhas menores/
+mais numerosas + destaque de ponta, cobertura alpha medida ≥70% em todas
+as espécies), casca com fissuras nítidas/nós/musgo em manchas, PNG em
+paleta de 256 cores (alpha binário preservado) e cards de copa dobrados
+na diagonal com normais por triângulo — mesmo nº de tris, gates intactos.
 
 Orçamentos (gate, não meta): herói LOD0 ≤ 4.500 tris, LOD1 ≤ 1.600,
 LOD2 ≤ 550, arquivo ≤ 500 KB; sub-bosque (plantado em maior número quando
@@ -48,54 +53,128 @@ def make_atlas(spec, seed):
     solid = spec["leaf_dark"]
     rings = spec.get("rings", False)
     moss = spec.get("moss")
+    # nós da casca: centros determinísticos em uv da faixa de casca
+    knots = [(rng.uniform(0.08, 0.92), rng.uniform(0.05, 0.95)) for _ in range(7)]
     for y in range(S):
         v = y / S
         for x in range(int(S * BARK_U[1])):
             u = x / (S * BARK_U[1])
-            fiss = 0.5 + 0.5 * math.sin(u * 90 + math.sin(v * 22) * 3 + math.sin(u * 23) * 2)
-            plate = 0.5 + 0.5 * math.sin(v * (150 if rings else 46) + math.sin(u * 40) * 1.5)
-            n = rng.random() * 0.07 - 0.035
-            f = 0.38 + 0.62 * fiss * (0.45 + 0.55 * plate)
+            fiss = 0.5 + 0.5 * math.sin(u * 110 + math.sin(v * 26) * 3.2 + math.sin(u * 29) * 2.2)
+            fiss = fiss ** 1.6  # fissuras mais nítidas/estreitas (ciclo 5)
+            plate = 0.5 + 0.5 * math.sin(v * (170 if rings else 58) + math.sin(u * 46) * 1.6)
+            plate = plate ** (2.2 if rings else 1.4)
+            n = rng.random() * 0.035 - 0.0175
+            if rings:  # palmeira: anéis horizontais mandam, fibra é textura
+                f = 0.32 + 0.68 * plate * (0.55 + 0.45 * fiss)
+            elif spec.get("dry"):  # Ckesalth seco: placa clara, fenda escura
+                f = 0.22 + 0.85 * fiss * (0.30 + 0.70 * plate)
+            else:
+                f = 0.30 + 0.70 * fiss * (0.38 + 0.62 * plate)
             c = _lerp(bark_dark, bark, max(0.0, min(1.0, f + n)))
-            if moss and v > 0.55 and rng.random() < (v - 0.55) * 1.1:
-                c = _lerp(c, moss, 0.65)
+            for ku, kv in knots:  # anéis concêntricos ao redor do nó
+                du, dv = (u - ku) * 0.9, (v - kv) * 2.4
+                d2 = du * du + dv * dv
+                if d2 < 0.012:
+                    ring = 0.5 + 0.5 * math.sin(math.sqrt(d2) * 260)
+                    c = _lerp(c, bark_dark, 0.55 * (1 - d2 / 0.012) * (0.4 + 0.6 * ring))
+            if moss and v > 0.45:
+                # musgo em manchas (campo de baixa frequência), não salpico:
+                # Barburhen/Priadus retomados, legível de longe e comprime.
+                field = (math.sin(u * 17 + v * 9) + math.sin(v * 23 - u * 7)
+                         + math.sin((u + v) * 31)) / 3
+                if field > 0.18:
+                    c = _lerp(c, moss, min(0.8, (field - 0.18) * 1.5)
+                              * min(1.0, (v - 0.45) * 2.2))
             px[x, y] = (int(c[0] * 255), int(c[1] * 255), int(c[2] * 255), 255)
         for x in range(int(S * SOLID_U[0]), int(S * SOLID_U[1])):
-            n = rng.random() * 0.14 - 0.07
-            c = tuple(max(0.0, min(1.0, solid[i] * (0.75 + n))) for i in range(3))
+            u = x / S
+            # massa interna mosqueada (profundidade atrás dos cards)
+            mottle = (math.sin(u * 173 + v * 67) + math.sin(v * 211 - u * 97)) / 2
+            n = rng.random() * 0.05 - 0.025
+            c = tuple(max(0.0, min(1.0, solid[i] * (0.66 + 0.20 * (0.5 + 0.5 * mottle) + n)))
+                      for i in range(3))
             px[x, y] = (int(c[0] * 255), int(c[1] * 255), int(c[2] * 255), 255)
-    # ruído por pixel não comprime em PNG (atlas estourava 1 MB): borra a
-    # casca/massa — fissura e placa sobrevivem, o grão vira gradiente.
-    left = img.crop((0, 0, int(S * SOLID_U[1]), S)).filter(ImageFilter.GaussianBlur(2.2))
+    # ruído por pixel não comprime em PNG: borra casca/massa (ciclo 5:
+    # 1.5 em vez de 2.2 — fissura/nó/anéis sobrevivem mais nítidos).
+    left = img.crop((0, 0, int(S * SOLID_U[1]), S)).filter(ImageFilter.GaussianBlur(1.5))
     img.paste(left, (0, 0))
-    # cluster de folhas: ~1.100 folhas elípticas com nervura, cobertura alta
-    # (~78%) p/ o alpha-MASK sobreviver ao mip sem a copa sumir de longe.
+    # Cluster de folhas em 3 camadas (ciclo 5). O ciclo 4 media cobertura
+    # alpha real de 33–75% (o comentário dizia ~78%): copa sumia no mip.
+    # Fundo escuro em manchas + folhas menores/mais numerosas + grão claro
+    # levam a cobertura medida a ≥70% em todas as espécies (manifesto),
+    # sem virar retângulo sólido — os furos seguem irregulares.
     d = ImageDraw.Draw(img)
     x0, x1 = int(S * LEAF_U[0]), S
     leaf_len = spec.get("leaf_len", 46) * S / 1024
-    for _ in range(900):
-        cx, cy = rng.uniform(x0, x1), rng.uniform(0, S)
+    # contagens normalizadas pela área da folha: cobertura ~constante
+    # entre espécies de folha grande (palmeira) e pequena (acácia seca)
+    k = max(0.55, min(2.3, (48 / spec.get("leaf_len", 46)) ** 2))
+
+    def leaf(cx, cy, L, W, col, vein=True, tip=False):
         ang = rng.uniform(0, math.tau)
-        L = leaf_len * rng.uniform(0.6, 1.25)
-        W = L * rng.uniform(0.30, 0.42)
-        t = rng.random()
-        c = _lerp(spec["leaf_dark"], spec["leaf_light"], t)
-        if spec.get("dry") and rng.random() < 0.35:
-            c = _lerp(c, (0.55, 0.45, 0.22), 0.6)
-        col = (int(c[0] * 255), int(c[1] * 255), int(c[2] * 255), 255)
         ca, sa = math.cos(ang), math.sin(ang)
         pts = []
-        for k in range(9):  # elipse apontada (folha), não retângulo
-            a = k / 8 * math.tau
+        for j in range(9):  # elipse apontada (folha), não retângulo
+            a = j / 8 * math.tau
             ex, ey = math.cos(a) * L / 2, math.sin(a) * W / 2 * (1 - abs(math.cos(a)) * 0.35)
             pts.append((cx + ex * ca - ey * sa, cy + ex * sa + ey * ca))
         d.polygon(pts, fill=col)
-        vein = tuple(int(v * 0.72) for v in col[:3]) + (255,)
-        d.line([(cx - ca * L / 2, cy - sa * L / 2), (cx + ca * L / 2, cy + sa * L / 2)],
-               fill=vein, width=2)
+        if vein:  # nervura central
+            vein_c = tuple(int(c * 0.68) for c in col[:3]) + (255,)
+            d.line([(cx - ca * L / 2, cy - sa * L / 2),
+                    (cx + ca * L / 2, cy + sa * L / 2)], fill=vein_c, width=1)
+        if tip:  # destaque de ponta: luz na extremidade da folha
+            hi = tuple(min(255, int(c * 1.32 + 10)) for c in col[:3]) + (255,)
+            tx, ty = cx + ca * L * 0.34, cy + sa * L * 0.34
+            r = max(1.0, L * 0.08)
+            d.ellipse([tx - r, ty - r, tx + r, ty + r], fill=hi)
+
+    def col_of(t):
+        c = _lerp(spec["leaf_dark"], spec["leaf_light"], t)
+        if spec.get("dry") and rng.random() < 0.35:
+            c = _lerp(c, (0.55, 0.45, 0.22), 0.6)
+        return (int(c[0] * 255), int(c[1] * 255), int(c[2] * 255), 255)
+
+    # camada 0: fundo escuro (profundidade + cobertura p/ o mip)
+    dark = tuple(c * 0.52 for c in spec["leaf_dark"])
+    if spec.get("dry"):
+        dark = _lerp(dark, (0.30, 0.24, 0.12), 0.5)
+    dark_col = (int(dark[0] * 255), int(dark[1] * 255), int(dark[2] * 255), 255)
+    for _ in range(int(190 * k)):
+        L = leaf_len * rng.uniform(1.25, 1.95)
+        leaf(rng.uniform(x0, x1), rng.uniform(0, S), L,
+             L * rng.uniform(0.48, 0.62), dark_col, vein=False)
+    # camada 1: folhas médias, menores e mais numerosas que o ciclo 4
+    for _ in range(int(1150 * k)):
+        L = leaf_len * rng.uniform(0.45, 0.95)
+        leaf(rng.uniform(x0, x1), rng.uniform(0, S), L,
+             L * rng.uniform(0.30, 0.42), col_of(rng.random() ** 1.25),
+             vein=True, tip=rng.random() < 0.4)
+    # camada 2: folhas pequenas claras (grão fino + luz)
+    for _ in range(int(850 * k)):
+        L = leaf_len * rng.uniform(0.26, 0.50)
+        leaf(rng.uniform(x0, x1), rng.uniform(0, S), L,
+             L * rng.uniform(0.32, 0.45), col_of(0.45 + 0.55 * rng.random()),
+             vein=False, tip=rng.random() < 0.55)
+    # PNG em paleta de 256 cores (ciclo 5): o alpha do atlas é binário
+    # (0/255), então a paleta preserva a máscara exata e corta ~60% dos
+    # bytes do atlas RGBA — é o que paga os vértices da dobra dos cards
+    # sem tocar nos gates. Sem dither (determinístico, sem ruído novo).
+    q = img.quantize(colors=256, method=Image.Quantize.FASTOCTREE,
+                     dither=Image.Dither.NONE)
     buf = io.BytesIO()
-    img.save(buf, "PNG", optimize=True)
+    q.save(buf, "PNG", optimize=True)
     return buf.getvalue()
+
+
+def alpha_coverage(atlas_png):
+    """Fração opaca da faixa do cluster de folhas (medida, não estimada):
+    é o que decide se o alpha-MASK sobrevive ao mip de longe."""
+    img = Image.open(io.BytesIO(atlas_png)).convert("RGBA")
+    S = img.size[0]
+    leaf = img.crop((int(S * LEAF_U[0]), 0, S, S))
+    hist = leaf.getchannel("A").histogram()
+    return sum(hist[128:]) / (leaf.size[0] * leaf.size[1])
 
 
 # ------------------------------------------------------------- geometria ----
@@ -193,16 +272,37 @@ def leaf_cards(m, rng, center, radii, count, size):
         ax, ay = (tuple(ax[k] * math.cos(rot) + ay[k] * math.sin(rot) for k in range(3)),
                   tuple(-ax[k] * math.sin(rot) + ay[k] * math.cos(rot) for k in range(3)))
         s = size * rng.uniform(0.75, 1.3)
-        # dobra leve no meio (2 tris com vértice central elevado = volume)
         u0 = rng.uniform(LEAF_U[0] + 0.02, LEAF_U[1] - 0.30)
         v0 = rng.uniform(0.02, 0.68)
         du, dv = 0.28, 0.30
         corners = [(-0.5, -0.34), (0.5, -0.34), (0.44, 0.38), (-0.44, 0.38)]
-        ids = []
-        for (cx, cy), (uu, vv) in zip(corners, [(u0, v0 + dv), (u0 + du, v0 + dv),
-                                                (u0 + du, v0), (u0, v0)]):
-            ids.append(m.vert(tuple(p[k] + (ax[k] * cx + ay[k] * cy) * s for k in range(3)), n, (uu, vv)))
-        m.quad(ids[0], ids[1], ids[2], ids[3])
+        uvs = [(u0, v0 + dv), (u0 + du, v0 + dv), (u0 + du, v0), (u0, v0)]
+        pts = [tuple(p[k] + (ax[k] * cx + ay[k] * cy) * s for k in range(3))
+               for cx, cy in corners]
+        # Dobra real ao longo da diagonal 0–2 (ciclo 5): os dois cantos
+        # fora da diagonal sobem +0,16·s na normal (diagonal = vale), então
+        # os 2 tris deixam de ser coplanares e inclinam em sentidos
+        # opostos — a copa ganha volume/sombreamento sem custo de tris
+        # (segue 2/card). Sinais opostos dariam torção, não dobra (normais
+        # quase iguais, medido). Normais por triângulo (vértices da
+        # diagonal duplicados, um por tri): card plano com normal única
+        # lia como papelão sob luz rasante.
+        fold = 0.16 * s
+        pts[1] = tuple(pts[1][k] + n[k] * fold for k in range(3))
+        pts[3] = tuple(pts[3][k] + n[k] * fold for k in range(3))
+
+        def tri_normal(a, b, c):
+            e1 = tuple(pts[b][k] - pts[a][k] for k in range(3))
+            e2 = tuple(pts[c][k] - pts[a][k] for k in range(3))
+            tn = _norm(_cross(e1, e2))
+            if sum(tn[k] * n[k] for k in range(3)) < 0:
+                tn = tuple(-c for c in tn)
+            return tn
+
+        for a, b, c in ((0, 1, 2), (0, 2, 3)):
+            tn = tri_normal(a, b, c)
+            ids = [m.vert(pts[i], tn, uvs[i]) for i in (a, b, c)]
+            m.tri(*ids)
 
 
 def strand(m, rng, top, length, width=0.09):
@@ -356,7 +456,10 @@ def frond(m, rng, origin, angle, length, lift, width, segs, dry=False,
         i0 = min(segs - 1, int(fi))
         fr = fi - i0
         base = tuple(pts[i0][k] + (pts[i0 + 1][k] - pts[i0][k]) * fr for k in range(3))
-        llen = length * 0.40 * math.sin(math.pi * min(1.0, t * 1.1)) * rng.uniform(0.85, 1.1)
+        # envelope sem zero nas pontas: sin(pi*min(1,t*1.1)) zerava no
+        # último par (t~0,96) e gerava folíolo degenerado (554 tris na
+        # biblioteca do ciclo 4, medido) — ciclo 5 corrige a curva.
+        llen = length * 0.40 * math.sin(math.pi * (0.12 + 0.76 * t)) * rng.uniform(0.85, 1.1)
         for sgn in (-1, 1):
             tip = tuple(base[k] + side[k] * sgn * llen + fwd[k] * llen * 0.38
                         + (0, -llen * 0.30, 0)[k] for k in range(3))
@@ -812,10 +915,11 @@ def main(out_dir):
             fh.write(glb)
         entry = {"file": spec["file"] + ".glb", "world": spec["world"], "tier": spec["tier"],
                  "species": spec["name"], "bytes": len(glb), "tris": tris,
-                 "dims_m": dims, "sha256": hashlib.sha256(glb).hexdigest()}
+                 "dims_m": dims, "alpha_coverage": round(alpha_coverage(atlas), 4),
+                 "sha256": hashlib.sha256(glb).hexdigest()}
         manifest.append(entry)
         print(f"{entry['file']}: {len(glb)} B tris={tris} dims={dims} "
-              f"sha={entry['sha256'][:12]}")
+              f"alpha={entry['alpha_coverage']:.3f} sha={entry['sha256'][:12]}")
     with open(os.path.join(out_dir, "flora-glb-manifest.json"), "w") as fh:
         json.dump({"budgets": BUDGETS, "understory_budgets": UNDERSTORY_BUDGETS,
                    "ground_budgets": GROUND_BUDGETS,
